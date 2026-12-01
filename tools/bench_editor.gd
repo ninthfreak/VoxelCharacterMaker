@@ -76,16 +76,16 @@ func _run() -> void:
 		_time(String(label), func() -> void: LowpolyAssembler.assemble(library, req))
 	var up := GarmentItem.create("bench_hood", "bench hood", "accessory")
 	up.roles = ["cloth", "lining"]
-	up.colorways = {"default": {"cloth": "moss", "lining": "rust"}}
+	up.palettes = {"default": {"cloth": "olive 2", "lining": "brown 2"}}
 	up.add_special("hood")
 	w.add_item(up)
 	var hooded := CharacterRequest.make("female_average", "round", w)
-	hooded.worn = [{"item": "tunic", "colorway": "default"}, {"item": "bench_hood", "colorway": "default"}]
+	hooded.worn = [{"item": "tunic", "palette": "default"}, {"item": "bench_hood", "palette": "default"}]
 	_time("tunic and a raised hood", func() -> void: LowpolyAssembler.assemble(library, hooded))
 	var shapes := CharacterRequest.make("male_average", "round", w)
-	shapes.worn = [{"item": "tunic", "colorway": "default"}]
-	shapes.features = [{"item": "ponytail", "colorway": "default"}, {"item": "full_beard", "colorway": "default"},
-		{"item": "long_beard", "colorway": "default"}]
+	shapes.worn = [{"item": "tunic", "palette": "default"}]
+	shapes.features = [{"item": "ponytail", "palette": "default"}, {"item": "full_beard", "palette": "default"},
+		{"item": "long_beard", "palette": "default"}]
 	_time("ponytail, full beard and long beard", func() -> void: LowpolyAssembler.assemble(library, shapes))
 
 	print("\nshowing a figure (LowpolyRig), no editor:")
@@ -165,7 +165,7 @@ func _run() -> void:
 		which[0] = 1 - which[0]
 		pv._choose("lids", ["neutral", "angry"][which[0]]))
 	_time("Preview: refresh() alone", func() -> void: pv.refresh())
-	pv.worn = [{"item": "tunic", "colorway": "default"}, {"item": "bench_hood", "colorway": "default"}]
+	pv.worn = [{"item": "tunic", "palette": "default"}, {"item": "bench_hood", "palette": "default"}]
 	pv.rebuild()
 	_time("Preview, wearing a raised hood: another body", func() -> void:
 		which[0] = 1 - which[0]

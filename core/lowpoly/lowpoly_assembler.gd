@@ -51,14 +51,12 @@ static func assemble(library: LowpolyLibrary, req: CharacterRequest) -> LowpolyF
 
 ## What dress() depends on, as text: two requests with the same key dress the same figure. Everything but the face's
 ## own choices (eye set and its colors, lids, mouth, brow color): the body, head, skin tone and what is worn, with each
-## worn item and feature as it is now and the palette its colors come from, so that any change to them is seen however
-## it was made.
+## worn item and feature as it is now, so that any change to them is seen however it was made.
 static func dress_key(req: CharacterRequest) -> String:
 	var parts: Array = [req.body_id, req.head_shape, req.skin_tone, req.solo_item, req.worn, req.features]
 	var w := req.wardrobe
 	if w != null:
 		parts.append(w.get_instance_id())
-		parts.append(w.palette)
 		for entry in req.worn + req.features:
 			var it := w.item(String((entry as Dictionary).get("item", "")))
 			parts.append(it.to_json() if it != null else null)
@@ -73,7 +71,7 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	if copy:
 		f = f.copy()
 	_draw_face(f, library.head(req.head_shape), library.body(req.body_id).head_raise, req,
-		Palette.skin_tones(req.skin_tone)[1], dressed[1])
+		GameColors.skin_tones(req.skin_tone)[1], dressed[1])
 	_hold(f, req)
 	return f
 
@@ -95,19 +93,19 @@ static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 				"left" if side == RegionMap.SIDE_LEFT else "right", sides[side]])
 			continue
 		sides[side] = it.name
-		var way := String(e.get("colorway", ""))
-		if not it.has_colorway(way):
-			way = it.first_colorway()
+		var palette := String(e.get("palette", ""))
+		if not it.has_palette(palette):
+			palette = it.first_palette()
 		var colors := {}
 		for role in it.roles:
-			colors[role] = CharacterRequest.role_tones(req, it.id, way, role)[1]
+			colors[role] = CharacterRequest.role_tones(req, it.id, palette, role)[1]
 		HeldItemShape.add_to_figure(f, it, colors, side)
 
 
 ## Everything but the face: [the dressed figure, its facial hair (what the face needs to know of it)], or [] if the
 ## library has no such body or head.
 static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
-	var skin: Color = Palette.skin_tones(req.skin_tone)[1]
+	var skin: Color = GameColors.skin_tones(req.skin_tone)[1]
 	var base := LowpolyFigure.make(library, req.body_id, req.head_shape, skin)
 	if base == null:
 		return []
@@ -150,15 +148,15 @@ static func _layers(req: CharacterRequest, warnings: Array[String], whiskers: Ar
 		# soloing an item hides the other clothes; hair and facial hair stay
 		if index < features_from and not req.solo_item.is_empty() and it.id != req.solo_item:
 			continue
-		var way := String(e.get("colorway", ""))
-		if not it.has_colorway(way):
-			way = it.first_colorway()
+		var palette := String(e.get("palette", ""))
+		if not it.has_palette(palette):
+			palette = it.first_palette()
 		var colors := {}
 		for role in it.roles:
-			colors[role] = CharacterRequest.role_tones(req, it.id, way, role)[1]
-			var key := it.palette_key_for(way, role)
-			if not Palette.is_reference(key) and not req.wardrobe.palette.has(key):
-				warnings.append("%s: its %s color %s is not in the palette, so it shows magenta" % [
+			colors[role] = CharacterRequest.role_tones(req, it.id, palette, role)[1]
+			var key := it.color_name_for(palette, role)
+			if not GameColors.is_reference(key) and not GameColors.has(key):
+				warnings.append("%s: its %s color %s is not one of the game's colors, so it shows magenta" % [
 					it.id, role, "is not set" if key.is_empty() else "'%s'" % key])
 		var cov := it.effective_coverage()
 		for at in it.specials.size():
@@ -217,11 +215,11 @@ static func _wears_hair(req: CharacterRequest) -> bool:
 		var it := req.wardrobe.item(String(e.get("item", "")))
 		if it == null or it.slot != "hair" or not it.roles.has("hair"):
 			continue
-		var way := String(e.get("colorway", ""))
-		if not it.has_colorway(way):
-			way = it.first_colorway()
-		var key := it.palette_key_for(way, "hair")
-		if not key.is_empty() and not Palette.is_reference(key):
+		var palette := String(e.get("palette", ""))
+		if not it.has_palette(palette):
+			palette = it.first_palette()
+		var key := it.color_name_for(palette, "hair")
+		if not key.is_empty() and not GameColors.is_reference(key):
 			return true
 	return false
 
@@ -518,11 +516,11 @@ static func _draw_face(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float
 		if eyes == null:
 			f.warnings.append("the wardrobe has no eye set: the face has no eyes")
 		else:
-			var way := req.eye_colorway if eyes.colorways.has(req.eye_colorway) else eyes.first_colorway()
+			var palette := req.eye_palette if eyes.palettes.has(req.eye_palette) else eyes.first_palette()
 			var colors := {}
 			for role in LowpolyFace.UNLIT_ROLES:
-				colors[role] = req.wardrobe.eye_color(eyes.id, way, role)
-			face = LowpolyFace.eyes(head, eyes, colors, req.lids, Palette.lid_color(req.skin_tone),
+				colors[role] = req.wardrobe.eye_color(eyes.id, palette, role)
+			face = LowpolyFace.eyes(head, eyes, colors, req.lids, GameColors.lid_color(req.skin_tone),
 				CharacterRequest.brow_color_of(req))
 	if Mouths.has_state(req.mouth):
 		var hides := false

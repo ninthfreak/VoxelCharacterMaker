@@ -2154,6 +2154,21 @@ The Perfect Palette 2.0. Done in the scratchpad; nothing in the project uses any
   mid or deep brown. **Wanted as well, perhaps**: a character's skin overridden by any color of the palette ("we
   might want the ability to apply a custom color to a character from the entire Resurrect palette as an override").
 
+## 4zu. American spelling everywhere (owner: "I'm an American")
+
+Every British spelling in the project was converted: the editor's text, the docs (these notes too, back to the
+start), the code's names, the Python reference, and the keys of the files. 22,554 replacements in 106 files, nearly
+all of them one word ("colour", 21,780, most in `tests/lowpoly_expected.json`). The others: gray, armor, center,
+meter, mustache, traveling, labeled, neighbor, normalize, serialize, voxelize, beveled, canceled, modeled, signaled,
+favor, behavior, judgment.
+
+- `reference/` (the first voxel prototypes) was left as it was.
+- `editor/colour_panel.gd` is now `editor/color_panel.gd`.
+- The body and head files' keys changed with the code that reads them (`units_per_meter`, `depth_center_y`).
+- What a wardrobe file from before spelled the old way, and is read the old way still (4zv): `colourways`,
+  `colourway`, the `..._colourway` of a saved character, the layer `armour`, facial hair's `moustache`.
+- Checked: the Godot suite (731) and the Python cross-check both pass on the converted tree.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

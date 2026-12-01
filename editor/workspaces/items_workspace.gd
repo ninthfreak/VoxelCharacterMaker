@@ -315,7 +315,7 @@ func make_request() -> CharacterRequest:
 		for entry in request.held:
 			if String((entry as Dictionary)["side"]) != show_mode:
 				in_hands.append(entry)
-		in_hands.append({"item": it.id, "colorway": held.colorway, "side": show_mode})
+		in_hands.append({"item": it.id, "palette": held.palette, "side": show_mode})
 		request.held = in_hands
 	return request
 
@@ -346,7 +346,7 @@ func rebuild() -> void:
 	var request := make_request()
 	var colors := {}
 	for role in it.roles:
-		colors[role] = CharacterRequest.role_tones(request, it.id, held.colorway, role)[1]
+		colors[role] = CharacterRequest.role_tones(request, it.id, held.palette, role)[1]
 	view.show_item(it, colors, part, mode, it.id != _shown_id, also)
 	_shown_id = it.id
 	_show_status()

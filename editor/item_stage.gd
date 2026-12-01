@@ -130,7 +130,7 @@ static func to_item(v: Vector3) -> Vector3:
 
 ## The forearm and hand of a body, for `hand`.
 static func hand_of(library: LowpolyLibrary, body_id: String) -> Array:
-	var f := LowpolyFigure.make(library, body_id, "round", Palette.SKIN_MID)
+	var f := LowpolyFigure.make(library, body_id, "round", GameColors.SKIN_MID)
 	if f == null:
 		return []
 	var palm := HeldItemShape.palm(f, RegionMap.SIDE_RIGHT)
@@ -396,7 +396,7 @@ func _draw_hand() -> void:
 		_add_polygon(verts, normals, shades, indices, corners, Color.WHITE)
 		var shade := 0.62 + 0.38 * maxf(0.0, normals[first].dot(light))
 		for k in range(first, verts.size()):
-			shades[k] = Color(Palette.SKIN_MID.r * shade, Palette.SKIN_MID.g * shade, Palette.SKIN_MID.b * shade,
+			shades[k] = Color(GameColors.SKIN_MID.r * shade, GameColors.SKIN_MID.g * shade, GameColors.SKIN_MID.b * shade,
 				0.5 if mode == Mode.GRIP else 0.3)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -412,8 +412,8 @@ func _draw_grip_marks() -> void:
 	var g := _vec(item.grip["position"])
 	var ahead := Vec64.to_vector3(Vec64.apply(turn, Vec64.v(0, 0, 1)))
 	var up := Vec64.to_vector3(Vec64.apply(turn, Vec64.v(-1, 0, 0)))
-	_add_arrow(to_view(g), to_view(g + ahead * ARROW_AHEAD), Palette.UI_SKY, "ahead")
-	_add_arrow(to_view(g), to_view(g + up * ARROW_UP), Palette.UI_ORANGE, "up")
+	_add_arrow(to_view(g), to_view(g + ahead * ARROW_AHEAD), GameColors.UI_SKY, "ahead")
+	_add_arrow(to_view(g), to_view(g + up * ARROW_UP), GameColors.UI_ORANGE, "up")
 
 
 ## A solid arrow (a thin square shaft and a pointed head), drawn over everything, with a word at its tip.
@@ -527,7 +527,7 @@ func _layout() -> void:
 			var length := maxf(GUIDE_PX * px, half * FigureAxes.UNIT + (HANDLE_OUT_PX + 2.0 * HANDLE_PX + 16.0) * px)
 			var reach := (to_view(way) / FigureAxes.UNIT) * length
 			guides.append_array(PackedVector3Array([at - reach, at + reach]))
-			letter = _letter(letter, AXES[j], at + reach + reach.normalized() * 10.0 * px, Palette.UI_SKY)
+			letter = _letter(letter, AXES[j], at + reach + reach.normalized() * 10.0 * px, GameColors.UI_SKY)
 		# a square on four of its sides: not on the two seen most end on (their squares would sit on the part, and
 		# a pull along the line of sight goes nowhere). Turn the view to reach those.
 		var look := -camera.global_transform.basis.z
@@ -557,7 +557,7 @@ func _layout() -> void:
 		_ring = {"center": at, "radius": radius, "axis": axis}
 		_band(dark, at, radius, 3.5 * px, axis)
 		_band(hot if _is(over, Grab.TURN) else orange, at, radius, 2.0 * px, axis)
-		letter = _letter(letter, "turn", at + (right - up) * 0.7071 * (radius + 22.0 * px), Palette.UI_ORANGE)
+		letter = _letter(letter, "turn", at + (right - up) * 0.7071 * (radius + 22.0 * px), GameColors.UI_ORANGE)
 	elif mode == Mode.GRIP:
 		var at := to_view(_vec(item.grip["position"]))
 		var px := _per_pixel(at)
@@ -565,7 +565,7 @@ func _layout() -> void:
 		_ring = {"center": at, "radius": radius, "axis": axis}
 		_band(dark, at, radius, 3.5 * px, axis)
 		_band(hot if _is(over, Grab.GRIP_TURN) else orange, at, radius, 2.0 * px, axis)
-		letter = _letter(letter, "turn", at + (right + up) * 0.7071 * (radius + 22.0 * px), Palette.UI_ORANGE)
+		letter = _letter(letter, "turn", at + (right + up) * 0.7071 * (radius + 22.0 * px), GameColors.UI_ORANGE)
 		_quad(dark, at, 1.3 * HANDLE_PX * px, right, up, true)
 		_quad(hot if _is(over, Grab.GRIP) else white, at, HANDLE_PX * px, right, up, true)
 		letter = _letter(letter, "grip", at - up * 24.0 * px, Color.WHITE)
@@ -582,12 +582,12 @@ func _layout() -> void:
 				outline.push_back(to_view(c[k]))
 				outline.push_back(to_view(c[(k + 1) % c.size()]))
 	_hover_edges = outline.size() / 2
-	_surface(mesh, Mesh.PRIMITIVE_LINES, outline, _material(Palette.UI_YELLOW, 9))
-	_surface(mesh, Mesh.PRIMITIVE_LINES, guides, _material(Palette.UI_SKY, 9))
+	_surface(mesh, Mesh.PRIMITIVE_LINES, outline, _material(GameColors.UI_YELLOW, 9))
+	_surface(mesh, Mesh.PRIMITIVE_LINES, guides, _material(GameColors.UI_SKY, 9))
 	_surface(mesh, Mesh.PRIMITIVE_TRIANGLES, dark, _material(Color8(16, 18, 26), 10))
 	_surface(mesh, Mesh.PRIMITIVE_TRIANGLES, white, _material(Color.WHITE, 11))
-	_surface(mesh, Mesh.PRIMITIVE_TRIANGLES, orange, _material(Palette.UI_ORANGE, 11))
-	_surface(mesh, Mesh.PRIMITIVE_TRIANGLES, hot, _material(Palette.UI_YELLOW, 11))
+	_surface(mesh, Mesh.PRIMITIVE_TRIANGLES, orange, _material(GameColors.UI_ORANGE, 11))
+	_surface(mesh, Mesh.PRIMITIVE_TRIANGLES, hot, _material(GameColors.UI_YELLOW, 11))
 
 
 static func _is(what: Dictionary, grab: int) -> bool:

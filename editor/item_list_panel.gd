@@ -3,7 +3,7 @@ class_name ItemListPanel
 extends EditorPanel
 
 ## The items of one wardrobe section -- clothing, a feature slot, or held items -- as a list to choose from, with New,
-## Duplicate and Delete. What the chosen item IS (name, category, layer, colorway) is ItemDetailsPanel.
+## Duplicate and Delete. What the chosen item IS (name, category, layer, palette) is ItemDetailsPanel.
 ##
 ## Clothing is listed under its layers, the outermost first, as on the Character tab: what is higher in the list
 ## shows over what is lower. In a layer it is by kind (a belt, a top, boots, a bottom) and then by name. A feature
@@ -96,23 +96,17 @@ func _on_new() -> void:
 		it = GarmentItem.create(id, label, "top")
 	elif selection.slot == GarmentItem.HELD:
 		it = GarmentItem.create_held(id, label)
-		# its starting colors, or (a wardrobe that has dropped them) whatever the palette has
-		var names := w.palette_names()
-		var way: Dictionary = it.colorways[GarmentItem.DEFAULT_COLORWAY]
-		for role in way.keys():
-			if not w.palette.has(String(way[role])) and not names.is_empty():
-				way[role] = names[0]
 	elif selection.slot == "facial_hair":
 		# facial hair is its four parts and a length, in the character's own colors: a new one has them, as the
 		# starter ones do (all four parts, medium)
 		it = GarmentItem.create_feature(id, label, selection.slot)
 		it.roles = ["hair", "stubble"]
-		it.colorways = {"default": {"hair": Palette.REF_HAIR, "stubble": Palette.REF_STUBBLE}}
+		it.palettes = {"default": {"hair": GameColors.REF_HAIR, "stubble": GameColors.REF_STUBBLE}}
 		it.add_special("facial_hair")
 	else:
 		it = GarmentItem.create_feature(id, label, selection.slot)
 		it.roles = ["hair"]
-		it.colorways = {"default": {"hair": "hair_brown"}}
+		it.palettes = {"default": {"hair": GameColors.DEFAULT_BROW_HAIR}}        # dark brown
 	w.add_item(it)
 	selection.select(id)
 	commit("Add %s" % label.to_lower())

@@ -311,11 +311,15 @@ else:
                                 f"{min(sizes)} to {max(sizes)} polygons")
     expect(low >= hd.BELT[0] + 0.05 and room >= 0.5, f"the mouth is on the flat part of the face (its lowest point {low - hd.BELT[0]:.2f} above the jaw), "
                                                     f"with {room:.2f} between a straight mouth and the bottoms of the eyes for a mustache")
-    tones = tables["skin_order"]
-    expect(sorted(tones) == sorted(tables["skin"]) and tables["default_skin"] in tones
-           and all(tuple(tables["skin"][t]["lid"]) != tuple(tables["skin"][t]["mid"]) for t in tones)
-           and all(set(v["stubble"]) == set(tones) for v in tables["hair"].values()),
-           f"the game's {len(tones)} skin tones: each has its own lid color, and every hair color gives a stubble for each")
+    tones = tables["skin_order"]; colors = tables["colors"]; skins = set(tones) | set(colors)
+    expect(len(colors) == 64 and tables["color_order"] == [n for n in tables["color_order"] if n in colors] and len(set(tables["color_order"])) == 64
+           and len({tuple(v) for v in colors.values()}) == 64 and set(w.colors) == set(colors),
+           "the game's colors: a fixed list of 64, each with a name of its own, and the ones this dresses in")
+    expect(set(tables["skin"]) == skins and tables["default_skin"] in tones
+           and all(tuple(tables["skin"][t]["lid"]) != tuple(tables["skin"][t]["mid"]) for t in skins)
+           and all(tuple(tables["skin"][c]["mid"]) == tuple(colors[c]) for c in colors)
+           and set(tables["hair"]) == set(colors) and all(set(v["stubble"]) == skins for v in tables["hair"].values()),
+           f"the game's {len(tones)} skin tones, and each of the 64 as a skin: each has its own lid color, and every hair color gives a stubble for each")
     plain = lambda v: [plain(x) for x in v] if isinstance(v, (list, tuple)) else v
     game_mouths = tables.get("mouths", {})
     expect(game_mouths.get("order") == list(fc.MOUTHS) and game_mouths.get("states") == {k: plain(v) for k, v in fc.MOUTHS.items()}
@@ -367,7 +371,7 @@ else:
     }
     placed = True; even = True; colored = True; flush = True; grown = True; quiet = True
     for n in hd.NAMES:
-        for hair in (None, "hair_black"):
+        for hair in (None, "warm gray 1"):
             crop = [("short_crop", "black")] if hair else []
             top = hd.BELT[1] if hair else fh.EAR_TOP                    # the sideburns end at the hair, or at the top of the ear
             for parts in [(p,) for p in fh.PARTS] + [fh.PARTS]:
@@ -375,7 +379,7 @@ else:
                     item = w.facial_hair(parts, length)
                     look = ld.dress(heads_on[n], w, [], skin="tan", eyes={}, mouth="neutral", features=crop + [(item, "default")])
                     quiet &= not look.notes
-                    want = tuple(tables["hair"][hair or tables["default_brow_hair"]]["stubble"]["tan"]) if length == "stubble" else w.palette[hair or tables["default_brow_hair"]]
+                    want = tuple(tables["hair"][hair or tables["default_brow_hair"]]["stubble"]["tan"]) if length == "stubble" else w.colors[hair or tables["default_brow_hair"]]
                     beard = [q for q in look.polys if q.get("by") == item]
                     colored &= all(q["rgb"] == want for q in beard)
                     placed &= all(q["src"][:, 2].max() <= top + 1e-6 for q in beard)

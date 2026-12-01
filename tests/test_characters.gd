@@ -6,6 +6,7 @@ extends RefCounted
 
 static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_model(t, library)
+	_palettes_and_skin(t)
 	_file(t)
 	_game(t)
 
@@ -40,20 +41,20 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 	who.skin_tone = "deep"
 	who.lids = "angry"
 	who.mouth = "frown"
-	who.brow_hair = "hair_black"
+	who.brow_hair = "warm gray 1"
 	who.hair_id = "short_crop"
-	who.hair_colorway = "no such colorway"
+	who.hair_palette = "no such palette"
 	who.accessory_id = "long_beard"
-	who.worn = [{"item": "tunic", "colorway": "rust"}, {"item": "gone", "colorway": "default"},
-		{"item": "boots", "colorway": "missing"}, {"item": "ponytail", "colorway": "default"}]
+	who.worn = [{"item": "tunic", "palette": "rust"}, {"item": "gone", "palette": "default"},
+		{"item": "boots", "palette": "missing"}, {"item": "ponytail", "palette": "default"}]
 	var req := who.make_request(w)
 	t.check(req.body_id == "female_heavy" and req.head_shape == "boxy" and req.skin_tone == "deep"
 		and req.lids == "angry" and req.mouth == "frown", "body, head, skin, eyelids and mouth as saved")
-	t.check_equal(req.worn, [{"item": "tunic", "colorway": "rust"}, {"item": "boots", "colorway": "default"}],
-		"clothes the wardrobe has, in colorways it has (an item it lacks, or a feature, is left out)")
-	t.check_equal(req.features, [{"item": "short_crop", "colorway": "default"}, {"item": "long_beard", "colorway": "default"}],
-		"hair and the face accessory, a missing colorway falling back to the first")
-	t.check(req.brow_color.is_equal_approx(Palette.brow_from_hair(w.color("hair_black"))), "brows like black hair")
+	t.check_equal(req.worn, [{"item": "tunic", "palette": "rust"}, {"item": "boots", "palette": "default"}],
+		"clothes the wardrobe has, in palettes it has (an item it lacks, or a feature, is left out)")
+	t.check_equal(req.features, [{"item": "short_crop", "palette": "default"}, {"item": "long_beard", "palette": "default"}],
+		"hair and the face accessory, a missing palette falling back to the first")
+	t.check(req.brow_color.is_equal_approx(GameColors.brow_from_hair(GameColors.color("warm gray 1"))), "brows like black hair")
 
 	t.group("characters: the wardrobe keeps them whole")
 	w.add_character(who)
@@ -61,16 +62,57 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 	w.remove_item("tunic")
 	t.check(who.hair_id == "" and not who.uses_item("tunic") and who.uses_item("boots"),
 		"deleting an item takes it off every character (hair slot and clothes)")
-	t.check(w.color_users("hair_black").has("character Test (brows)"), "a character's brows count as using a color")
 	t.check(w.character("farmer").uses_item("full_beard") and not w.character("traveler").uses_item("tunic"),
 		"and only the item: other characters keep theirs")
+
+
+## A palette renamed is renamed on whatever wears it; a skin can be any of the game's colors.
+static func _palettes_and_skin(t: TestReport) -> void:
+	t.group("characters: a palette renamed is renamed on whatever wears it")
+	var w := Wardrobe.create_default()
+	var villager := w.character("villager")                # the short crop in "auburn"
+	var farmer := w.character("farmer")                    # the short crop, naming no palette: so, its first
+	t.check(villager.hair_palette == "auburn" and farmer.hair_palette == "" and farmer.hair_id == "short_crop",
+		"the starter villager has auburn hair, and the farmer the short crop's first palette")
+	t.check(w.rename_palette("short_crop", "auburn", "copper") and villager.hair_palette == "copper"
+		and w.item("short_crop").has_palette("copper") and not w.item("short_crop").has_palette("auburn"),
+		"auburn renamed copper: the villager's hair is copper")
+	var before := farmer.make_request(w).features
+	t.check(w.rename_palette("short_crop", "default", "plain") and farmer.hair_palette == "plain"
+		and String((farmer.make_request(w).features[0] as Dictionary)["palette"]) == "plain"
+		and String((before[0] as Dictionary)["palette"]) == "default",
+		"the first palette renamed: a wearer that named none names it now, and looks as it did")
+	t.check(w.rename_palette("tunic", "rust", "autumn") and w.outfit("traveling").has({"item": "tunic", "palette": "autumn"})
+		and w.character("traveler").worn.has({"item": "tunic", "palette": "autumn"})
+		and w.outfit("everyday").has({"item": "tunic", "palette": "default"}),
+		"a clothing palette renamed: the outfit and the character in it follow, and no other palette is touched")
+	t.check(not w.rename_palette("tunic", "autumn", "default") and not w.rename_palette("tunic", "gone", "x")
+		and not w.rename_palette("tunic", "autumn", "") and w.item("tunic").has_palette("autumn"),
+		"a rename to a name taken, of a palette it has not, or to nothing is refused")
+
+	t.group("characters: skin of any of the game's colors")
+	t.check(GameColors.is_skin("tan") and GameColors.is_skin("green 3") and not GameColors.is_skin("grass"),
+		"a skin is one of the six tones or one of the 64 by name")
+	var green := GameColors.skin_tones("green 3")
+	t.check(green[1].is_equal_approx(GameColors.color("green 3")) and green[0].get_luminance() > green[1].get_luminance()
+		and green[2].get_luminance() < green[1].get_luminance()
+		and GameColors.lid_color("green 3").get_luminance() < green[1].get_luminance(),
+		"it is that color, with a lighter and a darker shade and an eyelid worked out as a tone's are")
+	t.check(GameColors.skin_tones("grass")[1].is_equal_approx(GameColors.SKIN_MID)
+		and GameColors.skin_tones("tan")[1].is_equal_approx(GameColors.SKIN_TONE_MIDS["tan"]),
+		"a name that is neither is the default tone; a tone is still itself")
+	var who := CharacterDef.create("orc", "Orc")
+	who.skin_tone = "green 3"
+	var back := CharacterDef.from_json("orc", JSON.parse_string(JSON.stringify(who.to_json())))
+	t.check(back.skin_tone == "green 3" and back.make_request(w).skin_tone == "green 3",
+		"a character keeps it in the file and asks the figure for it")
 
 
 static func _file(t: TestReport) -> void:
 	t.group("characters: in the wardrobe file")
 	var w := Wardrobe.create_default()
 	var copy := w.character("farmer").duplicate_as("farmer_2", "Farmer, older")
-	copy.brow_hair = "hair_auburn"
+	copy.brow_hair = "brown 2"
 	w.add_character(copy)
 	var data := w.to_json()
 	t.check_equal(int(data["version"]), Wardrobe.VERSION, "saved as the current version")

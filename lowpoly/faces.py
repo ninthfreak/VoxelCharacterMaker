@@ -5,7 +5,7 @@ WHAT is shown comes from the game, not from here (game.py), as on the voxel face
 
   an eye set     the open eye, drawn once per eye in the eye box's cells, from the wardrobe file. What is taken from
                  the drawing is how much of the box it fills and where its pupil sits.
-  a colorway    which palette color each of its roles takes (white, pupil, line): eye color is a colorway, and
+  a palette    which of the game's colors each of its roles takes (white, pupil, line): eye color is a palette, and
                  the lash line takes the "line" color
   a lid state    per eye: how far the upper lid has come down, how far the lower lid has come up, where the pupil
                  looks, and the tilt of the upper lid. The ten named states are the game's.
@@ -275,18 +275,18 @@ def place(pieces, eye, box, bend=None, lift=LIFT, size=None):
     return [(pts, role) for pts, (_, role) in zip(_on_face(flat, bend, lift), pieces)]
 
 
-def eyes(tables, wardrobe, eye_set="standard", colorway="default", lids=None, skin=None, hair=None, brow=None,
+def eyes(tables, wardrobe, eye_set="standard", palette="default", lids=None, skin=None, hair=None, brow=None,
          bend=None, size=None):
     """Both eyes with their brows on a head: [dict(pts, rgb, role, unlit)].
     lids: a lid state's name (the game's default if None), or "" for the eye wide open with no brow.
-    skin: a skin tone's name. hair: the palette name of the hair color the brow follows (the game's default brow
+    skin: a skin tone's name. hair: the name of the hair color the brow follows (the game's default brow
     hair if None). brow: a color to use for the brow instead."""
     t = tables["eyes"]; box = t["box"]; w, h = int(box["w"]), int(box["h"])
     lids = t["default"] if lids is None else lids
     skin = tables["default_skin"] if skin is None else skin
     es = wardrobe.eye_sets[eye_set]
-    way = es["colorways"][colorway if colorway in es["colorways"] else sorted(es["colorways"])[0]]
-    color = {role: wardrobe.palette[name] for role, name in way.items()}
+    chosen = es["palettes"][palette if palette in es["palettes"] else sorted(es["palettes"])[0]]
+    color = {role: wardrobe.colors[name] for role, name in chosen.items()}
     color["lid"] = tuple(tables["skin"][skin]["lid"])
     color["brow"] = tuple(brow) if brow is not None else tuple(tables["hair"][hair or tables["default_brow_hair"]]["brow"])
     flat = set(t["flat_roles"])

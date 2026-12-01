@@ -2,7 +2,7 @@
 class_name ItemSelection
 extends RefCounted
 
-## Which item a group of panels is working on, and in which colorway.
+## Which item a group of panels is working on, and in which palette.
 ##
 ## The Clothes tab has one of these for clothing; the Face & Hair tab has one
 ## for hair and one for facial hair. Panels take a selection instead of asking
@@ -16,8 +16,8 @@ var editor: CharacterEditor = null
 ## "" for clothing, else the feature slot.
 var slot: String = GarmentItem.CLOTHES
 var item_id: String = ""
-## The colorway being looked at, for the preview and the color panel.
-var colorway: String = ""
+## The palette being looked at, for the preview and the color panel.
+var palette: String = ""
 
 
 static func make(p_editor: CharacterEditor, p_slot: String) -> ItemSelection:
@@ -41,26 +41,26 @@ func item() -> GarmentItem:
 func select(p_item_id: String) -> void:
 	var it := editor.wardrobe.item(p_item_id) if editor != null and editor.wardrobe != null \
 		and not p_item_id.is_empty() else null
-	var next_colorway := colorway
+	var next_palette := palette
 	if it == null:
-		next_colorway = ""
-	elif not it.has_colorway(next_colorway):
-		next_colorway = it.first_colorway()
-	if p_item_id == item_id and next_colorway == colorway:
+		next_palette = ""
+	elif not it.has_palette(next_palette):
+		next_palette = it.first_palette()
+	if p_item_id == item_id and next_palette == palette:
 		return
 	item_id = p_item_id
-	colorway = next_colorway
+	palette = next_palette
 	changed.emit()
 
 
-func set_colorway(p_colorway: String) -> void:
-	if p_colorway == colorway:
+func set_palette(p_palette: String) -> void:
+	if p_palette == palette:
 		return
-	colorway = p_colorway
+	palette = p_palette
 	changed.emit()
 
 
-## Drop a selection whose item has gone, or fix a colorway that has. Returns
+## Drop a selection whose item has gone, or fix a palette that has. Returns
 ## true if anything changed.
 func validate() -> bool:
 	var it := item()
@@ -68,11 +68,11 @@ func validate() -> bool:
 		if item_id.is_empty():
 			return false
 		item_id = ""
-		colorway = ""
+		palette = ""
 		changed.emit()
 		return true
-	if not it.has_colorway(colorway):
-		colorway = it.first_colorway()
+	if not it.has_palette(palette):
+		palette = it.first_palette()
 		changed.emit()
 		return true
 	return false
@@ -83,5 +83,5 @@ func as_worn() -> Array:
 	var it := item()
 	if it == null:
 		return []
-	return [{"item": it.id, "colorway": colorway if it.has_colorway(colorway)
-		else it.first_colorway()}]
+	return [{"item": it.id, "palette": palette if it.has_palette(palette)
+		else it.first_palette()}]

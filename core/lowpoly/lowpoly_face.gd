@@ -7,7 +7,7 @@ extends RefCounted
 ## corner by corner (tests/test_lowpoly.gd); read that file for why each part is drawn as it is.
 ##
 ## WHAT is shown is the game's: an eye set's open-eye drawing (how much of the eye box it fills, where its pupil
-## sits), its colorway (white, pupil, line), a lid state per eye (EyeLids), the lid color from the skin tone, the
+## sits), its palette (white, pupil, line), a lid state per eye (EyeLids), the lid color from the skin tone, the
 ## brow color from the hair, and a mouth (Mouths).
 ##
 ## HOW it is drawn is the low-poly figure's own: the eye a rounded oval filling the box the drawing fills, with an
@@ -56,7 +56,7 @@ const UNLIT_ROLES: Array[String] = ["white", "pupil", "line"]
 # ------------------------------------------------------------------------------------- the whole face ---
 
 ## Both eyes with their brows: [{pts (x, y, z of each corner), color, role, unlit}], in the head library's heights.
-## eyes: the eye set; colors: its colorway's color for each of its roles; lids: a lid state (EyeLids), or
+## eyes: the eye set; colors: its palette's color for each of its roles; lids: a lid state (EyeLids), or
 ## EyeLids.OFF for the eye as drawn with no brow.
 static func eyes(head: LowpolyLibrary.Head, eye_set: EyeSet, colors: Dictionary, lids: String, lid: Color,
 		brow: Color) -> Array:

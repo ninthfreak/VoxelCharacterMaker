@@ -73,7 +73,7 @@ static func _heads_on_necks(t: TestReport, library: LowpolyLibrary) -> void:
 	var sits := true
 	var detail := ""
 	for id in library.body_ids():
-		var f := LowpolyFigure.make(library, id, "round", Palette.SKIN_MID)
+		var f := LowpolyFigure.make(library, id, "round", GameColors.SKIN_MID)
 		var lowest := INF                                   # the head piece; the neck belongs to the head part too
 		for p in f.polygons:
 			if String(p["piece"]) == "head":
@@ -87,7 +87,7 @@ static func _heads_on_necks(t: TestReport, library: LowpolyLibrary) -> void:
 
 
 static func _rig(t: TestReport, library: LowpolyLibrary) -> void:
-	var f := LowpolyFigure.make(library, "male_short", "strong", Palette.SKIN_MID)
+	var f := LowpolyFigure.make(library, "male_short", "strong", GameColors.SKIN_MID)
 	var rig := LowpolyRig.new()
 	rig.build(f)
 	t.check_equal(rig.skeleton.get_bone_count(), 11 + LowpolyPose.CLOTH_BONES.size(),
@@ -157,7 +157,7 @@ static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
 		var case_: Dictionary = c
 		var key := "%s/%s" % [case_["body"], case_["head"]]
 		if key != built:
-			rig.build(LowpolyFigure.make(library, String(case_["body"]), String(case_["head"]), Palette.SKIN_MID))
+			rig.build(LowpolyFigure.make(library, String(case_["body"]), String(case_["head"]), GameColors.SKIN_MID))
 			built = key
 		var got := rig.posed_points(Poses.get_pose(String(case_["pose"])))
 		var want: Array = case_["points"]
@@ -197,9 +197,9 @@ static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, ward
 		req.head_shape = String(case_["head"])
 		req.wardrobe = w
 		for pair in case_["worn"]:
-			req.worn.append({"item": String(pair[0]), "colorway": String(pair[1])})
-		for pair in case_.get("features", [[case_["hair"], case_["hair_colorway"]]] if not String(case_["hair"]).is_empty() else []):
-			req.features.append({"item": String(pair[0]), "colorway": String(pair[1])})
+			req.worn.append({"item": String(pair[0]), "palette": String(pair[1])})
+		for pair in case_.get("features", [[case_["hair"], case_["hair_palette"]]] if not String(case_["hair"]).is_empty() else []):
+			req.features.append({"item": String(pair[0]), "palette": String(pair[1])})
 		var f := LowpolyAssembler.assemble(library, req)
 		var want: Array = case_["polygons"]
 		var what := String(case_["outfit"]) if not String(case_["outfit"]).is_empty() else ", ".join(items.keys())
@@ -308,19 +308,19 @@ static func _dressing_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wa
 	# An old drawn shape that did not become one of the shapes of their own (not under the chin or at the nape) is kept
 	# in the file and named in the warnings.
 	var old := GarmentItem.from_json("old_badge", {"name": "Old badge", "category": "accessory", "draw_order": 80,
-		"roles": ["cloth"], "colorways": {"default": {"cloth": "ink"}}, "coverage": {},
+		"roles": ["cloth"], "palettes": {"default": {"cloth": "blue 1"}}, "coverage": {},
 		"specials": [{"type": "shape", "params": {"anchor": "hip", "wrap": true, "mirror": true, "cells": [[0, 0, 0, "cloth"]]}}]})
 	var with_old := Wardrobe.from_json(wardrobe.to_json())
 	with_old.add_item(old)
 	req.wardrobe = with_old
-	req.worn = [{"item": "old_badge", "colorway": "default"}]
+	req.worn = [{"item": "old_badge", "palette": "default"}]
 	var g := LowpolyAssembler.assemble(library, req)
 	var noted := false
 	for w in g.warnings:
 		noted = noted or (w.begins_with("old_badge") and w.contains("not on the low-poly figure"))
 	t.check(old.special_types() == (["shape"] as Array[String]) and noted,
 		"an old drawn shape kept in a file is named in the warnings, not drawn", ", ".join(g.warnings))
-	req.features = [{"item": "short_crop", "colorway": "default"}]
+	req.features = [{"item": "short_crop", "palette": "default"}]
 	f = LowpolyAssembler.assemble(library, req)
 	for p in f.polygons:
 		if String(p["at"]) == "ear" and not String(p["by"]).is_empty():
@@ -410,7 +410,7 @@ static func _cloth_in_the_rig(t: TestReport, library: LowpolyLibrary, wardrobe: 
 	var skirt := odd.item("skirt")
 	skirt.specials[0]["params"] = {"length": 3, "waistband": "false", "flare": null, "slant": "2", "panels": "two"}
 	req.wardrobe = odd
-	req.worn = [{"item": "skirt", "colorway": "default"}]
+	req.worn = [{"item": "skirt", "palette": "default"}]
 	var built := LowpolyAssembler.assemble(library, req)
 	t.check(built.cloths.size() == 1 and built.warnings.is_empty(),
 		"a skirt whose settings are of the wrong type still builds (a number for the length, text for a switch)",
@@ -451,7 +451,7 @@ static func _facial_hair_item(record: Dictionary) -> GarmentItem:
 	for part in FacialHairSettings.PARTS:
 		params[part] = (record["parts"] as Array).has(part)
 	return GarmentItem.from_json(String(record["id"]), {"category": "facial_hair", "name": String(record["id"]),
-		"colorways": {"default": {"hair": "@hair", "stubble": "@stubble"}}, "coverage": {},
+		"palettes": {"default": {"hair": "@hair", "stubble": "@stubble"}}, "coverage": {},
 		"draw_order": int(record["draw_order"]), "edge_style": "soft", "mirror": true, "roles": ["hair", "stubble"],
 		"specials": [{"type": "facial_hair", "params": params}]}, "facial_hair")
 
@@ -473,17 +473,17 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		req.wardrobe = w
 		req.skin_tone = String(case_["skin"])
 		req.eye_set_id = String(case_["eye_set"])
-		req.eye_colorway = String(case_["eye_colorway"])
+		req.eye_palette = String(case_["eye_palette"])
 		req.lids = String(case_["lids"])
 		req.mouth = String(case_["mouth"])
 		var beard := "bare-faced"
 		if not String(case_["hair"]).is_empty():
-			req.features.append({"item": String(case_["hair"]), "colorway": String(case_["hair_colorway"])})
+			req.features.append({"item": String(case_["hair"]), "palette": String(case_["hair_palette"])})
 		if case_["facial_hair"] != null:
 			var record: Dictionary = case_["facial_hair"]
 			if w.item(String(record["id"])) == null:
 				w.add_item(_facial_hair_item(record))
-			req.features.append({"item": String(record["id"]), "colorway": "default"})
+			req.features.append({"item": String(record["id"]), "palette": "default"})
 			beard = "%s (%s)" % [", ".join(record["parts"]), record["length"]]
 		var f := LowpolyAssembler.assemble(library, req)
 		var want: Array = case_["polygons"]
@@ -561,7 +561,7 @@ static func _face_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 					z = maxf(z, fig.points[k].z)
 		return z
 	var open_top: float = top.call(LowpolyAssembler.assemble(library, req))
-	req.features = [{"item": "test beard", "colorway": "default"}]
+	req.features = [{"item": "test beard", "palette": "default"}]
 	var f := LowpolyAssembler.assemble(library, req)
 	var lifted := false
 	for p in f.polygons:
@@ -583,9 +583,9 @@ static func _face_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 	var bogus := LowpolyFacialHair.read({"style": "bogus"})
 	t.check((bogus[0] as Array).is_empty() and not (bogus[2] as Array).is_empty(), "an unknown old style draws nothing, and says so")
 	var old := GarmentItem.from_json("old_stubble", {"category": "facial_hair", "roles": ["stubble"],
-		"colorways": {"default": {"stubble": "@stubble"}}, "specials": [{"type": "facial_hair", "params": {"style": "stubble"}}]},
+		"palettes": {"default": {"stubble": "@stubble"}}, "specials": [{"type": "facial_hair", "params": {"style": "stubble"}}]},
 		"facial_hair")
-	t.check(old.roles.has("hair") and old.roles.has("stubble") and String(old.colorways["default"].get("hair", "")) == "@hair"
+	t.check(old.roles.has("hair") and old.roles.has("stubble") and String(old.palettes["default"].get("hair", "")) == "@hair"
 		and bool(old.special_params(0)["cheeks"]) and String(old.special_params(0)["length"]) == "stubble",
 		"an item saved with the old style gets its parts, its length and both color roles")
 	var kept := GarmentItem.from_json("odd", {"category": "facial_hair", "specials": [{"type": "facial_hair",
@@ -616,10 +616,10 @@ static func _face_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 ## An item wearing one special shape with these settings.
 static func _one_shape(w: Wardrobe, id: String, type: String, settings: Dictionary, roles: Dictionary) -> String:
 	var it := GarmentItem.create(id, id, "accessory")
-	it.colorways = {"default": {}}
+	it.palettes = {"default": {}}
 	for role in roles.keys():
 		it.roles.append(String(role))
-		it.colorways["default"][role] = roles[role]
+		it.palettes["default"][role] = roles[role]
 	var at := it.add_special(type)
 	for key in settings.keys():
 		it.set_special_param(at, String(key), settings[key])
@@ -631,7 +631,7 @@ static func _one_shape(w: Wardrobe, id: String, type: String, settings: Dictiona
 static func _plain(w: Wardrobe, id: String, layer: String, category: String, color: String, bulk: int, bands: Array) -> void:
 	var it := GarmentItem.create(id, id, category)
 	it.layer = layer
-	it.colorways = {"default": {"cloth": color}}
+	it.palettes = {"default": {"cloth": color}}
 	for band in bands:
 		if String(band) in ["collar", "upper_chest", "lower_chest", "belly", "waist", "hips", "crown", "mid_head"]:
 			it.set_region("%s.L.F" % band, "cloth", bulk)
@@ -657,14 +657,14 @@ static func _layer_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardr
 	var w := Wardrobe.from_json(wardrobe.to_json())
 	var torso := ["collar", "upper_chest", "lower_chest", "belly", "waist"]
 	var arms := ["shoulder", "upper_arm", "elbow", "forearm", "wrist"]
-	_plain(w, "under", "under", "top", "bone", 2, torso + arms + ["hips"])
-	_plain(w, "under_tight", "under", "top", "bone", 0, torso + arms + ["hips"])
-	_plain(w, "shirt_tight", "clothes", "top", "teal", 0, torso + arms)
-	_plain(w, "jumper", "clothes", "top", "moss", 2, torso + arms)
-	_plain(w, "vest", "outer", "top", "denim", 0, torso)
-	_plain(w, "plate", "armor", "top", "slate", 1, ["upper_chest", "lower_chest", "belly", "waist", "shoulder"])
-	_plain(w, "belt", "over", "belt", "rust", 0, ["waist"])
-	_plain(w, "cap", "clothes", "hat", "ochre", 0, ["crown", "mid_head"])
+	_plain(w, "under", "under", "top", "cool gray 4", 2, torso + arms + ["hips"])
+	_plain(w, "under_tight", "under", "top", "cool gray 4", 0, torso + arms + ["hips"])
+	_plain(w, "shirt_tight", "clothes", "top", "teal 2", 0, torso + arms)
+	_plain(w, "jumper", "clothes", "top", "olive 2", 2, torso + arms)
+	_plain(w, "vest", "outer", "top", "blue 3", 0, torso)
+	_plain(w, "plate", "armor", "top", "cool gray 2", 1, ["upper_chest", "lower_chest", "belly", "waist", "shoulder"])
+	_plain(w, "belt", "over", "belt", "brown 2", 0, ["waist"])
+	_plain(w, "cap", "clothes", "hat", "brown 5", 0, ["crown", "mid_head"])
 	var body := "male_average"
 
 	var bare := _figure_with(library, w, body, "round", [])
@@ -705,7 +705,7 @@ static func _layer_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardr
 
 	# in one layer nothing has changed: the thicker shows, then the kind's own order
 	var one := _figure_with(library, w, body, "round", ["shirt_tight", "jumper"])
-	_plain(w, "sash", "clothes", "belt", "rust", 2, ["waist"])
+	_plain(w, "sash", "clothes", "belt", "brown 2", 2, ["waist"])
 	var tie := _figure_with(library, w, body, "round", ["jumper", "sash"])
 	t.check(_shows(one, "belly") == "jumper" and _shows(tie, "waist") == "sash" and _shows(tie, "belly") == "jumper",
 		"within one layer, as before: the thicker item shows; of two as thick, the belt over the top")
@@ -743,9 +743,9 @@ static func _layer_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardr
 static func _figure_with(library: LowpolyLibrary, w: Wardrobe, body: String, head: String, worn: Array, features: Array = []) -> LowpolyFigure:
 	var req := CharacterRequest.make(body, head, w)
 	for id in worn:
-		req.worn.append({"item": String(id), "colorway": "default"})
+		req.worn.append({"item": String(id), "palette": "default"})
 	for pair in features:
-		req.features.append({"item": String(pair[0]), "colorway": String(pair[1])})
+		req.features.append({"item": String(pair[0]), "palette": String(pair[1])})
 	return LowpolyAssembler.assemble(library, req)
 
 
@@ -759,12 +759,12 @@ static func _of(f: LowpolyFigure, piece: String) -> Array:
 
 static func _hood_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
 	var w := Wardrobe.from_json(wardrobe.to_json())
-	var colors := {"cloth": "moss", "lining": "rust"}
+	var colors := {"cloth": "olive 2", "lining": "brown 2"}
 	_one_shape(w, "hood_up", "hood", {"raised": true}, colors)
 	_one_shape(w, "hood_lined", "hood", {"raised": true, "lined": true, "depth": 3, "opening": 3}, colors)
 	_one_shape(w, "hood_down", "hood", {"raised": false, "lined": true}, colors)
-	var moss := w.color("moss")
-	var rust := w.color("rust")
+	var moss := GameColors.color("olive 2")
+	var rust := GameColors.color("brown 2")
 	for body in ["female_average", "male_heavy", "male_short"]:
 		var started := Time.get_ticks_msec()
 		var f := _figure_with(library, w, body, "round", ["tunic", "hood_up"], [["short_crop", "black"]])
@@ -846,7 +846,7 @@ static func _hood_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 
 static func _own_shapes(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
 	var w := Wardrobe.from_json(wardrobe.to_json())
-	var color := {"hair": "hair_brown", "tie": "rust", "horn": "bone", "plate": "slate"}
+	var color := {"hair": "olive 1", "tie": "brown 2", "horn": "cool gray 4", "plate": "cool gray 2"}
 	for type in SpecialItem.OWN_SHAPES:
 		var roles := {}
 		for role in SpecialItem.roles_of(type).keys():
@@ -860,7 +860,7 @@ static func _own_shapes(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 		var right := 0
 		for p in made:
 			in_colors = in_colors and roles.values().any(func(n: Variant) -> bool:
-				return (p["color"] as Color).is_equal_approx(w.color(String(n))))
+				return (p["color"] as Color).is_equal_approx(GameColors.color(String(n))))
 			for k in p["corners"]:
 				var share: Dictionary = f.weights[k]
 				if type == "pauldrons":
@@ -873,10 +873,10 @@ static func _own_shapes(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 		t.check(follows_ok, "%s: %s" % [type, "each bends between the chest and its upper arm" if type == "pauldrons" else "turns with the head"])
 		t.check(left == right, "%s: the same on both sides" % type, "%d left, %d right" % [left, right])
 	# The settings reach the shape.
-	_one_shape(w, "beard_short", "long_beard", {"length": 1}, {"hair": "hair_brown"})
-	_one_shape(w, "beard_long", "long_beard", {"length": 5}, {"hair": "hair_brown"})
-	_one_shape(w, "tail_low", "ponytail", {"height": 0}, {"hair": "hair_brown", "tie": "rust"})
-	_one_shape(w, "tail_high", "ponytail", {"height": 3}, {"hair": "hair_brown", "tie": "rust"})
+	_one_shape(w, "beard_short", "long_beard", {"length": 1}, {"hair": "olive 1"})
+	_one_shape(w, "beard_long", "long_beard", {"length": 5}, {"hair": "olive 1"})
+	_one_shape(w, "tail_low", "ponytail", {"height": 0}, {"hair": "olive 1", "tie": "brown 2"})
+	_one_shape(w, "tail_high", "ponytail", {"height": 3}, {"hair": "olive 1", "tie": "brown 2"})
 	var lowest := func(id: String) -> float:
 		var f := _figure_with(library, w, "male_average", "round", ["shirt", id])
 		var z := INF
@@ -888,7 +888,7 @@ static func _own_shapes(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 		var f := _figure_with(library, w, "male_average", "round", ["shirt", id])
 		var z := -INF
 		for p in _of(f, "shape:ponytail"):
-			if (p["color"] as Color).is_equal_approx(w.color("rust")):
+			if (p["color"] as Color).is_equal_approx(GameColors.color("brown 2")):
 				for k in p["corners"]:
 					z = maxf(z, f.points[k].z)
 		return z

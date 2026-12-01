@@ -52,14 +52,14 @@ const BUN_POSITIONS: Array[String] = ["top", "back", "nape"]
 ## while the item has the type (a renamed "hem" would leave a cape's hem with no color).
 static func roles_of(type: String) -> Dictionary:
 	match type:
-		"skirt", "cape": return {"cloth": "slate", "hem": "ink"}
-		"hood": return {"cloth": "slate", "lining": "rust"}
-		"straps": return {"strap": "rust"}
-		"facial_hair": return {"hair": Palette.REF_HAIR, "stubble": Palette.REF_STUBBLE}
-		"long_beard", "bun": return {"hair": Palette.REF_HAIR}
-		"ponytail": return {"hair": Palette.REF_HAIR, "tie": "rust"}
-		"horns": return {"horn": "bone"}
-		"pauldrons": return {"plate": "slate"}
+		"skirt", "cape": return {"cloth": "warm gray 3", "hem": GameColors.DEFAULT}
+		"hood": return {"cloth": "warm gray 3", "lining": "brown 2"}
+		"straps": return {"strap": "brown 2"}
+		"facial_hair": return {"hair": GameColors.REF_HAIR, "stubble": GameColors.REF_STUBBLE}
+		"long_beard", "bun": return {"hair": GameColors.REF_HAIR}
+		"ponytail": return {"hair": GameColors.REF_HAIR, "tie": "brown 2"}
+		"horns": return {"horn": "cool gray 4"}
+		"pauldrons": return {"plate": "cool gray 2"}
 	return {}
 
 

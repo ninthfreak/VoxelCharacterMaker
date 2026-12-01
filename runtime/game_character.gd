@@ -114,14 +114,14 @@ func stop() -> void:
 		animator.stop()
 
 
-## A held item in a hand ("R" the right, "L" the left), in a colorway ("" = its first), for this character here.
+## A held item in a hand ("R" the right, "L" the left), in a palette ("" = its first), for this character here.
 ## Whatever that hand held is put down. Returns false, and changes nothing, if the wardrobe has no such held item.
-func hold(item_id: String, side: String = RegionMap.SIDE_RIGHT, colorway: String = "") -> bool:
+func hold(item_id: String, side: String = RegionMap.SIDE_RIGHT, palette: String = "") -> bool:
 	var it := wardrobe.item(item_id) if wardrobe != null else null
 	if definition == null or it == null or not it.is_held() or not (side in [RegionMap.SIDE_LEFT, RegionMap.SIDE_RIGHT]):
 		push_error("no held item '%s' to hold in the %s hand" % [item_id, side])
 		return false
-	_set_hand(side, item_id, colorway)
+	_set_hand(side, item_id, palette)
 	return true
 
 
@@ -138,18 +138,18 @@ func held_in(side: String) -> String:
 	return definition.left_hand_id if side == RegionMap.SIDE_LEFT else definition.right_hand_id
 
 
-func _set_hand(side: String, item_id: String, colorway: String) -> void:
+func _set_hand(side: String, item_id: String, palette: String) -> void:
 	if side == RegionMap.SIDE_LEFT:
 		definition.left_hand_id = item_id
-		definition.left_hand_colorway = colorway
+		definition.left_hand_palette = palette
 	else:
 		definition.right_hand_id = item_id
-		definition.right_hand_colorway = colorway
+		definition.right_hand_palette = palette
 	if not _dressed.is_empty():
 		_show(_request())
 
 
-## Other clothes, for this character here: Array of {"item": id, "colorway": name}.
+## Other clothes, for this character here: Array of {"item": id, "palette": name}.
 func wear(worn: Array) -> bool:
 	if definition == null:
 		return false

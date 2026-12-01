@@ -70,7 +70,7 @@ def item(parts, length):
     on = [p for p in PARTS if p in parts]
     params = {p: p in on for p in PARTS}; params["length"] = length
     item_id = "facial hair: " + (", ".join(on) or "none") + ", " + length
-    return item_id, dict(category="facial_hair", name=item_id, colorways={"default": {"hair": "@hair", "stubble": "@stubble"}}, coverage={},
+    return item_id, dict(category="facial_hair", name=item_id, palettes={"default": {"hair": "@hair", "stubble": "@stubble"}}, coverage={},
                          draw_order=65, edge_style="soft", mirror=True, roles=["hair", "stubble"], specials=[dict(type="facial_hair", params=params)])
 
 

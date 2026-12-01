@@ -1,10 +1,11 @@
 extends SceneTree
 # Writes what lowpoly/ needs from the game, so that nothing there is a second copy of it:
-#   --out <file>     the starter wardrobe, as its normal JSON file (items, features, eye sets, palette, outfits)
+#   --out <file>     the starter wardrobe, as its normal JSON file (items, features, eye sets, outfits)
 #   --tables <file>  the test poses (runtime/poses.gd), the animation clips (runtime/animations.gd); every special shape's settings with their defaults; the eyes
 #                    (the eye box, the lid states, and every eye set's cells with each lid state applied); and the
-#                    colors the game works out: each skin tone with its lid color (and the tones' order), and for
-#                    every palette color the brow and the stubble it gives as a hair color; and the mouths (Mouths)
+#                    game's colors (GameColors: the 64, by name, in order) and the colors the game works out: each
+#                    skin with its lid color (the six tones, in their order, and every one of the 64 as a skin), and
+#                    for every one of the 64 the brow and the stubble it gives as a hair color; and the mouths
 #
 #   godot --headless --path . --script lowpoly/dump_wardrobe.gd -- --out lowpoly/_work/starter_wardrobe.json \
 #         --tables lowpoly/_work/game_tables.json
@@ -46,11 +47,12 @@ func _init() -> void:
 		for type in SpecialItem.types():
 			specials[type] = SpecialItem.param_spec(type)
 		var tones: Array = []                           # in the game's order, lightest first: JSON sorts a table's names
-		for tone in Palette.SKIN_TONE_NAMES:
+		for tone in GameColors.SKIN_TONE_NAMES:
 			tones.append(String(tone))
 		_write(tables, {"format": "lowpoly_game_tables", "poses": poses, "animations": animations, "specials": specials,
-			"eyes": _eyes(w), "skin": _skin(), "skin_order": tones, "default_skin": Palette.DEFAULT_SKIN,
-			"hair": _hair(w), "default_brow_hair": Palette.DEFAULT_BROW_HAIR,
+			"colors": _colors(), "color_order": GameColors.names(),
+			"eyes": _eyes(w), "skin": _skin(), "skin_order": tones, "default_skin": GameColors.DEFAULT_SKIN,
+			"hair": _hair(), "default_brow_hair": GameColors.DEFAULT_BROW_HAIR,
 			"mouths": {"order": Mouths.names(), "default": Mouths.DEFAULT, "states": Mouths.STATES}})
 	quit()
 
@@ -86,22 +88,40 @@ func _eyes(w: Wardrobe) -> Dictionary:
 	}
 
 
-func _skin() -> Dictionary:
+## The game's 64 colors, by name.
+func _colors() -> Dictionary:
 	var out := {}
-	for tone in Palette.SKIN_TONE_NAMES:
-		out[tone] = {"mid": _rgb(Palette.skin_tones(tone)[1]), "lid": _rgb(Palette.lid_color(tone))}
+	for name in GameColors.names():
+		out[name] = _rgb(GameColors.color(name))
 	return out
 
 
-## For every palette color, taken as a hair color: the brow it gives, and the stubble it gives on each skin tone.
-func _hair(w: Wardrobe) -> Dictionary:
+## Every skin a character can have: the six tones, and each of the game's colors as a skin.
+func _skins() -> Array:
+	var out: Array = []
+	for tone in GameColors.SKIN_TONE_NAMES:
+		out.append(String(tone))
+	for name in GameColors.names():
+		out.append(name)
+	return out
+
+
+func _skin() -> Dictionary:
 	var out := {}
-	for key in w.palette.keys():
-		var c: Color = w.palette[key]
+	for tone in _skins():
+		out[tone] = {"mid": _rgb(GameColors.skin_tones(tone)[1]), "lid": _rgb(GameColors.lid_color(tone))}
+	return out
+
+
+## For every one of the game's colors, taken as a hair color: the brow it gives, and the stubble it gives on each skin.
+func _hair() -> Dictionary:
+	var out := {}
+	for key in GameColors.names():
+		var c := GameColors.color(key)
 		var stubble := {}
-		for tone in Palette.SKIN_TONE_NAMES:
-			stubble[tone] = _rgb(Palette.stubble_color(tone, c))
-		out[String(key)] = {"brow": _rgb(Palette.brow_from_hair(c)), "stubble": stubble}
+		for tone in _skins():
+			stubble[tone] = _rgb(GameColors.stubble_color(tone, c))
+		out[key] = {"brow": _rgb(GameColors.brow_from_hair(c)), "stubble": stubble}
 	return out
 
 

@@ -6,10 +6,10 @@ extends Workspace
 ## character (that is the Character tab's job, and only its).
 ##
 ##   the list of items   always in sight, above the pages
-##   Item                its name, category, layer, colorway
+##   Item                its name, category, layer, palette
 ##   Regions             which parts of the body it covers: painted on the figure (RegionsPanel)
 ##   Shapes              its special shapes: a skirt, a cape, a hood, straps
-##   Colors             its colorways and color roles, and the palette
+##   Colors              its palettes (a table: a row for each, a column for each color role) and its color roles
 ##
 ## The view shows the item on the current character (the selector in the editor's top row): on its own on that
 ## character's bare body, or on the character as dressed. The item being edited is always shown, whether the
@@ -75,7 +75,7 @@ func start_fresh() -> void:
 	clothes.select(ids[0] if not ids.is_empty() else "")
 
 
-## The current character on the stand, with the item being edited on it in the colorway being looked at: alone
+## The current character on the stand, with the item being edited on it in the palette being looked at: alone
 ## on its bare body, or with its hair and what it wears.
 func make_request() -> CharacterRequest:
 	var request := editor.character_request()
@@ -89,7 +89,7 @@ func make_request() -> CharacterRequest:
 	var on := false
 	for entry in request.worn:
 		if not mine.is_empty() and String((entry as Dictionary)["item"]) == String((mine[0] as Dictionary)["item"]):
-			worn.append(mine[0])                         # the character wears it: in the colorway being edited
+			worn.append(mine[0])                         # the character wears it: in the palette being edited
 			on = true
 		else:
 			worn.append(entry)

@@ -3,7 +3,7 @@ class_name OutfitPanel
 extends EditorPanel
 
 ## Keeping what the character wears as an outfit (SPEC 7.2): on the Character tab's Clothes page, under the Outfit
-## menu that puts one on. An outfit is a set of clothes, each in a colorway, saved under a name.
+## menu that puts one on. An outfit is a set of clothes, each in a palette, saved under a name.
 ##
 ##   Save as a new outfit   what is worn now, under the name typed
 ##   Update / Delete        the outfit last worn or saved here (the button says which)

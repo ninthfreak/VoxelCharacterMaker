@@ -163,18 +163,41 @@ func make_list(parent: Container, height: int = 0, multi: bool = false) -> ItemL
 
 
 ## A small square of a color, to stand beside its name (never in place of it: the owner is red/green color
-## blind, and the name is what tells two colors apart for certain).
+## blind, and the name is what tells two colors apart for certain). It has a gray edge, so that the list's darkest
+## colors show on the editor's dark ground as well as its lightest do.
 static var _swatches := {}
+static var _marks := {}
 
 
 static func swatch(color: Color) -> Texture2D:
 	var key := color.to_html(false)
 	if not _swatches.has(key):
 		var image := Image.create(18, 18, false, Image.FORMAT_RGBA8)
-		image.fill(Color8(20, 22, 28))
+		image.fill(Color8(128, 132, 144))
 		image.fill_rect(Rect2i(1, 1, 16, 16), Color(color.r, color.g, color.b, 1.0))
 		_swatches[key] = ImageTexture.create_from_image(image)
 	return _swatches[key]
+
+
+## The round mark of one row among several, on or off: a ring, filled when on. Drawn here because the theme's own
+## unchecked mark is dark on dark, which made the rows that were not chosen look as if they had no mark at all.
+static func row_mark(on: bool) -> Texture2D:
+	if not _marks.has(on):
+		var side := 18
+		var image := Image.create(side, side, false, Image.FORMAT_RGBA8)
+		image.fill(Color(0, 0, 0, 0))
+		var middle := Vector2(side, side) * 0.5
+		for y in side:
+			for x in side:
+				var d := (Vector2(x + 0.5, y + 0.5) - middle).length()
+				var ring := clampf(1.0 - absf(d - 6.5) / 1.2, 0.0, 1.0)          # a ring 6.5 out, soft-edged
+				var dot := clampf((3.6 - d) / 1.0, 0.0, 1.0) if on else 0.0
+				var a := maxf(ring, dot)
+				if a > 0.0:
+					var shade := Color.WHITE if on else Color8(150, 156, 170)
+					image.set_pixel(x, y, Color(shade.r, shade.g, shade.b, a))
+		_marks[on] = ImageTexture.create_from_image(image)
+	return _marks[on]
 
 
 ## Fill an OptionButton and select `current`, without firing item_selected. `icons`: a picture for each entry (a
@@ -198,21 +221,35 @@ func fill_options(option: OptionButton, values: Array, current: String,
 	end_guard()
 
 
-## The palette's colors for a color menu: [names, labels, icons]. A name and its swatch; no code.
-func palette_entries() -> Array:
-	var names: Array = []
-	var icons: Array = []
-	var w := wardrobe()
-	if w != null:
-		for key in w.palette_names():
-			names.append(key)
-			icons.append(swatch(w.color(key)))
-	return [names, names.duplicate(), icons]
+## Show one of the game's colors on a button: a square of it beside its name. A color reference shows in words (it
+## has no color of its own), and so does a name that is not in the list (which the figure shows magenta).
+static func show_color(button: Button, name: String) -> void:
+	button.set_meta("color", name)
+	if GameColors.is_reference(name):
+		button.icon = null
+		button.text = String(GameColors.COLOR_REFERENCES.get(name, name))
+	elif GameColors.has(name):
+		button.icon = swatch(GameColors.color(name))
+		button.text = name
+	else:
+		button.icon = null
+		button.text = missing_color_label(name)
 
 
-## A color menu's entry for a color a role names that the palette does not have (the figure shows it magenta).
+## One of the game's colors as a button: a press opens the chart to choose another, and `on_pick` gets its name.
+## `refs`: a color reference (follow the hair) may be chosen too. `what`: what is being colored, for the chart's title.
+func color_button(current: String, on_pick: Callable, refs: bool = false, what: String = "") -> Button:
+	var button := Button.new()
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	show_color(button, current)
+	button.pressed.connect(func() -> void:
+		editor.pick_color(button, String(button.get_meta("color", "")), on_pick, refs, what))
+	return button
+
+
+## What a color button says for a name that is not one of the game's colors.
 static func missing_color_label(key: String) -> String:
-	return "(no color set)" if key.is_empty() else "%s   (not in the palette)" % key
+	return "(no color set)" if key.is_empty() else "%s   (not a color of the game)" % key
 
 
 func option_value(option: OptionButton) -> String:

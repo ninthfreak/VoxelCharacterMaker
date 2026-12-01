@@ -27,7 +27,7 @@ extends Workspace
 const PAINT_PAGES: Array[String] = ["Hair", "Face accessory"]
 
 var eye_set_id: String = ""
-var eye_colorway: String = ""
+var eye_palette: String = ""
 
 var hair: ItemSelection = null
 var facial_hair: ItemSelection = null
@@ -136,10 +136,10 @@ func on_character_changed() -> void:
 		return
 	var shown := who.resolved(w)
 	eye_set_id = shown.eye_set_id
-	eye_colorway = shown.eye_colorway
+	eye_palette = shown.eye_palette
 	hair.select(shown.hair_id)
-	if not shown.hair_colorway.is_empty():
-		hair.set_colorway(shown.hair_colorway)
+	if not shown.hair_palette.is_empty():
+		hair.set_palette(shown.hair_palette)
 	facial_hair.select(shown.facial_id)
 	face_accessory.select(shown.accessory_id)
 
@@ -194,7 +194,7 @@ func make_request() -> CharacterRequest:
 	match section():
 		"Eyes":
 			request.eye_set_id = eye_set_id
-			request.eye_colorway = eye_colorway
+			request.eye_palette = eye_palette
 		"Hair":
 			_in_place(request, "hair", hair)
 		"Facial hair":

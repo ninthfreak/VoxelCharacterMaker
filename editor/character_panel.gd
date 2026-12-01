@@ -31,7 +31,7 @@ func _build() -> void:
 	])
 	_duplicate = row.get_child(1) as Button
 	_delete = row.get_child(2) as Button
-	hint(self, "What is chosen on this tab is the character's at once. Ctrl+Z undoes.")
+	hint(self, "Choices here change the character at once. Ctrl+Z undoes.")
 
 
 func _who() -> CharacterDef:

@@ -4,7 +4,7 @@ extends RefCounted
 
 ## SPEC.md section 12: "Wardrobe file round-trips unchanged (save -> load ->
 ## save is identical)." Plus the section 7 model rules: the mirror flag is not
-## destructive, colorways resolve, and an outfit records items and colorways.
+## destructive, palettes resolve, and an outfit records items and palettes.
 
 const TEMP_PATH := "user://test_wardrobe_round_trip.json"
 
@@ -45,31 +45,30 @@ static func run(t: TestReport) -> void:
 	# the round-trip actually broke (an int 1 came back as 1.0).
 	t.group("wardrobe: round-trip of a full file")
 	var full := Wardrobe.create_default()
-	full.set_color("sage", Color8(141, 160, 120))
 	var skirt := GarmentItem.create("skirt", "Skirt", "bottom")
 	skirt.add_special("skirt")
 	skirt.set_special_param(0, "flare", 3)
 	skirt.roles = ["cloth", "hem"]
-	skirt.colorways = {"default": {"cloth": "moss", "hem": "ochre"},
-		"dusk": {"cloth": "plum", "hem": "bone"}}
+	skirt.palettes = {"default": {"cloth": "olive 2", "hem": "brown 5"},
+		"dusk": {"cloth": "purple 2", "hem": "cool gray 4"}}
 	full.add_item(skirt)
 	var hood := GarmentItem.create("hood", "Hood", "hat")
 	hood.add_special("hood")
 	hood.roles = ["cloth", "lining"]
-	hood.colorways = {"default": {"cloth": "ink", "lining": "rust"}}
+	hood.palettes = {"default": {"cloth": "blue 1", "lining": "brown 2"}}
 	full.add_item(hood)
 	var sash := GarmentItem.create("sash", "Sash", "accessory")
 	sash.mirror = false
 	sash.edge_style = GarmentItem.EdgeStyle.HARD
 	sash.draw_order = 57
-	sash.colorways = {"default": {"cloth": "sage"}}
+	sash.palettes = {"default": {"cloth": "sage 3"}}
 	sash.set_region("upper_chest.L.F", "cloth", 2)
 	sash.set_region("lower_chest.R.F", "cloth", 0)
 	full.add_item(sash)
 	full.save_outfit("travel", [
-		{"item": "skirt", "colorway": "dusk"},
-		{"item": "hood", "colorway": "default"},
-		{"item": "sash", "colorway": "default"},
+		{"item": "skirt", "palette": "dusk"},
+		{"item": "hood", "palette": "default"},
+		{"item": "sash", "palette": "default"},
 	])
 
 	var once := full.to_text()
@@ -91,41 +90,79 @@ static func run(t: TestReport) -> void:
 	t.check_equal(typeof(reloaded_skirt.special_params(0)["flare"]), TYPE_INT,
 		"an int parameter reloads as an int, not a float")
 
-	t.group("wardrobe: colors survive exactly")
-	for key in original.palette_names():
-		var color := original.color(key)
-		var round_tripped := JsonIO.hex_to_color(JsonIO.color_to_hex(color))
-		t.check(color.to_html(false) == round_tripped.to_html(false),
-			"palette color %s survives hex" % key)
-	t.check(original.color("no such color") == Color.MAGENTA,
-		"a missing palette color is loud, not quietly plausible")
+	t.group("the game's colors: a fixed list of 64")
+	var color_names := GameColors.names()
+	var color_values := {}
+	for name in color_names:
+		color_values[GameColors.color(name).to_html(false)] = true
+	t.check(color_names.size() == 64 and GameColors.COUNT == 64 and color_values.size() == 64 and GameColors.LIST.size() == 64,
+		"64 names, 64 different colors (Resurrect 64)", "%d names, %d colors" % [color_names.size(), color_values.size()])
+	t.check(GameColors.color("warm gray 1").to_html(false) == "2e222f" and GameColors.color("white").to_html(false) == "ffffff"
+		and GameColors.color("pink 6").to_html(false) == "fdcbb0" and GameColors.color("blue 3").to_html(false) == "4d65b4",
+		"the list's first and last and two between are Resurrect 64's")
+	var rising := true
+	var longest := 0
+	var counted := 0
+	for run in GameColors.runs():
+		var in_run: Array = run[1]
+		longest = maxi(longest, in_run.size())
+		counted += in_run.size()
+		for i in range(1, in_run.size()):
+			rising = rising and GameColors.color(String(in_run[i])).get_luminance() \
+				> GameColors.color(String(in_run[i - 1])).get_luminance()
+			rising = rising and (String(in_run[i]) == "%s %d" % [String(run[0]), i + 1] or String(in_run[i]) == GameColors.WHITE)
+	t.check(rising and GameColors.runs().size() == 13 and longest == ColorChart.COLUMNS and counted == 64,
+		"13 runs, each from dark to light, each color named by its run and its place in it (white the one exception)",
+		"%d runs, the longest %d" % [GameColors.runs().size(), longest])
+	var itself := true
+	for name in color_names:
+		itself = itself and GameColors.nearest(GameColors.color(name)) == name
+	t.check(itself and GameColors.nearest(Color8(250, 250, 248)) == "white" and GameColors.nearest(Color8(58, 104, 170)) == "blue 3",
+		"the nearest color of the list to one of its own is itself; to an off-white, white; to a mid blue, blue 3")
+	t.check(GameColors.has(GameColors.DEFAULT) and GameColors.has(GameColors.DEFAULT_BROW_HAIR)
+		and not GameColors.has("ink") and not GameColors.has(""), "what the code starts things in is in the list")
+	t.check(GameColors.color("no such color") == Color.MAGENTA,
+		"a name that is not in the list is loud, not quietly plausible")
+	var listed := true
+	for id in original.items.keys():
+		var it: GarmentItem = original.items[id]
+		for palette in it.palettes.keys():
+			for role in (it.palettes[palette] as Dictionary).keys():
+				var named := String(it.palettes[palette][role])
+				listed = listed and (GameColors.has(named) or GameColors.is_reference(named))
+	for id in original.eye_sets.keys():
+		for palette in (original.eye_sets[id] as EyeSet).palettes.keys():
+			for role in ((original.eye_sets[id] as EyeSet).palettes[palette] as Dictionary).keys():
+				listed = listed and GameColors.has(String((original.eye_sets[id] as EyeSet).palettes[palette][role]))
+	t.check(listed and not original.to_json().has("palette") and not original.to_json().has("colors"),
+		"every color the starter wardrobe uses is one of the 64, and its file has no color list of its own")
 
-	t.group("wardrobe: items and colorways")
+	t.group("wardrobe: items and palettes")
 	var tunic := original.item("tunic")
 	t.check(tunic != null, "the starter tunic is present")
 	if tunic == null:
 		return
-	t.check(tunic.colorway_names().size() >= 2, "the tunic has more than one colorway")
+	t.check(tunic.palette_names().size() >= 2, "the tunic has more than one palette")
 	var tones_default := original.tones_for("tunic", "default", "cloth")
 	var tones_rust := original.tones_for("tunic", "rust", "cloth")
 	t.check(tones_default[1] != tones_rust[1],
-		"two colorways of one item resolve to different colors")
+		"two palettes of one item resolve to different colors")
 	t.check_equal(tones_default.size(), 3, "a color resolves to a light/mid/dark triple")
 
 	# The garment color formula, SPEC section 6.
 	var base := Color8(100, 100, 100)
-	var tones := Palette.garment_tones(base)
+	var tones := GameColors.garment_tones(base)
 	t.check(tones[0].r > base.r, "the light tone is lighter than the base")
 	t.check(tones[2].r < base.r, "the dark tone is darker than the base")
-	t.check_near(tones[2].r, base.r * Palette.GARMENT_DARK_SCALE,
+	t.check_near(tones[2].r, base.r * GameColors.GARMENT_DARK_SCALE,
 		"dark is the base times 0.68")
-	t.check_near(tones[0].r, base.r + (1.0 - base.r) * Palette.GARMENT_LIGHT_LIFT,
+	t.check_near(tones[0].r, base.r + (1.0 - base.r) * GameColors.GARMENT_LIGHT_LIFT,
 		"light lifts the base 28 per cent toward white")
 
 	t.group("wardrobe: the mirror flag is not destructive")
 	var item := GarmentItem.create("sash", "Sash", "accessory")
 	item.roles = ["cloth"]
-	item.colorways = {"default": {"cloth": "ochre"}}
+	item.palettes = {"default": {"cloth": "brown 5"}}
 	item.mirror = false
 	item.set_region("upper_chest.L.F", "cloth", 1)
 	item.set_region("lower_chest.R.F", "cloth", 2)
@@ -153,11 +190,11 @@ static func run(t: TestReport) -> void:
 			var worn_item := original.item(String(e["item"]))
 			t.check(worn_item != null, "outfit item %s exists" % e["item"])
 			if worn_item != null:
-				t.check(worn_item.has_colorway(String(e["colorway"])),
-					"outfit colorway %s exists on %s" % [e["colorway"], e["item"]])
+				t.check(worn_item.has_palette(String(e["palette"])),
+					"outfit palette %s exists on %s" % [e["palette"], e["item"]])
 
 	# An outfit that names a deleted item must not break on load.
-	original.save_outfit("test", [{"item": "ghost", "colorway": "default"}])
+	original.save_outfit("test", [{"item": "ghost", "palette": "default"}])
 	t.check_equal(original.outfit("test").size(), 0,
 		"an outfit silently drops items that are no longer in the wardrobe")
 

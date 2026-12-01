@@ -2,7 +2,7 @@
 class_name ItemDetailsPanel
 extends EditorPanel
 
-## What the chosen item is: its name and, for clothing, its category and its layer; and which of its colorways is
+## What the chosen item is: its name and, for clothing, its category and its layer; and which of its palettes is
 ## being looked at (when it has more than one). Whether a character wears it is the Character tab's business.
 ##
 ## A clothing item's Layer says where it is worn among the others (GarmentItem.LAYERS): where two worn things cover
@@ -14,7 +14,7 @@ var _details: VBoxContainer = null
 var _name: LineEdit = null
 var _category: OptionButton = null
 var _layer: OptionButton = null
-var _colorway: OptionButton = null
+var _palette: OptionButton = null
 
 
 func _build() -> void:
@@ -56,12 +56,12 @@ func _build() -> void:
 		commit("Set layer of %s" % it.name)
 		refresh())
 
-	_colorway = labeled(_details, "Colorway", OptionButton.new()) as OptionButton
-	_colorway.tooltip_text = "Which of its sets of colors is shown and edited"
-	_colorway.item_selected.connect(func(_i: int) -> void:
+	_palette = labeled(_details, "Palette", OptionButton.new()) as OptionButton
+	_palette.tooltip_text = "Which of its sets of colors is shown and edited"
+	_palette.item_selected.connect(func(_i: int) -> void:
 		if is_guarded():
 			return
-		selection.set_colorway(option_value(_colorway)))
+		selection.set_palette(option_value(_palette)))
 
 
 func refresh() -> void:
@@ -81,8 +81,8 @@ func refresh() -> void:
 		for name in GarmentItem.LAYERS:
 			layer_labels.append(GarmentItem.layer_label(name))
 		fill_options(_layer, GarmentItem.LAYERS, it.layer, layer_labels)
-		fill_options(_colorway, it.colorway_names(), selection.colorway)
-		_colorway.get_parent().visible = it.colorways.size() > 1         # with one there is nothing to choose
+		fill_options(_palette, it.palette_names(), selection.palette)
+		_palette.get_parent().visible = it.palettes.size() > 1         # with one there is nothing to choose
 	end_guard()
 
 

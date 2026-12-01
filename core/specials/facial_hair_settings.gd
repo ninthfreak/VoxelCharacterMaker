@@ -52,13 +52,13 @@ static func migrate(params: Dictionary) -> Dictionary:
 
 
 ## The two colors facial hair needs, whatever an item was saved with: before the four parts and the length, a
-## stubble item had only "stubble" and a chinstrap only "hair". Each colorway gets the character's own for a role
+## stubble item had only "stubble" and a chinstrap only "hair". Each palette gets the character's own for a role
 ## it lacks.
 static func complete_roles(item: GarmentItem) -> void:
 	for role in [ROLE_HAIR, ROLE_STUBBLE]:
 		if not item.roles.has(role):
 			item.roles.append(role)
-		for way in item.colorways.keys():
-			var set_for: Dictionary = item.colorways[way]
+		for palette in item.palettes.keys():
+			var set_for: Dictionary = item.palettes[palette]
 			if not set_for.has(role):
-				set_for[role] = Palette.REF_HAIR if role == ROLE_HAIR else Palette.REF_STUBBLE
+				set_for[role] = GameColors.REF_HAIR if role == ROLE_HAIR else GameColors.REF_STUBBLE

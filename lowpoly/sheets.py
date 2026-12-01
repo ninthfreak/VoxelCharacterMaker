@@ -202,8 +202,8 @@ def sheet_bodies():
                  band(tl, [f"sitting, {b}" for b in order] + [f"striding, {b}" for b in order], gap_after=(3,))))
 
     beard = w.facial_hair(fh.PARTS, "long")
-    cast = [("male", w.outfit("overalls"), dict(skin="tan", features=[("short_crop", "auburn"), (beard, "default")], eyes=dict(colorway="amber"))),
-            ("female", shown["robe"], dict(skin="brown", features=[("short_crop", "black")], eyes=dict(colorway="blue"), mouth="smile"))]
+    cast = [("male", w.outfit("overalls"), dict(skin="tan", features=[("short_crop", "auburn"), (beard, "default")], eyes=dict(palette="amber"))),
+            ("female", shown["robe"], dict(skin="brown", features=[("short_crop", "black")], eyes=dict(palette="blue"), mouth="smile"))]
     tl = []; lab = []
     for sex, worn, who in cast:
         for b in ("average", "short"):
@@ -379,7 +379,7 @@ def sheet_regions():
              band(tl, lab, gap_after=(2,)))]
     looks = [
         ("2. Tunic, trousers, boots (the 'everyday' outfit)", "the top stands one step off the body, with its collar and waist trims; the trousers are skin-tight, with a waistband, and knee and ankle trims in the cloth's own color",
-         [(e["item"], e["colorway"]) for e in w.outfits["everyday"]]),
+         [(e["item"], e["palette"]) for e in w.outfits["everyday"]]),
         ("3. One-shoulder top, trousers, boots", "mirror off: the two sides of the top have their own regions",
          [("boots", "default"), ("trousers", "denim"), ("one_shoulder_top", "default")]),
         ("4. Shirt, bib, trousers, boots (overalls without the straps)", "all skin-tight; the bib shows over the shirt because it draws later, and only covers the front of the lower chest",
@@ -403,7 +403,7 @@ def sheet_joints(sex="female"):
     b = lb.build(sex); ok, text = lb.check(b)
     assert ok, text
     # the robe top's own colors are near-black, which hides its folds on this background: show it in teal and bone
-    w.items["robe_top"]["colorways"]["shown"] = {"cloth": "teal", "trim": "bone"}
+    w.items["robe_top"]["palettes"]["shown"] = {"cloth": "teal 2", "trim": "cool gray 4"}
     worn = [("boots", "default"), ("trousers", "default"), ("robe_top", "shown")]
     looks = {"bare": ld.dress(b, w, []).polys, "dressed": ld.dress(b, w, worn).polys}
     made = {}; added = {}
@@ -508,10 +508,10 @@ def called_out(tile, scale, z_top, notes, margin=380):
 def sheet_faces():
     """The face on the low-poly heads: eyes with lashes and lids, eyebrows, the mouth, facial hair."""
     w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
-    standard = w.eye_sets["standard"]                                # eye color is a colorway: make two more, as the editor would
-    for name in ("blue", "amber"): standard["colorways"][name] = dict(standard["colorways"]["default"], pupil="eye_" + name)
+    standard = w.eye_sets["standard"]                                # eye color is a palette: make two more, as the editor would
+    for name in ("blue", "amber"): standard["palettes"][name] = dict(standard["palettes"]["default"], pupil="eye_" + name)
     crop = w.features["short_crop"][1]
-    for name in ("fair", "gray"): crop["colorways"][name] = {"hair": "hair_" + name}
+    for name in ("fair", "gray"): crop["palettes"][name] = {"hair": "hair_" + name}
     big = dict(scale=20.0, width=22.0, z_range=(24.5, 43.5)); mid = dict(scale=18.0, width=22.0, z_range=(24.5, 43.5))
     bodies = {}; notes = set()
 
@@ -549,9 +549,9 @@ def sheet_faces():
                       [f"{tone} skin, {h} head" for tone, h in zip(tones, heads)])))
     plan = [("default", "default", "dark eyes, brown hair"), ("blue", "black", "blue eyes, black hair"), ("amber", "auburn", "amber eyes, auburn hair"),
             ("default", "fair", "dark eyes, fair hair"), ("blue", "gray", "blue eyes, gray hair"), ("default", None, "bald: brows of dark brown")]
-    rows.append(("6. Eye color, and eyebrows that follow the hair", "eye color is a colorway of the eye set, and so is the lash line's color. The eyebrow is the hair's color one shade darker. "
+    rows.append(("6. Eye color, and eyebrows that follow the hair", "eye color is a palette of the eye set, and so is the lash line's color. The eyebrow is the hair's color one shade darker. "
                  "The hair is a stand-in: hair itself is not rebuilt yet.",
-                 band([tile(0, 8, frame=mid, eyes=dict(colorway=eye), features=[("short_crop", hair)] if hair else []) for eye, hair, _ in plan], [p[2] for p in plan])))
+                 band([tile(0, 8, frame=mid, eyes=dict(palette=eye), features=[("short_crop", hair)] if hair else []) for eye, hair, _ in plan], [p[2] for p in plan])))
     man = dict(head="strong", sex="male", frame=mid, skin="light")
     tl = []; lab = []
     for parts, length, name in ((fh.PARTS, "stubble", "full beard, stubble"), (fh.PRESETS["goatee and mustache"], "short", "goatee and mustache, short"),
@@ -561,10 +561,10 @@ def sheet_faces():
         lab += [name, "turned"]
     rows.append(("7. Facial hair", "three of the ways to wear it. Facial hair has a sheet of its own: facial_hair.png.", band(tl, lab, gap_after=(1, 3))))
     full = dict(scale=13.0, width=24.0, z_range=(-0.5, 43.0)); tiny = dict(scale=5.0, width=24.0, z_range=(-0.5, 43.0))
-    cast = [("female", "round", w.outfit("everyday"), dict(skin="light", features=[("short_crop", "auburn")], eyes=dict(colorway="blue"), mouth="smile"), "everyday, smiling"),
+    cast = [("female", "round", w.outfit("everyday"), dict(skin="light", features=[("short_crop", "auburn")], eyes=dict(palette="blue"), mouth="smile"), "everyday, smiling"),
             ("male", "strong", w.outfit("overalls"), dict(skin="tan", features=[("short_crop", "black"), (w.facial_hair(fh.PARTS, "medium"), "default")], eyes=dict(lids="unimpressed")), "overalls, full beard"),
             ("female", "heart", w.outfit("dress"), dict(skin="brown", features=[("short_crop", "black")], eyes=dict(lids="sad"), mouth="frown"), "dress, sad"),
-            ("male", "boxy", _shown(w)["traveling"], dict(skin="pale", features=[("short_crop", "gray"), (w.facial_hair(fh.PARTS, "stubble"), "default")], eyes=dict(lids="angry", colorway="amber"), mouth="frown"), "green cloak, stubble, angry")]
+            ("male", "boxy", _shown(w)["traveling"], dict(skin="pale", features=[("short_crop", "gray"), (w.facial_hair(fh.PARTS, "stubble"), "default")], eyes=dict(lids="angry", palette="amber"), mouth="frown"), "green cloak, stubble, angry")]
     tl = []; lab = []
     for sex, h, worn, who, name in cast:
         tl += [tile(0, 12, head=h, sex=sex, frame=full, worn=worn, **who), tile(35, 15, head=h, sex=sex, frame=full, worn=worn, **who)]
@@ -580,7 +580,7 @@ def sheet_beards():
     """Facial hair on the low-poly heads: four parts, each on or off, and one length."""
     w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
     crop = w.features["short_crop"][1]
-    for name in ("black", "auburn", "fair", "gray"): crop["colorways"].setdefault(name, {"hair": "hair_" + name})
+    for name in ("black", "auburn", "fair", "gray"): crop["palettes"].setdefault(name, {"hair": "hair_" + name})
     mid = dict(scale=18.0, width=22.0, z_range=(23.5, 43.5))
     bodies = {}; notes = set()
 
@@ -624,7 +624,7 @@ def sheet_beards():
     full = dict(scale=13.0, width=24.0, z_range=(-0.5, 43.0)); tiny = dict(scale=5.0, width=24.0, z_range=(-0.5, 43.0))
     cast = [(fh.PARTS, "medium", "black", "strong", w.outfit("overalls"), dict(skin="tan"), "overalls: full beard, medium"),
             (fh.PRESETS["goatee and mustache"], "short", "auburn", "round", w.outfit("everyday"), dict(skin="light", mouth="smile"), "everyday: goatee, mustache"),
-            (fh.PARTS, "stubble", "gray", "boxy", _shown(w)["traveling"], dict(skin="pale", eyes=dict(lids="angry", colorway="amber"), mouth="frown"), "green cloak: stubble"),
+            (fh.PARTS, "stubble", "gray", "boxy", _shown(w)["traveling"], dict(skin="pale", eyes=dict(lids="angry", palette="amber"), mouth="frown"), "green cloak: stubble"),
             (fh.PRESETS["Amish"], "long", None, "oval", w.outfit("toga"), dict(skin="medium", eyes=dict(lids="unimpressed")), "toga: bald, Amish, long")]
     tl = []; lab = []
     for parts, ln, hair, h, clothes, who, name in cast:
@@ -638,11 +638,11 @@ def sheet_beards():
 
 
 def _shown(w):
-    """Colorways for pictures: the robe and the cloak are near-black in their own colors, which hides every fold on
+    """Palettes for pictures: the robe and the cloak are near-black in their own colors, which hides every fold on
     this background, so they are also shown in green."""
     for item in ("robe_top", "robe_skirt"):
-        if "moss" not in w.items[item]["colorways"]: w.items[item]["colorways"]["moss"] = {"cloth": "moss", "trim": "ochre", "hem": "ochre"}
-    w.items["cloak"]["colorways"]["shown"] = {"cloth": "moss", "hem": "ochre", "lining": "rust"}
+        if "moss" not in w.items[item]["palettes"]: w.items[item]["palettes"]["moss"] = {"cloth": "olive 2", "trim": "brown 5", "hem": "brown 5"}
+    w.items["cloak"]["palettes"]["shown"] = {"cloth": "olive 2", "hem": "brown 5", "lining": "brown 2"}
     return dict(robe=[("boots", "default"), ("trousers", "default"), ("robe_top", "moss"), ("robe_skirt", "moss")],
                 traveling=[("boots", "default"), ("trousers", "default"), ("tunic", "rust"), ("cloak", "shown")])
 
@@ -793,13 +793,13 @@ def sheet_types():
     poses = {name: ps.from_game(v["parts"]) for name, v in game.tables()["poses"].items()}
     clothes = [("boots", "default"), ("trousers", "default"), ("tunic", "rust")]
     beard = w.facial_hair(("mustache", "sideburns", "goatee", "cheeks"), "short")
-    colors = {"hair": "@hair", "tie": "rust", "horn": "bone", "plate": "slate"}
+    colors = {"hair": "@hair", "tie": "brown 2", "horn": "cool gray 4", "plate": "cool gray 2"}
 
     def item(kind, **settings):
         item_id = kind + " " + " ".join(f"{k}={v}" for k, v in sorted(settings.items()))
         roles = list(dr.ROLES[kind])
         w.items[item_id] = dict(name=item_id, category="accessory", draw_order=80, edge_style="soft", mirror=True, roles=roles,
-                                colorways={"default": {r: colors[r] for r in roles}}, coverage={},
+                                palettes={"default": {r: colors[r] for r in roles}}, coverage={},
                                 specials=[dict(type=kind, params=dict(settings))])
         return (item_id, "default")
 

@@ -16,11 +16,11 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 
 
 static func _figure(library: LowpolyLibrary, w: Wardrobe, body: String, worn: Array, eye_set: String = "",
-		colorway: String = "") -> LowpolyFigure:
+		palette: String = "") -> LowpolyFigure:
 	var req := CharacterRequest.make(body, "round", w)
 	req.worn = worn
 	req.eye_set_id = eye_set
-	req.eye_colorway = colorway
+	req.eye_palette = palette
 	return LowpolyAssembler.assemble(library, req)
 
 
@@ -46,7 +46,7 @@ static func _eye_sets(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(not edited.is_symmetric(), "painting one eye alone breaks symmetry")
 	t.check_equal(edited.role_at(EyeSet.EYE_LEFT, 0, 2), EyeSet.ROLE_SKIN, "and skin clears the cell")
 	# Files from before the expressions were retired load their neutral drawing.
-	var legacy := {"name": "Old", "colorways": {}, "expressions": {
+	var legacy := {"name": "Old", "palettes": {}, "expressions": {
 		"neutral": {"left": [[2, 2, "pupil"]], "right": [[2, 2, "pupil"]]},
 		"happy": {"left": [[0, 0, "line"]], "right": [[0, 0, "line"]]}}}
 	var old := EyeSet.from_json("old", legacy)
@@ -56,17 +56,17 @@ static func _eye_sets(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(JSON.stringify(EyeSet.from_json("test", json).to_json(), "", true) == JSON.stringify(json, "", true),
 		"an eye set round-trips")
 
-	t.group("model: an eye colorway colors the pupils")
+	t.group("model: an eye palette colors the pupils")
 	var w := Wardrobe.create_default()
 	t.check(w.eye_set("standard") != null, "the default wardrobe has the standard set")
 	var set_: EyeSet = w.eye_set("standard")
-	set_.add_colorway("blue")
-	set_.set_palette_key("blue", EyeSet.ROLE_PUPIL, "eye_blue")
+	set_.add_palette("blue")
+	set_.set_color_name("blue", EyeSet.ROLE_PUPIL, "blue 3")
 	var blue := false
 	for p in _figure(library, w, "male_average", [], "standard", "blue").polygons:
 		if String(p.get("role", "")) == EyeSet.ROLE_PUPIL:
-			blue = (p["color"] as Color).is_equal_approx(w.color("eye_blue"))
-	t.check(blue, "the pupils take the colorway's color from the palette")
+			blue = (p["color"] as Color).is_equal_approx(GameColors.color("blue 3"))
+	t.check(blue, "the pupils take the palette's color, one of the game's")
 
 
 # ---------------------------------------------------------- wardrobe v2 ----
@@ -89,14 +89,15 @@ static func _wardrobe_v2(t: TestReport) -> void:
 	t.group("model: version 1 files still load")
 	var v1 := {
 		"format": Wardrobe.FORMAT, "version": 1,
+		# as such a file spelled it: its own color list under "palette", an item's sets of colors as "colourways"
 		"palette": {"ink": "#262a3a"},
 		"items": {
 			"old_hair": {"name": "Old hair", "category": "hair", "draw_order": 70, "kind": "parametric",
-				"edge_style": "soft", "mirror": true, "roles": ["hair"], "colorways": {"default": {"hair": "ink"}},
+				"edge_style": "soft", "mirror": true, "roles": ["hair"], "colourways": {"default": {"hair": "ink"}},
 				"coverage": {"crown.L.F": {"role": "hair", "bulk": 1}}},
 			"old_skirt": {"name": "Old skirt", "category": "bottom", "draw_order": 10, "kind": "special",
 				"special_type": "skirt", "special_params": {"length": "to_knee", "flare": 2.0}, "edge_style": "soft",
-				"mirror": true, "roles": ["cloth"], "colorways": {"default": {"cloth": "ink"}}},
+				"mirror": true, "roles": ["cloth"], "colourways": {"default": {"cloth": "ink"}}},
 		},
 		"outfits": {},
 	}
@@ -107,6 +108,10 @@ static func _wardrobe_v2(t: TestReport) -> void:
 			"its special item becomes an item with one special shape")
 		t.check_equal(typeof(migrated.item("old_skirt").special_params(0)["flare"]), TYPE_INT,
 			"with its settings normalized")
+		t.check(migrated.item("old_hair").palettes == {"default": {"hair": "blue 1"}}
+			and migrated.item("old_skirt").color_name_for("default", "cloth") == "blue 1",
+			"and its colors are the game's: the old starter ink is blue 1")
+	_old_colors(t)
 
 
 # --------------------------------------------------------------- regions ----
@@ -158,7 +163,7 @@ static func _special_settings(t: TestReport) -> void:
 
 	t.group("model: old drawn shapes")
 	var old := {"name": "Old", "category": "hair", "draw_order": 70, "roles": ["hair"],
-		"colorways": {"default": {"hair": "hair_black"}}, "coverage": {}, "specials": [
+		"palettes": {"default": {"hair": "warm gray 1"}}, "coverage": {}, "specials": [
 			{"type": "shape", "params": {"anchor": "nape", "wrap": false, "mirror": true, "cells": [[0, 1, 0, "hair"]]}},
 			{"type": "shape", "params": {"anchor": "chin", "wrap": false, "mirror": true, "cells": [[0, 0, 0, "hair"]]}},
 			{"type": "shape", "params": {"anchor": "hip", "wrap": true, "mirror": true, "cells": [[0, 0, 0, "hair"]]}}]}
@@ -168,14 +173,87 @@ static func _special_settings(t: TestReport) -> void:
 	t.check(JSON.stringify(read.special_params(0)) == JSON.stringify(SpecialItem.default_params("ponytail"))
 		and not (read.special_params(2)["cells"] as Array).is_empty(),
 		"at the type's own defaults; the one kept keeps its drawing")
-	t.check(read.roles.has("tie") and String(read.colorways["default"]["tie"]) == "rust",
-		"the item gains the roles its new shapes color, in every colorway")
+	t.check(read.roles.has("tie") and String(read.palettes["default"]["tie"]) == "brown 2",
+		"the item gains the roles its new shapes color, in every palette")
 	var fresh := GarmentItem.create("plain", "Plain", "accessory")
-	fresh.colorways = {"default": {}}
+	fresh.palettes = {"default": {}}
 	fresh.add_special("horns")
-	t.check(fresh.roles.has("horn") and String(fresh.colorways["default"]["horn"]) == "bone",
+	t.check(fresh.roles.has("horn") and String(fresh.palettes["default"]["horn"]) == "cool gray 4",
 		"adding a shape of its own adds the roles it colors")
 	t.check(int(SpecialItem.with_defaults("skirt", {"length": "to_ankle"})["flare"]) == 1, "a setting not saved is its default")
+
+
+## A wardrobe file from before version 6: its own color list, "colourways", British spelling. It opens with every
+## color it used as one of the game's 64, and is written back as version 6.
+static func _old_colors(t: TestReport) -> void:
+	t.group("model: a file from before the fixed colors opens with its colors converted")
+	var eyes := EyeSet.standard().to_json()
+	eyes.erase("palettes")
+	eyes["colourways"] = {"default": {"white": "eye_white", "pupil": "eye_dark", "line": "lid"}}
+	var v5 := {
+		"format": Wardrobe.FORMAT, "version": 5,
+		"palette": {"ink": "#262a3a", "rust": "#a65430", "ochre": "#ff0000", "mine": "#3a68aa", "hair_grey": "#a0a0a4",
+			"eye_white": "#fafaf8", "eye_dark": "#14141a", "lid": "#462618"},
+		"items": {"coat": {"name": "Coat", "category": "top", "layer": "armour", "roles": ["cloth", "trim"],
+			"colourways": {"default": {"cloth": "ink", "trim": "mine"}, "red": {"cloth": "rust", "trim": "gone"},
+				"loud": {"cloth": "ochre", "trim": "ochre"}},
+			"coverage": {"belly.L.F": {"role": "cloth", "bulk": 1}}}},
+		"features": {
+			"hair": {"mop": {"name": "Mop", "category": "hair", "roles": ["hair"],
+				"colourways": {"default": {"hair": "hair_grey"}}, "coverage": {"crown.L.F": {"role": "hair", "bulk": 1}}}},
+			"facial_hair": {"beard": {"name": "Beard", "category": "facial_hair", "roles": ["hair", "stubble"],
+				"colourways": {"default": {"hair": "@hair", "stubble": "@stubble"}}, "coverage": {},
+				"specials": [{"type": "facial_hair", "params": {"moustache": false, "sideburns": true, "goatee": true,
+					"cheeks": true, "length": "short"}}]}},
+		},
+		"eye_sets": {"standard": eyes},
+		"outfits": {"work": [{"item": "coat", "colourway": "red"}]},
+		"characters": {"sam": {"name": "Sam", "skin_tone": "tan", "hair_id": "mop", "hair_colourway": "default",
+			"facial_id": "beard", "brow_hair": "hair_grey", "worn": [{"item": "coat", "colourway": "red"}]}},
+	}
+	var kept := JSON.stringify(v5)
+	var w := Wardrobe.from_json(v5)
+	if not t.check(w != null, "a version 5 file loads"):
+		return
+	var coat := w.item("coat")
+	t.check(coat.palettes["default"] == {"cloth": "blue 1", "trim": "blue 3"},
+		"a starter color still at its starter value is the color it was re-picked as (ink: blue 1); a color of the "
+		+ "file's own is the nearest of the 64 (a mid blue: blue 3)", str(coat.palettes["default"]))
+	t.check(String(coat.palettes["loud"]["cloth"]) == GameColors.nearest(Color.html("ff0000"))
+		and String(coat.palettes["loud"]["cloth"]) != "brown 5",
+		"a starter color that had been changed goes by its value, not its name", String(coat.palettes["loud"]["cloth"]))
+	t.check(String(coat.palettes["red"]["cloth"]) == "brown 2" and String(coat.palettes["red"]["trim"]) == "gone",
+		"a name the file's list did not have is left as it was (it showed magenta, and still does)")
+	t.check(coat.layer == "armor", "the layer it spelled armour is armor")
+	t.check(w.item("mop").color_name_for("default", "hair") == "cool gray 3", "hair_grey, as it was spelled, is cool gray 3")
+	var beard := w.item("beard")
+	t.check(beard.special_params(0).get("mustache") == false and not beard.special_params(0).has("moustache")
+		and beard.color_name_for("default", "hair") == GameColors.REF_HAIR,
+		"facial hair's moustache setting is its mustache setting, and a color that follows the hair still does")
+	t.check(w.eye_set("standard").palettes == {"default": EyeSet.default_colors()},
+		"the old stock eye colors are today's", str(w.eye_set("standard").palettes))
+	t.check_equal(w.outfit("work"), [{"item": "coat", "palette": "red"}], "an outfit's entry names its palette")
+	var sam := w.character("sam")
+	t.check(sam != null and sam.hair_palette == "default" and sam.brow_hair == "cool gray 3" and sam.skin_tone == "tan"
+		and sam.worn == [{"item": "coat", "palette": "red"}],
+		"a saved character keeps its hair's palette, its brows' color (converted), its skin tone and what it wears")
+	var text := w.to_text()
+	t.check(int(w.to_json()["version"]) == Wardrobe.VERSION and not text.contains("colourway") and not text.contains("colorway")
+		and not text.contains("armour") and not text.contains("moustache") and not w.to_json().has("palette"),
+		"saved again it is a version %d file, with none of the old words" % Wardrobe.VERSION)
+	t.check(Wardrobe.from_json(JSON.parse_string(text)).to_text() == text, "which round-trips")
+	t.check(JSON.stringify(v5) == kept, "reading the old file changed nothing in what was read")
+
+	# for a few days the keys were American and the colors still the file's own
+	var between := {"format": Wardrobe.FORMAT, "version": 5, "palette": {"moss": "#607046"},
+		"items": {"hat": {"name": "Hat", "category": "hat", "roles": ["cloth"], "colorways": {"default": {"cloth": "moss"}},
+			"coverage": {}}},
+		"outfits": {"out": [{"item": "hat", "colorway": "default"}]},
+		"characters": {"al": {"name": "Al", "right_hand_colorway": "x", "worn": [{"item": "hat", "colorway": "default"}]}}}
+	var w2 := Wardrobe.from_json(between)
+	t.check(w2 != null and w2.item("hat").palettes == {"default": {"cloth": "olive 2"}}
+		and w2.outfit("out") == [{"item": "hat", "palette": "default"}] and w2.character("al").right_hand_palette == "x",
+		"a file with colorways (the spelling between) opens the same way")
 
 
 # -------------------------------------------------------- starter outfits ----
@@ -207,7 +285,7 @@ static func _starter_outfits(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("model: overalls are an outfit of three pieces in one color")
 	t.check(w.outfit_names().has("overalls") and w.outfit_names().has("shirt and suspenders"),
 		"the starter wardrobe has both outfits", ", ".join(w.outfit_names()))
-	var denim := w.color("denim")
+	var denim := GameColors.color("blue 3")
 	for id in library.body_ids():
 		var o := _figure(library, w, id, w.outfit("overalls"))
 		var seen := {}

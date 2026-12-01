@@ -1,7 +1,7 @@
 """Garments from the project's wardrobe file onto a region-tagged low-poly body.
 
-It reads the project's own wardrobe JSON (palette, items with coverage = {region key: {role, bulk}}, mirror flag, draw
-order, colorways, special shapes, outfits) and applies the parametric rules of SPEC 7.3 to polygons instead of voxels:
+It reads the project's own wardrobe JSON (items with coverage = {region key: {role, bulk}}, mirror flag, draw
+order, palettes, special shapes, outfits) and applies the parametric rules of SPEC 7.3 to polygons instead of voxels:
 
   1  bulk 0 recolors the body's own polygons; bulk N lifts them N units off the body
   2  growth is sideways, so a covered band next to a bare one makes a level hem step
@@ -44,7 +44,8 @@ class Wardrobe:
     def __init__(self, path):
         d = json.load(open(path))
         assert d["format"] == "voxel_wardrobe"
-        self.palette = {k: hex_rgb(v) for k, v in d["palette"].items()}
+        import game                                                # the game's 64 colors, by name: its list, not a copy
+        self.colors = {k: tuple(v) for k, v in game.tables()["colors"].items()}
         self.items = d["items"]; self.outfits = d["outfits"]
         self.eye_sets = d.get("eye_sets", {})
         self.features = {}                    # hair, facial hair, face accessories: feature id -> (slot, item)
@@ -52,7 +53,7 @@ class Wardrobe:
             for item_id, item in items.items(): self.features[item_id] = (slot, item)
 
     def outfit(self, name):
-        return [(e["item"], e["colorway"]) for e in self.outfits[name]]
+        return [(e["item"], e["palette"]) for e in self.outfits[name]]
 
     def facial_hair(self, parts, length):
         """A facial hair feature with these parts on and this length (facial_hair.py), added to the wardrobe if it is
@@ -170,10 +171,10 @@ def pose_heights(body):
 
 def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, brow=None, mouth=None, special_shapes=True):
     """A figure, dressed. Returns a Look.
-    worn      [(item id, colorway)] from the wardrobe's items
-    features  [(feature id, colorway)] from its features: hair, facial hair (Wardrobe.facial_hair makes any)
+    worn      [(item id, palette)] from the wardrobe's items
+    features  [(feature id, palette)] from its features: hair, facial hair (Wardrobe.facial_hair makes any)
     skin      a color, or the name of one of the game's skin tones (lids, stubble and the mouth need the name)
-    eyes      None for a blank face, or what faces.eyes takes: eye_set, colorway, lids, size ({} for the standard
+    eyes      None for a blank face, or what faces.eyes takes: eye_set, palette, lids, size ({} for the standard
               eye, neutral)
     brow      a brow color, instead of the one the hair gives
     mouth     None for no mouth, or the name of one of faces.MOUTHS
@@ -192,29 +193,29 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     tone = None
     if isinstance(skin, str):
         tone = skin; skin = tuple(game_tables()["skin"][tone]["mid"])
-    hair = None                                                      # the palette name of the hair color, if hair is worn
-    for feature_id, cw in features:
+    hair = None                                                      # the name of the hair's color, if hair is worn
+    for feature_id, pal in features:
         slot, it = wardrobe.features[feature_id]
-        name = it["colorways"][cw].get("hair", "")
+        name = it["palettes"][pal].get("hair", "")
         if slot == "hair" and name and not name.startswith("@"): hair = name
 
     def color_of(name):
-        """A palette color, or one of the game's two references: "@hair" follows the hair (dark brown when bald),
+        """One of the game's colors, or one of the game's two references: "@hair" follows the hair (dark brown when bald),
         "@stubble" is worked out from the skin tone and the hair."""
-        if name == "@hair": return wardrobe.palette[hair or game_tables()["default_brow_hair"]]
+        if name == "@hair": return wardrobe.colors[hair or game_tables()["default_brow_hair"]]
         if name == "@stubble":
             t = game_tables()
             return tuple(t["hair"][hair or t["default_brow_hair"]]["stubble"][tone or t["default_skin"]])
-        return wardrobe.palette[name]
+        return wardrobe.colors[name]
 
     polys = list(body["polys"])
     layers = []; shapes = []; whiskers = []
     known = set(lb.all_region_keys())
-    # (the item, its id, its colorway, its layer's number: -1 for a feature, which is under all clothing)
-    wearing = [(wardrobe.items[i], i, cw, LAYERS.index(wardrobe.items[i].get("layer", "clothes"))) for i, cw in worn] \
-        + [(wardrobe.features[i][1], i, cw, FEATURE_RANK) for i, cw in features]
-    for it, item_id, cw, rank in wearing:
-        colors = {role: color_of(name) for role, name in it["colorways"][cw].items() if name.startswith("@") or name in wardrobe.palette}
+    # (the item, its id, its palette, its layer's number: -1 for a feature, which is under all clothing)
+    wearing = [(wardrobe.items[i], i, pal, LAYERS.index(wardrobe.items[i].get("layer", "clothes"))) for i, pal in worn] \
+        + [(wardrobe.features[i][1], i, pal, FEATURE_RANK) for i, pal in features]
+    for it, item_id, pal, rank in wearing:
+        colors = {role: color_of(name) for role, name in it["palettes"][pal].items() if name.startswith("@") or name in wardrobe.colors}
         cov = resolve(it)
         for sp in it.get("specials", []) if special_shapes else []:
             kind = sp["type"]

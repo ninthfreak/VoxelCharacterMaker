@@ -74,6 +74,7 @@ var _hint: Label = null
 var _toast: Label = null
 var _toast_timer: Timer = null
 var _pointer := Vector2(-1, -1)     ## where the mouse was last seen (the button just pressed is under it)
+var color_chart: ColorChart = null   ## the chart of the game's colors, made when first asked for
 var _menu_file: MenuButton = null
 var _menu_edit: MenuButton = null
 var _who_pick: OptionButton = null
@@ -141,11 +142,6 @@ func _ensure_eye_set() -> void:
 	if wardrobe.eye_sets.is_empty():
 		var standard := EyeSet.standard()
 		wardrobe.eye_sets[standard.id] = standard
-		# with its colors: a file from before eye sets has none of them, and its eyes would show magenta
-		var defaults := Palette.default_wardrobe_colors()
-		for key in EyeSet.default_colors().values():
-			if not wardrobe.palette.has(key):
-				wardrobe.palette[key] = defaults[key]
 
 
 # ----------------------------------------------------------------------- UI --
@@ -208,10 +204,10 @@ func _build_ui() -> void:
 	_status.clip_text = true
 	status_row.add_child(_status)
 	_warning = Label.new()
-	_warning.add_theme_color_override("font_color", Palette.UI_ORANGE)
+	_warning.add_theme_color_override("font_color", GameColors.UI_ORANGE)
 	status_row.add_child(_warning)
 	_hint = Label.new()
-	_hint.add_theme_color_override("font_color", Palette.UI_SKY)
+	_hint.add_theme_color_override("font_color", GameColors.UI_SKY)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	status_row.add_child(_hint)
 
@@ -223,7 +219,7 @@ func _build_ui() -> void:
 	_toast.add_theme_font_size_override("font_size", 17)
 	var plate := StyleBoxFlat.new()
 	plate.bg_color = Color(0.05, 0.06, 0.09, 0.94)
-	plate.border_color = Palette.UI_SKY
+	plate.border_color = GameColors.UI_SKY
 	plate.set_border_width_all(2)
 	plate.set_content_margin_all(8)
 	plate.set_corner_radius_all(5)
@@ -430,6 +426,21 @@ func set_status_hint(text: String) -> void:
 	var at := _pointer if _pointer.x >= 0.0 else get_global_mouse_position()
 	_toast.position = (at + Vector2(14, 22)).min(room).max(Vector2(8, 8))
 	_toast_timer.start(TOAST_SECONDS)
+
+
+## Open the chart of the game's colors beside a control (the button pressed), with `current` marked. `on_pick` gets
+## the name chosen; closing the chart chooses nothing. `refs`: a color reference (follow the hair) may be chosen too.
+## `clear_of`: what the chart should not cover (the table the button is in): it opens to the left of that.
+func pick_color(by: Control, current: String, on_pick: Callable, refs: bool = false, title: String = "",
+		clear_of: Control = null) -> void:
+	if color_chart == null:
+		color_chart = ColorChart.new()
+		add_child(color_chart)
+	var pressed := Rect2i(Vector2i(by.get_screen_position()), Vector2i(by.size)) if by != null else Rect2i()
+	if clear_of != null:
+		var left := int(clear_of.get_screen_position().x)
+		pressed = Rect2i(left, pressed.position.y, pressed.end.x - left, pressed.size.y)
+	color_chart.open(current, on_pick, pressed, refs, title)
 
 
 func status_hint() -> String:

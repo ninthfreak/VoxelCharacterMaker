@@ -67,7 +67,7 @@ const FEATURE_RANK := -1
 ## dressed: kept in the wardrobe file under "held_items".
 const HELD := "held"
 const HELD_CATEGORIES: Array[String] = ["weapon", "shield", "tool", "consumable", "other"]
-const DEFAULT_COLORWAY := "default"
+const DEFAULT_PALETTE := "default"
 const DEFAULT_ROLE := "cloth"
 
 ## Edge style (SPEC 7.3 rule 7): soft for cloth, hard for plate. Kept in the file; the low-poly figure does not use
@@ -91,8 +91,8 @@ var mirror: bool = true
 ## Named parts of the design: cloth, trim, buckle...
 var roles: Array[String] = [DEFAULT_ROLE]
 
-## colorway name -> {role name -> palette color name}
-var colorways: Dictionary = {}
+## palette name -> {role name -> the name of one of the game's colors (GameColors), or a color reference}
+var palettes: Dictionary = {}
 
 ## region key -> {"role": String, "bulk": int}
 var coverage: Dictionary = {}
@@ -116,13 +116,13 @@ static func create(p_id: String, p_name: String, p_category: String = "other") -
 	item.category = p_category
 	item.draw_order = default_draw_order(p_category)
 	item.layer = default_layer(p_category)
-	item.colorways = {DEFAULT_COLORWAY: {DEFAULT_ROLE: "ink"}}
+	item.palettes = {DEFAULT_PALETTE: {DEFAULT_ROLE: GameColors.DEFAULT}}
 	return item
 
 
-## The colors a new held item starts in: light ones, to be seen against the editor's dark view (slate and ink, the
+## The colors a new held item starts in: light ones, to be seen against the editor's dark view (dark ones, the
 ## first choice, all but vanished there).
-const HELD_START_COLORS := {"main": "bone", "detail": "rust"}
+const HELD_START_COLORS := {"main": "cool gray 4", "detail": "brown 2"}
 
 
 ## A held item: one part to start from, in two roles.
@@ -130,7 +130,7 @@ static func create_held(p_id: String, p_name: String) -> GarmentItem:
 	var item := create(p_id, p_name, "weapon")
 	item.slot = HELD
 	item.roles = ["main", "detail"]
-	item.colorways = {DEFAULT_COLORWAY: HELD_START_COLORS.duplicate()}
+	item.palettes = {DEFAULT_PALETTE: HELD_START_COLORS.duplicate()}
 	item.parts = [HeldItemShape.new_part("box", "main")]
 	return item
 
@@ -274,14 +274,14 @@ func add_special(type: String) -> int:
 	return specials.size() - 1
 
 
-## Give the item the roles a special shape colors (SpecialItem.roles_of), in every colorway, where it lacks them.
+## Give the item the roles a special shape colors (SpecialItem.roles_of), in every palette, where it lacks them.
 func complete_roles_for(type: String) -> void:
 	var wanted := SpecialItem.roles_of(type)
 	for role in wanted.keys():
 		if not roles.has(String(role)):
 			roles.append(String(role))
-		for way in colorways.keys():
-			var set_for: Dictionary = colorways[way]
+		for palette in palettes.keys():
+			var set_for: Dictionary = palettes[palette]
 			if not set_for.has(role):
 				set_for[String(role)] = String(wanted[role])
 
@@ -329,55 +329,55 @@ func special_types() -> Array[String]:
 	return out
 
 
-# -------------------------------------------------------------- colorways --
+# -------------------------------------------------------------- palettes --
 
-func colorway_names() -> Array[String]:
+func palette_names() -> Array[String]:
 	var out: Array[String] = []
-	for k in colorways.keys():
+	for k in palettes.keys():
 		out.append(String(k))
 	out.sort()
 	return out
 
 
-func has_colorway(colorway: String) -> bool:
-	return colorways.has(colorway)
+func has_palette(palette: String) -> bool:
+	return palettes.has(palette)
 
 
-func first_colorway() -> String:
-	if colorways.has(DEFAULT_COLORWAY):
-		return DEFAULT_COLORWAY
-	var names := colorway_names()
+func first_palette() -> String:
+	if palettes.has(DEFAULT_PALETTE):
+		return DEFAULT_PALETTE
+	var names := palette_names()
 	return names[0] if not names.is_empty() else ""
 
 
-## The palette color name for a role in a colorway, or "" if unset.
-func palette_key_for(colorway: String, role: String) -> String:
-	var set_for: Dictionary = colorways.get(colorway, {})
+## The name of the color a role takes in a palette, or "" if unset.
+func color_name_for(palette: String, role: String) -> String:
+	var set_for: Dictionary = palettes.get(palette, {})
 	return String(set_for.get(role, ""))
 
 
-func set_palette_key(colorway: String, role: String, palette_key: String) -> void:
-	if not colorways.has(colorway):
-		colorways[colorway] = {}
-	(colorways[colorway] as Dictionary)[role] = palette_key
+func set_color_name(palette: String, role: String, color_name: String) -> void:
+	if not palettes.has(palette):
+		palettes[palette] = {}
+	(palettes[palette] as Dictionary)[role] = color_name
 
 
 func add_role(role: String) -> void:
 	if role in roles:
 		return
 	roles.append(role)
-	# A new role needs a color in every colorway, or it would render magenta.
-	for colorway in colorways.keys():
-		var set_for: Dictionary = colorways[colorway]
+	# A new role needs a color in every palette, or it would render magenta.
+	for palette in palettes.keys():
+		var set_for: Dictionary = palettes[palette]
 		if not set_for.has(role):
-			set_for[role] = "ink"
+			set_for[role] = GameColors.DEFAULT
 
 
 func remove_role(role: String) -> void:
 	roles.erase(role)
 	var fallback := roles[0] if not roles.is_empty() else DEFAULT_ROLE
-	for colorway in colorways.keys():
-		(colorways[colorway] as Dictionary).erase(role)
+	for palette in palettes.keys():
+		(palettes[palette] as Dictionary).erase(role)
 	for key in coverage.keys():
 		if String((coverage[key] as Dictionary)["role"]) == role:
 			(coverage[key] as Dictionary)["role"] = fallback
@@ -394,8 +394,8 @@ func rename_role(old_name: String, new_name: String) -> void:
 	if at < 0:
 		return
 	roles[at] = new_name
-	for colorway in colorways.keys():
-		var set_for: Dictionary = colorways[colorway]
+	for palette in palettes.keys():
+		var set_for: Dictionary = palettes[palette]
 		if set_for.has(old_name):
 			set_for[new_name] = set_for[old_name]
 			set_for.erase(old_name)
@@ -420,14 +420,14 @@ func _rename_shape_role(old_name: String, new_name: String) -> void:
 				c[3] = new_name
 
 
-func add_colorway(colorway: String, copy_from: String = "") -> void:
-	if colorways.has(colorway):
+func add_palette(palette: String, copy_from: String = "") -> void:
+	if palettes.has(palette):
 		return
-	var source: Dictionary = colorways.get(copy_from, {})
+	var source: Dictionary = palettes.get(copy_from, {})
 	var set_for := {}
 	for role in roles:
-		set_for[role] = String(source.get(role, "ink"))
-	colorways[colorway] = set_for
+		set_for[role] = String(source.get(role, GameColors.DEFAULT))
+	palettes[palette] = set_for
 
 
 # --------------------------------------------------------------- JSON I/O ---
@@ -440,16 +440,16 @@ func to_json() -> Dictionary:
 		"edge_style": edge_style_name(edge_style),
 		"mirror": mirror,
 		"roles": _to_plain_array(roles),
-		"colorways": {},
+		"palettes": {},
 	}
 	if slot == CLOTHES:
 		out["layer"] = layer
-	for colorway in colorways.keys():
-		var set_for: Dictionary = colorways[colorway]
+	for palette in palettes.keys():
+		var set_for: Dictionary = palettes[palette]
 		var copy := {}
 		for role in set_for.keys():
 			copy[String(role)] = String(set_for[role])
-		out["colorways"][String(colorway)] = copy
+		out["palettes"][String(palette)] = copy
 
 	var cov := {}
 	for key in coverage.keys():
@@ -507,16 +507,16 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 	if item.roles.is_empty():
 		item.roles.append(DEFAULT_ROLE)
 
-	item.colorways.clear()
-	var raw_ways: Dictionary = data.get("colorways", {})
-	for colorway in raw_ways.keys():
-		var set_for: Dictionary = raw_ways[colorway]
+	item.palettes.clear()
+	var raw_palettes: Dictionary = data.get("palettes", {})
+	for palette in raw_palettes.keys():
+		var set_for: Dictionary = raw_palettes[palette]
 		var copy := {}
 		for role in set_for.keys():
 			copy[String(role)] = String(set_for[role])
-		item.colorways[String(colorway)] = copy
-	if item.colorways.is_empty():
-		item.colorways[DEFAULT_COLORWAY] = {item.roles[0]: "ink"}
+		item.palettes[String(palette)] = copy
+	if item.palettes.is_empty():
+		item.palettes[DEFAULT_PALETTE] = {item.roles[0]: GameColors.DEFAULT}
 
 	var raw_cov: Dictionary = data.get("coverage", {})
 	for key in raw_cov.keys():

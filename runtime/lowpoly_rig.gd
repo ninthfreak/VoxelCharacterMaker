@@ -26,7 +26,7 @@ const SHADER_CODE := """
 shader_type spatial;
 render_mode unshaded, CULL_MODE;
 
-// Vertex colors are the palette's own values, lit as the review sheets light them, and shown as they are: the
+// Vertex colors are the game's colors as they are, lit as the review sheets light them, and shown as they are: the
 // project renders with the Compatibility renderer, which passes them straight through.
 
 // The mesh's normals already say flat or smooth (LowpolyRig._make_mesh); they bend with the skin.
@@ -357,7 +357,7 @@ func posed_godot() -> PackedVector3Array:
 
 ## Light up these regions of the figure, in its pose: a see-through wash over their polygons and a line round them.
 ## An empty list puts the light out. For showing what a click would cover (the pointer over a region).
-func highlight(regions: Array, color: Color = Palette.UI_YELLOW) -> void:
+func highlight(regions: Array, color: Color = GameColors.UI_YELLOW) -> void:
 	highlighted = regions.duplicate()
 	highlight_polygons = 0
 	if _highlight != null:

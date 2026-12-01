@@ -87,8 +87,8 @@ func _draw() -> void:
 		draw_line(o + Vector2(i * s, 0), o + Vector2(i * s, GRID * s), color, 1.0)
 		draw_line(o + Vector2(0, i * s), o + Vector2(GRID * s, i * s), color, 1.0)
 	if spin:
-		draw_line(o, o + Vector2(0, GRID * s), Palette.UI_SKY, 3.0)
-		draw_string(font, o + Vector2(-54, GRID * s * 0.5), "middle", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Palette.UI_SKY)
+		draw_line(o, o + Vector2(0, GRID * s), GameColors.UI_SKY, 3.0)
+		draw_string(font, o + Vector2(-54, GRID * s * 0.5), "middle", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GameColors.UI_SKY)
 	else:
 		draw_line(o + Vector2(GRID * s * 0.5, 0), o + Vector2(GRID * s * 0.5, GRID * s), Color8(110, 118, 138), 1.0)
 	draw_string(font, o + Vector2(0, GRID * s + 18), "out from the middle  >" if spin else "across  >",
@@ -102,7 +102,7 @@ func _draw() -> void:
 		draw_dashed_line(to_screen(points[n - 1]), to_screen(points[0]), Color(1, 1, 1, 0.6), 2.0, 6.0)
 	for i in n:
 		var at := to_screen(points[i])
-		var color := Palette.UI_ORANGE if i == 0 else Palette.UI_SKY
+		var color := GameColors.UI_ORANGE if i == 0 else GameColors.UI_SKY
 		draw_circle(at, 6.0 if i == 0 else 5.0, color)
 		draw_string(font, at + Vector2(7, -7), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
 	draw_string(font, Vector2(o.x, size.y - 26), "click: add a point     drag a point: move it", HORIZONTAL_ALIGNMENT_LEFT,

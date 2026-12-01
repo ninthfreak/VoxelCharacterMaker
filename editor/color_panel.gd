@@ -2,58 +2,66 @@
 class_name ColorPanel
 extends EditorPanel
 
-## Palette, color roles and colorways (SPEC.md section 8).
+## An item's palettes and its color roles (SPEC.md section 8).
+##
+## A PALETTE is one set of colors for the item: a color for each of its COLOR ROLES (cloth, trim, buckle). An item has
+## as many palettes as it needs and is only ever worn in one of them, so the combinations a game can show are the
+## ones made here and no others (owner, 2026-12: "we want to restrict what combinations can be used"). They show as
+## a table (PaletteTable): a row for each palette, a column for each role.
+##
+## The colors themselves are the game's fixed 64 (GameColors), chosen from the chart (ColorChart). None is made
+## here, and none is changed here.
 ##
 ## Every color is shown as a square of it beside its NAME, never as a square alone: the owner is red/green color
-## blind, and the name is what tells two colors apart for certain. (The list once had names and hex codes and no
-## color at all, which is no way to look at colors either.) The default palette avoids pairs that differ only in
-## red vs green.
+## blind, and the name is what tells two colors apart for certain.
 
-var _palette: ItemList = null
+var _none: Label = null
+var _item_box: VBoxContainer = null         ## the chosen item's palettes and color roles
+var _heading: Label = null
+var _table: PaletteTable = null
 var _palette_name: LineEdit = null
-var _palette_color: ColorPickerButton = null
-var _picking := false              ## the color picker is open and has made an edit already
 var _roles: ItemList = null
 var _role_name: LineEdit = null
-var _colorways: ItemList = null
-var _colorway_name: LineEdit = null
-var _assignments: VBoxContainer = null
-var _item_box: VBoxContainer = null         ## the chosen item's colorways and color roles
-var _ways_heading: Label = null
 
-var _palette_keys: Array[String] = []
 var _role_names: Array[String] = []
-var _colorway_names: Array[String] = []
 
 
 func _build() -> void:
-	# The item's own colors first (they are what the page is for), the palette they are chosen from last.
+	_none = hint(self, "Choose an item in the list above: its palettes show here.")
 	_item_box = VBoxContainer.new()
 	_item_box.add_theme_constant_override("separation", 6)
 	add_child(_item_box)
-	_ways_heading = Label.new()
-	_ways_heading.add_theme_font_size_override("font_size", 15)
-	_item_box.add_child(_ways_heading)
+
+	_heading = Label.new()
+	_heading.add_theme_font_size_override("font_size", 15)
+	_item_box.add_child(_heading)
 	_item_box.add_child(HSeparator.new())
-	_colorways = make_list(_item_box)
-	_colorways.item_selected.connect(func(index: int) -> void:
-		if is_guarded() or index < 0 or index >= _colorway_names.size():
+	_table = PaletteTable.new()
+	_table.editor = editor
+	_table.palette_chosen.connect(func(palette: String) -> void:
+		if is_guarded():
 			return
-		begin_guard()
-		_colorway_name.text = _colorway_names[index]
-		end_guard()
-		_show_colorway(_colorway_names[index]))
-	_assignments = VBoxContainer.new()
-	_assignments.add_theme_constant_override("separation", 6)
-	_item_box.add_child(_assignments)
-	_colorway_name = labeled(_item_box, "Name", LineEdit.new()) as LineEdit
-	_colorway_name.placeholder_text = "a name for a new colorway"
-	button_row(_item_box, [
-		{"text": "Add colorway", "action": _on_add_colorway},
-		{"text": "Duplicate", "action": _on_duplicate_colorway},
-		{"text": "Remove", "action": _on_remove_colorway},
+		_palette_name.text = palette
+		_show_palette(palette))
+	_table.color_chosen.connect(_set_color)
+	_item_box.add_child(_table)
+	_palette_name = labeled(_item_box, "Name", LineEdit.new()) as LineEdit
+	_palette_name.placeholder_text = "a name for a palette"
+	var palette_buttons := button_row(_item_box, [
+		{"text": "Add palette", "action": _on_add_palette},
+		{"text": "Rename", "action": _on_rename_palette},
+		{"text": "Remove", "action": _on_remove_palette},
 	])
-	hint(_item_box, "A colorway is one set of colors for the item: a color for each of its color roles.")
+	(palette_buttons.get_child(0) as Control).tooltip_text = "A new palette, starting as a copy of the one marked. " \
+		+ "Named as typed, or numbered if nothing new is typed."
+	(palette_buttons.get_child(1) as Control).tooltip_text = "Give the marked palette the name typed. Whatever wears " \
+		+ "it follows."
+	(palette_buttons.get_child(2) as Control).tooltip_text = "Remove the marked palette. Whatever wore it goes to the " \
+		+ "item's first."
+	_heading.tooltip_text = "A palette is one set of colors for the item: a color for each of its color roles. " \
+		+ "Whatever wears the item wears it in one of them."
+	_heading.mouse_filter = Control.MOUSE_FILTER_PASS
+	hint(_item_box, "Press a color to choose another.")
 
 	var roles_heading := Label.new()
 	roles_heading.text = "Color roles"
@@ -76,161 +84,104 @@ func _build() -> void:
 	])
 	hint(_item_box, "A color role is a named part of the design: cloth, trim, buckle.")
 
-	var palette_box := section("Palette")
-	_palette = make_list(palette_box)
-	_palette.max_columns = 0                             # as many across as fit
-	_palette.same_column_width = true
-	_palette.fixed_column_width = 148
-	_palette.icon_mode = ItemList.ICON_MODE_LEFT
-	_palette.item_selected.connect(func(index: int) -> void:
-		if is_guarded() or index < 0 or index >= _palette_keys.size():
-			return
-		begin_guard()
-		_palette_name.text = _palette_keys[index]
-		_palette_color.color = wardrobe().color(_palette_keys[index])
-		end_guard())
-
-	_palette_name = labeled(palette_box, "Name", LineEdit.new()) as LineEdit
-	_palette_name.placeholder_text = "choose a color above, or type a new name"
-	_palette_color = labeled(palette_box, "Color", ColorPickerButton.new()) as ColorPickerButton
-	_palette_color.edit_alpha = false
-	_palette_color.custom_minimum_size = Vector2(0, 30)
-	_palette_color.tooltip_text = "Click to change the color chosen above. It changes as you pick."
-	# The picker reports every step of a drag: while it is open they are one edit, so one undo.
-	_palette_color.color_changed.connect(func(c: Color) -> void:
-		if is_guarded():
-			return
-		var key := _palette_name.text.strip_edges()
-		if key.is_empty() or not wardrobe().palette.has(key):
-			return
-		wardrobe().set_color(key, c)
-		commit("Set color %s" % key, _picking)
-		_picking = true
-		refresh())
-	_palette_color.popup_closed.connect(func() -> void: _picking = false)
-
-	button_row(palette_box, [
-		{"text": "Add as a new color", "action": _on_add_color},
-		{"text": "Remove color", "action": _on_remove_color},
-	])
-	hint(palette_box, "Changing a color here changes it on everything that uses it.")
-
 
 func refresh() -> void:
-	var w := wardrobe()
-	if w == null:
+	if wardrobe() == null:
 		return
 	begin_guard()
-
-	_palette_keys = w.palette_names()
-	var chosen_color := _palette_name.text.strip_edges()
-	_palette.clear()
-	for key in _palette_keys:
-		_palette.add_item(key, swatch(w.color(key)))
-		if key == chosen_color:
-			_palette.select(_palette.item_count - 1)
-
 	var it := item()
+	_none.visible = it == null
 	_item_box.visible = it != null                       # with nothing chosen there are no colors of its to show
 	_role_names.clear()
-	_colorway_names.clear()
-	if it != null:
-		_role_names.append_array(it.roles)
-		_colorway_names.append_array(it.colorway_names())
-		_ways_heading.text = "Colors of %s" % it.name
-
 	_roles.clear()
-	for role in _role_names:
-		_roles.add_item(role)
-
-	_colorways.clear()
-	for name in _colorway_names:
-		_colorways.add_item(name)
-	_colorways.visible = _colorway_names.size() > 1    # one colorway: its colors are right below
 	if it != null:
-		var at := _colorway_names.find(_way(it))
-		if at >= 0:
-			_colorways.select(at)
-		if _colorway_name.text.is_empty():
-			_colorway_name.text = _way(it)
-
+		_heading.text = "Palettes of %s" % it.name
+		_role_names.append_array(it.roles)
+		for role in _role_names:
+			_roles.add_item(role)
+		var shown := shown_palette(it)
+		_table.refs = it.slot in GarmentItem.FEATURE_SLOTS       # hair and beards may follow the character's hair
+		_table.show_palettes(it.palettes, it.palette_names(), it.roles, shown, it.name)
+		if not _palette_name.has_focus():
+			_palette_name.text = shown
 	end_guard()
-	_rebuild_assignments()
 
 
-## One row per role: which palette color it takes in the chosen colorway.
-func _rebuild_assignments() -> void:
-	for child in _assignments.get_children():
-		_assignments.remove_child(child)
-		child.queue_free()
+## The palette that is marked in the table: the one chosen for the item (here, or on its Item page), which is the
+## one the figure shows.
+func shown_palette(it: GarmentItem) -> String:
+	if selection != null and it.has_palette(selection.palette):
+		return selection.palette
+	return it.first_palette()
 
-	var it := item()
-	var w := wardrobe()
-	if it == null or w == null:
+
+## Mark a palette, here as on the item's Item page: the figure shows it.
+func _show_palette(name: String) -> void:
+	if selection == null or selection.palette == name:
+		refresh()
 		return
-	var colorway := _way(it)
-	if colorway.is_empty():
-		return
-
-	if _colorway_names.size() > 1:
-		var which := Label.new()
-		which.text = "In \"%s\":" % colorway
-		_assignments.add_child(which)
-
-	for role in it.roles:
-		var option := OptionButton.new()
-		var current := it.palette_key_for(colorway, role)
-		var names: Array = []
-		var labels: Array = []
-		var icons: Array = []
-		# Color references first: resolved per character (a beard that follows
-		# the hair). Then the palette, each with a square of its color.
-		for ref in Palette.COLOR_REFERENCES.keys():
-			names.append(String(ref))
-			labels.append(String(Palette.COLOR_REFERENCES[ref]))
-			icons.append(null)
-		for key in w.palette_names():
-			names.append(key)
-			labels.append(key)
-			icons.append(swatch(w.color(key)))
-		labeled(_assignments, role, option)
-		if not names.has(current):                      # shown as it is, not as the first color in the list
-			names.append(current)
-			labels.append(missing_color_label(current))
-			icons.append(null)
-		fill_options(option, names, current, labels, icons)
-		option.item_selected.connect(func(_i: int) -> void:
-			if is_guarded():
-				return
-			it.set_palette_key(colorway, role, option_value(option))
-			commit("Set %s color in %s" % [role, colorway]))
+	selection.set_palette(name)                          # which refreshes this panel, and redraws the figure
 
 
 # ------------------------------------------------------------------ actions --
 
-func _on_add_color() -> void:
-	var key := _palette_name.text.strip_edges()
-	if key.is_empty():
-		editor.set_status_hint("Type a palette name first.")
+func _set_color(palette: String, role: String, color: String) -> void:
+	var it := item()
+	if it == null or not it.has_palette(palette):
 		return
-	wardrobe().set_color(key, _palette_color.color)
-	commit("Add color %s" % key)
+	it.set_color_name(palette, role, color)
+	commit("Set %s color in %s" % [role, palette])
 	refresh()
 
 
-func _on_remove_color() -> void:
-	var selected := _palette.get_selected_items()
-	if selected.is_empty():
+func _on_add_palette() -> void:
+	var it := item()
+	if it == null:
 		return
-	var key := _palette_keys[selected[0]]
-	var users := wardrobe().color_users(key)
-	if not users.is_empty():
-		var named := ", ".join(users.slice(0, 4)) + (" and %d more" % (users.size() - 4) if users.size() > 4 else "")
-		editor.set_status_hint("%s is in use: %s. Give those another color first." % [key, named])
+	var name := _palette_name.text.strip_edges()
+	if name.is_empty() or name == shown_palette(it):     # nothing new typed: numbered
+		var n := it.palettes.size() + 1
+		while it.palettes.has("palette %d" % n):
+			n += 1
+		name = "palette %d" % n
+	if it.palettes.has(name):
+		editor.set_status_hint("%s already has a palette named %s." % [it.name, name])
 		return
-	wardrobe().remove_color(key)
-	commit("Remove color %s" % key)
-	refresh()
+	it.add_palette(name, shown_palette(it))
+	_palette_name.text = name
+	commit("Add palette %s to %s" % [name, it.name])
+	_show_palette(name)
+
+
+func _on_rename_palette() -> void:
+	var it := item()
+	var name := _palette_name.text.strip_edges()
+	if it == null or name.is_empty():
+		return
+	var old_name := shown_palette(it)
+	if name == old_name:
+		editor.set_status_hint("Type the new name for %s first." % old_name)
+		return
+	if it.palettes.has(name):
+		editor.set_status_hint("%s already has a palette named %s." % [it.name, name])
+		return
+	wardrobe().rename_palette(it.id, old_name, name)
+	commit("Rename palette %s to %s" % [old_name, name])
+	_show_palette(name)
+
+
+func _on_remove_palette() -> void:
+	var it := item()
+	if it == null:
+		return
+	if it.palettes.size() <= 1:
+		editor.set_status_hint("An item needs at least one palette.")
+		return
+	var name := shown_palette(it)
+	it.palettes.erase(name)
+	_palette_name.text = ""
+	commit("Remove palette %s from %s" % [name, it.name])
+	_show_palette(it.first_palette())
 
 
 func _on_add_role() -> void:
@@ -281,53 +232,6 @@ func _on_remove_role() -> void:
 	refresh()
 
 
-func _on_add_colorway() -> void:
-	var it := item()
-	var name := _colorway_name.text.strip_edges()
-	if it == null or name.is_empty():
-		return
-	if it.colorways.has(name):
-		editor.set_status_hint("%s already has a colorway named %s." % [it.name, name])
-		return
-	it.add_colorway(name)
-	commit("Add colorway %s to %s" % [name, it.name])
-	_show_colorway(name)
-	refresh()
-
-
-func _on_duplicate_colorway() -> void:
-	var it := item()
-	var selected := _colorways.get_selected_items()
-	var name := _colorway_name.text.strip_edges()
-	if it == null or selected.is_empty() or name.is_empty():
-		return
-	var source := _colorway_names[selected[0]]
-	if name == source:
-		name = source + " copy"
-	if it.colorways.has(name):
-		editor.set_status_hint("%s already has a colorway named %s." % [it.name, name])
-		return
-	it.add_colorway(name, source)
-	_colorway_name.text = name
-	commit("Duplicate colorway %s" % source)
-	_show_colorway(name)
-	refresh()
-
-
-func _on_remove_colorway() -> void:
-	var it := item()
-	var selected := _colorways.get_selected_items()
-	if it == null or selected.is_empty():
-		return
-	if it.colorways.size() <= 1:
-		editor.set_status_hint("An item needs at least one colorway.")
-		return
-	var name := _colorway_names[selected[0]]
-	it.colorways.erase(name)
-	commit("Remove colorway %s" % name)
-	refresh()
-
-
 ## Whether one of the item's special shapes reads this role by name; if so, says so in the status line.
 func _shape_reads(it: GarmentItem, role: String) -> bool:
 	var by: Array = it.shape_roles().get(role, [])
@@ -339,19 +243,3 @@ func _shape_reads(it: GarmentItem, role: String) -> bool:
 	editor.set_status_hint("The %s on %s colors with \"%s\", so it keeps that name. Change its color instead." % [
 		" and ".join(names), it.name, role])
 	return true
-
-
-## The colorway whose colors the panel shows and edits: the one chosen for the item (in its list, or here), which
-## is also the one the preview shows.
-func _way(it: GarmentItem) -> String:
-	if selection != null and it.has_colorway(selection.colorway):
-		return selection.colorway
-	return it.first_colorway()
-
-
-## Choose a colorway for the item, here as on its Item page: the view shows it.
-func _show_colorway(name: String) -> void:
-	if selection == null:
-		_rebuild_assignments()
-		return
-	selection.set_colorway(name)

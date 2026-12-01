@@ -20,7 +20,7 @@ extends SceneTree
 ##   --scroll PIXELS   scroll the page showing down
 ##   --preview K=V     set one of the Preview tab's choices before the shot (repeatable), e.g.
 ##                     shading=smooth, body_id=female_short, head_shape=strong, pose=sitting, skin_tone=tan,
-##                     outfit=overalls (wears that outfit), hair_id=short_crop, hair_colorway=auburn
+##                     outfit=overalls (wears that outfit), hair_id=short_crop, hair_palette=auburn
 ##   --set K=V         set a choice on the tab shown, before the shot (repeatable), e.g.
 ##                     body_id=female_heavy, show_mode=worn
 ##   --view NAME       the camera's view on the tab shown: front, three_quarter, left, right, back or top

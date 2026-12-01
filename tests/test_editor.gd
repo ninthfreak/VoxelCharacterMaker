@@ -53,7 +53,9 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_clothes(t, ed)
 	_paint(t, ed)
 	_shape_colors(t, ed)
+	_palettes(t, ed)
 	_panels_together(t, ed)
+	_skin_and_brows(t, ed)
 	_preview(t, ed)
 	_characters(t, ed)
 	_items(t, ed)
@@ -111,7 +113,7 @@ static func _face_hair(t: TestReport, ed: CharacterEditor) -> void:
 	var drawing_tools := 0
 	for label in fh._eyes_panel.find_children("*", "Label", true, false):
 		drawing_tools += 1 if (label as Label).text in ["Draw", "Paint with"] else 0
-	t.check(drawing_tools == 0 and fh._eyes_panel._sets.item_count == 1 and fh._eyes_panel._colorway.item_count >= 1
+	t.check(drawing_tools == 0 and fh._eyes_panel._sets.item_count == 1 and fh._eyes_panel._table.rows.size() >= 1
 		and fh.make_request().lids == EyeLids.DEFAULT,
 		"the Eyes sub-tab has the eye sets and their colors, and no pixel grid to draw an eye on; the face is shown "
 		+ "with its eyelids at rest")
@@ -197,7 +199,7 @@ static func _face_hair(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(switches.size() == 4 and switches[0] == "Mustache" and menus == 1 and extra == 0
 		and _panel(fh.page("Facial hair"), RegionsPanel) == null and _panel(fh.page("Facial hair"), ColorPanel) == null,
 		"the Facial hair page shows a beard's four switches and its length, and nothing that does not apply to one "
-		+ "(no body regions, no shapes to add, no palette)", "%s, %d menus, %d other" % [switches, menus, extra])
+		+ "(no body regions, no shapes to add, no Colors page)", "%s, %d menus, %d other" % [switches, menus, extra])
 	var steps_fh: int = ed.history._entries.size()
 	for c in fh._facial_shape._params.find_children("*", "CheckBox", true, false):
 		if (c as CheckBox).text == "Mustache":
@@ -218,15 +220,32 @@ static func _face_hair(t: TestReport, ed: CharacterEditor) -> void:
 	fh.show_section("Eyes")
 	t.check(not fh.view.painting, "and not from the Eyes page")
 
-	# An eye color is a wardrobe edit, and undoable.
+	# An eye's colors are a palette table too; a color is chosen from the chart, as a wardrobe edit that undo takes back.
 	var eyes := ed.wardrobe.eye_set(fh.eye_set_id)
-	var way := eyes.first_colorway()
-	var before := eyes.palette_key_for(way, EyeSet.ROLE_PUPIL)
-	eyes.set_palette_key(way, EyeSet.ROLE_PUPIL, "eye_blue")
-	ed.commit("Set pupil color in %s" % way, fh)
+	var eye_palette := eyes.first_palette()
+	var before := eyes.color_name_for(eye_palette, EyeSet.ROLE_PUPIL)
+	var eye_table: PaletteTable = fh._eyes_panel._table
+	t.check(eye_table.cells.size() == EyeSet.ROLES.size() and eye_table.rows.has(eye_palette)
+		and (eye_table.cells["%s/%s" % [eye_palette, EyeSet.ROLE_PUPIL]] as Button).text == before,
+		"the eye set's colors show as a table: its palettes down, white, pupil and line across", str(eye_table.cells.keys()))
+	(eye_table.cells["%s/%s" % [eye_palette, EyeSet.ROLE_PUPIL]] as Button).pressed.emit()
+	t.check(ed.color_chart != null and ed.color_chart._current == before and not ed.color_chart._refs.visible,
+		"a press on the pupil's color opens the chart with it marked (and nothing to follow: an eye's colors are its own)")
+	ed.color_chart.choose("blue 3")
+	t.check(ed.wardrobe.eye_set(fh.eye_set_id).color_name_for(eye_palette, EyeSet.ROLE_PUPIL) == "blue 3"
+		and (fh._eyes_panel._table.cells["%s/%s" % [eye_palette, EyeSet.ROLE_PUPIL]] as Button).text == "blue 3",
+		"blue 3 chosen there: the pupil is blue 3, and the table says so")
 	t.check_equal(ed.next_undo_doc(), CharacterEditor.DOC_WARDROBE, "an eye color is a wardrobe edit")
 	ed.undo()
-	t.check_equal(ed.wardrobe.eye_set(fh.eye_set_id).palette_key_for(way, EyeSet.ROLE_PUPIL), before, "and undo takes it back")
+	t.check_equal(ed.wardrobe.eye_set(fh.eye_set_id).color_name_for(eye_palette, EyeSet.ROLE_PUPIL), before, "and undo takes it back")
+	fh._eyes_panel._new_palette.text = "blue"
+	fh._eyes_panel._on_add_palette()
+	t.check(ed.wardrobe.eye_set(fh.eye_set_id).palettes.has("blue") and fh.eye_palette == "blue"
+		and fh._eyes_panel._table.rows.size() == 2, "an eye palette added is a second row, and the one shown")
+	fh._eyes_panel._on_remove_palette()
+	fh._eyes_panel._on_remove_palette()
+	t.check(ed.wardrobe.eye_set(fh.eye_set_id).palettes.size() == 1 and ed.status_hint().contains("at least one palette"),
+		"it can be removed again; the last one cannot", ed.status_hint())
 
 	# A body chosen here is shown, and is the body on every tab.
 	t.check(fh.view.fit_mode == PreviewView.Fit.HEAD, "the tab starts on the head")
@@ -388,8 +407,8 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(not ed.wardrobe.character("elder").uses_item("boots"), "and no character wears it any more")
 
 
-## A special shape colors with roles by name, and an item colors with palette colors by name: the Colors panel
-## will not rename or remove either while something uses it (that left a cape magenta and a hood gray).
+## A special shape colors with roles by name: the Colors panel will not rename or remove one while a shape reads it
+## (that left a cape magenta and a hood gray).
 static func _shape_colors(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("editor: colors that special shapes and items use")
 	_fresh(ed)
@@ -420,34 +439,24 @@ static func _shape_colors(t: TestReport, ed: CharacterEditor) -> void:
 	colors._on_remove_role()
 	t.check(not cloak.roles.has("extra"), "a role no shape reads can still be removed")
 
-	colors._palette.select(colors._palette_keys.find("rust"))
-	colors._on_remove_color()
-	t.check(ed.wardrobe.palette.has("rust"), "removing a palette color items use is refused")
-	t.check(ed.status_hint().contains("Hooded cloak (default)"), "and the status line names who uses it", ed.status_hint())
-	ed.wardrobe.set_color("unused_gray", Color8(90, 90, 90))
-	colors.refresh()
-	colors._palette.select(colors._palette_keys.find("unused_gray"))
-	colors._on_remove_color()
-	t.check(not ed.wardrobe.palette.has("unused_gray"), "a color nothing uses can be removed")
-
 	# Adding a shape to an item gives it the roles the shape reads: a cape on the tunic gets a hem color.
 	var tunic := ed.wardrobe.item("tunic")
 	tunic.add_special("cape")
-	t.check(tunic.roles.has("hem") and tunic.palette_key_for("default", "hem") == "ink",
-		"a cape added to the tunic brings a 'hem' role, in ink", str(tunic.roles))
+	t.check(tunic.roles.has("hem") and tunic.color_name_for("default", "hem") == GameColors.DEFAULT,
+		"a cape added to the tunic brings a 'hem' role, in the color new things start in", str(tunic.roles))
 
 	# A file made elsewhere can still lack them: the figure says so rather than showing magenta in silence.
 	var w := Wardrobe.from_json(ed.wardrobe.to_json())
 	var bare := w.item("cloak")
-	for way in bare.colorways.keys():
-		(bare.colorways[way] as Dictionary)["cloth"] = "no_such_color"
+	for palette in bare.palettes.keys():
+		(bare.palettes[palette] as Dictionary)["cloth"] = "no_such_color"
 	bare.roles.erase("lining")
 	bare.set_special_param(1, "lined", true)
 	var req := CharacterRequest.make("female_average", "round", w)
-	req.worn = [{"item": "cloak", "colorway": "default"}]
+	req.worn = [{"item": "cloak", "palette": "default"}]
 	var said := ", ".join(LowpolyAssembler.assemble(ed.library, req).warnings)
-	t.check(said.contains("'no_such_color' is not in the palette"), "a color not in the palette is named in the warnings",
-		said)
+	t.check(said.contains("'no_such_color' is not one of the game's colors"),
+		"a color that is not one of the game's is named in the warnings", said)
 	t.check(said.contains("role named 'lining'"), "a lined hood on an item with no 'lining' role is named too", said)
 
 	# Edits that change nothing make no undo step.
@@ -459,33 +468,103 @@ static func _shape_colors(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(cloak.roles.has("lining") and ed.history._entries.size() == steps,
 		"renaming a role to a name the item already has is refused, with no undo step", ed.status_hint())
 
-	# Dragging the color picker is one edit while it is open.
-	colors._palette_name.text = "slate"
-	steps = ed.history._entries.size()
-	for v in [40, 60, 80, 100]:
-		colors._palette_color.color_changed.emit(Color8(v, v, v))
-	t.check_equal(ed.history._entries.size(), steps + 1, "a color dragged through four values is one undo step")
-	colors._palette_color.popup_closed.emit()
-	colors._palette_color.color_changed.emit(Color8(150, 150, 150))
-	t.check_equal(ed.history._entries.size(), steps + 2, "and the next time the picker is used is another")
-	ed.undo()
-	t.check(ed.wardrobe.color("slate").is_equal_approx(Color8(100, 100, 100)), "undo goes back to where the drag ended",
-		str(ed.wardrobe.color("slate")))
-	ed.undo()
-	t.check(ed.wardrobe.color("slate").is_equal_approx(Wardrobe.create_default().color("slate")),
-		"and once more, to before it")
-
-	# A file from before eye sets has none of their colors: the standard eye set brings them.
+	# A file from before eye sets has none: the standard one is there to draw a face with.
 	var old := Wardrobe.create_default()
 	old.eye_sets.clear()
-	for key in EyeSet.default_colors().values():
-		old.palette.erase(key)
 	ed._replace_wardrobe(old, "Old file")
-	var has_all := true
-	for key in EyeSet.default_colors().values():
-		has_all = has_all and ed.wardrobe.palette.has(key)
-	t.check(has_all and not ed.wardrobe.eye_set_ids().is_empty(),
-		"a wardrobe with no eye sets gets the standard one, and its colors when the palette lacks them")
+	t.check(not ed.wardrobe.eye_set_ids().is_empty(), "a wardrobe with no eye sets gets the standard one")
+
+
+## An item's palettes show as a table, a color is chosen from the chart of the game's 64, and nothing makes a color.
+static func _palettes(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: an item's palettes, as a table")
+	_fresh(ed)
+	ed.show_tab("Clothes")
+	var cl := ed.clothes
+	cl.show_section("Colors")
+	var colors := _panel(cl, ColorPanel) as ColorPanel
+	cl.clothes.select("tunic")
+	var names: Array = colors._table.rows.keys()
+	names.sort()
+	var cell := colors._table.cells["default/cloth"] as Button
+	t.check(names == ["default", "rust"] and colors._table.cells.size() == 4 and cell.text == "teal 2" and cell.icon != null
+		and (colors._table.rows["default"] as CheckBox).button_pressed and not (colors._table.rows["rust"] as CheckBox).button_pressed,
+		"the tunic's two palettes are two rows, its two color roles two columns; a cell is a square of the color beside "
+		+ "its name; the row marked is the palette on the figure", "%s, %d cells, %s" % [names, colors._table.cells.size(), cell.text])
+	t.check(cl.find_children("*", "ColorPickerButton", true, false).is_empty() and not ed.wardrobe.to_json().has("palette"),
+		"nothing on the page makes a color or changes one: the colors are the game's 64")
+
+	(colors._table.cells["rust/trim"] as Button).pressed.emit()
+	var chart := ed.color_chart
+	t.check(chart != null and chart.names_shown().size() == 64 and chart._current == "brown 5"
+		and (chart._squares["brown 5"] as ColorChart.Square).chosen and not chart._refs.visible,
+		"a press on a cell opens the chart: the 64, with the cell's color marked (and nothing about hair: it is a tunic)")
+	var steps: int = ed.history._entries.size()
+	chart.choose("olive 4")
+	t.check(ed.wardrobe.item("tunic").color_name_for("rust", "trim") == "olive 4" and ed.history._entries.size() == steps + 1
+		and (colors._table.cells["rust/trim"] as Button).text == "olive 4",
+		"a color chosen there is the cell's, as one undo step")
+	(colors._table.cells["rust/trim"] as Button).pressed.emit()
+	chart.choose("olive 4")
+	t.check_equal(ed.history._entries.size(), steps + 1, "choosing the color it has already is no edit")
+	ed.undo()
+	t.check(ed.wardrobe.item("tunic").color_name_for("rust", "trim") == "brown 5"
+		and (colors._table.cells["rust/trim"] as Button).text == "brown 5", "undo takes it back, in the table too")
+
+	(colors._table.rows["rust"] as CheckBox).button_pressed = true
+	t.check(cl.clothes.palette == "rust" and colors.shown_palette(ed.wardrobe.item("tunic")) == "rust",
+		"a press on a row's name marks it: the figure shows that palette")
+	colors._palette_name.text = "winter"
+	colors._on_add_palette()
+	var tunic := ed.wardrobe.item("tunic")
+	t.check(tunic.palettes["winter"] == tunic.palettes["rust"] and cl.clothes.palette == "winter"
+		and colors._table.rows.has("winter"),
+		"Add palette: a third row, named as typed, starting as a copy of the one marked, and now the one marked")
+	colors._on_add_palette()
+	t.check(tunic.palettes.has("palette 4") and cl.clothes.palette == "palette 4",
+		"with nothing new typed it is numbered", str(tunic.palette_names()))
+
+	(colors._table.rows["rust"] as CheckBox).button_pressed = true
+	colors._palette_name.text = "autumn"
+	steps = ed.history._entries.size()
+	colors._on_rename_palette()
+	t.check(tunic.has_palette("autumn") and not tunic.has_palette("rust") and cl.clothes.palette == "autumn"
+		and ed.wardrobe.outfit("traveling").has({"item": "tunic", "palette": "autumn"})
+		and ed.wardrobe.character("traveler").worn.has({"item": "tunic", "palette": "autumn"})
+		and ed.history._entries.size() == steps + 1,
+		"Rename: the palette has the name typed, and the outfit and the character that wore it wear it still")
+	colors._palette_name.text = "default"
+	colors._on_rename_palette()
+	t.check(tunic.has_palette("autumn") and ed.status_hint().contains("already has a palette"),
+		"a rename to a name another palette has is refused", ed.status_hint())
+	colors._on_remove_palette()
+	t.check(not tunic.has_palette("autumn") and cl.clothes.palette == "default"
+		and ed.wardrobe.character("traveler").make_request(ed.wardrobe).worn.has({"item": "tunic", "palette": "default"}),
+		"Remove: the marked palette goes, and what wore it is drawn in the item's first")
+	cl.clothes.select("boots")
+	steps = ed.history._entries.size()
+	colors._on_remove_palette()
+	t.check(ed.wardrobe.item("boots").palettes.size() == 1 and ed.history._entries.size() == steps
+		and ed.status_hint().contains("at least one palette"), "an item's last palette cannot be removed", ed.status_hint())
+
+	# A role that follows the character (a beard's hair) says so in words, and the chart offers it.
+	ed.show_tab("Face & Hair")
+	var fh := ed.face_hair
+	fh.show_section("Face accessory")
+	fh.face_accessory.select("long_beard")
+	var beard_colors := _panel(fh.page("Face accessory"), ColorPanel) as ColorPanel
+	if t.check(beard_colors != null, "the Face accessory page has the item's palettes too"):
+		var follows := beard_colors._table.cells["default/hair"] as Button
+		t.check(follows.text == String(GameColors.COLOR_REFERENCES[GameColors.REF_HAIR]) and follows.icon == null,
+			"a color that follows the hair says so in words", follows.text)
+		follows.pressed.emit()
+		t.check(ed.color_chart._refs.visible, "its chart offers the colors that follow the character, above the 64")
+		ed.color_chart.choose("brown 2")
+		t.check(ed.wardrobe.item("long_beard").color_name_for("default", "hair") == "brown 2", "and can be given a color of its own")
+		(beard_colors._table.cells["default/hair"] as Button).pressed.emit()
+		ed.color_chart.choose(GameColors.REF_HAIR)
+		t.check(ed.wardrobe.item("long_beard").color_name_for("default", "hair") == GameColors.REF_HAIR,
+			"or told to follow the hair again, from the chart")
 
 
 ## The first panel of this type under a node.
@@ -497,6 +576,66 @@ static func _panel(under: Node, type: Variant) -> Node:
 			return node
 		looking.append_array(node.get_children())
 	return null
+
+
+## The override (owner, 2026-12): a character's skin, or the color its brows follow, can be any of the game's colors.
+static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: a skin, or brows, of any of the game's colors")
+	_fresh(ed)
+	ed.select_character("farmer")
+	ed.show_tab("Character")
+	var pv := ed.preview
+	pv.show_section("Face & hair")
+	pv.refresh()
+	var skin := pv._skin_pick
+	var last := skin.item_count - 1
+	t.check(skin.item_count == 7 and skin.get_item_text(last) == "Another color..." and skin.get_item_icon(0) != null
+		and skin.get_item_icon(last) == null and Workspace.option_value(skin) == "light",
+		"the Skin tone menu has the six tones, each beside a square of it, and then Another color...")
+	var steps: int = ed.history._entries.size()
+	skin.select(last)
+	skin.item_selected.emit(last)
+	t.check(ed.color_chart != null and ed.color_chart._current == "light" and not ed.color_chart._refs.visible
+		and Workspace.option_value(skin) == "light" and ed.wardrobe.character("farmer").skin_tone == "light"
+		and ed.history._entries.size() == steps,
+		"Another color... opens the chart; until a color is chosen there the character and the menu are as they were")
+	ed.color_chart.choose("green 3")
+	skin = pv._skin_pick
+	t.check(ed.wardrobe.character("farmer").skin_tone == "green 3" and skin.item_count == 8
+		and Workspace.option_value(skin) == "green 3" and skin.get_item_text(skin.selected) == "green 3"
+		and skin.get_item_icon(skin.selected) != null and ed.history._entries.size() == steps + 1,
+		"green 3 chosen: the farmer's skin is green 3, as one undo step, and the menu has it as an entry of its own")
+	pv.rebuild()
+	var green := true
+	var counted := 0
+	for poly in pv.view.lowpoly_rig.figure.polygons:
+		if String(poly["by"]).is_empty() and not bool(poly["hidden"]) and String(poly["piece"]) != LowpolyAssembler.FACE_PIECE:
+			green = green and (poly["color"] as Color).is_equal_approx(GameColors.color("green 3"))
+			counted += 1
+	t.check(green and counted > 50, "and the figure's bare skin is that color", "%d polygons" % counted)
+	var tan_at := GameColors.SKIN_TONE_NAMES.find("tan")
+	skin.select(tan_at)
+	skin.item_selected.emit(tan_at)
+	t.check(ed.wardrobe.character("farmer").skin_tone == "tan" and pv._skin_pick.item_count == 7,
+		"a tone chosen again: the color's own entry is gone from the menu")
+
+	var brows := pv._brow_pick
+	t.check(brows.item_count == 2 and brows.get_item_text(0).begins_with("follow the hair")
+		and brows.get_item_text(1) == "Another color..." and Workspace.option_value(brows) == "",
+		"the Brows menu: follow the hair, or Another color...")
+	brows.select(1)
+	brows.item_selected.emit(1)
+	ed.color_chart.choose("cool gray 3")
+	brows = pv._brow_pick
+	var request := ed.wardrobe.character("farmer").make_request(ed.wardrobe)
+	t.check(ed.wardrobe.character("farmer").brow_hair == "cool gray 3" and brows.item_count == 3
+		and brows.get_item_text(brows.selected) == "as cool gray 3 hair"
+		and request.brow_color.is_equal_approx(GameColors.brow_from_hair(GameColors.color("cool gray 3"))),
+		"cool gray 3 chosen: gray brows (that color one shade darker), and the menu says so",
+		brows.get_item_text(brows.selected))
+	brows.select(0)
+	brows.item_selected.emit(0)
+	t.check(ed.wardrobe.character("farmer").brow_hair == "" and pv._brow_pick.item_count == 2, "and back to following the hair")
 
 
 ## Panels that share an item see each other's edits; the camera lets go; a new wardrobe starts afresh.
@@ -524,12 +663,12 @@ static func _panels_together(t: TestReport, ed: CharacterEditor) -> void:
 	garment._bulk.value = 1
 
 	cl.clothes.select("tunic")
-	cl.clothes.set_colorway("rust")
+	cl.clothes.set_palette("rust")
 	colors.refresh()
-	t.check_equal(colors._way(ed.wardrobe.item("tunic")), "rust",
-		"the Colors panel edits the colorway chosen for the item (the one the preview shows)")
-	colors._colorways.item_selected.emit(colors._colorway_names.find("default"))
-	t.check_equal(cl.clothes.colorway, "default", "and choosing one in the Colors panel chooses it for the item")
+	t.check(colors.shown_palette(ed.wardrobe.item("tunic")) == "rust" and (colors._table.rows["rust"] as CheckBox).button_pressed,
+		"the Colors page marks the palette chosen for the item (the one the figure shows)")
+	(colors._table.rows["default"] as CheckBox).button_pressed = true
+	t.check_equal(cl.clothes.palette, "default", "and marking one on the Colors page chooses it for the item")
 
 	var steps: int = ed.history._entries.size()
 	colors._role_name.text = "trim"
@@ -564,7 +703,7 @@ static func _panels_together(t: TestReport, ed: CharacterEditor) -> void:
 ## Two requests ask for the same character: the same dressing, eyes and expression.
 static func _same_request(a: CharacterRequest, b: CharacterRequest) -> bool:
 	return LowpolyAssembler.dress_key(a) == LowpolyAssembler.dress_key(b) and a.lids == b.lids and a.mouth == b.mouth \
-		and a.eye_set_id == b.eye_set_id and a.eye_colorway == b.eye_colorway \
+		and a.eye_set_id == b.eye_set_id and a.eye_palette == b.eye_palette \
 		and a.brow_color.is_equal_approx(b.brow_color)
 
 
@@ -704,10 +843,10 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 		"the view shows its box; it has a category but no layer (it is not worn); no body or pose to choose for an item alone")
 
 	var drawing := _panel(tab, DrawingPanel) as DrawingPanel
-	var way: Dictionary = it.colorways["default"]
-	t.check(way == {"main": "bone", "detail": "rust"} and ed.wardrobe.color("bone").get_luminance() > 0.6
-		and ed.wardrobe.color("rust").get_luminance() > 0.25,
-		"it starts in light colors, to be seen against the dark view (bone and rust, not slate and ink)")
+	var starts_in: Dictionary = it.palettes["default"]
+	t.check(starts_in == {"main": "cool gray 4", "detail": "brown 2"} and GameColors.color("cool gray 4").get_luminance() > 0.6
+		and GameColors.color("brown 2").get_luminance() > 0.2,
+		"it starts in light colors, to be seen against the dark view")
 	tab.add_part("cylinder")
 	t.check(it.parts.size() == 2 and tab.part == 1 and String(it.parts[1]["kind"]) == "cylinder"
 		and parts._sides_row.visible and not parts._draw.visible and not drawing._box.visible,
@@ -974,7 +1113,7 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	(_panel(tab, ItemListPanel) as ItemListPanel)._on_new()
 	var other := tab.held.item()
 	other.roles = ["steel"]
-	other.colorways = {"default": {"steel": "slate"}}
+	other.palettes = {"default": {"steel": "cool gray 2"}}
 	other.parts[0]["role"] = "steel"
 	t.check(tab.handle_shortcut(ctrl.call(KEY_V)) and other.parts.size() == 2 and String(other.parts[1]["role"]) == "steel"
 		and other.parts[1]["position"] == [3.75, 0.0, 0.75],
@@ -1165,7 +1304,7 @@ static func _preview(t: TestReport, ed: CharacterEditor) -> void:
 	var skin_ok := true
 	for poly in lp.figure.polygons:
 		if String(poly["by"]).is_empty() and not bool(poly["hidden"]) and String(poly["piece"]) != LowpolyAssembler.FACE_PIECE:
-			skin_ok = skin_ok and (poly["color"] as Color).is_equal_approx(Palette.skin_tones("deep")[1])
+			skin_ok = skin_ok and (poly["color"] as Color).is_equal_approx(GameColors.skin_tones("deep")[1])
 	t.check(skin_ok, "bare skin is in the chosen skin tone")
 	var pieces := {}
 	for poly in lp.figure.polygons:
@@ -1383,17 +1522,16 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 	ed.clothes.clothes.select("tunic")
 	var colors := _panel(ed.clothes, ColorPanel) as ColorPanel
 	colors.refresh()
-	var menu: OptionButton = null
-	for node in colors._assignments.find_children("*", "OptionButton", true, false):
-		menu = node
-	t.check(colors._palette.item_count > 10 and colors._palette.get_item_icon(0) != null
-		and not colors._palette.get_item_text(0).contains("#") and menu != null
-		and menu.get_item_icon(menu.item_count - 1) != null and not menu.get_item_text(menu.item_count - 1).contains("#"),
-		"a color is shown as a square of it beside its name, in the palette and in the menus (they had names and "
-		+ "codes, and no color)")
+	var bare := 0
+	for key in colors._table.cells.keys():
+		var shown := colors._table.cells[key] as Button
+		bare += 1 if shown.icon == null or shown.text.is_empty() or shown.text.contains("#") else 0
+	t.check(colors._table.cells.size() >= 4 and bare == 0,
+		"a color is shown as a square of it beside its name (they had names and codes, and no color)")
 	ed.clothes.clothes.select("")
 	colors.refresh()
-	t.check(not colors._item_box.visible, "with no item chosen, the Colors page shows the palette and no empty lists")
+	t.check(not colors._item_box.visible and colors._none.visible,
+		"with no item chosen, the Colors page says to choose one, and shows no empty table")
 
 
 # --------------------------------------------------------- painting on the figure --
@@ -1571,7 +1709,7 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 			var skin := false
 			for poly in (ws as Workspace).view.lowpoly_rig.figure.polygons:
 				if String(poly["by"]).is_empty() and not bool(poly["hidden"]) and String(poly["piece"]) != LowpolyAssembler.FACE_PIECE:
-					skin = skin or (poly["color"] as Color).is_equal_approx(Palette.skin_tones(farmer.skin_tone)[1])
+					skin = skin or (poly["color"] as Color).is_equal_approx(GameColors.skin_tones(farmer.skin_tone)[1])
 			t.check(skin and (ws as Workspace).view.lowpoly_rig.figure.body_id == "male_heavy",
 				"%s shows the current character (its body, its skin)" % (ws as Workspace).title())
 	t.check(disabled_on == (["Items"] as Array[String]) and ed._who_pick.get_item_text(ed._who_pick.selected) == "Farmer",
