@@ -26,6 +26,9 @@ than silently changing course.
   `core/game_colors.gd`), each with a name ("blue 1"); nothing adds one, removes one or mixes one, and a file never
   holds a color's value. A **palette** is one of an item's sets of colors: a color for each of its **color roles**.
   Do not call the list of colors "the palette" (it was called that before), and do not bring back "colorway".
+- **What belongs to the person is chosen for the person**: skin, hair color, eye color are the character's, each a
+  short list of natural colors or any of the 64. A part never carries one (a hair style had hair colors until
+  2026-12; the owner: "That was a terrible way to implement"). Before giving a part a property, ask whose it is.
 - Anything the owner edits must be edited by hand: click, drag, handles in the view. Number boxes are for fine work
   and exact places only, never the main way in (owner, on the first Items tab: "I'm not a machine like you").
 - Use the conventions every program uses before borrowing one tool's own: Ctrl+C / Ctrl+V / Ctrl+X, Ctrl+Z, Delete.

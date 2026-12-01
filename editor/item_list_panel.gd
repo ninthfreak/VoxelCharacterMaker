@@ -106,7 +106,7 @@ func _on_new() -> void:
 	else:
 		it = GarmentItem.create_feature(id, label, selection.slot)
 		it.roles = ["hair"]
-		it.palettes = {"default": {"hair": GameColors.DEFAULT_BROW_HAIR}}        # dark brown
+		it.palettes = {"default": {"hair": GameColors.REF_HAIR}}               # the character's hair color
 	w.add_item(it)
 	selection.select(id)
 	commit("Add %s" % label.to_lower())

@@ -7,6 +7,7 @@ extends RefCounted
 static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_model(t, library)
 	_palettes_and_skin(t)
+	_hair_and_eyes(t, library)
 	_file(t)
 	_game(t)
 
@@ -70,13 +71,15 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 static func _palettes_and_skin(t: TestReport) -> void:
 	t.group("characters: a palette renamed is renamed on whatever wears it")
 	var w := Wardrobe.create_default()
-	var villager := w.character("villager")                # the short crop in "auburn"
+	var villager := w.character("villager")
 	var farmer := w.character("farmer")                    # the short crop, naming no palette: so, its first
-	t.check(villager.hair_palette == "auburn" and farmer.hair_palette == "" and farmer.hair_id == "short_crop",
-		"the starter villager has auburn hair, and the farmer the short crop's first palette")
-	t.check(w.rename_palette("short_crop", "auburn", "copper") and villager.hair_palette == "copper"
-		and w.item("short_crop").has_palette("copper") and not w.item("short_crop").has_palette("auburn"),
-		"auburn renamed copper: the villager's hair is copper")
+	w.item("short_crop").add_palette("with a ribbon")
+	villager.hair_palette = "with a ribbon"
+	t.check(farmer.hair_palette == "" and farmer.hair_id == "short_crop" and villager.hair_id == "short_crop",
+		"the villager wears the short crop in a palette by name, the farmer in its first")
+	t.check(w.rename_palette("short_crop", "with a ribbon", "ribboned") and villager.hair_palette == "ribboned"
+		and w.item("short_crop").has_palette("ribboned") and not w.item("short_crop").has_palette("with a ribbon"),
+		"that palette renamed: the villager's hair is in it under its new name")
 	var before := farmer.make_request(w).features
 	t.check(w.rename_palette("short_crop", "default", "plain") and farmer.hair_palette == "plain"
 		and String((farmer.make_request(w).features[0] as Dictionary)["palette"]) == "plain"
@@ -106,6 +109,128 @@ static func _palettes_and_skin(t: TestReport) -> void:
 	var back := CharacterDef.from_json("orc", JSON.parse_string(JSON.stringify(who.to_json())))
 	t.check(back.skin_tone == "green 3" and back.make_request(w).skin_tone == "green 3",
 		"a character keeps it in the file and asks the figure for it")
+
+
+## Hair color and eye color belong to the character (owner, 2026-12: "treat hair like skin"): the hair worn, the
+## brows, a beard and stubble come from the one hair color, whatever the style and with no hair at all; the pupil
+## from the eye color. Each is a natural color or any of the game's 64.
+static func _hair_and_eyes(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("characters: hair color is the character's, not the style's")
+	var w := Wardrobe.create_default()
+	var styles_follow := true
+	for id in w.feature_ids("hair"):
+		for palette in w.item(id).palettes.keys():
+			styles_follow = styles_follow and String(w.item(id).palettes[palette]["hair"]) == GameColors.REF_HAIR
+	t.check(styles_follow and w.item("short_crop").palettes.size() == 1 and w.item("ponytail").palettes.size() == 1,
+		"no starter hair style has a hair color of its own: each follows the character's, in one palette")
+	t.check(w.character("traveler").hair_color == "black" and w.character("farmer").hair_color == "brown"
+		and w.character("elder").hair_color == "gray" and w.character("villager").hair_color == "auburn",
+		"the starter characters have their hair colors: black, brown, gray, auburn")
+
+	var who := CharacterDef.create("test", "Test")
+	who.body_id = "male_average"
+	who.hair_id = "short_crop"
+	who.facial_id = "full_beard"
+	who.hair_color = "red"
+	var red := GameColors.hair_color("red")
+	var f := LowpolyAssembler.assemble(library, who.make_request(w))
+	t.check(_all_colored(f, "short_crop", red) and _all_colored(f, "full_beard", red)
+		and _face_has(f, GameColors.brow_from_hair(red)),
+		"red hair: the short crop is red, the beard is red, and the brows are red one shade darker")
+	who.hair_id = "ponytail"
+	var tail := LowpolyAssembler.assemble(library, who.make_request(w))
+	var tie := false
+	for p in tail.polygons:
+		tie = tie or (String(p["by"]) == "ponytail" and (p["color"] as Color).is_equal_approx(GameColors.color("brown 2")))
+	var red_tail := false
+	for p in tail.polygons:
+		red_tail = red_tail or (String(p["by"]) == "ponytail" and (p["color"] as Color).is_equal_approx(red))
+	t.check(red_tail and tie, "another style, the same hair: the ponytail is red too, and its tie keeps the color the style gives it")
+	who.hair_id = ""
+	var bald := LowpolyAssembler.assemble(library, who.make_request(w))
+	t.check(_all_colored(bald, "full_beard", red) and _face_has(bald, GameColors.brow_from_hair(red)),
+		"bald: the beard and the brows are still red (a bald head's used to be dark brown, whoever it was)")
+	var elder := LowpolyAssembler.assemble(library, w.character("elder").make_request(w))
+	t.check(_all_colored(elder, "long_beard", GameColors.hair_color("gray")),
+		"so the starter elder, bald, has a gray beard")
+	who.facial_id = "stubble"
+	who.skin_tone = "tan"
+	var stubbled := LowpolyAssembler.assemble(library, who.make_request(w))
+	t.check(_all_colored(stubbled, "stubble", GameColors.stubble_color("tan", red)),
+		"stubble is worked out from the skin and that hair color")
+	who.hair_id = "short_crop"
+	who.facial_id = "full_beard"
+	who.hair_color = "teal 3"
+	var teal := LowpolyAssembler.assemble(library, who.make_request(w))
+	t.check(_all_colored(teal, "short_crop", GameColors.color("teal 3")) and _all_colored(teal, "full_beard", GameColors.color("teal 3")),
+		"the override: a hair color that is one of the 64 by name (teal 3)")
+	who.brow_hair = "black"
+	var browed := who.make_request(w)
+	t.check(browed.brow_color.is_equal_approx(GameColors.brow_from_hair(GameColors.hair_color("black")))
+		and _face_has(LowpolyAssembler.assemble(library, browed), GameColors.brow_from_hair(GameColors.hair_color("black"))),
+		"brows can be another hair color than the hair: teal hair, black brows")
+	who.hair_color = "mousy"
+	t.check(_all_colored(LowpolyAssembler.assemble(library, who.make_request(w)), "short_crop", GameColors.hair_color("brown")),
+		"a hair color that is no color is the default, brown")
+	var dyed := w.item("short_crop").duplicate_as("dyed", "Dyed")
+	dyed.set_color_name("default", "hair", "pink 3")
+	w.add_item(dyed)
+	who.hair_id = "dyed"
+	who.hair_color = "black"
+	var pink := LowpolyAssembler.assemble(library, who.make_request(w))
+	t.check(_all_colored(pink, "dyed", GameColors.color("pink 3")) and _all_colored(pink, "full_beard", GameColors.hair_color("black")),
+		"a style can still be given a color of its own (a dyed one): the beard goes on following the character's")
+
+	t.group("characters: eye color is the character's, not the eye set's")
+	t.check(String(w.eye_set("standard").palettes["default"]["pupil"]) == GameColors.REF_EYE,
+		"the standard eye set's pupil follows the character's eye color")
+	var eyed := CharacterDef.create("eyes", "Eyes")
+	t.check(eyed.eye_color == GameColors.DEFAULT_EYE and _pupil(LowpolyAssembler.assemble(library, eyed.make_request(w)))
+		.is_equal_approx(GameColors.eye_color("black")), "a new character's eyes are black")
+	eyed.eye_color = "green"
+	t.check(_pupil(LowpolyAssembler.assemble(library, eyed.make_request(w))).is_equal_approx(GameColors.eye_color("green")),
+		"green eyes: the pupils are the natural green")
+	eyed.eye_color = "flame 4"
+	t.check(_pupil(LowpolyAssembler.assemble(library, eyed.make_request(w))).is_equal_approx(GameColors.color("flame 4")),
+		"the override: an eye color that is one of the 64 by name (flame 4)")
+	var fixed := w.eye_set("standard").duplicate_as("red_eyes", "Red eyes")
+	fixed.set_color_name("default", EyeSet.ROLE_PUPIL, "flame 2")
+	w.add_eye_set(fixed)
+	eyed.eye_set_id = "red_eyes"
+	t.check(_pupil(LowpolyAssembler.assemble(library, eyed.make_request(w))).is_equal_approx(GameColors.color("flame 2")),
+		"an eye set can still be given a pupil color of its own, which then is not the character's")
+	var back := CharacterDef.from_json("eyes", JSON.parse_string(JSON.stringify(eyed.to_json())))
+	back.hair_color = "platinum"
+	var again := CharacterDef.from_json("eyes", JSON.parse_string(JSON.stringify(back.to_json())))
+	t.check(back.eye_color == "flame 4" and again.hair_color == "platinum" and again.make_request(w).hair_color == "platinum"
+		and again.make_request(w).eye_color == "flame 4", "both are kept in the file and asked of the figure")
+
+
+## Whether everything an item draws on a figure (and it draws something) is one color.
+static func _all_colored(f: LowpolyFigure, by: String, color: Color) -> bool:
+	var n := 0
+	for p in f.polygons:
+		if String(p["by"]) == by and not bool(p["hidden"]):
+			if not (p["color"] as Color).is_equal_approx(color):
+				return false
+			n += 1
+	return n > 0
+
+
+## Whether the face has a polygon of this color (a brow's).
+static func _face_has(f: LowpolyFigure, color: Color) -> bool:
+	for p in f.polygons:
+		if String(p["piece"]) == LowpolyAssembler.FACE_PIECE and (p["color"] as Color).is_equal_approx(color):
+			return true
+	return false
+
+
+## The color of a figure's pupils.
+static func _pupil(f: LowpolyFigure) -> Color:
+	for p in f.polygons:
+		if String(p.get("role", "")) == EyeSet.ROLE_PUPIL:
+			return p["color"]
+	return Color.MAGENTA
 
 
 static func _file(t: TestReport) -> void:

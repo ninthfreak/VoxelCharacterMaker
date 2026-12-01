@@ -429,9 +429,10 @@ func set_status_hint(text: String) -> void:
 
 
 ## Open the chart of the game's colors beside a control (the button pressed), with `current` marked. `on_pick` gets
-## the name chosen; closing the chart chooses nothing. `refs`: a color reference (follow the hair) may be chosen too.
-## `clear_of`: what the chart should not cover (the table the button is in): it opens to the left of that.
-func pick_color(by: Control, current: String, on_pick: Callable, refs: bool = false, title: String = "",
+## the name chosen; closing the chart chooses nothing. `refs`: the color references that may be chosen instead of a
+## color (GameColors.REF_HAIR and the like). `clear_of`: what the chart should not cover (the table the button is
+## in): it opens to the left of that.
+func pick_color(by: Control, current: String, on_pick: Callable, refs: Array = [], title: String = "",
 		clear_of: Control = null) -> void:
 	if color_chart == null:
 		color_chart = ColorChart.new()

@@ -31,9 +31,14 @@ var lids: String = EyeLids.DEFAULT
 var mouth: String = Mouths.DEFAULT
 ## The character's skin: one of the six tones (GameColors.SKIN_TONE_NAMES), or the name of any of the game's colors.
 var skin_tone: String = GameColors.DEFAULT_SKIN
-## The brow color. Transparent (the default) means "follow the hair": the hair's color one shade darker, or dark
-## brown with no hair.
+## The brow color. Transparent (the default) means "follow the hair": the hair color one shade darker.
 var brow_color: Color = Color(0, 0, 0, 0)
+## The character's hair color: one of the natural hair colors (GameColors.HAIR_COLOR_NAMES), or the name of any of
+## the game's colors. The hair worn, the brows, a beard and stubble come from it.
+var hair_color: String = GameColors.DEFAULT_HAIR
+## The character's eye color: one of the natural eye colors (GameColors.EYE_COLOR_NAMES), or the name of any of the
+## game's colors. The pupil of an eye set takes it.
+var eye_color: String = GameColors.DEFAULT_EYE
 ## Only this item of the clothes is worn, for the editor's "solo an item"; hair and facial hair stay. "" = all.
 var solo_item: String = ""
 
@@ -46,33 +51,17 @@ static func make(p_body: String, p_head: String, p_wardrobe: Wardrobe = null) ->
 	return r
 
 
-## The brow color a request resolves to: set explicitly, or the hair's color one shade darker, or -- bald -- the
-## brow of dark brown hair.
+## The brow color a request resolves to: set explicitly, or the hair color one shade darker.
 static func brow_color_of(req: CharacterRequest) -> Color:
 	if req.brow_color.a > 0.0:
 		return req.brow_color
 	return hair_tones(req)[2]
 
 
-## The light/mid/dark of the hair a request wears (its hair item's "hair" role), or of dark brown hair when bald.
-## What "@hair" resolves to.
+## The light/mid/dark of the character's hair color. What "@hair" resolves to: the hair worn, a beard, and (the dark
+## one) the brows, whether any hair is worn or none.
 static func hair_tones(req: CharacterRequest) -> Array[Color]:
-	if req.wardrobe != null:
-		for entry in req.features:
-			var e: Dictionary = entry
-			var it := req.wardrobe.item(String(e.get("item", "")))
-			if it == null or it.slot != "hair":
-				continue
-			var role := "hair" if it.roles.has("hair") else (it.roles[0] if not it.roles.is_empty() else "")
-			if role.is_empty():
-				continue
-			var palette := String(e.get("palette", ""))
-			if not it.has_palette(palette):
-				palette = it.first_palette()
-			var key := it.color_name_for(palette, role)
-			if not GameColors.is_reference(key):
-				return req.wardrobe.tones_for(it.id, palette, role)
-	return GameColors.garment_tones(GameColors.color(GameColors.DEFAULT_BROW_HAIR))
+	return GameColors.garment_tones(GameColors.hair_color(req.hair_color))
 
 
 ## An item role's tones, resolving color references against the request.
@@ -84,4 +73,6 @@ static func role_tones(req: CharacterRequest, item_id: String, palette: String, 
 			return hair_tones(req)
 		GameColors.REF_STUBBLE:
 			return GameColors.skin_like_tones(GameColors.stubble_color(req.skin_tone, hair_tones(req)[1]))
+		GameColors.REF_EYE:
+			return GameColors.garment_tones(GameColors.eye_color(req.eye_color))
 	return req.wardrobe.tones_for(item_id, palette, role)

@@ -198,13 +198,14 @@ static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, ward
 		req.wardrobe = w
 		for pair in case_["worn"]:
 			req.worn.append({"item": String(pair[0]), "palette": String(pair[1])})
-		for pair in case_.get("features", [[case_["hair"], case_["hair_palette"]]] if not String(case_["hair"]).is_empty() else []):
+		for pair in case_["features"]:
 			req.features.append({"item": String(pair[0]), "palette": String(pair[1])})
+		req.hair_color = String(case_["hair_color"])
 		var f := LowpolyAssembler.assemble(library, req)
 		var want: Array = case_["polygons"]
 		var what := String(case_["outfit"]) if not String(case_["outfit"]).is_empty() else ", ".join(items.keys())
 		var label := "%s, %s, %s: %d polygons as lowpoly/ makes them" % [case_["body"], what,
-			"with %s" % case_["hair"] if not String(case_["hair"]).is_empty() else "bald", want.size()]
+			"%s hair" % case_["hair_color"], want.size()]
 		var mine := _polygons_of(f, [], true)     # all but the face, drawn on top
 		if f == null or mine.size() != want.size():
 			t.check(false, label, "%d polygons" % (mine.size() if f != null else -1))
@@ -474,11 +475,13 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		req.skin_tone = String(case_["skin"])
 		req.eye_set_id = String(case_["eye_set"])
 		req.eye_palette = String(case_["eye_palette"])
+		req.eye_color = String(case_["eye_color"])
+		req.hair_color = String(case_["hair_color"])
 		req.lids = String(case_["lids"])
 		req.mouth = String(case_["mouth"])
 		var beard := "bare-faced"
 		if not String(case_["hair"]).is_empty():
-			req.features.append({"item": String(case_["hair"]), "palette": String(case_["hair_palette"])})
+			req.features.append({"item": String(case_["hair"]), "palette": "default"})
 		if case_["facial_hair"] != null:
 			var record: Dictionary = case_["facial_hair"]
 			if w.item(String(record["id"])) == null:
@@ -489,8 +492,8 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		var want: Array = case_["polygons"]
 		var mine := _polygons_of(f, ["head", LowpolyAssembler.FACE_PIECE])
 		var label := "%s, %s head, %s skin, %s, mouth %s, %s, %s: %d polygons" % [case_["body"], case_["head"],
-			case_["skin"], case_["lids"], case_["mouth"], "hair %s" % case_["hair"] if not String(case_["hair"]).is_empty()
-			else "bald", beard, want.size()]
+			case_["skin"], case_["lids"], case_["mouth"], "%s eyes, %s hair%s" % [case_["eye_color"], case_["hair_color"],
+			"" if not String(case_["hair"]).is_empty() else " (bald)"], beard, want.size()]
 		if mine.size() != want.size():
 			t.check(false, label, "%d polygons" % mine.size())
 			continue

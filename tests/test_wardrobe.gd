@@ -119,8 +119,37 @@ static func run(t: TestReport) -> void:
 		itself = itself and GameColors.nearest(GameColors.color(name)) == name
 	t.check(itself and GameColors.nearest(Color8(250, 250, 248)) == "white" and GameColors.nearest(Color8(58, 104, 170)) == "blue 3",
 		"the nearest color of the list to one of its own is itself; to an off-white, white; to a mid blue, blue 3")
-	t.check(GameColors.has(GameColors.DEFAULT) and GameColors.has(GameColors.DEFAULT_BROW_HAIR)
-		and not GameColors.has("ink") and not GameColors.has(""), "what the code starts things in is in the list")
+	t.check(GameColors.has(GameColors.DEFAULT) and not GameColors.has("ink") and not GameColors.has(""),
+		"what the code starts things in is in the list")
+
+	t.group("the game's colors: what belongs to a person has natural colors of its own")
+	var hair_values := {}
+	var eye_values := {}
+	var outside := true
+	for name in GameColors.HAIR_COLOR_NAMES:
+		hair_values[GameColors.hair_color(name).to_html(false)] = true
+		outside = outside and not color_values.has(GameColors.hair_color(name).to_html(false))
+	for name in GameColors.EYE_COLOR_NAMES:
+		eye_values[GameColors.eye_color(name).to_html(false)] = true
+		outside = outside and not color_values.has(GameColors.eye_color(name).to_html(false))
+	t.check(GameColors.HAIR_COLOR_NAMES.size() == 12 and hair_values.size() == 12 and GameColors.HAIR_COLORS.size() == 12
+		and GameColors.HAIR_COLOR_NAMES.has(GameColors.DEFAULT_HAIR),
+		"twelve natural hair colors, each different, the default among them")
+	t.check(GameColors.EYE_COLOR_NAMES.size() == 8 and eye_values.size() == 8 and GameColors.EYE_COLORS.size() == 8
+		and GameColors.EYE_COLOR_NAMES.has(GameColors.DEFAULT_EYE),
+		"eight natural eye colors, each different, the default among them")
+	t.check(outside, "none of them is one of the 64: they are values of their own, as the skin tones are")
+	t.check(GameColors.is_hair("light brown") and GameColors.is_hair("teal 3") and not GameColors.is_hair("mousy")
+		and GameColors.hair_color("teal 3").is_equal_approx(GameColors.color("teal 3"))
+		and GameColors.hair_color("mousy").is_equal_approx(GameColors.hair_color(GameColors.DEFAULT_HAIR)),
+		"a hair color is a natural one or any of the 64 by name; a name that is neither is the default")
+	t.check(GameColors.is_eye("hazel") and GameColors.is_eye("flame 4") and not GameColors.is_eye("violet")
+		and GameColors.eye_color("flame 4").is_equal_approx(GameColors.color("flame 4"))
+		and GameColors.eye_color("violet").is_equal_approx(GameColors.eye_color(GameColors.DEFAULT_EYE)),
+		"an eye color is a natural one or any of the 64 by name; a name that is neither is the default")
+	t.check(GameColors.hair_color("white").is_equal_approx(GameColors.HAIR_COLORS["white"])
+		and not GameColors.hair_color("white").is_equal_approx(GameColors.color("white")),
+		"the one name that is both, white: as hair it is the natural white, not paper white")
 	t.check(GameColors.color("no such color") == Color.MAGENTA,
 		"a name that is not in the list is loud, not quietly plausible")
 	var listed := true
@@ -133,7 +162,8 @@ static func run(t: TestReport) -> void:
 	for id in original.eye_sets.keys():
 		for palette in (original.eye_sets[id] as EyeSet).palettes.keys():
 			for role in ((original.eye_sets[id] as EyeSet).palettes[palette] as Dictionary).keys():
-				listed = listed and GameColors.has(String((original.eye_sets[id] as EyeSet).palettes[palette][role]))
+				var eye_named := String((original.eye_sets[id] as EyeSet).palettes[palette][role])
+				listed = listed and (GameColors.has(eye_named) or eye_named == GameColors.REF_EYE)
 	t.check(listed and not original.to_json().has("palette") and not original.to_json().has("colors"),
 		"every color the starter wardrobe uses is one of the 64, and its file has no color list of its own")
 

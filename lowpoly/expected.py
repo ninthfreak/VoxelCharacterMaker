@@ -78,36 +78,36 @@ def cases(tables):
     return out
 
 
-DRESSED = [("female_average", "round", outfit, [("short_crop", "black")])
+DRESSED = [("female_average", "round", outfit, [("short_crop", "default")], "black")
            for outfit in ("dress", "everyday", "overalls", "robe", "toga", "traveling")] + \
-          [("male_short", "strong", "everyday", [("short_crop", "auburn")]), ("male_short", "strong", "dress", []),
-           ("male_heavy", "boxy", "overalls", []),
+          [("male_short", "strong", "everyday", [("short_crop", "default")], "auburn"), ("male_short", "strong", "dress", []),
+           ("male_heavy", "boxy", "overalls", [("full_beard", "default")], "red"),      # bald: the beard is his hair color all the same
            ("female_heavy", "oval", [("test_skirt_two", "default"), ("test_straps_wide", "default")], []),
-           ("male_slim", "heart", [("test_wrap_two", "default"), ("test_cape_wide", "default")], [("short_crop", "black")]),
+           ("male_slim", "heart", [("test_wrap_two", "default"), ("test_cape_wide", "default")], [("short_crop", "default")], "black"),
            ("female_short", "round", [("test_front_two", "default"), ("test_cape_narrow", "default")], []),
            # two hanging items: a cape over a skirt; two skirts at once (each over the one before), with straps
            ("female_slim", "oval", [("boots", "default"), ("bodice", "default"), ("skirt", "default"), ("cloak", "default")],
-            [("short_crop", "auburn")]),
+            [("short_crop", "default")], "auburn"),
            ("male_average", "boxy", [("shirt", "default"), ("skirt", "default"), ("wrap_skirt", "default"), ("suspenders", "default")], []),
            # hoods: raised over a ponytail (built after it, standing clear of it), loose and lined on a heavy body, lowered
            # on a short one; the shapes of their own, away from their defaults
            ("female_average", "round", [("boots", "default"), ("tunic", "rust"), ("test_hood_up", "default")], [("ponytail", "default")]),
-           ("male_heavy", "strong", [("tunic", "default"), ("test_hood_lined", "default")], [("short_crop", "black")]),
-           ("male_short", "heart", [("shirt", "default"), ("test_hood_down", "default")], [("short_crop", "auburn")]),
+           ("male_heavy", "strong", [("tunic", "default"), ("test_hood_lined", "default")], [("short_crop", "default")], "black"),
+           ("male_short", "heart", [("shirt", "default"), ("test_hood_down", "default")], [("short_crop", "default")], "auburn"),
            ("female_slim", "oval", [("shirt", "default"), ("test_bun_top", "default"), ("test_horns", "default")], []),
            ("male_average", "round", [("shirt", "default"), ("test_pauldrons", "default")],
-            [("short_crop", "default"), ("full_beard", "default"), ("long_beard", "default")]),
+            [("short_crop", "default"), ("full_beard", "default"), ("long_beard", "default")], "gray"),
            ("female_short", "boxy", [("bodice", "default"), ("test_beard_long", "default"), ("test_ponytail_high", "default")],
-            [("short_crop", "black")]),
-           ("male_slim", "heart", [("shirt", "default"), ("test_bun_nape", "default")], []),
-           ("female_heavy", "oval", [("tunic", "default"), ("test_hood_shaped", "default")], [("short_crop", "auburn")]),
+            [("short_crop", "default")], "black"),
+           ("male_slim", "heart", [("shirt", "default"), ("test_bun_nape", "default")], [("ponytail", "default")], "teal 3"),
+           ("female_heavy", "oval", [("tunic", "default"), ("test_hood_shaped", "default")], [("short_crop", "default")], "auburn"),
            # layers: worn in an order that is not the layers' (armor first, underclothes last), so that the order worn
            # cannot be what decides. Underclothes given bulk 2 are skin-tight all the same; a skin-tight shirt shows
            # over them; a skin-tight vest (outerwear) shows over a thick jumper at the jumper's thickness; a breastplate
            # over all; a belt over everything, on the breastplate at its thickness. A skin-tight cap shows over hair
            ("male_average", "round", [("test_plate", "default"), ("test_belt", "default"), ("test_vest", "default"),
                                       ("test_jumper", "default"), ("test_cap", "default"), ("test_under", "default")],
-            [("short_crop", "black")]),
+            [("short_crop", "default")], "black"),
            ("female_short", "oval", [("test_vest", "default"), ("test_under", "default"), ("shirt", "default"), ("trousers", "default")], []),
            # hanging cloth is laid in the layers' order: the skirt worn first is outerwear here, and hangs over the
            # wrap skirt worn after it (in one layer, the one worn later would hang over)
@@ -221,10 +221,12 @@ def dressed(tables, wardrobe):
     wardrobe.items.update(extra)
     rgb = lambda c: "#%02x%02x%02x" % tuple(int(x) for x in c)
     out = []
-    for body_id, head_name, outfit, features in DRESSED:
+    for case in DRESSED:
+        body_id, head_name, outfit, features = case[:4]
+        hair = case[4] if len(case) > 4 else tables["default_hair"]      # the character's hair color
         worn = wardrobe.outfit(outfit) if isinstance(outfit, str) else outfit
         body = figure_from_files(body_id, head_name)
-        look = ld.dress(body, wardrobe, worn, features=features)
+        look = ld.dress(body, wardrobe, worn, features=features, hair=hair)
         polys = [{"points": [[round(float(x), 3) for x in v] for v in q["pts"]], "color": rgb(q["rgb"]), "by": q["by"] or ""}
                  for q in look.polys]
         cloths = {}
@@ -237,40 +239,41 @@ def dressed(tables, wardrobe):
                                   "role": role, "by": cloth.name} for cloth, made in laid for pts, role in made]
         out.append({"body": body_id, "head": head_name, "outfit": outfit if isinstance(outfit, str) else "",
                     "worn": [[i, pal] for i, pal in worn], "items": {i: extra[i] for i, _ in worn if i in extra},
-                    "hair": features[0][0] if features else "", "hair_palette": features[0][1] if features else "",
-                    "features": [[i, pal] for i, pal in features],
+                    "hair_color": hair, "features": [[i, pal] for i, pal in features],
                     "notes": look.notes, "polygons": polys, "cloths": cloths,
                     "custom_poses": {"twist": TWIST} if cloths else {}})
     return out
 
 
-# (body, head, skin, eye palette, lid state, mouth, hair, hair palette, facial hair parts, facial hair length)
-FACES = [("female_average", "round", "light", "default", "neutral", "neutral", "short_crop", "black", None, None),
-         ("male_average", "strong", "tan", "default", "angry", "smile", "short_crop", "auburn", fh.PARTS, "medium"),
-         ("male_short", "boxy", "brown", "default", "wink", "open", None, None, fh.PRESETS["Amish"], "long"),
-         ("male_heavy", "oval", "pale", "default", "sad", "frown", "short_crop", "default", fh.PRESETS["goatee and mustache"], "short"),
-         ("female_slim", "heart", "deep", "default", "blink", "neutral", None, None, fh.PARTS, "stubble"),
-         ("male_slim", "round", "medium", "default", "wide_open", "smile", "short_crop", "black", ("sideburns",), "medium"),
-         # a skin that is no natural tone: one of the game's colors by name, with stubble worked out on it
-         ("female_average", "oval", "green 3", "default", "neutral", "neutral", "short_crop", "fair", fh.PARTS, "stubble")]
+# (body, head, skin, eye color, lid state, mouth, hair style, hair color, facial hair parts, facial hair length)
+# Skin, eye color and hair color are the character's own: each a natural one, or any of the game's 64.
+FACES = [("female_average", "round", "light", "black", "neutral", "neutral", "short_crop", "black", None, None),
+         ("male_average", "strong", "tan", "brown", "angry", "smile", "short_crop", "auburn", fh.PARTS, "medium"),
+         ("male_short", "boxy", "brown", "dark brown", "wink", "open", None, "gray", fh.PRESETS["Amish"], "long"),     # bald, gray beard and brows
+         ("male_heavy", "oval", "pale", "blue", "sad", "frown", "short_crop", "brown", fh.PRESETS["goatee and mustache"], "short"),
+         ("female_slim", "heart", "deep", "hazel", "blink", "neutral", None, "black", fh.PARTS, "stubble"),
+         ("male_slim", "round", "medium", "green", "wide_open", "smile", "short_crop", "blond", ("sideburns",), "medium"),
+         # none of the three a natural one: each one of the game's colors by name, with stubble worked out on it
+         ("female_average", "oval", "green 3", "flame 4", "neutral", "neutral", "short_crop", "purple 4", fh.PARTS, "stubble")]
 
 
 def faces(tables, wardrobe):
     out = []
-    for body_id, head_name, skin, eye_palette, lids, mouth, hair, hair_palette, parts, length in FACES:
-        features = [(hair, hair_palette)] if hair else []
+    for body_id, head_name, skin, eye_color, lids, mouth, hair_style, hair_color, parts, length in FACES:
+        features = [(hair_style, "default")] if hair_style else []
         beard = None
         if parts is not None:
             beard_id = wardrobe.facial_hair(parts, length)
             features.append((beard_id, "default"))
             beard = {"id": beard_id, "parts": list(parts), "length": length, "draw_order": wardrobe.features[beard_id][1]["draw_order"]}
-        look = ld.dress(figure_from_files(body_id, head_name), wardrobe, [], skin=skin, features=features,
-                        eyes=dict(eye_set="standard", palette=eye_palette, lids=lids), mouth=mouth, special_shapes=("facial_hair",))
+        look = ld.dress(figure_from_files(body_id, head_name), wardrobe, [], skin=skin, features=features, hair=hair_color,
+                        eyes=dict(eye_set="standard", palette="default", color=eye_color, lids=lids), mouth=mouth,
+                        special_shapes=("facial_hair",))
         polys = [{"points": [[round(float(x), 4) for x in v] for v in q["pts"]], "color": "#%02x%02x%02x" % tuple(int(c) for c in q["rgb"]),
                   "by": q["by"] or "", "unlit": bool(q.get("unlit", False)), "piece": q["piece"]}
                  for q in look.polys if q["piece"] in ("head", "face")]
-        out.append({"body": body_id, "head": head_name, "skin": skin, "eye_set": "standard", "eye_palette": eye_palette, "lids": lids,
-                    "mouth": mouth, "hair": hair or "", "hair_palette": hair_palette or "", "facial_hair": beard, "polygons": polys})
+        out.append({"body": body_id, "head": head_name, "skin": skin, "eye_set": "standard", "eye_palette": "default", "eye_color": eye_color,
+                    "lids": lids, "mouth": mouth, "hair": hair_style or "", "hair_color": hair_color, "facial_hair": beard, "polygons": polys})
     return out
 
 

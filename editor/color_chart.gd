@@ -125,15 +125,16 @@ func _init() -> void:
 
 
 ## Show the chart beside what was pressed (`by`: its place on the screen), with `current` marked. `on_pick` gets the
-## name chosen (a color's, or a color reference's when `refs` offers them); closing the chart any other way chooses
-## nothing. It opens to the left of what was pressed, level with it, so that the table it was opened from stays in
+## name chosen: a color's, or one of `refs` (the color references this role may take instead of a color: a beard's
+## may follow the hair color, a pupil's the eye color); closing the chart any other way chooses nothing. It opens to the left of what was pressed, level with it, so that the table it was opened from stays in
 ## sight; where there is no room there, below it; and always wholly inside the window.
-func open(current: String, on_pick: Callable, by: Rect2i, refs: bool = false, title: String = "") -> void:
+func open(current: String, on_pick: Callable, by: Rect2i, refs: Array = [], title: String = "") -> void:
 	_current = current
 	_on_pick = on_pick
 	_title.text = title if not title.is_empty() else "Choose a color"
-	_refs.visible = refs
+	_refs.visible = not refs.is_empty()
 	for child in _refs.get_children():
+		(child as Button).visible = refs.has(String(child.get_meta("ref")))
 		(child as Button).disabled = String(child.get_meta("ref")) == current
 	for name in _squares.keys():
 		(_squares[name] as Square).chosen = name == current

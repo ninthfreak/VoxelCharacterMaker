@@ -169,14 +169,18 @@ def pose_heights(body):
     return 0.5 * (pv["thigh_L"][2] + pv["thigh_R"][2]), 0.5 * (pv["shin_L"][2] + pv["shin_R"][2])
 
 
-def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, brow=None, mouth=None, special_shapes=True):
+def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, brow=None, mouth=None, special_shapes=True,
+          hair=None):
     """A figure, dressed. Returns a Look.
     worn      [(item id, palette)] from the wardrobe's items
     features  [(feature id, palette)] from its features: hair, facial hair (Wardrobe.facial_hair makes any)
+    hair      the character's hair color, by name: one of the game's natural hair colors or one of its 64 (the game's
+              default if None). The hair worn, a beard, stubble and the brows come from it, whatever the style, and
+              a bald figure has one too
     skin      a color, or the name of a skin: one of the game's six tones or one of its 64 colors (lids, stubble and
               the mouth need the name)
-    eyes      None for a blank face, or what faces.eyes takes: eye_set, palette, lids, size ({} for the standard
-              eye, neutral)
+    eyes      None for a blank face, or what faces.eyes takes: eye_set, palette, color (the character's eye color, by
+              name), lids, size ({} for the standard eye, neutral, in the game's default eye color)
     brow      a brow color, instead of the one the hair gives
     mouth     None for no mouth, or the name of one of faces.MOUTHS
     paint     optional {region key: rgb} to color bare regions (for the region map)
@@ -194,19 +198,18 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     tone = None
     if isinstance(skin, str):
         tone = skin; skin = tuple(game_tables()["skin"][tone]["mid"])
-    hair = None                                                      # the name of the hair's color, if hair is worn
-    for feature_id, pal in features:
-        slot, it = wardrobe.features[feature_id]
-        name = it["palettes"][pal].get("hair", "")
-        if slot == "hair" and name and not name.startswith("@"): hair = name
+    # whether hair is worn: a hair style with hair to it (the sideburns then run up into it)
+    wears_hair = any(wardrobe.features[i][0] == "hair" and "hair" in wardrobe.features[i][1]["roles"] for i, _ in features)
 
     def color_of(name):
-        """One of the game's colors, or one of the game's two references: "@hair" follows the hair (dark brown when bald),
-        "@stubble" is worked out from the skin tone and the hair."""
-        if name == "@hair": return wardrobe.colors[hair or game_tables()["default_brow_hair"]]
+        """One of the game's colors, or one of the game's references: "@hair" is the character's hair color,
+        "@stubble" is worked out from the skin and the hair color."""
+        if name == "@hair":
+            t = game_tables()
+            return tuple(t["hair"][hair or t["default_hair"]]["mid"])
         if name == "@stubble":
             t = game_tables()
-            return tuple(t["hair"][hair or t["default_brow_hair"]]["stubble"][tone or t["default_skin"]])
+            return tuple(t["hair"][hair or t["default_hair"]]["stubble"][tone or t["default_skin"]])
         return wardrobe.colors[name]
 
     polys = list(body["polys"])
@@ -243,7 +246,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     for parts, length, colors, order, item_id in whiskers:         # facial hair claims the head's own polygons, before anything is lifted
         if head is None:
             notes.append(f"{item_id}: no head to grow it on"); continue
-        polys = facial_hair.on_head(polys, parts, length, colors, order, head, hair is not None, who=item_id, dz=head_dz)
+        polys = facial_hair.on_head(polys, parts, length, colors, order, head, wears_hair, who=item_id, dz=head_dz)
     # rule 6: which worn item shows on each polygon -- the highest layer; within a layer the larger bulk, then the
     # higher draw order (then whichever is worn first) -- and how far out the surface stands there: the largest bulk
     # of anything worn on it, whoever shows. win: (the surface's bulk, draw order, color, item) or None.

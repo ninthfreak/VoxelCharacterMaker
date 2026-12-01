@@ -101,8 +101,10 @@ the view, right-drag moves it, the wheel zooms.
   by its name), *Face & hair* (skin tone, eyelids, mouth, brows, eyes, hair,
   facial hair, face accessory), *Clothes* (an outfit, each item on or off by
   layer and in which of its palettes, and keeping what is worn as an outfit)
-  and *Held* (what is in each hand). The Skin tone menu has six natural tones
-  and then "Another color...", for a skin of any of the game's colors.
+  and *Held* (what is in each hand). **Skin tone, Hair color and Eye color**
+  are chosen here, for the character: each menu has the natural colors and
+  then "Another color...", for any of the game's 64. The hair, the brows and a
+  beard all take the one hair color, whatever the hair style.
 
 **Colors.** The game has one fixed list of 64 colors: Resurrect 64, by Kerrie
 Lake. Each has a name, a run and a number counted from the dark end ("blue 1"
@@ -111,7 +113,8 @@ beside its name. Nothing adds a color or mixes one. An item's **palettes**
 choose from the list: a palette is one color for each of the item's color
 roles, and whatever wears the item wears it in one of its palettes. A wardrobe
 file from before this (it had colors of its own) still opens: each of its
-colors becomes the nearest of the 64.
+colors becomes the nearest of the 64. What belongs to a person, skin, hair
+and eyes, has natural colors of its own outside the 64.
 
 The bodies and heads are made in Python (`lowpoly/`), not edited in the game.
 `runtime/character_demo.tscn` shows the saved characters built the way the game

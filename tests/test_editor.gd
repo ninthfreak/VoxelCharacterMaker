@@ -225,16 +225,24 @@ static func _face_hair(t: TestReport, ed: CharacterEditor) -> void:
 	var eye_palette := eyes.first_palette()
 	var before := eyes.color_name_for(eye_palette, EyeSet.ROLE_PUPIL)
 	var eye_table: PaletteTable = fh._eyes_panel._table
-	t.check(eye_table.cells.size() == EyeSet.ROLES.size() and eye_table.rows.has(eye_palette)
-		and (eye_table.cells["%s/%s" % [eye_palette, EyeSet.ROLE_PUPIL]] as Button).text == before,
-		"the eye set's colors show as a table: its palettes down, white, pupil and line across", str(eye_table.cells.keys()))
-	(eye_table.cells["%s/%s" % [eye_palette, EyeSet.ROLE_PUPIL]] as Button).pressed.emit()
-	t.check(ed.color_chart != null and ed.color_chart._current == before and not ed.color_chart._refs.visible,
-		"a press on the pupil's color opens the chart with it marked (and nothing to follow: an eye's colors are its own)")
+	var pupil_cell := eye_table.cells["%s/%s" % [eye_palette, EyeSet.ROLE_PUPIL]] as Button
+	t.check(eye_table.cells.size() == EyeSet.ROLES.size() and eye_table.rows.has(eye_palette) and before == GameColors.REF_EYE
+		and pupil_cell.text == String(GameColors.COLOR_REFERENCES[GameColors.REF_EYE]) and pupil_cell.icon == null
+		and (eye_table.cells["%s/%s" % [eye_palette, EyeSet.ROLE_WHITE]] as Button).text == "white",
+		"the eye set's colors show as a table: its palettes down, white, pupil and line across; the pupil says in words "
+		+ "that it follows the character's eye color", pupil_cell.text)
+	pupil_cell.pressed.emit()
+	var offered: Array = []
+	for b in ed.color_chart._refs.get_children():
+		if (b as Button).visible:
+			offered.append(String(b.get_meta("ref")))
+	t.check(ed.color_chart != null and ed.color_chart._current == before and ed.color_chart._refs.visible
+		and offered == [GameColors.REF_EYE],
+		"a press on it opens the chart, which offers following the eye color (and nothing about hair)", str(offered))
 	ed.color_chart.choose("blue 3")
 	t.check(ed.wardrobe.eye_set(fh.eye_set_id).color_name_for(eye_palette, EyeSet.ROLE_PUPIL) == "blue 3"
 		and (fh._eyes_panel._table.cells["%s/%s" % [eye_palette, EyeSet.ROLE_PUPIL]] as Button).text == "blue 3",
-		"blue 3 chosen there: the pupil is blue 3, and the table says so")
+		"blue 3 chosen there: this eye set's pupil is blue 3 whoever has it, and the table says so")
 	t.check_equal(ed.next_undo_doc(), CharacterEditor.DOC_WARDROBE, "an eye color is a wardrobe edit")
 	ed.undo()
 	t.check_equal(ed.wardrobe.eye_set(fh.eye_set_id).color_name_for(eye_palette, EyeSet.ROLE_PUPIL), before, "and undo takes it back")
@@ -620,22 +628,117 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 		"a tone chosen again: the color's own entry is gone from the menu")
 
 	var brows := pv._brow_pick
-	t.check(brows.item_count == 2 and brows.get_item_text(0).begins_with("follow the hair")
-		and brows.get_item_text(1) == "Another color..." and Workspace.option_value(brows) == "",
-		"the Brows menu: follow the hair, or Another color...")
-	brows.select(1)
-	brows.item_selected.emit(1)
+	var natural := GameColors.HAIR_COLOR_NAMES.size()
+	t.check(brows.item_count == natural + 2 and brows.get_item_text(0) == "follow the hair color"
+		and brows.get_item_text(1) == GameColors.HAIR_COLOR_NAMES[0] and brows.get_item_icon(1) != null
+		and brows.get_item_text(natural + 1) == "Another color..." and Workspace.option_value(brows) == "",
+		"the Brows menu: follow the hair color, the natural hair colors, or Another color...")
+	var black_at := 1 + GameColors.HAIR_COLOR_NAMES.find("black")
+	brows.select(black_at)
+	brows.item_selected.emit(black_at)
+	t.check(ed.wardrobe.character("farmer").brow_hair == "black" and ed.wardrobe.character("farmer").make_request(ed.wardrobe)
+		.brow_color.is_equal_approx(GameColors.brow_from_hair(GameColors.hair_color("black"))),
+		"black chosen: black brows on a brown-haired farmer")
+	brows = pv._brow_pick
+	brows.select(brows.item_count - 1)
+	brows.item_selected.emit(brows.item_count - 1)
 	ed.color_chart.choose("cool gray 3")
 	brows = pv._brow_pick
 	var request := ed.wardrobe.character("farmer").make_request(ed.wardrobe)
-	t.check(ed.wardrobe.character("farmer").brow_hair == "cool gray 3" and brows.item_count == 3
-		and brows.get_item_text(brows.selected) == "as cool gray 3 hair"
+	t.check(ed.wardrobe.character("farmer").brow_hair == "cool gray 3" and brows.item_count == natural + 3
+		and brows.get_item_text(brows.selected) == "cool gray 3"
 		and request.brow_color.is_equal_approx(GameColors.brow_from_hair(GameColors.color("cool gray 3"))),
-		"cool gray 3 chosen: gray brows (that color one shade darker), and the menu says so",
+		"Another color..., cool gray 3: brows of that color one shade darker, and the menu has it as an entry",
 		brows.get_item_text(brows.selected))
 	brows.select(0)
 	brows.item_selected.emit(0)
-	t.check(ed.wardrobe.character("farmer").brow_hair == "" and pv._brow_pick.item_count == 2, "and back to following the hair")
+	t.check(ed.wardrobe.character("farmer").brow_hair == "" and pv._brow_pick.item_count == natural + 2,
+		"and back to following the hair color")
+
+	t.group("editor: hair color and eye color are chosen for the character")
+	_fresh(ed)
+	ed.select_character("farmer")                        # brown hair, the short crop, a full beard
+	ed.show_tab("Character")
+	pv.show_section("Face & hair")
+	pv.refresh()
+	var hair := pv._hair_color_pick
+	var texts: Array = []
+	for i in hair.item_count:
+		texts.append(hair.get_item_text(i))
+	t.check(hair.item_count == natural + 1 and texts.slice(0, natural) == Array(GameColors.HAIR_COLOR_NAMES)
+		and texts[natural] == "Another color..." and hair.get_item_icon(0) != null and Workspace.option_value(hair) == "brown",
+		"the Hair color menu: the twelve natural colors, each beside a square of it, then Another color...; the farmer's is brown",
+		str(texts))
+	steps = ed.history._entries.size()
+	var red_at := GameColors.HAIR_COLOR_NAMES.find("red")
+	hair.select(red_at)
+	hair.item_selected.emit(red_at)
+	pv.rebuild()
+	var red := GameColors.hair_color("red")
+	var crop := 0
+	var beard := 0
+	var off := 0
+	for poly in pv.view.lowpoly_rig.figure.polygons:
+		if String(poly["by"]) in ["short_crop", "full_beard"] and not bool(poly["hidden"]):
+			crop += 1 if String(poly["by"]) == "short_crop" else 0
+			beard += 1 if String(poly["by"]) == "full_beard" else 0
+			off += 0 if (poly["color"] as Color).is_equal_approx(red) else 1
+	t.check(ed.wardrobe.character("farmer").hair_color == "red" and ed.history._entries.size() == steps + 1
+		and crop > 0 and beard > 0 and off == 0,
+		"red chosen: the farmer's hair and beard are red on the figure, as one undo step",
+		"%d hair, %d beard, %d not red" % [crop, beard, off])
+	t.check(not (pv._hair_palette_pick.get_parent() as Control).visible,
+		"and there is no Palette menu under Hair style: the short crop has nothing else to choose a color for")
+	hair = pv._hair_color_pick
+	hair.select(hair.item_count - 1)
+	hair.item_selected.emit(hair.item_count - 1)
+	t.check(ed.color_chart._current == "red" and not ed.color_chart._refs.visible
+		and ed.wardrobe.character("farmer").hair_color == "red", "Another color... opens the chart, and changes nothing yet")
+	ed.color_chart.choose("purple 4")
+	hair = pv._hair_color_pick
+	t.check(ed.wardrobe.character("farmer").hair_color == "purple 4" and hair.item_count == natural + 2
+		and hair.get_item_text(hair.selected) == "purple 4" and hair.get_item_icon(hair.selected) != null,
+		"purple 4 chosen there: hair of that color, and the menu has it as an entry of its own")
+	ed.show_tab("Face & Hair")
+	ed.face_hair.show_section("Hair")
+	ed.face_hair.hair.select("short_crop")
+	ed.face_hair.rebuild()
+	var purple := false
+	for poly in ed.face_hair.view.lowpoly_rig.figure.polygons:
+		purple = purple or (String(poly["by"]) == "short_crop" and (poly["color"] as Color).is_equal_approx(GameColors.color("purple 4")))
+	var hair_cell := (_panel(ed.face_hair.page("Hair"), ColorPanel) as ColorPanel)._table.cells["default/hair"] as Button
+	t.check(purple and hair_cell.text == String(GameColors.COLOR_REFERENCES[GameColors.REF_HAIR]),
+		"on the Face & Hair tab the style is tried on in the character's hair color, and its own table says it follows it",
+		hair_cell.text)
+
+	ed.show_tab("Character")
+	pv.show_section("Face & hair")
+	pv.refresh()
+	var eye := pv._eye_color_pick
+	t.check(eye.item_count == GameColors.EYE_COLOR_NAMES.size() + 1 and eye.get_item_text(0) == GameColors.EYE_COLOR_NAMES[0]
+		and eye.get_item_icon(0) != null and eye.get_item_text(eye.item_count - 1) == "Another color..."
+		and Workspace.option_value(eye) == GameColors.DEFAULT_EYE,
+		"the Eye color menu: the eight natural colors, each beside a square of it, then Another color...")
+	var blue_at := GameColors.EYE_COLOR_NAMES.find("blue")
+	eye.select(blue_at)
+	eye.item_selected.emit(blue_at)
+	pv.rebuild()
+	var pupil := Color.MAGENTA
+	for poly in pv.view.lowpoly_rig.figure.polygons:
+		if String(poly.get("role", "")) == EyeSet.ROLE_PUPIL:
+			pupil = poly["color"]
+	t.check(ed.wardrobe.character("farmer").eye_color == "blue" and pupil.is_equal_approx(GameColors.eye_color("blue")),
+		"blue chosen: the farmer's pupils are blue on the figure")
+	eye = pv._eye_color_pick
+	eye.select(eye.item_count - 1)
+	eye.item_selected.emit(eye.item_count - 1)
+	ed.color_chart.choose("flame 4")
+	t.check(ed.wardrobe.character("farmer").eye_color == "flame 4"
+		and pv._eye_color_pick.get_item_text(pv._eye_color_pick.selected) == "flame 4", "Another color..., flame 4: eyes of that color")
+	t.check(pv._summary.text.contains("Hair: purple 4, Short crop") and pv._summary.text.contains("Eyes: flame 4, Standard")
+		and pv._summary.text.contains("Boots,") and pv._summary.text.contains("Trousers (denim)"),
+		"the Who page's summary names the hair color and the eye color, and a thing's palette only where it has more than one",
+		pv._summary.text.replace("\n", " / "))
 
 
 ## Panels that share an item see each other's edits; the camera lets go; a new wardrobe starts afresh.

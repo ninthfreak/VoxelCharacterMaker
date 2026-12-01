@@ -53,7 +53,7 @@ static func assemble(library: LowpolyLibrary, req: CharacterRequest) -> LowpolyF
 ## own choices (eye set and its colors, lids, mouth, brow color): the body, head, skin tone and what is worn, with each
 ## worn item and feature as it is now, so that any change to them is seen however it was made.
 static func dress_key(req: CharacterRequest) -> String:
-	var parts: Array = [req.body_id, req.head_shape, req.skin_tone, req.solo_item, req.worn, req.features]
+	var parts: Array = [req.body_id, req.head_shape, req.skin_tone, req.hair_color, req.solo_item, req.worn, req.features]
 	var w := req.wardrobe
 	if w != null:
 		parts.append(w.get_instance_id())
@@ -208,18 +208,12 @@ static func _roles_read(type: String, params: Dictionary) -> Array:
 	return out
 
 
-## Whether hair is worn: a hair feature in a color of its own (the sideburns then run up into it).
+## Whether hair is worn: a hair style with hair to it (the sideburns then run up into it).
 static func _wears_hair(req: CharacterRequest) -> bool:
 	for entry in req.features:
 		var e: Dictionary = entry
 		var it := req.wardrobe.item(String(e.get("item", "")))
-		if it == null or it.slot != "hair" or not it.roles.has("hair"):
-			continue
-		var palette := String(e.get("palette", ""))
-		if not it.has_palette(palette):
-			palette = it.first_palette()
-		var key := it.color_name_for(palette, "hair")
-		if not key.is_empty() and not GameColors.is_reference(key):
+		if it != null and it.slot == "hair" and it.roles.has("hair"):
 			return true
 	return false
 
@@ -519,7 +513,7 @@ static func _draw_face(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float
 			var palette := req.eye_palette if eyes.palettes.has(req.eye_palette) else eyes.first_palette()
 			var colors := {}
 			for role in LowpolyFace.UNLIT_ROLES:
-				colors[role] = req.wardrobe.eye_color(eyes.id, palette, role)
+				colors[role] = req.wardrobe.eye_role_color(eyes.id, palette, role, req.eye_color)
 			face = LowpolyFace.eyes(head, eyes, colors, req.lids, GameColors.lid_color(req.skin_tone),
 				CharacterRequest.brow_color_of(req))
 	if Mouths.has_state(req.mouth):

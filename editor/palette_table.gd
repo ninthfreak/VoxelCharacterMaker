@@ -17,9 +17,10 @@ signal palette_chosen(palette: String)
 signal color_chosen(palette: String, role: String, color: String)
 
 var editor: CharacterEditor = null
-## Whether a role may take a color reference (follow the hair) instead of a color: hair's and a beard's may; a
-## garment's and an eye's have no use for one. (A cell that holds one already is offered them all the same.)
-var refs := false
+## The color references a role may take instead of a color: hair's and a beard's may follow the hair color, a
+## pupil's the eye color; a garment's has no use for one. (A cell that holds one already is offered that one all
+## the same.)
+var refs: Array = []
 ## The cells, by "palette/role", and the rows' markers, by palette: what a press reaches.
 var cells := {}
 var rows := {}
@@ -86,8 +87,11 @@ func show_palettes(palettes: Dictionary, names: Array, roles: Array, current: St
 			EditorPanel.show_color(cell, color)
 			cell.tooltip_text = "%s in %s: press to choose another color" % [String(role), palette]
 			cell.pressed.connect(func() -> void:
+				var offered := refs.duplicate()
+				if GameColors.is_reference(color) and not offered.has(color):
+					offered.append(color)
 				editor.pick_color(cell, color, func(chosen: String) -> void:
 					color_chosen.emit(palette, String(role), chosen),
-					refs or GameColors.is_reference(color), "%s: %s in \"%s\"" % [_what, String(role), palette], self))
+					offered, "%s: %s in \"%s\"" % [_what, String(role), palette], self))
 			_grid.add_child(cell)
 			cells["%s/%s" % [palette, String(role)]] = cell

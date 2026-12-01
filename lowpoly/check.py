@@ -318,8 +318,19 @@ else:
     expect(set(tables["skin"]) == skins and tables["default_skin"] in tones
            and all(tuple(tables["skin"][t]["lid"]) != tuple(tables["skin"][t]["mid"]) for t in skins)
            and all(tuple(tables["skin"][c]["mid"]) == tuple(colors[c]) for c in colors)
-           and set(tables["hair"]) == set(colors) and all(set(v["stubble"]) == skins for v in tables["hair"].values()),
+           and set(tables["hair"]) == set(colors) | set(tables["hair_order"]) and all(set(v["stubble"]) == skins for v in tables["hair"].values()),
            f"the game's {len(tones)} skin tones, and each of the 64 as a skin: each has its own lid color, and every hair color gives a stubble for each")
+    natural = [n for n in tables["hair_order"] if n not in colors]      # "white" is both: as hair it is the natural one
+    expect(tables["default_hair"] in tables["hair_order"] and len(set(tables["hair_order"])) == len(tables["hair_order"]) >= 10
+           and all(tuple(tables["hair"][c]["mid"]) == tuple(colors[c]) for c in colors if c not in tables["hair_order"])
+           and len({tuple(tables["hair"][n]["mid"]) for n in tables["hair_order"]}) == len(tables["hair_order"])
+           and all(tuple(tables["hair"][n]["mid"]) not in {tuple(v) for v in colors.values()} for n in natural),
+           f"the game's {len(tables['hair_order'])} natural hair colors, each its own and none of them one of the 64; and each of the 64 as a hair color")
+    expect(tables["default_eye"] in tables["eye_order"] and set(tables["eye_colors"]) == set(colors) | set(tables["eye_order"])
+           and len({tuple(tables["eye_colors"][n]) for n in tables["eye_order"]}) == len(tables["eye_order"])
+           and all(tuple(tables["eye_colors"][c]) == tuple(colors[c]) for c in colors if c not in tables["eye_order"])
+           and tables["references"] == {"hair": "@hair", "stubble": "@stubble", "eye": "@eye"},
+           f"the game's {len(tables['eye_order'])} natural eye colors, and each of the 64 as an eye color")
     plain = lambda v: [plain(x) for x in v] if isinstance(v, (list, tuple)) else v
     game_mouths = tables.get("mouths", {})
     expect(game_mouths.get("order") == list(fc.MOUTHS) and game_mouths.get("states") == {k: plain(v) for k, v in fc.MOUTHS.items()}
@@ -371,21 +382,22 @@ else:
     }
     placed = True; even = True; colored = True; flush = True; grown = True; quiet = True
     for n in hd.NAMES:
-        for hair in (None, "warm gray 1"):
-            crop = [("short_crop", "black")] if hair else []
+        for hair, color in ((False, "auburn"), (True, "black"), (True, "teal 3")):     # bald, or the short crop; a natural color, or one of the 64
+            crop = [("short_crop", "default")] if hair else []
             top = hd.BELT[1] if hair else fh.EAR_TOP                    # the sideburns end at the hair, or at the top of the ear
             for parts in [(p,) for p in fh.PARTS] + [fh.PARTS]:
                 for length in fh.LENGTHS:
                     item = w.facial_hair(parts, length)
-                    look = ld.dress(heads_on[n], w, [], skin="tan", eyes={}, mouth="neutral", features=crop + [(item, "default")])
+                    look = ld.dress(heads_on[n], w, [], skin="tan", eyes={}, mouth="neutral", features=crop + [(item, "default")], hair=color)
                     quiet &= not look.notes
-                    want = tuple(tables["hair"][hair or tables["default_brow_hair"]]["stubble"]["tan"]) if length == "stubble" else w.colors[hair or tables["default_brow_hair"]]
+                    want = tuple(tables["hair"][color]["stubble"]["tan"]) if length == "stubble" else tuple(tables["hair"][color]["mid"])
                     beard = [q for q in look.polys if q.get("by") == item]
                     colored &= all(q["rgb"] == want for q in beard)
                     placed &= all(q["src"][:, 2].max() <= top + 1e-6 for q in beard)
                     left = [q for q in beard if q["src"][:, 0].mean() > lb.CX]
                     even &= len(beard) > 0 and len(left) * 2 == len(beard) and abs(sum(area3(q["pts"]) for q in left) * 2 - sum(area3(q["pts"]) for q in beard)) < 1e-6
-                    colored &= any(q["rgb"] == tuple(tables["hair"][hair or tables["default_brow_hair"]]["brow"]) for q in look.polys if q["piece"] == "face")
+                    colored &= any(q["rgb"] == tuple(tables["hair"][color]["brow"]) for q in look.polys if q["piece"] == "face")
+                    colored &= all(q["rgb"] == tuple(tables["hair"][color]["mid"]) for q in look.polys if q.get("by") == "short_crop")
                     if len(parts) == 1:
                         placed &= all(where[parts[0]](v[0] - lb.CX, v[2]) for q in beard for v in q["src"])
                     moved = max(float(np.linalg.norm(q["pts"] - q["src"], axis=1).max()) for q in beard)
@@ -416,7 +428,7 @@ else:
         made = {}
         for build_name in ("average", "short"):
             b = lb.build(sex, build_name, head="strong")
-            look = ld.dress(b, w, [], skin="tan", eyes={}, mouth="smile", features=[("short_crop", "black"), (beard, "default")])
+            look = ld.dress(b, w, [], skin="tan", eyes={}, mouth="smile", features=[("short_crop", "default"), (beard, "default")], hair="black")
             made[build_name] = ([q for q in look.polys if q["piece"] in ("head", "face")], b["info"]["head_dz"], look.notes)
         (a, _, notes_a), (s, dz, notes_s) = made["average"], made["short"]
         same = len(a) == len(s) and all(p["rgb"] == q["rgb"] and np.allclose(p["pts"] + np.array([0.0, 0.0, dz]), q["pts"], atol=1e-9) for p, q in zip(a, s))

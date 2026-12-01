@@ -237,8 +237,8 @@ static func show_color(button: Button, name: String) -> void:
 
 
 ## One of the game's colors as a button: a press opens the chart to choose another, and `on_pick` gets its name.
-## `refs`: a color reference (follow the hair) may be chosen too. `what`: what is being colored, for the chart's title.
-func color_button(current: String, on_pick: Callable, refs: bool = false, what: String = "") -> Button:
+## `refs`: the color references that may be chosen too. `what`: what is being colored, for the chart's title.
+func color_button(current: String, on_pick: Callable, refs: Array = [], what: String = "") -> Button:
 	var button := Button.new()
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	show_color(button, current)

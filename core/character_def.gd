@@ -18,9 +18,16 @@ var head_shape: String = "round"
 ## One of the six skin tones (GameColors.SKIN_TONE_NAMES), or, for a skin that is no natural tone, the name of any of
 ## the game's colors.
 var skin_tone: String = GameColors.DEFAULT_SKIN
+## Its hair color: one of the natural hair colors (GameColors.HAIR_COLOR_NAMES), or the name of any of the game's
+## colors. It belongs to the character, not to a hair style: the hair worn, the brows, a beard and stubble all take
+## it, and a bald character has one too.
+var hair_color: String = GameColors.DEFAULT_HAIR
+## Its eye color: one of the natural eye colors (GameColors.EYE_COLOR_NAMES), or the name of any of the game's colors.
+var eye_color: String = GameColors.DEFAULT_EYE
 var eye_set_id: String = ""
 var eye_palette: String = ""
-## The color whose brow to use, as a hair color (the name of one of the game's colors); "" = follow the hair worn.
+## The hair color whose brow to use instead of the character's own (a natural one, or one of the game's colors);
+## "" = the brows follow the hair color.
 var brow_hair: String = ""
 var lids: String = EyeLids.DEFAULT
 var mouth: String = Mouths.DEFAULT
@@ -40,7 +47,7 @@ var left_hand_id: String = ""
 var left_hand_palette: String = ""
 
 ## The fields kept in the file, in this order: the fields above but id, which is the file's key.
-const FIELDS: Array[String] = ["name", "body_id", "head_shape", "skin_tone", "eye_set_id", "eye_palette",
+const FIELDS: Array[String] = ["name", "body_id", "head_shape", "skin_tone", "hair_color", "eye_color", "eye_set_id", "eye_palette",
 	"brow_hair", "lids", "mouth", "hair_id", "hair_palette", "facial_id", "facial_palette", "accessory_id",
 	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette"]
 
@@ -61,14 +68,16 @@ static func create(p_id: String, p_name: String) -> CharacterDef:
 func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	var request := CharacterRequest.make(body_id, head_shape, wardrobe)
 	request.skin_tone = skin_tone
+	request.hair_color = hair_color
+	request.eye_color = eye_color
 	var eyes := _eyes(wardrobe)
 	request.eye_set_id = eyes.id if eyes != null else ""
 	request.eye_palette = (eye_palette if eyes.palettes.has(eye_palette) else eyes.first_palette()) \
 		if eyes != null else ""
 	request.lids = lids
 	request.mouth = mouth
-	if GameColors.has(brow_hair):
-		request.brow_color = GameColors.brow_from_hair(GameColors.color(brow_hair))
+	if GameColors.is_hair(brow_hair):
+		request.brow_color = GameColors.brow_from_hair(GameColors.hair_color(brow_hair))
 	request.worn = live_worn(wardrobe)
 	var features: Array = []
 	for pair in [[hair_id, hair_palette], [facial_id, facial_palette], [accessory_id, accessory_palette]]:
@@ -120,7 +129,7 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 		if not found2:
 			r.set(hand[0], "")
 			r.set(hand[1], "")
-	if not GameColors.has(r.brow_hair):
+	if not GameColors.is_hair(r.brow_hair):
 		r.brow_hair = ""
 	return r
 

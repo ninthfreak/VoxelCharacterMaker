@@ -2245,6 +2245,57 @@ drew correctly, which nothing had arranged.
 - The names are a first proposal and are the owner's to change ("flame", "sage" and "olive" are the ones most
   likely to be argued with). Changing one after files exist means converting them.
 
+## 4zw. Hair color and eye color belong to the character (owner: "treat hair like skin")
+
+**How it came up.** Shown the five hair colors there were, the owner asked for hair to be "like skin, providing an
+array covering most of the natural colors that exist in the real world, with an override to go to any color in the
+palette". On learning that a hair color was a palette of the hair style: "Wow, colors were a property of the style?
+That was a terrible way to implement." It was: hair styles were built as items like clothing, so their color sat
+where a tunic's does. The same five colors would have had to be set up on every style, and a bald character had no
+hair color at all (its beard and brows fell back to dark brown). Eye color was the same mistake, a palette of the
+eye set; the owner: "we should do something similar for eye colors". The rule that comes out of it is in CLAUDE.md:
+what belongs to the person is chosen for the person.
+
+**What was built**
+
+- `GameColors`: twelve natural hair colors and eight natural eye colors, each with a value of its own outside the
+  64, as the six skin tones are. `hair_color(name)` and `eye_color(name)` take a natural name or one of the 64.
+  The twelve were shown to the owner as a mock-up first and approved as proposed; the eight eye colors were not
+  shown beforehand and are a first proposal.
+- `CharacterDef` and `CharacterRequest`: `hair_color`, `eye_color`. "@hair" (and so a beard, and the brows) is the
+  character's hair color whether hair is worn or not; stubble is worked out from it and the skin. A new color
+  reference, "@eye", for an eye set's pupil.
+- Starter content: every hair style's hair role follows the hair color (one palette each; the ponytail's tie keeps
+  its color); the standard eye set's pupil follows the eye color. Starter characters: Traveler black, Farmer brown,
+  Villager auburn, and the Elder, who is bald, gray: his beard and brows were dark brown before.
+- A style or an eye set can still be given a color of its own for that role (a dyed style, a monster's red eyes).
+- Editor: Hair color and Eye color menus on the Character tab's Face & hair page, built like Skin tone (the natural
+  colors, each a square beside its name, then "Another color..."). The Brows menu has the natural hair colors too.
+  The chart offers only the "follows" entry that applies: the hair color for hair and beards, the eye color for an
+  eye set's pupil, none for clothes.
+- `lowpoly/`: `dress(..., hair=)` and `eyes=dict(color=)`; the game's tables give every hair color (its own color,
+  its brow, its stubble on each of the 70 skins) and every eye color. The review sheets were brought up to it; they
+  had also still named colors that went with the palette job, which nothing had run to notice.
+- File version 7. **Nothing is converted**, at the owner's word ("I have no saved wardrobe files, don't worry about
+  that"): an older file opens with every character's hair brown and eyes black.
+
+**Looked at as a person meets it** (the editor at its own size, a fresh start, real mouse events): the Hair color
+menu opened and "red" chosen from it; "Another color..." and a square of the chart; Eye color; Brows. All eleven
+menus of the page are in sight without scrolling (the lowest ends at 575 of 873 pixels), and no note runs over one
+line. The Elder shows bald with a gray beard; on the Face & Hair tab a style is tried on in the current character's
+hair color.
+
+**Checked**: the Godot suite, 800 passed (34 more: the two lists, hair and eyes on the figure, bald, the override,
+a style's own color, the menus); `lowpoly/check.py` all passed, on a regenerated `tests/lowpoly_expected.json` whose
+faces now cover a bald gray beard and a figure whose skin, hair and eyes are all three of the 64.
+
+**Not done, and known**
+
+- On deep skin the brows of the lighter hair colors are faint (a brow is the hair one shade darker). The Brows
+  menu is the way round it for a character where it matters.
+- The eye colors' values, and whether eight is the right number, are the owner's to judge from the picture.
+- "white" is both a natural hair color and one of the 64; as hair it is always the natural one.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

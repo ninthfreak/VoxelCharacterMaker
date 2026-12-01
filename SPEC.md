@@ -346,7 +346,8 @@ colors and skin tones, draws the eye as an oval with a lash line and a brow of i
   tired (upper 3, lower 1, pupil down 1), suspicious (upper 2, lower 2), angry (upper 1, tilt +2), sad (upper 2,
   tilt −2, pupil down 1), blink (closed), wink (one eye closed). They
   live in code; they are chosen on the editor's Preview tab only. Blinking is a lid state swap.
-- **Roles:** white, pupil (= eye color; a palette), line (paintable, optional), lid and brow (from the lid state).
+- **Roles:** white, pupil (= the character's eye color, section 6), line (paintable, optional), lid and brow (from the
+  lid state).
 - **No drawn expressions** (owner, 2026-11: retired completely). An eye set is the open eye, drawn **once per eye in box
   cells** (c from the eye's outer edge, r from its bottom row) in the Face & Hair tab, plus its palettes; every look
   is a lid state over it. Older wardrobe files load their "neutral" drawing as the eye. The game's standard eye is
@@ -372,7 +373,7 @@ rejected: goatee, mustache, mustache + goatee, a volumetric full beard, flat sid
   - **full beard** = chinstrap + stubble.
 - **Colors follow the character** through color references: `@stubble` is always darker than the skin (the skin
   half a shade darker, leaning a third toward the hair, darkened further if the hair is lighter than the skin);
-  `@hair` is the worn hair's color (dark brown when bald). Any item role can use them.
+  `@hair` is the character's hair color (section 6), with hair or bald. Any item role can use them.
 - **Face accessory** slot (optional, one at a time): the **long beard**. *On the voxel figure a hand-drawn shape at
   the chin anchor; on the low-poly figure one of the shapes of their own (section 7.4: length, width, point, jut). It
   starts on the face just under the lower lip and hangs straight down over the chest.* Its color is `@hair`.
@@ -391,7 +392,22 @@ smooth, which is still the owner's call (section 0); the skin tones, garment ton
   (the list's own skin-like run turns red at its dark end). **A character's skin can instead be any of the 64**, by
   its name (owner, 2026-12: "the ability to apply a custom color to a character from the entire Resurrect palette as
   an override"): for an orc, a ghost, a statue. It is shaded, and its eyelids and stubble worked out, exactly as a
-  tone's are. The stock eye is white, "warm gray 1" (pupil) and "purple 1" (lash line); lid and brow colors as in §5.
+  tone's are.
+- **What belongs to the person is chosen for the person: skin, hair color, eye color** (owner, 2026-12: "I'd like to
+  treat hair like skin, providing an array covering most of the natural colors that exist in the real world, with an
+  override to go to any color in the palette"; and of eyes, "we should do something similar"). Each is a short list
+  of natural colors with values of their own, outside the 64, or any of the 64 by name. A part never carries one: a
+  hair style has no hair color and an eye set no eye color (they did, until 2026-12; the owner on finding that out:
+  "That was a terrible way to implement").
+  - **Hair color**, twelve: black, dark brown, brown, light brown, dark blond, blond, platinum, strawberry blond,
+    red, auburn, gray, white. The hair worn (whatever its style), the brows (one shade darker), a beard and stubble
+    all come from the one hair color, and a bald character has one too, for its brows and its beard. Brows can be
+    given another hair color than the hair's.
+  - **Eye color**, eight: black, dark brown, brown, hazel, amber, green, blue, gray. It is the color of the pupil
+    (at this size the pupil is all of the eye's color). The stock eye is white, a pupil of the character's eye
+    color, and a "purple 1" lash line; lid and brow colors as in §5.
+  - A file stores the name ("light brown"), so a value can be tuned without converting anything. One name is both a
+    natural hair color and one of the 64, "white": as hair it is the natural white.
 - **Thin cloth is shaded by the way it faces, not voxel by voxel** (owner). The rule above assumes solid shapes. A
   hanging panel is a sheet one voxel thick: its inside face looks at the legs, so the rule prints them onto the back of
   a skirt (dark where a leg touches the cloth, lighter where there is air behind it), and a one-voxel strap is all edge
@@ -409,10 +425,11 @@ smooth, which is still the owner's call (section 0); the skin tones, garment ton
     names: `lowpoly/renders/colors.png`.
   - A run's name says what the run is, not each color in it exactly: a run shifts in hue as it lightens (that is how
     the list is made). "red 4" is an orange, "brown 1" a wine, "olive 5" a pale yellow, "pink 5" and "pink 6" peach.
-  - Outside the list: the six skin tones (above), and what is worked out from a skin or a hair color: eyelids,
-    brows, stubble, the mouth.
-  - Known weaknesses of the list, from its own users: no true black (the darkest is "warm gray 1"), no neutral dark
-    brown (brown hair is "olive 1", which leans yellow), no plain golden yellow, a few colors very close together.
+  - Outside the list: the six skin tones, the twelve hair colors and the eight eye colors (above), and what is
+    worked out from a skin or a hair color: eyelids, brows, stubble, the mouth. So a figure can show colors that are
+    not among the 64; everything worn is of the 64.
+  - Known weaknesses of the list, from its own users: no true black (the darkest is "warm gray 1"), no neutral
+    brown (which is why hair has colors of its own), no plain golden yellow, a few colors very close together.
 - From one of the game's colors c, a figure's color takes light = c + (255 − c) × 0.28, mid = c, dark = c × 0.68.
   The low-poly figure shows the mid; a brow is the dark of its hair color.
 - *Recommended* in Godot: unshaded material with vertex colors, so the baked look is exact. Optional extra legibility:
@@ -437,8 +454,9 @@ any values. Every color it used becomes one of the 64: a starter color still at 
 it was re-picked as by hand; any other becomes the nearest of the 64 (by distance in OKLab). What it spelled the old
 way ("colourways", "armour", "moustache") is read. Nothing changes on disk until the wardrobe is saved.
 
-A **saved character** (`core/character_def.gd`) is who someone is: body, head, skin (a tone, or one of the 64), eye set and its palette,
-brows, resting eyelids and mouth, hair, facial hair and face accessory (each with its palette), the clothes worn,
+A **saved character** (`core/character_def.gd`) is who someone is: body, head, skin, hair color and eye color (each a natural one, or one of the 64),
+eye set, brows, resting eyelids and mouth, hair style, facial hair and face accessory (each with its palette, for a
+part that has more than one), the clothes worn,
 and what it holds in each hand.
 It names items, eye sets and colors by id; deleting an item takes it off every character, and anything else missing
 falls back (a palette to the item's first, an eye set to the first), so a character always builds. It makes the
@@ -468,11 +486,14 @@ request the assembler builds from, for the editor and the game alike.
   - An item is only ever worn in one of its palettes. The combinations a game can show are the ones made in the
     editor and no others ("we want to restrict what combinations can be used"). An outfit and a saved character
     record which items are worn and in which palette.
-  - A role can **follow the character** instead of having a color: hair's and facial hair's can follow the hair worn,
-    and stubble is worked out from the skin and the hair.
+  - A role can **follow the character** instead of having a color: a hair style's hair and a beard's follow the
+    character's hair color, stubble is worked out from the skin and the hair color, and an eye set's pupil follows
+    the character's eye color. Every starter hair style, beard and eye set does. (A role can still be given a color
+    of its own instead: a dyed style, a monster's red eyes.)
   - A palette can be renamed (outfits and characters that wear it follow) and removed (what wore it is drawn in the
     item's first palette). An item always has at least one.
-  - Eye sets work the same way: eye color is a palette of the eye set (white, pupil, line).
+  - Eye sets have palettes too (white, pupil, line), for the white and the lash line; the pupil follows the
+    character.
   - (Before 2026-12 a palette was called a "colourway" here and in the files, and "the palette" meant the wardrobe's
     own list of colors, which is gone.)
 - **Unisex by construction**: parametric items regenerate from each body's surface, so one item fits all six bodies.
@@ -677,9 +698,10 @@ Features (roughly in priority order):
   a press on a square chooses it, as one undo step. Under the table: a name box with Add palette (a copy of the
   marked one), Rename and Remove; then the item's color roles with Add, Rename and Remove. Nothing in the editor
   makes a color or changes one.
-- **Skin and brows of any color**: the Character tab's Skin tone menu lists the six tones and then "Another
-  color...", which opens the same chart; a color chosen there is then an entry of the menu. The Brows menu works the
-  same way (follow the hair, or "Another color...").
+- **Skin tone, Hair color, Eye color** are three menus on the Character tab's Face & hair page, alike: the
+  natural colors, each a square beside its name, and then "Another color...", which opens the same chart; a color
+  chosen there is then an entry of the menu. The Brows menu has "follow the hair color", the natural hair colors,
+  and "Another color...".
 - **Wardrobe panel:** items list (category, **layer**). The Clothes tab's
   list and the Character tab's both put clothes under a heading for each layer, the outermost at the top, so the
   order read down the list is the order seen on the figure.

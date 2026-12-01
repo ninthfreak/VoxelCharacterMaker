@@ -43,6 +43,7 @@ func _build() -> void:
 	var color := section("Eye colors")
 	_table = PaletteTable.new()
 	_table.editor = editor
+	_table.refs = [GameColors.REF_EYE]                   # the pupil follows the character's eye color, unless given one
 	_table.palette_chosen.connect(func(palette: String) -> void:
 		if is_guarded():
 			return

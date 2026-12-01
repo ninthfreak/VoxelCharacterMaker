@@ -33,11 +33,16 @@ extends RefCounted
 ##      colors are its "palettes" (before: "colourways"), and a worn entry names a "palette". American spelling in the
 ##      keys. An older file is brought up to this by WardrobeUpgrade as it is read: every color it used becomes the
 ##      nearest of the list.
+##   7  a saved character has a "hair_color" and an "eye_color" of its own (owner, 2026-12: "treat hair like skin"): a
+##      natural one by name, or one of the game's colors. A hair style's hair and an eye set's pupil follow them
+##      (the color references "@hair", "@eye"). Nothing is converted, at the owner's word (no files to keep): an older
+##      file opens with every character's hair brown and eyes black, and a hair style that had colors of its own keeps
+##      them until they are changed.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 6                  ## 6: fixed colors, palettes (5: layers; 4: held items; 3: characters; 2: features)
+const VERSION := 7                  ## 7: hair and eye color on the character (6: fixed colors, palettes; 5: layers; ...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed
@@ -293,15 +298,14 @@ func _add_starter_features() -> void:
 	# is a real limit of the region bands for faces; see docs/NOTES.md.
 	var crop := GarmentItem.create_feature("short_crop", "Short crop", "hair")
 	crop.roles = ["hair"]
-	crop.palettes = {"default": {"hair": "olive 1"}, "black": {"hair": "warm gray 1"},
-		"auburn": {"hair": "brown 2"}, "fair": {"hair": "brown 5"}, "gray": {"hair": "cool gray 3"}}
+	crop.palettes = {"default": {"hair": GameColors.REF_HAIR}}             # the character's hair color, as every style's is
 	for key in ["crown.L.F", "crown.L.B", "mid_head.L.B", "lower_head.L.B"]:
 		crop.set_region(key, "hair", 1)
 	add_item(crop)
 
 	var tail := GarmentItem.create_feature("ponytail", "Ponytail", "hair")
 	tail.roles = ["hair", "tie"]
-	tail.palettes = {"default": {"hair": "warm gray 1", "tie": "brown 2"}}
+	tail.palettes = {"default": {"hair": GameColors.REF_HAIR, "tie": "brown 2"}}
 	for key in ["crown.L.F", "crown.L.B", "mid_head.L.B", "lower_head.L.B"]:
 		tail.set_region(key, "hair", 1)
 	tail.add_special("ponytail")
@@ -442,14 +446,15 @@ func tones_for(item_id: String, palette: String, role: String) -> Array[Color]:
 	return GameColors.garment_tones(GameColors.color(it.color_name_for(palette, role)))
 
 
-## An eye role's flat color in an eye set's palette. Eyes are not toned:
-## shading so small a feature would only muddy it.
-func eye_color(eye_set_id: String, palette: String, role: String) -> Color:
+## An eye role's flat color in an eye set's palette, for a character with this eye color (a role that follows the
+## eye color takes it). Eyes are not toned: shading so small a feature would only muddy it.
+func eye_role_color(eye_set_id: String, palette: String, role: String, eye_color: String = GameColors.DEFAULT_EYE) -> Color:
 	var eyes := eye_set(eye_set_id)
 	if eyes == null:
 		return Color.MAGENTA
 	var used := palette if eyes.palettes.has(palette) else eyes.first_palette()
-	return GameColors.color(eyes.color_name_for(used, role))
+	var named := eyes.color_name_for(used, role)
+	return GameColors.eye_color(eye_color) if named == GameColors.REF_EYE else GameColors.color(named)
 
 
 ## Rename one of an item's palettes, and with it every mention of it: in the saved outfits and on the saved
@@ -553,6 +558,7 @@ func _add_starter_characters() -> void:
 	traveler.body_id = "female_average"
 	traveler.head_shape = "oval"
 	traveler.skin_tone = "tan"
+	traveler.hair_color = "black"
 	traveler.hair_id = "ponytail"
 	traveler.worn = outfit("traveling")
 	add_character(traveler)
@@ -561,6 +567,7 @@ func _add_starter_characters() -> void:
 	farmer.body_id = "male_heavy"
 	farmer.head_shape = "round"
 	farmer.skin_tone = "light"
+	farmer.hair_color = "brown"
 	farmer.hair_id = "short_crop"
 	farmer.facial_id = "full_beard"
 	farmer.worn = outfit("overalls")
@@ -570,6 +577,7 @@ func _add_starter_characters() -> void:
 	elder.body_id = "male_short"
 	elder.head_shape = "strong"
 	elder.skin_tone = "brown"
+	elder.hair_color = "gray"                            # bald, but his beard and his brows are gray
 	elder.accessory_id = "long_beard"
 	elder.worn = outfit("robe")
 	add_character(elder)
@@ -579,7 +587,7 @@ func _add_starter_characters() -> void:
 	villager.head_shape = "heart"
 	villager.skin_tone = "pale"
 	villager.hair_id = "short_crop"
-	villager.hair_palette = "auburn"
+	villager.hair_color = "auburn"
 	villager.worn = outfit("dress")
 	add_character(villager)
 
@@ -641,7 +649,7 @@ static func from_json(data: Dictionary) -> Wardrobe:
 			% [version, VERSION])
 		return null
 
-	if version < VERSION:
+	if version < WardrobeUpgrade.VERSION:
 		data = WardrobeUpgrade.to_current(data)
 
 	var w := Wardrobe.new()

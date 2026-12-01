@@ -14,6 +14,10 @@ extends RefCounted
 ##     "colorways"), and whatever wears one names its "palette" (an outfit's entry, a saved character's).
 ##   - American spelling in what the file itself spells: the layer "armor", facial hair's "mustache".
 
+## The file version this brings an older file up to. (Version 7 added a character's own hair and eye color, which
+## converts nothing.)
+const VERSION := 6
+
 ## The starter colors of the old list: their value then, and the color of the list each was re-picked as.
 const STARTER := {
 	"ink": ["262a3a", "blue 1"],

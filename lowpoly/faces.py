@@ -275,20 +275,22 @@ def place(pieces, eye, box, bend=None, lift=LIFT, size=None):
     return [(pts, role) for pts, (_, role) in zip(_on_face(flat, bend, lift), pieces)]
 
 
-def eyes(tables, wardrobe, eye_set="standard", palette="default", lids=None, skin=None, hair=None, brow=None,
+def eyes(tables, wardrobe, eye_set="standard", palette="default", lids=None, skin=None, hair=None, brow=None, color=None,
          bend=None, size=None):
     """Both eyes with their brows on a head: [dict(pts, rgb, role, unlit)].
     lids: a lid state's name (the game's default if None), or "" for the eye wide open with no brow.
-    skin: a skin tone's name. hair: the name of the hair color the brow follows (the game's default brow
-    hair if None). brow: a color to use for the brow instead."""
+    skin: a skin's name. hair: the character's hair color, by name, which the brow follows (the game's default if
+    None). brow: a color to use for the brow instead. color: the character's eye color, by name (the game's default
+    if None): a role of the eye set that follows the eye color takes it."""
     t = tables["eyes"]; box = t["box"]; w, h = int(box["w"]), int(box["h"])
     lids = t["default"] if lids is None else lids
     skin = tables["default_skin"] if skin is None else skin
     es = wardrobe.eye_sets[eye_set]
     chosen = es["palettes"][palette if palette in es["palettes"] else sorted(es["palettes"])[0]]
-    color = {role: wardrobe.colors[name] for role, name in chosen.items()}
+    eye_rgb = tuple(tables["eye_colors"][color or tables["default_eye"]])
+    color = {role: eye_rgb if name == tables["references"]["eye"] else wardrobe.colors[name] for role, name in chosen.items()}
     color["lid"] = tuple(tables["skin"][skin]["lid"])
-    color["brow"] = tuple(brow) if brow is not None else tuple(tables["hair"][hair or tables["default_brow_hair"]]["brow"])
+    color["brow"] = tuple(brow) if brow is not None else tuple(tables["hair"][hair or tables["default_hair"]]["brow"])
     flat = set(t["flat_roles"])
     out = []
     for i, eye in enumerate(EYES):

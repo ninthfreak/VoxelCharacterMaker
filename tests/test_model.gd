@@ -230,8 +230,9 @@ static func _old_colors(t: TestReport) -> void:
 	t.check(beard.special_params(0).get("mustache") == false and not beard.special_params(0).has("moustache")
 		and beard.color_name_for("default", "hair") == GameColors.REF_HAIR,
 		"facial hair's moustache setting is its mustache setting, and a color that follows the hair still does")
-	t.check(w.eye_set("standard").palettes == {"default": EyeSet.default_colors()},
-		"the old stock eye colors are today's", str(w.eye_set("standard").palettes))
+	t.check(w.eye_set("standard").palettes == {"default": {"white": "white", "pupil": "warm gray 1", "line": "purple 1"}},
+		"the old stock eye colors are the nearest of the 64 (its pupil keeps a color of its own, as the file had)",
+		str(w.eye_set("standard").palettes))
 	t.check_equal(w.outfit("work"), [{"item": "coat", "palette": "red"}], "an outfit's entry names its palette")
 	var sam := w.character("sam")
 	t.check(sam != null and sam.hair_palette == "default" and sam.brow_hair == "cool gray 3" and sam.skin_tone == "tan"

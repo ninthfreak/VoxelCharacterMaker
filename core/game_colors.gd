@@ -12,8 +12,10 @@ extends RefCounted
 ## the number counts from the dark end: "blue 1" is the darkest blue. The names are this project's (the maker gave
 ## none), and a name is what a file stores, so a name is never changed without converting the files.
 ##
-## Outside the list, on purpose: the six natural skin tones (owner's choice: the list's own skin-like run turns red
-## at its dark end), and what is worked out from a skin or a hair color (eyelids, brows, stubble).
+## Outside the list, on purpose: what belongs to a person and has to look natural. The six skin tones (the list's
+## own skin-like run turns red at its dark end), the natural hair colors (the list has no plain brown) and the
+## natural eye colors each have values of their own, below; and what is worked out from a skin or a hair color
+## (eyelids, brows, stubble) is worked out. Any of the three can instead be one of the 64, by name: the override.
 
 const LIST: Array = [
 	["warm gray 1", "2e222f"], ["warm gray 2", "3e3546"], ["warm gray 3", "625565"], ["warm gray 4", "966c6c"],
@@ -159,9 +161,66 @@ const SKIN_TONE_MIDS := {
 	"deep": Color8(112, 72, 50),
 }
 
-## Brows are the hair color one shade darker; a bald head with no brow color
-## set gets the brow of this hair color (dark brown).
-const DEFAULT_BROW_HAIR := "olive 1"
+## Hair is a choice of color on the character, as skin is (owner, 2026-12: "treat hair like skin, providing an array
+## covering most of the natural colors that exist in the real world, with an override to go to any color in the
+## palette"). The hair worn, the brows (one shade darker), a beard and stubble all come from it; a hair style has no
+## hair color of its own. A name here is what a file stores, so a value can be tuned without converting anything.
+const DEFAULT_HAIR := "brown"
+const HAIR_COLOR_NAMES: Array[String] = ["black", "dark brown", "brown", "light brown", "dark blond", "blond",
+	"platinum", "strawberry blond", "red", "auburn", "gray", "white"]
+const HAIR_COLORS := {
+	"black": Color8(34, 30, 34),
+	"dark brown": Color8(62, 44, 34),
+	"brown": Color8(98, 66, 44),
+	"light brown": Color8(140, 100, 66),
+	"dark blond": Color8(170, 134, 84),
+	"blond": Color8(214, 184, 120),
+	"platinum": Color8(236, 224, 188),
+	"strawberry blond": Color8(222, 150, 96),
+	"red": Color8(184, 84, 40),
+	"auburn": Color8(140, 70, 40),
+	"gray": Color8(160, 160, 164),
+	"white": Color8(232, 232, 228),
+}
+
+## Eye color is a choice on the character too: the color of the pupil (at this size the pupil is the whole of the
+## eye's color). Natural colors with values of their own, or any of the 64.
+const DEFAULT_EYE := "black"
+const EYE_COLOR_NAMES: Array[String] = ["black", "dark brown", "brown", "hazel", "amber", "green", "blue", "gray"]
+const EYE_COLORS := {
+	"black": Color8(20, 20, 26),
+	"dark brown": Color8(58, 36, 22),
+	"brown": Color8(107, 68, 35),
+	"hazel": Color8(122, 106, 50),
+	"amber": Color8(176, 120, 40),
+	"green": Color8(74, 122, 74),
+	"blue": Color8(58, 104, 170),
+	"gray": Color8(111, 127, 143),
+}
+
+
+## Whether a name is a hair color a character can have: one of the natural ones, or any of the 64. (Where a name is
+## both -- "white" -- it is the natural one: hair that is white, not paper white.)
+static func is_hair(name: String) -> bool:
+	return HAIR_COLORS.has(name) or has(name)
+
+
+## A hair color by name; a name that is neither natural nor one of the 64 is the default.
+static func hair_color(name: String = DEFAULT_HAIR) -> Color:
+	if HAIR_COLORS.has(name):
+		return HAIR_COLORS[name]
+	return color(name) if has(name) else HAIR_COLORS[DEFAULT_HAIR]
+
+
+static func is_eye(name: String) -> bool:
+	return EYE_COLORS.has(name) or has(name)
+
+
+## An eye color by name; a name that is neither natural nor one of the 64 is the default.
+static func eye_color(name: String = DEFAULT_EYE) -> Color:
+	if EYE_COLORS.has(name):
+		return EYE_COLORS[name]
+	return color(name) if has(name) else EYE_COLORS[DEFAULT_EYE]
 
 
 ## Whether a name is a skin a character can have: one of the six tones, or (the override, owner 2026-12) any color
@@ -197,14 +256,17 @@ static func brow_from_hair(hair: Color) -> Color:
 	return garment_tones(hair)[2]
 
 
-## Color REFERENCES: an item role can use one of these instead of a color of
-## the list, and it is resolved per character at assembly. Facial hair uses them,
-## so a beard always matches the hair and stubble always suits the skin.
+## Color REFERENCES: a role can use one of these instead of a color of the list, and it is resolved per character
+## at assembly. Hair and facial hair use them, so hair is the character's hair color whatever its style, a beard
+## always matches it, and stubble always suits the skin; an eye set's pupil uses one, so it is the character's eye
+## color.
 const REF_HAIR := "@hair"
 const REF_STUBBLE := "@stubble"
+const REF_EYE := "@eye"
 const COLOR_REFERENCES := {
-	REF_HAIR: "follows the hair",
+	REF_HAIR: "follows the hair color",
 	REF_STUBBLE: "stubble (from the skin and hair)",
+	REF_EYE: "follows the eye color",
 }
 
 

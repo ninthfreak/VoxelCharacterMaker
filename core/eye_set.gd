@@ -57,9 +57,9 @@ static func create(p_id: String, p_name: String) -> EyeSet:
 	return eyes
 
 
-## The stock eye colors: the white, the darkest color of the list for the pupil, a dark one for the lash line.
+## The stock eye colors: the white, a pupil that follows the character's eye color, a dark lash line.
 static func default_colors() -> Dictionary:
-	return {ROLE_WHITE: GameColors.WHITE, ROLE_PUPIL: "warm gray 1", ROLE_LINE: "purple 1"}
+	return {ROLE_WHITE: GameColors.WHITE, ROLE_PUPIL: GameColors.REF_EYE, ROLE_LINE: "purple 1"}
 
 
 ## The game's standard open eye as an eye set.

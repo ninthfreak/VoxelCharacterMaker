@@ -100,7 +100,8 @@ func refresh() -> void:
 		for role in _role_names:
 			_roles.add_item(role)
 		var shown := shown_palette(it)
-		_table.refs = it.slot in GarmentItem.FEATURE_SLOTS       # hair and beards may follow the character's hair
+		# hair and beards follow the character's hair color (and stubble its skin); clothes have colors of their own
+		_table.refs = [GameColors.REF_HAIR, GameColors.REF_STUBBLE] if it.slot in GarmentItem.FEATURE_SLOTS else []
 		_table.show_palettes(it.palettes, it.palette_names(), it.roles, shown, it.name)
 		if not _palette_name.has_focus():
 			_palette_name.text = shown

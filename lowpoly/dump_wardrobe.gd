@@ -4,8 +4,9 @@ extends SceneTree
 #   --tables <file>  the test poses (runtime/poses.gd), the animation clips (runtime/animations.gd); every special shape's settings with their defaults; the eyes
 #                    (the eye box, the lid states, and every eye set's cells with each lid state applied); and the
 #                    game's colors (GameColors: the 64, by name, in order) and the colors the game works out: each
-#                    skin with its lid color (the six tones, in their order, and every one of the 64 as a skin), and
-#                    for every one of the 64 the brow and the stubble it gives as a hair color; and the mouths
+#                    skin with its lid color (the six tones, in their order, and every one of the 64 as a skin); each
+#                    hair color (the natural ones, in their order, and every one of the 64 as one) with the brow and
+#                    the stubble it gives; each eye color (the natural ones, and every one of the 64); and the mouths
 #
 #   godot --headless --path . --script lowpoly/dump_wardrobe.gd -- --out lowpoly/_work/starter_wardrobe.json \
 #         --tables lowpoly/_work/game_tables.json
@@ -52,7 +53,9 @@ func _init() -> void:
 		_write(tables, {"format": "lowpoly_game_tables", "poses": poses, "animations": animations, "specials": specials,
 			"colors": _colors(), "color_order": GameColors.names(),
 			"eyes": _eyes(w), "skin": _skin(), "skin_order": tones, "default_skin": GameColors.DEFAULT_SKIN,
-			"hair": _hair(), "default_brow_hair": GameColors.DEFAULT_BROW_HAIR,
+			"hair": _hair(), "hair_order": GameColors.HAIR_COLOR_NAMES, "default_hair": GameColors.DEFAULT_HAIR,
+			"eye_colors": _eye_colors(), "eye_order": GameColors.EYE_COLOR_NAMES, "default_eye": GameColors.DEFAULT_EYE,
+			"references": {"hair": GameColors.REF_HAIR, "stubble": GameColors.REF_STUBBLE, "eye": GameColors.REF_EYE},
 			"mouths": {"order": Mouths.names(), "default": Mouths.DEFAULT, "states": Mouths.STATES}})
 	quit()
 
@@ -113,15 +116,32 @@ func _skin() -> Dictionary:
 	return out
 
 
-## For every one of the game's colors, taken as a hair color: the brow it gives, and the stubble it gives on each skin.
+## Every hair color a character can have (the natural ones, and each of the game's colors as one): the color itself,
+## the brow it gives, and the stubble it gives on each skin.
 func _hair() -> Dictionary:
 	var out := {}
-	for key in GameColors.names():
-		var c := GameColors.color(key)
+	var hairs: Array = []
+	for key in GameColors.names():                         # a name that is both ("white") ends as the natural one
+		hairs.append(key)
+	for key in GameColors.HAIR_COLOR_NAMES:
+		if not hairs.has(key):
+			hairs.append(key)
+	for key in hairs:
+		var c := GameColors.hair_color(String(key))
 		var stubble := {}
 		for tone in _skins():
 			stubble[tone] = _rgb(GameColors.stubble_color(tone, c))
-		out[key] = {"brow": _rgb(GameColors.brow_from_hair(c)), "stubble": stubble}
+		out[String(key)] = {"mid": _rgb(c), "brow": _rgb(GameColors.brow_from_hair(c)), "stubble": stubble}
+	return out
+
+
+## Every eye color a character can have: the natural ones, and each of the game's colors as one.
+func _eye_colors() -> Dictionary:
+	var out := {}
+	for key in GameColors.names():
+		out[key] = _rgb(GameColors.eye_color(key))
+	for key in GameColors.EYE_COLOR_NAMES:
+		out[String(key)] = _rgb(GameColors.eye_color(String(key)))
 	return out
 
 

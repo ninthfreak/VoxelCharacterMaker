@@ -30,7 +30,14 @@ var mouth: String:
 var skin_tone: String:
 	get: return _of("skin_tone", GameColors.DEFAULT_SKIN)
 	set(value): _put("skin_tone", value)
-## The color whose brow to use, as a hair color (one of the game's colors); "" = follow the hair worn.
+## Hair color and eye color belong to the character, as skin does: a natural one, or any of the game's colors.
+var hair_color: String:
+	get: return _of("hair_color", GameColors.DEFAULT_HAIR)
+	set(value): _put("hair_color", value)
+var eye_color: String:
+	get: return _of("eye_color", GameColors.DEFAULT_EYE)
+	set(value): _put("eye_color", value)
+## The hair color whose brow to use instead of the character's own; "" = the brows follow the hair color.
 var brow_hair: String:
 	get: return _of("brow_hair", "")
 	set(value): _put("brow_hair", value)
@@ -94,6 +101,8 @@ var _lid_pick: OptionButton = null
 var _mouth_pick: OptionButton = null
 var _skin_pick: OptionButton = null
 var _brow_pick: OptionButton = null
+var _hair_color_pick: OptionButton = null
+var _eye_color_pick: OptionButton = null
 var _eye_pick: OptionButton = null
 var _eye_palette_pick: OptionButton = null
 var _hair_pick: OptionButton = null
@@ -113,7 +122,8 @@ var _summary: Label = null
 var _guard := 0
 
 ## What a choice is called in the Edit menu ("Set hair of Farmer").
-const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone", "eye_set_id": "eyes",
+const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone", "hair_color": "hair color",
+	"eye_color": "eye color", "eye_set_id": "eyes",
 	"eye_palette": "eye colors", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "hair_id": "hair",
 	"hair_palette": "hair colors", "facial_id": "facial hair", "facial_palette": "facial hair colors",
 	"accessory_id": "face accessory", "accessory_palette": "face accessory colors", "right_hand_id": "right hand",
@@ -171,13 +181,20 @@ func _build() -> void:
 		func(value: String) -> void: _choose("mouth", value))
 	_brow_pick = picker(face, "Brows", [], [], func(value: String) -> void:
 		_choose_color("brow_hair", _brow_pick, value, "Brows: as hair of this color"))
-	_brow_pick.tooltip_text = "A brow is the hair's color, one shade darker: the hair worn, or hair of another color."
+	_brow_pick.tooltip_text = "A brow is a hair color, one shade darker: the character's own, or another."
 	_eye_pick = picker(face, "Eyes", [], [], func(value: String) -> void:
 		_choose("eye_set_id", value))
 	_eye_palette_pick = picker(face, "Palette", [], [], func(value: String) -> void:
 		_choose("eye_palette", value))
+	_eye_color_pick = picker(face, "Eye color", [], [],
+		func(value: String) -> void: _choose_color("eye_color", _eye_color_pick, value, "Eye color"))
+	_eye_color_pick.tooltip_text = "One of the natural eye colors, or (Another color...) any of the game's colors."
 
 	heading(face, "Hair")
+	_hair_color_pick = picker(face, "Hair color", [], [],
+		func(value: String) -> void: _choose_color("hair_color", _hair_color_pick, value, "Hair color"))
+	_hair_color_pick.tooltip_text = "One of the natural hair colors, or (Another color...) any of the game's colors. " \
+		+ "The hair, the brows and a beard all take it, whatever the style."
 	_hair_pick = picker(face, "Hair style", [], [], func(value: String) -> void:
 		_choose("hair_id", value))
 	_hair_palette_pick = picker(face, "Palette", [], [], func(value: String) -> void:
@@ -271,7 +288,7 @@ func _play(clip: String) -> void:
 ## that is one of the game's colors, which is then an entry of its own): after these
 ## the menus are filled again; after any other, only the summary changes.
 const REFILLS: Array[String] = ["eye_set_id", "hair_id", "facial_id", "accessory_id", "right_hand_id", "left_hand_id",
-	"skin_tone", "brow_hair"]
+	"skin_tone", "hair_color", "eye_color", "brow_hair"]
 ## An item chosen, and the palette that goes back to the item's first with it.
 const PALETTE_OF := {"eye_set_id": "eye_palette", "hair_id": "hair_palette", "facial_id": "facial_palette",
 	"accessory_id": "accessory_palette", "right_hand_id": "right_hand_palette", "left_hand_id": "left_hand_palette"}
@@ -349,8 +366,23 @@ func refresh() -> void:
 	_fill_color_menu(_skin_pick, GameColors.SKIN_TONE_NAMES, skin_icons, skin_tone, "%s")
 	select_value(_lid_pick, lids)
 	select_value(_mouth_pick, mouth)
-	_fill_color_menu(_brow_pick, [""], [null], brow_hair if GameColors.has(brow_hair) else "", "as %s hair",
-		["follow the hair (dark brown if bald)"])
+	var hair_icons: Array = []
+	for name in GameColors.HAIR_COLOR_NAMES:
+		hair_icons.append(EditorPanel.swatch(GameColors.hair_color(name)))
+	_fill_color_menu(_hair_color_pick, GameColors.HAIR_COLOR_NAMES, hair_icons,
+		hair_color if GameColors.is_hair(hair_color) else GameColors.DEFAULT_HAIR, "%s")
+	var eye_icons: Array = []
+	for name in GameColors.EYE_COLOR_NAMES:
+		eye_icons.append(EditorPanel.swatch(GameColors.eye_color(name)))
+	_fill_color_menu(_eye_color_pick, GameColors.EYE_COLOR_NAMES, eye_icons,
+		eye_color if GameColors.is_eye(eye_color) else GameColors.DEFAULT_EYE, "%s")
+	# brows: the character's own hair color, or another: a natural one, or any of the game's
+	var brow_values: Array = [""]
+	var brow_icons: Array = [null]
+	brow_values.append_array(GameColors.HAIR_COLOR_NAMES)
+	brow_icons.append_array(hair_icons)
+	_fill_color_menu(_brow_pick, brow_values, brow_icons, brow_hair if GameColors.is_hair(brow_hair) else "", "%s",
+		["follow the hair color"])
 
 	# Everything is shown as the character is drawn (a palette it has not got shows as the item's first), and
 	# nothing is written back to it from here: only a choice changes a character.
@@ -376,7 +408,7 @@ func refresh() -> void:
 	_fill_palettes(_right_palette_pick, w.item(shown.right_hand_id), shown.right_hand_palette)
 	_fill_slot(_left_pick, GarmentItem.HELD, shown.left_hand_id, "(nothing)")
 	_fill_palettes(_left_palette_pick, w.item(shown.left_hand_id), shown.left_hand_palette)
-	for menu in [_skin_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _hair_pick, _facial_pick, _accessory_pick,
+	for menu in [_skin_pick, _hair_color_pick, _eye_color_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _hair_pick, _facial_pick, _accessory_pick,
 			_right_pick, _left_pick, _outfit_pick]:
 		(menu as OptionButton).disabled = c == null      # no character: nothing to choose for
 
@@ -421,7 +453,7 @@ func _choose_color(field: String, option: OptionButton, value: String, title: St
 		return
 	var now := String(get(field))
 	select_value(option, now)
-	editor.pick_color(option, now, func(chosen: String) -> void: _choose(field, chosen), false, title, column)
+	editor.pick_color(option, now, func(chosen: String) -> void: _choose(field, chosen), [], title, column)
 
 
 func _fill_slot(option: OptionButton, slot: String, current: String, none_label: String) -> void:
@@ -578,29 +610,35 @@ func _refresh_summary() -> void:
 		body_name = editor.library.body(c.body_id).display_name()
 	lines.append("Body: %s, %s head, %s skin" % [body_name, c.head_shape, c.skin_tone])
 	lines.append("Eyelids: %s; brows %s" % [EyeLids.display_name(c.lids),
-		"follow the hair" if shown.brow_hair.is_empty() else "like %s hair" % shown.brow_hair.trim_prefix("hair_")])
-	lines.append("Eyes: %s, %s" % [eyes.name if eyes != null else "basic",
-		shown.eye_palette if not shown.eye_palette.is_empty() else "-"])
+		"follow the hair color" if shown.brow_hair.is_empty() else shown.brow_hair])
+	lines.append("Eyes: %s, %s" % [c.eye_color, _in_palette(eyes.name, eyes.palettes.size(), shown.eye_palette)
+		if eyes != null else "basic"])
 	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))
 	var hair := w.item(shown.hair_id) if not shown.hair_id.is_empty() else null
 	var facial := w.item(shown.facial_id) if not shown.facial_id.is_empty() else null
-	lines.append("Hair: %s" % ("%s (%s)" % [hair.name, shown.hair_palette] if hair != null
-		else "none"))
-	lines.append("Facial hair: %s" % ("%s (%s)" % [facial.name, shown.facial_palette]
+	lines.append("Hair: %s, %s" % [c.hair_color, _in_palette(hair.name, hair.palettes.size(), shown.hair_palette)
+		if hair != null else "none (bald)"])
+	lines.append("Facial hair: %s" % (_in_palette(facial.name, facial.palettes.size(), shown.facial_palette)
 		if facial != null else "none"))
 	var accessory := w.item(shown.accessory_id) if not shown.accessory_id.is_empty() else null
 	if accessory != null:
-		lines.append("Face accessory: %s (%s)" % [accessory.name, shown.accessory_palette])
+		lines.append("Face accessory: %s" % _in_palette(accessory.name, accessory.palettes.size(), shown.accessory_palette))
 	for hand in [["Right hand", shown.right_hand_id, shown.right_hand_palette], ["Left hand", shown.left_hand_id, shown.left_hand_palette]]:
 		var held := w.item(String(hand[1])) if not String(hand[1]).is_empty() else null
 		if held != null:
-			lines.append("%s: %s (%s)" % [hand[0], held.name, hand[2]])
+			lines.append("%s: %s" % [hand[0], _in_palette(held.name, held.palettes.size(), String(hand[2]))])
 	var names: Array[String] = []
 	for entry in shown.worn:
 		var e: Dictionary = entry
-		names.append("%s (%s)" % [w.item(String(e["item"])).name, String(e["palette"])])
+		var worn_item := w.item(String(e["item"]))
+		names.append(_in_palette(worn_item.name, worn_item.palettes.size(), String(e["palette"])))
 	lines.append("Wearing: %s" % (", ".join(names) if not names.is_empty() else "nothing"))
 	_summary.text = "\n".join(lines)
+
+
+## A thing by name, and in which of its palettes when it has more than one to be in ("Tunic (rust)").
+static func _in_palette(name: String, palettes: int, palette: String) -> String:
+	return "%s (%s)" % [name, palette] if palettes > 1 and not palette.is_empty() else name
 
 
 func status_extra() -> String:
