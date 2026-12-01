@@ -116,11 +116,11 @@ static func _animator(t: TestReport, library: LowpolyLibrary) -> void:
 
 	t.group("animation: a game character plays one")
 	var who := GameCharacter.new()
-	who.setup(w, "traveller")
+	who.setup(w, "traveler")
 	who.play(Animations.WALK, 0.0)
 	who.animator.advance(0.35)
 	t.check(_close(who.rig.current_pose(), Animations.sample(Animations.WALK, 0.35), 0.0) < 1e-6,
-		"the traveller walks: its rig takes the clip's pose")
+		"the traveler walks: its rig takes the clip's pose")
 	who.set_expression("angry", "frown")
 	who.animator.advance(0.1)
 	t.check(who.animator.playing and _close(who.rig.current_pose(), Animations.sample(Animations.WALK, 0.45), 0.0) < 1e-6,

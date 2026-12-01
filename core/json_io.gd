@@ -7,8 +7,8 @@ extends RefCounted
 ## Two things matter here. First, asset JSON must load whether it was shipped as
 ## plain text or imported as a JSON resource, so reads try both. Second, the
 ## wardrobe file has to round-trip byte for byte (SPEC.md section 12), which
-## means keys are always sorted and nothing that could drift -- notably colours
-## -- is ever stored as a float. Colours go in and out as "#rrggbb".
+## means keys are always sorted and nothing that could drift -- notably colors
+## -- is ever stored as a float. Colors go in and out as "#rrggbb".
 
 const INDENT := "  "
 
@@ -73,26 +73,26 @@ static func write_dict(path: String, data: Dictionary) -> String:
 	return ""
 
 
-## Serialise exactly as write_dict would, without touching the disk. Used by the
+## Serialize exactly as write_dict would, without touching the disk. Used by the
 ## round-trip test and by the unsaved-changes check.
 static func to_text(data: Dictionary) -> String:
 	return JSON.stringify(data, INDENT, true, false) + "\n"
 
 
-# ----------------------------------------------------------------- colours --
+# ----------------------------------------------------------------- colors --
 
-## Colour -> "#rrggbb". Alpha is never stored: nothing in the figure is
+## Color -> "#rrggbb". Alpha is never stored: nothing in the figure is
 ## translucent, and keeping it out guarantees the round-trip.
-static func colour_to_hex(c: Color) -> String:
+static func color_to_hex(c: Color) -> String:
 	return "#" + c.to_html(false).to_lower()
 
 
-static func hex_to_colour(s: String) -> Color:
+static func hex_to_color(s: String) -> Color:
 	var t := s.strip_edges()
 	if t.begins_with("#"):
 		t = t.substr(1)
 	if not Color.html_is_valid(t):
-		push_error("not a valid colour: %s" % s)
+		push_error("not a valid color: %s" % s)
 		return Color.MAGENTA
 	var c := Color.html(t)
 	c.a = 1.0
@@ -106,7 +106,7 @@ static func hex_to_colour(s: String) -> Color:
 ## so any field that is not cast back on load breaks the byte-for-byte
 ## round-trip. This settles it: whole-valued floats become ints, recursively,
 ## so the value is the same after every load and writes the same every time.
-static func normalise_numbers(value: Variant) -> Variant:
+static func normalize_numbers(value: Variant) -> Variant:
 	match typeof(value):
 		TYPE_FLOAT:
 			var f: float = value
@@ -117,12 +117,12 @@ static func normalise_numbers(value: Variant) -> Variant:
 			var out := {}
 			var d: Dictionary = value
 			for key in d.keys():
-				out[key] = normalise_numbers(d[key])
+				out[key] = normalize_numbers(d[key])
 			return out
 		TYPE_ARRAY:
 			var arr: Array = []
 			for item in (value as Array):
-				arr.append(normalise_numbers(item))
+				arr.append(normalize_numbers(item))
 			return arr
 	return value
 
@@ -144,7 +144,7 @@ static func from_vec3i(v: Vector3i) -> Array:
 
 
 ## Pivots are stored as given in the asset files: whole numbers stay whole,
-## halves stay halves, so a reserialised body file matches the original.
+## halves stay halves, so a reserialized body file matches the original.
 static func from_vec3(v: Vector3) -> Array:
 	return [_trim(v.x), _trim(v.y), _trim(v.z)]
 

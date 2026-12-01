@@ -10,7 +10,7 @@ extends RefCounted
 ## brows); the face opening cut from its front (an arch over the brows, sides beside the eyes, closing under the
 ## chin); below the head's widest row it falls to a cowl lying on the shoulders. Every corner of the dressed figure
 ## under it is then checked against its faces and the hood pushed out where one comes through. An inside shell, in the
-## lining colour when lined, and a strip round the opening and along the hem.
+## lining color when lined, and a strip round the opening and along the hem.
 ##
 ## Lowered: a cowl closed round the neck, and the empty hood lying as a pouch on the upper back over it, its opening
 ## turned up.
@@ -23,7 +23,7 @@ const SEGMENTS := 14                 ## quads in each row of the shell, round fr
 const THICK := 0.35                  ## how far the inside is from the outside
 const LOOSE := {1: 1.3, 2: 1.9, 3: 2.5}
 const CLEAR := 0.25                  ## how far the hood stays off anything under it
-const FACE_EDGE := 6.0               ## the eye boxes reach this far either side of the centre line
+const FACE_EDGE := 6.0               ## the eye boxes reach this far either side of the center line
 const BROW_TOP := 36.0               ## the top of the brow row
 const WIDE := 31.0                   ## the head's widest row: below it the hood falls loose to the shoulders
 const JAW := 28.6                    ## where the opening's sides turn in under the chin
@@ -38,7 +38,7 @@ const COWL_DROP := [0.9, 1.6, 2.6, 3.8]     ## how far the cowl's hem comes belo
 const CAP := [65.0, 35.0]                    ## the dome over the crown: two rings, at these angles from level (top first)
 const CX := 12.0
 const CY := 12.0
-const GREY := Color8(128, 128, 128)
+const GRAY := Color8(128, 128, 128)
 const CELL := 3.0                    ## the grid the push-out pass sorts the figure's corners into
 
 
@@ -81,9 +81,9 @@ static func _setting(p: Dictionary, key: String) -> int:
 	return clampi(LowpolyShapes._whole(p[key], int(SpecialItem.default_params("hood")[key])), 0, 3)
 
 
-static func _colours(p: Dictionary, colours: Dictionary) -> Array:
-	var cloth: Color = colours.get("cloth", GREY)
-	return [cloth, colours.get("lining", cloth) if LowpolyShapes._flag(p["lined"]) else cloth]
+static func _colors(p: Dictionary, colors: Dictionary) -> Array:
+	var cloth: Color = colors.get("cloth", GRAY)
+	return [cloth, colors.get("lining", cloth) if LowpolyShapes._flag(p["lined"]) else cloth]
 
 
 ## The face opening: [its half-width beside the eyes, the top of its arch, the arch's height] (head heights).
@@ -399,7 +399,7 @@ class Shell extends RefCounted:
 				most = maxf(most, v)
 			if most < 1e-3:
 				break
-			var spread := push.duplicate()       # a gentle bump, not a ledge: two rings of neighbours go out part way
+			var spread := push.duplicate()       # a gentle bump, not a ledge: two rings of neighbors go out part way
 			for _ring in 2:
 				var step := spread.duplicate()
 				for f in faces:
@@ -413,8 +413,8 @@ class Shell extends RefCounted:
 				for j in 3:
 					V[3 * i + j] += vn[3 * i + j] * spread[i]
 
-	## The outside in the cloth colour, the inside THICK within it (none if inside is null), and a strip between the
-	## two along each edge. edges: runs of [corner, its neighbour away from the edge].
+	## The outside in the cloth color, the inside THICK within it (none if inside is null), and a strip between the
+	## two along each edge. edges: runs of [corner, its neighbor away from the edge].
 	func polygons(cloth: Color, inside: Variant, edges: Array) -> Array:
 		var vn: PackedFloat64Array = normals()[0]
 		var V_in := PackedFloat64Array()
@@ -458,7 +458,7 @@ class Shell extends RefCounted:
 				_put(polys, flat, inside, sh)
 		return polys
 
-	static func _put(polys: Array, pts: PackedFloat64Array, colour: Color, shares: Array) -> void:
+	static func _put(polys: Array, pts: PackedFloat64Array, color: Color, shares: Array) -> void:
 		var count := pts.size() / 3
 		var keep := PackedFloat64Array()
 		var kept: Array = []
@@ -471,24 +471,24 @@ class Shell extends RefCounted:
 		var on_head := true
 		for s in shares:
 			on_head = on_head and float((s as Dictionary).get("head", 0.0)) > 0.99
-		polys.append({"pts": keep, "colour": colour, "shares": kept, "part": "head" if on_head else "chest"})
+		polys.append({"pts": keep, "color": color, "shares": kept, "part": "head" if on_head else "chest"})
 
 
 # ---------------------------------------------------------------------------------------------- the hood ---
 
-## [polygons ({pts, colour, shares, part}), notes]
-static func hood(fit: LowpolyShapes.Fit, params: Dictionary, colours: Dictionary, name: String) -> Array:
+## [polygons ({pts, color, shares, part}), notes]
+static func hood(fit: LowpolyShapes.Fit, params: Dictionary, colors: Dictionary, name: String) -> Array:
 	if fit.head == null:
 		return [[], ["%s: no head to put it on" % name]]
 	var p := LowpolyShapes.settings("hood", params)
-	return raised(fit, p, colours) if LowpolyShapes._flag(p["raised"]) else lowered(fit, p, colours)
+	return raised(fit, p, colors) if LowpolyShapes._flag(p["raised"]) else lowered(fit, p, colors)
 
 
-static func raised(fit: LowpolyShapes.Fit, p: Dictionary, colours: Dictionary) -> Array:
+static func raised(fit: LowpolyShapes.Fit, p: Dictionary, colors: Dictionary) -> Array:
 	var m := Measure.of(fit)
 	var dz := m.dz
 	var loose := _loose(p)
-	var pair := _colours(p, colours)
+	var pair := _colors(p, colors)
 	var cut := opening(p)
 	var half := cut[0]
 	var top := cut[1]
@@ -602,10 +602,10 @@ static func raised(fit: LowpolyShapes.Fit, p: Dictionary, colours: Dictionary) -
 
 ## A hood that is down: a cowl closed round the neck, and the empty hood lying on the upper back over it, its opening
 ## turned up.
-static func lowered(fit: LowpolyShapes.Fit, p: Dictionary, colours: Dictionary) -> Array:
+static func lowered(fit: LowpolyShapes.Fit, p: Dictionary, colors: Dictionary) -> Array:
 	var m := Measure.of(fit)
 	var loose := _loose(p)
-	var pair := _colours(p, colours)
+	var pair := _colors(p, colors)
 	m.hem = m.shoulder - float(COWL_DROP[_setting(p, "cowl_length")])
 	var cowl := Shell.new()
 	var rows: Array = []
@@ -662,7 +662,7 @@ static func lowered(fit: LowpolyShapes.Fit, p: Dictionary, colours: Dictionary) 
 		hem_run.append([rows[2][k], rows[1][k]])
 	var polys: Array = cowl.polygons(pair[0], pair[1], [neck_run, hem_run])
 	polys.append_array(pouch.polygons(pair[0], null, []))
-	# the pouch's mouth: across its top, from the outside down to the back it lies on, in the lining colour
+	# the pouch's mouth: across its top, from the outside down to the back it lies on, in the lining color
 	var zw := m.neck + 0.3
 	for k in POUCH_COLUMNS:
 		var rim: Array = []
@@ -678,6 +678,6 @@ static func lowered(fit: LowpolyShapes.Fit, p: Dictionary, colours: Dictionary) 
 		var flat := PackedFloat64Array()
 		for pt in q:
 			flat.append_array(pt)
-		polys.append({"pts": flat, "colour": pair[1], "shares": [{"chest": 1.0}, {"chest": 1.0}, {"chest": 1.0}, {"chest": 1.0}],
+		polys.append({"pts": flat, "color": pair[1], "shares": [{"chest": 1.0}, {"chest": 1.0}, {"chest": 1.0}, {"chest": 1.0}],
 			"part": "chest"})
 	return [polys, []]

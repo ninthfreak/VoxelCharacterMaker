@@ -131,7 +131,7 @@ func _refresh_special_detail() -> void:
 				_params.add_child(check)
 				made = check
 			"int":
-				var spin := labelled(_params, label, SpinBox.new()) as SpinBox
+				var spin := labeled(_params, label, SpinBox.new()) as SpinBox
 				spin.min_value = int(spec.get("min", 0))
 				spin.max_value = int(spec.get("max", 8))
 				spin.step = 1
@@ -140,7 +140,7 @@ func _refresh_special_detail() -> void:
 					_set_param(index, key, int(value), label))
 				made = spin
 			"enum":
-				var option := labelled(_params, label, OptionButton.new()) as OptionButton
+				var option := labeled(_params, label, OptionButton.new()) as OptionButton
 				var options: Array = spec.get("options", [])
 				var pretty: Array = []
 				for o in options:
@@ -153,7 +153,7 @@ func _refresh_special_detail() -> void:
 			_:
 				continue  # "cells": an old drawn shape's drawing, kept in the file and not drawn
 		if spec.has("hint") and made != null:
-			# what a setting does, on the setting: a line of grey under each one made the page three times as long
+			# what a setting does, on the setting: a line of gray under each one made the page three times as long
 			made.tooltip_text = String(spec["hint"])
 			if made.get_parent() != _params:
 				(made.get_parent() as Control).tooltip_text = String(spec["hint"])
@@ -180,7 +180,7 @@ func _on_add_special() -> void:
 	if it == null or _add_type.item_count == 0:
 		return
 	var type := option_value(_add_type)
-	_special_index = it.add_special(type)       # with the roles it colours, if the item lacks them
+	_special_index = it.add_special(type)       # with the roles it colors, if the item lacks them
 	commit("Add %s to %s" % [SpecialItem.display_name(type).to_lower(), it.name])
 	refresh()
 

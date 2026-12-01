@@ -12,7 +12,7 @@ extends SceneTree
 ##
 ##   --open PATH       open this wardrobe file first
 ##   --tab NAME        the tab to bring forward (Face & Hair, Clothes, Items, Character)
-##   --section NAME    a page within it (Eyes, Hair, Facial hair; Item, Regions, Shapes, Colours...)
+##   --section NAME    a page within it (Eyes, Hair, Facial hair; Item, Regions, Shapes, Colors...)
 ##   --name NAME       the file name, without .png
 ##   --select ID       select a wardrobe item (in its own section)
 ##   --part N          on the Items tab, choose part N (from 0)
@@ -20,7 +20,7 @@ extends SceneTree
 ##   --scroll PIXELS   scroll the page showing down
 ##   --preview K=V     set one of the Preview tab's choices before the shot (repeatable), e.g.
 ##                     shading=smooth, body_id=female_short, head_shape=strong, pose=sitting, skin_tone=tan,
-##                     outfit=overalls (wears that outfit), hair_id=short_crop, hair_colourway=auburn
+##                     outfit=overalls (wears that outfit), hair_id=short_crop, hair_colorway=auburn
 ##   --set K=V         set a choice on the tab shown, before the shot (repeatable), e.g.
 ##                     body_id=female_heavy, show_mode=worn
 ##   --view NAME       the camera's view on the tab shown: front, three_quarter, left, right, back or top

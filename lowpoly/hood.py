@@ -14,11 +14,11 @@ every head and body and stands clear of whatever is under it.
            on them, ending in a short hem below the shoulder line.
   clear    then every corner of the dressed figure under the hood (ears, hair, the tops of the arms) is checked against
            the hood's faces, and the hood is pushed out wherever one comes through.
-  inside   a second shell just inside the first, in the lining colour when the hood is lined, so the inside shows
+  inside   a second shell just inside the first, in the lining color when the hood is lined, so the inside shows
            through the opening; a strip joins the two round the opening and along the hem.
 
 A lowered hood (raised off) is a cowl closed round the neck, with the empty hood lying on the upper back over it,
-its opening turned up (in the lining colour when the hood is lined).
+its opening turned up (in the lining color when the hood is lined).
 
 Settings, with the game's names (core/specials/special_item.gd): raised, depth (shown as "Looseness": how far the hood
 stands off the head, 1 to 3), opening (how far past the eye box the opening reaches, 0 to 3), lined, and four for its
@@ -35,7 +35,7 @@ SEGMENTS = 14                   # quads in each row of the shell, round from one
 THICK = 0.35                    # how far the inside is from the outside
 LOOSE = {1: 1.3, 2: 1.9, 3: 2.5}  # depth setting -> the hood's looseness: the gap between the dressed head and the hood
 CLEAR = 0.25                    # how far the hood stays off anything under it
-FACE_EDGE = heads.FACE_HALF_WIDTH  # the eye boxes reach this far either side of the centre line
+FACE_EDGE = heads.FACE_HALF_WIDTH  # the eye boxes reach this far either side of the center line
 BROW_TOP = heads.FACE_Z[1]      # the brow row's top
 WIDE = 31.0                     # the head's widest row: below it the hood falls loose to the shoulders
 JAW = 28.6                      # where the opening's sides turn in under the chin
@@ -58,9 +58,9 @@ def _direction(theta):
     return np.array([np.sin(theta), -np.cos(theta), 0.0])
 
 
-def _ray_ring(ring, theta, centre=(CX, CY)):
-    """How far a closed ring of points reaches from the centre the way theta points (the farthest crossing)."""
-    d = _direction(theta)[:2]; o = np.array(centre, float); best = 0.0
+def _ray_ring(ring, theta, center=(CX, CY)):
+    """How far a closed ring of points reaches from the center the way theta points (the farthest crossing)."""
+    d = _direction(theta)[:2]; o = np.array(center, float); best = 0.0
     for i in range(len(ring)):
         a = np.asarray(ring[i][:2], float) - o; b = np.asarray(ring[(i + 1) % len(ring)][:2], float) - o
         e = b - a; den = d[0] * (-e[1]) - d[1] * (-e[0])
@@ -187,7 +187,7 @@ class _Shell:
                     if -CLEAR < d < 3.0 and _inside_quad(x, pts, n): need = max(need, d + CLEAR)
                 for i in f: push[i] = max(push[i], need)
             if push.max() < 1e-3: break
-            spread = push.copy()                                     # a gentle bump, not a ledge: two rings of neighbours go
+            spread = push.copy()                                     # a gentle bump, not a ledge: two rings of neighbors go
             for _ in range(2):                                       # out part way (0.65 of it, then 0.42)
                 step = spread.copy()
                 for f in self.faces:
@@ -198,8 +198,8 @@ class _Shell:
         self.V = V
 
     def polygons(self, cloth, inside, edges):
-        """The outside in the cloth colour, the inside THICK within it (none if inside is None), and a strip between the
-        two along each edge. edges: runs of (corner, its neighbour away from the edge)."""
+        """The outside in the cloth color, the inside THICK within it (none if inside is None), and a strip between the
+        two along each edge. edges: runs of (corner, its neighbor away from the edge)."""
         V = np.asarray(self.V); vn, _ = self.normals(); V_in = V - THICK * vn
         polys = []
 
@@ -228,16 +228,16 @@ def _setting(p, key):
     return int(np.clip(int(p[key]), 0, 3))
 
 
-def _colours(p, colours):
-    cloth = colours.get("cloth", (128, 128, 128))
-    return cloth, (colours.get("lining", cloth) if bool(p["lined"]) else cloth)
+def _colors(p, colors):
+    cloth = colors.get("cloth", (128, 128, 128))
+    return cloth, (colors.get("lining", cloth) if bool(p["lined"]) else cloth)
 
 
-def raised(fit, p, colours, name="hood"):
+def raised(fit, p, colors, name="hood"):
     """Returns ([polygon dicts: pts, rgb, shares, part], notes)."""
     m = _Measure(fit); dz = m.dz
     loose = LOOSE.get(int(np.clip(int(p["depth"]), 1, 3)), LOOSE[1])
-    cloth, inside = _colours(p, colours)
+    cloth, inside = _colors(p, colors)
     half, top, arch = _opening(p)
     brim_k, full_k, peak = BRIM[_setting(p, "brim")], FULLNESS[_setting(p, "fullness")], _setting(p, "peak")
     m.hem = m.shoulder - COWL_DROP[_setting(p, "cowl_length")]
@@ -309,12 +309,12 @@ def raised(fit, p, colours, name="hood"):
     return sh.polygons(cloth, inside, [loop, hem_run]), []
 
 
-def lowered(fit, p, colours, name="hood"):
+def lowered(fit, p, colors, name="hood"):
     """A hood that is down: a cowl closed round the neck, and the empty hood lying on the upper back over it, its
     opening turned up. Returns ([polygon dicts], notes)."""
     m = _Measure(fit)
     loose = LOOSE.get(int(np.clip(int(p["depth"]), 1, 3)), LOOSE[1])
-    cloth, inside = _colours(p, colours)
+    cloth, inside = _colors(p, colors)
     m.hem = m.shoulder - COWL_DROP[_setting(p, "cowl_length")]
     full = [k * 2.0 * np.pi / SEGMENTS for k in range(SEGMENTS)]
     cowl = _Shell()
@@ -349,7 +349,7 @@ def lowered(fit, p, colours, name="hood"):
     pouch.clear(np.concatenate([body, np.asarray(cowl.V)]))         # lying over the collar, not under it
     polys = cowl.polygons(cloth, inside, [[(neck[k], on[k]) for k in range(SEGMENTS + 1)], [(hem[k], on[k]) for k in range(SEGMENTS + 1)]])
     polys += pouch.polygons(cloth, None, [])
-    # the pouch's mouth: across its top, from the outside down to the back it lies on, in the lining colour
+    # the pouch's mouth: across its top, from the outside down to the back it lies on, in the lining color
     V = np.asarray(pouch.V); zw = m.neck + 0.3
     for k in range(POUCH_COLUMNS):
         rim = []
@@ -363,11 +363,11 @@ def lowered(fit, p, colours, name="hood"):
     return polys, []
 
 
-def hood(fit, params, colours, name="hood"):
+def hood(fit, params, colors, name="hood"):
     """Returns ([polygon dicts], notes)."""
     import specials
     info = fit.body.get("info", {})
     if info.get("head") is None:
         return [], [f"{name}: no head to put it on"]
     p = specials.settings("hood", params)
-    return (raised if bool(p["raised"]) else lowered)(fit, p, colours, name)
+    return (raised if bool(p["raised"]) else lowered)(fit, p, colors, name)

@@ -6,23 +6,23 @@ extends RefCounted
 ## (FacialHairSettings.param_spec). The same as lowpoly/facial_hair.py, which this is checked against corner by
 ## corner (tests/test_lowpoly.gd); read that file for where each part's edge runs and why.
 ##
-##   moustache  above the mouth
+##   mustache  above the mouth
 ##   sideburns  in front of each ear, from about the bottom of the ear up to the hair (on a bald head, to the top of
 ##              the ear)
 ##   goatee     the chin: from under the mouth, down the front of the jaw and under it
 ##   cheeks     the rest of a beard, between the sideburns and the goatee
 ##
-##   stubble    a tint flush with the face, in the game's stubble colour (from the skin and the hair)
-##   short      the hair's colour, opaque, still flush with the face
+##   stubble    a tint flush with the face, in the game's stubble color (from the skin and the hair)
+##   short      the hair's color, opaque, still flush with the face
 ##   medium     grown out from the face by half a step of bulk
 ##   long       grown out by a whole step
 ##
 ## Every part is made of the head's own polygons. The polygons a part covers are cut along its edge and given a
-## claim (bulk, draw order, colour, the item); the ordinary garment rules (LowpolyAssembler) then recolour them, or
+## claim (bulk, draw order, color, the item); the ordinary garment rules (LowpolyAssembler) then recolor them, or
 ## lift them and give them their edges, as they do a sleeve. So facial hair follows every head's own shape.
 ##
 ## A head polygon here is a record: {pts: PackedFloat64Array (x, y, z of each corner in turn, full precision),
-## region, at_key, claims: [[bulk, draw order, colour, item], ...]}. Full precision because Godot's vectors are single
+## region, at_key, claims: [[bulk, draw order, color, item], ...]}. Full precision because Godot's vectors are single
 ## precision and the cuts must land where the Python's do.
 
 ## how far each length stands out, in steps of bulk
@@ -36,7 +36,7 @@ const MOUTH_ROOM := 1.2             ## beside the mouth the cheeks keep this far
 const MOUTH_FLOOR := 29.12          ## under the mouth the goatee comes up to here
 const GOATEE_HALF := [2.0, 1.5]     ## half the goatee's width: at the top of the jaw, and under the chin
 ## from the middle of the face outward: [how far out, lower edge, upper edge]
-const MOUSTACHE := [[0.0, 29.66, 30.42], [1.0, 29.62, 30.28], [2.1, 29.50, 29.86]]
+const MUSTACHE := [[0.0, 29.66, 30.42], [1.0, 29.62, 30.28], [2.1, 29.50, 29.86]]
 
 
 ## An item's facial hair settings: [parts (Array[String]), length, notes]. Settings it does not have are their
@@ -77,14 +77,14 @@ static func on_head(polys: Array, head: LowpolyLibrary.Head, parts: Array[String
 	return conform(_merge(polys))
 
 
-## The moustache as flat polygons on the face (x from the face's centre line, height), each on one side of the
-## centre line: what it hides of the mouth, once it is more than stubble.
+## The mustache as flat polygons on the face (x from the face's center line, height), each on one side of the
+## center line: what it hides of the mouth, once it is more than stubble.
 static func cover() -> Array:
 	var out: Array = []
 	for s in [1.0, -1.0]:
-		for k in MOUSTACHE.size() - 1:
-			var a: Array = MOUSTACHE[k]
-			var b: Array = MOUSTACHE[k + 1]
+		for k in MUSTACHE.size() - 1:
+			var a: Array = MUSTACHE[k]
+			var b: Array = MUSTACHE[k + 1]
 			out.append(PackedFloat64Array([s * a[0], a[1], s * b[0], b[1], s * b[0], b[2], s * a[0], a[2]]))
 	return out
 
@@ -96,7 +96,7 @@ static func areas(head: LowpolyLibrary.Head, hair: bool) -> Array:
 	var n := rg[0].size() / 3
 	var zs := head.ring_z
 	var cx := head.mirror_x
-	var cy := head.depth_centre_y
+	var cy := head.depth_center_y
 	var belt := head.face_flat
 	var bottom := zs[zs.size() - 1]
 	var foot := zs[3]                   # a sideburn comes down to about the bottom of the ear
@@ -143,16 +143,16 @@ static func areas(head: LowpolyLibrary.Head, hair: bool) -> Array:
 		var goatee_in := [PackedFloat64Array([cx + s * g0, 0.0, belt[0]]), PackedFloat64Array([-s, 0.0, -slope])]
 		var goatee_out := [goatee_in[0], _mul(goatee_in[1], -1.0)]
 		var base_key := "base|%d" % (0 if s > 0.0 else 3)
-		# the moustache: each piece a convex quad on the flat of the face, above the mouth
-		for k in MOUSTACHE.size() - 1:
-			var a: Array = MOUSTACHE[k]
-			var b: Array = MOUSTACHE[k + 1]
+		# the mustache: each piece a convex quad on the flat of the face, above the mouth
+		for k in MUSTACHE.size() - 1:
+			var a: Array = MUSTACHE[k]
+			var b: Array = MUSTACHE[k + 1]
 			var corners := [flat.call(a[0], a[1]), flat.call(b[0], b[1]), flat.call(b[0], b[2]), flat.call(a[0], a[2])]
 			var middle := _mul(_add(_add(_add(corners[0], corners[1]), corners[2]), corners[3]), 0.25)
 			var planes: Array = []
 			for c in 4:
 				planes.append(_line(corners[c], corners[(c + 1) % 4], face, middle))
-			out.append(["moustache", ring.call(3, 0, s), planes])
+			out.append(["mustache", ring.call(3, 0, s), planes])
 		# the sideburn: the column in front of the ear, from its foot up to the hair or the top of the ear
 		out.append(["sideburns", ring.call(2, 3, s), [] if hair else [down.call(EAR_TOP)]])
 		# the goatee: under the mouth, then a strip down the front of the jaw and under the chin
@@ -321,9 +321,9 @@ static func _claims_key(claims: Array) -> String:
 	return "/".join(words)
 
 
-## Join neighbouring pieces cut from the same polygon of the head that carry the same claims, wherever the two
+## Join neighboring pieces cut from the same polygon of the head that carry the same claims, wherever the two
 ## together are still convex: a cut only needs to stay where the claims on its two sides differ. Corners on a
-## straight run are dropped; conform() puts back those that a neighbour needs.
+## straight run are dropped; conform() puts back those that a neighbor needs.
 static func _merge(polys: Array) -> Array:
 	var groups := {}
 	var out: Array = []
@@ -389,8 +389,8 @@ static func _merge(polys: Array) -> Array:
 	return flat
 
 
-## After cutting: give every polygon the corners that other polygons have on its edges, so that neighbours share
-## whole edges again. The garment rules look across an edge to find the neighbour a hem steps down to.
+## After cutting: give every polygon the corners that other polygons have on its edges, so that neighbors share
+## whole edges again. The garment rules look across an edge to find the neighbor a hem steps down to.
 static func conform(polys: Array) -> Array:
 	var seen := {}
 	var xs := PackedFloat64Array()

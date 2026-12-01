@@ -8,7 +8,7 @@ extends VBoxContainer
 ##
 ## The small helpers below exist so every panel looks and reads the same way:
 ## one short label per control, a single hint line where a control needs one,
-## and never a bare colour as the only signal (the owner is red/green colour
+## and never a bare color as the only signal (the owner is red/green color
 ## blind).
 
 var editor: CharacterEditor = null
@@ -81,7 +81,7 @@ func section(title: String) -> VBoxContainer:
 	return box
 
 
-func labelled(parent: Container, text: String, control: Control) -> Control:
+func labeled(parent: Container, text: String, control: Control) -> Control:
 	var row := HBoxContainer.new()
 	var label := Label.new()
 	label.text = text
@@ -143,7 +143,7 @@ func triple(parent: Container, text: String, prefixes: Array, lo: float, hi: flo
 			on_change.call(values))
 		boxes.append(spin)
 		line.add_child(spin)
-	labelled(parent, text, line)
+	labeled(parent, text, line)
 	return boxes
 
 
@@ -162,23 +162,23 @@ func make_list(parent: Container, height: int = 0, multi: bool = false) -> ItemL
 	return list
 
 
-## A small square of a colour, to stand beside its name (never in place of it: the owner is red/green colour
-## blind, and the name is what tells two colours apart for certain).
+## A small square of a color, to stand beside its name (never in place of it: the owner is red/green color
+## blind, and the name is what tells two colors apart for certain).
 static var _swatches := {}
 
 
-static func swatch(colour: Color) -> Texture2D:
-	var key := colour.to_html(false)
+static func swatch(color: Color) -> Texture2D:
+	var key := color.to_html(false)
 	if not _swatches.has(key):
 		var image := Image.create(18, 18, false, Image.FORMAT_RGBA8)
 		image.fill(Color8(20, 22, 28))
-		image.fill_rect(Rect2i(1, 1, 16, 16), Color(colour.r, colour.g, colour.b, 1.0))
+		image.fill_rect(Rect2i(1, 1, 16, 16), Color(color.r, color.g, color.b, 1.0))
 		_swatches[key] = ImageTexture.create_from_image(image)
 	return _swatches[key]
 
 
 ## Fill an OptionButton and select `current`, without firing item_selected. `icons`: a picture for each entry (a
-## colour's swatch), or null for none.
+## color's swatch), or null for none.
 func fill_options(option: OptionButton, values: Array, current: String,
 		labels: Array = [], icons: Array = []) -> void:
 	begin_guard()
@@ -198,7 +198,7 @@ func fill_options(option: OptionButton, values: Array, current: String,
 	end_guard()
 
 
-## The palette's colours for a colour menu: [names, labels, icons]. A name and its swatch; no code.
+## The palette's colors for a color menu: [names, labels, icons]. A name and its swatch; no code.
 func palette_entries() -> Array:
 	var names: Array = []
 	var icons: Array = []
@@ -206,13 +206,13 @@ func palette_entries() -> Array:
 	if w != null:
 		for key in w.palette_names():
 			names.append(key)
-			icons.append(swatch(w.colour(key)))
+			icons.append(swatch(w.color(key)))
 	return [names, names.duplicate(), icons]
 
 
-## A colour menu's entry for a colour a role names that the palette does not have (the figure shows it magenta).
-static func missing_colour_label(key: String) -> String:
-	return "(no colour set)" if key.is_empty() else "%s   (not in the palette)" % key
+## A color menu's entry for a color a role names that the palette does not have (the figure shows it magenta).
+static func missing_color_label(key: String) -> String:
+	return "(no color set)" if key.is_empty() else "%s   (not in the palette)" % key
 
 
 func option_value(option: OptionButton) -> String:

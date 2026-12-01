@@ -3,7 +3,7 @@ class_name OutfitPanel
 extends EditorPanel
 
 ## Keeping what the character wears as an outfit (SPEC 7.2): on the Character tab's Clothes page, under the Outfit
-## menu that puts one on. An outfit is a set of clothes, each in a colourway, saved under a name.
+## menu that puts one on. An outfit is a set of clothes, each in a colorway, saved under a name.
 ##
 ##   Save as a new outfit   what is worn now, under the name typed
 ##   Update / Delete        the outfit last worn or saved here (the button says which)
@@ -17,7 +17,7 @@ var _delete: Button = null
 
 
 func _build() -> void:
-	_name = labelled(self, "New outfit", LineEdit.new()) as LineEdit
+	_name = labeled(self, "New outfit", LineEdit.new()) as LineEdit
 	_name.placeholder_text = "a name, to keep what is worn as an outfit"
 	_name.text_submitted.connect(func(_text: String) -> void: _on_save())
 	var row := button_row(self, [

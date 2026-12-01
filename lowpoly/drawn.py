@@ -16,7 +16,7 @@ point, a tip. Where a section is, is given in its anchor's own directions:
   long_beard  from under the lower lip, hanging straight down over the chin and the chest: length, width, point (blunt
               to pointed), jut (how far its tip leans forward)
   ponytail    from the back of the head: height (from the nape up to the crown), length, thickness, and a tie in its own
-              colour
+              color
   bun         on the head: position (top, back or nape), size
   horns       a pair, from the brow: length, curve (straight up to swept back), spread, thickness
   pauldrons   a pair, on the shoulders: size, drop (how far down the arm)
@@ -119,7 +119,7 @@ def hang_beard(sections, frame, m, P, p):
     origin = frame[0]
     rows = []
     for s in sections:
-        ctr = _centre(frame, dict(s, c=0.0)); z = float(ctr[2])
+        ctr = _center(frame, dict(s, c=0.0)); z = float(ctr[2])
         if z > origin[2]:                                            # over the chin: its back is in the face
             back = hd.CY - m.head(0.0, z - m.dz) + FILL
         else:
@@ -185,7 +185,7 @@ WIDTH_AXIS = {"pauldrons": "c"}          # which of the anchor's directions a se
 
 # -------------------------------------------------------------------------------------------- the loft ---
 
-def _centre(frame, s, sign=1.0):
+def _center(frame, s, sign=1.0):
     origin, A, B, C = frame
     return origin + sign * s["a"] * A + s["b"] * B + s["c"] * C
 
@@ -197,7 +197,7 @@ def stand_clear(sections, frame, P, along, first):
     D = {"b": B, "c": C}[along]
     for s in sections[first:]:
         if s["w"] <= 0.0: continue
-        ctr = _centre(frame, s)
+        ctr = _center(frame, s)
         near = P[(np.abs(P[:, 2] - ctr[2]) <= 1.0) & (np.abs(P[:, 0] - ctr[0]) <= 0.5 * s["w"])]
         if len(near) == 0: continue
         need = float((near @ D).max()) + 0.5 * s["t"] + CLEAR - float(ctr @ D)
@@ -205,12 +205,12 @@ def stand_clear(sections, frame, P, along, first):
     return sections
 
 
-def loft(sections, frame, colours, follows, width_axis="a", sign=1.0):
+def loft(sections, frame, colors, follows, width_axis="a", sign=1.0):
     """The closed piece through the sections. frame: (origin, a, b, c). follows: for every section, the parts its
     corners follow and how much. sign -1 mirrors it across (a). Returns [polygon dicts: pts, rgb, shares, part]."""
     origin, A, B, C = frame
     across = {"a": sign * A, "c": C}[width_axis]
-    cs = [_centre(frame, s, sign) for s in sections]
+    cs = [_center(frame, s, sign) for s in sections]
     n = len(cs); rings = []
     for i in range(n):
         T = _unit(cs[min(i + 1, n - 1)] - cs[max(i - 1, 0)])
@@ -223,15 +223,15 @@ def loft(sections, frame, colours, follows, width_axis="a", sign=1.0):
     part = max(follows[0], key=follows[0].get)
     polys = []
 
-    def put(pts, shares, rgb, centre):
+    def put(pts, shares, rgb, center):
         pts = np.array(pts); nrm = np.zeros(3)
         for i in range(len(pts)): nrm += np.cross(pts[i], pts[(i + 1) % len(pts)])
-        if nrm @ (pts.mean(axis=0) - centre) < 0: pts = pts[::-1].copy(); shares = shares[::-1]
+        if nrm @ (pts.mean(axis=0) - center) < 0: pts = pts[::-1].copy(); shares = shares[::-1]
         polys.append(dict(pts=pts, rgb=rgb, shares=list(shares), part=part))
 
-    grey = (128, 128, 128)
+    gray = (128, 128, 128)
     for i in range(n - 1):
-        a, b = rings[i], rings[i + 1]; rgb = colours.get(sections[i]["role"], grey)
+        a, b = rings[i], rings[i + 1]; rgb = colors.get(sections[i]["role"], gray)
         mid = 0.5 * (cs[i] + cs[i + 1]); fa, fb = follows[i], follows[i + 1]
         if len(a) == 1 and len(b) == 1: continue
         if len(a) == 1 or len(b) == 1:
@@ -242,11 +242,11 @@ def loft(sections, frame, colours, follows, width_axis="a", sign=1.0):
             put([a[k], a[(k + 1) % SIDES], b[(k + 1) % SIDES], b[k]], [fa, fa, fb, fb], rgb, mid)
     for i, beyond in ((0, 1), (n - 1, n - 2)):                       # close the ends that are not points
         if len(rings[i]) > 1:
-            put(rings[i], [follows[i]] * SIDES, colours.get(sections[i]["role"], grey), cs[beyond])
+            put(rings[i], [follows[i]] * SIDES, colors.get(sections[i]["role"], gray), cs[beyond])
     return polys
 
 
-def build(fit, kind, params, colours, name=None):
+def build(fit, kind, params, colors, name=None):
     """A shape of one of the TYPES on the dressed figure. Returns ([polygon dicts], notes)."""
     import specials
     p = specials.settings(kind, params)
@@ -264,20 +264,20 @@ def build(fit, kind, params, colours, name=None):
             for s in sections:                                       # inner end mostly with the chest, outer with the arm
                 f = float(np.clip(0.35 + 0.12 * s["a"], 0.2, 0.85))
                 follows.append({"upper_arm_" + side: f, "chest": 1.0 - f})
-            polys += loft(sections, frame, colours, follows, "c")
+            polys += loft(sections, frame, colors, follows, "c")
         return polys, []
     m = hd._Measure(fit)
     head = [{"head": 1.0}] * len(sections)
     if kind == "long_beard":
         frame = _chin(m)
-        return loft(hang_beard(sections, frame, m, corners(False), p), frame, colours, head), []
+        return loft(hang_beard(sections, frame, m, corners(False), p), frame, colors, head), []
     if kind == "ponytail":
         frame = _head_back(m, 29.0 + 2.5 * int(np.clip(int(p["height"]), 0, 3)))
         stand_clear(sections, frame, corners(True), "b", 3)         # behind the back and the hair: the tie is in the hair
-        return loft(sections, frame, colours, head), []
+        return loft(sections, frame, colors, head), []
     if kind == "bun":
         where = str(p["position"])
         frame = _crown(m) if where == "top" else _head_back(m, 35.0 if where == "back" else 29.5)
-        return loft(sections, frame, colours, head), []
+        return loft(sections, frame, colors, head), []
     frame = _brow(m)                                                 # horns: the left one and its mirror
-    return loft(sections, frame, colours, head) + loft(sections, frame, colours, head, sign=-1.0), []
+    return loft(sections, frame, colors, head) + loft(sections, frame, colors, head, sign=-1.0), []

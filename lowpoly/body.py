@@ -19,7 +19,7 @@ Three places where a region follows the body rather than a level line:
   - hips / upper thigh: the boundary is the leg opening, level 11 at the outside of the hip and dropping to the crotch,
     so "hips" covers the whole pelvis (on the voxel body the pelvis simply ended at row 11);
   - front / back: split along the side seam (the widest point of each ring), which lies within half a unit of the
-    depth centre;
+    depth center;
   - the arm's top cap and the foot's top stand a little past their bands' levels and are tagged with those bands.
 """
 import json, os, sys
@@ -38,7 +38,7 @@ BANDS = {
     "upper_thigh": (9, 11, "thigh", False), "lower_thigh": (7, 9, "thigh", False), "knee": (6, 7, "thigh", True),
     "shin": (3, 6, "shin", False), "ankle": (2, 3, "shin", True), "foot": (0, 2, "shin", False),
 }
-CENTRED = ("head", "chest", "pelvis")
+CENTERED = ("head", "chest", "pelvis")
 PARENT = {"pelvis": None, "chest": "pelvis", "head": "chest", "upper_arm_L": "chest", "upper_arm_R": "chest",
           "forearm_L": "upper_arm_L", "forearm_R": "upper_arm_R", "thigh_L": "pelvis", "thigh_R": "pelvis", "shin_L": "thigh_L", "shin_R": "thigh_R"}
 
@@ -48,7 +48,7 @@ ARM_COLS = [30, 90, 150, 210, 270, 330]
 FOOT_COLS = [325, 35, 90, 135, 225, 270]
 FOOT_Y = [-4.2, -2.8, -0.9, 1.0, 2.05]
 
-# torso rings, top to bottom: (height, depth offset of the ring's centre). Heights that are band boundaries are fixed;
+# torso rings, top to bottom: (height, depth offset of the ring's center). Heights that are band boundaries are fixed;
 # the others are shape rings inside a band (shoulder line, upper chest, under the chest, widest hip). Every height
 # here is the average body's; a short body's are moved to its own bands (clay.Heights).
 TORSO = {
@@ -95,19 +95,19 @@ def rec(pts, band, side, face, piece, hidden=False):
     if len(pts) < 3:
         return None
     fam = BANDS[band][2]
-    centred = fam in CENTRED
-    return dict(pts=np.array(pts), band=band, side=side, face=face if centred else "", piece=piece, hidden=hidden,
-                part=fam if centred else f"{fam}_{side}",
-                key=f"{band}.{side}" + (f".{face}" if centred else ""))
+    centered = fam in CENTERED
+    return dict(pts=np.array(pts), band=band, side=side, face=face if centered else "", piece=piece, hidden=hidden,
+                part=fam if centered else f"{fam}_{side}",
+                key=f"{band}.{side}" + (f".{face}" if centered else ""))
 
 
 def mirrored(r):
     m = dict(r); p = r["pts"][::-1].copy(); p[:, 0] = 2.0 * CX - p[:, 0]
     side = "R" if r["side"] == "L" else "L"
-    fam = BANDS[r["band"]][2]; centred = fam in CENTRED
+    fam = BANDS[r["band"]][2]; centered = fam in CENTERED
     piece = r["piece"][:-1] + side if r["piece"].endswith(("_L", "_R")) else r["piece"]
-    m.update(pts=p, side=side, piece=piece, part=fam if centred else f"{fam}_{side}",
-             key=f"{r['band']}.{side}" + (f".{r['face']}" if centred else ""))
+    m.update(pts=p, side=side, piece=piece, part=fam if centered else f"{fam}_{side}",
+             key=f"{r['band']}.{side}" + (f".{r['face']}" if centered else ""))
     return m
 
 
@@ -121,7 +121,7 @@ def build_skin(spec, bands):
     neck_top = bands["neck"][1]
     for i in range(len(halves) - 1):
         u, l = halves[i], halves[i + 1]
-        band = "neck" if zs[i] > neck_top else band_at(0.5 * (zs[i] + zs[i + 1]), CENTRED, bands)
+        band = "neck" if zs[i] > neck_top else band_at(0.5 * (zs[i] + zs[i + 1]), CENTERED, bands)
         for k in range(4):
             out.append(rec([u[k], u[k + 1], l[k + 1], l[k]], band, "L", "F" if k < 2 else "B", "skin", hidden=zs[i] > neck_top))
     out.append(rec(list(halves[0][::-1]), "neck", "L", "F", "skin", hidden=True))          # top of the neck, inside the head
@@ -156,7 +156,7 @@ def build_arm(spec, bands):
     zs = [top - 0.22, dz + 0.4] + [spec["heights"](z) for z in ARM_Z] + [hz + 0.1, hb + 0.35]
     rings = []
     for z in zs:
-        o = ring_tools.inside_centre(ring_tools.sdf_arm, cen(z), z, 1.0)
+        o = ring_tools.inside_center(ring_tools.sdf_arm, cen(z), z, 1.0)
         pts = ring_tools.outline(ring_tools.sdf_arm, o, rmax=5.0)
         rings.append(ring_tools.snap([ring_tools.support(pts, a) for a in ARM_COLS], pts))
     fams = ("upper_arm", "forearm")
@@ -200,7 +200,7 @@ def build_foot():
 # Every joint except the hip and the shoulder sits in a one-row trim band. The band's upper edge loop follows the part
 # above it 75/25, its lower loop 25/75, and the pivot is at the middle of the band. The hip bends on the leg-opening
 # loop, half and half, and the line between the legs follows mostly the pelvis. The shoulder is a ball: the arm is a
-# separate piece that turns as a whole about the centre of its shoulder.
+# separate piece that turns as a whole about the center of its shoulder.
 JOINT_BANDS = {"neck": ("head", "chest"), "waist": ("chest", "pelvis"), "elbow": ("upper_arm", "forearm"), "knee": ("thigh", "shin")}
 
 
@@ -235,7 +235,7 @@ def corner_shares(polys, bands=BANDS):
     for (piece, pos), parts in at.items():
         x, _, z = pos
         side = "L" if x > CX else "R"
-        on_centre = abs(x - CX) < 1e-6
+        on_center = abs(x - CX) < 1e-6
         at_height = lambda h: abs(z - h) < 1e-6
 
         def band_share(band, s=""):
@@ -248,7 +248,7 @@ def corner_shares(polys, bands=BANDS):
         if piece.startswith("arm"):
             w = band_share("elbow", "_" + piece[-1])
         elif piece == "skin" and any(p.startswith(("thigh", "shin")) for p in parts):
-            if on_centre: w = {"pelvis": 0.6, "thigh_L": 0.2, "thigh_R": 0.2}      # the line between the legs
+            if on_center: w = {"pelvis": 0.6, "thigh_L": 0.2, "thigh_R": 0.2}      # the line between the legs
             elif "pelvis" in parts: w = {"pelvis": 0.5, f"thigh_{side}": 0.5}       # the leg opening
             else: w = band_share("knee", "_" + side)
         elif piece == "skin":
@@ -291,7 +291,7 @@ def all_region_keys():
     keys = []
     for band, (_, _, fam, _) in BANDS.items():
         for side in "LR":
-            keys += [f"{band}.{side}.{f}" for f in "FB"] if fam in CENTRED else [f"{band}.{side}"]
+            keys += [f"{band}.{side}.{f}" for f in "FB"] if fam in CENTERED else [f"{band}.{side}"]
     return keys
 
 
@@ -360,11 +360,11 @@ def to_data(body):
     polys = [dict(v=[vid(r["piece"], v) for v in r["pts"]], region=r["key"], part=r["part"], piece=r["piece"], hidden=bool(r["hidden"]))
              for r in body["polys"] if r["piece"] != "head"]
     return {
-        "format": "lowpoly_body", "version": 4, "units_per_metre": 24, "facing": "-y", "mirror_plane_x": CX, "depth_centre_y": CY,
+        "format": "lowpoly_body", "version": 4, "units_per_meter": 24, "facing": "-y", "mirror_plane_x": CX, "depth_center_y": CY,
         "sex": body["sex"], "build": body["build"],
         "head": "from the head library (head_*.json beside this file); it sits on the neck, raised by head_raise, and follows the head part",
         "head_raise": body["info"]["head_dz"],
-        "note": "Generated by lowpoly/body.py; regenerate rather than hand-edit. 'regions' is the game's region table (its rows are the voxel bodies'); 'heights' is where each band is on this body: the old voxel rows on every build but short. 'hidden' polygons are ends buried inside a neighbouring piece. 'shares' has one entry per corner: the parts that corner follows when the figure moves, and in what share. All eight bodies have the same vertices in the same order and the same polygons.",
+        "note": "Generated by lowpoly/body.py; regenerate rather than hand-edit. 'regions' is the game's region table (its rows are the voxel bodies'); 'heights' is where each band is on this body: the old voxel rows on every build but short. 'hidden' polygons are ends buried inside a neighboring piece. 'shares' has one entry per corner: the parts that corner follows when the figure moves, and in what share. All eight bodies have the same vertices in the same order and the same polygons.",
         "parts": {k: {"parent": PARENT[k], "pivot": [float(x) for x in body["pivots"][k]]} for k in PARENT},
         "regions": {k: {"z0": v[0], "z1": v[1] - 1, "part": v[2], "trim": v[3]} for k, v in BANDS.items()},
         "heights": {k: [round(float(v[0]), 4), round(float(v[1]), 4)] for k, v in body["bands"].items()},
@@ -380,9 +380,9 @@ def write_json(body, path):
 
 
 def write_obj(body, path):
-    """Y up, front toward +Z, metres; one group per region so a viewer can show or hide them."""
+    """Y up, front toward +Z, meters; one group per region so a viewer can show or hide them."""
     with open(path, "w") as fh:
-        fh.write("# low-poly body, polygons grouped by clothing region. Metres. Y up, the figure faces +Z.\n")
+        fh.write("# low-poly body, polygons grouped by clothing region. Meters. Y up, the figure faces +Z.\n")
         n = 1
         mine = [r for r in body["polys"] if r["piece"] != "head"]
         for key in sorted({r["key"] for r in mine}):

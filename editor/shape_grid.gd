@@ -83,9 +83,9 @@ func _draw() -> void:
 	draw_rect(Rect2(o, Vector2(GRID * s, GRID * s)), Color8(28, 32, 42), true)
 	for i in GRID + 1:
 		var strong := i % 4 == 0
-		var colour := Color8(84, 92, 110) if strong else Color8(52, 58, 72)
-		draw_line(o + Vector2(i * s, 0), o + Vector2(i * s, GRID * s), colour, 1.0)
-		draw_line(o + Vector2(0, i * s), o + Vector2(GRID * s, i * s), colour, 1.0)
+		var color := Color8(84, 92, 110) if strong else Color8(52, 58, 72)
+		draw_line(o + Vector2(i * s, 0), o + Vector2(i * s, GRID * s), color, 1.0)
+		draw_line(o + Vector2(0, i * s), o + Vector2(GRID * s, i * s), color, 1.0)
 	if spin:
 		draw_line(o, o + Vector2(0, GRID * s), Palette.UI_SKY, 3.0)
 		draw_string(font, o + Vector2(-54, GRID * s * 0.5), "middle", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Palette.UI_SKY)
@@ -102,9 +102,9 @@ func _draw() -> void:
 		draw_dashed_line(to_screen(points[n - 1]), to_screen(points[0]), Color(1, 1, 1, 0.6), 2.0, 6.0)
 	for i in n:
 		var at := to_screen(points[i])
-		var colour := Palette.UI_ORANGE if i == 0 else Palette.UI_SKY
-		draw_circle(at, 6.0 if i == 0 else 5.0, colour)
-		draw_string(font, at + Vector2(7, -7), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, colour)
+		var color := Palette.UI_ORANGE if i == 0 else Palette.UI_SKY
+		draw_circle(at, 6.0 if i == 0 else 5.0, color)
+		draw_string(font, at + Vector2(7, -7), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, color)
 	draw_string(font, Vector2(o.x, size.y - 26), "click: add a point     drag a point: move it", HORIZONTAL_ALIGNMENT_LEFT,
 		-1, 14, dim)
 	draw_string(font, Vector2(o.x, size.y - 6), "right-click a point: remove it", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, dim)

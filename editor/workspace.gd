@@ -24,7 +24,7 @@ signal edited(by: Object)
 ## Another page (sub-tab) was brought forward.
 signal section_changed(name: String)
 
-const GREY := Color8(160, 168, 184)
+const GRAY := Color8(160, 168, 184)
 
 var editor: CharacterEditor = null
 var view: PreviewView = null
@@ -334,7 +334,7 @@ func lowpoly_status_text(figure: LowpolyFigure) -> String:
 		figure.visible_polygons(), ", %d pieces of cloth" % cloth if cloth > 0 else ""]
 
 
-## Override: whether this tab shows the current character now (the selector is greyed out where it does not).
+## Override: whether this tab shows the current character now (the selector is grayed out where it does not).
 func uses_character() -> bool:
 	return true
 
@@ -415,12 +415,12 @@ func row(parent: Container, text: String, control: Control) -> Control:
 	return control
 
 
-## One line of grey text: what a page is for, or what a click does. Kept to a line; the long form is a tooltip.
+## One line of gray text: what a page is for, or what a click does. Kept to a line; the long form is a tooltip.
 func note(parent: Container, text: String) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_color_override("font_color", GREY)
+	label.add_theme_color_override("font_color", GRAY)
 	parent.add_child(label)
 	return label
 

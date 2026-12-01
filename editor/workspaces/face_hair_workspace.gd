@@ -2,7 +2,7 @@
 class_name FaceHairWorkspace
 extends Workspace
 
-## The Face & Hair tab: eye colours, hair, facial hair, and face accessories.
+## The Face & Hair tab: eye colors, hair, facial hair, and face accessories.
 ##
 ## Every character has exactly one eye set, one hair style and one facial-hair choice. "None" is a hair style
 ## (bald) and a facial-hair choice (clean-shaven); it is not an absence. A face accessory is optional.
@@ -11,10 +11,10 @@ extends Workspace
 ## beard's four switches and its length stood 1100 px down, under body regions, advice about legwear and a menu
 ## offering to add a skirt to it):
 ##
-##   Eyes             eye sets and their colours
-##   Hair             its shape (a ponytail, a bun), where it covers the head (painted on), its colours
-##   Facial hair      four parts, each on or off, and a length. Its colours follow the character.
-##   Face accessory   its shape (a long beard, horns), where it covers the head, its colours
+##   Eyes             eye sets and their colors
+##   Hair             its shape (a ponytail, a bun), where it covers the head (painted on), its colors
+##   Facial hair      four parts, each on or off, and a length. Its colors follow the character.
+##   Face accessory   its shape (a long beard, horns), where it covers the head, its colors
 ##
 ## The view shows the current character (the selector in the editor's top row), with what is being edited on the
 ## page showing in place of its own: its eyes on the Eyes page, its hair on the Hair page, and so on. The rest of
@@ -27,7 +27,7 @@ extends Workspace
 const PAINT_PAGES: Array[String] = ["Hair", "Face accessory"]
 
 var eye_set_id: String = ""
-var eye_colourway: String = ""
+var eye_colorway: String = ""
 
 var hair: ItemSelection = null
 var facial_hair: ItemSelection = null
@@ -81,13 +81,13 @@ func _build() -> void:
 	_hair_regions.families = ["head"]
 	add_panel(_hair_regions, hair, page("Hair"))
 	_hair_regions.brush_changed.connect(view.refresh_hover)
-	add_panel(ColourPanel.new(), hair, page("Hair"))
+	add_panel(ColorPanel.new(), hair, page("Hair"))
 
 	_list_on("Facial hair", facial_hair)
 	_facial_shape = ShapesPanel.new()
 	_facial_shape.only = "facial_hair"
 	add_panel(_facial_shape, facial_hair, page("Facial hair"))
-	note(page("Facial hair"), "Its colour follows the character's hair and skin.")
+	note(page("Facial hair"), "Its color follows the character's hair and skin.")
 
 	_list_on("Face accessory", face_accessory)
 	heading(page("Face accessory"), "Shape")
@@ -99,7 +99,7 @@ func _build() -> void:
 	_accessory_regions.families = ["head"]
 	add_panel(_accessory_regions, face_accessory, page("Face accessory"))
 	_accessory_regions.brush_changed.connect(view.refresh_hover)
-	add_panel(ColourPanel.new(), face_accessory, page("Face accessory"))
+	add_panel(ColorPanel.new(), face_accessory, page("Face accessory"))
 	view.painting = section() in PAINT_PAGES
 
 
@@ -136,10 +136,10 @@ func on_character_changed() -> void:
 		return
 	var shown := who.resolved(w)
 	eye_set_id = shown.eye_set_id
-	eye_colourway = shown.eye_colourway
+	eye_colorway = shown.eye_colorway
 	hair.select(shown.hair_id)
-	if not shown.hair_colourway.is_empty():
-		hair.set_colourway(shown.hair_colourway)
+	if not shown.hair_colorway.is_empty():
+		hair.set_colorway(shown.hair_colorway)
 	facial_hair.select(shown.facial_id)
 	face_accessory.select(shown.accessory_id)
 
@@ -194,7 +194,7 @@ func make_request() -> CharacterRequest:
 	match section():
 		"Eyes":
 			request.eye_set_id = eye_set_id
-			request.eye_colourway = eye_colourway
+			request.eye_colorway = eye_colorway
 		"Hair":
 			_in_place(request, "hair", hair)
 		"Facial hair":

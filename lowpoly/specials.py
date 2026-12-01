@@ -19,7 +19,7 @@ import hang
 CX, CY = lb.CX, lb.CY
 
 DEFAULTS = {
-    "facial_hair": {"moustache": True, "sideburns": True, "goatee": True, "cheeks": True, "length": "stubble"},
+    "facial_hair": {"mustache": True, "sideburns": True, "goatee": True, "cheeks": True, "length": "stubble"},
     "straps": {"width": 1},
     "skirt": {"length": "to_knee", "flare": 1, "panels": "four", "slant": 0, "opening": "none", "side": "left",
               "waistband": True, "hem_trim": True},
@@ -55,7 +55,7 @@ def settings(kind, params):
 def coverage(kind, params):
     """Regions a special shape covers as an ordinary garment would: {region key: (role, bulk)}."""
     if kind == "skirt" and settings(kind, params)["waistband"]:
-        return {f"waist.{s}.{f}": ("cloth", 1) for s in "LR" for f in "FB"}     # a one-row band, in the cloth colour
+        return {f"waist.{s}.{f}": ("cloth", 1) for s in "LR" for f in "FB"}     # a one-row band, in the cloth color
     return {}
 
 
@@ -83,7 +83,7 @@ def _skirt_over(q):
     return (q["piece"] == "skin" and q["band"] in ("hips",) + LEG_BANDS) or q["piece"].startswith("foot")
 
 
-def skirt(fit, params, colours, name="skirt"):
+def skirt(fit, params, colors, name="skirt"):
     """Returns (hang.Cloth or None, notes)."""
     p = settings("skirt", params); notes = []
     z_top = fit.band("hips")[1]                                      # the waist line: the cloth is fixed along it
@@ -113,7 +113,7 @@ def skirt(fit, params, colours, name="skirt"):
 
     # Where each of the eight columns hangs at the hem: that is the width the slant runs across, and what an opening
     # is measured along.
-    first = hang.Cloth(name, [base(k) for k in range(n)], [(list(range(n)), True)], colours, "pelvis", _skirt_over)
+    first = hang.Cloth(name, [base(k) for k in range(n)], [(list(range(n)), True)], colors, "pelvis", _skirt_over)
     hang.settle(first, rest, P, Z0)
     at_hem = hang.ends(first, rest, P, Z0)
     xh = [float(q[0] - CX) for q in at_hem]
@@ -180,7 +180,7 @@ def skirt(fit, params, colours, name="skirt"):
             sheets = [([flap(1.0), add(AL), add(SL), add(BL), add(R), add(BR), add(SR), add(AR), flap(-1.0)], False)]
         else:
             sheets = [([flap(1.0), add(AL), add(AL, SL, half)], False), ([add(SR, AR, half), add(AR), flap(-1.0)], False), (back_two(), False)]
-    cloth = hang.Cloth(name, cols, sheets, colours, "pelvis", _skirt_over)
+    cloth = hang.Cloth(name, cols, sheets, colors, "pelvis", _skirt_over)
     hang.settle(cloth, rest, P, Z0)
     return cloth, notes
 
@@ -193,7 +193,7 @@ def _cape_over(q):
     return (q["piece"] == "skin" and q["band"] in TORSO_BANDS + LEG_BANDS) or q["piece"].startswith(("foot", "cloth"))
 
 
-def cape(fit, params, colours, name="cape"):
+def cape(fit, params, colors, name="cape"):
     """Returns (hang.Cloth or None, notes)."""
     p = settings("cape", params); notes = []
     z_top = fit.band("collar")[0]                                    # the shoulder line, under the collar
@@ -219,7 +219,7 @@ def cape(fit, params, colours, name="cape"):
     for i, top in enumerate(tops):
         ux = (top[0] - CX) / half                                    # the hem is wider than the shoulders by the flare
         cols.append(hang.Column(top, sh[i], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0], hem_z, bool(p["hem_trim"]), 0.0, (z_top, flare * ux)))
-    cloth = hang.Cloth(name, cols, [(list(range(len(cols))), False)], colours, "chest", _cape_over, facing=[0.0, 1.0, 0.0])
+    cloth = hang.Cloth(name, cols, [(list(range(len(cols))), False)], colors, "chest", _cape_over, facing=[0.0, 1.0, 0.0])
     P, Z0 = fit.points(_cape_over)
     hang.settle(cloth, fit.rest(), P, Z0)
     return cloth, notes
@@ -254,7 +254,7 @@ def _above(points, direction, tris):
     return out
 
 
-def straps(fit, params, colours, name="straps"):
+def straps(fit, params, colors, name="straps"):
     """Returns ([polygon dicts: pts, rgb, shares], notes)."""
     p = settings("straps", params)
     width = float(np.clip(int(p["width"]), 1, 2)); half = 0.5 * width
@@ -335,7 +335,7 @@ def straps(fit, params, colours, name="straps"):
             for i in range(len(pts)):
                 n += np.cross(pts[i], pts[(i + 1) % len(pts)])
             if n @ facing < 0: pts = pts[::-1].copy(); sh = sh[::-1]
-            polys.append(dict(pts=pts, rgb=colours["strap"], shares=sh))
+            polys.append(dict(pts=pts, rgb=colors["strap"], shares=sh))
 
         for j in range(len(rows) - 1):
             sh = [follow[j], follow[j], follow[j + 1], follow[j + 1]]; facing = ups[j] + ups[j + 1]
@@ -347,15 +347,15 @@ def straps(fit, params, colours, name="straps"):
     return polys, []
 
 
-def hood(fit, params, colours, name="hood"):
+def hood(fit, params, colors, name="hood"):
     import hood as hd
-    return hd.hood(fit, params, colours, name)
+    return hd.hood(fit, params, colors, name)
 
 
 def _shape_type(kind):
-    def build(fit, params, colours, name=kind):
+    def build(fit, params, colors, name=kind):
         import drawn
-        return drawn.build(fit, kind, params, colours, name)
+        return drawn.build(fit, kind, params, colors, name)
     return build
 
 

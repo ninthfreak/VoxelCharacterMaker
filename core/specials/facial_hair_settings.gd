@@ -5,9 +5,9 @@ extends RefCounted
 ## Facial hair's settings (owner, 2026-11; SPEC.md section 0): four parts, each on or off, and one length for all of
 ## them. The low-poly figure grows them from the head's own polygons (LowpolyFacialHair).
 ##
-##   moustache, sideburns, goatee, cheeks (the rest of a beard, between the sideburns and the goatee)
-##   stubble   a tint over the skin, flush with the face, in the stubble colour ("@stubble": from the skin and hair)
-##   short     the hair's colour ("@hair"), opaque, still flush
+##   mustache, sideburns, goatee, cheeks (the rest of a beard, between the sideburns and the goatee)
+##   stubble   a tint over the skin, flush with the face, in the stubble color ("@stubble": from the skin and hair)
+##   short     the hair's color ("@hair"), opaque, still flush
 ##   medium    grown out by half a step of bulk
 ##   long      grown out by a whole step
 ##
@@ -16,19 +16,19 @@ extends RefCounted
 
 const ROLE_STUBBLE := "stubble"
 const ROLE_HAIR := "hair"
-const PARTS: Array[String] = ["moustache", "sideburns", "goatee", "cheeks"]
+const PARTS: Array[String] = ["mustache", "sideburns", "goatee", "cheeks"]
 const LENGTHS: Array[String] = ["stubble", "short", "medium", "long"]
 ## The three old styles as parts and a length.
 const FROM_STYLE := {
-	"stubble": [["moustache", "sideburns", "goatee", "cheeks"], "stubble"],
+	"stubble": [["mustache", "sideburns", "goatee", "cheeks"], "stubble"],
 	"chinstrap": [["sideburns", "goatee", "cheeks"], "medium"],
-	"full_beard": [["moustache", "sideburns", "goatee", "cheeks"], "medium"],
+	"full_beard": [["mustache", "sideburns", "goatee", "cheeks"], "medium"],
 }
 
 
 static func param_spec() -> Array:
 	return [
-		{"name": "moustache", "label": "Moustache", "type": "bool", "default": true},
+		{"name": "mustache", "label": "Mustache", "type": "bool", "default": true},
 		{"name": "sideburns", "label": "Sideburns", "type": "bool", "default": true},
 		{"name": "goatee", "label": "Goatee", "type": "bool", "default": true},
 		{"name": "cheeks", "label": "Cheeks (between sideburns and goatee)", "type": "bool", "default": true},
@@ -51,14 +51,14 @@ static func migrate(params: Dictionary) -> Dictionary:
 	return out
 
 
-## The two colours facial hair needs, whatever an item was saved with: before the four parts and the length, a
-## stubble item had only "stubble" and a chinstrap only "hair". Each colourway gets the character's own for a role
+## The two colors facial hair needs, whatever an item was saved with: before the four parts and the length, a
+## stubble item had only "stubble" and a chinstrap only "hair". Each colorway gets the character's own for a role
 ## it lacks.
 static func complete_roles(item: GarmentItem) -> void:
 	for role in [ROLE_HAIR, ROLE_STUBBLE]:
 		if not item.roles.has(role):
 			item.roles.append(role)
-		for way in item.colourways.keys():
-			var set_for: Dictionary = item.colourways[way]
+		for way in item.colorways.keys():
+			var set_for: Dictionary = item.colorways[way]
 			if not set_for.has(role):
 				set_for[role] = Palette.REF_HAIR if role == ROLE_HAIR else Palette.REF_STUBBLE

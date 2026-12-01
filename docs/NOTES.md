@@ -39,8 +39,8 @@ the test suite as it then stood.
 **1. The rig mixed an affine point map with a relative offset.** A joint's
 position is the offset between its pivot and its parent's, but the root has no
 parent, and `Vector3.ZERO` was being passed as a stand-in and then run through
-the full point mapping -- which adds a translation that should have cancelled.
-The whole figure sat half a metre off-centre. Caught by the first assertion
+the full point mapping -- which adds a translation that should have canceled.
+The whole figure sat half a meter off-center. Caught by the first assertion
 that looked at a joint position.
 
 **2. `direction_to_godot` did not apply the voxel scale.** It permuted the axes
@@ -52,7 +52,7 @@ render and in nothing else.
 
 Both are fixed, and both now have tests that would have caught them: a
 displacement must agree with the difference of the two mapped points, 24 voxels
-up must be one metre, and walking the joint chain from the root must land on
+up must be one meter, and walking the joint chain from the root must land on
 each part's pivot.
 
 **The lesson worth keeping:** a test suite over a geometry pipeline can be
@@ -70,7 +70,7 @@ bodies, and the same 2 to the thigh and the chest. So the strict `SPEC.md` secti
 3.1 rule, "every part touches only its parent", holds on **all six bodies** with
 no exception, and `tests/test_assets.gd` asserts it with no exception. The
 README's note appears to be stale. Nothing needs fixing in the assets; the note
-is just wrong in the owner's favour.
+is just wrong in the owner's favor.
 
 **"30 regions per side" does not follow from the stated rule.** `SPEC.md`
 section 3.4 says regions are "part family + row band, split left/right ... and
@@ -111,7 +111,7 @@ garment asks for it. Not done, because which way this goes is a look decision.
 
 **Resolved (owner, 2026-11), as option 3 without the opt-out:** bulk rule 8 --
 nothing worn on the legs or feet grows into the gap between them; the leg's
-inner face is recoloured instead -- plus skin-tight trousers as the norm. See
+inner face is recolored instead -- plus skin-tight trousers as the norm. See
 section 4f.
 
 ---
@@ -173,7 +173,7 @@ sync with the model the way a command stack can, and at this size the cost is
 irrelevant. Every edit path funnels through one `commit(label)` call, so "undo
 for every edit" (`SPEC.md` 8) is structural rather than something to remember.
 
-**Colours serialise as `#rrggbb`.** Floats would make the byte-identical
+**Colors serialize as `#rrggbb`.** Floats would make the byte-identical
 round-trip (`SPEC.md` 12) fragile for no benefit. Nothing in the figure is
 translucent, so alpha is not stored at all.
 
@@ -185,7 +185,7 @@ In the spec's own build order (section 11), steps 1–5 are done. Of what is
 left, step 7 is deferred by the owner; 6 and 8 are simply not started yet:
 
 - **Face editor** (step 6) is built, as the Eyes part of the Face & Hair tab:
-  a grid of both eye boxes, "both eyes" mirroring, expressions, eye colours.
+  a grid of both eye boxes, "both eyes" mirroring, expressions, eye colors.
 - **Export: .vox, STL, OBJ** (step 7). **Deferred by the owner** until work
   starts on the actual game. Nothing else depends on it. When it comes round:
   the STL "edge-contact fix" needed for a watertight export is not written, but
@@ -226,7 +226,7 @@ the geometry the way build_bodies.py measures it, so an edited body gets the
 pivots it would have had if it had been generated. The test asserts this
 against all six shipped bodies, and it independently reproduces the parity
 exceptions SPEC 3.2 lists by name: 3-wide arms on both slims and feminine
-average, and feminine heavy's 5-wide legs, pivot on a voxel centre. Nothing
+average, and feminine heavy's 5-wide legs, pivot on a voxel center. Nothing
 else does.
 
 ## 4b. The four-tab editor, and special shapes
@@ -242,10 +242,10 @@ prompt -- body or head first, then the wardrobe -- including on window close.
 `slot` ("hair", "facial_hair"); clothes have no slot. A character has exactly
 one per slot, and "none" (bald, clean-shaven) is a valid choice, not a gap.
 Eyes are an *eye set*: styles that share one list of expressions, each a 4 x 5
-box per eye with white / pupil / line roles and named colourways. Eye colour
-therefore now lives in the eye set's colourway rather than on the figure.
+box per eye with white / pupil / line roles and named colorways. Eye color
+therefore now lives in the eye set's colorway rather than on the figure.
 
-**How special shapes are modelled.** Any item -- clothing or feature -- has
+**How special shapes are modeled.** Any item -- clothing or feature -- has
 its body regions (the parametric part) *and* a list of special shapes. A
 special is an **anchor** measured on each body (12 so far: face, brow, crown,
 nape, chest, back, waist front/back, hip, shoulder, wrist, ankle) plus a
@@ -260,7 +260,7 @@ nape, chest, back, waist front/back, hip, shoulder, wrist, ankle) plus a
 - *shape* -- a small voxel drawing (17 x 7 x 21 box) placed at an anchor. It
   either **wraps** (each column is pushed onto the body surface, so a beard
   follows every jaw) or stays **rigid** (a feather, a buckle, a horn). It can
-  mirror, and can recolour body cells instead of adding to them.
+  mirror, and can recolor body cells instead of adding to them.
 
 A hooded cloak is a cape plus a hood on one item.
 
@@ -274,8 +274,8 @@ A hooded cloak is a cape plus a hood on one item.
    bands in the region map -- moderate work, and it changes the 32-a-side
    count the owner settled, so it is the owner's call. Confidence the problem
    is real: high.
-2. ~~A moustache has two rows to live in.~~ Layout B (4c) gave the lower
-   face three rows; the moustache now has a skin row between it and the eyes.
+2. ~~A mustache has two rows to live in.~~ Layout B (4c) gave the lower
+   face three rows; the mustache now has a skin row between it and the eyes.
    On the heart head's narrow chin it still sits low and reads more like a
    chinstrap -- part of the coming eyes-and-face pass.
 3. **Hats and hoods versus hair.** A hood or hat should hide most hair; right
@@ -285,7 +285,7 @@ A hooded cloak is a cape plus a hood on one item.
    leave showing is a look decision.
 4. **Anchors are measured, so they can move when a body is edited.** That is
    the point, but a big edit to the shoulders will move every cape. Expected
-   behaviour; noted so it is not a surprise.
+   behavior; noted so it is not a surprise.
 5. **Drawn shapes are flat-ish.** The wrap mode pushes columns onto the
    surface, which is right for beards and badges but cannot make something
    that curves *around* a corner of the body (a scarf, a belt buckle on a
@@ -345,7 +345,7 @@ the side -- as it did before.
 
 **What else moved with it:** anchors (face, brow, nape, chest, back, waist,
 hip, wrist, ankle), the head checks, the body editor's pivot windows, the beard
-and moustache drawings (now three rows of face to fill), and the editor's head
+and mustache drawings (now three rows of face to fill), and the editor's head
 framing.
 
 **A bug the new geometry exposed.** A cape hung one voxel behind the deepest
@@ -373,7 +373,7 @@ would be on the old layout and would need redoing; none existed here.
 Worked out with the owner through mock-ups, neutral only:
 
 - **The open eye is "G7"**: 5 x 6, white, all corners rounded, a black 1 x 2
-  pupil dead centre. Locked in as *wide open*.
+  pupil dead center. Locked in as *wide open*.
 - **The eyes are the same size on every head, always.** The oval had only 10
   flat columns; its corner rounding was eased one step to give 12. A test and
   the asset oracle fail any head without a flat face for both eye boxes and
@@ -383,7 +383,7 @@ Worked out with the owner through mock-ups, neutral only:
   upper lid; the lower lid has no line; the brow is always full width. The one
   line is brow and lash line both: accepted, since it reads as the brow when
   the eyes are wide open (owner).
-- **Colours:** lid = skin half a shade darker; brow = hair one shade darker;
+- **Colors:** lid = skin half a shade darker; brow = hair one shade darker;
   bald = dark-brown brow unless set. Skin is now a choice of six tones.
 - **Where it shows:** Preview has Eyelids, Skin tone and Brows controls.
   Bodies and Clothes show neutral; Face & Hair shows wide open, so no lid hides
@@ -395,13 +395,13 @@ Still open, from this:
 
 1. ~~Drawn expressions vs lids.~~ **Settled: the drawn expressions are
    retired completely** (owner). An eye set is now just the open eye and its
-   colours; the generator ships one face, `face42_open.json`; older wardrobe
+   colors; the generator ships one face, `face42_open.json`; older wardrobe
    files load their "neutral" drawing as the eye. No ^ ^ arcs for now.
 
 **Owner, 2026-11: very happy with the eyes and the lid system as built**
 (G7, lids and brow, tilt, angry and sad included). Treat it as settled; change
 it only when asked.
-2. **Brow colour on light hair** is the weakest case (fair hair gives a light
+2. **Brow color on light hair** is the weakest case (fair hair gives a light
    line). Revisit if it reads badly in use.
 3. **Runtime cost of blinking (unmeasured).** A lid change rebuilds the
    head's mesh. Fine in the editor; for many blinking characters in the game,
@@ -410,20 +410,20 @@ it only when asked.
 
 ## 4e. Facial hair (owner's choices)
 
-Mocked across heads, skin tones and hair colours. Kept: stubble (always
+Mocked across heads, skin tones and hair colors. Kept: stubble (always
 darker than the skin, with a sideburn strip on the head's side), chinstrap
 (raised strap and sideburns), full beard (= chinstrap + stubble). Rejected:
-goatee, moustache, moustache + goatee, a volumetric beard, flat sideburns.
+goatee, mustache, mustache + goatee, a volumetric beard, flat sideburns.
 The long beard is a *face accessory* (optional slot), hand-drawn under a new
 chin anchor so it can be tweaked.
 
 - Built as one generator that reads each head's surface, so **facial hair no
   longer needs finer head zones**. The zone question (problem 1 in 4b) now
   only matters for hair fringes.
-- Colours follow the character via colour references `@stubble` and `@hair`,
-  resolved at assembly; any item role can use them (the colour panel lists
+- Colors follow the character via color references `@stubble` and `@hair`,
+  resolved at assembly; any item role can use them (the color panel lists
   them first).
-- The old drawn short beard and moustache items are gone.
+- The old drawn short beard and mustache items are gone.
 - Review sheet: `docs/renders/facial_hair.png`.
 - Watch: an auburn chinstrap on medium skin is low contrast (hue close to the
   skin). Fine for now; revisit if it matters in use.
@@ -453,7 +453,7 @@ are sprites about 24 x 42 px -- classic 16-bit size. Findings (2026-11):
 the legs into one block -- the most visible flaw at sprite size. Now:
 
 - Bulk rule 8: nothing worn on the legs or feet grows into the gap between
-  them; the leg's inner face is recoloured instead (`BulkBuilder.
+  them; the leg's inner face is recolored instead (`BulkBuilder.
   without_leg_gap`, `leg_inner_face`, applied by the assembler to thigh and
   shin parts). Any bulk, either edge style.
 - Skin-tight (bulk 0) is the norm for trousers; the starter trousers are now
@@ -481,10 +481,10 @@ the upper chest is a quarter of it. So:
   pixels at this size; the owner chose straight.
 - **Starter items:** Suspenders (accessory, uses the straps), Bib (zones only,
   draws above tops), and a skin-tight Shirt to wear under them. Trousers gain
-  a denim colourway.
+  a denim colorway.
 - **Overalls are an outfit:** trousers + shirt + bib + suspenders, with the
-  three denim pieces in one colour. Each piece is useful alone.
-- **Starter outfits were then five:** everyday, travelling, dressed up, shirt
+  three denim pieces in one color. Each piece is useful alone.
+- **Starter outfits were then five:** everyday, traveling, dressed up, shirt
   and suspenders, overalls. (Seven now: see 4h.)
 - The bib is skin-tight, so under a thick top (the starter tunic) it is
   hidden by the layering rule; raise its bulk to wear it over one.
@@ -531,12 +531,12 @@ the upper chest is a quarter of it. So:
   hanging when that leg goes back, so the opening widens in a stride.
 - **Starter pieces:** Bodice, Skirt, Wrap skirt, One-shoulder top (mirror
   off), Robe top, Robe skirt. **Starter outfits are now seven:** everyday,
-  travelling, dress, toga, robe, shirt and suspenders, overalls.
+  traveling, dress, toga, robe, shirt and suspenders, overalls.
 - **Known and left alone:** an ankle-length skirt over boots stands one
   voxel proud of the hips, because the panels must clear the boot cuffs and a
   panel is flat. Skirts always start at the hips, so a high-waisted dress
-  would need a new setting. Colours of the two halves of a dress are kept in
-  step by hand (same colourway names; one shared palette colour).
+  would need a new setting. Colors of the two halves of a dress are kept in
+  step by hand (same colorway names; one shared palette color).
 - **Test runner:** a script error stops the suite it happens in and the
   checks after it never run, yet the tally could still say "0 failed".
   `tests/run.sh` now fails the run if any script error is printed.
@@ -648,7 +648,7 @@ are still to come (stubble, chinstrap and full beard followed in 4l).
 
 ## 4k. Rounder heads (owner's request)
 
-- **Why.** The first low-poly heads were blocks with bevelled edges: seven
+- **Why.** The first low-poly heads were blocks with beveled edges: seven
   rounded rectangles stacked, with a flat top, straight sides and a flat
   back. Beside bodies cut from smooth clay they looked like boxes. The owner
   asked for them to be less blocky and consistent with the bodies.
@@ -684,13 +684,13 @@ shown on `lowpoly/renders/faces.png`.
 
 - **What is carried over, unchanged** (difficulty low; confidence high,
   because it is checked against the game cell by cell). Eye sets and their
-  colourways from the wardrobe file; the ten lid states, each five numbers
-  for each eye; the lid colour from the skin tone; the brow colour from the
+  colorways from the wardrobe file; the ten lid states, each five numbers
+  for each eye; the lid color from the skin tone; the brow color from the
   hair; the six skin tones; stubble, chinstrap and full beard, with the
-  beard taking the hair's colour and the stubble worked out from skin and
+  beard taking the hair's color and the stubble worked out from skin and
   hair. None of it is copied into Python: `lowpoly/dump_wardrobe.gd` now
   also writes the eye box, the lid states, every eye set's cells with every
-  state applied, and the colours the game works out, and `faces.py` reads
+  state applied, and the colors the game works out, and `faces.py` reads
   them.
 - **The eye is drawn with straight edges, which is a call** (difficulty
   low; confidence medium on the look, which is the owner's to judge). On a
@@ -714,18 +714,18 @@ shown on `lowpoly/renders/faces.png`.
   cells by looking at the head (its frontmost cell in each column, its
   outermost on each side). Here the head's polygons are tagged with where
   they are (which ring, which place round it), and facial hair marks the
-  ones it wants: stubble as a recolour, the chinstrap with one step of bulk.
+  ones it wants: stubble as a recolor, the chinstrap with one step of bulk.
   The ordinary garment rules then do the work, so a raised beard gets its
   edges the same way a sleeve gets its hem. The head is cut once more, at
   the top of the sideburns, so that a sideburn has an edge to stop at.
 - **Ears stay skin under hair.** The short crop's regions include the ears'
-  polygons. Coloured and lifted as hair they read as lumps on the side of
+  polygons. Colored and lifted as hair they read as lumps on the side of
   the head, so region coverage never claims an ear.
 - **Not ported: the long beard.** It is a drawn (anchored) shape, a relief
   of voxels hung on the chin. Drawn shapes are not rebuilt yet, and what a
   hand-drawn shape should be on a low-poly figure is its own question.
 - **Hair is a stand-in.** The short crop is put on by the ordinary region
-  rules, which is enough to show brows and beards following its colour. It
+  rules, which is enough to show brows and beards following its color. It
   stands off the whole back of the head like a cap. Hair itself is not
   rebuilt.
 - **Things the sheet shows that are worth a look.** A chinstrap stands one
@@ -775,7 +775,7 @@ leaves room for a small mouth.** The sheet of 4l is kept as
 - **The mouth is a first pass** (difficulty low; confidence low to medium
   on the look). The voxel faces have none, so nothing could be carried
   over: its shapes are a small table in `faces.py` (a line that is
-  straight, curved up or curved down, and a small open oval), its colour is
+  straight, curved up or curved down, and a small open oval), its color is
   the skin's darkened and a little toward red, and it is lit like the skin.
   It lies across the middle of the face, where the two eye patches meet, so
   it is built in two halves. **Where it can go is limited:** the flat part
@@ -789,16 +789,16 @@ leaves room for a small mouth.** The sheet of 4l is kept as
 ## 4n. The face laid out again: lashes, eyebrows, and room for facial hair (owner's direction)
 
 Shown the oval eyes of 4m, the owner chose size B (0.9) and asked for four
-things: the eyes a little higher, vertically centred; the mouth a tiny bit
-lower, to make proper room for a beard and a moustache; the thick line on
+things: the eyes a little higher, vertically centered; the mouth a tiny bit
+lower, to make proper room for a beard and a mustache; the thick line on
 the eyelid made thin, to read as lashes, and kept inside the eye; and
 eyebrows added. The owner named the cause: the thick bar, and its double
 duty as lashes and eyebrow, are artifacts of voxel art.
 
-- **"Vertically centred" was read as: centred on the flat part of the
+- **"Vertically centered" was read as: centered on the flat part of the
   face** (difficulty low; confidence medium that this is what was meant).
   The flat part runs from height 29 to 37, so the eye's middle went from
-  32.3 to 33. Centred on the whole head (34) was the other reading. It
+  32.3 to 33. Centered on the whole head (34) was the other reading. It
   would put the top of the eye at 36.7, with no flat room left for an
   eyebrow under the hairline at 37, so it was not built. Said plainly to
   the owner so that it can be corrected.
@@ -817,7 +817,7 @@ duty as lashes and eyebrow, are artifacts of voxel art.
   a crescent round the top of the oval; when the lids meet it is the line
   of the closed eye. It cannot leave the eye, because it is cut from it.
   It is a little thicker toward the outer corner, which is what makes a
-  line read as lashes. Its colour is the eye set's "line" colour, a role
+  line read as lashes. Its color is the eye set's "line" color, a role
   the wardrobe's eye sets already had and the standard eye never used.
 - **Eyebrows had to be given a way to move.** On the voxel face the brow
   is the lid's edge, so the lid states move it for free. A brow of its own
@@ -840,15 +840,15 @@ duty as lashes and eyebrow, are artifacts of voxel art.
   which is the price of the rule that a face's polygons tile and lie at
   one height. For Godot, a small texture or a shader on the two face
   patches would draw the same face for nothing; worth weighing there.
-- **Not done, on purpose:** the beard and moustache. The face now has the
+- **Not done, on purpose:** the beard and mustache. The face now has the
   room; what they should be is to be talked through with the owner first.
 
-## 4o. Beards and moustaches for the new face (owner's go-ahead)
+## 4o. Beards and mustaches for the new face (owner's go-ahead)
 
 With the face laid out again (4n) the owner said to go on to the facial
-hair. The proposal put to them first: a moustache as a flat shape like the
+hair. The proposal put to them first: a mustache as a flat shape like the
 eyebrows; stubble and chinstrap kept; a full beard that comes up the cheeks
-to the mouth and joins the moustache; beard and moustache chosen
+to the mouth and joins the mustache; beard and mustache chosen
 separately. Built as a set of options to choose from
 (`lowpoly/renders/facial_hair.png`), in `lowpoly/facial_hair.py`.
 
@@ -856,8 +856,8 @@ separately. Built as a set of options to choose from
   confidence high that the mesh is sound, medium on the look). The beard's
   upper edge is a line: it starts beside the mouth, runs out under the eye,
   and climbs across the cheek to the sideburn. Each polygon the line
-  crosses is cut along it and the part under it is recoloured. After
-  cutting, every polygon is given the corners its neighbours have on its
+  crosses is cut along it and the part under it is recolored. After
+  cutting, every polygon is given the corners its neighbors have on its
   edges, so that edges match again; a check holds the head to one closed
   surface on all five heads. So a beard follows each head's own shape with
   no drawing per head.
@@ -871,11 +871,11 @@ separately. Built as a set of options to choose from
 - **Tried first and dropped: the beard beside the mouth as flat shapes laid
   on the face.** They left a light seam where they met the cheek's own
   polygons. That part is now cut into the face's polygons like the rest;
-  only the moustache and the mouth are laid on.
+  only the mustache and the mouth are laid on.
 - **A window round the mouth.** A full beard stops 1.2 units either side of
   the middle and comes up to just under the mouth. A mouth drawn straight
   onto dark hair cannot be seen.
-- **Moustaches hang over the mouth.** A moustache is cut out of the mouth,
+- **Mustaches hang over the mouth.** A mustache is cut out of the mouth,
   so the two tile. Under one, a smile or a frown shows only its lower edge.
 - **Sideburns meet the hair now.** With hair on they run up to the hair's
   edge; on a bald head they stop at the top of the ear. The voxel sideburn
@@ -885,36 +885,36 @@ separately. Built as a set of options to choose from
   step): the beard's body is the one place where the owner's earlier remark
   about heaviness applies, and it is one number.
 - **Earlier decisions touched** (`SPEC.md` 5.1, made on voxel mock-ups):
-  the goatee, the moustache, a volumetric full beard and flat sideburns
-  were turned down there. The moustache is now asked for. The goatee, a
+  the goatee, the mustache, a volumetric full beard and flat sideburns
+  were turned down there. The mustache is now asked for. The goatee, a
   beard with thickness, and the full beard's flat sideburns are put back as
   options because the reasons were about voxel resolution; they are flagged
   to the owner as offered, not decided.
-- **Not in the game yet.** The goatee and the moustaches exist only here:
-  `dress.py` adds them to the wardrobe it reads, the moustache as a slot of
+- **Not in the game yet.** The goatee and the mustaches exist only here:
+  `dress.py` adds them to the wardrobe it reads, the mustache as a slot of
   its own. The game's wardrobe file, its generator and the editor do not
   know them.
-- **Cost.** A moustache is 2 to 6 polygons. A beard adds 8 to 44 to the
+- **Cost.** A mustache is 2 to 6 polygons. A beard adds 8 to 44 to the
   figure, a full beard 12 to 18.
 
 ## 4p. Facial hair as four parts and one length (owner's design)
 
-Shown the beards and moustaches of 4o, the owner described how facial hair
+Shown the beards and mustaches of 4o, the owner described how facial hair
 should work instead. Thickness the way clothes do it: stubble first,
 semi-transparent and no thicker than the face (like skin-tight clothes);
 then fully opaque and still flush; then growing out from the face. Shape as
-toggles: moustache, sideburns, goatee, and the area between the sideburns
+toggles: mustache, sideburns, goatee, and the area between the sideburns
 and the goatee, each on or off. A full beard has every part on; an Amish
-beard everything but the moustache. One length setting for all the parts,
-so as not to be too fine-grained. The styles of 4o (the four moustache
-shapes, the separate moustache slot, the fade) are gone.
+beard everything but the mustache. One length setting for all the parts,
+so as not to be too fine-grained. The styles of 4o (the four mustache
+shapes, the separate mustache slot, the fade) are gone.
 
 - **The part between the sideburns and the goatee is called "cheeks"**
   here: the jaw, the lower cheeks and the face beside the mouth.
-- **"Semi-transparent" is the game's own stubble colour.** Stubble lies on
+- **"Semi-transparent" is the game's own stubble color.** Stubble lies on
   the skin itself, so a see-through stubble would show nothing but the
-  skin under it: the result is one blended colour either way. The game's
-  stubble colour is that blend, made to stay darker than the skin even
+  skin under it: the result is one blended color either way. The game's
+  stubble color is that blend, made to stay darker than the skin even
   under fair hair. Confidence high that it looks the same; medium that it
   is what the owner meant.
 - **The lengths are four**: stubble, short, medium (half a step of bulk
@@ -927,26 +927,26 @@ shapes, the separate moustache slot, the fade) are gone.
   parts together, on all five heads, bald and with hair, leave the head one
   closed surface). Each part is a few planes that cut its edge through
   the polygons it may cover. Cutting with whole planes leaves slivers, so
-  pieces of one polygon with the same colour are joined back afterwards
+  pieces of one polygon with the same color are joined back afterwards
   where the result is convex, and corners on straight runs are dropped
-  unless a neighbour needs them. That halved the polygons a beard adds.
+  unless a neighbor needs them. That halved the polygons a beard adds.
 - **A bug the checks caught while building that step:** two pieces sharing
   a boundary that was split at a midpoint were joined into a polygon with a
   doubled corner, which left a gap in the head. Pieces are now tidied
   before they are joined, and only pairs sharing exactly one edge join.
 - **Every polygon now says which worn item made it** (`by` in the dressed
-  polygons). The checks needed it: by colour alone the hair's own fringe
+  polygons). The checks needed it: by color alone the hair's own fringe
   edge was taken for beard.
 - **The sideburn comes down to about the bottom of the ear**, and the
   cheeks' top line meets its foot, so that the two join cleanly whichever
   is on alone.
-- **One length for all parts has a cost**: a moustache or sideburns on
+- **One length for all parts has a cost**: a mustache or sideburns on
   their own, grown out a whole step, stand off the face as much as a full
   beard does, and read chunky. Put to the owner, who decided: one length
   setting per character, but not one length for every part. Marked for
   later; the parts still grow alike.
 - **The game's three items** are read as parts and a length (stubble:
-  every part at stubble; chinstrap: all but the moustache at medium, as
+  every part at stubble; chinstrap: all but the mustache at medium, as
   the narrow strap is not a part; full beard: every part at medium). The
   game's data, generator and editor need the toggles and the length when
   facial hair is ported to Godot.
@@ -996,7 +996,7 @@ as clay, before anything is cut, as the averages were.
 The owner wants the low-poly bodies, not the clays, and they must be
 compatible enough with the average body that every clothing rule still
 works. (The clays of 4q were already made from the average clays, by
-factors and a squash, not modelled anew.)
+factors and a squash, not modeled anew.)
 
 - **Each build is the average body with its corners moved** (difficulty
   low for slim and heavy, medium for short; confidence high, checked).
@@ -1034,7 +1034,7 @@ factors and a squash, not modelled anew.)
   hanging at the side is twisted, and was split along the diagonal that
   folds inward; it now starts at the corner that splits it outward. And a
   column had three rows of points: the one over the lap spent them on the
-  lap's edge while its neighbour spread them down its fall, leaving a long
+  lap's edge while its neighbor spread them down its fall, leaving a long
   sliver between them; now five. Nothing comes through on any body in any
   test pose (most: 0.07, the averages' toga, which was 0.13). A skirt is
   now 56 polygons (was 40), a cape 28 (was 20). Every sheet with hanging
@@ -1068,7 +1068,7 @@ from the average once dressed, so it is pushed further.
   high). Where the shoulder is cut off flat for the arm, the ring's side
   corner was whichever point of the flat came first round the outline,
   often its front edge. It is now the middle of the flat, so the side seam
-  keeps to the ring's centre depth (`README` says within half a unit; it
+  keeps to the ring's center depth (`README` says within half a unit; it
   was up to 1.4 off at the shoulder line, and on the new masculine slim
   about 2).
   On the averages this moves two corners, by 0.17 (feminine) and 0.75
@@ -1099,8 +1099,8 @@ keeps working until then. Phase 1 is done.
   about the game's lighting. Flat shading gives every polygon one shade from its own normal, as on the sheets.
   Tried and dropped: shading each triangle flat (a four-sided polygon that is not quite flat showed two shades),
   and carrying the polygon's normal in the tangent slot (it did not reach the shader in the Compatibility
-  renderer). Colours go to the screen as they are: the Compatibility renderer passes them straight through, as it
-  does the voxel colours, and a first try that converted them came out twice as dark.
+  renderer). Colors go to the screen as they are: the Compatibility renderer passes them straight through, as it
+  does the voxel colors, and a first try that converted them came out twice as dark.
 - **In the editor:** the Preview tab has "Model: Voxel / Low-poly" and, for low-poly, "Shading: Flat / Smooth". The
   low-poly model offers all eight bodies; going back to voxel from a short body shows the same sex's average.
   Eyes, hair and clothes do not show on the low-poly model yet. `tools/screenshot_editor.gd` takes
@@ -1110,18 +1110,18 @@ keeps working until then. Phase 1 is done.
 ## 4u. The editor moves to low-poly: phase 2, ordinary clothing
 
 - **The garment rules in GDScript** (`core/lowpoly/lowpoly_assembler.gd`; difficulty medium; confidence high).
-  The rules of SPEC 7.3 as `lowpoly/dress.py` has them: regions, roles and colourways, bulk lifting polygons off the
-  body, hems where a lifted polygon meets a neighbour with less, layering by bulk then draw order, nothing below the
+  The rules of SPEC 7.3 as `lowpoly/dress.py` has them: regions, roles and colorways, bulk lifting polygons off the
+  body, hems where a lifted polygon meets a neighbor with less, layering by bulk then draw order, nothing below the
   floor, nothing growing between the legs, ears staying skin. It takes the voxel assembler's own request, so a tab
   builds one request and either model draws it. Hair made of regions (the short crop) comes with it. An item with a
   special shape is worn without the shape, and the figure's warnings say so (shapes are phases 3 and 4).
 - **Checked against the Python, polygon by polygon.** `lowpoly/expected.py` now also dresses seven figures from the
   game's own files (five starter outfits on the feminine average with a short crop, the everyday clothes on the
   masculine short, the overalls on the masculine heavy, bald), and Godot must make the same polygons in the same
-  order, in the same colours, from the same items, with every corner within 0.001 units. It does. Broken on purpose
+  order, in the same colors, from the same items, with every corner within 0.001 units. It does. Broken on purpose
   (the leg-gap rule switched off), the check fails on six of the seven, as it should.
 - **Found and fixed: hems faced inward** (difficulty low; confidence high). A hem polygon, the step from a lifted
-  polygon down to its neighbour, was wound so that it faced back into the garment. The Python renderer draws both
+  polygon down to its neighbor, was wound so that it faced back into the garment. The Python renderer draws both
   sides of every polygon, so the sheets never showed it; Godot hides back faces, so every hem was invisible from
   outside. Fixed in `dress.py` and in the port alike, and both now check that every hem faces out over its step.
 - **In the editor:** the Model and Shading switches are shared by the tabs; the Clothes tab has them too. In the
@@ -1137,26 +1137,26 @@ keeps working until then. Phase 1 is done.
 - **The face in GDScript** (`core/lowpoly/lowpoly_face.gd`; difficulty medium; confidence high). The eyes as
   `lowpoly/faces.py` draws them: a rounded oval filling the cells the eye set's drawing fills, an oval pupil over its
   pupil cells, the lid state cutting it straight across (on a slope when tilted), a thin lash line along the top of the
-  open eye, a brow bar that moves with the lid, and the mouth. White, pupil and lash line are drawn in their own colour,
-  untouched by the light; the rig's shader reads that from the vertex colour's alpha. Lid colour from the skin tone,
-  brow colour from the hair, as the voxel face has them.
+  open eye, a brow bar that moves with the lid, and the mouth. White, pupil and lash line are drawn in their own color,
+  untouched by the light; the rig's shader reads that from the vertex color's alpha. Lid color from the skin tone,
+  brow color from the hair, as the voxel face has them.
 - **Facial hair in GDScript** (`core/lowpoly/lowpoly_facial_hair.gd`; difficulty medium-high; confidence high). The
   four parts are cut out of the head's own polygons, along the same planes as `lowpoly/facial_hair.py`, and the pieces
-  claim the head as a worn item claims a region: stubble and short recolour, medium and long lift by half a step and a
-  step, with hems. A moustache longer than stubble hides the part of the mouth under it.
+  claim the head as a worn item claims a region: stubble and short recolor, medium and long lift by half a step and a
+  step, with hems. A mustache longer than stubble hides the part of the mouth under it.
 - **Why full precision.** Godot's vectors are single precision; the Python's are double. A cut made in single
   precision lands a little apart from the Python's, and a corner that should be shared by two pieces can come out as
   two corners. So the face and the cutting work in doubles (packed float arrays), and the head files now carry their
   rings and face in full precision (`assets/lowpoly/head_*.json`, version 4) for the cutting planes.
 - **Checked against the Python, polygon by polygon.** `lowpoly/expected.py` adds six characters across the bodies,
   heads, lid states, mouths and skin tones, with five kinds of facial hair (none, a full beard grown medium, an Amish
-  beard grown long, a moustache and goatee, stubble, sideburns into the hair). Godot makes the same head and face
-  polygons in the same order, colours and items, every corner within 0.001 units. Broken on purpose (the lash line
+  beard grown long, a mustache and goatee, stubble, sideburns into the hair). Godot makes the same head and face
+  polygons in the same order, colors and items, every corner within 0.001 units. Broken on purpose (the lash line
   0.005 thicker, the goatee's floor 0.08 higher), the check fails on all six.
 - **The wardrobe file changed** (as planned with the owner). A facial hair item's settings are now the four parts and
   a length; the old `style` setting is read as parts and a length when a file is opened, and the three starter items
   are stored that way. The voxel figure draws the nearest of its three styles: nothing with every part off, stubble
-  for any stubble, the full beard for a moustache with cheeks or a moustache alone, the chinstrap for the rest. In the
+  for any stubble, the full beard for a mustache with cheeks or a mustache alone, the chinstrap for the rest. In the
   editor the facial hair item shows four switches and a length.
 - **Mouths** are a small table next to the lid states (`core/mouths.gd`): neutral, smile, frown, open, and none. The
   Preview tab has a Mouth choice; the voxel faces have no mouth, so it shows on the low-poly model only. How mouths pair
@@ -1169,14 +1169,14 @@ keeps working until then. Phase 1 is done.
 
 An independent read of the Godot port (a reviewer that had not written it) and a check of the documents. The port
 itself held: the reviewer made eleven more characters in Python (the four lid states and "as drawn" the tests did not
-use, the feminine short with a long beard, two facial hair items at once in either order, a moustache alone, sideburns
-alone, mutton chops, a scarf with head and neck bulk, a recolour mask) and Godot matched every one within 0.0001.
+use, the feminine short with a long beard, two facial hair items at once in either order, a mustache alone, sideburns
+alone, mutton chops, a scarf with head and neck bulk, a recolor mask) and Godot matched every one within 0.0001.
 Found at the edges, and fixed (difficulty low; confidence high):
 
 - **An eye erased in the grid made polygons a billion units across**, and Fit then zoomed out until the figure
   vanished. An eye with nothing drawn is now left out (Godot and Python alike).
-- **Wardrobe files saved before phase 3** had a stubble item with only the stubble colour and a chinstrap with only
-  the hair colour; changing their length drew magenta. Reading such an item now gives it both roles, each following
+- **Wardrobe files saved before phase 3** had a stubble item with only the stubble color and a chinstrap with only
+  the hair color; changing their length drew magenta. Reading such an item now gives it both roles, each following
   the character (`@hair`, `@stubble`).
 - **Missing or unknown facial hair settings read three ways.** Now one: a setting an item does not have is its default
   (every part on, stubble length), as the editor's switches show it, on both figures and in Python; an old style the
@@ -1239,7 +1239,7 @@ low to medium, confidence medium (the order of the corners round a corner where 
   (`assets/*.vox`, `body42_*`, `head42_*`, `face42_open.json`); `tools/build_bodies.py`, `tools/verify_assets.py`,
   `tools/render_sheets.gd`; and the voxel tests (asset counts, faces on voxel heads, bulk rules, the mesher, body
   editing, the voxel generators). About 10,000 lines of code. The last commit with all of it is `fa40fa0`.
-- **Kept and moved out of the voxel code:** the request a character is made from (`CharacterRequest`, with the colours
+- **Kept and moved out of the voxel code:** the request a character is made from (`CharacterRequest`, with the colors
   it resolves: brow, `@hair`, `@stubble`); the axes (`FigureAxes`, the one conversion into Godot); the special shapes'
   settings (`SpecialItem`, every setting of every type, the hood's and drawn shapes' included); facial hair's settings
   (`FacialHairSettings`); edge style (on `GarmentItem`); the standard eye (`EyeSet.STANDARD_CELLS`, the 26 cells of the
@@ -1250,7 +1250,7 @@ low to medium, confidence medium (the order of the corners round a corner where 
   draw them in for now), and edge style. Nothing in a saved file is lost; a check saves and loads both and compares.
 - **Tests:** the Godot suite is now the coordinate lock (on a low-poly body), the wardrobe, the model (eye sets, file
   versions, the region table, special settings kept, the starter outfits: a dress is an outfit, the toga's top leaves
-  one shoulder bare, overalls are one colour), the low-poly figure against the Python, and the editor (three tabs,
+  one shoulder bare, overalls are one color), the low-poly figure against the Python, and the editor (three tabs,
   picking, the mouth, lids, cloth laid again on a pose change, one undo timeline, nothing unsaved lost, messages):
   337 checks. The Python check passes as before.
 - **Not changed, on purpose:** the project's name ("Voxel Character Maker", the window title) and the wardrobe file's
@@ -1299,10 +1299,10 @@ hood and on how drawn shapes are to be made (below).
   under the chin. Below the head's widest row the hood stops following the head and falls to a short cowl lying on
   the shoulders. Then every corner of the dressed figure under it (ears, hair, the tops of the arms, a ponytail) is
   checked against its faces and the hood pushed out where one comes through, the push spread over two rings of
-  neighbours so it bulges rather than steps. An inside shell 0.35 units in, in the lining colour when lined, and a
+  neighbors so it bulges rather than steps. An inside shell 0.35 units in, in the lining color when lined, and a
   strip round the opening and along the hem. The head rows follow the head, the cowl the chest.
 - **Lowered hood.** A cowl closed round the neck, and the empty hood lying as a pouch on the upper back over it, its
-  opening turned up (in the lining colour when lined).
+  opening turned up (in the lining color when lined).
 - **Settings.** The game's four, unchanged: raised; "Thickness" read as how loose the hood is (1.3, 1.9 or 2.5 units
   off the head; a cloth this low-poly has no thickness to show); opening (the edge 6.4 to 8.65 units from the middle,
   the arch's top 37.2 to 39); lined.
@@ -1350,12 +1350,12 @@ drawing, as best for the long term, and agreed the first set of five.
   to its outer end), because following the arm alone it turned under the armpit with the arm overhead. It still
   sinks into the shoulder there: the arm is one rigid piece at the shoulder.
 - **The hood** is the 4za first pass, in the game as it is (`core/lowpoly/lowpoly_hood.gd`); its "Thickness" setting
-  is now labelled "Looseness" (same name in the file, `depth`). The lowered hood was simplified first: the collar and
+  is now labeled "Looseness" (same name in the file, `depth`). The lowered hood was simplified first: the collar and
   the pouch are separate pieces, and the pouch is one layer (it lies on the back; nothing sees its inside).
 - **Old files.** A drawn shape under the chin becomes a long beard, one at the nape a ponytail, each at its default
   settings (`GarmentItem.from_json`); any other is kept in the file with its drawing, not drawn, and named in the
   figure's warnings. The starter ponytail and long beard are the new types. Adding a type to an item, or reading one,
-  gives the item the roles the type colours (hair, tie, horn, plate), in every colourway (`SpecialItem.roles_of`).
+  gives the item the roles the type colors (hair, tie, horn, plate), in every colorway (`SpecialItem.roles_of`).
 - **Editor.** The types are in the Add shape list with their settings; the old drawn shape is not offered. No new
   editor screen: the settings panel builds their controls from `SpecialItem.param_spec`, as for skirts and capes.
 - **Cross-check.** `lowpoly/expected.py` now dresses with every shape the game builds and has seven more figures:
@@ -1363,7 +1363,7 @@ drawing, as best for the long term, and agreed the first set of five.
   defaults; all 21 match the Python corner for corner. A case lists all its features now (hair, facial hair, a face
   accessory). New Godot checks: a raised hood covers the whole head but the face on three builds, nothing of it is in
   front of the eyes, the head part turns with the head and the cowl with the chest, lining only when lined, a lowered
-  hood stays under the jaw, a raised hood is made after a ponytail; each type is built in its roles' colours, follows
+  hood stays under the jaw, a raised hood is made after a ponytail; each type is built in its roles' colors, follows
   the right parts, is the same on both sides, and its settings reach it. 408 checks pass.
 - **A bug found on the way:** Godot's packed arrays are copied when taken out of a dictionary and changed, so the hood's
   push-out pass, which sorts the figure's corners into a grid of cells, found every cell empty and pushed nothing.
@@ -1395,8 +1395,8 @@ editor headless and times its common actions, counting the figures each one rebu
 medians of five runs, on this machine; drawing is not included). No action rebuilt a figure more than once, and an
 edit's bookkeeping (the undo snapshot) is under a millisecond. What was found, and done:
 
-- **A new lid state, mouth, eye set or brow colour dressed the whole figure again** to draw a new face: 124 ms in the
-  travelling outfit, about 200 ms in a raised hood. Building is now two steps (`LowpolyAssembler.dress`, then
+- **A new lid state, mouth, eye set or brow color dressed the whole figure again** to draw a new face: 124 ms in the
+  traveling outfit, about 200 ms in a raised hood. Building is now two steps (`LowpolyAssembler.dress`, then
   `face_on`), and each tab keeps its last dressed figure; when nothing but the face's choices changed, the face is
   drawn on a copy of it: 27 ms, 17 ms in a hood. The kept figure is known by what it was dressed from
   (`dress_key`): body, head, skin tone, what is worn, and each worn item and the palette as they are now, so a change
@@ -1427,28 +1427,28 @@ drawn on four bodies from four sides, and in five poses on two, and every featur
 
 **Fixed:**
 
-- **Renaming or removing a role a special shape colours with** left it with no colour: renaming the cloak's "cloth"
-  turned its hood grey and its cape magenta, and reloading did not mend it. The shapes read their roles by name
-  (`SpecialItem.roles_of` now lists them for every type), so the Colours panel refuses to rename or remove one while
+- **Renaming or removing a role a special shape colors with** left it with no color: renaming the cloak's "cloth"
+  turned its hood gray and its cape magenta, and reloading did not mend it. The shapes read their roles by name
+  (`SpecialItem.roles_of` now lists them for every type), so the Colors panel refuses to rename or remove one while
   the item has the shape, and says why.
-- **Adding a shape** now brings every role it reads, in every colourway: facial hair added to a new item had
+- **Adding a shape** now brings every role it reads, in every colorway: facial hair added to a new item had
   magenta stubble, and a cape added to the tunic a magenta hem. Before, a reload added some of these back on its own,
   so undo could land on a state that was never there.
-- **Removing a palette colour in use** made everything in it magenta, and its menus then showed the wrong name. It
-  is refused now, naming who uses it; a menu shows a missing colour as itself, marked as not in the palette.
-- **The figure warns** when an item names a colour the palette lacks, or a shape a role the item lacks (files made
+- **Removing a palette color in use** made everything in it magenta, and its menus then showed the wrong name. It
+  is refused now, naming who uses it; a menu shows a missing color as itself, marked as not in the palette.
+- **The figure warns** when an item names a color the palette lacks, or a shape a role the item lacks (files made
   outside the editor can still have either).
-- **A file from before eye sets** got the standard eye set but not its colours, so magenta eyes.
-- **Dragging the colour picker** made one undo step per value passed through (dozens per drag, of 200 kept); one
+- **A file from before eye sets** got the standard eye set but not its colors, so magenta eyes.
+- **Dragging the color picker** made one undo step per value passed through (dozens per drag, of 200 kept); one
   drag is one step now.
-- **Edits that change nothing** (adding a role or colourway the item has, renaming a role to a name it has, clearing
+- **Edits that change nothing** (adding a role or colorway the item has, renaming a role to a name it has, clearing
   regions that are not covered) no longer make an undo step.
-- **Panels did not see each other's edits**: a role added in the Colours panel was not in the item's role picker
+- **Panels did not see each other's edits**: a role added in the Colors panel was not in the item's role picker
   until the item was selected again, a renamed role stayed in it (and painting with it gave magenta), and shapes'
-  new roles were missing from the Colours panel. Every panel of a tab now refreshes after an edit in any of them,
+  new roles were missing from the Colors panel. Every panel of a tab now refreshes after an edit in any of them,
   and another tab's panels when it is next shown. The role picker keeps its choice, and selected regions stay
   selected.
-- **The Colours panel edited the first colourway**, whatever was chosen for the item: the preview showed "rust"
+- **The Colors panel edited the first colorway**, whatever was chosen for the item: the preview showed "rust"
   while the panel changed "default". It now edits the chosen one, and choosing one in it chooses it for the item.
 - **The camera kept panning (or turning) with no button held** when Shift was let go before the mouse button.
 - **A name typed but not confirmed** (no Enter, no click elsewhere) was lost on save, open, new or quit; those now
@@ -1460,9 +1460,9 @@ drawn on four bodies from four sides, and in five poses on two, and every featur
 
 **Left as they are (low risk, noted):** a hand-edited file with wrong types stops loading with a script error
 rather than a message; a version 1 file keeps hair in its outfits; a clothing item and a feature with the same id
-in one file overwrite each other; roles added for a shape start in fixed colour names (rust, slate...), which a
+in one file overwrite each other; roles added for a shape start in fixed color names (rust, slate...), which a
 wardrobe without them shows magenta, with a warning; an undo back to the saved state still marks the file unsaved;
-dragging a palette colour dresses the figure again at every step (smooth enough, not instant).
+dragging a palette color dresses the figure again at every step (smooth enough, not instant).
 
 **Design problems.** Fixed on the owner's go-ahead:
 
@@ -1471,7 +1471,7 @@ dragging a palette colour dresses the figure again at every step (smooth enough,
   skirts have. A top that covers the waist (the tunic's trim, the bodice's) stands over it; the suspenders now end
   on it.
 - **The trousers' knee and ankle were their "trim" role, in ink**: dark bands that read as garters or boot tops.
-  The trim now takes the cloth's own colour (slate) in the default colourway; the role stays, so a colourway can
+  The trim now takes the cloth's own color (slate) in the default colorway; the role stays, so a colorway can
   still set them apart.
 
 Left for the owner to judge:
@@ -1504,23 +1504,23 @@ Left for the owner to judge:
 ## 4zg. Saved characters (owner's go-ahead)
 
 - **What.** A character is now something the wardrobe file keeps (`characters`, file version 3; version 2 files
-  still open, with none): body, head, skin tone, eye set and colourway, brows, resting eyelids and mouth, hair,
-  facial hair and face accessory with their colourways, and the clothes worn (`CharacterDef`). It makes the request
+  still open, with none): body, head, skin tone, eye set and colorway, brows, resting eyelids and mouth, hair,
+  facial hair and face accessory with their colorways, and the clothes worn (`CharacterDef`). It makes the request
   the assembler builds from; the Preview tab builds its figure through it too, so a saved character is exactly what
   was shown.
 - **Editor.** The Preview tab's Saved characters list: pick one to see it (not an edit), Save as new, Update, Rename,
   Delete (edits, undoable). The summary says "as saved", "changed since saved" or "not saved". The face accessory got
-  a colourway choice, as hair and facial hair have.
+  a colorway choice, as hair and facial hair have.
 - **Game.** `GameCharacter` builds a saved character by its id; expression changes re-face without re-dressing;
   poses; other clothes for that node only. The library and wardrobes are read once and shared. The demo scene shows
   every saved character in a row.
-- **Kept whole.** Deleting an item takes it off every character; a missing colourway or eye set falls back to the
+- **Kept whole.** Deleting an item takes it off every character; a missing colorway or eye set falls back to the
   first, so a character always builds. Characters are compared as they resolve against the wardrobe, so a blank
-  colourway and the one it stands for count as the same.
-- **Found on the way:** the Preview's colour menus picked the alphabetically first colourway when none was set
+  colorway and the one it stands for count as the same.
+- **Found on the way:** the Preview's color menus picked the alphabetically first colorway when none was set
   ("auburn"), while the figure would be drawn in the item's first ("default"); they now agree.
 - **Starter characters** (examples, `Wardrobe._add_starter_characters`): Elder (short, robe, long beard), Farmer
-  (heavy, overalls, short crop and full beard), Traveller (cape and hood, ponytail), Villager (slim, dress).
+  (heavy, overalls, short crop and full beard), Traveler (cape and hood, ponytail), Villager (slim, dress).
 - **Not in a character (on purpose):** the pose, the camera, the shading.
 
 ## 4zh. Hanging cloth follows bones (owner's choice, "option B")
@@ -1591,7 +1591,7 @@ Left for the owner to judge:
   a grip (place and turn) and an optional second grip.
 - **Choices made as routine engineering:**
   - A part fills its size exactly whatever its sides: the ring is scaled to its own box. On the round reading (corners
-    on an ellipse) a square post of width 2 came out 1.4 wide, and a triangle was off-centre.
+    on an ellipse) a square post of width 2 came out 1.4 wide, and a triangle was off-center.
   - Drawings are on a 16 by 16 grid, in whole steps, stretched to the part's size: easy to draw, easy to describe
     in words, and exact in both languages.
   - Outline caps are cut into triangles by our own ear clipping, the same in GDScript and Python, rather than Godot's
@@ -1617,7 +1617,7 @@ Left for the owner to judge:
   forearm in a pose; saved characters and the game node.
 - **The Items tab** (`editor/workspaces/items_workspace.gd`, `PartsPanel`, `GripPanel`, `ShapeGrid`): the item list
   (New makes one box in two roles, main and detail), the parts and the chosen part's fields, a drawing grid, the grip,
-  and the colours. Numbers step by a quarter unit and turns by 15 degrees with the arrows; anything can be typed.
+  and the colors. Numbers step by a quarter unit and turns by 15 degrees with the arrows; anything can be typed.
   A run of changes to one number is one undo step. The view shows the item standing on a grid of one-unit squares,
   the chosen part's edges in white drawn over everything (so a part inside another still shows), and the grip as two
   solid arrows, "ahead" in sky blue and "up" in orange (not red against green); a double-click on a part chooses it.
@@ -1654,10 +1654,10 @@ Left for the owner to judge:
   - Snap a quarter unit and 15 degrees. A read-out by the pointer says what a drag is doing ("x 3.25  z 4",
     "width 7.25", "turned 30 degrees"). One drag, one undo step; Escape gives it up. Delete removes the chosen part,
     the arrow keys nudge it. (Copying, a finer snap and a hand switch as first built: see 4zl.)
-  - The item no longer re-centres itself as it changes: its own middle stays over the grid's middle lines and only
-    the grid moves, under its lowest point, once a drag is over. A part re-centring under the pointer mid-drag would
+  - The item no longer re-centers itself as it changes: its own middle stays over the grid's middle lines and only
+    the grid moves, under its lowest point, once a drag is over. A part re-centering under the pointer mid-drag would
     have been unusable.
-- **Colour:** white squares with a dark letter, an orange ring, sky-blue guide lines, yellow for what the pointer is
+- **Color:** white squares with a dark letter, an orange ring, sky-blue guide lines, yellow for what the pointer is
   on. No red against green anywhere; each kind of handle is also its own shape.
 - **Known edges:**
   - The ring and the squares are grabbed before the part under them, so a click on another part right where the
@@ -1678,10 +1678,10 @@ Left for the owner to judge:
 - **Copy, cut, paste:** Ctrl+C, Ctrl+X, Ctrl+V, through the editor's own key handling (a text box that has the
   keyboard still gets them first), and three buttons in the panel (Copy part, Paste part, Delete part). A pasted
   part goes where the original was, or 1 unit beside whatever is already exactly there, so that it is seen; it can be
-  pasted into another item, in a colour role that item has. Ctrl+D is gone. It had been taken from a CAD tool's
+  pasted into another item, in a color role that item has. Ctrl+D is gone. It had been taken from a CAD tool's
   "duplicate"; the wrong instinct, and now a rule in `CLAUDE.md`.
 - **Taken out, as not worth their controls:**
-  - the finer snap with Ctrl held (a twentieth of a unit, 1 degree): a quarter unit is about a centimetre already;
+  - the finer snap with Ctrl held (a twentieth of a unit, 1 degree): a quarter unit is about a centimeter already;
     the number boxes still take any value;
   - the "Two-handed" switch and second grip's place, which did nothing yet (a second grip in a file is still read
     and kept);
@@ -1691,7 +1691,7 @@ Left for the owner to judge:
 - **Kept:** the seven kinds of part, sides, mirror, the drawing grid, the grip's ring, the arrow-key nudge, and the
   number boxes (the owner called those useful for fine tuning).
 - **Rule recorded** (`CLAUDE.md`): keep tools small; one way to do each thing; no control that does nothing yet.
-- **Asked for next, and added:** a way to centre a part on each axis ("Centre it on: x  y  z" above the view; the
+- **Asked for next, and added:** a way to center a part on each axis ("Center it on: x  y  z" above the view; the
   place on that axis becomes 0, the item's middle). The arrow-key nudge was already there but had been cut from the
   hint line with everything else, so the owner had to ask whether it existed: it is back on the keys line.
 
@@ -1712,7 +1712,7 @@ report. Two kinds of evidence:
 **Where it already does what the others do:** click to choose, drag to move, handles to size, a ring to turn; a
 read-out by the pointer (TinkerCAD shows sizes as you drag); arrow keys to nudge; Ctrl+C / V / X, Delete, Ctrl+Z; one
 undo step a drag; fixed views on number keys; a fit button. Two things it does better for this owner: no handle is told
-apart by red against green (Blender, Godot and Blockbench colour their axes red, green and blue), and one ring that
+apart by red against green (Blender, Godot and Blockbench color their axes red, green and blue), and one ring that
 turns the way you are looking instead of three.
 
 **Found, in order of weight:**
@@ -1732,7 +1732,7 @@ turns the way you are looking instead of three.
 4. **The drawing grid is out of sight.** For a drawn part it sits 1127 px down a panel that shows 907 px: it is
    reached by scrolling past everything else, away from the view. And the outline's points cannot be dragged on the
    part itself, which is the rule the rest of the tab now follows.
-5. **A new item is dark on dark.** Its two colours are slate and ink; the view's background is near black. In the
+5. **A new item is dark on dark.** Its two colors are slate and ink; the view's background is near black. In the
    front view of the finished sword the pommel can hardly be seen.
 6. **Nothing shows what a click will choose.** Over a part only the cursor changes. Most editors outline what is
    under the pointer; here it would also settle the one awkward case, a ring or square lying over another part.
@@ -1751,7 +1751,7 @@ rings, cutting holes (TinkerCAD's hole shapes), editing single corners, typing n
 
 **Recommended, in this order** (difficulty; confidence that it helps): fix 1 by moving in steps from where the part
 is (low; high) - Shift keeps the shape when a square is pulled, about the part's middle (low; high) - lighter
-starting colours (trivial; high) - outline what the pointer is on (low; high) - flat straight-on views (low to
+starting colors (trivial; high) - outline what the pointer is on (low; high) - flat straight-on views (low to
 medium; medium to high) - the drawing grid at the top of the panel when a drawn part is chosen (low; high), and
 later its points dragged in the view (medium; medium) - Shift+click to move several parts (medium; medium: wait
 until it is missed). Not recommended now: anything under 8 or 9 until the owner has used it on their own machine.
@@ -1770,16 +1770,16 @@ until it is missed). Not recommended now: anything under 8 or 9 until the owner 
    and a figure always is. In a flat view the camera's distance only sets how much is in view, so it stands well
    back and zooming cannot put it inside the item. Label3D's own "fixed size" came out tiny in a flat view; every
    word in the view is now sized by hand from what a pixel covers where it stands, the same in both.
-4. **The drawing grid has a sub-tab of its own** (Item, Drawing, Grip, Colours; `DrawingPanel`): 259 px down the
+4. **The drawing grid has a sub-tab of its own** (Item, Drawing, Grip, Colors; `DrawingPanel`): 259 px down the
    panel, where it had been 1127 px down a panel showing 907. Adding a drawn part goes there. It was not put at the
    top of the Item sub-tab, because everything below would have jumped down whenever a drawn part was chosen.
 5. **A new item starts in bone and rust**, not slate and ink (or, in a wardrobe that has dropped those names, the
-   first colour its palette has).
-6. **The part under the pointer is outlined** in yellow before it is clicked (the colour already used for the
+   first color its palette has).
+6. **The part under the pointer is outlined** in yellow before it is clicked (the color already used for the
    square or ring the pointer is on); a part already chosen keeps its white edges.
 7. **Shift+click chooses more parts.** The one clicked last takes the squares and the ring; the others stay chosen
    (white edges, "[also chosen]" in the list). A drag on any of them moves them all by the same steps; the arrow
-   keys, Delete, Ctrl+C / X / V work on all of them (pasted parts keep their arrangement); sizing, turning, centring
+   keys, Delete, Ctrl+C / X / V work on all of them (pasted parts keep their arrangement); sizing, turning, centering
    and the number boxes stay with the one that has the squares. Shift+click on a chosen part lets it go; a plain
    click on one of several, with no drag, leaves that one alone chosen. Shift and a drag on empty space still slides
    the view.
@@ -1790,7 +1790,7 @@ the pommel (Shift) and the two changes of view it no longer needs.
 **Checked:** 640 tests (17 more than before, for these: steps and the grid, Shift on a cube and on a 1 x 1 x 4 cylinder and its
 lower limit, the outline's edge count, flat and perspective by view and after turning by hand, a figure's view left
 in perspective, two parts chosen, moved, nudged, copied, deleted, let go; the Drawing sub-tab on adding a drawn part;
-the starting colours); the whole by-hand suite now runs in the flat front view, with the several-parts checks in the
+the starting colors); the whole by-hand suite now runs in the flat front view, with the several-parts checks in the
 3/4 view in perspective. Looked at under xvfb in the front, 3/4 and top views.
 
 **Not done, from 4zm's list:** turning the view when there is no empty space or middle button, and trackpad
@@ -1800,7 +1800,7 @@ gestures (8); the small things under 9. Both wait for the owner's own machine.
 
 - **The eye grid is gone.** The Face & Hair tab's Eyes sub-tab still had the voxel-era editor: the open eye painted
   cell by cell on a 5 by 6 grid (white, pupil, lid line), with a "both eyes" switch. Removed (`EyeBoxGrid` deleted,
-  the panel's Draw section with it); the sub-tab keeps eye sets (name, new, duplicate, delete) and their colours.
+  the panel's Draw section with it); the sub-tab keeps eye sets (name, new, duplicate, delete) and their colors.
   With nothing being drawn, the tab no longer holds the eyes wide open: the face is shown with its eyelids at rest.
   **Still there underneath:** an `EyeSet` keeps the cells of the old drawing, and `LowpolyFace.shape_of` still takes
   the oval's size and the pupil's place from them (`lowpoly/faces.py` the same). Nothing can edit them now, so every
@@ -1825,8 +1825,8 @@ revised one.
 
 **What is built.**
 
-- **Five layers**, innermost first: Underclothes, Clothes, Outerwear, Armour, Over everything
-  (`GarmentItem.LAYERS`: under, clothes, outer, armour, over). The fifth was added to the owner's four because a belt
+- **Five layers**, innermost first: Underclothes, Clothes, Outerwear, Armor, Over everything
+  (`GarmentItem.LAYERS`: under, clothes, outer, armor, over). The fifth was added to the owner's four because a belt
   or a baldric must show over a breastplate and has nowhere else to go.
 - **Rule 6 now starts with the layer.** On each polygon the worn item in the highest layer shows. Within one layer
   nothing changed: the larger bulk, then the higher draw order, then the one worn first. Everything not covered by
@@ -1834,7 +1834,7 @@ revised one.
 - **The surface stands at the thickest thing worn there, whoever shows.** Before, the item that showed also gave the
   thickness, which was the same thing because the thickest always showed. With layers a thin vest can show over a
   thick jumper, and then it has to stand at the jumper's thickness or the jumper would have to vanish inside it.
-- **Underclothes are always skin-tight**: their bulk counts as 0 whatever the file says, and the editor greys the
+- **Underclothes are always skin-tight**: their bulk counts as 0 whatever the file says, and the editor grays the
   bulk box out for them. Skin-tight Clothes (tights, gloves) still show over underclothes, being the higher layer:
   this is the case the owner called out.
 - **Hair and facial hair are under every layer** (rank -1) but still give their bulk to the surface, so a hat over
@@ -1866,7 +1866,7 @@ editor does not offer it: one menu for "what goes over what" instead of a menu a
 
 **Left out, on purpose** (the owner agreed):
 
-- **No centre-front strip.** The region map splits the torso front from back and left from right, not the middle
+- **No center-front strip.** The region map splits the torso front from back and left from right, not the middle
   from the sides. An open jacket or a V-neck showing the layer underneath down the middle cannot be made from
   regions; it would need the map (and all eight bodies' polygons) cut again. The larger job of the three.
 - **No slots.** Nothing stops two tops in the same layer; the old rules decide between them, as they always did.
@@ -1878,7 +1878,7 @@ editor does not offer it: one menu for "what goes over what" instead of a menu a
 The owner asked for "an overall look re-check of usability and intuitiveness from a user perspective". Done by
 starting the editor as the app does, at its own window size (1600 by 900) with no remembered file, going through
 every tab and sub-tab (a picture of each page, a list of what is on it), and doing three everyday jobs with real
-mouse events: a new garment covered by clicking the figure, a palette colour changed, an outfit worn and a
+mouse events: a new garment covered by clicking the figure, a palette color changed, an outfit worn and a
 character saved. What follows was seen or measured, not supposed. **Nothing is changed yet**: the owner chooses.
 
 **Traps (things that do not do what they say).**
@@ -1905,11 +1905,11 @@ character saved. What follows was seen or measured, not supposed. **Nothing is c
 
 - A garment's regions are made the way the Items tab was before the owner turned it down: choose rows in a list,
   set Role and Bulk, press "Apply to selected". The figure is not painted on.
-- The palette lists names and hex codes and no colour (deliberately, once: "a list of squares would be unusable"
-  for a colour-blind owner). A swatch beside the name loses nothing and shows the colour.
+- The palette lists names and hex codes and no color (deliberately, once: "a list of squares would be unusable"
+  for a color-blind owner). A swatch beside the name loses nothing and shows the color.
 
 **Too much on a page, and the wrong things first** (pages in screens of scrolling at 1600 by 900, controls, words
-of grey explanation):
+of gray explanation):
 
 | Page | Screens | Controls | Words of notes |
 |---|---|---|---|
@@ -1917,7 +1917,7 @@ of grey explanation):
 | Clothes, Item | 3.1 | 35 | 309 |
 | Preview | 3.2 | 57 | 186 |
 | Face & Hair, Facial hair | 1.9 | 21 | 126 |
-| Clothes, Colours | 1.8 | 22 | 100 |
+| Clothes, Colors | 1.8 | 22 | 100 |
 | Items, any | 0.2 to 1.3 | 1 to 13 | 20 to 72 |
 
 - Face & Hair shows the whole garment editor for things with two to five settings. A beard's four switches and its
@@ -1929,20 +1929,20 @@ of grey explanation):
   bottom of the panel when the tab opens.
 - Notes describe the program's insides or what is unfinished: "Not shown yet: edge style (its setting is kept)",
   "(GameCharacter)", "Which mouth goes with which eyelids is not decided".
-- Controls that do nothing: Edge style (it says so); Mirror on a beard; Roles and Colourways lists standing empty
-  when "(none)" is chosen; four empty, disabled "Colour" menus on Preview.
+- Controls that do nothing: Edge style (it says so); Mirror on a beard; Roles and Colorways lists standing empty
+  when "(none)" is chosen; four empty, disabled "Color" menus on Preview.
 
 **Not carried across, or named two ways.**
 
 - Body and head are shared by the tabs now. Hair, facial hair, eyes, what is worn, the pose and the shading are
   not: there are three separate hair choices (Face & Hair's list, Clothes' Hair menu, Preview's Style) and two
   separate lists of what is worn (Clothes' "Worn" ticks, Preview's ticks).
-- The tab is "Preview", its heading "The whole character", the owner's word for it "dress up". "Colourway" on
-  Clothes is "Colour" on Preview. The Clothes list reads "Clothes:  Robe skirt  -  bottom   [skirt]" and is in
+- The tab is "Preview", its heading "The whole character", the owner's word for it "dress up". "Colorway" on
+  Clothes is "Color" on Preview. The Clothes list reads "Clothes:  Robe skirt  -  bottom   [skirt]" and is in
   draw order, which nobody can see; lists tag every beard "[facial hair]".
 - The window and message boxes still say "Voxel Character Maker".
 - The File menu does not show its keys (Ctrl+S and the rest work). Only the Items tab says how to turn the view.
-- Delete, Ctrl+C and Ctrl+V work on an item's parts and on nothing else (clothes, colours, outfits).
+- Delete, Ctrl+C and Ctrl+V work on an item's parts and on nothing else (clothes, colors, outfits).
 
 **Good as it is:** the Items tab (4zn); files and the unsaved-changes prompt; the Edit menu naming what Ctrl+Z will
 undo; "(none - bald)" as a choice; back and next on bodies; the layer headings on Preview.
@@ -1953,7 +1953,7 @@ undo; "(none - bald)" as a choice; back and next on bodies; the layer headings o
    wheel scrolls the panel; the status line uses the bar; the Outfit menu keeps its choice; messages by the button;
    swatches; the dead controls and the insides-notes out; names made one; keys in the File menu. Low difficulty,
    high confidence.
-2. *Paint a garment on the figure*: choose a colour part and a thickness once, click a region to cover it, click
+2. *Paint a garment on the figure*: choose a color part and a thickness once, click a region to cover it, click
    again to bare it; the region under the pointer is outlined and named. The list stays as a readout. Medium
    difficulty; confidence about 80% (the outline on a posed, bending figure is the part not done before).
 3. *Each page starts with its job*: the view settings in one bar shared by the tabs; Clothes split into Item,
@@ -1973,8 +1973,8 @@ file), every page walked, the same three jobs done with real mouse events.
 | Page | Before | After |
 |---|---|---|
 | Face & Hair, Facial hair | 1.9 (a beard's settings 1100 px down) | 1.0: the page is its 5 settings |
-| Face & Hair, Hair | 3.5 | 2.6, in the order used: shape, where it covers, colours, palette |
-| Clothes | Item 3.1, Colours 1.8, Outfits 0.9 | Item 1.0, Regions 2.0, Shapes 1.0, Colours 1.8, Outfits 1.0 |
+| Face & Hair, Hair | 3.5 | 2.6, in the order used: shape, where it covers, colors, palette |
+| Clothes | Item 3.1, Colors 1.8, Outfits 0.9 | Item 1.0, Regions 2.0, Shapes 1.0, Colors 1.8, Outfits 1.0 |
 | Character (was Preview) | 3.2, the Outfit menu 807 px below the fold | four pages of 1.0; the Outfit menu is the first thing on Clothes |
 
 A new garment covering three parts of the front: **5 clicks and no scrolling** (New, the Regions page, three
@@ -1994,13 +1994,13 @@ view), then one to two screens of scrolling to an Apply button, for each region.
   pointer for 4.5 seconds (`CharacterEditor.set_status_hint`): 26 px from the button pressed, measured; before, it
   was only in the far corner of the window.
 - The Outfit menu on the Character tab says which saved outfit is on, or "(none of them: your own mix)".
-- Colours are squares beside their names: the palette is a grid of them, and every colour menu has them. The hex
+- Colors are squares beside their names: the palette is a grid of them, and every color menu has them. The hex
   codes are gone from lists (the picker has the code).
 - Gone: the Edge style menu (it did nothing; the setting stays in the file), Mirror on a beard, the Roles and
-  Colourways lists standing empty with "(none)" chosen, a Colourway menu with one colourway in it, and the notes
+  Colorways lists standing empty with "(none)" chosen, a Colorway menu with one colorway in it, and the notes
   about the program's insides ("Not shown yet: edge style", "GameCharacter", "which mouth goes with which eyelids
   is not decided").
-- One name each: Colour role, Thickness (the file still says bulk), Colourway, and the tab **Character** (it was
+- One name each: Color role, Thickness (the file still says bulk), Colorway, and the tab **Character** (it was
   Preview; an older state file's "Preview" still opens it). The window and its message boxes say "Character
   Maker" (the project's own name in `project.godot` is unchanged, so remembered files are not lost). **These names
   are mine, and are one line each to change if the owner prefers others.**
@@ -2010,7 +2010,7 @@ view), then one to two screens of scrolling to an Apply button, for each region.
 
 **Part 2, painting a garment on the figure** (`RegionsPanel`, `LowpolyRig.highlight`).
 
-- On the Regions page: a colour role and a thickness are chosen once. The part under the pointer is lit (a
+- On the Regions page: a color role and a thickness are chosen once. The part under the pointer is lit (a
   see-through yellow wash and a line round it, both sides while "Both sides alike" is on) and named, with what a
   click will do. A click covers it; a click on a part that has exactly that already bares it; on a part covered
   another way it makes it that. One click, one undo step. The list under it is the same thing in words: a click on
@@ -2028,17 +2028,17 @@ view), then one to two screens of scrolling to an Apply button, for each region.
   Pose and shading are the editor's own now, like the body and head: chosen on one tab, they are the same on all.
   The view lost about 35 px of height to the bar (70 where it wraps to two rows, on Clothes); each page gained 400.
 - `GarmentPanel` is gone. In its place: `ItemListPanel` (the list), `ItemDetailsPanel` (name, category, layer,
-  colourway, worn), `RegionsPanel` (paint), `ShapesPanel` (special shapes; a page offers the kinds that belong on
+  colorway, worn), `RegionsPanel` (paint), `ShapesPanel` (special shapes; a page offers the kinds that belong on
   it, and "only" one kind for facial hair). A new facial hair starts with its four parts and length, as the
   starter ones have.
-- A shape's setting says what it does in its tooltip, not in a line of grey under it.
+- A shape's setting says what it does in its tooltip, not in a line of gray under it.
 
 **Not done, on purpose.**
 
 - Part 4 (one character for the whole editor): the owner wanted to talk about it first. Built since: 4zs.
 - The Items tab's own notes and layout: gone through with the owner already (4zn). Only its list moved above the
   scrolling part, and its body and pose menus into the bar.
-- Delete, Ctrl+C and Ctrl+V on clothes, colours and outfits: listed in 4zq, not in the parts chosen.
+- Delete, Ctrl+C and Ctrl+V on clothes, colors and outfits: listed in 4zq, not in the parts chosen.
 - The Hair page is still 2.6 screens: the palette is at its end (it is on four pages in all). One palette, in one
   place, would shorten it; where that place should be is a question for the owner.
 
@@ -2054,7 +2054,7 @@ Character tab kept at once.
 **What is built.**
 
 - **The selector** is in the top row beside File and Edit (`CharacterEditor._who_pick`, `character_id`,
-  `select_character`). It lists the wardrobe's characters by name, and is greyed out (its name with it) on the
+  `select_character`). It lists the wardrobe's characters by name, and is grayed out (its name with it) on the
   Items tab while an item is shown on its own; with the item in a hand it is live. Which character was current is
   remembered with the last file.
 - **Every view shows the current character** (`CharacterEditor.character_request`), with the part being made on it:
@@ -2088,7 +2088,7 @@ Character tab kept at once.
 - With no character in the wardrobe the selector says "(none yet)", the tabs show a plain figure, and the Character
   tab offers New.
 - 731 tests pass. Looked at on screen, started as the app starts: each tab with the selector, the Items tab with it
-  greyed out, the Who and Clothes pages.
+  grayed out, the Who and Clothes pages.
 
 ## 4zt. Palettes: what exists, the owner's wishes, and a first comparison of 64-color palettes (nothing built yet)
 
@@ -2099,13 +2099,13 @@ them, any number of colors in each; combinations restricted to those; and "a sen
 to what a 16-bit console would provide". The name is to be **Palette** ("this follows how old gaming systems did
 color swaps").
 
-**What exists already** is that system under other names: an item's "colourways" are its palettes, its "colour
+**What exists already** is that system under other names: an item's "colorways" are its palettes, its "color
 roles" the colors in each, and a character wears an item in one of them and no other mix. Missing: the name, a
 view that looks like a palette (proposed: a table, one row per palette, one square per color), and a limit on the
 wardrobe's color list (proposed: 64).
 
-**Spelling.** The owner asked why "colourway" and not "colorway". The first spec in the repository already had
-it, and that came from Claude, not from the owner. To be converted to American spelling with this work: the text
+**Spelling.** The owner asked why the British "colourway" and not "colorway". The first spec in the repository
+already had it, and that came from Claude, not from the owner. To be converted to American spelling with this work: the text
 seen, the docs, the code's names, and the file's keys (old files must still open).
 
 **A first comparison of seven hand-made 64-color palettes** from Lospec (lospec.com was allowed in the
@@ -2170,16 +2170,16 @@ Carried from `SPEC.md` section 13, plus what building raised:
 3. **Cloth panels: rules or physics?** In the voxel system: rule-driven, with
    the front panel following the more forward thigh at 80 per cent of its
    swing (`Poses.PANEL_FOLLOW`). For low-poly a third way is built and
-   waiting for the owner's judgement: cloth laid afresh for every pose (4j).
-4. **Re-voxelised animation.** Not implemented; it is a rendering choice that
+   waiting for the owner's judgment: cloth laid afresh for every pose (4j).
+4. **Re-voxelized animation.** Not implemented; it is a rendering choice that
    does not change the data, exactly as the spec says.
-5. **Eye colour** now lives in eye-set colourways (4b). Which colourway a
-   given character uses -- and its skin tone, lid state and brow colour -- is
+5. **Eye color** now lives in eye-set colorways (4b). Which colorway a
+   given character uses -- and its skin tone, lid state and brow color -- is
    the game's to remember, not the editor's.
 6. **Baked lighting: keep it?** The owner is not sure they want baked shades
    at all. Compared as stills: as now; without the edge highlight; no baked
-   shades (true colours, form still reads in 3D from the per-face dimming,
-   but a front-on sprite is flat colour blocks); and nothing baked with a
+   shades (true colors, form still reads in 3D from the per-face dimming,
+   but a front-on sprite is flat color blocks); and nothing baked with a
    real engine light (form and shadows, shadow-map glitches at voxel size).
    Left open on purpose. Recommendation recorded, not decided: make it a
    setting on the assembler, since the game assembles characters anyway.
@@ -2189,7 +2189,7 @@ Carried from `SPEC.md` section 13, plus what building raised:
    four shape settings (4zc).
 8. **Deferred design picks (4ze), left for later by the owner (2026-11):**
    the lowered hood's collar (now a wide flat collar; mock-ups: snug roll,
-   V front, open throat) and the cloak's colours (its near-black cape
+   V front, open throat) and the cloak's colors (its near-black cape
    vanishes on a dark backdrop, leaving its lighter hem as a floating line;
-   mock-ups: hem in the cape's colour, or a blue cloak colourway). Neither
+   mock-ups: hem in the cape's color, or a blue cloak colorway). Neither
    is built; the mock-ups were scratch renders.

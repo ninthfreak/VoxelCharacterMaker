@@ -46,7 +46,7 @@ func reset(data: Dictionary, label: String = "Opened") -> void:
 
 
 ## Record the state after an edit. With `merge`, an edit that continues the last one (the same label, nothing undone
-## since) replaces it rather than adding a step: a colour dragged through fifty values is one undo. Returns whether
+## since) replaces it rather than adding a step: a color dragged through fifty values is one undo. Returns whether
 ## it did.
 func commit(label: String, data: Dictionary, merge: bool = false) -> bool:
 	if merge and _at >= 1 and _at == _entries.size() - 1 and (_entries[_at] as Entry).label == label:

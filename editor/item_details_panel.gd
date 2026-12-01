@@ -2,7 +2,7 @@
 class_name ItemDetailsPanel
 extends EditorPanel
 
-## What the chosen item is: its name and, for clothing, its category and its layer; and which of its colourways is
+## What the chosen item is: its name and, for clothing, its category and its layer; and which of its colorways is
 ## being looked at (when it has more than one). Whether a character wears it is the Character tab's business.
 ##
 ## A clothing item's Layer says where it is worn among the others (GarmentItem.LAYERS): where two worn things cover
@@ -14,7 +14,7 @@ var _details: VBoxContainer = null
 var _name: LineEdit = null
 var _category: OptionButton = null
 var _layer: OptionButton = null
-var _colourway: OptionButton = null
+var _colorway: OptionButton = null
 
 
 func _build() -> void:
@@ -22,11 +22,11 @@ func _build() -> void:
 	_details = VBoxContainer.new()
 	_details.add_theme_constant_override("separation", 6)
 	add_child(_details)
-	_name = labelled(_details, "Name", LineEdit.new()) as LineEdit
+	_name = labeled(_details, "Name", LineEdit.new()) as LineEdit
 	_name.text_submitted.connect(func(text: String) -> void: _apply_name(text))
 	_name.focus_exited.connect(func() -> void: _apply_name(_name.text))
 
-	_category = labelled(_details, "Category", OptionButton.new()) as OptionButton
+	_category = labeled(_details, "Category", OptionButton.new()) as OptionButton
 	_category.item_selected.connect(func(_i: int) -> void:
 		if is_guarded():
 			return
@@ -42,9 +42,9 @@ func _build() -> void:
 		commit("Set category of %s" % it.name)
 		refresh())
 
-	_layer = labelled(_details, "Layer", OptionButton.new()) as OptionButton
+	_layer = labeled(_details, "Layer", OptionButton.new()) as OptionButton
 	_layer.tooltip_text = "Where two worn things cover the same part of the body, the one in the higher layer shows: " \
-		+ "underclothes, clothes, outerwear, armour, then what goes over everything. Lower layers show wherever " \
+		+ "underclothes, clothes, outerwear, armor, then what goes over everything. Lower layers show wherever " \
 		+ "the higher one does not cover. In one layer, the thicker item shows."
 	_layer.item_selected.connect(func(_i: int) -> void:
 		if is_guarded():
@@ -56,12 +56,12 @@ func _build() -> void:
 		commit("Set layer of %s" % it.name)
 		refresh())
 
-	_colourway = labelled(_details, "Colourway", OptionButton.new()) as OptionButton
-	_colourway.tooltip_text = "Which of its sets of colours is shown and edited"
-	_colourway.item_selected.connect(func(_i: int) -> void:
+	_colorway = labeled(_details, "Colorway", OptionButton.new()) as OptionButton
+	_colorway.tooltip_text = "Which of its sets of colors is shown and edited"
+	_colorway.item_selected.connect(func(_i: int) -> void:
 		if is_guarded():
 			return
-		selection.set_colourway(option_value(_colourway)))
+		selection.set_colorway(option_value(_colorway)))
 
 
 func refresh() -> void:
@@ -81,8 +81,8 @@ func refresh() -> void:
 		for name in GarmentItem.LAYERS:
 			layer_labels.append(GarmentItem.layer_label(name))
 		fill_options(_layer, GarmentItem.LAYERS, it.layer, layer_labels)
-		fill_options(_colourway, it.colourway_names(), selection.colourway)
-		_colourway.get_parent().visible = it.colourways.size() > 1         # with one there is nothing to choose
+		fill_options(_colorway, it.colorway_names(), selection.colorway)
+		_colorway.get_parent().visible = it.colorways.size() > 1         # with one there is nothing to choose
 	end_guard()
 
 

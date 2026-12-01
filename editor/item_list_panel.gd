@@ -3,7 +3,7 @@ class_name ItemListPanel
 extends EditorPanel
 
 ## The items of one wardrobe section -- clothing, a feature slot, or held items -- as a list to choose from, with New,
-## Duplicate and Delete. What the chosen item IS (name, category, layer, colourway) is ItemDetailsPanel.
+## Duplicate and Delete. What the chosen item IS (name, category, layer, colorway) is ItemDetailsPanel.
 ##
 ## Clothing is listed under its layers, the outermost first, as on the Character tab: what is higher in the list
 ## shows over what is lower. In a layer it is by kind (a belt, a top, boots, a bottom) and then by name. A feature
@@ -61,7 +61,7 @@ func refresh() -> void:
 			_ids.append(HEADING)
 			var at := _list.add_item(GarmentItem.layer_label(layer), null, false)
 			_list.set_item_disabled(at, true)
-			_list.set_item_custom_fg_color(at, Workspace.GREY)
+			_list.set_item_custom_fg_color(at, Workspace.GRAY)
 		_ids.append(String(id))
 		var text := it.name
 		if is_clothes:
@@ -96,23 +96,23 @@ func _on_new() -> void:
 		it = GarmentItem.create(id, label, "top")
 	elif selection.slot == GarmentItem.HELD:
 		it = GarmentItem.create_held(id, label)
-		# its starting colours, or (a wardrobe that has dropped them) whatever the palette has
+		# its starting colors, or (a wardrobe that has dropped them) whatever the palette has
 		var names := w.palette_names()
-		var way: Dictionary = it.colourways[GarmentItem.DEFAULT_COLOURWAY]
+		var way: Dictionary = it.colorways[GarmentItem.DEFAULT_COLORWAY]
 		for role in way.keys():
 			if not w.palette.has(String(way[role])) and not names.is_empty():
 				way[role] = names[0]
 	elif selection.slot == "facial_hair":
-		# facial hair is its four parts and a length, in the character's own colours: a new one has them, as the
+		# facial hair is its four parts and a length, in the character's own colors: a new one has them, as the
 		# starter ones do (all four parts, medium)
 		it = GarmentItem.create_feature(id, label, selection.slot)
 		it.roles = ["hair", "stubble"]
-		it.colourways = {"default": {"hair": Palette.REF_HAIR, "stubble": Palette.REF_STUBBLE}}
+		it.colorways = {"default": {"hair": Palette.REF_HAIR, "stubble": Palette.REF_STUBBLE}}
 		it.add_special("facial_hair")
 	else:
 		it = GarmentItem.create_feature(id, label, selection.slot)
 		it.roles = ["hair"]
-		it.colourways = {"default": {"hair": "hair_brown"}}
+		it.colorways = {"default": {"hair": "hair_brown"}}
 	w.add_item(it)
 	selection.select(id)
 	commit("Add %s" % label.to_lower())

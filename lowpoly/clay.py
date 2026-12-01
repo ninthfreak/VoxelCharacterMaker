@@ -4,8 +4,8 @@ A clay body is a handful of rounded volumes (ellipsoids, a tapered tube for the 
 blended so that one flows into the next. Nothing here is polygons: it is the smooth form that rings of points are
 later placed on (rings.py).
 
-Units are the old voxel (24 to the metre): x across (the mirror plane is x = 12), y depth (front is -y, the depth
-centre is y = 12), z up from the floor. The figure keeps the project's cartoon proportions: 42 tall, head 16 x 14 x 16.
+Units are the old voxel (24 to the meter): x across (the mirror plane is x = 12), y depth (front is -y, the depth
+center is y = 12), z up from the floor. The figure keeps the project's cartoon proportions: 42 tall, head 16 x 14 x 16.
 
 Usage: python3 lowpoly/clay.py OUT_PNG [female|male] [--torso]
 """
@@ -45,7 +45,7 @@ def smin(a, b, k):
 # ------------------------------------------------------------------ the body ---
 
 FEM_AVERAGE = dict(
-    # torso, top to bottom (centres are (x offset from the mirror line, y offset from the depth centre, z))
+    # torso, top to bottom (centers are (x offset from the mirror line, y offset from the depth center, z))
     ribcage=((0, 0.25, 19.6), (4.7, 3.2, 5.5)),
     shoulders=((0, 0.4, 22.6), (5.7, 2.5, 1.75)),               # the shoulder girdle: collarbones out to the arms
     trapezius=((0, 0.6, 23.9), (3.3, 2.0, 1.5)),                # the slope from the neck down to the shoulders
@@ -222,7 +222,7 @@ def body(p, m=FEM_AVERAGE, parts=None):
     """Distance to the body's surface for points p (N x 3, voxel units). Negative inside.
     parts = "torso" gives the torso alone (no head, arms or legs), for measuring."""
     q = np.empty_like(p)
-    q[:, 0] = np.abs(p[:, 0] - 12.0)          # mirror: everything is modelled on one side
+    q[:, 0] = np.abs(p[:, 0] - 12.0)          # mirror: everything is modeled on one side
     q[:, 1] = p[:, 1] - 12.0
     q[:, 2] = p[:, 2]
     E = lambda name: ellipsoid(q, np.array(m[name][0], float), np.array(m[name][1], float))
@@ -258,8 +258,8 @@ def body(p, m=FEM_AVERAGE, parts=None):
 
 # ------------------------------------------------------------------ a plain clay picture ---
 
-def render(sdf, yaw_deg=0.0, pitch_deg=0.0, scale=14, width=24.0 + 6.0, z_range=(-0.5, 43.0), centre_x=12.0, centre_y=12.0,
-           colour=(206, 190, 172), bg=(28, 31, 40)):
+def render(sdf, yaw_deg=0.0, pitch_deg=0.0, scale=14, width=24.0 + 6.0, z_range=(-0.5, 43.0), center_x=12.0, center_y=12.0,
+           color=(206, 190, 172), bg=(28, 31, 40)):
     """Parallel-ray picture: yaw 0 = from the front, 90 = from the figure's left, 180 = from behind."""
     yaw, pitch = np.radians(yaw_deg), np.radians(pitch_deg)
     # camera axes in body coordinates
@@ -271,8 +271,8 @@ def render(sdf, yaw_deg=0.0, pitch_deg=0.0, scale=14, width=24.0 + 6.0, z_range=
     us = (np.arange(W) + 0.5) / scale - width / 2.0
     vs = (z_range[1] - z_range[0]) / 2.0 - (np.arange(H) + 0.5) / scale
     U, V = np.meshgrid(us, vs)
-    centre = np.array([centre_x, centre_y, (z_range[0] + z_range[1]) / 2.0])
-    origin = centre + U.reshape(-1, 1) * right + V.reshape(-1, 1) * up - 40.0 * fwd
+    center = np.array([center_x, center_y, (z_range[0] + z_range[1]) / 2.0])
+    origin = center + U.reshape(-1, 1) * right + V.reshape(-1, 1) * up - 40.0 * fwd
     t = np.zeros(origin.shape[0]); alive = np.ones(origin.shape[0], bool); hit = np.zeros(origin.shape[0], bool)
     for _ in range(260):
         idx = np.nonzero(alive)[0]
@@ -296,12 +296,12 @@ def render(sdf, yaw_deg=0.0, pitch_deg=0.0, scale=14, width=24.0 + 6.0, z_range=
         key = (-0.45 * right + 0.55 * up - 0.7 * fwd); key /= np.linalg.norm(key)
         fill = (0.6 * right + 0.1 * up - 0.75 * fwd); fill /= np.linalg.norm(fill)
         light = 0.34 + 0.52 * np.clip(n @ key, 0, 1) + 0.16 * np.clip(n @ fill, 0, 1) + 0.06 * np.clip(n[:, 2], 0, 1)
-        img[idx] = np.clip(light[:, None] * np.array(colour, float), 0, 255)
+        img[idx] = np.clip(light[:, None] * np.array(color, float), 0, 255)
     return img.reshape(H, W, 3).astype(np.uint8)
 
 
 def silhouette(sdf, yaw_deg, scale=14, width=30.0, z_range=(-0.5, 43.0)):
-    im = render(sdf, yaw_deg, 0.0, scale, width, z_range, colour=(232, 236, 244))
+    im = render(sdf, yaw_deg, 0.0, scale, width, z_range, color=(232, 236, 244))
     mask = (im != np.array((28, 31, 40), np.uint8)).any(axis=2)
     out = np.zeros_like(im); out[:] = (28, 31, 40); out[mask] = (232, 236, 244)
     return out

@@ -26,7 +26,7 @@ const SHADER_CODE := """
 shader_type spatial;
 render_mode unshaded, CULL_MODE;
 
-// Vertex colours are the palette's own values, lit as the review sheets light them, and shown as they are: the
+// Vertex colors are the palette's own values, lit as the review sheets light them, and shown as they are: the
 // project renders with the Compatibility renderer, which passes them straight through.
 
 // The mesh's normals already say flat or smooth (LowpolyRig._make_mesh); they bend with the skin.
@@ -40,8 +40,8 @@ void fragment() {
 	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	float light = 0.34 + 0.52 * clamp(dot(n, key), 0.0, 1.0) + 0.16 * clamp(dot(n, fill), 0.0, 1.0)
 		+ 0.06 * clamp(dot(n, up), 0.0, 1.0);
-	// A vertex colour with no alpha marks a polygon drawn in its own colour, untouched by the light: the eye's
-	// white, pupil and lash line, as the eye set colours them. Nothing here writes ALPHA, so all of it is opaque.
+	// A vertex color with no alpha marks a polygon drawn in its own color, untouched by the light: the eye's
+	// white, pupil and lash line, as the eye set colors them. Nothing here writes ALPHA, so all of it is opaque.
 	if (COLOR.a < 0.5) {
 		light = 1.0;
 	}
@@ -54,7 +54,7 @@ var skeleton: Skeleton3D = null
 var mesh_instance: MeshInstance3D = null
 ## the hanging cloth (null when the figure has none): skinned like the body
 var cloth_instance: MeshInstance3D = null
-## that cloth in the current pose: [[polygon (flat points, asset units, posed), colour], ...], worked out in full
+## that cloth in the current pose: [[polygon (flat points, asset units, posed), color], ...], worked out in full
 ## precision when asked (picking, checks), not for drawing
 var laid_cloth: Array:
 	get:
@@ -64,7 +64,7 @@ var laid_cloth: Array:
 				for pair in LowpolyCloth.lay_all(figure, _pose):
 					var cloth: LowpolyCloth = pair[0]
 					for made in pair[1]:
-						_laid.append([made[0], cloth.colours.get(String(made[1]), Color.MAGENTA)])
+						_laid.append([made[0], cloth.colors.get(String(made[1]), Color.MAGENTA)])
 			_laid_stale = false
 		return _laid
 var flat_shading := true: set = set_flat_shading
@@ -83,7 +83,7 @@ var _highlight: MeshInstance3D = null
 ## The regions lit up (highlight), and how many polygons that is.
 var highlighted: Array = []
 var highlight_polygons := 0
-const HIGHLIGHT_LIFT := 0.004            ## how far the highlight stands off the surface, in metres
+const HIGHLIGHT_LIFT := 0.004            ## how far the highlight stands off the surface, in meters
 
 
 func _init() -> void:
@@ -225,9 +225,9 @@ static func godot_basis(r: PackedFloat64Array) -> Basis:
 
 
 ## The hanging cloth as one skinned surface, from its standing binding: each polygon with its own corners, so it keeps
-## its own colour and (flat shading) its own normal; smooth shading shares a normal wherever pieces meet.
+## its own color and (flat shading) its own normal; smooth shading shares a normal wherever pieces meet.
 func _make_cloth_mesh() -> ArrayMesh:
-	var pieces: Array = []               # [corners (flat, standing), shares per corner, colour]
+	var pieces: Array = []               # [corners (flat, standing), shares per corner, color]
 	for c in figure.cloths:
 		var cloth: LowpolyCloth = c
 		var points: PackedFloat64Array = cloth.bound["points"]
@@ -239,7 +239,7 @@ func _make_cloth_mesh() -> ArrayMesh:
 			for k in ids:
 				flat.append_array(Vec64.at(points, k))
 				sh.append(shares[k])
-			pieces.append([flat, sh, cloth.colours.get(String(entry[1]), Color.MAGENTA)])
+			pieces.append([flat, sh, cloth.colors.get(String(entry[1]), Color.MAGENTA)])
 	var sums := {}
 	var own: Array = []
 	for piece in pieces:
@@ -253,7 +253,7 @@ func _make_cloth_mesh() -> ArrayMesh:
 			sums[key] = Vec64.add(sums.get(key, PackedFloat64Array([0.0, 0.0, 0.0])), n)
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
-	var colours := PackedColorArray()
+	var colors := PackedColorArray()
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
 	var indices := PackedInt32Array()
@@ -266,7 +266,7 @@ func _make_cloth_mesh() -> ArrayMesh:
 			var n: PackedFloat64Array = own[j] if flat_shading else sums[key]
 			verts.push_back(FigureAxes.point_to_godot(Vec64.to_vector3(Vec64.at(pts, i))))
 			normals.push_back(FigureAxes.direction_to_godot(Vec64.to_vector3(n)).normalized())
-			colours.push_back(pieces[j][2])
+			colors.push_back(pieces[j][2])
 			_push_weights(bones, weights, pieces[j][1][i])
 		for i in range(1, count - 1):                       # Godot's front faces are clockwise: each fan triangle reversed
 			indices.append_array(PackedInt32Array([base, base + i + 1, base + i]))
@@ -274,7 +274,7 @@ func _make_cloth_mesh() -> ArrayMesh:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_BONES] = bones
 	arrays[Mesh.ARRAY_WEIGHTS] = weights
 	arrays[Mesh.ARRAY_INDEX] = indices
@@ -357,7 +357,7 @@ func posed_godot() -> PackedVector3Array:
 
 ## Light up these regions of the figure, in its pose: a see-through wash over their polygons and a line round them.
 ## An empty list puts the light out. For showing what a click would cover (the pointer over a region).
-func highlight(regions: Array, colour: Color = Palette.UI_YELLOW) -> void:
+func highlight(regions: Array, color: Color = Palette.UI_YELLOW) -> void:
 	highlighted = regions.duplicate()
 	highlight_polygons = 0
 	if _highlight != null:
@@ -398,8 +398,8 @@ func highlight(regions: Array, colour: Color = Palette.UI_YELLOW) -> void:
 		_highlight.name = "Highlight"
 		add_child(_highlight)
 	var mesh := ArrayMesh.new()
-	for surface in [[Mesh.PRIMITIVE_TRIANGLES, fill, Color(colour.r, colour.g, colour.b, 0.38)],
-			[Mesh.PRIMITIVE_LINES, lines, colour]]:
+	for surface in [[Mesh.PRIMITIVE_TRIANGLES, fill, Color(color.r, color.g, color.b, 0.38)],
+			[Mesh.PRIMITIVE_LINES, lines, color]]:
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = surface[1]
@@ -481,7 +481,7 @@ func _turn(part: String, pose: Dictionary) -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(v.x), deg_to_rad(v.y), deg_to_rad(v.z)))
 
 
-## One skinned surface. Each polygon has its own corners, so it keeps its own colour and, for flat shading, its own
+## One skinned surface. Each polygon has its own corners, so it keeps its own color and, for flat shading, its own
 ## normal on every corner: a polygon that is not quite flat is still one shade, as on the review sheets. For smooth
 ## shading a corner's normal is shared: the area-weighted sum of the normals of the visible polygons that use it.
 func _make_mesh() -> ArrayMesh:
@@ -496,7 +496,7 @@ func _make_mesh() -> ArrayMesh:
 			sums[k] += n
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
-	var colours := PackedColorArray()
+	var colors := PackedColorArray()
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
 	var indices := PackedInt32Array()
@@ -506,12 +506,12 @@ func _make_mesh() -> ArrayMesh:
 		var corners: PackedInt32Array = p["corners"]
 		var base := verts.size()
 		var own := FigureAxes.direction_to_godot(_newell(corners)).normalized()
-		var colour: Color = p["colour"]
-		colour.a = 0.0 if bool(p.get("unlit", false)) else 1.0
+		var color: Color = p["color"]
+		color.a = 0.0 if bool(p.get("unlit", false)) else 1.0
 		for k in corners:
 			verts.push_back(FigureAxes.point_to_godot(figure.points[k]))
 			normals.push_back(own if flat_shading else FigureAxes.direction_to_godot(sums[k]).normalized())
-			colours.push_back(colour)
+			colors.push_back(color)
 			_push_weights(bones, weights, figure.weights[k])
 		# A fan from the first corner, each triangle reversed: Godot's front faces are clockwise.
 		for i in range(1, corners.size() - 1):
@@ -520,7 +520,7 @@ func _make_mesh() -> ArrayMesh:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_BONES] = bones
 	arrays[Mesh.ARRAY_WEIGHTS] = weights
 	arrays[Mesh.ARRAY_INDEX] = indices

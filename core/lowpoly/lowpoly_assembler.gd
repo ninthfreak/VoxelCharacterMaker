@@ -10,23 +10,23 @@ extends RefCounted
 ##
 ## The rules, as lowpoly/dress.py has them, which this is checked against (tests/test_lowpoly.gd):
 ##
-##   1  bulk 0 recolours the body's own polygons; bulk N lifts them N units off the body
+##   1  bulk 0 recolors the body's own polygons; bulk N lifts them N units off the body
 ##   2  growth is sideways, so a covered band next to a bare one makes a level hem step
 ##   3  surfaces that face up or down also grow up or down; nothing goes below the floor
 ##   4  arms, feet and head are separate pieces, so their bulk may overlap the torso's
 ##   6  where worn items claim the same region, the one in the highest LAYER shows (GarmentItem.LAYERS:
-##      underclothes, clothes, outerwear, armour, over everything; hair and facial hair are under them all). Within
+##      underclothes, clothes, outerwear, armor, over everything; hair and facial hair are under them all). Within
 ##      one layer the larger bulk shows, then the higher draw order (then whichever is worn first). Whoever shows,
 ##      the surface stands at the largest bulk worn there: a thin coat over a thick jumper bulges, and nothing under
 ##      it pokes through. Underclothes are always skin-tight: their bulk counts as 0
 ##   8  nothing on a leg or foot grows toward the other leg
 ##
-## Ears stay skin: nothing made of regions covers them. Where a lifted polygon meets a neighbour with less bulk, a
-## hem polygon closes the step between them, in the lifted polygon's colour.
+## Ears stay skin: nothing made of regions covers them. Where a lifted polygon meets a neighbor with less bulk, a
+## hem polygon closes the step between them, in the lifted polygon's color.
 ##
 ## Facial hair (LowpolyFacialHair) is cut out of the head's own polygons before anything is lifted, and claims them
-## as a worn item claims a region: stubble and short recolour, medium and long lift by half a step and a step. The
-## face (LowpolyFace: eyes, lids, brows, mouth) is drawn last, on the head's flat patches; a moustache longer than
+## as a worn item claims a region: stubble and short recolor, medium and long lift by half a step and a step. The
+## face (LowpolyFace: eyes, lids, brows, mouth) is drawn last, on the head's flat patches; a mustache longer than
 ## stubble hides the mouth under it.
 ##
 ## Special shapes come last, measured from the figure as dressed: straps (LowpolyShapes) lie on the chest and bend
@@ -50,8 +50,8 @@ static func assemble(library: LowpolyLibrary, req: CharacterRequest) -> LowpolyF
 
 
 ## What dress() depends on, as text: two requests with the same key dress the same figure. Everything but the face's
-## own choices (eye set and its colours, lids, mouth, brow colour): the body, head, skin tone and what is worn, with each
-## worn item and feature as it is now and the palette its colours come from, so that any change to them is seen however
+## own choices (eye set and its colors, lids, mouth, brow color): the body, head, skin tone and what is worn, with each
+## worn item and feature as it is now and the palette its colors come from, so that any change to them is seen however
 ## it was made.
 static func dress_key(req: CharacterRequest) -> String:
 	var parts: Array = [req.body_id, req.head_shape, req.skin_tone, req.solo_item, req.worn, req.features]
@@ -95,13 +95,13 @@ static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 				"left" if side == RegionMap.SIDE_LEFT else "right", sides[side]])
 			continue
 		sides[side] = it.name
-		var way := String(e.get("colourway", ""))
-		if not it.has_colourway(way):
-			way = it.first_colourway()
-		var colours := {}
+		var way := String(e.get("colorway", ""))
+		if not it.has_colorway(way):
+			way = it.first_colorway()
+		var colors := {}
 		for role in it.roles:
-			colours[role] = CharacterRequest.role_tones(req, it.id, way, role)[1]
-		HeldItemShape.add_to_figure(f, it, colours, side)
+			colors[role] = CharacterRequest.role_tones(req, it.id, way, role)[1]
+		HeldItemShape.add_to_figure(f, it, colors, side)
 
 
 ## Everything but the face: [the dressed figure, its facial hair (what the face needs to know of it)], or [] if the
@@ -133,9 +133,9 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 
 
 ## Every worn item and feature, in the order worn: {cov: region -> {role, bulk}, order, rank (its layer's number, -1
-## for a feature), colours: role -> Color, id}.
-## Facial hair is added to `whiskers` as well: {parts, length, claim: [bulk, draw order, colour, item]}; straps,
-## skirts and capes to `shapes`: [hangs, draw order, number, item, kind, settings, colours].
+## for a feature), colors: role -> Color, id}.
+## Facial hair is added to `whiskers` as well: {parts, length, claim: [bulk, draw order, color, item]}; straps,
+## skirts and capes to `shapes`: [hangs, draw order, number, item, kind, settings, colors].
 static func _layers(req: CharacterRequest, warnings: Array[String], whiskers: Array, shapes: Array) -> Array:
 	var out: Array = []
 	var features_from := req.worn.size()
@@ -150,15 +150,15 @@ static func _layers(req: CharacterRequest, warnings: Array[String], whiskers: Ar
 		# soloing an item hides the other clothes; hair and facial hair stay
 		if index < features_from and not req.solo_item.is_empty() and it.id != req.solo_item:
 			continue
-		var way := String(e.get("colourway", ""))
-		if not it.has_colourway(way):
-			way = it.first_colourway()
-		var colours := {}
+		var way := String(e.get("colorway", ""))
+		if not it.has_colorway(way):
+			way = it.first_colorway()
+		var colors := {}
 		for role in it.roles:
-			colours[role] = CharacterRequest.role_tones(req, it.id, way, role)[1]
+			colors[role] = CharacterRequest.role_tones(req, it.id, way, role)[1]
 			var key := it.palette_key_for(way, role)
 			if not Palette.is_reference(key) and not req.wardrobe.palette.has(key):
-				warnings.append("%s: its %s colour %s is not in the palette, so it shows magenta" % [
+				warnings.append("%s: its %s color %s is not in the palette, so it shows magenta" % [
 					it.id, role, "is not set" if key.is_empty() else "'%s'" % key])
 		var cov := it.effective_coverage()
 		for at in it.specials.size():
@@ -166,16 +166,16 @@ static func _layers(req: CharacterRequest, warnings: Array[String], whiskers: Ar
 			var params := it.special_params(at)
 			for role in _roles_read(type, params):
 				if not it.roles.has(role):
-					warnings.append("%s: its %s colours with a role named '%s', which the item does not have" % [
+					warnings.append("%s: its %s colors with a role named '%s', which the item does not have" % [
 						it.id, type.replace("_", " "), role])
 			if type == "facial_hair":                      # it claims the head's own polygons: see _grow_facial_hair
 				var got := LowpolyFacialHair.read(params)
 				for note in got[2]:
 					warnings.append("%s: %s" % [it.id, note])
 				var length := String(got[1])
-				var colour: Color = colours.get("stubble" if length == "stubble" else "hair", Color.MAGENTA)
+				var color: Color = colors.get("stubble" if length == "stubble" else "hair", Color.MAGENTA)
 				whiskers.append({"parts": got[0], "length": length,
-					"claim": [float(LowpolyFacialHair.STEPS[length]), it.draw_order, colour, it.id]})
+					"claim": [float(LowpolyFacialHair.STEPS[length]), it.draw_order, color, it.id]})
 				continue
 			if not LowpolyShapes.BUILT.has(type):
 				if type == "shape":
@@ -188,13 +188,13 @@ static func _layers(req: CharacterRequest, warnings: Array[String], whiskers: Ar
 			for key in own.keys():
 				cov[key] = own[key]
 			# laid in the order of the layers, then the kind's own order: a cloak (outerwear) hangs over a skirt
-			shapes.append([LowpolyShapes.HANGS.has(type), it.stack_order(), shapes.size(), it.id, type, params, colours])
+			shapes.append([LowpolyShapes.HANGS.has(type), it.stack_order(), shapes.size(), it.id, type, params, colors])
 		if it.layer_rank() == GarmentItem.LAYERS.find(GarmentItem.LAYER_UNDER):
 			var tight := {}                               # underclothes are skin-tight, whatever bulk they were given
 			for key in cov.keys():
 				tight[key] = {"role": (cov[key] as Dictionary)["role"], "bulk": 0}
 			cov = tight
-		out.append({"cov": cov, "order": it.draw_order, "rank": it.layer_rank(), "colours": colours, "id": it.id})
+		out.append({"cov": cov, "order": it.draw_order, "rank": it.layer_rank(), "colors": colors, "id": it.id})
 	return out
 
 
@@ -210,16 +210,16 @@ static func _roles_read(type: String, params: Dictionary) -> Array:
 	return out
 
 
-## Whether hair is worn: a hair feature in a colour of its own (the sideburns then run up into it).
+## Whether hair is worn: a hair feature in a color of its own (the sideburns then run up into it).
 static func _wears_hair(req: CharacterRequest) -> bool:
 	for entry in req.features:
 		var e: Dictionary = entry
 		var it := req.wardrobe.item(String(e.get("item", "")))
 		if it == null or it.slot != "hair" or not it.roles.has("hair"):
 			continue
-		var way := String(e.get("colourway", ""))
-		if not it.has_colourway(way):
-			way = it.first_colourway()
+		var way := String(e.get("colorway", ""))
+		if not it.has_colorway(way):
+			way = it.first_colorway()
 		var key := it.palette_key_for(way, "hair")
 		if not key.is_empty() and not Palette.is_reference(key):
 			return true
@@ -270,9 +270,9 @@ static func _dress(base: LowpolyFigure, layers: Array) -> Array:
 	# rule 6: which worn item shows on each polygon (the highest layer; within a layer the larger bulk, then the
 	# higher draw order), counting what claims the head's own polygons (facial hair: under every layer, as hair is),
 	# and how far out the surface stands there: the largest bulk of anything worn on it. Ears stay skin.
-	var win: Array = []                 ## per polygon: [] or [the surface's bulk, draw order, colour, item]
+	var win: Array = []                 ## per polygon: [] or [the surface's bulk, draw order, color, item]
 	for p in polys:
-		var best: Array = []            ## [layer rank, its own bulk, draw order, colour, item]
+		var best: Array = []            ## [layer rank, its own bulk, draw order, color, item]
 		var most := 0.0
 		if not bool(p["hidden"]) and String(p["at"]) != "ear":
 			for layer in layers:
@@ -281,7 +281,7 @@ static func _dress(base: LowpolyFigure, layers: Array) -> Array:
 					continue
 				var e: Dictionary = cov[p["region"]]
 				var mine := [int(layer["rank"]), float(int(e["bulk"])), int(layer["order"]),
-					(layer["colours"] as Dictionary).get(String(e["role"]), Color.MAGENTA), layer["id"]]
+					(layer["colors"] as Dictionary).get(String(e["role"]), Color.MAGENTA), layer["id"]]
 				most = maxf(most, float(mine[1]))
 				if best.is_empty() or _over(mine, best):
 					best = mine
@@ -348,7 +348,7 @@ static func _dress(base: LowpolyFigure, layers: Array) -> Array:
 		var w: Array = win[i]
 		var corners: PackedInt32Array = p["corners"]
 		if w.is_empty():
-			f.polygons.append(_poly(p, corners, p["colour"], ""))
+			f.polygons.append(_poly(p, corners, p["color"], ""))
 			continue
 		var bulk := float(w[0])
 		var lifted := PackedInt32Array()
@@ -357,7 +357,7 @@ static func _dress(base: LowpolyFigure, layers: Array) -> Array:
 		f.polygons.append(_poly(p, lifted, w[2], w[3]))
 		if bulk == 0.0:
 			continue
-		# rule 2: a hem steps down to each neighbour that has less bulk
+		# rule 2: a hem steps down to each neighbor that has less bulk
 		for a in corners.size():
 			var ka := corners[a]
 			var kb := corners[(a + 1) % corners.size()]
@@ -371,7 +371,7 @@ static func _dress(base: LowpolyFigure, layers: Array) -> Array:
 			var m := 0.0 if (win[o] as Array).is_empty() else float(win[o][0])
 			if m >= bulk:
 				continue
-			# wound to face out over the step, toward the neighbour: this polygon runs ka to kb, so the hem runs the
+			# wound to face out over the step, toward the neighbor: this polygon runs ka to kb, so the hem runs the
 			# other way round (the same way round, it faced back into the garment and was never drawn)
 			var hem := PackedInt32Array([corner_of.call(o, ka), corner_of.call(o, kb), corner_of.call(i, kb), corner_of.call(i, ka)])
 			var gap := maxf(Vec64.norm(Vec64.sub(f.point64(hem[0]), f.point64(hem[3]))),
@@ -402,11 +402,11 @@ static func _edge(a: int, b: int) -> Vector2i:
 	return Vector2i(mini(a, b), maxi(a, b))
 
 
-static func _poly(like: Dictionary, corners: PackedInt32Array, colour: Color, by: String) -> Dictionary:
+static func _poly(like: Dictionary, corners: PackedInt32Array, color: Color, by: String) -> Dictionary:
 	var out := like.duplicate()
 	out.erase("claims")
 	out["corners"] = corners
-	out["colour"] = colour
+	out["color"] = color
 	out["by"] = by
 	return out
 
@@ -468,16 +468,16 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 		var item_id := String(shape[3])
 		var kind := String(shape[4])
 		var params: Dictionary = shape[5]
-		var colours: Dictionary = shape[6]
+		var colors: Dictionary = shape[6]
 		var made: Array = []
 		match kind:
-			"straps": made = LowpolyShapes.straps(fit, params, colours, item_id)
-			"skirt": made = LowpolyShapes.skirt(fit, params, colours, item_id)
-			"cape": made = LowpolyShapes.cape(fit, params, colours, item_id)
-			"hood": made = LowpolyHood.hood(fit, params, colours, item_id)
+			"straps": made = LowpolyShapes.straps(fit, params, colors, item_id)
+			"skirt": made = LowpolyShapes.skirt(fit, params, colors, item_id)
+			"cape": made = LowpolyShapes.cape(fit, params, colors, item_id)
+			"hood": made = LowpolyHood.hood(fit, params, colors, item_id)
 			_:
 				if SpecialItem.OWN_SHAPES.has(kind):
-					made = LowpolyDrawn.build(fit, kind, params, colours, item_id)
+					made = LowpolyDrawn.build(fit, kind, params, colors, item_id)
 		if made.size() < 2:
 			f.warnings.append("%s: its %s could not be built" % [item_id, kind])
 			continue
@@ -490,7 +490,7 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 				var corners := PackedInt32Array()
 				for i in pts.size() / 3:
 					corners.push_back(f.add_point(Vec64.at(pts, i), (shares[i] as Dictionary).duplicate()))
-				f.polygons.append({"corners": corners, "colour": q["colour"], "region": "", "part": String(q.get("part", "chest")),
+				f.polygons.append({"corners": corners, "color": q["color"], "region": "", "part": String(q.get("part", "chest")),
 					"piece": "shape:" + kind, "hidden": false, "by": item_id, "at": ""})
 		elif made[0] != null:
 			var cloth: LowpolyCloth = made[0]
@@ -518,21 +518,21 @@ static func _draw_face(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float
 		if eyes == null:
 			f.warnings.append("the wardrobe has no eye set: the face has no eyes")
 		else:
-			var way := req.eye_colourway if eyes.colourways.has(req.eye_colourway) else eyes.first_colourway()
-			var colours := {}
+			var way := req.eye_colorway if eyes.colorways.has(req.eye_colorway) else eyes.first_colorway()
+			var colors := {}
 			for role in LowpolyFace.UNLIT_ROLES:
-				colours[role] = req.wardrobe.eye_colour(eyes.id, way, role)
-			face = LowpolyFace.eyes(head, eyes, colours, req.lids, Palette.lid_colour(req.skin_tone),
-				CharacterRequest.brow_colour_of(req))
+				colors[role] = req.wardrobe.eye_color(eyes.id, way, role)
+			face = LowpolyFace.eyes(head, eyes, colors, req.lids, Palette.lid_color(req.skin_tone),
+				CharacterRequest.brow_color_of(req))
 	if Mouths.has_state(req.mouth):
 		var hides := false
 		for w in whiskers:
-			hides = hides or ((w["parts"] as Array).has("moustache") and String(w["length"]) != "stubble")
+			hides = hides or ((w["parts"] as Array).has("mustache") and String(w["length"]) != "stubble")
 		face.append_array(LowpolyFace.mouth(head, req.mouth, skin, LowpolyFacialHair.cover() if hides else []))
 	for q in face:
 		var pts: PackedFloat64Array = q["pts"]
 		var corners := PackedInt32Array()
 		for i in pts.size() / 3:
 			corners.push_back(f.add_point(Vec64.v(pts[3 * i], pts[3 * i + 1], pts[3 * i + 2] + raise), {"head": 1.0}))
-		f.polygons.append({"corners": corners, "colour": q["colour"], "region": "", "part": "head",
+		f.polygons.append({"corners": corners, "color": q["color"], "region": "", "part": "head",
 			"piece": FACE_PIECE, "hidden": false, "by": "", "at": "", "unlit": q["unlit"], "role": q["role"]})

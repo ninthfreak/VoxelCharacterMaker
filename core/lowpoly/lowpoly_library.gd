@@ -5,8 +5,8 @@ extends RefCounted
 ## The low-poly bodies and heads (SPEC.md section 0, lowpoly/README.md), read from assets/lowpoly/.
 ##
 ## lowpoly/body.py and lowpoly/heads.py write these files; regenerate them rather than hand-edit. Units are the old
-## voxel's, 24 to the metre, in the same axes as every asset here: x across (the figure's left is +x, mirror plane
-## x = 12), y depth (the figure faces -y, depth centre y = 12), z up from the floor. FigureAxes converts them to Godot's.
+## voxel's, 24 to the meter, in the same axes as every asset here: x across (the figure's left is +x, mirror plane
+## x = 12), y depth (the figure faces -y, depth center y = 12), z up from the floor. FigureAxes converts them to Godot's.
 ##
 ## Eight bodies (slim, average, heavy and short, for each sex) and five heads. All eight bodies have the same corners
 ## in the same order and the same polygons; each is the feminine average with its corners moved. A short body has
@@ -42,7 +42,7 @@ class Body extends RefCounted:
 	## per corner: {part: share}, the parts it follows when the figure moves (at most four, adding up to one)
 	var shares: Array = []
 	## {corners: PackedInt32Array, region: String, part: String, piece: String, hidden: bool}; hidden polygons
-	## are ends buried inside a neighbouring piece and are never drawn
+	## are ends buried inside a neighboring piece and are never drawn
 	var polygons: Array = []
 	## part -> {"parent": String ("" for the pelvis), "pivot": Vector3, "pivot64": the pivot in full precision}
 	var parts: Dictionary = {}
@@ -72,13 +72,13 @@ class Head extends RefCounted:
 	## polygon is: ["ring", ring band, place round it], ["crown", place], ["base", quarter] or ["ear", side];
 	## at_key is the same as one word ("ring|3|0")
 	var polygons: Array = []
-	## the seven rings, top to bottom: each fourteen points from the front centre round the figure's left, x, y, z
+	## the seven rings, top to bottom: each fourteen points from the front center round the figure's left, x, y, z
 	## of each in turn, in full precision
 	var ring_points: Array[PackedFloat64Array] = []
 	## the rings' heights, top to bottom
 	var ring_z := PackedFloat64Array()
 	var mirror_x := 12.0
-	var depth_centre_y := 12.0
+	var depth_center_y := 12.0
 	## the face: flat between these heights, two patches turned outward by bend_degrees that meet down the middle,
 	## where they are at depth plane_y; the eye boxes reach half_width either side of the middle
 	var face_flat := PackedFloat64Array([29.0, 37.0])
@@ -266,7 +266,7 @@ static func _read_head(data: Dictionary, shape: String) -> Head:
 	for ring in data.get("rings", []):
 		h.ring_z.append(float((ring as Dictionary)["z"]))
 	h.mirror_x = float(data.get("mirror_plane_x", 12.0))
-	h.depth_centre_y = float(data.get("depth_centre_y", 12.0))
+	h.depth_center_y = float(data.get("depth_center_y", 12.0))
 	var face: Dictionary = data.get("face", {})
 	if face.has("flat"):
 		h.face_flat = PackedFloat64Array([float(face["flat"][0]), float(face["flat"][1])])

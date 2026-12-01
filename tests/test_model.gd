@@ -4,7 +4,7 @@ extends RefCounted
 
 ## The wardrobe's model: eye sets, features, the region table, special shapes' settings, the file's versions, and
 ## what the starter wardrobe promises (a dress is an outfit, the toga's top leaves a shoulder bare, overalls are one
-## colour). The figure built from them is checked in test_lowpoly.gd.
+## color). The figure built from them is checked in test_lowpoly.gd.
 
 
 static func run(t: TestReport, library: LowpolyLibrary) -> void:
@@ -16,11 +16,11 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 
 
 static func _figure(library: LowpolyLibrary, w: Wardrobe, body: String, worn: Array, eye_set: String = "",
-		colourway: String = "") -> LowpolyFigure:
+		colorway: String = "") -> LowpolyFigure:
 	var req := CharacterRequest.make(body, "round", w)
 	req.worn = worn
 	req.eye_set_id = eye_set
-	req.eye_colourway = colourway
+	req.eye_colorway = colorway
 	return LowpolyAssembler.assemble(library, req)
 
 
@@ -46,7 +46,7 @@ static func _eye_sets(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(not edited.is_symmetric(), "painting one eye alone breaks symmetry")
 	t.check_equal(edited.role_at(EyeSet.EYE_LEFT, 0, 2), EyeSet.ROLE_SKIN, "and skin clears the cell")
 	# Files from before the expressions were retired load their neutral drawing.
-	var legacy := {"name": "Old", "colourways": {}, "expressions": {
+	var legacy := {"name": "Old", "colorways": {}, "expressions": {
 		"neutral": {"left": [[2, 2, "pupil"]], "right": [[2, 2, "pupil"]]},
 		"happy": {"left": [[0, 0, "line"]], "right": [[0, 0, "line"]]}}}
 	var old := EyeSet.from_json("old", legacy)
@@ -56,17 +56,17 @@ static func _eye_sets(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(JSON.stringify(EyeSet.from_json("test", json).to_json(), "", true) == JSON.stringify(json, "", true),
 		"an eye set round-trips")
 
-	t.group("model: an eye colourway colours the pupils")
+	t.group("model: an eye colorway colors the pupils")
 	var w := Wardrobe.create_default()
 	t.check(w.eye_set("standard") != null, "the default wardrobe has the standard set")
 	var set_: EyeSet = w.eye_set("standard")
-	set_.add_colourway("blue")
+	set_.add_colorway("blue")
 	set_.set_palette_key("blue", EyeSet.ROLE_PUPIL, "eye_blue")
 	var blue := false
 	for p in _figure(library, w, "male_average", [], "standard", "blue").polygons:
 		if String(p.get("role", "")) == EyeSet.ROLE_PUPIL:
-			blue = (p["colour"] as Color).is_equal_approx(w.colour("eye_blue"))
-	t.check(blue, "the pupils take the colourway's colour from the palette")
+			blue = (p["color"] as Color).is_equal_approx(w.color("eye_blue"))
+	t.check(blue, "the pupils take the colorway's color from the palette")
 
 
 # ---------------------------------------------------------- wardrobe v2 ----
@@ -92,11 +92,11 @@ static func _wardrobe_v2(t: TestReport) -> void:
 		"palette": {"ink": "#262a3a"},
 		"items": {
 			"old_hair": {"name": "Old hair", "category": "hair", "draw_order": 70, "kind": "parametric",
-				"edge_style": "soft", "mirror": true, "roles": ["hair"], "colourways": {"default": {"hair": "ink"}},
+				"edge_style": "soft", "mirror": true, "roles": ["hair"], "colorways": {"default": {"hair": "ink"}},
 				"coverage": {"crown.L.F": {"role": "hair", "bulk": 1}}},
 			"old_skirt": {"name": "Old skirt", "category": "bottom", "draw_order": 10, "kind": "special",
 				"special_type": "skirt", "special_params": {"length": "to_knee", "flare": 2.0}, "edge_style": "soft",
-				"mirror": true, "roles": ["cloth"], "colourways": {"default": {"cloth": "ink"}}},
+				"mirror": true, "roles": ["cloth"], "colorways": {"default": {"cloth": "ink"}}},
 		},
 		"outfits": {},
 	}
@@ -106,7 +106,7 @@ static func _wardrobe_v2(t: TestReport) -> void:
 		t.check_equal(migrated.item("old_skirt").special_types(), ["skirt"] as Array[String],
 			"its special item becomes an item with one special shape")
 		t.check_equal(typeof(migrated.item("old_skirt").special_params(0)["flare"]), TYPE_INT,
-			"with its settings normalised")
+			"with its settings normalized")
 
 
 # --------------------------------------------------------------- regions ----
@@ -158,7 +158,7 @@ static func _special_settings(t: TestReport) -> void:
 
 	t.group("model: old drawn shapes")
 	var old := {"name": "Old", "category": "hair", "draw_order": 70, "roles": ["hair"],
-		"colourways": {"default": {"hair": "hair_black"}}, "coverage": {}, "specials": [
+		"colorways": {"default": {"hair": "hair_black"}}, "coverage": {}, "specials": [
 			{"type": "shape", "params": {"anchor": "nape", "wrap": false, "mirror": true, "cells": [[0, 1, 0, "hair"]]}},
 			{"type": "shape", "params": {"anchor": "chin", "wrap": false, "mirror": true, "cells": [[0, 0, 0, "hair"]]}},
 			{"type": "shape", "params": {"anchor": "hip", "wrap": true, "mirror": true, "cells": [[0, 0, 0, "hair"]]}}]}
@@ -168,13 +168,13 @@ static func _special_settings(t: TestReport) -> void:
 	t.check(JSON.stringify(read.special_params(0)) == JSON.stringify(SpecialItem.default_params("ponytail"))
 		and not (read.special_params(2)["cells"] as Array).is_empty(),
 		"at the type's own defaults; the one kept keeps its drawing")
-	t.check(read.roles.has("tie") and String(read.colourways["default"]["tie"]) == "rust",
-		"the item gains the roles its new shapes colour, in every colourway")
+	t.check(read.roles.has("tie") and String(read.colorways["default"]["tie"]) == "rust",
+		"the item gains the roles its new shapes color, in every colorway")
 	var fresh := GarmentItem.create("plain", "Plain", "accessory")
-	fresh.colourways = {"default": {}}
+	fresh.colorways = {"default": {}}
 	fresh.add_special("horns")
-	t.check(fresh.roles.has("horn") and String(fresh.colourways["default"]["horn"]) == "bone",
-		"adding a shape of its own adds the roles it colours")
+	t.check(fresh.roles.has("horn") and String(fresh.colorways["default"]["horn"]) == "bone",
+		"adding a shape of its own adds the roles it colors")
 	t.check(int(SpecialItem.with_defaults("skirt", {"length": "to_ankle"})["flare"]) == 1, "a setting not saved is its default")
 
 
@@ -204,21 +204,21 @@ static func _starter_outfits(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(left > 0 and right == 0, "the top of the chest is covered on the left only",
 		"left %d, right %d" % [left, right])
 
-	t.group("model: overalls are an outfit of three pieces in one colour")
+	t.group("model: overalls are an outfit of three pieces in one color")
 	t.check(w.outfit_names().has("overalls") and w.outfit_names().has("shirt and suspenders"),
 		"the starter wardrobe has both outfits", ", ".join(w.outfit_names()))
-	var denim := w.colour("denim")
+	var denim := w.color("denim")
 	for id in library.body_ids():
 		var o := _figure(library, w, id, w.outfit("overalls"))
 		var seen := {}
-		var one_colour := true
+		var one_color := true
 		for p in o.polygons:
 			var by := String(p["by"])
 			if by.is_empty():
 				continue
 			seen[by] = true
 			if by in ["bib", "suspenders", "trousers"]:
-				one_colour = one_colour and (p["colour"] as Color).is_equal_approx(denim)
+				one_color = one_color and (p["color"] as Color).is_equal_approx(denim)
 		t.check(seen.has("bib") and seen.has("suspenders") and seen.has("trousers") and seen.has("shirt"),
 			"%s: trousers, shirt, bib and suspenders all show" % id, ", ".join(seen.keys()))
-		t.check(one_colour, "%s: trousers, bib and suspenders are one colour" % id)
+		t.check(one_color, "%s: trousers, bib and suspenders are one color" % id)

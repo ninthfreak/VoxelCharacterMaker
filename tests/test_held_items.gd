@@ -63,8 +63,8 @@ static func _shapes(t: TestReport) -> void:
 			var s := _solid(HeldItemShape.part_polygons(part))
 			var box: Vector3 = (s[3] as Vector3) - (s[2] as Vector3)
 			var fills := box.distance_to(Vector3(size[0], size[1], size[2])) < 1e-9
-			var centred := ((s[3] as Vector3) + (s[2] as Vector3)).length() < 1e-9
-			t.check(bool(s[0]) and float(s[1]) > 0.0 and fills and centred,
+			var centered := ((s[3] as Vector3) + (s[2] as Vector3)).length() < 1e-9
+			t.check(bool(s[0]) and float(s[1]) > 0.0 and fills and centered,
 				"%s%s: closed, faces outward, fills 3 x 2 x 5 about its middle" % [kind,
 					(" (%d sides)" % sides) if kind in HeldItemShape.ROUND else ""],
 				"closed %s, volume %.3f, box %s" % [s[0], s[1], box])
@@ -234,7 +234,7 @@ static func _holding(t: TestReport, library: LowpolyLibrary) -> void:
 	w.add_item(sword)
 	var req := w.character("villager").make_request(w)
 	var bare := LowpolyAssembler.assemble(library, req)
-	req.held = [{"item": sword.id, "colourway": "", "side": "R"}]
+	req.held = [{"item": sword.id, "colorway": "", "side": "R"}]
 	var f := LowpolyAssembler.assemble(library, req)
 	var held: Array = []
 	for p in f.polygons:
@@ -257,12 +257,12 @@ static func _holding(t: TestReport, library: LowpolyLibrary) -> void:
 		"palm %s, tip %s" % [palm, tip])
 	t.check(String(held[0]["region"]).is_empty() and String(held[0]["by"]) == sword.id and String(held[0]["at"]) == "R",
 		"its polygons are no body region (a click on one picks nothing), and say what they are")
-	var colours := {}
+	var colors := {}
 	for p in held:
-		colours[p["colour"]] = true
-	t.check(colours.size() == 2, "drawn in its colourway's two colours")
+		colors[p["color"]] = true
+	t.check(colors.size() == 2, "drawn in its colorway's two colors")
 
-	req.held = [{"item": sword.id, "colourway": "", "side": "L"}]
+	req.held = [{"item": sword.id, "colorway": "", "side": "L"}]
 	var fl := LowpolyAssembler.assemble(library, req)
 	var left_palm := HeldItemShape.palm(fl, "L")
 	var right_pts: Array = []
@@ -293,7 +293,7 @@ static func _holding(t: TestReport, library: LowpolyLibrary) -> void:
 		"in the left hand: the mirror image of the right hand's")
 	t.check(float(_solid(left_flats)[1]) > 0.0, "and facing outward there too")
 
-	req.held = [{"item": sword.id, "colourway": "", "side": "R"}, {"item": sword.id, "colourway": "", "side": "R"}]
+	req.held = [{"item": sword.id, "colorway": "", "side": "R"}, {"item": sword.id, "colorway": "", "side": "R"}]
 	var two := LowpolyAssembler.assemble(library, req)
 	var count := 0
 	for p in two.polygons:
@@ -337,14 +337,14 @@ static func _characters(t: TestReport) -> void:
 	var who := w.character("villager")
 	who.right_hand_id = sword.id
 	var req := who.make_request(w)
-	t.check(req.held == [{"item": sword.id, "colourway": "default", "side": "R"}],
-		"a saved character's right hand: held, in the item's first colourway")
+	t.check(req.held == [{"item": sword.id, "colorway": "default", "side": "R"}],
+		"a saved character's right hand: held, in the item's first colorway")
 	var back := CharacterDef.from_json(who.id, who.to_json())
 	t.check(back.right_hand_id == sword.id and back.same_as(who), "kept in the file")
 	t.check(who.uses_item(sword.id), "the character uses the item")
 	var copy := who.duplicate_as("copy", "Copy")
-	copy.right_hand_colourway = "nonsense"
-	t.check(copy.looks_like(who, w), "a colourway the item lacks looks like the item's first")
+	copy.right_hand_colorway = "nonsense"
+	t.check(copy.looks_like(who, w), "a colorway the item lacks looks like the item's first")
 	copy.left_hand_id = "boots"
 	t.check(copy.make_request(w).held.size() == 1 and copy.looks_like(who, w),
 		"clothing put in a hand is not held, and is as if the hand were empty")

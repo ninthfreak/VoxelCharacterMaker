@@ -18,7 +18,7 @@ rule meets an exact tie (two halves of a stretch it has just halved, points in a
 left to rounding, Python and Godot chose differently (TIE).
 
 A column's line lives in the upright plane it faces: `out` is how far out from its top, `drop` how far below.
-The cloth between two neighbouring columns is a flat-ish FACE. A corner of the dressed figure counts as "under" a
+The cloth between two neighboring columns is a flat-ish FACE. A corner of the dressed figure counts as "under" a
 column when it stands behind one of the column's faces, and it counts by how far the column must stand out for that
 face to clear it. (Measuring every corner along the column's own facing instead leaves knees and toes poking through
 the faces between columns: tried first, and they did.)
@@ -29,9 +29,9 @@ CLEAR = 0.14            # each corner of the figure is taken to be this much fur
 MARGIN = 0.75           # a face also minds what stands this far past either of its two columns
 INNER = 5               # rows of points a column has between its top and its trim line; they sit on its bends. Three
                         # were too few for the heavy and short bodies sitting: a column lying over the lap put its rows
-                        # on the lap's edge while its neighbour hanging at the side spread its rows down its fall, and
+                        # on the lap's edge while its neighbor hanging at the side spread its rows down its fall, and
                         # the cloth between them cut across the thick thigh
-TRIM = 1.0              # how much of a column's lower end is in the hem colour
+TRIM = 1.0              # how much of a column's lower end is in the hem color
 TIE = 1e-9              # lengths this close are equal: the first of them is taken (Godot rounds differently)
 
 
@@ -47,11 +47,11 @@ class Column:
         self.out = unit(out)                  # level: the way the column faces
         self.side = unit(side)                # level, across `out`: the way `spread` moves it
         self.hem = float(hem)                 # the height its lower end hangs to, standing
-        self.trim = bool(trim)                # its last unit of length is in the hem colour
+        self.trim = bool(trim)                # its last unit of length is in the hem color
         self.angle = float(angle)             # flare: where it hangs free it leans out by this angle, not straight down
         self.spread = spread                  # None, or (height, amount): shifted sideways below that height, by
                                               # that much at the hem
-        self.reach = float(reach)             # a column with no neighbour minds what stands this far to either side
+        self.reach = float(reach)             # a column with no neighbor minds what stands this far to either side
         self.faces = []                       # set by Cloth: (facing, along, from, to) for each face it is an edge of
         self.levels = tuple(levels)           # heights where it gets a row of points if it has rows to spare: the
                                               # same heights on every column keep the rows level where the cloth
@@ -60,12 +60,12 @@ class Column:
 
 
 class Cloth:
-    def __init__(self, name, columns, sheets, colours, frame, over, inner=INNER, facing=None):
+    def __init__(self, name, columns, sheets, colors, frame, over, inner=INNER, facing=None):
         self.name = name
         self.facing = facing                  # a sheet that hangs facing one way (a cape): that way. A skirt: None
         self.columns = columns
         self.sheets = sheets                  # [(column numbers side by side, closed into a ring or not)]
-        self.colours = colours                # {"cloth": rgb, "hem": rgb}
+        self.colors = colors                # {"cloth": rgb, "hem": rgb}
         self.frame = frame                    # the part whose turning the columns face with
         self.over = over                      # which of the figure's polygons it hangs over: f(polygon) -> bool
         self.inner = inner

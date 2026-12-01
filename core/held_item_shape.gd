@@ -3,7 +3,7 @@ class_name HeldItemShape
 extends RefCounted
 
 ## Held items (weapons, shields, tools, potions) are built from PARTS, each a simple shape placed, turned and sized in
-## the item's own space, and coloured by one of the item's roles:
+## the item's own space, and colored by one of the item's roles:
 ##
 ##   box       a block
 ##   wedge     a block whose top slopes from its back edge down to its front edge
@@ -13,7 +13,7 @@ extends RefCounted
 ##   outline   a flat shape drawn on a grid, given thickness: blades, axe heads, shields
 ##   spin      half a side view drawn on a grid and spun round its middle: bottles, handles, pommels, staff ends
 ##
-## A part fills its size: width across (x), depth (y), height (z), in the figure's units (24 a metre). A drawing is
+## A part fills its size: width across (x), depth (y), height (z), in the figure's units (24 a meter). A drawing is
 ## made on a GRID x GRID grid and stretched to the part's size: an outline's points are (across, up); a spin's are
 ## (out from the middle, up), out 0 being the middle. A part can also be mirrored: drawn twice, the second copy across
 ## the item's middle (x -> -x).
@@ -281,7 +281,7 @@ static func _area2(pts: Array) -> float:
 
 ## An anticlockwise outline ([x, y] points) cut into triangles, by ear clipping: [[i, j, k], ...] by point number.
 ## Each time, the first corner that bulges outward with no other point in or on its triangle is cut off; if there is
-## none, the first corner in a straight line with its neighbours (a triangle of no area, so the edges still meet).
+## none, the first corner in a straight line with its neighbors (a triangle of no area, so the edges still meet).
 ## A drawing that crosses itself can have neither: what is left then is not filled. lowpoly/held.py does the same.
 static func triangles(pts: Array) -> Array:
 	var left: Array = range(pts.size())
@@ -366,23 +366,23 @@ static func _outward(polys: Array) -> void:
 
 # --------------------------------------------------------------------------------------------- an item ---
 
-## Every polygon of a held item, in its own space: [{pts (flat), colour, part (its number), mirrored}].
-## colours: role -> Color (a role it lacks is grey).
-static func polygons(item: GarmentItem, colours: Dictionary) -> Array:
+## Every polygon of a held item, in its own space: [{pts (flat), color, part (its number), mirrored}].
+## colors: role -> Color (a role it lacks is gray).
+static func polygons(item: GarmentItem, colors: Dictionary) -> Array:
 	var out: Array = []
 	for i in item.parts.size():
 		var part: Dictionary = item.parts[i]
-		var colour: Color = colours.get(String(part.get("role", "")), Color8(128, 128, 128))
+		var color: Color = colors.get(String(part.get("role", "")), Color8(128, 128, 128))
 		var made := part_polygons(part)
 		for flat in made:
-			out.append({"pts": flat, "colour": colour, "part": i, "mirrored": false})
+			out.append({"pts": flat, "color": color, "part": i, "mirrored": false})
 		if bool(part.get("mirror", false)):
 			for flat in made:
 				var m := PackedFloat64Array()
 				var f: PackedFloat64Array = flat
 				for k in range(f.size() / 3 - 1, -1, -1):          # across the middle, and turned round to face out
 					m.append_array(Vec64.v(-f[3 * k], f[3 * k + 1], f[3 * k + 2]))
-				out.append({"pts": m, "colour": colour, "part": i, "mirrored": true})
+				out.append({"pts": m, "color": color, "part": i, "mirrored": true})
 	return out
 
 
@@ -423,11 +423,11 @@ static func in_hand(item: GarmentItem, at: PackedFloat64Array, side: String) -> 
 
 
 ## Draw a held item in a figure's hand ("L" or "R"): every corner rides that forearm.
-static func add_to_figure(figure: LowpolyFigure, item: GarmentItem, colours: Dictionary, side: String) -> void:
+static func add_to_figure(figure: LowpolyFigure, item: GarmentItem, colors: Dictionary, side: String) -> void:
 	var placed := in_hand(item, palm(figure, side), side)
 	var mirrored := side == RegionMap.SIDE_LEFT
 	var part := "forearm_" + side
-	for q in polygons(item, colours):
+	for q in polygons(item, colors):
 		var flat: PackedFloat64Array = q["pts"]
 		var corners := PackedInt32Array()
 		for k in flat.size() / 3:
@@ -435,5 +435,5 @@ static func add_to_figure(figure: LowpolyFigure, item: GarmentItem, colours: Dic
 			corners.push_back(figure.add_point(p, {part: 1.0}))
 		if mirrored:
 			corners.reverse()
-		figure.polygons.append({"corners": corners, "colour": q["colour"], "region": "", "part": part, "piece": PIECE,
+		figure.polygons.append({"corners": corners, "color": q["color"], "region": "", "part": part, "piece": PIECE,
 			"hidden": false, "by": item.id, "at": side})

@@ -10,7 +10,7 @@ the head are their own closed pieces that overlap it.
 This file also holds the first two cuts (LIGHT / FULL: bodies "A" and "B" of the first sheets), made for shape
 alone, which the look was approved from. The bodies the clothing system uses are built in body.py, with their edges on the clothing regions.
 
-Units are the clay's (24 to the metre). x across (mirror plane x = 12), y depth (front is -y), z up.
+Units are the clay's (24 to the meter). x across (mirror plane x = 12), y depth (front is -y), z up.
 """
 import numpy as np
 import clay
@@ -104,7 +104,7 @@ def snap(ring, pts, axes=(0, 1)):
     return ring
 
 
-def inside_centre(sdf, guess, z, reach=1.2):
+def inside_center(sdf, guess, z, reach=1.2):
     """A point inside the slice at height z near guess (x, y), or None if the slice is empty there."""
     g = np.linspace(-reach, reach, 13)
     X, Y = np.meshgrid(guess[0] + g, guess[1] + g)
@@ -177,7 +177,7 @@ def oriented(polys, sdf):
 # ------------------------------------------------------------------------------------------------ the pieces ---
 
 def _mirror_ring(half):
-    """half = points from front centre round the +x side to back centre; returns the full ring."""
+    """half = points from front center round the +x side to back center; returns the full ring."""
     rest = [np.array([2.0 * CX - p[0], p[1], p[2]]) for p in half[-2:0:-1]]
     return np.array(list(half) + rest)
 
@@ -208,12 +208,12 @@ def torso_ring(z, cols, yc=0.25, flat=None):
     shoulder is cut off; the first cuts took whichever point came first."""
     o = np.array([CX, CY + yc, z])
     if sdf_skin(o[None, :])[0] >= 0:
-        o = inside_centre(sdf_skin, (CX, CY + yc), z, 2.0)
+        o = inside_center(sdf_skin, (CX, CY + yc), z, 2.0)
     pts = outline(sdf_torso_cut, o)
     side = pts[pts[:, 0] >= CX - 1e-6]
-    half = [pts[0].copy()]                                        # front centre: straight ahead of the axis
+    half = [pts[0].copy()]                                        # front center: straight ahead of the axis
     half += [support(side, a, flat=flat) for a in cols]
-    half.append(pts[len(pts) // 2])                               # back centre
+    half.append(pts[len(pts) // 2])                               # back center
     half = snap(half, side, axes=(1,))
     half[0][0] = CX; half[-1][0] = CX
     return half
@@ -231,7 +231,7 @@ def crotch():
 
 def hip_half_ring(z, cols, c_point=None):
     """Above the crotch: one side's half of the outline, closed along the mirror plane."""
-    o = inside_centre(lambda p: np.maximum(sdf_skin(p), CX + 0.6 - p[:, 0]), (CX + 2.6, CY + 0.4), z, 2.0)
+    o = inside_center(lambda p: np.maximum(sdf_skin(p), CX + 0.6 - p[:, 0]), (CX + 2.6, CY + 0.4), z, 2.0)
     pts = outline(sdf_skin, o, half=True)
     on_plane = pts[pts[:, 0] < CX + 0.03]
     f = np.array([CX, on_plane[:, 1].min(), z]); r = np.array([CX, on_plane[:, 1].max(), z])
@@ -246,7 +246,7 @@ def hip_half_ring(z, cols, c_point=None):
 def leg_ring(z, cols):
     """Below the crotch: a free ring round one leg. cols are directions (0 = front, 90 = outer side)."""
     q = M["thigh"][0] if z > KNEE_Z else M["calf"][0]
-    o = inside_centre(sdf_leg, (CX + q[0], CY + q[1]), z, 1.5)
+    o = inside_center(sdf_leg, (CX + q[0], CY + q[1]), z, 1.5)
     pts = outline(sdf_skin, o, half=True)
     return snap([support(pts, a) for a in cols], pts)
 
@@ -287,7 +287,7 @@ def build_arm(spec):
                     full=[top - 0.2, top - 0.9, dz - 0.4, 19.8, 17.4, 15.2, 12.8, hz + 0.8, hz - 0.4, hb + 0.3])[spec["name"]]
     rings = []
     for z in stations:
-        o = inside_centre(sdf_arm, cen(z), z, 1.0)
+        o = inside_center(sdf_arm, cen(z), z, 1.0)
         pts = outline(sdf_arm, o, rmax=5.0)
         rings.append(snap([support(pts, a) for a in spec["arm_cols"]], pts))
     f.loft(rings)

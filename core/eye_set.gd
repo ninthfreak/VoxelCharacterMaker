@@ -6,11 +6,11 @@ extends RefCounted
 ##
 ## Every look -- neutral, blink, angry, a wink -- is made by the lid-and-brow
 ## system (EyeLids) over this one drawing, so a set is just the open eye and its
-## colours. (The old per-expression drawings were retired by the owner; a file
+## colors. (The old per-expression drawings were retired by the owner; a file
 ## that still has them loads its "neutral" drawing as the eye.)
 ##
-## Eyes work like clothes. Their roles -- white, pupil, line -- take colours from
-## the wardrobe palette through colourways, so eye colour is a colourway. They
+## Eyes work like clothes. Their roles -- white, pupil, line -- take colors from
+## the wardrobe palette through colorways, so eye color is a colorway. They
 ## are not optional: every character has exactly one eye set.
 ##
 ## The drawing is stored per eye in BOX CELLS: c counts from that eye's OUTER
@@ -39,12 +39,12 @@ const EYE_RIGHT := "right"   ## the screen-right eye
 
 ## The drawing's name in older files, which kept one per expression.
 const LEGACY_NEUTRAL := "neutral"
-const DEFAULT_COLOURWAY := "default"
+const DEFAULT_COLORWAY := "default"
 
 var id: String = ""
 var name: String = ""
-## colourway name -> {role -> palette colour name}
-var colourways: Dictionary = {}
+## colorway name -> {role -> palette color name}
+var colorways: Dictionary = {}
 ## The open eye: {"left": {Vector2i: role}, "right": {Vector2i: role}}
 var cells: Dictionary = {EYE_LEFT: {}, EYE_RIGHT: {}}
 
@@ -53,13 +53,13 @@ static func create(p_id: String, p_name: String) -> EyeSet:
 	var eyes := EyeSet.new()
 	eyes.id = p_id
 	eyes.name = p_name
-	eyes.colourways = {DEFAULT_COLOURWAY: default_colours()}
+	eyes.colorways = {DEFAULT_COLORWAY: default_colors()}
 	return eyes
 
 
-## The palette names the stock eye colours use. Wardrobe.create_default puts
+## The palette names the stock eye colors use. Wardrobe.create_default puts
 ## these in the palette.
-static func default_colours() -> Dictionary:
+static func default_colors() -> Dictionary:
 	return {ROLE_WHITE: "eye_white", ROLE_PUPIL: "eye_dark", ROLE_LINE: "lid"}
 
 
@@ -108,52 +108,52 @@ func is_symmetric() -> bool:
 	return eye_cells(EYE_LEFT) == eye_cells(EYE_RIGHT)
 
 
-# -------------------------------------------------------------- colours ----
+# -------------------------------------------------------------- colors ----
 
-func colourway_names() -> Array[String]:
+func colorway_names() -> Array[String]:
 	var out: Array[String] = []
-	for k in colourways.keys():
+	for k in colorways.keys():
 		out.append(String(k))
 	out.sort()
 	return out
 
 
-func first_colourway() -> String:
-	if colourways.has(DEFAULT_COLOURWAY):
-		return DEFAULT_COLOURWAY
-	var names := colourway_names()
+func first_colorway() -> String:
+	if colorways.has(DEFAULT_COLORWAY):
+		return DEFAULT_COLORWAY
+	var names := colorway_names()
 	return names[0] if not names.is_empty() else ""
 
 
-func palette_key_for(colourway: String, role: String) -> String:
-	var set_for: Dictionary = colourways.get(colourway, {})
+func palette_key_for(colorway: String, role: String) -> String:
+	var set_for: Dictionary = colorways.get(colorway, {})
 	return String(set_for.get(role, ""))
 
 
-func set_palette_key(colourway: String, role: String, palette_key: String) -> void:
-	if not colourways.has(colourway):
-		colourways[colourway] = {}
-	(colourways[colourway] as Dictionary)[role] = palette_key
+func set_palette_key(colorway: String, role: String, palette_key: String) -> void:
+	if not colorways.has(colorway):
+		colorways[colorway] = {}
+	(colorways[colorway] as Dictionary)[role] = palette_key
 
 
-func add_colourway(colourway: String, copy_from: String = "") -> void:
-	if colourways.has(colourway):
+func add_colorway(colorway: String, copy_from: String = "") -> void:
+	if colorways.has(colorway):
 		return
-	var source: Dictionary = colourways.get(copy_from, default_colours())
-	colourways[colourway] = source.duplicate()
+	var source: Dictionary = colorways.get(copy_from, default_colors())
+	colorways[colorway] = source.duplicate()
 
 
 # --------------------------------------------------------------- JSON I/O ---
 
 func to_json() -> Dictionary:
 	var ways := {}
-	for colourway in colourways.keys():
-		var set_for: Dictionary = colourways[colourway]
+	for colorway in colorways.keys():
+		var set_for: Dictionary = colorways[colorway]
 		var copy := {}
 		for role in set_for.keys():
 			copy[String(role)] = String(set_for[role])
-		ways[String(colourway)] = copy
-	return {"name": name, "colourways": ways, "eye": {
+		ways[String(colorway)] = copy
+	return {"name": name, "colorways": ways, "eye": {
 		EYE_LEFT: _cells_to_list(eye_cells(EYE_LEFT)),
 		EYE_RIGHT: _cells_to_list(eye_cells(EYE_RIGHT)),
 	}}
@@ -174,15 +174,15 @@ static func from_json(p_id: String, data: Dictionary) -> EyeSet:
 	var eyes := EyeSet.new()
 	eyes.id = p_id
 	eyes.name = String(data.get("name", p_id))
-	var ways: Dictionary = data.get("colourways", {})
-	for colourway in ways.keys():
-		var set_for: Dictionary = ways[colourway]
+	var ways: Dictionary = data.get("colorways", {})
+	for colorway in ways.keys():
+		var set_for: Dictionary = ways[colorway]
 		var copy := {}
 		for role in set_for.keys():
 			copy[String(role)] = String(set_for[role])
-		eyes.colourways[String(colourway)] = copy
-	if eyes.colourways.is_empty():
-		eyes.colourways[DEFAULT_COLOURWAY] = default_colours()
+		eyes.colorways[String(colorway)] = copy
+	if eyes.colorways.is_empty():
+		eyes.colorways[DEFAULT_COLORWAY] = default_colors()
 	# Older files kept a drawing per expression; their neutral one is the eye.
 	var drawing: Dictionary = data.get("eye", {})
 	if drawing.is_empty():

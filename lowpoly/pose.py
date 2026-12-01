@@ -197,15 +197,15 @@ def laid(body, look, pose):
 def posed(body, look, pose):
     """A dressed figure in a pose, to draw: [(polygon, rgb)]."""
     bent, cloths = laid(body, look, pose)
-    return [(pts, q["rgb"]) for q, pts in bent] + [(pts, cloth.colours[role]) for cloth, made in cloths for pts, role in made]
+    return [(pts, q["rgb"]) for q, pts in bent] + [(pts, cloth.colors[role]) for cloth, made in cloths for pts, role in made]
 
 
 def posed_groups(body, look, pose):
-    """The same, as picture.prepare_coloured takes it: the parts of the face that are drawn in their own colour,
+    """The same, as picture.prepare_colored takes it: the parts of the face that are drawn in their own color,
     untouched by the light (eye white, pupil), apart from everything that is lit."""
     bent, cloths = laid(body, look, pose)
     lit = [(pts, q["rgb"]) for q, pts in bent if not q.get("unlit")]
-    lit += [(pts, cloth.colours[role]) for cloth, made in cloths for pts, role in made]
+    lit += [(pts, cloth.colors[role]) for cloth, made in cloths for pts, role in made]
     return {"all": lit, "unlit:face": [(pts, q["rgb"]) for q, pts in bent if q.get("unlit")]}
 
 
@@ -233,29 +233,29 @@ def rounded_ends(polys):
     """For one part: close every open loop of its surface with a rounded end, bulging away from the part.
     polys: [dict(pts, rgb)]. Returns extra [(polygon, rgb)]."""
     key = lambda v: tuple(np.round(v, 4))
-    count = {}; colour = {}; pos = {}
+    count = {}; color = {}; pos = {}
     for q in polys:
         p = q["pts"]
         for i in range(len(p)):
             a, b = key(p[i]), key(p[(i + 1) % len(p)])
             if a == b: continue
             e = (a, b) if a < b else (b, a)
-            count[e] = count.get(e, 0) + 1; colour[e] = q["rgb"]; pos[a] = p[i]; pos[b] = p[(i + 1) % len(p)]
+            count[e] = count.get(e, 0) + 1; color[e] = q["rgb"]; pos[a] = p[i]; pos[b] = p[(i + 1) % len(p)]
     open_edges = [e for e, n in count.items() if n == 1]
     if not open_edges: return []
-    centre = np.mean([q["pts"].mean(axis=0) for q in polys], axis=0)
+    center = np.mean([q["pts"].mean(axis=0) for q in polys], axis=0)
     extra = []
     for loop in _loops(open_edges):
         pts = np.array([pos[k] for k in loop])
-        # a loop that touches the centre line twice is two openings side by side (the pelvis's two leg openings)
+        # a loop that touches the center line twice is two openings side by side (the pelvis's two leg openings)
         on = [i for i, p in enumerate(pts) if abs(p[0] - CX) < 1e-6]
         groups = [pts]
         if len(on) == 2 and (pts[:, 0].max() - CX) > 0.5 and (CX - pts[:, 0].min()) > 0.5:
             i, j = on
             groups = [pts[i:j + 1], np.concatenate([pts[j:], pts[:i + 1]])]
-        rgb = colour[(loop[0], loop[1]) if loop[0] < loop[1] else (loop[1], loop[0])]
+        rgb = color[(loop[0], loop[1]) if loop[0] < loop[1] else (loop[1], loop[0])]
         for g in groups:
-            c = g.mean(axis=0); u = c - centre; u /= max(np.linalg.norm(u), 1e-9)
+            c = g.mean(axis=0); u = c - center; u /= max(np.linalg.norm(u), 1e-9)
             depth = 0.6 * np.mean(np.linalg.norm(g - c, axis=1))
             rings = [g] + [c + np.cos(np.radians(a)) * (g - c) + np.sin(np.radians(a)) * depth * u for a in (35.0, 68.0)]
             n = len(g)

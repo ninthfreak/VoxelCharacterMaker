@@ -2,7 +2,7 @@
 class_name PreviewView
 extends VBoxContainer
 
-## One 3D preview: a figure, a camera you can orbit, the labelled view buttons, a bar for what figure is shown
+## One 3D preview: a figure, a camera you can orbit, the labeled view buttons, a bar for what figure is shown
 ## (body, head, pose, shading: the workspace fills it), and painting on the figure.
 ##
 ## Every workspace has its own, so the camera of one tab is not moved by another. Only the visible one renders.
@@ -322,7 +322,7 @@ func _place_readout(pointer: Vector2) -> void:
 ## Show a held item on its own, to be put together by hand (ItemStage): `selected` is the part chosen (-1 for none),
 ## `also` the others chosen with it, `mode` an ItemStage.Mode. `refit`: frame it afresh (another item), keeping the
 ## way the camera looks.
-func show_item(item: GarmentItem, colours: Dictionary, selected: int, mode: int, refit: bool = false,
+func show_item(item: GarmentItem, colors: Dictionary, selected: int, mode: int, refit: bool = false,
 		also: Array = []) -> void:
 	var first := not showing_item
 	showing_item = true
@@ -334,7 +334,7 @@ func show_item(item: GarmentItem, colours: Dictionary, selected: int, mode: int,
 	camera.allow_flat = true                     # straight-on views of an item are flat, to line parts up by eye
 	for bar in _toolbars:
 		bar.visible = true
-	item_stage.show_item(item, colours, selected, mode, also)
+	item_stage.show_item(item, colors, selected, mode, also)
 	if first:
 		fit_if_untouched()
 	elif refit:

@@ -16,7 +16,7 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 	var names: Array[String] = []
 	for id in w.character_ids():
 		names.append(w.character(id).name)
-	t.check_equal(names, ["Elder", "Farmer", "Traveller", "Villager"] as Array[String], "four, listed by name")
+	t.check_equal(names, ["Elder", "Farmer", "Traveler", "Villager"] as Array[String], "four, listed by name")
 	for id in w.character_ids():
 		var who := w.character(id)
 		var f := LowpolyAssembler.assemble(library, who.make_request(w))
@@ -42,18 +42,18 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 	who.mouth = "frown"
 	who.brow_hair = "hair_black"
 	who.hair_id = "short_crop"
-	who.hair_colourway = "no such colourway"
+	who.hair_colorway = "no such colorway"
 	who.accessory_id = "long_beard"
-	who.worn = [{"item": "tunic", "colourway": "rust"}, {"item": "gone", "colourway": "default"},
-		{"item": "boots", "colourway": "missing"}, {"item": "ponytail", "colourway": "default"}]
+	who.worn = [{"item": "tunic", "colorway": "rust"}, {"item": "gone", "colorway": "default"},
+		{"item": "boots", "colorway": "missing"}, {"item": "ponytail", "colorway": "default"}]
 	var req := who.make_request(w)
 	t.check(req.body_id == "female_heavy" and req.head_shape == "boxy" and req.skin_tone == "deep"
 		and req.lids == "angry" and req.mouth == "frown", "body, head, skin, eyelids and mouth as saved")
-	t.check_equal(req.worn, [{"item": "tunic", "colourway": "rust"}, {"item": "boots", "colourway": "default"}],
-		"clothes the wardrobe has, in colourways it has (an item it lacks, or a feature, is left out)")
-	t.check_equal(req.features, [{"item": "short_crop", "colourway": "default"}, {"item": "long_beard", "colourway": "default"}],
-		"hair and the face accessory, a missing colourway falling back to the first")
-	t.check(req.brow_colour.is_equal_approx(Palette.brow_from_hair(w.colour("hair_black"))), "brows like black hair")
+	t.check_equal(req.worn, [{"item": "tunic", "colorway": "rust"}, {"item": "boots", "colorway": "default"}],
+		"clothes the wardrobe has, in colorways it has (an item it lacks, or a feature, is left out)")
+	t.check_equal(req.features, [{"item": "short_crop", "colorway": "default"}, {"item": "long_beard", "colorway": "default"}],
+		"hair and the face accessory, a missing colorway falling back to the first")
+	t.check(req.brow_color.is_equal_approx(Palette.brow_from_hair(w.color("hair_black"))), "brows like black hair")
 
 	t.group("characters: the wardrobe keeps them whole")
 	w.add_character(who)
@@ -61,8 +61,8 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 	w.remove_item("tunic")
 	t.check(who.hair_id == "" and not who.uses_item("tunic") and who.uses_item("boots"),
 		"deleting an item takes it off every character (hair slot and clothes)")
-	t.check(w.colour_users("hair_black").has("character Test (brows)"), "a character's brows count as using a colour")
-	t.check(w.character("farmer").uses_item("full_beard") and not w.character("traveller").uses_item("tunic"),
+	t.check(w.color_users("hair_black").has("character Test (brows)"), "a character's brows count as using a color")
+	t.check(w.character("farmer").uses_item("full_beard") and not w.character("traveler").uses_item("tunic"),
 		"and only the item: other characters keep theirs")
 
 

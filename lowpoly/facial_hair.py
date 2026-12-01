@@ -2,23 +2,23 @@
 
 Facial hair is four parts, each on or off, and one length for all of them:
 
-  parts     moustache   above the mouth
+  parts     mustache   above the mouth
             sideburns   in front of each ear, from about the bottom of the ear up to the hair (on a bald head, up to
                         the top of the ear)
             goatee      the chin: from under the mouth, down the front of the jaw and under it
             cheeks      the rest of a beard, between the sideburns and the goatee: the jaw, the lower cheeks, and the
                         face beside the mouth, up to a line from beside the mouth to the foot of the sideburn
   length    thickness done the way clothes do bulk:
-            stubble     a tint over the skin, as if seen through, flush with the face: the game's stubble colour,
+            stubble     a tint over the skin, as if seen through, flush with the face: the game's stubble color,
                         which it works out from the skin and the hair
-            short       the hair's colour, opaque, still flush with the face
+            short       the hair's color, opaque, still flush with the face
             medium      grown out from the face by half a step of bulk
             long        grown out by a whole step
 
-A full beard has every part on, an Amish beard every part but the moustache, and so on (PRESETS).
+A full beard has every part on, an Amish beard every part but the mustache, and so on (PRESETS).
 
 Every part is made of the head's own polygons. The polygons a part covers are cut along its edge, and the ordinary
-garment rules of dress.py recolour them, or lift them and give them their edges, as they do a sleeve. So facial hair
+garment rules of dress.py recolor them, or lift them and give them their edges, as they do a sleeve. So facial hair
 follows every head's own shape. The game's three facial hair items (setting "style": stubble, chinstrap, full beard)
 are read as parts and a length (GAME_STYLES).
 """
@@ -26,15 +26,15 @@ import numpy as np
 import body as lb, heads as hd
 
 CX = lb.CX
-PARTS = ("moustache", "sideburns", "goatee", "cheeks")
+PARTS = ("mustache", "sideburns", "goatee", "cheeks")
 LENGTHS = {"stubble": 0.0, "short": 0.0, "medium": 0.5, "long": 1.0}    # how far each length stands out, in steps of bulk
 PRESETS = {
     "full beard": PARTS,
     "Amish": ("sideburns", "goatee", "cheeks"),
     "mutton chops": ("sideburns", "cheeks"),
-    "goatee and moustache": ("moustache", "goatee"),
+    "goatee and mustache": ("mustache", "goatee"),
     "goatee": ("goatee",),
-    "moustache": ("moustache",),
+    "mustache": ("mustache",),
     "sideburns": ("sideburns",),
 }
 GAME_STYLES = {"stubble": (PARTS, "stubble"), "chinstrap": (PRESETS["Amish"], "medium"), "full_beard": (PARTS, "medium")}
@@ -45,7 +45,7 @@ CHEEK_LINE = (29.95, 30.15, 30.55, SIDEBURN_FOOT)   # the top of the cheeks: bes
 MOUTH_ROOM = 1.2                 # beside the mouth the cheeks keep this far from the middle of the face
 MOUTH_FLOOR = 29.12              # under the mouth the goatee comes up to here
 GOATEE_HALF = (2.0, 1.5)         # half the goatee's width: at the top of the jaw, and under the chin
-MOUSTACHE = [(0.0, 29.66, 30.42), (1.0, 29.62, 30.28), (2.1, 29.50, 29.86)]   # from the middle of the face outward: (how far out, lower edge, upper edge)
+MUSTACHE = [(0.0, 29.66, 30.42), (1.0, 29.62, 30.28), (2.1, 29.50, 29.86)]   # from the middle of the face outward: (how far out, lower edge, upper edge)
 
 
 def read(params):
@@ -70,7 +70,7 @@ def item(parts, length):
     on = [p for p in PARTS if p in parts]
     params = {p: p in on for p in PARTS}; params["length"] = length
     item_id = "facial hair: " + (", ".join(on) or "none") + ", " + length
-    return item_id, dict(category="facial_hair", name=item_id, colourways={"default": {"hair": "@hair", "stubble": "@stubble"}}, coverage={},
+    return item_id, dict(category="facial_hair", name=item_id, colorways={"default": {"hair": "@hair", "stubble": "@stubble"}}, coverage={},
                          draw_order=65, edge_style="soft", mirror=True, roles=["hair", "stubble"], specials=[dict(type="facial_hair", params=params)])
 
 
@@ -96,7 +96,7 @@ def _split(r, point, normal):
 
 def _carve(polys, pick, planes, claim):
     """Cut every picked polygon down to the part inside all the planes, and give that part the claim. A plane is (a
-    point on it, its normal pointing in). What is cut away stays as it was. A claim is (bulk, draw order, colour), as
+    point on it, its normal pointing in). What is cut away stays as it was. A claim is (bulk, draw order, color), as
     dress.py reads them."""
     out = []
     for r in polys:
@@ -128,9 +128,9 @@ def _tidy(p):
 
 
 def _merge(polys):
-    """Join neighbouring pieces cut from the same polygon of the head that carry the same claims, wherever the two
+    """Join neighboring pieces cut from the same polygon of the head that carry the same claims, wherever the two
     together are still convex: a cut only needs to stay where the claims on its two sides differ. Corners on a straight
-    run are dropped; conform() puts back those that a neighbour needs."""
+    run are dropped; conform() puts back those that a neighbor needs."""
     key = lambda v: tuple(np.round(v, 5))
     newell = lambda p: sum(np.cross(p[i], p[(i + 1) % len(p)]) for i in range(len(p)))
     area = lambda p: 0.5 * float(np.linalg.norm(newell(p)))
@@ -172,7 +172,7 @@ def _merge(polys):
 
 def conform(polys, piece="head"):
     """After cutting: give every polygon of the piece the corners that other polygons have on its edges, so that
-    neighbours share whole edges again. dress.py looks across an edge to find the neighbour a hem steps down to."""
+    neighbors share whole edges again. dress.py looks across an edge to find the neighbor a hem steps down to."""
     seen = {}
     for r in polys:
         if r["piece"] == piece:
@@ -232,12 +232,12 @@ def areas(head, hair):
         face = np.array([s * tilt, -1.0, 0.0]) / np.hypot(tilt, 1.0)                        # its outward normal
         goatee_in = (np.array([CX + s * g0, 0.0, hd.BELT[0]]), np.array([-s, 0.0, -slope]))   # the goatee's edge, pointing in
         goatee_out = (goatee_in[0], -goatee_in[1])
-        # the moustache: each piece a convex quad on the flat of the face, above the mouth
-        for (ua, la, ha), (ub, lb_, hb) in zip(MOUSTACHE[:-1], MOUSTACHE[1:]):
+        # the mustache: each piece a convex quad on the flat of the face, above the mouth
+        for (ua, la, ha), (ub, lb_, hb) in zip(MUSTACHE[:-1], MUSTACHE[1:]):
             corners = [flat(ua, la), flat(ub, lb_), flat(ub, hb), flat(ua, ha)]
             middle = np.mean(corners, axis=0)
             planes = [line(corners[k], corners[(k + 1) % 4], face, middle) for k in range(4)]
-            out.append(("moustache", ring(3, 0, s), planes))
+            out.append(("mustache", ring(3, 0, s), planes))
         # the sideburn: the column in front of the ear, from its foot up to the hair or the top of the ear
         out.append(("sideburns", ring(2, 3, s), [] if hair else [down(EAR_TOP)]))
         # the goatee: under the mouth, then a strip down the front of the jaw and under the chin
@@ -261,13 +261,13 @@ def areas(head, hair):
     return out
 
 
-def on_head(polys, parts, length, colours, order, head, hair, who=None, dz=0.0):
+def on_head(polys, parts, length, colors, order, head, hair, who=None, dz=0.0):
     """The figure's polygons with facial hair marked on the head: a new list in which the polygons it covers carry a
-    claim (bulk, draw order, colour, who), cut along its edge. parts: which of PARTS are on. colours: "hair" and
+    claim (bulk, draw order, color, who), cut along its edge. parts: which of PARTS are on. colors: "hair" and
     "stubble". head: the name of the head's shape. hair: whether hair is worn. who: the item, for dress.py to name.
     dz: how far the head stands from the head library's heights (a short body's head sits lower)."""
     if not parts: return polys
-    claim = (LENGTHS[length], order, colours["stubble" if length == "stubble" else "hair"], who)
+    claim = (LENGTHS[length], order, colors["stubble" if length == "stubble" else "hair"], who)
     up = np.array([0.0, 0.0, dz])
     for part, pick, planes in areas(head, hair):
         if part in parts: polys = _carve(polys, pick, [(p + up, n) for p, n in planes] if dz else planes, claim)
@@ -275,10 +275,10 @@ def on_head(polys, parts, length, colours, order, head, hair, who=None, dz=0.0):
 
 
 def cover():
-    """The moustache as flat polygons on the face [(x from the face's centre line, height)], each on one side of the
-    centre line: what it hides of the mouth, once it is more than stubble."""
+    """The mustache as flat polygons on the face [(x from the face's center line, height)], each on one side of the
+    center line: what it hides of the mouth, once it is more than stubble."""
     out = []
     for s in (1.0, -1.0):
-        for (ua, la, ha), (ub, lb_, hb) in zip(MOUSTACHE[:-1], MOUSTACHE[1:]):
+        for (ua, la, ha), (ub, lb_, hb) in zip(MUSTACHE[:-1], MUSTACHE[1:]):
             out.append([(s * ua, la), (s * ub, lb_), (s * ub, hb), (s * ua, ha)])
     return out

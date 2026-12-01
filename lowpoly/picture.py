@@ -50,20 +50,20 @@ def prepare(parts):
     return dict(tris=np.array(tris), flat=np.array(flat), smooth=np.array(smooth), edges=edges)
 
 
-def prepare_coloured(groups):
-    """groups: {name: [(polygon array, (r, g, b))]} -> as prepare(), plus one colour per triangle.
-    A group whose name starts with "unlit:" is drawn in its own colour, untouched by the light."""
+def prepare_colored(groups):
+    """groups: {name: [(polygon array, (r, g, b))]} -> as prepare(), plus one color per triangle.
+    A group whose name starts with "unlit:" is drawn in its own color, untouched by the light."""
     prep = prepare({k: [p for p, _ in v] for k, v in groups.items()})
     cols = []; unlit = []
     for name, v in groups.items():
         for p, c in v:
             cols += [c] * (len(p) - 2); unlit += [name.startswith("unlit:")] * (len(p) - 2)
-    prep["colour"] = np.array(cols, float); prep["unlit"] = np.array(unlit, bool)
+    prep["color"] = np.array(cols, float); prep["unlit"] = np.array(unlit, bool)
     return prep
 
 
-def render(prep, yaw_deg=0.0, pitch_deg=0.0, scale=15.0, width=26.0, z_range=(-0.5, 43.0), colour=(206, 190, 172),
-           mode="facet", ss=3, centre_x=12.0, centre_y=12.0, line=(58, 50, 46)):
+def render(prep, yaw_deg=0.0, pitch_deg=0.0, scale=15.0, width=26.0, z_range=(-0.5, 43.0), color=(206, 190, 172),
+           mode="facet", ss=3, center_x=12.0, center_y=12.0, line=(58, 50, 46)):
     px = scale * ss
     yaw, pitch = np.radians(yaw_deg), np.radians(pitch_deg)
     fwd = np.array([-np.sin(yaw) * np.cos(pitch), np.cos(yaw) * np.cos(pitch), -np.sin(pitch)])
@@ -71,7 +71,7 @@ def render(prep, yaw_deg=0.0, pitch_deg=0.0, scale=15.0, width=26.0, z_range=(-0
     up = np.cross(right, fwd); up /= np.linalg.norm(up)
     if up[2] < 0: up = -up
     W = int(width * px); H = int((z_range[1] - z_range[0]) * px)
-    centre = np.array([centre_x, centre_y, (z_range[0] + z_range[1]) / 2.0])
+    center = np.array([center_x, center_y, (z_range[0] + z_range[1]) / 2.0])
     key = (-0.45 * right + 0.55 * up - 0.7 * fwd); key /= np.linalg.norm(key)
     fill = (0.6 * right + 0.1 * up - 0.75 * fwd); fill /= np.linalg.norm(fill)
 
@@ -79,7 +79,7 @@ def render(prep, yaw_deg=0.0, pitch_deg=0.0, scale=15.0, width=26.0, z_range=(-0
         return 0.34 + 0.52 * np.clip(n @ key, 0, 1) + 0.16 * np.clip(n @ fill, 0, 1) + 0.06 * np.clip(n[..., 2], 0, 1)
 
     def screen(P):
-        rel = P - centre
+        rel = P - center
         return (rel @ right + width / 2.0) * px, ((z_range[1] - z_range[0]) / 2.0 - rel @ up) * px, rel @ fwd
 
     zbuf = np.full((H, W), np.inf); shade = np.zeros((H, W)); hit = np.zeros((H, W), bool); tid = np.zeros((H, W), np.int64)
@@ -88,7 +88,7 @@ def render(prep, yaw_deg=0.0, pitch_deg=0.0, scale=15.0, width=26.0, z_range=(-0
     # lit from the side the viewer sees: a sheet of cloth (a cape, the inside of a skirt) is seen from both sides
     seen = np.where((prep["flat"] @ fwd)[:, None] > 0, -1.0, 1.0)
     flat_i = lit(prep["flat"] * seen); smooth_i = lit((prep["smooth"] * seen[:, None, :]).reshape(-1, 3)).reshape(-1, 3)
-    if "unlit" in prep:                                            # eyes: their own colour, as the project draws them
+    if "unlit" in prep:                                            # eyes: their own color, as the project draws them
         flat_i = np.where(prep["unlit"], 1.0, flat_i); smooth_i = np.where(prep["unlit"][:, None], 1.0, smooth_i)
     for t in range(T.shape[0]):
         x, y, z = sx[t], sy[t], sz[t]
@@ -112,7 +112,7 @@ def render(prep, yaw_deg=0.0, pitch_deg=0.0, scale=15.0, width=26.0, z_range=(-0
         shade[y0:y1, x0:x1][win] = val[win]; hit[y0:y1, x0:x1][win] = True; tid[y0:y1, x0:x1][win] = t
 
     img = np.zeros((H, W, 3)); img[:] = BG
-    base = prep["colour"][tid[hit]] if "colour" in prep else np.array(colour, float)[None, :]
+    base = prep["color"][tid[hit]] if "color" in prep else np.array(color, float)[None, :]
     img[hit] = np.clip(shade[hit][:, None] * base, 0, 255)
     if mode == "lines":
         lw = max(1, int(round(ss * 0.6)))

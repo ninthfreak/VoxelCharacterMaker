@@ -62,7 +62,7 @@ var camera: Camera3D = null
 ## The figure's material (LowpolyRig.material()): the item is lit as a figure is.
 var body_material: Material = null
 var item: GarmentItem = null
-var colours: Dictionary = {}
+var colors: Dictionary = {}
 var selected: int = -1
 ## The other parts chosen along with `selected` (Shift+click): moved, nudged, deleted and copied with it.
 var also: Array = []
@@ -86,7 +86,7 @@ var _polys: Array = []              ## [corners (item space), part, mirrored]
 var _hand_polys: Array = []         ## the hand's polygons where it is drawn (item space)
 var _floor := 0.0
 var _handles: Array = []            ## {axis, sign, view}
-var _ring := {}                     ## {centre (view), radius, axis} or {}
+var _ring := {}                     ## {center (view), radius, axis} or {}
 var _knobs: Array = []              ## {grab, view}
 var _press := {}
 var _dragging := false
@@ -146,9 +146,9 @@ static func hand_of(library: LowpolyLibrary, body_id: String) -> Array:
 	return out
 
 
-func show_item(p_item: GarmentItem, p_colours: Dictionary, p_selected: int, p_mode: int, p_also: Array = []) -> void:
+func show_item(p_item: GarmentItem, p_colors: Dictionary, p_selected: int, p_mode: int, p_also: Array = []) -> void:
 	item = p_item
-	colours = p_colours
+	colors = p_colors
 	selected = p_selected
 	also = p_also.duplicate()
 	mode = p_mode
@@ -232,16 +232,16 @@ static func turned(rotation: Array, axis: int, degrees: float) -> Array:
 
 # -------------------------------------------------------------------------------------------- drawing ---
 
-static func _material(colour: Color, priority: int, over: bool = true) -> StandardMaterial3D:
-	var key := "%s/%d/%s" % [colour.to_html(), priority, over]
+static func _material(color: Color, priority: int, over: bool = true) -> StandardMaterial3D:
+	var key := "%s/%d/%s" % [color.to_html(), priority, over]
 	if not _materials.has(key):
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = colour
+		m.albedo_color = color
 		m.no_depth_test = over
 		m.render_priority = priority
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		if colour.a < 1.0:
+		if color.a < 1.0:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_materials[key] = m
 	return _materials[key]
@@ -261,7 +261,7 @@ func redraw() -> void:
 	var shades := PackedColorArray()
 	var indices := PackedInt32Array()
 	var edges := PackedVector3Array()
-	for q in (HeldItemShape.polygons(item, colours) if item != null else []):
+	for q in (HeldItemShape.polygons(item, colors) if item != null else []):
 		var flat: PackedFloat64Array = q["pts"]
 		var own := PackedVector3Array()
 		var corners := PackedVector3Array()
@@ -272,7 +272,7 @@ func redraw() -> void:
 			lo = lo.min(p)
 			hi = hi.max(p)
 		_polys.append([own, int(q["part"]), bool(q["mirrored"])])
-		_add_polygon(verts, normals, shades, indices, corners, q["colour"])
+		_add_polygon(verts, normals, shades, indices, corners, q["color"])
 		if mode == Mode.PARTS and (int(q["part"]) == selected or also.has(int(q["part"]))):
 			for k in corners.size():
 				edges.push_back(corners[k])
@@ -312,7 +312,7 @@ func redraw() -> void:
 
 
 static func _add_polygon(verts: PackedVector3Array, normals: PackedVector3Array, shades: PackedColorArray,
-		indices: PackedInt32Array, corners: PackedVector3Array, colour: Color) -> void:
+		indices: PackedInt32Array, corners: PackedVector3Array, color: Color) -> void:
 	var n := Vector3.ZERO
 	for k in corners.size():
 		n += corners[k].cross(corners[(k + 1) % corners.size()])
@@ -323,7 +323,7 @@ static func _add_polygon(verts: PackedVector3Array, normals: PackedVector3Array,
 	for c in corners:
 		verts.push_back(c)
 		normals.push_back(n)
-		shades.push_back(colour)
+		shades.push_back(color)
 	for i in range(1, corners.size() - 1):
 		indices.append_array(PackedInt32Array([base, base + i, base + i + 1]))
 
@@ -359,7 +359,7 @@ func _add_lines(points: PackedVector3Array, material: Material) -> void:
 	_scene.add_child(lines)
 
 
-func _add_label(text: String, at: Vector3, colour: Color) -> void:
+func _add_label(text: String, at: Vector3, color: Color) -> void:
 	var label := Label3D.new()
 	label.text = text
 	label.position = at
@@ -367,7 +367,7 @@ func _add_label(text: String, at: Vector3, colour: Color) -> void:
 	label.no_depth_test = true
 	label.font_size = 18
 	label.outline_size = 6
-	label.modulate = colour
+	label.modulate = color
 	_scene.add_child(label)                              # _layout gives it its size on the screen
 
 
@@ -417,7 +417,7 @@ func _draw_grip_marks() -> void:
 
 
 ## A solid arrow (a thin square shaft and a pointed head), drawn over everything, with a word at its tip.
-func _add_arrow(from: Vector3, to: Vector3, colour: Color, text: String) -> void:
+func _add_arrow(from: Vector3, to: Vector3, color: Color, text: String) -> void:
 	var along := (to - from).normalized()
 	var u := along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT).normalized()
 	var v := along.cross(u)
@@ -436,9 +436,9 @@ func _add_arrow(from: Vector3, to: Vector3, colour: Color, text: String) -> void
 			st.add_vertex(p)
 	var arrow := MeshInstance3D.new()
 	arrow.mesh = st.commit()
-	arrow.material_override = _material(colour, 8)
+	arrow.material_override = _material(color, 8)
 	_scene.add_child(arrow)
-	_add_label(text, to + along * 0.03, colour)
+	_add_label(text, to + along * 0.03, color)
 
 
 # -------------------------------------------------------------------------------------------- handles ---
@@ -554,7 +554,7 @@ func _layout() -> void:
 				_handles.append({"axis": i, "sign": s, "view": spot})
 		# the turning ring, about the way the camera looks
 		var radius := RING_PX * px
-		_ring = {"centre": at, "radius": radius, "axis": axis}
+		_ring = {"center": at, "radius": radius, "axis": axis}
 		_band(dark, at, radius, 3.5 * px, axis)
 		_band(hot if _is(over, Grab.TURN) else orange, at, radius, 2.0 * px, axis)
 		letter = _letter(letter, "turn", at + (right - up) * 0.7071 * (radius + 22.0 * px), Palette.UI_ORANGE)
@@ -562,7 +562,7 @@ func _layout() -> void:
 		var at := to_view(_vec(item.grip["position"]))
 		var px := _per_pixel(at)
 		var radius := RING_PX * px
-		_ring = {"centre": at, "radius": radius, "axis": axis}
+		_ring = {"center": at, "radius": radius, "axis": axis}
 		_band(dark, at, radius, 3.5 * px, axis)
 		_band(hot if _is(over, Grab.GRIP_TURN) else orange, at, radius, 2.0 * px, axis)
 		letter = _letter(letter, "turn", at + (right + up) * 0.7071 * (radius + 22.0 * px), Palette.UI_ORANGE)
@@ -611,7 +611,7 @@ static func _quad(into: PackedVector3Array, at: Vector3, half: float, right: Vec
 
 
 ## A ring about one of the item's axes, as a flat band.
-func _band(into: PackedVector3Array, centre: Vector3, radius: float, half_width: float, axis: int) -> void:
+func _band(into: PackedVector3Array, center: Vector3, radius: float, half_width: float, axis: int) -> void:
 	var u := Vector3.ZERO
 	var v := Vector3.ZERO
 	u[(axis + 1) % 3] = 1.0
@@ -624,21 +624,21 @@ func _band(into: PackedVector3Array, centre: Vector3, radius: float, half_width:
 		var a1 := TAU * (i + 1) / steps
 		var d0 := uu * cos(a0) + vv * sin(a0)
 		var d1 := uu * cos(a1) + vv * sin(a1)
-		var inner0 := centre + d0 * (radius - half_width)
-		var outer0 := centre + d0 * (radius + half_width)
-		var inner1 := centre + d1 * (radius - half_width)
-		var outer1 := centre + d1 * (radius + half_width)
+		var inner0 := center + d0 * (radius - half_width)
+		var outer0 := center + d0 * (radius + half_width)
+		var inner1 := center + d1 * (radius - half_width)
+		var outer1 := center + d1 * (radius + half_width)
 		into.append_array(PackedVector3Array([inner0, outer0, outer1, inner0, outer1, inner1]))
 
 
-func _letter(index: int, text: String, at: Vector3, colour: Color, size: int = 18, outlined: bool = true) -> int:
+func _letter(index: int, text: String, at: Vector3, color: Color, size: int = 18, outlined: bool = true) -> int:
 	if index >= _letters.size():
 		return index
 	var label := _letters[index]
 	label.text = text
 	label.position = at
 	label.pixel_size = TEXT_SCALE * _per_pixel(at)
-	label.modulate = colour
+	label.modulate = color
 	label.font_size = size
 	label.outline_size = 5 if outlined else 0
 	label.visible = true
@@ -700,13 +700,13 @@ func _near_ring(at: Vector2) -> bool:
 	v[(int(_ring["axis"]) + 2) % 3] = 1.0
 	var uu := to_view(u) / FigureAxes.UNIT
 	var vv := to_view(v) / FigureAxes.UNIT
-	var centre: Vector3 = _ring["centre"]
+	var center: Vector3 = _ring["center"]
 	var radius := float(_ring["radius"])
 	var steps := 48
-	var last := _screen(centre + uu * radius)
+	var last := _screen(center + uu * radius)
 	for i in range(1, steps + 1):
 		var a := TAU * i / steps
-		var here := _screen(centre + (uu * cos(a) + vv * sin(a)) * radius)
+		var here := _screen(center + (uu * cos(a) + vv * sin(a)) * radius)
 		if Geometry2D.get_closest_point_to_segment(at, last, here).distance_to(at) <= RING_NEAR_PX:
 			return true
 		last = here
@@ -819,15 +819,15 @@ func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
 		Grab.TURN:
 			var p2: Dictionary = _part()
 			_press["start"] = p2.duplicate(true)
-			_press["centre"] = _vec(p2["position"])
-			_press["angle0"] = _angle(from, _press["centre"], int(_press["axis"]))
+			_press["center"] = _vec(p2["position"])
+			_press["angle0"] = _angle(from, _press["center"], int(_press["axis"]))
 		Grab.GRIP:
 			_press["start"] = item.grip.duplicate(true)
 			_press["grabbed"] = hit.get("at", _vec(item.grip["position"]))
 		Grab.GRIP_TURN:
 			_press["start"] = item.grip.duplicate(true)
-			_press["centre"] = _vec(item.grip["position"])
-			_press["angle0"] = _angle(from, _press["centre"], int(_press["axis"]))
+			_press["center"] = _vec(item.grip["position"])
+			_press["angle0"] = _angle(from, _press["center"], int(_press["axis"]))
 	_layout()
 
 
@@ -855,11 +855,11 @@ func _toggle(part: int) -> void:
 
 
 ## The pointer's angle about one of the item's axes, round a point, in degrees; NAN where there is none.
-func _angle(at: Vector2, centre: Vector3, axis: int) -> float:
-	var on: Variant = _on_plane(at, centre, axis)
+func _angle(at: Vector2, center: Vector3, axis: int) -> float:
+	var on: Variant = _on_plane(at, center, axis)
 	if on == null:
 		return NAN
-	var d: Vector3 = (on as Vector3) - centre
+	var d: Vector3 = (on as Vector3) - center
 	return rad_to_deg(atan2(d[(axis + 2) % 3], d[(axis + 1) % 3]))
 
 
@@ -930,7 +930,7 @@ func _drag_to(at: Vector2, shift: bool = false) -> void:
 			_change(p, "size", size)
 			_change(p, "position", place)
 		Grab.TURN, Grab.GRIP_TURN:
-			var angle := _angle(at, _press["centre"], axis)
+			var angle := _angle(at, _press["center"], axis)
 			if is_nan(angle) or is_nan(float(_press["angle0"])):
 				return
 			var by := snappedf(wrapf(angle - float(_press["angle0"]), -180.0, 180.0), TURN_SNAP)

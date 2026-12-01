@@ -8,7 +8,7 @@ extends RefCounted
 ## Hanging cloth is not part of the bending skin. It is a few COLUMNS of cloth, each fixed at its top to the figure
 ## (a skirt to the waist line, a cape to the shoulder line) with a fixed length, laid standing by one rule: a taut line
 ## from its top, over whatever of the figure sticks out under it, then straight down for the rest of its length
-## (leaning out by the garment's flare). The cloth between two neighbouring columns is a face of four-sided pieces.
+## (leaning out by the garment's flare). The cloth between two neighboring columns is a face of four-sided pieces.
 ##
 ## In a pose the cloth follows bones (the owner's choice, 2026-11): it is laid once, standing (bind), and every point
 ## then follows what its column's top follows and, further down, cloth bones turned by the legs (LowpolyPose cloth
@@ -21,7 +21,7 @@ extends RefCounted
 const CLEAR := 0.14            ## each corner of the figure is taken to be this much further out and up
 const MARGIN := 0.75           ## a face also minds what stands this far past either of its two columns
 const INNER := 5               ## rows of points a column has between its top and its trim line
-const TRIM := 1.0              ## how much of a column's lower end is in the hem colour
+const TRIM := 1.0              ## how much of a column's lower end is in the hem color
 const TIE := 1e-9              ## lengths this close are equal: the first of them is taken, whatever the rounding
 
 # following the bones (lowpoly/hang.py)
@@ -46,10 +46,10 @@ class Column extends RefCounted:
 	var out: PackedFloat64Array          ## level: the way the column faces
 	var side: PackedFloat64Array         ## level, across `out`: the way `spread` moves it
 	var hem := 0.0                       ## the height its lower end hangs to, standing
-	var trim := true                     ## its last unit of length is in the hem colour
+	var trim := true                     ## its last unit of length is in the hem color
 	var angle := 0.0                     ## flare: where it hangs free it leans out by this angle
 	var spread: Array = []               ## [] or [height, amount]: shifted sideways below that height
-	var reach := 1.0                     ## a column with no neighbour minds what stands this far to either side
+	var reach := 1.0                     ## a column with no neighbor minds what stands this far to either side
 	var faces: Array = []                ## [facing, along, from, to] for each face it is an edge of
 	var levels := PackedFloat64Array()   ## heights where it gets a row of points if it has rows to spare
 	var length := -1.0                   ## worked out standing (settle)
@@ -80,21 +80,21 @@ var bound := {}
 var facing := PackedFloat64Array()      ## a sheet that hangs facing one way (a cape): that way; a skirt: empty
 var columns: Array = []                 ## Column
 var sheets: Array = []                  ## [[column numbers side by side], closed into a ring or not]
-var colours: Dictionary = {}            ## {"cloth": Color, "hem": Color}
+var colors: Dictionary = {}            ## {"cloth": Color, "hem": Color}
 var frame := "pelvis"                   ## the part whose turning the columns face with
 var over := OVER_SKIRT                  ## which of the figure's polygons it hangs over
 var inner := INNER
 var by := ""                            ## the worn item it is
 
 
-static func make(p_name: String, p_columns: Array, p_sheets: Array, p_colours: Dictionary, p_frame: String,
+static func make(p_name: String, p_columns: Array, p_sheets: Array, p_colors: Dictionary, p_frame: String,
 		p_over: String, p_facing: PackedFloat64Array = PackedFloat64Array()) -> LowpolyCloth:
 	var cloth := LowpolyCloth.new()
 	cloth.name = p_name
 	cloth.facing = p_facing
 	cloth.columns = p_columns
 	cloth.sheets = p_sheets
-	cloth.colours = p_colours
+	cloth.colors = p_colors
 	cloth.frame = p_frame
 	cloth.over = p_over
 	for col in p_columns:

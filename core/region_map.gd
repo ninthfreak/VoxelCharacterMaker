@@ -6,25 +6,25 @@ extends RefCounted
 ## assets/lowpoly/regions.json (LowpolyLibrary), which lowpoly/body.py writes from its band table.
 ##
 ## A region is a part family plus a row band, split left/right at the mirror
-## line; torso and head bands also split front/back at the depth centre.
+## line; torso and head bands also split front/back at the depth center.
 ## Regions never use absolute x, so the same region set adapts to every body's
 ## widths and one garment definition fits all eight bodies.
 ##
 ## Trim bands are deliberately one row thick: a cuff, belt, collar or hem is
-## simply a trim band in another colour.
+## simply a trim band in another color.
 ##
 ## Region key format:  "<band>.<side>"      for limb bands   e.g. "forearm.L"
 ##                     "<band>.<side>.<fb>" for torso/head   e.g. "belly.R.F"
 ## side is "L" (the character's left, +x) or "R". fb is "F" (front, -y) or "B".
 
-## Families whose bands split front/back at the depth centre.
+## Families whose bands split front/back at the depth center.
 const SPLIT_FRONT_BACK: Array[String] = ["head", "chest", "pelvis"]
 
 ## Families that exist once per side, as separate parts.
 const PAIRED_FAMILIES: Array[String] = ["upper_arm", "forearm", "thigh", "shin"]
 
-## Families that are single, centred parts; their side comes from the cell's x.
-const CENTRED_FAMILIES: Array[String] = ["head", "chest", "pelvis"]
+## Families that are single, centered parts; their side comes from the cell's x.
+const CENTERED_FAMILIES: Array[String] = ["head", "chest", "pelvis"]
 
 const SIDE_LEFT := "L"
 const SIDE_RIGHT := "R"
@@ -108,7 +108,7 @@ static func family_of(part_name: String) -> String:
 	return part_name
 
 
-## The side encoded in a part name, or "" for a centred part.
+## The side encoded in a part name, or "" for a centered part.
 static func side_of_part(part_name: String) -> String:
 	if part_name.ends_with("_L"):
 		return SIDE_LEFT

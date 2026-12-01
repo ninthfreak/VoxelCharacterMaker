@@ -4,7 +4,7 @@ extends RefCounted
 
 ## SPEC.md section 12: "Wardrobe file round-trips unchanged (save -> load ->
 ## save is identical)." Plus the section 7 model rules: the mirror flag is not
-## destructive, colourways resolve, and an outfit records items and colourways.
+## destructive, colorways resolve, and an outfit records items and colorways.
 
 const TEMP_PATH := "user://test_wardrobe_round_trip.json"
 
@@ -45,31 +45,31 @@ static func run(t: TestReport) -> void:
 	# the round-trip actually broke (an int 1 came back as 1.0).
 	t.group("wardrobe: round-trip of a full file")
 	var full := Wardrobe.create_default()
-	full.set_colour("sage", Color8(141, 160, 120))
+	full.set_color("sage", Color8(141, 160, 120))
 	var skirt := GarmentItem.create("skirt", "Skirt", "bottom")
 	skirt.add_special("skirt")
 	skirt.set_special_param(0, "flare", 3)
 	skirt.roles = ["cloth", "hem"]
-	skirt.colourways = {"default": {"cloth": "moss", "hem": "ochre"},
+	skirt.colorways = {"default": {"cloth": "moss", "hem": "ochre"},
 		"dusk": {"cloth": "plum", "hem": "bone"}}
 	full.add_item(skirt)
 	var hood := GarmentItem.create("hood", "Hood", "hat")
 	hood.add_special("hood")
 	hood.roles = ["cloth", "lining"]
-	hood.colourways = {"default": {"cloth": "ink", "lining": "rust"}}
+	hood.colorways = {"default": {"cloth": "ink", "lining": "rust"}}
 	full.add_item(hood)
 	var sash := GarmentItem.create("sash", "Sash", "accessory")
 	sash.mirror = false
 	sash.edge_style = GarmentItem.EdgeStyle.HARD
 	sash.draw_order = 57
-	sash.colourways = {"default": {"cloth": "sage"}}
+	sash.colorways = {"default": {"cloth": "sage"}}
 	sash.set_region("upper_chest.L.F", "cloth", 2)
 	sash.set_region("lower_chest.R.F", "cloth", 0)
 	full.add_item(sash)
 	full.save_outfit("travel", [
-		{"item": "skirt", "colourway": "dusk"},
-		{"item": "hood", "colourway": "default"},
-		{"item": "sash", "colourway": "default"},
+		{"item": "skirt", "colorway": "dusk"},
+		{"item": "hood", "colorway": "default"},
+		{"item": "sash", "colorway": "default"},
 	])
 
 	var once := full.to_text()
@@ -91,28 +91,28 @@ static func run(t: TestReport) -> void:
 	t.check_equal(typeof(reloaded_skirt.special_params(0)["flare"]), TYPE_INT,
 		"an int parameter reloads as an int, not a float")
 
-	t.group("wardrobe: colours survive exactly")
+	t.group("wardrobe: colors survive exactly")
 	for key in original.palette_names():
-		var colour := original.colour(key)
-		var round_tripped := JsonIO.hex_to_colour(JsonIO.colour_to_hex(colour))
-		t.check(colour.to_html(false) == round_tripped.to_html(false),
-			"palette colour %s survives hex" % key)
-	t.check(original.colour("no such colour") == Color.MAGENTA,
-		"a missing palette colour is loud, not quietly plausible")
+		var color := original.color(key)
+		var round_tripped := JsonIO.hex_to_color(JsonIO.color_to_hex(color))
+		t.check(color.to_html(false) == round_tripped.to_html(false),
+			"palette color %s survives hex" % key)
+	t.check(original.color("no such color") == Color.MAGENTA,
+		"a missing palette color is loud, not quietly plausible")
 
-	t.group("wardrobe: items and colourways")
+	t.group("wardrobe: items and colorways")
 	var tunic := original.item("tunic")
 	t.check(tunic != null, "the starter tunic is present")
 	if tunic == null:
 		return
-	t.check(tunic.colourway_names().size() >= 2, "the tunic has more than one colourway")
+	t.check(tunic.colorway_names().size() >= 2, "the tunic has more than one colorway")
 	var tones_default := original.tones_for("tunic", "default", "cloth")
 	var tones_rust := original.tones_for("tunic", "rust", "cloth")
 	t.check(tones_default[1] != tones_rust[1],
-		"two colourways of one item resolve to different colours")
-	t.check_equal(tones_default.size(), 3, "a colour resolves to a light/mid/dark triple")
+		"two colorways of one item resolve to different colors")
+	t.check_equal(tones_default.size(), 3, "a color resolves to a light/mid/dark triple")
 
-	# The garment colour formula, SPEC section 6.
+	# The garment color formula, SPEC section 6.
 	var base := Color8(100, 100, 100)
 	var tones := Palette.garment_tones(base)
 	t.check(tones[0].r > base.r, "the light tone is lighter than the base")
@@ -125,7 +125,7 @@ static func run(t: TestReport) -> void:
 	t.group("wardrobe: the mirror flag is not destructive")
 	var item := GarmentItem.create("sash", "Sash", "accessory")
 	item.roles = ["cloth"]
-	item.colourways = {"default": {"cloth": "ochre"}}
+	item.colorways = {"default": {"cloth": "ochre"}}
 	item.mirror = false
 	item.set_region("upper_chest.L.F", "cloth", 1)
 	item.set_region("lower_chest.R.F", "cloth", 2)
@@ -153,11 +153,11 @@ static func run(t: TestReport) -> void:
 			var worn_item := original.item(String(e["item"]))
 			t.check(worn_item != null, "outfit item %s exists" % e["item"])
 			if worn_item != null:
-				t.check(worn_item.has_colourway(String(e["colourway"])),
-					"outfit colourway %s exists on %s" % [e["colourway"], e["item"]])
+				t.check(worn_item.has_colorway(String(e["colorway"])),
+					"outfit colorway %s exists on %s" % [e["colorway"], e["item"]])
 
 	# An outfit that names a deleted item must not break on load.
-	original.save_outfit("test", [{"item": "ghost", "colourway": "default"}])
+	original.save_outfit("test", [{"item": "ghost", "colorway": "default"}])
 	t.check_equal(original.outfit("test").size(), 0,
 		"an outfit silently drops items that are no longer in the wardrobe")
 

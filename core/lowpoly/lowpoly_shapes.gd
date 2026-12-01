@@ -85,7 +85,7 @@ class Fit extends RefCounted:
 			out.append(int(key) / 1e4)
 		return out
 
-	## The bare body's own corners at a ring height, in order: the front centre, then round by the figure's left.
+	## The bare body's own corners at a ring height, in order: the front center, then round by the figure's left.
 	## Corner numbers (into the body, and the figure).
 	func ring(z: float) -> PackedInt32Array:
 		var seen := {}
@@ -213,7 +213,7 @@ static func coverage(kind: String, params: Dictionary) -> Dictionary:
 	if kind == "skirt" and _flag(settings(kind, params)["waistband"]):
 		for s in ["L", "R"]:
 			for f in ["F", "B"]:
-				out["waist.%s.%s" % [s, f]] = {"role": "cloth", "bulk": 1}     # a one-row band, in the cloth colour
+				out["waist.%s.%s" % [s, f]] = {"role": "cloth", "bulk": 1}     # a one-row band, in the cloth color
 	return out
 
 
@@ -266,7 +266,7 @@ static func _argmin(xs: PackedFloat64Array) -> int:
 # --------------------------------------------------------------------------------------------- skirt ---
 
 ## Returns [LowpolyCloth or null, notes].
-static func skirt(fit: Fit, params: Dictionary, colours: Dictionary, name: String) -> Array:
+static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String) -> Array:
 	var p := settings("skirt", params)
 	var notes: Array[String] = []
 	var cx := fit.cx
@@ -322,7 +322,7 @@ static func skirt(fit: Fit, params: Dictionary, colours: Dictionary, name: Strin
 	var all := PackedInt32Array()
 	for k in n:
 		all.append(k)
-	var first := LowpolyCloth.make(name, base, [[all, true]], colours, "pelvis", LowpolyCloth.OVER_SKIRT)
+	var first := LowpolyCloth.make(name, base, [[all, true]], colors, "pelvis", LowpolyCloth.OVER_SKIRT)
 	first.settle(rest, pp, z0)
 	var at_hem := first.ends(rest, pp, z0)
 	var xh := PackedFloat64Array()
@@ -419,7 +419,7 @@ static func skirt(fit: Fit, params: Dictionary, colours: Dictionary, name: Strin
 			var one: Array = [flap.call(1.0), add.call(AL), add.call(AL, SL, half)]
 			var two: Array = [add.call(SR, AR, half), add.call(AR), flap.call(-1.0)]
 			sheets = [[one, false], [two, false], [back_two.call(), false]]
-	var cloth := LowpolyCloth.make(name, cols, sheets, colours, "pelvis", LowpolyCloth.OVER_SKIRT)
+	var cloth := LowpolyCloth.make(name, cols, sheets, colors, "pelvis", LowpolyCloth.OVER_SKIRT)
 	cloth.settle(rest, pp, z0)
 	return [cloth, notes]
 
@@ -427,7 +427,7 @@ static func skirt(fit: Fit, params: Dictionary, colours: Dictionary, name: Strin
 # ---------------------------------------------------------------------------------------------- cape ---
 
 ## Returns [LowpolyCloth or null, notes].
-static func cape(fit: Fit, params: Dictionary, colours: Dictionary, name: String) -> Array:
+static func cape(fit: Fit, params: Dictionary, colors: Dictionary, name: String) -> Array:
 	var p := settings("cape", params)
 	var cx := fit.cx
 	var z_top := fit.band("collar")[0]                     # the shoulder line, under the collar
@@ -467,7 +467,7 @@ static func cape(fit: Fit, params: Dictionary, colours: Dictionary, name: String
 		cols.append(LowpolyCloth.Column.make(tops[i], sh[i], Vec64.v(0.0, 1.0, 0.0), Vec64.v(1.0, 0.0, 0.0), hem_z,
 			_flag(p["hem_trim"]), 0.0, [z_top, flare * ux]))
 		order.append(i)
-	var cloth := LowpolyCloth.make(name, cols, [[order, false]], colours, "chest", LowpolyCloth.OVER_CAPE,
+	var cloth := LowpolyCloth.make(name, cols, [[order, false]], colors, "chest", LowpolyCloth.OVER_CAPE,
 		Vec64.v(0.0, 1.0, 0.0))
 	var got := fit.points(LowpolyCloth.OVER_CAPE)
 	cloth.settle(LowpolyPose.rest(), got[0], got[1])
@@ -531,8 +531,8 @@ static func _above(points: Array, direction: PackedFloat64Array, tris: PackedFlo
 	return best
 
 
-## Returns [[{pts (flat), colour, shares (one per corner)}, ...], notes].
-static func straps(fit: Fit, params: Dictionary, colours: Dictionary, name: String) -> Array:
+## Returns [[{pts (flat), color, shares (one per corner)}, ...], notes].
+static func straps(fit: Fit, params: Dictionary, colors: Dictionary, name: String) -> Array:
 	var p := settings("straps", params)
 	var cx := fit.cx
 	var cy := 12.0
@@ -681,9 +681,9 @@ static func straps(fit: Fit, params: Dictionary, colours: Dictionary, name: Stri
 			if bool(stations[keep[j]][3]) or bool(stations[keep[j + 1]][3]):       # folded over a corner here: two faces
 				for e in [0, 1]:
 					_put(polys, [rows[j][e], rows[j][e + 1], rows[j + 1][e + 1], rows[j + 1][e]], corner_shares.duplicate(),
-						facing, colours)
+						facing, colors)
 			else:
-				_put(polys, [rows[j][0], rows[j][2], rows[j + 1][2], rows[j + 1][0]], corner_shares.duplicate(), facing, colours)
+				_put(polys, [rows[j][0], rows[j][2], rows[j + 1][2], rows[j + 1][0]], corner_shares.duplicate(), facing, colors)
 	return [polys, []]
 
 
@@ -696,7 +696,7 @@ static func _furthest(loop: Array, sign: float, cx: float) -> PackedFloat64Array
 	return best
 
 
-static func _put(polys: Array, pts: Array, corner_shares: Array, facing: PackedFloat64Array, colours: Dictionary) -> void:
+static func _put(polys: Array, pts: Array, corner_shares: Array, facing: PackedFloat64Array, colors: Dictionary) -> void:
 	var n := PackedFloat64Array([0.0, 0.0, 0.0])
 	for i in pts.size():
 		n = Vec64.add(n, Vec64.cross(pts[i], pts[(i + 1) % pts.size()]))
@@ -706,4 +706,4 @@ static func _put(polys: Array, pts: Array, corner_shares: Array, facing: PackedF
 	var flat := PackedFloat64Array()
 	for q in pts:
 		flat.append_array(q)
-	polys.append({"pts": flat, "colour": colours.get("strap", Color.MAGENTA), "shares": corner_shares})
+	polys.append({"pts": flat, "color": colors.get("strap", Color.MAGENTA), "shares": corner_shares})

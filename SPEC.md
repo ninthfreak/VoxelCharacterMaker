@@ -9,7 +9,7 @@ Where this document says *recommended* it is a recommendation, not a decision; e
 
 Owner preferences that apply to every decision: the owner assesses risk and tradeoffs personally, wants accurate
 feasibility reads and visible uncertainty, and prefers to be asked when a choice is genuinely theirs. The owner is
-red/green colour blind, dyslexic and has ADHD — see *Accessibility* under the editor.
+red/green color blind, dyslexic and has ADHD — see *Accessibility* under the editor.
 
 ---
 
@@ -22,9 +22,9 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   character models.
 - **Bodies:** the same conventions (masculine and feminine, three builds each), **plus a "short" body for each**, to
   use for dwarfs. Eight bodies.
-- **Heads and faces:** nearly the same system as sections 4 and 5, not voxelised.
-- **Clothing:** the same system as section 7 (regions with a colour role and a bulk, plus special shapes), not
-  voxelised.
+- **Heads and faces:** nearly the same system as sections 4 and 5, not voxelized.
+- **Clothing:** the same system as section 7 (regions with a color role and a bulk, plus special shapes), not
+  voxelized.
 - **Editor:** it no longer edits bodies. It is for making clothing and items only.
 - **Bodies come from smooth "clay" models**, cut into polygons by script. The feminine average clay is the approved
   starting point; the masculine average is a first pass the owner called decent.
@@ -38,24 +38,24 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   skinning). Rigid pieces with rounded ends were built and compared, and rejected for the body
   (`lowpoly/renders/joints_rigid_or_bend.png`). **Clothing may need to be different** from the body at the joints;
   what is built for that so far is below, and it is not settled.
-- **Heads are rounded forms**, like the bodies. The first low-poly rebuild, blocks with bevelled edges, was too
+- **Heads are rounded forms**, like the bodies. The first low-poly rebuild, blocks with beveled edges, was too
   blocky.
 - **The face: each eye lies on its own flat patch**, the two patches turned 15 degrees outward and meeting down the
   middle of the face, so that the front of the head is round too (`lowpoly/renders/heads.png`, "B"). This replaces
   section 5's single face plane. The eye box itself is unchanged: 5 wide, 6 tall, a brow row above, the same on
   every head.
 - **The eyes are rounded ovals** at 0.9 of the voxel eye's size (4.5 wide, 5.4 tall), with their middle at the middle
-  of the flat part of the face. The oval replaces section 5's drawing in cells; the lid states and colours of
+  of the flat part of the face. The oval replaces section 5's drawing in cells; the lid states and colors of
   section 5 stay.
 - **Lashes and eyebrows are two things.** Section 5's one thick bar on the eyelid, which is lashes and eyebrow at
   once and overhangs the eye, came from voxel art. On the low-poly face a thin lash line runs along the top edge of
   the open eye and never leaves it, and each eye has an eyebrow of its own above it.
-- **The face has a small mouth**, low on the flat part of the face, with room left for a moustache above it and a
+- **The face has a small mouth**, low on the flat part of the face, with room left for a mustache above it and a
   beard under and round it. Its shapes are a first pass (`lowpoly/renders/faces.png`).
-- **Facial hair is four parts and one length** (owner's design, replacing section 5.1's three styles): a moustache,
+- **Facial hair is four parts and one length** (owner's design, replacing section 5.1's three styles): a mustache,
   sideburns, a goatee and the cheeks between them, each on or off, and one length for all of them, done the way
   clothes do bulk. Stubble is a tint flush with the face; short is opaque and still flush; longer lengths grow out
-  from the face. A named style is a set of parts: a full beard has all four, an Amish beard all but the moustache
+  from the face. A named style is a set of parts: a full beard has all four, an Amish beard all but the mustache
   (`lowpoly/renders/facial_hair.png`).
 - **Held items are low-poly too** (owner, 2026-11): weapons, shields, tools, a potion being drunk. The world will be
   voxel blocks; the characters and what they hold are not. Items are made in the same editor, from simple shapes
@@ -65,7 +65,7 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
 cut so that their polygons follow the region map of section 3.4, with the shares and pivots that make them bend;
 ordinary garments from the wardrobe file go onto them and bend with them. The five heads of section 4 are rebuilt as rounded low-poly
 forms that keep what section 4 says every head shares (size, eye box, ears). The faces of section 5 are rebuilt on
-them: eye sets and their colourways, the ten lid states, lids, brows and the six skin tones. Section 7.4's special
+them: eye sets and their colorways, the ten lid states, lids, brows and the six skin tones. Section 7.4's special
 shapes are rebuilt (straps, skirt, cape, hood), so all seven starter outfits dress all eight bodies, and facial hair is
 rebuilt for the new face (four parts and one length). The voxel drawn shape has no low-poly form: the owner chose fixed
 shape types with a few settings each in its place (2026-11): long beard, ponytail, bun, horns, pauldrons (section
@@ -91,7 +91,7 @@ with its garment parameters (coverage, roles, bulk, mirror, draw order). Clothes
 **Changed with the bending skin:** the 11 parts are no longer rigid pieces but what the skin's corners follow. The
 hinge joints (neck, waist, elbow, knee) sit in their one-row trim bands: the band's two edge loops share the bend
 75/25 and 25/75 and the pivot is at the middle of the band. The hip bends on the leg-opening loop. The shoulder is a
-ball: the arm is a separate piece turning about the centre of its shoulder. Section 3.2's pivot table is the voxel
+ball: the arm is a separate piece turning about the center of its shoulder. Section 3.2's pivot table is the voxel
 bodies'; the low-poly pivots are in each body file.
 
 **Special shapes as polygons** (straps, skirt, cape; `lowpoly/specials.py`). Each takes the settings section 7.4
@@ -116,8 +116,8 @@ different from 7.4:
 - A cape hangs from the shoulder line and drapes over the back; it does not react to the arms.
 
 **Faces and facial hair as polygons** (`lowpoly/faces.py`, `lowpoly/facial_hair.py`). The options are section 5's,
-and are read from the game each time: the eye sets and colourways in the wardrobe file, the ten lid
-states with their five numbers for each eye, the lid colour from the skin tone, the brow and stubble colours from the
+and are read from the game each time: the eye sets and colorways in the wardrobe file, the ten lid
+states with their five numbers for each eye, the lid color from the skin tone, the brow and stubble colors from the
 hair. What is different:
 
 - **The eye is a rounded oval**, not a drawing in cells. It fills the box the eye set's drawing fills, and its
@@ -128,25 +128,25 @@ hair. What is different:
   cells). (The first port drew the cells themselves, with straight or square edges; the owner turned that down for
   ovals: `lowpoly/renders/faces_first_port.png`.)
 - **The lash line** is the top edge of the open eye, drawn dark and thin from corner to corner, never outside the
-  eye. It takes the eye set's "line" colour. When the lids meet, it is the line of the closed eye.
-- **The eyebrow** is a shape of its own above the eye, in the brow colour the hair gives. It is moved by the same
+  eye. It takes the eye set's "line" color. When the lids meet, it is the line of the closed eye.
+- **The eyebrow** is a shape of its own above the eye, in the brow color the hair gives. It is moved by the same
   five numbers as the lids, so section 5's ten lid states still give ten faces without new data: it rises a little
   for a wide open eye, comes down a little for a lowered lid, and takes about half of the lid's tilt.
 - **A small mouth**, which the voxel faces do not have, sits low on the flat part of the face (height 29.4): a
-  short line, straight, with its corners turned up or turned down, or a small open oval, in the skin's colour
+  short line, straight, with its corners turned up or turned down, or a small open oval, in the skin's color
   darkened. Built as a first pass for the owner to judge. Which mouth goes with which lid state is for the game to
   say.
-- White, pupil and lash line keep their own colour whatever the light (section 5); lid, eyebrow and mouth are lit
+- White, pupil and lash line keep their own color whatever the light (section 5); lid, eyebrow and mouth are lit
   as skin.
-- **Facial hair is the head's own polygons**, cut along each part's edge and recoloured or lifted by the ordinary
-  garment rules (`lowpoly/facial_hair.py`). The lengths: stubble (the game's stubble colour, flush), short (the hair's
-  colour, flush), medium (half a step of bulk out) and long (a whole step out). With every part on, a gap of skin is
-  left round the mouth. A moustache that is more than stubble hangs over the mouth. With hair on, sideburns run up
+- **Facial hair is the head's own polygons**, cut along each part's edge and recolored or lifted by the ordinary
+  garment rules (`lowpoly/facial_hair.py`). The lengths: stubble (the game's stubble color, flush), short (the hair's
+  color, flush), medium (half a step of bulk out) and long (a whole step out). With every part on, a gap of skin is
+  left round the mouth. A mustache that is more than stubble hangs over the mouth. With hair on, sideburns run up
   into the hair; on a bald head they stop at the top of the ear.
-- **Section 5.1 turned down** the goatee, the moustache and a beard with volume for the voxel face; all three are
+- **Section 5.1 turned down** the goatee, the mustache and a beard with volume for the voxel face; all three are
   back, by the owner's design. The parts and the length are the game's own facial hair settings (wardrobe file and
   editor); its three items, once a style each, are now parts and a length (stubble: every part at stubble;
-  chinstrap: all but the moustache, medium; full beard: every part, medium).
+  chinstrap: all but the mustache, medium; full beard: every part, medium).
 - Ears stay skin under hair.
 
 **Three places where a region now follows the body instead of a level line** (calls made while cutting the bodies;
@@ -154,7 +154,7 @@ they are easy to change):
 
 1. Hips / upper thigh: the boundary is the leg opening, level 11 at the outside of the hip and dropping to the crotch,
    so "hips" covers the whole pelvis.
-2. Front / back: split along the side seam, within half a unit of the depth centre.
+2. Front / back: split along the side seam, within half a unit of the depth center.
 3. The arm's top and the foot's top stand a little past their bands' heights and belong to "shoulder" and "foot".
 
 **Not decided yet** (the owner's to settle; `lowpoly/README.md` has the detail): how far each facial hair length
@@ -172,7 +172,7 @@ pixel-art-shaded voxel figures. Parts of it:
 1. **Base bodies** — six bare, featureless bodies (masculine/feminine × slim/average/heavy), 11 rigid parts each.
 2. **Heads** — a library of five unisex head shapes that fit any body.
 3. **Faces** — eyes with a lid-and-brow system, as skin-tight overlays.
-4. **Wardrobe** — hair and clothing as overlays, mostly *parametric* (body regions + colour + bulk), plus a limited
+4. **Wardrobe** — hair and clothing as overlays, mostly *parametric* (body regions + color + bulk), plus a limited
    set of *special* generated shapes (hoods, skirts/dresses/robes/togas, capes...). All unisex.
 5. **Editor** — an in-engine tool for creating wardrobe items and faces (and later editing bodies).
 6. **Runtime** — assembling a dressed character and animating it with rigid parts.
@@ -188,16 +188,16 @@ editor plugins, no .NET toolchain); revisit only if meshing becomes too slow (th
 
 ## 2. Scale and coordinates
 
-- **24 voxels per metre.** A world block is 1 m = **24 × 24 × 24** voxels.
+- **24 voxels per meter.** A world block is 1 m = **24 × 24 × 24** voxels.
 - The figure is **42 voxels tall** (1.75 m), slightly under two blocks.
 - **Reference box** per character: 24 wide × 24 deep × 48 tall (one block wide, two tall). It is a reference, not a
   clip: the heavy masculine body is exactly 24 wide, so arm bulk goes past it. *Recommended:* the editor's authoring
-  canvas is wider, e.g. 32 × 32 × 48, with the body centred.
+  canvas is wider, e.g. 32 × 32 × 48, with the body centered.
 - **Voxel axes** (all asset files): x = width, y = depth, z = up. Feet stand on z = 0. The figure **faces −y**. The
-  character's **left is +x**. The mirror line lies between x = 11 and x = 12; the depth centre between y = 11 and 12.
+  character's **left is +x**. The mirror line lies between x = 11 and x = 12; the depth center between y = 11 and 12.
 - A voxel (x, y, z) occupies [x, x+1) × [y, y+1) × [z, z+1). **Pivots are in this corner space**, so a pivot of
   (12, 12, 12) sits on a voxel boundary.
-- **Godot mapping** (proper rotation, metres): `godot = ((12 − x) / 24, z / 24, (y − 12) / 24)`. This puts up on +Y,
+- **Godot mapping** (proper rotation, meters): `godot = ((12 − x) / 24, z / 24, (y − 12) / 24)`. This puts up on +Y,
   the character's right on +X and its face toward −Z (Godot's Node3D forward). If the project instead adopts the
   glTF/MODEL_FRONT convention (models face +Z), flip X and Z. **Decide in phase 1 and lock it with a test** (a camera on
   the −Z side must see the face; the character's left hand must be on the camera's right).
@@ -255,7 +255,7 @@ Upper-arm pivot (x, 12, 24) and thigh pivot (x, 12, 11), left side; right side m
 | feminine heavy | 21 | 15.5 |
 
 **Parity rule:** an even-width part pivots on a voxel boundary, so 90° turns stay on the grid. Exceptions accepted:
-3-wide arms (both slims, feminine average) and feminine heavy's 5-wide legs pivot on a voxel centre for *sideways*
+3-wide arms (both slims, feminine average) and feminine heavy's 5-wide legs pivot on a voxel center for *sideways*
 rotation; forward/back swing is unaffected.
 
 ### 3.3 The six bodies
@@ -284,8 +284,8 @@ short bodies keep the same bands at lower heights: section 0.) Widths (chest / w
 ### 3.4 Region map (shared by all bodies)
 
 Regions are defined by **part family + row band**, split **left/right** at the mirror line, and torso and head bands
-also split **front/back** at the depth centre. They never use absolute x, so they adapt to every body's widths.
-**Trim bands** are deliberately one row thick: a cuff, belt, collar or hem is simply a trim band in another colour.
+also split **front/back** at the depth center. They never use absolute x, so they adapt to every body's widths.
+**Trim bands** are deliberately one row thick: a cuff, belt, collar or hem is simply a trim band in another color.
 
 | family | regions (rows z) |
 |---|---|
@@ -320,10 +320,10 @@ rounded crown; boxy stays boxy.
 ## 5. Faces: eyes, lids and brows
 
 Eyes with a lid-and-brow system; **no mouths**. (Owner, 2026-11: the original "no brows" became one brow line that
-the lids drive; see below.) *The low-poly face (section 0) keeps the eye sets, colourways, lid states, lid and brow
-colours and skin tones, draws the eye as an oval with a lash line and a brow of its own, and adds a mouth.*
+the lids drive; see below.) *The low-poly face (section 0) keeps the eye sets, colorways, lid states, lid and brow
+colors and skin tones, draws the eye as an oval with a lash line and a brow of its own, and adds a mouth.*
 
-- A face is a **skin-tight overlay** (bulk 0) on the face plane **y = 5**: it recolours head voxels, never adds volume.
+- A face is a **skin-tight overlay** (bulk 0) on the face plane **y = 5**: it recolors head voxels, never adds volume.
 - **The eyes are the same size on every head, always** (owner). Every head must give both eye boxes *and the brow
   row above them* a flat face with nothing in front; a test fails any head that cannot. (The oval's corner rounding
   was eased one step for this.)
@@ -339,65 +339,65 @@ colours and skin tones, draws the eye as an oval with a lash line and a brow of 
   The one line serves as both brow and lash line (owner accepted the compromise; it reads as the brow when wide open).
   **Tilt** slants the upper lid, and so the brow: +n puts its inner end (nearest the nose) n rows lower than its outer
   end, −n puts it n rows higher, in even steps across the eye (a tilt of 2 steps 0, 1, 1, 2, 2). Both eyes mirror.
-- **Lid colour:** the skin tone half a shade darker (halfway from its mid to its dark). **Brow colour:** the hair
-  colour one shade darker (its garment dark tone); bald characters get the brow of dark-brown hair unless a brow colour
+- **Lid color:** the skin tone half a shade darker (halfway from its mid to its dark). **Brow color:** the hair
+  color one shade darker (its garment dark tone); bald characters get the brow of dark-brown hair unless a brow color
   is set.
 - **Named lid states:** neutral (upper 1), wide open (0), unimpressed (upper 2), downcast (upper 3, pupil down 1),
   tired (upper 3, lower 1, pupil down 1), suspicious (upper 2, lower 2), angry (upper 1, tilt +2), sad (upper 2,
   tilt −2, pupil down 1), blink (closed), wink (one eye closed). They
   live in code; they are chosen on the editor's Preview tab only. Blinking is a lid state swap.
-- **Roles:** white, pupil (= eye colour; a colourway), line (paintable, optional), lid and brow (from the lid state).
+- **Roles:** white, pupil (= eye color; a colorway), line (paintable, optional), lid and brow (from the lid state).
 - **No drawn expressions** (owner, 2026-11: retired completely). An eye set is the open eye, drawn **once per eye in box
-  cells** (c from the eye's outer edge, r from its bottom row) in the Face & Hair tab, plus its colourways; every look
+  cells** (c from the eye's outer edge, r from its bottom row) in the Face & Hair tab, plus its colorways; every look
   is a lid state over it. Older wardrobe files load their "neutral" drawing as the eye. The game's standard eye is
   `EyeSet.STANDARD_CELLS` (`core/eye_set.gd`). No ^ ^ (happy arcs) for now (owner).
 - Draw order: the face draws **under** hair and hats.
 
 ### 5.1 Facial hair (owner, 2026-11)
 
-*For the low-poly figures, section 0 replaces this: facial hair is four parts (moustache, sideburns, goatee, cheeks),
+*For the low-poly figures, section 0 replaces this: facial hair is four parts (mustache, sideburns, goatee, cheeks),
 each on or off, and one length (stubble, short, medium, long). Those are the generator's settings in the wardrobe file
-now (`moustache`, `sideburns`, `goatee`, `cheeks`, `length`; a file saved with the old `style` is read as parts and a
+now (`mustache`, `sideburns`, `goatee`, `cheeks`, `length`; a file saved with the old `style` is read as parts and a
 length; `FacialHairSettings`). The voxel generator described below was removed in phase 5.*
 
 At this resolution facial hair is coverage and depth, not detail. Kept: **stubble**, **chinstrap**, **full beard**;
-rejected: goatee, moustache, moustache + goatee, a volumetric full beard, flat sideburns.
+rejected: goatee, mustache, mustache + goatee, a volumetric full beard, flat sideburns.
 
 - One generator (`core/specials/facial_hair_generator.gd`, special type `facial_hair`, param `style`) that reads each
   head's own surface, so it fits all five heads and edited ones:
-  - **stubble** recolours the skin over the jaw rows (z26–28), the jaw's sides, the underside of the chin, and a
+  - **stubble** recolors the skin over the jaw rows (z26–28), the jaw's sides, the underside of the chin, and a
     sideburn strip on the side of the head in front of each ear (z29–33). No volume.
   - **chinstrap** adds one voxel of hair along the bottom row of the face and jaw sides and up each side as a raised
     sideburn.
   - **full beard** = chinstrap + stubble.
-- **Colours follow the character** through colour references: `@stubble` is always darker than the skin (the skin
+- **Colors follow the character** through color references: `@stubble` is always darker than the skin (the skin
   half a shade darker, leaning a third toward the hair, darkened further if the hair is lighter than the skin);
-  `@hair` is the worn hair's colour (dark brown when bald). Any item role can use them.
+  `@hair` is the worn hair's color (dark brown when bald). Any item role can use them.
 - **Face accessory** slot (optional, one at a time): the **long beard**. *On the voxel figure a hand-drawn shape at
   the chin anchor; on the low-poly figure one of the shapes of their own (section 7.4: length, width, point, jut). It
-  starts on the face just under the lower lip and hangs straight down over the chest.* Its colour is `@hair`.
+  starts on the face just under the lower lip and hangs straight down over the chest.* Its color is `@hair`.
 
-## 6. Shading and colour
+## 6. Shading and color
 
 *The baked tones and the thin-cloth rule are voxel shading (removed in phase 5). The low-poly figure is lit flat or
-smooth, which is still the owner's call (section 0); the skin tones, garment tones and the colour-blind rule hold.*
+smooth, which is still the owner's call (section 0); the skin tones, garment tones and the color-blind rule hold.*
 
-- **Baked tones** (Voxel Doom style), lit from the viewer's upper-left-front. Per voxel, from its six neighbours:
+- **Baked tones** (Voxel Doom style), lit from the viewer's upper-left-front. Per voxel, from its six neighbors:
   **light** if the top is exposed, or both left (−x, viewer's left) and front (−y) are exposed; else **mid** if the
   front is exposed; else **dark** if bottom, right or back is exposed; else mid. Same rule on all six bodies.
 - **Skin is a choice of tone** (owner): pale, light, tan, medium, brown, deep. "Light" is the original skin —
   light (255,214,172), mid (236,178,134), dark (190,128,92) — and every other tone derives its light and dark in the
   same proportions to its mid, so all tones shade alike. Eye black (20,20,26), line (70,38,24), eye white
-  (250,250,248); lid and brow colours as in §5.
+  (250,250,248); lid and brow colors as in §5.
 - **Thin cloth is shaded by the way it faces, not voxel by voxel** (owner). The rule above assumes solid shapes. A
   hanging panel is a sheet one voxel thick: its inside face looks at the legs, so the rule prints them onto the back of
   a skirt (dark where a leg touches the cloth, lighter where there is air behind it), and a one-voxel strap is all edge
   and comes out all light. So a strap, a skirt panel and a cape each take the tone a flat face of a solid would have:
   top light; front and viewer's-left mid; back, viewer's-right and bottom dark.
-- Garment colours: from a palette colour c, light = c + (255 − c) × 0.28, mid = c, dark = c × 0.68.
-- *Recommended* in Godot: unshaded material with vertex colours, so the baked look is exact. Optional extra legibility:
+- Garment colors: from a palette color c, light = c + (255 − c) × 0.28, mid = c, dark = c × 0.68.
+- *Recommended* in Godot: unshaded material with vertex colors, so the baked look is exact. Optional extra legibility:
   multiply per face orientation (top 1.0, front 0.97, sides 0.9, back 0.84, bottom 0.74) — the prototypes used this.
-- Colour choices in UI and palettes must not rely on red vs green (owner is colour blind).
+- Color choices in UI and palettes must not rely on red vs green (owner is color blind).
 
 ---
 
@@ -405,22 +405,22 @@ smooth, which is still the owner's call (section 0); the skin tones, garment ton
 
 ### 7.1 One file
 
-Everything lives in **one wardrobe file** (JSON): palette, every item with its roles and colourways, saved
+Everything lives in **one wardrobe file** (JSON): palette, every item with its roles and colorways, saved
 outfits, eye sets, **saved characters** (version 3), **held items** (version 4, section 7.5) and each garment's
 **layer** (version 5, section 7.2). Bodies, heads and
 faces are separate library files.
 
-A **saved character** (`core/character_def.gd`) is who someone is: body, head, skin tone, eye set and its colourway,
-brows, resting eyelids and mouth, hair, facial hair and face accessory (each with its colourway), the clothes worn,
+A **saved character** (`core/character_def.gd`) is who someone is: body, head, skin tone, eye set and its colorway,
+brows, resting eyelids and mouth, hair, facial hair and face accessory (each with its colorway), the clothes worn,
 and what it holds in each hand.
-It names items, eye sets and colours by id; deleting an item takes it off every character, and anything else missing
-falls back (a colourway to the item's first, an eye set to the first), so a character always builds. It makes the
+It names items, eye sets and colors by id; deleting an item takes it off every character, and anything else missing
+falls back (a colorway to the item's first, an eye set to the first), so a character always builds. It makes the
 request the assembler builds from, for the editor and the game alike.
 
 ### 7.2 Items
 
 - **Layer** (owner, 2026-12): every piece of clothing is worn in one of five layers, innermost first:
-  **Underclothes, Clothes, Outerwear, Armour, Over everything**. Where two worn things cover the same part of the
+  **Underclothes, Clothes, Outerwear, Armor, Over everything**. Where two worn things cover the same part of the
   body, the one in the higher layer is the one seen; the lower one is still worn and still shows wherever the higher
   one does not cover it (rule 6 below). Set per item in the editor. A new item starts in the layer its category
   suggests: a belt or an accessory Over everything, something worn on the back (a cape, a cloak) Outerwear,
@@ -432,17 +432,17 @@ request the assembler builds from, for the editor and the game alike.
   other 45, hands 40, top 30, feet 20, bottom 10. Draw order only settles a tie between two items in the same layer
   with the same bulk; it is kept in the file and comes from the category, and the editor no longer offers it (the
   Layer menu took its place).
-- **Colour roles** (named parts of a design: Cloth, Trim, Buckle...) and **colourways** (saved colour sets for the same
-  design). Outfits record which items are worn and in which colourway.
+- **Color roles** (named parts of a design: Cloth, Trim, Buckle...) and **colorways** (saved color sets for the same
+  design). Outfits record which items are worn and in which colorway.
 - **Unisex by construction**: parametric items regenerate from each body's surface, so one item fits all six bodies.
 
 ### 7.3 Parametric garments (the main system)
 
-A garment lists the **regions** it covers, each with a **colour role** and a **bulk**. The **left side** is defined
+A garment lists the **regions** it covers, each with a **color role** and a **bulk**. The **left side** is defined
 and a **mirror flag** says whether the right side mirrors it or has its own definition (sashes, one-shouldered tops).
 
 Bulk rules:
-1. Bulk is 0 or more. **0 only recolours** the body's own voxels (tights, gloves, skin-tight colour); N adds N voxels.
+1. Bulk is 0 or more. **0 only recolors** the body's own voxels (tights, gloves, skin-tight color); N adds N voxels.
 2. Growth is **sideways only, within the band's own rows**, so adjacent bands with different bulk make a hem step.
 3. Surfaces facing up or down (shoulder tops, crown, foot tops) also grow vertically. **Nothing grows below z0.**
 4. **Each body part grows independently**, so arm and torso bulk may overlap in the rest pose and still separate when
@@ -457,7 +457,7 @@ Bulk rules:
    Hair and facial hair lose to any clothing on the same region, but still add their bulk to the surface.
 7. **Edge style** per garment: soft (rounded corners, cloth) or hard (squared, plate).
 8. **Nothing worn on the legs or feet grows into the gap between them** (owner, 2026-11). The side of a leg that
-   faces the other leg gets no added voxels; the leg's own inner face is recoloured instead. The legs stand two voxels
+   faces the other leg gets no added voxels; the leg's own inner face is recolored instead. The legs stand two voxels
    apart, so each growing one voxel inward would fuse trousers or boots into one block. Applies to thigh and shin
    parts (the shin includes the foot), at any bulk and either edge style. **Skin-tight (bulk 0) is the norm for
    trousers**; bulk is for legwear meant to look thick.
@@ -481,7 +481,7 @@ in Clothes.
 
 **Skirts are always their own items; a dress is an outfit** (owner). A skirt item is the hips in cloth plus the skirt
 shape, with its waistband on so no skin shows under a top that stops short. A *dress* is a bodice (a top that ends at
-the waist) and a skirt in one colour — voxel for voxel the figure a one-piece dress would be — and the same holds for a
+the waist) and a skirt in one color — voxel for voxel the figure a one-piece dress would be — and the same holds for a
 toga (one-shouldered top + wrap skirt) and a robe (long-sleeved top + open skirt). Each half also goes with anything
 else. The skirt's settings: length (to knee / shin / ankle), flare, two or four panels, waistband, hem trim, and two
 that make it asymmetric, both aimed at one **side** (the character's own left or right):
@@ -503,7 +503,7 @@ head: height, length, thickness, tie), bun (top, back or nape; size), horns (a p
 spread, thickness), pauldrons (a pair on the shoulders: size, drop). An old file's drawn shape under the chin becomes a
 long beard, one at the nape a ponytail; any other is kept in the file and not drawn.* **Straps** run up the chest, across the top beside the neck and straight down the back, one voxel proud, in a
 column halfway between the neck and the chest's edge, so they fit every body. Worn over a shirt they are suspenders.
-**Overalls are an outfit, not a garment** (owner): trousers, a bib of zones, and suspenders, all in one colour —
+**Overalls are an outfit, not a garment** (owner): trousers, a bib of zones, and suspenders, all in one color —
 the same idea as the dress.
 
 Hand-placed voxel edits: allowed on special types; ordinary parametric garments stay purely parametric (hand edits
@@ -512,9 +512,9 @@ would stop them fitting other bodies). Decals (buttons, emblems) are deferred; t
 ### 7.5 Held items (owner, 2026-11)
 
 Weapons, shields, tools and potions: items a character holds, in the same wardrobe file (section `held_items`) with
-roles and colourways like any item, made in the editor's Items tab. They are not worn and not dressed: an item is a
+roles and colorways like any item, made in the editor's Items tab. They are not worn and not dressed: an item is a
 list of **parts**, each one simple shape placed, turned and sized in the item's own space (the figure's axes and
-units), coloured by a role (`core/held_item_shape.gd`; `lowpoly/held.py` makes the same corners):
+units), colored by a role (`core/held_item_shape.gd`; `lowpoly/held.py` makes the same corners):
 
 - **box**; **wedge** (a block whose top slopes to nothing at its front); **cylinder**, **cone** and **sphere**, with a
   number of sides (3 to 24: 4 makes a square post, 8 nearly round);
@@ -557,25 +557,25 @@ Features (roughly in priority order):
     stays in sight above the part of the page that scrolls. A list inside the scrolling part shows all its rows
     and has no scroll bar of its own: a list that scrolls inside a page that scrolls holds the mouse wheel.
   - **A page shows what its kind of thing has, and nothing that does not apply.** The Facial hair page is four
-    switches and a length: no body regions, no shapes to add, no colours (they follow the character).
+    switches and a length: no body regions, no shapes to add, no colors (they follow the character).
   - **A note is one line.** What a setting does in detail is its tooltip. Nothing about the program's insides or
     about what is not built yet. No control that does nothing (the Edge style menu is gone from the editor; the
     setting stays in the file).
   - **A click on the figure acts; a drag turns the view.** There is no box to tick first and no mode. A press that
     moves less than four pixels is a click, and the view does not move under it.
   - **A message about what was just done appears by the pointer** for a few seconds, as well as in the status line.
-  - **A colour is shown as a square of it beside its name**, in the palette and in every colour menu; never a square
-    alone (the owner is red/green colour blind), and never a name alone.
-  - **One name for one thing**: Colour role (it was "role"), Thickness (it was "bulk"; the file still says bulk),
-    Colourway, Character (the tab that was Preview).
-  - Pages: Face & Hair: Eyes, Hair, Facial hair, Face accessory. Clothes: Item, Regions, Shapes, Colours, under
-    the list of items. Items: Item, Drawing, Grip, Colours. Character: Who, Face & hair, Clothes, Held.
+  - **A color is shown as a square of it beside its name**, in the palette and in every color menu; never a square
+    alone (the owner is red/green color blind), and never a name alone.
+  - **One name for one thing**: Color role (it was "role"), Thickness (it was "bulk"; the file still says bulk),
+    Colorway, Character (the tab that was Preview).
+  - Pages: Face & Hair: Eyes, Hair, Facial hair, Face accessory. Clothes: Item, Regions, Shapes, Colors, under
+    the list of items. Items: Item, Drawing, Grip, Colors. Character: Who, Face & hair, Clothes, Held.
 - **One current character, chosen in a selector that is always in sight** (owner, 2026-12: "a selector for current
   character that's always visible and always in the same place. Grayed out if in an area where it's not
   relevant"; and "creating a character is an aspect of the final view ... outside of that view, there aren't any
   relevant changes to a character, because we're only working on parts").
   - The selector is in the top row, beside File and Edit, on every tab. It lists the wardrobe's characters by
-    name. It is greyed out where no character is shown: on the Items tab while an item is on its own.
+    name. It is grayed out where no character is shown: on the Items tab while an item is on its own.
   - **Every view shows the current character**, and the part being made is shown on it: a clothing item on top of
     what it wears (or alone on its bare body); a hair style, a beard, an eye set or a face accessory in place of
     its own, on the page where that kind of thing is made; a held item in its hand. On Face & Hair, what it wears
@@ -611,29 +611,29 @@ Features (roughly in priority order):
   - The usual keys: Ctrl+C copies the chosen part, Ctrl+V pastes it (into the same item, beside the first, or into
     another item), Ctrl+X cuts it, Delete removes it, Ctrl+Z undoes. The arrow keys move it a quarter unit a press,
     the way they point on the screen, for careful placing.
-  - "Centre it on: x, y, z" above the view puts the chosen part on the item's middle along that axis (that place
+  - "Center it on: x, y, z" above the view puts the chosen part on the item's middle along that axis (that place
     becomes 0).
   - **Kept small on purpose** (owner): an item is a handful of parts and is small in the game, so detail finer than
     this is not worth controls. One way to do each thing; no control that does nothing.
   - Handles are told apart by shape and letter, never by red against green: squares size, a ring turns, a diamond is
     a grip.
-  - The panel keeps the list of parts and the numbers (shape, colour role, place, turn, size, sides, mirror), which
+  - The panel keeps the list of parts and the numbers (shape, color role, place, turn, size, sides, mirror), which
     follow the view. A drawn part's shape is drawn on the **Drawing sub-tab**: a 16 by 16 grid at the top of the
     panel, in sight without scrolling (click to add a point, drag to move one, right-click to remove one); adding a
     drawn part goes there.
-  - A new item starts in two light colours (bone and rust), to be seen against the dark view.
+  - A new item starts in two light colors (bone and rust), to be seen against the dark view.
   - Show: the item alone (where it is edited), or held in a character's right or left hand, in any pose. The Character
     tab chooses what each hand holds.
 - **Characters** (Character tab): its Who page has the current character's name, New, Duplicate, Delete, and what
   it is made of; Face & hair, Clothes and Held choose what it has. All undoable.
 - **Outfits** are on the Character tab's Clothes page: the Outfit menu puts one on the character and says which is
   on; what is worn can be kept as a new outfit, and the outfit last worn or saved updated or deleted.
-- **Wardrobe panel:** items list (category, **layer**), roles and colourways, palette editing. The Clothes tab's
+- **Wardrobe panel:** items list (category, **layer**), roles and colorways, palette editing. The Clothes tab's
   list and the Character tab's both put clothes under a heading for each layer, the outermost at the top, so the
   order read down the list is the order seen on the figure.
 - **Garment editing: regions are painted on the figure** (owner, 2026-12; it was rows chosen in a list and an
   "Apply to selected" button). On the Clothes tab's Regions page (and on Face & Hair for where hair covers the
-  head): a colour role and a thickness are chosen once; a click on a part of the figure covers it with them; a click
+  head): a color role and a thickness are chosen once; a click on a part of the figure covers it with them; a click
   on a part that has exactly them already bares it; a click on a part covered some other way makes it them. The
   part under the pointer is lit up and named before the click, with what the click will do. With "Both sides
   alike" on (the mirror flag) both sides light up and are covered together. One click is one undo step. The list
@@ -641,7 +641,7 @@ Features (roughly in priority order):
   thin to hit, or out of sight). Shown on the character, the item being edited is on it whether the character
   wears it or not.
 - **Special items:** choose a type, edit its parameters with live preview.
-- **Eyes:** an eye set is a name and its eye colours (white, pupil, lash line), chosen on the Face & Hair tab.
+- **Eyes:** an eye set is a name and its eye colors (white, pupil, lash line), chosen on the Face & Hair tab.
   *The grid on which an eye was painted cell by cell was taken out (owner, 2026-12): the low-poly eye is an oval, and
   a pixel editor does not belong to that art.* An eye set still keeps the cells of the old drawing, which give the
   oval its size and its pupil its place; every set made now has the standard ones. (Expressions were retired: lids
@@ -659,7 +659,7 @@ Features (roughly in priority order):
   *(Voxel; not built. The low-poly bodies and heads have OBJ copies in `lowpoly/bodies/` and `lowpoly/heads/`.)*
 - **Undo/redo** for every edit.
 
-**Accessibility:** never encode meaning in red vs green alone; use labels, shapes or a colour-blind-safe palette
+**Accessibility:** never encode meaning in red vs green alone; use labels, shapes or a color-blind-safe palette
 (e.g. Okabe-Ito). Prefer clear labels and short hints over dense text; readable type sizes.
 
 ## 9. Runtime
@@ -682,9 +682,9 @@ from a wardrobe, through the same assembler as the editor, and shows it with a L
 
 - Each part is a mesh under a Node3D at its pivot, parented per §3.1; animation rotates the pivots (AnimationPlayer).
   No skinning.
-- Mesher: exposed-face culling into an ArrayMesh with vertex colours is enough at these sizes (a body is ~4–6k voxels).
+- Mesher: exposed-face culling into an ArrayMesh with vertex colors is enough at these sizes (a body is ~4–6k voxels).
   Greedy meshing later if needed.
-- *Optional later:* re-voxelise rotated parts each frame to keep everything snapped to the world grid (the Voxel Doom
+- *Optional later:* re-voxelize rotated parts each frame to keep everything snapped to the world grid (the Voxel Doom
   look). A rendering choice; it does not change the data.
 - Collision: a simple capsule/box (~0.6 × 1.75 m), independent of pose; arms and hair may poke through walls.
 
@@ -719,7 +719,7 @@ reference/   earlier editor prototypes (HTML, PySide) and a CLI exporter
 1. Godot project, coordinate mapping test, load body/head/face JSON, mesher, preview with orbit camera.
 2. Rigid-part hierarchy and pose preview (a few test poses).
 3. Wardrobe data model + one-file save/load + parametric garment generation (bulk rules) + layering.
-4. Editor panels for items, roles, colourways, outfits; garment region editing.
+4. Editor panels for items, roles, colorways, outfits; garment region editing.
 5. Special item generators (start with hood and skirt) and cloth panels.
 6. Face editor.
 7. Export (.vox, STL, OBJ).
@@ -748,9 +748,9 @@ The two that still apply as written: the coordinate test from §2, and the wardr
 - Hands as separate parts with pre-drawn grip poses: held items exist now (section 7.5), held at the palm of an open
   hand.
 - Whether cloth panels stay rule-driven or get simple physics.
-- Re-voxelised animation look vs plain rotated parts.
+- Re-voxelized animation look vs plain rotated parts.
 - Decals (buttons, emblems) — currently deferred.
-- **Layers, left out on purpose** (owner agreed, 2026-12): a centre-front strip in the region map, without which an
+- **Layers, left out on purpose** (owner agreed, 2026-12): a center-front strip in the region map, without which an
   open jacket or a V-neck cannot show the layer underneath down the middle; and slots (at most one item per layer
   and body part), which the editor does not enforce.
 - Exact animation set and how faces change during animation (blink timing, talking).

@@ -3,8 +3,8 @@ extends SceneTree
 #   --out <file>     the starter wardrobe, as its normal JSON file (items, features, eye sets, palette, outfits)
 #   --tables <file>  the test poses (runtime/poses.gd), the animation clips (runtime/animations.gd); every special shape's settings with their defaults; the eyes
 #                    (the eye box, the lid states, and every eye set's cells with each lid state applied); and the
-#                    colours the game works out: each skin tone with its lid colour (and the tones' order), and for
-#                    every palette colour the brow and the stubble it gives as a hair colour; and the mouths (Mouths)
+#                    colors the game works out: each skin tone with its lid color (and the tones' order), and for
+#                    every palette color the brow and the stubble it gives as a hair color; and the mouths (Mouths)
 #
 #   godot --headless --path . --script lowpoly/dump_wardrobe.gd -- --out lowpoly/_work/starter_wardrobe.json \
 #         --tables lowpoly/_work/game_tables.json
@@ -89,18 +89,18 @@ func _eyes(w: Wardrobe) -> Dictionary:
 func _skin() -> Dictionary:
 	var out := {}
 	for tone in Palette.SKIN_TONE_NAMES:
-		out[tone] = {"mid": _rgb(Palette.skin_tones(tone)[1]), "lid": _rgb(Palette.lid_colour(tone))}
+		out[tone] = {"mid": _rgb(Palette.skin_tones(tone)[1]), "lid": _rgb(Palette.lid_color(tone))}
 	return out
 
 
-## For every palette colour, taken as a hair colour: the brow it gives, and the stubble it gives on each skin tone.
+## For every palette color, taken as a hair color: the brow it gives, and the stubble it gives on each skin tone.
 func _hair(w: Wardrobe) -> Dictionary:
 	var out := {}
 	for key in w.palette.keys():
 		var c: Color = w.palette[key]
 		var stubble := {}
 		for tone in Palette.SKIN_TONE_NAMES:
-			stubble[tone] = _rgb(Palette.stubble_colour(tone, c))
+			stubble[tone] = _rgb(Palette.stubble_color(tone, c))
 		out[String(key)] = {"brow": _rgb(Palette.brow_from_hair(c)), "stubble": stubble}
 	return out
 

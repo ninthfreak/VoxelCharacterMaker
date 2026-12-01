@@ -23,7 +23,7 @@ const HINT_PARTS := "Drag a part: move.   Pull a square: size (Shift keeps its s
 const HINT_GRIP := "Drag the hand: move the grip.   Drag the ring: turn it.   Drag empty space: turn the view."
 const HINT_KEYS := "Arrow keys: move a quarter unit   |   Ctrl+C copy   |   Ctrl+V paste   |   Ctrl+X cut   |   " \
 	+ "Delete   |   Ctrl+Z undo"
-const CENTRE_TIPS: Array[String] = ["Put the chosen part on the item's middle, across (x 0)",
+const CENTER_TIPS: Array[String] = ["Put the chosen part on the item's middle, across (x 0)",
 	"Put the chosen part on the item's middle, front to back (y 0)",
 	"Put the chosen part at the item's own height 0 (z 0), where the grip starts"]
 
@@ -71,7 +71,7 @@ func _build() -> void:
 			show_mode = value
 			camera_refit()
 			rebuild()
-			editor.refresh_character_pick())             # live in a hand, greyed out for the item alone
+			editor.refresh_character_pick())             # live in a hand, grayed out for the item alone
 	_show_pick.tooltip_text = "In a hand: the current character holds it. The bar above the view tries another " \
 		+ "body or pose."
 
@@ -82,7 +82,7 @@ func _build() -> void:
 	_parts = add_panel(PartsPanel.new(), held, page("Item")) as PartsPanel
 	_drawing = add_panel(DrawingPanel.new(), held, page("Drawing")) as DrawingPanel
 	_grip = add_panel(GripPanel.new(), held, page("Grip")) as GripPanel
-	add_panel(ColourPanel.new(), held, page("Colours"))
+	add_panel(ColorPanel.new(), held, page("Colors"))
 	start_fresh()
 
 
@@ -91,7 +91,7 @@ func _on_section() -> void:
 	rebuild()
 
 
-## Above the view: a button for each kind of part, one to centre the chosen part on each axis, and what the mouse
+## Above the view: a button for each kind of part, one to center the chosen part on each axis, and what the mouse
 ## and the keys do.
 func _build_toolbar() -> void:
 	var bar := VBoxContainer.new()
@@ -106,14 +106,14 @@ func _build_toolbar() -> void:
 		button.pressed.connect(add_part.bind(kind))
 		row.add_child(button)
 	row.add_child(VSeparator.new())
-	var centre := Label.new()
-	centre.text = "Centre it on:"
-	row.add_child(centre)
+	var center := Label.new()
+	center.text = "Center it on:"
+	row.add_child(center)
 	for axis in 3:
 		var button := Button.new()
 		button.text = " %s " % ItemStage.AXES[axis]
-		button.tooltip_text = CENTRE_TIPS[axis]
-		button.pressed.connect(centre_part.bind(axis))
+		button.tooltip_text = CENTER_TIPS[axis]
+		button.pressed.connect(center_part.bind(axis))
 		row.add_child(button)
 	bar.add_child(row)
 	_hint = Label.new()
@@ -208,7 +208,7 @@ func add_part(kind: String) -> void:
 
 
 ## Put the chosen part on the item's middle along one axis (0 x, 1 y, 2 z): that place becomes 0.
-func centre_part(axis: int) -> void:
+func center_part(axis: int) -> void:
 	var it := held.item()
 	if show_mode != SHOW_ITEM or it == null or part < 0 or part >= it.parts.size():
 		return
@@ -218,7 +218,7 @@ func centre_part(axis: int) -> void:
 	var place: Array = (p["position"] as Array).duplicate()
 	place[axis] = 0.0
 	p["position"] = place
-	editor.commit("Centre part %d on %s" % [part + 1, ItemStage.AXES[axis]], self)
+	editor.commit("Center part %d on %s" % [part + 1, ItemStage.AXES[axis]], self)
 	edited.emit(self)
 
 
@@ -301,7 +301,7 @@ func camera_refit() -> void:
 	view.camera.moved_by_user = false
 
 
-## No character is shown while the item is on its own: the selector is greyed out then.
+## No character is shown while the item is on its own: the selector is grayed out then.
 func uses_character() -> bool:
 	return show_mode != SHOW_ITEM
 
@@ -315,7 +315,7 @@ func make_request() -> CharacterRequest:
 		for entry in request.held:
 			if String((entry as Dictionary)["side"]) != show_mode:
 				in_hands.append(entry)
-		in_hands.append({"item": it.id, "colourway": held.colourway, "side": show_mode})
+		in_hands.append({"item": it.id, "colorway": held.colorway, "side": show_mode})
 		request.held = in_hands
 	return request
 
@@ -344,10 +344,10 @@ func rebuild() -> void:
 		_show_status()
 		return
 	var request := make_request()
-	var colours := {}
+	var colors := {}
 	for role in it.roles:
-		colours[role] = CharacterRequest.role_tones(request, it.id, held.colourway, role)[1]
-	view.show_item(it, colours, part, mode, it.id != _shown_id, also)
+		colors[role] = CharacterRequest.role_tones(request, it.id, held.colorway, role)[1]
+	view.show_item(it, colors, part, mode, it.id != _shown_id, also)
 	_shown_id = it.id
 	_show_status()
 

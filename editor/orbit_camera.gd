@@ -64,7 +64,7 @@ func _ready() -> void:
 var moved_by_user := false
 
 
-## Frame the figure: centre on its bounds and back off enough to see all of it.
+## Frame the figure: center on its bounds and back off enough to see all of it.
 ##
 ## `aspect` is the viewport's width over its height. The field of view is
 ## vertical, so a pane that is narrow relative to the figure needs extra

@@ -1,7 +1,7 @@
 """Held items: weapons, shields, tools, potions, built from parts and held in a hand.
 
 An item is a list of PARTS, each a simple shape placed, turned and sized in the item's own space (x across, y depth
-with its front at -y, z up, in the figure's units), coloured by one of the item's roles:
+with its front at -y, z up, in the figure's units), colored by one of the item's roles:
 
     box       a block
     wedge     a block whose top slopes from its back edge down to its front edge
@@ -126,7 +126,7 @@ def _in_triangle(p, a, b, c):
 def triangles(pts):
     """An anticlockwise outline cut into triangles by ear clipping: [[i, j, k], ...]. Each time the first corner that
     bulges outward with no other point in or on its triangle is cut off; failing that, the first corner in a straight
-    line with its neighbours (a triangle of no area, so the edges still meet); failing that (a drawing that crosses
+    line with its neighbors (a triangle of no area, so the edges still meet); failing that (a drawing that crosses
     itself), what is left is not filled."""
     left = list(range(len(pts)))
     out = []

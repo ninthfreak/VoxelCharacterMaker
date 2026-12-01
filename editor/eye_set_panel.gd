@@ -4,7 +4,7 @@ extends EditorPanel
 
 ## Eyes (SPEC.md section 5).
 ##
-## An eye set is a named set of eye colours (its colourways: white, pupil, lash line). Every look is made over the
+## An eye set is a named set of eye colors (its colorways: white, pupil, lash line). Every look is made over the
 ## open eye by lids and brow, chosen on the Preview tab.
 ##
 ## The eye's shape is not edited here. It was once: painted cell by cell on a grid, from when the characters were
@@ -12,15 +12,15 @@ extends EditorPanel
 ## art. An eye set still keeps the cells it was drawn with, and the oval still takes its size and its pupil's place
 ## from them (LowpolyFace.shape_of); every set made here has the standard ones.
 ##
-## The workspace owns what the preview shows -- eye_set_id and eye_colourway --
+## The workspace owns what the preview shows -- eye_set_id and eye_colorway --
 ## and this panel changes them.
 
 var _sets: ItemList = null
 var _set_ids: Array[String] = []
 var _set_name: LineEdit = null
-var _colourway: OptionButton = null
+var _colorway: OptionButton = null
 var _assignments: VBoxContainer = null
-var _new_colourway: LineEdit = null
+var _new_colorway: LineEdit = null
 
 
 func _build() -> void:
@@ -32,7 +32,7 @@ func _build() -> void:
 		workspace.set("eye_set_id", _set_ids[index])
 		workspace.call("on_eyes_changed")
 		refresh())
-	_set_name = labelled(sets, "Name", LineEdit.new()) as LineEdit
+	_set_name = labeled(sets, "Name", LineEdit.new()) as LineEdit
 	_set_name.text_submitted.connect(func(text: String) -> void: _rename_set(text))
 	button_row(sets, [
 		{"text": "New", "action": _on_new_set},
@@ -40,20 +40,20 @@ func _build() -> void:
 		{"text": "Delete", "action": _on_delete_set},
 	])
 
-	var colour := section("Eye colours")
-	_colourway = labelled(colour, "Colourway", OptionButton.new()) as OptionButton
-	_colourway.item_selected.connect(func(_i: int) -> void:
+	var color := section("Eye colors")
+	_colorway = labeled(color, "Colorway", OptionButton.new()) as OptionButton
+	_colorway.item_selected.connect(func(_i: int) -> void:
 		if is_guarded():
 			return
-		workspace.set("eye_colourway", option_value(_colourway))
+		workspace.set("eye_colorway", option_value(_colorway))
 		workspace.call("on_eyes_changed")
 		refresh())
 	_assignments = VBoxContainer.new()
-	colour.add_child(_assignments)
-	_new_colourway = labelled(colour, "Name", LineEdit.new()) as LineEdit
-	_new_colourway.placeholder_text = "a name for a new colourway"
-	button_row(colour, [{"text": "Add colourway", "action": _on_add_colourway}])
-	hint(colour, "Eyelids, mouth and skin tone are chosen on the Character tab.")
+	color.add_child(_assignments)
+	_new_colorway = labeled(color, "Name", LineEdit.new()) as LineEdit
+	_new_colorway.placeholder_text = "a name for a new colorway"
+	button_row(color, [{"text": "Add colorway", "action": _on_add_colorway}])
+	hint(color, "Eyelids, mouth and skin tone are chosen on the Character tab.")
 
 
 func _eyes() -> EyeSet:
@@ -76,10 +76,10 @@ func refresh() -> void:
 	var eyes := _eyes()
 	_set_name.text = eyes.name if eyes != null else ""
 
-	var way := String(workspace.get("eye_colourway"))
+	var way := String(workspace.get("eye_colorway"))
 	if eyes != null:
-		fill_options(_colourway, eyes.colourway_names(),
-			way if eyes.colourways.has(way) else eyes.first_colourway())
+		fill_options(_colorway, eyes.colorway_names(),
+			way if eyes.colorways.has(way) else eyes.first_colorway())
 	end_guard()
 	_rebuild_assignments(eyes)
 
@@ -90,24 +90,24 @@ func _rebuild_assignments(eyes: EyeSet) -> void:
 		child.queue_free()
 	if eyes == null:
 		return
-	var way := option_value(_colourway)
-	var entries := palette_entries()                     # each colour's name, with a square of it
+	var way := option_value(_colorway)
+	var entries := palette_entries()                     # each color's name, with a square of it
 	var names: Array = entries[0]
 	var labels: Array = entries[1]
 	var icons: Array = entries[2]
 	for role in EyeSet.ROLES:
 		var option := OptionButton.new()
-		labelled(_assignments, role, option)
+		labeled(_assignments, role, option)
 		var current := eyes.palette_key_for(way, role)
 		if names.has(current):
 			fill_options(option, names, current, labels, icons)
-		else:                                           # shown as it is, not as the first colour in the list
-			fill_options(option, names + [current], current, labels + [missing_colour_label(current)], icons + [null])
+		else:                                           # shown as it is, not as the first color in the list
+			fill_options(option, names + [current], current, labels + [missing_color_label(current)], icons + [null])
 		option.item_selected.connect(func(_i: int) -> void:
 			if is_guarded():
 				return
 			eyes.set_palette_key(way, role, option_value(option))
-			commit("Set %s colour in %s" % [role, way])
+			commit("Set %s color in %s" % [role, way])
 			refresh())
 
 
@@ -157,15 +157,15 @@ func _rename_set(text: String) -> void:
 	refresh()
 
 
-func _on_add_colourway() -> void:
+func _on_add_colorway() -> void:
 	var eyes := _eyes()
-	var name := _new_colourway.text.strip_edges()
+	var name := _new_colorway.text.strip_edges()
 	if eyes == null or name.is_empty():
 		return
-	if eyes.colourways.has(name):
-		editor.set_status_hint("%s already has a colourway named %s." % [eyes.name, name])
+	if eyes.colorways.has(name):
+		editor.set_status_hint("%s already has a colorway named %s." % [eyes.name, name])
 		return
-	eyes.add_colourway(name, option_value(_colourway))
-	workspace.set("eye_colourway", name)
-	commit("Add eye colourway %s" % name)
+	eyes.add_colorway(name, option_value(_colorway))
+	workspace.set("eye_colorway", name)
+	commit("Add eye colorway %s" % name)
 	refresh()

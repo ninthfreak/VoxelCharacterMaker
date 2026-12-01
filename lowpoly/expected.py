@@ -10,7 +10,7 @@ Posed: every body standing, with the round head; and every test pose on two bodi
 masculine short (the short one has its own heights and its head set lower). Each case lists the body file's
 corners, then the head file's, as they stand in that pose: x across, y depth, z up, in the files' units.
 
-Layers: three more dressed cases wear plain test garments in each layer (underclothes, clothes, outerwear, armour, over
+Layers: three more dressed cases wear plain test garments in each layer (underclothes, clothes, outerwear, armor, over
 everything), put on in an order that is not the layers', and a skirt as outerwear worn before a plain one.
 
 Dressed (phases 2 and 4: ordinary clothing, straps, skirts and capes): the starter outfits on the feminine average
@@ -18,16 +18,16 @@ with a short crop (between them every kind of item the starter wardrobe has), th
 the masculine short, the overalls on the masculine heavy, bald; and test items for the settings the starter ones do not
 use (two panels, every opening on either side, slant, flare, knee length, no waistband or hem trim, narrow and wide
 capes, wide straps) on the other builds. Corners to a thousandth. Each case lists every polygon dress.py makes, in its
-order: its corners, its colour, and the worn item that made it ("" for bare skin); then, for each test pose it is
-looked at in, its hanging cloth as hang.py lays it: corners, colour, role (cloth or hem) and item. Two cases wear two
+order: its corners, its color, and the worn item that made it ("" for bare skin); then, for each test pose it is
+looked at in, its hanging cloth as hang.py lays it: corners, color, role (cloth or hem) and item. Two cases wear two
 hanging items (a cape over a skirt, two skirts at once), and every case with cloth is also looked at in a pose that is
 not the game's, every part turned about all three axes (TWIST, listed with the case). A test item is listed in full
 with its case, so that Godot can make the same item.
 
 Faces (phase 3: eyes, lids, brows, mouths, facial hair): six characters across the bodies, heads, lid states, mouths,
-skin tones and hair, with five kinds of facial hair (none, a full beard, an Amish beard grown long, a moustache and
+skin tones and hair, with five kinds of facial hair (none, a full beard, an Amish beard grown long, a mustache and
 goatee, stubble, sideburns into the hair). Each lists the head's polygons and the face's, in dress.py's order: corners,
-colour, the item that made it, and whether it is drawn in its own colour, unlit (the eye's white, pupil and lashes).
+color, the item that made it, and whether it is drawn in its own color, unlit (the eye's white, pupil and lashes).
 
 Held (held.py): four test items between them using every kind of part, every way a drawing can go (a point, a notch,
 a straight run, a spin that misses the middle), mirrored and turned parts and turned grips, each held on a bare body in
@@ -43,7 +43,7 @@ sys.path.insert(0, HERE)
 import body as lb, heads as hd, pose as ps, dress as ld, facial_hair as fh, game, drawn, held as hi
 
 OUT = os.path.join(os.path.dirname(HERE), "tests", "lowpoly_expected.json")
-TOLERANCE = 0.001           # units: a twenty-fourth of a millimetre
+TOLERANCE = 0.001           # units: a twenty-fourth of a millimeter
 POSED_BODIES = ("female_average", "male_short")
 
 
@@ -79,7 +79,7 @@ def cases(tables):
 
 
 DRESSED = [("female_average", "round", outfit, [("short_crop", "black")])
-           for outfit in ("dress", "everyday", "overalls", "robe", "toga", "travelling")] + \
+           for outfit in ("dress", "everyday", "overalls", "robe", "toga", "traveling")] + \
           [("male_short", "strong", "everyday", [("short_crop", "auburn")]), ("male_short", "strong", "dress", []),
            ("male_heavy", "boxy", "overalls", []),
            ("female_heavy", "oval", [("test_skirt_two", "default"), ("test_straps_wide", "default")], []),
@@ -101,7 +101,7 @@ DRESSED = [("female_average", "round", outfit, [("short_crop", "black")])
             [("short_crop", "black")]),
            ("male_slim", "heart", [("shirt", "default"), ("test_bun_nape", "default")], []),
            ("female_heavy", "oval", [("tunic", "default"), ("test_hood_shaped", "default")], [("short_crop", "auburn")]),
-           # layers: worn in an order that is not the layers' (armour first, underclothes last), so that the order worn
+           # layers: worn in an order that is not the layers' (armor first, underclothes last), so that the order worn
            # cannot be what decides. Underclothes given bulk 2 are skin-tight all the same; a skin-tight shirt shows
            # over them; a skin-tight vest (outerwear) shows over a thick jumper at the jumper's thickness; a breastplate
            # over all; a belt over everything, on the breastplate at its thickness. A skin-tight cap shows over hair
@@ -126,15 +126,15 @@ ARMS = ("shoulder", "upper_arm", "elbow", "forearm", "wrist")
 SPLIT = ("neck", "lower_head", "mid_head", "crown", "collar", "upper_chest", "lower_chest", "belly", "waist", "hips")
 
 
-def plain(layer, category, colour, bulk, bands):
-    """A garment of regions and nothing else: these bands, both sides, front and back, one colour, one bulk, in a layer."""
+def plain(layer, category, color, bulk, bands):
+    """A garment of regions and nothing else: these bands, both sides, front and back, one color, one bulk, in a layer."""
     cov = {}
     for band in bands:
         for key in ([f"{band}.L.F", f"{band}.L.B"] if band in SPLIT else [f"{band}.L"]):
             cov[key] = {"role": "cloth", "bulk": bulk}
     order = {"hat": 80, "belt": 50, "top": 30}[category]
     return dict(name=f"test: {layer} {category}, bulk {bulk}", category=category, draw_order=order, layer=layer, edge_style="soft",
-                mirror=True, roles=["cloth"], colourways={"default": {"cloth": colour}}, coverage=cov, specials=[])
+                mirror=True, roles=["cloth"], colorways={"default": {"cloth": color}}, coverage=cov, specials=[])
 
 
 def test_items(wardrobe):
@@ -149,11 +149,11 @@ def test_items(wardrobe):
         return it
 
     def own(kind, **params):
-        """An item with one of the shapes of their own, in the colours a new one starts in (SpecialItem.roles_of)."""
+        """An item with one of the shapes of their own, in the colors a new one starts in (SpecialItem.roles_of)."""
         roles = {"hair": "@hair", "tie": "rust", "horn": "bone", "plate": "slate"}
         used = list(drawn.ROLES[kind])
         return dict(name="test: " + kind + ", " + ", ".join(f"{k} {v}" for k, v in params.items()), category="accessory",
-                    draw_order=80, edge_style="soft", mirror=True, roles=used, colourways={"default": {r: roles[r] for r in used}},
+                    draw_order=80, edge_style="soft", mirror=True, roles=used, colorways={"default": {r: roles[r] for r in used}},
                     coverage={}, specials=[dict(type=kind, params=dict(params))])
     return {
         "test_skirt_two": like("skirt", "skirt", panels="two", opening="none", length="to_knee", flare=3, slant=3, side="right",
@@ -174,11 +174,11 @@ def test_items(wardrobe):
         "test_bun_nape": own("bun", position="nape", size=1),
         "test_horns": own("horns", length=4, curve=3, spread=2, thickness=1),
         "test_pauldrons": own("pauldrons", size=3, drop=2),
-        # layers (GarmentItem.LAYERS): plain garments of regions, each in its own layer and colour
+        # layers (GarmentItem.LAYERS): plain garments of regions, each in its own layer and color
         "test_under": plain("under", "top", "bone", 2, TORSO + ARMS + ("hips",)),
         "test_jumper": plain("clothes", "top", "moss", 2, TORSO + ARMS),
         "test_vest": plain("outer", "top", "denim", 0, TORSO),
-        "test_plate": plain("armour", "top", "slate", 1, ("upper_chest", "lower_chest", "belly", "waist", "shoulder")),
+        "test_plate": plain("armor", "top", "slate", 1, ("upper_chest", "lower_chest", "belly", "waist", "shoulder")),
         "test_belt": plain("over", "belt", "rust", 0, ("waist",)),
         "test_cap": plain("clothes", "hat", "ochre", 0, ("crown", "mid_head")),
         "test_skirt_outer": {**copy.deepcopy(wardrobe.items["skirt"]), "layer": "outer", "name": "test: a skirt as outerwear"},
@@ -225,7 +225,7 @@ def dressed(tables, wardrobe):
         worn = wardrobe.outfit(outfit) if isinstance(outfit, str) else outfit
         body = figure_from_files(body_id, head_name)
         look = ld.dress(body, wardrobe, worn, features=features)
-        polys = [{"points": [[round(float(x), 3) for x in v] for v in q["pts"]], "colour": rgb(q["rgb"]), "by": q["by"] or ""}
+        polys = [{"points": [[round(float(x), 3) for x in v] for v in q["pts"]], "color": rgb(q["rgb"]), "by": q["by"] or ""}
                  for q in look.polys]
         cloths = {}
         game_poses = sorted(p for p in poses if p != "twist")
@@ -233,22 +233,22 @@ def dressed(tables, wardrobe):
             if not look.cloths:
                 break
             _, laid = ps.laid(body, look, ps.from_game(poses[pose_name]))
-            cloths[pose_name] = [{"points": [[round(float(x), 3) for x in v] for v in pts], "colour": rgb(cloth.colours[role]),
+            cloths[pose_name] = [{"points": [[round(float(x), 3) for x in v] for v in pts], "color": rgb(cloth.colors[role]),
                                   "role": role, "by": cloth.name} for cloth, made in laid for pts, role in made]
         out.append({"body": body_id, "head": head_name, "outfit": outfit if isinstance(outfit, str) else "",
                     "worn": [[i, cw] for i, cw in worn], "items": {i: extra[i] for i, _ in worn if i in extra},
-                    "hair": features[0][0] if features else "", "hair_colourway": features[0][1] if features else "",
+                    "hair": features[0][0] if features else "", "hair_colorway": features[0][1] if features else "",
                     "features": [[i, cw] for i, cw in features],
                     "notes": look.notes, "polygons": polys, "cloths": cloths,
                     "custom_poses": {"twist": TWIST} if cloths else {}})
     return out
 
 
-# (body, head, skin, eye colourway, lid state, mouth, hair, hair colourway, facial hair parts, facial hair length)
+# (body, head, skin, eye colorway, lid state, mouth, hair, hair colorway, facial hair parts, facial hair length)
 FACES = [("female_average", "round", "light", "default", "neutral", "neutral", "short_crop", "black", None, None),
          ("male_average", "strong", "tan", "default", "angry", "smile", "short_crop", "auburn", fh.PARTS, "medium"),
          ("male_short", "boxy", "brown", "default", "wink", "open", None, None, fh.PRESETS["Amish"], "long"),
-         ("male_heavy", "oval", "pale", "default", "sad", "frown", "short_crop", "default", fh.PRESETS["goatee and moustache"], "short"),
+         ("male_heavy", "oval", "pale", "default", "sad", "frown", "short_crop", "default", fh.PRESETS["goatee and mustache"], "short"),
          ("female_slim", "heart", "deep", "default", "blink", "neutral", None, None, fh.PARTS, "stubble"),
          ("male_slim", "round", "medium", "default", "wide_open", "smile", "short_crop", "black", ("sideburns",), "medium")]
 
@@ -263,12 +263,12 @@ def faces(tables, wardrobe):
             features.append((beard_id, "default"))
             beard = {"id": beard_id, "parts": list(parts), "length": length, "draw_order": wardrobe.features[beard_id][1]["draw_order"]}
         look = ld.dress(figure_from_files(body_id, head_name), wardrobe, [], skin=skin, features=features,
-                        eyes=dict(eye_set="standard", colourway=way, lids=lids), mouth=mouth, special_shapes=("facial_hair",))
-        polys = [{"points": [[round(float(x), 4) for x in v] for v in q["pts"]], "colour": "#%02x%02x%02x" % tuple(int(c) for c in q["rgb"]),
+                        eyes=dict(eye_set="standard", colorway=way, lids=lids), mouth=mouth, special_shapes=("facial_hair",))
+        polys = [{"points": [[round(float(x), 4) for x in v] for v in q["pts"]], "color": "#%02x%02x%02x" % tuple(int(c) for c in q["rgb"]),
                   "by": q["by"] or "", "unlit": bool(q.get("unlit", False)), "piece": q["piece"]}
                  for q in look.polys if q["piece"] in ("head", "face")]
-        out.append({"body": body_id, "head": head_name, "skin": skin, "eye_set": "standard", "eye_colourway": way, "lids": lids,
-                    "mouth": mouth, "hair": hair or "", "hair_colourway": hair_way or "", "facial_hair": beard, "polygons": polys})
+        out.append({"body": body_id, "head": head_name, "skin": skin, "eye_set": "standard", "eye_colorway": way, "lids": lids,
+                    "mouth": mouth, "hair": hair or "", "hair_colorway": hair_way or "", "facial_hair": beard, "polygons": polys})
     return out
 
 
@@ -290,7 +290,7 @@ def _part(kind, role, size, position=(0, 0, 0), rotation=(0, 0, 0), sides=8, poi
 
 def _item(name, parts, grip=((0, 0, 0), (0, 0, 0)), second=None):
     out = {"name": name, "category": "weapon", "roles": ["main", "detail"],
-           "colourways": {"default": {"main": "slate", "detail": "ink"}}, "parts": parts,
+           "colorways": {"default": {"main": "slate", "detail": "ink"}}, "parts": parts,
            "grip": {"position": [float(v) for v in grip[0]], "rotation": [float(v) for v in grip[1]]}}
     if second is not None:
         out["second_grip"] = {"position": [float(v) for v in second], "rotation": [0.0, 0.0, 0.0]}

@@ -23,9 +23,9 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 
 	# -- the mapping itself --------------------------------------------------
 	t.check(FigureAxes.point_to_godot(Vector3(12, 12, 0)).is_equal_approx(Vector3.ZERO),
-		"the mirror plane at the depth centre on the floor is the origin")
+		"the mirror plane at the depth center on the floor is the origin")
 	t.check_near(FigureAxes.point_to_godot(Vector3(12, 12, 42)).y, 1.75, "42 units tall is 1.75 m")
-	t.check_near(FigureAxes.UNITS_PER_METRE, 24.0, "24 units to the metre")
+	t.check_near(FigureAxes.UNITS_PER_METER, 24.0, "24 units to the meter")
 
 	# A proper rotation, not a mirroring: the determinant must be positive, or every piece of geometry would come
 	# out inside-out.
@@ -45,7 +45,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 
 	# A displacement must carry the scale, not just the axis swap: direction_to_godot is the linear part of
 	# point_to_godot and has to agree with it. Testing only unit axes hid a missing 1/24 here once.
-	t.check(FigureAxes.direction_to_godot(Vector3(0, 0, 24)).is_equal_approx(Vector3.UP), "24 units up is one metre up",
+	t.check(FigureAxes.direction_to_godot(Vector3(0, 0, 24)).is_equal_approx(Vector3.UP), "24 units up is one meter up",
 		str(FigureAxes.direction_to_godot(Vector3(0, 0, 24))))
 	for pair in [[Vector3(5, -3, 11), Vector3(12, 12, 12)], [Vector3(21, 12, 26), Vector3(12, 12, 16)]]:
 		var from: Vector3 = pair[0]
@@ -86,12 +86,12 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(face_local.z < 0.0, "the figure is in front of the camera", "face local z %f" % face_local.z)
 
 	# 2. the character's left hand must be on the camera's right.
-	var left_centre := _centre(body, "forearm_L")
-	var right_centre := _centre(body, "forearm_R")
-	t.check(left_centre.x > FigureAxes.MIRROR_X, "the character's left forearm is on asset +x",
-		"centre x %f" % left_centre.x)
-	var left_local := to_camera * FigureAxes.point_to_godot(left_centre)
-	var right_local := to_camera * FigureAxes.point_to_godot(right_centre)
+	var left_center := _center(body, "forearm_L")
+	var right_center := _center(body, "forearm_R")
+	t.check(left_center.x > FigureAxes.MIRROR_X, "the character's left forearm is on asset +x",
+		"center x %f" % left_center.x)
+	var left_local := to_camera * FigureAxes.point_to_godot(left_center)
+	var right_local := to_camera * FigureAxes.point_to_godot(right_center)
 	t.check(left_local.x > 0.0, "the character's left hand is on the camera's right (local +X)",
 		"left hand local x %f" % left_local.x)
 	t.check(right_local.x < 0.0, "the character's right hand is on the camera's left",
@@ -103,7 +103,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 		var b := library.body(id)
 		var pelvis: Vector3 = b.parts["pelvis"]["pivot"]
 		t.check(is_equal_approx(pelvis.x, 12.0) and is_equal_approx(pelvis.y, 12.0),
-			"%s: the pelvis pivot is on the mirror plane at the depth centre" % id, str(pelvis))
+			"%s: the pelvis pivot is on the mirror plane at the depth center" % id, str(pelvis))
 		for part_name in ["upper_arm", "forearm", "thigh", "shin"]:
 			var left: Vector3 = b.parts[part_name + "_L"]["pivot"]
 			var right: Vector3 = b.parts[part_name + "_R"]["pivot"]
@@ -115,7 +115,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 
 
 ## The middle of the corners that follow a part alone.
-static func _centre(body: LowpolyLibrary.Body, part: String) -> Vector3:
+static func _center(body: LowpolyLibrary.Body, part: String) -> Vector3:
 	var sum := Vector3.ZERO
 	var n := 0
 	for k in body.points.size():

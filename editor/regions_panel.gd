@@ -4,7 +4,7 @@ extends EditorPanel
 
 ## Which parts of the body an item covers, painted on the figure (SPEC.md section 8, "Garment editing").
 ##
-## A colour role and a thickness are chosen here once; then a click on a part of the figure covers it with them, and
+## A color role and a thickness are chosen here once; then a click on a part of the figure covers it with them, and
 ## a click on a part that already has exactly them bares it (PreviewView reports the click; the workspace passes it
 ## to paint()). The part under the pointer is lit up and named before it is clicked (describe()). The list below
 ## says what is covered, and a click on one of its rows does what a click on that part of the figure does: for a
@@ -16,7 +16,7 @@ extends EditorPanel
 ## Regions are listed head to toe and, while the two sides are alike, only once: the character's left side is what
 ## is kept. Features can be limited to the regions that make sense for them (hair: the head).
 
-## The colour role or the thickness a click paints with was changed (what is said by the pointer changes with it).
+## The color role or the thickness a click paints with was changed (what is said by the pointer changes with it).
 signal brush_changed
 
 ## Region families to offer. Empty means all.
@@ -45,11 +45,11 @@ func _build() -> void:
 	brush.add_theme_constant_override("h_separation", 8)
 	_box.add_child(brush)
 	var role_label := Label.new()
-	role_label.text = "Colour role"
+	role_label.text = "Color role"
 	brush.add_child(role_label)
 	_role = OptionButton.new()
 	_role.custom_minimum_size = Vector2(130, 0)
-	_role.tooltip_text = "The named part of the design a click paints: its colour is set on the Colours page"
+	_role.tooltip_text = "The named part of the design a click paints: its color is set on the Colors page"
 	_role.item_selected.connect(func(_i: int) -> void:
 		if not is_guarded():
 			brush_changed.emit())
@@ -120,7 +120,7 @@ func refresh() -> void:
 	_bulk.editable = not tight                           # underclothes are skin-tight: nothing to set
 	_bulk.value = 0 if tight else _wanted_bulk
 	_bulk.tooltip_text = "Underclothes are always skin-tight" if tight \
-		else "0 is skin-tight (it only colours the body). 1 or more stands that many steps off it."
+		else "0 is skin-tight (it only colors the body). 1 or more stands that many steps off it."
 	var n := it.coverage.size()
 	_summary.text = "Nothing covered yet." if n == 0 else "%d part%s covered%s, the thickest %d.%s" % [n, "" if n == 1 else "s",
 		" on each side" if it.mirror else "", it.max_bulk(),
@@ -140,7 +140,7 @@ func refresh() -> void:
 			if it.coverage.has(key):
 				text += "      %s" % _worn_as(it.coverage[key])
 			_list.add_item(text)
-			_list.set_item_custom_fg_color(_list.item_count - 1, Color.WHITE if it.coverage.has(key) else Workspace.GREY)
+			_list.set_item_custom_fg_color(_list.item_count - 1, Color.WHITE if it.coverage.has(key) else Workspace.GRAY)
 	end_guard()
 
 
@@ -165,7 +165,7 @@ func _own_key(region_key: String) -> String:
 	return region_key
 
 
-## A click on a part of the figure (or on its row): cover it with the colour role and thickness chosen, or bare it
+## A click on a part of the figure (or on its row): cover it with the color role and thickness chosen, or bare it
 ## if it has exactly those already. One undo step. Returns what was done ("" when nothing was).
 func paint(region_key: String) -> String:
 	var it := item()

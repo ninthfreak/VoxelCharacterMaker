@@ -47,9 +47,9 @@ const OWN_SHAPES: Array[String] = ["long_beard", "ponytail", "bun", "horns", "pa
 const BUN_POSITIONS: Array[String] = ["top", "back", "nape"]
 
 
-## The roles a type colours, by name, with the colour a new one starts in. The figure reads these names, so an item
+## The roles a type colors, by name, with the color a new one starts in. The figure reads these names, so an item
 ## with the type needs each of them: adding the type adds any it lacks, and the editor will not rename or remove one
-## while the item has the type (a renamed "hem" would leave a cape's hem with no colour).
+## while the item has the type (a renamed "hem" would leave a cape's hem with no color).
 static func roles_of(type: String) -> Dictionary:
 	match type:
 		"skirt", "cape": return {"cloth": "slate", "hem": "ink"}
@@ -108,7 +108,7 @@ static func anchor_description(type: String, params: Dictionary = {}) -> String:
 			return "Anchored at: %s. An old drawn shape: the low-poly figure does not draw these, and its drawing is " \
 				% String(ANCHORS.get(anchor, anchor)) + "kept in the file. The shapes of their own replace it."
 		"facial_hair":
-			return "Cut from the head's own polygons on every head: moustache, sideburns, goatee and cheeks."
+			return "Cut from the head's own polygons on every head: mustache, sideburns, goatee and cheeks."
 		"straps":
 			return "Over both shoulders: up the chest, across the top, and straight down the back."
 	return ""
@@ -133,7 +133,7 @@ static func param_spec(type: String) -> Array:
 			{"name": "side", "label": "Side", "type": "enum", "default": "left", "options": SIDES,
 				"hint": "The character's own left or right: where the hem rises and the wrap opens"},
 			{"name": "waistband", "label": "Waistband", "type": "bool", "default": true},
-			{"name": "hem_trim", "label": "Hem in its own colour", "type": "bool", "default": true},
+			{"name": "hem_trim", "label": "Hem in its own color", "type": "bool", "default": true},
 		]
 		"cape": return [
 			{"name": "length", "label": "Length", "type": "enum", "default": "to_knee",
@@ -141,7 +141,7 @@ static func param_spec(type: String) -> Array:
 			{"name": "width", "label": "Width", "type": "enum", "default": "shoulders",
 				"options": ["narrow", "shoulders", "wide"]},
 			{"name": "flare", "label": "Flare", "type": "int", "default": 1, "min": 0, "max": 3},
-			{"name": "hem_trim", "label": "Hem in its own colour", "type": "bool", "default": true},
+			{"name": "hem_trim", "label": "Hem in its own color", "type": "bool", "default": true},
 		]
 		"hood": return [
 			{"name": "raised", "label": "Up (over the head)", "type": "bool", "default": true},
@@ -149,7 +149,7 @@ static func param_spec(type: String) -> Array:
 				"hint": "How far the hood stands off the head"},
 			{"name": "opening", "label": "Face opening", "type": "int", "default": 1, "min": 0, "max": 3,
 				"hint": "How far past the eye box the opening reaches"},
-			{"name": "lined", "label": "Separate lining colour", "type": "bool", "default": false},
+			{"name": "lined", "label": "Separate lining color", "type": "bool", "default": false},
 			{"name": "brim", "label": "Brim", "type": "int", "default": 1, "min": 0, "max": 3,
 				"hint": "How far it comes forward over the brows"},
 			{"name": "fullness", "label": "Fullness at the back", "type": "int", "default": 1, "min": 0, "max": 3},
@@ -180,7 +180,7 @@ static func param_spec(type: String) -> Array:
 				"hint": "0 at the nape, 3 at the crown"},
 			{"name": "length", "label": "Length", "type": "int", "default": 3, "min": 1, "max": 5},
 			{"name": "thickness", "label": "Thickness", "type": "int", "default": 2, "min": 1, "max": 3},
-			{"name": "tie", "label": "Tie in its own colour", "type": "bool", "default": true},
+			{"name": "tie", "label": "Tie in its own color", "type": "bool", "default": true},
 		]
 		"bun": return [
 			{"name": "position", "label": "Position", "type": "enum", "default": "back", "options": BUN_POSITIONS},

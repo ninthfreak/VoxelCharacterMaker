@@ -30,47 +30,47 @@ var mouth: String:
 var skin_tone: String:
 	get: return _of("skin_tone", Palette.DEFAULT_SKIN)
 	set(value): _put("skin_tone", value)
-## A hair palette colour whose brow to use; "" = follow the hair worn.
+## A hair palette color whose brow to use; "" = follow the hair worn.
 var brow_hair: String:
 	get: return _of("brow_hair", "")
 	set(value): _put("brow_hair", value)
 var eye_set_id: String:
 	get: return _of("eye_set_id", "")
 	set(value): _put("eye_set_id", value)
-var eye_colourway: String:
-	get: return _of("eye_colourway", "")
-	set(value): _put("eye_colourway", value)
+var eye_colorway: String:
+	get: return _of("eye_colorway", "")
+	set(value): _put("eye_colorway", value)
 var hair_id: String:
 	get: return _of("hair_id", "")
 	set(value): _put("hair_id", value)
-var hair_colourway: String:
-	get: return _of("hair_colourway", "")
-	set(value): _put("hair_colourway", value)
+var hair_colorway: String:
+	get: return _of("hair_colorway", "")
+	set(value): _put("hair_colorway", value)
 var facial_id: String:
 	get: return _of("facial_id", "")
 	set(value): _put("facial_id", value)
-var facial_colourway: String:
-	get: return _of("facial_colourway", "")
-	set(value): _put("facial_colourway", value)
+var facial_colorway: String:
+	get: return _of("facial_colorway", "")
+	set(value): _put("facial_colorway", value)
 var accessory_id: String:
 	get: return _of("accessory_id", "")
 	set(value): _put("accessory_id", value)
-var accessory_colourway: String:
-	get: return _of("accessory_colourway", "")
-	set(value): _put("accessory_colourway", value)
+var accessory_colorway: String:
+	get: return _of("accessory_colorway", "")
+	set(value): _put("accessory_colorway", value)
 var right_hand_id: String:
 	get: return _of("right_hand_id", "")
 	set(value): _put("right_hand_id", value)
-var right_hand_colourway: String:
-	get: return _of("right_hand_colourway", "")
-	set(value): _put("right_hand_colourway", value)
+var right_hand_colorway: String:
+	get: return _of("right_hand_colorway", "")
+	set(value): _put("right_hand_colorway", value)
 var left_hand_id: String:
 	get: return _of("left_hand_id", "")
 	set(value): _put("left_hand_id", value)
-var left_hand_colourway: String:
-	get: return _of("left_hand_colourway", "")
-	set(value): _put("left_hand_colourway", value)
-## Clothing worn: Array of {"item": id, "colourway": name}
+var left_hand_colorway: String:
+	get: return _of("left_hand_colorway", "")
+	set(value): _put("left_hand_colorway", value)
+## Clothing worn: Array of {"item": id, "colorway": name}
 var worn: Array:
 	get:
 		return who().worn if who() != null else []
@@ -114,10 +114,10 @@ var _guard := 0
 
 ## What a choice is called in the Edit menu ("Set hair of Farmer").
 const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone", "eye_set_id": "eyes",
-	"eye_colourway": "eye colours", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "hair_id": "hair",
-	"hair_colourway": "hair colours", "facial_id": "facial hair", "facial_colourway": "facial hair colours",
-	"accessory_id": "face accessory", "accessory_colourway": "face accessory colours", "right_hand_id": "right hand",
-	"right_hand_colourway": "right hand colours", "left_hand_id": "left hand", "left_hand_colourway": "left hand colours"}
+	"eye_colorway": "eye colors", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "hair_id": "hair",
+	"hair_colorway": "hair colors", "facial_id": "facial hair", "facial_colorway": "facial hair colors",
+	"accessory_id": "face accessory", "accessory_colorway": "face accessory colors", "right_hand_id": "right hand",
+	"right_hand_colorway": "right hand colors", "left_hand_id": "left hand", "left_hand_colorway": "left hand colors"}
 
 
 func title() -> String:
@@ -170,25 +170,25 @@ func _build() -> void:
 		func(value: String) -> void: _choose("mouth", value))
 	_brow_pick = picker(face, "Brows", [], [], func(value: String) -> void:
 		_choose("brow_hair", value))
-	_brow_pick.tooltip_text = "A brow is the hair's colour, one shade darker."
+	_brow_pick.tooltip_text = "A brow is the hair's color, one shade darker."
 	_eye_pick = picker(face, "Eyes", [], [], func(value: String) -> void:
 		_choose("eye_set_id", value))
-	_eye_way_pick = picker(face, "Colourway", [], [], func(value: String) -> void:
-		_choose("eye_colourway", value))
+	_eye_way_pick = picker(face, "Colorway", [], [], func(value: String) -> void:
+		_choose("eye_colorway", value))
 
 	heading(face, "Hair")
 	_hair_pick = picker(face, "Hair style", [], [], func(value: String) -> void:
 		_choose("hair_id", value))
-	_hair_way_pick = picker(face, "Colourway", [], [], func(value: String) -> void:
-		_choose("hair_colourway", value))
+	_hair_way_pick = picker(face, "Colorway", [], [], func(value: String) -> void:
+		_choose("hair_colorway", value))
 	_facial_pick = picker(face, "Facial hair", [], [], func(value: String) -> void:
 		_choose("facial_id", value))
-	_facial_way_pick = picker(face, "Colourway", [], [], func(value: String) -> void:
-		_choose("facial_colourway", value))
+	_facial_way_pick = picker(face, "Colorway", [], [], func(value: String) -> void:
+		_choose("facial_colorway", value))
 	_accessory_pick = picker(face, "Face accessory", [], [], func(value: String) -> void:
 		_choose("accessory_id", value))
-	_accessory_way_pick = picker(face, "Colourway", [], [], func(value: String) -> void:
-		_choose("accessory_colourway", value))
+	_accessory_way_pick = picker(face, "Colorway", [], [], func(value: String) -> void:
+		_choose("accessory_colorway", value))
 
 	var dress := page("Clothes")
 	_outfit_pick = picker(dress, "Outfit", [], [], func(value: String) -> void:
@@ -208,12 +208,12 @@ func _build() -> void:
 	var held := page("Held")
 	_right_pick = picker(held, "Right hand", [], [], func(value: String) -> void:
 		_choose("right_hand_id", value))
-	_right_way_pick = picker(held, "Colourway", [], [], func(value: String) -> void:
-		_choose("right_hand_colourway", value))
+	_right_way_pick = picker(held, "Colorway", [], [], func(value: String) -> void:
+		_choose("right_hand_colorway", value))
 	_left_pick = picker(held, "Left hand", [], [], func(value: String) -> void:
 		_choose("left_hand_id", value))
-	_left_way_pick = picker(held, "Colourway", [], [], func(value: String) -> void:
-		_choose("left_hand_colourway", value))
+	_left_way_pick = picker(held, "Colorway", [], [], func(value: String) -> void:
+		_choose("left_hand_colorway", value))
 	note(held, "Held items are made on the Items tab.")
 
 
@@ -266,12 +266,12 @@ func _play(clip: String) -> void:
 		editor.show_status_line(self, lowpoly_status_text(view.lowpoly_rig.figure), "")
 
 
-## Choices that change what another menu offers (an eye set's colours, a hair's or a beard's colourways): after these
+## Choices that change what another menu offers (an eye set's colors, a hair's or a beard's colorways): after these
 ## the menus are filled again; after any other, only the summary changes.
 const REFILLS: Array[String] = ["eye_set_id", "hair_id", "facial_id", "accessory_id", "right_hand_id", "left_hand_id"]
-## An item chosen, and the colourway that goes back to the item's first with it.
-const WAYS := {"eye_set_id": "eye_colourway", "hair_id": "hair_colourway", "facial_id": "facial_colourway",
-	"accessory_id": "accessory_colourway", "right_hand_id": "right_hand_colourway", "left_hand_id": "left_hand_colourway"}
+## An item chosen, and the colorway that goes back to the item's first with it.
+const WAYS := {"eye_set_id": "eye_colorway", "hair_id": "hair_colorway", "facial_id": "facial_colorway",
+	"accessory_id": "accessory_colorway", "right_hand_id": "right_hand_colorway", "left_hand_id": "left_hand_colorway"}
 
 
 ## A choice made here: the current character has it from now on. One undo step; choosing what it has already is
@@ -289,7 +289,7 @@ func _choose(field: String, value: String) -> void:
 		refresh_bar()
 	c.set(field, value)
 	if WAYS.has(field) and was != value:
-		c.set(String(WAYS[field]), "")                   # another hair: its own first colourway, not the last one's
+		c.set(String(WAYS[field]), "")                   # another hair: its own first colorway, not the last one's
 	if was != value:
 		editor.commit("Set %s of %s" % [WORDS.get(field, field), c.name], self)
 	if field in REFILLS:
@@ -351,7 +351,7 @@ func refresh() -> void:
 			brow_labels.append("like %s hair" % String(key).trim_prefix("hair_"))
 	refill(_brow_pick, brow_values, brow_labels, brow_hair if brow_hair in brow_values else "")
 
-	# Everything is shown as the character is drawn (a colourway it has not got shows as the item's first), and
+	# Everything is shown as the character is drawn (a colorway it has not got shows as the item's first), and
 	# nothing is written back to it from here: only a choice changes a character.
 	var shown := c.resolved(w) if c != null else CharacterDef.create("", "")
 	var eye_ids: Array = []
@@ -363,18 +363,18 @@ func refresh() -> void:
 		eye_ids = [""]
 		eye_labels = ["basic (no eye set saved)"]
 	refill(_eye_pick, eye_ids, eye_labels, shown.eye_set_id)
-	_fill_ways(_eye_way_pick, w.eye_set(shown.eye_set_id), shown.eye_colourway)
+	_fill_ways(_eye_way_pick, w.eye_set(shown.eye_set_id), shown.eye_colorway)
 
 	_fill_slot(_hair_pick, "hair", shown.hair_id, "(none - bald)")
-	_fill_ways(_hair_way_pick, w.item(shown.hair_id), shown.hair_colourway)
+	_fill_ways(_hair_way_pick, w.item(shown.hair_id), shown.hair_colorway)
 	_fill_slot(_facial_pick, "facial_hair", shown.facial_id, "(none - clean-shaven)")
-	_fill_ways(_facial_way_pick, w.item(shown.facial_id), shown.facial_colourway)
+	_fill_ways(_facial_way_pick, w.item(shown.facial_id), shown.facial_colorway)
 	_fill_slot(_accessory_pick, "face_accessory", shown.accessory_id, "(none)")
-	_fill_ways(_accessory_way_pick, w.item(shown.accessory_id), shown.accessory_colourway)
+	_fill_ways(_accessory_way_pick, w.item(shown.accessory_id), shown.accessory_colorway)
 	_fill_slot(_right_pick, GarmentItem.HELD, shown.right_hand_id, "(nothing)")
-	_fill_ways(_right_way_pick, w.item(shown.right_hand_id), shown.right_hand_colourway)
+	_fill_ways(_right_way_pick, w.item(shown.right_hand_id), shown.right_hand_colorway)
 	_fill_slot(_left_pick, GarmentItem.HELD, shown.left_hand_id, "(nothing)")
-	_fill_ways(_left_way_pick, w.item(shown.left_hand_id), shown.left_hand_colourway)
+	_fill_ways(_left_way_pick, w.item(shown.left_hand_id), shown.left_hand_colorway)
 	for menu in [_skin_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _hair_pick, _facial_pick, _accessory_pick,
 			_right_pick, _left_pick, _outfit_pick]:
 		(menu as OptionButton).disabled = c == null      # no character: nothing to choose for
@@ -394,11 +394,11 @@ func _fill_slot(option: OptionButton, slot: String, current: String, none_label:
 	refill(option, values, labels, current if current in values else "")
 
 
-## A colourway menu for an item or an eye set (both have colourway_names): hidden when there is nothing to choose.
+## A colorway menu for an item or an eye set (both have colorway_names): hidden when there is nothing to choose.
 func _fill_ways(option: OptionButton, of: Variant, current: String) -> void:
 	var ways: Array = []
 	if of != null:
-		for way in (of as Object).call("colourway_names"):
+		for way in (of as Object).call("colorway_names"):
 			ways.append(way)
 	refill(option, ways, [], current)
 	option.disabled = of == null
@@ -420,8 +420,8 @@ func _as_set(list: Array) -> Dictionary:
 	for entry in list:
 		var it := editor.wardrobe.item(String((entry as Dictionary)["item"]))
 		if it != null and not it.is_feature():
-			var way := String((entry as Dictionary)["colourway"])
-			out[it.id] = way if it.has_colourway(way) else it.first_colourway()
+			var way := String((entry as Dictionary)["colorway"])
+			out[it.id] = way if it.has_colorway(way) else it.first_colorway()
 	return out
 
 
@@ -446,8 +446,8 @@ func _show_outfit() -> void:
 		_outfits.refresh()
 
 
-## One row per clothing item: worn or not, and in which colourway. "worn" is
-## said by the checkbox's tick and its label, not by colour. Grouped by layer, the outermost first, as they lie on
+## One row per clothing item: worn or not, and in which colorway. "worn" is
+## said by the checkbox's tick and its label, not by color. Grouped by layer, the outermost first, as they lie on
 ## the character: what is higher in the list shows over what is lower.
 func _rebuild_clothes_rows() -> void:
 	for child in _clothes_rows.get_children():
@@ -469,7 +469,7 @@ func _rebuild_clothes_rows() -> void:
 			layer = it.layer
 			var title := Label.new()
 			title.text = GarmentItem.layer_label(layer)
-			title.add_theme_color_override("font_color", GREY)
+			title.add_theme_color_override("font_color", GRAY)
 			_clothes_rows.add_child(title)
 		var line := HBoxContainer.new()
 		var check := CheckBox.new()
@@ -478,20 +478,20 @@ func _rebuild_clothes_rows() -> void:
 		check.disabled = c == null
 		check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var way := OptionButton.new()
-		var current := it.first_colourway()
+		var current := it.first_colorway()
 		var at := _worn_index(id)
-		if at >= 0 and it.has_colourway(String((worn[at] as Dictionary)["colourway"])):
-			current = String((worn[at] as Dictionary)["colourway"])
-		refill(way, it.colourway_names(), [], current)
+		if at >= 0 and it.has_colorway(String((worn[at] as Dictionary)["colorway"])):
+			current = String((worn[at] as Dictionary)["colorway"])
+		refill(way, it.colorway_names(), [], current)
 		way.disabled = at < 0
-		way.visible = it.colourways.size() > 1           # with one there is nothing to choose
-		way.tooltip_text = "Its colourway"
+		way.visible = it.colorways.size() > 1           # with one there is nothing to choose
+		way.tooltip_text = "Its colorway"
 		check.toggled.connect(func(on: bool) -> void:
 			var who_now := who()
 			if who_now == null:
 				return
 			if on and _worn_index(id) < 0:
-				who_now.worn.append({"item": id, "colourway": option_value(way)})
+				who_now.worn.append({"item": id, "colorway": option_value(way)})
 			elif not on:
 				var index := _worn_index(id)
 				if index >= 0:
@@ -503,8 +503,8 @@ func _rebuild_clothes_rows() -> void:
 		way.item_selected.connect(func(_i: int) -> void:
 			var index := _worn_index(id)
 			if index >= 0 and who() != null:
-				(worn[index] as Dictionary)["colourway"] = option_value(way)
-				editor.commit("Set the colourway of %s on %s" % [it.name, who().name], self)
+				(worn[index] as Dictionary)["colorway"] = option_value(way)
+				editor.commit("Set the colorway of %s on %s" % [it.name, who().name], self)
 				_show_outfit()
 				_refresh_summary())
 		line.add_child(check)
@@ -541,25 +541,25 @@ func _refresh_summary() -> void:
 	lines.append("Eyelids: %s; brows %s" % [EyeLids.display_name(c.lids),
 		"follow the hair" if shown.brow_hair.is_empty() else "like %s hair" % shown.brow_hair.trim_prefix("hair_")])
 	lines.append("Eyes: %s, %s" % [eyes.name if eyes != null else "basic",
-		shown.eye_colourway if not shown.eye_colourway.is_empty() else "-"])
+		shown.eye_colorway if not shown.eye_colorway.is_empty() else "-"])
 	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))
 	var hair := w.item(shown.hair_id) if not shown.hair_id.is_empty() else null
 	var facial := w.item(shown.facial_id) if not shown.facial_id.is_empty() else null
-	lines.append("Hair: %s" % ("%s (%s)" % [hair.name, shown.hair_colourway] if hair != null
+	lines.append("Hair: %s" % ("%s (%s)" % [hair.name, shown.hair_colorway] if hair != null
 		else "none"))
-	lines.append("Facial hair: %s" % ("%s (%s)" % [facial.name, shown.facial_colourway]
+	lines.append("Facial hair: %s" % ("%s (%s)" % [facial.name, shown.facial_colorway]
 		if facial != null else "none"))
 	var accessory := w.item(shown.accessory_id) if not shown.accessory_id.is_empty() else null
 	if accessory != null:
-		lines.append("Face accessory: %s (%s)" % [accessory.name, shown.accessory_colourway])
-	for hand in [["Right hand", shown.right_hand_id, shown.right_hand_colourway], ["Left hand", shown.left_hand_id, shown.left_hand_colourway]]:
+		lines.append("Face accessory: %s (%s)" % [accessory.name, shown.accessory_colorway])
+	for hand in [["Right hand", shown.right_hand_id, shown.right_hand_colorway], ["Left hand", shown.left_hand_id, shown.left_hand_colorway]]:
 		var held := w.item(String(hand[1])) if not String(hand[1]).is_empty() else null
 		if held != null:
 			lines.append("%s: %s (%s)" % [hand[0], held.name, hand[2]])
 	var names: Array[String] = []
 	for entry in shown.worn:
 		var e: Dictionary = entry
-		names.append("%s (%s)" % [w.item(String(e["item"])).name, String(e["colourway"])])
+		names.append("%s (%s)" % [w.item(String(e["item"])).name, String(e["colorway"])])
 	lines.append("Wearing: %s" % (", ".join(names) if not names.is_empty() else "nothing"))
 	_summary.text = "\n".join(lines)
 

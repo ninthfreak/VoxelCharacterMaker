@@ -20,7 +20,7 @@ var _delete: Button = null
 
 
 func _build() -> void:
-	_name = labelled(self, "Name", LineEdit.new()) as LineEdit
+	_name = labeled(self, "Name", LineEdit.new()) as LineEdit
 	_name.placeholder_text = "press New to make a character"
 	_name.text_submitted.connect(func(text: String) -> void: _apply_name(text))
 	_name.focus_exited.connect(func() -> void: _apply_name(_name.text))

@@ -25,8 +25,8 @@ against the Python corner by corner.
 | Coordinate system and the mapping into Godot | done, locked by a test |
 | Region map (part family + band + side + front/back, 32 a side) | done |
 | Garments made of regions: roles, bulk, hems, mirror | done |
-| Clothing layers: underclothes, clothes, outerwear, armour, over everything; the highest shows | done |
-| Faces: eye sets, colours, ten lid states, lids, brows, a mouth, six skin tones | done |
+| Clothing layers: underclothes, clothes, outerwear, armor, over everything; the highest shows | done |
+| Faces: eye sets, colors, ten lid states, lids, brows, a mouth, six skin tones | done |
 | Facial hair: four parts and one length | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
 | One-file wardrobe (v5: saved characters, held items, layers) with exact round-trip | done; older files and the old facial hair styles still open |
@@ -52,7 +52,7 @@ godot --path .
 The editor is the project's main scene. It has four tabs:
 
 In the top row, beside File and Edit, is the **Character** selector: whose
-look every view shows. It is there on every tab, and greyed out on the Items
+look every view shows. It is there on every tab, and grayed out on the Items
 tab while an item is shown on its own. A character is made and changed on
 the Character tab only; the other tabs make parts and show them on it.
 
@@ -65,18 +65,18 @@ the view, right-drag moves it, the wheel zooms.
   Every character has exactly one of each of the first three ("none" counts
   as a choice). Each page shows only what its kind of thing has: a beard is
   four parts, each on or off, and a length; a hair style is a shape (a
-  ponytail, a bun), where it covers the head, and its colours.
+  ponytail, a bun), where it covers the head, and its colors.
 - **Clothes** -- the list of items stays in sight; under it are pages:
-  - *Item*: name, category, colourway, and its **Layer** (Underclothes,
-    Clothes, Outerwear, Armour or Over everything). Where two worn things
+  - *Item*: name, category, colorway, and its **Layer** (Underclothes,
+    Clothes, Outerwear, Armor or Over everything). Where two worn things
     cover the same part of the body, the one in the higher layer is seen.
   - *Regions*: which parts of the body it covers. **Painted on the figure**:
-    choose a colour role and a thickness, click a part of the figure to cover
+    choose a color role and a thickness, click a part of the figure to cover
     it, click it again to bare it. The part under the pointer lights up and is
     named first. The list below says what is covered; a click on a row does
     the same as a click on that part.
   - *Shapes*: a skirt, a cape, a hood, straps, each with a few settings.
-  - *Colours*: its colourways and colour roles, and the palette (each colour
+  - *Colors*: its colorways and color roles, and the palette (each color
     as a square of it beside its name).
 
   "Show" above the view: the item alone on the character's bare body, or on
@@ -176,7 +176,7 @@ both call it (`SPEC.md` section 8).
 
 ## Accessibility
 
-The owner is red/green colour blind, dyslexic, and has ADHD. In this codebase
-that means: no editor state is signalled by red versus green alone, every
+The owner is red/green color blind, dyslexic, and has ADHD. In this codebase
+that means: no editor state is signaled by red versus green alone, every
 swatch is listed with its name and hex value, labels are short and literal, and
 the figure, the open file and the current selection stay on screen.

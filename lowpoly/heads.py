@@ -6,14 +6,14 @@ steps, a jaw that tapers. What every head shares, so that faces, hair and hats f
 
   - the same size: 16 tall (heights 26 to 42), 14 deep, 16 wide (the oval 14), attached at the neck;
   - the face: each eye box, with the brow row above it, lies on one flat patch of the head (5 wide from 1 to 6 either
-    side of the centre line, heights 29 to 36). FACE_BEND says how the two patches stand to each other: each is
+    side of the center line, heights 29 to 36). FACE_BEND says how the two patches stand to each other: each is
     turned outward by that many degrees, so that the front of the head is round as well (the owner chose 15; 0 would
     put both on one plane, the face plane, as the voxel heads have it). faces.py draws the eyes on them;
   - the ears, level with the eyes;
-  - the same layout of polygons, with an edge on every head region (heights 31 and 37, the centre line, the side seam).
+  - the same layout of polygons, with an edge on every head region (heights 31 and 37, the center line, the side seam).
 
 A head is seven rings of points, top to bottom, closed by a point at the crown and a flat base. Each ring is given by
-three numbers: its half-width, and its depth in front of and behind the centre. Those numbers, and how square the back
+three numbers: its half-width, and its depth in front of and behind the center. Those numbers, and how square the back
 is, are the whole shape; they play the part the clay plays for the bodies.
 
   python3 lowpoly/heads.py     rebuild assets/lowpoly/head_*.json and lowpoly/heads/*.obj
@@ -25,14 +25,14 @@ import body as lb
 CX, CY = lb.CX, lb.CY
 TOP, BOTTOM = 42.0, 26.0
 RING_Z = [41.2, 39.4, 37.0, 31.0, 29.0, 27.5, 26.0]
-FACE_HALF_WIDTH = 6.0           # the eye boxes reach this far either side of the centre line
+FACE_HALF_WIDTH = 6.0           # the eye boxes reach this far either side of the center line
 FACE_Z = (29.0, 36.0)           # eye boxes (29 to 35) and the brow row above them
 BELT = (29.0, 37.0)             # the rings between these heights carry the face; its patches are flat between them
-FACE_Y = CY - 7.0               # the face plane: where the face is on the centre line
+FACE_Y = CY - 7.0               # the face plane: where the face is on the center line
 FACE_BEND = 15.0                # degrees each eye's patch is turned outward from the face plane (owner: 15, not 0)
 EYE_BOX = dict(z=(29.0, 35.0), inner=1.0, outer=6.0, pupil_x=(3.0, 4.0), pupil_z=(31.0, 33.0))
 ROUND_OFF = [1.0, 0.5, 0.0, 0.0, 0.0, 0.5, 1.0]     # per ring: how far its front has left the face's flatness for a round outline
-SEAM = 0.3                      # the side seam (the widest point of a ring) is this far behind the depth centre
+SEAM = 0.3                      # the side seam (the widest point of a ring) is this far behind the depth center
 
 # Per head, for the seven rings top to bottom: w half-width, f depth to the front, b depth to the back.
 # back: how square the back of the head is from above (2 is an ellipse, more is squarer).
@@ -49,7 +49,7 @@ HEADS = {
     "heart": dict(w=[4.4, 6.8, 7.8, 8.0, 7.5, 5.1, 2.6], f=[3.8, 5.8, 7.0, 7.0, 7.0, 6.2, 4.0], b=[3.9, 5.9, 6.8, 7.0, 6.0, 4.8, 3.2], back=2.0),
 }
 NAMES = list(HEADS)
-HALF = 8                        # points in half a ring: front centre, eye edge, two on the cheek, side seam, two round the back, back centre
+HALF = 8                        # points in half a ring: front center, eye edge, two on the cheek, side seam, two round the back, back center
 
 
 def _on_belt(z):
@@ -57,12 +57,12 @@ def _on_belt(z):
 
 
 def half_ring(shape, i, bend):
-    """Half of ring i of a head: eight points from the front centre round the figure's left to the back centre,
-    as (x from the centre line, y from the depth centre)."""
+    """Half of ring i of a head: eight points from the front center round the figure's left to the back center,
+    as (x from the center line, y from the depth center)."""
     w, f, b = shape["w"][i], shape["f"][i], shape["b"][i]; z = RING_Z[i]
     tan = float(np.tan(np.radians(bend)))
     if _on_belt(z):
-        e = FACE_HALF_WIDTH; drop = e * tan                          # the face: flat from the centre line to the eye's edge
+        e = FACE_HALF_WIDTH; drop = e * tan                          # the face: flat from the center line to the eye's edge
     else:                                                            # crown and jaw: the front rounds off, as the back does
         near = min((j for j in range(len(RING_Z)) if _on_belt(RING_Z[j])), key=lambda j: abs(RING_Z[j] - z))
         e = FACE_HALF_WIDTH * w / shape["w"][near]
@@ -79,7 +79,7 @@ def half_ring(shape, i, bend):
 
 
 def rings(name, bend=None):
-    """The seven rings of a head, each fourteen points from the front centre round the figure's left."""
+    """The seven rings of a head, each fourteen points from the front center round the figure's left."""
     bend = FACE_BEND if bend is None else bend
     out = []
     for i, z in enumerate(RING_Z):
@@ -100,7 +100,7 @@ def build(name, bend=None):
 
     def add(pts, band, at):
         """at: where on the head this polygon is: ("ring", band of rings from the top, place round the ring from the
-        front centre by the figure's left), ("crown", place), ("base", quarter) or ("ear", side)."""
+        front center by the figure's left), ("crown", place), ("base", quarter) or ("ear", side)."""
         side, face = tag(pts)
         r = lb.rec(pts, band, side, face, "head")
         if r is not None: r["at"] = at; out.append(r)
@@ -172,7 +172,7 @@ def check(name, polys=None, bend=None):
     keys = {r["key"] for r in polys}
     want = {f"{b}.{s}.{f}" for b in ("crown", "mid_head", "lower_head") for s in "LR" for f in "FB"}
     stray = [r["key"] for r in polys if r["pts"][:, 2].min() < lb.BANDS[r["band"]][0] - 1e-6 or r["pts"][:, 2].max() > lb.BANDS[r["band"]][1] + 1e-6]
-    # the face: on every ring that carries it, the front is flat from the centre line out to the eye boxes' edge, and
+    # the face: on every ring that carries it, the front is flat from the center line out to the eye boxes' edge, and
     # stands where the face stands; and the head is wider than the eye boxes there
     flat = True; room = 99.0
     for i, z in enumerate(RING_Z):
@@ -204,7 +204,7 @@ def to_data(name, polys=None):
 
     shape = HEADS[name]
     return {
-        "format": "lowpoly_head", "version": 4, "units_per_metre": 24, "facing": "-y", "mirror_plane_x": CX, "depth_centre_y": CY,
+        "format": "lowpoly_head", "version": 4, "units_per_meter": 24, "facing": "-y", "mirror_plane_x": CX, "depth_center_y": CY,
         "shape": name, "part": "head", "parent": "chest",
         "note": "Generated by lowpoly/heads.py; regenerate rather than hand-edit. Every corner follows the head part alone.",
         "eye_box": {"plane_y": FACE_Y, "bend_degrees": FACE_BEND,
@@ -217,7 +217,7 @@ def to_data(name, polys=None):
                  "note": "between these heights the face is flat: two patches turned outward (eye_box.bend_degrees) that meet down the middle"},
         "ring_points": [[[float(x) for x in p] for p in ring] for ring in rings(name)],
         "vertices": verts,
-        "at_note": "each polygon's 'at': where on the head it is: [\"ring\", band of rings from the top, place round the ring from the front centre by the figure's left], [\"crown\", place], [\"base\", quarter] or [\"ear\", side]",
+        "at_note": "each polygon's 'at': where on the head it is: [\"ring\", band of rings from the top, place round the ring from the front center by the figure's left], [\"crown\", place], [\"base\", quarter] or [\"ear\", side]",
         "polygons": [dict(v=[vid(v) for v in r["pts"]], region=r["key"], at=list(r["at"])) for r in polys],
     }
 
@@ -232,7 +232,7 @@ def head_path(name, ext="json"):
 def write_obj(name, path, polys=None):
     polys = polys or build(name)
     with open(path, "w") as fh:
-        fh.write(f"# low-poly head '{name}', polygons grouped by region. Metres. Y up, the face toward +Z.\n")
+        fh.write(f"# low-poly head '{name}', polygons grouped by region. Meters. Y up, the face toward +Z.\n")
         n = 1
         for key in sorted({r["key"] for r in polys}):
             fh.write(f"g {key}\n")

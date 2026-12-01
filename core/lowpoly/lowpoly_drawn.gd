@@ -22,7 +22,7 @@ const SIDES := 8                     ## points round every section
 const CLEAR := 0.35                  ## how far a beard or a tail stays off what it hangs over
 const CX := 12.0
 const CY := 12.0
-const GREY := Color8(128, 128, 128)
+const GRAY := Color8(128, 128, 128)
 # The long beard starts on the face just under the lower lip, where a chin would be (the heads have none drawn): the
 # owner's choice, 2026-11, over one hung from under the jaw (it read as a neck beard, and jutted out before it fell).
 const CHIN_Z := 26.0                 ## the chin's anchor: the head's lowest ring (head heights)
@@ -78,7 +78,7 @@ static func hang_beard(sections: Array, frame: Array, m: LowpolyHood.Measure, P:
 	for s in sections:
 		var level: Dictionary = (s as Dictionary).duplicate()
 		level["c"] = 0.0
-		var ctr := _centre(frame, level)
+		var ctr := _center(frame, level)
 		var z := ctr[2]
 		var back := 0.0
 		if z > origin[2]:                                 # over the chin: its back is in the face
@@ -206,7 +206,7 @@ static func _shoulder(fit: LowpolyShapes.Fit, side: String) -> Array:
 
 # -------------------------------------------------------------------------------------------- the loft ---
 
-static func _centre(frame: Array, s: Dictionary, sign: float = 1.0) -> PackedFloat64Array:
+static func _center(frame: Array, s: Dictionary, sign: float = 1.0) -> PackedFloat64Array:
 	var p := Vec64.add(frame[0], Vec64.mul(frame[1], sign * float(s["a"])))
 	p = Vec64.add(p, Vec64.mul(frame[2], float(s["b"])))
 	return Vec64.add(p, Vec64.mul(frame[3], float(s["c"])))
@@ -220,7 +220,7 @@ static func stand_clear(sections: Array, frame: Array, P: PackedFloat64Array, al
 		var s: Dictionary = sections[i]
 		if float(s["w"]) <= 0.0:
 			continue
-		var ctr := _centre(frame, s)
+		var ctr := _center(frame, s)
 		var most := -INF
 		for j in P.size() / 3:
 			if absf(P[3 * j + 2] - ctr[2]) <= 1.0 and absf(P[3 * j] - ctr[0]) <= 0.5 * float(s["w"]):
@@ -234,13 +234,13 @@ static func stand_clear(sections: Array, frame: Array, P: PackedFloat64Array, al
 
 
 ## The closed piece through the sections. follows: for every section, the parts its corners follow. sign -1 mirrors it
-## across (a). Returns [{pts (flat), colour, shares, part}].
-static func loft(sections: Array, frame: Array, colours: Dictionary, follows: Array, width_axis: String = "a",
+## across (a). Returns [{pts (flat), color, shares, part}].
+static func loft(sections: Array, frame: Array, colors: Dictionary, follows: Array, width_axis: String = "a",
 		sign: float = 1.0) -> Array:
 	var across: PackedFloat64Array = Vec64.mul(frame[1], sign) if width_axis == "a" else frame[3]
 	var cs: Array = []
 	for s in sections:
-		cs.append(_centre(frame, s, sign))
+		cs.append(_center(frame, s, sign))
 	var n := cs.size()
 	var rings: Array = []
 	for i in n:
@@ -267,7 +267,7 @@ static func loft(sections: Array, frame: Array, colours: Dictionary, follows: Ar
 	for i in n - 1:
 		var a: Array = rings[i]
 		var b: Array = rings[i + 1]
-		var colour: Color = colours.get(String(sections[i]["role"]), GREY)
+		var color: Color = colors.get(String(sections[i]["role"]), GRAY)
 		var mid := Vec64.mul(Vec64.add(cs[i], cs[i + 1]), 0.5)
 		var fa: Dictionary = follows[i]
 		var fb: Dictionary = follows[i + 1]
@@ -279,41 +279,41 @@ static func loft(sections: Array, frame: Array, colours: Dictionary, follows: Ar
 			var ft := fa if a.size() == 1 else fb
 			var fr := fb if a.size() == 1 else fa
 			for k in SIDES:
-				_put(polys, [tip, rim[k], rim[(k + 1) % SIDES]], [ft, fr, fr], colour, mid, part)
+				_put(polys, [tip, rim[k], rim[(k + 1) % SIDES]], [ft, fr, fr], color, mid, part)
 			continue
 		for k in SIDES:
-			_put(polys, [a[k], a[(k + 1) % SIDES], b[(k + 1) % SIDES], b[k]], [fa, fa, fb, fb], colour, mid, part)
+			_put(polys, [a[k], a[(k + 1) % SIDES], b[(k + 1) % SIDES], b[k]], [fa, fa, fb, fb], color, mid, part)
 	for end in [[0, 1], [n - 1, n - 2]]:                 # close the ends that are not points
 		var r: Array = rings[int(end[0])]
 		if r.size() > 1:
 			var sh: Array = []
 			for k in SIDES:
 				sh.append(follows[int(end[0])])
-			_put(polys, r.duplicate(), sh, colours.get(String(sections[int(end[0])]["role"]), GREY), cs[int(end[1])], part)
+			_put(polys, r.duplicate(), sh, colors.get(String(sections[int(end[0])]["role"]), GRAY), cs[int(end[1])], part)
 	return polys
 
 
-static func _put(polys: Array, pts: Array, shares: Array, colour: Color, centre: PackedFloat64Array, part: String) -> void:
+static func _put(polys: Array, pts: Array, shares: Array, color: Color, center: PackedFloat64Array, part: String) -> void:
 	var nrm := PackedFloat64Array([0.0, 0.0, 0.0])
 	var mean := PackedFloat64Array([0.0, 0.0, 0.0])
 	for i in pts.size():
 		nrm = Vec64.add(nrm, Vec64.cross(pts[i], pts[(i + 1) % pts.size()]))
 		mean = Vec64.add(mean, pts[i])
 	mean = Vec64.div(mean, float(pts.size()))
-	if Vec64.dot(nrm, Vec64.sub(mean, centre)) < 0.0:
+	if Vec64.dot(nrm, Vec64.sub(mean, center)) < 0.0:
 		pts.reverse()
 		shares = shares.duplicate()
 		shares.reverse()
 	var flat := PackedFloat64Array()
 	for p in pts:
 		flat.append_array(p)
-	polys.append({"pts": flat, "colour": colour, "shares": shares, "part": part})
+	polys.append({"pts": flat, "color": color, "shares": shares, "part": part})
 
 
 # --------------------------------------------------------------------------------------------- building ---
 
 ## A shape of one of SpecialItem.OWN_SHAPES on the dressed figure: [polygons, notes].
-static func build(fit: LowpolyShapes.Fit, kind: String, params: Dictionary, colours: Dictionary, name: String) -> Array:
+static func build(fit: LowpolyShapes.Fit, kind: String, params: Dictionary, colors: Dictionary, name: String) -> Array:
 	var p := LowpolyShapes.settings(kind, params)
 	if kind != "pauldrons" and fit.head == null:
 		return [[], ["%s: no head to put it on" % name]]
@@ -332,7 +332,7 @@ static func build(fit: LowpolyShapes.Fit, kind: String, params: Dictionary, colo
 			for s in sections:                   # inner end mostly with the chest, outer with the arm
 				var f := clampf(0.35 + 0.12 * float(s["a"]), 0.2, 0.85)
 				follows.append({"upper_arm_" + side: f, "chest": 1.0 - f})
-			polys.append_array(loft(sections, _shoulder(fit, String(side)), colours, follows, "c"))
+			polys.append_array(loft(sections, _shoulder(fit, String(side)), colors, follows, "c"))
 		return [polys, []]
 	var m := LowpolyHood.Measure.of(fit)
 	var head: Array = []
@@ -341,16 +341,16 @@ static func build(fit: LowpolyShapes.Fit, kind: String, params: Dictionary, colo
 	match kind:
 		"long_beard":
 			var frame := _chin(m)
-			return [loft(hang_beard(sections, frame, m, m.corners(-INF, false), p), frame, colours, head), []]
+			return [loft(hang_beard(sections, frame, m, m.corners(-INF, false), p), frame, colors, head), []]
 		"ponytail":
 			var frame := _head_back(m, 29.0 + 2.5 * clampi(LowpolyShapes._whole(p["height"], 1), 0, 3))
 			stand_clear(sections, frame, m.corners(-INF, true), "b", 3)       # behind the back and the hair
-			return [loft(sections, frame, colours, head), []]
+			return [loft(sections, frame, colors, head), []]
 		"bun":
 			var where := LowpolyShapes._text(p["position"])
 			var frame := _crown(m) if where == "top" else _head_back(m, 35.0 if where == "back" else 29.5)
-			return [loft(sections, frame, colours, head), []]
+			return [loft(sections, frame, colors, head), []]
 	var brow := _brow(m)                                 # horns: the left one and its mirror
-	var both := loft(sections, brow, colours, head)
-	both.append_array(loft(sections, brow, colours, head, "a", -1.0))
+	var both := loft(sections, brow, colors, head)
+	both.append_array(loft(sections, brow, colors, head, "a", -1.0))
 	return [both, []]

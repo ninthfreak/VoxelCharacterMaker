@@ -2,7 +2,7 @@
 class_name PartsPanel
 extends EditorPanel
 
-## The parts of a held item (HeldItemShape): a list of them, and the chosen one's shape, colour role, place, turn,
+## The parts of a held item (HeldItemShape): a list of them, and the chosen one's shape, color role, place, turn,
 ## size, sides and mirror. The Items tab says which part is chosen (ItemsWorkspace.part, and the others chosen with
 ## it, .also); a click on a part in the view chooses it too. A drawn part's shape is drawn on the Drawing sub-tab
 ## (DrawingPanel).
@@ -48,14 +48,14 @@ func _build() -> void:
 	_details = VBoxContainer.new()
 	_details.add_theme_constant_override("separation", 6)
 	box.add_child(_details)
-	_kind = labelled(_details, "Shape", OptionButton.new()) as OptionButton
+	_kind = labeled(_details, "Shape", OptionButton.new()) as OptionButton
 	for i in HeldItemShape.KINDS.size():
 		_kind.add_item(HeldItemShape.kind_label(HeldItemShape.KINDS[i]), i)
 		_kind.set_item_metadata(i, HeldItemShape.KINDS[i])
 	_kind.item_selected.connect(func(_i: int) -> void: _on_kind(option_value(_kind)))
-	_role = labelled(_details, "Colour role", OptionButton.new()) as OptionButton
+	_role = labeled(_details, "Color role", OptionButton.new()) as OptionButton
 	_role.item_selected.connect(func(_i: int) -> void:
-		_set_field("role", option_value(_role), "Set part colour role"))
+		_set_field("role", option_value(_role), "Set part color role"))
 
 	_place = triple(_details, "Place", ["x ", "y ", "z "], -96.0, 96.0, STEP, ARROW, "",
 		func(values: Array) -> void: _set_field("position", values, "Move part %d" % (items_tab().part + 1), true))
@@ -64,14 +64,14 @@ func _build() -> void:
 	_size = triple(_details, "Size", ["w ", "d ", "h "], HeldItemShape.MIN_SIZE, 96.0, STEP, ARROW, "",
 		func(values: Array) -> void: _set_field("size", values, "Resize part %d" % (items_tab().part + 1), true))
 	hint(_details, "x across (+ is the item's left, your right as you face it), y depth (the front is -), z up. "
-		+ "Turns: tip forward, lean sideways, spin round. Units: 24 to a metre; a hand is about 3 across.")
+		+ "Turns: tip forward, lean sideways, spin round. Units: 24 to a meter; a hand is about 3 across.")
 
 	_sides = SpinBox.new()
 	_sides.min_value = HeldItemShape.MIN_SIDES
 	_sides.max_value = HeldItemShape.MAX_SIDES
 	_sides.step = 1
 	_sides.value_changed.connect(func(value: float) -> void: _set_field("sides", int(value), "Set part sides", true))
-	_sides_row = labelled(_details, "Sides", _sides).get_parent()
+	_sides_row = labeled(_details, "Sides", _sides).get_parent()
 	_mirror = CheckBox.new()
 	_mirror.text = "Mirror: draw it again across the middle"
 	_mirror.toggled.connect(func(on: bool) -> void: _set_field("mirror", on, "Mirror part"))

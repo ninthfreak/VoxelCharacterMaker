@@ -3,7 +3,7 @@ class_name CharacterDef
 extends RefCounted
 
 ## One saved character: who someone is, as the Preview tab puts a character together and the game builds one. Kept
-## in the wardrobe file beside the outfits, by id, and refers to the wardrobe's items, eye sets and colours by name.
+## in the wardrobe file beside the outfits, by id, and refers to the wardrobe's items, eye sets and colors by name.
 ##
 ## make_request() turns it into what LowpolyAssembler builds from. The Preview tab makes its request through it too,
 ## so a saved character is exactly what the Preview showed when it was saved.
@@ -17,33 +17,33 @@ var body_id: String = "male_average"
 var head_shape: String = "round"
 var skin_tone: String = Palette.DEFAULT_SKIN
 var eye_set_id: String = ""
-var eye_colourway: String = ""
-## A hair palette colour whose brow to use; "" = follow the hair worn.
+var eye_colorway: String = ""
+## A hair palette color whose brow to use; "" = follow the hair worn.
 var brow_hair: String = ""
 var lids: String = EyeLids.DEFAULT
 var mouth: String = Mouths.DEFAULT
-## The features, one per slot: an item id ("" = none) and its colourway ("" = the item's first).
+## The features, one per slot: an item id ("" = none) and its colorway ("" = the item's first).
 var hair_id: String = ""
-var hair_colourway: String = ""
+var hair_colorway: String = ""
 var facial_id: String = ""
-var facial_colourway: String = ""
+var facial_colorway: String = ""
 var accessory_id: String = ""
-var accessory_colourway: String = ""
-## Clothing worn: Array of {"item": id, "colourway": name}, in the order put on.
+var accessory_colorway: String = ""
+## Clothing worn: Array of {"item": id, "colorway": name}, in the order put on.
 var worn: Array = []
-## What it holds in each hand: a held item's id ("" = nothing) and its colourway ("" = the item's first).
+## What it holds in each hand: a held item's id ("" = nothing) and its colorway ("" = the item's first).
 var right_hand_id: String = ""
-var right_hand_colourway: String = ""
+var right_hand_colorway: String = ""
 var left_hand_id: String = ""
-var left_hand_colourway: String = ""
+var left_hand_colorway: String = ""
 
 ## The fields kept in the file, in this order: the fields above but id, which is the file's key.
-const FIELDS: Array[String] = ["name", "body_id", "head_shape", "skin_tone", "eye_set_id", "eye_colourway",
-	"brow_hair", "lids", "mouth", "hair_id", "hair_colourway", "facial_id", "facial_colourway", "accessory_id",
-	"accessory_colourway", "right_hand_id", "right_hand_colourway", "left_hand_id", "left_hand_colourway"]
+const FIELDS: Array[String] = ["name", "body_id", "head_shape", "skin_tone", "eye_set_id", "eye_colorway",
+	"brow_hair", "lids", "mouth", "hair_id", "hair_colorway", "facial_id", "facial_colorway", "accessory_id",
+	"accessory_colorway", "right_hand_id", "right_hand_colorway", "left_hand_id", "left_hand_colorway"]
 
-## The hands, as [id field, colourway field, side] (RegionMap's sides: "R" the figure's right).
-const HANDS := [["right_hand_id", "right_hand_colourway", "R"], ["left_hand_id", "left_hand_colourway", "L"]]
+## The hands, as [id field, colorway field, side] (RegionMap's sides: "R" the figure's right).
+const HANDS := [["right_hand_id", "right_hand_colorway", "R"], ["left_hand_id", "left_hand_colorway", "L"]]
 
 
 static func create(p_id: String, p_name: String) -> CharacterDef:
@@ -54,33 +54,33 @@ static func create(p_id: String, p_name: String) -> CharacterDef:
 
 
 ## What the assembler builds this character from, against a wardrobe. Anything the wardrobe no longer has is left
-## out (an item) or falls back (a colourway to the item's first; an eye set to the wardrobe's first, by the
+## out (an item) or falls back (a colorway to the item's first; an eye set to the wardrobe's first, by the
 ## assembler), so a character never fails to build because something it wore was deleted.
 func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	var request := CharacterRequest.make(body_id, head_shape, wardrobe)
 	request.skin_tone = skin_tone
 	var eyes := _eyes(wardrobe)
 	request.eye_set_id = eyes.id if eyes != null else ""
-	request.eye_colourway = (eye_colourway if eyes.colourways.has(eye_colourway) else eyes.first_colourway()) \
+	request.eye_colorway = (eye_colorway if eyes.colorways.has(eye_colorway) else eyes.first_colorway()) \
 		if eyes != null else ""
 	request.lids = lids
 	request.mouth = mouth
 	if not brow_hair.is_empty() and wardrobe.palette.has(brow_hair):
-		request.brow_colour = Palette.brow_from_hair(wardrobe.colour(brow_hair))
+		request.brow_color = Palette.brow_from_hair(wardrobe.color(brow_hair))
 	request.worn = live_worn(wardrobe)
 	var features: Array = []
-	for pair in [[hair_id, hair_colourway], [facial_id, facial_colourway], [accessory_id, accessory_colourway]]:
+	for pair in [[hair_id, hair_colorway], [facial_id, facial_colorway], [accessory_id, accessory_colorway]]:
 		var it := wardrobe.item(String(pair[0])) if not String(pair[0]).is_empty() else null
 		if it != null and it.is_feature():
 			var way := String(pair[1])
-			features.append({"item": it.id, "colourway": way if it.has_colourway(way) else it.first_colourway()})
+			features.append({"item": it.id, "colorway": way if it.has_colorway(way) else it.first_colorway()})
 	request.features = features
 	var held: Array = []
 	for hand in HANDS:
 		var it2 := wardrobe.item(String(get(hand[0]))) if not String(get(hand[0])).is_empty() else null
 		if it2 != null and it2.is_held():
 			var way2 := String(get(hand[1]))
-			held.append({"item": it2.id, "colourway": way2 if it2.has_colourway(way2) else it2.first_colourway(),
+			held.append({"item": it2.id, "colorway": way2 if it2.has_colorway(way2) else it2.first_colorway(),
 				"side": String(hand[2])})
 	request.held = held
 	return request
@@ -92,19 +92,19 @@ func _eyes(wardrobe: Wardrobe) -> EyeSet:
 	return eyes if eyes != null else wardrobe.eye_set(wardrobe.first_eye_set_id())
 
 
-## The same character with every choice as it resolves against the wardrobe: the eye set and colourways it is
+## The same character with every choice as it resolves against the wardrobe: the eye set and colorways it is
 ## drawn in, and only the items the wardrobe has. Two characters that resolve the same look the same.
 func resolved(wardrobe: Wardrobe) -> CharacterDef:
 	var r := duplicate_as(id, name)
 	var request := make_request(wardrobe)
 	r.eye_set_id = request.eye_set_id
-	r.eye_colourway = request.eye_colourway
+	r.eye_colorway = request.eye_colorway
 	r.worn = request.worn
-	for slot in [["hair_id", "hair_colourway"], ["facial_id", "facial_colourway"], ["accessory_id", "accessory_colourway"]]:
+	for slot in [["hair_id", "hair_colorway"], ["facial_id", "facial_colorway"], ["accessory_id", "accessory_colorway"]]:
 		var found := false
 		for f in request.features:
 			if String((f as Dictionary)["item"]) == String(r.get(slot[0])):
-				r.set(slot[1], String((f as Dictionary)["colourway"]))
+				r.set(slot[1], String((f as Dictionary)["colorway"]))
 				found = true
 		if not found:
 			r.set(slot[0], "")
@@ -113,7 +113,7 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 		var found2 := false
 		for h in request.held:
 			if String((h as Dictionary)["side"]) == String(hand[2]):
-				r.set(hand[1], String((h as Dictionary)["colourway"]))
+				r.set(hand[1], String((h as Dictionary)["colorway"]))
 				found2 = true
 		if not found2:
 			r.set(hand[0], "")
@@ -134,7 +134,7 @@ func looks_like(other: CharacterDef, wardrobe: Wardrobe) -> bool:
 	return a == b
 
 
-## The clothing worn that the wardrobe still has, each in a colourway it has.
+## The clothing worn that the wardrobe still has, each in a colorway it has.
 func live_worn(wardrobe: Wardrobe) -> Array:
 	var out: Array = []
 	for entry in worn:
@@ -142,8 +142,8 @@ func live_worn(wardrobe: Wardrobe) -> Array:
 		var it := wardrobe.item(String(e.get("item", "")))
 		if it == null or it.is_feature():
 			continue
-		var way := String(e.get("colourway", ""))
-		out.append({"item": it.id, "colourway": way if it.has_colourway(way) else it.first_colourway()})
+		var way := String(e.get("colorway", ""))
+		out.append({"item": it.id, "colorway": way if it.has_colorway(way) else it.first_colorway()})
 	return out
 
 
@@ -164,19 +164,19 @@ func drop_item(item_id: String) -> void:
 			worn.remove_at(i)
 	if hair_id == item_id:
 		hair_id = ""
-		hair_colourway = ""
+		hair_colorway = ""
 	if facial_id == item_id:
 		facial_id = ""
-		facial_colourway = ""
+		facial_colorway = ""
 	if accessory_id == item_id:
 		accessory_id = ""
-		accessory_colourway = ""
+		accessory_colorway = ""
 	if right_hand_id == item_id:
 		right_hand_id = ""
-		right_hand_colourway = ""
+		right_hand_colorway = ""
 	if left_hand_id == item_id:
 		left_hand_id = ""
-		left_hand_colourway = ""
+		left_hand_colorway = ""
 
 
 func to_json() -> Dictionary:
@@ -186,7 +186,7 @@ func to_json() -> Dictionary:
 	var clothes: Array = []
 	for entry in worn:
 		var e: Dictionary = entry
-		clothes.append({"item": String(e.get("item", "")), "colourway": String(e.get("colourway", ""))})
+		clothes.append({"item": String(e.get("item", "")), "colorway": String(e.get("colorway", ""))})
 	out["worn"] = clothes
 	return out
 
@@ -204,7 +204,7 @@ static func from_json(p_id: String, data: Dictionary) -> CharacterDef:
 		for entry in clothes:
 			if entry is Dictionary:
 				c.worn.append({"item": String((entry as Dictionary).get("item", "")),
-					"colourway": String((entry as Dictionary).get("colourway", ""))})
+					"colorway": String((entry as Dictionary).get("colorway", ""))})
 	return c
 
 

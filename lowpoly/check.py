@@ -8,7 +8,7 @@
    regions, parts and joint shares: each is the female average with its corners moved. Each has the same bands, each
    on the one below, at the voxel rows' heights or (short) at its own; the head sits on the neck; the crotch stands
    clear above the ring at the bottom of the upper thigh; the side seam lies within half a unit of each torso ring's
-   centre depth.
+   center depth.
 3. The joints: every corner has shares that add up to one, over known parts; standing still the bending skin is the
    body as built; in a big move nothing flies off.
 4. The heads: closed, on their regions, the right size, the same layout of polygons on all five, and a flat patch
@@ -27,8 +27,8 @@
    brows.
 8. Facial hair (four parts, each on or off, and one length): the game's three styles read as parts and a length;
    every way of putting the parts together leaves every head one closed surface; each part covers only its own
-   area, is the same on both sides, in the colours the game works out, and under the eyes; stubble and short lie
-   flush, medium and long stand out by exactly their bulk; the moustache is clear of the eyes and hangs over the mouth.
+   area, is the same on both sides, in the colors the game works out, and under the eyes; stubble and short lie
+   flush, medium and long stand out by exactly their bulk; the mustache is clear of the eyes and hangs over the mouth.
    On a short body the head, the face and the facial hair are the average's, moved down with the head.
 """
 import json, os, shutil, sys
@@ -84,13 +84,13 @@ for sex, build_name in lb.BODIES:
             if heights else "the bands at the voxel rows' heights") + f"; the head sits on the neck ({head_low:.2f})")
     gap = b["info"]["crotch"][1] - bands["upper_thigh"][0]
     expect(gap >= 0.25, f"the crotch is {gap:.2f} above the thigh's ring at the bottom of the upper thigh (at least 0.25)")
-    seam = 0.0                                                       # each torso ring's side corner, against the ring's centre depth
+    seam = 0.0                                                       # each torso ring's side corner, against the ring's center depth
     spec = lb.BODIES[(sex, build_name)]
     for z0, yc in spec["torso"][1:]:
         z = spec["heights"](z0)
         ring = np.array([v for r in b["polys"] if r["piece"] == "skin" for v in r["pts"] if abs(v[2] - z) < 1e-6 and v[0] > lb.CX])
         seam = max(seam, abs(ring[np.argmax(ring[:, 0])][1] - (lb.CY + yc)))
-    expect(seam <= 0.5, f"the side seam lies within half a unit of each torso ring's centre depth (furthest: {seam:.2f})")
+    expect(seam <= 0.5, f"the side seam lies within half a unit of each torso ring's center depth (furthest: {seam:.2f})")
     bare = [dict(pts=r["pts"], rgb=(0, 0, 0), part=r["part"], piece=r["piece"],
                  shares=[b["shares"][lb.share_key(r["piece"], v)] for v in r["pts"]]) for r in b["polys"]]
     still = ps.posed_bend(b, bare, ps.REST)
@@ -209,8 +209,8 @@ else:
                     p = q["pts"]; n = np.zeros(3)
                     for i in range(len(p)):
                         n += np.cross(p[i], p[(i + 1) % len(p)])
-                    centre = p.mean(axis=0); sides.add(bool(centre[0] > lb.CX))
-                    probe = np.array([centre] + [centre + 0.8 * (v - centre) for v in p])
+                    center = p.mean(axis=0); sides.add(bool(center[0] > lb.CX))
+                    probe = np.array([center] + [center + 0.8 * (v - center) for v in p])
                     rise = max(rise, float(sp._above(probe, hang.unit(n), tris).max()))
                 expect(len(straps) > 0 and sides == {True, False} and rise == 0.0,
                        f"{said}: two straps ({len(straps)} polygons), with nothing of the chest coming through them")
@@ -259,7 +259,7 @@ else:
                 # it lies on the eye it is lid, and the lash line is the top edge of the open eye instead.
                 theirs = {(cc, r): role for cc, r, role in tables["eyes"]["applied"][eye_set][state][eye]}
                 for cc in range(EW):
-                    if numbers[4] and (numbers[4] * cc) % (EW - 1): continue     # a tilted lid's edge runs through these cells' centres
+                    if numbers[4] and (numbers[4] * cc) % (EW - 1): continue     # a tilted lid's edge runs through these cells' centers
                     for r in range(EH):
                         looked += 1
                         mine = fc.role_at(pieces, cc + 0.5, r + 0.5); game = theirs.get((cc, r))
@@ -310,12 +310,12 @@ else:
     expect(clash == 0 and even, f"the mouth ({', '.join(fc.MOUTHS)}): the same on both sides, and clear of the eyes and brows in every lid state; "
                                 f"{min(sizes)} to {max(sizes)} polygons")
     expect(low >= hd.BELT[0] + 0.05 and room >= 0.5, f"the mouth is on the flat part of the face (its lowest point {low - hd.BELT[0]:.2f} above the jaw), "
-                                                    f"with {room:.2f} between a straight mouth and the bottoms of the eyes for a moustache")
+                                                    f"with {room:.2f} between a straight mouth and the bottoms of the eyes for a mustache")
     tones = tables["skin_order"]
     expect(sorted(tones) == sorted(tables["skin"]) and tables["default_skin"] in tones
            and all(tuple(tables["skin"][t]["lid"]) != tuple(tables["skin"][t]["mid"]) for t in tones)
            and all(set(v["stubble"]) == set(tones) for v in tables["hair"].values()),
-           f"the game's {len(tones)} skin tones: each has its own lid colour, and every hair colour gives a stubble for each")
+           f"the game's {len(tones)} skin tones: each has its own lid color, and every hair color gives a stubble for each")
     plain = lambda v: [plain(x) for x in v] if isinstance(v, (list, tuple)) else v
     game_mouths = tables.get("mouths", {})
     expect(game_mouths.get("order") == list(fc.MOUTHS) and game_mouths.get("states") == {k: plain(v) for k, v in fc.MOUTHS.items()}
@@ -360,12 +360,12 @@ else:
         x0, x1, z1 = min(x for x, _ in poly), max(x for x, _ in poly), max(z for _, z in poly)
         return any(overlap(poly, e) > 1e-9 for ex0, ex1, ez0, e in eye_shapes if z1 > ez0 and x1 > ex0 and x0 < ex1)
     where = {                                                        # where each part's polygons may be, by the head's own corners
-        "moustache": lambda x, z: abs(x) <= fh.MOUSTACHE[-1][0] + 1e-6 and fh.MOUSTACHE[-1][1] - 1e-6 <= z <= fh.MOUSTACHE[0][2] + 1e-6,
+        "mustache": lambda x, z: abs(x) <= fh.MUSTACHE[-1][0] + 1e-6 and fh.MUSTACHE[-1][1] - 1e-6 <= z <= fh.MUSTACHE[0][2] + 1e-6,
         "goatee": lambda x, z: abs(x) <= fh.GOATEE_HALF[0] + 0.05 and z <= fh.MOUTH_FLOOR + 1e-6,
         "sideburns": lambda x, z: abs(x) >= hd.FACE_HALF_WIDTH and z >= fh.SIDEBURN_FOOT - 1e-6,
         "cheeks": lambda x, z: z <= fh.SIDEBURN_FOOT + 1e-6 and (abs(x) >= fh.MOUTH_ROOM - 1e-6 or z <= hd.BELT[0] + 1e-6),
     }
-    placed = True; even = True; coloured = True; flush = True; grown = True; quiet = True
+    placed = True; even = True; colored = True; flush = True; grown = True; quiet = True
     for n in hd.NAMES:
         for hair in (None, "hair_black"):
             crop = [("short_crop", "black")] if hair else []
@@ -377,11 +377,11 @@ else:
                     quiet &= not look.notes
                     want = tuple(tables["hair"][hair or tables["default_brow_hair"]]["stubble"]["tan"]) if length == "stubble" else w.palette[hair or tables["default_brow_hair"]]
                     beard = [q for q in look.polys if q.get("by") == item]
-                    coloured &= all(q["rgb"] == want for q in beard)
+                    colored &= all(q["rgb"] == want for q in beard)
                     placed &= all(q["src"][:, 2].max() <= top + 1e-6 for q in beard)
                     left = [q for q in beard if q["src"][:, 0].mean() > lb.CX]
                     even &= len(beard) > 0 and len(left) * 2 == len(beard) and abs(sum(area3(q["pts"]) for q in left) * 2 - sum(area3(q["pts"]) for q in beard)) < 1e-6
-                    coloured &= any(q["rgb"] == tuple(tables["hair"][hair or tables["default_brow_hair"]]["brow"]) for q in look.polys if q["piece"] == "face")
+                    colored &= any(q["rgb"] == tuple(tables["hair"][hair or tables["default_brow_hair"]]["brow"]) for q in look.polys if q["piece"] == "face")
                     if len(parts) == 1:
                         placed &= all(where[parts[0]](v[0] - lb.CX, v[2]) for q in beard for v in q["src"])
                     moved = max(float(np.linalg.norm(q["pts"] - q["src"], axis=1).max()) for q in beard)
@@ -389,8 +389,8 @@ else:
                     else: grown &= abs(moved - fh.LENGTHS[length] * ld.BULK_UNIT) < 1e-6
                     on_flat = [q for q in beard if np.allclose(q["src"][:, 1], [hd.face_y(v) for v in q["src"][:, 0]], atol=1e-6)]
                     placed &= not any(meets_eyes([(float(v[0]), float(v[2])) for v in q["src"]]) for q in on_flat)
-    expect(quiet and even and coloured, "facial hair on all five heads, bald and with hair, at every length: the same on both sides, in the colours the game works out "
-                                        "from hair and skin (stubble for stubble, the hair's colour otherwise), with the brows still following the hair")
+    expect(quiet and even and colored, "facial hair on all five heads, bald and with hair, at every length: the same on both sides, in the colors the game works out "
+                                        "from hair and skin (stubble for stubble, the hair's color otherwise), with the brows still following the hair")
     expect(placed, "each part covers only its own area, no higher than the hair (or the top of the ear, bald), and nothing on the flat of the face reaches the eyes in any lid state")
     expect(flush and grown, f"stubble and short lie flush with the face; medium and long stand out by exactly {fh.LENGTHS['medium']:g} and {fh.LENGTHS['long']:g} steps of bulk")
 
@@ -403,7 +403,7 @@ else:
         hidden = fc.lower_face(tables, m, cover=fh.cover())
         under += sum(overlap(flat2(q), c) > 1e-9 for q in hidden for c in cover)
         whole &= len(fc.lower_face(tables, m)) == len(fc.mouth_shape(m))
-    expect(symmetric and clash == 0 and under == 0 and whole, "the moustache is the same on both sides and clear of the eyes in every lid state; "
+    expect(symmetric and clash == 0 and under == 0 and whole, "the mustache is the same on both sides and clear of the eyes in every lid state; "
                                                               "once it is more than stubble the mouth is cut where it hangs over it, and under stubble the mouth is whole")
 
     # ---- the short bodies: the head sits lower, and the face and facial hair go with it

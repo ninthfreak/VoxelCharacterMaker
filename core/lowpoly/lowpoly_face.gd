@@ -7,15 +7,15 @@ extends RefCounted
 ## corner by corner (tests/test_lowpoly.gd); read that file for why each part is drawn as it is.
 ##
 ## WHAT is shown is the game's: an eye set's open-eye drawing (how much of the eye box it fills, where its pupil
-## sits), its colourway (white, pupil, line), a lid state per eye (EyeLids), the lid colour from the skin tone, the
-## brow colour from the hair, and a mouth (Mouths).
+## sits), its colorway (white, pupil, line), a lid state per eye (EyeLids), the lid color from the skin tone, the
+## brow color from the hair, and a mouth (Mouths).
 ##
 ## HOW it is drawn is the low-poly figure's own: the eye a rounded oval filling the box the drawing fills, with an
 ## oval pupil; a lid cuts it straight across (on a slope when tilted); a thin lash line along the top of the open
 ## eye; a brow bar of its own above the eye that moves with the lid; a mouth low on the flat of the face.
 ##
 ## The polygons tile the face without overlapping, a small height off it. White, pupil and lash line are drawn in
-## their own colour, untouched by the light; lid, brow and mouth are lit like the skin.
+## their own color, untouched by the light; lid, brow and mouth are lit like the skin.
 ##
 ## Everything is worked out in full precision (flat PackedFloat64Arrays: x, y of each corner in turn, or x, y, z),
 ## because Godot's vectors are single precision and the cuts must land where the Python's do.
@@ -49,22 +49,22 @@ const ROLE_LINE := "line"
 const ROLE_LID := "lid"
 const ROLE_BROW := "brow"
 const ROLE_MOUTH := "mouth"
-## drawn in their own colour, untouched by the light
+## drawn in their own color, untouched by the light
 const UNLIT_ROLES: Array[String] = ["white", "pupil", "line"]
 
 
 # ------------------------------------------------------------------------------------- the whole face ---
 
-## Both eyes with their brows: [{pts (x, y, z of each corner), colour, role, unlit}], in the head library's heights.
-## eyes: the eye set; colours: its colourway's colour for each of its roles; lids: a lid state (EyeLids), or
+## Both eyes with their brows: [{pts (x, y, z of each corner), color, role, unlit}], in the head library's heights.
+## eyes: the eye set; colors: its colorway's color for each of its roles; lids: a lid state (EyeLids), or
 ## EyeLids.OFF for the eye as drawn with no brow.
-static func eyes(head: LowpolyLibrary.Head, eye_set: EyeSet, colours: Dictionary, lids: String, lid: Color,
+static func eyes(head: LowpolyLibrary.Head, eye_set: EyeSet, colors: Dictionary, lids: String, lid: Color,
 		brow: Color) -> Array:
 	var w := float(EyeSet.BOX_W)
 	var h := float(EyeSet.BOX_H)
-	var role_colour := colours.duplicate()
-	role_colour[ROLE_LID] = lid
-	role_colour[ROLE_BROW] = brow
+	var role_color := colors.duplicate()
+	role_color[ROLE_LID] = lid
+	role_color[ROLE_BROW] = brow
 	var out: Array = []
 	for eye in [EyeSet.EYE_LEFT, EyeSet.EYE_RIGHT]:
 		if eye_set.eye_cells(eye).is_empty():
@@ -75,15 +75,15 @@ static func eyes(head: LowpolyLibrary.Head, eye_set: EyeSet, colours: Dictionary
 			pieces = with_brow(pieces, brow_of(state, w, h))
 		for placed in place(head, pieces, eye, w, h):
 			var role := String(placed[1])
-			out.append({"pts": placed[0], "colour": role_colour.get(role, Color.MAGENTA), "role": role,
+			out.append({"pts": placed[0], "color": role_color.get(role, Color.MAGENTA), "role": role,
 				"unlit": UNLIT_ROLES.has(role)})
 	return out
 
 
-## The mouth: [{pts, colour, role, unlit}], with the shapes in `cover` cut out of it (what hangs over it, such as a
-## moustache: flat polygons as x from the face's centre line and height, LowpolyFacialHair.cover()).
+## The mouth: [{pts, color, role, unlit}], with the shapes in `cover` cut out of it (what hangs over it, such as a
+## mustache: flat polygons as x from the face's center line and height, LowpolyFacialHair.cover()).
 static func mouth(head: LowpolyLibrary.Head, state: String, skin: Color, cover: Array = []) -> Array:
-	var colour := mouth_colour(skin)
+	var color := mouth_color(skin)
 	var pieces: Array = []
 	for p in mouth_shape(state):
 		pieces.append([p, ROLE_MOUTH])
@@ -97,12 +97,12 @@ static func mouth(head: LowpolyLibrary.Head, state: String, skin: Color, cover: 
 		flat.append(moved)
 	var out: Array = []
 	for pts in _on_face(head, flat, LIFT):
-		out.append({"pts": pts, "colour": colour, "role": ROLE_MOUTH, "unlit": false})
+		out.append({"pts": pts, "color": color, "role": ROLE_MOUTH, "unlit": false})
 	return out
 
 
 ## The skin darkened toward red, rounded as Python rounds (half to even).
-static func mouth_colour(skin: Color) -> Color:
+static func mouth_color(skin: Color) -> Color:
 	return Color8(_round_even(skin.r8 * MOUTH_SHADE[0]), _round_even(skin.g8 * MOUTH_SHADE[1]),
 		_round_even(skin.b8 * MOUTH_SHADE[2]))
 
@@ -119,7 +119,7 @@ static func _round_even(x: float) -> int:
 # An eye is worked out flat first, in the game's own eye box: x from the eye's OUTER edge (0 to the box's width), r
 # up from its bottom row (0 to the box's height, and one more row for a raised brow). Lid states are in those rows.
 
-## The ovals a drawn eye stands for: {outline, pupil}, each [centre x, centre r, half width, half height]. The
+## The ovals a drawn eye stands for: {outline, pupil}, each [center x, center r, half width, half height]. The
 ## outline fills the box the drawing fills; the pupil lies over the drawing's pupil cells, a little larger.
 static func shape_of(drawing: Dictionary) -> Dictionary:
 	var all: Array = drawing.keys()
@@ -231,7 +231,7 @@ static func with_brow(pieces: Array, brow: Array) -> Array:
 
 # ----------------------------------------------------------------------------------------- the mouth ---
 
-## A mouth as flat polygons (x from the face's centre line, height), cut where the two patches meet. Nothing of it is
+## A mouth as flat polygons (x from the face's center line, height), cut where the two patches meet. Nothing of it is
 ## lower than a straight mouth's lower edge, since the flat part of the face ends just under that.
 static func mouth_shape(state: String) -> Array:
 	var entry: Array = Mouths.STATES[state]
@@ -294,7 +294,7 @@ static func _anticlockwise(poly: PackedFloat64Array) -> PackedFloat64Array:
 ## across the face; its middle is half way up the flat part of the face; it is EYE_SIZE of the game's box.
 static func place(head: LowpolyLibrary.Head, pieces: Array, eye: String, w: float, h: float) -> Array:
 	var cx := head.mirror_x
-	var middle := absf(float(EyeSet.BOX_X0) - cx) - 0.5 * w        # the middle of the eye, from the centre line
+	var middle := absf(float(EyeSet.BOX_X0) - cx) - 0.5 * w        # the middle of the eye, from the center line
 	var top := 0.5 * (head.face_flat[0] + head.face_flat[1]) + 0.5 * h * EYE_SIZE
 	var flat: Array = []
 	for piece in pieces:
@@ -436,7 +436,7 @@ static func _key(x: float, y: float) -> Vector2i:
 	return Vector2i(roundi(x * 1e6), roundi(y * 1e6))
 
 
-## Join neighbouring pieces of one role into one polygon wherever the result is still convex. pieces: [[polygon,
+## Join neighboring pieces of one role into one polygon wherever the result is still convex. pieces: [[polygon,
 ## role]]. Fewer polygons, the same picture.
 static func merge(pieces: Array) -> Array:
 	var kept: Array = []

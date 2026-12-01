@@ -5,11 +5,11 @@ WHAT is shown comes from the game, not from here (game.py), as on the voxel face
 
   an eye set     the open eye, drawn once per eye in the eye box's cells, from the wardrobe file. What is taken from
                  the drawing is how much of the box it fills and where its pupil sits.
-  a colourway    which palette colour each of its roles takes (white, pupil, line): eye colour is a colourway, and
-                 the lash line takes the "line" colour
+  a colorway    which palette color each of its roles takes (white, pupil, line): eye color is a colorway, and
+                 the lash line takes the "line" color
   a lid state    per eye: how far the upper lid has come down, how far the lower lid has come up, where the pupil
                  looks, and the tilt of the upper lid. The ten named states are the game's.
-  lid colour     from the skin tone; brow colour from the hair. Both are the game's own numbers.
+  lid color     from the skin tone; brow color from the hair. Both are the game's own numbers.
 
 HOW it is drawn is the low-poly figure's own (owner, 2026-11):
 
@@ -22,10 +22,10 @@ HOW it is drawn is the low-poly figure's own (owner, 2026-11):
   its place   the eye box goes on the head slightly smaller than the voxel one (EYE_SIZE), its middle at the middle
               of the flat part of the face. That leaves room above for the brow and below for
   the mouth   a short line, curved up or down, or a small open oval, low on the flat part of the face, with room
-              between it and the eyes for a moustache. The voxel faces have no mouth; this one is new.
+              between it and the eyes for a mustache. The voxel faces have no mouth; this one is new.
 
 The polygons of a face do not overlap: they tile it, so they can all lie at one small height off the head. White,
-pupil and lash line are drawn in their own colour, untouched by the light (as the voxel face has them); lid, brow and
+pupil and lash line are drawn in their own color, untouched by the light (as the voxel face has them); lid, brow and
 mouth are lit like the skin they are part of.
 """
 import numpy as np
@@ -56,7 +56,7 @@ MOUTH_Z = 29.4                   # the height of a straight mouth
 MOUTH_WIDE = 2.0                 # a line mouth, corner to corner
 MOUTH_THICK = 0.3
 MOUTH_STEPS = 6                  # pieces in a curved line (an even number: the mouth is cut where the two patches meet)
-MOUTH_SHADE = (0.62, 0.45, 0.48)     # the mouth's colour is the skin's, darkened and a little toward red
+MOUTH_SHADE = (0.62, 0.45, 0.48)     # the mouth's color is the skin's, darkened and a little toward red
 # name: a line with how far its corners turn up (down, if negative) against its middle; or an open oval, wide and tall
 MOUTHS = {"neutral": ("line", 0.0), "smile": ("line", 0.5), "frown": ("line", -0.45), "open": ("oval", (1.1, 0.8))}
 
@@ -110,7 +110,7 @@ def _convex(poly):
 
 
 def merge(pieces):
-    """Join neighbouring pieces of one role into one polygon wherever the result is still convex.
+    """Join neighboring pieces of one role into one polygon wherever the result is still convex.
     pieces: [(polygon, role)]. Fewer polygons, the same picture."""
     pieces = [(_tidy(p), role) for p, role in pieces]
     pieces = [(p, role) for p, role in pieces if len(p) >= 3 and _area(p) > 1e-6]
@@ -182,7 +182,7 @@ def drawing_of(eye_set, eye):
 
 
 def shape_of(drawing):
-    """The ovals a drawn eye stands for: dict(outline, pupil), each (centre x, centre r, half width, half height).
+    """The ovals a drawn eye stands for: dict(outline, pupil), each (center x, center r, half width, half height).
     The outline fills the box the drawing fills; the pupil lies over the drawing's pupil cells, a little larger."""
     def box(cells):
         cs = [c for c, _ in cells]; rs = [r for _, r in cells]
@@ -266,7 +266,7 @@ def place(pieces, eye, box, bend=None, lift=LIFT, size=None):
     place across the face; its middle is at EYE_MIDDLE; size is how big it is against the game's box."""
     size = EYE_SIZE if size is None else size
     w, h = float(box["w"]), float(box["h"])
-    middle = abs(float(box["x0"]) - CX) - 0.5 * w                   # the middle of the eye, from the face's centre line
+    middle = abs(float(box["x0"]) - CX) - 0.5 * w                   # the middle of the eye, from the face's center line
     top = EYE_MIDDLE + 0.5 * h * size
     flat = []
     for poly, _ in pieces:
@@ -275,20 +275,20 @@ def place(pieces, eye, box, bend=None, lift=LIFT, size=None):
     return [(pts, role) for pts, (_, role) in zip(_on_face(flat, bend, lift), pieces)]
 
 
-def eyes(tables, wardrobe, eye_set="standard", colourway="default", lids=None, skin=None, hair=None, brow=None,
+def eyes(tables, wardrobe, eye_set="standard", colorway="default", lids=None, skin=None, hair=None, brow=None,
          bend=None, size=None):
     """Both eyes with their brows on a head: [dict(pts, rgb, role, unlit)].
     lids: a lid state's name (the game's default if None), or "" for the eye wide open with no brow.
-    skin: a skin tone's name. hair: the palette name of the hair colour the brow follows (the game's default brow
-    hair if None). brow: a colour to use for the brow instead."""
+    skin: a skin tone's name. hair: the palette name of the hair color the brow follows (the game's default brow
+    hair if None). brow: a color to use for the brow instead."""
     t = tables["eyes"]; box = t["box"]; w, h = int(box["w"]), int(box["h"])
     lids = t["default"] if lids is None else lids
     skin = tables["default_skin"] if skin is None else skin
     es = wardrobe.eye_sets[eye_set]
-    way = es["colourways"][colourway if colourway in es["colourways"] else sorted(es["colourways"])[0]]
-    colour = {role: wardrobe.palette[name] for role, name in way.items()}
-    colour["lid"] = tuple(tables["skin"][skin]["lid"])
-    colour["brow"] = tuple(brow) if brow is not None else tuple(tables["hair"][hair or tables["default_brow_hair"]]["brow"])
+    way = es["colorways"][colorway if colorway in es["colorways"] else sorted(es["colorways"])[0]]
+    color = {role: wardrobe.palette[name] for role, name in way.items()}
+    color["lid"] = tuple(tables["skin"][skin]["lid"])
+    color["brow"] = tuple(brow) if brow is not None else tuple(tables["hair"][hair or tables["default_brow_hair"]]["brow"])
     flat = set(t["flat_roles"])
     out = []
     for i, eye in enumerate(EYES):
@@ -297,14 +297,14 @@ def eyes(tables, wardrobe, eye_set="standard", colourway="default", lids=None, s
         pieces = drawn(shape_of(drawing_of(es, eye)), state, eye, w, h)
         if lids != "": pieces = with_brow(pieces, brow_of(state, w, h))
         for pts, role in place(pieces, eye, box, bend, size=size):
-            out.append(dict(pts=pts, rgb=colour[role], role=role, unlit=role in flat))
+            out.append(dict(pts=pts, rgb=color[role], role=role, unlit=role in flat))
     return out
 
 
 # ----------------------------------------------------------------------------------------------- the mouth ---
 
 def mouth_shape(state="neutral"):
-    """A mouth as flat polygons [(x from the face's centre line, height)], cut where the two patches meet. Nothing of
+    """A mouth as flat polygons [(x from the face's center line, height)], cut where the two patches meet. Nothing of
     it is lower than a straight mouth's lower edge, since the flat part of the face ends just under that."""
     kind, v = MOUTHS[state]
     t = 0.5 * MOUTH_THICK
@@ -319,7 +319,7 @@ def mouth_shape(state="neutral"):
     return [[(us[k], zs[k] - t), (us[k + 1], zs[k + 1] - t), (us[k + 1], zs[k + 1] + t), (us[k], zs[k] + t)] for k in range(n)]
 
 
-def mouth_colour(skin_rgb):
+def mouth_color(skin_rgb):
     return tuple(int(round(c * k)) for c, k in zip(skin_rgb, MOUTH_SHADE))
 
 
@@ -343,10 +343,10 @@ def _without(pieces, shapes):
 
 def lower_face(tables, mouth, skin=None, cover=(), bend=None):
     """The mouth on a head: [dict(pts, rgb, role, unlit)], with the shapes in `cover` cut out of it: what hangs over the
-    mouth, such as a moustache. mouth: the name of one of MOUTHS. skin: a skin tone's name. cover: polygons as (x from
-    the face's centre line, height), each on one side of the centre line (facial_hair.cover)."""
+    mouth, such as a mustache. mouth: the name of one of MOUTHS. skin: a skin tone's name. cover: polygons as (x from
+    the face's center line, height), each on one side of the center line (facial_hair.cover)."""
     skin = tables["default_skin"] if skin is None else skin
-    rgb = mouth_colour(tables["skin"][skin]["mid"])
+    rgb = mouth_color(tables["skin"][skin]["mid"])
     seen = _without([(p, "mouth") for p in mouth_shape(mouth)], list(cover))
     flat = [[(CX + u, z) for u, z in p] for p, _ in seen]
     return [dict(pts=pts, rgb=rgb, role="mouth", unlit=False) for pts in _on_face(flat, bend, LIFT)]

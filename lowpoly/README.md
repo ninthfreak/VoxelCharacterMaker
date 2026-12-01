@@ -22,7 +22,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 - **Joints: the body is one skin that bends.** Rigid pieces were built, compared and rejected for the body
   (`renders/joints_rigid_or_bend.png`). Clothing may need to be different from the body at the joints; see "How
   clothing moves" below for what is built, and "Not decided yet" for what is the owner's to judge.
-- **Heads are rounded forms**, like the bodies (the first rebuild, blocks with bevelled edges, was too blocky).
+- **Heads are rounded forms**, like the bodies (the first rebuild, blocks with beveled edges, was too blocky).
 - **The face: each eye lies on its own flat patch**, the two patches turned 15 degrees outward ("B" on
   `renders/heads.png`). This replaces the voxel spec's one face plane.
 - **The eyes are rounded ovals**, not drawings in cells, at 0.9 of the voxel eye's size (4.5 wide, 5.4 tall), with
@@ -30,13 +30,13 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 - **Lashes and eyebrows are two things.** The voxel face has one thick bar on the eyelid that is both and overhangs
   the eye. Here a thin lash line runs along the top edge of the open eye and never leaves it, and each eye has an
   eyebrow of its own above it.
-- **The face has a small mouth**, low on the flat part of the face, so that there is room for a moustache above it
+- **The face has a small mouth**, low on the flat part of the face, so that there is room for a mustache above it
   and a beard under and round it. Its shapes are a first pass (`renders/faces.png`).
-- **Facial hair is four parts and one length** (owner's design): moustache, sideburns, goatee and cheeks, each on
+- **Facial hair is four parts and one length** (owner's design): mustache, sideburns, goatee and cheeks, each on
   or off, and one length for all of them, done the way clothes do bulk: stubble is a tint flush with the face (like
   skin-tight clothing), short is opaque and still flush, and longer lengths grow out from the face
   (`renders/facial_hair.png`). A named style is just a set of parts: a full beard has all four, an Amish beard all
-  but the moustache.
+  but the mustache.
 
 ## Where it stands
 
@@ -47,14 +47,14 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Region map on the bodies (32 a side, the same bands as the voxel bodies) | done, checked. At the voxel bodies' heights on every body but the short ones, which have the same bands lower |
 | Joints: one bending skin over the same 11 parts | done: every corner's shares and every pivot are in the body files; posed in Python |
 | Ordinary garments from the wardrobe file (regions, roles, bulk, mirror, layering) | built in Python, on all eight bodies; they bend with the body |
-| Clothing layers (underclothes, clothes, outerwear, armour, over everything) | built in Python (`dress.py`, rule 6) and in the game, checked polygon for polygon; the highest layer shows, at the thickness of the thickest thing worn there |
+| Clothing layers (underclothes, clothes, outerwear, armor, over everything) | built in Python (`dress.py`, rule 6) and in the game, checked polygon for polygon; the highest layer shows, at the thickness of the thickest thing worn there |
 | Special shapes: straps, skirt, cape | built, with every setting the voxel ones have; all seven starter outfits dress all eight bodies, in every test pose (`renders/special_shapes.png`, `renders/special_shapes_moving.png`, `renders/bodies_builds.png`) |
-| Facial hair: four parts, each on or off, and one length (stubble, short, medium, long) | built, on every head; colours follow the hair and the skin as in the game (`renders/facial_hair.png`). The parts and the length are the game's own settings now (wardrobe file and editor); its three facial hair items were converted to them |
+| Facial hair: four parts, each on or off, and one length (stubble, short, medium, long) | built, on every head; colors follow the hair and the skin as in the game (`renders/facial_hair.png`). The parts and the length are the game's own settings now (wardrobe file and editor); its three facial hair items were converted to them |
 | Special shapes: hood, drawn (anchored) shapes | not started. The cloak is worn without its hood; the long beard and the ponytail's tail are drawn shapes |
 | Hair | not rebuilt. The wardrobe's short crop goes on by the ordinary region rules, which is enough to show brows and beards following it |
 | Edge style (soft / hard) | not carried over. The boots ask for "hard" and are built soft |
 | Heads | all five (round, boxy, oval, strong, heart) as rounded forms: 114 polygons each, same layout; any head goes on any body (`renders/heads.png`) |
-| Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their colourways, the game's ten lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
+| Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their colorways, the game's ten lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
 | The mouth | a first pass: a short line, straight or curved, or a small open oval (four: neutral, smile, frown, open). New here; the voxel faces have none. The game's table of them is `core/mouths.gd`, next to the lid states; which mouth goes with which lid state is open |
 | Held items: parts placed, turned and sized; held at the palm, riding the forearm | built in Python (`held.py`) and in the game (`core/held_item_shape.gd`), checked corner for corner; the editor's Items tab makes them |
 | Building polygons in Godot (assembler, editor, runtime) | done (all five phases): bodies and heads bending on a skeleton; clothing and hair made of regions (`LowpolyAssembler`); faces and facial hair (`LowpolyFace`, `LowpolyFacialHair`); straps, skirts and capes (`LowpolyShapes`), skirts and capes laid standing and following cloth bones (`LowpolyCloth`, `LowpolyPose`); all of it in full precision; the editor's tabs, flat or smooth shading, picking regions on polygons, a mouth picker. Godot's posed corners, dressed polygons, faces and laid cloth are checked against the Python's. The voxel code is gone |
@@ -69,7 +69,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
    shorter neck: 36 tall instead of 42. The upper thigh keeps its height because it holds the leg opening: the broad
    pelvis keeps most of its depth, so the crotch sits as far below the hips as on the average.
 1. **Clay** (`clay.py`). A body is a handful of rounded volumes blended into one smooth form. Its unit is the old
-   voxel (24 to the metre), so heights are the old rows: 42 tall, mirror plane at x = 12, front toward -y.
+   voxel (24 to the meter), so heights are the old rows: 42 tall, mirror plane at x = 12, front toward -y.
 2. **Rings** (`rings.py`). Rings of a few points are placed on the clay at chosen heights and joined into four-sided
    polygons. Points sit where the outline is widest, deepest or furthest forward, so the front and side outlines of the
    clay are kept at every ring. Torso, neck and legs are one continuous skin; arms, feet and head are separate closed
@@ -79,7 +79,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 4. **Joints** (`body.py`). Each corner gets its shares: the parts it follows when the figure moves. The hinge joints
    (neck, waist, elbow, knee) sit in their one-row trim bands: the band's two edge loops share the bend 75/25 and
    25/75, and the pivot is at the middle of the band. The hip bends on the leg-opening loop. The shoulder is a ball:
-   the arm is a separate piece turning about the centre of its shoulder.
+   the arm is a separate piece turning about the center of its shoulder.
 5. **Every build the same way** (`body.py`). All eight bodies are cut from their own clays by the same cutter, at the
    same rings and columns. So they have the same corners in the same order and the same polygons, regions, parts and
    joint shares: each is the feminine average with its corners moved, and every clothing rule works on each as it
@@ -96,16 +96,16 @@ Three places where a region follows the body instead of a level line:
   height there) and dropping to the crotch. A level line would leave the crotch outside "hips", because this pelvis hangs lower between the legs than
   the voxel one, which simply ended at row 11.
 - **Front / back:** split along the side seam (the widest point of each ring; where the shoulder is cut off flat, the
-  middle of the flat), within half a unit of the ring's centre depth. `check.py` holds this.
+  middle of the flat), within half a unit of the ring's center depth. `check.py` holds this.
 - **Arm top and foot top:** they stand a little past their bands' heights and are tagged "shoulder" and "foot".
 
 ## How a head is made
 
 A head is seven rings of points, top to bottom, closed by a point at the crown and a flat base (`heads.py`). Each ring
-is given by three numbers: its half-width, and its depth in front of and behind the centre. Those numbers, and how
+is given by three numbers: its half-width, and its depth in front of and behind the center. Those numbers, and how
 square the back is, are the whole shape. Every ring is laid out the same way: the face, cheeks that turn the corner in
 steps, the side seam, a rounded back. So a head has a domed crown, a round back and a tapering jaw, like the bodies it
-sits on. (The first rebuild was a block with bevelled edges; the owner found it too blocky:
+sits on. (The first rebuild was a block with beveled edges; the owner found it too blocky:
 `renders/heads_first_rebuild.png`.)
 
 The five heads follow the ideas of the voxel heads without tracing them, and share what lets faces, hair and hats fit
@@ -125,11 +125,11 @@ What is shown is the voxel faces' own, and comes from the game each time (`game.
 
 - **An eye set** is the open eye, drawn once for each eye in the eye box's cells, in the wardrobe file. What is
   taken from the drawing is how much of the box it fills and where its pupil sits.
-- **Eye colour** is a colourway of the eye set.
+- **Eye color** is a colorway of the eye set.
 - **A lid state** is five numbers for each eye: how far the upper lid has come down, how far the lower lid has come
   up, where the pupil looks (across and up or down), and the tilt of the upper lid. The ten named states (neutral,
   wide open, unimpressed, downcast, tired, suspicious, angry, sad, blink, wink) are the game's.
-- **Lid colour** comes from the skin tone and **brow colour** from the hair (dark brown on a bald head). Both are the
+- **Lid color** comes from the skin tone and **brow color** from the hair (dark brown on a bald head). Both are the
   game's own numbers.
 
 How it is drawn is the low-poly figure's own (`faces.py`):
@@ -143,49 +143,49 @@ How it is drawn is the low-poly figure's own (`faces.py`):
   which is 1 unit higher than the voxel eye's middle.
 - **The lash line** is the top edge of the open eye, drawn dark from corner to corner: along the upper lid's edge
   where the lid has come down, along the eye's own outline where it has not. It is thin (about a third of a row),
-  a little thicker toward the outer corner, and never outside the eye. Its colour is the eye set's "line" colour.
+  a little thicker toward the outer corner, and never outside the eye. Its color is the eye set's "line" color.
   When the lids meet it is the line of the closed eye.
 - **The eyebrow** is a shape of its own above the eye: thicker toward the nose, with a low arch. It takes the hair's
-  brow colour. It moves with the same five numbers as the lids, so the ten lid states still give ten faces: it
+  brow color. It moves with the same five numbers as the lids, so the ten lid states still give ten faces: it
   rises a little for a wide open eye, comes down a little once the lid is half way down, and takes about half of
   the lid's tilt, hanging from its higher end. Where a tilted brow lies over the eyelid, it is cut out of it.
 - **The mouth** sits low on the flat part of the face (`MOUTH_Z`, height 29.4): a short line, straight (neutral),
-  with its corners turned up (smile) or down (frown), or a small open oval. Its colour is the skin's, darkened. It
+  with its corners turned up (smile) or down (frown), or a small open oval. Its color is the skin's, darkened. It
   lies across the middle of the face, so it is cut in two where the patches meet. Which mouth goes with which eyes
   is for the game to say. Between a straight mouth and the bottoms of the eyes there is 0.75 of a unit, and far more
-  between the eyes: room for a moustache. Under it is the jaw: room for a beard.
+  between the eyes: room for a mustache. Under it is the jaw: room for a beard.
 
-The white, the pupil and the lash line are drawn in their own colour, untouched by the light, as on the voxel face.
+The white, the pupil and the lash line are drawn in their own color, untouched by the light, as on the voxel face.
 The lid, the eyebrow and the mouth are lit like the skin. The polygons of a face tile it without overlapping, so the
 whole face lies at one small height off the head. A pair of eyes with their brows is 10 to 50 polygons (52 to 132
 triangles); a mouth is 2 to 6.
 
 **Facial hair** (`facial_hair.py`) is four parts, each on or off, and one length for all of them (owner's design):
 
-- **moustache**: above the mouth;
+- **mustache**: above the mouth;
 - **sideburns**: in front of each ear, from about the bottom of the ear up to the hair (on a bald head, up to the
   top of the ear);
 - **goatee**: the chin, from under the mouth down the front of the jaw and under it;
 - **cheeks**: the part between the sideburns and the goatee, as named here: the jaw, the lower cheeks, and the face
   beside the mouth, up to a line from beside the mouth to the foot of the sideburn.
 
-A named style is a set of parts (`PRESETS`): a full beard has all four, an Amish beard all but the moustache, mutton
+A named style is a set of parts (`PRESETS`): a full beard has all four, an Amish beard all but the mustache, mutton
 chops the sideburns and the cheeks, and so on. Any set works. With every part on there is still a gap of skin round
 the mouth, so that the mouth can be read on dark hair.
 
 The **length** works the way bulk works on clothes:
 
-- **stubble**: a tint over the skin, flush with the face, like skin-tight clothing. Its colour is the game's own
-  stubble colour, worked out from the skin tone and the hair: the skin seen through the hair, always a little darker
+- **stubble**: a tint over the skin, flush with the face, like skin-tight clothing. Its color is the game's own
+  stubble color, worked out from the skin tone and the hair: the skin seen through the hair, always a little darker
   than the skin. Under stubble the mouth shows whole;
-- **short**: the hair's colour, opaque, still flush with the face;
+- **short**: the hair's color, opaque, still flush with the face;
 - **medium** and **long**: grown out from the face by half a step and a whole step of bulk (`LENGTHS`), with edges
   like a sleeve's. The chin grows downward, so a long beard hangs lower.
 
 Every part is made of the head's own polygons. The polygons a part covers are cut along its edge, the leftover pieces
-are joined back together where their colours match, and the ordinary garment rules recolour or lift the parts, so
-facial hair follows each head's shape. A moustache that is more than stubble hangs over the mouth, so the mouth is cut
-where the moustache is. Hair colour comes from the worn hair; on a bald head it is dark brown.
+are joined back together where their colors match, and the ordinary garment rules recolor or lift the parts, so
+facial hair follows each head's shape. A mustache that is more than stubble hangs over the mouth, so the mouth is cut
+where the mustache is. Hair color comes from the worn hair; on a bald head it is dark brown.
 
 The game's facial hair settings are these four toggles and the length (`core/specials/facial_hair_settings.gd`).
 Its three facial hair items, once a `style` (stubble, chinstrap, full beard), are now parts and a length, and a
@@ -198,7 +198,7 @@ pictures and checks.
 
 Three ways, by what the clothing is:
 
-- **It bends with the body.** A garment made of regions is the body's own polygons, recoloured or lifted off the
+- **It bends with the body.** A garment made of regions is the body's own polygons, recolored or lifted off the
   body, and each corner keeps following what it was lifted from. Straps lie on the chest and follow it.
 - **It hangs.** A skirt or a cape is hanging cloth (`hang.py`): a few columns of cloth, each fixed at its top (a skirt
   to the waist line, a cape to the shoulder line) and each a fixed length. Standing, every column is a taut line
@@ -238,7 +238,7 @@ rule grown up: four sides and a knee each, and smooth.
 | `picture.py` | pictures of polygon meshes: flat shade, smooth shade, edges drawn |
 | `sheets.py` | builds the review sheets in `renders/` |
 | `check.py` | checks the band table, the geometry, the regions, the files, the clothing in every test pose, the faces against the game's own cells, and the facial hair on every head |
-| `game.py` | fetches what is taken from the game: the starter wardrobe, the test poses, the special shapes' settings, the eyes and lid states, the skin, brow and stubble colours |
+| `game.py` | fetches what is taken from the game: the starter wardrobe, the test poses, the special shapes' settings, the eyes and lid states, the skin, brow and stubble colors |
 | `dump_wardrobe.gd` | run by `game.py` in Godot: writes those as JSON into `_work/` |
 | `../assets/lowpoly/` | what the game reads (Godot ignores this folder, so the files live there). The eight body files (`body_<sex>_<build>.json`): corners and their shares, polygons with region and part, pivots, the band table and each band's heights on that body, how far the head is raised. The five head files: corners, polygons with their region, the eye box and its angle, the seven sections that define the shape. Generated; do not hand-edit |
 | `bodies/`, `heads/` | the same bodies and heads as OBJ files, to look at in any 3D viewer. Generated |
@@ -249,7 +249,7 @@ rule grown up: four sides and a knee each, and smooth.
 Python. The game builds the same rules in GDScript (`core/lowpoly/`), and these files are where a rule is tried first
 and the cross-check the game is held to (`expected.py`): a change to a rule is made in both. Nothing here copies the
 game's tables: the wardrobe, the poses, the special shapes' settings, the eyes, the lid states, the mouths and the
-colours the game works out are read from the game each time, and a check holds the defaults equal.
+colors the game works out are read from the game each time, and a check holds the defaults equal.
 
 ## Running it
 
@@ -328,34 +328,34 @@ All of these are the owner's to settle. Recommendations are recommendations.
 7. **Facial hair** is built as the owner described it: four parts and one length. Calls made while building, each
    easy to change:
    - **"cheeks"** is the name given here to the part between the sideburns and the goatee;
-   - **"semi-transparent" stubble** is the game's own stubble colour: the skin as if seen through the hair. Real
+   - **"semi-transparent" stubble** is the game's own stubble color: the skin as if seen through the hair. Real
      see-through rendering would look the same here, because the stubble lies on the skin itself;
    - **the lengths**: four (stubble, short, medium, long), with medium half a step out and long a whole step
      (`LENGTHS`). More lengths are one line each;
    - **every part grows by the same amount** for now. The owner has decided (2026-11) that a character keeps one
-     length setting, but that it should not mean the same length on every part: a moustache or sideburns grown out
+     length setting, but that it should not mean the same length on every part: a mustache or sideburns grown out
      a whole step stand off the face as much as a full beard does, which reads chunky (`renders/facial_hair.png`,
      row 4). Marked for later;
    - **the game's three items** are read as parts and a length: stubble as every part at stubble, chinstrap as the
      Amish parts at medium (its narrow strap is not a part any more), full beard as every part at medium;
-   - **turned down for the voxel face and back now** (`SPEC.md` 5.1): the goatee and the moustache are parts, and a
+   - **turned down for the voxel face and back now** (`SPEC.md` 5.1): the goatee and the mustache are parts, and a
      beard can have thickness;
    - the long beard is one of the shapes of their own: see 10.
-8. **The mouth** is a first pass for the owner to react to: its size, its four shapes, its colour, and whether a
+8. **The mouth** is a first pass for the owner to react to: its size, its four shapes, its color, and whether a
    face has one at all. The game keeps the mouths in a small table next to the lid states (`core/mouths.gd`; `faces.py`
    draws from the same numbers, and `check.py` holds the two equal). Still to settle: how a mouth pairs with a lid
    state (for now they are chosen apart).
    Other calls made in the faces, each easy to change:
-   - "vertically centred" was taken as: the middle of the eye at the middle of the flat part of the face. Higher
+   - "vertically centered" was taken as: the middle of the eye at the middle of the flat part of the face. Higher
      than that, the eyebrows run out of room under the hairline;
    - the eye's outline is an ellipse (`ROUND`; a larger number makes it fuller toward the corners of its box);
-   - the lash line's colour is the eye set's "line" colour, which the wardrobe already has (a dark brown), not the
+   - the lash line's color is the eye set's "line" color, which the wardrobe already has (a dark brown), not the
      hair's. Its thickness is `LASH`, and `LASH_FLARE` makes it thicker toward the outer corner;
    - how the eyebrow moves: how far it rises and comes down (`BROW_MOVE`) and how much of the lid's tilt it takes
      (`BROW_TILT`) are numbers chosen by eye. Its shape is `BROW_THICK`, `BROW_ARCH`, `BROW_REACH`;
    - a chinstrap's sideburn is the one polygon of each ring just in front of the ear (the voxel one was a strip
      three deep);
-   - ears stay skin under hair. The crop's regions include the ears' polygons; coloured as hair they read as lumps;
+   - ears stay skin under hair. The crop's regions include the ears' polygons; colored as hair they read as lumps;
    - the face's polygons lie 0.04 units off the head (1.7 mm), not cut into it. Godot draws them that way too: at the
      editor's distances the depth buffer tells 0.04 apart with room to spare, so they do not flicker. At a long
      game-camera distance that is worth checking again; cutting them into the head, a depth offset, or painting the
@@ -398,7 +398,7 @@ alike (found in the review of phases 2 and 3, `docs/NOTES.md` 4w).
 Known weak spots of the faces built so far: the mouth cannot go lower than it is, because the flat part of the face
 ends a quarter of a unit under it and the jaw slopes away there; on the deepest skin tone the mouth and the default
 dark eyebrows are hard to see at small sizes; under a fringe the eyebrows sit just below the hair's edge, and a raised
-brow touches it; a moustache hides the upper part of the mouth, so a smile or a frown under one is only its lower
+brow touches it; a mustache hides the upper part of the mouth, so a smile or a frown under one is only its lower
 edge; a fair beard on light skin is hard to see; grown-out sideburns cover the front of the ear a little, seen from
 the side; the short crop, coming from region rules alone, stands off the whole back of the head like a cap.
 

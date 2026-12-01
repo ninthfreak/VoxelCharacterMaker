@@ -5,7 +5,7 @@ extends RefCounted
 ## One wearable item: clothing, or a feature such as a hair style (SPEC.md 7.2).
 ##
 ## Every item has the full parametric definition -- the regions it covers, each
-## with a colour role and a bulk -- and, as well as that, any number of SPECIAL
+## with a color role and a bulk -- and, as well as that, any number of SPECIAL
 ## SHAPES: generated pieces anchored to the body at specific points whose shape
 ## is not otherwise derived from it (a skirt, a hood, a beard, a bun). A dress is
 ## therefore a bodice of regions plus a skirt shape; a hooded cloak is a hood and
@@ -54,11 +54,11 @@ const FEATURE_SLOTS: Array[String] = ["hair", "facial_hair", "face_accessory"]
 
 const CLOTHES := ""
 
-## The layers clothing is worn in, innermost first (owner, 2026-12): underclothes, clothes, outerwear, armour, and
+## The layers clothing is worn in, innermost first (owner, 2026-12): underclothes, clothes, outerwear, armor, and
 ## what goes over everything (belts, sashes, bandoliers). A layer says how far out an item sits, not what it is: where
 ## several worn items cover the same region, the highest layer shows; lower layers show wherever it does not cover.
 ## Underclothes are always skin-tight (their bulk counts as 0). Hair and facial hair are under all clothing.
-const LAYERS: Array[String] = ["under", "clothes", "outer", "armour", "over"]
+const LAYERS: Array[String] = ["under", "clothes", "outer", "armor", "over"]
 const LAYER_UNDER := "under"
 const DEFAULT_LAYER := "clothes"
 ## Where a feature (hair, facial hair, a face accessory) stands among the layers: under them all.
@@ -67,7 +67,7 @@ const FEATURE_RANK := -1
 ## dressed: kept in the wardrobe file under "held_items".
 const HELD := "held"
 const HELD_CATEGORIES: Array[String] = ["weapon", "shield", "tool", "consumable", "other"]
-const DEFAULT_COLOURWAY := "default"
+const DEFAULT_COLORWAY := "default"
 const DEFAULT_ROLE := "cloth"
 
 ## Edge style (SPEC 7.3 rule 7): soft for cloth, hard for plate. Kept in the file; the low-poly figure does not use
@@ -91,8 +91,8 @@ var mirror: bool = true
 ## Named parts of the design: cloth, trim, buckle...
 var roles: Array[String] = [DEFAULT_ROLE]
 
-## colourway name -> {role name -> palette colour name}
-var colourways: Dictionary = {}
+## colorway name -> {role name -> palette color name}
+var colorways: Dictionary = {}
 
 ## region key -> {"role": String, "bulk": int}
 var coverage: Dictionary = {}
@@ -103,7 +103,7 @@ var specials: Array = []
 ## A held item's parts (HeldItemShape.part): Array of Dictionary, drawn in order.
 var parts: Array = []
 ## Where a held item's hand closes, and how the item turns in it: {"position": [x, y, z], "rotation": [x, y, z]}, in
-## the item's own units (24 a metre) and degrees.
+## the item's own units (24 a meter) and degrees.
 var grip: Dictionary = {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0]}
 ## Where the other hand goes on a two-handed item ({} for a one-handed one): {"position": [x, y, z]}.
 var second_grip: Dictionary = {}
@@ -116,13 +116,13 @@ static func create(p_id: String, p_name: String, p_category: String = "other") -
 	item.category = p_category
 	item.draw_order = default_draw_order(p_category)
 	item.layer = default_layer(p_category)
-	item.colourways = {DEFAULT_COLOURWAY: {DEFAULT_ROLE: "ink"}}
+	item.colorways = {DEFAULT_COLORWAY: {DEFAULT_ROLE: "ink"}}
 	return item
 
 
-## The colours a new held item starts in: light ones, to be seen against the editor's dark view (slate and ink, the
+## The colors a new held item starts in: light ones, to be seen against the editor's dark view (slate and ink, the
 ## first choice, all but vanished there).
-const HELD_START_COLOURS := {"main": "bone", "detail": "rust"}
+const HELD_START_COLORS := {"main": "bone", "detail": "rust"}
 
 
 ## A held item: one part to start from, in two roles.
@@ -130,7 +130,7 @@ static func create_held(p_id: String, p_name: String) -> GarmentItem:
 	var item := create(p_id, p_name, "weapon")
 	item.slot = HELD
 	item.roles = ["main", "detail"]
-	item.colourways = {DEFAULT_COLOURWAY: HELD_START_COLOURS.duplicate()}
+	item.colorways = {DEFAULT_COLORWAY: HELD_START_COLORS.duplicate()}
 	item.parts = [HeldItemShape.new_part("box", "main")]
 	return item
 
@@ -154,7 +154,7 @@ static func layer_label(p_layer: String) -> String:
 		"under": return "Underclothes"
 		"clothes": return "Clothes"
 		"outer": return "Outerwear"
-		"armour": return "Armour"
+		"armor": return "Armor"
 		"over": return "Over everything"
 	return p_layer.capitalize()
 
@@ -212,7 +212,7 @@ func has_coverage() -> bool:
 
 # ---------------------------------------------------------------- coverage --
 
-## Set a region's role and bulk. Bulk 0 means recolour only.
+## Set a region's role and bulk. Bulk 0 means recolor only.
 func set_region(region_key: String, role: String, bulk: int) -> void:
 	coverage[region_key] = {"role": role, "bulk": maxi(0, bulk)}
 
@@ -266,7 +266,7 @@ func max_bulk() -> int:
 
 # ---------------------------------------------------------------- specials --
 
-## Add a special shape with its default parameters (and the roles it colours, if the item lacks them). Returns its
+## Add a special shape with its default parameters (and the roles it colors, if the item lacks them). Returns its
 ## index.
 func add_special(type: String) -> int:
 	specials.append({"type": type, "params": SpecialItem.default_params(type)})
@@ -274,14 +274,14 @@ func add_special(type: String) -> int:
 	return specials.size() - 1
 
 
-## Give the item the roles a special shape colours (SpecialItem.roles_of), in every colourway, where it lacks them.
+## Give the item the roles a special shape colors (SpecialItem.roles_of), in every colorway, where it lacks them.
 func complete_roles_for(type: String) -> void:
 	var wanted := SpecialItem.roles_of(type)
 	for role in wanted.keys():
 		if not roles.has(String(role)):
 			roles.append(String(role))
-		for way in colourways.keys():
-			var set_for: Dictionary = colourways[way]
+		for way in colorways.keys():
+			var set_for: Dictionary = colorways[way]
 			if not set_for.has(role):
 				set_for[String(role)] = String(wanted[role])
 
@@ -329,46 +329,46 @@ func special_types() -> Array[String]:
 	return out
 
 
-# -------------------------------------------------------------- colourways --
+# -------------------------------------------------------------- colorways --
 
-func colourway_names() -> Array[String]:
+func colorway_names() -> Array[String]:
 	var out: Array[String] = []
-	for k in colourways.keys():
+	for k in colorways.keys():
 		out.append(String(k))
 	out.sort()
 	return out
 
 
-func has_colourway(colourway: String) -> bool:
-	return colourways.has(colourway)
+func has_colorway(colorway: String) -> bool:
+	return colorways.has(colorway)
 
 
-func first_colourway() -> String:
-	if colourways.has(DEFAULT_COLOURWAY):
-		return DEFAULT_COLOURWAY
-	var names := colourway_names()
+func first_colorway() -> String:
+	if colorways.has(DEFAULT_COLORWAY):
+		return DEFAULT_COLORWAY
+	var names := colorway_names()
 	return names[0] if not names.is_empty() else ""
 
 
-## The palette colour name for a role in a colourway, or "" if unset.
-func palette_key_for(colourway: String, role: String) -> String:
-	var set_for: Dictionary = colourways.get(colourway, {})
+## The palette color name for a role in a colorway, or "" if unset.
+func palette_key_for(colorway: String, role: String) -> String:
+	var set_for: Dictionary = colorways.get(colorway, {})
 	return String(set_for.get(role, ""))
 
 
-func set_palette_key(colourway: String, role: String, palette_key: String) -> void:
-	if not colourways.has(colourway):
-		colourways[colourway] = {}
-	(colourways[colourway] as Dictionary)[role] = palette_key
+func set_palette_key(colorway: String, role: String, palette_key: String) -> void:
+	if not colorways.has(colorway):
+		colorways[colorway] = {}
+	(colorways[colorway] as Dictionary)[role] = palette_key
 
 
 func add_role(role: String) -> void:
 	if role in roles:
 		return
 	roles.append(role)
-	# A new role needs a colour in every colourway, or it would render magenta.
-	for colourway in colourways.keys():
-		var set_for: Dictionary = colourways[colourway]
+	# A new role needs a color in every colorway, or it would render magenta.
+	for colorway in colorways.keys():
+		var set_for: Dictionary = colorways[colorway]
 		if not set_for.has(role):
 			set_for[role] = "ink"
 
@@ -376,8 +376,8 @@ func add_role(role: String) -> void:
 func remove_role(role: String) -> void:
 	roles.erase(role)
 	var fallback := roles[0] if not roles.is_empty() else DEFAULT_ROLE
-	for colourway in colourways.keys():
-		(colourways[colourway] as Dictionary).erase(role)
+	for colorway in colorways.keys():
+		(colorways[colorway] as Dictionary).erase(role)
 	for key in coverage.keys():
 		if String((coverage[key] as Dictionary)["role"]) == role:
 			(coverage[key] as Dictionary)["role"] = fallback
@@ -394,8 +394,8 @@ func rename_role(old_name: String, new_name: String) -> void:
 	if at < 0:
 		return
 	roles[at] = new_name
-	for colourway in colourways.keys():
-		var set_for: Dictionary = colourways[colourway]
+	for colorway in colorways.keys():
+		var set_for: Dictionary = colorways[colorway]
 		if set_for.has(old_name):
 			set_for[new_name] = set_for[old_name]
 			set_for.erase(old_name)
@@ -420,14 +420,14 @@ func _rename_shape_role(old_name: String, new_name: String) -> void:
 				c[3] = new_name
 
 
-func add_colourway(colourway: String, copy_from: String = "") -> void:
-	if colourways.has(colourway):
+func add_colorway(colorway: String, copy_from: String = "") -> void:
+	if colorways.has(colorway):
 		return
-	var source: Dictionary = colourways.get(copy_from, {})
+	var source: Dictionary = colorways.get(copy_from, {})
 	var set_for := {}
 	for role in roles:
 		set_for[role] = String(source.get(role, "ink"))
-	colourways[colourway] = set_for
+	colorways[colorway] = set_for
 
 
 # --------------------------------------------------------------- JSON I/O ---
@@ -440,16 +440,16 @@ func to_json() -> Dictionary:
 		"edge_style": edge_style_name(edge_style),
 		"mirror": mirror,
 		"roles": _to_plain_array(roles),
-		"colourways": {},
+		"colorways": {},
 	}
 	if slot == CLOTHES:
 		out["layer"] = layer
-	for colourway in colourways.keys():
-		var set_for: Dictionary = colourways[colourway]
+	for colorway in colorways.keys():
+		var set_for: Dictionary = colorways[colorway]
 		var copy := {}
 		for role in set_for.keys():
 			copy[String(role)] = String(set_for[role])
-		out["colourways"][String(colourway)] = copy
+		out["colorways"][String(colorway)] = copy
 
 	var cov := {}
 	for key in coverage.keys():
@@ -463,9 +463,9 @@ func to_json() -> Dictionary:
 			var e: Dictionary = entry
 			list.append({
 				"type": String(e["type"]),
-				# Free-form, so normalised: an int must come back as an int or
+				# Free-form, so normalized: an int must come back as an int or
 				# the file stops round-tripping (it once did, as 1 -> 1.0).
-				"params": JsonIO.normalise_numbers(e.get("params", {})),
+				"params": JsonIO.normalize_numbers(e.get("params", {})),
 			})
 		out["specials"] = list
 	if slot == HELD:
@@ -507,16 +507,16 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 	if item.roles.is_empty():
 		item.roles.append(DEFAULT_ROLE)
 
-	item.colourways.clear()
-	var raw_ways: Dictionary = data.get("colourways", {})
-	for colourway in raw_ways.keys():
-		var set_for: Dictionary = raw_ways[colourway]
+	item.colorways.clear()
+	var raw_ways: Dictionary = data.get("colorways", {})
+	for colorway in raw_ways.keys():
+		var set_for: Dictionary = raw_ways[colorway]
 		var copy := {}
 		for role in set_for.keys():
 			copy[String(role)] = String(set_for[role])
-		item.colourways[String(colourway)] = copy
-	if item.colourways.is_empty():
-		item.colourways[DEFAULT_COLOURWAY] = {item.roles[0]: "ink"}
+		item.colorways[String(colorway)] = copy
+	if item.colorways.is_empty():
+		item.colorways[DEFAULT_COLORWAY] = {item.roles[0]: "ink"}
 
 	var raw_cov: Dictionary = data.get("coverage", {})
 	for key in raw_cov.keys():
@@ -528,7 +528,7 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 
 	for entry in (data.get("specials", []) as Array):
 		var e: Dictionary = entry
-		var params := JsonIO.normalise_numbers(e.get("params", {})) as Dictionary
+		var params := JsonIO.normalize_numbers(e.get("params", {})) as Dictionary
 		var type := String(e.get("type", ""))
 		if type == "facial_hair":
 			params = FacialHairSettings.migrate(params)       # saved before the four parts and the length
@@ -560,7 +560,7 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 	if String(data.get("kind", "")) == "special" and data.has("special_type"):
 		item.specials.append({
 			"type": String(data["special_type"]),
-			"params": JsonIO.normalise_numbers(data.get("special_params", {})) as Dictionary,
+			"params": JsonIO.normalize_numbers(data.get("special_params", {})) as Dictionary,
 		})
 	return item
 

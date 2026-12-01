@@ -4,7 +4,7 @@ extends Control
 
 ## The in-engine character editor (SPEC.md section 8), as four separate tabs:
 ##
-##   Face & Hair   eye colours, hair, facial hair: like clothes,
+##   Face & Hair   eye colors, hair, facial hair: like clothes,
 ##                 but one of each per character, in their own area
 ##   Clothes       every clothing item with all its parameters and its special
 ##                 shapes, cycled through the eight bodies
@@ -20,8 +20,8 @@ extends Control
 ## status line. Each tab owns its own preview and its own idea of what to show.
 ## Every preview goes through the same LowpolyAssembler the game uses.
 ##
-## Accessibility (the owner is red/green colour blind, dyslexic, has ADHD): no
-## state is signalled by red vs green alone; worn items say "worn", checks say
+## Accessibility (the owner is red/green color blind, dyslexic, has ADHD): no
+## state is signaled by red vs green alone; worn items say "worn", checks say
 ## "ok" or "FAIL"; labels are short and literal; the open file and what each tab
 ## is showing are always on screen.
 
@@ -141,9 +141,9 @@ func _ensure_eye_set() -> void:
 	if wardrobe.eye_sets.is_empty():
 		var standard := EyeSet.standard()
 		wardrobe.eye_sets[standard.id] = standard
-		# with its colours: a file from before eye sets has none of them, and its eyes would show magenta
-		var defaults := Palette.default_wardrobe_colours()
-		for key in EyeSet.default_colours().values():
+		# with its colors: a file from before eye sets has none of them, and its eyes would show magenta
+		var defaults := Palette.default_wardrobe_colors()
+		for key in EyeSet.default_colors().values():
 			if not wardrobe.palette.has(key):
 				wardrobe.palette[key] = defaults[key]
 
@@ -179,7 +179,7 @@ func _build_ui() -> void:
 	_menu_edit.switch_on_hover = true
 	_menu_edit.get_popup().id_pressed.connect(_on_edit_menu)
 	bar.add_child(_menu_edit)
-	# Whose look the views show: here on every tab, greyed out where no character is shown (an item on its own).
+	# Whose look the views show: here on every tab, grayed out where no character is shown (an item on its own).
 	bar.add_child(VSeparator.new())
 	_who_label = Label.new()
 	_who_label.text = " Character"
@@ -271,7 +271,7 @@ func _build_dialogs() -> void:
 	_save_dialog.title = "Save wardrobe as"
 	_save_dialog.add_filter("*.json", "Wardrobe file")
 	_save_dialog.file_selected.connect(_do_save_as)
-	# A cancelled save must drop whatever was waiting on it, or a later save
+	# A canceled save must drop whatever was waiting on it, or a later save
 	# would carry it out -- quitting, say, long after the user changed their mind.
 	_save_dialog.canceled.connect(cancel_pending)
 	add_child(_save_dialog)
@@ -361,7 +361,7 @@ func _to_own_body() -> void:
 		head_shape = who.head_shape
 
 
-## The selector says who is current, and is greyed out where the tab showing shows no character.
+## The selector says who is current, and is grayed out where the tab showing shows no character.
 func refresh_character_pick() -> void:
 	if _who_pick == null or wardrobe == null:
 		return
@@ -376,7 +376,7 @@ func refresh_character_pick() -> void:
 	var current := _current()
 	var used := current == null or current.uses_character()
 	_who_pick.disabled = _who_ids.is_empty() or not used
-	_who_label.modulate = Color(1, 1, 1, 0.45) if _who_pick.disabled else Color.WHITE     # its name greys with it
+	_who_label.modulate = Color(1, 1, 1, 0.45) if _who_pick.disabled else Color.WHITE     # its name grays with it
 	_who_pick.tooltip_text = "Make a character on the Character tab." if _who_ids.is_empty() \
 		else ("Whose look the views show. A character is changed on the Character tab only." if used
 		else "Not used here: an item is shown on its own.")

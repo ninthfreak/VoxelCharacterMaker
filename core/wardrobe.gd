@@ -13,8 +13,8 @@ extends RefCounted
 ## differently: clothes are worn in any number, a feature fills a slot.
 ##
 ## SPEC section 12 requires that save -> load -> save be identical. That holds
-## because JsonIO sorts every key, colours are stored as "#rrggbb" rather than
-## floats, free-form numbers are normalised, and nothing here depends on
+## because JsonIO sorts every key, colors are stored as "#rrggbb" rather than
+## floats, free-form numbers are normalized, and nothing here depends on
 ## dictionary insertion order.
 ##
 ## File versions:
@@ -36,7 +36,7 @@ const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed
 
-## palette colour name -> Color
+## palette color name -> Color
 var palette: Dictionary = {}
 
 ## item id -> GarmentItem, clothing, features AND held items. One namespace, so an id is
@@ -46,7 +46,7 @@ var items: Dictionary = {}
 ## eye set id -> EyeSet
 var eye_sets: Dictionary = {}
 
-## outfit name -> Array of {"item": id, "colourway": name}
+## outfit name -> Array of {"item": id, "colorway": name}
 var outfits: Dictionary = {}
 
 ## character id -> CharacterDef: saved characters, made in the Preview tab and built by the game (GameCharacter)
@@ -59,7 +59,7 @@ var dirty: bool = false
 ## A wardrobe with starter content, the game's standard open eye among it.
 static func create_default() -> Wardrobe:
 	var w := Wardrobe.new()
-	w.palette = Palette.default_wardrobe_colours()
+	w.palette = Palette.default_wardrobe_colors()
 	w._add_starter_clothes()
 	w._add_starter_features()
 	var standard := EyeSet.standard()
@@ -72,7 +72,7 @@ static func create_default() -> Wardrobe:
 func _add_starter_clothes() -> void:
 	var tunic := GarmentItem.create("tunic", "Tunic", "top")
 	tunic.roles = ["cloth", "trim"]
-	tunic.colourways = {
+	tunic.colorways = {
 		"default": {"cloth": "teal", "trim": "bone"},
 		"rust": {"cloth": "rust", "trim": "ochre"},
 	}
@@ -93,11 +93,11 @@ func _add_starter_clothes() -> void:
 	# is for legwear meant to look thick; rule 8 keeps the legs apart either way.
 	# The waist is theirs too (a waistband), so under a top that stops short
 	# (the shirt) no skin shows; a top that covers the waist stands over it.
-	# Knee and ankle are a trim role in the cloth's own colour: in a dark one
-	# they read as garters (owner's review); a colourway can still set them apart.
+	# Knee and ankle are a trim role in the cloth's own color: in a dark one
+	# they read as garters (owner's review); a colorway can still set them apart.
 	var trousers := GarmentItem.create("trousers", "Trousers", "bottom")
 	trousers.roles = ["cloth", "trim"]
-	trousers.colourways = {
+	trousers.colorways = {
 		"default": {"cloth": "slate", "trim": "slate"},
 		"denim": {"cloth": "denim", "trim": "denim"},
 	}
@@ -110,7 +110,7 @@ func _add_starter_clothes() -> void:
 	var boots := GarmentItem.create("boots", "Boots", "feet")
 	boots.edge_style = GarmentItem.EdgeStyle.HARD
 	boots.roles = ["leather"]
-	boots.colourways = {"default": {"leather": "ink"}}
+	boots.colorways = {"default": {"leather": "ink"}}
 	boots.set_region("foot.L", "leather", 1)
 	boots.set_region("ankle.L", "leather", 1)
 	add_item(boots)
@@ -118,20 +118,20 @@ func _add_starter_clothes() -> void:
 	# A plain shirt, skin-tight like the trousers: what a bib or straps go over.
 	var shirt := GarmentItem.create("shirt", "Shirt", "top")
 	shirt.roles = ["cloth"]
-	shirt.colourways = {"default": {"cloth": "bone"}, "rust": {"cloth": "rust"}}
+	shirt.colorways = {"default": {"cloth": "bone"}, "rust": {"cloth": "rust"}}
 	for key in ["upper_chest.L.F", "upper_chest.L.B", "lower_chest.L.F", "lower_chest.L.B",
 			"belly.L.F", "belly.L.B", "collar.L.F", "collar.L.B", "shoulder.L", "upper_arm.L"]:
 		shirt.set_region(key, "cloth", 0)
 	add_item(shirt)
 
-	# Overalls are not a garment but an outfit of three pieces in one colour
+	# Overalls are not a garment but an outfit of three pieces in one color
 	# (owner's idea): trousers, this bib, and the suspenders. Each is useful on
 	# its own. The bib is zones only -- waist, belly and the front of the lower
 	# chest -- and draws above tops so it shows over a shirt. Skin-tight, so
 	# under a thick top it is hidden: raise its bulk to wear it over one.
 	var bib := GarmentItem.create("bib", "Bib", "other")
 	bib.roles = ["cloth"]
-	bib.colourways = {"default": {"cloth": "denim"}, "bone": {"cloth": "bone"}}
+	bib.colorways = {"default": {"cloth": "denim"}, "bone": {"cloth": "bone"}}
 	for key in ["waist.L.F", "waist.L.B", "belly.L.F", "belly.L.B", "lower_chest.L.F"]:
 		bib.set_region(key, "cloth", 0)
 	add_item(bib)
@@ -140,18 +140,18 @@ func _add_starter_clothes() -> void:
 	# generator. An accessory, so they draw over tops and under a thick coat.
 	var suspenders := GarmentItem.create("suspenders", "Suspenders", "accessory")
 	suspenders.roles = ["strap"]
-	suspenders.colourways = {"default": {"strap": "rust"}, "denim": {"strap": "denim"}}
+	suspenders.colorways = {"default": {"strap": "rust"}, "denim": {"strap": "denim"}}
 	suspenders.add_special("straps")
 	add_item(suspenders)
 
 	# A dress is not a garment but an outfit (owner): a top and a skirt in one
-	# colour, which assemble into exactly the figure a one-piece dress would.
+	# color, which assemble into exactly the figure a one-piece dress would.
 	# Skirts are always their own items, so each also goes with any other top.
 	#
 	# The bodice is the top half: it ends at the waist with a trim line.
 	var bodice := GarmentItem.create("bodice", "Bodice", "top")
 	bodice.roles = ["cloth", "trim"]
-	bodice.colourways = {
+	bodice.colorways = {
 		"default": {"cloth": "plum", "trim": "bone"},
 		"moss": {"cloth": "moss", "trim": "bone"},
 	}
@@ -166,7 +166,7 @@ func _add_starter_clothes() -> void:
 	# on, so under a top that stops short (the shirt) no skin shows at the waist
 	# (the trousers' waist does the same).
 	var skirt := _skirt_item("skirt", "Skirt", {"length": "to_shin"})
-	skirt.colourways = {
+	skirt.colorways = {
 		"default": {"cloth": "plum", "hem": "ochre"},
 		"moss": {"cloth": "moss", "hem": "ink"},
 		"ink": {"cloth": "ink", "hem": "rust"},
@@ -177,17 +177,17 @@ func _add_starter_clothes() -> void:
 	# toga, or of a dress cut that way.
 	var wrap := _skirt_item("wrap_skirt", "Wrap skirt",
 		{"length": "to_ankle", "slant": 4, "opening": "wrap", "side": "left"})
-	wrap.colourways = {
+	wrap.colorways = {
 		"default": {"cloth": "bone", "hem": "ochre"},
 		"plum": {"cloth": "plum", "hem": "ochre"},
 	}
 
 	# One shoulder covered, the other bare: mirror is off and each side has
-	# its own regions. With the wrap skirt in the same colour it is a toga.
+	# its own regions. With the wrap skirt in the same color it is a toga.
 	var drape := GarmentItem.create("one_shoulder_top", "One-shoulder top", "top")
 	drape.mirror = false
 	drape.roles = ["cloth"]
-	drape.colourways = {"default": {"cloth": "bone"}, "plum": {"cloth": "plum"}}
+	drape.colorways = {"default": {"cloth": "bone"}, "plum": {"cloth": "plum"}}
 	for key in ["upper_chest.L.F", "upper_chest.L.B", "shoulder.L",
 			"lower_chest.L.F", "lower_chest.L.B", "belly.L.F", "belly.L.B",
 			"waist.L.F", "waist.L.B",
@@ -200,7 +200,7 @@ func _add_starter_clothes() -> void:
 	# waist, and a long skirt open down the front over whatever is worn below.
 	var robe_top := GarmentItem.create("robe_top", "Robe top", "top")
 	robe_top.roles = ["cloth", "trim"]
-	robe_top.colourways = {
+	robe_top.colorways = {
 		"default": {"cloth": "ink", "trim": "rust"},
 		"moss": {"cloth": "moss", "trim": "ochre"},
 	}
@@ -214,7 +214,7 @@ func _add_starter_clothes() -> void:
 
 	var robe_skirt := _skirt_item("robe_skirt", "Robe skirt",
 		{"length": "to_ankle", "opening": "front"})
-	robe_skirt.colourways = {
+	robe_skirt.colorways = {
 		"default": {"cloth": "ink", "hem": "rust"},
 		"moss": {"cloth": "moss", "hem": "ochre"},
 	}
@@ -222,7 +222,7 @@ func _add_starter_clothes() -> void:
 	# A cloak: a hood and a cape, both anchored, plus a collar of regions.
 	var cloak := GarmentItem.create("cloak", "Hooded cloak", "back")              # outerwear, as anything worn on the back
 	cloak.roles = ["cloth", "lining", "hem"]
-	cloak.colourways = {"default": {"cloth": "ink", "lining": "rust", "hem": "slate"}}
+	cloak.colorways = {"default": {"cloth": "ink", "lining": "rust", "hem": "slate"}}
 	cloak.set_region("collar.L.F", "cloth", 1)
 	cloak.set_region("collar.L.B", "cloth", 1)
 	cloak.add_special("cape")
@@ -231,43 +231,43 @@ func _add_starter_clothes() -> void:
 	add_item(cloak)
 
 	outfits["everyday"] = [
-		{"item": "boots", "colourway": "default"},
-		{"item": "trousers", "colourway": "default"},
-		{"item": "tunic", "colourway": "default"},
+		{"item": "boots", "colorway": "default"},
+		{"item": "trousers", "colorway": "default"},
+		{"item": "tunic", "colorway": "default"},
 	]
-	outfits["travelling"] = [
-		{"item": "boots", "colourway": "default"},
-		{"item": "cloak", "colourway": "default"},
-		{"item": "trousers", "colourway": "default"},
-		{"item": "tunic", "colourway": "rust"},
+	outfits["traveling"] = [
+		{"item": "boots", "colorway": "default"},
+		{"item": "cloak", "colorway": "default"},
+		{"item": "trousers", "colorway": "default"},
+		{"item": "tunic", "colorway": "rust"},
 	]
 	outfits["dress"] = [
-		{"item": "boots", "colourway": "default"},
-		{"item": "bodice", "colourway": "default"},
-		{"item": "skirt", "colourway": "default"},
+		{"item": "boots", "colorway": "default"},
+		{"item": "bodice", "colorway": "default"},
+		{"item": "skirt", "colorway": "default"},
 	]
 	outfits["toga"] = [
-		{"item": "one_shoulder_top", "colourway": "default"},
-		{"item": "wrap_skirt", "colourway": "default"},
+		{"item": "one_shoulder_top", "colorway": "default"},
+		{"item": "wrap_skirt", "colorway": "default"},
 	]
 	outfits["robe"] = [
-		{"item": "boots", "colourway": "default"},
-		{"item": "trousers", "colourway": "default"},
-		{"item": "robe_top", "colourway": "default"},
-		{"item": "robe_skirt", "colourway": "default"},
+		{"item": "boots", "colorway": "default"},
+		{"item": "trousers", "colorway": "default"},
+		{"item": "robe_top", "colorway": "default"},
+		{"item": "robe_skirt", "colorway": "default"},
 	]
 	outfits["shirt and suspenders"] = [
-		{"item": "boots", "colourway": "default"},
-		{"item": "trousers", "colourway": "default"},
-		{"item": "shirt", "colourway": "default"},
-		{"item": "suspenders", "colourway": "default"},
+		{"item": "boots", "colorway": "default"},
+		{"item": "trousers", "colorway": "default"},
+		{"item": "shirt", "colorway": "default"},
+		{"item": "suspenders", "colorway": "default"},
 	]
 	outfits["overalls"] = [
-		{"item": "boots", "colourway": "default"},
-		{"item": "trousers", "colourway": "denim"},
-		{"item": "shirt", "colourway": "default"},
-		{"item": "bib", "colourway": "default"},
-		{"item": "suspenders", "colourway": "denim"},
+		{"item": "boots", "colorway": "default"},
+		{"item": "trousers", "colorway": "denim"},
+		{"item": "shirt", "colorway": "default"},
+		{"item": "bib", "colorway": "default"},
+		{"item": "suspenders", "colorway": "denim"},
 	]
 
 
@@ -291,7 +291,7 @@ func _add_starter_features() -> void:
 	# is a real limit of the region bands for faces; see docs/NOTES.md.
 	var crop := GarmentItem.create_feature("short_crop", "Short crop", "hair")
 	crop.roles = ["hair"]
-	crop.colourways = {"default": {"hair": "hair_brown"}, "black": {"hair": "hair_black"},
+	crop.colorways = {"default": {"hair": "hair_brown"}, "black": {"hair": "hair_black"},
 		"auburn": {"hair": "hair_auburn"}}
 	for key in ["crown.L.F", "crown.L.B", "mid_head.L.B", "lower_head.L.B"]:
 		crop.set_region(key, "hair", 1)
@@ -299,20 +299,20 @@ func _add_starter_features() -> void:
 
 	var tail := GarmentItem.create_feature("ponytail", "Ponytail", "hair")
 	tail.roles = ["hair", "tie"]
-	tail.colourways = {"default": {"hair": "hair_black", "tie": "rust"}}
+	tail.colorways = {"default": {"hair": "hair_black", "tie": "rust"}}
 	for key in ["crown.L.F", "crown.L.B", "mid_head.L.B", "lower_head.L.B"]:
 		tail.set_region(key, "hair", 1)
 	tail.add_special("ponytail")
 	add_item(tail)
 
-	# Facial hair follows each head's own surface, and takes its colours from
+	# Facial hair follows each head's own surface, and takes its colors from
 	# the character: "@stubble" is always darker than the skin, "@hair" is the
 	# hair worn. Four parts, each on or off, and one length (FacialHairSettings);
 	# the three starter items are the owner's three original styles, so named.
 	for style in [["stubble", "Stubble"], ["chinstrap", "Chinstrap"], ["full_beard", "Full beard"]]:
 		var fh := GarmentItem.create_feature(String(style[0]), String(style[1]), "facial_hair")
 		fh.roles = ["hair", "stubble"]
-		fh.colourways = {"default": {"hair": Palette.REF_HAIR, "stubble": Palette.REF_STUBBLE}}
+		fh.colorways = {"default": {"hair": Palette.REF_HAIR, "stubble": Palette.REF_STUBBLE}}
 		var at_fh := fh.add_special("facial_hair")
 		var settings := FacialHairSettings.migrate({"style": String(style[0])})
 		for key in settings.keys():
@@ -322,7 +322,7 @@ func _add_starter_features() -> void:
 	# A face accessory, not a facial hair style: optional, hung under the chin, worn with facial hair or without.
 	var long_beard := GarmentItem.create_feature("long_beard", "Long beard", "face_accessory")
 	long_beard.roles = ["hair"]
-	long_beard.colourways = {"default": {"hair": Palette.REF_HAIR}}
+	long_beard.colorways = {"default": {"hair": Palette.REF_HAIR}}
 	long_beard.add_special("long_beard")
 	add_item(long_beard)
 
@@ -440,32 +440,32 @@ func palette_names() -> Array[String]:
 	return out
 
 
-## Resolve a palette colour name. Unknown names render magenta on purpose: a
-## missing colour should be obvious, not quietly plausible.
-func colour(palette_key: String) -> Color:
+## Resolve a palette color name. Unknown names render magenta on purpose: a
+## missing color should be obvious, not quietly plausible.
+func color(palette_key: String) -> Color:
 	if palette.has(palette_key):
 		return palette[palette_key]
 	return Color.MAGENTA
 
 
-func set_colour(palette_key: String, value: Color) -> void:
+func set_color(palette_key: String, value: Color) -> void:
 	palette[palette_key] = value
 	mark_dirty()
 
 
-## Who uses a palette colour, in words: "Tunic (rust)" for an item's colourway, "eye set Round (default)" for an
-## eye set's. Empty when nothing does, and only then can it be removed without leaving something with no colour.
-func colour_users(palette_key: String) -> Array[String]:
+## Who uses a palette color, in words: "Tunic (rust)" for an item's colorway, "eye set Round (default)" for an
+## eye set's. Empty when nothing does, and only then can it be removed without leaving something with no color.
+func color_users(palette_key: String) -> Array[String]:
 	var out: Array[String] = []
 	for id in items.keys():
 		var it: GarmentItem = items[id]
-		for way in it.colourways.keys():
-			if (it.colourways[way] as Dictionary).values().has(palette_key):
+		for way in it.colorways.keys():
+			if (it.colorways[way] as Dictionary).values().has(palette_key):
 				out.append("%s (%s)" % [it.name, way])
 	for id in eye_sets.keys():
 		var eyes: EyeSet = eye_sets[id]
-		for way in eyes.colourways.keys():
-			if (eyes.colourways[way] as Dictionary).values().has(palette_key):
+		for way in eyes.colorways.keys():
+			if (eyes.colorways[way] as Dictionary).values().has(palette_key):
 				out.append("eye set %s (%s)" % [eyes.name, way])
 	for id in characters.keys():
 		var who: CharacterDef = characters[id]
@@ -475,28 +475,28 @@ func colour_users(palette_key: String) -> Array[String]:
 	return out
 
 
-func remove_colour(palette_key: String) -> void:
+func remove_color(palette_key: String) -> void:
 	palette.erase(palette_key)
 	mark_dirty()
 
 
-## The light/mid/dark triple an item role resolves to in a colourway.
-func tones_for(item_id: String, colourway: String, role: String) -> Array[Color]:
+## The light/mid/dark triple an item role resolves to in a colorway.
+func tones_for(item_id: String, colorway: String, role: String) -> Array[Color]:
 	var it := item(item_id)
 	if it == null:
 		return Palette.garment_tones(Color.MAGENTA)
-	var key := it.palette_key_for(colourway, role)
-	return Palette.garment_tones(colour(key))
+	var key := it.palette_key_for(colorway, role)
+	return Palette.garment_tones(color(key))
 
 
-## An eye role's flat colour in an eye set's colourway. Eyes are not toned:
+## An eye role's flat color in an eye set's colorway. Eyes are not toned:
 ## shading a 4x5 eye would only muddy it.
-func eye_colour(eye_set_id: String, colourway: String, role: String) -> Color:
+func eye_color(eye_set_id: String, colorway: String, role: String) -> Color:
 	var eyes := eye_set(eye_set_id)
 	if eyes == null:
 		return Color.MAGENTA
-	var way := colourway if eyes.colourways.has(colourway) else eyes.first_colourway()
-	return colour(eyes.palette_key_for(way, role))
+	var way := colorway if eyes.colorways.has(colorway) else eyes.first_colorway()
+	return color(eyes.palette_key_for(way, role))
 
 
 # ------------------------------------------------------------------ outfits --
@@ -509,7 +509,7 @@ func outfit_names() -> Array[String]:
 	return out
 
 
-## An outfit as a list of {"item": id, "colourway": name}, items missing from
+## An outfit as a list of {"item": id, "colorway": name}, items missing from
 ## the wardrobe dropped.
 func outfit(name: String) -> Array:
 	var out: Array = []
@@ -519,10 +519,10 @@ func outfit(name: String) -> Array:
 		if not items.has(item_id):
 			continue
 		var it: GarmentItem = items[item_id]
-		var colourway := String(e.get("colourway", it.first_colourway()))
-		if not it.has_colourway(colourway):
-			colourway = it.first_colourway()
-		out.append({"item": item_id, "colourway": colourway})
+		var colorway := String(e.get("colorway", it.first_colorway()))
+		if not it.has_colorway(colorway):
+			colorway = it.first_colorway()
+		out.append({"item": item_id, "colorway": colorway})
 	return out
 
 
@@ -530,7 +530,7 @@ func save_outfit(name: String, worn: Array) -> void:
 	var copy: Array = []
 	for entry in worn:
 		var e: Dictionary = entry
-		copy.append({"item": String(e["item"]), "colourway": String(e["colourway"])})
+		copy.append({"item": String(e["item"]), "colorway": String(e["colorway"])})
 	copy.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return String(a["item"]) < String(b["item"]))
 	outfits[name] = copy
@@ -575,13 +575,13 @@ func unique_character_id(base: String) -> String:
 ## A few characters to start from, one in each starter outfit that makes a whole look: examples of what a saved
 ## character holds, and something for the game to build by id from the first run.
 func _add_starter_characters() -> void:
-	var traveller := CharacterDef.create("traveller", "Traveller")
-	traveller.body_id = "female_average"
-	traveller.head_shape = "oval"
-	traveller.skin_tone = "tan"
-	traveller.hair_id = "ponytail"
-	traveller.worn = outfit("travelling")
-	add_character(traveller)
+	var traveler := CharacterDef.create("traveler", "Traveler")
+	traveler.body_id = "female_average"
+	traveler.head_shape = "oval"
+	traveler.skin_tone = "tan"
+	traveler.hair_id = "ponytail"
+	traveler.worn = outfit("traveling")
+	add_character(traveler)
 
 	var farmer := CharacterDef.create("farmer", "Farmer")
 	farmer.body_id = "male_heavy"
@@ -605,7 +605,7 @@ func _add_starter_characters() -> void:
 	villager.head_shape = "heart"
 	villager.skin_tone = "pale"
 	villager.hair_id = "short_crop"
-	villager.hair_colourway = "auburn"
+	villager.hair_colorway = "auburn"
 	villager.worn = outfit("dress")
 	add_character(villager)
 
@@ -615,7 +615,7 @@ func _add_starter_characters() -> void:
 func to_json() -> Dictionary:
 	var palette_out := {}
 	for key in palette.keys():
-		palette_out[String(key)] = JsonIO.colour_to_hex(palette[key])
+		palette_out[String(key)] = JsonIO.color_to_hex(palette[key])
 
 	var clothes_out := {}
 	var held_out := {}
@@ -642,7 +642,7 @@ func to_json() -> Dictionary:
 		var worn: Array = []
 		for entry in (outfits[name] as Array):
 			var e: Dictionary = entry
-			worn.append({"item": String(e["item"]), "colourway": String(e["colourway"])})
+			worn.append({"item": String(e["item"]), "colorway": String(e["colorway"])})
 		outfits_out[String(name)] = worn
 
 	var characters_out := {}
@@ -675,7 +675,7 @@ static func from_json(data: Dictionary) -> Wardrobe:
 	var w := Wardrobe.new()
 	var raw_palette: Dictionary = data.get("palette", {})
 	for key in raw_palette.keys():
-		w.palette[String(key)] = JsonIO.hex_to_colour(String(raw_palette[key]))
+		w.palette[String(key)] = JsonIO.hex_to_color(String(raw_palette[key]))
 
 	var raw_items: Dictionary = data.get("items", {})
 	for item_id in raw_items.keys():
@@ -710,7 +710,7 @@ static func from_json(data: Dictionary) -> Wardrobe:
 			var e: Dictionary = entry
 			worn.append({
 				"item": String(e.get("item", "")),
-				"colourway": String(e.get("colourway", GarmentItem.DEFAULT_COLOURWAY)),
+				"colorway": String(e.get("colorway", GarmentItem.DEFAULT_COLORWAY)),
 			})
 		w.outfits[String(name)] = worn
 
@@ -749,7 +749,7 @@ func save_to(p_path: String = "") -> String:
 	return ""
 
 
-## The serialised text, for the unsaved-changes check and the round-trip test.
+## The serialized text, for the unsaved-changes check and the round-trip test.
 func to_text() -> String:
 	return JsonIO.to_text(to_json())
 
