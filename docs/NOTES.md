@@ -2169,6 +2169,82 @@ favor, behavior, judgment.
   `colourway`, the `..._colourway` of a saved character, the layer `armour`, facial hair's `moustache`.
 - Checked: the Godot suite (731) and the Python cross-check both pass on the converted tree.
 
+## 4zv. Palettes, and one fixed list of 64 colors (owner: "Yes, build it that way.")
+
+**A note on words.** From here on a **palette** is one of an item's sets of colors, and the game's **colors** are
+the fixed list. In every entry above this one, "colorway" means what is now a palette, and "the palette" means the
+wardrobe's own list of colors, which no longer exists. Those entries are left as they were written.
+
+**What was built**
+
+- **The list** (`core/game_colors.gd`, was `palette.gd`): Resurrect 64, exactly 64, in the maker's order. Each has
+  a name, a run and a number counted from the dark end. Checked: every one of the thirteen runs does rise in
+  lightness from its first color to its last. `GameColors.nearest()` finds the list's nearest color to any color, by
+  distance in OKLab.
+- **Palettes** (`GarmentItem.palettes`, `EyeSet.palettes`): the rename of "colorways", in the code, the file and the
+  editor. New with it: a palette can be renamed, and whatever wears it follows (outfits, saved characters, and a
+  wearer that named no palette when the one renamed was the item's first).
+- **The Colors pages** show the palettes as a table (`editor/palette_table.gd`) and choose colors from a chart of
+  the 64 (`editor/color_chart.gd`). The color picker, the wardrobe's color list and its Add / Remove buttons are
+  gone. The same table is on the Eyes page (it had a menu and three more menus).
+- **Skin and brows of any of the 64**: "Another color..." at the end of the Character tab's Skin tone and Brows
+  menus. `GameColors.skin_tones()`, `lid_color()` and `stubble_color()` take a color's name as they take a tone's;
+  `lowpoly/` gets the same numbers from the game's tables (each of the 64 as a skin, 70 skins in all), and one of the
+  expected faces is green ("green 3") with stubble, so the cross-check covers it.
+- **File version 6**, and older files converted as they are read (`core/wardrobe_upgrade.gd`).
+
+**The starter colors, re-picked by hand** (old name: what it is now). Looked at as rendered figures, against the
+old ones, before settling:
+
+| Was | Now | | Was | Now |
+|---|---|---|---|---|
+| ink | blue 1 | | eye white | white |
+| bone | cool gray 4 | | eye dark (pupil) | warm gray 1 |
+| rust | brown 2 | | lid (lash line) | purple 1 |
+| ochre | brown 5 | | hair black | warm gray 1 |
+| moss | olive 2 | | hair brown | olive 1 |
+| teal | teal 2 | | hair auburn | brown 2 |
+| slate | warm gray 3 | | hair fair | brown 5 |
+| plum | purple 2 | | hair gray | cool gray 3 |
+| denim | blue 3 | | | |
+
+- *Slate* was first put at "cool gray 2", the plan's pick; on the trousers it read mauve. "warm gray 3" reads as
+  a dark gray, and is also the nearest by measure.
+- *Bone* has no warm off-white to go to: "cool gray 4" is a pale gray with a little green in it. Tried and set
+  aside: white (stark), "warm gray 5" (a tan, not a white), "sage 5" (green).
+- *Brown hair* has no neutral dark brown to go to. "olive 1" leans yellow; "red 1" (tried) is maroon, "brown 1"
+  wine. Left at "olive 1"; the owner may well want another, and it is one press to change.
+- The short crop gained two palettes, "fair" and "gray", so that all five hair colors are there to choose.
+
+**Looked at as a person meets it** (the editor at its own size, from a fresh start, with real mouse events; the
+pictures are in the scratchpad). What that found, all fixed before the commit:
+
+- The chart was see-through (the page showed between the squares), and ran 66 pixels off the bottom of the window
+  the first time it opened: its height is not known until it is laid out. It has a ground of its own now, sizes
+  itself from what is in it, and is put back inside the window after it is laid out.
+- It opened over the table it was opened from. It opens to the left of the table now, level with the cell.
+- The marks of the rows not chosen were dark on dark and looked like no mark. They are drawn here now, as rings.
+- The squares of the list's darkest colors were lost on the editor's dark ground. A square has a gray edge now.
+- A tunic's chart offered "Follows the hair". Only hair, facial hair and face accessories are offered that now.
+- Two notes ran to two lines. Shortened.
+- Measured: the chart is 329 by 463 pixels (535 with the two "follow" buttons); a tunic's table is in sight
+  without scrolling; a cloak's three roles fit the column.
+
+**Checked**: the Godot suite, 766 passed (35 more than before: the list, old files, renaming, the table, the chart,
+skin and brows); `lowpoly/check.py`, all 237 passed, on a regenerated `tests/lowpoly_expected.json`. An old
+wardrobe file left in this machine's editor settings from an earlier session (version 5, British keys) opened and
+drew correctly, which nothing had arranged.
+
+**Not done, and known**
+
+- Eyelids, brows, stubble and the mouth are still worked out from the skin and the hair, so a figure shows a few
+  colors that are not among the 64. So are the six skin tones, by the owner's choice. A strict count of colors on
+  screen is therefore more than 64.
+- A palette's rows are in alphabetical order; they cannot be put in an order of the owner's choosing.
+- The chart has no keyboard use: it is the mouse only.
+- The names are a first proposal and are the owner's to change ("flame", "sage" and "olive" are the ones most
+  likely to be argued with). Changing one after files exist means converting them.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

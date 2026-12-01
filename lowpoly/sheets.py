@@ -11,6 +11,7 @@
   python3 lowpoly/sheets.py beards    facial hair: four parts, each on or off, and one length
   python3 lowpoly/sheets.py shapes    the special shapes built so far (skirt, cape, straps), standing, with their settings
   python3 lowpoly/sheets.py moving    the same clothes in the game's test poses
+  python3 lowpoly/sheets.py colors    the game's 64 colors by name, the six skin tones, the starter outfits in them
   python3 lowpoly/sheets.py all
 
 Sheets are written to lowpoly/renders/. The clay is drawn by ray marching (about 40 s a view), so those pictures are
@@ -905,10 +906,61 @@ def sheet_moving():
     save_sheet(rows, "special_shapes_moving.png")
 
 
+def swatches(rows, cell=(176, 104), left=150, numbered=True):
+    """Named colors as a chart: rows of (row name, [(name, rgb)]), each color a block with its name and its value
+    under it, never a block alone. numbered: the columns are counted across the top."""
+    cw, ch = cell; top = 36 if numbered else 6
+    cols = max(len(r[1]) for r in rows)
+    im = Image.new("RGB", (left + cols * cw + PAD, top + len(rows) * ch), BG); d = ImageDraw.Draw(im)
+    if numbered:
+        for i in range(cols):
+            d.text((left + i * cw + (cw - 14) / 2 - 5, 6), str(i + 1), font=font(18, True), fill=(180, 186, 200))
+    for r, (title, colors) in enumerate(rows):
+        y = top + r * ch
+        d.text((PAD, y + 16), title, font=font(20, True), fill=(240, 240, 240))
+        for i, (name, rgb) in enumerate(colors):
+            x = left + i * cw
+            d.rectangle([x, y, x + cw - 14, y + 54], fill=tuple(rgb), outline=(128, 132, 144))
+            d.text((x, y + 59), name, font=font(17, True), fill=(240, 240, 240))
+            d.text((x, y + 81), "#%02x%02x%02x" % tuple(rgb), font=font(13), fill=(180, 186, 200))
+    return im
+
+
+def sheet_colors():
+    """The game's 64 colors by name, the six skin tones beside them, and the starter outfits in them."""
+    tables = game.tables(); w = ld.Wardrobe(wardrobe_path())
+    colors = tables["colors"]
+    runs = []                                    # the list's runs, in its order: a name is a run and a number
+    for name in tables["color_order"]:
+        run = "cool gray" if name == "white" else name.rsplit(" ", 1)[0]
+        if not runs or runs[-1][0] != run: runs.append((run, []))
+        runs[-1][1].append((name, colors[name]))
+    rows = [("1. The game's 64 colors: Resurrect 64, by Kerrie Lake",
+             "thirteen runs, each from dark to light. A color's name is its run and its place in it, counted from the dark end: "
+             "\"blue 1\" is the darkest blue. White ends the cool grays.", swatches(runs))]
+    tones = [(t, tables["skin"][t]["mid"]) for t in tables["skin_order"]]
+    rows.append(("2. The six skin tones", "not among the 64, on purpose: the list's own skin-like run (the last of the pinks, then the browns and reds) "
+                 "turns red at its dark end. A character's skin can also be any of the 64.", swatches([("skin", tones)], numbered=False)))
+
+    frame = dict(scale=10.5, width=20.0, z_range=(-0.5, 43.0))
+    cast = [("female", "average", "everyday", "pale", "fair"), ("male", "average", "traveling", "light", "black"),
+            ("female", "slim", "dress", "tan", "auburn"), ("female", "heavy", "toga", "deep", "black"),
+            ("male", "short", "robe", "brown", "gray"), ("male", "slim", "shirt and suspenders", "medium", "default"),
+            ("male", "heavy", "overalls", "light", "default"), ("male", "average", "everyday", "green 3", "black")]
+    tl = []; lab = []
+    for sex, build, outfit, skin, hair in cast:
+        prep, look = figure(lb.build(sex, build), w, w.outfit(outfit), skin=skin, features=[("short_crop", hair)])
+        tl.append(mr.render(prep, 25, 12, **frame)); lab.append(outfit if skin != "green 3" else "skin: green 3")
+    rows.append(("3. The starter outfits in them", "every color on the clothes, the hair and the eyes is one of the 64, chosen by hand. "
+                 "Skin is one of the six tones, but for the last figure, whose skin is one of the 64 (\"green 3\").", band(tl, lab)))
+    save_sheet(rows, "colors.png")
+
+
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads,
-                faces=sheet_faces, beards=sheet_beards, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types)
+                faces=sheet_faces, beards=sheet_beards, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
+                colors=sheet_colors)
     if which != "all" and which not in jobs:
         sys.exit(__doc__)
     for name in (jobs if which == "all" else [which]):

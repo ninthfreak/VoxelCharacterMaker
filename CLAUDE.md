@@ -22,6 +22,10 @@ than silently changing course.
   improvements like dropping extra u's"). The British spellings this project was full of ("colour", "armour",
   "grey", "centre") came from an early Claude session and were copied ever since; they were never the owner's. They
   were converted in 2026-12 (docs/NOTES.md 4zu); wardrobe files written before then still open.
+- **Words for color** (owner, 2026-12). The game's **colors** are one fixed list of 64 (Resurrect 64;
+  `core/game_colors.gd`), each with a name ("blue 1"); nothing adds one, removes one or mixes one, and a file never
+  holds a color's value. A **palette** is one of an item's sets of colors: a color for each of its **color roles**.
+  Do not call the list of colors "the palette" (it was called that before), and do not bring back "colorway".
 - Anything the owner edits must be edited by hand: click, drag, handles in the view. Number boxes are for fine work
   and exact places only, never the main way in (owner, on the first Items tab: "I'm not a machine like you").
 - Use the conventions every program uses before borrowing one tool's own: Ctrl+C / Ctrl+V / Ctrl+X, Ctrl+Z, Delete.

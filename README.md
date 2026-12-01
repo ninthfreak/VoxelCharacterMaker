@@ -67,7 +67,7 @@ the view, right-drag moves it, the wheel zooms.
   four parts, each on or off, and a length; a hair style is a shape (a
   ponytail, a bun), where it covers the head, and its colors.
 - **Clothes** -- the list of items stays in sight; under it are pages:
-  - *Item*: name, category, colorway, and its **Layer** (Underclothes,
+  - *Item*: name, category, palette, and its **Layer** (Underclothes,
     Clothes, Outerwear, Armor or Over everything). Where two worn things
     cover the same part of the body, the one in the higher layer is seen.
   - *Regions*: which parts of the body it covers. **Painted on the figure**:
@@ -76,8 +76,10 @@ the view, right-drag moves it, the wheel zooms.
     named first. The list below says what is covered; a click on a row does
     the same as a click on that part.
   - *Shapes*: a skirt, a cape, a hood, straps, each with a few settings.
-  - *Colors*: its colorways and color roles, and the palette (each color
-    as a square of it beside its name).
+  - *Colors*: its **palettes**, as a table: a row for each palette, a column
+    for each color role (cloth, trim), each cell a square of the color beside
+    its name. Press a cell to choose another color from the chart of the
+    game's 64. Whatever wears the item wears it in one of its palettes.
 
   "Show" above the view: the item alone on the character's bare body, or on
   the character as dressed. The item being edited is always shown.
@@ -98,8 +100,18 @@ the view, right-drag moves it, the wheel zooms.
   Pages: *Who* (its name; New, Duplicate, Delete; the game builds a character
   by its name), *Face & hair* (skin tone, eyelids, mouth, brows, eyes, hair,
   facial hair, face accessory), *Clothes* (an outfit, each item on or off by
-  layer, and keeping what is worn as an outfit) and *Held* (what is in each
-  hand).
+  layer and in which of its palettes, and keeping what is worn as an outfit)
+  and *Held* (what is in each hand). The Skin tone menu has six natural tones
+  and then "Another color...", for a skin of any of the game's colors.
+
+**Colors.** The game has one fixed list of 64 colors: Resurrect 64, by Kerrie
+Lake. Each has a name, a run and a number counted from the dark end ("blue 1"
+is the darkest blue), and the editor always shows a color as a square of it
+beside its name. Nothing adds a color or mixes one. An item's **palettes**
+choose from the list: a palette is one color for each of the item's color
+roles, and whatever wears the item wears it in one of its palettes. A wardrobe
+file from before this (it had colors of its own) still opens: each of its
+colors becomes the nearest of the 64.
 
 The bodies and heads are made in Python (`lowpoly/`), not edited in the game.
 `runtime/character_demo.tscn` shows the saved characters built the way the game
@@ -154,7 +166,8 @@ godot --headless --path . --script res://tools/bench_editor.gd
 ## Layout
 
 ```
-core/            the wardrobe model, eye sets and lid states, mouths, palette,
+core/            the wardrobe model, eye sets and lid states, mouths, the game's 64
+                 colors (game_colors.gd), reading older wardrobe files,
                  region map, the character request, the axes
 core/lowpoly/    the low-poly figure: library, assembler, face, facial hair,
                  special shapes, hanging cloth, posing in full precision

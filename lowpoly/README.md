@@ -54,7 +54,8 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Hair | not rebuilt. The wardrobe's short crop goes on by the ordinary region rules, which is enough to show brows and beards following it |
 | Edge style (soft / hard) | not carried over. The boots ask for "hard" and are built soft |
 | Heads | all five (round, boxy, oval, strong, heart) as rounded forms: 114 polygons each, same layout; any head goes on any body (`renders/heads.png`) |
-| Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their colorways, the game's ten lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
+| Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's ten lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
+| Colors | the game's fixed 64 (Resurrect 64, by Kerrie Lake), read from the game by name; a skin can be one of the six tones or any of the 64, with its lid, stubble and mouth colors worked out by the game for each (`renders/colors.png`: every color with its name, the skin tones, the starter outfits) |
 | The mouth | a first pass: a short line, straight or curved, or a small open oval (four: neutral, smile, frown, open). New here; the voxel faces have none. The game's table of them is `core/mouths.gd`, next to the lid states; which mouth goes with which lid state is open |
 | Held items: parts placed, turned and sized; held at the palm, riding the forearm | built in Python (`held.py`) and in the game (`core/held_item_shape.gd`), checked corner for corner; the editor's Items tab makes them |
 | Building polygons in Godot (assembler, editor, runtime) | done (all five phases): bodies and heads bending on a skeleton; clothing and hair made of regions (`LowpolyAssembler`); faces and facial hair (`LowpolyFace`, `LowpolyFacialHair`); straps, skirts and capes (`LowpolyShapes`), skirts and capes laid standing and following cloth bones (`LowpolyCloth`, `LowpolyPose`); all of it in full precision; the editor's tabs, flat or smooth shading, picking regions on polygons, a mouth picker. Godot's posed corners, dressed polygons, faces and laid cloth are checked against the Python's. The voxel code is gone |
@@ -125,7 +126,7 @@ What is shown is the voxel faces' own, and comes from the game each time (`game.
 
 - **An eye set** is the open eye, drawn once for each eye in the eye box's cells, in the wardrobe file. What is
   taken from the drawing is how much of the box it fills and where its pupil sits.
-- **Eye color** is a colorway of the eye set.
+- **Eye color** is a palette of the eye set.
 - **A lid state** is five numbers for each eye: how far the upper lid has come down, how far the lower lid has come
   up, where the pupil looks (across and up or down), and the tilt of the upper lid. The ten named states (neutral,
   wide open, unimpressed, downcast, tired, suspicious, angry, sad, blink, wink) are the game's.

@@ -173,7 +173,8 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     """A figure, dressed. Returns a Look.
     worn      [(item id, palette)] from the wardrobe's items
     features  [(feature id, palette)] from its features: hair, facial hair (Wardrobe.facial_hair makes any)
-    skin      a color, or the name of one of the game's skin tones (lids, stubble and the mouth need the name)
+    skin      a color, or the name of a skin: one of the game's six tones or one of its 64 colors (lids, stubble and
+              the mouth need the name)
     eyes      None for a blank face, or what faces.eyes takes: eye_set, palette, lids, size ({} for the standard
               eye, neutral)
     brow      a brow color, instead of the one the hair gives

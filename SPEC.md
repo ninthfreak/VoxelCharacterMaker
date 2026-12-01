@@ -65,7 +65,7 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
 cut so that their polygons follow the region map of section 3.4, with the shares and pivots that make them bend;
 ordinary garments from the wardrobe file go onto them and bend with them. The five heads of section 4 are rebuilt as rounded low-poly
 forms that keep what section 4 says every head shares (size, eye box, ears). The faces of section 5 are rebuilt on
-them: eye sets and their colorways, the ten lid states, lids, brows and the six skin tones. Section 7.4's special
+them: eye sets and their palettes, the ten lid states, lids, brows and the six skin tones. Section 7.4's special
 shapes are rebuilt (straps, skirt, cape, hood), so all seven starter outfits dress all eight bodies, and facial hair is
 rebuilt for the new face (four parts and one length). The voxel drawn shape has no low-poly form: the owner chose fixed
 shape types with a few settings each in its place (2026-11): long beard, ponytail, bun, horns, pauldrons (section
@@ -116,7 +116,7 @@ different from 7.4:
 - A cape hangs from the shoulder line and drapes over the back; it does not react to the arms.
 
 **Faces and facial hair as polygons** (`lowpoly/faces.py`, `lowpoly/facial_hair.py`). The options are section 5's,
-and are read from the game each time: the eye sets and colorways in the wardrobe file, the ten lid
+and are read from the game each time: the eye sets and their palettes in the wardrobe file, the ten lid
 states with their five numbers for each eye, the lid color from the skin tone, the brow and stubble colors from the
 hair. What is different:
 
@@ -320,7 +320,7 @@ rounded crown; boxy stays boxy.
 ## 5. Faces: eyes, lids and brows
 
 Eyes with a lid-and-brow system; **no mouths**. (Owner, 2026-11: the original "no brows" became one brow line that
-the lids drive; see below.) *The low-poly face (section 0) keeps the eye sets, colorways, lid states, lid and brow
+the lids drive; see below.) *The low-poly face (section 0) keeps the eye sets, their palettes, lid states, lid and brow
 colors and skin tones, draws the eye as an oval with a lash line and a brow of its own, and adds a mouth.*
 
 - A face is a **skin-tight overlay** (bulk 0) on the face plane **y = 5**: it recolors head voxels, never adds volume.
@@ -346,9 +346,9 @@ colors and skin tones, draws the eye as an oval with a lash line and a brow of i
   tired (upper 3, lower 1, pupil down 1), suspicious (upper 2, lower 2), angry (upper 1, tilt +2), sad (upper 2,
   tilt −2, pupil down 1), blink (closed), wink (one eye closed). They
   live in code; they are chosen on the editor's Preview tab only. Blinking is a lid state swap.
-- **Roles:** white, pupil (= eye color; a colorway), line (paintable, optional), lid and brow (from the lid state).
+- **Roles:** white, pupil (= eye color; a palette), line (paintable, optional), lid and brow (from the lid state).
 - **No drawn expressions** (owner, 2026-11: retired completely). An eye set is the open eye, drawn **once per eye in box
-  cells** (c from the eye's outer edge, r from its bottom row) in the Face & Hair tab, plus its colorways; every look
+  cells** (c from the eye's outer edge, r from its bottom row) in the Face & Hair tab, plus its palettes; every look
   is a lid state over it. Older wardrobe files load their "neutral" drawing as the eye. The game's standard eye is
   `EyeSet.STANDARD_CELLS` (`core/eye_set.gd`). No ^ ^ (happy arcs) for now (owner).
 - Draw order: the face draws **under** hair and hats.
@@ -387,17 +387,38 @@ smooth, which is still the owner's call (section 0); the skin tones, garment ton
   front is exposed; else **dark** if bottom, right or back is exposed; else mid. Same rule on all six bodies.
 - **Skin is a choice of tone** (owner): pale, light, tan, medium, brown, deep. "Light" is the original skin —
   light (255,214,172), mid (236,178,134), dark (190,128,92) — and every other tone derives its light and dark in the
-  same proportions to its mid, so all tones shade alike. Eye black (20,20,26), line (70,38,24), eye white
-  (250,250,248); lid and brow colors as in §5.
+  same proportions to its mid, so all tones shade alike. The six tones are outside the game's 64 colors, on purpose
+  (the list's own skin-like run turns red at its dark end). **A character's skin can instead be any of the 64**, by
+  its name (owner, 2026-12: "the ability to apply a custom color to a character from the entire Resurrect palette as
+  an override"): for an orc, a ghost, a statue. It is shaded, and its eyelids and stubble worked out, exactly as a
+  tone's are. The stock eye is white, "warm gray 1" (pupil) and "purple 1" (lash line); lid and brow colors as in §5.
 - **Thin cloth is shaded by the way it faces, not voxel by voxel** (owner). The rule above assumes solid shapes. A
   hanging panel is a sheet one voxel thick: its inside face looks at the legs, so the rule prints them onto the back of
   a skirt (dark where a leg touches the cloth, lighter where there is air behind it), and a one-voxel strap is all edge
   and comes out all light. So a strap, a skirt panel and a cape each take the tone a flat face of a solid would have:
   top light; front and viewer's-left mid; back, viewer's-right and bottom dark.
-- Garment colors: from a palette color c, light = c + (255 − c) × 0.28, mid = c, dark = c × 0.68.
+- **The game's colors are one fixed list of 64: Resurrect 64**, by Kerrie Lake (owner, 2026-12: "a sensible number
+  similar to what a 16-bit console would provide"; "We'll just go with Resurrect 64"). `core/game_colors.gd`.
+  Nothing adds a color to the list, takes one from it or mixes one, and no file holds a color's value: a file names
+  colors. Its maker has said in its comments on Lospec that it may be used in commercial games.
+  - **Every color has a name: a run and a number.** The list is thirteen runs that each go from dark to light, in
+    the maker's order, and the number counts from the dark end: "blue 1" is the darkest blue. The runs: warm gray
+    (5), cool gray (4, then **white**, the one color with no number), red (4), flame (5), brown (5), olive (5),
+    green (5), sage (5), teal (5), blue (5), purple (5), rose (4), pink (6). The names are this project's; a name is
+    what a file stores, so a name is not changed without converting the files. The chart of all 64 with their
+    names: `lowpoly/renders/colors.png`.
+  - A run's name says what the run is, not each color in it exactly: a run shifts in hue as it lightens (that is how
+    the list is made). "red 4" is an orange, "brown 1" a wine, "olive 5" a pale yellow, "pink 5" and "pink 6" peach.
+  - Outside the list: the six skin tones (above), and what is worked out from a skin or a hair color: eyelids,
+    brows, stubble, the mouth.
+  - Known weaknesses of the list, from its own users: no true black (the darkest is "warm gray 1"), no neutral dark
+    brown (brown hair is "olive 1", which leans yellow), no plain golden yellow, a few colors very close together.
+- From one of the game's colors c, a figure's color takes light = c + (255 − c) × 0.28, mid = c, dark = c × 0.68.
+  The low-poly figure shows the mid; a brow is the dark of its hair color.
 - *Recommended* in Godot: unshaded material with vertex colors, so the baked look is exact. Optional extra legibility:
   multiply per face orientation (top 1.0, front 0.97, sides 0.9, back 0.84, bottom 0.74) — the prototypes used this.
-- Color choices in UI and palettes must not rely on red vs green (owner is color blind).
+- Color choices in the editor's own UI must not rely on red vs green (owner is color blind). (The game's 64 were
+  chosen without weighing that, at the owner's word: "Don't consider color blindness for this.")
 
 ---
 
@@ -405,16 +426,22 @@ smooth, which is still the owner's call (section 0); the skin tones, garment ton
 
 ### 7.1 One file
 
-Everything lives in **one wardrobe file** (JSON): palette, every item with its roles and colorways, saved
+Everything lives in **one wardrobe file** (JSON): every item with its color roles and palettes, saved
 outfits, eye sets, **saved characters** (version 3), **held items** (version 4, section 7.5) and each garment's
 **layer** (version 5, section 7.2). Bodies, heads and
-faces are separate library files.
+faces are separate library files. The colors are not in the file: they are the game's fixed list (section 6), and
+the file names them (version 6).
 
-A **saved character** (`core/character_def.gd`) is who someone is: body, head, skin tone, eye set and its colorway,
-brows, resting eyelids and mouth, hair, facial hair and face accessory (each with its colorway), the clothes worn,
+**A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
+any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
+it was re-picked as by hand; any other becomes the nearest of the 64 (by distance in OKLab). What it spelled the old
+way ("colourways", "armour", "moustache") is read. Nothing changes on disk until the wardrobe is saved.
+
+A **saved character** (`core/character_def.gd`) is who someone is: body, head, skin (a tone, or one of the 64), eye set and its palette,
+brows, resting eyelids and mouth, hair, facial hair and face accessory (each with its palette), the clothes worn,
 and what it holds in each hand.
 It names items, eye sets and colors by id; deleting an item takes it off every character, and anything else missing
-falls back (a colorway to the item's first, an eye set to the first), so a character always builds. It makes the
+falls back (a palette to the item's first, an eye set to the first), so a character always builds. It makes the
 request the assembler builds from, for the editor and the game alike.
 
 ### 7.2 Items
@@ -432,8 +459,22 @@ request the assembler builds from, for the editor and the game alike.
   other 45, hands 40, top 30, feet 20, bottom 10. Draw order only settles a tie between two items in the same layer
   with the same bulk; it is kept in the file and comes from the category, and the editor no longer offers it (the
   Layer menu took its place).
-- **Color roles** (named parts of a design: Cloth, Trim, Buckle...) and **colorways** (saved color sets for the same
-  design). Outfits record which items are worn and in which colorway.
+- **Color roles and palettes** (owner, 2026-12: "clothes should work on a palette system... Each clothing item will
+  have a selection of defined palettes, with an arbitrary number of entries and an arbitrary number of elements";
+  the name "follows how old gaming systems did color swaps").
+  - A **color role** is a named part of a design: cloth, trim, buckle. An item has as many as it needs.
+  - A **palette** is one set of colors for the item: one of the game's 64 for each of its color roles. An item has
+    as many palettes as it needs.
+  - An item is only ever worn in one of its palettes. The combinations a game can show are the ones made in the
+    editor and no others ("we want to restrict what combinations can be used"). An outfit and a saved character
+    record which items are worn and in which palette.
+  - A role can **follow the character** instead of having a color: hair's and facial hair's can follow the hair worn,
+    and stubble is worked out from the skin and the hair.
+  - A palette can be renamed (outfits and characters that wear it follow) and removed (what wore it is drawn in the
+    item's first palette). An item always has at least one.
+  - Eye sets work the same way: eye color is a palette of the eye set (white, pupil, line).
+  - (Before 2026-12 a palette was called a "colourway" here and in the files, and "the palette" meant the wardrobe's
+    own list of colors, which is gone.)
 - **Unisex by construction**: parametric items regenerate from each body's surface, so one item fits all six bodies.
 
 ### 7.3 Parametric garments (the main system)
@@ -512,7 +553,7 @@ would stop them fitting other bodies). Decals (buttons, emblems) are deferred; t
 ### 7.5 Held items (owner, 2026-11)
 
 Weapons, shields, tools and potions: items a character holds, in the same wardrobe file (section `held_items`) with
-roles and colorways like any item, made in the editor's Items tab. They are not worn and not dressed: an item is a
+color roles and palettes like any item, made in the editor's Items tab. They are not worn and not dressed: an item is a
 list of **parts**, each one simple shape placed, turned and sized in the item's own space (the figure's axes and
 units), colored by a role (`core/held_item_shape.gd`; `lowpoly/held.py` makes the same corners):
 
@@ -564,10 +605,11 @@ Features (roughly in priority order):
   - **A click on the figure acts; a drag turns the view.** There is no box to tick first and no mode. A press that
     moves less than four pixels is a click, and the view does not move under it.
   - **A message about what was just done appears by the pointer** for a few seconds, as well as in the status line.
-  - **A color is shown as a square of it beside its name**, in the palette and in every color menu; never a square
-    alone (the owner is red/green color blind), and never a name alone.
+  - **A color is shown as a square of it beside its name**, wherever one is shown; never a square alone (the owner
+    is red/green color blind), and never a name alone. In the chart of the 64 the name is the row's (the run) and the
+    column's (the number), and the square under the pointer is named in words below.
   - **One name for one thing**: Color role (it was "role"), Thickness (it was "bulk"; the file still says bulk),
-    Colorway, Character (the tab that was Preview).
+    Palette (it was "colourway"), Character (the tab that was Preview).
   - Pages: Face & Hair: Eyes, Hair, Facial hair, Face accessory. Clothes: Item, Regions, Shapes, Colors, under
     the list of items. Items: Item, Drawing, Grip, Colors. Character: Who, Face & hair, Clothes, Held.
 - **One current character, chosen in a selector that is always in sight** (owner, 2026-12: "a selector for current
@@ -628,7 +670,17 @@ Features (roughly in priority order):
   it is made of; Face & hair, Clothes and Held choose what it has. All undoable.
 - **Outfits** are on the Character tab's Clothes page: the Outfit menu puts one on the character and says which is
   on; what is worn can be kept as a new outfit, and the outfit last worn or saved updated or deleted.
-- **Wardrobe panel:** items list (category, **layer**), roles and colorways, palette editing. The Clothes tab's
+- **Colors pages** (Clothes, Items; the Hair and Face accessory pages; the Eyes page): the item's **palettes as a
+  table**, a row for each palette and a column for each color role, each cell a square of the color beside its name.
+  The row marked is the palette on the figure; a press on a row's name marks it. A press on a cell opens **the
+  chart of the game's 64 colors** beside the table (one run to a row, dark to light), with the cell's color ringed;
+  a press on a square chooses it, as one undo step. Under the table: a name box with Add palette (a copy of the
+  marked one), Rename and Remove; then the item's color roles with Add, Rename and Remove. Nothing in the editor
+  makes a color or changes one.
+- **Skin and brows of any color**: the Character tab's Skin tone menu lists the six tones and then "Another
+  color...", which opens the same chart; a color chosen there is then an entry of the menu. The Brows menu works the
+  same way (follow the hair, or "Another color...").
+- **Wardrobe panel:** items list (category, **layer**). The Clothes tab's
   list and the Character tab's both put clothes under a heading for each layer, the outermost at the top, so the
   order read down the list is the order seen on the figure.
 - **Garment editing: regions are painted on the figure** (owner, 2026-12; it was rows chosen in a list and an
@@ -719,7 +771,7 @@ reference/   earlier editor prototypes (HTML, PySide) and a CLI exporter
 1. Godot project, coordinate mapping test, load body/head/face JSON, mesher, preview with orbit camera.
 2. Rigid-part hierarchy and pose preview (a few test poses).
 3. Wardrobe data model + one-file save/load + parametric garment generation (bulk rules) + layering.
-4. Editor panels for items, roles, colorways, outfits; garment region editing.
+4. Editor panels for items, color roles, palettes, outfits; garment region editing.
 5. Special item generators (start with hood and skirt) and cloth panels.
 6. Face editor.
 7. Export (.vox, STL, OBJ).
