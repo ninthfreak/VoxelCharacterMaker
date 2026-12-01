@@ -2090,6 +2090,55 @@ Character tab kept at once.
 - 731 tests pass. Looked at on screen, started as the app starts: each tab with the selector, the Items tab with it
   greyed out, the Who and Clothes pages.
 
+## 4zt. Palettes: what exists, the owner's wishes, and a first comparison of 64-color palettes (nothing built yet)
+
+(From here on the notes are in American spelling: see CLAUDE.md.)
+
+**The owner** wants clothes on "a palette system": each item with a selection of defined palettes, any number of
+them, any number of colors in each; combinations restricted to those; and "a sensible number [of colors] similar
+to what a 16-bit console would provide". The name is to be **Palette** ("this follows how old gaming systems did
+color swaps").
+
+**What exists already** is that system under other names: an item's "colourways" are its palettes, its "colour
+roles" the colors in each, and a character wears an item in one of them and no other mix. Missing: the name, a
+view that looks like a palette (proposed: a table, one row per palette, one square per color), and a limit on the
+wardrobe's color list (proposed: 64).
+
+**Spelling.** The owner asked why "colourway" and not "colorway". The first spec in the repository already had
+it, and that came from Claude, not from the owner. To be converted to American spelling with this work: the text
+seen, the docs, the code's names, and the file's keys (old files must still open).
+
+**A first comparison of seven hand-made 64-color palettes** from Lospec (lospec.com was allowed in the
+environment for this, with the owner's approval): AAP-64, Resurrect 64, Endesga 64, Famicube, Jehkoba64, Journey,
+The Perfect Palette 2.0. Done in the scratchpad; nothing in the project uses any of them yet.
+
+- *Pictures*: six people (the four starter characters and two more, so that all six skin tones are there) with
+  every color on them taken to the nearest color of each palette. This is an automatic conversion, so it shows the
+  least each palette can do; colors chosen by hand would do better.
+- *Numbers* (distances in OKLab, in hundredths; about 2 is the least difference seen side by side):
+
+| Palette | Skin tones kept apart (of 6), mean miss | Cloth colors kept apart (of 9), mean miss | Gray / muted / strong | Pairs a red/green color-blind eye cannot tell apart (deutan, protan) |
+|---|---|---|---|---|
+| AAP-64 | 6, 3.5 | 9, 5.1 | 14 / 23 / 27 | 12, 11 |
+| Resurrect 64 | 6, 4.6 | 9, 4.5 | 8 / 16 / 40 | 23, 19 |
+| Endesga 64 | 5, 4.4 | 8, 5.6 | 10 / 15 / 39 | 7, 7 |
+| Famicube | 5, 4.5 | 8, 5.3 | 8 / 13 / 43 | 9, 12 |
+| Jehkoba64 | 5, 4.9 | 9, 4.7 | 7 / 12 / 45 | 31, 23 |
+| Journey | 5, 5.7 | 6, 6.4 | 3 / 22 / 39 | 8, 8 |
+| The Perfect Palette 2.0 | 5, 4.8 | 7, 4.9 | 14 / 12 / 38 | 11, 7 |
+
+  The color-blind count: pairs at least 12 apart to an ordinary eye and under 3.5 apart as simulated (Machado,
+  Oliveira and Fernandes 2009, full strength). An estimate, not a measurement of the owner's own eyes.
+- *Skin*: **no palette has six natural skin tones.** Each has about five skin-like colors in four steps of
+  lightness (Journey: two), against the game's six. In the pictures skin is where the palettes fail first: gray-green
+  on the pale character (Famicube), olive and purple (Resurrect 64), pink and mauve throughout (Jehkoba64),
+  saturated orange and red (Journey). The game's six skin tones are constants in the code today, outside the
+  wardrobe's color list; whether they stay outside the 64 is the owner's to decide and decides a good deal.
+- *Shortlist, as a recommendation*: AAP-64 (the most gray and muted colors, which is cloth, leather and metal; all
+  six skins and nine cloths kept apart; the smallest miss on skin), Endesga 64 (the fewest pairs lost to a
+  color-blind eye; vivid), The Perfect Palette 2.0 (the most natural skin in the pictures; many grays; loses the
+  plum and the denim).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

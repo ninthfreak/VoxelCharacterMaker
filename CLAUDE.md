@@ -17,6 +17,11 @@ than silently changing course.
 - They are red/green colour blind, dyslexic and have ADHD: no red-vs-green-only signals in UI or debug views, short
   clear labels, readable text, summaries before detail.
 - Show visual results (screenshots/renders) for anything that changes how characters look.
+- **American spelling, everywhere**: color, gray, armor, center, and so on, in the editor's text, the docs, code,
+  comments and commit messages. The owner is American and says so plainly ("I also very much support Webster's
+  improvements like dropping extra u's"). The British spellings this project is full of (colour, colourway, armour,
+  grey) came from an early Claude session and were copied ever since; they were never the owner's. New writing is
+  American; the old is converted with the palette work (docs/NOTES.md 4zt).
 - Anything the owner edits must be edited by hand: click, drag, handles in the view. Number boxes are for fine work
   and exact places only, never the main way in (owner, on the first Items tab: "I'm not a machine like you").
 - Use the conventions every program uses before borrowing one tool's own: Ctrl+C / Ctrl+V / Ctrl+X, Ctrl+Z, Delete.
