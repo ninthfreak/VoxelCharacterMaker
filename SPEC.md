@@ -455,7 +455,8 @@ Everything lives in **one wardrobe file** (JSON): every item with its color role
 outfits, eye sets, **saved characters** (version 3), **held items** (version 4, section 7.5) and each garment's
 **layer** (version 5, section 7.2). Bodies, heads and
 faces are separate library files. The colors are not in the file: they are the game's fixed list (section 6), and
-the file names them (version 6).
+the file names them (version 6). A character's own hair color and eye color are saved with it (version 7), and an
+eye set's colored ring is its "iris" role (version 8; before, "pupil").
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color

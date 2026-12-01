@@ -94,23 +94,17 @@ static func display_name(type: String) -> String:
 ## the settings to get its actual anchor.
 static func anchor_description(type: String, params: Dictionary = {}) -> String:
 	match type:
-		"hood": return "Raised: over the head, the face left open, falling to a cowl on the shoulders. Down: a collar " \
-			+ "with the hood lying on the back."
-		"long_beard": return "Starts just under the lower lip and hangs straight down over the chest."
-		"ponytail": return "Tied at the back of the head, hanging clear of the back."
-		"bun": return "On the head: on top, at the back, or at the nape."
+		"hood": return "Up: over the head. Down: a collar on the back."
+		"long_beard": return "From under the lip, straight down the chest."
+		"ponytail": return "Tied at the back of the head, hanging clear."
+		"bun": return "On top, at the back, or at the nape."
 		"horns": return "A pair, from the forehead."
-		"pauldrons": return "A pair, one on each shoulder; each bends between the chest and its arm."
-		"skirt": return "Hangs from the waist line; laid afresh over the legs in every pose."
-		"cape": return "Hangs from the shoulder line at the back; laid afresh in every pose."
-		"shape":
-			var anchor := String(params.get("anchor", "chest"))
-			return "Anchored at: %s. An old drawn shape: the low-poly figure does not draw these, and its drawing is " \
-				% String(ANCHORS.get(anchor, anchor)) + "kept in the file. The shapes of their own replace it."
-		"facial_hair":
-			return "Cut from the head's own polygons on every head: mustache, sideburns, goatee and cheeks."
-		"straps":
-			return "Over both shoulders: up the chest, across the top, and straight down the back."
+		"pauldrons": return "One on each shoulder, bending with the arm."
+		"skirt": return "From the waist line; laid afresh in every pose."
+		"cape": return "From the shoulders; laid afresh in every pose."
+		"shape": return "Not drawn on this figure."
+		"facial_hair": return "Cut from the head's own polygons."
+		"straps": return "Over both shoulders, front to back."
 	return ""
 
 

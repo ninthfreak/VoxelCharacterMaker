@@ -466,6 +466,12 @@ static func _shape_colors(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(said.contains("'no_such_color' is not one of the game's colors"),
 		"a color that is not one of the game's is named in the warnings", said)
 	t.check(said.contains("role named 'lining'"), "a lined hood on an item with no 'lining' role is named too", said)
+	t.check(not said.contains("eye set"), "an eye set whose colors are the game's is not named", said)
+	var eyes := w.eye_set(w.first_eye_set_id())
+	eyes.set_color_name(eyes.first_palette(), EyeSet.ROLES[2], "lid")
+	said = ", ".join(LowpolyAssembler.assemble(ed.library, req).warnings)
+	t.check(said.contains("eye set '%s': its %s color 'lid' is not one of the game's colors" % [eyes.id, EyeSet.ROLES[2]]),
+		"so is an eye set's color that is not one of the game's (it showed magenta and nothing said so)", said)
 
 	# Edits that change nothing make no undo step.
 	var steps: int = ed.history._entries.size()
@@ -520,8 +526,15 @@ static func _palettes(t: TestReport, ed: CharacterEditor) -> void:
 		and (colors._table.cells["rust/trim"] as Button).text == "brown 5", "undo takes it back, in the table too")
 
 	(colors._table.rows["rust"] as CheckBox).button_pressed = true
-	t.check(cl.clothes.palette == "rust" and colors.shown_palette(ed.wardrobe.item("tunic")) == "rust",
-		"a press on a row's name marks it: the figure shows that palette")
+	t.check(cl.clothes.palette == "rust" and colors.shown_palette(ed.wardrobe.item("tunic")) == "rust"
+		and colors._palette_name.text == "rust",
+		"a press on a row's name marks it: the figure shows that palette, and the Name box says its name")
+	colors._palette_name.text = "wint"
+	(colors._table.cells["rust/trim"] as Button).pressed.emit()
+	chart.choose("olive 4")
+	t.check(colors._palette_name.text == "wint" and ed.wardrobe.item("tunic").color_name_for("rust", "trim") == "olive 4",
+		"a name being typed is still there after a color is chosen (the box went back to the marked palette's name)")
+	ed.undo()
 	colors._palette_name.text = "winter"
 	colors._on_add_palette()
 	var tunic := ed.wardrobe.item("tunic")
@@ -600,6 +613,14 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(skin.item_count == 7 and skin.get_item_text(last) == "Another color..." and skin.get_item_icon(0) != null
 		and skin.get_item_icon(last) == null and Workspace.option_value(skin) == "light",
 		"the Skin tone menu has the six tones, each beside a square of it, and then Another color...")
+	ed.wardrobe.character("farmer").skin_tone = "no such tone"
+	pv.refresh()
+	t.check(Workspace.option_value(pv._skin_pick) == GameColors.DEFAULT_SKIN and pv._skin_pick.item_count == 7,
+		"a skin name that is no skin shows as the default tone, which is what the figure is drawn in (it showed as "
+		+ "the first tone)", Workspace.option_value(pv._skin_pick))
+	ed.wardrobe.character("farmer").skin_tone = "light"
+	pv.refresh()
+	skin = pv._skin_pick
 	var steps: int = ed.history._entries.size()
 	skin.select(last)
 	skin.item_selected.emit(last)
@@ -877,6 +898,16 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 	for line in pv._clothes_rows.get_children():
 		if line is HBoxContainer and (line.get_child(0) as CheckBox).text.begins_with("Bib"):
 			(line.get_child(0) as CheckBox).button_pressed = true
+	var kept := ed.wardrobe.outfit("toga").duplicate(true)
+	steps = ed.history._entries.size()
+	outfits._name.text = "toga"
+	outfits._on_save()
+	t.check(ed.wardrobe.outfit("toga") == kept and ed.history._entries.size() == steps
+		and ed.status_hint().contains("already") and outfits._update.text.contains("toga")
+		and outfits._name.text == "toga",
+		"\"Save as a new outfit\" under a name an outfit has changes nothing and says so: Update is the button for that")
+	pv.last_outfit = "toga and boots"
+	outfits.refresh()
 	t.check(pv.outfit_worn() == "" and outfits._update.text.contains("toga and boots"),
 		"with something more put on it is no saved outfit, and Update still names the one last saved", outfits._update.text)
 	outfits._on_update()
@@ -910,10 +941,25 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 	ed.undo()
 	t.check(ed.wardrobe.characters.size() == 6, "undo brings it back")
 
+	# An edit that removes the current character leaves one that is there as the current one, without being told.
+	var gone := ed.character_id
+	ed.wardrobe.remove_character(gone)
+	ed.commit("Delete one", pv)
+	t.check(ed.character_id != gone and ed.current_character() != null
+		and ed._who_pick.get_item_text(ed._who_pick.selected) == ed.current_character().name
+		and pv.view.lowpoly_rig.figure.body_id == ed.current_character().body_id,
+		"a removal that is only committed: the current character is one that is there, in the selector and the view")
+	ed.undo()
+
 	# With no character at all, the tabs still show a figure and the selector says so.
+	ed.face_hair.eye_palette = "no such palette"
 	for id in ed.wardrobe.character_ids():
 		ed.wardrobe.remove_character(id)
 	ed.commit("Delete them all", pv)
+	var first_eyes := ed.wardrobe.eye_set(ed.wardrobe.first_eye_set_id())
+	t.check(ed.character_id == "" and ed.face_hair.eye_set_id == first_eyes.id
+		and ed.face_hair.eye_palette == first_eyes.first_palette(),
+		"with the last one gone, the Face & Hair tab shows the first eye set in its own first palette")
 	ed.select_character("")
 	t.check(ed.current_character() == null and ed._who_pick.disabled and ed._who_pick.get_item_text(0) == "(none yet)"
 		and pv._summary.text.contains("Press New") and pv._hair_pick.disabled and pv.view.lowpoly_rig.figure != null,
@@ -1563,11 +1609,20 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 		for node in w.column.find_children("*", "Label", true, false):
 			var label := node as Label
 			if label.has_theme_color_override("font_color") and label.autowrap_mode != TextServer.AUTOWRAP_OFF \
-					and label.text.split(" ", false).size() > 20:
+					and _width(label, label.text) > w.column.size.x - 8.0:
 				long_notes.append("%s: %s" % [w.title(), label.text.left(40)])
+	var shapes_note := (_panel(ed.clothes, ShapesPanel) as ShapesPanel)._anchor_note
+	var kinds: Array = ["hood", "skirt", "cape", "shape", "facial_hair", "straps"]
+	kinds.append_array(SpecialItem.OWN_SHAPES)
+	for type in kinds:                                   # what the Shapes page says of each kind of shape
+		var said := "%s: %s" % [SpecialItem.display_name(type),
+			SpecialItem.anchor_description(type, SpecialItem.default_params(type))]
+		if _width(shapes_note, said) > ed.clothes.column.size.x - 8.0:
+			long_notes.append("shape: %s" % said.left(40))
 	t.check(trapped.is_empty(), "no list scrolls by itself inside a page that scrolls (it held the mouse wheel until it "
 		+ "reached its end): a list stands above the scrolling part, or shows all its rows", ", ".join(trapped))
-	t.check(long_notes.is_empty(), "a note on a page is a line, not a paragraph (20 words at most)", " / ".join(long_notes))
+	t.check(ed.clothes.column.size.x > 300.0 and long_notes.is_empty(),
+		"a note on a page is one line: its words fit the column's width", " / ".join(long_notes))
 
 	var pages := func(w: Workspace) -> String:
 		var names: Array[String] = []
@@ -1640,6 +1695,12 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 	colors.refresh()
 	t.check(not colors._item_box.visible and colors._none.visible,
 		"with no item chosen, the Colors page says to choose one, and shows no empty table")
+
+
+## How wide `text` is in a label's own font.
+static func _width(label: Label, text: String) -> float:
+	return label.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		label.get_theme_font_size("font_size")).x
 
 
 # --------------------------------------------------------- painting on the figure --

@@ -20,6 +20,7 @@ var _item_box: VBoxContainer = null         ## the chosen item's palettes and co
 var _heading: Label = null
 var _table: PaletteTable = null
 var _palette_name: LineEdit = null
+var _named := ""                     ## "item/palette" the Name box was last filled for
 var _roles: ItemList = null
 var _role_name: LineEdit = null
 
@@ -103,8 +104,12 @@ func refresh() -> void:
 		# hair and beards follow the character's hair color (and stubble its skin); clothes have colors of their own
 		_table.refs = [GameColors.REF_HAIR, GameColors.REF_STUBBLE] if it.slot in GarmentItem.FEATURE_SLOTS else []
 		_table.show_palettes(it.palettes, it.palette_names(), it.roles, shown, it.name)
-		if not _palette_name.has_focus():
+		var marked := "%s/%s" % [it.id, shown]
+		if marked != _named:                             # another palette marked: a name being typed is left alone
+			_named = marked
 			_palette_name.text = shown
+	else:
+		_named = ""
 	end_guard()
 
 

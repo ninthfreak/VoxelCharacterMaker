@@ -389,6 +389,10 @@ func commit(label: String, from: Workspace = null, merge: bool = false) -> void:
 	wardrobe.mark_dirty()
 	if not history.commit(label, wardrobe.to_json(), merge):
 		note_edit(DOC_WARDROBE)
+	var was := character_id
+	_validate_character()
+	if character_id != was:                          # the edit removed the current character: another is, for every tab
+		select_character(character_id)
 	mark_others_stale(from)
 	if from != null:
 		from.rebuild()

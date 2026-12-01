@@ -219,7 +219,7 @@ func _build() -> void:
 	_outfit_pick.tooltip_text = "Choosing an outfit puts it on the character. The list below can then be changed " \
 		+ "item by item without touching the saved outfit."
 	_outfits = add_panel(OutfitPanel.new(), null, dress) as OutfitPanel
-	note(dress, "Listed by layer, the outermost first: what is higher shows over what is lower.")
+	note(dress, "Outermost layer first: higher shows over lower.")
 	_clothes_rows = VBoxContainer.new()
 	dress.add_child(_clothes_rows)
 
@@ -363,7 +363,8 @@ func refresh() -> void:
 	var skin_icons: Array = []
 	for tone in GameColors.SKIN_TONE_NAMES:
 		skin_icons.append(EditorPanel.swatch(GameColors.skin_tones(tone)[1]))
-	_fill_color_menu(_skin_pick, GameColors.SKIN_TONE_NAMES, skin_icons, skin_tone, "%s")
+	_fill_color_menu(_skin_pick, GameColors.SKIN_TONE_NAMES, skin_icons,
+		skin_tone if GameColors.is_skin(skin_tone) else GameColors.DEFAULT_SKIN, "%s")   # as the figure draws it
 	select_value(_lid_pick, lids)
 	select_value(_mouth_pick, mouth)
 	var hair_icons: Array = []

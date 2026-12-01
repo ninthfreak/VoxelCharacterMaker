@@ -927,7 +927,7 @@ shapes, the separate mustache slot, the fade) are gone.
   parts together, on all five heads, bald and with hair, leave the head one
   closed surface). Each part is a few planes that cut its edge through
   the polygons it may cover. Cutting with whole planes leaves slivers, so
-  pieces of one polygon with the same color are joined back afterwards
+  pieces of one polygon with the same color are joined back afterward
   where the result is convex, and corners on straight runs are dropped
   unless a neighbor needs them. That halved the polygons a beard adds.
 - **A bug the checks caught while building that step:** two pieces sharing
@@ -2332,6 +2332,45 @@ inside the iris in every lid state and whole with the eye wide open). A pair of 
 polygons (it was 10 to 50). Looked at as built: the six colors, all ten lid states, and at game size; and in the
 editor from a fresh start.
 
+## 4zy. A check of the day's work (owner: "Check today's work for bugs, inconsistencies, errors, and oversights")
+
+Over everything since `c451d88`: the eye grid's removal, the layers, the usability parts, the current character,
+the spelling, the palettes and the 64 colors, hair and eye color on the character, the pupil. Read through, and
+walked in a real window at 1600 by 900 (every page of every tab; save and reload; a palette renamed; the current
+character deleted and undone). The sheets that had not been rebuilt were rebuilt, to see that they still build.
+
+**Found and put right**
+
+- **"Save as a new outfit" under a name an outfit already had replaced that outfit, without a word.** Now it
+  changes nothing, says so, and points Update at that outfit.
+- **Notes over one line** (SPEC 8), measured against the column's width: the layer notes on the Clothes tab's Item
+  page and the Character tab's Clothes page, and what the Shapes page says of a ponytail, a long beard, a cape,
+  the straps. All shortened. The test that stood guard counted words (20 at most) and passed them; it now measures
+  each note's width in its own font against the column, and every kind of shape's description too.
+- A palette name being typed was thrown away when a color was chosen before Add palette or Rename was pressed
+  (the box was refilled on every refresh; now only when another palette is marked).
+- An eye set's color that is not one of the game's showed magenta with no warning (an item's had one).
+- The Skin tone menu showed its first tone for a name that is no skin, while the figure was drawn in the default
+  (the Hair color and Eye color menus already showed the default).
+- With the last character gone, the Face & Hair tab kept that character's eye palette on the first eye set.
+- `CharacterEditor.commit` now sees for itself that the current character is still there, and tells every tab
+  if another has to be (each caller did this by hand; one that forgot would have left the selector on nobody).
+- Docs that still spoke of this morning: this file's "Still open" item 5 (eye color in the eye set), the README
+  (a hair style "and its colors"), SPEC 7.1 (file versions 7 and 8).
+- Four review sheets still showed the old colors and eyes with no pupil: `heads.png`, `joints_rigid_or_bend.png`,
+  `look_female_A_B.png`, `look_male_A.png`. Rebuilt and looked at.
+- `EditorPanel.color_button` was used by nothing (the palette table took its place): removed.
+
+**Left as they are, on purpose**
+
+- The Items tab's notes run over one line (its hints under the view, the Parts, Drawing and Grip pages). They were
+  gone through with the owner (4zn) and the layout test has always passed that tab by.
+- The Character tab's summary on the Who page is a list of lines, not a note.
+
+**Checked**: the Godot suite, 813 passed (seven new checks: the outfit name, the typed palette name, the eye set
+warning, the skin menu, the removal that is only committed, the eye palette, and the measured notes, which was
+seen to fail on a long description first); `lowpoly/check.py` all passed.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
@@ -2351,9 +2390,9 @@ Carried from `SPEC.md` section 13, plus what building raised:
    waiting for the owner's judgment: cloth laid afresh for every pose (4j).
 4. **Re-voxelized animation.** Not implemented; it is a rendering choice that
    does not change the data, exactly as the spec says.
-5. **Eye color** now lives in eye-set colorways (4b). Which colorway a
-   given character uses -- and its skin tone, lid state and brow color -- is
-   the game's to remember, not the editor's.
+5. **Eye color** is the character's own, as its skin tone and hair color
+   are (4zw): a natural one, or any of the game's 64. An eye set's "iris"
+   role follows it. All of it is saved with the character (`CharacterDef`).
 6. **Baked lighting: keep it?** The owner is not sure they want baked shades
    at all. Compared as stills: as now; without the edge highlight; no baked
    shades (true colors, form still reads in 3D from the per-face dimming,

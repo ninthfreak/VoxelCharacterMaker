@@ -55,7 +55,7 @@ func _build() -> void:
 	add_panel(_list, clothes, top)
 
 	_details = add_panel(ItemDetailsPanel.new(), clothes, page("Item")) as ItemDetailsPanel
-	note(page("Item"), "Where two worn things overlap, the one in the higher layer shows.")
+	note(page("Item"), "A higher layer shows over a lower one.")
 	_regions = add_panel(RegionsPanel.new(), clothes, page(PAINT_PAGE)) as RegionsPanel
 	_regions.brush_changed.connect(view.refresh_hover)
 	_shapes = add_panel(ShapesPanel.new(), clothes, page("Shapes")) as ShapesPanel

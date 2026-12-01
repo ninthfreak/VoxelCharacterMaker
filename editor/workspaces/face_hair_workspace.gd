@@ -131,6 +131,8 @@ func on_character_changed() -> void:
 	var w := editor.wardrobe
 	if who == null:
 		eye_set_id = w.first_eye_set_id()
+		var first := w.eye_set(eye_set_id)
+		eye_palette = first.first_palette() if first != null else ""
 		var styles := w.feature_ids("hair")
 		hair.select(styles[0] if not styles.is_empty() else "")
 		return

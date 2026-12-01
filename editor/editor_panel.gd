@@ -236,17 +236,6 @@ static func show_color(button: Button, name: String) -> void:
 		button.text = missing_color_label(name)
 
 
-## One of the game's colors as a button: a press opens the chart to choose another, and `on_pick` gets its name.
-## `refs`: the color references that may be chosen too. `what`: what is being colored, for the chart's title.
-func color_button(current: String, on_pick: Callable, refs: Array = [], what: String = "") -> Button:
-	var button := Button.new()
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	show_color(button, current)
-	button.pressed.connect(func() -> void:
-		editor.pick_color(button, String(button.get_meta("color", "")), on_pick, refs, what))
-	return button
-
-
 ## What a color button says for a name that is not one of the game's colors.
 static func missing_color_label(key: String) -> String:
 	return "(no color set)" if key.is_empty() else "%s   (not a color of the game)" % key

@@ -65,7 +65,8 @@ the view, right-drag moves it, the wheel zooms.
   Every character has exactly one of each of the first three ("none" counts
   as a choice). Each page shows only what its kind of thing has: a beard is
   four parts, each on or off, and a length; a hair style is a shape (a
-  ponytail, a bun), where it covers the head, and its colors.
+  ponytail, a bun) and where it covers the head. Its color is the
+  character's own hair color, chosen on the Character tab.
 - **Clothes** -- the list of items stays in sight; under it are pages:
   - *Item*: name, category, palette, and its **Layer** (Underclothes,
     Clothes, Outerwear, Armor or Over everything). Where two worn things
