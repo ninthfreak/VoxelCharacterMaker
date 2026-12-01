@@ -160,7 +160,13 @@ func refresh() -> void:
 	if it.is_special():
 		detail += "; %d special shape%s" % [it.specials.size(),
 			"" if it.specials.size() == 1 else "s"]
-	_summary.text = "%s, draws at %d. %s." % [it.name, it.draw_order, detail]
+	var skin_tight := it.layer_rank() == GarmentItem.LAYERS.find(GarmentItem.LAYER_UNDER)
+	_summary.text = "%s%s. %s." % [it.name, "" if it.is_feature() else ", worn as %s" % GarmentItem.layer_label(it.layer).to_lower(),
+		detail + (": underclothes are always skin-tight, so its bulk is not used" if skin_tight and it.max_bulk() > 0 else "")]
+	_bulk.editable = not skin_tight                      # underclothes are skin-tight: nothing to set
+	if skin_tight:
+		_bulk.value = 0
+	_bulk.tooltip_text = "Underclothes are always skin-tight" if skin_tight else ""
 
 	var chosen := option_value(_role)
 	fill_options(_role, it.roles, chosen if it.roles.has(chosen) else (it.roles[0] if not it.roles.is_empty() else ""))

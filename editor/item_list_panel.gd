@@ -3,7 +3,11 @@ class_name ItemListPanel
 extends EditorPanel
 
 ## The items of one wardrobe section -- clothing, a feature slot, or held items -- with the
-## basics of the selected one: name, category, draw order (not for held items), colourway.
+## basics of the selected one: name, category, layer (clothing), colourway.
+##
+## A clothing item's Layer says where it is worn among the others (GarmentItem.LAYERS). It took the place of a
+## "Draws at" number: which item shows is said in words now. The number is still in the file, and still decides
+## between two items of the same layer and thickness by their kind (a belt over a top over a bottom).
 ##
 ## For clothing, each item can be marked worn; the list says "worn" in words
 ## rather than relying on colour. A feature slot is always filled, so its list
@@ -20,7 +24,7 @@ var _list: ItemList = null
 var _ids: Array[String] = []
 var _name: LineEdit = null
 var _category: OptionButton = null
-var _draw_order: SpinBox = null
+var _layer: OptionButton = null
 var _colourway: OptionButton = null
 var _worn: CheckBox = null
 var _details: VBoxContainer = null
@@ -54,24 +58,25 @@ func _build() -> void:
 		var it := item()
 		if it == null:
 			return
+		# its layer follows the kind only if it was still the old kind's usual one (a belt goes over everything, a
+		# top is clothes): a layer chosen by hand is kept
+		if it.slot == GarmentItem.CLOTHES and it.layer == GarmentItem.default_layer(it.category):
+			it.layer = GarmentItem.default_layer(option_value(_category))
 		it.category = option_value(_category)
 		it.draw_order = GarmentItem.default_draw_order(it.category)
 		commit("Set category of %s" % it.name)
 		refresh())
 
-	_draw_order = labelled(_details, "Draws at", SpinBox.new()) as SpinBox
-	_draw_order.min_value = 0
-	_draw_order.max_value = 200
-	_draw_order.step = 1
-	_draw_order.value_changed.connect(func(value: float) -> void:
+	_layer = labelled(_details, "Layer", OptionButton.new()) as OptionButton
+	_layer.item_selected.connect(func(_i: int) -> void:
 		if is_guarded():
 			return
 		var it := item()
-		if it == null or it.draw_order == int(value):
+		if it == null or it.layer == option_value(_layer):
 			return
-		it.draw_order = int(value)
-		commit("Set draw order of %s" % it.name)
-		refresh.call_deferred())                # re-sorted once the spin box is done with the event
+		it.layer = option_value(_layer)
+		commit("Set layer of %s" % it.name)
+		refresh.call_deferred())                # re-sorted once the menu is done with the event
 
 	_colourway = labelled(_details, "Colourway", OptionButton.new()) as OptionButton
 	_colourway.item_selected.connect(func(_i: int) -> void:
@@ -91,9 +96,10 @@ func _build() -> void:
 		refresh())
 	_details.add_child(_worn)
 
-	if selection == null or selection.slot != GarmentItem.HELD:
-		hint(box, "Higher draws on top. Where two items claim the same region the one "
-			+ "reaching further from the body wins, and draw order breaks a tie.")
+	if selection != null and selection.slot == GarmentItem.CLOTHES:
+		hint(box, "Where several worn items cover the same part of the body, the highest layer shows: underclothes, "
+			+ "clothes, outerwear, armour, then what goes over everything. Lower layers show wherever it does not "
+			+ "cover. In one layer, the thicker item shows.")
 
 
 func refresh() -> void:
@@ -121,10 +127,10 @@ func refresh() -> void:
 		var text := it.name
 		if not it.is_feature() or it.is_held():
 			text += "  -  %s" % it.category
-		if not it.is_held():
-			text += "  (draws at %d)" % it.draw_order
-		else:
+		if it.is_held():
 			text += "  (%d part%s)" % [it.parts.size(), "" if it.parts.size() == 1 else "s"]
+		elif not it.is_feature():
+			text = "%s:  %s" % [GarmentItem.layer_label(it.layer), text]
 		if it.is_special():
 			var types: Array[String] = []
 			for type in it.special_types():
@@ -144,8 +150,11 @@ func refresh() -> void:
 		_name.text = it2.name
 		_category.get_parent().visible = not it2.is_feature() or it2.is_held()
 		fill_options(_category, GarmentItem.HELD_CATEGORIES if it2.is_held() else GarmentItem.CATEGORIES, it2.category)
-		_draw_order.get_parent().visible = not it2.is_held()
-		_draw_order.value = it2.draw_order
+		_layer.get_parent().visible = it2.slot == GarmentItem.CLOTHES
+		var layer_labels: Array = []
+		for name in GarmentItem.LAYERS:
+			layer_labels.append(GarmentItem.layer_label(name))
+		fill_options(_layer, GarmentItem.LAYERS, it2.layer, layer_labels)
 		fill_options(_colourway, it2.colourway_names(), selection.colourway)
 		_worn.visible = show_worn
 		if show_worn and workspace.has_method("is_worn"):

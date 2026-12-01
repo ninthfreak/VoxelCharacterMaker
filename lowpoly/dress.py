@@ -7,7 +7,9 @@ order, colourways, special shapes, outfits) and applies the parametric rules of 
   2  growth is sideways, so a covered band next to a bare one makes a level hem step
   3  surfaces that face up or down also grow up or down; nothing goes below the floor
   4  arms, feet and head are separate pieces, so their bulk may overlap the torso's
-  6  where worn items claim the same region, the larger bulk wins, then the higher draw order
+  6  where worn items claim the same region, the highest layer shows (underclothes, clothes, outerwear, armour, over
+     everything; hair and facial hair under them all); within a layer the larger bulk, then the higher draw order.
+     The surface stands at the largest bulk worn there, whoever shows. Underclothes are always skin-tight
   8  nothing on a leg or foot grows toward the other leg
 Special shapes (specials.py): straps, skirt and cape are built; a skirt or a cape is hanging cloth (hang.py) and is
 placed after everything else that is worn. The hood (hood.py) and the shapes of their own (drawn.py) lie on the figure;
@@ -25,6 +27,12 @@ import specials, facial_hair
 
 SKIN = (236, 178, 134)        # the project's default skin tone ("light", mid shade)
 BULK_UNIT = 1.0               # how far one step of bulk stands off the body, in voxels
+
+
+# The layers clothing is worn in, innermost first (the game's GarmentItem.LAYERS): where several worn items cover the
+# same region the highest layer shows. Hair and facial hair are under them all.
+LAYERS = ("under", "clothes", "outer", "armour", "over")
+FEATURE_RANK = -1
 
 
 def hex_rgb(h):
@@ -202,8 +210,10 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     polys = list(body["polys"])
     layers = []; shapes = []; whiskers = []
     known = set(lb.all_region_keys())
-    wearing = [(wardrobe.items[i], i, cw) for i, cw in worn] + [(wardrobe.features[i][1], i, cw) for i, cw in features]
-    for it, item_id, cw in wearing:
+    # (the item, its id, its colourway, its layer's number: -1 for a feature, which is under all clothing)
+    wearing = [(wardrobe.items[i], i, cw, LAYERS.index(wardrobe.items[i].get("layer", "clothes"))) for i, cw in worn] \
+        + [(wardrobe.features[i][1], i, cw, FEATURE_RANK) for i, cw in features]
+    for it, item_id, cw, rank in wearing:
         colours = {role: colour_of(name) for role, name in it["colourways"][cw].items() if name.startswith("@") or name in wardrobe.palette}
         cov = resolve(it)
         for sp in it.get("specials", []) if special_shapes else []:
@@ -217,8 +227,11 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
             if kind not in specials.BUILT:
                 notes.append(f"{item_id}: special shape '{kind}' not built"); continue
             cov = {**specials.coverage(kind, sp.get("params", {})), **cov}       # the item's own regions come first
-            shapes.append((kind in specials.HANGS, int(it["draw_order"]), len(shapes), item_id, kind, sp.get("params", {}), colours))
-        layers.append(dict(cov=cov, order=int(it["draw_order"]), colours=colours, id=item_id))
+            # laid in the order of the layers, then the kind's own order: a cloak (outerwear) hangs over a skirt
+            shapes.append((kind in specials.HANGS, rank * 1000 + int(it["draw_order"]), len(shapes), item_id, kind, sp.get("params", {}), colours))
+        if rank == LAYERS.index("under"):                            # underclothes are skin-tight, whatever bulk they were given
+            cov = {k: (role, 0) for k, (role, _) in cov.items()}
+        layers.append(dict(cov=cov, order=int(it["draw_order"]), rank=rank, colours=colours, id=item_id))
         if it.get("edge_style", "soft") != "soft":
             notes.append(f"{item_id}: edge style '{it['edge_style']}' ignored")
         unknown = [k for k in it["coverage"] if k not in known]
@@ -229,18 +242,24 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         if head is None:
             notes.append(f"{item_id}: no head to grow it on"); continue
         polys = facial_hair.on_head(polys, parts, length, colours, order, head, hair is not None, who=item_id, dz=head_dz)
+    # rule 6: which worn item shows on each polygon -- the highest layer; within a layer the larger bulk, then the
+    # higher draw order (then whichever is worn first) -- and how far out the surface stands there: the largest bulk
+    # of anything worn on it, whoever shows. win: (the surface's bulk, draw order, colour, item) or None.
     win = []
     for r in polys:
-        best = None
+        best = None; most = 0
         if not r["hidden"] and r.get("at", ("",))[0] != "ear":       # ears stay skin: nothing made of regions covers them
             for L in layers:
                 if r["key"] in L["cov"]:
                     role, bulk = L["cov"][r["key"]]
-                    if best is None or (bulk, L["order"]) > (best[0], best[1]):
-                        best = (bulk, L["order"], L["colours"][role], L["id"])
-            for claim in r.get("claims", ()):                        # (bulk, draw order, colour, the item claiming it)
-                if best is None or (claim[0], claim[1]) > (best[0], best[1]): best = tuple(claim)
-        win.append(best)
+                    most = max(most, bulk)
+                    if best is None or (L["rank"], bulk, L["order"]) > best[0]:
+                        best = ((L["rank"], bulk, L["order"]), L["colours"][role], L["id"])
+            for claim in r.get("claims", ()):                        # (bulk, draw order, colour, the item claiming it): facial hair
+                most = max(most, claim[0])
+                if best is None or (FEATURE_RANK, claim[0], claim[1]) > best[0]:
+                    best = ((FEATURE_RANK, claim[0], claim[1]), claim[2], claim[3])
+        win.append(None if best is None else (most, best[0][2], best[1], best[2]))
 
     # per piece: weld corners, corner normals from the visible polygons, who is across each edge, and the most
     # bulk worn at each corner

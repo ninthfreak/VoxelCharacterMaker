@@ -85,7 +85,8 @@ later one disagree, this section wins.
 
 **Carried over, and already shown to work on the low-poly bodies:** the band table and its heights (the clay's unit
 is the old voxel, so rows are heights), the 32 regions a side, the 11 parts and their hierarchy, and the wardrobe file
-with its garment parameters (coverage, roles, bulk, mirror, draw order).
+with its garment parameters (coverage, roles, bulk, mirror, draw order). Clothes are also worn in **layers** now
+(section 7.2).
 
 **Changed with the bending skin:** the 11 parts are no longer rigid pieces but what the skin's corners follow. The
 hinge joints (neck, waist, elbow, knee) sit in their one-row trim bands: the band's two edge loops share the bend
@@ -405,7 +406,8 @@ smooth, which is still the owner's call (section 0); the skin tones, garment ton
 ### 7.1 One file
 
 Everything lives in **one wardrobe file** (JSON): palette, every item with its roles and colourways, saved
-outfits, eye sets, **saved characters** (version 3) and **held items** (version 4, section 7.5). Bodies, heads and
+outfits, eye sets, **saved characters** (version 3), **held items** (version 4, section 7.5) and each garment's
+**layer** (version 5, section 7.2). Bodies, heads and
 faces are separate library files.
 
 A **saved character** (`core/character_def.gd`) is who someone is: body, head, skin tone, eye set and its colourway,
@@ -417,8 +419,19 @@ request the assembler builds from, for the editor and the game alike.
 
 ### 7.2 Items
 
+- **Layer** (owner, 2026-12): every piece of clothing is worn in one of five layers, innermost first:
+  **Underclothes, Clothes, Outerwear, Armour, Over everything**. Where two worn things cover the same part of the
+  body, the one in the higher layer is the one seen; the lower one is still worn and still shows wherever the higher
+  one does not cover it (rule 6 below). Set per item in the editor. A new item starts in the layer its category
+  suggests: a belt or an accessory Over everything, something worn on the back (a cape, a cloak) Outerwear,
+  anything else Clothes. Hair, facial hair and face accessories are not clothing and have no layer: they are under
+  all of it.
+  - *Over everything* is for what is strapped on last and must never be hidden: belts, sashes, baldrics, pouches.
+  - A file from before layers opens with everything in Clothes, which is exactly how it was drawn before.
 - **Category and draw order** (higher draws on top; defaults): hat 80, hair 70, back/cape 60, accessory 55, belt 50,
-  other 45, hands 40, top 30, feet 20, bottom 10. Adjustable per item.
+  other 45, hands 40, top 30, feet 20, bottom 10. Draw order only settles a tie between two items in the same layer
+  with the same bulk; it is kept in the file and comes from the category, and the editor no longer offers it (the
+  Layer menu took its place).
 - **Colour roles** (named parts of a design: Cloth, Trim, Buckle...) and **colourways** (saved colour sets for the same
   design). Outfits record which items are worn and in which colourway.
 - **Unisex by construction**: parametric items regenerate from each body's surface, so one item fits all six bodies.
@@ -435,8 +448,13 @@ Bulk rules:
 4. **Each body part grows independently**, so arm and torso bulk may overlap in the rest pose and still separate when
    the figure moves.
 5. Grown voxels belong to the region and part they grew from.
-6. **Layering:** when worn items claim the same cell, the one reaching farthest from the body wins; draw order breaks
-   ties. Bulk is measured from the body, not from the layer underneath.
+6. **Layering:** when worn items claim the same region, **the one in the highest layer shows** (7.2). Within a
+   layer the one reaching farthest from the body wins, and draw order breaks ties, as before layers. Bulk is
+   measured from the body, not from the layer underneath, and **the surface stands at the largest bulk of anything
+   worn there, whoever shows**: a thin tabard over a thick jumper stands at the jumper's thickness, so what is
+   underneath gives its size to what is on top and is never left poking through it. **Underclothes are always
+   skin-tight** (their bulk counts as 0); skin-tight Clothes still show over them, being the higher layer.
+   Hair and facial hair lose to any clothing on the same region, but still add their bulk to the surface.
 7. **Edge style** per garment: soft (rounded corners, cloth) or hard (squared, plate).
 8. **Nothing worn on the legs or feet grows into the gap between them** (owner, 2026-11). The side of a leg that
    faces the other leg gets no added voxels; the leg's own inner face is recoloured instead. The legs stand two voxels
@@ -458,6 +476,8 @@ from a pivot on a body part (front/back/side panels from the pelvis; cape panels
 driver rule (front panel follows the more-forward thigh, back panel the more-backward one, side panels their own
 thigh). Legs may clip at extreme poses; accepted. Panels measure the figure **as worn**, so they are placed after
 everything else that is worn, whatever the draw order: a skirt then hangs clear of boots and of thick trousers.
+Among themselves, shapes are put on in layer order (then draw order), so a cape in Outerwear hangs outside a skirt
+in Clothes.
 
 **Skirts are always their own items; a dress is an outfit** (owner). A skirt item is the hips in cloth plus the skirt
 shape, with its waistband on so no skin shows under a top that stops short. A *dress* is a bodice (a top that ends at
@@ -566,8 +586,9 @@ Features (roughly in priority order):
 - **Saved characters** (Preview tab): save the whole character shown as a named character, pick one to see it,
   update it with changes, rename, delete; all undoable. The summary says whether what is shown is the character as
   saved.
-- **Wardrobe panel:** items list (worn toggles, category, draw order), roles and colourways, outfits (wear, save,
-  update), palette editing.
+- **Wardrobe panel:** items list (worn toggles, category, **layer**), roles and colourways, outfits (wear, save,
+  update), palette editing. The list names each item's layer first; the Preview tab lists clothes under a heading
+  for each layer, the outermost at the top, so the order read down the list is the order seen on the figure.
 - **Garment editing:** pick regions on the figure or from a list; set role + bulk per region; mirror flag; edge style.
 - **Special items:** choose a type, edit its parameters with live preview.
 - **Eyes:** an eye set is a name and its eye colours (white, pupil, lash line), chosen on the Face & Hair tab.
@@ -678,5 +699,8 @@ The two that still apply as written: the coordinate test from §2, and the wardr
 - Whether cloth panels stay rule-driven or get simple physics.
 - Re-voxelised animation look vs plain rotated parts.
 - Decals (buttons, emblems) — currently deferred.
+- **Layers, left out on purpose** (owner agreed, 2026-12): a centre-front strip in the region map, without which an
+  open jacket or a V-neck cannot show the layer underneath down the middle; and slots (at most one item per layer
+  and body part), which the editor does not enforce.
 - Exact animation set and how faces change during animation (blink timing, talking).
 - Authoring canvas size (32 recommended) and whether the 24-wide reference box matters for gameplay.

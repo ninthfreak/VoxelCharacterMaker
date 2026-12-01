@@ -187,7 +187,7 @@ static func _file(t: TestReport) -> void:
 	item.second_grip = {"position": [0.0, 0.0, -4.0], "rotation": [0.0, 0.0, 0.0]}
 	w.add_item(item)
 	var data := w.to_json()
-	t.check(int(data["version"]) == 4 and (data["held_items"] as Dictionary).has("short_sword")
+	t.check(int(data["version"]) == Wardrobe.VERSION and (data["held_items"] as Dictionary).has("short_sword")
 		and not (data["items"] as Dictionary).has("short_sword"),
 		"a held item is kept in its own section, not among the clothes or features")
 	var back := Wardrobe.from_json(JSON.parse_string(JsonIO.to_text(data)))

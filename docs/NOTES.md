@@ -1817,6 +1817,62 @@ gestures (8); the small things under 9. Both wait for the owner's own machine.
   them). A tab not showing catches up when brought forward. Picking a saved character on the Preview tab brings its
   body and head to the others too. Skin tone, hair and the rest stay each tab's own.
 
+## 4zp. Clothing layers (owner: "underclothes, clothes, possibly outerwear, and then maybe armor")
+
+The owner asked for a flag on clothes that says how they layer, with what is underneath obscured and not made
+invisible; then asked whether there was a better way to think about it than the first plan; then said to build the
+revised one.
+
+**What is built.**
+
+- **Five layers**, innermost first: Underclothes, Clothes, Outerwear, Armour, Over everything
+  (`GarmentItem.LAYERS`: under, clothes, outer, armour, over). The fifth was added to the owner's four because a belt
+  or a baldric must show over a breastplate and has nowhere else to go.
+- **Rule 6 now starts with the layer.** On each polygon the worn item in the highest layer shows. Within one layer
+  nothing changed: the larger bulk, then the higher draw order, then the one worn first. Everything not covered by
+  the higher item is still drawn, so a lower layer shows at collars, cuffs and wherever the higher one stops.
+- **The surface stands at the thickest thing worn there, whoever shows.** Before, the item that showed also gave the
+  thickness, which was the same thing because the thickest always showed. With layers a thin vest can show over a
+  thick jumper, and then it has to stand at the jumper's thickness or the jumper would have to vanish inside it.
+- **Underclothes are always skin-tight**: their bulk counts as 0 whatever the file says, and the editor greys the
+  bulk box out for them. Skin-tight Clothes (tights, gloves) still show over underclothes, being the higher layer:
+  this is the case the owner called out.
+- **Hair and facial hair are under every layer** (rank -1) but still give their bulk to the surface, so a hat over
+  thick hair sits on the hair.
+- **Hanging cloth** (skirts, capes) is laid in layer order, then draw order (`GarmentItem.stack_order`).
+- **Editor:** the Clothes tab's "Draws at" number is gone; a **Layer** menu is in its place, and the item list reads
+  "Layer: name - category". A new item starts in the layer its category suggests (belt, accessory: Over everything;
+  back: Outerwear; else Clothes), and changing the category moves the layer only if it was still that default. The
+  Preview tab lists clothes under a heading for each layer, the outermost first.
+- **File:** version 5; each garment has a `"layer"`. A file without it opens with everything in Clothes.
+
+**Checked.**
+
+- The rule is in both languages (`lowpoly/dress.py`, `LowpolyAssembler`). With it in, the expected file's 22 dressed
+  cases from before came out with every polygon the same (the only difference in them is the new `"layer"` on the
+  items listed), and the posed figures, faces and held items are unchanged: **no existing outfit looks different**,
+  and that is with the starter cloak in Outerwear and the suspenders Over everything. Three new cases are matched
+  polygon for polygon: every layer at once, worn in an order that is not the layers'; underclothes under a
+  skin-tight shirt; and a skirt as outerwear hanging over a skirt worn after it.
+- One slip while building: the expected file was first written from a wardrobe dump made before the file had layers
+  in it, so `lowpoly/check.py` (which rebuilds it and compares) failed on the items' missing `"layer"`. Regenerated.
+  Run `check.py` after `expected.py`, not just the Godot tests.
+- A sheet of one figure wearing one to five layers was made and looked at: undershirt; a thick jumper over it; a
+  thin vest over the jumper, at the jumper's thickness; a breastplate with the vest showing at the collar and the
+  jumper on the arms; a belt over the plate.
+
+**Draw order is still in the file** and comes from the category. It only settles a tie inside a layer now, and the
+editor does not offer it: one menu for "what goes over what" instead of a menu and a number that fight.
+
+**Left out, on purpose** (the owner agreed):
+
+- **No centre-front strip.** The region map splits the torso front from back and left from right, not the middle
+  from the sides. An open jacket or a V-neck showing the layer underneath down the middle cannot be made from
+  regions; it would need the map (and all eight bodies' polygons) cut again. The larger job of the three.
+- **No slots.** Nothing stops two tops in the same layer; the old rules decide between them, as they always did.
+- **A bun or a ponytail under a helmet** is not hidden: shapes of their own are not regions, so no layer covers
+  them.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

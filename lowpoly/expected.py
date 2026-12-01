@@ -10,6 +10,9 @@ Posed: every body standing, with the round head; and every test pose on two bodi
 masculine short (the short one has its own heights and its head set lower). Each case lists the body file's
 corners, then the head file's, as they stand in that pose: x across, y depth, z up, in the files' units.
 
+Layers: three more dressed cases wear plain test garments in each layer (underclothes, clothes, outerwear, armour, over
+everything), put on in an order that is not the layers', and a skirt as outerwear worn before a plain one.
+
 Dressed (phases 2 and 4: ordinary clothing, straps, skirts and capes): the starter outfits on the feminine average
 with a short crop (between them every kind of item the starter wardrobe has), the everyday outfit and the dress on
 the masculine short, the overalls on the masculine heavy, bald; and test items for the settings the starter ones do not
@@ -97,7 +100,18 @@ DRESSED = [("female_average", "round", outfit, [("short_crop", "black")])
            ("female_short", "boxy", [("bodice", "default"), ("test_beard_long", "default"), ("test_ponytail_high", "default")],
             [("short_crop", "black")]),
            ("male_slim", "heart", [("shirt", "default"), ("test_bun_nape", "default")], []),
-           ("female_heavy", "oval", [("tunic", "default"), ("test_hood_shaped", "default")], [("short_crop", "auburn")])]
+           ("female_heavy", "oval", [("tunic", "default"), ("test_hood_shaped", "default")], [("short_crop", "auburn")]),
+           # layers: worn in an order that is not the layers' (armour first, underclothes last), so that the order worn
+           # cannot be what decides. Underclothes given bulk 2 are skin-tight all the same; a skin-tight shirt shows
+           # over them; a skin-tight vest (outerwear) shows over a thick jumper at the jumper's thickness; a breastplate
+           # over all; a belt over everything, on the breastplate at its thickness. A skin-tight cap shows over hair
+           ("male_average", "round", [("test_plate", "default"), ("test_belt", "default"), ("test_vest", "default"),
+                                      ("test_jumper", "default"), ("test_cap", "default"), ("test_under", "default")],
+            [("short_crop", "black")]),
+           ("female_short", "oval", [("test_vest", "default"), ("test_under", "default"), ("shirt", "default"), ("trousers", "default")], []),
+           # hanging cloth is laid in the layers' order: the skirt worn first is outerwear here, and hangs over the
+           # wrap skirt worn after it (in one layer, the one worn later would hang over)
+           ("female_average", "round", [("test_skirt_outer", "default"), ("wrap_skirt", "default"), ("bodice", "default")], [])]
 CLOTH_POSES_ALL = ("female_average",)        # every test pose; the others: standing, sitting and mid stride
 CLOTH_POSES = ("rest", "sitting", "mid_stride")
 # Not a game pose: every part turned about all three axes, the pelvis too, so that cloth is laid over a figure turned
@@ -107,8 +121,25 @@ TWIST = {"pelvis": [4, 18, -5], "chest": [-12, 20, 6], "head": [5, -15, 4], "upp
          "shin_L": [-45, 0, 0], "thigh_R": [-20, -10, -8], "shin_R": [-25, 6, 0]}
 
 
+TORSO = ("collar", "upper_chest", "lower_chest", "belly", "waist")
+ARMS = ("shoulder", "upper_arm", "elbow", "forearm", "wrist")
+SPLIT = ("neck", "lower_head", "mid_head", "crown", "collar", "upper_chest", "lower_chest", "belly", "waist", "hips")
+
+
+def plain(layer, category, colour, bulk, bands):
+    """A garment of regions and nothing else: these bands, both sides, front and back, one colour, one bulk, in a layer."""
+    cov = {}
+    for band in bands:
+        for key in ([f"{band}.L.F", f"{band}.L.B"] if band in SPLIT else [f"{band}.L"]):
+            cov[key] = {"role": "cloth", "bulk": bulk}
+    order = {"hat": 80, "belt": 50, "top": 30}[category]
+    return dict(name=f"test: {layer} {category}, bulk {bulk}", category=category, draw_order=order, layer=layer, edge_style="soft",
+                mirror=True, roles=["cloth"], colourways={"default": {"cloth": colour}}, coverage=cov, specials=[])
+
+
 def test_items(wardrobe):
-    """Items for the settings the starter wardrobe does not use, made from its own skirt, cloak and suspenders."""
+    """Items for the settings the starter wardrobe does not use, made from its own skirt, cloak and suspenders; and
+    plain garments in each layer."""
     import copy
 
     def like(item_id, kind, **params):
@@ -143,6 +174,14 @@ def test_items(wardrobe):
         "test_bun_nape": own("bun", position="nape", size=1),
         "test_horns": own("horns", length=4, curve=3, spread=2, thickness=1),
         "test_pauldrons": own("pauldrons", size=3, drop=2),
+        # layers (GarmentItem.LAYERS): plain garments of regions, each in its own layer and colour
+        "test_under": plain("under", "top", "bone", 2, TORSO + ARMS + ("hips",)),
+        "test_jumper": plain("clothes", "top", "moss", 2, TORSO + ARMS),
+        "test_vest": plain("outer", "top", "denim", 0, TORSO),
+        "test_plate": plain("armour", "top", "slate", 1, ("upper_chest", "lower_chest", "belly", "waist", "shoulder")),
+        "test_belt": plain("over", "belt", "rust", 0, ("waist",)),
+        "test_cap": plain("clothes", "hat", "ochre", 0, ("crown", "mid_head")),
+        "test_skirt_outer": {**copy.deepcopy(wardrobe.items["skirt"]), "layer": "outer", "name": "test: a skirt as outerwear"},
     }
 
 

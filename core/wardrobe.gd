@@ -25,11 +25,13 @@ extends RefCounted
 ##   3  adds "characters" (saved characters).
 ##   4  adds "held_items" (weapons, shields, tools, potions: built from parts, held in a hand), and a saved character's
 ##      held items. Older files load with none.
+##   5  a clothing item has a "layer" (GarmentItem.LAYERS). In an older file every one is plain clothes, which is
+##      how they were worn then, so nothing made before looks different.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 4                  ## 4: held items (3: saved characters; 2: features and eye sets)
+const VERSION := 5                  ## 5: clothing layers (4: held items; 3: saved characters; 2: features, eye sets)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed
@@ -218,7 +220,7 @@ func _add_starter_clothes() -> void:
 	}
 
 	# A cloak: a hood and a cape, both anchored, plus a collar of regions.
-	var cloak := GarmentItem.create("cloak", "Hooded cloak", "back")
+	var cloak := GarmentItem.create("cloak", "Hooded cloak", "back")              # outerwear, as anything worn on the back
 	cloak.roles = ["cloth", "lining", "hem"]
 	cloak.colourways = {"default": {"cloth": "ink", "lining": "rust", "hem": "slate"}}
 	cloak.set_region("collar.L.F", "cloth", 1)
@@ -348,8 +350,8 @@ func item(item_id: String) -> GarmentItem:
 	return items.get(item_id, null) as GarmentItem
 
 
-## Ids of the items in one section -- clothing ("") or a feature slot -- by draw
-## order then name, so lists are stable and read the same way every time.
+## Ids of the items in one section -- clothing ("") or a feature slot -- by layer (clothing), draw
+## order, then name, so lists are stable and read the same way every time.
 func item_ids_by_draw_order(p_slot: String = GarmentItem.CLOTHES) -> Array[String]:
 	var ids: Array[String] = []
 	for k in items.keys():
@@ -358,8 +360,8 @@ func item_ids_by_draw_order(p_slot: String = GarmentItem.CLOTHES) -> Array[Strin
 	ids.sort_custom(func(a: String, b: String) -> bool:
 		var ia: GarmentItem = items[a]
 		var ib: GarmentItem = items[b]
-		if ia.draw_order != ib.draw_order:
-			return ia.draw_order < ib.draw_order
+		if ia.stack_order() != ib.stack_order():           # layer, then the kind's own order
+			return ia.stack_order() < ib.stack_order()
 		return ia.name.naturalnocasecmp_to(ib.name) < 0)
 	return ids
 

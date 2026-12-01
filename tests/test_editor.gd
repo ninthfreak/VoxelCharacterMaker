@@ -236,6 +236,46 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 		"picked %s" % (String(rig.figure.polygons[hit]["region"]) if hit >= 0 else "nothing"))
 	rig.apply_pose(Poses.REST)
 
+	# The layer: a menu on the item, in place of the draw-order number.
+	var items := _panel(cl, ItemListPanel) as ItemListPanel
+	var garment := _panel(cl, GarmentPanel) as GarmentPanel
+	cl.clothes.select("tunic")
+	t.check(items._layer.get_parent().visible and Workspace.option_value(items._layer) == "clothes"
+		and items._layer.item_count == 5 and items._layer.get_item_text(0) == "Underclothes"
+		and items._layer.get_item_text(4) == "Over everything" and garment._bulk.editable,
+		"a clothing item has a Layer menu: underclothes, clothes, outerwear, armour, over everything")
+	var before_steps: int = ed.history._entries.size()
+	items._layer.select(0)
+	items._layer.item_selected.emit(0)
+	t.check(ed.wardrobe.item("tunic").layer == "under" and ed.history._entries.size() == before_steps + 1
+		and not garment._bulk.editable and garment._summary.text.contains("underclothes"),
+		"choosing Underclothes: one undo step, and its thickness can no longer be set (underclothes are skin-tight)",
+		garment._summary.text)
+	items.refresh()
+	t.check(items._list.get_item_text(items._ids.find("tunic")).begins_with("Underclothes:")
+		and items._ids.find("tunic") == 0, "the list names each item's layer and is in the layers' order")
+	ed.undo()
+	t.check(ed.wardrobe.item("tunic").layer == "clothes", "undo puts it back")
+	cl.clothes.select("tunic")
+	items._category.select(GarmentItem.CATEGORIES.find("belt"))
+	items._category.item_selected.emit(GarmentItem.CATEGORIES.find("belt"))
+	t.check(ed.wardrobe.item("tunic").layer == "over", "made a belt, an item still in its kind's usual layer goes to the belt's (over everything)")
+	ed.wardrobe.item("tunic").layer = "armour"
+	items._category.select(GarmentItem.CATEGORIES.find("top"))
+	items._category.item_selected.emit(GarmentItem.CATEGORIES.find("top"))
+	t.check(ed.wardrobe.item("tunic").layer == "armour", "but a layer chosen by hand is kept when the kind changes")
+	ed.undo()
+	ed.undo()
+	ed.show_tab("Preview")
+	var titles: Array[String] = []
+	for child in ed.preview._clothes_rows.get_children():
+		if child is Label:
+			titles.append((child as Label).text)
+	t.check(", ".join(titles) == "Over everything, Outerwear, Clothes",
+		"the Preview tab lists clothes by layer, the outermost first: the suspenders (over everything), the cloak "
+		+ "(outerwear), then the clothes", ", ".join(titles))
+	ed.show_tab("Clothes")
+
 	# Deleting the selected item clears the selection rather than dangling.
 	cl.clothes.select("boots")
 	ed.wardrobe.remove_item("boots")
@@ -526,7 +566,7 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(it != null and it.is_held() and it.parts.size() == 1 and ed.history._entries.size() == steps + 1
 		and list._ids == [it.id], "New makes a held item with one part (a box), as one undo step")
 	t.check(tab.view.item_stage.polygon_count() == 6 and list._category.get_parent().visible
-		and not list._draw_order.get_parent().visible, "the view shows its box; it has a category but no draw order")
+		and not list._layer.get_parent().visible, "the view shows its box; it has a category but no layer (it is not worn)")
 
 	var drawing := _panel(tab, DrawingPanel) as DrawingPanel
 	var way: Dictionary = it.colourways["default"]

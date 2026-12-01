@@ -24,11 +24,12 @@ against the Python corner by corner.
 | One skin that bends at its joints; the test poses | done (`runtime/lowpoly_rig.gd`) |
 | Coordinate system and the mapping into Godot | done, locked by a test |
 | Region map (part family + band + side + front/back, 32 a side) | done |
-| Garments made of regions: roles, bulk, hems, layering, mirror | done |
+| Garments made of regions: roles, bulk, hems, mirror | done |
+| Clothing layers: underclothes, clothes, outerwear, armour, over everything; the highest shows | done |
 | Faces: eye sets, colours, ten lid states, lids, brows, a mouth, six skin tones | done |
 | Facial hair: four parts and one length | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
-| One-file wardrobe (v4: saved characters, held items) with exact round-trip | done; older files and the old facial hair styles still open |
+| One-file wardrobe (v5: saved characters, held items, layers) with exact round-trip | done; older files and the old facial hair styles still open |
 | Held items: built from simple parts, held in a hand, kept by saved characters | done (`core/held_item_shape.gd`) |
 | Editor: four tabs (Face & Hair, Clothes, Items, Preview), flat or smooth shading, picking regions on the figure | done |
 | Hood (raised or lowered) | done |
@@ -56,6 +57,9 @@ The editor is the project's main scene. It has four tabs:
 - **Clothes** -- every clothing item with all its settings, including any
   special shapes. Cycle through the eight bodies to check an item on each.
   Click the figure to pick a region. Colours and outfits are here too.
+  Each item has a **Layer**: Underclothes, Clothes, Outerwear, Armour or Over
+  everything. Where two worn things cover the same part of the body, the one
+  in the higher layer is the one seen.
 - **Items** -- held items (weapons, shields, tools, potions), built from simple
   parts: boxes, wedges, cylinders, cones, spheres, and shapes drawn on a grid
   (an outline given thickness, or half a side view spun round). Put together by

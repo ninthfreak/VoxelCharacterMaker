@@ -53,6 +53,16 @@ const SLOT_DRAW_ORDER := {
 const FEATURE_SLOTS: Array[String] = ["hair", "facial_hair", "face_accessory"]
 
 const CLOTHES := ""
+
+## The layers clothing is worn in, innermost first (owner, 2026-12): underclothes, clothes, outerwear, armour, and
+## what goes over everything (belts, sashes, bandoliers). A layer says how far out an item sits, not what it is: where
+## several worn items cover the same region, the highest layer shows; lower layers show wherever it does not cover.
+## Underclothes are always skin-tight (their bulk counts as 0). Hair and facial hair are under all clothing.
+const LAYERS: Array[String] = ["under", "clothes", "outer", "armour", "over"]
+const LAYER_UNDER := "under"
+const DEFAULT_LAYER := "clothes"
+## Where a feature (hair, facial hair, a face accessory) stands among the layers: under them all.
+const FEATURE_RANK := -1
 ## Held items (weapons, shields, tools, potions): built from parts, held in a hand (HeldItemShape). Not worn, not
 ## dressed: kept in the wardrobe file under "held_items".
 const HELD := "held"
@@ -72,6 +82,9 @@ var name: String = ""
 var slot: String = CLOTHES
 var category: String = "other"
 var draw_order: int = 45
+## Clothing only: which layer it is worn in (LAYERS). Where several worn items cover the same part of the body, the
+## one in the highest layer shows.
+var layer: String = DEFAULT_LAYER
 var edge_style: int = EdgeStyle.SOFT
 var mirror: bool = true
 
@@ -102,6 +115,7 @@ static func create(p_id: String, p_name: String, p_category: String = "other") -
 	item.name = p_name
 	item.category = p_category
 	item.draw_order = default_draw_order(p_category)
+	item.layer = default_layer(p_category)
 	item.colourways = {DEFAULT_COLOURWAY: {DEFAULT_ROLE: "ink"}}
 	return item
 
@@ -133,6 +147,39 @@ static func default_draw_order(p_category: String) -> int:
 	if SLOT_DRAW_ORDER.has(p_category):
 		return int(SLOT_DRAW_ORDER[p_category])
 	return int(CATEGORY_DRAW_ORDER.get(p_category, 45))
+
+
+static func layer_label(p_layer: String) -> String:
+	match p_layer:
+		"under": return "Underclothes"
+		"clothes": return "Clothes"
+		"outer": return "Outerwear"
+		"armour": return "Armour"
+		"over": return "Over everything"
+	return p_layer.capitalize()
+
+
+## The layer a new item of a kind starts in: belts and accessories go over everything, what is worn on the back is
+## outerwear, the rest are clothes.
+static func default_layer(p_category: String) -> String:
+	match p_category:
+		"belt", "accessory": return "over"
+		"back": return "outer"
+	return DEFAULT_LAYER
+
+
+## Where it stands among everything worn: its layer's number (0 underclothes ... 4 over everything), or
+## FEATURE_RANK for hair and the like.
+func layer_rank() -> int:
+	if slot != CLOTHES:
+		return FEATURE_RANK
+	return maxi(0, LAYERS.find(layer))
+
+
+## One number to put worn things in order by: layer first, then the kind's own order within it (belt over top over
+## bottom). Hanging cloth is laid in this order, each over the one before.
+func stack_order() -> int:
+	return layer_rank() * 1000 + draw_order
 
 
 static func slot_label(p_slot: String) -> String:
@@ -395,6 +442,8 @@ func to_json() -> Dictionary:
 		"roles": _to_plain_array(roles),
 		"colourways": {},
 	}
+	if slot == CLOTHES:
+		out["layer"] = layer
 	for colourway in colourways.keys():
 		var set_for: Dictionary = colourways[colourway]
 		var copy := {}
@@ -445,6 +494,10 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 	item.name = String(data.get("name", p_id))
 	item.category = String(data.get("category", p_slot if p_slot != CLOTHES else "other"))
 	item.draw_order = int(data.get("draw_order", default_draw_order(item.category)))
+	# a file from before layers (version 4 and older): everything is plain clothes, as it was worn then
+	item.layer = String(data.get("layer", DEFAULT_LAYER))
+	if not (item.layer in LAYERS):
+		item.layer = DEFAULT_LAYER
 	item.edge_style = edge_style_from_name(String(data.get("edge_style", "soft")))
 	item.mirror = bool(data.get("mirror", true))
 

@@ -31,6 +31,7 @@ static func run(t: TestReport) -> void:
 	var wardrobe := Wardrobe.create_default()
 	_dressed_against_python(t, library, wardrobe)
 	_dressing_rules(t, library, wardrobe)
+	_layer_rules(t, library, wardrobe)
 	_cloth_in_the_rig(t, library, wardrobe)
 
 	t.group("low-poly: the hood, and the shapes of their own")
@@ -624,6 +625,119 @@ static func _one_shape(w: Wardrobe, id: String, type: String, settings: Dictiona
 		it.set_special_param(at, String(key), settings[key])
 	w.add_item(it)
 	return id
+
+
+## A garment of regions and nothing else, in a layer: these bands (both sides, front and back), one colour, one bulk.
+static func _plain(w: Wardrobe, id: String, layer: String, category: String, colour: String, bulk: int, bands: Array) -> void:
+	var it := GarmentItem.create(id, id, category)
+	it.layer = layer
+	it.colourways = {"default": {"cloth": colour}}
+	for band in bands:
+		if String(band) in ["collar", "upper_chest", "lower_chest", "belly", "waist", "hips", "crown", "mid_head"]:
+			it.set_region("%s.L.F" % band, "cloth", bulk)
+			it.set_region("%s.L.B" % band, "cloth", bulk)
+		else:
+			it.set_region("%s.L" % band, "cloth", bulk)
+	w.add_item(it)
+
+
+## Which item shows on a band of a figure ("" for bare skin): the one that made its polygons, if they all agree.
+static func _shows(f: LowpolyFigure, band: String) -> String:
+	var who := {}
+	for p in f.polygons:
+		if not bool(p["hidden"]) and RegionMap.key_band(String(p["region"])) == band and String(p["piece"]) != "face":
+			who[String(p["by"])] = true
+	return String(who.keys()[0]) if who.size() == 1 else "several: %s" % ", ".join(who.keys())
+
+
+## Clothing layers (GarmentItem.LAYERS): the highest layer shows, whatever the thickness and the order worn; the
+## surface stands at the thickest thing worn there; underclothes are skin-tight; hair is under all clothing.
+static func _layer_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+	t.group("low-poly: clothing layers")
+	var w := Wardrobe.from_json(wardrobe.to_json())
+	var torso := ["collar", "upper_chest", "lower_chest", "belly", "waist"]
+	var arms := ["shoulder", "upper_arm", "elbow", "forearm", "wrist"]
+	_plain(w, "under", "under", "top", "bone", 2, torso + arms + ["hips"])
+	_plain(w, "under_tight", "under", "top", "bone", 0, torso + arms + ["hips"])
+	_plain(w, "shirt_tight", "clothes", "top", "teal", 0, torso + arms)
+	_plain(w, "jumper", "clothes", "top", "moss", 2, torso + arms)
+	_plain(w, "vest", "outer", "top", "denim", 0, torso)
+	_plain(w, "plate", "armour", "top", "slate", 1, ["upper_chest", "lower_chest", "belly", "waist", "shoulder"])
+	_plain(w, "belt", "over", "belt", "rust", 0, ["waist"])
+	_plain(w, "cap", "clothes", "hat", "ochre", 0, ["crown", "mid_head"])
+	var body := "male_average"
+
+	var bare := _figure_with(library, w, body, "round", [])
+	var u := _figure_with(library, w, body, "round", ["under"])
+	var u0 := _figure_with(library, w, body, "round", ["under_tight"])
+	t.check(u.points64 == u0.points64 and u.points64 == bare.points64 and _shows(u, "belly") == "under",
+		"underclothes are skin-tight whatever bulk they were given: given 2, they lie on the body as given 0")
+	var us := _figure_with(library, w, body, "round", ["shirt_tight", "under"])
+	t.check(_shows(us, "belly") == "shirt_tight" and _shows(us, "forearm") == "shirt_tight" and _shows(us, "hips") == "under"
+		and us.points64 == bare.points64,
+		"a skin-tight shirt shows over skin-tight underclothes (worn before them or after), and the underclothes show "
+		+ "below it, on the hips it does not cover", "belly %s, hips %s" % [_shows(us, "belly"), _shows(us, "hips")])
+
+	var j := _figure_with(library, w, body, "round", ["jumper"])
+	var jv := _figure_with(library, w, body, "round", ["vest", "jumper"])
+	t.check(_shows(jv, "belly") == "vest" and _shows(jv, "forearm") == "jumper" and jv.points64 == j.points64,
+		"a skin-tight vest (outerwear) over a thick jumper: the vest shows on the chest, standing as far out as the "
+		+ "jumper does (the figure's shape is the jumper's own), and the jumper's sleeves show",
+		"belly %s, forearm %s" % [_shows(jv, "belly"), _shows(jv, "forearm")])
+	var vj := _figure_with(library, w, body, "round", ["jumper", "vest"])
+	var same := vj.points64 == jv.points64 and vj.polygons.size() == jv.polygons.size()
+	for i in mini(vj.polygons.size(), jv.polygons.size()):
+		same = same and vj.polygons[i]["colour"] == jv.polygons[i]["colour"]
+	t.check(same, "the order they are put on in makes no difference")
+
+	var all := _figure_with(library, w, body, "round", ["plate", "belt", "vest", "jumper", "cap", "under"], [["short_crop", "black"]])
+	t.check(_shows(all, "upper_chest") == "plate" and _shows(all, "waist") == "belt" and _shows(all, "collar") == "vest"
+		and _shows(all, "forearm") == "jumper" and _shows(all, "hips") == "under" and _shows(all, "shoulder") == "plate",
+		"all five layers at once: armour on the chest and shoulders, the belt over it at the waist, the vest at the "
+		+ "collar the armour leaves, the jumper's sleeves, the underclothes on the hips",
+		"chest %s, waist %s, collar %s, forearm %s, hips %s" % [_shows(all, "upper_chest"), _shows(all, "waist"),
+			_shows(all, "collar"), _shows(all, "forearm"), _shows(all, "hips")])
+	t.check(_shows(all, "crown") == "cap", "a skin-tight cap shows over the hair under it (hair is under all clothing)",
+		_shows(all, "crown"))
+	var hair := _figure_with(library, w, body, "round", [], [["short_crop", "black"]])
+	var capped := _figure_with(library, w, body, "round", ["cap"], [["short_crop", "black"]])
+	t.check(capped.points64 == hair.points64, "and stands as far out as the hair does")
+
+	# in one layer nothing has changed: the thicker shows, then the kind's own order
+	var one := _figure_with(library, w, body, "round", ["shirt_tight", "jumper"])
+	_plain(w, "sash", "clothes", "belt", "rust", 2, ["waist"])
+	var tie := _figure_with(library, w, body, "round", ["jumper", "sash"])
+	t.check(_shows(one, "belly") == "jumper" and _shows(tie, "waist") == "sash" and _shows(tie, "belly") == "jumper",
+		"within one layer, as before: the thicker item shows; of two as thick, the belt over the top")
+
+	# hanging cloth is laid in the layers' order
+	var skirt := GarmentItem.from_json("skirt_outer", w.item("skirt").to_json())
+	skirt.layer = "outer"
+	w.add_item(skirt)
+	var hung := _figure_with(library, w, "female_average", "round", ["skirt_outer", "wrap_skirt"])
+	var plain_order := _figure_with(library, w, "female_average", "round", ["skirt", "wrap_skirt"])
+	t.check(hung.cloths.size() == 2 and (hung.cloths[1] as LowpolyCloth).name == "skirt_outer"
+		and (plain_order.cloths[1] as LowpolyCloth).name == "wrap_skirt",
+		"a skirt that is outerwear hangs over a plain skirt though it was put on first (two plain ones: the later over)")
+
+	# the item and the file
+	t.check(GarmentItem.create("a", "A", "belt").layer == "over" and GarmentItem.create("b", "B", "back").layer == "outer"
+		and GarmentItem.create("c", "C", "top").layer == "clothes" and w.item("cloak").layer == "outer"
+		and w.item("tunic").layer == "clothes",
+		"a new belt or accessory starts over everything, something for the back as outerwear, the rest as clothes")
+	var back := Wardrobe.from_json(JSON.parse_string(JsonIO.to_text(w.to_json())))
+	t.check(back.item("plate").layer == "armour" and back.item("under").layer == "under"
+		and not (back.to_json()["features"]["hair"]["short_crop"] as Dictionary).has("layer"),
+		"the layer is kept in the wardrobe file, for clothing (hair has none)")
+	var old: Dictionary = w.item("plate").to_json()
+	old.erase("layer")
+	var odd := old.duplicate(true)
+	odd["layer"] = "nonsense"
+	t.check(GarmentItem.from_json("old", old).layer == "clothes" and GarmentItem.from_json("odd", odd).layer == "clothes",
+		"an item from a file before layers, or with a layer that does not exist, is plain clothes")
+	var ids := w.clothing_ids()
+	t.check(ids.find("under") < ids.find("tunic") and ids.find("tunic") < ids.find("cloak") and ids.find("cloak") < ids.find("plate")
+		and ids.find("plate") < ids.find("belt"), "clothing is listed by layer, the innermost first")
 
 
 static func _figure_with(library: LowpolyLibrary, w: Wardrobe, body: String, head: String, worn: Array, features: Array = []) -> LowpolyFigure:

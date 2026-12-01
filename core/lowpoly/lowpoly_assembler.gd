@@ -14,8 +14,11 @@ extends RefCounted
 ##   2  growth is sideways, so a covered band next to a bare one makes a level hem step
 ##   3  surfaces that face up or down also grow up or down; nothing goes below the floor
 ##   4  arms, feet and head are separate pieces, so their bulk may overlap the torso's
-##   6  where worn items claim the same region, the larger bulk wins, then the higher draw order (then whichever
-##      is worn first)
+##   6  where worn items claim the same region, the one in the highest LAYER shows (GarmentItem.LAYERS:
+##      underclothes, clothes, outerwear, armour, over everything; hair and facial hair are under them all). Within
+##      one layer the larger bulk shows, then the higher draw order (then whichever is worn first). Whoever shows,
+##      the surface stands at the largest bulk worn there: a thin coat over a thick jumper bulges, and nothing under
+##      it pokes through. Underclothes are always skin-tight: their bulk counts as 0
 ##   8  nothing on a leg or foot grows toward the other leg
 ##
 ## Ears stay skin: nothing made of regions covers them. Where a lifted polygon meets a neighbour with less bulk, a
@@ -129,7 +132,8 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 	return [f, whiskers]
 
 
-## Every worn item and feature, in the order worn: {cov: region -> {role, bulk}, order, colours: role -> Color, id}.
+## Every worn item and feature, in the order worn: {cov: region -> {role, bulk}, order, rank (its layer's number, -1
+## for a feature), colours: role -> Color, id}.
 ## Facial hair is added to `whiskers` as well: {parts, length, claim: [bulk, draw order, colour, item]}; straps,
 ## skirts and capes to `shapes`: [hangs, draw order, number, item, kind, settings, colours].
 static func _layers(req: CharacterRequest, warnings: Array[String], whiskers: Array, shapes: Array) -> Array:
@@ -183,8 +187,14 @@ static func _layers(req: CharacterRequest, warnings: Array[String], whiskers: Ar
 			cov = LowpolyShapes.coverage(type, params)      # the shape's regions, then the item's own over them
 			for key in own.keys():
 				cov[key] = own[key]
-			shapes.append([LowpolyShapes.HANGS.has(type), it.draw_order, shapes.size(), it.id, type, params, colours])
-		out.append({"cov": cov, "order": it.draw_order, "colours": colours, "id": it.id})
+			# laid in the order of the layers, then the kind's own order: a cloak (outerwear) hangs over a skirt
+			shapes.append([LowpolyShapes.HANGS.has(type), it.stack_order(), shapes.size(), it.id, type, params, colours])
+		if it.layer_rank() == GarmentItem.LAYERS.find(GarmentItem.LAYER_UNDER):
+			var tight := {}                               # underclothes are skin-tight, whatever bulk they were given
+			for key in cov.keys():
+				tight[key] = {"role": (cov[key] as Dictionary)["role"], "bulk": 0}
+			cov = tight
+		out.append({"cov": cov, "order": it.draw_order, "rank": it.layer_rank(), "colours": colours, "id": it.id})
 	return out
 
 
@@ -257,27 +267,31 @@ static func _grow_facial_hair(f: LowpolyFigure, head: LowpolyLibrary.Head, raise
 static func _dress(base: LowpolyFigure, layers: Array) -> Array:
 	var polys := base.polygons
 
-	# rule 6: which worn item wins each polygon, then what claims the head's own polygons (facial hair). Ears stay
-	# skin.
-	var win: Array = []                 ## per polygon: [] or [bulk, draw order, colour, item]
+	# rule 6: which worn item shows on each polygon (the highest layer; within a layer the larger bulk, then the
+	# higher draw order), counting what claims the head's own polygons (facial hair: under every layer, as hair is),
+	# and how far out the surface stands there: the largest bulk of anything worn on it. Ears stay skin.
+	var win: Array = []                 ## per polygon: [] or [the surface's bulk, draw order, colour, item]
 	for p in polys:
-		var best: Array = []
+		var best: Array = []            ## [layer rank, its own bulk, draw order, colour, item]
+		var most := 0.0
 		if not bool(p["hidden"]) and String(p["at"]) != "ear":
 			for layer in layers:
 				var cov: Dictionary = layer["cov"]
 				if not cov.has(p["region"]):
 					continue
 				var e: Dictionary = cov[p["region"]]
-				var bulk := float(int(e["bulk"]))
-				var order := int(layer["order"])
-				if best.is_empty() or bulk > float(best[0]) or (bulk == float(best[0]) and order > int(best[1])):
-					best = [bulk, order, (layer["colours"] as Dictionary).get(String(e["role"]), Color.MAGENTA), layer["id"]]
+				var mine := [int(layer["rank"]), float(int(e["bulk"])), int(layer["order"]),
+					(layer["colours"] as Dictionary).get(String(e["role"]), Color.MAGENTA), layer["id"]]
+				most = maxf(most, float(mine[1]))
+				if best.is_empty() or _over(mine, best):
+					best = mine
 			for c in p.get("claims", []):
 				var claim: Array = c
-				if best.is_empty() or float(claim[0]) > float(best[0]) \
-						or (float(claim[0]) == float(best[0]) and int(claim[1]) > int(best[1])):
-					best = claim
-		win.append(best)
+				var mine2 := [GarmentItem.FEATURE_RANK, float(claim[0]), int(claim[1]), claim[2], claim[3]]
+				most = maxf(most, float(mine2[1]))
+				if best.is_empty() or _over(mine2, best):
+					best = mine2
+		win.append([] if best.is_empty() else [most, best[2], best[3], best[4]])
 
 	# Each corner's normal (the sum of its visible polygons' area-weighted normals), the most bulk worn on it, and
 	# who is across each edge.
@@ -374,6 +388,16 @@ static func _dress(base: LowpolyFigure, layers: Array) -> Array:
 	return [f, surface]
 
 
+## Whether one claim on a polygon ([layer rank, bulk, draw order, ...]) shows over another: a higher layer, then
+## within a layer more bulk, then a higher draw order. Equal in all three, the one worn first stays.
+static func _over(a: Array, b: Array) -> bool:
+	if int(a[0]) != int(b[0]):
+		return int(a[0]) > int(b[0])
+	if float(a[1]) != float(b[1]):
+		return float(a[1]) > float(b[1])
+	return int(a[2]) > int(b[2])
+
+
 static func _edge(a: int, b: int) -> Vector2i:
 	return Vector2i(mini(a, b), maxi(a, b))
 
@@ -412,8 +436,9 @@ static func _moved(p: Dictionary, v: PackedFloat64Array, normal: PackedFloat64Ar
 # ------------------------------------------------------------------------------------------- the shapes ---
 
 ## Special shapes, measured from the dressed figure: those that lie on it first (a raised hood last of them, so that
-## it stands clear of a ponytail or a bun; a lowered one lies on the back under them), then hanging cloth in draw
-## order, each hanging over everything before it (laid standing, so the next one hangs over it).
+## it stands clear of a ponytail or a bun; a lowered one lies on the back under them), then hanging cloth by layer
+## and then draw order (GarmentItem.stack_order), each hanging over everything before it (laid standing, so the
+## next one hangs over it).
 static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: LowpolyLibrary.Head, surface: Dictionary,
 		shapes: Array, bare_count: int) -> void:
 	var fit := LowpolyShapes.Fit.new()

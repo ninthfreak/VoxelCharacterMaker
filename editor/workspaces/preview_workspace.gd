@@ -142,8 +142,9 @@ func _build() -> void:
 		worn = editor.wardrobe.outfit(value)
 		refresh()
 		rebuild())
-	note(side, "Choosing an outfit wears it; the list below can then be changed "
-		+ "item by item without touching the saved outfit.")
+	note(side, "Choosing an outfit wears it; the list below can then be changed item by item without touching the "
+		+ "saved outfit. Clothes are listed by layer, the outermost first: where two cover the same part of the body, "
+		+ "the one in the higher layer shows.")
 	_clothes_rows = VBoxContainer.new()
 	side.add_child(_clothes_rows)
 
@@ -336,13 +337,23 @@ func _fill_ways(option: OptionButton, item_id: String, current: String) -> Strin
 
 
 ## One row per clothing item: worn or not, and in which colourway. "worn" is
-## said by the checkbox's tick and its label, not by colour.
+## said by the checkbox's tick and its label, not by colour. Grouped by layer, the outermost first, as they lie on
+## the character: what is higher in the list shows over what is lower.
 func _rebuild_clothes_rows() -> void:
 	for child in _clothes_rows.get_children():
 		_clothes_rows.remove_child(child)
 		child.queue_free()
-	for id in editor.wardrobe.clothing_ids():
+	var ids := editor.wardrobe.clothing_ids()
+	ids.reverse()                                        # the outermost layer first
+	var layer := ""
+	for id in ids:
 		var it := editor.wardrobe.item(id)
+		if it.layer != layer:
+			layer = it.layer
+			var title := Label.new()
+			title.text = GarmentItem.layer_label(layer)
+			title.add_theme_color_override("font_color", Color8(160, 168, 184))
+			_clothes_rows.add_child(title)
 		var line := HBoxContainer.new()
 		var check := CheckBox.new()
 		check.text = it.name

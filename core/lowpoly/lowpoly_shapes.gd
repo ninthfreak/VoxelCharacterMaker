@@ -19,7 +19,7 @@ extends RefCounted
 ## Full precision throughout (Vec64), as for the face and the cloth.
 
 const BUILT: Array[String] = ["skirt", "cape", "straps", "hood", "long_beard", "ponytail", "bun", "horns", "pauldrons"]
-const HANGS: Array[String] = ["skirt", "cape"]       ## placed after everything else worn, in draw order among themselves
+const HANGS: Array[String] = ["skirt", "cape"]       ## placed after everything else worn; by layer, then draw order, among themselves
 
 const SKIRT_LENGTH := {"to_knee": "knee", "to_shin": "shin", "to_ankle": "ankle"}     ## the band whose floor the hem reaches
 const CAPE_LENGTH := {"to_waist": "waist", "to_knee": "knee", "to_ankle": "ankle"}
