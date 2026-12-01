@@ -27,7 +27,6 @@ const CENTRE_TIPS: Array[String] = ["Put the chosen part on the item's middle, a
 	"Put the chosen part on the item's middle, front to back (y 0)",
 	"Put the chosen part at the item's own height 0 (z 0), where the grip starts"]
 
-var pose: String = Poses.REST
 var show_mode: String = SHOW_ITEM
 ## The part being edited: its number in the item's parts (-1 for none). It has the handles in the view.
 var part: int = 0
@@ -36,10 +35,6 @@ var also: Array = []
 var held: ItemSelection = null
 
 var _show_pick: OptionButton = null
-var _body_pick: OptionButton = null
-var _pose_pick: OptionButton = null
-var _figure_box: VBoxContainer = null
-var _tabs: TabContainer = null
 var _list: ItemListPanel = null
 var _parts: PartsPanel = null
 var _grip: GripPanel = null
@@ -71,41 +66,28 @@ func _build() -> void:
 	stage.delete_requested.connect(delete_chosen)
 	_build_toolbar()
 
-	heading(side, "Held items")
-	note(side, "Weapons, shields, tools, potions: built from simple parts, by hand in the view. The numbers below "
-		+ "follow, for fine work.")
-	_show_pick = picker(side, "Show", [SHOW_ITEM, SHOW_RIGHT, SHOW_LEFT],
+	_show_pick = picker(top, "Show", [SHOW_ITEM, SHOW_RIGHT, SHOW_LEFT],
 		["The item alone (edit it here)", "In the right hand", "In the left hand"], func(value: String) -> void:
 			show_mode = value
-			_figure_box.visible = show_mode != SHOW_ITEM
 			camera_refit()
 			rebuild())
-	_figure_box = VBoxContainer.new()
-	_figure_box.add_theme_constant_override("separation", 8)
-	side.add_child(_figure_box)
-	_body_pick = cycler(_figure_box, "Body", editor.library.body_ids(), body_labels(),
-		func(value: String) -> void:
-			body_id = value
-			rebuild())
-	_pose_pick = picker(_figure_box, "Pose", Poses.names(), pose_labels(),
-		func(value: String) -> void:
-			pose = value
-			view.set_pose(value))
-	figure_controls(_figure_box, "In a hand the character wears the everyday outfit. The item is always flat-shaded.")
-	_figure_box.visible = false
+	_show_pick.tooltip_text = "In a hand, the character wears the everyday outfit; the bar above the view chooses " \
+		+ "its body and pose."
 
-	_tabs = TabContainer.new()
-	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side.add_child(_tabs)
-	var item_box := _tab("Item")
 	_list = ItemListPanel.new()
-	add_panel(_list, held, item_box)
-	_parts = add_panel(PartsPanel.new(), held, item_box) as PartsPanel
-	_drawing = add_panel(DrawingPanel.new(), held, _tab("Drawing")) as DrawingPanel
-	_grip = add_panel(GripPanel.new(), held, _tab("Grip")) as GripPanel
-	add_panel(ColourPanel.new(), held, _tab("Colours"))
-	_tabs.tab_changed.connect(func(_index: int) -> void: rebuild())      # the Grip sub-tab: the view edits the grip
+	_list.rows = 5
+	add_panel(_list, held, page_head("Item"))
+	add_panel(ItemDetailsPanel.new(), held, page("Item"))
+	_parts = add_panel(PartsPanel.new(), held, page("Item")) as PartsPanel
+	_drawing = add_panel(DrawingPanel.new(), held, page("Drawing")) as DrawingPanel
+	_grip = add_panel(GripPanel.new(), held, page("Grip")) as GripPanel
+	add_panel(ColourPanel.new(), held, page("Colours"))
 	start_fresh()
+
+
+## Another page: on the Grip page the view edits the grip.
+func _on_section() -> void:
+	rebuild()
 
 
 ## Above the view: a button for each kind of part, one to centre the chosen part on each axis, and what the mouse
@@ -151,24 +133,9 @@ func start_fresh() -> void:
 	part = 0
 
 
-func _tab(name: String) -> VBoxContainer:
-	var box := VBoxContainer.new()
-	box.name = name
-	box.add_theme_constant_override("separation", 8)
-	_tabs.add_child(box)
-	return box
-
-
-func show_section(name: String) -> void:
-	for i in _tabs.get_tab_count():
-		if _tabs.get_tab_title(i) == name:
-			_tabs.current_tab = i
-
-
 ## Whether the view edits the grip (the Grip sub-tab is showing) rather than the parts.
 func stage_mode() -> int:
-	return ItemStage.Mode.GRIP if _tabs != null and _tabs.get_tab_title(_tabs.current_tab) == "Grip" \
-		else ItemStage.Mode.PARTS
+	return ItemStage.Mode.GRIP if section() == "Grip" else ItemStage.Mode.PARTS
 
 
 ## Choose a part to edit, and any others chosen with it (and show them chosen).
@@ -413,8 +380,5 @@ func refresh() -> void:
 	elif part < 0 or part >= it.parts.size():
 		part = 0 if not it.parts.is_empty() else -1
 	also = chosen().slice(1)
-	refresh_figure_controls()
-	body_id = refill_bodies(_body_pick, body_id)
-	select_value(_pose_pick, pose)
+	refresh_bar()
 	select_value(_show_pick, show_mode)
-	_figure_box.visible = show_mode != SHOW_ITEM

@@ -147,30 +147,67 @@ func triple(parent: Container, text: String, prefixes: Array, lo: float, hi: flo
 	return boxes
 
 
-func make_list(parent: Container, height: int, multi: bool = false) -> ItemList:
+## A list. `height` 0: as tall as its rows, with no scroll bar of its own, so that the wheel over it scrolls the page
+## it is on (a list that scrolls inside a page that scrolls holds the wheel until it reaches its end). A list with a
+## height scrolls by itself: only for one that stands outside the scrolling part of a page.
+func make_list(parent: Container, height: int = 0, multi: bool = false) -> ItemList:
 	var list := ItemList.new()
-	list.custom_minimum_size = Vector2(0, height)
+	if height > 0:
+		list.custom_minimum_size = Vector2(0, height)
+	else:
+		list.auto_height = true
 	list.select_mode = ItemList.SELECT_MULTI if multi else ItemList.SELECT_SINGLE
 	list.allow_reselect = true
 	parent.add_child(list)
 	return list
 
 
-## Fill an OptionButton and select `current`, without firing item_selected.
+## A small square of a colour, to stand beside its name (never in place of it: the owner is red/green colour
+## blind, and the name is what tells two colours apart for certain).
+static var _swatches := {}
+
+
+static func swatch(colour: Color) -> Texture2D:
+	var key := colour.to_html(false)
+	if not _swatches.has(key):
+		var image := Image.create(18, 18, false, Image.FORMAT_RGBA8)
+		image.fill(Color8(20, 22, 28))
+		image.fill_rect(Rect2i(1, 1, 16, 16), Color(colour.r, colour.g, colour.b, 1.0))
+		_swatches[key] = ImageTexture.create_from_image(image)
+	return _swatches[key]
+
+
+## Fill an OptionButton and select `current`, without firing item_selected. `icons`: a picture for each entry (a
+## colour's swatch), or null for none.
 func fill_options(option: OptionButton, values: Array, current: String,
-		labels: Array = []) -> void:
+		labels: Array = [], icons: Array = []) -> void:
 	begin_guard()
 	option.clear()
 	for i in values.size():
 		var value := String(values[i])
 		var text := String(labels[i]) if i < labels.size() else value
-		option.add_item(text, i)
+		if i < icons.size() and icons[i] != null:
+			option.add_icon_item(icons[i] as Texture2D, text, i)
+		else:
+			option.add_item(text, i)
 		option.set_item_metadata(i, value)
 		if value == current:
 			option.select(i)
 	if option.selected < 0 and option.item_count > 0:
 		option.select(0)
 	end_guard()
+
+
+## The palette's colours for a colour menu: [names, labels, icons]. A name and its swatch; no code.
+func palette_entries() -> Array:
+	var names: Array = []
+	var icons: Array = []
+	var w := wardrobe()
+	if w != null:
+		for key in w.palette_names():
+			names.append(key)
+			icons.append(swatch(w.colour(key)))
+	return [names, names.duplicate(), icons]
 
 
 ## A colour menu's entry for a colour a role names that the palette does not have (the figure shows it magenta).

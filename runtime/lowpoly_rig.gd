@@ -76,6 +76,14 @@ var _pose: Dictionary = {}
 var _bone: Dictionary = {}          ## part or cloth bone -> bone index
 var _laid: Array = []
 var _laid_stale := true
+## The figure's corners as posed, in Godot space: worked out when first asked for, and again after the figure or the
+## pose changes (the pointer asks at every move while a garment is being painted on).
+var _posed := PackedVector3Array()
+var _highlight: MeshInstance3D = null
+## The regions lit up (highlight), and how many polygons that is.
+var highlighted: Array = []
+var highlight_polygons := 0
+const HIGHLIGHT_LIFT := 0.004            ## how far the highlight stands off the surface, in metres
 
 
 func _init() -> void:
@@ -171,6 +179,10 @@ func _clear() -> void:
 	skeleton = null
 	mesh_instance = null
 	cloth_instance = null
+	_highlight = null
+	highlighted = []
+	highlight_polygons = 0
+	_posed = PackedVector3Array()
 	_laid = []
 	_laid_stale = true
 	_bone.clear()
@@ -187,6 +199,9 @@ func apply_pose(pose_name: String) -> void:
 func apply_pose_values(pose: Dictionary) -> void:
 	_pose = pose.duplicate()
 	_laid_stale = true
+	_posed = PackedVector3Array()
+	if not highlighted.is_empty():
+		highlight([])                                # it was drawn where the figure stood
 	if skeleton == null:
 		return
 	for part in LowpolyLibrary.PARTS:
@@ -307,10 +322,7 @@ func posed_points(pose: Dictionary = _pose) -> PackedVector3Array:
 func pick(origin: Vector3, direction: Vector3) -> int:
 	if figure == null:
 		return -1
-	var posed := posed_points()
-	var at := PackedVector3Array()
-	for v in posed:
-		at.push_back(FigureAxes.point_to_godot(v))
+	var at := posed_godot()
 	var best := INF
 	var hit := -1
 	for i in figure.polygons.size():
@@ -333,6 +345,76 @@ func pick(origin: Vector3, direction: Vector3) -> int:
 			if t > 0.0 and t < best:
 				return -1
 	return hit
+
+
+## Every corner of the figure in its pose, in Godot space (kept until the figure or the pose changes).
+func posed_godot() -> PackedVector3Array:
+	if _posed.is_empty() and figure != null:
+		for v in posed_points():
+			_posed.push_back(FigureAxes.point_to_godot(v))
+	return _posed
+
+
+## Light up these regions of the figure, in its pose: a see-through wash over their polygons and a line round them.
+## An empty list puts the light out. For showing what a click would cover (the pointer over a region).
+func highlight(regions: Array, colour: Color = Palette.UI_YELLOW) -> void:
+	highlighted = regions.duplicate()
+	highlight_polygons = 0
+	if _highlight != null:
+		_highlight.mesh = null
+	if regions.is_empty() or figure == null:
+		return
+	var at := posed_godot()
+	var fill := PackedVector3Array()
+	var edges := {}                      ## "a b" (low corner first) -> [times seen, from, to]
+	for p in figure.polygons:
+		if bool(p["hidden"]) or not regions.has(String(p["region"])) or String(p["piece"]) == LowpolyAssembler.FACE_PIECE:
+			continue
+		highlight_polygons += 1
+		var corners: PackedInt32Array = p["corners"]
+		var n := Vector3.ZERO
+		for i in corners.size():
+			n += at[corners[i]].cross(at[corners[(i + 1) % corners.size()]])
+		var lift := n.normalized() * HIGHLIGHT_LIFT
+		for i in range(1, corners.size() - 1):
+			fill.append_array(PackedVector3Array([at[corners[0]] + lift, at[corners[i + 1]] + lift, at[corners[i]] + lift]))
+		for i in corners.size():
+			var a := corners[i]
+			var b := corners[(i + 1) % corners.size()]
+			var key := "%d %d" % [mini(a, b), maxi(a, b)]
+			if edges.has(key):
+				edges[key][0] += 1
+			else:
+				edges[key] = [1, at[a] + lift * 1.5, at[b] + lift * 1.5]
+	var lines := PackedVector3Array()
+	for e in edges.values():
+		if int(e[0]) == 1:                               # an edge of the region, not one inside it
+			lines.push_back(e[1])
+			lines.push_back(e[2])
+	if fill.is_empty():
+		return
+	if _highlight == null:
+		_highlight = MeshInstance3D.new()
+		_highlight.name = "Highlight"
+		add_child(_highlight)
+	var mesh := ArrayMesh.new()
+	for surface in [[Mesh.PRIMITIVE_TRIANGLES, fill, Color(colour.r, colour.g, colour.b, 0.38)],
+			[Mesh.PRIMITIVE_LINES, lines, colour]]:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = surface[1]
+		if (surface[1] as PackedVector3Array).is_empty():
+			continue
+		mesh.add_surface_from_arrays(surface[0], arrays)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = surface[2]
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.render_priority = 5
+		if (surface[2] as Color).a < 1.0:
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mesh.surface_set_material(mesh.get_surface_count() - 1, m)
+	_highlight.mesh = mesh
 
 
 ## How far along the ray it meets the triangle (either face), or -1 (Moller and Trumbore).

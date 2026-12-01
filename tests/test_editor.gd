@@ -34,8 +34,8 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	var titles: Array[String] = []
 	for ws in ed.workspaces:
 		titles.append((ws as Workspace).title())
-	t.check_equal(titles, ["Face & Hair", "Clothes", "Items", "Preview"] as Array[String],
-		"the tabs are Face & Hair, Clothes, Items, Preview")
+	t.check_equal(titles, ["Face & Hair", "Clothes", "Items", "Character"] as Array[String],
+		"the tabs are Face & Hair, Clothes, Items, Character")
 	t.check(not ed.get_tree().auto_accept_quit, "closing the window is routed through the editor, not accepted outright")
 	for ws2 in ed.workspaces:
 		var w: Workspace = ws2
@@ -47,8 +47,10 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 		t.check(f != null and f.visible_polygons() > 0, "%s shows a figure" % w.title())
 	t.check_equal(ed.library.body_ids().size(), 8, "eight bodies to choose from, a short one for each sex")
 
+	_layout(t, ed)
 	_face_hair(t, ed)
 	_clothes(t, ed)
+	_paint(t, ed)
 	_shape_colours(t, ed)
 	_panels_together(t, ed)
 	_preview(t, ed)
@@ -65,6 +67,8 @@ static func _fresh(ed: CharacterEditor) -> void:
 	ed.cancel_pending()
 	ed.body_id = "male_average"                          # one body and head for every tab: back to the first
 	ed.head_shape = "round"
+	ed.pose = Poses.REST
+	ed.shading = "flat"
 	ed._replace_wardrobe(Wardrobe.create_default(), "Test start")
 
 
@@ -144,6 +148,40 @@ static func _face_hair(t: TestReport, ed: CharacterEditor) -> void:
 		% [without, with_moustache])
 	beard.set_special_param(0, "moustache", true)
 
+	# The Facial hair page is the beard's four parts and its length, and nothing else.
+	fh.show_section("Facial hair")
+	var switches: Array[String] = []
+	var menus := 0
+	for c in fh._facial_shape._params.find_children("*", "CheckBox", true, false):
+		switches.append((c as CheckBox).text)
+	for c in fh._facial_shape._params.find_children("*", "OptionButton", true, false):
+		menus += 1
+	var extra := fh.page("Facial hair").find_children("*", "ItemList", true, false).size() \
+		+ fh.page("Facial hair").find_children("*", "ColorPickerButton", true, false).size()
+	t.check(switches.size() == 4 and switches[0] == "Moustache" and menus == 1 and extra == 0
+		and _panel(fh.page("Facial hair"), RegionsPanel) == null and _panel(fh.page("Facial hair"), ColourPanel) == null,
+		"the Facial hair page shows a beard's four switches and its length, and nothing that does not apply to one "
+		+ "(no body regions, no shapes to add, no palette)", "%s, %d menus, %d other" % [switches, menus, extra])
+	var steps_fh: int = ed.history._entries.size()
+	for c in fh._facial_shape._params.find_children("*", "CheckBox", true, false):
+		if (c as CheckBox).text == "Moustache":
+			(c as CheckBox).button_pressed = false
+	t.check(beard.special_params(0)["moustache"] == false and ed.history._entries.size() == steps_fh + 1,
+		"unticking Moustache there takes it off, as one undo step")
+	ed.undo()
+	beard = ed.wardrobe.item("full_beard")
+	(_panel(fh.page_head("Facial hair"), ItemListPanel) as ItemListPanel)._on_new()
+	var fresh_beard := fh.facial_hair.item()
+	t.check(fresh_beard != null and fresh_beard.special_types() == (["facial_hair"] as Array[String])
+		and fresh_beard.roles.has("stubble"), "a new facial hair has the four parts and the length to set, as the starter ones do")
+	ed.undo()
+	fh.facial_hair.select("full_beard")
+	t.check(not fh.view.painting, "the figure is not painted on from the Facial hair page")
+	fh.show_section("Hair")
+	t.check(fh.view.painting and fh._painted() == fh._hair_regions, "on the Hair page it is: where the hair covers the head")
+	fh.show_section("Eyes")
+	t.check(not fh.view.painting, "and not from the Eyes page")
+
 	# An eye colour is a wardrobe edit, and undoable.
 	var eyes := ed.wardrobe.eye_set(fh.eye_set_id)
 	var way := eyes.first_colourway()
@@ -177,7 +215,7 @@ static func _face_hair(t: TestReport, ed: CharacterEditor) -> void:
 	ed.clothes._head_pick.select(2)
 	ed.clothes._head_pick.item_selected.emit(2)
 	var head := Workspace.option_value(ed.clothes._head_pick)
-	ed.show_tab("Preview")
+	ed.show_tab("Character")
 	t.check(ed.preview.head_shape == head and ed.preview.view.lowpoly_rig.figure.head_shape == head
 		and ed.preview.view.lowpoly_rig.figure.body_id == "female_short" and Workspace.option_value(ed.preview._head_pick) == head,
 		"a head chosen on the Clothes tab is the head on the Preview tab too, with the same body")
@@ -237,42 +275,63 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 	rig.apply_pose(Poses.REST)
 
 	# The layer: a menu on the item, in place of the draw-order number.
-	var items := _panel(cl, ItemListPanel) as ItemListPanel
-	var garment := _panel(cl, GarmentPanel) as GarmentPanel
+	var items := cl._list
+	var details := cl._details
+	var regions := cl._regions
 	cl.clothes.select("tunic")
-	t.check(items._layer.get_parent().visible and Workspace.option_value(items._layer) == "clothes"
-		and items._layer.item_count == 5 and items._layer.get_item_text(0) == "Underclothes"
-		and items._layer.get_item_text(4) == "Over everything" and garment._bulk.editable,
+	t.check(details._layer.get_parent().visible and Workspace.option_value(details._layer) == "clothes"
+		and details._layer.item_count == 5 and details._layer.get_item_text(0) == "Underclothes"
+		and details._layer.get_item_text(4) == "Over everything" and regions._bulk.editable,
 		"a clothing item has a Layer menu: underclothes, clothes, outerwear, armour, over everything")
+	regions._bulk.value = 2
 	var before_steps: int = ed.history._entries.size()
-	items._layer.select(0)
-	items._layer.item_selected.emit(0)
+	details._layer.select(0)
+	details._layer.item_selected.emit(0)
 	t.check(ed.wardrobe.item("tunic").layer == "under" and ed.history._entries.size() == before_steps + 1
-		and not garment._bulk.editable and garment._summary.text.contains("underclothes"),
+		and not regions._bulk.editable and int(regions.brush()["bulk"]) == 0 and regions._summary.text.contains("skin-tight"),
 		"choosing Underclothes: one undo step, and its thickness can no longer be set (underclothes are skin-tight)",
-		garment._summary.text)
+		regions._summary.text)
 	items.refresh()
-	t.check(items._list.get_item_text(items._ids.find("tunic")).begins_with("Underclothes:")
-		and items._ids.find("tunic") == 0, "the list names each item's layer and is in the layers' order")
+	t.check(items._ids[-1] == "tunic" and items._ids[-2] == ItemListPanel.HEADING
+		and items._list.get_item_text(items._ids.size() - 2) == "Underclothes"
+		and items._list.get_item_text(0) == "Over everything" and not items._list.is_item_selectable(0)
+		and items._list.get_item_text(items._ids.size() - 1).contains("Tunic")
+		and not items._list.get_item_text(items._ids.size() - 1).contains(":"),
+		"the list is under its layers' names, the outermost first (as on the Character tab), each row an item's name")
 	ed.undo()
-	t.check(ed.wardrobe.item("tunic").layer == "clothes", "undo puts it back")
+	regions.refresh()
+	t.check(ed.wardrobe.item("tunic").layer == "clothes" and regions._bulk.editable and int(regions._bulk.value) == 2,
+		"undo puts it back, and the thickness chosen before is the one offered again")
+	regions._bulk.value = 1
+	var by_name: Array[String] = []
+	var in_clothes := false
+	items.refresh()
+	for i in items._ids.size():
+		if items._ids[i] == ItemListPanel.HEADING:
+			in_clothes = items._list.get_item_text(i) == "Clothes"
+		elif in_clothes and ed.wardrobe.item(items._ids[i]).category == "top":
+			by_name.append(ed.wardrobe.item(items._ids[i]).name)
+	var sorted_names := by_name.duplicate()
+	sorted_names.sort()
+	t.check(by_name.size() >= 4 and by_name == sorted_names, "in a layer, items of a kind are in order of their names",
+		str(by_name))
 	cl.clothes.select("tunic")
-	items._category.select(GarmentItem.CATEGORIES.find("belt"))
-	items._category.item_selected.emit(GarmentItem.CATEGORIES.find("belt"))
+	details._category.select(GarmentItem.CATEGORIES.find("belt"))
+	details._category.item_selected.emit(GarmentItem.CATEGORIES.find("belt"))
 	t.check(ed.wardrobe.item("tunic").layer == "over", "made a belt, an item still in its kind's usual layer goes to the belt's (over everything)")
 	ed.wardrobe.item("tunic").layer = "armour"
-	items._category.select(GarmentItem.CATEGORIES.find("top"))
-	items._category.item_selected.emit(GarmentItem.CATEGORIES.find("top"))
+	details._category.select(GarmentItem.CATEGORIES.find("top"))
+	details._category.item_selected.emit(GarmentItem.CATEGORIES.find("top"))
 	t.check(ed.wardrobe.item("tunic").layer == "armour", "but a layer chosen by hand is kept when the kind changes")
 	ed.undo()
 	ed.undo()
-	ed.show_tab("Preview")
+	ed.show_tab("Character")
 	var titles: Array[String] = []
 	for child in ed.preview._clothes_rows.get_children():
 		if child is Label:
 			titles.append((child as Label).text)
 	t.check(", ".join(titles) == "Over everything, Outerwear, Clothes",
-		"the Preview tab lists clothes by layer, the outermost first: the suspenders (over everything), the cloak "
+		"the Character tab lists clothes by layer, the outermost first: the suspenders (over everything), the cloak "
 		+ "(outerwear), then the clothes", ", ".join(titles))
 	ed.show_tab("Clothes")
 
@@ -403,19 +462,22 @@ static func _panels_together(t: TestReport, ed: CharacterEditor) -> void:
 	ed.show_tab("Clothes")
 	var cl := ed.clothes
 	var colours := _panel(cl, ColourPanel) as ColourPanel
-	var garment := cl._garment
+	var garment := cl._regions
 	cl.clothes.select("tunic")
 	colours._role_name.text = "buckle"
 	colours._on_add_role()
 	var offered: Array = []
 	for i in garment._role.item_count:
 		offered.append(garment._role.get_item_metadata(i))
-	t.check(offered.has("buckle"), "a role added in the Colours panel is offered by the item's role picker at once",
+	t.check(offered.has("buckle"), "a role added on the Colours page is offered by the Regions page's Colour role menu at once",
 		str(offered))
 	garment._role.select(offered.find("trim"))
+	garment._bulk.value = 2
 	colours._role_name.text = "strap"
 	colours._on_add_role()
-	t.check_equal(garment.option_value(garment._role), "trim", "and the picker keeps the role chosen in it")
+	t.check(garment.option_value(garment._role) == "trim" and int(garment._bulk.value) == 2,
+		"and what was chosen to paint with (the colour role, the thickness) is kept")
+	garment._bulk.value = 1
 
 	cl.clothes.select("tunic")
 	cl.clothes.set_colourway("rust")
@@ -428,22 +490,10 @@ static func _panels_together(t: TestReport, ed: CharacterEditor) -> void:
 	var steps: int = ed.history._entries.size()
 	colours._role_name.text = "trim"
 	colours._on_add_role()
-	garment._regions.deselect_all()
-	garment._regions.select(garment._region_keys.find("upper_arm.L"))
-	ed.wardrobe.item("tunic").clear_region("upper_arm.L")
-	garment._on_clear()
-	t.check_equal(ed.history._entries.size(), steps, "adding a role the item has, or clearing uncovered regions, makes no undo step")
-
-	# A region picked on the figure stays selected through an edit made in another panel.
-	garment._regions.deselect_all()
-	garment._regions.select(garment._region_keys.find("belly.L.F"))
-	colours._role_name.text = "patch"
-	colours._on_add_role()
-	t.check_equal(garment._selected_keys(), ["belly.L.F"] as Array[String], "the selected regions survive the refresh")
-	t.check(garment.select_region("belly.R.F").begins_with("Picked"), "a pick of a region the item covers says Picked")
+	t.check_equal(ed.history._entries.size(), steps, "adding a role the item already has makes no undo step")
 	cl.clothes.select("")
-	t.check(garment.select_region("belly.R.F").contains("select an item first"),
-		"a pick with no item selected says to select one, not Picked")
+	t.check(garment.paint("belly.R.F") == "" and ed.history._entries.size() == steps and ed.status_hint().contains("Choose an item"),
+		"a click on the figure with no item chosen paints nothing, and says to choose one", ed.status_hint())
 	cl.clothes.select("tunic")
 
 	# The camera: letting go of Shift before the button still ends the drag.
@@ -475,9 +525,9 @@ static func _same_request(a: CharacterRequest, b: CharacterRequest) -> bool:
 
 ## The Preview tab's saved characters: save, load, update, rename, delete, undo.
 static func _characters(t: TestReport, ed: CharacterEditor) -> void:
-	t.group("editor: Preview -- saved characters")
+	t.group("editor: Character -- saved characters")
 	_fresh(ed)
-	ed.show_tab("Preview")
+	ed.show_tab("Character")
 	var pv := ed.preview
 	var panel := _panel(pv, CharacterPanel) as CharacterPanel
 	t.check(panel != null and panel._ids.size() == 4, "the Characters list shows the four starter characters")
@@ -555,6 +605,7 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	ed.show_tab("Items")
 	var tab := ed.items
 	var list := _panel(tab, ItemListPanel) as ItemListPanel
+	var details := _panel(tab, ItemDetailsPanel) as ItemDetailsPanel
 	var parts := _panel(tab, PartsPanel) as PartsPanel
 	var grip := _panel(tab, GripPanel) as GripPanel
 	t.check(list._ids.is_empty() and tab.view.showing_item and ed._status.text.contains("No held item"),
@@ -565,8 +616,9 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	var it := tab.held.item()
 	t.check(it != null and it.is_held() and it.parts.size() == 1 and ed.history._entries.size() == steps + 1
 		and list._ids == [it.id], "New makes a held item with one part (a box), as one undo step")
-	t.check(tab.view.item_stage.polygon_count() == 6 and list._category.get_parent().visible
-		and not list._layer.get_parent().visible, "the view shows its box; it has a category but no layer (it is not worn)")
+	t.check(tab.view.item_stage.polygon_count() == 6 and details._category.get_parent().visible
+		and not details._layer.get_parent().visible and not tab.view.figure_bar.visible,
+		"the view shows its box; it has a category but no layer (it is not worn); no body or pose to choose for an item alone")
 
 	var drawing := _panel(tab, DrawingPanel) as DrawingPanel
 	var way: Dictionary = it.colourways["default"]
@@ -613,8 +665,8 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	var in_hand := 0
 	for p in f.polygons:
 		in_hand += 1 if String(p["piece"]) == HeldItemShape.PIECE else 0
-	t.check(not tab.view.showing_item and in_hand == HeldItemShape.polygons(it, {}).size() and tab._figure_box.visible,
-		"Show: in the right hand -- a character holds it, and its body and pose can be chosen")
+	t.check(not tab.view.showing_item and in_hand == HeldItemShape.polygons(it, {}).size() and tab.view.figure_bar.visible,
+		"Show: in the right hand -- a character holds it, and its body and pose can be chosen (the bar above the view)")
 	tab._show_pick.select(0)
 	tab._show_pick.item_selected.emit(0)
 	t.check(tab.view.showing_item, "and back to the item alone")
@@ -626,8 +678,8 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 		"adding a drawn part goes to the Drawing sub-tab, its grid at the top of the panel, ready to draw on")
 	tab.show_section("Item")
 
-	t.group("editor: Preview -- held items")
-	ed.show_tab("Preview")
+	t.group("editor: Character -- held items")
+	ed.show_tab("Character")
 	var pv := ed.preview
 	t.check(pv._right_pick.item_count == 2 and pv._left_pick.item_count == 2,
 		"the Right hand and Left hand menus offer nothing or the item")
@@ -968,9 +1020,9 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 
 ## The Preview tab plays an animation; a pose stops it.
 static func _animation(t: TestReport, ed: CharacterEditor) -> void:
-	t.group("editor: Preview -- animation")
+	t.group("editor: Character -- animation")
 	_fresh(ed)
-	ed.show_tab("Preview")
+	ed.show_tab("Character")
 	var pv := ed.preview
 	pv._play(Animations.WALK)
 	t.check(pv._animator != null and pv._animator.playing and pv.status_extra().contains("Walk (playing)"),
@@ -987,9 +1039,9 @@ static func _animation(t: TestReport, ed: CharacterEditor) -> void:
 # ----------------------------------------------------------------- preview --
 
 static func _preview(t: TestReport, ed: CharacterEditor) -> void:
-	t.group("editor: Preview -- any combination, as a whole character")
+	t.group("editor: Character -- any combination, as a whole character")
 	_fresh(ed)
-	ed.show_tab("Preview")
+	ed.show_tab("Character")
 	var pv := ed.preview
 	pv._choose("body_id", "male_short")
 	pv._choose("head_shape", "strong")
@@ -998,6 +1050,17 @@ static func _preview(t: TestReport, ed: CharacterEditor) -> void:
 	pv._choose("accessory_id", "long_beard")
 	pv._choose("lids", "angry")
 	pv._choose("skin_tone", "deep")
+	pv.worn = ed.wardrobe.outfit("travelling")
+	pv.refresh()
+	pv.rebuild()
+	t.check(Workspace.option_value(pv._outfit_pick) == "travelling" and pv.outfit_worn() == "travelling",
+		"the Outfit menu says which outfit is on (it went back to \"choose an outfit\" as soon as one was chosen)")
+	for line in pv._clothes_rows.get_children():
+		if line is HBoxContainer and (line.get_child(0) as CheckBox).text.begins_with("Hooded cloak"):
+			(line.get_child(0) as CheckBox).button_pressed = false
+	t.check(Workspace.option_value(pv._outfit_pick) == "" and pv._outfit_pick.get_item_text(pv._outfit_pick.selected).contains("own mix"),
+		"with one item taken off it is no saved outfit any more, and the menu says so",
+		pv._outfit_pick.get_item_text(pv._outfit_pick.selected))
 	pv.worn = ed.wardrobe.outfit("travelling")
 	pv.refresh()
 	pv.rebuild()
@@ -1135,3 +1198,250 @@ static func _hint(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.status_hint().begins_with("Saved"), "the Saved message shows", ed.status_hint())
 	ed.clothes.rebuild()
 	t.check(ed.status_hint().begins_with("Saved"), "and is still there after a rebuild")
+
+
+# ------------------------------------------------------- how the pages are laid out --
+
+## What the owner's usability check asked for (docs/NOTES.md 4zq, 4zr): no list that holds the wheel, the figure's
+## settings in one bar shared by the tabs, each tab's pages, messages where they are seen, keys in the menus,
+## colours shown as colours.
+static func _layout(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: every page starts with its job")
+	_fresh(ed)
+	var trapped: Array[String] = []
+	var long_notes: Array[String] = []
+	for ws in ed.workspaces:
+		var w: Workspace = ws
+		for node in w.find_children("*", "ItemList", true, false):
+			var inside := false
+			var up: Node = node.get_parent()
+			while up != null and up != w:
+				inside = inside or up is ScrollContainer
+				up = up.get_parent()
+			if inside and not (node as ItemList).auto_height:
+				trapped.append(w.title())
+		if w == ed.items:
+			continue                                     # its notes were gone through with the owner already (4zn)
+		for node in w.column.find_children("*", "Label", true, false):
+			var label := node as Label
+			if label.has_theme_color_override("font_color") and label.autowrap_mode != TextServer.AUTOWRAP_OFF \
+					and label.text.split(" ", false).size() > 20:
+				long_notes.append("%s: %s" % [w.title(), label.text.left(40)])
+	t.check(trapped.is_empty(), "no list scrolls by itself inside a page that scrolls (it held the mouse wheel until it "
+		+ "reached its end): a list stands above the scrolling part, or shows all its rows", ", ".join(trapped))
+	t.check(long_notes.is_empty(), "a note on a page is a line, not a paragraph (20 words at most)", " / ".join(long_notes))
+
+	var pages := func(w: Workspace) -> String:
+		var names: Array[String] = []
+		for i in w._tabs.get_tab_count():
+			names.append(w._tabs.get_tab_title(i))
+		return ", ".join(names)
+	t.check(pages.call(ed.clothes) == "Item, Regions, Shapes, Colours, Outfits"
+		and pages.call(ed.face_hair) == "Eyes, Hair, Facial hair, Face accessory"
+		and pages.call(ed.preview) == "Saved, Face & hair, Clothes, Held"
+		and pages.call(ed.items) == "Item, Drawing, Grip, Colours",
+		"the pages of each tab", "%s / %s / %s" % [pages.call(ed.clothes), pages.call(ed.face_hair), pages.call(ed.preview)])
+	t.check(ed.clothes._list.get_parent() == ed.clothes.top and not ed.clothes._list._list.auto_height,
+		"the Clothes tab's list of items stays in sight above its pages")
+
+	var bars_ok := true
+	var in_pages := 0
+	var ticks := 0
+	for ws in ed.workspaces:
+		var w: Workspace = ws
+		var words: Array = []
+		for label in w.view.figure_bar.find_children("*", "Label", true, false):
+			words.append((label as Label).text)
+		bars_ok = bars_ok and words.slice(0, 4) == ["Body", "Head", "Pose", "Shading"]
+		for label in w.column.find_children("*", "Label", true, false):
+			in_pages += 1 if (label as Label).text in ["Body", "Head", "Pose", "Shading"] else 0
+		ticks += w.view._buttons.find_children("*", "CheckBox", true, false).size()
+	t.check(bars_ok and in_pages == 0, "Body, Head, Pose and Shading are in one bar above the view, on every tab, and "
+		+ "not at the top of every page")
+	t.check(ticks == 0, "there is no \"Click figure to pick regions\" box to tick: a click picks, a drag turns the view")
+
+	ed.show_tab("Clothes")
+	var sit := Poses.names().find(Poses.SITTING)
+	ed.clothes._pose_pick.select(sit)
+	ed.clothes._pose_pick.item_selected.emit(sit)
+	ed.clothes._shading_pick.select(1)
+	ed.clothes._shading_pick.item_selected.emit(1)
+	ed.show_tab("Character")
+	var pv := ed.preview
+	t.check(pv.view.lowpoly_rig.current_pose() == Poses.get_pose(Poses.SITTING) and not pv.view.lowpoly_rig.flat_shading
+		and Workspace.option_value(pv._pose_pick) == Poses.SITTING and Workspace.option_value(pv._shading_pick) == "smooth",
+		"a pose and a shading chosen on one tab are the pose and shading on the others, as the body is")
+	pv._pose_pick.select(Poses.names().find(Poses.REST))
+	pv._pose_pick.item_selected.emit(Poses.names().find(Poses.REST))
+	pv._shading_pick.select(0)
+	pv._shading_pick.item_selected.emit(0)
+
+	ed.set_status_hint("Look here")
+	t.check(ed._toast.visible and ed._toast.text == "Look here" and ed.status_hint() == "Look here",
+		"a message is shown by the pointer as well as in the status line")
+	t.check((ed._status.size_flags_horizontal & Control.SIZE_EXPAND) != 0 and (ed._hint.size_flags_horizontal & Control.SIZE_EXPAND) == 0
+		and not ed._hint.clip_text, "the status line has the bar's room: the message beside it takes only what its words need")
+	ed.set_status_hint("")
+	var file := ed._menu_file.get_popup()
+	var edit := ed._menu_edit.get_popup()
+	t.check(file.get_item_accelerator(file.get_item_index(CharacterEditor.FileMenu.SAVE)) != 0
+		and file.get_item_accelerator(file.get_item_index(CharacterEditor.FileMenu.OPEN)) != 0
+		and edit.get_item_accelerator(0) != 0, "the File and Edit menus show their keys")
+
+	ed.show_tab("Clothes")
+	ed.clothes.clothes.select("tunic")
+	var colours := _panel(ed.clothes, ColourPanel) as ColourPanel
+	colours.refresh()
+	var menu: OptionButton = null
+	for node in colours._assignments.find_children("*", "OptionButton", true, false):
+		menu = node
+	t.check(colours._palette.item_count > 10 and colours._palette.get_item_icon(0) != null
+		and not colours._palette.get_item_text(0).contains("#") and menu != null
+		and menu.get_item_icon(menu.item_count - 1) != null and not menu.get_item_text(menu.item_count - 1).contains("#"),
+		"a colour is shown as a square of it beside its name, in the palette and in the menus (they had names and "
+		+ "codes, and no colour)")
+	ed.clothes.clothes.select("")
+	colours.refresh()
+	t.check(not colours._item_box.visible, "with no item chosen, the Colours page shows the palette and no empty lists")
+
+
+# --------------------------------------------------------- painting on the figure --
+
+## Where a region of the figure is in a view: the middle of its corners, on the screen.
+static func _spot(view: PreviewView, region: String) -> Vector2:
+	var rig := view.lowpoly_rig
+	var at := rig.posed_godot()
+	var sum := Vector3.ZERO
+	var n := 0
+	for p in rig.figure.polygons:
+		if String(p["region"]) == region and not bool(p["hidden"]):
+			for k in (p["corners"] as PackedInt32Array):
+				sum += at[k]
+				n += 1
+	return view.camera.unproject_position(rig.global_transform * (sum / float(n))) if n > 0 else Vector2(-99, -99)
+
+
+static func _view_button(view: PreviewView, at: Vector2, pressed: bool) -> void:
+	var ev := InputEventMouseButton.new()
+	ev.button_index = MOUSE_BUTTON_LEFT
+	ev.pressed = pressed
+	ev.position = at
+	view._on_container_input(ev)
+
+
+static func _view_move(view: PreviewView, at: Vector2, from: Vector2, held: bool = false) -> void:
+	var ev := InputEventMouseMotion.new()
+	ev.position = at
+	ev.relative = at - from
+	ev.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
+	view._on_container_input(ev)
+
+
+static func _view_click(view: PreviewView, at: Vector2) -> void:
+	_view_button(view, at, true)
+	_view_button(view, at, false)
+
+
+## A garment's regions are painted on the figure with the mouse (the view sees real mouse events here).
+static func _paint(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: a garment is painted on the figure")
+	_fresh(ed)
+	ed.show_tab("Clothes")
+	var cl := ed.clothes
+	var view := cl.view
+	var regions := cl._regions
+	var rig := view.lowpoly_rig
+	cl.hair_id = ""
+	cl.show_mode = ClothesWorkspace.SHOW_ITEM
+	cl._list._on_new()
+	var it := cl.clothes.item()
+	cl.show_section("Item")
+	view.camera.set_view("front")
+	view.camera.moved_by_user = false
+	view.fit_view()
+	var spot := _spot(view, "upper_chest.L.F")
+	var other := _spot(view, "upper_chest.R.F")
+	t.check(view.region_at(spot) == "upper_chest.L.F" and view.region_at(other) == "upper_chest.R.F",
+		"(the two spots used are on the upper chest, front, one each side)", "%s, %s" % [view.region_at(spot), view.region_at(other)])
+	var steps: int = ed.history._entries.size()
+	_view_move(view, spot, spot)
+	_view_click(view, spot)
+	t.check(not view.painting and it.coverage.is_empty() and rig.highlighted.is_empty() and ed.history._entries.size() == steps,
+		"on the Item page a click on the figure does nothing")
+
+	cl.show_section("Regions")
+	_view_move(view, spot, spot)
+	t.check(view.painting and rig.highlighted == ["upper_chest.L.F", "upper_chest.R.F"] and rig.highlight_polygons >= 2
+		and view._readout.visible and view._readout.text.contains("upper chest - front") and view._readout.text.contains("bare"),
+		"on the Regions page the part under the pointer is lit up (both sides, while they are alike) and named, before "
+		+ "it is clicked", "%s / %s" % [rig.highlighted, view._readout.text])
+	var yaw := view.camera.yaw
+	_view_click(view, spot)
+	t.check(it.coverage.has("upper_chest.L.F") and String(it.coverage["upper_chest.L.F"]["role"]) == "cloth"
+		and int(it.coverage["upper_chest.L.F"]["bulk"]) == 1 and ed.history._entries.size() == steps + 1
+		and view.camera.yaw == yaw,
+		"a click covers it with the colour role and thickness chosen: one undo step, and the view has not turned")
+	t.check(_owners(cl).has(it.id) and view._readout.text.contains("Click: bare it") and not rig.highlighted.is_empty()
+		and rig.highlight_polygons >= 2,
+		"the figure shows it at once; the part is still lit, and the words by the pointer now offer to bare it",
+		"%s / owners %s / lit %s, %d polygons" % [view._readout.text, _owners(cl).keys(), rig.highlighted, rig.highlight_polygons])
+
+	_view_move(view, other, spot)
+	_view_click(view, other)
+	t.check(it.coverage.is_empty() and ed.history._entries.size() == steps + 2,
+		"a click on the same part again bares it (from either side, while both sides are alike)")
+
+	_view_button(view, spot, true)
+	_view_move(view, spot + Vector2(60, 0), spot, true)
+	_view_move(view, spot + Vector2(120, 0), spot + Vector2(60, 0), true)
+	_view_button(view, spot + Vector2(120, 0), false)
+	t.check(it.coverage.is_empty() and view.camera.yaw != yaw and ed.history._entries.size() == steps + 2
+		and rig.highlighted.is_empty(),
+		"a drag from the same spot turns the view and paints nothing: there is no tick box and no mode")
+	view.camera.set_view("front")
+	view.camera.moved_by_user = false
+	view.fit_view()
+	yaw = view.camera.yaw
+	_view_button(view, spot, true)
+	_view_move(view, spot + Vector2(2, 1), spot, true)
+	_view_button(view, spot + Vector2(2, 1), false)
+	t.check(it.coverage.has("upper_chest.L.F") and view.camera.yaw == yaw,
+		"a press that moves only a hair is a click, and the view does not creep under it")
+
+	regions._bulk.value = 2
+	t.check(view._readout.text.contains("Click: make it cloth, 2 thick"), "with another thickness chosen, the words by the "
+		+ "pointer say at once what a click will do now", view._readout.text)
+	_view_click(view, spot)
+	t.check(int(it.coverage["upper_chest.L.F"]["bulk"]) == 2, "and a click on the covered part makes it that, in one click")
+
+	var row := regions._keys.find("belly.L.F")
+	regions._list.item_clicked.emit(row, Vector2.ZERO, MOUSE_BUTTON_LEFT)
+	t.check(it.coverage.has("belly.L.F") and regions._list.get_item_text(regions._keys.find("belly.L.F")).contains("cloth, 2 thick")
+		and regions._list.get_item_text(regions._keys.find("belly.L.F")).begins_with("belly - front")
+		and regions._summary.text.begins_with("2 parts covered"),
+		"a click on a row of the list does what a click on that part of the figure does, and the list says what covers it",
+		regions._list.get_item_text(maxi(0, regions._keys.find("belly.L.F"))))
+
+	regions._mirror.button_pressed = false
+	_view_move(view, other, spot)
+	t.check(not it.mirror and regions._keys.has("belly.R.F") and rig.highlighted == ["upper_chest.R.F"]
+		and view._readout.text.contains("right"),
+		"with \"Both sides alike\" off each side is its own: the right upper chest is lit alone, and named as the right",
+		"%s / %s" % [rig.highlighted, view._readout.text])
+	regions._mirror.button_pressed = true
+	var last: int = ed.history._entries.size()
+	regions._on_clear_all()
+	t.check(it.coverage.is_empty() and ed.history._entries.size() == last + 1, "Bare everything: one undo step")
+	ed.undo()
+	t.check(ed.wardrobe.item(it.id).coverage.size() == 2, "and undo brings the cover back")
+	regions._bulk.value = 1
+	cl.set_worn_list(ed.wardrobe.outfit("everyday"))
+	t.check(cl.show_mode == ClothesWorkspace.SHOW_WORN and not cl.is_worn(it.id) and _owners(cl).has(it.id)
+		and _owners(cl).has("trousers") and cl.status_extra().contains("being edited"),
+		"with everything worn showing, the item being edited is shown too, worn or not (painted on, it would not "
+		+ "have appeared)", "%s / %s" % [_owners(cl).keys(), cl.status_extra()])
+	cl.show_mode = ClothesWorkspace.SHOW_ITEM
+	cl.refresh()
+	cl.rebuild()
+	cl.show_section("Item")
+	t.check(not view.painting and rig.highlighted.is_empty(), "leaving the Regions page puts the light out")

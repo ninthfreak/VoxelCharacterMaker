@@ -2,34 +2,37 @@
 class_name ClothesWorkspace
 extends Workspace
 
-## The Clothes tab: every clothing item, with all its parameters -- regions,
-## roles, colourways -- and any special shapes anchored to the body.
+## The Clothes tab: every clothing item, with all its settings.
 ##
-## Cycling through the body types is the point of this tab: a garment is only
-## right when it is right on all eight. The preview shows the item being edited on
-## its own, or everything marked worn. A hair style can be put on, because a
-## hat or a hood has to be checked against hair, even though hair itself is
-## edited in the Face & Hair tab.
+##   the list of items   always in sight, above the pages
+##   Item                its name, category, layer, colourway; whether it is worn
+##   Regions             which parts of the body it covers: painted on the figure (RegionsPanel)
+##   Shapes              its special shapes: a skirt, a cape, a hood, straps
+##   Colours             its colourways and colour roles, and the palette
+##   Outfits             saved sets of clothes
+##
+## Stepping through the body types (the bar above the view) is the point of this tab: a garment is only right when
+## it is right on all eight. The view shows the item being edited on its own, or everything marked worn. A hair
+## style can be put on, because a hat or a hood has to be checked against hair, even though hair itself is edited
+## in the Face & Hair tab.
 
 const SHOW_ITEM := "item"
 const SHOW_WORN := "worn"
+const PAINT_PAGE := "Regions"
 
 var hair_id: String = ""
-var pose: String = Poses.REST
 var show_mode: String = SHOW_ITEM
 
 ## Clothing marked worn: Array of {"item": id, "colourway": name}
 var worn: Array = []
 var clothes: ItemSelection = null
 
-var _body_pick: OptionButton = null
-var _head_pick: OptionButton = null
 var _hair_pick: OptionButton = null
-var _pose_pick: OptionButton = null
 var _show_pick: OptionButton = null
-var _tabs: TabContainer = null
-var _garment: GarmentPanel = null
 var _list: ItemListPanel = null
+var _details: ItemDetailsPanel = null
+var _regions: RegionsPanel = null
+var _shapes: ShapesPanel = null
 
 
 func title() -> String:
@@ -37,49 +40,44 @@ func title() -> String:
 
 
 func _build() -> void:
-	view.allow_picking(true)
-	view.region_picked.connect(_on_region_picked)
 	clothes = ItemSelection.make(editor, GarmentItem.CLOTHES)
 	clothes.changed.connect(rebuild)
+	view.region_clicked.connect(func(region: String) -> void:
+		_regions.paint(region))
+	view.region_hovered.connect(func(region: String) -> void:
+		var said := _regions.describe(region)
+		view.show_hover(said[0], said[1]))
 
-	heading(side, "Clothes")
-	figure_controls(side, "Click the figure to pick a region. Skirts and capes follow the legs. Not shown "
-		+ "yet: edge style (its setting is kept). The face is the first eye set's, eyelids at rest.")
-	_body_pick = cycler(side, "Body", editor.library.body_ids(), body_labels(),
-		func(value: String) -> void:
-			body_id = value
-			rebuild())
-	note(side, "Step through every body: a garment is only right when it is "
-		+ "right on every one.")
-	_head_pick = picker(side, "Head", editor.library.head_shapes(), [],
-		func(value: String) -> void:
-			head_shape = value
-			rebuild())
-	_hair_pick = picker(side, "Hair", [""], ["(none)"], func(value: String) -> void:
+	_hair_pick = bar_picker("Hair", [""], ["(none)"], func(value: String) -> void:
 		hair_id = value
 		rebuild())
-	_pose_pick = picker(side, "Pose", Poses.names(), pose_labels(),
+	_hair_pick.tooltip_text = "A hair style to check hats and hoods against. Hair is made on the Face & Hair tab."
+	_show_pick = bar_picker("Show", [SHOW_ITEM, SHOW_WORN], ["This item only", "Everything worn"],
 		func(value: String) -> void:
-			pose = value
-			view.set_pose(value))
-	_show_pick = picker(side, "Show", [SHOW_ITEM, SHOW_WORN],
-		["This item only", "Everything marked worn"], func(value: String) -> void:
 			show_mode = value
 			rebuild())
 
-	_tabs = TabContainer.new()
-	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side.add_child(_tabs)
-
-	var item_box := _tab("Item")
 	_list = ItemListPanel.new()
 	_list.show_worn = true
-	add_panel(_list, clothes, item_box)
-	_garment = add_panel(GarmentPanel.new(), clothes, item_box) as GarmentPanel
+	_list.rows = 7
+	add_panel(_list, clothes, top)
 
-	add_panel(ColourPanel.new(), clothes, _tab("Colours"))
-	add_panel(OutfitPanel.new(), null, _tab("Outfits"))
+	_details = ItemDetailsPanel.new()
+	_details.show_worn = true
+	add_panel(_details, clothes, page("Item"))
+	note(page("Item"), "Where two worn things overlap, the one in the higher layer shows.")
+	_regions = add_panel(RegionsPanel.new(), clothes, page(PAINT_PAGE)) as RegionsPanel
+	_regions.brush_changed.connect(view.refresh_hover)
+	_shapes = add_panel(ShapesPanel.new(), clothes, page("Shapes")) as ShapesPanel
+	add_panel(ColourPanel.new(), clothes, page("Colours"))
+	add_panel(OutfitPanel.new(), null, page("Outfits"))
+	view.painting = section() == PAINT_PAGE
 	start_fresh()
+
+
+## The figure is painted on while the Regions page is showing, and only then.
+func _on_section() -> void:
+	view.painting = section() == PAINT_PAGE
 
 
 ## A new or opened wardrobe: wear its "everyday" outfit and select its first item, as at start-up.
@@ -89,24 +87,14 @@ func start_fresh() -> void:
 	clothes.select(ids[0] if not ids.is_empty() else "")
 
 
-func _tab(name: String) -> VBoxContainer:
-	var box := VBoxContainer.new()
-	box.name = name
-	box.add_theme_constant_override("separation", 8)
-	_tabs.add_child(box)
-	return box
-
-
-func show_section(name: String) -> void:
-	for i in _tabs.get_tab_count():
-		if _tabs.get_tab_title(i) == name:
-			_tabs.current_tab = i
-
-
 func make_request() -> CharacterRequest:
 	var request := CharacterRequest.make(body_id, head_shape)
 	request.wardrobe = editor.wardrobe
 	request.worn = clothes.as_worn() if show_mode == SHOW_ITEM else _live_worn()
+	# The item being edited is always shown, worn or not: painted on with "everything worn" showing, it would
+	# otherwise not appear, and the clicks would seem to do nothing.
+	if show_mode == SHOW_WORN and clothes.item() != null and not is_worn(clothes.item_id):
+		request.worn = request.worn + clothes.as_worn()
 	var hair := editor.wardrobe.item(hair_id) if not hair_id.is_empty() else null
 	if hair != null:
 		request.features = [{"item": hair.id, "colourway": hair.first_colourway()}]
@@ -118,10 +106,7 @@ func refresh() -> void:
 		return
 	clothes.validate()
 	worn = _live_worn()
-	refresh_figure_controls()
-	body_id = refill_bodies(_body_pick, body_id)
-	select_value(_head_pick, head_shape)
-	select_value(_pose_pick, pose)
+	refresh_bar()
 	select_value(_show_pick, show_mode)
 	var hair_ids: Array = [""]
 	var hair_labels: Array = ["(none)"]
@@ -134,7 +119,10 @@ func refresh() -> void:
 
 
 func status_extra() -> String:
-	return "   |   %s" % ("this item only" if show_mode == SHOW_ITEM else "%d worn" % worn.size())
+	if show_mode == SHOW_WORN:
+		var also := clothes.item() != null and not is_worn(clothes.item_id)
+		return "   |   everything worn: %d%s" % [worn.size(), ", and %s (being edited)" % clothes.item().name if also else ""]
+	return "   |   %s only" % (clothes.item().name if clothes.item() != null else "no item")
 
 
 # ------------------------------------------------------------- worn items --
@@ -194,9 +182,5 @@ func set_worn_list(list: Array) -> void:
 	show_mode = SHOW_WORN
 	select_value(_show_pick, show_mode)
 	_list.refresh()
+	_details.refresh()
 	rebuild()
-
-
-func _on_region_picked(region: String) -> void:
-	show_section("Item")
-	editor.set_status_hint(_garment.select_region(region))

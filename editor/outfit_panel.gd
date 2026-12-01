@@ -15,20 +15,20 @@ var _name: LineEdit = null
 
 func _build() -> void:
 	var box := section("Outfits")
-	_list = make_list(box, 110)
+	hint(box, "An outfit is a set of clothes, each in a colourway, saved under a name.")
+	_list = make_list(box)
 	_list.item_selected.connect(func(index: int) -> void:
 		if is_guarded() or index < 0 or index >= _names.size():
 			return
 		_name.text = _names[index])
 	_name = labelled(box, "Name", LineEdit.new()) as LineEdit
+	_name.placeholder_text = "a name for a new outfit"
 	button_row(box, [
-		{"text": "Wear", "action": _on_wear},
-		{"text": "Save as new", "action": _on_save},
-		{"text": "Update selected", "action": _on_update},
+		{"text": "Wear it", "action": _on_wear},
+		{"text": "Save what is worn as new", "action": _on_save},
+		{"text": "Update it", "action": _on_update},
 		{"text": "Delete", "action": _on_delete},
 	])
-	hint(box, "\"Save as new\" uses the name box. \"Update selected\" overwrites the "
-		+ "selected outfit with what is worn now.")
 
 
 func refresh() -> void:

@@ -4,9 +4,10 @@ extends EditorPanel
 
 ## Palette, colour roles and colourways (SPEC.md section 8).
 ##
-## Every swatch is listed with its NAME and its hex value, never as colour
-## alone: the owner is red/green colour blind, so a list of squares would be
-## unusable. The default palette avoids pairs that differ only in red vs green.
+## Every colour is shown as a square of it beside its NAME, never as a square alone: the owner is red/green colour
+## blind, and the name is what tells two colours apart for certain. (The list once had names and hex codes and no
+## colour at all, which is no way to look at colours either.) The default palette avoids pairs that differ only in
+## red vs green.
 
 var _palette: ItemList = null
 var _palette_name: LineEdit = null
@@ -17,6 +18,8 @@ var _role_name: LineEdit = null
 var _colourways: ItemList = null
 var _colourway_name: LineEdit = null
 var _assignments: VBoxContainer = null
+var _item_box: VBoxContainer = null         ## the chosen item's colourways and colour roles
+var _ways_heading: Label = null
 
 var _palette_keys: Array[String] = []
 var _role_names: Array[String] = []
@@ -24,8 +27,61 @@ var _colourway_names: Array[String] = []
 
 
 func _build() -> void:
+	# The item's own colours first (they are what the page is for), the palette they are chosen from last.
+	_item_box = VBoxContainer.new()
+	_item_box.add_theme_constant_override("separation", 6)
+	add_child(_item_box)
+	_ways_heading = Label.new()
+	_ways_heading.add_theme_font_size_override("font_size", 15)
+	_item_box.add_child(_ways_heading)
+	_item_box.add_child(HSeparator.new())
+	_colourways = make_list(_item_box)
+	_colourways.item_selected.connect(func(index: int) -> void:
+		if is_guarded() or index < 0 or index >= _colourway_names.size():
+			return
+		begin_guard()
+		_colourway_name.text = _colourway_names[index]
+		end_guard()
+		_show_colourway(_colourway_names[index]))
+	_assignments = VBoxContainer.new()
+	_assignments.add_theme_constant_override("separation", 6)
+	_item_box.add_child(_assignments)
+	_colourway_name = labelled(_item_box, "Name", LineEdit.new()) as LineEdit
+	_colourway_name.placeholder_text = "a name for a new colourway"
+	button_row(_item_box, [
+		{"text": "Add colourway", "action": _on_add_colourway},
+		{"text": "Duplicate", "action": _on_duplicate_colourway},
+		{"text": "Remove", "action": _on_remove_colourway},
+	])
+	hint(_item_box, "A colourway is one set of colours for the item: a colour for each of its colour roles.")
+
+	var roles_heading := Label.new()
+	roles_heading.text = "Colour roles"
+	roles_heading.add_theme_font_size_override("font_size", 15)
+	_item_box.add_child(roles_heading)
+	_item_box.add_child(HSeparator.new())
+	_roles = make_list(_item_box)
+	_roles.item_selected.connect(func(index: int) -> void:
+		if is_guarded() or index < 0 or index >= _role_names.size():
+			return
+		begin_guard()
+		_role_name.text = _role_names[index]
+		end_guard())
+	_role_name = labelled(_item_box, "Name", LineEdit.new()) as LineEdit
+	_role_name.placeholder_text = "a name for a colour role"
+	button_row(_item_box, [
+		{"text": "Add role", "action": _on_add_role},
+		{"text": "Rename", "action": _on_rename_role},
+		{"text": "Remove", "action": _on_remove_role},
+	])
+	hint(_item_box, "A colour role is a named part of the design: cloth, trim, buckle.")
+
 	var palette_box := section("Palette")
-	_palette = make_list(palette_box, 150)
+	_palette = make_list(palette_box)
+	_palette.max_columns = 0                             # as many across as fit
+	_palette.same_column_width = true
+	_palette.fixed_column_width = 148
+	_palette.icon_mode = ItemList.ICON_MODE_LEFT
 	_palette.item_selected.connect(func(index: int) -> void:
 		if is_guarded() or index < 0 or index >= _palette_keys.size():
 			return
@@ -35,8 +91,11 @@ func _build() -> void:
 		end_guard())
 
 	_palette_name = labelled(palette_box, "Name", LineEdit.new()) as LineEdit
+	_palette_name.placeholder_text = "choose a colour above, or type a new name"
 	_palette_colour = labelled(palette_box, "Colour", ColorPickerButton.new()) as ColorPickerButton
 	_palette_colour.edit_alpha = false
+	_palette_colour.custom_minimum_size = Vector2(0, 30)
+	_palette_colour.tooltip_text = "Click to change the colour chosen above. It changes as you pick."
 	# The picker reports every step of a drag: while it is open they are one edit, so one undo.
 	_palette_colour.color_changed.connect(func(c: Color) -> void:
 		if is_guarded():
@@ -51,49 +110,10 @@ func _build() -> void:
 	_palette_colour.popup_closed.connect(func() -> void: _picking = false)
 
 	button_row(palette_box, [
-		{"text": "Add or update", "action": _on_add_colour},
-		{"text": "Remove", "action": _on_remove_colour},
+		{"text": "Add as a new colour", "action": _on_add_colour},
+		{"text": "Remove colour", "action": _on_remove_colour},
 	])
-	hint(palette_box, "Items refer to palette colours by name, so changing one "
-		+ "here restyles every item that uses it. A colour becomes light, mid "
-		+ "and dark automatically.")
-
-	var roles_box := section("Roles on the selected item")
-	_roles = make_list(roles_box, 110)
-	_roles.item_selected.connect(func(index: int) -> void:
-		if is_guarded() or index < 0 or index >= _role_names.size():
-			return
-		begin_guard()
-		_role_name.text = _role_names[index]
-		end_guard())
-	_role_name = labelled(roles_box, "Role name", LineEdit.new()) as LineEdit
-	button_row(roles_box, [
-		{"text": "Add", "action": _on_add_role},
-		{"text": "Rename", "action": _on_rename_role},
-		{"text": "Remove", "action": _on_remove_role},
-	])
-	hint(roles_box, "A role is a named part of the design: cloth, trim, buckle. "
-		+ "Regions are painted with a role, and a colourway says what colour "
-		+ "each role takes.")
-
-	var ways_box := section("Colourways")
-	_colourways = make_list(ways_box, 90)
-	_colourways.item_selected.connect(func(index: int) -> void:
-		if is_guarded() or index < 0 or index >= _colourway_names.size():
-			return
-		begin_guard()
-		_colourway_name.text = _colourway_names[index]
-		end_guard()
-		_show_colourway(_colourway_names[index]))
-	_colourway_name = labelled(ways_box, "Name", LineEdit.new()) as LineEdit
-	button_row(ways_box, [
-		{"text": "Add", "action": _on_add_colourway},
-		{"text": "Duplicate", "action": _on_duplicate_colourway},
-		{"text": "Remove", "action": _on_remove_colourway},
-	])
-
-	_assignments = VBoxContainer.new()
-	add_child(_assignments)
+	hint(palette_box, "Changing a colour here changes it on everything that uses it.")
 
 
 func refresh() -> void:
@@ -103,16 +123,21 @@ func refresh() -> void:
 	begin_guard()
 
 	_palette_keys = w.palette_names()
+	var chosen_colour := _palette_name.text.strip_edges()
 	_palette.clear()
 	for key in _palette_keys:
-		_palette.add_item("%s   %s" % [key, JsonIO.colour_to_hex(w.colour(key))])
+		_palette.add_item(key, swatch(w.colour(key)))
+		if key == chosen_colour:
+			_palette.select(_palette.item_count - 1)
 
 	var it := item()
+	_item_box.visible = it != null                       # with nothing chosen there are no colours of its to show
 	_role_names.clear()
 	_colourway_names.clear()
 	if it != null:
 		_role_names.append_array(it.roles)
 		_colourway_names.append_array(it.colourway_names())
+		_ways_heading.text = "Colours of %s" % it.name
 
 	_roles.clear()
 	for role in _role_names:
@@ -121,6 +146,7 @@ func refresh() -> void:
 	_colourways.clear()
 	for name in _colourway_names:
 		_colourways.add_item(name)
+	_colourways.visible = _colourway_names.size() > 1    # one colourway: its colours are right below
 	if it != null:
 		var at := _colourway_names.find(_way(it))
 		if at >= 0:
@@ -146,30 +172,33 @@ func _rebuild_assignments() -> void:
 	if colourway.is_empty():
 		return
 
-	var heading := Label.new()
-	heading.text = "Colours in \"%s\"" % colourway
-	heading.add_theme_font_size_override("font_size", 15)
-	_assignments.add_child(heading)
-	_assignments.add_child(HSeparator.new())
+	if _colourway_names.size() > 1:
+		var which := Label.new()
+		which.text = "In \"%s\":" % colourway
+		_assignments.add_child(which)
 
 	for role in it.roles:
 		var option := OptionButton.new()
 		var current := it.palette_key_for(colourway, role)
 		var names: Array = []
 		var labels: Array = []
+		var icons: Array = []
 		# Colour references first: resolved per character (a beard that follows
-		# the hair). Then the palette, each with its hex value.
+		# the hair). Then the palette, each with a square of its colour.
 		for ref in Palette.COLOUR_REFERENCES.keys():
 			names.append(String(ref))
 			labels.append(String(Palette.COLOUR_REFERENCES[ref]))
+			icons.append(null)
 		for key in w.palette_names():
 			names.append(key)
-			labels.append("%s   %s" % [key, JsonIO.colour_to_hex(w.colour(key))])
+			labels.append(key)
+			icons.append(swatch(w.colour(key)))
 		labelled(_assignments, role, option)
 		if not names.has(current):                      # shown as it is, not as the first colour in the list
 			names.append(current)
 			labels.append(missing_colour_label(current))
-		fill_options(option, names, current, labels)
+			icons.append(null)
+		fill_options(option, names, current, labels, icons)
 		option.item_selected.connect(func(_i: int) -> void:
 			if is_guarded():
 				return

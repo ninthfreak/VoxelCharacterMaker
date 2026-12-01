@@ -547,6 +547,29 @@ reason for building the editor in-engine: two implementations of bulk generation
 
 Features (roughly in priority order):
 - **Preview:** any of 6 bodies × 5 heads × lid states; orbit/pan/zoom; front/back/side buttons; solo an item.
+- **How the tabs are laid out** (owner's usability check, 2026-12; `docs/NOTES.md` 4zq, 4zr). The rules, so that
+  what is added later keeps to them:
+  - **One bar above the view for the figure shown: Body, Head, Pose, Shading.** The same four on every tab, and what
+    is chosen there is chosen for every tab. A tab adds what is its own (Clothes: a hair to check hats against, and
+    "this item only" or "everything worn"; Face & Hair: the head or the whole figure; Character: an animation).
+    These are not repeated at the top of pages.
+  - **Each tab's column is pages (sub-tabs), and a page starts with its job.** A list of things to choose from
+    stays in sight above the part of the page that scrolls. A list inside the scrolling part shows all its rows
+    and has no scroll bar of its own: a list that scrolls inside a page that scrolls holds the mouse wheel.
+  - **A page shows what its kind of thing has, and nothing that does not apply.** The Facial hair page is four
+    switches and a length: no body regions, no shapes to add, no colours (they follow the character).
+  - **A note is one line.** What a setting does in detail is its tooltip. Nothing about the program's insides or
+    about what is not built yet. No control that does nothing (the Edge style menu is gone from the editor; the
+    setting stays in the file).
+  - **A click on the figure acts; a drag turns the view.** There is no box to tick first and no mode. A press that
+    moves less than four pixels is a click, and the view does not move under it.
+  - **A message about what was just done appears by the pointer** for a few seconds, as well as in the status line.
+  - **A colour is shown as a square of it beside its name**, in the palette and in every colour menu; never a square
+    alone (the owner is red/green colour blind), and never a name alone.
+  - **One name for one thing**: Colour role (it was "role"), Thickness (it was "bulk"; the file still says bulk),
+    Colourway, Character (the tab that was Preview).
+  - Pages: Face & Hair: Eyes, Hair, Facial hair, Face accessory. Clothes: Item, Regions, Shapes, Colours, Outfits,
+    under the list of items. Items: Item, Drawing, Grip, Colours. Character: Saved, Face & hair, Clothes, Held.
 - **Held items** (Items tab, section 7.5) **are put together by hand in the view** (owner, 2026-11: editing by
   numbers alone is not workable; numbers are for fine work and exact places). One rule for every drag: it moves flat
   to the view being faced (from the front: across and up; from above: across and depth; from a side: depth and up;
@@ -581,15 +604,22 @@ Features (roughly in priority order):
     panel, in sight without scrolling (click to add a point, drag to move one, right-click to remove one); adding a
     drawn part goes there.
   - A new item starts in two light colours (bone and rust), to be seen against the dark view.
-  - Show: the item alone (where it is edited), or held in a character's right or left hand, in any pose. The Preview
+  - Show: the item alone (where it is edited), or held in a character's right or left hand, in any pose. The Character
     tab chooses what each hand holds.
-- **Saved characters** (Preview tab): save the whole character shown as a named character, pick one to see it,
+- **Saved characters** (Character tab, its Saved page): save the whole character shown as a named character, pick one to see it,
   update it with changes, rename, delete; all undoable. The summary says whether what is shown is the character as
   saved.
 - **Wardrobe panel:** items list (worn toggles, category, **layer**), roles and colourways, outfits (wear, save,
-  update), palette editing. The list names each item's layer first; the Preview tab lists clothes under a heading
+  update), palette editing. The Clothes tab's list and the Character tab's both put clothes under a heading
   for each layer, the outermost at the top, so the order read down the list is the order seen on the figure.
-- **Garment editing:** pick regions on the figure or from a list; set role + bulk per region; mirror flag; edge style.
+- **Garment editing: regions are painted on the figure** (owner, 2026-12; it was rows chosen in a list and an
+  "Apply to selected" button). On the Clothes tab's Regions page (and on Face & Hair for where hair covers the
+  head): a colour role and a thickness are chosen once; a click on a part of the figure covers it with them; a click
+  on a part that has exactly them already bares it; a click on a part covered some other way makes it them. The
+  part under the pointer is lit up and named before the click, with what the click will do. With "Both sides
+  alike" on (the mirror flag) both sides light up and are covered together. One click is one undo step. The list
+  under it says what is covered, and a click on one of its rows does what a click on that part does (for a band too
+  thin to hit, or out of sight). With "everything worn" showing, the item being edited is shown too, worn or not.
 - **Special items:** choose a type, edit its parameters with live preview.
 - **Eyes:** an eye set is a name and its eye colours (white, pupil, lash line), chosen on the Face & Hair tab.
   *The grid on which an eye was painted cell by cell was taken out (owner, 2026-12): the low-poly eye is an oval, and
@@ -603,7 +633,7 @@ Features (roughly in priority order):
   Python (`lowpoly/`).* The voxel design was: parts as layers, one owner per cell, mandatory mirror pairs, row-band guides, pivot
   markers, and a **pose preview** (arms raised, mid-stride, sitting) — the real test of part splits and pivots.
 - **Files:** native dialogs, Open / Save / Save As, Ctrl+S to the current file, unsaved-changes prompt, reopen last
-  file. (The owner strongly dislikes browser-style file handling; this was the reason an HTML editor was rejected.)
+  file. The File and Edit menus show their keys. (The owner strongly dislikes browser-style file handling; this was the reason an HTML editor was rejected.)
 - **Export:** .vox (MagicaVoxel), STL for 3D printing (with the edge-contact fix so it is manifold), OBJ if useful.
   *(Voxel; not built. The low-poly bodies and heads have OBJ copies in `lowpoly/bodies/` and `lowpoly/heads/`.)*
 - **Undo/redo** for every edit.

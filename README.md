@@ -31,7 +31,8 @@ against the Python corner by corner.
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
 | One-file wardrobe (v5: saved characters, held items, layers) with exact round-trip | done; older files and the old facial hair styles still open |
 | Held items: built from simple parts, held in a hand, kept by saved characters | done (`core/held_item_shape.gd`) |
-| Editor: four tabs (Face & Hair, Clothes, Items, Preview), flat or smooth shading, picking regions on the figure | done |
+| Editor: four tabs (Face & Hair, Clothes, Items, Character), flat or smooth shading | done |
+| Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
 | Hood (raised or lowered) | done |
 | Shapes of their own: long beard, ponytail, bun, horns, pauldrons (replacing the voxel drawn shape) | done |
 | Edge style | kept in the wardrobe file, not on the figure yet |
@@ -50,16 +51,28 @@ godot --path .
 
 The editor is the project's main scene. It has four tabs:
 
-- **Face & Hair** -- eye colours, hair styles and facial hair. These work like
-  clothes, but every character has exactly one of each ("none" counts as a
-  choice). The head type can be changed here. A body or head chosen on any tab
-  is the one shown on the others.
-- **Clothes** -- every clothing item with all its settings, including any
-  special shapes. Cycle through the eight bodies to check an item on each.
-  Click the figure to pick a region. Colours and outfits are here too.
-  Each item has a **Layer**: Underclothes, Clothes, Outerwear, Armour or Over
-  everything. Where two worn things cover the same part of the body, the one
-  in the higher layer is the one seen.
+Above every view is one bar for the figure shown: **Body, Head, Pose,
+Shading**. What is chosen there is the same on every tab. Drag turns the
+view, right-drag moves it, the wheel zooms.
+
+- **Face & Hair** -- pages for Eyes, Hair, Facial hair and Face accessory.
+  Every character has exactly one of each of the first three ("none" counts
+  as a choice). Each page shows only what its kind of thing has: a beard is
+  four parts, each on or off, and a length; a hair style is a shape (a
+  ponytail, a bun), where it covers the head, and its colours.
+- **Clothes** -- the list of items stays in sight; under it are pages:
+  - *Item*: name, category, colourway, and its **Layer** (Underclothes,
+    Clothes, Outerwear, Armour or Over everything). Where two worn things
+    cover the same part of the body, the one in the higher layer is seen.
+  - *Regions*: which parts of the body it covers. **Painted on the figure**:
+    choose a colour role and a thickness, click a part of the figure to cover
+    it, click it again to bare it. The part under the pointer lights up and is
+    named first. The list below says what is covered; a click on a row does
+    the same as a click on that part.
+  - *Shapes*: a skirt, a cape, a hood, straps, each with a few settings.
+  - *Colours*: its colourways and colour roles, and the palette (each colour
+    as a square of it beside its name).
+  - *Outfits*: saved sets of clothes.
 - **Items** -- held items (weapons, shields, tools, potions), built from simple
   parts: boxes, wedges, cylinders, cones, spheres, and shapes drawn on a grid
   (an outline given thickness, or half a side view spun round). Put together by
@@ -71,11 +84,12 @@ The editor is the project's main scene. It has four tabs:
   numbers in the panel follow, for fine work. On the Grip
   sub-tab, drag the hand to say where and how the item is held. See the item
   alone, or in a character's right or left hand.
-- **Preview** -- pick a body, head, skin tone, eyes, eyelids, brows, mouth,
-  hair, facial hair, clothes and what each hand holds, made in the other tabs, and see the whole
-  character, posed or animated (idle, walk). Save it as a character (the
-  Saved characters list at the top: save as new, update, rename, delete); the
-  game builds one by its name.
+- **Character** (it was called Preview) -- put together a whole character
+  from what the other tabs make, posed or animated (idle, walk). Pages:
+  *Saved* (the saved characters: save as new, update, rename, delete; the
+  game builds one by its name), *Face & hair* (skin tone, eyelids, mouth,
+  brows, eyes, hair, facial hair, face accessory), *Clothes* (an outfit, and
+  each item on or off, by layer) and *Held* (what is in each hand).
 
 The bodies and heads are made in Python (`lowpoly/`), not edited in the game.
 `runtime/character_demo.tscn` shows the saved characters built the way the game
@@ -113,7 +127,7 @@ draws the review sheets (`lowpoly/renders/`). The editor builds its whole UI in
 code and the tests run headless, so to look at a tab:
 
 ```bash
-xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tools/screenshot_editor.gd -- --out docs/renders --tab Preview --preview outfit=dress --preview pose=sitting
+xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tools/screenshot_editor.gd -- --out docs/renders --tab Character --preview outfit=dress --preview pose=sitting
 ```
 
 Other options: `--tab "Face & Hair" --section Eyes`, `--tab Clothes --select

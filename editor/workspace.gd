@@ -2,21 +2,34 @@
 class_name Workspace
 extends HSplitContainer
 
-## One top-level tab of the editor: a preview on the left, its controls on the
-## right, and its own idea of what the preview shows.
+## One top-level tab of the editor: a view on the left, its controls on the right, and its own idea of what the
+## view shows.
 ##
-## The three tabs are deliberately separate (Face & Hair, Clothes, Preview).
-## They share the documents -- the wardrobe file, the low-poly library -- through
-## the editor shell, and nothing else. A tab that is not showing does not
-## rebuild; it is marked stale and catches up when it is brought forward.
+## The tabs share the documents (the wardrobe file, the low-poly library) and what figure is being looked at (body,
+## head, pose, shading) through the editor shell. A tab that is not showing does not rebuild; it is marked stale
+## and catches up when it is brought forward.
+##
+## Laid out so that each page starts with its job (owner's usability check, docs/NOTES.md 4zq):
+##
+##   the view            its buttons, then ONE bar for what figure is shown: Body, Head, Pose, Shading, and what a
+##                       tab adds (Show, Hair, Animation). These were at the top of every page of every tab.
+##   the column          `top`: what stays in sight on every page (the Clothes tab's list of items); then the
+##                       pages (sub-tabs), each a part that stays put (page_head) over a part that scrolls (page).
+##
+## A list stands in a part that stays put, or shows all its rows: a list that scrolls inside a page that scrolls
+## holds the mouse wheel until it reaches its end.
 
 ## An edit was committed by one of this tab's panels (`by`), or made in another tab (null): the panels refresh.
 signal edited(by: Object)
+## Another page (sub-tab) was brought forward.
+signal section_changed(name: String)
+
+const GREY := Color8(160, 168, 184)
 
 var editor: CharacterEditor = null
 var view: PreviewView = null
-## The body and head shown: the editor's own, so the same on every tab. A tab that is not showing catches up when
-## it is brought forward (on_shown fills its menus and builds its figure again).
+## The body, head, pose and shading shown: the editor's own, so the same on every tab. A tab that is not showing
+## catches up when it is brought forward.
 var body_id: String:
 	get:
 		return editor.body_id if editor != null else "male_average"
@@ -29,13 +42,29 @@ var head_shape: String:
 	set(value):
 		if editor != null:
 			editor.head_shape = value
+var pose: String:
+	get:
+		return editor.pose if editor != null else Poses.REST
+	set(value):
+		if editor != null:
+			editor.pose = value
 ## the figure's shading: "flat" or "smooth" (which the game uses is the owner's call)
-var shading: String = "flat"
-## The controls column, inside a scroller.
-var side: VBoxContainer = null
+var shading: String:
+	get:
+		return editor.shading if editor != null else "flat"
+	set(value):
+		if editor != null:
+			editor.shading = value
+## The controls column, and the part of it above the pages that stays in sight.
+var column: VBoxContainer = null
+var top: VBoxContainer = null
 
 var _stale := true
 var _panels_stale := false          ## the wardrobe was edited in another tab: the panels refresh when shown
+var _tabs: TabContainer = null      ## the pages
+var _body_pick: OptionButton = null
+var _head_pick: OptionButton = null
+var _pose_pick: OptionButton = null
 var _shading_pick: OptionButton = null
 ## The last figure dressed, without its face, and what it was dressed from (LowpolyAssembler.dress_key): when only the
 ## face's choices change (lids, mouth, eyes, brows), the face is drawn again on a copy of it, not the whole figure.
@@ -53,18 +82,25 @@ func setup(p_editor: CharacterEditor) -> void:
 
 	view = PreviewView.new()
 	add_child(view)
+	_build_bar()
 
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(500, 0)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(scroll)
-	side = VBoxContainer.new()
-	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side.add_theme_constant_override("separation", 8)
-	scroll.add_child(side)
+	column = VBoxContainer.new()
+	column.custom_minimum_size = Vector2(500, 0)
+	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 6)
+	add_child(column)
+	top = VBoxContainer.new()
+	top.add_theme_constant_override("separation", 6)
+	column.add_child(top)
+	_tabs = TabContainer.new()
+	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(_tabs)
 
 	_build()
+	_tabs.tab_changed.connect(func(_index: int) -> void:
+		section_changed.emit(section())
+		_on_section())
 	editor.wardrobe_replaced.connect(func() -> void:
 		refresh()
 		mark_stale())
@@ -77,6 +113,11 @@ func title() -> String:
 
 ## Override: create the controls once.
 func _build() -> void:
+	pass
+
+
+## Override: another page was brought forward.
+func _on_section() -> void:
 	pass
 
 
@@ -97,6 +138,159 @@ func make_request() -> CharacterRequest:
 	return CharacterRequest.make("male_average", "round")
 
 
+# ----------------------------------------------------------------- the pages ---
+
+## The scrolling part of a page (a sub-tab), made the first time it is asked for.
+func page(name: String) -> VBoxContainer:
+	return _page(name).get_child(1).get_child(0) as VBoxContainer
+
+
+## The part of a page above its scrolling part: it stays in sight (a list goes here).
+func page_head(name: String) -> VBoxContainer:
+	return _page(name).get_child(0) as VBoxContainer
+
+
+func _page(name: String) -> VBoxContainer:
+	var found := _tabs.get_node_or_null(NodePath(name)) as VBoxContainer
+	if found != null:
+		return found
+	var whole := VBoxContainer.new()
+	whole.name = name
+	whole.add_theme_constant_override("separation", 6)
+	var head := VBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	whole.add_child(head)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	whole.add_child(scroll)
+	var body := VBoxContainer.new()
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 8)
+	scroll.add_child(body)
+	_tabs.add_child(whole)
+	return whole
+
+
+## Bring a page forward by its name.
+func show_section(name: String) -> void:
+	for i in _tabs.get_tab_count():
+		if _tabs.get_tab_title(i) == name:
+			_tabs.current_tab = i
+
+
+## The page showing.
+func section() -> String:
+	return _tabs.get_tab_title(_tabs.current_tab) if _tabs != null and _tabs.current_tab >= 0 else ""
+
+
+## The scrolling part of the page showing.
+func scroller() -> ScrollContainer:
+	if _tabs == null or _tabs.current_tab < 0:
+		return null
+	return _tabs.get_child(_tabs.current_tab).get_child(1) as ScrollContainer
+
+
+# ------------------------------------------------------------------ the bar ---
+
+## What figure is shown, above the view: the same four on every tab.
+func _build_bar() -> void:
+	_body_pick = bar_cycler("Body", editor.library.body_ids(), body_labels(), "body",
+		func(value: String) -> void:
+			body_id = value
+			body_chosen())
+	_head_pick = bar_cycler("Head", editor.library.head_shapes(), [], "head",
+		func(value: String) -> void:
+			head_shape = value
+			head_chosen())
+	_pose_pick = bar_picker("Pose", Poses.names(), pose_labels(),
+		func(value: String) -> void:
+			pose = value
+			pose_chosen())
+	_shading_pick = bar_picker("Shading", ["flat", "smooth"], ["Flat", "Smooth"],
+		func(value: String) -> void:
+			shading = value
+			view.set_flat_shading(value == "flat"))
+	_shading_pick.tooltip_text = "Flat: every polygon one shade. Smooth: shade blended across polygons."
+
+
+## Override: a body, a head or a pose was chosen in the bar.
+func body_chosen() -> void:
+	rebuild()
+
+
+func head_chosen() -> void:
+	rebuild()
+
+
+func pose_chosen() -> void:
+	view.set_pose(pose)
+
+
+## The bar's menus say what is shown, and the view shows it in the pose and shading chosen (on any tab).
+func refresh_bar() -> void:
+	if editor == null or editor.library == null or _body_pick == null:
+		return
+	body_id = refill_bodies(_body_pick, body_id)
+	select_value(_head_pick, head_shape)
+	select_value(_pose_pick, pose)
+	select_value(_shading_pick, shading)
+	view.set_flat_shading(shading == "flat")
+	if view.pose_name != pose:
+		view.set_pose(pose)
+
+
+## A menu in the bar, with a button either side to step through it (bodies, heads). `what` names it in the tips.
+func bar_cycler(text: String, values: Array, labels: Array, what: String, on_change: Callable) -> OptionButton:
+	var option := _bar_option(values, labels, on_change)
+	var back := Button.new()
+	back.text = "<"
+	back.tooltip_text = "The %s before this one" % what
+	back.pressed.connect(func() -> void:
+		var i := posmod(option.selected - 1, option.item_count)
+		option.select(i)
+		on_change.call(String(option.get_item_metadata(i))))
+	var next := Button.new()
+	next.text = ">"
+	next.tooltip_text = "The next %s" % what
+	next.pressed.connect(func() -> void:
+		var i := posmod(option.selected + 1, option.item_count)
+		option.select(i)
+		on_change.call(String(option.get_item_metadata(i))))
+	_bar_group(text, [back, option, next])
+	return option
+
+
+## A menu in the bar.
+func bar_picker(text: String, values: Array, labels: Array, on_change: Callable) -> OptionButton:
+	var option := _bar_option(values, labels, on_change)
+	_bar_group(text, [option])
+	return option
+
+
+func _bar_option(values: Array, labels: Array, on_change: Callable) -> OptionButton:
+	var option := OptionButton.new()
+	for i in values.size():
+		option.add_item(String(labels[i]) if i < labels.size() else String(values[i]), i)
+		option.set_item_metadata(i, String(values[i]))
+	option.item_selected.connect(func(index: int) -> void:
+		on_change.call(String(option.get_item_metadata(index))))
+	return option
+
+
+func _bar_group(text: String, controls: Array) -> void:
+	var group := HBoxContainer.new()
+	group.add_theme_constant_override("separation", 4)
+	var label := Label.new()
+	label.text = text
+	group.add_child(label)
+	for c in controls:
+		group.add_child(c as Control)
+	view.figure_bar.add_child(group)
+
+
+# ------------------------------------------------------------------ the view ---
+
 ## Re-assemble and show. A hidden tab only notes that it needs to.
 func rebuild() -> void:
 	if editor == null or editor.library == null:
@@ -114,6 +308,7 @@ func rebuild() -> void:
 	if figure == null:
 		editor.show_status_line(self, "", "no low-poly body '%s' or head '%s'" % [request.body_id, request.head_shape])
 		return
+	view.pose_name = pose
 	view.show_lowpoly(figure, shading == "flat")
 	if figure.body_id != _framed_body:
 		# another body: its head is somewhere else and it may be shorter. A view of the head follows the head; a view
@@ -130,13 +325,13 @@ func rebuild() -> void:
 	editor.show_status_line(self, lowpoly_status_text(figure), warning)
 
 
-## Short description of a figure for the status line.
+## Short description of a figure for the status line: what the tab is showing first, the figure's numbers last.
 func lowpoly_status_text(figure: LowpolyFigure) -> String:
 	var body := editor.library.body(figure.body_id)
 	var cloth := view.lowpoly_rig.cloth_piece_count() if view.lowpoly_rig.figure == figure else 0
-	return "%s - %s head   |   %d polygons, %d triangles%s   |   %s shading%s" % [
-		body.display_name() if body != null else figure.body_id, figure.head_shape, figure.visible_polygons(),
-		figure.triangles(), ", and %d pieces of hanging cloth" % cloth if cloth > 0 else "", shading, status_extra()]
+	return "%s, %s head%s   |   %d polygons%s" % [
+		body.display_name() if body != null else figure.body_id, figure.head_shape, status_extra(),
+		figure.visible_polygons(), ", %d pieces of cloth" % cloth if cloth > 0 else ""]
 
 
 ## Override: a Ctrl (or Cmd) key the editor does not use itself, for the tab showing: copy, cut, paste. Returns
@@ -148,22 +343,6 @@ func handle_shortcut(_key: InputEventKey) -> bool:
 ## Override: what a tab adds to its status line ("   |   ...").
 func status_extra() -> String:
 	return ""
-
-
-## The Shading choice, and a note on what the figure does not show yet.
-func figure_controls(parent: Container, note_text: String) -> void:
-	_shading_pick = picker(parent, "Shading", ["flat", "smooth"],
-		["Flat: every polygon one shade", "Smooth: shade blended across polygons"],
-		func(value: String) -> void:
-			shading = value
-			view.set_flat_shading(value == "flat"))
-	note(parent, note_text)
-
-
-## Push the shading choice into its control. Call from refresh().
-func refresh_figure_controls() -> void:
-	if _shading_pick != null:
-		select_value(_shading_pick, shading)
 
 
 ## Fill a body picker with the eight bodies. Returns the body id to show: `current`, or the same sex's average
@@ -188,6 +367,7 @@ func mark_stale() -> void:
 
 ## The shell calls this when the tab is brought forward.
 func on_shown() -> void:
+	refresh_bar()
 	refresh()
 	if _panels_stale:
 		_panels_stale = false
@@ -195,10 +375,9 @@ func on_shown() -> void:
 	rebuild()
 
 
-## Add a panel to the controls column (or to `parent`).
-func add_panel(panel: EditorPanel, selection: ItemSelection = null,
-		parent: Container = null) -> EditorPanel:
-	(parent if parent != null else side).add_child(panel)
+## Add a panel to a part of the column: a page, a page's head, or `top`.
+func add_panel(panel: EditorPanel, selection: ItemSelection, parent: Container) -> EditorPanel:
+	parent.add_child(panel)
 	panel.setup(editor, self, selection)
 	return panel
 
@@ -208,7 +387,7 @@ func add_panel(panel: EditorPanel, selection: ItemSelection = null,
 func heading(parent: Container, text: String) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_font_size_override("font_size", 15)
 	parent.add_child(label)
 	parent.add_child(HSeparator.new())
 	return label
@@ -218,7 +397,7 @@ func row(parent: Container, text: String, control: Control) -> Control:
 	var line := HBoxContainer.new()
 	var label := Label.new()
 	label.text = text
-	label.custom_minimum_size = Vector2(104, 0)
+	label.custom_minimum_size = Vector2(128, 0)
 	line.add_child(label)
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(control)
@@ -226,59 +405,20 @@ func row(parent: Container, text: String, control: Control) -> Control:
 	return control
 
 
+## One line of grey text: what a page is for, or what a click does. Kept to a line; the long form is a tooltip.
 func note(parent: Container, text: String) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_color_override("font_color", Color8(160, 168, 184))
+	label.add_theme_color_override("font_color", GREY)
 	parent.add_child(label)
 	return label
 
 
-## A picker with "back" and "next" either side, for stepping through bodies
-## or heads quickly. Labels say what they do; arrows alone are easy to miss.
-func cycler(parent: Container, text: String, values: Array, labels: Array,
-		on_change: Callable) -> OptionButton:
-	var line := HBoxContainer.new()
-	var label := Label.new()
-	label.text = text
-	label.custom_minimum_size = Vector2(104, 0)
-	line.add_child(label)
-	var option := OptionButton.new()
-	option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for i in values.size():
-		option.add_item(String(labels[i]) if i < labels.size() else String(values[i]), i)
-		option.set_item_metadata(i, String(values[i]))
-	option.item_selected.connect(func(index: int) -> void:
-		on_change.call(String(option.get_item_metadata(index))))
-	var back := Button.new()
-	back.text = "< back"
-	back.pressed.connect(func() -> void:
-		var i := posmod(option.selected - 1, option.item_count)
-		option.select(i)
-		on_change.call(String(option.get_item_metadata(i))))
-	var next := Button.new()
-	next.text = "next >"
-	next.pressed.connect(func() -> void:
-		var i := posmod(option.selected + 1, option.item_count)
-		option.select(i)
-		on_change.call(String(option.get_item_metadata(i))))
-	line.add_child(back)
-	line.add_child(option)
-	line.add_child(next)
-	parent.add_child(line)
-	return option
-
-
-## A plain picker. `on_change` gets the chosen value.
+## A plain picker in a page. `on_change` gets the chosen value.
 func picker(parent: Container, text: String, values: Array, labels: Array,
 		on_change: Callable) -> OptionButton:
-	var option := OptionButton.new()
-	for i in values.size():
-		option.add_item(String(labels[i]) if i < labels.size() else String(values[i]), i)
-		option.set_item_metadata(i, String(values[i]))
-	option.item_selected.connect(func(index: int) -> void:
-		on_change.call(String(option.get_item_metadata(index))))
+	var option := _bar_option(values, labels, on_change)
 	row(parent, text, option)
 	return option
 
@@ -317,6 +457,6 @@ func body_labels() -> Array:
 
 static func pose_labels() -> Array:
 	var out: Array = []
-	for pose in Poses.names():
-		out.append(Poses.display_name(pose))
+	for p in Poses.names():
+		out.append(Poses.display_name(p))
 	return out

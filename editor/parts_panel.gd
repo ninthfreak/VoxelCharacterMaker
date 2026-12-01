@@ -34,7 +34,7 @@ func items_tab() -> ItemsWorkspace:
 
 func _build() -> void:
 	var box := section("Parts")
-	_list = make_list(box, 150)
+	_list = make_list(box)                               # a handful of parts: every row, so the page scrolls as one
 	_list.item_selected.connect(func(index: int) -> void:
 		if not is_guarded():
 			items_tab().select_part(index))

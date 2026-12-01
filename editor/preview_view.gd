@@ -2,41 +2,56 @@
 class_name PreviewView
 extends VBoxContainer
 
-## One 3D preview: a figure, a camera you can orbit, the labelled view buttons,
-## and optional region picking.
+## One 3D preview: a figure, a camera you can orbit, the labelled view buttons, a bar for what figure is shown
+## (body, head, pose, shading: the workspace fills it), and painting on the figure.
 ##
-## Every workspace has its own, so cycling bodies in the Clothes tab does not
-## disturb what the Preview tab is looking at. Only the visible one renders.
+## Every workspace has its own, so the camera of one tab is not moved by another. Only the visible one renders.
 ##
-## Mouse: left or middle drag orbits, right drag or shift+drag pans, wheel
-## zooms. Number keys 1-6 pick the fixed views (the shell forwards them to
-## whichever tab is showing).
+## Mouse: left or middle drag turns the view, right drag or shift+drag moves it, the wheel zooms. Number keys 1-6
+## pick the fixed views (the shell forwards them to whichever tab is showing).
+##
+## Painting (the tabs that cover a figure with a garment turn it on): the region under the pointer is lit up and
+## named, and a CLICK on it is reported (region_clicked). A drag still turns the view: there is no mode to switch
+## (the tick box "Click figure to pick regions" was one, and with it ticked the view could not be turned).
 ##
 ## The Items tab shows a held item on its own instead of a figure (show_item): an ItemStage, where the item is put
 ## together by hand. The stage sees the mouse and the keys first; what it does not use turns the camera.
 
-signal region_picked(region: String)
+## A region of the figure was clicked (painting on).
+signal region_clicked(region: String)
+## The pointer came over a region, or left the figure ("").
+signal region_hovered(region: String)
 
 ## What "Fit" frames: the whole figure, or just the head.
 enum Fit { FIGURE, HEAD }
+
+const DRAG_PX := 4.0                 ## a press that moves further than this is a drag, not a click
+const VIEW_HINT := "Drag: turn   |   Right-drag: move   |   Wheel: zoom"
 
 var camera: OrbitCamera = null
 ## The figure shown.
 var lowpoly_rig: LowpolyRig = null
 var pose_name: String = Poses.REST
 var fit_mode: int = Fit.FIGURE
-var picking_enabled := false
+## Whether a click on the figure is reported and the region under the pointer lit up.
+var painting := false: set = set_painting
+## What figure is shown: the workspace puts its Body, Head, Pose and Shading menus here. Hidden while an item is
+## shown on its own.
+var figure_bar: HFlowContainer = null
 
 var _container: SubViewportContainer = null
 var _viewport: SubViewport = null
-var _pick_toggle: CheckBox = null
-var _buttons: HBoxContainer = null
+var _buttons: HFlowContainer = null
 var _ground: MeshInstance3D = null
 ## The item shown on its own (show_item); hidden while a figure is shown.
 var item_stage: ItemStage = null
 var showing_item := false
 var _readout: Label = null
 var _toolbars: Array[Control] = []
+var _press_at := Vector2.INF        ## where the left button went down (INF: it is up)
+var _dragged := false
+var _hover := ""                    ## the region under the pointer
+var _hover_text := ""
 
 
 func _init() -> void:
@@ -44,27 +59,30 @@ func _init() -> void:
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	camera = OrbitCamera.new()
 
-	_buttons = HBoxContainer.new()
+	_buttons = HFlowContainer.new()
 	add_child(_buttons)
 	for i in camera.view_names().size():
 		var view := camera.view_names()[i]
 		var button := Button.new()
 		button.text = "%s (%d)" % [OrbitCamera.view_label(view), i + 1]
+		button.tooltip_text = "Look from the %s (key %d)" % [OrbitCamera.view_label(view).to_lower(), i + 1]
 		button.pressed.connect(func() -> void: camera.set_view(view))
 		_buttons.add_child(button)
 	var fit := Button.new()
 	fit.text = "Fit"
+	fit.tooltip_text = "Bring the whole of it back into view"
 	fit.pressed.connect(func() -> void:
 		camera.moved_by_user = false
 		fit_view())
 	_buttons.add_child(fit)
+	var how := Label.new()
+	how.text = "     " + VIEW_HINT
+	how.add_theme_color_override("font_color", Color8(160, 168, 184))
+	_buttons.add_child(how)
 
-	_pick_toggle = CheckBox.new()
-	_pick_toggle.text = "Click figure to pick regions"
-	_pick_toggle.visible = false
-	_pick_toggle.toggled.connect(func(on: bool) -> void:
-		picking_enabled = on)
-	_buttons.add_child(_pick_toggle)
+	figure_bar = HFlowContainer.new()
+	figure_bar.add_theme_constant_override("h_separation", 14)
+	add_child(figure_bar)
 
 	_container = SubViewportContainer.new()
 	_container.stretch = true
@@ -72,6 +90,7 @@ func _init() -> void:
 	_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_container.custom_minimum_size = Vector2(320, 320)
 	_container.gui_input.connect(_on_container_input)
+	_container.mouse_exited.connect(func() -> void: _set_hover(""))
 	# The view fits itself whenever the pane changes size, until the user
 	# takes the camera over: _ready runs before layout settles, so a fit done
 	# then is against a pane size that is about to change.
@@ -119,7 +138,7 @@ func _init() -> void:
 	item_stage.body_material = lowpoly_rig.material()
 	_viewport.add_child(item_stage)
 
-	# what a drag is doing, in words, by the pointer
+	# what a drag is doing, or what is under the pointer, in words, by the pointer
 	_readout = Label.new()
 	_readout.visible = false
 	_readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -132,12 +151,10 @@ func _init() -> void:
 	_container.add_child(_readout)
 
 
-## Offer "click to pick regions" -- the tabs that edit garments do.
-func allow_picking(on: bool) -> void:
-	_pick_toggle.visible = on
+func set_painting(on: bool) -> void:
+	painting = on
 	if not on:
-		picking_enabled = false
-		_pick_toggle.button_pressed = false
+		_set_hover("")
 
 
 ## Show a figure.
@@ -147,16 +164,21 @@ func show_lowpoly(figure: LowpolyFigure, flat: bool) -> void:
 	item_stage.visible = false
 	lowpoly_rig.visible = true
 	_ground.visible = true
-	_readout.visible = false
+	_readout.visible = not _hover_text.is_empty()
+	figure_bar.visible = true
 	_container.focus_mode = Control.FOCUS_NONE
-	_container.mouse_default_cursor_shape = Control.CURSOR_ARROW
+	if _hover.is_empty():
+		_container.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	camera.allow_flat = false                    # a figure is always looked at in perspective
 	for bar in _toolbars:
 		bar.visible = false
 	var first := lowpoly_rig.figure == null or was_item
+	var lit := lowpoly_rig.highlighted.duplicate()
 	lowpoly_rig.figure = null           # so that the shading changes without making the old figure's mesh again
 	lowpoly_rig.flat_shading = flat
 	lowpoly_rig.build(figure, Poses.get_pose(pose_name))       # posed as it is built: the cloth is laid once
+	if not lit.is_empty():
+		lowpoly_rig.highlight(lit)                              # the pointer is still over it
 	if first:
 		fit_if_untouched()
 
@@ -206,31 +228,93 @@ func _on_container_input(event: InputEvent) -> void:
 		_readout.visible = not item_stage.readout.is_empty()
 		if _readout.visible and event is InputEventMouse:
 			_readout.text = item_stage.readout
-			_readout.reset_size()
-			_readout.position = ((event as InputEventMouse).position + Vector2(18, 18)).min(
-				_container.size - _readout.size - Vector2(4, 4)).max(Vector2(4, 4))
+			_place_readout((event as InputEventMouse).position)
 		if used:
 			_container.accept_event()
 			return
-	if picking_enabled and event is InputEventMouseButton:
-		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and not mb.shift_pressed:
-			_pick_at(mb.position)
-			_container.accept_event()
-			return
+	elif painting and _paint_input(event):
+		_container.accept_event()
+		return
 	if camera.handle_input(event):
 		_container.accept_event()
 
 
-## Pick the region of the polygon under the pointer, in whatever pose the figure is in.
-func _pick_at(screen_position: Vector2) -> void:
+## Painting on the figure: a press that does not move is a click on the region under it; one that moves turns the
+## view as ever. Returns whether the camera should NOT see the event (the small movements of a click).
+func _paint_input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return false
+		if mb.pressed:
+			_press_at = mb.position
+			_dragged = false
+			return false
+		var clicked := _press_at != Vector2.INF and not _dragged and not mb.shift_pressed
+		_press_at = Vector2.INF
+		if clicked:
+			var region := region_at(mb.position)
+			if not region.is_empty():
+				region_clicked.emit(region)
+			_hover = ""                              # what a click did changes what is said of the region
+			_set_hover(region, mb.position)
+		return false
+	if event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if _press_at != Vector2.INF:
+			if not _dragged and mm.position.distance_to(_press_at) > DRAG_PX:
+				_dragged = true
+				_set_hover("")
+			return not _dragged                      # held still enough to be a click: the view does not creep
+		if mm.button_mask == 0:
+			_set_hover(region_at(mm.position), mm.position)
+		else:
+			_set_hover("")
+	return false
+
+
+## The region of the polygon under a point of the view, in whatever pose the figure is in ("" for none).
+func region_at(screen_position: Vector2) -> String:
+	if lowpoly_rig == null or lowpoly_rig.figure == null:
+		return ""
 	var from := camera.project_ray_origin(screen_position)
 	var into := lowpoly_rig.global_transform.affine_inverse()
 	var i := lowpoly_rig.pick(into * from, into.basis * camera.project_ray_normal(screen_position))
-	if i >= 0:
-		var region := String(lowpoly_rig.figure.polygons[i]["region"])
-		if not region.is_empty():
-			region_picked.emit(region)
+	return String(lowpoly_rig.figure.polygons[i]["region"]) if i >= 0 else ""
+
+
+func _set_hover(region: String, at: Vector2 = Vector2.ZERO) -> void:
+	if region != _hover:
+		_hover = region
+		if region.is_empty():
+			show_hover([], "")
+		region_hovered.emit(region)
+	if not _hover_text.is_empty():
+		_place_readout(at)
+
+
+## Say again what the pointer is over (what a click would do has changed: another thickness was chosen).
+func refresh_hover() -> void:
+	if not _hover.is_empty():
+		region_hovered.emit(_hover)
+
+
+## What the pointer is over, lit up and said: the workspace answers region_hovered with this. `regions`: what a
+## click would paint (the region, and its other side when the garment mirrors).
+func show_hover(regions: Array, text: String) -> void:
+	_hover_text = text
+	if lowpoly_rig != null:
+		lowpoly_rig.highlight(regions)
+	if showing_item:
+		return
+	_readout.text = text
+	_readout.visible = not text.is_empty()
+	_container.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not regions.is_empty() else Control.CURSOR_ARROW
+
+
+func _place_readout(pointer: Vector2) -> void:
+	_readout.reset_size()
+	_readout.position = (pointer + Vector2(18, 18)).min(_container.size - _readout.size - Vector2(4, 4)).max(Vector2(4, 4))
 
 
 # ------------------------------------------------------------ an item alone ---
@@ -245,6 +329,7 @@ func show_item(item: GarmentItem, colours: Dictionary, selected: int, mode: int,
 	lowpoly_rig.visible = false
 	_ground.visible = false
 	item_stage.visible = true
+	figure_bar.visible = false
 	_container.focus_mode = Control.FOCUS_CLICK
 	camera.allow_flat = true                     # straight-on views of an item are flat, to line parts up by eye
 	for bar in _toolbars:

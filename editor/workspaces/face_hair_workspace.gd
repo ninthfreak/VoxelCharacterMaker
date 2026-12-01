@@ -2,16 +2,24 @@
 class_name FaceHairWorkspace
 extends Workspace
 
-## The Face & Hair tab: eye colours, hair, and facial hair.
+## The Face & Hair tab: eye colours, hair, facial hair, and face accessories.
 ##
-## These work like clothes -- regions, roles, colourways, special shapes -- but
-## they are not optional and they live in their own area: a character always
-## has one eye set, one hair style, one facial-hair choice. "None" is a hair
-## style (bald) and a facial-hair choice (clean-shaven); it is not an absence.
+## Every character has exactly one eye set, one hair style and one facial-hair choice. "None" is a hair style
+## (bald) and a facial-hair choice (clean-shaven); it is not an absence. A face accessory is optional.
 ##
-## The head type can be changed here, because hair has to fit all five head
-## shapes and their widths differ. The preview frames the head by default; choosing a body shows the whole figure
-## (a body chosen and not seen was the owner's complaint: the view stayed on the head until Show was changed).
+## Each page shows what its kind of thing HAS, and nothing else (owner's usability check, docs/NOTES.md 4zq: a
+## beard's four switches and its length stood 1100 px down, under body regions, advice about legwear and a menu
+## offering to add a skirt to it):
+##
+##   Eyes             eye sets and their colours
+##   Hair             its shape (a ponytail, a bun), where it covers the head (painted on), its colours
+##   Facial hair      four parts, each on or off, and a length. Its colours follow the character.
+##   Face accessory   its shape (a long beard, horns), where it covers the head, its colours
+##
+## The view frames the head by default; choosing a body shows the whole figure (a body chosen and not seen was the
+## owner's complaint: the view stayed on the head until Show was changed).
+
+const PAINT_PAGES: Array[String] = ["Hair", "Face accessory"]
 
 var eye_set_id: String = ""
 var eye_colourway: String = ""
@@ -20,14 +28,11 @@ var hair: ItemSelection = null
 var facial_hair: ItemSelection = null
 var face_accessory: ItemSelection = null
 
-var _head_pick: OptionButton = null
-var _body_pick: OptionButton = null
 var _frame_pick: OptionButton = null
-var _tabs: TabContainer = null
 var _eyes_panel: EyeSetPanel = null
-var _hair_garment: GarmentPanel = null
-var _facial_garment: GarmentPanel = null
-var _accessory_garment: GarmentPanel = null
+var _hair_regions: RegionsPanel = null
+var _accessory_regions: RegionsPanel = null
+var _facial_shape: ShapesPanel = null
 
 
 func title() -> String:
@@ -36,8 +41,14 @@ func title() -> String:
 
 func _build() -> void:
 	view.fit_mode = PreviewView.Fit.HEAD
-	view.allow_picking(true)
-	view.region_picked.connect(_on_region_picked)
+	view.region_clicked.connect(func(region: String) -> void:
+		var panel := _painted()
+		if panel != null:
+			panel.paint(region))
+	view.region_hovered.connect(func(region: String) -> void:
+		var panel := _painted()
+		var said: Array = panel.describe(region) if panel != null else [[], ""]
+		view.show_hover(said[0], said[1]))
 
 	hair = ItemSelection.make(editor, "hair")
 	facial_hair = ItemSelection.make(editor, "facial_hair")
@@ -52,70 +63,66 @@ func _build() -> void:
 	facial_hair.changed.connect(rebuild)
 	face_accessory.changed.connect(rebuild)
 
-	heading(side, "Face and hair")
-	note(side, "Eyes, hair and facial hair work like clothes, but every character "
-		+ "has exactly one of each. Change the head to check a style fits them all.")
-	figure_controls(side, "The face is shown with its eyelids at rest. Eyelids, mouth and skin tone are chosen on the "
-		+ "Preview tab.")
-	_head_pick = cycler(side, "Head", editor.library.head_shapes(), [],
-		func(value: String) -> void:
-			head_shape = value
-			rebuild())
-	_body_pick = picker(side, "Body", editor.library.body_ids(), body_labels(),
-		func(value: String) -> void:
-			body_id = value
-			_frame("figure")                             # a body was chosen: show it
-			rebuild())
-	_frame_pick = picker(side, "Show", ["head", "figure"], ["The head", "The whole figure"], _frame)
+	_frame_pick = bar_picker("Show", ["head", "figure"], ["The head", "The whole figure"], _frame)
 
-	_tabs = TabContainer.new()
-	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	side.add_child(_tabs)
+	_eyes_panel = add_panel(EyeSetPanel.new(), null, page("Eyes")) as EyeSetPanel
 
-	var eyes_box := _tab("Eyes")
-	_eyes_panel = add_panel(EyeSetPanel.new(), null, eyes_box) as EyeSetPanel
+	_list_on("Hair", hair)
+	heading(page("Hair"), "Shape")
+	var hair_shape := ShapesPanel.new()
+	hair_shape.kinds.assign(["ponytail", "bun"])
+	add_panel(hair_shape, hair, page("Hair"))
+	heading(page("Hair"), "Where it covers the head")
+	_hair_regions = RegionsPanel.new()
+	_hair_regions.families = ["head"]
+	add_panel(_hair_regions, hair, page("Hair"))
+	_hair_regions.brush_changed.connect(view.refresh_hover)
+	add_panel(ColourPanel.new(), hair, page("Hair"))
 
-	var hair_box := _tab("Hair")
-	add_panel(ItemListPanel.new(), hair, hair_box)
-	_hair_garment = GarmentPanel.new()
-	_hair_garment.families = ["head"]
-	add_panel(_hair_garment, hair, hair_box)
-	add_panel(ColourPanel.new(), hair, hair_box)
+	_list_on("Facial hair", facial_hair)
+	_facial_shape = ShapesPanel.new()
+	_facial_shape.only = "facial_hair"
+	add_panel(_facial_shape, facial_hair, page("Facial hair"))
+	note(page("Facial hair"), "Its colour follows the character's hair and skin.")
 
-	var facial_box := _tab("Facial hair")
-	note(facial_box, "Facial hair follows each head's own jaw, chin and sideburns. "
-		+ "Its colours follow the character: stubble is always darker than the "
-		+ "skin, and hair is the hair worn.")
-	add_panel(ItemListPanel.new(), facial_hair, facial_box)
-	_facial_garment = GarmentPanel.new()
-	_facial_garment.families = ["head"]
-	add_panel(_facial_garment, facial_hair, facial_box)
-	add_panel(ColourPanel.new(), facial_hair, facial_box)
-
-	var accessory_box := _tab("Face accessory")
-	note(accessory_box, "Optional, one at a time: a long beard and the like, each a shape of its own with a few "
-		+ "settings (under Special shapes).")
-	add_panel(ItemListPanel.new(), face_accessory, accessory_box)
-	_accessory_garment = GarmentPanel.new()
-	_accessory_garment.families = ["head"]
-	add_panel(_accessory_garment, face_accessory, accessory_box)
-	add_panel(ColourPanel.new(), face_accessory, accessory_box)
+	_list_on("Face accessory", face_accessory)
+	heading(page("Face accessory"), "Shape")
+	var accessory_shape := ShapesPanel.new()
+	accessory_shape.kinds.assign(["long_beard", "horns"])
+	add_panel(accessory_shape, face_accessory, page("Face accessory"))
+	heading(page("Face accessory"), "Where it covers the head")
+	_accessory_regions = RegionsPanel.new()
+	_accessory_regions.families = ["head"]
+	add_panel(_accessory_regions, face_accessory, page("Face accessory"))
+	_accessory_regions.brush_changed.connect(view.refresh_hover)
+	add_panel(ColourPanel.new(), face_accessory, page("Face accessory"))
+	view.painting = section() in PAINT_PAGES
 
 
+## A page for one kind of thing: its list, in sight above the part that scrolls, and the chosen one's name.
+func _list_on(name: String, selection: ItemSelection) -> void:
+	var list := ItemListPanel.new()
+	list.rows = 5
+	add_panel(list, selection, page_head(name))
+	add_panel(ItemDetailsPanel.new(), selection, page(name))
 
-func _tab(name: String) -> VBoxContainer:
-	var box := VBoxContainer.new()
-	box.name = name
-	box.add_theme_constant_override("separation", 8)
-	_tabs.add_child(box)
-	return box
+
+## The panel a click on the figure paints with: the one on the page showing, or none.
+func _painted() -> RegionsPanel:
+	match section():
+		"Hair": return _hair_regions
+		"Face accessory": return _accessory_regions
+	return null
 
 
-## Bring a sub-tab forward: "Eyes", "Hair", "Facial hair" or "Face accessory".
-func show_section(name: String) -> void:
-	for i in _tabs.get_tab_count():
-		if _tabs.get_tab_title(i) == name:
-			_tabs.current_tab = i
+func _on_section() -> void:
+	view.painting = section() in PAINT_PAGES
+
+
+## A body was chosen: show it.
+func body_chosen() -> void:
+	_frame("figure")
+	rebuild()
 
 
 ## Frame the head or the whole figure, and say so in the Show menu.
@@ -147,9 +154,7 @@ func refresh() -> void:
 	hair.validate()
 	facial_hair.validate()
 	face_accessory.validate()
-	refresh_figure_controls()
-	select_value(_head_pick, head_shape)
-	body_id = refill_bodies(_body_pick, body_id)
+	refresh_bar()
 	# The eye panel works on this tab's own state rather than a selection, so
 	# nothing else tells it when that state has moved on.
 	if _eyes_panel != null:
@@ -165,17 +170,3 @@ func status_extra() -> String:
 	if face_accessory.item() != null:
 		out += "   |   accessory: %s" % face_accessory.item().name
 	return out
-
-
-func _on_region_picked(region: String) -> void:
-	var title := _tabs.get_tab_title(_tabs.current_tab)
-	var said := ""
-	if title == "Hair":
-		said = _hair_garment.select_region(region)
-	elif title == "Facial hair":
-		said = _facial_garment.select_region(region)
-	elif title == "Face accessory":
-		said = _accessory_garment.select_region(region)
-	else:
-		return
-	editor.set_status_hint(said)

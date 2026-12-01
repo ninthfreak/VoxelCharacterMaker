@@ -23,6 +23,11 @@ than silently changing course.
   (Ctrl+D for "duplicate", taken from a CAD tool, was rightly thrown out.)
 - Keep tools small. Items are a handful of parts and small in the game; fine detail is not worth controls. One way
   to do each thing, no modes or options for precision nobody will see, and no control that does nothing yet.
+- Check the editor the way a person meets it before calling it done: start it as the app starts (its own window
+  size, no file), go through the pages, and do the job with real mouse events. A test that calls a panel's method
+  passes while the button for it is two screens down. The rules that came out of doing this are in SPEC.md
+  section 8 ("How the tabs are laid out"): a page starts with its job; no list that scrolls inside a page that
+  scrolls; a note is one line; a click acts and a drag turns the view; a colour is a square of it beside its name.
 
 ## Conventions
 - Engine: current stable Godot 4.x, GDScript. The character assembly code (body + head + face + worn items -> a

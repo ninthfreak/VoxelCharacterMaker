@@ -20,7 +20,7 @@ var _name: LineEdit = null
 
 func _build() -> void:
 	var box := section("Saved characters")
-	_list = make_list(box, 110)
+	_list = make_list(box, 168)                          # it stands above the part of the page that scrolls
 	_list.item_selected.connect(func(index: int) -> void:
 		if is_guarded() or index < 0 or index >= _ids.size():
 			return
@@ -37,8 +37,11 @@ func _build() -> void:
 		{"text": "Rename", "action": _on_rename},
 		{"text": "Delete", "action": _on_delete},
 	])
-	hint(box, "A character is everything chosen on this tab but the pose and the shading. The game builds one by "
-		+ "its name (GameCharacter). Pick one to see it; Update saves the changes made to it.")
+	hint(box, "Pick one to see it. Update keeps the changes made to it.")
+	for child in box.get_children():
+		if child is HFlowContainer:
+			(child as Control).tooltip_text = "A character is everything chosen on this tab: body, head, skin, face, " \
+				+ "hair, clothes and what it holds. Not the pose or the shading."
 
 
 func refresh() -> void:

@@ -25,7 +25,7 @@ var _new_colourway: LineEdit = null
 
 func _build() -> void:
 	var sets := section("Eye sets")
-	_sets = make_list(sets, 90)
+	_sets = make_list(sets)
 	_sets.item_selected.connect(func(index: int) -> void:
 		if is_guarded() or index < 0 or index >= _set_ids.size():
 			return
@@ -50,8 +50,10 @@ func _build() -> void:
 		refresh())
 	_assignments = VBoxContainer.new()
 	colour.add_child(_assignments)
-	_new_colourway = labelled(colour, "New name", LineEdit.new()) as LineEdit
+	_new_colourway = labelled(colour, "Name", LineEdit.new()) as LineEdit
+	_new_colourway.placeholder_text = "a name for a new colourway"
 	button_row(colour, [{"text": "Add colourway", "action": _on_add_colourway}])
+	hint(colour, "Eyelids, mouth and skin tone are chosen on the Character tab.")
 
 
 func _eyes() -> EyeSet:
@@ -89,18 +91,18 @@ func _rebuild_assignments(eyes: EyeSet) -> void:
 	if eyes == null:
 		return
 	var way := option_value(_colourway)
-	var names := editor.wardrobe.palette_names()
-	var labels: Array = []
-	for key in names:
-		labels.append("%s   %s" % [key, JsonIO.colour_to_hex(editor.wardrobe.colour(key))])
+	var entries := palette_entries()                     # each colour's name, with a square of it
+	var names: Array = entries[0]
+	var labels: Array = entries[1]
+	var icons: Array = entries[2]
 	for role in EyeSet.ROLES:
 		var option := OptionButton.new()
 		labelled(_assignments, role, option)
 		var current := eyes.palette_key_for(way, role)
 		if names.has(current):
-			fill_options(option, names, current, labels)
+			fill_options(option, names, current, labels, icons)
 		else:                                           # shown as it is, not as the first colour in the list
-			fill_options(option, names + [current], current, labels + [missing_colour_label(current)])
+			fill_options(option, names + [current], current, labels + [missing_colour_label(current)], icons + [null])
 		option.item_selected.connect(func(_i: int) -> void:
 			if is_guarded():
 				return

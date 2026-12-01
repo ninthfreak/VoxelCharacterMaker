@@ -1963,6 +1963,86 @@ undo; "(none - bald)" as a choice; back and next on bodies; the layer headings o
    show; Clothes keeps "this item only". Medium to high difficulty; about 70% confident it is an improvement and
    not a loss (Clothes' own list of what is worn is sometimes handy for trying an item against others).
 
+## 4zr. Parts 1, 2 and 3 of the usability check, built (owner: "Build parts 1, 2 and 3. Then we'll talk about 4.")
+
+What 4zq found, fixed, and measured again the same way: the editor started as the app starts (1600 by 900, no
+file), every page walked, the same three jobs done with real mouse events.
+
+**Measured, before and after** (screens of scrolling on a page, at 1600 by 900):
+
+| Page | Before | After |
+|---|---|---|
+| Face & Hair, Facial hair | 1.9 (a beard's settings 1100 px down) | 1.0: the page is its 5 settings |
+| Face & Hair, Hair | 3.5 | 2.6, in the order used: shape, where it covers, colours, palette |
+| Clothes | Item 3.1, Colours 1.8, Outfits 0.9 | Item 1.0, Regions 2.0, Shapes 1.0, Colours 1.8, Outfits 1.0 |
+| Character (was Preview) | 3.2, the Outfit menu 807 px below the fold | four pages of 1.0; the Outfit menu is the first thing on Clothes |
+
+A new garment covering three parts of the front: **5 clicks and no scrolling** (New, the Regions page, three
+clicks on the figure). Before: New, tick the box, a click on the figure for one region (which gave up turning the
+view), then one to two screens of scrolling to an Apply button, for each region.
+
+**Part 1, the traps.**
+
+- The tick box "Click figure to pick regions" is gone. A press that does not move is a click and acts; one that
+  moves turns the view, as ever (`PreviewView._paint_input`; under 4 px counts as a click, and the view does not
+  move under it).
+- No list scrolls inside a page that scrolls. The Clothes tab's list of items is above the pages; a page's own
+  list (hair styles, saved characters) is in a part of the page that stays put (`Workspace.page_head`); every other
+  list shows all its rows (`EditorPanel.make_list` with no height). A test goes through every list in the editor
+  and fails on one that is inside a scrolling part with a scroll of its own.
+- The status line takes the room of the bar; a message takes what its words need. A message also appears by the
+  pointer for 4.5 seconds (`CharacterEditor.set_status_hint`): 26 px from the button pressed, measured; before, it
+  was only in the far corner of the window.
+- The Outfit menu on the Character tab says which saved outfit is on, or "(none of them: your own mix)".
+- Colours are squares beside their names: the palette is a grid of them, and every colour menu has them. The hex
+  codes are gone from lists (the picker has the code).
+- Gone: the Edge style menu (it did nothing; the setting stays in the file), Mirror on a beard, the Roles and
+  Colourways lists standing empty with "(none)" chosen, a Colourway menu with one colourway in it, and the notes
+  about the program's insides ("Not shown yet: edge style", "GameCharacter", "which mouth goes with which eyelids
+  is not decided").
+- One name each: Colour role, Thickness (the file still says bulk), Colourway, and the tab **Character** (it was
+  Preview; an older state file's "Preview" still opens it). The window and its message boxes say "Character
+  Maker" (the project's own name in `project.godot` is unchanged, so remembered files are not lost). **These names
+  are mine, and are one line each to change if the owner prefers others.**
+- The File and Edit menus show their keys. Above every view: "Drag: turn | Right-drag: move | Wheel: zoom".
+- The Clothes list is under its layers' names, the outermost first, as the Character tab's list is; in a layer by
+  kind, then by name.
+
+**Part 2, painting a garment on the figure** (`RegionsPanel`, `LowpolyRig.highlight`).
+
+- On the Regions page: a colour role and a thickness are chosen once. The part under the pointer is lit (a
+  see-through yellow wash and a line round it, both sides while "Both sides alike" is on) and named, with what a
+  click will do. A click covers it; a click on a part that has exactly that already bares it; on a part covered
+  another way it makes it that. One click, one undo step. The list under it is the same thing in words: a click on
+  a row does what a click on that part does (a trim band is one row thick and hard to hit).
+- The light is drawn from the figure's corners as posed, lifted 4 mm off the surface: the worry in 4zq (an outline
+  on a bending figure) came to nothing, because the rig could already say where every corner is in a pose. The
+  corners are worked out once per pose, not at every move of the mouse.
+- Found while testing: with "everything worn" showing, an item not marked worn did not appear, so painting on it
+  seemed to do nothing. The item being edited is always shown now, and the status line says so.
+- The same on Face & Hair for where a hair style or a face accessory covers the head.
+
+**Part 3, pages.**
+
+- One bar above the view on every tab: Body, Head, Pose, Shading (`Workspace._build_bar`), then what a tab adds.
+  Pose and shading are the editor's own now, like the body and head: chosen on one tab, they are the same on all.
+  The view lost about 35 px of height to the bar (70 where it wraps to two rows, on Clothes); each page gained 400.
+- `GarmentPanel` is gone. In its place: `ItemListPanel` (the list), `ItemDetailsPanel` (name, category, layer,
+  colourway, worn), `RegionsPanel` (paint), `ShapesPanel` (special shapes; a page offers the kinds that belong on
+  it, and "only" one kind for facial hair). A new facial hair starts with its four parts and length, as the
+  starter ones have.
+- A shape's setting says what it does in its tooltip, not in a line of grey under it.
+
+**Not done, on purpose.**
+
+- Part 4 (one character for the whole editor): the owner wants to talk about it first. The Clothes tab still has
+  its own hair choice and its own list of what is worn; Face & Hair its own hair, beard and eyes.
+- The Items tab's own notes and layout: gone through with the owner already (4zn). Only its list moved above the
+  scrolling part, and its body and pose menus into the bar.
+- Delete, Ctrl+C and Ctrl+V on clothes, colours and outfits: listed in 4zq, not in the parts chosen.
+- The Hair page is still 2.6 screens: the palette is at its end (it is on four pages in all). One palette, in one
+  place, would shorten it; where that place should be is a question for the owner.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

@@ -9,7 +9,8 @@ extends Control
 ##   Clothes       every clothing item with all its parameters and its special
 ##                 shapes, cycled through the eight bodies
 ##   Items         held items (weapons, shields, tools, potions), built from simple parts
-##   Preview       any combination of the above, as a whole character, posed
+##   Character     any combination of the above, as a whole character, posed; saved characters
+##                 (the tab was called Preview: PreviewWorkspace)
 ##
 ## The bodies and heads are made in Python (lowpoly/) and read from
 ## assets/lowpoly/; they are not edited here.
@@ -25,6 +26,12 @@ extends Control
 ## is showing are always on screen.
 
 const STATE_PATH := "user://editor_state.cfg"
+## What the window and its message boxes are called (the project's own name is from when the characters were voxels).
+const APP_NAME := "Character Maker"
+## A tab's name in an older state file, and what it is now.
+const OLD_TAB_NAMES := {"Preview": "Character"}
+## How long a message stays up by the pointer.
+const TOAST_SECONDS := 4.5
 
 signal wardrobe_replaced
 
@@ -46,6 +53,9 @@ var workspaces: Array = []
 ## is the body on the others). Each tab's body_id and head_shape are these.
 var body_id: String = "male_average"
 var head_shape: String = "round"
+## The pose and shading the figure is shown in: one choice for every tab, as the body is (the bar above each view).
+var pose: String = Poses.REST
+var shading: String = "flat"
 
 var _tabs: TabContainer = null
 var _title: Label = null
@@ -55,6 +65,10 @@ var _warning: Label = null
 ## the tabs' rebuilds own: sharing one label meant every rebuild wiped the
 ## message an action had just set.
 var _hint: Label = null
+## The same message, by the pointer for a few seconds: the corner of the window is far from the button pressed.
+var _toast: Label = null
+var _toast_timer: Timer = null
+var _pointer := Vector2(-1, -1)     ## where the mouse was last seen (the button just pressed is under it)
 var _menu_file: MenuButton = null
 var _menu_edit: MenuButton = null
 
@@ -80,6 +94,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Closing the window goes through the unsaved-changes prompt like Quit does.
 	get_tree().set_auto_accept_quit(false)
+	if get_window() != null:
+		get_window().title = APP_NAME
 
 	library = LowpolyLibrary.new()
 	if not library.load_all():
@@ -133,11 +149,13 @@ func _build_ui() -> void:
 	_menu_file.text = "File"
 	_menu_file.switch_on_hover = true
 	var file_popup := _menu_file.get_popup()
-	file_popup.add_item("New wardrobe", FileMenu.NEW)
-	file_popup.add_item("Open...", FileMenu.OPEN)
+	# Each with its key beside it (the menu takes the key, after a text box has had its chance at it: Ctrl+Z in a
+	# name box undoes the typing).
+	file_popup.add_item("New wardrobe", FileMenu.NEW, KEY_MASK_CMD_OR_CTRL | KEY_N)
+	file_popup.add_item("Open...", FileMenu.OPEN, KEY_MASK_CMD_OR_CTRL | KEY_O)
 	file_popup.add_separator()
-	file_popup.add_item("Save", FileMenu.SAVE)
-	file_popup.add_item("Save as...", FileMenu.SAVE_AS)
+	file_popup.add_item("Save", FileMenu.SAVE, KEY_MASK_CMD_OR_CTRL | KEY_S)
+	file_popup.add_item("Save as...", FileMenu.SAVE_AS, KEY_MASK_CMD_OR_CTRL | KEY_MASK_SHIFT | KEY_S)
 	file_popup.add_separator()
 	file_popup.add_item("Reopen last file", FileMenu.REOPEN_LAST)
 	file_popup.add_separator()
@@ -159,21 +177,38 @@ func _build_ui() -> void:
 
 	var status_row := HBoxContainer.new()
 	root.add_child(status_row)
+	# What is shown takes the room; a warning and the last message take what their words need and no more (they
+	# each had a fixed share, and the status was cut short beside an empty one).
 	_status = Label.new()
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status.size_flags_stretch_ratio = 1.4
 	_status.clip_text = true
 	status_row.add_child(_status)
 	_warning = Label.new()
 	_warning.add_theme_color_override("font_color", Palette.UI_ORANGE)
-	_warning.clip_text = true
 	status_row.add_child(_warning)
 	_hint = Label.new()
 	_hint.add_theme_color_override("font_color", Palette.UI_SKY)
-	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_hint.clip_text = true
 	status_row.add_child(_hint)
+
+	_toast = Label.new()
+	_toast.visible = false
+	_toast.top_level = true
+	_toast.z_index = 100
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast.add_theme_font_size_override("font_size", 17)
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.05, 0.06, 0.09, 0.94)
+	plate.border_color = Palette.UI_SKY
+	plate.set_border_width_all(2)
+	plate.set_content_margin_all(8)
+	plate.set_corner_radius_all(5)
+	_toast.add_theme_stylebox_override("normal", plate)
+	add_child(_toast)
+	_toast_timer = Timer.new()
+	_toast_timer.one_shot = true
+	_toast_timer.timeout.connect(func() -> void: _toast.visible = false)
+	add_child(_toast_timer)
 
 	_build_dialogs()
 
@@ -228,7 +263,7 @@ func _build_dialogs() -> void:
 	add_child(_unsaved_dialog)
 
 	_message_dialog = AcceptDialog.new()
-	_message_dialog.title = "Voxel Character Maker"
+	_message_dialog.title = APP_NAME
 	add_child(_message_dialog)
 
 
@@ -242,8 +277,9 @@ func _current() -> Workspace:
 func show_tab(title: String) -> void:
 	if _tabs == null:
 		return
+	var wanted := String(OLD_TAB_NAMES.get(title, title))
 	for i in _tabs.get_tab_count():
-		if _tabs.get_tab_title(i) == title:
+		if _tabs.get_tab_title(i) == wanted:
 			_tabs.current_tab = i
 			return
 
@@ -285,9 +321,21 @@ func show_status_line(from: Workspace, text: String, warning: String = "") -> vo
 	_refresh_title()
 
 
+## Say something about the last action: in the status line, and for a few seconds by the pointer, which is where
+## the button just pressed is (the corner of the window was the only place, and went unread).
 func set_status_hint(text: String) -> void:
-	if _hint != null:
-		_hint.text = text
+	if _hint == null:
+		return
+	_hint.text = text
+	_toast.visible = not text.is_empty()
+	if text.is_empty() or not is_inside_tree():
+		return
+	_toast.text = text
+	_toast.reset_size()
+	var room := get_viewport_rect().size - _toast.size - Vector2(8, 8)
+	var at := _pointer if _pointer.x >= 0.0 else get_global_mouse_position()
+	_toast.position = (at + Vector2(14, 22)).min(room).max(Vector2(8, 8))
+	_toast_timer.start(TOAST_SECONDS)
 
 
 func status_hint() -> String:
@@ -367,9 +415,9 @@ func _refresh_edit_menu() -> void:
 	popup.clear()
 	var undo_doc := next_undo_doc()
 	var redo_doc := next_redo_doc()
-	popup.add_item(_menu_label("Undo", undo_doc, true), EditMenu.UNDO)
+	popup.add_item(_menu_label("Undo", undo_doc, true), EditMenu.UNDO, KEY_MASK_CMD_OR_CTRL | KEY_Z)
 	popup.set_item_disabled(0, undo_doc.is_empty())
-	popup.add_item(_menu_label("Redo", redo_doc, false), EditMenu.REDO)
+	popup.add_item(_menu_label("Redo", redo_doc, false), EditMenu.REDO, KEY_MASK_CMD_OR_CTRL | KEY_Y)
 	popup.set_item_disabled(1, redo_doc.is_empty())
 
 
@@ -588,6 +636,11 @@ func _message(text: String) -> void:
 
 
 # -------------------------------------------------------------------- input --
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_pointer = (event as InputEventMouse).position
+
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if Engine.is_editor_hint():

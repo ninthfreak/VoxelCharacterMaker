@@ -120,14 +120,14 @@ func _run() -> void:
 	print("\nthe editor:")
 	_time("Clothes tab brought forward", func() -> void: ed.show_tab("Clothes"),
 		func() -> void:
-			ed.show_tab("Preview")
+			ed.show_tab("Character")
 			ed.clothes.mark_stale())
 	ed.show_tab("Clothes")
 	var cl := ed.clothes
 	_time("Clothes: select an item (the cloak)", func() -> void: cl.clothes.select("cloak"),
 		func() -> void: cl.clothes.select("tunic"))
 	cl.clothes.select("cloak")
-	var garment: GarmentPanel = cl._garment
+	var garment: ShapesPanel = cl._shapes
 	var flip := [0]
 	_time("Clothes: change one setting of the cloak's cape (its flare)", func() -> void:
 		flip[0] = 1 - flip[0]
@@ -144,7 +144,7 @@ func _run() -> void:
 		garment._special_index = 0
 		garment._set_param(0, "brim", 1 + flip[0], "Brim"))
 
-	ed.show_tab("Preview")
+	ed.show_tab("Character")
 	var pv := ed.preview
 	var bodies := ["female_average", "male_heavy"]
 	var which := [0]
@@ -175,7 +175,7 @@ func _run() -> void:
 	ed.show_tab("Face & Hair")
 	var fh := ed.face_hair
 	_time("Face & Hair: refresh() alone", func() -> void: fh.refresh())
-	_time("tab switch to Preview after a change (it catches up)", func() -> void: ed.show_tab("Preview"),
+	_time("tab switch to Character after a change (it catches up)", func() -> void: ed.show_tab("Character"),
 		func() -> void:
 			ed.show_tab("Face & Hair")
 			ed.preview.mark_stale())
