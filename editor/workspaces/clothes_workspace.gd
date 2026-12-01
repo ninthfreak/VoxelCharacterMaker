@@ -14,8 +14,6 @@ extends Workspace
 const SHOW_ITEM := "item"
 const SHOW_WORN := "worn"
 
-var body_id: String = "male_average"
-var head_shape: String = "round"
 var hair_id: String = ""
 var pose: String = Poses.REST
 var show_mode: String = SHOW_ITEM

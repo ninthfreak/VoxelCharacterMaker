@@ -49,9 +49,10 @@ godot --path .
 
 The editor is the project's main scene. It has four tabs:
 
-- **Face & Hair** -- eye sets (the open eye and eye colours), hair styles and
-  facial hair. These work like clothes, but every character has exactly one of
-  each ("none" counts as a choice). The head type can be changed here.
+- **Face & Hair** -- eye colours, hair styles and facial hair. These work like
+  clothes, but every character has exactly one of each ("none" counts as a
+  choice). The head type can be changed here. A body or head chosen on any tab
+  is the one shown on the others.
 - **Clothes** -- every clothing item with all its settings, including any
   special shapes. Cycle through the eight bodies to check an item on each.
   Click the figure to pick a region. Colours and outfits are here too.

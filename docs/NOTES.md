@@ -1796,6 +1796,27 @@ the starting colours); the whole by-hand suite now runs in the flat front view, 
 **Not done, from 4zm's list:** turning the view when there is no empty space or middle button, and trackpad
 gestures (8); the small things under 9. Both wait for the owner's own machine.
 
+## 4zo. The pixel eye editor out; a body chosen is shown, and shared by the tabs (owner, 2026-12)
+
+- **The eye grid is gone.** The Face & Hair tab's Eyes sub-tab still had the voxel-era editor: the open eye painted
+  cell by cell on a 5 by 6 grid (white, pupil, lid line), with a "both eyes" switch. Removed (`EyeBoxGrid` deleted,
+  the panel's Draw section with it); the sub-tab keeps eye sets (name, new, duplicate, delete) and their colours.
+  With nothing being drawn, the tab no longer holds the eyes wide open: the face is shown with its eyelids at rest.
+  **Still there underneath:** an `EyeSet` keeps the cells of the old drawing, and `LowpolyFace.shape_of` still takes
+  the oval's size and the pupil's place from them (`lowpoly/faces.py` the same). Nothing can edit them now, so every
+  eye set has the standard eye's shape. If eye shapes are to vary again, it should be by a couple of sizes (eye,
+  pupil) set by hand on the face, and the cells replaced by those numbers in both languages; not done unasked.
+- **"I have to fiddle with something before the body appears":** reproduced by starting the editor as the app does.
+  It opens on Face & Hair, whose view frames the head. Choosing a Body there changed the body but left the view on
+  the head, so nearly none of it showed until "Show" was switched to "The whole figure"; and for a shorter body the
+  view did not even follow the head down. Now choosing a body on that tab goes to the whole figure, and any tab's
+  view is framed again when the body it shows changes (a view of the head always; a view of the figure unless the
+  camera has been moved by hand, so stepping through bodies while zoomed in on the boots still works).
+- **One body and one head for every tab.** They were four separate choices (Face & Hair, Clothes, Items, Preview).
+  They are the editor's now (`CharacterEditor.body_id`, `head_shape`; each tab's own properties read and write
+  them). A tab not showing catches up when brought forward. Picking a saved character on the Preview tab brings its
+  body and head to the others too. Skin tone, hair and the rest stay each tab's own.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

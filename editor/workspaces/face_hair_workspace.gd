@@ -2,7 +2,7 @@
 class_name FaceHairWorkspace
 extends Workspace
 
-## The Face & Hair tab: eyes, hair, and facial hair.
+## The Face & Hair tab: eye colours, hair, and facial hair.
 ##
 ## These work like clothes -- regions, roles, colourways, special shapes -- but
 ## they are not optional and they live in their own area: a character always
@@ -10,10 +10,9 @@ extends Workspace
 ## style (bald) and a facial-hair choice (clean-shaven); it is not an absence.
 ##
 ## The head type can be changed here, because hair has to fit all five head
-## shapes and their widths differ. The preview frames the head by default.
+## shapes and their widths differ. The preview frames the head by default; choosing a body shows the whole figure
+## (a body chosen and not seen was the owner's complaint: the view stayed on the head until Show was changed).
 
-var body_id: String = "male_average"
-var head_shape: String = "round"
 var eye_set_id: String = ""
 var eye_colourway: String = ""
 
@@ -56,8 +55,8 @@ func _build() -> void:
 	heading(side, "Face and hair")
 	note(side, "Eyes, hair and facial hair work like clothes, but every character "
 		+ "has exactly one of each. Change the head to check a style fits them all.")
-	figure_controls(side, "The eyes are drawn from the eye set: an oval filling the cells it fills, a pupil over its "
-		+ "pupil cells.")
+	figure_controls(side, "The face is shown with its eyelids at rest. Eyelids, mouth and skin tone are chosen on the "
+		+ "Preview tab.")
 	_head_pick = cycler(side, "Head", editor.library.head_shapes(), [],
 		func(value: String) -> void:
 			head_shape = value
@@ -65,12 +64,9 @@ func _build() -> void:
 	_body_pick = picker(side, "Body", editor.library.body_ids(), body_labels(),
 		func(value: String) -> void:
 			body_id = value
+			_frame("figure")                             # a body was chosen: show it
 			rebuild())
-	_frame_pick = picker(side, "Show", ["head", "figure"], ["The head", "The whole figure"],
-		func(value: String) -> void:
-			view.fit_mode = PreviewView.Fit.HEAD if value == "head" else PreviewView.Fit.FIGURE
-			view.camera.moved_by_user = false
-			view.fit_view())
+	_frame_pick = picker(side, "Show", ["head", "figure"], ["The head", "The whole figure"], _frame)
 
 	_tabs = TabContainer.new()
 	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -122,6 +118,14 @@ func show_section(name: String) -> void:
 			_tabs.current_tab = i
 
 
+## Frame the head or the whole figure, and say so in the Show menu.
+func _frame(what: String) -> void:
+	view.fit_mode = PreviewView.Fit.HEAD if what == "head" else PreviewView.Fit.FIGURE
+	select_value(_frame_pick, what)
+	view.camera.moved_by_user = false
+	view.fit_view()
+
+
 func on_eyes_changed() -> void:
 	rebuild()
 
@@ -132,10 +136,7 @@ func make_request() -> CharacterRequest:
 	request.eye_set_id = eye_set_id
 	request.eye_colourway = eye_colourway
 	request.features = hair.as_worn() + facial_hair.as_worn() + face_accessory.as_worn()
-	# Wide open: no lid covers any of the drawing being edited, and the brow
-	# still shows (raised, above the eye) against the hair.
-	request.lids = "wide_open"
-	return request
+	return request                                   # eyelids at rest (the request's own)
 
 
 func refresh() -> void:
@@ -158,7 +159,7 @@ func refresh() -> void:
 ## The tab's own part of the status line.
 func status_extra() -> String:
 	var eyes := editor.wardrobe.eye_set(eye_set_id)
-	var out := "   |   eyes: %s, wide open   |   hair: %s   |   facial hair: %s" % [eyes.name if eyes != null else "basic",
+	var out := "   |   eyes: %s   |   hair: %s   |   facial hair: %s" % [eyes.name if eyes != null else "basic",
 		hair.item().name if hair.item() != null else "none",
 		facial_hair.item().name if facial_hair.item() != null else "none"]
 	if face_accessory.item() != null:

@@ -174,7 +174,6 @@ func _run() -> void:
 
 	ed.show_tab("Face & Hair")
 	var fh := ed.face_hair
-	_time("Face & Hair: draw eyes (one stroke ends)", func() -> void: fh._eyes_panel._on_drawn())
 	_time("Face & Hair: refresh() alone", func() -> void: fh.refresh())
 	_time("tab switch to Preview after a change (it catches up)", func() -> void: ed.show_tab("Preview"),
 		func() -> void:

@@ -15,6 +15,20 @@ signal edited(by: Object)
 
 var editor: CharacterEditor = null
 var view: PreviewView = null
+## The body and head shown: the editor's own, so the same on every tab. A tab that is not showing catches up when
+## it is brought forward (on_shown fills its menus and builds its figure again).
+var body_id: String:
+	get:
+		return editor.body_id if editor != null else "male_average"
+	set(value):
+		if editor != null:
+			editor.body_id = value
+var head_shape: String:
+	get:
+		return editor.head_shape if editor != null else "round"
+	set(value):
+		if editor != null:
+			editor.head_shape = value
 ## the figure's shading: "flat" or "smooth" (which the game uses is the owner's call)
 var shading: String = "flat"
 ## The controls column, inside a scroller.
@@ -27,6 +41,8 @@ var _shading_pick: OptionButton = null
 ## face's choices change (lids, mouth, eyes, brows), the face is drawn again on a copy of it, not the whole figure.
 var _dressed: Array = []
 var _dress_key := ""
+## The body this tab's view was last framed on: another body is another height, so the view is framed again.
+var _framed_body := ""
 
 
 func setup(p_editor: CharacterEditor) -> void:
@@ -99,6 +115,15 @@ func rebuild() -> void:
 		editor.show_status_line(self, "", "no low-poly body '%s' or head '%s'" % [request.body_id, request.head_shape])
 		return
 	view.show_lowpoly(figure, shading == "flat")
+	if figure.body_id != _framed_body:
+		# another body: its head is somewhere else and it may be shorter. A view of the head follows the head; a view
+		# of the figure is framed again unless the camera has been moved by hand (someone looking at the boots on
+		# body after body keeps looking at the boots).
+		_framed_body = figure.body_id
+		if view.fit_mode == PreviewView.Fit.HEAD:
+			view.fit_view()
+		else:
+			view.fit_if_untouched()
 	var warning := ""
 	if not figure.warnings.is_empty():
 		warning = figure.warnings[0] + ("" if figure.warnings.size() == 1 else " (and %d more)" % (figure.warnings.size() - 1))

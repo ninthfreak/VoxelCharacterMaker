@@ -2,12 +2,15 @@
 class_name EyeSetPanel
 extends EditorPanel
 
-## Eyes (SPEC.md section 5, and the face editor of section 8).
+## Eyes (SPEC.md section 5).
 ##
-## An eye set is the open eye, drawn once on the eye-box grid (one eye with the
-## other mirroring, or each eye separately), plus its colours. Every look is
-## made over it by lids and brow, chosen on the Preview tab. Eye colour is a
-## colourway.
+## An eye set is a named set of eye colours (its colourways: white, pupil, lash line). Every look is made over the
+## open eye by lids and brow, chosen on the Preview tab.
+##
+## The eye's shape is not edited here. It was once: painted cell by cell on a grid, from when the characters were
+## voxels. The owner had that taken out (2026-12): the low-poly eye is an oval, and a pixel grid has no place in that
+## art. An eye set still keeps the cells it was drawn with, and the oval still takes its size and its pupil's place
+## from them (LowpolyFace.shape_of); every set made here has the standard ones.
 ##
 ## The workspace owns what the preview shows -- eye_set_id and eye_colourway --
 ## and this panel changes them.
@@ -15,10 +18,6 @@ extends EditorPanel
 var _sets: ItemList = null
 var _set_ids: Array[String] = []
 var _set_name: LineEdit = null
-var _role: OptionButton = null
-var _both: CheckBox = null
-var _grid: EyeBoxGrid = null
-var _fit: Label = null
 var _colourway: OptionButton = null
 var _assignments: VBoxContainer = null
 var _new_colourway: LineEdit = null
@@ -36,39 +35,10 @@ func _build() -> void:
 	_set_name = labelled(sets, "Name", LineEdit.new()) as LineEdit
 	_set_name.text_submitted.connect(func(text: String) -> void: _rename_set(text))
 	button_row(sets, [
-		{"text": "New from standard", "action": _on_new_set},
+		{"text": "New", "action": _on_new_set},
 		{"text": "Duplicate", "action": _on_duplicate_set},
 		{"text": "Delete", "action": _on_delete_set},
 	])
-
-	var draw := section("Draw")
-	var tools := HFlowContainer.new()
-	draw.add_child(tools)
-	var paint_label := Label.new()
-	paint_label.text = "Paint with"
-	tools.add_child(paint_label)
-	_role = OptionButton.new()
-	fill_options(_role, EyeSet.ROLES, EyeSet.ROLE_PUPIL,
-		["white (W)", "pupil (P)", "lid line (L)"])
-	_role.item_selected.connect(func(_i: int) -> void:
-		_grid.role = option_value(_role)
-		_grid.queue_redraw())
-	tools.add_child(_role)
-	_both = CheckBox.new()
-	_both.text = "Both eyes (mirrored)"
-	_both.button_pressed = true
-	_both.toggled.connect(func(on: bool) -> void:
-		_grid.both_eyes = on
-		_grid.queue_redraw())
-	tools.add_child(_both)
-	_grid = EyeBoxGrid.new()
-	_grid.stroke_finished.connect(_on_drawn)
-	draw.add_child(_grid)
-	_fit = Label.new()
-	_fit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	draw.add_child(_fit)
-	hint(draw, "This is the eye wide open. Lids and brow are drawn over it; "
-		+ "pick them on the Preview tab.")
 
 	var colour := section("Eye colours")
 	_colourway = labelled(colour, "Colourway", OptionButton.new()) as OptionButton
@@ -109,35 +79,7 @@ func refresh() -> void:
 		fill_options(_colourway, eyes.colourway_names(),
 			way if eyes.colourways.has(way) else eyes.first_colourway())
 	end_guard()
-
-	_grid.eye_set = eyes
-	_grid.role = option_value(_role)
-	var colours := {}
-	if eyes != null:
-		for role in EyeSet.ROLES:
-			colours[role] = editor.wardrobe.eye_colour(eyes.id, option_value(_colourway), role)
-	_grid.colours = colours
-	_grid.queue_redraw()
-	_refresh_fit(eyes)
 	_rebuild_assignments(eyes)
-
-
-## Whether both eyes are drawn. The eye box is the same on every head, so a
-## drawing fits them all; an eye with nothing drawn is simply not shown.
-func _refresh_fit(eyes: EyeSet) -> void:
-	if eyes == null:
-		_fit.text = ""
-		return
-	var empty: Array[String] = []
-	for eye in [EyeSet.EYE_LEFT, EyeSet.EYE_RIGHT]:
-		if eyes.eye_cells(eye).is_empty():
-			empty.append("the screen-%s eye" % eye)
-	if empty.is_empty():
-		_fit.text = "ok  Both eyes are drawn; the eye box is the same on every head."
-		_fit.add_theme_color_override("font_color", Color8(160, 168, 184))
-	else:
-		_fit.text = "FAIL  Nothing drawn for %s: it will not be shown." % " or ".join(empty)
-		_fit.add_theme_color_override("font_color", Palette.UI_ORANGE)
 
 
 func _rebuild_assignments(eyes: EyeSet) -> void:
@@ -168,11 +110,6 @@ func _rebuild_assignments(eyes: EyeSet) -> void:
 
 
 # ------------------------------------------------------------------ actions --
-
-func _on_drawn() -> void:
-	commit("Draw eyes")
-	refresh()
-
 
 func _on_new_set() -> void:
 	var standard := EyeSet.standard()

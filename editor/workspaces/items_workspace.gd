@@ -27,8 +27,6 @@ const CENTRE_TIPS: Array[String] = ["Put the chosen part on the item's middle, a
 	"Put the chosen part on the item's middle, front to back (y 0)",
 	"Put the chosen part at the item's own height 0 (z 0), where the grip starts"]
 
-var body_id: String = "male_average"
-var head_shape: String = "round"
 var pose: String = Poses.REST
 var show_mode: String = SHOW_ITEM
 ## The part being edited: its number in the item's parts (-1 for none). It has the handles in the view.

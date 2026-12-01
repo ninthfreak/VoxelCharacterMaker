@@ -4,7 +4,7 @@ extends Control
 
 ## The in-engine character editor (SPEC.md section 8), as four separate tabs:
 ##
-##   Face & Hair   eye sets (the open eye), hair, facial hair: like clothes,
+##   Face & Hair   eye colours, hair, facial hair: like clothes,
 ##                 but one of each per character, in their own area
 ##   Clothes       every clothing item with all its parameters and its special
 ##                 shapes, cycled through the eight bodies
@@ -42,6 +42,10 @@ var clothes: ClothesWorkspace = null
 var items: ItemsWorkspace = null
 var preview: PreviewWorkspace = null
 var workspaces: Array = []
+## The body and head being looked at: one choice for every tab that shows a figure (owner: a body chosen on one tab
+## is the body on the others). Each tab's body_id and head_shape are these.
+var body_id: String = "male_average"
+var head_shape: String = "round"
 
 var _tabs: TabContainer = null
 var _title: Label = null

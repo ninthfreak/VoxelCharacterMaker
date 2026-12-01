@@ -63,6 +63,8 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 
 static func _fresh(ed: CharacterEditor) -> void:
 	ed.cancel_pending()
+	ed.body_id = "male_average"                          # one body and head for every tab: back to the first
+	ed.head_shape = "round"
 	ed._replace_wardrobe(Wardrobe.create_default(), "Test start")
 
 
@@ -95,7 +97,13 @@ static func _face_hair(t: TestReport, ed: CharacterEditor) -> void:
 	ed.show_tab("Face & Hair")
 	var fh := ed.face_hair
 	t.check(not fh.eye_set_id.is_empty(), "an eye set is chosen")
-	t.check(fh._eyes_panel._grid.eye_set == ed.wardrobe.eye_set(fh.eye_set_id), "and its open eye is on the drawing grid")
+	var drawing_tools := 0
+	for label in fh._eyes_panel.find_children("*", "Label", true, false):
+		drawing_tools += 1 if (label as Label).text in ["Draw", "Paint with"] else 0
+	t.check(drawing_tools == 0 and fh._eyes_panel._sets.item_count == 1 and fh._eyes_panel._colourway.item_count >= 1
+		and fh.make_request().lids == EyeLids.DEFAULT,
+		"the Eyes sub-tab has the eye sets and their colours, and no pixel grid to draw an eye on; the face is shown "
+		+ "with its eyelids at rest")
 
 	fh.hair.select("")
 	fh.facial_hair.select("")
@@ -136,14 +144,55 @@ static func _face_hair(t: TestReport, ed: CharacterEditor) -> void:
 		% [without, with_moustache])
 	beard.set_special_param(0, "moustache", true)
 
-	# Drawing the eye changes the face and is undoable.
+	# An eye colour is a wardrobe edit, and undoable.
 	var eyes := ed.wardrobe.eye_set(fh.eye_set_id)
-	var before := eyes.role_at(EyeSet.EYE_LEFT, 0, 0)
-	eyes.set_cell(EyeSet.EYE_LEFT, 0, 0, EyeSet.ROLE_LINE, true)
-	ed.commit("Draw eyes", fh)
-	t.check_equal(ed.next_undo_doc(), CharacterEditor.DOC_WARDROBE, "drawing eyes is a wardrobe edit")
+	var way := eyes.first_colourway()
+	var before := eyes.palette_key_for(way, EyeSet.ROLE_PUPIL)
+	eyes.set_palette_key(way, EyeSet.ROLE_PUPIL, "eye_blue")
+	ed.commit("Set pupil colour in %s" % way, fh)
+	t.check_equal(ed.next_undo_doc(), CharacterEditor.DOC_WARDROBE, "an eye colour is a wardrobe edit")
 	ed.undo()
-	t.check_equal(ed.wardrobe.eye_set(fh.eye_set_id).role_at(EyeSet.EYE_LEFT, 0, 0), before, "and undo takes it back")
+	t.check_equal(ed.wardrobe.eye_set(fh.eye_set_id).palette_key_for(way, EyeSet.ROLE_PUPIL), before, "and undo takes it back")
+
+	# A body chosen here is shown, and is the body on every tab.
+	t.check(fh.view.fit_mode == PreviewView.Fit.HEAD, "the tab starts on the head")
+	var short_at := -1
+	for k in fh._body_pick.item_count:
+		if String(fh._body_pick.get_item_metadata(k)) == "female_short":
+			short_at = k
+	fh._body_pick.select(short_at)
+	fh._body_pick.item_selected.emit(short_at)
+	var whole := fh.view.lowpoly_rig.figure_aabb("")
+	t.check(fh.body_id == "female_short" and fh.view.lowpoly_rig.figure.body_id == "female_short"
+		and fh.view.fit_mode == PreviewView.Fit.FIGURE and Workspace.option_value(fh._frame_pick) == "figure"
+		and fh.view.camera.target.is_equal_approx(whole.get_center()),
+		"choosing a body shows it: the view goes to the whole figure, framed on it (it stayed on the head before, "
+		+ "and the body could not be seen)")
+	t.check(ed.body_id == "female_short" and ed.clothes.body_id == "female_short" and ed.preview.body_id == "female_short"
+		and ed.items.body_id == "female_short", "and it is the body on every tab")
+	ed.show_tab("Clothes")
+	t.check(ed.clothes.view.lowpoly_rig.figure.body_id == "female_short"
+		and Workspace.option_value(ed.clothes._body_pick) == "female_short",
+		"the Clothes tab, brought forward, shows that body and its Body menu says so")
+	ed.clothes._head_pick.select(2)
+	ed.clothes._head_pick.item_selected.emit(2)
+	var head := Workspace.option_value(ed.clothes._head_pick)
+	ed.show_tab("Preview")
+	t.check(ed.preview.head_shape == head and ed.preview.view.lowpoly_rig.figure.head_shape == head
+		and ed.preview.view.lowpoly_rig.figure.body_id == "female_short" and Workspace.option_value(ed.preview._head_pick) == head,
+		"a head chosen on the Clothes tab is the head on the Preview tab too, with the same body")
+	ed.preview.load_character(ed.wardrobe.character("farmer"))
+	ed.show_tab("Face & Hair")
+	t.check(fh.body_id == "male_heavy" and fh.view.lowpoly_rig.figure.body_id == "male_heavy",
+		"a saved character picked on the Preview tab brings its body to the other tabs")
+	fh._frame("head")
+	var head_box := fh.view.lowpoly_rig.figure_aabb("head")
+	ed.preview.body_id = "male_short"
+	fh.rebuild()
+	var short_head := fh.view.lowpoly_rig.figure_aabb("head")
+	t.check(short_head.get_center().y < head_box.get_center().y - 0.1
+		and fh.view.camera.target.is_equal_approx(short_head.get_center()),
+		"with the view on the head, a shorter body's head (lower down) is framed again, not left half out of view")
 
 
 # ----------------------------------------------------------------- clothes --

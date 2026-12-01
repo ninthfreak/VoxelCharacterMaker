@@ -570,7 +570,14 @@ Features (roughly in priority order):
   update), palette editing.
 - **Garment editing:** pick regions on the figure or from a list; set role + bulk per region; mirror flag; edge style.
 - **Special items:** choose a type, edit its parameters with live preview.
-- **Face editor:** a grid of the eye box; edit one eye, the other mirrors. (Expressions were retired: lids make them.)
+- **Eyes:** an eye set is a name and its eye colours (white, pupil, lash line), chosen on the Face & Hair tab.
+  *The grid on which an eye was painted cell by cell was taken out (owner, 2026-12): the low-poly eye is an oval, and
+  a pixel editor does not belong to that art.* An eye set still keeps the cells of the old drawing, which give the
+  oval its size and its pupil its place; every set made now has the standard ones. (Expressions were retired: lids
+  make them.)
+- **One body and head for every tab** (owner, 2026-12): a body or a head chosen on any tab that shows a figure is
+  the one on the others (the Items tab shows it only with the item in a hand). Choosing a body always shows it: on
+  the Face & Hair tab, whose view is on the head, the view goes to the whole figure.
 - **Body editing:** *built for the voxel bodies and removed with them in phase 5; the low-poly bodies are made in
   Python (`lowpoly/`).* The voxel design was: parts as layers, one owner per cell, mandatory mirror pairs, row-band guides, pivot
   markers, and a **pose preview** (arms raised, mid-stride, sitting) — the real test of part splits and pivots.

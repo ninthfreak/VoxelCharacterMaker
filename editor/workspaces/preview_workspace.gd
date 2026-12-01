@@ -10,8 +10,6 @@ extends Workspace
 ## The choices here are not themselves edits: trying things changes nothing.
 ## Saving, updating, renaming or deleting a character is (CharacterPanel).
 
-var body_id: String = "male_average"
-var head_shape: String = "round"
 var pose: String = Poses.REST
 var lids: String = EyeLids.DEFAULT
 var mouth: String = Mouths.DEFAULT
