@@ -2035,13 +2035,60 @@ view), then one to two screens of scrolling to an Apply button, for each region.
 
 **Not done, on purpose.**
 
-- Part 4 (one character for the whole editor): the owner wants to talk about it first. The Clothes tab still has
-  its own hair choice and its own list of what is worn; Face & Hair its own hair, beard and eyes.
+- Part 4 (one character for the whole editor): the owner wanted to talk about it first. Built since: 4zs.
 - The Items tab's own notes and layout: gone through with the owner already (4zn). Only its list moved above the
   scrolling part, and its body and pose menus into the bar.
 - Delete, Ctrl+C and Ctrl+V on clothes, colours and outfits: listed in 4zq, not in the parts chosen.
 - The Hair page is still 2.6 screens: the palette is at its end (it is on four pages in all). One palette, in one
   place, would shorten it; where that place should be is a question for the owner.
+
+## 4zs. Part 4: one current character, in a selector always in sight (owner)
+
+The owner's words, in order: "there needs to be a selector for current character that's always visible and always
+in the same place. Grayed out if in an area where it's not relevant, which I think is only the item builder so
+far." Then, to my question about what becomes of changes made to a character: "creating a 'character' is an aspect
+of the final view, where you can assemble items together. Outside of that view, there aren't any relevant changes
+to a character, because we're only working on parts." Then yes to the plan that followed, with changes on the
+Character tab kept at once.
+
+**What is built.**
+
+- **The selector** is in the top row beside File and Edit (`CharacterEditor._who_pick`, `character_id`,
+  `select_character`). It lists the wardrobe's characters by name, and is greyed out (its name with it) on the
+  Items tab while an item is shown on its own; with the item in a hand it is live. Which character was current is
+  remembered with the last file.
+- **Every view shows the current character** (`CharacterEditor.character_request`), with the part being made on it:
+  - Clothes: "Show: this item only" (on the character's bare body) or "on the character" (its hair and what it
+    wears, and the item being edited on top, whether it wears it or not; the status line says when it does not).
+  - Face & Hair: the thing being worked on is in place of the character's own of that kind, on its page (eyes on
+    Eyes, hair on Hair, and so on); the rest is the character's own. Picking a character puts the lists on what it
+    has. **What it wears that covers the head is left off there** (a hood, a hat: `FaceHairWorkspace.covers_head`),
+    or the hair being edited could not be seen; the status line names what was left off. This was the unknown I
+    flagged before building, and leaving it off is my call: easy to change.
+  - Items, in a hand: the current character holds it there, in place of what it holds in that hand.
+- **The tabs that make parts change nothing of a character.** The bar's Body and Head there are a try-on (the
+  stand: `CharacterEditor.body_id`, `head_shape`), carried between those tabs; picking a character or showing the
+  Character tab puts the character's own back. A test steps a body on the Clothes tab and checks that the character
+  keeps its own, that there is no undo step, and that the file is not marked changed.
+- **The Character tab is where a character is changed, and a choice there is the character's at once**: one undo
+  step each ("Set hair of Farmer"); choosing what it has already is none. `PreviewWorkspace`'s fields are the
+  current character's own (they read from it and write to it); there is no working copy, no "Update", no "changed
+  since saved", and nothing to lose by picking another character. The Who page (it was Saved) has a name box, New
+  (an average body, the first eyes and hair, the everyday outfit), Duplicate and Delete, as an item has.
+- **Dressing is on the Character tab only.** The Clothes tab lost its Worn tick, its Hair menu and its Outfits
+  page. Outfits are under the Outfit menu on Character, Clothes: keep what is worn as a new outfit; Update and
+  Delete act on the outfit last worn or saved, and say its name on the button.
+
+**Things to know.**
+
+- A new wardrobe starts on its first character by name, which in the starter wardrobe is the Elder (short, with a
+  long beard). It is the model for whatever is made until another is picked. If a plainer model is wanted to start
+  on, the starter wardrobe could have one; not added unasked.
+- Going to the Character tab ends a body try-on (it shows the character as it is, and there is one stand).
+- With no character in the wardrobe the selector says "(none yet)", the tabs show a plain figure, and the Character
+  tab offers New.
+- 731 tests pass. Looked at on screen, started as the app starts: each tab with the selector, the Items tab with it
+  greyed out, the Who and Clothes pages.
 
 ## 5. Still open, for the owner
 

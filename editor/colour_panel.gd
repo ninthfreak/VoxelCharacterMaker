@@ -349,11 +349,9 @@ func _way(it: GarmentItem) -> String:
 	return it.first_colourway()
 
 
-## Choose a colourway for the item, here as in its list: the preview, and a worn item, show it.
+## Choose a colourway for the item, here as on its Item page: the view shows it.
 func _show_colourway(name: String) -> void:
 	if selection == null:
 		_rebuild_assignments()
 		return
 	selection.set_colourway(name)
-	if workspace != null and workspace.has_method("set_worn_colourway") and workspace.call("is_worn", selection.item_id):
-		workspace.call("set_worn_colourway", selection.item_id, name)

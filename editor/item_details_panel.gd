@@ -2,15 +2,12 @@
 class_name ItemDetailsPanel
 extends EditorPanel
 
-## What the chosen item is: its name and, for clothing, its category, its layer and whether it is worn; and which of
-## its colourways is being looked at (when it has more than one).
+## What the chosen item is: its name and, for clothing, its category and its layer; and which of its colourways is
+## being looked at (when it has more than one). Whether a character wears it is the Character tab's business.
 ##
 ## A clothing item's Layer says where it is worn among the others (GarmentItem.LAYERS): where two worn things cover
 ## the same part of the body, the one in the higher layer shows. It took the place of a "Draws at" number. The
 ## number is still in the file, and still decides between two items of the same layer and thickness by their kind.
-
-## Clothing has a Worn box.
-var show_worn := false
 
 var _none: Label = null
 var _details: VBoxContainer = null
@@ -18,7 +15,6 @@ var _name: LineEdit = null
 var _category: OptionButton = null
 var _layer: OptionButton = null
 var _colourway: OptionButton = null
-var _worn: CheckBox = null
 
 
 func _build() -> void:
@@ -65,18 +61,7 @@ func _build() -> void:
 	_colourway.item_selected.connect(func(_i: int) -> void:
 		if is_guarded():
 			return
-		selection.set_colourway(option_value(_colourway))
-		if show_worn and workspace.has_method("set_worn_colourway"):
-			workspace.call("set_worn_colourway", selection.item_id, option_value(_colourway)))
-
-	_worn = CheckBox.new()
-	_worn.text = "Worn (with \"Show: everything worn\")"
-	_worn.toggled.connect(func(on: bool) -> void:
-		if is_guarded():
-			return
-		workspace.call("set_worn", selection.item_id, on)
-		workspace.edited.emit(self))                     # the list says "worn"
-	_details.add_child(_worn)
+		selection.set_colourway(option_value(_colourway)))
 
 
 func refresh() -> void:
@@ -98,9 +83,6 @@ func refresh() -> void:
 		fill_options(_layer, GarmentItem.LAYERS, it.layer, layer_labels)
 		fill_options(_colourway, it.colourway_names(), selection.colourway)
 		_colourway.get_parent().visible = it.colourways.size() > 1         # with one there is nothing to choose
-		_worn.visible = show_worn
-		if show_worn and workspace.has_method("is_worn"):
-			_worn.button_pressed = workspace.call("is_worn", it.id)
 	end_guard()
 
 

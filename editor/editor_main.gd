@@ -49,8 +49,13 @@ var clothes: ClothesWorkspace = null
 var items: ItemsWorkspace = null
 var preview: PreviewWorkspace = null
 var workspaces: Array = []
-## The body and head being looked at: one choice for every tab that shows a figure (owner: a body chosen on one tab
-## is the body on the others). Each tab's body_id and head_shape are these.
+## The current character: whose look every view shows (owner, 2026-12: "a selector for current character that's
+## always visible and always in the same place"). One of the wardrobe's saved characters, or "" when it has none.
+## It is CHANGED only on the Character tab; the other tabs make parts, and show them on it.
+var character_id: String = ""
+## The body and head on the stand: what every view shows. A character picked puts its own here. On the tabs that
+## make parts (Face & Hair, Clothes, Items) another can be chosen in the bar to try a part on, which changes
+## nothing of the character; on the Character tab the bar's choice IS the character's.
 var body_id: String = "male_average"
 var head_shape: String = "round"
 ## The pose and shading the figure is shown in: one choice for every tab, as the body is (the bar above each view).
@@ -71,6 +76,9 @@ var _toast_timer: Timer = null
 var _pointer := Vector2(-1, -1)     ## where the mouse was last seen (the button just pressed is under it)
 var _menu_file: MenuButton = null
 var _menu_edit: MenuButton = null
+var _who_pick: OptionButton = null
+var _who_label: Label = null
+var _who_ids: Array[String] = []
 
 var _open_dialog: FileDialog = null
 var _save_dialog: FileDialog = null
@@ -111,8 +119,12 @@ func _ready() -> void:
 		wardrobe = Wardrobe.create_default()
 	_ensure_eye_set()
 	history.reset(wardrobe.to_json())
+	character_id = String(state.get("character", ""))
+	_validate_character()
+	_to_own_body()
 
 	_build_ui()
+	refresh_character_pick()
 	history.changed.connect(_refresh_edit_menu)
 	_refresh_edit_menu()
 	_refresh_title()
@@ -167,6 +179,18 @@ func _build_ui() -> void:
 	_menu_edit.switch_on_hover = true
 	_menu_edit.get_popup().id_pressed.connect(_on_edit_menu)
 	bar.add_child(_menu_edit)
+	# Whose look the views show: here on every tab, greyed out where no character is shown (an item on its own).
+	bar.add_child(VSeparator.new())
+	_who_label = Label.new()
+	_who_label.text = " Character"
+	bar.add_child(_who_label)
+	_who_pick = OptionButton.new()
+	_who_pick.custom_minimum_size = Vector2(190, 0)
+	_who_pick.item_selected.connect(func(index: int) -> void:
+		if index >= 0 and index < _who_ids.size():
+			select_character(_who_ids[index]))
+	bar.add_child(_who_pick)
+	bar.add_child(VSeparator.new())
 	_title = Label.new()
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(_title)
@@ -226,7 +250,8 @@ func _build_ui() -> void:
 	_tabs.tab_changed.connect(func(_index: int) -> void:
 		var current: Workspace = _current()
 		if current != null:
-			current.on_shown())
+			current.on_shown()
+		refresh_character_pick())
 
 
 func _build_dialogs() -> void:
@@ -289,6 +314,74 @@ func current_tab_title() -> String:
 	return ws.title() if ws != null else ""
 
 
+# ------------------------------------------------------- the current character --
+
+## The character every view shows, or null when the wardrobe has none.
+func current_character() -> CharacterDef:
+	return wardrobe.character(character_id) if wardrobe != null and not character_id.is_empty() else null
+
+
+## Pick whose look the views show. Its own body and head go on the stand (a body tried on a part is forgotten).
+func select_character(id: String) -> void:
+	character_id = id
+	_validate_character()
+	_to_own_body()
+	refresh_character_pick()
+	for ws in workspaces:
+		(ws as Workspace).on_character_changed()
+		(ws as Workspace).mark_stale()
+	var current := _current()
+	if current != null:
+		current.on_shown()
+
+
+## The request the current character is built from, on the stand's body and head: what a tab starts from before
+## putting the part it is making on it. With no character, a plain figure.
+func character_request() -> CharacterRequest:
+	var who := current_character()
+	var request := who.make_request(wardrobe) if who != null else CharacterRequest.make(body_id, head_shape, wardrobe)
+	request.body_id = body_id
+	request.head_shape = head_shape
+	return request
+
+
+## A character that is no longer there (deleted, or undone away) gives way to the first one.
+func _validate_character() -> void:
+	if wardrobe == null:
+		character_id = ""
+	elif wardrobe.character(character_id) == null:
+		var ids := wardrobe.character_ids()
+		character_id = ids[0] if not ids.is_empty() else ""
+
+
+func _to_own_body() -> void:
+	var who := current_character()
+	if who != null:
+		body_id = who.body_id
+		head_shape = who.head_shape
+
+
+## The selector says who is current, and is greyed out where the tab showing shows no character.
+func refresh_character_pick() -> void:
+	if _who_pick == null or wardrobe == null:
+		return
+	_who_ids = wardrobe.character_ids()
+	_who_pick.clear()
+	for id in _who_ids:
+		_who_pick.add_item(wardrobe.character(id).name)
+	if _who_ids.is_empty():
+		_who_pick.add_item("(none yet)")
+	var at := _who_ids.find(character_id)
+	_who_pick.select(maxi(0, at))
+	var current := _current()
+	var used := current == null or current.uses_character()
+	_who_pick.disabled = _who_ids.is_empty() or not used
+	_who_label.modulate = Color(1, 1, 1, 0.45) if _who_pick.disabled else Color.WHITE     # its name greys with it
+	_who_pick.tooltip_text = "Make a character on the Character tab." if _who_ids.is_empty() \
+		else ("Whose look the views show. A character is changed on the Character tab only." if used
+		else "Not used here: an item is shown on its own.")
+
+
 # -------------------------------------------------------------- documents --
 
 ## Panels call this after changing the wardrobe: undo entry, dirty flag, and a
@@ -304,6 +397,7 @@ func commit(label: String, from: Workspace = null, merge: bool = false) -> void:
 	if from != null:
 		from.rebuild()
 	_refresh_title()
+	refresh_character_pick()                         # a character named, made or deleted
 
 
 func mark_others_stale(except: Workspace) -> void:
@@ -472,6 +566,8 @@ func _apply_snapshot(doc: String, snapshot: Dictionary) -> void:
 
 ## Everything that shows the wardrobe has to look again.
 func _announce_wardrobe() -> void:
+	_validate_character()                            # the character may be one that is no longer there
+	refresh_character_pick()
 	wardrobe_replaced.emit()
 	var ws := _current()
 	if ws != null:
@@ -523,6 +619,9 @@ func _replace_wardrobe(new_wardrobe: Wardrobe, label: String) -> void:
 	_ensure_eye_set()
 	history.reset(wardrobe.to_json(), label)
 	forget_edits(DOC_WARDROBE)
+	character_id = ""                                # another file: its first character, on its own body
+	_validate_character()
+	_to_own_body()
 	for ws in workspaces:
 		(ws as Workspace).start_fresh()
 	_announce_wardrobe()
@@ -687,6 +786,7 @@ func _save_state() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("editor", "wardrobe_path", wardrobe.path if wardrobe != null else "")
 	cfg.set_value("editor", "tab", current_tab_title())
+	cfg.set_value("editor", "character", character_id)
 	cfg.save(state_path)
 
 

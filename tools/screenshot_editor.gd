@@ -16,6 +16,7 @@ extends SceneTree
 ##   --name NAME       the file name, without .png
 ##   --select ID       select a wardrobe item (in its own section)
 ##   --part N          on the Items tab, choose part N (from 0)
+##   --character ID    make this saved character the current one (the selector in the top row)
 ##   --scroll PIXELS   scroll the page showing down
 ##   --preview K=V     set one of the Preview tab's choices before the shot (repeatable), e.g.
 ##                     shading=smooth, body_id=female_short, head_shape=strong, pose=sitting, skin_tone=tan,
@@ -40,6 +41,7 @@ var _set: Dictionary = {}
 var _view := ""
 var _open := ""
 var _part := -1
+var _character := ""
 
 
 func _initialize() -> void:
@@ -65,6 +67,8 @@ func _initialize() -> void:
 			_open = String(args[i + 1])
 		elif String(args[i]) == "--part" and i + 1 < args.size():
 			_part = int(args[i + 1])
+		elif String(args[i]) == "--character" and i + 1 < args.size():
+			_character = String(args[i + 1])
 		elif String(args[i]) == "--view" and i + 1 < args.size():
 			_view = String(args[i + 1])
 		elif String(args[i]) == "--preview" and i + 1 < args.size():
@@ -89,6 +93,8 @@ func _process(_delta: float) -> bool:
 	if _frames == 3 and _editor != null:
 		if not _open.is_empty():
 			_editor.call("_do_open", _open)
+		if not _character.is_empty():
+			_editor.call("select_character", _character)
 		if not _tab.is_empty():
 			_editor.call("show_tab", _tab)
 		var ws: Object = _editor.call("_current")

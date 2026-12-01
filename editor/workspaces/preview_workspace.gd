@@ -2,42 +2,89 @@
 class_name PreviewWorkspace
 extends Workspace
 
-## The Character tab (it was called Preview): put together anything made in the other tabs -- a body, a head, eyes
-## in a colour, hair, facial hair, clothes, held items -- and see the whole character, posed; and save it as a
-## character (CharacterDef) the game can build by name.
+## The Character tab (it was called Preview): where a character is made and changed. The other tabs make parts;
+## here they are put together into someone -- a body, a head, a skin tone, eyes, eyelids, hair, facial hair,
+## clothes, held items -- who is kept in the wardrobe file (CharacterDef) for the game to build by name.
 ##
-## Four pages, so that each is in reach without scrolling past the others (they were one column three screens
-## long, with the clothes two screens down):
+## The character shown is the editor's current one (CharacterEditor.character_id: the selector in the top row).
+## **Everything chosen here changes that character at once**, as an edit that Ctrl+Z undoes, the way an item is
+## edited on its own tab. (It was a try-out until "Update" was pressed, with a "changed since saved" state and
+## changes lost when another character was picked.) The fields below ARE the current character's: they read from
+## it and write to it.
 ##
-##   Saved          the saved characters, and what the one shown is made of
+## Four pages:
+##
+##   Who            its name; New, Duplicate, Delete; what it is made of
 ##   Face & hair    skin, eyelids, mouth, brows, eyes, hair, facial hair, face accessory
-##   Clothes        an outfit, and each item on or off, by layer
+##   Clothes        an outfit, and each item on or off, by layer; saving what is worn as an outfit
 ##   Held           what is in each hand
 ##
-## The choices here are not themselves edits: trying things changes nothing.
-## Saving, updating, renaming or deleting a character is (CharacterPanel).
+## The pose, the animation and the shading are how it is looked at, not who it is: they are not kept.
 
-var lids: String = EyeLids.DEFAULT
-var mouth: String = Mouths.DEFAULT
-var skin_tone: String = Palette.DEFAULT_SKIN
+var lids: String:
+	get: return _of("lids", EyeLids.DEFAULT)
+	set(value): _put("lids", value)
+var mouth: String:
+	get: return _of("mouth", Mouths.DEFAULT)
+	set(value): _put("mouth", value)
+var skin_tone: String:
+	get: return _of("skin_tone", Palette.DEFAULT_SKIN)
+	set(value): _put("skin_tone", value)
 ## A hair palette colour whose brow to use; "" = follow the hair worn.
-var brow_hair: String = ""
-var eye_set_id: String = ""
-var eye_colourway: String = ""
-var hair_id: String = ""
-var hair_colourway: String = ""
-var facial_id: String = ""
-var facial_colourway: String = ""
-var accessory_id: String = ""
-var accessory_colourway: String = ""
-var right_hand_id: String = ""
-var right_hand_colourway: String = ""
-var left_hand_id: String = ""
-var left_hand_colourway: String = ""
+var brow_hair: String:
+	get: return _of("brow_hair", "")
+	set(value): _put("brow_hair", value)
+var eye_set_id: String:
+	get: return _of("eye_set_id", "")
+	set(value): _put("eye_set_id", value)
+var eye_colourway: String:
+	get: return _of("eye_colourway", "")
+	set(value): _put("eye_colourway", value)
+var hair_id: String:
+	get: return _of("hair_id", "")
+	set(value): _put("hair_id", value)
+var hair_colourway: String:
+	get: return _of("hair_colourway", "")
+	set(value): _put("hair_colourway", value)
+var facial_id: String:
+	get: return _of("facial_id", "")
+	set(value): _put("facial_id", value)
+var facial_colourway: String:
+	get: return _of("facial_colourway", "")
+	set(value): _put("facial_colourway", value)
+var accessory_id: String:
+	get: return _of("accessory_id", "")
+	set(value): _put("accessory_id", value)
+var accessory_colourway: String:
+	get: return _of("accessory_colourway", "")
+	set(value): _put("accessory_colourway", value)
+var right_hand_id: String:
+	get: return _of("right_hand_id", "")
+	set(value): _put("right_hand_id", value)
+var right_hand_colourway: String:
+	get: return _of("right_hand_colourway", "")
+	set(value): _put("right_hand_colourway", value)
+var left_hand_id: String:
+	get: return _of("left_hand_id", "")
+	set(value): _put("left_hand_id", value)
+var left_hand_colourway: String:
+	get: return _of("left_hand_colourway", "")
+	set(value): _put("left_hand_colourway", value)
 ## Clothing worn: Array of {"item": id, "colourway": name}
-var worn: Array = []
-## The saved character last loaded or saved here ("" = none): what Update writes to.
-var character_id: String = ""
+var worn: Array:
+	get:
+		return who().worn if who() != null else []
+	set(value):
+		if who() != null:
+			who().worn = value.duplicate(true)
+## The current character's id ("" = the wardrobe has none).
+var character_id: String:
+	get: return editor.character_id if editor != null else ""
+	set(value):
+		if editor != null:
+			editor.character_id = value
+## The outfit last worn or saved here: what "Update" and "Delete" on the Clothes page act on.
+var last_outfit: String = ""
 ## The animation playing ("" = none: the pose holds).
 var animation: String = ""
 var _animator: RigAnimator = null
@@ -60,13 +107,37 @@ var _right_way_pick: OptionButton = null
 var _left_pick: OptionButton = null
 var _left_way_pick: OptionButton = null
 var _outfit_pick: OptionButton = null
+var _outfits: OutfitPanel = null
 var _clothes_rows: VBoxContainer = null
 var _summary: Label = null
 var _guard := 0
 
+## What a choice is called in the Edit menu ("Set hair of Farmer").
+const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone", "eye_set_id": "eyes",
+	"eye_colourway": "eye colours", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "hair_id": "hair",
+	"hair_colourway": "hair colours", "facial_id": "facial hair", "facial_colourway": "facial hair colours",
+	"accessory_id": "face accessory", "accessory_colourway": "face accessory colours", "right_hand_id": "right hand",
+	"right_hand_colourway": "right hand colours", "left_hand_id": "left hand", "left_hand_colourway": "left hand colours"}
+
 
 func title() -> String:
 	return "Character"
+
+
+## The current character (null when the wardrobe has none).
+func who() -> CharacterDef:
+	return editor.current_character() if editor != null else null
+
+
+func _of(field: String, fallback: String) -> String:
+	var c := who()
+	return String(c.get(field)) if c != null else fallback
+
+
+func _put(field: String, value: String) -> void:
+	var c := who()
+	if c != null:
+		c.set(field, value)
 
 
 func _build() -> void:
@@ -76,11 +147,11 @@ func _build() -> void:
 	_anim_pick = bar_picker("Animation", [""] + Animations.names(), anim_labels,
 		func(value: String) -> void: _play(value))
 
-	add_panel(CharacterPanel.new(), null, page_head("Saved"))
-	heading(page("Saved"), "The character shown")
+	add_panel(CharacterPanel.new(), null, page_head("Who"))
+	heading(page("Who"), "What it is made of")
 	_summary = Label.new()
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	page("Saved").add_child(_summary)
+	page("Who").add_child(_summary)
 
 	var face := page("Face & hair")
 	_skin_pick = picker(face, "Skin tone", Palette.SKIN_TONE_NAMES, [],
@@ -121,14 +192,15 @@ func _build() -> void:
 
 	var dress := page("Clothes")
 	_outfit_pick = picker(dress, "Outfit", [], [], func(value: String) -> void:
+		if _guard > 0:
+			return
 		if value.is_empty():
 			_show_outfit()                               # "(none of them)" is said, not chosen
-			return
-		worn = editor.wardrobe.outfit(value)
-		refresh()
-		rebuild())
-	_outfit_pick.tooltip_text = "Choosing an outfit wears it. The list below can then be changed item by item " \
-		+ "without touching the saved outfit (outfits are saved on the Clothes tab)."
+		else:
+			wear_outfit(value))
+	_outfit_pick.tooltip_text = "Choosing an outfit puts it on the character. The list below can then be changed " \
+		+ "item by item without touching the saved outfit."
+	_outfits = add_panel(OutfitPanel.new(), null, dress) as OutfitPanel
 	note(dress, "Listed by layer, the outermost first: what is higher shows over what is lower.")
 	_clothes_rows = VBoxContainer.new()
 	dress.add_child(_clothes_rows)
@@ -143,18 +215,15 @@ func _build() -> void:
 	_left_way_pick = picker(held, "Colourway", [], [], func(value: String) -> void:
 		_choose("left_hand_colourway", value))
 	note(held, "Held items are made on the Items tab.")
-	start_fresh()
 
 
-## A body or a head chosen in the bar is part of the character: the summary says whether it is still as saved.
+## A body or a head chosen in the bar here is the character's own (on the other tabs it is only tried on).
 func body_chosen() -> void:
-	_refresh_summary()
-	rebuild()
+	_choose("body_id", body_id)
 
 
 func head_chosen() -> void:
-	_refresh_summary()
-	rebuild()
+	_choose("head_shape", head_shape)
 
 
 ## A pose chosen in the bar stops an animation.
@@ -163,13 +232,17 @@ func pose_chosen() -> void:
 	view.set_pose(pose)
 
 
-## A new or opened wardrobe: its first eye set and hair, and its "everyday" outfit, as at start-up.
-func start_fresh() -> void:
-	character_id = ""
-	eye_set_id = editor.wardrobe.first_eye_set_id()
-	var hair_ids := editor.wardrobe.feature_ids("hair")
-	hair_id = hair_ids[0] if not hair_ids.is_empty() else ""
-	worn = editor.wardrobe.outfit("everyday") if editor.wardrobe.outfit_names().has("everyday") else []
+## Brought forward: the character is shown on its own body and head, whatever was being tried on elsewhere.
+func on_shown() -> void:
+	_own_body()
+	super.on_shown()
+
+
+func _own_body() -> void:
+	var c := who()
+	if c != null:
+		body_id = c.body_id
+		head_shape = c.head_shape
 
 
 ## Play an animation on the figure ("" = stop, back to the pose chosen).
@@ -196,18 +269,29 @@ func _play(clip: String) -> void:
 ## Choices that change what another menu offers (an eye set's colours, a hair's or a beard's colourways): after these
 ## the menus are filled again; after any other, only the summary changes.
 const REFILLS: Array[String] = ["eye_set_id", "hair_id", "facial_id", "accessory_id", "right_hand_id", "left_hand_id"]
-## The choices a saved character keeps (CharacterDef), but what it wears.
-const KEPT: Array[String] = ["body_id", "head_shape", "skin_tone", "eye_set_id", "eye_colourway", "brow_hair", "lids",
-	"mouth", "hair_id", "hair_colourway", "facial_id", "facial_colourway", "accessory_id", "accessory_colourway",
-	"right_hand_id", "right_hand_colourway", "left_hand_id", "left_hand_colourway"]
+## An item chosen, and the colourway that goes back to the item's first with it.
+const WAYS := {"eye_set_id": "eye_colourway", "hair_id": "hair_colourway", "facial_id": "facial_colourway",
+	"accessory_id": "accessory_colourway", "right_hand_id": "right_hand_colourway", "left_hand_id": "left_hand_colourway"}
 
 
+## A choice made here: the current character has it from now on. One undo step; choosing what it has already is
+## none.
 func _choose(field: String, value: String) -> void:
 	if _guard > 0:
 		return
-	set(field, value)
+	var c := who()
+	if c == null:
+		editor.set_status_hint("There is no character yet: press New on the Who page.")
+		return
+	var was := String(c.get(field))
 	if field in ["body_id", "head_shape"]:
+		set(field, value)                                # the stand shows it
 		refresh_bar()
+	c.set(field, value)
+	if WAYS.has(field) and was != value:
+		c.set(String(WAYS[field]), "")                   # another hair: its own first colourway, not the last one's
+	if was != value:
+		editor.commit("Set %s of %s" % [WORDS.get(field, field), c.name], self)
 	if field in REFILLS:
 		refresh()
 	else:
@@ -215,44 +299,44 @@ func _choose(field: String, value: String) -> void:
 	rebuild()
 
 
-
-## The character the choices here make, as it would be saved: under the loaded character's id and name, if one was
-## loaded. The figure shown is built from it, so a saved character is what was shown.
+## The current character. (Before characters were changed at once this was a copy of the tab's own choices.)
 func current_character() -> CharacterDef:
-	var loaded := editor.wardrobe.character(character_id) if not character_id.is_empty() else null
-	var who := CharacterDef.create(character_id, loaded.name if loaded != null else "")
-	for field in KEPT:
-		who.set(field, get(field))
-	who.worn = _live_worn()
-	return who
+	return who()
 
 
-## Take up a saved character's choices (its pose and shading are not part of it: they stay).
-func load_character(who: CharacterDef) -> void:
-	if who == null:
+## Show a saved character: make it the current one.
+func load_character(c: CharacterDef) -> void:
+	if c != null:
+		editor.select_character(c.id)
+
+
+## Put a saved outfit on the character.
+func wear_outfit(name: String) -> void:
+	var c := who()
+	if c == null or not editor.wardrobe.outfit_names().has(name):
 		return
-	for field in KEPT:
-		set(field, who.get(field))
-	worn = who.worn.duplicate(true)
-	character_id = who.id
+	c.worn = editor.wardrobe.outfit(name)
+	last_outfit = name
+	editor.commit("Dress %s in %s" % [c.name, name], self)
 	refresh()
 	rebuild()
 
 
-## Whether the choices here are the loaded character as saved.
-func matches_saved() -> bool:
-	var loaded := editor.wardrobe.character(character_id) if not character_id.is_empty() else null
-	return loaded != null and current_character().looks_like(loaded, editor.wardrobe)
+func get_worn() -> Array:
+	return _live_worn()
 
 
 func make_request() -> CharacterRequest:
-	return current_character().make_request(editor.wardrobe)
+	return editor.character_request()
 
 
 func refresh() -> void:
 	var w := editor.wardrobe
-	if w == null or _body_pick == null:
+	if w == null or _lid_pick == null:
 		return
+	if is_visible_in_tree():
+		_own_body()
+	var c := who()
 	_guard += 1
 	refresh_bar()
 	select_value(_anim_pick, animation)
@@ -265,13 +349,11 @@ func refresh() -> void:
 		if String(key).begins_with("hair_"):
 			brow_values.append(String(key))
 			brow_labels.append("like %s hair" % String(key).trim_prefix("hair_"))
-	if not (brow_hair in brow_values):
-		brow_hair = ""
-	refill(_brow_pick, brow_values, brow_labels, brow_hair)
+	refill(_brow_pick, brow_values, brow_labels, brow_hair if brow_hair in brow_values else "")
 
-	# Eyes: a set always, and its colours.
-	if w.eye_set(eye_set_id) == null:
-		eye_set_id = w.first_eye_set_id()
+	# Everything is shown as the character is drawn (a colourway it has not got shows as the item's first), and
+	# nothing is written back to it from here: only a choice changes a character.
+	var shown := c.resolved(w) if c != null else CharacterDef.create("", "")
 	var eye_ids: Array = []
 	var eye_labels: Array = []
 	for id in w.eye_set_ids():
@@ -280,37 +362,47 @@ func refresh() -> void:
 	if eye_ids.is_empty():
 		eye_ids = [""]
 		eye_labels = ["basic (no eye set saved)"]
-	refill(_eye_pick, eye_ids, eye_labels, eye_set_id)
-	var eyes := w.eye_set(eye_set_id)
-	var ways: Array = []
-	if eyes != null:
-		for way in eyes.colourway_names():
-			ways.append(way)
-	if eyes != null and not eyes.colourways.has(eye_colourway):
-		eye_colourway = eyes.first_colourway()                # as the assembler would draw it, not the first by name
-	refill(_eye_way_pick, ways, [], eye_colourway)
-	eye_colourway = option_value(_eye_way_pick)
+	refill(_eye_pick, eye_ids, eye_labels, shown.eye_set_id)
+	_fill_ways(_eye_way_pick, w.eye_set(shown.eye_set_id), shown.eye_colourway)
 
-	# Hair and facial hair: a choice per slot, "none" included.
-	hair_id = _fill_slot(_hair_pick, "hair", hair_id, "(none - bald)")
-	hair_colourway = _fill_ways(_hair_way_pick, hair_id, hair_colourway)
-	facial_id = _fill_slot(_facial_pick, "facial_hair", facial_id, "(none - clean-shaven)")
-	facial_colourway = _fill_ways(_facial_way_pick, facial_id, facial_colourway)
-	accessory_id = _fill_slot(_accessory_pick, "face_accessory", accessory_id, "(none)")
-	accessory_colourway = _fill_ways(_accessory_way_pick, accessory_id, accessory_colourway)
-	right_hand_id = _fill_slot(_right_pick, GarmentItem.HELD, right_hand_id, "(nothing)")
-	right_hand_colourway = _fill_ways(_right_way_pick, right_hand_id, right_hand_colourway)
-	left_hand_id = _fill_slot(_left_pick, GarmentItem.HELD, left_hand_id, "(nothing)")
-	left_hand_colourway = _fill_ways(_left_way_pick, left_hand_id, left_hand_colourway)
-	if editor.wardrobe.character(character_id) == null:
-		character_id = ""
+	_fill_slot(_hair_pick, "hair", shown.hair_id, "(none - bald)")
+	_fill_ways(_hair_way_pick, w.item(shown.hair_id), shown.hair_colourway)
+	_fill_slot(_facial_pick, "facial_hair", shown.facial_id, "(none - clean-shaven)")
+	_fill_ways(_facial_way_pick, w.item(shown.facial_id), shown.facial_colourway)
+	_fill_slot(_accessory_pick, "face_accessory", shown.accessory_id, "(none)")
+	_fill_ways(_accessory_way_pick, w.item(shown.accessory_id), shown.accessory_colourway)
+	_fill_slot(_right_pick, GarmentItem.HELD, shown.right_hand_id, "(nothing)")
+	_fill_ways(_right_way_pick, w.item(shown.right_hand_id), shown.right_hand_colourway)
+	_fill_slot(_left_pick, GarmentItem.HELD, shown.left_hand_id, "(nothing)")
+	_fill_ways(_left_way_pick, w.item(shown.left_hand_id), shown.left_hand_colourway)
+	for menu in [_skin_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _hair_pick, _facial_pick, _accessory_pick,
+			_right_pick, _left_pick, _outfit_pick]:
+		(menu as OptionButton).disabled = c == null      # no character: nothing to choose for
 
-	# Clothes.
-	worn = _live_worn()
 	_show_outfit()
 	_rebuild_clothes_rows()
 	_guard -= 1
 	_refresh_summary()
+
+
+func _fill_slot(option: OptionButton, slot: String, current: String, none_label: String) -> void:
+	var values: Array = [""]
+	var labels: Array = [none_label]
+	for id in editor.wardrobe.feature_ids(slot):
+		values.append(id)
+		labels.append(editor.wardrobe.item(id).name)
+	refill(option, values, labels, current if current in values else "")
+
+
+## A colourway menu for an item or an eye set (both have colourway_names): hidden when there is nothing to choose.
+func _fill_ways(option: OptionButton, of: Variant, current: String) -> void:
+	var ways: Array = []
+	if of != null:
+		for way in (of as Object).call("colourway_names"):
+			ways.append(way)
+	refill(option, ways, [], current)
+	option.disabled = of == null
+	(option.get_parent() as Control).visible = ways.size() > 1       # with one there is nothing to choose
 
 
 ## The saved outfit that is exactly what is worn now ("" if none is: a mix of the wearer's own).
@@ -338,38 +430,20 @@ func _as_set(list: Array) -> Dictionary:
 func _show_outfit() -> void:
 	var w := editor.wardrobe
 	var on := outfit_worn()
+	if not on.is_empty():
+		last_outfit = on
+	if not w.outfit_names().has(last_outfit):
+		last_outfit = ""
 	var outfit_values: Array = [""]
 	var outfit_labels: Array = ["(nothing worn)" if _live_worn().is_empty() else "(none of them: your own mix)"]
 	for name in w.outfit_names():
 		outfit_values.append(name)
 		outfit_labels.append(name)
+	_guard += 1
 	refill(_outfit_pick, outfit_values, outfit_labels, on)
-
-
-func _fill_slot(option: OptionButton, slot: String, current: String, none_label: String) -> String:
-	var values: Array = [""]
-	var labels: Array = [none_label]
-	for id in editor.wardrobe.feature_ids(slot):
-		values.append(id)
-		labels.append(editor.wardrobe.item(id).name)
-	if not (current in values):
-		current = ""
-	refill(option, values, labels, current)
-	return current
-
-
-func _fill_ways(option: OptionButton, item_id: String, current: String) -> String:
-	var it := editor.wardrobe.item(item_id) if not item_id.is_empty() else null
-	var ways: Array = []
-	if it != null:
-		for way in it.colourway_names():
-			ways.append(way)
-		if not it.has_colourway(current):
-			current = it.first_colourway()                    # as the assembler would draw it, not the first by name
-	refill(option, ways, [], current)
-	option.disabled = it == null
-	(option.get_parent() as Control).visible = ways.size() > 1       # with one there is nothing to choose
-	return option_value(option)
+	_guard -= 1
+	if _outfits != null:
+		_outfits.refresh()
 
 
 ## One row per clothing item: worn or not, and in which colourway. "worn" is
@@ -380,6 +454,7 @@ func _rebuild_clothes_rows() -> void:
 		_clothes_rows.remove_child(child)
 		child.queue_free()
 	var w := editor.wardrobe
+	var c := who()
 	var ids: Array = w.clothing_ids()
 	ids.sort_custom(func(a: String, b: String) -> bool:   # the outermost layer first; in a layer by kind, then by name
 		var x := w.item(a)
@@ -400,94 +475,89 @@ func _rebuild_clothes_rows() -> void:
 		var check := CheckBox.new()
 		check.text = "%s   (%s)" % [it.name, it.category]
 		check.button_pressed = _worn_index(id) >= 0
+		check.disabled = c == null
 		check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var way := OptionButton.new()
 		var current := it.first_colourway()
 		var at := _worn_index(id)
-		if at >= 0:
+		if at >= 0 and it.has_colourway(String((worn[at] as Dictionary)["colourway"])):
 			current = String((worn[at] as Dictionary)["colourway"])
 		refill(way, it.colourway_names(), [], current)
 		way.disabled = at < 0
 		way.visible = it.colourways.size() > 1           # with one there is nothing to choose
 		way.tooltip_text = "Its colourway"
 		check.toggled.connect(func(on: bool) -> void:
+			var who_now := who()
+			if who_now == null:
+				return
 			if on and _worn_index(id) < 0:
-				worn.append({"item": id, "colourway": option_value(way)})
+				who_now.worn.append({"item": id, "colourway": option_value(way)})
 			elif not on:
 				var index := _worn_index(id)
 				if index >= 0:
-					worn.remove_at(index)
+					who_now.worn.remove_at(index)
 			way.disabled = not on
+			editor.commit("%s %s %s %s" % ["Put" if on else "Take", it.name, "on" if on else "off", who_now.name], self)
 			_show_outfit()
-			_refresh_summary()
-			rebuild())
+			_refresh_summary())
 		way.item_selected.connect(func(_i: int) -> void:
 			var index := _worn_index(id)
-			if index >= 0:
+			if index >= 0 and who() != null:
 				(worn[index] as Dictionary)["colourway"] = option_value(way)
+				editor.commit("Set the colourway of %s on %s" % [it.name, who().name], self)
 				_show_outfit()
-				_refresh_summary()
-				rebuild())
+				_refresh_summary())
 		line.add_child(check)
 		line.add_child(way)
 		_clothes_rows.add_child(line)
 
 
 func _worn_index(item_id: String) -> int:
-	for i in worn.size():
-		if String((worn[i] as Dictionary)["item"]) == item_id:
+	var list := worn
+	for i in list.size():
+		if String((list[i] as Dictionary)["item"]) == item_id:
 			return i
 	return -1
 
 
 func _live_worn() -> Array:
-	var out: Array = []
-	for entry in worn:
-		var e: Dictionary = entry
-		var it := editor.wardrobe.item(String(e["item"]))
-		if it == null or it.is_feature():
-			continue
-		var way := String(e["colourway"])
-		out.append({"item": it.id, "colourway": way if it.has_colourway(way)
-			else it.first_colourway()})
-	return out
+	var c := who()
+	return c.live_worn(editor.wardrobe) if c != null else []
 
 
 func _refresh_summary() -> void:
 	var w := editor.wardrobe
-	var eyes := w.eye_set(eye_set_id)
+	var c := who()
+	if c == null:
+		_summary.text = "There is no character yet. Press New."
+		return
+	var shown := c.resolved(w)
+	var eyes := w.eye_set(shown.eye_set_id)
 	var lines: Array[String] = []
-	var loaded := w.character(character_id) if not character_id.is_empty() else null
-	if loaded == null:
-		lines.append("Character: not saved")
-	elif matches_saved():
-		lines.append("Character: %s, as saved" % loaded.name)
-	else:
-		lines.append("Character: %s, changed since saved (Update keeps the changes)" % loaded.name)
-	var body_name := body_id
-	if editor.library.body(body_id) != null:
-		body_name = editor.library.body(body_id).display_name()
-	lines.append("Body: %s, %s head, %s skin" % [body_name, head_shape, skin_tone])
-	lines.append("Eyelids: %s; brows %s" % [EyeLids.display_name(lids),
-		"follow the hair" if brow_hair.is_empty() else "like %s hair" % brow_hair.trim_prefix("hair_")])
+	var body_name := c.body_id
+	if editor.library.body(c.body_id) != null:
+		body_name = editor.library.body(c.body_id).display_name()
+	lines.append("Body: %s, %s head, %s skin" % [body_name, c.head_shape, c.skin_tone])
+	lines.append("Eyelids: %s; brows %s" % [EyeLids.display_name(c.lids),
+		"follow the hair" if shown.brow_hair.is_empty() else "like %s hair" % shown.brow_hair.trim_prefix("hair_")])
 	lines.append("Eyes: %s, %s" % [eyes.name if eyes != null else "basic",
-		eye_colourway if not eye_colourway.is_empty() else "-"])
-	lines.append("Mouth: %s" % Mouths.display_name(mouth))
-	var hair := w.item(hair_id) if not hair_id.is_empty() else null
-	var facial := w.item(facial_id) if not facial_id.is_empty() else null
-	lines.append("Hair: %s" % ("%s (%s)" % [hair.name, hair_colourway] if hair != null
+		shown.eye_colourway if not shown.eye_colourway.is_empty() else "-"])
+	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))
+	var hair := w.item(shown.hair_id) if not shown.hair_id.is_empty() else null
+	var facial := w.item(shown.facial_id) if not shown.facial_id.is_empty() else null
+	lines.append("Hair: %s" % ("%s (%s)" % [hair.name, shown.hair_colourway] if hair != null
 		else "none"))
-	lines.append("Facial hair: %s" % ("%s (%s)" % [facial.name, facial_colourway]
+	lines.append("Facial hair: %s" % ("%s (%s)" % [facial.name, shown.facial_colourway]
 		if facial != null else "none"))
-	var accessory := w.item(accessory_id) if not accessory_id.is_empty() else null
+	var accessory := w.item(shown.accessory_id) if not shown.accessory_id.is_empty() else null
 	if accessory != null:
-		lines.append("Face accessory: %s (%s)" % [accessory.name, accessory_colourway])
-	for hand in [["Right hand", right_hand_id, right_hand_colourway], ["Left hand", left_hand_id, left_hand_colourway]]:
+		lines.append("Face accessory: %s (%s)" % [accessory.name, shown.accessory_colourway])
+	for hand in [["Right hand", shown.right_hand_id, shown.right_hand_colourway], ["Left hand", shown.left_hand_id, shown.left_hand_colourway]]:
 		var held := w.item(String(hand[1])) if not String(hand[1]).is_empty() else null
 		if held != null:
 			lines.append("%s: %s (%s)" % [hand[0], held.name, hand[2]])
 	var names: Array[String] = []
-	for entry in _live_worn():
+	for entry in shown.worn:
 		var e: Dictionary = entry
 		names.append("%s (%s)" % [w.item(String(e["item"])).name, String(e["colourway"])])
 	lines.append("Wearing: %s" % (", ".join(names) if not names.is_empty() else "nothing"))
@@ -495,13 +565,11 @@ func _refresh_summary() -> void:
 
 
 func status_extra() -> String:
-	var loaded := editor.wardrobe.character(character_id) if not character_id.is_empty() else null
-	var who := "a character not saved" if loaded == null else (loaded.name if matches_saved()
-		else "%s, changed since saved" % loaded.name)
-	return "   |   %s   |   %d worn%s" % [who, _live_worn().size(),
+	var c := who()
+	return "   |   %s   |   %d worn%s" % [c.name if c != null else "no character yet", _live_worn().size(),
 		"   |   %s (playing)" % Animations.display_name(animation) if not animation.is_empty() else ""]
 
 
-## The summary again, after a character was saved, updated, renamed or deleted.
+## The summary again, after a character was named, made or deleted.
 func refresh_summary() -> void:
 	_refresh_summary()

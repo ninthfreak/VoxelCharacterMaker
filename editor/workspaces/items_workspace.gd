@@ -70,9 +70,10 @@ func _build() -> void:
 		["The item alone (edit it here)", "In the right hand", "In the left hand"], func(value: String) -> void:
 			show_mode = value
 			camera_refit()
-			rebuild())
-	_show_pick.tooltip_text = "In a hand, the character wears the everyday outfit; the bar above the view chooses " \
-		+ "its body and pose."
+			rebuild()
+			editor.refresh_character_pick())             # live in a hand, greyed out for the item alone
+	_show_pick.tooltip_text = "In a hand: the current character holds it. The bar above the view tries another " \
+		+ "body or pose."
 
 	_list = ItemListPanel.new()
 	_list.rows = 5
@@ -300,15 +301,22 @@ func camera_refit() -> void:
 	view.camera.moved_by_user = false
 
 
+## No character is shown while the item is on its own: the selector is greyed out then.
+func uses_character() -> bool:
+	return show_mode != SHOW_ITEM
+
+
+## The current character, holding the item being edited in the hand chosen (in place of what it holds there).
 func make_request() -> CharacterRequest:
-	var request := CharacterRequest.make(body_id, head_shape, editor.wardrobe)
-	request.worn = editor.wardrobe.outfit("everyday") if editor.wardrobe.outfit_names().has("everyday") else []
-	var hair_ids := editor.wardrobe.feature_ids("hair")
-	if not hair_ids.is_empty():
-		request.features = [{"item": hair_ids[0], "colourway": editor.wardrobe.item(hair_ids[0]).first_colourway()}]
+	var request := editor.character_request()
 	var it := held.item()
 	if it != null and show_mode != SHOW_ITEM:
-		request.held = [{"item": it.id, "colourway": held.colourway, "side": show_mode}]
+		var in_hands: Array = []
+		for entry in request.held:
+			if String((entry as Dictionary)["side"]) != show_mode:
+				in_hands.append(entry)
+		in_hands.append({"item": it.id, "colourway": held.colourway, "side": show_mode})
+		request.held = in_hands
 	return request
 
 
@@ -367,7 +375,9 @@ static func _num(v: Variant) -> String:
 
 func status_extra() -> String:
 	var it := held.item()
-	return "   |   %s in the %s hand" % [it.name if it != null else "nothing", "right" if show_mode == SHOW_RIGHT else "left"]
+	var who := editor.current_character()
+	return "   |   %s in %s %s hand" % [it.name if it != null else "nothing", "%s's" % who.name if who != null else "the",
+		"right" if show_mode == SHOW_RIGHT else "left"]
 
 
 func refresh() -> void:

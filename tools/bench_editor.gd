@@ -136,7 +136,9 @@ func _run() -> void:
 	_time("  of which: the figure made and shown (rebuild)", func() -> void: cl.rebuild())
 	_time("  of which: the item's panel refreshed", func() -> void: garment.refresh())
 	_time("  of which: the commit (undo entry)", func() -> void: ed.history.commit("bench", w.to_json()))
-	_time("Clothes: wear the travelling outfit", func() -> void: cl.set_worn_list(w.outfit("travelling")))
+	_time("Clothes: show the item on the character", func() -> void:
+		cl.show_mode = ClothesWorkspace.SHOW_ON
+		cl.rebuild())
 	var item := w.item("bench_hood")
 	cl.clothes.select("bench_hood")
 	_time("Clothes: change one setting of a raised hood (its brim)", func() -> void:

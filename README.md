@@ -51,9 +51,15 @@ godot --path .
 
 The editor is the project's main scene. It has four tabs:
 
+In the top row, beside File and Edit, is the **Character** selector: whose
+look every view shows. It is there on every tab, and greyed out on the Items
+tab while an item is shown on its own. A character is made and changed on
+the Character tab only; the other tabs make parts and show them on it.
+
 Above every view is one bar for the figure shown: **Body, Head, Pose,
-Shading**. What is chosen there is the same on every tab. Drag turns the
-view, right-drag moves it, the wheel zooms.
+Shading**. What is chosen there is the same on every tab. On the tabs that
+make parts, another body is a try-on: the character keeps its own. Drag turns
+the view, right-drag moves it, the wheel zooms.
 
 - **Face & Hair** -- pages for Eyes, Hair, Facial hair and Face accessory.
   Every character has exactly one of each of the first three ("none" counts
@@ -72,7 +78,9 @@ view, right-drag moves it, the wheel zooms.
   - *Shapes*: a skirt, a cape, a hood, straps, each with a few settings.
   - *Colours*: its colourways and colour roles, and the palette (each colour
     as a square of it beside its name).
-  - *Outfits*: saved sets of clothes.
+
+  "Show" above the view: the item alone on the character's bare body, or on
+  the character as dressed. The item being edited is always shown.
 - **Items** -- held items (weapons, shields, tools, potions), built from simple
   parts: boxes, wedges, cylinders, cones, spheres, and shapes drawn on a grid
   (an outline given thickness, or half a side view spun round). Put together by
@@ -84,12 +92,14 @@ view, right-drag moves it, the wheel zooms.
   numbers in the panel follow, for fine work. On the Grip
   sub-tab, drag the hand to say where and how the item is held. See the item
   alone, or in a character's right or left hand.
-- **Character** (it was called Preview) -- put together a whole character
-  from what the other tabs make, posed or animated (idle, walk). Pages:
-  *Saved* (the saved characters: save as new, update, rename, delete; the
-  game builds one by its name), *Face & hair* (skin tone, eyelids, mouth,
-  brows, eyes, hair, facial hair, face accessory), *Clothes* (an outfit, and
-  each item on or off, by layer) and *Held* (what is in each hand).
+- **Character** (it was called Preview) -- where a character is made and
+  changed, from what the other tabs make; posed or animated (idle, walk).
+  What is chosen here is the character's at once, and Ctrl+Z undoes it.
+  Pages: *Who* (its name; New, Duplicate, Delete; the game builds a character
+  by its name), *Face & hair* (skin tone, eyelids, mouth, brows, eyes, hair,
+  facial hair, face accessory), *Clothes* (an outfit, each item on or off by
+  layer, and keeping what is worn as an outfit) and *Held* (what is in each
+  hand).
 
 The bodies and heads are made in Python (`lowpoly/`), not edited in the game.
 `runtime/character_demo.tscn` shows the saved characters built the way the game

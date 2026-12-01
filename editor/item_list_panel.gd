@@ -6,16 +6,12 @@ extends EditorPanel
 ## Duplicate and Delete. What the chosen item IS (name, category, layer, colourway) is ItemDetailsPanel.
 ##
 ## Clothing is listed under its layers, the outermost first, as on the Character tab: what is higher in the list
-## shows over what is lower. In a layer it is by kind (a belt, a top, boots, a bottom) and then by name. Each item
-## can be marked worn; the list says "worn" in words rather than relying on colour. A feature slot is always
-## filled, so its list starts with "(none)" -- bald, clean-shaven -- which is a choice like any other.
+## shows over what is lower. In a layer it is by kind (a belt, a top, boots, a bottom) and then by name. A feature
+## slot's list starts with "(none)" -- bald, clean-shaven -- which is a choice like any other.
 
-const WORN_MARK := "worn"
 const NONE_ID := ""
 const HEADING := "#"                ## in _ids: this row is a layer's name, not an item
 
-## Clothing shows worn marks and layers; a feature slot shows "(none)".
-var show_worn := false
 ## How many rows are in sight before the list scrolls by itself: for a list in a part of the column that stays put.
 ## 0: every row, and no scroll bar (a list inside a page that scrolls).
 var rows := 0
@@ -72,8 +68,6 @@ func refresh() -> void:
 			text = "    %s   (%s)" % [it.name, it.category]
 		elif is_held:
 			text += "   (%s, %d part%s)" % [it.category, it.parts.size(), "" if it.parts.size() == 1 else "s"]
-		if show_worn and workspace.has_method("is_worn") and workspace.call("is_worn", id):
-			text += "   -   %s" % WORN_MARK
 		_list.add_item(text)
 	var at2 := _ids.find(selection.item_id) if not (is_clothes and selection.item_id.is_empty()) else -1
 	if at2 >= 0:
@@ -142,9 +136,7 @@ func _on_delete() -> void:
 	if it == null:
 		return
 	var label := it.name
-	if show_worn and workspace.has_method("set_worn"):
-		workspace.call("set_worn", it.id, false)
-	editor.wardrobe.remove_item(it.id)
+	editor.wardrobe.remove_item(it.id)                   # (it comes off every character that wore it)
 	selection.select(NONE_ID)
 	commit("Delete %s" % label)
 	refresh()

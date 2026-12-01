@@ -334,6 +334,16 @@ func lowpoly_status_text(figure: LowpolyFigure) -> String:
 		figure.visible_polygons(), ", %d pieces of cloth" % cloth if cloth > 0 else ""]
 
 
+## Override: whether this tab shows the current character now (the selector is greyed out where it does not).
+func uses_character() -> bool:
+	return true
+
+
+## Override: another character was picked.
+func on_character_changed() -> void:
+	pass
+
+
 ## Override: a Ctrl (or Cmd) key the editor does not use itself, for the tab showing: copy, cut, paste. Returns
 ## whether it was used.
 func handle_shortcut(_key: InputEventKey) -> bool:

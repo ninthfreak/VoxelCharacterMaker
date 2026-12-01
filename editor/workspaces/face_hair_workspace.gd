@@ -16,6 +16,11 @@ extends Workspace
 ##   Facial hair      four parts, each on or off, and a length. Its colours follow the character.
 ##   Face accessory   its shape (a long beard, horns), where it covers the head, its colours
 ##
+## The view shows the current character (the selector in the editor's top row), with what is being edited on the
+## page showing in place of its own: its eyes on the Eyes page, its hair on the Hair page, and so on. The rest of
+## it is its own. Nothing here changes the character: giving it another hair style is the Character tab's job.
+## What it wears is on, but for what covers the head (a hood, a hat), so that hair can be seen.
+##
 ## The view frames the head by default; choosing a body shows the whole figure (a body chosen and not seen was the
 ## owner's complaint: the view stayed on the head until Show was changed).
 
@@ -33,6 +38,8 @@ var _eyes_panel: EyeSetPanel = null
 var _hair_regions: RegionsPanel = null
 var _accessory_regions: RegionsPanel = null
 var _facial_shape: ShapesPanel = null
+## The clothes left off the figure here because they cover the head (their names, for the status line).
+var _left_off: Array[String] = []
 
 
 func title() -> String:
@@ -53,12 +60,9 @@ func _build() -> void:
 	hair = ItemSelection.make(editor, "hair")
 	facial_hair = ItemSelection.make(editor, "facial_hair")
 	face_accessory = ItemSelection.make(editor, "face_accessory")
-	# Start on something rather than nothing -- and before the panels are
+	# Start on what the current character has -- and before the panels are
 	# built, since they read this state as they set themselves up.
-	eye_set_id = editor.wardrobe.first_eye_set_id()
-	var styles := editor.wardrobe.feature_ids("hair")
-	if not styles.is_empty():
-		hair.select(styles[0])
+	on_character_changed()
 	hair.changed.connect(rebuild)
 	facial_hair.changed.connect(rebuild)
 	face_accessory.changed.connect(rebuild)
@@ -117,6 +121,41 @@ func _painted() -> RegionsPanel:
 
 func _on_section() -> void:
 	view.painting = section() in PAINT_PAGES
+	rebuild()                                            # another page: another thing is shown in place of its own
+
+
+## Another character, or another file: the lists are on what the character has, so that it looks like itself until
+## something else is chosen to work on.
+func on_character_changed() -> void:
+	var who := editor.current_character()
+	var w := editor.wardrobe
+	if who == null:
+		eye_set_id = w.first_eye_set_id()
+		var styles := w.feature_ids("hair")
+		hair.select(styles[0] if not styles.is_empty() else "")
+		return
+	var shown := who.resolved(w)
+	eye_set_id = shown.eye_set_id
+	eye_colourway = shown.eye_colourway
+	hair.select(shown.hair_id)
+	if not shown.hair_colourway.is_empty():
+		hair.set_colourway(shown.hair_colourway)
+	facial_hair.select(shown.facial_id)
+	face_accessory.select(shown.accessory_id)
+
+
+func start_fresh() -> void:
+	on_character_changed()
+
+
+## Whether an item covers the head: a hood, or anything on the crown or the sides of the head.
+static func covers_head(it: GarmentItem) -> bool:
+	if it.special_types().has("hood"):
+		return true
+	for key in it.coverage.keys():
+		if RegionMap.key_band(String(key)) in ["crown", "mid_head", "lower_head"]:
+			return true
+	return false
 
 
 ## A body was chosen: show it.
@@ -137,13 +176,42 @@ func on_eyes_changed() -> void:
 	rebuild()
 
 
+## The current character, its eyelids and mouth at rest, with what is being edited on the page showing in place of
+## its own.
 func make_request() -> CharacterRequest:
-	var request := CharacterRequest.make(body_id, head_shape)
-	request.wardrobe = editor.wardrobe
-	request.eye_set_id = eye_set_id
-	request.eye_colourway = eye_colourway
-	request.features = hair.as_worn() + facial_hair.as_worn() + face_accessory.as_worn()
-	return request                                   # eyelids at rest (the request's own)
+	var request := editor.character_request()
+	request.lids = EyeLids.DEFAULT
+	request.mouth = Mouths.DEFAULT
+	var worn: Array = []
+	_left_off.clear()
+	for entry in request.worn:
+		var it := editor.wardrobe.item(String((entry as Dictionary)["item"]))
+		if it != null and covers_head(it):
+			_left_off.append(it.name)
+		else:
+			worn.append(entry)
+	request.worn = worn
+	match section():
+		"Eyes":
+			request.eye_set_id = eye_set_id
+			request.eye_colourway = eye_colourway
+		"Hair":
+			_in_place(request, "hair", hair)
+		"Facial hair":
+			_in_place(request, "facial_hair", facial_hair)
+		"Face accessory":
+			_in_place(request, "face_accessory", face_accessory)
+	return request
+
+
+## The feature chosen in a list in place of the character's own of that kind (none chosen: none shown).
+func _in_place(request: CharacterRequest, slot: String, chosen: ItemSelection) -> void:
+	var features: Array = []
+	for entry in request.features:
+		var it := editor.wardrobe.item(String((entry as Dictionary)["item"]))
+		if it != null and it.slot != slot:
+			features.append(entry)
+	request.features = features + chosen.as_worn()
 
 
 func refresh() -> void:
@@ -161,12 +229,21 @@ func refresh() -> void:
 		_eyes_panel.refresh()
 
 
-## The tab's own part of the status line.
+## The tab's own part of the status line: what is being edited, on whom, and what was left off to see it.
 func status_extra() -> String:
-	var eyes := editor.wardrobe.eye_set(eye_set_id)
-	var out := "   |   eyes: %s   |   hair: %s   |   facial hair: %s" % [eyes.name if eyes != null else "basic",
-		hair.item().name if hair.item() != null else "none",
-		facial_hair.item().name if facial_hair.item() != null else "none"]
-	if face_accessory.item() != null:
-		out += "   |   accessory: %s" % face_accessory.item().name
+	var who := editor.current_character()
+	var what := ""
+	match section():
+		"Eyes":
+			var eyes := editor.wardrobe.eye_set(eye_set_id)
+			what = "eyes: %s" % (eyes.name if eyes != null else "basic")
+		"Hair":
+			what = "hair: %s" % (hair.item().name if hair.item() != null else "none")
+		"Facial hair":
+			what = "facial hair: %s" % (facial_hair.item().name if facial_hair.item() != null else "none")
+		"Face accessory":
+			what = "accessory: %s" % (face_accessory.item().name if face_accessory.item() != null else "none")
+	var out := "   |   %s%s" % [what, " on %s" % who.name if who != null else ""]
+	if not _left_off.is_empty():
+		out += "   |   left off here, to see the head: %s" % ", ".join(_left_off)
 	return out

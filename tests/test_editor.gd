@@ -48,6 +48,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	t.check_equal(ed.library.body_ids().size(), 8, "eight bodies to choose from, a short one for each sex")
 
 	_layout(t, ed)
+	_current_character(t, ed)
 	_face_hair(t, ed)
 	_clothes(t, ed)
 	_paint(t, ed)
@@ -63,13 +64,19 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_hint(t, ed)
 
 
+## A new starter wardrobe. Its first character (Elder) is the current one; the stand is put on the average body
+## and the round head, as a part is tried on another body, so that the checks do not depend on who comes first.
 static func _fresh(ed: CharacterEditor) -> void:
 	ed.cancel_pending()
-	ed.body_id = "male_average"                          # one body and head for every tab: back to the first
-	ed.head_shape = "round"
 	ed.pose = Poses.REST
 	ed.shading = "flat"
 	ed._replace_wardrobe(Wardrobe.create_default(), "Test start")
+	ed.body_id = "male_average"
+	ed.head_shape = "round"
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
+	var current := ed._current()
+	if current != null:
+		current.on_shown()
 
 
 ## Which worn items made the polygons a tab shows.
@@ -109,12 +116,41 @@ static func _face_hair(t: TestReport, ed: CharacterEditor) -> void:
 		"the Eyes sub-tab has the eye sets and their colours, and no pixel grid to draw an eye on; the face is shown "
 		+ "with its eyelids at rest")
 
+	# The figure is the current character, with what is being worked on (on the page showing) in place of its own.
+	ed.select_character("farmer")                        # short crop, a full beard, the overalls
+	var farmer := ed.wardrobe.character("farmer")
+	var steps_start: int = ed.history._entries.size()
+	fh.show_section("Hair")
+	t.check(fh.hair.item_id == "short_crop" and fh.facial_hair.item_id == "full_beard" and _owners(fh).has("short_crop")
+		and _owners(fh).has("full_beard") and _owners(fh).has("shirt"),
+		"a character picked: the lists are on its own hair and beard, and the figure is that character, clothes and all",
+		", ".join(_owners(fh).keys()))
 	fh.hair.select("")
-	fh.facial_hair.select("")
-	t.check(_owners(fh).is_empty(), "with no hair chosen the head is bald", ", ".join(_owners(fh).keys()))
+	t.check(not _owners(fh).has("short_crop") and _owners(fh).has("full_beard"),
+		"on the Hair page, \"none\" in the list shows it bald (its beard is still its own)", ", ".join(_owners(fh).keys()))
+	fh.hair.select("ponytail")
+	t.check(_owners(fh).has("ponytail") and not _owners(fh).has("short_crop") and farmer.hair_id == "short_crop"
+		and ed.history._entries.size() == steps_start and not ed.wardrobe.dirty,
+		"another hair style chosen to work on is shown on the character in place of its own, and the character is "
+		+ "not changed: no undo step, nothing to save")
+	fh.show_section("Facial hair")
+	fh.facial_hair.select("stubble")
+	t.check(_owners(fh).has("stubble") and not _owners(fh).has("full_beard") and _owners(fh).has("short_crop")
+		and farmer.facial_id == "full_beard",
+		"on the Facial hair page the beard worked on is in place of its own, and its hair is its own again")
+	ed.select_character("traveller")                     # in the hooded cloak
+	t.check(not _owners(fh).has("cloak") and _owners(fh).has("tunic") and fh.status_extra().contains("left off")
+		and fh.status_extra().contains("Hooded cloak"),
+		"what covers the head (a hood) is left off the figure here, so that hair can be seen, and the status line says so",
+		fh.status_extra())
+	ed.select_character("farmer")
+	ed.body_id = "male_average"
+	ed.head_shape = "round"
 	fh.hair.select("short_crop")
 	fh.facial_hair.select("full_beard")
-	t.check(_owners(fh).has("short_crop") and _owners(fh).has("full_beard"), "choosing hair and a beard shows both",
+	fh.show_section("Eyes")
+	fh.rebuild()
+	t.check(_owners(fh).has("short_crop") and _owners(fh).has("full_beard"), "its hair and its beard are both on",
 		", ".join(_owners(fh).keys()))
 	var roles := _face_roles(fh)
 	t.check(roles.has("white") and roles.has("pupil") and roles.has("brow"), "and the eyes, pupils and brows",
@@ -215,14 +251,14 @@ static func _face_hair(t: TestReport, ed: CharacterEditor) -> void:
 	ed.clothes._head_pick.select(2)
 	ed.clothes._head_pick.item_selected.emit(2)
 	var head := Workspace.option_value(ed.clothes._head_pick)
-	ed.show_tab("Character")
-	t.check(ed.preview.head_shape == head and ed.preview.view.lowpoly_rig.figure.head_shape == head
-		and ed.preview.view.lowpoly_rig.figure.body_id == "female_short" and Workspace.option_value(ed.preview._head_pick) == head,
-		"a head chosen on the Clothes tab is the head on the Preview tab too, with the same body")
-	ed.preview.load_character(ed.wardrobe.character("farmer"))
+	ed.show_tab("Items")
+	t.check(ed.items.head_shape == head and ed.items.body_id == "female_short",
+		"a head chosen on the Clothes tab is the head on the other tabs that make parts, with the same body")
+	ed.select_character("traveller")
+	ed.select_character("farmer")
 	ed.show_tab("Face & Hair")
 	t.check(fh.body_id == "male_heavy" and fh.view.lowpoly_rig.figure.body_id == "male_heavy",
-		"a saved character picked on the Preview tab brings its body to the other tabs")
+		"a character picked brings its own body back to the tabs")
 	fh._frame("head")
 	var head_box := fh.view.lowpoly_rig.figure_aabb("head")
 	ed.preview.body_id = "male_short"
@@ -251,12 +287,20 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 			with_skirt += 1
 	t.check_equal(with_skirt, 8, "the skirt, its waistband and its hanging cloth, on all eight bodies")
 	t.check(_owners(cl).keys() == ["skirt"], "'this item only' shows just the item", ", ".join(_owners(cl).keys()))
-	cl.set_worn_list(ed.wardrobe.outfit("everyday"))
-	t.check_equal(cl.show_mode, ClothesWorkspace.SHOW_WORN, "wearing an outfit shows the worn set")
-	t.check(_owners(cl).has("tunic"), "with the outfit on")
-	cl.hair_id = "short_crop"
+	ed.select_character("farmer")
+	var worn_before := ed.wardrobe.character("farmer").worn.duplicate(true)
+	var steps_cl: int = ed.history._entries.size()
+	cl.show_mode = ClothesWorkspace.SHOW_ON
 	cl.rebuild()
-	t.check(_owners(cl).has("short_crop"), "a hair style can be put on to check hats and hoods against")
+	t.check(_owners(cl).has("skirt") and _owners(cl).has("shirt") and _owners(cl).has("short_crop")
+		and _owners(cl).has("full_beard") and cl.status_extra().contains("Skirt on Farmer")
+		and cl.status_extra().contains("does not wear it"),
+		"'on the character' shows the current character as dressed, hair and all, with the item being edited on it "
+		+ "(which it does not wear)", "%s / %s" % [_owners(cl).keys(), cl.status_extra()])
+	t.check(ed.wardrobe.character("farmer").worn == worn_before and ed.history._entries.size() == steps_cl,
+		"and nothing of the character is changed by it")
+	cl.show_mode = ClothesWorkspace.SHOW_ITEM
+	cl.clothes.select("tunic")
 
 	# Clicking the figure picks the region of the polygon hit, in whatever pose it is in.
 	cl.body_id = "female_average"
@@ -341,7 +385,7 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 	ed.commit("Delete boots", cl)
 	cl.refresh()
 	t.check_equal(cl.clothes.item_id, "", "deleting the selected item clears the selection")
-	t.check(not cl.is_worn("boots"), "and it is no longer worn")
+	t.check(not ed.wardrobe.character("elder").uses_item("boots"), "and no character wears it any more")
 
 
 ## A special shape colours with roles by name, and an item colours with palette colours by name: the Colours panel
@@ -509,11 +553,12 @@ static func _panels_together(t: TestReport, ed: CharacterEditor) -> void:
 	cam.handle_input(release)
 	t.check(not cam._dragging_pan and not cam._dragging_orbit, "a drag ends when the button is let go, Shift or not")
 
-	# A new wardrobe: each tab wears its "everyday" outfit again.
-	cl.set_worn_list([])
+	# A new wardrobe: its first character is the current one.
+	ed.select_character("villager")
 	ed.preview.worn = []
 	_fresh(ed)
-	t.check(not cl.worn.is_empty() and not ed.preview.worn.is_empty(), "a new wardrobe puts the everyday outfit on again")
+	t.check(ed.character_id == "elder" and not ed.preview.worn.is_empty(),
+		"a new wardrobe starts on its first character, dressed as it was made")
 
 
 ## Two requests ask for the same character: the same dressing, eyes and expression.
@@ -523,79 +568,117 @@ static func _same_request(a: CharacterRequest, b: CharacterRequest) -> bool:
 		and a.brow_colour.is_equal_approx(b.brow_colour)
 
 
-## The Preview tab's saved characters: save, load, update, rename, delete, undo.
+## The Character tab: a character is made and changed here, and what is chosen is its own at once.
 static func _characters(t: TestReport, ed: CharacterEditor) -> void:
-	t.group("editor: Character -- saved characters")
+	t.group("editor: Character -- making and changing characters")
 	_fresh(ed)
 	ed.show_tab("Character")
 	var pv := ed.preview
 	var panel := _panel(pv, CharacterPanel) as CharacterPanel
-	t.check(panel != null and panel._ids.size() == 4, "the Characters list shows the four starter characters")
+	ed.select_character("farmer")
+	var farmer := ed.wardrobe.character("farmer")
+	t.check(panel != null and panel._name.text == "Farmer" and pv.view.lowpoly_rig.figure.body_id == "male_heavy"
+		and pv.facial_id == "full_beard" and _same_request(farmer.make_request(ed.wardrobe), pv.make_request())
+		and pv._summary.text.contains("masculine heavy") and pv.status_extra().contains("Farmer"),
+		"the tab shows the current character, whole, on its own body, and names it")
 
-	pv._choose("body_id", "female_heavy")
-	pv._choose("head_shape", "boxy")
+	var steps: int = ed.history._entries.size()
+	pv._choose("hair_id", "ponytail")
+	t.check(farmer.hair_id == "ponytail" and ed.history._entries.size() == steps + 1 and ed.wardrobe.dirty
+		and ed._menu_edit.get_popup().get_item_text(0).contains("Set hair of Farmer") and _owners(pv).has("ponytail"),
+		"a choice here is the character's at once: one undo step, named for what it is",
+		ed._menu_edit.get_popup().get_item_text(0))
+	pv._choose("hair_id", "ponytail")
+	t.check(ed.history._entries.size() == steps + 1, "choosing what it already has is no undo step")
+	ed.undo()
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.hair_id == "short_crop" and _owners(pv).has("short_crop"), "undo gives it its hair back")
+
+	var heavy := ed.library.body_ids().find("female_heavy")
+	pv._body_pick.select(heavy)
+	pv._body_pick.item_selected.emit(heavy)
+	t.check(farmer.body_id == "female_heavy" and ed.body_id == "female_heavy" and pv.view.lowpoly_rig.figure.body_id == "female_heavy",
+		"here a body chosen in the bar is the character's body (on the other tabs it is only tried on)")
 	pv._choose("skin_tone", "deep")
 	pv._choose("lids", "angry")
-	pv._choose("hair_id", "short_crop")
-	pv._choose("hair_colourway", "black")
-	pv._choose("facial_id", "stubble")
-	pv.worn = ed.wardrobe.outfit("toga")
-	pv.refresh()
-	var steps: int = ed.history._entries.size()
-	panel._name.text = ""
-	panel._on_save_new()
-	t.check(ed.wardrobe.characters.size() == 4 and ed.history._entries.size() == steps,
-		"Save as new with no name is refused, with no undo step", ed.status_hint())
-	panel._name.text = "Hero"
-	panel._on_save_new()
-	var hero := ed.wardrobe.character("hero")
-	t.check(hero != null and pv.character_id == "hero" and ed.history._entries.size() == steps + 1,
-		"Save as new keeps the Preview's choices as a character, as one undo step")
-	t.check(hero != null and _same_request(hero.make_request(ed.wardrobe), pv.make_request()),
-		"and the saved character asks for exactly what the Preview shows")
-	t.check(pv._summary.text.contains("Hero, as saved"), "the summary says it is saved", pv._summary.text)
-
-	pv._choose("skin_tone", "pale")
-	t.check(not pv.matches_saved() and pv._summary.text.contains("changed since saved"),
-		"a change after saving is called out in the summary")
-
-	var farmer_at := panel._ids.find("farmer")
-	panel._list.select(farmer_at)
-	panel._list.item_selected.emit(farmer_at)
-	var farmer := ed.wardrobe.character("farmer")
-	t.check(pv.character_id == "farmer" and pv.body_id == "male_heavy" and pv.facial_id == "full_beard"
+	t.check(farmer.skin_tone == "deep" and farmer.lids == "angry" and pv._summary.text.contains("deep")
 		and _same_request(farmer.make_request(ed.wardrobe), pv.make_request()),
-		"picking a character in the list shows it, whole")
-	t.check(ed.history._entries.size() == steps + 1, "and picking one is not an edit")
-	t.check(pv.matches_saved() and pv._summary.text.contains("Farmer, as saved"),
-		"a starter character just picked reads as saved (its blank colourways are the ones shown)", pv._summary.text)
+		"skin and eyelids too; the figure shown is the character as it is kept")
 
-	var hero_at := panel._ids.find("hero")
-	panel._list.select(hero_at)
-	panel._list.item_selected.emit(hero_at)
-	t.check(pv.skin_tone == "deep" and pv.matches_saved(), "back to Hero: as saved, the unsaved change gone")
+	# Clothes: an outfit, and item by item.
+	steps = ed.history._entries.size()
+	pv.wear_outfit("toga")
+	t.check(farmer.worn.size() == ed.wardrobe.outfit("toga").size() and pv.outfit_worn() == "toga"
+		and ed.history._entries.size() == steps + 1 and _owners(pv).has("wrap_skirt"),
+		"an outfit chosen is put on the character: one undo step")
+	for line in pv._clothes_rows.get_children():
+		if line is HBoxContainer and (line.get_child(0) as CheckBox).text.begins_with("Boots"):
+			(line.get_child(0) as CheckBox).button_pressed = true
+	t.check(farmer.uses_item("boots") and ed.history._entries.size() == steps + 2 and _owners(pv).has("boots")
+		and pv.outfit_worn() == "", "an item ticked in the list is on the character: one more undo step")
+
+	# What it wears, kept as an outfit; an outfit updated and deleted.
+	var outfits := pv._outfits
+	outfits._name.text = ""
+	outfits._on_save()
+	t.check(not ed.wardrobe.outfit_names().has("") and ed.status_hint().contains("Type a name"),
+		"keeping what is worn as an outfit needs a name")
+	outfits._name.text = "toga and boots"
+	outfits._on_save()
+	t.check(ed.wardrobe.outfit_names().has("toga and boots") and pv.outfit_worn() == "toga and boots"
+		and Workspace.option_value(pv._outfit_pick) == "toga and boots" and outfits._update.text.contains("toga and boots"),
+		"\"Save as a new outfit\" keeps what the character wears under the name typed, and the menu shows it on")
+	for line in pv._clothes_rows.get_children():
+		if line is HBoxContainer and (line.get_child(0) as CheckBox).text.begins_with("Bib"):
+			(line.get_child(0) as CheckBox).button_pressed = true
+	t.check(pv.outfit_worn() == "" and outfits._update.text.contains("toga and boots"),
+		"with something more put on it is no saved outfit, and Update still names the one last saved", outfits._update.text)
+	outfits._on_update()
+	t.check(ed.wardrobe.outfit("toga and boots").size() == ed.wardrobe.outfit("toga").size() + 2
+		and pv.outfit_worn() == "toga and boots",
+		"Update keeps what is worn now in that outfit")
+	outfits._on_delete()
+	t.check(not ed.wardrobe.outfit_names().has("toga and boots") and outfits._update.disabled,
+		"Delete: the outfit is gone (the character keeps what it has on)")
+
+	# New, Duplicate, a name, Delete.
+	steps = ed.history._entries.size()
+	panel._on_new()
+	var fresh := ed.current_character()
+	t.check(fresh != null and fresh.name == "New character" and ed.wardrobe.characters.size() == 5
+		and ed._who_pick.get_item_text(ed._who_pick.selected) == "New character" and not fresh.worn.is_empty()
+		and ed.history._entries.size() == steps + 1 and pv.view.lowpoly_rig.figure.body_id == fresh.body_id,
+		"New: another character, current at once, in the everyday outfit to start from; one undo step")
+	panel._name.text = "Hero"
+	panel._apply_name(panel._name.text)
+	t.check(fresh.name == "Hero" and ed._who_pick.get_item_text(ed._who_pick.selected) == "Hero" and fresh.id == "new_character",
+		"a name typed is its name, in the selector too (the id the game builds it by stays)", fresh.id)
 	pv._choose("skin_tone", "pale")
-	panel._on_update()
-	t.check(ed.wardrobe.character("hero").skin_tone == "pale" and pv.matches_saved(), "Update keeps the change")
-	var after_update: int = ed.history._entries.size()
-	panel._on_update()
-	t.check_equal(ed.history._entries.size(), after_update, "Update with nothing changed makes no undo step")
-
-	panel._name.text = "Heroine"
-	panel._on_rename()
-	t.check(ed.wardrobe.character("hero").name == "Heroine" and panel._list.get_item_text(panel._ids.find("hero")) == "Heroine",
-		"Rename: the new name, in the list too (the id stays)")
-
+	panel._on_duplicate()
+	var copy := ed.current_character()
+	t.check(copy != fresh and copy.name == "Hero copy" and copy.skin_tone == "pale" and ed.wardrobe.characters.size() == 6,
+		"Duplicate: another like it, and current")
 	panel._on_delete()
-	t.check(ed.wardrobe.character("hero") == null and pv.character_id == "" and pv._summary.text.contains("not saved"),
-		"Delete: gone, and the Preview shows a character not saved")
+	t.check(ed.wardrobe.characters.size() == 5 and ed.current_character() != null and ed.current_character().name != "Hero copy",
+		"Delete: gone, and another character is current")
 	ed.undo()
-	t.check(ed.wardrobe.character("hero") != null and ed.wardrobe.character("hero").name == "Heroine",
-		"undo brings it back")
-	ed.undo()
-	ed.undo()
-	t.check(ed.wardrobe.character("hero").name == "Hero" and ed.wardrobe.character("hero").skin_tone == "deep",
-		"and further undo goes back through the rename and the update")
+	t.check(ed.wardrobe.characters.size() == 6, "undo brings it back")
+
+	# With no character at all, the tabs still show a figure and the selector says so.
+	for id in ed.wardrobe.character_ids():
+		ed.wardrobe.remove_character(id)
+	ed.commit("Delete them all", pv)
+	ed.select_character("")
+	t.check(ed.current_character() == null and ed._who_pick.disabled and ed._who_pick.get_item_text(0) == "(none yet)"
+		and pv._summary.text.contains("Press New") and pv._hair_pick.disabled and pv.view.lowpoly_rig.figure != null,
+		"with no character left the selector says so, the Character tab offers New, and a plain figure is shown")
+	ed.show_tab("Clothes")
+	t.check(ed.clothes.view.lowpoly_rig.figure != null and ed.clothes.view.lowpoly_rig.figure.visible_polygons() > 0,
+		"and the tabs that make parts still have a figure to show them on")
+	ed.show_tab("Character")
+	panel._on_new()
+	t.check(ed.current_character() != null and not ed._who_pick.disabled and not pv._hair_pick.disabled,
+		"New makes the first one")
 
 
 ## The Items tab: a held item made from parts, drawn, gripped, shown alone and in a hand; and held in the Preview.
@@ -689,11 +772,19 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 		held_polys += 1 if String(p["piece"]) == HeldItemShape.PIECE else 0
 	t.check(held_polys > 0 and pv.current_character().right_hand_id == it.id and pv._summary.text.contains("Right hand"),
 		"choosing it for the right hand: the character holds it, and the summary says so")
-	var panel := _panel(pv, CharacterPanel) as CharacterPanel
-	panel._name.text = "Guard"
-	panel._on_save_new()
-	t.check(ed.wardrobe.character("guard") != null and ed.wardrobe.character("guard").right_hand_id == it.id,
-		"a character saved holding it keeps it")
+	t.check(ed.wardrobe.character(ed.character_id).right_hand_id == it.id and ed.wardrobe.dirty,
+		"and the character has it from then on (a choice on this tab is the character's at once)")
+	ed.show_tab("Items")
+	tab._show_pick.select(2)
+	tab._show_pick.item_selected.emit(2)
+	var hands := {}
+	for p in tab.view.lowpoly_rig.figure.polygons:
+		if String(p["piece"]) == HeldItemShape.PIECE:
+			hands[String(p["part"])] = true
+	t.check(hands.size() == 2, "on the Items tab, in the left hand: the current character holds it there, and still has "
+		+ "its own in the right", str(hands.keys()))
+	tab._show_pick.select(0)
+	tab._show_pick.item_selected.emit(0)
 
 
 static func _mouse(stage: ItemStage, at: Vector2, pressed: bool, shift: bool = false) -> bool:
@@ -1236,9 +1327,9 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 		for i in w._tabs.get_tab_count():
 			names.append(w._tabs.get_tab_title(i))
 		return ", ".join(names)
-	t.check(pages.call(ed.clothes) == "Item, Regions, Shapes, Colours, Outfits"
+	t.check(pages.call(ed.clothes) == "Item, Regions, Shapes, Colours"
 		and pages.call(ed.face_hair) == "Eyes, Hair, Facial hair, Face accessory"
-		and pages.call(ed.preview) == "Saved, Face & hair, Clothes, Held"
+		and pages.call(ed.preview) == "Who, Face & hair, Clothes, Held"
 		and pages.call(ed.items) == "Item, Drawing, Grip, Colours",
 		"the pages of each tab", "%s / %s / %s" % [pages.call(ed.clothes), pages.call(ed.face_hair), pages.call(ed.preview)])
 	t.check(ed.clothes._list.get_parent() == ed.clothes.top and not ed.clothes._list._list.auto_height,
@@ -1351,7 +1442,6 @@ static func _paint(t: TestReport, ed: CharacterEditor) -> void:
 	var view := cl.view
 	var regions := cl._regions
 	var rig := view.lowpoly_rig
-	cl.hair_id = ""
 	cl.show_mode = ClothesWorkspace.SHOW_ITEM
 	cl._list._on_new()
 	var it := cl.clothes.item()
@@ -1435,13 +1525,79 @@ static func _paint(t: TestReport, ed: CharacterEditor) -> void:
 	ed.undo()
 	t.check(ed.wardrobe.item(it.id).coverage.size() == 2, "and undo brings the cover back")
 	regions._bulk.value = 1
-	cl.set_worn_list(ed.wardrobe.outfit("everyday"))
-	t.check(cl.show_mode == ClothesWorkspace.SHOW_WORN and not cl.is_worn(it.id) and _owners(cl).has(it.id)
-		and _owners(cl).has("trousers") and cl.status_extra().contains("being edited"),
-		"with everything worn showing, the item being edited is shown too, worn or not (painted on, it would not "
-		+ "have appeared)", "%s / %s" % [_owners(cl).keys(), cl.status_extra()])
+	cl.show_mode = ClothesWorkspace.SHOW_ON
+	cl.rebuild()
+	t.check(not ed.current_character().uses_item(it.id) and _owners(cl).has(it.id) and _owners(cl).has("trousers")
+		and cl.status_extra().contains("does not wear it"),
+		"shown on the character, the item being edited is on it whether the character wears it or not (painted on, "
+		+ "it would not have appeared)", "%s / %s" % [_owners(cl).keys(), cl.status_extra()])
 	cl.show_mode = ClothesWorkspace.SHOW_ITEM
 	cl.refresh()
 	cl.rebuild()
 	cl.show_section("Item")
 	t.check(not view.painting and rig.highlighted.is_empty(), "leaving the Regions page puts the light out")
+
+
+# ------------------------------------------------------------- the current character --
+
+## One current character, chosen in a selector that is in the top row on every tab (owner: "always visible and
+## always in the same place. Grayed out if in an area where it's not relevant"). The tabs that make parts show it
+## and change nothing of it.
+static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: the current character, on every tab")
+	_fresh(ed)
+	var names: Array[String] = []
+	for i in ed._who_pick.item_count:
+		names.append(ed._who_pick.get_item_text(i))
+	t.check(names == (["Elder", "Farmer", "Traveller", "Villager"] as Array[String]) and ed.character_id == "elder"
+		and ed._who_pick.get_item_text(ed._who_pick.selected) == "Elder" and ed._who_pick.get_parent() == ed._menu_file.get_parent(),
+		"the selector, beside File and Edit, lists the characters by name; the first is current to start with", str(names))
+
+	var farmer_at := ed._who_ids.find("farmer")
+	ed.show_tab("Clothes")
+	var steps: int = ed.history._entries.size()
+	ed._who_pick.select(farmer_at)
+	ed._who_pick.item_selected.emit(farmer_at)
+	var farmer := ed.wardrobe.character("farmer")
+	t.check(ed.character_id == "farmer" and ed.body_id == "male_heavy" and ed.clothes.view.lowpoly_rig.figure.body_id == "male_heavy"
+		and ed.history._entries.size() == steps and not ed.wardrobe.dirty,
+		"picking a character in it shows that character, on its own body; picking is not an edit")
+	var disabled_on: Array[String] = []
+	for ws in ed.workspaces:
+		ed.show_tab((ws as Workspace).title())
+		if ed._who_pick.disabled:
+			disabled_on.append((ws as Workspace).title())
+		elif (ws as Workspace) != ed.items:
+			var skin := false
+			for poly in (ws as Workspace).view.lowpoly_rig.figure.polygons:
+				if String(poly["by"]).is_empty() and not bool(poly["hidden"]) and String(poly["piece"]) != LowpolyAssembler.FACE_PIECE:
+					skin = skin or (poly["colour"] as Color).is_equal_approx(Palette.skin_tones(farmer.skin_tone)[1])
+			t.check(skin and (ws as Workspace).view.lowpoly_rig.figure.body_id == "male_heavy",
+				"%s shows the current character (its body, its skin)" % (ws as Workspace).title())
+	t.check(disabled_on == (["Items"] as Array[String]) and ed._who_pick.get_item_text(ed._who_pick.selected) == "Farmer",
+		"the selector is greyed out on the Items tab, where an item is shown on its own, and nowhere else; it still "
+		+ "says who is current", str(disabled_on))
+
+	# On the tabs that make parts, another body is a try-on: it changes nothing of the character.
+	ed.show_tab("Clothes")
+	var cl := ed.clothes
+	steps = ed.history._entries.size()
+	var slim := ed.library.body_ids().find("female_slim")
+	cl._body_pick.select(slim)
+	cl._body_pick.item_selected.emit(slim)
+	t.check(cl.view.lowpoly_rig.figure.body_id == "female_slim" and farmer.body_id == "male_heavy"
+		and ed.history._entries.size() == steps and not ed.wardrobe.dirty,
+		"on the Clothes tab a body chosen in the bar tries the part on it: the character keeps its own body, and "
+		+ "there is nothing to undo or to save")
+	ed.show_tab("Face & Hair")
+	t.check(ed.face_hair.view.lowpoly_rig.figure.body_id == "female_slim", "the body being tried on carries to the other tabs that make parts")
+	ed.show_tab("Character")
+	t.check(ed.preview.view.lowpoly_rig.figure.body_id == "male_heavy" and ed.body_id == "male_heavy"
+		and Workspace.option_value(ed.preview._body_pick) == "male_heavy",
+		"the Character tab shows the character as it is, on its own body")
+
+	# Remembered for next time.
+	ed.select_character("villager")
+	ed._save_state()
+	t.check(String(ed._load_state().get("character", "")) == "villager", "which character was current is remembered with the last file")
+	ed.select_character("elder")

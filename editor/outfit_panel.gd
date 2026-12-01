@@ -2,64 +2,47 @@
 class_name OutfitPanel
 extends EditorPanel
 
-## Saved outfits: which clothes are worn, and in which colourway (SPEC 7.2).
+## Keeping what the character wears as an outfit (SPEC 7.2): on the Character tab's Clothes page, under the Outfit
+## menu that puts one on. An outfit is a set of clothes, each in a colourway, saved under a name.
 ##
-## Works on the worn list of the workspace it sits in, through
-## get_worn() / set_worn_list(), so the same panel serves the Clothes tab and
-## the Preview tab.
+##   Save as a new outfit   what is worn now, under the name typed
+##   Update / Delete        the outfit last worn or saved here (the button says which)
+##
+## It works on the workspace's worn list (get_worn()) and its last_outfit. (It was a page of the Clothes tab, with a
+## list of its own and a "Wear" button, beside a second list of what was worn there.)
 
-var _list: ItemList = null
-var _names: Array[String] = []
 var _name: LineEdit = null
+var _update: Button = null
+var _delete: Button = null
 
 
 func _build() -> void:
-	var box := section("Outfits")
-	hint(box, "An outfit is a set of clothes, each in a colourway, saved under a name.")
-	_list = make_list(box)
-	_list.item_selected.connect(func(index: int) -> void:
-		if is_guarded() or index < 0 or index >= _names.size():
-			return
-		_name.text = _names[index])
-	_name = labelled(box, "Name", LineEdit.new()) as LineEdit
-	_name.placeholder_text = "a name for a new outfit"
-	button_row(box, [
-		{"text": "Wear it", "action": _on_wear},
-		{"text": "Save what is worn as new", "action": _on_save},
-		{"text": "Update it", "action": _on_update},
+	_name = labelled(self, "New outfit", LineEdit.new()) as LineEdit
+	_name.placeholder_text = "a name, to keep what is worn as an outfit"
+	_name.text_submitted.connect(func(_text: String) -> void: _on_save())
+	var row := button_row(self, [
+		{"text": "Save as a new outfit", "action": _on_save},
+		{"text": "Update", "action": _on_update},
 		{"text": "Delete", "action": _on_delete},
 	])
+	_update = row.get_child(1) as Button
+	_delete = row.get_child(2) as Button
+
+
+func _target() -> String:
+	var name := String(workspace.get("last_outfit")) if workspace != null else ""
+	return name if editor.wardrobe != null and editor.wardrobe.outfit_names().has(name) else ""
 
 
 func refresh() -> void:
-	if editor.wardrobe == null:
+	if editor.wardrobe == null or _update == null:
 		return
-	begin_guard()
-	_names = editor.wardrobe.outfit_names()
-	_list.clear()
-	for name in _names:
-		var worn := editor.wardrobe.outfit(name)
-		var labels: Array[String] = []
-		for entry in worn:
-			var it := editor.wardrobe.item(String((entry as Dictionary)["item"]))
-			if it != null:
-				labels.append(it.name)
-		_list.add_item("%s:  %s" % [name, ", ".join(labels)])
-	end_guard()
-
-
-func _selected_name() -> String:
-	var index := _list.get_selected_items()
-	return _names[index[0]] if not index.is_empty() else ""
-
-
-func _on_wear() -> void:
-	var name := _selected_name()
-	if name.is_empty():
-		editor.set_status_hint("Select an outfit to wear.")
-		return
-	workspace.call("set_worn_list", editor.wardrobe.outfit(name))
-	editor.set_status_hint("Wearing %s" % name)
+	var name := _target()
+	_update.text = "Update" if name.is_empty() else "Update \"%s\"" % name
+	_delete.text = "Delete" if name.is_empty() else "Delete \"%s\"" % name
+	_update.disabled = name.is_empty()
+	_delete.disabled = name.is_empty()
+	_update.tooltip_text = "Keep what is worn now as this outfit"
 
 
 func _on_save() -> void:
@@ -68,24 +51,26 @@ func _on_save() -> void:
 		editor.set_status_hint("Type a name for the outfit first.")
 		return
 	editor.wardrobe.save_outfit(name, workspace.call("get_worn"))
+	workspace.set("last_outfit", name)
+	_name.text = ""
 	commit("Save outfit %s" % name)
-	refresh()
+	workspace.call("refresh")
 
 
 func _on_update() -> void:
-	var name := _selected_name()
+	var name := _target()
 	if name.is_empty():
-		editor.set_status_hint("Select an outfit to update.")
 		return
 	editor.wardrobe.save_outfit(name, workspace.call("get_worn"))
 	commit("Update outfit %s" % name)
-	refresh()
+	workspace.call("refresh")
 
 
 func _on_delete() -> void:
-	var name := _selected_name()
+	var name := _target()
 	if name.is_empty():
 		return
 	editor.wardrobe.remove_outfit(name)
+	workspace.set("last_outfit", "")
 	commit("Delete outfit %s" % name)
-	refresh()
+	workspace.call("refresh")

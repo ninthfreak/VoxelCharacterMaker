@@ -550,8 +550,8 @@ Features (roughly in priority order):
 - **How the tabs are laid out** (owner's usability check, 2026-12; `docs/NOTES.md` 4zq, 4zr). The rules, so that
   what is added later keeps to them:
   - **One bar above the view for the figure shown: Body, Head, Pose, Shading.** The same four on every tab, and what
-    is chosen there is chosen for every tab. A tab adds what is its own (Clothes: a hair to check hats against, and
-    "this item only" or "everything worn"; Face & Hair: the head or the whole figure; Character: an animation).
+    is chosen there is chosen for every tab. A tab adds what is its own (Clothes: "this item only" or "on the
+    character"; Face & Hair: the head or the whole figure; Character: an animation).
     These are not repeated at the top of pages.
   - **Each tab's column is pages (sub-tabs), and a page starts with its job.** A list of things to choose from
     stays in sight above the part of the page that scrolls. A list inside the scrolling part shows all its rows
@@ -568,8 +568,26 @@ Features (roughly in priority order):
     alone (the owner is red/green colour blind), and never a name alone.
   - **One name for one thing**: Colour role (it was "role"), Thickness (it was "bulk"; the file still says bulk),
     Colourway, Character (the tab that was Preview).
-  - Pages: Face & Hair: Eyes, Hair, Facial hair, Face accessory. Clothes: Item, Regions, Shapes, Colours, Outfits,
-    under the list of items. Items: Item, Drawing, Grip, Colours. Character: Saved, Face & hair, Clothes, Held.
+  - Pages: Face & Hair: Eyes, Hair, Facial hair, Face accessory. Clothes: Item, Regions, Shapes, Colours, under
+    the list of items. Items: Item, Drawing, Grip, Colours. Character: Who, Face & hair, Clothes, Held.
+- **One current character, chosen in a selector that is always in sight** (owner, 2026-12: "a selector for current
+  character that's always visible and always in the same place. Grayed out if in an area where it's not
+  relevant"; and "creating a character is an aspect of the final view ... outside of that view, there aren't any
+  relevant changes to a character, because we're only working on parts").
+  - The selector is in the top row, beside File and Edit, on every tab. It lists the wardrobe's characters by
+    name. It is greyed out where no character is shown: on the Items tab while an item is on its own.
+  - **Every view shows the current character**, and the part being made is shown on it: a clothing item on top of
+    what it wears (or alone on its bare body); a hair style, a beard, an eye set or a face accessory in place of
+    its own, on the page where that kind of thing is made; a held item in its hand. On Face & Hair, what it wears
+    that covers the head (a hood, a hat) is left off, so that hair can be seen, and the status line says so.
+  - **Face & Hair, Clothes and Items make parts and change nothing of a character.** A body or a head chosen in
+    the bar there is a try-on: the part is seen on another body, the character keeps its own, and there is nothing
+    to undo or save. The body being tried on carries between those tabs; picking a character, or going to the
+    Character tab, puts the character's own body and head back.
+  - **The Character tab is where a character is made and changed, and what is chosen there is the character's at
+    once**: an edit like any other, undone with Ctrl+Z, written when the file is saved. There is no "Update" and
+    no "changed since saved". New, Duplicate and Delete, and a name box, as for an item.
+  - With no character in the wardrobe the selector says so and the tabs show a plain figure.
 - **Held items** (Items tab, section 7.5) **are put together by hand in the view** (owner, 2026-11: editing by
   numbers alone is not workable; numbers are for fine work and exact places). One rule for every drag: it moves flat
   to the view being faced (from the front: across and up; from above: across and depth; from a side: depth and up;
@@ -606,12 +624,13 @@ Features (roughly in priority order):
   - A new item starts in two light colours (bone and rust), to be seen against the dark view.
   - Show: the item alone (where it is edited), or held in a character's right or left hand, in any pose. The Character
     tab chooses what each hand holds.
-- **Saved characters** (Character tab, its Saved page): save the whole character shown as a named character, pick one to see it,
-  update it with changes, rename, delete; all undoable. The summary says whether what is shown is the character as
-  saved.
-- **Wardrobe panel:** items list (worn toggles, category, **layer**), roles and colourways, outfits (wear, save,
-  update), palette editing. The Clothes tab's list and the Character tab's both put clothes under a heading
-  for each layer, the outermost at the top, so the order read down the list is the order seen on the figure.
+- **Characters** (Character tab): its Who page has the current character's name, New, Duplicate, Delete, and what
+  it is made of; Face & hair, Clothes and Held choose what it has. All undoable.
+- **Outfits** are on the Character tab's Clothes page: the Outfit menu puts one on the character and says which is
+  on; what is worn can be kept as a new outfit, and the outfit last worn or saved updated or deleted.
+- **Wardrobe panel:** items list (category, **layer**), roles and colourways, palette editing. The Clothes tab's
+  list and the Character tab's both put clothes under a heading for each layer, the outermost at the top, so the
+  order read down the list is the order seen on the figure.
 - **Garment editing: regions are painted on the figure** (owner, 2026-12; it was rows chosen in a list and an
   "Apply to selected" button). On the Clothes tab's Regions page (and on Face & Hair for where hair covers the
   head): a colour role and a thickness are chosen once; a click on a part of the figure covers it with them; a click
@@ -619,16 +638,18 @@ Features (roughly in priority order):
   part under the pointer is lit up and named before the click, with what the click will do. With "Both sides
   alike" on (the mirror flag) both sides light up and are covered together. One click is one undo step. The list
   under it says what is covered, and a click on one of its rows does what a click on that part does (for a band too
-  thin to hit, or out of sight). With "everything worn" showing, the item being edited is shown too, worn or not.
+  thin to hit, or out of sight). Shown on the character, the item being edited is on it whether the character
+  wears it or not.
 - **Special items:** choose a type, edit its parameters with live preview.
 - **Eyes:** an eye set is a name and its eye colours (white, pupil, lash line), chosen on the Face & Hair tab.
   *The grid on which an eye was painted cell by cell was taken out (owner, 2026-12): the low-poly eye is an oval, and
   a pixel editor does not belong to that art.* An eye set still keeps the cells of the old drawing, which give the
   oval its size and its pupil its place; every set made now has the standard ones. (Expressions were retired: lids
   make them.)
-- **One body and head for every tab** (owner, 2026-12): a body or a head chosen on any tab that shows a figure is
-  the one on the others (the Items tab shows it only with the item in a hand). Choosing a body always shows it: on
-  the Face & Hair tab, whose view is on the head, the view goes to the whole figure.
+- **One body and head on the stand for every tab** (owner, 2026-12): the body and head shown are the same on
+  every tab (the Items tab shows them only with the item in a hand); the current character puts its own there.
+  Choosing a body always shows it: on the Face & Hair tab, whose view is on the head, the view goes to the whole
+  figure.
 - **Body editing:** *built for the voxel bodies and removed with them in phase 5; the low-poly bodies are made in
   Python (`lowpoly/`).* The voxel design was: parts as layers, one owner per cell, mandatory mirror pairs, row-band guides, pivot
   markers, and a **pose preview** (arms raised, mid-stride, sitting) — the real test of part splits and pivots.
