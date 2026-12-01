@@ -2139,6 +2139,21 @@ The Perfect Palette 2.0. Done in the scratchpad; nothing in the project uses any
   color-blind eye; vivid), The Perfect Palette 2.0 (the most natural skin in the pictures; many grays; loses the
   plum and the denim).
 
+**Decided by the owner since** (2026-12, in order):
+
+- The first comparison was set aside: "I don't think using what is already built for this project is good for
+  comparison. I'd like to look at things from a larger perspective." Color blindness is not to be weighed in the
+  choice of palette ("Don't consider color blindness for this").
+- By downloads on Lospec (4,561 palettes there), Resurrect 64 is the most downloaded palette of any size (373,612;
+  the next 64s are Endesga 64 at 104,669 and AAP-64 at 85,006). Its users call it a default that "just works" for
+  whole games; its maker, Kerrie Lake, has said in its comments that it may be used in commercial games. Known
+  weaknesses, from the same comments: no true black, no good golden yellow, some colors very close together.
+- **The game's color list is Resurrect 64** ("We'll just go with Resurrect 64").
+- **Skin: the game's own six skin tones stay, outside the 64** (owner chose "B"). Resurrect 64's own run of six
+  (fdcbb0, fca790, e6904e, cd683d, 9e4539, 6e2727) is evenly stepped but turns red at the dark end; it has no plain
+  mid or deep brown. **Wanted as well, perhaps**: a character's skin overridden by any color of the palette ("we
+  might want the ability to apply a custom color to a character from the entire Resurrect palette as an override").
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
