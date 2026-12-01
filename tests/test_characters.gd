@@ -112,7 +112,7 @@ static func _palettes_and_skin(t: TestReport) -> void:
 
 
 ## Hair color and eye color belong to the character (owner, 2026-12: "treat hair like skin"): the hair worn, the
-## brows, a beard and stubble come from the one hair color, whatever the style and with no hair at all; the pupil
+## brows, a beard and stubble come from the one hair color, whatever the style and with no hair at all; the iris
 ## from the eye color. Each is a natural color or any of the game's 64.
 static func _hair_and_eyes(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("characters: hair color is the character's, not the style's")
@@ -182,23 +182,73 @@ static func _hair_and_eyes(t: TestReport, library: LowpolyLibrary) -> void:
 		"a style can still be given a color of its own (a dyed one): the beard goes on following the character's")
 
 	t.group("characters: eye color is the character's, not the eye set's")
-	t.check(String(w.eye_set("standard").palettes["default"]["pupil"]) == GameColors.REF_EYE,
-		"the standard eye set's pupil follows the character's eye color")
+	t.check(String(w.eye_set("standard").palettes["default"]["iris"]) == GameColors.REF_EYE,
+		"the standard eye set's iris follows the character's eye color")
 	var eyed := CharacterDef.create("eyes", "Eyes")
-	t.check(eyed.eye_color == GameColors.DEFAULT_EYE and _pupil(LowpolyAssembler.assemble(library, eyed.make_request(w)))
-		.is_equal_approx(GameColors.eye_color("black")), "a new character's eyes are black")
+	t.check(eyed.eye_color == GameColors.DEFAULT_EYE and _iris(LowpolyAssembler.assemble(library, eyed.make_request(w)))
+		.is_equal_approx(GameColors.eye_color("brown")), "a new character's eyes are brown")
+	var all_brown := true
+	for id in w.character_ids():
+		all_brown = all_brown and w.character(id).eye_color == "brown"
+	t.check(all_brown, "and so are the starter characters'")
 	eyed.eye_color = "green"
-	t.check(_pupil(LowpolyAssembler.assemble(library, eyed.make_request(w))).is_equal_approx(GameColors.eye_color("green")),
-		"green eyes: the pupils are the natural green")
+	t.check(_iris(LowpolyAssembler.assemble(library, eyed.make_request(w))).is_equal_approx(GameColors.eye_color("green")),
+		"green eyes: the irises are the natural green")
 	eyed.eye_color = "flame 4"
-	t.check(_pupil(LowpolyAssembler.assemble(library, eyed.make_request(w))).is_equal_approx(GameColors.color("flame 4")),
+	t.check(_iris(LowpolyAssembler.assemble(library, eyed.make_request(w))).is_equal_approx(GameColors.color("flame 4")),
 		"the override: an eye color that is one of the 64 by name (flame 4)")
 	var fixed := w.eye_set("standard").duplicate_as("red_eyes", "Red eyes")
-	fixed.set_color_name("default", EyeSet.ROLE_PUPIL, "flame 2")
+	fixed.set_color_name("default", EyeSet.ROLE_IRIS, "flame 2")
 	w.add_eye_set(fixed)
 	eyed.eye_set_id = "red_eyes"
-	t.check(_pupil(LowpolyAssembler.assemble(library, eyed.make_request(w))).is_equal_approx(GameColors.color("flame 2")),
-		"an eye set can still be given a pupil color of its own, which then is not the character's")
+	t.check(_iris(LowpolyAssembler.assemble(library, eyed.make_request(w))).is_equal_approx(GameColors.color("flame 2")),
+		"an eye set can still be given an iris color of its own, which then is not the character's")
+
+	t.group("characters: a black pupil in the middle of the iris")
+	eyed.eye_set_id = "standard"
+	eyed.eye_color = "blue"
+	eyed.lids = "wide_open"
+	var open := LowpolyAssembler.assemble(library, eyed.make_request(w))
+	var pupils: Array = []
+	var irises: Array = []
+	for p in open.polygons:
+		if String(p.get("role", "")) == LowpolyFace.ROLE_PUPIL:
+			pupils.append(p)
+		elif String(p.get("role", "")) == EyeSet.ROLE_IRIS:
+			irises.append(p)
+	var black := true
+	for p in pupils:
+		black = black and (p["color"] as Color).is_equal_approx(GameColors.PUPIL) and bool(p["unlit"])
+	t.check(pupils.size() == 2 and black and irises.size() >= 2,
+		"each eye has one pupil, black whatever the eye color, drawn unlit, with the iris round it",
+		"%d pupils, %d pieces of iris" % [pupils.size(), irises.size()])
+	var centered := true
+	var smaller := true
+	for p in pupils:
+		var mid := _middle(open, p)
+		var near := INF
+		var reach := 0.0
+		for q in irises:
+			for k in (q["corners"] as PackedInt32Array):
+				near = minf(near, open.points[k].distance_to(mid))
+				reach = maxf(reach, open.points[k].distance_to(mid))
+		# the nearest corner of the iris's pieces is the pupil's own edge; its farthest, on this side, the iris's
+		centered = centered and near > 0.05
+		smaller = smaller and reach > near * 1.5
+	t.check(centered and smaller, "it is in the middle of its iris, and well inside it")
+	t.check(not GameColors.EYE_COLOR_NAMES.has("black") and not GameColors.EYE_COLOR_NAMES.has("dark brown")
+		and GameColors.EYE_COLOR_NAMES.size() == 6,
+		"with a pupil there is no black and no dark brown eye color: six natural ones")
+	eyed.eye_color = "warm gray 1"
+	t.check(_iris(LowpolyAssembler.assemble(library, eyed.make_request(w))).is_equal_approx(GameColors.color("warm gray 1")),
+		"an eye that is all dark is still to be had: the darkest of the 64 as the eye color")
+	eyed.lids = "blink"
+	var shut := LowpolyAssembler.assemble(library, eyed.make_request(w))
+	var seen := 0
+	for p in shut.polygons:
+		seen += 1 if String(p.get("role", "")) in [LowpolyFace.ROLE_PUPIL, EyeSet.ROLE_IRIS, EyeSet.ROLE_WHITE] else 0
+	t.check_equal(seen, 0, "a closed eye shows no pupil, no iris and no white")
+	eyed.eye_color = "flame 4"
 	var back := CharacterDef.from_json("eyes", JSON.parse_string(JSON.stringify(eyed.to_json())))
 	back.hair_color = "platinum"
 	var again := CharacterDef.from_json("eyes", JSON.parse_string(JSON.stringify(back.to_json())))
@@ -225,12 +275,21 @@ static func _face_has(f: LowpolyFigure, color: Color) -> bool:
 	return false
 
 
-## The color of a figure's pupils.
-static func _pupil(f: LowpolyFigure) -> Color:
+## The color of a figure's irises.
+static func _iris(f: LowpolyFigure) -> Color:
 	for p in f.polygons:
-		if String(p.get("role", "")) == EyeSet.ROLE_PUPIL:
+		if String(p.get("role", "")) == EyeSet.ROLE_IRIS:
 			return p["color"]
 	return Color.MAGENTA
+
+
+## The middle of a polygon's corners.
+static func _middle(f: LowpolyFigure, p: Dictionary) -> Vector3:
+	var sum := Vector3.ZERO
+	var corners: PackedInt32Array = p["corners"]
+	for k in corners:
+		sum += f.points[k]
+	return sum / float(corners.size())
 
 
 static func _file(t: TestReport) -> void:

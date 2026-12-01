@@ -7,10 +7,10 @@ extends RefCounted
 ## The lid states below are what the game shows (the low-poly face, LowpolyFace, draws them: an oval eye cut by the
 ## lids, and a brow bar of its own that moves with the upper lid). apply() and the rest of this note are the rule as
 ## first made for the voxel face, cell by cell, with one line for brow and lashes; it is kept because lowpoly/check.py
-## holds the low-poly eyes to it (rows covered, where the pupil looks, the tilt).
+## holds the low-poly eyes to it (rows covered, where the eye looks, the tilt).
 ##
 ## The eye set draws the eye wide open; a lid state says, per eye, how far the
-## upper lid has come down and the lower lid up, and where the pupil looks.
+## upper lid has come down and the lower lid up, and where the eye looks.
 ## From those few numbers:
 ##
 ##   rows the upper lid covers are LID (the skin, half a shade darker), and
@@ -40,12 +40,12 @@ const ROLE_BROW := "brow"
 ## Index names for one eye's numbers.
 const UPPER := 0   ## upper lid rows (at the eye's outer end, when tilted)
 const LOWER := 1   ## lower lid rows
-const PUPIL_DX := 2  ## pupil shift in SCREEN terms (+ = toward screen right)
-const PUPIL_DY := 3  ## pupil shift up (+) or down (-)
+const LOOK_DX := 2   ## where the eye looks: the iris's shift in SCREEN terms (+ = toward screen right)
+const LOOK_DY := 3   ## the iris's shift up (+) or down (-)
 const TILT := 4    ## inner end of the upper lid this many rows lower (+) / higher (-)
 
-## name -> [screen-left eye, screen-right eye], each [upper, lower, pupil dx,
-## pupil dy, tilt]. Pupil dx is in screen terms so both eyes look the same way;
+## name -> [screen-left eye, screen-right eye], each [upper, lower, look dx,
+## look dy, tilt]. Look dx is in screen terms so both eyes look the same way;
 ## tilt is mirrored, so both eyes slant toward (or away from) the nose.
 const STATES := {
 	"neutral": [[1, 0, 0, 0, 0], [1, 0, 0, 0, 0]],
@@ -101,27 +101,27 @@ static func apply(cells: Dictionary, state: Array, eye: String,
 	var out := cells.duplicate()
 	var lower := clampi(int(state[LOWER]), 0, h)
 	var tilt := int(state[TILT]) if state.size() > TILT else 0
-	var dx := int(state[PUPIL_DX])
-	var dy := int(state[PUPIL_DY])
+	var dx := int(state[LOOK_DX])
+	var dy := int(state[LOOK_DY])
 	# Each column's upper lid depth: the tilt adds even steps toward the inner
 	# end (high c, since c counts from the outer edge on both eyes).
 	var upper_at: Array[int] = []
 	for col in w:
 		upper_at.append(clampi(int(state[UPPER]) + tilt_offset(col, tilt, w), 0, h))
 
-	# The pupil moves first, so the lids then cover it where they reach.
+	# The iris moves first, so the lids then cover it where they reach.
 	if dx != 0 or dy != 0:
 		var dc := dx if eye != EyeSet.EYE_RIGHT else -dx  # c counts from the outer edge
-		var pupils: Array = []
+		var irises: Array = []
 		for cell in out.keys():
-			if String(out[cell]) == EyeSet.ROLE_PUPIL:
-				pupils.append(cell)
-		for cell in pupils:
+			if String(out[cell]) == EyeSet.ROLE_IRIS:
+				irises.append(cell)
+		for cell in irises:
 			out[cell] = EyeSet.ROLE_WHITE
-		for cell in pupils:
+		for cell in irises:
 			var moved := Vector2i((cell as Vector2i).x + dc, (cell as Vector2i).y + dy)
 			if out.has(moved) and String(out[moved]) == EyeSet.ROLE_WHITE:
-				out[moved] = EyeSet.ROLE_PUPIL
+				out[moved] = EyeSet.ROLE_IRIS
 
 	for cell in out.keys():
 		var c: Vector2i = cell

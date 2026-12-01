@@ -527,8 +527,9 @@ static func _face_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 	var roles := {}
 	for p in _polygons_of(LowpolyAssembler.assemble(library, req), [LowpolyAssembler.FACE_PIECE]):
 		roles[String(p["role"])] = int(roles.get(String(p["role"]), 0)) + 1
-	t.check(roles.has("white") and roles.has("pupil") and roles.has("line") and roles.has("lid") and roles.has("brow")
-		and roles.has("mouth"), "a face has whites, pupils, lash lines, lids, brows and a mouth", str(roles))
+	t.check(roles.has("white") and roles.has("iris") and roles.has("pupil") and roles.has("line") and roles.has("lid")
+		and roles.has("brow") and roles.has("mouth"), "a face has whites, irises, pupils, lash lines, lids, brows and a mouth",
+		str(roles))
 	req.mouth = Mouths.OFF
 	req.lids = EyeLids.OFF
 	var bare := {}
@@ -541,7 +542,7 @@ static func _face_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 	var unlit_ok := true
 	for p in _polygons_of(LowpolyAssembler.assemble(library, req), [LowpolyAssembler.FACE_PIECE]):
 		unlit_ok = unlit_ok and bool(p["unlit"]) == LowpolyFace.UNLIT_ROLES.has(String(p["role"]))
-	t.check(unlit_ok, "white, pupil and lash line are drawn unlit; lid, brow and mouth are lit like the skin")
+	t.check(unlit_ok, "white, iris, pupil and lash line are drawn unlit; lid, brow and mouth are lit like the skin")
 	var rig := LowpolyRig.new()
 	rig.build(LowpolyAssembler.assemble(library, req))
 	var arrays := rig.mesh_instance.mesh.surface_get_arrays(0)

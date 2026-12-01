@@ -41,7 +41,7 @@ void fragment() {
 	float light = 0.34 + 0.52 * clamp(dot(n, key), 0.0, 1.0) + 0.16 * clamp(dot(n, fill), 0.0, 1.0)
 		+ 0.06 * clamp(dot(n, up), 0.0, 1.0);
 	// A vertex color with no alpha marks a polygon drawn in its own color, untouched by the light: the eye's
-	// white, pupil and lash line, as the eye set colors them. Nothing here writes ALPHA, so all of it is opaque.
+	// white, iris, pupil and lash line, in their own colors. Nothing here writes ALPHA, so all of it is opaque.
 	if (COLOR.a < 0.5) {
 		light = 1.0;
 	}

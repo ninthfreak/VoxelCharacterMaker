@@ -4,12 +4,12 @@ extends EditorPanel
 
 ## Eyes (SPEC.md section 5).
 ##
-## An eye set is a named set of eye colors (its palettes: white, pupil, lash line). Every look is made over the
+## An eye set is a named set of eye colors (its palettes: white, iris, lash line). Every look is made over the
 ## open eye by lids and brow, chosen on the Preview tab.
 ##
 ## The eye's shape is not edited here. It was once: painted cell by cell on a grid, from when the characters were
 ## voxels. The owner had that taken out (2026-12): the low-poly eye is an oval, and a pixel grid has no place in that
-## art. An eye set still keeps the cells it was drawn with, and the oval still takes its size and its pupil's place
+## art. An eye set still keeps the cells it was drawn with, and the oval still takes its size and its iris's place
 ## from them (LowpolyFace.shape_of); every set made here has the standard ones.
 ##
 ## The workspace owns what the preview shows -- eye_set_id and eye_palette --
@@ -43,7 +43,7 @@ func _build() -> void:
 	var color := section("Eye colors")
 	_table = PaletteTable.new()
 	_table.editor = editor
-	_table.refs = [GameColors.REF_EYE]                   # the pupil follows the character's eye color, unless given one
+	_table.refs = [GameColors.REF_EYE]                   # the iris follows the character's eye color, unless given one
 	_table.palette_chosen.connect(func(palette: String) -> void:
 		if is_guarded():
 			return

@@ -22,7 +22,7 @@ var weights: Array = []
 ## {corners: PackedInt32Array (into points), color: Color, region: String, part: String, piece: String,
 ##  hidden: bool, by: String (the worn item that made it, "" for bare skin), at: String (on a head: "ring",
 ##  "crown", "base" or "ear"; "" elsewhere)}; a hem also has hem: true. The face's polygons are piece "face",
-##  with role (white, pupil, line, lid, brow or mouth) and unlit: true for those drawn in their own color.
+##  with role (white, iris, pupil, line, lid, brow or mouth) and unlit: true for those drawn in their own color.
 var polygons: Array = []
 ## part -> {"parent": String, "pivot": Vector3, "pivot64": PackedFloat64Array}, every part after its parent
 ## (LowpolyLibrary.PARTS)

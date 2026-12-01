@@ -202,7 +202,7 @@ def posed(body, look, pose):
 
 def posed_groups(body, look, pose):
     """The same, as picture.prepare_colored takes it: the parts of the face that are drawn in their own color,
-    untouched by the light (eye white, pupil), apart from everything that is lit."""
+    untouched by the light (eye white, iris, pupil), apart from everything that is lit."""
     bent, cloths = laid(body, look, pose)
     lit = [(pts, q["rgb"]) for q, pts in bent if not q.get("unlit")]
     lit += [(pts, cloth.colors[role]) for cloth, made in cloths for pts, role in made]

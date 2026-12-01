@@ -55,7 +55,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Edge style (soft / hard) | not carried over. The boots ask for "hard" and are built soft |
 | Heads | all five (round, boxy, oval, strong, heart) as rounded forms: 114 polygons each, same layout; any head goes on any body (`renders/heads.png`) |
 | Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's ten lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
-| Colors | the game's fixed 64 (Resurrect 64, by Kerrie Lake), read from the game by name; skin, hair color and eye color belong to the character: each a natural one (six skin tones, twelve hair colors, eight eye colors, with values of their own) or any of the 64, with the lid, brow, stubble and mouth colors worked out by the game for each (`renders/colors.png`: every color with its name, the natural colors, the starter outfits) |
+| Colors | the game's fixed 64 (Resurrect 64, by Kerrie Lake), read from the game by name; skin, hair color and eye color belong to the character: each a natural one (six skin tones, twelve hair colors, six eye colors, with values of their own) or any of the 64, with the lid, brow, stubble and mouth colors worked out by the game for each (`renders/colors.png`: every color with its name, the natural colors, the starter outfits) |
 | The mouth | a first pass: a short line, straight or curved, or a small open oval (four: neutral, smile, frown, open). New here; the voxel faces have none. The game's table of them is `core/mouths.gd`, next to the lid states; which mouth goes with which lid state is open |
 | Held items: parts placed, turned and sized; held at the palm, riding the forearm | built in Python (`held.py`) and in the game (`core/held_item_shape.gd`), checked corner for corner; the editor's Items tab makes them |
 | Building polygons in Godot (assembler, editor, runtime) | done (all five phases): bodies and heads bending on a skeleton; clothing and hair made of regions (`LowpolyAssembler`); faces and facial hair (`LowpolyFace`, `LowpolyFacialHair`); straps, skirts and capes (`LowpolyShapes`), skirts and capes laid standing and following cloth bones (`LowpolyCloth`, `LowpolyPose`); all of it in full precision; the editor's tabs, flat or smooth shading, picking regions on polygons, a mouth picker. Godot's posed corners, dressed polygons, faces and laid cloth are checked against the Python's. The voxel code is gone |
@@ -125,18 +125,20 @@ above it the crown slopes back, and under it the jaw slopes away.
 What is shown is the voxel faces' own, and comes from the game each time (`game.py`), not from a copy here:
 
 - **An eye set** is the open eye, drawn once for each eye in the eye box's cells, in the wardrobe file. What is
-  taken from the drawing is how much of the box it fills and where its pupil sits.
-- **Eye color** is the character's own (a natural one, or one of the 64): the eye set's pupil takes it.
+  taken from the drawing is how much of the box it fills and where its iris sits.
+- **Eye color** is the character's own (a natural one, or one of the 64): the eye set's iris takes it. The pupil in
+  the middle of the iris is black in every eye.
 - **A lid state** is five numbers for each eye: how far the upper lid has come down, how far the lower lid has come
-  up, where the pupil looks (across and up or down), and the tilt of the upper lid. The ten named states (neutral,
+  up, where the eye looks (across and up or down), and the tilt of the upper lid. The ten named states (neutral,
   wide open, unimpressed, downcast, tired, suspicious, angry, sad, blink, wink) are the game's.
 - **Lid color** comes from the skin and **brow color** from the character's hair color (bald or not). Both are the
   game's own numbers.
 
 How it is drawn is the low-poly figure's own (`faces.py`):
 
-- **The eye is a rounded oval** that fills the box the drawing fills, with an oval pupil over the drawing's pupil
-  cells. A lid cuts the oval straight across, on a slope when it is tilted. A check holds the lids and the pupil, in
+- **The eye is a rounded oval** that fills the box the drawing fills, with an oval iris over the drawing's iris
+  cells and a black pupil in the middle of the iris (the iris's oval at half its size). A lid cuts the oval straight
+  across, on a slope when it is tilted. A check holds the lids and the iris, in
   every lid state, to where the game's cells have them (at the middle of each cell, leaving out the columns where a
   tilted lid's edge runs through the middle of the cells).
 - **Its size and place.** The eye box goes on the head at 0.9 of the voxel one (`EYE_SIZE`): 4.5 wide and 5.4 tall,
@@ -156,7 +158,7 @@ How it is drawn is the low-poly figure's own (`faces.py`):
   is for the game to say. Between a straight mouth and the bottoms of the eyes there is 0.75 of a unit, and far more
   between the eyes: room for a mustache. Under it is the jaw: room for a beard.
 
-The white, the pupil and the lash line are drawn in their own color, untouched by the light, as on the voxel face.
+The white, the iris, the pupil and the lash line are drawn in their own color, untouched by the light, as on the voxel face.
 The lid, the eyebrow and the mouth are lit like the skin. The polygons of a face tile it without overlapping, so the
 whole face lies at one small height off the head. A pair of eyes with their brows is 10 to 50 polygons (52 to 132
 triangles); a mouth is 2 to 6.
@@ -295,8 +297,8 @@ All of these are the owner's to settle. Recommendations are recommendations.
 2. **Polygon budget.** A body is 344 polygons with an edge on every region boundary, and a head 114: 458 for the
    figure. Dressed in a starter outfit a figure is about 500 to 560: a skirt adds about 56, a cape 28, a pair of straps
    about 36, and every band that is lifted off the body adds a ring of hem polygons. A pair of eyes with brows adds
-   10 to 50 (most of them slivers: of the white round the pupil, and of the lash line round the top of the eye; 52 to
-   132 triangles, about a tenth of the figure), a mouth 2 to 6. Facial hair adds up to about 22 polygons (66
+   10 to 70 (most of them slivers: of the white round the iris, of the iris round the pupil, and of the lash line
+   round the top of the eye; 52 to 172 triangles, about a tenth of the figure; the pupil added up to 20 polygons), a mouth 2 to 6. Facial hair adds up to about 22 polygons (66
    triangles) when flush and up to about 56 (134 triangles) when grown out, for a full beard on a bald head; less
    with hair, and less for fewer parts. The first two cuts of the body were 273 ("A", no region edges, a plain block
    for a head) and 603 ("B"); work since has used A. For scale: the 1997 Final Fantasy VII battle model of Cloud is put at about 900

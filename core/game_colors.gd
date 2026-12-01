@@ -183,13 +183,14 @@ const HAIR_COLORS := {
 	"white": Color8(232, 232, 228),
 }
 
-## Eye color is a choice on the character too: the color of the pupil (at this size the pupil is the whole of the
-## eye's color). Natural colors with values of their own, or any of the 64.
-const DEFAULT_EYE := "black"
-const EYE_COLOR_NAMES: Array[String] = ["black", "dark brown", "brown", "hazel", "amber", "green", "blue", "gray"]
+## Eye color is a choice on the character too: the color of the iris. Natural colors with values of their own, or
+## any of the 64. (There were eight; the owner dropped black and dark brown once the iris had a black pupil in it:
+## either would have been lost against it. An eye that is all dark is still to be had: the darkest of the 64.)
+const DEFAULT_EYE := "brown"
+const EYE_COLOR_NAMES: Array[String] = ["brown", "hazel", "amber", "green", "blue", "gray"]
+## The pupil: the black middle of the iris, the same in every eye.
+const PUPIL := Color8(20, 20, 26)
 const EYE_COLORS := {
-	"black": Color8(20, 20, 26),
-	"dark brown": Color8(58, 36, 22),
 	"brown": Color8(107, 68, 35),
 	"hazel": Color8(122, 106, 50),
 	"amber": Color8(176, 120, 40),
@@ -258,7 +259,7 @@ static func brow_from_hair(hair: Color) -> Color:
 
 ## Color REFERENCES: a role can use one of these instead of a color of the list, and it is resolved per character
 ## at assembly. Hair and facial hair use them, so hair is the character's hair color whatever its style, a beard
-## always matches it, and stubble always suits the skin; an eye set's pupil uses one, so it is the character's eye
+## always matches it, and stubble always suits the skin; an eye set's iris uses one, so it is the character's eye
 ## color.
 const REF_HAIR := "@hair"
 const REF_STUBBLE := "@stubble"

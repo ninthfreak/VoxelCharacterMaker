@@ -34,15 +34,17 @@ extends RefCounted
 ##      keys. An older file is brought up to this by WardrobeUpgrade as it is read: every color it used becomes the
 ##      nearest of the list.
 ##   7  a saved character has a "hair_color" and an "eye_color" of its own (owner, 2026-12: "treat hair like skin"): a
-##      natural one by name, or one of the game's colors. A hair style's hair and an eye set's pupil follow them
+##      natural one by name, or one of the game's colors. A hair style's hair and an eye set's iris follow them
 ##      (the color references "@hair", "@eye"). Nothing is converted, at the owner's word (no files to keep): an older
-##      file opens with every character's hair brown and eyes black, and a hair style that had colors of its own keeps
-##      them until they are changed.
+##      file opens with every character's hair brown and eyes brown, and a hair style that had colors of its own
+##      keeps them until they are changed.
+##   8  the colored part of an eye is its "iris" in an eye set's cells and palettes (it was "pupil"; a black pupil is
+##      drawn in the middle of it now, the same in every eye). An older file's "pupil" is read as the iris.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 7                  ## 7: hair and eye color on the character (6: fixed colors, palettes; 5: layers; ...)
+const VERSION := 8                  ## 8: an eye's iris (7: hair and eye color on the character; 6: fixed colors; ...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed

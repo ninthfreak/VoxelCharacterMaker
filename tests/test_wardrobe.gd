@@ -135,9 +135,9 @@ static func run(t: TestReport) -> void:
 	t.check(GameColors.HAIR_COLOR_NAMES.size() == 12 and hair_values.size() == 12 and GameColors.HAIR_COLORS.size() == 12
 		and GameColors.HAIR_COLOR_NAMES.has(GameColors.DEFAULT_HAIR),
 		"twelve natural hair colors, each different, the default among them")
-	t.check(GameColors.EYE_COLOR_NAMES.size() == 8 and eye_values.size() == 8 and GameColors.EYE_COLORS.size() == 8
-		and GameColors.EYE_COLOR_NAMES.has(GameColors.DEFAULT_EYE),
-		"eight natural eye colors, each different, the default among them")
+	t.check(GameColors.EYE_COLOR_NAMES.size() == 6 and eye_values.size() == 6 and GameColors.EYE_COLORS.size() == 6
+		and GameColors.EYE_COLOR_NAMES.has(GameColors.DEFAULT_EYE) and GameColors.DEFAULT_EYE == "brown",
+		"six natural eye colors, each different, the default (brown) among them")
 	t.check(outside, "none of them is one of the 64: they are values of their own, as the skin tones are")
 	t.check(GameColors.is_hair("light brown") and GameColors.is_hair("teal 3") and not GameColors.is_hair("mousy")
 		and GameColors.hair_color("teal 3").is_equal_approx(GameColors.color("teal 3"))

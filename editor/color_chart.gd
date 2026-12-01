@@ -126,7 +126,7 @@ func _init() -> void:
 
 ## Show the chart beside what was pressed (`by`: its place on the screen), with `current` marked. `on_pick` gets the
 ## name chosen: a color's, or one of `refs` (the color references this role may take instead of a color: a beard's
-## may follow the hair color, a pupil's the eye color); closing the chart any other way chooses nothing. It opens to the left of what was pressed, level with it, so that the table it was opened from stays in
+## may follow the hair color, an iris's the eye color); closing the chart any other way chooses nothing. It opens to the left of what was pressed, level with it, so that the table it was opened from stays in
 ## sight; where there is no room there, below it; and always wholly inside the window.
 func open(current: String, on_pick: Callable, by: Rect2i, refs: Array = [], title: String = "") -> void:
 	_current = current

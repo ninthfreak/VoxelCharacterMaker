@@ -544,7 +544,7 @@ def sheet_faces():
     rows.append(("5. The six skin tones", "the game's six, lightest first. The lid is the skin half a shade darker (shown: unimpressed, so that the lid can be seen); the mouth follows the skin too. One head of each shape.",
                  band([tile(0, 8, head=h, frame=mid, skin=tone, eyes=dict(lids="unimpressed")) for tone, h in zip(tones, heads)],
                       [f"{tone} skin, {h} head" for tone, h in zip(tones, heads)])))
-    plan = [("black", "brown", True, "black eyes, brown hair"), ("blue", "black", True, "blue eyes, black hair"), ("amber", "auburn", True, "amber eyes, auburn hair"),
+    plan = [("hazel", "brown", True, "hazel eyes, brown hair"), ("blue", "black", True, "blue eyes, black hair"), ("amber", "auburn", True, "amber eyes, auburn hair"),
             ("green", "blond", True, "green eyes, blond hair"), ("gray", "gray", True, "gray eyes, gray hair"), ("brown", "red", False, "bald: his brows are his hair color, red")]
     rows.append(("6. Eye color and hair color", "both are the character's own, as skin is: a natural color, or any of the game's 64. The eyebrow is the hair color one shade darker, "
                  "with hair or without.",
@@ -952,7 +952,7 @@ def sheet_colors():
     rows.insert(2, ("3. The natural hair colors", "not among the 64 either: the list has no plain brown. A character's hair can also be any of the 64. "
                     "The hair worn, the brows, a beard and stubble all come from it.", swatches([("hair", hairs[:6]), ("", hairs[6:])], numbered=False)))
     eyes_ = [(e, tables["eye_colors"][e]) for e in tables["eye_order"]]
-    rows.insert(3, ("4. The natural eye colors", "the color of the pupil. A character's eyes can also be any of the 64.",
+    rows.insert(3, ("4. The natural eye colors", "the color of the iris, round a black pupil. A character's eyes can also be any of the 64.",
                     swatches([("eyes", eyes_[:6]), ("", eyes_[6:])], numbered=False)))
     rows.append(("5. The starter outfits in them", "every color on the clothes is one of the 64, chosen by hand. Skin and hair are natural ones, "
                  "but for the last figure, whose skin (\"green 3\") and hair (\"purple 4\") are from the 64.", band(tl, lab)))

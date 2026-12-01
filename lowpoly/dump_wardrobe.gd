@@ -85,8 +85,9 @@ func _eyes(w: Wardrobe) -> Dictionary:
 	return {
 		"box": {"w": EyeSet.BOX_W, "h": EyeSet.BOX_H, "x0": EyeSet.BOX_X0},
 		"order": EyeLids.names(), "default": EyeLids.DEFAULT, "states": states,
-		"state_numbers": ["upper", "lower", "pupil_dx", "pupil_dy", "tilt"],
-		"flat_roles": [EyeSet.ROLE_WHITE, EyeSet.ROLE_PUPIL, EyeSet.ROLE_LINE],
+		"state_numbers": ["upper", "lower", "look_dx", "look_dy", "tilt"],
+		"flat_roles": LowpolyFace.UNLIT_ROLES, "iris_role": EyeSet.ROLE_IRIS,
+		"pupil": {"color": _rgb(GameColors.PUPIL), "share": LowpolyFace.PUPIL_SHARE, "sides": LowpolyFace.PUPIL_SIDES},
 		"applied": applied,
 	}
 

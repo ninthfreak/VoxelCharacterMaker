@@ -22,7 +22,7 @@
    hangs to its hem when standing, and in every test pose nothing of the figure comes through it; straps lie on the
    chest with nothing coming through them.
 7. Faces (also from the game's tables): every polygon of the eyes and the mouth lies on its flat patch of the face;
-   in every lid state the lids and the pupil of the oval eyes are where the game's own cells have them; the
+   in every lid state the lids and the iris of the oval eyes are where the game's own cells have them; the
    polygons of an eye and its brow tile; the lash line stays inside the eye; the mouth is clear of the eyes and
    brows.
 8. Facial hair (four parts, each on or off, and one length): the game's three styles read as parts and a length;
@@ -244,7 +244,12 @@ else:
 
     inside = lambda poly, x, r: all((poly[(i + 1) % len(poly)][0] - poly[i][0]) * (r - poly[i][1]) - (poly[(i + 1) % len(poly)][1] - poly[i][1]) * (x - poly[i][0]) >= -1e-9
                                     for i in range(len(poly)))
-    open_eye = ("white", "pupil")
+    open_eye = ("white", "iris")                                      # what the game's cells call the open eye
+    pupil = tables["eyes"]["pupil"]
+    expect(tables["eyes"]["iris_role"] == "iris" and "pupil" in tables["eyes"]["flat_roles"]
+           and pupil["share"] == fc.PUPIL_SHARE and pupil["sides"] == fc.PUPIL_SIDES and len(tables["eye_order"]) == 6,
+           f"the pupil is the game's: {pupil['share']} of the iris, {pupil['sides']} sides, one color; and its {len(tables['eye_order'])} natural eye colors")
+    dark = 0; middled = 0
     for eye_set, es in w.eye_sets.items():
         wrong = 0; looked = 0; torn = 0; astray = 0; hidden = 0; counts = []; tris = []
         for state in states:
@@ -263,6 +268,7 @@ else:
                     for r in range(EH):
                         looked += 1
                         mine = fc.role_at(pieces, cc + 0.5, r + 0.5); game = theirs.get((cc, r))
+                        if mine == "pupil": mine = "iris"            # the pupil is the middle of the iris: the game's cells have no pupil
                         if game in open_eye:
                             top_edge = theirs.get((cc, r + 1)) not in open_eye
                             wrong += not (mine == game or (mine == "line" and top_edge))
@@ -280,10 +286,22 @@ else:
                         torn += n > 1 or (n == 0 and inside(within, x, r))
                 # the lash line stays inside the eye, and the brow hides none of the open eye
                 astray += sum(not inside(outline, x, r) for p, role in pieces if role == "line" for x, r in p)
-                area = lambda made: sum(fc._area(p) for p, role in made if role in open_eye + ("line",))
+                area = lambda made: sum(fc._area(p) for p, role in made if role in open_eye + ("pupil", "line"))
                 hidden += abs(area(pieces) - area(bare)) > 1e-6
+                # the pupil: inside the iris's own oval, about its middle, and never bigger than its share of it
+                look = numbers[2] if eye != "right" else -numbers[2]
+                ix, iy, ia, ib = shape["iris"]
+                whole = fc.oval(ix + look, iy + numbers[3], ia * 1.0001, ib * 1.0001, fc.IRIS_SIDES)
+                for p, role in bare:
+                    if role == "pupil":
+                        dark += sum(not inside(whole, x, r) for x, r in p)
+                        dark += fc._area(p) > fc.PUPIL_SHARE ** 2 * fc._area(whole) + 1e-9
+                if state == "wide_open":                              # nothing cut off: the pupil is there, whole and centered
+                    made = [p for p, role in bare if role == "pupil"]
+                    middled += not (len(made) == 1 and abs(sum(x for x, _ in made[0]) / len(made[0]) - (ix + look)) < 1e-6)
             counts.append(count); tris.append(tri)
-        expect(wrong == 0, f"eye set '{eye_set}': in every lid state the lids and the pupil are where the game's cells have them, at the middle of each cell ({looked} cells looked at)")
+        expect(wrong == 0, f"eye set '{eye_set}': in every lid state the lids and the iris are where the game's cells have them, at the middle of each cell ({looked} cells looked at)")
+        expect(dark == 0 and middled == 0, f"eye set '{eye_set}': the pupil is inside the iris in every lid state, and whole and in its middle with the eye wide open")
         expect(torn == 0, f"eye set '{eye_set}': the polygons of an eye and its brow tile, with no overlap and no hole; "
                           f"{min(counts)} to {max(counts)} polygons ({min(tris)} to {max(tris)} triangles) for a pair")
         expect(astray == 0 and hidden == 0, f"eye set '{eye_set}': the lash line never leaves the eye, and the brow never hides any of the open eye")

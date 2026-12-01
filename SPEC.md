@@ -121,9 +121,10 @@ states with their five numbers for each eye, the lid color from the skin tone, t
 hair. What is different:
 
 - **The eye is a rounded oval**, not a drawing in cells. It fills the box the eye set's drawing fills, and its
-  pupil is an oval over the drawing's pupil cells. A lid cuts the oval straight across (on a slope, when it is
-  tilted). The eye box is put on the head at 0.9 of its voxel size, its middle at height 33, the middle of the flat
-  part of the face. A check holds the lids and the pupil, in every lid state, to where the game's cells have them
+  iris is an oval over the drawing's iris cells, with **a black pupil in its middle** (owner, 2026-12: "I think the
+  iris needs a black pupil"): the iris's own oval at half its size, the same in every eye. A lid cuts the oval
+  straight across (on a slope, when it is tilted). The eye box is put on the head at 0.9 of its voxel size, its middle at height 33, the middle of the flat
+  part of the face. A check holds the lids and the iris, in every lid state, to where the game's cells have them
   (at the middle of every cell, apart from the columns where a tilted lid's edge runs through the middle of the
   cells). (The first port drew the cells themselves, with straight or square edges; the owner turned that down for
   ovals: `lowpoly/renders/faces_first_port.png`.)
@@ -136,7 +137,7 @@ hair. What is different:
   short line, straight, with its corners turned up or turned down, or a small open oval, in the skin's color
   darkened. Built as a first pass for the owner to judge. Which mouth goes with which lid state is for the game to
   say.
-- White, pupil and lash line keep their own color whatever the light (section 5); lid, eyebrow and mouth are lit
+- White, iris, pupil and lash line keep their own color whatever the light (section 5); lid, eyebrow and mouth are lit
   as skin.
 - **Facial hair is the head's own polygons**, cut along each part's edge and recolored or lifted by the ordinary
   garment rules (`lowpoly/facial_hair.py`). The lengths: stubble (the game's stubble color, flush), short (the hair's
@@ -329,10 +330,12 @@ colors and skin tones, draws the eye as an oval with a lash line and a brow of i
   was eased one step for this.)
 - **Eye box:** 5 wide × 6 tall, all four corners rounded. Screen-left eye x6–10, screen-right eye x13–17, rows
   z29–34 (three skin rows under the eyes); the brow row is z35.
-- **The open eye ("G7", locked in by the owner):** all white, with a black pupil 1 wide × 2 tall in the middle
-  (column 2, rows 2–3) — two white rows above it and two below. This is the eye wide open; lids make every other look.
+- **The open eye ("G7", locked in by the owner):** all white, with an iris 1 wide × 2 tall in the middle
+  (column 2, rows 2–3) — two white rows above it and two below. (On the voxel face this was a black block and was
+  called the pupil. Since 2026-12 it is the iris, in the character's eye color, and the low-poly eye draws a black
+  pupil in the middle of it.) This is the eye wide open; lids make every other look.
 - **Lids and brow** (`core/eye_lids.gd`). Per eye: how many rows the upper lid covers, how many the lower lid covers,
-  and a pupil shift. Rows the upper lid covers are **lid**; its lowest covered row is the **brow** line — the brow
+  and where the eye looks (a shift of the iris). Rows the upper lid covers are **lid**; its lowest covered row is the **brow** line — the brow
   leads the lid down. With no upper lid the brow sits on the row above the eye (wide open, brows raised); in neutral
   it covers the eye's top row and no lid shows. Rows the lower lid covers are lid, **with no line**. When the lids
   meet the eye is closed: lid, with the brow line at the upper lid's edge. The brow is always the full eye width.
@@ -342,12 +345,12 @@ colors and skin tones, draws the eye as an oval with a lash line and a brow of i
 - **Lid color:** the skin tone half a shade darker (halfway from its mid to its dark). **Brow color:** the hair
   color one shade darker (its garment dark tone); bald characters get the brow of dark-brown hair unless a brow color
   is set.
-- **Named lid states:** neutral (upper 1), wide open (0), unimpressed (upper 2), downcast (upper 3, pupil down 1),
-  tired (upper 3, lower 1, pupil down 1), suspicious (upper 2, lower 2), angry (upper 1, tilt +2), sad (upper 2,
-  tilt −2, pupil down 1), blink (closed), wink (one eye closed). They
+- **Named lid states:** neutral (upper 1), wide open (0), unimpressed (upper 2), downcast (upper 3, looking down 1),
+  tired (upper 3, lower 1, looking down 1), suspicious (upper 2, lower 2), angry (upper 1, tilt +2), sad (upper 2,
+  tilt −2, looking down 1), blink (closed), wink (one eye closed). They
   live in code; they are chosen on the editor's Preview tab only. Blinking is a lid state swap.
-- **Roles:** white, pupil (= the character's eye color, section 6), line (paintable, optional), lid and brow (from the
-  lid state).
+- **Roles:** white, iris (= the character's eye color, section 6), line (paintable, optional), lid and brow (from the
+  lid state); and the pupil, black, which is no role of an eye set's: it is the same in every eye.
 - **No drawn expressions** (owner, 2026-11: retired completely). An eye set is the open eye, drawn **once per eye in box
   cells** (c from the eye's outer edge, r from its bottom row) in the Face & Hair tab, plus its palettes; every look
   is a lid state over it. Older wardrobe files load their "neutral" drawing as the eye. The game's standard eye is
@@ -403,9 +406,14 @@ smooth, which is still the owner's call (section 0); the skin tones, garment ton
     red, auburn, gray, white. The hair worn (whatever its style), the brows (one shade darker), a beard and stubble
     all come from the one hair color, and a bald character has one too, for its brows and its beard. Brows can be
     given another hair color than the hair's.
-  - **Eye color**, eight: black, dark brown, brown, hazel, amber, green, blue, gray. It is the color of the pupil
-    (at this size the pupil is all of the eye's color). The stock eye is white, a pupil of the character's eye
-    color, and a "purple 1" lash line; lid and brow colors as in §5.
+  - **Eye color**, six: brown, hazel, amber, green, blue, gray. It is the color of the iris, round a black pupil.
+    (There were eight; the owner dropped black and dark brown when the pupil came, since either would be lost
+    against it. An eye that is all dark is still to be had, with the darkest of the 64 as the eye color.) The stock
+    eye is white, an iris of the character's eye color, and a "purple 1" lash line; lid and brow colors as in §5.
+  - *The pupil was chosen from mock-ups* (owner, 2026-12, of five: the iris alone; a pupil; a pupil and a thin
+    black outline; a larger iris with a pupil; a larger iris with both): **a pupil, the iris at its size, no
+    outline.** Known, and accepted with it: at game size the pupil takes most of so small an iris, and the eye's
+    color reads less than it did without one.
   - A file stores the name ("light brown"), so a value can be tuned without converting anything. One name is both a
     natural hair color and one of the 64, "white": as hair it is the natural white.
 - **Thin cloth is shaded by the way it faces, not voxel by voxel** (owner). The rule above assumes solid shapes. A
@@ -425,7 +433,7 @@ smooth, which is still the owner's call (section 0); the skin tones, garment ton
     names: `lowpoly/renders/colors.png`.
   - A run's name says what the run is, not each color in it exactly: a run shifts in hue as it lightens (that is how
     the list is made). "red 4" is an orange, "brown 1" a wine, "olive 5" a pale yellow, "pink 5" and "pink 6" peach.
-  - Outside the list: the six skin tones, the twelve hair colors and the eight eye colors (above), and what is
+  - Outside the list: the six skin tones, the twelve hair colors, the six eye colors and the pupil's black (above), and what is
     worked out from a skin or a hair color: eyelids, brows, stubble, the mouth. So a figure can show colors that are
     not among the 64; everything worn is of the 64.
   - Known weaknesses of the list, from its own users: no true black (the darkest is "warm gray 1"), no neutral
@@ -487,12 +495,12 @@ request the assembler builds from, for the editor and the game alike.
     editor and no others ("we want to restrict what combinations can be used"). An outfit and a saved character
     record which items are worn and in which palette.
   - A role can **follow the character** instead of having a color: a hair style's hair and a beard's follow the
-    character's hair color, stubble is worked out from the skin and the hair color, and an eye set's pupil follows
+    character's hair color, stubble is worked out from the skin and the hair color, and an eye set's iris follows
     the character's eye color. Every starter hair style, beard and eye set does. (A role can still be given a color
     of its own instead: a dyed style, a monster's red eyes.)
   - A palette can be renamed (outfits and characters that wear it follow) and removed (what wore it is drawn in the
     item's first palette). An item always has at least one.
-  - Eye sets have palettes too (white, pupil, line), for the white and the lash line; the pupil follows the
+  - Eye sets have palettes too (white, iris, line), for the white and the lash line; the iris follows the
     character.
   - (Before 2026-12 a palette was called a "colourway" here and in the files, and "the palette" meant the wardrobe's
     own list of colors, which is gone.)
@@ -715,10 +723,10 @@ Features (roughly in priority order):
   thin to hit, or out of sight). Shown on the character, the item being edited is on it whether the character
   wears it or not.
 - **Special items:** choose a type, edit its parameters with live preview.
-- **Eyes:** an eye set is a name and its eye colors (white, pupil, lash line), chosen on the Face & Hair tab.
+- **Eyes:** an eye set is a name and its eye colors (white, iris, lash line), chosen on the Face & Hair tab.
   *The grid on which an eye was painted cell by cell was taken out (owner, 2026-12): the low-poly eye is an oval, and
   a pixel editor does not belong to that art.* An eye set still keeps the cells of the old drawing, which give the
-  oval its size and its pupil its place; every set made now has the standard ones. (Expressions were retired: lids
+  oval its size and its iris its place; every set made now has the standard ones. (Expressions were retired: lids
   make them.)
 - **One body and head on the stand for every tab** (owner, 2026-12): the body and head shown are the same on
   every tab (the Items tab shows them only with the item in a hand); the current character puts its own there.

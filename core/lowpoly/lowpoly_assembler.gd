@@ -512,8 +512,9 @@ static func _draw_face(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float
 		else:
 			var palette := req.eye_palette if eyes.palettes.has(req.eye_palette) else eyes.first_palette()
 			var colors := {}
-			for role in LowpolyFace.UNLIT_ROLES:
+			for role in EyeSet.ROLES:
 				colors[role] = req.wardrobe.eye_role_color(eyes.id, palette, role, req.eye_color)
+			colors[LowpolyFace.ROLE_PUPIL] = GameColors.PUPIL
 			face = LowpolyFace.eyes(head, eyes, colors, req.lids, GameColors.lid_color(req.skin_tone),
 				CharacterRequest.brow_color_of(req))
 	if Mouths.has_state(req.mouth):

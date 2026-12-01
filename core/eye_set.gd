@@ -9,7 +9,7 @@ extends RefCounted
 ## colors. (The old per-expression drawings were retired by the owner; a file
 ## that still has them loads its "neutral" drawing as the eye.)
 ##
-## Eyes work like clothes. Their roles -- white, pupil, line -- take colors from
+## Eyes work like clothes. Their roles -- white, iris, line -- take colors from
 ## the game's colors through palettes, so eye color is a palette. They
 ## are not optional: every character has exactly one eye set.
 ##
@@ -25,14 +25,17 @@ const BOX_H := 6
 const BOX_X0 := 6
 
 ## The game's standard open eye: [c, r, role] for each painted cell, the same for both eyes.
-const STANDARD_CELLS := [[0, 1, "white"], [0, 2, "white"], [0, 3, "white"], [0, 4, "white"], [1, 0, "white"], [1, 1, "white"], [1, 2, "white"], [1, 3, "white"], [1, 4, "white"], [1, 5, "white"], [2, 0, "white"], [2, 1, "white"], [2, 2, "pupil"], [2, 3, "pupil"], [2, 4, "white"], [2, 5, "white"], [3, 0, "white"], [3, 1, "white"], [3, 2, "white"], [3, 3, "white"], [3, 4, "white"], [3, 5, "white"], [4, 1, "white"], [4, 2, "white"], [4, 3, "white"], [4, 4, "white"]]
+const STANDARD_CELLS := [[0, 1, "white"], [0, 2, "white"], [0, 3, "white"], [0, 4, "white"], [1, 0, "white"], [1, 1, "white"], [1, 2, "white"], [1, 3, "white"], [1, 4, "white"], [1, 5, "white"], [2, 0, "white"], [2, 1, "white"], [2, 2, "iris"], [2, 3, "iris"], [2, 4, "white"], [2, 5, "white"], [3, 0, "white"], [3, 1, "white"], [3, 2, "white"], [3, 3, "white"], [3, 4, "white"], [3, 5, "white"], [4, 1, "white"], [4, 2, "white"], [4, 3, "white"], [4, 4, "white"]]
 
 const ROLE_WHITE := "white"
-const ROLE_PUPIL := "pupil"
+## The colored part of the eye. (It was called "pupil" until 2026-12, when it was all there was; the black middle
+## that is a pupil is drawn inside it now, the same for every eye: LowpolyFace, GameColors.PUPIL.)
+const ROLE_IRIS := "iris"
+const ROLE_WAS := {"pupil": "iris"}
 const ROLE_LINE := "line"
 const ROLE_SKIN := "skin"
 ## The roles a cell can be painted with. Skin is "not painted".
-const ROLES: Array[String] = [ROLE_WHITE, ROLE_PUPIL, ROLE_LINE]
+const ROLES: Array[String] = [ROLE_WHITE, ROLE_IRIS, ROLE_LINE]
 
 const EYE_LEFT := "left"     ## the SCREEN-left eye (the character's right)
 const EYE_RIGHT := "right"   ## the screen-right eye
@@ -57,9 +60,9 @@ static func create(p_id: String, p_name: String) -> EyeSet:
 	return eyes
 
 
-## The stock eye colors: the white, a pupil that follows the character's eye color, a dark lash line.
+## The stock eye colors: the white, an iris that follows the character's eye color, a dark lash line.
 static func default_colors() -> Dictionary:
-	return {ROLE_WHITE: GameColors.WHITE, ROLE_PUPIL: GameColors.REF_EYE, ROLE_LINE: "purple 1"}
+	return {ROLE_WHITE: GameColors.WHITE, ROLE_IRIS: GameColors.REF_EYE, ROLE_LINE: "purple 1"}
 
 
 ## The game's standard open eye as an eye set.
@@ -178,7 +181,7 @@ static func from_json(p_id: String, data: Dictionary) -> EyeSet:
 		var set_for: Dictionary = all[palette]
 		var copy := {}
 		for role in set_for.keys():
-			copy[String(role)] = String(set_for[role])
+			copy[String(ROLE_WAS.get(String(role), String(role)))] = String(set_for[role])      # an older file's "pupil"
 		eyes.palettes[String(palette)] = copy
 	if eyes.palettes.is_empty():
 		eyes.palettes[DEFAULT_PALETTE] = default_colors()
@@ -200,7 +203,7 @@ static func _list_to_cells(list: Variant) -> Dictionary:
 		var role := String(e[2])
 		if role == ROLE_SKIN:
 			continue
-		out[Vector2i(int(e[0]), int(e[1]))] = role
+		out[Vector2i(int(e[0]), int(e[1]))] = String(ROLE_WAS.get(role, role))
 	return out
 
 

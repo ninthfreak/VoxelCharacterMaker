@@ -4,16 +4,17 @@ patches.
 WHAT is shown comes from the game, not from here (game.py), as on the voxel faces (SPEC 5):
 
   an eye set     the open eye, drawn once per eye in the eye box's cells, from the wardrobe file. What is taken from
-                 the drawing is how much of the box it fills and where its pupil sits.
-  a palette    which of the game's colors each of its roles takes (white, pupil, line): eye color is a palette, and
-                 the lash line takes the "line" color
-  a lid state    per eye: how far the upper lid has come down, how far the lower lid has come up, where the pupil
+                 the drawing is how much of the box it fills and where its iris sits.
+  a palette    which of the game's colors each of its roles takes (white, iris, line). The iris follows the
+                 character's eye color unless the set gives it one; the lash line takes the "line" color
+  a lid state    per eye: how far the upper lid has come down, how far the lower lid has come up, where the eye
                  looks, and the tilt of the upper lid. The ten named states are the game's.
   lid color     from the skin tone; brow color from the hair. Both are the game's own numbers.
 
 HOW it is drawn is the low-poly figure's own (owner, 2026-11):
 
-  the eye     a rounded oval filling the box the drawing fills, with an oval pupil over the drawing's pupil cells.
+  the eye     a rounded oval filling the box the drawing fills, with an oval iris over the drawing's iris cells and
+              a black pupil in the middle of the iris.
               A lid cuts the oval straight across (on a slope when it is tilted).
   the lashes  a thin line along the top edge of the open eye, from corner to corner, never outside the eye. (The
               voxel face has one thick bar there that is lashes and eyebrow at once, and overhangs the eye.)
@@ -25,7 +26,7 @@ HOW it is drawn is the low-poly figure's own (owner, 2026-11):
               between it and the eyes for a mustache. The voxel faces have no mouth; this one is new.
 
 The polygons of a face do not overlap: they tile it, so they can all lie at one small height off the head. White,
-pupil and lash line are drawn in their own color, untouched by the light (as the voxel face has them); lid, brow and
+iris, pupil and lash line are drawn in their own color, untouched by the light (as the voxel face has them); lid, brow and
 mouth are lit like the skin they are part of.
 """
 import numpy as np
@@ -39,8 +40,10 @@ EYE_SIZE = 0.9                   # the eye box on the head, against the game's (
 EYE_MIDDLE = 0.5 * (hd.BELT[0] + hd.BELT[1])     # the height of the eye's middle: half way up the flat part of the face (owner)
 ROUND = 2.0                      # the eye's outline: 2 is an ellipse, more is fuller toward the corners of its box
 SIDES = 20                       # corners of the eye's outline
-PUPIL_GROW = (1.3, 1.15)         # the pupil's oval against the box of the drawing's pupil cells: wider, taller
-PUPIL_SIDES = 12
+IRIS_GROW = (1.3, 1.15)          # the iris's oval against the box of the drawing's iris cells: wider, taller
+IRIS_SIDES = 12
+PUPIL_SHARE = 0.5                # the pupil: the iris's own oval, this much of it, about the same middle (owner, 2026-12:
+PUPIL_SIDES = 10                 # "I think the iris needs a black pupil"). Black, the same in every eye
 # The numbers below are in the eye box's own cells and rows, so they shrink with the eye.
 LASH = 0.34                      # the lash line's thickness at the middle of the eye
 LASH_FLARE = 0.35                # it is this much thicker at the eye's outer end, and as much thinner at its inner end
@@ -182,25 +185,29 @@ def drawing_of(eye_set, eye):
 
 
 def shape_of(drawing):
-    """The ovals a drawn eye stands for: dict(outline, pupil), each (center x, center r, half width, half height).
-    The outline fills the box the drawing fills; the pupil lies over the drawing's pupil cells, a little larger."""
+    """The ovals a drawn eye stands for: dict(outline, iris, pupil), each (center x, center r, half width, half
+    height). The outline fills the box the drawing fills; the iris lies over the drawing's iris cells, a little
+    larger; the pupil is the iris's oval made smaller about the same middle."""
     def box(cells):
         cs = [c for c, _ in cells]; rs = [r for _, r in cells]
         return 0.5 * (min(cs) + max(cs) + 1), 0.5 * (min(rs) + max(rs) + 1), 0.5 * (max(cs) + 1 - min(cs)), 0.5 * (max(rs) + 1 - min(rs))
 
-    pupil = [k for k, role in drawing.items() if role == "pupil"]
-    px, pr, pa, pb = box(pupil) if pupil else (0.0, 0.0, 0.0, 0.0)
-    return dict(outline=box(list(drawing)), pupil=(px, pr, pa * PUPIL_GROW[0], pb * PUPIL_GROW[1]))
+    iris = [k for k, role in drawing.items() if role == "iris"]
+    ix, ir, ia, ib = box(iris) if iris else (0.0, 0.0, 0.0, 0.0)
+    ia *= IRIS_GROW[0]; ib *= IRIS_GROW[1]
+    return dict(outline=box(list(drawing)), iris=(ix, ir, ia, ib), pupil=(ix, ir, ia * PUPIL_SHARE, ib * PUPIL_SHARE))
 
 
 def drawn(shape, state, eye, w, h):
-    """One eye as flat pieces [(polygon, role)], roles white, pupil, line (the lashes), lid. shape: its ovals
-    (shape_of). state: the game's five numbers for this eye: upper lid rows, lower lid rows, pupil dx in screen
-    terms, pupil dy, tilt of the upper lid."""
+    """One eye as flat pieces [(polygon, role)], roles white, iris, pupil, line (the lashes), lid. shape: its ovals
+    (shape_of). state: the game's five numbers for this eye: upper lid rows, lower lid rows, where it looks (dx in
+    screen terms, dy), tilt of the upper lid."""
     upper, lower, dx, dy, tilt = (float(v) for v in state)
-    ox, oy, oa, ob = shape["outline"]; px, py, pa, pb = shape["pupil"]
+    ox, oy, oa, ob = shape["outline"]; ix, iy, ia, ib = shape["iris"]; px, py, pa, pb = shape["pupil"]
     outline = oval(ox, oy, oa, ob, SIDES, ROUND)
-    pupil = oval(px + (dx if eye != "right" else -dx), py + dy, pa, pb, PUPIL_SIDES) if pa > 0 and pb > 0 else None
+    look = dx if eye != "right" else -dx                             # the iris looks where the eye looks, and the pupil with it
+    iris = oval(ix + look, iy + dy, ia, ib, IRIS_SIDES) if ia > 0 and ib > 0 else None
+    pupil = oval(px + look, py + dy, pa, pb, PUPIL_SIDES) if iris is not None else None
     edge = lambda x: h - (upper + tilt * (x - 0.5) / (w - 1))       # the upper lid's edge: the game's steps, as one slope
     lid = ((0.0, edge(0.0)), (float(w), edge(float(w))))
     low = ((0.0, lower), (float(w), lower))
@@ -212,11 +219,12 @@ def drawn(shape, state, eye, w, h):
     pieces += [(p, "line") for p in lashes]
     pieces.append((_clip(rest, *low, False), "lid"))                 # the lower lid
     seen = _clip(rest, *low, True)                                   # the eye between the lids
-    if pupil is None:
+    if iris is None:
         pieces.append((seen, "white"))
     else:
-        around, inside = _apart(seen, pupil)
-        pieces += [(p, "white") for p in around] + [(inside, "pupil")]
+        around, inside = _apart(seen, iris)                          # the white round the iris, and what of the iris is seen
+        ring, middle = _apart(inside, pupil)                         # of that: the iris round the pupil, and the pupil
+        pieces += [(p, "white") for p in around] + [(p, "iris") for p in ring] + [(middle, "pupil")]
     return merge(pieces)
 
 
@@ -289,6 +297,7 @@ def eyes(tables, wardrobe, eye_set="standard", palette="default", lids=None, ski
     chosen = es["palettes"][palette if palette in es["palettes"] else sorted(es["palettes"])[0]]
     eye_rgb = tuple(tables["eye_colors"][color or tables["default_eye"]])
     color = {role: eye_rgb if name == tables["references"]["eye"] else wardrobe.colors[name] for role, name in chosen.items()}
+    color["pupil"] = tuple(t["pupil"]["color"])
     color["lid"] = tuple(tables["skin"][skin]["lid"])
     color["brow"] = tuple(brow) if brow is not None else tuple(tables["hair"][hair or tables["default_hair"]]["brow"])
     flat = set(t["flat_roles"])

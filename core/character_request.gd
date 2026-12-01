@@ -37,7 +37,7 @@ var brow_color: Color = Color(0, 0, 0, 0)
 ## the game's colors. The hair worn, the brows, a beard and stubble come from it.
 var hair_color: String = GameColors.DEFAULT_HAIR
 ## The character's eye color: one of the natural eye colors (GameColors.EYE_COLOR_NAMES), or the name of any of the
-## game's colors. The pupil of an eye set takes it.
+## game's colors. The iris of an eye set takes it.
 var eye_color: String = GameColors.DEFAULT_EYE
 ## Only this item of the clothes is worn, for the editor's "solo an item"; hair and facial hair stay. "" = all.
 var solo_item: String = ""

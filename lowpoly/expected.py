@@ -27,7 +27,7 @@ with its case, so that Godot can make the same item.
 Faces (phase 3: eyes, lids, brows, mouths, facial hair): six characters across the bodies, heads, lid states, mouths,
 skin tones and hair, with five kinds of facial hair (none, a full beard, an Amish beard grown long, a mustache and
 goatee, stubble, sideburns into the hair). Each lists the head's polygons and the face's, in dress.py's order: corners,
-color, the item that made it, and whether it is drawn in its own color, unlit (the eye's white, pupil and lashes).
+color, the item that made it, and whether it is drawn in its own color, unlit (the eye's white, iris, pupil and lashes).
 
 Held (held.py): four test items between them using every kind of part, every way a drawing can go (a point, a notch,
 a straight run, a spin that misses the middle), mirrored and turned parts and turned grips, each held on a bare body in
@@ -247,9 +247,9 @@ def dressed(tables, wardrobe):
 
 # (body, head, skin, eye color, lid state, mouth, hair style, hair color, facial hair parts, facial hair length)
 # Skin, eye color and hair color are the character's own: each a natural one, or any of the game's 64.
-FACES = [("female_average", "round", "light", "black", "neutral", "neutral", "short_crop", "black", None, None),
+FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "short_crop", "black", None, None),
          ("male_average", "strong", "tan", "brown", "angry", "smile", "short_crop", "auburn", fh.PARTS, "medium"),
-         ("male_short", "boxy", "brown", "dark brown", "wink", "open", None, "gray", fh.PRESETS["Amish"], "long"),     # bald, gray beard and brows
+         ("male_short", "boxy", "brown", "amber", "wink", "open", None, "gray", fh.PRESETS["Amish"], "long"),          # bald, gray beard and brows
          ("male_heavy", "oval", "pale", "blue", "sad", "frown", "short_crop", "brown", fh.PRESETS["goatee and mustache"], "short"),
          ("female_slim", "heart", "deep", "hazel", "blink", "neutral", None, "black", fh.PARTS, "stubble"),
          ("male_slim", "round", "medium", "green", "wide_open", "smile", "short_crop", "blond", ("sideburns",), "medium"),

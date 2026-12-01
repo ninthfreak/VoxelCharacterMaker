@@ -6,16 +6,17 @@ extends RefCounted
 ## head's two face patches (owner, 2026-11). The same drawing as lowpoly/faces.py, which this is checked against
 ## corner by corner (tests/test_lowpoly.gd); read that file for why each part is drawn as it is.
 ##
-## WHAT is shown is the game's: an eye set's open-eye drawing (how much of the eye box it fills, where its pupil
-## sits), its palette (white, pupil, line), a lid state per eye (EyeLids), the lid color from the skin tone, the
-## brow color from the hair, and a mouth (Mouths).
+## WHAT is shown is the game's: an eye set's open-eye drawing (how much of the eye box it fills, where its iris
+## sits), its palette (white, iris, line), the character's eye color for the iris, a lid state per eye (EyeLids),
+## the lid color from the skin tone, the brow color from the hair color, and a mouth (Mouths).
 ##
 ## HOW it is drawn is the low-poly figure's own: the eye a rounded oval filling the box the drawing fills, with an
-## oval pupil; a lid cuts it straight across (on a slope when tilted); a thin lash line along the top of the open
-## eye; a brow bar of its own above the eye that moves with the lid; a mouth low on the flat of the face.
+## oval iris and a black pupil in the middle of the iris (owner, 2026-12: "I think the iris needs a black pupil");
+## a lid cuts it straight across (on a slope when tilted); a thin lash line along the top of the open eye; a brow
+## bar of its own above the eye that moves with the lid; a mouth low on the flat of the face.
 ##
-## The polygons tile the face without overlapping, a small height off it. White, pupil and lash line are drawn in
-## their own color, untouched by the light; lid, brow and mouth are lit like the skin.
+## The polygons tile the face without overlapping, a small height off it. White, iris, pupil and lash line are
+## drawn in their own color, untouched by the light; lid, brow and mouth are lit like the skin.
 ##
 ## Everything is worked out in full precision (flat PackedFloat64Arrays: x, y of each corner in turn, or x, y, z),
 ## because Godot's vectors are single precision and the cuts must land where the Python's do.
@@ -24,8 +25,10 @@ const LIFT := 0.04                  ## how far the face's polygons stand off the
 const EYE_SIZE := 0.9               ## the eye box on the head, against the game's: slightly smaller (owner)
 const ROUND := 2.0                  ## the eye's outline: 2 is an ellipse, more is fuller toward its box's corners
 const SIDES := 20                   ## corners of the eye's outline
-const PUPIL_GROW := [1.3, 1.15]     ## the pupil's oval against the box of the drawing's pupil cells: wider, taller
-const PUPIL_SIDES := 12
+const IRIS_GROW := [1.3, 1.15]      ## the iris's oval against the box of the drawing's iris cells: wider, taller
+const IRIS_SIDES := 12
+const PUPIL_SHARE := 0.5            ## the pupil: the iris's own oval, this much of it, about the same middle
+const PUPIL_SIDES := 10
 # In the eye box's own cells and rows, so they shrink with the eye:
 const LASH := 0.34                  ## the lash line's thickness at the middle of the eye
 const LASH_FLARE := 0.35            ## this much thicker at the eye's outer end, and as much thinner at its inner end
@@ -44,20 +47,21 @@ const MOUTH_STEPS := 6              ## pieces in a curved line (even: the mouth 
 const MOUTH_SHADE := [0.62, 0.45, 0.48]     ## the mouth is the skin, darkened and a little toward red
 
 const ROLE_WHITE := "white"
-const ROLE_PUPIL := "pupil"
+const ROLE_IRIS := "iris"
+const ROLE_PUPIL := "pupil"         ## the black middle of the iris: no role of an eye set's, the same in every eye
 const ROLE_LINE := "line"
 const ROLE_LID := "lid"
 const ROLE_BROW := "brow"
 const ROLE_MOUTH := "mouth"
 ## drawn in their own color, untouched by the light
-const UNLIT_ROLES: Array[String] = ["white", "pupil", "line"]
+const UNLIT_ROLES: Array[String] = ["white", "iris", "pupil", "line"]
 
 
 # ------------------------------------------------------------------------------------- the whole face ---
 
 ## Both eyes with their brows: [{pts (x, y, z of each corner), color, role, unlit}], in the head library's heights.
-## eyes: the eye set; colors: its palette's color for each of its roles; lids: a lid state (EyeLids), or
-## EyeLids.OFF for the eye as drawn with no brow.
+## eyes: the eye set; colors: its palette's color for each of its roles (white, iris, line) and the pupil's;
+## lids: a lid state (EyeLids), or EyeLids.OFF for the eye as drawn with no brow.
 static func eyes(head: LowpolyLibrary.Head, eye_set: EyeSet, colors: Dictionary, lids: String, lid: Color,
 		brow: Color) -> Array:
 	var w := float(EyeSet.BOX_W)
@@ -119,16 +123,19 @@ static func _round_even(x: float) -> int:
 # An eye is worked out flat first, in the game's own eye box: x from the eye's OUTER edge (0 to the box's width), r
 # up from its bottom row (0 to the box's height, and one more row for a raised brow). Lid states are in those rows.
 
-## The ovals a drawn eye stands for: {outline, pupil}, each [center x, center r, half width, half height]. The
-## outline fills the box the drawing fills; the pupil lies over the drawing's pupil cells, a little larger.
+## The ovals a drawn eye stands for: {outline, iris, pupil}, each [center x, center r, half width, half height].
+## The outline fills the box the drawing fills; the iris lies over the drawing's iris cells, a little larger; the
+## pupil is the iris's oval made smaller about the same middle.
 static func shape_of(drawing: Dictionary) -> Dictionary:
 	var all: Array = drawing.keys()
-	var pupil: Array = []
+	var iris: Array = []
 	for cell in all:
-		if String(drawing[cell]) == ROLE_PUPIL:
-			pupil.append(cell)
-	var p := _box(pupil) if not pupil.is_empty() else [0.0, 0.0, 0.0, 0.0]
-	return {"outline": _box(all), "pupil": [p[0], p[1], p[2] * PUPIL_GROW[0], p[3] * PUPIL_GROW[1]]}
+		if String(drawing[cell]) == ROLE_IRIS:
+			iris.append(cell)
+	var p := _box(iris) if not iris.is_empty() else [0.0, 0.0, 0.0, 0.0]
+	var a := float(p[2]) * float(IRIS_GROW[0])
+	var b := float(p[3]) * float(IRIS_GROW[1])
+	return {"outline": _box(all), "iris": [p[0], p[1], a, b], "pupil": [p[0], p[1], a * PUPIL_SHARE, b * PUPIL_SHARE]}
 
 
 static func _box(cells: Array) -> Array:
@@ -145,8 +152,8 @@ static func _box(cells: Array) -> Array:
 	return [0.5 * (c0 + c1 + 1), 0.5 * (r0 + r1 + 1), 0.5 * (c1 + 1 - c0), 0.5 * (r1 + 1 - r0)]
 
 
-## One eye as flat pieces [[polygon, role]], roles white, pupil, line (the lashes), lid. state: the game's five
-## numbers for this eye: upper lid rows, lower lid rows, pupil dx in screen terms, pupil dy, upper lid tilt.
+## One eye as flat pieces [[polygon, role]], roles white, iris, pupil, line (the lashes), lid. state: the game's
+## five numbers for this eye: upper lid rows, lower lid rows, where it looks (dx in screen terms, dy), upper lid tilt.
 static func drawn(shape: Dictionary, state: Array, eye: String, w: float, h: float) -> Array:
 	var upper := float(state[0])
 	var lower := float(state[1])
@@ -154,12 +161,16 @@ static func drawn(shape: Dictionary, state: Array, eye: String, w: float, h: flo
 	var dy := float(state[3])
 	var tilt := float(state[4])
 	var o: Array = shape["outline"]
+	var ir: Array = shape["iris"]
 	var pp: Array = shape["pupil"]
 	var outline := oval(o[0], o[1], o[2], o[3], SIDES, ROUND)
-	var has_pupil := float(pp[2]) > 0.0 and float(pp[3]) > 0.0
+	var has_iris := float(ir[2]) > 0.0 and float(ir[3]) > 0.0
+	var iris := PackedFloat64Array()
 	var pupil := PackedFloat64Array()
-	if has_pupil:
-		pupil = oval(float(pp[0]) + (dx if eye != EyeSet.EYE_RIGHT else -dx), float(pp[1]) + dy, pp[2], pp[3], PUPIL_SIDES)
+	if has_iris:                                        # the iris looks where the eye looks, and the pupil with it
+		var look := dx if eye != EyeSet.EYE_RIGHT else -dx
+		iris = oval(float(ir[0]) + look, float(ir[1]) + dy, ir[2], ir[3], IRIS_SIDES)
+		pupil = oval(float(pp[0]) + look, float(pp[1]) + dy, pp[2], pp[3], PUPIL_SIDES)
 	# the upper lid's edge: the game's steps, as one slope
 	var e0 := h - (upper + tilt * (0.0 - 0.5) / (w - 1.0))
 	var e1 := h - (upper + tilt * (w - 0.5) / (w - 1.0))
@@ -177,13 +188,16 @@ static func drawn(shape: Dictionary, state: Array, eye: String, w: float, h: flo
 	var rest: PackedFloat64Array = apart[1]
 	pieces.append([_clip(rest, 0.0, lower, w, lower, false), ROLE_LID])            # the lower lid
 	var seen := _clip(rest, 0.0, lower, w, lower, true)                             # the eye between the lids
-	if not has_pupil:
+	if not has_iris:
 		pieces.append([seen, ROLE_WHITE])
 	else:
-		var cut := _apart(seen, pupil)
+		var cut := _apart(seen, iris)                   # the white round the iris, and what of the iris is seen
 		for p in cut[0]:
 			pieces.append([p, ROLE_WHITE])
-		pieces.append([cut[1], ROLE_PUPIL])
+		var middle := _apart(cut[1], pupil)             # of that: the iris round the pupil, and the pupil
+		for p in middle[0]:
+			pieces.append([p, ROLE_IRIS])
+		pieces.append([middle[1], ROLE_PUPIL])
 	return merge(pieces)
 
 

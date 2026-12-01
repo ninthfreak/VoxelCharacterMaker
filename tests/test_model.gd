@@ -50,23 +50,23 @@ static func _eye_sets(t: TestReport, library: LowpolyLibrary) -> void:
 		"neutral": {"left": [[2, 2, "pupil"]], "right": [[2, 2, "pupil"]]},
 		"happy": {"left": [[0, 0, "line"]], "right": [[0, 0, "line"]]}}}
 	var old := EyeSet.from_json("old", legacy)
-	t.check(old.role_at(EyeSet.EYE_LEFT, 2, 2) == EyeSet.ROLE_PUPIL and old.role_at(EyeSet.EYE_LEFT, 0, 0) == EyeSet.ROLE_SKIN,
+	t.check(old.role_at(EyeSet.EYE_LEFT, 2, 2) == EyeSet.ROLE_IRIS and old.role_at(EyeSet.EYE_LEFT, 0, 0) == EyeSet.ROLE_SKIN,
 		"an older file's neutral drawing becomes the eye; its other expressions are dropped")
 	var json := edited.to_json()
 	t.check(JSON.stringify(EyeSet.from_json("test", json).to_json(), "", true) == JSON.stringify(json, "", true),
 		"an eye set round-trips")
 
-	t.group("model: an eye palette colors the pupils")
+	t.group("model: an eye palette can give the iris a color of its own")
 	var w := Wardrobe.create_default()
 	t.check(w.eye_set("standard") != null, "the default wardrobe has the standard set")
 	var set_: EyeSet = w.eye_set("standard")
 	set_.add_palette("blue")
-	set_.set_color_name("blue", EyeSet.ROLE_PUPIL, "blue 3")
+	set_.set_color_name("blue", EyeSet.ROLE_IRIS, "blue 3")
 	var blue := false
 	for p in _figure(library, w, "male_average", [], "standard", "blue").polygons:
-		if String(p.get("role", "")) == EyeSet.ROLE_PUPIL:
+		if String(p.get("role", "")) == EyeSet.ROLE_IRIS:
 			blue = (p["color"] as Color).is_equal_approx(GameColors.color("blue 3"))
-	t.check(blue, "the pupils take the palette's color, one of the game's")
+	t.check(blue, "the irises take the palette's color, one of the game's")
 
 
 # ---------------------------------------------------------- wardrobe v2 ----
@@ -230,8 +230,9 @@ static func _old_colors(t: TestReport) -> void:
 	t.check(beard.special_params(0).get("mustache") == false and not beard.special_params(0).has("moustache")
 		and beard.color_name_for("default", "hair") == GameColors.REF_HAIR,
 		"facial hair's moustache setting is its mustache setting, and a color that follows the hair still does")
-	t.check(w.eye_set("standard").palettes == {"default": {"white": "white", "pupil": "warm gray 1", "line": "purple 1"}},
-		"the old stock eye colors are the nearest of the 64 (its pupil keeps a color of its own, as the file had)",
+	t.check(w.eye_set("standard").palettes == {"default": {"white": "white", "iris": "warm gray 1", "line": "purple 1"}},
+		"the old stock eye colors are the nearest of the 64, and what the file called the pupil is the iris (with a "
+		+ "color of its own, as the file had)",
 		str(w.eye_set("standard").palettes))
 	t.check_equal(w.outfit("work"), [{"item": "coat", "palette": "red"}], "an outfit's entry names its palette")
 	var sam := w.character("sam")

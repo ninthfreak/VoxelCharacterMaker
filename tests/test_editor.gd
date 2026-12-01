@@ -155,7 +155,7 @@ static func _face_hair(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(_owners(fh).has("short_crop") and _owners(fh).has("full_beard"), "its hair and its beard are both on",
 		", ".join(_owners(fh).keys()))
 	var roles := _face_roles(fh)
-	t.check(roles.has("white") and roles.has("pupil") and roles.has("brow"), "and the eyes, pupils and brows",
+	t.check(roles.has("white") and roles.has("iris") and roles.has("pupil") and roles.has("brow"), "and the eyes, irises, pupils and brows",
 		str(roles.keys()))
 	t.check(fh.view.lowpoly_rig.figure.warnings.is_empty(), "with nothing the figure cannot show",
 		", ".join(fh.view.lowpoly_rig.figure.warnings))
@@ -223,15 +223,15 @@ static func _face_hair(t: TestReport, ed: CharacterEditor) -> void:
 	# An eye's colors are a palette table too; a color is chosen from the chart, as a wardrobe edit that undo takes back.
 	var eyes := ed.wardrobe.eye_set(fh.eye_set_id)
 	var eye_palette := eyes.first_palette()
-	var before := eyes.color_name_for(eye_palette, EyeSet.ROLE_PUPIL)
+	var before := eyes.color_name_for(eye_palette, EyeSet.ROLE_IRIS)
 	var eye_table: PaletteTable = fh._eyes_panel._table
-	var pupil_cell := eye_table.cells["%s/%s" % [eye_palette, EyeSet.ROLE_PUPIL]] as Button
+	var iris_cell := eye_table.cells["%s/%s" % [eye_palette, EyeSet.ROLE_IRIS]] as Button
 	t.check(eye_table.cells.size() == EyeSet.ROLES.size() and eye_table.rows.has(eye_palette) and before == GameColors.REF_EYE
-		and pupil_cell.text == String(GameColors.COLOR_REFERENCES[GameColors.REF_EYE]) and pupil_cell.icon == null
+		and iris_cell.text == String(GameColors.COLOR_REFERENCES[GameColors.REF_EYE]) and iris_cell.icon == null
 		and (eye_table.cells["%s/%s" % [eye_palette, EyeSet.ROLE_WHITE]] as Button).text == "white",
-		"the eye set's colors show as a table: its palettes down, white, pupil and line across; the pupil says in words "
-		+ "that it follows the character's eye color", pupil_cell.text)
-	pupil_cell.pressed.emit()
+		"the eye set's colors show as a table: its palettes down, white, iris and line across; the iris says in words "
+		+ "that it follows the character's eye color", iris_cell.text)
+	iris_cell.pressed.emit()
 	var offered: Array = []
 	for b in ed.color_chart._refs.get_children():
 		if (b as Button).visible:
@@ -240,12 +240,12 @@ static func _face_hair(t: TestReport, ed: CharacterEditor) -> void:
 		and offered == [GameColors.REF_EYE],
 		"a press on it opens the chart, which offers following the eye color (and nothing about hair)", str(offered))
 	ed.color_chart.choose("blue 3")
-	t.check(ed.wardrobe.eye_set(fh.eye_set_id).color_name_for(eye_palette, EyeSet.ROLE_PUPIL) == "blue 3"
-		and (fh._eyes_panel._table.cells["%s/%s" % [eye_palette, EyeSet.ROLE_PUPIL]] as Button).text == "blue 3",
-		"blue 3 chosen there: this eye set's pupil is blue 3 whoever has it, and the table says so")
+	t.check(ed.wardrobe.eye_set(fh.eye_set_id).color_name_for(eye_palette, EyeSet.ROLE_IRIS) == "blue 3"
+		and (fh._eyes_panel._table.cells["%s/%s" % [eye_palette, EyeSet.ROLE_IRIS]] as Button).text == "blue 3",
+		"blue 3 chosen there: this eye set's iris is blue 3 whoever has it, and the table says so")
 	t.check_equal(ed.next_undo_doc(), CharacterEditor.DOC_WARDROBE, "an eye color is a wardrobe edit")
 	ed.undo()
-	t.check_equal(ed.wardrobe.eye_set(fh.eye_set_id).color_name_for(eye_palette, EyeSet.ROLE_PUPIL), before, "and undo takes it back")
+	t.check_equal(ed.wardrobe.eye_set(fh.eye_set_id).color_name_for(eye_palette, EyeSet.ROLE_IRIS), before, "and undo takes it back")
 	fh._eyes_panel._new_palette.text = "blue"
 	fh._eyes_panel._on_add_palette()
 	t.check(ed.wardrobe.eye_set(fh.eye_set_id).palettes.has("blue") and fh.eye_palette == "blue"
@@ -718,17 +718,21 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(eye.item_count == GameColors.EYE_COLOR_NAMES.size() + 1 and eye.get_item_text(0) == GameColors.EYE_COLOR_NAMES[0]
 		and eye.get_item_icon(0) != null and eye.get_item_text(eye.item_count - 1) == "Another color..."
 		and Workspace.option_value(eye) == GameColors.DEFAULT_EYE,
-		"the Eye color menu: the eight natural colors, each beside a square of it, then Another color...")
+		"the Eye color menu: the six natural colors, each beside a square of it, then Another color...")
 	var blue_at := GameColors.EYE_COLOR_NAMES.find("blue")
 	eye.select(blue_at)
 	eye.item_selected.emit(blue_at)
 	pv.rebuild()
+	var iris := Color.MAGENTA
 	var pupil := Color.MAGENTA
 	for poly in pv.view.lowpoly_rig.figure.polygons:
-		if String(poly.get("role", "")) == EyeSet.ROLE_PUPIL:
+		if String(poly.get("role", "")) == EyeSet.ROLE_IRIS:
+			iris = poly["color"]
+		elif String(poly.get("role", "")) == LowpolyFace.ROLE_PUPIL:
 			pupil = poly["color"]
-	t.check(ed.wardrobe.character("farmer").eye_color == "blue" and pupil.is_equal_approx(GameColors.eye_color("blue")),
-		"blue chosen: the farmer's pupils are blue on the figure")
+	t.check(ed.wardrobe.character("farmer").eye_color == "blue" and iris.is_equal_approx(GameColors.eye_color("blue"))
+		and pupil.is_equal_approx(GameColors.PUPIL),
+		"blue chosen: the farmer's irises are blue on the figure, round black pupils")
 	eye = pv._eye_color_pick
 	eye.select(eye.item_count - 1)
 	eye.item_selected.emit(eye.item_count - 1)
@@ -1441,7 +1445,8 @@ static func _preview(t: TestReport, ed: CharacterEditor) -> void:
 		"the face is drawn, and the Mouth choice reaches it (none drawn for no mouth)", "%s / %s" % [with_mouth, no_mouth])
 	pv._choose("lids", "blink")
 	var closed := _face_roles(pv)
-	t.check(not closed.has("white") and not closed.has("pupil") and closed.has("lid"), "blink closes the eyes", str(closed))
+	t.check(not closed.has("white") and not closed.has("iris") and not closed.has("pupil") and closed.has("lid"),
+		"blink closes the eyes", str(closed))
 	t.check(pv._summary.text.contains("blink") and pv._summary.text.contains("deep"), "and the summary says so")
 	pv._choose("mouth", Mouths.DEFAULT)
 

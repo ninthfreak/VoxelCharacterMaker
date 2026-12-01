@@ -2296,6 +2296,42 @@ faces now cover a bald gray beard and a figure whose skin, hair and eyes are all
 - The eye colors' values, and whether eight is the right number, are the owner's to judge from the picture.
 - "white" is both a natural hair color and one of the 64; as hair it is always the natural one.
 
+## 4zx. A black pupil in the iris; six eye colors (owner chose "B")
+
+**How it came up.** Shown the eight eye colors, the owner: "I think you can drop 'dark brown' and 'black' for a
+eye colors. I think the iris needs a black pupil, and possibly a thin black outline. Thoughts on the black
+highlights on the iris?"
+
+**Mock-ups, before anything was built** (extra ovals laid over the eye of an assembled figure, in a scratch
+script): A the iris alone, as it was; B a black pupil; C a pupil and a thin black outline; D a larger iris (1.7
+times wider, 1.25 taller) with a pupil; E the larger iris with both. Each on the six colors close up, and on whole
+figures in actual pixels at about 190 and 95 pixels tall.
+
+- What they showed: at the iris's size a pupil leaves the color a thin ring, and an outline as well leaves a
+  sliver; at game size B reads darker than A and C as dark dots. The larger iris kept its color at game size.
+- Recommended: D. **The owner chose B**: a pupil, the iris at its size, no outline. Recorded so that it is not
+  "fixed" later: the weaker color at game size was seen and accepted.
+
+**What was built**
+
+- The pupil: the iris's own oval at half its size about the same middle (`LowpolyFace.PUPIL_SHARE`), ten sides,
+  black (`GameColors.PUPIL`), unlit, the same in every eye. It is cut the way the iris is: the white round the
+  iris, then the iris round the pupil, so the pieces still tile and the lids trim them. It looks where the eye
+  looks, with the iris.
+- Six eye colors: brown, hazel, amber, green, blue, gray. Default brown, so the four starter characters' eyes went
+  from black to brown. An all-dark eye is still to be had: "warm gray 1" as the eye color.
+- Names: the colored part is the **iris** in the code, the eye set's cells and palettes, and the editor's table; the
+  **pupil** is the black middle. (The code had called the colored part the pupil since the voxel face, where it
+  was black.) File version 8; an older file's "pupil" is read as the iris. The lid states' "pupil dx / dy" are
+  "look dx / dy".
+- `lowpoly/` the same; the expected faces regenerated.
+
+**Checked**: the Godot suite, 806 passed (the pupil is there, black, one to an eye, inside its iris; none in a
+closed eye; the six colors); `lowpoly/check.py` all passed, with two new checks (the pupil is the game's, and is
+inside the iris in every lid state and whole with the eye wide open). A pair of eyes with brows is now 10 to 70
+polygons (it was 10 to 50). Looked at as built: the six colors, all ten lid states, and at game size; and in the
+editor from a fresh start.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
