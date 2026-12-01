@@ -1873,6 +1873,96 @@ editor does not offer it: one menu for "what goes over what" instead of a menu a
 - **A bun or a ponytail under a helmet** is not hidden: shapes of their own are not regions, so no layer covers
   them.
 
+## 4zq. The whole editor looked at as a user would (owner's fifth point); findings, nothing built yet
+
+The owner asked for "an overall look re-check of usability and intuitiveness from a user perspective". Done by
+starting the editor as the app does, at its own window size (1600 by 900) with no remembered file, going through
+every tab and sub-tab (a picture of each page, a list of what is on it), and doing three everyday jobs with real
+mouse events: a new garment covered by clicking the figure, a palette colour changed, an outfit worn and a
+character saved. What follows was seen or measured, not supposed. **Nothing is changed yet**: the owner chooses.
+
+**Traps (things that do not do what they say).**
+
+- Clothes and Face & Hair say "click the figure to pick a region", but a click does nothing until the box "Click
+  figure to pick regions" above the view is ticked (it starts unticked). Once ticked, a left drag no longer turns
+  the view at all, on the figure or on empty space; only a middle-button drag does. It is a mode, which CLAUDE.md
+  rules out, and the Items tab already has the better rule (a click chooses, a drag turns the view).
+- A click on the figure selects one row in the Regions list, which is 470 px below the bottom of the panel at that
+  moment; the Apply button is 870 px below. Nothing lights up on the figure. The only sign is a line of small text
+  in the bottom right corner of the window. A second click replaces the first: several regions cannot be picked
+  on the figure.
+- The wheel over a list inside the panel scrolls the list, not the panel: six clicks of the wheel over the Clothes
+  list moved the panel 0 px. The panel only moves once the list is at its end. Lists that do this: Clothes (13 rows
+  in a box of 6), Regions (32 in 8), Palette (19 in 5).
+- The status line is cut short ("facial hair: Fu", "| this") while the right 40% of the bar is empty: the three
+  labels share the width by fixed shares.
+- Preview: after an outfit is chosen the Outfit menu reads "(choose an outfit to wear)" again, so nothing says
+  which outfit is on.
+- Messages that answer a button ("Type a name for the character first.") appear in that same bottom right corner,
+  far from the button.
+
+**Not by hand, where the owner's rule says it should be.**
+
+- A garment's regions are made the way the Items tab was before the owner turned it down: choose rows in a list,
+  set Role and Bulk, press "Apply to selected". The figure is not painted on.
+- The palette lists names and hex codes and no colour (deliberately, once: "a list of squares would be unusable"
+  for a colour-blind owner). A swatch beside the name loses nothing and shows the colour.
+
+**Too much on a page, and the wrong things first** (pages in screens of scrolling at 1600 by 900, controls, words
+of grey explanation):
+
+| Page | Screens | Controls | Words of notes |
+|---|---|---|---|
+| Face & Hair, Hair | 3.5 | 40 | 263 |
+| Clothes, Item | 3.1 | 35 | 309 |
+| Preview | 3.2 | 57 | 186 |
+| Face & Hair, Facial hair | 1.9 | 21 | 126 |
+| Clothes, Colours | 1.8 | 22 | 100 |
+| Items, any | 0.2 to 1.3 | 1 to 13 | 20 to 72 |
+
+- Face & Hair shows the whole garment editor for things with two to five settings. A beard's four switches and its
+  length are 1100 px down, under Mirror, Edge style, a list of body regions, advice about legwear, Role and Bulk,
+  and a menu offering to add a skirt to it. A ponytail's three numbers are at 1720 px.
+- On Clothes, six view settings and two notes (Shading, Body, Head, Hair, Pose, Show) stand above every sub-tab:
+  each page starts 480 px down. The item list shows 6 of its 13 rows.
+- On Preview, clothes (the dressing-up the tab is for) start two screens down: the Outfit menu is 807 px below the
+  bottom of the panel when the tab opens.
+- Notes describe the program's insides or what is unfinished: "Not shown yet: edge style (its setting is kept)",
+  "(GameCharacter)", "Which mouth goes with which eyelids is not decided".
+- Controls that do nothing: Edge style (it says so); Mirror on a beard; Roles and Colourways lists standing empty
+  when "(none)" is chosen; four empty, disabled "Colour" menus on Preview.
+
+**Not carried across, or named two ways.**
+
+- Body and head are shared by the tabs now. Hair, facial hair, eyes, what is worn, the pose and the shading are
+  not: there are three separate hair choices (Face & Hair's list, Clothes' Hair menu, Preview's Style) and two
+  separate lists of what is worn (Clothes' "Worn" ticks, Preview's ticks).
+- The tab is "Preview", its heading "The whole character", the owner's word for it "dress up". "Colourway" on
+  Clothes is "Colour" on Preview. The Clothes list reads "Clothes:  Robe skirt  -  bottom   [skirt]" and is in
+  draw order, which nobody can see; lists tag every beard "[facial hair]".
+- The window and message boxes still say "Voxel Character Maker".
+- The File menu does not show its keys (Ctrl+S and the rest work). Only the Items tab says how to turn the view.
+- Delete, Ctrl+C and Ctrl+V work on an item's parts and on nothing else (clothes, colours, outfits).
+
+**Good as it is:** the Items tab (4zn); files and the unsaved-changes prompt; the Edit menu naming what Ctrl+Z will
+undo; "(none - bald)" as a choice; back and next on bodies; the layer headings on Preview.
+
+**Recommended, in four parts** (the owner's to choose; difficulty and confidence are estimates):
+
+1. *The traps and the small things*: no tick box (a click picks, a drag turns); the region picked lights up; the
+   wheel scrolls the panel; the status line uses the bar; the Outfit menu keeps its choice; messages by the button;
+   swatches; the dead controls and the insides-notes out; names made one; keys in the File menu. Low difficulty,
+   high confidence.
+2. *Paint a garment on the figure*: choose a colour part and a thickness once, click a region to cover it, click
+   again to bare it; the region under the pointer is outlined and named. The list stays as a readout. Medium
+   difficulty; confidence about 80% (the outline on a posed, bending figure is the part not done before).
+3. *Each page starts with its job*: the view settings in one bar shared by the tabs; Clothes split into Item,
+   Regions, Shapes; Face & Hair showing only what a beard or a hair style has; Preview in sub-tabs with clothes in
+   reach; notes cut to a line each. Medium difficulty, high confidence; many tests name these controls.
+4. *One character for the whole editor*: the hair, face and clothes chosen on Preview are what the other tabs
+   show; Clothes keeps "this item only". Medium to high difficulty; about 70% confident it is an improvement and
+   not a loss (Clothes' own list of what is worn is sometimes handy for trying an item against others).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
