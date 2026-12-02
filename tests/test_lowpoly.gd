@@ -538,6 +538,32 @@ static func _face_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 		dark += 1 if color.a < 0.5 else 0
 	t.check(dark > 0, "the rig marks the unlit polygons for its shader (%d corners)" % dark)
 	rig.free()
+
+	# Lid states the owner named: tipsy (level, half closed), devious (both slanted), suspicious (one eye narrowed and
+	# slanted a little, the other brow raised over an open eye).
+	var brow_top := func(state: String, eye: String) -> float:     # how high that eye's brow reaches, in its box
+		var s := EyeLids.eye_state(state, eye)
+		var z := -INF
+		for part in LowpolyFace.brow_of(s, EyeSet.BOX_W, EyeSet.BOX_H):
+			var pts: PackedFloat64Array = part
+			for k in pts.size() / 2:
+				z = maxf(z, pts[2 * k + 1])
+		return z
+	var even := func(state: String) -> bool:
+		return is_equal_approx(brow_top.call(state, EyeSet.EYE_LEFT), brow_top.call(state, EyeSet.EYE_RIGHT))
+	var sus_l := EyeLids.eye_state("suspicious", EyeSet.EYE_LEFT)
+	var sus_r := EyeLids.eye_state("suspicious", EyeSet.EYE_RIGHT)
+	t.check(EyeLids.names().has("tipsy") and EyeLids.names().has("devious") and EyeLids.names().size() == 12
+		and even.call("tipsy") and even.call("devious")
+		and float(EyeLids.eye_state("devious", EyeSet.EYE_LEFT)[EyeLids.TILT]) > float(sus_l[EyeLids.TILT])
+		and float(sus_l[EyeLids.TILT]) > 0.0 and float(sus_l[EyeLids.UPPER]) > float(sus_r[EyeLids.UPPER])
+		and brow_top.call("suspicious", EyeSet.EYE_RIGHT) > brow_top.call("neutral", EyeSet.EYE_RIGHT)
+		and brow_top.call("suspicious", EyeSet.EYE_RIGHT) > brow_top.call("suspicious", EyeSet.EYE_LEFT),
+		"twelve lid states: tipsy and devious the same on both sides; suspicious narrows one eye with less slant "
+		+ "than devious, and raises the other brow above where it rests")
+	req.lids = "suspicious"
+	t.check(LowpolyAssembler.assemble(library, req).warnings.is_empty(), "suspicious, with its half-row slant, draws cleanly")
+	req.lids = EyeLids.DEFAULT
 	# a full beard grown out hides the mouth under its mustache; stubble does not
 	req.mouth = "open"
 	var top := func(fig: LowpolyFigure) -> float:            # how high the mouth reaches

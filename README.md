@@ -26,7 +26,7 @@ against the Python corner by corner.
 | Region map (part family + band + side + front/back, 32 a side) | done |
 | Garments made of regions: roles, bulk, hems, mirror | done |
 | Clothing layers: underclothes, clothes, outerwear, armor, over everything; the highest shows | done |
-| Faces: eye sets, colors, eleven lid states, lids, brows, a mouth, six skin tones | done |
+| Faces: eye sets, colors, twelve lid states, lids, brows, a mouth, six skin tones | done |
 | Facial hair: a length for each of four areas of the face, on the character | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
 | One-file wardrobe (v5: saved characters, held items, layers) with exact round-trip | done; older files and the old facial hair styles still open |

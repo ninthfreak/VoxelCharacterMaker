@@ -352,10 +352,13 @@ colors and skin tones, draws the eye as an oval with a lash line and a brow of i
   is set.
 - **Named lid states:** neutral (upper 1), wide open (0), unimpressed (upper 2), downcast (upper 3, looking down 1),
   tired (upper 3, lower 1, looking down 1), tipsy (upper 2, lower 2: both lids half closed and level; it was called
-  suspicious until the owner saw it, 2026-12: "look more 'stoned' to me"), suspicious (upper 2, lower 2, tilt +1: the
-  same narrowed eye with the upper lid slanted toward the nose), angry (upper 1, tilt +2), sad (upper 2,
-  tilt −2, looking down 1), blink (closed), wink (one eye closed). They
-  live in code; they are chosen on the editor's Preview tab only. Blinking is a lid state swap.
+  suspicious until the owner saw it, 2026-12: "look more 'stoned' to me"), suspicious (one eye upper 2, lower 2,
+  tilt +½; the other eye open, upper 0, so its brow is raised: owner, "an even slighter slant ... maybe one eyebrow
+  raised too"), devious (upper 2, lower 2, tilt +1, both eyes: the owner's "looks more like a devious"), angry
+  (upper 1, tilt +2), sad (upper 2, tilt −2, looking down 1), blink (closed), wink (one eye closed). They
+  live in code; they are chosen on the editor's Character tab only. Blinking is a lid state swap. A number may be
+  a fraction (suspicious's tilt of ½): the low-poly face draws it as it is; the old cell rule (EyeLids.apply) has
+  whole rows only, and draws that lid level.
 - **Roles:** white, iris (= the character's eye color, section 6), line (paintable, optional), lid and brow (from the
   lid state); and the pupil, black, which is no role of an eye set's: it is the same in every eye.
 - **No drawn expressions** (owner, 2026-11: retired completely). An eye set is the open eye, drawn **once per eye in box

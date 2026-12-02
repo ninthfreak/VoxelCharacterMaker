@@ -210,12 +210,54 @@ def squash(base, heights):
     return m
 
 
-BODIES = {("female", "average"): FEM_AVERAGE, ("male", "average"): MASC_AVERAGE}
-HEIGHTS = {}                # the builds whose bands are not at the average's heights: (sex, build) -> short_heights()
-for (_sex, _build), _f in BUILD_FACTORS.items():
-    _m = derive(BODIES[(_sex, "average")], **_f)
-    if _build == "short": HEIGHTS[(_sex, _build)] = short_heights()
-    BODIES[(_sex, _build)] = squash(_m, HEIGHTS[(_sex, _build)]) if _build == "short" else _m
+def shape(m, bust=1.0, waist=1.0, seat=1.0):
+    """The same body with a fuller bust, a narrower waist or a fuller seat, by these factors (1: as it is). Applied to
+    a build after it is made (derive), so that one build can be given what another is not."""
+    m = copy.deepcopy(m)
+    if seat != 1.0:                                                 # the seat: deeper behind, a little wider and taller
+        c, r = m["glute"]
+        m["glute"] = ((c[0], c[1] + 0.5 * r[1] * (seat - 1.0), c[2]),
+                      (r[0] * (1.0 + 0.4 * (seat - 1.0)), r[1] * seat, r[2] * (1.0 + 0.3 * (seat - 1.0))))
+    if waist != 1.0:                                                # the waist: the belly narrower, a little shallower
+        c, r = m["abdomen"]
+        m["abdomen"] = (c, (r[0] * waist, r[1] * (1.0 + 0.4 * (waist - 1.0)), r[2]))
+    if bust != 1.0:                                 # the bust: fuller, standing further forward; wider by only half as much
+        for name in ("breast", "breast_slope"):         # (wider as well pulls the sides of the chest forward, and the
+            c, r = m[name]                              # back of the low-poly chest then cuts too deep into the clay)
+            m[name] = ((c[0], c[1] - 0.5 * r[1] * (bust - 1.0), c[2]),
+                       (r[0] * (1.0 + 0.5 * (bust - 1.0)), r[1] * bust, r[2] * (1.0 + 0.5 * (bust - 1.0))))
+    return m
+
+
+# Owner, 2026-12, each "just enough to notice without a side-by-side": the average a fuller seat and bust and a
+# narrower waist; the heavy a fuller seat; the short a fuller seat and a narrower waist; the slim a fuller bust and a
+# narrower waist. The masculine bodies are as they were.
+# A fuller seat than 1.15 comes through a cape in the "reaching" pose (the traveling cloak; check.py).
+SHAPES = {
+    ("female", "average"): dict(seat=1.15, bust=1.2, waist=0.86),
+    ("female", "heavy"): dict(seat=1.15),
+    ("female", "short"): dict(seat=1.15, waist=0.86),
+    ("female", "slim"): dict(bust=1.2, waist=0.86),
+}
+
+
+def make_bodies(shapes=SHAPES):
+    """Every build's clay, and the band heights of those that are not the average's: (bodies, heights)."""
+    bodies = {}; heights = {}
+    for sex, base in (("female", FEM_AVERAGE), ("male", MASC_AVERAGE)):
+        bodies[(sex, "average")] = base
+        for (s, build), f in BUILD_FACTORS.items():
+            if s != sex: continue
+            m = derive(base, **f)                                   # every build from the plain average
+            if build == "short": heights[(sex, build)] = short_heights()
+            bodies[(sex, build)] = squash(m, heights[(sex, build)]) if build == "short" else m
+    for key, f in shapes.items():                                   # then what is each one's own
+        if key in bodies:
+            bodies[key] = shape(bodies[key], **f)
+    return bodies, heights
+
+
+BODIES, HEIGHTS = make_bodies()   # HEIGHTS: the builds whose bands are not at the average's heights -> short_heights()
 
 
 def body(p, m=FEM_AVERAGE, parts=None):

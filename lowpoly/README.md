@@ -19,6 +19,11 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
   way, so each is the average body with its corners moved.
 - **Slim is clearly slimmer** (owner): about 0.78 of the average's widths. The first pass's 0.86 was hard to tell
   from the average once dressed.
+- **The feminine bodies' own shapes** (owner, 2026-12, each "just enough to notice without a side-by-side"): the
+  average has a fuller seat and bust and a narrower waist; the heavy a fuller seat; the short a fuller seat and a
+  narrower waist; the slim a fuller bust and a narrower waist. Measured on the clay: the seat about 10% deeper (more comes through a
+  cape in the "reaching" pose), the bust about 13% deeper, the waist 5 to 7% narrower. `clay.SHAPES`, applied by `clay.shape` after each build is made, so that one build gets
+  what another does not; the masculine bodies are as they were.
 - **Joints: the body is one skin that bends.** Rigid pieces were built, compared and rejected for the body
   (`renders/joints_rigid_or_bend.png`). Clothing may need to be different from the body at the joints; see "How
   clothing moves" below for what is built, and "Not decided yet" for what is the owner's to judge.
@@ -54,7 +59,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Hair | not rebuilt. The wardrobe's short crop goes on by the ordinary region rules, which is enough to show brows and beards following it |
 | Edge style (soft / hard) | not carried over. The boots ask for "hard" and are built soft |
 | Heads | all five (round, boxy, oval, strong, heart) as rounded forms: 114 polygons each, same layout; any head goes on any body (`renders/heads.png`) |
-| Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's eleven lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
+| Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's twelve lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
 | Colors | the game's fixed 64 (Resurrect 64, by Kerrie Lake), read from the game by name; skin, hair color and eye color belong to the character: each a natural one (six skin tones, twelve hair colors, six eye colors, with values of their own) or any of the 64, with the lid, brow, stubble and mouth colors worked out by the game for each (`renders/colors.png`: every color with its name, the natural colors, the starter outfits) |
 | The mouth | a first pass: a short line, straight or curved, or a small open oval (four: neutral, smile, frown, open). New here; the voxel faces have none. The game's table of them is `core/mouths.gd`, next to the lid states; which mouth goes with which lid state is open |
 | Held items: parts placed, turned and sized; held at the palm, riding the forearm | built in Python (`held.py`) and in the game (`core/held_item_shape.gd`), checked corner for corner; the editor's Items tab makes them |
@@ -63,7 +68,8 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 ## How a body is made
 
 0. **Builds** (`clay.py`). Slim, heavy and short are made from each sex's average clay (`derive`, `squash`), so a
-   change to an average carries over. Slim and heavy keep every height and change widths and girths
+   change to an average carries over; then each build is given its own shape where the owner asked for one
+   (`SHAPES`, `shape`: a fuller seat or bust, a narrower waist), which does not carry over. Slim and heavy keep every height and change widths and girths
    (`BUILD_FACTORS`); heavy is more mass everywhere and its belly never comes forward of the chest. Short is made
    broader, then shorter: each band of height keeps a share of its height (`SHORT_KEEPS`), most lost from the shins
    and the lower thighs, less from the torso, none from the feet or the upper thighs, and the same head sits on the
@@ -129,8 +135,8 @@ What is shown is the voxel faces' own, and comes from the game each time (`game.
 - **Eye color** is the character's own (a natural one, or one of the 64): the eye set's iris takes it. The pupil in
   the middle of the iris is black in every eye.
 - **A lid state** is five numbers for each eye: how far the upper lid has come down, how far the lower lid has come
-  up, where the eye looks (across and up or down), and the tilt of the upper lid. The eleven named states (neutral,
-  wide open, unimpressed, downcast, tired, tipsy, suspicious, angry, sad, blink, wink) are the game's.
+  up, where the eye looks (across and up or down), and the tilt of the upper lid. The twelve named states (neutral,
+  wide open, unimpressed, downcast, tired, tipsy, suspicious, devious, angry, sad, blink, wink) are the game's.
 - **Lid color** comes from the skin and **brow color** from the character's hair color (bald or not). Both are the
   game's own numbers.
 

@@ -2444,6 +2444,43 @@ softened too). The layout of polygons is the same, so faces, facial hair, hair a
 **Checked**: the Godot suite, 815 passed; `lowpoly/check.py` all passed; the tabs, the Items tools, the Hair tab and
 the Character tab's beard menus looked at in a real window.
 
+## 4zza. Devious and a gentler suspicious; the feminine bodies' own shapes
+
+**What the owner said** (2026-12): "Option A looks more like a 'devious' maybe we should keep it for that. I was
+thinking an even slighter slant for suspicious, maybe one eyebrow raised too?" And: the heavy female "a slightly
+larger butt"; the short "a slightly larger butt and slightly skinnier waist"; the average "a slightly larger butt,
+slightly larger bust, and a slightly skinnier waist"; the slim "a slightly larger bust and slightly skinnier waist".
+"By slightly I mean just enough to notice without a side-by-side."
+
+**Lids.** Six versions mocked up on two faces from the front and turned (half the slant on both eyes; one eye
+narrowed with the other neutral; one narrowed with the other brow raised; the same with the narrowed eye lower; with
+the raised side wide open; with a side glance). Built: **suspicious** is one eye narrowed with half a row of slant
+toward the nose, the other eye open with its brow raised (upper lid 0, which is what raises a brow here).
+**Devious** is what suspicious was for a day (both narrowed, a row of slant). Twelve lid states. A tilt of half a row
+is a fraction; the low-poly face draws it as it is, and the old cell rule (`EyeLids.apply`) draws that lid level,
+which the cross-check allows for. A brow cannot be raised without the eye under it opening: that would be a sixth
+number per eye, not built.
+
+**Bodies.** A step of its own after each build is made (`clay.shape`, values in `clay.SHAPES`), so that each body
+gets only what was asked for it; the masculine bodies are as they were. Measured on the clay:
+
+| | seat (depth behind) | bust (depth in front) | waist (width) |
+|---|---|---|---|
+| average | +10% | +14% | -7% |
+| heavy | +10% | | |
+| short | +10% | | -5% |
+| slim | | +13% | -6% |
+
+Mocked up first at three strengths. Two limits found on the way:
+- A fuller bust that also widened pulled the sides of the chest forward, and the low-poly chest's back cut 0.84
+  into the clay (the body check allows 0.8). The bust now stands forward fully and widens by half as much.
+- A seat 20% fuller came through the traveling cloak's cape in the "reaching" pose, by 0.21 on the average (the
+  check allows 0.15). At 15% nothing comes through on any of the three. So the seat is +15% in the clay (about 10%
+  measured), less than the first try.
+
+**Checked**: the Godot suite, 818 passed (a new check: the named lid states, seen to fail first); `lowpoly/check.py`
+all passed; the body files, the expected file and the review sheets rebuilt.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

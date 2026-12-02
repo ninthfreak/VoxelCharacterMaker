@@ -216,8 +216,9 @@ def sheet_bodies():
 
 
 def first_cut(sex, spec):
-    """One of the first cuts (rings.py LIGHT / FULL), checked before it is drawn."""
-    ring_tools.use(clay.BODIES[(sex, "average")])
+    """One of the first cuts (rings.py LIGHT / FULL), checked before it is drawn. From the plain average clay, as
+    they were made: the record of a first look, not today's bodies (clay.SHAPES does not reach it)."""
+    ring_tools.use(clay.FEM_AVERAGE if sex == "female" else clay.MASC_AVERAGE)
     parts, _ = ring_tools.build(spec)
     sdfs = dict(skin=ring_tools.sdf_skin, arms=ring_tools.sdf_arm, feet=ring_tools.sdf_foot, head=ring_tools.sdf_head)
     for name, polys in parts.items():
