@@ -2,14 +2,14 @@
 class_name SpecialItem
 extends RefCounted
 
-## Special shapes: pieces the region-and-bulk system cannot express -- skirts, capes, straps, facial hair, hoods, and
+## Special shapes: pieces the region-and-bulk system cannot express -- skirts, capes, straps, hoods, and
 ## shapes of their own fixed at a place on the figure (a long beard, a ponytail, a bun, horns, pauldrons) (SPEC.md
 ## section 7.4). An item can carry several, alongside its regions; each has a few settings, and lengths are named by
 ## body bands ("to the knee"), not heights.
 ##
 ## This is the table of them: their names, their settings and their defaults, from which the editor builds its
 ## controls (a new type needs no editor change). The low-poly figure builds them (core/lowpoly/: LowpolyShapes for
-## straps, skirt and cape, LowpolyFacialHair for facial hair, LowpolyHood, LowpolyDrawn for the shapes of their own).
+## straps, skirt and cape, LowpolyHood, LowpolyDrawn for the shapes of their own).
 ##
 ## The voxel figure's drawn shape ("shape": cells drawn in a box at an anchor) has no low-poly form. The owner chose
 ## fixed types with settings instead (2026-11). An old file's drawn shape under the chin becomes a long beard, one at
@@ -39,7 +39,7 @@ const ANCHORS := {
 
 ## The types an item can be given. The old drawn shape is not among them: it is only read from old files.
 static func types() -> Array[String]:
-	return ["skirt", "cape", "hood", "straps", "facial_hair", "long_beard", "ponytail", "bun", "horns", "pauldrons"]
+	return ["skirt", "cape", "hood", "straps", "long_beard", "ponytail", "bun", "horns", "pauldrons"]
 
 
 ## The shapes of their own.
@@ -55,7 +55,6 @@ static func roles_of(type: String) -> Dictionary:
 		"skirt", "cape": return {"cloth": "warm gray 3", "hem": GameColors.DEFAULT}
 		"hood": return {"cloth": "warm gray 3", "lining": "brown 2"}
 		"straps": return {"strap": "brown 2"}
-		"facial_hair": return {"hair": GameColors.REF_HAIR, "stubble": GameColors.REF_STUBBLE}
 		"long_beard", "bun": return {"hair": GameColors.REF_HAIR}
 		"ponytail": return {"hair": GameColors.REF_HAIR, "tie": "brown 2"}
 		"horns": return {"horn": "cool gray 4"}
@@ -71,7 +70,7 @@ static func hangs_clear(type: String) -> bool:
 
 ## Whether the low-poly figure builds this type yet.
 static func is_built(type: String) -> bool:
-	return type in ["skirt", "cape", "straps", "facial_hair", "hood"] or type in OWN_SHAPES
+	return type in ["skirt", "cape", "straps", "hood"] or type in OWN_SHAPES
 
 
 static func display_name(type: String) -> String:
@@ -81,7 +80,6 @@ static func display_name(type: String) -> String:
 		"cape": return "Cape"
 		"shape": return "Drawn shape (old)"
 		"straps": return "Shoulder straps"
-		"facial_hair": return "Facial hair"
 		"long_beard": return "Long beard"
 		"ponytail": return "Ponytail"
 		"bun": return "Bun"
@@ -103,7 +101,6 @@ static func anchor_description(type: String, params: Dictionary = {}) -> String:
 		"skirt": return "From the waist line; laid afresh in every pose."
 		"cape": return "From the shoulders; laid afresh in every pose."
 		"shape": return "Not drawn on this figure."
-		"facial_hair": return "Cut from the head's own polygons."
 		"straps": return "Over both shoulders, front to back."
 	return ""
 
@@ -160,7 +157,6 @@ static func param_spec(type: String) -> Array:
 			# the drawing itself: kept in the file, not edited with a control
 			{"name": "cells", "label": "Shape", "type": "cells", "default": []},
 		]
-		"facial_hair": return FacialHairSettings.param_spec()
 		"long_beard": return [
 			{"name": "length", "label": "Length", "type": "int", "default": 3, "min": 1, "max": 5},
 			{"name": "width", "label": "Width", "type": "int", "default": 3, "min": 1, "max": 4},

@@ -1,8 +1,10 @@
 """Facial hair on the low-poly head (owner, 2026-11).
 
-Facial hair is four parts, each on or off, and one length for all of them:
+Facial hair is the character's own (owner, 2026-12): for each of four areas of the face, how long the hair is there,
+or none. There is no facial hair item in the game. The areas that have the same length are cut and claimed together
+(dress.Wardrobe.beard makes a feature of each such group, on the spot):
 
-  parts     mustache   above the mouth
+  areas     mustache   above the mouth
             sideburns   in front of each ear, from about the bottom of the ear up to the hair (on a bald head, up to
                         the top of the ear)
             goatee      the chin: from under the mouth, down the front of the jaw and under it
@@ -19,8 +21,7 @@ A full beard has every part on, an Amish beard every part but the mustache, and 
 
 Every part is made of the head's own polygons. The polygons a part covers are cut along its edge, and the ordinary
 garment rules of dress.py recolor them, or lift them and give them their edges, as they do a sleeve. So facial hair
-follows every head's own shape. The game's three facial hair items (setting "style": stubble, chinstrap, full beard)
-are read as parts and a length (GAME_STYLES).
+follows every head's own shape.
 """
 import numpy as np
 import body as lb, heads as hd
@@ -37,7 +38,12 @@ PRESETS = {
     "mustache": ("mustache",),
     "sideburns": ("sideburns",),
 }
-GAME_STYLES = {"stubble": (PARTS, "stubble"), "chinstrap": (PRESETS["Amish"], "medium"), "full_beard": (PARTS, "medium")}
+
+
+def values(parts, length):
+    """The game's values for facial hair on these areas at one length: {area: length}."""
+    return {p: length for p in PARTS if p in parts}
+
 
 SIDEBURN_FOOT = hd.RING_Z[3]     # 31: a sideburn comes down to about the bottom of the ear
 EAR_TOP = 34.4                   # on a bald head a sideburn stops at the top of the ear
@@ -49,24 +55,16 @@ MUSTACHE = [(0.0, 29.66, 30.42), (1.0, 29.62, 30.28), (2.1, 29.50, 29.86)]   # f
 
 
 def read(params):
-    """An item's facial hair settings, as (parts, length, notes). Settings it does not have are their defaults (the
-    game's, specials.DEFAULTS), as the game's editor shows them; the game's old "style" setting is read as parts and a
-    length, and a style that is not known gives no facial hair, and a note."""
-    import specials
+    """The areas and the length of a facial hair feature made by item(): (parts, length, notes)."""
     params = dict(params or {})
-    if "style" in params:
-        style = str(params.pop("style"))
-        if style not in GAME_STYLES: return (), "stubble", [f"unknown facial hair style '{style}'"]
-        parts, length = GAME_STYLES[style]
-        params.update({p: p in parts for p in PARTS}, length=length)
-    params = specials.settings("facial_hair", params)
-    parts = tuple(p for p in PARTS if params[p]); length = str(params["length"])
+    parts = tuple(p for p in PARTS if params.get(p)); length = str(params.get("length", "stubble"))
     if length not in LENGTHS: return (), "stubble", [f"unknown facial hair length '{length}'"]
     return parts, length, []
 
 
 def item(parts, length):
-    """A facial hair item for the wardrobe with these parts on and this length: (its id, the item)."""
+    """Facial hair on these areas at this length, as a feature for dress(): (its id, the item). The id is what the
+    game names the same group (LowpolyFacialHair.owner), so the two can be compared polygon by polygon."""
     on = [p for p in PARTS if p in parts]
     params = {p: p in on for p in PARTS}; params["length"] = length
     item_id = "facial hair: " + (", ".join(on) or "none") + ", " + length

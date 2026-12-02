@@ -30,7 +30,7 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 		var wears_all := true
 		for entry in who.worn:
 			wears_all = wears_all and by.has(String((entry as Dictionary)["item"]))
-		for feature in [who.hair_id, who.facial_id, who.accessory_id]:
+		for feature in [who.hair_id, who.accessory_id]:
 			wears_all = wears_all and (feature.is_empty() or by.has(feature))
 		t.check(f != null and f.warnings.is_empty() and wears_all,
 			"%s builds with no warnings, wearing everything it has" % who.name, ", ".join(f.warnings))
@@ -63,7 +63,7 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 	w.remove_item("tunic")
 	t.check(who.hair_id == "" and not who.uses_item("tunic") and who.uses_item("boots"),
 		"deleting an item takes it off every character (hair slot and clothes)")
-	t.check(w.character("farmer").uses_item("full_beard") and not w.character("traveler").uses_item("tunic"),
+	t.check(not w.character("farmer").worn.is_empty() and not w.character("traveler").uses_item("tunic"),
 		"and only the item: other characters keep theirs")
 
 
@@ -130,11 +130,13 @@ static func _hair_and_eyes(t: TestReport, library: LowpolyLibrary) -> void:
 	var who := CharacterDef.create("test", "Test")
 	who.body_id = "male_average"
 	who.hair_id = "short_crop"
-	who.facial_id = "full_beard"
+	for area in FacialHairSettings.PARTS:
+		who.set(area, "medium")
+	var full_beard := LowpolyFacialHair.owner(FacialHairSettings.PARTS, "medium")      # what its polygons are owned by
 	who.hair_color = "red"
 	var red := GameColors.hair_color("red")
 	var f := LowpolyAssembler.assemble(library, who.make_request(w))
-	t.check(_all_colored(f, "short_crop", red) and _all_colored(f, "full_beard", red)
+	t.check(_all_colored(f, "short_crop", red) and _all_colored(f, full_beard, red)
 		and _face_has(f, GameColors.brow_from_hair(red)),
 		"red hair: the short crop is red, the beard is red, and the brows are red one shade darker")
 	who.hair_id = "ponytail"
@@ -148,21 +150,23 @@ static func _hair_and_eyes(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(red_tail and tie, "another style, the same hair: the ponytail is red too, and its tie keeps the color the style gives it")
 	who.hair_id = ""
 	var bald := LowpolyAssembler.assemble(library, who.make_request(w))
-	t.check(_all_colored(bald, "full_beard", red) and _face_has(bald, GameColors.brow_from_hair(red)),
+	t.check(_all_colored(bald, full_beard, red) and _face_has(bald, GameColors.brow_from_hair(red)),
 		"bald: the beard and the brows are still red (a bald head's used to be dark brown, whoever it was)")
 	var elder := LowpolyAssembler.assemble(library, w.character("elder").make_request(w))
 	t.check(_all_colored(elder, "long_beard", GameColors.hair_color("gray")),
 		"so the starter elder, bald, has a gray beard")
-	who.facial_id = "stubble"
+	for area in FacialHairSettings.PARTS:
+		who.set(area, "stubble")
 	who.skin_tone = "tan"
 	var stubbled := LowpolyAssembler.assemble(library, who.make_request(w))
-	t.check(_all_colored(stubbled, "stubble", GameColors.stubble_color("tan", red)),
+	t.check(_all_colored(stubbled, LowpolyFacialHair.owner(FacialHairSettings.PARTS, "stubble"), GameColors.stubble_color("tan", red)),
 		"stubble is worked out from the skin and that hair color")
 	who.hair_id = "short_crop"
-	who.facial_id = "full_beard"
+	for area in FacialHairSettings.PARTS:
+		who.set(area, "medium")
 	who.hair_color = "teal 3"
 	var teal := LowpolyAssembler.assemble(library, who.make_request(w))
-	t.check(_all_colored(teal, "short_crop", GameColors.color("teal 3")) and _all_colored(teal, "full_beard", GameColors.color("teal 3")),
+	t.check(_all_colored(teal, "short_crop", GameColors.color("teal 3")) and _all_colored(teal, full_beard, GameColors.color("teal 3")),
 		"the override: a hair color that is one of the 64 by name (teal 3)")
 	who.brow_hair = "black"
 	var browed := who.make_request(w)
@@ -178,7 +182,7 @@ static func _hair_and_eyes(t: TestReport, library: LowpolyLibrary) -> void:
 	who.hair_id = "dyed"
 	who.hair_color = "black"
 	var pink := LowpolyAssembler.assemble(library, who.make_request(w))
-	t.check(_all_colored(pink, "dyed", GameColors.color("pink 3")) and _all_colored(pink, "full_beard", GameColors.hair_color("black")),
+	t.check(_all_colored(pink, "dyed", GameColors.color("pink 3")) and _all_colored(pink, full_beard, GameColors.hair_color("black")),
 		"a style can still be given a color of its own (a dyed one): the beard goes on following the character's")
 
 	t.group("characters: eye color is the character's, not the eye set's")

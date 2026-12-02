@@ -17,6 +17,9 @@ var worn: Array = []
 ## Features filling slots -- hair, facial hair, a face accessory: the same shape as `worn`. Kept apart because they
 ## come from a character's chosen features, not an outfit; dressed exactly like clothing.
 var features: Array = []
+## Facial hair: {area: length} for the areas of the face that have any (FacialHairSettings: mustache, sideburns,
+## goatee, cheeks; stubble, short, medium, long). The character's own values: there is no facial hair item.
+var facial: Dictionary = {}
 ## Held items: Array of {"item": id, "palette": name, "side": "R" or "L"} (RegionMap's sides; "R" the figure's
 ## right hand). Drawn with the face, after everything worn (LowpolyAssembler.face_on), so a change of what is held
 ## does not dress the figure again.

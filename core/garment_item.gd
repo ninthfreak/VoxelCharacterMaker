@@ -40,17 +40,16 @@ const CATEGORIES: Array[String] = [
 	"hat", "back", "accessory", "belt", "other", "hands", "top", "feet", "bottom",
 ]
 
-## Feature slots and their draw order. Hair sits under hats (80), facial hair
-## under hair so a long fringe falls over facial hair, and both over clothes.
+## Feature slots and their draw order. Hair sits under hats (80); a character's facial hair (which is no item:
+## LowpolyFacialHair.DRAW_ORDER, 65) under hair, so a long fringe falls over it; all of them over clothes.
 ## The face itself is drawn last, on the head (LowpolyAssembler), under hair and hats in front of it.
 const SLOT_DRAW_ORDER := {
 	"hair": 70,
 	"face_accessory": 67,
-	"facial_hair": 65,
 }
-## Hair and facial hair: one per character, "none" allowed. A face accessory
-## (a long beard...) is optional and also one at a time, so it is a slot too.
-const FEATURE_SLOTS: Array[String] = ["hair", "facial_hair", "face_accessory"]
+## Hair: one per character, "none" allowed. A face accessory (a long beard...) is optional and also one at a
+## time, so it is a slot too. (Facial hair was a slot: it is the character's own values now.)
+const FEATURE_SLOTS: Array[String] = ["hair", "face_accessory"]
 
 const CLOTHES := ""
 
@@ -185,7 +184,6 @@ func stack_order() -> int:
 static func slot_label(p_slot: String) -> String:
 	match p_slot:
 		"hair": return "Hair"
-		"facial_hair": return "Facial hair"
 		"face_accessory": return "Face accessory"
 		HELD: return "Held items"
 		CLOTHES: return "Clothes"
@@ -530,9 +528,7 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 		var e: Dictionary = entry
 		var params := JsonIO.normalize_numbers(e.get("params", {})) as Dictionary
 		var type := String(e.get("type", ""))
-		if type == "facial_hair":
-			params = FacialHairSettings.migrate(params)       # saved before the four parts and the length
-		elif type == "shape":
+		if type == "shape":
 			# The voxel figure's drawn shape: under the chin it was the long beard, at the nape the ponytail's tail,
 			# and becomes that type at its default settings. Any other is kept as it was, and not drawn.
 			var became := String({"chin": "long_beard", "nape": "ponytail"}.get(String(params.get("anchor", "")), ""))
@@ -541,8 +537,6 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 				params = SpecialItem.default_params(type)
 		item.specials.append({"type": type, "params": params})
 
-	if item.special_types().has("facial_hair"):
-		FacialHairSettings.complete_roles(item)
 	for type in item.special_types():
 		item.complete_roles_for(type)
 

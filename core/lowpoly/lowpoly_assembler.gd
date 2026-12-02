@@ -53,7 +53,8 @@ static func assemble(library: LowpolyLibrary, req: CharacterRequest) -> LowpolyF
 ## own choices (eye set and its colors, lids, mouth, brow color): the body, head, skin tone and what is worn, with each
 ## worn item and feature as it is now, so that any change to them is seen however it was made.
 static func dress_key(req: CharacterRequest) -> String:
-	var parts: Array = [req.body_id, req.head_shape, req.skin_tone, req.hair_color, req.solo_item, req.worn, req.features]
+	var parts: Array = [req.body_id, req.head_shape, req.skin_tone, req.hair_color, req.solo_item, req.worn, req.features,
+		FacialHairSettings.clean(req.facial)]
 	var w := req.wardrobe
 	if w != null:
 		parts.append(w.get_instance_id())
@@ -113,20 +114,19 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 	var head := library.head(req.head_shape)
 	var raise := body.head_raise
 	var f := base
-	var whiskers: Array = []
-	if req.wardrobe != null:
-		var shapes: Array = []
-		var layers := _layers(req, base.warnings, whiskers, shapes)
-		if not whiskers.is_empty():
-			_grow_facial_hair(base, head, raise, whiskers, _wears_hair(req))
-		var surface := {}
-		var bare_count := base.points.size()             # the body's corners, then the head's (after facial hair)
-		if not layers.is_empty():
-			var dressed := _dress(base, layers)
-			f = dressed[0]
-			surface = dressed[1]
-		if not shapes.is_empty():
-			_add_shapes(f, body, head, surface, shapes, bare_count)
+	var whiskers := LowpolyFacialHair.whiskers(req)       # the character's own: no item is behind it
+	if not whiskers.is_empty():
+		_grow_facial_hair(base, head, raise, whiskers, _wears_hair(req))
+	var shapes: Array = []
+	var layers: Array = _layers(req, base.warnings, shapes) if req.wardrobe != null else []
+	var surface := {}
+	var bare_count := base.points.size()                 # the body's corners, then the head's (after facial hair)
+	if not layers.is_empty() or not whiskers.is_empty():  # a beard on a bare, bald figure is dressed all the same
+		var dressed := _dress(base, layers)
+		f = dressed[0]
+		surface = dressed[1]
+	if not shapes.is_empty():
+		_add_shapes(f, body, head, surface, shapes, bare_count)
 	return [f, whiskers]
 
 
@@ -134,7 +134,7 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 ## for a feature), colors: role -> Color, id}.
 ## Facial hair is added to `whiskers` as well: {parts, length, claim: [bulk, draw order, color, item]}; straps,
 ## skirts and capes to `shapes`: [hangs, draw order, number, item, kind, settings, colors].
-static func _layers(req: CharacterRequest, warnings: Array[String], whiskers: Array, shapes: Array) -> Array:
+static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Array) -> Array:
 	var out: Array = []
 	var features_from := req.worn.size()
 	var all: Array = req.worn + req.features
@@ -166,15 +166,6 @@ static func _layers(req: CharacterRequest, warnings: Array[String], whiskers: Ar
 				if not it.roles.has(role):
 					warnings.append("%s: its %s colors with a role named '%s', which the item does not have" % [
 						it.id, type.replace("_", " "), role])
-			if type == "facial_hair":                      # it claims the head's own polygons: see _grow_facial_hair
-				var got := LowpolyFacialHair.read(params)
-				for note in got[2]:
-					warnings.append("%s: %s" % [it.id, note])
-				var length := String(got[1])
-				var color: Color = colors.get("stubble" if length == "stubble" else "hair", Color.MAGENTA)
-				whiskers.append({"parts": got[0], "length": length,
-					"claim": [float(LowpolyFacialHair.STEPS[length]), it.draw_order, color, it.id]})
-				continue
 			if not LowpolyShapes.BUILT.has(type):
 				if type == "shape":
 					warnings.append("%s: its old drawn shape is not on the low-poly figure (the shapes of their own replace it)" % it.id)
@@ -203,8 +194,6 @@ static func _roles_read(type: String, params: Dictionary) -> Array:
 		out.erase("lining")
 	if (type == "skirt" or type == "cape") and not LowpolyShapes._flag(params.get("hem_trim", true)):
 		out.erase("hem")
-	if type == "facial_hair":
-		out = ["stubble" if String(LowpolyFacialHair.read(params)[1]) == "stubble" else "hair"]
 	return out
 
 

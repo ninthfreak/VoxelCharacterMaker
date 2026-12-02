@@ -4,8 +4,7 @@ extends Control
 
 ## The in-engine character editor (SPEC.md section 8), as four separate tabs:
 ##
-##   Face & Hair   eye colors, hair, facial hair: like clothes,
-##                 but one of each per character, in their own area
+##   Hair          hair styles, made as clothes are: where one covers the head, its shape (a ponytail, a bun)
 ##   Clothes       every clothing item with all its parameters and its special
 ##                 shapes, cycled through the eight bodies
 ##   Items         held items (weapons, shields, tools, potions), built from simple parts
@@ -29,7 +28,7 @@ const STATE_PATH := "user://editor_state.cfg"
 ## What the window and its message boxes are called (the project's own name is from when the characters were voxels).
 const APP_NAME := "Character Maker"
 ## A tab's name in an older state file, and what it is now.
-const OLD_TAB_NAMES := {"Preview": "Character"}
+const OLD_TAB_NAMES := {"Preview": "Character", "Face & Hair": "Hair"}
 ## How long a message stays up by the pointer.
 const TOAST_SECONDS := 4.5
 
@@ -44,7 +43,7 @@ var library: LowpolyLibrary = null
 var wardrobe: Wardrobe = null
 var history := EditHistory.new()
 
-var face_hair: FaceHairWorkspace = null
+var hair_tab: HairWorkspace = null
 var clothes: ClothesWorkspace = null
 var items: ItemsWorkspace = null
 var preview: PreviewWorkspace = null
@@ -163,7 +162,7 @@ func _ready() -> void:
 
 
 ## A wardrobe always offers at least the standard eyes as an eye set, so the
-## Face & Hair tab has something to draw on. Not a change the user made, so it
+## face has something to draw. Not a change the user made, so it
 ## does not mark the file dirty.
 func _ensure_eye_set() -> void:
 	if wardrobe.eye_sets.is_empty():
@@ -259,11 +258,11 @@ func _build_ui() -> void:
 
 	_build_dialogs()
 
-	face_hair = FaceHairWorkspace.new()
+	hair_tab = HairWorkspace.new()
 	clothes = ClothesWorkspace.new()
 	items = ItemsWorkspace.new()
 	preview = PreviewWorkspace.new()
-	workspaces = [face_hair, clothes, items, preview]
+	workspaces = [hair_tab, clothes, items, preview]
 	for ws in workspaces:
 		var w: Workspace = ws
 		w.name = w.title()

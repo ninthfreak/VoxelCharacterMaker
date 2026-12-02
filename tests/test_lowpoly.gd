@@ -201,6 +201,7 @@ static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, ward
 		for pair in case_["features"]:
 			req.features.append({"item": String(pair[0]), "palette": String(pair[1])})
 		req.hair_color = String(case_["hair_color"])
+		req.facial = case_.get("facial", {})
 		var f := LowpolyAssembler.assemble(library, req)
 		var want: Array = case_["polygons"]
 		var what := String(case_["outfit"]) if not String(case_["outfit"]).is_empty() else ", ".join(items.keys())
@@ -446,17 +447,6 @@ static func _polygons_of(f: LowpolyFigure, pieces: Array, all_but_face: bool = f
 	return out
 
 
-## The facial hair item lowpoly/facial_hair.py item() makes for a case: these parts on, this length.
-static func _facial_hair_item(record: Dictionary) -> GarmentItem:
-	var params := {"length": String(record["length"])}
-	for part in FacialHairSettings.PARTS:
-		params[part] = (record["parts"] as Array).has(part)
-	return GarmentItem.from_json(String(record["id"]), {"category": "facial_hair", "name": String(record["id"]),
-		"palettes": {"default": {"hair": "@hair", "stubble": "@stubble"}}, "coverage": {},
-		"draw_order": int(record["draw_order"]), "edge_style": "soft", "mirror": true, "roles": ["hair", "stubble"],
-		"specials": [{"type": "facial_hair", "params": params}]}, "facial_hair")
-
-
 ## Every face in tests/lowpoly_expected.json: the head's polygons (cut and claimed by facial hair, some lifted, with
 ## their hems) and the face's (eyes, lids, brows, mouth), polygon by polygon, in lowpoly/dress.py's order.
 static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
@@ -482,12 +472,9 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		var beard := "bare-faced"
 		if not String(case_["hair"]).is_empty():
 			req.features.append({"item": String(case_["hair"]), "palette": "default"})
-		if case_["facial_hair"] != null:
-			var record: Dictionary = case_["facial_hair"]
-			if w.item(String(record["id"])) == null:
-				w.add_item(_facial_hair_item(record))
-			req.features.append({"item": String(record["id"]), "palette": "default"})
-			beard = "%s (%s)" % [", ".join(record["parts"]), record["length"]]
+		req.facial = case_["facial"]
+		if not req.facial.is_empty():
+			beard = FacialHairSettings.describe(req.facial)
 		var f := LowpolyAssembler.assemble(library, req)
 		var want: Array = case_["polygons"]
 		var mine := _polygons_of(f, ["head", LowpolyAssembler.FACE_PIECE])
@@ -552,10 +539,6 @@ static func _face_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 	t.check(dark > 0, "the rig marks the unlit polygons for its shader (%d corners)" % dark)
 	rig.free()
 	# a full beard grown out hides the mouth under its mustache; stubble does not
-	var full := _facial_hair_item({"id": "test beard", "parts": FacialHairSettings.PARTS, "length": "medium", "draw_order": 65})
-	var w := Wardrobe.from_json(wardrobe.to_json())
-	w.add_item(full)
-	req.wardrobe = w
 	req.mouth = "open"
 	var top := func(fig: LowpolyFigure) -> float:            # how high the mouth reaches
 		var z := -INF
@@ -565,37 +548,40 @@ static func _face_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 					z = maxf(z, fig.points[k].z)
 		return z
 	var open_top: float = top.call(LowpolyAssembler.assemble(library, req))
-	req.features = [{"item": "test beard", "palette": "default"}]
+	for area in FacialHairSettings.PARTS:
+		req.facial[area] = "medium"
 	var f := LowpolyAssembler.assemble(library, req)
 	var lifted := false
+	var owned := 0
 	for p in f.polygons:
-		lifted = lifted or (String(p["by"]) == "test beard" and p.get("hem", false))
-	t.check(lifted, "a medium beard is lifted off the head, with hems where it steps down to the skin")
+		if LowpolyFacialHair.is_owner(String(p["by"])):
+			owned += 1
+			lifted = lifted or p.get("hem", false)
+	t.check(owned > 0 and lifted and f.warnings.is_empty(),
+		"a medium beard is the character's own values (no item): lifted off the head, with hems where it steps down to the skin",
+		", ".join(f.warnings))
 	var hidden_top: float = top.call(f)
 	t.check(hidden_top < open_top - 0.1, "the mustache hides the top of an open mouth (it reaches %.2f, %.2f without it)"
 		% [hidden_top, open_top])
-	var warned := false
-	for warning in f.warnings:
-		warned = warned or warning.contains("facial hair")
-	t.check(not warned, "facial hair is built on the low-poly figure: no warning", ", ".join(f.warnings))
 
-	# Settings: what an item does not set is the default, as the editor shows it; an unknown old style draws nothing
-	# and says so; an item saved before the four parts gets both color roles.
-	var all_parts := LowpolyFacialHair.read({"length": "medium"})
-	t.check((all_parts[0] as Array).size() == 4 and String(all_parts[1]) == "medium",
-		"facial hair settings an item does not have are their defaults (every part on), as the editor shows them")
-	var bogus := LowpolyFacialHair.read({"style": "bogus"})
-	t.check((bogus[0] as Array).is_empty() and not (bogus[2] as Array).is_empty(), "an unknown old style draws nothing, and says so")
-	var old := GarmentItem.from_json("old_stubble", {"category": "facial_hair", "roles": ["stubble"],
-		"palettes": {"default": {"stubble": "@stubble"}}, "specials": [{"type": "facial_hair", "params": {"style": "stubble"}}]},
-		"facial_hair")
-	t.check(old.roles.has("hair") and old.roles.has("stubble") and String(old.palettes["default"].get("hair", "")) == "@hair"
-		and bool(old.special_params(0)["cheeks"]) and String(old.special_params(0)["length"]) == "stubble",
-		"an item saved with the old style gets its parts, its length and both color roles")
-	var kept := GarmentItem.from_json("odd", {"category": "facial_hair", "specials": [{"type": "facial_hair",
-		"params": {"style": "bogus"}}]}, "facial_hair")
-	t.check(String(kept.special_params(0).get("style", "")) == "bogus",
-		"an unknown old style is kept, so a save does not lose it")
+	# A length for each area: each group of one length is its own, and what is not a length is no facial hair.
+	req.facial = {"mustache": "long", "sideburns": "medium", "goatee": "short", "cheeks": "stubble"}
+	var groups := LowpolyFacialHair.whiskers(req)
+	var lengths: Array = []
+	for g in groups:
+		lengths.append(String(g["length"]))
+	var mixed := LowpolyAssembler.assemble(library, req)
+	var by := {}
+	for p in mixed.polygons:
+		if LowpolyFacialHair.is_owner(String(p["by"])):
+			by[String(p["by"])] = true
+	t.check(lengths == ["stubble", "short", "medium", "long"] and by.size() == 4 and mixed.warnings.is_empty(),
+		"each area of the face can have a length of its own: four areas at four lengths are four groups on the head, "
+		+ "the shortest first", "%s / %s" % [lengths, by.keys()])
+	req.facial = {"mustache": "none", "goatee": "bushy", "nose": "long"}
+	t.check(LowpolyFacialHair.whiskers(req).is_empty() and FacialHairSettings.clean(req.facial).is_empty(),
+		"an area set to none, a length that is no length and an area that is no area are no facial hair")
+	req.facial = {}
 
 	# An eye erased in the grid: that eye is left out, the figure stays its own size.
 	var erased := Wardrobe.from_json(wardrobe.to_json())

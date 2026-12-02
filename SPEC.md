@@ -52,11 +52,15 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   the open eye and never leaves it, and each eye has an eyebrow of its own above it.
 - **The face has a small mouth**, low on the flat part of the face, with room left for a mustache above it and a
   beard under and round it. Its shapes are a first pass (`lowpoly/renders/faces.png`).
-- **Facial hair is four parts and one length** (owner's design, replacing section 5.1's three styles): a mustache,
-  sideburns, a goatee and the cheeks between them, each on or off, and one length for all of them, done the way
-  clothes do bulk. Stubble is a tint flush with the face; short is opaque and still flush; longer lengths grow out
-  from the face. A named style is a set of parts: a full beard has all four, an Amish beard all but the mustache
-  (`lowpoly/renders/facial_hair.png`).
+- **Facial hair is the character's own: a length for each of four areas of the face** (owner, 2026-12: "beards are
+  supposed to be values of the face area which say what length the hair is there"). The areas are the mustache, the
+  sideburns, the goatee and the cheeks between them; each is none, stubble, short, medium or long, and they need not
+  be the same. Length is done the way clothes do bulk: stubble is a tint flush with the face; short is opaque and
+  still flush; medium and long grow out from the face. There is no facial hair item and nothing to make: the four
+  values are a saved character's (`CharacterDef.mustache` and so on), set on the Character tab. A full beard is all
+  four at one length, an Amish beard all but the mustache (`lowpoly/renders/facial_hair.png`). *(It was an item with
+  four parts, each on or off, and one length for all of them, made on a page of its own: "a beard maker which is
+  unnecessary when each character can just have those values".)*
 - **Held items are low-poly too** (owner, 2026-11): weapons, shields, tools, a potion being drunk. The world will be
   voxel blocks; the characters and what they hold are not. Items are made in the same editor, from simple shapes
   placed, turned and sized, as in a beginner's CAD tool (section 7.5).
@@ -65,7 +69,7 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
 cut so that their polygons follow the region map of section 3.4, with the shares and pivots that make them bend;
 ordinary garments from the wardrobe file go onto them and bend with them. The five heads of section 4 are rebuilt as rounded low-poly
 forms that keep what section 4 says every head shares (size, eye box, ears). The faces of section 5 are rebuilt on
-them: eye sets and their palettes, the ten lid states, lids, brows and the six skin tones. Section 7.4's special
+them: eye sets and their palettes, the lid states, lids, brows and the six skin tones. Section 7.4's special
 shapes are rebuilt (straps, skirt, cape, hood), so all seven starter outfits dress all eight bodies, and facial hair is
 rebuilt for the new face (four parts and one length). The voxel drawn shape has no low-poly form: the owner chose fixed
 shape types with a few settings each in its place (2026-11): long beard, ponytail, bun, horns, pauldrons (section
@@ -116,7 +120,7 @@ different from 7.4:
 - A cape hangs from the shoulder line and drapes over the back; it does not react to the arms.
 
 **Faces and facial hair as polygons** (`lowpoly/faces.py`, `lowpoly/facial_hair.py`). The options are section 5's,
-and are read from the game each time: the eye sets and their palettes in the wardrobe file, the ten lid
+and are read from the game each time: the eye sets and their palettes in the wardrobe file, the lid
 states with their five numbers for each eye, the lid color from the skin tone, the brow and stubble colors from the
 hair. What is different:
 
@@ -131,7 +135,7 @@ hair. What is different:
 - **The lash line** is the top edge of the open eye, drawn dark and thin from corner to corner, never outside the
   eye. It takes the eye set's "line" color. When the lids meet, it is the line of the closed eye.
 - **The eyebrow** is a shape of its own above the eye, in the brow color the hair gives. It is moved by the same
-  five numbers as the lids, so section 5's ten lid states still give ten faces without new data: it rises a little
+  five numbers as the lids, so each of section 5's lid states still gives a face of its own without new data: it rises a little
   for a wide open eye, comes down a little for a lowered lid, and takes about half of the lid's tilt.
 - **A small mouth**, which the voxel faces do not have, sits low on the flat part of the face (height 29.4): a
   short line, straight, with its corners turned up or turned down, or a small open oval, in the skin's color
@@ -346,7 +350,9 @@ colors and skin tones, draws the eye as an oval with a lash line and a brow of i
   color one shade darker (its garment dark tone); bald characters get the brow of dark-brown hair unless a brow color
   is set.
 - **Named lid states:** neutral (upper 1), wide open (0), unimpressed (upper 2), downcast (upper 3, looking down 1),
-  tired (upper 3, lower 1, looking down 1), suspicious (upper 2, lower 2), angry (upper 1, tilt +2), sad (upper 2,
+  tired (upper 3, lower 1, looking down 1), tipsy (upper 2, lower 2: both lids half closed and level; it was called
+  suspicious until the owner saw it, 2026-12: "look more 'stoned' to me"), suspicious (upper 2, lower 2, tilt +1: the
+  same narrowed eye with the upper lid slanted toward the nose), angry (upper 1, tilt +2), sad (upper 2,
   tilt −2, looking down 1), blink (closed), wink (one eye closed). They
   live in code; they are chosen on the editor's Preview tab only. Blinking is a lid state swap.
 - **Roles:** white, iris (= the character's eye color, section 6), line (paintable, optional), lid and brow (from the
@@ -359,8 +365,9 @@ colors and skin tones, draws the eye as an oval with a lash line and a brow of i
 
 ### 5.1 Facial hair (owner, 2026-11)
 
-*For the low-poly figures, section 0 replaces this: facial hair is four parts (mustache, sideburns, goatee, cheeks),
-each on or off, and one length (stubble, short, medium, long). Those are the generator's settings in the wardrobe file
+*Section 0 replaces this: facial hair is a character's own values, a length for each of four areas of the face, and
+no item. What follows is how it stood before.* For the low-poly figures it was first four parts (mustache,
+sideburns, goatee, cheeks), each on or off, and one length (stubble, short, medium, long). Those are the generator's settings in the wardrobe file
 now (`mustache`, `sideburns`, `goatee`, `cheeks`, `length`; a file saved with the old `style` is read as parts and a
 length; `FacialHairSettings`). The voxel generator described below was removed in phase 5.*
 
@@ -456,7 +463,8 @@ outfits, eye sets, **saved characters** (version 3), **held items** (version 4, 
 **layer** (version 5, section 7.2). Bodies, heads and
 faces are separate library files. The colors are not in the file: they are the game's fixed list (section 6), and
 the file names them (version 6). A character's own hair color and eye color are saved with it (version 7), and an
-eye set's colored ring is its "iris" role (version 8; before, "pupil").
+eye set's colored ring is its "iris" role (version 8; before, "pupil"). Facial hair is four values of a saved character
+(version 9); an older file's facial hair items are left out as it is read.
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
@@ -464,8 +472,8 @@ it was re-picked as by hand; any other becomes the nearest of the 64 (by distanc
 way ("colourways", "armour", "moustache") is read. Nothing changes on disk until the wardrobe is saved.
 
 A **saved character** (`core/character_def.gd`) is who someone is: body, head, skin, hair color and eye color (each a natural one, or one of the 64),
-eye set, brows, resting eyelids and mouth, hair style, facial hair and face accessory (each with its palette, for a
-part that has more than one), the clothes worn,
+eye set, brows, resting eyelids and mouth, hair style and face accessory (each with its palette, for a
+part that has more than one), facial hair (a length for each of four areas of the face: file version 9), the clothes worn,
 and what it holds in each hand.
 It names items, eye sets and colors by id; deleting an item takes it off every character, and anything else missing
 falls back (a palette to the item's first, an eye set to the first), so a character always builds. It makes the
@@ -622,13 +630,16 @@ Features (roughly in priority order):
   what is added later keeps to them:
   - **One bar above the view for the figure shown: Body, Head, Pose, Shading.** The same four on every tab, and what
     is chosen there is chosen for every tab. A tab adds what is its own (Clothes: "this item only" or "on the
-    character"; Face & Hair: the head or the whole figure; Character: an animation).
+    character"; Hair: the head or the whole figure; Character: an animation). **The bar is on every tab and is never
+    hidden**: where it is not used (the Items tab, with the item shown on its own) it is grayed out and says why.
     These are not repeated at the top of pages.
   - **Each tab's column is pages (sub-tabs), and a page starts with its job.** A list of things to choose from
     stays in sight above the part of the page that scrolls. A list inside the scrolling part shows all its rows
     and has no scroll bar of its own: a list that scrolls inside a page that scrolls holds the mouse wheel.
-  - **A page shows what its kind of thing has, and nothing that does not apply.** The Facial hair page is four
-    switches and a length: no body regions, no shapes to add, no colors (they follow the character).
+  - **A page shows what its kind of thing has, and nothing that does not apply.**
+  - **Nothing comes and goes.** A control that does not apply now is grayed out where it stands (the bar for an
+    item on its own; the Items tab's tools while the item is shown in a hand), not hidden: a thing that was there
+    a moment ago and is gone reads as a fault (owner, 2026-12).
   - **A note is one line.** What a setting does in detail is its tooltip. Nothing about the program's insides or
     about what is not built yet. No control that does nothing (the Edge style menu is gone from the editor; the
     setting stays in the file).
@@ -640,7 +651,7 @@ Features (roughly in priority order):
     column's (the number), and the square under the pointer is named in words below.
   - **One name for one thing**: Color role (it was "role"), Thickness (it was "bulk"; the file still says bulk),
     Palette (it was "colourway"), Character (the tab that was Preview).
-  - Pages: Face & Hair: Eyes, Hair, Facial hair, Face accessory. Clothes: Item, Regions, Shapes, Colors, under
+  - Pages: Hair: Style, Regions, Colors, under the list of styles. Clothes: Item, Regions, Shapes, Colors, under
     the list of items. Items: Item, Drawing, Grip, Colors. Character: Who, Face & hair, Clothes, Held.
 - **One current character, chosen in a selector that is always in sight** (owner, 2026-12: "a selector for current
   character that's always visible and always in the same place. Grayed out if in an area where it's not
@@ -649,13 +660,22 @@ Features (roughly in priority order):
   - The selector is in the top row, beside File and Edit, on every tab. It lists the wardrobe's characters by
     name. It is grayed out where no character is shown: on the Items tab while an item is on its own.
   - **Every view shows the current character**, and the part being made is shown on it: a clothing item on top of
-    what it wears (or alone on its bare body); a hair style, a beard, an eye set or a face accessory in place of
-    its own, on the page where that kind of thing is made; a held item in its hand. On Face & Hair, what it wears
-    that covers the head (a hood, a hat) is left off, so that hair can be seen, and the status line says so.
-  - **Face & Hair, Clothes and Items make parts and change nothing of a character.** A body or a head chosen in
-    the bar there is a try-on: the part is seen on another body, the character keeps its own, and there is nothing
-    to undo or save. The body being tried on carries between those tabs; picking a character, or going to the
-    Character tab, puts the character's own body and head back.
+    what it wears (or alone on its bare body); a hair style in place of its own; a held item in its hand. On the Hair
+    tab, what it wears that covers the head (a hood, a hat) is left off, so that hair can be seen, and the status
+    line says so.
+  - **Only three kinds of part are made in the editor: hair styles, clothes, held items** (owner, 2026-12). The
+    tab that was Face & Hair, with pages that made eye sets, facial hair and face accessories, is the Hair tab.
+    Facial hair is a character's own values (section 0). Eye sets and face accessories are a fixed handful that
+    comes with the wardrobe: chosen on the Character tab, not made.
+  - **Hair, Clothes and Items make parts and change nothing of a character.** A body or a head chosen in the bar
+    there is a try-on: the part is seen on another body, the character keeps its own, and there is nothing to undo
+    or save. **The body being tried on is remembered from tab to tab**, a visit to the Character tab included (it
+    used to be lost there: "it doesn't always maintain context of which body is selected"); the status line says
+    "tried on". It ends when another character is picked, or when the character is given another body. The
+    Character tab itself always shows the character on its own body and head.
+  - **A tab brought forward always shows what is current**: one that could not rebuild while hidden catches up as
+    soon as it shows. A view moved by hand goes with the figure when the body changes (looking at the head, it
+    stays on the head of a shorter body), so the figure is never left out of the picture.
   - **The Character tab is where a character is made and changed, and what is chosen there is the character's at
     once**: an edit like any other, undone with Ctrl+Z, written when the file is saved. There is no "Update" and
     no "changed since saved". New, Duplicate and Delete, and a name box, as for an item.
@@ -724,14 +744,15 @@ Features (roughly in priority order):
   thin to hit, or out of sight). Shown on the character, the item being edited is on it whether the character
   wears it or not.
 - **Special items:** choose a type, edit its parameters with live preview.
-- **Eyes:** an eye set is a name and its eye colors (white, iris, lash line), chosen on the Face & Hair tab.
+- **Eyes:** an eye set is a name and its eye colors (white, iris, lash line). It is not made in the editor: the
+  wardrobe comes with the standard one, and the Character tab offers a choice only when there is more than one.
   *The grid on which an eye was painted cell by cell was taken out (owner, 2026-12): the low-poly eye is an oval, and
   a pixel editor does not belong to that art.* An eye set still keeps the cells of the old drawing, which give the
   oval its size and its iris its place; every set made now has the standard ones. (Expressions were retired: lids
   make them.)
 - **One body and head on the stand for every tab** (owner, 2026-12): the body and head shown are the same on
   every tab (the Items tab shows them only with the item in a hand); the current character puts its own there.
-  Choosing a body always shows it: on the Face & Hair tab, whose view is on the head, the view goes to the whole
+  Choosing a body always shows it: on the Hair tab, whose view is on the head, the view goes to the whole
   figure.
 - **Body editing:** *built for the voxel bodies and removed with them in phase 5; the low-poly bodies are made in
   Python (`lowpoly/`).* The voxel design was: parts as layers, one owner per cell, mandatory mirror pairs, row-band guides, pivot

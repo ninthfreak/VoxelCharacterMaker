@@ -45,7 +45,7 @@ func refresh() -> void:
 	var is_clothes := selection.slot == GarmentItem.CLOTHES
 	if not is_clothes and not is_held:
 		_ids.append(NONE_ID)
-		_list.add_item({"hair": "(none - bald)", "facial_hair": "(none - clean-shaven)"}.get(selection.slot, "(none)"))
+		_list.add_item({"hair": "(none - bald)"}.get(selection.slot, "(none)"))
 	var ids: Array = w.item_ids_by_draw_order(selection.slot)
 	ids.sort_custom(func(a: String, b: String) -> bool:
 		var x := w.item(a)
@@ -96,13 +96,6 @@ func _on_new() -> void:
 		it = GarmentItem.create(id, label, "top")
 	elif selection.slot == GarmentItem.HELD:
 		it = GarmentItem.create_held(id, label)
-	elif selection.slot == "facial_hair":
-		# facial hair is its four parts and a length, in the character's own colors: a new one has them, as the
-		# starter ones do (all four parts, medium)
-		it = GarmentItem.create_feature(id, label, selection.slot)
-		it.roles = ["hair", "stubble"]
-		it.palettes = {"default": {"hair": GameColors.REF_HAIR, "stubble": GameColors.REF_STUBBLE}}
-		it.add_special("facial_hair")
 	else:
 		it = GarmentItem.create_feature(id, label, selection.slot)
 		it.roles = ["hair"]

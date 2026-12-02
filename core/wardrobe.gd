@@ -40,11 +40,14 @@ extends RefCounted
 ##      keeps them until they are changed.
 ##   8  the colored part of an eye is its "iris" in an eye set's cells and palettes (it was "pupil"; a black pupil is
 ##      drawn in the middle of it now, the same in every eye). An older file's "pupil" is read as the iris.
+##   9  facial hair is a saved character's own values (owner, 2026-12): "mustache", "sideburns", "goatee", "cheeks",
+##      each none, stubble, short, medium or long. There are no facial hair items: an older file's are left out as it
+##      is read, and its characters are clean-shaven until set (nothing is converted, at the owner's word).
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 8                  ## 8: an eye's iris (7: hair and eye color on the character; 6: fixed colors; ...)
+const VERSION := 9                  ## 9: facial hair on the character (8: an eye's iris; 7: hair and eye color; ...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed
@@ -313,21 +316,8 @@ func _add_starter_features() -> void:
 	tail.add_special("ponytail")
 	add_item(tail)
 
-	# Facial hair follows each head's own surface, and takes its colors from
-	# the character: "@stubble" is always darker than the skin, "@hair" is the
-	# hair worn. Four parts, each on or off, and one length (FacialHairSettings);
-	# the three starter items are the owner's three original styles, so named.
-	for style in [["stubble", "Stubble"], ["chinstrap", "Chinstrap"], ["full_beard", "Full beard"]]:
-		var fh := GarmentItem.create_feature(String(style[0]), String(style[1]), "facial_hair")
-		fh.roles = ["hair", "stubble"]
-		fh.palettes = {"default": {"hair": GameColors.REF_HAIR, "stubble": GameColors.REF_STUBBLE}}
-		var at_fh := fh.add_special("facial_hair")
-		var settings := FacialHairSettings.migrate({"style": String(style[0])})
-		for key in settings.keys():
-			fh.set_special_param(at_fh, String(key), settings[key])
-		add_item(fh)
-
-	# A face accessory, not a facial hair style: optional, hung under the chin, worn with facial hair or without.
+	# (Facial hair is no item: a character has a length for each of four areas of its face.)
+	# A face accessory: optional, hung under the chin, worn with facial hair or without.
 	var long_beard := GarmentItem.create_feature("long_beard", "Long beard", "face_accessory")
 	long_beard.roles = ["hair"]
 	long_beard.palettes = {"default": {"hair": GameColors.REF_HAIR}}
@@ -571,7 +561,8 @@ func _add_starter_characters() -> void:
 	farmer.skin_tone = "light"
 	farmer.hair_color = "brown"
 	farmer.hair_id = "short_crop"
-	farmer.facial_id = "full_beard"
+	for area in FacialHairSettings.PARTS:                # a full beard: every area, grown out half a step
+		farmer.set(area, "medium")
 	farmer.worn = outfit("overalls")
 	add_character(farmer)
 
@@ -666,6 +657,8 @@ static func from_json(data: Dictionary) -> Wardrobe:
 
 	var raw_features: Dictionary = data.get("features", {})
 	for slot_name in raw_features.keys():
+		if not GarmentItem.FEATURE_SLOTS.has(String(slot_name)):
+			continue                                     # facial hair items, from before version 9
 		var section: Dictionary = raw_features[slot_name]
 		for item_id2 in section.keys():
 			w.items[String(item_id2)] = GarmentItem.from_json(

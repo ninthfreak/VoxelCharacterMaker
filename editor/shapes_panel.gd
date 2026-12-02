@@ -3,18 +3,13 @@ class_name ShapesPanel
 extends EditorPanel
 
 ## An item's special shapes: the ones with a form of their own (a skirt, a cape, a hood, straps, a ponytail, a bun,
-## a long beard, horns, pauldrons, facial hair), each with a few settings (SpecialItem.param_spec).
+## a long beard, horns, pauldrons), each with a few settings (SpecialItem.param_spec).
 ##
 ## `kinds` are the shapes that can be added here: a page offers the ones that belong on it (the Clothes tab does not
-## offer a ponytail, nor the Hair page a skirt). A shape the item already has is shown and edited whatever its kind.
-##
-## `only`: the page is about one shape and nothing else (facial hair: four parts and a length). Its settings are
-## shown straight away, with no list and nothing to add or remove.
+## offer a ponytail, nor the Hair tab a skirt). A shape the item already has is shown and edited whatever its kind.
 
 ## The shapes that can be added on this page.
 var kinds: Array[String] = ["skirt", "cape", "hood", "straps", "horns", "pauldrons"]
-## The one shape this page is about ("" for a list of them).
-var only := ""
 
 var _none: Label = null
 var _box: VBoxContainer = null
@@ -32,34 +27,33 @@ func _build() -> void:
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 6)
 	add_child(_box)
-	if only.is_empty():
-		var add_row := HFlowContainer.new()
-		add_row.add_theme_constant_override("h_separation", 8)
-		_box.add_child(add_row)
-		var add_label := Label.new()
-		add_label.text = "Add a shape"
-		add_row.add_child(add_label)
-		_add_type = OptionButton.new()
-		var labels: Array = []
-		for type in kinds:
-			labels.append(SpecialItem.display_name(type))
-		fill_options(_add_type, kinds, kinds[0] if not kinds.is_empty() else "", labels)
-		add_row.add_child(_add_type)
-		var add := Button.new()
-		add.text = "Add"
-		add.pressed.connect(_on_add_special)
-		add_row.add_child(add)
-		_specials = make_list(_box)
-		_specials.item_selected.connect(func(index: int) -> void:
-			if is_guarded():
-				return
-			_special_index = index
-			_refresh_special_detail())
-		_remove = Button.new()
-		_remove.text = "Remove this shape"
-		_remove.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		_remove.pressed.connect(_on_remove_special)
-		_box.add_child(_remove)
+	var add_row := HFlowContainer.new()
+	add_row.add_theme_constant_override("h_separation", 8)
+	_box.add_child(add_row)
+	var add_label := Label.new()
+	add_label.text = "Add a shape"
+	add_row.add_child(add_label)
+	_add_type = OptionButton.new()
+	var labels: Array = []
+	for type in kinds:
+		labels.append(SpecialItem.display_name(type))
+	fill_options(_add_type, kinds, kinds[0] if not kinds.is_empty() else "", labels)
+	add_row.add_child(_add_type)
+	var add := Button.new()
+	add.text = "Add"
+	add.pressed.connect(_on_add_special)
+	add_row.add_child(add)
+	_specials = make_list(_box)
+	_specials.item_selected.connect(func(index: int) -> void:
+		if is_guarded():
+			return
+		_special_index = index
+		_refresh_special_detail())
+	_remove = Button.new()
+	_remove.text = "Remove this shape"
+	_remove.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_remove.pressed.connect(_on_remove_special)
+	_box.add_child(_remove)
 
 	_special_detail = VBoxContainer.new()
 	_special_detail.add_theme_constant_override("separation", 6)
@@ -78,24 +72,21 @@ func refresh() -> void:
 	if it == null:
 		end_guard()
 		return
-	if not only.is_empty():
-		_special_index = it.special_types().find(only)
-	else:
-		_specials.clear()
-		for i in it.specials.size():
-			var type := it.special_type(i)
-			var text := SpecialItem.display_name(type)
-			if type == "shape":
-				text += " at %s" % String(it.special_params(i).get("anchor", "?"))
-			_specials.add_item(text)
-		if _special_index >= it.specials.size():
-			_special_index = it.specials.size() - 1
-		if _special_index < 0 and not it.specials.is_empty():
-			_special_index = 0
-		if _special_index >= 0:
-			_specials.select(_special_index)
-		_specials.visible = it.specials.size() > 1              # one shape: its settings are right below
-		_remove.visible = not it.specials.is_empty()
+	_specials.clear()
+	for i in it.specials.size():
+		var type := it.special_type(i)
+		var text := SpecialItem.display_name(type)
+		if type == "shape":
+			text += " at %s" % String(it.special_params(i).get("anchor", "?"))
+		_specials.add_item(text)
+	if _special_index >= it.specials.size():
+		_special_index = it.specials.size() - 1
+	if _special_index < 0 and not it.specials.is_empty():
+		_special_index = 0
+	if _special_index >= 0:
+		_specials.select(_special_index)
+	_specials.visible = it.specials.size() > 1              # one shape: its settings are right below
+	_remove.visible = not it.specials.is_empty()
 	end_guard()
 	_refresh_special_detail()
 
@@ -112,8 +103,7 @@ func _refresh_special_detail() -> void:
 
 	var type := it.special_type(_special_index)
 	var params := SpecialItem.with_defaults(type, it.special_params(_special_index))
-	_anchor_note.text = "%s: %s" % [SpecialItem.display_name(type), SpecialItem.anchor_description(type, params)] \
-		if only.is_empty() else ""
+	_anchor_note.text = "%s: %s" % [SpecialItem.display_name(type), SpecialItem.anchor_description(type, params)]
 	_anchor_note.visible = not _anchor_note.text.is_empty()
 	var index := _special_index
 	for entry in SpecialItem.param_spec(type):

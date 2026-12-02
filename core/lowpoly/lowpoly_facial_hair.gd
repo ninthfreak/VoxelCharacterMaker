@@ -2,8 +2,8 @@
 class_name LowpolyFacialHair
 extends RefCounted
 
-## Facial hair on the low-poly head (owner, 2026-11): four parts, each on or off, and one length for all of them
-## (FacialHairSettings.param_spec). The same as lowpoly/facial_hair.py, which this is checked against corner by
+## Facial hair on the low-poly head: four areas of the face, each with a length of its own or none (the character's
+## values: FacialHairSettings). The same as lowpoly/facial_hair.py, which this is checked against corner by
 ## corner (tests/test_lowpoly.gd); read that file for where each part's edge runs and why.
 ##
 ##   mustache  above the mouth
@@ -27,6 +27,8 @@ extends RefCounted
 
 ## how far each length stands out, in steps of bulk
 const STEPS := {"stubble": 0.0, "short": 0.0, "medium": 0.5, "long": 1.0}
+## where it stands among what is drawn on the head: under hair (70) and a face accessory (67), over clothes
+const DRAW_ORDER := 65
 
 const EAR_TOP := 34.4               ## on a bald head a sideburn stops at the top of the ear
 ## the top of the cheeks: beside the mouth, then at the next two corners round the head (then the foot of the
@@ -39,22 +41,37 @@ const GOATEE_HALF := [2.0, 1.5]     ## half the goatee's width: at the top of th
 const MUSTACHE := [[0.0, 29.66, 30.42], [1.0, 29.62, 30.28], [2.1, 29.50, 29.86]]
 
 
-## An item's facial hair settings: [parts (Array[String]), length, notes]. Settings it does not have are their
-## defaults (SpecialItem.param_spec), as the editor shows them; one saved with the old "style" is read as parts and a
-## length, and a style that is not known gives no facial hair, and a note.
-static func read(params: Dictionary) -> Array:
-	var p := FacialHairSettings.migrate(params)
-	if p.has("style"):
-		return [[] as Array[String], "stubble", ["unknown facial hair style '%s'" % String(p["style"])]]
-	p = SpecialItem.with_defaults("facial_hair", p)
-	var parts: Array[String] = []
-	for part in FacialHairSettings.PARTS:
-		if bool(p[part]):
-			parts.append(part)
-	var length := String(p["length"])
-	if not STEPS.has(length):
-		return [[] as Array[String], "stubble", ["unknown facial hair length '%s'" % length]]
-	return [parts, length, []]
+## What a character's facial hair asks of the head (CharacterRequest.facial: {area: length}): one entry for each
+## length worn, shortest first, with the areas that have it: [{parts, length, claim}], and the claim is [bulk, draw
+## order, color, who]. The areas of one length are cut and claimed together, as lowpoly/facial_hair.py does it for a
+## set of parts; "who" names them as that file names them, so the two can be compared polygon by polygon.
+static func whiskers(req: CharacterRequest) -> Array:
+	var out: Array = []
+	var worn := FacialHairSettings.clean(req.facial)
+	for length in FacialHairSettings.LENGTHS:
+		var parts: Array[String] = []
+		for part in FacialHairSettings.PARTS:
+			if String(worn.get(part, "")) == length:
+				parts.append(part)
+		if parts.is_empty():
+			continue
+		var hair := CharacterRequest.hair_tones(req)
+		var color: Color = hair[1]
+		if length == "stubble":
+			color = GameColors.skin_like_tones(GameColors.stubble_color(req.skin_tone, hair[1]))[1]
+		out.append({"parts": parts, "length": length,
+			"claim": [float(STEPS[length]), DRAW_ORDER, color, owner(parts, length)]})
+	return out
+
+
+## What claims the polygons of these areas at this length: the name lowpoly/facial_hair.py gives the same.
+static func owner(parts: Array, length: String) -> String:
+	return "facial hair: %s, %s" % [", ".join(parts), length]
+
+
+## Whether a polygon's owner ("by") is facial hair.
+static func is_owner(by: String) -> bool:
+	return by.begins_with("facial hair: ")
 
 
 ## The head's polygons with facial hair marked on them: a new list in which the polygons it covers carry the claim,

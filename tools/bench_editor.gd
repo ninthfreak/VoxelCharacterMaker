@@ -174,10 +174,10 @@ func _run() -> void:
 		which[0] = 1 - which[0]
 		pv._choose("lids", ["neutral", "angry"][which[0]]))
 
-	ed.show_tab("Face & Hair")
-	var fh := ed.face_hair
-	_time("Face & Hair: refresh() alone", func() -> void: fh.refresh())
+	ed.show_tab("Hair")
+	var fh := ed.hair_tab
+	_time("Hair: refresh() alone", func() -> void: fh.refresh())
 	_time("tab switch to Character after a change (it catches up)", func() -> void: ed.show_tab("Character"),
 		func() -> void:
-			ed.show_tab("Face & Hair")
+			ed.show_tab("Hair")
 			ed.preview.mark_stale())

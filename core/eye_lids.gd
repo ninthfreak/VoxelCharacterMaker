@@ -53,7 +53,12 @@ const STATES := {
 	"unimpressed": [[2, 0, 0, 0, 0], [2, 0, 0, 0, 0]],
 	"downcast": [[3, 0, 0, -1, 0], [3, 0, 0, -1, 0]],
 	"tired": [[3, 1, 0, -1, 0], [3, 1, 0, -1, 0]],
-	"suspicious": [[2, 2, 0, 0, 0], [2, 2, 0, 0, 0]],
+	# both lids half closed and level: drunk, stoned, half asleep. (This was "suspicious" until the owner saw it:
+	# "look more 'stoned' to me. I'd actually like that to be an option as they are".)
+	"tipsy": [[2, 2, 0, 0, 0], [2, 2, 0, 0, 0]],
+	# the same narrowed eye with the upper lid slanted down toward the nose (the owner's: "a bit more slant to the
+	# upper eyelids"): half of angry's slant, so that it is wary and not yet cross
+	"suspicious": [[2, 2, 0, 0, 1], [2, 2, 0, 0, 1]],
 	"angry": [[1, 0, 0, 0, 2], [1, 0, 0, 0, 2]],
 	"sad": [[2, 0, 0, -1, -2], [2, 0, 0, -1, -2]],
 	"blink": [[4, 2, 0, 0, 0], [4, 2, 0, 0, 0]],
@@ -61,7 +66,7 @@ const STATES := {
 }
 
 const ORDER: Array[String] = [
-	"neutral", "wide_open", "unimpressed", "downcast", "tired", "suspicious", "angry", "sad",
+	"neutral", "wide_open", "unimpressed", "downcast", "tired", "tipsy", "suspicious", "angry", "sad",
 	"blink", "wink",
 ]
 

@@ -56,7 +56,10 @@ func _init() -> void:
 			"hair": _hair(), "hair_order": GameColors.HAIR_COLOR_NAMES, "default_hair": GameColors.DEFAULT_HAIR,
 			"eye_colors": _eye_colors(), "eye_order": GameColors.EYE_COLOR_NAMES, "default_eye": GameColors.DEFAULT_EYE,
 			"references": {"hair": GameColors.REF_HAIR, "stubble": GameColors.REF_STUBBLE, "eye": GameColors.REF_EYE},
-			"mouths": {"order": Mouths.names(), "default": Mouths.DEFAULT, "states": Mouths.STATES}})
+			"mouths": {"order": Mouths.names(), "default": Mouths.DEFAULT, "states": Mouths.STATES},
+			"facial_hair": {"areas": FacialHairSettings.PARTS, "lengths": FacialHairSettings.LENGTHS,
+				"steps": LowpolyFacialHair.STEPS, "draw_order": LowpolyFacialHair.DRAW_ORDER,
+				"owner": LowpolyFacialHair.owner(["mustache", "goatee"], "long")}})
 	quit()
 
 

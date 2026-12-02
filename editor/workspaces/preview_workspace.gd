@@ -5,6 +5,8 @@ extends Workspace
 ## The Character tab (it was called Preview): where a character is made and changed. The other tabs make parts;
 ## here they are put together into someone -- a body, a head, a skin tone, eyes, eyelids, hair, facial hair,
 ## clothes, held items -- who is kept in the wardrobe file (CharacterDef) for the game to build by name.
+## Everything that is a character's own choice is chosen here and nowhere else: its facial hair is four values (a
+## length for each area of the face), not an item made on another tab.
 ##
 ## The character shown is the editor's current one (CharacterEditor.character_id: the selector in the top row).
 ## **Everything chosen here changes that character at once**, as an edit that Ctrl+Z undoes, the way an item is
@@ -15,7 +17,7 @@ extends Workspace
 ## Four pages:
 ##
 ##   Who            its name; New, Duplicate, Delete; what it is made of
-##   Face & hair    skin, eyelids, mouth, brows, eyes, hair, facial hair, face accessory
+##   Face & hair    skin, eyelids, mouth, brows, eyes, hair, facial hair (four areas, a length each), face accessory
 ##   Clothes        an outfit, and each item on or off, by layer; saving what is worn as an outfit
 ##   Held           what is in each hand
 ##
@@ -53,12 +55,19 @@ var hair_id: String:
 var hair_palette: String:
 	get: return _of("hair_palette", "")
 	set(value): _put("hair_palette", value)
-var facial_id: String:
-	get: return _of("facial_id", "")
-	set(value): _put("facial_id", value)
-var facial_palette: String:
-	get: return _of("facial_palette", "")
-	set(value): _put("facial_palette", value)
+## Facial hair: the length of the hair on each of four areas of the face (FacialHairSettings.CHOICES).
+var mustache: String:
+	get: return _of("mustache", FacialHairSettings.NONE)
+	set(value): _put("mustache", value)
+var sideburns: String:
+	get: return _of("sideburns", FacialHairSettings.NONE)
+	set(value): _put("sideburns", value)
+var goatee: String:
+	get: return _of("goatee", FacialHairSettings.NONE)
+	set(value): _put("goatee", value)
+var cheeks: String:
+	get: return _of("cheeks", FacialHairSettings.NONE)
+	set(value): _put("cheeks", value)
 var accessory_id: String:
 	get: return _of("accessory_id", "")
 	set(value): _put("accessory_id", value)
@@ -107,8 +116,8 @@ var _eye_pick: OptionButton = null
 var _eye_palette_pick: OptionButton = null
 var _hair_pick: OptionButton = null
 var _hair_palette_pick: OptionButton = null
-var _facial_pick: OptionButton = null
-var _facial_palette_pick: OptionButton = null
+var _beard_picks := {}              ## area -> OptionButton: the length of the hair there
+var _beard_all: OptionButton = null ## every area at once
 var _accessory_pick: OptionButton = null
 var _accessory_palette_pick: OptionButton = null
 var _right_pick: OptionButton = null
@@ -125,7 +134,7 @@ var _guard := 0
 const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone", "hair_color": "hair color",
 	"eye_color": "eye color", "eye_set_id": "eyes",
 	"eye_palette": "eye colors", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "hair_id": "hair",
-	"hair_palette": "hair colors", "facial_id": "facial hair", "facial_palette": "facial hair colors",
+	"hair_palette": "hair colors", "mustache": "mustache", "sideburns": "sideburns", "goatee": "goatee", "cheeks": "cheeks",
 	"accessory_id": "face accessory", "accessory_palette": "face accessory colors", "right_hand_id": "right hand",
 	"right_hand_palette": "right hand colors", "left_hand_id": "left hand", "left_hand_palette": "left hand colors"}
 
@@ -199,14 +208,25 @@ func _build() -> void:
 		_choose("hair_id", value))
 	_hair_palette_pick = picker(face, "Palette", [], [], func(value: String) -> void:
 		_choose("hair_palette", value))
-	_facial_pick = picker(face, "Facial hair", [], [], func(value: String) -> void:
-		_choose("facial_id", value))
-	_facial_palette_pick = picker(face, "Palette", [], [], func(value: String) -> void:
-		_choose("facial_palette", value))
 	_accessory_pick = picker(face, "Face accessory", [], [], func(value: String) -> void:
 		_choose("accessory_id", value))
 	_accessory_palette_pick = picker(face, "Palette", [], [], func(value: String) -> void:
 		_choose("accessory_palette", value))
+
+	# Facial hair: for each area of the face, how long the hair is there. The character's own values.
+	heading(face, "Facial hair")
+	var lengths: Array = []
+	for length in FacialHairSettings.CHOICES:
+		lengths.append(FacialHairSettings.length_label(length))
+	for area in FacialHairSettings.PARTS:
+		var pick := picker(face, FacialHairSettings.part_label(area), FacialHairSettings.CHOICES, lengths,
+			func(value: String) -> void: _choose(area, value))
+		pick.tooltip_text = BEARD_TIPS[area]
+		_beard_picks[area] = pick
+	_beard_all = picker(face, "All four", [MIXED] + FacialHairSettings.CHOICES, ["(each its own)"] + lengths,
+		func(value: String) -> void: _choose_all_facial(value))
+	_beard_all.tooltip_text = "Every area at once: a full beard, or clean-shaven."
+	note(face, "Its color is the hair color. Stubble is a tint on the skin.")
 
 	var dress := page("Clothes")
 	_outfit_pick = picker(dress, "Outfit", [], [], func(value: String) -> void:
@@ -288,13 +308,35 @@ func _play(clip: String) -> void:
 		editor.show_status_line(self, lowpoly_status_text(view.lowpoly_rig.figure), "")
 
 
+const MIXED := "#mixed"
+const BEARD_TIPS := {"mustache": "Above the mouth.", "sideburns": "In front of each ear, up to the hair.",
+	"goatee": "The chin: from under the mouth, down the front of the jaw.",
+	"cheeks": "The rest of a beard: between the sideburns and the goatee."}
+
+
+## Every area of the face at one length, as one undo step.
+func _choose_all_facial(length: String) -> void:
+	var c := who()
+	if _guard > 0 or c == null or length == MIXED:
+		refresh()
+		return
+	var changed := false
+	for area in FacialHairSettings.PARTS:
+		changed = changed or String(c.get(area)) != length
+		c.set(area, length)
+	if changed:
+		editor.commit("Set facial hair of %s" % c.name, self)
+	refresh()
+	rebuild()
+
+
 ## Choices that change what a menu offers (an eye set's colors, a hair's or a beard's palettes; a skin or a brow
 ## that is one of the game's colors, which is then an entry of its own): after these
 ## the menus are filled again; after any other, only the summary changes.
-const REFILLS: Array[String] = ["eye_set_id", "hair_id", "facial_id", "accessory_id", "right_hand_id", "left_hand_id",
-	"skin_tone", "hair_color", "eye_color", "brow_hair"]
+const REFILLS: Array[String] = ["eye_set_id", "hair_id", "accessory_id", "right_hand_id", "left_hand_id",
+	"skin_tone", "hair_color", "eye_color", "brow_hair", "mustache", "sideburns", "goatee", "cheeks"]
 ## An item chosen, and the palette that goes back to the item's first with it.
-const PALETTE_OF := {"eye_set_id": "eye_palette", "hair_id": "hair_palette", "facial_id": "facial_palette",
+const PALETTE_OF := {"eye_set_id": "eye_palette", "hair_id": "hair_palette",
 	"accessory_id": "accessory_palette", "right_hand_id": "right_hand_palette", "left_hand_id": "left_hand_palette"}
 
 
@@ -399,19 +441,26 @@ func refresh() -> void:
 		eye_ids = [""]
 		eye_labels = ["basic (no eye set saved)"]
 	refill(_eye_pick, eye_ids, eye_labels, shown.eye_set_id)
+	(_eye_pick.get_parent() as Control).visible = eye_ids.size() > 1       # with one there is nothing to choose
 	_fill_palettes(_eye_palette_pick, w.eye_set(shown.eye_set_id), shown.eye_palette)
 
 	_fill_slot(_hair_pick, "hair", shown.hair_id, "(none - bald)")
 	_fill_palettes(_hair_palette_pick, w.item(shown.hair_id), shown.hair_palette)
-	_fill_slot(_facial_pick, "facial_hair", shown.facial_id, "(none - clean-shaven)")
-	_fill_palettes(_facial_palette_pick, w.item(shown.facial_id), shown.facial_palette)
+	var one_length := String(shown.get(FacialHairSettings.PARTS[0]))
+	for area in FacialHairSettings.PARTS:
+		select_value(_beard_picks[area], String(shown.get(area)))
+		(_beard_picks[area] as OptionButton).disabled = c == null
+		if String(shown.get(area)) != one_length:
+			one_length = MIXED
+	select_value(_beard_all, one_length)
+	_beard_all.disabled = c == null
 	_fill_slot(_accessory_pick, "face_accessory", shown.accessory_id, "(none)")
 	_fill_palettes(_accessory_palette_pick, w.item(shown.accessory_id), shown.accessory_palette)
 	_fill_slot(_right_pick, GarmentItem.HELD, shown.right_hand_id, "(nothing)")
 	_fill_palettes(_right_palette_pick, w.item(shown.right_hand_id), shown.right_hand_palette)
 	_fill_slot(_left_pick, GarmentItem.HELD, shown.left_hand_id, "(nothing)")
 	_fill_palettes(_left_palette_pick, w.item(shown.left_hand_id), shown.left_hand_palette)
-	for menu in [_skin_pick, _hair_color_pick, _eye_color_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _hair_pick, _facial_pick, _accessory_pick,
+	for menu in [_skin_pick, _hair_color_pick, _eye_color_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _hair_pick, _accessory_pick,
 			_right_pick, _left_pick, _outfit_pick]:
 		(menu as OptionButton).disabled = c == null      # no character: nothing to choose for
 
@@ -618,11 +667,9 @@ func _refresh_summary() -> void:
 		if eyes != null else "basic"])
 	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))
 	var hair := w.item(shown.hair_id) if not shown.hair_id.is_empty() else null
-	var facial := w.item(shown.facial_id) if not shown.facial_id.is_empty() else null
 	lines.append("Hair: %s, %s" % [c.hair_color, _in_palette(hair.name, hair.palettes.size(), shown.hair_palette)
 		if hair != null else "none (bald)"])
-	lines.append("Facial hair: %s" % (_in_palette(facial.name, facial.palettes.size(), shown.facial_palette)
-		if facial != null else "none"))
+	lines.append("Facial hair: %s" % FacialHairSettings.describe(c.facial()))
 	var accessory := w.item(shown.accessory_id) if not shown.accessory_id.is_empty() else null
 	if accessory != null:
 		lines.append("Face accessory: %s" % _in_palette(accessory.name, accessory.palettes.size(), shown.accessory_palette))

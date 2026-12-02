@@ -34,8 +34,12 @@ var mouth: String = Mouths.DEFAULT
 ## The features, one per slot: an item id ("" = none) and its palette ("" = the item's first).
 var hair_id: String = ""
 var hair_palette: String = ""
-var facial_id: String = ""
-var facial_palette: String = ""
+## Facial hair: how long the hair is on each of four areas of the face (FacialHairSettings.CHOICES: none, stubble,
+## short, medium, long). The character's own values, in its hair color: there is no facial hair item.
+var mustache: String = FacialHairSettings.NONE
+var sideburns: String = FacialHairSettings.NONE
+var goatee: String = FacialHairSettings.NONE
+var cheeks: String = FacialHairSettings.NONE
 var accessory_id: String = ""
 var accessory_palette: String = ""
 ## Clothing worn: Array of {"item": id, "palette": name}, in the order put on.
@@ -48,7 +52,7 @@ var left_hand_palette: String = ""
 
 ## The fields kept in the file, in this order: the fields above but id, which is the file's key.
 const FIELDS: Array[String] = ["name", "body_id", "head_shape", "skin_tone", "hair_color", "eye_color", "eye_set_id", "eye_palette",
-	"brow_hair", "lids", "mouth", "hair_id", "hair_palette", "facial_id", "facial_palette", "accessory_id",
+	"brow_hair", "lids", "mouth", "hair_id", "hair_palette", "mustache", "sideburns", "goatee", "cheeks", "accessory_id",
 	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette"]
 
 ## The hands, as [id field, palette field, side] (RegionMap's sides: "R" the figure's right).
@@ -80,7 +84,8 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 		request.brow_color = GameColors.brow_from_hair(GameColors.hair_color(brow_hair))
 	request.worn = live_worn(wardrobe)
 	var features: Array = []
-	for pair in [[hair_id, hair_palette], [facial_id, facial_palette], [accessory_id, accessory_palette]]:
+	request.facial = facial()
+	for pair in [[hair_id, hair_palette], [accessory_id, accessory_palette]]:
 		var it := wardrobe.item(String(pair[0])) if not String(pair[0]).is_empty() else null
 		if it != null and it.is_feature():
 			var wanted := String(pair[1])
@@ -97,6 +102,11 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	return request
 
 
+## Its facial hair as the figure is asked for it: {area: length}, the areas that have none left out.
+func facial() -> Dictionary:
+	return FacialHairSettings.clean({"mustache": mustache, "sideburns": sideburns, "goatee": goatee, "cheeks": cheeks})
+
+
 ## The eye set it is drawn with: its own, or the wardrobe's first if the wardrobe lacks it (null with none at all).
 func _eyes(wardrobe: Wardrobe) -> EyeSet:
 	var eyes := wardrobe.eye_set(eye_set_id)
@@ -111,7 +121,9 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 	r.eye_set_id = request.eye_set_id
 	r.eye_palette = request.eye_palette
 	r.worn = request.worn
-	for slot in [["hair_id", "hair_palette"], ["facial_id", "facial_palette"], ["accessory_id", "accessory_palette"]]:
+	for part in FacialHairSettings.PARTS:
+		r.set(part, String(request.facial.get(part, FacialHairSettings.NONE)))
+	for slot in [["hair_id", "hair_palette"], ["accessory_id", "accessory_palette"]]:
 		var found := false
 		for f in request.features:
 			if String((f as Dictionary)["item"]) == String(r.get(slot[0])):
@@ -160,7 +172,7 @@ func live_worn(wardrobe: Wardrobe) -> Array:
 
 ## Whether it wears, has or holds this item: as clothing, as a feature or in a hand.
 func uses_item(item_id: String) -> bool:
-	if item_id in [hair_id, facial_id, accessory_id, right_hand_id, left_hand_id]:
+	if item_id in [hair_id, accessory_id, right_hand_id, left_hand_id]:
 		return true
 	for entry in worn:
 		if String((entry as Dictionary).get("item", "")) == item_id:
@@ -176,9 +188,6 @@ func drop_item(item_id: String) -> void:
 	if hair_id == item_id:
 		hair_id = ""
 		hair_palette = ""
-	if facial_id == item_id:
-		facial_id = ""
-		facial_palette = ""
 	if accessory_id == item_id:
 		accessory_id = ""
 		accessory_palette = ""
@@ -191,7 +200,7 @@ func drop_item(item_id: String) -> void:
 
 
 ## The slots that hold one item and its palette, as [id field, palette field].
-const SLOTS := [["hair_id", "hair_palette"], ["facial_id", "facial_palette"], ["accessory_id", "accessory_palette"],
+const SLOTS := [["hair_id", "hair_palette"], ["accessory_id", "accessory_palette"],
 	["right_hand_id", "right_hand_palette"], ["left_hand_id", "left_hand_palette"]]
 
 

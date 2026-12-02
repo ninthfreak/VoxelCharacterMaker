@@ -226,10 +226,10 @@ static func _old_colors(t: TestReport) -> void:
 		"a name the file's list did not have is left as it was (it showed magenta, and still does)")
 	t.check(coat.layer == "armor", "the layer it spelled armour is armor")
 	t.check(w.item("mop").color_name_for("default", "hair") == "cool gray 3", "hair_grey, as it was spelled, is cool gray 3")
-	var beard := w.item("beard")
-	t.check(beard.special_params(0).get("mustache") == false and not beard.special_params(0).has("moustache")
-		and beard.color_name_for("default", "hair") == GameColors.REF_HAIR,
-		"facial hair's moustache setting is its mustache setting, and a color that follows the hair still does")
+	t.check(w.item("beard") == null and w.character("sam") != null and w.character("sam").facial().is_empty()
+		and not w.to_json()["features"].has("facial_hair") and not w.to_json()["characters"]["sam"].has("facial_id"),
+		"its facial hair item is left out (facial hair is a character's own values now), and the character that "
+		+ "wore it is clean-shaven until set")
 	t.check(w.eye_set("standard").palettes == {"default": {"white": "white", "iris": "warm gray 1", "line": "purple 1"}},
 		"the old stock eye colors are the nearest of the 64, and what the file called the pupil is the iris (with a "
 		+ "color of its own, as the file had)",

@@ -5,7 +5,7 @@ the bodies and heads, and the Python that makes, dresses, poses and checks them.
 five phases (owner's go-ahead, 2026-11; `docs/NOTES.md` 4t to 4y), all done: the game reads the bodies, heads and
 region table from `assets/lowpoly/`, dresses them in clothing and hair made of regions, straps, skirts and capes,
 grows facial hair on them and draws their faces (`core/lowpoly/`), and draws them bending, with their hanging cloth
-following cloth bones (`runtime/lowpoly_rig.gd`). The editor's four tabs (Face & Hair, Clothes, Items, Preview)
+following cloth bones (`runtime/lowpoly_rig.gd`). The editor's four tabs (Hair, Clothes, Items, Character)
 show them, and a click on the figure picks a region; the Items tab makes held items (`held.py`). The voxel system was removed in phase 5.
 
 Godot ignores this folder (`.gdignore`), so nothing here is imported into the project.
@@ -32,11 +32,11 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
   eyebrow of its own above it.
 - **The face has a small mouth**, low on the flat part of the face, so that there is room for a mustache above it
   and a beard under and round it. Its shapes are a first pass (`renders/faces.png`).
-- **Facial hair is four parts and one length** (owner's design): mustache, sideburns, goatee and cheeks, each on
-  or off, and one length for all of them, done the way clothes do bulk: stubble is a tint flush with the face (like
-  skin-tight clothing), short is opaque and still flush, and longer lengths grow out from the face
-  (`renders/facial_hair.png`). A named style is just a set of parts: a full beard has all four, an Amish beard all
-  but the mustache.
+- **Facial hair is a length for each of four areas of the face** (owner's design, 2026-12): mustache, sideburns,
+  goatee and cheeks, each none, stubble, short, medium or long. They are the character's own values; there is no
+  facial hair item. Length is done the way clothes do bulk: stubble is a tint flush with the face (like skin-tight
+  clothing), short is opaque and still flush, and longer lengths grow out from the face
+  (`renders/facial_hair.png`). A full beard is all four at one length, an Amish beard all but the mustache.
 
 ## Where it stands
 
@@ -49,12 +49,12 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Ordinary garments from the wardrobe file (regions, roles, bulk, mirror, layering) | built in Python, on all eight bodies; they bend with the body |
 | Clothing layers (underclothes, clothes, outerwear, armor, over everything) | built in Python (`dress.py`, rule 6) and in the game, checked polygon for polygon; the highest layer shows, at the thickness of the thickest thing worn there |
 | Special shapes: straps, skirt, cape | built, with every setting the voxel ones have; all seven starter outfits dress all eight bodies, in every test pose (`renders/special_shapes.png`, `renders/special_shapes_moving.png`, `renders/bodies_builds.png`) |
-| Facial hair: four parts, each on or off, and one length (stubble, short, medium, long) | built, on every head; colors follow the hair and the skin as in the game (`renders/facial_hair.png`). The parts and the length are the game's own settings now (wardrobe file and editor); its three facial hair items were converted to them |
+| Facial hair: four areas of the face, each none, stubble, short, medium or long | built, on every head; colors follow the hair and the skin as in the game (`renders/facial_hair.png`). The parts and the length are the game's own settings now (wardrobe file and editor); its three facial hair items were converted to them |
 | Special shapes: hood, drawn (anchored) shapes | not started. The cloak is worn without its hood; the long beard and the ponytail's tail are drawn shapes |
 | Hair | not rebuilt. The wardrobe's short crop goes on by the ordinary region rules, which is enough to show brows and beards following it |
 | Edge style (soft / hard) | not carried over. The boots ask for "hard" and are built soft |
 | Heads | all five (round, boxy, oval, strong, heart) as rounded forms: 114 polygons each, same layout; any head goes on any body (`renders/heads.png`) |
-| Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's ten lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
+| Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's eleven lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
 | Colors | the game's fixed 64 (Resurrect 64, by Kerrie Lake), read from the game by name; skin, hair color and eye color belong to the character: each a natural one (six skin tones, twelve hair colors, six eye colors, with values of their own) or any of the 64, with the lid, brow, stubble and mouth colors worked out by the game for each (`renders/colors.png`: every color with its name, the natural colors, the starter outfits) |
 | The mouth | a first pass: a short line, straight or curved, or a small open oval (four: neutral, smile, frown, open). New here; the voxel faces have none. The game's table of them is `core/mouths.gd`, next to the lid states; which mouth goes with which lid state is open |
 | Held items: parts placed, turned and sized; held at the palm, riding the forearm | built in Python (`held.py`) and in the game (`core/held_item_shape.gd`), checked corner for corner; the editor's Items tab makes them |
@@ -129,8 +129,8 @@ What is shown is the voxel faces' own, and comes from the game each time (`game.
 - **Eye color** is the character's own (a natural one, or one of the 64): the eye set's iris takes it. The pupil in
   the middle of the iris is black in every eye.
 - **A lid state** is five numbers for each eye: how far the upper lid has come down, how far the lower lid has come
-  up, where the eye looks (across and up or down), and the tilt of the upper lid. The ten named states (neutral,
-  wide open, unimpressed, downcast, tired, suspicious, angry, sad, blink, wink) are the game's.
+  up, where the eye looks (across and up or down), and the tilt of the upper lid. The eleven named states (neutral,
+  wide open, unimpressed, downcast, tired, tipsy, suspicious, angry, sad, blink, wink) are the game's.
 - **Lid color** comes from the skin and **brow color** from the character's hair color (bald or not). Both are the
   game's own numbers.
 
@@ -149,7 +149,7 @@ How it is drawn is the low-poly figure's own (`faces.py`):
   a little thicker toward the outer corner, and never outside the eye. Its color is the eye set's "line" color.
   When the lids meet it is the line of the closed eye.
 - **The eyebrow** is a shape of its own above the eye: thicker toward the nose, with a low arch. It takes the hair's
-  brow color. It moves with the same five numbers as the lids, so the ten lid states still give ten faces: it
+  brow color. It moves with the same five numbers as the lids, so each lid state still gives a face of its own: it
   rises a little for a wide open eye, comes down a little once the lid is half way down, and takes about half of
   the lid's tilt, hanging from its higher end. Where a tilted brow lies over the eyelid, it is cut out of it.
 - **The mouth** sits low on the flat part of the face (`MOUTH_Z`, height 29.4): a short line, straight (neutral),
@@ -163,7 +163,9 @@ The lid, the eyebrow and the mouth are lit like the skin. The polygons of a face
 whole face lies at one small height off the head. A pair of eyes with their brows is 10 to 50 polygons (52 to 132
 triangles); a mouth is 2 to 6.
 
-**Facial hair** (`facial_hair.py`) is four parts, each on or off, and one length for all of them (owner's design):
+**Facial hair** (`facial_hair.py`) is four areas of the face, each with a length of its own or none (owner's design).
+The areas that have the same length are cut and claimed together, shortest length first (`Wardrobe.beard` in
+`dress.py`, `LowpolyFacialHair.whiskers` in the game):
 
 - **mustache**: above the mouth;
 - **sideburns**: in front of each ear, from about the bottom of the ear up to the hair (on a bald head, up to the
@@ -190,12 +192,11 @@ are joined back together where their colors match, and the ordinary garment rule
 facial hair follows each head's shape. A mustache that is more than stubble hangs over the mouth, so the mouth is cut
 where the mustache is. Hair color comes from the worn hair; on a bald head it is dark brown.
 
-The game's facial hair settings are these four toggles and the length (`core/specials/facial_hair_settings.gd`).
-Its three facial hair items, once a `style` (stubble, chinstrap, full beard), are now parts and a length, and a
-wardrobe file saved with `style` is read the same way (`GAME_STYLES` here, `FacialHairSettings.FROM_STYLE` there):
-stubble is every part at stubble; chinstrap is the Amish parts at medium, since a narrow strap is not a part; full
-beard is every part at medium. `Wardrobe.facial_hair` in `dress.py` makes an item for any other set of parts, for the
-pictures and checks.
+In the game these are four values of a saved character (`mustache`, `sideburns`, `goatee`, `cheeks`; the names and
+lengths are in `core/specials/facial_hair_settings.gd`), and there is no facial hair item or shape. Here,
+`Wardrobe.beard({area: length})` in `dress.py` turns a character's values into features made on the spot, one for
+each length worn, so that `dress()` treats them as it treats everything else; each is named as the game names the
+same group, so the two are compared polygon by polygon.
 
 ## How clothing moves
 
@@ -232,7 +233,7 @@ rule grown up: four sides and a knee each, and smooth.
 | `specials.py` | the special shapes: straps, skirt, cape, with the voxel generators' settings; the hood and the shapes of their own are in the next two files |
 | `hood.py` | the hood, raised or lowered |
 | `drawn.py` | the shapes of their own (long beard, ponytail, bun, horns, pauldrons): a loft of oval sections from each type's settings |
-| `facial_hair.py` | facial hair: four parts and a length, cut into the head's own polygons |
+| `facial_hair.py` | facial hair: four areas of the face and a length for each, cut into the head's own polygons |
 | `hang.py` | hanging cloth: how a skirt or a cape is laid over the figure in a pose |
 | `held.py` | held items (weapons, shields, tools, potions): their parts (box, wedge, cylinder, cone, sphere, a drawn outline with thickness, a drawn side view spun round) and how a hand holds them |
 | `heads.py` | the five heads; writes `heads/*.json` and `*.obj` |

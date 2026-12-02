@@ -56,11 +56,22 @@ class Wardrobe:
         return [(e["item"], e["palette"]) for e in self.outfits[name]]
 
     def facial_hair(self, parts, length):
-        """A facial hair feature with these parts on and this length (facial_hair.py), added to the wardrobe if it is
-        not there. The game's wardrobe file does not have these settings yet. Returns the feature's id."""
+        """Facial hair on these areas of the face at this length (facial_hair.py), as a feature to dress with: its id.
+        In the game facial hair is no item: a character has a length for each area (see beard). Here the areas of one
+        length are a feature made on the spot, so that dress() treats it as it treats everything else."""
         item_id, item = facial_hair.item(parts, length)
         self.features.setdefault(item_id, ("facial_hair", item))
         return item_id
+
+    def beard(self, values):
+        """A character's facial hair, as the game holds it: {area: length} for the areas that have any (mustache,
+        sideburns, goatee, cheeks; stubble, short, medium, long). Returns the features to dress with: the areas of each
+        length together, shortest length first, as the game cuts and claims them (LowpolyFacialHair.whiskers)."""
+        out = []
+        for length in facial_hair.LENGTHS:
+            parts = tuple(p for p in facial_hair.PARTS if values.get(p) == length)
+            if parts: out.append((self.facial_hair(parts, length), "default"))
+        return out
 
 
 def resolve(item):

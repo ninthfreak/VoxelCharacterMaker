@@ -11,7 +11,7 @@ extends SceneTree
 ##       --script res://tools/screenshot_editor.gd -- --out docs/renders --tab Preview
 ##
 ##   --open PATH       open this wardrobe file first
-##   --tab NAME        the tab to bring forward (Face & Hair, Clothes, Items, Character)
+##   --tab NAME        the tab to bring forward (Hair, Clothes, Items, Character)
 ##   --section NAME    a page within it (Eyes, Hair, Facial hair; Item, Regions, Shapes, Colors...)
 ##   --name NAME       the file name, without .png
 ##   --select ID       select a wardrobe item (in its own section)
@@ -107,8 +107,6 @@ func _process(_delta: float) -> bool:
 				var target: Object = null
 				if slot == "hair":
 					target = ws.get("hair")
-				elif slot == "facial_hair":
-					target = ws.get("facial_hair")
 				elif slot == "held":
 					target = ws.get("held")
 				else:

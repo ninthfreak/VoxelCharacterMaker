@@ -8,7 +8,7 @@
   python3 lowpoly/sheets.py joints    the comparison behind the joints decision: rigid pieces, or one bending skin
   python3 lowpoly/sheets.py heads     the five heads as rounded forms, with the face treated two ways
   python3 lowpoly/sheets.py faces     the face: eyes with lashes and lids, eyebrows, the mouth, skin tones, colors
-  python3 lowpoly/sheets.py beards    facial hair: four parts, each on or off, and one length
+  python3 lowpoly/sheets.py beards    facial hair: four areas of the face, a length for each
   python3 lowpoly/sheets.py shapes    the special shapes built so far (skirt, cape, straps), standing, with their settings
   python3 lowpoly/sheets.py moving    the same clothes in the game's test poses
   python3 lowpoly/sheets.py colors    the game's 64 colors by name, the six skin tones, the starter outfits in them
@@ -529,7 +529,7 @@ def sheet_faces():
              "the mouth moved down a little. The thick bar on the eyelid is gone.", band(tl, ["from the front", "turned", "small"]))]
     pair = [fc.eyes(tables, w, lids=s) for s in order]
     most = max(sum(len(q["pts"]) - 2 for q in e) for e in pair)
-    rows += [("2. The ten lid states", "the game's own ten, unchanged. The eyebrow goes up for a wide open eye, down for a lowered lid, and tilts with the lid, though less. "
+    rows += [("2. The lid states", "the game's own, unchanged. The eyebrow goes up for a wide open eye, down for a lowered lid, and tilts with the lid, though less. "
               f"A pair of eyes with brows is up to {most} triangles.",
               band([tile(0, 8, eyes=dict(lids=s)) for s in order[:5]], [label(s) for s in order[:5]])),
              ("", "", band([tile(0, 8, eyes=dict(lids=s)) for s in order[5:]], [label(s) for s in order[5:]]))]
@@ -574,15 +574,16 @@ def sheet_faces():
 
 
 def sheet_beards():
-    """Facial hair on the low-poly heads: four parts, each on or off, and one length."""
+    """Facial hair on the low-poly heads: four areas of the face, each with a length of its own, or none."""
     w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
     mid = dict(scale=18.0, width=22.0, z_range=(23.5, 43.5))
     bodies = {}; notes = set()
 
-    def tile(yaw, pitch, parts=(), length="short", hair="brown", head="strong", sex="male", frame=mid, clothes=(), **who):
-        """hair: the hair color, by name, with the short crop worn; None for a bald head (whose beard is the default hair color)."""
+    def tile(yaw, pitch, parts=(), length="short", hair="brown", head="strong", sex="male", frame=mid, clothes=(), facial=None, **who):
+        """hair: the hair color, by name, with the short crop worn; None for a bald head (whose beard is the default hair color).
+        facial: {area: length}, a length for each area, in place of parts and one length."""
         if (sex, head) not in bodies: bodies[(sex, head)] = lb.build(sex, head=head)
-        features = ([("short_crop", "default")] if hair else []) + ([(w.facial_hair(parts, length), "default")] if parts else [])
+        features = ([("short_crop", "default")] if hair else []) + w.beard(facial if facial is not None else fh.values(parts, length))
         prep, look = figure(bodies[(sex, head)], w, list(clothes), features=features, hair=hair, **{"skin": "light", **who})
         notes.update(look.notes)
         return mr.render(prep, yaw, pitch, **frame)
@@ -602,9 +603,13 @@ def sheet_beards():
     plan = [(fh.PRESETS["goatee and mustache"], ln, f"goatee and mustache: {ln}") for ln in lengths] + [(fh.PRESETS["Amish"], "long", "Amish, long"), (("sideburns",), "long", "sideburns, long")]
     rows.append(("4. The length on other styles", "a mustache or sideburns on their own, grown out a whole step, stand off the face as much as a full beard does",
                  band([tile(40, 10, parts, ln) for parts, ln, _ in plan], [p[2] for p in plan], gap_after=(3,))))
-    rows.append(("5. The game's three facial hair items, read as parts and a length", "stubble: every part, stubble. Chinstrap: the Amish parts, medium (a chinstrap's narrow strap is not a part). "
-                 "Full beard: every part, medium.", band([tile(0, 8, *fh.GAME_STYLES[g]) for g in fh.GAME_STYLES] + [tile(40, 10, *fh.GAME_STYLES[g]) for g in fh.GAME_STYLES],
-                                                           [g.replace("_", " ") for g in fh.GAME_STYLES] + ["turned"] * 3, gap_after=(2,))))
+    plan = [({"mustache": "long", "goatee": "short"}, "mustache long, goatee short"),
+            ({"sideburns": "medium", "cheeks": "stubble", "goatee": "long"}, "sideburns medium, cheeks stubble, goatee long"),
+            ({"mustache": "medium", "sideburns": "stubble", "goatee": "stubble", "cheeks": "stubble"}, "stubble, with a medium mustache")]
+    rows.append(("5. A length for each area", "in the game a character has a length for each of the four areas, or none there: "
+                 "they need not be the same. Where two lengths meet, the longer has its own edge.",
+                 band([tile(0, 8, facial=f) for f, _ in plan] + [tile(40, 10, facial=f) for f, _ in plan],
+                      [name for _, name in plan] + ["turned"] * 3, gap_after=(2,))))
     plan = [("round", "pale"), ("boxy", "light"), ("oval", "tan"), ("strong", "medium"), ("heart", "brown"), ("round", "deep")]
     rows.append(("6. On every head, in every skin tone", "a black full beard, long. It is cut into each head's own polygons, so it follows each shape.",
                  band([tile(0, 8, fh.PARTS, "long", hair="black", head=h, skin=tone) for h, tone in plan], [f"{h} head, {tone} skin" for h, tone in plan])))

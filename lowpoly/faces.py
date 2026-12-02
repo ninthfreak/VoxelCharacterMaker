@@ -19,7 +19,7 @@ HOW it is drawn is the low-poly figure's own (owner, 2026-11):
   the lashes  a thin line along the top edge of the open eye, from corner to corner, never outside the eye. (The
               voxel face has one thick bar there that is lashes and eyebrow at once, and overhangs the eye.)
   the brow    a bar of its own above the eye. It rises for a wide open eye, comes down for a lowered lid, and takes
-              part of the lid's tilt, so the ten lid states still give ten faces.
+              part of the lid's tilt, so each lid state still gives a face of its own.
   its place   the eye box goes on the head slightly smaller than the voxel one (EYE_SIZE), its middle at the middle
               of the flat part of the face. That leaves room above for the brow and below for
   the mouth   a short line, curved up or down, or a small open oval, low on the flat part of the face, with room

@@ -81,7 +81,7 @@ def cases(tables):
 DRESSED = [("female_average", "round", outfit, [("short_crop", "default")], "black")
            for outfit in ("dress", "everyday", "overalls", "robe", "toga", "traveling")] + \
           [("male_short", "strong", "everyday", [("short_crop", "default")], "auburn"), ("male_short", "strong", "dress", []),
-           ("male_heavy", "boxy", "overalls", [("full_beard", "default")], "red"),      # bald: the beard is his hair color all the same
+           ("male_heavy", "boxy", "overalls", [], "red", fh.values(fh.PARTS, "medium")),   # bald: the beard is his hair color all the same
            ("female_heavy", "oval", [("test_skirt_two", "default"), ("test_straps_wide", "default")], []),
            ("male_slim", "heart", [("test_wrap_two", "default"), ("test_cape_wide", "default")], [("short_crop", "default")], "black"),
            ("female_short", "round", [("test_front_two", "default"), ("test_cape_narrow", "default")], []),
@@ -96,7 +96,7 @@ DRESSED = [("female_average", "round", outfit, [("short_crop", "default")], "bla
            ("male_short", "heart", [("shirt", "default"), ("test_hood_down", "default")], [("short_crop", "default")], "auburn"),
            ("female_slim", "oval", [("shirt", "default"), ("test_bun_top", "default"), ("test_horns", "default")], []),
            ("male_average", "round", [("shirt", "default"), ("test_pauldrons", "default")],
-            [("short_crop", "default"), ("full_beard", "default"), ("long_beard", "default")], "gray"),
+            [("short_crop", "default"), ("long_beard", "default")], "gray", fh.values(fh.PARTS, "medium")),
            ("female_short", "boxy", [("bodice", "default"), ("test_beard_long", "default"), ("test_ponytail_high", "default")],
             [("short_crop", "default")], "black"),
            ("male_slim", "heart", [("shirt", "default"), ("test_bun_nape", "default")], [("ponytail", "default")], "teal 3"),
@@ -224,9 +224,10 @@ def dressed(tables, wardrobe):
     for case in DRESSED:
         body_id, head_name, outfit, features = case[:4]
         hair = case[4] if len(case) > 4 else tables["default_hair"]      # the character's hair color
+        facial = case[5] if len(case) > 5 else {}                        # its facial hair: {area: length}
         worn = wardrobe.outfit(outfit) if isinstance(outfit, str) else outfit
         body = figure_from_files(body_id, head_name)
-        look = ld.dress(body, wardrobe, worn, features=features, hair=hair)
+        look = ld.dress(body, wardrobe, worn, features=features + wardrobe.beard(facial), hair=hair)
         polys = [{"points": [[round(float(x), 3) for x in v] for v in q["pts"]], "color": rgb(q["rgb"]), "by": q["by"] or ""}
                  for q in look.polys]
         cloths = {}
@@ -239,33 +240,33 @@ def dressed(tables, wardrobe):
                                   "role": role, "by": cloth.name} for cloth, made in laid for pts, role in made]
         out.append({"body": body_id, "head": head_name, "outfit": outfit if isinstance(outfit, str) else "",
                     "worn": [[i, pal] for i, pal in worn], "items": {i: extra[i] for i, _ in worn if i in extra},
-                    "hair_color": hair, "features": [[i, pal] for i, pal in features],
+                    "hair_color": hair, "features": [[i, pal] for i, pal in features], "facial": facial,
                     "notes": look.notes, "polygons": polys, "cloths": cloths,
                     "custom_poses": {"twist": TWIST} if cloths else {}})
     return out
 
 
-# (body, head, skin, eye color, lid state, mouth, hair style, hair color, facial hair parts, facial hair length)
-# Skin, eye color and hair color are the character's own: each a natural one, or any of the game's 64.
-FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "short_crop", "black", None, None),
-         ("male_average", "strong", "tan", "brown", "angry", "smile", "short_crop", "auburn", fh.PARTS, "medium"),
-         ("male_short", "boxy", "brown", "amber", "wink", "open", None, "gray", fh.PRESETS["Amish"], "long"),          # bald, gray beard and brows
-         ("male_heavy", "oval", "pale", "blue", "sad", "frown", "short_crop", "brown", fh.PRESETS["goatee and mustache"], "short"),
-         ("female_slim", "heart", "deep", "hazel", "blink", "neutral", None, "black", fh.PARTS, "stubble"),
-         ("male_slim", "round", "medium", "green", "wide_open", "smile", "short_crop", "blond", ("sideburns",), "medium"),
+# (body, head, skin, eye color, lid state, mouth, hair style, hair color, facial hair: {area: length})
+# Skin, eye color, hair color and facial hair are the character's own: the colors each a natural one, or any of the
+# game's 64; the facial hair a length for each area of the face that has any.
+FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "short_crop", "black", {}),
+         ("male_average", "strong", "tan", "brown", "angry", "smile", "short_crop", "auburn", fh.values(fh.PARTS, "medium")),
+         ("male_short", "boxy", "brown", "amber", "wink", "open", None, "gray", fh.values(fh.PRESETS["Amish"], "long")),   # bald, gray beard and brows
+         ("male_heavy", "oval", "pale", "blue", "sad", "frown", "short_crop", "brown", fh.values(fh.PRESETS["goatee and mustache"], "short")),
+         ("female_slim", "heart", "deep", "hazel", "blink", "neutral", None, "black", fh.values(fh.PARTS, "stubble")),
+         ("male_slim", "round", "medium", "green", "wide_open", "smile", "short_crop", "blond", fh.values(("sideburns",), "medium")),
          # none of the three a natural one: each one of the game's colors by name, with stubble worked out on it
-         ("female_average", "oval", "green 3", "flame 4", "neutral", "neutral", "short_crop", "purple 4", fh.PARTS, "stubble")]
+         ("female_average", "oval", "green 3", "flame 4", "neutral", "neutral", "short_crop", "purple 4", fh.values(fh.PARTS, "stubble")),
+         # every area at a length of its own, and one with none: lengths side by side, each with its own edges
+         ("male_average", "round", "tan", "brown", "neutral", "open", "short_crop", "black",
+          {"mustache": "long", "sideburns": "medium", "goatee": "short", "cheeks": "stubble"}),
+         ("male_heavy", "boxy", "light", "blue", "neutral", "smile", None, "red", {"goatee": "long", "cheeks": "medium", "sideburns": "long"})]
 
 
 def faces(tables, wardrobe):
     out = []
-    for body_id, head_name, skin, eye_color, lids, mouth, hair_style, hair_color, parts, length in FACES:
-        features = [(hair_style, "default")] if hair_style else []
-        beard = None
-        if parts is not None:
-            beard_id = wardrobe.facial_hair(parts, length)
-            features.append((beard_id, "default"))
-            beard = {"id": beard_id, "parts": list(parts), "length": length, "draw_order": wardrobe.features[beard_id][1]["draw_order"]}
+    for body_id, head_name, skin, eye_color, lids, mouth, hair_style, hair_color, facial in FACES:
+        features = ([(hair_style, "default")] if hair_style else []) + wardrobe.beard(facial)
         look = ld.dress(figure_from_files(body_id, head_name), wardrobe, [], skin=skin, features=features, hair=hair_color,
                         eyes=dict(eye_set="standard", palette="default", color=eye_color, lids=lids), mouth=mouth,
                         special_shapes=("facial_hair",))
@@ -273,7 +274,7 @@ def faces(tables, wardrobe):
                   "by": q["by"] or "", "unlit": bool(q.get("unlit", False)), "piece": q["piece"]}
                  for q in look.polys if q["piece"] in ("head", "face")]
         out.append({"body": body_id, "head": head_name, "skin": skin, "eye_set": "standard", "eye_palette": "default", "eye_color": eye_color,
-                    "lids": lids, "mouth": mouth, "hair": hair_style or "", "hair_color": hair_color, "facial_hair": beard, "polygons": polys})
+                    "lids": lids, "mouth": mouth, "hair": hair_style or "", "hair_color": hair_color, "facial": facial, "polygons": polys})
     return out
 
 

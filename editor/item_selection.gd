@@ -4,11 +4,11 @@ extends RefCounted
 
 ## Which item a group of panels is working on, and in which palette.
 ##
-## The Clothes tab has one of these for clothing; the Face & Hair tab has one
-## for hair and one for facial hair. Panels take a selection instead of asking
-## the editor for "the" selected item, so the same garment and color panels
-## can edit a hat in one tab and a beard in another without their selections
-## getting mixed up.
+## The Clothes tab has one of these for clothing, the Hair tab one for hair
+## styles, the Items tab one for held items. Panels take a selection instead of
+## asking the editor for "the" selected item, so the same panels can edit a hat
+## in one tab and a hair style in another without their selections getting
+## mixed up.
 
 signal changed
 

@@ -26,12 +26,12 @@ against the Python corner by corner.
 | Region map (part family + band + side + front/back, 32 a side) | done |
 | Garments made of regions: roles, bulk, hems, mirror | done |
 | Clothing layers: underclothes, clothes, outerwear, armor, over everything; the highest shows | done |
-| Faces: eye sets, colors, ten lid states, lids, brows, a mouth, six skin tones | done |
-| Facial hair: four parts and one length | done |
+| Faces: eye sets, colors, eleven lid states, lids, brows, a mouth, six skin tones | done |
+| Facial hair: a length for each of four areas of the face, on the character | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
 | One-file wardrobe (v5: saved characters, held items, layers) with exact round-trip | done; older files and the old facial hair styles still open |
 | Held items: built from simple parts, held in a hand, kept by saved characters | done (`core/held_item_shape.gd`) |
-| Editor: four tabs (Face & Hair, Clothes, Items, Character), flat or smooth shading | done |
+| Editor: four tabs (Hair, Clothes, Items, Character), flat or smooth shading | done |
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
 | Hood (raised or lowered) | done |
 | Shapes of their own: long beard, ponytail, bun, horns, pauldrons (replacing the voxel drawn shape) | done |
@@ -61,12 +61,12 @@ Shading**. What is chosen there is the same on every tab. On the tabs that
 make parts, another body is a try-on: the character keeps its own. Drag turns
 the view, right-drag moves it, the wheel zooms.
 
-- **Face & Hair** -- pages for Eyes, Hair, Facial hair and Face accessory.
-  Every character has exactly one of each of the first three ("none" counts
-  as a choice). Each page shows only what its kind of thing has: a beard is
-  four parts, each on or off, and a length; a hair style is a shape (a
-  ponytail, a bun) and where it covers the head. Its color is the
-  character's own hair color, chosen on the Character tab.
+- **Hair** -- hair styles are made here: the list of styles stays in sight,
+  and under it are pages for a style's name and shape (a ponytail, a bun),
+  where it covers the head (painted on the figure), and its palettes. Its
+  color is the character's own hair color, chosen on the Character tab.
+  Nothing else of the face is made in the editor: a beard is four values of
+  the character, and eye sets and face accessories are a fixed handful.
 - **Clothes** -- the list of items stays in sight; under it are pages:
   - *Item*: name, category, palette, and its **Layer** (Underclothes,
     Clothes, Outerwear, Armor or Over everything). Where two worn things
@@ -100,7 +100,8 @@ the view, right-drag moves it, the wheel zooms.
   What is chosen here is the character's at once, and Ctrl+Z undoes it.
   Pages: *Who* (its name; New, Duplicate, Delete; the game builds a character
   by its name), *Face & hair* (skin tone, eyelids, mouth, brows, eyes, hair,
-  facial hair, face accessory), *Clothes* (an outfit, each item on or off by
+  face accessory, and facial hair: Mustache, Sideburns, Goatee and Cheeks,
+  each None, Stubble, Short, Medium or Long), *Clothes* (an outfit, each item on or off by
   layer and in which of its palettes, and keeping what is worn as an outfit)
   and *Held* (what is in each hand). **Skin tone, Hair color and Eye color**
   are chosen here, for the character: each menu has the natural colors and
@@ -156,7 +157,7 @@ code and the tests run headless, so to look at a tab:
 xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tools/screenshot_editor.gd -- --out docs/renders --tab Character --preview outfit=dress --preview pose=sitting
 ```
 
-Other options: `--tab "Face & Hair" --section Eyes`, `--tab Clothes --select
+Other options: `--tab Hair --section Regions`, `--tab Clothes --select
 skirt`, `--view back`, `--set body_id=female_short`, `--scroll PX`,
 `--name FILE`. Drop `xvfb-run -a` on a machine with a display.
 

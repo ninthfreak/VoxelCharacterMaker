@@ -354,15 +354,16 @@ else:
     expect(game_mouths.get("order") == list(fc.MOUTHS) and game_mouths.get("states") == {k: plain(v) for k, v in fc.MOUTHS.items()}
            and game_mouths.get("default") in fc.MOUTHS,
            f"the game's mouth table (core/mouths.gd) is the one drawn here: {', '.join(fc.MOUTHS)}")
-    # ---- facial hair: four parts, each on or off, and one length (facial_hair.py)
+    # ---- facial hair: four areas of the face, each with a length of its own or none (facial_hair.py)
     print("== facial hair ==")
     import itertools, facial_hair as fh
-    theirs = {e["name"]: e for e in tables["specials"]["facial_hair"]}
-    starters = {i: fh.read(w.features[i][1]["specials"][0]["params"])[:2] for i in fh.GAME_STYLES if i in w.features}
-    expect(set(theirs) == set(fh.PARTS) | {"length"} and theirs["length"]["options"] == list(fh.LENGTHS)
-           and starters == {k: (tuple(v[0]), v[1]) for k, v in fh.GAME_STYLES.items()},
-           f"the game's facial hair settings are the four parts and a length ({', '.join(fh.LENGTHS)}); its {len(starters)} starter items "
-           f"are the three original styles as parts and a length")
+    theirs = tables["facial_hair"]
+    expect(theirs["areas"] == list(fh.PARTS) and theirs["lengths"] == list(fh.LENGTHS)
+           and {k: float(v) for k, v in theirs["steps"].items()} == fh.LENGTHS and theirs["draw_order"] == fh.item(fh.PARTS, "long")[1]["draw_order"]
+           and "facial_hair" not in tables["specials"] and all(slot != "facial_hair" for slot, _ in w.features.values())
+           and theirs["owner"] == fh.item(("mustache", "goatee"), "long")[0],
+           f"the game's facial hair is a character's own: the four areas ({', '.join(fh.PARTS)}), each none or one of {', '.join(fh.LENGTHS)}, "
+           "standing out as far here as there; it is no item and no shape, and a group of areas is named the same")
     heads_on = {n: lb.build("male", head=n) for n in hd.NAMES}
     area3 = lambda p: 0.5 * float(np.linalg.norm(sum(np.cross(p[i], p[(i + 1) % len(p)]) for i in range(len(p)))))
     combos = [c for k in range(1, len(fh.PARTS) + 1) for c in itertools.combinations(fh.PARTS, k)]
