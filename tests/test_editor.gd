@@ -289,6 +289,8 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 	t.check_equal(with_skirt, 8, "the skirt, its waistband and its hanging cloth, on all eight bodies")
 	t.check(_owners(cl).keys() == ["skirt"], "'this item only' shows just the item", ", ".join(_owners(cl).keys()))
 	ed.select_character("farmer")
+	t.check(_owners(cl).keys() == ["skirt"],
+		"on a character with hair and a beard too: its bare body has neither", ", ".join(_owners(cl).keys()))
 	var worn_before := ed.wardrobe.character("farmer").worn.duplicate(true)
 	var steps_cl: int = ed.history._entries.size()
 	cl.show_mode = ClothesWorkspace.SHOW_ON

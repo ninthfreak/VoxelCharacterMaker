@@ -39,12 +39,15 @@ SEAM = 0.3                      # the side seam (the widest point of a ring) is 
 HEADS = {
     # round from every side
     "round": dict(w=[4.2, 6.7, 7.7, 8.0, 7.8, 6.5, 4.4], f=[3.8, 5.8, 7.0, 7.0, 7.0, 6.3, 4.5], b=[3.9, 5.9, 6.8, 7.0, 6.4, 5.3, 3.6], back=2.0),
-    # a rounded square: flatter on top, straight sides, a square jaw
-    "boxy": dict(w=[5.8, 7.4, 7.9, 8.0, 8.0, 7.6, 6.4], f=[5.0, 6.5, 7.0, 7.0, 7.0, 6.7, 5.6], b=[5.0, 6.5, 6.9, 7.0, 6.8, 6.3, 5.2], back=3.0),
+    # a rounded square: flatter on top, straight sides, a square jaw. Under the jaw it draws in toward the neck
+    # (owner, 2026-12: its bottom was nearly as wide as the jaw, a flat base "like it's a popcap toy or it came off
+    # of a 3d printer's bed"; the jaw line itself keeps nearly all its width, so the head is still the square one)
+    "boxy": dict(w=[5.8, 7.4, 7.9, 8.0, 8.0, 7.2, 4.0], f=[5.0, 6.5, 7.0, 7.0, 7.0, 6.5, 4.0], b=[5.0, 6.5, 6.9, 7.0, 6.8, 6.0, 3.6], back=3.0),
     # narrower, and tapering toward both the crown and the chin: an egg
     "oval": dict(w=[3.3, 5.3, 6.6, 7.0, 6.8, 5.2, 3.0], f=[3.9, 5.9, 7.0, 7.0, 7.0, 6.2, 4.2], b=[4.0, 6.0, 6.8, 7.0, 6.3, 5.2, 3.4], back=2.0),
-    # a rounded crown over a jaw that keeps its width to the bottom
-    "strong": dict(w=[4.4, 6.8, 7.7, 8.0, 8.0, 7.8, 6.8], f=[3.9, 5.9, 7.0, 7.0, 7.0, 6.9, 6.0], b=[4.0, 6.0, 6.8, 7.0, 6.6, 6.0, 4.8], back=2.4),
+    # a rounded crown over a jaw that keeps its width down to the jaw line, and draws in under it toward the neck
+    # (it kept its width to the very bottom: the same flat base as the boxy head's)
+    "strong": dict(w=[4.4, 6.8, 7.7, 8.0, 8.0, 7.6, 4.4], f=[3.9, 5.9, 7.0, 7.0, 7.0, 6.7, 4.4], b=[4.0, 6.0, 6.8, 7.0, 6.6, 5.8, 3.4], back=2.4),
     # wide at the brow, narrowing from the cheeks to a pointed chin
     "heart": dict(w=[4.4, 6.8, 7.8, 8.0, 7.5, 5.1, 2.6], f=[3.8, 5.8, 7.0, 7.0, 7.0, 6.2, 4.0], b=[3.9, 5.9, 6.8, 7.0, 6.0, 4.8, 3.2], back=2.0),
 }

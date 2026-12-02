@@ -2371,6 +2371,79 @@ character deleted and undone). The sheets that had not been rebuilt were rebuilt
 warning, the skin menu, the removal that is only committed, the eye palette, and the measured notes, which was
 seen to fail on a long description first); `lowpoly/check.py` all passed.
 
+## 4zz. The owner tries the editor: tabs that lose the body, an Items bar that vanishes, a beard maker nobody asked for
+
+**What the owner said** (2026-12, after using it), in short:
+
+1. "When I switch tabs, it doesn't always maintain context of which body is selected."
+2. "When I change to a tab where the body is different than the previous tab, it sometimes doesn't show anything."
+3. "On the item tab, the body selector is still there (what I asked for) but isn't grayed out (not what i asked
+   for) and once I change a body option the whole section disappears (also wrong)."
+4. "The 'add parts' for items should not look like tabs. ... This should be some kind of toolbar on the side."
+5. The boxy and strong heads have flat bottoms, "like it's a popcap toy or it came off of a 3d printer's bed".
+6. The "suspicious" eyes "look more 'stoned' to me. I'd actually like that to be an option as they are".
+7. "The biggest problems are the face and hair tab, because I wasn't planning to still edit the individual parts
+   in the editor. ... beards on a character were to be a few values to change, instead you made a beard maker".
+   And, a little later: "there may be a need for a 'hair' tab. Not for facial hair though, beards are supposed to
+   be values of the face area which say what length the hair is there."
+
+**1 to 3: the tabs.** Two scripted walks in a real window (random tab switches, bodies, heads, pages, characters,
+with real clicks on the tabs and the arrows, 480 steps, looking at the pixels each view drew) found no empty view
+and no bar that disagreed with its view, so what the owner saw was not reproduced. Feasibility of a certain
+diagnosis without the owner's machine: low. What was found by reading, and changed, makes each of the three
+impossible by construction rather than fixed at a known cause:
+
+- *The body was lost by design*: the Character tab put the character's own body back on the stand every time it
+  was shown, so a body tried on in Clothes was gone after a visit there. Now the stand is the character's own
+  unless another is being tried on (`CharacterEditor._try_body`, `_try_head`), and that is remembered from tab to
+  tab. The Character tab shows the character as it is without touching it. It ends when another character is
+  picked or the character is given another body. The status line says "tried on: not Farmer's own".
+- *A tab could show nothing*: a tab rebuilds only while showing; if it was told it was shown before it was (the
+  order is the window's), its view kept what it had, and a tab never shown had nothing. Each tab now catches up
+  the moment it becomes visible (`Workspace._catch_up`). And a view brought in close by hand stayed where it was
+  when a shorter or taller body arrived; it now goes with the figure (`OrbitCamera.follow`).
+- *The bar was hidden, not grayed*: `PreviewView.show_item` hid it. It is never hidden now; for an item on its
+  own its menus are disabled, dimmed, and say why (`set_bar_used`). The rule is written into SPEC 8: nothing
+  comes and goes; what does not apply is grayed out where it stands.
+
+**4: the Items tools** are a strip down the left of the view in a panel of their own, each a small picture and a
+word (Box, Wedge, Cylinder, Cone, Sphere, Outline, Side view), then the three "Center it on" buttons. In a hand
+they are grayed out, and the line above the view says how to get back.
+
+**7: the Hair tab, and beards as values.** Concurred, with one thing to raise (how would a new hair style be
+made?), which the owner answered before it was asked.
+
+- The Face & Hair tab is the **Hair** tab: the list of styles in sight, pages Style (name, shape), Regions (where
+  it covers the head, painted), Colors. `FaceHairWorkspace` and `EyeSetPanel` are gone.
+- **Facial hair is four values of the character**: `mustache`, `sideburns`, `goatee`, `cheeks`, each none,
+  stubble, short, medium or long (`FacialHairSettings`). No item, no slot, no shape type, no palette. The
+  Character tab has a menu for each and "All four". The builder was already able to take several groups, so each
+  length worn is one group, shortest first (`LowpolyFacialHair.whiskers`); where two lengths meet, the longer has
+  its own edge. Looked at: six mixes on a head, from three sides. This also settles the old open item "one length
+  for all, but the parts grow by different amounts": each area has its own.
+- Eye sets and face accessories stay in the wardrobe as data (the standard eyes; the long beard) and are chosen
+  on the Character tab. The Eyes menu is hidden while there is one eye set.
+- File version 9. Nothing is converted, at the owner's word (no files to keep): an older file's facial hair
+  items are left out, and its characters are clean-shaven until set.
+- `lowpoly/`: `Wardrobe.beard({area: length})`; the expected file has two faces with mixed lengths, and the two
+  sides agree on them polygon by polygon.
+
+**6: eyelids.** What was "suspicious" (upper 2, lower 2, level) is **tipsy**: the owner offered "inebriated, or
+another term if you have a better one", and tipsy says the same in five letters. **Suspicious** is the same eye
+with the upper lid slanted one row toward the nose, which is what the owner described. Mocked up beside four
+others first (steeper slant; slant with a side glance; a side glance with a lighter lower lid; one eye narrowed
+and the other brow up). Recommended to the owner as the stronger read at game size: the side glance. Not built
+unless asked.
+
+**5: the heads.** Only the two lowest rings of the boxy and strong heads changed (heights 27.5 and 26): the bottom
+ring's half-width went from 6.4 to 4.0 (boxy) and 6.8 to 4.4 (strong), with the depths to match, and the jaw
+line gave up 0.2 to 0.4. The jaw keeps its width, so the heads are still the square one and the strong one; under
+it the head draws in toward the neck. Mocked up at three strengths first (A a little, B this, C with the jaw
+softened too). The layout of polygons is the same, so faces, facial hair, hair and hats fit as before.
+
+**Checked**: the Godot suite, 815 passed; `lowpoly/check.py` all passed; the tabs, the Items tools, the Hair tab and
+the Character tab's beard menus looked at in a real window.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

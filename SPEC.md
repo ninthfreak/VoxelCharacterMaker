@@ -320,7 +320,8 @@ Each head row is a rectangle, inset and then rounded at its corners by a stepped
 insets, corner steps, and jaw/crown narrowing). The larger heads use the extra voxels for rounder corners and crowns
 where it suits the shape: round and heart get a three-cell corner step (the oval a one-cell step, eased so the eyes
 fit — §5); strong keeps its square jaw under a
-rounded crown; boxy stays boxy.
+rounded crown; boxy stays boxy. *(Low-poly, owner 2026-12: under the jaw both draw in toward the neck; neither ends
+in a flat base as wide as the jaw.)*
 
 ## 5. Faces: eyes, lids and brows
 
