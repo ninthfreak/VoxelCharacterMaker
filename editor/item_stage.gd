@@ -128,17 +128,18 @@ static func to_item(v: Vector3) -> Vector3:
 	return Vector3(-v.x, v.z, v.y) / FigureAxes.UNIT
 
 
-## The forearm and hand of a body, for `hand`.
+## The forearm and hand of a body, for `hand`: the hand closed into a fist, as it is when it holds something.
 static func hand_of(library: LowpolyLibrary, body_id: String) -> Array:
 	var f := LowpolyFigure.make(library, body_id, "round", GameColors.SKIN_MID)
 	if f == null:
 		return []
+	HeldItemShape.close_hand(f, RegionMap.SIDE_RIGHT)
 	var palm := HeldItemShape.palm(f, RegionMap.SIDE_RIGHT)
 	var back := Vec64.transpose(PackedFloat64Array(HeldItemShape.RIGHT_HAND))
 	var out: Array = []
 	for poly in f.polygons:
-		if String(poly["part"]) != "forearm_R" or bool(poly["hidden"]):
-			continue
+		if String(poly["part"]) != "forearm_R" or bool(poly["hidden"]) or bool(poly.get("lid", false)):
+			continue                                     # the fist's lid is inside it: drawn see-through, it would show
 		var pts := PackedVector3Array()
 		for k in poly["corners"]:
 			pts.push_back(Vec64.to_vector3(Vec64.apply(back, Vec64.sub(f.point64(k), palm))))

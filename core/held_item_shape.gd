@@ -387,13 +387,15 @@ static func polygons(item: GarmentItem, colors: Dictionary) -> Array:
 
 
 ## The middle of a figure's hand on one side ("L" or "R"), standing: the middle of the box round its hand band (so a
-## glove, grown all round, does not move it).
+## glove, grown all round, does not move it). The open hand's: a fist (close_hand) leaves its fingers in the figure,
+## hidden, and is not counted.
 static func palm(figure: LowpolyFigure, side: String) -> PackedFloat64Array:
 	var lo := Vec64.v(INF, INF, INF)
 	var hi := Vec64.v(-INF, -INF, -INF)
 	for poly in figure.polygons:
 		var region := String(poly["region"])
-		if region.is_empty() or RegionMap.key_band(region) != "hand" or RegionMap.key_side(region) != side:
+		if region.is_empty() or RegionMap.key_band(region) != "hand" or RegionMap.key_side(region) != side \
+				or String(poly["piece"]) == FIST_PIECE:
 			continue
 		for k in poly["corners"]:
 			var p := figure.point64(k)
@@ -410,12 +412,19 @@ static func palm(figure: LowpolyFigure, side: String) -> PackedFloat64Array:
 const RIGHT_HAND := [0.0, 1.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0]
 
 
-## How an item sits in a hand ("R" or "L"): [A, t] taking a point of the item to the figure, standing, with the grip at
-## `at`. For the left hand A is a mirror image (it turns faces inside out: add_to_figure reverses them).
-static func in_hand(item: GarmentItem, at: PackedFloat64Array, side: String) -> Array:
+## A hand's frame, unturned ("R" or "L"): RIGHT_HAND, or its mirror image for the left hand. In it x is down the hand,
+## y is in toward the palm (the body), z is ahead.
+static func hand_frame(side: String) -> PackedFloat64Array:
 	var hand := PackedFloat64Array(RIGHT_HAND)
 	if side == RegionMap.SIDE_LEFT:
 		hand = Vec64.matmul(PackedFloat64Array([-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]), hand)
+	return hand
+
+
+## How an item sits in a hand ("R" or "L"): [A, t] taking a point of the item to the figure, standing, with the grip at
+## `at`. For the left hand A is a mirror image (it turns faces inside out: add_to_figure reverses them).
+static func in_hand(item: GarmentItem, at: PackedFloat64Array, side: String) -> Array:
+	var hand := hand_frame(side)
 	var g: Array = item.grip["position"]
 	var a := Vec64.matmul(hand, Vec64.transpose(turn(item.grip["rotation"])))
 	var t := Vec64.sub(at, Vec64.apply(a, Vec64.v(float(g[0]), float(g[1]), float(g[2]))))
@@ -437,3 +446,202 @@ static func add_to_figure(figure: LowpolyFigure, item: GarmentItem, colors: Dict
 			corners.reverse()
 		figure.polygons.append({"corners": corners, "color": q["color"], "region": "", "part": part, "piece": PIECE,
 			"hidden": false, "by": item.id, "at": side})
+
+
+# ---------------------------------------------------------------------------------------- a closed hand ---
+
+## The fist a hand closes into round what it holds (owner, 2026-12: hands should "look different with an item in
+## hand"; of the mock-ups, a fist with a thumb, rounded off). The open hand is a mitten; a held item hides it, and in
+## its place stands a block from the wrist down, round the grip, and the thumb down the block's front.
+##
+## Measured from the hand itself, in its frame (hand_frame: x down, y in toward the palm, z ahead), from the wrist (the
+## hand's top ring of corners) and the end of its fingers:
+const FIST_PIECE := "fist"
+const FIST_LIFT := 0.05     ## the block's top stands this far (units) up inside the forearm, so no seam shows
+const FIST_LONG := 0.86     ## it is this share of the open hand's length
+const FIST_IN := 0.12       ## the curled fingers make it this share of the wrist's thickness thicker on the palm side
+const FIST_OUT := 0.04      ## and this share on the back of the hand
+const FIST_AHEAD := 0.03    ## this share of the wrist's width wider ahead (the forefinger's side)
+const FIST_BEHIND := 0.0    ## and this behind (the little finger's)
+const FIST_FLARE := 0.3     ## from the wrist it widens to its full thickness this share of the way down
+const FIST_SIDES := 0.7     ## goes straight down to this share
+const FIST_ROUND := 0.28    ## then rounds in to its bottom by this share of its thickness on each side
+const FIST_BEVEL := 0.18    ## its ends round in all round over this share of its length
+const FIST_FRONT := 0.85    ## to this size at the front
+const FIST_BACK := 0.75     ## and this at the back
+const THUMB_WIDE := 0.24    ## the thumb: this share of the fist's length wide
+const THUMB_THICK := 0.6    ## and this share of its width thick
+const THUMB_FROM := 0.12    ## down the front of the fist from this share of its height
+const THUMB_TO := 0.8       ## to this
+const THUMB_IN := 0.3       ## its top this share of the fist's thickness in from the palm side
+const THUMB_LEAN := 0.15    ## and its tip this much further out
+const THUMB_ENDS := 0.18    ## its ends rounded over this share of its length
+const THUMB_TIP := 0.55     ## to this size
+const THUMB_SIDES := 6
+
+
+## Close a figure's hand ("L" or "R") into a fist. The hand's polygons are hidden (all but a hem at the wrist, where
+## a glove meets a bare forearm) and the fist is drawn in their color (skin, or a glove's), riding the forearm as a held
+## item does: the block and the thumb, each a closed piece whose polygons share their corners (smooth shading rounds
+## them), and a lid over the wrist inside the block (on corners of its own; lid: true), so that nothing shows
+## through, whatever the block misses. A hidden polygon is a hidden copy (a figure copy shares its polygons with the figure:
+## LowpolyFigure.copy). lowpoly/held.py's fist() makes the same corners.
+static func close_hand(figure: LowpolyFigure, side: String) -> void:
+	var hand: Array[int] = []
+	var top := -INF
+	for i in figure.polygons.size():
+		var p: Dictionary = figure.polygons[i]
+		var region := String(p["region"])
+		if bool(p["hidden"]) or bool(p.get("hem", false)) or String(p["piece"]) == FIST_PIECE or region.is_empty() \
+				or RegionMap.key_band(region) != "hand" or RegionMap.key_side(region) != side:
+			continue
+		hand.append(i)
+		for k in p["corners"]:
+			top = maxf(top, figure.points64[3 * k + 2])
+	var ring: Array[int] = []
+	for i in hand:
+		for k in figure.polygons[i]["corners"]:
+			if figure.points64[3 * k + 2] >= top - 1e-6 and not ring.has(k):
+				ring.append(k)
+	if ring.size() < 3:
+		return
+	var at := palm(figure, side)
+	var frame := hand_frame(side)
+	var back := Vec64.transpose(frame)
+	var local := func(k: int) -> PackedFloat64Array:
+		return Vec64.apply(back, Vec64.sub(figure.point64(k), at))
+	var x_end := -INF
+	for i in hand:
+		for k in figure.polygons[i]["corners"]:
+			x_end = maxf(x_end, (local.call(k) as PackedFloat64Array)[0])
+	var wrist: Array = ring.map(func(k: int) -> PackedFloat64Array: return local.call(k))
+	var first: Dictionary = figure.polygons[hand[0]]
+	for i in hand:
+		var hidden: Dictionary = (figure.polygons[i] as Dictionary).duplicate()
+		hidden["hidden"] = true
+		figure.polygons[i] = hidden
+
+	var mirrored := side == RegionMap.SIDE_LEFT
+	var part := "forearm_" + side
+	var add := func(corners: PackedInt32Array) -> void:
+		if mirrored:
+			corners.reverse()
+		figure.polygons.append({"corners": corners, "color": first["color"], "region": first["region"], "part": part,
+			"piece": FIST_PIECE, "hidden": false, "by": first["by"], "at": side})
+	for solid in fist_solids(wrist, x_end):
+		var made := PackedInt32Array()
+		for q in solid[0]:
+			made.push_back(figure.add_point(Vec64.add(Vec64.apply(frame, q), at), {part: 1.0}))
+		for poly in solid[1]:
+			var corners := PackedInt32Array()
+			for j in poly:
+				corners.push_back(made[j])
+			add.call(corners)
+	var lid := PackedInt32Array()
+	for j in ring_order(wrist):
+		var k := ring[j]
+		lid.push_back(figure.add_point(figure.point64(k), (figure.weights[k] as Dictionary).duplicate()))
+	add.call(lid)
+	figure.polygons[-1]["lid"] = true
+
+
+## The fist's two closed pieces in the hand's frame, from the wrist's corners there and the end of the fingers (x_end):
+## [[points, polygons (lists of point numbers, faces outward)], ...], the block and then the thumb.
+static func fist_solids(wrist: Array, x_end: float) -> Array:
+	var lo := Vec64.v(INF, INF, INF)
+	var hi := Vec64.v(-INF, -INF, -INF)
+	var x_wrist := 0.0
+	for q in wrist:
+		x_wrist += float(q[0]) / wrist.size()
+		for i in 3:
+			lo[i] = minf(lo[i], q[i])
+			hi[i] = maxf(hi[i], q[i])
+	var thick0 := hi[1] - lo[1]
+	var wide0 := hi[2] - lo[2]
+	var y_out := lo[1] - FIST_OUT * thick0
+	var y_in := hi[1] + FIST_IN * thick0
+	var z_back := lo[2] - FIST_BEHIND * wide0
+	var z_front := hi[2] + FIST_AHEAD * wide0
+	var x0 := x_wrist - FIST_LIFT
+	var x1 := x_wrist + FIST_LONG * (x_end - x_wrist)
+	var thick := y_in - y_out
+	var length := z_front - z_back
+	var tall := x1 - x0
+	var cut := FIST_ROUND * thick
+	var flare := x0 + FIST_FLARE * tall
+	var sides := x0 + FIST_SIDES * tall
+	var section := [[lo[1], x0], [hi[1], x0], [y_in, flare], [y_in, sides], [y_in - cut, x1], [y_out + cut, x1],
+		[y_out, sides], [y_out, flare]]
+	var y_mid := 0.5 * (y_out + y_in)
+	var x_mid := 0.5 * (x0 + x1)
+	var bevel := FIST_BEVEL * length
+	var block_rings: Array = []
+	for r in [[z_back, FIST_BACK], [z_back + bevel, 1.0], [z_front - bevel, 1.0], [z_front, FIST_FRONT]]:
+		var ring: Array = []
+		for s in section:
+			var scale := float(r[1])
+			ring.append(Vec64.v(x_mid + scale * (float(s[1]) - x_mid), y_mid + scale * (float(s[0]) - y_mid), float(r[0])))
+		block_rings.append(ring)
+
+	var wide := THUMB_WIDE * length
+	var deep := THUMB_THICK * wide
+	var from := Vec64.v(x0 + THUMB_FROM * tall, y_in - THUMB_IN * thick, z_front)
+	var to := Vec64.v(x0 + THUMB_TO * tall, y_in - (THUMB_IN + THUMB_LEAN) * thick, z_front)
+	var thumb_rings: Array = []
+	for r in [[0.0, THUMB_TIP], [THUMB_ENDS, 1.0], [1.0 - THUMB_ENDS, 1.0], [1.0, THUMB_TIP]]:
+		var c := Vec64.lerp3(from, to, float(r[0]))
+		var ring: Array = []
+		for k in THUMB_SIDES:
+			var a := TAU * k / THUMB_SIDES
+			var scale := float(r[1])
+			ring.append(Vec64.v(c[0], c[1] + scale * 0.5 * wide * cos(a), c[2] + scale * 0.5 * deep * sin(a)))
+		thumb_rings.append(ring)
+	return [_loft(block_rings), _loft(thumb_rings)]
+
+
+## A closed piece from rings of points (each ring the same number, in the same turn), its ends capped: [points,
+## polygons], faces outward.
+static func _loft(rings: Array) -> Array:
+	var points: Array = []
+	for ring in rings:
+		points.append_array(ring)
+	var n: int = (rings[0] as Array).size()
+	var polys: Array = []
+	var cap := []
+	for j in range(n - 1, -1, -1):
+		cap.append(j)
+	polys.append(cap)
+	for i in rings.size() - 1:
+		for j in n:
+			polys.append([i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j])
+	var end := []
+	for j in n:
+		end.append((rings.size() - 1) * n + j)
+	polys.append(end)
+	var volume := 0.0
+	for poly in polys:
+		for i in range(1, (poly as Array).size() - 1):
+			volume += Vec64.dot(points[poly[0]], Vec64.cross(points[poly[i]], points[poly[i + 1]]))
+	if volume < 0.0:
+		for poly in polys:
+			(poly as Array).reverse()
+	return [points, polys]
+
+
+## A ring of corners in order round it (the wrist's, in the hand's frame), for a face downward (+x): their numbers in
+## `points`, sorted by their angle round their middle (y toward z), and turned round if that faces up.
+static func ring_order(points: Array) -> Array:
+	var mid := Vec64.v(0.0, 0.0, 0.0)
+	for q in points:
+		mid = Vec64.add(mid, Vec64.div(q, points.size()))
+	var order: Array = range(points.size())
+	var angle := func(j: int) -> float:
+		var q: PackedFloat64Array = points[j]
+		return atan2(q[2] - mid[2], q[1] - mid[1])
+	order.sort_custom(func(a: int, b: int) -> bool: return angle.call(a) < angle.call(b))
+	var n := Vec64.v(0.0, 0.0, 0.0)
+	for i in order.size():
+		n = Vec64.add(n, Vec64.cross(points[order[i]], points[order[(i + 1) % order.size()]]))
+	if n[0] < 0.0:
+		order.reverse()
+	return order

@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Held items (core/held_item_shape.gd): every kind of part a closed piece facing outward that fills its size; the
 ## same corners as lowpoly/held.py; the file keeps them; a figure holds them at the palm, riding the forearm, the left
-## hand the right's mirror image.
+## hand the right's mirror image; a hand that holds something is a fist (HeldItemShape.close_hand), as held.py's.
 
 const EXPECTED_PATH := "res://tests/lowpoly_expected.json"
 
@@ -14,6 +14,8 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_against_python(t, library)
 	_file(t)
 	_holding(t, library)
+	_fists_against_python(t, library)
+	_fist(t, library)
 	_characters(t)
 
 
@@ -240,8 +242,12 @@ static func _holding(t: TestReport, library: LowpolyLibrary) -> void:
 	for p in f.polygons:
 		if String(p["piece"]) == HeldItemShape.PIECE:
 			held.append(p)
-	t.check(held.size() == HeldItemShape.polygons(sword, {}).size() and f.polygons.size() == bare.polygons.size() + held.size(),
-		"the villager holding a sword in the right hand: the sword's polygons added, nothing else changed")
+	var fist := 0
+	for p in f.polygons:
+		fist += 1 if String(p["piece"]) == HeldItemShape.FIST_PIECE else 0
+	t.check(held.size() == HeldItemShape.polygons(sword, {}).size()
+		and f.polygons.size() == bare.polygons.size() + held.size() + fist and fist > 0,
+		"the villager holding a sword in the right hand: the sword's polygons added, and the fist's")
 	var rides := true
 	var tip := Vec64.v(0, INF, 0)                  # the corner furthest ahead (-y)
 	var palm := HeldItemShape.palm(f, "R")
@@ -360,9 +366,184 @@ static func _characters(t: TestReport) -> void:
 	var before := game.figure.polygons.size()
 	t.check(game.hold("test_sword", "R") and game.held_in("R") == "test_sword"
 		and game.figure.polygons.size() == before + HeldItemShape.polygons(w2.item("test_sword"), {}).size()
-		and is_same(game._dressed, dressed), "the game: a character takes a sword in its right hand, without dressing again")
+			+ _fist_pieces(game.figure).size() and not _fist_pieces(game.figure).is_empty()
+		and is_same(game._dressed, dressed),
+		"the game: a character takes a sword in its right hand (and closes it), without dressing again")
 	t.check(w2.character("villager").right_hand_id.is_empty(), "the saved character is not changed")
 	game.release("R")
 	t.check(game.held_in("R").is_empty() and game.figure.polygons.size() == before, "and puts it down")
 	t.check(not game.hold("boots", "R") and not game.hold("test_sword", "X"), "only a held item, in a hand that exists")
 	game.free()
+
+
+## Each fist in tests/lowpoly_expected.json, on a bare body: the same polygons of the hand hidden, and the fist's
+## polygons in the same order, each corner where lowpoly/held.py's fist() puts it.
+static func _fists_against_python(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("held items: a fist, as lowpoly/held.py makes it")
+	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var cases: Array = expected.get("fists", [])
+	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has fists", "run: python3 lowpoly/expected.py"):
+		return
+	var tolerance := float(expected.get("tolerance", 0.001))
+	for c in cases:
+		var case_: Dictionary = c
+		var f := LowpolyFigure.make(library, String(case_["body"]), String(case_["head"]), GameColors.SKIN_MID)
+		var was: Array = []
+		for p in f.polygons:
+			was.append(bool(p["hidden"]))
+		var first := f.polygons.size()
+		HeldItemShape.close_hand(f, String(case_["side"]))
+		var hidden: Array = []
+		for i in first:
+			if bool(f.polygons[i]["hidden"]) and not bool(was[i]):
+				hidden.append(i)
+		var want_hidden: Array = (case_["hidden"] as Array).map(func(i: Variant) -> int: return int(i))
+		var want: Array = case_["polygons"]
+		var worst := 0.0
+		var where := ""
+		if f.polygons.size() - first != want.size():
+			worst = INF
+			where = "%d polygons, expected %d" % [f.polygons.size() - first, want.size()]
+		else:
+			for i in want.size():
+				var corners: PackedInt32Array = f.polygons[first + i]["corners"]
+				var pts: Array = want[i]
+				if corners.size() != pts.size():
+					worst = INF
+					where = "polygon %d: %d corners, expected %d" % [i, corners.size(), pts.size()]
+					break
+				for k in pts.size():
+					var d := Vec64.norm(Vec64.sub(f.point64(corners[k]), Vec64.v(pts[k][0], pts[k][1], pts[k][2])))
+					if d > worst:
+						worst = d
+						where = "polygon %d corner %d" % [i, k]
+		t.check(hidden == want_hidden and worst <= tolerance, "the %s's %s hand: %d polygons hidden, %d made, every corner within %s units" % [
+			case_["body"], "left" if case_["side"] == "L" else "right", want_hidden.size(), want.size(), tolerance],
+			"hidden %s, expected %s; off by %f at %s" % [hidden, want_hidden, worst, where])
+
+
+## The fist's polygons in a figure, as [the block's and the thumb's (flat point lists), the lid's].
+static func _fist_pieces(f: LowpolyFigure) -> Array:
+	var out: Array = []
+	for p in f.polygons:
+		if String(p["piece"]) == HeldItemShape.FIST_PIECE:
+			var flat := PackedFloat64Array()
+			for k in p["corners"]:
+				flat.append_array(f.point64(k))
+			out.append(flat)
+	return out
+
+
+static func _fist(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("held items: the hand that holds one is a fist")
+	var w := Wardrobe.create_default()
+	var sword := _sword()
+	w.add_item(sword)
+	var req := w.character("villager").make_request(w)
+	req.held = [{"item": sword.id, "palette": "", "side": "R"}]
+	var dressed := LowpolyAssembler.dress(library, req)
+	var before: Array = (dressed[0] as LowpolyFigure).polygons.duplicate(true)
+	var palm := HeldItemShape.palm(dressed[0], "R")
+	var f := LowpolyAssembler.face_on(library, dressed, req)
+	var open_r := 0
+	var open_l := 0
+	var fist: Array = []
+	for p in f.polygons:
+		var region := String(p["region"])
+		if String(p["piece"]) == HeldItemShape.FIST_PIECE:
+			fist.append(p)
+		elif not region.is_empty() and RegionMap.key_band(region) == "hand" and not bool(p["hidden"]):
+			if RegionMap.key_side(region) == "R":
+				open_r += 1
+			else:
+				open_l += 1
+	t.check(open_r == 0 and open_l > 0 and not fist.is_empty(),
+		"holding a sword in the right hand: that hand's own polygons are hidden, a fist is drawn; the left hand is open",
+		"%d open polygons on the right, %d on the left, %d of the fist" % [open_r, open_l, fist.size()])
+	var same := (dressed[0] as LowpolyFigure).polygons.size() == before.size()
+	for i in mini(before.size(), (dressed[0] as LowpolyFigure).polygons.size()):
+		same = same and bool(before[i]["hidden"]) == bool((dressed[0] as LowpolyFigure).polygons[i]["hidden"])
+	t.check(same, "the dressed figure it was drawn on (the editor keeps it) is not changed: its hand is still open")
+	t.check(Vec64.norm(Vec64.sub(HeldItemShape.palm(f, "R"), palm)) < 1e-9,
+		"the palm (where the item is held) is where the open hand's was")
+	var skin: Color = GameColors.skin_tones(req.skin_tone)[1]
+	var rides := true
+	var looks := true
+	for p in fist:
+		looks = looks and p["color"] == skin and String(p["region"]) == "hand.R" and String(p["part"]) == "forearm_R"
+		for k in p["corners"]:
+			rides = rides and f.weights[k] == {"forearm_R": 1.0}
+	t.check(looks, "in the skin's color, as the hand (a click on it picks the hand)")
+	var flats := _fist_pieces(f)
+	var block := _solid(flats.slice(0, 26))
+	var thumb := _solid(flats.slice(26, 46))
+	t.check(flats.size() == 47 and bool(block[0]) and float(block[1]) > 0.0 and bool(thumb[0]) and float(thumb[1]) > 0.0,
+		"a block and a thumb, each closed and facing outward, and a lid over the wrist",
+		"%d polygons; block %s, thumb %s" % [flats.size(), block, thumb])
+	var lid: PackedFloat64Array = flats[46]
+	var n := Vec64.v(0, 0, 0)
+	for i in lid.size() / 3:
+		n = Vec64.add(n, Vec64.cross(Vec64.at(lid, i), Vec64.at(lid, (i + 1) % (lid.size() / 3))))
+	t.check(n[2] < 0.0, "the lid faces down, into the fist")
+	var block_hi := block[3] as Vector3
+	var block_lo := block[2] as Vector3
+	t.check(block_lo.z < palm[2] and block_hi.z > palm[2] and block_lo.x < palm[0] and block_hi.x > palm[0]
+		and block_lo.y < palm[1] and block_hi.y > palm[1], "the grip is inside the block",
+		"block %s..%s, palm %s" % [block_lo, block_hi, palm])
+
+	var rig := LowpolyRig.new()
+	rig.build(f, Poses.get_pose(Poses.SITTING))
+	var posed := rig.posed_points()
+	var keep := true
+	var corners: Array = []
+	for p in fist:
+		for k in p["corners"]:
+			corners.append(k)
+	for i in range(0, corners.size() - 1, 5):
+		var a: int = corners[i]
+		var b: int = corners[i + 1]
+		keep = keep and absf((posed[a] - posed[b]).length() - (f.points[a] - f.points[b]).length()) < 1e-3
+	t.check(rides and keep, "it rides the right forearm: posed (sitting), it moves with it as one solid piece")
+	rig.free()
+
+	req.held = [{"item": sword.id, "palette": "", "side": "L"}]
+	var fl := LowpolyAssembler.assemble(library, req)
+	var right := _fist_pieces(f)
+	var left := _fist_pieces(fl)
+	var left_palm := HeldItemShape.palm(fl, "L")
+	var mirror_ok := right.size() == left.size()
+	for i in mini(right.size(), left.size()):
+		var r: PackedFloat64Array = right[i]
+		var l: PackedFloat64Array = left[i]
+		var m := r.size() / 3
+		mirror_ok = mirror_ok and l.size() == r.size()
+		for k in mini(m, l.size() / 3):
+			var a := Vec64.sub(Vec64.at(r, k), palm)
+			var b := Vec64.sub(Vec64.at(l, m - 1 - k), left_palm)
+			mirror_ok = mirror_ok and Vec64.norm(Vec64.sub(b, Vec64.v(-a[0], a[1], a[2]))) < 1e-9
+	t.check(mirror_ok, "in the left hand: the mirror image of the right's")
+
+	req.held = []
+	var none := LowpolyAssembler.assemble(library, req)
+	t.check(_fist_pieces(none).is_empty(), "holding nothing: no fist, the hands open")
+
+	var glove := GarmentItem.create("test_glove", "Test glove", "other")
+	glove.mirror = false
+	glove.set_region("hand.R", "cloth", 1)
+	w.add_item(glove)
+	req.held = [{"item": sword.id, "palette": "", "side": "R"}]
+	req.worn = req.worn + [{"item": glove.id, "palette": ""}]
+	var fg := LowpolyAssembler.assemble(library, req)
+	var glove_color: Color = CharacterRequest.role_tones(req, glove.id, glove.first_palette(), GarmentItem.DEFAULT_ROLE)[1]
+	var gloved := true
+	var count := 0
+	var hems := 0
+	for p in fg.polygons:
+		if String(p["piece"]) == HeldItemShape.FIST_PIECE:
+			count += 1
+			gloved = gloved and p["color"] == glove_color and String(p["by"]) == glove.id
+		elif bool(p.get("hem", false)) and String(p["region"]) == "hand.R" and not bool(p["hidden"]):
+			hems += 1
+	t.check(count == 47 and gloved and hems > 0,
+		"in a glove: the fist is the glove's, in its color, and the glove's cuff at the wrist stays",
+		"%d fist polygons, in the glove's color: %s; %d hem polygons" % [count, gloved, hems])

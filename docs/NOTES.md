@@ -2553,6 +2553,30 @@ rebuilt.
 **Feet: not an open item.** Asked whether to mock up foot sizes next, the owner: "I think the feet look fine for
 now. Don't leave it as an open item, I'll bring it up again if I change my mind."
 
+## 4zze. A hand that holds something is a fist
+
+**What the owner said** (2026-12): "I think I want to deal with hands while holding items, I'd like them to look
+different with an item in hand." Shown two rounds of mock-ups: moving the open hand's own corners (it is a mitten of
+13 polygons; its 12 free corners barely change how it looks), and a fist swapped in (F a plain block, G with a thumb,
+H with a knuckle ridge as well). Recommended G with its flat ends rounded off. The owner: "Let's just do your
+recommendation."
+
+**Built.** `HeldItemShape.close_hand` (the game) and `held.fist` (Python), checked corner for corner on every body
+(`tests/lowpoly_expected.json`, "fists"). The hand's polygons are hidden (all but a glove's cuff at the wrist), as
+hidden copies, so the dressed figure the editor keeps is not changed. In their place, in the hand's color and riding
+the forearm: a block from the wrist down, the wrist's size at its top and widening a little (thicker on the palm side,
+where the fingers curl), 0.86 of the open hand's length, its bottom and ends rounded in; the thumb down its front on
+the palm side; and a lid over the wrist inside the block, so nothing shows through. The block and the thumb share
+their corners, so smooth shading rounds them. The item is held where it was (the open hand's palm). The fist's
+polygons are the hand's region, so a click on it picks the hand. The Items tab's see-through hand is the fist too.
+
+**Tried and dropped on the way:** keeping the back of the hand and closing only the fingers read as a cuff round the
+wrist; a block wider than the wrist stood out from it as a shelf. **Not perfect:** close up, the forearm's edge shows
+a slightly jagged line where it meets the fist's top (most on the heavy and short bodies); at the editor's usual
+distance and at game size it does not show. Growing the fist out of the wrist's own corners would make it seamless.
+
+**Checked**: the Godot suite, 843 passed; `lowpoly/check.py`; every body bare and gloved, from the side and from below.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

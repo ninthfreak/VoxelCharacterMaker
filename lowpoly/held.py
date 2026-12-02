@@ -264,3 +264,125 @@ def held(figure, item, side):
         placed = np.array([A @ p + t for p in pts])
         out.append((placed[::-1] if side == "L" else placed, i, role))
     return out
+
+
+# ------------------------------------------------------------------------------------------- a closed hand ---
+# A hand holding something closes into a fist: the open hand (a mitten) is hidden, and in its place stands a block from
+# the wrist down, round the grip, with the thumb down its front (owner, 2026-12: hands should "look different with an
+# item in hand"; of the mock-ups, a fist with a thumb, rounded off). Measured in the hand's frame (x down, y in toward
+# the palm, z ahead) from the wrist (the hand's top ring of corners) and the end of the fingers. The game's
+# HeldItemShape.close_hand does the same, with these numbers.
+FIST_LIFT = 0.05      # the block's top this far (units) up inside the forearm
+FIST_LONG = 0.86      # it is this share of the open hand's length
+FIST_IN = 0.12        # thicker on the palm side by this share of the wrist's thickness (the curled fingers)
+FIST_OUT = 0.04       # and on the back of the hand by this
+FIST_AHEAD = 0.03     # wider ahead by this share of the wrist's width
+FIST_BEHIND = 0.0     # and behind by this
+FIST_FLARE = 0.3      # from the wrist it widens to its full thickness this share of the way down
+FIST_SIDES = 0.7      # goes straight down to this share
+FIST_ROUND = 0.28     # then rounds in to its bottom by this share of its thickness on each side
+FIST_BEVEL = 0.18     # its ends round in, all round, over this share of its length
+FIST_FRONT = 0.85     # to this size at the front
+FIST_BACK = 0.75      # and this at the back
+THUMB_WIDE = 0.24     # the thumb: this share of the fist's length wide
+THUMB_THICK = 0.6     # and this share of its width thick
+THUMB_FROM = 0.12     # down the front of the fist from this share of its height
+THUMB_TO = 0.8        # to this
+THUMB_IN = 0.3        # its top this share of the fist's thickness in from the palm side
+THUMB_LEAN = 0.15     # its tip this much further out
+THUMB_ENDS = 0.18     # its ends rounded over this share of its length
+THUMB_TIP = 0.55      # to this size
+THUMB_SIDES = 6
+
+
+def hand_frame(side):
+    """A hand's frame, unturned: x down the hand, y in toward the palm, z ahead (the left hand's is a mirror image)."""
+    return RIGHT_HAND if side == "R" else np.diag([-1.0, 1.0, 1.0]) @ RIGHT_HAND
+
+
+def _loft(rings):
+    """A closed piece from rings of points (each the same number, in the same turn), its ends capped: (points,
+    polygons as lists of point numbers), faces outward."""
+    points = [np.asarray(p, float) for ring in rings for p in ring]
+    n, m = len(rings[0]), len(rings)
+    polys = [list(range(n - 1, -1, -1))]
+    for i in range(m - 1):
+        polys += [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for j in range(n)]
+    polys.append([(m - 1) * n + j for j in range(n)])
+    volume = sum(points[q[0]] @ np.cross(points[q[i]], points[q[i + 1]]) for q in polys for i in range(1, len(q) - 1))
+    if volume < 0:
+        polys = [q[::-1] for q in polys]
+    return points, polys
+
+
+def fist_solids(wrist, x_end):
+    """The fist's two closed pieces in the hand's frame, from the wrist's corners there and the end of the fingers:
+    [(points, polygons)], the block and then the thumb."""
+    w = np.array(wrist, float)
+    lo, hi = w.min(axis=0), w.max(axis=0)
+    x_wrist = sum(float(q[0]) / len(w) for q in w)
+    thick0, wide0 = hi[1] - lo[1], hi[2] - lo[2]
+    y_out, y_in = lo[1] - FIST_OUT * thick0, hi[1] + FIST_IN * thick0
+    z_back, z_front = lo[2] - FIST_BEHIND * wide0, hi[2] + FIST_AHEAD * wide0
+    x0, x1 = x_wrist - FIST_LIFT, x_wrist + FIST_LONG * (x_end - x_wrist)
+    thick, length, tall = y_in - y_out, z_front - z_back, x1 - x0
+    cut = FIST_ROUND * thick
+    flare, sides = x0 + FIST_FLARE * tall, x0 + FIST_SIDES * tall
+    section = [(lo[1], x0), (hi[1], x0), (y_in, flare), (y_in, sides), (y_in - cut, x1), (y_out + cut, x1),
+               (y_out, sides), (y_out, flare)]
+    y_mid, x_mid = 0.5 * (y_out + y_in), 0.5 * (x0 + x1)
+    bevel = FIST_BEVEL * length
+    block = [[_v(x_mid + s * (sx - x_mid), y_mid + s * (sy - y_mid), z) for sy, sx in section]
+             for z, s in ((z_back, FIST_BACK), (z_back + bevel, 1.0), (z_front - bevel, 1.0), (z_front, FIST_FRONT))]
+    wide = THUMB_WIDE * length
+    deep = THUMB_THICK * wide
+    a = _v(x0 + THUMB_FROM * tall, y_in - THUMB_IN * thick, z_front)
+    b = _v(x0 + THUMB_TO * tall, y_in - (THUMB_IN + THUMB_LEAN) * thick, z_front)
+    thumb = []
+    for f, s in ((0.0, THUMB_TIP), (THUMB_ENDS, 1.0), (1.0 - THUMB_ENDS, 1.0), (1.0, THUMB_TIP)):
+        c = a + (b - a) * f
+        thumb.append([_v(c[0], c[1] + s * 0.5 * wide * np.cos(2 * np.pi * k / THUMB_SIDES),
+                         c[2] + s * 0.5 * deep * np.sin(2 * np.pi * k / THUMB_SIDES)) for k in range(THUMB_SIDES)])
+    return [_loft(block), _loft(thumb)]
+
+
+def ring_order(points):
+    """A ring of corners in order round it, for a face downward (+x in the hand's frame): their numbers, sorted by
+    their angle round their middle (y toward z), and turned round if that faces up."""
+    mid = sum(np.asarray(p, float) / len(points) for p in points)
+    order = sorted(range(len(points)), key=lambda j: np.arctan2(points[j][2] - mid[2], points[j][1] - mid[1]))
+    n = sum(np.cross(points[order[i]], points[order[(i + 1) % len(order)]]) for i in range(len(order)))
+    return order[::-1] if n[0] < 0 else order
+
+
+def fist(figure, side):
+    """Close a figure's hand ("L" or "R") round what it holds: (the numbers of the hand's polygons it hides, the fist's
+    polygons [corners]: the block's, the thumb's, then a lid over the wrist inside the block). The hand's polygons are
+    all hidden but a hem at the wrist; the fist rides the forearm, in the hand's color. ((), []) for a hand with no
+    ring of corners at its top."""
+    polys = figure["polys"]
+    hand = [i for i, q in enumerate(polys)
+            if q["band"] == "hand" and q["side"] == side and not q["hidden"] and not q.get("hem", False)]
+    if not hand:
+        return (), []
+    top = max(float(p[2]) for i in hand for p in polys[i]["pts"])
+    ring = []
+    for i in hand:
+        for p in polys[i]["pts"]:
+            if p[2] >= top - 1e-6 and not any(np.array_equal(p, r) for r in ring):
+                ring.append(np.asarray(p, float))
+    if len(ring) < 3:
+        return (), []
+    at = palm(figure, side)
+    frame = hand_frame(side)
+    local = lambda p: frame.T @ (np.asarray(p, float) - at)
+    x_end = max(float(local(p)[0]) for i in hand for p in polys[i]["pts"])
+    wrist = [local(p) for p in ring]
+    out = []
+    for points, faces in fist_solids(wrist, x_end):
+        placed = [frame @ q + at for q in points]
+        out += [np.array([placed[j] for j in q]) for q in faces]
+    out.append(np.array([ring[j] for j in ring_order(wrist)]))
+    if side == "L":
+        out = [q[::-1] for q in out]
+    return tuple(hand), out

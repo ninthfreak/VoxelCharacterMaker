@@ -79,8 +79,9 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	return f
 
 
-## Held items, each at the palm of its hand and riding that forearm (HeldItemShape). One item per hand: a second for
-## the same hand is left out, and the figure's warnings say so.
+## Held items, each at the palm of its hand and riding that forearm (HeldItemShape), the hand closed round it into a
+## fist (HeldItemShape.close_hand). One item per hand: a second for the same hand is left out, and the figure's
+## warnings say so.
 static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 	if req.wardrobe == null:
 		return
@@ -102,6 +103,7 @@ static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 		var colors := {}
 		for role in it.roles:
 			colors[role] = CharacterRequest.role_tones(req, it.id, palette, role)[1]
+		HeldItemShape.close_hand(f, side)
 		HeldItemShape.add_to_figure(f, it, colors, side)
 
 

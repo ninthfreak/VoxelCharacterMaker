@@ -617,9 +617,12 @@ also has a **second grip** (kept in the file if there; nothing uses it and the e
 Unturned, an item made standing up and facing the front is held as a sword is, in the right hand with the arm hanging:
 its top points ahead, out of the thumb's side of the fist, its front faces outward and its left side down. So a sword
 or an axe made standing up needs no turn; a bottle held upright is turned 90 degrees sideways. **The left hand holds
-the mirror image.** The grip goes at the palm (the middle of the box round the hand) and the item rides the forearm,
-as one rigid piece: there is no hand bone and the hand does not close round it (section 13). Held items are drawn
-after the face, so changing what is held does not dress the figure again. A saved character keeps one item per hand;
+the mirror image.** The grip goes at the palm (the middle of the box round the open hand) and the item rides the
+forearm, as one rigid piece: there is no hand bone. **A hand that holds something is a fist** (owner, 2026-12, option
+G of the mock-ups: a fist with a thumb, rounded off; NOTES 4zze): the open hand is hidden and a block from the wrist
+down stands round the grip, with the thumb down its front, in the hand's color (skin, or a glove's), measured from the
+hand of each body (`HeldItemShape.close_hand`, `lowpoly/held.py` `fist`). Held items are drawn after the face, so
+changing what is held does not dress the figure again. A saved character keeps one item per hand;
 the game's `GameCharacter.hold(item, hand)` and `release(hand)` change it for that character only.
 
 ---
@@ -856,8 +859,8 @@ The two that still apply as written: the coordinate test from §2, and the wardr
 
 ## 13. Open questions (for the owner, when relevant)
 
-- Hands as separate parts with pre-drawn grip poses: held items exist now (section 7.5), held at the palm of an open
-  hand.
+- Hands as separate parts with pre-drawn grip poses: held items exist now (section 7.5), and the hand that holds one
+  closes into a fist; one fist for everything held.
 - Whether cloth panels stay rule-driven or get simple physics.
 - Re-voxelized animation look vs plain rotated parts.
 - Decals (buttons, emblems) — currently deferred.
