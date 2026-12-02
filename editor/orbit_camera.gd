@@ -87,6 +87,19 @@ func frame(bounds: AABB, aspect: float = 1.0) -> void:
 	_apply()
 
 
+## The figure changed size under a view moved by hand (another body): look at the same part of it, as near in
+## proportion. `before` and `after` are its bounds.
+func follow(before: AABB, after: AABB) -> void:
+	if before.size.y <= 0.0 or after.size.y <= 0.0:
+		return
+	var share := Vector3.ZERO
+	for axis in 3:
+		share[axis] = (target[axis] - before.position[axis]) / before.size[axis] if before.size[axis] > 0.0 else 0.5
+	target = after.position + share * after.size
+	distance *= after.size.y / before.size.y
+	_apply()
+
+
 func set_view(view: String) -> void:
 	if not VIEWS.has(view):
 		return

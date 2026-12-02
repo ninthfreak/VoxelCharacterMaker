@@ -235,32 +235,36 @@ func _build() -> void:
 	note(held, "Held items are made on the Items tab.")
 
 
+## This tab shows the character as it is: its own body and head, whatever is being tried on elsewhere.
+func shown_body() -> String:
+	var c := who()
+	return c.body_id if c != null else body_id
+
+
+func shown_head() -> String:
+	var c := who()
+	return c.head_shape if c != null else head_shape
+
+
 ## A body or a head chosen in the bar here is the character's own (on the other tabs it is only tried on).
 func body_chosen() -> void:
-	_choose("body_id", body_id)
+	if who() == null:
+		rebuild()                                        # no character: the plain figure, on the body chosen
+	else:
+		_choose("body_id", option_value(_body_pick))
 
 
 func head_chosen() -> void:
-	_choose("head_shape", head_shape)
+	if who() == null:
+		rebuild()
+	else:
+		_choose("head_shape", option_value(_head_pick))
 
 
 ## A pose chosen in the bar stops an animation.
 func pose_chosen() -> void:
 	_play("")
 	view.set_pose(pose)
-
-
-## Brought forward: the character is shown on its own body and head, whatever was being tried on elsewhere.
-func on_shown() -> void:
-	_own_body()
-	super.on_shown()
-
-
-func _own_body() -> void:
-	var c := who()
-	if c != null:
-		body_id = c.body_id
-		head_shape = c.head_shape
 
 
 ## Play an animation on the figure ("" = stop, back to the pose chosen).
@@ -304,10 +308,10 @@ func _choose(field: String, value: String) -> void:
 		editor.set_status_hint("There is no character yet: press New on the Who page.")
 		return
 	var was := String(c.get(field))
-	if field in ["body_id", "head_shape"]:
-		set(field, value)                                # the stand shows it
-		refresh_bar()
 	c.set(field, value)
+	if field in ["body_id", "head_shape"]:
+		editor.set(field, value)                         # its own now: nothing else is being tried on in its place
+		refresh_bar()
 	if PALETTE_OF.has(field) and was != value:
 		c.set(String(PALETTE_OF[field]), "")                   # another hair: its own first palette, not the last one's
 	if was != value:
@@ -347,15 +351,13 @@ func get_worn() -> Array:
 
 
 func make_request() -> CharacterRequest:
-	return editor.character_request()
+	return editor.own_request()
 
 
 func refresh() -> void:
 	var w := editor.wardrobe
 	if w == null or _lid_pick == null:
 		return
-	if is_visible_in_tree():
-		_own_body()
 	var c := who()
 	_guard += 1
 	refresh_bar()

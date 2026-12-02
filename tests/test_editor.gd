@@ -992,8 +992,17 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(it != null and it.is_held() and it.parts.size() == 1 and ed.history._entries.size() == steps + 1
 		and list._ids == [it.id], "New makes a held item with one part (a box), as one undo step")
 	t.check(tab.view.item_stage.polygon_count() == 6 and details._category.get_parent().visible
-		and not details._layer.get_parent().visible and not tab.view.figure_bar.visible,
-		"the view shows its box; it has a category but no layer (it is not worn); no body or pose to choose for an item alone")
+		and not details._layer.get_parent().visible,
+		"the view shows its box; it has a category but no layer (it is not worn)")
+	t.check(tab.view.figure_bar.is_visible_in_tree() and tab._body_pick.disabled and tab._head_pick.disabled
+		and tab._pose_pick.disabled and tab._body_pick.tooltip_text.contains("Not used"),
+		"the bar for the body, head and pose stays where it is on every tab; for an item on its own it is grayed "
+		+ "out, and says why (it was hidden)")
+	t.check(tab._tools.size() == HeldItemShape.KINDS.size() + 3 and tab._tools[0].icon != null
+		and tab._tools[0].text == "Box" and not tab._tools[0].disabled
+		and tab._tools[0].get_parent() is VBoxContainer and tab.view._side.is_visible_in_tree(),
+		"the parts to add are tools down the side of the view, each a picture and a word (they were a row of "
+		+ "buttons that looked like tabs)")
 
 	var drawing := _panel(tab, DrawingPanel) as DrawingPanel
 	var starts_in: Dictionary = it.palettes["default"]
@@ -1040,8 +1049,11 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	var in_hand := 0
 	for p in f.polygons:
 		in_hand += 1 if String(p["piece"]) == HeldItemShape.PIECE else 0
-	t.check(not tab.view.showing_item and in_hand == HeldItemShape.polygons(it, {}).size() and tab.view.figure_bar.visible,
+	t.check(not tab.view.showing_item and in_hand == HeldItemShape.polygons(it, {}).size()
+		and tab.view.figure_bar.is_visible_in_tree() and not tab._body_pick.disabled,
 		"Show: in the right hand -- a character holds it, and its body and pose can be chosen (the bar above the view)")
+	t.check(tab._tools[0].disabled and tab._tools[0].is_visible_in_tree() and tab._hint.text == ItemsWorkspace.HINT_HAND,
+		"in a hand the tools are grayed out, not gone, and the line above the view says how to get back to them")
 	tab._show_pick.select(0)
 	tab._show_pick.item_selected.emit(0)
 	t.check(tab.view.showing_item, "and back to the item alone")
@@ -1898,10 +1910,56 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 		+ "there is nothing to undo or to save")
 	ed.show_tab("Face & Hair")
 	t.check(ed.face_hair.view.lowpoly_rig.figure.body_id == "female_slim", "the body being tried on carries to the other tabs that make parts")
+	t.check(ed.clothes.lowpoly_status_text(ed.clothes.view.lowpoly_rig.figure).contains("tried on: not Farmer's own"),
+		"and the status line says it is tried on, not the character's own")
 	ed.show_tab("Character")
-	t.check(ed.preview.view.lowpoly_rig.figure.body_id == "male_heavy" and ed.body_id == "male_heavy"
-		and Workspace.option_value(ed.preview._body_pick) == "male_heavy",
-		"the Character tab shows the character as it is, on its own body")
+	t.check(ed.preview.view.lowpoly_rig.figure.body_id == "male_heavy"
+		and Workspace.option_value(ed.preview._body_pick) == "male_heavy" and farmer.body_id == "male_heavy",
+		"the Character tab shows the character as it is, on its own body, and its Body menu says that body")
+	ed.show_tab("Clothes")
+	t.check(cl.view.lowpoly_rig.figure.body_id == "female_slim" and Workspace.option_value(cl._body_pick) == "female_slim"
+		and ed.trying_on(),
+		"back on the Clothes tab the body being tried on is still on (a visit to the Character tab put the "
+		+ "character's own back, and the choice was lost)")
+	ed.show_tab("Items")
+	ed.show_tab("Face & Hair")
+	t.check(ed.face_hair.view.lowpoly_rig.figure.body_id == "female_slim", "and on every other tab that makes parts")
+	ed.show_tab("Character")
+	var short := ed.library.body_ids().find("male_short")
+	ed.preview._body_pick.select(short)
+	ed.preview._body_pick.item_selected.emit(short)
+	t.check(farmer.body_id == "male_short" and ed.body_id == "male_short" and not ed.trying_on(),
+		"a body chosen on the Character tab is the character's, and is then the body on every tab: nothing else "
+		+ "is tried on in its place")
+	ed.show_tab("Clothes")
+	t.check(cl.view.lowpoly_rig.figure.body_id == "male_short" and Workspace.option_value(cl._body_pick) == "male_short",
+		"the Clothes tab shows it")
+	ed.undo()
+	farmer = ed.wardrobe.character("farmer")             # undo reads the wardrobe again: another object
+	t.check(farmer.body_id == "male_heavy" and ed.body_id == "male_heavy" and cl.view.lowpoly_rig.figure.body_id == "male_heavy",
+		"undo gives the character its body back, and the tabs show that")
+	cl._body_pick.select(slim)
+	cl._body_pick.item_selected.emit(slim)
+	ed.select_character("traveler")
+	t.check(not ed.trying_on() and cl.view.lowpoly_rig.figure.body_id == ed.wardrobe.character("traveler").body_id,
+		"another character picked is shown on its own body: what was tried on the last is forgotten")
+	ed.select_character("farmer")
+
+	# A view moved by hand goes with the figure when the body changes, so that the figure is never left out of it.
+	cl.view.camera.moved_by_user = true
+	var tall := cl.view.lowpoly_rig.figure_aabb("")
+	cl.view.camera.target = tall.position + Vector3(0.5, 0.9, 0.5) * tall.size          # looking at the head
+	var far := cl.view.camera.distance
+	var dwarf := ed.library.body_ids().find("male_short")
+	cl._body_pick.select(dwarf)
+	cl._body_pick.item_selected.emit(dwarf)
+	var low := cl.view.lowpoly_rig.figure_aabb("")
+	t.check(low.size.y < tall.size.y - 0.05
+		and cl.view.camera.target.is_equal_approx(low.position + Vector3(0.5, 0.9, 0.5) * low.size)
+		and is_equal_approx(cl.view.camera.distance, far * low.size.y / tall.size.y),
+		"a view brought in on the head stays on the head of a shorter body (it looked over its head)")
+	cl.view.camera.moved_by_user = false
+	ed.select_character("farmer")
 
 	# Remembered for next time.
 	ed.select_character("villager")

@@ -28,8 +28,8 @@ const GRAY := Color8(160, 168, 184)
 
 var editor: CharacterEditor = null
 var view: PreviewView = null
-## The body, head, pose and shading shown: the editor's own, so the same on every tab. A tab that is not showing
-## catches up when it is brought forward.
+## The body, head, pose and shading on the stand: the editor's own, so the same on every tab that makes parts. A tab
+## that is not showing catches up when it is brought forward.
 var body_id: String:
 	get:
 		return editor.body_id if editor != null else "male_average"
@@ -104,6 +104,16 @@ func setup(p_editor: CharacterEditor) -> void:
 	editor.wardrobe_replaced.connect(func() -> void:
 		refresh()
 		mark_stale())
+	# A tab that could not rebuild because it was not showing catches up as soon as it is: whatever order the
+	# window tells things in, a tab brought forward never shows what it had before, or nothing.
+	visibility_changed.connect(func() -> void:
+		if _stale and is_visible_in_tree():
+			_catch_up.call_deferred())
+
+
+func _catch_up() -> void:
+	if _stale and is_visible_in_tree():
+		on_shown()
 
 
 ## The tab's name.
@@ -214,6 +224,15 @@ func _build_bar() -> void:
 	_shading_pick.tooltip_text = "Flat: every polygon one shade. Smooth: shade blended across polygons."
 
 
+## Override: the body and head this tab shows, and its bar says. The stand's, on the tabs that make parts.
+func shown_body() -> String:
+	return body_id
+
+
+func shown_head() -> String:
+	return head_shape
+
+
 ## Override: a body, a head or a pose was chosen in the bar.
 func body_chosen() -> void:
 	rebuild()
@@ -231,8 +250,10 @@ func pose_chosen() -> void:
 func refresh_bar() -> void:
 	if editor == null or editor.library == null or _body_pick == null:
 		return
-	body_id = refill_bodies(_body_pick, body_id)
-	select_value(_head_pick, head_shape)
+	var shown := refill_bodies(_body_pick, shown_body())
+	if shown != shown_body() and shown_body() == body_id:
+		body_id = shown                                  # a body the library has not got: the same sex's average
+	select_value(_head_pick, shown_head())
 	select_value(_pose_pick, pose)
 	select_value(_shading_pick, shading)
 	view.set_flat_shading(shading == "flat")
@@ -329,8 +350,12 @@ func rebuild() -> void:
 func lowpoly_status_text(figure: LowpolyFigure) -> String:
 	var body := editor.library.body(figure.body_id)
 	var cloth := view.lowpoly_rig.cloth_piece_count() if view.lowpoly_rig.figure == figure else 0
-	return "%s, %s head%s   |   %d polygons%s" % [
-		body.display_name() if body != null else figure.body_id, figure.head_shape, status_extra(),
+	var who := editor.current_character()
+	var tried := ""                                      # another body than the character's own: said, so it is no puzzle
+	if who != null and uses_character() and (figure.body_id != who.body_id or figure.head_shape != who.head_shape):
+		tried = " (tried on: not %s's own)" % who.name
+	return "%s, %s head%s%s   |   %d polygons%s" % [
+		body.display_name() if body != null else figure.body_id, figure.head_shape, tried, status_extra(),
 		figure.visible_polygons(), ", %d pieces of cloth" % cloth if cloth > 0 else ""]
 
 

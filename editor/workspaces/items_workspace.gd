@@ -6,7 +6,7 @@ extends Workspace
 ## (HeldItemShape; SPEC.md section 7.5), with the grip that says how a hand holds them.
 ##
 ## The item is put together by hand in the view (ItemStage): click a part to choose it, drag it to move it, pull the
-## squares on its sides to size it, the ring to turn it; the shape buttons above the view add a part. The panels'
+## squares on its sides to size it, the ring to turn it; the tools at the left of the view add a part. The panels'
 ## numbers follow, and are there for fine work. On the Grip sub-tab the view moves and turns the grip instead.
 ## Copy, cut and paste a part with Ctrl+C, Ctrl+X, Ctrl+V, in one item or from one to another.
 ##
@@ -21,6 +21,12 @@ const SHOW_LEFT := "L"
 const HINT_PARTS := "Drag a part: move.   Pull a square: size (Shift keeps its shape).   Drag the ring: turn.   " \
 	+ "Shift+click: choose more.   Drag empty space: turn the view."
 const HINT_GRIP := "Drag the hand: move the grip.   Drag the ring: turn it.   Drag empty space: turn the view."
+const HINT_HAND := "Shown in a hand. To change the item, set Show to: The item alone."
+const BAR_UNUSED := "Not used while the item is shown on its own. Set Show to a hand to try bodies and poses."
+## A kind of part in a word, for its tool.
+const TOOL_NAMES := {"box": "Box", "wedge": "Wedge", "cylinder": "Cylinder", "cone": "Cone", "sphere": "Sphere",
+	"outline": "Outline", "spin": "Side view"}
+const ICON := 22
 const HINT_KEYS := "Arrow keys: move a quarter unit   |   Ctrl+C copy   |   Ctrl+V paste   |   Ctrl+X cut   |   " \
 	+ "Delete   |   Ctrl+Z undo"
 const CENTER_TIPS: Array[String] = ["Put the chosen part on the item's middle, across (x 0)",
@@ -41,6 +47,8 @@ var _grip: GripPanel = null
 var _drawing: DrawingPanel = null
 var _hint: Label = null
 var _keys: Label = null
+var _tools: Array[Button] = []      ## the tools at the side of the view
+static var _icons := {}
 ## The parts copied or cut (Ctrl+C, Ctrl+X): pasted into this item or another.
 var _clipboard: Array = []
 var _hand_body := ""
@@ -91,40 +99,142 @@ func _on_section() -> void:
 	rebuild()
 
 
-## Above the view: a button for each kind of part, one to center the chosen part on each axis, and what the mouse
-## and the keys do.
+## The tools, in a strip down the left of the view, as a drawing program has them (owner, 2026-12: they were a row
+## of plain buttons above the view, which read as another row of tabs): a button for each kind of part, with a
+## picture of it, and one to center the chosen part on each axis. Above the view, what the mouse and the keys do.
+## Nothing here comes and goes: shown in a hand, the tools are grayed out.
 func _build_toolbar() -> void:
-	var bar := VBoxContainer.new()
-	var row := HFlowContainer.new()
-	var add := Label.new()
-	add.text = "Add a part:"
-	row.add_child(add)
+	var plate := PanelContainer.new()
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color8(44, 48, 60)
+	back.border_color = Color8(84, 90, 106)
+	back.set_border_width_all(1)
+	back.set_corner_radius_all(4)
+	back.set_content_margin_all(6)
+	plate.add_theme_stylebox_override("panel", back)
+	plate.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var side := VBoxContainer.new()
+	side.add_theme_constant_override("separation", 4)
+	plate.add_child(side)
+	side.add_child(_tool_title("Add a part"))
 	for kind in HeldItemShape.KINDS:
 		var button := Button.new()
-		button.text = HeldItemShape.kind_name(kind)
+		button.text = TOOL_NAMES[kind]
+		button.icon = kind_icon(kind)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.tooltip_text = "Add a %s on top of the item" % HeldItemShape.kind_label(kind).to_lower()
 		button.pressed.connect(add_part.bind(kind))
-		row.add_child(button)
-	row.add_child(VSeparator.new())
-	var center := Label.new()
-	center.text = "Center it on:"
-	row.add_child(center)
+		side.add_child(button)
+		_tools.append(button)
+	side.add_child(HSeparator.new())
+	side.add_child(_tool_title("Center it on"))
+	var axes := HBoxContainer.new()
 	for axis in 3:
 		var button := Button.new()
-		button.text = " %s " % ItemStage.AXES[axis]
+		button.text = ItemStage.AXES[axis]
 		button.tooltip_text = CENTER_TIPS[axis]
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(center_part.bind(axis))
-		row.add_child(button)
-	bar.add_child(row)
+		axes.add_child(button)
+		_tools.append(button)
+	side.add_child(axes)
+	view.add_side_tools(plate)
+
+	var said := VBoxContainer.new()
 	_hint = Label.new()
 	_hint.text = HINT_PARTS
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	bar.add_child(_hint)
+	said.add_child(_hint)
 	_keys = Label.new()
 	_keys.text = HINT_KEYS
 	_keys.add_theme_color_override("font_color", Color8(160, 168, 184))
-	bar.add_child(_keys)
-	view.add_item_toolbar(bar)
+	said.add_child(_keys)
+	view.add_row(said)
+
+
+func _tool_title(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_color_override("font_color", GRAY)
+	label.add_theme_font_size_override("font_size", 13)
+	return label
+
+
+## A small picture of a kind of part, for its tool: drawn in grays (a picture, never a color, tells them apart, with
+## the word beside it).
+static func kind_icon(kind: String) -> Texture2D:
+	if _icons.has(kind):
+		return _icons[kind]
+	var light := Color8(228, 231, 238)
+	var mid := Color8(168, 174, 190)
+	var dark := Color8(112, 118, 134)
+	var image := Image.create(ICON, ICON, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	match kind:
+		"box":
+			_fill(image, [Vector2(11, 2), Vector2(20, 6), Vector2(11, 10), Vector2(2, 6)], light)
+			_fill(image, [Vector2(2, 6), Vector2(11, 10), Vector2(11, 20), Vector2(2, 16)], mid)
+			_fill(image, [Vector2(11, 10), Vector2(20, 6), Vector2(20, 16), Vector2(11, 20)], dark)
+		"wedge":
+			_fill(image, [Vector2(2, 18), Vector2(14, 20), Vector2(14, 4)], mid)
+			_fill(image, [Vector2(14, 20), Vector2(20, 15), Vector2(14, 4)], dark)
+		"cylinder":
+			_fill(image, [Vector2(4, 6), Vector2(18, 6), Vector2(18, 17), Vector2(4, 17)], mid)
+			_fill(image, _oval(Vector2(11, 17), Vector2(7, 3)), mid)
+			_fill(image, _oval(Vector2(11, 6), Vector2(7, 3)), light)
+		"cone":
+			_fill(image, _oval(Vector2(11, 17), Vector2(8, 3)), dark)
+			_fill(image, [Vector2(11, 2), Vector2(19, 17), Vector2(3, 17)], mid)
+		"sphere":
+			_fill(image, _oval(Vector2(11, 11), Vector2(9, 9)), mid)
+			_fill(image, _oval(Vector2(8, 8), Vector2(3, 3)), light)
+		"outline":                                       # a shape drawn point by point: its corners marked
+			var shape := [Vector2(11, 2), Vector2(16, 8), Vector2(14, 20), Vector2(8, 20), Vector2(6, 8)]
+			_fill(image, shape, dark)
+			for point in shape:
+				_fill(image, _oval(point, Vector2(2, 2)), light)
+		"spin":                                          # half a side view, and the line it is spun round
+			_fill(image, [Vector2(11, 2), Vector2(15, 5), Vector2(13, 10), Vector2(18, 15), Vector2(18, 20), Vector2(11, 20)], mid)
+			for y in range(1, ICON - 1, 4):
+				_fill(image, [Vector2(10, y), Vector2(12, y), Vector2(12, y + 2), Vector2(10, y + 2)], light)
+	_icons[kind] = ImageTexture.create_from_image(image)
+	return _icons[kind]
+
+
+static func _oval(middle: Vector2, radius: Vector2) -> Array:
+	var out: Array = []
+	for i in 20:
+		var a := TAU * float(i) / 20.0
+		out.append(middle + Vector2(cos(a), sin(a)) * radius)
+	return out
+
+
+## Fill a polygon into a picture, its edge softened (four samples to a pixel).
+static func _fill(image: Image, points: Array, color: Color) -> void:
+	var polygon := PackedVector2Array(points)
+	for y in image.get_height():
+		for x in image.get_width():
+			var inside := 0
+			for sample in [Vector2(0.25, 0.25), Vector2(0.75, 0.25), Vector2(0.25, 0.75), Vector2(0.75, 0.75)]:
+				inside += 1 if Geometry2D.is_point_in_polygon(Vector2(x, y) + sample, polygon) else 0
+			if inside > 0:
+				var under := image.get_pixel(x, y)
+				var share := float(inside) / 4.0
+				image.set_pixel(x, y, Color(lerpf(under.r, color.r, share), lerpf(under.g, color.g, share),
+					lerpf(under.b, color.b, share), maxf(under.a, share)) if under.a > 0.0
+					else Color(color.r, color.g, color.b, share))
+
+
+## What the tab's controls are for now: shown in a hand, the tools and what the mouse does to parts are grayed out
+## (an item is changed on its own); on its own, the bar is (no body, head or pose is shown).
+func _show_what_applies() -> void:
+	var alone := show_mode == SHOW_ITEM
+	view.set_bar_used(not alone, BAR_UNUSED)
+	for tool in _tools:
+		tool.disabled = not alone
+	var parts := alone and stage_mode() == ItemStage.Mode.PARTS
+	_hint.text = HINT_HAND if not alone else (HINT_PARTS if parts else HINT_GRIP)
+	_keys.modulate = Color.WHITE if parts else Color(1, 1, 1, 0.4)
 
 
 ## A new or opened wardrobe: its first held item.
@@ -321,6 +431,7 @@ func make_request() -> CharacterRequest:
 
 
 func rebuild() -> void:
+	_show_what_applies()
 	if show_mode != SHOW_ITEM:
 		super.rebuild()
 		return
@@ -335,8 +446,6 @@ func rebuild() -> void:
 		stage.hand = ItemStage.hand_of(editor.library, body_id)
 		_hand_body = body_id
 	var mode := stage_mode()
-	_hint.text = HINT_GRIP if mode == ItemStage.Mode.GRIP else HINT_PARTS
-	_keys.visible = mode == ItemStage.Mode.PARTS
 	var it := held.item()
 	if it == null:
 		_shown_id = ""
@@ -355,7 +464,7 @@ func rebuild() -> void:
 func _show_status() -> void:
 	var it := held.item()
 	if it == null:
-		editor.show_status_line(self, "No held item yet: press one of the Add a part buttons above the view, or New.", "")
+		editor.show_status_line(self, "No held item yet: press one of the Add a part tools beside the view, or New.", "")
 		return
 	var what := ""
 	if stage_mode() == ItemStage.Mode.GRIP:

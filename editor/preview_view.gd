@@ -35,8 +35,8 @@ var pose_name: String = Poses.REST
 var fit_mode: int = Fit.FIGURE
 ## Whether a click on the figure is reported and the region under the pointer lit up.
 var painting := false: set = set_painting
-## What figure is shown: the workspace puts its Body, Head, Pose and Shading menus here. Hidden while an item is
-## shown on its own.
+## What figure is shown: the workspace puts its Body, Head, Pose and Shading menus here. It is always there, in the
+## same place on every tab (owner); where it is not used (an item shown on its own) it is grayed out, not hidden.
 var figure_bar: HFlowContainer = null
 
 var _container: SubViewportContainer = null
@@ -47,7 +47,7 @@ var _ground: MeshInstance3D = null
 var item_stage: ItemStage = null
 var showing_item := false
 var _readout: Label = null
-var _toolbars: Array[Control] = []
+var _side: VBoxContainer = null     ## at the left of the view: a tab's tools (the Items tab's parts to add)
 var _press_at := Vector2.INF        ## where the left button went down (INF: it is up)
 var _dragged := false
 var _hover := ""                    ## the region under the pointer
@@ -95,7 +95,14 @@ func _init() -> void:
 	# takes the camera over: _ready runs before layout settles, so a fit done
 	# then is against a pane size that is about to change.
 	_container.resized.connect(fit_if_untouched)
-	add_child(_container)
+	var across := HBoxContainer.new()
+	across.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	across.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(across)
+	_side = VBoxContainer.new()
+	_side.visible = false
+	across.add_child(_side)
+	across.add_child(_container)
 
 	_viewport = SubViewport.new()
 	_viewport.own_world_3d = true
@@ -165,14 +172,15 @@ func show_lowpoly(figure: LowpolyFigure, flat: bool) -> void:
 	lowpoly_rig.visible = true
 	_ground.visible = true
 	_readout.visible = not _hover_text.is_empty()
-	figure_bar.visible = true
 	_container.focus_mode = Control.FOCUS_NONE
 	if _hover.is_empty():
 		_container.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	camera.allow_flat = false                    # a figure is always looked at in perspective
-	for bar in _toolbars:
-		bar.visible = false
 	var first := lowpoly_rig.figure == null or was_item
+	# Another body under a view that was moved by hand: the view goes with the figure (looking at the boots, it
+	# goes on looking at the boots), so that a shorter body is not left below the picture or a taller one above it.
+	var was_body := lowpoly_rig.figure.body_id if lowpoly_rig.figure != null else ""
+	var was_bounds := lowpoly_rig.figure_aabb("") if lowpoly_rig.figure != null else AABB()
 	var lit := lowpoly_rig.highlighted.duplicate()
 	lowpoly_rig.figure = null           # so that the shading changes without making the old figure's mesh again
 	lowpoly_rig.flat_shading = flat
@@ -181,6 +189,8 @@ func show_lowpoly(figure: LowpolyFigure, flat: bool) -> void:
 		lowpoly_rig.highlight(lit)                              # the pointer is still over it
 	if first:
 		fit_if_untouched()
+	elif camera.moved_by_user and not was_body.is_empty() and was_body != figure.body_id:
+		camera.follow(was_bounds, lowpoly_rig.figure_aabb(""))
 
 
 func set_flat_shading(on: bool) -> void:
@@ -329,11 +339,8 @@ func show_item(item: GarmentItem, colors: Dictionary, selected: int, mode: int, 
 	lowpoly_rig.visible = false
 	_ground.visible = false
 	item_stage.visible = true
-	figure_bar.visible = false
 	_container.focus_mode = Control.FOCUS_CLICK
 	camera.allow_flat = true                     # straight-on views of an item are flat, to line parts up by eye
-	for bar in _toolbars:
-		bar.visible = true
 	item_stage.show_item(item, colors, selected, mode, also)
 	if first:
 		fit_if_untouched()
@@ -341,9 +348,31 @@ func show_item(item: GarmentItem, colors: Dictionary, selected: int, mode: int, 
 		fit_view()
 
 
-## A row of controls between the view buttons and the view, shown while an item is shown on its own.
-func add_item_toolbar(bar: Control) -> void:
-	add_child(bar)
-	move_child(bar, _container.get_index())
-	bar.visible = showing_item
-	_toolbars.append(bar)
+## A row between the bar and the view, for what a tab has to say about its view (the Items tab's mouse and keys).
+func add_row(row: Control) -> void:
+	add_child(row)
+	move_child(row, _side.get_parent().get_index())
+
+
+## Tools at the left of the view, one under the other (the Items tab's parts to add).
+func add_side_tools(tools: Control) -> void:
+	_side.add_child(tools)
+	_side.visible = true
+
+
+## Whether the bar's menus are used by what is shown. Where they are not they are grayed out, each saying `why`,
+## and stay where they are.
+func set_bar_used(used: bool, why: String = "") -> void:
+	for group in figure_bar.get_children():
+		for node in group.get_children():
+			var button := node as BaseButton
+			if button == null:
+				(node as CanvasItem).modulate = Color.WHITE if used else Color(1, 1, 1, 0.45)     # its name grays with it
+				continue
+			if not used and not button.has_meta("own_tip"):
+				button.set_meta("own_tip", button.tooltip_text)
+				button.tooltip_text = why
+			elif used and button.has_meta("own_tip"):
+				button.tooltip_text = String(button.get_meta("own_tip"))
+				button.remove_meta("own_tip")
+			button.disabled = not used

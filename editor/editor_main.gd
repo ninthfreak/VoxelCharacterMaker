@@ -53,11 +53,38 @@ var workspaces: Array = []
 ## always visible and always in the same place"). One of the wardrobe's saved characters, or "" when it has none.
 ## It is CHANGED only on the Character tab; the other tabs make parts, and show them on it.
 var character_id: String = ""
-## The body and head on the stand: what every view shows. A character picked puts its own here. On the tabs that
-## make parts (Face & Hair, Clothes, Items) another can be chosen in the bar to try a part on, which changes
-## nothing of the character; on the Character tab the bar's choice IS the character's.
-var body_id: String = "male_average"
-var head_shape: String = "round"
+## The body and head on the stand: what the tabs that make parts (Hair, Clothes, Items) show. They are the current
+## character's own, unless another was chosen in a bar there to try a part on: that changes nothing of the
+## character, and it is REMEMBERED from tab to tab (owner, 2026-12: "it doesn't always maintain context of which
+## body is selected" -- a visit to the Character tab used to put the character's own back). It is forgotten when
+## another character is picked, or when the character is given another body. The Character tab always shows the
+## character as it is, and the bar's choice there IS the character's.
+var body_id: String:
+	get:
+		if not _try_body.is_empty():
+			return _try_body
+		var who := current_character()
+		return who.body_id if who != null else _plain_body
+	set(value):
+		var who := current_character()
+		if who == null:
+			_plain_body = value
+		_try_body = "" if who == null or value == who.body_id else value
+var head_shape: String:
+	get:
+		if not _try_head.is_empty():
+			return _try_head
+		var who := current_character()
+		return who.head_shape if who != null else _plain_head
+	set(value):
+		var who := current_character()
+		if who == null:
+			_plain_head = value
+		_try_head = "" if who == null or value == who.head_shape else value
+var _try_body := ""                  ## a body being tried on ("": the character's own)
+var _try_head := ""
+var _plain_body := "male_average"    ## the figure shown when the wardrobe has no character
+var _plain_head := "round"
 ## The pose and shading the figure is shown in: one choice for every tab, as the body is (the bar above each view).
 var pose: String = Poses.REST
 var shading: String = "flat"
@@ -350,11 +377,22 @@ func _validate_character() -> void:
 		character_id = ids[0] if not ids.is_empty() else ""
 
 
+## The stand goes back to the character's own body and head: whatever was being tried on is forgotten.
 func _to_own_body() -> void:
+	_try_body = ""
+	_try_head = ""
+
+
+## Whether the stand shows another body or head than the current character's own.
+func trying_on() -> bool:
 	var who := current_character()
-	if who != null:
-		body_id = who.body_id
-		head_shape = who.head_shape
+	return who != null and (body_id != who.body_id or head_shape != who.head_shape)
+
+
+## The current character as it is, on its own body and head (the Character tab). With no character, a plain figure.
+func own_request() -> CharacterRequest:
+	var who := current_character()
+	return who.make_request(wardrobe) if who != null else CharacterRequest.make(body_id, head_shape, wardrobe)
 
 
 ## The selector says who is current, and is grayed out where the tab showing shows no character.
