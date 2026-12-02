@@ -552,7 +552,7 @@ func _refresh_mask(c: CharacterDef, shown: CharacterDef) -> void:
 	for menu in [_mask_pattern_pick, _mask_color_pick]:
 		(menu as OptionButton).disabled = c == null or none
 		(menu as OptionButton).tooltip_text = "No mask: choose Full face first." if none \
-			else ("Hockey adds small vent holes." if menu == _mask_pattern_pick else "")
+			else ("Hockey: black dots painted where a hockey mask has vents." if menu == _mask_pattern_pick else "")
 
 
 ## The glasses' menus: what the character has; what does not apply grayed out where it stands, saying why.

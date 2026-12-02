@@ -7,7 +7,8 @@ extends RefCounted
 ##
 ##   style     none, or full face: a flat mask from the forehead to under the chin, eye holes (respirator and face
 ##             shield may follow)
-##   pattern   plain, or hockey (vent holes): "hockey will just be one possible texture for it"
+##   pattern   plain, or hockey: black dots painted where a hockey mask has vents, not holes ("hockey will just be
+##             one possible texture for it"; "treat it as a texture only")
 ##
 ## A full-face mask is worn over the face: the face's brows and mouth, and glasses, are behind it (glasses are not
 ## drawn with it).

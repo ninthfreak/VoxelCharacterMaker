@@ -312,7 +312,7 @@ static func _masks(t: TestReport, ed: CharacterEditor) -> void:
 	pick.call(pv._mask_pattern_pick, "hockey")
 	pick.call(pv._mask_color_pick, "red 2")
 	t.check(villager.mask_pattern == "hockey" and count.call() > plain and villager.mask_color == "red 2",
-		"Hockey adds its vents; the color menu works")
+		"Hockey adds its dots; the color menu works")
 	ed.undo()
 	ed.undo()
 	ed.undo()

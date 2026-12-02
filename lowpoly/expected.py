@@ -40,8 +40,8 @@ head, hung by their own hang point (a sword's, turned over and a little round) o
 Glasses (glasses.py): every head, raised as a body raises it, each round or square, thin or thick, with every kind of
 lens: every polygon in order, corners to a ten-thousandth, and whether it is the frame or a lens.
 
-Masks (mask.py): the full-face mask, plain and hockey, on every head raised as a body raises it: every polygon in
-order, corners to a ten-thousandth.
+Masks (mask.py): the full-face mask, plain and hockey (its dots), on every head raised as a body raises it: every
+polygon in order, corners to a ten-thousandth, and whether it is the mask or a dot.
 
 Fists (held.fist): every body's right hand closed, and two left hands, on bare bodies with the round head: the hand's
 polygons hidden (their numbers in the figure) and the fist's polygons in order, corners to a ten-thousandth.
@@ -389,7 +389,7 @@ def mask_cases(tables):
         raise_ = load(lb.body_path(*body_id.split("_")))["head_raise"]
         made = mk.pieces(head, tables["eyes"]["box"], fc.EYE_SIZE, {"style": "full_face", "pattern": pattern}, raise_)
         out.append({"head": head_name, "body": body_id, "raise": raise_, "settings": {"style": "full_face", "pattern": pattern},
-                    "polygons": [[[round(float(x), 4) for x in v] for v in pts] for pts in made]})
+                    "polygons": [{"points": [[round(float(x), 4) for x in v] for v in pts], "role": role} for pts, role in made]})
     return out
 
 

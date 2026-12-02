@@ -2,8 +2,8 @@ class_name TestMasks
 extends RefCounted
 
 ## Masks (MaskSettings, LowpolyMask): the same corners as lowpoly/mask.py; one closed piece facing outward; in front
-## of the face, clear of the eyes; the hockey pattern's vents; a character's own values, kept in the file; drawn with
-## the face, over the glasses.
+## of the face, clear of the eyes; the hockey pattern's dots (painted, not holes); a character's own values, kept in
+## the file; drawn with the face, over the glasses.
 
 const EXPECTED_PATH := "res://tests/lowpoly_expected.json"
 
@@ -13,6 +13,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_shape(t, library)
 	_settings(t)
 	_on_a_character(t, library)
+	_dots_on_a_character(t, library)
 
 
 static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
@@ -33,11 +34,11 @@ static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
 			where = "%d polygons, expected %d" % [made.size(), want.size()]
 		else:
 			for i in want.size():
-				var pts: Array = want[i]
-				var got: Array = made[i]
-				if got.size() != pts.size():
+				var pts: Array = want[i]["points"]
+				var got: Array = made[i][0]
+				if got.size() != pts.size() or String(made[i][1]) != String(want[i]["role"]):
 					worst = INF
-					where = "polygon %d: %d corners, expected %d" % [i, got.size(), pts.size()]
+					where = "polygon %d: %d corners (%s), expected %d (%s)" % [i, got.size(), made[i][1], pts.size(), want[i]["role"]]
 					break
 				for k in pts.size():
 					var d := Vec64.norm(Vec64.sub(got[k], Vec64.v(pts[k][0], pts[k][1], pts[k][2])))
@@ -76,8 +77,9 @@ static func _shape(t: TestReport, library: LowpolyLibrary) -> void:
 	var head := library.head("round")
 	var cx := head.mirror_x
 	for pattern in ["plain", "hockey"]:
-		var made := LowpolyMask.pieces(head, 0.0, {"style": "full_face", "pattern": pattern})
-		var parts := LowpolyMask.half(pattern, cx)
+		var made: Array = LowpolyMask.pieces(head, 0.0, {"style": "full_face", "pattern": pattern}).filter(
+			func(piece: Array) -> bool: return piece[1] == "mask").map(func(piece: Array) -> Array: return piece[0])
+		var parts := LowpolyMask.half(cx)
 		var flat := LowpolyMask.strips(parts[0], parts[1])
 		var area := 0.0
 		for piece in flat:
@@ -120,11 +122,17 @@ static func _shape(t: TestReport, library: LowpolyLibrary) -> void:
 		t.check(symmetric and made.size() % 2 == 0, "%s: the right plate is the left's mirror image" % pattern)
 	var plain := LowpolyMask.pieces(head, 0.0, {"style": "full_face", "pattern": "plain"})
 	var hockey := LowpolyMask.pieces(head, 0.0, {"style": "full_face", "pattern": "hockey"})
-	t.check(LowpolyMask.half("plain", cx)[1].size() == 1 and LowpolyMask.half("hockey", cx)[1].size() == 1 + LowpolyMask.VENTS.size()
-		and hockey.size() > plain.size(), "plain has only the eye holes; the hockey pattern adds its vents")
+	var dots: Array = hockey.filter(func(piece: Array) -> bool: return piece[1] == "dot")
+	var dots_front := true
+	for piece in dots:
+		for q in piece[0]:
+			dots_front = dots_front and q[1] < head.face_y(q[0]) - LowpolyMask.OFF - LowpolyMask.THICK * 0.9
+	t.check(LowpolyMask.half(cx)[1].size() == 1 and hockey.size() == plain.size() + dots.size()
+		and dots.size() == 2 * LowpolyMask.DOTS.size() and dots_front,
+		"the only holes are the eyes'; the hockey pattern adds its dots on the front, no holes (owner: \"Just black dots will do\")")
 	# the eyes show through: the eye (an oval filling its box, seen from the front) is inside its hole
 	var eye_ok := true
-	var parts3 := LowpolyMask.half("plain", cx)
+	var parts3 := LowpolyMask.half(cx)
 	var hole: Array = parts3[1][0]
 	var poly2 := PackedVector2Array()
 	for p in hole:
@@ -203,3 +211,24 @@ static func _on_a_character(t: TestReport, library: LowpolyLibrary) -> void:
 	var head_box := fs.bounds("head")
 	t.check(lo > head_box.position.z - 2.0 and hi < head_box.end.z, "on a short body it is lowered with the head",
 		"mask %f..%f, head %f..%f" % [lo, hi, head_box.position.z, head_box.end.z])
+
+
+static func _dots_on_a_character(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("masks: the hockey pattern's dots")
+	var w := Wardrobe.create_default()
+	var who := w.character("villager")
+	who.mask = "full_face"
+	who.mask_pattern = "hockey"
+	who.mask_color = "red 2"
+	var f := LowpolyAssembler.assemble(library, who.make_request(w))
+	var dots := 0
+	var ok := true
+	for p in f.polygons:
+		if String(p["piece"]) == LowpolyMask.PIECE:
+			if String(p["at"]) == "dot":
+				dots += 1
+				ok = ok and p["color"] == GameColors.PUPIL and bool(p["unlit"])
+			else:
+				ok = ok and p["color"] == GameColors.color("red 2") and not bool(p["unlit"])
+	t.check(dots == 2 * LowpolyMask.DOTS.size() and ok,
+		"a red hockey mask: the mask red, its dots black and drawn in their own color (as the eyes' pupils)")

@@ -3,9 +3,10 @@
 The full-face mask is flat: two plates that meet down the middle of the face, each turned back 15 degrees as the
 face's own two patches are ("Two plates at fifteen degrees seems to look right, and the size is good"), standing OFF in
 front of the face and THICK thick, its outline an oval from the forehead to under the chin, a little larger than the
-face ("a bit exaggerated in size"). It has holes for the eyes; the hockey pattern adds small vent holes ("hockey will
-just be one possible texture for it"; plain has none). Nothing wraps round the head. The eye (domino) mask was tried
-and dropped: "it just doesn't read right."
+face ("a bit exaggerated in size"). It has holes for the eyes and no others. The hockey pattern paints black dots on
+its front where a hockey mask has vents ("hockey will just be one possible texture for it"; "I don't need the hockey
+mask to add actual holes ... Just black dots will do, treat it as a texture only"): flat polygons DOT_LIFT off the
+front. Nothing wraps round the head. The eye (domino) mask was tried and dropped: "it just doesn't read right."
 
 Each plate is cut into straight-sided strips across it (every corner of the outline and the holes starts a new strip;
 a strip that goes on between the same two edges is one piece), so the cut is the same whatever the numbers, and the
@@ -26,10 +27,11 @@ SPAN = 3                # outline corners between two of those points
 EYE_GROW = (0.45, 0.35) # the eye hole reaches this far beyond the eye's box, across and up
 EYE_POWER = 3.0         # its shape: a superellipse, squarish
 EYE_SIDES = 16
-# the hockey pattern's vents on one plate (across from the middle, height), before SIZE; the other plate's mirror them
-VENTS = ((0.5, 28.6), (1.3, 28.6), (0.9, 27.6), (4.6, 29.2), (4.9, 28.2), (0.6, 37.5), (1.5, 37.3))
-VENT_RADIUS = 0.3
-VENT_SIDES = 6
+# the hockey pattern's dots on one plate (across from the middle, height), before SIZE; the other plate's mirror them
+DOTS = ((0.5, 28.6), (1.3, 28.6), (0.9, 27.6), (4.6, 29.2), (4.9, 28.2), (0.6, 37.5), (1.5, 37.3))
+DOT_RADIUS = 0.3
+DOT_SIDES = 6
+DOT_LIFT = 0.03         # the dots stand this far off the mask's front
 
 
 def _smooth(points, per):
@@ -59,10 +61,10 @@ def _area2(poly):
     return sum(poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1] for i in range(len(poly)))
 
 
-def half(eye_box, eye_size, pattern, cx=12.0):
+def half(eye_box, eye_size, cx=12.0):
     """The left plate (the figure's right; across < 0) in its own flat terms (across along the plate, height):
-    (outline anticlockwise, the fold its edge from the top back to the bottom, holes clockwise). cx: the head's middle,
-    which the eye box's place is counted from."""
+    (outline anticlockwise, the fold its edge from the top back to the bottom, the eye hole clockwise). cx: the head's
+    middle, which the eye box's place is counted from."""
     c = np.cos(np.radians(ANGLE))
     ring = [(x * SIZE, MIDDLE + (z - MIDDLE) * SIZE) for x, z in OUTLINE]
     ring = ring + [(-x, z) for x, z in reversed(ring[1:-1])]                 # round the right side, then the left
@@ -76,9 +78,6 @@ def half(eye_box, eye_size, pattern, cx=12.0):
     middle = abs(x0 - cx) - 0.5 * w
     holes = [_superellipse((-middle / c, 0.5 * (29.0 + 37.0)), 0.5 * w * eye_size / c + EYE_GROW[0],
                            0.5 * h * eye_size + EYE_GROW[1], EYE_SIDES, EYE_POWER)]
-    if pattern == "hockey":
-        for x, z in VENTS:
-            holes.append(_superellipse((-x * SIZE / c, MIDDLE + (z - MIDDLE) * SIZE), VENT_RADIUS, VENT_RADIUS, VENT_SIDES, 2.0))
     holes = [hole[::-1] if _area2(hole) > 0 else hole for hole in holes]
     return outline, holes
 
@@ -122,13 +121,20 @@ def _piece(edges, pair, z0, z1, at):
     return kept
 
 
+def dots():
+    """The hockey pattern's dots on the left plate, in its flat terms: [corners]."""
+    c = np.cos(np.radians(ANGLE))
+    return [_superellipse((-x * SIZE / c, MIDDLE + (z - MIDDLE) * SIZE), DOT_RADIUS, DOT_RADIUS, DOT_SIDES, 2.0) for x, z in DOTS]
+
+
 def pieces(head, eye_box, eye_size, settings, raise_=0.0):
-    """The mask on a head raised onto its neck: [corners (3D)], each facing out: the left plate's front pieces, back
-    pieces and edges, then the right plate's (the left's mirror image). [] for none."""
+    """The mask on a head raised onto its neck: [(corners (3D), role)], role "mask" or "dot", each facing out: the left
+    plate's front pieces, back pieces, edges and (hockey) dots, then the right plate's (the left's mirror image). []
+    for none."""
     if settings.get("style", "none") != "full_face":
         return []
     cx = float(head["mirror_plane_x"])
-    outline, holes = half(eye_box, eye_size, settings.get("pattern", "plain"), cx)
+    outline, holes = half(eye_box, eye_size, cx)
     plane_y = float(head["eye_box"]["plane_y"])
     th = np.radians(ANGLE)
     place = lambda p, extra: np.array([cx + p[0] * np.cos(th), plane_y - OFF - extra + abs(p[0]) * np.sin(th),
@@ -154,6 +160,12 @@ def pieces(head, eye_box, eye_size, settings, raise_=0.0):
             outward = place(0.5 * (a + b) + np.array([d[1], -d[0]]) * 1e-3, 0.5 * THICK) - place(0.5 * (a + b), 0.5 * THICK)
             n = sum(np.cross(quad[i], quad[(i + 1) % 4]) for i in range(4))
             left.append(quad if n @ outward > 0 else quad[::-1])
+    left = [(poly, "mask") for poly in left]
+    if settings.get("pattern", "plain") == "hockey":
+        for dot in dots():
+            front = [place(p, THICK + DOT_LIFT) for p in dot]
+            n = sum(np.cross(front[i], front[(i + 1) % len(front)]) for i in range(len(front)))
+            left.append((front if n @ out_n > 0 else front[::-1], "dot"))
     mirror = lambda p: np.array([2 * cx - p[0], p[1], p[2]])
-    right = [[mirror(p) for p in poly][::-1] for poly in left]
-    return [np.array(poly) for poly in left + right]
+    right = [([mirror(p) for p in poly][::-1], role) for poly, role in left]
+    return [(np.array(poly), role) for poly, role in left + right]

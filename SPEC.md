@@ -70,7 +70,8 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   starting choice ("Assume clear lenses for now"; maybe highly reflective in the end). See-through polygons are drawn
   as a mesh of their own, over the figure (`LowpolyRig.glass_instance`). Set on the Character tab's Face & hair page.
 - **A mask is the character's own values too** (owner, 2026-12; NOTES 4zzh): a style (none, or full face), a pattern
-  (plain, or hockey: vent holes; "hockey will just be one possible texture for it") and a color. The full-face mask is
+  (plain, or hockey: black dots painted where a hockey mask has vents, no holes; "treat it as a texture only") and a
+  color. The full-face mask is
   flat: two plates meeting down the middle of the face, each turned back 15 degrees as the face's patches are, 0.6 in
   front of the face and 0.3 thick, an oval from the forehead to under the chin a little larger than the face, with eye
   holes; nothing wraps round the head (`lowpoly/mask.py`, `LowpolyMask`). It is drawn with the face, over the brows

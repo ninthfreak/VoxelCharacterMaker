@@ -6,9 +6,10 @@ extends RefCounted
 ## precision and checked against it corner by corner (tests/test_masks.gd). Read that file for the rule.
 ##
 ## The full-face mask is two flat plates that meet down the middle of the face, each turned back as the face's patches
-## are, OFF in front of it and THICK thick: an oval outline a little larger than the face, eye holes, and with the
-## hockey pattern vent holes. Each plate is cut into straight-sided strips (the same cut as the Python's); the right
-## plate is the left's mirror image. Every corner follows the head.
+## are, OFF in front of it and THICK thick: an oval outline a little larger than the face and eye holes. The hockey
+## pattern paints black dots on its front (no holes: "treat it as a texture only"), drawn in their own color like the
+## eyes' pupils. Each plate is cut into straight-sided strips (the same cut as the Python's); the right plate is the
+## left's mirror image. Every corner follows the head.
 
 const PIECE := "mask"
 const OFF := 0.6
@@ -21,9 +22,10 @@ const SPAN := 3
 const EYE_GROW := [0.45, 0.35]
 const EYE_POWER := 3.0
 const EYE_SIDES := 16
-const VENTS := [[0.5, 28.6], [1.3, 28.6], [0.9, 27.6], [4.6, 29.2], [4.9, 28.2], [0.6, 37.5], [1.5, 37.3]]
-const VENT_RADIUS := 0.3
-const VENT_SIDES := 6
+const DOTS := [[0.5, 28.6], [1.3, 28.6], [0.9, 27.6], [4.6, 29.2], [4.9, 28.2], [0.6, 37.5], [1.5, 37.3]]
+const DOT_RADIUS := 0.3
+const DOT_SIDES := 6
+const DOT_LIFT := 0.03
 
 
 ## Add a character's mask to a figure, on its head raised by `raise`.
@@ -32,12 +34,13 @@ static func add(figure: LowpolyFigure, head: LowpolyLibrary.Head, raise: float, 
 	if m.is_empty():
 		return
 	var color := GameColors.color(String(m["color"]))
-	for poly in pieces(head, raise, m):
+	for piece in pieces(head, raise, m):
 		var corners := PackedInt32Array()
-		for q in poly:
+		for q in piece[0]:
 			corners.push_back(figure.add_point(q, {"head": 1.0}))
-		figure.polygons.append({"corners": corners, "color": color, "region": "", "part": "head", "piece": PIECE,
-			"hidden": false, "by": "", "at": ""})
+		var dot := String(piece[1]) == "dot"
+		figure.polygons.append({"corners": corners, "color": GameColors.PUPIL if dot else color, "region": "", "part": "head",
+			"piece": PIECE, "hidden": false, "by": "", "at": String(piece[1]), "unlit": dot})
 
 
 static func _smooth(points: Array, per: int) -> Array:
@@ -84,8 +87,8 @@ static func _reversed(a: Array) -> Array:
 
 
 ## The left plate in its own flat terms: [outline anticlockwise (the fold its edge from the top back to the bottom),
-## holes clockwise], each point [across, height].
-static func half(pattern: String, cx: float) -> Array:
+## [the eye hole, clockwise]], each point [across, height].
+static func half(cx: float) -> Array:
 	var c := cos(deg_to_rad(ANGLE))
 	var ring: Array = []
 	for p in OUTLINE:
@@ -104,10 +107,6 @@ static func half(pattern: String, cx: float) -> Array:
 	var middle := absf(float(EyeSet.BOX_X0) - cx) - 0.5 * w
 	var holes: Array = [_superellipse([-middle / c, 0.5 * (29.0 + 37.0)], 0.5 * w * LowpolyFace.EYE_SIZE / c + EYE_GROW[0],
 		0.5 * h * LowpolyFace.EYE_SIZE + EYE_GROW[1], EYE_SIDES, EYE_POWER)]
-	if pattern == "hockey":
-		for v in VENTS:
-			holes.append(_superellipse([-float(v[0]) * SIZE / c, MIDDLE + (float(v[1]) - MIDDLE) * SIZE], VENT_RADIUS, VENT_RADIUS,
-				VENT_SIDES, 2.0))
 	var turned: Array = []
 	for hole in holes:
 		turned.append(_reversed(hole) if _area2(hole) > 0.0 else hole)
@@ -189,12 +188,22 @@ static func _newell(poly: Array) -> PackedFloat64Array:
 	return n
 
 
-## The mask on a head raised onto its neck: [corners (PackedFloat64Array each)], each facing out, in mask.py's order.
+## The hockey pattern's dots on the left plate, in its flat terms.
+static func dots() -> Array:
+	var c := cos(deg_to_rad(ANGLE))
+	var out: Array = []
+	for v in DOTS:
+		out.append(_superellipse([-float(v[0]) * SIZE / c, MIDDLE + (float(v[1]) - MIDDLE) * SIZE], DOT_RADIUS, DOT_RADIUS, DOT_SIDES, 2.0))
+	return out
+
+
+## The mask on a head raised onto its neck: [[corners (PackedFloat64Array each), role ("mask" or "dot")]], each facing
+## out, in mask.py's order.
 static func pieces(head: LowpolyLibrary.Head, raise: float, settings: Dictionary) -> Array:
 	if String(settings.get("style", MaskSettings.NONE)) != MaskSettings.FULL_FACE:
 		return []
 	var cx := head.mirror_x
-	var parts := half(String(settings.get("pattern", MaskSettings.DEFAULT_PATTERN)), cx)
+	var parts := half(cx)
 	var outline: Array = parts[0]
 	var holes: Array = parts[1]
 	var th := deg_to_rad(ANGLE)
@@ -220,9 +229,14 @@ static func pieces(head: LowpolyLibrary.Head, raise: float, settings: Dictionary
 			var mid := [0.5 * (float(a[0]) + float(b[0])), 0.5 * (float(a[1]) + float(b[1]))]
 			var outward := Vec64.sub(place.call([mid[0] + d[1] * 1e-3, mid[1] - d[0] * 1e-3], 0.5 * THICK), place.call(mid, 0.5 * THICK))
 			left.append(quad if Vec64.dot(_newell(quad), outward) > 0.0 else _reversed(quad))
-	var all := left.duplicate()
-	for poly in left:
-		var mirrored: Array = (poly as Array).map(func(p: PackedFloat64Array) -> PackedFloat64Array: return Vec64.v(2.0 * cx - p[0], p[1], p[2]))
+	var roled: Array = left.map(func(poly: Array) -> Array: return [poly, "mask"])
+	if String(settings.get("pattern", MaskSettings.DEFAULT_PATTERN)) == "hockey":
+		for dot in dots():
+			var front: Array = (dot as Array).map(func(p: Array) -> PackedFloat64Array: return place.call(p, THICK + DOT_LIFT))
+			roled.append([front if Vec64.dot(_newell(front), out_n) > 0.0 else _reversed(front), "dot"])
+	var all := roled.duplicate()
+	for piece in roled:
+		var mirrored: Array = (piece[0] as Array).map(func(p: PackedFloat64Array) -> PackedFloat64Array: return Vec64.v(2.0 * cx - p[0], p[1], p[2]))
 		mirrored.reverse()
-		all.append(mirrored)
+		all.append([mirrored, piece[1]])
 	return all
