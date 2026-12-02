@@ -589,10 +589,10 @@ def sheet_beards():
         return mr.render(prep, yaw, pitch, **frame)
 
     lengths = list(fh.LENGTHS)
-    rows = [("1. Four parts, each on or off", "shown at the short length, so that the shapes are clear. \"Cheeks\" is the name used here for the part between the sideburns and the goatee: "
+    rows = [("1. Four areas of the face", "each shown alone at the short length, so that the shapes are clear. \"Cheeks\" is the name used here for the part between the sideburns and the goatee: "
              "the jaw, the lower cheeks and the face beside the mouth.", band([tile(0, 8, (part,)) for part in fh.PARTS] + [tile(0, 8, fh.PARTS)], list(fh.PARTS) + ["all four: a full beard"], gap_after=(3,))),
             ("", "", band([tile(40, 10, (part,)) for part in fh.PARTS] + [tile(40, 10, fh.PARTS)], [f"{part}, turned" for part in fh.PARTS] + ["all four, turned"], gap_after=(3,)))]
-    rows.append(("2. One length for every part, done the way clothes do bulk", "stubble: a tint, flush with the face. Short: opaque, still flush. Medium and long: grown out from the face, "
+    rows.append(("2. The lengths, done the way clothes do bulk", "stubble: a tint, flush with the face. Short: opaque, still flush. Medium and long: grown out from the face, "
                  f"by {fh.LENGTHS['medium']:g} and {fh.LENGTHS['long']:g} steps of bulk, with edges like a sleeve's. Shown: a full beard (every part on).",
                  band([tile(0, 8, fh.PARTS, ln) for ln in lengths] + [tile(40, 10, fh.PARTS, ln) for ln in lengths[1:3]], lengths + [f"{ln}, turned" for ln in lengths[1:3]], gap_after=(3,))))
     rows.append(("", "", band([tile(90, 5, fh.PARTS, ln) for ln in lengths] + [tile(40, 10, fh.PARTS, ln, hair=None) for ln in ("short", "long")],
@@ -604,8 +604,8 @@ def sheet_beards():
     rows.append(("4. The length on other styles", "a mustache or sideburns on their own, grown out a whole step, stand off the face as much as a full beard does",
                  band([tile(40, 10, parts, ln) for parts, ln, _ in plan], [p[2] for p in plan], gap_after=(3,))))
     plan = [({"mustache": "long", "goatee": "short"}, "mustache long, goatee short"),
-            ({"sideburns": "medium", "cheeks": "stubble", "goatee": "long"}, "sideburns medium, cheeks stubble, goatee long"),
-            ({"mustache": "medium", "sideburns": "stubble", "goatee": "stubble", "cheeks": "stubble"}, "stubble, with a medium mustache")]
+            ({"sideburns": "medium", "cheeks": "stubble", "goatee": "long"}, "three areas, three lengths"),
+            ({"mustache": "medium", "sideburns": "stubble", "goatee": "stubble", "cheeks": "stubble"}, "stubble, medium mustache")]
     rows.append(("5. A length for each area", "in the game a character has a length for each of the four areas, or none there: "
                  "they need not be the same. Where two lengths meet, the longer has its own edge.",
                  band([tile(0, 8, facial=f) for f, _ in plan] + [tile(40, 10, facial=f) for f, _ in plan],

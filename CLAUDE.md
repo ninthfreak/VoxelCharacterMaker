@@ -29,6 +29,13 @@ than silently changing course.
 - **What belongs to the person is chosen for the person**: skin, hair color, eye color are the character's, each a
   short list of natural colors or any of the 64. A part never carries one (a hair style had hair colors until
   2026-12; the owner: "That was a terrible way to implement"). Before giving a part a property, ask whose it is.
+- **A few values on the character beat a maker.** Facial hair is four lengths on the character (mustache,
+  sideburns, goatee, cheeks), not an item made on a page of its own (it was, until 2026-12; the owner: "you made
+  a beard maker which is unnecessary when each character can just have those values"). Only hair styles, clothes
+  and held items are made in the editor. Before building a page that makes a kind of thing, ask how many of them
+  there will ever be, and whether a handful of values on the character says the same.
+- **Nothing comes and goes.** A control that does not apply now is grayed out where it stands, and says why; it is
+  not hidden. A choice made on one tab is still made after a visit to another.
 - Anything the owner edits must be edited by hand: click, drag, handles in the view. Number boxes are for fine work
   and exact places only, never the main way in (owner, on the first Items tab: "I'm not a machine like you").
 - Use the conventions every program uses before borrowing one tool's own: Ctrl+C / Ctrl+V / Ctrl+X, Ctrl+Z, Delete.
