@@ -2640,6 +2640,31 @@ grayed out, saying why; the lens color is grayed out for clear lenses.
 **Checked**: the Godot suite (911); `lowpoly/check.py`; every head on two bodies, the four starter characters, from
 the side, above and below, and at game size.
 
+## 4zzh. The full-face mask
+
+**What the owner said** (2026-12): of the first mock-ups (masks wrapped round the front of the head: a Mardi Gras
+band with wings and feathers, a full face), "I don't like those ... I don't want them to wrap around the head at all.
+They should either be only two surfaces at a slight angle from each other to imply they are shaped to a face, or
+completely flat. For the full face mask think flat hockey mask. Both will need to be a bit exaggerated in size." Of
+the second (a flat eye mask and a flat hockey mask; one plate, two at 8 degrees, two at 15; two sizes): "Two plates at
+fifteen degrees seems to look right, and the size is good. Ship it like this, hockey will just be one possible texture
+for it." No vent holes in general; the eye mask: "it just doesn't read right. Kill it."
+
+**Built as the character's own values** (as glasses): `mask` (none, full_face), `mask_pattern` (plain, hockey),
+`mask_color` (the game's colors). Wardrobe file version 12. Two flat plates meeting down the middle, each turned back
+15 degrees, 0.6 in front of the face and 0.3 thick; the outline an oval from the forehead to under the chin, 1.1 times
+the base size (the smaller of the two shown); eye holes round the eyes; hockey adds seven vents a side. Each plate is
+cut into straight-sided strips (every corner starts a new strip; one that goes on between the same two edges is one
+piece), the same cut in Python (`mask.py`) and the game (`LowpolyMask`), checked on five masks; the right plate is the
+left's mirror image. Drawn with the face. A full-face mask is worn over glasses: they are kept but not drawn, and the
+Character tab grays their menus out, saying why. A click on the mask picks the head.
+
+**Editor.** A Mask group under Glasses on the Face & hair page: Mask (None, Full face), Pattern (Plain, Hockey), Mask
+color.
+
+**Checked**: the Godot suite (942); `lowpoly/check.py`; every head on two bodies, the four starter characters, from
+the front, three quarters, the side and below, and at game size.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

@@ -69,6 +69,13 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   `LowpolyGlasses`), and drawn with the face, so changing them does not dress the figure again. Clear lenses are the
   starting choice ("Assume clear lenses for now"; maybe highly reflective in the end). See-through polygons are drawn
   as a mesh of their own, over the figure (`LowpolyRig.glass_instance`). Set on the Character tab's Face & hair page.
+- **A mask is the character's own values too** (owner, 2026-12; NOTES 4zzh): a style (none, or full face), a pattern
+  (plain, or hockey: vent holes; "hockey will just be one possible texture for it") and a color. The full-face mask is
+  flat: two plates meeting down the middle of the face, each turned back 15 degrees as the face's patches are, 0.6 in
+  front of the face and 0.3 thick, an oval from the forehead to under the chin a little larger than the face, with eye
+  holes; nothing wraps round the head (`lowpoly/mask.py`, `LowpolyMask`). It is drawn with the face, over the brows
+  and the mouth; glasses are kept but not drawn under it. An eye (domino) mask was tried and dropped: "it just
+  doesn't read right." A respirator and a face shield may follow.
 - **Held items are low-poly too** (owner, 2026-11): weapons, shields, tools, a potion being drunk. The world will be
   voxel blocks; the characters and what they hold are not. Items are made in the same editor, from simple shapes
   placed, turned and sized, as in a beginner's CAD tool (section 7.5).

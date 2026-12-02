@@ -29,6 +29,7 @@ against the Python corner by corner.
 | Faces: eye sets, colors, twelve lid states, lids, brows, a mouth, six skin tones | done |
 | Facial hair: a length for each of four areas of the face, on the character | done |
 | Glasses: round or square, thin or thick, lenses none, clear, tinted or solid, frame and lens colors, on the character | done |
+| Full-face mask: flat, plain or hockey, a color, on the character | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
 | One-file wardrobe (v5: saved characters, held items, layers) with exact round-trip | done; older files and the old facial hair styles still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
@@ -105,7 +106,8 @@ the view, right-drag moves it, the wheel zooms.
   by its name), *Face & hair* (skin tone, eyelids, mouth, brows, eyes, hair,
   face accessory, facial hair: Mustache, Sideburns, Goatee and Cheeks,
   each None, Stubble, Short, Medium or Long, and glasses: Round or Square,
-  Thin or Thick, Lenses, Frame color, Lens color), *Clothes* (an outfit, each item on or off by
+  Thin or Thick, Lenses, Frame color, Lens color, and a mask: Full face,
+  Plain or Hockey, Mask color), *Clothes* (an outfit, each item on or off by
   layer and in which of its palettes, and keeping what is worn as an outfit)
   and *Held* (what is in each hand, and what hangs at the left hip, the right
   hip and on the back). **Skin tone, Hair color and Eye color**

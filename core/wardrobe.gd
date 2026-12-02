@@ -48,11 +48,13 @@ extends RefCounted
 ##      file opens with nothing carried, and its items hang from their grips.
 ##  11  a saved character has glasses of its own (GlassesSettings): "glasses" (none, round, square),
 ##      "glasses_thickness", "glasses_lenses", "glasses_frame", "glasses_lens". An older file opens with none.
+##  12  a saved character has a mask of its own (MaskSettings): "mask" (none, full_face), "mask_pattern" (plain,
+##      hockey), "mask_color". An older file opens with none.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 11                 ## 11: glasses (10: carry spots and hang points; 9: facial hair on the character...)
+const VERSION := 12                 ## 12: masks (11: glasses; 10: carry spots and hang points; 9: facial hair...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed

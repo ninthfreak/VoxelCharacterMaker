@@ -23,6 +23,9 @@ var facial: Dictionary = {}
 ## Glasses: the character's own values (GlassesSettings.clean: style, thickness, lenses, frame, lens), {} for none.
 ## Drawn with the face (LowpolyGlasses), so a change of glasses does not dress the figure again.
 var glasses: Dictionary = {}
+## A mask: the character's own values (MaskSettings.clean: style, pattern, color), {} for none. Drawn with the face;
+## a full-face mask hides the glasses.
+var mask: Dictionary = {}
 ## Held items: Array of {"item": id, "palette": name, "side": "R" or "L"} (RegionMap's sides; "R" the figure's
 ## right hand). Drawn with the face, after everything worn (LowpolyAssembler.face_on), so a change of what is held
 ## does not dress the figure again.

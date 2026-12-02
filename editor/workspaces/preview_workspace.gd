@@ -18,7 +18,8 @@ extends Workspace
 ##
 ##   Who            its name; New, Duplicate, Delete; what it is made of
 ##   Face & hair    skin, eyelids, mouth, brows, eyes, hair, facial hair (four areas, a length each), face accessory,
-##                  glasses (a frame shape, a thickness, lenses, the frame's and the lens's colors)
+##                  glasses (a frame shape, a thickness, lenses, the frame's and the lens's colors), a mask (a style,
+##                  a pattern, a color)
 ##   Clothes        an outfit, and each item on or off, by layer; saving what is worn as an outfit
 ##   Held           what is in each hand, and what hangs at each carry spot (the hips, the back)
 ##
@@ -76,6 +77,9 @@ var glasses_frame: String:
 var glasses_lens: String:
 	get: return _of("glasses_lens", GlassesSettings.DEFAULT_LENS)
 	set(value): _put("glasses_lens", value)
+var mask_color: String:
+	get: return _of("mask_color", MaskSettings.DEFAULT_COLOR)
+	set(value): _put("mask_color", value)
 var accessory_id: String:
 	get: return _of("accessory_id", "")
 	set(value): _put("accessory_id", value)
@@ -131,6 +135,9 @@ var _glasses_thick_pick: OptionButton = null
 var _glasses_lenses_pick: OptionButton = null
 var _glasses_frame_pick: OptionButton = null
 var _glasses_lens_pick: OptionButton = null
+var _mask_pick: OptionButton = null
+var _mask_pattern_pick: OptionButton = null
+var _mask_color_pick: OptionButton = null
 var _accessory_pick: OptionButton = null
 var _accessory_palette_pick: OptionButton = null
 var _right_pick: OptionButton = null
@@ -155,7 +162,7 @@ const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone
 	"left_hip_id": "left hip", "left_hip_palette": "left hip colors", "right_hip_id": "right hip",
 	"right_hip_palette": "right hip colors", "back_id": "back", "back_palette": "back colors", "glasses": "glasses",
 	"glasses_thickness": "glasses thickness", "glasses_lenses": "lenses", "glasses_frame": "frame color",
-	"glasses_lens": "lens color"}
+	"glasses_lens": "lens color", "mask": "mask", "mask_pattern": "mask pattern", "mask_color": "mask color"}
 
 
 func title() -> String:
@@ -262,6 +269,18 @@ func _build() -> void:
 		func(value: String) -> void: _choose_color("glasses_frame", _glasses_frame_pick, value, "Frame color"))
 	_glasses_lens_pick = picker(face, "Lens color", [], [],
 		func(value: String) -> void: _choose_color("glasses_lens", _glasses_lens_pick, value, "Lens color"))
+
+	# A mask: the character's own values too.
+	heading(face, "Mask")
+	_mask_pick = picker(face, "Mask", MaskSettings.STYLES,
+		MaskSettings.STYLES.map(func(v: String) -> String: return MaskSettings.label(v)),
+		func(value: String) -> void: _choose("mask", value))
+	_mask_pick.tooltip_text = "A full-face mask is worn over the face: the brows, the mouth and glasses are behind it."
+	_mask_pattern_pick = picker(face, "Pattern", MaskSettings.PATTERNS,
+		MaskSettings.PATTERNS.map(func(v: String) -> String: return MaskSettings.label(v)),
+		func(value: String) -> void: _choose("mask_pattern", value))
+	_mask_color_pick = picker(face, "Mask color", [], [],
+		func(value: String) -> void: _choose_color("mask_color", _mask_color_pick, value, "Mask color"))
 
 	var dress := page("Clothes")
 	_outfit_pick = picker(dress, "Outfit", [], [], func(value: String) -> void:
@@ -377,7 +396,7 @@ func _choose_all_facial(length: String) -> void:
 ## that is one of the game's colors, which is then an entry of its own): after these
 ## the menus are filled again; after any other, only the summary changes.
 const REFILLS: Array[String] = ["eye_set_id", "hair_id", "accessory_id", "right_hand_id", "left_hand_id", "left_hip_id",
-	"right_hip_id", "back_id", "glasses", "glasses_lenses", "glasses_frame", "glasses_lens",
+	"right_hip_id", "back_id", "glasses", "glasses_lenses", "glasses_frame", "glasses_lens", "mask", "mask_color",
 	"skin_tone", "hair_color", "eye_color", "brow_hair", "mustache", "sideburns", "goatee", "cheeks"]
 ## An item chosen, and the palette that goes back to the item's first with it.
 const PALETTE_OF := {"eye_set_id": "eye_palette", "hair_id": "hair_palette",
@@ -506,6 +525,7 @@ func refresh() -> void:
 	_fill_slot(_left_pick, GarmentItem.HELD, shown.left_hand_id, "(nothing)")
 	_fill_palettes(_left_palette_pick, w.item(shown.left_hand_id), shown.left_hand_palette)
 	_refresh_glasses(c, shown)
+	_refresh_mask(c, shown)
 	for spot in CharacterDef.CARRIED:
 		var id_now := String(shown.get(spot[0]))
 		_fill_slot(_spot_picks[spot[0]], GarmentItem.HELD, id_now, "(nothing)")
@@ -520,9 +540,25 @@ func refresh() -> void:
 	_refresh_summary()
 
 
+## The mask's menus, as the glasses'.
+func _refresh_mask(c: CharacterDef, shown: CharacterDef) -> void:
+	var none := shown.mask == MaskSettings.NONE
+	select_value(_mask_pick, shown.mask)
+	select_value(_mask_pattern_pick, shown.mask_pattern)
+	_fill_color_menu(_mask_color_pick, MaskSettings.COLOR_CHOICES,
+		MaskSettings.COLOR_CHOICES.map(func(n: String) -> Texture2D: return EditorPanel.swatch(GameColors.color(n))),
+		shown.mask_color, "%s", MaskSettings.COLOR_NAMES)
+	_mask_pick.disabled = c == null
+	for menu in [_mask_pattern_pick, _mask_color_pick]:
+		(menu as OptionButton).disabled = c == null or none
+		(menu as OptionButton).tooltip_text = "No mask: choose Full face first." if none \
+			else ("Hockey adds small vent holes." if menu == _mask_pattern_pick else "")
+
+
 ## The glasses' menus: what the character has; what does not apply grayed out where it stands, saying why.
 func _refresh_glasses(c: CharacterDef, shown: CharacterDef) -> void:
 	var none := shown.glasses == GlassesSettings.NONE
+	var masked := shown.mask != MaskSettings.NONE
 	select_value(_glasses_pick, shown.glasses)
 	select_value(_glasses_thick_pick, shown.glasses_thickness)
 	select_value(_glasses_lenses_pick, shown.glasses_lenses)
@@ -542,6 +578,10 @@ func _refresh_glasses(c: CharacterDef, shown: CharacterDef) -> void:
 	_glasses_lens_pick.disabled = c == null or none or not colored
 	_glasses_lens_pick.tooltip_text = "No glasses: choose Round or Square first." if none \
 		else ("" if colored else "Only tinted and solid lenses have a color of their own.")
+	if masked:                                           # under a full-face mask they are kept, but not shown
+		for menu in [_glasses_pick, _glasses_thick_pick, _glasses_lenses_pick, _glasses_frame_pick, _glasses_lens_pick]:
+			(menu as OptionButton).disabled = true
+			(menu as OptionButton).tooltip_text = "Under the full-face mask: not shown. Take the mask off to change them."
 
 
 ## A menu's last entry, which is not a choice but opens the chart of the game's colors.
@@ -744,7 +784,9 @@ func _refresh_summary() -> void:
 	lines.append("Hair: %s, %s" % [c.hair_color, _in_palette(hair.name, hair.palettes.size(), shown.hair_palette)
 		if hair != null else "none (bald)"])
 	lines.append("Facial hair: %s" % FacialHairSettings.describe(c.facial()))
-	lines.append("Glasses: %s" % GlassesSettings.describe(c.glasses_settings()))
+	lines.append("Glasses: %s%s" % [GlassesSettings.describe(c.glasses_settings()),
+		" (under the mask)" if not c.mask_settings().is_empty() and not c.glasses_settings().is_empty() else ""])
+	lines.append("Mask: %s" % MaskSettings.describe(c.mask_settings()))
 	var accessory := w.item(shown.accessory_id) if not shown.accessory_id.is_empty() else null
 	if accessory != null:
 		lines.append("Face accessory: %s" % _in_palette(accessory.name, accessory.palettes.size(), shown.accessory_palette))

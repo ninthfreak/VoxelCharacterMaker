@@ -52,6 +52,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_hair_tab(t, ed)
 	_facial_hair(t, ed)
 	_glasses(t, ed)
+	_masks(t, ed)
 	_clothes(t, ed)
 	_paint(t, ed)
 	_shape_colors(t, ed)
@@ -271,6 +272,53 @@ static func _glasses(t: TestReport, ed: CharacterEditor) -> void:
 	ed.undo()
 	villager = ed.wardrobe.character("villager")
 	t.check(villager.glasses == "none" and (parts.call() as Array)[0] == 0, "and the glasses off")
+
+
+static func _masks(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: a mask is values of the character")
+	_fresh(ed)
+	ed.show_tab("Character")
+	ed.select_character("villager")
+	var pv := ed.preview
+	pv.show_section("Face & hair")
+	pv.refresh()
+	var villager := ed.wardrobe.character("villager")
+	var pick := func(option: OptionButton, value: String) -> void:
+		for i in option.item_count:
+			if String(option.get_item_metadata(i)) == value:
+				option.select(i)
+				option.item_selected.emit(i)
+				return
+	var count := func() -> int:
+		var n := 0
+		for poly in pv.view.lowpoly_rig.figure.polygons:
+			n += 1 if String(poly["piece"]) == LowpolyMask.PIECE else 0
+		return n
+	t.check(Workspace.option_value(pv._mask_pick) == "none" and pv._mask_pattern_pick.disabled and pv._mask_color_pick.disabled
+		and pv._mask_pattern_pick.tooltip_text.contains("Full face") and count.call() == 0,
+		"no mask: its pattern and color are there, grayed out, saying why")
+	pick.call(pv._glasses_pick, "round")
+	var steps: int = ed.history._entries.size()
+	pick.call(pv._mask_pick, "full_face")
+	var plain: int = count.call()
+	var glasses := 0
+	for poly in pv.view.lowpoly_rig.figure.polygons:
+		glasses += 1 if String(poly["piece"]) == LowpolyGlasses.PIECE else 0
+	t.check(villager.mask == "full_face" and plain > 0 and glasses == 0 and ed.history._entries.size() == steps + 1
+		and pv._glasses_pick.disabled and pv._glasses_pick.tooltip_text.contains("Under the full-face mask")
+		and pv._summary.text.contains("Mask: full face") and pv._summary.text.contains("under the mask"),
+		"Full face: the villager wears the mask, as one undo step; its glasses are kept but not shown, their menus grayed "
+		+ "out saying why; the summary says so", pv._summary.text)
+	pick.call(pv._mask_pattern_pick, "hockey")
+	pick.call(pv._mask_color_pick, "red 2")
+	t.check(villager.mask_pattern == "hockey" and count.call() > plain and villager.mask_color == "red 2",
+		"Hockey adds its vents; the color menu works")
+	ed.undo()
+	ed.undo()
+	ed.undo()
+	villager = ed.wardrobe.character("villager")
+	t.check(villager.mask == "none" and villager.glasses == "round" and count.call() == 0 and not pv._glasses_pick.disabled,
+		"Ctrl+Z takes the mask off, and the glasses show again")
 
 
 static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:

@@ -45,6 +45,9 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 - **Glasses are the character's own values** (owner, 2026-12): round or square, thin or thick, lenses none, clear,
   tinted or solid, a frame color and a lens color (`glasses.py`). Built round each eye's box on the face, 0.85 in
   front of it, with a bridge and arms back over the ears; clear and tinted lenses are see-through.
+- **A full-face mask is the character's own values** (owner, 2026-12): a pattern (plain or hockey) and a color
+  (`mask.py`). Two flat plates at the face's angle, 0.6 in front of it, eye holes; cut into straight-sided strips so
+  that Python and the game make the same corners.
 
 ## Where it stands
 

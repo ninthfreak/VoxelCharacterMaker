@@ -363,8 +363,8 @@ func pick(origin: Vector3, direction: Vector3) -> int:
 	var hit := -1
 	for i in figure.polygons.size():
 		var p: Dictionary = figure.polygons[i]
-		if bool(p["hidden"]) or String(p["piece"]) in [LowpolyAssembler.FACE_PIECE, LowpolyGlasses.PIECE]:
-			continue                         # the face and glasses lie off the head: a click on them picks the head under it
+		if bool(p["hidden"]) or String(p["piece"]) in [LowpolyAssembler.FACE_PIECE, LowpolyGlasses.PIECE, LowpolyMask.PIECE]:
+			continue                         # the face, glasses and mask lie off the head: a click on them picks the head under it
 		var corners: PackedInt32Array = p["corners"]
 		for j in range(1, corners.size() - 1):
 			var t := _ray_triangle(origin, direction, at[corners[0]], at[corners[j]], at[corners[j + 1]])

@@ -49,6 +49,10 @@ var glasses_thickness: String = GlassesSettings.DEFAULT_THICKNESS
 var glasses_lenses: String = GlassesSettings.DEFAULT_LENSES
 var glasses_frame: String = GlassesSettings.DEFAULT_FRAME
 var glasses_lens: String = GlassesSettings.DEFAULT_LENS
+## A mask: the character's own values (MaskSettings): a style ("none" for no mask), a pattern and a color.
+var mask: String = MaskSettings.NONE
+var mask_pattern: String = MaskSettings.DEFAULT_PATTERN
+var mask_color: String = MaskSettings.DEFAULT_COLOR
 ## Clothing worn: Array of {"item": id, "palette": name}, in the order put on.
 var worn: Array = []
 ## What it holds in each hand: a held item's id ("" = nothing) and its palette ("" = the item's first).
@@ -69,7 +73,7 @@ const FIELDS: Array[String] = ["name", "body_id", "head_shape", "skin_tone", "ha
 	"brow_hair", "lids", "mouth", "hair_id", "hair_palette", "mustache", "sideburns", "goatee", "cheeks", "accessory_id",
 	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette", "left_hip_id",
 	"left_hip_palette", "right_hip_id", "right_hip_palette", "back_id", "back_palette", "glasses", "glasses_thickness",
-	"glasses_lenses", "glasses_frame", "glasses_lens"]
+	"glasses_lenses", "glasses_frame", "glasses_lens", "mask", "mask_pattern", "mask_color"]
 
 ## The hands, as [id field, palette field, side] (RegionMap's sides: "R" the figure's right).
 const HANDS := [["right_hand_id", "right_hand_palette", "R"], ["left_hand_id", "left_hand_palette", "L"]]
@@ -105,6 +109,7 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	var features: Array = []
 	request.facial = facial()
 	request.glasses = glasses_settings()
+	request.mask = mask_settings()
 	for pair in [[hair_id, hair_palette], [accessory_id, accessory_palette]]:
 		var it := wardrobe.item(String(pair[0])) if not String(pair[0]).is_empty() else null
 		if it != null and it.is_feature():
@@ -134,6 +139,11 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 func glasses_settings() -> Dictionary:
 	return GlassesSettings.clean({"style": glasses, "thickness": glasses_thickness, "lenses": glasses_lenses,
 		"frame": glasses_frame, "lens": glasses_lens})
+
+
+## Its mask as the figure is asked for it (MaskSettings.clean): {} for none.
+func mask_settings() -> Dictionary:
+	return MaskSettings.clean({"style": mask, "pattern": mask_pattern, "color": mask_color})
 
 
 ## Its facial hair as the figure is asked for it: {area: length}, the areas that have none left out.
