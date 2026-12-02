@@ -48,10 +48,10 @@ var pose: String:
 	set(value):
 		if editor != null:
 			editor.pose = value
-## the figure's shading: "flat" or "smooth" (which the game uses is the owner's call)
+## the figure's shading: "smooth" (the default for the time being) or "flat"
 var shading: String:
 	get:
-		return editor.shading if editor != null else "flat"
+		return editor.shading if editor != null else "smooth"
 	set(value):
 		if editor != null:
 			editor.shading = value
@@ -217,7 +217,7 @@ func _build_bar() -> void:
 		func(value: String) -> void:
 			pose = value
 			pose_chosen())
-	_shading_pick = bar_picker("Shading", ["flat", "smooth"], ["Flat", "Smooth"],
+	_shading_pick = bar_picker("Shading", ["smooth", "flat"], ["Smooth", "Flat"],
 		func(value: String) -> void:
 			shading = value
 			view.set_flat_shading(value == "flat"))

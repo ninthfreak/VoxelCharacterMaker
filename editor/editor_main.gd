@@ -86,7 +86,7 @@ var _plain_body := "male_average"    ## the figure shown when the wardrobe has n
 var _plain_head := "round"
 ## The pose and shading the figure is shown in: one choice for every tab, as the body is (the bar above each view).
 var pose: String = Poses.REST
-var shading: String = "flat"
+var shading: String = "smooth"      ## smooth by default for the time being (owner, 2026-12); flat to choose
 
 var _tabs: TabContainer = null
 var _title: Label = null

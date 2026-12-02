@@ -134,9 +134,10 @@ static func _rig(t: TestReport, library: LowpolyLibrary) -> void:
 				most = maxf(most, normals[at].distance_to(normals[at + i]))
 			at += n
 		return most
-	var flat_spread: float = spread.call()
-	rig.flat_shading = false
+	t.check(not rig.flat_shading, "a figure is smooth-shaded unless asked to be flat (the owner's default for the time being)")
 	var smooth_spread: float = spread.call()
+	rig.flat_shading = true
+	var flat_spread: float = spread.call()
 	t.check(flat_spread < 0.01 and smooth_spread > 0.3, "shading switches between flat (one normal a polygon) and smooth",
 		"spread across a polygon: flat %f, smooth %f" % [flat_spread, smooth_spread])
 	rig.free()

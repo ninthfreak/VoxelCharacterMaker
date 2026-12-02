@@ -2509,6 +2509,27 @@ is); `lowpoly/check.py` all passed.
 **Settled** (owner: "Go with E, and we'll name it skeptical instead of suspicious"): **skeptical** is E, one brow
 raised 0.5 of a row and the other lowered 0.2, over A's eyes. There is no "suspicious" lid state now.
 
+## 4zzc. Shading: smooth, for the time being
+
+**What the owner said** (2026-12): on a bare body under flat shading "the various facets of the body ... really stand
+out almost like a cut gem ... the vast difference potential between neighboring facets. I'd like to deal with the
+effect, but not obscure the fact that these are low-ish polygon models."
+
+**Why it looked so.** Each facet had one shade from the preview light, a strong key light fixed to the camera
+(0.34 of full brightness facing away from it, about 1.0 facing it). Facets a few degrees apart could land far apart.
+
+**Mocked up, side by side** (temporary knobs in the rig, taken out again): A flat as it was; B flat under a softer
+light (a wrapped key light, range about 0.5 to 1.0); C flat with each facet's normal leaned halfway toward its
+corners' smooth normals; D, C under the softer light; E "soft creases" (each corner's normal leaned halfway toward
+smooth, so a facet's shade varies and steps at its edges); F, E under the softer light; G smooth. Bare bodies large,
+two dressed characters, and at game size. Recommended D. **The owner chose G**: "seeing them side-by-side it's hard
+to not pick G. I think we'll go with that as a default for the time being."
+
+**Built.** Smooth is the default in the game (`LowpolyRig.flat_shading` false) and in the editor (`shading`
+"smooth"); the editor's Shading menu lists Smooth first and still offers Flat. The review sheets in `lowpoly/` still
+draw flat so that their polygons show. If flat comes back, D is the mocked-up way to calm it (a few lines in the rig's
+mesh and shader).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

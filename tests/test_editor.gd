@@ -72,7 +72,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 static func _fresh(ed: CharacterEditor) -> void:
 	ed.cancel_pending()
 	ed.pose = Poses.REST
-	ed.shading = "flat"
+	ed.shading = "smooth"
 	ed._replace_wardrobe(Wardrobe.create_default(), "Test start")
 	ed.body_id = "male_average"
 	ed.head_shape = "round"
@@ -1487,9 +1487,11 @@ static func _preview(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(lp.laid_cloth.size() == standing.size() and lp.laid_cloth != standing,
 		"in a stride the cape swings back with the back leg")
 	pv.view.set_pose(Poses.REST)
+	t.check(not lp.flat_shading and Workspace.option_value(pv._shading_pick) == "smooth",
+		"the figure is smooth-shaded to start with (the owner's default for the time being), and the menu says so")
 	pv._shading_pick.select(1)
 	pv._shading_pick.item_selected.emit(1)
-	t.check(not lp.flat_shading, "the shading switch reaches the figure")
+	t.check(lp.flat_shading, "the shading switch reaches the figure")
 	pv._shading_pick.select(0)
 	pv._shading_pick.item_selected.emit(0)
 
@@ -1646,8 +1648,8 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 	ed.clothes._shading_pick.item_selected.emit(1)
 	ed.show_tab("Character")
 	var pv := ed.preview
-	t.check(pv.view.lowpoly_rig.current_pose() == Poses.get_pose(Poses.SITTING) and not pv.view.lowpoly_rig.flat_shading
-		and Workspace.option_value(pv._pose_pick) == Poses.SITTING and Workspace.option_value(pv._shading_pick) == "smooth",
+	t.check(pv.view.lowpoly_rig.current_pose() == Poses.get_pose(Poses.SITTING) and pv.view.lowpoly_rig.flat_shading
+		and Workspace.option_value(pv._pose_pick) == Poses.SITTING and Workspace.option_value(pv._shading_pick) == "flat",
 		"a pose and a shading chosen on one tab are the pose and shading on the others, as the body is")
 	pv._pose_pick.select(Poses.names().find(Poses.REST))
 	pv._pose_pick.item_selected.emit(Poses.names().find(Poses.REST))

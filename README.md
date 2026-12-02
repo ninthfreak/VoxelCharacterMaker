@@ -31,7 +31,7 @@ against the Python corner by corner.
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
 | One-file wardrobe (v5: saved characters, held items, layers) with exact round-trip | done; older files and the old facial hair styles still open |
 | Held items: built from simple parts, held in a hand, kept by saved characters | done (`core/held_item_shape.gd`) |
-| Editor: four tabs (Hair, Clothes, Items, Character), flat or smooth shading | done |
+| Editor: four tabs (Hair, Clothes, Items, Character); smooth shading by default, flat to choose | done |
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
 | Hood (raised or lowered) | done |
 | Shapes of their own: long beard, ponytail, bun, horns, pauldrons (replacing the voxel drawn shape) | done |

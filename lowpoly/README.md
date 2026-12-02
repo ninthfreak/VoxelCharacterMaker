@@ -312,9 +312,12 @@ All of these are the owner's to settle. Recommendations are recommendations.
    with hair, and less for fewer parts. The first two cuts of the body were 273 ("A", no region edges, a plain block
    for a head) and 603 ("B"); work since has used A. For scale: the 1997 Final Fantasy VII battle model of Cloud is put at about 900
    polygons for the whole character.
-3. **Flat or smooth shading.** It changes the look more than the polygon count does. The voxel system's baked
-   light/mid/dark does not carry over as it is, and the owner dislikes baked shading on 3D objects. Both can now be
-   seen in the editor itself: every tab has a Shading choice.
+3. **Flat or smooth shading.** Smooth, for the time being (owner, 2026-12). Seen side by side with flat and five ways
+   between (a softer light, facets leaned toward their neighbors, soft creases), the owner: "it's hard to not pick
+   G" (smooth). The figure in the game and the editor is smooth-shaded unless flat is chosen; the editor's Shading
+   menu still offers Flat. The review sheets here still draw flat, so that their polygons show. What flat looked
+   like: every facet one shade from a strong light fixed to the camera, so neighbors could differ greatly, like a cut
+   gem (the owner's words); under the jaw was the worst.
 4. **How far one step of bulk stands off the body.** One old voxel (4.2 cm) now; it reads puffy on sleeves. One number
    in `dress.py` (`BULK_UNIT`).
 5. **Edge style.** Soft and hard edges were about which corner voxels to drop; they need a new meaning (see 1) or to

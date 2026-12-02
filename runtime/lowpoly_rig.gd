@@ -15,9 +15,10 @@ extends Node3D
 ## follows the body and the cloth bones (LowpolyPose), which the skeleton has too and which every pose turns. Nothing
 ## is worked out per pose but those nine turns, so a pose costs the same with cloth as without.
 ##
-## Shading: flat (every polygon one shade, the polygons show) or smooth (shade blended across them from corner to
-## corner, the way 1990s 3D games lit their models). Which one the game uses is the owner's call (lowpoly/README.md,
-## "Not decided yet"), so both are here. The light is the review sheets' even studio light, fixed to the camera, so
+## Shading: smooth (shade blended across the polygons from corner to corner, the way 1990s 3D games lit their
+## models; the polygons show in the outline) or flat (every polygon one shade). Smooth is the default for the time
+## being (owner, 2026-12, after seeing flat, smooth and five between side by side: "it's hard to not pick G"); flat
+## stays to choose. The light is the review sheets' even studio light, fixed to the camera, so
 ## the editor shows a figure as lowpoly/sheets.py draws it; it is a preview light, not the game's.
 
 signal rebuilt
@@ -67,7 +68,7 @@ var laid_cloth: Array:
 						_laid.append([made[0], cloth.colors.get(String(made[1]), Color.MAGENTA)])
 			_laid_stale = false
 		return _laid
-var flat_shading := true: set = set_flat_shading
+var flat_shading := false: set = set_flat_shading          ## smooth by default (see the top of this file)
 
 var _material: ShaderMaterial = null
 ## the same, drawn from both sides: for hanging cloth, whose inside shows (lowpoly/picture.py draws it so too)
