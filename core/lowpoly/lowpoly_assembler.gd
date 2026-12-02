@@ -80,8 +80,8 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 
 
 ## Held items, each at the palm of its hand and riding that forearm (HeldItemShape), the hand closed round it into a
-## fist (HeldItemShape.close_hand). One item per hand: a second for the same hand is left out, and the figure's
-## warnings say so.
+## fist (HeldItemShape.close_hand); then carried items, each hanging at its spot on the body (HeldItemShape.add_carried).
+## One item per hand and per spot: a second for the same one is left out, and the figure's warnings say so.
 static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 	if req.wardrobe == null:
 		return
@@ -97,14 +97,31 @@ static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 				"left" if side == RegionMap.SIDE_LEFT else "right", sides[side]])
 			continue
 		sides[side] = it.name
-		var palette := String(e.get("palette", ""))
-		if not it.has_palette(palette):
-			palette = it.first_palette()
-		var colors := {}
-		for role in it.roles:
-			colors[role] = CharacterRequest.role_tones(req, it.id, palette, role)[1]
 		HeldItemShape.close_hand(f, side)
-		HeldItemShape.add_to_figure(f, it, colors, side)
+		HeldItemShape.add_to_figure(f, it, _item_colors(req, it, String(e.get("palette", ""))), side)
+	var spots := {}
+	for entry in req.carried:
+		var e: Dictionary = entry
+		var it := req.wardrobe.item(String(e.get("item", "")))
+		var spot := String(e.get("spot", ""))
+		if it == null or not it.is_held() or not (spot in HeldItemShape.SPOTS):
+			continue
+		if spots.has(spot):
+			f.warnings.append("%s: the %s already carries %s" % [it.name, HeldItemShape.spot_label(spot).to_lower(),
+				spots[spot]])
+			continue
+		spots[spot] = it.name
+		HeldItemShape.add_carried(f, it, _item_colors(req, it, String(e.get("palette", ""))), spot)
+
+
+## An item's colors by role, in a palette ("" or one it lacks: its first).
+static func _item_colors(req: CharacterRequest, it: GarmentItem, palette: String) -> Dictionary:
+	if not it.has_palette(palette):
+		palette = it.first_palette()
+	var colors := {}
+	for role in it.roles:
+		colors[role] = CharacterRequest.role_tones(req, it.id, palette, role)[1]
+	return colors
 
 
 ## Everything but the face: [the dressed figure, its facial hair (what the face needs to know of it)], or [] if the

@@ -2577,6 +2577,40 @@ distance and at game size it does not show. Growing the fist out of the wrist's 
 
 **Checked**: the Godot suite, 843 passed; `lowpoly/check.py`; every body bare and gloved, from the side and from below.
 
+## 4zzf. Carry spots: the hips and the back, and a hang point
+
+**What the owner said** (2026-12): "possibly more places on the body where items can hang off of, like hanging on
+either side of the belt or on the back." Then: "Something like a potion bottle would be held in the hand or on the
+body on the same location, the bottle's neck. But something like a sword would be different. Should we have two
+points defined per item, where the hand holds it and where it would be mounted at rest?" Recommended: yes, a hang
+point that is the grip's point unless set; the spot gives the place and the lean, the item the point. The owner: "Yes,
+build the hang point and carry spots."
+
+**Built.** A held item has a `hang` (a point and a turn; none: the grip's point, unturned). Three spots: left hip,
+right hip (the left's mirror image), back. Unturned an item hangs upright, its front out from the body; a sword is hung
+by the top of its blade and turned over. A hip is the side of the waist band (the belt), halfway front to back; the
+back is the middle of the upper chest's back. Leans: hips 30 degrees (the lower end back), the back 35 degrees across
+(the upper end toward the right shoulder, so a sword's hilt is over it). The item is set 0.2 clear of the body and
+what it wears (straps, pauldrons, a lowered hood; not hair) over its own height, whatever the depth of its hang point,
+and rides the pelvis or the chest. Python (`held.carried`) and the game (`HeldItemShape.add_carried`) alike, checked on
+six cases. A saved character keeps one item per spot (wardrobe file version 10; an older file opens with nothing
+carried); `GameCharacter.carry`, `uncarry`, `carried_at`.
+
+**Editor.** The Character tab's Held page has Left hip, Right hip and Back under the hands. The Items tab has a Hang
+page: the view shows the hang point as a diamond, with arrows for which way will be up and which way out from the
+body and a see-through panel where the body will be; drag the diamond, turn the ring; "Turn it over", "Put it at the
+chosen part's middle", "Hang from the grip". Show offers At the left hip, At the right hip, On the back.
+
+**Tried on the way:** the back spot first at the bottom of the upper chest; a sword hung by its guard there had its
+hilt below the shoulders. Raised to the middle of the upper chest.
+
+**Not handled:** hanging cloth. A skirt or robe is laid per pose, after this; an item at the hip can end up inside a
+long robe (the elder's), and one on the back lies over a cape. A long sword at a hip comes near the floor on the short
+bodies.
+
+**Checked**: the Godot suite, 881 passed; `lowpoly/check.py`; every body, the four starter characters, from four
+sides and sitting.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

@@ -49,14 +49,25 @@ var right_hand_id: String = ""
 var right_hand_palette: String = ""
 var left_hand_id: String = ""
 var left_hand_palette: String = ""
+## What it carries at each carry spot (HeldItemShape.SPOTS): a held item's id ("" = nothing) and its palette.
+var left_hip_id: String = ""
+var left_hip_palette: String = ""
+var right_hip_id: String = ""
+var right_hip_palette: String = ""
+var back_id: String = ""
+var back_palette: String = ""
 
 ## The fields kept in the file, in this order: the fields above but id, which is the file's key.
 const FIELDS: Array[String] = ["name", "body_id", "head_shape", "skin_tone", "hair_color", "eye_color", "eye_set_id", "eye_palette",
 	"brow_hair", "lids", "mouth", "hair_id", "hair_palette", "mustache", "sideburns", "goatee", "cheeks", "accessory_id",
-	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette"]
+	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette", "left_hip_id",
+	"left_hip_palette", "right_hip_id", "right_hip_palette", "back_id", "back_palette"]
 
 ## The hands, as [id field, palette field, side] (RegionMap's sides: "R" the figure's right).
 const HANDS := [["right_hand_id", "right_hand_palette", "R"], ["left_hand_id", "left_hand_palette", "L"]]
+## The carry spots, as [id field, palette field, spot] (HeldItemShape.SPOTS).
+const CARRIED := [["left_hip_id", "left_hip_palette", "hip_L"], ["right_hip_id", "right_hip_palette", "hip_R"],
+	["back_id", "back_palette", "back"]]
 
 
 static func create(p_id: String, p_name: String) -> CharacterDef:
@@ -99,6 +110,14 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 			held.append({"item": it2.id, "palette": wanted2 if it2.has_palette(wanted2) else it2.first_palette(),
 				"side": String(hand[2])})
 	request.held = held
+	var carried: Array = []
+	for spot in CARRIED:
+		var it3 := wardrobe.item(String(get(spot[0]))) if not String(get(spot[0])).is_empty() else null
+		if it3 != null and it3.is_held():
+			var wanted3 := String(get(spot[1]))
+			carried.append({"item": it3.id, "palette": wanted3 if it3.has_palette(wanted3) else it3.first_palette(),
+				"spot": String(spot[2])})
+	request.carried = carried
 	return request
 
 
@@ -141,6 +160,15 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 		if not found2:
 			r.set(hand[0], "")
 			r.set(hand[1], "")
+	for spot in CARRIED:
+		var found3 := false
+		for c in request.carried:
+			if String((c as Dictionary)["spot"]) == String(spot[2]):
+				r.set(spot[1], String((c as Dictionary)["palette"]))
+				found3 = true
+		if not found3:
+			r.set(spot[0], "")
+			r.set(spot[1], "")
 	if not GameColors.is_hair(r.brow_hair):
 		r.brow_hair = ""
 	return r
@@ -170,9 +198,9 @@ func live_worn(wardrobe: Wardrobe) -> Array:
 	return out
 
 
-## Whether it wears, has or holds this item: as clothing, as a feature or in a hand.
+## Whether it wears, has, holds or carries this item: as clothing, as a feature, in a hand or at a carry spot.
 func uses_item(item_id: String) -> bool:
-	if item_id in [hair_id, accessory_id, right_hand_id, left_hand_id]:
+	if item_id in [hair_id, accessory_id, right_hand_id, left_hand_id, left_hip_id, right_hip_id, back_id]:
 		return true
 	for entry in worn:
 		if String((entry as Dictionary).get("item", "")) == item_id:
@@ -180,7 +208,7 @@ func uses_item(item_id: String) -> bool:
 	return false
 
 
-## Take an item off: out of the clothes, out of its feature slot, or out of its hand.
+## Take an item off: out of the clothes, out of its feature slot, out of its hand, or off its carry spot.
 func drop_item(item_id: String) -> void:
 	for i in range(worn.size() - 1, -1, -1):
 		if String((worn[i] as Dictionary).get("item", "")) == item_id:
@@ -197,11 +225,16 @@ func drop_item(item_id: String) -> void:
 	if left_hand_id == item_id:
 		left_hand_id = ""
 		left_hand_palette = ""
+	for spot in CARRIED:
+		if String(get(spot[0])) == item_id:
+			set(spot[0], "")
+			set(spot[1], "")
 
 
 ## The slots that hold one item and its palette, as [id field, palette field].
 const SLOTS := [["hair_id", "hair_palette"], ["accessory_id", "accessory_palette"],
-	["right_hand_id", "right_hand_palette"], ["left_hand_id", "left_hand_palette"]]
+	["right_hand_id", "right_hand_palette"], ["left_hand_id", "left_hand_palette"], ["left_hip_id", "left_hip_palette"],
+	["right_hip_id", "right_hip_palette"], ["back_id", "back_palette"]]
 
 
 ## One of an item's palettes has a new name: whatever of this character's was in it still is. `was_first`: it was the

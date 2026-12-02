@@ -19,13 +19,18 @@ extends Node3D
 ##           the one clicked last. The part under the pointer is outlined before it is clicked.
 ##   GRIP    the forearm and hand that will hold the item are shown at its grip: drag the hand (or the diamond at the
 ##           grip) to move the grip, the ring to turn it.
+##   HANG    where the item hangs from when it is carried at a hip or on the back (GarmentItem.hang): drag the diamond
+##           to move it, the ring to turn the item about it. Two arrows say which way will be up and which way out
+##           from the body, and a see-through panel stands where the body will be. An item with no hang point of its
+##           own shows its grip's point, unturned, and has one from its first change here.
 ##
 ## Everything goes in steps of a quarter unit and 15 degrees: items are a handful of parts and small in the game, so
 ## nothing finer is offered by hand (the panels' numbers take any value). A move steps from where the part is, so
 ## its sides stay on the grid they were on (snapping its middle to the grid knocked them off it by an eighth after
 ## one side had been pulled). Escape gives up a drag; Delete removes the chosen
 ## part; the arrow keys nudge it. Copy, cut and paste are the tab's (Ctrl+C, Ctrl+X, Ctrl+V).
-## Told apart by shape and a letter, never by red against green: squares resize, the ring turns, a diamond is a grip.
+## Told apart by shape and a letter, never by red against green: squares resize, the ring turns, a diamond is a grip
+## (or the hang point).
 ##
 ## The stage changes the item itself while a drag goes on (`edited`: the panels follow) and says when the drag is
 ## over (`edit_finished`: one undo step for whoever owns the wardrobe).
@@ -36,7 +41,7 @@ signal edited
 signal edit_finished(label: String, merge: bool)
 signal delete_requested
 
-enum Mode { PARTS, GRIP }
+enum Mode { PARTS, GRIP, HANG }
 enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN }
 
 const GRID := 12                    ## the grid reaches this many units each way from the middle
@@ -53,6 +58,8 @@ const DRAG_PX := 4.0                ## a press becomes a drag once the pointer h
 const END_ON := 0.8                 ## a side whose way lies this close to the line of sight (a cosine) has no handle
 const ARROW_AHEAD := 4.0            ## the grip's arrows, in units
 const ARROW_UP := 2.5
+const BODY_WIDE := 7.0              ## the see-through body behind a hanging item, in units
+const BODY_TALL := 12.0
 const TEXT_SCALE := 1.3              ## a label's letters: this many screen pixels to a pixel of its font size
 const AXES: Array[String] = ["x", "y", "z"]
 const SIZES: Array[String] = ["w", "d", "h"]
@@ -300,10 +307,14 @@ func redraw() -> void:
 	_add_label("front", Vector3(0, y, -(GRID + 1.5) * FigureAxes.UNIT), Color8(160, 168, 184))
 
 	if item != null:
-		_draw_hand()
+		if mode == Mode.HANG:
+			_draw_body()
+			_draw_hang_marks()
+		else:
+			_draw_hand()
 		if mode == Mode.GRIP:
 			_draw_grip_marks()
-		var g := _vec(item.grip["position"])
+		var g := _vec(point()["position"])
 		lo = lo.min(g)
 		hi = hi.max(g)
 	var a := to_view(lo - Vector3.ONE)
@@ -405,6 +416,60 @@ func _draw_hand() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 	_add_mesh(verts, normals, shades, indices, m)
+
+
+## The point the view edits: the grip, or (on the Hang page) where the item hangs from -- its own hang point, or, with
+## none, the grip's point unturned (a copy: it becomes the item's own once it is changed).
+func point() -> Dictionary:
+	if mode != Mode.HANG:
+		return item.grip
+	return item.hang if not item.hang.is_empty() else HeldItemShape.hang_of(item)
+
+
+## The hang point's arrows: the way that will be up when it hangs (before a spot leans it), and the way out from the
+## body.
+func _draw_hang_marks() -> void:
+	var turn := HeldItemShape.turn(point()["rotation"])
+	var g := _vec(point()["position"])
+	var up := Vec64.to_vector3(Vec64.apply(turn, Vec64.v(0, 0, 1)))
+	var out := Vec64.to_vector3(Vec64.apply(turn, Vec64.v(0, -1, 0)))
+	_add_arrow(to_view(g), to_view(g + up * ARROW_AHEAD), GameColors.UI_SKY, "up")
+	_add_arrow(to_view(g), to_view(g + out * ARROW_UP), GameColors.UI_ORANGE, "out")
+
+
+## Where the body will be when the item hangs: a see-through panel just behind the item (toward the body), across the
+## hang point, with a line through it at the hang point's height (the belt).
+func _draw_body() -> void:
+	var turn := HeldItemShape.turn(point()["rotation"])
+	var g := _vec(point()["position"])
+	var across := Vec64.to_vector3(Vec64.apply(turn, Vec64.v(1, 0, 0)))
+	var inward := Vec64.to_vector3(Vec64.apply(turn, Vec64.v(0, 1, 0)))
+	var up := Vec64.to_vector3(Vec64.apply(turn, Vec64.v(0, 0, 1)))
+	var deepest := 0.0
+	for q in HeldItemShape.polygons(item, {}):
+		var flat: PackedFloat64Array = q["pts"]
+		for k in flat.size() / 3:
+			deepest = maxf(deepest, (Vec64.to_vector3(Vec64.at(flat, k)) - g).dot(inward))
+	var at := g + inward * (deepest + HeldItemShape.CARRY_CLEAR)
+	var w := across * 0.5 * BODY_WIDE
+	var h := up * 0.5 * BODY_TALL
+	var corners := PackedVector3Array([to_view(at - w - h), to_view(at + w - h), to_view(at + w + h), to_view(at - w + h)])
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var shades := PackedColorArray()
+	var indices := PackedInt32Array()
+	for face in [corners, PackedVector3Array([corners[3], corners[2], corners[1], corners[0]])]:
+		_add_polygon(verts, normals, shades, indices, face, Color.WHITE)
+	for k in shades.size():
+		shades[k] = Color(GameColors.SKIN_MID.r, GameColors.SKIN_MID.g, GameColors.SKIN_MID.b, 0.22)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+	_add_mesh(verts, normals, shades, indices, m)
+	_add_lines(PackedVector3Array([to_view(at - w), to_view(at + w)]), _material(GameColors.SKIN_MID, 0, false))
+	_add_label("body", to_view(at + w * 1.1 + h * 0.9), GameColors.SKIN_MID)
 
 
 ## The grip's two arrows: the way the fist points and the way its thumb does.
@@ -559,8 +624,8 @@ func _layout() -> void:
 		_band(dark, at, radius, 3.5 * px, axis)
 		_band(hot if _is(over, Grab.TURN) else orange, at, radius, 2.0 * px, axis)
 		letter = _letter(letter, "turn", at + (right - up) * 0.7071 * (radius + 22.0 * px), GameColors.UI_ORANGE)
-	elif mode == Mode.GRIP:
-		var at := to_view(_vec(item.grip["position"]))
+	elif mode == Mode.GRIP or mode == Mode.HANG:
+		var at := to_view(_vec(point()["position"]))
 		var px := _per_pixel(at)
 		var radius := RING_PX * px
 		_ring = {"center": at, "radius": radius, "axis": axis}
@@ -569,7 +634,7 @@ func _layout() -> void:
 		letter = _letter(letter, "turn", at + (right + up) * 0.7071 * (radius + 22.0 * px), GameColors.UI_ORANGE)
 		_quad(dark, at, 1.3 * HANDLE_PX * px, right, up, true)
 		_quad(hot if _is(over, Grab.GRIP) else white, at, HANDLE_PX * px, right, up, true)
-		letter = _letter(letter, "grip", at - up * 24.0 * px, Color.WHITE)
+		letter = _letter(letter, "grip" if mode == Mode.GRIP else "hang", at - up * 24.0 * px, Color.WHITE)
 		_knobs.append({"grab": Grab.GRIP, "view": at})
 
 	# the part under the pointer, outlined before it is clicked (not one already chosen: it has its edges)
@@ -731,7 +796,9 @@ func _hit(at: Vector2) -> Dictionary:
 	if not handle.is_empty():
 		return {"grab": Grab.SIZE, "side": int(handle["axis"]), "sign": float(handle["sign"])}
 	if _near_ring(at):
-		return {"grab": Grab.GRIP_TURN if mode == Mode.GRIP else Grab.TURN}
+		return {"grab": Grab.GRIP_TURN if mode != Mode.PARTS else Grab.TURN}
+	if mode == Mode.HANG:
+		return {"grab": Grab.NONE}
 	if mode == Mode.GRIP:
 		var on_hand := _under(at, _hand_polys)
 		return {"grab": Grab.GRIP, "at": on_hand[1]} if not on_hand.is_empty() else {"grab": Grab.NONE}
@@ -823,11 +890,11 @@ func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
 			_press["center"] = _vec(p2["position"])
 			_press["angle0"] = _angle(from, _press["center"], int(_press["axis"]))
 		Grab.GRIP:
-			_press["start"] = item.grip.duplicate(true)
-			_press["grabbed"] = hit.get("at", _vec(item.grip["position"]))
+			_press["start"] = _own_point().duplicate(true)
+			_press["grabbed"] = hit.get("at", _vec(point()["position"]))
 		Grab.GRIP_TURN:
-			_press["start"] = item.grip.duplicate(true)
-			_press["center"] = _vec(item.grip["position"])
+			_press["start"] = _own_point().duplicate(true)
+			_press["center"] = _vec(point()["position"])
 			_press["angle0"] = _angle(from, _press["center"], int(_press["axis"]))
 	_layout()
 
@@ -935,15 +1002,15 @@ func _drag_to(at: Vector2, shift: bool = false) -> void:
 			if is_nan(angle) or is_nan(float(_press["angle0"])):
 				return
 			var by := snappedf(wrapf(angle - float(_press["angle0"]), -180.0, 180.0), TURN_SNAP)
-			var target: Dictionary = _part() if _is(_press, Grab.TURN) else item.grip
+			var target: Dictionary = _part() if _is(_press, Grab.TURN) else point()
 			_change(target, "rotation", turned(start["rotation"], axis, by))
 			readout = "turned %s degrees" % _number(by)
 		Grab.GRIP:
 			var by2: Variant = _steps(at, _press["grabbed"], axis)
 			if by2 == null:
 				return
-			_change(item.grip, "position", _moved(start["position"], by2))
-			readout = "grip   " + _place_text(item.grip["position"], axis)
+			_change(point(), "position", _moved(start["position"], by2))
+			readout = ("grip   " if mode == Mode.GRIP else "hang point   ") + _place_text(point()["position"], axis)
 	if _changed:
 		redraw()
 		edited.emit()
@@ -973,14 +1040,16 @@ func _label_for(grab: int) -> String:
 		Grab.PART: return "Move part %d" % (selected + 1) if also.is_empty() else "Move %d parts" % chosen().size()
 		Grab.SIZE: return "Resize part %d" % (selected + 1)
 		Grab.TURN: return "Turn part %d" % (selected + 1)
-		Grab.GRIP: return "Move grip"
-		Grab.GRIP_TURN: return "Turn grip"
+		Grab.GRIP: return "Move grip" if mode == Mode.GRIP else "Move hang point"
+		Grab.GRIP_TURN: return "Turn grip" if mode == Mode.GRIP else "Turn hang"
 	return "Edit"
 
 
 func _end() -> void:
 	var grab := int(_press["grab"])
 	var changed := _changed and _differs()
+	if not changed and bool(_press.get("was_none", false)):
+		item.hang = {}                                   # a click on the hang point: it still has none of its own
 	var alone := int(_press.get("alone", -1)) if not _dragging else -1
 	_press = {}
 	_dragging = false
@@ -993,6 +1062,15 @@ func _end() -> void:
 		edit_finished.emit(_label_for(grab), false)
 
 
+## The point a drag starts on, made the item's own first if it is the hang point and the item had none (put back to
+## none if the drag changes nothing: _end, cancel).
+func _own_point() -> Dictionary:
+	if mode == Mode.HANG and item.hang.is_empty():
+		item.hang = HeldItemShape.hang_of(item).duplicate(true)
+		_press["was_none"] = true
+	return point()
+
+
 ## Whether what was dragged ended anywhere but where it began.
 func _differs() -> bool:
 	match int(_press["grab"]):
@@ -1003,7 +1081,7 @@ func _differs() -> bool:
 					return true
 			return false
 		Grab.SIZE, Grab.TURN: return _part() != _press["start"]
-		Grab.GRIP, Grab.GRIP_TURN: return item.grip != _press["start"]
+		Grab.GRIP, Grab.GRIP_TURN: return point() != _press["start"]
 	return false
 
 
@@ -1022,7 +1100,10 @@ func cancel() -> void:
 			if _part() != null:
 				item.parts[selected] = start.duplicate(true)
 		Grab.GRIP, Grab.GRIP_TURN:
-			item.grip = start.duplicate(true)
+			if mode == Mode.HANG:
+				item.hang = {} if bool(_press.get("was_none", false)) else start.duplicate(true)
+			else:
+				item.grip = start.duplicate(true)
 	var was_changed := _changed
 	_press = {}
 	_dragging = false

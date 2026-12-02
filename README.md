@@ -30,7 +30,7 @@ against the Python corner by corner.
 | Facial hair: a length for each of four areas of the face, on the character | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
 | One-file wardrobe (v5: saved characters, held items, layers) with exact round-trip | done; older files and the old facial hair styles still open |
-| Held items: built from simple parts, held in a hand, kept by saved characters | done (`core/held_item_shape.gd`) |
+| Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
 | Editor: four tabs (Hair, Clothes, Items, Character); smooth shading by default, flat to choose | done |
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
 | Hood (raised or lowered) | done |
@@ -93,8 +93,10 @@ the view, right-drag moves it, the wheel zooms.
   view add parts; Ctrl+C, Ctrl+V and Ctrl+X copy, paste and cut. The front,
   side and top views of an item are flat, to line parts up by eye. The
   numbers in the panel follow, for fine work. On the Grip
-  sub-tab, drag the hand to say where and how the item is held. See the item
-  alone, or in a character's right or left hand.
+  sub-tab, drag the hand to say where and how the item is held; on the Hang
+  sub-tab, drag the diamond to say where it hangs from at a hip or on the back
+  ("Turn it over" hangs a sword blade down). See the item alone, in a
+  character's right or left hand, or hanging at its left hip, right hip or back.
 - **Character** (it was called Preview) -- where a character is made and
   changed, from what the other tabs make; posed or animated (idle, walk).
   What is chosen here is the character's at once, and Ctrl+Z undoes it.
@@ -103,7 +105,8 @@ the view, right-drag moves it, the wheel zooms.
   face accessory, and facial hair: Mustache, Sideburns, Goatee and Cheeks,
   each None, Stubble, Short, Medium or Long), *Clothes* (an outfit, each item on or off by
   layer and in which of its palettes, and keeping what is worn as an outfit)
-  and *Held* (what is in each hand). **Skin tone, Hair color and Eye color**
+  and *Held* (what is in each hand, and what hangs at the left hip, the right
+  hip and on the back). **Skin tone, Hair color and Eye color**
   are chosen here, for the character: each menu has the natural colors and
   then "Another color...", for any of the game's 64. The hair, the brows and a
   beard all take the one hair color, whatever the hair style.

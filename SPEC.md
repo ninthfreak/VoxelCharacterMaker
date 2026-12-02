@@ -625,6 +625,20 @@ hand of each body (`HeldItemShape.close_hand`, `lowpoly/held.py` `fist`). Held i
 changing what is held does not dress the figure again. A saved character keeps one item per hand;
 the game's `GameCharacter.hold(item, hand)` and `release(hand)` change it for that character only.
 
+**Carrying** (owner, 2026-12; NOTES 4zzf). A held item can also hang at one of three **carry spots**: the left hip, the
+right hip, the back. It hangs from its **hang point** (`hang`: a point of the item and a turn, kept in the file if set;
+with none, the grip's point, unturned). Unturned, an item made standing up hangs upright with its front facing out from
+the body: right for a bottle, an axe, a shield; a sword is hung by the top of its blade and turned over, so its blade
+points down. A hip is at the side of the waist (the belt line), halfway front to back; the back is the middle of the
+upper back. The spot leans what hangs there: at a hip its lower end swings back 30 degrees, on the back it lies across
+35 degrees, its upper end toward the right shoulder (a sword's hilt over the shoulder). The right hip holds the mirror
+image of the left's. Whatever the depth of its hang point, the item is set just clear (0.2) of the body and what it
+wears over its height, and rides the pelvis (a hip) or the chest (the back). Hanging cloth (skirts, capes) is not
+taken into account: a long robe can swallow an item at the hip. A saved character keeps one item per spot
+(`left_hip_id`, `right_hip_id`, `back_id`, each with a palette; wardrobe file version 10); the game's
+`GameCharacter.carry(item, spot)` and `uncarry(spot)` change it (`HeldItemShape.add_carried`, `lowpoly/held.py`
+`carried`).
+
 ---
 
 ## 8. Editor (in Godot)

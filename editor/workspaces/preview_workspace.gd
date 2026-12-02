@@ -19,7 +19,7 @@ extends Workspace
 ##   Who            its name; New, Duplicate, Delete; what it is made of
 ##   Face & hair    skin, eyelids, mouth, brows, eyes, hair, facial hair (four areas, a length each), face accessory
 ##   Clothes        an outfit, and each item on or off, by layer; saving what is worn as an outfit
-##   Held           what is in each hand
+##   Held           what is in each hand, and what hangs at each carry spot (the hips, the back)
 ##
 ## The pose, the animation and the shading are how it is looked at, not who it is: they are not kept.
 
@@ -124,6 +124,8 @@ var _right_pick: OptionButton = null
 var _right_palette_pick: OptionButton = null
 var _left_pick: OptionButton = null
 var _left_palette_pick: OptionButton = null
+var _spot_picks := {}               ## a carry spot's id field (CharacterDef.CARRIED) -> its item menu
+var _spot_palette_picks := {}       ## ... -> its palette menu
 var _outfit_pick: OptionButton = null
 var _outfits: OutfitPanel = null
 var _clothes_rows: VBoxContainer = null
@@ -136,7 +138,9 @@ const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone
 	"eye_palette": "eye colors", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "hair_id": "hair",
 	"hair_palette": "hair colors", "mustache": "mustache", "sideburns": "sideburns", "goatee": "goatee", "cheeks": "cheeks",
 	"accessory_id": "face accessory", "accessory_palette": "face accessory colors", "right_hand_id": "right hand",
-	"right_hand_palette": "right hand colors", "left_hand_id": "left hand", "left_hand_palette": "left hand colors"}
+	"right_hand_palette": "right hand colors", "left_hand_id": "left hand", "left_hand_palette": "left hand colors",
+	"left_hip_id": "left hip", "left_hip_palette": "left hip colors", "right_hip_id": "right hip",
+	"right_hip_palette": "right hip colors", "back_id": "back", "back_palette": "back colors"}
 
 
 func title() -> String:
@@ -252,6 +256,14 @@ func _build() -> void:
 		_choose("left_hand_id", value))
 	_left_palette_pick = picker(held, "Palette", [], [], func(value: String) -> void:
 		_choose("left_hand_palette", value))
+	note(held, "Carried: hanging from the belt or on the back.")
+	for spot in CharacterDef.CARRIED:
+		var id_field := String(spot[0])
+		var palette_field := String(spot[1])
+		_spot_picks[id_field] = picker(held, HeldItemShape.spot_label(String(spot[2])), [], [], func(value: String) -> void:
+			_choose(id_field, value))
+		_spot_palette_picks[id_field] = picker(held, "Palette", [], [], func(value: String) -> void:
+			_choose(palette_field, value))
 	note(held, "Held items are made on the Items tab.")
 
 
@@ -333,11 +345,13 @@ func _choose_all_facial(length: String) -> void:
 ## Choices that change what a menu offers (an eye set's colors, a hair's or a beard's palettes; a skin or a brow
 ## that is one of the game's colors, which is then an entry of its own): after these
 ## the menus are filled again; after any other, only the summary changes.
-const REFILLS: Array[String] = ["eye_set_id", "hair_id", "accessory_id", "right_hand_id", "left_hand_id",
+const REFILLS: Array[String] = ["eye_set_id", "hair_id", "accessory_id", "right_hand_id", "left_hand_id", "left_hip_id",
+	"right_hip_id", "back_id",
 	"skin_tone", "hair_color", "eye_color", "brow_hair", "mustache", "sideburns", "goatee", "cheeks"]
 ## An item chosen, and the palette that goes back to the item's first with it.
 const PALETTE_OF := {"eye_set_id": "eye_palette", "hair_id": "hair_palette",
-	"accessory_id": "accessory_palette", "right_hand_id": "right_hand_palette", "left_hand_id": "left_hand_palette"}
+	"accessory_id": "accessory_palette", "right_hand_id": "right_hand_palette", "left_hand_id": "left_hand_palette",
+	"left_hip_id": "left_hip_palette", "right_hip_id": "right_hip_palette", "back_id": "back_palette"}
 
 
 ## A choice made here: the current character has it from now on. One undo step; choosing what it has already is
@@ -460,8 +474,12 @@ func refresh() -> void:
 	_fill_palettes(_right_palette_pick, w.item(shown.right_hand_id), shown.right_hand_palette)
 	_fill_slot(_left_pick, GarmentItem.HELD, shown.left_hand_id, "(nothing)")
 	_fill_palettes(_left_palette_pick, w.item(shown.left_hand_id), shown.left_hand_palette)
+	for spot in CharacterDef.CARRIED:
+		var id_now := String(shown.get(spot[0]))
+		_fill_slot(_spot_picks[spot[0]], GarmentItem.HELD, id_now, "(nothing)")
+		_fill_palettes(_spot_palette_picks[spot[0]], w.item(id_now), String(shown.get(spot[1])))
 	for menu in [_skin_pick, _hair_color_pick, _eye_color_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _hair_pick, _accessory_pick,
-			_right_pick, _left_pick, _outfit_pick]:
+			_right_pick, _left_pick, _outfit_pick] + _spot_picks.values():
 		(menu as OptionButton).disabled = c == null      # no character: nothing to choose for
 
 	_show_outfit()
@@ -677,6 +695,11 @@ func _refresh_summary() -> void:
 		var held := w.item(String(hand[1])) if not String(hand[1]).is_empty() else null
 		if held != null:
 			lines.append("%s: %s" % [hand[0], _in_palette(held.name, held.palettes.size(), String(hand[2]))])
+	for spot in CharacterDef.CARRIED:
+		var carried := w.item(String(shown.get(spot[0]))) if not String(shown.get(spot[0])).is_empty() else null
+		if carried != null:
+			lines.append("%s: %s" % [HeldItemShape.spot_label(String(spot[2])), _in_palette(carried.name,
+				carried.palettes.size(), String(shown.get(spot[1])))])
 	var names: Array[String] = []
 	for entry in shown.worn:
 		var e: Dictionary = entry

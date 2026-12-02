@@ -1062,6 +1062,32 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	tab._show_pick.select(0)
 	tab._show_pick.item_selected.emit(0)
 
+	t.group("editor: Character -- carried items")
+	ed.show_tab("Character")
+	t.check(pv._spot_picks.size() == 3 and (pv._spot_picks["back_id"] as OptionButton).item_count == 2,
+		"the Held page has Left hip, Right hip and Back, each offering nothing or the item")
+	var before := ed.history._entries.size()
+	pv._choose("back_id", it.id)
+	var on_back := 0
+	for p in pv.view.lowpoly_rig.figure.polygons:
+		on_back += 1 if String(p["piece"]) == HeldItemShape.CARRY_PIECE and String(p["at"]) == "back" else 0
+	t.check(on_back > 0 and ed.wardrobe.character(ed.character_id).back_id == it.id and pv._summary.text.contains("Back:")
+		and ed.history._entries.size() == before + 1 and ed.history.undo_label().contains("back"),
+		"choosing it for the back: the character carries it there, the summary says so, one undo step")
+	ed.undo()
+	t.check(ed.wardrobe.character(ed.character_id).back_id.is_empty(), "and Ctrl+Z takes it off")
+	ed.show_tab("Items")
+	var at := tab.SHOWS.find("hip_R")
+	tab._show_pick.select(at)
+	tab._show_pick.item_selected.emit(at)
+	var hung := 0
+	for p in tab.view.lowpoly_rig.figure.polygons:
+		hung += 1 if String(p["piece"]) == HeldItemShape.CARRY_PIECE and String(p["at"]) == "hip_R" else 0
+	t.check(hung > 0 and tab.status_extra().contains("right hip") and tab.uses_character(),
+		"on the Items tab, at the right hip: the current character carries it there", tab.status_extra())
+	tab._show_pick.select(0)
+	tab._show_pick.item_selected.emit(0)
+
 
 static func _mouse(stage: ItemStage, at: Vector2, pressed: bool, shift: bool = false) -> bool:
 	var ev := InputEventMouseButton.new()
@@ -1381,6 +1407,31 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 		and ed.history.undo_label() == "Move grip", "the diamond dragged down by 1: the grip is there, as one undo step")
 	var grip := _panel(tab, GripPanel) as GripPanel
 	t.check(is_equal_approx(grip._place[2].value, -1.0), "and its number box follows")
+
+	# the hang point
+	tab.show_section("Hang")
+	var hang := _panel(tab, HangPanel) as HangPanel
+	t.check(stage.mode == ItemStage.Mode.HANG and stage._handles.is_empty() and stage._knobs.size() == 1
+		and it.hang.is_empty() and stage.point()["position"] == it.grip["position"] and hang._plain.disabled,
+		"on the Hang sub-tab the view edits the hang point: a diamond at the grip's point while it has none of its own")
+	steps = ed.history._entries.size()
+	_mouse(stage, on.call(Vector3(0.0, 0.0, -1.0)), true)
+	_mouse(stage, on.call(Vector3(0.0, 0.0, -1.0)), false)
+	t.check(it.hang.is_empty() and ed.history._entries.size() == steps,
+		"a click on the diamond changes nothing: still no hang point of its own")
+	_drag(stage, on.call(Vector3(0.0, 0.0, -1.0)), on.call(Vector3(0.0, 0.0, 1.0)))
+	t.check(it.hang.get("position", []) == [0.0, 0.0, 1.0] and it.hang.get("rotation", []) == [0.0, 0.0, 0.0]
+		and ed.history._entries.size() == steps + 1 and ed.history.undo_label() == "Move hang point"
+		and it.grip["position"] == [0.0, 0.0, -1.0],
+		"the diamond dragged up by 2: the item has a hang point of its own there, as one undo step; the grip stays")
+	t.check(is_equal_approx(hang._place[2].value, 1.0) and not hang._plain.disabled, "and its number box follows")
+	hang._on_over()
+	t.check(it.hang["rotation"] == [180.0, 0.0, 0.0], "Turn it over: upside down (a sword's blade down)")
+	hang._on_plain()
+	t.check(it.hang.is_empty() and hang._plain.disabled, "Hang from the grip: no hang point of its own again")
+	ed.undo()
+	it = ed.wardrobe.item(it.id)
+	t.check(it.hang.get("rotation", []) == [180.0, 0.0, 0.0], "and Ctrl+Z brings it back")
 	tab.show_section("Item")
 	t.check(stage.mode == ItemStage.Mode.PARTS, "back on the Item sub-tab the view edits parts again")
 
@@ -1619,8 +1670,9 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(pages.call(ed.clothes) == "Item, Regions, Shapes, Colors"
 		and pages.call(ed.hair_tab) == "Style, Regions, Colors"
 		and pages.call(ed.preview) == "Who, Face & hair, Clothes, Held"
-		and pages.call(ed.items) == "Item, Drawing, Grip, Colors",
-		"the pages of each tab", "%s / %s / %s" % [pages.call(ed.clothes), pages.call(ed.hair_tab), pages.call(ed.preview)])
+		and pages.call(ed.items) == "Item, Drawing, Grip, Hang, Colors",
+		"the pages of each tab", "%s / %s / %s / %s" % [pages.call(ed.clothes), pages.call(ed.hair_tab),
+			pages.call(ed.preview), pages.call(ed.items)])
 	t.check(ed.clothes._list.get_parent() == ed.clothes.top and not ed.clothes._list._list.auto_height,
 		"the Clothes tab's list of items stays in sight above its pages")
 

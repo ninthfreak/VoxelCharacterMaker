@@ -3,7 +3,8 @@ extends RefCounted
 
 ## Held items (core/held_item_shape.gd): every kind of part a closed piece facing outward that fills its size; the
 ## same corners as lowpoly/held.py; the file keeps them; a figure holds them at the palm, riding the forearm, the left
-## hand the right's mirror image; a hand that holds something is a fist (HeldItemShape.close_hand), as held.py's.
+## hand the right's mirror image; a hand that holds something is a fist (HeldItemShape.close_hand), as held.py's; an
+## item carried at a hip or on the back hangs from its hang point, clear of the body, as held.py's carried().
 
 const EXPECTED_PATH := "res://tests/lowpoly_expected.json"
 
@@ -16,6 +17,8 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_holding(t, library)
 	_fists_against_python(t, library)
 	_fist(t, library)
+	_carried_against_python(t, library)
+	_carrying(t, library)
 	_characters(t)
 
 
@@ -547,3 +550,206 @@ static func _fist(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(count == 47 and gloved and hems > 0,
 		"in a glove: the fist is the glove's, in its color, and the glove's cuff at the wrist stays",
 		"%d fist polygons, in the glove's color: %s; %d hem polygons" % [count, gloved, hems])
+
+
+## Each carried item in tests/lowpoly_expected.json, on a bare body: the same polygons in the same order, each corner
+## where lowpoly/held.py's carried() puts it.
+static func _carried_against_python(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("held items: carried at a hip or on the back, as lowpoly/held.py hangs them")
+	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var cases: Array = expected.get("carried", [])
+	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has carried items", "run: python3 lowpoly/expected.py"):
+		return
+	var tolerance := float(expected.get("tolerance", 0.001))
+	for c in cases:
+		var case_: Dictionary = c
+		var item := GarmentItem.from_json(String(case_["id"]), case_["item"], GarmentItem.HELD)
+		var f := LowpolyFigure.make(library, String(case_["body"]), String(case_["head"]), GameColors.SKIN_MID)
+		var first := f.polygons.size()
+		HeldItemShape.add_carried(f, item, {}, String(case_["spot"]))
+		var want: Array = case_["polygons"]
+		var worst := 0.0
+		var where := ""
+		if f.polygons.size() - first != want.size():
+			worst = INF
+			where = "%d polygons, expected %d" % [f.polygons.size() - first, want.size()]
+		else:
+			for i in want.size():
+				var corners: PackedInt32Array = f.polygons[first + i]["corners"]
+				var pts: Array = want[i]["points"]
+				if corners.size() != pts.size():
+					worst = INF
+					where = "polygon %d: %d corners, expected %d" % [i, corners.size(), pts.size()]
+					break
+				for k in pts.size():
+					var d := Vec64.norm(Vec64.sub(f.point64(corners[k]), Vec64.v(pts[k][0], pts[k][1], pts[k][2])))
+					if d > worst:
+						worst = d
+						where = "polygon %d corner %d" % [i, k]
+		t.check(worst <= tolerance, "%s at the %s of the %s: %d polygons, every corner within %s units" % [
+			item.name, HeldItemShape.spot_label(String(case_["spot"])).to_lower(), case_["body"], want.size(), tolerance],
+			"off by %f at %s" % [worst, where])
+
+
+## The polygons an item makes at a spot on a figure, as flat point lists, and their corners.
+static func _carried_pieces(f: LowpolyFigure, spot: String) -> Array:
+	var flats: Array = []
+	var corners: Array = []
+	for p in f.polygons:
+		if String(p["piece"]) == HeldItemShape.CARRY_PIECE and String(p["at"]) == spot:
+			var flat := PackedFloat64Array()
+			for k in p["corners"]:
+				flat.append_array(f.point64(k))
+				corners.append(k)
+			flats.append(flat)
+	return [flats, corners]
+
+
+static func _carrying(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("held items: carried at a hip or on the back")
+	var w := Wardrobe.create_default()
+	var sword := _sword()
+	sword.hang = {"position": [0.0, 0.0, 2.25], "rotation": [180.0, 0.0, 0.0]}
+	w.add_item(sword)
+	var who := w.character("villager")
+	who.left_hip_id = sword.id
+	who.back_id = sword.id
+	var req := who.make_request(w)
+	t.check(req.carried == [{"item": sword.id, "palette": "default", "spot": "hip_L"},
+		{"item": sword.id, "palette": "default", "spot": "back"}],
+		"a saved character's carry spots: carried, in the item's first palette", str(req.carried))
+	var back := CharacterDef.from_json(who.id, who.to_json())
+	t.check(back.left_hip_id == sword.id and back.back_id == sword.id and back.same_as(who), "kept in the file")
+	t.check(who.uses_item(sword.id), "the character uses the item")
+
+	var bare := LowpolyAssembler.assemble(library, w.character("farmer").make_request(w))
+	var f := LowpolyAssembler.assemble(library, req)
+	var hip: Array = _carried_pieces(f, "hip_L")
+	var on_back: Array = _carried_pieces(f, "back")
+	var n := HeldItemShape.polygons(sword, {}).size()
+	t.check((hip[0] as Array).size() == n and (on_back[0] as Array).size() == n,
+		"a sword at the left hip and one on the back: each the sword's polygons", "%d and %d, expected %d" % [
+			(hip[0] as Array).size(), (on_back[0] as Array).size(), n])
+	var rides := true
+	for k in hip[1]:
+		rides = rides and f.weights[k] == {"pelvis": 1.0}
+	for k in on_back[1]:
+		rides = rides and f.weights[k] == {"chest": 1.0}
+	t.check(rides, "at a hip it rides the pelvis, on the back the chest")
+
+	var spot := HeldItemShape.spot_point(f, "hip_L")
+	var lowest := Vec64.v(0, 0, INF)
+	var highest := Vec64.v(0, 0, -INF)
+	var inner := INF
+	for flat in hip[0]:
+		for k in (flat as PackedFloat64Array).size() / 3:
+			var p := Vec64.at(flat, k)
+			inner = minf(inner, p[0])
+			if p[2] < lowest[2]:
+				lowest = p
+			if p[2] > highest[2]:
+				highest = p
+	t.check(lowest[1] > spot[1] + 2.0 and highest[2] > spot[2] and lowest[2] < spot[2] - 8.0,
+		"at the left hip, a sword hung by the top of its blade, turned over: the blade hangs down and swings back",
+		"spot %s, lowest %s, highest %s" % [spot, lowest, highest])
+	var body := -INF
+	for p in f.polygons:
+		if String(p["piece"]) != "skin" or bool(p["hidden"]):
+			continue
+		for k in p["corners"]:
+			var b := f.point64(k)
+			if b[2] >= lowest[2] and b[2] <= highest[2]:
+				body = maxf(body, b[0])
+	t.check(absf(inner - (body + HeldItemShape.CARRY_CLEAR)) < 1e-6,
+		"and it is set just clear of the body", "innermost %f, body %f" % [inner, body])
+
+	var top := Vec64.v(0, 0, -INF)
+	for flat in on_back[0]:
+		for k in (flat as PackedFloat64Array).size() / 3:
+			var p := Vec64.at(flat, k)
+			if p[2] > top[2]:
+				top = p
+	var back_spot := HeldItemShape.spot_point(f, "back")
+	var shoulders := -INF                            # the top of the upper chest (not the chest part: the sword rides it)
+	for p in f.polygons:
+		if not bool(p["hidden"]) and RegionMap.key_band(String(p["region"])) == "upper_chest":
+			for k in p["corners"]:
+				shoulders = maxf(shoulders, f.points64[3 * k + 2])
+	t.check(top[0] < back_spot[0] - 1.0 and top[2] > shoulders, "on the back its hilt is over the right shoulder",
+		"top %s, spot %s, chest top %f" % [top, back_spot, shoulders])
+
+	who.left_hip_id = ""
+	who.back_id = ""
+	who.right_hip_id = sword.id
+	var fr := LowpolyAssembler.assemble(library, who.make_request(w))
+	var right: Array = _carried_pieces(fr, "hip_R")[0]
+	var left: Array = hip[0]
+	var left_spot := HeldItemShape.spot_point(f, "hip_L")
+	var right_spot := HeldItemShape.spot_point(fr, "hip_R")
+	var mirror_ok := right.size() == left.size()
+	for i in mini(right.size(), left.size()):
+		var l: PackedFloat64Array = left[i]
+		var r: PackedFloat64Array = right[i]
+		var m := l.size() / 3
+		for k in mini(m, r.size() / 3):
+			var a := Vec64.sub(Vec64.at(l, k), left_spot)
+			var b := Vec64.sub(Vec64.at(r, m - 1 - k), right_spot)
+			mirror_ok = mirror_ok and Vec64.norm(Vec64.sub(b, Vec64.v(-a[0], a[1], a[2]))) < 1e-6
+	t.check(mirror_ok, "at the right hip: the mirror image of the left's")
+	t.check(float(_solid(right)[1]) > 0.0, "and facing outward there too")
+
+	var plain := GarmentItem.create_held("test_plain", "Test plain")
+	plain.parts[0]["size"] = [2.0, 2.0, 4.0]
+	plain.grip["position"] = [0.0, 0.0, 1.0]
+	plain.grip["rotation"] = [0.0, 90.0, 0.0]
+	t.check(HeldItemShape.hang_of(plain) == {"position": [0.0, 0.0, 1.0], "rotation": [0.0, 0.0, 0.0]},
+		"an item with no hang of its own hangs from its grip's point, unturned (upright)")
+
+	var rig := LowpolyRig.new()
+	rig.build(f, Poses.get_pose(Poses.SITTING))
+	var posed := rig.posed_points()
+	var keep := true
+	var cs: Array = hip[1]
+	for i in range(0, cs.size() - 1, 5):
+		var a: int = cs[i]
+		var b: int = cs[i + 1]
+		keep = keep and absf((posed[a] - posed[b]).length() - (f.points[a] - f.points[b]).length()) < 1e-3
+	t.check(keep, "posed (sitting), it moves with the pelvis as one solid piece")
+	rig.free()
+
+	req.carried = [{"item": sword.id, "palette": "", "spot": "hip_L"}, {"item": sword.id, "palette": "", "spot": "hip_L"}]
+	var two := LowpolyAssembler.assemble(library, req)
+	t.check((_carried_pieces(two, "hip_L")[0] as Array).size() == n and not two.warnings.is_empty(),
+		"two items for one spot: the first is carried, and a warning")
+	t.check(f.polygons.size() > bare.polygons.size(), "(the figure has more polygons than one carrying nothing)")
+
+	w.remove_item(sword.id)
+	t.check(who.right_hip_id.is_empty() and who.make_request(w).carried.is_empty(), "deleting the item empties the spot")
+
+	var w2 := Wardrobe.create_default()
+	var s2 := _sword()
+	s2.hang = {"position": [0.0, 0.5, 2.0], "rotation": [180.0, 0.0, 10.0]}
+	w2.add_item(s2)
+	w2.character("villager").back_id = s2.id
+	var again := Wardrobe.from_json(w2.to_json())
+	t.check(again != null and again.item(s2.id).hang == s2.hang and again.character("villager").back_id == s2.id,
+		"the hang point and what is carried are kept in the wardrobe file")
+	var older := w2.to_json()
+	older["version"] = 9
+	(older["held_items"][s2.id] as Dictionary).erase("hang")
+	var old_w := Wardrobe.from_json(older)
+	t.check(old_w != null and old_w.item(s2.id).hang.is_empty(), "a version 9 file opens: its items hang from their grips")
+
+	var game := GameCharacter.new()
+	game.setup(w2, "villager")
+	var dressed: Array = game._dressed
+	var had := (_carried_pieces(game.figure, "back")[0] as Array).size()
+	t.check(had == HeldItemShape.polygons(s2, {}).size() and game.carried_at("back") == s2.id,
+		"the game: a saved character carries what it was saved with")
+	game.uncarry("back")
+	var now_none := (_carried_pieces(game.figure, "back")[0] as Array).is_empty()
+	t.check(game.carry(s2.id, "hip_R") and game.carried_at("hip_R") == s2.id and now_none
+		and (_carried_pieces(game.figure, "hip_R")[0] as Array).size() == had and is_same(game._dressed, dressed),
+		"the game: a character takes a sword off its back and hangs it at its right hip, without dressing again")
+	t.check(not game.carry(s2.id, "pocket") and game.carried_at("hip_R") == s2.id, "a spot that is not one: nothing changes")
+	game.free()

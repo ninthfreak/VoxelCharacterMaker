@@ -645,3 +645,139 @@ static func ring_order(points: Array) -> Array:
 	if n[0] < 0.0:
 		order.reverse()
 	return order
+
+
+# ------------------------------------------------------------------------------------------ carried items ---
+
+## Carry spots (owner, 2026-12: "possibly more places on the body where items can hang off of, like hanging on either
+## side of the belt or on the back"): a held item can hang at the left hip, the right hip or on the back, as well as be
+## held. It hangs from its HANG point (GarmentItem.hang: a point of the item and a turn; with none, the grip's point,
+## unturned). Unturned, an item made standing up hangs with its top up and its front facing out from the body; a sword
+## is hung by the top of its blade and turned over (180 degrees forward), so its blade points down. The spot leans it:
+## at a hip its lower end swings back, on the back it lies across, its upper end toward the right shoulder. The right
+## hip holds the mirror image of the left's. The item is set against the body, just clear of it (whatever the depth
+## of its hang point), and rides the pelvis (a hip) or the chest (the back). lowpoly/held.py's carried() does the same.
+const SPOT_LEFT_HIP := "hip_L"
+const SPOT_RIGHT_HIP := "hip_R"
+const SPOT_BACK := "back"
+const SPOTS: Array[String] = [SPOT_LEFT_HIP, SPOT_RIGHT_HIP, SPOT_BACK]
+const HIP_LEAN := 30.0      ## degrees: at a hip the item's lower end swings back this much
+const BACK_LEAN := 35.0     ## on the back it lies across this much, its upper end toward the right shoulder
+const CARRY_CLEAR := 0.2    ## units between the body (or what it wears) and the item
+const CARRY_PIECE := "carried"
+## The parts of the figure an item is set clear of: the body and what it wears, and shapes that lie on it (straps,
+## pauldrons, a lowered hood), not hair (a ponytail, a long beard).
+const CARRY_NOT_CLEAR_OF: Array[String] = ["shape:ponytail", "shape:long_beard", "shape:bun", "shape:horns"]
+
+
+static func spot_label(spot: String) -> String:
+	match spot:
+		SPOT_LEFT_HIP: return "Left hip"
+		SPOT_RIGHT_HIP: return "Right hip"
+		SPOT_BACK: return "Back"
+	return spot
+
+
+## The part an item at a spot rides.
+static func spot_part(spot: String) -> String:
+	return "chest" if spot == SPOT_BACK else "pelvis"
+
+
+## A spot's frame, unturned and not yet leaned: the item's (x, y, z) to the figure's. Its top (+z) up, its front (-y)
+## out from the body. The right hip's is the left's mirror image.
+static func spot_frame(spot: String) -> PackedFloat64Array:
+	match spot:
+		SPOT_LEFT_HIP: return PackedFloat64Array([0.0, -1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0])
+		SPOT_RIGHT_HIP: return PackedFloat64Array([0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0])
+	return PackedFloat64Array([-1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, 1.0])
+
+
+## The way out from the body at a spot (a unit vector, the figure's axes).
+static func spot_out(spot: String) -> PackedFloat64Array:
+	match spot:
+		SPOT_LEFT_HIP: return Vec64.v(1.0, 0.0, 0.0)
+		SPOT_RIGHT_HIP: return Vec64.v(-1.0, 0.0, 0.0)
+	return Vec64.v(0.0, 1.0, 0.0)
+
+
+## How a spot leans what hangs there: a turn sideways (about the item's depth), in degrees.
+static func spot_lean(spot: String) -> float:
+	return BACK_LEAN if spot == SPOT_BACK else -HIP_LEAN
+
+
+## Where a spot is on a figure, standing: a hip at the side of the waist (the belt line), halfway between its front and
+## back; the back at the middle of the upper back (so a sword hung there by the top of its blade has its hilt over the
+## shoulder). Measured from the waist's or the upper chest's polygons as the figure is dressed.
+static func spot_point(figure: LowpolyFigure, spot: String) -> PackedFloat64Array:
+	var band := "upper_chest" if spot == SPOT_BACK else "waist"
+	var lo := Vec64.v(INF, INF, INF)
+	var hi := Vec64.v(-INF, -INF, -INF)
+	for p in figure.polygons:
+		var region := String(p["region"])
+		if bool(p["hidden"]) or region.is_empty() or RegionMap.key_band(region) != band:
+			continue
+		for k in p["corners"]:
+			for i in 3:
+				lo[i] = minf(lo[i], figure.points64[3 * k + i])
+				hi[i] = maxf(hi[i], figure.points64[3 * k + i])
+	if lo[0] == INF:
+		return Vec64.v(0.0, 0.0, 0.0)
+	match spot:
+		SPOT_LEFT_HIP: return Vec64.v(hi[0], 0.5 * (lo[1] + hi[1]), 0.5 * (lo[2] + hi[2]))
+		SPOT_RIGHT_HIP: return Vec64.v(lo[0], 0.5 * (lo[1] + hi[1]), 0.5 * (lo[2] + hi[2]))
+	return Vec64.v(0.5 * (lo[0] + hi[0]), hi[1], 0.5 * (lo[2] + hi[2]))
+
+
+## Where an item hangs from, and how it turns there: its own hang, or its grip's point, unturned.
+static func hang_of(item: GarmentItem) -> Dictionary:
+	if not item.hang.is_empty():
+		return item.hang
+	return {"position": (item.grip["position"] as Array).duplicate(), "rotation": [0.0, 0.0, 0.0]}
+
+
+## How an item hangs at a spot on a figure: [A, t] taking a point of the item to the figure, standing. For the right
+## hip A is a mirror image (add_carried turns its faces round).
+static func at_spot(figure: LowpolyFigure, item: GarmentItem, spot: String) -> Array:
+	var hang := hang_of(item)
+	var a := Vec64.matmul(spot_frame(spot), Vec64.matmul(Vec64.ry(spot_lean(spot)), Vec64.transpose(turn(hang["rotation"]))))
+	var h: Array = hang["position"]
+	var t := Vec64.sub(spot_point(figure, spot), Vec64.apply(a, Vec64.v(float(h[0]), float(h[1]), float(h[2]))))
+	var out := spot_out(spot)
+	var z_lo := INF
+	var z_hi := -INF
+	var inner := INF
+	for q in polygons(item, {}):
+		var flat: PackedFloat64Array = q["pts"]
+		for k in flat.size() / 3:
+			var p := Vec64.add(Vec64.apply(a, Vec64.at(flat, k)), t)
+			z_lo = minf(z_lo, p[2])
+			z_hi = maxf(z_hi, p[2])
+			inner = minf(inner, Vec64.dot(p, out))
+	var body := -INF
+	for p in figure.polygons:
+		var piece := String(p["piece"])
+		if bool(p["hidden"]) or not (piece == "skin" or (piece.begins_with("shape:") and not piece in CARRY_NOT_CLEAR_OF)):
+			continue
+		for k in p["corners"]:
+			var b := figure.point64(k)
+			if b[2] >= z_lo and b[2] <= z_hi:
+				body = maxf(body, Vec64.dot(b, out))
+	if body > -INF and inner < INF:
+		t = Vec64.add(t, Vec64.mul(out, body + CARRY_CLEAR - inner))
+	return [a, t]
+
+
+## Hang an item at a spot on a figure: every corner rides that spot's part.
+static func add_carried(figure: LowpolyFigure, item: GarmentItem, colors: Dictionary, spot: String) -> void:
+	var placed := at_spot(figure, item, spot)
+	var mirrored := spot == SPOT_RIGHT_HIP
+	var part := spot_part(spot)
+	for q in polygons(item, colors):
+		var flat: PackedFloat64Array = q["pts"]
+		var corners := PackedInt32Array()
+		for k in flat.size() / 3:
+			corners.push_back(figure.add_point(Vec64.add(Vec64.apply(placed[0], Vec64.at(flat, k)), placed[1]), {part: 1.0}))
+		if mirrored:
+			corners.reverse()
+		figure.polygons.append({"corners": corners, "color": q["color"], "region": "", "part": part,
+			"piece": CARRY_PIECE, "hidden": false, "by": item.id, "at": spot})

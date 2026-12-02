@@ -106,6 +106,10 @@ var parts: Array = []
 var grip: Dictionary = {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0]}
 ## Where the other hand goes on a two-handed item ({} for a one-handed one): {"position": [x, y, z]}.
 var second_grip: Dictionary = {}
+## Where a held item hangs from when it is carried at a hip or on the back, and how it turns there:
+## {"position": [x, y, z], "rotation": [x, y, z]}, or {} to hang from the grip's point, unturned
+## (HeldItemShape.hang_of).
+var hang: Dictionary = {}
 
 
 static func create(p_id: String, p_name: String, p_category: String = "other") -> GarmentItem:
@@ -474,6 +478,8 @@ func to_json() -> Dictionary:
 		out["grip"] = HeldItemShape.clean_grip(grip, true)
 		if not second_grip.is_empty():
 			out["second_grip"] = HeldItemShape.clean_grip(second_grip, false)
+		if not hang.is_empty():
+			out["hang"] = HeldItemShape.clean_grip(hang, false)
 	return out
 
 
@@ -549,6 +555,7 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 					item.parts.append(HeldItemShape.clean_part(raw, item.roles[0]))
 		item.grip = HeldItemShape.clean_grip(data.get("grip", {}), true)
 		item.second_grip = HeldItemShape.clean_grip(data.get("second_grip", {}), false)
+		item.hang = HeldItemShape.clean_grip(data.get("hang", {}), false)              # version 10
 
 	# Version 1 files: an item was either parametric or special, never both.
 	if String(data.get("kind", "")) == "special" and data.has("special_type"):

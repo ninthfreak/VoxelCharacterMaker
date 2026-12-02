@@ -149,6 +149,43 @@ func _set_hand(side: String, item_id: String, palette: String) -> void:
 		_show(_request())
 
 
+## Hang a held item at a carry spot ("hip_L", "hip_R" or "back": HeldItemShape.SPOTS), in a palette ("" = its first),
+## for this character here. Whatever hung there is taken off. Returns false, and changes nothing, if the wardrobe has
+## no such held item.
+func carry(item_id: String, spot: String, palette: String = "") -> bool:
+	var it := wardrobe.item(item_id) if wardrobe != null else null
+	if definition == null or it == null or not it.is_held() or not (spot in HeldItemShape.SPOTS):
+		push_error("no held item '%s' to carry at '%s'" % [item_id, spot])
+		return false
+	_set_spot(spot, item_id, palette)
+	return true
+
+
+## Take off whatever hangs at a carry spot.
+func uncarry(spot: String) -> void:
+	if definition != null and spot in HeldItemShape.SPOTS:
+		_set_spot(spot, "", "")
+
+
+## What hangs at a carry spot: the item's id, or "".
+func carried_at(spot: String) -> String:
+	if definition == null:
+		return ""
+	for s in CharacterDef.CARRIED:
+		if String(s[2]) == spot:
+			return String(definition.get(s[0]))
+	return ""
+
+
+func _set_spot(spot: String, item_id: String, palette: String) -> void:
+	for s in CharacterDef.CARRIED:
+		if String(s[2]) == spot:
+			definition.set(s[0], item_id)
+			definition.set(s[1], palette)
+	if not _dressed.is_empty():
+		_show(_request())
+
+
 ## Other clothes, for this character here: Array of {"item": id, "palette": name}.
 func wear(worn: Array) -> bool:
 	if definition == null:

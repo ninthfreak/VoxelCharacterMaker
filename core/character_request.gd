@@ -24,6 +24,9 @@ var facial: Dictionary = {}
 ## right hand). Drawn with the face, after everything worn (LowpolyAssembler.face_on), so a change of what is held
 ## does not dress the figure again.
 var held: Array = []
+## Carried items, hanging at a spot on the body: Array of {"item": id, "palette": name, "spot": "hip_L", "hip_R" or
+## "back"} (HeldItemShape.SPOTS). Held items, hung by their hang point; drawn with them.
+var carried: Array = []
 ## The eye set to draw, by id in the wardrobe, and its palette. With none (or one the wardrobe does not have) the
 ## wardrobe's first eye set is drawn.
 var eye_set_id: String = ""

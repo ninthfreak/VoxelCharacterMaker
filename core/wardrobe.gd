@@ -43,11 +43,14 @@ extends RefCounted
 ##   9  facial hair is a saved character's own values (owner, 2026-12): "mustache", "sideburns", "goatee", "cheeks",
 ##      each none, stubble, short, medium or long. There are no facial hair items: an older file's are left out as it
 ##      is read, and its characters are clean-shaven until set (nothing is converted, at the owner's word).
+##  10  a held item may have a "hang" (where it hangs from when carried, and how it turns there), and a saved character
+##      carries held items at three spots: "left_hip_id", "right_hip_id", "back_id", each with a palette. An older
+##      file opens with nothing carried, and its items hang from their grips.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 9                  ## 9: facial hair on the character (8: an eye's iris; 7: hair and eye color; ...)
+const VERSION := 10                 ## 10: carry spots and hang points (9: facial hair on the character; 8: an eye's iris...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed

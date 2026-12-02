@@ -386,3 +386,78 @@ def fist(figure, side):
     if side == "L":
         out = [q[::-1] for q in out]
     return tuple(hand), out
+
+
+# ------------------------------------------------------------------------------------------- carried items ---
+# Carry spots: a held item can hang at the left hip, the right hip or on the back. It hangs from its HANG point (a point
+# of the item and a turn; with none, the grip's point, unturned). Unturned, an item made standing up hangs with its top
+# up and its front facing out from the body; a sword is hung by the top of its blade and turned over. The spot leans it:
+# at a hip its lower end swings back, on the back it lies across, its upper end toward the right shoulder; the right
+# hip holds the mirror image of the left's. It is set just clear of the body, whatever the depth of its hang point,
+# and rides the pelvis (a hip) or the chest (the back). The game's HeldItemShape.add_carried does the same.
+SPOTS = ("hip_L", "hip_R", "back")
+HIP_LEAN = 30.0       # degrees: at a hip the lower end swings back this much
+BACK_LEAN = 35.0      # on the back it lies across this much
+CARRY_CLEAR = 0.2     # units between the body (or what it wears) and the item
+CARRY_NOT_CLEAR_OF = ("shape:ponytail", "shape:long_beard", "shape:bun", "shape:horns")
+SPOT_FRAMES = {"hip_L": np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]),
+               "hip_R": np.array([[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]),
+               "back": np.array([[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]])}
+SPOT_OUT = {"hip_L": _v(1, 0, 0), "hip_R": _v(-1, 0, 0), "back": _v(0, 1, 0)}
+
+
+def spot_part(spot):
+    return "chest" if spot == "back" else "pelvis"
+
+
+def spot_lean(spot):
+    return BACK_LEAN if spot == "back" else -HIP_LEAN
+
+
+def spot_point(figure, spot):
+    """Where a spot is, standing: a hip at the side of the waist (the belt line), halfway between its front and back;
+    the back at the middle of the upper back."""
+    band = "upper_chest" if spot == "back" else "waist"
+    pts = np.array([p for q in figure["polys"] if q["band"] == band and not q["hidden"] for p in q["pts"]])
+    lo, hi = pts.min(axis=0), pts.max(axis=0)
+    if spot == "hip_L":
+        return _v(hi[0], 0.5 * (lo[1] + hi[1]), 0.5 * (lo[2] + hi[2]))
+    if spot == "hip_R":
+        return _v(lo[0], 0.5 * (lo[1] + hi[1]), 0.5 * (lo[2] + hi[2]))
+    return _v(0.5 * (lo[0] + hi[0]), hi[1], 0.5 * (lo[2] + hi[2]))
+
+
+def hang_of(item):
+    """Where an item hangs from, and how it turns there: its own hang, or its grip's point, unturned."""
+    hang = item.get("hang") or {}
+    if hang:
+        return hang
+    return {"position": list(item["grip"]["position"]), "rotation": [0.0, 0.0, 0.0]}
+
+
+def at_spot(figure, item, spot):
+    """(A, t) taking a point of the item to the figure at a spot, standing; A is a mirror image for the right hip."""
+    hang = hang_of(item)
+    A = SPOT_FRAMES[spot] @ _ry(spot_lean(spot)) @ turn(hang["rotation"]).T
+    t = spot_point(figure, spot) - A @ np.array(hang["position"], float)
+    out = SPOT_OUT[spot]
+    placed = [A @ p + t for pts, _, _ in polygons(item) for p in pts]
+    z_lo, z_hi = min(p[2] for p in placed), max(p[2] for p in placed)
+    inner = min(float(p @ out) for p in placed)
+    body = [float(b @ out) for q in figure["polys"]
+            if not q["hidden"] and (q["piece"] == "skin" or (q["piece"].startswith("shape:")
+                                                             and q["piece"] not in CARRY_NOT_CLEAR_OF))
+            for b in q["pts"] if z_lo <= b[2] <= z_hi]
+    if body:
+        t = t + out * (max(body) + CARRY_CLEAR - inner)
+    return A, t
+
+
+def carried(figure, item, spot):
+    """The item hanging at a spot: [(corners, part number, role)], each polygon facing outward."""
+    A, t = at_spot(figure, item, spot)
+    out = []
+    for pts, i, role in polygons(item):
+        placed = np.array([A @ p + t for p in pts])
+        out.append((placed[::-1] if spot == "hip_R" else placed, i, role))
+    return out
