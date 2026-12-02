@@ -20,6 +20,9 @@ var features: Array = []
 ## Facial hair: {area: length} for the areas of the face that have any (FacialHairSettings: mustache, sideburns,
 ## goatee, cheeks; stubble, short, medium, long). The character's own values: there is no facial hair item.
 var facial: Dictionary = {}
+## Glasses: the character's own values (GlassesSettings.clean: style, thickness, lenses, frame, lens), {} for none.
+## Drawn with the face (LowpolyGlasses), so a change of glasses does not dress the figure again.
+var glasses: Dictionary = {}
 ## Held items: Array of {"item": id, "palette": name, "side": "R" or "L"} (RegionMap's sides; "R" the figure's
 ## right hand). Drawn with the face, after everything worn (LowpolyAssembler.face_on), so a change of what is held
 ## does not dress the figure again.

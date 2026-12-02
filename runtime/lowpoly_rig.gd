@@ -55,6 +55,8 @@ var skeleton: Skeleton3D = null
 var mesh_instance: MeshInstance3D = null
 ## the hanging cloth (null when the figure has none): skinned like the body
 var cloth_instance: MeshInstance3D = null
+## see-through polygons (clear or tinted lenses; null when the figure has none): skinned like the body, drawn after it
+var glass_instance: MeshInstance3D = null
 ## that cloth in the current pose: [[polygon (flat points, asset units, posed), color], ...], worked out in full
 ## precision when asked (picking, checks), not for drawing
 var laid_cloth: Array:
@@ -90,6 +92,29 @@ const HIGHLIGHT_LIFT := 0.004            ## how far the highlight stands off the
 func _init() -> void:
 	_material = _make_material("cull_back")
 	_cloth_material = _make_material("cull_disabled")
+
+
+## See-through polygons, in their own colors over what is behind them (a polygon's `see_through`: how much of its
+## color shows), seen from both sides, unlit.
+const GLASS_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a;
+}
+"""
+
+
+static func _glass_material() -> ShaderMaterial:
+	if not _shared.has("glass"):
+		var shader := Shader.new()
+		shader.code = GLASS_SHADER
+		var m := ShaderMaterial.new()
+		m.shader = shader
+		_shared["glass"] = m
+	return _shared["glass"]
 
 
 ## One of each, shared by every rig: the shader has no settings of its own, so each figure shown need not compile
@@ -161,6 +186,15 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 		add_child(cloth_instance)
 		cloth_instance.skin = skin
 		cloth_instance.skeleton = NodePath("../Skeleton")
+	var glass := _make_mesh(true)
+	if glass.get_surface_count() > 0:
+		glass_instance = MeshInstance3D.new()
+		glass_instance.name = "Glass"
+		glass_instance.mesh = glass
+		glass_instance.material_override = _glass_material()
+		add_child(glass_instance)
+		glass_instance.skin = skin
+		glass_instance.skeleton = NodePath("../Skeleton")
 	apply_pose_values(_pose)
 	rebuilt.emit()
 
@@ -180,6 +214,7 @@ func _clear() -> void:
 	skeleton = null
 	mesh_instance = null
 	cloth_instance = null
+	glass_instance = null
 	_highlight = null
 	highlighted = []
 	highlight_polygons = 0
@@ -328,8 +363,8 @@ func pick(origin: Vector3, direction: Vector3) -> int:
 	var hit := -1
 	for i in figure.polygons.size():
 		var p: Dictionary = figure.polygons[i]
-		if bool(p["hidden"]) or String(p["piece"]) == LowpolyAssembler.FACE_PIECE:
-			continue                         # the face lies just off the head: a click on it picks the head under it
+		if bool(p["hidden"]) or String(p["piece"]) in [LowpolyAssembler.FACE_PIECE, LowpolyGlasses.PIECE]:
+			continue                         # the face and glasses lie off the head: a click on them picks the head under it
 		var corners: PackedInt32Array = p["corners"]
 		for j in range(1, corners.size() - 1):
 			var t := _ray_triangle(origin, direction, at[corners[0]], at[corners[j]], at[corners[j + 1]])
@@ -485,11 +520,13 @@ func _turn(part: String, pose: Dictionary) -> Basis:
 ## One skinned surface. Each polygon has its own corners, so it keeps its own color and, for flat shading, its own
 ## normal on every corner: a polygon that is not quite flat is still one shade, as on the review sheets. For smooth
 ## shading a corner's normal is shared: the area-weighted sum of the normals of the visible polygons that use it.
-func _make_mesh() -> ArrayMesh:
+## `see_through`: only the see-through polygons (a lens), their color's alpha how much of it shows; else all the others.
+## (With none of them, a mesh with no surface.)
+func _make_mesh(see_through: bool = false) -> ArrayMesh:
 	var sums := PackedVector3Array()
 	sums.resize(figure.points.size())
 	for p in figure.polygons:
-		if bool(p["hidden"]):
+		if bool(p["hidden"]) or p.has("see_through"):
 			continue
 		var corners: PackedInt32Array = p["corners"]
 		var n := _newell(corners)
@@ -502,13 +539,13 @@ func _make_mesh() -> ArrayMesh:
 	var weights := PackedFloat32Array()
 	var indices := PackedInt32Array()
 	for p in figure.polygons:
-		if bool(p["hidden"]):
+		if bool(p["hidden"]) or p.has("see_through") != see_through:
 			continue
 		var corners: PackedInt32Array = p["corners"]
 		var base := verts.size()
 		var own := FigureAxes.direction_to_godot(_newell(corners)).normalized()
 		var color: Color = p["color"]
-		color.a = 0.0 if bool(p.get("unlit", false)) else 1.0
+		color.a = float(p["see_through"]) if see_through else (0.0 if bool(p.get("unlit", false)) else 1.0)
 		for k in corners:
 			verts.push_back(FigureAxes.point_to_godot(figure.points[k]))
 			normals.push_back(own if flat_shading else FigureAxes.direction_to_godot(sums[k]).normalized())
@@ -517,6 +554,8 @@ func _make_mesh() -> ArrayMesh:
 		# A fan from the first corner, each triangle reversed: Godot's front faces are clockwise.
 		for i in range(1, corners.size() - 1):
 			indices.append_array(PackedInt32Array([base, base + i + 1, base + i]))
+	if verts.is_empty():
+		return ArrayMesh.new()
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts

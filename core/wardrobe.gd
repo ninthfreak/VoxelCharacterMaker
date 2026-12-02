@@ -46,11 +46,13 @@ extends RefCounted
 ##  10  a held item may have a "hang" (where it hangs from when carried, and how it turns there), and a saved character
 ##      carries held items at three spots: "left_hip_id", "right_hip_id", "back_id", each with a palette. An older
 ##      file opens with nothing carried, and its items hang from their grips.
+##  11  a saved character has glasses of its own (GlassesSettings): "glasses" (none, round, square),
+##      "glasses_thickness", "glasses_lenses", "glasses_frame", "glasses_lens". An older file opens with none.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 10                 ## 10: carry spots and hang points (9: facial hair on the character; 8: an eye's iris...)
+const VERSION := 11                 ## 11: glasses (10: carry spots and hang points; 9: facial hair on the character...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed

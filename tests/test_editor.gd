@@ -51,6 +51,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_current_character(t, ed)
 	_hair_tab(t, ed)
 	_facial_hair(t, ed)
+	_glasses(t, ed)
 	_clothes(t, ed)
 	_paint(t, ed)
 	_shape_colors(t, ed)
@@ -214,6 +215,64 @@ static func _hair_tab(t: TestReport, ed: CharacterEditor) -> void:
 
 ## Facial hair is a character's own values (owner, 2026-12): a length for each of four areas of the face, set on
 ## the Character tab. There is no facial hair item and no page that makes one.
+static func _glasses(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: glasses are values of the character")
+	_fresh(ed)
+	ed.show_tab("Character")
+	ed.select_character("villager")
+	var pv := ed.preview
+	pv.show_section("Face & hair")
+	pv.refresh()
+	var villager := ed.wardrobe.character("villager")
+	var pick := func(option: OptionButton, value: String) -> void:
+		for i in option.item_count:
+			if String(option.get_item_metadata(i)) == value:
+				option.select(i)
+				option.item_selected.emit(i)
+				return
+	var parts := func() -> Array:
+		var frame := 0
+		var see := 0
+		for poly in pv.view.lowpoly_rig.figure.polygons:
+			if String(poly["piece"]) == LowpolyGlasses.PIECE:
+				frame += 1 if String(poly["at"]) == "frame" else 0
+				see += 1 if poly.has("see_through") else 0
+		return [frame, see]
+	t.check(Workspace.option_value(pv._glasses_pick) == "none" and pv._glasses_thick_pick.disabled
+		and pv._glasses_lenses_pick.disabled and pv._glasses_frame_pick.disabled and pv._glasses_lens_pick.disabled
+		and pv._glasses_thick_pick.visible and (parts.call() as Array)[0] == 0
+		and pv._glasses_thick_pick.tooltip_text.contains("Round or Square"),
+		"no glasses: the other glasses menus are there, grayed out, saying why")
+	var steps: int = ed.history._entries.size()
+	pick.call(pv._glasses_pick, "round")
+	var now: Array = parts.call()
+	t.check(villager.glasses == "round" and int(now[0]) > 0 and int(now[1]) == 2 and ed.history._entries.size() == steps + 1
+		and not pv._glasses_thick_pick.disabled and pv._glasses_lens_pick.disabled
+		and pv._glasses_lens_pick.tooltip_text.contains("tinted and solid") and pv._summary.text.contains("Glasses: round"),
+		"Round: the villager wears round glasses with clear, see-through lenses, as one undo step; the lens color is "
+		+ "grayed out for clear lenses, saying why; the summary says so", pv._summary.text)
+	pick.call(pv._glasses_lenses_pick, "tinted")
+	pick.call(pv._glasses_lens_pick, "rose 4")
+	t.check(villager.glasses_lenses == "tinted" and villager.glasses_lens == "rose 4" and not pv._glasses_lens_pick.disabled
+		and int((parts.call() as Array)[1]) == 2, "tinted, rose: the lens color menu works, the lenses still see-through")
+	pick.call(pv._glasses_lenses_pick, "solid")
+	t.check(int((parts.call() as Array)[1]) == 0, "solid: nothing see-through")
+	pick.call(pv._glasses_thick_pick, "thick")
+	pick.call(pv._glasses_frame_pick, "flame 5")
+	t.check(villager.glasses_thickness == "thick" and villager.glasses_frame == "flame 5", "thick, gold frame")
+	ed.undo()
+	ed.undo()
+	ed.undo()
+	ed.undo()
+	ed.undo()
+	villager = ed.wardrobe.character("villager")
+	t.check(villager.glasses == "round" and villager.glasses_lenses == "clear" and villager.glasses_frame == GlassesSettings.DEFAULT_FRAME,
+		"Ctrl+Z takes each choice back in turn")
+	ed.undo()
+	villager = ed.wardrobe.character("villager")
+	t.check(villager.glasses == "none" and (parts.call() as Array)[0] == 0, "and the glasses off")
+
+
 static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("editor: facial hair is four values of the character")
 	_fresh(ed)

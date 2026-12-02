@@ -61,6 +61,14 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   four at one length, an Amish beard all but the mustache (`lowpoly/renders/facial_hair.png`). *(It was an item with
   four parts, each on or off, and one length for all of them, made on a page of its own: "a beard maker which is
   unnecessary when each character can just have those values".)*
+- **Glasses are the character's own values too** (owner, 2026-12: "these simple options will be sufficient, we don't
+  need any other 'builder' for glasses"; NOTES 4zzg): a frame (none, round, square), a thickness (thin, thick), lenses
+  (none; clear and tinted, which are see-through; solid) and the colors of the frame and of a tinted or solid lens,
+  each one of the game's colors. They are built round each eye's box, on a plane parallel to the eye's patch of the
+  face and 0.85 in front of it, with a bridge and arms back over the ears (`lowpoly/glasses.py`,
+  `LowpolyGlasses`), and drawn with the face, so changing them does not dress the figure again. Clear lenses are the
+  starting choice ("Assume clear lenses for now"; maybe highly reflective in the end). See-through polygons are drawn
+  as a mesh of their own, over the figure (`LowpolyRig.glass_instance`). Set on the Character tab's Face & hair page.
 - **Held items are low-poly too** (owner, 2026-11): weapons, shields, tools, a potion being drunk. The world will be
   voxel blocks; the characters and what they hold are not. Items are made in the same editor, from simple shapes
   placed, turned and sized, as in a beginner's CAD tool (section 7.5).

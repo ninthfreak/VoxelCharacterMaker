@@ -2611,6 +2611,35 @@ bodies.
 **Checked**: the Godot suite, 881 passed; `lowpoly/check.py`; every body, the four starter characters, from four
 sides and sitting.
 
+## 4zzg. Glasses
+
+**What the owner said** (2026-12): asked whether anything could make glasses or masks (nothing could: one face
+accessory slot, coarse head regions, no see-through drawing), then, of the options: glasses as a fixed shape "with an
+option for lens tint ... we don't need any other 'builder' for glasses"; flat face drawings, no ("maybe we'll add an
+option for 'face paint' later"); masks as solid shapes standing off the face, a list of ready-made styles (later).
+Shown three frame shapes, three thicknesses and seven lens kinds, see-through ones too: "a little bit further off of
+the face"; "round and square"; "just thin or thick ... thin should be roughly the same as your example medium, and
+thick should be a little bit thicker than the example thick"; lenses "look good ... Assume clear lenses for now."
+
+**Built as the character's own values, not an item** (CLAUDE.md: a few values on the character beat a maker; five
+values say everything here, and it leaves the face accessory slot to the long beard): `glasses` (none, round,
+square), `glasses_thickness` (thin 0.32, thick 0.6), `glasses_lenses` (none, clear, tinted, solid),
+`glasses_frame`, `glasses_lens` (the game's colors). Wardrobe file version 11. The frame: a rim round each eye's box
+(0.35 margin) on a plane parallel to that eye's patch, 0.85 in front of it (it was 0.55 in the mock-ups), its section
+square and its corners shared so smooth shading rounds it (round: a superellipse of power 2; square: 7); a bridge; an
+arm from each rim out past the side of the head and back, its underside resting just over the ear. Clear lenses are
+white at 20 per cent, tinted ones the lens color at 45 per cent, solid ones opaque. Python (`glasses.py`) and the game
+(`LowpolyGlasses`) alike, checked on five pairs. The rig draws see-through polygons as a mesh of their own over the
+figure (unlit, both sides). Drawn with the face: changing glasses does not dress the figure again. A click on them
+picks the head behind.
+
+**Editor.** The Character tab's Face & hair page has a Glasses group under facial hair: Glasses, Thickness, Lenses,
+Frame color, Lens color (the last two with squares of color and "Another color..."). With no glasses the others are
+grayed out, saying why; the lens color is grayed out for clear lenses.
+
+**Checked**: the Godot suite (911); `lowpoly/check.py`; every head on two bodies, the four starter characters, from
+the side, above and below, and at game size.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

@@ -42,6 +42,13 @@ var goatee: String = FacialHairSettings.NONE
 var cheeks: String = FacialHairSettings.NONE
 var accessory_id: String = ""
 var accessory_palette: String = ""
+## Glasses: the character's own values (GlassesSettings): a frame shape ("none" for no glasses), a thickness, lenses,
+## and the colors of the frame and of a tinted or solid lens (the game's colors, by name).
+var glasses: String = GlassesSettings.NONE
+var glasses_thickness: String = GlassesSettings.DEFAULT_THICKNESS
+var glasses_lenses: String = GlassesSettings.DEFAULT_LENSES
+var glasses_frame: String = GlassesSettings.DEFAULT_FRAME
+var glasses_lens: String = GlassesSettings.DEFAULT_LENS
 ## Clothing worn: Array of {"item": id, "palette": name}, in the order put on.
 var worn: Array = []
 ## What it holds in each hand: a held item's id ("" = nothing) and its palette ("" = the item's first).
@@ -61,7 +68,8 @@ var back_palette: String = ""
 const FIELDS: Array[String] = ["name", "body_id", "head_shape", "skin_tone", "hair_color", "eye_color", "eye_set_id", "eye_palette",
 	"brow_hair", "lids", "mouth", "hair_id", "hair_palette", "mustache", "sideburns", "goatee", "cheeks", "accessory_id",
 	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette", "left_hip_id",
-	"left_hip_palette", "right_hip_id", "right_hip_palette", "back_id", "back_palette"]
+	"left_hip_palette", "right_hip_id", "right_hip_palette", "back_id", "back_palette", "glasses", "glasses_thickness",
+	"glasses_lenses", "glasses_frame", "glasses_lens"]
 
 ## The hands, as [id field, palette field, side] (RegionMap's sides: "R" the figure's right).
 const HANDS := [["right_hand_id", "right_hand_palette", "R"], ["left_hand_id", "left_hand_palette", "L"]]
@@ -96,6 +104,7 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	request.worn = live_worn(wardrobe)
 	var features: Array = []
 	request.facial = facial()
+	request.glasses = glasses_settings()
 	for pair in [[hair_id, hair_palette], [accessory_id, accessory_palette]]:
 		var it := wardrobe.item(String(pair[0])) if not String(pair[0]).is_empty() else null
 		if it != null and it.is_feature():
@@ -119,6 +128,12 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 				"spot": String(spot[2])})
 	request.carried = carried
 	return request
+
+
+## Its glasses as the figure is asked for them (GlassesSettings.clean): {} for none.
+func glasses_settings() -> Dictionary:
+	return GlassesSettings.clean({"style": glasses, "thickness": glasses_thickness, "lenses": glasses_lenses,
+		"frame": glasses_frame, "lens": glasses_lens})
 
 
 ## Its facial hair as the figure is asked for it: {area: length}, the areas that have none left out.

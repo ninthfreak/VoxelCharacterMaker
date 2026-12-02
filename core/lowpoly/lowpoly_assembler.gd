@@ -66,7 +66,7 @@ static func dress_key(req: CharacterRequest) -> String:
 	return var_to_str(parts)
 
 
-## The face drawn on a dressed figure ([figure, whiskers], from dress()), and what it holds: on a copy of it, unless
+## The face drawn on a dressed figure ([figure, whiskers], from dress()), its glasses, and what it holds: on a copy of it, unless
 ## `copy` is false, so that the editor can keep a dressed figure and draw another face, or another held item, on it
 ## when only those change.
 static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterRequest, copy: bool = true) -> LowpolyFigure:
@@ -75,6 +75,7 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 		f = f.copy()
 	_draw_face(f, library.head(req.head_shape), library.body(req.body_id).head_raise, req,
 		GameColors.skin_tones(req.skin_tone)[1], dressed[1])
+	LowpolyGlasses.add(f, library.head(req.head_shape), library.body(req.body_id).head_raise, req.glasses)
 	_hold(f, req)
 	return f
 

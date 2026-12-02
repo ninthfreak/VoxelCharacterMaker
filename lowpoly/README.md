@@ -42,6 +42,9 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
   facial hair item. Length is done the way clothes do bulk: stubble is a tint flush with the face (like skin-tight
   clothing), short is opaque and still flush, and longer lengths grow out from the face
   (`renders/facial_hair.png`). A full beard is all four at one length, an Amish beard all but the mustache.
+- **Glasses are the character's own values** (owner, 2026-12): round or square, thin or thick, lenses none, clear,
+  tinted or solid, a frame color and a lens color (`glasses.py`). Built round each eye's box on the face, 0.85 in
+  front of it, with a bridge and arms back over the ears; clear and tinted lenses are see-through.
 
 ## Where it stands
 
