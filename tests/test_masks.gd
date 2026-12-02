@@ -3,7 +3,8 @@ extends RefCounted
 
 ## Masks (MaskSettings, LowpolyMask): the same corners as lowpoly/mask.py; one closed piece facing outward; in front
 ## of the face, clear of the eyes; the hockey pattern's dots (painted, not holes); a character's own values, kept in
-## the file; drawn with the face, over the glasses.
+## the file; drawn with the face, over the glasses. The gas mask: its eyes behind tinted glass, its edge sealed back to
+## the face, the can out in front and below, the straps on the head (over its hair) and clear of the ears.
 
 const EXPECTED_PATH := "res://tests/lowpoly_expected.json"
 
@@ -14,6 +15,8 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_settings(t)
 	_on_a_character(t, library)
 	_dots_on_a_character(t, library)
+	_gas_shape(t, library)
+	_gas_on_characters(t, library)
 
 
 static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
@@ -45,8 +48,10 @@ static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
 					if d > worst:
 						worst = d
 						where = "polygon %d corner %d" % [i, k]
-		t.check(worst <= tolerance, "a %s full-face mask on the %s head (%s): %d polygons, every corner within %s units" % [
-			case_["settings"]["pattern"], case_["head"], case_["body"], want.size(), tolerance], "off by %f at %s" % [worst, where])
+		var s: Dictionary = case_["settings"]
+		var what := "gas mask" if String(s["style"]) == MaskSettings.GAS else "%s full-face mask" % s["pattern"]
+		t.check(worst <= tolerance, "a %s on the %s head (%s): %d polygons, every corner within %s units" % [
+			what, case_["head"], case_["body"], want.size(), tolerance], "off by %f at %s" % [worst, where])
 
 
 ## [closed, volume] of polygons (Arrays of corners).
@@ -171,6 +176,10 @@ static func _settings(t: TestReport) -> void:
 	t.check(old_w != null and old_w.character("test").mask == "none", "a version 11 file opens: no one has a mask")
 	t.check(MaskSettings.describe(c.mask_settings()) == "full face, hockey, red 2", "said in words",
 		MaskSettings.describe(c.mask_settings()))
+	t.check(MaskSettings.clean({"style": "gas", "pattern": "hockey", "color": "olive 1"})
+		== {"style": "gas", "pattern": "plain", "color": "olive 1"}
+		and MaskSettings.describe({"style": "gas", "color": "olive 1"}) == "gas mask, olive 1",
+		"a gas mask has no pattern; said in words", MaskSettings.describe({"style": "gas", "color": "olive 1"}))
 
 
 static func _on_a_character(t: TestReport, library: LowpolyLibrary) -> void:
@@ -232,3 +241,199 @@ static func _dots_on_a_character(t: TestReport, library: LowpolyLibrary) -> void
 				ok = ok and p["color"] == GameColors.color("red 2") and not bool(p["unlit"])
 	t.check(dots == 2 * LowpolyMask.DOTS.size() and ok,
 		"a red hockey mask: the mask red, its dots black and drawn in their own color (as the eyes' pupils)")
+
+
+## The gas mask's pieces by part: [plates (the left's, then the right's), seals (the left's, then the right's), can
+## (snout, can, ribs, end, boss), straps].
+static func _gas_parts(made: Array) -> Array:
+	var straps := LowpolyMask.STRAPS.size() * 2 * LowpolyMask.STRAP_STEPS
+	var can := LowpolyMask.CAN_SIDES * (5 + 4 * LowpolyMask.RIBS.size()) + 2
+	var outline: Array = LowpolyMask.half(12.0)[0]
+	var seals := 0
+	for i in outline.size():
+		var a: Array = outline[i]
+		var b: Array = outline[(i + 1) % outline.size()]
+		seals += 0 if absf(float(a[0])) < 1e-12 and absf(float(b[0])) < 1e-12 else 2
+	var plates := made.size() - seals - can - straps
+	return [made.slice(0, plates), made.slice(plates, plates + seals), made.slice(plates + seals, plates + seals + can),
+		made.slice(plates + seals + can)]
+
+
+static func _gas_shape(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("masks: the gas mask's shape")
+	var down := Vec64.v(0.0, -1.0, 0.0)
+	var back := Vec64.v(0.0, 1.0, 0.0)
+	var th := deg_to_rad(LowpolyMask.ANGLE)
+	var names: Array = library.heads.keys()
+	names.sort()
+	for name in names:
+		var head := library.head(String(name))
+		var cx := head.mirror_x
+		var made := LowpolyMask.pieces(head, 0.0, {"style": "gas"})
+		var tris := LowpolyMask.head_surface(head, 0.0)
+		var parts := _gas_parts(made)
+		var plates: Array = parts[0]
+		var seals: Array = parts[1]
+		var can: Array = parts[2]
+		var straps: Array = parts[3]
+		var roles_ok := plates.size() % 2 == 0 and straps.all(func(p: Array) -> bool: return p[1] == "strap")
+		var glass := 0
+		for piece in made:
+			glass += 1 if piece[1] == "glass" else 0
+		var symmetric := true
+		var half_count := plates.size() / 2
+		for i in half_count:
+			var a: Array = plates[i][0]
+			var b: Array = plates[half_count + i][0]
+			symmetric = symmetric and a.size() == b.size() and plates[i][1] == plates[half_count + i][1]
+			if symmetric:
+				for k in a.size():
+					var q: PackedFloat64Array = a[k]
+					var r: PackedFloat64Array = b[a.size() - 1 - k]
+					symmetric = symmetric and Vec64.norm(Vec64.sub(r, Vec64.v(2.0 * cx - q[0], q[1], q[2]))) < 1e-9
+		t.check(roles_ok and glass == 2 and symmetric and seals.all(func(p: Array) -> bool: return p[1] == "mask"),
+			"%s: two eyepieces of glass; the right plate the left's mirror image" % name)
+		# nothing in the head: from every corner, looking out of the face, there is no face in the way
+		var outside := true
+		for piece in plates + seals + can:
+			for q in piece[0]:
+				outside = outside and LowpolyMask._cast(tris, q, down) == INF
+		t.check(outside, "%s: the plates, eyepieces and can are all outside the head" % name)
+		# sealed: each plate's back at every corner of its outline reaches to within SEAL_GAP of the face (or SEAL_MAX)
+		var sealed := true
+		var worst := 0.0
+		for side in [-1.0, 1.0]:
+			for p in LowpolyMask.half(cx)[0]:
+				var q := Vec64.v(cx + side * float(p[0]) * cos(th), head.plane_y - LowpolyMask.OFF + absf(float(p[0])) * sin(th), float(p[1]))
+				var deep := q[1]
+				for piece in seals:
+					for c in piece[0]:
+						if absf(c[0] - q[0]) < 1e-9 and absf(c[2] - q[2]) < 1e-9:
+							deep = maxf(deep, c[1])
+				var gap := LowpolyMask._cast(tris, Vec64.v(q[0], deep, q[2]), back)
+				if deep - q[1] < LowpolyMask.SEAL_MAX - 1e-9:
+					sealed = sealed and gap <= LowpolyMask.SEAL_GAP + 1e-6
+					worst = maxf(worst, gap)
+		t.check(sealed and seals.size() > 0, "%s: both plates' edges are sealed back to the face (within %s)" % [
+			name, LowpolyMask.SEAL_GAP], "a gap of %f" % worst)
+		# the eyes show: each eye (an oval filling its box, seen from the front) is inside its glass
+		var eyes_ok := true
+		for piece in made:
+			if piece[1] != "glass":
+				continue
+			var outline := PackedVector2Array()
+			for q in piece[0]:
+				outline.append(Vector2(q[0], q[2]))
+			var side := -1.0 if _mean_x(piece[0]) < cx else 1.0
+			for k in 24:
+				var a := TAU * k / 24
+				var e := Vector2(cx + side * 3.5 + 2.25 * cos(a), 33.0 + 2.7 * sin(a))
+				eyes_ok = eyes_ok and Geometry2D.is_point_in_polygon(e, outline)
+		t.check(eyes_ok, "%s: each eye is inside its glass: the eyes show through" % name)
+		# the can: in front of the plates, below the eyes
+		var lowest_eye := 33.0 - 2.7
+		var can_top := -INF
+		var can_front := INF
+		for piece in can:
+			for q in piece[0]:
+				can_top = maxf(can_top, q[2])
+				can_front = minf(can_front, q[1])
+		t.check(can_top < lowest_eye and can_front < head.plane_y - LowpolyMask.OFF - LowpolyMask.THICK - LowpolyMask.CAN_R,
+			"%s: the can stands out in front, below the eyes" % name, "top %f, front %f" % [can_top, can_front])
+		# the straps: on the head, between their corners too, and clear of the ears
+		var on := true
+		var ears: Array = [[Vec64.v(INF, INF, INF), Vec64.v(-INF, -INF, -INF)], [Vec64.v(INF, INF, INF), Vec64.v(-INF, -INF, -INF)]]
+		for poly in head.polygons:
+			var at: Array = poly.get("at", [])
+			if at.is_empty() or String(at[0]) != "ear":
+				continue
+			for k in (poly["corners"] as PackedInt32Array):
+				var q := Vec64.at(head.points64, k)
+				var box: Array = ears[0 if q[0] < cx else 1]
+				for i in 3:
+					box[0][i] = minf(box[0][i], q[i])
+					box[1][i] = maxf(box[1][i], q[i])
+		var clear := true
+		for piece in straps:
+			var poly: Array = piece[0]
+			for i in poly.size():
+				var q: PackedFloat64Array = poly[i]
+				var mid := Vec64.mul(Vec64.add(q, poly[(i + 1) % poly.size()]), 0.5)
+				for c in [q, mid]:
+					var out := Vec64.unit(Vec64.v(c[0] - cx, c[1] - head.depth_center_y, 0.0))
+					on = on and LowpolyMask._cast(tris, c, out) == INF
+					on = on and LowpolyMask._cast(tris, c, Vec64.neg(out)) <= LowpolyMask.STRAP_LIFT + 0.05
+				for box in ears:
+					var inside := true
+					for k in 3:
+						inside = inside and q[k] >= box[0][k] and q[k] <= box[1][k]
+					clear = clear and not inside
+		t.check(on, "%s: the straps lie on the head (%s off it), their edges too" % [name, LowpolyMask.STRAP_LIFT])
+		t.check(clear and straps.size() == 2 * 2 * LowpolyMask.STRAP_STEPS, "%s: two straps, clear of the ears" % name)
+
+
+static func _mean_x(poly: Array) -> float:
+	var x := 0.0
+	for q in poly:
+		x += q[0]
+	return x / poly.size()
+
+
+static func _gas_on_characters(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("masks: the gas mask on a character")
+	var w := Wardrobe.create_default()
+	# a bare head: the mask lies on the figure's head as mask.py lies it on the bare head
+	var bare := CharacterRequest.make("female_short", "heart", w)
+	bare.mask = MaskSettings.clean({"style": "gas", "color": "olive 1"})
+	bare.glasses = GlassesSettings.clean({"style": "round"})
+	var f := LowpolyAssembler.assemble(library, bare)
+	var want := LowpolyMask.pieces(library.head("heart"), library.body("female_short").head_raise, bare.mask)
+	var got: Array = f.polygons.filter(func(p: Dictionary) -> bool: return String(p["piece"]) == LowpolyMask.PIECE)
+	var same := got.size() == want.size()
+	var colors := true
+	var glasses := 0
+	for p in f.polygons:
+		glasses += 1 if String(p["piece"]) == LowpolyGlasses.PIECE else 0
+	if same:
+		for i in got.size():
+			var corners: PackedInt32Array = got[i]["corners"]
+			var role := String(want[i][1])
+			same = same and corners.size() == (want[i][0] as Array).size() and String(got[i]["at"]) == role
+			if not same:
+				break
+			for k in corners.size():
+				same = same and Vec64.norm(Vec64.sub(f.point64(corners[k]), want[i][0][k])) < 1e-9
+			var color: Color = GameColors.color(String(MaskSettings.GAS_COLORS[role])) if MaskSettings.GAS_COLORS.has(role) \
+				else GameColors.color("olive 1")
+			colors = colors and got[i]["color"] == color and not bool(got[i]["unlit"]) \
+				and float(got[i].get("see_through", 0.0)) == (LowpolyMask.GLASS_SHOWS if role == "glass" else 0.0)
+	t.check(same, "on a bare head (and a short body): the same corners as on the head alone", "%d against %d" % [got.size(), want.size()])
+	t.check(colors and glasses == 0, ("the mask and straps in the mask's color, the rims, glass, can and its bands in their own; "
+		+ "the glass see-through; glasses under it, not drawn"))
+	# hair: the straps lie over it, and the can and eyepieces stay where they are
+	var who := w.character("farmer")
+	who.mask = "gas"
+	var req := who.make_request(w)
+	var fh := LowpolyAssembler.assemble(library, req)
+	var raise := library.body(req.body_id).head_raise
+	var head := library.head(req.head_shape)
+	var on_hair: Array = _gas_parts(fh.polygons.filter(func(p: Dictionary) -> bool: return String(p["piece"]) == LowpolyMask.PIECE))
+	var on_skin := _gas_parts(LowpolyMask.pieces(head, raise, req.mask))
+	var can_same := (on_hair[2] as Array).size() == (on_skin[2] as Array).size()
+	if can_same:
+		for i in (on_skin[2] as Array).size():
+			var corners: PackedInt32Array = on_hair[2][i]["corners"]
+			for k in corners.size():
+				can_same = can_same and Vec64.norm(Vec64.sub(fh.point64(corners[k]), on_skin[2][i][0][k])) < 1e-9
+	var out_hair := 0.0
+	var out_skin := 0.0
+	for i in (on_skin[3] as Array).size():
+		var corners: PackedInt32Array = on_hair[3][i]["corners"]
+		for k in corners.size():
+			var a := fh.point64(corners[k])
+			var b: PackedFloat64Array = on_skin[3][i][0][k]
+			out_hair += Vector2(a[0] - head.mirror_x, a[1] - head.depth_center_y).length()
+			out_skin += Vector2(b[0] - head.mirror_x, b[1] - head.depth_center_y).length()
+	t.check(can_same and out_hair > out_skin + 0.1 * 4 * (on_skin[3] as Array).size(),
+		"the farmer (short crop, full beard): the straps lie over his hair; the can where it is on a bare head",
+		"straps out %f against %f" % [out_hair, out_skin])

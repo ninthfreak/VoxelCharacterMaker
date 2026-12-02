@@ -305,7 +305,7 @@ static func _masks(t: TestReport, ed: CharacterEditor) -> void:
 	for poly in pv.view.lowpoly_rig.figure.polygons:
 		glasses += 1 if String(poly["piece"]) == LowpolyGlasses.PIECE else 0
 	t.check(villager.mask == "full_face" and plain > 0 and glasses == 0 and ed.history._entries.size() == steps + 1
-		and pv._glasses_pick.disabled and pv._glasses_pick.tooltip_text.contains("Under the full-face mask")
+		and pv._glasses_pick.disabled and pv._glasses_pick.tooltip_text.contains("Under the mask")
 		and pv._summary.text.contains("Mask: full face") and pv._summary.text.contains("under the mask"),
 		"Full face: the villager wears the mask, as one undo step; its glasses are kept but not shown, their menus grayed "
 		+ "out saying why; the summary says so", pv._summary.text)
@@ -313,6 +313,16 @@ static func _masks(t: TestReport, ed: CharacterEditor) -> void:
 	pick.call(pv._mask_color_pick, "red 2")
 	t.check(villager.mask_pattern == "hockey" and count.call() > plain and villager.mask_color == "red 2",
 		"Hockey adds its dots; the color menu works")
+	pick.call(pv._mask_pick, "gas")
+	var glass := 0
+	for poly in pv.view.lowpoly_rig.figure.polygons:
+		glass += 1 if String(poly["piece"]) == LowpolyMask.PIECE and String(poly["at"]) == "glass" else 0
+	t.check(villager.mask == "gas" and glass == 2 and pv._mask_pattern_pick.disabled
+		and pv._mask_pattern_pick.tooltip_text.contains("no pattern") and not pv._mask_color_pick.disabled
+		and villager.mask_pattern == "hockey" and pv._summary.text.contains("Mask: gas mask, red 2"),
+		"Gas mask: two eyepieces of glass; the pattern grayed out, saying why (the hockey choice kept for the full face)",
+		pv._summary.text)
+	ed.undo()
 	ed.undo()
 	ed.undo()
 	ed.undo()

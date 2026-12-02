@@ -18,8 +18,8 @@ extends Workspace
 ##
 ##   Who            its name; New, Duplicate, Delete; what it is made of
 ##   Face & hair    skin, eyelids, mouth, brows, eyes, hair, facial hair (four areas, a length each), face accessory,
-##                  glasses (a frame shape, a thickness, lenses, the frame's and the lens's colors), a mask (a style,
-##                  a pattern, a color)
+##                  glasses (a frame shape, a thickness, lenses, the frame's and the lens's colors), a mask (a style:
+##                  full face or gas mask; the full face's pattern; a color)
 ##   Clothes        an outfit, and each item on or off, by layer; saving what is worn as an outfit
 ##   Held           what is in each hand, and what hangs at each carry spot (the hips, the back)
 ##
@@ -275,7 +275,8 @@ func _build() -> void:
 	_mask_pick = picker(face, "Mask", MaskSettings.STYLES,
 		MaskSettings.STYLES.map(func(v: String) -> String: return MaskSettings.label(v)),
 		func(value: String) -> void: _choose("mask", value))
-	_mask_pick.tooltip_text = "A full-face mask is worn over the face: the brows, the mouth and glasses are behind it."
+	_mask_pick.tooltip_text = ("A mask is worn over the face: the brows, the mouth and glasses are behind it. "
+		+ "A gas mask's eyes show through tinted glass.")
 	_mask_pattern_pick = picker(face, "Pattern", MaskSettings.PATTERNS,
 		MaskSettings.PATTERNS.map(func(v: String) -> String: return MaskSettings.label(v)),
 		func(value: String) -> void: _choose("mask_pattern", value))
@@ -548,11 +549,15 @@ func _refresh_mask(c: CharacterDef, shown: CharacterDef) -> void:
 	_fill_color_menu(_mask_color_pick, MaskSettings.COLOR_CHOICES,
 		MaskSettings.COLOR_CHOICES.map(func(n: String) -> Texture2D: return EditorPanel.swatch(GameColors.color(n))),
 		shown.mask_color, "%s", MaskSettings.COLOR_NAMES)
+	var gas := shown.mask == MaskSettings.GAS
+	var no_mask := "No mask: choose Full face or Gas mask first."
 	_mask_pick.disabled = c == null
-	for menu in [_mask_pattern_pick, _mask_color_pick]:
-		(menu as OptionButton).disabled = c == null or none
-		(menu as OptionButton).tooltip_text = "No mask: choose Full face first." if none \
-			else ("Hockey: black dots painted where a hockey mask has vents." if menu == _mask_pattern_pick else "")
+	_mask_pattern_pick.disabled = c == null or none or gas
+	_mask_pattern_pick.tooltip_text = no_mask if none else ("A gas mask has no pattern." if gas
+		else "Hockey: black dots painted where a hockey mask has vents.")
+	_mask_color_pick.disabled = c == null or none
+	_mask_color_pick.tooltip_text = no_mask if none else ("The mask and its straps. The rims, glass and can keep their "
+		+ "own colors until the palette system sets them." if gas else "")
 
 
 ## The glasses' menus: what the character has; what does not apply grayed out where it stands, saying why.
@@ -578,10 +583,10 @@ func _refresh_glasses(c: CharacterDef, shown: CharacterDef) -> void:
 	_glasses_lens_pick.disabled = c == null or none or not colored
 	_glasses_lens_pick.tooltip_text = "No glasses: choose Round or Square first." if none \
 		else ("" if colored else "Only tinted and solid lenses have a color of their own.")
-	if masked:                                           # under a full-face mask they are kept, but not shown
+	if masked:                                           # under a mask they are kept, but not shown
 		for menu in [_glasses_pick, _glasses_thick_pick, _glasses_lenses_pick, _glasses_frame_pick, _glasses_lens_pick]:
 			(menu as OptionButton).disabled = true
-			(menu as OptionButton).tooltip_text = "Under the full-face mask: not shown. Take the mask off to change them."
+			(menu as OptionButton).tooltip_text = "Under the mask: not shown. Take the mask off to change them."
 
 
 ## A menu's last entry, which is not a choice but opens the chart of the game's colors.

@@ -40,8 +40,9 @@ head, hung by their own hang point (a sword's, turned over and a little round) o
 Glasses (glasses.py): every head, raised as a body raises it, each round or square, thin or thick, with every kind of
 lens: every polygon in order, corners to a ten-thousandth, and whether it is the frame or a lens.
 
-Masks (mask.py): the full-face mask, plain and hockey (its dots), on every head raised as a body raises it: every
-polygon in order, corners to a ten-thousandth, and whether it is the mask or a dot.
+Masks (mask.py): the full-face mask, plain and hockey (its dots), and the gas mask (on the bare head), on every head
+raised as a body raises it: every polygon in order, corners to a ten-thousandth, and its role (the mask, a dot, a gas
+mask's rim, glass, can, band or strap).
 
 Fists (held.fist): every body's right hand closed, and two left hands, on bare bodies with the round head: the hand's
 polygons hidden (their numbers in the figure) and the fist's polygons in order, corners to a ten-thousandth.
@@ -377,18 +378,23 @@ def glasses_cases(tables):
     return out
 
 
-# (head, body for its raise, pattern)
-MASKS = [("round", "female_average", "plain"), ("heart", "male_short", "hockey"), ("boxy", "female_heavy", "plain"),
-         ("strong", "male_slim", "hockey"), ("oval", "female_short", "plain")]
+# (head, body for its raise, settings)
+MASKS = [("round", "female_average", {"style": "full_face", "pattern": "plain"}),
+         ("heart", "male_short", {"style": "full_face", "pattern": "hockey"}),
+         ("boxy", "female_heavy", {"style": "full_face", "pattern": "plain"}),
+         ("strong", "male_slim", {"style": "full_face", "pattern": "hockey"}),
+         ("oval", "female_short", {"style": "full_face", "pattern": "plain"}),
+         ("round", "female_average", {"style": "gas"}), ("strong", "male_short", {"style": "gas"}),
+         ("heart", "female_heavy", {"style": "gas"})]
 
 
 def mask_cases(tables):
     out = []
-    for head_name, body_id, pattern in MASKS:
+    for head_name, body_id, settings in MASKS:
         head = load(hd.head_path(head_name))
         raise_ = load(lb.body_path(*body_id.split("_")))["head_raise"]
-        made = mk.pieces(head, tables["eyes"]["box"], fc.EYE_SIZE, {"style": "full_face", "pattern": pattern}, raise_)
-        out.append({"head": head_name, "body": body_id, "raise": raise_, "settings": {"style": "full_face", "pattern": pattern},
+        made = mk.pieces(head, tables["eyes"]["box"], fc.EYE_SIZE, settings, raise_)
+        out.append({"head": head_name, "body": body_id, "raise": raise_, "settings": settings,
                     "polygons": [{"points": [[round(float(x), 4) for x in v] for v in pts], "role": role} for pts, role in made]})
     return out
 

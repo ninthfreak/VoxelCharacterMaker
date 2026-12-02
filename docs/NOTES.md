@@ -2668,6 +2668,54 @@ color.
 **Checked**: the Godot suite (943); `lowpoly/check.py`; every head on two bodies, the four starter characters, from
 the front, three quarters, the side and below, and at game size.
 
+## 4zzi. The gas mask
+
+**What the owner said** (2026-12). After the medical-mask mock-ups, two rounds of an N95-style mask. Of the first
+(cupped masks standing off the face, ear loops): "None of those work. The N95 mask does actually need to be on the
+face or at least much closer, it looks weird standing off of it. It should be a tall oval, not a wide one, so it can
+get between the eyes a bit and cover where the nose would be if we drew it. Do a single strap around the head instead
+of two around the ears, and drawn on the face not standing off of it. It should be super simple, no details like a
+valve." Of the second: "Maybe this kind of mask is a no-go. Shelve this and the respirator. Instead of respirator,
+let's do a full gas mask." Of the first gas masks (modern: a rubber face, two round eyepieces, a can at the side):
+"Let's go more First World War style, more exaggerated canister and tinted lenses (green or yellow?)". Of the second
+(a snout, a ribbed drum big or huge, brass eyepieces, green or yellow glass, the edge sealed to the face, two painted
+straps): "Huge can. We'll handle the colors, including tint, with the palette system."
+
+**Built** as a third mask style, `gas`, on the same values (`mask`, `mask_color`; the pattern is the full face's
+only, kept but not used). The full face's two plates, each with a round eyepiece instead of an eye hole: a rim 0.5
+wide standing 0.6 off the plate, and glass in the hole that the eye shows through (drawn see-through, its color at
+half strength over the eye, as tinted glasses are). The plates' edge is sealed straight back to the face: from each
+corner of the outline a level ray finds the face, and the seal stops 0.05 short of it (at most 3 deep). A snout drawn
+out of the plates under the eyes, a threaded neck, and a huge ribbed can (radius 2.7, two ribs, a narrowing end with a
+boss) pointing out and down. Two straps painted round the head, 0.12 off it: from under the plates' edge, one eased up
+over the ears and on to the back of the head, one under them; each corner where a level ray in to the head's middle
+meets it. In the game the seal and the straps lie on the figure's head as it is, its hair and beard included (they
+go over the hair; the seal meets a beard); in Python, on the bare head, and on a bare head the two make the same
+corners. Colors by role: the mask and the straps take the mask's color; the rims, glass, can and its bands keep fixed
+colors (`MaskSettings.GAS_COLORS`: brown 5, green 3, sage 3, sage 2) until the palette system sets them, as the owner
+said. Like the full face it hides glasses and is drawn with the face.
+
+**Found on the way: the heads are not quite symmetric as drawn.** Their corners are exact mirror images, but a
+four-sided polygon that is not flat is cut into two triangles along a different diagonal on each side, so the two
+sides' surfaces differ by up to 0.56 (the oval's forehead; the heart 0.45, the others about 0.2). The renderer cuts
+them the same way, so this is how the heads look. The mask's seal was first cast on the left and mirrored, which left
+its right edge 0.08 inside the heart's cheek; it is now cast on each side (which a one-sided hairstyle needs anyway).
+The heads are not changed; ordering the right side's corners so the cut mirrors the left's would make them symmetric.
+
+**The "game size" pictures are a stand-in**, not a decision: a 40 by 64 picture (the figure about 50 pixels tall),
+the camera 4.4 away at a 30 degree field of view, looking from the front right and a little above, no smoothing and no
+outline. Chosen to show mock-ups small, never recorded in the spec. Recommended to the owner: pin the game's view down
+(its size in pixels, the camera's angle, how pixels are treated) in one shared place and the spec.
+
+**Editor.** Mask: None, Full face, Gas mask. For a gas mask the Pattern menu is grayed out ("A gas mask has no
+pattern."); Mask color says what it colors.
+
+**Checked**: the Godot suite (986): the gas mask's corners against Python on three heads and bodies, both plates
+sealed to within 0.05 on every head, nothing inside the head, the eyes inside their glass, the can in front and below
+the eyes, the straps on the head and clear of the ears, the same corners on a bare figure as on the head alone, its
+colors, the straps over the farmer's hair; `lowpoly/check.py`; every head on two bodies from both sides, the four
+starter characters from four sides, and at game size. Assembling a character in it takes 70 to 90 ms.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

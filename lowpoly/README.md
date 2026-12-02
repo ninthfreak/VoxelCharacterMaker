@@ -48,6 +48,11 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 - **A full-face mask is the character's own values** (owner, 2026-12): a pattern (plain or hockey) and a color
   (`mask.py`). Two flat plates at the face's angle, 0.6 in front of it, eye holes; hockey paints black dots on it (no
   holes). Cut into straight-sided strips so that Python and the game make the same corners.
+- **A gas mask is the same values with style "gas"** (owner, 2026-12): the full face's plates with a round eyepiece
+  each (rim and tinted glass), their edge sealed back to the face, a snout and a huge ribbed can, two straps painted
+  round the head (`mask.py` gas_pieces). The seal and the straps find the head by level rays (`_cast`): here on the
+  bare head, in the game on the figure's head with its hair and beard. Its parts have color roles (mask, strap, rim,
+  glass, can, band); only the mask's is the character's until the palette system.
 
 ## Where it stands
 
