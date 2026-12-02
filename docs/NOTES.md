@@ -2506,6 +2506,9 @@ runs through the middle of, as it already did for a tilted lid's.
 **Checked**: the Godot suite, 819 passed (the lid test now asks that suspicious's raised brow leaves its eye as it
 is); `lowpoly/check.py` all passed.
 
+**Settled** (owner: "Go with E, and we'll name it skeptical instead of suspicious"): **skeptical** is E, one brow
+raised 0.5 of a row and the other lowered 0.2, over A's eyes. There is no "suspicious" lid state now.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

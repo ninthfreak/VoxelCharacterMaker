@@ -59,10 +59,10 @@ const STATES := {
 	# "look more 'stoned' to me. I'd actually like that to be an option as they are".)
 	"tipsy": [[2, 2, 0, 0, 0], [2, 2, 0, 0, 0]],
 	# both eyes narrowed, the upper lids slanted half a row toward the nose, the lower lids a little lower than
-	# tipsy's, and one brow raised a little on its own (owner, 2026-12: "#1, with lower lids not quite as high up,
-	# and one eyebrow slightly raised"; an eye opened to raise its brow "looks bizarre"). Half rows: the cell rule
-	# (apply) has none, so its cells show the lids level and a row lower.
-	"suspicious": [[2, 1.5, 0, 0, 0.5, 0], [2, 1.5, 0, 0, 0.5, 0.4]],
+	# tipsy's, one brow raised on its own and the other lowered a touch (owner, 2026-12, chose "E" and named it: "we'll
+	# name it skeptical instead of suspicious"). Half rows: the cell rule (apply) has none, so its cells show the lids
+	# level and a row lower.
+	"skeptical": [[2, 1.5, 0, 0, 0.5, -0.2], [2, 1.5, 0, 0, 0.5, 0.5]],
 	# both eyes narrowed and slanted toward the nose: what "suspicious" was for a day (owner: "Option A looks more
 	# like a 'devious'")
 	"devious": [[2, 2, 0, 0, 1], [2, 2, 0, 0, 1]],
@@ -73,7 +73,7 @@ const STATES := {
 }
 
 const ORDER: Array[String] = [
-	"neutral", "wide_open", "unimpressed", "downcast", "tired", "tipsy", "suspicious", "devious", "angry", "sad",
+	"neutral", "wide_open", "unimpressed", "downcast", "tired", "tipsy", "skeptical", "devious", "angry", "sad",
 	"blink", "wink",
 ]
 

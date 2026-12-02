@@ -353,12 +353,12 @@ colors and skin tones, draws the eye as an oval with a lash line and a brow of i
   is set.
 - **Named lid states:** neutral (upper 1), wide open (0), unimpressed (upper 2), downcast (upper 3, looking down 1),
   tired (upper 3, lower 1, looking down 1), tipsy (upper 2, lower 2: both lids half closed and level; it was called
-  suspicious until the owner saw it, 2026-12: "look more 'stoned' to me"), suspicious (upper 2, lower 1½, tilt +½,
-  both eyes, and one brow raised 0.4 of a row on its own: owner, "#1, with lower lids not quite as high up, and
-  one eyebrow slightly raised"; raising a brow by opening the eye under it "looks bizarre"), devious (upper 2, lower 2, tilt +1, both eyes: the owner's "looks more like a devious"), angry
+  suspicious until the owner saw it, 2026-12: "look more 'stoned' to me"), skeptical (upper 2, lower 1½, tilt +½,
+  both eyes; one brow raised 0.5 of a row on its own and the other lowered 0.2: the owner chose it from mock-ups
+  and named it, 2026-12; raising a brow by opening the eye under it "looks bizarre"), devious (upper 2, lower 2, tilt +1, both eyes: the owner's "looks more like a devious"), angry
   (upper 1, tilt +2), sad (upper 2, tilt −2, looking down 1), blink (closed), wink (one eye closed). They
   live in code; they are chosen on the editor's Character tab only. Blinking is a lid state swap. A number may be
-  a fraction (suspicious's halves): the low-poly face draws it as it is; the old cell rule (EyeLids.apply) has
+  a fraction (skeptical's halves): the low-poly face draws it as it is; the old cell rule (EyeLids.apply) has
   whole rows only, and draws that lid level and a row lower.
 - **A brow has a height of its own** (owner, 2026-12): a lid state's sixth number for each eye raises (+) or lowers
   (−) the brow, in rows, without changing the eye. Left out, it is 0.

@@ -138,7 +138,7 @@ What is shown is the voxel faces' own, and comes from the game each time (`game.
   up, where the eye looks (across and up or down), the tilt of the upper lid, and how far the brow stands above
   (or below) where the lid puts it, the eye unchanged (owner, 2026-12: "Do the independent eyebrows"). A state
   may leave the sixth out: it is 0. The twelve named states (neutral,
-  wide open, unimpressed, downcast, tired, tipsy, suspicious, devious, angry, sad, blink, wink) are the game's.
+  wide open, unimpressed, downcast, tired, tipsy, skeptical, devious, angry, sad, blink, wink) are the game's.
 - **Lid color** comes from the skin and **brow color** from the character's hair color (bald or not). Both are the
   game's own numbers.
 

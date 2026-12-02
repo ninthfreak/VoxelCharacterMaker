@@ -539,8 +539,9 @@ static func _face_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 	t.check(dark > 0, "the rig marks the unlit polygons for its shader (%d corners)" % dark)
 	rig.free()
 
-	# Lid states the owner named: tipsy (level, half closed), devious (both slanted), suspicious (both narrowed and
-	# slanted a little, the lower lids lower than tipsy's, one brow raised on its own: the eye under it unchanged).
+	# Lid states the owner named: tipsy (level, half closed), devious (both slanted), skeptical (both narrowed and
+	# slanted a little, the lower lids lower than tipsy's, one brow raised and the other lowered, each on its own: the
+	# eyes under them unchanged).
 	var brow_top := func(state: String, eye: String) -> float:     # how high that eye's brow reaches, in its box
 		var s := EyeLids.eye_state(state, eye)
 		var z := -INF
@@ -551,22 +552,23 @@ static func _face_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 		return z
 	var even := func(state: String) -> bool:
 		return is_equal_approx(brow_top.call(state, EyeSet.EYE_LEFT), brow_top.call(state, EyeSet.EYE_RIGHT))
-	var sus_l := EyeLids.eye_state("suspicious", EyeSet.EYE_LEFT)
-	var sus_r := EyeLids.eye_state("suspicious", EyeSet.EYE_RIGHT)
+	var sus_l := EyeLids.eye_state("skeptical", EyeSet.EYE_LEFT)
+	var sus_r := EyeLids.eye_state("skeptical", EyeSet.EYE_RIGHT)
 	t.check(EyeLids.names().has("tipsy") and EyeLids.names().has("devious") and EyeLids.names().size() == 12
 		and even.call("tipsy") and even.call("devious")
 		and float(EyeLids.eye_state("devious", EyeSet.EYE_LEFT)[EyeLids.TILT]) > float(sus_l[EyeLids.TILT])
 		and float(sus_l[EyeLids.TILT]) > 0.0
 		and float(sus_l[EyeLids.LOWER]) < float(EyeLids.eye_state("tipsy", EyeSet.EYE_LEFT)[EyeLids.LOWER])
 		and sus_l.slice(0, EyeLids.BROW) == sus_r.slice(0, EyeLids.BROW)
-		and brow_top.call("suspicious", EyeSet.EYE_RIGHT) > brow_top.call("suspicious", EyeSet.EYE_LEFT) + 0.3,
-		"twelve lid states: tipsy and devious the same on both sides; suspicious narrows both eyes with less slant "
-		+ "than devious and lower lids lower than tipsy's, and raises one brow on its own, the eye under it the same")
+		and brow_top.call("skeptical", EyeSet.EYE_RIGHT) > brow_top.call("skeptical", EyeSet.EYE_LEFT) + 0.5
+		and float(sus_l[EyeLids.BROW]) < 0.0 and float(sus_r[EyeLids.BROW]) > 0.0,
+		"twelve lid states: tipsy and devious the same on both sides; skeptical narrows both eyes with less slant "
+		+ "than devious and lower lids lower than tipsy's, raises one brow and lowers the other, the eyes the same")
 	var neutral := EyeLids.eye_state("neutral", EyeSet.EYE_LEFT)
 	t.check(neutral.size() == 6 and float(neutral[EyeLids.BROW]) == 0.0,
 		"a lid state that gives its brows no height of their own has 0 there (the sixth number)")
-	req.lids = "suspicious"
-	t.check(LowpolyAssembler.assemble(library, req).warnings.is_empty(), "suspicious, with its half-row slant, draws cleanly")
+	req.lids = "skeptical"
+	t.check(LowpolyAssembler.assemble(library, req).warnings.is_empty(), "skeptical, with its half rows, draws cleanly")
 	req.lids = EyeLids.DEFAULT
 	# a full beard grown out hides the mouth under its mustache; stubble does not
 	req.mouth = "open"
