@@ -55,8 +55,8 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Clothing layers (underclothes, clothes, outerwear, armor, over everything) | built in Python (`dress.py`, rule 6) and in the game, checked polygon for polygon; the highest layer shows, at the thickness of the thickest thing worn there |
 | Special shapes: straps, skirt, cape | built, with every setting the voxel ones have; all seven starter outfits dress all eight bodies, in every test pose (`renders/special_shapes.png`, `renders/special_shapes_moving.png`, `renders/bodies_builds.png`) |
 | Facial hair: four areas of the face, each none, stubble, short, medium or long | built, on every head; colors follow the hair and the skin as in the game (`renders/facial_hair.png`). The parts and the length are the game's own settings now (wardrobe file and editor); its three facial hair items were converted to them |
-| Special shapes: hood, drawn (anchored) shapes | not started. The cloak is worn without its hood; the long beard and the ponytail's tail are drawn shapes |
-| Hair | not rebuilt. The wardrobe's short crop goes on by the ordinary region rules, which is enough to show brows and beards following it |
+| Special shapes: hood, and the shapes of their own (long beard, ponytail, bun, horns, pauldrons) | built, in Python and the game, checked against each other (`renders/hood.png`, `renders/shape_types.png`). The old drawn shape is kept in a file but not drawn |
+| Hair | made of regions, as clothes are, with a ponytail or a bun as a shape of its own; made on the editor's Hair tab, in the character's hair color |
 | Edge style (soft / hard) | not carried over. The boots ask for "hard" and are built soft |
 | Heads | all five (round, boxy, oval, strong, heart) as rounded forms: 114 polygons each, same layout; any head goes on any body (`renders/heads.png`) |
 | Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's twelve lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
@@ -337,21 +337,15 @@ All of these are the owner's to settle. Recommendations are recommendations.
      the average (57% of the way from ankle to crotch);
    - **the same head on every build**: a heavy or short body may want a broader head, or a short one a bigger nose
      or brow, later.
-7. **Facial hair** is built as the owner described it: four parts and one length. Calls made while building, each
-   easy to change:
+7. **Facial hair** is built as the owner described it: a length for each of four areas of the face, on the
+   character (no facial hair item). Calls made while building, each easy to change:
    - **"cheeks"** is the name given here to the part between the sideburns and the goatee;
    - **"semi-transparent" stubble** is the game's own stubble color: the skin as if seen through the hair. Real
      see-through rendering would look the same here, because the stubble lies on the skin itself;
    - **the lengths**: four (stubble, short, medium, long), with medium half a step out and long a whole step
-     (`LENGTHS`). More lengths are one line each;
-   - **every part grows by the same amount** for now. The owner has decided (2026-11) that a character keeps one
-     length setting, but that it should not mean the same length on every part: a mustache or sideburns grown out
-     a whole step stand off the face as much as a full beard does, which reads chunky (`renders/facial_hair.png`,
-     row 4). Marked for later;
-   - **the game's three items** are read as parts and a length: stubble as every part at stubble, chinstrap as the
-     Amish parts at medium (its narrow strap is not a part any more), full beard as every part at medium;
-   - **turned down for the voxel face and back now** (`SPEC.md` 5.1): the goatee and the mustache are parts, and a
-     beard can have thickness;
+     (`LENGTHS`). More lengths are one line each. A mustache or sideburns alone grown out a whole step stand off
+     the face as much as a full beard does, which can read chunky (`renders/facial_hair.png`); each area now has
+     its own length, so a shorter one is a choice on the character;
    - the long beard is one of the shapes of their own: see 10.
 8. **The mouth** is a first pass for the owner to react to: its size, its four shapes, its color, and whether a
    face has one at all. The game keeps the mouths in a small table next to the lid states (`core/mouths.gd`; `faces.py`
