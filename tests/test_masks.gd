@@ -122,9 +122,10 @@ static func _shape(t: TestReport, library: LowpolyLibrary) -> void:
 			var b: Array = made[half_count + i]
 			for k in a.size():
 				var q: PackedFloat64Array = a[k]
-				var r: PackedFloat64Array = b[a.size() - 1 - k]
+				# started at the mirror of its first (MirrorCuts); a triangle, cut one way only, is just reversed
+				var r: PackedFloat64Array = b[(a.size() - k) % a.size()] if a.size() >= 4 else b[a.size() - 1 - k]
 				symmetric = symmetric and Vec64.norm(Vec64.sub(r, Vec64.v(2.0 * cx - q[0], q[1], q[2]))) < 1e-9
-		t.check(symmetric and made.size() % 2 == 0, "%s: the right plate is the left's mirror image" % pattern)
+		t.check(symmetric and made.size() % 2 == 0, "%s: the right plate is the left's mirror image, cut the same way" % pattern)
 	var plain := LowpolyMask.pieces(head, 0.0, {"style": "full_face", "pattern": "plain"})
 	var hockey := LowpolyMask.pieces(head, 0.0, {"style": "full_face", "pattern": "hockey"})
 	var dots: Array = hockey.filter(func(piece: Array) -> bool: return piece[1] == "dot")
@@ -289,10 +290,10 @@ static func _gas_shape(t: TestReport, library: LowpolyLibrary) -> void:
 			if symmetric:
 				for k in a.size():
 					var q: PackedFloat64Array = a[k]
-					var r: PackedFloat64Array = b[a.size() - 1 - k]
+					var r: PackedFloat64Array = b[(a.size() - k) % a.size()] if a.size() >= 4 else b[a.size() - 1 - k]
 					symmetric = symmetric and Vec64.norm(Vec64.sub(r, Vec64.v(2.0 * cx - q[0], q[1], q[2]))) < 1e-9
 		t.check(roles_ok and glass == 2 and symmetric and seals.all(func(p: Array) -> bool: return p[1] == "mask"),
-			"%s: two eyepieces of glass; the right plate the left's mirror image" % name)
+			"%s: two eyepieces of glass; the right plate the left's mirror image, cut the same way" % name)
 		# nothing in the head: from every corner, looking out of the face, there is no face in the way
 		var outside := true
 		for piece in plates + seals + can:

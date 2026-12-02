@@ -254,6 +254,7 @@ rule grown up: four sides and a knee each, and smooth.
 | `drawn.py` | the shapes of their own (long beard, ponytail, bun, horns, pauldrons): a loft of oval sections from each type's settings |
 | `facial_hair.py` | facial hair: four areas of the face and a length for each, cut into the head's own polygons |
 | `hang.py` | hanging cloth: how a skirt or a cape is laid over the figure in a pose |
+| `symmetry.py` | symmetric cuts: each polygon on the right starts at the mirror of its twin's first corner, so the two halves are cut into the same triangles (the game's `MirrorCuts` holds the same rule) |
 | `held.py` | held items (weapons, shields, tools, potions): their parts (box, wedge, cylinder, cone, sphere, a drawn outline with thickness, a drawn side view spun round) and how a hand holds them, closed into a fist (`fist`), and how they hang at a carry spot (`carried`) |
 | `heads.py` | the five heads; writes `heads/*.json` and `*.obj` |
 | `faces.py` | the eyes, with their lids and brows, and the mouth, as flat polygons on a head |

@@ -23,7 +23,7 @@ cross-check and the place new rules are tried first.
 import json
 import numpy as np
 import body as lb
-import specials, facial_hair
+import specials, facial_hair, symmetry
 
 SKIN = (236, 178, 134)        # the project's default skin tone ("light", mid shade)
 BULK_UNIT = 0.48              # how far one step of bulk stands off the body, in voxels: 2 cm (owner, 2026-12; it was one voxel, 4.2 cm, puffy on sleeves)
@@ -349,6 +349,9 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
             if max(np.linalg.norm(hem[0] - hem[3]), np.linalg.norm(hem[1] - hem[2])) > 1e-6:
                 put(r, np.array(hem), rgb, np.array([va, vb, vb, va]), by, hem=True)
 
+    # each piece on the right cut into triangles as its mirror twin on the left is (symmetry.py), before anything is
+    # laid on it, so that what is laid on it mirrors too; then again for the shapes, and for the face
+    symmetry.figure(out)
     # special shapes: those that lie on the figure first (raised hoods last of them), then hanging cloth in draw order, each
     # hanging over everything before it
     fit = Fit(body, out, surface)
@@ -357,6 +360,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     # a raised hood after everything else that lies on the figure, so that it stands clear of a ponytail or a bun too
     # (a lowered one lies on the back under them)
     up = lambda s: s[4] == "hood" and bool(specials.settings("hood", s[5])["raised"])
+    shaped = len(out)
     for hangs, _, _, item_id, kind, params, colors in sorted(shapes, key=lambda s: (s[0], up(s)) + s[1:3]):
         if not hangs:
             made, more = specials.BUILT[kind](fit, params, colors, name=item_id)
@@ -372,6 +376,8 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
                 for pts, _ in hang.posed(cloth.bound, fit.rest_bones()):
                     fit._polys = fit._polys + [dict(pts=pts, piece="cloth:" + cloth.name, band=None, hidden=False)]
         notes += more
+    symmetry.figure(out, shaped)
+    faced = len(out)
     if eyes is not None or mouth is not None:                        # the face: under hair and hats, which stand in front of it
         import faces
         face = faces.eyes(game_tables(), wardrobe, skin=tone, hair=hair, brow=brow, **eyes) if eyes is not None else []
@@ -381,4 +387,5 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
             pts = q["pts"] + np.array([0.0, 0.0, head_dz]) if head_dz else q["pts"]
             out.append(dict(pts=pts, rgb=q["rgb"], src=None, shares=[{"head": 1.0}] * len(q["pts"]), part="head", piece="face",
                             band=None, hidden=False, unlit=q["unlit"], role=q["role"], by=None))
+    symmetry.figure(out, faced)
     return Look(body, out, cloths, notes)

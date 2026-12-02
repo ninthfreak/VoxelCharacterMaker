@@ -327,7 +327,7 @@ static func dots() -> Array:
 static func pieces(head: LowpolyLibrary.Head, raise: float, settings: Dictionary, surface: Array = []) -> Array:
 	var style := String(settings.get("style", MaskSettings.NONE))
 	if style == MaskSettings.GAS:
-		return _gas(head, raise, surface if not surface.is_empty() else head_surface(head, raise))
+		return MirrorCuts.pieces(_gas(head, raise, surface if not surface.is_empty() else head_surface(head, raise)))
 	if style != MaskSettings.FULL_FACE:
 		return []
 	var cx := head.mirror_x
@@ -367,7 +367,7 @@ static func pieces(head: LowpolyLibrary.Head, raise: float, settings: Dictionary
 		var mirrored: Array = (piece[0] as Array).map(func(p: PackedFloat64Array) -> PackedFloat64Array: return Vec64.v(2.0 * cx - p[0], p[1], p[2]))
 		mirrored.reverse()
 		all.append([mirrored, piece[1]])
-	return all
+	return MirrorCuts.pieces(all)                 # each on the right cut as its twin on the left is
 
 
 static func _facing(poly: Array, want: PackedFloat64Array) -> Array:

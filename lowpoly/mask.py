@@ -23,6 +23,7 @@ game's LowpolyMask makes the same corners. The right plate is the left's mirror 
 import math
 
 import numpy as np
+import symmetry
 
 STYLES = ("none", "full_face", "gas")
 PATTERNS = ("plain", "hockey")
@@ -169,7 +170,7 @@ def pieces(head, eye_box, eye_size, settings, raise_=0.0, surface=None):
     left's mirror image). The gas mask: gas_pieces, on `surface` (triangles; the bare head's when None). [] for
     none."""
     if settings.get("style", "none") == "gas":
-        return gas_pieces(head, eye_box, eye_size, raise_, surface)
+        return symmetry.pieces(gas_pieces(head, eye_box, eye_size, raise_, surface))
     if settings.get("style", "none") != "full_face":
         return []
     cx = float(head["mirror_plane_x"])
@@ -207,7 +208,7 @@ def pieces(head, eye_box, eye_size, settings, raise_=0.0, surface=None):
             left.append((front if n @ out_n > 0 else front[::-1], "dot"))
     mirror = lambda p: np.array([2 * cx - p[0], p[1], p[2]])
     right = [([mirror(p) for p in poly][::-1], role) for poly, role in left]
-    return [(np.array(poly), role) for poly, role in left + right]
+    return symmetry.pieces([(np.array(poly), role) for poly, role in left + right])   # each on the right cut as its twin is
 
 
 # --- the gas mask -------------------------------------------------------------------------------------------------

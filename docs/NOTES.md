@@ -2700,7 +2700,7 @@ four-sided polygon that is not flat is cut into two triangles along a different 
 sides' surfaces differ by up to 0.56 (the oval's forehead; the heart 0.45, the others about 0.2). The renderer cuts
 them the same way, so this is how the heads look. The mask's seal was first cast on the left and mirrored, which left
 its right edge 0.08 inside the heart's cheek; it is now cast on each side (which a one-sided hairstyle needs anyway).
-The heads are not changed; ordering the right side's corners so the cut mirrors the left's would make them symmetric.
+The heads were not changed then; they are now, with everything else (4zzj).
 
 **The "game size" pictures are a stand-in**, not a decision: a 40 by 64 picture (the figure about 50 pixels tall),
 the camera 4.4 away at a 30 degree field of view, looking from the front right and a little above, no smoothing and no
@@ -2715,6 +2715,50 @@ sealed to within 0.05 on every head, nothing inside the head, the eyes inside th
 the eyes, the straps on the head and clear of the ears, the same corners on a bare figure as on the head alone, its
 colors, the straps over the farmer's hair; `lowpoly/check.py`; every head on two bodies from both sides, the four
 starter characters from four sides, and at game size. Assembling a character in it takes 70 to 90 ms.
+
+## 4zzj. Symmetric cuts
+
+**What the owner said** (2026-12), after the gas mask's note that the heads are slightly lopsided: "I do want
+symmetry, but explain the problem again", and then "Do what needs to be done to fix symmetry."
+
+**The problem.** A polygon of more than three corners is drawn as triangles fanned from its first corner. Where it is
+not flat, that corner decides its shape: cut along one diagonal it is a valley, along the other a ridge. Everything
+symmetric was built on the figure's left and mirrored by reversing its corners, which moves the first corner, so the
+right side was cut the other way. The corners were exact mirror images; the surfaces between them were not. On the
+four starter characters, seen from the front and the back and measured square to the surface, the halves differed by
+about 1 mm typically, 9 to 16 mm in the worst 1 percent (the head, and the bent pieces at the chest, hips, collars and
+boots), and up to 35 mm at a few spots.
+
+**Fixed** by one rule wherever polygons are made: each polygon on the right that has a mirror twin on the left (the
+same kind, the same number of corners, every corner the mirror of one of the twin's) starts at the mirror of its
+twin's first corner. No corner moves; only where the list round the polygon starts, so each faces the way it did. The
+left side is kept as it was. A triangle (cut one way only), a polygon across the middle and anything with no twin (one
+side's item) are left alone.
+- **The head and body files** are made this way (`lowpoly/body.py` `mirror_cuts`, used by `heads.py`) and were
+  regenerated: the same corners, polygons, regions and facing; the corners are numbered in a different order.
+- **Everything built on them**, in the game and in Python alike (`MirrorCuts` in `core/lowpoly/mirror_cuts.gd`,
+  `lowpoly/symmetry.py`): after clothing and facial hair are cut into the body, before anything is laid on them (so the
+  shapes laid over them come out symmetric too); after the special shapes; after the face. Glasses and masks are made
+  so (their `pieces`), and hanging cloth when it is laid and bound standing. Kinds: the piece (an arm's or foot's
+  without its side, so a left sleeve twins a right one), the item that made it, and hidden or not; for glasses, masks
+  and cloth, the role.
+- **Held and carried items are not touched**: one hand or one spot, nothing to mirror.
+
+**Result.** On the four starter characters, front and back, the halves are now identical (0 mm everywhere), and every
+polygon on the right is cut as its twin, with glasses, both masks, and hanging cloth standing. It costs one pass
+over the figure, about 8 ms when clothing changes (assembling takes 52 to 75 ms); a change to the face looks at the
+face only.
+
+**Two tests changed with it.** The masks' "the right plate is the left's mirror image" now expects each right piece
+to start at the mirror of the left's first corner (a triangle: reversed, as before). The raised hood's "covers the
+whole head" looks at a corner on the middle from just either side of it: with the hood's halves mirrored, a ray along
+the middle runs exactly along the edge where they meet, which the ray test counts as neither's (the hood is 1.46
+beyond that corner from either side).
+
+**Checked**: the Godot suite (1000), new: the rule on its own, every body with every head, the four starter
+characters, the farmer with glasses, the villager in each mask, and their hanging cloth; `lowpoly/check.py` (240); the
+expected file regenerated, so dressed figures, faces, glasses and masks are held to Python corner by corner, in order,
+which holds the two copies of the rule to each other.
 
 ## 5. Still open, for the owner
 

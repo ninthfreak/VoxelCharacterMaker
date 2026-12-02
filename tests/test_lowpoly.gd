@@ -811,12 +811,18 @@ static func _hood_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 				if front or out.length() < 0.5:
 					continue                     # the face opening, or the middle of the crown
 				looked += 1
-				var beyond := false
-				for tri in tris:
-					var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(12.0, 12.0, v.z), out.normalized(), tri[0], tri[1], tri[2])
-					if hit != null and Vector2((hit as Vector3).x - 12.0, (hit as Vector3).y - 12.0).length() > out.length() + 0.1:
-						beyond = true
-						break
+				# a corner on the middle is looked at from just either side of it: the hood's halves mirror, so a ray
+				# along the middle runs along the edge where they meet, which a ray test may count as neither's
+				var sides := [0.0] if absf(out.x) > 1e-6 else [-1e-3, 1e-3]
+				var beyond := true
+				for dx in sides:
+					var hits := false
+					for tri in tris:
+						var hit: Variant = Geometry3D.ray_intersects_triangle(Vector3(12.0 + dx, 12.0, v.z), out.normalized(), tri[0], tri[1], tri[2])
+						if hit != null and Vector2((hit as Vector3).x - 12.0, (hit as Vector3).y - 12.0).length() > out.length() + 0.1:
+							hits = true
+							break
+					beyond = beyond and hits
 				bare += 0 if beyond else 1
 		t.check(not hood.is_empty() and bare == 0, "%s: a raised hood covers the whole head but the face (%d of its corners looked at)" % [body, looked],
 			"%d not covered" % bare)

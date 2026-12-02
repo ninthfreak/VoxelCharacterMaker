@@ -73,6 +73,7 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	var f: LowpolyFigure = dressed[0]
 	if copy:
 		f = f.copy()
+	var faced := f.polygons.size()
 	_draw_face(f, library.head(req.head_shape), library.body(req.body_id).head_raise, req,
 		GameColors.skin_tones(req.skin_tone)[1], dressed[1])
 	var head := library.head(req.head_shape)
@@ -80,6 +81,7 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	if MaskSettings.clean(req.mask).is_empty():
 		LowpolyGlasses.add(f, head, raise, req.glasses)              # a full-face mask is worn over them: not drawn
 	LowpolyMask.add(f, head, raise, req.mask)
+	MirrorCuts.figure(f, faced)                  # the face's cuts mirror too (glasses and masks are made so)
 	_hold(f, req)
 	return f
 
@@ -151,8 +153,13 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 		var dressed := _dress(base, layers)
 		f = dressed[0]
 		surface = dressed[1]
+		# each piece on the right cut into triangles as its mirror twin on the left is (MirrorCuts), before anything is
+		# laid on it, so that what is laid on it mirrors too; then again for the shapes, and for the face
+		MirrorCuts.figure(f)
 	if not shapes.is_empty():
+		var shaped := f.polygons.size()
 		_add_shapes(f, body, head, surface, shapes, bare_count)
+		MirrorCuts.figure(f, shaped)
 	return [f, whiskers]
 
 

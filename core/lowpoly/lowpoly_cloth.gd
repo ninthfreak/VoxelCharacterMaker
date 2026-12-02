@@ -461,7 +461,7 @@ func lay(t: Dictionary, p: PackedFloat64Array, z0: PackedFloat64Array) -> Array:
 				flat.append_array(q)
 			var role := "hem" if (j == last and (columns[a] as Column).trim and (columns[b] as Column).trim) else "cloth"
 			polys.append([flat, role])
-	return polys
+	return MirrorCuts.flat_pieces(polys)          # each on the right cut as its twin on the left is
 
 
 # ---------------------------------------------------------------------------------- following the bones ---
@@ -554,7 +554,7 @@ func bind(t: Dictionary, p: PackedFloat64Array, z0: PackedFloat64Array, hip_z: f
 					ids = [ids[1], ids[2], ids[3], ids[0]]
 			var role := "hem" if (j == last and (columns[a] as Column).trim and (columns[b] as Column).trim) else "cloth"
 			polys.append([PackedInt32Array(ids), role])
-	return {"points": points, "polys": polys, "shares": shares}
+	return {"points": points, "polys": MirrorCuts.numbered(polys, points), "shares": shares}
 
 
 ## A bound cloth in a pose (t: LowpolyPose transforms with the cloth bones): [[polygon (flat points), role], ...].

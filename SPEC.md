@@ -38,6 +38,11 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   skinning). Rigid pieces with rounded ends were built and compared, and rejected for the body
   (`lowpoly/renders/joints_rigid_or_bend.png`). **Clothing may need to be different** from the body at the joints;
   what is built for that so far is below, and it is not settled.
+- **Symmetric down to the triangle** (owner, 2026-12: "Do what needs to be done to fix symmetry"). A polygon of four
+  or more corners is drawn as triangles from its first corner, so on a symmetric character every polygon on the right
+  starts at the mirror of its twin's first corner, and the two halves are mirror images as drawn, not only at the
+  corners: the head and body files, clothing, facial hair, shapes, the face, glasses, masks and hanging cloth
+  (`MirrorCuts`, `lowpoly/symmetry.py`). Held and carried items, and anything worn on one side, are their own.
 - **Heads are rounded forms**, like the bodies. The first low-poly rebuild, blocks with beveled edges, was too
   blocky.
 - **The face: each eye lies on its own flat patch**, the two patches turned 15 degrees outward and meeting down the

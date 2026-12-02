@@ -45,6 +45,7 @@ func _initialize() -> void:
 	TestHeldItems.run(_report, _library)
 	TestGlasses.run(_report, _library)
 	TestMasks.run(_report, _library)
+	TestSymmetry.run(_report, _library)
 
 
 func _process(_delta: float) -> bool:

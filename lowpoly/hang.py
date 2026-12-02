@@ -24,6 +24,7 @@ face to clear it. (Measuring every corner along the column's own facing instead 
 the faces between columns: tried first, and they did.)
 """
 import numpy as np
+import symmetry
 
 CLEAR = 0.14            # each corner of the figure is taken to be this much further out and up, so cloth clears it
 MARGIN = 0.75           # a face also minds what stands this far past either of its two columns
@@ -266,7 +267,7 @@ def lay(cloth, T, P, Z0):
                 pts = pts[[1, 2, 3, 0]]
             role = "hem" if (j == last and cloth.columns[a].trim and cloth.columns[b].trim) else "cloth"
             polys.append((pts, role))
-    return polys
+    return symmetry.pieces(polys)                    # each on the right cut as its twin on the left is (symmetry.py)
 
 
 # ---------------------------------------------------------------------------------- following the bones ---
@@ -348,6 +349,8 @@ def bind(cloth, T, P, Z0, hip_z, knee_z):
                 ids = [ids[1], ids[2], ids[3], ids[0]]
             role = "hem" if (j == last and cloth.columns[a].trim and cloth.columns[b].trim) else "cloth"
             polys.append((ids, role))
+    turn = symmetry.shifts([points[ids] for ids, _ in polys], [role for _, role in polys])   # as lay() does
+    polys = [(symmetry.turned(ids, s) if s else ids, role) for (ids, role), s in zip(polys, turn)]
     return dict(points=points, polys=polys, shares=shares)
 
 

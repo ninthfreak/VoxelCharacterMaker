@@ -137,7 +137,7 @@ def build(name, bend=None):
         for r in ear: r["at"] = ("ear", side)
         _wind(ear, np.mean(inner + outer, axis=0))
         out += ear
-    return out
+    return lb.mirror_cuts(out)
 
 
 def _wind(polys, middle):

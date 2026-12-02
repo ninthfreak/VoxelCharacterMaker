@@ -142,7 +142,7 @@ static func pieces(head: LowpolyLibrary.Head, raise: float, settings: Dictionary
 			ear_top + ARM_REST + 0.5 * rim), lift)
 		out.append_array(_bar(start, hinge, rim))
 		out.append_array(_bar(hinge, rest, rim))
-	return out
+	return MirrorCuts.pieces(out)                # each on the right cut as its twin on the left is
 
 
 static func _superellipse(t: float, a: float, b: float, p: float) -> Array:

@@ -111,6 +111,31 @@ def mirrored(r):
     return m
 
 
+def mirror_cuts(polys):
+    """Make the right side's polygons start where their mirror twins on the left start, so that each is cut into the
+    same triangles, mirrored. A polygon is drawn as a fan of triangles from its first corner (LowpolyRig), and a bent
+    four-sided one makes a ridge cut one way and a valley the other; mirroring a polygon by reversing its corners moved
+    its first corner, so the right side was cut the other way and came out a different shape (owner, 2026-12: "Do what
+    needs to be done to fix symmetry"). The corners stay where they are, and their order round the polygon (its
+    facing); only where it starts changes. The left side (x > CX) is kept as it was."""
+    left = [r for r in polys if r["pts"][:, 0].mean() > CX + 1e-6]
+    middles = np.array([r["pts"].mean(axis=0) for r in left]) if left else np.zeros((0, 3))
+    for r in polys:
+        p = r["pts"]
+        if len(p) < 4 or p[:, 0].mean() >= CX - 1e-6:
+            continue
+        m = p.mean(axis=0); m[0] = 2.0 * CX - m[0]
+        k = int(np.argmin(np.linalg.norm(middles - m, axis=1)))
+        twin = left[k]["pts"]
+        start = np.array([2.0 * CX - twin[0][0], twin[0][1], twin[0][2]])
+        gaps = np.linalg.norm(p - start, axis=1)
+        mirrored_ok = len(twin) == len(p) and np.linalg.norm(middles[k] - m) < 1e-4 and gaps.min() < 1e-4
+        assert mirrored_ok, f"{r['key']}: no mirror twin on the left"
+        s = int(np.argmin(gaps))
+        r["pts"] = np.concatenate([p[s:], p[:s]])
+    return polys
+
+
 # ------------------------------------------------------------------------------------------------- the pieces ---
 
 def build_skin(spec, bands):
@@ -276,6 +301,7 @@ def build(sex, build="average", head="round"):
         d = SDF[r["piece"]](np.array([c + 0.25 * n, c - 0.25 * n]))
         if d[0] < d[1]:
             r["pts"] = r["pts"][::-1].copy()
+    mirror_cuts(polys)
     dz = float(bands["neck"][1] - BANDS["neck"][1])
     for r in head_library.build(head):
         if dz: r["pts"] = r["pts"] + np.array([0.0, 0.0, dz])

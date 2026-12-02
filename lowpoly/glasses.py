@@ -13,6 +13,7 @@ The rim's corners are shared round it, so smooth shading rounds it; the bridge a
 is closed, its faces outward. The game's LowpolyGlasses builds the same corners (tests/test_lowpoly.gd).
 """
 import numpy as np
+import symmetry
 
 STYLES = ("none", "round", "square")
 THICKNESSES = ("thin", "thick")
@@ -124,4 +125,4 @@ def pieces(head, box, eye_size, settings, raise_=0.0):
         for p0, p1 in ((start, hinge), (hinge, rest)):
             bar = _bar(p0, p1, rim, rim)
             out += [(np.array([bar[0][j] for j in f]), "frame") for f in bar[1]]
-    return out
+    return symmetry.pieces(out)                                  # each on the right cut as its twin on the left is
