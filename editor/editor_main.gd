@@ -2,7 +2,7 @@
 class_name CharacterEditor
 extends Control
 
-## The in-engine character editor (SPEC.md section 8), as four separate tabs:
+## The in-engine character editor (SPEC.md section 8), as five separate tabs:
 ##
 ##   Hair          hair styles, made as clothes are: where one covers the head, its shape (a ponytail, a bun)
 ##   Clothes       every clothing item with all its parameters and its special
@@ -10,6 +10,8 @@ extends Control
 ##   Items         held items (weapons, shields, tools, potions), built from simple parts
 ##   Character     any combination of the above, as a whole character, posed; saved characters
 ##                 (the tab was called Preview: PreviewWorkspace)
+##   Misc          things with simple editing needs, chosen in a bar at its left: gas mask palettes, face mask
+##                 textures (MiscWorkspace)
 ##
 ## The bodies and heads are made in Python (lowpoly/) and read from
 ## assets/lowpoly/; they are not edited here.
@@ -47,6 +49,7 @@ var hair_tab: HairWorkspace = null
 var clothes: ClothesWorkspace = null
 var items: ItemsWorkspace = null
 var preview: PreviewWorkspace = null
+var misc: MiscWorkspace = null
 var workspaces: Array = []
 ## The current character: whose look every view shows (owner, 2026-12: "a selector for current character that's
 ## always visible and always in the same place"). One of the wardrobe's saved characters, or "" when it has none.
@@ -262,7 +265,8 @@ func _build_ui() -> void:
 	clothes = ClothesWorkspace.new()
 	items = ItemsWorkspace.new()
 	preview = PreviewWorkspace.new()
-	workspaces = [hair_tab, clothes, items, preview]
+	misc = MiscWorkspace.new()
+	workspaces = [hair_tab, clothes, items, preview, misc]
 	for ws in workspaces:
 		var w: Workspace = ws
 		w.name = w.title()

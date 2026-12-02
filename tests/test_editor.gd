@@ -34,8 +34,8 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	var titles: Array[String] = []
 	for ws in ed.workspaces:
 		titles.append((ws as Workspace).title())
-	t.check_equal(titles, ["Hair", "Clothes", "Items", "Character"] as Array[String],
-		"the tabs are Hair, Clothes, Items, Character")
+	t.check_equal(titles, ["Hair", "Clothes", "Items", "Character", "Misc"] as Array[String],
+		"the tabs are Hair, Clothes, Items, Character, Misc")
 	t.check(not ed.get_tree().auto_accept_quit, "closing the window is routed through the editor, not accepted outright")
 	for ws2 in ed.workspaces:
 		var w: Workspace = ws2
@@ -53,6 +53,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_facial_hair(t, ed)
 	_glasses(t, ed)
 	_masks(t, ed)
+	_misc(t, ed)
 	_clothes(t, ed)
 	_paint(t, ed)
 	_shape_colors(t, ed)
@@ -294,9 +295,9 @@ static func _masks(t: TestReport, ed: CharacterEditor) -> void:
 		for poly in pv.view.lowpoly_rig.figure.polygons:
 			n += 1 if String(poly["piece"]) == LowpolyMask.PIECE else 0
 		return n
-	t.check(Workspace.option_value(pv._mask_pick) == "none" and pv._mask_pattern_pick.disabled and pv._mask_color_pick.disabled
-		and pv._mask_pattern_pick.tooltip_text.contains("Full face") and count.call() == 0,
-		"no mask: its pattern and color are there, grayed out, saying why")
+	t.check(Workspace.option_value(pv._mask_pick) == "none" and pv._mask_texture_pick.disabled and pv._mask_color_pick.disabled
+		and pv._mask_palette_pick.disabled and pv._mask_texture_pick.tooltip_text.contains("Full face") and count.call() == 0,
+		"no mask: its texture, color and palette are there, grayed out, saying why")
 	pick.call(pv._glasses_pick, "round")
 	var steps: int = ed.history._entries.size()
 	pick.call(pv._mask_pick, "full_face")
@@ -309,26 +310,158 @@ static func _masks(t: TestReport, ed: CharacterEditor) -> void:
 		and pv._summary.text.contains("Mask: full face") and pv._summary.text.contains("under the mask"),
 		"Full face: the villager wears the mask, as one undo step; its glasses are kept but not shown, their menus grayed "
 		+ "out saying why; the summary says so", pv._summary.text)
-	pick.call(pv._mask_pattern_pick, "hockey")
+	var offered: Array = []
+	for i in pv._mask_texture_pick.item_count:
+		offered.append(pv._mask_texture_pick.get_item_text(i))
+	t.check(offered == ["Plain", "Hockey (built in)", "Skull", "War paint"] and pv._mask_palette_pick.disabled
+		and pv._mask_palette_pick.tooltip_text.contains("Only a gas mask"),
+		"Texture offers Plain, Hockey and the wardrobe's painted textures; the palette is grayed out, saying why", ", ".join(offered))
+	pick.call(pv._mask_texture_pick, "hockey")
 	pick.call(pv._mask_color_pick, "red 2")
-	t.check(villager.mask_pattern == "hockey" and count.call() > plain and villager.mask_color == "red 2",
+	t.check(villager.mask_texture == "hockey" and count.call() > plain and villager.mask_color == "red 2",
 		"Hockey adds its dots; the color menu works")
+	pick.call(pv._mask_texture_pick, "Skull")
+	var paint := 0
+	for poly in pv.view.lowpoly_rig.figure.polygons:
+		paint += 1 if String(poly["piece"]) == LowpolyMask.PIECE and String(poly["at"]) == LowpolyMask.PAINT else 0
+	t.check(villager.mask_texture == "Skull" and paint > 0 and pv._summary.text.contains("Mask: full face, Skull, red 2"),
+		"Skull paints its squares on the mask", pv._summary.text)
 	pick.call(pv._mask_pick, "gas")
 	var glass := 0
 	for poly in pv.view.lowpoly_rig.figure.polygons:
 		glass += 1 if String(poly["piece"]) == LowpolyMask.PIECE and String(poly["at"]) == "glass" else 0
-	t.check(villager.mask == "gas" and glass == 2 and pv._mask_pattern_pick.disabled
-		and pv._mask_pattern_pick.tooltip_text.contains("no pattern") and not pv._mask_color_pick.disabled
-		and villager.mask_pattern == "hockey" and pv._summary.text.contains("Mask: gas mask, red 2"),
-		"Gas mask: two eyepieces of glass; the pattern grayed out, saying why (the hockey choice kept for the full face)",
-		pv._summary.text)
-	ed.undo()
-	ed.undo()
-	ed.undo()
-	ed.undo()
+	t.check(villager.mask == "gas" and glass == 2 and pv._mask_texture_pick.disabled
+		and pv._mask_texture_pick.tooltip_text.contains("no texture") and pv._mask_color_pick.disabled
+		and not pv._mask_palette_pick.disabled and villager.mask_texture == "Skull"
+		and pv._summary.text.contains("Mask: gas mask, army"),
+		"Gas mask: two eyepieces of glass, in the first palette (army); the texture and color grayed out, saying why "
+		+ "(the full face's kept)", pv._summary.text)
+	pick.call(pv._mask_palette_pick, "black")
+	var rims_ok := true
+	for poly in pv.view.lowpoly_rig.figure.polygons:
+		if String(poly["piece"]) == LowpolyMask.PIECE and String(poly["at"]) == "glass":
+			rims_ok = rims_ok and poly["color"] == GameColors.color("teal 2")
+	t.check(villager.mask_palette == "black" and rims_ok and pv._summary.text.contains("Mask: gas mask, black"),
+		"Palette: black, its glass teal 2", pv._summary.text)
+	for k in 6:
+		ed.undo()
 	villager = ed.wardrobe.character("villager")
 	t.check(villager.mask == "none" and villager.glasses == "round" and count.call() == 0 and not pv._glasses_pick.disabled,
 		"Ctrl+Z takes the mask off, and the glasses show again")
+
+
+## The Misc tab: a bar at the left chooses what is edited; gas mask palettes in a table, face mask textures painted on
+## a grid. Nothing here changes the character.
+static func _misc(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: the Misc tab")
+	_fresh(ed)
+	ed.select_character("villager")
+	ed.show_tab("Misc")
+	var misc := ed.misc
+	misc.show_misc(MiscWorkspace.GAS)
+	var villager := ed.wardrobe.character("villager")
+	var buttons: Array = misc._bar_buttons.values()
+	t.check(buttons.size() == 2 and (misc._bar_buttons[MiscWorkspace.GAS] as Button).button_pressed
+		and (misc._bar_buttons[MiscWorkspace.GAS] as Button).text.begins_with("▶") and not misc._tabs.tabs_visible
+		and misc._table.rows.size() == 4,
+		"a bar at the left: Gas mask palettes (marked by an arrow as well as pressed) and Face mask textures; the page shows "
+		+ "the four starter palettes")
+	var parts := func(at: String) -> Array:
+		var out: Array = []
+		for poly in misc.view.lowpoly_rig.figure.polygons:
+			if String(poly["piece"]) == LowpolyMask.PIECE and String(poly["at"]) == at:
+				out.append(poly)
+		return out
+	(misc._table.rows["gray"] as CheckBox).button_pressed = true
+	var glass: Array = parts.call("glass")
+	t.check(misc.marked_palette == "gray" and glass.size() == 2 and (glass[0] as Dictionary)["color"] == GameColors.color("flame 5")
+		and villager.mask == "none", "a palette marked: the villager is shown in a gas mask in it (glass flame 5), "
+		+ "and is not changed")
+	var steps: int = ed.history._entries.size()
+	misc._table.color_chosen.emit("gray", "glass", "blue 3")
+	glass = parts.call("glass")
+	t.check(ed.wardrobe.gas_palettes["gray"]["glass"] == "blue 3" and (glass[0] as Dictionary)["color"] == GameColors.color("blue 3")
+		and ed.history._entries.size() == steps + 1, "a color chosen in the table: the palette has it, the figure shows it, one undo step")
+	villager.mask = "gas"
+	villager.mask_palette = "gray"
+	misc._palette_name.text = "dusk"
+	misc._rename_palette()
+	t.check(ed.wardrobe.gas_palettes.has("dusk") and not ed.wardrobe.gas_palettes.has("gray")
+		and ed.wardrobe.character("villager").mask_palette == "dusk" and misc.marked_palette == "dusk",
+		"Rename: the palette has the name typed, and the villager, who wore it, still does")
+	misc._palette_name.text = "night"
+	misc._copy_palette()
+	t.check(ed.wardrobe.gas_palettes.get("night", {}) == ed.wardrobe.gas_palettes["dusk"] and misc.marked_palette == "night",
+		"Copy: a palette like the marked one, named as typed")
+	misc._palette_name.text = "army"
+	misc._new_palette()
+	t.check(ed.wardrobe.gas_palette_names().size() == 5 and ed.status_hint().contains("already"),
+		"a name that is taken is not used; it says so")
+	misc._delete_palette()
+	t.check(not ed.wardrobe.gas_palettes.has("night") and ed.wardrobe.gas_palette_names().size() == 4, "Delete: the marked palette goes")
+
+	misc.show_misc(MiscWorkspace.TEXTURES)
+	t.check((misc._bar_buttons[MiscWorkspace.TEXTURES] as Button).text.begins_with("▶") and misc._tabs.current_tab == 1
+		and misc._texture_list.item_count == 4, "Face mask textures: Plain, Hockey and the two painted ones")
+	t.check(misc._texture_name.text == misc.texture and misc._texture_names[misc._texture_list.get_selected_items()[0]] == misc.texture,
+		"opened, the texture chosen is marked in the list and named in the Name box (%s)" % misc._texture_name.text)
+	misc._texture_list.select(2)
+	misc._texture_list.item_selected.emit(2)
+	var grid := misc._grid
+	grid.size = Vector2(420, 400)
+	var skull: Dictionary = ed.wardrobe.mask_textures["Skull"]
+	var before: int = parts.call(LowpolyMask.PAINT).size()
+	steps = ed.history._entries.size()
+	var press := func(cell: Vector2i, button: MouseButton, down: bool) -> void:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = button
+		ev.pressed = down
+		ev.position = grid.cell_center(cell.x, cell.y)
+		grid._gui_input(ev)
+	var move := func(cell: Vector2i) -> void:
+		var ev := InputEventMouseMotion.new()
+		ev.position = grid.cell_center(cell.x, cell.y)
+		grid._gui_input(ev)
+	t.check(misc.texture == "Skull" and grid.editable and misc._brushes.get_child_count() == 2 and grid.brush == 1,
+		"Skull chosen: it can be painted; its brush, warm gray 1, and Erase")
+	press.call(Vector2i(0, 12), MOUSE_BUTTON_LEFT, true)
+	move.call(Vector2i(0, 13))
+	press.call(Vector2i(0, 13), MOUSE_BUTTON_LEFT, false)
+	t.check(MaskPaint.at(skull, 0, 12) == "warm gray 1" and MaskPaint.at(skull, 31, 12) == "warm gray 1"
+		and MaskPaint.at(skull, 0, 13) != "" and MaskPaint.at(skull, 31, 13) != ""
+		and parts.call(LowpolyMask.PAINT).size() > before and ed.history._entries.size() == steps + 1,
+		"a press and drag paints the squares it crosses, and their mirrors across the fold; the figure shows it; one undo step")
+	press.call(Vector2i(0, 12), MOUSE_BUTTON_RIGHT, true)
+	press.call(Vector2i(0, 12), MOUSE_BUTTON_RIGHT, false)
+	t.check(MaskPaint.at(skull, 0, 12) == "" and MaskPaint.at(skull, 31, 12) == "", "a right-press bares a square and its mirror")
+	ed.undo()
+	t.check(MaskPaint.at(ed.wardrobe.mask_textures["Skull"], 0, 12) == "warm gray 1" and misc._grid.paint == ed.wardrobe.mask_textures["Skull"],
+		"Ctrl+Z paints it again; the grid paints the wardrobe's texture as it is now")
+	misc._mirror.button_pressed = false
+	press.call(Vector2i(1, 12), MOUSE_BUTTON_LEFT, true)
+	press.call(Vector2i(1, 12), MOUSE_BUTTON_LEFT, false)
+	skull = ed.wardrobe.mask_textures["Skull"]
+	t.check(MaskPaint.at(skull, 1, 12) == "warm gray 1" and MaskPaint.at(skull, 30, 12) == "", "Mirror off: one side only")
+	misc._mirror.button_pressed = true
+	press.call(Vector2i(8, 13), MOUSE_BUTTON_LEFT, true)
+	press.call(Vector2i(8, 13), MOUSE_BUTTON_LEFT, false)
+	t.check(MaskPaint.at(skull, 8, 13) == "", "a square over an eye hole is not painted")
+	misc._texture_name.text = "freckles"
+	misc._new_texture()
+	t.check(ed.wardrobe.mask_textures.has("freckles") and misc.texture == "freckles"
+		and MaskPaint.painted(ed.wardrobe.mask_textures["freckles"]) == 0 and misc._brushes.get_child_count() == 2,
+		"New: a texture with nothing painted and one color to paint with")
+	misc._texture_list.select(1)
+	misc._texture_list.item_selected.emit(1)
+	t.check(misc.texture == "hockey" and not misc._grid.editable and (misc._texture_buttons["rename"] as Button).disabled
+		and (misc._texture_buttons["delete"] as Button).disabled and misc._paint_note.text.contains("built in"),
+		"Hockey: built in, not painted here; it cannot be renamed or deleted, saying why")
+	ed.show_tab("Character")
+	ed.preview.refresh()
+	var offered: Array = []
+	for i in ed.preview._mask_texture_pick.item_count:
+		offered.append(ed.preview._mask_texture_pick.get_item_text(i))
+	t.check(offered.has("freckles"), "the Character tab offers the new texture", ", ".join(offered))
 
 
 static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:

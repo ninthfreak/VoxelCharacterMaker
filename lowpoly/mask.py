@@ -1,9 +1,9 @@
-"""Masks: a character's own values (owner, 2026-12), like its glasses: a style, a pattern and a color.
+"""Masks: a character's own values (owner, 2026-12), like its glasses: a style, a texture and a color.
 
 The full-face mask is flat: two plates that meet down the middle of the face, each turned back 15 degrees as the
 face's own two patches are ("Two plates at fifteen degrees seems to look right, and the size is good"), standing OFF in
 front of the face and THICK thick, its outline an oval from the forehead to under the chin, a little larger than the
-face ("a bit exaggerated in size"). It has holes for the eyes and no others. The hockey pattern paints black dots on
+face ("a bit exaggerated in size"). It has holes for the eyes and no others. The hockey texture paints black dots on
 its front where a hockey mask has vents ("hockey will just be one possible texture for it"; "I don't need the hockey
 mask to add actual holes ... Just black dots will do, treat it as a texture only"): flat polygons DOT_LIFT off the
 front. Nothing wraps round the head. The eye (domino) mask was tried and dropped: "it just doesn't read right."
@@ -19,6 +19,13 @@ head here (not its ears); in the game, the figure's head with its hair and beard
 Each plate is cut into straight-sided strips across it (every corner of the outline and the holes starts a new strip;
 a strip that goes on between the same two edges is one piece), so the cut is the same whatever the numbers, and the
 game's LowpolyMask makes the same corners. The right plate is the left's mirror image.
+
+A painted texture (owner, 2026-12: "textures for plain face mask", made on the editor's Misc tab) is a grid of squares
+over the full-face mask's front, PAINT_ROWS rows of PAINT_COLUMNS, each PAINT_CELL (2 cm: "Build it as shown with B"),
+each bare or one of the texture's colors. The squares of one color side by side in a row, on one plate, are painted as
+one run: a rectangle where it lies wholly on the plate's front, else the rectangle cut to each of the plate's strips
+(so every piece is convex, as a fan from its first corner needs), never into the eye holes. The paint lies PAINT_LIFT
+off the front, as the hockey dots do, and keeps its own colors: the mask is the character's mask color under it.
 """
 import math
 
@@ -26,7 +33,7 @@ import numpy as np
 import symmetry
 
 STYLES = ("none", "full_face", "gas")
-PATTERNS = ("plain", "hockey")
+TEXTURES = ("plain", "hockey")      # built in; a painted texture has a name of its own
 OFF = 0.6               # the plates' back stands this far in front of the middle of the face (along the depth)
 THICK = 0.3
 ANGLE = 15.0            # each plate turned back this far from the middle, as the face's patches are
@@ -38,11 +45,18 @@ SPAN = 3                # outline corners between two of those points
 EYE_GROW = (0.45, 0.35) # the eye hole reaches this far beyond the eye's box, across and up
 EYE_POWER = 3.0         # its shape: a superellipse, squarish
 EYE_SIDES = 16
-# the hockey pattern's dots on one plate (across from the middle, height), before SIZE; the other plate's mirror them
+# the hockey texture's dots on one plate (across from the middle, height), before SIZE; the other plate's mirror them
 DOTS = ((0.5, 28.6), (1.3, 28.6), (0.9, 27.6), (4.6, 29.2), (4.9, 28.2), (0.6, 37.5), (1.5, 37.3))
 DOT_RADIUS = 0.3
 DOT_SIDES = 6
 DOT_LIFT = 0.03         # the dots stand this far off the mask's front
+# a painted texture's grid, in the plates' flat terms (across from the middle, height): the whole front inside it
+PAINT_CELL = 0.5        # a square's side (2 cm)
+PAINT_LEFT = -8.0       # the grid's left edge
+PAINT_TOP = 40.0        # and its top
+PAINT_COLUMNS = 32      # the fold between the plates runs between the middle two
+PAINT_ROWS = 30
+PAINT_LIFT = DOT_LIFT   # the paint stands this far off the front
 # the gas mask
 LENS = (2.85, 3.1)      # an eyepiece's half width and height, in the plate's terms: its eye shows whole
 LENS_SIDES = 24
@@ -159,16 +173,91 @@ def _piece(edges, pair, z0, z1, at):
 
 
 def dots():
-    """The hockey pattern's dots on the left plate, in its flat terms: [corners]."""
+    """The hockey texture's dots on the left plate, in its flat terms: [corners]."""
     c = np.cos(np.radians(ANGLE))
     return [_superellipse((-x * SIZE / c, MIDDLE + (z - MIDDLE) * SIZE), DOT_RADIUS, DOT_RADIUS, DOT_SIDES, 2.0) for x, z in DOTS]
+
+
+def paint_runs(paint):
+    """A painted texture ({"colors": [names], "rows": [PAINT_ROWS strings of PAINT_COLUMNS]}, each square "." for bare
+    or the number of its color, from 1) as runs: [(row, first column, the column after the last, color)], a row's
+    squares of one color side by side on one plate, the top row first, left to right."""
+    colors = paint["colors"]
+    fold = PAINT_COLUMNS // 2
+    out = []
+    for r, line in enumerate(paint["rows"]):
+        c = 0
+        while c < PAINT_COLUMNS:
+            if line[c] == ".":
+                c += 1
+                continue
+            e = c + 1
+            while e < PAINT_COLUMNS and line[e] == line[c] and e != fold:
+                e += 1
+            out.append((r, c, e, colors[int(line[c]) - 1]))
+            c = e
+    return out
+
+
+def _clip(poly, x0, x1, z0, z1):
+    """What of a polygon (flat corners) lies in a rectangle, cut to it edge by edge (Sutherland-Hodgman): its corners
+    anticlockwise as the polygon's were, [] if nothing of any size."""
+    pts = [np.array(p, float) for p in poly]
+    for axis, bound, keep in ((0, x0, 1.0), (0, x1, -1.0), (1, z0, 1.0), (1, z1, -1.0)):
+        out = []
+        for i in range(len(pts)):
+            a, b = pts[i], pts[(i + 1) % len(pts)]
+            da, db = (a[axis] - bound) * keep, (b[axis] - bound) * keep
+            if da >= 0.0:
+                out.append(a)
+            if (da >= 0.0) != (db >= 0.0):
+                q = a + (b - a) * (da / (da - db))
+                q[axis] = bound
+                out.append(q)
+        pts = out
+        if not pts:
+            return []
+    kept = []
+    for p in pts:
+        if not kept or math.hypot(p[0] - kept[-1][0], p[1] - kept[-1][1]) > 1e-9:
+            kept.append(p)
+    if len(kept) > 2 and math.hypot(kept[0][0] - kept[-1][0], kept[0][1] - kept[-1][1]) <= 1e-9:
+        kept.pop()
+    return kept if len(kept) > 2 and abs(_area2(kept)) > 1e-9 else []
+
+
+def paint_flat(paint, outline, holes):
+    """A painted texture on the plates' fronts, in flat terms: [(corners anticlockwise, color, side)] (side -1 the left
+    plate, across < 0; 1 the right), run by run
+    (paint_runs): the run's rectangle where it lies wholly on its plate's front, else the rectangle cut to each of that
+    plate's strips. The right plate (across > 0) is the left's mirror image."""
+    left = strips(outline, holes)
+    flip = lambda poly: [np.array([-p[0], p[1]]) for p in poly][::-1]
+    sides = {-1: (outline, holes, left), 1: (flip(outline), [flip(h) for h in holes], [flip(p) for p in left])}
+    out = []
+    for r, c0, c1, color in paint_runs(paint):
+        x0, x1 = PAINT_LEFT + c0 * PAINT_CELL, PAINT_LEFT + c1 * PAINT_CELL
+        z1 = PAINT_TOP - r * PAINT_CELL
+        z0 = z1 - PAINT_CELL
+        side = 1 if x0 >= 0.0 else -1
+        ring, side_holes, side_strips = sides[side]
+        on = _clip(ring, x0, x1, z0, z1)
+        whole = on and abs(_area2(on)) * 0.5 > (x1 - x0) * (z1 - z0) - 1e-9 and not any(_clip(h, x0, x1, z0, z1) for h in side_holes)
+        if whole:
+            out.append(([np.array([x0, z0]), np.array([x1, z0]), np.array([x1, z1]), np.array([x0, z1])], color, side))
+            continue
+        for piece in side_strips:
+            cut = _clip(piece, x0, x1, z0, z1)
+            if cut:
+                out.append((cut, color, side))
+    return out
 
 
 def pieces(head, eye_box, eye_size, settings, raise_=0.0, surface=None):
     """The mask on a head raised onto its neck: [(corners (3D), role)], each facing out. The full-face mask: role
     "mask" or "dot", the left plate's front pieces, back pieces, edges and (hockey) dots, then the right plate's (the
-    left's mirror image). The gas mask: gas_pieces, on `surface` (triangles; the bare head's when None). [] for
-    none."""
+    left's mirror image), then a painted texture's paint (settings["paint"], paint_flat), role "paint:" and its color.
+    The gas mask: gas_pieces, on `surface` (triangles; the bare head's when None). [] for none."""
     if settings.get("style", "none") == "gas":
         return symmetry.pieces(gas_pieces(head, eye_box, eye_size, raise_, surface))
     if settings.get("style", "none") != "full_face":
@@ -201,14 +290,21 @@ def pieces(head, eye_box, eye_size, settings, raise_=0.0, surface=None):
             n = sum(np.cross(quad[i], quad[(i + 1) % 4]) for i in range(4))
             left.append(quad if n @ outward > 0 else quad[::-1])
     left = [(poly, "mask") for poly in left]
-    if settings.get("pattern", "plain") == "hockey":
+    if settings.get("texture", "plain") == "hockey":
         for dot in dots():
             front = [place(p, THICK + DOT_LIFT) for p in dot]
             n = sum(np.cross(front[i], front[(i + 1) % len(front)]) for i in range(len(front)))
             left.append((front if n @ out_n > 0 else front[::-1], "dot"))
     mirror = lambda p: np.array([2 * cx - p[0], p[1], p[2]])
     right = [([mirror(p) for p in poly][::-1], role) for poly, role in left]
-    return symmetry.pieces([(np.array(poly), role) for poly, role in left + right])   # each on the right cut as its twin is
+    paint = []
+    if settings.get("paint"):
+        for flat, color, side in paint_flat(settings["paint"], outline, holes):
+            front = [place(p, THICK + PAINT_LIFT) for p in flat]
+            want = out_n if side < 0 else np.array([-out_n[0], out_n[1], 0.0])
+            n = sum(np.cross(front[i], front[(i + 1) % len(front)]) for i in range(len(front)))
+            paint.append((front if n @ want > 0 else front[::-1], "paint:" + color))
+    return symmetry.pieces([(np.array(poly), role) for poly, role in left + right + paint])   # each on the right cut as its twin is
 
 
 # --- the gas mask -------------------------------------------------------------------------------------------------

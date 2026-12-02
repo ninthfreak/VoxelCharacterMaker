@@ -74,9 +74,10 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   `LowpolyGlasses`), and drawn with the face, so changing them does not dress the figure again. Clear lenses are the
   starting choice ("Assume clear lenses for now"; maybe highly reflective in the end). See-through polygons are drawn
   as a mesh of their own, over the figure (`LowpolyRig.glass_instance`). Set on the Character tab's Face & hair page.
-- **A mask is the character's own values too** (owner, 2026-12; NOTES 4zzh, 4zzi): a style (none, full face, or gas
-  mask), a pattern (the full face's: plain, or hockey: black dots painted where a hockey mask has vents, no holes;
-  "treat it as a texture only") and a color. The full-face mask is
+- **A mask is the character's own values too** (owner, 2026-12; NOTES 4zzh, 4zzi, 4zzk): a style (none, full face,
+  or gas mask), a texture (the full face's: plain; hockey, black dots painted where a hockey mask has vents, no holes,
+  "treat it as a texture only"; or one painted on the editor's Misc tab, in squares 2 cm wide, with colors of its
+  own), a color (the full face's) and a palette (the gas mask's). The full-face mask is
   flat: two plates meeting down the middle of the face, each turned back 15 degrees as the face's patches are, 0.6 in
   front of the face and 0.3 thick, an oval from the forehead to under the chin a little larger than the face, with eye
   holes; nothing wraps round the head (`lowpoly/mask.py`, `LowpolyMask`). It is drawn with the face, over the brows
@@ -85,8 +86,9 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   can"): the full face's two plates, each with a round eyepiece (a brass rim standing off it, glass the eye shows
   through), their edge sealed straight back to the face (to within 0.05, at most 3), a snout into a huge ribbed can
   pointing out and down, and two straps painted round the head over its hair, one over the ears and one under them.
-  The mask color is the mask's and its straps'; the rims, glass, can and its bands are fixed colors for now: "We'll
-  handle the colors, including tint, with the palette system." An N95-style mask and a respirator were tried and
+  Its colors are its palette's, one for each part (mask, straps, rims, glass, can, bands): "We'll handle the colors,
+  including tint, with the palette system." Palettes and painted textures are kept in the wardrobe by name and made
+  on the Misc tab. An N95-style mask and a respirator were tried and
   shelved; a face shield may follow.
 - **Held items are low-poly too** (owner, 2026-11): weapons, shields, tools, a potion being drunk. The world will be
   voxel blocks; the characters and what they hold are not. Items are made in the same editor, from simple shapes
@@ -498,7 +500,8 @@ outfits, eye sets, **saved characters** (version 3), **held items** (version 4, 
 faces are separate library files. The colors are not in the file: they are the game's fixed list (section 6), and
 the file names them (version 6). A character's own hair color and eye color are saved with it (version 7), and an
 eye set's colored ring is its "iris" role (version 8; before, "pupil"). Facial hair is four values of a saved character
-(version 9); an older file's facial hair items are left out as it is read.
+(version 9); an older file's facial hair items are left out as it is read. Gas mask palettes and painted face mask
+textures are kept by name (version 13; an older file gets the starter ones).
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
@@ -704,6 +707,10 @@ Features (roughly in priority order):
     Palette (it was "colourway"), Character (the tab that was Preview).
   - Pages: Hair: Style, Regions, Colors, under the list of styles. Clothes: Item, Regions, Shapes, Colors, under
     the list of items. Items: Item, Drawing, Grip, Colors. Character: Who, Face & hair, Clothes, Held.
+  - **The Misc tab is for things with simple editing needs of their own** (owner, 2026-12: "a main tab at the top,
+    but then offer the misc edit items on a bar on the left"): Gas mask palettes, Face mask textures. The bar takes
+    the place of the pages' tabs. It changes nothing of a character: the view shows the current character in what is
+    being edited.
 - **One current character, chosen in a selector that is always in sight** (owner, 2026-12: "a selector for current
   character that's always visible and always in the same place. Grayed out if in an area where it's not
   relevant"; and "creating a character is an aspect of the final view ... outside of that view, there aren't any
@@ -714,7 +721,8 @@ Features (roughly in priority order):
     what it wears (or alone on its bare body); a hair style in place of its own; a held item in its hand. On the Hair
     tab, what it wears that covers the head (a hood, a hat) is left off, so that hair can be seen, and the status
     line says so.
-  - **Only three kinds of part are made in the editor: hair styles, clothes, held items** (owner, 2026-12). The
+  - **Only three kinds of part are made in the editor: hair styles, clothes, held items** (owner, 2026-12), and on
+    the Misc tab, the masks' palettes and textures. The
     tab that was Face & Hair, with pages that made eye sets, facial hair and face accessories, is the Hair tab.
     Facial hair is a character's own values (section 0). Eye sets and face accessories are a fixed handful that
     comes with the wardrobe: chosen on the Character tab, not made.

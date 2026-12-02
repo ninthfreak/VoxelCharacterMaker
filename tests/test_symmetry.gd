@@ -65,8 +65,11 @@ static func _characters(t: TestReport, library: LowpolyLibrary) -> void:
 	cases.append(["farmer with glasses", extra])
 	for style in ["full_face", "gas"]:
 		var m := w.character("villager").make_request(w)
-		m.mask = MaskSettings.clean({"style": style, "pattern": "hockey"})
+		m.mask = MaskSettings.clean({"style": style, "texture": "hockey"})
 		cases.append(["villager in a %s mask" % style.replace("_", "-"), m])
+	var painted := w.character("villager").make_request(w)
+	painted.mask = MaskSettings.clean({"style": "full_face", "texture": "Skull", "paint": w.mask_textures["Skull"]})
+	cases.append(["villager in the Skull texture", painted])
 	for c in cases:
 		var req: CharacterRequest = c[1]
 		req.held = []                                     # what is held or carried is one side's: not looked at

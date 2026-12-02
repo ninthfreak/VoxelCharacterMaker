@@ -41,8 +41,10 @@ func _init() -> void:
 
 
 ## Fill the table. `palettes`: {palette: {role: color name}}; `names`: the palettes in the order to list them;
-## `roles`: the columns; `current`: the palette marked; `what`: whose they are, for the chart's title ("Tunic").
-func show_palettes(palettes: Dictionary, names: Array, roles: Array, current: String, what: String) -> void:
+## `roles`: the columns; `current`: the palette marked; `what`: whose they are, for the chart's title ("Tunic");
+## `labels`: what the columns are called, where they read otherwise than the roles (a gas mask's "strap": "Straps").
+func show_palettes(palettes: Dictionary, names: Array, roles: Array, current: String, what: String,
+		labels: Array = []) -> void:
 	_what = what
 	cells.clear()
 	rows.clear()
@@ -55,9 +57,9 @@ func show_palettes(palettes: Dictionary, names: Array, roles: Array, current: St
 	corner.text = "Palette"
 	corner.add_theme_color_override("font_color", Workspace.GRAY)
 	_grid.add_child(corner)
-	for role in roles:
+	for k in roles.size():
 		var head := Label.new()
-		head.text = String(role)
+		head.text = String(labels[k]) if k < labels.size() else String(roles[k])
 		head.add_theme_color_override("font_color", Workspace.GRAY)
 		_grid.add_child(head)
 

@@ -17,6 +17,10 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_dots_on_a_character(t, library)
 	_gas_shape(t, library)
 	_gas_on_characters(t, library)
+	_paint_data(t)
+	_paint_shape(t, library)
+	_paint_on_a_character(t, library)
+	_palettes(t, library)
 
 
 static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
@@ -49,7 +53,7 @@ static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
 						worst = d
 						where = "polygon %d corner %d" % [i, k]
 		var s: Dictionary = case_["settings"]
-		var what := "gas mask" if String(s["style"]) == MaskSettings.GAS else "%s full-face mask" % s["pattern"]
+		var what := "gas mask" if String(s["style"]) == MaskSettings.GAS else "%s full-face mask" % s["texture"]
 		t.check(worst <= tolerance, "a %s on the %s head (%s): %d polygons, every corner within %s units" % [
 			what, case_["head"], case_["body"], want.size(), tolerance], "off by %f at %s" % [worst, where])
 
@@ -82,7 +86,7 @@ static func _shape(t: TestReport, library: LowpolyLibrary) -> void:
 	var head := library.head("round")
 	var cx := head.mirror_x
 	for pattern in ["plain", "hockey"]:
-		var made: Array = LowpolyMask.pieces(head, 0.0, {"style": "full_face", "pattern": pattern}).filter(
+		var made: Array = LowpolyMask.pieces(head, 0.0, {"style": "full_face", "texture": pattern}).filter(
 			func(piece: Array) -> bool: return piece[1] == "mask").map(func(piece: Array) -> Array: return piece[0])
 		var parts := LowpolyMask.half(cx)
 		var flat := LowpolyMask.strips(parts[0], parts[1])
@@ -126,8 +130,8 @@ static func _shape(t: TestReport, library: LowpolyLibrary) -> void:
 				var r: PackedFloat64Array = b[(a.size() - k) % a.size()] if a.size() >= 4 else b[a.size() - 1 - k]
 				symmetric = symmetric and Vec64.norm(Vec64.sub(r, Vec64.v(2.0 * cx - q[0], q[1], q[2]))) < 1e-9
 		t.check(symmetric and made.size() % 2 == 0, "%s: the right plate is the left's mirror image, cut the same way" % pattern)
-	var plain := LowpolyMask.pieces(head, 0.0, {"style": "full_face", "pattern": "plain"})
-	var hockey := LowpolyMask.pieces(head, 0.0, {"style": "full_face", "pattern": "hockey"})
+	var plain := LowpolyMask.pieces(head, 0.0, {"style": "full_face", "texture": "plain"})
+	var hockey := LowpolyMask.pieces(head, 0.0, {"style": "full_face", "texture": "hockey"})
 	var dots: Array = hockey.filter(func(piece: Array) -> bool: return piece[1] == "dot")
 	var dots_front := true
 	for piece in dots:
@@ -135,7 +139,7 @@ static func _shape(t: TestReport, library: LowpolyLibrary) -> void:
 			dots_front = dots_front and q[1] < head.face_y(q[0]) - LowpolyMask.OFF - LowpolyMask.THICK * 0.9
 	t.check(LowpolyMask.half(cx)[1].size() == 1 and hockey.size() == plain.size() + dots.size()
 		and dots.size() == 2 * LowpolyMask.DOTS.size() and dots_front,
-		"the only holes are the eyes'; the hockey pattern adds its dots on the front, no holes (owner: \"Just black dots will do\")")
+		"the only holes are the eyes'; the hockey texture adds its dots on the front, no holes (owner: \"Just black dots will do\")")
 	# the eyes show through: the eye (an oval filling its box, seen from the front) is inside its hole
 	var eye_ok := true
 	var parts3 := LowpolyMask.half(cx)
@@ -155,32 +159,47 @@ static func _shape(t: TestReport, library: LowpolyLibrary) -> void:
 static func _settings(t: TestReport) -> void:
 	t.group("masks: a character's own values")
 	t.check(MaskSettings.clean({}).is_empty() and MaskSettings.clean({"style": "domino"}).is_empty(), "none (or no such style): no mask")
-	t.check(MaskSettings.clean({"style": "full_face", "pattern": "plaid", "color": "plaid"})
-		== {"style": "full_face", "pattern": "plain", "color": "white"}, "anything else falls back: plain, white")
+	t.check(MaskSettings.clean({"style": "full_face", "texture": "plaid", "color": "plaid"})
+		== {"style": "full_face", "texture": "plain", "color": "white"},
+		"anything else falls back: plain, white (a texture that is not built in, without its paint, too)")
 	var c := CharacterDef.create("test", "Test")
 	t.check(c.mask == "none" and c.mask_settings().is_empty(), "a new character has none")
 	c.mask = "full_face"
-	c.mask_pattern = "hockey"
+	c.mask_texture = "hockey"
 	c.mask_color = "red 2"
 	var back := CharacterDef.from_json("test", c.to_json())
-	t.check(back.same_as(c) and back.mask_settings() == {"style": "full_face", "pattern": "hockey", "color": "red 2"},
+	t.check(back.same_as(c) and back.mask_settings() == {"style": "full_face", "texture": "hockey", "color": "red 2"},
 		"kept in the file")
 	var w := Wardrobe.create_default()
 	w.characters["test"] = c
-	t.check(int(w.to_json()["version"]) == 12, "the wardrobe file is version 12")
+	t.check(int(w.to_json()["version"]) == 13, "the wardrobe file is version 13")
 	var older := w.to_json()
 	older["version"] = 11
 	for id in (older["characters"] as Dictionary):
-		for field in ["mask", "mask_pattern", "mask_color"]:
+		for field in ["mask", "mask_texture", "mask_color", "mask_palette"]:
 			(older["characters"][id] as Dictionary).erase(field)
+	older.erase("gas_mask_palettes")
+	older.erase("mask_textures")
 	var old_w := Wardrobe.from_json(older)
 	t.check(old_w != null and old_w.character("test").mask == "none", "a version 11 file opens: no one has a mask")
+	var v12 := w.to_json()
+	v12["version"] = 12
+	v12.erase("gas_mask_palettes")
+	v12.erase("mask_textures")
+	(v12["characters"]["test"] as Dictionary).erase("mask_texture")
+	(v12["characters"]["test"] as Dictionary).erase("mask_palette")
+	v12["characters"]["test"]["mask_pattern"] = "hockey"
+	var w12 := Wardrobe.from_json(v12)
+	t.check(w12 != null and w12.character("test").mask_texture == "hockey" and w12.gas_palette_names() == ["army", "black", "gray", "leather"]
+		and w12.mask_texture_names() == ["Skull", "War paint"],
+		"a version 12 file opens: a character's pattern is its texture; the starter palettes and textures are there")
 	t.check(MaskSettings.describe(c.mask_settings()) == "full face, hockey, red 2", "said in words",
 		MaskSettings.describe(c.mask_settings()))
-	t.check(MaskSettings.clean({"style": "gas", "pattern": "hockey", "color": "olive 1"})
-		== {"style": "gas", "pattern": "plain", "color": "olive 1"}
-		and MaskSettings.describe({"style": "gas", "color": "olive 1"}) == "gas mask, olive 1",
-		"a gas mask has no pattern; said in words", MaskSettings.describe({"style": "gas", "color": "olive 1"}))
+	t.check(MaskSettings.clean({"style": "gas", "texture": "hockey", "color": "olive 1"})
+		== {"style": "gas", "palette": MaskSettings.DEFAULT_GAS_PALETTE}
+		and MaskSettings.describe({"style": "gas"}, "army") == "gas mask, army",
+		"a gas mask has no texture and no color of its own: its palette's (the default where none is given); said in words",
+		MaskSettings.describe({"style": "gas"}, "army"))
 
 
 static func _on_a_character(t: TestReport, library: LowpolyLibrary) -> void:
@@ -224,11 +243,11 @@ static func _on_a_character(t: TestReport, library: LowpolyLibrary) -> void:
 
 
 static func _dots_on_a_character(t: TestReport, library: LowpolyLibrary) -> void:
-	t.group("masks: the hockey pattern's dots")
+	t.group("masks: the hockey texture's dots")
 	var w := Wardrobe.create_default()
 	var who := w.character("villager")
 	who.mask = "full_face"
-	who.mask_pattern = "hockey"
+	who.mask_texture = "hockey"
 	who.mask_color = "red 2"
 	var f := LowpolyAssembler.assemble(library, who.make_request(w))
 	var dots := 0
@@ -385,7 +404,7 @@ static func _gas_on_characters(t: TestReport, library: LowpolyLibrary) -> void:
 	var w := Wardrobe.create_default()
 	# a bare head: the mask lies on the figure's head as mask.py lies it on the bare head
 	var bare := CharacterRequest.make("female_short", "heart", w)
-	bare.mask = MaskSettings.clean({"style": "gas", "color": "olive 1"})
+	bare.mask = MaskSettings.clean({"style": "gas", "palette": w.gas_palettes["leather"]})
 	bare.glasses = GlassesSettings.clean({"style": "round"})
 	var f := LowpolyAssembler.assemble(library, bare)
 	var want := LowpolyMask.pieces(library.head("heart"), library.body("female_short").head_raise, bare.mask)
@@ -404,13 +423,12 @@ static func _gas_on_characters(t: TestReport, library: LowpolyLibrary) -> void:
 				break
 			for k in corners.size():
 				same = same and Vec64.norm(Vec64.sub(f.point64(corners[k]), want[i][0][k])) < 1e-9
-			var color: Color = GameColors.color(String(MaskSettings.GAS_COLORS[role])) if MaskSettings.GAS_COLORS.has(role) \
-				else GameColors.color("olive 1")
+			var color: Color = GameColors.color(String(w.gas_palettes["leather"][role]))
 			colors = colors and got[i]["color"] == color and not bool(got[i]["unlit"]) \
 				and float(got[i].get("see_through", 0.0)) == (LowpolyMask.GLASS_SHOWS if role == "glass" else 0.0)
 	t.check(same, "on a bare head (and a short body): the same corners as on the head alone", "%d against %d" % [got.size(), want.size()])
-	t.check(colors and glasses == 0, ("the mask and straps in the mask's color, the rims, glass, can and its bands in their own; "
-		+ "the glass see-through; glasses under it, not drawn"))
+	t.check(colors and glasses == 0, ("every part in its color in the palette (leather: the mask, straps, rims, glass, can, "
+		+ "bands); the glass see-through; glasses under it, not drawn"))
 	# hair: the straps lie over it, and the can and eyepieces stay where they are
 	var who := w.character("farmer")
 	who.mask = "gas"
@@ -438,3 +456,175 @@ static func _gas_on_characters(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(can_same and out_hair > out_skin + 0.1 * 4 * (on_skin[3] as Array).size(),
 		"the farmer (short crop, full beard): the straps lie over his hair; the can where it is on a bare head",
 		"straps out %f against %f" % [out_hair, out_skin])
+
+
+## A painted texture's squares (MaskPaint), as the Misc tab changes them.
+static func _paint_data(t: TestReport) -> void:
+	t.group("masks: a painted texture's squares")
+	var odd := MaskPaint.clean({"colors": ["red 2", "plaid", "blue 3"], "rows": ["123x4", "..9"]})
+	var shaped := (odd["rows"] as Array).size() == MaskPaint.ROWS
+	for line in odd["rows"]:
+		shaped = shaped and String(line).length() == MaskPaint.COLUMNS
+	t.check(shaped and odd["colors"] == ["red 2", MaskPaint.FALLBACK_COLOR, "blue 3"] and String(odd["rows"][0]).begins_with("123..")
+		and String(odd["rows"][1]).begins_with("..."),
+		"anything else is made right: every row there and full, a color that is not the game's the fallback, a number it does not have bare")
+	var many: Array = []
+	for k in 12:
+		many.append("red 2")
+	t.check((MaskPaint.clean({"colors": many})["colors"] as Array).size() == MaskPaint.MAX_COLORS, "at most nine colors")
+	var p := MaskPaint.blank()
+	var red := MaskPaint.add_color(p, "red 2")
+	var blue := MaskPaint.add_color(p, "blue 3")
+	MaskPaint.put(p, 3, 10, red)
+	MaskPaint.put(p, MaskPaint.mirror_column(3), 10, red)
+	MaskPaint.put(p, 5, 20, blue)
+	t.check(MaskPaint.at(p, 3, 10) == "red 2" and MaskPaint.at(p, 28, 10) == "red 2" and MaskPaint.at(p, 5, 20) == "blue 3"
+		and MaskPaint.painted(p) == 3 and MaskPaint.painted(p, red) == 2 and MaskPaint.add_color(p, "red 2") == red
+		and not MaskPaint.put(p, 3, 10, red),
+		"painted square by square; the square across the fold is the mirror column; a color added twice is one")
+	MaskPaint.change_color(p, red, "blue 3")
+	t.check(p["colors"] == ["blue 3"] and MaskPaint.at(p, 3, 10) == "blue 3" and MaskPaint.at(p, 5, 20) == "blue 3"
+		and MaskPaint.painted(p, 1) == 3, "a color changed to one it has: they become one, every square in it")
+	MaskPaint.add_color(p, "olive 1")
+	MaskPaint.put(p, 6, 20, 2)
+	MaskPaint.remove_color(p, 1)
+	t.check(p["colors"] == ["olive 1"] and MaskPaint.painted(p) == 1 and MaskPaint.at(p, 6, 20) == "olive 1",
+		"a color taken out: its squares bare, the colors after it numbered down")
+	var starters := MaskPaint.starters()
+	var good := true
+	for name in starters:
+		var rows: Array = starters[name]["rows"]
+		for r in MaskPaint.ROWS:
+			var line := String(rows[r])
+			for c in MaskPaint.COLUMNS:
+				good = good and line[c] == line[MaskPaint.mirror_column(c)]
+				good = good and (line[c] == MaskPaint.BARE or MaskPaint.paintable(c, r))
+	t.check(good and starters.keys() == ["Skull", "War paint"], "the starters, Skull and War paint: the same on both sides, on the front")
+	var count := 0
+	for r in MaskPaint.ROWS:
+		for c in MaskPaint.COLUMNS:
+			count += 1 if MaskPaint.paintable(c, r) else 0
+	t.check(count > 500 and count < 620 and not MaskPaint.paintable(8, 13) and not MaskPaint.paintable(0, 0)
+		and MaskPaint.paintable(15, 15) and MaskPaint.paintable(15, 0), "the squares that can be painted: the mask's front, not over an eye hole (%d)" % count)
+
+
+## Where a painted texture's paint lies on the mask: on its front, every square's part of it, convex pieces.
+static func _paint_shape(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("masks: a painted texture's paint")
+	var head := library.head("round")
+	var parts := LowpolyMask.half(head.mirror_x)
+	var outline: Array = parts[0]
+	var hole: Array = parts[1][0]
+	var p := MaskPaint.blank()
+	MaskPaint.add_color(p, "red 2")
+	for r in MaskPaint.ROWS:
+		for c in MaskPaint.COLUMNS:
+			if (c * 3 + r) % 4 != 0 or c < 3:                   # uneven: the left plate has fewer
+				MaskPaint.put(p, c, r, 1)
+	var flat := LowpolyMask.paint_flat(p, outline, parts[1])
+	var area := 0.0
+	var convex := true
+	for made in flat:
+		var pts: Array = made[0]
+		area += absf(LowpolyMask._area2(pts)) * 0.5
+		for i in pts.size():
+			var a: Array = pts[i]
+			var b: Array = pts[(i + 1) % pts.size()]
+			var q: Array = pts[(i + 2) % pts.size()]
+			var turn := (float(b[0]) - float(a[0])) * (float(q[1]) - float(b[1])) - (float(b[1]) - float(a[1])) * (float(q[0]) - float(b[0]))
+			convex = convex and turn >= -1e-9 * maxf(1.0, absf(turn))
+	var want := 0.0
+	var flip := func(poly: Array) -> Array:
+		var out: Array = []
+		for i in range(poly.size() - 1, -1, -1):
+			out.append([-float(poly[i][0]), float(poly[i][1])])
+		return out
+	for r in MaskPaint.ROWS:
+		for c in MaskPaint.COLUMNS:
+			if MaskPaint.at(p, c, r).is_empty():
+				continue
+			var x0 := MaskPaint.LEFT + c * MaskPaint.CELL
+			var z1 := MaskPaint.TOP - r * MaskPaint.CELL
+			var ring: Array = flip.call(outline) if x0 >= 0.0 else outline
+			var h: Array = flip.call(hole) if x0 >= 0.0 else hole
+			want += absf(LowpolyMask._area2(LowpolyMask._clip(ring, x0, x0 + MaskPaint.CELL, z1 - MaskPaint.CELL, z1))) * 0.5
+			want -= absf(LowpolyMask._area2(LowpolyMask._clip(h, x0, x0 + MaskPaint.CELL, z1 - MaskPaint.CELL, z1))) * 0.5
+	t.check(absf(area - want) < 1e-6 and convex, "the paint covers exactly the painted squares' part of the front (%.4f square units) in convex pieces (%d)"
+		% [area, flat.size()], "%.6f against %.6f; convex: %s" % [area, want, convex])
+	var made := LowpolyMask.pieces(head, 0.0, {"style": "full_face", "texture": "test", "paint": p})
+	var plain := LowpolyMask.pieces(head, 0.0, {"style": "full_face", "texture": "plain"})
+	var front := true
+	var painted := 0
+	for piece in made:
+		if String(piece[1]).begins_with("paint:"):
+			painted += 1
+			for q in piece[0]:
+				front = front and q[1] < head.face_y(q[0]) - LowpolyMask.OFF - LowpolyMask.THICK * 0.9
+	t.check(made.size() == plain.size() + flat.size() and painted == flat.size() and front,
+		"on the mask: the plates as plain, then the paint, standing off the front")
+
+
+static func _paint_on_a_character(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("masks: a painted texture on a character")
+	var w := Wardrobe.create_default()
+	var who := w.character("villager")
+	who.mask = "full_face"
+	who.mask_texture = "Skull"
+	who.mask_color = "cool gray 4"
+	var f := LowpolyAssembler.assemble(library, who.make_request(w))
+	var paint := 0
+	var ok := true
+	for p in f.polygons:
+		if String(p["piece"]) != LowpolyMask.PIECE:
+			continue
+		if String(p["at"]) == LowpolyMask.PAINT:
+			paint += 1
+			ok = ok and p["color"] == GameColors.color("warm gray 1") and not bool(p["unlit"])
+		else:
+			ok = ok and p["color"] == GameColors.color("cool gray 4")
+	t.check(paint > 0 and ok, "the villager in the Skull texture: its paint in its own color (warm gray 1), lit, over the "
+		+ "mask in the villager's color (%d pieces of paint)" % paint)
+	t.check(MaskSettings.describe(who.mask_settings(w)) == "full face, Skull, cool gray 4", "said in words")
+	w.rename_mask_texture("Skull", "Bones")
+	t.check(who.mask_texture == "Bones" and who.mask_settings(w).has("paint"), "a texture renamed: the character still wears it")
+	t.check(not w.rename_mask_texture("Bones", "Hockey") and not w.rename_mask_texture("Bones", "War paint"),
+		"a texture cannot take a built-in one's name or another's")
+	w.mask_textures.erase("Bones")
+	t.check(who.mask_settings(w) == {"style": "full_face", "texture": "plain", "color": "cool gray 4"}
+		and who.resolved(w).mask_texture == "plain", "a texture deleted: the character's mask is plain")
+	var w2 := Wardrobe.create_default()
+	MaskPaint.put(w2.mask_textures["War paint"], 2, 25, 2)
+	w2.gas_palettes["new"] = MaskSettings.clean_palette({"glass": "yellow 3"})
+	var text := w2.to_text()
+	t.check(Wardrobe.from_json(JSON.parse_string(text)).to_text() == text, "saved, opened and saved again: the same file")
+
+
+static func _palettes(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("masks: gas mask palettes")
+	var w := Wardrobe.create_default()
+	t.check(w.gas_palette_names() == ["army", "black", "gray", "leather"] and w.gas_palette_for("") == "army"
+		and w.gas_palette_for("nope") == "army", "a new wardrobe has four; a character naming none, or one not there, wears the first")
+	t.check(MaskSettings.clean_palette({"glass": "plaid", "can": "red 2"}) == {"mask": "sage 2", "strap": "warm gray 2",
+		"rim": "brown 5", "glass": "green 3", "can": "red 2", "band": "sage 1"}, "a palette's missing or wrong colors are the default's")
+	var who := w.character("farmer")
+	who.mask = "gas"
+	who.mask_palette = "gray"
+	var f := LowpolyAssembler.assemble(library, who.make_request(w))
+	var seen := {}
+	var ok := true
+	for p in f.polygons:
+		if String(p["piece"]) == LowpolyMask.PIECE:
+			var role := String(p["at"])
+			seen[role] = true
+			ok = ok and p["color"] == GameColors.color(String(w.gas_palettes["gray"][role]))
+	t.check(ok and seen.size() == MaskSettings.GAS_ROLES.size(), "the farmer in the gray palette: each of the six parts in its color")
+	w.rename_gas_palette("gray", "smoke")
+	t.check(who.mask_palette == "smoke" and who.mask_settings(w)["palette"] == w.gas_palettes["smoke"],
+		"a palette renamed: the character still wears it")
+	var other := w.character("villager")
+	other.mask = "gas"
+	other.mask_palette = ""
+	w.rename_gas_palette("army", "olive drab")
+	t.check(other.mask_palette == "olive drab", "the first renamed: a character that named none keeps wearing it")
+	w.gas_palettes.erase("smoke")
+	t.check(who.resolved(w).mask_palette == w.gas_palette_names()[0], "a palette deleted: the character wears the first")

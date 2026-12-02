@@ -40,7 +40,8 @@ head, hung by their own hang point (a sword's, turned over and a little round) o
 Glasses (glasses.py): every head, raised as a body raises it, each round or square, thin or thick, with every kind of
 lens: every polygon in order, corners to a ten-thousandth, and whether it is the frame or a lens.
 
-Masks (mask.py): the full-face mask, plain and hockey (its dots), and the gas mask (on the bare head), on every head
+Masks (mask.py): the full-face mask, plain, hockey (its dots) and painted (the starter wardrobe's Skull and War paint,
+and an uneven test texture), and the gas mask (on the bare head), on every head
 raised as a body raises it: every polygon in order, corners to a ten-thousandth, and its role (the mask, a dot, a gas
 mask's rim, glass, can, band or strap).
 
@@ -379,18 +380,33 @@ def glasses_cases(tables):
 
 
 # (head, body for its raise, settings)
-MASKS = [("round", "female_average", {"style": "full_face", "pattern": "plain"}),
-         ("heart", "male_short", {"style": "full_face", "pattern": "hockey"}),
-         ("boxy", "female_heavy", {"style": "full_face", "pattern": "plain"}),
-         ("strong", "male_slim", {"style": "full_face", "pattern": "hockey"}),
-         ("oval", "female_short", {"style": "full_face", "pattern": "plain"}),
+MASKS = [("round", "female_average", {"style": "full_face", "texture": "plain"}),
+         ("heart", "male_short", {"style": "full_face", "texture": "hockey"}),
+         ("boxy", "female_heavy", {"style": "full_face", "texture": "plain"}),
+         ("strong", "male_slim", {"style": "full_face", "texture": "hockey"}),
+         ("oval", "female_short", {"style": "full_face", "texture": "plain"}),
+         ("round", "male_average", {"style": "full_face", "texture": "Skull"}),
+         ("strong", "female_short", {"style": "full_face", "texture": "War paint"}),
+         ("heart", "female_slim", {"style": "full_face", "texture": "uneven"}),
          ("round", "female_average", {"style": "gas"}), ("strong", "male_short", {"style": "gas"}),
          ("heart", "female_heavy", {"style": "gas"})]
 
 
+def uneven_texture():
+    """A painted texture that is not the same on both sides: diagonal lines over both plates, the edges and the eye
+    holes, and a block on one side only."""
+    rows = ["".join("1" if (c + r) % 5 == 0 else ("2" if c > 20 and 10 < r < 14 else ".") for c in range(mk.PAINT_COLUMNS))
+            for r in range(mk.PAINT_ROWS)]
+    return {"colors": ["red 2", "blue 3"], "rows": rows}
+
+
 def mask_cases(tables):
+    with open(game.wardrobe_path()) as fh:
+        textures = dict(json.load(fh).get("mask_textures", {}), uneven=uneven_texture())
     out = []
     for head_name, body_id, settings in MASKS:
+        if settings.get("texture", "plain") not in mk.TEXTURES:
+            settings = dict(settings, paint=textures[settings["texture"]])
         head = load(hd.head_path(head_name))
         raise_ = load(lb.body_path(*body_id.split("_")))["head_raise"]
         made = mk.pieces(head, tables["eyes"]["box"], fc.EYE_SIZE, settings, raise_)

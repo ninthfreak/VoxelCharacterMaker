@@ -50,11 +50,15 @@ extends RefCounted
 ##      "glasses_thickness", "glasses_lenses", "glasses_frame", "glasses_lens". An older file opens with none.
 ##  12  a saved character has a mask of its own (MaskSettings): "mask" (none, full_face), "mask_pattern" (plain,
 ##      hockey), "mask_color". An older file opens with none.
+##  13  the Misc tab's things (owner, 2026-12): "gas_mask_palettes" ({name: {part: color}}, MaskSettings.GAS_ROLES)
+##      and "mask_textures" ({name: painted texture}, MaskPaint); a saved character's "mask_pattern" is its
+##      "mask_texture" (plain, hockey, or a texture's name), and it has a "mask_palette" for a gas mask. An older file
+##      opens with the starter palettes and textures, and its characters' patterns are their textures.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 12                 ## 12: masks (11: glasses; 10: carry spots and hang points; 9: facial hair...)
+const VERSION := 13                 ## 13: gas mask palettes, mask textures (12: masks; 11: glasses; 10: carry spots...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed
@@ -72,6 +76,14 @@ var outfits: Dictionary = {}
 ## character id -> CharacterDef: saved characters, made in the Preview tab and built by the game (GameCharacter)
 var characters: Dictionary = {}
 
+## The gas mask's palettes, made on the Misc tab: name -> {part: color name} (MaskSettings.GAS_ROLES). A character
+## with a gas mask names one.
+var gas_palettes: Dictionary = {}
+
+## The full-face mask's painted textures, made on the Misc tab: name -> {"colors", "rows"} (MaskPaint). A character
+## with a full-face mask names one, or a built-in texture (MaskSettings.BUILT_IN_TEXTURES), whose names are not used.
+var mask_textures: Dictionary = {}
+
 var path: String = ""
 var dirty: bool = false
 
@@ -84,8 +96,16 @@ static func create_default() -> Wardrobe:
 	var standard := EyeSet.standard()
 	w.eye_sets[standard.id] = standard
 	w._add_starter_characters()
+	w._add_starter_masks()
 	w.dirty = false
 	return w
+
+
+## The Misc tab's starters: four gas mask palettes, two painted textures.
+func _add_starter_masks() -> void:
+	for name in MaskSettings.STARTER_GAS_PALETTES:
+		gas_palettes[name] = MaskSettings.clean_palette(MaskSettings.STARTER_GAS_PALETTES[name])
+	mask_textures = MaskPaint.starters()
 
 
 func _add_starter_clothes() -> void:
@@ -592,6 +612,73 @@ func _add_starter_characters() -> void:
 	add_character(villager)
 
 
+# ------------------------------------------------------------- masks (Misc) --
+
+## The gas mask palettes' names, in order.
+func gas_palette_names() -> Array[String]:
+	var out: Array[String] = []
+	for k in gas_palettes.keys():
+		out.append(String(k))
+	out.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
+	return out
+
+
+## The palette a gas mask naming `wanted` is drawn in: that one, or the first ("" with none at all).
+func gas_palette_for(wanted: String) -> String:
+	if gas_palettes.has(wanted):
+		return wanted
+	var names := gas_palette_names()
+	return names[0] if not names.is_empty() else ""
+
+
+## The painted textures' names, in order (the built-in ones are not among them).
+func mask_texture_names() -> Array[String]:
+	var out: Array[String] = []
+	for k in mask_textures.keys():
+		out.append(String(k))
+	out.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
+	return out
+
+
+## A name that a new gas mask palette or painted texture may take: not empty, not taken in `taken`, and for a texture
+## not a built-in one's. "" if it may.
+func why_not_name(name: String, taken: Dictionary, texture: bool) -> String:
+	if name.is_empty():
+		return "Type a name first."
+	if taken.has(name) or (texture and (name.to_lower() in MaskSettings.BUILT_IN_TEXTURES)):
+		return "There is already one named %s." % name
+	return ""
+
+
+## Rename a gas mask palette, and every character's mention of it. False if it cannot be (why_not_name).
+func rename_gas_palette(old_name: String, new_name: String) -> bool:
+	if not gas_palettes.has(old_name) or not why_not_name(new_name, gas_palettes, false).is_empty():
+		return false
+	var was_first := gas_palette_for("") == old_name
+	gas_palettes[new_name] = gas_palettes[old_name]
+	gas_palettes.erase(old_name)
+	for character_id in characters.keys():
+		var c: CharacterDef = characters[character_id]
+		if c.mask_palette == old_name or (was_first and c.mask_palette.is_empty()):
+			c.mask_palette = new_name
+	mark_dirty()
+	return true
+
+
+## Rename a painted texture, and every character's mention of it. False if it cannot be (why_not_name).
+func rename_mask_texture(old_name: String, new_name: String) -> bool:
+	if not mask_textures.has(old_name) or not why_not_name(new_name, mask_textures, true).is_empty():
+		return false
+	mask_textures[new_name] = mask_textures[old_name]
+	mask_textures.erase(old_name)
+	for character_id in characters.keys():
+		var c: CharacterDef = characters[character_id]
+		if c.mask_texture == old_name:
+			c.mask_texture = new_name
+	mark_dirty()
+	return true
+
+
 # --------------------------------------------------------------- JSON I/O ---
 
 func to_json() -> Dictionary:
@@ -627,6 +714,13 @@ func to_json() -> Dictionary:
 	for character_id in characters.keys():
 		characters_out[String(character_id)] = (characters[character_id] as CharacterDef).to_json()
 
+	var gas_out := {}
+	for name in gas_palettes.keys():
+		gas_out[String(name)] = MaskSettings.clean_palette(gas_palettes[name])
+	var textures_out := {}
+	for name in mask_textures.keys():
+		textures_out[String(name)] = MaskPaint.clean(mask_textures[name])
+
 	return {
 		"format": FORMAT,
 		"version": VERSION,
@@ -636,6 +730,8 @@ func to_json() -> Dictionary:
 		"eye_sets": eyes_out,
 		"outfits": outfits_out,
 		"characters": characters_out,
+		"gas_mask_palettes": gas_out,
+		"mask_textures": textures_out,
 	}
 
 
@@ -698,6 +794,16 @@ static func from_json(data: Dictionary) -> Wardrobe:
 			var raw_one: Variant = raw_characters[character_id]
 			if raw_one is Dictionary:
 				w.characters[String(character_id)] = CharacterDef.from_json(String(character_id), raw_one)
+
+	# Version 13. An older file has neither: it opens with the starters.
+	if data.get("gas_mask_palettes") is Dictionary and data.get("mask_textures") is Dictionary:
+		for name in (data["gas_mask_palettes"] as Dictionary).keys():
+			w.gas_palettes[String(name)] = MaskSettings.clean_palette(data["gas_mask_palettes"][name])
+		for name in (data["mask_textures"] as Dictionary).keys():
+			if not (String(name).to_lower() in MaskSettings.BUILT_IN_TEXTURES):
+				w.mask_textures[String(name)] = MaskPaint.clean(data["mask_textures"][name])
+	else:
+		w._add_starter_masks()
 
 	w.dirty = false
 	return w

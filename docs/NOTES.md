@@ -2760,6 +2760,63 @@ characters, the farmer with glasses, the villager in each mask, and their hangin
 expected file regenerated, so dressed figures, faces, glasses and masks are held to Python corner by corner, in order,
 which holds the two copies of the rule to each other.
 
+## 4zzk. The Misc tab: gas mask palettes and face mask textures
+
+**What the owner said** (2026-12): "In the editor, I think we'll need a tab for misc items that have specific but
+simple editing needs. It should be a main tab at the top, but then offer the misc edit items on a bar on the left.
+First misc items: palettes for gas mask, textures for plain face mask." Mock-ups showed the tab, a palette table, and
+a paint grid at three square sizes (A 3 cm, B 2 cm, C 1.5 cm). The owner: "Build it as shown with B." Taken with the
+mock-up's recommendations: one fixed square size; Hockey stays built in (not painted); a texture keeps its own colors
+over the mask's color, which stays the character's; "Pattern" is called "Texture"; the palette table gets the room it
+needs (the mock-up's overflowed).
+
+**Kept in the wardrobe** (file version 13), by name, as item palettes are:
+- `gas_mask_palettes`: name to {mask, strap, rim, glass, can, band}, each one of the game's colors
+  (`MaskSettings.clean_palette`; a missing or unknown color is the starter "army"'s). Starters: army, gray, black,
+  leather, as the mock-up showed them.
+- `mask_textures`: name to {colors, rows} (`MaskPaint`): at most nine colors of the game's; 30 rows of 32 squares,
+  each "." (bare) or "1" to "9" (one of its colors). Starters: Skull and War paint. Plain and Hockey are built in: not
+  in the file, never renamed, copied or deleted, and their names cannot be taken.
+- A file without either section (version 12 or older) gets the starters as it is read.
+
+**On the character**: `mask_texture` (it was `mask_pattern`, which is still read) and `mask_palette`. Renaming a
+texture or palette renames it on every character; deleting one leaves a character on Plain, or on the first palette.
+A character that names none (or one that is gone) wears the first palette in name order.
+
+**Painted on the mask**, in Python (`mask.py` `paint_flat`) and the game (`LowpolyMask.paint_flat`) alike, corner for
+corner: the grid lies on the plates' flat terms (across from the middle, height), squares 0.5 wide (2 cm), its top
+left at (-8, 40); the fold between the plates runs between the middle two columns. In each row, squares side by side
+of one color on one plate are one run, a rectangle. A run wholly on its plate's front (inside the outline, clear of
+the eye hole) is one polygon; any other is cut to each of its plate's strips (which are convex, so each piece is too)
+and drawn in pieces. Lifted 0.03 off the front (as the hockey dots are), facing out, role "paint:" and the color. A
+square can be painted in the editor when at least 20 percent of it is on the front (578 squares). The mask's color is
+under it. Mirrored cuts (4zzj) apply.
+
+**The gas mask's colors come from its palette** (the fixed colors are gone): the request carries the palette, and
+each part's role takes its color. The mask color is the full face's only; the Character tab grays it out for a gas
+mask, and grays the palette out for any other.
+
+**Editor.** A fifth main tab, Misc, with a bar at the left (Gas mask palettes, Face mask textures; the one shown is
+pressed and marked "▶"). The view shows the current character in the gas mask or the full-face mask being edited;
+nothing is changed on the character.
+- Gas mask palettes: the palette table (one row a palette, a column for each part: Mask, Straps, Rims, Glass, Can,
+  Bands), a Name box, New palette, Copy, Rename, Delete (the last one stays). The column starts 870 wide so that the
+  six parts show whole (it can be dragged narrower; the table then scrolls sideways).
+- Face mask textures: the list (Plain, Hockey (built in), then the painted ones), a Name box, New, Copy, Rename,
+  Delete; the brush (the texture's colors, each a square and a name, and Erase); + color, Change color (every square
+  in it follows; to a color it already has, the two become one), Remove color (its squares go bare); Mirror (on at
+  first: paints both sides together); the grid, the mask's outline and eye holes drawn over it in orange and the fold
+  in blue. Drag to paint, right-drag to bare; a stroke is one undo. A built-in texture is shown grayed out, with a
+  note to press New.
+- The Character tab's Mask group: Mask, Texture (Plain, Hockey and the wardrobe's), Mask color, Palette, and a note
+  that both are made on the Misc tab.
+
+**Checked**: the Godot suite (1049): textures and palettes kept, cleaned, renamed and deleted, and read from a
+version 11 or 12 file; the paint's pieces cover exactly the area of their squares on the front and are convex; the
+villager in Skull, through a rename and a round trip; the editor's tab, page by page, with presses and drags;
+`lowpoly/check.py` (240); the expected file regenerated with three painted masks (Skull, War paint, and an uneven
+test texture), so Python and the game agree on every corner; the tab looked at, page by page.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

@@ -49,10 +49,13 @@ var glasses_thickness: String = GlassesSettings.DEFAULT_THICKNESS
 var glasses_lenses: String = GlassesSettings.DEFAULT_LENSES
 var glasses_frame: String = GlassesSettings.DEFAULT_FRAME
 var glasses_lens: String = GlassesSettings.DEFAULT_LENS
-## A mask: the character's own values (MaskSettings): a style ("none" for no mask), a pattern and a color.
+## A mask: the character's own values (MaskSettings): a style ("none" for no mask); for the full-face mask a texture
+## (plain, hockey, or one of the wardrobe's painted textures by name) and a color; for a gas mask one of the
+## wardrobe's gas mask palettes, by name ("" = the first).
 var mask: String = MaskSettings.NONE
-var mask_pattern: String = MaskSettings.DEFAULT_PATTERN
+var mask_texture: String = MaskSettings.DEFAULT_TEXTURE
 var mask_color: String = MaskSettings.DEFAULT_COLOR
+var mask_palette: String = ""
 ## Clothing worn: Array of {"item": id, "palette": name}, in the order put on.
 var worn: Array = []
 ## What it holds in each hand: a held item's id ("" = nothing) and its palette ("" = the item's first).
@@ -73,7 +76,7 @@ const FIELDS: Array[String] = ["name", "body_id", "head_shape", "skin_tone", "ha
 	"brow_hair", "lids", "mouth", "hair_id", "hair_palette", "mustache", "sideburns", "goatee", "cheeks", "accessory_id",
 	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette", "left_hip_id",
 	"left_hip_palette", "right_hip_id", "right_hip_palette", "back_id", "back_palette", "glasses", "glasses_thickness",
-	"glasses_lenses", "glasses_frame", "glasses_lens", "mask", "mask_pattern", "mask_color"]
+	"glasses_lenses", "glasses_frame", "glasses_lens", "mask", "mask_texture", "mask_color", "mask_palette"]
 
 ## The hands, as [id field, palette field, side] (RegionMap's sides: "R" the figure's right).
 const HANDS := [["right_hand_id", "right_hand_palette", "R"], ["left_hand_id", "left_hand_palette", "L"]]
@@ -109,7 +112,7 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	var features: Array = []
 	request.facial = facial()
 	request.glasses = glasses_settings()
-	request.mask = mask_settings()
+	request.mask = mask_settings(wardrobe)
 	for pair in [[hair_id, hair_palette], [accessory_id, accessory_palette]]:
 		var it := wardrobe.item(String(pair[0])) if not String(pair[0]).is_empty() else null
 		if it != null and it.is_feature():
@@ -141,9 +144,29 @@ func glasses_settings() -> Dictionary:
 		"frame": glasses_frame, "lens": glasses_lens})
 
 
-## Its mask as the figure is asked for it (MaskSettings.clean): {} for none.
-func mask_settings() -> Dictionary:
-	return MaskSettings.clean({"style": mask, "pattern": mask_pattern, "color": mask_color})
+## Its mask as the figure is asked for it (MaskSettings.clean): {} for none. Against a wardrobe, a painted texture
+## comes with its paint and a gas mask with its palette's colors (a texture the wardrobe does not have is plain; a
+## palette it does not have, its first); without one, as if the wardrobe had neither.
+func mask_settings(wardrobe: Wardrobe = null) -> Dictionary:
+	var raw := {"style": mask, "texture": mask_texture, "color": mask_color}
+	if wardrobe != null:
+		if wardrobe.mask_textures.has(mask_texture):
+			raw["paint"] = wardrobe.mask_textures[mask_texture]
+		var palette := wardrobe.gas_palette_for(mask_palette)
+		if not palette.is_empty():
+			raw["palette"] = wardrobe.gas_palettes[palette]
+	return MaskSettings.clean(raw)
+
+
+## The gas mask palette it is drawn in against a wardrobe: its own, or the wardrobe's first ("" with none at all).
+func used_gas_palette(wardrobe: Wardrobe) -> String:
+	return wardrobe.gas_palette_for(mask_palette)
+
+
+## The texture it is drawn in against a wardrobe: its own, or plain if it is neither built in nor the wardrobe's.
+func used_mask_texture(wardrobe: Wardrobe) -> String:
+	return mask_texture if mask_texture in MaskSettings.BUILT_IN_TEXTURES or wardrobe.mask_textures.has(mask_texture) \
+		else MaskSettings.DEFAULT_TEXTURE
 
 
 ## Its facial hair as the figure is asked for it: {area: length}, the areas that have none left out.
@@ -196,6 +219,8 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 			r.set(spot[1], "")
 	if not GameColors.is_hair(r.brow_hair):
 		r.brow_hair = ""
+	r.mask_texture = used_mask_texture(wardrobe)
+	r.mask_palette = used_gas_palette(wardrobe)
 	return r
 
 
@@ -296,6 +321,8 @@ static func from_json(p_id: String, data: Dictionary) -> CharacterDef:
 	for field in FIELDS:
 		if data.has(field) and data[field] is String:
 			c.set(field, String(data[field]))
+	if not data.has("mask_texture") and data.get("mask_pattern") is String:      # before version 13: its "pattern"
+		c.mask_texture = String(data["mask_pattern"])
 	if c.name.is_empty():
 		c.name = p_id
 	var clothes: Variant = data.get("worn", [])

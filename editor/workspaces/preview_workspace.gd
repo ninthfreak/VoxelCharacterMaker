@@ -19,7 +19,7 @@ extends Workspace
 ##   Who            its name; New, Duplicate, Delete; what it is made of
 ##   Face & hair    skin, eyelids, mouth, brows, eyes, hair, facial hair (four areas, a length each), face accessory,
 ##                  glasses (a frame shape, a thickness, lenses, the frame's and the lens's colors), a mask (a style:
-##                  full face or gas mask; the full face's pattern; a color)
+##                  full face or gas mask; the full face's texture and color; the gas mask's palette)
 ##   Clothes        an outfit, and each item on or off, by layer; saving what is worn as an outfit
 ##   Held           what is in each hand, and what hangs at each carry spot (the hips, the back)
 ##
@@ -136,8 +136,9 @@ var _glasses_lenses_pick: OptionButton = null
 var _glasses_frame_pick: OptionButton = null
 var _glasses_lens_pick: OptionButton = null
 var _mask_pick: OptionButton = null
-var _mask_pattern_pick: OptionButton = null
+var _mask_texture_pick: OptionButton = null
 var _mask_color_pick: OptionButton = null
+var _mask_palette_pick: OptionButton = null
 var _accessory_pick: OptionButton = null
 var _accessory_palette_pick: OptionButton = null
 var _right_pick: OptionButton = null
@@ -162,7 +163,8 @@ const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone
 	"left_hip_id": "left hip", "left_hip_palette": "left hip colors", "right_hip_id": "right hip",
 	"right_hip_palette": "right hip colors", "back_id": "back", "back_palette": "back colors", "glasses": "glasses",
 	"glasses_thickness": "glasses thickness", "glasses_lenses": "lenses", "glasses_frame": "frame color",
-	"glasses_lens": "lens color", "mask": "mask", "mask_pattern": "mask pattern", "mask_color": "mask color"}
+	"glasses_lens": "lens color", "mask": "mask", "mask_texture": "mask texture", "mask_color": "mask color",
+	"mask_palette": "gas mask palette"}
 
 
 func title() -> String:
@@ -277,11 +279,13 @@ func _build() -> void:
 		func(value: String) -> void: _choose("mask", value))
 	_mask_pick.tooltip_text = ("A mask is worn over the face: the brows, the mouth and glasses are behind it. "
 		+ "A gas mask's eyes show through tinted glass.")
-	_mask_pattern_pick = picker(face, "Pattern", MaskSettings.PATTERNS,
-		MaskSettings.PATTERNS.map(func(v: String) -> String: return MaskSettings.label(v)),
-		func(value: String) -> void: _choose("mask_pattern", value))
+	_mask_texture_pick = picker(face, "Texture", [], [],
+		func(value: String) -> void: _choose("mask_texture", value))
 	_mask_color_pick = picker(face, "Mask color", [], [],
 		func(value: String) -> void: _choose_color("mask_color", _mask_color_pick, value, "Mask color"))
+	_mask_palette_pick = picker(face, "Palette", [], [],
+		func(value: String) -> void: _choose("mask_palette", value))
+	note(face, "Textures and gas mask palettes are made on the Misc tab.")
 
 	var dress := page("Clothes")
 	_outfit_pick = picker(dress, "Outfit", [], [], func(value: String) -> void:
@@ -398,6 +402,7 @@ func _choose_all_facial(length: String) -> void:
 ## the menus are filled again; after any other, only the summary changes.
 const REFILLS: Array[String] = ["eye_set_id", "hair_id", "accessory_id", "right_hand_id", "left_hand_id", "left_hip_id",
 	"right_hip_id", "back_id", "glasses", "glasses_lenses", "glasses_frame", "glasses_lens", "mask", "mask_color",
+	"mask_texture", "mask_palette",
 	"skin_tone", "hair_color", "eye_color", "brow_hair", "mustache", "sideburns", "goatee", "cheeks"]
 ## An item chosen, and the palette that goes back to the item's first with it.
 const PALETTE_OF := {"eye_set_id": "eye_palette", "hair_id": "hair_palette",
@@ -543,21 +548,32 @@ func refresh() -> void:
 
 ## The mask's menus, as the glasses'.
 func _refresh_mask(c: CharacterDef, shown: CharacterDef) -> void:
+	var w := editor.wardrobe
 	var none := shown.mask == MaskSettings.NONE
 	select_value(_mask_pick, shown.mask)
-	select_value(_mask_pattern_pick, shown.mask_pattern)
+	var textures: Array = []
+	textures.append_array(MaskSettings.BUILT_IN_TEXTURES)
+	textures.append_array(w.mask_texture_names())
+	refill(_mask_texture_pick, textures, textures.map(func(v: String) -> String: return MaskSettings.texture_label(v)),
+		shown.mask_texture)
 	_fill_color_menu(_mask_color_pick, MaskSettings.COLOR_CHOICES,
 		MaskSettings.COLOR_CHOICES.map(func(n: String) -> Texture2D: return EditorPanel.swatch(GameColors.color(n))),
 		shown.mask_color, "%s", MaskSettings.COLOR_NAMES)
+	var palettes := w.gas_palette_names()
+	refill(_mask_palette_pick, palettes, [], shown.mask_palette)
 	var gas := shown.mask == MaskSettings.GAS
 	var no_mask := "No mask: choose Full face or Gas mask first."
 	_mask_pick.disabled = c == null
-	_mask_pattern_pick.disabled = c == null or none or gas
-	_mask_pattern_pick.tooltip_text = no_mask if none else ("A gas mask has no pattern." if gas
-		else "Hockey: black dots painted where a hockey mask has vents.")
-	_mask_color_pick.disabled = c == null or none
-	_mask_color_pick.tooltip_text = no_mask if none else ("The mask and its straps. The rims, glass and can keep their "
-		+ "own colors until the palette system sets them." if gas else "")
+	_mask_texture_pick.disabled = c == null or none or gas
+	_mask_texture_pick.tooltip_text = no_mask if none else ("A gas mask has no texture." if gas
+		else "Hockey: black dots where a hockey mask has vents. The others are painted on the Misc tab.")
+	_mask_color_pick.disabled = c == null or none or gas
+	_mask_color_pick.tooltip_text = no_mask if none else ("A gas mask's colors are its palette's." if gas
+		else "The mask and its straps. A painted texture keeps its own colors over it.")
+	_mask_palette_pick.disabled = c == null or none or not gas or palettes.is_empty()
+	_mask_palette_pick.tooltip_text = no_mask if none else ("Only a gas mask has a palette." if not gas
+		else ("Make a gas mask palette on the Misc tab first." if palettes.is_empty()
+			else "Its mask, straps, rims, glass, can and bands. Made on the Misc tab."))
 
 
 ## The glasses' menus: what the character has; what does not apply grayed out where it stands, saying why.
@@ -791,7 +807,7 @@ func _refresh_summary() -> void:
 	lines.append("Facial hair: %s" % FacialHairSettings.describe(c.facial()))
 	lines.append("Glasses: %s%s" % [GlassesSettings.describe(c.glasses_settings()),
 		" (under the mask)" if not c.mask_settings().is_empty() and not c.glasses_settings().is_empty() else ""])
-	lines.append("Mask: %s" % MaskSettings.describe(c.mask_settings()))
+	lines.append("Mask: %s" % MaskSettings.describe(c.mask_settings(w), shown.mask_palette))
 	var accessory := w.item(shown.accessory_id) if not shown.accessory_id.is_empty() else null
 	if accessory != null:
 		lines.append("Face accessory: %s" % _in_palette(accessory.name, accessory.palettes.size(), shown.accessory_palette))
