@@ -26,7 +26,7 @@ import body as lb
 import specials, facial_hair
 
 SKIN = (236, 178, 134)        # the project's default skin tone ("light", mid shade)
-BULK_UNIT = 1.0               # how far one step of bulk stands off the body, in voxels
+BULK_UNIT = 0.48              # how far one step of bulk stands off the body, in voxels: 2 cm (owner, 2026-12; it was one voxel, 4.2 cm, puffy on sleeves)
 
 
 # The layers clothing is worn in, innermost first (the game's GarmentItem.LAYERS): where several worn items cover the

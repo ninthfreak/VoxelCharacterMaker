@@ -40,7 +40,9 @@ extends RefCounted
 ## Not built: an old drawn shape (cells) that did not become one of the shapes of their own, and edge style; an item
 ## that has one is worn without it, and the figure's warnings say so.
 
-const BULK_UNIT := 1.0              ## how far one step of bulk stands off the body, in the files' units (lowpoly/README.md)
+## how far one step of bulk stands off the body, in the files' units (24 to the meter): 2 cm (owner, 2026-12: one old
+## voxel, 4.2 cm, was "too thick", puffy on sleeves). Hair and facial hair are measured in the same steps.
+const BULK_UNIT := 0.48
 const FACE_PIECE := "face"
 
 

@@ -2530,6 +2530,26 @@ to not pick G. I think we'll go with that as a default for the time being."
 draw flat so that their polygons show. If flat comes back, D is the mocked-up way to calm it (a few lines in the rig's
 mesh and shader).
 
+## 4zzd. One step of thickness is 2 cm
+
+**What the owner said** (2026-12): "I think a single 'thickness unit' at 4cm is too thick. Let's see some options,
+with a tentative target of 2cm." Then, shown 4.2, 3, 2 and 1.5 cm in the editor on four starter characters, the
+farmer from the side and his head close up: "Go with 2 cm, hair and beards following."
+
+**Built.** `BULK_UNIT` 0.48 (2 cm) in `lowpoly/dress.py` and `LowpolyAssembler`. Hair and facial hair are measured in
+the same steps, so they thin too: a short crop is a close cap now, not a helmet; a medium beard stands 1 cm off the
+face and a long one 2 cm. A style that should be fuller can use two steps.
+
+**What it broke, and the fix.** With thinner clothes the traveling cloak's cape hung closer to the seat, and in the
+"reaching" pose the chest, leaning, pulled the cape's upper part into it: 0.34 to 0.42 on three feminine bodies and
+0.18 on the masculine slim (the check allows 0.15). The cape follows the chest down to a height above the hip line
+and then blends to its own bone; tried six ways on the bodies that failed, every test pose and the walk. Built: the
+blend starts at 3.5 above the hip line and takes 3 (it was 3 and 5). Worst now 0.07, sitting untouched. Python
+(`hang.py`) and the game (`LowpolyCloth`) alike.
+
+**Checked**: the Godot suite, 821 passed; `lowpoly/check.py` all passed; the expected file and the review sheets
+rebuilt.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

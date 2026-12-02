@@ -318,8 +318,11 @@ All of these are the owner's to settle. Recommendations are recommendations.
    menu still offers Flat. The review sheets here still draw flat, so that their polygons show. What flat looked
    like: every facet one shade from a strong light fixed to the camera, so neighbors could differ greatly, like a cut
    gem (the owner's words); under the jaw was the worst.
-4. **How far one step of bulk stands off the body.** One old voxel (4.2 cm) now; it reads puffy on sleeves. One number
-   in `dress.py` (`BULK_UNIT`).
+4. **How far one step of bulk stands off the body.** Settled (owner, 2026-12): **2 cm** (0.48 of an old voxel), with
+   hair and facial hair in the same steps. It was one old voxel, 4.2 cm, which read puffy on sleeves; 4.2, 3, 2 and
+   1.5 cm were compared in the editor. One number here (`dress.py`, `BULK_UNIT`) and one in the game
+   (`LowpolyAssembler.BULK_UNIT`). A cape now comes to follow the hips a little higher and sooner (`CAPE_FROM` 3.5,
+   `CAPE_OVER` 3): with thinner clothes it lay closer to the seat, and in a reach the chest pulled it into it.
 5. **Edge style.** Soft and hard edges were about which corner voxels to drop; they need a new meaning (see 1) or to
    go.
 6. **The masculine clay** is a first pass: shoulder width (about 20% wider than the feminine), the amount of chest

@@ -291,8 +291,10 @@ SKIRT_OVER = 1.5        # below that, it comes to follow the skirt bones wholly 
                         # the lap when sitting; the shorter the blend, the less)
 KNEE_FROM = 1.0         # and from this far above the knee it comes to follow the bones at the knee,
 KNEE_OVER = 2.0         # wholly over this much further down
-CAPE_FROM = 3.0         # a cape follows the chest down to this far above the hip line,
-CAPE_OVER = 5.0         # then comes to follow its bone over this much further down
+CAPE_FROM = 3.5         # a cape follows the chest down to this far above the hip line,
+CAPE_OVER = 3.0         # then comes to follow its bone over this much further down. (3 and 5 until clothes were made
+                        # thinner, 2026-12: then the cape lay closer to the seat, and a chest leaning into a reach
+                        # pulled the cape into it)
 MOST_BONES = 4          # a point follows at most this many (what the game's skinning takes); the slightest go
 
 

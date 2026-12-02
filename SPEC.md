@@ -165,7 +165,7 @@ they are easy to change):
 
 **Not decided yet** (the owner's to settle; `lowpoly/README.md` has the detail): how far each facial hair length
 grows out; the mouth's shapes; hard pieces and
-sleeves at the joints; the polygon budget; how far one step of bulk stands off the body; what
+sleeves at the joints; the polygon budget; what
 becomes of edge style; and the final shape of the masculine clay.
 
 ---

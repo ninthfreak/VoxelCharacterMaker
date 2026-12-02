@@ -29,8 +29,8 @@ const SKIRT_FROM := 0.5        ## skirt cloth higher than this above the hip lin
 const SKIRT_OVER := 1.5        ## below that, it comes to follow the skirt bones wholly over this much further down
 const KNEE_FROM := 1.0         ## and from this far above the knee it comes to follow the bones at the knee,
 const KNEE_OVER := 2.0         ## wholly over this much further down
-const CAPE_FROM := 3.0         ## a cape follows the chest down to this far above the hip line,
-const CAPE_OVER := 5.0         ## then comes to follow its bone over this much further down
+const CAPE_FROM := 3.5         ## a cape follows the chest down to this far above the hip line,
+const CAPE_OVER := 3.0         ## then comes to follow its bone over this much further down (lowpoly/hang.py says why)
 const MOST_BONES := 4          ## a point follows at most this many (what Godot's skinning takes); the slightest go
 
 const LEG_BANDS: Array[String] = ["upper_thigh", "lower_thigh", "knee", "shin", "ankle", "foot"]
