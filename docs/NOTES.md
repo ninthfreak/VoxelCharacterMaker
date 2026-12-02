@@ -2550,6 +2550,9 @@ blend starts at 3.5 above the hip line and takes 3 (it was 3 and 5). Worst now 0
 **Checked**: the Godot suite, 821 passed; `lowpoly/check.py` all passed; the expected file and the review sheets
 rebuilt.
 
+**Feet: not an open item.** Asked whether to mock up foot sizes next, the owner: "I think the feet look fine for
+now. Don't leave it as an open item, I'll bring it up again if I change my mind."
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
