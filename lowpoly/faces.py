@@ -200,9 +200,9 @@ def shape_of(drawing):
 
 def drawn(shape, state, eye, w, h):
     """One eye as flat pieces [(polygon, role)], roles white, iris, pupil, line (the lashes), lid. shape: its ovals
-    (shape_of). state: the game's five numbers for this eye: upper lid rows, lower lid rows, where it looks (dx in
+    (shape_of). state: the game's numbers for this eye (the first five: the sixth is the brow's): upper lid rows, lower lid rows, where it looks (dx in
     screen terms, dy), tilt of the upper lid."""
-    upper, lower, dx, dy, tilt = (float(v) for v in state)
+    upper, lower, dx, dy, tilt = (float(v) for v in state[:5])
     ox, oy, oa, ob = shape["outline"]; ix, iy, ia, ib = shape["iris"]; px, py, pa, pb = shape["pupil"]
     outline = oval(ox, oy, oa, ob, SIDES, ROUND)
     look = dx if eye != "right" else -dx                             # the iris looks where the eye looks, and the pupil with it
@@ -231,10 +231,12 @@ def drawn(shape, state, eye, w, h):
 def brow_of(state, w, h):
     """An eyebrow as flat polygons, in the eye's box: an inner part and an outer part that falls away from its peak.
     It rides above the eye: up a little for a wide open eye, down a little for a lowered lid, and tilted as the lid
-    is tilted, though less, hanging from its higher end."""
-    upper, _, _, _, tilt = (float(v) for v in state)
+    is tilted, though less, hanging from its higher end. A sixth number in the state raises (or lowers) it on its
+    own, the eye unchanged."""
+    upper, tilt = float(state[0]), float(state[4])
+    own = float(state[5]) if len(state) > 5 else 0.0             # the brow's height of its own (the game's sixth number)
     x0, x1 = BROW_REACH; xp = x0 + BROW_PEAK * (x1 - x0)
-    base = h + BROW_GAP + BROW_MOVE * (1.0 - min(max(upper, 0.0), 2.0))
+    base = h + BROW_GAP + BROW_MOVE * (1.0 - min(max(upper, 0.0), 2.0)) + own
     slope = BROW_TILT * tilt / (w - 1)                              # rows down for each cell toward the nose
     drop = lambda x: slope * (x - x0) if slope > 0 else slope * (x - x1)      # nothing at the higher end
     low = lambda x: base - drop(x) - (BROW_ARCH * (xp - x) / (xp - x0) if x < xp else 0.0)

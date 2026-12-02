@@ -153,7 +153,8 @@ static func _box(cells: Array) -> Array:
 
 
 ## One eye as flat pieces [[polygon, role]], roles white, iris, pupil, line (the lashes), lid. state: the game's
-## five numbers for this eye: upper lid rows, lower lid rows, where it looks (dx in screen terms, dy), upper lid tilt.
+## numbers for this eye: upper lid rows, lower lid rows, where it looks (dx in screen terms, dy), upper lid tilt (and
+## the brow's own height, which the eye does not use).
 static func drawn(shape: Dictionary, state: Array, eye: String, w: float, h: float) -> Array:
 	var upper := float(state[0])
 	var lower := float(state[1])
@@ -207,10 +208,11 @@ static func drawn(shape: Dictionary, state: Array, eye: String, w: float, h: flo
 static func brow_of(state: Array, w: float, h: float) -> Array:
 	var upper := float(state[0])
 	var tilt := float(state[4])
+	var own := float(state[5]) if state.size() > 5 else 0.0      # a height of its own, the eye unchanged
 	var x0: float = BROW_REACH[0]
 	var x1: float = BROW_REACH[1]
 	var xp := x0 + BROW_PEAK * (x1 - x0)
-	var base := h + BROW_GAP + BROW_MOVE * (1.0 - minf(maxf(upper, 0.0), 2.0))
+	var base := h + BROW_GAP + BROW_MOVE * (1.0 - minf(maxf(upper, 0.0), 2.0)) + own
 	var slope := BROW_TILT * tilt / (w - 1.0)               # rows down for each cell toward the nose
 	var low := func(x: float) -> float:
 		var drop := slope * (x - x0) if slope > 0.0 else slope * (x - x1)          # nothing at the higher end

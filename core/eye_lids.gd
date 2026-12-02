@@ -43,10 +43,12 @@ const LOWER := 1   ## lower lid rows
 const LOOK_DX := 2   ## where the eye looks: the iris's shift in SCREEN terms (+ = toward screen right)
 const LOOK_DY := 3   ## the iris's shift up (+) or down (-)
 const TILT := 4    ## inner end of the upper lid this many rows lower (+) / higher (-)
+const BROW := 5    ## the brow this many rows higher (+) / lower (-) than the lid puts it; the eye is not changed
 
 ## name -> [screen-left eye, screen-right eye], each [upper, lower, look dx,
-## look dy, tilt]. Look dx is in screen terms so both eyes look the same way;
-## tilt is mirrored, so both eyes slant toward (or away from) the nose.
+## look dy, tilt] and, where the brow has a height of its own, brow (owner, 2026-12: "Do the independent
+## eyebrows"; a brow raised by opening the eye under it "looks bizarre"). Look dx is in screen terms so both eyes
+## look the same way; tilt is mirrored, so both eyes slant toward (or away from) the nose.
 const STATES := {
 	"neutral": [[1, 0, 0, 0, 0], [1, 0, 0, 0, 0]],
 	"wide_open": [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]],
@@ -56,10 +58,11 @@ const STATES := {
 	# both lids half closed and level: drunk, stoned, half asleep. (This was "suspicious" until the owner saw it:
 	# "look more 'stoned' to me. I'd actually like that to be an option as they are".)
 	"tipsy": [[2, 2, 0, 0, 0], [2, 2, 0, 0, 0]],
-	# one eye narrowed, its upper lid slanted a little toward the nose, and the other brow raised over an open eye
-	# (owner: "an even slighter slant for suspicious, maybe one eyebrow raised too"). A tilt of half a row: the cell
-	# rule (apply) has no half rows, so its cells show the lid level.
-	"suspicious": [[2, 2, 0, 0, 0.5], [0, 1, 0, 0, 0]],
+	# both eyes narrowed, the upper lids slanted half a row toward the nose, the lower lids a little lower than
+	# tipsy's, and one brow raised a little on its own (owner, 2026-12: "#1, with lower lids not quite as high up,
+	# and one eyebrow slightly raised"; an eye opened to raise its brow "looks bizarre"). Half rows: the cell rule
+	# (apply) has none, so its cells show the lids level and a row lower.
+	"suspicious": [[2, 1.5, 0, 0, 0.5, 0], [2, 1.5, 0, 0, 0.5, 0.4]],
 	# both eyes narrowed and slanted toward the nose: what "suspicious" was for a day (owner: "Option A looks more
 	# like a 'devious'")
 	"devious": [[2, 2, 0, 0, 1], [2, 2, 0, 0, 1]],
@@ -87,10 +90,14 @@ static func has_state(state: String) -> bool:
 	return STATES.has(state)
 
 
-## One eye's numbers for a named state; an unknown name is wide open.
+## One eye's numbers for a named state, all six (a state that gives the brow no height of its own has 0 there); an
+## unknown name is wide open.
 static func eye_state(state: String, eye: String) -> Array:
 	var pair: Array = STATES.get(state, STATES["wide_open"])
-	return (pair[1] if eye == EyeSet.EYE_RIGHT else pair[0]) as Array
+	var out: Array = ((pair[1] if eye == EyeSet.EYE_RIGHT else pair[0]) as Array).duplicate()
+	while out.size() <= BROW:
+		out.append(0)
+	return out
 
 
 ## How much deeper the upper lid is in column c (counted from the eye's outer

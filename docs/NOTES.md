@@ -2481,6 +2481,31 @@ Mocked up first at three strengths. Two limits found on the way:
 **Checked**: the Godot suite, 818 passed (a new check: the named lid states, seen to fail first); `lowpoly/check.py`
 all passed; the body files, the expected file and the review sheets rebuilt.
 
+## 4zzb. Independent eyebrows; suspicious again
+
+**What the owner said** (2026-12): "Bodies are decent. For the eyes, 2 through 6 do not work even a little, the one
+open eye looks bizarre. Do the independent eyebrows. I think I want to see #1, with lower lids not quite as high
+up, and one eyebrow slightly raised. If there is information on standard ways to convey 'suspicious' eyes I'd like
+to know it."
+
+**Built.** A lid state has a sixth number for each eye: the brow's own height, in rows, the eye unchanged
+(`EyeLids.BROW`; `LowpolyFace.brow_of` and `faces.brow_of` add it). A state may leave it out. **Suspicious** is #1
+of the second round (both eyes narrowed, half a row of slant) with the lower lids at 1½ rows instead of 2, and one
+brow raised 0.4 of a row. Mocked up first with two lower-lid heights (1½, 1), two brow raises (0.4, 0.7), and one
+with the other brow lowered a touch; shown at game size too. The cross-check skips the cells a half-row lid edge
+runs through the middle of, as it already did for a tilted lid's.
+
+**What is known about drawing suspicion** (a short search, not a study):
+- Eyes narrowed. In the Facial Action Coding System the narrowing is mostly the *lower* lid rising (the lid
+  tightener, AU7), not the upper lid falling, so lowering the lower lids weakens the classic read a little.
+- Brows lowered and drawn together (the brow lowerer, AU4): one study of facial actions during trust ratings found
+  it more often when people distrusted what they saw.
+- Drawing guides pair a sideways glance from the corners of the eyes with one arched brow: distrust or doubt.
+- The mouth decides much of it: a flat, set mouth reads as wary; a hint of a smile reads as interested or sly.
+
+**Checked**: the Godot suite, 819 passed (the lid test now asks that suspicious's raised brow leaves its eye as it
+is); `lowpoly/check.py` all passed.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

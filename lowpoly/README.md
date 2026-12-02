@@ -134,8 +134,10 @@ What is shown is the voxel faces' own, and comes from the game each time (`game.
   taken from the drawing is how much of the box it fills and where its iris sits.
 - **Eye color** is the character's own (a natural one, or one of the 64): the eye set's iris takes it. The pupil in
   the middle of the iris is black in every eye.
-- **A lid state** is five numbers for each eye: how far the upper lid has come down, how far the lower lid has come
-  up, where the eye looks (across and up or down), and the tilt of the upper lid. The twelve named states (neutral,
+- **A lid state** is six numbers for each eye: how far the upper lid has come down, how far the lower lid has come
+  up, where the eye looks (across and up or down), the tilt of the upper lid, and how far the brow stands above
+  (or below) where the lid puts it, the eye unchanged (owner, 2026-12: "Do the independent eyebrows"). A state
+  may leave the sixth out: it is 0. The twelve named states (neutral,
   wide open, unimpressed, downcast, tired, tipsy, suspicious, devious, angry, sad, blink, wink) are the game's.
 - **Lid color** comes from the skin and **brow color** from the character's hair color (bald or not). Both are the
   game's own numbers.
@@ -155,9 +157,9 @@ How it is drawn is the low-poly figure's own (`faces.py`):
   a little thicker toward the outer corner, and never outside the eye. Its color is the eye set's "line" color.
   When the lids meet it is the line of the closed eye.
 - **The eyebrow** is a shape of its own above the eye: thicker toward the nose, with a low arch. It takes the hair's
-  brow color. It moves with the same five numbers as the lids, so each lid state still gives a face of its own: it
-  rises a little for a wide open eye, comes down a little once the lid is half way down, and takes about half of
-  the lid's tilt, hanging from its higher end. Where a tilted brow lies over the eyelid, it is cut out of it.
+  brow color. It moves with the lid's numbers, so each lid state still gives a face of its own: it rises a little
+  for a wide open eye, comes down a little once the lid is half way down, and takes about half of the lid's tilt,
+  hanging from its higher end; the sixth number moves it on its own. Where a tilted brow lies over the eyelid, it is cut out of it.
 - **The mouth** sits low on the flat part of the face (`MOUTH_Z`, height 29.4): a short line, straight (neutral),
   with its corners turned up (smile) or down (frown), or a small open oval. Its color is the skin's, darkened. It
   lies across the middle of the face, so it is cut in two where the patches meet. Which mouth goes with which eyes

@@ -121,7 +121,7 @@ different from 7.4:
 
 **Faces and facial hair as polygons** (`lowpoly/faces.py`, `lowpoly/facial_hair.py`). The options are section 5's,
 and are read from the game each time: the eye sets and their palettes in the wardrobe file, the lid
-states with their five numbers for each eye, the lid color from the skin tone, the brow and stubble colors from the
+states with their numbers for each eye, the lid color from the skin tone, the brow and stubble colors from the
 hair. What is different:
 
 - **The eye is a rounded oval**, not a drawing in cells. It fills the box the eye set's drawing fills, and its
@@ -134,9 +134,10 @@ hair. What is different:
   ovals: `lowpoly/renders/faces_first_port.png`.)
 - **The lash line** is the top edge of the open eye, drawn dark and thin from corner to corner, never outside the
   eye. It takes the eye set's "line" color. When the lids meet, it is the line of the closed eye.
-- **The eyebrow** is a shape of its own above the eye, in the brow color the hair gives. It is moved by the same
-  five numbers as the lids, so each of section 5's lid states still gives a face of its own without new data: it rises a little
-  for a wide open eye, comes down a little for a lowered lid, and takes about half of the lid's tilt.
+- **The eyebrow** is a shape of its own above the eye, in the brow color the hair gives. It is moved by the lid's
+  numbers, so each of section 5's lid states still gives a face of its own without new data: it rises a little
+  for a wide open eye, comes down a little for a lowered lid, and takes about half of the lid's tilt; a sixth
+  number moves it on its own.
 - **A small mouth**, which the voxel faces do not have, sits low on the flat part of the face (height 29.4): a
   short line, straight, with its corners turned up or turned down, or a small open oval, in the skin's color
   darkened. Built as a first pass for the owner to judge. Which mouth goes with which lid state is for the game to
@@ -352,13 +353,15 @@ colors and skin tones, draws the eye as an oval with a lash line and a brow of i
   is set.
 - **Named lid states:** neutral (upper 1), wide open (0), unimpressed (upper 2), downcast (upper 3, looking down 1),
   tired (upper 3, lower 1, looking down 1), tipsy (upper 2, lower 2: both lids half closed and level; it was called
-  suspicious until the owner saw it, 2026-12: "look more 'stoned' to me"), suspicious (one eye upper 2, lower 2,
-  tilt +½; the other eye open, upper 0, so its brow is raised: owner, "an even slighter slant ... maybe one eyebrow
-  raised too"), devious (upper 2, lower 2, tilt +1, both eyes: the owner's "looks more like a devious"), angry
+  suspicious until the owner saw it, 2026-12: "look more 'stoned' to me"), suspicious (upper 2, lower 1½, tilt +½,
+  both eyes, and one brow raised 0.4 of a row on its own: owner, "#1, with lower lids not quite as high up, and
+  one eyebrow slightly raised"; raising a brow by opening the eye under it "looks bizarre"), devious (upper 2, lower 2, tilt +1, both eyes: the owner's "looks more like a devious"), angry
   (upper 1, tilt +2), sad (upper 2, tilt −2, looking down 1), blink (closed), wink (one eye closed). They
   live in code; they are chosen on the editor's Character tab only. Blinking is a lid state swap. A number may be
-  a fraction (suspicious's tilt of ½): the low-poly face draws it as it is; the old cell rule (EyeLids.apply) has
-  whole rows only, and draws that lid level.
+  a fraction (suspicious's halves): the low-poly face draws it as it is; the old cell rule (EyeLids.apply) has
+  whole rows only, and draws that lid level and a row lower.
+- **A brow has a height of its own** (owner, 2026-12): a lid state's sixth number for each eye raises (+) or lowers
+  (−) the brow, in rows, without changing the eye. Left out, it is 0.
 - **Roles:** white, iris (= the character's eye color, section 6), line (paintable, optional), lid and brow (from the
   lid state); and the pupil, black, which is no role of an eye set's: it is the same in every eye.
 - **No drawn expressions** (owner, 2026-11: retired completely). An eye set is the open eye, drawn **once per eye in box

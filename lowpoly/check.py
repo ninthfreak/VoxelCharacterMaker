@@ -266,6 +266,8 @@ else:
                 for cc in range(EW):
                     if numbers[4] and (numbers[4] * cc) % (EW - 1): continue     # a tilted lid's edge runs through these cells' centers
                     for r in range(EH):
+                        if any(abs(r + 0.5 - edge) < 1e-6 for edge in (numbers[1], EH - numbers[0])):
+                            continue                                  # a lid of half a row: its edge runs through these cells' centers
                         looked += 1
                         mine = fc.role_at(pieces, cc + 0.5, r + 0.5); game = theirs.get((cc, r))
                         if mine == "pupil": mine = "iris"            # the pupil is the middle of the iris: the game's cells have no pupil
