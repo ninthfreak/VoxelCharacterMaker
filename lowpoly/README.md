@@ -471,6 +471,10 @@ All of these are the owner's to settle. Recommendations are recommendations.
    - **spikes stand in whole columns**, the same on both sides (in the mock-ups the top ring was half a column off);
    - **under a hat or a hood**: spikes and a crest are left off under a hat that covers the crown and under a raised
      hood; hair that hangs is left off under a raised hood only, and lies over a lowered one and a cloak;
+   - **under a mask** bangs are left off (owner, 2026-12). **To review later (owner, 2026-12): spikes under a mask.**
+     They are kept; on the boxy head the foot of the front spike shows through the full-face mask's top edge as a
+     small notch (about a pixel at game size; `docs/NOTES.md` 4zzn). Leaving spikes off under a mask, as under a hat,
+     is the fix if it is wanted;
    - weak spots: a crest is thin seen from straight in front; short sideburns against stubble sides read as a dark
      block by the ear; a bob's drop shows a faint line where it meets the bob at the bottom of the ears; an item
      carried on the back lies under hair that hangs (by design: `CARRY_NOT_CLEAR_OF`), so long hair hides most of it
