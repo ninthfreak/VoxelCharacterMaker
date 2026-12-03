@@ -417,18 +417,19 @@ func _choose_hair_style(style: String) -> void:
 ## that another overrides (the sides under hair that hangs) shows what is built, and what was chosen is kept.
 func _refresh_hair(c: CharacterDef, shown: CharacterDef) -> void:
 	var chosen := c.hair_chosen() if c != null else HairSettings.chosen({})
+	var masked := c != null and not c.mask_settings(editor.wardrobe).is_empty()
 	var style := HairSettings.style_of(chosen)
 	select_value(_hair_style_pick, style if not style.is_empty() else MIXED)
 	_hair_style_pick.disabled = c == null
 	for key in HairSettings.KEYS:
 		var menu: OptionButton = _hair_picks[key]
 		select_value(menu, String(shown.get(key)))
-		var why := HairSettings.why_not(chosen, key)
+		var why := HairSettings.why_not(chosen, key, "", masked)
 		menu.disabled = c == null or not why.is_empty()
 		menu.tooltip_text = why if not why.is_empty() else String(HairSettings.TIPS[key])
 		var options: Array = HairSettings.CHOICES[key]
 		for i in options.size():
-			var why_option := HairSettings.why_not(chosen, key, String(options[i]))
+			var why_option := HairSettings.why_not(chosen, key, String(options[i]), masked)
 			menu.set_item_disabled(i, not why_option.is_empty())
 			menu.set_item_tooltip(i, why_option)
 	var tied := shown.hair_back == "ponytail"

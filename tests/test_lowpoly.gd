@@ -206,12 +206,14 @@ static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, ward
 		req.hair_tie = String(case_.get("hair_tie", HairSettings.DEFAULT_TIE))
 		req.hair_color = String(case_["hair_color"])
 		req.facial = case_.get("facial", {})
+		req.mask = case_.get("mask", {})
 		var f := LowpolyAssembler.assemble(library, req)
 		var want: Array = case_["polygons"]
 		var what := String(case_["outfit"]) if not String(case_["outfit"]).is_empty() else ", ".join(items.keys())
 		var label := "%s, %s, %s: %d polygons as lowpoly/ makes them" % [case_["body"], what if not what.is_empty() else "bare",
-			"%s hair (%s)" % [case_["hair_color"], HairSettings.describe(req.hair)], want.size()]
-		var mine := _polygons_of(f, [], true)     # all but the face, drawn on top
+			"%s hair (%s)%s" % [case_["hair_color"], HairSettings.describe(req.hair),
+			", under a %s mask" % req.mask["style"] if not req.mask.is_empty() else ""], want.size()]
+		var mine := _polygons_of(f, [], true)     # all but the face and the mask, drawn on top
 		if f == null or mine.size() != want.size():
 			t.check(false, label, "%d polygons" % (mine.size() if f != null else -1))
 			continue
@@ -533,14 +535,16 @@ static func _cloth_points(f: LowpolyFigure, pose: Dictionary) -> PackedFloat64Ar
 	return out
 
 
-## A figure's polygons whose piece is one of `pieces` (or, with `all_but_face`, every polygon but the face's).
+## A figure's polygons whose piece is one of `pieces` (or, with `all_but_face`, every polygon but the face's and the
+## mask's, which are drawn on top of the dressed figure).
 static func _polygons_of(f: LowpolyFigure, pieces: Array, all_but_face: bool = false) -> Array:
 	var out: Array = []
 	if f == null:
 		return out
 	for p in f.polygons:
 		var piece := String(p["piece"])
-		if (all_but_face and piece != LowpolyAssembler.FACE_PIECE) or (not all_but_face and pieces.has(piece)):
+		var on_top := piece == LowpolyAssembler.FACE_PIECE or piece == LowpolyMask.PIECE
+		if (all_but_face and not on_top) or (not all_but_face and pieces.has(piece)):
 			out.append(p)
 	return out
 

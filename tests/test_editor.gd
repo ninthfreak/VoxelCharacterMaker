@@ -207,6 +207,19 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 	_pick(pv._hair_picks["cut_top"], "long")
 	t.check(not front.disabled and Workspace.option_value(front) == "straight" and Workspace.option_value(style) == "Bob with bangs",
 		"the top grown out again: the bangs are back as they were chosen, and it is the stock style again")
+	var with_bangs := TestHair._hair_shape(pv.view.lowpoly_rig.figure)
+	_pick(pv._mask_pick, "full_face")
+	farmer = ed.wardrobe.character("farmer")
+	var masked_shape := TestHair._hair_shape(pv.view.lowpoly_rig.figure)
+	t.check(front.disabled and front.is_visible_in_tree() and front.tooltip_text.contains("mask") and farmer.hair_front == "straight"
+		and Workspace.option_value(front) == "none" and String(pv.make_request().hair["hair_front"]) == "none"
+		and masked_shape != with_bangs and not masked_shape.is_empty(),
+		"a mask put on: Front stands grayed out, saying why (the mask covers the forehead); the figure is dressed again "
+		+ "with no bangs, and the character keeps the ones it chose", front.tooltip_text)
+	_pick(pv._mask_pick, "none")
+	t.check(not front.disabled and Workspace.option_value(front) == "straight"
+		and TestHair._hair_shape(pv.view.lowpoly_rig.figure) == with_bangs,
+		"the mask taken off: the bangs are back on the figure as they were")
 
 	_pick(pv._hair_picks["hair_back"], "ponytail")
 	farmer = ed.wardrobe.character("farmer")
@@ -226,9 +239,10 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 		ed.undo()
 		undone += 1
 	farmer = ed.wardrobe.character("farmer")
-	t.check(undone == 5 and HairSettings.style_of(farmer.hair_chosen()) == "Short back and sides" and farmer.hair_tie == HairSettings.DEFAULT_TIE
-		and Workspace.option_value(style) == "Short back and sides" and not _hair_pieces(pv).has("shape:ponytail"),
-		"each of those was one undo step: five undone, and the farmer has his hair back", "%d undone" % undone)
+	t.check(undone == 7 and HairSettings.style_of(farmer.hair_chosen()) == "Short back and sides" and farmer.hair_tie == HairSettings.DEFAULT_TIE
+		and Workspace.option_value(style) == "Short back and sides" and not _hair_pieces(pv).has("shape:ponytail")
+		and farmer.mask == MaskSettings.NONE,
+		"each of those was one undo step: seven undone, and the farmer has his hair back", "%d undone" % undone)
 
 	# The menus show the hair as built, which can hide what was chosen: choosing what a menu shows sets just that.
 	var before_kept: int = ed.history._at

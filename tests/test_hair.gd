@@ -70,6 +70,14 @@ static func _values(t: TestReport) -> void:
 									and HairSettings.why_not(v, key, String(v[key])).is_empty():
 								silent = "%s of %s" % [key, v]
 	t.check(silent.is_empty(), "in %d ways of setting them, whatever is not built as it was chosen says why" % tried, silent)
+	var masked_ok := true
+	for front in HairSettings.FRONTS:
+		var v := HairSettings.chosen({"cut_top": "long", "hair_front": front})
+		var under := HairSettings.clean(v, true)
+		v["hair_front"] = HairSettings.NONE
+		masked_ok = masked_ok and under == HairSettings.clean(v) and HairSettings.why_not(v, "hair_front", "", true).contains("mask")
+	t.check(masked_ok and HairSettings.clean(bobbed)["hair_front"] == "straight" and HairSettings.why_not(bobbed, "hair_front").is_empty(),
+		"under a mask there are no bangs (every mask covers the forehead), and Front says why; with no mask they are back")
 	t.check(HairSettings.describe({"cut_top": "short", "hair_on_top": "crest"}) == "top short, crest"
 		and HairSettings.describe({"cut_top": "buzz", "hair_front": "swept"}) == "top buzz" and HairSettings.describe({}) == "bald",
 		"hair that is no stock style is described by what is on each area and its parts, as built")
@@ -184,6 +192,17 @@ static func _figure(library: LowpolyLibrary, w: Wardrobe, body: String, head: St
 	for id in worn:
 		req.worn.append({"item": String(id), "palette": "default"})
 	return LowpolyAssembler.assemble(library, req)
+
+
+## Where the hair's polygons are on a figure, to compare two figures' hair: each one's piece and corners, rounded.
+static func _hair_shape(f: LowpolyFigure) -> Array:
+	var out: Array = []
+	for p in _hair(f):
+		var corners: Array = [String(p["piece"])]
+		for k in (p["corners"] as PackedInt32Array):
+			corners.append((f.points[k] as Vector3).snapped(Vector3.ONE * 0.001))
+		out.append(corners)
+	return out
 
 
 ## The hair's polygons on a figure: all of them, or those of one piece ("head", "shape:hair"...).
@@ -403,6 +422,32 @@ static func _with_what_is_worn(t: TestReport, library: LowpolyLibrary) -> void:
 		if String(p["region"]).begins_with("crown.") and String(p["piece"]) == "head":
 			shows[String(p["by"])] = true
 	t.check(shows.keys() == ["cap"], "a cap shows over the hair under it: hair is under all clothing", str(shows.keys()))
+	# bangs are left off under a mask: every mask the game has (full face, gas) covers the forehead
+	var no_bangs := bob.duplicate()
+	no_bangs["hair_front"] = HairSettings.NONE
+	var under := func(v: Dictionary, mask: Dictionary) -> CharacterRequest:
+		var r := CharacterRequest.make(body, "round", w)
+		r.hair = HairSettings.clean(v)
+		r.mask = mask
+		return r
+	var bare := _hair_shape(LowpolyAssembler.assemble(library, under.call(no_bangs, {})))
+	var masks_ok := _hair_shape(LowpolyAssembler.assemble(library, under.call(bob, {}))) != bare
+	for style in MaskSettings.STYLES:
+		if style == MaskSettings.NONE:
+			continue
+		var r: CharacterRequest = under.call(bob, {"style": style})
+		var masked_fig := LowpolyAssembler.assemble(library, r)
+		masks_ok = masks_ok and _hair_shape(masked_fig) == bare and masked_fig.warnings.is_empty() \
+			and LowpolyAssembler.dress_key(r) != LowpolyAssembler.dress_key(under.call(bob, {})) \
+			and LowpolyAssembler.dress_key(under.call(no_bangs, {"style": style})) == LowpolyAssembler.dress_key(under.call(no_bangs, {}))
+	t.check(masks_ok, "under a full-face mask and a gas mask the hair is built with no bangs, the rest of it as it is; "
+		+ "a mask is dressed again only when it takes bangs off")
+	var masked_one := w.character("traveler").duplicate_as("masked_one", "Masked one")
+	masked_one.set_hair(bob)
+	masked_one.mask = "gas"
+	t.check(masked_one.hair_front == "straight" and String(masked_one.make_request(w).hair["hair_front"]) == "none"
+		and masked_one.resolved(w).hair_front == "none",
+		"a character in a mask keeps the bangs it chose; it is asked for and resolves to none while it wears the mask")
 	var who := w.character("traveler")
 	var req := who.make_request(w)
 	req.solo_item = "tunic"

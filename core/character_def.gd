@@ -125,6 +125,8 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	request.facial = facial()
 	request.glasses = glasses_settings()
 	request.mask = mask_settings(wardrobe)
+	if not request.mask.is_empty():
+		request.hair = HairSettings.clean(request.hair, true)    # no bangs under a mask
 	for pair in [[accessory_id, accessory_palette]]:
 		var it := wardrobe.item(String(pair[0])) if not String(pair[0]).is_empty() else null
 		if it != null and it.is_feature():

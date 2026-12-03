@@ -102,9 +102,10 @@ CREST = [(0.0, 38.5, 0.45), (0.0, CROWN_LINE, 0.9), (0.0, hd.RING_Z[0], 1.0), (7
 OWN = {"ponytail": {"height": 1, "length": 3, "thickness": 2, "tie": True}, "bun": {"position": "back", "size": 2}}
 
 
-def clean(values):
+def clean(values, masked=False):
     """A character's hair values as they are built: every key present, anything unknown "none", and what does not
-    apply left out (a front or spikes without hair standing on top; the cut's sides and back under hair that hangs)."""
+    apply left out (a front or spikes without hair standing on top; the cut's sides and back under hair that hangs;
+    bangs under a mask, masked: every mask the game has covers the whole face, the forehead too)."""
     v = {k: str((values or {}).get(k, NONE)) for k in KEYS}
     for a in AREAS:
         if v["cut_" + a] not in LENGTHS: v["cut_" + a] = NONE
@@ -115,6 +116,7 @@ def clean(values):
     if v["cut_top"] not in STANDS:
         v["hair_front"] = NONE
         if v["hair_on_top"] == "spikes": v["hair_on_top"] = NONE
+    if masked: v["hair_front"] = NONE
     return v
 
 

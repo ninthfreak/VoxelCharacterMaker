@@ -119,8 +119,9 @@ static func chosen(values: Dictionary) -> Dictionary:
 
 
 ## The values as they are built: every key present, and what does not apply left out (a front or spikes without
-## hair standing on top; the cut's sides and back under hair that hangs, which are long).
-static func clean(values: Dictionary) -> Dictionary:
+## hair standing on top; the cut's sides and back under hair that hangs, which are long; bangs under a mask, masked:
+## every mask the game has covers the whole face, the forehead too).
+static func clean(values: Dictionary, masked: bool = false) -> Dictionary:
 	var out := chosen(values)
 	if HANGS.has(out["hair_back"]):
 		out["cut_sides"] = "long"
@@ -129,17 +130,21 @@ static func clean(values: Dictionary) -> Dictionary:
 		out["hair_front"] = NONE
 		if out["hair_on_top"] == "spikes":
 			out["hair_on_top"] = NONE
+	if masked:
+		out["hair_front"] = NONE
 	return out
 
 
 ## Why a choice does not apply with the other values as they are ("" if it does): a whole value (option ""), or one
-## of its options.
-static func why_not(values: Dictionary, key: String, option: String = "") -> String:
+## of its options. masked: the character wears a mask.
+static func why_not(values: Dictionary, key: String, option: String = "", masked: bool = false) -> String:
 	var v := chosen(values)
 	var stands := STANDS.has(v["cut_top"])
 	if (key == "cut_sides" or key == "cut_back") and HANGS.has(v["hair_back"]):
 		return "%s covers the sides and the back of the head: the hair is long under it." % (
 			"A bob" if v["hair_back"] == "bob" else "Hair that hangs")
+	if key == "hair_front" and masked:
+		return "The mask covers the forehead: bangs are left off under it."
 	if key == "hair_front" and not stands:
 		return "Bangs are the top's hair brought forward: set Top to short or longer first."
 	if key == "hair_on_top" and option == "spikes" and not stands:

@@ -89,7 +89,8 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     edges and the bangs' edge and then colored or lifted by the ordinary garment rules, the way facial hair is; a
     bob's drop, a ponytail, a bun, spikes and a crest are shapes laid on the dressed head; shoulder-length and long
     hair are laid last, over what is worn. Under a hat that covers the crown or a raised hood, spikes and a crest are
-    left off; under a raised hood, hair that hangs is left off too. The cut is the same on both sides, polygon for
+    left off; under a raised hood, hair that hangs is left off too; under a mask (full-face or gas), bangs are left
+    off, and are back when it comes off. The cut is the same on both sides, polygon for
     polygon (all but swept bangs). `lowpoly/hair.py`, `core/lowpoly/lowpoly_hair.gd`; `lowpoly/renders/hair.png`.
   - There is no hair item and nothing to make. *(A hair style was an item made on a Hair tab by painting the head's
     regions, 64 of them on the whole figure and far too coarse for a hairline: every style was a helmet.)* What a

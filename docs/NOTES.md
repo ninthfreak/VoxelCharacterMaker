@@ -2942,6 +2942,16 @@ characters: the elder Balding, the farmer Short back and sides, the traveler a P
   longer swings into the hips.
 - Spikes and a crest are left off under a hat that covers the crown and under a raised hood; hair that hangs under a
   raised hood. A cap shows over the cut; a lowered hood and a cloak lie under long hair.
+- Bangs are left off under a mask (owner, 2026-12: "We can leave the bangs off with the full masks"): every mask the
+  game has, the full-face mask and the gas mask, covers the forehead, and bangs went through it. The character keeps
+  the bangs it chose; they are back when the mask comes off. `HairSettings.clean(values, masked)` and
+  `hair.clean(values, masked)`; the request's hair has none while a mask is worn, and the assembler takes a mask into
+  `dress_key`, so putting one on dresses the figure again only when it takes bangs off. In the editor Front is grayed
+  out under a mask, saying why. Measured on the five heads, two bodies, eight styles: the full-face mask went from
+  568-892 crossings with the hair to 16 (all on the boxy head, whose hairline grazes the mask's top edge, as
+  before), and the gas mask's against the bangs are gone. Left as they were: on the boxy head a spike's foot shows
+  through the mask's top edge by a hair (Spiky; spikes are not bangs), and the gas mask's straps run under the hair
+  at the sides.
 - The polygons say `by: "hair"`; the pieces are the head's own, `shape:hair`, `shape:ponytail` and `shape:bun`. A
   ponytail and a bun are still `SpecialItem` types (an older file's items have them); no page offers them.
 

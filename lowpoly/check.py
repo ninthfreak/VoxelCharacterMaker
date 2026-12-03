@@ -35,7 +35,7 @@
    styles and every number it is built from are the game's; every stock style leaves every head one closed surface,
    the same on both sides, the ears bare; on a figure it is in the colors the game works out, stands off the head by
    its length, and hangs, is tied and stands on top as chosen; spikes and a crest are left off under a hat or a
-   raised hood, and hair that hangs under a raised hood.
+   raised hood, hair that hangs under a raised hood, and bangs under a mask.
 """
 import json, os, shutil, sys
 import numpy as np
@@ -602,6 +602,21 @@ else:
            and count([("cloak", "default")], "Long, parted") > 0 and count([("check_hat", "default")], "Long, parted") > 0,
            "spikes and a crest are left off under a hat or a raised hood; hair that hangs is left off under a raised hood, and kept under a hat "
            "and over a lowered hood")
+    shape_of = lambda look: [(q["piece"], np.round(q["pts"], 6).tolist()) for q in look.polys if q.get("by") == "hair"]
+    bare_front = True; with_bangs = 0
+    for name, style in styles.items():
+        chosen = style["chosen"]
+        if hp.clean(chosen)["hair_front"] == hp.NONE:
+            continue
+        with_bangs += 1
+        none_chosen = {**chosen, "hair_front": hp.NONE}
+        dressed = lambda v, masked: shape_of(ld.dress(b, w, [], skin="tan", features=w.hair(v), hair="black", masked=masked))
+        under = dressed(chosen, True)
+        bare_front &= hp.clean(chosen, True) == hp.clean(none_chosen) and under == dressed(none_chosen, False) \
+            and under != dressed(chosen, False)
+    expect(bare_front and with_bangs >= 4,
+           f"under a mask (every mask covers the forehead) the {with_bangs} stock styles with bangs are built with none, the rest of "
+           f"the hair as it is")
     scaled = True; longer = []
     for sex in ("female", "male"):
         for build_name in ("average", "short"):

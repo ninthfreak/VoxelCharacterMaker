@@ -56,7 +56,7 @@ static func assemble(library: LowpolyLibrary, req: CharacterRequest) -> LowpolyF
 ## worn item and feature as it is now, so that any change to them is seen however it was made.
 static func dress_key(req: CharacterRequest) -> String:
 	var parts: Array = [req.body_id, req.head_shape, req.skin_tone, req.hair_color, req.solo_item, req.worn, req.features,
-		FacialHairSettings.clean(req.facial), HairSettings.clean(req.hair), req.hair_tie]
+		FacialHairSettings.clean(req.facial), _hair_of(req), req.hair_tie]
 	var w := req.wardrobe
 	if w != null:
 		parts.append(w.get_instance_id())
@@ -64,6 +64,12 @@ static func dress_key(req: CharacterRequest) -> String:
 			var it := w.item(String((entry as Dictionary).get("item", "")))
 			parts.append(it.to_json() if it != null else null)
 	return var_to_str(parts)
+
+
+## The character's hair as it is built: the values that apply, with no bangs under a mask (every mask the game has
+## covers the whole face, the forehead too).
+static func _hair_of(req: CharacterRequest) -> Dictionary:
+	return HairSettings.clean(req.hair, not MaskSettings.clean(req.mask).is_empty())
 
 
 ## The face drawn on a dressed figure ([figure, whiskers], from dress()), its glasses and mask, and what it holds: on a copy of it, unless
@@ -143,7 +149,7 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 	var raise := body.head_raise
 	var f := base
 	var whiskers := LowpolyFacialHair.whiskers(req)       # the character's own: no item is behind it
-	var hair := HairSettings.clean(req.hair)              # its own too: the values as built
+	var hair := _hair_of(req)                             # its own too: the values as built
 	var grown := LowpolyHair.claims_head(hair)
 	if not whiskers.is_empty() or grown:
 		_grow_hair(base, head, raise, whiskers, hair, req)

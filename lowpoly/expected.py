@@ -93,7 +93,7 @@ def cases(tables):
 
 
 # (body, head, outfit or what is worn, hair: a stock style's name, the values, or None for a bald head, hair color,
-# facial hair: {area: length}, features: a face accessory)
+# facial hair: {area: length}, features: a face accessory, mask: the character's mask values, drawn over the face)
 SHORT = "Short back and sides"
 DRESSED = [("female_average", "round", outfit, style, "black")
            # every hair that hangs or is tied, under each outfit (the traveling one has a cloak, its hood lowered)
@@ -144,7 +144,10 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("male_heavy", "round", [], {"cut_top": "buzz", "cut_sides": "none", "cut_back": "short", "cut_nape": "long",
                                         "hair_front": "straight", "hair_back": "bob", "hair_on_top": "spikes"}, "black"),
            ("female_short", "boxy", [("tunic", "default")], {"cut_top": "long", "cut_sides": "short", "cut_back": "short",
-                                                             "hair_front": "straight", "hair_back": "long"}, "red")]
+                                                             "hair_front": "straight", "hair_back": "long"}, "red"),
+           # bangs are left off under a mask (the mask itself is drawn over the face, and checked on its own)
+           ("female_average", "round", [], "Bob with bangs", "black", {}, [], {"style": "full_face"}),
+           ("male_average", "oval", [], "Spiky", "brown", {}, [], {"style": "gas"})]
 CLOTH_POSES_ALL = ("female_average",)        # every test pose; the others: standing, sitting and mid stride
 CLOTH_POSES = ("rest", "sitting", "mid_stride")
 # Not a game pose: every part turned about all three axes, the pelvis too, so that cloth is laid over a figure turned
@@ -276,10 +279,12 @@ def dressed(tables, wardrobe):
         hair = case[4] if len(case) > 4 else tables["default_hair"]      # the character's hair color
         facial = case[5] if len(case) > 5 else {}                        # its facial hair: {area: length}
         features = case[6] if len(case) > 6 else []                      # a face accessory
+        mask = case[7] if len(case) > 7 else {}                          # a mask: the bangs are left off under it
         cut, tie = hair_of(tables, style)
         worn = wardrobe.outfit(outfit) if isinstance(outfit, str) else outfit
         body = figure_from_files(body_id, head_name)
-        look = ld.dress(body, wardrobe, worn, features=wardrobe.hair(cut, tie) + features + wardrobe.beard(facial), hair=hair)
+        look = ld.dress(body, wardrobe, worn, features=wardrobe.hair(cut, tie) + features + wardrobe.beard(facial), hair=hair,
+                        masked=bool(mask))
         polys = [{"points": [[round(float(x), 3) for x in v] for v in q["pts"]], "color": rgb(q["rgb"]), "by": q["by"] or ""}
                  for q in look.polys]
         cloths = {}
@@ -293,7 +298,7 @@ def dressed(tables, wardrobe):
         out.append({"body": body_id, "head": head_name, "outfit": outfit if isinstance(outfit, str) else "",
                     "worn": [[i, pal] for i, pal in worn], "items": {i: extra[i] for i, _ in worn if i in extra},
                     "hair": cut, "hair_tie": tie, "hair_color": hair, "features": [[i, pal] for i, pal in features],
-                    "facial": facial, "notes": look.notes, "polygons": polys, "cloths": cloths,
+                    "facial": facial, "mask": mask, "notes": look.notes, "polygons": polys, "cloths": cloths,
                     "custom_poses": {"twist": TWIST} if cloths else {}})
     return out
 

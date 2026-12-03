@@ -191,7 +191,7 @@ def pose_heights(body):
 
 
 def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, brow=None, mouth=None, special_shapes=True,
-          hair=None):
+          hair=None, masked=False):
     """A figure, dressed. Returns a Look.
     worn      [(item id, palette)] from the wardrobe's items
     features  [(feature id, palette)] from its features: hair, facial hair (Wardrobe.facial_hair makes any)
@@ -204,6 +204,8 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
               name), lids, size ({} for the standard eye, neutral, in the game's default eye color)
     brow      a brow color, instead of the one the hair gives
     mouth     None for no mouth, or the name of one of faces.MOUTHS
+    masked    whether a mask is worn (mask.py draws it over the face, after this): every one covers the forehead, so
+              the hair's bangs are left off under it
     paint     optional {region key: rgb} to color bare regions (for the region map)
     special_shapes  which special shapes to build: True for all, False for none, or a list of kinds ("facial_hair",
               "straps", ...): what the game's low-poly figure builds so far, a phase at a time (lowpoly/expected.py)"""
@@ -223,7 +225,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     cut = None
     for i, _ in features:
         for sp in wardrobe.features[i][1].get("specials", []):
-            if sp["type"] == "hair": cut = hair_parts.clean(sp.get("params", {}))
+            if sp["type"] == "hair": cut = hair_parts.clean(sp.get("params", {}), masked)
     wears_hair = cut is not None and cut["cut_sides"] != hair_parts.NONE
 
     def color_of(name):
