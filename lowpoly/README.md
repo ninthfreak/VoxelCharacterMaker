@@ -3,9 +3,9 @@
 The characters are low-poly (owner's decision, `SPEC.md` section 0). This folder holds what exists of them so far:
 the bodies and heads, and the Python that makes, dresses, poses and checks them. The Godot side is moving over in
 five phases (owner's go-ahead, 2026-11; `docs/NOTES.md` 4t to 4y), all done: the game reads the bodies, heads and
-region table from `assets/lowpoly/`, dresses them in clothing and hair made of regions, straps, skirts and capes,
-grows facial hair on them and draws their faces (`core/lowpoly/`), and draws them bending, with their hanging cloth
-following cloth bones (`runtime/lowpoly_rig.gd`). The editor's four tabs (Hair, Clothes, Items, Character)
+region table from `assets/lowpoly/`, dresses them in clothing made of regions, straps, skirts and capes,
+grows hair and facial hair on them and draws their faces (`core/lowpoly/`), and draws them bending, with their hanging
+cloth following cloth bones (`runtime/lowpoly_rig.gd`). The editor's four tabs (Clothes, Items, Character, Misc)
 show them, and a click on the figure picks a region; the Items tab makes held items (`held.py`). The voxel system was removed in phase 5.
 
 Godot ignores this folder (`.gdignore`), so nothing here is imported into the project.
@@ -42,6 +42,11 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
   facial hair item. Length is done the way clothes do bulk: stubble is a tint flush with the face (like skin-tight
   clothing), short is opaque and still flush, and longer lengths grow out from the face
   (`renders/facial_hair.png`). A full beard is all four at one length, an Amish beard all but the mustache.
+- **Hair is a cut and three parts** (owner, 2026-12: "Go ahead and build it", after mock-ups): how long the hair is on
+  each of four areas of the scalp (top, sides, back, nape: none, stubble, buzz, short, medium or long), a front (bangs:
+  straight, swept, parted, spiky), a back (bob, shoulder length, long, ponytail, bun) and something on top (spikes, a
+  crest). They are the character's own values; there is no hair item, and a stock style is a named set of them
+  (`renders/hair.png`).
 - **Glasses are the character's own values** (owner, 2026-12): round or square, thin or thick, lenses none, clear,
   tinted or solid, a frame color and a lens color (`glasses.py`). Built round each eye's box on the face, 0.85 in
   front of it, with a bridge and arms back over the ears; clear and tinted lenses are see-through.
@@ -70,7 +75,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Special shapes: straps, skirt, cape | built, with every setting the voxel ones have; all seven starter outfits dress all eight bodies, in every test pose (`renders/special_shapes.png`, `renders/special_shapes_moving.png`, `renders/bodies_builds.png`) |
 | Facial hair: four areas of the face, each none, stubble, short, medium or long | built, on every head; colors follow the hair and the skin as in the game (`renders/facial_hair.png`). The parts and the length are the game's own settings now (wardrobe file and editor); its three facial hair items were converted to them |
 | Special shapes: hood, and the shapes of their own (long beard, ponytail, bun, horns, pauldrons) | built, in Python and the game, checked against each other (`renders/hood.png`, `renders/shape_types.png`). The old drawn shape is kept in a file but not drawn |
-| Hair | made of regions, as clothes are, with a ponytail or a bun as a shape of its own; made on the editor's Hair tab, in the character's hair color |
+| Hair: a cut (four areas of the scalp, each none, stubble, buzz, short, medium or long), a front, a back, something on top | built, on every head, in Python (`hair.py`) and the game (`LowpolyHair`), checked polygon for polygon; the character's own values, with 13 stock styles that are named sets of them (`renders/hair.png`). There is no hair item |
 | Edge style (soft / hard) | not carried over. The boots ask for "hard" and are built soft |
 | Heads | all five (round, boxy, oval, strong, heart) as rounded forms: 114 polygons each, same layout; any head goes on any body (`renders/heads.png`) |
 | Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's twelve lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
@@ -215,13 +220,47 @@ The **length** works the way bulk works on clothes:
 Every part is made of the head's own polygons. The polygons a part covers are cut along its edge, the leftover pieces
 are joined back together where their colors match, and the ordinary garment rules recolor or lift the parts, so
 facial hair follows each head's shape. A mustache that is more than stubble hangs over the mouth, so the mouth is cut
-where the mustache is. Hair color comes from the worn hair; on a bald head it is dark brown.
+where the mustache is. Its color is the character's hair color, bald or not.
 
 In the game these are four values of a saved character (`mustache`, `sideburns`, `goatee`, `cheeks`; the names and
 lengths are in `core/specials/facial_hair_settings.gd`), and there is no facial hair item or shape. Here,
 `Wardrobe.beard({area: length})` in `dress.py` turns a character's values into features made on the spot, one for
 each length worn, so that `dress()` treats them as it treats everything else; each is named as the game names the
 same group, so the two are compared polygon by polygon.
+
+**Hair** (`hair.py`; owner, 2026-12) is the character's own values too: a cut, and three parts. There is no hair item
+(a hair style was an item made of the head's regions, which are too coarse for a hairline: every style was a helmet).
+
+- **the cut**: how long the hair is on each of four areas of the scalp, or none: the **top** (above the hairline, over
+  the crown), the **sides** (from the temples back, above and behind the ears), the **back** (down to the bottom of
+  the ears) and the **nape** (under that, down the back of the neck). The lengths work as a beard's do: **stubble** a
+  tint flush with the skin, **buzz** the hair's color and still flush, **short**, **medium** and **long** grown out by
+  half a step, one step and two steps of bulk;
+- **the front**: bangs, the top's hair brought down over the forehead to an edge of its own: straight, swept (longer on
+  one side), parted or spiky. They need hair on top that stands off the head;
+- **the back**: a bob, shoulder length or long hair, which hang from the head and cover the sides and the back (they
+  are long under them, whatever the cut says); or a ponytail or a bun (`drawn.py`'s shapes);
+- **on top**: spikes (on hair that stands off the head), or a crest along the middle of the head.
+
+An area is given flat, in columns round the head from the front center (0) by the side seam (4) to the back center (7)
+and in the head's own heights, so the same numbers fit all five heads. **The cut, the bangs and a bob are the head's
+own polygons**, cut along the areas' edges with facial hair's tools and then recolored or lifted by the ordinary
+garment rules; areas of one length are cut and claimed together. A bob stands 1.5 units off the head, more than an ear
+does, so it covers the ears, and its drop under the ears is a shape of its own. **What hangs and what stands on top is
+built on the dressed figure**: a bob's drop, a ponytail, a bun, spikes and a crest before the other shapes (so a
+raised hood stands clear of a ponytail), shoulder-length and long hair last, over everything worn, staying 0.35 clear
+of it and following the head above the neck and the chest below it. Spikes and a crest are left off under a hat that
+covers the crown or a raised hood, and hair that hangs under a raised hood. The cut is the same on both sides, polygon
+for polygon, with every front but swept bangs; `check.py` holds it to that.
+
+A stock style is a named set of these values and nothing more (the game's `HairSettings.STYLES`: thirteen, from Bald
+to Bun). Here, `Wardrobe.hair(values, tie)` in `dress.py` turns a character's values into features made on the spot,
+as `Wardrobe.beard` does, and the two builds are compared polygon by polygon (`expected.py`: every hair that hangs or
+is tied under each outfit, and a length of its own on every area with each kind of bangs).
+
+The head files give their corners to four decimals and their rings in full. Hair and facial hair are cut along the
+rings, so both builds read each corner that lies on a ring as the ring has it: from corners a hair's breadth off the
+rings, two polygons that share an edge each put a corner of their own on it, differently on the two sides.
 
 ## How clothing moves
 
@@ -259,6 +298,7 @@ rule grown up: four sides and a knee each, and smooth.
 | `hood.py` | the hood, raised or lowered |
 | `drawn.py` | the shapes of their own (long beard, ponytail, bun, horns, pauldrons): a loft of oval sections from each type's settings |
 | `facial_hair.py` | facial hair: four areas of the face and a length for each, cut into the head's own polygons |
+| `hair.py` | hair: the cut (four areas of the scalp and a length for each), bangs and a bob, cut into the head's own polygons; hair that hangs, spikes and a crest, built on the dressed figure |
 | `hang.py` | hanging cloth: how a skirt or a cape is laid over the figure in a pose |
 | `symmetry.py` | symmetric cuts: each polygon on the right starts at the mirror of its twin's first corner, so the two halves are cut into the same triangles (the game's `MirrorCuts` holds the same rule) |
 | `held.py` | held items (weapons, shields, tools, potions): their parts (box, wedge, cylinder, cone, sphere, a drawn outline with thickness, a drawn side view spun round) and how a hand holds them, closed into a fist (`fist`), and how they hang at a carry spot (`carried`) |
@@ -267,7 +307,7 @@ rule grown up: four sides and a knee each, and smooth.
 | `pose.py` | posing: the bending skin, hanging cloth, the game's poses in this folder's terms, and the rigid-piece alternative |
 | `picture.py` | pictures of polygon meshes: flat shade, smooth shade, edges drawn |
 | `sheets.py` | builds the review sheets in `renders/` |
-| `check.py` | checks the band table, the geometry, the regions, the files, the clothing in every test pose, the faces against the game's own cells, and the facial hair on every head |
+| `check.py` | checks the band table, the geometry, the regions, the files, the clothing in every test pose, the faces against the game's own cells, and the facial hair and the hair on every head |
 | `game.py` | fetches what is taken from the game: the starter wardrobe, the test poses, the special shapes' settings, the eyes and lid states, the skin, brow and stubble colors |
 | `dump_wardrobe.gd` | run by `game.py` in Godot: writes those as JSON into `_work/` |
 | `../assets/lowpoly/` | what the game reads (Godot ignores this folder, so the files live there). The eight body files (`body_<sex>_<build>.json`): corners and their shares, polygons with region and part, pivots, the band table and each band's heights on that body, how far the head is raised. The five head files: corners, polygons with their region, the eye box and its angle, the seven sections that define the shape. Generated; do not hand-edit |
@@ -275,7 +315,7 @@ rule grown up: four sides and a knee each, and smooth.
 | `expected.py` | writes `tests/lowpoly_expected.json`: where every corner of a figure must be in each test pose, every polygon of some dressed figures and their hanging cloth in several poses, some faces with facial hair, four test held items in a hand, fists on every body, and items carried at every spot, which the Godot tests hold the game to |
 | `renders/` | the sheets each decision was made from. `faces_first_port.png` is the eyes as first ported, in cells with straight or square edges, which the owner turned down for rounded ovals |
 
-`dress.py`, `specials.py`, `hang.py`, `faces.py` and `facial_hair.py` hold the clothing and face rules for polygons in
+`dress.py`, `specials.py`, `hang.py`, `faces.py`, `facial_hair.py` and `hair.py` hold the clothing, face and hair rules for polygons in
 Python. The game builds the same rules in GDScript (`core/lowpoly/`), and these files are where a rule is tried first
 and the cross-check the game is held to (`expected.py`): a change to a rule is made in both. Nothing here copies the
 game's tables: the wardrobe, the poses, the special shapes' settings, the eyes, the lid states, the mouths and the
@@ -385,7 +425,7 @@ All of these are the owner's to settle. Recommendations are recommendations.
      (`BROW_TILT`) are numbers chosen by eye. Its shape is `BROW_THICK`, `BROW_ARCH`, `BROW_REACH`;
    - a chinstrap's sideburn is the one polygon of each ring just in front of the ear (the voxel one was a strip
      three deep);
-   - ears stay skin under hair. The crop's regions include the ears' polygons; colored as hair they read as lumps;
+   - ears stay skin under hair: colored as hair they read as lumps;
    - the face's polygons lie 0.04 units off the head (1.7 mm), not cut into it. Godot draws them that way too: at the
      editor's distances the depth buffer tells 0.04 apart with room to spare, so they do not flicker. At a long
      game-camera distance that is worth checking again; cutting them into the head, a depth offset, or painting the
@@ -417,6 +457,26 @@ All of these are the owner's to settle. Recommendations are recommendations.
      overhead (the arm is one rigid piece at the shoulder); a hand reaching forward goes through a long beard; from
      straight in front the big head hides much of a pauldron.
 
+11. **Hair** is built from the mock-ups the owner approved ("I think that covers it well enough"). Calls made while
+   building, each easy to change (`hair.py`, `LowpolyHair`, `HairSettings`):
+   - **six lengths**: "buzz" (the hair's color, flush) stands between stubble and short, so that a buzz cut and a
+     fade's top are different things; short, medium and long stand off the head by half a step, one step and two;
+   - **where the areas end**: the hairline (38.5 in the middle of the forehead, rising to the crown line at the
+     temples), the crown line (39.4), the bottom of the ears (31), the nape's lower edge (29.4 to 28.8);
+   - **the thirteen stock styles**, their names and their values, and that a new character has Short back and sides;
+   - **hair that hangs covers the sides and the back** (they are built long under it), and **bangs and spikes need
+     hair on top that stands off the head**: a choice that does not apply is kept, and built when it does;
+   - **the bangs' edges**, **how far hair hangs** (a bob to 27.6, shoulder length to 24.3, long to 15) and how its
+     outline draws in toward the neck;
+   - **spikes stand in whole columns**, the same on both sides (in the mock-ups the top ring was half a column off);
+   - **under a hat or a hood**: spikes and a crest are left off under a hat that covers the crown and under a raised
+     hood; hair that hangs is left off under a raised hood only, and lies over a lowered one and a cloak;
+   - weak spots: a crest is thin seen from straight in front; short sideburns against stubble sides read as a dark
+     block by the ear; a bob's drop shows a faint line where it meets the bob at the bottom of the ears; an item
+     carried on the back lies under hair that hangs (by design: `CARRY_NOT_CLEAR_OF`), so long hair hides most of it
+     and its guard can show through, and a ponytail's tail crosses it; glasses' arms run over a bob; hair that hangs
+     is stiff: it follows the head and the chest and does not swing.
+
 Known weak spots of the clothing built so far: hands hang close to the hips, so a skirt with much flare meets them;
 a bulky boot touches a shin-length hem and pushes it out a little; the wardrobe's shirt and trousers leave the waist
 row bare between them (the voxel figure has the same strip of skin). Where three different amounts of bulk meet at one
@@ -427,10 +487,10 @@ alike (found in the review of phases 2 and 3, `docs/NOTES.md` 4w).
 
 Known weak spots of the faces built so far: the mouth cannot go lower than it is, because the flat part of the face
 ends a quarter of a unit under it and the jaw slopes away there; on the deepest skin tone the mouth and the default
-dark eyebrows are hard to see at small sizes; under a fringe the eyebrows sit just below the hair's edge, and a raised
+dark eyebrows are hard to see at small sizes; under bangs the eyebrows sit just below the hair's edge, and a raised
 brow touches it; a mustache hides the upper part of the mouth, so a smile or a frown under one is only its lower
 edge; a fair beard on light skin is hard to see; grown-out sideburns cover the front of the ear a little, seen from
-the side; the short crop, coming from region rules alone, stands off the whole back of the head like a cap.
+the side.
 
 Known weak spots of the bending skin, at this polygon count: a sharp bend loses a little volume on the inside of the
 joint, and the inner thigh stretches flat on a very high step. The shoulder is a ball, so a raised sleeve cuts into

@@ -9,6 +9,7 @@
   python3 lowpoly/sheets.py heads     the five heads as rounded forms, with the face treated two ways
   python3 lowpoly/sheets.py faces     the face: eyes with lashes and lids, eyebrows, the mouth, skin tones, colors
   python3 lowpoly/sheets.py beards    facial hair: four areas of the face, a length for each
+  python3 lowpoly/sheets.py hair      hair: the cut, the front, the back, on top; the stock styles; with what is worn
   python3 lowpoly/sheets.py shapes    the special shapes built so far (skirt, cape, straps), standing, with their settings
   python3 lowpoly/sheets.py moving    the same clothes in the game's test poses
   python3 lowpoly/sheets.py colors    the game's 64 colors by name, the six skin tones, the starter outfits in them
@@ -24,7 +25,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 import json
 import clay, rings as ring_tools, body as lb, dress as ld, picture as mr, pose as ps, heads as hd, faces as fc, facial_hair as fh, game
-import drawn as dr
+import drawn as dr, hair as hp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -203,8 +204,8 @@ def sheet_bodies():
                  band(tl, [f"sitting, {b}" for b in order] + [f"striding, {b}" for b in order], gap_after=(3,))))
 
     beard = w.facial_hair(fh.PARTS, "long")
-    cast = [("male", w.outfit("overalls"), dict(skin="tan", hair="auburn", features=[("short_crop", "default"), (beard, "default")], eyes=dict(color="amber"))),
-            ("female", shown["robe"], dict(skin="brown", hair="black", features=[("short_crop", "default")], eyes=dict(color="blue"), mouth="smile"))]
+    cast = [("male", w.outfit("overalls"), dict(skin="tan", hair="auburn", cut=SHORT, features=[(beard, "default")], eyes=dict(color="amber"))),
+            ("female", shown["robe"], dict(skin="brown", hair="black", cut=SHORT, eyes=dict(color="blue"), mouth="smile"))]
     tl = []; lab = []
     for sex, worn, who in cast:
         for b in ("average", "short"):
@@ -265,10 +266,17 @@ def wardrobe_path():
     return game.wardrobe_path()
 
 
-def figure(b, w, worn, pose=None, **who):
-    """A dressed figure in a pose, ready to draw. who: what dress() takes beyond the clothes (skin, features, eyes,
-    brow, mouth); the standard eyes and a mouth, both neutral, unless it says otherwise. Returns (prepared, the look)."""
+SHORT = "Short back and sides"       # the game's plain short cut (HairSettings.START_STYLE)
+
+
+def figure(b, w, worn, pose=None, cut=None, **who):
+    """A dressed figure in a pose, ready to draw. cut: its hair, one of the game's stock styles by name (None for a
+    bald head). who: what dress() takes beyond the clothes (skin, features, eyes, brow, mouth); the standard eyes and
+    a mouth, both neutral, unless it says otherwise. Returns (prepared, the look)."""
     who.setdefault("eyes", {}); who.setdefault("mouth", "neutral")
+    if cut is not None:
+        chosen = next(st["chosen"] for st in game.tables()["hair_parts"]["styles"] if st["name"] == cut)
+        who["features"] = w.hair(chosen) + list(who.get("features", ()))
     look = ld.dress(b, w, worn, **who)
     return mr.prepare_colored(look.groups(pose)), look
 
@@ -549,20 +557,20 @@ def sheet_faces():
             ("green", "blond", True, "green eyes, blond hair"), ("gray", "gray", True, "gray eyes, gray hair"), ("brown", "red", False, "bald: his brows are his hair color, red")]
     rows.append(("6. Eye color and hair color", "both are the character's own, as skin is: a natural color, or any of the game's 64. The eyebrow is the hair color one shade darker, "
                  "with hair or without.",
-                 band([tile(0, 8, frame=mid, eyes=dict(color=eye), hair=hair, features=[("short_crop", "default")] if worn else []) for eye, hair, worn, _ in plan], [p[3] for p in plan])))
+                 band([tile(0, 8, frame=mid, eyes=dict(color=eye), hair=hair, cut=SHORT if worn else None) for eye, hair, worn, _ in plan], [p[3] for p in plan])))
     man = dict(head="strong", sex="male", frame=mid, skin="light")
     tl = []; lab = []
     for parts, length, name in ((fh.PARTS, "stubble", "full beard, stubble"), (fh.PRESETS["goatee and mustache"], "short", "goatee and mustache, short"),
                                 (fh.PARTS, "medium", "full beard, medium")):
         worn = [(w.facial_hair(parts, length), "default")]
-        tl += [tile(0, 8, features=[("short_crop", "default")] + worn, **man), tile(40, 10, features=[("short_crop", "default")] + worn, **man)]
+        tl += [tile(0, 8, cut=SHORT, features=worn, **man), tile(40, 10, cut=SHORT, features=worn, **man)]
         lab += [name, "turned"]
     rows.append(("7. Facial hair", "three of the ways to wear it. Facial hair has a sheet of its own: facial_hair.png.", band(tl, lab, gap_after=(1, 3))))
     full = dict(scale=13.0, width=24.0, z_range=(-0.5, 43.0)); tiny = dict(scale=5.0, width=24.0, z_range=(-0.5, 43.0))
-    cast = [("female", "round", w.outfit("everyday"), dict(skin="light", hair="auburn", features=[("short_crop", "default")], eyes=dict(color="blue"), mouth="smile"), "everyday, smiling"),
-            ("male", "strong", w.outfit("overalls"), dict(skin="tan", hair="black", features=[("short_crop", "default"), (w.facial_hair(fh.PARTS, "medium"), "default")], eyes=dict(lids="unimpressed")), "overalls, full beard"),
-            ("female", "heart", w.outfit("dress"), dict(skin="brown", hair="black", features=[("short_crop", "default")], eyes=dict(lids="sad"), mouth="frown"), "dress, sad"),
-            ("male", "boxy", _shown(w)["traveling"], dict(skin="pale", hair="gray", features=[("short_crop", "default"), (w.facial_hair(fh.PARTS, "stubble"), "default")], eyes=dict(lids="angry", color="amber"), mouth="frown"), "green cloak, stubble, angry")]
+    cast = [("female", "round", w.outfit("everyday"), dict(skin="light", hair="auburn", cut=SHORT, eyes=dict(color="blue"), mouth="smile"), "everyday, smiling"),
+            ("male", "strong", w.outfit("overalls"), dict(skin="tan", hair="black", cut=SHORT, features=[(w.facial_hair(fh.PARTS, "medium"), "default")], eyes=dict(lids="unimpressed")), "overalls, full beard"),
+            ("female", "heart", w.outfit("dress"), dict(skin="brown", hair="black", cut=SHORT, eyes=dict(lids="sad"), mouth="frown"), "dress, sad"),
+            ("male", "boxy", _shown(w)["traveling"], dict(skin="pale", hair="gray", cut=SHORT, features=[(w.facial_hair(fh.PARTS, "stubble"), "default")], eyes=dict(lids="angry", color="amber"), mouth="frown"), "green cloak, stubble, angry")]
     tl = []; lab = []
     for sex, h, worn, who, name in cast:
         tl += [tile(0, 12, head=h, sex=sex, frame=full, worn=worn, **who), tile(35, 15, head=h, sex=sex, frame=full, worn=worn, **who)]
@@ -581,11 +589,12 @@ def sheet_beards():
     bodies = {}; notes = set()
 
     def tile(yaw, pitch, parts=(), length="short", hair="brown", head="strong", sex="male", frame=mid, clothes=(), facial=None, **who):
-        """hair: the hair color, by name, with the short crop worn; None for a bald head (whose beard is the default hair color).
+        """hair: the hair color, by name, with a short cut; None for a bald head (whose beard is the default hair color).
         facial: {area: length}, a length for each area, in place of parts and one length."""
         if (sex, head) not in bodies: bodies[(sex, head)] = lb.build(sex, head=head)
-        features = ([("short_crop", "default")] if hair else []) + w.beard(facial if facial is not None else fh.values(parts, length))
-        prep, look = figure(bodies[(sex, head)], w, list(clothes), features=features, hair=hair, **{"skin": "light", **who})
+        features = w.beard(facial if facial is not None else fh.values(parts, length))
+        prep, look = figure(bodies[(sex, head)], w, list(clothes), cut=SHORT if hair else None, features=features, hair=hair,
+                            **{"skin": "light", **who})
         notes.update(look.notes)
         return mr.render(prep, yaw, pitch, **frame)
 
@@ -647,6 +656,75 @@ def _shown(w):
     w.items["cloak"]["palettes"]["shown"] = {"cloth": "olive 2", "hem": "brown 5", "lining": "brown 2"}
     return dict(robe=[("boots", "default"), ("trousers", "default"), ("robe_top", "moss"), ("robe_skirt", "moss")],
                 traveling=[("boots", "default"), ("trousers", "default"), ("tunic", "rust"), ("cloak", "shown")])
+
+
+def sheet_hair():
+    """Hair: the character's own values (hair.py). A cut of four areas, a front, a back, something on top; the game's
+    stock styles; on every head; with what is worn."""
+    w = ld.Wardrobe(wardrobe_path()); tables = game.tables(); shown = _shown(w)
+    styles = [(st["name"], st["chosen"]) for st in tables["hair_parts"]["styles"]]
+    mid = dict(scale=18.0, width=22.0, z_range=(22.5, 45.5)); tall = dict(scale=13.0, width=24.0, z_range=(7.0, 45.5))
+    bodies = {}; notes = set()
+    full = dict(cut_top="long", cut_sides="long", cut_back="long", cut_nape="medium")
+    short = dict(cut_top="medium", cut_sides="short", cut_back="short", cut_nape="buzz")
+
+    def tile(values, yaw, pitch, head="round", sex="female", build="average", frame=mid, worn=(), hair="auburn", pose=None, **who):
+        key = (sex, build, head)
+        if key not in bodies: bodies[key] = lb.build(sex, build, head)
+        prep, look = figure(bodies[key], w, list(worn), pose, features=w.hair(values), hair=hair, **{"skin": "light", **who})
+        notes.update(n for n in look.notes if "edge style" not in n)
+        return mr.render(prep, yaw, pitch, **frame)
+
+    front, turned, side, behind, back = (0, 8), (35, 10), (90, 5), (145, 12), (180, 8)
+    rows = []
+    lengths = ["none"] + list(hp.LENGTHS)
+    tl = [tile({"cut_" + a: ln for a in hp.AREAS}, *v) for ln in lengths for v in (turned, behind)]
+    rows.append(("1. The cut: how long the hair is, on four areas of the scalp",
+                 "every area at one length here. Stubble is a tint on the skin and buzz is the hair's color, both flush with the head; short, medium and long stand off it by half a step, one and two.",
+                 band(tl, [x for ln in lengths for x in (ln, "behind")], gap_after=(1, 3, 5, 7, 9))))
+    tl = [tile({"cut_" + a: "long"}, *v) for a in hp.AREAS for v in (turned, behind)]
+    rows.append(("2. The four areas", "each on its own, long: the top (above the hairline, over the crown), the sides (from the temples back, above and behind the ears), "
+                 "the back (down to the bottom of the ears), the nape (under that).",
+                 band(tl, [x for a in hp.AREAS for x in (a, "behind")], gap_after=(1, 3, 5))))
+    tl = [tile(dict(short, hair_front=f), *v) for f in hp.FRONTS for v in (front, turned)]
+    rows.append(("3. The front: bangs", "the top's hair brought down over the forehead to an edge of its own. They need hair on top that stands off the head (short or longer).",
+                 band(tl, [x for f in hp.FRONTS for x in (f, "turned")], gap_after=(1, 3, 5))))
+    tl = [tile(dict(full, hair_front="straight", hair_back=k), *v) for k in hp.BACKS for v in (side, behind)]
+    rows.append(("4. Behind: a bob, shoulder length, long, a ponytail, a bun",
+                 "a bob covers the ears; shoulder length and long hair hang from behind the ears, clear of the back and of what is worn. Under hair that hangs the sides and the back are long, whatever the cut says.",
+                 band(tl, [x for k in hp.BACKS for x in (k, "behind")], gap_after=(1, 3, 5, 7))))
+    tl = [tile(dict(short, hair_on_top="spikes"), *v) for v in (front, side)] + \
+         [tile(dict(cut_sides="stubble", cut_back="stubble", cut_nape="stubble", hair_on_top="crest"), *v) for v in (turned, side)] + \
+         [tile(dict(full, hair_on_top="crest"), *turned)]
+    rows.append(("5. On top: spikes, or a crest", "spikes stand on the top's hair; a crest runs along the middle of the head, with any cut. Both are left off under a hat or a raised hood.",
+                 band(tl, ["spikes", "side", "crest", "side", "crest, on a full head of hair"], gap_after=(1, 3))))
+    half = (len(styles) + 1) // 2
+    for k, part in enumerate((styles[:half], styles[half:])):
+        tl = [tile(values, *v) for _, values in part for v in (turned, behind)]
+        rows.append((f"6{'ab'[k]}. The game's stock styles" if k == 0 else "", "a style is a saved set of these values, nothing more: choosing one sets them all, and any of them can be changed after." if k == 0 else "",
+                     band(tl, [x for name, _ in part for x in (name, "behind")], gap_after=tuple(range(1, 2 * len(part) - 1, 2)))))
+    plan = [("oval", "female", "Long, parted", "black"), ("heart", "female", "Bob with bangs", "red"), ("boxy", "male", "Short back and sides", "brown"),
+            ("strong", "male", "Spiky", "blond"), ("round", "male", "Fade", "black"), ("oval", "male", "Undercut, swept", "light brown")]
+    tl = [tile(dict(styles)[st], *v, head=h, sex=sex, hair=color) for h, sex, st, color in plan for v in (front, turned)]
+    rows.append(("7. On the other heads", "the areas are measured on each head's own shape.", band(tl, [x for h, _, st, _ in plan for x in (f"{h}: {st}", "turned")], gap_after=(1, 3, 5, 7, 9))))
+    hood_up = copy.deepcopy(w.items["cloak"])
+    next(sp for sp in hood_up["specials"] if sp["type"] == "hood")["params"]["raised"] = True
+    w.items["cloak, hood up"] = hood_up
+    cap = dict(name="cap", category="hat", draw_order=80, layer="clothes", edge_style="soft", mirror=True, roles=["cloth"], palettes={"default": {"cloth": "brown 5"}},
+               specials=[], coverage={k: {"bulk": 1, "role": "cloth"} for k in ("crown.L.F", "crown.L.B", "mid_head.L.B")})
+    w.items["cap"] = cap
+    up = [x for x in shown["traveling"] if x[0] != "cloak"] + [("cloak, hood up", "shown")]
+    long_, spiky = dict(styles)["Long, parted"], dict(styles)["Spiky"]
+    tl = [tile(long_, *behind, frame=tall, worn=shown["traveling"]), tile(long_, *side, frame=tall, worn=shown["traveling"]),
+          tile(long_, *turned, frame=tall, worn=up), tile(long_, *behind, frame=tall, worn=w.outfit("dress"), build="short", hair="blond"),
+          tile(long_, *behind, frame=tall, worn=w.outfit("overalls"), sex="male", build="heavy", hair="brown"),
+          tile(spiky, *turned, frame=tall, worn=w.outfit("everyday") + [("cap", "default")], sex="male", hair="blond"),
+          tile(dict(styles)["Bob with bangs"], *turned, frame=tall, worn=shown["traveling"], hair="red")]
+    rows.append(("8. With what is worn", "long hair lies over a cloak and its lowered hood, and is left off under a raised one; it hangs clear of each body's back. "
+                 "Spikes are left off under a hat. A lowered hood lies under a bob.",
+                 band(tl, ["long, over a cloak", "side", "hood raised: left off", "short body", "heavy body", "spiky, under a cap", "bob, hood lowered"], gap_after=(1, 2, 4, 5))))
+    for n in sorted(notes): print("  note:", n)
+    save_sheet(rows, "hair.png")
 
 
 def sheet_shapes():
@@ -764,8 +842,8 @@ def sheet_hood():
                  "the owner's hand-tuning. Defaults: peak 0 (a round top), brim 1, fullness 1, cowl length 1. Cowl length also sets a lowered hood's collar.",
                  band(tl, [n for n, _, _ in plan], gap_after=(3, 5, 7))))
     tl = tiles(cloak(raised=True, lined=True), "male", "average", "round", [(0, 8), (35, 10)])
-    tl += tiles(cloak(raised=True), "female", "average", "round", [(145, 12)], features=[("ponytail", "default")])
-    tl += tiles(cloak(raised=True), "male", "average", "round", [(0, 8)], features=[(w.facial_hair(("mustache", "goatee", "sideburns", "cheeks"), "short"), "default"), ("short_crop", "default")])
+    tl += tiles(cloak(raised=True), "female", "average", "round", [(145, 12)], cut="Ponytail")
+    tl += tiles(cloak(raised=True), "male", "average", "round", [(0, 8)], cut=SHORT, features=[(w.facial_hair(("mustache", "goatee", "sideburns", "cheeks"), "short"), "default")])
     tl += tiles(cloak(raised=True), "female", "average", "round", [(90, 8)], pose="mid_stride")
     tl += tiles(cloak(raised=True), "male", "average", "round", [(35, 10)], pose="reaching")
     tl += tiles(cloak(raised=True), "male", "average", "round", [(35, 10)], pose="arms_raised")
@@ -807,11 +885,11 @@ def sheet_types():
 
     notes = set()
 
-    def tiles(kind, settings, views, frame, sex="male", build="average", shape="round", pose=None, hair=("short_crop", "default"), whiskers=False,
+    def tiles(kind, settings, views, frame, sex="male", build="average", shape="round", pose=None, hair=SHORT, whiskers=False,
               hair_color=None):
-        features = ([hair] if hair else []) + ([(beard, "default")] if whiskers else [])
-        prep, look = figure(lb.build(sex, build, shape), w, clothes + [item(kind, **settings)], poses.get(pose) if pose else None, features=features,
-                            hair=hair_color)
+        features = [(beard, "default")] if whiskers else []
+        prep, look = figure(lb.build(sex, build, shape), w, clothes + [item(kind, **settings)], poses.get(pose) if pose else None, cut=hair,
+                            features=features, hair=hair_color)
         notes.update(n for n in look.notes if "edge style" not in n)
         return [mr.render(prep, y, p, **frame) for y, p in views]
 
@@ -836,12 +914,12 @@ def sheet_types():
          ("point 3", dict(point=3), [front]), ("jut 0", dict(jut=0), [side]), ("jut 3", dict(jut=3), [side])], tall, whiskers=True)
     kind_of[0] = "ponytail"
     row("2. Ponytail (from the back of the head)",
-        "height 0 (the nape) to 3 (the crown), length 1 to 5, thickness 1 to 3, tie on or off. It hangs clear of the back. Defaults: height 1, length 3, thickness 2, tie on.",
+        "what the shape can do: height 0 (the nape) to 3 (the crown), length 1 to 5, thickness 1 to 3, tie on or off. It hangs clear of the back. In the game a ponytail is one way to wear the hair behind, built with the defaults: height 1, length 3, thickness 2, tie on.",
         [("default: side, behind", {}, [side, behind]), ("height 0", dict(height=0), [side]), ("height 3", dict(height=3), [side]),
          ("length 1", dict(length=1), [side]), ("length 5", dict(length=5), [side]), ("thickness 1", dict(thickness=1), [behind]),
          ("thickness 3", dict(thickness=3), [behind]), ("no tie", dict(tie=False), [behind])], tall, sex="female", hair_color="black")
     kind_of[0] = "bun"
-    row("3. Bun", "position top, back or nape; size 1 to 3. Defaults: back, size 2.",
+    row("3. Bun", "what the shape can do: position top, back or nape; size 1 to 3. In the game a bun is one way to wear the hair behind, built with the defaults: back, size 2.",
         [("top", dict(position="top"), [turned, side]), ("back", {}, [turned, side]), ("nape", dict(position="nape"), [side]),
          ("size 1", dict(size=1), [side]), ("size 3", dict(size=3), [side])], dict(scale=17.0, width=22.0, z_range=(14.0, 51.0)),
         sex="female", hair_color="black")
@@ -952,7 +1030,7 @@ def sheet_colors():
             ("male", "heavy", "overalls", "light", "red"), ("male", "average", "everyday", "green 3", "purple 4")]
     tl = []; lab = []
     for sex, build, outfit, skin, hair in cast:
-        prep, look = figure(lb.build(sex, build), w, w.outfit(outfit), skin=skin, hair=hair, features=[("short_crop", "default")])
+        prep, look = figure(lb.build(sex, build), w, w.outfit(outfit), skin=skin, hair=hair, cut=SHORT)
         tl.append(mr.render(prep, 25, 12, **frame)); lab.append(outfit if skin != "green 3" else "green 3, purple 4")
     hairs = [(h, tables["hair"][h]["mid"]) for h in tables["hair_order"]]
     rows.insert(2, ("3. The natural hair colors", "not among the 64 either: the list has no plain brown. A character's hair can also be any of the 64. "
@@ -968,7 +1046,7 @@ def sheet_colors():
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads,
-                faces=sheet_faces, beards=sheet_beards, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
+                faces=sheet_faces, beards=sheet_beards, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
                 colors=sheet_colors)
     if which != "all" and which not in jobs:
         sys.exit(__doc__)

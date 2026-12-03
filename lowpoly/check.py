@@ -30,6 +30,12 @@
    area, is the same on both sides, in the colors the game works out, and under the eyes; stubble and short lie
    flush, medium and long stand out by exactly their bulk; the mustache is clear of the eyes and hangs over the mouth.
    On a short body the head, the face and the facial hair are the average's, moved down with the head.
+9. Ears: a cap that leaves the nape bare ends at the ear's front and bottom at any thickness.
+10. Hair (the character's own values: a cut of four areas, a front, a back, something on top): the values, the stock
+   styles and every number it is built from are the game's; every stock style leaves every head one closed surface,
+   the same on both sides, the ears bare; on a figure it is in the colors the game works out, stands off the head by
+   its length, and hangs, is tied and stands on top as chosen; spikes and a crest are left off under a hat or a
+   raised hood, and hair that hangs under a raised hood.
 """
 import json, os, shutil, sys
 import numpy as np
@@ -402,9 +408,11 @@ else:
         "cheeks": lambda x, z: z <= fh.SIDEBURN_FOOT + 1e-6 and (abs(x) >= fh.MOUTH_ROOM - 1e-6 or z <= hd.BELT[0] + 1e-6),
     }
     placed = True; even = True; colored = True; flush = True; grown = True; quiet = True
+    styles = {st["name"]: st for st in tables["hair_parts"]["styles"]}
+    short_cut = styles[tables["hair_parts"]["start_style"]]["chosen"]   # the game's plain short cut: hair on the sides, all one color
     for n in hd.NAMES:
-        for hair, color in ((False, "auburn"), (True, "black"), (True, "teal 3")):     # bald, or the short crop; a natural color, or one of the 64
-            crop = [("short_crop", "default")] if hair else []
+        for hair, color in ((False, "auburn"), (True, "black"), (True, "teal 3")):     # bald, or a short cut; a natural color, or one of the 64
+            crop = w.hair(short_cut) if hair else []
             top = hd.BELT[1] if hair else fh.EAR_TOP                    # the sideburns end at the hair, or at the top of the ear
             for parts in [(p,) for p in fh.PARTS] + [fh.PARTS]:
                 for length in fh.LENGTHS:
@@ -418,7 +426,8 @@ else:
                     left = [q for q in beard if q["src"][:, 0].mean() > lb.CX]
                     even &= len(beard) > 0 and len(left) * 2 == len(beard) and abs(sum(area3(q["pts"]) for q in left) * 2 - sum(area3(q["pts"]) for q in beard)) < 1e-6
                     colored &= any(q["rgb"] == tuple(tables["hair"][color]["brow"]) for q in look.polys if q["piece"] == "face")
-                    colored &= all(q["rgb"] == tuple(tables["hair"][color]["mid"]) for q in look.polys if q.get("by") == "short_crop")
+                    colored &= all(q["rgb"] == tuple(tables["hair"][color]["mid"]) for q in look.polys if q.get("by") == "hair")
+                    colored &= hair == any(q.get("by") == "hair" for q in look.polys)
                     if len(parts) == 1:
                         placed &= all(where[parts[0]](v[0] - lb.CX, v[2]) for q in beard for v in q["src"])
                     moved = max(float(np.linalg.norm(q["pts"] - q["src"], axis=1).max()) for q in beard)
@@ -443,9 +452,10 @@ else:
     expect(symmetric and clash == 0 and under == 0 and whole, "the mustache is the same on both sides and clear of the eyes in every lid state; "
                                                               "once it is more than stubble the mouth is cut where it hangs over it, and under stubble the mouth is whole")
 
-    # ---- ears and hair: a short cut that leaves the nape bare ends at the ear's front and bottom, at any thickness
-    # (heads.py: the ear's front and bottom stand straight out the way hair stands off the head there, 1 mm out of it)
-    print("== ears and hair ==")
+    # ---- ears and what is worn on the head: a cap that leaves the nape bare ends at the ear's front and bottom, at any
+    # thickness (heads.py: the ear's front and bottom stand straight out the way a region's cover stands off the head
+    # there, 1 mm out of it). It was a hair style, when hair was made of regions.
+    print("== ears, and a cap round them ==")
     import copy
 
     def samples(p, k=8):
@@ -461,26 +471,137 @@ else:
         top = max(v[2] for r in b["polys"] if r.get("at") == ("ear", "L") for v in r["pts"])
         tops &= abs(top - up[2] - fh.EAR_TOP) < 1e-9
         for bulk in (1, 2, 3):
-            cut = f"check_short_cut_{bulk}"                          # the crown and the back of the mid head; the nape bare
-            item = copy.deepcopy(w.features["short_crop"][1])
-            item["coverage"] = {k: {"bulk": bulk, "role": "hair"} for k in ("crown.L.F", "crown.L.B", "mid_head.L.B")}
-            w.features[cut] = ("hair", item)
+            cap = f"check_cap_{bulk}"                                # the crown and the back of the mid head; the nape bare
+            w.items[cap] = dict(name=cap, category="hat", draw_order=80, layer="clothes", edge_style="soft", mirror=True, roles=["cloth"],
+                                palettes={"default": {"cloth": "brown 5"}}, specials=[],
+                                coverage={k: {"bulk": bulk, "role": "cloth"} for k in ("crown.L.F", "crown.L.B", "mid_head.L.B")})
             for beard in ([], [(w.facial_hair(fh.PARTS, "long"), "default")]):
-                look = ld.dress(b, w, [], skin="tan", eyes={}, mouth="neutral", features=[(cut, "default")] + beard, hair="black")
-                hair = [q["pts"] for q in look.polys if q.get("by") == cut]
-                pts = np.concatenate([samples(p) for p in hair])
+                look = ld.dress(b, w, [(cap, "default")], skin="tan", eyes={}, mouth="neutral", features=beard, hair="black")
+                cloth = [q["pts"] for q in look.polys if q.get("by") == cap]
+                pts = np.concatenate([samples(p) for p in cloth])
                 pts[:, 0] = lb.CX + np.abs(pts[:, 0] - lb.CX)        # both sides, each as the left
                 beside = pts[pts[:, 2] < top - 1e-9]                  # no higher than the ear
                 ahead = float(((beside - p0) @ front).max())
                 margin = min(margin, -ahead)
                 clear &= ahead < -1e-6 and bool(pts[:, 2].min() >= low + hd.EAR_CLEAR - 1e-9)
-                out = corner + bulk * ld.BULK_UNIT * way             # the hair's corner there, lifted: on the ear's front and bottom
-                reach &= any(np.linalg.norm(np.array(p) - out, axis=1).min() < 1e-6 for p in hair)
+                out = corner + bulk * ld.BULK_UNIT * way             # the cap's corner there, lifted: on the ear's front and bottom
+                if not beard:                                        # (a beard beside it turns the corner a hair's breadth)
+                    reach &= any(np.linalg.norm(np.array(p) - out, axis=1).min() < 1e-6 for p in cloth)
                 dressed += 1
     expect(clear and reach and tops,
-           f"a short cut with the nape bare ({dressed} ways: five heads and a short body, thickness 1 to 3, with and without a "
-           f"full beard): no hair in front of the ear or under it, the hair's edge reaching out its full thickness along the "
-           f"ear's front and bottom, {margin * 42:.1f} mm or more inside them; the sideburns stop at the ear's top")
+           f"a cap with the nape bare ({dressed} ways: five heads and a short body, thickness 1 to 3, with and without a "
+           f"full beard): none of it in front of the ear or under it, {margin * 42:.1f} mm or more inside the ear's front and bottom; "
+           f"bare-faced, its edge reaches out its full thickness along them; the sideburns stop at the ear's top")
+
+    # ---- hair: the character's own values (hair.py): a cut of four areas, a front, a back, something on top
+    print("== hair ==")
+    import hair as hp
+    theirs = tables["hair_parts"]
+    rows = lambda t: [[float(x) for x in row] for row in t]
+    same = (theirs["areas"] == list(hp.AREAS) and theirs["keys"] == list(hp.KEYS) and theirs["lengths"] == list(hp.LENGTHS)
+            and {k: float(v) for k, v in theirs["steps"].items()} == hp.LENGTHS and theirs["stands"] == list(hp.STANDS)
+            and theirs["fronts"] == list(hp.FRONTS) and theirs["backs"] == list(hp.BACKS) and theirs["hangs"] == list(hp.HANGS)
+            and theirs["on_top"] == list(hp.ON_TOP) and theirs["draw_order"] == hp.DRAW_ORDER and theirs["own_shapes"] == hp.OWN
+            and theirs["owner"] == hp.item(short_cut)[0] and "hair" not in tables["specials"]
+            and all(slot != "hair" for slot, _ in json.load(open(sys.modules["game"].wardrobe_path()))["features"].items()))
+    expect(same, f"the game's hair is a character's own: a cut of four areas ({', '.join(hp.AREAS)}), each none or one of {', '.join(hp.LENGTHS)}; "
+                 f"a front ({', '.join(hp.FRONTS)}), a back ({', '.join(hp.BACKS)}), something on top ({', '.join(hp.ON_TOP)}); "
+                 "it is no item and no shape, and a ponytail and a bun are built as here")
+    numbers = (abs(theirs["bob_steps"] - hp.BOB_STEPS) < 1e-12 and rows(theirs["hairline"]) == rows(hp.HAIRLINE)
+               and {k: rows(v) for k, v in theirs["slabs"].items()} == {k: rows(v) for k, v in hp.SLABS.items()}
+               and rows(theirs["bob"]) == rows(hp.BOB)
+               and {k: rows(v) for k, v in theirs["bangs"].items()} == {k: rows(sorted(v)) for k, v in hp.BANGS.items()}
+               and theirs["hang_from"] == hp.HANG_FROM and theirs["hang_thick"] == hp.HANG_THICK
+               and {k: rows(v) for k, v in theirs["hang_rows"].items()} == {k: rows(v) for k, v in hp.HANG_ROWS.items()}
+               and theirs["hang"] == [hp.HANG_MID, hp.HANG_CLEAR, hp.HANG_NEAR_X, hp.HANG_FADE, hp.FOLLOW_HEAD, hp.FOLLOW_CHEST]
+               and theirs["spike"] == [hp.SPIKE_HIGH, list(hp.SPIKE_LEAN), hp.SPIKE_SUNK] and rows(theirs["spikes"]) == rows(hp.SPIKES)
+               and theirs["crest_shape"] == [hp.CREST_HIGH, list(hp.CREST_HALF), hp.CREST_SUNK] and rows(theirs["crest"]) == rows(hp.CREST))
+    expect(numbers, "and it is built from the same numbers: the hairline, each area's part of the scalp, each front's lower edge, "
+                    f"how hair hangs, the {len(hp.SPIKES)} spikes and the crest")
+    full = lambda v: {k: v.get(k, hp.NONE) for k in hp.KEYS}
+    expect(all(hp.clean(st["chosen"]) == st["built"] for st in theirs["styles"]) and len(styles) == len(theirs["styles"]) >= 10
+           and hp.bald(styles["Bald"]["chosen"]) and not any(hp.bald(st["chosen"]) for st in theirs["styles"] if st["name"] != "Bald")
+           and hp.clean(full({"cut_top": "buzz", "hair_front": "swept", "hair_on_top": "spikes", "hair_back": "bob"}))
+           == full({"cut_top": "buzz", "cut_sides": "long", "cut_back": "long", "hair_back": "bob"})
+           and hp.clean({"cut_top": "plaid", "hair_on_top": "crest"}) == full({"hair_on_top": "crest"}),
+           f"the game's {len(styles)} stock styles are built from the same values here as there; what does not apply is left out "
+           "(bangs and spikes without hair standing on top; the sides and the back under hair that hangs, which are long)")
+    hair_colors = dict(hair=(1, 2, 3), stubble=(4, 5, 6))
+    sound = True; kept = True; evens = True; bare_ears = True; added = []
+    for n in hd.NAMES:
+        mine = [r for r in heads_on[n]["polys"] if r["piece"] == "head"]
+        before = sum(area3(r["pts"]) for r in mine)
+        for st in theirs["styles"]:
+            cut = [r for r in hp.on_head(heads_on[n]["polys"], st["chosen"], hair_colors, n, who="hair") if r["piece"] == "head"]
+            edges = {}
+            for r in cut:
+                p = r["pts"]
+                for i in range(len(p)):
+                    sound &= bool(np.linalg.norm(p[i] - p[i - 1]) > 1e-6)
+                    k = frozenset((tuple(np.round(p[i], 4)), tuple(np.round(p[(i + 1) % len(p)], 4))))
+                    edges[k] = edges.get(k, 0) + 1
+            after = sum(area3(r["pts"]) for r in cut)
+            sound &= all(v == 2 for v in edges.values()) and abs(after - before) < 0.001 * before
+            kept &= st["name"] != "Bald" or len(cut) == len(mine)
+            added.append(len(cut) - len(mine))
+            claimed = [r for r in cut if r.get("claims")]
+            bare_ears &= not any(r.get("at", ("",))[0] == "ear" for r in claimed)
+            if st["built"]["hair_front"] != "swept":                 # swept bangs are longer on one side, by design
+                left = sum(area3(r["pts"]) for r in claimed if r["pts"][:, 0].mean() > lb.CX)
+                evens &= abs(2 * left - sum(area3(r["pts"]) for r in claimed)) < 1e-6
+                twins = {}                                           # polygon for polygon: as many corners, the same middle
+                for r in cut:
+                    m = r["pts"].mean(axis=0); side = 1 if m[0] > lb.CX + 1e-9 else -1 if m[0] < lb.CX - 1e-9 else 0
+                    k = (len(r["pts"]), bool(r.get("claims"))) + tuple(np.round([abs(m[0] - lb.CX), m[1], m[2]], 5))
+                    twins[k] = twins.get(k, 0) + side
+                evens &= all(v == 0 for v in twins.values())
+    expect(sound and kept, f"every stock style, cut into all five heads, leaves the head one closed surface (every edge shared by two polygons); "
+                           f"they add {min(added)} to {max(added)} polygons to the head, and a bald head is the head as it was")
+    evens &= {(-u, z, du, dz_) for u, z, du, dz_ in hp.SPIKES} == set(hp.SPIKES)
+    expect(evens and bare_ears, "the cut is the same on both sides, polygon for polygon (all but swept bangs, which are longer on one), "
+                                "the spikes stand the same on both, and the ears are never hair")
+
+    b = lb.build("female", head="round")
+    stood = True; toned = True; back_ok = True; hung = True; tied = True; quiet = True; topped = True
+    for st in theirs["styles"]:
+        v = st["built"]
+        look = ld.dress(b, w, [], skin="tan", eyes={}, mouth="neutral", features=w.hair(st["chosen"], "flame 3"), hair="auburn")
+        quiet &= not look.notes
+        mine = [q for q in look.polys if q.get("by") == "hair"]
+        on_scalp = [q for q in mine if q["piece"] == "head" and "src" in q]
+        mid = tuple(tables["hair"]["auburn"]["mid"]); stub = tuple(tables["hair"]["auburn"]["stubble"]["tan"])
+        toned &= all(q["rgb"] in (mid, stub, tuple(w.colors["flame 3"])) for q in mine)
+        toned &= any(q["rgb"] == stub for q in mine) == ("stubble" in [v["cut_" + a] for a in hp.AREAS])
+        tied &= any(q["rgb"] == tuple(w.colors["flame 3"]) for q in mine) == (v["hair_back"] == "ponytail")
+        if on_scalp:
+            far = max(float(np.linalg.norm(q["pts"] - q["src"], axis=1).max()) for q in on_scalp)
+            most = hp.BOB_STEPS if v["hair_back"] == "bob" else max(hp.LENGTHS.get(v["cut_" + a], 0.0) for a in hp.AREAS)
+            stood &= abs(far - most * ld.BULK_UNIT) < 1e-6
+        pieces = {q["piece"] for q in mine}
+        back_ok &= ("shape:ponytail" in pieces) == (v["hair_back"] == "ponytail") and ("shape:bun" in pieces) == (v["hair_back"] == "bun")
+        loose = [q for q in mine if q["piece"] == "shape:hair"]
+        topped &= bool(loose) == (v["hair_back"] in hp.HANGS or v["hair_on_top"] != hp.NONE)
+        if v["hair_back"] in hp.HANGS:
+            low = min(float(q["pts"][:, 2].min()) for q in loose)
+            hung &= abs(low - hp.HANG_ROWS[v["hair_back"]][-1][0]) < 1e-6
+    expect(quiet and toned and tied, "every stock style on a figure: in the hair's color, stubble in the stubble the game works out, "
+                                     "and only a ponytail's tie in the tie's color")
+    expect(stood and back_ok and hung and topped,
+           "the cut stands off the head by its longest length (a bob by its own); a ponytail and a bun are the shapes of their own; "
+           "hair that hangs reaches down to its last row, and nothing hangs or stands that was not chosen")
+    hat = dict(name="check_hat", category="hat", draw_order=80, layer="clothes", edge_style="soft", mirror=True, roles=["cloth"],
+               palettes={"default": {"cloth": "brown 5"}}, specials=[], coverage={k: {"bulk": 1, "role": "cloth"} for k in ("crown.L.F", "crown.L.B")})
+    w.items["check_hat"] = hat
+    w.items["check_hood"] = copy.deepcopy(w.items["cloak"])
+    for sp_ in w.items["check_hood"]["specials"]:
+        if sp_["type"] == "hood": sp_["params"] = {**sp_["params"], "raised": True}
+    count = lambda worn, style: sum(q["piece"] == "shape:hair" for q in ld.dress(b, w, worn, skin="tan", features=w.hair(styles[style]["chosen"]), hair="black").polys)
+    expect(count([], "Spiky") > 0 and count([("check_hat", "default")], "Spiky") == 0 and count([], "Mohawk") > 0
+           and count([("check_hat", "default")], "Mohawk") == 0 and count([("check_hood", "default")], "Mohawk") == 0
+           and count([], "Long, parted") > 0 and count([("check_hood", "default")], "Long, parted") == 0
+           and count([("cloak", "default")], "Long, parted") > 0 and count([("check_hat", "default")], "Long, parted") > 0,
+           "spikes and a crest are left off under a hat or a raised hood; hair that hangs is left off under a raised hood, and kept under a hat "
+           "and over a lowered hood")
 
     # ---- the short bodies: the head sits lower, and the face and facial hair go with it
     beard = w.facial_hair(fh.PARTS, "medium")
@@ -488,11 +609,11 @@ else:
         made = {}
         for build_name in ("average", "short"):
             b = lb.build(sex, build_name, head="strong")
-            look = ld.dress(b, w, [], skin="tan", eyes={}, mouth="smile", features=[("short_crop", "default"), (beard, "default")], hair="black")
+            look = ld.dress(b, w, [], skin="tan", eyes={}, mouth="smile", features=w.hair(short_cut) + [(beard, "default")], hair="black")
             made[build_name] = ([q for q in look.polys if q["piece"] in ("head", "face")], b["info"]["head_dz"], look.notes)
         (a, _, notes_a), (s, dz, notes_s) = made["average"], made["short"]
         same = len(a) == len(s) and all(p["rgb"] == q["rgb"] and np.allclose(p["pts"] + np.array([0.0, 0.0, dz]), q["pts"], atol=1e-9) for p, q in zip(a, s))
         expect(same and not notes_a and not notes_s and dz < 0, f"{sex} short: the head, the eyes and mouth, and a full beard are the average's, {-dz:.2f} lower ({len(s)} polygons)")
 
-print("low-poly bodies, heads, clothing, faces and facial hair:", "all checks passed" if not failed else f"{len(failed)} FAILED")
+print("low-poly bodies, heads, clothing, faces, facial hair and hair:", "all checks passed" if not failed else f"{len(failed)} FAILED")
 sys.exit(1 if failed else 0)

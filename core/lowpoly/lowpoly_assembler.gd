@@ -56,7 +56,7 @@ static func assemble(library: LowpolyLibrary, req: CharacterRequest) -> LowpolyF
 ## worn item and feature as it is now, so that any change to them is seen however it was made.
 static func dress_key(req: CharacterRequest) -> String:
 	var parts: Array = [req.body_id, req.head_shape, req.skin_tone, req.hair_color, req.solo_item, req.worn, req.features,
-		FacialHairSettings.clean(req.facial)]
+		FacialHairSettings.clean(req.facial), HairSettings.clean(req.hair), req.hair_tie]
 	var w := req.wardrobe
 	if w != null:
 		parts.append(w.get_instance_id())
@@ -143,22 +143,26 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 	var raise := body.head_raise
 	var f := base
 	var whiskers := LowpolyFacialHair.whiskers(req)       # the character's own: no item is behind it
-	if not whiskers.is_empty():
-		_grow_facial_hair(base, head, raise, whiskers, _wears_hair(req))
+	var hair := HairSettings.clean(req.hair)              # its own too: the values as built
+	var grown := LowpolyHair.claims_head(hair)
+	if not whiskers.is_empty() or grown:
+		_grow_hair(base, head, raise, whiskers, hair, req)
 	var shapes: Array = []
 	var layers: Array = _layers(req, base.warnings, shapes) if req.wardrobe != null else []
 	var surface := {}
-	var bare_count := base.points.size()                 # the body's corners, then the head's (after facial hair)
-	if not layers.is_empty() or not whiskers.is_empty():  # a beard on a bare, bald figure is dressed all the same
+	var bare_count := base.points.size()                 # the body's corners, then the head's (after hair and facial hair)
+	if not layers.is_empty() or not whiskers.is_empty() or grown:  # hair on a bare figure is dressed all the same
 		var dressed := _dress(base, layers)
 		f = dressed[0]
 		surface = dressed[1]
 		# each piece on the right cut into triangles as its mirror twin on the left is (MirrorCuts), before anything is
 		# laid on it, so that what is laid on it mirrors too; then again for the shapes, and for the face
 		MirrorCuts.figure(f)
-	if not shapes.is_empty():
+	var back := String(hair["hair_back"])
+	var own_hair := back != HairSettings.NONE or String(hair["hair_on_top"]) != HairSettings.NONE
+	if not shapes.is_empty() or own_hair:
 		var shaped := f.polygons.size()
-		_add_shapes(f, body, head, surface, shapes, bare_count)
+		_add_shapes(f, body, head, surface, shapes, bare_count, hair if own_hair else {}, req, layers)
 		MirrorCuts.figure(f, shaped)
 	return [f, whiskers]
 
@@ -230,21 +234,13 @@ static func _roles_read(type: String, params: Dictionary) -> Array:
 	return out
 
 
-## Whether hair is worn: a hair style with hair to it (the sideburns then run up into it).
-static func _wears_hair(req: CharacterRequest) -> bool:
-	for entry in req.features:
-		var e: Dictionary = entry
-		var it := req.wardrobe.item(String(e.get("item", "")))
-		if it != null and it.slot == "hair" and it.roles.has("hair"):
-			return true
-	return false
-
-
-## Facial hair: the head's polygons cut along each item's parts, in full precision, and the pieces it covers given
-## its claim. The head's corners are then made again from the pieces, welded where they meet (to a ten-thousandth,
-## as the garment rules weld corners).
-static func _grow_facial_hair(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float, whiskers: Array,
-		hair: bool) -> void:
+## Hair and facial hair: the head's polygons cut along each one's areas, in full precision, and the pieces it covers
+## given its claim: facial hair first, each length in turn, then the hair (LowpolyHair). The head's corners are then
+## made again from the pieces, welded where they meet (to a ten-thousandth, as the garment rules weld corners).
+## hair: the character's hair as built (HairSettings.clean); with hair on the sides of the head the sideburns run up
+## into it.
+static func _grow_hair(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float, whiskers: Array, hair: Dictionary,
+		req: CharacterRequest) -> void:
 	var first_poly := f.polygons.size() - head.polygons.size()
 	var first_point := f.points.size() - head.points.size()
 	var recs: Array = []
@@ -254,8 +250,12 @@ static func _grow_facial_hair(f: LowpolyFigure, head: LowpolyLibrary.Head, raise
 		for k in hp["corners"]:
 			pts.append_array(f.point64(first_point + int(k)))
 		recs.append({"pts": pts, "at_key": hp["at_key"], "poly": f.polygons[first_poly + i], "claims": []})
+	var on_sides := String(hair["cut_sides"]) != HairSettings.NONE
 	for w in whiskers:
-		recs = LowpolyFacialHair.on_head(recs, head, w["parts"], w["claim"], hair, raise)
+		recs = LowpolyFacialHair.on_head(recs, head, w["parts"], w["claim"], on_sides, raise)
+	var tones := CharacterRequest.hair_tones(req)
+	recs = LowpolyHair.on_head(recs, head, hair, tones[1],
+		GameColors.skin_like_tones(GameColors.stubble_color(req.skin_tone, tones[1]))[1], raise)
 	f.points.resize(first_point)
 	f.points64.resize(3 * first_point)
 	f.weights.resize(first_point)
@@ -453,8 +453,12 @@ static func _moved(p: Dictionary, v: PackedFloat64Array, normal: PackedFloat64Ar
 ## it stands clear of a ponytail or a bun; a lowered one lies on the back under them), then hanging cloth by layer
 ## and then draw order (GarmentItem.stack_order), each hanging over everything before it (laid standing, so the
 ## next one hangs over it).
+## hair: the character's hair as built, if it has shapes of its own ({} if not): a bob's drop, a ponytail or a bun, and
+## what stands on top are built before any other shape (spikes and a crest not under a hat that covers the crown, nor
+## under a raised hood); hair that hangs down the back last of all, clear of everything worn, a cape too (a raised
+## hood has it inside).
 static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: LowpolyLibrary.Head, surface: Dictionary,
-		shapes: Array, bare_count: int) -> void:
+		shapes: Array, bare_count: int, hair: Dictionary = {}, req: CharacterRequest = null, layers: Array = []) -> void:
 	var fit := LowpolyShapes.Fit.new()
 	fit.body = body
 	fit.figure = f
@@ -477,6 +481,43 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 			return int(a[1]) < int(b[1])
 		return int(a[2]) < int(b[2]))
 	var rest := LowpolyPose.rest()
+	var hood_up := false
+	for s in shapes:
+		hood_up = hood_up or raised_hood.call(s)
+	var put := func(made: Array, kind: String, item_id: String) -> void:
+		for q in made:
+			var pts: PackedFloat64Array = q["pts"]
+			var shares: Array = q["shares"]
+			var corners := PackedInt32Array()
+			for i in pts.size() / 3:
+				corners.push_back(f.add_point(Vec64.at(pts, i), (shares[i] as Dictionary).duplicate()))
+			f.polygons.append({"corners": corners, "color": q["color"], "region": "", "part": String(q.get("part", "chest")),
+				"piece": "shape:" + kind, "hidden": false, "by": item_id, "at": ""})
+	var hangs_long := false
+	var hair_color := Color.MAGENTA
+	if not hair.is_empty() and head != null and req != null:
+		hair_color = CharacterRequest.hair_tones(req)[1]
+		var back := String(hair["hair_back"])
+		var on_top := String(hair["hair_on_top"])
+		var hatted := hood_up
+		for layer in layers:
+			if int(layer["rank"]) > GarmentItem.FEATURE_RANK:
+				for key in (layer["cov"] as Dictionary).keys():
+					hatted = hatted or String(key).begins_with("crown.")
+		if back == "bob":
+			put.call(LowpolyHair.hanging(fit, back, hair_color), "hair", HairSettings.OWNER)
+		if HairSettings.OWN_SHAPES.has(back):
+			var tie := GameColors.garment_tones(GameColors.color(req.hair_tie))[1]
+			var own := LowpolyDrawn.build(fit, back, HairSettings.OWN_SHAPES[back], {"hair": hair_color, "tie": tie},
+				HairSettings.OWNER)
+			put.call(own[0], back, HairSettings.OWNER)
+			for note in own[1]:
+				f.warnings.append(String(note))
+		if on_top == "spikes" and not hatted:
+			put.call(LowpolyHair.spikes(head, hair, hair_color, body.head_raise), "hair", HairSettings.OWNER)
+		if on_top == "crest" and not hatted:
+			put.call(LowpolyHair.crest(head, hair_color, body.head_raise), "hair", HairSettings.OWNER)
+		hangs_long = (back == "shoulder" or back == "long") and not hood_up
 	for at in order.size():
 		var shape: Array = order[at]
 		var item_id := String(shape[3])
@@ -498,21 +539,17 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 		for note in made[1]:
 			f.warnings.append(String(note))
 		if not bool(shape[0]):
-			for q in made[0]:
-				var pts: PackedFloat64Array = q["pts"]
-				var shares: Array = q["shares"]
-				var corners := PackedInt32Array()
-				for i in pts.size() / 3:
-					corners.push_back(f.add_point(Vec64.at(pts, i), (shares[i] as Dictionary).duplicate()))
-				f.polygons.append({"corners": corners, "color": q["color"], "region": "", "part": String(q.get("part", "chest")),
-					"piece": "shape:" + kind, "hidden": false, "by": item_id, "at": ""})
+			put.call(made[0], kind, item_id)
 		elif made[0] != null:
 			var cloth: LowpolyCloth = made[0]
 			cloth.by = item_id
 			f.cloths.append(cloth)
-			if at < order.size() - 1:        # laid standing only for a cloth that hangs over it (they come last)
+			# laid standing only for what hangs over it: a cloth after it (they come last), or hair down the back
+			if at < order.size() - 1 or hangs_long:
 				var got := fit.points(cloth.over)
 				fit.laid.append_array(cloth.lay(rest, got[0], got[1]))
+	if hangs_long:
+		put.call(LowpolyHair.hanging(fit, String(hair["hair_back"]), hair_color), "hair", HairSettings.OWNER)
 
 
 # ---------------------------------------------------------------------------------------------- the face ---

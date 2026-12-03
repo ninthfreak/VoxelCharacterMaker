@@ -34,8 +34,8 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	var titles: Array[String] = []
 	for ws in ed.workspaces:
 		titles.append((ws as Workspace).title())
-	t.check_equal(titles, ["Hair", "Clothes", "Items", "Character", "Misc"] as Array[String],
-		"the tabs are Hair, Clothes, Items, Character, Misc")
+	t.check_equal(titles, ["Clothes", "Items", "Character", "Misc"] as Array[String],
+		"the tabs are Clothes, Items, Character, Misc")
 	t.check(not ed.get_tree().auto_accept_quit, "closing the window is routed through the editor, not accepted outright")
 	for ws2 in ed.workspaces:
 		var w: Workspace = ws2
@@ -49,7 +49,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 
 	_layout(t, ed)
 	_current_character(t, ed)
-	_hair_tab(t, ed)
+	_hair_page(t, ed)
 	_facial_hair(t, ed)
 	_glasses(t, ed)
 	_masks(t, ed)
@@ -112,105 +112,153 @@ static func _face_roles(w: Workspace) -> Dictionary:
 const FULL_BEARD := "facial hair: mustache, sideburns, goatee, cheeks, medium"
 
 
-static func _hair_tab(t: TestReport, ed: CharacterEditor) -> void:
-	t.group("editor: Hair -- hair styles are made here; nothing else of the face is")
+## Choose a menu's entry by its value, as a click on it does.
+static func _pick(menu: OptionButton, value: String) -> void:
+	for i in menu.item_count:
+		if String(menu.get_item_metadata(i)) == value:
+			menu.select(i)
+			menu.item_selected.emit(i)
+			return
+
+
+## Whether a menu's entry (by its value) is grayed out.
+static func _grayed(menu: OptionButton, value: String) -> bool:
+	for i in menu.item_count:
+		if String(menu.get_item_metadata(i)) == value:
+			return menu.is_item_disabled(i)
+	return true
+
+
+## The pieces of the hair on a tab's figure: {piece: how many polygons}.
+static func _hair_pieces(w: Workspace) -> Dictionary:
+	var out := {}
+	for p in w.view.lowpoly_rig.figure.polygons:
+		if String(p["by"]) == HairSettings.OWNER and not bool(p["hidden"]):
+			out[String(p["piece"])] = int(out.get(String(p["piece"]), 0)) + 1
+	return out
+
+
+static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: Character -- hair is the character's own values; nothing of the face is made on a tab")
 	_fresh(ed)
-	ed.show_tab("Hair")
-	var ht := ed.hair_tab
-	t.check(ed.hair_tab.title() == "Hair" and ht.find_children("*", "ShapesPanel", true, false).size() == 1
+	var titles: Array[String] = []
+	for w in ed.workspaces:
+		titles.append((w as Workspace).title())
+	ed.show_tab("Hair")                                  # a tab an older session was left on
+	t.check(titles == (["Clothes", "Items", "Character", "Misc"] as Array[String]) and ed._current() == ed.preview
 		and ed.find_children("*", "EyeSetPanel", true, false).is_empty() and ed.wardrobe.feature_ids("facial_hair").is_empty()
-		and not GarmentItem.FEATURE_SLOTS.has("facial_hair") and not SpecialItem.types().has("facial_hair"),
-		"the tab makes hair styles and nothing else: no eye sets, no facial hair items, no face accessories (owner: "
-		+ "the handful there is are fixed, and a beard is a character's own values)")
+		and not GarmentItem.FEATURE_SLOTS.has("hair") and not GarmentItem.FEATURE_SLOTS.has("facial_hair")
+		and not SpecialItem.types().has("facial_hair") and not SpecialItem.types().has("hair"),
+		"four tabs, none of them for hair: no hair items, no facial hair items, no eye sets to make (hair and a beard "
+		+ "are a character's own values); a session left on the old Hair tab opens on Character", ", ".join(titles))
+	var shapes := _panel(ed.clothes, ShapesPanel) as ShapesPanel
+	t.check(not shapes.kinds.has("ponytail") and not shapes.kinds.has("bun"),
+		"and the Clothes tab's Shapes page offers no ponytail and no bun: those are ways hair is worn behind")
 
-	# The figure is the current character, with the style being worked on in place of its own hair.
-	ed.select_character("farmer")                        # short crop, a full beard, the overalls
+	var pv := ed.preview
+	pv.show_section("Face & hair")
+	ed.select_character("farmer")                        # short back and sides, a full beard
 	var farmer := ed.wardrobe.character("farmer")
-	var steps_start: int = ed.history._entries.size()
-	t.check(ht.hair.item_id == "short_crop" and _owners(ht).has("short_crop") and _owners(ht).has(FULL_BEARD)
-		and _owners(ht).has("shirt"),
-		"the figure is the current character: the list is on its own hair style, and its beard and clothes are on",
-		", ".join(_owners(ht).keys()))
-	ht.hair.select("")
-	t.check(not _owners(ht).has("short_crop") and _owners(ht).has(FULL_BEARD),
-		"\"none\" in the list shows it bald (its beard is still its own)", ", ".join(_owners(ht).keys()))
-	ht.hair.select("ponytail")
-	t.check(_owners(ht).has("ponytail") and not _owners(ht).has("short_crop") and farmer.hair_id == "short_crop"
-		and ed.history._entries.size() == steps_start and not ed.wardrobe.dirty,
-		"another hair style chosen to work on is shown on the character in place of its own, and the character is "
-		+ "not changed: no undo step, nothing to save")
-	ed.select_character("traveler")                     # in the hooded cloak
-	t.check(not _owners(ht).has("cloak") and _owners(ht).has("tunic") and ht.status_extra().contains("left off")
-		and ht.status_extra().contains("Hooded cloak"),
-		"what covers the head (a hood) is left off the figure here, so that hair can be seen, and the status line says so",
-		ht.status_extra())
+	var style := pv._hair_style_pick
+	var menus_show := true
+	for key in HairSettings.KEYS:
+		menus_show = menus_show and Workspace.option_value(pv._hair_picks[key]) == String(farmer.get(key)) \
+			and not (pv._hair_picks[key] as OptionButton).disabled and (pv._hair_picks[key] as OptionButton).is_visible_in_tree()
+	t.check(Workspace.option_value(style) == "Short back and sides" and style.item_count == HairSettings.STYLES.size() + 1
+		and style.get_item_text(0) == "(Custom)" and menus_show and _hair_pieces(pv).has("head"),
+		"the Style menu names the farmer's stock style, and the seven menus under it say what that is: a length for "
+		+ "each area, and its parts", "%s" % Workspace.option_value(style))
+	t.check(pv._hair_tie_pick.disabled and pv._hair_tie_pick.is_visible_in_tree() and pv._hair_tie_pick.tooltip_text.contains("ponytail"),
+		"Tie color stands grayed out, saying why: only a ponytail has a tie", pv._hair_tie_pick.tooltip_text)
+
+	var steps: int = ed.history._entries.size()
+	var before: int = ed.history._at
+	_pick(style, "Bob with bangs")
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.hair_back == "bob" and farmer.hair_front == "straight" and farmer.cut_top == "long"
+		and ed.history._entries.size() == steps + 1 and ed.wardrobe.dirty
+		and ed._menu_edit.get_popup().get_item_text(0).contains("Set hair of Farmer to Bob with bangs")
+		and Workspace.option_value(pv._hair_picks["hair_back"]) == "bob" and _hair_pieces(pv).has("shape:hair"),
+		"a style chosen sets every value at once, as one undo step named for it; the figure has the bob",
+		ed._menu_edit.get_popup().get_item_text(0))
+	var sides := pv._hair_picks["cut_sides"] as OptionButton
+	var back := pv._hair_picks["cut_back"] as OptionButton
+	t.check(sides.disabled and back.disabled and sides.is_visible_in_tree() and sides.tooltip_text.contains("bob")
+		and Workspace.option_value(sides) == "long" and not (pv._hair_picks["cut_top"] as OptionButton).disabled
+		and not (pv._hair_picks["cut_nape"] as OptionButton).disabled,
+		"under a bob, Sides and Back stand grayed out, saying why (the bob covers them), and show what is built: long",
+		sides.tooltip_text)
+	_pick(style, "Bob with bangs")
+	t.check(ed.history._entries.size() == steps + 1, "choosing the style it already has is no undo step")
+
+	_pick(pv._hair_picks["cut_top"], "buzz")
+	farmer = ed.wardrobe.character("farmer")
+	var front := pv._hair_picks["hair_front"] as OptionButton
+	var on_top := pv._hair_picks["hair_on_top"] as OptionButton
+	t.check(farmer.cut_top == "buzz" and ed.history._entries.size() == steps + 2 and Workspace.option_value(style) == PreviewWorkspace.MIXED
+		and style.get_item_text(style.selected) == "(Custom)",
+		"one value changed after: the hair is the character's own, and the Style menu says (Custom)")
+	t.check(front.disabled and front.is_visible_in_tree() and front.tooltip_text.contains("Top") and farmer.hair_front == "straight"
+		and Workspace.option_value(front) == "none" and String(pv.make_request().hair["hair_front"]) == "none",
+		"with the top buzzed, Front stands grayed out, saying why (bangs are the top's hair, which must stand off the "
+		+ "head); the figure has no bangs, and the character keeps the ones it chose", front.tooltip_text)
+	t.check(not on_top.disabled and _grayed(on_top, "spikes") and not _grayed(on_top, "crest") and not _grayed(on_top, "none"),
+		"and in the On top menu Spikes is grayed out for the same reason, while Crest can be chosen")
+	_pick(pv._hair_picks["cut_top"], "long")
+	t.check(not front.disabled and Workspace.option_value(front) == "straight" and Workspace.option_value(style) == "Bob with bangs",
+		"the top grown out again: the bangs are back as they were chosen, and it is the stock style again")
+
+	_pick(pv._hair_picks["hair_back"], "ponytail")
+	farmer = ed.wardrobe.character("farmer")
+	t.check(not sides.disabled and not back.disabled and not pv._hair_tie_pick.disabled and _hair_pieces(pv).has("shape:ponytail")
+		and not _hair_pieces(pv).has("shape:hair") and Workspace.option_value(pv._hair_tie_pick) == HairSettings.DEFAULT_TIE,
+		"a ponytail behind: Sides and Back can be set again, the figure has the tail in place of the bob, and Tie "
+		+ "color can be chosen", ", ".join(_hair_pieces(pv).keys()))
+	pv._choose("hair_tie", "blue 3")
+	var tie := false
+	for p in pv.view.lowpoly_rig.figure.polygons:
+		tie = tie or (String(p["piece"]) == "shape:ponytail" and (p["color"] as Color).is_equal_approx(GameColors.color("blue 3")))
+	t.check(tie and ed.wardrobe.character("farmer").hair_tie == "blue 3" and Workspace.option_value(pv._hair_tie_pick) == "blue 3"
+		and ed._menu_edit.get_popup().get_item_text(0).contains("hair tie color"),
+		"a tie color chosen is on the figure and is an entry of the menu", ed._menu_edit.get_popup().get_item_text(0))
+	var undone := 0
+	while ed.history._at > before and undone < 12:
+		ed.undo()
+		undone += 1
+	farmer = ed.wardrobe.character("farmer")
+	t.check(undone == 5 and HairSettings.style_of(farmer.hair_chosen()) == "Short back and sides" and farmer.hair_tie == HairSettings.DEFAULT_TIE
+		and Workspace.option_value(style) == "Short back and sides" and not _hair_pieces(pv).has("shape:ponytail"),
+		"each of those was one undo step: five undone, and the farmer has his hair back", "%d undone" % undone)
+	ed.select_character("traveler")                     # a ponytail, under a hooded cloak
+	t.check(Workspace.option_value(style) == "Ponytail" and not pv._hair_tie_pick.disabled and _hair_pieces(pv).has("shape:ponytail"),
+		"another character picked: the menus are its own (the traveler's ponytail)")
+	pv.show_section("Who")
+	t.check(pv._summary.text.contains("Hair: black, ponytail"), "and the Who page's summary names its hair", pv._summary.text)
+
+	# A body tried on one tab that makes parts is the body on the others.
 	ed.select_character("farmer")
-	ed.body_id = "male_average"
-	ed.head_shape = "round"
-	ht.rebuild()
-	var roles := _face_roles(ht)
-	t.check(roles.has("white") and roles.has("iris") and roles.has("pupil") and roles.has("brow")
-		and ht.make_request().lids == EyeLids.DEFAULT, "its face is on, with its eyelids at rest", str(roles.keys()))
-	t.check(ht.view.lowpoly_rig.figure.warnings.is_empty(), "with nothing the figure cannot show",
-		", ".join(ht.view.lowpoly_rig.figure.warnings))
-	ht.head_shape = "heart"
-	ht.rebuild()
-	t.check(_owners(ht).has("short_crop") and _owners(ht).has(FULL_BEARD), "they stay on when the head changes")
-
-	# Its pages: the list above them, as the Clothes tab has it.
-	t.check(ht._list.get_parent() == ht.top and not ht._list._list.auto_height,
-		"the list of hair styles stays in sight above the pages")
-	ht.show_section("Regions")
-	t.check(ht.view.painting, "the figure is painted on from the Regions page: where the hair covers the head")
-	ht.show_section("Style")
-	t.check(not ht.view.painting, "and not from the Style page")
-	ht._list._on_new()
-	var fresh_style := ht.hair.item()
-	t.check(fresh_style != null and fresh_style.slot == "hair" and fresh_style.color_name_for("default", "hair") == GameColors.REF_HAIR
-		and ed.wardrobe.feature_ids("hair").has(fresh_style.id),
-		"New makes a hair style, in the character's hair color")
-	ed.undo()
-	ht.hair.select("short_crop")
-
-	# Choosing a body shows the whole figure.
-	t.check(ht.view.fit_mode == PreviewView.Fit.HEAD, "the tab starts on the head")
-	var short_at := 0
-	for k in ht._body_pick.item_count:
-		if String(ht._body_pick.get_item_metadata(k)) == "female_short":
-			short_at = k
-	ht._body_pick.select(short_at)
-	ht._body_pick.item_selected.emit(short_at)
-	var whole := ht.view.lowpoly_rig.figure_aabb("")
-	t.check(ht.body_id == "female_short" and ht.view.lowpoly_rig.figure.body_id == "female_short"
-		and ht.view.fit_mode == PreviewView.Fit.FIGURE and Workspace.option_value(ht._frame_pick) == "figure"
-		and ht.view.camera.target.is_equal_approx(whole.get_center()),
-		"choosing a body shows it: the view goes to the whole figure, framed on it (it stayed on the head before, "
-		+ "and the body could not be seen)")
-	t.check(ed.body_id == "female_short" and ed.clothes.body_id == "female_short" and ed.items.body_id == "female_short",
-		"and it is the body on every tab that makes parts")
 	ed.show_tab("Clothes")
-	t.check(ed.clothes.view.lowpoly_rig.figure.body_id == "female_short"
-		and Workspace.option_value(ed.clothes._body_pick) == "female_short",
-		"the Clothes tab, brought forward, shows that body and its Body menu says so")
-	ed.clothes._head_pick.select(2)
-	ed.clothes._head_pick.item_selected.emit(2)
-	var head := Workspace.option_value(ed.clothes._head_pick)
+	var cl := ed.clothes
+	var short_at := 0
+	for k in cl._body_pick.item_count:
+		if String(cl._body_pick.get_item_metadata(k)) == "female_short":
+			short_at = k
+	cl._body_pick.select(short_at)
+	cl._body_pick.item_selected.emit(short_at)
+	t.check(cl.body_id == "female_short" and cl.view.lowpoly_rig.figure.body_id == "female_short"
+		and ed.body_id == "female_short" and ed.items.body_id == "female_short",
+		"a body chosen on the Clothes tab is shown there, and is the body on every tab that makes parts")
+	cl._head_pick.select(2)
+	cl._head_pick.item_selected.emit(2)
+	var head := Workspace.option_value(cl._head_pick)
 	ed.show_tab("Items")
 	t.check(ed.items.head_shape == head and ed.items.body_id == "female_short",
 		"a head chosen on the Clothes tab is the head on the other tabs that make parts, with the same body")
 	ed.select_character("traveler")
 	ed.select_character("farmer")
-	ed.show_tab("Hair")
-	t.check(ht.body_id == "male_heavy" and ht.view.lowpoly_rig.figure.body_id == "male_heavy",
+	ed.show_tab("Clothes")
+	t.check(cl.body_id == "male_heavy" and cl.view.lowpoly_rig.figure.body_id == "male_heavy",
 		"a character picked brings its own body back to the tabs")
-	ht._frame("head")
-	var head_box := ht.view.lowpoly_rig.figure_aabb("head")
-	ed.body_id = "male_short"
-	ht.rebuild()
-	var short_head := ht.view.lowpoly_rig.figure_aabb("head")
-	t.check(short_head.get_center().y < head_box.get_center().y - 0.1
-		and ht.view.camera.target.is_equal_approx(short_head.get_center()),
-		"with the view on the head, a shorter body's head (lower down) is framed again, not left half out of view")
 
 
 # --------------------------------------------------- facial hair: the character's --
@@ -545,7 +593,7 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 	var steps_cl: int = ed.history._entries.size()
 	cl.show_mode = ClothesWorkspace.SHOW_ON
 	cl.rebuild()
-	t.check(_owners(cl).has("skirt") and _owners(cl).has("shirt") and _owners(cl).has("short_crop")
+	t.check(_owners(cl).has("skirt") and _owners(cl).has("shirt") and _owners(cl).has(HairSettings.OWNER)
 		and _owners(cl).has(FULL_BEARD) and cl.status_extra().contains("Skirt on Farmer")
 		and cl.status_extra().contains("does not wear it"),
 		"'on the character' shows the current character as dressed, hair and all, with the item being edited on it "
@@ -794,24 +842,20 @@ static func _palettes(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.wardrobe.item("boots").palettes.size() == 1 and ed.history._entries.size() == steps
 		and ed.status_hint().contains("at least one palette"), "an item's last palette cannot be removed", ed.status_hint())
 
-	# A role that follows the character (a style's hair) says so in words, and the chart offers it.
-	ed.show_tab("Hair")
-	var ht := ed.hair_tab
-	ht.show_section("Colors")
-	ht.hair.select("short_crop")
-	var hair_colors := _panel(ht.page("Colors"), ColorPanel) as ColorPanel
-	if t.check(hair_colors != null, "the Hair tab's Colors page has the style's palettes"):
-		var follows := hair_colors._table.cells["default/hair"] as Button
-		t.check(follows.text == String(GameColors.COLOR_REFERENCES[GameColors.REF_HAIR]) and follows.icon == null,
-			"a color that follows the hair says so in words", follows.text)
-		follows.pressed.emit()
-		t.check(ed.color_chart._refs.visible, "its chart offers the colors that follow the character, above the 64")
-		ed.color_chart.choose("brown 2")
-		t.check(ed.wardrobe.item("short_crop").color_name_for("default", "hair") == "brown 2", "and can be given a color of its own")
-		(hair_colors._table.cells["default/hair"] as Button).pressed.emit()
-		ed.color_chart.choose(GameColors.REF_HAIR)
-		t.check(ed.wardrobe.item("short_crop").color_name_for("default", "hair") == GameColors.REF_HAIR,
-			"or told to follow the hair again, from the chart")
+	# A color that follows the character (the long beard's hair) is said in words, and a chart opened for one
+	# offers it. (No page opens it so now: hair and beards are the character's own values, not items with palettes.)
+	var follows := Button.new()
+	ed.add_child(follows)
+	EditorPanel.show_color(follows, GameColors.REF_HAIR)
+	t.check(follows.text == String(GameColors.COLOR_REFERENCES[GameColors.REF_HAIR]) and follows.icon == null
+		and ed.wardrobe.item("long_beard").color_name_for("default", "hair") == GameColors.REF_HAIR,
+		"a color that follows the hair says so in words (the long beard's)", follows.text)
+	var chosen: Array[String] = []
+	ed.pick_color(follows, GameColors.REF_HAIR, func(name: String) -> void: chosen.append(name), [GameColors.REF_HAIR])
+	t.check(ed.color_chart._refs.visible, "a chart opened for it offers the colors that follow the character, above the 64")
+	ed.color_chart.choose("brown 2")
+	t.check(chosen == (["brown 2"] as Array[String]), "and a color of its own can be chosen there", str(chosen))
+	follows.queue_free()
 
 
 ## The first panel of this type under a node.
@@ -904,7 +948,7 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 
 	t.group("editor: hair color and eye color are chosen for the character")
 	_fresh(ed)
-	ed.select_character("farmer")                        # brown hair, the short crop, a full beard
+	ed.select_character("farmer")                        # brown hair, short back and sides, a full beard
 	ed.show_tab("Character")
 	pv.show_section("Face & hair")
 	pv.refresh()
@@ -926,16 +970,14 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	var beard := 0
 	var off := 0
 	for poly in pv.view.lowpoly_rig.figure.polygons:
-		if String(poly["by"]) in ["short_crop", FULL_BEARD] and not bool(poly["hidden"]):
-			crop += 1 if String(poly["by"]) == "short_crop" else 0
+		if String(poly["by"]) in [HairSettings.OWNER, FULL_BEARD] and not bool(poly["hidden"]):
+			crop += 1 if String(poly["by"]) == HairSettings.OWNER else 0
 			beard += 1 if String(poly["by"]) == FULL_BEARD else 0
 			off += 0 if (poly["color"] as Color).is_equal_approx(red) else 1
 	t.check(ed.wardrobe.character("farmer").hair_color == "red" and ed.history._entries.size() == steps + 1
 		and crop > 0 and beard > 0 and off == 0,
 		"red chosen: the farmer's hair and beard are red on the figure, as one undo step",
 		"%d hair, %d beard, %d not red" % [crop, beard, off])
-	t.check(not (pv._hair_palette_pick.get_parent() as Control).visible,
-		"and there is no Palette menu under Hair style: the short crop has nothing else to choose a color for")
 	hair = pv._hair_color_pick
 	hair.select(hair.item_count - 1)
 	hair.item_selected.emit(hair.item_count - 1)
@@ -946,17 +988,14 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.wardrobe.character("farmer").hair_color == "purple 4" and hair.item_count == natural + 2
 		and hair.get_item_text(hair.selected) == "purple 4" and hair.get_item_icon(hair.selected) != null,
 		"purple 4 chosen there: hair of that color, and the menu has it as an entry of its own")
-	ed.show_tab("Hair")
-	ed.hair_tab.show_section("Colors")
-	ed.hair_tab.hair.select("short_crop")
-	ed.hair_tab.rebuild()
+	ed.show_tab("Clothes")
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ON
+	ed.clothes.rebuild()
 	var purple := false
-	for poly in ed.hair_tab.view.lowpoly_rig.figure.polygons:
-		purple = purple or (String(poly["by"]) == "short_crop" and (poly["color"] as Color).is_equal_approx(GameColors.color("purple 4")))
-	var hair_cell := (_panel(ed.hair_tab.page("Colors"), ColorPanel) as ColorPanel)._table.cells["default/hair"] as Button
-	t.check(purple and hair_cell.text == String(GameColors.COLOR_REFERENCES[GameColors.REF_HAIR]),
-		"on the Hair tab the style is tried on in the character's hair color, and its own table says it follows it",
-		hair_cell.text)
+	for poly in ed.clothes.view.lowpoly_rig.figure.polygons:
+		purple = purple or (String(poly["by"]) == HairSettings.OWNER and (poly["color"] as Color).is_equal_approx(GameColors.color("purple 4")))
+	t.check(purple, "on the Clothes tab, shown on the character, the character stands in its hair color")
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
 
 	ed.show_tab("Character")
 	pv.show_section("Face & hair")
@@ -986,7 +1025,7 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	ed.color_chart.choose("flame 4")
 	t.check(ed.wardrobe.character("farmer").eye_color == "flame 4"
 		and pv._eye_color_pick.get_item_text(pv._eye_color_pick.selected) == "flame 4", "Another color..., flame 4: eyes of that color")
-	t.check(pv._summary.text.contains("Hair: purple 4, Short crop") and pv._summary.text.contains("Eyes: flame 4, Standard")
+	t.check(pv._summary.text.contains("Hair: purple 4, short back and sides") and pv._summary.text.contains("Eyes: flame 4, Standard")
 		and pv._summary.text.contains("Boots,") and pv._summary.text.contains("Trousers (denim)"),
 		"the Who page's summary names the hair color and the eye color, and a thing's palette only where it has more than one",
 		pv._summary.text.replace("\n", " / "))
@@ -1076,16 +1115,17 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 		"the tab shows the current character, whole, on its own body, and names it")
 
 	var steps: int = ed.history._entries.size()
-	pv._choose("hair_id", "ponytail")
-	t.check(farmer.hair_id == "ponytail" and ed.history._entries.size() == steps + 1 and ed.wardrobe.dirty
-		and ed._menu_edit.get_popup().get_item_text(0).contains("Set hair of Farmer") and _owners(pv).has("ponytail"),
+	pv._choose("hair_back", "ponytail")
+	t.check(farmer.hair_back == "ponytail" and ed.history._entries.size() == steps + 1 and ed.wardrobe.dirty
+		and ed._menu_edit.get_popup().get_item_text(0).contains("Set hair behind of Farmer") and _hair_pieces(pv).has("shape:ponytail"),
 		"a choice here is the character's at once: one undo step, named for what it is",
 		ed._menu_edit.get_popup().get_item_text(0))
-	pv._choose("hair_id", "ponytail")
+	pv._choose("hair_back", "ponytail")
 	t.check(ed.history._entries.size() == steps + 1, "choosing what it already has is no undo step")
 	ed.undo()
 	farmer = ed.wardrobe.character("farmer")
-	t.check(farmer.hair_id == "short_crop" and _owners(pv).has("short_crop"), "undo gives it its hair back")
+	t.check(farmer.hair_back == "none" and not _hair_pieces(pv).has("shape:ponytail") and _hair_pieces(pv).has("head"),
+		"undo gives it its hair back")
 
 	var heavy := ed.library.body_ids().find("female_heavy")
 	pv._body_pick.select(heavy)
@@ -1184,14 +1224,14 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.character_id == "", "with the last one gone there is no current character")
 	ed.select_character("")
 	t.check(ed.current_character() == null and ed._who_pick.disabled and ed._who_pick.get_item_text(0) == "(none yet)"
-		and pv._summary.text.contains("Press New") and pv._hair_pick.disabled and pv.view.lowpoly_rig.figure != null,
+		and pv._summary.text.contains("Press New") and pv._hair_style_pick.disabled and pv.view.lowpoly_rig.figure != null,
 		"with no character left the selector says so, the Character tab offers New, and a plain figure is shown")
 	ed.show_tab("Clothes")
 	t.check(ed.clothes.view.lowpoly_rig.figure != null and ed.clothes.view.lowpoly_rig.figure.visible_polygons() > 0,
 		"and the tabs that make parts still have a figure to show them on")
 	ed.show_tab("Character")
 	panel._on_new()
-	t.check(ed.current_character() != null and not ed._who_pick.disabled and not pv._hair_pick.disabled,
+	t.check(ed.current_character() != null and not ed._who_pick.disabled and not pv._hair_style_pick.disabled,
 		"New makes the first one")
 
 
@@ -1713,7 +1753,7 @@ static func _preview(t: TestReport, ed: CharacterEditor) -> void:
 	var pv := ed.preview
 	pv._choose("body_id", "male_short")
 	pv._choose("head_shape", "strong")
-	pv._choose("hair_id", "ponytail")
+	pv._choose_hair_style("Ponytail")
 	for area in ["sideburns", "goatee", "cheeks"]:       # a beard with no mustache
 		pv._choose(area, "medium")
 	pv._choose("accessory_id", "long_beard")
@@ -1737,7 +1777,7 @@ static func _preview(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(lp.figure != null and lp.figure.body_id == "male_short" and lp.figure.head_shape == "strong",
 		"the chosen body and head")
 	var on := _owners(pv)
-	for id in ["ponytail", "facial hair: sideburns, goatee, cheeks, medium", "cloak", "tunic", "trousers", "boots"]:
+	for id in [HairSettings.OWNER, "facial hair: sideburns, goatee, cheeks, medium", "cloak", "tunic", "trousers", "boots"]:
 		t.check(on.has(id), "%s is on the character" % id)
 	t.check(not lp.laid_cloth.is_empty(), "the cloak's cape hangs")
 	var skin_ok := true
@@ -1918,11 +1958,9 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 			names.append(w._tabs.get_tab_title(i))
 		return ", ".join(names)
 	t.check(pages.call(ed.clothes) == "Item, Regions, Shapes, Colors"
-		and pages.call(ed.hair_tab) == "Style, Regions, Colors"
 		and pages.call(ed.preview) == "Who, Face & hair, Clothes, Held"
 		and pages.call(ed.items) == "Item, Drawing, Grip, Hang, Colors",
-		"the pages of each tab", "%s / %s / %s / %s" % [pages.call(ed.clothes), pages.call(ed.hair_tab),
-			pages.call(ed.preview), pages.call(ed.items)])
+		"the pages of each tab", "%s / %s / %s" % [pages.call(ed.clothes), pages.call(ed.preview), pages.call(ed.items)])
 	t.check(ed.clothes._list.get_parent() == ed.clothes.top and not ed.clothes._list._list.auto_height,
 		"the Clothes tab's list of items stays in sight above its pages")
 
@@ -2185,8 +2223,8 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 		and ed.history._entries.size() == steps and not ed.wardrobe.dirty,
 		"on the Clothes tab a body chosen in the bar tries the part on it: the character keeps its own body, and "
 		+ "there is nothing to undo or to save")
-	ed.show_tab("Hair")
-	t.check(ed.hair_tab.view.lowpoly_rig.figure.body_id == "female_slim", "the body being tried on carries to the other tabs that make parts")
+	ed.show_tab("Misc")
+	t.check(ed.misc.view.lowpoly_rig.figure.body_id == "female_slim", "the body being tried on carries to the other tabs that make parts")
 	t.check(ed.clothes.lowpoly_status_text(ed.clothes.view.lowpoly_rig.figure).contains("tried on: not Farmer's own"),
 		"and the status line says it is tried on, not the character's own")
 	ed.show_tab("Character")
@@ -2199,8 +2237,8 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 		"back on the Clothes tab the body being tried on is still on (a visit to the Character tab put the "
 		+ "character's own back, and the choice was lost)")
 	ed.show_tab("Items")
-	ed.show_tab("Hair")
-	t.check(ed.hair_tab.view.lowpoly_rig.figure.body_id == "female_slim", "and on every other tab that makes parts")
+	ed.show_tab("Misc")
+	t.check(ed.misc.view.lowpoly_rig.figure.body_id == "female_slim", "and on every other tab that makes parts")
 	ed.show_tab("Character")
 	var short := ed.library.body_ids().find("male_short")
 	ed.preview._body_pick.select(short)

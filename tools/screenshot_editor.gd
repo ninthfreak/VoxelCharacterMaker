@@ -11,8 +11,8 @@ extends SceneTree
 ##       --script res://tools/screenshot_editor.gd -- --out docs/renders --tab Preview
 ##
 ##   --open PATH       open this wardrobe file first
-##   --tab NAME        the tab to bring forward (Hair, Clothes, Items, Character)
-##   --section NAME    a page within it (Eyes, Hair, Facial hair; Item, Regions, Shapes, Colors...)
+##   --tab NAME        the tab to bring forward (Clothes, Items, Character, Misc)
+##   --section NAME    a page within it (Item, Regions, Shapes, Colors; Who, Face & hair, Clothes, Held...)
 ##   --name NAME       the file name, without .png
 ##   --select ID       select a wardrobe item (in its own section)
 ##   --part N          on the Items tab, choose part N (from 0)
@@ -20,7 +20,8 @@ extends SceneTree
 ##   --scroll PIXELS   scroll the page showing down
 ##   --preview K=V     set one of the Preview tab's choices before the shot (repeatable), e.g.
 ##                     shading=smooth, body_id=female_short, head_shape=strong, pose=sitting, skin_tone=tan,
-##                     outfit=overalls (wears that outfit), hair_id=short_crop, hair_color=auburn, eye_color=blue
+##                     outfit=overalls (wears that outfit), style="Bob with bangs" (a stock hair style),
+##                     hair_back=long (one of the hair's values), hair_color=auburn, eye_color=blue
 ##   --set K=V         set a choice on the tab shown, before the shot (repeatable), e.g.
 ##                     body_id=female_heavy, show_mode=worn
 ##   --view NAME       the camera's view on the tab shown: front, three_quarter, left, right, back or top
@@ -105,9 +106,7 @@ func _process(_delta: float) -> bool:
 			if it != null:
 				var slot := String(it.get("slot"))
 				var target: Object = null
-				if slot == "hair":
-					target = ws.get("hair")
-				elif slot == "held":
+				if slot == "held":
 					target = ws.get("held")
 				else:
 					target = ws.get("clothes")
@@ -127,6 +126,10 @@ func _process(_delta: float) -> bool:
 			for key in _preview.keys():
 				if String(key) == "outfit":
 					preview.set("worn", (_editor.get("wardrobe") as Object).call("outfit", _preview[key]))
+				elif String(key) == "style":
+					preview.call("_choose_hair_style", String(_preview[key]))
+				elif HairSettings.KEYS.has(String(key)):
+					preview.call("_choose", String(key), String(_preview[key]))    # the hair's values are the character's
 				else:
 					preview.set(String(key), _preview[key])
 			if _preview.has("pose"):

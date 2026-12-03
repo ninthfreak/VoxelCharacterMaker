@@ -84,8 +84,9 @@ func _run() -> void:
 	_time("tunic and a raised hood", func() -> void: LowpolyAssembler.assemble(library, hooded))
 	var shapes := CharacterRequest.make("male_average", "round", w)
 	shapes.worn = [{"item": "tunic", "palette": "default"}]
-	shapes.features = [{"item": "ponytail", "palette": "default"}, {"item": "full_beard", "palette": "default"},
-		{"item": "long_beard", "palette": "default"}]
+	shapes.hair = HairSettings.style_values("Ponytail")
+	shapes.facial = {"mustache": "medium", "sideburns": "medium", "goatee": "medium", "cheeks": "medium"}
+	shapes.features = [{"item": "long_beard", "palette": "default"}]
 	_time("ponytail, full beard and long beard", func() -> void: LowpolyAssembler.assemble(library, shapes))
 
 	print("\nshowing a figure (LowpolyRig), no editor:")
@@ -174,10 +175,7 @@ func _run() -> void:
 		which[0] = 1 - which[0]
 		pv._choose("lids", ["neutral", "angry"][which[0]]))
 
-	ed.show_tab("Hair")
-	var fh := ed.hair_tab
-	_time("Hair: refresh() alone", func() -> void: fh.refresh())
 	_time("tab switch to Character after a change (it catches up)", func() -> void: ed.show_tab("Character"),
 		func() -> void:
-			ed.show_tab("Hair")
+			ed.show_tab("Clothes")
 			ed.preview.mark_stale())

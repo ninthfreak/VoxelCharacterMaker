@@ -257,11 +257,22 @@ static func _read_head(data: Dictionary, shape: String) -> Head:
 			words.append(String(at[k]) if k == 0 else str(int(at[k])))
 		h.polygons.append({"corners": corners, "region": String(poly.get("region", "")), "at": at,
 			"at_key": "|".join(words)})
+	# A ring's corner is one of the head's corners. The file gives the rings in full and the corners to four decimals:
+	# each corner on a ring is read as the ring has it, so that the head here is the head lowpoly/ cuts hair and
+	# facial hair into (its own, in full). Cut along the rings from corners a hair's breadth off them, two polygons
+	# that share an edge would each put a corner of its own on it, and not the same on the figure's two sides.
 	for ring in data.get("ring_points", []):
 		var flat := PackedFloat64Array()
 		for v in ring:
 			var a: Array = v
-			flat.append_array(PackedFloat64Array([float(a[0]), float(a[1]), float(a[2])]))
+			var at := PackedFloat64Array([float(a[0]), float(a[1]), float(a[2])])
+			for k in h.points64.size() / 3:
+				if absf(h.points64[3 * k] - at[0]) < 1e-3 and absf(h.points64[3 * k + 1] - at[1]) < 1e-3 \
+						and absf(h.points64[3 * k + 2] - at[2]) < 1e-3:
+					for c in 3:
+						h.points64[3 * k + c] = at[c]
+					h.points[k] = Vector3(at[0], at[1], at[2])
+			flat.append_array(at)
 		h.ring_points.append(flat)
 	for ring in data.get("rings", []):
 		h.ring_z.append(float((ring as Dictionary)["z"]))

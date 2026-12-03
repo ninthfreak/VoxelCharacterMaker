@@ -163,8 +163,8 @@ const SKIN_TONE_MIDS := {
 
 ## Hair is a choice of color on the character, as skin is (owner, 2026-12: "treat hair like skin, providing an array
 ## covering most of the natural colors that exist in the real world, with an override to go to any color in the
-## palette"). The hair worn, the brows (one shade darker), a beard and stubble all come from it; a hair style has no
-## hair color of its own. A name here is what a file stores, so a value can be tuned without converting anything.
+## palette"). The hair, the brows (one shade darker), a beard and stubble all come from it; a way of wearing the
+## hair has no color of its own. A name here is what a file stores, so a value can be tuned without converting anything.
 const DEFAULT_HAIR := "brown"
 const HAIR_COLOR_NAMES: Array[String] = ["black", "dark brown", "brown", "light brown", "dark blond", "blond",
 	"platinum", "strawberry blond", "red", "auburn", "gray", "white"]

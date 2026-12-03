@@ -45,7 +45,7 @@ func refresh() -> void:
 	var is_clothes := selection.slot == GarmentItem.CLOTHES
 	if not is_clothes and not is_held:
 		_ids.append(NONE_ID)
-		_list.add_item({"hair": "(none - bald)"}.get(selection.slot, "(none)"))
+		_list.add_item("(none)")
 	var ids: Array = w.item_ids_by_draw_order(selection.slot)
 	ids.sort_custom(func(a: String, b: String) -> bool:
 		var x := w.item(a)

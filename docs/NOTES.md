@@ -419,7 +419,7 @@ chin anchor so it can be tweaked.
 
 - Built as one generator that reads each head's surface, so **facial hair no
   longer needs finer head zones**. The zone question (problem 1 in 4b) now
-  only matters for hair fringes.
+  only matters for bangs.
 - Colors follow the character via color references `@stubble` and `@hair`,
   resolved at assembly; any item role can use them (the color panel lists
   them first).
@@ -935,8 +935,8 @@ shapes, the separate mustache slot, the fade) are gone.
   doubled corner, which left a gap in the head. Pieces are now tidied
   before they are joined, and only pairs sharing exactly one edge join.
 - **Every polygon now says which worn item made it** (`by` in the dressed
-  polygons). The checks needed it: by color alone the hair's own fringe
-  edge was taken for beard.
+  polygons). The checks needed it: by color alone the edge of the hair's own
+  bangs was taken for beard.
 - **The sideburn comes down to about the bottom of the ear**, and the
   cheeks' top line meets its foot, so that the two join cleanly whichever
   is on alone.
@@ -2895,6 +2895,81 @@ from the corner, so facial hair leaves it alone (checked).
 the back of the mid head, nape bare) at thickness 1 to 3, with and without a full beard, and finds no hair in front of
 the ear or under it, and the hair's lower front corner 1 mm inside the ear's front and bottom out to its full thickness;
 the same in the Godot suite, read off the game's figure; the expected file regenerated.
+
+## 4zzn. Hair as parts: a cut, a front, a back, a top
+
+**What the owner said** (2026-12): "I'm starting to wonder if hair should be treated completely differently. Perhaps a
+handful of stock styles, possibl[y] some with options for length. Or perhaps just shifting the hair maker to less hair
+areas, better reflecting what common hairstyles exist." Shown a proposal as pictures (a cut of four scalp areas with a
+length each, a front, a back, a top, and ten stock styles as combinations), and how they are constructed: "I think
+that covers it well enough. Go ahead and build it."
+
+**Why.** A hair style was an item made on a Hair tab by painting the head's regions with a color role and a thickness.
+The head has a dozen regions; none follows a hairline, a temple or the nape. Every style came out a cap, and what
+tells common styles apart (how short the sides are, whether there are bangs, what hangs behind) could not be said.
+Other games of this kind offer a list of styles; a few offer parts. Both are here: the parts are the values, and a
+style is a named set of them.
+
+**Built as the character's own values, not an item** (CLAUDE.md: a few values on the character beat a maker):
+`cut_top`, `cut_sides`, `cut_back`, `cut_nape` (none, stubble, buzz, short, medium, long), `hair_front` (none,
+straight, swept, parted, spiky), `hair_back` (none, bob, shoulder, long, ponytail, bun), `hair_on_top` (none, spikes,
+crest) and `hair_tie` (a ponytail's tie: one of the game's colors). `HairSettings` holds the choices, the thirteen
+stock styles, what overrides what, and why a choice does not apply; `CharacterDef` the values; `CharacterRequest.hair`
+what is built. Wardrobe file version 14. An older file's hair items are left out as it is read, and a character that
+wore one has a stock style: Ponytail or Bun if the item had that shape, otherwise Short back and sides. The starter
+characters: the elder Balding, the farmer Short back and sides, the traveler a Ponytail, the villager a Bob with bangs.
+
+**How it is built** (`lowpoly/hair.py` first, then `core/lowpoly/lowpoly_hair.gd`, the same operations):
+- An area is given flat: across in columns round the head from the front center to the back center, up in the head's
+  own heights. So one set of numbers fits all five heads.
+- The cut, the bangs and a bob are **claims on the head's own polygons**, as facial hair is: the polygons an area
+  covers are cut along its edge, and the ordinary garment rules color them (stubble, buzz) or lift them and give them
+  edges (short, medium, long; a bob by 3.125 steps, so that it covers the ears). Areas of one length are claimed
+  together, the shortest first. Hair draws at 70, over facial hair (65) and under any clothing.
+- **Hair that hangs covers the sides and the back**: they are built long under it, whatever the cut says. **Bangs and
+  spikes need hair on top that stands off the head.** What does not apply is not built, and is kept as chosen.
+- A bob's drop, a ponytail, a bun, spikes and a crest are shapes on the dressed head, built before the other shapes
+  (a raised hood stands clear of a ponytail). Shoulder-length and long hair are built last, over everything worn: a
+  slab from behind the ears round the back, 0.35 clear of what it hangs over, following the head above the neck and
+  the chest below.
+- Spikes and a crest are left off under a hat that covers the crown and under a raised hood; hair that hangs under a
+  raised hood. A cap shows over the cut; a lowered hood and a cloak lie under long hair.
+- The polygons say `by: "hair"`; the pieces are the head's own, `shape:hair`, `shape:ponytail` and `shape:bun`. A
+  ponytail and a bun are still `SpecialItem` types (an older file's items have them); no page offers them.
+
+**Editor.** The Hair tab is gone: four tabs (Clothes, Items, Character, Misc), and a session left on Hair opens on
+Character. The Character tab's Face & hair page has, under Hair color: Style (the stock styles; "(Custom)" when the
+hair is none of them), Top, Sides, Back, Nape, Front, Behind, On top, Tie color. A style sets every value as one undo
+step named for it. A menu that does not apply is grayed out where it stands and says why, showing what is built
+(Sides and Back read Long under a bob); so is an entry (Spikes with the top buzzed). "This item only" on the Clothes
+tab shows the item on the bare body, without hair. What nothing opens any more: the palette table and the chart of
+colors for a role that follows the character's hair (the long beard's still does; no page edits it).
+
+**Two things found while building, and fixed.**
+- *The head's corners and its rings disagreed in the fifth decimal.* A head file gives its corners to four decimals
+  and its rings in full, and hair is cut along the rings. From corners a hair's breadth off a ring, two polygons that
+  share an edge each put a corner of their own on it, differently on the two sides: slivers up to 0.003 units, and a
+  cut that was not the same left and right (the symmetry tests failed on every starter character). Facial hair had the
+  same fault, unseen. Both builds now read each corner that lies on a ring as the ring has it (`LowpolyLibrary`,
+  `expected.py`), and the expected file was regenerated.
+- *Spikes were not the same on both sides*: the top ring of seven stood half a column off the middle. They stand in
+  whole columns now (a small change from the mock-ups).
+
+**Checked**: the Godot suite (1079; new `tests/test_hair.gd`: the values and their rules, the file and an older
+file, every style on every head with no warnings and nothing on an ear, each area's span, both sides the same polygon
+for polygon, each back's pieces, hats and hoods); `lowpoly/check.py` (249), with the same for the Python build;
+the expected file, which holds the game to Python polygon for polygon on every hair that hangs or is tied under each
+outfit and a length of its own on every area. The editor as a person meets it, at its own size, with real mouse and
+key events: the tabs, the character selector, every stock style chosen from the menu, a bob (Sides grayed out, and a
+click on it opens nothing), the top buzzed (Front grayed out, Spikes grayed out in its menu and a click on it chooses
+nothing), a ponytail and its tie color from the chart, and six Ctrl+Z back to the start. Looked at: every style from
+five sides, on all five heads, on dressed figures of several builds, in poses, at game size, with glasses, both masks
+and beards (`lowpoly/renders/hair.png`; the game's own renders were scratch).
+
+**Weak spots seen and left**: a crest is thin from straight in front; short sideburns against stubble sides read as a
+dark block by the ear; a bob's drop shows a faint line at the bottom of the ears; an item carried on the back lies
+under hair that hangs (long hair hides most of a sword, and its guard shows through in places; a ponytail's tail
+crosses it); glasses' arms run over a bob; hair that hangs does not swing.
 
 ## 5. Still open, for the owner
 

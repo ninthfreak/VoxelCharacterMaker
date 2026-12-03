@@ -76,15 +76,18 @@ static func _wardrobe_v2(t: TestReport) -> void:
 	var w := Wardrobe.create_default()
 	var json := w.to_json()
 	t.check_equal(int(json["version"]), Wardrobe.VERSION, "written as the current version")
-	t.check((json["features"] as Dictionary).has("hair"), "hair has its own section")
-	t.check(((json["features"] as Dictionary)["hair"] as Dictionary).has("short_crop"), "with the hair styles in it")
-	t.check(not (json["items"] as Dictionary).has("short_crop"), "and not among the clothes")
+	t.check((json["features"] as Dictionary).has("face_accessory"), "face accessories have their own section")
+	t.check(((json["features"] as Dictionary)["face_accessory"] as Dictionary).has("long_beard"), "with the long beard in it")
+	t.check(not (json["items"] as Dictionary).has("long_beard"), "and not among the clothes")
+	t.check(not (json["features"] as Dictionary).has("hair") and not (json["features"] as Dictionary).has("facial_hair"),
+		"hair and facial hair have none: they are a character's own values, not items")
 	t.check((json["eye_sets"] as Dictionary).has("standard"), "eye sets have their own")
 	var once := w.to_text()
 	t.check(Wardrobe.from_json(JSON.parse_string(once)).to_text() == once,
 		"a wardrobe with features and eye sets round-trips")
-	t.check(w.clothing_ids().has("tunic") and not w.clothing_ids().has("short_crop"), "clothing lists hold only clothing")
-	t.check(w.feature_ids("hair").has("short_crop"), "and hair lists only hair")
+	t.check(w.clothing_ids().has("tunic") and not w.clothing_ids().has("long_beard"), "clothing lists hold only clothing")
+	t.check(w.feature_ids("face_accessory").has("long_beard") and not w.feature_ids("face_accessory").has("tunic"),
+		"and face accessories only those")
 
 	t.group("model: version 1 files still load")
 	var v1 := {
@@ -103,13 +106,12 @@ static func _wardrobe_v2(t: TestReport) -> void:
 	}
 	var migrated := Wardrobe.from_json(v1)
 	if t.check(migrated != null, "a version 1 file loads"):
-		t.check_equal(migrated.item("old_hair").slot, "hair", "its hair item moves to the hair slot")
+		t.check(migrated.item("old_hair") == null, "its hair item is left out: hair is a character's own values now")
 		t.check_equal(migrated.item("old_skirt").special_types(), ["skirt"] as Array[String],
 			"its special item becomes an item with one special shape")
 		t.check_equal(typeof(migrated.item("old_skirt").special_params(0)["flare"]), TYPE_INT,
 			"with its settings normalized")
-		t.check(migrated.item("old_hair").palettes == {"default": {"hair": "blue 1"}}
-			and migrated.item("old_skirt").color_name_for("default", "cloth") == "blue 1",
+		t.check(migrated.item("old_skirt").color_name_for("default", "cloth") == "blue 1",
 			"and its colors are the game's: the old starter ink is blue 1")
 	_old_colors(t)
 
@@ -158,11 +160,11 @@ static func _special_settings(t: TestReport) -> void:
 		and JSON.stringify(again.item("cloak").to_json()) == JSON.stringify(cloak.to_json()),
 		"the cloak's hood keeps its settings in the file")
 	t.check(w.item("long_beard") != null and w.item("long_beard").special_types() == (["long_beard"] as Array[String])
-		and w.item("ponytail") != null and w.item("ponytail").special_types() == (["ponytail"] as Array[String]),
-		"the starter long beard and ponytail are the shapes of their own")
+		and w.item("ponytail") == null,
+		"the starter long beard is the shape of its own (a ponytail is no item: it is one of the ways hair is worn behind)")
 
 	t.group("model: old drawn shapes")
-	var old := {"name": "Old", "category": "hair", "draw_order": 70, "roles": ["hair"],
+	var old := {"name": "Old", "category": "accessory", "draw_order": 70, "roles": ["hair"],
 		"palettes": {"default": {"hair": "warm gray 1"}}, "coverage": {}, "specials": [
 			{"type": "shape", "params": {"anchor": "nape", "wrap": false, "mirror": true, "cells": [[0, 1, 0, "hair"]]}},
 			{"type": "shape", "params": {"anchor": "chin", "wrap": false, "mirror": true, "cells": [[0, 0, 0, "hair"]]}},
@@ -225,7 +227,10 @@ static func _old_colors(t: TestReport) -> void:
 	t.check(String(coat.palettes["red"]["cloth"]) == "brown 2" and String(coat.palettes["red"]["trim"]) == "gone",
 		"a name the file's list did not have is left as it was (it showed magenta, and still does)")
 	t.check(coat.layer == "armor", "the layer it spelled armour is armor")
-	t.check(w.item("mop").color_name_for("default", "hair") == "cool gray 3", "hair_grey, as it was spelled, is cool gray 3")
+	t.check(w.item("mop") == null and HairSettings.style_of(w.character("sam").hair_chosen()) == HairSettings.START_STYLE
+		and not w.to_json()["features"].has("hair") and not w.to_json()["characters"]["sam"].has("hair_id"),
+		"its hair item is left out (hair is a character's own values now), and the character that wore it has the "
+		+ "starting style in its place")
 	t.check(w.item("beard") == null and w.character("sam") != null and w.character("sam").facial().is_empty()
 		and not w.to_json()["features"].has("facial_hair") and not w.to_json()["characters"]["sam"].has("facial_id"),
 		"its facial hair item is left out (facial hair is a character's own values now), and the character that "
@@ -236,9 +241,10 @@ static func _old_colors(t: TestReport) -> void:
 		str(w.eye_set("standard").palettes))
 	t.check_equal(w.outfit("work"), [{"item": "coat", "palette": "red"}], "an outfit's entry names its palette")
 	var sam := w.character("sam")
-	t.check(sam != null and sam.hair_palette == "default" and sam.brow_hair == "cool gray 3" and sam.skin_tone == "tan"
+	t.check(sam != null and sam.brow_hair == "cool gray 3" and sam.skin_tone == "tan"
 		and sam.worn == [{"item": "coat", "palette": "red"}],
-		"a saved character keeps its hair's palette, its brows' color (converted), its skin tone and what it wears")
+		"a saved character keeps its brows' color (converted: hair_grey, as it was spelled, is cool gray 3), its skin "
+		+ "tone and what it wears")
 	var text := w.to_text()
 	t.check(int(w.to_json()["version"]) == Wardrobe.VERSION and not text.contains("colourway") and not text.contains("colorway")
 		and not text.contains("armour") and not text.contains("moustache") and not w.to_json().has("palette"),

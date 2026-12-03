@@ -2,7 +2,7 @@
 class_name GarmentItem
 extends RefCounted
 
-## One wearable item: clothing, or a feature such as a hair style (SPEC.md 7.2).
+## One wearable item: clothing, or a feature such as a face accessory (SPEC.md 7.2).
 ##
 ## Every item has the full parametric definition -- the regions it covers, each
 ## with a color role and a bulk -- and, as well as that, any number of SPECIAL
@@ -16,9 +16,11 @@ extends RefCounted
 ## mirrors it or has its own definition (sashes, one-shouldered tops). Turning
 ## mirror on does not delete right-side work; it is simply ignored while on.
 ##
-## Features (hair, facial hair) are items like any other, but they live in
-## their own section of the wardrobe file and fill a SLOT: a character has one
-## hair style, chosen, rather than any number of worn items.
+## Features (a face accessory) are items like any other, but they live in
+## their own section of the wardrobe file and fill a SLOT: a character has one,
+## chosen, rather than any number of worn items. (Hair and facial hair were
+## feature items once: they are the character's own values now, HairSettings
+## and FacialHairSettings.)
 
 ## Clothing categories and their default draw order; higher draws on top
 ## (SPEC 7.2).
@@ -40,16 +42,16 @@ const CATEGORIES: Array[String] = [
 	"hat", "back", "accessory", "belt", "other", "hands", "top", "feet", "bottom",
 ]
 
-## Feature slots and their draw order. Hair sits under hats (80); a character's facial hair (which is no item:
-## LowpolyFacialHair.DRAW_ORDER, 65) under hair, so a long fringe falls over it; all of them over clothes.
-## The face itself is drawn last, on the head (LowpolyAssembler), under hair and hats in front of it.
+## Feature slots and their draw order. A character's hair (which is no item: HairSettings.DRAW_ORDER, 70) sits under
+## hats (80); its facial hair (LowpolyFacialHair.DRAW_ORDER, 65) under hair, so long bangs fall over it; a face
+## accessory between them; all of them over clothes. The face itself is drawn last, on the head (LowpolyAssembler),
+## under hair and hats in front of it.
 const SLOT_DRAW_ORDER := {
-	"hair": 70,
 	"face_accessory": 67,
 }
-## Hair: one per character, "none" allowed. A face accessory (a long beard...) is optional and also one at a
-## time, so it is a slot too. (Facial hair was a slot: it is the character's own values now.)
-const FEATURE_SLOTS: Array[String] = ["hair", "face_accessory"]
+## A face accessory (a long beard...) is optional and one at a time, so it is a slot. (Hair and facial hair were
+## slots: they are the character's own values now.)
+const FEATURE_SLOTS: Array[String] = ["face_accessory"]
 
 const CLOTHES := ""
 
@@ -138,7 +140,7 @@ static func create_held(p_id: String, p_name: String) -> GarmentItem:
 	return item
 
 
-## A feature item for a slot: hair, facial hair.
+## A feature item for a slot: a face accessory.
 static func create_feature(p_id: String, p_name: String, p_slot: String) -> GarmentItem:
 	var item := create(p_id, p_name, p_slot)
 	item.slot = p_slot
@@ -187,14 +189,13 @@ func stack_order() -> int:
 
 static func slot_label(p_slot: String) -> String:
 	match p_slot:
-		"hair": return "Hair"
 		"face_accessory": return "Face accessory"
 		HELD: return "Held items"
 		CLOTHES: return "Clothes"
 	return p_slot.capitalize()
 
 
-## Not clothing: a feature (hair, facial hair, a face accessory) or a held item.
+## Not clothing: a feature (a face accessory) or a held item.
 func is_feature() -> bool:
 	return slot != CLOTHES
 

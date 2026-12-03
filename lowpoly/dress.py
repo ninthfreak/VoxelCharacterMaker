@@ -24,6 +24,7 @@ import json
 import numpy as np
 import body as lb
 import specials, facial_hair, symmetry
+import hair as hair_parts
 
 SKIN = (236, 178, 134)        # the project's default skin tone ("light", mid shade)
 BULK_UNIT = 0.48              # how far one step of bulk stands off the body, in voxels: 2 cm (owner, 2026-12; it was one voxel, 4.2 cm, puffy on sleeves)
@@ -62,6 +63,15 @@ class Wardrobe:
         item_id, item = facial_hair.item(parts, length)
         self.features.setdefault(item_id, ("facial_hair", item))
         return item_id
+
+    def hair(self, values, tie="brown 2"):
+        """A character's hair, as the game holds it (hair.py: cut_top, cut_sides, cut_back, cut_nape, hair_front,
+        hair_back, hair_on_top; tie: the color of a ponytail's tie). Returns the features to dress with: one, made on
+        the spot, or none for a bald head."""
+        if hair_parts.bald(values): return []
+        item_id, item = hair_parts.item(values, tie)
+        self.features[item_id] = ("hair", item)
+        return [(item_id, "default")]
 
     def beard(self, values):
         """A character's facial hair, as the game holds it: {area: length} for the areas that have any (mustache,
@@ -209,8 +219,12 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     tone = None
     if isinstance(skin, str):
         tone = skin; skin = tuple(game_tables()["skin"][tone]["mid"])
-    # whether hair is worn: a hair style with hair to it (the sideburns then run up into it)
-    wears_hair = any(wardrobe.features[i][0] == "hair" and "hair" in wardrobe.features[i][1]["roles"] for i, _ in features)
+    # the character's hair (hair.py), and whether there is hair on the sides of the head (the sideburns then run up into it)
+    cut = None
+    for i, _ in features:
+        for sp in wardrobe.features[i][1].get("specials", []):
+            if sp["type"] == "hair": cut = hair_parts.clean(sp.get("params", {}))
+    wears_hair = cut is not None and cut["cut_sides"] != hair_parts.NONE
 
     def color_of(name):
         """One of the game's colors, or one of the game's references: "@hair" is the character's hair color,
@@ -224,7 +238,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         return wardrobe.colors[name]
 
     polys = list(body["polys"])
-    layers = []; shapes = []; whiskers = []
+    layers = []; shapes = []; whiskers = []; scalp = None            # scalp: (the hair's colors, its id), when hair is worn
     known = set(lb.all_region_keys())
     # (the item, its id, its palette, its layer's number: -1 for a feature, which is under all clothing)
     wearing = [(wardrobe.items[i], i, pal, LAYERS.index(wardrobe.items[i].get("layer", "clothes"))) for i, pal in worn] \
@@ -236,6 +250,8 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
             kind = sp["type"]
             if special_shapes is not True and kind not in special_shapes:     # left out on purpose: as if not built
                 notes.append(f"{item_id}: special shape '{kind}' not built"); continue
+            if kind == "hair":                                       # the character's hair: it claims the head's own polygons too
+                scalp = (colors, item_id); continue
             if kind == "facial_hair":                                # it claims the head's own polygons: see below
                 parts, length, more = facial_hair.read(sp.get("params", {}))
                 notes += [f"{item_id}: {m}" for m in more]
@@ -258,6 +274,10 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         if head is None:
             notes.append(f"{item_id}: no head to grow it on"); continue
         polys = facial_hair.on_head(polys, parts, length, colors, order, head, wears_hair, who=item_id, dz=head_dz)
+    if scalp is not None and head is None:
+        notes.append(f"{scalp[1]}: no head to grow it on"); scalp = None
+    if scalp is not None:                                            # the cut, the front, a bob: claims on the head, as facial hair's are
+        polys = hair_parts.on_head(polys, cut, scalp[0], head, who=scalp[1], dz=head_dz)
     # rule 6: which worn item shows on each polygon -- the highest layer; within a layer the larger bulk, then the
     # higher draw order (then whichever is worn first) -- and how far out the surface stands there: the largest bulk
     # of anything worn on it, whoever shows. win: (the surface's bulk, draw order, color, item) or None.
@@ -361,12 +381,29 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     # (a lowered one lies on the back under them)
     up = lambda s: s[4] == "hood" and bool(specials.settings("hood", s[5])["raised"])
     shaped = len(out)
+    hood_up = any(up(s) for s in shapes)
+
+    def add(made, kind, item_id):
+        for q in made:
+            out.append(dict(pts=q["pts"], rgb=q["rgb"], src=None, shares=q["shares"], part=q.get("part", "chest"), piece="shape:" + kind,
+                            band=None, hidden=False, by=item_id))
+
+    if scalp is not None:
+        # what the hair has of its own, before any other shape: a bob's drop, a ponytail or a bun, and what stands on
+        # top (not under a hat that covers the crown, nor under a raised hood)
+        colors, item_id = scalp
+        back, on_top = cut["hair_back"], cut["hair_on_top"]
+        hatted = hood_up or any(L["rank"] > FEATURE_RANK and any(k.startswith("crown.") for k in L["cov"]) for L in layers)
+        if back == "bob": add(hair_parts.hanging(fit, back, colors["hair"], head, head_dz), "hair", item_id)
+        if back in hair_parts.OWN:
+            made, more = specials.BUILT[back](fit, hair_parts.OWN[back], colors, name=item_id)
+            add(made, back, item_id); notes += more
+        if on_top == "spikes" and not hatted: add(hair_parts.spikes(cut, colors["hair"], head, head_dz), "hair", item_id)
+        if on_top == "crest" and not hatted: add(hair_parts.crest(colors["hair"], head, head_dz), "hair", item_id)
     for hangs, _, _, item_id, kind, params, colors in sorted(shapes, key=lambda s: (s[0], up(s)) + s[1:3]):
         if not hangs:
             made, more = specials.BUILT[kind](fit, params, colors, name=item_id)
-            for q in made:
-                out.append(dict(pts=q["pts"], rgb=q["rgb"], src=None, shares=q["shares"], part=q.get("part", "chest"), piece="shape:" + kind,
-                                band=None, hidden=False, by=item_id))
+            add(made, kind, item_id)
         else:
             cloth, more = specials.BUILT[kind](fit, params, colors, name=item_id)
             if cloth is not None:
@@ -376,6 +413,9 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
                 for pts, _ in hang.posed(cloth.bound, fit.rest_bones()):
                     fit._polys = fit._polys + [dict(pts=pts, piece="cloth:" + cloth.name, band=None, hidden=False)]
         notes += more
+    # hair that hangs down the back: last, clear of everything worn (a cape too); a raised hood has it inside
+    if scalp is not None and cut["hair_back"] in ("shoulder", "long") and not hood_up:
+        add(hair_parts.hanging(fit, cut["hair_back"], scalp[0]["hair"], head, head_dz), "hair", scalp[1])
     symmetry.figure(out, shaped)
     faced = len(out)
     if eyes is not None or mouth is not None:                        # the face: under hair and hats, which stand in front of it

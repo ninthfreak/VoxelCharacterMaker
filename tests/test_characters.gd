@@ -30,10 +30,10 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 		var wears_all := true
 		for entry in who.worn:
 			wears_all = wears_all and by.has(String((entry as Dictionary)["item"]))
-		for feature in [who.hair_id, who.accessory_id]:
-			wears_all = wears_all and (feature.is_empty() or by.has(feature))
+		wears_all = wears_all and (who.accessory_id.is_empty() or by.has(who.accessory_id))
+		wears_all = wears_all and (HairSettings.is_bald(who.hair()) or by.has(HairSettings.OWNER))
 		t.check(f != null and f.warnings.is_empty() and wears_all,
-			"%s builds with no warnings, wearing everything it has" % who.name, ", ".join(f.warnings))
+			"%s builds with no warnings, with its hair and wearing everything it has" % who.name, ", ".join(f.warnings))
 
 	t.group("characters: what a character asks the assembler for")
 	var who := CharacterDef.create("test", "Test")
@@ -43,26 +43,33 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 	who.lids = "angry"
 	who.mouth = "frown"
 	who.brow_hair = "warm gray 1"
-	who.hair_id = "short_crop"
-	who.hair_palette = "no such palette"
+	who.cut_top = "buzz"
+	who.cut_sides = "short"
+	who.hair_front = "swept"                               # bangs need hair that stands on top: not built over a buzzed one
+	who.hair_back = "ponytail"
+	who.hair_tie = "flame 3"
 	who.accessory_id = "long_beard"
+	who.accessory_palette = "no such palette"
 	who.worn = [{"item": "tunic", "palette": "rust"}, {"item": "gone", "palette": "default"},
-		{"item": "boots", "palette": "missing"}, {"item": "ponytail", "palette": "default"}]
+		{"item": "boots", "palette": "missing"}, {"item": "long_beard", "palette": "default"}]
 	var req := who.make_request(w)
 	t.check(req.body_id == "female_heavy" and req.head_shape == "boxy" and req.skin_tone == "deep"
 		and req.lids == "angry" and req.mouth == "frown", "body, head, skin, eyelids and mouth as saved")
 	t.check_equal(req.worn, [{"item": "tunic", "palette": "rust"}, {"item": "boots", "palette": "default"}],
 		"clothes the wardrobe has, in palettes it has (an item it lacks, or a feature, is left out)")
-	t.check_equal(req.features, [{"item": "short_crop", "palette": "default"}, {"item": "long_beard", "palette": "default"}],
-		"hair and the face accessory, a missing palette falling back to the first")
+	t.check_equal(req.features, [{"item": "long_beard", "palette": "default"}],
+		"the face accessory, a missing palette falling back to the first")
+	t.check(req.hair == {"cut_top": "buzz", "cut_sides": "short", "cut_back": "none", "cut_nape": "none", "hair_front": "none",
+		"hair_back": "ponytail", "hair_on_top": "none"} and req.hair_tie == "flame 3" and who.hair_front == "swept",
+		"its hair as it is built, with the tie's color: bangs over a buzzed top are not asked for, and stay chosen on the character")
 	t.check(req.brow_color.is_equal_approx(GameColors.brow_from_hair(GameColors.color("warm gray 1"))), "brows like black hair")
 
 	t.group("characters: the wardrobe keeps them whole")
 	w.add_character(who)
-	w.remove_item("short_crop")
+	w.remove_item("long_beard")
 	w.remove_item("tunic")
-	t.check(who.hair_id == "" and not who.uses_item("tunic") and who.uses_item("boots"),
-		"deleting an item takes it off every character (hair slot and clothes)")
+	t.check(who.accessory_id == "" and not who.uses_item("tunic") and who.uses_item("boots"),
+		"deleting an item takes it off every character (its slot and the clothes)")
 	t.check(not w.character("farmer").worn.is_empty() and not w.character("traveler").uses_item("tunic"),
 		"and only the item: other characters keep theirs")
 
@@ -72,16 +79,18 @@ static func _palettes_and_skin(t: TestReport) -> void:
 	t.group("characters: a palette renamed is renamed on whatever wears it")
 	var w := Wardrobe.create_default()
 	var villager := w.character("villager")
-	var farmer := w.character("farmer")                    # the short crop, naming no palette: so, its first
-	w.item("short_crop").add_palette("with a ribbon")
-	villager.hair_palette = "with a ribbon"
-	t.check(farmer.hair_palette == "" and farmer.hair_id == "short_crop" and villager.hair_id == "short_crop",
-		"the villager wears the short crop in a palette by name, the farmer in its first")
-	t.check(w.rename_palette("short_crop", "with a ribbon", "ribboned") and villager.hair_palette == "ribboned"
-		and w.item("short_crop").has_palette("ribboned") and not w.item("short_crop").has_palette("with a ribbon"),
-		"that palette renamed: the villager's hair is in it under its new name")
+	var farmer := w.character("farmer")
+	villager.accessory_id = "long_beard"
+	farmer.accessory_id = "long_beard"                     # naming no palette: so, its first
+	w.item("long_beard").add_palette("with a ribbon")
+	villager.accessory_palette = "with a ribbon"
+	t.check(farmer.accessory_palette == "" and farmer.uses_item("long_beard") and villager.uses_item("long_beard"),
+		"the villager wears the long beard in a palette by name, the farmer in its first")
+	t.check(w.rename_palette("long_beard", "with a ribbon", "ribboned") and villager.accessory_palette == "ribboned"
+		and w.item("long_beard").has_palette("ribboned") and not w.item("long_beard").has_palette("with a ribbon"),
+		"that palette renamed: the villager's beard is in it under its new name")
 	var before := farmer.make_request(w).features
-	t.check(w.rename_palette("short_crop", "default", "plain") and farmer.hair_palette == "plain"
+	t.check(w.rename_palette("long_beard", "default", "plain") and farmer.accessory_palette == "plain"
 		and String((farmer.make_request(w).features[0] as Dictionary)["palette"]) == "plain"
 		and String((before[0] as Dictionary)["palette"]) == "default",
 		"the first palette renamed: a wearer that named none names it now, and looks as it did")
@@ -111,62 +120,65 @@ static func _palettes_and_skin(t: TestReport) -> void:
 		"a character keeps it in the file and asks the figure for it")
 
 
-## Hair color and eye color belong to the character (owner, 2026-12: "treat hair like skin"): the hair worn, the
-## brows, a beard and stubble come from the one hair color, whatever the style and with no hair at all; the iris
-## from the eye color. Each is a natural color or any of the game's 64.
+## Hair color and eye color belong to the character (owner, 2026-12: "treat hair like skin"): the hair, the brows, a
+## beard and stubble come from the one hair color, whatever the hair is and with none at all; the iris from the eye
+## color. Each is a natural color or any of the game's 64. (The hair itself: TestHair.)
 static func _hair_and_eyes(t: TestReport, library: LowpolyLibrary) -> void:
-	t.group("characters: hair color is the character's, not the style's")
+	t.group("characters: hair color is the character's")
 	var w := Wardrobe.create_default()
-	var styles_follow := true
-	for id in w.feature_ids("hair"):
-		for palette in w.item(id).palettes.keys():
-			styles_follow = styles_follow and String(w.item(id).palettes[palette]["hair"]) == GameColors.REF_HAIR
-	t.check(styles_follow and w.item("short_crop").palettes.size() == 1 and w.item("ponytail").palettes.size() == 1,
-		"no starter hair style has a hair color of its own: each follows the character's, in one palette")
+	t.check(not GarmentItem.FEATURE_SLOTS.has("hair") and w.item("short_crop") == null and w.item("ponytail") == null,
+		"hair is no item, so there is no style to give a color of its own: it is in the character's hair color")
 	t.check(w.character("traveler").hair_color == "black" and w.character("farmer").hair_color == "brown"
 		and w.character("elder").hair_color == "gray" and w.character("villager").hair_color == "auburn",
 		"the starter characters have their hair colors: black, brown, gray, auburn")
 
 	var who := CharacterDef.create("test", "Test")
 	who.body_id = "male_average"
-	who.hair_id = "short_crop"
+	who.set_hair(HairSettings.style_values(HairSettings.START_STYLE))
 	for area in FacialHairSettings.PARTS:
 		who.set(area, "medium")
 	var full_beard := LowpolyFacialHair.owner(FacialHairSettings.PARTS, "medium")      # what its polygons are owned by
 	who.hair_color = "red"
 	var red := GameColors.hair_color("red")
 	var f := LowpolyAssembler.assemble(library, who.make_request(w))
-	t.check(_all_colored(f, "short_crop", red) and _all_colored(f, full_beard, red)
+	t.check(_all_colored(f, HairSettings.OWNER, red) and _all_colored(f, full_beard, red)
 		and _face_has(f, GameColors.brow_from_hair(red)),
-		"red hair: the short crop is red, the beard is red, and the brows are red one shade darker")
-	who.hair_id = "ponytail"
+		"red hair: the hair is red, the beard is red, and the brows are red one shade darker")
+	who.set_hair(HairSettings.style_values("Ponytail"))
+	who.hair_tie = "blue 3"
 	var tail := LowpolyAssembler.assemble(library, who.make_request(w))
 	var tie := false
-	for p in tail.polygons:
-		tie = tie or (String(p["by"]) == "ponytail" and (p["color"] as Color).is_equal_approx(GameColors.color("brown 2")))
 	var red_tail := false
+	var other := false
 	for p in tail.polygons:
-		red_tail = red_tail or (String(p["by"]) == "ponytail" and (p["color"] as Color).is_equal_approx(red))
-	t.check(red_tail and tie, "another style, the same hair: the ponytail is red too, and its tie keeps the color the style gives it")
-	who.hair_id = ""
+		if String(p["by"]) != HairSettings.OWNER:
+			continue
+		var is_red := (p["color"] as Color).is_equal_approx(red)
+		var is_tie := String(p["piece"]) == "shape:ponytail" and (p["color"] as Color).is_equal_approx(GameColors.color("blue 3"))
+		red_tail = red_tail or (is_red and String(p["piece"]) == "shape:ponytail")
+		tie = tie or is_tie
+		other = other or not (is_red or is_tie)
+	t.check(red_tail and tie and not other,
+		"another style, the same hair: the ponytail is red too, all but its tie, which is in the character's tie color")
+	who.set_hair({})
 	var bald := LowpolyAssembler.assemble(library, who.make_request(w))
 	t.check(_all_colored(bald, full_beard, red) and _face_has(bald, GameColors.brow_from_hair(red)),
 		"bald: the beard and the brows are still red (a bald head's used to be dark brown, whoever it was)")
 	var elder := LowpolyAssembler.assemble(library, w.character("elder").make_request(w))
 	t.check(_all_colored(elder, "long_beard", GameColors.hair_color("gray")),
-		"so the starter elder, bald, has a gray beard")
+		"so the starter elder, balding, has a gray beard")
 	for area in FacialHairSettings.PARTS:
 		who.set(area, "stubble")
 	who.skin_tone = "tan"
 	var stubbled := LowpolyAssembler.assemble(library, who.make_request(w))
 	t.check(_all_colored(stubbled, LowpolyFacialHair.owner(FacialHairSettings.PARTS, "stubble"), GameColors.stubble_color("tan", red)),
 		"stubble is worked out from the skin and that hair color")
-	who.hair_id = "short_crop"
+	who.set_hair(HairSettings.style_values(HairSettings.START_STYLE))
 	for area in FacialHairSettings.PARTS:
 		who.set(area, "medium")
 	who.hair_color = "teal 3"
 	var teal := LowpolyAssembler.assemble(library, who.make_request(w))
-	t.check(_all_colored(teal, "short_crop", GameColors.color("teal 3")) and _all_colored(teal, full_beard, GameColors.color("teal 3")),
+	t.check(_all_colored(teal, HairSettings.OWNER, GameColors.color("teal 3")) and _all_colored(teal, full_beard, GameColors.color("teal 3")),
 		"the override: a hair color that is one of the 64 by name (teal 3)")
 	who.brow_hair = "black"
 	var browed := who.make_request(w)
@@ -174,16 +186,8 @@ static func _hair_and_eyes(t: TestReport, library: LowpolyLibrary) -> void:
 		and _face_has(LowpolyAssembler.assemble(library, browed), GameColors.brow_from_hair(GameColors.hair_color("black"))),
 		"brows can be another hair color than the hair: teal hair, black brows")
 	who.hair_color = "mousy"
-	t.check(_all_colored(LowpolyAssembler.assemble(library, who.make_request(w)), "short_crop", GameColors.hair_color("brown")),
+	t.check(_all_colored(LowpolyAssembler.assemble(library, who.make_request(w)), HairSettings.OWNER, GameColors.hair_color("brown")),
 		"a hair color that is no color is the default, brown")
-	var dyed := w.item("short_crop").duplicate_as("dyed", "Dyed")
-	dyed.set_color_name("default", "hair", "pink 3")
-	w.add_item(dyed)
-	who.hair_id = "dyed"
-	who.hair_color = "black"
-	var pink := LowpolyAssembler.assemble(library, who.make_request(w))
-	t.check(_all_colored(pink, "dyed", GameColors.color("pink 3")) and _all_colored(pink, full_beard, GameColors.hair_color("black")),
-		"a style can still be given a color of its own (a dyed one): the beard goes on following the character's")
 
 	t.group("characters: eye color is the character's, not the eye set's")
 	t.check(String(w.eye_set("standard").palettes["default"]["iris"]) == GameColors.REF_EYE,

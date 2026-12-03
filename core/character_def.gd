@@ -19,8 +19,8 @@ var head_shape: String = "round"
 ## the game's colors.
 var skin_tone: String = GameColors.DEFAULT_SKIN
 ## Its hair color: one of the natural hair colors (GameColors.HAIR_COLOR_NAMES), or the name of any of the game's
-## colors. It belongs to the character, not to a hair style: the hair worn, the brows, a beard and stubble all take
-## it, and a bald character has one too.
+## colors. It belongs to the character, not to how the hair is worn: the hair, the brows, a beard and stubble all
+## take it, and a bald character has one too.
 var hair_color: String = GameColors.DEFAULT_HAIR
 ## Its eye color: one of the natural eye colors (GameColors.EYE_COLOR_NAMES), or the name of any of the game's colors.
 var eye_color: String = GameColors.DEFAULT_EYE
@@ -31,15 +31,24 @@ var eye_palette: String = ""
 var brow_hair: String = ""
 var lids: String = EyeLids.DEFAULT
 var mouth: String = Mouths.DEFAULT
-## The features, one per slot: an item id ("" = none) and its palette ("" = the item's first).
-var hair_id: String = ""
-var hair_palette: String = ""
+## Hair: the character's own values (HairSettings), in its hair color: there is no hair item. The cut is how long
+## the hair is on each of four areas of the scalp; then a front, what is behind, and what stands on top. hair_tie is
+## the color of a ponytail's tie (one of the game's colors, by name).
+var cut_top: String = HairSettings.NONE
+var cut_sides: String = HairSettings.NONE
+var cut_back: String = HairSettings.NONE
+var cut_nape: String = HairSettings.NONE
+var hair_front: String = HairSettings.NONE
+var hair_back: String = HairSettings.NONE
+var hair_on_top: String = HairSettings.NONE
+var hair_tie: String = HairSettings.DEFAULT_TIE
 ## Facial hair: how long the hair is on each of four areas of the face (FacialHairSettings.CHOICES: none, stubble,
 ## short, medium, long). The character's own values, in its hair color: there is no facial hair item.
 var mustache: String = FacialHairSettings.NONE
 var sideburns: String = FacialHairSettings.NONE
 var goatee: String = FacialHairSettings.NONE
 var cheeks: String = FacialHairSettings.NONE
+## The face accessory: an item id ("" = none) and its palette ("" = the item's first).
 var accessory_id: String = ""
 var accessory_palette: String = ""
 ## Glasses: the character's own values (GlassesSettings): a frame shape ("none" for no glasses), a thickness, lenses,
@@ -73,7 +82,8 @@ var back_palette: String = ""
 
 ## The fields kept in the file, in this order: the fields above but id, which is the file's key.
 const FIELDS: Array[String] = ["name", "body_id", "head_shape", "skin_tone", "hair_color", "eye_color", "eye_set_id", "eye_palette",
-	"brow_hair", "lids", "mouth", "hair_id", "hair_palette", "mustache", "sideburns", "goatee", "cheeks", "accessory_id",
+	"brow_hair", "lids", "mouth", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back", "hair_on_top",
+	"hair_tie", "mustache", "sideburns", "goatee", "cheeks", "accessory_id",
 	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette", "left_hip_id",
 	"left_hip_palette", "right_hip_id", "right_hip_palette", "back_id", "back_palette", "glasses", "glasses_thickness",
 	"glasses_lenses", "glasses_frame", "glasses_lens", "mask", "mask_texture", "mask_color", "mask_palette"]
@@ -110,10 +120,12 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 		request.brow_color = GameColors.brow_from_hair(GameColors.hair_color(brow_hair))
 	request.worn = live_worn(wardrobe)
 	var features: Array = []
+	request.hair = hair()
+	request.hair_tie = hair_tie
 	request.facial = facial()
 	request.glasses = glasses_settings()
 	request.mask = mask_settings(wardrobe)
-	for pair in [[hair_id, hair_palette], [accessory_id, accessory_palette]]:
+	for pair in [[accessory_id, accessory_palette]]:
 		var it := wardrobe.item(String(pair[0])) if not String(pair[0]).is_empty() else null
 		if it != null and it.is_feature():
 			var wanted := String(pair[1])
@@ -169,6 +181,26 @@ func used_mask_texture(wardrobe: Wardrobe) -> String:
 		else MaskSettings.DEFAULT_TEXTURE
 
 
+## Its hair as it was chosen (HairSettings.chosen): every value, whether or not it applies.
+func hair_chosen() -> Dictionary:
+	var out := {}
+	for key in HairSettings.KEYS:
+		out[key] = String(get(key))
+	return HairSettings.chosen(out)
+
+
+## Its hair as the figure is asked for it (HairSettings.clean): every value, what does not apply left out.
+func hair() -> Dictionary:
+	return HairSettings.clean(hair_chosen())
+
+
+## Set its hair to these values (a stock style's, say); a value not given is "none".
+func set_hair(values: Dictionary) -> void:
+	var v := HairSettings.chosen(values)
+	for key in HairSettings.KEYS:
+		set(key, String(v[key]))
+
+
 ## Its facial hair as the figure is asked for it: {area: length}, the areas that have none left out.
 func facial() -> Dictionary:
 	return FacialHairSettings.clean({"mustache": mustache, "sideburns": sideburns, "goatee": goatee, "cheeks": cheeks})
@@ -190,7 +222,11 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 	r.worn = request.worn
 	for part in FacialHairSettings.PARTS:
 		r.set(part, String(request.facial.get(part, FacialHairSettings.NONE)))
-	for slot in [["hair_id", "hair_palette"], ["accessory_id", "accessory_palette"]]:
+	for key in HairSettings.KEYS:                        # the hair as built: what does not apply is not there
+		r.set(key, String(request.hair[key]))
+	if request.hair["hair_back"] != "ponytail" or not GameColors.has(r.hair_tie):
+		r.hair_tie = HairSettings.DEFAULT_TIE              # a tie that is not worn, or in no color of the game's
+	for slot in [["accessory_id", "accessory_palette"]]:
 		var found := false
 		for f in request.features:
 			if String((f as Dictionary)["item"]) == String(r.get(slot[0])):
@@ -250,7 +286,7 @@ func live_worn(wardrobe: Wardrobe) -> Array:
 
 ## Whether it wears, has, holds or carries this item: as clothing, as a feature, in a hand or at a carry spot.
 func uses_item(item_id: String) -> bool:
-	if item_id in [hair_id, accessory_id, right_hand_id, left_hand_id, left_hip_id, right_hip_id, back_id]:
+	if item_id in [accessory_id, right_hand_id, left_hand_id, left_hip_id, right_hip_id, back_id]:
 		return true
 	for entry in worn:
 		if String((entry as Dictionary).get("item", "")) == item_id:
@@ -263,9 +299,6 @@ func drop_item(item_id: String) -> void:
 	for i in range(worn.size() - 1, -1, -1):
 		if String((worn[i] as Dictionary).get("item", "")) == item_id:
 			worn.remove_at(i)
-	if hair_id == item_id:
-		hair_id = ""
-		hair_palette = ""
 	if accessory_id == item_id:
 		accessory_id = ""
 		accessory_palette = ""
@@ -282,7 +315,7 @@ func drop_item(item_id: String) -> void:
 
 
 ## The slots that hold one item and its palette, as [id field, palette field].
-const SLOTS := [["hair_id", "hair_palette"], ["accessory_id", "accessory_palette"],
+const SLOTS := [["accessory_id", "accessory_palette"],
 	["right_hand_id", "right_hand_palette"], ["left_hand_id", "left_hand_palette"], ["left_hip_id", "left_hip_palette"],
 	["right_hip_id", "right_hip_palette"], ["back_id", "back_palette"]]
 

@@ -172,7 +172,7 @@ static func _settings(t: TestReport) -> void:
 		"kept in the file")
 	var w := Wardrobe.create_default()
 	w.characters["test"] = c
-	t.check(int(w.to_json()["version"]) == 13, "the wardrobe file is version 13")
+	t.check(int(w.to_json()["version"]) == 14, "the wardrobe file is version 14")
 	var older := w.to_json()
 	older["version"] = 11
 	for id in (older["characters"] as Dictionary):
@@ -454,7 +454,7 @@ static func _gas_on_characters(t: TestReport, library: LowpolyLibrary) -> void:
 			out_hair += Vector2(a[0] - head.mirror_x, a[1] - head.depth_center_y).length()
 			out_skin += Vector2(b[0] - head.mirror_x, b[1] - head.depth_center_y).length()
 	t.check(can_same and out_hair > out_skin + 0.1 * 4 * (on_skin[3] as Array).size(),
-		"the farmer (short crop, full beard): the straps lie over his hair; the can where it is on a bare head",
+		"the farmer (short back and sides, full beard): the straps lie over his hair; the can where it is on a bare head",
 		"straps out %f against %f" % [out_hair, out_skin])
 
 

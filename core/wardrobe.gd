@@ -4,9 +4,9 @@ extends RefCounted
 
 ## The one wardrobe file (SPEC.md section 7.1).
 ##
-## Everything a character wears or grows lives here: every clothing item, every
-## feature (hair styles, facial hair), every held item, every eye set, the saved
-## outfits and the saved characters. Bodies and heads are separate library files.
+## Everything a character wears lives here: every clothing item, every feature
+## (face accessories), every held item, every eye set, the saved outfits and the
+## saved characters (whose hair and facial hair are their own values). Bodies and heads are separate library files.
 ## The colors are not here: they are the game's one fixed list (GameColors), and
 ## an item's palettes name colors of it.
 ##
@@ -34,10 +34,9 @@ extends RefCounted
 ##      keys. An older file is brought up to this by WardrobeUpgrade as it is read: every color it used becomes the
 ##      nearest of the list.
 ##   7  a saved character has a "hair_color" and an "eye_color" of its own (owner, 2026-12: "treat hair like skin"): a
-##      natural one by name, or one of the game's colors. A hair style's hair and an eye set's iris follow them
-##      (the color references "@hair", "@eye"). Nothing is converted, at the owner's word (no files to keep): an older
-##      file opens with every character's hair brown and eyes brown, and a hair style that had colors of its own
-##      keeps them until they are changed.
+##      natural one by name, or one of the game's colors. The hair and an eye set's iris follow them (the color
+##      references "@hair", "@eye"). Nothing is converted, at the owner's word (no files to keep): an older file
+##      opens with every character's hair brown and eyes brown.
 ##   8  the colored part of an eye is its "iris" in an eye set's cells and palettes (it was "pupil"; a black pupil is
 ##      drawn in the middle of it now, the same in every eye). An older file's "pupil" is read as the iris.
 ##   9  facial hair is a saved character's own values (owner, 2026-12): "mustache", "sideburns", "goatee", "cheeks",
@@ -54,11 +53,16 @@ extends RefCounted
 ##      and "mask_textures" ({name: painted texture}, MaskPaint); a saved character's "mask_pattern" is its
 ##      "mask_texture" (plain, hockey, or a texture's name), and it has a "mask_palette" for a gas mask. An older file
 ##      opens with the starter palettes and textures, and its characters' patterns are their textures.
+##  14  hair is a saved character's own values (owner, 2026-12; HairSettings): "cut_top", "cut_sides", "cut_back",
+##      "cut_nape" (a length for each area of the scalp), "hair_front", "hair_back", "hair_on_top", and "hair_tie" (the
+##      color of a ponytail's tie). There are no hair items: an older file's are left out as it is read, and a
+##      character that wore one has a stock style in its place (a ponytail or a bun if the item had that shape,
+##      otherwise a short cut).
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 13                 ## 13: gas mask palettes, mask textures (12: masks; 11: glasses; 10: carry spots...)
+const VERSION := 14                 ## 14: hair is the character's values (13: gas mask palettes, mask textures; 12: masks...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed
@@ -325,25 +329,7 @@ func _skirt_item(id: String, label: String, settings: Dictionary) -> GarmentItem
 
 
 func _add_starter_features() -> void:
-	# Hair can only use the head's BACK and CROWN regions without covering the
-	# eyes: the front of mid_head (z31-36) contains the eye rows (z29-33). That
-	# is a real limit of the region bands for faces; see docs/NOTES.md.
-	var crop := GarmentItem.create_feature("short_crop", "Short crop", "hair")
-	crop.roles = ["hair"]
-	crop.palettes = {"default": {"hair": GameColors.REF_HAIR}}             # the character's hair color, as every style's is
-	for key in ["crown.L.F", "crown.L.B", "mid_head.L.B", "lower_head.L.B"]:
-		crop.set_region(key, "hair", 1)
-	add_item(crop)
-
-	var tail := GarmentItem.create_feature("ponytail", "Ponytail", "hair")
-	tail.roles = ["hair", "tie"]
-	tail.palettes = {"default": {"hair": GameColors.REF_HAIR, "tie": "brown 2"}}
-	for key in ["crown.L.F", "crown.L.B", "mid_head.L.B", "lower_head.L.B"]:
-		tail.set_region(key, "hair", 1)
-	tail.add_special("ponytail")
-	add_item(tail)
-
-	# (Facial hair is no item: a character has a length for each of four areas of its face.)
+	# (Hair and facial hair are no items: a character has a few values for each, HairSettings and FacialHairSettings.)
 	# A face accessory: optional, hung under the chin, worn with facial hair or without.
 	var long_beard := GarmentItem.create_feature("long_beard", "Long beard", "face_accessory")
 	long_beard.roles = ["hair"]
@@ -578,7 +564,7 @@ func _add_starter_characters() -> void:
 	traveler.head_shape = "oval"
 	traveler.skin_tone = "tan"
 	traveler.hair_color = "black"
-	traveler.hair_id = "ponytail"
+	traveler.set_hair(HairSettings.style_values("Ponytail"))
 	traveler.worn = outfit("traveling")
 	add_character(traveler)
 
@@ -587,7 +573,7 @@ func _add_starter_characters() -> void:
 	farmer.head_shape = "round"
 	farmer.skin_tone = "light"
 	farmer.hair_color = "brown"
-	farmer.hair_id = "short_crop"
+	farmer.set_hair(HairSettings.style_values("Short back and sides"))
 	for area in FacialHairSettings.PARTS:                # a full beard: every area, grown out half a step
 		farmer.set(area, "medium")
 	farmer.worn = outfit("overalls")
@@ -597,7 +583,8 @@ func _add_starter_characters() -> void:
 	elder.body_id = "male_short"
 	elder.head_shape = "strong"
 	elder.skin_tone = "brown"
-	elder.hair_color = "gray"                            # bald, but his beard and his brows are gray
+	elder.hair_color = "gray"                            # balding: gray round the sides, and his beard and his brows
+	elder.set_hair(HairSettings.style_values("Balding"))
 	elder.accessory_id = "long_beard"
 	elder.worn = outfit("robe")
 	add_character(elder)
@@ -606,7 +593,7 @@ func _add_starter_characters() -> void:
 	villager.body_id = "female_slim"
 	villager.head_shape = "heart"
 	villager.skin_tone = "pale"
-	villager.hair_id = "short_crop"
+	villager.set_hair(HairSettings.style_values("Bob with bangs"))
 	villager.hair_color = "auburn"
 	villager.worn = outfit("dress")
 	add_character(villager)
@@ -752,16 +739,25 @@ static func from_json(data: Dictionary) -> Wardrobe:
 	var raw_items: Dictionary = data.get("items", {})
 	for item_id in raw_items.keys():
 		var raw: Dictionary = raw_items[item_id]
-		# Version 1 kept hair among the clothes; it is a feature slot now.
-		var slot := GarmentItem.CLOTHES
+		# Version 1 kept hair among the clothes; hair is no item now (version 14), so those are left out.
 		if version < 2 and String(raw.get("category", "")) == "hair":
-			slot = "hair"
-		w.items[String(item_id)] = GarmentItem.from_json(String(item_id), raw, slot)
+			continue
+		w.items[String(item_id)] = GarmentItem.from_json(String(item_id), raw, GarmentItem.CLOTHES)
 
 	var raw_features: Dictionary = data.get("features", {})
+	var old_hair := {}                                   ## before version 14: hair item -> the kinds of its special shapes
+	if raw_features.get("hair") is Dictionary:
+		for hair_id in (raw_features["hair"] as Dictionary).keys():
+			var kinds: Array = []
+			var one: Variant = raw_features["hair"][hair_id]
+			if one is Dictionary and (one as Dictionary).get("specials") is Array:
+				for sp in (one as Dictionary)["specials"]:
+					if sp is Dictionary:
+						kinds.append(String((sp as Dictionary).get("type", "")))
+			old_hair[String(hair_id)] = kinds
 	for slot_name in raw_features.keys():
 		if not GarmentItem.FEATURE_SLOTS.has(String(slot_name)):
-			continue                                     # facial hair items, from before version 9
+			continue                                     # facial hair items (before version 9), hair items (before 14)
 		var section: Dictionary = raw_features[slot_name]
 		for item_id2 in section.keys():
 			w.items[String(item_id2)] = GarmentItem.from_json(
@@ -793,7 +789,12 @@ static func from_json(data: Dictionary) -> Wardrobe:
 		for character_id in (raw_characters as Dictionary).keys():
 			var raw_one: Variant = raw_characters[character_id]
 			if raw_one is Dictionary:
-				w.characters[String(character_id)] = CharacterDef.from_json(String(character_id), raw_one)
+				var c := CharacterDef.from_json(String(character_id), raw_one)
+				# before version 14 it wore a hair item: a stock style stands for it
+				var wore := String((raw_one as Dictionary).get("hair_id", ""))
+				if version < 14 and old_hair.has(wore):
+					c.set_hair(HairSettings.from_old_item(old_hair[wore]))
+				w.characters[String(character_id)] = c
 
 	# Version 13. An older file has neither: it opens with the starters.
 	if data.get("gas_mask_palettes") is Dictionary and data.get("mask_textures") is Dictionary:

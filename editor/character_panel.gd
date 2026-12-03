@@ -68,10 +68,9 @@ func _on_new() -> void:
 	var w := wardrobe()
 	var id := w.unique_character_id("New character")
 	var c := CharacterDef.create(id, "New character")
-	# someone to start from: the first eyes and hair, and the everyday outfit if there is one
+	# someone to start from: the first eyes, a plain short cut, and the everyday outfit if there is one
 	c.eye_set_id = w.first_eye_set_id()
-	var hair := w.feature_ids("hair")
-	c.hair_id = hair[0] if not hair.is_empty() else ""
+	c.set_hair(HairSettings.style_values(HairSettings.START_STYLE))
 	c.worn = w.outfit("everyday") if w.outfit_names().has("everyday") else []
 	w.add_character(c)
 	commit("New character")

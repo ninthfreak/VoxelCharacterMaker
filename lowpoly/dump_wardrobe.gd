@@ -6,7 +6,8 @@ extends SceneTree
 #                    game's colors (GameColors: the 64, by name, in order) and the colors the game works out: each
 #                    skin with its lid color (the six tones, in their order, and every one of the 64 as a skin); each
 #                    hair color (the natural ones, in their order, and every one of the 64 as one) with the brow and
-#                    the stubble it gives; each eye color (the natural ones, and every one of the 64); and the mouths
+#                    the stubble it gives; each eye color (the natural ones, and every one of the 64); the mouths;
+#                    facial hair and hair (the values, the stock styles, and the numbers they are built from)
 #
 #   godot --headless --path . --script lowpoly/dump_wardrobe.gd -- --out lowpoly/_work/starter_wardrobe.json \
 #         --tables lowpoly/_work/game_tables.json
@@ -59,8 +60,32 @@ func _init() -> void:
 			"mouths": {"order": Mouths.names(), "default": Mouths.DEFAULT, "states": Mouths.STATES},
 			"facial_hair": {"areas": FacialHairSettings.PARTS, "lengths": FacialHairSettings.LENGTHS,
 				"steps": LowpolyFacialHair.STEPS, "draw_order": LowpolyFacialHair.DRAW_ORDER,
-				"owner": LowpolyFacialHair.owner(["mustache", "goatee"], "long")}})
+				"owner": LowpolyFacialHair.owner(["mustache", "goatee"], "long")},
+			"hair_parts": _hair_parts()})
 	quit()
+
+
+## Hair as the game has it (HairSettings, LowpolyHair): the values and what they may be, the stock styles (as chosen,
+## and as built), and every number the build works from. lowpoly/hair.py holds its own to these (check.py).
+func _hair_parts() -> Dictionary:
+	var styles: Array = []
+	for name in HairSettings.style_names():
+		var chosen := HairSettings.style_values(name)
+		styles.append({"name": name, "chosen": chosen, "built": HairSettings.clean(chosen)})
+	return {"areas": HairSettings.AREAS, "keys": HairSettings.KEYS, "lengths": HairSettings.LENGTHS,
+		"steps": HairSettings.STEPS, "stands": HairSettings.STANDS, "fronts": HairSettings.FRONTS,
+		"backs": HairSettings.BACKS, "hangs": HairSettings.HANGS, "on_top": HairSettings.ON_TOP,
+		"draw_order": HairSettings.DRAW_ORDER, "owner": HairSettings.OWNER, "default_tie": HairSettings.DEFAULT_TIE,
+		"own_shapes": HairSettings.OWN_SHAPES, "start_style": HairSettings.START_STYLE, "styles": styles,
+		"bob_steps": LowpolyHair.BOB_STEPS, "hairline": LowpolyHair.HAIRLINE, "slabs": LowpolyHair.SLABS,
+		"bob": LowpolyHair.BOB, "bangs": LowpolyHair.BANGS, "hang_from": LowpolyHair.HANG_FROM,
+		"hang_thick": LowpolyHair.HANG_THICK, "hang_rows": LowpolyHair.HANG_ROWS,
+		"hang": [LowpolyHair.HANG_MID, LowpolyHair.HANG_CLEAR, LowpolyHair.HANG_NEAR_X, LowpolyHair.HANG_FADE,
+			LowpolyHair.FOLLOW_HEAD, LowpolyHair.FOLLOW_CHEST],
+		"spike": [LowpolyHair.SPIKE_HIGH, LowpolyHair.SPIKE_LEAN, LowpolyHair.SPIKE_SUNK],
+		"spikes": LowpolyHair.spike_spots(),
+		"crest_shape": [LowpolyHair.CREST_HIGH, LowpolyHair.CREST_HALF, LowpolyHair.CREST_SUNK],
+		"crest": LowpolyHair.CREST}
 
 
 ## The eye box, the lid states, and every eye set's cells with each state applied (EyeLids.apply): the game's own

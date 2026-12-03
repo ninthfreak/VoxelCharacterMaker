@@ -74,6 +74,10 @@ static func _characters(t: TestReport, library: LowpolyLibrary) -> void:
 		var req: CharacterRequest = c[1]
 		req.held = []                                     # what is held or carried is one side's: not looked at
 		req.carried = []
+		if String(req.hair.get("hair_front", "")) == "swept":
+			req.hair = req.hair.duplicate()                # swept bangs are longer on one side, the one thing meant to
+			req.hair["hair_front"] = "straight"            # differ: looked at with straight ones
+			c[0] = "%s (bangs straight, not swept)" % c[0]
 		var f := LowpolyAssembler.assemble(library, req)
 		var r := _unmirrored(_polys(f, false))
 		var cloth: Array = []

@@ -2,14 +2,14 @@
 class_name CharacterEditor
 extends Control
 
-## The in-engine character editor (SPEC.md section 8), as five separate tabs:
+## The in-engine character editor (SPEC.md section 8), as four separate tabs:
 ##
-##   Hair          hair styles, made as clothes are: where one covers the head, its shape (a ponytail, a bun)
 ##   Clothes       every clothing item with all its parameters and its special
 ##                 shapes, cycled through the eight bodies
 ##   Items         held items (weapons, shields, tools, potions), built from simple parts
 ##   Character     any combination of the above, as a whole character, posed; saved characters
-##                 (the tab was called Preview: PreviewWorkspace)
+##                 (the tab was called Preview: PreviewWorkspace). A character's hair is its own values, chosen here:
+##                 there was a Hair tab where hair styles were made as items, and it is gone
 ##   Misc          things with simple editing needs, chosen in a bar at its left: gas mask palettes, face mask
 ##                 textures (MiscWorkspace)
 ##
@@ -30,7 +30,7 @@ const STATE_PATH := "user://editor_state.cfg"
 ## What the window and its message boxes are called (the project's own name is from when the characters were voxels).
 const APP_NAME := "Character Maker"
 ## A tab's name in an older state file, and what it is now.
-const OLD_TAB_NAMES := {"Preview": "Character", "Face & Hair": "Hair"}
+const OLD_TAB_NAMES := {"Preview": "Character", "Face & Hair": "Character", "Hair": "Character"}
 ## How long a message stays up by the pointer.
 const TOAST_SECONDS := 4.5
 
@@ -45,7 +45,6 @@ var library: LowpolyLibrary = null
 var wardrobe: Wardrobe = null
 var history := EditHistory.new()
 
-var hair_tab: HairWorkspace = null
 var clothes: ClothesWorkspace = null
 var items: ItemsWorkspace = null
 var preview: PreviewWorkspace = null
@@ -55,7 +54,7 @@ var workspaces: Array = []
 ## always visible and always in the same place"). One of the wardrobe's saved characters, or "" when it has none.
 ## It is CHANGED only on the Character tab; the other tabs make parts, and show them on it.
 var character_id: String = ""
-## The body and head on the stand: what the tabs that make parts (Hair, Clothes, Items) show. They are the current
+## The body and head on the stand: what the tabs that make parts (Clothes, Items) show. They are the current
 ## character's own, unless another was chosen in a bar there to try a part on: that changes nothing of the
 ## character, and it is REMEMBERED from tab to tab (owner, 2026-12: "it doesn't always maintain context of which
 ## body is selected" -- a visit to the Character tab used to put the character's own back). It is forgotten when
@@ -261,12 +260,11 @@ func _build_ui() -> void:
 
 	_build_dialogs()
 
-	hair_tab = HairWorkspace.new()
 	clothes = ClothesWorkspace.new()
 	items = ItemsWorkspace.new()
 	preview = PreviewWorkspace.new()
 	misc = MiscWorkspace.new()
-	workspaces = [hair_tab, clothes, items, preview, misc]
+	workspaces = [clothes, items, preview, misc]
 	for ws in workspaces:
 		var w: Workspace = ws
 		w.name = w.title()

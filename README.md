@@ -28,12 +28,13 @@ against the Python corner by corner.
 | Clothing layers: underclothes, clothes, outerwear, armor, over everything; the highest shows | done |
 | Faces: eye sets, colors, twelve lid states, lids, brows, a mouth, six skin tones | done |
 | Facial hair: a length for each of four areas of the face, on the character | done |
+| Hair: a cut (a length for each of four areas of the scalp), a front, a back and something on top, on the character; 13 stock styles | done |
 | Glasses: round or square, thin or thick, lenses none, clear, tinted or solid, frame and lens colors, on the character | done |
 | Masks: a full face (flat, plain or hockey) or a First World War gas mask, a color, on the character | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
-| One-file wardrobe (v5: saved characters, held items, layers) with exact round-trip | done; older files and the old facial hair styles still open |
+| One-file wardrobe (v14: saved characters, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items, still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
-| Editor: four tabs (Hair, Clothes, Items, Character); smooth shading by default, flat to choose | done |
+| Editor: four tabs (Clothes, Items, Character, Misc); smooth shading by default, flat to choose | done |
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
 | Hood (raised or lowered) | done |
 | Shapes of their own: long beard, ponytail, bun, horns, pauldrons (replacing the voxel drawn shape) | done |
@@ -63,12 +64,11 @@ Shading**. What is chosen there is the same on every tab. On the tabs that
 make parts, another body is a try-on: the character keeps its own. Drag turns
 the view, right-drag moves it, the wheel zooms.
 
-- **Hair** -- hair styles are made here: the list of styles stays in sight,
-  and under it are pages for a style's name and shape (a ponytail, a bun),
-  where it covers the head (painted on the figure), and its palettes. Its
-  color is the character's own hair color, chosen on the Character tab.
-  Nothing else of the face is made in the editor: a beard is four values of
-  the character, and eye sets and face accessories are a fixed handful.
+Nothing of the head is made in the editor: hair and a beard are values of
+the character, chosen on the Character tab, and eye sets and face accessories
+are a fixed handful. (There was a Hair tab, where hair styles were made as
+items.)
+
 - **Clothes** -- the list of items stays in sight; under it are pages:
   - *Item*: name, category, palette, and its **Layer** (Underclothes,
     Clothes, Outerwear, Armor or Over everything). Where two worn things
@@ -103,7 +103,12 @@ the view, right-drag moves it, the wheel zooms.
   changed, from what the other tabs make; posed or animated (idle, walk).
   What is chosen here is the character's at once, and Ctrl+Z undoes it.
   Pages: *Who* (its name; New, Duplicate, Delete; the game builds a character
-  by its name), *Face & hair* (skin tone, eyelids, mouth, brows, eyes, hair,
+  by its name), *Face & hair* (skin tone, eyelids, mouth, brows, eyes;
+  hair: a Style, one of 13 stock ones, which sets the menus under it, each of
+  which can be changed after: Top, Sides, Back and Nape, each None, Stubble,
+  Buzz, Short, Medium or Long; Front, the bangs: Straight, Swept, Parted or
+  Spiky; Behind: Bob, Shoulder length, Long hair, Ponytail or Bun; On top:
+  Spikes or Crest; and Tie color, a ponytail's;
   face accessory, facial hair: Mustache, Sideburns, Goatee and Cheeks,
   each None, Stubble, Short, Medium or Long, and glasses: Round or Square,
   Thin or Thick, Lenses, Frame color, Lens color, and a mask: Full face or
@@ -113,7 +118,9 @@ the view, right-drag moves it, the wheel zooms.
   hip and on the back). **Skin tone, Hair color and Eye color**
   are chosen here, for the character: each menu has the natural colors and
   then "Another color...", for any of the game's 64. The hair, the brows and a
-  beard all take the one hair color, whatever the hair style.
+  beard all take the one hair color, however the hair is worn.
+- **Misc** -- things with simple editing of their own, chosen in a bar at its
+  left: gas mask palettes, and face mask textures painted on a grid.
 
 **Colors.** The game has one fixed list of 64 colors: Resurrect 64, by Kerrie
 Lake. Each has a name, a run and a number counted from the dark end ("blue 1"
@@ -164,7 +171,7 @@ code and the tests run headless, so to look at a tab:
 xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tools/screenshot_editor.gd -- --out docs/renders --tab Character --preview outfit=dress --preview pose=sitting
 ```
 
-Other options: `--tab Hair --section Regions`, `--tab Clothes --select
+Other options: `--tab Clothes --section Regions`, `--tab Clothes --select
 skirt`, `--view back`, `--set body_id=female_short`, `--scroll PX`,
 `--name FILE`. Drop `xvfb-run -a` on a machine with a display.
 
@@ -181,9 +188,9 @@ godot --headless --path . --script res://tools/bench_editor.gd
 core/            the wardrobe model, eye sets and lid states, mouths, the game's 64
                  colors (game_colors.gd), reading older wardrobe files,
                  region map, the character request, the axes
-core/lowpoly/    the low-poly figure: library, assembler, face, facial hair,
-                 special shapes, hanging cloth, posing in full precision
-core/specials/   special shapes' settings (and facial hair's)
+core/lowpoly/    the low-poly figure: library, assembler, face, hair, facial
+                 hair, special shapes, hanging cloth, posing in full precision
+core/specials/   special shapes' settings (and hair's and facial hair's)
 runtime/         the rig the game uses, the test poses, a demo scene
 editor/          the in-engine editor, which calls the same core
 editor/workspaces/   its four tabs

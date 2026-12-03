@@ -31,9 +31,12 @@ than silently changing course.
   2026-12; the owner: "That was a terrible way to implement"). Before giving a part a property, ask whose it is.
 - **A few values on the character beat a maker.** Facial hair is four lengths on the character (mustache,
   sideburns, goatee, cheeks), not an item made on a page of its own (it was, until 2026-12; the owner: "you made
-  a beard maker which is unnecessary when each character can just have those values"). Only hair styles, clothes
-  and held items are made in the editor. Before building a page that makes a kind of thing, ask how many of them
-  there will ever be, and whether a handful of values on the character says the same.
+  a beard maker which is unnecessary when each character can just have those values"). Hair is the same since
+  2026-12: a length for each of four areas of the scalp, a front, a back and something on top, with stock styles
+  that are nothing but named sets of those values (it was an item made on a Hair tab by painting the head's
+  regions, and every style came out a helmet). Only clothes and held items are made in the editor. Before building
+  a page that makes a kind of thing, ask how many of them there will ever be, and whether a handful of values on
+  the character says the same.
 - **Nothing comes and goes.** A control that does not apply now is grayed out where it stands, and says why; it is
   not hidden. A choice made on one tab is still made after a visit to another.
 - Anything the owner edits must be edited by hand: click, drag, handles in the view. Number boxes are for fine work

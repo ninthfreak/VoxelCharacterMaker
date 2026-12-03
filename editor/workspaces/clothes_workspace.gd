@@ -82,7 +82,8 @@ func make_request() -> CharacterRequest:
 	var mine := clothes.as_worn()                        # the item being edited, or nothing
 	if show_mode == SHOW_ITEM:
 		request.features = []
-		request.facial = {}                              # its bare body: no hair, and no beard either
+		request.hair = {}                                # its bare body: no hair, and no beard either
+		request.facial = {}
 		request.held = []
 		request.carried = []
 		request.worn = mine

@@ -2,8 +2,8 @@
 class_name CharacterRequest
 extends RefCounted
 
-## What a character is made of: a body, a head, a skin tone, the wardrobe, the clothes worn, the features (hair,
-## facial hair, a face accessory), what it holds, the eyes and their lid state, and a mouth. LowpolyAssembler builds the figure from
+## What a character is made of: a body, a head, a skin tone, the wardrobe, the clothes worn, its hair and facial
+## hair, a face accessory, what it holds, the eyes and their lid state, and a mouth. LowpolyAssembler builds the figure from
 ## it; every editor tab makes one.
 ##
 ## Also here: the colors a request resolves to, which the game works out per character rather than per item (the
@@ -14,9 +14,14 @@ var head_shape: String = "round"
 var wardrobe: Wardrobe = null
 ## Clothing: Array of {"item": id, "palette": name}
 var worn: Array = []
-## Features filling slots -- hair, facial hair, a face accessory: the same shape as `worn`. Kept apart because they
-## come from a character's chosen features, not an outfit; dressed exactly like clothing.
+## Features filling slots -- a face accessory: the same shape as `worn`. Kept apart because they come from a
+## character's chosen features, not an outfit; dressed exactly like clothing.
 var features: Array = []
+## Hair: the character's own values (HairSettings: cut_top, cut_sides, cut_back, cut_nape, hair_front, hair_back,
+## hair_on_top), {} for a bald head. There is no hair item.
+var hair: Dictionary = {}
+## The color of a ponytail's tie: one of the game's colors, by name.
+var hair_tie: String = HairSettings.DEFAULT_TIE
 ## Facial hair: {area: length} for the areas of the face that have any (FacialHairSettings: mustache, sideburns,
 ## goatee, cheeks; stubble, short, medium, long). The character's own values: there is no facial hair item.
 var facial: Dictionary = {}
