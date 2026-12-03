@@ -131,7 +131,9 @@ sits on. (The first rebuild was a block with beveled edges; the owner found it t
 
 The five heads follow the ideas of the voxel heads without tracing them, and share what lets faces, hair and hats fit
 any of them: the size (16 tall, 14 deep, 16 wide, the oval 14), the ears level with the eyes, one layout of polygons
-with an edge on every head region, and the face.
+with an edge on every head region, and the face. Each ear comes out of the head with its lower front corner on the
+lower front corner of the facet it is on (owner, 2026-12: so that hair does not grow all round it); `heads.py` works
+out where its root goes for that, and checks it.
 
 **The face** is the one part that cannot simply be made round: the eyes are big, the same on every head (the
 owner's rule), and have to lie flat. So the front of every head has a flat part, 8 units tall (heights 29 to 37): two

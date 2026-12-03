@@ -353,6 +353,10 @@ fit — §5); strong keeps its square jaw under a
 rounded crown; boxy stays boxy. *(Low-poly, owner 2026-12: under the jaw both draw in toward the neck; neither ends
 in a flat base as wide as the jaw.)*
 
+*Low-poly ears (owner, 2026-12; NOTES 4zzl):* each ear comes out of the head with its lower front corner on the lower
+front corner of the facet it is on (behind the side seam, between heights 31 and 37), so that hair laid on that facet
+does not grow in front of the ear or under it on that facet. The ear's size and shape are as they were.
+
 ## 5. Faces: eyes, lids and brows
 
 Eyes with a lid-and-brow system; **no mouths**. (Owner, 2026-11: the original "no brows" became one brow line that

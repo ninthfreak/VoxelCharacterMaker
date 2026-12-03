@@ -2817,6 +2817,40 @@ villager in Skull, through a rename and a round trip; the editor's tab, page by 
 `lowpoly/check.py` (240); the expected file regenerated with three painted masks (Skull, War paint, and an uneven
 test texture), so Python and the game agree on every corner; the tab looked at, page by page.
 
+## 4zzl. The ears moved down and forward to their facet's corner
+
+**What the owner said** (2026-12): "Hair grows all around the ear, this isn't natural looking. If the character's ears
+moved down toward the neck a little, and forward toward the face a little, they could match their lower forward corner
+with the lower forward corner of the head's facet the ear is already on. If this was done, it would make the hair
+styles look a lot better, without having to make special rules about where they hair grows in relationship to the
+ear. It would barely impact how the ear is perceived." And: "I'd prefer if you just did the movement I said without
+judging for yourself."
+
+**Why hair went all round it.** An ear sits on one facet of the head: behind the side seam, between the rings at 31
+and 37 (region mid_head, back). Its root was 31.2 to 34.4 high and 0.1 to 0.6 of the facet's width back from the seam,
+so a hair style that covers that region laid hair on the strips of the facet under the ear and in front of it as well
+as above and behind.
+
+**Built as said.** The ear's lower front edge (from its corner buried 0.35 inside the head out to its tip) now comes
+out of the head exactly at the facet's lower front corner, on every head and both sides. Moving the root's buried
+corner to the facet's corner was not enough: the edge runs outward, back and up, so it came out about 0.21 behind and
+0.10 above it. `heads.py` (`_ear_root`) works out where the root goes for the edge to pass through the corner: about
+30.9 high and 0.05 of the facet's width in front of the seam (inside the head). The ear moved 0.30 down (1.2 cm) and
+0.56 to 0.67 forward (2.2 to 2.7 cm), by head. The ear's size and shape are as they were. Its other three edges come out within 0.02 of the facet's edges
+(the facet bends).
+- Inside the head an ear now goes a little below 31, the bottom of its band. Nothing made of regions covers an ear,
+  so the band checks (`heads.py`, `body.py`) no longer count ears; `heads.py` checks the new rule instead.
+- On a bald head a sideburn stops at the top of the ear: 34.4 before, now 34.1 (`facial_hair.py`,
+  `LowpolyFacialHair.EAR_TOP`; the ear's top is 34.09 to 34.10 on the five heads).
+- Glasses' arms and the gas mask's straps find the ears from the head as it is, so they followed on their own.
+
+**What the pictures show** (shown to the owner, not kept in the repository): the ear's front edge is on the hair's front edge.
+The two starter hair styles (short crop, ponytail) also cover the band under the ear at the back of the head (region
+lower_head, back), so they still have hair below the ear there.
+
+**Checked**: the Godot suite (1049); `lowpoly/check.py` (240); the expected file regenerated, so the game and Python
+agree on the new heads corner for corner.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

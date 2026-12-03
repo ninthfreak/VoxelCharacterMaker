@@ -354,11 +354,12 @@ def check(body):
         if r["hidden"]: continue
         z0, z1 = body["bands"][r["band"]][:2]; lo, hi = r["pts"][:, 2].min(), r["pts"][:, 2].max()
         if lo < z0 - 1e-6 or hi > z1 + 1e-6:
-            stray.append((r["key"], round(float(lo), 2), round(float(hi), 2)))
+            ear = (r.get("at") or ("",))[0] == "ear"                 # an ear goes a little below 31 inside the head (heads.py)
+            stray.append((r["key"], round(float(lo), 2), round(float(hi), 2), ear))
     allowed = ("hips", "upper_thigh", "shoulder", "hand", "foot", "crown", "lower_head")
-    bad = [s for s in stray if s[0].split(".")[0] not in allowed]
+    bad = [s[:3] for s in stray if s[0].split(".")[0] not in allowed and not s[3]]
     ok &= not bad
-    lines.append(f"  polygons outside their band's heights: {len(stray)} by design (leg opening, arm and foot ends)" + (f" | UNEXPECTED: {bad}" if bad else ""))
+    lines.append(f"  polygons outside their band's heights: {len(stray)} by design (leg opening, arm and foot ends, ears)" + (f" | UNEXPECTED: {bad}" if bad else ""))
     bad = [k for k, w in body["shares"].items() if abs(sum(w.values()) - 1.0) > 1e-9 or not set(w) <= set(PARENT) or len(w) > 4]
     blended = sum(1 for w in body["shares"].values() if len(w) > 1)
     ok &= not bad and set(body["pivots"]) == set(PARENT)
