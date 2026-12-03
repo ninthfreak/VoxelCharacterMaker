@@ -102,11 +102,12 @@ static func _wardrobe_v2(t: TestReport) -> void:
 				"special_type": "skirt", "special_params": {"length": "to_knee", "flare": 2.0}, "edge_style": "soft",
 				"mirror": true, "roles": ["cloth"], "colourways": {"default": {"cloth": "ink"}}},
 		},
-		"outfits": {},
+		"outfits": {"plain": [{"item": "old_hair", "colourway": "default"}, {"item": "old_skirt", "colourway": "default"}]},
 	}
 	var migrated := Wardrobe.from_json(v1)
 	if t.check(migrated != null, "a version 1 file loads"):
-		t.check(migrated.item("old_hair") == null, "its hair item is left out: hair is a character's own values now")
+		t.check(migrated.item("old_hair") == null and migrated.outfits["plain"] == [{"item": "old_skirt", "palette": "default"}],
+			"its hair item is left out, and so is an outfit's entry for it: hair is a character's own values now")
 		t.check_equal(migrated.item("old_skirt").special_types(), ["skirt"] as Array[String],
 			"its special item becomes an item with one special shape")
 		t.check_equal(typeof(migrated.item("old_skirt").special_params(0)["flare"]), TYPE_INT,

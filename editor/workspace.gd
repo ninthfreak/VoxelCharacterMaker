@@ -12,7 +12,7 @@ extends HSplitContainer
 ## Laid out so that each page starts with its job (owner's usability check, docs/NOTES.md 4zq):
 ##
 ##   the view            its buttons, then ONE bar for what figure is shown: Body, Head, Pose, Shading, and what a
-##                       tab adds (Show, Hair, Animation). These were at the top of every page of every tab.
+##                       tab adds (Show, Animation). These were at the top of every page of every tab.
 ##   the column          `top`: what stays in sight on every page (the Clothes tab's list of items); then the
 ##                       pages (sub-tabs), each a part that stays put (page_head) over a part that scrolls (page).
 ##

@@ -7,7 +7,7 @@ extends EditorPanel
 ##
 ## Clothing is listed under its layers, the outermost first, as on the Character tab: what is higher in the list
 ## shows over what is lower. In a layer it is by kind (a belt, a top, boots, a bottom) and then by name. A feature
-## slot's list starts with "(none)" -- bald, clean-shaven -- which is a choice like any other.
+## slot's list starts with "(none)" -- no face accessory -- which is a choice like any other.
 
 const NONE_ID := ""
 const HEADING := "#"                ## in _ids: this row is a layer's name, not an item

@@ -57,7 +57,8 @@ extends RefCounted
 ##      "cut_nape" (a length for each area of the scalp), "hair_front", "hair_back", "hair_on_top", and "hair_tie" (the
 ##      color of a ponytail's tie). There are no hair items: an older file's are left out as it is read, and a
 ##      character that wore one has a stock style in its place (a ponytail or a bun if the item had that shape,
-##      otherwise a short cut).
+##      otherwise a short cut; bald if it covered nothing, stubble if colored as stubble), keeping the tie's color and
+##      a hair color of the item's own. An outfit's entries for hair items are left out too.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
@@ -722,6 +723,30 @@ func to_json() -> Dictionary:
 	}
 
 
+## A character of a file from before version 14 wore a hair item: values stand for it (HairSettings.from_old_item),
+## and what its colors said is kept. The tie keeps its color. Hair in a color of its own (not the character's hair
+## color) makes that the character's hair color; the brows stay as they were (from version 7 they took the
+## character's color; before, there was none but the item's). Hair colored as stubble is stubble.
+static func _from_old_hair(c: CharacterDef, it: GarmentItem, palette: String, version: int) -> void:
+	if not it.has_palette(palette):
+		palette = it.first_palette()
+	var kinds: Array = []
+	for sp in it.specials:
+		kinds.append(String((sp as Dictionary).get("type", "")))
+	var hair_color := ""
+	for key in it.coverage.keys():
+		hair_color = it.color_name_for(palette, String((it.coverage[key] as Dictionary)["role"]))
+		break
+	c.set_hair(HairSettings.from_old_item(kinds, not it.coverage.is_empty(), hair_color == GameColors.REF_STUBBLE))
+	var tie := it.color_name_for(palette, "tie")
+	if GameColors.has(tie):
+		c.hair_tie = tie
+	if not GameColors.is_reference(hair_color) and GameColors.is_hair(hair_color) and hair_color != c.hair_color:
+		if version >= 7 and c.brow_hair.is_empty():
+			c.brow_hair = c.hair_color
+		c.hair_color = hair_color
+
+
 static func from_json(data: Dictionary) -> Wardrobe:
 	if String(data.get("format", "")) != FORMAT:
 		push_error("not a wardrobe file (format is '%s')" % data.get("format", ""))
@@ -736,25 +761,23 @@ static func from_json(data: Dictionary) -> Wardrobe:
 		data = WardrobeUpgrade.to_current(data)
 
 	var w := Wardrobe.new()
+	var dropped := {}                                    ## hair items of an older file: hair is no item now (version 14)
 	var raw_items: Dictionary = data.get("items", {})
 	for item_id in raw_items.keys():
 		var raw: Dictionary = raw_items[item_id]
-		# Version 1 kept hair among the clothes; hair is no item now (version 14), so those are left out.
+		# Version 1 kept hair among the clothes: those are left out, and so are an outfit's entries for them.
 		if version < 2 and String(raw.get("category", "")) == "hair":
+			dropped[String(item_id)] = true
 			continue
 		w.items[String(item_id)] = GarmentItem.from_json(String(item_id), raw, GarmentItem.CLOTHES)
 
 	var raw_features: Dictionary = data.get("features", {})
-	var old_hair := {}                                   ## before version 14: hair item -> the kinds of its special shapes
+	var old_hair := {}                                   ## before version 14: hair item id -> the item, as it was read
 	if raw_features.get("hair") is Dictionary:
 		for hair_id in (raw_features["hair"] as Dictionary).keys():
-			var kinds: Array = []
-			var one: Variant = raw_features["hair"][hair_id]
-			if one is Dictionary and (one as Dictionary).get("specials") is Array:
-				for sp in (one as Dictionary)["specials"]:
-					if sp is Dictionary:
-						kinds.append(String((sp as Dictionary).get("type", "")))
-			old_hair[String(hair_id)] = kinds
+			dropped[String(hair_id)] = true
+			if raw_features["hair"][hair_id] is Dictionary:
+				old_hair[String(hair_id)] = GarmentItem.from_json(String(hair_id), raw_features["hair"][hair_id], "hair")
 	for slot_name in raw_features.keys():
 		if not GarmentItem.FEATURE_SLOTS.has(String(slot_name)):
 			continue                                     # facial hair items (before version 9), hair items (before 14)
@@ -778,6 +801,8 @@ static func from_json(data: Dictionary) -> Wardrobe:
 		var worn: Array = []
 		for entry in (raw_outfits[name] as Array):
 			var e: Dictionary = entry
+			if dropped.has(String(e.get("item", ""))):
+				continue
 			worn.append({
 				"item": String(e.get("item", "")),
 				"palette": String(e.get("palette", GarmentItem.DEFAULT_PALETTE)),
@@ -790,10 +815,9 @@ static func from_json(data: Dictionary) -> Wardrobe:
 			var raw_one: Variant = raw_characters[character_id]
 			if raw_one is Dictionary:
 				var c := CharacterDef.from_json(String(character_id), raw_one)
-				# before version 14 it wore a hair item: a stock style stands for it
 				var wore := String((raw_one as Dictionary).get("hair_id", ""))
 				if version < 14 and old_hair.has(wore):
-					c.set_hair(HairSettings.from_old_item(old_hair[wore]))
+					_from_old_hair(c, old_hair[wore], String((raw_one as Dictionary).get("hair_palette", "")), version)
 				w.characters[String(character_id)] = c
 
 	# Version 13. An older file has neither: it opens with the starters.

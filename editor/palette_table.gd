@@ -17,8 +17,8 @@ signal palette_chosen(palette: String)
 signal color_chosen(palette: String, role: String, color: String)
 
 var editor: CharacterEditor = null
-## The color references a role may take instead of a color: hair's and a beard's may follow the hair color, a
-## iris's the eye color; a garment's has no use for one. (A cell that holds one already is offered that one all
+## The color references a role may take instead of a color: a beard's (a face accessory) may follow the hair color,
+## an iris's the eye color; a garment's has no use for one. (A cell that holds one already is offered that one all
 ## the same.)
 var refs: Array = []
 ## The cells, by "palette/role", and the rows' markers, by palette: what a press reaches.

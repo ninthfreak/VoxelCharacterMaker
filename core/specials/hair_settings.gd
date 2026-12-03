@@ -202,10 +202,17 @@ static func describe(values: Dictionary) -> String:
 
 
 ## The values that stand for a hair style of an older file (a hair item, made by painting regions): a ponytail or a
-## bun if it had that shape, otherwise a short cut.
-static func from_old_item(shapes: Array) -> Dictionary:
+## bun if it had that shape, otherwise a short cut. An item that covered none of the head grew no hair there (bald,
+## or only its shape); one colored as stubble was a shaved head (stubble wherever there was hair).
+static func from_old_item(shapes: Array, covered: bool = true, stubble: bool = false) -> Dictionary:
+	var out := style_values(START_STYLE)
 	if shapes.has("ponytail"):
-		return style_values("Ponytail")
-	if shapes.has("bun"):
-		return style_values("Bun")
-	return style_values(START_STYLE)
+		out = style_values("Ponytail")
+	elif shapes.has("bun"):
+		out = style_values("Bun")
+	if not covered or stubble:
+		for key in CUT_KEYS:
+			out[key] = "stubble" if covered else NONE
+		out["hair_front"] = NONE
+		out["hair_on_top"] = NONE
+	return out

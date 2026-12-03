@@ -121,7 +121,7 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	request.worn = live_worn(wardrobe)
 	var features: Array = []
 	request.hair = hair()
-	request.hair_tie = hair_tie
+	request.hair_tie = hair_tie if GameColors.has(hair_tie) else HairSettings.DEFAULT_TIE    # not magenta
 	request.facial = facial()
 	request.glasses = glasses_settings()
 	request.mask = mask_settings(wardrobe)

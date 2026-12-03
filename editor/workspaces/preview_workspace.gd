@@ -157,9 +157,9 @@ var _guard := 0
 ## What a choice is called in the Edit menu ("Set hair of Farmer").
 const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone", "hair_color": "hair color",
 	"eye_color": "eye color", "eye_set_id": "eyes",
-	"eye_palette": "eye colors", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "cut_top": "hair on top",
-	"cut_sides": "hair on the sides", "cut_back": "hair on the back", "cut_nape": "hair on the nape",
-	"hair_front": "bangs", "hair_back": "hair behind", "hair_on_top": "hair on top of the head", "hair_tie": "hair tie color",
+	"eye_palette": "eye colors", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "cut_top": "hair length on top",
+	"cut_sides": "hair length on the sides", "cut_back": "hair length at the back", "cut_nape": "hair length at the nape",
+	"hair_front": "bangs", "hair_back": "hair behind", "hair_on_top": "spikes or crest", "hair_tie": "hair tie color",
 	"mustache": "mustache", "sideburns": "sideburns", "goatee": "goatee", "cheeks": "cheeks",
 	"accessory_id": "face accessory", "accessory_palette": "face accessory colors", "right_hand_id": "right hand",
 	"right_hand_palette": "right hand colors", "left_hand_id": "left hand", "left_hand_palette": "left hand colors",
@@ -239,6 +239,9 @@ func _build() -> void:
 	_hair_style_pick = picker(face, "Style", [MIXED] + HairSettings.style_names(), ["(Custom)"] + HairSettings.style_names(),
 		func(value: String) -> void: _choose_hair_style(value))
 	_hair_style_pick.tooltip_text = "A stock style sets everything below at once. Change anything after, and it is your own."
+	# The menus show the hair as built, which can hide what was chosen (the sides under a bob; spikes on a top too
+	# short for them): choosing what a menu shows again sets it to just that.
+	_hair_style_pick.allow_reselect = true
 	note(face, "The cut: how long the hair is on each part of the head.")
 	for key in HairSettings.KEYS:
 		if key == "hair_front":
@@ -247,6 +250,7 @@ func _build() -> void:
 		var hair_pick := picker(face, HairSettings.label(key), options,
 			options.map(func(o: String) -> String: return HairSettings.option_label(key, o)),
 			func(value: String) -> void: _choose(key, value))
+		hair_pick.allow_reselect = true
 		_hair_picks[key] = hair_pick
 	_hair_tie_pick = picker(face, "Tie color", [], [],
 		func(value: String) -> void: _choose_color("hair_tie", _hair_tie_pick, value, "Tie color"))

@@ -77,6 +77,13 @@ static func _values(t: TestReport) -> void:
 		and HairSettings.from_old_item(["shape", "bun"]) == HairSettings.style_values("Bun")
 		and HairSettings.from_old_item([]) == HairSettings.style_values(HairSettings.START_STYLE),
 		"a hair item of an older file stands for a stock style: a ponytail or a bun if it had that shape, otherwise the starting style")
+	var shaved := HairSettings.from_old_item([], true, true)
+	var tail_only := HairSettings.from_old_item(["ponytail"], false)
+	t.check(HairSettings.is_bald(HairSettings.from_old_item([], false))
+		and shaved["cut_top"] == "stubble" and shaved["cut_sides"] == "stubble" and shaved["cut_back"] == "stubble"
+		and shaved["cut_nape"] == "stubble" and shaved["hair_front"] == "none"
+		and tail_only["cut_top"] == "none" and tail_only["hair_back"] == "ponytail",
+		"one that covered none of the head grows no hair there (bald, or only its shape); one colored as stubble is stubble")
 
 
 static func _in_the_file(t: TestReport) -> void:
@@ -101,6 +108,10 @@ static func _in_the_file(t: TestReport) -> void:
 	who.set_hair(HairSettings.style_values("Bun"))
 	t.check(who.hair_front == "none" and who.hair_on_top == "none" and HairSettings.style_of(who.hair_chosen()) == "Bun",
 		"choosing a style sets every value, clearing what the style does not name")
+	who.set_hair(HairSettings.style_values("Ponytail"))
+	who.hair_tie = "no such color"
+	t.check(who.make_request(w).hair_tie == HairSettings.DEFAULT_TIE,
+		"a tie in no color of the game's is built in the default tie color, not magenta")
 
 	# a version 13 file as it was: hair styles as items, a character naming the one it wears
 	var data: Dictionary = w.to_json().duplicate(true)
@@ -109,17 +120,33 @@ static func _in_the_file(t: TestReport) -> void:
 		"palettes": {"default": {"hair": "@hair"}}, "coverage": {"crown.L.F": {"role": "hair", "bulk": 1}}}
 	var tail: Dictionary = crop.duplicate(true)
 	tail["specials"] = [{"type": "ponytail", "params": {}}]
+	tail["roles"] = ["hair", "tie"]
+	tail["palettes"] = {"default": {"hair": "@hair", "tie": "teal 3"}, "dark": {"hair": "@hair", "tie": "blue 3"}}
 	var knot: Dictionary = crop.duplicate(true)
 	knot["specials"] = [{"type": "bun", "params": {}}]
-	data["features"]["hair"] = {"short_crop": crop, "ponytail": tail, "top_knot": knot}
-	var wore := {"farmer": "short_crop", "traveler": "ponytail", "villager": "top_knot", "elder": ""}
+	var dyed: Dictionary = crop.duplicate(true)
+	dyed["palettes"] = {"default": {"hair": "blue 3"}}
+	var stubble: Dictionary = crop.duplicate(true)
+	stubble["palettes"] = {"default": {"hair": "@stubble"}}
+	var empty: Dictionary = crop.duplicate(true)
+	empty["coverage"] = {}
+	var drawn: Dictionary = crop.duplicate(true)       # the voxel figure's drawn shape at the nape was the ponytail
+	drawn["specials"] = [{"type": "shape", "params": {"anchor": "nape"}}]
+	data["features"]["hair"] = {"short_crop": crop, "ponytail": tail, "top_knot": knot, "dyed": dyed, "shaved": stubble,
+		"empty": empty, "drawn": drawn}
+	for id in ["dyed_one", "shaved_one", "empty_one", "drawn_one", "dark_tail"]:
+		data["characters"][id] = (data["characters"]["farmer"] as Dictionary).duplicate(true)
+	var wore := {"farmer": "short_crop", "traveler": "ponytail", "villager": "top_knot", "elder": "",
+		"dyed_one": "dyed", "shaved_one": "shaved", "empty_one": "empty", "drawn_one": "drawn", "dark_tail": "ponytail"}
 	for id in wore.keys():
 		var one: Dictionary = data["characters"][id]
 		for key in HairSettings.KEYS:
 			one.erase(key)
 		one.erase("hair_tie")
 		one["hair_id"] = wore[id]
-		one["hair_palette"] = "default"
+		one["hair_palette"] = "dark" if id == "dark_tail" else ("missing" if id == "drawn_one" else "default")
+		one["brow_hair"] = ""
+		one["hair_color"] = "black"
 	var old := Wardrobe.from_json(data)
 	if not t.check(old != null, "a version 13 file (hair styles as items) opens"):
 		return
@@ -130,6 +157,18 @@ static func _in_the_file(t: TestReport) -> void:
 		and HairSettings.is_bald(old.character("elder").hair()) and old.character("traveler").hair_color == "black",
 		"its hair items are left out, and each character that wore one has a stock style in its place: a ponytail or a "
 		+ "bun if the item had that shape, otherwise the starting style; one that wore none is bald; hair colors are kept")
+	var dyed_one := old.character("dyed_one")
+	t.check(old.character("traveler").hair_tie == "teal 3" and old.character("dark_tail").hair_tie == "blue 3"
+		and old.character("farmer").hair_tie == HairSettings.DEFAULT_TIE,
+		"a ponytail's tie keeps the color it had in the palette the character wore")
+	t.check(dyed_one.hair_color == "blue 3" and dyed_one.brow_hair == "black"
+		and old.character("farmer").hair_color == "black" and old.character("farmer").brow_hair.is_empty(),
+		"hair in a color of the item's own makes that the hair color, and the brows stay the color they were")
+	t.check(String(old.character("shaved_one").hair()["cut_top"]) == "stubble"
+		and HairSettings.is_bald(old.character("empty_one").hair())
+		and HairSettings.style_of(old.character("drawn_one").hair_chosen()) == "Ponytail",
+		"hair colored as stubble is stubble; an item that covered nothing is bald; the old drawn shape at the nape is a "
+		+ "ponytail, and a palette the item lacks is its first")
 	var again := old.to_json()
 	t.check(int(again["version"]) == Wardrobe.VERSION and not (again["features"] as Dictionary).has("hair")
 		and not (again["characters"]["farmer"] as Dictionary).has("hair_id")

@@ -14,7 +14,7 @@ extends EditorPanel
 ## for held items already: things are edited by hand in the view (CLAUDE.md).
 ##
 ## Regions are listed head to toe and, while the two sides are alike, only once: the character's left side is what
-## is kept. Features can be limited to the regions that make sense for them (hair: the head).
+## is kept. Features can be limited to the regions that make sense for them (a face accessory: the head).
 
 ## The color role or the thickness a click paints with was changed (what is said by the pointer changes with it).
 signal brush_changed

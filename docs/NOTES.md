@@ -2916,7 +2916,10 @@ straight, swept, parted, spiky), `hair_back` (none, bob, shoulder, long, ponytai
 crest) and `hair_tie` (a ponytail's tie: one of the game's colors). `HairSettings` holds the choices, the thirteen
 stock styles, what overrides what, and why a choice does not apply; `CharacterDef` the values; `CharacterRequest.hair`
 what is built. Wardrobe file version 14. An older file's hair items are left out as it is read, and a character that
-wore one has a stock style: Ponytail or Bun if the item had that shape, otherwise Short back and sides. The starter
+wore one has a stock style: Ponytail or Bun if the item had that shape, otherwise Short back and sides (Bald if the
+item covered nothing; stubble on every area if it was colored as stubble). The tie keeps its color, and hair in a color
+of the item's own becomes the character's hair color (the brows keep theirs). An outfit's entries for hair items are
+left out. The starter
 characters: the elder Balding, the farmer Short back and sides, the traveler a Ponytail, the villager a Bob with bangs.
 
 **How it is built** (`lowpoly/hair.py` first, then `core/lowpoly/lowpoly_hair.gd`, the same operations):

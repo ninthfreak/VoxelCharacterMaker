@@ -5,7 +5,7 @@ extends RefCounted
 ## The editor, driven for real: the editor scene is instantiated and its own methods called, so these check what a
 ## user gets rather than a model of it.
 ##
-## The tabs are checked for what each one is FOR: Hair makes hair styles;
+## The tabs are checked for what each one is FOR:
 ## Clothes cycles the bodies and edits items with their special shapes; Preview puts anything together. The shell's
 ## guarantees -- one undo timeline, nothing unsaved lost without asking, messages that survive a rebuild -- are
 ## checked across them.
@@ -229,6 +229,28 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(undone == 5 and HairSettings.style_of(farmer.hair_chosen()) == "Short back and sides" and farmer.hair_tie == HairSettings.DEFAULT_TIE
 		and Workspace.option_value(style) == "Short back and sides" and not _hair_pieces(pv).has("shape:ponytail"),
 		"each of those was one undo step: five undone, and the farmer has his hair back", "%d undone" % undone)
+
+	# The menus show the hair as built, which can hide what was chosen: choosing what a menu shows sets just that.
+	var before_kept: int = ed.history._at
+	for pair in [["cut_top", "long"], ["cut_nape", "medium"], ["hair_back", "bob"], ["hair_front", "straight"]]:
+		_pick(pv._hair_picks[pair[0]], pair[1])
+	var shown_as := Workspace.option_value(style)
+	var sides_kept := ed.wardrobe.character("farmer").cut_sides
+	_pick(style, "Bob with bangs")
+	t.check(style.allow_reselect and shown_as == "Bob with bangs" and sides_kept == "short"
+		and ed.wardrobe.character("farmer").hair_chosen() == HairSettings.style_values("Bob with bangs"),
+		"a bob put together by hand is shown as the stock style it looks like, and choosing that style sets all of "
+		+ "it, the short sides kept under the bob too", "%s, sides %s" % [shown_as, sides_kept])
+	_pick(on_top, "spikes")
+	_pick(pv._hair_picks["cut_top"], "buzz")
+	var spikes_kept := ed.wardrobe.character("farmer").hair_on_top
+	_pick(on_top, "none")
+	_pick(pv._hair_picks["cut_top"], "long")
+	t.check(on_top.allow_reselect and spikes_kept == "spikes" and ed.wardrobe.character("farmer").hair_on_top == "none"
+		and Workspace.option_value(on_top) == "none",
+		"spikes kept under a buzzed top (On top shows None) are cleared by choosing None: grown out again, no spikes")
+	while ed.history._at > before_kept:
+		ed.undo()
 	ed.select_character("traveler")                     # a ponytail, under a hooded cloak
 	t.check(Workspace.option_value(style) == "Ponytail" and not pv._hair_tie_pick.disabled and _hair_pieces(pv).has("shape:ponytail"),
 		"another character picked: the menus are its own (the traveler's ponytail)")
@@ -589,6 +611,15 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 	ed.select_character("farmer")
 	t.check(_owners(cl).keys() == ["skirt"],
 		"on a character with hair and a beard too: its bare body has neither", ", ".join(_owners(cl).keys()))
+	var farmer_c := ed.wardrobe.character("farmer")
+	var had := [farmer_c.glasses, farmer_c.mask]
+	farmer_c.glasses = "round"
+	farmer_c.mask = "full_face"
+	var bare := cl.make_request()
+	t.check(bare.glasses.is_empty() and bare.mask.is_empty() and not ed.character_request().mask.is_empty(),
+		"nor the character's glasses or mask")
+	farmer_c.glasses = String(had[0])
+	farmer_c.mask = String(had[1])
 	var worn_before := ed.wardrobe.character("farmer").worn.duplicate(true)
 	var steps_cl: int = ed.history._entries.size()
 	cl.show_mode = ClothesWorkspace.SHOW_ON
