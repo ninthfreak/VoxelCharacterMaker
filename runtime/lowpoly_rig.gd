@@ -9,7 +9,9 @@ extends Node3D
 ## what the body files were made for). Posing turns the bones; nothing is rebuilt. A pose is the game's
 ## (runtime/poses.gd): part name -> Euler angles in degrees, in Godot space.
 ##
-## The rig's origin is at the figure's feet on the ground.
+## The rig's origin is at the figure's feet on the ground. A pose that stands on the ground (its "ground" value,
+## LowpolyPose.drop) lowers the whole skeleton until the lowest foot is there: a crouch lowers the hips instead of
+## lifting the feet.
 ##
 ## Hanging cloth (skirts, capes: LowpolyCloth) is a second skinned mesh on the same skeleton: laid once standing, it
 ## follows the body and the cloth bones (LowpolyPose), which the skeleton has too and which every pose turns. Nothing
@@ -76,6 +78,10 @@ var _material: ShaderMaterial = null
 ## the same, drawn from both sides: for hanging cloth, whose inside shows (lowpoly/picture.py draws it so too)
 var _cloth_material: ShaderMaterial = null
 var _pose: Dictionary = {}
+## how far the current pose lowers the figure, in the asset files' units (LowpolyPose.drop)
+var _drop := 0.0
+## the bare feet at rest (LowpolyPose.feet), for standing on the ground
+var _feet: Dictionary = {}
 var _bone: Dictionary = {}          ## part or cloth bone -> bone index
 var _laid: Array = []
 var _laid_stale := true
@@ -185,6 +191,7 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 	_clear()
 	if figure == null:
 		return
+	_feet = LowpolyPose.feet(figure)
 	skeleton = Skeleton3D.new()
 	skeleton.name = "Skeleton"
 	add_child(skeleton)
@@ -270,11 +277,13 @@ func apply_pose_values(pose: Dictionary) -> void:
 		highlight([])                                # it was drawn where the figure stood
 	if skeleton == null:
 		return
+	var t := LowpolyPose.transforms(_pose, figure.parts)
+	_drop = LowpolyPose.drop(t, _pose, _feet)
 	for part in LowpolyLibrary.PARTS:
 		var i: int = _bone[part]
-		skeleton.set_bone_pose_position(i, _rest_local(part).origin)
+		skeleton.set_bone_pose_position(i, _rest_local(part).origin + _lowered(part, _drop))
 		skeleton.set_bone_pose_rotation(i, _turn(part, _pose).get_rotation_quaternion())
-	var turns := LowpolyPose.cloth_turns(LowpolyPose.transforms(_pose, figure.parts))
+	var turns := LowpolyPose.cloth_turns(t)
 	for bone in LowpolyPose.CLOTH_BONES:
 		var i: int = _bone[bone]
 		skeleton.set_bone_pose_position(i, _rest_local(bone).origin)
@@ -353,14 +362,25 @@ func current_pose() -> Dictionary:
 	return _pose.duplicate()
 
 
+## How far the current pose lowers the figure to stand on the ground, in meters (0 for a pose that does not stand).
+func ground_drop() -> float:
+	return _drop * FigureAxes.UNIT
+
+
+## What standing on the ground moves a part's bone by: the root (the pelvis) comes down, and everything under it with it.
+func _lowered(part: String, drop_units: float) -> Vector3:
+	return Vector3(0.0, -drop_units * FigureAxes.UNIT, 0.0) if _parent(part).is_empty() else Vector3.ZERO
+
+
 ## For every part: the transform that takes a point of the figure at rest to where that part carries it in the pose,
 ## in Godot space. The same transforms the skeleton applies, worked out here so that the figure's corners can be
 ## found without drawing it (picking, and the checks against lowpoly/expected.py).
 func skinning(pose: Dictionary = _pose) -> Dictionary:
 	var global := {}
 	var out := {}
+	var d := _drop if pose == _pose else LowpolyPose.drop(LowpolyPose.transforms(pose, figure.parts), pose, _feet)
 	for part in LowpolyLibrary.PARTS:
-		var local := Transform3D(_turn(part, pose), _rest_local(part).origin)
+		var local := Transform3D(_turn(part, pose), _rest_local(part).origin + _lowered(part, d))
 		var parent := _parent(part)
 		global[part] = local if parent.is_empty() else (global[parent] as Transform3D) * local
 		out[part] = (global[part] as Transform3D) * _rest_global(part).affine_inverse()

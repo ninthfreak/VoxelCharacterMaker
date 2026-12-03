@@ -44,7 +44,7 @@ func _init() -> void:
 					pose[part] = [v.x, v.y, v.z]
 				keys.append(pose)
 			animations[clip_name] = {"label": String(c["label"]), "length": float(c["length"]), "loop": bool(c["loop"]),
-				"keys": keys}
+				"travels": bool(c.get("travels", false)), "keys": keys}
 		var specials := {}
 		for type in SpecialItem.types():
 			specials[type] = SpecialItem.param_spec(type)

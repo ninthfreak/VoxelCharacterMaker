@@ -280,7 +280,9 @@ Three ways, by what the clothing is:
   reaching furthest that way; a cape swings back with the thigh furthest back. Smooth by construction, and in the game nine bones turned per pose. Laid afresh for every
   pose instead (the first build), the cloth jumped between poses a hair apart: a knee coming under a column snapped it
   out at once, so it would pop in any animation. Sitting, it cuts the corner where the lap meets the belly by up to
-  about 2 units (`check.py` holds every other test pose to 0.15).
+  about 2 units (`check.py` holds every other test pose to 0.15). The run, jump and land cut the same kind of corner
+  wherever two neighboring columns follow different legs, by up to about 1.2 units on the short bodies (held to 1.25;
+  the walk, idle and fall to 0.15; docs/NOTES.md 4zzp).
 - **It stays rigid.** Nothing does yet. `pose.posed_rigid` is kept for hard pieces, if they come to need it.
 
 The voxel system turned hanging cloth by rule too: each panel by 0.8 of a thigh's swing. The cloth bones are that
@@ -304,7 +306,7 @@ rule grown up: four sides and a knee each, and smooth.
 | `held.py` | held items (weapons, shields, tools, potions): their parts (box, wedge, cylinder, cone, sphere, a drawn outline with thickness, a drawn side view spun round) and how a hand holds them, closed into a fist (`fist`), and how they hang at a carry spot (`carried`) |
 | `heads.py` | the five heads; writes `heads/*.json` and `*.obj` |
 | `faces.py` | the eyes, with their lids and brows, and the mouth, as flat polygons on a head |
-| `pose.py` | posing: the bending skin, hanging cloth, the game's poses in this folder's terms, and the rigid-piece alternative |
+| `pose.py` | posing: the bending skin, hanging cloth, the game's poses and clips in this folder's terms, standing on the ground, how far a clip's cycle travels, and the rigid-piece alternative |
 | `picture.py` | pictures of polygon meshes: flat shade, smooth shade, edges drawn |
 | `sheets.py` | builds the review sheets in `renders/` |
 | `check.py` | checks the band table, the geometry, the regions, the files, the clothing in every test pose, the faces against the game's own cells, and the facial hair and the hair on every head |

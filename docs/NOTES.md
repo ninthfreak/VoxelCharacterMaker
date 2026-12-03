@@ -1570,15 +1570,17 @@ Left for the owner to judge:
   saved character, out of step.
 - **Checked:** `lowpoly/pose.py` samples clips the same way; twelve samples of each clip are in
   `tests/lowpoly_expected.json` and the game matches them to a thousandth of a degree. Clips pass through their keys,
-  loop with no seam, and no angle moves more than 3 degrees in a 120th of a clip. A skirt walking at 60 frames a
+  loop with no seam, and no angle moves more than 3 degrees in a 120th of a clip (since 4zzp: faster than 1000 degrees
+  a second). A skirt walking at 60 frames a
   second moves no point more than 1 unit a frame (0.8 at the fastest part of the swing). `check.py` holds every
   body's cloth in every outfit to 0.15 units in eight frames of the walk.
 - **Found while building it:** the skirt's knee bones first followed the knee of "the leg in front/behind", picked by
   the thighs; in the walk's passing frame the swinging leg has its thigh forward and its shin back, so its heel came
   through the back by up to 1.1 units, and the hand-over between legs flicked the cloth 1.3 units a frame. They now
   follow the shins by where they reach (4zh).
-- **Not done:** faces in motion (blinks, talking: an open question in SPEC 13), moving over the ground, and an editor
-  for clips (they are written as tables, like the test poses).
+- **Not done:** faces in motion (blinks, talking: an open question in SPEC 13), moving over the ground (since 4zzp:
+  the figure stands on the ground and the walk and run know how far a cycle goes), and an editor for clips (they are
+  written as tables, like the test poses).
 
 ## 4zj. Held items (owner: "get item editing working, then instruct me")
 
@@ -3023,6 +3025,82 @@ that would mean: the character's colors would be right (the code above), but the
 than in the game; tinted lenses as chosen in both; whatever the game's world adds in Forward+ (its own lights,
 fog, global light, glow) not shown while editing; every shader kept working in two renderers, checked in both.
 The only thing that ever wanted Compatibility was a container with no graphics card, and lavapipe answers that.
+
+## 4zzp. The game's six clips: run, jump, fall and land; standing on the ground; how far a cycle goes
+
+The owner (2026-12): the game (ActionAdventureVoxel) will use GameCharacter for its player; it has six states (idle,
+walk, run, jump, fall, land), all played on the spot while the game moves the node. Walk and run are to say how far
+one cycle carries the figure, in meters, so the game can set their playback speed from how fast the player moves,
+whatever speeds it settles on. Python first, then GDScript, as the earlier clips were. First passes.
+
+**What was built**
+- **Standing on the ground** (`LowpolyPose` "on the ground", `lowpoly/pose.py` the same, checked against it). Every
+  key of every clip says how the figure stands: `"ground": Vector3(share, foot, lift)`. On the ground (share 1) the
+  whole figure is lowered until the foot it stands on is where the feet are at rest, the node's origin: a bent knee
+  lowers the hips instead of lifting the foot. foot -1 the left, 1 the right, 0 whichever is lower; lift raises it (the
+  run's flight). In the air (share 0, and every test pose) the figure hangs from its hips at rest height. It blends
+  like an angle, mirrors with the clip, and moves the rig's root bone only, so the cloth comes down with the body. A
+  dressed figure stands on whatever covers its feet (boots' soles); `pose.py` has the bare body, which is all it dresses
+  for the cross-check. `LowpolyRig.ground_drop()` says how far it is lowered.
+- **Run** (0.7 s, loops, travels): contact, down, push, flight (held 1.2 units up), then mirrored. Arms bent, swinging
+  with the opposite leg; chest forward, turning with the forward arm.
+- **Jump** (0.4 s, once, holds its last key): push off on the left foot with the right knee driving up, then in the air
+  the legs draw up and the arms open (rise, tuck, held). The game plays fall after it.
+- **Fall** (0.8 s, loops, in the air): arms up and out, the legs reaching, knees taking turns.
+- **Land** (0.4 s, once, on the ground): touch, absorb (a deep crouch, lowering the body), recover, settle. The game
+  then blends into idle, walk or run.
+- **Idle and walk unchanged in their angles**, but they now stand on the ground too. In the walk the foot it stands on
+  tips its toe down (no ankle), and putting that toe on the ground raises the figure, by 0.15 to 0.81 units through the
+  cycle on the female average body (0.22 to 1.87 on the short male): the walk now bobs a little, highest at contact,
+  where a real walk is lowest. The landing's crouch lowers the figure by up to 1.25 units.
+- **How far a cycle goes** (`Animations.cycle_distance(clip, figure)`, `GameCharacter.cycle_distance("run")`, meters;
+  `pose.travel` the same in units). Over 120 moments of a cycle, while the clip stands on one named foot, how far that
+  foot's lowest corner moves back to the next moment; the average, times the cycle. The game plays a clip at
+  `speed * length / cycle_distance` times its own pace and the planted foot stays put.
+
+  | body | walk (1.0 s) | run (0.7 s) |
+  |---|---|---|
+  | female average / slim / heavy | 1.09 / 1.08 / 1.09 m | 1.34 / 1.33 / 1.35 m |
+  | male average / slim / heavy | 1.10 / 1.09 / 1.10 m | 1.36 / 1.35 / 1.37 m |
+  | female / male short | 0.81 / 0.81 m | 1.03 / 1.05 m |
+
+  At the game's present 6 and 12 m/s that is a walk at 5.5 times its pace (11 steps a second) and a run at 6.3 times;
+  the speeds are the owner's to set (not decided here). The planted foot slides 4-6% of the cycle in the walk, 8% in
+  the run (the clip's own curves; the game cannot see it).
+- **RigAnimator**: a clip that plays once now finishes after its crossfade, not when its own length is up: a jump
+  (0.4 s) faded in over 0.6 s used to stop part way to its own pose.
+- **Tests and checks:** samples of every clip, the ground drops at twelve moments and both distances, on two bodies, in
+  `tests/lowpoly_expected.json`, which the Godot side matches; a rig crouching in the landing has its soles where they
+  stand at rest; the old "no angle more than 3 degrees in a 120th of a clip" became "no angle faster than 1000 degrees a
+  second" (the run's 0.7 s cycle would fail the first by nature; fastest now: jump 853, run 922). `check.py` checks the
+  cloth in eight frames of every clip on every body and outfit, and the feet: travel and slide, how far a toe goes under
+  the ground (under 2 units), the run's flight clear of it.
+
+**What it costs (difficulty: medium; confidence: high in the numbers, medium in the look)**
+- **The feet have no ankle**, so a toe dips whenever its shin leans back. The walk's swinging toe reaches under the
+  ground (0.8-1.4 units on the six full bodies, 1.6-1.9 on the short ones; it did before, unseen, while the walk hung
+  from the hips), the landing crouch stands on its toes, and the run's trailing toe comes close to the ground in the
+  flight (0.30 units clear on the short male body).
+- **The run is a compromise between cloth and feet.** A runner kicks the heel up toward the seat; with cloth that
+  follows the legs by bones (4zh) that heel came through a cape by up to 3.7 units and the seat through a skirt by 2.4.
+  Keeping the heel to 55 degrees behind straight down cures the cloth, but a foot with no ankle then hangs toe down
+  and the trailing toe went under the ground as the other foot landed; so the leg coming through drives its knee
+  forward early instead (35 degrees at contact): a high-knee, slightly cartoon run. Measured along the way (four
+  bodies, five dressed cases): heel caps of 50, 60 and 70 degrees, and the full kick, trade the most cloth come-through,
+  0.4 / 0.9 / 2.4 / 3.3 units, against foot slide, 16 / 10 / 5 / 3 %; a cloth rule that swings a cape and the back of a skirt out for a raised heel fixed capes
+  (3.1 to 0.6) but not skirts (1.2-1.5, the corner between columns), so it was not kept.
+- **Cloth in the run, jump and land** is held to 1.25 units, not 0.15 (`check.py` CLIP_THROUGH). Where two neighboring
+  columns follow different legs the cloth between them cuts the corner, as sitting does: the back corner of the seat
+  while both knees are forward in the run (most 1.21, the short female body in a dress; 0.84 the short male), the knee
+  in the landing's crouch (1.0, short female in a toga), the lap against the belly (0.5). Capes stay within 0.2. The
+  walk, idle and fall stay within 0.15.
+
+**Recommendation (not decided):** give the feet an ankle, a joint at the bottom of the shin. That one change lets the
+walk's swinging toe clear the ground, the crouch stand flat, and the run keep its heel low (cloth clean) with a level
+foot (ground clean), instead of trading one for the other. It is a cross-cutting change: the body files (a foot part
+and its weights), the skeleton, the pose tables, the expected file, and both languages. Difficulty: medium-high;
+confidence it fixes the feet: high; it does nothing for the cloth's corner cut, which is the open item on clothing at
+the joints.
 
 ## 5. Still open, for the owner
 

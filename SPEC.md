@@ -872,9 +872,14 @@ same skeleton, which has nine cloth bones besides the eleven parts (`runtime/low
 **Animation** (`runtime/animations.gd`): clips of a few key poses, evenly spaced over a length, looping or not; every
 angle moves on a smooth curve through the keys (uniform Catmull-Rom). A clip is a walk on the spot: the game moves the
 node. `RigAnimator` plays one on a rig, blending in from the pose the figure had, and turns only bones each frame
-(cloth follows its bones). Clips so far, as first passes: idle (breathing) and walk (one second, two steps).
-`lowpoly/pose.py` samples clips the same way; `tests/lowpoly_expected.json` holds samples the game is checked
-against, and `lowpoly/check.py` holds the cloth to 0.15 units in eight frames of the walk on every body and outfit.
+(cloth follows its bones). The clips, as first passes, are the game's six: idle (breathing), walk (one second, two
+steps), run (0.7 s), jump and land (0.4 s each, played once, holding their last pose) and fall (0.8 s, in the air).
+Every key says how the figure stands (`"ground"`: on the ground, the whole figure lowered until the foot it stands on
+is at the node's origin; or in the air, hanging from its hips). Walk and run know how far one cycle carries the
+figure (`cycle_distance`, meters, from the figure's own legs); the game plays them at speed * length / cycle_distance
+times their pace. `lowpoly/pose.py` samples clips the same way; `tests/lowpoly_expected.json` holds samples, ground
+drops and distances the game is checked against, and `lowpoly/check.py` holds the cloth to 0.15 units in eight frames
+of the walk, idle and fall, and to 1.25 in the run, jump and land, on every body and outfit (docs/NOTES.md 4zzp).
 
 **`GameCharacter`** (`runtime/game_character.gd`) is the node the game uses: it builds a saved character by its id
 from a wardrobe, through the same assembler as the editor, and shows it with a LowpolyRig. It changes the expression

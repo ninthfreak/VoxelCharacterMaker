@@ -612,14 +612,15 @@ static func bind_all(figure: LowpolyFigure) -> void:
 		laid.append_array(posed(cloth.bound, rest))
 
 
-## Every cloth of a figure in a pose: [[cloth, [[polygon (flat points), role], ...]], ...], following its bones
-## (lowpoly/pose.py laid).
+## Every cloth of a figure in a pose: [[cloth, [[polygon (flat points), role], ...]], ...], following its bones and
+## standing as the pose says (lowpoly/pose.py laid).
 static func lay_all(figure: LowpolyFigure, pose: Dictionary) -> Array:
 	var out: Array = []
 	if figure.cloths.is_empty():
 		return out
 	bind_all(figure)
-	var t := LowpolyPose.with_cloth_bones(LowpolyPose.transforms(pose, figure.parts), figure.parts)
+	var t := LowpolyPose.stand(LowpolyPose.transforms(pose, figure.parts), pose, LowpolyPose.feet(figure))
+	t = LowpolyPose.with_cloth_bones(t, figure.parts)
 	for c in figure.cloths:
 		out.append([c, posed((c as LowpolyCloth).bound, t)])
 	return out

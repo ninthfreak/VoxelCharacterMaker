@@ -136,6 +136,13 @@ for name in hd.NAMES:
 THROUGH = 0.15      # how far a corner of the figure may come through hanging cloth: 0.15 units is 6 mm, at a hem's edge
 SIT_THROUGH = 2.5   # sitting, cloth that follows bones (hang.py) cuts the corner where the lap meets the belly: the
                     # body comes through there by up to about 2 units, mostly hidden under the lap and the hands
+# The run, jump and land (first passes) bend the legs further apart and higher than the walk, and the same corner is
+# cut wherever two neighboring columns follow different legs: the back corner of the seat while both knees are forward
+# in the run (the side follows its thigh, the back does not move; most 1.21, the short female body in a dress), the
+# knee in the landing's crouch (1.0, the same body in a toga), the lap meeting the belly (0.5). The walk, idle and fall
+# are held to THROUGH.
+CLIPS_LOOSE = ("run", "jump", "land")
+CLIP_THROUGH = 1.25
 
 print("== clothing ==")
 if not game.available():
@@ -155,11 +162,12 @@ else:
     import expected                                                  # what the Godot side is checked against
     on_disk = json.load(open(expected.OUT)) if os.path.exists(expected.OUT) else {}
     fresh = json.loads(json.dumps(expected.data(tables, ld.Wardrobe(game.wardrobe_path()))))
-    expect(all(on_disk.get(k) == fresh[k] for k in ("cases", "dressed", "faces", "animations", "tolerance")),
+    expect(all(on_disk.get(k) == fresh[k] for k in ("cases", "dressed", "faces", "animations", "standing", "tolerance")),
            f"tests/lowpoly_expected.json ({len(fresh['cases'])} posed figures, {len(fresh['dressed'])} dressed, {len(fresh['faces'])} faces, for the Godot tests) "
            f"is what a rebuild gives (run: python3 lowpoly/expected.py)")
-    walk_clip = tables["animations"]["walk"]                        # the walk, every eighth of its length
-    walk_frames = [(f"walk {k}/8", ps.from_game(ps.sample(walk_clip, k / 8 * walk_clip["length"]))) for k in range(8)]
+    clips = tables["animations"]                                    # every clip, every eighth of its length (one that
+    clip_frames = [(f"{name} {k}/8", ps.from_game(ps.sample(c, k / 8 * c["length"])))  # stops: its end too)
+                   for name, c in sorted(clips.items()) for k in range(8 if c["loop"] else 9)]
     known = lambda note: "edge style" in note                       # not built yet; see the README
     chest = lambda q: q["piece"] == "skin" and q["band"] in ("waist", "belly", "lower_chest", "upper_chest", "collar", "neck")
 
@@ -180,8 +188,8 @@ else:
                 if np.linalg.norm(n) < 1e-9: continue
                 hems += 1; inward += int(n @ (q["pts"].mean(axis=0) - parent["pts"].mean(axis=0)) <= 0)
             expect(inward == 0, f"{said}: all {hems} hems face out over their step, away from the garment they edge")
-            hems = True; worst = 0.0; sitting = 0.0; longest = 0.0; whole = True
-            for pose_name, pose in list(poses.items()) + walk_frames:
+            hems = True; worst = 0.0; sitting = 0.0; loose = 0.0; longest = 0.0; whole = True
+            for pose_name, pose in list(poses.items()) + clip_frames:
                 bent, cloths = ps.laid(b, look, pose)
                 whole &= all(np.isfinite(pts).all() for _, pts in bent)
                 T = ps.transforms(pose, b["pivots"])
@@ -194,17 +202,19 @@ else:
                     if cloth.facing is None: got = hang.through(polys, P, axis=(lb.CX, lb.CY))
                     else: got = hang.through(polys, P, facing=T[cloth.frame][0] @ np.array(cloth.facing))
                     if pose_name == "sitting": sitting = max(sitting, got)
+                    elif pose_name.split(" ")[0] in CLIPS_LOOSE: loose = max(loose, got)
                     else: worst = max(worst, got)
                     if pose_name == "rest":
                         P0 = np.concatenate([q["pts"] for q in look.polys if cloth.over(q)])
                         hems &= all(abs(end[2] - col.hem) < 1e-6 for end, col in zip(hang.ends(cloth, T, P0, P0[:, 2]), cloth.columns))
             n_cloth = sum(len(made) for _, made in ps.laid(b, look, {})[1])
             if look.cloths:
-                expect(not odd and whole and hems and worst < THROUGH and sitting < SIT_THROUGH and longest < 16.0,
+                n_loose = sum(1 for f, _ in clip_frames if f.split(" ")[0] in CLIPS_LOOSE)
+                expect(not odd and whole and hems and worst < THROUGH and sitting < SIT_THROUGH and loose < CLIP_THROUGH and longest < 16.0,
                        f"{said}: {len(look.polys) + n_cloth} polygons, {n_cloth} of them hanging cloth; it hangs to its hem; in the {len(poses) - 1} test poses "
-                       f"but sitting and {len(walk_frames)} frames of the walk nothing comes through it by {THROUGH} units or more (most: {worst:.2f}); "
-                       f"sitting, less than {SIT_THROUGH} "
-                       f"(most: {sitting:.2f})" + (f" | NOTES: {odd}" if odd else ""))
+                       f"but sitting and {len(clip_frames) - n_loose} frames of the walk, idle and fall nothing comes through it by {THROUGH} units or more (most: {worst:.2f}); "
+                       f"sitting, less than {SIT_THROUGH} (most: {sitting:.2f}); in {n_loose} frames of the run, jump and land, less than {CLIP_THROUGH} "
+                       f"(most: {loose:.2f})" + (f" | NOTES: {odd}" if odd else ""))
             else:
                 expect(not odd and whole, f"{said}: {len(look.polys)} polygons" + (f" | NOTES: {odd}" if odd else ""))
             straps = [q for q in look.polys if q["piece"] == "shape:straps"]
@@ -226,6 +236,40 @@ else:
     with multiprocessing.Pool(4) as pool:                          # the eight bodies side by side: a quarter of the time
         for results in pool.map(dressed, list(lb.BODIES)):
             for ok, what in results: expect(ok, what)
+
+    # ---- animation: how every clip stands on the ground (pose.py "on the ground"), and how far a cycle goes (travel)
+    print("== animation ==")
+    expect(all(ps.GROUND in k for c in clips.values() for k in c["keys"]),
+           f"every key of the {len(clips)} clips says how the figure stands on the ground")
+
+    def feet_through(c, b, steps=96):
+        """Over a clip: the lowest either foot goes while the figure is on the ground (units; under it is negative),
+        and, while it is held up in the air (lifted), the lowest the feet go."""
+        F = ps.feet(b); deepest = 0.0; flying = None
+        for k in range(steps + 1):
+            p = ps.from_game(ps.sample(c, k / steps * c["length"]))
+            g, _, lift = ps.standing(p)
+            low = float(ps.foot_points(ps.posed_transforms(b, p), F)[:, 2].min())
+            if g > 0.99 and lift < 1e-6: deepest = min(deepest, low)
+            if lift > 1.0: flying = low if flying is None else min(flying, low)
+        return deepest, flying
+
+    for sex, build_name in lb.BODIES:
+        b = lb.build(sex, build_name); said = f"{sex} {build_name}"
+        got = {name: ps.travel(c, b) for name, c in sorted(clips.items()) if c.get("travels")}
+        expect(set(got) == {"walk", "run"} and all(d > 0 and s < 0.1 * d for d, s in got.values()),
+               f"{said}: one cycle carries it " + ", ".join(f"{n} {d / 24:.2f} m" for n, (d, _) in got.items())
+               + "; the foot it stands on slides less than a tenth of that ("
+               + ", ".join(f"{n} {s / d:.0%}" for n, (d, s) in got.items()) + ")")
+        through = {name: feet_through(c, b) for name, c in sorted(clips.items())}
+        deepest = min(d for d, _ in through.values())
+        flying = through["run"][1]
+        expect(deepest > -2.0 and flying is not None and flying > 0.25,
+               f"{said}: on the ground, no foot reaches more than 2 units under it (most: {-deepest:.2f}: a foot has no "
+               f"ankle, so a toe dips when its shin leans back); in the run's flight both feet clear it (by {flying:.2f})")
+    expect(all(not c["loop"] or len(c["keys"]) > 1 for c in clips.values())
+           and [n for n, c in sorted(clips.items()) if not c["loop"]] == ["jump", "land"],
+           "jump and land play once and hold their last pose; the others loop")
 
     # ---- faces: the eyes in every lid state, against the game's own cells; and the mouth
     print("== faces ==")

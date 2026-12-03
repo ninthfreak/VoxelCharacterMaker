@@ -165,12 +165,116 @@ def sample(clip, seconds):
 def from_game(parts):
     """A pose as the game writes it (runtime/poses.gd: degrees about Godot's X, Y and Z for each part), in the terms
     used here. Godot's X swings a hanging limb forward and leans an upright part back; its Z moves a hanging limb to
-    the figure's right."""
+    the figure's right. A pose's ground (stand) comes over as the share it is."""
     out = {}
     for part, (x, y, z) in parts.items():
+        if part == GROUND:                                           # not a part: how it stands on the ground
+            out[GROUND] = (float(x), float(y), float(z)); continue
         hangs = part not in ("chest", "head", "pelvis")
         out[part] = {"fwd": x if hangs else -x, "turn": y, "side": -z if part.endswith("_L") else z}
     return out
+
+
+# ------------------------------------------------------------------------------------------- on the ground ---
+# A pose may carry one value that is not a part's turn: "ground", a Vector3 as the game writes it.
+#   x  how far the figure stands on the ground, from 0 to 1. At 1 the whole figure is lowered until the foot it stands
+#      on is as low as the feet are standing at rest (the rig's origin, the ground): a bent knee then lowers the hips
+#      instead of lifting the foot. At 0, and in a pose that does not say, the figure hangs from its hips where it
+#      stands at rest: every test pose does (sitting is on a seat), and so does a figure in the air. Between, that
+#      share of the way.
+#   y  which foot it stands on: -1 the left, 1 the right, 0 whichever is lower; between, that share of the way from the
+#      lower foot to the one named. A foot has no ankle (it is all shin), so its toe dips whenever its shin leans back:
+#      the leg swinging through a walk can reach lower than the foot the figure is on, and must not take its weight.
+#      Mirroring a pose (runtime/animations.gd mirror) turns y over, so it names the other foot.
+#   z  how far above the ground that foot is held, in units (24 to the meter): a run's flight, a hop. It raises the
+#      figure whatever x is. Mirroring keeps it.
+# It blends like an angle, so a clip can leave the ground and come back to it, and move its weight from foot to foot
+# (runtime/animations.gd says it in every key). Lowering moves every part, so everything the parts carry (clothing,
+# cloth bones, a held item) comes down with them.
+
+GROUND = "ground"
+
+
+def feet(body):
+    """The corners of the bare feet at rest, each foot following its shin (body.py: a foot is all shin):
+    {shin: N x 3}, the left foot first. Each corner once, in the order the polygons first name it, as LowpolyPose.feet
+    takes them from the figure."""
+    out = {}
+    for q in body["polys"]:
+        if not q["piece"].startswith("foot"): continue
+        seen = out.setdefault(q["part"], {})
+        for v in q["pts"]:
+            seen.setdefault(tuple(np.round(np.asarray(v, float), 4)), np.array(v, float))
+    return {part: np.array(list(pts.values())) for part, pts in sorted(out.items())}
+
+
+def foot_points(T, F):
+    """The feet's corners in a pose (T: transforms), as one N x 3 array, the left foot's first."""
+    return np.concatenate([F[part] @ T[part][0].T + T[part][1] for part in sorted(F)])
+
+
+def _clamp(v, lo, hi): return min(max(float(v), lo), hi)
+
+
+def standing(pose):
+    """How a pose stands (GROUND): (share, foot, lift), the first two clamped (a curve through keys of 1 can pass 1 a
+    little)."""
+    g, side, lift = pose.get(GROUND, (0.0, 0.0, 0.0))
+    return _clamp(g, 0.0, 1.0), _clamp(side, -1.0, 1.0), float(lift)
+
+
+def drop(T, pose, F):
+    """How far the pose lowers the figure (units; negative raises it): its share of the way from where the figure's
+    parts put the foot it stands on to where the feet stand at rest, less its lift."""
+    g, side, lift = standing(pose)
+    if not g or not F: return -lift
+    rest = min(float(p[:, 2].min()) for p in F.values())
+    P = foot_points(T, F); n = len(F["shin_L"])
+    left, right = float(P[:n, 2].min()), float(P[n:, 2].min()); low = min(left, right)
+    on = low + (-side) * (left - low) if side < 0 else low + side * (right - low)
+    return g * (on - rest) - lift
+
+
+def stand(T, pose, F):
+    """T with every part lowered by the pose's drop. T itself when the pose does not stand."""
+    d = drop(T, pose, F)
+    if d == 0.0: return T
+    return {k: (A, t - np.array([0.0, 0.0, d])) for k, (A, t) in T.items()}
+
+
+def posed_transforms(body, pose):
+    """Every part's transform in a pose, standing as the pose says."""
+    return stand(transforms(pose, body["pivots"]), pose, feet(body))
+
+
+# ------------------------------------------------------------------------------------------------- travel ---
+# A clip that moves the figure over the ground (a walk, a run) is played on the spot, and the game moves the node. For
+# the feet not to slide, the node has to go forward as fast as the foot on the ground goes back under the figure.
+# travel() finds that speed: through one cycle, whenever the clip has the figure standing on one foot (its ground at
+# least half, on that foot at least half, lifted less than half a unit), how far the corner of that foot that is lowest moves back by the next moment
+# (a foot rolling from heel to toe is a new corner touching, not a slide). Its average over that time is the ground's
+# speed under the figure, and that speed for the whole cycle is the distance one cycle covers. In a run's flight no
+# foot is down: the figure keeps its speed through the air.
+
+TRAVEL_STEPS = 120          # moments in one cycle (the Godot side takes the same)
+
+
+def travel(clip, body, steps=TRAVEL_STEPS):
+    """How far one cycle of a clip carries the figure, in units (24 to the meter); and how much its foot slides over the
+    ground in that cycle at that speed (units: every slide, back or forward, added up)."""
+    F = feet(body); length = float(clip["length"]); n = len(F["shin_L"])
+    poses = [from_game(sample(clip, k / steps * length)) for k in range(steps + 1)]
+    at = [foot_points(posed_transforms(body, p), F) for p in poses]
+    back = []                                                    # +y is back: the figure faces -y
+    for p, a, b in zip(poses, at, at[1:]):
+        g, side, lift = standing(p)
+        if g < 0.5 or abs(side) < 0.5 or lift > 0.5: continue
+        foot = slice(0, n) if side < 0 else slice(n, 2 * n)
+        i = int(np.argmin(a[foot, 2])) + foot.start
+        back.append(float(b[i, 1] - a[i, 1]))
+    if not back: return 0.0, 0.0
+    speed = sum(back) / len(back)
+    return speed * steps, sum(abs(d - speed) for d in back)
 
 
 # ------------------------------------------------------------------------------------------------- bending ---
@@ -182,14 +286,14 @@ def _bent(q, T):
 def posed_bend(body, polys, pose):
     """polys: dicts with pts and shares (a Look's polys). Returns [(polygon, rgb)] with every corner moved by its
     shares."""
-    T = transforms(pose, body["pivots"])
+    T = posed_transforms(body, pose)
     return [(_bent(q, T), q["rgb"]) for q in polys]
 
 
 def laid(body, look, pose):
     """A dressed figure (dress.Look) in a pose, in its two kinds: the polygons that bend, each as (its record, its
     posed corners), and each hanging cloth as (the cloth, its polygons [(polygon, role)]), following its bones."""
-    T = with_cloth_bones(transforms(pose, body["pivots"]), body["pivots"])
+    T = with_cloth_bones(posed_transforms(body, pose), body["pivots"])
     bent = [(q, _bent(q, T)) for q in look.polys]
     return bent, [(cloth, hang.posed(cloth.bound, T)) for cloth in look.cloths]
 
@@ -269,7 +373,7 @@ def rounded_ends(polys):
 def posed_rigid(body, polys, pose):
     """polys: dress(..., detail=True). Every part moves as one piece, with rounded ends on every open loop.
     Returns ([(polygon, rgb)], number of polygons the rounded ends added)."""
-    T = transforms(pose, body["pivots"])
+    T = posed_transforms(body, pose)
     out = []; added = 0
     for part in ORDER:
         mine = [q for q in polys if q["part"] == part]

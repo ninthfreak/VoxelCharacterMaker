@@ -9,6 +9,9 @@ extends Node3D
 ##   set_expression("angry", "frown") eyelids and mouth; the clothes are not dressed again
 ##   set_pose("mid_stride")           a pose from runtime/poses.gd (stops any animation); the cloth follows its bones
 ##   play("walk")                     an animation from runtime/animations.gd, blended in from the pose it has
+##   cycle_distance("run")            how far one cycle of a clip that travels carries this character, in meters:
+##                                    play it at animator.speed = meters per second * length / that, and the foot on
+##                                    the ground keeps pace with the node
 ##   wear_outfit("traveling")        other clothes for this character, here only: the wardrobe is not changed
 ##   hold("short_sword", "R")          a held item in the right hand ("L" the left); the clothes are not dressed again
 ##   release("R")                      empty that hand
@@ -36,6 +39,9 @@ var rig: LowpolyRig = null
 var animator: RigAnimator = null
 
 var _dressed: Array = []
+## cycle_distance's answers for the figure they were worked out on
+var _distances: Dictionary = {}
+var _distances_of: LowpolyFigure = null
 
 static var _library: LowpolyLibrary = null
 static var _wardrobes: Dictionary = {}
@@ -105,6 +111,20 @@ func play(clip_name: String, crossfade: float = 0.2) -> void:
 	animation = clip_name
 	if animator != null:
 		animator.play(clip_name, crossfade)
+
+
+## How far one cycle of a clip that travels (walk, run) carries this character, in meters; 0 for a clip that does not
+## travel. Its own legs set it (Animations.cycle_distance): a short body's is shorter. Worked out once per figure.
+func cycle_distance(clip_name: String) -> float:
+	var f: LowpolyFigure = rig.figure if rig != null else null
+	if f == null:
+		return 0.0
+	if f != _distances_of:
+		_distances = {}
+		_distances_of = f
+	if not _distances.has(clip_name):
+		_distances[clip_name] = Animations.cycle_distance(clip_name, f)
+	return float(_distances[clip_name])
 
 
 ## Stop the animation; the figure keeps the pose it has.

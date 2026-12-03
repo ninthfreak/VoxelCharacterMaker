@@ -6,7 +6,9 @@ extends Node
 ## cloth bones too (LowpolyRig.apply_pose_values). Nothing is rebuilt, so playing costs the same with cloth as without.
 ##
 ## Changing clips blends from the pose the figure had to the new clip over `crossfade` seconds, so a walk starts from
-## wherever an idle was. A clip that does not loop holds its last pose and says so (finished).
+## wherever an idle was. A clip that does not loop holds its last pose and says so (finished), once the crossfade into it
+## is over too. `speed` is how fast the clip plays (1: its own pace); the game sets it for a clip that travels
+## (Animations.cycle_distance) so that the feet keep pace with the node. The crossfade keeps its own seconds.
 ##
 ## Keep it outside the rig: a rig's children are replaced whenever its figure is rebuilt.
 
@@ -59,9 +61,10 @@ func advance(delta: float) -> void:
 	var c := Animations.clip(clip_name)
 	if not bool(c["loop"]) and time >= float(c["length"]):
 		time = float(c["length"])
-		playing = false
 		_apply()
-		finished.emit(clip_name)
+		if _fade_left <= 0.0:                      # a crossfade longer than the clip runs out after it
+			playing = false
+			finished.emit(clip_name)
 		return
 	_apply()
 
