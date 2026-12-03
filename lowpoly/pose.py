@@ -19,7 +19,8 @@ import body as lb
 import hang
 
 CX, CY = lb.CX, lb.CY
-ORDER = ["pelvis", "chest", "head", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R", "thigh_L", "thigh_R", "shin_L", "shin_R"]
+ORDER = ["pelvis", "chest", "head", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R", "thigh_L", "thigh_R", "shin_L", "shin_R",
+         "foot_L", "foot_R"]
 
 
 def _rx(deg):
@@ -39,7 +40,8 @@ def _rz(deg):
 
 def transforms(pose, pivots):
     """pose: {part: {"fwd": deg, "side": deg, "turn": deg}}. fwd swings the part's far end forward (a knee bend is a
-    negative fwd on the shin), side lifts a limb out to its own side, turn twists it to the figure's left.
+    negative fwd on the shin; on a foot, which points forward, fwd lifts the toe and a negative fwd points it), side
+    lifts a limb out to its own side, turn twists it to the figure's left.
     Returns {part: (A, t)} with posed = A @ rest + t."""
     out = {}
     for part in ORDER:
@@ -183,8 +185,8 @@ def from_game(parts):
 #      stands at rest: every test pose does (sitting is on a seat), and so does a figure in the air. Between, that
 #      share of the way.
 #   y  which foot it stands on: -1 the left, 1 the right, 0 whichever is lower; between, that share of the way from the
-#      lower foot to the one named. A foot has no ankle (it is all shin), so its toe dips whenever its shin leans back:
-#      the leg swinging through a walk can reach lower than the foot the figure is on, and must not take its weight.
+#      lower foot to the one named. The leg swinging through can reach lower than the foot the figure is on (a toe
+#      pointed down, a shin leaning back) and must not take its weight.
 #      Mirroring a pose (runtime/animations.gd mirror) turns y over, so it names the other foot.
 #   z  how far above the ground that foot is held, in units (24 to the meter): a run's flight, a hop. It raises the
 #      figure whatever x is. Mirroring keeps it.
@@ -196,8 +198,8 @@ GROUND = "ground"
 
 
 def feet(body):
-    """The corners of the bare feet at rest, each foot following its shin (body.py: a foot is all shin):
-    {shin: N x 3}, the left foot first. Each corner once, in the order the polygons first name it, as LowpolyPose.feet
+    """The corners of the bare feet at rest, each foot following its own part (body.py: the foot turns at the ankle):
+    {"foot_L": N x 3, "foot_R": N x 3}, the left foot first. Each corner once, in the order the polygons first name it, as LowpolyPose.feet
     takes them from the figure."""
     out = {}
     for q in body["polys"]:
@@ -217,10 +219,10 @@ def _clamp(v, lo, hi): return min(max(float(v), lo), hi)
 
 
 def standing(pose):
-    """How a pose stands (GROUND): (share, foot, lift), the first two clamped (a curve through keys of 1 can pass 1 a
-    little)."""
+    """How a pose stands (GROUND): (share, foot, lift), clamped: a curve through keys of 1 can pass 1 a little, and one
+    between keys of no lift and a run's flight dips a little below 0, which would sink the foot into the ground."""
     g, side, lift = pose.get(GROUND, (0.0, 0.0, 0.0))
-    return _clamp(g, 0.0, 1.0), _clamp(side, -1.0, 1.0), float(lift)
+    return _clamp(g, 0.0, 1.0), _clamp(side, -1.0, 1.0), max(float(lift), 0.0)
 
 
 def drop(T, pose, F):
@@ -229,7 +231,7 @@ def drop(T, pose, F):
     g, side, lift = standing(pose)
     if not g or not F: return -lift
     rest = min(float(p[:, 2].min()) for p in F.values())
-    P = foot_points(T, F); n = len(F["shin_L"])
+    P = foot_points(T, F); n = len(F["foot_L"])
     left, right = float(P[:n, 2].min()), float(P[n:, 2].min()); low = min(left, right)
     on = low + (-side) * (left - low) if side < 0 else low + side * (right - low)
     return g * (on - rest) - lift
@@ -262,7 +264,7 @@ TRAVEL_STEPS = 120          # moments in one cycle (the Godot side takes the sam
 def travel(clip, body, steps=TRAVEL_STEPS):
     """How far one cycle of a clip carries the figure, in units (24 to the meter); and how much its foot slides over the
     ground in that cycle at that speed (units: every slide, back or forward, added up)."""
-    F = feet(body); length = float(clip["length"]); n = len(F["shin_L"])
+    F = feet(body); length = float(clip["length"]); n = len(F["foot_L"])
     poses = [from_game(sample(clip, k / steps * length)) for k in range(steps + 1)]
     at = [foot_points(posed_transforms(body, p), F) for p in poses]
     back = []                                                    # +y is back: the figure faces -y

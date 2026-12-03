@@ -11,6 +11,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_samples(t)
 	_clips(t)
 	_standing(t, library)
+	_ankle(t, library)
 	_animator(t, library)
 
 
@@ -161,6 +162,12 @@ static func _standing(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(want_drop > 0.5 and absf(rig.ground_drop() - want_drop * FigureAxes.UNIT) < 1e-6 and absf(lowest - rest_low) < 1e-3,
 		"crouched landing, the villager is lowered %.1f cm and its boots stand where they stand at rest" % (100.0 * rig.ground_drop()),
 		"drop %.4f m, lowest sole %.4f units, at rest %.4f" % [rig.ground_drop(), lowest, rest_low])
+	var soles := _soles(fig, pts)
+	var level := true
+	for part in soles.keys():
+		level = level and absf(soles[part].x - rest_low) < 0.25 and absf(soles[part].y - rest_low) < 0.25
+	t.check(soles.size() == 2 and level, "in that crouch both boots are flat on the ground, heel and toe (not on tiptoe)",
+		str(soles))
 	var standing_still := rig.ground_drop()
 	rig.apply_pose(Poses.SITTING)
 	t.check(rig.ground_drop() == 0.0 and standing_still != 0.0,
@@ -180,6 +187,58 @@ static func _standing(t: TestReport, library: LowpolyLibrary) -> void:
 				cloth_high = minf(cloth_high, flat[3 * i + 2])
 	t.check(not laid.is_empty() and absf((cloth_high - cloth_low) - want_drop) < 1e-6,
 		"the villager's skirt comes down with it", "%.4f against %.4f" % [cloth_high - cloth_low, want_drop])
+	rig.free()
+
+
+## For each foot in posed points: Vector2(lowest corner of its heel, of its toe). Heel: behind the ankle; toe: more
+## than 2 units ahead of it (lowpoly/check.py soles).
+static func _soles(fig: LowpolyFigure, pts: PackedVector3Array) -> Dictionary:
+	var out := {}
+	for poly in fig.polygons:
+		var part := String(poly["part"])
+		if not String(poly["piece"]).begins_with("foot") or not LowpolyPose.FEET.has(part):
+			continue
+		var y: float = (fig.parts[part]["pivot64"] as PackedFloat64Array)[1]
+		var v: Vector2 = out.get(part, Vector2(INF, INF))
+		for c in (poly["corners"] as PackedInt32Array):
+			if fig.points[c].y > y:
+				v.x = minf(v.x, pts[c].z)
+			elif fig.points[c].y < y - 2.0:
+				v.y = minf(v.y, pts[c].z)
+		out[part] = v
+	return out
+
+
+## The ankle: each foot is a part of its own, under its shin, and turning it moves what follows it and nothing else.
+static func _ankle(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("animation: the ankle")
+	var f := LowpolyFigure.make(library, "female_average", "round", GameColors.SKIN_MID)
+	t.check(String(f.parts["foot_L"]["parent"]) == "shin_L" and String(f.parts["foot_R"]["parent"]) == "shin_R"
+		and LowpolyPose.FEET == ["foot_L", "foot_R"] and LowpolyPose.feet(f).keys().size() == 2,
+		"each foot is a part under its shin, and the feet the figure stands on are those parts")
+	var rig := LowpolyRig.new()
+	rig.build(f)
+	rig.apply_pose_values({"foot_L": Vector3(30, 0, 0)})
+	var pts := rig.posed_points()
+	var still := true
+	var toe := -1
+	var moved_heel := 0.0
+	for k in f.points.size():
+		var follows := (f.weights[k] as Dictionary).has("foot_L")
+		if not follows:
+			still = still and pts[k].distance_to(f.points[k]) < 1e-5
+		elif toe < 0 or f.points[k].y < f.points[toe].y:
+			toe = k
+	t.check(still, "turning the left foot moves nothing that does not follow it (the shin above the ankle, the other foot)")
+	t.check(toe >= 0 and pts[toe].z > f.points[toe].z + 1.5,
+		"turned 30 degrees (X+), its toe rises", "toe from %.2f to %.2f" % [f.points[toe].z, pts[toe].z])
+	var walk := Animations.clip(Animations.WALK)
+	var passing: Dictionary = walk["keys"][1]
+	var level := 0.0
+	for side in ["L", "R"]:
+		level = maxf(level, absf(passing["thigh_" + side].x + passing["shin_" + side].x + passing["foot_" + side].x))
+	t.check(level <= 6.0, "passing in the walk, both feet are within 6 degrees of level (thigh + shin + foot)",
+		"%.0f degrees" % level)
 	rig.free()
 
 

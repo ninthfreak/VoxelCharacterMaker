@@ -138,9 +138,9 @@ SIT_THROUGH = 2.5   # sitting, cloth that follows bones (hang.py) cuts the corne
                     # body comes through there by up to about 2 units, mostly hidden under the lap and the hands
 # The run, jump and land (first passes) bend the legs further apart and higher than the walk, and the same corner is
 # cut wherever two neighboring columns follow different legs: the back corner of the seat while both knees are forward
-# in the run (the side follows its thigh, the back does not move; most 1.21, the short female body in a dress), the
-# knee in the landing's crouch (1.0, the same body in a toga), the lap meeting the belly (0.5). The walk, idle and fall
-# are held to THROUGH.
+# in the run (the side follows its thigh, the back does not move; most 1.21, the short female body in a dress, 1.14 in
+# a toga), the seat in the landing's crouch (0.55, the same body in a toga; the knee came through by 1.0 there before
+# the ankle, NOTES 4zzq), the lap meeting the belly (0.5). The walk, idle and fall are held to THROUGH.
 CLIPS_LOOSE = ("run", "jump", "land")
 CLIP_THROUGH = 1.25
 
@@ -254,6 +254,20 @@ else:
             if lift > 1.0: flying = low if flying is None else min(flying, low)
         return deepest, flying
 
+    def hips_at(c, b, share):
+        """How far a clip has lowered the figure this share of the way through it (units; lowered is negative)."""
+        p = ps.from_game(ps.sample(c, share * c["length"]))
+        return -ps.drop(ps.transforms(p, b["pivots"]), p, ps.feet(b))
+
+    def soles(c, b, share):
+        """For each foot, this share of the way through a clip: how high the lowest corner of its heel and of its toe
+        are (units; a foot flat on the ground has both at 0). Heel: behind the ankle; toe: more than 2 units ahead."""
+        p = ps.from_game(ps.sample(c, share * c["length"])); T = ps.posed_transforms(b, p); out = {}
+        for part, pts in ps.feet(b).items():
+            y = b["pivots"][part][1]; at = pts @ T[part][0].T + T[part][1]
+            out[part] = (float(at[pts[:, 1] > y, 2].min()), float(at[pts[:, 1] < y - 2.0, 2].min()))
+        return out
+
     for sex, build_name in lb.BODIES:
         b = lb.build(sex, build_name); said = f"{sex} {build_name}"
         got = {name: ps.travel(c, b) for name, c in sorted(clips.items()) if c.get("travels")}
@@ -264,9 +278,19 @@ else:
         through = {name: feet_through(c, b) for name, c in sorted(clips.items())}
         deepest = min(d for d, _ in through.values())
         flying = through["run"][1]
-        expect(deepest > -2.0 and flying is not None and flying > 0.25,
-               f"{said}: on the ground, no foot reaches more than 2 units under it (most: {-deepest:.2f}: a foot has no "
-               f"ankle, so a toe dips when its shin leans back); in the run's flight both feet clear it (by {flying:.2f})")
+        expect(deepest > -0.25 and flying is not None and flying > 0.25,
+               f"{said}: on the ground, no foot reaches more than a quarter unit under it (most: {-deepest:.2f}); in the "
+               f"run's flight both feet clear it (by {flying:.2f})")
+        walk = clips["walk"]; at_contact = [hips_at(walk, b, s) for s in (0.0, 0.5)]
+        at_passing = [hips_at(walk, b, s) for s in (0.25, 0.75)]
+        expect(max(at_contact) < min(at_passing) + 0.05,
+               f"{said}: the walk is no higher with both feet down (contact: {', '.join(f'{h:+.2f}' for h in at_contact)}) "
+               f"than passing over one foot ({', '.join(f'{h:+.2f}' for h in at_passing)}), to a twentieth of a unit (a "
+               f"short body hardly rises and falls at all)")
+        crouch = soles(clips["land"], b, 1.0 / 3.0)
+        expect(all(abs(h) < 0.25 and abs(t) < 0.25 for h, t in crouch.values()),
+               f"{said}: in the landing's crouch both feet are flat on the ground (heel, toe: "
+               + "; ".join(f"{h:+.2f}, {t:+.2f}" for h, t in crouch.values()) + ")")
     expect(all(not c["loop"] or len(c["keys"]) > 1 for c in clips.values())
            and [n for n, c in sorted(clips.items()) if not c["loop"]] == ["jump", "land"],
            "jump and land play once and hold their last pose; the others loop")

@@ -146,15 +146,24 @@ export, cloth panels) describes the system removed in phase 5; each such passage
 later one disagree, this section wins.
 
 **Carried over, and already shown to work on the low-poly bodies:** the band table and its heights (the clay's unit
-is the old voxel, so rows are heights), the 32 regions a side, the 11 parts and their hierarchy, and the wardrobe file
+is the old voxel, so rows are heights), the 32 regions a side, the 11 parts and their hierarchy (13 parts now: see
+the ankle below), and the wardrobe file
 with its garment parameters (coverage, roles, bulk, mirror, draw order). Clothes are also worn in **layers** now
 (section 7.2).
 
-**Changed with the bending skin:** the 11 parts are no longer rigid pieces but what the skin's corners follow. The
-hinge joints (neck, waist, elbow, knee) sit in their one-row trim bands: the band's two edge loops share the bend
+**Changed with the bending skin:** the parts are no longer rigid pieces but what the skin's corners follow. The
+hinge joints (neck, waist, elbow, knee, ankle) sit in their one-row trim bands: the band's two edge loops share the bend
 75/25 and 25/75 and the pivot is at the middle of the band. The hip bends on the leg-opening loop. The shoulder is a
 ball: the arm is a separate piece turning about the center of its shoulder. Section 3.2's pivot table is the voxel
 bodies'; the low-poly pivots are in each body file.
+
+**The ankle** (owner, 2026-12: "Add the ankle joint"): each foot is a part of its own, `foot_L` and `foot_R` under
+their shins, 13 parts in all. It turns at the middle of the ankle band, on the leg's line above the back of the heel;
+the band's edges share the bend 75/25 and 25/75 as the other hinges do, and the foot below it (the foot band's hidden
+end of the leg and the foot piece) follows the foot. As a region the foot band is still in the shin's family (the
+region table is unchanged: what clothing names), so only the part a corner follows changed (`lowpoly/body.py`
+FOLLOWS). A foot's X turns it at the ankle, X+ lifting the toe. The figure stands on its feet (`LowpolyPose.FEET`).
+With every foot angle 0 a pose is exactly what it was without the ankle.
 
 **Special shapes as polygons** (straps, skirt, cape; `lowpoly/specials.py`). Each takes the settings section 7.4
 gives it, under the same names and with the same defaults (a check holds them equal to the game's table). What is
@@ -278,8 +287,8 @@ pelvis (root)
 │   ├── head                 (from the head library)
 │   ├── upper_arm_L ── forearm_L   (forearm includes the hand)
 │   └── upper_arm_R ── forearm_R
-├── thigh_L ── shin_L        (shin includes the foot)
-└── thigh_R ── shin_R
+├── thigh_L ── shin_L ── foot_L   (low-poly: the foot turns at the ankle, section 0;
+└── thigh_R ── shin_R ── foot_R    the voxel shin included the foot)
 ```
 
 - Rows: pelvis z11–14, chest z15–24, head z25–41 (neck at z25, head proper z26–41), upper arm z17–23,
@@ -867,7 +876,7 @@ Features (roughly in priority order):
 ## 9. Runtime
 
 *The game now draws one skinned mesh that bends at its joints, plus its hanging cloth as a second skinned mesh on the
-same skeleton, which has nine cloth bones besides the eleven parts (`runtime/lowpoly_rig.gd`; section 0). The voxel runtime below was removed in phase 5.*
+same skeleton, which has nine cloth bones besides the thirteen parts (`runtime/lowpoly_rig.gd`; section 0). The voxel runtime below was removed in phase 5.*
 
 **Animation** (`runtime/animations.gd`): clips of a few key poses, evenly spaced over a length, looping or not; every
 angle moves on a smooth curve through the keys (uniform Catmull-Rom). A clip is a walk on the spot: the game moves the
@@ -875,11 +884,14 @@ node. `RigAnimator` plays one on a rig, blending in from the pose the figure had
 (cloth follows its bones). The clips, as first passes, are the game's six: idle (breathing), walk (one second, two
 steps), run (0.7 s), jump and land (0.4 s each, played once, holding their last pose) and fall (0.8 s, in the air).
 Every key says how the figure stands (`"ground"`: on the ground, the whole figure lowered until the foot it stands on
-is at the node's origin; or in the air, hanging from its hips). Walk and run know how far one cycle carries the
+is at the node's origin; or in the air, hanging from its hips). The feet turn at the ankle in every clip but idle and
+fall: a heel strike, a flat foot under the weight, the ball pushing off, a toe raised as the leg swings through, a
+crouch on flat feet (docs/NOTES.md 4zzq). Walk and run know how far one cycle carries the
 figure (`cycle_distance`, meters, from the figure's own legs); the game plays them at speed * length / cycle_distance
 times their pace. `lowpoly/pose.py` samples clips the same way; `tests/lowpoly_expected.json` holds samples, ground
 drops and distances the game is checked against, and `lowpoly/check.py` holds the cloth to 0.15 units in eight frames
-of the walk, idle and fall, and to 1.25 in the run, jump and land, on every body and outfit (docs/NOTES.md 4zzp).
+of the walk, idle and fall, and to 1.25 in the run, jump and land, on every body and outfit, and the feet to a quarter
+unit under the ground (docs/NOTES.md 4zzp, 4zzq).
 
 **`GameCharacter`** (`runtime/game_character.gd`) is the node the game uses: it builds a saved character by its id
 from a wardrobe, through the same assembler as the editor, and shows it with a LowpolyRig. It changes the expression
