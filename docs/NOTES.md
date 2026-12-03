@@ -2934,7 +2934,12 @@ characters: the elder Balding, the farmer Short back and sides, the traveler a P
 - A bob's drop, a ponytail, a bun, spikes and a crest are shapes on the dressed head, built before the other shapes
   (a raised hood stands clear of a ponytail). Shoulder-length and long hair are built last, over everything worn: a
   slab from behind the ears round the back, 0.35 clear of what it hangs over, following the head above the neck and
-  the chest below.
+  the chest below. Its rows below the neck are the average body's heights; on another body each is at the same place
+  among that body's own bands (neck, collar, chest, belly, waist), and where those are closer together (the short
+  bodies) a quarter of the way on toward where hair of the same length would be (`HANG_LONGER`, owner, 2026-12:
+  "lean on the side of being proportionally slightly longer"). Long hair on a short body so ends at the top of the
+  waist, about 6% longer for its size than on the average, rather than over the seat; and when the chest turns it no
+  longer swings into the hips.
 - Spikes and a crest are left off under a hat that covers the crown and under a raised hood; hair that hangs under a
   raised hood. A cap shows over the cut; a lowered hood and a cloak lie under long hair.
 - The polygons say `by: "hair"`; the pieces are the head's own, `shape:hair`, `shape:ponytail` and `shape:bun`. A

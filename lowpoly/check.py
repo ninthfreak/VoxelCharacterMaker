@@ -602,6 +602,18 @@ else:
            and count([("cloak", "default")], "Long, parted") > 0 and count([("check_hat", "default")], "Long, parted") > 0,
            "spikes and a crest are left off under a hat or a raised hood; hair that hangs is left off under a raised hood, and kept under a hat "
            "and over a lowered hood")
+    scaled = True; longer = []
+    for sex in ("female", "male"):
+        for build_name in ("average", "short"):
+            body = lb.build(sex, build_name, head="round"); dz = body.get("info", {}).get("head_dz", 0.0); bands = body["bands"]
+            low = min(float(q["pts"][:, 2].min()) for q in ld.dress(body, w, [], skin="tan", features=w.hair(styles["Long, parted"]["chosen"]),
+                                                                       hair="black").polys if q["piece"] == "shape:hair")
+            same_place = bands["belly"][0]; same_length = hp.HANG_ROWS["long"][-1][0] + dz
+            scaled &= abs(low - (same_place + hp.HANG_LONGER * (same_length - same_place))) < 1e-6 and low > bands["waist"][0]
+            longer.append((bands["neck"][1] - low) / (bands["neck"][1] - same_place))
+    expect(scaled and abs(longer[0] - 1.0) < 1e-9 and abs(longer[2] - 1.0) < 1e-9,
+           f"hair that hangs reaches the same place among a body's own bands as on the average (long: the belly's bottom), and on a short "
+           f"body a little further, for its size ({longer[1]:.3f} of that, but still above the hips)")
 
     # ---- the short bodies: the head sits lower, and the face and facial hair go with it
     beard = w.facial_hair(fh.PARTS, "medium")

@@ -60,6 +60,14 @@ const HANG_NEAR_X := 1.0            ## at its two edges it stays clear of what i
 const HANG_FADE := 0.5              ## and of what is this much further off than it need be, less and less
 const FOLLOW_HEAD := 28.0           ## hanging hair follows the head down to here,
 const FOLLOW_CHEST := 24.0          ## the chest from here, and a mix between
+## The rows above are the average body's heights. Below the neck the hair hangs down past these bands, and on another
+## body a row is at the same place among its own (a short body's are lower and closer together)...
+const DOWN_BACK: Array[String] = ["neck", "collar", "upper_chest", "lower_chest", "belly", "waist", "hips"]
+## ...the average body's heights of them: the neck's top, then each one's bottom (lowpoly/body.py BANDS)...
+const DOWN_BACK_AVERAGE: Array[float] = [26.0, 25.0, 24.0, 20.0, 17.0, 15.0, 14.0, 11.0]
+## ...and, where they are closer together, this share of the way on toward where hair of the same length would be: on
+## a short body it is a little longer, for its size, than on the average.
+const HANG_LONGER := 0.25
 const SPIKE_HIGH := 1.6
 const SPIKE_LEAN := [0.0, 0.25, 0.35]   ## a spike's tip leans back and up, by this much of its height
 const SPIKE_SUNK := 0.8             ## a spike's foot stands at this share of the hair's height: just inside it
@@ -400,6 +408,24 @@ static func _follow(z: float) -> Dictionary:
 	return out
 
 
+## Where a row of hanging hair is on this body: a height of the average body's (HANG_ROWS) at the same place among
+## this body's bands (DOWN_BACK), and on a body whose bands are closer together a little lower (HANG_LONGER). Above
+## the neck it is on the head, which stands fit.raise from the head library's heights.
+static func _down_back(fit: LowpolyShapes.Fit, z: float) -> float:
+	var avg := DOWN_BACK_AVERAGE
+	if z >= avg[0]:
+		return z + fit.raise
+	var mine: Array[float] = [fit.band(DOWN_BACK[0])[1]]
+	for b in DOWN_BACK:
+		mine.append(fit.band(b)[0])
+	var at := mine[-1] - (avg[-1] - z)                     # below the last band: as far below its bottom
+	for i in avg.size() - 1:
+		if z >= avg[i + 1]:
+			at = mine[i] + (avg[i] - z) / (avg[i] - avg[i + 1]) * (mine[i + 1] - mine[i])
+			break
+	return at + HANG_LONGER * (z + fit.raise - at)
+
+
 ## Hair that hangs from the head (a bob, shoulder length, long): a slab from the rim of the dressed head down, its
 ## outline drawing in toward the neck, pushed back clear of the dressed figure behind it (and of cloth laid so far).
 ## Returns [{pts, color, shares, part}].
@@ -426,7 +452,7 @@ static func hanging(fit: LowpolyShapes.Fit, kind: String, color: Color) -> Array
 	var drawn := func(v: PackedFloat64Array, z: float, sx: float, sy: float) -> PackedFloat64Array:
 		var dx := v[0] - mid_x
 		var dy := v[1] - mid_y
-		return Vec64.v(mid_x + dx * sx, mid_y + dy * (sy if dy > 0.0 else 1.0), z + dz)
+		return Vec64.v(mid_x + dx * sx, mid_y + dy * (sy if dy > 0.0 else 1.0), _down_back(fit, z))
 	var outer: Array = [rim]
 	var inner: Array = [bare]
 	var follows: Array = [_follow(RIM)]

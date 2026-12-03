@@ -79,6 +79,11 @@ HANG_CLEAR = 0.35                # how far hanging hair stays off what it hangs 
 HANG_NEAR_X = 1.0                # at its two edges it stays clear of what is this far out to the side, too
 HANG_FADE = 0.5                  # and of what is this much further off than it need be, less and less
 FOLLOW_HEAD, FOLLOW_CHEST = 28.0, 24.0   # hanging hair follows the head down to the first height, the chest from the second, a mix between
+# The rows above are the average body's heights. Below the neck the hair hangs down past these bands, and on another
+# body a row is at the same place among its own (a short body's are lower and closer together)...
+DOWN_BACK = ("neck", "collar", "upper_chest", "lower_chest", "belly", "waist", "hips")
+HANG_LONGER = 0.25               # ...and, where they are closer together, this share of the way on toward where hair of the
+                                 # same length would be: on a short body it is a little longer, for its size, than on the average
 SPIKE_HIGH = 1.6
 SPIKE_LEAN = (0.0, 0.25, 0.35)   # a spike's tip leans back and up, by this much of its height
 SPIKE_SUNK = 0.8                 # a spike's foot stands at this share of the hair's height: just inside it
@@ -291,6 +296,20 @@ def _follow(z):
     return {k: f for k, f in (("head", w), ("chest", 1.0 - w)) if f > 1e-9}
 
 
+def _down_back(fit, z, dz):
+    """Where a row of hanging hair is on this body: a height of the average body's (HANG_ROWS) at the same place among
+    this body's bands (DOWN_BACK), and on a body whose bands are closer together a little lower (HANG_LONGER). Above
+    the neck it is on the head, which stands dz from the head library's heights."""
+    avg = [lb.BANDS[DOWN_BACK[0]][1]] + [lb.BANDS[b][0] for b in DOWN_BACK]
+    if z >= avg[0]: return z + dz
+    mine = [fit.band(DOWN_BACK[0])[1]] + [fit.band(b)[0] for b in DOWN_BACK]
+    at = mine[-1] - (avg[-1] - z)                                    # below the last band: as far below its bottom
+    for i in range(len(avg) - 1):
+        if z >= avg[i + 1]:
+            at = mine[i] + (avg[i] - z) / (avg[i] - avg[i + 1]) * (mine[i + 1] - mine[i]); break
+    return at + HANG_LONGER * (z + dz - at)
+
+
 def hanging(fit, kind, rgb, head, dz=0.0):
     """Hair that hangs from the head (a bob, shoulder length, long): a slab from the rim of the dressed head down, its
     outline drawing in toward the neck, pushed back clear of the dressed figure behind it. Returns polygon dicts."""
@@ -305,7 +324,7 @@ def hanging(fit, kind, rgb, head, dz=0.0):
 
     def drawn(v, z, sx, sy):
         d = v[:2] - mid
-        return np.array([mid[0] + d[0] * sx, mid[1] + d[1] * (sy if d[1] > 0 else 1.0), z + dz])
+        return np.array([mid[0] + d[0] * sx, mid[1] + d[1] * (sy if d[1] > 0 else 1.0), _down_back(fit, z, dz)])
 
     outer = [list(rim)]; inner = [list(bare)]; follows = [_follow(RIM)]
     for z, sx, sy in HANG_ROWS[kind]:                               # every row as it is drawn in, before anything moves it
