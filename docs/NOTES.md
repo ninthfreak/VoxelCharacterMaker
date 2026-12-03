@@ -2989,6 +2989,41 @@ dark block by the ear; a bob's drop shows a faint line at the bottom of the ears
 under hair that hangs (long hair hides most of a sword, and its guard shows through in places; a ponytail's tail
 crosses it); glasses' arms run over a bob; hair that hangs does not swing.
 
+## 4zzo. Forward+ (owner, 2026-12: "move to Forward+ sooner rather than later")
+
+**Why it was Compatibility.** Nobody decided it. The project was scaffolded with the Compatibility renderer
+(`71d1b47`, 2026-11-05) and no reason was written down; the likely one is that the cloud container that builds this
+has no graphics card. That never needed it: Godot falls back to Compatibility by itself where there is no Vulkan,
+and with the software Vulkan driver (lavapipe, `mesa-vulkan-drivers`) Forward+ runs in the container too. Later code
+then leaned on it: the figure's shader sent the game's sRGB colors to the screen as they are, which only
+Compatibility shows as given.
+
+**What changed.** `project.godot` renders with Forward+ (and the Mobile renderer on phones, Godot's default).
+- The figure's shader turns its colors into linear light before drawing (`shown()`, `LowpolyRig.SRGB_TO_LINEAR`),
+  unless `OUTPUT_IS_SRGB`, so the same code is right in both renderers. The Items tab's hand outlines (vertex colors
+  on a StandardMaterial3D) set `vertex_color_is_srgb`, Godot's own switch for the same thing. Colors given as
+  `albedo_color` or a background color were already converted by Godot.
+- See-through lenses (glasses, the gas mask's eyepieces) mix with what is behind them as sRGB colors are mixed, as
+  they did when they were chosen: Forward+ blends in linear light, which left a blue tint visibly paler, so there the
+  lens shader reads what is behind it (the screen texture) and mixes it itself. The cost: a lens does not show through
+  the other lens behind it, which is seen only from straight at the side (a sliver of the far lens is lighter there).
+- The screenshot tool takes any of the character's values as `--preview` (glasses, mask...), not only the hair's.
+
+**Measured** (editor pictures, the same views, Forward+ against the Compatibility pictures from before): within 6 of
+255 on every pixel of the figures and lenses (villager, traveler flat, farmer sitting, a skirt, tinted glasses, the
+gas mask front and side), against up to 74 with Forward+ and no conversion. The 3 to 6 that remain are all in the
+darkest colors, and Forward+ is the one that is right: plain squares of known grays, through the figure's shader and
+through Godot's own materials, come out 5, 10, 20, 30, 40 in Forward+ and 0, 4, 16, 28, 39 in Compatibility, which
+loses the bottom of the range. Mid and light colors are the same to the step. (Compatibility with the new code is
+pixel for pixel what it was.) Measured with software drivers; a real graphics card should give the same, unchecked.
+
+**The editor in Compatibility and the game in Forward+?** Not needed, and not recommended. They are one project with
+one renderer setting; the editor could be started in Compatibility (`--rendering-method gl_compatibility`), and what
+that would mean: the character's colors would be right (the code above), but the darkest ones a few steps darker
+than in the game; tinted lenses as chosen in both; whatever the game's world adds in Forward+ (its own lights,
+fog, global light, glow) not shown while editing; every shader kept working in two renderers, checked in both.
+The only thing that ever wanted Compatibility was a container with no graphics card, and lavapipe answers that.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

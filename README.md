@@ -168,12 +168,19 @@ draws the review sheets (`lowpoly/renders/`). The editor builds its whole UI in
 code and the tests run headless, so to look at a tab:
 
 ```bash
-xvfb-run -a godot --path . --rendering-driver opengl3 --script res://tools/screenshot_editor.gd -- --out docs/renders --tab Character --preview outfit=dress --preview pose=sitting
+xvfb-run -a godot --path . --script res://tools/screenshot_editor.gd -- --out docs/renders --tab Character --preview outfit=dress --preview pose=sitting
 ```
 
 Other options: `--tab Clothes --section Regions`, `--tab Clothes --select
 skirt`, `--view back`, `--set body_id=female_short`, `--scroll PX`,
 `--name FILE`. Drop `xvfb-run -a` on a machine with a display.
+
+The project renders with Forward+, which needs Vulkan. On a machine with no
+graphics card (a cloud container), install the software Vulkan driver
+(`apt-get install mesa-vulkan-drivers`, which is lavapipe) so the pictures are
+Forward+ too. Without it Godot falls back to the Compatibility renderer by
+itself: the figure's colors are still right, but the darkest ones come out a
+few steps darker, as Compatibility draws them (`docs/NOTES.md`, 4zzo).
 
 To see what the editor's common actions cost, and how many times each one
 rebuilds a figure:

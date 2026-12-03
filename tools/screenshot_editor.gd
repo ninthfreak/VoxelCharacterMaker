@@ -5,9 +5,10 @@ extends SceneTree
 ## The editor builds its whole UI in code and the acceptance tests run headless,
 ## so nothing else in this project ever renders a control. A screenshot is the
 ## only check that the panels lay out, the preview fills its pane, and the text
-## fits. Needs a real GL context, so not under --headless:
+## fits. Needs a real display, so not under --headless; the project renders with Forward+ (Vulkan: on a machine with
+## no graphics card, the software driver lavapipe, from mesa-vulkan-drivers; see the README):
 ##
-##   xvfb-run -a godot --path . --rendering-driver opengl3 \
+##   xvfb-run -a godot --path . \
 ##       --script res://tools/screenshot_editor.gd -- --out docs/renders --tab Preview
 ##
 ##   --open PATH       open this wardrobe file first
@@ -21,7 +22,8 @@ extends SceneTree
 ##   --preview K=V     set one of the Preview tab's choices before the shot (repeatable), e.g.
 ##                     shading=smooth, body_id=female_short, head_shape=strong, pose=sitting, skin_tone=tan,
 ##                     outfit=overalls (wears that outfit), style="Bob with bangs" (a stock hair style),
-##                     hair_back=long (one of the hair's values), hair_color=auburn, eye_color=blue
+##                     hair_back=long (one of the hair's values), hair_color=auburn, eye_color=blue; any of the
+##                     current character's values goes to it: glasses=round, glasses_lenses=tinted, mask=none
 ##   --set K=V         set a choice on the tab shown, before the shot (repeatable), e.g.
 ##                     body_id=female_heavy, show_mode=worn
 ##   --view NAME       the camera's view on the tab shown: front, three_quarter, left, right, back or top
@@ -128,8 +130,8 @@ func _process(_delta: float) -> bool:
 					preview.set("worn", (_editor.get("wardrobe") as Object).call("outfit", _preview[key]))
 				elif String(key) == "style":
 					preview.call("_choose_hair_style", String(_preview[key]))
-				elif HairSettings.KEYS.has(String(key)):
-					preview.call("_choose", String(key), String(_preview[key]))    # the hair's values are the character's
+				elif preview.call("who") != null and String(key) in (preview.call("who") as Object):
+					preview.call("_choose", String(key), String(_preview[key]))    # one of the character's own values
 				else:
 					preview.set(String(key), _preview[key])
 			if _preview.has("pose"):

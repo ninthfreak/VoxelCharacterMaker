@@ -54,6 +54,10 @@ than silently changing course.
 ## Conventions
 - Engine: current stable Godot 4.x, GDScript. The character assembly code (body + head + face + worn items -> a
   dressed figure: `core/lowpoly/lowpoly_assembler.gd`) exists exactly once and is shared by the game and the editor.
+- Renderer: Forward+ (owner, 2026-12), for the editor and the game alike. Colors are sRGB values and are shown as
+  given in either renderer: a shader converts them for linear light unless `OUTPUT_IS_SRGB` (`LowpolyRig`), and a
+  StandardMaterial3D with vertex colors sets `vertex_color_is_srgb`. Pictures in a container with no graphics card
+  need the software Vulkan driver (README, "Looking at it").
 - Asset files use the axes in SPEC.md §2 (x across, y depth with front at -y, z up, 24 units per meter); convert to
   Godot space only through `FigureAxes` (`core/figure_axes.gd`).
 - The rules are made in Python first (`lowpoly/`) and built the same way in GDScript (`core/lowpoly/`), in full

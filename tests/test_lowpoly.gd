@@ -484,6 +484,12 @@ static func _cloth_in_the_rig(t: TestReport, library: LowpolyLibrary, wardrobe: 
 	t.check((rig.cloth_instance.material_override as ShaderMaterial).shader.code.contains("cull_disabled")
 		and (rig.mesh_instance.material_override as ShaderMaterial).shader.code.contains("cull_back"),
 		"hanging cloth is drawn from both sides (the inside of a skirt, a cape seen from in front); the skin is not")
+	var glass_code := LowpolyRig._glass_material().shader.code
+	t.check(String(ProjectSettings.get_setting("rendering/renderer/rendering_method")) == "forward_plus"
+		and rig.material().shader.code.contains("OUTPUT_IS_SRGB") and glass_code.contains("OUTPUT_IS_SRGB")
+		and glass_code.contains("hint_screen_texture"),
+		"the project renders with Forward+ (owner, 2026-12), and the figure's colors are turned into linear light for it "
+		+ "(as they are, where Godot falls back to Compatibility); a lens mixes with what is behind it as sRGB colors do")
 	# a ray at the front of the thigh, under the skirt: the cloth is in front, so nothing is picked
 	var hit := rig.pick(Vector3(0.12, 0.38, -3.0), Vector3(0, 0, 1))
 	t.check(hit == -1, "a click on the skirt picks nothing under it",

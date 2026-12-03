@@ -27,8 +27,8 @@ const SHADER_CODE := """
 shader_type spatial;
 render_mode unshaded, CULL_MODE;
 
-// Vertex colors are the game's colors as they are, lit as the review sheets light them, and shown as they are: the
-// project renders with the Compatibility renderer, which passes them straight through.
+// Vertex colors are the game's colors as they are, lit as the review sheets light them, and shown as they are.
+SRGB_TO_LINEAR
 
 // The mesh's normals already say flat or smooth (LowpolyRig._make_mesh); they bend with the skin.
 void fragment() {
@@ -46,7 +46,7 @@ void fragment() {
 	if (COLOR.a < 0.5) {
 		light = 1.0;
 	}
-	ALBEDO = clamp(COLOR.rgb * light, vec3(0.0), vec3(1.0));
+	ALBEDO = shown(clamp(COLOR.rgb * light, vec3(0.0), vec3(1.0)));
 }
 """
 
@@ -95,14 +95,44 @@ func _init() -> void:
 
 
 ## See-through polygons, in their own colors over what is behind them (a polygon's `see_through`: how much of its
-## color shows), seen from both sides, unlit.
+## color shows), seen from both sides, unlit. Mixed with what is behind as sRGB colors are mixed (the way the
+## Compatibility renderer blends, which is how the lenses were chosen): Forward+ blends in linear light, which leaves
+## a tint paler, so there the shader reads what is behind (the opaque figure, as the screen has it) and mixes it
+## itself. One thing that costs: a lens does not show through another lens behind it (only seen from the side).
 const GLASS_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+uniform sampler2D behind : hint_screen_texture, filter_nearest;
+SRGB_TO_LINEAR
+
+vec3 as_srgb(vec3 c) {
+	return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - vec3(0.055), c * 12.92, lessThan(c, vec3(0.0031308)));
+}
 
 void fragment() {
-	ALBEDO = COLOR.rgb;
-	ALPHA = COLOR.a;
+	if (OUTPUT_IS_SRGB) {
+		ALBEDO = COLOR.rgb;
+		ALPHA = COLOR.a;
+	} else {
+		vec3 back = as_srgb(clamp(texture(behind, SCREEN_UV).rgb, vec3(0.0), vec3(1.0)));
+		ALBEDO = shown(mix(back, COLOR.rgb, COLOR.a));
+		ALPHA = 1.0;
+	}
+}
+"""
+
+
+## The game's colors are sRGB values, as a color picker and lowpoly/picture.py give them. The project renders with
+## Forward+ (owner, 2026-12), which lights in linear light and turns the picture into sRGB at the end, so a color is
+## turned into linear light before it is drawn; the Compatibility renderer draws in sRGB and takes it as it is
+## (OUTPUT_IS_SRGB: Godot itself falls back to it where there is no Vulkan). Either way the screen shows the color
+## given. (StandardMaterial3D does the same for its vertex colors with vertex_color_is_srgb, and for albedo_color.)
+const SRGB_TO_LINEAR := """
+vec3 shown(vec3 c) {
+	if (OUTPUT_IS_SRGB) {
+		return c;
+	}
+	return mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
 }
 """
 
@@ -110,7 +140,7 @@ void fragment() {
 static func _glass_material() -> ShaderMaterial:
 	if not _shared.has("glass"):
 		var shader := Shader.new()
-		shader.code = GLASS_SHADER
+		shader.code = GLASS_SHADER.replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR)
 		var m := ShaderMaterial.new()
 		m.shader = shader
 		_shared["glass"] = m
@@ -125,7 +155,7 @@ static var _shared := {}
 static func _make_material(cull: String) -> ShaderMaterial:
 	if not _shared.has(cull):
 		var shader := Shader.new()
-		shader.code = SHADER_CODE.replace("CULL_MODE", cull)
+		shader.code = SHADER_CODE.replace("CULL_MODE", cull).replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR)
 		var m := ShaderMaterial.new()
 		m.shader = shader
 		_shared[cull] = m
