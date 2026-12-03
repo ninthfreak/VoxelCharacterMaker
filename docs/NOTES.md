@@ -2851,6 +2851,51 @@ lower_head, back), so they still have hair below the ear there.
 **Checked**: the Godot suite (1049); `lowpoly/check.py` (240); the expected file regenerated, so the game and Python
 agree on the new heads corner for corner.
 
+## 4zzm. The ears' front and bottom square to the hair (option A)
+
+**What the owner said** (2026-12), with a picture of a short cut from an older build: "having a short haircut but not
+having the hair circle the ear. If I were to disable the section where the ear is, it would eliminate too much hair and
+look like an undercut. That's a valid hairstyle, too, but shouldn't be the only version of a short haircut that looks
+right." Of the options put to them: "Yes, build A."
+
+**Why moving the ear (4zzl) was not enough.** Hair is a shell lifted off the head, 2 cm a step of thickness, and its
+edge is a hem from the head out to the shell. The ear's lower front edge came out of the head at the facet's corner
+but ran back 1.0 and up 0.5 toward the tip, so at the hair's surface its front and bottom were behind and above the
+hair's edge: a band of hair in front of and under the ear, about 1 to 1.5 cm wide at thickness 1, twice that at 2.
+
+**Built (A).** The ear's front and bottom now stand straight out of the head the way hair stands off it there:
+- The front is the plane through the side seam that holds the way hair is lifted at the facet's lower front corner
+  (`dress.py` and the game sum the normals of the head's polygons at a corner and make the lift level when they are
+  near level, as they are here). The bottom is the level plane at 31. A hair style's edge is a hem in those same planes,
+  so hair of any thickness ends where the ear's front and bottom are.
+- Both stand `EAR_CLEAR` (0.025, 1 mm) out of the hair's edge, so the two never lie on one plane and flicker.
+- The ear narrows toward its tip at the back and top only. Its tip is the same size as before (2.2 tall, 1.2 to 1.6
+  from front to back by head): the back comes in 0.6 and the top comes down 1.0 (`EAR_NARROW`, `EAR_DROP`). The root is as before (3.2 tall,
+  half the facet's width). The tip moved 0.6 to 0.7 forward and 0.42 down; it stands out 0.04 to 0.07 less.
+  The ear now points out along the hair's lift, about 10 degrees back, where before it swept back about 36 degrees.
+- Another rendering was tried and set aside: keeping the old slant of the back and top makes the tip wider than the
+  root and the ear about a quarter bigger from the side.
+- `heads.py` checks the rule on every head: the ear's front on that plane, its bottom level, 1 mm out of the corner,
+  and no corner of the ear on a corner of the head.
+- `EAR_TOP` (where a sideburn stops on a bald head) is now 34.175, the root's top (`facial_hair.py`,
+  `LowpolyFacialHair`).
+
+**Found on the way: facial hair turned the hair's edge.** With 4zzl's ear, the ear's edge passed exactly through the
+head's corner. Facial hair cuts the head and joins points that lie on an edge, so with any facial hair the ear became
+part of that corner and the hair's lift there turned 4 to 5 degrees toward the face. Now the ear's edge passes 1 mm
+from the corner, so facial hair leaves it alone (checked).
+
+**What A does not change.**
+- The two starter styles (short crop, ponytail) cover the band under the ear at the back of the head (region
+  lower_head, back), so they still have hair under the ear. A cut that leaves that region bare ends at the ear's bottom.
+- At thickness 3 (6 cm) hair stands out further than the ear (4 cm), so the ear mostly disappears into it. This was
+  nearly so before; only more of the old swept-back tip showed.
+
+**Checked**: `heads.py`; `lowpoly/check.py`, which dresses the five heads and a short body with a short cut (crown and
+the back of the mid head, nape bare) at thickness 1 to 3, with and without a full beard, and finds no hair in front of
+the ear or under it, and the hair's lower front corner 1 mm inside the ear's front and bottom out to its full thickness;
+the same in the Godot suite, read off the game's figure; the expected file regenerated.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

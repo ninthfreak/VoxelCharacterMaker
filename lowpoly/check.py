@@ -443,6 +443,45 @@ else:
     expect(symmetric and clash == 0 and under == 0 and whole, "the mustache is the same on both sides and clear of the eyes in every lid state; "
                                                               "once it is more than stubble the mouth is cut where it hangs over it, and under stubble the mouth is whole")
 
+    # ---- ears and hair: a short cut that leaves the nape bare ends at the ear's front and bottom, at any thickness
+    # (heads.py: the ear's front and bottom stand straight out the way hair stands off the head there, 1 mm out of it)
+    print("== ears and hair ==")
+    import copy
+
+    def samples(p, k=8):
+        """Points all over a polygon, cut into the fan of triangles it is drawn as (from its first corner)."""
+        return np.array([p[0] + i / k * (p[t] - p[0]) + j / k * (p[t + 1] - p[0])
+                         for t in range(1, len(p) - 1) for i in range(k + 1) for j in range(k + 1 - i)])
+    clear = True; reach = True; tops = True; margin = 9.0; dressed = 0
+    s4 = hd.HALF // 2
+    for n, sex, build_name in [(n, "female", "average") for n in hd.NAMES] + [("strong", "male", "short")]:
+        b = lb.build(sex, build_name, head=n); up = np.array([0.0, 0.0, b["info"]["head_dz"]])
+        p0, front, low, way = hd.ear_planes(n, [r for r in hd.build(n) if r["at"][0] != "ear"])
+        p0 = p0 + up; low += up[2]; corner = hd.rings(n)[3][s4] + up
+        top = max(v[2] for r in b["polys"] if r.get("at") == ("ear", "L") for v in r["pts"])
+        tops &= abs(top - up[2] - fh.EAR_TOP) < 1e-9
+        for bulk in (1, 2, 3):
+            cut = f"check_short_cut_{bulk}"                          # the crown and the back of the mid head; the nape bare
+            item = copy.deepcopy(w.features["short_crop"][1])
+            item["coverage"] = {k: {"bulk": bulk, "role": "hair"} for k in ("crown.L.F", "crown.L.B", "mid_head.L.B")}
+            w.features[cut] = ("hair", item)
+            for beard in ([], [(w.facial_hair(fh.PARTS, "long"), "default")]):
+                look = ld.dress(b, w, [], skin="tan", eyes={}, mouth="neutral", features=[(cut, "default")] + beard, hair="black")
+                hair = [q["pts"] for q in look.polys if q.get("by") == cut]
+                pts = np.concatenate([samples(p) for p in hair])
+                pts[:, 0] = lb.CX + np.abs(pts[:, 0] - lb.CX)        # both sides, each as the left
+                beside = pts[pts[:, 2] < top - 1e-9]                  # no higher than the ear
+                ahead = float(((beside - p0) @ front).max())
+                margin = min(margin, -ahead)
+                clear &= ahead < -1e-6 and bool(pts[:, 2].min() >= low + hd.EAR_CLEAR - 1e-9)
+                out = corner + bulk * ld.BULK_UNIT * way             # the hair's corner there, lifted: on the ear's front and bottom
+                reach &= any(np.linalg.norm(np.array(p) - out, axis=1).min() < 1e-6 for p in hair)
+                dressed += 1
+    expect(clear and reach and tops,
+           f"a short cut with the nape bare ({dressed} ways: five heads and a short body, thickness 1 to 3, with and without a "
+           f"full beard): no hair in front of the ear or under it, the hair's edge reaching out its full thickness along the "
+           f"ear's front and bottom, {margin * 42:.1f} mm or more inside them; the sideburns stop at the ear's top")
+
     # ---- the short bodies: the head sits lower, and the face and facial hair go with it
     beard = w.facial_hair(fh.PARTS, "medium")
     for sex in ("female", "male"):

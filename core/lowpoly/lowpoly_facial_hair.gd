@@ -30,7 +30,7 @@ const STEPS := {"stubble": 0.0, "short": 0.0, "medium": 0.5, "long": 1.0}
 ## where it stands among what is drawn on the head: under hair (70) and a face accessory (67), over clothes
 const DRAW_ORDER := 65
 
-const EAR_TOP := 34.1               ## on a bald head a sideburn stops at the top of the ear (its root, heads.py: within 0.02 on every head)
+const EAR_TOP := 34.175             ## on a bald head a sideburn stops at the top of the ear (its root's front: heads.py, 31 - EAR_CLEAR + EAR_TALL)
 ## the top of the cheeks: beside the mouth, then at the next two corners round the head (then the foot of the
 ## sideburn, the head's fourth ring)
 const CHEEK_LINE := [29.95, 30.15, 30.55]

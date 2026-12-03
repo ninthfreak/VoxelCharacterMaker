@@ -31,6 +31,7 @@ static func run(t: TestReport) -> void:
 	var wardrobe := Wardrobe.create_default()
 	_dressed_against_python(t, library, wardrobe)
 	_dressing_rules(t, library, wardrobe)
+	_ears_and_hair(t, library, wardrobe)
 	_layer_rules(t, library, wardrobe)
 	_cloth_in_the_rig(t, library, wardrobe)
 
@@ -341,6 +342,99 @@ static func _dressing_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wa
 
 ## Hanging cloth as the game draws it: kept on the figure, skinned to the body and its cloth bones, in front of what it
 ## hides; moving smoothly, with no jumps, however slowly the pose changes.
+## A short cut that leaves the nape bare (the crown and the back of the mid head) ends at the ear's front and bottom at
+## any thickness: the ear's front and bottom stand straight out the way hair stands off the head there, 1 mm out of the
+## hair's edge (lowpoly/heads.py). Read off the figure: no hair in front of the ear's front face or under its bottom, and
+## the hair's lower front corner, from the skin out to its full thickness, 1 mm inside both.
+static func _ears_and_hair(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+	const CX := 12.0
+	const CLEAR := 0.025
+	var w := Wardrobe.from_json(wardrobe.to_json())
+	for bulk in [1, 2, 3]:
+		var cut := GarmentItem.create_feature("check_cut_%d" % bulk, "Short cut", "hair")
+		cut.roles = ["hair"]
+		cut.palettes = {"default": {"hair": GameColors.REF_HAIR}}
+		for key in ["crown.L.F", "crown.L.B", "mid_head.L.B"]:
+			cut.set_region(key, "hair", bulk)
+		w.add_item(cut)
+	var cases := 0
+	var clear := true
+	var reach := true
+	var worst := ""
+	var margin := 9.0
+	var figures: Array = []
+	for head in library.head_shapes():
+		figures.append(["female_average", head])
+	figures.append(["male_short", "strong"])
+	for fig in figures:
+		for bulk in [1, 2, 3]:
+			for beard in [false, true]:
+				var req := CharacterRequest.make(String(fig[0]), String(fig[1]), w)
+				req.features = [{"item": "check_cut_%d" % bulk, "palette": "default"}]
+				if beard:
+					for area in FacialHairSettings.PARTS:
+						req.facial[area] = "long"
+				var f := LowpolyAssembler.assemble(library, req)
+				# the left ear's front and bottom: the faces of it that face most toward the face, and most down
+				var front_n := Vector3.ZERO
+				var front_at := Vector3.ZERO
+				var bottom := 99.0
+				var top := -99.0
+				for p in f.polygons:
+					if String(p["at"]) != "ear":
+						continue
+					var c: PackedInt32Array = p["corners"]
+					if f.points[c[0]].x < CX:
+						continue
+					var n := Vector3.ZERO
+					for i in c.size():
+						n += f.points[c[i]].cross(f.points[c[(i + 1) % c.size()]])
+						top = maxf(top, f.points[c[i]].z)
+					n = n.normalized()
+					if n.y < front_n.y:
+						front_n = n
+						front_at = f.points[c[0]]
+					if n.z < -0.99:
+						bottom = f.points[c[0]].z
+				var on_corner: Array = []
+				var hair := false
+				for p in f.polygons:
+					if String(p["by"]) != "check_cut_%d" % bulk:
+						continue
+					hair = true
+					var c: PackedInt32Array = p["corners"]
+					var pts: Array = []
+					for k in c:
+						var v: Vector3 = f.points[k]
+						pts.append(Vector3(CX + absf(v.x - CX), v.y, v.z))
+					for v in pts:
+						var ahead: float = (v - front_at).dot(front_n)
+						if absf(ahead + CLEAR) < 1e-4 and absf(v.z - bottom - CLEAR) < 1e-4:
+							on_corner.append(v.x)
+					for i in range(1, pts.size() - 1):          # all over the polygon, as the fan of triangles it is drawn as
+						for a in 9:
+							for b in 9 - a:
+								var v: Vector3 = pts[0] + (pts[i] - pts[0]) * (a / 8.0) + (pts[i + 1] - pts[0]) * (b / 8.0)
+								if v.z < bottom + CLEAR - 1e-6:
+									clear = false
+									worst = "%s %s bulk %d: hair under the ear at %s" % [fig[0], fig[1], bulk, v]
+								if v.z < top - 1e-6:
+									var ahead: float = (v - front_at).dot(front_n)
+									margin = minf(margin, -ahead)
+									if ahead > -1e-6:
+										clear = false
+										worst = "%s %s bulk %d: hair in front of the ear at %s" % [fig[0], fig[1], bulk, v]
+				on_corner.sort()
+				var span: float = (on_corner.back() - on_corner.front()) if on_corner.size() >= 2 else 0.0
+				if not hair or span < 0.9 * bulk * LowpolyAssembler.BULK_UNIT:
+					reach = false
+					worst = "%s %s bulk %d: the hair's lower front corner reaches %f out along the ear" % [fig[0], fig[1], bulk, span]
+				cases += 1
+	t.check(clear and reach,
+		"a short cut with the nape bare, on %d figures (five heads and a short body, thickness 1 to 3, with and without a full beard): no hair in front of the ear or under it, its edge reaching out its full thickness along the ear's front and bottom, %.1f mm or more inside them" % [cases, margin * 42.0],
+		worst)
+
+
 static func _cloth_in_the_rig(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
 	var req := CharacterRequest.new()
 	req.body_id = "female_average"

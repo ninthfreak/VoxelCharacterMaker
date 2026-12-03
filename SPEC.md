@@ -353,9 +353,11 @@ fit — §5); strong keeps its square jaw under a
 rounded crown; boxy stays boxy. *(Low-poly, owner 2026-12: under the jaw both draw in toward the neck; neither ends
 in a flat base as wide as the jaw.)*
 
-*Low-poly ears (owner, 2026-12; NOTES 4zzl):* each ear comes out of the head with its lower front corner on the lower
-front corner of the facet it is on (behind the side seam, between heights 31 and 37), so that hair laid on that facet
-does not grow in front of the ear or under it on that facet. The ear's size and shape are as they were.
+*Low-poly ears (owner, 2026-12; NOTES 4zzl, 4zzm):* each ear sits at the lower front corner of the facet it is on
+(behind the side seam, between heights 31 and 37). Its front and bottom stand straight out of the head the way hair
+stands off it there, 1 mm outside the hair's edge, so a hair style laid on that facet ends at the ear's front and bottom
+at any thickness and does not grow in front of the ear or under it. The ear narrows toward its tip at the back and top
+only; its root and tip are the sizes they were.
 
 ## 5. Faces: eyes, lids and brows
 

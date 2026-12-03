@@ -46,7 +46,7 @@ def values(parts, length):
 
 
 SIDEBURN_FOOT = hd.RING_Z[3]     # 31: a sideburn comes down to about the bottom of the ear
-EAR_TOP = 34.1                   # on a bald head a sideburn stops at the top of the ear (its root, heads.py: within 0.02 on every head)
+EAR_TOP = 34.175                 # on a bald head a sideburn stops at the top of the ear (its root's front: heads.py, 31 - EAR_CLEAR + EAR_TALL)
 CHEEK_LINE = (29.95, 30.15, 30.55, SIDEBURN_FOOT)   # the top of the cheeks: beside the mouth, then at the next three corners round the head
 MOUTH_ROOM = 1.2                 # beside the mouth the cheeks keep this far from the middle of the face
 MOUTH_FLOOR = 29.12              # under the mouth the goatee comes up to here

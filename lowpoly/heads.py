@@ -9,8 +9,8 @@ steps, a jaw that tapers. What every head shares, so that faces, hair and hats f
     side of the center line, heights 29 to 36). FACE_BEND says how the two patches stand to each other: each is
     turned outward by that many degrees, so that the front of the head is round as well (the owner chose 15; 0 would
     put both on one plane, the face plane, as the voxel heads have it). faces.py draws the eyes on them;
-  - the ears, level with the eyes, each coming out of the head with its lower front corner on the lower front corner
-    of the facet it is on (EAR_TALL and the rest);
+  - the ears, level with the eyes, each at the lower front corner of the facet it is on, its front and bottom standing
+    straight out of the head the way hair stands off it there, so that hair ends at the ear (EAR_TALL and the rest);
   - the same layout of polygons, with an edge on every head region (heights 31 and 37, the center line, the side seam).
 
 A head is seven rings of points, top to bottom, closed by a point at the crown and a flat base. Each ring is given by
@@ -34,17 +34,27 @@ FACE_BEND = 15.0                # degrees each eye's patch is turned outward fro
 EYE_BOX = dict(z=(29.0, 35.0), inner=1.0, outer=6.0, pupil_x=(3.0, 4.0), pupil_z=(31.0, 33.0))
 ROUND_OFF = [1.0, 0.5, 0.0, 0.0, 0.0, 0.5, 1.0]     # per ring: how far its front has left the face's flatness for a round outline
 SEAM = 0.3                      # the side seam (the widest point of a ring) is this far behind the depth center
-# An ear: a wedge on the facet behind the side seam between heights 31 and 37. Its root is EAR_TALL high and EAR_WIDE of
-# the facet's width from front to back; its inner face is EAR_IN inside the head, its outer face EAR_OUT outside the root,
-# reaching back 1.0 at the front and 0.4 at the back and flaring 0.5 up and down. Where it sits: its lower front edge
-# comes out of the head at the facet's own lower front corner (owner, 2026-12: "If the character's ears moved down toward
-# the neck a little, and forward toward the face a little, they could match their lower forward corner with the lower
-# forward corner of the head's facet the ear is already on", so that hair does not grow all round it). Before, its root
-# was 31.2 to 34.4 high and 0.1 to 0.6 of the way back; its size and shape are as they were.
+# An ear: a wedge on the facet behind the side seam between heights 31 and 37, at that facet's lower front corner (owner,
+# 2026-12: "If the character's ears moved down toward the neck a little, and forward toward the face a little, they could
+# match their lower forward corner with the lower forward corner of the head's facet the ear is already on", so that hair
+# does not grow all round it). Its root is EAR_TALL high and EAR_WIDE of the facet's width from front to back; its inner
+# face is EAR_IN inside the head, its outer face EAR_OUT outside the root.
+# Its front and its bottom stand straight out of the head the way hair stands off it at that corner (dress.py lifts a
+# corner along the summed normals of the head's polygons there, level when they are near level): the front is the plane
+# through the side seam that holds that way out, the bottom the level plane at 31. Hair is a shell lifted off the head,
+# its edge a hem in those planes, so hair of any thickness ends where the ear's front and bottom are (owner, 2026-12,
+# option A, for a short cut that leaves the nape bare without hair round the ear). Both stand EAR_CLEAR (1 mm) out of the
+# hair's edge, so that the two never lie on one plane and flicker. Toward its tip it narrows at the back and the top only:
+# the tip is EAR_NARROW less from front to back than the root and its top EAR_DROP lower, so the tip is the size it was.
+# Before, its lower front edge ran back 1.0 and up 0.5 to the tip, which left a band of hair in front of and under the
+# ear at the hair's surface.
 EAR_TALL = 3.2
 EAR_WIDE = 0.5
 EAR_IN = 0.35
 EAR_OUT = 1.0
+EAR_NARROW = 0.6
+EAR_DROP = 1.0
+EAR_CLEAR = 0.025               # 1 mm (a unit is 4.2 cm)
 
 # Per head, for the seven rings top to bottom: w half-width, f depth to the front, b depth to the back.
 # back: how square the back of the head is from above (2 is an ellipse, more is squarer).
@@ -104,28 +114,32 @@ def rings(name, bend=None):
     return out
 
 
-def _ear_root(at, k_seam, k_back, corner):
-    """Where the left ear's root starts: the height of its bottom and how far back along the facet its front is (a share
-    of the facet's width from the seam; less than 0 is in front of the seam, inside the head), such that the ear's lower
-    front edge, from its buried inner corner out to its tip, passes through `corner`, the facet's lower front corner.
-    That edge leaves the head there: it runs outward, back and up, away from every facet round the corner.
-    at(k, z): the point of ring place k at height z, between the rings at 37 and 31."""
-    way = np.array([EAR_IN + EAR_OUT, 1.0, 0.5])                    # along the lower front edge, from inside to the tip
-    way = way / np.linalg.norm(way)
+def _newell(p):
+    """A polygon's normal, as long as twice its area: what dress.py sums at a corner."""
+    return sum(np.cross(p[k], p[(k + 1) % len(p)]) for k in range(len(p)))
 
-    def miss(v):
-        p, q = at(k_seam, v[0]), at(k_back, v[0])
-        inner = p + v[1] * (q - p) - np.array([EAR_IN, 0.0, 0.0])
-        w = corner - inner
-        return w - (w @ way) * way                                   # from the edge's line to the corner, square to it
 
-    v = np.array([31.0, 0.0])
-    for _ in range(30):                                              # Gauss-Newton: two unknowns, a point on a line
-        r = miss(v)
-        if np.linalg.norm(r) < 1e-12: break
-        J = np.column_stack([(miss(v + dv) - r) / 1e-6 for dv in (np.array([1e-6, 0.0]), np.array([0.0, 1e-6]))])
-        v = v - np.linalg.lstsq(J, r, rcond=None)[0]
-    return float(v[0]), float(v[1])
+def lift_way(polys, v):
+    """Which way hair stands off the head at corner v, level (dress.py: the summed normals of the polygons with a corner
+    there, made level when they are near level, as they are at the ear). polys: the head's, ears left out."""
+    key = tuple(np.round(v, 4))
+    n = sum((_newell(r["pts"]) for r in polys if any(tuple(np.round(q, 4)) == key for q in r["pts"])), np.zeros(3))
+    n = n / np.linalg.norm(n)
+    assert abs(n[2]) < 0.7, "hair stands off level at the ear's corner"
+    flat = np.array([n[0], n[1], 0.0])
+    return flat / np.linalg.norm(flat)
+
+
+def ear_planes(name, polys, bend=None):
+    """The left ear's front and bottom: (a point, the front plane's normal pointing to the face, the height of the
+    bottom, the way out). The front plane holds the side seam and the way hair stands off at the facet's lower front
+    corner, moved EAR_CLEAR toward the face; the bottom is level, EAR_CLEAR under 31. polys: the head's, ears left out."""
+    rg = rings(name, bend); s = HALF // 2
+    corner, above = rg[RING_Z.index(31.0)][s], rg[RING_Z.index(37.0)][s]
+    way = lift_way(polys, corner)
+    front = np.cross(above - corner, way); front = front / np.linalg.norm(front)
+    front = -front if front[1] > 0 else front
+    return corner + EAR_CLEAR * front, front, 31.0 - EAR_CLEAR, way
 
 
 def build(name, bend=None):
@@ -156,24 +170,35 @@ def build(name, bend=None):
     for q, run in enumerate((range(0, s + 1), range(s, HALF), range(HALF - 1, n - s + 1), list(range(n - s, n)) + [0])):   # the base: flat, cut in four
         add([base] + [low[k] for k in run], "lower_head", ("base", q))
     _wind(out, np.array([CX, CY, 0.5 * (TOP + BOTTOM)]))
-    # ears: a small wedge on each side, level with the eyes, set on the side seam and flaring toward the back; its
-    # lower front edge comes out of the head at the lower front corner of the facet it is on
+    # ears: a small wedge on each side, level with the eyes, at the lower front corner of the facet behind the side
+    # seam; its front and bottom stand straight out the way hair stands off there (EAR_CLEAR outside the hair's edge)
     a, b = rg[RING_Z.index(37.0)], rg[RING_Z.index(31.0)]
     at = lambda k, z: a[k] + (37.0 - z) / 6.0 * (b[k] - a[k])
-    z0, f0 = _ear_root(at, s, s + 1, b[s])
-    for side, k_seam, k_back, sign in (("L", s, s + 1, 1.0), ("R", n - s, n - s - 1, -1.0)):
-        root = []
-        for z in (z0, z0 + EAR_TALL):
-            p, q = at(k_seam, z), at(k_back, z)
-            root += [p + f0 * (q - p), p + (f0 + EAR_WIDE) * (q - p)]
-        lo_f, lo_b, hi_f, hi_b = root
-        inner = [v + np.array([-EAR_IN * sign, 0.0, 0.0]) for v in (lo_f, lo_b, hi_b, hi_f)]          # buried in the head
-        tip = lambda v, dy, dz: np.array([CX + sign * (abs(lo_f[0] - CX) + EAR_OUT), v[1] + dy, v[2] + dz])
-        outer = [tip(lo_f, 1.0, 0.5), tip(lo_b, 0.4, 0.5), tip(hi_b, 0.4, -0.5), tip(hi_f, 1.0, -0.5)]
-        faces = [outer, inner[::-1]] + [[inner[k], inner[(k + 1) % 4], outer[(k + 1) % 4], outer[k]] for k in range(4)]
+    p0, front, low, way = ear_planes(name, out, bend)
+    up = a[s] - b[s]; up = up / np.linalg.norm(up)                   # up the side seam, in the front plane
+    lo_f = p0 + (low - p0[2]) / up[2] * up
+    lo_f = lo_f + ((b[s] - lo_f) @ way) * way                        # the root's lower front: on both planes, by the corner
+    hi_f = lo_f + EAR_TALL / up[2] * up
+    root_back = lambda z: at(s, z) + EAR_WIDE * (at(s + 1, z) - at(s, z))
+    lo_b, hi_b = root_back(low), root_back(hi_f[2])
+    tip_x = lo_f[0] + EAR_OUT
+
+    def on_front(v, z):
+        """The point of the front plane at the tip's x and height z (v: a point of the plane)."""
+        k = (z - v[2]) / up[2]
+        return v + (tip_x - v[0] - k * up[0]) / way[0] * way + k * up
+
+    inner = [v - EAR_IN * way for v in (lo_f, lo_b, hi_b, hi_f)]   # buried in the head
+    tip_lo, tip_hi = on_front(lo_f, low), on_front(hi_f, hi_f[2] - EAR_DROP)
+    outer = [tip_lo, np.array([tip_x, tip_lo[1] + lo_b[1] - lo_f[1] - EAR_NARROW, low]),
+             np.array([tip_x, tip_hi[1] + hi_b[1] - hi_f[1] - EAR_NARROW, tip_hi[2]]), tip_hi]
+    for side, sign in (("L", 1.0), ("R", -1.0)):
+        place = lambda v: np.array([CX + sign * (v[0] - CX), v[1], v[2]])
+        i_, o_ = [place(v) for v in inner], [place(v) for v in outer]
+        faces = [o_, i_[::-1]] + [[i_[k], i_[(k + 1) % 4], o_[(k + 1) % 4], o_[k]] for k in range(4)]
         ear = [lb.rec(fc, "mid_head", side, "B", "head") for fc in faces]
         for r in ear: r["at"] = ("ear", side)
-        _wind(ear, np.mean(inner + outer, axis=0))
+        _wind(ear, np.mean(i_ + o_, axis=0))
         out += ear
     return lb.mirror_cuts(out)
 
@@ -212,24 +237,27 @@ def check(name, polys=None, bend=None):
     size = (P[:, 0].max() - P[:, 0].min(), P[:, 1].max() - P[:, 1].min(), P[:, 2].max() - P[:, 2].min())
     keys = {r["key"] for r in polys}
     want = {f"{b}.{s}.{f}" for b in ("crown", "mid_head", "lower_head") for s in "LR" for f in "FB"}
-    # every polygon within its band, but the ears: nothing made of regions covers them, and inside the head they go a
-    # little below 31, as their lower front edge comes out at the facet's corner, rising
+    # every polygon within its band, but the ears: nothing made of regions covers them, and their bottom is a little
+    # below 31, under the hair's edge
     stray = [r["key"] for r in polys if r["at"][0] != "ear" and (r["pts"][:, 2].min() < lb.BANDS[r["band"]][0] - 1e-6
                                                                   or r["pts"][:, 2].max() > lb.BANDS[r["band"]][1] + 1e-6)]
-    # each ear comes out of the head with its lower front corner on the lower front corner of the facet it is on: one of
-    # its edges runs from inside the head through that corner (owner, 2026-12)
+    # each ear at the lower front corner of the facet it is on, its front in the plane through the side seam that holds
+    # the way hair stands off there, its bottom level, both EAR_CLEAR out of the hair's edge; and no corner of it on a
+    # corner of the head, where it would change the way hair stands off (owner, 2026-12)
     rg = rings(name, bend); s = HALF // 2; n = len(rg[0])
+    skull = [r for r in polys if r["at"][0] != "ear"]
+    heads_corners = {tuple(np.round(v, 4)) for r in skull for v in r["pts"]}
+    p0, front, low, way = ear_planes(name, skull, bend)
     ears_ok = True
-    for side, corner in (("L", rg[3][s]), ("R", rg[3][n - s])):
-        best = 9.0
-        for r in polys:
-            if r["at"] != ("ear", side): continue
-            p = r["pts"]
-            for i in range(len(p)):
-                a, b = p[i], p[(i + 1) % len(p)]
-                t = float(np.clip((corner - a) @ (b - a) / ((b - a) @ (b - a)), 0.0, 1.0))
-                if 0.0 < t < 1.0: best = min(best, float(np.linalg.norm(a + t * (b - a) - corner)))
-        ears_ok &= best < 1e-6
+    for side, sign, corner in (("L", 1.0, rg[3][s]), ("R", -1.0, rg[3][n - s])):
+        flip = np.array([sign, 1.0, 1.0])
+        q0, fr, wy = CX * np.array([1.0 - sign, 0.0, 0.0]) + p0 * flip, front * flip, way * flip
+        mine = [r["pts"] for r in polys if r["at"] == ("ear", side)]
+        fronts = [p for p in mine if np.abs((p - q0) @ fr).max() < 1e-9]
+        bottoms = [p for p in mine if np.abs(p[:, 2] - low).max() < 1e-9]
+        ears_ok &= len(mine) == 6 and len(fronts) == 1 and len(bottoms) == 1 and abs(fr @ wy) < 1e-9
+        ears_ok &= abs((corner - q0) @ fr + EAR_CLEAR) < 1e-9 and abs(corner[2] - low - EAR_CLEAR) < 1e-9
+        ears_ok &= not any(tuple(np.round(v, 4)) in heads_corners for p in mine for v in p)
     # the face: on every ring that carries it, the front is flat from the center line out to the eye boxes' edge, and
     # stands where the face stands; and the head is wider than the eye boxes there
     flat = True; room = 99.0
@@ -245,7 +273,7 @@ def check(name, polys=None, bend=None):
     lines.append(f"  {name:6s}: {len(polys)} polygons | twisted: {bow} | open or doubled edges: {odd} | regions: {len(keys)} of {len(want)}"
                  f" | outside their band: {len(stray)} | size {size[0]:.0f} wide with ears, {size[1]:.0f} deep, {size[2]:.0f} tall"
                  f" | a flat patch for each eye box and its brow: {'yes' if face_ok else 'NO'} ({room:.1f} to spare at the side)"
-                 f" | ears out at their facet's lower front corner: {'yes' if ears_ok else 'NO'}")
+                 f" | ears at their facet's lower front corner, front and bottom square to the hair: {'yes' if ears_ok else 'NO'}")
     return ok, "\n".join(lines)
 
 
