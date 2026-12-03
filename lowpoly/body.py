@@ -40,7 +40,12 @@ BANDS = {
 }
 CENTERED = ("head", "chest", "pelvis")
 PARENT = {"pelvis": None, "chest": "pelvis", "head": "chest", "upper_arm_L": "chest", "upper_arm_R": "chest",
-          "forearm_L": "upper_arm_L", "forearm_R": "upper_arm_R", "thigh_L": "pelvis", "thigh_R": "pelvis", "shin_L": "thigh_L", "shin_R": "thigh_R"}
+          "forearm_L": "upper_arm_L", "forearm_R": "upper_arm_R", "thigh_L": "pelvis", "thigh_R": "pelvis", "shin_L": "thigh_L", "shin_R": "thigh_R",
+          "foot_L": "shin_L", "foot_R": "shin_R"}
+# The band whose corners follow a part other than its region family's. The foot is in the shin's family as a region
+# (the region table is what clothing names, SPEC 3.4: "the shin includes the foot"), but it turns at the ankle on a
+# part of its own (owner, 2026-12: "Add the ankle joint"), so that a foot can stay level while its shin leans.
+FOLLOWS = {"foot": "foot"}
 
 TORSO_COLS = [20, 90, 155]
 LEG_COLS = [315, 20, 90, 160, 225, 270]
@@ -97,7 +102,7 @@ def rec(pts, band, side, face, piece, hidden=False):
     fam = BANDS[band][2]
     centered = fam in CENTERED
     return dict(pts=np.array(pts), band=band, side=side, face=face if centered else "", piece=piece, hidden=hidden,
-                part=fam if centered else f"{fam}_{side}",
+                part=fam if centered else f"{FOLLOWS.get(band, fam)}_{side}",
                 key=f"{band}.{side}" + (f".{face}" if centered else ""))
 
 
@@ -106,7 +111,7 @@ def mirrored(r):
     side = "R" if r["side"] == "L" else "L"
     fam = BANDS[r["band"]][2]; centered = fam in CENTERED
     piece = r["piece"][:-1] + side if r["piece"].endswith(("_L", "_R")) else r["piece"]
-    m.update(pts=p, side=side, piece=piece, part=fam if centered else f"{fam}_{side}",
+    m.update(pts=p, side=side, piece=piece, part=fam if centered else f"{FOLLOWS.get(r['band'], fam)}_{side}",
              key=f"{r['band']}.{side}" + (f".{r['face']}" if centered else ""))
     return m
 
@@ -222,11 +227,12 @@ def build_foot():
 # The body is one skin that bends (owner's decision). Each corner follows one part, or more than one in a fixed
 # share, and moves by the blend of their movements: plain blended skinning, which Godot's Skeleton3D does.
 #
-# Every joint except the hip and the shoulder sits in a one-row trim band. The band's upper edge loop follows the part
+# Every joint except the hip and the shoulder sits in a one-row trim band (the ankle too: the foot is a part of its own). The band's upper edge loop follows the part
 # above it 75/25, its lower loop 25/75, and the pivot is at the middle of the band. The hip bends on the leg-opening
 # loop, half and half, and the line between the legs follows mostly the pelvis. The shoulder is a ball: the arm is a
 # separate piece that turns as a whole about the center of its shoulder.
-JOINT_BANDS = {"neck": ("head", "chest"), "waist": ("chest", "pelvis"), "elbow": ("upper_arm", "forearm"), "knee": ("thigh", "shin")}
+JOINT_BANDS = {"neck": ("head", "chest"), "waist": ("chest", "pelvis"), "elbow": ("upper_arm", "forearm"), "knee": ("thigh", "shin"),
+               "ankle": ("shin", "foot")}
 
 
 def joint_pivots(model, bands=BANDS):
@@ -238,7 +244,8 @@ def joint_pivots(model, bands=BANDS):
     d = model["deltoid"][0]; th = model["thigh"][0]
     p = {"pelvis": (CX, CY, float(bands["hips"][0])), "chest": (CX, CY + 0.1, mid("waist")), "head": (CX, CY + 0.4, mid("neck")),
          "upper_arm_L": (CX + d[0], CY + d[1], d[2]), "forearm_L": on_line("upper_arm", "forearm", mid("elbow")),
-         "thigh_L": (CX + th[0], CY + th[1], float(bands["hips"][0])), "shin_L": on_line("thigh", "calf", mid("knee"))}
+         "thigh_L": (CX + th[0], CY + th[1], float(bands["hips"][0])), "shin_L": on_line("thigh", "calf", mid("knee")),
+         "foot_L": on_line("calf", "heel", mid("ankle"))}                 # above the back of the heel, as an ankle is
     for k in list(p):
         if k.endswith("_L"):
             x, y, z = p[k]; p[k[:-1] + "R"] = (2 * CX - x, y, z)
@@ -272,10 +279,10 @@ def corner_shares(polys, bands=BANDS):
         w = None
         if piece.startswith("arm"):
             w = band_share("elbow", "_" + piece[-1])
-        elif piece == "skin" and any(p.startswith(("thigh", "shin")) for p in parts):
+        elif piece == "skin" and any(p.startswith(("thigh", "shin", "foot")) for p in parts):
             if on_center: w = {"pelvis": 0.6, "thigh_L": 0.2, "thigh_R": 0.2}      # the line between the legs
             elif "pelvis" in parts: w = {"pelvis": 0.5, f"thigh_{side}": 0.5}       # the leg opening
-            else: w = band_share("knee", "_" + side)
+            else: w = band_share("knee", "_" + side) or band_share("ankle", "_" + side)
         elif piece == "skin":
             w = band_share("waist") or band_share("neck")
         shares[(piece, pos)] = w or {sorted(parts)[0]: 1.0}

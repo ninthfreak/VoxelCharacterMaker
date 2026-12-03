@@ -3100,7 +3100,78 @@ walk's swinging toe clear the ground, the crouch stand flat, and the run keep it
 foot (ground clean), instead of trading one for the other. It is a cross-cutting change: the body files (a foot part
 and its weights), the skeleton, the pose tables, the expected file, and both languages. Difficulty: medium-high;
 confidence it fixes the feet: high; it does nothing for the cloth's corner cut, which is the open item on clothing at
-the joints.
+the joints. (Done, 4zzq: the costs above that come from the feet are gone; the run keeps its 55-degree heel and early
+knee.)
+
+## 4zzq. The ankle: each foot turns on its own part (owner, 2026-12: "Add the ankle joint next")
+
+Following 4zzp's recommendation.
+
+**What was built**
+- **Two more parts, `foot_L` and `foot_R`**, each under its shin: 13 parts. The pivot is at the middle of the ankle
+  band (2.5 units up on the full bodies; each body's own band heights), on the line from the calf to the heel, so it
+  sits above the back of the heel, about a quarter of the foot's length from its back, as an ankle does.
+- **Shares, as the other hinges:** the ankle band's top loop follows the shin 75 / foot 25, its bottom loop 25 / 75;
+  the hidden end of the leg inside the foot and the whole foot piece follow the foot. 96 corners of each body changed
+  what they follow; the corners and polygons themselves did not move.
+- **The region table did not change.** The foot band is still in the shin's family, which is how clothing names it;
+  only the part its corners follow changed (`lowpoly/body.py` FOLLOWS). Boots follow the foot because they follow
+  the corners they were lifted from. Rule 8 (nothing grows between the legs) covers the foot as before.
+- **Posing:** a foot's X turns it at the ankle, X+ lifting the toe. With every foot angle 0 a pose is exactly what it
+  was: the expected file did not change until the clips used the feet. The figure stands on its feet
+  (`LowpolyPose.FEET`), so the ground, travel and `cycle_distance` follow them.
+- **Lift held at 0 or more** (both languages): the curve of lift between the run's keys of 0 and its flight dipped to
+  -0.09 and sank the foot it stood on into the ground.
+
+**The feet in the clips.** A foot's angle to the ground is thigh + shin + foot (the pelvis never tips in these
+clips); + is toe up.
+
+| clip, key | front or left foot | back or right foot |
+|---|---|---|
+| walk, contact | heel strike +5 (was +18) | on its ball -14 (was -42) |
+| walk, passing | flat 0 (was -6) | swinging through, level 0 (was -34) |
+| run, contact / down / push | the one it runs on: unchanged, on the ball (-6, -31, -45) | swinging through: -10, -25, -5 (was -55, -55, -25) |
+| run, flight | pushed off, unchanged (-55) | reaching to land, unchanged (+9) |
+| land, crouch, recover, settle | flat 0 (was -18, -13, -4) | flat 0 |
+| jump | the foot driving up -10 (was -20); the one that pushed off points to -50 as it leaves | |
+
+Idle and fall are unchanged. The landing's crouch now bends both legs alike (they were 3 and 4 degrees apart, which
+held one flat foot 0.27 units off the ground).
+
+**Measured** (every body; before, no ankle, then after)
+
+| | before | after |
+|---|---|---|
+| a toe under the ground, any clip | walk 0.8-1.9, run 0.4-1.6 units | 0.06 at most |
+| walk rise and fall | highest at contact (the wrong way) | lowest at contact: 0.33-0.44 units below passing on the full bodies; the short bodies hardly move (0.0-0.1) |
+| landing crouch | on its toes, lowered 1.2-1.3 units (0.5-0.6 short) | flat feet, lowered 2.4 (1.7 short) |
+| foot slide | walk 4-6 %, run 8 % | walk 3-4 %, run 6-7 % |
+| one walk cycle | 1.09 m (0.81 short) | 0.85 m (0.57 short) |
+| one run cycle | 1.34-1.37 m (1.03-1.05 short) | 1.36-1.39 m (1.05-1.07 short) |
+
+**What it costs (difficulty: medium; confidence: high in the numbers, medium in the look)**
+- **The walk covers 22 % less ground a cycle (30 % on the short bodies).** The old one was long partly because the
+  back foot stood on a pointed toe, reaching further. At the same game speed the walk plays faster (6 m/s: 7.1 times
+  its pace, was 5.5). A longer stride would buy it back, with a deeper rise and fall (not tried).
+- **The heel strike is small, 5 degrees.** At 15 the swinging foot's toe came through the front of a robe or a long
+  dress by up to 0.29 units as it swung forward under it: hanging cloth follows bones and cannot lift over a toe.
+- **The run's swinging foot turns further than an ankle does**, 45 degrees past square to the shin at contact (a real
+  one goes about 20-30), because its heel is held to 55 degrees behind for the cloth (4zzp). Less (30-40) left the
+  short bodies' toe 0.3-0.65 under the ground as the other foot landed.
+- **The run stays on the ball of the foot.** A foot laid flat under the weight made its corner on the ground speed up
+  and slow down, and the slide went to 23-35 %. A fast run on the forefoot is natural; a jog would not be.
+- **Toes come through long cloth in the run and the land** (a robe: 0.26-0.27 units on the full bodies, 0.34-0.36 on
+  the short ones, the swinging toe and the deeper crouch's feet), inside those clips' 1.25 limit (4zzp); the walk,
+  idle and fall stay within 0.15.
+- The cloth's corner cut in the run (4zzp) is untouched (most 1.21, the short female body in a dress), and the run
+  keeps its early knee. In the landing's crouch it is smaller: 0.55 at the seat, where the knee came through by 1.0
+  before (legs bent alike now).
+
+**Tests and checks:** Godot 1125, 5 new: each foot a part under its shin; turning a foot moves only what follows it,
+and its toe rises; both feet level passing in the walk; the booted villager's crouch flat on heel and toe. `check.py`:
+a toe under the ground held to a quarter unit (was 2); the walk no higher at contact than passing (to 0.05: the short
+bodies); the landing's crouch flat. The expected file's twisted pose turns both feet about all three axes and the
+mid-stride test pose has its back foot on its ball (+25), so the ankle is cross-checked corner for corner.
 
 ## 5. Still open, for the owner
 

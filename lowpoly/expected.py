@@ -154,7 +154,7 @@ CLOTH_POSES = ("rest", "sitting", "mid_stride")
 # every way (Godot degrees about X, Y, Z, as the game writes poses). Every case with cloth is looked at in it.
 TWIST = {"pelvis": [4, 18, -5], "chest": [-12, 20, 6], "head": [5, -15, 4], "upper_arm_L": [25, 30, -35],
          "forearm_L": [40, 0, 0], "upper_arm_R": [-20, -25, 30], "forearm_R": [30, 10, 0], "thigh_L": [35, 12, 10],
-         "shin_L": [-45, 0, 0], "thigh_R": [-20, -10, -8], "shin_R": [-25, 6, 0]}
+         "shin_L": [-45, 0, 0], "thigh_R": [-20, -10, -8], "shin_R": [-25, 6, 0], "foot_L": [20, 8, -6], "foot_R": [-15, -5, 4]}
 
 
 TORSO = ("collar", "upper_chest", "lower_chest", "belly", "waist")
