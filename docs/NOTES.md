@@ -3149,7 +3149,8 @@ held one flat foot 0.27 units off the ground).
 | one walk cycle | 1.09 m (0.81 short) | 0.85 m (0.57 short) |
 | one run cycle | 1.34-1.37 m (1.03-1.05 short) | 1.36-1.39 m (1.05-1.07 short) |
 
-**What it costs (difficulty: medium; confidence: high in the numbers, medium in the look)**
+**What it costs (difficulty: medium; confidence: high in the numbers, medium in the look)** Shown before and after
+(walk, run, landing crouch); the owner, 2026-12: "It looks fine."
 - **The walk covers 22 % less ground a cycle (30 % on the short bodies).** The old one was long partly because the
   back foot stood on a pointed toe, reaching further. At the same game speed the walk plays faster (6 m/s: 7.1 times
   its pace, was 5.5). A longer stride would buy it back, with a deeper rise and fall (not tried).
