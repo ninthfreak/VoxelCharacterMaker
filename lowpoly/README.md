@@ -362,7 +362,8 @@ All of these are the owner's to settle. Recommendations are recommendations.
 
 1. **How hanging cloth moves.** Decided (owner, 2026-11): laid standing, then following cloth bones ("How clothing
    moves" above). Still open under the same heading: hard pieces fixed to one part so that they never bend (which
-   could be what the "hard" edge style comes to mean), and sleeves at the shoulder.
+   could be what the "hard" edge style comes to mean), and sleeves at the shoulder. Surveyed, with options for both
+   (`docs/NOTES.md` 4zzr): the hinge joints hold; the shoulder is the weak joint, bare or dressed.
 2. **Polygon budget.** A body is 344 polygons with an edge on every region boundary, and a head 114: 458 for the
    figure. Dressed in a starter outfit a figure is about 500 to 560: a skirt adds about 56, a cape 28, a pair of straps
    about 36, and every band that is lifted off the body adds a ring of hem polygons. A pair of eyes with brows adds
@@ -384,7 +385,7 @@ All of these are the owner's to settle. Recommendations are recommendations.
    (`LowpolyAssembler.BULK_UNIT`). A cape now comes to follow the hips a little higher and sooner (`CAPE_FROM` 3.5,
    `CAPE_OVER` 3): with thinner clothes it lay closer to the seat, and in a reach the chest pulled it into it.
 5. **Edge style.** Soft and hard edges were about which corner voxels to drop; they need a new meaning (see 1) or to
-   go.
+   go. Proposed (`docs/NOTES.md` 4zzr): a hard garment is drawn flat, every polygon one shade.
 6. **The masculine clay** is a first pass: shoulder width (about 20% wider than the feminine), the amount of chest
    muscle, the slight belly and arm thickness are the parts most open to change.
    **The slim, heavy and short bodies** are a first pass too (`renders/bodies_builds.png`, and their clays in

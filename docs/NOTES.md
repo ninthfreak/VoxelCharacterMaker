@@ -3174,6 +3174,44 @@ a toe under the ground held to a quarter unit (was 2); the walk no higher at con
 bodies); the landing's crouch flat. The expected file's twisted pose turns both feet about all three axes and the
 mid-stride test pose has its back foot on its ball (+25), so the ankle is cross-checked corner for corner.
 
+## 4zzr. Clothing at the joints: what fails, and options for the shoulder and for "hard" (owner, 2026-12: "Work on clothing at the joints next"); nothing built yet
+
+**What fails.** A test garment over the whole body at two steps of bulk, in sitting, the stride, the run, the jump's
+tuck and the landing's crouch: the hinge joints hold (neck, waist, elbow, hip, knee, ankle). A lifted garment replaces
+the skin polygon it was lifted from and bends with the same shares, so nothing of the skin is under it to come through,
+and it bends as the body does. Hanging cloth is settled (4zh, 4zzp). **The weak joint is the shoulder, bare or
+dressed:** the arm is a separate piece that turns as a whole about a ball. Raised past about 90 degrees, its top end
+swings round under the arm as a blunt end beside the chest, with a notch between it and the torso's shoulder; a sleeve
+with bulk makes that end a box. In the game's six clips the arm goes no higher than 100 degrees forward (the jump) and
+105 out (the fall), where it shows as a seam; straight up (the 170-degree test pose) is the worst.
+
+**Options for the shoulder** (Python prototypes, not committed):
+
+| | what it does | how it looks |
+|---|---|---|
+| A | the arm's top two rings turn half as far as the arm (a helper bone) | a knob stands out at the shoulder: not recommended |
+| B | a clavicle bone at the base of the neck lifts the shoulder joint as the arm rises; the torso stays | the arm's end sits higher, but a notch stays at the torso's shoulder |
+| C | the same, and the torso's corners near the shoulder follow the clavicle (fully within about 1.5 units of the joint, fading out by 4.5): a shrug | the shoulder line rises to meet the arm and the arm's end tucks into it |
+| D | weld the arm into the torso's skin, with an armpit | not tried: a rebuild of the body cutter, the regions and every clothing rule, eight bodies, both languages (hard, high risk) |
+
+C takes a quarter of the arm's rise past 30 degrees (at most 40): nothing in the walk and the run (the arms stay under
+40), the joint rises 5-8 cm in the T-pose, the jump and the fall, 12-15 cm with the arms straight up. At 40 percent it
+looked hunched. **Its costs:** two bones per figure, worked out from the arms in every pose as the cloth bones are,
+in both languages; new shares near the shoulder on all eight bodies; and everything that lies on the shoulders and
+follows the chest as a whole has to follow the shrug as well, or the raised shoulder comes through it: straps, a
+cape's top line, the lowered hood, long hair, pauldrons. Difficulty medium-high; confidence medium that it reads
+better at the game's size (it does close up).
+
+**"Hard" (edge style).** A garment made of regions already moves as one with its part inside a part, so "fixed to
+one part" would change almost nothing (only the corners on a joint's edge loop, which blend 75/25). A meaning that
+shows: **a hard garment is drawn flat**, every polygon one shade with crisp edges, on the smooth-shaded figure, and it
+still bends at a joint it spans (a boot at the ankle). Mock-up: a breastplate, pauldrons, bracers and greaves, and the
+boots (already "hard"), soft and hard; the difference is plain close up and slight at the game's size. Cost: a flag
+on each polygon and flat normals for those (the rig makes both kinds already), in both languages; the editor's Edge
+style control (taken out in 4zr because it did nothing) would come back. Difficulty low; confidence high.
+
+**Recommendation (not decided):** C at a quarter, and hard drawn flat.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
