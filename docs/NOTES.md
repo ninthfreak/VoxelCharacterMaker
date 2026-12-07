@@ -3405,6 +3405,32 @@ column.
   body, in every pose: sitting 0.96 to 1.47 through (from 1.00 to 1.66), running and landing 0 to 0.27 (from 0.16 to
   0.37), standing and walking 0.02 at most (from 0.14).
 
+## 4zzw. The feminine upper chest dips (owner, 2026-12: "The upper chest of the female body in profile should be slight concave, straight could possibly be acceptable, but it's actually convex which looks terrible"; of the levels shown, "0%")
+
+**What was wrong.** Seen from the side, the feminine chest bowed outward between the collarbone and the bust, up to
+0.41 in front of a straight line from the collarbone to the tip (the heavy; the average 0.29, the short 0.20, the slim
+straight). It was in the clay, not the cut: the mesh followed the clay to within about 0.15. A volume above each
+breast (`breast_slope`, "the gentle slope down from the collarbone") is an ellipsoid, and an ellipsoid's outline is
+round, so it rounded the slope out.
+
+**Built.** The feminine clay has no volume above the breasts: the bust is the breast volume alone, blended into the
+chest, and the blend leaves a gentle dip above it. The masculine bodies keep theirs (on him it is the upper chest up
+to the collarbone).
+- Shown: 100% (as it was), 50%, 30% and 0% of the slope volume, the two distances mixed as for the masculine chest.
+  0% was the recommendation: the only level concave on all four builds (at 30% the heavy still bowed out 0.09 low on
+  the slope), and a volume less rather than a setting more.
+- Drawn mesh, between the collarbone and the top of the breast: the slim 0 to 0.12 behind the line, the average to
+  0.31, the heavy to 0.21, the short to 0.20; nowhere in front of it. The bust's size and its tip did not change.
+- A tapered tube from the chest down into the breast was tried for a straight slope; it made the breasts bigger and
+  twisted two polygons of the average, and was dropped.
+- The masculine bodies have the same corners and polygons as before; 16 four-sided polygons of his chest patches now
+  start at their other corner, because every body takes the same cuts and those are chosen over all eight (4zzv).
+  His chest is cut as well as before: no cut runs further off the clay (0.21 to 0.29 at most) and none bends more.
+
+**Not changed.** Just above the tip the outline still rounds out in front of the line, about the last third of the
+way: that is the breast itself, which is round above its tip as well as below. Making it flatter above the tip (a
+teardrop) would mean reshaping the breast volume, and with it the bust as approved.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

@@ -96,6 +96,9 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
    pelvis keeps most of its depth, so the crotch sits as far below the hips as on the average.
 1. **Clay** (`clay.py`). A body is a handful of rounded volumes blended into one smooth form. Its unit is the old
    voxel (24 to the meter), so heights are the old rows: 42 tall, mirror plane at x = 12, front toward -y.
+   The feminine bust is one volume a side and nothing above it, so seen from the side the upper chest dips a little
+   between the collarbone and the bust (owner, 2026-12: it "should be slight concave"; a volume above each breast made
+   it bow out; `docs/NOTES.md` 4zzw).
 2. **Rings** (`rings.py`). Rings of a few points are placed on the clay at chosen heights and joined into four-sided
    polygons. Points sit where the outline is widest, deepest or furthest forward, so the front and side outlines of the
    clay are kept at every ring. Torso, neck and legs are one continuous skin; arms, feet and head are separate closed

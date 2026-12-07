@@ -30,7 +30,9 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   starting point; the masculine average is a first pass the owner called decent, its torso reshaped in 2026-12 (the
   first read as "a baseball umpire's front body pad"): chest forward of the stomach, a narrower waist, a wider upper
   back, and a flat chest (owner: "I'd like the masculine chest to be flatter"; the chest muscles stand out 0.3 as
-  far as their volumes would, `clay.py` `chest_relief`).
+  far as their volumes would, `clay.py` `chest_relief`). The feminine upper chest dips a little between the
+  collarbone and the bust, seen from the side (owner, 2026-12: "should be slight concave, straight could possibly be
+  acceptable, but it's actually convex which looks terrible"; of four levels shown, the most concave: "0%").
 - **Round forms are cut round their own tips** (owner, 2026-12: the bodies looked built "by layers like on a 3d
   printer"; of three ways shown, "Option 2 does seem to do the job"). Each breast and each buttock cheek is a dome
   patch: cut out of the level rings and filled with rings round its tip. Every body has them, so the masculine chest

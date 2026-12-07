@@ -53,7 +53,9 @@ FEM_AVERAGE = dict(
     pelvis=((0, 0.3, 12.3), (4.95, 3.1, 2.7)),
     glute=((2.3, 1.75, 11.6), (2.3, 1.95, 2.35)),
     breast=((2.3, -2.2, 19.6), (2.15, 2.0, 2.2)),
-    breast_slope=((2.1, -1.55, 21.0), (2.05, 1.55, 2.4)),       # the gentle slope down from the collarbone
+    # No slope volume above the breasts (there was one, breast_slope, until 2026-12): the upper chest dips a little
+    # between the collarbone and the bust, seen from the side; with it, it bowed out (owner: "should be slight
+    # concave ... it's actually convex which looks terrible"; NOTES 4zzw). The masculine bodies keep theirs.
     neck=((0, 0.5, 23.8), (0, 0.3, 26.8), 1.85, 1.85),
     head=((0, 0.0, 34.0), (8.0, 7.0, 8.0), 3.9),
     # arm: shoulder, then upper arm, forearm, hand (each a soft elongated form)
@@ -158,7 +160,7 @@ def derive(base, chest=1.0, waist=1.0, hips=1.0, depth=1.0, arm=1.0, leg=1.0, bu
     c, r = m["pelvis"]; hip = r[0] * (hips - 1.0)
     put("pelvis", r=(r[0] * hips, r[1] * depth, r[2]))
     c, r = m["glute"]; put("glute", c=(c[0] * hips, c[1] * (1.0 + 0.6 * (depth - 1.0)), c[2]), r=(r[0] * hips, r[1] * seat, r[2]))
-    for name in ("breast", "breast_slope"):
+    for name in [n for n in ("breast", "breast_slope") if n in m]:
         c, r = m[name]; put(name, c=(c[0] * chest, c[1] + front - front0, c[2]), r=(r[0] * bust, r[1] * bust, r[2] * (1.0 + 0.5 * (bust - 1.0))))
     a, b, ra, rb = m["neck"]; m["neck"] = (a, b, ra * neck, rb * neck)
     c, r = m["deltoid"]; m["deltoid"] = ((c[0] + wider, c[1], c[2]), r * arm)
@@ -232,8 +234,9 @@ def shape(m, bust=1.0, waist=1.0, seat=1.0):
         c, r = m["abdomen"]
         m["abdomen"] = (c, (r[0] * waist, r[1] * (1.0 + 0.4 * (waist - 1.0)), r[2]))
     if bust != 1.0:                                 # the bust: fuller, standing further forward; wider by only half as much
-        for name in ("breast", "breast_slope"):         # (wider as well pulls the sides of the chest forward, and the
-            c, r = m[name]                              # back of the low-poly chest then cuts too deep into the clay)
+        for name in [n for n in ("breast", "breast_slope") if n in m]:   # (wider as well pulls the sides of the
+            c, r = m[name]                              # chest forward, and the back of the low-poly chest then cuts
+                                                        # too deep into the clay)
             m[name] = ((c[0], c[1] - 0.5 * r[1] * (bust - 1.0), c[2]),
                        (r[0] * (1.0 + 0.5 * (bust - 1.0)), r[1] * bust, r[2] * (1.0 + 0.5 * (bust - 1.0))))
     return m
@@ -286,7 +289,7 @@ def body(p, m=FEM_AVERAGE, parts=None):
     torso = smin(torso, E("abdomen"), 2.8)
     torso = smin(torso, E("pelvis"), 2.6)
     torso = smin(torso, E("glute"), 1.8)
-    bust = smin(E("breast"), E("breast_slope"), 1.5)
+    bust = smin(E("breast"), E("breast_slope"), 1.5) if "breast_slope" in m else E("breast")
     chest = smin(torso, bust, 1.4)
     f = m.get("chest_relief", 1.0)            # how far the chest stands out from the ribcage, as a share of how far the
     torso = chest if f == 1.0 else torso + f * (chest - torso)       # volumes make it: the two distances mixed
