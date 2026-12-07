@@ -27,7 +27,14 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   voxelized.
 - **Editor:** it no longer edits bodies. It is for making clothing and items only.
 - **Bodies come from smooth "clay" models**, cut into polygons by script. The feminine average clay is the approved
-  starting point; the masculine average is a first pass the owner called decent.
+  starting point; the masculine average is a first pass the owner called decent, its torso reshaped in 2026-12 (the
+  first read as "a baseball umpire's front body pad"): chest forward of the stomach, a narrower waist, a wider upper
+  back, and a flat chest (owner: "I'd like the masculine chest to be flatter"; the chest muscles stand out 0.3 as
+  far as their volumes would, `clay.py` `chest_relief`).
+- **Round forms are cut round their own tips** (owner, 2026-12: the bodies looked built "by layers like on a 3d
+  printer"; of three ways shown, "Option 2 does seem to do the job"). Each breast and each buttock cheek is a dome
+  patch: cut out of the level rings and filled with rings round its tip. Every body has them, so the masculine chest
+  muscles and seat do too. 492 polygons a body, from 344 (`lowpoly/README.md`, "How a body is made").
 - **The other builds work off the average** (owner): they must be compatible enough with the average body that
   every clothing rule still works. Slim, heavy and short of each sex are made from the average clays and cut the same
   way, so all eight bodies have the same corners and polygons, regions and joints: each is the average body with its
@@ -222,13 +229,15 @@ hair. What is different:
   chinstrap: all but the mustache, medium; full beard: every part, medium).
 - Ears stay skin under hair.
 
-**Three places where a region now follows the body instead of a level line** (calls made while cutting the bodies;
+**Four places where a region now follows the body instead of a level line** (calls made while cutting the bodies;
 they are easy to change):
 
 1. Hips / upper thigh: the boundary is the leg opening, level 11 at the outside of the hip and dropping to the crotch,
    so "hips" covers the whole pelvis.
 2. Front / back: split along the side seam, within half a unit of the depth center.
 3. The arm's top and the foot's top stand a little past their bands' heights and belong to "shoulder" and "foot".
+4. Upper / lower chest across each breast: the edge at 20 runs from the dome patch's edge straight in to its tip
+   (about 19.4 on the feminine bodies, 20.7 on the masculine), so both regions stay on the front.
 
 **Not decided yet** (the owner's to settle; `lowpoly/README.md` has the detail): how far each facial hair length
 grows out; the mouth's shapes; hard pieces and

@@ -73,15 +73,21 @@ FEM_AVERAGE = dict(
 # hips 10 x 8, arms 4 wide, against the feminine 10 x 6, 8, 10 x 6, 3) and real proportions: broader, squarer shoulders,
 # a wider and deeper ribcage, less waist, hips no wider than the ribs, a flatter seat, a flat chest with a slight chest
 # muscle, a thicker neck and thicker arms. Same height, same head, same joint heights.
+# Torso B (2026-12; the first pass read as an umpire's chest pad, one flat slab from collarbone to belt): the ribcage
+# higher and further forward than the stomach, the waist narrower, the chest muscle broader and its lower edge
+# higher, and the lats, a volume on each side of the upper back, so that the back is wider than the waist.
 MASC_AVERAGE = dict(
-    ribcage=((0, 0.3, 19.7), (5.5, 3.8, 5.6)),
+    ribcage=((0, 0.5, 20.0), (5.4, 3.5, 5.4)),
     shoulders=((0, 0.45, 22.75), (6.9, 2.9, 1.9)),
+    lats=((3.8, 1.0, 20.6), (1.8, 2.3, 3.2)),
     trapezius=((0, 0.7, 24.0), (3.9, 2.4, 1.6)),
-    abdomen=((0, 0.05, 15.6), (4.7, 3.25, 3.6)),
+    abdomen=((0, 0.35, 15.6), (4.3, 3.0, 3.5)),
     pelvis=((0, 0.3, 12.3), (4.9, 3.5, 2.7)),
     glute=((2.2, 2.2, 11.7), (2.25, 1.8, 2.3)),
-    breast=((2.6, -2.3, 20.5), (2.7, 1.0, 2.1)),                # the chest muscle: broad, flat, about a quarter of a unit proud
-    breast_slope=((2.4, -1.9, 21.6), (2.4, 1.2, 1.8)),          # upper chest up to the collarbone
+    breast=((2.7, -2.45, 20.8), (2.9, 0.95, 2.0)),              # the chest muscle: broad, its lower edge high
+    breast_slope=((2.4, -2.0, 21.7), (2.4, 1.2, 1.8)),          # upper chest up to the collarbone
+    chest_relief=0.3,                                           # and both stand out from the ribcage only 0.3 as far as the
+                                                                # volumes would (owner, 2026-12: flatter; NOTES 4zzu)
     neck=((0, 0.5, 23.8), (0, 0.3, 26.8), 2.25, 2.25),
     head=((0, 0.0, 34.0), (8.0, 7.0, 8.0), 3.9),
     deltoid=((7.05, 0.45, 22.4), 2.05),
@@ -144,6 +150,8 @@ def derive(base, chest=1.0, waist=1.0, hips=1.0, depth=1.0, arm=1.0, leg=1.0, bu
     c, r = m["shoulders"]; wider = r[0] * (chest - 1.0)             # how much further out the shoulders reach
     put("shoulders", r=(r[0] * chest, r[1] * depth, r[2]))
     c, r = m["trapezius"]; put("trapezius", r=(r[0] * (1.0 + 0.6 * (chest - 1.0)), r[1] * depth, r[2]))
+    if "lats" in m:
+        c, r = m["lats"]; put("lats", c=(c[0] * chest, c[1], c[2]), r=(r[0] * chest, r[1] * depth, r[2]))
     c, r = m["abdomen"]; belly = (r[0] * waist, r[1] * depth, r[2])
     cy = max(c[1], front + 0.35 + belly[1])                         # the belly never comes forward of the chest
     put("abdomen", c=(c[0], cy, c[2]), r=belly)
@@ -199,7 +207,9 @@ def squash(base, heights):
     slope = lambda z: (f(z + 0.25) - f(z - 0.25)) / 0.5
     m = copy.deepcopy(base)
     for name, v in m.items():
-        if name == "neck":
+        if name == "chest_relief":
+            continue
+        elif name == "neck":
             a, b, ra, rb = v; m[name] = ((a[0], a[1], f(a[2])), (b[0], b[1], f(b[2])), ra, rb)
         elif name == "head":
             c, half, r = v; m[name] = ((c[0], c[1], c[2] - old[-1] + new[-1]), half, r)
@@ -270,12 +280,16 @@ def body(p, m=FEM_AVERAGE, parts=None):
     E = lambda name: ellipsoid(q, np.array(m[name][0], float), np.array(m[name][1], float))
 
     torso = smin(E("ribcage"), E("shoulders"), 2.2)
+    if "lats" in m:                           # the masculine bodies' upper back (torso B)
+        torso = smin(torso, E("lats"), 2.0)
     torso = smin(torso, E("trapezius"), 1.8)
     torso = smin(torso, E("abdomen"), 2.8)
     torso = smin(torso, E("pelvis"), 2.6)
     torso = smin(torso, E("glute"), 1.8)
     bust = smin(E("breast"), E("breast_slope"), 1.5)
-    torso = smin(torso, bust, 1.4)
+    chest = smin(torso, bust, 1.4)
+    f = m.get("chest_relief", 1.0)            # how far the chest stands out from the ribcage, as a share of how far the
+    torso = chest if f == 1.0 else torso + f * (chest - torso)       # volumes make it: the two distances mixed
 
     if parts == "torso":
         return torso

@@ -3212,6 +3212,199 @@ style control (taken out in 4zr because it did nothing) would come back. Difficu
 
 **Recommendation (not decided):** C at a quarter, and hard drawn flat.
 
+## 4zzs. The bust, the seat and the masculine torso: mock-ups shown (option 2 and T2 chosen and built: 4zzt)
+
+The owner, 2026-12: "enhance the look of female bust, buttocks on male and female, and improve the male torso so it
+looks less like a baseball umpire's front body pad". They accepted about a quarter more polygons per body for it.
+
+**What was wrong.**
+- The feminine clay already has two breasts and two round cheeks (with the owner's shapes, 4zza). The cut lost them:
+  only 8 corners round the torso (front center, 20, 90 and 155 degrees, back center). The outer curve of each breast
+  was one straight edge. The seat bulged at one ring, so from behind it read as one band, and the leg opening at
+  the back ran above the bottom of the cheeks, so there was no fold under them.
+- The masculine clay itself was the pad. Its front was flat from chest to belly, its ribcage a barrel with little
+  waist, and its chest muscle (0.25 proud) sat behind the ribs' front.
+- A limit of the cutter: a column's corner is the outline's furthest point in its direction, so it always lies on
+  the outer hull. Hollows (the cleft, the cleavage) can only be a V from the peak to the center line; more columns
+  do not deepen them.
+
+**The cut shown** (`lowpoly/body.py` takes all of it now; with today's settings it makes exactly the bodies it made
+before):
+- Torso columns `[20, 50, 90, 125, 160]`. Leg columns `[315, 20, 50, 90, 125, 160, 225, 270]`, one for each hip-ring
+  point.
+- The leg opening at the back drops to the cheeks' fold: `HOLE["cols"] = {125: 10.3, 160: 9.7}`.
+- One more hip ring, halfway from the seat ring down to the opening, point by point: `HIP_RINGS = [11.6, (11.6, 0.5)]`.
+- The ring under the chest follows the fold rather than a level line (heights at the front center, then each column,
+  then the back center):
+  - feminine `(18.9, 17.7, 17.9, 18.4, 18.4, 18.4, 18.4)`, in place of 18.4;
+  - masculine `(19.1, 18.6, 18.8, 19.1, 18.6, 18.4, 18.4)`, in place of 18.4.
+- Cost: 432 polygons and 894 triangles a body, from 344 and 710 (+26%). All eight pass `body.check`.
+
+**Clay options shown** (the masculine average; slim, heavy and short follow through `derive`):
+- **T2, chest forward and a narrower waist, the same muscle:**
+  - ribcage `((0, 0.5, 20.0), (5.4, 3.5, 5.4))`;
+  - abdomen `((0, 0.35, 15.6), (4.3, 3.0, 3.5))`;
+  - chest muscle `((2.7, -2.45, 20.8), (2.9, 0.95, 2.0))`;
+  - its slope `((2.4, -2.0, 21.7), (2.4, 1.2, 1.8))`;
+  - a new volume across the upper back and sides, `lats` `((3.8, 1.0, 20.6), (1.8, 2.3, 3.2))`, blended 2.0 after
+    the shoulders, scaled with the chest in `derive`.
+- **T3, athletic:** T2 with:
+  - abdomen `((0, 0.45, 15.6), (4.1, 2.9, 3.5))`;
+  - chest muscle `((2.8, -2.65, 20.9), (3.1, 1.0, 1.95))`, blended 0.9 instead of 1.4 for a crisper lower edge;
+  - lats `((3.9, 1.0, 20.6), (1.95, 2.4, 3.3))`.
+
+  Rounder, deeper chest muscles (r_y 1.2) were tried first and read as a bust.
+- **B3, a fuller bust:** each feminine build's bust factor a further 1.12.
+- A rounder seat in the clay (the hips pulled in behind the cheeks) was tried and showed no gain through the cut. It
+  was not shown.
+
+`lats` and the blend amounts are not in `clay.py` yet; they were tried in scratch code.
+
+**Not checked yet:**
+- clothing: straps, the cape against the seat (the reason the seat stops at +15%), skirts, the hood, long hair;
+- the poses;
+- the Godot tests and the expected file.
+
+The heavy masculine chest with T2 is rounder than the others and may read soft.
+
+**The owner's observation, and two more ways tried** (feminine average only, scratch code).
+- The owner: the bodies look built "by layers like on a 3D printer", and it hurts the round parts. That is exactly
+  how they are made: level slices, each a ring of corners at fixed angles, joined into facets.
+  - Level slices suit the upright cylinders (limbs, torso).
+  - They cut across domes that point forward or back, like a dome printed on its side, so the light lies in
+    horizontal stripes.
+  - Clothing regions keep most torso rings level in any case: every band edge is one.
+- **Option 2, dome patches.** Today's columns, plus each breast and cheek cut out of the grid and filled with rings
+  round its tip:
+  - two rings at 0.4 and 0.75 of the way to the tip, then triangles to the tip;
+  - breast: rings 22.6 to 17, from the front center to the side corner;
+  - cheek: 14 down to the leg opening, from the side corner to the back center;
+  - the leg opening dropped to 9.7 at 155 degrees.
+
+  448 polygons, 874 triangles. Each breast and cheek now reads as its own round form, from the front and from
+  behind, at the game's size too.
+- **Option 3, "designed".** The same patches, with their rings on the dome's contour lines (where it starts to rise,
+  then half its height), and the corners between the level region edges evened out on the clay. 448 polygons.
+  - It looks almost the same as option 2: the patch edge already sits on the foot of each dome.
+  - Letting the region edges bend too made it worse: the evening crowds the corners toward the waist and creases
+    the back, rather than following forms.
+  - What a hand-designed mesh would add lies elsewhere (shoulders, groin) and in consistency, not in the bust and
+    seat.
+- **Region cost of patches:**
+  - The edge between upper and lower chest (height 20) runs through the bust. Tagging each polygon by its middle
+    gives a zigzag. Putting the whole bust in upper_chest leaves no lower chest at the front.
+  - The seat fits inside the hips region.
+- **Not checked yet:**
+  - poses: the patch corners follow the chest or the pelvis whole; the seat's lower ring is the leg opening, shared
+    half and half;
+  - clothing;
+  - the other seven bodies.
+
+## 4zzt. Dome patches on all eight bodies, and torso B (owner, 2026-12: "Option 2 does seem to do the job. Proceed with it on all the bodies"; the chest made flatter: 4zzu)
+
+**Built.**
+- Each breast and each buttock cheek is a dome patch on all eight bodies (`lowpoly/body.py` `PATCHES`; README, "How
+  a body is made"). 448 polygons and 874 triangles a body, from 344 and 710: +30%, a little over the quarter the
+  owner accepted.
+- The masculine clay is torso B (T2 in 4zzs): those values, and the `lats` volume in `clay.body` and `clay.derive`.
+- The leg opening drops to 9.7 at 155 degrees, under the cheeks (`HOLE["cols"]`).
+
+**Calls made while building it** (routine; each easy to change):
+- **The same patches on the masculine bodies.** Every body must have the same polygons. On him the bust patch is the
+  chest muscle. Its tip is a soft point where 12 triangles meet; the lower edge of the muscle shades darker when
+  turned, where a chest muscle's edge is.
+- **Where the rings are placed from.** Outward from a point 2.4 behind the tip (`PATCH_DEPTH`), not from the dome
+  volume's own center. The masculine chest muscle's center is only 0.9 to 1.1 behind its surface; rings placed from
+  there twisted 2 polygons on the average and slim, and the heavy did not build. The feminine average comes out as
+  the approved mock-up.
+- **The chest's region edge through the bust.** A patch polygon takes the region of the grid cell it replaces on the
+  patch's edge, so the edge at 20 runs along the spokes in to each tip: down to 19.4 (feminine), up to 20.7
+  (masculine). `body.check` lets a patch polygon reach 1 past its band (0.94 at most is used).
+- **No snapping where a patch crosses a ring, on the patch's side.** `rings.snap` moves a ring's front- or backmost
+  point out to the clay's front or back, even where the clay reaches that only at another x. With torso B it moved
+  the center point between the chest muscles 0.25 to 0.32 off the clay, onto the patch's edge. The feminine average,
+  heavy and short are unchanged by this; on the slim the cleft at 12.6 moved 0.12 back onto the clay.
+- **The masculine rings' center depths** (`TORSO`, 21.6 to 15) follow torso B's chest back. The side seam was 0.51
+  from the center at 20 (`check.py` allows 0.5); now 0.41 at most.
+
+**Clothing.**
+- A ring height that a patch crosses has no corner inside the patch. The straps and the hood measured the chest by
+  ring corners, so a strap would have cut through the breast. They now cut the skin level at each ring height
+  (`Fit.section`, in Python and Godot): the corners where there are corners, and where the height crosses the
+  patch's triangles as drawn. `Fit.heights` leaves patch corners out, so the heights used are the same as before.
+  The body file marks patch polygons (`patch`; body file version 5). `expected.py` carries the mark onto the figures
+  it builds for the Godot tests; without it the expected straps, skirts and hoods came out wrong.
+- Every starter outfit dresses all eight bodies; the straps lie on every chest with nothing coming through.
+- One allowance moved. Sitting, the heavy feminine body in a toga comes through the wrap's opening in front of the
+  knee by 2.56 (2.39 before; the skirt settles a little differently round the new seat). `check.py` `SIT_THROUGH` is
+  2.75, from 2.5. Pictures of it before and after look the same: the knee shows in the opening in both.
+
+**Counts.** A figure draws 538 polygons bare with a head (434 before); dressed in a starter outfit, 578 to 726
+(474 to 622 before): +104 in every outfit.
+
+## 4zzu. A flatter masculine chest (owner, 2026-12: "I'd like the masculine chest to be flatter")
+
+**What was wrong.** With the dome patches the chest muscle showed its full shape: it stood out 1.0 from the ribcage
+at its middle and up to 1.7 toward the armpit, and its lower outer edge, steep there, shaded as a dark diagonal crease
+on the heavy and short bodies (the comment in `clay.py` said a quarter of a unit; it never was).
+
+**Built.** One value on the masculine clay, `chest_relief` = 0.3: the chest stands out from the bare ribcage 0.3 as
+far as the chest volumes would make it (`clay.body` mixes the two distances). About 0.3 at the muscle's middle now,
+0.4 to 0.7 at most, toward the armpit (slim to heavy). The feminine bodies have no such value and are unchanged,
+file for file.
+- Shown at 100%, 60%, 40%, 30% and 20%. 30% is a recommendation: it keeps a hint of the muscle in the light, so the
+  chest does not go back to one slab, and the crease is gone on every build. At 40% the short body still shows a
+  faint crease; 20% is all but flat. The value is one number to change.
+- Scaling the volumes themselves was tried first and does not flatten the chest: at a quarter of their depth it still
+  stood out half as far, because the blend between the chest volumes and the ribcage keeps a bulge of its own, and
+  the volumes reach past the ribcage where it turns back at the sides.
+
+**A fix it needed.** Mixing two distances makes the clay's values uneven a little way inside the surface. A big flat
+triangle of a chest patch has its middle about 0.2 inside the clay, and there the test for which way a polygon faces
+(a little way out along its normal against a little way in) answered wrong for one or two triangles a side: they were
+drawn facing in, a dark sliver on the heavy at 40%. A patch's polygons are all built turned alike, so they now go by
+what most of them answer (`body.build`). The patches have no folds at any level shown (the one fold left in every
+body, at the crotch's center line, was there before).
+
+## 4zzv. The seat where it meets the leg opening (owner, 2026-12: "The facet I've painted in red, and how it merges to the one below it, is a problem on both models"; "Fix #3 is fine, as long as you're still following the added dome philosophy rather than the layer-by-layer one")
+
+**What was wrong.** At the outer side of the seat, where its patch meets the leg opening, one patch polygon drew as a
+long sliver folded against the thigh below it. Two causes:
+- **The cut.** A four-sided polygon is drawn as two triangles from its first corner, and a patch's polygons took
+  whichever of their two cuts the corner order gave. There the cut ran 0.5 inside the clay, so the polygon folded in
+  on itself: its two halves bent 46 to 84 degrees, with a smallest angle of 10 to 17 (all eight bodies).
+- **One column on the back.** The torso had one column between the side and the back center, at 155 degrees, so the
+  seat's patch met the leg opening in long polygons.
+
+The column was the first read and the fix offered (fix #3); the cut turned out to be the bigger cause. A column alone
+(tried at 140 and 165) shortened the sliver only from 3.6 to 3.1.
+
+**Built.** Both, and the patches are still dome patches (rings round their tips); only the grid round them gained a
+column.
+- **Two columns on the back**, at 120 and 160 degrees (`TORSO_COLS`, `LEG_COLS`, `HOLE`), so the seat's patch is cut
+  from four columns, not three. The leg opening is 9.95 high at 120 and 9.75 at 160, on the same curve as before (11
+  at the side, 9.7 at 155, the crotch). 44 polygons more a body: 492 (962 triangles), 464 drawn.
+- **The cut that stays closer to the clay.** A patch's four-sided polygon starts at the corner whose cut runs closer
+  to the clay at its middle (`body.turned_patch_polygons`). Every body takes the same cuts, so each is still the
+  feminine average with its corners moved: the cut whose worst, on any of the eight, is the smaller. About half the
+  patch polygons turn; no polygons are added.
+- **Measured**, the outer, lowest polygon of the seat's patch on each body: smallest angle 10 to 17 degrees before,
+  24 to 42 after; its halves bent 46 to 84 before, 18 to 34 after. The worst bend of any patch polygon: 54 to 84
+  before, 27 to 41 after. One fold of 95 degrees is left on the feminine average, on the center line of the cleavage:
+  the clay itself turns 96 to 98 degrees there.
+
+**What it carried with it.**
+- Every torso ring now has ten corners, not eight. The skirt and the cape were built for a ring of exactly eight and
+  refused the new one; they now take a ring of any even number of corners (the front center first, the sides third
+  from it), with a column at each corner: a skirt's hanging cloth went from 56 polygons to 70, a cape's from 28 to
+  42. Dressed in a starter outfit a figure draws 622 to 786 polygons (1204 to 1532 triangles), from 578 to 726.
+- With the new corner beside it, a skirt's column at the side leaned forward: its direction came from its two
+  neighbors, no longer evenly spaced. The knee came through the robe twice as far as before, sitting and in the run
+  and landing (3.16 at most against 1.55; three bodies failed the check). The side corner is the ring's widest
+  point, so a skirt's side columns now face straight out sideways. The robe is then better than before on every
+  body, in every pose: sitting 0.96 to 1.47 through (from 1.00 to 1.66), running and landing 0 to 0.27 (from 0.16 to
+  0.37), standing and walking 0.02 at most (from 0.14).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

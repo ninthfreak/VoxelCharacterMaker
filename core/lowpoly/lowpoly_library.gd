@@ -41,8 +41,9 @@ class Body extends RefCounted:
 	var points64 := PackedFloat64Array()
 	## per corner: {part: share}, the parts it follows when the figure moves (at most four, adding up to one)
 	var shares: Array = []
-	## {corners: PackedInt32Array, region: String, part: String, piece: String, hidden: bool}; hidden polygons
-	## are ends buried inside a neighboring piece and are never drawn
+	## {corners: PackedInt32Array, region: String, part: String, piece: String, hidden: bool, patch: String}; hidden
+	## polygons are ends buried inside a neighboring piece and are never drawn; patch names the dome patch a polygon is
+	## in ("bust", "seat"; "" for none): rings round its own tip, whose corners are on no level ring
 	var polygons: Array = []
 	## part -> {"parent": String ("" for the pelvis), "pivot": Vector3, "pivot64": the pivot in full precision}
 	var parts: Dictionary = {}
@@ -220,7 +221,7 @@ static func _read_body(data: Dictionary, sex: String, build: String) -> Body:
 			return null
 		b.polygons.append({"corners": corners, "region": String(poly.get("region", "")),
 			"part": String(poly.get("part", "")), "piece": String(poly.get("piece", "")),
-			"hidden": bool(poly.get("hidden", false))})
+			"hidden": bool(poly.get("hidden", false)), "patch": String(poly.get("patch", ""))})
 	var parts: Dictionary = data.get("parts", {})
 	for part in PARTS:
 		if not parts.has(part):

@@ -116,8 +116,19 @@ class Fit:
         return tuple(float(z) for z in self.body.get("bands", lb.BANDS)[name][:2])
 
     def heights(self, bands):
-        """The heights of the body's rings in those bands, bottom to top."""
-        return sorted({round(float(v[2]), 4) for r in self.body["polys"] if r["piece"] == "skin" and not r["hidden"] and r["band"] in bands for v in r["pts"]})
+        """The heights of the body's rings in those bands, bottom to top. A dome patch's corners are on no level ring
+        (body.PATCHES), and are left out."""
+        return sorted({round(float(v[2]), 4) for r in self.body["polys"]
+                       if r["piece"] == "skin" and not r["hidden"] and not r.get("patch") and r["band"] in bands for v in r["pts"]})
+
+    @staticmethod
+    def _round(pts):
+        """Points in order round their middle: the front center first, then round by the figure's left."""
+        c = np.mean(pts, axis=0)
+        order = sorted(range(len(pts)), key=lambda i: (float(np.arctan2(pts[i][0] - c[0], -(pts[i][1] - c[1])) % (2 * np.pi)), i))
+        front = min((i for i in order if abs(pts[i][0] - lb.CX) < 1e-6), key=lambda i: pts[i][1], default=order[0])
+        at = order.index(front)
+        return order[at:] + order[:at]
 
     def ring(self, z):
         """The body's own corners at a ring height, in order: the front center, then round by the figure's left."""
@@ -127,11 +138,30 @@ class Fit:
             for v in r["pts"]:
                 if abs(v[2] - z) < 1e-6: seen[tuple(np.round(v, 4))] = v
         pts = list(seen.values())
-        c = np.mean(pts, axis=0)
-        order = list(np.argsort([np.arctan2(p[0] - c[0], -(p[1] - c[1])) % (2 * np.pi) for p in pts]))
-        front = min((i for i in order if abs(pts[i][0] - lb.CX) < 1e-6), key=lambda i: pts[i][1], default=order[0])
-        at = order.index(front)
-        return [pts[i] for i in order[at:] + order[:at]]
+        return [pts[i] for i in self._round(pts)]
+
+    def section(self, z):
+        """The skin cut level at a ring height, in order as ring() gives a ring's corners: (the bare points, where each
+        is once dressed). Where nothing crosses the height these are the ring's corners. Across a dome patch, whose
+        corners are on no level ring, they are where the height crosses the edges of its triangles as drawn (fans
+        from each polygon's first corner), dressed as those edges' corners are."""
+        seen = {}
+        for r in self.body["polys"]:
+            if r["piece"] != "skin" or r["hidden"]: continue
+            p = r["pts"]
+            for v in p:
+                if abs(v[2] - z) < 1e-6: seen.setdefault(tuple(np.round(v, 4)), (v, self.at(v)))
+            for i in range(1, len(p) - 1):
+                for a, b in ((p[0], p[i]), (p[i], p[i + 1]), (p[0], p[i + 1])):
+                    if abs(a[2] - z) < 1e-6 or abs(b[2] - z) < 1e-6 or (a[2] - z) * (b[2] - z) > 0: continue
+                    if a[2] > b[2]: a, b = b, a                        # from the lower corner, whichever way the edge is drawn
+                    key = (tuple(np.round(a, 4)), tuple(np.round(b, 4)))
+                    if key in seen: continue
+                    t = (z - a[2]) / (b[2] - a[2]); wa, wb = self.at(a), self.at(b)
+                    seen[key] = (a + t * (b - a), wa + t * (wb - wa))
+        got = list(seen.values())
+        order = self._round([g[0] for g in got])
+        return [got[i][0] for i in order], [got[i][1] for i in order]
 
     def at(self, v, piece="skin"):
         """Where one of the body's corners is once the figure is dressed."""

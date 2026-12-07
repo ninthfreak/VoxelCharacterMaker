@@ -89,10 +89,13 @@ def skirt(fit, params, colors, name="skirt"):
     z_hip = fit.band("hips")[0]                                      # below here an opening is open
     ring = fit.ring(z_top); n = len(ring)
     xs = [v[0] - CX for v in ring]
-    if n != 8 or abs(xs[0]) > 1e-6 or abs(xs[4]) > 1e-6 or int(np.argmax(xs)) != 2 or int(np.argmin(xs)) != 6:
-        return None, [f"{name}: the waist is not the ring of eight points this expects"]
-    F, AL, SL, BL, R, BR, SR, AR = range(8)                          # front, round by the figure's left, to the back and on
+    if n % 2 or n < 8 or abs(xs[0]) > 1e-6 or abs(xs[n // 2]) > 1e-6 or int(np.argmax(xs)) != 2 or int(np.argmin(xs)) != n - 2:
+        return None, [f"{name}: the waist is not a ring this expects (the front center first, the sides third from it)"]
+    F, AL, SL, R, SR, AR = 0, 1, 2, n // 2, n - 2, n - 1            # front, round by the figure's left, to the back and on
+    BL = list(range(SL + 1, R)); BR = list(range(R + 1, SR))         # round the back: one point each side, or more (NOTES 4zzv)
     W = [fit.at(v) for v in ring]; shares = [fit.shares(v) for v in ring]; d = outward(W)
+    d[SL] = np.array([1.0, 0.0, 0.0]); d[SR] = np.array([-1.0, 0.0, 0.0])      # the sides, the widest points: straight out.
+    # (From their neighbors they lean toward the nearer one, and a side column leaning forward lets a knee through; 4zzv)
     hem_z = fit.band(SKIRT_LENGTH.get(str(p["length"]), "knee"))[0]
     # flare: the hem is that much wider than the hips, all round, widening evenly below them
     flare = float(np.arctan2(float(np.clip(int(p["flare"]), 0, 3)), z_hip - hem_z))
@@ -110,7 +113,7 @@ def skirt(fit, params, colors, name="skirt"):
     def base(k, hem=hem_z):
         return hang.Column(W[k], shares[k], d[k], [d[k][1], -d[k][0], 0.0], hem, trim, flare, levels=levels)
 
-    # Where each of the eight columns hangs at the hem: that is the width the slant runs across, and what an opening
+    # Where each of the ring's columns hangs at the hem: that is the width the slant runs across, and what an opening
     # is measured along.
     first = hang.Cloth(name, [base(k) for k in range(n)], [(list(range(n)), True)], colors, "pelvis", _skirt_over)
     hang.settle(first, rest, P, Z0)
@@ -160,7 +163,7 @@ def skirt(fit, params, colors, name="skirt"):
         return made
 
     half = 0.5
-    back_two = lambda: [add(SL, BL, half), add(BL), add(R), add(BR), add(BR, SR, half)]
+    back_two = lambda: [add(SL, BL[0], half)] + [add(k) for k in BL + [R] + BR] + [add(BR[-1], SR, half)]
     if opening == "none":
         if four:
             sheets = [([add(k) for k in range(n)], True)]
@@ -168,7 +171,7 @@ def skirt(fit, params, colors, name="skirt"):
             sheets = [([add(SR, AR, half), add(AR), add(F), add(AL), add(AL, SL, half)], False), (back_two(), False)]
     elif opening == "wrap":
         if four:
-            run = [add(near(SL)), add(near(BL)), add(R), add(near(BR)), add(near(SR)), add(near(AR)), add(F)] + open_front(2, 2, 0.0)
+            run = [add(near(k)) for k in range(SL, n)] + [add(F)] + open_front(2, 2, 0.0)      # side, round the back, to the front
             sheets = [(run, False)]
         else:
             run = [add(near(SR), near(AR), half), add(near(AR)), add(F)] + open_front(1, 2, half)
@@ -176,7 +179,7 @@ def skirt(fit, params, colors, name="skirt"):
     else:                                                            # open down the front: two flaps
         flap = lambda s: add(F, hem=hem_at(s * OPEN_AT_HEM), spread=(z_hip, OPEN_AT_HEM), side=[s, 0.0, 0.0])
         if four:
-            sheets = [([flap(1.0), add(AL), add(SL), add(BL), add(R), add(BR), add(SR), add(AR), flap(-1.0)], False)]
+            sheets = [([flap(1.0)] + [add(k) for k in range(AL, n)] + [flap(-1.0)], False)]
         else:
             sheets = [([flap(1.0), add(AL), add(AL, SL, half)], False), ([add(SR, AR, half), add(AR), flap(-1.0)], False), (back_two(), False)]
     cloth = hang.Cloth(name, cols, sheets, colors, "pelvis", _skirt_over)
@@ -200,12 +203,14 @@ def cape(fit, params, colors, name="cape"):
     if hem_z >= z_top:
         return None, [f"{name}: its hem is not below its shoulders"]
     ring = fit.ring(z_top); xs = [v[0] - CX for v in ring]
-    if len(ring) != 8 or int(np.argmax(xs)) != 2 or int(np.argmin(xs)) != 6:
-        return None, [f"{name}: the shoulder line is not the ring of eight points this expects"]
+    n = len(ring)
+    if n % 2 or n < 8 or int(np.argmax(xs)) != 2 or int(np.argmin(xs)) != n - 2:
+        return None, [f"{name}: the shoulder line is not a ring this expects (the front center first, the sides third from it)"]
     W = [fit.at(v) for v in ring]; shares = [fit.shares(v) for v in ring]
-    tops = [W[k].copy() for k in (2, 3, 4, 5, 6)]; sh = [shares[k] for k in (2, 3, 4, 5, 6)]      # shoulder, round the back, shoulder
+    tops = [W[k].copy() for k in range(2, n - 1)]; sh = [shares[k] for k in range(2, n - 1)]      # shoulder, round the back, shoulder
     extra = CAPE_WIDTH.get(str(p["width"]), 0.0)
-    for e, inner in ((0, 1), (4, 3)):                                # narrower or wider than the shoulders, by a unit
+    last = len(tops) - 1
+    for e, inner in ((0, 1), (last, last - 1)):                      # narrower or wider than the shoulders, by a unit
         s = np.sign(tops[e][0] - CX)
         if extra > 0:
             tops[e] = tops[e] + np.array([s * extra, 0.0, 0.0])
@@ -259,8 +264,8 @@ def straps(fit, params, colors, name="straps"):
     width = float(np.clip(int(p["width"]), 1, 2)); half = 0.5 * width
     z0 = fit.band("belly")[0]; z1, z2 = fit.band("collar")
     zs = [z for z in fit.heights(("belly", "lower_chest", "upper_chest")) if z0 - 1e-6 <= z <= z1 + 1e-6]      # up the chest
-    bare = {z: fit.ring(z) for z in zs + [z2]}
-    worn = {z: [fit.at(v) for v in bare[z]] for z in bare}
+    cut = {z: fit.section(z) for z in zs + [z2]}                    # across the bust's patch: the chest cut level there
+    bare = {z: c[0] for z, c in cut.items()}; worn = {z: c[1] for z, c in cut.items()}
     edge = max(v[0] for v in bare[z1]) - CX; beside_neck = max(v[0] for v in bare[z2]) - CX
     if edge < beside_neck + 1.0:
         return [], [f"{name}: the chest has no room beside the neck for a strap"]
@@ -273,7 +278,7 @@ def straps(fit, params, colors, name="straps"):
     at_waist = min(at_top, STRAP_AT_WAIST * (max(v[0] for v in bare[z0]) - CX) + (0.5 if width >= 2 else 0.0))
     where = lambda z: at_waist + (at_top - at_waist) * (z - z0) / (z1 - z0)
     tris = fit.triangles(lambda q: q["piece"] == "skin" and q["band"] in ("waist", "belly", "lower_chest", "upper_chest", "collar", "neck"))
-    bottom_share = fit.shares(bare[zs[0]][0])                        # the belly's bottom row bends a little with the waist
+    bottom_share = fit.shares(fit.ring(zs[0])[0])                    # the belly's bottom row bends a little with the waist
     inside = np.array([CX, CY + 0.2, 0.5 * (z0 + z1)])
     polys = []
     for sign in (1.0, -1.0):

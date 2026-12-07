@@ -95,12 +95,13 @@ def support(pts, deg, u=FRONT, v=OUT, flat=None):
     return pts[tied[len(tied) // 2]].copy()
 
 
-def snap(ring, pts, axes=(0, 1)):
-    """Move the ring's extreme points onto the clay's true extremes, so the outline is not shrunk."""
+def snap(ring, pts, axes=(0, 1), ends=(True, True)):
+    """Move the ring's extreme points onto the clay's true extremes, so the outline is not shrunk. ends: whether to move
+    the lowest and the highest along each axis."""
     ring = np.array(ring, float)
     for ax in axes:
-        for fn, arg in ((np.min, np.argmin), (np.max, np.argmax)):
-            ring[arg(ring[:, ax]), ax] = fn(pts[:, ax])
+        for on, (fn, arg) in zip(ends, ((np.min, np.argmin), (np.max, np.argmax))):
+            if on: ring[arg(ring[:, ax]), ax] = fn(pts[:, ax])
     return ring
 
 
@@ -203,9 +204,10 @@ def sdf_torso_cut(p):
     return np.where(p[:, 2] > CUT_Z, np.maximum(d, np.abs(p[:, 0] - CX) - SHOULDER_CUT), d)
 
 
-def torso_ring(z, cols, yc=0.25, flat=None):
+def torso_ring(z, cols, yc=0.25, flat=None, snap_out=(True, True)):
     """flat: see support. The bodies (body.py) put a ring's side corner in the middle of the flat face where the
-    shoulder is cut off; the first cuts took whichever point came first."""
+    shoulder is cut off; the first cuts took whichever point came first. snap_out: whether to move the frontmost and
+    the backmost point out to the clay's front and back (snap); not where a dome patch crosses the ring (body.py)."""
     o = np.array([CX, CY + yc, z])
     if sdf_skin(o[None, :])[0] >= 0:
         o = inside_center(sdf_skin, (CX, CY + yc), z, 2.0)
@@ -214,7 +216,7 @@ def torso_ring(z, cols, yc=0.25, flat=None):
     half = [pts[0].copy()]                                        # front center: straight ahead of the axis
     half += [support(side, a, flat=flat) for a in cols]
     half.append(pts[len(pts) // 2])                               # back center
-    half = snap(half, side, axes=(1,))
+    half = list(snap(half, side, axes=(1,), ends=snap_out))
     half[0][0] = CX; half[-1][0] = CX
     return half
 
@@ -229,7 +231,7 @@ def crotch():
     return float(ys[i]), float(low[i])
 
 
-def hip_half_ring(z, cols, c_point=None):
+def hip_half_ring(z, cols, c_point=None, snap_out=(True, True)):
     """Above the crotch: one side's half of the outline, closed along the mirror plane."""
     o = inside_center(lambda p: np.maximum(sdf_skin(p), CX + 0.6 - p[:, 0]), (CX + 2.6, CY + 0.4), z, 2.0)
     pts = outline(sdf_skin, o, half=True)
@@ -237,7 +239,7 @@ def hip_half_ring(z, cols, c_point=None):
     f = np.array([CX, on_plane[:, 1].min(), z]); r = np.array([CX, on_plane[:, 1].max(), z])
     skin = pts[pts[:, 0] >= CX + 0.03]
     ring = [f] + [support(skin, a) for a in cols] + [r]
-    ring = snap(ring, pts, axes=(1,))
+    ring = snap(ring, pts, axes=(1,), ends=snap_out)
     ring[0][0] = CX; ring[-1][0] = CX
     c = np.array([CX, 0.5 * (f[1] + r[1]), z]) if c_point is None else np.array(c_point, float)
     return np.array(list(ring) + [c])

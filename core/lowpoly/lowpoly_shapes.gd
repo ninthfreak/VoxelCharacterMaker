@@ -70,11 +70,13 @@ class Fit extends RefCounted:
 	func band(name: String) -> PackedFloat64Array:
 		return body.heights64[name]
 
-	## The heights of the bare body's rings in those bands, bottom to top (to a ten-thousandth).
+	## The heights of the bare body's rings in those bands, bottom to top (to a ten-thousandth). A dome patch's corners
+	## are on no level ring, and are left out.
 	func heights(bands: Array) -> PackedFloat64Array:
 		var seen := {}
 		for p in body.polygons:
-			if String(p["piece"]) != "skin" or bool(p["hidden"]) or not bands.has(RegionMap.key_band(String(p["region"]))):
+			if String(p["piece"]) != "skin" or bool(p["hidden"]) or not String(p.get("patch", "")).is_empty() \
+					or not bands.has(RegionMap.key_band(String(p["region"]))):
 				continue
 			for k in p["corners"]:
 				seen[roundi(body.points64[3 * k + 2] * 1e4)] = true
@@ -101,18 +103,27 @@ class Fit extends RefCounted:
 						order_seen.append(key)
 					seen[key] = int(k)
 		var ks := PackedInt32Array()
+		var pts: Array = []
 		for key in order_seen:
 			ks.append(int(seen[key]))
-		var n := ks.size()
+			pts.append(bare(int(seen[key])))
+		var out := PackedInt32Array()
+		for i in _round(pts):
+			out.append(ks[i])
+		return out
+
+	## Points in order round their middle: the front center first, then round by the figure's left. Their numbers.
+	func _round(pts: Array) -> Array:
+		var n := pts.size()
 		if n == 0:
-			return ks
+			return []
 		var c := PackedFloat64Array([0.0, 0.0, 0.0])
-		for k in ks:
-			c = Vec64.add(c, Vec64.at(body.points64, k))
+		for p in pts:
+			c = Vec64.add(c, p)
 		c = Vec64.div(c, float(n))
 		var angle: Array = []
 		for i in n:
-			var p := Vec64.at(body.points64, ks[i])
+			var p: PackedFloat64Array = pts[i]
 			angle.append([fposmod(atan2(p[0] - c[0], -(p[1] - c[1])), TAU), i])
 		angle.sort_custom(func(a: Array, b: Array) -> bool:
 			return float(a[0]) < float(b[0]) or (float(a[0]) == float(b[0]) and int(a[1]) < int(b[1])))
@@ -121,15 +132,62 @@ class Fit extends RefCounted:
 			order.append(int(e[1]))
 		var front := -1
 		for i in order:
-			if absf(body.points64[3 * ks[i]] - cx) < 1e-6 and (front < 0 or body.points64[3 * ks[i] + 1] < body.points64[3 * ks[front] + 1]):
+			var p: PackedFloat64Array = pts[i]
+			if absf(p[0] - cx) < 1e-6 and (front < 0 or p[1] < (pts[front] as PackedFloat64Array)[1]):
 				front = i
 		if front < 0:
 			front = order[0]
 		var at := order.find(front)
-		var out := PackedInt32Array()
+		var out: Array = []
 		for j in n:
-			out.append(ks[order[(at + j) % n]])
+			out.append(order[(at + j) % n])
 		return out
+
+	## The skin cut level at a ring height, in order as ring() gives a ring's corners: [the bare points, where each is
+	## once dressed]. Where nothing crosses the height these are the ring's corners. Across a dome patch, whose corners
+	## are on no level ring, they are where the height crosses the edges of its triangles as drawn (fans from each
+	## polygon's first corner), dressed as those edges' corners are (lowpoly/dress.py Fit.section).
+	func section(z: float) -> Array:
+		var got := {}
+		var keys: Array = []
+		for p in body.polygons:
+			if String(p["piece"]) != "skin" or bool(p["hidden"]):
+				continue
+			var c: PackedInt32Array = p["corners"]
+			for k in c:
+				if absf(body.points64[3 * k + 2] - z) < 1e-6 and not got.has(k):
+					keys.append(k)
+					got[k] = [bare(k), at(k)]
+			for i in range(1, c.size() - 1):
+				for e in [[c[0], c[i]], [c[i], c[i + 1]], [c[0], c[i + 1]]]:
+					var a: int = e[0]
+					var b: int = e[1]
+					var za := body.points64[3 * a + 2]
+					var zb := body.points64[3 * b + 2]
+					if absf(za - z) < 1e-6 or absf(zb - z) < 1e-6 or (za - z) * (zb - z) > 0.0:
+						continue
+					if za > zb:                             # from the lower corner, whichever way the edge is drawn
+						var swap := a
+						a = b
+						b = swap
+						za = body.points64[3 * a + 2]
+						zb = body.points64[3 * b + 2]
+					var key := Vector2i(a, b)
+					if got.has(key):
+						continue
+					var t := (z - za) / (zb - za)
+					keys.append(key)
+					got[key] = [Vec64.add(bare(a), Vec64.mul(Vec64.sub(bare(b), bare(a)), t)),
+						Vec64.add(at(a), Vec64.mul(Vec64.sub(at(b), at(a)), t))]
+		var pts: Array = []
+		for key in keys:
+			pts.append(got[key][0])
+		var bare_pts: Array = []
+		var worn_pts: Array = []
+		for i in _round(pts):
+			bare_pts.append(got[keys[i]][0])
+			worn_pts.append(got[keys[i]][1])
+		return [bare_pts, worn_pts]
 
 	## Where one of the bare figure's corners (the body's, or the head's) is once the figure is dressed. The dressed
 	## figure keeps every bare corner at its own number, so one that did not move is read from there.
@@ -277,22 +335,27 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 	var xs := PackedFloat64Array()
 	for k in ring:
 		xs.append(fit.bare(k)[0] - cx)
-	if n != 8 or absf(xs[0]) > 1e-6 or absf(xs[4]) > 1e-6 or _argmax(xs) != 2 or _argmin(xs) != 6:
-		return [null, ["%s: the waist is not the ring of eight points this expects" % name]]
+	if n % 2 != 0 or n < 8 or absf(xs[0]) > 1e-6 or absf(xs[n / 2]) > 1e-6 or _argmax(xs) != 2 or _argmin(xs) != n - 2:
+		return [null, ["%s: the waist is not a ring this expects (the front center first, the sides third from it)" % name]]
+	# front, round by the figure's left, to the back and on; round the back, one point each side or more (NOTES 4zzv)
 	const F := 0
 	const AL := 1
 	const SL := 2
-	const BL := 3
-	const R := 4
-	const BR := 5
-	const SR := 6
-	const AR := 7
+	var R := n / 2
+	var SR := n - 2
+	var AR := n - 1
+	var BL: Array = range(SL + 1, R)
+	var BR: Array = range(R + 1, SR)
 	var w: Array = []
 	var sh: Array = []
 	for k in ring:
 		w.append(fit.at(k))
 		sh.append(fit.shares(k))
 	var d := outward(w)
+	# the sides, the widest points: straight out (from their neighbors they lean toward the nearer one, and a side
+	# column leaning forward lets a knee through; NOTES 4zzv)
+	d[SL] = Vec64.v(1.0, 0.0, 0.0)
+	d[SR] = Vec64.v(-1.0, 0.0, 0.0)
 	var hem_z: float = fit.band(String(SKIRT_LENGTH.get(_text(p["length"]), "knee")))[0]
 	# flare: the hem is that much wider than the hips, all round, widening evenly below them
 	var flare := atan2(float(clampi(_whole(p["flare"], 1), 0, 3)), z_hip - hem_z)
@@ -313,7 +376,7 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 		if z_hip < z and z < z_top - 1e-6:
 			levels.append(z)
 
-	# Where each of the eight columns hangs at the hem: the width the slant runs across, and what an opening is
+	# Where each of the ring's columns hangs at the hem: the width the slant runs across, and what an opening is
 	# measured along.
 	var base: Array = []
 	for k in n:
@@ -386,7 +449,11 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 
 	var half := 0.5
 	var back_two := func() -> Array:
-		return [add.call(SL, BL, half), add.call(BL), add.call(R), add.call(BR), add.call(BR, SR, half)]
+		var made: Array = [add.call(SL, BL[0], half)]
+		for k in BL + [R] + BR:
+			made.append(add.call(k))
+		made.append(add.call(BR[-1], SR, half))
+		return made
 	var sheets: Array = []
 	if opening == "none":
 		if four:
@@ -399,8 +466,10 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 			sheets = [[front_cols, false], [back_two.call(), false]]
 	elif opening == "wrap":
 		if four:
-			var run: Array = [add.call(near.call(SL)), add.call(near.call(BL)), add.call(R), add.call(near.call(BR)),
-				add.call(near.call(SR)), add.call(near.call(AR)), add.call(F)]
+			var run: Array = []                            # side, round the back, to the front
+			for k in range(SL, n):
+				run.append(add.call(near.call(k)))
+			run.append(add.call(F))
 			run.append_array(open_front.call(2, 2, 0.0))
 			sheets = [[run, false]]
 		else:
@@ -412,8 +481,10 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 			return add.call(F, -1, 0.0, {"hem": hem_at.call(s * OPEN_AT_HEM), "spread": [z_hip, OPEN_AT_HEM],
 				"side": Vec64.v(s, 0.0, 0.0)})
 		if four:
-			var run: Array = [flap.call(1.0), add.call(AL), add.call(SL), add.call(BL), add.call(R), add.call(BR),
-				add.call(SR), add.call(AR), flap.call(-1.0)]
+			var run: Array = [flap.call(1.0)]
+			for k in range(AL, n):
+				run.append(add.call(k))
+			run.append(flap.call(-1.0))
 			sheets = [[run, false]]
 		else:
 			var one: Array = [flap.call(1.0), add.call(AL), add.call(AL, SL, half)]
@@ -438,15 +509,17 @@ static func cape(fit: Fit, params: Dictionary, colors: Dictionary, name: String)
 	var xs := PackedFloat64Array()
 	for k in ring:
 		xs.append(fit.bare(k)[0] - cx)
-	if ring.size() != 8 or _argmax(xs) != 2 or _argmin(xs) != 6:
-		return [null, ["%s: the shoulder line is not the ring of eight points this expects" % name]]
+	var n := ring.size()
+	if n % 2 != 0 or n < 8 or _argmax(xs) != 2 or _argmin(xs) != n - 2:
+		return [null, ["%s: the shoulder line is not a ring this expects (the front center first, the sides third from it)" % name]]
 	var tops: Array = []
 	var sh: Array = []
-	for i in [2, 3, 4, 5, 6]:                              # shoulder, round the back, shoulder
+	for i in range(2, n - 1):                              # shoulder, round the back, shoulder
 		tops.append(fit.at(ring[i]))
 		sh.append(fit.shares(ring[i]))
 	var extra: float = CAPE_WIDTH.get(_text(p["width"]), 0.0)
-	for pair in [[0, 1], [4, 3]]:                          # narrower or wider than the shoulders, by a unit
+	var last := tops.size() - 1
+	for pair in [[0, 1], [last, last - 1]]:                # narrower or wider than the shoulders, by a unit
 		var e: int = pair[0]
 		var inner: int = pair[1]
 		var s := signf(tops[e][0] - cx)
@@ -550,18 +623,13 @@ static func straps(fit: Fit, params: Dictionary, colors: Dictionary, name: Strin
 	var all_z := zs.duplicate()
 	all_z.append(z2)
 	for z in all_z:
-		var ring := fit.ring(z)
-		var b: Array = []
-		var wv: Array = []
-		for k in ring:
-			b.append(k)
-			wv.append(fit.at(k))
-		bare[roundi(z * 1e4)] = b                           # by height to a ten-thousandth: the rings' own heights
-		worn[roundi(z * 1e4)] = wv
-	var max_x := func(ks: Array) -> float:
+		var cut := fit.section(z)                           # across the bust's patch: the chest cut level there
+		bare[roundi(z * 1e4)] = cut[0]                      # by height to a ten-thousandth: the rings' own heights
+		worn[roundi(z * 1e4)] = cut[1]
+	var max_x := func(loop: Array) -> float:
 		var m := -INF
-		for k in ks:
-			m = maxf(m, fit.bare(k)[0])
+		for q in loop:
+			m = maxf(m, (q as PackedFloat64Array)[0])
 		return m
 	var at_z := func(table: Dictionary, z: float) -> Array:
 		return table.get(roundi(z * 1e4), [])
@@ -581,7 +649,7 @@ static func straps(fit: Fit, params: Dictionary, colors: Dictionary, name: Strin
 	var where := func(z: float) -> float:
 		return at_waist + (at_top - at_waist) * (z - z0) / (z1 - z0)
 	var tris := fit.triangles(["waist", "belly", "lower_chest", "upper_chest", "collar", "neck"])
-	var bottom_share := fit.shares(at_z.call(bare, zs[0])[0])         # the belly's bottom row bends a little with the waist
+	var bottom_share := fit.shares(fit.ring(zs[0])[0])               # the belly's bottom row bends a little with the waist
 	var inside := Vec64.v(cx, cy + 0.2, 0.5 * (z0 + z1))
 	var polys: Array = []
 	for sign in [1.0, -1.0]:

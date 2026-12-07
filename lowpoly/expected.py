@@ -229,15 +229,16 @@ def figure_from_files(body_id, head_name):
     V = np.array(data["vertices"], float)
     polys = []; shares = {}
 
-    def rec(pts, key, part, piece, hidden, at=None):
+    def rec(pts, key, part, piece, hidden, at=None, patch=None):
         band, side = key.split(".")[:2]
         r = dict(pts=pts, key=key, band=band, side=side, face=key.split(".")[2] if key.count(".") == 2 else "",
                  part=part, piece=piece, hidden=hidden)
         if at is not None: r["at"] = tuple(at)
+        if patch: r["patch"] = patch                                 # a dome patch's polygon (body.PATCHES)
         polys.append(r)
 
     for p in data["polygons"]:
-        rec(V[p["v"]].copy(), p["region"], p["part"], p["piece"], p["hidden"])
+        rec(V[p["v"]].copy(), p["region"], p["part"], p["piece"], p["hidden"], patch=p.get("patch"))
         for k in p["v"]:
             shares[lb.share_key(p["piece"], V[k])] = data["shares"][k]
     H = np.array(head["vertices"], float)
