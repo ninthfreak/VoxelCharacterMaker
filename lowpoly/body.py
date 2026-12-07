@@ -63,7 +63,7 @@ TORSO = {
 BUILDS = ("average", "slim", "heavy", "short")
 BODIES = {(sex, b): dict(model=clay.BODIES[(sex, b)], torso=TORSO[sex], heights=clay.Heights(clay.HEIGHTS.get((sex, b))))
           for sex in ("female", "male") for b in BUILDS}
-HIP_SEAT_Z = 11.6                       # one extra ring through the fullest part of the seat
+HIP_RINGS = [11.6]                      # rings between the hip ring and the leg opening: one through the fullest part of the seat
 HOLE = dict(side=11.0, oblique=10.6, lift=0.7)   # the leg opening: its height at the side, at the front/back obliques, above the crotch
 LEG_Z = [9, 7, 6, 3, 2, 1.2]            # band boundaries down the leg; the last ring is hidden inside the foot
 ARM_Z = [21, 18, 17, 15, 13, 12]        # band boundaries down the arm, between the shoulder's rings and the hand's
@@ -143,34 +143,76 @@ def mirror_cuts(polys):
 
 # ------------------------------------------------------------------------------------------------- the pieces ---
 
+def torso_ring(z, yc, at):
+    """One side's half of a torso ring (front center, the columns, back center). z is a height on the average body, or
+    one for each of those points: a ring that follows a fold (under the chest) rather than a level line."""
+    if np.isscalar(z):
+        return ring_tools.torso_ring(at(z), TORSO_COLS, yc, flat=FLAT)
+    halves = {}
+    for h in z:
+        if h not in halves: halves[h] = ring_tools.torso_ring(at(h), TORSO_COLS, yc, flat=FLAT)
+    return [halves[h][i] for i, h in enumerate(z)]
+
+
+def hole_heights(at, zc):
+    """The leg opening's height at each point of a hip ring but the last (front center, each column, back center), on
+    the average body's heights: the side's at the side corner, the obliques' elsewhere, just above the crotch at the
+    centers."""
+    lo = at.back(zc) + HOLE["lift"]
+    own = HOLE.get("cols", {})
+    return [lo] + [own.get(a, HOLE["side"] if a == 90 else HOLE["oblique"]) for a in TORSO_COLS] + [lo]
+
+
+def hip_heights(h, hole_z):
+    """A HIP_RINGS entry's height at each point: a number is a level ring; (z, t) runs t of the way from z down to the
+    leg opening, point by point."""
+    if np.isscalar(h): return [float(h)] * len(hole_z)
+    z, t = h
+    return [z + t * (lo - z) for lo in hole_z]
+
+
+def hip_ring(zs, at, c_point=None):
+    """A hip ring whose points each lie at their own height (zs, on the average body's heights: front center, each
+    column, back center); the last point is on the mirror plane between the centers, or c_point."""
+    halves = {}
+    pts = []
+    for i, z in enumerate(zs):
+        if z not in halves: halves[z] = ring_tools.hip_half_ring(at(z), TORSO_COLS)
+        pts.append(halves[z][i])
+    c = np.array([CX, 0.5 * (pts[0][1] + pts[-1][1]), 0.5 * (pts[0][2] + pts[-1][2])]) if c_point is None else np.array(c_point, float)
+    return np.array(pts + [c])
+
+
 def build_skin(spec, bands):
     out = []
     at = spec["heights"]
-    zs = [at(z) for z, _ in spec["torso"]]
-    halves = [ring_tools.torso_ring(z, TORSO_COLS, yc, flat=FLAT) for z, (_, yc) in zip(zs, spec["torso"])]
+    zs = [at(float(np.mean(z))) for z, _ in spec["torso"]]                # a ring's level: the mean of its points' heights
+    halves = [torso_ring(z, yc, at) for z, yc in spec["torso"]]
     neck_top = bands["neck"][1]
+    front = TORSO_COLS.index(90) + 1                    # the polygons before the side corner are the front's
     for i in range(len(halves) - 1):
         u, l = halves[i], halves[i + 1]
         band = "neck" if zs[i] > neck_top else band_at(0.5 * (zs[i] + zs[i + 1]), CENTERED, bands)
-        for k in range(4):
-            out.append(rec([u[k], u[k + 1], l[k + 1], l[k]], band, "L", "F" if k < 2 else "B", "skin", hidden=zs[i] > neck_top))
+        for k in range(len(u) - 1):
+            out.append(rec([u[k], u[k + 1], l[k + 1], l[k]], band, "L", "F" if k < front else "B", "skin", hidden=zs[i] > neck_top))
     out.append(rec(list(halves[0][::-1]), "neck", "L", "F", "skin", hidden=True))          # top of the neck, inside the head
 
     yc, zc = ring_tools.crotch()
     j = halves[-1]
     ring_j = np.array(list(j) + [np.array([CX, 0.5 * (j[0][1] + j[-1][1]), zs[-1]])])
-    seat = ring_tools.hip_half_ring(at(HIP_SEAT_Z), TORSO_COLS)
-    lo = ring_tools.hip_half_ring(at(at.back(zc) + HOLE["lift"]), TORSO_COLS)
-    ob = ring_tools.hip_half_ring(at(HOLE["oblique"]), TORSO_COLS); sd = ring_tools.hip_half_ring(at(HOLE["side"]), TORSO_COLS)
-    hole = np.array([lo[0], ob[1], sd[2], ob[3], lo[4], np.array([CX, yc, zc])])           # F, A, S, B, R, crotch
-    rings = [ring_j, seat, hole] + [ring_tools.leg_ring(at(z), LEG_COLS) for z in LEG_Z]
-    bands = ["hips", "hips", "upper_thigh", "lower_thigh", "knee", "shin", "ankle", "foot"]
+    hole_z = hole_heights(at, zc)
+    hips = [hip_ring(hip_heights(h, hole_z), at) for h in HIP_RINGS]
+    hole = hip_ring(hole_z, at, c_point=(CX, yc, zc))                                      # front, the columns, back; crotch
+    rings = [ring_j] + hips + [hole] + [ring_tools.leg_ring(at(z), LEG_COLS) for z in LEG_Z]
+    bands = ["hips"] * (1 + len(hips)) + ["upper_thigh", "lower_thigh", "knee", "shin", "ankle", "foot"]
+    n = len(TORSO_COLS) + 3
+    assert len(LEG_COLS) == n, "a leg ring has a point for each point of a hip ring"
     for (u, l), band in zip(zip(rings[:-1], rings[1:]), bands):
-        for k in range(6):
-            quad = [u[k], u[(k + 1) % 6], l[(k + 1) % 6], l[k]]
+        for k in range(n):
+            quad = [u[k], u[(k + 1) % n], l[(k + 1) % n], l[k]]
             if all(abs(p[0] - CX) < 1e-6 for p in quad):
                 continue                                                                    # the seam between the two legs, inside the body
-            out.append(rec(quad, band, "L", "F" if k < 2 else "B", "skin", hidden=(band == "foot")))
+            out.append(rec(quad, band, "L", "F" if k < front else "B", "skin", hidden=(band == "foot")))
     out.append(rec(list(rings[-1]), "foot", "L", "", "skin", hidden=True))                # end of the leg, inside the foot
     out = [r for r in out if r is not None]
     return out + [mirrored(r) for r in out], dict(crotch=(yc, zc))

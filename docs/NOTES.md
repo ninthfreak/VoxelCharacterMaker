@@ -3212,6 +3212,61 @@ style control (taken out in 4zr because it did nothing) would come back. Difficu
 
 **Recommendation (not decided):** C at a quarter, and hard drawn flat.
 
+## 4zzs. The bust, the seat and the masculine torso: mock-ups shown; nothing chosen yet
+
+The owner, 2026-12: "enhance the look of female bust, buttocks on male and female, and improve the male torso so it
+looks less like a baseball umpire's front body pad". They accepted about a quarter more polygons per body for it.
+
+**What was wrong.**
+- The feminine clay already has two breasts and two round cheeks (with the owner's shapes, 4zza). The cut lost them:
+  only 8 corners round the torso (front center, 20, 90 and 155 degrees, back center). The outer curve of each breast
+  was one straight edge. The seat bulged at one ring, so from behind it read as one band, and the leg opening at
+  the back ran above the bottom of the cheeks, so there was no fold under them.
+- The masculine clay itself was the pad. Its front was flat from chest to belly, its ribcage a barrel with little
+  waist, and its chest muscle (0.25 proud) sat behind the ribs' front.
+- A limit of the cutter: a column's corner is the outline's furthest point in its direction, so it always lies on
+  the outer hull. Hollows (the cleft, the cleavage) can only be a V from the peak to the center line; more columns
+  do not deepen them.
+
+**The cut shown** (`lowpoly/body.py` takes all of it now; with today's settings it makes exactly the bodies it made
+before):
+- Torso columns `[20, 50, 90, 125, 160]`. Leg columns `[315, 20, 50, 90, 125, 160, 225, 270]`, one for each hip-ring
+  point.
+- The leg opening at the back drops to the cheeks' fold: `HOLE["cols"] = {125: 10.3, 160: 9.7}`.
+- One more hip ring, halfway from the seat ring down to the opening, point by point: `HIP_RINGS = [11.6, (11.6, 0.5)]`.
+- The ring under the chest follows the fold rather than a level line (heights at the front center, then each column,
+  then the back center):
+  - feminine `(18.9, 17.7, 17.9, 18.4, 18.4, 18.4, 18.4)`, in place of 18.4;
+  - masculine `(19.1, 18.6, 18.8, 19.1, 18.6, 18.4, 18.4)`, in place of 18.4.
+- Cost: 432 polygons and 894 triangles a body, from 344 and 710 (+26%). All eight pass `body.check`.
+
+**Clay options shown** (the masculine average; slim, heavy and short follow through `derive`):
+- **T2, chest forward and a narrower waist, the same muscle:**
+  - ribcage `((0, 0.5, 20.0), (5.4, 3.5, 5.4))`;
+  - abdomen `((0, 0.35, 15.6), (4.3, 3.0, 3.5))`;
+  - chest muscle `((2.7, -2.45, 20.8), (2.9, 0.95, 2.0))`;
+  - its slope `((2.4, -2.0, 21.7), (2.4, 1.2, 1.8))`;
+  - a new volume across the upper back and sides, `lats` `((3.8, 1.0, 20.6), (1.8, 2.3, 3.2))`, blended 2.0 after
+    the shoulders, scaled with the chest in `derive`.
+- **T3, athletic:** T2 with:
+  - abdomen `((0, 0.45, 15.6), (4.1, 2.9, 3.5))`;
+  - chest muscle `((2.8, -2.65, 20.9), (3.1, 1.0, 1.95))`, blended 0.9 instead of 1.4 for a crisper lower edge;
+  - lats `((3.9, 1.0, 20.6), (1.95, 2.4, 3.3))`.
+
+  Rounder, deeper chest muscles (r_y 1.2) were tried first and read as a bust.
+- **B3, a fuller bust:** each feminine build's bust factor a further 1.12.
+- A rounder seat in the clay (the hips pulled in behind the cheeks) was tried and showed no gain through the cut. It
+  was not shown.
+
+`lats` and the blend amounts are not in `clay.py` yet; they were tried in scratch code.
+
+**Not checked yet:**
+- clothing: straps, the cape against the seat (the reason the seat stops at +15%), skirts, the hood, long hair;
+- the poses;
+- the Godot tests and the expected file.
+
+The heavy masculine chest with T2 is rounder than the others and may read soft.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
