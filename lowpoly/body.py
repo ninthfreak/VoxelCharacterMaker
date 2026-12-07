@@ -455,11 +455,18 @@ def build(sex, build="average", head="round"):
     ring_tools.use(spec["model"], spec["heights"])
     skin, info = build_skin(spec, bands)
     polys = skin + build_arm(spec, bands) + build_foot()
-    for r in polys:                                                  # wind every polygon outward
-        n = ring_tools.normal(r["pts"]); c = r["pts"].mean(axis=0)
+    def outward(r):                                                  # the clay's answer: a little way out along its normal is
+        n = ring_tools.normal(r["pts"]); c = r["pts"].mean(axis=0)  # further out of the clay than a little way in
         d = SDF[r["piece"]](np.array([c + 0.25 * n, c - 0.25 * n]))
-        if d[0] < d[1]:
-            r["pts"] = r["pts"][::-1].copy()
+        return d[0] >= d[1]
+    votes = {}
+    for r in polys:
+        if r.get("patch"):
+            votes.setdefault((r["patch"], r["side"]), []).append(outward(r))
+    for r in polys:                                                  # wind every polygon outward. A dome patch's polygons are all
+        v = votes.get((r.get("patch"), r["side"]))                   # turned alike, so they go by most of theirs: a big flat one
+        if not (2 * sum(v) >= len(v) if v else outward(r)):          # can have its middle so far inside the clay that the clay's
+            r["pts"] = r["pts"][::-1].copy()                         # answer is wrong (a flatter chest, 4zzu)
     mirror_cuts(polys)
     dz = float(bands["neck"][1] - BANDS["neck"][1])
     for r in head_library.build(head):

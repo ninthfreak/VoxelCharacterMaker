@@ -3300,7 +3300,7 @@ The heavy masculine chest with T2 is rounder than the others and may read soft.
   - clothing;
   - the other seven bodies.
 
-## 4zzt. Dome patches on all eight bodies, and torso B (owner, 2026-12: "Option 2 does seem to do the job. Proceed with it on all the bodies")
+## 4zzt. Dome patches on all eight bodies, and torso B (owner, 2026-12: "Option 2 does seem to do the job. Proceed with it on all the bodies"; the chest made flatter: 4zzu)
 
 **Built.**
 - Each breast and each buttock cheek is a dome patch on all eight bodies (`lowpoly/body.py` `PATCHES`; README, "How
@@ -3341,6 +3341,30 @@ The heavy masculine chest with T2 is rounder than the others and may read soft.
 
 **Counts.** A figure draws 538 polygons bare with a head (434 before); dressed in a starter outfit, 578 to 726
 (474 to 622 before): +104 in every outfit.
+
+## 4zzu. A flatter masculine chest (owner, 2026-12: "I'd like the masculine chest to be flatter")
+
+**What was wrong.** With the dome patches the chest muscle showed its full shape: it stood out 1.0 from the ribcage
+at its middle and up to 1.7 toward the armpit, and its lower outer edge, steep there, shaded as a dark diagonal crease
+on the heavy and short bodies (the comment in `clay.py` said a quarter of a unit; it never was).
+
+**Built.** One value on the masculine clay, `chest_relief` = 0.3: the chest stands out from the bare ribcage 0.3 as
+far as the chest volumes would make it (`clay.body` mixes the two distances). About 0.3 at the muscle's middle now,
+0.4 to 0.7 at most, toward the armpit (slim to heavy). The feminine bodies have no such value and are unchanged,
+file for file.
+- Shown at 100%, 60%, 40%, 30% and 20%. 30% is a recommendation: it keeps a hint of the muscle in the light, so the
+  chest does not go back to one slab, and the crease is gone on every build. At 40% the short body still shows a
+  faint crease; 20% is all but flat. The value is one number to change.
+- Scaling the volumes themselves was tried first and does not flatten the chest: at a quarter of their depth it still
+  stood out half as far, because the blend between the chest volumes and the ribcage keeps a bulge of its own, and
+  the volumes reach past the ribcage where it turns back at the sides.
+
+**A fix it needed.** Mixing two distances makes the clay's values uneven a little way inside the surface. A big flat
+triangle of a chest patch has its middle about 0.2 inside the clay, and there the test for which way a polygon faces
+(a little way out along its normal against a little way in) answered wrong for one or two triangles a side: they were
+drawn facing in, a dark sliver on the heavy at 40%. A patch's polygons are all built turned alike, so they now go by
+what most of them answer (`body.build`). The patches have no folds at any level shown (the one fold left in every
+body, at the crotch's center line, was there before).
 
 ## 5. Still open, for the owner
 

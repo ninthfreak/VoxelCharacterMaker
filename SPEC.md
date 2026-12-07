@@ -29,7 +29,8 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
 - **Bodies come from smooth "clay" models**, cut into polygons by script. The feminine average clay is the approved
   starting point; the masculine average is a first pass the owner called decent, its torso reshaped in 2026-12 (the
   first read as "a baseball umpire's front body pad"): chest forward of the stomach, a narrower waist, a wider upper
-  back.
+  back, and a flat chest (owner: "I'd like the masculine chest to be flatter"; the chest muscles stand out 0.3 as
+  far as their volumes would, `clay.py` `chest_relief`).
 - **Round forms are cut round their own tips** (owner, 2026-12: the bodies looked built "by layers like on a 3d
   printer"; of three ways shown, "Option 2 does seem to do the job"). Each breast and each buttock cheek is a dome
   patch: cut out of the level rings and filled with rings round its tip. Every body has them, so the masculine chest

@@ -107,11 +107,13 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
    printed on its side: it came out in stripes, "like building by layers on a 3d printer" (owner, 2026-12). So each
    breast (rings 22.6 to 17, front center to side corner) and each buttock cheek (14 down to the leg opening, side
    corner to back center) is cut out of the grid of rings and filled with two rings round its own tip, then
-   triangles to the tip. The rings lie on the clay, placed outward from a point 2.4 behind the tip. Each polygon of a
-   patch is in the region of the grid cell it replaces on the patch's edge, so the upper/lower chest edge runs in to
-   the tip (below). The masculine bodies have the same patches (every body has the same polygons): on him they are
-   the chest muscles and the seat. The body file marks them (`patch`); a ring height crossed by a patch has no corner
-   there, so the straps and the hood follow the chest by cutting it level (`section`), not by its corners.
+   triangles to the tip. The rings lie on the clay, placed outward from a point 2.4 behind the tip. A patch's
+   polygons are all turned alike, so the clay's answer to which way is out is taken from most of them, not from each
+   alone. Each polygon of a patch is in the region of the grid cell it replaces on the patch's edge, so the
+   upper/lower chest edge runs in to the tip (below). The masculine bodies have the same patches (every body has the
+   same polygons): on him they are the chest muscles and the seat. The body file marks them (`patch`); a ring height
+   crossed by a patch has no corner there, so the straps and the hood follow the chest by cutting it level
+   (`section`), not by its corners.
 4. **Joints** (`body.py`). Each corner gets its shares: the parts it follows when the figure moves. The hinge joints
    (neck, waist, elbow, knee) sit in their one-row trim bands: the band's two edge loops share the bend 75/25 and
    25/75, and the pivot is at the middle of the band. The hip bends on the leg-opening loop. The shoulder is a ball:
@@ -403,7 +405,10 @@ All of these are the owner's to settle. Recommendations are recommendations.
 5. **Edge style.** Soft and hard edges were about which corner voxels to drop; they need a new meaning (see 1) or to
    go. Proposed (`docs/NOTES.md` 4zzr): a hard garment is drawn flat, every polygon one shade.
 6. **The masculine clay** is a first pass: shoulder width (about 20% wider than the feminine), the amount of chest
-   muscle, the slight belly and arm thickness are the parts most open to change.
+   muscle, the slight belly and arm thickness are the parts most open to change. The chest muscle is set by one
+   value, `chest_relief` (0.3): how far the chest stands out from the bare ribcage, as a share of how far the
+   chest volumes would make it. The two distances are mixed (`clay.body`); scaling the volumes themselves does not
+   flatten it, because the blend between volumes keeps a bulge of its own.
    **The slim, heavy and short bodies** are a first pass too (`renders/bodies_builds.png`, and their clays in
    `renders/bodies_builds_clay.png`): their shapes, and the short bodies' proportions. Slim has been made slimmer
    once already (owner): from 0.86 of the average's widths to about 0.78. Calls made while building them, each easy
