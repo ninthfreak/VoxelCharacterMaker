@@ -3267,6 +3267,39 @@ before):
 
 The heavy masculine chest with T2 is rounder than the others and may read soft.
 
+**The owner's observation, and two more ways tried** (feminine average only, scratch code).
+- The owner: the bodies look built "by layers like on a 3D printer", and it hurts the round parts. That is exactly
+  how they are made: level slices, each a ring of corners at fixed angles, joined into facets.
+  - Level slices suit the upright cylinders (limbs, torso).
+  - They cut across domes that point forward or back, like a dome printed on its side, so the light lies in
+    horizontal stripes.
+  - Clothing regions keep most torso rings level in any case: every band edge is one.
+- **Option 2, dome patches.** Today's columns, plus each breast and cheek cut out of the grid and filled with rings
+  round its tip:
+  - two rings at 0.4 and 0.75 of the way to the tip, then triangles to the tip;
+  - breast: rings 22.6 to 17, from the front center to the side corner;
+  - cheek: 14 down to the leg opening, from the side corner to the back center;
+  - the leg opening dropped to 9.7 at 155 degrees.
+
+  448 polygons, 874 triangles. Each breast and cheek now reads as its own round form, from the front and from
+  behind, at the game's size too.
+- **Option 3, "designed".** The same patches, with their rings on the dome's contour lines (where it starts to rise,
+  then half its height), and the corners between the level region edges evened out on the clay. 448 polygons.
+  - It looks almost the same as option 2: the patch edge already sits on the foot of each dome.
+  - Letting the region edges bend too made it worse: the evening crowds the corners toward the waist and creases
+    the back, rather than following forms.
+  - What a hand-designed mesh would add lies elsewhere (shoulders, groin) and in consistency, not in the bust and
+    seat.
+- **Region cost of patches:**
+  - The edge between upper and lower chest (height 20) runs through the bust. Tagging each polygon by its middle
+    gives a zigzag. Putting the whole bust in upper_chest leaves no lower chest at the front.
+  - The seat fits inside the hips region.
+- **Not checked yet:**
+  - poses: the patch corners follow the chest or the pelvis whole; the seat's lower ring is the leg opening, shared
+    half and half;
+  - clothing;
+  - the other seven bodies.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
