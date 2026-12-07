@@ -216,6 +216,11 @@ PATCH_RELAX = 12            # rounds of evening out the rings inside a patch
 PATCH_DEPTH = 2.4           # the rings are placed outward from this far behind the tip (the masculine chest muscle's own
                             # center is only a unit behind its surface: rays from there graze it and the rings twist)
 PATCH_STRAY = 1.0           # how far past its band's edge a polygon of a patch may reach (check)
+# On the flattened masculine chest (clay "chest_relief") one corner of the bust patch, the third point of the ring
+# next to its edge (toward the patch's upper outer corner), stands out from the eight corners around it as a point:
+# it is moved this share of the way back to their plane (owner, 2026-12, the blue dots; NOTES 4zzx).
+# {patch: (ring, point, share)}
+RECESS = {"bust": (1, 2, 0.5)}
 
 
 def surface_from(c, dirs, reach=8.0, step=0.04):
@@ -301,6 +306,12 @@ def build_skin(spec, bands):
         c, _ = spec["model"][pt["dome"]]
         L, tip = fill_patch(B, np.array([CX + c[0], CY + c[1], c[2]]), pt["axis"], pt["loops"])
         N = len(B)
+        if name in RECESS and "chest_relief" in spec["model"]:
+            q, i, share = RECESS[name]
+            around = np.array([L[q + dq][(i + di) % N] for dq in (-1, 0, 1) for di in (-1, 0, 1) if dq or di])
+            mid = around.mean(axis=0); nrm = np.linalg.svd(around - mid)[2][2]
+            if nrm @ (L[q][i] - np.array([CX, CY, L[q][i][2]])) < 0: nrm = -nrm
+            L[q] = L[q].copy(); L[q][i] = L[q][i] - share * max(0.0, (L[q][i] - mid) @ nrm) * nrm
         for i in range(N):
             (ra, ka), (rb, kb) = edge[i], edge[(i + 1) % N]
             r = ra if ra == rb == r0 else ra - 1 if ra == rb else min(ra, rb)        # the cell on the edge this sector faces

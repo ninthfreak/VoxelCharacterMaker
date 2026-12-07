@@ -86,7 +86,9 @@ MASC_AVERAGE = dict(
     abdomen=((0, 0.35, 15.6), (4.3, 3.0, 3.5)),
     pelvis=((0, 0.3, 12.3), (4.9, 3.5, 2.7)),
     glute=((2.2, 2.2, 11.7), (2.25, 1.8, 2.3)),
-    breast=((2.7, -2.45, 20.8), (2.9, 0.95, 2.0)),              # the chest muscle: broad, its lower edge high
+    breast=((2.7, -1.90, 20.8), (2.9, 1.5, 2.0)),               # the chest muscle: broad, its lower edge high; deep
+                                                                # enough that its rim leaves no crease (it was 0.95
+                                                                # deep, front at the same place; NOTES 4zzx)
     breast_slope=((2.4, -2.0, 21.7), (2.4, 1.2, 1.8)),          # upper chest up to the collarbone
     chest_relief=0.3,                                           # and both stand out from the ribcage only 0.3 as far as the
                                                                 # volumes would (owner, 2026-12: flatter; NOTES 4zzu)

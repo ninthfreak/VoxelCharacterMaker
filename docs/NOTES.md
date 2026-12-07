@@ -3431,6 +3431,39 @@ to the collarbone).
 way: that is the breast itself, which is round above its tip as well as below. Making it flatter above the tip (a
 teardrop) would mean reshaping the breast volume, and with it the bust as approved.
 
+## 4zzx. Two spots on the masculine chest (owner, 2026-12: "The male chest has an uneven part that juts out. It looks like a specific vertex where multiple triangles meet could simply be recessed"; two spots marked, red and then blue; of the fixes shown, "just do your best recommendation")
+
+**What was wrong.** Two different things, one on each spot.
+- **The lower spot (red; corner 12, the lower outer edge of the chest muscle)** was a crease in the clay. 4zzu said
+  the crease was gone at 30%; it was only fainter in the shading. The clay still stepped forward 0.32 to 0.35 between
+  heights 0.05 apart there (the average, heavy and short), and the mesh drew it as a dark wedge. The muscle volume
+  was flat (0.95 deep for 2.9 wide), so its rim was tight, and mixing the distances at 30% (4zzu) keeps the shape of
+  that rim. Recessing the corner would not have helped: the clay itself had the step.
+- **The upper spot (blue; corner 7, the inner ring of the chest patch, toward its upper outer corner)** was a corner
+  that stood out 0.38 to 0.45 from the plane of the corners around it, with big polygons on either side. The clay
+  there is smooth; the corner was just a point.
+
+**Built.**
+- The masculine chest muscle volume is 1.5 deep instead of 0.95, its front where it was (`clay.py`, `MASC_AVERAGE`),
+  so its rim is rounder. The sharpest step is now 0.03 to 0.05 on all four builds. The chest stands out as far as
+  before at the muscle's middle (0.32 average, 0.35 heavy, 0.34 short; the slim 0.19, was 0.21: a build scales the
+  depth with its bust, so the slim's front is about 0.12 further back).
+- Corner 7 is moved halfway back to the plane of the eight corners around it, on the masculine bodies only
+  (`body.py`, `RECESS`). It stands out 0.11 to 0.17 now, and sits 0.15 to 0.20 inside the clay.
+- Shown before deciding: the clay fix alone, and the clay fix with the corner halfway in (the recommendation).
+
+**Side effects, measured.**
+- Corner 12 stands out from its neighbors 0.25 (average, was 0.39), 0.15 (slim, was 0.21), 0.29 (heavy, was 0.12)
+  and 0.27 (short, was 0.16): on the heavy and short the edge of the muscle is now a round shoulder where it was a
+  step, so the corner is a little more of a point and the wedge is gone.
+- The corner above corner 7, at the top of the patch, stands out 0.04 to 0.07 more (0.70 on the average, was 0.66).
+  It is where the front of the chest turns up into the top of the shoulder.
+- One four-sided polygon a side of the chest patch now starts at its other corner, on every body (the cuts are
+  chosen over all eight, 4zzv). On the feminine bodies that cut lies closer to the clay than the old one (0.04 to 0.11
+  off it, was 0.18 to 0.32); their corners did not move.
+- The masculine chest's worst cut runs 0.27 off the clay on the average, 0.33 slim, 0.22 heavy and 0.27 short (was
+  0.21, 0.29, 0.22, 0.21): the cuts next to the recessed corner run a little inside the clay, as it does.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

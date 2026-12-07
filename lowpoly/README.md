@@ -419,7 +419,10 @@ All of these are the owner's to settle. Recommendations are recommendations.
    muscle, the slight belly and arm thickness are the parts most open to change. The chest muscle is set by one
    value, `chest_relief` (0.3): how far the chest stands out from the bare ribcage, as a share of how far the
    chest volumes would make it. The two distances are mixed (`clay.body`); scaling the volumes themselves does not
-   flatten it, because the blend between volumes keeps a bulge of its own.
+   flatten it, because the blend between volumes keeps a bulge of its own. The muscle volume is 1.5 deep: flatter
+   (0.95, until 2026-12) its tight rim left a crease at the muscle's lower outer edge. One corner of each chest patch
+   is moved halfway back toward its neighbors on the masculine bodies (`body.py`, `RECESS`); it stood out as a point
+   (`docs/NOTES.md` 4zzx).
    **The slim, heavy and short bodies** are a first pass too (`renders/bodies_builds.png`, and their clays in
    `renders/bodies_builds_clay.png`): their shapes, and the short bodies' proportions. Slim has been made slimmer
    once already (owner): from 0.86 of the average's widths to about 0.78. Calls made while building them, each easy
