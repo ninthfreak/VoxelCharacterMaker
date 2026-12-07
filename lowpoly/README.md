@@ -67,7 +67,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Area | State |
 |---|---|
 | Clay bodies (the smooth forms the bodies are cut from) | feminine average (approved), masculine average (first pass, "decent"); slim, heavy and short of each sex, made from the averages: a first pass for the owner to judge (`renders/bodies_builds_clay.png`) |
-| Bodies cut on the clothing regions | all eight: slim, average, heavy and short, each sex (`renders/bodies_builds.png`). 344 polygons (710 triangles) each without a head, and the same corners and polygons on all eight: each is the feminine average with its corners moved |
+| Bodies cut on the clothing regions | all eight: slim, average, heavy and short, each sex (`renders/bodies_builds.png`). 448 polygons (874 triangles) each without a head, and the same corners and polygons on all eight: each is the feminine average with its corners moved |
 | Region map on the bodies (32 a side, the same bands as the voxel bodies) | done, checked. At the voxel bodies' heights on every body but the short ones, which have the same bands lower |
 | Joints: one bending skin over the same 11 parts, and the ankle (13 parts) | done: every corner's shares and every pivot are in the body files; posed in Python. The feet turn at the ankle (owner, 2026-12): docs/NOTES.md 4zzq |
 | Ordinary garments from the wardrobe file (regions, roles, bulk, mirror, layering) | built in Python, on all eight bodies; they bend with the body |
@@ -102,6 +102,16 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
    pieces that overlap it.
 3. **Regions** (`body.py`). The rings sit on every boundary of the band table, so each polygon lies in exactly one
    clothing region and is tagged with its region key (`upper_chest.L.F`, `forearm.R`...) and its part.
+
+   **Dome patches** (`body.py`, `PATCHES`). Level rings cut a round form that points forward or back like a dome
+   printed on its side: it came out in stripes, "like building by layers on a 3d printer" (owner, 2026-12). So each
+   breast (rings 22.6 to 17, front center to side corner) and each buttock cheek (14 down to the leg opening, side
+   corner to back center) is cut out of the grid of rings and filled with two rings round its own tip, then
+   triangles to the tip. The rings lie on the clay, placed outward from a point 2.4 behind the tip. Each polygon of a
+   patch is in the region of the grid cell it replaces on the patch's edge, so the upper/lower chest edge runs in to
+   the tip (below). The masculine bodies have the same patches (every body has the same polygons): on him they are
+   the chest muscles and the seat. The body file marks them (`patch`); a ring height crossed by a patch has no corner
+   there, so the straps and the hood follow the chest by cutting it level (`section`), not by its corners.
 4. **Joints** (`body.py`). Each corner gets its shares: the parts it follows when the figure moves. The hinge joints
    (neck, waist, elbow, knee) sit in their one-row trim bands: the band's two edge loops share the bend 75/25 and
    25/75, and the pivot is at the middle of the band. The hip bends on the leg-opening loop. The shoulder is a ball:
@@ -116,7 +126,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
    file, 6 units down), and the face and facial hair go with the head. The joints, the straps, the skirt and the cape
    read their heights from the body.
 
-Three places where a region follows the body instead of a level line:
+Four places where a region follows the body instead of a level line:
 
 - **Hips / upper thigh:** the boundary is the leg opening, level 11 at the outside of the hip (a short body: its own
   height there) and dropping to the crotch. A level line would leave the crotch outside "hips", because this pelvis hangs lower between the legs than
@@ -124,6 +134,9 @@ Three places where a region follows the body instead of a level line:
 - **Front / back:** split along the side seam (the widest point of each ring; where the shoulder is cut off flat, the
   middle of the flat), within half a unit of the ring's center depth. `check.py` holds this.
 - **Arm top and foot top:** they stand a little past their bands' heights and are tagged "shoulder" and "foot".
+- **Upper / lower chest across the bust:** inside each breast's patch the edge at 20 runs from the patch's edge
+  straight in to the tip: down to about 19.4 on the feminine bodies, up to about 20.7 on the masculine (at most 0.94
+  past the band's edge; `check.py` allows a patch 1).
 
 ## How a head is made
 
@@ -364,9 +377,12 @@ All of these are the owner's to settle. Recommendations are recommendations.
    moves" above). Still open under the same heading: hard pieces fixed to one part so that they never bend (which
    could be what the "hard" edge style comes to mean), and sleeves at the shoulder. Surveyed, with options for both
    (`docs/NOTES.md` 4zzr): the hinge joints hold; the shoulder is the weak joint, bare or dressed.
-2. **Polygon budget.** A body is 344 polygons with an edge on every region boundary, and a head 114: 458 for the
-   figure. Dressed in a starter outfit a figure is about 500 to 560: a skirt adds about 56, a cape 28, a pair of straps
-   about 36, and every band that is lifted off the body adds a ring of hem polygons. A pair of eyes with brows adds
+2. **Polygon budget.** A body is 448 polygons (874 triangles) with an edge on every region boundary, and a head 114:
+   562 for the figure, 538 of them drawn (the rest are ends hidden inside a neighboring piece). The dome patches added
+   104 to every body (2026-12; it was 344, 710 triangles; the owner accepted about a quarter more for rounder busts and
+   seats). Dressed in a starter outfit a figure draws 578 to 726 polygons (1120 to 1416 triangles; it was 474 to 622):
+   a skirt adds about 56, a cape 28, a pair of straps about 36, and every band that is lifted off the body adds a ring
+   of hem polygons. A pair of eyes with brows adds
    10 to 70 (most of them slivers: of the white round the iris, of the iris round the pupil, and of the lash line
    round the top of the eye; 52 to 172 triangles, about a tenth of the figure; the pupil added up to 20 polygons), a mouth 2 to 6. Facial hair adds up to about 22 polygons (66
    triangles) when flush and up to about 56 (134 triangles) when grown out, for a full beard on a bald head; less

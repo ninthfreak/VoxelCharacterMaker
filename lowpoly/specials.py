@@ -259,8 +259,8 @@ def straps(fit, params, colors, name="straps"):
     width = float(np.clip(int(p["width"]), 1, 2)); half = 0.5 * width
     z0 = fit.band("belly")[0]; z1, z2 = fit.band("collar")
     zs = [z for z in fit.heights(("belly", "lower_chest", "upper_chest")) if z0 - 1e-6 <= z <= z1 + 1e-6]      # up the chest
-    bare = {z: fit.ring(z) for z in zs + [z2]}
-    worn = {z: [fit.at(v) for v in bare[z]] for z in bare}
+    cut = {z: fit.section(z) for z in zs + [z2]}                    # across the bust's patch: the chest cut level there
+    bare = {z: c[0] for z, c in cut.items()}; worn = {z: c[1] for z, c in cut.items()}
     edge = max(v[0] for v in bare[z1]) - CX; beside_neck = max(v[0] for v in bare[z2]) - CX
     if edge < beside_neck + 1.0:
         return [], [f"{name}: the chest has no room beside the neck for a strap"]
@@ -273,7 +273,7 @@ def straps(fit, params, colors, name="straps"):
     at_waist = min(at_top, STRAP_AT_WAIST * (max(v[0] for v in bare[z0]) - CX) + (0.5 if width >= 2 else 0.0))
     where = lambda z: at_waist + (at_top - at_waist) * (z - z0) / (z1 - z0)
     tris = fit.triangles(lambda q: q["piece"] == "skin" and q["band"] in ("waist", "belly", "lower_chest", "upper_chest", "collar", "neck"))
-    bottom_share = fit.shares(bare[zs[0]][0])                        # the belly's bottom row bends a little with the waist
+    bottom_share = fit.shares(fit.ring(zs[0])[0])                    # the belly's bottom row bends a little with the waist
     inside = np.array([CX, CY + 0.2, 0.5 * (z0 + z1)])
     polys = []
     for sign in (1.0, -1.0):

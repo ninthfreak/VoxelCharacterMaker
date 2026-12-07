@@ -3212,7 +3212,7 @@ style control (taken out in 4zr because it did nothing) would come back. Difficu
 
 **Recommendation (not decided):** C at a quarter, and hard drawn flat.
 
-## 4zzs. The bust, the seat and the masculine torso: mock-ups shown; nothing chosen yet
+## 4zzs. The bust, the seat and the masculine torso: mock-ups shown (option 2 and T2 chosen and built: 4zzt)
 
 The owner, 2026-12: "enhance the look of female bust, buttocks on male and female, and improve the male torso so it
 looks less like a baseball umpire's front body pad". They accepted about a quarter more polygons per body for it.
@@ -3299,6 +3299,48 @@ The heavy masculine chest with T2 is rounder than the others and may read soft.
     half and half;
   - clothing;
   - the other seven bodies.
+
+## 4zzt. Dome patches on all eight bodies, and torso B (owner, 2026-12: "Option 2 does seem to do the job. Proceed with it on all the bodies")
+
+**Built.**
+- Each breast and each buttock cheek is a dome patch on all eight bodies (`lowpoly/body.py` `PATCHES`; README, "How
+  a body is made"). 448 polygons and 874 triangles a body, from 344 and 710: +30%, a little over the quarter the
+  owner accepted.
+- The masculine clay is torso B (T2 in 4zzs): those values, and the `lats` volume in `clay.body` and `clay.derive`.
+- The leg opening drops to 9.7 at 155 degrees, under the cheeks (`HOLE["cols"]`).
+
+**Calls made while building it** (routine; each easy to change):
+- **The same patches on the masculine bodies.** Every body must have the same polygons. On him the bust patch is the
+  chest muscle. Its tip is a soft point where 12 triangles meet; the lower edge of the muscle shades darker when
+  turned, where a chest muscle's edge is.
+- **Where the rings are placed from.** Outward from a point 2.4 behind the tip (`PATCH_DEPTH`), not from the dome
+  volume's own center. The masculine chest muscle's center is only 0.9 to 1.1 behind its surface; rings placed from
+  there twisted 2 polygons on the average and slim, and the heavy did not build. The feminine average comes out as
+  the approved mock-up.
+- **The chest's region edge through the bust.** A patch polygon takes the region of the grid cell it replaces on the
+  patch's edge, so the edge at 20 runs along the spokes in to each tip: down to 19.4 (feminine), up to 20.7
+  (masculine). `body.check` lets a patch polygon reach 1 past its band (0.94 at most is used).
+- **No snapping where a patch crosses a ring, on the patch's side.** `rings.snap` moves a ring's front- or backmost
+  point out to the clay's front or back, even where the clay reaches that only at another x. With torso B it moved
+  the center point between the chest muscles 0.25 to 0.32 off the clay, onto the patch's edge. The feminine average,
+  heavy and short are unchanged by this; on the slim the cleft at 12.6 moved 0.12 back onto the clay.
+- **The masculine rings' center depths** (`TORSO`, 21.6 to 15) follow torso B's chest back. The side seam was 0.51
+  from the center at 20 (`check.py` allows 0.5); now 0.41 at most.
+
+**Clothing.**
+- A ring height that a patch crosses has no corner inside the patch. The straps and the hood measured the chest by
+  ring corners, so a strap would have cut through the breast. They now cut the skin level at each ring height
+  (`Fit.section`, in Python and Godot): the corners where there are corners, and where the height crosses the
+  patch's triangles as drawn. `Fit.heights` leaves patch corners out, so the heights used are the same as before.
+  The body file marks patch polygons (`patch`; body file version 5). `expected.py` carries the mark onto the figures
+  it builds for the Godot tests; without it the expected straps, skirts and hoods came out wrong.
+- Every starter outfit dresses all eight bodies; the straps lie on every chest with nothing coming through.
+- One allowance moved. Sitting, the heavy feminine body in a toga comes through the wrap's opening in front of the
+  knee by 2.56 (2.39 before; the skirt settles a little differently round the new seat). `check.py` `SIT_THROUGH` is
+  2.75, from 2.5. Pictures of it before and after look the same: the knee shows in the opening in both.
+
+**Counts.** A figure draws 538 polygons bare with a head (434 before); dressed in a starter outfit, 578 to 726
+(474 to 622 before): +104 in every outfit.
 
 ## 5. Still open, for the owner
 

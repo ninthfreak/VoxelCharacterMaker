@@ -58,7 +58,7 @@ expect(on_disk == json.loads(json.dumps(lb.regions_data())),
        f"assets/lowpoly/regions.json is the band table ({len(lb.BANDS)} bands) as a rebuild writes it (run: python3 lowpoly/body.py)")
 
 import clay
-layout_of = lambda data: ([(p["v"], p["region"], p["part"], p["piece"], p["hidden"]) for p in data["polygons"]], data["shares"])
+layout_of = lambda data: ([(p["v"], p["region"], p["part"], p["piece"], p["hidden"], p.get("patch")) for p in data["polygons"]], data["shares"])
 averages = {}
 for sex, build_name in lb.BODIES:
     print(f"== {sex} {build_name} ==")
@@ -134,8 +134,10 @@ for name in hd.NAMES:
     expect(close and all(disk[k] == fresh[k] for k in fresh if k != "vertices"), f"{os.path.relpath(path, HERE)} is what a rebuild gives")
 
 THROUGH = 0.15      # how far a corner of the figure may come through hanging cloth: 0.15 units is 6 mm, at a hem's edge
-SIT_THROUGH = 2.5   # sitting, cloth that follows bones (hang.py) cuts the corner where the lap meets the belly: the
-                    # body comes through there by up to about 2 units, mostly hidden under the lap and the hands
+SIT_THROUGH = 2.75  # sitting, cloth that follows bones (hang.py) cuts the corner where the lap meets the belly: the
+                    # body comes through there by up to about 2 units, mostly hidden under the lap and the hands; and
+                    # in front of the knee in a wrap's opening: 2.56, the heavy female body in a toga, which was 2.39
+                    # before the seat was cut as two domes (2026-12; the skirt settles a little differently round it)
 # The run, jump and land (first passes) bend the legs further apart and higher than the walk, and the same corner is
 # cut wherever two neighboring columns follow different legs: the back corner of the seat while both knees are forward
 # in the run (the side follows its thigh, the back does not move; most 1.21, the short female body in a dress, 1.14 in

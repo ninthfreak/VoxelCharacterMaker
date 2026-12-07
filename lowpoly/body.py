@@ -58,13 +58,14 @@ FOOT_Y = [-4.2, -2.8, -0.9, 1.0, 2.05]
 # here is the average body's; a short body's are moved to its own bands (clay.Heights).
 TORSO = {
     "female": [(26.6, .35), (26, .35), (25, .5), (24, .5), (22.6, .4), (21.3, .3), (20, .25), (18.4, .25), (17, .2), (15, 0.0), (14, .1), (12.6, .3)],
-    "male": [(26.6, .35), (26, .35), (25, .5), (24, .6), (22.75, .45), (21.6, .3), (20, .3), (18.4, .25), (17, .2), (15, .05), (14, .15), (12.6, .3)],
-}
+    "male": [(26.6, .35), (26, .35), (25, .5), (24, .6), (22.75, .45), (21.6, .4), (20, .4), (18.4, .45), (17, .4), (15, .35), (14, .15), (12.6, .3)],
+}                                   # (the masculine chest's centers moved back with torso B, 2026-12: its upper back is wider)
 BUILDS = ("average", "slim", "heavy", "short")
 BODIES = {(sex, b): dict(model=clay.BODIES[(sex, b)], torso=TORSO[sex], heights=clay.Heights(clay.HEIGHTS.get((sex, b))))
           for sex in ("female", "male") for b in BUILDS}
 HIP_RINGS = [11.6]                      # rings between the hip ring and the leg opening: one through the fullest part of the seat
-HOLE = dict(side=11.0, oblique=10.6, lift=0.7)   # the leg opening: its height at the side, at the front/back obliques, above the crotch
+HOLE = dict(side=11.0, oblique=10.6, lift=0.7, cols={155: 9.7})   # the leg opening: its height at the side, at the
+                                        # front/back obliques (a column of its own: under the seat), above the crotch
 LEG_Z = [9, 7, 6, 3, 2, 1.2]            # band boundaries down the leg; the last ring is hidden inside the foot
 ARM_Z = [21, 18, 17, 15, 13, 12]        # band boundaries down the arm, between the shoulder's rings and the hand's
 FLAT = 1e-6                             # where the shoulder is cut off flat, a ring's side corner is the middle of the flat
@@ -143,14 +144,17 @@ def mirror_cuts(polys):
 
 # ------------------------------------------------------------------------------------------------- the pieces ---
 
-def torso_ring(z, yc, at):
+def torso_ring(z, yc, at, snap=(True, True)):
     """One side's half of a torso ring (front center, the columns, back center). z is a height on the average body, or
-    one for each of those points: a ring that follows a fold (under the chest) rather than a level line."""
+    one for each of those points: a ring that follows a fold (under the chest) rather than a level line. snap: whether
+    its front- and backmost points are moved out to the clay's front and back (rings.snap); where a dome patch crosses
+    the ring they are not: the point moved would be one the patch keeps, the center between the breasts or the cheeks,
+    and it would stand off the clay (by up to 0.3 on the masculine chest), while the patch holds the outline there."""
     if np.isscalar(z):
-        return ring_tools.torso_ring(at(z), TORSO_COLS, yc, flat=FLAT)
+        return ring_tools.torso_ring(at(z), TORSO_COLS, yc, flat=FLAT, snap_out=snap)
     halves = {}
     for h in z:
-        if h not in halves: halves[h] = ring_tools.torso_ring(at(h), TORSO_COLS, yc, flat=FLAT)
+        if h not in halves: halves[h] = ring_tools.torso_ring(at(h), TORSO_COLS, yc, flat=FLAT, snap_out=snap)
     return [halves[h][i] for i, h in enumerate(z)]
 
 
@@ -171,49 +175,155 @@ def hip_heights(h, hole_z):
     return [z + t * (lo - z) for lo in hole_z]
 
 
-def hip_ring(zs, at, c_point=None):
+def hip_ring(zs, at, c_point=None, snap=(True, True)):
     """A hip ring whose points each lie at their own height (zs, on the average body's heights: front center, each
     column, back center); the last point is on the mirror plane between the centers, or c_point."""
     halves = {}
     pts = []
     for i, z in enumerate(zs):
-        if z not in halves: halves[z] = ring_tools.hip_half_ring(at(z), TORSO_COLS)
+        if z not in halves: halves[z] = ring_tools.hip_half_ring(at(z), TORSO_COLS, snap_out=snap)
         pts.append(halves[z][i])
     c = np.array([CX, 0.5 * (pts[0][1] + pts[-1][1]), 0.5 * (pts[0][2] + pts[-1][2])]) if c_point is None else np.array(c_point, float)
     return np.array(pts + [c])
 
 
+# ----------------------------------------------------------------------------------------------- dome patches ---
+# A ring of the cut lies level all the way round, so a round form, a breast or a buttock cheek, came out as a stack of
+# bands, like the layers of a print (owner, 2026-12: "almost brings to mind building by layers like on a 3d
+# printer"). Each is cut out of the grid of rings instead and filled with rings round its own tip (owner, 2026-12,
+# option 2 of three: "Option 2 does seem to do the job"). The patch's edge is on the grid; the rings inside lie on the
+# clay, placed outward from the center of the dome's volume; the tip is where that volume stands out along its axis.
+#
+#   rows   (first, last) ring the patch spans, counting down the torso rings (TORSO), then on through the hip rings:
+#          the last torso ring, HIP_RINGS, the leg opening
+#   cols   (first, last) point of a ring it spans: front center, TORSO_COLS, back center
+#   dome   the clay volume it is filled from
+#   axis   where its tip is from that volume's center: (angle round from straight ahead toward the figure's left,
+#          rise per unit across)
+#   loops  where the rings between the patch's edge and its tip lie, as shares of the way in
+#   face   front or back (every polygon of a patch is on one)
+#
+# A polygon of a patch is in the region of the grid cell it faces on the patch's edge, the one it replaces. So a region
+# edge that crosses a patch runs from where it meets the patch's edge straight in to the tip: the upper/lower chest
+# edge at 20 dips to the tip of each breast (19.4 to 20) and keeps both regions on the front. All eight bodies have
+# the same patches, so the masculine chest muscle has one too.
+PATCHES = {
+    "bust": dict(rows=(4, 8), cols=(0, 2), dome="breast", axis=(15.0, -0.1), loops=(0.4, 0.75), face="F"),
+    "seat": dict(rows=(10, 13), cols=(2, 4), dome="glute", axis=(165.0, -0.15), loops=(0.4, 0.75), face="B"),
+}
+PATCH_RELAX = 12            # rounds of evening out the rings inside a patch
+PATCH_DEPTH = 2.4           # the rings are placed outward from this far behind the tip (the masculine chest muscle's own
+                            # center is only a unit behind its surface: rays from there graze it and the rings twist)
+PATCH_STRAY = 1.0           # how far past its band's edge a polygon of a patch may reach (check)
+
+
+def surface_from(c, dirs, reach=8.0, step=0.04):
+    """Where rays from c (inside the clay) first leave it: one point for each direction."""
+    dirs = np.atleast_2d(np.asarray(dirs, float))
+    dirs = dirs / np.linalg.norm(dirs, axis=1, keepdims=True)
+    ts = np.arange(0.0, reach, step)
+    d = ring_tools.sdf_skin((c[None, None, :] + ts[None, :, None] * dirs[:, None, :]).reshape(-1, 3)).reshape(len(dirs), len(ts))
+    assert (d[:, 0] < 0).all() and (d > 0).any(axis=1).all(), "a patch is filled from inside the clay, and every ray leaves it"
+    i = np.argmax(d > 0, axis=1)
+    lo, hi = ts[i - 1], ts[i]
+    for _ in range(30):
+        mid = 0.5 * (lo + hi)
+        out = ring_tools.sdf_skin(c[None, :] + mid[:, None] * dirs) > 0
+        hi = np.where(out, mid, hi); lo = np.where(out, lo, mid)
+    return c[None, :] + (0.5 * (lo + hi))[:, None] * dirs
+
+
+def patch_edge(rows, cols):
+    """The grid points round a patch, in order: along its top row, down its last column, back along its bottom row and
+    up its first column. (row, point) pairs."""
+    (r0, r1), (k0, k1) = rows, cols
+    return ([(r0, k) for k in range(k0, k1 + 1)] + [(r, k1) for r in range(r0 + 1, r1 + 1)]
+            + [(r1, k) for k in range(k1 - 1, k0 - 1, -1)] + [(r, k0) for r in range(r1 - 1, r0, -1)])
+
+
+def fill_patch(B, center, axis, loops):
+    """Rings from a patch's edge B in to its tip: ([B, ring, ...], tip). The tip is where the dome's volume (its
+    center) stands out along the axis; the rings are placed outward from PATCH_DEPTH behind it."""
+    a = np.radians(axis[0])
+    u = np.array([np.sin(a), -np.cos(a), axis[1]]); u /= np.linalg.norm(u)
+    tip = surface_from(center, u)[0]
+    c = tip - PATCH_DEPTH * u
+    L = [B] + [surface_from(c, (1.0 - s) * B + s * tip - c) for s in loops]
+    for _ in range(PATCH_RELAX):              # each point toward the middle of its four neighbors, then back onto the clay
+        new = [B]
+        for j in range(1, len(L)):
+            inner = L[j + 1] if j + 1 < len(L) else np.repeat(tip[None, :], len(B), axis=0)
+            mid = 0.25 * (np.roll(L[j], 1, axis=0) + np.roll(L[j], -1, axis=0) + L[j - 1] + inner)
+            new.append(surface_from(c, mid - c))
+        L = new
+    return L, tip
+
+
 def build_skin(spec, bands):
+    """The torso and legs, one side's polygons and their mirror twins: a grid of rings, with the dome patches cut out of
+    it and filled."""
     out = []
     at = spec["heights"]
     zs = [at(float(np.mean(z))) for z, _ in spec["torso"]]                # a ring's level: the mean of its points' heights
-    halves = [torso_ring(z, yc, at) for z, yc in spec["torso"]]
+    across = {(r, pt["face"]) for pt in PATCHES.values() for r in range(pt["rows"][0] + 1, pt["rows"][1])}     # rings a patch crosses
+    snap = lambda r: ((r, "F") not in across, (r, "B") not in across)                 # (the front, the back)
+    halves = [np.array(torso_ring(z, yc, at, snap=snap(i))) for i, (z, yc) in enumerate(spec["torso"])]
     neck_top = bands["neck"][1]
     front = TORSO_COLS.index(90) + 1                    # the polygons before the side corner are the front's
-    for i in range(len(halves) - 1):
-        u, l = halves[i], halves[i + 1]
-        band = "neck" if zs[i] > neck_top else band_at(0.5 * (zs[i] + zs[i + 1]), CENTERED, bands)
-        for k in range(len(u) - 1):
-            out.append(rec([u[k], u[k + 1], l[k + 1], l[k]], band, "L", "F" if k < front else "B", "skin", hidden=zs[i] > neck_top))
-    out.append(rec(list(halves[0][::-1]), "neck", "L", "F", "skin", hidden=True))          # top of the neck, inside the head
-
     yc, zc = ring_tools.crotch()
     j = halves[-1]
     ring_j = np.array(list(j) + [np.array([CX, 0.5 * (j[0][1] + j[-1][1]), zs[-1]])])
     hole_z = hole_heights(at, zc)
-    hips = [hip_ring(hip_heights(h, hole_z), at) for h in HIP_RINGS]
+    hips = [hip_ring(hip_heights(h, hole_z), at, snap=snap(len(halves) + i)) for i, h in enumerate(HIP_RINGS)]
     hole = hip_ring(hole_z, at, c_point=(CX, yc, zc))                                      # front, the columns, back; crotch
-    rings = [ring_j] + hips + [hole] + [ring_tools.leg_ring(at(z), LEG_COLS) for z in LEG_Z]
-    bands = ["hips"] * (1 + len(hips)) + ["upper_thigh", "lower_thigh", "knee", "shin", "ankle", "foot"]
     n = len(TORSO_COLS) + 3
     assert len(LEG_COLS) == n, "a leg ring has a point for each point of a hip ring"
-    for (u, l), band in zip(zip(rings[:-1], rings[1:]), bands):
-        for k in range(n):
-            quad = [u[k], u[(k + 1) % n], l[(k + 1) % n], l[k]]
+    rows = halves[:-1] + [ring_j] + hips + [hole] + [ring_tools.leg_ring(at(z), LEG_COLS) for z in LEG_Z]
+    torso_cells = len(halves) - 1                       # rows of cells between torso rings; below them the hip rings close round
+    hip_bands = ["hips"] * (1 + len(hips)) + ["upper_thigh", "lower_thigh", "knee", "shin", "ankle", "foot"]
+
+    def cell_band(r):
+        """The band of the cells between rows r and r + 1, and whether they are hidden."""
+        if r < torso_cells:
+            return ("neck" if zs[r] > neck_top else band_at(0.5 * (zs[r] + zs[r + 1]), CENTERED, bands)), zs[r] > neck_top
+        band = hip_bands[r - torso_cells]
+        return band, band == "foot"
+
+    patched = set()
+    for name, pt in PATCHES.items():
+        (r0, r1), (k0, k1) = pt["rows"], pt["cols"]
+        cells = {(r, k) for r in range(r0, r1) for k in range(k0, k1)}
+        assert not cells & patched and r0 >= 0 and r1 < len(rows) - len(LEG_Z) and not any(cell_band(r)[1] for r in range(r0, r1)), name
+        patched |= cells
+        edge = patch_edge(pt["rows"], pt["cols"])
+        B = np.array([rows[r][k] for r, k in edge])
+        c, _ = spec["model"][pt["dome"]]
+        L, tip = fill_patch(B, np.array([CX + c[0], CY + c[1], c[2]]), pt["axis"], pt["loops"])
+        N = len(B)
+        for i in range(N):
+            (ra, ka), (rb, kb) = edge[i], edge[(i + 1) % N]
+            r = ra if ra == rb == r0 else ra - 1 if ra == rb else min(ra, rb)        # the cell on the edge this sector faces
+            band = cell_band(r)[0]
+            sector = [[L[q][i], L[q][(i + 1) % N], L[q + 1][(i + 1) % N], L[q + 1][i]] for q in range(len(L) - 1)]
+            sector.append([L[-1][i], L[-1][(i + 1) % N], tip])
+            for poly in sector:
+                q = rec(poly, band, "L", pt["face"], "skin")
+                if q is not None:
+                    q["patch"] = name; out.append(q)
+
+    for r in range(len(rows) - 1):
+        u, l = rows[r], rows[r + 1]
+        band, hidden = cell_band(r)
+        m = len(u)
+        for k in range(m - 1 if r < torso_cells else m):                # the torso's half rings are open at the mirror plane
+            if (r, k) in patched:
+                continue
+            quad = [u[k], u[(k + 1) % m], l[(k + 1) % m], l[k]]
             if all(abs(p[0] - CX) < 1e-6 for p in quad):
                 continue                                                                    # the seam between the two legs, inside the body
-            out.append(rec(quad, band, "L", "F" if k < front else "B", "skin", hidden=(band == "foot")))
-    out.append(rec(list(rings[-1]), "foot", "L", "", "skin", hidden=True))                # end of the leg, inside the foot
+            out.append(rec(quad, band, "L", "F" if k < front else "B", "skin", hidden=hidden))
+    out.append(rec(list(halves[0][::-1]), "neck", "L", "F", "skin", hidden=True))          # top of the neck, inside the head
+    out.append(rec(list(rows[-1]), "foot", "L", "", "skin", hidden=True))                  # end of the leg, inside the foot
     out = [r for r in out if r is not None]
     return out + [mirrored(r) for r in out], dict(crotch=(yc, zc))
 
@@ -398,17 +508,21 @@ def check(body):
     missing = [k for k in all_region_keys() if k not in have]
     ok &= not missing
     lines.append(f"  regions: {len(have)} of {len(all_region_keys())} present" + (f" | MISSING: {missing}" if missing else ""))
-    stray = []
+    stray = []; past = 0.0
     for r in polys:                                                  # every polygon inside its own band's heights
         if r["hidden"]: continue
         z0, z1 = body["bands"][r["band"]][:2]; lo, hi = r["pts"][:, 2].min(), r["pts"][:, 2].max()
         if lo < z0 - 1e-6 or hi > z1 + 1e-6:
             ear = (r.get("at") or ("",))[0] == "ear"                 # an ear goes a little below 31 inside the head (heads.py)
-            stray.append((r["key"], round(float(lo), 2), round(float(hi), 2), ear))
+            # in a dome patch a region edge runs in to the tip, a little past the band's edge (PATCHES)
+            dome = bool(r.get("patch")) and max(z0 - lo, hi - z1) <= PATCH_STRAY
+            if dome: past = max(past, float(max(z0 - lo, hi - z1)))
+            stray.append((r["key"], round(float(lo), 2), round(float(hi), 2), ear or dome))
     allowed = ("hips", "upper_thigh", "shoulder", "hand", "foot", "crown", "lower_head")
     bad = [s[:3] for s in stray if s[0].split(".")[0] not in allowed and not s[3]]
     ok &= not bad
-    lines.append(f"  polygons outside their band's heights: {len(stray)} by design (leg opening, arm and foot ends, ears)" + (f" | UNEXPECTED: {bad}" if bad else ""))
+    lines.append(f"  polygons outside their band's heights: {len(stray)} by design (leg opening, arm and foot ends, ears, "
+                 f"region edges in to a dome's tip: at most {past:.2f} past)" + (f" | UNEXPECTED: {bad}" if bad else ""))
     bad = [k for k, w in body["shares"].items() if abs(sum(w.values()) - 1.0) > 1e-9 or not set(w) <= set(PARENT) or len(w) > 4]
     blended = sum(1 for w in body["shares"].values() if len(w) > 1)
     ok &= not bad and set(body["pivots"]) == set(PARENT)
@@ -433,14 +547,15 @@ def to_data(body):
             index[k] = len(verts); verts.append([round(float(x), 4) for x in v]); shares.append(body["shares"][k])
         return index[k]
 
-    polys = [dict(v=[vid(r["piece"], v) for v in r["pts"]], region=r["key"], part=r["part"], piece=r["piece"], hidden=bool(r["hidden"]))
+    polys = [dict(v=[vid(r["piece"], v) for v in r["pts"]], region=r["key"], part=r["part"], piece=r["piece"], hidden=bool(r["hidden"]),
+                  **({"patch": r["patch"]} if r.get("patch") else {}))
              for r in body["polys"] if r["piece"] != "head"]
     return {
-        "format": "lowpoly_body", "version": 4, "units_per_meter": 24, "facing": "-y", "mirror_plane_x": CX, "depth_center_y": CY,
+        "format": "lowpoly_body", "version": 5, "units_per_meter": 24, "facing": "-y", "mirror_plane_x": CX, "depth_center_y": CY,
         "sex": body["sex"], "build": body["build"],
         "head": "from the head library (head_*.json beside this file); it sits on the neck, raised by head_raise, and follows the head part",
         "head_raise": body["info"]["head_dz"],
-        "note": "Generated by lowpoly/body.py; regenerate rather than hand-edit. 'regions' is the game's region table (its rows are the voxel bodies'); 'heights' is where each band is on this body: the old voxel rows on every build but short. 'hidden' polygons are ends buried inside a neighboring piece. 'shares' has one entry per corner: the parts that corner follows when the figure moves, and in what share. All eight bodies have the same vertices in the same order and the same polygons.",
+        "note": "Generated by lowpoly/body.py; regenerate rather than hand-edit. 'regions' is the game's region table (its rows are the voxel bodies'); 'heights' is where each band is on this body: the old voxel rows on every build but short. 'hidden' polygons are ends buried inside a neighboring piece. 'patch' marks the polygons of a dome patch (a breast, a buttock cheek: rings round its own tip, not level rings). 'shares' has one entry per corner: the parts that corner follows when the figure moves, and in what share. All eight bodies have the same vertices in the same order and the same polygons.",
         "parts": {k: {"parent": PARENT[k], "pivot": [float(x) for x in body["pivots"][k]]} for k in PARENT},
         "regions": {k: {"z0": v[0], "z1": v[1] - 1, "part": v[2], "trim": v[3]} for k, v in BANDS.items()},
         "heights": {k: [round(float(v[0]), 4), round(float(v[1]), 4)] for k, v in body["bands"].items()},

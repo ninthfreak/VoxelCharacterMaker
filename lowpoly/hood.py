@@ -108,7 +108,7 @@ class _Measure:
         neck_band = fit.band("neck"); collar = fit.band("collar")
         self.neck = 0.5 * (neck_band[0] + neck_band[1]); self.neck_top = neck_band[1]
         self.shoulder = collar[0]; self.hem = self.shoulder - 1.6
-        self.body_rings = [(z, [fit.at(v) for v in fit.ring(z)]) for z in fit.heights(("neck", "collar", "upper_chest", "lower_chest"))]
+        self.body_rings = [(z, fit.section(z)[1]) for z in fit.heights(("neck", "collar", "upper_chest", "lower_chest"))]
         arm = np.array([v for q in fit._polys if q["piece"] == "arm_L" and not q["hidden"] for v in q["pts"]])
         self.shoulder_w = float(arm[arm[:, 2] > arm[:, 2].max() - 1.5][:, 0].max() - CX) if len(arm) else 6.0
 
