@@ -335,22 +335,27 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 	var xs := PackedFloat64Array()
 	for k in ring:
 		xs.append(fit.bare(k)[0] - cx)
-	if n != 8 or absf(xs[0]) > 1e-6 or absf(xs[4]) > 1e-6 or _argmax(xs) != 2 or _argmin(xs) != 6:
-		return [null, ["%s: the waist is not the ring of eight points this expects" % name]]
+	if n % 2 != 0 or n < 8 or absf(xs[0]) > 1e-6 or absf(xs[n / 2]) > 1e-6 or _argmax(xs) != 2 or _argmin(xs) != n - 2:
+		return [null, ["%s: the waist is not a ring this expects (the front center first, the sides third from it)" % name]]
+	# front, round by the figure's left, to the back and on; round the back, one point each side or more (NOTES 4zzv)
 	const F := 0
 	const AL := 1
 	const SL := 2
-	const BL := 3
-	const R := 4
-	const BR := 5
-	const SR := 6
-	const AR := 7
+	var R := n / 2
+	var SR := n - 2
+	var AR := n - 1
+	var BL: Array = range(SL + 1, R)
+	var BR: Array = range(R + 1, SR)
 	var w: Array = []
 	var sh: Array = []
 	for k in ring:
 		w.append(fit.at(k))
 		sh.append(fit.shares(k))
 	var d := outward(w)
+	# the sides, the widest points: straight out (from their neighbors they lean toward the nearer one, and a side
+	# column leaning forward lets a knee through; NOTES 4zzv)
+	d[SL] = Vec64.v(1.0, 0.0, 0.0)
+	d[SR] = Vec64.v(-1.0, 0.0, 0.0)
 	var hem_z: float = fit.band(String(SKIRT_LENGTH.get(_text(p["length"]), "knee")))[0]
 	# flare: the hem is that much wider than the hips, all round, widening evenly below them
 	var flare := atan2(float(clampi(_whole(p["flare"], 1), 0, 3)), z_hip - hem_z)
@@ -371,7 +376,7 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 		if z_hip < z and z < z_top - 1e-6:
 			levels.append(z)
 
-	# Where each of the eight columns hangs at the hem: the width the slant runs across, and what an opening is
+	# Where each of the ring's columns hangs at the hem: the width the slant runs across, and what an opening is
 	# measured along.
 	var base: Array = []
 	for k in n:
@@ -444,7 +449,11 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 
 	var half := 0.5
 	var back_two := func() -> Array:
-		return [add.call(SL, BL, half), add.call(BL), add.call(R), add.call(BR), add.call(BR, SR, half)]
+		var made: Array = [add.call(SL, BL[0], half)]
+		for k in BL + [R] + BR:
+			made.append(add.call(k))
+		made.append(add.call(BR[-1], SR, half))
+		return made
 	var sheets: Array = []
 	if opening == "none":
 		if four:
@@ -457,8 +466,10 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 			sheets = [[front_cols, false], [back_two.call(), false]]
 	elif opening == "wrap":
 		if four:
-			var run: Array = [add.call(near.call(SL)), add.call(near.call(BL)), add.call(R), add.call(near.call(BR)),
-				add.call(near.call(SR)), add.call(near.call(AR)), add.call(F)]
+			var run: Array = []                            # side, round the back, to the front
+			for k in range(SL, n):
+				run.append(add.call(near.call(k)))
+			run.append(add.call(F))
 			run.append_array(open_front.call(2, 2, 0.0))
 			sheets = [[run, false]]
 		else:
@@ -470,8 +481,10 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 			return add.call(F, -1, 0.0, {"hem": hem_at.call(s * OPEN_AT_HEM), "spread": [z_hip, OPEN_AT_HEM],
 				"side": Vec64.v(s, 0.0, 0.0)})
 		if four:
-			var run: Array = [flap.call(1.0), add.call(AL), add.call(SL), add.call(BL), add.call(R), add.call(BR),
-				add.call(SR), add.call(AR), flap.call(-1.0)]
+			var run: Array = [flap.call(1.0)]
+			for k in range(AL, n):
+				run.append(add.call(k))
+			run.append(flap.call(-1.0))
 			sheets = [[run, false]]
 		else:
 			var one: Array = [flap.call(1.0), add.call(AL), add.call(AL, SL, half)]
@@ -496,15 +509,17 @@ static func cape(fit: Fit, params: Dictionary, colors: Dictionary, name: String)
 	var xs := PackedFloat64Array()
 	for k in ring:
 		xs.append(fit.bare(k)[0] - cx)
-	if ring.size() != 8 or _argmax(xs) != 2 or _argmin(xs) != 6:
-		return [null, ["%s: the shoulder line is not the ring of eight points this expects" % name]]
+	var n := ring.size()
+	if n % 2 != 0 or n < 8 or _argmax(xs) != 2 or _argmin(xs) != n - 2:
+		return [null, ["%s: the shoulder line is not a ring this expects (the front center first, the sides third from it)" % name]]
 	var tops: Array = []
 	var sh: Array = []
-	for i in [2, 3, 4, 5, 6]:                              # shoulder, round the back, shoulder
+	for i in range(2, n - 1):                              # shoulder, round the back, shoulder
 		tops.append(fit.at(ring[i]))
 		sh.append(fit.shares(ring[i]))
 	var extra: float = CAPE_WIDTH.get(_text(p["width"]), 0.0)
-	for pair in [[0, 1], [4, 3]]:                          # narrower or wider than the shoulders, by a unit
+	var last := tops.size() - 1
+	for pair in [[0, 1], [last, last - 1]]:                # narrower or wider than the shoulders, by a unit
 		var e: int = pair[0]
 		var inner: int = pair[1]
 		var s := signf(tops[e][0] - cx)

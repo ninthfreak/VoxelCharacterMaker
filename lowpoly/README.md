@@ -67,7 +67,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Area | State |
 |---|---|
 | Clay bodies (the smooth forms the bodies are cut from) | feminine average (approved), masculine average (first pass, "decent"); slim, heavy and short of each sex, made from the averages: a first pass for the owner to judge (`renders/bodies_builds_clay.png`) |
-| Bodies cut on the clothing regions | all eight: slim, average, heavy and short, each sex (`renders/bodies_builds.png`). 448 polygons (874 triangles) each without a head, and the same corners and polygons on all eight: each is the feminine average with its corners moved |
+| Bodies cut on the clothing regions | all eight: slim, average, heavy and short, each sex (`renders/bodies_builds.png`). 492 polygons (962 triangles) each without a head, and the same corners and polygons on all eight: each is the feminine average with its corners moved |
 | Region map on the bodies (32 a side, the same bands as the voxel bodies) | done, checked. At the voxel bodies' heights on every body but the short ones, which have the same bands lower |
 | Joints: one bending skin over the same 11 parts, and the ankle (13 parts) | done: every corner's shares and every pivot are in the body files; posed in Python. The feet turn at the ankle (owner, 2026-12): docs/NOTES.md 4zzq |
 | Ordinary garments from the wardrobe file (regions, roles, bulk, mirror, layering) | built in Python, on all eight bodies; they bend with the body |
@@ -109,7 +109,12 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
    corner to back center) is cut out of the grid of rings and filled with two rings round its own tip, then
    triangles to the tip. The rings lie on the clay, placed outward from a point 2.4 behind the tip. A patch's
    polygons are all turned alike, so the clay's answer to which way is out is taken from most of them, not from each
-   alone. Each polygon of a patch is in the region of the grid cell it replaces on the patch's edge, so the
+   alone. A four-sided polygon of a patch is drawn as two triangles from its first corner, so it starts where the cut
+   between them stays closer to the clay (the other cut can run half a unit into it, a crease), the same cut on every
+   body: the one whose worst, on any of the eight, is the smaller (`turned_patch_polygons`). Round the torso the
+   columns are at 20, 90, 120 and 160 degrees from the front center; the two on the back (one, at 155, until 2026-12)
+   meet the seat's patch at the leg opening in short, even polygons, not a sliver (`docs/NOTES.md` 4zzv). Each
+   polygon of a patch is in the region of the grid cell it replaces on the patch's edge, so the
    upper/lower chest edge runs in to the tip (below). The masculine bodies have the same patches (every body has the
    same polygons): on him they are the chest muscles and the seat. The body file marks them (`patch`); a ring height
    crossed by a patch has no corner there, so the straps and the hood follow the chest by cutting it level
@@ -288,7 +293,9 @@ Three ways, by what the clothing is:
   from its top over whatever of the figure sticks out under it, then straight down, leaning out by the garment's
   flare: that fits a skirt to the hips. Each column has five rows of points between its top and its trim line, on
   its bends; a four-sided piece of cloth between two columns that is not flat is split into two triangles along the
-  diagonal that folds outward, as cloth over a body does.
+  diagonal that folds outward, as cloth over a body does. A skirt hangs a column from every corner of the waist
+  ring (ten), a cape from every corner of the shoulder line from side to side round the back (seven); a skirt's
+  columns face out from the body, the two at the sides, its widest points, straight out sideways.
   In a pose it **follows bones** (owner's choice, 2026-11): each point follows what its column's top follows and,
   further down, cloth bones turned by the legs (`pose.py`): a skirt's front follows the thigh furthest forward, its
   back the thigh furthest back, its sides their own thigh, each with a second bone at the knee that follows the shin
@@ -379,11 +386,12 @@ All of these are the owner's to settle. Recommendations are recommendations.
    moves" above). Still open under the same heading: hard pieces fixed to one part so that they never bend (which
    could be what the "hard" edge style comes to mean), and sleeves at the shoulder. Surveyed, with options for both
    (`docs/NOTES.md` 4zzr): the hinge joints hold; the shoulder is the weak joint, bare or dressed.
-2. **Polygon budget.** A body is 448 polygons (874 triangles) with an edge on every region boundary, and a head 114:
-   562 for the figure, 538 of them drawn (the rest are ends hidden inside a neighboring piece). The dome patches added
+2. **Polygon budget.** A body is 492 polygons (962 triangles) with an edge on every region boundary, and a head 114:
+   606 for the figure, 578 of them drawn (the rest are ends hidden inside a neighboring piece). The dome patches added
    104 to every body (2026-12; it was 344, 710 triangles; the owner accepted about a quarter more for rounder busts and
-   seats). Dressed in a starter outfit a figure draws 578 to 726 polygons (1120 to 1416 triangles; it was 474 to 622):
-   a skirt adds about 56, a cape 28, a pair of straps about 36, and every band that is lifted off the body adds a ring
+   seats), and a second column on the back 44 more (2026-12, for the seat; `docs/NOTES.md` 4zzv). Dressed in a
+   starter outfit a figure draws 622 to 786 polygons (1204 to 1532 triangles; it was 474 to 622 before both):
+   a skirt adds about 70, a cape 42, a pair of straps about 36, and every band that is lifted off the body adds a ring
    of hem polygons. A pair of eyes with brows adds
    10 to 70 (most of them slivers: of the white round the iris, of the iris round the pupil, and of the lash line
    round the top of the eye; 52 to 172 triangles, about a tenth of the figure; the pupil added up to 20 polygons), a mouth 2 to 6. Facial hair adds up to about 22 polygons (66

@@ -34,7 +34,7 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
 - **Round forms are cut round their own tips** (owner, 2026-12: the bodies looked built "by layers like on a 3d
   printer"; of three ways shown, "Option 2 does seem to do the job"). Each breast and each buttock cheek is a dome
   patch: cut out of the level rings and filled with rings round its tip. Every body has them, so the masculine chest
-  muscles and seat do too. 448 polygons a body, from 344 (`lowpoly/README.md`, "How a body is made").
+  muscles and seat do too. 492 polygons a body, from 344 (`lowpoly/README.md`, "How a body is made").
 - **The other builds work off the average** (owner): they must be compatible enough with the average body that
   every clothing rule still works. Slim, heavy and short of each sex are made from the average clays and cut the same
   way, so all eight bodies have the same corners and polygons, regions and joints: each is the average body with its

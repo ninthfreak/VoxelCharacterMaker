@@ -67,7 +67,7 @@ static func _layout(t: TestReport, library: LowpolyLibrary) -> void:
 	var visible := 0
 	for p in first.polygons:
 		visible += 0 if bool(p["hidden"]) else 1
-	t.check_equal(visible, 424, "a body draws 424 polygons (104 of them in the dome patches); the rest are ends hidden inside a neighboring piece")
+	t.check_equal(visible, 464, "a body draws 464 polygons (144 of them in the dome patches); the rest are ends hidden inside a neighboring piece")
 
 
 static func _heads_on_necks(t: TestReport, library: LowpolyLibrary) -> void:

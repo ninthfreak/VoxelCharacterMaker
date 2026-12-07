@@ -3366,6 +3366,45 @@ drawn facing in, a dark sliver on the heavy at 40%. A patch's polygons are all b
 what most of them answer (`body.build`). The patches have no folds at any level shown (the one fold left in every
 body, at the crotch's center line, was there before).
 
+## 4zzv. The seat where it meets the leg opening (owner, 2026-12: "The facet I've painted in red, and how it merges to the one below it, is a problem on both models"; "Fix #3 is fine, as long as you're still following the added dome philosophy rather than the layer-by-layer one")
+
+**What was wrong.** At the outer side of the seat, where its patch meets the leg opening, one patch polygon drew as a
+long sliver folded against the thigh below it. Two causes:
+- **The cut.** A four-sided polygon is drawn as two triangles from its first corner, and a patch's polygons took
+  whichever of their two cuts the corner order gave. There the cut ran 0.5 inside the clay, so the polygon folded in
+  on itself: its two halves bent 46 to 84 degrees, with a smallest angle of 10 to 17 (all eight bodies).
+- **One column on the back.** The torso had one column between the side and the back center, at 155 degrees, so the
+  seat's patch met the leg opening in long polygons.
+
+The column was the first read and the fix offered (fix #3); the cut turned out to be the bigger cause. A column alone
+(tried at 140 and 165) shortened the sliver only from 3.6 to 3.1.
+
+**Built.** Both, and the patches are still dome patches (rings round their tips); only the grid round them gained a
+column.
+- **Two columns on the back**, at 120 and 160 degrees (`TORSO_COLS`, `LEG_COLS`, `HOLE`), so the seat's patch is cut
+  from four columns, not three. The leg opening is 9.95 high at 120 and 9.75 at 160, on the same curve as before (11
+  at the side, 9.7 at 155, the crotch). 44 polygons more a body: 492 (962 triangles), 464 drawn.
+- **The cut that stays closer to the clay.** A patch's four-sided polygon starts at the corner whose cut runs closer
+  to the clay at its middle (`body.turned_patch_polygons`). Every body takes the same cuts, so each is still the
+  feminine average with its corners moved: the cut whose worst, on any of the eight, is the smaller. About half the
+  patch polygons turn; no polygons are added.
+- **Measured**, the outer, lowest polygon of the seat's patch on each body: smallest angle 10 to 17 degrees before,
+  24 to 42 after; its halves bent 46 to 84 before, 18 to 34 after. The worst bend of any patch polygon: 54 to 84
+  before, 27 to 41 after. One fold of 95 degrees is left on the feminine average, on the center line of the cleavage:
+  the clay itself turns 96 to 98 degrees there.
+
+**What it carried with it.**
+- Every torso ring now has ten corners, not eight. The skirt and the cape were built for a ring of exactly eight and
+  refused the new one; they now take a ring of any even number of corners (the front center first, the sides third
+  from it), with a column at each corner: a skirt's hanging cloth went from 56 polygons to 70, a cape's from 28 to
+  42. Dressed in a starter outfit a figure draws 622 to 786 polygons (1204 to 1532 triangles), from 578 to 726.
+- With the new corner beside it, a skirt's column at the side leaned forward: its direction came from its two
+  neighbors, no longer evenly spaced. The knee came through the robe twice as far as before, sitting and in the run
+  and landing (3.16 at most against 1.55; three bodies failed the check). The side corner is the ring's widest
+  point, so a skirt's side columns now face straight out sideways. The robe is then better than before on every
+  body, in every pose: sitting 0.96 to 1.47 through (from 1.00 to 1.66), running and landing 0 to 0.27 (from 0.16 to
+  0.37), standing and walking 0.02 at most (from 0.14).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

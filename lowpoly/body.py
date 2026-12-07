@@ -47,8 +47,8 @@ PARENT = {"pelvis": None, "chest": "pelvis", "head": "chest", "upper_arm_L": "ch
 # part of its own (owner, 2026-12: "Add the ankle joint"), so that a foot can stay level while its shin leans.
 FOLLOWS = {"foot": "foot"}
 
-TORSO_COLS = [20, 90, 155]
-LEG_COLS = [315, 20, 90, 160, 225, 270]
+TORSO_COLS = [20, 90, 120, 160]           # two columns on the back (until 2026-12 one, at 155: the seat's lower edge had three
+LEG_COLS = [315, 20, 90, 120, 180, 225, 270]  # points, and its outer polygon was bent into a long sliver; NOTES 4zzv)
 ARM_COLS = [30, 90, 150, 210, 270, 330]
 FOOT_COLS = [325, 35, 90, 135, 225, 270]
 FOOT_Y = [-4.2, -2.8, -0.9, 1.0, 2.05]
@@ -64,8 +64,9 @@ BUILDS = ("average", "slim", "heavy", "short")
 BODIES = {(sex, b): dict(model=clay.BODIES[(sex, b)], torso=TORSO[sex], heights=clay.Heights(clay.HEIGHTS.get((sex, b))))
           for sex in ("female", "male") for b in BUILDS}
 HIP_RINGS = [11.6]                      # rings between the hip ring and the leg opening: one through the fullest part of the seat
-HOLE = dict(side=11.0, oblique=10.6, lift=0.7, cols={155: 9.7})   # the leg opening: its height at the side, at the
-                                        # front/back obliques (a column of its own: under the seat), above the crotch
+HOLE = dict(side=11.0, oblique=10.6, lift=0.7, cols={120: 9.95, 160: 9.75})  # the leg opening: its height at the side, at
+                                        # the front oblique, under the seat (a curve through 11 at the side, 9.7 at 155 and
+                                        # the crotch), above the crotch
 LEG_Z = [9, 7, 6, 3, 2, 1.2]            # band boundaries down the leg; the last ring is hidden inside the foot
 ARM_Z = [21, 18, 17, 15, 13, 12]        # band boundaries down the arm, between the shoulder's rings and the hand's
 FLAT = 1e-6                             # where the shoulder is cut off flat, a ring's side corner is the middle of the flat
@@ -209,7 +210,7 @@ def hip_ring(zs, at, c_point=None, snap=(True, True)):
 # the same patches, so the masculine chest muscle has one too.
 PATCHES = {
     "bust": dict(rows=(4, 8), cols=(0, 2), dome="breast", axis=(15.0, -0.1), loops=(0.4, 0.75), face="F"),
-    "seat": dict(rows=(10, 13), cols=(2, 4), dome="glute", axis=(165.0, -0.15), loops=(0.4, 0.75), face="B"),
+    "seat": dict(rows=(10, 13), cols=(2, 5), dome="glute", axis=(165.0, -0.15), loops=(0.4, 0.75), face="B"),
 }
 PATCH_RELAX = 12            # rounds of evening out the rings inside a patch
 PATCH_DEPTH = 2.4           # the rings are placed outward from this far behind the tip (the masculine chest muscle's own
@@ -445,11 +446,38 @@ SDF = dict(skin=lambda p: ring_tools.sdf_skin(p), arm_L=lambda p: ring_tools.sdf
            foot_L=lambda p: ring_tools.sdf_foot(p), foot_R=lambda p: ring_tools.sdf_foot(p))
 
 
-def build(sex, build="average", head="round"):
-    """The body with one of the heads on it (heads.py). The body's own file leaves the head out.
-    bands: the band table at this body's heights. info: the crotch; the head's name; head_dz, how far the head is
-    moved from the head library's heights to sit on this body's neck (0 but on a short body)."""
-    import heads as head_library
+def _cuts(P, piece):
+    """How far each of a four-cornered polygon's two diagonals strays from the clay, at its middle: (the cut from
+    its first corner, the other)."""
+    d = SDF[piece](np.array([0.5 * (P[0] + P[2]), 0.5 * (P[1] + P[3])]))
+    return abs(float(d[0])), abs(float(d[1]))
+
+
+_TURNED = None
+
+
+def turned_patch_polygons():
+    """The four-cornered polygons of the dome patches (by their place in the list) that start at their second
+    corner. A polygon is drawn as two triangles from its first corner, and of its two cuts the one that stays
+    closer to the clay is taken (the other can run half a unit into it, a crease; NOTES 4zzv). Every body takes the
+    same cuts, so each stays the feminine average with its corners moved: the cut whose worst, on any body, is the
+    smaller."""
+    global _TURNED
+    if _TURNED is None:
+        worst = {}
+        for sex, build_name in BODIES:
+            _, _, polys, _ = _unturned(sex, build_name)
+            for i, r in enumerate(polys):
+                if r.get("patch") and len(r["pts"]) == 4:
+                    w = worst.setdefault(i, [0.0, 0.0])
+                    a, b = _cuts(r["pts"], r["piece"])
+                    w[0] = max(w[0], a); w[1] = max(w[1], b)
+        _TURNED = frozenset(i for i, (a, b) in worst.items() if b < a)
+    return _TURNED
+
+
+def _unturned(sex, build):
+    """The body's polygons, wound outward, before turned_patch_polygons(). Sets ring_tools up for this body."""
     spec = BODIES[(sex, build)]
     bands = bands_of(spec["heights"])
     ring_tools.use(spec["model"], spec["heights"])
@@ -467,6 +495,18 @@ def build(sex, build="average", head="round"):
         v = votes.get((r.get("patch"), r["side"]))                   # turned alike, so they go by most of theirs: a big flat one
         if not (2 * sum(v) >= len(v) if v else outward(r)):          # can have its middle so far inside the clay that the clay's
             r["pts"] = r["pts"][::-1].copy()                         # answer is wrong (a flatter chest, 4zzu)
+    return spec, bands, polys, info
+
+
+def build(sex, build="average", head="round"):
+    """The body with one of the heads on it (heads.py). The body's own file leaves the head out.
+    bands: the band table at this body's heights. info: the crotch; the head's name; head_dz, how far the head is
+    moved from the head library's heights to sit on this body's neck (0 but on a short body)."""
+    import heads as head_library
+    turned = turned_patch_polygons()                                 # (builds every body, so before this one is set up)
+    spec, bands, polys, info = _unturned(sex, build)
+    for i in turned:
+        polys[i]["pts"] = np.roll(polys[i]["pts"], -1, axis=0)
     mirror_cuts(polys)
     dz = float(bands["neck"][1] - BANDS["neck"][1])
     for r in head_library.build(head):
