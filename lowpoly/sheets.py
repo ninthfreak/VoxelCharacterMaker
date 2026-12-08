@@ -9,6 +9,7 @@
   python3 lowpoly/sheets.py joints    the comparison behind the joints decision: rigid pieces, or one bending skin
   python3 lowpoly/sheets.py heads     the five heads as rounded forms, with the face treated two ways
   python3 lowpoly/sheets.py faces     the face: eyes with lashes and lids, eyebrows, the mouth, skin tones, colors
+  python3 lowpoly/sheets.py eye_sizes a character's eye size: smaller, usual, larger; with glasses, a mask, a beard
   python3 lowpoly/sheets.py beards    facial hair: four areas of the face, a length for each
   python3 lowpoly/sheets.py hair      hair: the cut, the front, the back, on top; the stock styles; with what is worn
   python3 lowpoly/sheets.py shapes    the special shapes built so far (skirt, cape, straps), standing, with their settings
@@ -637,6 +638,63 @@ def sheet_faces():
     save_sheet(rows, "faces.png")
 
 
+def sheet_eye_sizes():
+    """A character's eye size (owner, 2026-12): a step smaller or larger than the usual, about each eye's own middle.
+    Glasses and masks stay as they are."""
+    import glasses as gl, mask as mk
+    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    steps = list(range(fc.EYE_STEPS[0], fc.EYE_STEPS[1] + 1))
+    names = {-1: "smaller (90%)", 0: "usual", 1: "larger (110%)"}
+    bodies = {}; heads = {}; notes = set()
+
+    def tile(step, yaw, pitch, frame, head="round", sex="female", build="average", worn=(), extra=None, eyes=None, cut=SHORT, **who):
+        if (sex, build, head) not in bodies: bodies[(sex, build, head)] = lb.build(sex, build, head=head)
+        b = bodies[(sex, build, head)]
+        who.setdefault("skin", "tan"); who.setdefault("hair", "black"); who.setdefault("mouth", "neutral")
+        if cut is not None:
+            chosen = next(st["chosen"] for st in tables["hair_parts"]["styles"] if st["name"] == cut)
+            who["features"] = w.hair(chosen) + list(who.get("features", ()))
+        look = ld.dress(b, w, list(worn), eyes=dict(eyes or {}, size=fc.size_of(step)), **who)
+        notes.update(look.notes)
+        groups = look.groups(None)
+        if extra:
+            if head not in heads:
+                with open(hd.head_path(head)) as f: heads[head] = json.load(f)
+            kind, settings = extra
+            made = (gl if kind == "glasses" else mk).pieces(heads[head], tables["eyes"]["box"], fc.EYE_SIZE, settings, b["info"]["head_dz"])
+            shade = {"frame": (40, 44, 58), "mask": (226, 224, 216), "dot": (30, 30, 34)}
+            groups[kind] = [(np.asarray(p), shade[role]) for p, role in made if role in shade]
+        return mr.render(mr.prepare_colored(groups), yaw, pitch, **frame)
+
+    close = dict(scale=26.0, width=20.0, z_range=(25.5, 44.0)); mid = dict(scale=18.0, width=22.0, z_range=(24.5, 44.0))
+    full = dict(scale=11.0, width=19.0, z_range=(-0.5, 44.0))
+    sized = [names[s] for s in steps]
+    rows = [("1. The three sizes", "each eye grows or shrinks about its own middle, which stays where it is, as do the mouth and the brows' "
+             "place over the eye. 10% a step; the usual is the size every character had before.",
+             band([tile(s, 0, 6, close) for s in steps] + [tile(s, 35, 12, mid) for s in steps], sized + [n + ", turned" for n in sized], gap_after=(2,)))]
+    rows.append(("2. Wide open", "the brow rises for a wide open eye. At the larger size it would reach past the flat part of the face, so it comes down "
+                 "to stay on it, and is then no higher than a neutral brow at that size (the eye still opens wider). At the other two sizes no brow is moved.",
+                 band([tile(s, 0, 6, close, eyes=dict(lids="wide_open")) for s in steps]
+                      + [tile(1, 0, 6, close), tile(1, 70, 4, mid, eyes=dict(lids="wide_open"))],
+                      sized + ["larger, neutral (to compare)", "larger, wide open, from the side"], gap_after=(2,))))
+    some = ["unimpressed", "angry", "sad", "skeptical", "wink", "blink"]
+    for s in (-1, 1):
+        rows.append((f"3. Other lid states, {names[s]}" if s < 0 else "", "", band([tile(s, 0, 6, mid, eyes=dict(lids=st)) for st in some],
+                                                                                    [st.replace("_", " ") for st in some])))
+    thin = ("glasses", dict(style="round", thickness="thin", lenses="none")); mask = ("mask", dict(style="full_face", texture="plain"))
+    rows.append(("4. Glasses and masks stay as they are", "made for the usual eye at every size (owner: \"I'd prefer to not have it\")",
+                 band([tile(s, 0, 6, mid, extra=thin) for s in steps] + [tile(s, 0, 6, mid, extra=mask) for s in steps], sized + sized, gap_after=(2,))))
+    beard = [(w.facial_hair(fh.PARTS, "medium"), "default")]
+    man = dict(head="strong", sex="male", features=beard, skin="light", hair="brown")
+    rows.append(("5. With a full beard", "the mustache stays clear of the eyes at every size. At the larger size the top edge of the cheeks "
+                 "touches the bottom of the eye (0.016 deep, under a millimeter life size)",
+                 band([tile(s, 0, 6, mid, **man) for s in steps] + [tile(s, 35, 12, mid, **man) for s in steps], sized + sized, gap_after=(2,))))
+    rows.append(("6. At about game size", "", band([tile(s, 20, 12, full, worn=w.outfit("everyday")) for s in steps]
+                                                  + [tile(s, 20, 12, full, worn=w.outfit("overalls"), **man) for s in steps], sized + sized, gap_after=(2,))))
+    for n in sorted(notes): print("  note:", n)
+    save_sheet(rows, "eye_sizes.png")
+
+
 def sheet_beards():
     """Facial hair on the low-poly heads: four areas of the face, each with a length of its own, or none."""
     w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
@@ -1101,7 +1159,7 @@ def sheet_colors():
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, between=sheet_between, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads,
-                faces=sheet_faces, beards=sheet_beards, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
+                faces=sheet_faces, eye_sizes=sheet_eye_sizes, beards=sheet_beards, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
                 colors=sheet_colors)
     if which != "all" and which not in jobs:
         sys.exit(__doc__)

@@ -85,6 +85,32 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     not already. It is not a rule of the figure, so it has no Python twin.
   - The file keeps the step, not the size: a change to the step size changes every character.
   - Not separate for the head and the body, and not wider or taller only: that was looked at and left (`docs/NOTES.md` 4zzzd).
+- **A character also has an eye size** (owner, 2026-12: "An eye scale setting. Probably just one step up and one step
+  down. Center of eyes will need to stay the same to be compatible for facial accessories"; then, from mock-ups,
+  "Implement the eyes"). A step from -1 to 1, **10% a step**: the eye box at 0.81, 0.9 or 0.99 of its voxel size
+  (`LowpolyFace.EYE_STEP`, `size_of`; in the editor "Smaller (90%)", "Usual (100%)", "Larger (110%)"). It is the
+  person's, like the eye color: chosen on the Character tab, not tried on the stand.
+  - **Each eye grows or shrinks about its own middle, which does not move**: the middle of its box across the face,
+    and height 33, half way up the flat part of the face. The lids, lash line and brow grow with it. +10% is as
+    large as it can go: the larger eye reaches 5.98 from the center line, and the flat of the face ends at 6.0.
+  - **A brow that would reach past the flat part of the face comes down** to stay 0.03 under its top (37), straight
+    down and no further (`BROW_ROOM`); left where it was, it would stand up to 0.3 units off the forehead (about
+    1 cm life size), seen from the side. At the usual size and the smaller one no brow reaches it, so those faces
+    are as they were. At the larger size the brows of neutral and wink come down 0.01 and wide open's 0.31: **a
+    wide open brow is then no higher than a neutral one** (the eye itself still opens wider). Chosen by the owner
+    from mock-ups over two others: moving every brow closer to its eye at every size (it changes today's faces),
+    and letting it stand off.
+  - **Glasses and masks stay as they are** at every eye size (owner: "I'm NOT concerned with any variety in
+    eyeglasses/masks/etc to match the different eye sizes, in fact I'd prefer to not have it"). At the larger size
+    the eye fills most of a round lens, and the full-face mask's eye holes show the eye's white to their edges
+    (`lowpoly/renders/eye_sizes.png`, row 4).
+  - The mouth and the mustache stay clear of the eyes at every size. Between a straight mouth and the bottoms of the
+    eyes there is 0.75 at the usual size and 0.48 at the larger, for a mustache (`lowpoly/check.py`).
+  - **At the larger size the top edge of a beard's cheeks touches the bottom of the eye**, 0.016 deep (0.7 mm life
+    size), on every head: the eye is drawn over stubble and a short beard, which lie flush, and its lowest point is
+    just behind the top edge of a medium or long one. Left so rather than lower the cheeks of every beard; the check
+    holds it under 0.02.
+  - The file keeps the step (version 17, `eye_size`); an older character's eyes are the usual size.
 - **Joints: the body is one skin that bends.** Each corner follows one part, or several in a fixed share (blended
   skinning). Rigid pieces with rounded ends were built and compared, and rejected for the body
   (`lowpoly/renders/joints_rigid_or_bend.png`). **Clothing may need to be different** from the body at the joints;
@@ -459,7 +485,8 @@ the lids drive; see below.) *The low-poly face (section 0) keeps the eye sets, t
 colors and skin tones, draws the eye as an oval with a lash line and a brow of its own, and adds a mouth.*
 
 - A face is a **skin-tight overlay** (bulk 0) on the face plane **y = 5**: it recolors head voxels, never adds volume.
-- **The eyes are the same size on every head, always** (owner). Every head must give both eye boxes *and the brow
+- **The eyes are the same size on every head, always** (owner). (Since 2026-12 a character can have eyes a step
+  smaller or larger, section 0; that is the person's, on any head.) Every head must give both eye boxes *and the brow
   row above them* a flat face with nothing in front; a test fails any head that cannot. (The oval's corner rounding
   was eased one step for this.)
 - **Eye box:** 5 wide × 6 tall, all four corners rounded. Screen-left eye x6–10, screen-right eye x13–17, rows
@@ -606,7 +633,8 @@ has a stock style in its place (Ponytail or Bun if the item had that shape, othe
 character's body is three values (version 15: `body_type`, `body_build`, `body_short`; section 0); an older file
 names one of the twelve bodies (`body_id`), and opens as that body. A saved character has a scale (version 16:
 `scale`, a step from -2 to 2; section 0); in an older file every character is at 0, and a value past the ends is
-read as the end.
+read as the end. A saved character has an eye size (version 17: `eye_size`, a step from -1 to 1; section 0), the
+same way.
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
@@ -916,6 +944,9 @@ Features (roughly in priority order):
   natural colors, each a square beside its name, and then "Another color...", which opens the same chart; a color
   chosen there is then an entry of the menu. The Brows menu has "follow the hair color", the natural hair colors,
   and "Another color...".
+- **Eye size** is a menu just under Eye color: Smaller (90%), Usual (100%), Larger (110%). A choice is one undo
+  step ("Set eye size of Farmer"), and the Who page gives it ("Eye size: Larger (110%)"). A menu, as every other
+  choice on that page is; three places do not need a slider.
 - **Wardrobe panel:** items list (category, **layer**). The Clothes tab's
   list and the Character tab's both put clothes under a heading for each layer, the outermost at the top, so the
   order read down the list is the order seen on the figure.
@@ -1069,4 +1100,7 @@ The two that still apply as written: the coordinate test from §2, and the wardr
   open jacket or a V-neck cannot show the layer underneath down the middle; and slots (at most one item per layer
   and body part), which the editor does not enforce.
 - Exact animation set and how faces change during animation (blink timing, talking).
+- **The ears** (owner, 2026-12: "The ear work has made me realize how much I dislike the original ears, we'll need
+  to come back to this"). Today's ear stays until then; variety (larger, smaller, pointed) is part of it.
+  `docs/NOTES.md` 4zzzf has what the mock-ups found.
 - Authoring canvas size (32 recommended) and whether the 24-wide reference box matters for gameplay.

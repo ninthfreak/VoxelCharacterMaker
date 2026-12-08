@@ -58,6 +58,8 @@ var hair_color: String = GameColors.DEFAULT_HAIR
 ## The character's eye color: one of the natural eye colors (GameColors.EYE_COLOR_NAMES), or the name of any of the
 ## game's colors. The iris of an eye set takes it.
 var eye_color: String = GameColors.DEFAULT_EYE
+## The character's eye size: a step from -1 to 1, 0 the usual (LowpolyFace.size_of). Glasses and masks keep theirs.
+var eye_size: int = 0
 ## Only this item of the clothes is worn, for the editor's "solo an item"; hair and facial hair stay. "" = all.
 var solo_item: String = ""
 

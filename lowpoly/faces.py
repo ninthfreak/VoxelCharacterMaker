@@ -38,6 +38,10 @@ EYES = ("left", "right")         # SCREEN left and right, as the game names them
 
 EYE_SIZE = 0.9                   # the eye box on the head, against the game's (5 wide, 6 tall): slightly smaller (owner)
 EYE_MIDDLE = 0.5 * (hd.BELT[0] + hd.BELT[1])     # the height of the eye's middle: half way up the flat part of the face (owner)
+EYE_STEP = 0.1                   # a character's eye size: a step down or up from EYE_SIZE, this much of it a step, about the
+EYE_STEPS = (-1, 1)              # eye's own middle (owner, 2026-12: "one step up and one step down"). Glasses and masks keep EYE_SIZE
+BROW_ROOM = 0.03                 # a brow's top stays this far under the top of the flat part of the face: a larger eye's brow
+                                 # comes down to it, where it would stand off the forehead above (at the usual size none does)
 ROUND = 2.0                      # the eye's outline: 2 is an ellipse, more is fuller toward the corners of its box
 SIDES = 20                       # corners of the eye's outline
 IRIS_GROW = (1.3, 1.15)          # the iris's oval against the box of the drawing's iris cells: wider, taller
@@ -271,9 +275,15 @@ def _on_face(polys, bend, lift):
     return out
 
 
+def size_of(step=0):
+    """The eye box's size on the head, against the game's, for a character's eye size step (-1, 0 or 1)."""
+    return EYE_SIZE * (1.0 + EYE_STEP * max(EYE_STEPS[0], min(EYE_STEPS[1], int(step))))
+
+
 def place(pieces, eye, box, bend=None, lift=LIFT, size=None):
     """Flat pieces of one eye onto its patch of the head: [(polygon in 3D, role)]. The eye box keeps the game's
-    place across the face; its middle is at EYE_MIDDLE; size is how big it is against the game's box."""
+    place across the face; its middle is at EYE_MIDDLE; size is how big it is against the game's box. A brow that
+    would reach higher than BROW_ROOM under the top of the flat part of the face comes down to it, the eye unmoved."""
     size = EYE_SIZE if size is None else size
     w, h = float(box["w"]), float(box["h"])
     middle = abs(float(box["x0"]) - CX) - 0.5 * w                   # the middle of the eye, from the face's center line
@@ -282,6 +292,10 @@ def place(pieces, eye, box, bend=None, lift=LIFT, size=None):
     for poly, _ in pieces:
         off = [middle + (0.5 * w - x) * size for x, _ in poly]
         flat.append([(CX - o if eye == "left" else CX + o, top - (h - r) * size) for o, (_, r) in zip(off, poly)])
+    brow = [i for i, (_, role) in enumerate(pieces) if role == "brow"]
+    over = max((z for i in brow for _, z in flat[i]), default=0.0) - (hd.BELT[1] - BROW_ROOM)
+    if over > 0:
+        for i in brow: flat[i] = [(x, z - over) for x, z in flat[i]]
     return [(pts, role) for pts, (_, role) in zip(_on_face(flat, bend, lift), pieces)]
 
 

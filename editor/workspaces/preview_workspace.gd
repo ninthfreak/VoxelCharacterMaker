@@ -124,6 +124,7 @@ var _skin_pick: OptionButton = null
 var _brow_pick: OptionButton = null
 var _hair_color_pick: OptionButton = null
 var _eye_color_pick: OptionButton = null
+var _eye_size_pick: OptionButton = null
 var _eye_pick: OptionButton = null
 var _eye_palette_pick: OptionButton = null
 var _hair_style_pick: OptionButton = null ## a stock style: every hair value at once
@@ -157,7 +158,7 @@ var _body_before: Array = []        ## the character's body when a body slider w
 
 ## What a choice is called in the Edit menu ("Set hair of Farmer").
 const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone", "hair_color": "hair color",
-	"eye_color": "eye color", "eye_set_id": "eyes",
+	"eye_color": "eye color", "eye_size": "eye size", "eye_set_id": "eyes",
 	"eye_palette": "eye colors", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "cut_top": "hair length on top",
 	"cut_sides": "hair length on the sides", "cut_back": "hair length at the back", "cut_nape": "hair length at the nape",
 	"hair_front": "bangs", "hair_back": "hair behind", "hair_on_top": "spikes or crest", "hair_tie": "hair tie color",
@@ -230,6 +231,12 @@ func _build() -> void:
 	_eye_color_pick = picker(face, "Eye color", [], [],
 		func(value: String) -> void: _choose_color("eye_color", _eye_color_pick, value, "Eye color"))
 	_eye_color_pick.tooltip_text = "One of the natural eye colors, or (Another color...) any of the game's colors."
+	var sizes: Array = []
+	for step in range(LowpolyFace.EYE_STEPS[0], LowpolyFace.EYE_STEPS[1] + 1):
+		sizes.append(str(step))
+	_eye_size_pick = picker(face, "Eye size", sizes, sizes.map(func(v: String) -> String: return LowpolyFace.size_words(int(v))),
+		func(value: String) -> void: _choose_eye_size(int(value)))
+	_eye_size_pick.tooltip_text = "The eyes 10% smaller or larger, each about its own middle. Glasses and masks stay as they are."
 
 	heading(face, "Hair")
 	_hair_color_pick = picker(face, "Hair color", [], [],
@@ -573,6 +580,23 @@ func load_character(c: CharacterDef) -> void:
 		editor.select_character(c.id)
 
 
+## An eye size chosen (a step: -1, 0 or 1): the current character's from now on. One undo step; choosing the size it
+## has already is none.
+func _choose_eye_size(step: int) -> void:
+	if _guard > 0:
+		return
+	var c := who()
+	if c == null:
+		editor.set_status_hint("There is no character yet: press New on the Who page.")
+		return
+	if c.eye_size == step:
+		return
+	c.eye_size = step
+	editor.commit("Set eye size of %s" % c.name, self)
+	_refresh_summary()
+	rebuild()
+
+
 ## Put a saved outfit on the character.
 func wear_outfit(name: String) -> void:
 	var c := who()
@@ -618,6 +642,7 @@ func refresh() -> void:
 		eye_icons.append(EditorPanel.swatch(GameColors.eye_color(name)))
 	_fill_color_menu(_eye_color_pick, GameColors.EYE_COLOR_NAMES, eye_icons,
 		eye_color if GameColors.is_eye(eye_color) else GameColors.DEFAULT_EYE, "%s")
+	select_value(_eye_size_pick, str(c.eye_size if c != null else 0))
 	# brows: the character's own hair color, or another: a natural one, or any of the game's
 	var brow_values: Array = [""]
 	var brow_icons: Array = [null]
@@ -662,7 +687,7 @@ func refresh() -> void:
 		var id_now := String(shown.get(spot[0]))
 		_fill_slot(_spot_picks[spot[0]], GarmentItem.HELD, id_now, "(nothing)")
 		_fill_palettes(_spot_palette_picks[spot[0]], w.item(id_now), String(shown.get(spot[1])))
-	for menu in [_skin_pick, _hair_color_pick, _eye_color_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _accessory_pick,
+	for menu in [_skin_pick, _hair_color_pick, _eye_color_pick, _eye_size_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _accessory_pick,
 			_right_pick, _left_pick, _outfit_pick] + _spot_picks.values():
 		(menu as OptionButton).disabled = c == null      # no character: nothing to choose for
 
@@ -927,6 +952,7 @@ func _refresh_summary() -> void:
 		"follow the hair color" if shown.brow_hair.is_empty() else shown.brow_hair])
 	lines.append("Eyes: %s, %s" % [c.eye_color, _in_palette(eyes.name, eyes.palettes.size(), shown.eye_palette)
 		if eyes != null else "basic"])
+	lines.append("Eye size: %s" % LowpolyFace.size_words(c.eye_size))
 	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))
 	lines.append("Hair: %s, %s" % [c.hair_color, HairSettings.describe(c.hair_chosen())])
 	lines.append("Facial hair: %s" % FacialHairSettings.describe(c.facial()))

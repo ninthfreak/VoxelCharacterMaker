@@ -3791,6 +3791,78 @@ chosen. Real-world heights are a loose fit: the head is 16 of the 42 units.
   Clothes tab, a try-on that says so; then at +1, the Character tab's export offered `body_feminine_average_scale+1_1-12.stl`,
   102 mm tall with its peg, and `head_oval_scale+1_1-12.stl`, 58 mm.
 
+## 4zzze. A character's eye size (owner, 2026-12: "An eye scale setting. Probably just one step up and one step down. Center of eyes will need to stay the same to be compatible for facial accessories, etc. I'm NOT concerned with any variety in eyeglasses/masks/etc to match the different eye sizes, in fact I'd prefer to not have it. 80% sure I'd like this."; after mock-ups, "Implement the eyes.")
+
+**Mock-ups first** (scratch renders, sent as `build/variety/eyes_mockup.png`): the eyes at 90%, 100% and 110% of the
+usual, in every lid state, turned, with glasses, with a full beard and at game size. What they showed:
+- **+10% is as large as it can go.** The flat part of the face, where the eyes must lie, reaches 6.0 either side of
+  the center line; the larger eye reaches 5.98.
+- **The catch: a wide open brow.** The brow rises for a wide open eye; on the larger eye it would reach past the
+  flat part of the face and stand off the forehead, 0.14 to 0.29 units depending on the head (0.6 to 1.2 cm life
+  size), seen from the side. Three ways were offered: (a) bring a brow down to stay on the flat of the face, only
+  where it would leave it; (b) bring every brow nearer its eye at every size, which changes today's faces; (c) let
+  it stand off. The owner took (a).
+- The mouth and the mustache stay clear of the eyes at every size; between a straight mouth and the bottoms of the
+  larger eyes there is 0.48 for a mustache (0.75 at the usual size). **I told the owner the facial hair stays clear;
+  that measure covered the mustache only.** Built, the check found the rest (below).
+
+**Built.**
+- **The rule, in Python first** (`faces.py`): `size_of(step)` is `EYE_SIZE` (0.9) times 1 + 0.1 a step, -1 to 1;
+  `place()` grows the eye about its own middle (the middle of its box across the face, height 33 up it), as it
+  always did at 0.9, and then brings the brow straight down by as much as its top is over 0.03 under the top of the
+  flat part of the face (`BROW_ROOM`). The same in `LowpolyFace` (`size_of`, `size_words`, `place`), held to the
+  Python by three new face cases in `tests/lowpoly_expected.json` (wide open at +1; skeptical at -1 under a long
+  beard; neutral at +1). At the usual size no brow is moved, so every face so far is as it was: the ten earlier
+  face cases came out unchanged.
+- At +1 the brows of neutral and wink come down 0.01 and wide open's 0.31; **a wide open brow is then no higher than
+  a neutral one** (the eye still opens wider). Said in SPEC section 0.
+- **At +1 the top edge of a beard's cheeks touches the bottom of the eye**, on every head: the cheek line
+  (`facial_hair.CHEEK_LINE`) runs from 29.95 beside the mouth to 30.15 at the side of the flat of the face, so it is
+  30.05 under the eye's lowest point, and the larger eye comes down to 30.03: 0.016 deep, about 0.7 mm life size.
+  The eye is drawn over stubble and a short beard (they lie flush); a medium or long beard's top edge stands just in
+  front of the eye's lowest point. Seen close up it is the eye's bottom touching the beard; at game size it does not
+  show. Left as it is: the other ways are to lower the cheeks of every beard (a change to every beard, the owner's to
+  make) or a smaller step up (about +8%). `check.py` holds it: only the cheeks reach a larger eye, by 0.02 at most.
+- **Glasses and masks are unchanged**: both still use `EYE_SIZE`. At the larger size the eye fills most of a round
+  lens, and the full-face mask's eye holes show the white to their edges (`lowpoly/renders/eye_sizes.png`, row 4).
+- `CharacterDef.eye_size`, saved (wardrobe file version 17; an older character's eyes are the usual size, a value
+  past the ends is read as the end), through `CharacterRequest.eye_size` to the assembler. It is drawn with the
+  face, so a change does not dress the figure again (`dress_key` leaves it out).
+- **The editor:** an Eye size menu just under Eye color on the Character tab's Face & hair page: Smaller (90%),
+  Usual (100%), Larger (110%). A menu, not a slider, as every other choice on that page is a menu. One undo step
+  ("Set eye size of Farmer"); the Who page says "Eye size: Larger (110%)". It is the person's own, so the other tabs
+  show it as the character has it; it is not part of the stand's try-on.
+
+**Checked.**
+- `lowpoly/check.py`: every polygon of the eyes and brows, at all three sizes, every eye set and lid state, lies on
+  its flat patch of the face; no brow overlaps its eye; no brow reaches past 0.03 under the top of the flat of the
+  face, and at the usual size none is moved (the highest is 0.08 under it); the mouth and the mustache are clear of
+  the eyes at every size, and the rest of the facial hair at the usual and smaller sizes (at +1, only the cheeks,
+  by 0.02 at most); the room for a mustache is 0.5 at least at the usual size and 0.45 at least at the others
+  (0.48 at +1).
+- Seen while looking at the editor at full size: a single pixel of skin inside the white of an eye, at the smaller
+  and the larger size (none in that view at the usual size). The face's polygons meet at T-junctions (a corner of one
+  on the middle of another's edge: 94 in a neutral eye, the same at every size, the usual included), and a renderer
+  can leave a pixel open along such an edge. It was there before eye sizes; not fixed here.
+- Godot: the sizes and their words, the file round trip and older files (`test_characters.gd`); the larger and
+  smaller eye is the usual one grown about one point, the same at both sizes, half way up the flat of the face;
+  the wide open brow grown with the eye and brought straight down at +1 only; the glasses identical at every size
+  (`test_lowpoly.gd`); the menu under Eye color, a choice one undo step, the figure's eye 10% wider, the Clothes
+  tab showing it, Ctrl+Z (`test_editor.gd`).
+
+## 4zzzf. The ears: left as they are for now (owner, 2026-12: "The ear work has made me realize how much I dislike the original ears, we'll need to come back to this.")
+
+The owner asked for ear variety (one larger and one smaller for humans, and pointed ears for magical or alien
+races, all with the same contact with the head). Mock-ups were made (scratch renders, `build/variety/ears_mockup.png`
+and `ears_large.png`); the owner found the first "large" ear pointy, not large, and then set ears aside: they dislike
+today's ear and want to come back to it. Nothing about ears is built. What the mock-ups found, for when they do:
+- Today's ear is baked into the head files: a six-sided wedge a side, made in `heads.py` from `EAR_TALL` 3.2,
+  `EAR_WIDE` 0.5, `EAR_IN` 0.35, `EAR_OUT` 1.0, `EAR_NARROW` 0.6, `EAR_DROP` 1.0, `EAR_CLEAR` 0.025.
+- What depends on the ear: the glasses' arms rest on its top; the gas mask's straps go round it; the sideburns stop
+  at its top (34.175); a bob covers it, standing 1.5 off the head; the hood clears it by its corners only, so a long
+  pointed ear would come through (in the mock-up one did, until the hood measured along the ear's edges too); printing merges it into the head.
+- **Any large ear that grows upward shows through a bob from the side**; today's ear stays hidden under one.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
@@ -3830,3 +3902,5 @@ Carried from `SPEC.md` section 13, plus what building raised:
    vanishes on a dark backdrop, leaving its lighter hem as a floating line;
    mock-ups: hem in the cape's color, or a blue cloak colorway). Neither
    is built; the mock-ups were scratch renders.
+9. **The ears** (4zzzf): the owner dislikes today's ear and wants to come back
+   to it, with variety (larger, smaller, pointed) in mind. Nothing built yet.

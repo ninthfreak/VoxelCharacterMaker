@@ -1334,6 +1334,52 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 		"the Who page's summary names the hair color and the eye color, and a thing's palette only where it has more than one",
 		pv._summary.text.replace("\n", " / "))
 
+	# the eye size: the person's own, a menu under Eye color; one undo step; on every tab, as the character is
+	var sizes := pv._eye_size_pick
+	var row := sizes.get_parent()
+	var who := ed.wardrobe.character("farmer")
+	var edits := ed.history._entries.size()
+	var wide := func(f: LowpolyFigure) -> float:              # how wide the figure's left eye is, lids and all
+		var lo := INF
+		var hi := -INF
+		for poly in f.polygons:
+			if String(poly["piece"]) == LowpolyAssembler.FACE_PIECE and String(poly.get("role", "")) not in [LowpolyFace.ROLE_BROW, LowpolyFace.ROLE_MOUTH]:
+				for k in poly["corners"]:
+					var x := f.point64(k)[0]
+					if x > 12.0:                             # the head's center line (LowpolyLibrary.Head.mirror_x)
+						lo = minf(lo, x)
+						hi = maxf(hi, x)
+		return hi - lo
+	var usual: float = wide.call(pv.view.lowpoly_rig.figure)
+	t.check(sizes.item_count == 3 and sizes.get_item_text(0) == "Smaller (90%)" and sizes.get_item_text(1) == "Usual (100%)"
+		and sizes.get_item_text(2) == "Larger (110%)" and Workspace.option_value(sizes) == "0" and not sizes.disabled
+		and sizes.is_visible_in_tree() and row.get_index() == pv._eye_color_pick.get_parent().get_index() + 1,
+		"the Eye size menu, just under Eye color: Smaller (90%), Usual (100%), Larger (110%); the farmer's are the usual")
+	sizes.select(2)
+	sizes.item_selected.emit(2)
+	var larger: float = wide.call(pv.view.lowpoly_rig.figure)
+	t.check(who.eye_size == 1 and ed.history._entries.size() == edits + 1 and ed.history.undo_label().contains("Set eye size of Farmer")
+		and absf(larger / usual - 1.1) < 1e-6 and pv._summary.text.contains("Eye size: Larger (110%)"),
+		"Larger chosen: the farmer's eyes are 10% wider on the figure, one undo step, and the Who page says so",
+		"%.3f to %.3f; %s" % [usual, larger, ed.history.undo_label()])
+	sizes.select(2)
+	sizes.item_selected.emit(2)
+	t.check(ed.history._entries.size() == edits + 1, "choosing the size it has already is no edit")
+	ed.show_tab("Clothes")
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ON
+	ed.clothes.rebuild()
+	var there: float = wide.call(ed.clothes.view.lowpoly_rig.figure)
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
+	ed.show_tab("Character")
+	pv.show_section("Face & hair")
+	t.check(absf(there - larger) < 1e-9 and Workspace.option_value(pv._eye_size_pick) == "1",
+		"on the Clothes tab the character has its larger eyes, and back here the menu still says Larger")
+	ed.undo()
+	who = ed.wardrobe.character("farmer")                   # undone: the wardrobe is the one from before
+	t.check(who.eye_size == 0 and Workspace.option_value(pv._eye_size_pick) == "0"
+		and absf(wide.call(pv.view.lowpoly_rig.figure) - usual) < 1e-9, "Ctrl+Z: the usual eyes again, and the menu says so",
+		"%d, menu %s, %.3f wide" % [who.eye_size, Workspace.option_value(pv._eye_size_pick), wide.call(pv.view.lowpoly_rig.figure)])
+
 
 ## Panels that share an item see each other's edits; the camera lets go; a new wardrobe starts afresh.
 static func _panels_together(t: TestReport, ed: CharacterEditor) -> void:

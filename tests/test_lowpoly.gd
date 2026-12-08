@@ -43,6 +43,7 @@ static func run(t: TestReport) -> void:
 	t.group("low-poly: faces and facial hair, as lowpoly/ draws them")
 	_faces_against_python(t, library, wardrobe)
 	_face_rules(t, library, wardrobe)
+	_eye_sizes(t, library, wardrobe)
 
 
 static func _layout(t: TestReport, library: LowpolyLibrary) -> void:
@@ -676,6 +677,7 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		req.eye_color = String(case_["eye_color"])
 		req.hair_color = String(case_["hair_color"])
 		req.lids = String(case_["lids"])
+		req.eye_size = int(case_.get("eye_size", 0))
 		req.mouth = String(case_["mouth"])
 		var beard := "bare-faced"
 		req.hair = case_["hair"]
@@ -685,8 +687,9 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		var f := LowpolyAssembler.assemble(library, req)
 		var want: Array = case_["polygons"]
 		var mine := _polygons_of(f, ["head", LowpolyAssembler.FACE_PIECE])
-		var label := "%s, %s head, %s skin, %s, mouth %s, %s, %s: %d polygons" % [case_["body"], case_["head"],
-			case_["skin"], case_["lids"], case_["mouth"], "%s eyes, %s hair (%s)" % [case_["eye_color"], case_["hair_color"],
+		var label := "%s, %s head, %s skin, %s%s, mouth %s, %s, %s: %d polygons" % [case_["body"], case_["head"],
+			case_["skin"], case_["lids"], "" if req.eye_size == 0 else " (eyes %s)" % LowpolyFace.size_words(req.eye_size),
+			case_["mouth"], "%s eyes, %s hair (%s)" % [case_["eye_color"], case_["hair_color"],
 			HairSettings.describe(req.hair)], beard, want.size()]
 		if mine.size() != want.size():
 			t.check(false, label, "%d polygons" % mine.size())
@@ -709,6 +712,89 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 				worst = maxf(worst, Vec64.norm(Vec64.sub(f.point64(corners[k]), _vec64(pts[k]))))
 		t.check(wrong.is_empty() and worst <= tolerance, label + " as lowpoly/ draws them (colors, items, corners within %s)" % tolerance,
 			wrong if not wrong.is_empty() else "off by %f" % worst)
+
+
+## A character's eye size (LowpolyFace.size_of): each eye grows or shrinks about one point, the middle of its box, which
+## is the same at every size and half way up the flat part of the face; a brow that would reach past the top of the
+## flat of the face comes down to stay on it, moved straight down; glasses and masks stay as they are.
+static func _eye_sizes(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+	var req := CharacterRequest.new()
+	req.body_id = "female_average"
+	req.head_shape = "oval"
+	req.wardrobe = wardrobe
+	req.eye_set_id = wardrobe.first_eye_set_id()
+	req.lids = "wide_open"
+	req.glasses = GlassesSettings.clean({"style": "round"})
+	var head := library.head(req.head_shape)
+	var flat_middle := 0.5 * (head.face_flat[0] + head.face_flat[1])
+	var roof := head.face_flat[1] - LowpolyFace.BROW_ROOM
+	var by_step := {}
+	for step in [-1, 0, 1]:
+		req.eye_size = step
+		var f := LowpolyAssembler.assemble(library, req)
+		var eye := PackedFloat64Array()                       # the figure's left eye: x, z of every corner in turn
+		var brow := PackedFloat64Array()
+		var glasses := PackedFloat64Array()
+		for p in f.polygons:
+			var piece := String(p["piece"])
+			for k in p["corners"]:
+				var v := f.point64(k)
+				if piece == LowpolyGlasses.PIECE:
+					glasses.append_array(v)
+				elif piece == LowpolyAssembler.FACE_PIECE and v[0] > head.mirror_x and String(p["role"]) != LowpolyFace.ROLE_MOUTH:
+					(brow if String(p["role"]) == LowpolyFace.ROLE_BROW else eye).append_array(PackedFloat64Array([v[0], v[2]]))
+		by_step[step] = {"eye": eye, "brow": brow, "glasses": glasses}
+	var usual: Dictionary = by_step[0]
+	var about: Array = []                                     # the point each size grows the eye about: [x, z]
+	var scaled := true
+	var brows := true
+	var larger_down := 0.0
+	var said := ""
+	for step in [-1, 1]:
+		var now: Dictionary = by_step[step]
+		var k := LowpolyFace.size_of(step) / LowpolyFace.EYE_SIZE
+		var a: PackedFloat64Array = usual["eye"]
+		var b: PackedFloat64Array = now["eye"]
+		scaled = scaled and a.size() == b.size() and not a.is_empty()
+		if not scaled:
+			break
+		var m := [(k * a[0] - b[0]) / (k - 1.0), (k * a[1] - b[1]) / (k - 1.0)]     # b = m + k (a - m)
+		about.append(m)
+		for i in a.size():
+			scaled = scaled and absf(b[i] - (m[i % 2] + k * (a[i] - m[i % 2]))) < 1e-6
+		# the brow: grown as the eye is, and then straight down, if at all, to stay under the top of the flat of the face
+		var ab: PackedFloat64Array = usual["brow"]
+		var bb: PackedFloat64Array = now["brow"]
+		brows = brows and ab.size() == bb.size() and not ab.is_empty()
+		if not brows:
+			break
+		var down: float = (m[1] + k * (ab[1] - m[1])) - bb[1]
+		var top := -INF
+		for i in ab.size():
+			var grown: float = m[i % 2] + k * (ab[i] - m[i % 2])
+			brows = brows and absf(grown - bb[i] - (down if i % 2 == 1 else 0.0)) < 1e-6
+			if i % 2 == 1:
+				top = maxf(top, bb[i])
+		brows = brows and top <= roof + 1e-6 and down >= -1e-9 and (down < 1e-9 or absf(top - roof) < 1e-6)
+		if step > 0:
+			larger_down = down
+		said += "%s: brow down %.2f, its top %.2f under the flat's top; " % [LowpolyFace.size_words(step), down,
+			head.face_flat[1] - top]
+	var same_point: bool = about.size() == 2 and absf(float(about[0][0]) - float(about[1][0])) < 1e-6 \
+		and absf(float(about[0][1]) - float(about[1][1])) < 1e-6 and absf(float(about[0][1]) - flat_middle) < 1e-6
+	t.check(scaled and same_point, "an eye 10% smaller or larger is the usual one grown about one point, the same at "
+		+ "either size and half way up the flat of the face", str(about))
+	var usual_top := -INF
+	var ub: PackedFloat64Array = usual["brow"]
+	for i in range(1, ub.size(), 2):
+		usual_top = maxf(usual_top, ub[i])
+	t.check(brows and usual_top < roof - 1e-6 and larger_down > 0.2,
+		"wide open: the brow grows with the eye, and a larger eye's comes straight down to stay on the flat of the face "
+		+ "(at the usual size it is not moved)", said)
+	var glasses_same := not (usual["glasses"] as PackedFloat64Array).is_empty()
+	for step in [-1, 1]:
+		glasses_same = glasses_same and by_step[step]["glasses"] == usual["glasses"]
+	t.check(glasses_same, "the glasses are the same at every eye size")
 
 
 ## What the cross-check cannot say by itself: the face follows the request, and the mouth gives way to a mustache.

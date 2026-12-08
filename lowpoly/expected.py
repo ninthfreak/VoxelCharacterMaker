@@ -333,22 +333,28 @@ FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "Bob
          ("male_average", "round", "tan", "brown", "neutral", "open", "Spiky", "black",
           {"mustache": "long", "sideburns": "medium", "goatee": "short", "cheeks": "stubble"}),
          ("male_heavy", "boxy", "light", "blue", "neutral", "smile", None, "red", {"goatee": "long", "cheeks": "medium", "sideburns": "long"}),
-         ("female_short", "heart", "tan", "brown", "neutral", "smile", "Long, parted", "red", {})]
+         ("female_short", "heart", "tan", "brown", "neutral", "smile", "Long, parted", "red", {}),
+         # a character's eye size, a step down or up (the last number): wide open at the larger size, its brows brought
+         # down onto the flat of the face; and the smaller size under a long mustache
+         ("female_average", "oval", "light", "blue", "wide_open", "open", "Bob with bangs", "brown", {}, 1),
+         ("male_average", "strong", "tan", "hazel", "skeptical", "frown", SHORT, "black", fh.values(fh.PARTS, "long"), -1),
+         ("male_slim", "heart", "medium", "green", "neutral", "smile", None, "auburn", {}, 1)]
 
 
 def faces(tables, wardrobe):
     out = []
-    for body_id, head_name, skin, eye_color, lids, mouth, style, hair_color, facial in FACES:
+    for body_id, head_name, skin, eye_color, lids, mouth, style, hair_color, facial, *more in FACES:
+        step = more[0] if more else 0                                 # the character's eye size: -1, 0 or 1
         cut, tie = hair_of(tables, style)
         features = wardrobe.hair(cut, tie) + wardrobe.beard(facial)
         look = ld.dress(figure_from_files(body_id, head_name), wardrobe, [], skin=skin, features=features, hair=hair_color,
-                        eyes=dict(eye_set="standard", palette="default", color=eye_color, lids=lids), mouth=mouth,
+                        eyes=dict(eye_set="standard", palette="default", color=eye_color, lids=lids, size=fc.size_of(step)), mouth=mouth,
                         special_shapes=("facial_hair", "hair"))
         polys = [{"points": [[round(float(x), 4) for x in v] for v in q["pts"]], "color": "#%02x%02x%02x" % tuple(int(c) for c in q["rgb"]),
                   "by": q["by"] or "", "unlit": bool(q.get("unlit", False)), "piece": q["piece"]}
                  for q in look.polys if q["piece"] in ("head", "face")]
         out.append({"body": body_id, "head": head_name, "skin": skin, "eye_set": "standard", "eye_palette": "default", "eye_color": eye_color,
-                    "lids": lids, "mouth": mouth, "hair": cut, "hair_color": hair_color, "facial": facial, "polygons": polys})
+                    "lids": lids, "eye_size": step, "mouth": mouth, "hair": cut, "hair_color": hair_color, "facial": facial, "polygons": polys})
     return out
 
 

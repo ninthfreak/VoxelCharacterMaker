@@ -93,6 +93,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Edge style (soft / hard) | not carried over. The boots ask for "hard" and are built soft |
 | Heads | all five (round, boxy, oval, strong, heart) as rounded forms: 114 polygons each, same layout; any head goes on any body (`renders/heads.png`) |
 | Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's twelve lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
+| A character's eye size (owner, 2026-12): a step smaller or larger, 10% a step | built: `faces.size_of`, the eye grown about its own middle, a brow that would leave the flat of the face brought down onto it; glasses and masks unchanged (`renders/eye_sizes.png`; `docs/NOTES.md` 4zzze) |
 | Colors | the game's fixed 64 (Resurrect 64, by Kerrie Lake), read from the game by name; skin, hair color and eye color belong to the character: each a natural one (six skin tones, twelve hair colors, six eye colors, with values of their own) or any of the 64, with the lid, brow, stubble and mouth colors worked out by the game for each (`renders/colors.png`: every color with its name, the natural colors, the starter outfits) |
 | The mouth | a first pass: a short line, straight or curved, or a small open oval (four: neutral, smile, frown, open). New here; the voxel faces have none. The game's table of them is `core/mouths.gd`, next to the lid states; which mouth goes with which lid state is open |
 | Held items: parts placed, turned and sized; held at the palm, riding the forearm, the hand closed into a fist; carried at a hip or on the back from a hang point | built in Python (`held.py`) and in the game (`core/held_item_shape.gd`), checked corner for corner; the editor's Items tab makes them |
@@ -568,6 +569,10 @@ dark eyebrows are hard to see at small sizes; under bangs the eyebrows sit just 
 brow touches it; a mustache hides the upper part of the mouth, so a smile or a frown under one is only its lower
 edge; a fair beard on light skin is hard to see; grown-out sideburns cover the front of the ear a little, seen from
 the side.
+
+12. **The ears** (owner, 2026-12: "The ear work has made me realize how much I dislike the original ears, we'll need
+    to come back to this"). Today's ear stays until then. Mock-ups of larger, smaller and pointed ears, and what
+    depends on the ear (glasses, gas mask straps, sideburns, a bob, the hood, printing): `docs/NOTES.md` 4zzzf.
 
 Known weak spots of the bending skin, at this polygon count: a sharp bend loses a little volume on the inside of the
 joint, and the inner thigh stretches flat on a very high step. The shoulder is a ball, so a raised sleeve cuts into

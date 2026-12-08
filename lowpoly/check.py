@@ -412,6 +412,9 @@ else:
     import faces as fc
     box = tables["eyes"]["box"]; EW, EH = int(box["w"]), int(box["h"])
     states = tables["eyes"]["order"]
+    steps = list(range(fc.EYE_STEPS[0], fc.EYE_STEPS[1] + 1))
+    sizes_of = {step: fc.size_of(step) for step in steps}            # a character's eye size: smaller, the usual, larger
+    all_eyes = lambda **kw: [e for size in sizes_of.values() for state in states for e in fc.eyes(tables, w, lids=state, size=size, **kw)]
 
     def on_face(q, bend):
         p = q["pts"]
@@ -423,10 +426,12 @@ else:
     for bend in (None, 0.0):                                         # the heads' own two patches, and one flat face
         for eye_set in w.eye_sets:
             for state in states + [""]:
-                flat &= all(on_face(q, bend) for q in fc.eyes(tables, w, eye_set=eye_set, lids=state, bend=bend))
+                for size in sizes_of.values():
+                    flat &= all(on_face(q, bend) for q in fc.eyes(tables, w, eye_set=eye_set, lids=state, bend=bend, size=size))
         for m in fc.MOUTHS:
             flat &= all(on_face(q, bend) for q in fc.mouth(tables, m, bend=bend))
-    expect(flat, f"every polygon of the eyes and brows (all {len(states)} lid states) and of the mouth (all {len(fc.MOUTHS)}) lies on its flat patch of the face")
+    expect(flat, f"every polygon of the eyes and brows (all {len(states)} lid states, at all {len(steps)} eye sizes) and of the mouth (all {len(fc.MOUTHS)}) "
+                 "lies on its flat patch of the face")
 
     inside = lambda poly, x, r: all((poly[(i + 1) % len(poly)][0] - poly[i][0]) * (r - poly[i][1]) - (poly[(i + 1) % len(poly)][1] - poly[i][1]) * (x - poly[i][0]) >= -1e-9
                                     for i in range(len(poly)))
@@ -494,29 +499,52 @@ else:
                           f"{min(counts)} to {max(counts)} polygons ({min(tris)} to {max(tris)} triangles) for a pair")
         expect(astray == 0 and hidden == 0, f"eye set '{eye_set}': the lash line never leaves the eye, and the brow never hides any of the open eye")
 
-    def overlap(a, b):                                               # two convex polygons, as (x on the head, height)
+    def common(a, b):                                                # what two convex polygons share, as (x on the head, height)
         part = [tuple(v) for v in a]
         if fc._area(b) and sum(b[i][0] * b[(i + 1) % len(b)][1] - b[(i + 1) % len(b)][0] * b[i][1] for i in range(len(b))) < 0: b = b[::-1]
         for i in range(len(b)):
             part = fc._clip(part, b[i], b[(i + 1) % len(b)], True)
-            if len(part) < 3: return 0.0
-        return fc._area(part)
+            if len(part) < 3: return []
+        return part
+
+    def overlap(a, b):
+        part = common(a, b)
+        return fc._area(part) if part else 0.0
 
     flat2 = lambda q: [(float(v[0]), float(v[2])) for v in q["pts"]]
+    # a character's eye size: the eye grows or shrinks about its own middle, and a brow that would reach past the flat
+    # part of the face comes down to stay on it, never onto its eye. At the usual size no brow comes down.
+    roof = hd.BELT[1] - fc.BROW_ROOM; struck = 0; tops = {}
+    for eye_set in w.eye_sets:
+        for step, size in sizes_of.items():
+            for state in states:
+                made = fc.eyes(tables, w, eye_set=eye_set, lids=state, size=size)
+                for left in (True, False):
+                    mine = [q for q in made if (q["pts"][:, 0].mean() > lb.CX) == left]
+                    brows = [q for q in mine if q["role"] == "brow"]; rest = [q for q in mine if q["role"] != "brow"]
+                    if not brows: continue
+                    tops[step] = max(tops.get(step, -99.0), max(float(q["pts"][:, 2].max()) for q in brows))
+                    struck += sum(overlap(flat2(b), flat2(e)) > 1e-9 for b in brows for e in rest)
+    expect(struck == 0 and tops[0] < roof - 1e-6 and max(tops.values()) <= roof + 1e-9 and abs(sizes_of[0] - fc.EYE_SIZE) < 1e-12,
+           f"eye sizes {', '.join(f'{size / fc.EYE_SIZE:.0%}' for size in sizes_of.values())} of the usual, every eye set and lid state: no brow "
+           f"overlaps any piece of its eye, and none reaches past {fc.BROW_ROOM} under the top of the "
+           f"flat part of the face (the highest: " + ", ".join(f"{roof - t:.2f} under it at {step:+d}" for step, t in sorted(tops.items())) + "; at the usual size none is moved)")
     clash = 0; even = True; sizes = []; low = 99.0
     for m in fc.MOUTHS:
         made = fc.mouth(tables, m); sizes.append(len(made))
         mids = sorted((round(float(q["pts"][:, 0].mean() - lb.CX), 6), round(float(q["pts"][:, 2].mean()), 6)) for q in made)
         even &= mids == sorted((-x, z) for x, z in mids)
         low = min(low, min(float(q["pts"][:, 2].min()) for q in made))
-        for state in states:
-            for e in fc.eyes(tables, w, lids=state):
-                clash += sum(overlap(flat2(q), flat2(e)) > 1e-9 for q in made)
-    room = min(float(e["pts"][:, 2].min()) for state in states for e in fc.eyes(tables, w, lids=state)) - (fc.MOUTH_Z + 0.5 * fc.MOUTH_THICK)
-    expect(clash == 0 and even, f"the mouth ({', '.join(fc.MOUTHS)}): the same on both sides, and clear of the eyes and brows in every lid state; "
+        for e in all_eyes():
+            clash += sum(overlap(flat2(q), flat2(e)) > 1e-9 for q in made)
+    room = {step: min(float(e["pts"][:, 2].min()) for state in states for e in fc.eyes(tables, w, lids=state, size=size)) - (fc.MOUTH_Z + 0.5 * fc.MOUTH_THICK)
+            for step, size in sizes_of.items()}
+    expect(clash == 0 and even, f"the mouth ({', '.join(fc.MOUTHS)}): the same on both sides, and clear of the eyes and brows in every lid state at every eye size; "
                                 f"{min(sizes)} to {max(sizes)} polygons")
-    expect(low >= hd.BELT[0] + 0.05 and room >= 0.5, f"the mouth is on the flat part of the face (its lowest point {low - hd.BELT[0]:.2f} above the jaw), "
-                                                    f"with {room:.2f} between a straight mouth and the bottoms of the eyes for a mustache")
+    expect(low >= hd.BELT[0] + 0.05 and room[0] >= 0.5 and min(room.values()) >= 0.45,
+           f"the mouth is on the flat part of the face (its lowest point {low - hd.BELT[0]:.2f} above the jaw), with room between a straight mouth "
+           f"and the bottoms of the eyes for a mustache: {room[0]:.2f} at the usual eye size (0.5 at least), "
+           + ", ".join(f"{room[s]:.2f} at {s:+d}" for s in steps if s) + " (0.45 at least)")
     tones = tables["skin_order"]; colors = tables["colors"]; skins = set(tones) | set(colors)
     expect(len(colors) == 64 and tables["color_order"] == [n for n in tables["color_order"] if n in colors] and len(set(tables["color_order"])) == 64
            and len({tuple(v) for v in colors.values()}) == 64 and set(w.colors) == set(colors),
@@ -575,12 +603,25 @@ else:
     expect(sound, f"all {len(combos)} ways of putting the parts together, cut into all five heads, bald and with hair, leave the head one closed surface "
                   f"(every edge shared by two polygons); they add {min(added)} to {max(added)} polygons to the head")
 
-    eye_shapes = [flat2(e) for state in states for e in fc.eyes(tables, w, lids=state)]
-    eye_shapes = [(min(x for x, _ in e), max(x for x, _ in e), min(z for _, z in e), e) for e in eye_shapes]
+    # The eyes at the usual size and the smaller one; and the larger, whose bottom the top edge of the cheeks (fh.CHEEK_LINE)
+    # reaches: by how much, and on which parts, is measured and held small.
+    framed = lambda es: [(min(x for x, _ in e), max(x for x, _ in e), min(z for _, z in e), e) for e in es]
+    eye_shapes = framed([flat2(e) for step, size in sizes_of.items() if step <= 0 for state in states
+                         for e in fc.eyes(tables, w, lids=state, size=size)])
+    large_shapes = framed([flat2(e) for step, size in sizes_of.items() if step > 0 for state in states
+                           for e in fc.eyes(tables, w, lids=state, size=size)])
 
-    def meets_eyes(poly):
+    def reach_into(poly, shapes):
+        """How far a polygon reaches into any of the eyes: the height of what they share (0: not at all)."""
         x0, x1, z1 = min(x for x, _ in poly), max(x for x, _ in poly), max(z for _, z in poly)
-        return any(overlap(poly, e) > 1e-9 for ex0, ex1, ez0, e in eye_shapes if z1 > ez0 and x1 > ex0 and x0 < ex1)
+        deep = 0.0
+        for ex0, ex1, ez0, e in shapes:
+            if z1 > ez0 and x1 > ex0 and x0 < ex1:
+                part = common(poly, e)
+                if part and fc._area(part) > 1e-9: deep = max(deep, max(z for _, z in part) - min(z for _, z in part))
+        return deep
+    meets_eyes = lambda poly: reach_into(poly, eye_shapes) > 0.0
+    larger_reach = {}                                                # facial hair part -> how far into a larger eye
     where = {                                                        # where each part's polygons may be, by the head's own corners
         "mustache": lambda x, z: abs(x) <= fh.MUSTACHE[-1][0] + 1e-6 and fh.MUSTACHE[-1][1] - 1e-6 <= z <= fh.MUSTACHE[0][2] + 1e-6,
         "goatee": lambda x, z: abs(x) <= fh.GOATEE_HALF[0] + 0.05 and z <= fh.MOUTH_FLOOR + 1e-6,
@@ -615,21 +656,28 @@ else:
                     else: grown &= abs(moved - fh.LENGTHS[length] * ld.BULK_UNIT) < 1e-6
                     on_flat = [q for q in beard if np.allclose(q["src"][:, 1], [hd.face_y(v) for v in q["src"][:, 0]], atol=1e-6)]
                     placed &= not any(meets_eyes([(float(v[0]), float(v[2])) for v in q["src"]]) for q in on_flat)
+                    if len(parts) == 1:
+                        deep = max([reach_into([(float(v[0]), float(v[2])) for v in q["src"]], large_shapes) for q in on_flat] + [0.0])
+                        if deep > 0.0: larger_reach[parts[0]] = max(larger_reach.get(parts[0], 0.0), deep)
     expect(quiet and even and colored, "facial hair on all five heads, bald and with hair, at every length: the same on both sides, in the colors the game works out "
                                         "from hair and skin (stubble for stubble, the hair's color otherwise), with the brows still following the hair")
-    expect(placed, "each part covers only its own area, no higher than the hair (or the top of the ear, bald), and nothing on the flat of the face reaches the eyes in any lid state")
+    expect(placed, "each part covers only its own area, no higher than the hair (or the top of the ear, bald), and nothing on the flat of the face reaches the eyes "
+                   "in any lid state, at the usual eye size or the smaller")
+    expect(set(larger_reach) <= {"cheeks"} and max(larger_reach.values(), default=0.0) <= 0.02,
+           "at the larger eye size only the top edge of the cheeks reaches the eyes, the bottom of the eye by at most 0.02 (0.8 mm life size: "
+           + (", ".join(f"{part} {deep:.3f}" for part, deep in sorted(larger_reach.items())) or "nothing") + ")")
     expect(flush and grown, f"stubble and short lie flush with the face; medium and long stand out by exactly {fh.LENGTHS['medium']:g} and {fh.LENGTHS['long']:g} steps of bulk")
 
     cover = [[(lb.CX + u, z) for u, z in c] for c in fh.cover()]
     mids = sorted((round(float(np.mean([x for x, _ in c])) - lb.CX, 6), round(float(np.mean([z for _, z in c])), 6)) for c in cover)
     symmetric = mids == sorted((-u, z) for u, z in mids)
-    clash = sum(overlap(c, flat2(e)) > 1e-9 for state in states for e in fc.eyes(tables, w, lids=state) for c in cover)
+    clash = sum(overlap(c, flat2(e)) > 1e-9 for e in all_eyes() for c in cover)
     under = 0; whole = True
     for m in fc.MOUTHS:
         hidden = fc.lower_face(tables, m, cover=fh.cover())
         under += sum(overlap(flat2(q), c) > 1e-9 for q in hidden for c in cover)
         whole &= len(fc.lower_face(tables, m)) == len(fc.mouth_shape(m))
-    expect(symmetric and clash == 0 and under == 0 and whole, "the mustache is the same on both sides and clear of the eyes in every lid state; "
+    expect(symmetric and clash == 0 and under == 0 and whole, "the mustache is the same on both sides and clear of the eyes in every lid state, at every eye size; "
                                                               "once it is more than stubble the mouth is cut where it hangs over it, and under stubble the mouth is whole")
 
     # ---- ears and what is worn on the head: a cap that leaves the nape bare ends at the ear's front and bottom, at any
