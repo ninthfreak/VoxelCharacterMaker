@@ -3464,6 +3464,37 @@ teardrop) would mean reshaping the breast volume, and with it the bust as approv
 - The masculine chest's worst cut runs 0.27 off the clay on the average, 0.33 slim, 0.22 heavy and 0.27 short (was
   0.21, 0.29, 0.22, 0.21): the cuts next to the recessed corner run a little inside the clay, as it does.
 
+## 4zzy. The masculine pelvis, and the heavy's seat (owner, 2026-12: "The male model, viewed on profile, has a little bulge at pelvic level. It doesn't look right"; of the fronts shown, "C is better visually"; then "B for Heavy and C for the others", and "The heavy male could also stand to have a larger butt. Maybe roughly 1/3 the difference ... between the current male and current female butt")
+
+**What was wrong.** In the clay, not the cut (the mesh followed it to within 0.05). The masculine pelvis volume was
+3.5 deep (the feminine's 3.1), its front 0.55 ahead of the belly volume's above it, so in profile the front came in
+at the waist and out again below it: 0.33 (slim) to 0.52 (heavy) forward of the waist's front. The feminine front is
+0.12 forward there and was left alone.
+
+**Shown**: A as it was; B, the pelvis's front flush with the belly's (front -2.65); C, further back (-2.40), so the
+front slopes back from the waist to the groin. The back kept in each. B was the recommendation, as the least change;
+the owner took C, and B for the heavy (asked first whether that changes anything but the shape: no, it is a build's
+own shape, like the feminine builds' seats and busts; the game picks one body file per build and blends none).
+
+**Built.**
+- The masculine pelvis is 3.1 deep, centered 0.7 behind the middle (was 3.5, at 0.3): its front at -2.40, its back
+  where it was (`clay.py`, `MASC_AVERAGE`). Its front against the waist's: slim -0.08, average -0.13, short -0.17
+  (behind it: the front slopes back).
+- The heavy (`SHAPES`): `pelvis_front` 0.275, the front where B put it at the heavy's size (+0.02 against the waist:
+  straight down), and `seat` 1.15, the feminine bodies' own value. A seat is measured here by how far it stands out
+  past the small of the back: the heavy man's 0.50, the heavy woman's 1.05, a third of the way 0.68; 1.15 gives
+  0.70 (36%). (How far the seat reaches behind the middle does not tell them apart: his 4.55 against her 4.60,
+  because his pelvis is deeper behind. With the fuller seat it reaches 4.75.)
+- `shape` has a new setting, `pelvis_front`: the pelvis's front that far further forward, its back kept.
+- The masculine torso rings at 14 and 12.6 have their center depths moved back with the pelvis (0.15 to 0.5, 0.3 to
+  0.65): the side seam (each ring's widest corner) stood 0.53 behind the old center on the slim, past the check's
+  0.5. Now 0.20 at most. The center depth only sets where a ring is measured from; its side corner is the ring's
+  widest point either way.
+
+**Checked**: all eight bodies, the clothing (the traveling cloak's cape stays clear of the heavy's fuller seat in
+the "reaching" pose; the heavy's toga, sitting, comes 2.57 through where the check allows 2.75), the Godot suite
+(1125 passed). The feminine bodies are unchanged, file for file.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

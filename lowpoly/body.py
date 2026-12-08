@@ -58,8 +58,9 @@ FOOT_Y = [-4.2, -2.8, -0.9, 1.0, 2.05]
 # here is the average body's; a short body's are moved to its own bands (clay.Heights).
 TORSO = {
     "female": [(26.6, .35), (26, .35), (25, .5), (24, .5), (22.6, .4), (21.3, .3), (20, .25), (18.4, .25), (17, .2), (15, 0.0), (14, .1), (12.6, .3)],
-    "male": [(26.6, .35), (26, .35), (25, .5), (24, .6), (22.75, .45), (21.6, .4), (20, .4), (18.4, .45), (17, .4), (15, .35), (14, .15), (12.6, .3)],
-}                                   # (the masculine chest's centers moved back with torso B, 2026-12: its upper back is wider)
+    "male": [(26.6, .35), (26, .35), (25, .5), (24, .6), (22.75, .45), (21.6, .4), (20, .4), (18.4, .45), (17, .4), (15, .35), (14, .5), (12.6, .65)],
+}                                   # (the masculine chest's centers moved back with torso B, 2026-12: its upper back is wider;
+                                    # the hip's two with the front of his pelvis, 2026-12, NOTES 4zzy)
 BUILDS = ("average", "slim", "heavy", "short")
 BODIES = {(sex, b): dict(model=clay.BODIES[(sex, b)], torso=TORSO[sex], heights=clay.Heights(clay.HEIGHTS.get((sex, b))))
           for sex in ("female", "male") for b in BUILDS}

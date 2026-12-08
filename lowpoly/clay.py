@@ -84,7 +84,9 @@ MASC_AVERAGE = dict(
     lats=((3.8, 1.0, 20.6), (1.8, 2.3, 3.2)),
     trapezius=((0, 0.7, 24.0), (3.9, 2.4, 1.6)),
     abdomen=((0, 0.35, 15.6), (4.3, 3.0, 3.5)),
-    pelvis=((0, 0.3, 12.3), (4.9, 3.5, 2.7)),
+    pelvis=((0, 0.7, 12.3), (4.9, 3.1, 2.7)),                  # its front behind the belly's: the front slopes
+                                                                # back to the groin (it was 3.5 deep, a bulge in
+                                                                # front; its back kept; owner, 2026-12; NOTES 4zzy)
     glute=((2.2, 2.2, 11.7), (2.25, 1.8, 2.3)),
     breast=((2.7, -1.90, 20.8), (2.9, 1.5, 2.0)),               # the chest muscle: broad, its lower edge high; deep
                                                                 # enough that its rim leaves no crease (it was 0.95
@@ -224,10 +226,14 @@ def squash(base, heights):
     return m
 
 
-def shape(m, bust=1.0, waist=1.0, seat=1.0):
-    """The same body with a fuller bust, a narrower waist or a fuller seat, by these factors (1: as it is). Applied to
-    a build after it is made (derive), so that one build can be given what another is not."""
+def shape(m, bust=1.0, waist=1.0, seat=1.0, pelvis_front=0.0):
+    """The same body with a fuller bust, a narrower waist or a fuller seat, by these factors (1: as it is), and the
+    pelvis's front this far further forward, its back kept (units). Applied to a build after it is made (derive), so
+    that one build can be given what another is not."""
     m = copy.deepcopy(m)
+    if pelvis_front:
+        c, r = m["pelvis"]; back = c[1] + r[1]; front = c[1] - r[1] - pelvis_front
+        m["pelvis"] = ((c[0], 0.5 * (back + front), c[2]), (r[0], 0.5 * (back - front), r[2]))
     if seat != 1.0:                                                 # the seat: deeper behind, a little wider and taller
         c, r = m["glute"]
         m["glute"] = ((c[0], c[1] + 0.5 * r[1] * (seat - 1.0), c[2]),
@@ -244,11 +250,14 @@ def shape(m, bust=1.0, waist=1.0, seat=1.0):
     return m
 
 
-# Owner, 2026-12, each "just enough to notice without a side-by-side": the average a fuller seat and bust and a
-# narrower waist; the heavy a fuller seat; the short a fuller seat and a narrower waist; the slim a fuller bust and a
-# narrower waist. The masculine bodies are as they were.
+# Owner, 2026-12, each "just enough to notice without a side-by-side": the feminine average a fuller seat and bust
+# and a narrower waist; the heavy a fuller seat; the short a fuller seat and a narrower waist; the slim a fuller
+# bust and a narrower waist. The masculine heavy (owner, 2026-12; NOTES 4zzy): the front of the pelvis where the
+# average's would be flush with the belly (on the others it slopes back), and a fuller seat, a third of the way from
+# his to hers in how far it stands out past the small of the back.
 # A fuller seat than 1.15 comes through a cape in the "reaching" pose (the traveling cloak; check.py).
 SHAPES = {
+    ("male", "heavy"): dict(pelvis_front=0.275, seat=1.15),
     ("female", "average"): dict(seat=1.15, bust=1.2, waist=0.86),
     ("female", "heavy"): dict(seat=1.15),
     ("female", "short"): dict(seat=1.15, waist=0.86),

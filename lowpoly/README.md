@@ -23,7 +23,10 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
   average has a fuller seat and bust and a narrower waist; the heavy a fuller seat; the short a fuller seat and a
   narrower waist; the slim a fuller bust and a narrower waist. Measured on the clay: the seat about 10% deeper (more comes through a
   cape in the "reaching" pose), the bust about 13% deeper, the waist 5 to 7% narrower. `clay.SHAPES`, applied by `clay.shape` after each build is made, so that one build gets
-  what another does not; the masculine bodies are as they were.
+  what another does not. The masculine heavy (owner, 2026-12) has a fuller seat too, a third of the way from his to
+  hers in how far it stands out past the small of the back (the same 1.15 in `SHAPES`), and the front of his pelvis
+  further forward than on the other masculine builds: flush with the belly where theirs slopes back to the groin
+  (`pelvis_front`; `docs/NOTES.md` 4zzy).
 - **Joints: the body is one skin that bends.** Rigid pieces were built, compared and rejected for the body
   (`renders/joints_rigid_or_bend.png`). Clothing may need to be different from the body at the joints; see "How
   clothing moves" below for what is built, and "Not decided yet" for what is the owner's to judge.
@@ -88,7 +91,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 
 0. **Builds** (`clay.py`). Slim, heavy and short are made from each sex's average clay (`derive`, `squash`), so a
    change to an average carries over; then each build is given its own shape where the owner asked for one
-   (`SHAPES`, `shape`: a fuller seat or bust, a narrower waist), which does not carry over. Slim and heavy keep every height and change widths and girths
+   (`SHAPES`, `shape`: a fuller seat or bust, a narrower waist, the pelvis's front), which does not carry over. Slim and heavy keep every height and change widths and girths
    (`BUILD_FACTORS`); heavy is more mass everywhere and its belly never comes forward of the chest. Short is made
    broader, then shorter: each band of height keeps a share of its height (`SHORT_KEEPS`), most lost from the shins
    and the lower thighs, less from the torso, none from the feet or the upper thighs, and the same head sits on the
@@ -422,7 +425,8 @@ All of these are the owner's to settle. Recommendations are recommendations.
    flatten it, because the blend between volumes keeps a bulge of its own. The muscle volume is 1.5 deep: flatter
    (0.95, until 2026-12) its tight rim left a crease at the muscle's lower outer edge. One corner of each chest patch
    is moved halfway back toward its neighbors on the masculine bodies (`body.py`, `RECESS`); it stood out as a point
-   (`docs/NOTES.md` 4zzx).
+   (`docs/NOTES.md` 4zzx). The pelvis volume is 3.1 deep, its front behind the belly's, so the front slopes back from
+   the waist to the groin: at 3.5 deep (until 2026-12) it stood out as a bulge below the waist in profile (4zzy).
    **The slim, heavy and short bodies** are a first pass too (`renders/bodies_builds.png`, and their clays in
    `renders/bodies_builds_clay.png`): their shapes, and the short bodies' proportions. Slim has been made slimmer
    once already (owner): from 0.86 of the average's widths to about 0.78. Calls made while building them, each easy
