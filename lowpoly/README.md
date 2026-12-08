@@ -24,6 +24,10 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
   (docs/NOTES.md 4zzz).
 - **Slim is clearly slimmer** (owner): about 0.78 of the average's widths. The first pass's 0.86 was hard to tell
   from the average once dressed.
+- **The masculine slim keeps a man's shoulders** (owner, 2026-12: it "could stand to have broader shoulders and
+  read more masculine in general"): the shoulders and upper back 8% wider on the same slim ribs (`SHAPES`,
+  `shoulders`), the hips 0.8 of the average's (were 0.85), the neck 0.9 (0.84) and the arms 0.8 (0.76). Shoulders
+  to hips 1.23, the average's own 1.21; it was 1.07 (docs/NOTES.md 4zzza).
 - **The feminine bodies' own shapes** (owner, 2026-12, each "just enough to notice without a side-by-side"): the
   average has a fuller seat and bust and a narrower waist; the heavy a fuller seat; the short a fuller seat and a
   narrower waist; the slim a fuller bust and a narrower waist. Measured on the clay: the seat about 10% deeper (more comes through a
@@ -96,7 +100,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 
 0. **Builds** (`clay.py`). Slim, heavy and short are made from each body type's average clay (`derive`, `squash`), so a
    change to an average carries over; then each build is given its own shape where the owner asked for one
-   (`SHAPES`, `shape`: a fuller seat or bust, a narrower waist, the pelvis's front), which does not carry over. Slim and heavy keep every height and change widths and girths
+   (`SHAPES`, `shape`: a fuller seat or bust, a narrower waist, the pelvis's front, broader shoulders), which does not carry over. Slim and heavy keep every height and change widths and girths
    (`BUILD_FACTORS`); heavy is more mass everywhere and its belly never comes forward of the chest. Short is made
    broader, then shorter: each band of height keeps a share of its height (`SHORT_KEEPS`), most lost from the shins
    and the lower thighs, less from the torso, none from the feet or the upper thighs, and the same head sits on the

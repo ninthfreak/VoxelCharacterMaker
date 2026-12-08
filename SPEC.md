@@ -49,7 +49,9 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
 - **The other builds work off the average** (owner): they must be compatible enough with the average body that
   every clothing rule still works. Slim, heavy and short of each body type are made from the average clays and cut
   the same way, so all twelve bodies have the same corners and polygons, regions and joints: each is the average body with its
-  corners moved (`lowpoly/renders/bodies_builds.png`; their shapes are a first pass). The short bodies, 36 tall with
+  corners moved (`lowpoly/renders/bodies_builds.png`; their shapes are a first pass; the masculine slim was given
+  the average's proportion of shoulders to hips, owner 2026-12: it "could stand to have broader shoulders and read
+  more masculine in general", `docs/NOTES.md` 4zzza). The short bodies, 36 tall with
   the same head, have the same bands at their own, lower heights, so section 3.3's identical row boundaries hold for
   the voxel bodies and the other low-poly builds, not for the short ones; see `lowpoly/README.md`.
 - **Joints: the body is one skin that bends.** Each corner follows one part, or several in a fixed share (blended

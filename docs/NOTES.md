@@ -3557,6 +3557,34 @@ points given to the owner: a slider cannot go past its end bodies; one slider is
 a bust is not on it); the short bodies are not on the thin-to-heavy line (one short body a type); the checks would
 have to sample in-between bodies (about three times as long).
 
+## 4zzza. The masculine slim: a man's shoulders (owner, 2026-12, seeing it beside the androgynous body: "it looks like masculine slim could stand to have broader shoulders and read more masculine in general")
+
+**What was wrong.** The slim was the average with every width at about 0.78, but its hips at 0.85: the shoulders
+came to 1.07 of the hips, where the average's are 1.21. With thin arms and a thin neck it read as a column, and
+beside the androgynous body the two were hard to tell apart.
+
+**Built** (of two tried, the one that gives the slim the average's own proportion; the other, shoulders 13% wider,
+came to 1.29, broader in proportion than the average, and its side seam stood 0.53 from its ring's center, past
+the check's 0.5).
+- `BUILD_FACTORS`: hips 0.8 (was 0.85), neck 0.9 (0.84), arms 0.8 (0.76).
+- `SHAPES`: `shoulders` 1.08, a new setting of `shape`: the shoulder girdle, the lats and (by 0.6 of it) the
+  trapezius wider, the arms hung that much further out, the ribs kept. Widening the whole chest instead (the
+  build's `chest` factor) widens the ribs too, and the body stops reading as slim.
+
+| masculine | shoulders | waist | hips | shoulders / hips | across the arms | upper arm |
+|---|---|---|---|---|---|---|
+| slim, before | 9.09 | 7.42 | 8.48 | 1.07 | 15.31 | 2.71 |
+| slim, now | 9.88 | 7.37 | 8.06 | 1.23 | 16.26 | 2.83 |
+| average | 11.94 | 8.91 | 9.87 | 1.21 | 19.00 | 3.41 |
+
+**What else changed.** One polygon of each chest patch is cut along its other diagonal on all twelve bodies (the
+cuts are chosen over all of them, 4zzv, and the two cuts of that polygon are nearly as good: their worst over the
+twelve is 0.3226 against 0.3234). On no body does that move the surface by more than 0.05 from the clay. So every
+body file changed, the slim's in shape and the others' in that one cut a side.
+
+**Checked**: `check.py` on all twelve bodies (the slim in a toga, sitting: 2.57 through, was 2.59; in the traveling
+clothes, standing and walking: 0.09 of the 0.15 allowed), the Godot suite (1157 passed).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

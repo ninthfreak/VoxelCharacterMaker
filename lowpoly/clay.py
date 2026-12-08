@@ -154,7 +154,7 @@ BUILD_FACTORS = {
     ("female", "slim"): dict(chest=0.78, waist=0.77, hips=0.78, depth=0.85, arm=0.78, leg=0.78, bust=0.72, neck=0.86, feet=0.92, seat=0.78),
     ("female", "heavy"): dict(chest=1.18, waist=1.25, hips=1.18, depth=1.2, arm=1.25, leg=1.25, bust=1.25, neck=1.12, feet=1.08, seat=1.1),
     ("female", "short"): dict(chest=1.1, waist=1.15, hips=1.1, depth=1.12, arm=1.2, leg=1.2, bust=1.1, neck=1.12, feet=1.12, seat=1.05),
-    ("male", "slim"): dict(chest=0.78, waist=0.82, hips=0.85, depth=0.8, arm=0.76, leg=0.78, bust=0.78, neck=0.84, feet=0.92),
+    ("male", "slim"): dict(chest=0.78, waist=0.82, hips=0.8, depth=0.8, arm=0.8, leg=0.78, bust=0.78, neck=0.9, feet=0.92),
     ("male", "heavy"): dict(chest=1.17, waist=1.3, hips=1.25, depth=1.2, arm=1.3, leg=1.3, neck=1.15, feet=1.08),
     ("male", "short"): dict(chest=1.12, waist=1.2, hips=1.15, depth=1.15, arm=1.25, leg=1.25, neck=1.2, feet=1.12),
     # the androgynous builds: between the other two's factors, the chest and the hips by nearly the same, so that
@@ -261,11 +261,20 @@ def squash(base, heights):
     return m
 
 
-def shape(m, bust=1.0, waist=1.0, seat=1.0, pelvis_front=0.0):
-    """The same body with a fuller bust, a narrower waist or a fuller seat, by these factors (1: as it is), and the
-    pelvis's front this far further forward, its back kept (units). Applied to a build after it is made (derive), so
-    that one build can be given what another is not."""
+def shape(m, bust=1.0, waist=1.0, seat=1.0, pelvis_front=0.0, shoulders=1.0):
+    """The same body with a fuller bust, a narrower waist, a fuller seat or broader shoulders, by these factors (1: as
+    it is), and the pelvis's front this far further forward, its back kept (units). Applied to a build after it is
+    made (derive), so that one build can be given what another is not."""
     m = copy.deepcopy(m)
+    if shoulders != 1.0:                                            # the shoulders: the girdle and the upper back wider, the ribs
+        c, r = m["shoulders"]; wider = r[0] * (shoulders - 1.0)     # kept, and the arms hung that much further out
+        m["shoulders"] = (c, (r[0] * shoulders, r[1], r[2]))
+        if "lats" in m:
+            c, r = m["lats"]; m["lats"] = ((c[0] * shoulders, c[1], c[2]), (r[0] * shoulders, r[1], r[2]))
+        c, r = m["trapezius"]; m["trapezius"] = (c, (r[0] * (1.0 + 0.6 * (shoulders - 1.0)), r[1], r[2]))
+        c, r = m["deltoid"]; m["deltoid"] = ((c[0] + wider, c[1], c[2]), r)
+        for name in ("upper_arm", "forearm", "hand"):
+            c, r = m[name]; m[name] = ((c[0] + wider, c[1], c[2]), r)
     if pelvis_front:
         c, r = m["pelvis"]; back = c[1] + r[1]; front = c[1] - r[1] - pelvis_front
         m["pelvis"] = ((c[0], 0.5 * (back + front), c[2]), (r[0], 0.5 * (back - front), r[2]))
@@ -291,7 +300,11 @@ def shape(m, bust=1.0, waist=1.0, seat=1.0, pelvis_front=0.0):
 # average's would be flush with the belly (on the others it slopes back), and a fuller seat, a third of the way from
 # his to hers in how far it stands out past the small of the back.
 # A fuller seat than 1.15 comes through a cape in the "reaching" pose (the traveling cloak; check.py).
+# The masculine slim (owner, 2026-12: it "could stand to have broader shoulders and read more masculine in general";
+# NOTES 4zzza): broader shoulders on the same slim ribs, and with its build factors (narrower hips, a thicker neck
+# and arms than the first slim) the average's own proportion of shoulders to hips, 1.2.
 SHAPES = {
+    ("male", "slim"): dict(shoulders=1.08),
     ("male", "heavy"): dict(pelvis_front=0.275, seat=1.15),
     ("female", "average"): dict(seat=1.15, bust=1.2, waist=0.86),
     ("female", "heavy"): dict(seat=1.15),
