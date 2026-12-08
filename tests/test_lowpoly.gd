@@ -16,12 +16,13 @@ static func run(t: TestReport) -> void:
 	t.group("low-poly: the bodies and heads, read from assets/lowpoly/")
 	var library := LowpolyLibrary.new()
 	t.check(library.load_all(), "every low-poly body and head file reads", ", ".join(library.errors))
-	t.check_equal(library.body_ids().size(), 8, "eight bodies: slim, average, heavy and short, each sex")
+	t.check_equal(library.body_ids().size(), 12, "twelve bodies: slim, average, heavy and short, each of the three body types")
 	t.check_equal(library.head_shapes().size(), 5, "five heads")
 	if library.body_ids().is_empty() or library.head_shapes().is_empty():
 		return
 	_layout(t, library)
 	_heads_on_necks(t, library)
+	_in_between(t, library)
 
 	t.group("low-poly: the figure bends as lowpoly/ bends it")
 	_rig(t, library)
@@ -42,6 +43,8 @@ static func run(t: TestReport) -> void:
 	t.group("low-poly: faces and facial hair, as lowpoly/ draws them")
 	_faces_against_python(t, library, wardrobe)
 	_face_rules(t, library, wardrobe)
+	_eye_sizes(t, library, wardrobe)
+	_ears(t, library, wardrobe)
 
 
 static func _layout(t: TestReport, library: LowpolyLibrary) -> void:
@@ -61,13 +64,112 @@ static func _layout(t: TestReport, library: LowpolyLibrary) -> void:
 				sum += float(w[part])
 				weights_ok = weights_ok and LowpolyLibrary.PARTS.has(String(part))
 			weights_ok = weights_ok and (w as Dictionary).size() <= 4 and absf(sum - 1.0) < 1e-6
-	t.check(same, "all eight bodies have the same corners and polygons (%d and %d), in the same order, on the same regions"
+	t.check(same, "all twelve bodies have the same corners and polygons (%d and %d), in the same order, on the same regions"
 		% [first.points.size(), first.polygons.size()])
 	t.check(weights_ok, "every corner follows at most four parts, in shares that add up to one")
 	var visible := 0
 	for p in first.polygons:
 		visible += 0 if bool(p["hidden"]) else 1
 	t.check_equal(visible, 464, "a body draws 464 polygons (144 of them in the dome patches); the rest are ends hidden inside a neighboring piece")
+
+
+## A body is chosen by two values and a switch (LowpolyLibrary: body type, build, short); anywhere but on a key body
+## it is a mix of the key bodies round it. (That the mix is lowpoly/'s, corner for corner: _against_python.)
+static func _in_between(t: TestReport, library: LowpolyLibrary) -> void:
+	var names := true
+	var keys := 0
+	for sex in LowpolyLibrary.SEXES:
+		for build in LowpolyLibrary.BUILDS:
+			var id := LowpolyLibrary.body_id(sex, build)
+			var v := LowpolyLibrary.body_values(id)
+			names = names and not v.is_empty() and LowpolyLibrary.body_id_at(int(v["type"]), int(v["build"]), bool(v["short"])) == id \
+				and library.body_at(int(v["type"]), int(v["build"]), bool(v["short"])) == library.body(id) \
+				and library.body(id).body_type == int(v["type"]) and library.body(id).short == bool(v["short"])
+			keys += 1
+	t.check(names and LowpolyLibrary.body_values("female_slim") == {"type": 0, "build": 0, "short": false}
+		and LowpolyLibrary.body_values("androgynous_average") == {"type": 50, "build": 50, "short": false}
+		and LowpolyLibrary.body_values("male_heavy") == {"type": 100, "build": 100, "short": false}
+		and LowpolyLibrary.body_values("male_short") == {"type": 100, "build": 50, "short": true},
+		"each of the %d key bodies is a pair of values (body type and build: 0, 50 or 100) or a body type and short, and those values name it" % keys)
+	var round_trip := true
+	for t_ in range(0, 101, 5):
+		for b_ in range(0, 101, 5):
+			for short in [false, true]:
+				var id := LowpolyLibrary.body_id_at(t_, b_, short)
+				var v := LowpolyLibrary.body_values(id)
+				round_trip = round_trip and int(v["type"]) == t_ and bool(v["short"]) == short and int(v["build"]) == (50 if short else b_)
+	t.check(round_trip and LowpolyLibrary.body_id_at(25, 50) == "mix_25_50" and LowpolyLibrary.body_id_at(25, 80, true) == "mix_25_short"
+		and LowpolyLibrary.body_id_at(140, -3) == "male_slim",
+		"a body in between has a name made of its values (mix_25_50; mix_25_short: a short body has no build), and the name gives the values back; values past the ends are the ends")
+	t.check(LowpolyLibrary.body_values("male_giant").is_empty() and LowpolyLibrary.body_values("mix_101_50").is_empty()
+		and LowpolyLibrary.body_values("mix_-5_50").is_empty() and LowpolyLibrary.body_values("mix_a_b").is_empty()
+		and library.body("male_giant") == null and library.body("mix_101_50") == null,
+		"a name that names no body is no body")
+	t.check(library.body("mix_50_50") == library.body("androgynous_average") and library.body("mix_100_short") == library.body("male_short")
+		and library.body("mix_25_50") == library.body("mix_25_50") and library.body_ids().size() == 12,
+		"values that are a key body's give the key body itself; a body in between is made once and kept; the bodies listed are the twelve key bodies")
+	# straight lines between key bodies: halfway between two of them, every corner is halfway
+	var fem := library.body("female_average")
+	var andro := library.body("androgynous_average")
+	var heavy := library.body("androgynous_heavy")
+	var half := library.body("mix_25_50")
+	var quarter := library.body("mix_50_75")
+	var worst := 0.0
+	for k in fem.points64.size():
+		worst = maxf(worst, absf(half.points64[k] - 0.5 * (fem.points64[k] + andro.points64[k])))
+		worst = maxf(worst, absf(quarter.points64[k] - 0.5 * (andro.points64[k] + heavy.points64[k])))
+	var four := library.body("mix_75_25")                     # between four key bodies: the mean of the four, at their middle
+	var corner := 0.0
+	var round_it: Array = [library.body("androgynous_slim"), library.body("male_slim"), andro, library.body("male_average")]
+	for k in fem.points64.size():
+		var mean := 0.0
+		for b in round_it:
+			mean += 0.25 * (b as LowpolyLibrary.Body).points64[k]
+		corner = maxf(corner, absf(four.points64[k] - mean))
+	t.check(worst < 1e-9 and corner < 1e-9 and half.points.size() == fem.points.size() and half.polygons == fem.polygons and half.shares == fem.shares,
+		"halfway between two key bodies every corner is halfway between theirs, and in the middle of four it is their mean (straight lines between key bodies); the polygons and the corners' shares are every body's own",
+		"off by %s and %s" % [worst, corner])
+	var near := library.body("mix_49_50")                     # no jump on the way to a key body
+	var step := 0.0
+	var whole := 0.0
+	for k in fem.points64.size():
+		step = maxf(step, absf(near.points64[k] - andro.points64[k]))
+		whole = maxf(whole, absf(fem.points64[k] - andro.points64[k]))
+	t.check(step > 0.0 and step <= whole / 50.0 + 1e-9, "one step from a key body is one step's worth away from it: nothing jumps as a value passes a key body (%.3f of %.3f units)" % [step, whole])
+	var pivots := true
+	var heights := true
+	for part in LowpolyLibrary.PARTS:
+		var a: PackedFloat64Array = fem.parts[part]["pivot64"]
+		var b: PackedFloat64Array = andro.parts[part]["pivot64"]
+		var m: PackedFloat64Array = half.parts[part]["pivot64"]
+		for c in 3:
+			pivots = pivots and absf(m[c] - 0.5 * (a[c] + b[c])) < 1e-9 and absf((half.parts[part]["pivot"] as Vector3)[c] - m[c]) < 1e-5
+		pivots = pivots and half.parts[part]["parent"] == fem.parts[part]["parent"]
+	for band in fem.heights64.keys():
+		heights = heights and half.heights64[band] == fem.heights64[band] and four.heights[band] == fem.heights[band]
+	var low := library.body("mix_75_short")
+	var short_one := library.body("male_short")
+	for band in short_one.heights64.keys():
+		heights = heights and low.heights64[band] == short_one.heights64[band]
+	t.check(pivots and heights and half.head_raise == 0.0 and low.head_raise == short_one.head_raise and low.short and not half.short,
+		"its joints turn about pivots mixed the same way; its bands are at the key bodies' heights, a short one's at the short bodies', with the head set as low")
+	var unpaired := 0                                         # a mix of bodies that are the same on both sides is too
+	for k in four.points.size():
+		var found := false
+		for m in four.points.size():
+			if absf(24.0 - four.points64[3 * k] - four.points64[3 * m]) < 1e-9 and absf(four.points64[3 * k + 1] - four.points64[3 * m + 1]) < 1e-9 \
+					and absf(four.points64[3 * k + 2] - four.points64[3 * m + 2]) < 1e-9:
+				found = true
+				break
+		unpaired += 0 if found else 1
+	t.check(unpaired == 0, "a body in between is the same on both sides, as the key bodies are", "%d corners with no twin" % unpaired)
+	t.check(half.display_name() == "feminine to androgynous, average" and four.display_name() == "androgynous to masculine, slim to average"
+		and low.display_name() == "androgynous to masculine, short" and andro.display_name() == "androgynous average"
+		and short_one.display_name() == "masculine short",
+		"a body says what it is in words: a key body by its name, one in between by the key bodies it is between")
+	var f := LowpolyFigure.make(library, "mix_30_85", "round", GameColors.SKIN_MID)
+	t.check(f != null and f.body_id == "mix_30_85" and f.polygons.size() == LowpolyFigure.make(library, "female_heavy", "round", GameColors.SKIN_MID).polygons.size(),
+		"and makes a figure as any body does")
 
 
 static func _heads_on_necks(t: TestReport, library: LowpolyLibrary) -> void:
@@ -174,7 +276,7 @@ static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
 				where = "%s %s, corner %d" % [case_["body"], case_["pose"], k]
 		cases += 1
 	rig.free()
-	t.check(worst <= tolerance, "in all %d cases (every body standing; every test pose on the feminine average and the masculine short) every corner is where lowpoly/ puts it, within %s units"
+	t.check(worst <= tolerance, "in all %d cases (every key body and five in between standing; every test pose on the feminine average, the masculine short and one in between) every corner is where lowpoly/ puts it, within %s units"
 		% [cases, tolerance], "off by %f at %s" % [worst, where])
 
 
@@ -197,6 +299,7 @@ static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, ward
 		var req := CharacterRequest.new()
 		req.body_id = String(case_["body"])
 		req.head_shape = String(case_["head"])
+		req.ears = String(case_.get("ears", ""))
 		req.wardrobe = w
 		for pair in case_["worn"]:
 			req.worn.append({"item": String(pair[0]), "palette": String(pair[1])})
@@ -211,8 +314,9 @@ static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, ward
 		var want: Array = case_["polygons"]
 		var what := String(case_["outfit"]) if not String(case_["outfit"]).is_empty() else ", ".join(items.keys())
 		var label := "%s, %s, %s: %d polygons as lowpoly/ makes them" % [case_["body"], what if not what.is_empty() else "bare",
-			"%s hair (%s)%s" % [case_["hair_color"], HairSettings.describe(req.hair),
-			", under a %s mask" % req.mask["style"] if not req.mask.is_empty() else ""], want.size()]
+			"%s hair (%s)%s%s" % [case_["hair_color"], HairSettings.describe(req.hair),
+			", under a %s mask" % req.mask["style"] if not req.mask.is_empty() else "",
+			", %s ears" % req.ears if req.ears not in ["", "usual"] else ""], want.size()]
 		var mine := _polygons_of(f, [], true)     # all but the face and the mask, drawn on top
 		if f == null or mine.size() != want.size():
 			t.check(false, label, "%d polygons" % (mine.size() if f != null else -1))
@@ -346,11 +450,12 @@ static func _dressing_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wa
 
 ## Hanging cloth as the game draws it: kept on the figure, skinned to the body and its cloth bones, in front of what it
 ## hides; moving smoothly, with no jumps, however slowly the pose changes.
-## A cap that leaves the nape bare (the crown and the back of the mid head) ends at the ear's front and bottom at any
-## thickness: the ear's front and bottom stand straight out the way what is worn stands off the head there, 1 mm out of
-## its edge (lowpoly/heads.py). Read off the figure: none of the cap in front of the ear's front face or under its
-## bottom, and its lower front corner, from the skin out to its full thickness, 1 mm inside both. (Hair is cut along
-## the same lines: TestHair.)
+## A cap that leaves the nape bare (the crown and the back of the mid head) ends at the plane of the ear's front and at
+## 31 at any thickness: the region cover's corner there is lifted the way what is worn stands off the head, so its edge
+## stands straight out (lowpoly/heads.py ear_planes). Until 2026-12 the ear filled that corner; the octagon ears are
+## smaller and stand inside it. Read off the figure: below where hair on the sides ends above the ear, none of the cap
+## in front of the plane of the ear's front face, none of it under 31, and its lower front corner, from the skin out to
+## its full thickness, 1 mm inside both. (Hair is cut along the same lines: TestHair.)
 static func _ears_and_a_cap(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
 	const CX := 12.0
 	const CLEAR := 0.025
@@ -382,8 +487,9 @@ static func _ears_and_a_cap(t: TestReport, library: LowpolyLibrary, wardrobe: Wa
 				# the left ear's front and bottom: the faces of it that face most toward the face, and most down
 				var front_n := Vector3.ZERO
 				var front_at := Vector3.ZERO
-				var bottom := 99.0
-				var top := -99.0
+				var raise := library.body(String(fig[0])).head_raise
+				var bottom := 31.0 - CLEAR + raise             # the level the region cover's corner is lifted along
+				var top := LowpolyHair.ABOVE_EAR + raise      # where hair on the sides ends above the ear
 				for p in f.polygons:
 					if String(p["at"]) != "ear":
 						continue
@@ -393,13 +499,10 @@ static func _ears_and_a_cap(t: TestReport, library: LowpolyLibrary, wardrobe: Wa
 					var n := Vector3.ZERO
 					for i in c.size():
 						n += f.points[c[i]].cross(f.points[c[(i + 1) % c.size()]])
-						top = maxf(top, f.points[c[i]].z)
 					n = n.normalized()
 					if n.y < front_n.y:
 						front_n = n
 						front_at = f.points[c[0]]
-					if n.z < -0.99:
-						bottom = f.points[c[0]].z
 				var on_corner: Array = []
 				var cloth := false
 				for p in f.polygons:
@@ -421,13 +524,13 @@ static func _ears_and_a_cap(t: TestReport, library: LowpolyLibrary, wardrobe: Wa
 								var v: Vector3 = pts[0] + (pts[i] - pts[0]) * (a / 8.0) + (pts[i + 1] - pts[0]) * (b / 8.0)
 								if v.z < bottom + CLEAR - 1e-6:
 									clear = false
-									worst = "%s %s bulk %d: the cap under the ear at %s" % [fig[0], fig[1], bulk, v]
+									worst = "%s %s bulk %d: the cap under 31 beside the ear at %s" % [fig[0], fig[1], bulk, v]
 								if v.z < top - 1e-6:
 									var ahead: float = (v - front_at).dot(front_n)
 									margin = minf(margin, -ahead)
 									if ahead > -1e-6:
 										clear = false
-										worst = "%s %s bulk %d: the cap in front of the ear at %s" % [fig[0], fig[1], bulk, v]
+										worst = "%s %s bulk %d: the cap in front of the ear's plane at %s" % [fig[0], fig[1], bulk, v]
 				on_corner.sort()
 				var span: float = (on_corner.back() - on_corner.front()) if on_corner.size() >= 2 else 0.0
 				# (with a beard beside it the cap's corner is turned a hair's breadth, so its reach is read bare-faced)
@@ -436,7 +539,7 @@ static func _ears_and_a_cap(t: TestReport, library: LowpolyLibrary, wardrobe: Wa
 					worst = "%s %s bulk %d: the cap's lower front corner reaches %f out along the ear" % [fig[0], fig[1], bulk, span]
 				cases += 1
 	t.check(clear and reach,
-		"a cap with the nape bare, on %d figures (five heads and a short body, thickness 1 to 3, with and without a full beard): none of it in front of the ear or under it, %.1f mm or more inside the ear's front and bottom; bare-faced, its edge reaches out its full thickness along them" % [cases, margin * 42.0],
+		"a cap with the nape bare, on %d figures (five heads and a short body, thickness 1 to 3, with and without a full beard): beside the ear none of it in front of the plane of the ear's front or under 31, %.1f mm or more inside them; bare-faced, its edge reaches out its full thickness along them" % [cases, margin * 42.0],
 		worst)
 
 
@@ -576,6 +679,7 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		req.eye_color = String(case_["eye_color"])
 		req.hair_color = String(case_["hair_color"])
 		req.lids = String(case_["lids"])
+		req.eye_size = int(case_.get("eye_size", 0))
 		req.mouth = String(case_["mouth"])
 		var beard := "bare-faced"
 		req.hair = case_["hair"]
@@ -585,8 +689,9 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		var f := LowpolyAssembler.assemble(library, req)
 		var want: Array = case_["polygons"]
 		var mine := _polygons_of(f, ["head", LowpolyAssembler.FACE_PIECE])
-		var label := "%s, %s head, %s skin, %s, mouth %s, %s, %s: %d polygons" % [case_["body"], case_["head"],
-			case_["skin"], case_["lids"], case_["mouth"], "%s eyes, %s hair (%s)" % [case_["eye_color"], case_["hair_color"],
+		var label := "%s, %s head, %s skin, %s%s, mouth %s, %s, %s: %d polygons" % [case_["body"], case_["head"],
+			case_["skin"], case_["lids"], "" if req.eye_size == 0 else " (eyes %s)" % LowpolyFace.size_words(req.eye_size),
+			case_["mouth"], "%s eyes, %s hair (%s)" % [case_["eye_color"], case_["hair_color"],
 			HairSettings.describe(req.hair)], beard, want.size()]
 		if mine.size() != want.size():
 			t.check(false, label, "%d polygons" % mine.size())
@@ -609,6 +714,194 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 				worst = maxf(worst, Vec64.norm(Vec64.sub(f.point64(corners[k]), _vec64(pts[k]))))
 		t.check(wrong.is_empty() and worst <= tolerance, label + " as lowpoly/ draws them (colors, items, corners within %s)" % tolerance,
 			wrong if not wrong.is_empty() else "off by %f" % worst)
+
+
+## The ears (lowpoly/heads.py; owner, 2026-12): each head file has every kind of ear, the usual first, each an upright
+## octagon 1.4 wide, the usual 2.4 tall and the small 1.8, both about the same middle. A character's head has the kind
+## it asks for and only that one (any other: the usual), with the rest of the head as it is; the figure has them, and
+## a pair of glasses rests on whichever it has.
+static func _ears(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+	t.group("low-poly: the ears")
+	const TALL := {"usual": 2.4, "small": 1.8}
+	const MIDDLE := 32.575                                   # the middle of each ear's front (lowpoly/heads.py EAR_MID)
+	var kinds := library.ear_kinds()
+	t.check(Array(kinds) == ["usual", "small"] and LowpolyLibrary.ear_words("usual") == "Usual"
+		and LowpolyLibrary.ear_words("small") == "Small", "two kinds of ear, the usual first: %s" % [kinds])
+	var ok := true
+	var said := ""
+	for shape in library.head_shapes():
+		var full: LowpolyLibrary.Head = library.heads[shape]
+		var rest := 0
+		for p in full.polygons:
+			rest += 0 if String(p["at"][0]) == "ear" else 1
+		for kind in kinds:
+			var h := library.head(shape, kind)
+			var ears := 0
+			var octagons: Array = []                         # [how far back, its middle], each
+			for p in h.polygons:
+				if String(p["at"][0]) != "ear":
+					continue
+				ears += 1
+				ok = ok and String(p["ears"]) == kind
+				var c: PackedInt32Array = p["corners"]
+				if c.size() == 8:                            # the octagon in front, and the one behind it
+					var lo := INF
+					var hi := -INF
+					var back := 0.0
+					for k in c:
+						var q := Vec64.at(h.points64, k)
+						lo = minf(lo, q[2])
+						hi = maxf(hi, q[2])
+						back += q[1] / c.size()
+					octagons.append([back, 0.5 * (lo + hi)])
+					if absf(hi - lo - float(TALL[kind])) > 1e-9:
+						ok = false
+						said = "%s, %s ears: an octagon %f tall" % [shape, kind, hi - lo]
+			octagons.sort()                                  # the two fronts first
+			if not (h.ears == kind and ears == 2 * 12 and octagons.size() == 4 and h.polygons.size() == rest + ears
+					and h.points64 == full.points64):
+				ok = false
+				said = "%s, %s ears: %d ear polygons, %d octagons, %d in all" % [shape, kind, ears, octagons.size(), h.polygons.size()]
+			for o in octagons.slice(0, 2):
+				if absf(float(o[1]) - MIDDLE) > 1e-9:
+					ok = false
+					said = "%s, %s ears: a front's middle at %f" % [shape, kind, o[1]]
+	t.check(ok, "every head has two of each kind of ear, 12 polygons each, upright octagons 2.4 and 1.8 tall about the same middle; the rest of the head the same", said)
+	t.check(library.head("round", "pointed").ears == "usual" and library.head("round") == library.head("round", "usual")
+		and library.head("round", "") == library.head("round"), "an ear kind no head has gives the usual ears; asked twice, the same head")
+
+	var req := CharacterRequest.new()
+	req.body_id = "male_average"
+	req.head_shape = "boxy"
+	req.wardrobe = wardrobe
+	req.glasses = GlassesSettings.clean({"style": "round", "thickness": "thick", "lenses": "clear"})
+	var figures := {}
+	for kind in kinds:
+		req.ears = kind
+		figures[kind] = LowpolyAssembler.assemble(library, req)
+	var tall := {}                                            # the tallest of its octagons (front and back)
+	for kind in kinds:
+		var f: LowpolyFigure = figures[kind]
+		tall[kind] = 0.0
+		for p in f.polygons:
+			if String(p["at"]) == "ear" and (p["corners"] as PackedInt32Array).size() == 8:
+				var lo := INF
+				var hi := -INF
+				for k in p["corners"]:
+					lo = minf(lo, f.point64(k)[2])
+					hi = maxf(hi, f.point64(k)[2])
+				tall[kind] = maxf(float(tall[kind]), hi - lo)
+	var a: LowpolyFigure = figures["usual"]
+	var b: LowpolyFigure = figures["small"]
+	t.check(a.polygons.size() == b.polygons.size() and absf(float(tall["usual"]) - 2.4) < 1e-9 and absf(float(tall["small"]) - 1.8) < 1e-9
+		and b.ears == "small" and a.ears == "usual",
+		"a character with small ears has them on its figure, 1.8 tall, with as many polygons as with the usual", str(tall))
+	# the arms of a pair of glasses end resting on the ear's top: as much lower on small ears as their tops are
+	var settings := {"style": "round", "thickness": "thin", "lenses": "clear"}
+	var drop := true
+	for shape in library.head_shapes():
+		var rests: Array = []
+		var tops: Array = []
+		for kind in kinds:
+			var h := library.head(shape, kind)
+			var made := LowpolyGlasses.pieces(h, 0.0, settings)
+			var top := -INF
+			for p in h.polygons:
+				if String(p["at"][0]) == "ear":
+					for k in p["corners"]:
+						if Vec64.at(h.points64, k)[0] > h.mirror_x:
+							top = maxf(top, Vec64.at(h.points64, k)[2])
+			var end := 0.0                                  # the far end of the left arm: the middle of its end face
+			for q in made[made.size() - 5][0]:
+				end += float(q[2]) / 4.0
+			rests.append(end)
+			tops.append(top)
+		drop = drop and absf((float(rests[0]) - float(rests[1])) - (float(tops[0]) - float(tops[1]))) < 1e-9 \
+			and float(tops[0]) > float(tops[1]) + 0.2
+	t.check(drop, "on every head the glasses' arms rest on the top of whichever ears it has")
+
+
+## A character's eye size (LowpolyFace.size_of): each eye grows or shrinks about one point, the middle of its box, which
+## is the same at every size and half way up the flat part of the face; a brow that would reach past the top of the
+## flat of the face comes down to stay on it, moved straight down; glasses and masks stay as they are.
+static func _eye_sizes(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+	var req := CharacterRequest.new()
+	req.body_id = "female_average"
+	req.head_shape = "oval"
+	req.wardrobe = wardrobe
+	req.eye_set_id = wardrobe.first_eye_set_id()
+	req.lids = "wide_open"
+	req.glasses = GlassesSettings.clean({"style": "round"})
+	var head := library.head(req.head_shape)
+	var flat_middle := 0.5 * (head.face_flat[0] + head.face_flat[1])
+	var roof := head.face_flat[1] - LowpolyFace.BROW_ROOM
+	var by_step := {}
+	for step in [-1, 0, 1]:
+		req.eye_size = step
+		var f := LowpolyAssembler.assemble(library, req)
+		var eye := PackedFloat64Array()                       # the figure's left eye: x, z of every corner in turn
+		var brow := PackedFloat64Array()
+		var glasses := PackedFloat64Array()
+		for p in f.polygons:
+			var piece := String(p["piece"])
+			for k in p["corners"]:
+				var v := f.point64(k)
+				if piece == LowpolyGlasses.PIECE:
+					glasses.append_array(v)
+				elif piece == LowpolyAssembler.FACE_PIECE and v[0] > head.mirror_x and String(p["role"]) != LowpolyFace.ROLE_MOUTH:
+					(brow if String(p["role"]) == LowpolyFace.ROLE_BROW else eye).append_array(PackedFloat64Array([v[0], v[2]]))
+		by_step[step] = {"eye": eye, "brow": brow, "glasses": glasses}
+	var usual: Dictionary = by_step[0]
+	var about: Array = []                                     # the point each size grows the eye about: [x, z]
+	var scaled := true
+	var brows := true
+	var larger_down := 0.0
+	var said := ""
+	for step in [-1, 1]:
+		var now: Dictionary = by_step[step]
+		var k := LowpolyFace.size_of(step) / LowpolyFace.EYE_SIZE
+		var a: PackedFloat64Array = usual["eye"]
+		var b: PackedFloat64Array = now["eye"]
+		scaled = scaled and a.size() == b.size() and not a.is_empty()
+		if not scaled:
+			break
+		var m := [(k * a[0] - b[0]) / (k - 1.0), (k * a[1] - b[1]) / (k - 1.0)]     # b = m + k (a - m)
+		about.append(m)
+		for i in a.size():
+			scaled = scaled and absf(b[i] - (m[i % 2] + k * (a[i] - m[i % 2]))) < 1e-6
+		# the brow: grown as the eye is, and then straight down, if at all, to stay under the top of the flat of the face
+		var ab: PackedFloat64Array = usual["brow"]
+		var bb: PackedFloat64Array = now["brow"]
+		brows = brows and ab.size() == bb.size() and not ab.is_empty()
+		if not brows:
+			break
+		var down: float = (m[1] + k * (ab[1] - m[1])) - bb[1]
+		var top := -INF
+		for i in ab.size():
+			var grown: float = m[i % 2] + k * (ab[i] - m[i % 2])
+			brows = brows and absf(grown - bb[i] - (down if i % 2 == 1 else 0.0)) < 1e-6
+			if i % 2 == 1:
+				top = maxf(top, bb[i])
+		brows = brows and top <= roof + 1e-6 and down >= -1e-9 and (down < 1e-9 or absf(top - roof) < 1e-6)
+		if step > 0:
+			larger_down = down
+		said += "%s: brow down %.2f, its top %.2f under the flat's top; " % [LowpolyFace.size_words(step), down,
+			head.face_flat[1] - top]
+	var same_point: bool = about.size() == 2 and absf(float(about[0][0]) - float(about[1][0])) < 1e-6 \
+		and absf(float(about[0][1]) - float(about[1][1])) < 1e-6 and absf(float(about[0][1]) - flat_middle) < 1e-6
+	t.check(scaled and same_point, "an eye 10% smaller or larger is the usual one grown about one point, the same at "
+		+ "either size and half way up the flat of the face", str(about))
+	var usual_top := -INF
+	var ub: PackedFloat64Array = usual["brow"]
+	for i in range(1, ub.size(), 2):
+		usual_top = maxf(usual_top, ub[i])
+	t.check(brows and usual_top < roof - 1e-6 and larger_down > 0.2,
+		"wide open: the brow grows with the eye, and a larger eye's comes straight down to stay on the flat of the face "
+		+ "(at the usual size it is not moved)", said)
+	var glasses_same := not (usual["glasses"] as PackedFloat64Array).is_empty()
+	for step in [-1, 1]:
+		glasses_same = glasses_same and by_step[step]["glasses"] == usual["glasses"]
+	t.check(glasses_same, "the glasses are the same at every eye size")
 
 
 ## What the cross-check cannot say by itself: the face follows the request, and the mouth gives way to a mustache.

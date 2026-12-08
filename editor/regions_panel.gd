@@ -69,7 +69,7 @@ func _build() -> void:
 			brush_changed.emit())
 	brush.add_child(_bulk)
 
-	_mirror = CheckBox.new()
+	_mirror = EditorPanel.clear_box(CheckBox.new())
 	_mirror.text = "Both sides alike"
 	_mirror.tooltip_text = "On: the right side copies the left. Off: each side is covered on its own, for a sash or " \
 		+ "a one-shouldered top. Turning it back on keeps what was done on the right."

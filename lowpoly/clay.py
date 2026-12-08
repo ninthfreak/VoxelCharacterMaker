@@ -53,7 +53,9 @@ FEM_AVERAGE = dict(
     pelvis=((0, 0.3, 12.3), (4.95, 3.1, 2.7)),
     glute=((2.3, 1.75, 11.6), (2.3, 1.95, 2.35)),
     breast=((2.3, -2.2, 19.6), (2.15, 2.0, 2.2)),
-    breast_slope=((2.1, -1.55, 21.0), (2.05, 1.55, 2.4)),       # the gentle slope down from the collarbone
+    # No slope volume above the breasts (there was one, breast_slope, until 2026-12): the upper chest dips a little
+    # between the collarbone and the bust, seen from the side; with it, it bowed out (owner: "should be slight
+    # concave ... it's actually convex which looks terrible"; NOTES 4zzw). The masculine bodies keep theirs.
     neck=((0, 0.5, 23.8), (0, 0.3, 26.8), 1.85, 1.85),
     head=((0, 0.0, 34.0), (8.0, 7.0, 8.0), 3.9),
     # arm: shoulder, then upper arm, forearm, hand (each a soft elongated form)
@@ -82,9 +84,13 @@ MASC_AVERAGE = dict(
     lats=((3.8, 1.0, 20.6), (1.8, 2.3, 3.2)),
     trapezius=((0, 0.7, 24.0), (3.9, 2.4, 1.6)),
     abdomen=((0, 0.35, 15.6), (4.3, 3.0, 3.5)),
-    pelvis=((0, 0.3, 12.3), (4.9, 3.5, 2.7)),
+    pelvis=((0, 0.7, 12.3), (4.9, 3.1, 2.7)),                  # its front behind the belly's: the front slopes
+                                                                # back to the groin (it was 3.5 deep, a bulge in
+                                                                # front; its back kept; owner, 2026-12; NOTES 4zzy)
     glute=((2.2, 2.2, 11.7), (2.25, 1.8, 2.3)),
-    breast=((2.7, -2.45, 20.8), (2.9, 0.95, 2.0)),              # the chest muscle: broad, its lower edge high
+    breast=((2.7, -1.90, 20.8), (2.9, 1.5, 2.0)),               # the chest muscle: broad, its lower edge high; deep
+                                                                # enough that its rim leaves no crease (it was 0.95
+                                                                # deep, front at the same place; NOTES 4zzx)
     breast_slope=((2.4, -2.0, 21.7), (2.4, 1.2, 1.8)),          # upper chest up to the collarbone
     chest_relief=0.3,                                           # and both stand out from the ribcage only 0.3 as far as the
                                                                 # volumes would (owner, 2026-12: flatter; NOTES 4zzu)
@@ -98,6 +104,35 @@ MASC_AVERAGE = dict(
     calf=((2.85, 0.5, 4.4), (1.8, 1.85, 3.4)),
     heel=((2.9, 0.8, 1.1), (1.5, 1.6, 1.4)),
     foot=((3.0, -1.35, 1.1), (1.9, 3.6, 1.5)),
+)
+
+# The androgynous average (owner, 2026-12; NOTES 4zzz). It is designed by what it leaves out, with its own values,
+# and is not a point between the other two (owner: "more just 'without' characteristics like broad shoulders or
+# feminine hips, rather than only being some point in between the existing models"; half and half of the two read
+# as a woman with a small bust). No bust and no chest muscle: nothing stands out from the ribcage. No lats. The
+# shoulders about as wide as the hips, the ribs no wider than the hips. Hips that do not flare from the waist: the
+# two other averages' hips are almost the same width, so the flare goes by narrower hips (a thicker waist instead
+# would have made the body stocky), and the legs stand in with them. A seat that does not stand out. Arms and neck
+# a little above the feminine ones.
+ANDRO_AVERAGE = dict(
+    ribcage=((0, 0.35, 19.8), (4.62, 3.3, 5.45)),
+    shoulders=((0, 0.4, 22.65), (5.85, 2.6, 1.8)),
+    trapezius=((0, 0.6, 23.9), (3.4, 2.1, 1.5)),
+    abdomen=((0, 0.15, 15.6), (4.0, 2.75, 3.5)),
+    pelvis=((0, 0.5, 12.3), (4.6, 3.0, 2.7)),                   # its front just behind the belly's, as on the masculine
+    glute=((2.1, 1.9, 11.65), (2.15, 1.75, 2.3)),
+    breast=((2.5, -1.5, 20.3), (2.5, 1.5, 2.1)),                # not a volume of this body: only where the chest's patch
+    chest_relief=0.0,                                           # of polygons has its center (body.py PATCHES)
+    neck=((0, 0.5, 23.8), (0, 0.3, 26.8), 1.95, 1.95),
+    head=((0, 0.0, 34.0), (8.0, 7.0, 8.0), 3.9),
+    deltoid=((6.0, 0.4, 22.3), 1.78),
+    upper_arm=((6.55, 0.4, 19.6), (1.48, 1.52, 4.0)),
+    forearm=((7.1, 0.2, 15.0), (1.27, 1.3, 3.9)),
+    hand=((7.5, -0.35, 10.7), (1.0, 1.35, 1.85)),
+    thigh=((2.56, 0.22, 8.9), (2.12, 2.3, 4.0)),
+    calf=((2.71, 0.5, 4.4), (1.72, 1.78, 3.4)),
+    heel=((2.75, 0.78, 1.1), (1.45, 1.55, 1.4)),
+    foot=((2.85, -1.28, 1.1), (1.82, 3.45, 1.5)),
 )
 
 # ------------------------------------------------------------------ the other builds ---
@@ -119,9 +154,15 @@ BUILD_FACTORS = {
     ("female", "slim"): dict(chest=0.78, waist=0.77, hips=0.78, depth=0.85, arm=0.78, leg=0.78, bust=0.72, neck=0.86, feet=0.92, seat=0.78),
     ("female", "heavy"): dict(chest=1.18, waist=1.25, hips=1.18, depth=1.2, arm=1.25, leg=1.25, bust=1.25, neck=1.12, feet=1.08, seat=1.1),
     ("female", "short"): dict(chest=1.1, waist=1.15, hips=1.1, depth=1.12, arm=1.2, leg=1.2, bust=1.1, neck=1.12, feet=1.12, seat=1.05),
-    ("male", "slim"): dict(chest=0.78, waist=0.82, hips=0.85, depth=0.8, arm=0.76, leg=0.78, bust=0.78, neck=0.84, feet=0.92),
+    ("male", "slim"): dict(chest=0.78, waist=0.82, hips=0.8, depth=0.8, arm=0.8, leg=0.78, bust=0.78, neck=0.9, feet=0.92),
     ("male", "heavy"): dict(chest=1.17, waist=1.3, hips=1.25, depth=1.2, arm=1.3, leg=1.3, neck=1.15, feet=1.08),
     ("male", "short"): dict(chest=1.12, waist=1.2, hips=1.15, depth=1.15, arm=1.25, leg=1.25, neck=1.2, feet=1.12),
+    # the androgynous builds: between the other two's factors, the chest and the hips by nearly the same, so that
+    # the shoulders stay about as wide as the hips on every build. (The heavy's legs 1.24: at 1.27 its knee came
+    # 2.77 through a toga's opening when sitting, where check.py allows 2.75; at 1.24, 2.69.)
+    ("androgynous", "slim"): dict(chest=0.79, waist=0.8, hips=0.8, depth=0.82, arm=0.77, leg=0.78, neck=0.85, feet=0.92),
+    ("androgynous", "heavy"): dict(chest=1.18, waist=1.27, hips=1.2, depth=1.2, arm=1.27, leg=1.24, neck=1.13, feet=1.08),
+    ("androgynous", "short"): dict(chest=1.11, waist=1.17, hips=1.12, depth=1.13, arm=1.22, leg=1.22, neck=1.16, feet=1.12),
 }
 # the bands of height from the floor to the top of the neck, and how much of its height each keeps on a short body
 BAND_HEIGHTS = [("foot", 0, 2), ("ankle", 2, 3), ("shin", 3, 6), ("knee", 6, 7), ("lower_thigh", 7, 9), ("upper_thigh", 9, 11),
@@ -158,7 +199,7 @@ def derive(base, chest=1.0, waist=1.0, hips=1.0, depth=1.0, arm=1.0, leg=1.0, bu
     c, r = m["pelvis"]; hip = r[0] * (hips - 1.0)
     put("pelvis", r=(r[0] * hips, r[1] * depth, r[2]))
     c, r = m["glute"]; put("glute", c=(c[0] * hips, c[1] * (1.0 + 0.6 * (depth - 1.0)), c[2]), r=(r[0] * hips, r[1] * seat, r[2]))
-    for name in ("breast", "breast_slope"):
+    for name in [n for n in ("breast", "breast_slope") if n in m]:
         c, r = m[name]; put(name, c=(c[0] * chest, c[1] + front - front0, c[2]), r=(r[0] * bust, r[1] * bust, r[2] * (1.0 + 0.5 * (bust - 1.0))))
     a, b, ra, rb = m["neck"]; m["neck"] = (a, b, ra * neck, rb * neck)
     c, r = m["deltoid"]; m["deltoid"] = ((c[0] + wider, c[1], c[2]), r * arm)
@@ -220,10 +261,23 @@ def squash(base, heights):
     return m
 
 
-def shape(m, bust=1.0, waist=1.0, seat=1.0):
-    """The same body with a fuller bust, a narrower waist or a fuller seat, by these factors (1: as it is). Applied to
-    a build after it is made (derive), so that one build can be given what another is not."""
+def shape(m, bust=1.0, waist=1.0, seat=1.0, pelvis_front=0.0, shoulders=1.0):
+    """The same body with a fuller bust, a narrower waist, a fuller seat or broader shoulders, by these factors (1: as
+    it is), and the pelvis's front this far further forward, its back kept (units). Applied to a build after it is
+    made (derive), so that one build can be given what another is not."""
     m = copy.deepcopy(m)
+    if shoulders != 1.0:                                            # the shoulders: the girdle and the upper back wider, the ribs
+        c, r = m["shoulders"]; wider = r[0] * (shoulders - 1.0)     # kept, and the arms hung that much further out
+        m["shoulders"] = (c, (r[0] * shoulders, r[1], r[2]))
+        if "lats" in m:
+            c, r = m["lats"]; m["lats"] = ((c[0] * shoulders, c[1], c[2]), (r[0] * shoulders, r[1], r[2]))
+        c, r = m["trapezius"]; m["trapezius"] = (c, (r[0] * (1.0 + 0.6 * (shoulders - 1.0)), r[1], r[2]))
+        c, r = m["deltoid"]; m["deltoid"] = ((c[0] + wider, c[1], c[2]), r)
+        for name in ("upper_arm", "forearm", "hand"):
+            c, r = m[name]; m[name] = ((c[0] + wider, c[1], c[2]), r)
+    if pelvis_front:
+        c, r = m["pelvis"]; back = c[1] + r[1]; front = c[1] - r[1] - pelvis_front
+        m["pelvis"] = ((c[0], 0.5 * (back + front), c[2]), (r[0], 0.5 * (back - front), r[2]))
     if seat != 1.0:                                                 # the seat: deeper behind, a little wider and taller
         c, r = m["glute"]
         m["glute"] = ((c[0], c[1] + 0.5 * r[1] * (seat - 1.0), c[2]),
@@ -232,18 +286,26 @@ def shape(m, bust=1.0, waist=1.0, seat=1.0):
         c, r = m["abdomen"]
         m["abdomen"] = (c, (r[0] * waist, r[1] * (1.0 + 0.4 * (waist - 1.0)), r[2]))
     if bust != 1.0:                                 # the bust: fuller, standing further forward; wider by only half as much
-        for name in ("breast", "breast_slope"):         # (wider as well pulls the sides of the chest forward, and the
-            c, r = m[name]                              # back of the low-poly chest then cuts too deep into the clay)
+        for name in [n for n in ("breast", "breast_slope") if n in m]:   # (wider as well pulls the sides of the
+            c, r = m[name]                              # chest forward, and the back of the low-poly chest then cuts
+                                                        # too deep into the clay)
             m[name] = ((c[0], c[1] - 0.5 * r[1] * (bust - 1.0), c[2]),
                        (r[0] * (1.0 + 0.5 * (bust - 1.0)), r[1] * bust, r[2] * (1.0 + 0.5 * (bust - 1.0))))
     return m
 
 
-# Owner, 2026-12, each "just enough to notice without a side-by-side": the average a fuller seat and bust and a
-# narrower waist; the heavy a fuller seat; the short a fuller seat and a narrower waist; the slim a fuller bust and a
-# narrower waist. The masculine bodies are as they were.
+# Owner, 2026-12, each "just enough to notice without a side-by-side": the feminine average a fuller seat and bust
+# and a narrower waist; the heavy a fuller seat; the short a fuller seat and a narrower waist; the slim a fuller
+# bust and a narrower waist. The masculine heavy (owner, 2026-12; NOTES 4zzy): the front of the pelvis where the
+# average's would be flush with the belly (on the others it slopes back), and a fuller seat, a third of the way from
+# his to hers in how far it stands out past the small of the back.
 # A fuller seat than 1.15 comes through a cape in the "reaching" pose (the traveling cloak; check.py).
+# The masculine slim (owner, 2026-12: it "could stand to have broader shoulders and read more masculine in general";
+# NOTES 4zzza): broader shoulders on the same slim ribs, and with its build factors (narrower hips, a thicker neck
+# and arms than the first slim) the average's own proportion of shoulders to hips, 1.2.
 SHAPES = {
+    ("male", "slim"): dict(shoulders=1.08),
+    ("male", "heavy"): dict(pelvis_front=0.275, seat=1.15),
     ("female", "average"): dict(seat=1.15, bust=1.2, waist=0.86),
     ("female", "heavy"): dict(seat=1.15),
     ("female", "short"): dict(seat=1.15, waist=0.86),
@@ -254,7 +316,7 @@ SHAPES = {
 def make_bodies(shapes=SHAPES):
     """Every build's clay, and the band heights of those that are not the average's: (bodies, heights)."""
     bodies = {}; heights = {}
-    for sex, base in (("female", FEM_AVERAGE), ("male", MASC_AVERAGE)):
+    for sex, base in (("female", FEM_AVERAGE), ("androgynous", ANDRO_AVERAGE), ("male", MASC_AVERAGE)):
         bodies[(sex, "average")] = base
         for (s, build), f in BUILD_FACTORS.items():
             if s != sex: continue
@@ -286,7 +348,7 @@ def body(p, m=FEM_AVERAGE, parts=None):
     torso = smin(torso, E("abdomen"), 2.8)
     torso = smin(torso, E("pelvis"), 2.6)
     torso = smin(torso, E("glute"), 1.8)
-    bust = smin(E("breast"), E("breast_slope"), 1.5)
+    bust = smin(E("breast"), E("breast_slope"), 1.5) if "breast_slope" in m else E("breast")
     chest = smin(torso, bust, 1.4)
     f = m.get("chest_relief", 1.0)            # how far the chest stands out from the ribcage, as a share of how far the
     torso = chest if f == 1.0 else torso + f * (chest - torso)       # volumes make it: the two distances mixed

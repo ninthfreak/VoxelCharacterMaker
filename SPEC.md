@@ -21,7 +21,8 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
 - **Style:** low-poly figures at about the level of detail of Final Fantasy VII, without that game's variety of
   character models.
 - **Bodies:** the same conventions (masculine and feminine, three builds each), **plus a "short" body for each**, to
-  use for dwarfs. Eight bodies.
+  use for dwarfs; **and a third body type, androgynous** (owner, 2026-12: "for variety reasons"; "it should be a
+  third body type"), with the same four builds. Twelve bodies, and any body in between them (below).
 - **Heads and faces:** nearly the same system as sections 4 and 5, not voxelized.
 - **Clothing:** the same system as section 7 (regions with a color role and a bulk, plus special shapes), not
   voxelized.
@@ -30,17 +31,108 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   starting point; the masculine average is a first pass the owner called decent, its torso reshaped in 2026-12 (the
   first read as "a baseball umpire's front body pad"): chest forward of the stomach, a narrower waist, a wider upper
   back, and a flat chest (owner: "I'd like the masculine chest to be flatter"; the chest muscles stand out 0.3 as
-  far as their volumes would, `clay.py` `chest_relief`).
+  far as their volumes would, `clay.py` `chest_relief`; no crease at the muscle's edge and no corner standing out
+  as a point, owner 2026-12, `docs/NOTES.md` 4zzx), and a front that slopes back from the waist to the groin, with
+  no bulge at the pelvis (the heavy's front straight down instead, and its seat fuller; 4zzy). The feminine upper
+  chest dips a little between the collarbone and the bust, seen from the side (owner, 2026-12: "should be slight concave, straight could possibly be
+  acceptable, but it's actually convex which looks terrible"; of four levels shown, the most concave: "0%").
+- **The androgynous body is made by what it leaves out** (owner, 2026-12: "more just 'without' characteristics like
+  broad shoulders or feminine hips, rather than only being some point in between the existing models"). Its clay
+  has its own values: no bust and no chest muscle (nothing stands out from the ribcage), no lats, shoulders about
+  as wide as the hips, hips that do not flare from the waist, a seat that does not stand out, arms and neck a
+  little above the feminine ones. A half-and-half mix of the other two was shown first and read as a woman with a
+  small bust (`docs/NOTES.md` 4zzz).
 - **Round forms are cut round their own tips** (owner, 2026-12: the bodies looked built "by layers like on a 3d
   printer"; of three ways shown, "Option 2 does seem to do the job"). Each breast and each buttock cheek is a dome
   patch: cut out of the level rings and filled with rings round its tip. Every body has them, so the masculine chest
   muscles and seat do too. 492 polygons a body, from 344 (`lowpoly/README.md`, "How a body is made").
 - **The other builds work off the average** (owner): they must be compatible enough with the average body that
-  every clothing rule still works. Slim, heavy and short of each sex are made from the average clays and cut the same
-  way, so all eight bodies have the same corners and polygons, regions and joints: each is the average body with its
-  corners moved (`lowpoly/renders/bodies_builds.png`; their shapes are a first pass). The short bodies, 36 tall with
+  every clothing rule still works. Slim, heavy and short of each body type are made from the average clays and cut
+  the same way, so all twelve bodies have the same corners and polygons, regions and joints: each is the average body with its
+  corners moved (`lowpoly/renders/bodies_builds.png`; their shapes are a first pass; the masculine slim was given
+  the average's proportion of shoulders to hips, owner 2026-12: it "could stand to have broader shoulders and read
+  more masculine in general", `docs/NOTES.md` 4zzza). The short bodies, 36 tall with
   the same head, have the same bands at their own, lower heights, so section 3.3's identical row boundaries hold for
   the voxel bodies and the other low-poly builds, not for the short ones; see `lowpoly/README.md`.
+- **A character's body is two values and a switch** (owner, 2026-12: "Using the current bodies as key points along
+  the spectrum, providing both extremes and a center ... a slider for masculine<->feminine and another slider for
+  thin<->heavy"; "Yes, build the sliders with short as a switch"). **Body type**, 0 to 100: feminine at 0,
+  androgynous at 50, masculine at 100. **Build**, 0 to 100: slim at 0, average at 50, heavy at 100. **Short**, on
+  or off. The twelve bodies are the **key bodies**: the nine where both values are 0, 50 or 100, and the three
+  short ones.
+  - **In between, every number of the body is part-way between its key bodies'**: each corner, each joint's pivot,
+    the head's height. First along body type (at the build's key before and at the one after), then along build:
+    `a + (b - a) * share`, on the numbers of the body files. On a key value the key body is used untouched. The
+    polygons, the regions and the joints' shares are the same on every body, so nothing else is mixed, and
+    clothes, hair and held items are built on an in-between body as on any other (`body.py` `mix`,
+    `LowpolyLibrary.body_at`; the two agree bit for bit).
+  - **A short body has no build**: there is one short body a type, so short is mixed along body type only. The
+    build a character had is kept, and is its build again when short is switched off.
+  - **Nothing past the ends**: no body is more feminine than the feminine, or heavier than the heavy.
+  - **Each slider is one line**, and it turns a corner at its middle: from feminine to androgynous the bust and the
+    hips go; from androgynous to masculine the shoulders come. Broad shoulders with a bust is not on it.
+  - A body's name: a key body keeps its own (`female_slim`, `male_short`); one in between is `mix_<type>_<build>`
+    or `mix_<type>_short` (`mix_25_50`, `mix_75_short`). In words: "masculine heavy"; "feminine to androgynous,
+    slim to average". `docs/NOTES.md` 4zzzb; `lowpoly/renders/bodies_between.png`.
+- **A character also has a scale** (owner, 2026-12: "Let's just scale everything evenly, a single scale value of -2
+  to +2 with 0 being default. It's just another way to add visual variety to a theoretical crowd of people"; then
+  "Build it with 4% steps"). A step from -2 to 2, **4% a step**: 92%, 96%, 100%, 104%, 108%
+  (`LowpolyAssembler.SCALE_STEP`, `scale_of`). At 100% every body but the short ones is 1.75 m to the top of its
+  head (42 units), so 1.61 to 1.89 m; the short ones are 1.50 m, so 1.38 to 1.62 m.
+  - **The whole figure is drawn evenly bigger or smaller**, head, hair, clothes and held items, about the point
+    between its feet (the rig's own scale; `LowpolyFigure.scale`). **Nothing is built differently:** the corners,
+    the joints and the clothing are those of the figure at 100%, so a scale can make nothing poke through that does
+    not already. It is not a rule of the figure, so it has no Python twin.
+  - The file keeps the step, not the size: a change to the step size changes every character.
+  - Not separate for the head and the body, and not wider or taller only: that was looked at and left (`docs/NOTES.md` 4zzzd).
+- **A character also has an eye size** (owner, 2026-12: "An eye scale setting. Probably just one step up and one step
+  down. Center of eyes will need to stay the same to be compatible for facial accessories"; then, from mock-ups,
+  "Implement the eyes"). A step from -1 to 1, **10% a step**: the eye box at 0.81, 0.9 or 0.99 of its voxel size
+  (`LowpolyFace.EYE_STEP`, `size_of`; in the editor "Smaller (90%)", "Usual (100%)", "Larger (110%)"). It is the
+  person's, like the eye color: chosen on the Character tab, not tried on the stand.
+  - **Each eye grows or shrinks about its own middle, which does not move**: the middle of its box across the face,
+    and height 33, half way up the flat part of the face. The lids, lash line and brow grow with it. +10% is as
+    large as it can go: the larger eye reaches 5.98 from the center line, and the flat of the face ends at 6.0.
+  - **A brow that would reach past the flat part of the face comes down** to stay 0.03 under its top (37), straight
+    down and no further (`BROW_ROOM`); left where it was, it would stand up to 0.3 units off the forehead (about
+    1 cm life size), seen from the side. At the usual size and the smaller one no brow reaches it, so those faces
+    are as they were. At the larger size the brows of neutral and wink come down 0.01 and wide open's 0.31: **a
+    wide open brow is then no higher than a neutral one** (the eye itself still opens wider). Chosen by the owner
+    from mock-ups over two others: moving every brow closer to its eye at every size (it changes today's faces),
+    and letting it stand off.
+  - **Glasses and masks stay as they are** at every eye size (owner: "I'm NOT concerned with any variety in
+    eyeglasses/masks/etc to match the different eye sizes, in fact I'd prefer to not have it"). At the larger size
+    the eye fills most of a round lens, and the full-face mask's eye holes show the eye's white to their edges
+    (`lowpoly/renders/eye_sizes.png`, row 4).
+  - The mouth and the mustache stay clear of the eyes at every size. Between a straight mouth and the bottoms of the
+    eyes there is 0.75 at the usual size and 0.48 at the larger, for a mustache (`lowpoly/check.py`).
+  - **At the larger size the top edge of a beard's cheeks touches the bottom of the eye**, a sliver 0.020 deep (0.85 mm
+    life size), on every head: the eye is drawn over stubble and a short beard, which lie flush, and its lowest point is
+    just behind the top edge of a medium or long one. Left so (owner, 2026-12: "The beard thing is fine") rather than lower the cheeks of every beard; the check
+    holds it to 0.025.
+  - The file keeps the step (version 17, `eye_size`); an older character's eyes are the usual size.
+- **A character also has its ears** (owner, 2026-12): **usual** or **small**. The old ear, a wedge sloping down to
+  its tip, was replaced ("I don't like the way the top of the ear is a downward slope"). The new one is a
+  "Mr. Potato Head" ear, low-poly: seen from the front, an **upright octagon**, the same top and bottom ("a simple,
+  cartoony, representation that reads properly as what it's supposed to be"), **thin** ("thin over thick"), not
+  tilted ("the tilt it's at makes it look asymmetrical when viewed face on").
+  - The usual ear is **2.4 tall** and the small one **1.8** ("For the standard ear, 2.4 will work. Small ear can be
+    about the size of 1.8"); both **1.4 wide** (out from the head) and **0.8 deep**, the corners cut so all eight
+    sides are even, about the same middle (height 32.575, a little under the middle of the eyes, 33).
+  - Its front face lies in the plane of the head's side seam, 1 mm in front of it, so it faces forward: from the
+    front it is the octagon, from the side a thin edge. It stands straight out and runs straight back. Its inner edge is pushed 0.1 into the head; it is a
+    separate closed piece, and nothing of the head is cut for it. The owner offered "the same connection area to
+    the head if that makes design simpler": it does not, so the small ear is the usual one made smaller.
+  - It stands at most 1.40 off the head, under the 1.5 a bob stands off, so a bob still covers it.
+  - Every head file has both kinds; a character's head is the file with the other kind left out
+    (`LowpolyLibrary.head(shape, ears)`, `heads.py` `with_ears`). Glasses rest on the top of whichever it has, and a
+    gas mask's straps go round them.
+  - Hair on the sides still ends at 34.175 above the ear, and on a bald head sideburns still stop there
+    (`ABOVE_EAR`, which was the old ear's top), so there is skin between them and the ear's top (33.775 usual,
+    33.475 small). Left so: moving that line changes every hair style.
+  - An item that covers the back of the mid head (`mid_head.*.B`) covers round the ear, and the ear stands through
+    it. Nothing does that today: caps end at 31 and in front of the ear's plane, and the hood is a shape of its own.
+  - The file keeps the kind by name (version 18, `ears`); an older character has the usual ears.
 - **Joints: the body is one skin that bends.** Each corner follows one part, or several in a fixed share (blended
   skinning). Rigid pieces with rounded ends were built and compared, and rejected for the body
   (`lowpoly/renders/joints_rigid_or_bend.png`). **Clothing may need to be different** from the body at the joints;
@@ -130,12 +222,13 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   voxel blocks; the characters and what they hold are not. Items are made in the same editor, from simple shapes
   placed, turned and sized, as in a beginner's CAD tool (section 7.5).
 
-**Where this stands:** `lowpoly/README.md`. In short: eight bodies (slim, average, heavy and short, for each sex) are
+**Where this stands:** `lowpoly/README.md`. In short: twelve bodies (slim, average, heavy and short, for each of the
+three body types) are
 cut so that their polygons follow the region map of section 3.4, with the shares and pivots that make them bend;
 ordinary garments from the wardrobe file go onto them and bend with them. The five heads of section 4 are rebuilt as rounded low-poly
 forms that keep what section 4 says every head shares (size, eye box, ears). The faces of section 5 are rebuilt on
 them: eye sets and their palettes, the lid states, lids, brows and the six skin tones. Section 7.4's special
-shapes are rebuilt (straps, skirt, cape, hood), so all seven starter outfits dress all eight bodies, and facial hair is
+shapes are rebuilt (straps, skirt, cape, hood), so all seven starter outfits dress all twelve bodies, and facial hair is
 rebuilt for the new face (four parts and one length). The voxel drawn shape has no low-poly form: the owner chose fixed
 shape types with a few settings each in its place (2026-11): long beard, ponytail, bun, horns, pauldrons (section
 7.4). All of that is made in Python first (`lowpoly/`), and the game builds it the same way in Godot (`core/lowpoly/`,
@@ -342,7 +435,8 @@ rotation; forward/back swing is unaffected.
 
 ### 3.3 The six bodies
 
-*Voxel figures (removed in phase 5); the eight low-poly bodies replace them (section 0).*
+*Voxel figures (removed in phase 5); the twelve low-poly key bodies, and the bodies in between them, replace them
+(section 0).*
 
 All six share **identical row boundaries** (so one region map serves all) and the same head socket. (The low-poly
 short bodies keep the same bands at lower heights: section 0.) Widths (chest / waist / hips) and depths:
@@ -400,11 +494,10 @@ fit — §5); strong keeps its square jaw under a
 rounded crown; boxy stays boxy. *(Low-poly, owner 2026-12: under the jaw both draw in toward the neck; neither ends
 in a flat base as wide as the jaw.)*
 
-*Low-poly ears (owner, 2026-12; NOTES 4zzl, 4zzm):* each ear sits at the lower front corner of the facet it is on
-(behind the side seam, between heights 31 and 37). Its front and bottom stand straight out of the head the way hair
-stands off it there, 1 mm outside the hair's edge, so hair on that facet ends at the ear's front and bottom
-at any thickness and does not grow in front of the ear or under it. The ear narrows toward its tip at the back and top
-only; its root and tip are the sizes they were.
+*Low-poly ears (owner, 2026-12):* an upright octagon on each side, usual or small (section 0). Until 2026-12 each ear
+filled the lower front corner of the facet it is on, its front and bottom standing out the way hair stands off the
+head there (NOTES 4zzl, 4zzm); the corner of the region cover is still lifted that way, so hair and a cap end along
+the same lines, now in front of and under the ear rather than at its faces.
 
 ## 5. Faces: eyes, lids and brows
 
@@ -413,7 +506,8 @@ the lids drive; see below.) *The low-poly face (section 0) keeps the eye sets, t
 colors and skin tones, draws the eye as an oval with a lash line and a brow of its own, and adds a mouth.*
 
 - A face is a **skin-tight overlay** (bulk 0) on the face plane **y = 5**: it recolors head voxels, never adds volume.
-- **The eyes are the same size on every head, always** (owner). Every head must give both eye boxes *and the brow
+- **The eyes are the same size on every head, always** (owner). (Since 2026-12 a character can have eyes a step
+  smaller or larger, section 0; that is the person's, on any head.) Every head must give both eye boxes *and the brow
   row above them* a flat face with nothing in front; a test fails any head that cannot. (The oval's corner rounding
   was eased one step for this.)
 - **Eye box:** 5 wide × 6 tall, all four corners rounded. Screen-left eye x6–10, screen-right eye x13–17, rows
@@ -556,14 +650,21 @@ eye set's colored ring is its "iris" role (version 8; before, "pupil"). Facial h
 (version 9); an older file's facial hair items are left out as it is read. Gas mask palettes and painted face mask
 textures are kept by name (version 13; an older file gets the starter ones). Hair is seven values and a tie color of
 a saved character (version 14); an older file's hair items are left out as it is read, and a character that wore one
-has a stock style in its place (Ponytail or Bun if the item had that shape, otherwise Short back and sides).
+has a stock style in its place (Ponytail or Bun if the item had that shape, otherwise Short back and sides). A saved
+character's body is three values (version 15: `body_type`, `body_build`, `body_short`; section 0); an older file
+names one of the twelve bodies (`body_id`), and opens as that body. A saved character has a scale (version 16:
+`scale`, a step from -2 to 2; section 0); in an older file every character is at 0, and a value past the ends is
+read as the end. A saved character has an eye size (version 17: `eye_size`, a step from -1 to 1; section 0), the
+same way. A saved character has its ears (version 18: `ears`, "usual" or "small"; section 0); in an older file every
+character has the usual ears.
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
 it was re-picked as by hand; any other becomes the nearest of the 64 (by distance in OKLab). What it spelled the old
 way ("colourways", "armour", "moustache") is read. Nothing changes on disk until the wardrobe is saved.
 
-A **saved character** (`core/character_def.gd`) is who someone is: body, head, skin, hair color and eye color (each a natural one, or one of the 64),
+A **saved character** (`core/character_def.gd`) is who someone is: body (body type, build and short: file version
+15), head, skin, hair color and eye color (each a natural one, or one of the 64),
 eye set, brows, resting eyelids and mouth, hair (the cut's four lengths, a front, a back, something on top and a tie
 color: file version 14), a face accessory (with its palette, if it has more than one), facial hair (a length for each
 of four areas of the face: file version 9), the clothes worn, and what it holds in each hand.
@@ -734,7 +835,7 @@ figure) must exist **exactly once**; the editor and the game both call it. This 
 reason for building the editor in-engine: two implementations of bulk generation would drift.
 
 Features (roughly in priority order):
-- **Preview:** any of 6 bodies × 5 heads × lid states; orbit/pan/zoom; front/back/side buttons; solo an item.
+- **Preview:** any body (section 0) × 5 heads × lid states; orbit/pan/zoom; front/back/side buttons; solo an item.
 - **How the tabs are laid out** (owner's usability check, 2026-12; `docs/NOTES.md` 4zq, 4zr). The rules, so that
   what is added later keeps to them:
   - **One bar above the view for the figure shown: Body, Head, Pose, Shading.** The same four on every tab, and what
@@ -742,6 +843,22 @@ Features (roughly in priority order):
     character"; Character: an animation). **The bar is on every tab and is never
     hidden**: where it is not used (the Items tab, with the item shown on its own) it is grayed out and says why.
     These are not repeated at the top of pages.
+  - **Body is a row of its own, above the rest of the bar: two sliders, a switch and the scale** (owner, 2026-12;
+    it was a menu of the twelve bodies).
+    `Body  Feminine [slider] Masculine  Slim [slider] Heavy  [ ] Short  Smaller [slider] Larger`. A body slider goes
+    in steps of 5, with a mark at each end and at the middle (the key bodies); the scale slider has five places,
+    -2 to 2, a mark at each, 100% at the middle. A slider is worked with the mouse only:
+    the wheel and the arrow keys do nothing to it (the wheel belongs to the page under the pointer, the arrows
+    to the chosen part on the Items tab).
+    - **On the Character tab the row is the character's own body.** The figure follows a slider as it is
+      dragged, and the drag is one undo step when it is let go. A press on the track, or on Short, is one step.
+    - **On the other tabs the same row is the try-on** (below): no undo step, and the character keeps its own.
+    - **Under Short the Slim to Heavy slider is grayed out where it stands, and says why** (a short body has one
+      build). It keeps its place, and the build it shows is the body's again when Short is switched off.
+    - **The view is framed for the figure at 100%**, so a larger character fills more of it and a smaller one less,
+      and every step fits. A view moved by hand keeps its distance when the scale changes. The status line names a
+      scale that is not 100% ("feminine average, at 108%, oval head"); the Who page gives the step ("Scale: +2
+      (108%)").
   - **Each tab's column is pages (sub-tabs), and a page starts with its job.** A list of things to choose from
     stays in sight above the part of the page that scrolls. A list inside the scrolling part shows all its rows
     and has no scroll bar of its own: a list that scrolls inside a page that scrolls holds the mouse wheel.
@@ -785,7 +902,7 @@ Features (roughly in priority order):
     does not apply is grayed out where it stands and says why (Sides and Back under hair that hangs, where they show
     what is built: long; Front with no hair standing on top; Tie color without a ponytail), and so is an entry of a
     menu (Spikes with no hair standing on top). What was chosen is kept, and comes back when it applies again.
-  - **Clothes and Items make parts and change nothing of a character.** A body or a head chosen in the bar
+  - **Clothes, Items and Misc make parts and change nothing of a character.** A body or a head chosen in the bar
     there is a try-on: the part is seen on another body, the character keeps its own, and there is nothing to undo
     or save. **The body being tried on is remembered from tab to tab**, a visit to the Character tab included (it
     used to be lost there: "it doesn't always maintain context of which body is selected"); the status line says
@@ -849,6 +966,11 @@ Features (roughly in priority order):
   natural colors, each a square beside its name, and then "Another color...", which opens the same chart; a color
   chosen there is then an entry of the menu. The Brows menu has "follow the hair color", the natural hair colors,
   and "Another color...".
+- **Eye size** is a menu just under Eye color: Smaller (90%), Usual (100%), Larger (110%). A choice is one undo
+  step ("Set eye size of Farmer"), and the Who page gives it ("Eye size: Larger (110%)"). A menu, as every other
+  choice on that page is; three places do not need a slider.
+- **Ears** is a menu just under Eye size: Usual, Small. One undo step ("Set ears of Farmer"); the Who page gives it
+  ("Ears: Small"). The person's own: the other tabs show the character with them, and the stand has the usual ears.
 - **Wardrobe panel:** items list (category, **layer**). The Clothes tab's
   list and the Character tab's both put clothes under a heading for each layer, the outermost at the top, so the
   order read down the list is the order seen on the figure.
@@ -875,8 +997,26 @@ Features (roughly in priority order):
   markers, and a **pose preview** (arms raised, mid-stride, sitting) — the real test of part splits and pivots.
 - **Files:** native dialogs, Open / Save / Save As, Ctrl+S to the current file, unsaved-changes prompt, reopen last
   file. The File and Edit menus show their keys. (The owner strongly dislikes browser-style file handling; this was the reason an HTML editor was rejected.)
-- **Export:** .vox (MagicaVoxel), STL for 3D printing (with the edge-contact fix so it is manifold), OBJ if useful.
-  *(Voxel; not built. The low-poly bodies and heads have OBJ copies in `lowpoly/bodies/` and `lowpoly/heads/`.)*
+- **Files to 3D print** (owner, 2026-12: "an exporter for undressed bodies"; "just the neutral pose for now"; "any
+  body created by the two sliders"; heads "an extra part ... with a slightly tighter fitting neck connection" and "a
+  separate export"; "1:12 scale"). File menu: **Export body for printing...** and **Export head for printing...**,
+  each a native save dialog and an STL file (`editor/print_export.gd`).
+  - **The body:** the body the tab shows (any the sliders reach, short or not, at its scale), bare, standing at
+    rest whatever pose is shown, its arms and feet merged with it into one closed solid. The neck is cut level where the head's flat
+    underside meets it, and a peg 5 mm across stands 8 mm up from the cut, its top chamfered.
+  - **The head:** the head the tab shows, at the character's scale, bare (no hair; the face is color only and is not in it), merged with its
+    ears (the character's own kind on the Character tab, the usual on the stand; a file name says "small_ears"), upright on its flat underside, with a hole up into it for the peg: 0.15 mm wider all round (0.2 on the
+    first print), 0.5 mm deeper, its mouth chamfered, ending in a cone so it needs no supports.
+  - The peg and the hole are at the same place under the head on every body, so any head fits any body: across at
+    the middle, in depth half a unit behind it, which leaves at least 2.47 mm of neck round the peg on every body.
+    **The peg and the hole are the same size at every scale**, so any head fits any body at any scale too; at 92%
+    the thinnest neck leaves 1.99 mm round the peg.
+  - **1:12, in millimeters**: an average body is 146 mm tall with its head at 100%, a short one 125 mm; at 108%,
+    158 mm and 135 mm. Any other size is the slicer's scaling. A file name says a scale that is not 0
+    (`body_masculine_heavy_scale-1_1-12.stl`, `head_oval_scale+2_1-12.stl`). Axes as the asset files (section 2): it faces -y, z up, standing at 0.
+  - Before writing, the editor checks the solid is closed, one piece and wound outward, and writes nothing if not.
+  - Not built: poses, clothing, hair, color (STL has none). *(The voxel plan was .vox, STL with an edge-contact fix,
+    and OBJ. The low-poly bodies and heads also have OBJ copies in `lowpoly/bodies/` and `lowpoly/heads/`.)*
 - **Undo/redo** for every edit.
 
 **Accessibility:** never encode meaning in red vs green alone; use labels, shapes or a color-blind-safe palette
@@ -969,7 +1109,9 @@ The two that still apply as written: the coordinate test from §2, and the wardr
   brow row a flat face; every lid state lands on every head.
 - A parametric garment generates without gaps on all six bodies; bulk-0 adds no voxels.
 - Wardrobe file round-trips unchanged (save → load → save is identical).
-- STL export of a dressed figure is watertight.
+- STL export of a dressed figure is watertight. *(Built for the bare body and the head, each one closed solid, on
+  every body the sliders reach and every head, at 100% and at the smallest scale: `tests/test_print.gd`. Dressed:
+  not built.)*
 
 ## 13. Open questions (for the owner, when relevant)
 
@@ -982,4 +1124,6 @@ The two that still apply as written: the coordinate test from §2, and the wardr
   open jacket or a V-neck cannot show the layer underneath down the middle; and slots (at most one item per layer
   and body part), which the editor does not enforce.
 - Exact animation set and how faces change during animation (blink timing, talking).
+- **More kinds of ear.** Usual and small are built (section 0). A larger ear and pointed ears were asked for once
+  and set aside; what the mock-ups found is in `docs/NOTES.md` 4zzzf: an ear that grows upward shows through a bob.
 - Authoring canvas size (32 recommended) and whether the 24-wide reference box matters for gameplay.

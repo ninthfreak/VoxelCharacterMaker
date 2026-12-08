@@ -124,6 +124,8 @@ var _skin_pick: OptionButton = null
 var _brow_pick: OptionButton = null
 var _hair_color_pick: OptionButton = null
 var _eye_color_pick: OptionButton = null
+var _eye_size_pick: OptionButton = null
+var _ears_pick: OptionButton = null
 var _eye_pick: OptionButton = null
 var _eye_palette_pick: OptionButton = null
 var _hair_style_pick: OptionButton = null ## a stock style: every hair value at once
@@ -153,10 +155,11 @@ var _outfits: OutfitPanel = null
 var _clothes_rows: VBoxContainer = null
 var _summary: Label = null
 var _guard := 0
+var _body_before: Array = []        ## the character's body when a body slider was taken hold of (_body_of)
 
 ## What a choice is called in the Edit menu ("Set hair of Farmer").
 const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone", "hair_color": "hair color",
-	"eye_color": "eye color", "eye_set_id": "eyes",
+	"eye_color": "eye color", "eye_size": "eye size", "ears": "ears", "eye_set_id": "eyes",
 	"eye_palette": "eye colors", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "cut_top": "hair length on top",
 	"cut_sides": "hair length on the sides", "cut_back": "hair length at the back", "cut_nape": "hair length at the nape",
 	"hair_front": "bangs", "hair_back": "hair behind", "hair_on_top": "spikes or crest", "hair_tie": "hair tie color",
@@ -229,6 +232,16 @@ func _build() -> void:
 	_eye_color_pick = picker(face, "Eye color", [], [],
 		func(value: String) -> void: _choose_color("eye_color", _eye_color_pick, value, "Eye color"))
 	_eye_color_pick.tooltip_text = "One of the natural eye colors, or (Another color...) any of the game's colors."
+	var sizes: Array = []
+	for step in range(LowpolyFace.EYE_STEPS[0], LowpolyFace.EYE_STEPS[1] + 1):
+		sizes.append(str(step))
+	_eye_size_pick = picker(face, "Eye size", sizes, sizes.map(func(v: String) -> String: return LowpolyFace.size_words(int(v))),
+		func(value: String) -> void: _choose_eye_size(int(value)))
+	_eye_size_pick.tooltip_text = "The eyes 10% smaller or larger, each about its own middle. Glasses and masks stay as they are."
+	var kinds := editor.library.ear_kinds() if editor.library != null else ([] as Array[String])
+	_ears_pick = picker(face, "Ears", kinds, kinds.map(func(v: String) -> String: return LowpolyLibrary.ear_words(v)),
+		func(value: String) -> void: _choose("ears", value))
+	_ears_pick.tooltip_text = "The usual ears, or small ones. Glasses rest on them and a mask's strap goes around them."
 
 	heading(face, "Hair")
 	_hair_color_pick = picker(face, "Hair color", [], [],
@@ -351,12 +364,84 @@ func shown_head() -> String:
 	return c.head_shape if c != null else head_shape
 
 
-## A body or a head chosen in the bar here is the character's own (on the other tabs it is only tried on).
+## The ears: the character's own.
+func shown_ears() -> String:
+	var c := who()
+	return c.ears if c != null else ""
+
+
+## The scale: the character's own.
+func shown_scale() -> int:
+	var c := who()
+	return c.scale if c != null else editor.scale_step
+
+
+## A scale chosen on the row here is the character's own (on the other tabs it is only tried on). One undo step, as
+## a body is: a slider held and moved is one step, made when it is let go.
+func scale_chosen(step: int) -> void:
+	var c := who()
+	if c == null:
+		super(step)                                      # no character: the plain figure, at the scale chosen
+		return
+	if _guard > 0:
+		return
+	var was := c.scale
+	c.scale = step
+	editor.scale_step = step                             # its own now: nothing else is being tried on in its place
+	if not _body_dragging and was != step:
+		editor.commit("Set scale of %s" % c.name, self)
+	_refresh_summary()
+	rebuild()
+
+
+## The build kept under a short body: the character's own.
+func shown_build_kept() -> int:
+	var c := who()
+	return c.body_build if c != null else editor.kept_build
+
+
+## A body chosen with the sliders here is the character's own (on the other tabs it is only tried on): its two values
+## and its switch. One undo step; a slider held and moved is one step too, made when it is let go, and the figure
+## follows it on the way.
+func body_values_chosen(body_type: int, body_build: int, short: bool) -> void:
+	var c := who()
+	if c == null:
+		super(body_type, body_build, short)              # no character: the plain figure, on the body chosen
+		return
+	if _guard > 0:
+		return
+	var was := _body_of(c)
+	c.body_type = body_type
+	c.body_build = body_build
+	c.body_short = short
+	editor.body_id = c.body_id                           # its own now: nothing else is being tried on in its place
+	_gray_build()
+	if not _body_dragging and _body_of(c) != was:
+		editor.commit("Set body of %s" % c.name, self)
+	_refresh_summary()
+	rebuild()
+
+
+func body_drag_started() -> void:
+	var c := who()
+	_body_before = _body_of(c) if c != null else []
+
+
+func body_drag_ended() -> void:
+	var c := who()
+	if c != null and not _body_before.is_empty() and _body_of(c) != _body_before:
+		var only_scale := _body_of(c).slice(0, 3) == _body_before.slice(0, 3)
+		editor.commit(("Set scale of %s" if only_scale else "Set body of %s") % c.name, self)
+	_body_before = []
+
+
+## The values the body's row sets: the body's two and its switch, and the scale.
+static func _body_of(c: CharacterDef) -> Array:
+	return [c.body_type, c.body_build, c.body_short, c.scale]
+
+
 func body_chosen() -> void:
-	if who() == null:
-		rebuild()                                        # no character: the plain figure, on the body chosen
-	else:
-		_choose("body_id", option_value(_body_pick))
+	rebuild()
 
 
 func head_chosen() -> void:
@@ -506,6 +591,23 @@ func load_character(c: CharacterDef) -> void:
 		editor.select_character(c.id)
 
 
+## An eye size chosen (a step: -1, 0 or 1): the current character's from now on. One undo step; choosing the size it
+## has already is none.
+func _choose_eye_size(step: int) -> void:
+	if _guard > 0:
+		return
+	var c := who()
+	if c == null:
+		editor.set_status_hint("There is no character yet: press New on the Who page.")
+		return
+	if c.eye_size == step:
+		return
+	c.eye_size = step
+	editor.commit("Set eye size of %s" % c.name, self)
+	_refresh_summary()
+	rebuild()
+
+
 ## Put a saved outfit on the character.
 func wear_outfit(name: String) -> void:
 	var c := who()
@@ -551,6 +653,10 @@ func refresh() -> void:
 		eye_icons.append(EditorPanel.swatch(GameColors.eye_color(name)))
 	_fill_color_menu(_eye_color_pick, GameColors.EYE_COLOR_NAMES, eye_icons,
 		eye_color if GameColors.is_eye(eye_color) else GameColors.DEFAULT_EYE, "%s")
+	select_value(_eye_size_pick, str(c.eye_size if c != null else 0))
+	var head := editor.library.head(shown_head(), c.ears if c != null else "") if editor.library != null else null
+	if head != null:
+		select_value(_ears_pick, head.ears)                  # (an ear kind no head has shows as the one drawn)
 	# brows: the character's own hair color, or another: a natural one, or any of the game's
 	var brow_values: Array = [""]
 	var brow_icons: Array = [null]
@@ -595,7 +701,7 @@ func refresh() -> void:
 		var id_now := String(shown.get(spot[0]))
 		_fill_slot(_spot_picks[spot[0]], GarmentItem.HELD, id_now, "(nothing)")
 		_fill_palettes(_spot_palette_picks[spot[0]], w.item(id_now), String(shown.get(spot[1])))
-	for menu in [_skin_pick, _hair_color_pick, _eye_color_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _accessory_pick,
+	for menu in [_skin_pick, _hair_color_pick, _eye_color_pick, _eye_size_pick, _ears_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _accessory_pick,
 			_right_pick, _left_pick, _outfit_pick] + _spot_picks.values():
 		(menu as OptionButton).disabled = c == null      # no character: nothing to choose for
 
@@ -789,7 +895,7 @@ func _rebuild_clothes_rows() -> void:
 			title.add_theme_color_override("font_color", GRAY)
 			_clothes_rows.add_child(title)
 		var line := HBoxContainer.new()
-		var check := CheckBox.new()
+		var check := EditorPanel.clear_box(CheckBox.new())
 		check.text = "%s   (%s)" % [it.name, it.category]
 		check.button_pressed = _worn_index(id) >= 0
 		check.disabled = c == null
@@ -855,10 +961,14 @@ func _refresh_summary() -> void:
 	if editor.library.body(c.body_id) != null:
 		body_name = editor.library.body(c.body_id).display_name()
 	lines.append("Body: %s, %s head, %s skin" % [body_name, c.head_shape, c.skin_tone])
+	lines.append("Scale: %s" % LowpolyAssembler.scale_words(c.scale))
 	lines.append("Eyelids: %s; brows %s" % [EyeLids.display_name(c.lids),
 		"follow the hair color" if shown.brow_hair.is_empty() else shown.brow_hair])
 	lines.append("Eyes: %s, %s" % [c.eye_color, _in_palette(eyes.name, eyes.palettes.size(), shown.eye_palette)
 		if eyes != null else "basic"])
+	lines.append("Eye size: %s" % LowpolyFace.size_words(c.eye_size))
+	var head := editor.library.head(c.head_shape, c.ears)
+	lines.append("Ears: %s" % LowpolyLibrary.ear_words(head.ears if head != null else c.ears))
 	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))
 	lines.append("Hair: %s, %s" % [c.hair_color, HairSettings.describe(c.hair_chosen())])
 	lines.append("Facial hair: %s" % FacialHairSettings.describe(c.facial()))

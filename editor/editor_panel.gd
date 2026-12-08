@@ -167,6 +167,7 @@ func make_list(parent: Container, height: int = 0, multi: bool = false) -> ItemL
 ## colors show on the editor's dark ground as well as its lightest do.
 static var _swatches := {}
 static var _marks := {}
+static var _boxes := {}
 
 
 static func swatch(color: Color) -> Texture2D:
@@ -198,6 +199,42 @@ static func row_mark(on: bool) -> Texture2D:
 					image.set_pixel(x, y, Color(shade.r, shade.g, shade.b, a))
 		_marks[on] = ImageTexture.create_from_image(image)
 	return _marks[on]
+
+
+## The square mark of a box that is on or off: an outline, with a check in it when on. Drawn here for the same
+## reason as the round one: the theme's own unchecked box is dark on dark, and looks like no box at all. `faint`:
+## for a box that cannot be changed now.
+static func box_mark(on: bool, faint: bool = false) -> Texture2D:
+	var key := "%s|%s" % [on, faint]
+	if not _boxes.has(key):
+		var side := 18
+		var image := Image.create(side, side, false, Image.FORMAT_RGBA8)
+		image.fill(Color(0, 0, 0, 0))
+		var shade := Color.WHITE if on else Color8(150, 156, 170)
+		if faint:
+			shade.a = 0.45
+		for y in range(2, 16):
+			for x in range(2, 16):
+				if x < 4 or x > 13 or y < 4 or y > 13:              # the outline, two pixels thick
+					image.set_pixel(x, y, shade)
+		if on:                                                   # the check: down to the right, then up further
+			for k in 4:
+				for thick in 3:
+					image.set_pixel(5 + k, 8 + k + thick - 1, shade)
+			for k in 6:
+				for thick in 3:
+					image.set_pixel(8 + k, 11 - k + thick - 1, shade)
+		_boxes[key] = ImageTexture.create_from_image(image)
+	return _boxes[key]
+
+
+## Give a check box the square marks drawn here (box_mark), so that it shows as a box whether it is on or off.
+static func clear_box(box: CheckBox) -> CheckBox:
+	box.add_theme_icon_override("checked", box_mark(true))
+	box.add_theme_icon_override("unchecked", box_mark(false))
+	box.add_theme_icon_override("checked_disabled", box_mark(true, true))
+	box.add_theme_icon_override("unchecked_disabled", box_mark(false, true))
+	return box
 
 
 ## Fill an OptionButton and select `current`, without firing item_selected. `icons`: a picture for each entry (a

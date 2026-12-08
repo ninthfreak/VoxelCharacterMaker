@@ -11,6 +11,10 @@ extends RefCounted
 
 var body_id: String = "male_average"
 var head_shape: String = "round"
+## The kind of ear (LowpolyLibrary.ear_kinds): "" or "usual" for the usual ears, "small".
+var ears: String = ""
+## How big the whole character is: a step from -2 to 2, 0 as the files are (LowpolyAssembler.scale_of).
+var scale: int = 0
 var wardrobe: Wardrobe = null
 ## Clothing: Array of {"item": id, "palette": name}
 var worn: Array = []
@@ -56,6 +60,8 @@ var hair_color: String = GameColors.DEFAULT_HAIR
 ## The character's eye color: one of the natural eye colors (GameColors.EYE_COLOR_NAMES), or the name of any of the
 ## game's colors. The iris of an eye set takes it.
 var eye_color: String = GameColors.DEFAULT_EYE
+## The character's eye size: a step from -1 to 1, 0 the usual (LowpolyFace.size_of). Glasses and masks keep theirs.
+var eye_size: int = 0
 ## Only this item of the clothes is worn, for the editor's "solo an item"; hair and facial hair stay. "" = all.
 var solo_item: String = ""
 

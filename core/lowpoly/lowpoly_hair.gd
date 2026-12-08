@@ -18,7 +18,7 @@ extends RefCounted
 ## back center (7), and up in the head's own heights. On the figure's right the same, mirrored.
 
 const BOB_STEPS := 3.125            ## a bob stands 1.5 off the head: more than an ear does, so it covers the ears
-const EAR_TOP := LowpolyFacialHair.EAR_TOP
+const ABOVE_EAR := LowpolyFacialHair.ABOVE_EAR
 const CROWN_LINE := 39.4            ## the top's hair comes down to here all round (the head's second ring), and to the hairline in front
 const RIM := 31.0                   ## the bottom of the ears (the head's fourth ring); hair hangs from here
 const RIM_RING := 3
@@ -30,7 +30,7 @@ const HAIRLINE := [[0.0, 38.5], [1.0, 38.5], [2.0, 38.9], [3.0, CROWN_LINE]]
 const SLABS := {
 	"top": [[0.0, 1.0, 38.5, 38.5, CROWN_LINE, CROWN_LINE], [1.0, 2.0, 38.5, 38.9, CROWN_LINE, CROWN_LINE],
 		[2.0, 3.0, 38.9, CROWN_LINE, CROWN_LINE, CROWN_LINE]],
-	"sides": [[2.0, 3.0, 38.9, 37.0, 38.9, CROWN_LINE], [3.0, 4.5, EAR_TOP, EAR_TOP, CROWN_LINE, CROWN_LINE],
+	"sides": [[2.0, 3.0, 38.9, 37.0, 38.9, CROWN_LINE], [3.0, 4.5, ABOVE_EAR, ABOVE_EAR, CROWN_LINE, CROWN_LINE],
 		[4.5, 5.5, RIM, RIM, CROWN_LINE, CROWN_LINE]],
 	"back": [[5.5, 7.0, RIM, RIM, CROWN_LINE, CROWN_LINE]],
 	"nape": [[4.5, 5.5, 30.3, 29.4, RIM, RIM], [5.5, 7.0, 29.4, 28.8, RIM, RIM]],

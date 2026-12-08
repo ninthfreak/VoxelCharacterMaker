@@ -5,7 +5,7 @@ extends Control
 ## The in-engine character editor (SPEC.md section 8), as four separate tabs:
 ##
 ##   Clothes       every clothing item with all its parameters and its special
-##                 shapes, cycled through the eight bodies
+##                 shapes, cycled through the bodies
 ##   Items         held items (weapons, shields, tools, potions), built from simple parts
 ##   Character     any combination of the above, as a whole character, posed; saved characters
 ##                 (the tab was called Preview: PreviewWorkspace). A character's hair is its own values, chosen here:
@@ -33,6 +33,10 @@ const APP_NAME := "Character Maker"
 const OLD_TAB_NAMES := {"Preview": "Character", "Face & Hair": "Character", "Hair": "Character"}
 ## How long a message stays up by the pointer.
 const TOAST_SECONDS := 4.5
+const EXPORT_BODY_TIP := "The body shown, at its scale, bare and standing at rest, as an STL file to 3D print at 1:12, in millimeters. " \
+	+ "Without its head: a peg stands up from the neck."
+const EXPORT_HEAD_TIP := "The head shown, at its scale, bare, as an STL file to 3D print at 1:12, in millimeters. " \
+	+ "A file of its own, with a hole underneath for the body's peg."
 
 signal wardrobe_replaced
 
@@ -71,6 +75,18 @@ var body_id: String:
 		if who == null:
 			_plain_body = value
 		_try_body = "" if who == null or value == who.body_id else value
+		var v := LowpolyLibrary.body_values(value)
+		if not v.is_empty() and not bool(v["short"]):
+			_kept_build = int(v["build"])
+## The build that comes back when a short body on the stand is no longer short (a short body has no build, and the
+## slim to heavy slider keeps its place under it): the current character's own while the stand shows its body,
+## otherwise the one last chosen on the stand.
+var kept_build: int:
+	get:
+		var who := current_character()
+		return who.body_build if who != null and _try_body.is_empty() else _kept_build
+	set(value):
+		_kept_build = value
 var head_shape: String:
 	get:
 		if not _try_head.is_empty():
@@ -82,9 +98,26 @@ var head_shape: String:
 		if who == null:
 			_plain_head = value
 		_try_head = "" if who == null or value == who.head_shape else value
+## The scale on the stand (CharacterDef.scale: a step from -2 to 2), tried on as a body is: the current
+## character's own, unless another was chosen on a tab that makes parts. (Not `scale`: a Control has its own.)
+var scale_step: int:
+	get:
+		if _try_scale != NO_TRY:
+			return _try_scale
+		var who := current_character()
+		return who.scale if who != null else _plain_scale
+	set(value):
+		var who := current_character()
+		if who == null:
+			_plain_scale = value
+		_try_scale = NO_TRY if who == null or value == who.scale else value
 var _try_body := ""                  ## a body being tried on ("": the character's own)
 var _try_head := ""
+const NO_TRY := 99                   ## no scale is being tried on
+var _try_scale := NO_TRY
+var _plain_scale := 0
 var _plain_body := "male_average"    ## the figure shown when the wardrobe has no character
+var _kept_build := 50
 var _plain_head := "round"
 ## The pose and shading the figure is shown in: one choice for every tab, as the body is (the bar above each view).
 var pose: String = Poses.REST
@@ -111,13 +144,17 @@ var _who_ids: Array[String] = []
 
 var _open_dialog: FileDialog = null
 var _save_dialog: FileDialog = null
+## Where a file to print is saved, and which one it is: "body" or "head".
+var _export_dialog: FileDialog = null
+var _exporting := ""
+var _export_dir := ""
 var _unsaved_dialog: ConfirmationDialog = null
 var _message_dialog: AcceptDialog = null
 var _pending_after_prompt: Callable = Callable()
 ## Which document the open unsaved-changes prompt is about.
 var _prompt_doc := ""
 
-enum FileMenu { NEW, OPEN, SAVE, SAVE_AS, REOPEN_LAST, QUIT }
+enum FileMenu { NEW, OPEN, SAVE, SAVE_AS, REOPEN_LAST, QUIT, EXPORT_BODY, EXPORT_HEAD }
 enum EditMenu { UNDO, REDO }
 
 
@@ -194,6 +231,12 @@ func _build_ui() -> void:
 	file_popup.add_item("Save as...", FileMenu.SAVE_AS, KEY_MASK_CMD_OR_CTRL | KEY_MASK_SHIFT | KEY_S)
 	file_popup.add_separator()
 	file_popup.add_item("Reopen last file", FileMenu.REOPEN_LAST)
+	file_popup.add_separator()
+	# Files to 3D print: the body and the head on the stand, each a file of its own (PrintExport).
+	file_popup.add_item("Export body for printing...", FileMenu.EXPORT_BODY)
+	file_popup.set_item_tooltip(file_popup.get_item_index(FileMenu.EXPORT_BODY), EXPORT_BODY_TIP)
+	file_popup.add_item("Export head for printing...", FileMenu.EXPORT_HEAD)
+	file_popup.set_item_tooltip(file_popup.get_item_index(FileMenu.EXPORT_HEAD), EXPORT_HEAD_TIP)
 	file_popup.add_separator()
 	file_popup.add_item("Quit", FileMenu.QUIT)
 	file_popup.id_pressed.connect(_on_file_menu)
@@ -315,6 +358,14 @@ func _build_dialogs() -> void:
 	_message_dialog.title = APP_NAME
 	add_child(_message_dialog)
 
+	_export_dialog = FileDialog.new()
+	_export_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+	_export_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_export_dialog.use_native_dialog = true
+	_export_dialog.add_filter("*.stl", "STL file, to 3D print")
+	_export_dialog.file_selected.connect(func(path: String) -> void: export_for_printing(_exporting, path))
+	add_child(_export_dialog)
+
 
 func _current() -> Workspace:
 	if _tabs == null or _tabs.current_tab < 0:
@@ -366,6 +417,7 @@ func character_request() -> CharacterRequest:
 	var request := who.make_request(wardrobe) if who != null else CharacterRequest.make(body_id, head_shape, wardrobe)
 	request.body_id = body_id
 	request.head_shape = head_shape
+	request.scale = scale_step
 	return request
 
 
@@ -382,12 +434,13 @@ func _validate_character() -> void:
 func _to_own_body() -> void:
 	_try_body = ""
 	_try_head = ""
+	_try_scale = NO_TRY
 
 
 ## Whether the stand shows another body or head than the current character's own.
 func trying_on() -> bool:
 	var who := current_character()
-	return who != null and (body_id != who.body_id or head_shape != who.head_shape)
+	return who != null and (body_id != who.body_id or head_shape != who.head_shape or scale_step != who.scale)
 
 
 ## The current character as it is, on its own body and head (the Character tab). With no character, a plain figure.
@@ -657,6 +710,59 @@ func _on_file_menu(id: int) -> void:
 			guard_unsaved(reopen)
 		FileMenu.QUIT:
 			_quit_when_safe()
+		FileMenu.EXPORT_BODY, FileMenu.EXPORT_HEAD:
+			_exporting = "body" if id == FileMenu.EXPORT_BODY else "head"
+			var shown := _shown()
+			var body := library.body(String(shown[0])) if library != null else null
+			var head := library.head(String(shown[1]), String(shown[3])) if library != null else null
+			if body == null or head == null:
+				_message("There is no body or head to export.")
+				return
+			_export_dialog.title = "Export the body for printing" if _exporting == "body" else "Export the head for printing"
+			_export_dialog.current_file = PrintExport.body_file_name(body, int(shown[2])) if _exporting == "body" \
+				else PrintExport.head_file_name(head, int(shown[2]))
+			if _export_dir.is_empty() and wardrobe != null and not wardrobe.path.is_empty():
+				_export_dir = wardrobe.path.get_base_dir()
+			if not _export_dir.is_empty():
+				_export_dialog.current_dir = _export_dir
+			_export_dialog.popup_centered_ratio(0.6)
+
+
+## The body, head, scale and ears the tab showing shows: [body id, head shape, scale step, ear kind]. The Character
+## tab shows the character's own, whatever is tried on elsewhere; the tabs that make parts, the stand's.
+func _shown() -> Array:
+	var ws := _current()
+	if ws == null:
+		return [body_id, head_shape, scale_step, ""]
+	return [ws.shown_body(), ws.shown_head(), ws.shown_scale(), ws.shown_ears()]
+
+
+## Write the body or the head shown (`what`: "body" or "head"), at its scale, to `path`, as a solid to 3D print. Says
+## what was written, or why nothing was. Returns whether it wrote it.
+func export_for_printing(what: String, path: String) -> bool:
+	var target := path if path.to_lower().ends_with(".stl") else path + ".stl"
+	_export_dir = target.get_base_dir()
+	var shown := _shown()
+	var body := library.body(String(shown[0]))
+	var head := library.head(String(shown[1]), String(shown[3]))
+	var step := int(shown[2])
+	var size := LowpolyAssembler.scale_of(step)
+	var tris := PrintExport.body_solid(body, size) if what == "body" else PrintExport.head_solid(head, size)
+	var made := PrintExport.check(tris)
+	if tris.is_empty() or int(made["open_edges"]) != 0 or int(made["pieces"]) != 1 or float(made["volume"]) <= 0.0:
+		_message("Could not make one closed solid of the %s, so nothing was written. (%d open edges, %d pieces)" \
+			% [what, int(made["open_edges"]), int(made["pieces"])])
+		return false
+	var title := "%s: %s, scale %s, 1:%d, mm" % [APP_NAME, "body %s at rest, no head" % body.id if what == "body" \
+		else "head %s, %s ears" % [head.shape, head.ears], LowpolyAssembler.scale_words(step), PrintExport.SCALE]
+	var err := PrintExport.write_stl(target, tris, title)
+	if err != OK:
+		_message("Could not write %s: %s" % [target, error_string(err)])
+		return false
+	var tall := (made["high"] as Vector3).z - (made["low"] as Vector3).z
+	set_status_hint("Wrote %s: 1:%d, %d mm tall%s" % [target.get_file(), PrintExport.SCALE, roundi(tall),
+		" with its peg" if what == "body" else ", with the hole for the peg"])
+	return true
 
 
 ## Quit, after asking about anything unsaved. File > Quit and the window's

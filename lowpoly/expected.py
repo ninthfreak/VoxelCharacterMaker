@@ -6,9 +6,14 @@ The Godot side (core/lowpoly/, runtime/lowpoly_rig.gd) builds characters from th
 tests/test_lowpoly.gd builds each case below and holds every corner to the place given here, to LOWPOLY_TOLERANCE.
 Godot's vectors are single precision, so the two agree to about a hundred-thousandth of a unit, not exactly.
 
-Posed: every body standing, with the round head; and every test pose on two bodies, the feminine average and the
-masculine short (the short one has its own heights and its head set lower). Each case lists the body file's
-corners, then the head file's, as they stand in that pose: x across, y depth, z up, in the files' units.
+Posed: every body standing, with the round head; and every test pose on three bodies, the feminine average, the
+masculine short (the short one has its own heights and its head set lower) and one in between the key bodies. Each
+case lists the body file's corners, then the head file's, as they stand in that pose: x across, y depth, z up, in the
+files' units.
+
+Bodies in between (body.py "bodies in between"; BETWEEN_BODIES): a character's body is two values and a switch, and
+anywhere but on a key body it is a mix of the key bodies' files round it. Five of them stand here, three are dressed,
+and they hold, carry and make a fist with the rest: Godot mixes its own (LowpolyLibrary.body) and is held to these.
 
 Layers: three more dressed cases wear plain test garments in each layer (underclothes, clothes, outerwear, armor, over
 everything), put on in an order that is not the layers', and a skirt as outerwear worn before a plain one.
@@ -45,7 +50,7 @@ and an uneven test texture), and the gas mask (on the bare head), on every head
 raised as a body raises it: every polygon in order, corners to a ten-thousandth, and its role (the mask, a dot, a gas
 mask's rim, glass, can, band or strap).
 
-Fists (held.fist): every body's right hand closed, and two left hands, on bare bodies with the round head: the hand's
+Fists (held.fist): the right hand of eleven bodies closed (two of them in between the key bodies), and two left hands, on bare bodies with the round head: the hand's
 polygons hidden (their numbers in the figure) and the fist's polygons in order, corners to a ten-thousandth.
 """
 import json, os, sys
@@ -58,7 +63,10 @@ import body as lb, heads as hd, pose as ps, dress as ld, facial_hair as fh, game
 
 OUT = os.path.join(os.path.dirname(HERE), "tests", "lowpoly_expected.json")
 TOLERANCE = 0.001           # units: a twenty-fourth of a millimeter
-POSED_BODIES = ("female_average", "male_short")
+POSED_BODIES = ("female_average", "male_short", "mix_30_85")
+# Bodies in between the key bodies (body.py "bodies in between"): between two body types at a key build, between two
+# builds at a key body type, between both on either side of the middle, and a short one between two body types.
+BETWEEN_BODIES = ("mix_25_50", "mix_100_25", "mix_30_85", "mix_70_15", "mix_75_short")
 
 
 def load(path):
@@ -84,16 +92,16 @@ def cases(tables):
     poses = {name: v["parts"] for name, v in tables["poses"].items()}
     head = load(hd.head_path("round"))
     out = []
-    for sex, build in lb.BODIES:
-        body_id = f"{sex}_{build}"
-        data = load(lb.body_path(sex, build))
+    for body_id in [f"{sex}_{build}" for sex, build in lb.BODIES] + list(BETWEEN_BODIES):
+        data = lb.body_data(body_id)
         for pose_name in (sorted(poses) if body_id in POSED_BODIES else ["rest"]):
             out.append({"body": body_id, "head": "round", "pose": pose_name, "points": posed(data, head, poses[pose_name])})
     return out
 
 
 # (body, head, outfit or what is worn, hair: a stock style's name, the values, or None for a bald head, hair color,
-# facial hair: {area: length}, features: a face accessory, mask: the character's mask values, drawn over the face)
+# facial hair: {area: length}, features: a face accessory, mask: the character's mask values, drawn over the face,
+# ears: a kind of ear, heads.EAR_KINDS; the usual if not given)
 SHORT = "Short back and sides"
 DRESSED = [("female_average", "round", outfit, style, "black")
            # every hair that hangs or is tied, under each outfit (the traveling one has a cloak, its hood lowered)
@@ -101,6 +109,11 @@ DRESSED = [("female_average", "round", outfit, style, "black")
                                  ("toga", "Bun"), ("traveling", "Shoulder length"))] + \
           [("male_short", "strong", "everyday", "Fade", "auburn"), ("male_short", "strong", "dress", None),
            ("male_heavy", "boxy", "overalls", None, "red", fh.values(fh.PARTS, "medium")),   # bald: the beard is his hair color all the same
+           # bodies in between the key bodies (BETWEEN_BODIES): clothes, hair and hanging cloth are made from the body
+           # as it stands, so nothing of them is kept for a body
+           ("mix_30_85", "round", "everyday", "Shoulder length", "brown"),
+           ("mix_70_15", "oval", "traveling", SHORT, "black"),
+           ("mix_75_short", "boxy", "dress", "Bob with bangs", "auburn"),
            ("female_heavy", "oval", [("test_skirt_two", "default"), ("test_straps_wide", "default")], "Long, parted", "blond"),
            ("male_slim", "heart", [("test_wrap_two", "default"), ("test_cape_wide", "default")], "Undercut, swept", "black"),
            # long hair over a cape, on a short body
@@ -147,7 +160,10 @@ DRESSED = [("female_average", "round", outfit, style, "black")
                                                              "hair_front": "straight", "hair_back": "long"}, "red"),
            # bangs are left off under a mask (the mask itself is drawn over the face, and checked on its own)
            ("female_average", "round", [], "Bob with bangs", "black", {}, [], {"style": "full_face"}),
-           ("male_average", "oval", [], "Spiky", "brown", {}, [], {"style": "gas"})]
+           ("male_average", "oval", [], "Spiky", "brown", {}, [], {"style": "gas"}),
+           # small ears: hair over the sides and a cap over the crown beside them; a bald head's beard up to them
+           ("female_average", "round", [("tunic", "default"), ("test_cap", "default")], SHORT, "brown", {}, [], {}, "small"),
+           ("male_heavy", "boxy", [], None, "auburn", fh.values(fh.PARTS, "long"), [], {}, "small")]
 CLOTH_POSES_ALL = ("female_average",)        # every test pose; the others: standing, sitting and mid stride
 CLOTH_POSES = ("rest", "sitting", "mid_stride")
 # Not a game pose: every part turned about all three axes, the pelvis too, so that cloth is laid over a figure turned
@@ -221,11 +237,11 @@ def test_items(wardrobe):
     }
 
 
-def figure_from_files(body_id, head_name):
+def figure_from_files(body_id, head_name, ears=None):
     """A body dict as body.build makes it, but from the files the game reads (assets/lowpoly/), so that Python and
-    Godot dress exactly the same corners."""
-    sex, build = body_id.split("_")
-    data = load(lb.body_path(sex, build)); head = load(hd.head_path(head_name))
+    Godot dress exactly the same corners. ears: the kind of ear (heads.EAR_KINDS; the first if not given)."""
+    data = lb.body_data(body_id); head = hd.with_ears(load(hd.head_path(head_name)), ears)
+    sex, build = data["sex"], data["build"]
     V = np.array(data["vertices"], float)
     polys = []; shares = {}
 
@@ -254,7 +270,7 @@ def figure_from_files(body_id, head_name):
     bands = {k: (v[0], v[1], lb.BANDS[k][2], lb.BANDS[k][3]) for k, v in data["heights"].items()}
     return dict(sex=sex, build=build, polys=polys, bands=bands, shares=shares,
                 pivots={k: tuple(v["pivot"]) for k, v in data["parts"].items()},
-                info=dict(head=head_name, head_dz=data["head_raise"]))
+                info=dict(head=head_name, head_dz=data["head_raise"], ears=ears or hd.EAR_KIND))
 
 
 def hair_of(tables, style):
@@ -281,9 +297,10 @@ def dressed(tables, wardrobe):
         facial = case[5] if len(case) > 5 else {}                        # its facial hair: {area: length}
         features = case[6] if len(case) > 6 else []                      # a face accessory
         mask = case[7] if len(case) > 7 else {}                          # a mask: the bangs are left off under it
+        ears = case[8] if len(case) > 8 else hd.EAR_KIND                # the kind of ear
         cut, tie = hair_of(tables, style)
         worn = wardrobe.outfit(outfit) if isinstance(outfit, str) else outfit
-        body = figure_from_files(body_id, head_name)
+        body = figure_from_files(body_id, head_name, ears)
         look = ld.dress(body, wardrobe, worn, features=wardrobe.hair(cut, tie) + features + wardrobe.beard(facial), hair=hair,
                         masked=bool(mask))
         polys = [{"points": [[round(float(x), 3) for x in v] for v in q["pts"]], "color": rgb(q["rgb"]), "by": q["by"] or ""}
@@ -296,7 +313,7 @@ def dressed(tables, wardrobe):
             _, laid = ps.laid(body, look, ps.from_game(poses[pose_name]))
             cloths[pose_name] = [{"points": [[round(float(x), 3) for x in v] for v in pts], "color": rgb(cloth.colors[role]),
                                   "role": role, "by": cloth.name} for cloth, made in laid for pts, role in made]
-        out.append({"body": body_id, "head": head_name, "outfit": outfit if isinstance(outfit, str) else "",
+        out.append({"body": body_id, "head": head_name, "ears": ears, "outfit": outfit if isinstance(outfit, str) else "",
                     "worn": [[i, pal] for i, pal in worn], "items": {i: extra[i] for i, _ in worn if i in extra},
                     "hair": cut, "hair_tie": tie, "hair_color": hair, "features": [[i, pal] for i, pal in features],
                     "facial": facial, "mask": mask, "notes": look.notes, "polygons": polys, "cloths": cloths,
@@ -321,22 +338,28 @@ FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "Bob
          ("male_average", "round", "tan", "brown", "neutral", "open", "Spiky", "black",
           {"mustache": "long", "sideburns": "medium", "goatee": "short", "cheeks": "stubble"}),
          ("male_heavy", "boxy", "light", "blue", "neutral", "smile", None, "red", {"goatee": "long", "cheeks": "medium", "sideburns": "long"}),
-         ("female_short", "heart", "tan", "brown", "neutral", "smile", "Long, parted", "red", {})]
+         ("female_short", "heart", "tan", "brown", "neutral", "smile", "Long, parted", "red", {}),
+         # a character's eye size, a step down or up (the last number): wide open at the larger size, its brows brought
+         # down onto the flat of the face; and the smaller size under a long mustache
+         ("female_average", "oval", "light", "blue", "wide_open", "open", "Bob with bangs", "brown", {}, 1),
+         ("male_average", "strong", "tan", "hazel", "skeptical", "frown", SHORT, "black", fh.values(fh.PARTS, "long"), -1),
+         ("male_slim", "heart", "medium", "green", "neutral", "smile", None, "auburn", {}, 1)]
 
 
 def faces(tables, wardrobe):
     out = []
-    for body_id, head_name, skin, eye_color, lids, mouth, style, hair_color, facial in FACES:
+    for body_id, head_name, skin, eye_color, lids, mouth, style, hair_color, facial, *more in FACES:
+        step = more[0] if more else 0                                 # the character's eye size: -1, 0 or 1
         cut, tie = hair_of(tables, style)
         features = wardrobe.hair(cut, tie) + wardrobe.beard(facial)
         look = ld.dress(figure_from_files(body_id, head_name), wardrobe, [], skin=skin, features=features, hair=hair_color,
-                        eyes=dict(eye_set="standard", palette="default", color=eye_color, lids=lids), mouth=mouth,
+                        eyes=dict(eye_set="standard", palette="default", color=eye_color, lids=lids, size=fc.size_of(step)), mouth=mouth,
                         special_shapes=("facial_hair", "hair"))
         polys = [{"points": [[round(float(x), 4) for x in v] for v in q["pts"]], "color": "#%02x%02x%02x" % tuple(int(c) for c in q["rgb"]),
                   "by": q["by"] or "", "unlit": bool(q.get("unlit", False)), "piece": q["piece"]}
                  for q in look.polys if q["piece"] in ("head", "face")]
         out.append({"body": body_id, "head": head_name, "skin": skin, "eye_set": "standard", "eye_palette": "default", "eye_color": eye_color,
-                    "lids": lids, "mouth": mouth, "hair": cut, "hair_color": hair_color, "facial": facial, "polygons": polys})
+                    "lids": lids, "eye_size": step, "mouth": mouth, "hair": cut, "hair_color": hair_color, "facial": facial, "polygons": polys})
     return out
 
 
@@ -411,7 +434,7 @@ HELD_ITEMS = {
 
 # (body, hand, item): on bare bodies with the round head
 HELD = [("female_average", "R", "test_sword"), ("female_average", "L", "test_axe"), ("male_short", "R", "test_bottle"),
-        ("male_heavy", "L", "test_shield"), ("male_short", "L", "test_sword")]
+        ("male_heavy", "L", "test_shield"), ("male_short", "L", "test_sword"), ("mix_70_15", "R", "test_sword")]
 
 
 def held_cases():
@@ -430,21 +453,23 @@ GLASSES = [("round", "female_average", {"style": "round", "thickness": "thin", "
            ("oval", "male_short", {"style": "square", "thickness": "thick", "lenses": "solid"}),
            ("heart", "female_slim", {"style": "round", "thickness": "thick", "lenses": "none"}),
            ("boxy", "male_heavy", {"style": "square", "thickness": "thin", "lenses": "tinted"}),
-           ("strong", "female_short", {"style": "round", "thickness": "thin", "lenses": "clear"})]
+           ("strong", "female_short", {"style": "round", "thickness": "thin", "lenses": "clear"}),
+           ("round", "female_average", {"style": "round", "thickness": "thick", "lenses": "clear"}, "small")]
 
 
 def glasses_cases(tables):
     out = []
-    for head_name, body_id, settings in GLASSES:
-        head = load(hd.head_path(head_name))
-        raise_ = load(lb.body_path(*body_id.split("_")))["head_raise"]
+    for head_name, body_id, settings, *kind in GLASSES:
+        ears = kind[0] if kind else hd.EAR_KIND
+        head = hd.with_ears(load(hd.head_path(head_name)), ears)
+        raise_ = lb.body_data(body_id)["head_raise"]
         made = gl.pieces(head, tables["eyes"]["box"], fc.EYE_SIZE, settings, raise_)
-        out.append({"head": head_name, "body": body_id, "raise": raise_, "settings": settings,
+        out.append({"head": head_name, "ears": ears, "body": body_id, "raise": raise_, "settings": settings,
                     "polygons": [{"points": [[round(float(x), 4) for x in v] for v in pts], "role": role} for pts, role in made]})
     return out
 
 
-# (head, body for its raise, settings)
+# (head, body for its raise, settings, and the kind of ear if not the usual)
 MASKS = [("round", "female_average", {"style": "full_face", "texture": "plain"}),
          ("heart", "male_short", {"style": "full_face", "texture": "hockey"}),
          ("boxy", "female_heavy", {"style": "full_face", "texture": "plain"}),
@@ -454,7 +479,7 @@ MASKS = [("round", "female_average", {"style": "full_face", "texture": "plain"})
          ("strong", "female_short", {"style": "full_face", "texture": "War paint"}),
          ("heart", "female_slim", {"style": "full_face", "texture": "uneven"}),
          ("round", "female_average", {"style": "gas"}), ("strong", "male_short", {"style": "gas"}),
-         ("heart", "female_heavy", {"style": "gas"})]
+         ("heart", "female_heavy", {"style": "gas"}), ("boxy", "male_average", {"style": "gas"}, "small")]
 
 
 def uneven_texture():
@@ -469,13 +494,14 @@ def mask_cases(tables):
     with open(game.wardrobe_path()) as fh:
         textures = dict(json.load(fh).get("mask_textures", {}), uneven=uneven_texture())
     out = []
-    for head_name, body_id, settings in MASKS:
+    for head_name, body_id, settings, *kind in MASKS:
+        ears = kind[0] if kind else hd.EAR_KIND
         if settings.get("texture", "plain") not in mk.TEXTURES:
             settings = dict(settings, paint=textures[settings["texture"]])
-        head = load(hd.head_path(head_name))
-        raise_ = load(lb.body_path(*body_id.split("_")))["head_raise"]
+        head = hd.with_ears(load(hd.head_path(head_name)), ears)
+        raise_ = lb.body_data(body_id)["head_raise"]
         made = mk.pieces(head, tables["eyes"]["box"], fc.EYE_SIZE, settings, raise_)
-        out.append({"head": head_name, "body": body_id, "raise": raise_, "settings": settings,
+        out.append({"head": head_name, "ears": ears, "body": body_id, "raise": raise_, "settings": settings,
                     "polygons": [{"points": [[round(float(x), 4) for x in v] for v in pts], "role": role} for pts, role in made]})
     return out
 
@@ -483,7 +509,7 @@ def mask_cases(tables):
 # (body, spot, item): on bare bodies with the round head
 CARRIED = [("female_average", "hip_L", "test_sword"), ("female_heavy", "hip_R", "test_sword"),
            ("male_short", "back", "test_sword"), ("male_heavy", "hip_R", "test_axe"), ("female_slim", "back", "test_shield"),
-           ("male_average", "hip_L", "test_bottle")]
+           ("male_average", "hip_L", "test_bottle"), ("mix_30_85", "hip_L", "test_sword"), ("mix_75_short", "back", "test_shield")]
 
 
 def carried_cases():
@@ -499,7 +525,8 @@ def carried_cases():
 
 # (body, hand): on bare bodies with the round head
 FISTS = [(b, "R") for b in ("female_slim", "female_average", "female_heavy", "female_short", "male_slim",
-                            "male_average", "male_heavy", "male_short")] + [("female_average", "L"), ("male_short", "L")]
+                            "male_average", "male_heavy", "male_short", "androgynous_average", "mix_30_85", "mix_75_short")] + \
+        [("female_average", "L"), ("male_short", "L")]
 
 
 def fist_cases():

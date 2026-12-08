@@ -103,12 +103,12 @@ static func _clips(t: TestReport) -> void:
 
 
 ## How the clips stand on the ground, and how far a cycle of each that travels goes, against lowpoly/pose.py (the
-## expected file's "standing": two bodies from the game's files); and a rig standing as its pose says.
+## expected file's "standing": three bodies, one of them in between the key bodies); and a rig standing as its pose says.
 static func _standing(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("animation: standing on the ground, and how far a cycle goes")
 	var expected := JsonIO.read_dict(EXPECTED_PATH)
 	var all: Dictionary = expected.get("standing", {})
-	if not t.check(all.size() == 2, "tests/lowpoly_expected.json has the clips standing on two bodies",
+	if not t.check(all.size() == 3, "tests/lowpoly_expected.json has the clips standing on three bodies",
 			"run: python3 lowpoly/expected.py"):
 		return
 	var samples: Dictionary = expected["animations"]

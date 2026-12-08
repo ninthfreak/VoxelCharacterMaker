@@ -7,11 +7,12 @@ edge loop, every polygon lies in exactly one region, and each polygon is tagged 
 
 Heights are the voxel rows: the clay's unit is one voxel, so the band table is the same table.
 
-Eight bodies: slim, average, heavy and short, for each sex. Every one is cut from its own clay (clay.py, made from
-the sex's average clay) by the same cutter, so all eight have the same polygons, made of the same corners in the
-same order, with the same regions and joints: each is the feminine average with its corners moved, and every
-clothing rule works on it as it does on the average. A short body has the same bands at its own, lower heights
-(clay.short_heights); everything here reads a body's heights from its own band table, body["bands"].
+Twelve bodies: slim, average, heavy and short, for each of three body types (feminine, androgynous, masculine).
+Every one is cut from its own clay (clay.py, made from its type's average clay) by the same cutter, so all twelve
+have the same polygons, made of the same corners in the same order, with the same regions and joints: each is the
+feminine average with its corners moved, and every clothing rule works on it as it does on the average. A short
+body has the same bands at its own, lower heights (clay.short_heights); everything here reads a body's heights
+from its own band table, body["bands"].
 
 The body is one skin that bends at its joints (see "joints" below); each corner's shares are in the body file.
 
@@ -58,11 +59,14 @@ FOOT_Y = [-4.2, -2.8, -0.9, 1.0, 2.05]
 # here is the average body's; a short body's are moved to its own bands (clay.Heights).
 TORSO = {
     "female": [(26.6, .35), (26, .35), (25, .5), (24, .5), (22.6, .4), (21.3, .3), (20, .25), (18.4, .25), (17, .2), (15, 0.0), (14, .1), (12.6, .3)],
-    "male": [(26.6, .35), (26, .35), (25, .5), (24, .6), (22.75, .45), (21.6, .4), (20, .4), (18.4, .45), (17, .4), (15, .35), (14, .15), (12.6, .3)],
-}                                   # (the masculine chest's centers moved back with torso B, 2026-12: its upper back is wider)
+    "androgynous": [(26.6, .35), (26, .35), (25, .5), (24, .55), (22.65, .42), (21.4, .35), (20, .35), (18.4, .35), (17, .3), (15, .2), (14, .3), (12.6, .5)],
+    "male": [(26.6, .35), (26, .35), (25, .5), (24, .6), (22.75, .45), (21.6, .4), (20, .4), (18.4, .45), (17, .4), (15, .35), (14, .5), (12.6, .65)],
+}                                   # (the masculine chest's centers moved back with torso B, 2026-12: its upper back is wider;
+                                    # the hip's two with the front of his pelvis, 2026-12, NOTES 4zzy)
+SEXES = ("female", "androgynous", "male")   # the feminine first: every body is checked against the feminine average
 BUILDS = ("average", "slim", "heavy", "short")
 BODIES = {(sex, b): dict(model=clay.BODIES[(sex, b)], torso=TORSO[sex], heights=clay.Heights(clay.HEIGHTS.get((sex, b))))
-          for sex in ("female", "male") for b in BUILDS}
+          for sex in SEXES for b in BUILDS}
 HIP_RINGS = [11.6]                      # rings between the hip ring and the leg opening: one through the fullest part of the seat
 HOLE = dict(side=11.0, oblique=10.6, lift=0.7, cols={120: 9.95, 160: 9.75})  # the leg opening: its height at the side, at
                                         # the front oblique, under the seat (a curve through 11 at the side, 9.7 at 155 and
@@ -206,7 +210,7 @@ def hip_ring(zs, at, c_point=None, snap=(True, True)):
 #
 # A polygon of a patch is in the region of the grid cell it faces on the patch's edge, the one it replaces. So a region
 # edge that crosses a patch runs from where it meets the patch's edge straight in to the tip: the upper/lower chest
-# edge at 20 dips to the tip of each breast (19.4 to 20) and keeps both regions on the front. All eight bodies have
+# edge at 20 dips to the tip of each breast (19.4 to 20) and keeps both regions on the front. All twelve bodies have
 # the same patches, so the masculine chest muscle has one too.
 PATCHES = {
     "bust": dict(rows=(4, 8), cols=(0, 2), dome="breast", axis=(15.0, -0.1), loops=(0.4, 0.75), face="F"),
@@ -216,6 +220,11 @@ PATCH_RELAX = 12            # rounds of evening out the rings inside a patch
 PATCH_DEPTH = 2.4           # the rings are placed outward from this far behind the tip (the masculine chest muscle's own
                             # center is only a unit behind its surface: rays from there graze it and the rings twist)
 PATCH_STRAY = 1.0           # how far past its band's edge a polygon of a patch may reach (check)
+# On the flattened masculine chest (clay "chest_relief") one corner of the bust patch, the third point of the ring
+# next to its edge (toward the patch's upper outer corner), stands out from the eight corners around it as a point:
+# it is moved this share of the way back to their plane (owner, 2026-12, the blue dots; NOTES 4zzx).
+# {patch: (ring, point, share)}
+RECESS = {"bust": (1, 2, 0.5)}
 
 
 def surface_from(c, dirs, reach=8.0, step=0.04):
@@ -301,6 +310,12 @@ def build_skin(spec, bands):
         c, _ = spec["model"][pt["dome"]]
         L, tip = fill_patch(B, np.array([CX + c[0], CY + c[1], c[2]]), pt["axis"], pt["loops"])
         N = len(B)
+        if name in RECESS and "chest_relief" in spec["model"]:
+            q, i, share = RECESS[name]
+            around = np.array([L[q + dq][(i + di) % N] for dq in (-1, 0, 1) for di in (-1, 0, 1) if dq or di])
+            mid = around.mean(axis=0); nrm = np.linalg.svd(around - mid)[2][2]
+            if nrm @ (L[q][i] - np.array([CX, CY, L[q][i][2]])) < 0: nrm = -nrm
+            L[q] = L[q].copy(); L[q][i] = L[q][i] - share * max(0.0, (L[q][i] - mid) @ nrm) * nrm
         for i in range(N):
             (ra, ka), (rb, kb) = edge[i], edge[(i + 1) % N]
             r = ra if ra == rb == r0 else ra - 1 if ra == rb else min(ra, rb)        # the cell on the edge this sector faces
@@ -498,8 +513,9 @@ def _unturned(sex, build):
     return spec, bands, polys, info
 
 
-def build(sex, build="average", head="round"):
-    """The body with one of the heads on it (heads.py). The body's own file leaves the head out.
+def build(sex, build="average", head="round", ears=None):
+    """The body with one of the heads on it (heads.py), with the ears of one kind (heads.EAR_KINDS; the first if not
+    given). The body's own file leaves the head out.
     bands: the band table at this body's heights. info: the crotch; the head's name; head_dz, how far the head is
     moved from the head library's heights to sit on this body's neck (0 but on a short body)."""
     import heads as head_library
@@ -509,10 +525,10 @@ def build(sex, build="average", head="round"):
         polys[i]["pts"] = np.roll(polys[i]["pts"], -1, axis=0)
     mirror_cuts(polys)
     dz = float(bands["neck"][1] - BANDS["neck"][1])
-    for r in head_library.build(head):
+    for r in head_library.build(head, ears=ears):
         if dz: r["pts"] = r["pts"] + np.array([0.0, 0.0, dz])
         polys.append(r)
-    info = dict(info, head=head, head_dz=dz)
+    info = dict(info, head=head, head_dz=dz, ears=ears or head_library.EAR_KIND)
     return dict(sex=sex, build=build, polys=polys, bands=bands, pivots=joint_pivots(spec["model"], bands),
                 shares=corner_shares(polys, bands), info=info)
 
@@ -527,8 +543,9 @@ def all_region_keys():
     return keys
 
 
-def check(body):
-    """Geometry (as before) and regions. Returns (ok, report)."""
+def check(body, clay=True):
+    """Geometry (as before) and regions. Returns (ok, report). `clay` False for a body in between the key bodies: it
+    is a mix of them and has no clay of its own, so the tests that hold a body to its clay are left out."""
     polys = body["polys"]; ok = True; lines = []
     for piece in sorted({r["piece"] for r in polys}):
         mine = [r for r in polys if r["piece"] == piece]
@@ -539,7 +556,7 @@ def check(body):
                 n1 = np.cross(p[1] - p[0], p[2] - p[0]); n2 = np.cross(p[2] - p[0], p[3] - p[0])
                 m1 = np.cross(p[1] - p[0], p[3] - p[0]); m2 = np.cross(p[2] - p[1], p[3] - p[1])
                 bow += bool(n1 @ n2 < 0 or m1 @ m2 < 0)
-            if piece in SDF:                                         # the head is checked by heads.check
+            if clay and piece in SDF:                                # the head is checked by heads.check
                 d = SDF[piece](p.mean(axis=0)[None, :])[0]
                 deep += bool(d < -0.8 and not r["hidden"]); far += bool(d > 0.3)
             for i in range(len(p)):
@@ -547,7 +564,8 @@ def check(body):
                 k = (a, b) if a < b else (b, a); edges[k] = edges.get(k, 0) + 1
         odd = sum(1 for v in edges.values() if v != 2)
         ok &= bow == 0 and deep == 0 and far == 0 and odd == 0
-        lines.append(f"  {piece:7s}: {len(mine):3d} polygons | twisted: {bow} | buried (not counting the hidden ends): {deep} | off the clay: {far} | open or doubled edges: {odd}")
+        lines.append(f"  {piece:7s}: {len(mine):3d} polygons | twisted: {bow} | " + (f"buried (not counting the hidden ends): {deep} | off the clay: {far} | " if clay else "")
+                     + f"open or doubled edges: {odd}")
     have = {}
     for r in polys:
         if not r["hidden"]:
@@ -602,7 +620,7 @@ def to_data(body):
         "sex": body["sex"], "build": body["build"],
         "head": "from the head library (head_*.json beside this file); it sits on the neck, raised by head_raise, and follows the head part",
         "head_raise": body["info"]["head_dz"],
-        "note": "Generated by lowpoly/body.py; regenerate rather than hand-edit. 'regions' is the game's region table (its rows are the voxel bodies'); 'heights' is where each band is on this body: the old voxel rows on every build but short. 'hidden' polygons are ends buried inside a neighboring piece. 'patch' marks the polygons of a dome patch (a breast, a buttock cheek: rings round its own tip, not level rings). 'shares' has one entry per corner: the parts that corner follows when the figure moves, and in what share. All eight bodies have the same vertices in the same order and the same polygons.",
+        "note": "Generated by lowpoly/body.py; regenerate rather than hand-edit. 'regions' is the game's region table (its rows are the voxel bodies'); 'heights' is where each band is on this body: the old voxel rows on every build but short. 'hidden' polygons are ends buried inside a neighboring piece. 'patch' marks the polygons of a dome patch (a breast, a buttock cheek: rings round its own tip, not level rings). 'shares' has one entry per corner: the parts that corner follows when the figure moves, and in what share. All twelve bodies have the same vertices in the same order and the same polygons.",
         "parts": {k: {"parent": PARENT[k], "pivot": [float(x) for x in body["pivots"][k]]} for k in PARENT},
         "regions": {k: {"z0": v[0], "z1": v[1] - 1, "part": v[2], "trim": v[3]} for k, v in BANDS.items()},
         "heights": {k: [round(float(v[0]), 4), round(float(v[1]), 4)] for k, v in body["bands"].items()},
@@ -653,6 +671,100 @@ def regions_data():
     return {"format": "lowpoly_regions", "version": 1,
             "note": "Generated by lowpoly/body.py from its band table (BANDS); regenerate rather than hand-edit.",
             "regions": {k: {"z0": v[0], "z1": v[1] - 1, "part": v[2], "trim": v[3]} for k, v in BANDS.items()}}
+
+
+# --------------------------------------------------------------------------------------- bodies in between ---
+# A character's body is two values and a switch (owner, 2026-12: "a slider for masculine<->feminine and another
+# slider for thin<->heavy", short as a switch): its BODY TYPE, 0 (feminine) to 100 (masculine) with the androgynous
+# body at 50; its BUILD, 0 (slim) to 100 (heavy) with the average at 50; and whether it is SHORT. The twelve bodies
+# above are the key bodies: the nine where both values are 0, 50 or 100, and the three short ones. Anywhere else the
+# body is a mix of the key bodies round it: every corner, every joint's pivot, every band's height and the head's raise
+# is the same share of the way from one key body's to the next. Straight lines between key bodies, so a value bends
+# where it passes one (the androgynous body is a shape of its own, not the middle of the other two); and nothing is
+# past the ends. A short body has no build: it is mixed along the body type alone.
+#
+# The mix is of the body FILES, as the game reads them. LowpolyLibrary.body does the same sums in the same order, so
+# the two agree to the last bit. Nothing of an in-between body is kept in a file.
+TYPE_KEYS = SEXES                                # the body type's key bodies, at 0, 50 and 100
+BUILD_KEYS = ("slim", "average", "heavy")        # the build's, at 0, 50 and 100
+MIX = "mix"
+
+
+def body_id_at(body_type, body_build=50, short=False):
+    """The name of the body at these values: a key body's own ("female_slim", "male_short"), or, in between,
+    "mix_<body type>_<build>" ("mix_25_50"; "mix_25_short" for a short body)."""
+    t = min(100, max(0, int(body_type))); b = min(100, max(0, int(body_build)))
+    if t % 50 == 0 and (short or b % 50 == 0):
+        return f"{TYPE_KEYS[t // 50]}_{'short' if short else BUILD_KEYS[b // 50]}"
+    return f"{MIX}_{t}_{'short' if short else b}"
+
+
+def body_values(body_id):
+    """(body type, build, short) of a body by name; None if it names none. A short body's build reads as 50."""
+    words = body_id.split("_")
+    if len(words) == 2 and words[0] in TYPE_KEYS and words[1] in BUILD_KEYS + ("short",):
+        short = words[1] == "short"
+        return 50 * TYPE_KEYS.index(words[0]), 50 if short else 50 * BUILD_KEYS.index(words[1]), short
+    if len(words) == 3 and words[0] == MIX and words[1].isdigit() and (words[2].isdigit() or words[2] == "short") \
+            and int(words[1]) <= 100 and (words[2] == "short" or int(words[2]) <= 100):
+        short = words[2] == "short"
+        return int(words[1]), 50 if short else int(words[2]), short
+    return None
+
+
+def _between(value):
+    """Where a value (0 to 100) is among its three key bodies: (the key body before it, how far to the next: 0 to 1)."""
+    i = min(int(value) // 50, 1)
+    return i, (int(value) - 50 * i) / 50.0
+
+
+def mix(get, body_type, body_build=50, short=False):
+    """A number (or an array of them) of the body at these values: `get(sex, build)` gives a key body's. On a key
+    body's own value it is that body's, untouched; in between, a + (b - a) * share, first along the body type (at the
+    build's key before and its key after), then along the build: a number the key bodies agree on stays exactly it."""
+    i, u = _between(body_type)
+
+    def along(build):
+        if u in (0.0, 1.0): return get(TYPE_KEYS[i + int(u)], build)
+        a, b = get(TYPE_KEYS[i], build), get(TYPE_KEYS[i + 1], build)
+        return a + (b - a) * u
+
+    if short:
+        return along("short")
+    j, v = _between(body_build)
+    if v in (0.0, 1.0):
+        return along(BUILD_KEYS[j + int(v)])
+    a, b = along(BUILD_KEYS[j]), along(BUILD_KEYS[j + 1])
+    return a + (b - a) * v
+
+
+_FILES = {}
+
+
+def _key_file(sex, build_name):
+    if (sex, build_name) not in _FILES:
+        with open(body_path(sex, build_name)) as fh:
+            _FILES[(sex, build_name)] = json.load(fh)
+    return _FILES[(sex, build_name)]
+
+
+def body_data(body_id):
+    """A body's file as the game reads it, by name: a key body's own (assets/lowpoly/), or, for a body in between,
+    the mix of the key bodies' files round it (its corners, pivots, heights and head's raise; the rest is the same
+    in every body file). "sex" and "build" are the words of its name."""
+    body_type, body_build, short = body_values(body_id)
+    words = body_id_at(body_type, body_build, short).split("_")
+    if words[0] != MIX:
+        return _key_file(*words)
+    base = _key_file(TYPE_KEYS[0], "short" if short else "average")
+    at = lambda get: mix(lambda sex, b: np.array(get(_key_file(sex, b)), float), body_type, body_build, short)
+    data = dict(base, sex=MIX, build="_".join(words[1:]))
+    data["vertices"] = [[float(x) for x in v] for v in at(lambda d: d["vertices"])]
+    data["parts"] = {k: {"parent": e["parent"], "pivot": [float(x) for x in at(lambda d: d["parts"][k]["pivot"])]}
+                     for k, e in base["parts"].items()}
+    data["heights"] = {k: [float(x) for x in at(lambda d: d["heights"][k])] for k in base["heights"]}
+    data["head_raise"] = float(at(lambda d: d["head_raise"]))
+    return data
 
 
 if __name__ == "__main__":

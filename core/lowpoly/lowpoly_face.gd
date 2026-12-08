@@ -23,6 +23,13 @@ extends RefCounted
 
 const LIFT := 0.04                  ## how far the face's polygons stand off the face
 const EYE_SIZE := 0.9               ## the eye box on the head, against the game's: slightly smaller (owner)
+## A character's eye size: a step down or up from EYE_SIZE, this much of it a step, about the eye's own middle
+## (owner, 2026-12: "one step up and one step down"). Glasses and masks keep EYE_SIZE.
+const EYE_STEP := 0.1
+const EYE_STEPS := [-1, 1]
+## A brow's top stays this far under the top of the flat part of the face: a larger eye's brow comes down to it, where
+## it would stand off the forehead above. At the usual size none does.
+const BROW_ROOM := 0.03
 const ROUND := 2.0                  ## the eye's outline: 2 is an ellipse, more is fuller toward its box's corners
 const SIDES := 20                   ## corners of the eye's outline
 const IRIS_GROW := [1.3, 1.15]      ## the iris's oval against the box of the drawing's iris cells: wider, taller
@@ -61,9 +68,10 @@ const UNLIT_ROLES: Array[String] = ["white", "iris", "pupil", "line"]
 
 ## Both eyes with their brows: [{pts (x, y, z of each corner), color, role, unlit}], in the head library's heights.
 ## eyes: the eye set; colors: its palette's color for each of its roles (white, iris, line) and the pupil's;
-## lids: a lid state (EyeLids), or EyeLids.OFF for the eye as drawn with no brow.
+## lids: a lid state (EyeLids), or EyeLids.OFF for the eye as drawn with no brow. size: the eye box against the
+## game's (size_of a character's eye size).
 static func eyes(head: LowpolyLibrary.Head, eye_set: EyeSet, colors: Dictionary, lids: String, lid: Color,
-		brow: Color) -> Array:
+		brow: Color, size: float = EYE_SIZE) -> Array:
 	var w := float(EyeSet.BOX_W)
 	var h := float(EyeSet.BOX_H)
 	var role_color := colors.duplicate()
@@ -77,7 +85,7 @@ static func eyes(head: LowpolyLibrary.Head, eye_set: EyeSet, colors: Dictionary,
 		var pieces := drawn(shape_of(eye_set.eye_cells(eye)), state, eye, w, h)
 		if lids != EyeLids.OFF:
 			pieces = with_brow(pieces, brow_of(state, w, h))
-		for placed in place(head, pieces, eye, w, h):
+		for placed in place(head, pieces, eye, w, h, size):
 			var role := String(placed[1])
 			out.append({"pts": placed[0], "color": role_color.get(role, Color.MAGENTA), "role": role,
 				"unlit": UNLIT_ROLES.has(role)})
@@ -306,21 +314,45 @@ static func _anticlockwise(poly: PackedFloat64Array) -> PackedFloat64Array:
 
 # --------------------------------------------------------------------------------------- on the head ---
 
+## The eye box's size on the head, against the game's, for a character's eye size step (-1, 0 or 1).
+static func size_of(step: int) -> float:
+	return EYE_SIZE * (1.0 + EYE_STEP * clampi(step, EYE_STEPS[0], EYE_STEPS[1]))
+
+
+## An eye size step in words, against the usual: "Smaller (90%)", "Usual (100%)", "Larger (110%)".
+static func size_words(step: int) -> String:
+	var s := clampi(step, EYE_STEPS[0], EYE_STEPS[1])
+	return "%s (%d%%)" % ["Smaller" if s < 0 else ("Larger" if s > 0 else "Usual"), roundi(100.0 * size_of(s) / EYE_SIZE)]
+
+
 ## Flat pieces of one eye onto its patch of the head: [[polygon (x, y, z), role]]. The eye box keeps the game's place
-## across the face; its middle is half way up the flat part of the face; it is EYE_SIZE of the game's box.
-static func place(head: LowpolyLibrary.Head, pieces: Array, eye: String, w: float, h: float) -> Array:
+## across the face; its middle is half way up the flat part of the face; it is `size` of the game's box. A brow that
+## would reach higher than BROW_ROOM under the top of the flat part of the face comes down to it, the eye unmoved.
+static func place(head: LowpolyLibrary.Head, pieces: Array, eye: String, w: float, h: float,
+		size: float = EYE_SIZE) -> Array:
 	var cx := head.mirror_x
 	var middle := absf(float(EyeSet.BOX_X0) - cx) - 0.5 * w        # the middle of the eye, from the center line
-	var top := 0.5 * (head.face_flat[0] + head.face_flat[1]) + 0.5 * h * EYE_SIZE
+	var top := 0.5 * (head.face_flat[0] + head.face_flat[1]) + 0.5 * h * size
 	var flat: Array = []
+	var highest := -INF                                             # the top of the brow, if there is one
 	for piece in pieces:
 		var poly: PackedFloat64Array = piece[0]
 		var out := PackedFloat64Array()
 		for i in poly.size() / 2:
-			var o := middle + (0.5 * w - poly[2 * i]) * EYE_SIZE
+			var o := middle + (0.5 * w - poly[2 * i]) * size
 			out.append(cx - o if eye == EyeSet.EYE_LEFT else cx + o)
-			out.append(top - (h - poly[2 * i + 1]) * EYE_SIZE)
+			out.append(top - (h - poly[2 * i + 1]) * size)
+			if String(piece[1]) == ROLE_BROW:
+				highest = maxf(highest, out[out.size() - 1])
 		flat.append(out)
+	var over := highest - (head.face_flat[1] - BROW_ROOM)
+	if over > 0.0:
+		for k in pieces.size():
+			if String(pieces[k][1]) == ROLE_BROW:
+				var p: PackedFloat64Array = flat[k]
+				for i in p.size() / 2:
+					p[2 * i + 1] -= over
+				flat[k] = p
 	var placed := _on_face(head, flat, LIFT)
 	var result: Array = []
 	for i in pieces.size():

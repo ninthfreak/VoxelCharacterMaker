@@ -20,7 +20,11 @@ against the Python corner by corner.
 
 | Area | State |
 |---|---|
-| Eight bodies (slim, average, heavy, short; each sex) and five heads | made in `lowpoly/`, read from `assets/lowpoly/` |
+| Twelve bodies (slim, average, heavy, short; feminine, androgynous, masculine) and five heads | made in `lowpoly/`, read from `assets/lowpoly/` |
+| Any body in between the twelve: a character's body is a body type (feminine, androgynous, masculine), a build (slim, average, heavy) and short or not | done (`LowpolyLibrary.body_at`) |
+| A character's scale: the whole figure 4% bigger or smaller a step, -2 to 2 | done (drawn by the rig; `LowpolyAssembler.scale_of`) |
+| A character's eye size: the eyes 10% smaller or larger, each about its own middle; glasses and masks unchanged | done (`LowpolyFace.size_of`; Python twin `lowpoly/faces.py`) |
+| A character's ears: usual or small, an upright thin octagon on each side; glasses and a gas mask's straps follow them | done (every head file has both; `LowpolyLibrary.head(shape, ears)`; Python twin `lowpoly/heads.py`) |
 | One skin that bends at its joints; the test poses | done (`runtime/lowpoly_rig.gd`) |
 | Coordinate system and the mapping into Godot | done, locked by a test |
 | Region map (part family + band + side + front/back, 32 a side) | done |
@@ -32,14 +36,15 @@ against the Python corner by corner.
 | Glasses: round or square, thin or thick, lenses none, clear, tinted or solid, frame and lens colors, on the character | done |
 | Masks: a full face (flat, plain or hockey) or a First World War gas mask, a color, on the character | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
-| One-file wardrobe (v14: saved characters, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items, still open |
+| One-file wardrobe (v16: saved characters, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
 | Editor: four tabs (Clothes, Items, Character, Misc); smooth shading by default, flat to choose | done |
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
 | Hood (raised or lowered) | done |
 | Shapes of their own: long beard, ponytail, bun, horns, pauldrons (replacing the voxel drawn shape) | done |
 | Edge style | kept in the wardrobe file, not on the figure yet |
-| Export (.vox / STL / OBJ) | OBJ copies of the bodies and heads in `lowpoly/`; the rest deferred |
+| Files to 3D print: any body the sliders make, bare and at rest, and any head, each an STL at 1:12 and at the character's scale; the head fits on a peg | done (File menu; `editor/print_export.gd`) |
+| Export of a dressed or posed figure (.vox / STL / OBJ) | OBJ copies of the bodies and heads in `lowpoly/`; the rest deferred |
 
 See `docs/NOTES.md` for decisions taken while building, and for the things
 still open.
@@ -63,6 +68,15 @@ Above every view is one bar for the figure shown: **Body, Head, Pose,
 Shading**. What is chosen there is the same on every tab. On the tabs that
 make parts, another body is a try-on: the character keeps its own. Drag turns
 the view, right-drag moves it, the wheel zooms.
+
+**Body** is a row of its own: a slider from Feminine to Masculine (androgynous
+at its middle), a slider from Slim to Heavy (average at its middle), and a
+Short box. Drag a slider and the figure follows; on the Character tab that is
+the character's body, and one drag is one step for Ctrl+Z. A short body has
+one build, so under Short the Slim to Heavy slider is grayed out, and comes
+back as it was. At the end of the row, a slider from Smaller to Larger: the
+whole character, 4% a step, two steps each way (92% to 108%).
+Nothing is built differently, so nothing pokes through that did not before.
 
 Nothing of the head is made in the editor: hair and a beard are values of
 the character, chosen on the Character tab, and eye sets and face accessories
@@ -132,6 +146,15 @@ file from before this (it had colors of its own) still opens: each of its
 colors becomes the nearest of the 64. What belongs to a person, skin, hair
 and eyes, has natural colors of its own outside the 64.
 
+**Printing.** File > *Export body for printing...* writes the body shown,
+bare and standing at rest, as an STL file at 1:12 in millimeters and at the
+character's scale: one closed
+solid, without its head, with a peg standing up from the neck. *Export head
+for printing...* writes the head shown as a file of its own, with a hole
+underneath that the peg fits into. The peg and the hole are the same size at
+every scale, so any head fits any body. Print the body
+standing on its feet and the head on its flat underside.
+
 The bodies and heads are made in Python (`lowpoly/`), not edited in the game.
 `runtime/character_demo.tscn` shows the saved characters built the way the game
 does it (`GameCharacter`), walking on the spot, with no editor involved.
@@ -172,7 +195,8 @@ xvfb-run -a godot --path . --script res://tools/screenshot_editor.gd -- --out do
 ```
 
 Other options: `--tab Clothes --section Regions`, `--tab Clothes --select
-skirt`, `--view back`, `--set body_id=female_short`, `--scroll PX`,
+skirt`, `--view back`, `--set body_id=female_short` (or a body in between:
+`body_id=mix_25_75`), `--scroll PX`,
 `--name FILE`. Drop `xvfb-run -a` on a machine with a display.
 
 The project renders with Forward+, which needs Vulkan. On a machine with no

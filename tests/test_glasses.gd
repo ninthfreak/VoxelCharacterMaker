@@ -24,7 +24,7 @@ static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
 	var tolerance := float(expected.get("tolerance", 0.001))
 	for c in cases:
 		var case_: Dictionary = c
-		var made := LowpolyGlasses.pieces(library.head(String(case_["head"])), float(case_["raise"]), case_["settings"])
+		var made := LowpolyGlasses.pieces(library.head(String(case_["head"]), String(case_.get("ears", ""))), float(case_["raise"]), case_["settings"])
 		var want: Array = case_["polygons"]
 		var worst := 0.0
 		var where := ""
@@ -45,8 +45,8 @@ static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
 						worst = d
 						where = "polygon %d corner %d" % [i, k]
 		var s: Dictionary = case_["settings"]
-		t.check(worst <= tolerance, "%s, %s, %s lenses on the %s head (%s): %d polygons, every corner within %s units" % [
-			s["style"], s["thickness"], s["lenses"], case_["head"], case_["body"], want.size(), tolerance],
+		t.check(worst <= tolerance, "%s, %s, %s lenses on the %s head, %s ears (%s): %d polygons, every corner within %s units" % [
+			s["style"], s["thickness"], s["lenses"], case_["head"], case_.get("ears", "usual"), case_["body"], want.size(), tolerance],
 			"off by %f at %s" % [worst, where])
 
 
@@ -84,8 +84,13 @@ static func _shape(t: TestReport, library: LowpolyLibrary) -> void:
 	var ok_front := true
 	var ok_arms := true
 	var where := ""
-	for shape in library.head_shapes():
-		var head := library.head(shape)
+	var heads: Array = []
+	for name in library.head_shapes():
+		for kind in library.ear_kinds():
+			heads.append(["%s (%s ears)" % [name, kind], library.head(name, kind)])
+	for pair in heads:
+		var shape := String(pair[0])
+		var head: LowpolyLibrary.Head = pair[1]
 		for style in ["round", "square"]:
 			for thickness in ["thin", "thick"]:
 				var made := LowpolyGlasses.pieces(head, 0.0, {"style": style, "thickness": thickness, "lenses": "clear"})

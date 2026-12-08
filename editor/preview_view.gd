@@ -38,6 +38,10 @@ var painting := false: set = set_painting
 ## What figure is shown: the workspace puts its Body, Head, Pose and Shading menus here. It is always there, in the
 ## same place on every tab (owner); where it is not used (an item shown on its own) it is grayed out, not hidden.
 var figure_bar: HFlowContainer = null
+## The row above it: the body shown, as its two sliders and its switch (Workspace fills it).
+var body_bar: HBoxContainer = null
+## How a control that does not apply now is grayed, with its name.
+const UNUSED := Color(1, 1, 1, 0.45)
 
 var _container: SubViewportContainer = null
 var _viewport: SubViewport = null
@@ -80,6 +84,9 @@ func _init() -> void:
 	how.add_theme_color_override("font_color", Color8(160, 168, 184))
 	_buttons.add_child(how)
 
+	body_bar = HBoxContainer.new()
+	body_bar.add_theme_constant_override("separation", 6)
+	add_child(body_bar)
 	figure_bar = HFlowContainer.new()
 	figure_bar.add_theme_constant_override("h_separation", 14)
 	add_child(figure_bar)
@@ -180,6 +187,7 @@ func show_lowpoly(figure: LowpolyFigure, flat: bool) -> void:
 	# Another body under a view that was moved by hand: the view goes with the figure (looking at the boots, it
 	# goes on looking at the boots), so that a shorter body is not left below the picture or a taller one above it.
 	var was_body := lowpoly_rig.figure.body_id if lowpoly_rig.figure != null else ""
+	var was_scale := lowpoly_rig.figure.scale if lowpoly_rig.figure != null else 1.0
 	var was_bounds := lowpoly_rig.figure_aabb("") if lowpoly_rig.figure != null else AABB()
 	var lit := lowpoly_rig.highlighted.duplicate()
 	lowpoly_rig.figure = null           # so that the shading changes without making the old figure's mesh again
@@ -191,6 +199,8 @@ func show_lowpoly(figure: LowpolyFigure, flat: bool) -> void:
 		fit_if_untouched()
 	elif camera.moved_by_user and not was_body.is_empty() and was_body != figure.body_id:
 		camera.follow(was_bounds, lowpoly_rig.figure_aabb(""))
+	elif camera.moved_by_user and not was_body.is_empty() and was_scale != figure.scale:
+		camera.follow(was_bounds, lowpoly_rig.figure_aabb(""), false)       # the same part, and bigger or smaller
 
 
 func set_flat_shading(on: bool) -> void:
@@ -218,7 +228,14 @@ func fit_view() -> void:
 		return
 	if lowpoly_rig == null or lowpoly_rig.figure == null:
 		return
-	camera.frame(lowpoly_rig.figure_aabb("head" if fit_mode == Fit.HEAD else ""), aspect)
+	if fit_mode == Fit.HEAD:
+		camera.frame(lowpoly_rig.figure_aabb("head"), aspect)
+		return
+	# The whole figure is framed as it is at 100%: every scale fits in it (the frame has room round it), and a
+	# character drawn bigger is seen bigger, against the frame and the ground, rather than framed to the same size.
+	var b := lowpoly_rig.figure_aabb("")
+	var s := lowpoly_rig.figure.scale
+	camera.frame(AABB(b.position / s, b.size / s), aspect)
 
 
 func fit_if_untouched() -> void:
@@ -363,16 +380,24 @@ func add_side_tools(tools: Control) -> void:
 ## Whether the bar's menus are used by what is shown. Where they are not they are grayed out, each saying `why`,
 ## and stay where they are.
 func set_bar_used(used: bool, why: String = "") -> void:
-	for group in figure_bar.get_children():
-		for node in group.get_children():
+	var groups: Array = [body_bar]
+	groups.append_array(figure_bar.get_children())
+	for group in groups:
+		for node in (group as Node).get_children():
 			var button := node as BaseButton
-			if button == null:
-				(node as CanvasItem).modulate = Color.WHITE if used else Color(1, 1, 1, 0.45)     # its name grays with it
+			var slider := node as Slider
+			if button == null and slider == null:
+				(node as CanvasItem).modulate = Color.WHITE if used else UNUSED     # its name grays with it
 				continue
-			if not used and not button.has_meta("own_tip"):
-				button.set_meta("own_tip", button.tooltip_text)
-				button.tooltip_text = why
-			elif used and button.has_meta("own_tip"):
-				button.tooltip_text = String(button.get_meta("own_tip"))
-				button.remove_meta("own_tip")
-			button.disabled = not used
+			var control := node as Control
+			if not used and not control.has_meta("own_tip"):
+				control.set_meta("own_tip", control.tooltip_text)
+				control.tooltip_text = why
+			elif used and control.has_meta("own_tip"):
+				control.tooltip_text = String(control.get_meta("own_tip"))
+				control.remove_meta("own_tip")
+			if button != null:
+				button.disabled = not used
+			else:
+				slider.editable = used
+				slider.modulate = Color.WHITE if used else UNUSED

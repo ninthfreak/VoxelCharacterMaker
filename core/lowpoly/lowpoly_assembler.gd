@@ -45,6 +45,24 @@ extends RefCounted
 const BULK_UNIT := 0.48
 const FACE_PIECE := "face"
 
+## A character's scale (owner, 2026-12: "just another way to add visual variety to a theoretical crowd of people"):
+## the whole figure drawn bigger or smaller, evenly, head and all, by one of five steps of 4%: 92%, 96%, 100%, 104%,
+## 108%. Nothing is built differently: the figure is the same, drawn bigger (LowpolyRig), so clothes, hair and
+## poses are as they are at 100%, and nothing can come through anything that does not at 100%. A file keeps the
+## step, not the size, so a different step here changes every character evenly.
+const SCALE_STEP := 0.04
+const SCALE_STEPS := 2                     ## steps each way: -2 to 2
+
+
+## How much bigger a character of this scale step is drawn than its files (1.0 at 0).
+static func scale_of(step: int) -> float:
+	return 1.0 + SCALE_STEP * clampi(step, -SCALE_STEPS, SCALE_STEPS)
+
+
+## A scale step in words: "+1 (104%)", "0 (100%)", "-2 (92%)".
+static func scale_words(step: int) -> String:
+	return "%s%d (%d%%)" % ["+" if step > 0 else "", step, roundi(100.0 * scale_of(step))]
+
 
 static func assemble(library: LowpolyLibrary, req: CharacterRequest) -> LowpolyFigure:
 	var dressed := dress(library, req)
@@ -52,10 +70,10 @@ static func assemble(library: LowpolyLibrary, req: CharacterRequest) -> LowpolyF
 
 
 ## What dress() depends on, as text: two requests with the same key dress the same figure. Everything but the face's
-## own choices (eye set and its colors, lids, mouth, brow color): the body, head, skin tone and what is worn, with each
+## own choices (eye set and its colors, lids, mouth, brow color): the body, head and its ears, skin tone and what is worn, with each
 ## worn item and feature as it is now, so that any change to them is seen however it was made.
 static func dress_key(req: CharacterRequest) -> String:
-	var parts: Array = [req.body_id, req.head_shape, req.skin_tone, req.hair_color, req.solo_item, req.worn, req.features,
+	var parts: Array = [req.body_id, req.head_shape, req.ears, req.skin_tone, req.hair_color, req.solo_item, req.worn, req.features,
 		FacialHairSettings.clean(req.facial), _hair_of(req), req.hair_tie]
 	var w := req.wardrobe
 	if w != null:
@@ -79,10 +97,10 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	var f: LowpolyFigure = dressed[0]
 	if copy:
 		f = f.copy()
+	f.scale = scale_of(req.scale)
 	var faced := f.polygons.size()
-	_draw_face(f, library.head(req.head_shape), library.body(req.body_id).head_raise, req,
-		GameColors.skin_tones(req.skin_tone)[1], dressed[1])
-	var head := library.head(req.head_shape)
+	var head := library.head(req.head_shape, req.ears)
+	_draw_face(f, head, library.body(req.body_id).head_raise, req, GameColors.skin_tones(req.skin_tone)[1], dressed[1])
 	var raise := library.body(req.body_id).head_raise
 	if MaskSettings.clean(req.mask).is_empty():
 		LowpolyGlasses.add(f, head, raise, req.glasses)              # a full-face mask is worn over them: not drawn
@@ -141,11 +159,11 @@ static func _item_colors(req: CharacterRequest, it: GarmentItem, palette: String
 ## library has no such body or head.
 static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 	var skin: Color = GameColors.skin_tones(req.skin_tone)[1]
-	var base := LowpolyFigure.make(library, req.body_id, req.head_shape, skin)
+	var base := LowpolyFigure.make(library, req.body_id, req.head_shape, skin, req.ears)
 	if base == null:
 		return []
 	var body := library.body(req.body_id)
-	var head := library.head(req.head_shape)
+	var head := library.head(req.head_shape, req.ears)
 	var raise := body.head_raise
 	var f := base
 	var whiskers := LowpolyFacialHair.whiskers(req)       # the character's own: no item is behind it
@@ -585,7 +603,7 @@ static func _draw_face(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float
 						eyes.id, role, "is not set" if key.is_empty() else "'%s'" % key])
 			colors[LowpolyFace.ROLE_PUPIL] = GameColors.PUPIL
 			face = LowpolyFace.eyes(head, eyes, colors, req.lids, GameColors.lid_color(req.skin_tone),
-				CharacterRequest.brow_color_of(req))
+				CharacterRequest.brow_color_of(req), LowpolyFace.size_of(req.eye_size))
 	if Mouths.has_state(req.mouth):
 		var hides := false
 		for w in whiskers:

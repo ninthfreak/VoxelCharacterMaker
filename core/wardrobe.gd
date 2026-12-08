@@ -59,11 +59,22 @@ extends RefCounted
 ##      character that wore one has a stock style in its place (a ponytail or a bun if the item had that shape,
 ##      otherwise a short cut; bald if it covered nothing, stubble if colored as stubble), keeping the tie's color and
 ##      a hair color of the item's own. An outfit's entries for hair items are left out too.
+##  15  a saved character's body is two values and a switch (owner, 2026-12; LowpolyLibrary): "body_type" (0 feminine
+##      to 100 masculine, the androgynous body at 50), "body_build" (0 slim to 100 heavy, the average at 50) and
+##      "body_short". It was one of the bodies by name ("body_id": "male_heavy"); an older file's character has
+##      that body's values, so it is the same body.
+##  16  a saved character has a scale (owner, 2026-12; LowpolyAssembler.scale_of): "scale", a step from -2 to 2, 4% a
+##      step, the whole figure drawn that much bigger or smaller. An older file's character is at 0, as it was.
+##  17  a saved character has an eye size (owner, 2026-12; LowpolyFace.size_of): "eye_size", a step from -1 to 1, 10%
+##      a step, the eyes drawn that much bigger or smaller about their own middles. An older file's character is at
+##      0, as it was.
+##  18  a saved character has its ears (owner, 2026-12; LowpolyLibrary.ear_kinds): "ears", "usual" or "small". An
+##      older file's character has the usual ears.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 14                 ## 14: hair is the character's values (13: gas mask palettes, mask textures; 12: masks...)
+const VERSION := 18                 ## 18: a character has its ears (17: an eye size; 16: a scale; 15: its body...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed

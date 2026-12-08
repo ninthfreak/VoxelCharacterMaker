@@ -1,4 +1,5 @@
 """Checks for the low-poly bodies:  python3 lowpoly/check.py   (needs numpy)
+                                    python3 lowpoly/check.py --wide    (twelve more bodies in between; see 2b)
 
 1. The band table in body.py is the one the game reads (assets/lowpoly/regions.json): same bands, rows, part families
    and trim flags.
@@ -9,6 +10,15 @@
    on the one below, at the voxel rows' heights or (short) at its own; the head sits on the neck; the crotch stands
    clear above the ring at the bottom of the upper thigh; the side seam lies within half a unit of each torso ring's
    center depth.
+2b. Bodies in between the key bodies (body.py "bodies in between": a character's body is two values and a switch,
+   and anywhere but on a key body it is a mix of the key bodies' files round it). A body has one name, which gives its
+   values back; on a key body's values it is the key body's file, untouched; halfway between two it is halfway, and
+   in the middle of four their mean. Every body the editor's sliders reach (each value in steps of 5, short or not)
+   has no twisted polygon and no edge shorter than the key bodies' shortest. Six of them (the middle of each quarter
+   of the two values, and two short ones; BETWEEN) are held to everything a key body is held to that does not need
+   its clay, and are dressed in every outfit in every pose with the key bodies (6). --wide adds the twelve halfway
+   along each line between two key bodies, and sits every body the sliders reach down in every outfit (the measure
+   nearest its limit): about six minutes more, for when a body or the cloth has changed.
 3. The joints: every corner has shares that add up to one, over known parts; standing still the bending skin is the
    body as built; in a big move nothing flies off.
 4. The heads: closed, on their regions, the right size, the same layout of polygons on all five, and a flat patch
@@ -30,7 +40,9 @@
    area, is the same on both sides, in the colors the game works out, and under the eyes; stubble and short lie
    flush, medium and long stand out by exactly their bulk; the mustache is clear of the eyes and hangs over the mouth.
    On a short body the head, the face and the facial hair are the average's, moved down with the head.
-9. Ears: a cap that leaves the nape bare ends at the ear's front and bottom at any thickness.
+9. Beside the ear: a cap that leaves the nape bare ends square at the side seam and at 31 at any thickness. (The
+   ears themselves, both kinds, are checked with the heads: upright octagons, inside the head at their inner edge,
+   under a bob.)
 10. Hair (the character's own values: a cut of four areas, a front, a back, something on top): the values, the stock
    styles and every number it is built from are the game's; every stock style leaves every head one closed surface,
    the same on both sides, the ears bare; on a figure it is in the colors the game works out, stands off the head by
@@ -95,7 +107,8 @@ for sex, build_name in lb.BODIES:
     for z0, yc in spec["torso"][1:]:
         z = spec["heights"](z0)
         ring = np.array([v for r in b["polys"] if r["piece"] == "skin" for v in r["pts"] if abs(v[2] - z) < 1e-6 and v[0] > lb.CX])
-        seam = max(seam, abs(ring[np.argmax(ring[:, 0])][1] - (lb.CY + yc)))
+        far = ring[ring[:, 0] > ring[:, 0].max() - 1e-6][:, 1] - (lb.CY + yc)    # where the shoulder is cut off flat, two corners are
+        seam = max(seam, float(np.abs(far).min()))                               # equally far out: the side corner is the nearer one
     expect(seam <= 0.5, f"the side seam lies within half a unit of each torso ring's center depth (furthest: {seam:.2f})")
     bare = [dict(pts=r["pts"], rgb=(0, 0, 0), part=r["part"], piece=r["piece"],
                  shares=[b["shares"][lb.share_key(r["piece"], v)] for v in r["pts"]]) for r in b["polys"]]
@@ -115,13 +128,86 @@ for sex, build_name in lb.BODIES:
     rest = all(disk[k] == fresh[k] for k in fresh if k != "vertices")
     expect(close and rest, f"{os.path.relpath(path, HERE)} is what a rebuild gives")
 
+# ---- bodies in between: a mix of the key bodies' files (body.py "bodies in between")
+print("== bodies in between ==")
+import expected                                                      # figure_from_files: a body as the game reads it
+BETWEEN = ["mix_25_25", "mix_25_75", "mix_75_25", "mix_75_75", "mix_25_short", "mix_75_short"]
+BETWEEN_WIDE = [lb.body_id_at(t, b) for t, b in ((25, 0), (25, 50), (25, 100), (75, 0), (75, 50), (75, 100),
+                                                  (0, 25), (50, 25), (100, 25), (0, 75), (50, 75), (100, 75))]
+between = BETWEEN + (BETWEEN_WIDE if "--wide" in sys.argv else [])
+key_ids = [f"{sex}_{b}" for sex, b in lb.BODIES]
+named = all(lb.body_values(i) is not None and lb.body_id_at(*lb.body_values(i)) == i for i in key_ids + BETWEEN + BETWEEN_WIDE)
+values = all(lb.body_values(lb.body_id_at(t, b, s)) == (t, 50 if s else b, s) for t in range(0, 101, 5) for b in range(0, 101, 5) for s in (False, True))
+expect(named and values and lb.body_values("male_average") == (100, 50, False) and lb.body_values("female_short") == (0, 50, True)
+       and lb.body_values("male_giant") is None and lb.body_values("mix_101_50") is None and lb.body_id_at(50, 50) == "androgynous_average"
+       and lb.body_id_at(30, 85) == "mix_30_85" and lb.body_id_at(30, 85, True) == "mix_30_short",
+       f"a body is two values and a switch, and has one name: each of the {len(key_ids)} key bodies its own, one in between \"mix_<body type>_<build>\" "
+       "(a short one has no build); the name gives the values back, and what names no body gives none")
+V = lambda i: np.array(lb.body_data(i)["vertices"], float)
+expect(all(lb.body_data(i) is lb.body_data(i) and lb.body_data(i)["build"] == i.split("_")[1] for i in key_ids)
+       and float(np.abs(V("mix_25_50") - 0.5 * (V("female_average") + V("androgynous_average"))).max()) < 1e-9
+       and float(np.abs(V("mix_50_75") - 0.5 * (V("androgynous_average") + V("androgynous_heavy"))).max()) < 1e-9
+       and float(np.abs(V("mix_75_25") - 0.25 * (V("androgynous_slim") + V("male_slim") + V("androgynous_average") + V("male_average"))).max()) < 1e-9
+       and float(np.abs(V("mix_25_short") - 0.5 * (V("female_short") + V("androgynous_short"))).max()) < 1e-9,
+       "on a key body's values it is that body's file; halfway between two key bodies every corner is halfway between theirs, and in the "
+       "middle of four their mean: straight lines between key bodies")
+same_heights = all(lb.body_data(f"{sex}_{b}")["heights"] == lb.body_data("female_average")["heights"] for sex in lb.TYPE_KEYS for b in lb.BUILD_KEYS) \
+    and all(lb.body_data(f"{sex}_short")["heights"] == lb.body_data("female_short")["heights"] for sex in lb.TYPE_KEYS)
+expect(same_heights and lb.body_data("mix_30_85")["heights"] == lb.body_data("female_average")["heights"]
+       and lb.body_data("mix_30_short")["heights"] == lb.body_data("female_short")["heights"]
+       and lb.body_data("mix_30_short")["head_raise"] == lb.body_data("female_short")["head_raise"] and lb.body_data("mix_30_85")["head_raise"] == 0.0,
+       "the key bodies' bands are at the same heights (the three short ones at their own), so a body in between has exactly those, and its head is raised as theirs")
+
+
+def worst_of(body_id):
+    """A body from the files: (twisted polygons, its shortest edge, the furthest a four-cornered polygon's corner is from the other three's plane)."""
+    b = expected.figure_from_files(body_id, "round"); bow = 0; short = 1e9; bent = 0.0
+    for r in b["polys"]:
+        p = r["pts"]
+        if r["piece"] == "head": continue
+        if len(p) == 4:
+            n1 = np.cross(p[1] - p[0], p[2] - p[0]); n2 = np.cross(p[2] - p[0], p[3] - p[0])
+            m1 = np.cross(p[1] - p[0], p[3] - p[0]); m2 = np.cross(p[2] - p[1], p[3] - p[1])
+            bow += bool(n1 @ n2 < 0 or m1 @ m2 < 0)
+            bent = max(bent, abs(float((p[3] - p[0]) @ (n1 / (np.linalg.norm(n1) + 1e-12)))))
+        short = min([short] + [float(np.linalg.norm(p[i] - p[(i + 1) % len(p)])) for i in range(len(p))])
+    return bow, short, bent
+
+
+reach = sorted({lb.body_id_at(t, b, s) for t in range(0, 101, 5) for b in range(0, 101, 5) for s in (False, True)})
+got = {i: worst_of(i) for i in reach}
+keys_short = min(got[i][1] for i in key_ids); keys_bent = max(got[i][2] for i in key_ids)
+mixes = [i for i in reach if i not in key_ids]
+expect(all(got[i][0] == 0 for i in reach) and min(got[i][1] for i in mixes) >= keys_short - 1e-9 and max(got[i][2] for i in mixes) <= keys_bent + 1e-9,
+       f"every body the sliders reach ({len(reach)}: each value in steps of 5, short or not) has no twisted polygon, no edge shorter than the key bodies' "
+       f"shortest ({min(got[i][1] for i in mixes):.2f} against {keys_short:.2f}) and no polygon more bent than their most bent ({max(got[i][2] for i in mixes):.2f} against {keys_bent:.2f})")
+for body_id in between:
+    b = expected.figure_from_files(body_id, "round"); body_type, body_build, short = lb.body_values(body_id)
+    ok, text = lb.check(b, clay=False)
+    print(f"  {body_id}:"); print(text)
+    seam = 0.0                                                       # as for a key body: its torso rings' heights and center depths
+    rings = lb.mix(lambda sex, bld: np.array(lb.TORSO[sex][1:], float), body_type, body_build, short)   # are mixed as its corners are
+    for z0, yc in rings:
+        z = lb.BODIES[("female", "short" if short else "average")]["heights"](float(z0))
+        ring = np.array([v for r in b["polys"] if r["piece"] == "skin" for v in r["pts"] if abs(v[2] - z) < 1e-3 and v[0] > lb.CX])
+        far = ring[ring[:, 0] > ring[:, 0].max() - 1e-4][:, 1] - (lb.CY + yc)
+        seam = max(seam, float(np.abs(far).min()))
+    bare = [dict(pts=r["pts"], rgb=(0, 0, 0), part=r["part"], piece=r["piece"],            # (the head's corners follow the head alone)
+                 shares=[b["shares"].get(lb.share_key(r["piece"], v), {r["part"]: 1.0}) for v in r["pts"]]) for r in b["polys"]]
+    still = ps.posed_bend(b, bare, ps.REST); moved = ps.posed_bend(b, bare, ps.BIG)
+    stretch = max(float(np.linalg.norm(p[i] - p[(i + 1) % len(p)])) for p, _ in moved for i in range(len(p)))
+    expect(ok and seam <= 0.5 and all(np.allclose(p, q["pts"]) for (p, _), q in zip(still, bare)) and all(np.isfinite(p).all() for p, _ in moved)
+           and stretch < 9.0,
+           f"{body_id}: geometry and regions as a key body's (no twisted polygon, no open edge, all its regions, every polygon in its band); the side seam "
+           f"within half a unit of each ring's center ({seam:.2f}); standing still it is the body as mixed; in a big move no corner flies off ({stretch:.1f})")
+
 print("== heads ==")
 layout = None
 for name in hd.NAMES:
-    polys = hd.build(name)
+    polys = hd.build(name, ears="all")                               # every kind of ear, as the file has them
     ok, text = hd.check(name, polys)
     print(text)
-    expect(ok, f"{name}: geometry, regions, size, and a flat patch for each eye")
+    expect(ok, f"{name}: geometry, regions, size, a flat patch for each eye, and its ears")
     shape = [(len(r["pts"]), r["key"]) for r in polys]
     layout = layout or shape
     expect(shape == layout, f"{name}: the same layout of polygons and regions as the other heads")
@@ -173,11 +259,22 @@ else:
     known = lambda note: "edge style" in note                       # not built yet; see the README
     chest = lambda q: q["piece"] == "skin" and q["band"] in ("waist", "belly", "lower_chest", "upper_chest", "collar", "neck")
 
+    def through(bent, cloth, polys, T):
+        """How far the figure comes through one hanging cloth as laid (units): hang.through, over what the cloth covers."""
+        seen = [pts for q, pts in bent if cloth.over(q) and not q["hidden"] and not (cloth.facing is not None and q["piece"].startswith("arm"))]
+        P = np.concatenate(seen) if seen else np.zeros((0, 3))
+        if cloth.facing is None: return hang.through(polys, P, axis=(lb.CX, lb.CY))
+        return hang.through(polys, P, facing=T[cloth.frame][0] @ np.array(cloth.facing))
+
     def dressed(which):
-        """Every starter outfit on one body, in every test pose: [(ok, what)]. Run for the eight bodies side by side."""
-        sex, build_name = which
+        """Every starter outfit on one body, in every test pose: [(ok, what)]. Run for the bodies side by side. `which`:
+        a key body (sex, build), cut from its clay; or the name of a body in between, mixed from the files."""
         out = []; expect = lambda ok, what: out.append((bool(ok), what))
-        b = lb.build(sex, build_name)
+        if isinstance(which, str):
+            b = expected.figure_from_files(which, "round"); sex, build_name = "in between:", which
+        else:
+            sex, build_name = which
+            b = lb.build(sex, build_name)
         for name in sorted(w.outfits):
             look = ld.dress(b, w, w.outfit(name))
             odd = [n for n in look.notes if not known(n)]
@@ -199,10 +296,7 @@ else:
                     polys = [p for p, _ in made]
                     whole &= all(np.isfinite(p).all() for p in polys)
                     longest = max([longest] + [float(np.linalg.norm(p[i] - p[(i + 1) % len(p)])) for p in polys for i in range(len(p))])
-                    seen = [pts for q, pts in bent if cloth.over(q) and not q["hidden"] and not (cloth.facing is not None and q["piece"].startswith("arm"))]
-                    P = np.concatenate(seen) if seen else np.zeros((0, 3))
-                    if cloth.facing is None: got = hang.through(polys, P, axis=(lb.CX, lb.CY))
-                    else: got = hang.through(polys, P, facing=T[cloth.frame][0] @ np.array(cloth.facing))
+                    got = through(bent, cloth, polys, T)
                     if pose_name == "sitting": sitting = max(sitting, got)
                     elif pose_name.split(" ")[0] in CLIPS_LOOSE: loose = max(loose, got)
                     else: worst = max(worst, got)
@@ -234,10 +328,28 @@ else:
                        f"{said}: two straps ({len(straps)} polygons), with nothing of the chest coming through them")
         return out
 
+    def sitting(body_id):
+        """How far one body from the files comes through hanging cloth when sitting, at most, over the starter outfits."""
+        b = expected.figure_from_files(body_id, "round"); most = 0.0
+        for name in sorted(w.outfits):
+            look = ld.dress(b, w, w.outfit(name))
+            if not look.cloths: continue
+            bent, cloths = ps.laid(b, look, poses["sitting"]); T = ps.transforms(poses["sitting"], b["pivots"])
+            most = max([most] + [float(through(bent, cloth, [p for p, _ in made], T)) for cloth, made in cloths])
+        return most
+
     import multiprocessing
-    with multiprocessing.Pool(4) as pool:                          # the eight bodies side by side: a quarter of the time
-        for results in pool.map(dressed, list(lb.BODIES)):
+    with multiprocessing.Pool(4) as pool:                          # the bodies side by side: a quarter of the time
+        for results in pool.map(dressed, list(lb.BODIES) + between):
             for ok, what in results: expect(ok, what)
+        if "--wide" in sys.argv:
+            # Sitting is the measure nearest its limit, and it does not go straight from one key body to the next
+            # (masculine average 2.65, masculine heavy 2.57, and 2.70 between them), so a sample does not bound it:
+            # every body the sliders reach is sat down in every outfit.
+            sat = dict(zip(reach, pool.map(sitting, reach, chunksize=8)))
+            most = max(sat, key=sat.get)
+            expect(sat[most] < SIT_THROUGH, f"sitting, every body the sliders reach ({len(reach)}) in every outfit: nothing comes through hanging cloth "
+                   f"by {SIT_THROUGH} or more (most: {sat[most]:.2f}, {most})")
 
     # ---- animation: how every clip stands on the ground (pose.py "on the ground"), and how far a cycle goes (travel)
     print("== animation ==")
@@ -302,6 +414,9 @@ else:
     import faces as fc
     box = tables["eyes"]["box"]; EW, EH = int(box["w"]), int(box["h"])
     states = tables["eyes"]["order"]
+    steps = list(range(fc.EYE_STEPS[0], fc.EYE_STEPS[1] + 1))
+    sizes_of = {step: fc.size_of(step) for step in steps}            # a character's eye size: smaller, the usual, larger
+    all_eyes = lambda **kw: [e for size in sizes_of.values() for state in states for e in fc.eyes(tables, w, lids=state, size=size, **kw)]
 
     def on_face(q, bend):
         p = q["pts"]
@@ -313,10 +428,12 @@ else:
     for bend in (None, 0.0):                                         # the heads' own two patches, and one flat face
         for eye_set in w.eye_sets:
             for state in states + [""]:
-                flat &= all(on_face(q, bend) for q in fc.eyes(tables, w, eye_set=eye_set, lids=state, bend=bend))
+                for size in sizes_of.values():
+                    flat &= all(on_face(q, bend) for q in fc.eyes(tables, w, eye_set=eye_set, lids=state, bend=bend, size=size))
         for m in fc.MOUTHS:
             flat &= all(on_face(q, bend) for q in fc.mouth(tables, m, bend=bend))
-    expect(flat, f"every polygon of the eyes and brows (all {len(states)} lid states) and of the mouth (all {len(fc.MOUTHS)}) lies on its flat patch of the face")
+    expect(flat, f"every polygon of the eyes and brows (all {len(states)} lid states, at all {len(steps)} eye sizes) and of the mouth (all {len(fc.MOUTHS)}) "
+                 "lies on its flat patch of the face")
 
     inside = lambda poly, x, r: all((poly[(i + 1) % len(poly)][0] - poly[i][0]) * (r - poly[i][1]) - (poly[(i + 1) % len(poly)][1] - poly[i][1]) * (x - poly[i][0]) >= -1e-9
                                     for i in range(len(poly)))
@@ -384,29 +501,52 @@ else:
                           f"{min(counts)} to {max(counts)} polygons ({min(tris)} to {max(tris)} triangles) for a pair")
         expect(astray == 0 and hidden == 0, f"eye set '{eye_set}': the lash line never leaves the eye, and the brow never hides any of the open eye")
 
-    def overlap(a, b):                                               # two convex polygons, as (x on the head, height)
+    def common(a, b):                                                # what two convex polygons share, as (x on the head, height)
         part = [tuple(v) for v in a]
         if fc._area(b) and sum(b[i][0] * b[(i + 1) % len(b)][1] - b[(i + 1) % len(b)][0] * b[i][1] for i in range(len(b))) < 0: b = b[::-1]
         for i in range(len(b)):
             part = fc._clip(part, b[i], b[(i + 1) % len(b)], True)
-            if len(part) < 3: return 0.0
-        return fc._area(part)
+            if len(part) < 3: return []
+        return part
+
+    def overlap(a, b):
+        part = common(a, b)
+        return fc._area(part) if part else 0.0
 
     flat2 = lambda q: [(float(v[0]), float(v[2])) for v in q["pts"]]
+    # a character's eye size: the eye grows or shrinks about its own middle, and a brow that would reach past the flat
+    # part of the face comes down to stay on it, never onto its eye. At the usual size no brow comes down.
+    roof = hd.BELT[1] - fc.BROW_ROOM; struck = 0; tops = {}
+    for eye_set in w.eye_sets:
+        for step, size in sizes_of.items():
+            for state in states:
+                made = fc.eyes(tables, w, eye_set=eye_set, lids=state, size=size)
+                for left in (True, False):
+                    mine = [q for q in made if (q["pts"][:, 0].mean() > lb.CX) == left]
+                    brows = [q for q in mine if q["role"] == "brow"]; rest = [q for q in mine if q["role"] != "brow"]
+                    if not brows: continue
+                    tops[step] = max(tops.get(step, -99.0), max(float(q["pts"][:, 2].max()) for q in brows))
+                    struck += sum(overlap(flat2(b), flat2(e)) > 1e-9 for b in brows for e in rest)
+    expect(struck == 0 and tops[0] < roof - 1e-6 and max(tops.values()) <= roof + 1e-9 and abs(sizes_of[0] - fc.EYE_SIZE) < 1e-12,
+           f"eye sizes {', '.join(f'{size / fc.EYE_SIZE:.0%}' for size in sizes_of.values())} of the usual, every eye set and lid state: no brow "
+           f"overlaps any piece of its eye, and none reaches past {fc.BROW_ROOM} under the top of the "
+           f"flat part of the face (the highest: " + ", ".join(f"{roof - t:.2f} under it at {step:+d}" for step, t in sorted(tops.items())) + "; at the usual size none is moved)")
     clash = 0; even = True; sizes = []; low = 99.0
     for m in fc.MOUTHS:
         made = fc.mouth(tables, m); sizes.append(len(made))
         mids = sorted((round(float(q["pts"][:, 0].mean() - lb.CX), 6), round(float(q["pts"][:, 2].mean()), 6)) for q in made)
         even &= mids == sorted((-x, z) for x, z in mids)
         low = min(low, min(float(q["pts"][:, 2].min()) for q in made))
-        for state in states:
-            for e in fc.eyes(tables, w, lids=state):
-                clash += sum(overlap(flat2(q), flat2(e)) > 1e-9 for q in made)
-    room = min(float(e["pts"][:, 2].min()) for state in states for e in fc.eyes(tables, w, lids=state)) - (fc.MOUTH_Z + 0.5 * fc.MOUTH_THICK)
-    expect(clash == 0 and even, f"the mouth ({', '.join(fc.MOUTHS)}): the same on both sides, and clear of the eyes and brows in every lid state; "
+        for e in all_eyes():
+            clash += sum(overlap(flat2(q), flat2(e)) > 1e-9 for q in made)
+    room = {step: min(float(e["pts"][:, 2].min()) for state in states for e in fc.eyes(tables, w, lids=state, size=size)) - (fc.MOUTH_Z + 0.5 * fc.MOUTH_THICK)
+            for step, size in sizes_of.items()}
+    expect(clash == 0 and even, f"the mouth ({', '.join(fc.MOUTHS)}): the same on both sides, and clear of the eyes and brows in every lid state at every eye size; "
                                 f"{min(sizes)} to {max(sizes)} polygons")
-    expect(low >= hd.BELT[0] + 0.05 and room >= 0.5, f"the mouth is on the flat part of the face (its lowest point {low - hd.BELT[0]:.2f} above the jaw), "
-                                                    f"with {room:.2f} between a straight mouth and the bottoms of the eyes for a mustache")
+    expect(low >= hd.BELT[0] + 0.05 and room[0] >= 0.5 and min(room.values()) >= 0.45,
+           f"the mouth is on the flat part of the face (its lowest point {low - hd.BELT[0]:.2f} above the jaw), with room between a straight mouth "
+           f"and the bottoms of the eyes for a mustache: {room[0]:.2f} at the usual eye size (0.5 at least), "
+           + ", ".join(f"{room[s]:.2f} at {s:+d}" for s in steps if s) + " (0.45 at least)")
     tones = tables["skin_order"]; colors = tables["colors"]; skins = set(tones) | set(colors)
     expect(len(colors) == 64 and tables["color_order"] == [n for n in tables["color_order"] if n in colors] and len(set(tables["color_order"])) == 64
            and len({tuple(v) for v in colors.values()}) == 64 and set(w.colors) == set(colors),
@@ -465,12 +605,25 @@ else:
     expect(sound, f"all {len(combos)} ways of putting the parts together, cut into all five heads, bald and with hair, leave the head one closed surface "
                   f"(every edge shared by two polygons); they add {min(added)} to {max(added)} polygons to the head")
 
-    eye_shapes = [flat2(e) for state in states for e in fc.eyes(tables, w, lids=state)]
-    eye_shapes = [(min(x for x, _ in e), max(x for x, _ in e), min(z for _, z in e), e) for e in eye_shapes]
+    # The eyes at the usual size and the smaller one; and the larger, whose bottom the top edge of the cheeks (fh.CHEEK_LINE)
+    # reaches: by how much, and on which parts, is measured and held small.
+    framed = lambda es: [(min(x for x, _ in e), max(x for x, _ in e), min(z for _, z in e), e) for e in es]
+    eye_shapes = framed([flat2(e) for step, size in sizes_of.items() if step <= 0 for state in states
+                         for e in fc.eyes(tables, w, lids=state, size=size)])
+    large_shapes = framed([flat2(e) for step, size in sizes_of.items() if step > 0 for state in states
+                           for e in fc.eyes(tables, w, lids=state, size=size)])
 
-    def meets_eyes(poly):
+    def reach_into(poly, shapes):
+        """How far a polygon reaches into any of the eyes: the height of what they share (0: not at all)."""
         x0, x1, z1 = min(x for x, _ in poly), max(x for x, _ in poly), max(z for _, z in poly)
-        return any(overlap(poly, e) > 1e-9 for ex0, ex1, ez0, e in eye_shapes if z1 > ez0 and x1 > ex0 and x0 < ex1)
+        deep = 0.0
+        for ex0, ex1, ez0, e in shapes:
+            if z1 > ez0 and x1 > ex0 and x0 < ex1:
+                part = common(poly, e)
+                if part and fc._area(part) > 1e-9: deep = max(deep, max(z for _, z in part) - min(z for _, z in part))
+        return deep
+    meets_eyes = lambda poly: reach_into(poly, eye_shapes) > 0.0
+    larger_reach = {}                                                # facial hair part -> how far into a larger eye
     where = {                                                        # where each part's polygons may be, by the head's own corners
         "mustache": lambda x, z: abs(x) <= fh.MUSTACHE[-1][0] + 1e-6 and fh.MUSTACHE[-1][1] - 1e-6 <= z <= fh.MUSTACHE[0][2] + 1e-6,
         "goatee": lambda x, z: abs(x) <= fh.GOATEE_HALF[0] + 0.05 and z <= fh.MOUTH_FLOOR + 1e-6,
@@ -483,7 +636,7 @@ else:
     for n in hd.NAMES:
         for hair, color in ((False, "auburn"), (True, "black"), (True, "teal 3")):     # bald, or a short cut; a natural color, or one of the 64
             crop = w.hair(short_cut) if hair else []
-            top = hd.BELT[1] if hair else fh.EAR_TOP                    # the sideburns end at the hair, or at the top of the ear
+            top = hd.BELT[1] if hair else fh.ABOVE_EAR                  # the sideburns end at the hair, or just above the ear
             for parts in [(p,) for p in fh.PARTS] + [fh.PARTS]:
                 for length in fh.LENGTHS:
                     item = w.facial_hair(parts, length)
@@ -505,41 +658,48 @@ else:
                     else: grown &= abs(moved - fh.LENGTHS[length] * ld.BULK_UNIT) < 1e-6
                     on_flat = [q for q in beard if np.allclose(q["src"][:, 1], [hd.face_y(v) for v in q["src"][:, 0]], atol=1e-6)]
                     placed &= not any(meets_eyes([(float(v[0]), float(v[2])) for v in q["src"]]) for q in on_flat)
+                    if len(parts) == 1:
+                        deep = max([reach_into([(float(v[0]), float(v[2])) for v in q["src"]], large_shapes) for q in on_flat] + [0.0])
+                        if deep > 0.0: larger_reach[parts[0]] = max(larger_reach.get(parts[0], 0.0), deep)
     expect(quiet and even and colored, "facial hair on all five heads, bald and with hair, at every length: the same on both sides, in the colors the game works out "
                                         "from hair and skin (stubble for stubble, the hair's color otherwise), with the brows still following the hair")
-    expect(placed, "each part covers only its own area, no higher than the hair (or the top of the ear, bald), and nothing on the flat of the face reaches the eyes in any lid state")
+    expect(placed, "each part covers only its own area, no higher than the hair (or the top of the ear, bald), and nothing on the flat of the face reaches the eyes "
+                   "in any lid state, at the usual eye size or the smaller")
+    expect(set(larger_reach) <= {"cheeks"} and max(larger_reach.values(), default=0.0) <= 0.025,
+           "at the larger eye size only the top edge of the cheeks reaches the eyes, the bottom of the eye by at most 0.025 (1 mm life size: "
+           + (", ".join(f"{part} {deep:.3f}" for part, deep in sorted(larger_reach.items())) or "nothing") + ")")
     expect(flush and grown, f"stubble and short lie flush with the face; medium and long stand out by exactly {fh.LENGTHS['medium']:g} and {fh.LENGTHS['long']:g} steps of bulk")
 
     cover = [[(lb.CX + u, z) for u, z in c] for c in fh.cover()]
     mids = sorted((round(float(np.mean([x for x, _ in c])) - lb.CX, 6), round(float(np.mean([z for _, z in c])), 6)) for c in cover)
     symmetric = mids == sorted((-u, z) for u, z in mids)
-    clash = sum(overlap(c, flat2(e)) > 1e-9 for state in states for e in fc.eyes(tables, w, lids=state) for c in cover)
+    clash = sum(overlap(c, flat2(e)) > 1e-9 for e in all_eyes() for c in cover)
     under = 0; whole = True
     for m in fc.MOUTHS:
         hidden = fc.lower_face(tables, m, cover=fh.cover())
         under += sum(overlap(flat2(q), c) > 1e-9 for q in hidden for c in cover)
         whole &= len(fc.lower_face(tables, m)) == len(fc.mouth_shape(m))
-    expect(symmetric and clash == 0 and under == 0 and whole, "the mustache is the same on both sides and clear of the eyes in every lid state; "
+    expect(symmetric and clash == 0 and under == 0 and whole, "the mustache is the same on both sides and clear of the eyes in every lid state, at every eye size; "
                                                               "once it is more than stubble the mouth is cut where it hangs over it, and under stubble the mouth is whole")
 
-    # ---- ears and what is worn on the head: a cap that leaves the nape bare ends at the ear's front and bottom, at any
-    # thickness (heads.py: the ear's front and bottom stand straight out the way a region's cover stands off the head
-    # there, 1 mm out of it). It was a hair style, when hair was made of regions.
-    print("== ears, and a cap round them ==")
+    # ---- what is worn on the head beside the ear: a cap that leaves the nape bare ends square at the side seam and at
+    # 31, at any thickness, in the planes the ear's front is made from (heads.ear_planes, 1 mm out of the cap's edge).
+    # It was a hair style, when hair was made of regions. The ear (an octagon since 2026-12) no longer fills that corner:
+    # it stands through such a cap where the cap is thinner than the ear stands out. No item covers there today.
+    print("== a cap beside the ear ==")
     import copy
 
     def samples(p, k=8):
         """Points all over a polygon, cut into the fan of triangles it is drawn as (from its first corner)."""
         return np.array([p[0] + i / k * (p[t] - p[0]) + j / k * (p[t + 1] - p[0])
                          for t in range(1, len(p) - 1) for i in range(k + 1) for j in range(k + 1 - i)])
-    clear = True; reach = True; tops = True; margin = 9.0; dressed = 0
+    clear = True; reach = True; margin = 9.0; dressed = 0
     s4 = hd.HALF // 2
     for n, sex, build_name in [(n, "female", "average") for n in hd.NAMES] + [("strong", "male", "short")]:
         b = lb.build(sex, build_name, head=n); up = np.array([0.0, 0.0, b["info"]["head_dz"]])
         p0, front, low, way = hd.ear_planes(n, [r for r in hd.build(n) if r["at"][0] != "ear"])
         p0 = p0 + up; low += up[2]; corner = hd.rings(n)[3][s4] + up
-        top = max(v[2] for r in b["polys"] if r.get("at") == ("ear", "L") for v in r["pts"])
-        tops &= abs(top - up[2] - fh.EAR_TOP) < 1e-9
+        top = fh.ABOVE_EAR + up[2]                                   # where hair on the sides ends above the ear
         for bulk in (1, 2, 3):
             cap = f"check_cap_{bulk}"                                # the crown and the back of the mid head; the nape bare
             w.items[cap] = dict(name=cap, category="hat", draw_order=80, layer="clothes", edge_style="soft", mirror=True, roles=["cloth"],
@@ -550,7 +710,7 @@ else:
                 cloth = [q["pts"] for q in look.polys if q.get("by") == cap]
                 pts = np.concatenate([samples(p) for p in cloth])
                 pts[:, 0] = lb.CX + np.abs(pts[:, 0] - lb.CX)        # both sides, each as the left
-                beside = pts[pts[:, 2] < top - 1e-9]                  # no higher than the ear
+                beside = pts[pts[:, 2] < top - 1e-9]                  # beside the ear, under where hair ends above it
                 ahead = float(((beside - p0) @ front).max())
                 margin = min(margin, -ahead)
                 clear &= ahead < -1e-6 and bool(pts[:, 2].min() >= low + hd.EAR_CLEAR - 1e-9)
@@ -558,10 +718,10 @@ else:
                 if not beard:                                        # (a beard beside it turns the corner a hair's breadth)
                     reach &= any(np.linalg.norm(np.array(p) - out, axis=1).min() < 1e-6 for p in cloth)
                 dressed += 1
-    expect(clear and reach and tops,
+    expect(clear and reach,
            f"a cap with the nape bare ({dressed} ways: five heads and a short body, thickness 1 to 3, with and without a "
-           f"full beard): none of it in front of the ear or under it, {margin * 42:.1f} mm or more inside the ear's front and bottom; "
-           f"bare-faced, its edge reaches out its full thickness along them; the sideburns stop at the ear's top")
+           f"full beard): beside the ear none of it in front of the plane of the ear's front or under 31, {margin * 42:.1f} mm or more "
+           f"inside them; bare-faced, its edge reaches out its full thickness along them")
 
     # ---- hair: the character's own values (hair.py): a cut of four areas, a front, a back, something on top
     print("== hair ==")
@@ -688,7 +848,7 @@ else:
            f"under a mask (every mask covers the forehead) the {with_bangs} stock styles with bangs are built with none, the rest of "
            f"the hair as it is")
     scaled = True; longer = []
-    for sex in ("female", "male"):
+    for sex in lb.SEXES:
         for build_name in ("average", "short"):
             body = lb.build(sex, build_name, head="round"); dz = body.get("info", {}).get("head_dz", 0.0); bands = body["bands"]
             low = min(float(q["pts"][:, 2].min()) for q in ld.dress(body, w, [], skin="tan", features=w.hair(styles["Long, parted"]["chosen"]),
@@ -696,13 +856,13 @@ else:
             same_place = bands["belly"][0]; same_length = hp.HANG_ROWS["long"][-1][0] + dz
             scaled &= abs(low - (same_place + hp.HANG_LONGER * (same_length - same_place))) < 1e-6 and low > bands["waist"][0]
             longer.append((bands["neck"][1] - low) / (bands["neck"][1] - same_place))
-    expect(scaled and abs(longer[0] - 1.0) < 1e-9 and abs(longer[2] - 1.0) < 1e-9,
+    expect(scaled and all(abs(x - 1.0) < 1e-9 for x in longer[0::2]),
            f"hair that hangs reaches the same place among a body's own bands as on the average (long: the belly's bottom), and on a short "
            f"body a little further, for its size ({longer[1]:.3f} of that, but still above the hips)")
 
     # ---- the short bodies: the head sits lower, and the face and facial hair go with it
     beard = w.facial_hair(fh.PARTS, "medium")
-    for sex in ("female", "male"):
+    for sex in lb.SEXES:
         made = {}
         for build_name in ("average", "short"):
             b = lb.build(sex, build_name, head="strong")

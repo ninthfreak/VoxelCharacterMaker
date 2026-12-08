@@ -323,6 +323,164 @@ static func _file(t: TestReport) -> void:
 	t.check(tolerant != null and tolerant.character("bad") == null and tolerant.character("half").name == "half"
 		and tolerant.character("half").worn.is_empty() and tolerant.character("half").body_id == "male_slim",
 		"a hand-edited file: what is not a character is skipped, what is missing takes its default")
+	_body_values(t, w)
+	_scale(t, w)
+	_eye_size(t, w)
+	_ears(t, w)
+
+
+## A character's eye size (wardrobe file version 17): a step from -1 to 1, 10% a step, the person's own value.
+static func _eye_size(t: TestReport, w: Wardrobe) -> void:
+	var sizes: Array = []
+	var right := true
+	var want := [0.81, 0.81, 0.9, 0.99, 0.99]
+	for step in range(-2, 3):
+		sizes.append(LowpolyFace.size_of(step))
+		right = right and absf(LowpolyFace.size_of(step) - float(want[step + 2])) < 1e-12
+	t.check(right and LowpolyFace.size_words(-1) == "Smaller (90%)" and LowpolyFace.size_words(0) == "Usual (100%)"
+		and LowpolyFace.size_words(1) == "Larger (110%)",
+		"three eye sizes, 90%, 100% and 110% of the usual; past the ends, the ends", str(sizes))
+	var who := CharacterDef.create("test", "Test")
+	t.check(who.eye_size == 0 and who.make_request(w).eye_size == 0, "a new character's eyes are the usual size")
+	who.eye_size = 1
+	var saved := who.to_json()
+	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(saved)))
+	t.check(saved["eye_size"] == 1 and back.same_as(who) and back.eye_size == 1 and back.make_request(w).eye_size == 1,
+		"its eye size is kept in the file, comes back as it was, and goes to the figure asked for")
+	var old := CharacterDef.from_json("old", {"name": "Old", "body_type": 0, "body_build": 50, "scale": 1})
+	var odd := CharacterDef.from_json("odd", {"eye_size": 4})
+	var odd2 := CharacterDef.from_json("odd2", {"eye_size": -3.0})
+	t.check(old.eye_size == 0 and odd.eye_size == 1 and odd2.eye_size == -1,
+		"a character from before (version 16) has the usual eyes; a hand-edited one past the ends is at the ends")
+	var plain := CharacterDef.create("test", "Test")
+	t.check(not who.looks_like(plain, w) and who.duplicate_as("copy", "Copy").eye_size == 1,
+		"two characters that differ only in eye size do not look the same; a copy keeps it")
+	var req := who.make_request(w)
+	var usual := plain.make_request(w)
+	t.check(LowpolyAssembler.dress_key(req) == LowpolyAssembler.dress_key(usual),
+		"drawn with the face: larger eyes or not, the figure is dressed the same (changing them does not dress it again)")
+
+
+## A character's ears (wardrobe file version 18): a kind of ear every head has, "usual" or "small", the person's own.
+static func _ears(t: TestReport, w: Wardrobe) -> void:
+	var who := CharacterDef.create("test", "Test")
+	t.check(Wardrobe.VERSION == 18 and who.ears == "usual" and who.make_request(w).ears == "usual",
+		"the file is version 18; a new character has the usual ears")
+	who.ears = "small"
+	var saved := who.to_json()
+	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(saved)))
+	t.check(saved["ears"] == "small" and back.same_as(who) and back.ears == "small" and back.make_request(w).ears == "small",
+		"its ears are kept in the file, come back as they were, and go to the figure asked for")
+	var old := CharacterDef.from_json("old", {"name": "Old", "body_type": 0, "body_build": 50, "eye_size": 1})
+	t.check(old.ears == "usual", "a character from before (version 17) has the usual ears")
+	var plain := CharacterDef.create("test", "Test")
+	t.check(not who.looks_like(plain, w) and who.duplicate_as("copy", "Copy").ears == "small",
+		"two characters that differ only in their ears do not look the same; a copy keeps them")
+	t.check(LowpolyAssembler.dress_key(who.make_request(w)) != LowpolyAssembler.dress_key(plain.make_request(w)),
+		"the ears are part of the dressed figure: changing them dresses it again")
+
+
+## A character's scale (wardrobe file version 16): a step from -2 to 2, 4% a step; the whole figure drawn that much
+## bigger, evenly, and built no differently.
+static func _scale(t: TestReport, w: Wardrobe) -> void:
+	var steps: Array = []
+	var right := true
+	var want := [0.92, 0.92, 0.96, 1.0, 1.04, 1.08, 1.08]
+	for step in range(-3, 4):
+		steps.append(LowpolyAssembler.scale_of(step))
+		right = right and absf(LowpolyAssembler.scale_of(step) - float(want[step + 3])) < 1e-12
+	t.check(right and LowpolyAssembler.scale_words(1) == "+1 (104%)"
+		and LowpolyAssembler.scale_words(0) == "0 (100%)" and LowpolyAssembler.scale_words(-2) == "-2 (92%)",
+		"five steps of 4%: 92%, 96%, 100%, 104%, 108%; past the ends, the ends", str(steps))
+	var who := CharacterDef.create("test", "Test")
+	who.body_id = "female_average"
+	t.check(who.scale == 0 and who.make_request(w).scale == 0, "a new character is at 0")
+	who.scale = 1
+	var saved := who.to_json()
+	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(saved)))
+	t.check(saved["scale"] == 1 and back.same_as(who) and back.scale == 1 and back.make_request(w).scale == 1,
+		"its scale is kept in the file, comes back as it was, and goes to the figure asked for")
+	var old := CharacterDef.from_json("old", {"name": "Old", "body_type": 0, "body_build": 50, "body_short": false})
+	var odd := CharacterDef.from_json("odd", {"scale": 7})
+	var odd2 := CharacterDef.from_json("odd2", {"scale": -9})
+	t.check(old.scale == 0 and odd.scale == 2 and odd2.scale == -2,
+		"a character from before (version 15) is at 0; a hand-edited one past the ends is at the ends")
+	var plain := CharacterDef.create("plain", "Plain")
+	plain.body_id = "female_average"
+	t.check(not who.looks_like(plain, w), "two characters that differ only in scale do not look the same")
+
+	var library := LowpolyLibrary.new()
+	library.load_all()
+	var big := LowpolyAssembler.assemble(library, who.make_request(w))
+	var as_made := LowpolyAssembler.assemble(library, plain.make_request(w))
+	t.check(is_equal_approx(big.scale, 1.04) and as_made.scale == 1.0 and big.points == as_made.points
+		and big.polygons.size() == as_made.polygons.size() and big.copy().scale == big.scale,
+		"the figure is built the same, corner for corner, and says how much bigger it is drawn")
+	var rig := LowpolyRig.new()
+	rig.build(as_made)
+	var tall := rig.figure_aabb("")
+	rig.build(big)
+	var taller := rig.figure_aabb("")
+	t.check(rig.scale.is_equal_approx(Vector3.ONE * big.scale) and absf(taller.size.y - 1.04 * tall.size.y) < 1e-5
+		and absf(taller.position.y - 1.04 * tall.position.y) < 1e-5 and absf(taller.size.x - 1.04 * tall.size.x) < 1e-5,
+		"the rig draws it 4%% bigger every way, from the ground: %.3f m tall, was %.3f" % [taller.size.y, tall.size.y])
+	rig.build(as_made)
+	t.check(rig.scale == Vector3.ONE, "and a figure at 0 again as it is")
+	rig.free()
+	var game := GameCharacter.new()
+	var w2 := Wardrobe.from_json(w.to_json())
+	(w2.character("traveler") as CharacterDef).scale = -2
+	t.check(game.setup(w2, "traveler") and game.rig.scale.is_equal_approx(Vector3.ONE * 0.92),
+		"the game draws a character at its scale (the traveler at -2: 92%)")
+	game.free()
+
+
+## A character's body is two values and a switch (wardrobe file version 15); before, one of the bodies by name.
+static func _body_values(t: TestReport, w: Wardrobe) -> void:
+	var who := CharacterDef.create("test", "Test")
+	t.check(who.body_type == 100 and who.body_build == 50 and not who.body_short and who.body_id == "male_average",
+		"a new character's body: masculine (100), average (50), not short")
+	who.body_type = 30
+	who.body_build = 85
+	var saved := who.to_json()
+	t.check(saved["body_type"] == 30 and saved["body_build"] == 85 and saved["body_short"] == false and not saved.has("body_id")
+		and who.body_id == "mix_30_85" and who.make_request(w).body_id == "mix_30_85",
+		"its body is kept as two values and a switch (body type 30, build 85, not short), not as a body's name; the figure is asked for by the name those values make")
+	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(saved)))
+	t.check(back.same_as(who) and back.body_type == 30 and back.body_build == 85 and back.body_id == "mix_30_85",
+		"and comes back from the file as it was saved")
+	var same := true
+	for sex in LowpolyLibrary.SEXES:
+		for build in LowpolyLibrary.BUILDS:
+			var id := LowpolyLibrary.body_id(sex, build)
+			var old := CharacterDef.from_json("old", {"name": "Old", "body_id": id})
+			same = same and old.body_id == id and old.body_type == 50 * LowpolyLibrary.SEXES.find(sex) and old.body_short == (build == "short")
+	t.check(same, "a file from before (a body by name) opens with each of the twelve bodies as the same body")
+	who.body_short = true
+	t.check(who.body_id == "mix_30_short" and who.body_build == 85 and who.to_json()["body_build"] == 85,
+		"short: a short body has no build; the build chosen is kept under it")
+	who.body_short = false
+	t.check(who.body_id == "mix_30_85", "and is the character's build again when it is no longer short")
+	who.body_id = "female_short"
+	t.check(who.body_type == 0 and who.body_short and who.body_build == 85, "given a short body by name, it keeps its build as well")
+	who.body_id = "androgynous_slim"
+	t.check(who.body_type == 50 and who.body_build == 0 and not who.body_short, "given a body by name, it has that body's values")
+	who.body_id = "male_giant"
+	var giant := who.body_id
+	who.body_id = "nobody"
+	t.check(giant == "male_average" and who.body_id == "male_average",
+		"a name that is no body's: that body type's average if it begins as one does, and otherwise the body it had")
+	var odd := CharacterDef.from_json("odd", {"body_type": 250, "body_build": -4, "body_short": "yes"})
+	t.check(odd.body_type == 100 and odd.body_build == 0 and not odd.body_short, "values past the ends in a hand-edited file are the ends")
+	var a := CharacterDef.create("a", "A")
+	var b := CharacterDef.create("b", "B")
+	a.body_short = true
+	b.body_short = true
+	a.body_build = 0
+	b.body_build = 100
+	t.check(a.looks_like(b, w) and not a.same_as(b), "two short characters with different builds kept look the same (a short body has no build)")
+	b.body_short = false
+	t.check(not a.looks_like(b, w), "and not once one of them is no longer short")
 
 
 static func _game(t: TestReport) -> void:

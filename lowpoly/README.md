@@ -15,15 +15,27 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 - **Style:** low-poly, at about the level of detail of Final Fantasy VII.
 - **Bodies are cut from smooth clay models** on the clothing regions (method below).
 - **The other builds work off the average** (owner, 2026-11: they must be compatible enough with the average body
-  that every clothing rule still works). Slim, heavy and short are made from each sex's average clay and cut the same
-  way, so each is the average body with its corners moved.
+  that every clothing rule still works). Slim, heavy and short are made from each body type's average clay and cut
+  the same way, so each is the average body with its corners moved.
+- **Three body types: feminine, androgynous, masculine** (owner, 2026-12). The androgynous one is made by what it
+  leaves out, with a clay of its own (`clay.ANDRO_AVERAGE`), and is not a point between the other two (owner: "more
+  just 'without' characteristics like broad shoulders or feminine hips"): no bust and no chest muscle, no lats,
+  shoulders about as wide as the hips, hips that do not flare from the waist, a seat that does not stand out
+  (docs/NOTES.md 4zzz).
 - **Slim is clearly slimmer** (owner): about 0.78 of the average's widths. The first pass's 0.86 was hard to tell
   from the average once dressed.
+- **The masculine slim keeps a man's shoulders** (owner, 2026-12: it "could stand to have broader shoulders and
+  read more masculine in general"): the shoulders and upper back 8% wider on the same slim ribs (`SHAPES`,
+  `shoulders`), the hips 0.8 of the average's (were 0.85), the neck 0.9 (0.84) and the arms 0.8 (0.76). Shoulders
+  to hips 1.23, the average's own 1.21; it was 1.07 (docs/NOTES.md 4zzza).
 - **The feminine bodies' own shapes** (owner, 2026-12, each "just enough to notice without a side-by-side"): the
   average has a fuller seat and bust and a narrower waist; the heavy a fuller seat; the short a fuller seat and a
   narrower waist; the slim a fuller bust and a narrower waist. Measured on the clay: the seat about 10% deeper (more comes through a
   cape in the "reaching" pose), the bust about 13% deeper, the waist 5 to 7% narrower. `clay.SHAPES`, applied by `clay.shape` after each build is made, so that one build gets
-  what another does not; the masculine bodies are as they were.
+  what another does not. The masculine heavy (owner, 2026-12) has a fuller seat too, a third of the way from his to
+  hers in how far it stands out past the small of the back (the same 1.15 in `SHAPES`), and the front of his pelvis
+  further forward than on the other masculine builds: flush with the belly where theirs slopes back to the groin
+  (`pelvis_front`; `docs/NOTES.md` 4zzy).
 - **Joints: the body is one skin that bends.** Rigid pieces were built, compared and rejected for the body
   (`renders/joints_rigid_or_bend.png`). Clothing may need to be different from the body at the joints; see "How
   clothing moves" below for what is built, and "Not decided yet" for what is the owner's to judge.
@@ -66,19 +78,23 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 
 | Area | State |
 |---|---|
-| Clay bodies (the smooth forms the bodies are cut from) | feminine average (approved), masculine average (first pass, "decent"); slim, heavy and short of each sex, made from the averages: a first pass for the owner to judge (`renders/bodies_builds_clay.png`) |
-| Bodies cut on the clothing regions | all eight: slim, average, heavy and short, each sex (`renders/bodies_builds.png`). 492 polygons (962 triangles) each without a head, and the same corners and polygons on all eight: each is the feminine average with its corners moved |
+| Clay bodies (the smooth forms the bodies are cut from) | feminine average (approved), masculine average (first pass, "decent"), androgynous average (2026-12; its shape approved as a mock-up); slim, heavy and short of each, made from the averages: a first pass for the owner to judge (`renders/bodies_builds_clay.png`) |
+| Bodies cut on the clothing regions | all twelve: slim, average, heavy and short, each of the three body types (`renders/bodies_builds.png`). 492 polygons (962 triangles) each without a head, and the same corners and polygons on all twelve: each is the feminine average with its corners moved |
+| Bodies in between the twelve (owner, 2026-12: two sliders and a switch) | done, in Python (`body.py` `mix`, `body_data`) and the game (`LowpolyLibrary.body_at`), which agree bit for bit: a body type (feminine 0, androgynous 50, masculine 100), a build (slim 0, average 50, heavy 100) and short or not; the twelve are the key bodies (`renders/bodies_between.png`) |
+| A character's scale (owner, 2026-12): the whole figure 4% bigger or smaller a step, -2 to 2 | done in the game only: the rig draws the figure at that size, and nothing is built differently, so Python has no twin of it (it does not read saved characters) |
 | Region map on the bodies (32 a side, the same bands as the voxel bodies) | done, checked. At the voxel bodies' heights on every body but the short ones, which have the same bands lower |
 | Joints: one bending skin over the same 11 parts, and the ankle (13 parts) | done: every corner's shares and every pivot are in the body files; posed in Python. The feet turn at the ankle (owner, 2026-12): docs/NOTES.md 4zzq |
-| Ordinary garments from the wardrobe file (regions, roles, bulk, mirror, layering) | built in Python, on all eight bodies; they bend with the body |
+| Ordinary garments from the wardrobe file (regions, roles, bulk, mirror, layering) | built in Python, on all twelve bodies; they bend with the body |
 | Clothing layers (underclothes, clothes, outerwear, armor, over everything) | built in Python (`dress.py`, rule 6) and in the game, checked polygon for polygon; the highest layer shows, at the thickness of the thickest thing worn there |
-| Special shapes: straps, skirt, cape | built, with every setting the voxel ones have; all seven starter outfits dress all eight bodies, in every test pose (`renders/special_shapes.png`, `renders/special_shapes_moving.png`, `renders/bodies_builds.png`) |
+| Special shapes: straps, skirt, cape | built, with every setting the voxel ones have; all seven starter outfits dress all twelve bodies, in every test pose (`renders/special_shapes.png`, `renders/special_shapes_moving.png`, `renders/bodies_builds.png`) |
 | Facial hair: four areas of the face, each none, stubble, short, medium or long | built, on every head; colors follow the hair and the skin as in the game (`renders/facial_hair.png`). The parts and the length are the game's own settings now (wardrobe file and editor); its three facial hair items were converted to them |
 | Special shapes: hood, and the shapes of their own (long beard, ponytail, bun, horns, pauldrons) | built, in Python and the game, checked against each other (`renders/hood.png`, `renders/shape_types.png`). The old drawn shape is kept in a file but not drawn |
 | Hair: a cut (four areas of the scalp, each none, stubble, buzz, short, medium or long), a front, a back, something on top | built, on every head, in Python (`hair.py`) and the game (`LowpolyHair`), checked polygon for polygon; the character's own values, with 13 stock styles that are named sets of them (`renders/hair.png`). There is no hair item |
 | Edge style (soft / hard) | not carried over. The boots ask for "hard" and are built soft |
-| Heads | all five (round, boxy, oval, strong, heart) as rounded forms: 114 polygons each, same layout; any head goes on any body (`renders/heads.png`) |
+| Heads | all five (round, boxy, oval, strong, heart) as rounded forms: 126 polygons each on a character (102, and 12 an ear; the file has both kinds of ear, 150), same layout; any head goes on any body (`renders/heads.png`) |
 | Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's twelve lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
+| A character's ears (owner, 2026-12): usual or small | built: an upright thin octagon, 2.4 or 1.8 tall, on every head (`heads.py`, `renders/ears.png`; `docs/NOTES.md` 4zzzg); glasses and a gas mask's straps follow whichever it has |
+| A character's eye size (owner, 2026-12): a step smaller or larger, 10% a step | built: `faces.size_of`, the eye grown about its own middle, a brow that would leave the flat of the face brought down onto it; glasses and masks unchanged (`renders/eye_sizes.png`; `docs/NOTES.md` 4zzze) |
 | Colors | the game's fixed 64 (Resurrect 64, by Kerrie Lake), read from the game by name; skin, hair color and eye color belong to the character: each a natural one (six skin tones, twelve hair colors, six eye colors, with values of their own) or any of the 64, with the lid, brow, stubble and mouth colors worked out by the game for each (`renders/colors.png`: every color with its name, the natural colors, the starter outfits) |
 | The mouth | a first pass: a short line, straight or curved, or a small open oval (four: neutral, smile, frown, open). New here; the voxel faces have none. The game's table of them is `core/mouths.gd`, next to the lid states; which mouth goes with which lid state is open |
 | Held items: parts placed, turned and sized; held at the palm, riding the forearm, the hand closed into a fist; carried at a hip or on the back from a hang point | built in Python (`held.py`) and in the game (`core/held_item_shape.gd`), checked corner for corner; the editor's Items tab makes them |
@@ -86,9 +102,9 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 
 ## How a body is made
 
-0. **Builds** (`clay.py`). Slim, heavy and short are made from each sex's average clay (`derive`, `squash`), so a
+0. **Builds** (`clay.py`). Slim, heavy and short are made from each body type's average clay (`derive`, `squash`), so a
    change to an average carries over; then each build is given its own shape where the owner asked for one
-   (`SHAPES`, `shape`: a fuller seat or bust, a narrower waist), which does not carry over. Slim and heavy keep every height and change widths and girths
+   (`SHAPES`, `shape`: a fuller seat or bust, a narrower waist, the pelvis's front, broader shoulders), which does not carry over. Slim and heavy keep every height and change widths and girths
    (`BUILD_FACTORS`); heavy is more mass everywhere and its belly never comes forward of the chest. Short is made
    broader, then shorter: each band of height keeps a share of its height (`SHORT_KEEPS`), most lost from the shins
    and the lower thighs, less from the torso, none from the feet or the upper thighs, and the same head sits on the
@@ -96,6 +112,9 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
    pelvis keeps most of its depth, so the crotch sits as far below the hips as on the average.
 1. **Clay** (`clay.py`). A body is a handful of rounded volumes blended into one smooth form. Its unit is the old
    voxel (24 to the meter), so heights are the old rows: 42 tall, mirror plane at x = 12, front toward -y.
+   The feminine bust is one volume a side and nothing above it, so seen from the side the upper chest dips a little
+   between the collarbone and the bust (owner, 2026-12: it "should be slight concave"; a volume above each breast made
+   it bow out; `docs/NOTES.md` 4zzw).
 2. **Rings** (`rings.py`). Rings of a few points are placed on the clay at chosen heights and joined into four-sided
    polygons. Points sit where the outline is widest, deepest or furthest forward, so the front and side outlines of the
    clay are kept at every ring. Torso, neck and legs are one continuous skin; arms, feet and head are separate closed
@@ -123,15 +142,32 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
    (neck, waist, elbow, knee) sit in their one-row trim bands: the band's two edge loops share the bend 75/25 and
    25/75, and the pivot is at the middle of the band. The hip bends on the leg-opening loop. The shoulder is a ball:
    the arm is a separate piece turning about the center of its shoulder.
-5. **Every build the same way** (`body.py`). All eight bodies are cut from their own clays by the same cutter, at the
+5. **Every build the same way** (`body.py`). All twelve bodies are cut from their own clays by the same cutter, at the
    same rings and columns. So they have the same corners in the same order and the same polygons, regions, parts and
    joint shares: each is the feminine average with its corners moved, and every clothing rule works on each as it
-   does on the average (`check.py` holds this, and dresses all eight in every outfit and pose). The game could even
-   blend from one build to another. A short body has the same bands at its own heights: every height the cutter
+   does on the average (`check.py` holds this, and dresses all twelve in every outfit and pose). So a body can be
+   blended from one build to another, and is (6, below). A short body has the same bands at its own heights: every height the cutter
    uses is the average's, moved to the short body's bands (`clay.Heights`); the body carries its band table
    (`body["bands"]`, `heights` in its file); the head from the head library is set on its neck (`head_raise` in the
    file, 6 units down), and the face and facial hair go with the head. The joints, the straps, the skirt and the cape
    read their heights from the body.
+6. **A body in between** (`body.py`, "bodies in between"; owner, 2026-12). The twelve are key bodies on two lines:
+   body type (feminine at 0, androgynous at 50, masculine at 100) and build (slim at 0, average at 50, heavy at
+   100); short is a switch, with one short body a type. A body in between is every number of the body files
+   part-way between its key bodies': each corner, each pivot, each band's heights, the head's raise. First along
+   body type, at the build's key before and at the one after; then along build: `a + (b - a) * share`. On a key
+   value the key body's numbers are used untouched, so the twelve are exactly their files. A short body is mixed
+   along body type only. Polygons, regions and shares are not mixed: they are the same on every body. The mix is
+   of the files (four decimals), not of the clays, so the game makes the same body from the same files
+   (`LowpolyLibrary.body_at`), to the last bit. Names: `mix_<type>_<build>` or `mix_<type>_short`; a name that
+   lands on a key body is that body's own (`body_id_at(50, 50)` is `androgynous_average`).
+   - The line turns a corner at each key body: the change from slim to average is not the change from average to
+     heavy. That is what a line through three bodies is.
+   - `check.py` holds: names and values go there and back; a halfway body is the mean of its two key bodies and a
+     body halfway on both lines the mean of four; all 462 bodies the editor's sliders reach (steps of 5, short or
+     not) have no twisted polygon and no edge shorter than the key bodies' shortest; then, for a sample of them,
+     everything a key body is held to but the clay (they have none): geometry, regions, seams, the pose checks,
+     and every outfit in every pose.
 
 Four places where a region follows the body instead of a level line:
 
@@ -156,10 +192,15 @@ sits on. (The first rebuild was a block with beveled edges; the owner found it t
 
 The five heads follow the ideas of the voxel heads without tracing them, and share what lets faces, hair and hats fit
 any of them: the size (16 tall, 14 deep, 16 wide, the oval 14), the ears level with the eyes, one layout of polygons
-with an edge on every head region, and the face. Each ear sits at the lower front corner of the facet it is on, its
-front and bottom standing straight out the way hair stands off the head there, 1 mm outside the hair's edge (owner,
-2026-12: so that hair does not grow all round it, at any thickness); `heads.py` builds and checks that, and `check.py`
-dresses a short cut to check it on the figure.
+with an edge on every head region, and the face. **The ears** (owner, 2026-12) are an upright thin octagon on each
+side, its front in the plane of the side seam, 1.4 out from the head and 0.8 deep: the usual 2.4 tall, the small 1.8,
+both about height 32.575. Each is a closed piece pushed 0.1 into the head; nothing of the head is cut for it. Every
+head file has both kinds, each ear polygon saying which (`"ears"`), and a character's head is the file with the other
+kind left out (`heads.with_ears`, `LowpolyLibrary.head(shape, ears)`); the OBJ copies have the usual ears. The corner
+of the region cover in front of and under the ear is still lifted the way hair stands off the head there, 1 mm out,
+so hair and a cap end along the plane of the ear's front and at 31 at any thickness (`check.py` dresses a cap to
+check it). `heads.py` checks the ears on every head: upright, the same top and bottom, buried at the seam, at most
+1.40 off the head (a bob stands 1.5 off).
 
 **The face** is the one part that cannot simply be made round: the eyes are big, the same on every head (the
 owner's rule), and have to lie flat. So the front of every head has a flat part, 8 units tall (heights 29 to 37): two
@@ -334,7 +375,7 @@ rule grown up: four sides and a knee each, and smooth.
 | `check.py` | checks the band table, the geometry, the regions, the files, the clothing in every test pose, the faces against the game's own cells, and the facial hair and the hair on every head |
 | `game.py` | fetches what is taken from the game: the starter wardrobe, the test poses, the special shapes' settings, the eyes and lid states, the skin, brow and stubble colors |
 | `dump_wardrobe.gd` | run by `game.py` in Godot: writes those as JSON into `_work/` |
-| `../assets/lowpoly/` | what the game reads (Godot ignores this folder, so the files live there). The eight body files (`body_<sex>_<build>.json`): corners and their shares, polygons with region and part, pivots, the band table and each band's heights on that body, how far the head is raised. The five head files: corners, polygons with their region, the eye box and its angle, the seven sections that define the shape. Generated; do not hand-edit |
+| `../assets/lowpoly/` | what the game reads (Godot ignores this folder, so the files live there). The twelve body files (`body_<sex>_<build>.json`): corners and their shares, polygons with region and part, pivots, the band table and each band's heights on that body, how far the head is raised. The five head files: corners, polygons with their region, the eye box and its angle, the seven sections that define the shape. Generated; do not hand-edit |
 | `bodies/`, `heads/` | the same bodies and heads as OBJ files, to look at in any 3D viewer. Generated |
 | `expected.py` | writes `tests/lowpoly_expected.json`: where every corner of a figure must be in each test pose, every polygon of some dressed figures and their hanging cloth in several poses, some faces with facial hair, four test held items in a hand, fists on every body, and items carried at every spot, which the Godot tests hold the game to |
 | `renders/` | the sheets each decision was made from. `faces_first_port.png` is the eyes as first ported, in cells with straight or square edges, which the owner turned down for rounded ovals |
@@ -371,10 +412,13 @@ GODOT=/path/to/godot python3 lowpoly/sheets.py all
 
 `check.py` also runs as part of `tests/run.sh` when numpy is installed. Its clothing and face checks, and every sheet
 with clothes or eyes on it, ask Godot for the game's wardrobe and tables: set `GODOT=/path/to/godot` (or have `godot`
-on PATH). Without Godot, `check.py` skips the clothing and the faces and says so. With it, the check takes about two
-minutes (the eight bodies are dressed side by side, four at a time).
+on PATH). Without Godot, `check.py` skips the clothing and the faces and says so. With it, the check takes about
+eleven minutes on four cores (the twelve bodies and six in between are dressed side by side, four at a time).
+`python3 lowpoly/check.py --wide` dresses twelve more bodies in between (the quarter points on each line with the
+other on a key value) and sits every body the sliders reach down in every outfit: about seventeen minutes in all.
+Run it after a change to a body's shape or to a clothing rule.
 
-`sheets.py` takes `look`, `male`, `builds`, `bodies`, `regions`, `joints`, `heads`, `faces`, `beards`, `shapes`, `moving`, `hood`,
+`sheets.py` takes `look`, `male`, `builds`, `between`, `bodies`, `regions`, `joints`, `heads`, `faces`, `beards`, `shapes`, `moving`, `hood`,
 `types` or `all`; the clay
 pictures take about 40 seconds a view and are kept in `lowpoly/_work/` for the next run.
 
@@ -386,8 +430,8 @@ All of these are the owner's to settle. Recommendations are recommendations.
    moves" above). Still open under the same heading: hard pieces fixed to one part so that they never bend (which
    could be what the "hard" edge style comes to mean), and sleeves at the shoulder. Surveyed, with options for both
    (`docs/NOTES.md` 4zzr): the hinge joints hold; the shoulder is the weak joint, bare or dressed.
-2. **Polygon budget.** A body is 492 polygons (962 triangles) with an edge on every region boundary, and a head 114:
-   606 for the figure, 578 of them drawn (the rest are ends hidden inside a neighboring piece). The dome patches added
+2. **Polygon budget.** A body is 492 polygons (962 triangles) with an edge on every region boundary, and a head 126
+   (114 until the ears were made octagons, 2026-12): 618 for the figure, 590 of them drawn (the rest are ends hidden inside a neighboring piece). The dome patches added
    104 to every body (2026-12; it was 344, 710 triangles; the owner accepted about a quarter more for rounder busts and
    seats), and a second column on the back 44 more (2026-12, for the seat; `docs/NOTES.md` 4zzv). Dressed in a
    starter outfit a figure draws 622 to 786 polygons (1204 to 1532 triangles; it was 474 to 622 before both):
@@ -416,7 +460,11 @@ All of these are the owner's to settle. Recommendations are recommendations.
    muscle, the slight belly and arm thickness are the parts most open to change. The chest muscle is set by one
    value, `chest_relief` (0.3): how far the chest stands out from the bare ribcage, as a share of how far the
    chest volumes would make it. The two distances are mixed (`clay.body`); scaling the volumes themselves does not
-   flatten it, because the blend between volumes keeps a bulge of its own.
+   flatten it, because the blend between volumes keeps a bulge of its own. The muscle volume is 1.5 deep: flatter
+   (0.95, until 2026-12) its tight rim left a crease at the muscle's lower outer edge. One corner of each chest patch
+   is moved halfway back toward its neighbors on the masculine bodies (`body.py`, `RECESS`); it stood out as a point
+   (`docs/NOTES.md` 4zzx). The pelvis volume is 3.1 deep, its front behind the belly's, so the front slopes back from
+   the waist to the groin: at 3.5 deep (until 2026-12) it stood out as a bulge below the waist in profile (4zzy).
    **The slim, heavy and short bodies** are a first pass too (`renders/bodies_builds.png`, and their clays in
    `renders/bodies_builds_clay.png`): their shapes, and the short bodies' proportions. Slim has been made slimmer
    once already (owner): from 0.86 of the average's widths to about 0.78. Calls made while building them, each easy
@@ -527,6 +575,9 @@ dark eyebrows are hard to see at small sizes; under bangs the eyebrows sit just 
 brow touches it; a mustache hides the upper part of the mouth, so a smile or a frown under one is only its lower
 edge; a fair beard on light skin is hard to see; grown-out sideburns cover the front of the ear a little, seen from
 the side.
+
+12. **The ears: decided** (owner, 2026-12). Usual and small octagons are built (`docs/NOTES.md` 4zzzg). Left for
+    later: a larger ear and pointed ears (`docs/NOTES.md` 4zzzf: an ear that grows upward shows through a bob).
 
 Known weak spots of the bending skin, at this polygon count: a sharp bend loses a little volume on the inside of the
 joint, and the inner thigh stretches flat on a very high step. The shoulder is a ball, so a raised sleeve cuts into

@@ -23,6 +23,21 @@ static func make() -> Control:
 	return editor
 
 
+
+## Choose a body with a tab's Body row, as the hand does: the Short switch, then each slider (each fires as it is set).
+static func _slide_body(ws: Workspace, id: String) -> void:
+	var v := LowpolyLibrary.body_values(id)
+	ws._short_box.button_pressed = bool(v["short"])
+	ws._type_slide.value = int(v["type"])
+	if not bool(v["short"]):
+		ws._build_slide.value = int(v["build"])
+
+
+## The body a tab's Body row says.
+static func _bar_body(ws: Workspace) -> String:
+	return LowpolyLibrary.body_id_at(int(ws._type_slide.value), int(ws._build_slide.value), ws._short_box.button_pressed)
+
+
 static func cleanup() -> void:
 	for path in [STATE_PATH, SAVE_PATH]:
 		if FileAccess.file_exists(path):
@@ -45,10 +60,12 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 			continue
 		var f := w.view.lowpoly_rig.figure
 		t.check(f != null and f.visible_polygons() > 0, "%s shows a figure" % w.title())
-	t.check_equal(ed.library.body_ids().size(), 8, "eight bodies to choose from, a short one for each sex")
+	t.check_equal(ed.library.body_ids().size(), 12, "twelve bodies to choose from, a short one for each body type")
 
 	_layout(t, ed)
 	_current_character(t, ed)
+	_body_row(t, ed)
+	_scale_row(t, ed)
 	_hair_page(t, ed)
 	_facial_hair(t, ed)
 	_glasses(t, ed)
@@ -68,6 +85,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_undo_timeline(t, ed)
 	_unsaved_guard(t, ed)
 	_hint(t, ed)
+	_print_export(t, ed)
 
 
 ## A new starter wardrobe. Its first character (Elder) is the current one; the stand is put on the average body
@@ -136,6 +154,252 @@ static func _hair_pieces(w: Workspace) -> Dictionary:
 		if String(p["by"]) == HairSettings.OWNER and not bool(p["hidden"]):
 			out[String(p["piece"])] = int(out.get(String(p["piece"]), 0)) + 1
 	return out
+
+
+
+## Where a slider's handle is at a value, in the window.
+static func _slider_at(slider: HSlider, value: float) -> Vector2:
+	var r := slider.get_global_rect()
+	var share := (value - slider.min_value) / (slider.max_value - slider.min_value)
+	return Vector2(r.position.x + 8.0 + (r.size.x - 16.0) * share, r.position.y + r.size.y * 0.5)
+
+
+## A mouse event given to the window, as the mouse gives it: the control under the pointer gets it.
+static func _window_mouse(ed: CharacterEditor, at: Vector2, kind: String) -> void:
+	var ev: InputEventMouse = null
+	if kind == "move" or kind == "drag":
+		var motion := InputEventMouseMotion.new()
+		motion.button_mask = MOUSE_BUTTON_MASK_LEFT if kind == "drag" else 0
+		ev = motion
+	else:
+		var button := InputEventMouseButton.new()
+		button.button_index = MOUSE_BUTTON_WHEEL_UP if kind.begins_with("wheel") else MOUSE_BUTTON_LEFT
+		button.pressed = kind == "press" or kind == "wheel"
+		button.button_mask = MOUSE_BUTTON_MASK_LEFT if kind == "press" else 0
+		ev = button
+	ev.position = at
+	ev.global_position = at
+	ed.get_viewport().push_input(ev, true)               # in the window's own measure (headless, the window is not its size)
+
+
+## The body is chosen with two sliders and a switch in a row of the bar (owner, 2026-12): feminine to masculine, slim
+## to heavy, short. Done here with the mouse: a handle held and moved, a press on a track, a press on the box.
+static func _body_row(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: the body's two sliders and its Short switch")
+	_fresh(ed)
+	ed.select_character("farmer")
+	var all := true
+	for ws2 in ed.workspaces:
+		var w: Workspace = ws2
+		ed.show_tab(w.title())
+		for slider in [w._type_slide, w._build_slide]:
+			all = all and slider != null and slider.is_visible_in_tree() and slider.min_value == 0 and slider.max_value == 100 \
+				and slider.step == Workspace.STEP and slider.tick_count == 3 and slider.ticks_on_borders and not slider.scrollable \
+				and slider.focus_mode == Control.FOCUS_NONE
+		all = all and w._short_box != null and w._short_box.is_visible_in_tree() and w._short_box.text == "Short" \
+			and w.view.body_bar.get_index() < w.view.figure_bar.get_index()
+	t.check(all, "every tab has the Body row above the rest of the bar: a slider from feminine to masculine and one from slim to heavy, each "
+		+ "with a mark at either end and in the middle (the key bodies), and a Short box; the wheel and the arrow keys do not move a slider")
+	ed.show_tab("Character")
+	var pv := ed.preview
+	var farmer := ed.wardrobe.character("farmer")
+	t.check(farmer.body_id == "male_heavy" and pv._type_slide.value == 100 and pv._build_slide.value == 100 and not pv._short_box.button_pressed
+		and pv._build_slide.editable, "the sliders say the character's body (the farmer: masculine, heavy, not short)")
+	var row := pv.view.body_bar.get_global_rect()
+	if not t.check(pv._type_slide.get_global_rect().size.x >= 200.0 and pv._build_slide.get_global_rect().size.x >= 200.0
+			and row.size.x <= pv.view.get_global_rect().size.x + 0.5 and pv._short_box.get_global_rect().end.x <= row.end.x + 0.5
+			and pv._type_slide.get_global_rect().end.x < pv._build_slide.get_global_rect().position.x,
+			"the row fits above the view in the window as it opens, with each slider wide enough to take hold of (%d and %d pixels)"
+			% [pv._type_slide.get_global_rect().size.x, pv._build_slide.get_global_rect().size.x], str(row)):
+		return
+
+	# a handle held and moved: the figure follows; one undo step, made when it is let go
+	var steps := ed.history._entries.size()
+	_window_mouse(ed, _slider_at(pv._type_slide, 100), "move")
+	_window_mouse(ed, _slider_at(pv._type_slide, 100), "press")
+	_window_mouse(ed, _slider_at(pv._type_slide, 80), "drag")
+	_window_mouse(ed, _slider_at(pv._type_slide, 65), "drag")
+	t.check(pv._type_slide.value == 65 and farmer.body_type == 65 and pv.view.lowpoly_rig.figure.body_id == "mix_65_100"
+		and ed.history._entries.size() == steps,
+		"a slider's handle held and moved: the figure follows it (a body between androgynous and masculine), and nothing is done yet",
+		"%s %s %s" % [pv._type_slide.value, farmer.body_id, pv.view.lowpoly_rig.figure.body_id])
+	_window_mouse(ed, _slider_at(pv._type_slide, 65), "release")
+	t.check(farmer.body_id == "mix_65_100" and ed.history._entries.size() == steps + 1 and ed.body_id == "mix_65_100" and not ed.trying_on()
+		and pv._summary.text.contains("Body: androgynous to masculine, heavy") and ed.wardrobe.dirty,
+		"let go, it is the character's body, as one undo step; the Who page says it in words", pv._summary.text)
+	# a press on the track
+	_window_mouse(ed, _slider_at(pv._build_slide, 25), "press")
+	_window_mouse(ed, _slider_at(pv._build_slide, 25), "release")
+	t.check(farmer.body_build == 25 and farmer.body_id == "mix_65_25" and ed.history._entries.size() == steps + 2
+		and pv.view.lowpoly_rig.figure.body_id == "mix_65_25",
+		"a press on a slider's track puts the handle there: one undo step", farmer.body_id)
+	_window_mouse(ed, _slider_at(pv._build_slide, 25), "press")
+	_window_mouse(ed, _slider_at(pv._build_slide, 25), "release")
+	t.check(ed.history._entries.size() == steps + 2, "a press that moves nothing is no undo step")
+	_window_mouse(ed, _slider_at(pv._type_slide, 20), "wheel")
+	_window_mouse(ed, _slider_at(pv._type_slide, 20), "wheel_end")
+	t.check(farmer.body_id == "mix_65_25" and ed.history._entries.size() == steps + 2, "the wheel over a slider changes nothing")
+	# Short: a switch; the build has no meaning under it and is grayed out where it stands
+	var box := pv._short_box.get_global_rect()
+	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "press")
+	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "release")
+	t.check(farmer.body_short and farmer.body_id == "mix_65_short" and farmer.body_build == 25 and ed.history._entries.size() == steps + 3
+		and pv.view.lowpoly_rig.figure.body_id == "mix_65_short",
+		"a press on Short makes the body short (between two body types still): one undo step; the build chosen is kept")
+	var grayed := true
+	for label in pv._build_names:
+		grayed = grayed and label.modulate == PreviewView.UNUSED and label.is_visible_in_tree()
+	t.check(not pv._build_slide.editable and pv._build_slide.is_visible_in_tree() and pv._build_slide.value == 25
+		and pv._build_slide.modulate == PreviewView.UNUSED and grayed and pv._build_slide.tooltip_text == Workspace.BUILD_UNUSED
+		and pv._type_slide.editable and pv._type_slide.modulate == Color.WHITE,
+		"the slim to heavy slider is grayed out where it stands, with its names, keeps its place and says why (a short body has no build); "
+		+ "the other slider is as it was")
+	_window_mouse(ed, _slider_at(pv._build_slide, 90), "press")
+	_window_mouse(ed, _slider_at(pv._build_slide, 90), "release")
+	t.check(farmer.body_build == 25 and pv._build_slide.value == 25 and ed.history._entries.size() == steps + 3,
+		"a press on the grayed slider does nothing")
+	_window_mouse(ed, _slider_at(pv._type_slide, 65), "press")
+	_window_mouse(ed, _slider_at(pv._type_slide, 100), "drag")
+	_window_mouse(ed, _slider_at(pv._type_slide, 100), "release")
+	t.check(farmer.body_id == "male_short" and pv._summary.text.contains("Body: masculine short"),
+		"a slider let go on a mark is a key body (the masculine short one)", farmer.body_id)
+	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "press")
+	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "release")
+	t.check(not farmer.body_short and farmer.body_id == "mix_100_25" and pv._build_slide.editable and pv._build_slide.modulate == Color.WHITE
+		and pv._build_slide.tooltip_text == Workspace.BUILD_TIP,
+		"Short switched off: the build it had comes back, and its slider is used again", farmer.body_id)
+	for k in 5:
+		ed.undo()
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.body_id == "male_heavy" and pv._type_slide.value == 100 and pv._build_slide.value == 100 and not pv._short_box.button_pressed
+		and pv.view.lowpoly_rig.figure.body_id == "male_heavy" and ed.history._entries.size() >= steps,
+		"undone step by step, the character has its body back and the sliders say so", farmer.body_id)
+	ed.redo()
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.body_id == "mix_65_100" and pv._type_slide.value == 65, "redo brings the first step back")
+	ed.undo()
+	farmer = ed.wardrobe.character("farmer")
+
+	# on the tabs that make parts the same row tries a part on another body
+	ed.show_tab("Clothes")
+	var cl := ed.clothes
+	steps = ed.history._entries.size()
+	var dirty := ed.wardrobe.dirty
+	_window_mouse(ed, _slider_at(cl._type_slide, 100), "press")
+	_window_mouse(ed, _slider_at(cl._type_slide, 30), "drag")
+	_window_mouse(ed, _slider_at(cl._type_slide, 30), "release")
+	t.check(cl.view.lowpoly_rig.figure.body_id == "mix_30_100" and farmer.body_id == "male_heavy" and ed.trying_on()
+		and ed.history._entries.size() == steps and ed.wardrobe.dirty == dirty
+		and cl.lowpoly_status_text(cl.view.lowpoly_rig.figure).contains("feminine to androgynous, heavy")
+		and cl.lowpoly_status_text(cl.view.lowpoly_rig.figure).contains("tried on: not Farmer's own"),
+		"on the Clothes tab the sliders try the part on another body, one in between included: the character keeps its own, "
+		+ "nothing to undo or save, and the status line says what is tried on", cl.lowpoly_status_text(cl.view.lowpoly_rig.figure))
+	_window_mouse(ed, _slider_at(cl._build_slide, 40), "press")
+	_window_mouse(ed, _slider_at(cl._build_slide, 40), "release")
+	box = cl._short_box.get_global_rect()
+	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "press")
+	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "release")
+	ed.show_tab("Misc")
+	t.check(ed.misc.view.lowpoly_rig.figure.body_id == "mix_30_short" and _bar_body(ed.misc) == "mix_30_short"
+		and ed.misc._build_slide.value == 40 and not ed.misc._build_slide.editable,
+		"the body tried on carries to the other tabs, and their rows say it: short, with the build that was on the stand kept under it")
+	ed.show_tab("Character")
+	t.check(_bar_body(pv) == "male_heavy" and pv._build_slide.editable and pv._build_slide.value == 100
+		and pv.view.lowpoly_rig.figure.body_id == "male_heavy",
+		"the Character tab's row says the character's own body all the while")
+	ed.show_tab("Clothes")
+	box = cl._short_box.get_global_rect()
+	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "press")
+	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "release")
+	t.check(cl.view.lowpoly_rig.figure.body_id == "mix_30_40" and cl._build_slide.editable and farmer.body_id == "male_heavy",
+		"Short switched off on the stand: the build that was tried on comes back")
+	_slide_body(cl, "male_heavy")
+	t.check(not ed.trying_on() and ed.history._entries.size() == steps, "the sliders put back on the character's own body: nothing is tried on any more")
+
+	# with no character there is still a figure to choose a body for
+	var none := Wardrobe.create_default()
+	for id in none.character_ids():
+		none.remove_character(id)
+	ed._replace_wardrobe(none, "No characters")
+	ed.show_tab("Character")
+	_slide_body(pv, "mix_20_70")
+	t.check(ed.current_character() == null and pv.view.lowpoly_rig.figure.body_id == "mix_20_70" and _bar_body(pv) == "mix_20_70",
+		"with no character in the wardrobe the sliders choose the plain figure's body")
+	_fresh(ed)
+
+
+## The scale: five stops on the body's row, Smaller to Larger. The character's own on the Character tab (one undo
+## step), tried on elsewhere; the figure drawn that much bigger, against the same frame.
+static func _scale_row(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: the scale on the body's row")
+	_fresh(ed)
+	ed.select_character("farmer")
+	var all := true
+	for ws2 in ed.workspaces:
+		var w: Workspace = ws2
+		ed.show_tab(w.title())
+		var s := w._scale_slide
+		all = all and s != null and s.is_visible_in_tree() and s.min_value == -2 and s.max_value == 2 and s.step == 1 \
+			and s.tick_count == 5 and s.ticks_on_borders and not s.scrollable and s.focus_mode == Control.FOCUS_NONE \
+			and s.get_global_rect().position.x > w._short_box.get_global_rect().end.x \
+			and s.get_global_rect().end.x <= w.view.body_bar.get_global_rect().end.x + 0.5
+	ed.show_tab("Character")
+	var pv := ed.preview
+	var farmer := ed.wardrobe.character("farmer")
+	var row := pv.view.body_bar.get_global_rect()
+	t.check(all and pv._scale_slide.value == 0 and pv._scale_slide.get_global_rect().size.x >= 80.0
+		and pv._scale_slide.tooltip_text == Workspace.SCALE_TIP
+		and row.size.x <= pv.view.get_global_rect().size.x + 0.5,
+		"every tab's Body row ends in Smaller [slider] Larger: five stops with a mark at each, the middle the character "
+		+ "as made, after Short and within the row (%d pixels wide); at 0 for the farmer" % pv._scale_slide.get_global_rect().size.x)
+
+	var steps := ed.history._entries.size()
+	var distance := pv.view.camera.distance
+	_window_mouse(ed, _slider_at(pv._scale_slide, 1), "press")
+	_window_mouse(ed, _slider_at(pv._scale_slide, 1), "release")
+	var rig := pv.view.lowpoly_rig
+	t.check(farmer.scale == 1 and ed.history._entries.size() == steps + 1 and ed.history.undo_label().contains("Set scale of Farmer")
+		and rig.scale.is_equal_approx(Vector3.ONE * 1.04) and rig.figure.body_id == "male_heavy" and not ed.trying_on()
+		and pv._summary.text.contains("Scale: +1 (104%)") and pv.lowpoly_status_text(rig.figure).contains("masculine heavy, at 104%")
+		and absf(pv.view.camera.distance - distance) < 1e-6,
+		"a press at +1: the farmer is drawn 4% bigger against the same view, as one undo step; the Who page and the status line say it",
+		"%s %s %s" % [farmer.scale, ed.history.undo_label(), pv.lowpoly_status_text(rig.figure)])
+	_window_mouse(ed, _slider_at(pv._scale_slide, 1), "press")
+	_window_mouse(ed, _slider_at(pv._scale_slide, -2), "drag")
+	t.check(farmer.scale == -2 and rig.scale.is_equal_approx(Vector3.ONE * 0.92) and ed.history._entries.size() == steps + 1,
+		"its handle held and moved: the figure follows it, and nothing is done yet")
+	_window_mouse(ed, _slider_at(pv._scale_slide, -2), "release")
+	t.check(farmer.scale == -2 and ed.history._entries.size() == steps + 2 and ed.history.undo_label().contains("Set scale of Farmer"),
+		"let go, one undo step", ed.history.undo_label())
+	ed.undo()
+	ed.undo()
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.scale == 0 and pv._scale_slide.value == 0 and pv.view.lowpoly_rig.scale == Vector3.ONE,
+		"undone, the farmer is as made again, and the slider says so")
+
+	ed.show_tab("Clothes")
+	var cl := ed.clothes
+	steps = ed.history._entries.size()
+	var dirty := ed.wardrobe.dirty
+	_window_mouse(ed, _slider_at(cl._scale_slide, 2), "press")
+	_window_mouse(ed, _slider_at(cl._scale_slide, 2), "release")
+	t.check(cl.view.lowpoly_rig.scale.is_equal_approx(Vector3.ONE * 1.08) and farmer.scale == 0 and ed.trying_on()
+		and ed.history._entries.size() == steps and ed.wardrobe.dirty == dirty
+		and cl.lowpoly_status_text(cl.view.lowpoly_rig.figure).contains("at 108%, ")
+		and cl.lowpoly_status_text(cl.view.lowpoly_rig.figure).contains("tried on: not Farmer's own"),
+		"on the Clothes tab it is tried on: the character keeps its own, nothing to undo or save, and the status line says so",
+		cl.lowpoly_status_text(cl.view.lowpoly_rig.figure))
+	ed.show_tab("Misc")
+	t.check(ed.misc._scale_slide.value == 2 and ed.misc.view.lowpoly_rig.scale.is_equal_approx(Vector3.ONE * 1.08),
+		"the scale tried on carries to the other tabs")
+	ed.show_tab("Character")
+	t.check(pv._scale_slide.value == 0 and pv.view.lowpoly_rig.scale == Vector3.ONE,
+		"the Character tab's row says the character's own scale all the while")
+	ed.show_tab("Clothes")
+	_window_mouse(ed, _slider_at(cl._scale_slide, 0), "press")
+	_window_mouse(ed, _slider_at(cl._scale_slide, 0), "release")
+	t.check(not ed.trying_on() and cl.view.lowpoly_rig.scale == Vector3.ONE, "back at the character's own: nothing is tried on")
+	_fresh(ed)
 
 
 static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
@@ -275,12 +539,7 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 	ed.select_character("farmer")
 	ed.show_tab("Clothes")
 	var cl := ed.clothes
-	var short_at := 0
-	for k in cl._body_pick.item_count:
-		if String(cl._body_pick.get_item_metadata(k)) == "female_short":
-			short_at = k
-	cl._body_pick.select(short_at)
-	cl._body_pick.item_selected.emit(short_at)
+	_slide_body(cl, "female_short")
 	t.check(cl.body_id == "female_short" and cl.view.lowpoly_rig.figure.body_id == "female_short"
 		and ed.body_id == "female_short" and ed.items.body_id == "female_short",
 		"a body chosen on the Clothes tab is shown there, and is the body on every tab that makes parts")
@@ -620,7 +879,7 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 		var rig := cl.view.lowpoly_rig
 		if _owners(cl).has("skirt") and not rig.laid_cloth.is_empty() and rig.figure.warnings.is_empty():
 			with_skirt += 1
-	t.check_equal(with_skirt, 8, "the skirt, its waistband and its hanging cloth, on all eight bodies")
+	t.check_equal(with_skirt, 12, "the skirt, its waistband and its hanging cloth, on all twelve bodies")
 	t.check(_owners(cl).keys() == ["skirt"], "'this item only' shows just the item", ", ".join(_owners(cl).keys()))
 	ed.select_character("farmer")
 	t.check(_owners(cl).keys() == ["skirt"],
@@ -1075,6 +1334,94 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 		"the Who page's summary names the hair color and the eye color, and a thing's palette only where it has more than one",
 		pv._summary.text.replace("\n", " / "))
 
+	# the eye size: the person's own, a menu under Eye color; one undo step; on every tab, as the character is
+	var sizes := pv._eye_size_pick
+	var row := sizes.get_parent()
+	var who := ed.wardrobe.character("farmer")
+	var edits := ed.history._entries.size()
+	var wide := func(f: LowpolyFigure) -> float:              # how wide the figure's left eye is, lids and all
+		var lo := INF
+		var hi := -INF
+		for poly in f.polygons:
+			if String(poly["piece"]) == LowpolyAssembler.FACE_PIECE and String(poly.get("role", "")) not in [LowpolyFace.ROLE_BROW, LowpolyFace.ROLE_MOUTH]:
+				for k in poly["corners"]:
+					var x := f.point64(k)[0]
+					if x > 12.0:                             # the head's center line (LowpolyLibrary.Head.mirror_x)
+						lo = minf(lo, x)
+						hi = maxf(hi, x)
+		return hi - lo
+	var usual: float = wide.call(pv.view.lowpoly_rig.figure)
+	t.check(sizes.item_count == 3 and sizes.get_item_text(0) == "Smaller (90%)" and sizes.get_item_text(1) == "Usual (100%)"
+		and sizes.get_item_text(2) == "Larger (110%)" and Workspace.option_value(sizes) == "0" and not sizes.disabled
+		and sizes.is_visible_in_tree() and row.get_index() == pv._eye_color_pick.get_parent().get_index() + 1,
+		"the Eye size menu, just under Eye color: Smaller (90%), Usual (100%), Larger (110%); the farmer's are the usual")
+	sizes.select(2)
+	sizes.item_selected.emit(2)
+	var larger: float = wide.call(pv.view.lowpoly_rig.figure)
+	t.check(who.eye_size == 1 and ed.history._entries.size() == edits + 1 and ed.history.undo_label().contains("Set eye size of Farmer")
+		and absf(larger / usual - 1.1) < 1e-6 and pv._summary.text.contains("Eye size: Larger (110%)"),
+		"Larger chosen: the farmer's eyes are 10% wider on the figure, one undo step, and the Who page says so",
+		"%.3f to %.3f; %s" % [usual, larger, ed.history.undo_label()])
+	sizes.select(2)
+	sizes.item_selected.emit(2)
+	t.check(ed.history._entries.size() == edits + 1, "choosing the size it has already is no edit")
+	ed.show_tab("Clothes")
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ON
+	ed.clothes.rebuild()
+	var there: float = wide.call(ed.clothes.view.lowpoly_rig.figure)
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
+	ed.show_tab("Character")
+	pv.show_section("Face & hair")
+	t.check(absf(there - larger) < 1e-9 and Workspace.option_value(pv._eye_size_pick) == "1",
+		"on the Clothes tab the character has its larger eyes, and back here the menu still says Larger")
+	ed.undo()
+	who = ed.wardrobe.character("farmer")                   # undone: the wardrobe is the one from before
+	t.check(who.eye_size == 0 and Workspace.option_value(pv._eye_size_pick) == "0"
+		and absf(wide.call(pv.view.lowpoly_rig.figure) - usual) < 1e-9, "Ctrl+Z: the usual eyes again, and the menu says so",
+		"%d, menu %s, %.3f wide" % [who.eye_size, Workspace.option_value(pv._eye_size_pick), wide.call(pv.view.lowpoly_rig.figure)])
+
+	# the ears: the person's own, a menu under Eye size; one undo step; on every tab, as the character is
+	var ears := pv._ears_pick
+	var ear_tall := func(f: LowpolyFigure) -> float:         # how tall the figure's ears are: the tallest of their octagons
+		var tallest := 0.0
+		for poly in f.polygons:
+			if String(poly["at"]) == "ear" and (poly["corners"] as PackedInt32Array).size() == 8:
+				var lo := INF
+				var hi := -INF
+				for k in poly["corners"]:
+					lo = minf(lo, f.point64(k)[2])
+					hi = maxf(hi, f.point64(k)[2])
+				tallest = maxf(tallest, hi - lo)
+		return tallest
+	var at := ed.history._at                                 # (after an undo an edit replaces the step undone)
+	t.check(ears.item_count == 2 and ears.get_item_text(0) == "Usual" and ears.get_item_text(1) == "Small"
+		and Workspace.option_value(ears) == "usual" and not ears.disabled and ears.is_visible_in_tree()
+		and ears.get_parent().get_index() == pv._eye_size_pick.get_parent().get_index() + 1
+		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 2.4) < 1e-9,
+		"the Ears menu, just under Eye size: Usual, Small; the farmer's are the usual, 2.4 tall")
+	ears.select(1)
+	ears.item_selected.emit(1)
+	t.check(who.ears == "small" and ed.history._at == at + 1 and ed.history.undo_label().contains("Set ears of Farmer")
+		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 1.8) < 1e-9 and pv._summary.text.contains("Ears: Small"),
+		"Small chosen: the farmer's ears are 1.8 tall on the figure, one undo step, and the Who page says so",
+		"%s, %.3f tall; %s" % [who.ears, ear_tall.call(pv.view.lowpoly_rig.figure), ed.history.undo_label()])
+	ears.select(1)
+	ears.item_selected.emit(1)
+	t.check(ed.history._at == at + 1, "choosing the ears it has already is no edit")
+	ed.show_tab("Clothes")
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ON
+	ed.clothes.rebuild()
+	var there_tall: float = ear_tall.call(ed.clothes.view.lowpoly_rig.figure)
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
+	ed.show_tab("Character")
+	pv.show_section("Face & hair")
+	t.check(absf(there_tall - 1.8) < 1e-9 and Workspace.option_value(pv._ears_pick) == "small",
+		"on the Clothes tab the character has its small ears, and back here the menu still says Small", str(there_tall))
+	ed.undo()
+	who = ed.wardrobe.character("farmer")
+	t.check(who.ears == "usual" and Workspace.option_value(pv._ears_pick) == "usual"
+		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 2.4) < 1e-9, "Ctrl+Z: the usual ears again, and the menu says so")
+
 
 ## Panels that share an item see each other's edits; the camera lets go; a new wardrobe starts afresh.
 static func _panels_together(t: TestReport, ed: CharacterEditor) -> void:
@@ -1172,9 +1519,7 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(farmer.hair_back == "none" and not _hair_pieces(pv).has("shape:ponytail") and _hair_pieces(pv).has("head"),
 		"undo gives it its hair back")
 
-	var heavy := ed.library.body_ids().find("female_heavy")
-	pv._body_pick.select(heavy)
-	pv._body_pick.item_selected.emit(heavy)
+	_slide_body(pv, "female_heavy")
 	t.check(farmer.body_id == "female_heavy" and ed.body_id == "female_heavy" and pv.view.lowpoly_rig.figure.body_id == "female_heavy",
 		"here a body chosen in the bar is the character's body (on the other tabs it is only tried on)")
 	pv._choose("skin_tone", "deep")
@@ -1301,8 +1646,9 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(tab.view.item_stage.polygon_count() == 6 and details._category.get_parent().visible
 		and not details._layer.get_parent().visible,
 		"the view shows its box; it has a category but no layer (it is not worn)")
-	t.check(tab.view.figure_bar.is_visible_in_tree() and tab._body_pick.disabled and tab._head_pick.disabled
-		and tab._pose_pick.disabled and tab._body_pick.tooltip_text.contains("Not used"),
+	t.check(tab.view.figure_bar.is_visible_in_tree() and not tab._type_slide.editable and not tab._build_slide.editable and tab._short_box.disabled
+		and tab._head_pick.disabled and tab._pose_pick.disabled and tab._type_slide.tooltip_text.contains("Not used")
+		and tab.view.body_bar.is_visible_in_tree(),
 		"the bar for the body, head and pose stays where it is on every tab; for an item on its own it is grayed "
 		+ "out, and says why (it was hidden)")
 	t.check(tab._tools.size() == HeldItemShape.KINDS.size() + 3 and tab._tools[0].icon != null
@@ -1357,7 +1703,8 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	for p in f.polygons:
 		in_hand += 1 if String(p["piece"]) == HeldItemShape.PIECE else 0
 	t.check(not tab.view.showing_item and in_hand == HeldItemShape.polygons(it, {}).size()
-		and tab.view.figure_bar.is_visible_in_tree() and not tab._body_pick.disabled,
+		and tab.view.figure_bar.is_visible_in_tree() and tab._type_slide.editable and not tab._short_box.disabled
+		and not tab._type_slide.tooltip_text.contains("Not used"),
 		"Show: in the right hand -- a character holds it, and its body and pose can be chosen (the bar above the view)")
 	t.check(tab._tools[0].disabled and tab._tools[0].is_visible_in_tree() and tab._hint.text == ItemsWorkspace.HINT_HAND,
 		"in a hand the tools are grayed out, not gone, and the line above the view says how to get back to them")
@@ -1957,6 +2304,63 @@ static func _hint(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.status_hint().begins_with("Saved"), "and is still there after a rebuild")
 
 
+## File > Export body / head for printing: the body and the head on the stand, each a file of its own (PrintExport;
+## tests/test_print.gd holds the solids).
+static func _print_export(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: files to print")
+	_fresh(ed)
+	ed.show_tab("Character")
+	var popup := ed._menu_file.get_popup()
+	var labels: Array[String] = []
+	var tips := true
+	for id in [CharacterEditor.FileMenu.EXPORT_BODY, CharacterEditor.FileMenu.EXPORT_HEAD]:
+		var at := popup.get_item_index(id)
+		labels.append(popup.get_item_text(at))
+		tips = tips and not popup.get_item_tooltip(at).is_empty() and not popup.is_item_disabled(at)
+	t.check(labels == (["Export body for printing...", "Export head for printing..."] as Array[String]) and tips,
+		"the File menu has Export body and Export head for printing, each with a tooltip", str(labels))
+	ed.preview.body_values_chosen(30, 85, false)
+	ed._on_file_menu(CharacterEditor.FileMenu.EXPORT_BODY)
+	t.check(ed._export_dialog.visible and ed._export_dialog.current_file == "body_type30_build85_1-12.stl",
+		"Export body offers the body shown, named for its values", ed._export_dialog.current_file)
+	ed._export_dialog.hide()
+	var path := ProjectSettings.globalize_path("user://test_print_body")
+	var wrote := ed.export_for_printing("body", path)
+	var size := FileAccess.get_file_as_bytes(path + ".stl").size()
+	t.check(wrote and size > 84 and ed.status_hint().begins_with("Wrote test_print_body.stl: 1:12, 98 mm tall"),
+		"it writes the file, .stl added, and says so", ed.status_hint())
+	ed._on_file_menu(CharacterEditor.FileMenu.EXPORT_HEAD)
+	t.check(ed._export_dialog.current_file == "head_%s_1-12.stl" % ed.preview.shown_head() and ed._export_dialog.current_dir == path.get_base_dir(),
+		"Export head offers the head shown, in the folder last written to", ed._export_dialog.current_file)
+	ed._export_dialog.hide()
+	t.check(ed.export_for_printing("head", path + "_head.stl") and ed.status_hint().contains("with the hole for the peg"),
+		"and writes the head", ed.status_hint())
+	# at a scale; and what the tab shows, not what was tried on elsewhere
+	ed.preview.scale_chosen(2)
+	ed._on_file_menu(CharacterEditor.FileMenu.EXPORT_BODY)
+	var offered := ed._export_dialog.current_file
+	ed._export_dialog.hide()
+	t.check(offered == "body_type30_build85_scale+2_1-12.stl" and ed.export_for_printing("body", path)
+		and ed.status_hint().begins_with("Wrote test_print_body.stl: 1:12, 106 mm tall"),
+		"at scale +2 the body is 8% bigger (its peg as it is), and the file says the scale", "%s / %s" % [offered, ed.status_hint()])
+	ed.show_tab("Clothes")
+	ed.clothes.body_values_chosen(100, 100, false)
+	ed.clothes.scale_chosen(-1)
+	ed._on_file_menu(CharacterEditor.FileMenu.EXPORT_BODY)
+	var on_clothes := ed._export_dialog.current_file
+	ed._export_dialog.hide()
+	ed.show_tab("Character")
+	ed._on_file_menu(CharacterEditor.FileMenu.EXPORT_BODY)
+	var on_character := ed._export_dialog.current_file
+	ed._export_dialog.hide()
+	t.check(ed.trying_on() and on_clothes == "body_masculine_heavy_scale-1_1-12.stl"
+		and on_character == "body_type30_build85_scale+2_1-12.stl",
+		"each tab exports what it shows: the body and scale tried on, on the Clothes tab; the character's own, on the Character tab",
+		"%s / %s" % [on_clothes, on_character])
+	for f in [path + ".stl", path + "_head.stl"]:
+		DirAccess.remove_absolute(f)
+
+
 # ------------------------------------------------------- how the pages are laid out --
 
 ## What the owner's usability check asked for (docs/NOTES.md 4zq, 4zr): no list that holds the wheel, the figure's
@@ -2015,9 +2419,13 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 	for ws in ed.workspaces:
 		var w: Workspace = ws
 		var words: Array = []
+		for label in w.view.body_bar.find_children("*", "Label", true, false):
+			words.append((label as Label).text)
+		bars_ok = bars_ok and words == ["Body", "Feminine", "Masculine", "Slim", "Heavy", "Smaller", "Larger"]   # the body's row, then the rest
+		words = []
 		for label in w.view.figure_bar.find_children("*", "Label", true, false):
 			words.append((label as Label).text)
-		bars_ok = bars_ok and words.slice(0, 4) == ["Body", "Head", "Pose", "Shading"]
+		bars_ok = bars_ok and words.slice(0, 3) == ["Head", "Pose", "Shading"]
 		for label in w.column.find_children("*", "Label", true, false):
 			in_pages += 1 if (label as Label).text in ["Body", "Head", "Pose", "Shading"] else 0
 		ticks += w.view._buttons.find_children("*", "CheckBox", true, false).size()
@@ -2261,9 +2669,7 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 	ed.show_tab("Clothes")
 	var cl := ed.clothes
 	steps = ed.history._entries.size()
-	var slim := ed.library.body_ids().find("female_slim")
-	cl._body_pick.select(slim)
-	cl._body_pick.item_selected.emit(slim)
+	_slide_body(cl, "female_slim")
 	t.check(cl.view.lowpoly_rig.figure.body_id == "female_slim" and farmer.body_id == "male_heavy"
 		and ed.history._entries.size() == steps and not ed.wardrobe.dirty,
 		"on the Clothes tab a body chosen in the bar tries the part on it: the character keeps its own body, and "
@@ -2274,10 +2680,10 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 		"and the status line says it is tried on, not the character's own")
 	ed.show_tab("Character")
 	t.check(ed.preview.view.lowpoly_rig.figure.body_id == "male_heavy"
-		and Workspace.option_value(ed.preview._body_pick) == "male_heavy" and farmer.body_id == "male_heavy",
-		"the Character tab shows the character as it is, on its own body, and its Body menu says that body")
+		and _bar_body(ed.preview) == "male_heavy" and farmer.body_id == "male_heavy",
+		"the Character tab shows the character as it is, on its own body, and its Body sliders say that body")
 	ed.show_tab("Clothes")
-	t.check(cl.view.lowpoly_rig.figure.body_id == "female_slim" and Workspace.option_value(cl._body_pick) == "female_slim"
+	t.check(cl.view.lowpoly_rig.figure.body_id == "female_slim" and _bar_body(cl) == "female_slim"
 		and ed.trying_on(),
 		"back on the Clothes tab the body being tried on is still on (a visit to the Character tab put the "
 		+ "character's own back, and the choice was lost)")
@@ -2285,21 +2691,18 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 	ed.show_tab("Misc")
 	t.check(ed.misc.view.lowpoly_rig.figure.body_id == "female_slim", "and on every other tab that makes parts")
 	ed.show_tab("Character")
-	var short := ed.library.body_ids().find("male_short")
-	ed.preview._body_pick.select(short)
-	ed.preview._body_pick.item_selected.emit(short)
+	_slide_body(ed.preview, "male_short")
 	t.check(farmer.body_id == "male_short" and ed.body_id == "male_short" and not ed.trying_on(),
 		"a body chosen on the Character tab is the character's, and is then the body on every tab: nothing else "
 		+ "is tried on in its place")
 	ed.show_tab("Clothes")
-	t.check(cl.view.lowpoly_rig.figure.body_id == "male_short" and Workspace.option_value(cl._body_pick) == "male_short",
+	t.check(cl.view.lowpoly_rig.figure.body_id == "male_short" and _bar_body(cl) == "male_short",
 		"the Clothes tab shows it")
 	ed.undo()
 	farmer = ed.wardrobe.character("farmer")             # undo reads the wardrobe again: another object
 	t.check(farmer.body_id == "male_heavy" and ed.body_id == "male_heavy" and cl.view.lowpoly_rig.figure.body_id == "male_heavy",
 		"undo gives the character its body back, and the tabs show that")
-	cl._body_pick.select(slim)
-	cl._body_pick.item_selected.emit(slim)
+	_slide_body(cl, "female_slim")
 	ed.select_character("traveler")
 	t.check(not ed.trying_on() and cl.view.lowpoly_rig.figure.body_id == ed.wardrobe.character("traveler").body_id,
 		"another character picked is shown on its own body: what was tried on the last is forgotten")
@@ -2310,9 +2713,7 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 	var tall := cl.view.lowpoly_rig.figure_aabb("")
 	cl.view.camera.target = tall.position + Vector3(0.5, 0.9, 0.5) * tall.size          # looking at the head
 	var far := cl.view.camera.distance
-	var dwarf := ed.library.body_ids().find("male_short")
-	cl._body_pick.select(dwarf)
-	cl._body_pick.item_selected.emit(dwarf)
+	_slide_body(cl, "male_short")
 	var low := cl.view.lowpoly_rig.figure_aabb("")
 	t.check(low.size.y < tall.size.y - 0.05
 		and cl.view.camera.target.is_equal_approx(low.position + Vector3(0.5, 0.9, 0.5) * low.size)

@@ -46,7 +46,8 @@ def values(parts, length):
 
 
 SIDEBURN_FOOT = hd.RING_Z[3]     # 31: a sideburn comes down to about the bottom of the ear
-EAR_TOP = 34.175                 # on a bald head a sideburn stops at the top of the ear (its root's front: heads.py, 31 - EAR_CLEAR + EAR_TALL)
+ABOVE_EAR = 34.175               # on a bald head a sideburn stops here, and hair on the sides above the ear (hair.py): the top of
+                                 # the ear before 2026-12; the octagon ears (heads.py) are lower, the usual one's top 33.775
 CHEEK_LINE = (29.95, 30.15, 30.55, SIDEBURN_FOOT)   # the top of the cheeks: beside the mouth, then at the next three corners round the head
 MOUTH_ROOM = 1.2                 # beside the mouth the cheeks keep this far from the middle of the face
 MOUTH_FLOOR = 29.12              # under the mouth the goatee comes up to here
@@ -237,7 +238,7 @@ def areas(head, hair):
             planes = [line(corners[k], corners[(k + 1) % 4], face, middle) for k in range(4)]
             out.append(("mustache", ring(3, 0, s), planes))
         # the sideburn: the column in front of the ear, from its foot up to the hair or the top of the ear
-        out.append(("sideburns", ring(2, 3, s), [] if hair else [down(EAR_TOP)]))
+        out.append(("sideburns", ring(2, 3, s), [] if hair else [down(ABOVE_EAR)]))
         # the goatee: under the mouth, then a strip down the front of the jaw and under the chin
         out.append(("goatee", ring(3, 0, s), [goatee_in, down(MOUTH_FLOOR)]))
         for band in (4, 5):

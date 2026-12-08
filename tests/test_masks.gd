@@ -32,7 +32,7 @@ static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
 	var tolerance := float(expected.get("tolerance", 0.001))
 	for c in cases:
 		var case_: Dictionary = c
-		var made := LowpolyMask.pieces(library.head(String(case_["head"])), float(case_["raise"]), case_["settings"])
+		var made := LowpolyMask.pieces(library.head(String(case_["head"]), String(case_.get("ears", ""))), float(case_["raise"]), case_["settings"])
 		var want: Array = case_["polygons"]
 		var worst := 0.0
 		var where := ""
@@ -54,8 +54,8 @@ static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
 						where = "polygon %d corner %d" % [i, k]
 		var s: Dictionary = case_["settings"]
 		var what := "gas mask" if String(s["style"]) == MaskSettings.GAS else "%s full-face mask" % s["texture"]
-		t.check(worst <= tolerance, "a %s on the %s head (%s): %d polygons, every corner within %s units" % [
-			what, case_["head"], case_["body"], want.size(), tolerance], "off by %f at %s" % [worst, where])
+		t.check(worst <= tolerance, "a %s on the %s head, %s ears (%s): %d polygons, every corner within %s units" % [
+			what, case_["head"], case_.get("ears", "usual"), case_["body"], want.size(), tolerance], "off by %f at %s" % [worst, where])
 
 
 ## [closed, volume] of polygons (Arrays of corners).
@@ -172,7 +172,7 @@ static func _settings(t: TestReport) -> void:
 		"kept in the file")
 	var w := Wardrobe.create_default()
 	w.characters["test"] = c
-	t.check(int(w.to_json()["version"]) == 14, "the wardrobe file is version 14")
+	t.check(int(w.to_json()["version"]) >= 14, "the wardrobe file is version 14 or later")
 	var older := w.to_json()
 	older["version"] = 11
 	for id in (older["characters"] as Dictionary):
@@ -284,10 +284,13 @@ static func _gas_shape(t: TestReport, library: LowpolyLibrary) -> void:
 	var down := Vec64.v(0.0, -1.0, 0.0)
 	var back := Vec64.v(0.0, 1.0, 0.0)
 	var th := deg_to_rad(LowpolyMask.ANGLE)
-	var names: Array = library.heads.keys()
-	names.sort()
-	for name in names:
-		var head := library.head(String(name))
+	var heads: Array = []
+	for shape in library.head_shapes():
+		for kind in library.ear_kinds():
+			heads.append(["%s (%s ears)" % [shape, kind], library.head(shape, kind)])
+	for pair in heads:
+		var name := String(pair[0])
+		var head: LowpolyLibrary.Head = pair[1]
 		var cx := head.mirror_x
 		var made := LowpolyMask.pieces(head, 0.0, {"style": "gas"})
 		var tris := LowpolyMask.head_surface(head, 0.0)

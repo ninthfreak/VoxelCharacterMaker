@@ -3405,6 +3405,510 @@ column.
   body, in every pose: sitting 0.96 to 1.47 through (from 1.00 to 1.66), running and landing 0 to 0.27 (from 0.16 to
   0.37), standing and walking 0.02 at most (from 0.14).
 
+## 4zzw. The feminine upper chest dips (owner, 2026-12: "The upper chest of the female body in profile should be slight concave, straight could possibly be acceptable, but it's actually convex which looks terrible"; of the levels shown, "0%")
+
+**What was wrong.** Seen from the side, the feminine chest bowed outward between the collarbone and the bust, up to
+0.41 in front of a straight line from the collarbone to the tip (the heavy; the average 0.29, the short 0.20, the slim
+straight). It was in the clay, not the cut: the mesh followed the clay to within about 0.15. A volume above each
+breast (`breast_slope`, "the gentle slope down from the collarbone") is an ellipsoid, and an ellipsoid's outline is
+round, so it rounded the slope out.
+
+**Built.** The feminine clay has no volume above the breasts: the bust is the breast volume alone, blended into the
+chest, and the blend leaves a gentle dip above it. The masculine bodies keep theirs (on him it is the upper chest up
+to the collarbone).
+- Shown: 100% (as it was), 50%, 30% and 0% of the slope volume, the two distances mixed as for the masculine chest.
+  0% was the recommendation: the only level concave on all four builds (at 30% the heavy still bowed out 0.09 low on
+  the slope), and a volume less rather than a setting more.
+- Drawn mesh, between the collarbone and the top of the breast: the slim 0 to 0.12 behind the line, the average to
+  0.31, the heavy to 0.21, the short to 0.20; nowhere in front of it. The bust's size and its tip did not change.
+- A tapered tube from the chest down into the breast was tried for a straight slope; it made the breasts bigger and
+  twisted two polygons of the average, and was dropped.
+- The masculine bodies have the same corners and polygons as before; 16 four-sided polygons of his chest patches now
+  start at their other corner, because every body takes the same cuts and those are chosen over all eight (4zzv).
+  His chest is cut as well as before: no cut runs further off the clay (0.21 to 0.29 at most) and none bends more.
+
+**Not changed.** Just above the tip the outline still rounds out in front of the line, about the last third of the
+way: that is the breast itself, which is round above its tip as well as below. Making it flatter above the tip (a
+teardrop) would mean reshaping the breast volume, and with it the bust as approved.
+
+## 4zzx. Two spots on the masculine chest (owner, 2026-12: "The male chest has an uneven part that juts out. It looks like a specific vertex where multiple triangles meet could simply be recessed"; two spots marked, red and then blue; of the fixes shown, "just do your best recommendation")
+
+**What was wrong.** Two different things, one on each spot.
+- **The lower spot (red; corner 12, the lower outer edge of the chest muscle)** was a crease in the clay. 4zzu said
+  the crease was gone at 30%; it was only fainter in the shading. The clay still stepped forward 0.32 to 0.35 between
+  heights 0.05 apart there (the average, heavy and short), and the mesh drew it as a dark wedge. The muscle volume
+  was flat (0.95 deep for 2.9 wide), so its rim was tight, and mixing the distances at 30% (4zzu) keeps the shape of
+  that rim. Recessing the corner would not have helped: the clay itself had the step.
+- **The upper spot (blue; corner 7, the inner ring of the chest patch, toward its upper outer corner)** was a corner
+  that stood out 0.38 to 0.45 from the plane of the corners around it, with big polygons on either side. The clay
+  there is smooth; the corner was just a point.
+
+**Built.**
+- The masculine chest muscle volume is 1.5 deep instead of 0.95, its front where it was (`clay.py`, `MASC_AVERAGE`),
+  so its rim is rounder. The sharpest step is now 0.03 to 0.05 on all four builds. The chest stands out as far as
+  before at the muscle's middle (0.32 average, 0.35 heavy, 0.34 short; the slim 0.19, was 0.21: a build scales the
+  depth with its bust, so the slim's front is about 0.12 further back).
+- Corner 7 is moved halfway back to the plane of the eight corners around it, on the masculine bodies only
+  (`body.py`, `RECESS`). It stands out 0.11 to 0.17 now, and sits 0.15 to 0.20 inside the clay.
+- Shown before deciding: the clay fix alone, and the clay fix with the corner halfway in (the recommendation).
+
+**Side effects, measured.**
+- Corner 12 stands out from its neighbors 0.25 (average, was 0.39), 0.15 (slim, was 0.21), 0.29 (heavy, was 0.12)
+  and 0.27 (short, was 0.16): on the heavy and short the edge of the muscle is now a round shoulder where it was a
+  step, so the corner is a little more of a point and the wedge is gone.
+- The corner above corner 7, at the top of the patch, stands out 0.04 to 0.07 more (0.70 on the average, was 0.66).
+  It is where the front of the chest turns up into the top of the shoulder.
+- One four-sided polygon a side of the chest patch now starts at its other corner, on every body (the cuts are
+  chosen over all eight, 4zzv). On the feminine bodies that cut lies closer to the clay than the old one (0.04 to 0.11
+  off it, was 0.18 to 0.32); their corners did not move.
+- The masculine chest's worst cut runs 0.27 off the clay on the average, 0.33 slim, 0.22 heavy and 0.27 short (was
+  0.21, 0.29, 0.22, 0.21): the cuts next to the recessed corner run a little inside the clay, as it does.
+
+## 4zzy. The masculine pelvis, and the heavy's seat (owner, 2026-12: "The male model, viewed on profile, has a little bulge at pelvic level. It doesn't look right"; of the fronts shown, "C is better visually"; then "B for Heavy and C for the others", and "The heavy male could also stand to have a larger butt. Maybe roughly 1/3 the difference ... between the current male and current female butt")
+
+**What was wrong.** In the clay, not the cut (the mesh followed it to within 0.05). The masculine pelvis volume was
+3.5 deep (the feminine's 3.1), its front 0.55 ahead of the belly volume's above it, so in profile the front came in
+at the waist and out again below it: 0.33 (slim) to 0.52 (heavy) forward of the waist's front. The feminine front is
+0.12 forward there and was left alone.
+
+**Shown**: A as it was; B, the pelvis's front flush with the belly's (front -2.65); C, further back (-2.40), so the
+front slopes back from the waist to the groin. The back kept in each. B was the recommendation, as the least change;
+the owner took C, and B for the heavy (asked first whether that changes anything but the shape: no, it is a build's
+own shape, like the feminine builds' seats and busts; the game picks one body file per build and blends none).
+
+**Built.**
+- The masculine pelvis is 3.1 deep, centered 0.7 behind the middle (was 3.5, at 0.3): its front at -2.40, its back
+  where it was (`clay.py`, `MASC_AVERAGE`). Its front against the waist's: slim -0.08, average -0.13, short -0.17
+  (behind it: the front slopes back).
+- The heavy (`SHAPES`): `pelvis_front` 0.275, the front where B put it at the heavy's size (+0.02 against the waist:
+  straight down), and `seat` 1.15, the feminine bodies' own value. A seat is measured here by how far it stands out
+  past the small of the back: the heavy man's 0.50, the heavy woman's 1.05, a third of the way 0.68; 1.15 gives
+  0.70 (36%). (How far the seat reaches behind the middle does not tell them apart: his 4.55 against her 4.60,
+  because his pelvis is deeper behind. With the fuller seat it reaches 4.75.)
+- `shape` has a new setting, `pelvis_front`: the pelvis's front that far further forward, its back kept.
+- The masculine torso rings at 14 and 12.6 have their center depths moved back with the pelvis (0.15 to 0.5, 0.3 to
+  0.65): the side seam (each ring's widest corner) stood 0.53 behind the old center on the slim, past the check's
+  0.5. Now 0.20 at most. The center depth only sets where a ring is measured from; its side corner is the ring's
+  widest point either way.
+
+**Checked**: all eight bodies, the clothing (the traveling cloak's cape stays clear of the heavy's fuller seat in
+the "reaching" pose; the heavy's toga, sitting, comes 2.57 through where the check allows 2.75), the Godot suite
+(1125 passed). The feminine bodies are unchanged, file for file.
+
+## 4zzz. A third body type: androgynous (owner, 2026-12: "I think I might want an androgynous body, for variety reasons"; of the second mock-up, "should be more just 'without' characteristics like broad shoulders or feminine hips, rather than only being some point in between the existing models"; of the third, "I think it should be a third body type")
+
+**Three looks, in the order shown.**
+1. *Half and half.* Every body has the same corners, so the feminine and masculine averages were mixed corner by
+   corner. It read as a woman with broader shoulders and a smaller bust: the bust decides the read. The masculine
+   slim was nearer to androgynous than the mix was.
+2. *A designed in-between.* Each clay volume a share of the way from the feminine average to the masculine
+   (shoulders 30%, ribs 40%, waist and seat 50%), with one soft chest volume in place of a bust or a muscle. Better,
+   but still a point between the two, and its front still flared at the hips. The owner's answer is the rule for
+   this body: leave the marked features out.
+3. *Made by what it leaves out* (built). A clay of its own values, `clay.ANDRO_AVERAGE`.
+
+**What it leaves out.** A bust and a chest muscle (`chest_relief` 0.0: nothing stands out from the ribcage); lats;
+broad shoulders (the shoulders about as wide as the hips, the ribs no wider than the hips); hips that flare from
+the waist; a seat that stands out; thick arms and neck (both a little above the feminine ones).
+
+| average | shoulders | waist | hips | shoulders / hips | waist / hips | seat past the small of the back |
+|---|---|---|---|---|---|---|
+| feminine | 9.33 | 7.55 | 10.08 | 0.93 | 0.75 | 1.15 |
+| androgynous | 9.71 | 8.30 | 9.37 | 1.04 | 0.89 | 0.55 |
+| masculine | 11.94 | 8.91 | 9.87 | 1.21 | 0.90 | 0.54 |
+
+(Widths of the torso's skin in units, the shoulders at 23, the waist at 15, the hips at 12.)
+
+- **The hips are narrower than on both other averages.** Those two are almost the same width at the hips (10.08
+  and 9.87), so a flare can only go by narrower hips or a thicker waist; a thicker waist would have made the body
+  stocky. The legs stand in with the hips, as `derive` moves them.
+- **The chest has no volume of its own.** The clay's `breast` entry is kept only because the chest's dome patch
+  takes its center from it (`body.py` `PATCHES`); with `chest_relief` 0.0 the patch's rings lie on the ribcage. They
+  still show as a faint round pattern of facets on each side, on bare skin: the same polygons as on every body, laid
+  on a curved surface. Not a bump: the profile is flat. It cannot be removed without giving this body polygons of
+  its own.
+- **It reads nearer masculine than feminine**, and was shown so: in this style the feminine body is marked by what
+  is added (bust, waist, hips, seat) and the masculine mostly by width, so a body with all of it left out sits
+  closer to a light-built man. The head decides: "heart" reads either way, "strong" masculine.
+
+**The builds** (`BUILD_FACTORS`): between the other two types' factors, the chest and the hips by nearly the same,
+so the shoulders stay about as wide as the hips: slim 0.98, average 1.04, heavy 1.04, short 1.06. The heavy's legs
+are 1.24 (the others' 1.25 and 1.3): at 1.27 its knee came 2.77 through a toga's opening when sitting, where
+`check.py` allows 2.75; at 1.24, 2.69. That is the closest call of the twelve (the masculine average: 2.65).
+
+**In the files and the game.**
+- `clay.py`: `ANDRO_AVERAGE`, its three build factors; `make_bodies` makes all three types.
+- `body.py`: `TORSO["androgynous"]`, `SEXES`. The cutter needed nothing else. The eight earlier bodies are the same
+  file for file but for one sentence of their note (the cuts of the patch polygons are chosen over all twelve
+  bodies and came out as they were).
+- `check.py`: the side-seam check took the first of the corners furthest out; where the shoulder is cut off flat
+  two are equally far out, and on this body the wrong one came first (1.31 against a real 0.00). It takes the
+  nearer of them now. The hair and short-body checks run over all three types.
+- The game: `LowpolyLibrary.SEXES` is feminine, androgynous, masculine, in the order offered; ids
+  `androgynous_slim` and so on; the editor's Body picker cycles through twelve. Nothing else names a body type:
+  clothes, hair, faces and held items are built from whichever body a figure has.
+- `sheets.py`: the two body sheets show the third type (`renders/bodies_builds.png`, `bodies_builds_clay.png`).
+
+**Asked next, and then built (4zzzb):** two sliders in place of the body picker, feminine to masculine with the
+androgynous body at the center, and thin to heavy with the average at the center. Possible because every body has
+the same corners and polygons, and clothes are built from the body each time: an in-between body is each corner
+part-way between its key bodies. Nine key bodies (three types by slim, average, heavy), all of which now exist.
+Open points given to the owner at the time: a slider cannot go past its end bodies; one slider is one line (broad
+shoulders with a bust is not on it); the short bodies are not on the thin-to-heavy line (one short body a type);
+the checks would have to sample in-between bodies (about three times as long).
+
+## 4zzza. The masculine slim: a man's shoulders (owner, 2026-12, seeing it beside the androgynous body: "it looks like masculine slim could stand to have broader shoulders and read more masculine in general")
+
+**What was wrong.** The slim was the average with every width at about 0.78, but its hips at 0.85: the shoulders
+came to 1.07 of the hips, where the average's are 1.21. With thin arms and a thin neck it read as a column, and
+beside the androgynous body the two were hard to tell apart.
+
+**Built** (of two tried, the one that gives the slim the average's own proportion; the other, shoulders 13% wider,
+came to 1.29, broader in proportion than the average, and its side seam stood 0.53 from its ring's center, past
+the check's 0.5).
+- `BUILD_FACTORS`: hips 0.8 (was 0.85), neck 0.9 (0.84), arms 0.8 (0.76).
+- `SHAPES`: `shoulders` 1.08, a new setting of `shape`: the shoulder girdle, the lats and (by 0.6 of it) the
+  trapezius wider, the arms hung that much further out, the ribs kept. Widening the whole chest instead (the
+  build's `chest` factor) widens the ribs too, and the body stops reading as slim.
+
+| masculine | shoulders | waist | hips | shoulders / hips | across the arms | upper arm |
+|---|---|---|---|---|---|---|
+| slim, before | 9.09 | 7.42 | 8.48 | 1.07 | 15.31 | 2.71 |
+| slim, now | 9.88 | 7.37 | 8.06 | 1.23 | 16.26 | 2.83 |
+| average | 11.94 | 8.91 | 9.87 | 1.21 | 19.00 | 3.41 |
+
+**What else changed.** One polygon of each chest patch is cut along its other diagonal on all twelve bodies (the
+cuts are chosen over all of them, 4zzv, and the two cuts of that polygon are nearly as good: their worst over the
+twelve is 0.3226 against 0.3234). On no body does that move the surface by more than 0.05 from the clay. So every
+body file changed, the slim's in shape and the others' in that one cut a side.
+
+**Checked**: `check.py` on all twelve bodies (the slim in a toga, sitting: 2.57 through, was 2.59; in the traveling
+clothes, standing and walking: 0.09 of the 0.15 allowed), the Godot suite (1157 passed).
+
+## 4zzzb. The body is two sliders and a switch (owner, 2026-12: "Using the current bodies as key points along the spectrum, providing both extremes and a center, what would it take to have a slider for masculine<->feminine and another slider for thin<->heavy?"; then "Yes, build the sliders with short as a switch")
+
+**What a body is now.** Two values and a switch: body type (feminine 0, androgynous 50, masculine 100), build
+(slim 0, average 50, heavy 100), short or not. The twelve bodies are key bodies: nine where both values are 0, 50
+or 100, and three short ones.
+
+**The rule** (`body.py` `mix`; `LowpolyLibrary._mix`). Every number of the body files is part-way between its key
+bodies': corners, pivots, band heights, the head's raise. Along body type first, at the build's key before and at
+the one after; then along build. `a + (b - a) * share`, with `share` a count of fiftieths. On a key value the key
+body's numbers are taken untouched, so the twelve are exactly their files and nothing that was checked on them
+changed. Polygons, regions and joint shares are every body's own already (4zzz), so they are not mixed.
+- **The files are mixed, not the clays.** A clay mixed and then cut would be a little truer to the forms (a dome's
+  rings would sit round the mixed dome's own tip), and would need the cutter in the game, or files for every body
+  the sliders reach. The files give the game the same body from the same twelve files, and Python and Godot agree
+  to the last bit, since both start from the same four-decimal numbers and do the same sums in the same order.
+- **A short body has no build.** One short body a type, so short is mixed along body type only. A fourth build
+  line (short slim, short heavy) would need six more clays; not asked for.
+- **The line turns a corner at a key body.** From 0 to 50 a slider goes one way and from 50 to 100 another, which
+  is what "key points along the spectrum" gives. A curve through the three would round the corner off but would
+  pass beyond the key bodies' own shapes between them; not done.
+- **The torso's rings sit at slightly different heights by type** inside the same bands (22.6, 22.65, 22.75 at
+  one ring), so the seam check on a mixed body mixes the ring heights too.
+
+**Names.** A key body keeps its own (`male_heavy`). In between: `mix_<type>_<build>`, `mix_<type>_short`. One
+body has one name: `body_id_at(50, 50)` is `androgynous_average`, and `mix_50_50` asked for by name gives that
+body. In words, for the status line and the Who page: "masculine heavy"; "feminine to androgynous, slim to
+average"; "androgynous to masculine, short".
+
+**The character** (`CharacterDef`): `body_type`, `body_build`, `body_short`, in the wardrobe file at version 15.
+`body_id` is worked out from them and can still be set by name, so the starter characters and an older file's
+`body_id` give the body they always did. The build is kept under short, and `resolved()` reads it as 50 there.
+
+**The editor.** The Body menu is gone. In its place, a row of its own above the rest of the bar, on every tab:
+`Body  Feminine [slider] Masculine  Slim [slider] Heavy  [ ] Short`.
+- Steps of 5, a mark at each end and at the middle. The theme's slider was dark on dark and filled up to its
+  handle as a volume control does; this one is a plain gray line with light marks, since neither end is "more".
+- **Character tab:** the row is the character's body. The figure follows a held drag; letting go is one undo
+  step ("Set body of ..."). A press on the track or on Short is one step.
+- **Clothes, Items, Misc:** the same row is the try-on that the menu was: no undo step, the character keeps its
+  own, the status line says "tried on", and it is carried from tab to tab.
+- **Under Short** the Slim to Heavy slider and its two words are grayed out where they stand; its tooltip says
+  why. Its handle stays where it was, and that build is the body's again when Short goes off.
+- **The wheel and the arrow keys do nothing to a slider.** The wheel over the bar would have changed the body
+  by accident; the arrows move a part on the Items tab.
+- The label says **Slim**, the build's name everywhere else in the project; the owner wrote "thin".
+- **The square check boxes got a clear outline, everywhere in the editor.** The theme's empty box was dark on
+  dark; Short would have been the hardest control on the row to see (`EditorPanel.clear_box`).
+- Nothing reads the body out in words beside the sliders: the status line under the view does, and the Who page.
+- A file may hold any whole value from 0 to 100 (the game can ask for `mix_33_47`). The sliders show such a body at
+  the nearest step of 5 and leave it as it is until the row is touched.
+
+**How fast it follows.** A step of a slider rebuilds the dressed figure: 135 to 390 ms a step here, in a container
+with no graphics card (most of it the dressing). A drag moves in visible steps, not smoothly. Building the
+bare body alone while a slider is held, and dressing it on release, would be the way to make it smooth; not done.
+
+**Checking it as a person meets it.** The row was worked with real mouse events at the app's own window size
+(pictures in `build/`), and the same events are in the Godot suite (`test_editor.gd` `_body_row`): a drag is one
+undo step, a press on the track is one, Short grays the build and gives it back, a grayed slider takes no press,
+the wheel does nothing, a try-on changes nothing of the character and survives a visit to another tab. Two things
+this needed, for whoever tests a control by mouse next: run headless, the root window is 64 by 64 with the content
+scaled to 1600 by 900, so events go in with `push_input(event, true)` (local coordinates); and a tab that has never
+been shown has not been laid out, so `run_tests.gd` shows each for a frame first.
+
+**Checked in Python** (`check.py`, "bodies in between").
+- Names and values go there and back; a halfway body is the mean of its two key bodies, the middle of four their
+  mean; band heights and the head's raise as the key bodies'.
+- **All 462 bodies the sliders reach** (21 by 21, and 21 short): no twisted polygon; shortest edge 0.24 (the key
+  bodies' 0.24); most bent polygon 1.33 (theirs 1.34).
+- For a sample, everything a key body is held to but its clay: six every run (the quarter points on both lines
+  at once, and two short), twelve more with `--wide` (a quarter point on one line, a key value on the other). Side
+  seams 0.14 to 0.42 of the 0.5 allowed.
+- **Dressed in every outfit and pose**, those 18 with the twelve key bodies: all pass, no key body changed. The
+  closest calls, in between against key:
+
+  | measure | allowed | key bodies | in between |
+  |---|---|---|---|
+  | through hanging cloth, standing poses, walk, idle, fall | 0.15 | 0.12 (androgynous slim, traveling) | 0.10 (`mix_25_0`, traveling) |
+  | sitting | 2.75 | 2.69 (androgynous heavy, toga) | 2.70 (`mix_100_75`, toga) |
+  | run, jump, land | 1.25 | 0.65 (feminine short, toga) | 0.52 (`mix_25_short`, dress) |
+
+- **Sitting does not go straight from one key body to the next**: masculine average 2.65, masculine heavy 2.57, and
+  2.70 between them. So a sample does not bound it, and it is the measure nearest its limit. `--wide` therefore sits
+  **every** body the sliders reach down in every outfit: the most is 2.70 (`mix_95_75` and `mix_50_95`, toga), under
+  the 2.75. The other two measures are sampled only (18 bodies of 462); their closest calls in between are below
+  the key bodies' own.
+- The limits are tripwires set a little above what the key bodies do, not the point where something starts to
+  show: a body at 2.76 would look as one at 2.69 does.
+
+**Checked in Godot**: held to the Python corner for corner on five in-between bodies posed, three dressed with
+their hanging cloth, one holding an item, two carrying, two fists (`expected.py`); the mirror halves; a character
+going to a file and back; an old file's `body_id`. The suite: 1219 passed (it was 1157).
+
+**What it cannot do**, said to the owner before it was built: go past an end body; make broad shoulders with a
+bust; make a short body slim or heavy.
+
+## 4zzzc. Files to 3D print: the bare body and the head (owner, 2026-12: "I would like an exporter for undressed bodies"; "Let's build it for just the neutral pose for now. I just need it to be able to export any body created by the two sliders. Heads should be an extra part (like we did before, but with a slightly tighter fitting neck connection) and a separate export. 1:12 scale seems the appropriate size, and further shrinking or growing can be done in-slicer.")
+
+**Built.** File > *Export body for printing...* and *Export head for printing...* (`editor/print_export.gd`,
+`CharacterEditor.export_for_printing`). Each writes one closed solid as a binary STL, in millimeters, at 1:12.
+- **The body:** the one on the stand, bare, at rest (the body as built, whatever pose is shown). The skin, both
+  arms and both feet are merged into one solid. The neck is cut level at the head's underside (26 units up, or
+  lower by the body's head raise), and a peg stands on it: 5 mm across, 8 mm tall, its top chamfered 0.5 mm. It
+  starts 1 mm down inside the neck, so the two are one solid.
+- **The head:** the one on the stand, bare. The head and its two ears are three closed shells that overlap (the
+  ears are pushed into its sides), merged into one. It stands on its flat underside at 0, with a hole for the peg:
+  **0.15 mm wider all round** (the first print's was 0.2: "a slightly tighter fitting neck connection"), 0.5 mm
+  above the peg's top, its mouth chamfered 0.5 mm against the first layers' spread, and a 45 degree cone at its top,
+  so it prints with no supports inside.
+- **Where the peg goes.** The same place under the head on every body, so any head fits any body. Across, the
+  middle. In depth, of the places tried 0.05 units apart, the one that leaves the most neck round the peg on all 462
+  bodies the sliders reach: half a unit behind the middle (+1.74 mm), least wall **2.47 mm**, on the feminine slim.
+  The first print's peg was at +1.53 mm, the average of two bodies' necks, so a head from the first print does not
+  sit right on a body from now on: print both again.
+- **The merge is Godot's own** (CSG, which has been the Manifold library since Godot 4.4). Its result is built when
+  the node is next drawn; `_update_shape`, bound but named as internal, builds it at once, in or out of the scene
+  tree. A test holds that it still does, in case a Godot update changes that.
+- **No Python twin.** This makes no rule of the figure: it takes the bodies and heads the game already builds and
+  merges them. Python has no merge tool here (trimesh and manifold3d could not be installed), and the game never
+  prints a figure.
+- The file names say what is in them: `body_masculine_heavy_1-12.stl`, `body_type30_build85_1-12.stl`,
+  `body_type75_short_1-12.stl`, `head_round_1-12.stl`. The save dialog opens in the folder last written to (at
+  first, the wardrobe's).
+- **The editor checks before it writes**: closed (every edge met once the other way), one piece, wound outward.
+  If not, it writes nothing and says why.
+
+**Checked** (`tests/test_print.gd`, `test_editor.gd` "files to print"):
+- **Every body the sliders reach** (462), exported: one closed solid each, standing at 0, the peg's top 8 mm above
+  the cut, the arms and feet below the cut, the peg inside the neck with at least 2 mm round it. 16 seconds for all
+  of them. Each head likewise, with points tested inside and outside the hole.
+- The hole is exactly 0.15 mm wider than the peg at its narrowest; the peg is never more than 5 mm across.
+- The file read back: header, count, every corner as made.
+- The editor, worked as a person meets it (app's window size; sliders clicked to type 30, build 85; File menu;
+  the save dialog's Save button clicked): it offered `body_type30_build85_1-12.stl`, wrote it, and said "Wrote
+  body_type30_build85_1-12.stl: 1:12, 98 mm tall with its peg"; then the head. (The arrow keys chose the menu
+  entries: in this container a mouse moved over an open menu does not light its entries, for every menu alike.)
+- **One false alarm on the way, and the lesson in it:** one body of the 462 (type 70, build 20) first came out
+  with 8 open edges. The solid was right; the check was wrong. It rounded corners to 0.0001 mm before matching
+  them, and the merge had left two real corners 0.00005 mm apart, which the rounding made one. The check now
+  matches corners exactly, as a slicer first does and as the file keeps them.
+- `run_tests.gd` stops and says so when the editor's checks do not compile. It used to repeat the same error every
+  frame until it was killed.
+
+**What it is not:** posed, dressed, with hair or with color. The deep bends (sitting, the run) fold the skin
+through itself at the knee, hip and elbow, and need the skin cut at those joints first (as told to the owner before
+this was built: moderate work, about 75% confidence); not asked for now.
+
+## 4zzzd. A character's scale (owner, 2026-12: "Let's just scale everything evenly, a single scale value of -2 to +2 with 0 being default. It's just another way to add visual variety to a theoretical crowd of people. What would a good value for each scale step be?"; after pictures, "Build it with 4% steps.")
+
+**How it got here.** The owner first weighed a morph: one slider for width and depth together, one for height,
+maybe others for the head. Then a single scale, still separate for the head and the body, with a limit on how far
+apart the two could be. Then one scale for everything. Told them at the time: stretching only one way is not simple,
+because a skin bent on a stretched skeleton shears at the joints, so it would have to be built into the corners before
+posing, and checked against clothing on every body again; a separate head scale means the neck seam and the peg for
+printing change with it. An even scale of the whole figure has neither problem.
+
+**Why 4% a step.** I suggested 4 to 5%. Pictures of the Traveler at 100% beside 104, 105, 108 and 110%, then all
+five steps at 4% (`lowpoly/renders/scale_steps.png`). At 24 units to a meter every body but the short ones is 42
+units, 1.75 m, at 100%:
+
+| step | -2 | -1 | 0 | +1 | +2 |
+|---|---|---|---|---|---|
+| size | 92% | 96% | 100% | 104% | 108% |
+| height | 1.61 m (5'3½") | 1.68 m (5'6") | 1.75 m (5'9") | 1.82 m (5'11½") | 1.89 m (6'2½") |
+| short body | 1.38 m | 1.44 m | 1.50 m | 1.56 m | 1.62 m |
+
+The feminine bodies are as tall as the masculine ones, so a difference in height between them is made by the steps
+chosen. Real-world heights are a loose fit: the head is 16 of the 42 units.
+
+**Built.**
+- `CharacterDef.scale`, a step from -2 to 2, saved (wardrobe file version 16; an older file's characters are at 0,
+  and a value past the ends is read as the end). It goes into `CharacterRequest.scale`, and `LowpolyAssembler.face_on`
+  turns it into `LowpolyFigure.scale` (`scale_of`: 1 + 0.04 a step), for the game and the editor alike.
+- **The rig draws it**: `LowpolyRig.build` sets its own node scale to the figure's, so the skin, the clothes, the
+  hair, the cloth and held items all grow about the point between the feet. Nothing is built differently: the corners
+  and the pivots are those at 100%, so every clothing check on every body holds at every scale. `figure_aabb` gives
+  the bounds as drawn.
+- **No Python twin.** It is not a rule of the figure, and the Python does not read saved characters.
+- **The editor:** at the end of the body row, `Smaller [slider] Larger`, five places with a mark at each. On the
+  Character tab it is the character's own: a press is one undo step ("Set scale of Traveler"), a drag follows the
+  mouse and is one step when let go. On the other tabs it is part of the try-on, with the body and the head: no undo
+  step, kept across tabs, forgotten on another character. The Who page says "Scale: +2 (108%)"; the status line
+  "feminine average, at 108%, oval head".
+- **Framing:** a full-figure view is framed for the figure at 100% (its bounds divided by its scale), so a larger
+  character fills more of the view and a smaller one less, which is the point of it; 108% still fits. A head view
+  frames the head as drawn. A view moved by hand follows the figure and keeps its distance.
+- **Printing:** the body and the head are written at the character's scale. The peg and the hole are the same size
+  and in the same place at every scale, so any head fits any body at any scale. The least neck round the peg, over
+  all 462 bodies: 1.99 mm at 92%, 2.24 at 96%, 2.47 at 100%, 2.62 at 104%, 2.78 at 108%. **I had told the owner
+  about 2.1 mm at 92% before measuring; it is 1.99.** The test's least wall was 2.0 mm and is now 1.9 mm. A file
+  name says a scale that is not 0: `body_feminine_average_scale+1_1-12.stl`, `head_oval_scale-2_1-12.stl`.
+- **A bug found by working the editor:** exporting from the Character tab wrote the body and head tried on on
+  another tab (the stand's), not the character's own that the Character tab shows. It was there since the print
+  export was built (c69543b). Now every tab exports what it shows (`CharacterEditor._shown`).
+
+**Checked.**
+- The suite: 1310 passed. New: the steps and their words, the file round trip, old files and values past the ends,
+  the figure's points identical at every scale, the rig's scale and bounds, a game character at -2
+  (`test_characters.gd`); the slider on every tab, a press and a drag each one undo step, undo, the try-on carried
+  from Clothes to Misc while Character shows the character's own, the camera's distance unchanged when the view was
+  moved by hand, the export's file name and size at +2 and on each tab (`test_editor.gd`); three bodies and a head at
+  -2 and +2, closed, scaled, the peg and the hole unchanged, and every body at 92% (`test_print.gd`).
+- Once, not kept as a test (it takes minutes): all 462 bodies and all five heads at every step are closed solids.
+- The editor at its own window size, worked with real clicks: the slider to +2, the figure at 108%, one undo step;
+  Clothes tab, a try-on that says so; then at +1, the Character tab's export offered `body_feminine_average_scale+1_1-12.stl`,
+  102 mm tall with its peg, and `head_oval_scale+1_1-12.stl`, 58 mm.
+
+## 4zzze. A character's eye size (owner, 2026-12: "An eye scale setting. Probably just one step up and one step down. Center of eyes will need to stay the same to be compatible for facial accessories, etc. I'm NOT concerned with any variety in eyeglasses/masks/etc to match the different eye sizes, in fact I'd prefer to not have it. 80% sure I'd like this."; after mock-ups, "Implement the eyes.")
+
+**Mock-ups first** (scratch renders, sent as `build/variety/eyes_mockup.png`): the eyes at 90%, 100% and 110% of the
+usual, in every lid state, turned, with glasses, with a full beard and at game size. What they showed:
+- **+10% is as large as it can go.** The flat part of the face, where the eyes must lie, reaches 6.0 either side of
+  the center line; the larger eye reaches 5.98.
+- **The catch: a wide open brow.** The brow rises for a wide open eye; on the larger eye it would reach past the
+  flat part of the face and stand off the forehead, 0.14 to 0.29 units depending on the head (0.6 to 1.2 cm life
+  size), seen from the side. Three ways were offered: (a) bring a brow down to stay on the flat of the face, only
+  where it would leave it; (b) bring every brow nearer its eye at every size, which changes today's faces; (c) let
+  it stand off. The owner took (a).
+- The mouth and the mustache stay clear of the eyes at every size; between a straight mouth and the bottoms of the
+  larger eyes there is 0.48 for a mustache (0.75 at the usual size). **I told the owner the facial hair stays clear;
+  that measure covered the mustache only.** Built, the check found the rest (below).
+
+**Built.**
+- **The rule, in Python first** (`faces.py`): `size_of(step)` is `EYE_SIZE` (0.9) times 1 + 0.1 a step, -1 to 1;
+  `place()` grows the eye about its own middle (the middle of its box across the face, height 33 up it), as it
+  always did at 0.9, and then brings the brow straight down by as much as its top is over 0.03 under the top of the
+  flat part of the face (`BROW_ROOM`). The same in `LowpolyFace` (`size_of`, `size_words`, `place`), held to the
+  Python by three new face cases in `tests/lowpoly_expected.json` (wide open at +1; skeptical at -1 under a long
+  beard; neutral at +1). At the usual size no brow is moved, so every face so far is as it was: the ten earlier
+  face cases came out unchanged.
+- At +1 the brows of neutral and wink come down 0.01 and wide open's 0.31; **a wide open brow is then no higher than
+  a neutral one** (the eye still opens wider). Said in SPEC section 0.
+- **At +1 the top edge of a beard's cheeks touches the bottom of the eye**, on every head: the cheek line
+  (`facial_hair.CHEEK_LINE`) runs from 29.95 beside the mouth to 30.15 at the side of the flat of the face, so under
+  the eye's lowest point it is at 30.05, and the larger eye comes down to 30.03. What the two share is a sliver 0.18
+  wide and 0.020 tall (0.85 mm life size). (I first worked it out as 0.016, at the eye's middle only; the check
+  measured 0.020.)
+  The eye is drawn over stubble and a short beard (they lie flush); a medium or long beard's top edge stands just in
+  front of the eye's lowest point. Seen close up it is the eye's bottom touching the beard; at game size it does not
+  show. Left as it is (owner, asked: "The beard thing is fine"): the other ways are to lower the cheeks of every beard (a change to every beard, the owner's to
+  make) or a smaller step up (about +8%). `check.py` holds it: only the cheeks reach a larger eye, by 0.025 at most.
+- **Glasses and masks are unchanged**: both still use `EYE_SIZE`. At the larger size the eye fills most of a round
+  lens, and the full-face mask's eye holes show the white to their edges (`lowpoly/renders/eye_sizes.png`, row 4).
+- `CharacterDef.eye_size`, saved (wardrobe file version 17; an older character's eyes are the usual size, a value
+  past the ends is read as the end), through `CharacterRequest.eye_size` to the assembler. It is drawn with the
+  face, so a change does not dress the figure again (`dress_key` leaves it out).
+- **The editor:** an Eye size menu just under Eye color on the Character tab's Face & hair page: Smaller (90%),
+  Usual (100%), Larger (110%). A menu, not a slider, as every other choice on that page is a menu. One undo step
+  ("Set eye size of Farmer"); the Who page says "Eye size: Larger (110%)". It is the person's own, so the other tabs
+  show it as the character has it; it is not part of the stand's try-on.
+
+**Checked.**
+- `lowpoly/check.py`: every polygon of the eyes and brows, at all three sizes, every eye set and lid state, lies on
+  its flat patch of the face; no brow overlaps its eye; no brow reaches past 0.03 under the top of the flat of the
+  face, and at the usual size none is moved (the highest is 0.08 under it); the mouth and the mustache are clear of
+  the eyes at every size, and the rest of the facial hair at the usual and smaller sizes (at +1, only the cheeks,
+  by 0.020, held to 0.025 at most); the room for a mustache is 0.5 at least at the usual size and 0.45 at least at the others
+  (0.48 at +1).
+- Seen while looking at the editor at full size: a single pixel of skin inside the white of an eye, at the smaller
+  and the larger size (none in that view at the usual size). The face's polygons meet at T-junctions (a corner of one
+  on the middle of another's edge: 94 in a neutral eye, the same at every size, the usual included), and a renderer
+  can leave a pixel open along such an edge. It was there before eye sizes; not fixed here.
+- Godot: the sizes and their words, the file round trip and older files (`test_characters.gd`); the larger and
+  smaller eye is the usual one grown about one point, the same at both sizes, half way up the flat of the face;
+  the wide open brow grown with the eye and brought straight down at +1 only; the glasses identical at every size
+  (`test_lowpoly.gd`); the menu under Eye color, a choice one undo step, the figure's eye 10% wider, the Clothes
+  tab showing it, Ctrl+Z (`test_editor.gd`).
+
+## 4zzzf. The ears: left as they are for now (owner, 2026-12: "The ear work has made me realize how much I dislike the original ears, we'll need to come back to this.")
+
+The owner asked for ear variety (one larger and one smaller for humans, and pointed ears for magical or alien
+races, all with the same contact with the head). Mock-ups were made (scratch renders, `build/variety/ears_mockup.png`
+and `ears_large.png`); the owner found the first "large" ear pointy, not large, and then set ears aside: they dislike
+today's ear and want to come back to it. Nothing about ears is built. What the mock-ups found, for when they do:
+- Today's ear is baked into the head files: a six-sided wedge a side, made in `heads.py` from `EAR_TALL` 3.2,
+  `EAR_WIDE` 0.5, `EAR_IN` 0.35, `EAR_OUT` 1.0, `EAR_NARROW` 0.6, `EAR_DROP` 1.0, `EAR_CLEAR` 0.025.
+- What depends on the ear: the glasses' arms rest on its top; the gas mask's straps go round it; the sideburns stop
+  at its top (34.175); a bob covers it, standing 1.5 off the head; the hood clears it by its corners only, so a long
+  pointed ear would come through (in the mock-up one did, until the hood measured along the ear's edges too); printing merges it into the head.
+- **Any large ear that grows upward shows through a bob from the side**; today's ear stays hidden under one.
+
+## 4zzzg. The ears: upright octagons, usual and small (owner, 2026-12: "I don't like the way the top of the ear is a downward slope"; "How about more of a "Mr. Potatohead" style ears, except of course low poly? From the front they would look like an octagon stretched vertically"; "the top and bottom can be symmetrical, in fact I think they should be. It just needs to be a simple, cartoony, representation"; "thin over thick. But I think it's too stretched vertically, and the tilt it's at makes it look asymmetrical when viewed face on"; "For the standard ear, 2.4 will work. Small ear can be about the size of 1.8, but with the same connection area to the head if that makes design simpler.")
+
+The wedge ear (4zzzf) is gone. Mock-ups went through a flat top, octagons of four heights, thick and thin, and an
+octagon tilted to the side seam; the owner chose the upright thin one, 2.4 tall, and a small one of 1.8.
+- **The rule** (`heads.py` `ear`): the octagon's front face lies in the ear's front plane (`ear_planes`: through the
+  side seam, `EAR_CLEAR` in front of it), upright in that plane, its bottom edge level and pointing out. 1.4 wide
+  (`EAR_OUT`), its corners cut by 1/(2+√2) of the width and of the height so the eight sides are even on a square,
+  centered on height 32.575 (`EAR_MID`: the middle of the old ear). Its inner edge is 0.1 inside the head at the
+  seam's narrower end (`EAR_IN`). It runs straight back 0.8 (`EAR_DEEP`), and the back face's two inner corners are
+  moved out along the level to stay in the facet behind the seam, so no corner of the ear shows inside the head
+  from outside. 12 polygons an ear: front, back, six flat sides, and the two inner slanted sides split in two.
+- **Measured**: 1.36 to 1.40 off the skull on the five heads (a bob stands 1.5 off; at 1.5 wide the ear stood 1.49
+  to 1.50 and specks showed through a bob, so it was narrowed); its inner edge 0.09 or more inside the head.
+- **The small ear and "the same connection area"**: the ear is its own closed piece pushed into the head, so nothing
+  is fitted to it and the area it meets the head with makes nothing simpler. The small ear is the usual one at 1.8
+  tall, the same width and depth, about the same middle. Recommendation, not a decision: keep it so; a small ear
+  with the usual one's root would be a trapezoid, not an octagon.
+- **Every head file has both kinds** (format version 5: `"ear_kinds": {"usual": {"tall": 2.4}, "small": {...}}`, and
+  each ear polygon has `"ears"`). A character's head is the file with the other kind left out; every corner is kept,
+  so the corners are numbered the same with either. Python `heads.with_ears(data, kind)`; Godot
+  `Head.with_ears(kind)`, `LowpolyLibrary.head(shape, ears)` (a kind no head has gives the usual) and
+  `ear_kinds()`. `body.build(..., ears=)`.
+- **What follows the ear by itself**: the glasses' arms rest on its top (lower on small ears by the difference in
+  their tops); the gas mask's straps go round it; printing merges it into the head.
+- **What does not move**: hair on the sides ends at 34.175 above the ear and sideburns on a bald head stop there.
+  That was the old ear's top; it is now `ABOVE_EAR` in `hair.py`, `facial_hair.py` and their Godot twins. The new
+  ear's top is 33.775 (small: 33.475), so a little skin shows between. Moving the line would change every hair
+  style and every bald beard; it was left.
+- **The cap check** (`check.py`, `TestLowpoly._ears_and_a_cap`): the old ear filled the corner of the region cover,
+  so a cap ended at its faces. The octagon is smaller and stands inside that corner. The check is now about the
+  corner: beside the ear none of a cap in front of the plane of the ear's front, none under 31, its edge reaching out
+  its full thickness along both.
+- **A known limit**: an item covering `mid_head.*.B` covers round the ear and the ear stands through it. No item
+  does today (caps end in front of the ear's plane and at 31; the hood is a shape of its own).
+- **The character**: `CharacterDef.ears` ("usual" or "small", saved by name; wardrobe file version 18, an older
+  character has the usual ears) through `CharacterRequest.ears` to the assembler and the dressed figure's cache key.
+  The editor: an Ears menu just under Eye size on the Character tab's Face & hair page (Usual, Small), one undo
+  step ("Set ears of Farmer"); the Who page says "Ears: Small". The stand on the other tabs has the usual ears. A
+  head exported for printing has the ears shown, and its file name says "small_ears" when they are small.
+- **Checked**: `heads.py` (every head, both kinds: mirrored, 12 polygons, front in the plane, the same top and
+  bottom, the size, buried at the seam, off the head at most 1.45, on no head corner); `tests/lowpoly_expected.json`
+  has two dressed figures, a pair of glasses and a gas mask on small ears; Godot's glasses and gas mask shape checks
+  run on both kinds of every head; `TestLowpoly._ears`, `TestCharacters._ears`, and the editor's menu.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
@@ -3444,3 +3948,5 @@ Carried from `SPEC.md` section 13, plus what building raised:
    vanishes on a dark backdrop, leaving its lighter hem as a floating line;
    mock-ups: hem in the cape's color, or a blue cloak colorway). Neither
    is built; the mock-ups were scratch renders.
+9. **The ears: decided** (4zzzg): upright octagons, usual and small, built.
+   A larger ear and pointed ears are left for later (4zzzf).

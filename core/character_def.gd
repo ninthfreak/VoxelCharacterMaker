@@ -13,8 +13,37 @@ extends RefCounted
 
 var id: String = ""
 var name: String = ""
-var body_id: String = "male_average"
+## Its body: two values and a switch (owner, 2026-12; LowpolyLibrary, "a body is chosen by two values and a switch").
+## body_type: 0 (feminine) to 100 (masculine), the androgynous body at 50. body_build: 0 (slim) to 100 (heavy), the
+## average at 50. body_short: a short body. A short body has no build: body_build is kept under it, and is the
+## character's build again when it is no longer short.
+var body_type: int = 100
+var body_build: int = 50
+var body_short: bool = false
+## How big the whole character is (owner, 2026-12): a step from -2 to 2, 0 as the files are, 4% a step
+## (LowpolyAssembler.scale_of). Head and all, evenly.
+var scale: int = 0
+## The name of its body (LowpolyLibrary.body_id_at): what the figure is built from. It is not kept in the file. Given
+## a body's name, the character takes that body's values (a short body's leaves the build as it was); a name that
+## is no body's but begins as one does ("male_giant") is that body type's average, and any other changes nothing.
+var body_id: String:
+	get:
+		return LowpolyLibrary.body_id_at(body_type, body_build, body_short)
+	set(value):
+		var v := LowpolyLibrary.body_values(value)
+		if v.is_empty():
+			var at := LowpolyLibrary.SEXES.find(value.get_slice("_", 0))
+			if at < 0:
+				return
+			v = {"type": 50 * at, "build": 50, "short": false}
+		body_type = int(v["type"])
+		body_short = bool(v["short"])
+		if not body_short:
+			body_build = int(v["build"])
 var head_shape: String = "round"
+## Its ears (owner, 2026-12): a kind of ear on every head (LowpolyLibrary.ear_kinds), "usual" or "small". An older
+## file's character has the usual ears, as it had.
+var ears: String = "usual"
 ## One of the six skin tones (GameColors.SKIN_TONE_NAMES), or, for a skin that is no natural tone, the name of any of
 ## the game's colors.
 var skin_tone: String = GameColors.DEFAULT_SKIN
@@ -24,6 +53,9 @@ var skin_tone: String = GameColors.DEFAULT_SKIN
 var hair_color: String = GameColors.DEFAULT_HAIR
 ## Its eye color: one of the natural eye colors (GameColors.EYE_COLOR_NAMES), or the name of any of the game's colors.
 var eye_color: String = GameColors.DEFAULT_EYE
+## Its eye size (owner, 2026-12): a step from -1 to 1, 0 the usual, 10% a step (LowpolyFace.size_of). The eyes grow
+## or shrink about their own middles; glasses and masks stay as they are.
+var eye_size: int = 0
 var eye_set_id: String = ""
 var eye_palette: String = ""
 ## The hair color whose brow to use instead of the character's own (a natural one, or one of the game's colors);
@@ -80,8 +112,10 @@ var right_hip_palette: String = ""
 var back_id: String = ""
 var back_palette: String = ""
 
-## The fields kept in the file, in this order: the fields above but id, which is the file's key.
-const FIELDS: Array[String] = ["name", "body_id", "head_shape", "skin_tone", "hair_color", "eye_color", "eye_set_id", "eye_palette",
+## The fields kept in the file as words, in this order: the fields above but id, which is the file's key, the body's
+## values (body_type, body_build, body_short: two numbers and a yes or no), its scale and eye size (numbers) and what
+## is worn (a list).
+const FIELDS: Array[String] = ["name", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_set_id", "eye_palette",
 	"brow_hair", "lids", "mouth", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back", "hair_on_top",
 	"hair_tie", "mustache", "sideburns", "goatee", "cheeks", "accessory_id",
 	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette", "left_hip_id",
@@ -107,9 +141,12 @@ static func create(p_id: String, p_name: String) -> CharacterDef:
 ## assembler), so a character never fails to build because something it wore was deleted.
 func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	var request := CharacterRequest.make(body_id, head_shape, wardrobe)
+	request.scale = scale
+	request.ears = ears
 	request.skin_tone = skin_tone
 	request.hair_color = hair_color
 	request.eye_color = eye_color
+	request.eye_size = eye_size
 	var eyes := _eyes(wardrobe)
 	request.eye_set_id = eyes.id if eyes != null else ""
 	request.eye_palette = (eye_palette if eyes.palettes.has(eye_palette) else eyes.first_palette()) \
@@ -257,6 +294,8 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 			r.set(spot[1], "")
 	if not GameColors.is_hair(r.brow_hair):
 		r.brow_hair = ""
+	if r.body_short:
+		r.body_build = 50                                  # a short body has no build: whatever is kept under it does not show
 	r.mask_texture = used_mask_texture(wardrobe)
 	r.mask_palette = used_gas_palette(wardrobe)
 	return r
@@ -342,6 +381,11 @@ func to_json() -> Dictionary:
 	var out := {}
 	for field in FIELDS:
 		out[field] = String(get(field))
+	out["body_type"] = body_type
+	out["body_build"] = body_build
+	out["body_short"] = body_short
+	out["scale"] = scale
+	out["eye_size"] = eye_size
 	var clothes: Array = []
 	for entry in worn:
 		var e: Dictionary = entry
@@ -358,6 +402,18 @@ static func from_json(p_id: String, data: Dictionary) -> CharacterDef:
 			c.set(field, String(data[field]))
 	if not data.has("mask_texture") and data.get("mask_pattern") is String:      # before version 13: its "pattern"
 		c.mask_texture = String(data["mask_pattern"])
+	if data.get("body_id") is String:                                             # before version 15: a body by name
+		c.body_id = String(data["body_id"])
+	if data.get("body_type") is float or data.get("body_type") is int:
+		c.body_type = clampi(int(data["body_type"]), 0, 100)
+	if data.get("body_build") is float or data.get("body_build") is int:
+		c.body_build = clampi(int(data["body_build"]), 0, 100)
+	if data.get("body_short") is bool:
+		c.body_short = bool(data["body_short"])
+	if data.get("scale") is float or data.get("scale") is int:                    # version 16; before it, 0
+		c.scale = clampi(int(data["scale"]), -LowpolyAssembler.SCALE_STEPS, LowpolyAssembler.SCALE_STEPS)
+	if data.get("eye_size") is float or data.get("eye_size") is int:              # version 17; before it, 0
+		c.eye_size = clampi(int(data["eye_size"]), LowpolyFace.EYE_STEPS[0], LowpolyFace.EYE_STEPS[1])
 	if c.name.is_empty():
 		c.name = p_id
 	var clothes: Variant = data.get("worn", [])
