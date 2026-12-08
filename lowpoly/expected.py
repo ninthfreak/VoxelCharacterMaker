@@ -6,9 +6,14 @@ The Godot side (core/lowpoly/, runtime/lowpoly_rig.gd) builds characters from th
 tests/test_lowpoly.gd builds each case below and holds every corner to the place given here, to LOWPOLY_TOLERANCE.
 Godot's vectors are single precision, so the two agree to about a hundred-thousandth of a unit, not exactly.
 
-Posed: every body standing, with the round head; and every test pose on two bodies, the feminine average and the
-masculine short (the short one has its own heights and its head set lower). Each case lists the body file's
-corners, then the head file's, as they stand in that pose: x across, y depth, z up, in the files' units.
+Posed: every body standing, with the round head; and every test pose on three bodies, the feminine average, the
+masculine short (the short one has its own heights and its head set lower) and one in between the key bodies. Each
+case lists the body file's corners, then the head file's, as they stand in that pose: x across, y depth, z up, in the
+files' units.
+
+Bodies in between (body.py "bodies in between"; BETWEEN_BODIES): a character's body is two values and a switch, and
+anywhere but on a key body it is a mix of the key bodies' files round it. Five of them stand here, three are dressed,
+and they hold, carry and make a fist with the rest: Godot mixes its own (LowpolyLibrary.body) and is held to these.
 
 Layers: three more dressed cases wear plain test garments in each layer (underclothes, clothes, outerwear, armor, over
 everything), put on in an order that is not the layers', and a skirt as outerwear worn before a plain one.
@@ -45,7 +50,7 @@ and an uneven test texture), and the gas mask (on the bare head), on every head
 raised as a body raises it: every polygon in order, corners to a ten-thousandth, and its role (the mask, a dot, a gas
 mask's rim, glass, can, band or strap).
 
-Fists (held.fist): every body's right hand closed, and two left hands, on bare bodies with the round head: the hand's
+Fists (held.fist): the right hand of eleven bodies closed (two of them in between the key bodies), and two left hands, on bare bodies with the round head: the hand's
 polygons hidden (their numbers in the figure) and the fist's polygons in order, corners to a ten-thousandth.
 """
 import json, os, sys
@@ -58,7 +63,10 @@ import body as lb, heads as hd, pose as ps, dress as ld, facial_hair as fh, game
 
 OUT = os.path.join(os.path.dirname(HERE), "tests", "lowpoly_expected.json")
 TOLERANCE = 0.001           # units: a twenty-fourth of a millimeter
-POSED_BODIES = ("female_average", "male_short")
+POSED_BODIES = ("female_average", "male_short", "mix_30_85")
+# Bodies in between the key bodies (body.py "bodies in between"): between two body types at a key build, between two
+# builds at a key body type, between both on either side of the middle, and a short one between two body types.
+BETWEEN_BODIES = ("mix_25_50", "mix_100_25", "mix_30_85", "mix_70_15", "mix_75_short")
 
 
 def load(path):
@@ -84,9 +92,8 @@ def cases(tables):
     poses = {name: v["parts"] for name, v in tables["poses"].items()}
     head = load(hd.head_path("round"))
     out = []
-    for sex, build in lb.BODIES:
-        body_id = f"{sex}_{build}"
-        data = load(lb.body_path(sex, build))
+    for body_id in [f"{sex}_{build}" for sex, build in lb.BODIES] + list(BETWEEN_BODIES):
+        data = lb.body_data(body_id)
         for pose_name in (sorted(poses) if body_id in POSED_BODIES else ["rest"]):
             out.append({"body": body_id, "head": "round", "pose": pose_name, "points": posed(data, head, poses[pose_name])})
     return out
@@ -101,6 +108,11 @@ DRESSED = [("female_average", "round", outfit, style, "black")
                                  ("toga", "Bun"), ("traveling", "Shoulder length"))] + \
           [("male_short", "strong", "everyday", "Fade", "auburn"), ("male_short", "strong", "dress", None),
            ("male_heavy", "boxy", "overalls", None, "red", fh.values(fh.PARTS, "medium")),   # bald: the beard is his hair color all the same
+           # bodies in between the key bodies (BETWEEN_BODIES): clothes, hair and hanging cloth are made from the body
+           # as it stands, so nothing of them is kept for a body
+           ("mix_30_85", "round", "everyday", "Shoulder length", "brown"),
+           ("mix_70_15", "oval", "traveling", SHORT, "black"),
+           ("mix_75_short", "boxy", "dress", "Bob with bangs", "auburn"),
            ("female_heavy", "oval", [("test_skirt_two", "default"), ("test_straps_wide", "default")], "Long, parted", "blond"),
            ("male_slim", "heart", [("test_wrap_two", "default"), ("test_cape_wide", "default")], "Undercut, swept", "black"),
            # long hair over a cape, on a short body
@@ -224,8 +236,8 @@ def test_items(wardrobe):
 def figure_from_files(body_id, head_name):
     """A body dict as body.build makes it, but from the files the game reads (assets/lowpoly/), so that Python and
     Godot dress exactly the same corners."""
-    sex, build = body_id.split("_")
-    data = load(lb.body_path(sex, build)); head = load(hd.head_path(head_name))
+    data = lb.body_data(body_id); head = load(hd.head_path(head_name))
+    sex, build = data["sex"], data["build"]
     V = np.array(data["vertices"], float)
     polys = []; shares = {}
 
@@ -411,7 +423,7 @@ HELD_ITEMS = {
 
 # (body, hand, item): on bare bodies with the round head
 HELD = [("female_average", "R", "test_sword"), ("female_average", "L", "test_axe"), ("male_short", "R", "test_bottle"),
-        ("male_heavy", "L", "test_shield"), ("male_short", "L", "test_sword")]
+        ("male_heavy", "L", "test_shield"), ("male_short", "L", "test_sword"), ("mix_70_15", "R", "test_sword")]
 
 
 def held_cases():
@@ -437,7 +449,7 @@ def glasses_cases(tables):
     out = []
     for head_name, body_id, settings in GLASSES:
         head = load(hd.head_path(head_name))
-        raise_ = load(lb.body_path(*body_id.split("_")))["head_raise"]
+        raise_ = lb.body_data(body_id)["head_raise"]
         made = gl.pieces(head, tables["eyes"]["box"], fc.EYE_SIZE, settings, raise_)
         out.append({"head": head_name, "body": body_id, "raise": raise_, "settings": settings,
                     "polygons": [{"points": [[round(float(x), 4) for x in v] for v in pts], "role": role} for pts, role in made]})
@@ -473,7 +485,7 @@ def mask_cases(tables):
         if settings.get("texture", "plain") not in mk.TEXTURES:
             settings = dict(settings, paint=textures[settings["texture"]])
         head = load(hd.head_path(head_name))
-        raise_ = load(lb.body_path(*body_id.split("_")))["head_raise"]
+        raise_ = lb.body_data(body_id)["head_raise"]
         made = mk.pieces(head, tables["eyes"]["box"], fc.EYE_SIZE, settings, raise_)
         out.append({"head": head_name, "body": body_id, "raise": raise_, "settings": settings,
                     "polygons": [{"points": [[round(float(x), 4) for x in v] for v in pts], "role": role} for pts, role in made]})
@@ -483,7 +495,7 @@ def mask_cases(tables):
 # (body, spot, item): on bare bodies with the round head
 CARRIED = [("female_average", "hip_L", "test_sword"), ("female_heavy", "hip_R", "test_sword"),
            ("male_short", "back", "test_sword"), ("male_heavy", "hip_R", "test_axe"), ("female_slim", "back", "test_shield"),
-           ("male_average", "hip_L", "test_bottle")]
+           ("male_average", "hip_L", "test_bottle"), ("mix_30_85", "hip_L", "test_sword"), ("mix_75_short", "back", "test_shield")]
 
 
 def carried_cases():
@@ -499,7 +511,8 @@ def carried_cases():
 
 # (body, hand): on bare bodies with the round head
 FISTS = [(b, "R") for b in ("female_slim", "female_average", "female_heavy", "female_short", "male_slim",
-                            "male_average", "male_heavy", "male_short")] + [("female_average", "L"), ("male_short", "L")]
+                            "male_average", "male_heavy", "male_short", "androgynous_average", "mix_30_85", "mix_75_short")] + \
+        [("female_average", "L"), ("male_short", "L")]
 
 
 def fist_cases():

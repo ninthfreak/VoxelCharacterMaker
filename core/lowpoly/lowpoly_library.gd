@@ -13,6 +13,16 @@ extends RefCounted
 ## feminine average with its corners moved. A short body has the same bands at its own, lower heights, and its head
 ## is set lower by head_raise.
 ##
+## **A body is chosen by two values and a switch** (owner, 2026-12: a slider from feminine to masculine, another from
+## slim to heavy, and short as a switch): its BODY TYPE, 0 (feminine) to 100 (masculine) with the androgynous body at
+## 50; its BUILD, 0 (slim) to 100 (heavy) with the average at 50; and whether it is SHORT. The twelve bodies in the
+## files are the key bodies: the nine where both values are 0, 50 or 100, and the three short ones. Anywhere else the
+## body is a mix of the key bodies round it (body(), _mix): every corner, pivot, band height and the head's raise is
+## the same share of the way from one key body's to the next. Straight lines between key bodies, so a value bends
+## where it passes one, and nothing is past the ends. A short body has no build: it is mixed along the body type alone.
+## A body has one name either way (body_id_at): a key body's own, "female_slim", or "mix_25_50" in between; nothing
+## of an in-between body is kept in a file. lowpoly/body.py ("bodies in between") is the same rule, sum for sum.
+##
 ## This class is the only place that knows the low-poly file names.
 
 const DIR := "res://assets/lowpoly"
@@ -20,13 +30,20 @@ const DIR := "res://assets/lowpoly"
 const SEXES: Array[String] = ["female", "androgynous", "male"]
 const SEX_NAMES := {"female": "feminine", "androgynous": "androgynous", "male": "masculine"}
 const BUILDS: Array[String] = ["slim", "average", "heavy", "short"]
+## The key bodies of a body's two values: the body type's are SEXES, at 0, 50 and 100; the build's are these.
+const BUILD_KEYS: Array[String] = ["slim", "average", "heavy"]
+## The first word of the name of a body in between the key bodies: "mix_<body type>_<build>", "mix_<body type>_short".
+const MIX := "mix"
+## How many in-between bodies are kept made (each a few tens of kilobytes); past it they are made again when asked for.
+const MIXED_KEPT := 128
 const HEAD_SHAPES: Array[String] = ["round", "boxy", "oval", "strong", "heart"]
 
 ## The thirteen parts, each after its parent (SPEC 3.1; the feet turn at the ankle, lowpoly/body.py FOLLOWS).
 const PARTS: Array[String] = ["pelvis", "chest", "head", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R",
 	"thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R"]
 
-var bodies: Dictionary = {}       ## "female_average" -> LowpolyLibrary.Body
+var bodies: Dictionary = {}       ## "female_average" -> LowpolyLibrary.Body: the twelve key bodies, from their files
+var _mixed: Dictionary = {}       ## "mix_25_50" -> LowpolyLibrary.Body: the bodies in between asked for so far
 ## the region table (SPEC.md 3.4): every band, its heights and part family; the same on every body
 var regions: RegionMap = null
 var heads: Dictionary = {}        ## "round" -> LowpolyLibrary.Head
@@ -36,8 +53,13 @@ var errors: Array[String] = []
 ## One body as its file has it. The head is not part of it: any head goes on any body.
 class Body extends RefCounted:
 	var id := ""
+	## a key body's two words ("female", "slim"); "mix" and the rest of its name for a body in between
 	var sex := ""
 	var build := ""
+	## the values it is chosen by: body type and build, each 0 to 100, and whether it is short (its build is then 50)
+	var body_type := 100
+	var body_build := 50
+	var short := false
 	## every corner, in the file's order
 	var points := PackedVector3Array()
 	## the same corners in full precision: x, y, z of each in turn (for dressing and cloth, as for the head)
@@ -58,7 +80,7 @@ class Body extends RefCounted:
 	var head_raise := 0.0
 
 	func display_name() -> String:
-		return "%s %s" % [SEX_NAMES.get(sex, sex), build]
+		return LowpolyLibrary.body_name(body_type, body_build, short)
 
 
 ## One head as its file has it: every corner follows the head part alone.
@@ -115,10 +137,52 @@ static func body_id(sex: String, build: String) -> String:
 	return "%s_%s" % [sex, build]
 
 
+## The name of the body at these values: a key body's own ("female_slim", "male_short"), or, in between,
+## "mix_<body type>_<build>" ("mix_25_50"; "mix_25_short" for a short body). lowpoly/body.py body_id_at.
+static func body_id_at(body_type: int, body_build: int = 50, short: bool = false) -> String:
+	var t := clampi(body_type, 0, 100)
+	var b := clampi(body_build, 0, 100)
+	if t % 50 == 0 and (short or b % 50 == 0):
+		return body_id(SEXES[t / 50], "short" if short else BUILD_KEYS[b / 50])
+	return "%s_%d_%s" % [MIX, t, "short" if short else str(b)]
+
+
+## The values of a body by name: {"type": 0 to 100, "build": 0 to 100, "short": bool}; {} if it names none. A short
+## body's build reads as 50. lowpoly/body.py body_values.
+static func body_values(id: String) -> Dictionary:
+	var words := id.split("_")
+	if words.size() == 2 and SEXES.has(words[0]) and BUILDS.has(words[1]):
+		var is_short := words[1] == "short"
+		return {"type": 50 * SEXES.find(words[0]), "build": 50 if is_short else 50 * BUILD_KEYS.find(words[1]), "short": is_short}
+	if words.size() == 3 and words[0] == MIX and _digits(words[1]) and (words[2] == "short" or _digits(words[2])):
+		var is_short := words[2] == "short"
+		var t := int(words[1])
+		var b := 50 if is_short else int(words[2])
+		if t <= 100 and b <= 100:
+			return {"type": t, "build": b, "short": is_short}
+	return {}
+
+
+static func _digits(word: String) -> bool:
+	return word.is_valid_int() and not word.begins_with("-") and not word.begins_with("+")
+
+
+## A body's values in words, for a status line: a key body's as its file names it ("masculine heavy", "feminine
+## short"); in between, the two key bodies it is between ("feminine to androgynous, slim to average").
+static func body_name(body_type: int, body_build: int, short: bool) -> String:
+	var t := clampi(body_type, 0, 100)
+	var b := clampi(body_build, 0, 100)
+	var kind := String(SEX_NAMES[SEXES[t / 50]]) if t % 50 == 0 \
+		else "%s to %s" % [SEX_NAMES[SEXES[t / 50]], SEX_NAMES[SEXES[t / 50 + 1]]]
+	var size := "short" if short else BUILD_KEYS[b / 50] if b % 50 == 0 else "%s to %s" % [BUILD_KEYS[b / 50], BUILD_KEYS[b / 50 + 1]]
+	return "%s %s" % [kind, size] if t % 50 == 0 and (short or b % 50 == 0) else "%s, %s" % [kind, size]
+
+
 ## Read every body and head. Returns false, with `errors` filled in, if any is missing or malformed.
 func load_all() -> bool:
 	errors.clear()
 	bodies.clear()
+	_mixed.clear()
 	heads.clear()
 	var table := JsonIO.read_dict(regions_path())
 	if String(table.get("format", "")) != "lowpoly_regions" or not table.has("regions"):
@@ -161,8 +225,101 @@ func head_shapes() -> Array[String]:
 	return out
 
 
+## A body by name: a key body, or one in between (made when first asked for, and kept). null if `id` names none.
 func body(id: String) -> Body:
-	return bodies.get(id, null) as Body
+	if bodies.has(id):
+		return bodies[id] as Body
+	if _mixed.has(id):
+		return _mixed[id] as Body
+	var v := body_values(id)
+	if v.is_empty():
+		return null
+	var name := body_id_at(int(v["type"]), int(v["build"]), bool(v["short"]))
+	if name != id:
+		return body(name)                                # not spelled as body_id_at spells it ("mix_50_50")
+	var made := _mix(int(v["type"]), int(v["build"]), bool(v["short"]))
+	if made != null:
+		if _mixed.size() >= MIXED_KEPT:
+			_mixed.clear()
+		_mixed[id] = made
+	return made
+
+
+## The body at these values (body_id_at).
+func body_at(body_type: int, body_build: int = 50, short: bool = false) -> Body:
+	return body(body_id_at(body_type, body_build, short))
+
+
+# ---------------------------------------------------------------- in between ---
+
+## Where a value (0 to 100) is among its three key bodies: [the key body before it, how far to the next: 0 to 1].
+static func _between(value: int) -> Array:
+	var i := mini(value / 50, 1)
+	return [i, float(value - 50 * i) / 50.0]
+
+
+## Numbers of the body at these values: `numbers` gives a key body's (a PackedFloat64Array, the same length for
+## every body). On a key body's own value they are that body's, untouched; in between, a + (b - a) * share, first
+## along the body type (at the build's key before and its key after), then along the build: a number the key bodies
+## agree on stays exactly it. lowpoly/body.py mix does the same sums in the same order, in the same doubles.
+func _mix_numbers(numbers: Callable, body_type: int, body_build: int, short: bool) -> PackedFloat64Array:
+	var at_type := _between(body_type)
+	var i := int(at_type[0])
+	var u := float(at_type[1])
+	var along := func(build: String) -> PackedFloat64Array:
+		if u == 0.0 or u == 1.0:
+			return numbers.call(bodies[body_id(SEXES[i + int(u)], build)])
+		return _lerp(numbers.call(bodies[body_id(SEXES[i], build)]), numbers.call(bodies[body_id(SEXES[i + 1], build)]), u)
+	if short:
+		return along.call("short")
+	var at_build := _between(body_build)
+	var j := int(at_build[0])
+	var v := float(at_build[1])
+	if v == 0.0 or v == 1.0:
+		return along.call(BUILD_KEYS[j + int(v)])
+	return _lerp(along.call(BUILD_KEYS[j]), along.call(BUILD_KEYS[j + 1]), v)
+
+
+static func _lerp(a: PackedFloat64Array, b: PackedFloat64Array, share: float) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	out.resize(a.size())
+	for k in a.size():
+		out[k] = a[k] + (b[k] - a[k]) * share
+	return out
+
+
+## The body in between at these values, made from the key bodies (all twelve must be here). Its polygons and its
+## corners' shares are the key bodies' own (every body has the same); its corners, pivots, heights and head's raise
+## are mixed.
+func _mix(body_type: int, body_build: int, short: bool) -> Body:
+	for sex in SEXES:
+		for build in BUILDS:
+			if not bodies.has(body_id(sex, build)):
+				return null
+	var base: Body = bodies[body_id(SEXES[0], "short" if short else "average")]
+	var b := Body.new()
+	b.id = body_id_at(body_type, body_build, short)
+	b.sex = MIX
+	b.build = b.id.substr(MIX.length() + 1)
+	b.body_type = body_type
+	b.body_build = 50 if short else body_build
+	b.short = short
+	b.points64 = _mix_numbers(func(k: Body) -> PackedFloat64Array: return k.points64, body_type, body_build, short)
+	b.points.resize(b.points64.size() / 3)
+	for k in b.points.size():
+		b.points[k] = Vector3(b.points64[3 * k], b.points64[3 * k + 1], b.points64[3 * k + 2])
+	b.shares = base.shares
+	b.polygons = base.polygons
+	for part in PARTS:
+		var pivot := _mix_numbers(func(k: Body) -> PackedFloat64Array: return k.parts[part]["pivot64"], body_type, body_build, short)
+		b.parts[part] = {"parent": base.parts[part]["parent"], "pivot": Vector3(pivot[0], pivot[1], pivot[2]), "pivot64": pivot}
+	for band in base.heights64.keys():
+		var h := _mix_numbers(func(k: Body) -> PackedFloat64Array: return k.heights64[band], body_type, body_build, short)
+		b.heights[band] = Vector2(h[0], h[1])
+		b.heights64[band] = h
+	b.head_raise = _mix_numbers(func(k: Body) -> PackedFloat64Array: return PackedFloat64Array([k.head_raise]),
+		body_type, body_build, short)[0]
+	return b
 
 
 func head(shape: String) -> Head:
@@ -208,6 +365,9 @@ static func _read_body(data: Dictionary, sex: String, build: String) -> Body:
 	b.sex = sex
 	b.build = build
 	b.id = body_id(sex, build)
+	b.body_type = 50 * maxi(0, SEXES.find(sex))
+	b.short = build == "short"
+	b.body_build = 50 if b.short else 50 * maxi(0, BUILD_KEYS.find(build))
 	b.points = _points(data["vertices"])
 	b.points64 = _points64(data["vertices"])
 	for w in data.get("shares", []):

@@ -239,7 +239,7 @@ static func _fill(image: Image, points: Array, color: Color) -> void:
 ## (an item is changed on its own); on its own, the bar is (no body, head or pose is shown).
 func _show_what_applies() -> void:
 	var alone := show_mode == SHOW_ITEM
-	view.set_bar_used(not alone, BAR_UNUSED)
+	set_bar_used(not alone, BAR_UNUSED)
 	for tool in _tools:
 		tool.disabled = not alone
 	var parts := alone and stage_mode() == ItemStage.Mode.PARTS

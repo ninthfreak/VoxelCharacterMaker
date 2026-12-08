@@ -38,6 +38,10 @@ var painting := false: set = set_painting
 ## What figure is shown: the workspace puts its Body, Head, Pose and Shading menus here. It is always there, in the
 ## same place on every tab (owner); where it is not used (an item shown on its own) it is grayed out, not hidden.
 var figure_bar: HFlowContainer = null
+## The row above it: the body shown, as its two sliders and its switch (Workspace fills it).
+var body_bar: HBoxContainer = null
+## How a control that does not apply now is grayed, with its name.
+const UNUSED := Color(1, 1, 1, 0.45)
 
 var _container: SubViewportContainer = null
 var _viewport: SubViewport = null
@@ -80,6 +84,9 @@ func _init() -> void:
 	how.add_theme_color_override("font_color", Color8(160, 168, 184))
 	_buttons.add_child(how)
 
+	body_bar = HBoxContainer.new()
+	body_bar.add_theme_constant_override("separation", 6)
+	add_child(body_bar)
 	figure_bar = HFlowContainer.new()
 	figure_bar.add_theme_constant_override("h_separation", 14)
 	add_child(figure_bar)
@@ -363,16 +370,24 @@ func add_side_tools(tools: Control) -> void:
 ## Whether the bar's menus are used by what is shown. Where they are not they are grayed out, each saying `why`,
 ## and stay where they are.
 func set_bar_used(used: bool, why: String = "") -> void:
-	for group in figure_bar.get_children():
-		for node in group.get_children():
+	var groups: Array = [body_bar]
+	groups.append_array(figure_bar.get_children())
+	for group in groups:
+		for node in (group as Node).get_children():
 			var button := node as BaseButton
-			if button == null:
-				(node as CanvasItem).modulate = Color.WHITE if used else Color(1, 1, 1, 0.45)     # its name grays with it
+			var slider := node as Slider
+			if button == null and slider == null:
+				(node as CanvasItem).modulate = Color.WHITE if used else UNUSED     # its name grays with it
 				continue
-			if not used and not button.has_meta("own_tip"):
-				button.set_meta("own_tip", button.tooltip_text)
-				button.tooltip_text = why
-			elif used and button.has_meta("own_tip"):
-				button.tooltip_text = String(button.get_meta("own_tip"))
-				button.remove_meta("own_tip")
-			button.disabled = not used
+			var control := node as Control
+			if not used and not control.has_meta("own_tip"):
+				control.set_meta("own_tip", control.tooltip_text)
+				control.tooltip_text = why
+			elif used and control.has_meta("own_tip"):
+				control.tooltip_text = String(control.get_meta("own_tip"))
+				control.remove_meta("own_tip")
+			if button != null:
+				button.disabled = not used
+			else:
+				slider.editable = used
+				slider.modulate = Color.WHITE if used else UNUSED

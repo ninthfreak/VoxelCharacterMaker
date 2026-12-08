@@ -22,7 +22,7 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   character models.
 - **Bodies:** the same conventions (masculine and feminine, three builds each), **plus a "short" body for each**, to
   use for dwarfs; **and a third body type, androgynous** (owner, 2026-12: "for variety reasons"; "it should be a
-  third body type"), with the same four builds. Twelve bodies.
+  third body type"), with the same four builds. Twelve bodies, and any body in between them (below).
 - **Heads and faces:** nearly the same system as sections 4 and 5, not voxelized.
 - **Clothing:** the same system as section 7 (regions with a color role and a bulk, plus special shapes), not
   voxelized.
@@ -54,6 +54,26 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   more masculine in general", `docs/NOTES.md` 4zzza). The short bodies, 36 tall with
   the same head, have the same bands at their own, lower heights, so section 3.3's identical row boundaries hold for
   the voxel bodies and the other low-poly builds, not for the short ones; see `lowpoly/README.md`.
+- **A character's body is two values and a switch** (owner, 2026-12: "Using the current bodies as key points along
+  the spectrum, providing both extremes and a center ... a slider for masculine<->feminine and another slider for
+  thin<->heavy"; "Yes, build the sliders with short as a switch"). **Body type**, 0 to 100: feminine at 0,
+  androgynous at 50, masculine at 100. **Build**, 0 to 100: slim at 0, average at 50, heavy at 100. **Short**, on
+  or off. The twelve bodies are the **key bodies**: the nine where both values are 0, 50 or 100, and the three
+  short ones.
+  - **In between, every number of the body is part-way between its key bodies'**: each corner, each joint's pivot,
+    the head's height. First along body type (at the build's key before and at the one after), then along build:
+    `a + (b - a) * share`, on the numbers of the body files. On a key value the key body is used untouched. The
+    polygons, the regions and the joints' shares are the same on every body, so nothing else is mixed, and
+    clothes, hair and held items are built on an in-between body as on any other (`body.py` `mix`,
+    `LowpolyLibrary.body_at`; the two agree bit for bit).
+  - **A short body has no build**: there is one short body a type, so short is mixed along body type only. The
+    build a character had is kept, and is its build again when short is switched off.
+  - **Nothing past the ends**: no body is more feminine than the feminine, or heavier than the heavy.
+  - **Each slider is one line**, and it turns a corner at its middle: from feminine to androgynous the bust and the
+    hips go; from androgynous to masculine the shoulders come. Broad shoulders with a bust is not on it.
+  - A body's name: a key body keeps its own (`female_slim`, `male_short`); one in between is `mix_<type>_<build>`
+    or `mix_<type>_short` (`mix_25_50`, `mix_75_short`). In words: "masculine heavy"; "feminine to androgynous,
+    slim to average". `docs/NOTES.md` 4zzzb; `lowpoly/renders/bodies_between.png`.
 - **Joints: the body is one skin that bends.** Each corner follows one part, or several in a fixed share (blended
   skinning). Rigid pieces with rounded ends were built and compared, and rejected for the body
   (`lowpoly/renders/joints_rigid_or_bend.png`). **Clothing may need to be different** from the body at the joints;
@@ -356,7 +376,8 @@ rotation; forward/back swing is unaffected.
 
 ### 3.3 The six bodies
 
-*Voxel figures (removed in phase 5); the eight low-poly bodies replace them (section 0).*
+*Voxel figures (removed in phase 5); the twelve low-poly key bodies, and the bodies in between them, replace them
+(section 0).*
 
 All six share **identical row boundaries** (so one region map serves all) and the same head socket. (The low-poly
 short bodies keep the same bands at lower heights: section 0.) Widths (chest / waist / hips) and depths:
@@ -570,14 +591,17 @@ eye set's colored ring is its "iris" role (version 8; before, "pupil"). Facial h
 (version 9); an older file's facial hair items are left out as it is read. Gas mask palettes and painted face mask
 textures are kept by name (version 13; an older file gets the starter ones). Hair is seven values and a tie color of
 a saved character (version 14); an older file's hair items are left out as it is read, and a character that wore one
-has a stock style in its place (Ponytail or Bun if the item had that shape, otherwise Short back and sides).
+has a stock style in its place (Ponytail or Bun if the item had that shape, otherwise Short back and sides). A saved
+character's body is three values (version 15: `body_type`, `body_build`, `body_short`; section 0); an older file
+names one of the twelve bodies (`body_id`), and opens as that body.
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
 it was re-picked as by hand; any other becomes the nearest of the 64 (by distance in OKLab). What it spelled the old
 way ("colourways", "armour", "moustache") is read. Nothing changes on disk until the wardrobe is saved.
 
-A **saved character** (`core/character_def.gd`) is who someone is: body, head, skin, hair color and eye color (each a natural one, or one of the 64),
+A **saved character** (`core/character_def.gd`) is who someone is: body (body type, build and short: file version
+15), head, skin, hair color and eye color (each a natural one, or one of the 64),
 eye set, brows, resting eyelids and mouth, hair (the cut's four lengths, a front, a back, something on top and a tie
 color: file version 14), a face accessory (with its palette, if it has more than one), facial hair (a length for each
 of four areas of the face: file version 9), the clothes worn, and what it holds in each hand.
@@ -748,7 +772,7 @@ figure) must exist **exactly once**; the editor and the game both call it. This 
 reason for building the editor in-engine: two implementations of bulk generation would drift.
 
 Features (roughly in priority order):
-- **Preview:** any of 6 bodies × 5 heads × lid states; orbit/pan/zoom; front/back/side buttons; solo an item.
+- **Preview:** any body (section 0) × 5 heads × lid states; orbit/pan/zoom; front/back/side buttons; solo an item.
 - **How the tabs are laid out** (owner's usability check, 2026-12; `docs/NOTES.md` 4zq, 4zr). The rules, so that
   what is added later keeps to them:
   - **One bar above the view for the figure shown: Body, Head, Pose, Shading.** The same four on every tab, and what
@@ -756,6 +780,16 @@ Features (roughly in priority order):
     character"; Character: an animation). **The bar is on every tab and is never
     hidden**: where it is not used (the Items tab, with the item shown on its own) it is grayed out and says why.
     These are not repeated at the top of pages.
+  - **Body is a row of its own, above the rest of the bar: two sliders and a switch** (owner, 2026-12; it was a
+    menu of the twelve bodies). `Body  Feminine [slider] Masculine  Slim [slider] Heavy  [ ] Short`. A slider goes
+    in steps of 5, with a mark at each end and at the middle (the key bodies). It is worked with the mouse only:
+    the wheel and the arrow keys do nothing to it (the wheel belongs to the page under the pointer, the arrows
+    to the chosen part on the Items tab).
+    - **On the Character tab the row is the character's own body.** The figure follows a slider as it is
+      dragged, and the drag is one undo step when it is let go. A press on the track, or on Short, is one step.
+    - **On the other tabs the same row is the try-on** (below): no undo step, and the character keeps its own.
+    - **Under Short the Slim to Heavy slider is grayed out where it stands, and says why** (a short body has one
+      build). It keeps its place, and the build it shows is the body's again when Short is switched off.
   - **Each tab's column is pages (sub-tabs), and a page starts with its job.** A list of things to choose from
     stays in sight above the part of the page that scrolls. A list inside the scrolling part shows all its rows
     and has no scroll bar of its own: a list that scrolls inside a page that scrolls holds the mouse wheel.
@@ -799,7 +833,7 @@ Features (roughly in priority order):
     does not apply is grayed out where it stands and says why (Sides and Back under hair that hangs, where they show
     what is built: long; Front with no hair standing on top; Tie color without a ponytail), and so is an entry of a
     menu (Spikes with no hair standing on top). What was chosen is kept, and comes back when it applies again.
-  - **Clothes and Items make parts and change nothing of a character.** A body or a head chosen in the bar
+  - **Clothes, Items and Misc make parts and change nothing of a character.** A body or a head chosen in the bar
     there is a try-on: the part is seen on another body, the character keeps its own, and there is nothing to undo
     or save. **The body being tried on is remembered from tab to tab**, a visit to the Character tab included (it
     used to be lost there: "it doesn't always maintain context of which body is selected"); the status line says

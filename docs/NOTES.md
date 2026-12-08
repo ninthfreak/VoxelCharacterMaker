@@ -3549,13 +3549,13 @@ are 1.24 (the others' 1.25 and 1.3): at 1.27 its knee came 2.77 through a toga's
   clothes, hair, faces and held items are built from whichever body a figure has.
 - `sheets.py`: the two body sheets show the third type (`renders/bodies_builds.png`, `bodies_builds_clay.png`).
 
-**Asked next, not decided:** two sliders in place of the body picker, feminine to masculine with the androgynous
-body at the center, and thin to heavy with the average at the center. Possible because every body has the same
-corners and polygons, and clothes are built from the body each time: an in-between body is each corner part-way
-between its key bodies. Nine key bodies (three types by slim, average, heavy), all of which now exist. Open
-points given to the owner: a slider cannot go past its end bodies; one slider is one line (broad shoulders with
-a bust is not on it); the short bodies are not on the thin-to-heavy line (one short body a type); the checks would
-have to sample in-between bodies (about three times as long).
+**Asked next, and then built (4zzzb):** two sliders in place of the body picker, feminine to masculine with the
+androgynous body at the center, and thin to heavy with the average at the center. Possible because every body has
+the same corners and polygons, and clothes are built from the body each time: an in-between body is each corner
+part-way between its key bodies. Nine key bodies (three types by slim, average, heavy), all of which now exist.
+Open points given to the owner at the time: a slider cannot go past its end bodies; one slider is one line (broad
+shoulders with a bust is not on it); the short bodies are not on the thin-to-heavy line (one short body a type);
+the checks would have to sample in-between bodies (about three times as long).
 
 ## 4zzza. The masculine slim: a man's shoulders (owner, 2026-12, seeing it beside the androgynous body: "it looks like masculine slim could stand to have broader shoulders and read more masculine in general")
 
@@ -3584,6 +3584,101 @@ body file changed, the slim's in shape and the others' in that one cut a side.
 
 **Checked**: `check.py` on all twelve bodies (the slim in a toga, sitting: 2.57 through, was 2.59; in the traveling
 clothes, standing and walking: 0.09 of the 0.15 allowed), the Godot suite (1157 passed).
+
+## 4zzzb. The body is two sliders and a switch (owner, 2026-12: "Using the current bodies as key points along the spectrum, providing both extremes and a center, what would it take to have a slider for masculine<->feminine and another slider for thin<->heavy?"; then "Yes, build the sliders with short as a switch")
+
+**What a body is now.** Two values and a switch: body type (feminine 0, androgynous 50, masculine 100), build
+(slim 0, average 50, heavy 100), short or not. The twelve bodies are key bodies: nine where both values are 0, 50
+or 100, and three short ones.
+
+**The rule** (`body.py` `mix`; `LowpolyLibrary._mix`). Every number of the body files is part-way between its key
+bodies': corners, pivots, band heights, the head's raise. Along body type first, at the build's key before and at
+the one after; then along build. `a + (b - a) * share`, with `share` a count of fiftieths. On a key value the key
+body's numbers are taken untouched, so the twelve are exactly their files and nothing that was checked on them
+changed. Polygons, regions and joint shares are every body's own already (4zzz), so they are not mixed.
+- **The files are mixed, not the clays.** A clay mixed and then cut would be a little truer to the forms (a dome's
+  rings would sit round the mixed dome's own tip), and would need the cutter in the game, or files for every body
+  the sliders reach. The files give the game the same body from the same twelve files, and Python and Godot agree
+  to the last bit, since both start from the same four-decimal numbers and do the same sums in the same order.
+- **A short body has no build.** One short body a type, so short is mixed along body type only. A fourth build
+  line (short slim, short heavy) would need six more clays; not asked for.
+- **The line turns a corner at a key body.** From 0 to 50 a slider goes one way and from 50 to 100 another, which
+  is what "key points along the spectrum" gives. A curve through the three would round the corner off but would
+  pass beyond the key bodies' own shapes between them; not done.
+- **The torso's rings sit at slightly different heights by type** inside the same bands (22.6, 22.65, 22.75 at
+  one ring), so the seam check on a mixed body mixes the ring heights too.
+
+**Names.** A key body keeps its own (`male_heavy`). In between: `mix_<type>_<build>`, `mix_<type>_short`. One
+body has one name: `body_id_at(50, 50)` is `androgynous_average`, and `mix_50_50` asked for by name gives that
+body. In words, for the status line and the Who page: "masculine heavy"; "feminine to androgynous, slim to
+average"; "androgynous to masculine, short".
+
+**The character** (`CharacterDef`): `body_type`, `body_build`, `body_short`, in the wardrobe file at version 15.
+`body_id` is worked out from them and can still be set by name, so the starter characters and an older file's
+`body_id` give the body they always did. The build is kept under short, and `resolved()` reads it as 50 there.
+
+**The editor.** The Body menu is gone. In its place, a row of its own above the rest of the bar, on every tab:
+`Body  Feminine [slider] Masculine  Slim [slider] Heavy  [ ] Short`.
+- Steps of 5, a mark at each end and at the middle. The theme's slider was dark on dark and filled up to its
+  handle as a volume control does; this one is a plain gray line with light marks, since neither end is "more".
+- **Character tab:** the row is the character's body. The figure follows a held drag; letting go is one undo
+  step ("Set body of ..."). A press on the track or on Short is one step.
+- **Clothes, Items, Misc:** the same row is the try-on that the menu was: no undo step, the character keeps its
+  own, the status line says "tried on", and it is carried from tab to tab.
+- **Under Short** the Slim to Heavy slider and its two words are grayed out where they stand; its tooltip says
+  why. Its handle stays where it was, and that build is the body's again when Short goes off.
+- **The wheel and the arrow keys do nothing to a slider.** The wheel over the bar would have changed the body
+  by accident; the arrows move a part on the Items tab.
+- The label says **Slim**, the build's name everywhere else in the project; the owner wrote "thin".
+- **The square check boxes got a clear outline, everywhere in the editor.** The theme's empty box was dark on
+  dark; Short would have been the hardest control on the row to see (`EditorPanel.clear_box`).
+- Nothing reads the body out in words beside the sliders: the status line under the view does, and the Who page.
+- A file may hold any whole value from 0 to 100 (the game can ask for `mix_33_47`). The sliders show such a body at
+  the nearest step of 5 and leave it as it is until the row is touched.
+
+**How fast it follows.** A step of a slider rebuilds the dressed figure: 135 to 390 ms a step here, in a container
+with no graphics card (most of it the dressing). A drag moves in visible steps, not smoothly. Building the
+bare body alone while a slider is held, and dressing it on release, would be the way to make it smooth; not done.
+
+**Checking it as a person meets it.** The row was worked with real mouse events at the app's own window size
+(pictures in `build/`), and the same events are in the Godot suite (`test_editor.gd` `_body_row`): a drag is one
+undo step, a press on the track is one, Short grays the build and gives it back, a grayed slider takes no press,
+the wheel does nothing, a try-on changes nothing of the character and survives a visit to another tab. Two things
+this needed, for whoever tests a control by mouse next: run headless, the root window is 64 by 64 with the content
+scaled to 1600 by 900, so events go in with `push_input(event, true)` (local coordinates); and a tab that has never
+been shown has not been laid out, so `run_tests.gd` shows each for a frame first.
+
+**Checked in Python** (`check.py`, "bodies in between").
+- Names and values go there and back; a halfway body is the mean of its two key bodies, the middle of four their
+  mean; band heights and the head's raise as the key bodies'.
+- **All 462 bodies the sliders reach** (21 by 21, and 21 short): no twisted polygon; shortest edge 0.24 (the key
+  bodies' 0.24); most bent polygon 1.33 (theirs 1.34).
+- For a sample, everything a key body is held to but its clay: six every run (the quarter points on both lines
+  at once, and two short), twelve more with `--wide` (a quarter point on one line, a key value on the other). Side
+  seams 0.14 to 0.42 of the 0.5 allowed.
+- **Dressed in every outfit and pose**, those 18 with the twelve key bodies: all pass, no key body changed. The
+  closest calls, in between against key:
+
+  | measure | allowed | key bodies | in between |
+  |---|---|---|---|
+  | through hanging cloth, standing poses, walk, idle, fall | 0.15 | 0.12 (androgynous slim, traveling) | 0.10 (`mix_25_0`, traveling) |
+  | sitting | 2.75 | 2.69 (androgynous heavy, toga) | 2.70 (`mix_100_75`, toga) |
+  | run, jump, land | 1.25 | 0.65 (feminine short, toga) | 0.52 (`mix_25_short`, dress) |
+
+- **Sitting does not go straight from one key body to the next**: masculine average 2.65, masculine heavy 2.57, and
+  2.70 between them. So a sample does not bound it, and it is the measure nearest its limit. `--wide` therefore sits
+  **every** body the sliders reach down in every outfit: the most is 2.70 (`mix_95_75` and `mix_50_95`, toga), under
+  the 2.75. The other two measures are sampled only (18 bodies of 462); their closest calls in between are below
+  the key bodies' own.
+- The limits are tripwires set a little above what the key bodies do, not the point where something starts to
+  show: a body at 2.76 would look as one at 2.69 does.
+
+**Checked in Godot**: held to the Python corner for corner on five in-between bodies posed, three dressed with
+their hanging cloth, one holding an item, two carrying, two fists (`expected.py`); the mirror halves; a character
+going to a file and back; an old file's `body_id`. The suite: 1219 passed (it was 1157).
+
+**What it cannot do**, said to the owner before it was built: go past an end body; make broad shoulders with a
+bust; make a short body slim or heavy.
 
 ## 5. Still open, for the owner
 

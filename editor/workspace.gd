@@ -11,8 +11,9 @@ extends HSplitContainer
 ##
 ## Laid out so that each page starts with its job (owner's usability check, docs/NOTES.md 4zq):
 ##
-##   the view            its buttons, then ONE bar for what figure is shown: Body, Head, Pose, Shading, and what a
-##                       tab adds (Show, Animation). These were at the top of every page of every tab.
+##   the view            its buttons, then ONE bar for what figure is shown: Body (a row of its own: two sliders
+##                       and a switch), then Head, Pose, Shading, and what a tab adds (Show, Animation). These were
+##                       at the top of every page of every tab.
 ##   the column          `top`: what stays in sight on every page (the Clothes tab's list of items); then the
 ##                       pages (sub-tabs), each a part that stays put (page_head) over a part that scrolls (page).
 ##
@@ -62,7 +63,15 @@ var top: VBoxContainer = null
 var _stale := true
 var _panels_stale := false          ## the wardrobe was edited in another tab: the panels refresh when shown
 var _tabs: TabContainer = null      ## the pages
-var _body_pick: OptionButton = null
+## The body shown, as the two values and the switch a body is chosen by (LowpolyLibrary): feminine to masculine, slim
+## to heavy, short.
+var _type_slide: HSlider = null
+var _build_slide: HSlider = null
+var _short_box: CheckBox = null
+var _build_names: Array[Label] = []  ## "Slim" and "Heavy": grayed with their slider under a short body
+var _bar_used := true               ## false where the bar is not used at all (the Items tab's item on its own)
+var _bar_guard := 0                 ## the sliders are being set to what is shown: nothing was chosen
+var _body_dragging := false         ## a slider is held: the figure follows it, and the choice is made when it is let go
 var _head_pick: OptionButton = null
 var _pose_pick: OptionButton = null
 var _shading_pick: OptionButton = null
@@ -205,10 +214,7 @@ func scroller() -> ScrollContainer:
 
 ## What figure is shown, above the view: the same four on every tab.
 func _build_bar() -> void:
-	_body_pick = bar_cycler("Body", editor.library.body_ids(), body_labels(), "body",
-		func(value: String) -> void:
-			body_id = value
-			body_chosen())
+	_build_body_row()
 	_head_pick = bar_cycler("Head", editor.library.head_shapes(), [], "head",
 		func(value: String) -> void:
 			head_shape = value
@@ -222,6 +228,146 @@ func _build_bar() -> void:
 			shading = value
 			view.set_flat_shading(value == "flat"))
 	_shading_pick.tooltip_text = "Flat: every polygon one shade. Smooth: shade blended across polygons."
+
+
+const STEP := 5                      ## a slider's step: twenty to a slider, ten from one key body to the next
+const TYPE_TIP := "Body type. Left end: feminine. Middle mark: androgynous. Right end: masculine."
+const BUILD_TIP := "Build. Left end: slim. Middle mark: average. Right end: heavy."
+const SHORT_TIP := "A short body. It has no build, so the slim to heavy slider is not used while this is on."
+const BUILD_UNUSED := "Not used for a short body: it has no build. Switch Short off to use this."
+
+
+## The body's row: Feminine [slider] Masculine, Slim [slider] Heavy, Short. A mark in the middle of each slider is
+## its middle key body (androgynous; average).
+func _build_body_row() -> void:
+	var bar := view.body_bar
+	bar.add_child(_bar_word("Body"))
+	bar.add_child(_bar_gap())
+	bar.add_child(_bar_word("Feminine"))
+	_type_slide = _body_slider(TYPE_TIP)
+	bar.add_child(_type_slide)
+	bar.add_child(_bar_word("Masculine"))
+	bar.add_child(_bar_gap())
+	_build_names = [_bar_word("Slim"), _bar_word("Heavy")]
+	bar.add_child(_build_names[0])
+	_build_slide = _body_slider(BUILD_TIP)
+	bar.add_child(_build_slide)
+	bar.add_child(_build_names[1])
+	bar.add_child(_bar_gap())
+	_short_box = EditorPanel.clear_box(CheckBox.new())
+	_short_box.text = "Short"
+	_short_box.tooltip_text = SHORT_TIP
+	_short_box.toggled.connect(func(_on: bool) -> void: _on_body_set())
+	bar.add_child(_short_box)
+
+
+func _bar_word(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	return label
+
+
+func _bar_gap() -> Control:
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(10, 0)
+	return gap
+
+
+func _body_slider(tip: String) -> HSlider:
+	var slider := HSlider.new()
+	slider.min_value = 0
+	slider.max_value = 100
+	slider.step = STEP
+	slider.tick_count = 3                                # the key bodies: either end, and the middle
+	slider.ticks_on_borders = true
+	slider.scrollable = false                            # the wheel over the bar must not change the body
+	slider.focus_mode = Control.FOCUS_NONE               # nor the arrow keys, which move a part on the Items tab
+	slider.custom_minimum_size = Vector2(150, 0)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.tooltip_text = tip
+	# The theme's track is dark on dark and fills up to the handle. Here it is a plain gray line with no fill
+	# (neither end is "more"), and the marks are tall and light, through the line.
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color8(112, 120, 138)
+	track.set_corner_radius_all(2)
+	track.content_margin_top = 2
+	track.content_margin_bottom = 2
+	for part in ["slider", "grabber_area", "grabber_area_highlight"]:
+		slider.add_theme_stylebox_override(part, track)
+	slider.add_theme_icon_override("tick", _slider_mark())
+	slider.ticks_position = Slider.TICK_POSITION_CENTER
+	slider.value_changed.connect(func(_value: float) -> void: _on_body_set())
+	slider.drag_started.connect(func() -> void:
+		_body_dragging = true
+		body_drag_started())
+	slider.drag_ended.connect(func(_changed: bool) -> void:
+		_body_dragging = false
+		body_drag_ended())
+	return slider
+
+
+static var _mark: Texture2D = null
+
+
+## The mark of a key body on a slider: an upright line, taller than the track.
+static func _slider_mark() -> Texture2D:
+	if _mark == null:
+		var image := Image.create(2, 16, false, Image.FORMAT_RGBA8)
+		image.fill(Color8(206, 212, 226))
+		_mark = ImageTexture.create_from_image(image)
+	return _mark
+
+
+## A slider was moved or Short switched, by hand.
+func _on_body_set() -> void:
+	if _bar_guard > 0:
+		return
+	body_values_chosen(int(_type_slide.value), int(_build_slide.value), _short_box.button_pressed)
+
+
+## Override: a body was chosen with the sliders and the switch. Here it goes on the stand (a try-on on the tabs that
+## make parts); the figure follows a slider while it is held.
+func body_values_chosen(body_type: int, body_build: int, short: bool) -> void:
+	editor.kept_build = body_build
+	body_id = LowpolyLibrary.body_id_at(body_type, body_build, short)
+	_gray_build()
+	body_chosen()
+
+
+## Override: a slider was taken hold of, or let go.
+func body_drag_started() -> void:
+	pass
+
+
+func body_drag_ended() -> void:
+	pass
+
+
+## Override: the build the slim to heavy slider stands at under a short body (which has none): the one that comes
+## back when Short is switched off.
+func shown_build_kept() -> int:
+	return editor.kept_build
+
+
+## The slim to heavy slider is grayed out where it stands under a short body, and says why.
+func _gray_build() -> void:
+	if not _bar_used or _build_slide == null:
+		return
+	var short := _short_box.button_pressed
+	_build_slide.editable = not short
+	_build_slide.tooltip_text = BUILD_UNUSED if short else BUILD_TIP
+	_build_slide.modulate = PreviewView.UNUSED if short else Color.WHITE
+	for label in _build_names:
+		label.modulate = PreviewView.UNUSED if short else Color.WHITE
+
+
+## Whether the bar is used by what is shown (PreviewView.set_bar_used): where it is not, all of it is grayed out and
+## says `why`; where it is, the slim to heavy slider is still grayed under a short body.
+func set_bar_used(used: bool, why: String = "") -> void:
+	_bar_used = used
+	view.set_bar_used(used, why)
+	_gray_build()
 
 
 ## Override: the body and head this tab shows, and its bar says. The stand's, on the tabs that make parts.
@@ -248,11 +394,16 @@ func pose_chosen() -> void:
 
 ## The bar's menus say what is shown, and the view shows it in the pose and shading chosen (on any tab).
 func refresh_bar() -> void:
-	if editor == null or editor.library == null or _body_pick == null:
+	if editor == null or editor.library == null or _type_slide == null:
 		return
-	var shown := refill_bodies(_body_pick, shown_body())
-	if shown != shown_body() and shown_body() == body_id:
-		body_id = shown                                  # a body the library has not got: the same type's average
+	var v := LowpolyLibrary.body_values(shown_body())
+	if not v.is_empty() and not _body_dragging:          # (a slider that is held is where the hand has it)
+		_bar_guard += 1
+		_type_slide.value = int(v["type"])
+		_short_box.button_pressed = bool(v["short"])
+		_build_slide.value = shown_build_kept() if bool(v["short"]) else int(v["build"])
+		_bar_guard -= 1
+	_gray_build()
 	select_value(_head_pick, shown_head())
 	select_value(_pose_pick, pose)
 	select_value(_shading_pick, shading)
@@ -380,18 +531,6 @@ func status_extra() -> String:
 	return ""
 
 
-## Fill a body picker with the bodies. Returns the body id to show: `current`, or the same body type's average
-## if there is no such body.
-func refill_bodies(option: OptionButton, current: String) -> String:
-	var ids: Array = []
-	for id in editor.library.body_ids():
-		ids.append(id)
-	if not ids.has(current):
-		current = current.split("_")[0] + "_average"
-	refill(option, ids, body_labels(), current)
-	return current
-
-
 func mark_stale() -> void:
 	_stale = true
 	_panels_stale = true
@@ -481,13 +620,6 @@ static func option_value(option: OptionButton) -> String:
 	if option.selected < 0:
 		return ""
 	return String(option.get_item_metadata(option.selected))
-
-
-func body_labels() -> Array:
-	var out: Array = []
-	for id in editor.library.body_ids():
-		out.append(editor.library.body(id).display_name())
-	return out
 
 
 static func pose_labels() -> Array:

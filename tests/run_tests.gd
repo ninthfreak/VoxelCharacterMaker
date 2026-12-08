@@ -18,7 +18,8 @@ extends SceneTree
 ## Exit status is 0 when everything passed, 1 otherwise, so CI can use it.
 ##
 ## The core suites run straight away. The editor suite needs the scene tree running -- a node added during
-## _initialize does not get its _ready until the tree starts -- so it runs over the first few frames.
+## _initialize does not get its _ready until the tree starts -- so it runs after the first few frames: the editor is
+## made, each of its tabs is shown for a frame (so that every one is laid out), and then the checks run.
 
 var _report := TestReport.new()
 var _library := LowpolyLibrary.new()
@@ -56,7 +57,17 @@ func _process(_delta: float) -> bool:
 		_editor = TestEditor.make()
 		root.add_child(_editor)
 		return false
-	if _frame == 2:
+	# Every tab is brought forward for a frame first, so that each has been laid out as the window lays it out. A tab
+	# never shown has every control at its smallest, stacked in a corner, and a check that works a control with the
+	# mouse (the body's sliders) would press on whatever is stacked there.
+	var tabs: Array = (_editor as CharacterEditor).workspaces
+	if _frame - 2 < tabs.size():
+		(_editor as CharacterEditor).show_tab((tabs[_frame - 2] as Workspace).title())
+		return false
+	if _frame - 2 == tabs.size():
+		(_editor as CharacterEditor).show_tab((tabs[0] as Workspace).title())
+		return false
+	if _frame - 3 == tabs.size():
 		TestEditor.run(_report, _editor as CharacterEditor)
 		root.remove_child(_editor)
 		_editor.free()

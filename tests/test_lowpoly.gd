@@ -22,6 +22,7 @@ static func run(t: TestReport) -> void:
 		return
 	_layout(t, library)
 	_heads_on_necks(t, library)
+	_in_between(t, library)
 
 	t.group("low-poly: the figure bends as lowpoly/ bends it")
 	_rig(t, library)
@@ -68,6 +69,105 @@ static func _layout(t: TestReport, library: LowpolyLibrary) -> void:
 	for p in first.polygons:
 		visible += 0 if bool(p["hidden"]) else 1
 	t.check_equal(visible, 464, "a body draws 464 polygons (144 of them in the dome patches); the rest are ends hidden inside a neighboring piece")
+
+
+## A body is chosen by two values and a switch (LowpolyLibrary: body type, build, short); anywhere but on a key body
+## it is a mix of the key bodies round it. (That the mix is lowpoly/'s, corner for corner: _against_python.)
+static func _in_between(t: TestReport, library: LowpolyLibrary) -> void:
+	var names := true
+	var keys := 0
+	for sex in LowpolyLibrary.SEXES:
+		for build in LowpolyLibrary.BUILDS:
+			var id := LowpolyLibrary.body_id(sex, build)
+			var v := LowpolyLibrary.body_values(id)
+			names = names and not v.is_empty() and LowpolyLibrary.body_id_at(int(v["type"]), int(v["build"]), bool(v["short"])) == id \
+				and library.body_at(int(v["type"]), int(v["build"]), bool(v["short"])) == library.body(id) \
+				and library.body(id).body_type == int(v["type"]) and library.body(id).short == bool(v["short"])
+			keys += 1
+	t.check(names and LowpolyLibrary.body_values("female_slim") == {"type": 0, "build": 0, "short": false}
+		and LowpolyLibrary.body_values("androgynous_average") == {"type": 50, "build": 50, "short": false}
+		and LowpolyLibrary.body_values("male_heavy") == {"type": 100, "build": 100, "short": false}
+		and LowpolyLibrary.body_values("male_short") == {"type": 100, "build": 50, "short": true},
+		"each of the %d key bodies is a pair of values (body type and build: 0, 50 or 100) or a body type and short, and those values name it" % keys)
+	var round_trip := true
+	for t_ in range(0, 101, 5):
+		for b_ in range(0, 101, 5):
+			for short in [false, true]:
+				var id := LowpolyLibrary.body_id_at(t_, b_, short)
+				var v := LowpolyLibrary.body_values(id)
+				round_trip = round_trip and int(v["type"]) == t_ and bool(v["short"]) == short and int(v["build"]) == (50 if short else b_)
+	t.check(round_trip and LowpolyLibrary.body_id_at(25, 50) == "mix_25_50" and LowpolyLibrary.body_id_at(25, 80, true) == "mix_25_short"
+		and LowpolyLibrary.body_id_at(140, -3) == "male_slim",
+		"a body in between has a name made of its values (mix_25_50; mix_25_short: a short body has no build), and the name gives the values back; values past the ends are the ends")
+	t.check(LowpolyLibrary.body_values("male_giant").is_empty() and LowpolyLibrary.body_values("mix_101_50").is_empty()
+		and LowpolyLibrary.body_values("mix_-5_50").is_empty() and LowpolyLibrary.body_values("mix_a_b").is_empty()
+		and library.body("male_giant") == null and library.body("mix_101_50") == null,
+		"a name that names no body is no body")
+	t.check(library.body("mix_50_50") == library.body("androgynous_average") and library.body("mix_100_short") == library.body("male_short")
+		and library.body("mix_25_50") == library.body("mix_25_50") and library.body_ids().size() == 12,
+		"values that are a key body's give the key body itself; a body in between is made once and kept; the bodies listed are the twelve key bodies")
+	# straight lines between key bodies: halfway between two of them, every corner is halfway
+	var fem := library.body("female_average")
+	var andro := library.body("androgynous_average")
+	var heavy := library.body("androgynous_heavy")
+	var half := library.body("mix_25_50")
+	var quarter := library.body("mix_50_75")
+	var worst := 0.0
+	for k in fem.points64.size():
+		worst = maxf(worst, absf(half.points64[k] - 0.5 * (fem.points64[k] + andro.points64[k])))
+		worst = maxf(worst, absf(quarter.points64[k] - 0.5 * (andro.points64[k] + heavy.points64[k])))
+	var four := library.body("mix_75_25")                     # between four key bodies: the mean of the four, at their middle
+	var corner := 0.0
+	var round_it: Array = [library.body("androgynous_slim"), library.body("male_slim"), andro, library.body("male_average")]
+	for k in fem.points64.size():
+		var mean := 0.0
+		for b in round_it:
+			mean += 0.25 * (b as LowpolyLibrary.Body).points64[k]
+		corner = maxf(corner, absf(four.points64[k] - mean))
+	t.check(worst < 1e-9 and corner < 1e-9 and half.points.size() == fem.points.size() and half.polygons == fem.polygons and half.shares == fem.shares,
+		"halfway between two key bodies every corner is halfway between theirs, and in the middle of four it is their mean (straight lines between key bodies); the polygons and the corners' shares are every body's own",
+		"off by %s and %s" % [worst, corner])
+	var near := library.body("mix_49_50")                     # no jump on the way to a key body
+	var step := 0.0
+	var whole := 0.0
+	for k in fem.points64.size():
+		step = maxf(step, absf(near.points64[k] - andro.points64[k]))
+		whole = maxf(whole, absf(fem.points64[k] - andro.points64[k]))
+	t.check(step > 0.0 and step <= whole / 50.0 + 1e-9, "one step from a key body is one step's worth away from it: nothing jumps as a value passes a key body (%.3f of %.3f units)" % [step, whole])
+	var pivots := true
+	var heights := true
+	for part in LowpolyLibrary.PARTS:
+		var a: PackedFloat64Array = fem.parts[part]["pivot64"]
+		var b: PackedFloat64Array = andro.parts[part]["pivot64"]
+		var m: PackedFloat64Array = half.parts[part]["pivot64"]
+		for c in 3:
+			pivots = pivots and absf(m[c] - 0.5 * (a[c] + b[c])) < 1e-9 and absf((half.parts[part]["pivot"] as Vector3)[c] - m[c]) < 1e-5
+		pivots = pivots and half.parts[part]["parent"] == fem.parts[part]["parent"]
+	for band in fem.heights64.keys():
+		heights = heights and half.heights64[band] == fem.heights64[band] and four.heights[band] == fem.heights[band]
+	var low := library.body("mix_75_short")
+	var short_one := library.body("male_short")
+	for band in short_one.heights64.keys():
+		heights = heights and low.heights64[band] == short_one.heights64[band]
+	t.check(pivots and heights and half.head_raise == 0.0 and low.head_raise == short_one.head_raise and low.short and not half.short,
+		"its joints turn about pivots mixed the same way; its bands are at the key bodies' heights, a short one's at the short bodies', with the head set as low")
+	var unpaired := 0                                         # a mix of bodies that are the same on both sides is too
+	for k in four.points.size():
+		var found := false
+		for m in four.points.size():
+			if absf(24.0 - four.points64[3 * k] - four.points64[3 * m]) < 1e-9 and absf(four.points64[3 * k + 1] - four.points64[3 * m + 1]) < 1e-9 \
+					and absf(four.points64[3 * k + 2] - four.points64[3 * m + 2]) < 1e-9:
+				found = true
+				break
+		unpaired += 0 if found else 1
+	t.check(unpaired == 0, "a body in between is the same on both sides, as the key bodies are", "%d corners with no twin" % unpaired)
+	t.check(half.display_name() == "feminine to androgynous, average" and four.display_name() == "androgynous to masculine, slim to average"
+		and low.display_name() == "androgynous to masculine, short" and andro.display_name() == "androgynous average"
+		and short_one.display_name() == "masculine short",
+		"a body says what it is in words: a key body by its name, one in between by the key bodies it is between")
+	var f := LowpolyFigure.make(library, "mix_30_85", "round", GameColors.SKIN_MID)
+	t.check(f != null and f.body_id == "mix_30_85" and f.polygons.size() == LowpolyFigure.make(library, "female_heavy", "round", GameColors.SKIN_MID).polygons.size(),
+		"and makes a figure as any body does")
 
 
 static func _heads_on_necks(t: TestReport, library: LowpolyLibrary) -> void:
@@ -174,7 +274,7 @@ static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
 				where = "%s %s, corner %d" % [case_["body"], case_["pose"], k]
 		cases += 1
 	rig.free()
-	t.check(worst <= tolerance, "in all %d cases (every body standing; every test pose on the feminine average and the masculine short) every corner is where lowpoly/ puts it, within %s units"
+	t.check(worst <= tolerance, "in all %d cases (every key body and five in between standing; every test pose on the feminine average, the masculine short and one in between) every corner is where lowpoly/ puts it, within %s units"
 		% [cases, tolerance], "off by %f at %s" % [worst, where])
 
 

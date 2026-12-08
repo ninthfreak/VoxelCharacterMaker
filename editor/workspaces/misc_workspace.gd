@@ -285,7 +285,7 @@ func _build_textures() -> void:
 		["Remove color", _remove_brush, "Take the brush's color out of the texture: its squares are bare."]])
 	for k in tools.get_child_count():
 		_brush_tools[["add", "change", "remove"][k]] = tools.get_child(k)
-	_mirror = CheckBox.new()
+	_mirror = EditorPanel.clear_box(CheckBox.new())
 	_mirror.text = "Mirror: paint both sides together"
 	_mirror.button_pressed = true
 	_mirror.toggled.connect(func(on: bool) -> void:

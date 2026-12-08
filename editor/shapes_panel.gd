@@ -114,7 +114,7 @@ func _refresh_special_detail() -> void:
 		var made: Control = null
 		match String(spec["type"]):
 			"bool":
-				var check := CheckBox.new()
+				var check := EditorPanel.clear_box(CheckBox.new())
 				check.text = label
 				check.button_pressed = bool(params.get(key, spec["default"]))
 				check.toggled.connect(func(on: bool) -> void:

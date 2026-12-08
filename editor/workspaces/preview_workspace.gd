@@ -153,6 +153,7 @@ var _outfits: OutfitPanel = null
 var _clothes_rows: VBoxContainer = null
 var _summary: Label = null
 var _guard := 0
+var _body_before: Array = []        ## the character's body when a body slider was taken hold of (_body_of)
 
 ## What a choice is called in the Edit menu ("Set hair of Farmer").
 const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone", "hair_color": "hair color",
@@ -351,12 +352,52 @@ func shown_head() -> String:
 	return c.head_shape if c != null else head_shape
 
 
-## A body or a head chosen in the bar here is the character's own (on the other tabs it is only tried on).
+## The build kept under a short body: the character's own.
+func shown_build_kept() -> int:
+	var c := who()
+	return c.body_build if c != null else editor.kept_build
+
+
+## A body chosen with the sliders here is the character's own (on the other tabs it is only tried on): its two values
+## and its switch. One undo step; a slider held and moved is one step too, made when it is let go, and the figure
+## follows it on the way.
+func body_values_chosen(body_type: int, body_build: int, short: bool) -> void:
+	var c := who()
+	if c == null:
+		super(body_type, body_build, short)              # no character: the plain figure, on the body chosen
+		return
+	if _guard > 0:
+		return
+	var was := _body_of(c)
+	c.body_type = body_type
+	c.body_build = body_build
+	c.body_short = short
+	editor.body_id = c.body_id                           # its own now: nothing else is being tried on in its place
+	_gray_build()
+	if not _body_dragging and _body_of(c) != was:
+		editor.commit("Set body of %s" % c.name, self)
+	_refresh_summary()
+	rebuild()
+
+
+func body_drag_started() -> void:
+	var c := who()
+	_body_before = _body_of(c) if c != null else []
+
+
+func body_drag_ended() -> void:
+	var c := who()
+	if c != null and not _body_before.is_empty() and _body_of(c) != _body_before:
+		editor.commit("Set body of %s" % c.name, self)
+	_body_before = []
+
+
+static func _body_of(c: CharacterDef) -> Array:
+	return [c.body_type, c.body_build, c.body_short]
+
+
 func body_chosen() -> void:
-	if who() == null:
-		rebuild()                                        # no character: the plain figure, on the body chosen
-	else:
-		_choose("body_id", option_value(_body_pick))
+	rebuild()
 
 
 func head_chosen() -> void:
@@ -789,7 +830,7 @@ func _rebuild_clothes_rows() -> void:
 			title.add_theme_color_override("font_color", GRAY)
 			_clothes_rows.add_child(title)
 		var line := HBoxContainer.new()
-		var check := CheckBox.new()
+		var check := EditorPanel.clear_box(CheckBox.new())
 		check.text = "%s   (%s)" % [it.name, it.category]
 		check.button_pressed = _worn_index(id) >= 0
 		check.disabled = c == null

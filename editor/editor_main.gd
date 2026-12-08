@@ -71,6 +71,18 @@ var body_id: String:
 		if who == null:
 			_plain_body = value
 		_try_body = "" if who == null or value == who.body_id else value
+		var v := LowpolyLibrary.body_values(value)
+		if not v.is_empty() and not bool(v["short"]):
+			_kept_build = int(v["build"])
+## The build that comes back when a short body on the stand is no longer short (a short body has no build, and the
+## slim to heavy slider keeps its place under it): the current character's own while the stand shows its body,
+## otherwise the one last chosen on the stand.
+var kept_build: int:
+	get:
+		var who := current_character()
+		return who.body_build if who != null and _try_body.is_empty() else _kept_build
+	set(value):
+		_kept_build = value
 var head_shape: String:
 	get:
 		if not _try_head.is_empty():
@@ -85,6 +97,7 @@ var head_shape: String:
 var _try_body := ""                  ## a body being tried on ("": the character's own)
 var _try_head := ""
 var _plain_body := "male_average"    ## the figure shown when the wardrobe has no character
+var _kept_build := 50
 var _plain_head := "round"
 ## The pose and shading the figure is shown in: one choice for every tab, as the body is (the bar above each view).
 var pose: String = Poses.REST

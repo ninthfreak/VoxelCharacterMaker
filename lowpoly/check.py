@@ -1,4 +1,5 @@
 """Checks for the low-poly bodies:  python3 lowpoly/check.py   (needs numpy)
+                                    python3 lowpoly/check.py --wide    (twelve more bodies in between; see 2b)
 
 1. The band table in body.py is the one the game reads (assets/lowpoly/regions.json): same bands, rows, part families
    and trim flags.
@@ -9,6 +10,15 @@
    on the one below, at the voxel rows' heights or (short) at its own; the head sits on the neck; the crotch stands
    clear above the ring at the bottom of the upper thigh; the side seam lies within half a unit of each torso ring's
    center depth.
+2b. Bodies in between the key bodies (body.py "bodies in between": a character's body is two values and a switch,
+   and anywhere but on a key body it is a mix of the key bodies' files round it). A body has one name, which gives its
+   values back; on a key body's values it is the key body's file, untouched; halfway between two it is halfway, and
+   in the middle of four their mean. Every body the editor's sliders reach (each value in steps of 5, short or not)
+   has no twisted polygon and no edge shorter than the key bodies' shortest. Six of them (the middle of each quarter
+   of the two values, and two short ones; BETWEEN) are held to everything a key body is held to that does not need
+   its clay, and are dressed in every outfit in every pose with the key bodies (6). --wide adds the twelve halfway
+   along each line between two key bodies, and sits every body the sliders reach down in every outfit (the measure
+   nearest its limit): about six minutes more, for when a body or the cloth has changed.
 3. The joints: every corner has shares that add up to one, over known parts; standing still the bending skin is the
    body as built; in a big move nothing flies off.
 4. The heads: closed, on their regions, the right size, the same layout of polygons on all five, and a flat patch
@@ -116,6 +126,79 @@ for sex, build_name in lb.BODIES:
     rest = all(disk[k] == fresh[k] for k in fresh if k != "vertices")
     expect(close and rest, f"{os.path.relpath(path, HERE)} is what a rebuild gives")
 
+# ---- bodies in between: a mix of the key bodies' files (body.py "bodies in between")
+print("== bodies in between ==")
+import expected                                                      # figure_from_files: a body as the game reads it
+BETWEEN = ["mix_25_25", "mix_25_75", "mix_75_25", "mix_75_75", "mix_25_short", "mix_75_short"]
+BETWEEN_WIDE = [lb.body_id_at(t, b) for t, b in ((25, 0), (25, 50), (25, 100), (75, 0), (75, 50), (75, 100),
+                                                  (0, 25), (50, 25), (100, 25), (0, 75), (50, 75), (100, 75))]
+between = BETWEEN + (BETWEEN_WIDE if "--wide" in sys.argv else [])
+key_ids = [f"{sex}_{b}" for sex, b in lb.BODIES]
+named = all(lb.body_values(i) is not None and lb.body_id_at(*lb.body_values(i)) == i for i in key_ids + BETWEEN + BETWEEN_WIDE)
+values = all(lb.body_values(lb.body_id_at(t, b, s)) == (t, 50 if s else b, s) for t in range(0, 101, 5) for b in range(0, 101, 5) for s in (False, True))
+expect(named and values and lb.body_values("male_average") == (100, 50, False) and lb.body_values("female_short") == (0, 50, True)
+       and lb.body_values("male_giant") is None and lb.body_values("mix_101_50") is None and lb.body_id_at(50, 50) == "androgynous_average"
+       and lb.body_id_at(30, 85) == "mix_30_85" and lb.body_id_at(30, 85, True) == "mix_30_short",
+       f"a body is two values and a switch, and has one name: each of the {len(key_ids)} key bodies its own, one in between \"mix_<body type>_<build>\" "
+       "(a short one has no build); the name gives the values back, and what names no body gives none")
+V = lambda i: np.array(lb.body_data(i)["vertices"], float)
+expect(all(lb.body_data(i) is lb.body_data(i) and lb.body_data(i)["build"] == i.split("_")[1] for i in key_ids)
+       and float(np.abs(V("mix_25_50") - 0.5 * (V("female_average") + V("androgynous_average"))).max()) < 1e-9
+       and float(np.abs(V("mix_50_75") - 0.5 * (V("androgynous_average") + V("androgynous_heavy"))).max()) < 1e-9
+       and float(np.abs(V("mix_75_25") - 0.25 * (V("androgynous_slim") + V("male_slim") + V("androgynous_average") + V("male_average"))).max()) < 1e-9
+       and float(np.abs(V("mix_25_short") - 0.5 * (V("female_short") + V("androgynous_short"))).max()) < 1e-9,
+       "on a key body's values it is that body's file; halfway between two key bodies every corner is halfway between theirs, and in the "
+       "middle of four their mean: straight lines between key bodies")
+same_heights = all(lb.body_data(f"{sex}_{b}")["heights"] == lb.body_data("female_average")["heights"] for sex in lb.TYPE_KEYS for b in lb.BUILD_KEYS) \
+    and all(lb.body_data(f"{sex}_short")["heights"] == lb.body_data("female_short")["heights"] for sex in lb.TYPE_KEYS)
+expect(same_heights and lb.body_data("mix_30_85")["heights"] == lb.body_data("female_average")["heights"]
+       and lb.body_data("mix_30_short")["heights"] == lb.body_data("female_short")["heights"]
+       and lb.body_data("mix_30_short")["head_raise"] == lb.body_data("female_short")["head_raise"] and lb.body_data("mix_30_85")["head_raise"] == 0.0,
+       "the key bodies' bands are at the same heights (the three short ones at their own), so a body in between has exactly those, and its head is raised as theirs")
+
+
+def worst_of(body_id):
+    """A body from the files: (twisted polygons, its shortest edge, the furthest a four-cornered polygon's corner is from the other three's plane)."""
+    b = expected.figure_from_files(body_id, "round"); bow = 0; short = 1e9; bent = 0.0
+    for r in b["polys"]:
+        p = r["pts"]
+        if r["piece"] == "head": continue
+        if len(p) == 4:
+            n1 = np.cross(p[1] - p[0], p[2] - p[0]); n2 = np.cross(p[2] - p[0], p[3] - p[0])
+            m1 = np.cross(p[1] - p[0], p[3] - p[0]); m2 = np.cross(p[2] - p[1], p[3] - p[1])
+            bow += bool(n1 @ n2 < 0 or m1 @ m2 < 0)
+            bent = max(bent, abs(float((p[3] - p[0]) @ (n1 / (np.linalg.norm(n1) + 1e-12)))))
+        short = min([short] + [float(np.linalg.norm(p[i] - p[(i + 1) % len(p)])) for i in range(len(p))])
+    return bow, short, bent
+
+
+reach = sorted({lb.body_id_at(t, b, s) for t in range(0, 101, 5) for b in range(0, 101, 5) for s in (False, True)})
+got = {i: worst_of(i) for i in reach}
+keys_short = min(got[i][1] for i in key_ids); keys_bent = max(got[i][2] for i in key_ids)
+mixes = [i for i in reach if i not in key_ids]
+expect(all(got[i][0] == 0 for i in reach) and min(got[i][1] for i in mixes) >= keys_short - 1e-9 and max(got[i][2] for i in mixes) <= keys_bent + 1e-9,
+       f"every body the sliders reach ({len(reach)}: each value in steps of 5, short or not) has no twisted polygon, no edge shorter than the key bodies' "
+       f"shortest ({min(got[i][1] for i in mixes):.2f} against {keys_short:.2f}) and no polygon more bent than their most bent ({max(got[i][2] for i in mixes):.2f} against {keys_bent:.2f})")
+for body_id in between:
+    b = expected.figure_from_files(body_id, "round"); body_type, body_build, short = lb.body_values(body_id)
+    ok, text = lb.check(b, clay=False)
+    print(f"  {body_id}:"); print(text)
+    seam = 0.0                                                       # as for a key body: its torso rings' heights and center depths
+    rings = lb.mix(lambda sex, bld: np.array(lb.TORSO[sex][1:], float), body_type, body_build, short)   # are mixed as its corners are
+    for z0, yc in rings:
+        z = lb.BODIES[("female", "short" if short else "average")]["heights"](float(z0))
+        ring = np.array([v for r in b["polys"] if r["piece"] == "skin" for v in r["pts"] if abs(v[2] - z) < 1e-3 and v[0] > lb.CX])
+        far = ring[ring[:, 0] > ring[:, 0].max() - 1e-4][:, 1] - (lb.CY + yc)
+        seam = max(seam, float(np.abs(far).min()))
+    bare = [dict(pts=r["pts"], rgb=(0, 0, 0), part=r["part"], piece=r["piece"],            # (the head's corners follow the head alone)
+                 shares=[b["shares"].get(lb.share_key(r["piece"], v), {r["part"]: 1.0}) for v in r["pts"]]) for r in b["polys"]]
+    still = ps.posed_bend(b, bare, ps.REST); moved = ps.posed_bend(b, bare, ps.BIG)
+    stretch = max(float(np.linalg.norm(p[i] - p[(i + 1) % len(p)])) for p, _ in moved for i in range(len(p)))
+    expect(ok and seam <= 0.5 and all(np.allclose(p, q["pts"]) for (p, _), q in zip(still, bare)) and all(np.isfinite(p).all() for p, _ in moved)
+           and stretch < 9.0,
+           f"{body_id}: geometry and regions as a key body's (no twisted polygon, no open edge, all its regions, every polygon in its band); the side seam "
+           f"within half a unit of each ring's center ({seam:.2f}); standing still it is the body as mixed; in a big move no corner flies off ({stretch:.1f})")
+
 print("== heads ==")
 layout = None
 for name in hd.NAMES:
@@ -174,11 +257,22 @@ else:
     known = lambda note: "edge style" in note                       # not built yet; see the README
     chest = lambda q: q["piece"] == "skin" and q["band"] in ("waist", "belly", "lower_chest", "upper_chest", "collar", "neck")
 
+    def through(bent, cloth, polys, T):
+        """How far the figure comes through one hanging cloth as laid (units): hang.through, over what the cloth covers."""
+        seen = [pts for q, pts in bent if cloth.over(q) and not q["hidden"] and not (cloth.facing is not None and q["piece"].startswith("arm"))]
+        P = np.concatenate(seen) if seen else np.zeros((0, 3))
+        if cloth.facing is None: return hang.through(polys, P, axis=(lb.CX, lb.CY))
+        return hang.through(polys, P, facing=T[cloth.frame][0] @ np.array(cloth.facing))
+
     def dressed(which):
-        """Every starter outfit on one body, in every test pose: [(ok, what)]. Run for the eight bodies side by side."""
-        sex, build_name = which
+        """Every starter outfit on one body, in every test pose: [(ok, what)]. Run for the bodies side by side. `which`:
+        a key body (sex, build), cut from its clay; or the name of a body in between, mixed from the files."""
         out = []; expect = lambda ok, what: out.append((bool(ok), what))
-        b = lb.build(sex, build_name)
+        if isinstance(which, str):
+            b = expected.figure_from_files(which, "round"); sex, build_name = "in between:", which
+        else:
+            sex, build_name = which
+            b = lb.build(sex, build_name)
         for name in sorted(w.outfits):
             look = ld.dress(b, w, w.outfit(name))
             odd = [n for n in look.notes if not known(n)]
@@ -200,10 +294,7 @@ else:
                     polys = [p for p, _ in made]
                     whole &= all(np.isfinite(p).all() for p in polys)
                     longest = max([longest] + [float(np.linalg.norm(p[i] - p[(i + 1) % len(p)])) for p in polys for i in range(len(p))])
-                    seen = [pts for q, pts in bent if cloth.over(q) and not q["hidden"] and not (cloth.facing is not None and q["piece"].startswith("arm"))]
-                    P = np.concatenate(seen) if seen else np.zeros((0, 3))
-                    if cloth.facing is None: got = hang.through(polys, P, axis=(lb.CX, lb.CY))
-                    else: got = hang.through(polys, P, facing=T[cloth.frame][0] @ np.array(cloth.facing))
+                    got = through(bent, cloth, polys, T)
                     if pose_name == "sitting": sitting = max(sitting, got)
                     elif pose_name.split(" ")[0] in CLIPS_LOOSE: loose = max(loose, got)
                     else: worst = max(worst, got)
@@ -235,10 +326,28 @@ else:
                        f"{said}: two straps ({len(straps)} polygons), with nothing of the chest coming through them")
         return out
 
+    def sitting(body_id):
+        """How far one body from the files comes through hanging cloth when sitting, at most, over the starter outfits."""
+        b = expected.figure_from_files(body_id, "round"); most = 0.0
+        for name in sorted(w.outfits):
+            look = ld.dress(b, w, w.outfit(name))
+            if not look.cloths: continue
+            bent, cloths = ps.laid(b, look, poses["sitting"]); T = ps.transforms(poses["sitting"], b["pivots"])
+            most = max([most] + [float(through(bent, cloth, [p for p, _ in made], T)) for cloth, made in cloths])
+        return most
+
     import multiprocessing
     with multiprocessing.Pool(4) as pool:                          # the bodies side by side: a quarter of the time
-        for results in pool.map(dressed, list(lb.BODIES)):
+        for results in pool.map(dressed, list(lb.BODIES) + between):
             for ok, what in results: expect(ok, what)
+        if "--wide" in sys.argv:
+            # Sitting is the measure nearest its limit, and it does not go straight from one key body to the next
+            # (masculine average 2.65, masculine heavy 2.57, and 2.70 between them), so a sample does not bound it:
+            # every body the sliders reach is sat down in every outfit.
+            sat = dict(zip(reach, pool.map(sitting, reach, chunksize=8)))
+            most = max(sat, key=sat.get)
+            expect(sat[most] < SIT_THROUGH, f"sitting, every body the sliders reach ({len(reach)}) in every outfit: nothing comes through hanging cloth "
+                   f"by {SIT_THROUGH} or more (most: {sat[most]:.2f}, {most})")
 
     # ---- animation: how every clip stands on the ground (pose.py "on the ground"), and how far a cycle goes (travel)
     print("== animation ==")

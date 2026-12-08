@@ -323,6 +323,55 @@ static func _file(t: TestReport) -> void:
 	t.check(tolerant != null and tolerant.character("bad") == null and tolerant.character("half").name == "half"
 		and tolerant.character("half").worn.is_empty() and tolerant.character("half").body_id == "male_slim",
 		"a hand-edited file: what is not a character is skipped, what is missing takes its default")
+	_body_values(t, w)
+
+
+## A character's body is two values and a switch (wardrobe file version 15); before, one of the bodies by name.
+static func _body_values(t: TestReport, w: Wardrobe) -> void:
+	var who := CharacterDef.create("test", "Test")
+	t.check(who.body_type == 100 and who.body_build == 50 and not who.body_short and who.body_id == "male_average",
+		"a new character's body: masculine (100), average (50), not short")
+	who.body_type = 30
+	who.body_build = 85
+	var saved := who.to_json()
+	t.check(saved["body_type"] == 30 and saved["body_build"] == 85 and saved["body_short"] == false and not saved.has("body_id")
+		and who.body_id == "mix_30_85" and who.make_request(w).body_id == "mix_30_85",
+		"its body is kept as two values and a switch (body type 30, build 85, not short), not as a body's name; the figure is asked for by the name those values make")
+	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(saved)))
+	t.check(back.same_as(who) and back.body_type == 30 and back.body_build == 85 and back.body_id == "mix_30_85",
+		"and comes back from the file as it was saved")
+	var same := true
+	for sex in LowpolyLibrary.SEXES:
+		for build in LowpolyLibrary.BUILDS:
+			var id := LowpolyLibrary.body_id(sex, build)
+			var old := CharacterDef.from_json("old", {"name": "Old", "body_id": id})
+			same = same and old.body_id == id and old.body_type == 50 * LowpolyLibrary.SEXES.find(sex) and old.body_short == (build == "short")
+	t.check(same, "a file from before (a body by name) opens with each of the twelve bodies as the same body")
+	who.body_short = true
+	t.check(who.body_id == "mix_30_short" and who.body_build == 85 and who.to_json()["body_build"] == 85,
+		"short: a short body has no build; the build chosen is kept under it")
+	who.body_short = false
+	t.check(who.body_id == "mix_30_85", "and is the character's build again when it is no longer short")
+	who.body_id = "female_short"
+	t.check(who.body_type == 0 and who.body_short and who.body_build == 85, "given a short body by name, it keeps its build as well")
+	who.body_id = "androgynous_slim"
+	t.check(who.body_type == 50 and who.body_build == 0 and not who.body_short, "given a body by name, it has that body's values")
+	who.body_id = "male_giant"
+	var giant := who.body_id
+	who.body_id = "nobody"
+	t.check(giant == "male_average" and who.body_id == "male_average",
+		"a name that is no body's: that body type's average if it begins as one does, and otherwise the body it had")
+	var odd := CharacterDef.from_json("odd", {"body_type": 250, "body_build": -4, "body_short": "yes"})
+	t.check(odd.body_type == 100 and odd.body_build == 0 and not odd.body_short, "values past the ends in a hand-edited file are the ends")
+	var a := CharacterDef.create("a", "A")
+	var b := CharacterDef.create("b", "B")
+	a.body_short = true
+	b.body_short = true
+	a.body_build = 0
+	b.body_build = 100
+	t.check(a.looks_like(b, w) and not a.same_as(b), "two short characters with different builds kept look the same (a short body has no build)")
+	b.body_short = false
+	t.check(not a.looks_like(b, w), "and not once one of them is no longer short")
 
 
 static func _game(t: TestReport) -> void:

@@ -4,6 +4,7 @@
   python3 lowpoly/sheets.py male      the masculine average (budget A), beside its clay and the feminine one
   python3 lowpoly/sheets.py builds    the eight bodies as clay: slim, average, heavy and short, each sex
   python3 lowpoly/sheets.py bodies    the eight low-poly bodies: bare, their regions, dressed, posed, as characters
+  python3 lowpoly/sheets.py between   bodies in between the key bodies: the two values a body is chosen by, as a grid
   python3 lowpoly/sheets.py regions   the bodies the clothing system uses: their regions, then starter outfits
   python3 lowpoly/sheets.py joints    the comparison behind the joints decision: rigid pieces, or one bending skin
   python3 lowpoly/sheets.py heads     the five heads as rounded forms, with the face treated two ways
@@ -221,6 +222,53 @@ def sheet_bodies():
     rows.append(("7. Characters on the short bodies", "the face, the hair and the beard go with the head: on a short body they are the average's, 6 units lower. "
                  "Masculine: overalls, a full long beard. Feminine: the robe (shown in green).", band(tl, lab, gap_after=(3,))))
     save_sheet(rows, "bodies_builds.png")
+
+
+def sheet_between():
+    """Bodies in between the key bodies (body.py "bodies in between"): the two values a body is chosen by, as a grid of
+    five steps each way; the short ones; and some of them dressed. From the files, as the game mixes them."""
+    import expected
+    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    poses = {name: ps.from_game(v["parts"]) for name, v in tables["poses"].items()}
+    full = dict(scale=13.0, width=26.0, z_range=(-0.5, 43.0))
+    steps = (0, 25, 50, 75, 100)
+    kinds = {0: "feminine", 50: "androgynous", 100: "masculine"}; sizes = {0: "slim", 50: "average", 100: "heavy"}
+    body = lambda t, b=50, short=False: expected.figure_from_files(lb.body_id_at(t, b, short), "round")
+
+    def name(t, b, short=False):
+        size = "short" if short else sizes.get(b, f"build {b}")
+        return f"KEY: {kinds[t]} {size}" if t in kinds and (short or b in sizes) else f"{kinds.get(t, f'type {t}')}, {size}"
+
+    rows = []
+    subs = {0: "across: the body type, 0 (feminine), 25, 50 (androgynous), 75, 100 (masculine). KEY marks a key body, from its own file; the others "
+               "are mixed from the key bodies round them: every corner part-way from one key body's to the next",
+            50: "the middle row and the middle column are key bodies too: a value bends where it passes one (the androgynous body is a shape "
+                "of its own, not the middle of the other two)"}
+    for k, b in enumerate(steps):
+        tl = []; lab = []
+        for t in steps:
+            prep, _ = figure(body(t, b), w, [])
+            tl.append(mr.render(prep, 0, 12, **full)); lab.append(name(t, b))
+        rows.append((f"{k + 1}. Build {b}" + (f": {sizes[b]}" if b in sizes else ""), subs.get(b, ""), band(tl, lab)))
+    tl = []; lab = []
+    for t in steps:
+        prep, _ = figure(body(t, short=True), w, [])
+        tl.append(mr.render(prep, 0, 12, **full)); lab.append(name(t, 50, True))
+    rows.append(("6. Short", "a short body has no build: it is mixed along the body type alone, between the three short key bodies", band(tl, lab)))
+    tl = []; lab = []
+    for t in steps:
+        prep, _ = figure(body(t, 75), w, w.outfit("everyday"), cut="Short back and sides")
+        tl.append(mr.render(prep, 35, 15, **full)); lab.append(name(t, 75))
+    rows.append(("7. Dressed: the everyday outfit at build 75", "clothes and hair are made from the body as it stands, so nothing is kept for a body: "
+                 "any body in between is dressed as a key body is", band(tl, lab)))
+    tl = []; lab = []
+    for (t, b, short), outfit, pose in (((25, 25, False), "dress", "sitting"), ((25, 75, False), "toga", "sitting"), ((75, 25, False), "robe", "mid_stride"),
+                                         ((75, 75, False), "traveling", "mid_stride"), ((25, 50, True), "dress", "sitting"), ((75, 50, True), "overalls", "arms_raised")):
+        prep, _ = figure(body(t, b, short), w, w.outfit(outfit), poses[pose], cut="Short back and sides")
+        tl.append(mr.render(prep, 35, 15, **full)); lab.append(f"{name(t, b, short)}: {outfit}")
+    rows.append(("8. Dressed and posed", "the middle of each quarter of the two values, and two short ones: the bodies furthest from any key body "
+                 "(check.py dresses these in every outfit and every pose)", band(tl, lab)))
+    save_sheet(rows, "bodies_between.png")
 
 
 def first_cut(sex, spec):
@@ -1052,7 +1100,7 @@ def sheet_colors():
 
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
-    jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads,
+    jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, between=sheet_between, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads,
                 faces=sheet_faces, beards=sheet_beards, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
                 colors=sheet_colors)
     if which != "all" and which not in jobs:

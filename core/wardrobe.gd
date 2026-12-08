@@ -59,11 +59,15 @@ extends RefCounted
 ##      character that wore one has a stock style in its place (a ponytail or a bun if the item had that shape,
 ##      otherwise a short cut; bald if it covered nothing, stubble if colored as stubble), keeping the tie's color and
 ##      a hair color of the item's own. An outfit's entries for hair items are left out too.
+##  15  a saved character's body is two values and a switch (owner, 2026-12; LowpolyLibrary): "body_type" (0 feminine
+##      to 100 masculine, the androgynous body at 50), "body_build" (0 slim to 100 heavy, the average at 50) and
+##      "body_short". It was one of the bodies by name ("body_id": "male_heavy"); an older file's character has
+##      that body's values, so it is the same body.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 14                 ## 14: hair is the character's values (13: gas mask palettes, mask textures; 12: masks...)
+const VERSION := 15                 ## 15: a character's body is two values and a switch (14: hair is the character's values...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed

@@ -172,7 +172,7 @@ static func _settings(t: TestReport) -> void:
 		"kept in the file")
 	var w := Wardrobe.create_default()
 	w.characters["test"] = c
-	t.check(int(w.to_json()["version"]) == 14, "the wardrobe file is version 14")
+	t.check(int(w.to_json()["version"]) >= 14, "the wardrobe file is version 14 or later")
 	var older := w.to_json()
 	older["version"] = 11
 	for id in (older["characters"] as Dictionary):

@@ -80,6 +80,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 |---|---|
 | Clay bodies (the smooth forms the bodies are cut from) | feminine average (approved), masculine average (first pass, "decent"), androgynous average (2026-12; its shape approved as a mock-up); slim, heavy and short of each, made from the averages: a first pass for the owner to judge (`renders/bodies_builds_clay.png`) |
 | Bodies cut on the clothing regions | all twelve: slim, average, heavy and short, each of the three body types (`renders/bodies_builds.png`). 492 polygons (962 triangles) each without a head, and the same corners and polygons on all twelve: each is the feminine average with its corners moved |
+| Bodies in between the twelve (owner, 2026-12: two sliders and a switch) | done, in Python (`body.py` `mix`, `body_data`) and the game (`LowpolyLibrary.body_at`), which agree bit for bit: a body type (feminine 0, androgynous 50, masculine 100), a build (slim 0, average 50, heavy 100) and short or not; the twelve are the key bodies (`renders/bodies_between.png`) |
 | Region map on the bodies (32 a side, the same bands as the voxel bodies) | done, checked. At the voxel bodies' heights on every body but the short ones, which have the same bands lower |
 | Joints: one bending skin over the same 11 parts, and the ankle (13 parts) | done: every corner's shares and every pivot are in the body files; posed in Python. The feet turn at the ankle (owner, 2026-12): docs/NOTES.md 4zzq |
 | Ordinary garments from the wardrobe file (regions, roles, bulk, mirror, layering) | built in Python, on all twelve bodies; they bend with the body |
@@ -141,12 +142,29 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 5. **Every build the same way** (`body.py`). All twelve bodies are cut from their own clays by the same cutter, at the
    same rings and columns. So they have the same corners in the same order and the same polygons, regions, parts and
    joint shares: each is the feminine average with its corners moved, and every clothing rule works on each as it
-   does on the average (`check.py` holds this, and dresses all twelve in every outfit and pose). The game could even
-   blend from one build to another. A short body has the same bands at its own heights: every height the cutter
+   does on the average (`check.py` holds this, and dresses all twelve in every outfit and pose). So a body can be
+   blended from one build to another, and is (6, below). A short body has the same bands at its own heights: every height the cutter
    uses is the average's, moved to the short body's bands (`clay.Heights`); the body carries its band table
    (`body["bands"]`, `heights` in its file); the head from the head library is set on its neck (`head_raise` in the
    file, 6 units down), and the face and facial hair go with the head. The joints, the straps, the skirt and the cape
    read their heights from the body.
+6. **A body in between** (`body.py`, "bodies in between"; owner, 2026-12). The twelve are key bodies on two lines:
+   body type (feminine at 0, androgynous at 50, masculine at 100) and build (slim at 0, average at 50, heavy at
+   100); short is a switch, with one short body a type. A body in between is every number of the body files
+   part-way between its key bodies': each corner, each pivot, each band's heights, the head's raise. First along
+   body type, at the build's key before and at the one after; then along build: `a + (b - a) * share`. On a key
+   value the key body's numbers are used untouched, so the twelve are exactly their files. A short body is mixed
+   along body type only. Polygons, regions and shares are not mixed: they are the same on every body. The mix is
+   of the files (four decimals), not of the clays, so the game makes the same body from the same files
+   (`LowpolyLibrary.body_at`), to the last bit. Names: `mix_<type>_<build>` or `mix_<type>_short`; a name that
+   lands on a key body is that body's own (`body_id_at(50, 50)` is `androgynous_average`).
+   - The line turns a corner at each key body: the change from slim to average is not the change from average to
+     heavy. That is what a line through three bodies is.
+   - `check.py` holds: names and values go there and back; a halfway body is the mean of its two key bodies and a
+     body halfway on both lines the mean of four; all 462 bodies the editor's sliders reach (steps of 5, short or
+     not) have no twisted polygon and no edge shorter than the key bodies' shortest; then, for a sample of them,
+     everything a key body is held to but the clay (they have none): geometry, regions, seams, the pose checks,
+     and every outfit in every pose.
 
 Four places where a region follows the body instead of a level line:
 
@@ -349,7 +367,7 @@ rule grown up: four sides and a knee each, and smooth.
 | `check.py` | checks the band table, the geometry, the regions, the files, the clothing in every test pose, the faces against the game's own cells, and the facial hair and the hair on every head |
 | `game.py` | fetches what is taken from the game: the starter wardrobe, the test poses, the special shapes' settings, the eyes and lid states, the skin, brow and stubble colors |
 | `dump_wardrobe.gd` | run by `game.py` in Godot: writes those as JSON into `_work/` |
-| `../assets/lowpoly/` | what the game reads (Godot ignores this folder, so the files live there). The eight body files (`body_<sex>_<build>.json`): corners and their shares, polygons with region and part, pivots, the band table and each band's heights on that body, how far the head is raised. The five head files: corners, polygons with their region, the eye box and its angle, the seven sections that define the shape. Generated; do not hand-edit |
+| `../assets/lowpoly/` | what the game reads (Godot ignores this folder, so the files live there). The twelve body files (`body_<sex>_<build>.json`): corners and their shares, polygons with region and part, pivots, the band table and each band's heights on that body, how far the head is raised. The five head files: corners, polygons with their region, the eye box and its angle, the seven sections that define the shape. Generated; do not hand-edit |
 | `bodies/`, `heads/` | the same bodies and heads as OBJ files, to look at in any 3D viewer. Generated |
 | `expected.py` | writes `tests/lowpoly_expected.json`: where every corner of a figure must be in each test pose, every polygon of some dressed figures and their hanging cloth in several poses, some faces with facial hair, four test held items in a hand, fists on every body, and items carried at every spot, which the Godot tests hold the game to |
 | `renders/` | the sheets each decision was made from. `faces_first_port.png` is the eyes as first ported, in cells with straight or square edges, which the owner turned down for rounded ovals |
@@ -386,10 +404,13 @@ GODOT=/path/to/godot python3 lowpoly/sheets.py all
 
 `check.py` also runs as part of `tests/run.sh` when numpy is installed. Its clothing and face checks, and every sheet
 with clothes or eyes on it, ask Godot for the game's wardrobe and tables: set `GODOT=/path/to/godot` (or have `godot`
-on PATH). Without Godot, `check.py` skips the clothing and the faces and says so. With it, the check takes about nine
-minutes on four cores (the twelve bodies are dressed side by side, four at a time).
+on PATH). Without Godot, `check.py` skips the clothing and the faces and says so. With it, the check takes about
+eleven minutes on four cores (the twelve bodies and six in between are dressed side by side, four at a time).
+`python3 lowpoly/check.py --wide` dresses twelve more bodies in between (the quarter points on each line with the
+other on a key value) and sits every body the sliders reach down in every outfit: about seventeen minutes in all.
+Run it after a change to a body's shape or to a clothing rule.
 
-`sheets.py` takes `look`, `male`, `builds`, `bodies`, `regions`, `joints`, `heads`, `faces`, `beards`, `shapes`, `moving`, `hood`,
+`sheets.py` takes `look`, `male`, `builds`, `between`, `bodies`, `regions`, `joints`, `heads`, `faces`, `beards`, `shapes`, `moving`, `hood`,
 `types` or `all`; the clay
 pictures take about 40 seconds a view and are kept in `lowpoly/_work/` for the next run.
 

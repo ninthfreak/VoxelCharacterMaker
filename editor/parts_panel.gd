@@ -72,7 +72,7 @@ func _build() -> void:
 	_sides.step = 1
 	_sides.value_changed.connect(func(value: float) -> void: _set_field("sides", int(value), "Set part sides", true))
 	_sides_row = labeled(_details, "Sides", _sides).get_parent()
-	_mirror = CheckBox.new()
+	_mirror = EditorPanel.clear_box(CheckBox.new())
 	_mirror.text = "Mirror: draw it again across the middle"
 	_mirror.toggled.connect(func(on: bool) -> void: _set_field("mirror", on, "Mirror part"))
 	_details.add_child(_mirror)
