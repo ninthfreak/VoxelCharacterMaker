@@ -3823,7 +3823,7 @@ usual, in every lid state, turned, with glasses, with a full beard and at game s
   measured 0.020.)
   The eye is drawn over stubble and a short beard (they lie flush); a medium or long beard's top edge stands just in
   front of the eye's lowest point. Seen close up it is the eye's bottom touching the beard; at game size it does not
-  show. Left as it is: the other ways are to lower the cheeks of every beard (a change to every beard, the owner's to
+  show. Left as it is (owner, asked: "The beard thing is fine"): the other ways are to lower the cheeks of every beard (a change to every beard, the owner's to
   make) or a smaller step up (about +8%). `check.py` holds it: only the cheeks reach a larger eye, by 0.025 at most.
 - **Glasses and masks are unchanged**: both still use `EYE_SIZE`. At the larger size the eye fills most of a round
   lens, and the full-face mask's eye holes show the white to their edges (`lowpoly/renders/eye_sizes.png`, row 4).

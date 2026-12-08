@@ -108,7 +108,7 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     eyes there is 0.75 at the usual size and 0.48 at the larger, for a mustache (`lowpoly/check.py`).
   - **At the larger size the top edge of a beard's cheeks touches the bottom of the eye**, a sliver 0.020 deep (0.85 mm
     life size), on every head: the eye is drawn over stubble and a short beard, which lie flush, and its lowest point is
-    just behind the top edge of a medium or long one. Left so rather than lower the cheeks of every beard; the check
+    just behind the top edge of a medium or long one. Left so (owner, 2026-12: "The beard thing is fine") rather than lower the cheeks of every beard; the check
     holds it to 0.025.
   - The file keeps the step (version 17, `eye_size`); an older character's eyes are the usual size.
 - **Joints: the body is one skin that bends.** Each corner follows one part, or several in a fixed share (blended
