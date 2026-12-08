@@ -324,6 +324,62 @@ static func _file(t: TestReport) -> void:
 		and tolerant.character("half").worn.is_empty() and tolerant.character("half").body_id == "male_slim",
 		"a hand-edited file: what is not a character is skipped, what is missing takes its default")
 	_body_values(t, w)
+	_scale(t, w)
+
+
+## A character's scale (wardrobe file version 16): a step from -2 to 2, 4% a step; the whole figure drawn that much
+## bigger, evenly, and built no differently.
+static func _scale(t: TestReport, w: Wardrobe) -> void:
+	var steps: Array = []
+	var right := true
+	var want := [0.92, 0.92, 0.96, 1.0, 1.04, 1.08, 1.08]
+	for step in range(-3, 4):
+		steps.append(LowpolyAssembler.scale_of(step))
+		right = right and absf(LowpolyAssembler.scale_of(step) - float(want[step + 3])) < 1e-12
+	t.check(right and LowpolyAssembler.scale_words(1) == "+1 (104%)"
+		and LowpolyAssembler.scale_words(0) == "0 (100%)" and LowpolyAssembler.scale_words(-2) == "-2 (92%)",
+		"five steps of 4%: 92%, 96%, 100%, 104%, 108%; past the ends, the ends", str(steps))
+	var who := CharacterDef.create("test", "Test")
+	who.body_id = "female_average"
+	t.check(who.scale == 0 and who.make_request(w).scale == 0, "a new character is at 0")
+	who.scale = 1
+	var saved := who.to_json()
+	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(saved)))
+	t.check(saved["scale"] == 1 and back.same_as(who) and back.scale == 1 and back.make_request(w).scale == 1,
+		"its scale is kept in the file, comes back as it was, and goes to the figure asked for")
+	var old := CharacterDef.from_json("old", {"name": "Old", "body_type": 0, "body_build": 50, "body_short": false})
+	var odd := CharacterDef.from_json("odd", {"scale": 7})
+	var odd2 := CharacterDef.from_json("odd2", {"scale": -9})
+	t.check(old.scale == 0 and odd.scale == 2 and odd2.scale == -2,
+		"a character from before (version 15) is at 0; a hand-edited one past the ends is at the ends")
+	var plain := CharacterDef.create("plain", "Plain")
+	plain.body_id = "female_average"
+	t.check(not who.looks_like(plain, w), "two characters that differ only in scale do not look the same")
+
+	var library := LowpolyLibrary.new()
+	library.load_all()
+	var big := LowpolyAssembler.assemble(library, who.make_request(w))
+	var as_made := LowpolyAssembler.assemble(library, plain.make_request(w))
+	t.check(is_equal_approx(big.scale, 1.04) and as_made.scale == 1.0 and big.points == as_made.points
+		and big.polygons.size() == as_made.polygons.size() and big.copy().scale == big.scale,
+		"the figure is built the same, corner for corner, and says how much bigger it is drawn")
+	var rig := LowpolyRig.new()
+	rig.build(as_made)
+	var tall := rig.figure_aabb("")
+	rig.build(big)
+	var taller := rig.figure_aabb("")
+	t.check(rig.scale.is_equal_approx(Vector3.ONE * big.scale) and absf(taller.size.y - 1.04 * tall.size.y) < 1e-5
+		and absf(taller.position.y - 1.04 * tall.position.y) < 1e-5 and absf(taller.size.x - 1.04 * tall.size.x) < 1e-5,
+		"the rig draws it 4%% bigger every way, from the ground: %.3f m tall, was %.3f" % [taller.size.y, tall.size.y])
+	rig.build(as_made)
+	t.check(rig.scale == Vector3.ONE, "and a figure at 0 again as it is")
+	rig.free()
+	var game := GameCharacter.new()
+	var w2 := Wardrobe.from_json(w.to_json())
+	(w2.character("traveler") as CharacterDef).scale = -2
+	t.check(game.setup(w2, "traveler") and game.rig.scale.is_equal_approx(Vector3.ONE * 0.92),
+		"the game draws a character at its scale (the traveler at -2: 92%)")
+	game.free()
 
 
 ## A character's body is two values and a switch (wardrobe file version 15); before, one of the bodies by name.

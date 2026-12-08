@@ -12,7 +12,7 @@ extends HSplitContainer
 ## Laid out so that each page starts with its job (owner's usability check, docs/NOTES.md 4zq):
 ##
 ##   the view            its buttons, then ONE bar for what figure is shown: Body (a row of its own: two sliders
-##                       and a switch), then Head, Pose, Shading, and what a tab adds (Show, Animation). These were
+##                       and a switch, and the scale), then Head, Pose, Shading, and what a tab adds (Show, Animation). These were
 ##                       at the top of every page of every tab.
 ##   the column          `top`: what stays in sight on every page (the Clothes tab's list of items); then the
 ##                       pages (sub-tabs), each a part that stays put (page_head) over a part that scrolls (page).
@@ -68,6 +68,8 @@ var _tabs: TabContainer = null      ## the pages
 var _type_slide: HSlider = null
 var _build_slide: HSlider = null
 var _short_box: CheckBox = null
+## The scale shown (CharacterDef.scale): five stops, -2 to 2.
+var _scale_slide: HSlider = null
 var _build_names: Array[Label] = []  ## "Slim" and "Heavy": grayed with their slider under a short body
 var _bar_used := true               ## false where the bar is not used at all (the Items tab's item on its own)
 var _bar_guard := 0                 ## the sliders are being set to what is shown: nothing was chosen
@@ -79,8 +81,10 @@ var _shading_pick: OptionButton = null
 ## face's choices change (lids, mouth, eyes, brows), the face is drawn again on a copy of it, not the whole figure.
 var _dressed: Array = []
 var _dress_key := ""
-## The body this tab's view was last framed on: another body is another height, so the view is framed again.
+## The body this tab's view was last framed on: another body is another height, so the view is framed again. And
+## its scale: a view of the head follows the head.
 var _framed_body := ""
+var _framed_scale := 1.0
 
 
 func setup(p_editor: CharacterEditor) -> void:
@@ -235,10 +239,12 @@ const TYPE_TIP := "Body type. Left end: feminine. Middle mark: androgynous. Righ
 const BUILD_TIP := "Build. Left end: slim. Middle mark: average. Right end: heavy."
 const SHORT_TIP := "A short body. It has no build, so the slim to heavy slider is not used while this is on."
 const BUILD_UNUSED := "Not used for a short body: it has no build. Switch Short off to use this."
+const SCALE_TIP := "Scale: the whole character, head and all, 4% bigger or smaller a step. Middle mark: as made (100%)."
 
 
-## The body's row: Feminine [slider] Masculine, Slim [slider] Heavy, Short. A mark in the middle of each slider is
-## its middle key body (androgynous; average).
+## The body's row: Feminine [slider] Masculine, Slim [slider] Heavy, Short; then Smaller [slider] Larger, the scale.
+## A mark in the middle of each body slider is its middle key body (androgynous; average); the scale's five marks are
+## its five steps.
 func _build_body_row() -> void:
 	var bar := view.body_bar
 	bar.add_child(_bar_word("Body"))
@@ -259,6 +265,14 @@ func _build_body_row() -> void:
 	_short_box.tooltip_text = SHORT_TIP
 	_short_box.toggled.connect(func(_on: bool) -> void: _on_body_set())
 	bar.add_child(_short_box)
+	bar.add_child(_bar_gap())
+	bar.add_child(_bar_word("Smaller"))
+	_scale_slide = _body_slider(SCALE_TIP, -LowpolyAssembler.SCALE_STEPS, LowpolyAssembler.SCALE_STEPS, 1,
+		2 * LowpolyAssembler.SCALE_STEPS + 1)
+	_scale_slide.custom_minimum_size = Vector2(90, 0)
+	_scale_slide.size_flags_horizontal = Control.SIZE_FILL        # five stops: it does not need the room the others take
+	bar.add_child(_scale_slide)
+	bar.add_child(_bar_word("Larger"))
 
 
 func _bar_word(text: String) -> Label:
@@ -273,12 +287,14 @@ func _bar_gap() -> Control:
 	return gap
 
 
-func _body_slider(tip: String) -> HSlider:
+## A slider of the body's row: by default a body slider, 0 to 100 in steps of 5, with a mark at either end and the
+## middle (the key bodies).
+func _body_slider(tip: String, low: int = 0, high: int = 100, step: int = STEP, marks: int = 3) -> HSlider:
 	var slider := HSlider.new()
-	slider.min_value = 0
-	slider.max_value = 100
-	slider.step = STEP
-	slider.tick_count = 3                                # the key bodies: either end, and the middle
+	slider.min_value = low
+	slider.max_value = high
+	slider.step = step
+	slider.tick_count = marks
 	slider.ticks_on_borders = true
 	slider.scrollable = false                            # the wheel over the bar must not change the body
 	slider.focus_mode = Control.FOCUS_NONE               # nor the arrow keys, which move a part on the Items tab
@@ -323,7 +339,21 @@ static func _slider_mark() -> Texture2D:
 func _on_body_set() -> void:
 	if _bar_guard > 0:
 		return
+	if _scale_slide != null and int(_scale_slide.value) != shown_scale():
+		scale_chosen(int(_scale_slide.value))
+		return
 	body_values_chosen(int(_type_slide.value), int(_build_slide.value), _short_box.button_pressed)
+
+
+## Override: a scale was chosen on the row. Here it goes on the stand (a try-on on the tabs that make parts).
+func scale_chosen(step: int) -> void:
+	editor.scale_step = step
+	body_chosen()
+
+
+## Override: the scale this tab shows, and its row says. The stand's, on the tabs that make parts.
+func shown_scale() -> int:
+	return editor.scale_step if editor != null else 0
 
 
 ## Override: a body was chosen with the sliders and the switch. Here it goes on the stand (a try-on on the tabs that
@@ -402,6 +432,7 @@ func refresh_bar() -> void:
 		_type_slide.value = int(v["type"])
 		_short_box.button_pressed = bool(v["short"])
 		_build_slide.value = shown_build_kept() if bool(v["short"]) else int(v["build"])
+		_scale_slide.value = shown_scale()
 		_bar_guard -= 1
 	_gray_build()
 	select_value(_head_pick, shown_head())
@@ -482,11 +513,13 @@ func rebuild() -> void:
 		return
 	view.pose_name = pose
 	view.show_lowpoly(figure, shading == "flat")
-	if figure.body_id != _framed_body:
+	if figure.body_id != _framed_body or figure.scale != _framed_scale:
 		# another body: its head is somewhere else and it may be shorter. A view of the head follows the head; a view
 		# of the figure is framed again unless the camera has been moved by hand (someone looking at the boots on
-		# body after body keeps looking at the boots).
+		# body after body keeps looking at the boots). Another scale: the head is framed again; the whole figure
+		# is framed as at 100% (PreviewView.fit_view), so its frame stays and the figure is seen bigger or smaller.
 		_framed_body = figure.body_id
+		_framed_scale = figure.scale
 		if view.fit_mode == PreviewView.Fit.HEAD:
 			view.fit_view()
 		else:
@@ -503,10 +536,12 @@ func lowpoly_status_text(figure: LowpolyFigure) -> String:
 	var cloth := view.lowpoly_rig.cloth_piece_count() if view.lowpoly_rig.figure == figure else 0
 	var who := editor.current_character()
 	var tried := ""                                      # another body than the character's own: said, so it is no puzzle
-	if who != null and uses_character() and (figure.body_id != who.body_id or figure.head_shape != who.head_shape):
+	if who != null and uses_character() and (figure.body_id != who.body_id or figure.head_shape != who.head_shape
+			or figure.scale != LowpolyAssembler.scale_of(who.scale)):
 		tried = " (tried on: not %s's own)" % who.name
-	return "%s, %s head%s%s   |   %d polygons%s" % [
-		body.display_name() if body != null else figure.body_id, figure.head_shape, tried, status_extra(),
+	var sized := "" if is_equal_approx(figure.scale, 1.0) else ", at %d%%" % roundi(100.0 * figure.scale)
+	return "%s%s, %s head%s%s   |   %d polygons%s" % [
+		body.display_name() if body != null else figure.body_id, sized, figure.head_shape, tried, status_extra(),
 		figure.visible_polygons(), ", %d pieces of cloth" % cloth if cloth > 0 else ""]
 
 

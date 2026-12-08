@@ -71,6 +71,8 @@ than silently changing course.
   are the key bodies; any other body is mixed from them, never kept in a file (`lowpoly/body.py` `mix`,
   `LowpolyLibrary.body_at`). A change to a key body or to a clothing rule changes every body near it: run
   `python3 lowpoly/check.py --wide`.
+- A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole
+  figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
 - `lowpoly/` reads the game's wardrobe, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
   do not copy those tables into Python.
 - Before showing any generated mesh, run its geometry check and look at every part of it at full size.

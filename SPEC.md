@@ -74,6 +74,17 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   - A body's name: a key body keeps its own (`female_slim`, `male_short`); one in between is `mix_<type>_<build>`
     or `mix_<type>_short` (`mix_25_50`, `mix_75_short`). In words: "masculine heavy"; "feminine to androgynous,
     slim to average". `docs/NOTES.md` 4zzzb; `lowpoly/renders/bodies_between.png`.
+- **A character also has a scale** (owner, 2026-12: "Let's just scale everything evenly, a single scale value of -2
+  to +2 with 0 being default. It's just another way to add visual variety to a theoretical crowd of people"; then
+  "Build it with 4% steps"). A step from -2 to 2, **4% a step**: 92%, 96%, 100%, 104%, 108%
+  (`LowpolyAssembler.SCALE_STEP`, `scale_of`). At 100% every body but the short ones is 1.75 m to the top of its
+  head (42 units), so 1.61 to 1.89 m; the short ones are 1.50 m, so 1.38 to 1.62 m.
+  - **The whole figure is drawn evenly bigger or smaller**, head, hair, clothes and held items, about the point
+    between its feet (the rig's own scale; `LowpolyFigure.scale`). **Nothing is built differently:** the corners,
+    the joints and the clothing are those of the figure at 100%, so a scale can make nothing poke through that does
+    not already. It is not a rule of the figure, so it has no Python twin.
+  - The file keeps the step, not the size: a change to the step size changes every character.
+  - Not separate for the head and the body, and not wider or taller only: that was looked at and left (`docs/NOTES.md` 4zzzd).
 - **Joints: the body is one skin that bends.** Each corner follows one part, or several in a fixed share (blended
   skinning). Rigid pieces with rounded ends were built and compared, and rejected for the body
   (`lowpoly/renders/joints_rigid_or_bend.png`). **Clothing may need to be different** from the body at the joints;
@@ -593,7 +604,9 @@ textures are kept by name (version 13; an older file gets the starter ones). Hai
 a saved character (version 14); an older file's hair items are left out as it is read, and a character that wore one
 has a stock style in its place (Ponytail or Bun if the item had that shape, otherwise Short back and sides). A saved
 character's body is three values (version 15: `body_type`, `body_build`, `body_short`; section 0); an older file
-names one of the twelve bodies (`body_id`), and opens as that body.
+names one of the twelve bodies (`body_id`), and opens as that body. A saved character has a scale (version 16:
+`scale`, a step from -2 to 2; section 0); in an older file every character is at 0, and a value past the ends is
+read as the end.
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
@@ -780,9 +793,11 @@ Features (roughly in priority order):
     character"; Character: an animation). **The bar is on every tab and is never
     hidden**: where it is not used (the Items tab, with the item shown on its own) it is grayed out and says why.
     These are not repeated at the top of pages.
-  - **Body is a row of its own, above the rest of the bar: two sliders and a switch** (owner, 2026-12; it was a
-    menu of the twelve bodies). `Body  Feminine [slider] Masculine  Slim [slider] Heavy  [ ] Short`. A slider goes
-    in steps of 5, with a mark at each end and at the middle (the key bodies). It is worked with the mouse only:
+  - **Body is a row of its own, above the rest of the bar: two sliders, a switch and the scale** (owner, 2026-12;
+    it was a menu of the twelve bodies).
+    `Body  Feminine [slider] Masculine  Slim [slider] Heavy  [ ] Short  Smaller [slider] Larger`. A body slider goes
+    in steps of 5, with a mark at each end and at the middle (the key bodies); the scale slider has five places,
+    -2 to 2, a mark at each, 100% at the middle. A slider is worked with the mouse only:
     the wheel and the arrow keys do nothing to it (the wheel belongs to the page under the pointer, the arrows
     to the chosen part on the Items tab).
     - **On the Character tab the row is the character's own body.** The figure follows a slider as it is
@@ -790,6 +805,10 @@ Features (roughly in priority order):
     - **On the other tabs the same row is the try-on** (below): no undo step, and the character keeps its own.
     - **Under Short the Slim to Heavy slider is grayed out where it stands, and says why** (a short body has one
       build). It keeps its place, and the build it shows is the body's again when Short is switched off.
+    - **The view is framed for the figure at 100%**, so a larger character fills more of it and a smaller one less,
+      and every step fits. A view moved by hand keeps its distance when the scale changes. The status line names a
+      scale that is not 100% ("feminine average, at 108%, oval head"); the Who page gives the step ("Scale: +2
+      (108%)").
   - **Each tab's column is pages (sub-tabs), and a page starts with its job.** A list of things to choose from
     stays in sight above the part of the page that scrolls. A list inside the scrolling part shows all its rows
     and has no scroll bar of its own: a list that scrolls inside a page that scrolls holds the mouse wheel.
@@ -927,16 +946,19 @@ Features (roughly in priority order):
   body created by the two sliders"; heads "an extra part ... with a slightly tighter fitting neck connection" and "a
   separate export"; "1:12 scale"). File menu: **Export body for printing...** and **Export head for printing...**,
   each a native save dialog and an STL file (`editor/print_export.gd`).
-  - **The body:** the body on the stand (any the sliders reach, short or not), bare, standing at rest whatever pose
-    is shown, its arms and feet merged with it into one closed solid. The neck is cut level where the head's flat
+  - **The body:** the body the tab shows (any the sliders reach, short or not, at its scale), bare, standing at
+    rest whatever pose is shown, its arms and feet merged with it into one closed solid. The neck is cut level where the head's flat
     underside meets it, and a peg 5 mm across stands 8 mm up from the cut, its top chamfered.
-  - **The head:** the head on the stand, bare (no hair; the face is color only and is not in it), merged with its
+  - **The head:** the head the tab shows, at the character's scale, bare (no hair; the face is color only and is not in it), merged with its
     ears, upright on its flat underside, with a hole up into it for the peg: 0.15 mm wider all round (0.2 on the
     first print), 0.5 mm deeper, its mouth chamfered, ending in a cone so it needs no supports.
   - The peg and the hole are at the same place under the head on every body, so any head fits any body: across at
     the middle, in depth half a unit behind it, which leaves at least 2.47 mm of neck round the peg on every body.
-  - **1:12, in millimeters**: an average body is 146 mm tall with its head, a short one 125 mm. Any other size is
-    the slicer's scaling. Axes as the asset files (section 2): it faces -y, z up, standing at 0.
+    **The peg and the hole are the same size at every scale**, so any head fits any body at any scale too; at 92%
+    the thinnest neck leaves 1.99 mm round the peg.
+  - **1:12, in millimeters**: an average body is 146 mm tall with its head at 100%, a short one 125 mm; at 108%,
+    158 mm and 135 mm. Any other size is the slicer's scaling. A file name says a scale that is not 0
+    (`body_masculine_heavy_scale-1_1-12.stl`, `head_oval_scale+2_1-12.stl`). Axes as the asset files (section 2): it faces -y, z up, standing at 0.
   - Before writing, the editor checks the solid is closed, one piece and wound outward, and writes nothing if not.
   - Not built: poses, clothing, hair, color (STL has none). *(The voxel plan was .vox, STL with an edge-contact fix,
     and OBJ. The low-poly bodies and heads also have OBJ copies in `lowpoly/bodies/` and `lowpoly/heads/`.)*
@@ -1033,7 +1055,8 @@ The two that still apply as written: the coordinate test from §2, and the wardr
 - A parametric garment generates without gaps on all six bodies; bulk-0 adds no voxels.
 - Wardrobe file round-trips unchanged (save → load → save is identical).
 - STL export of a dressed figure is watertight. *(Built for the bare body and the head, each one closed solid, on
-  every body the sliders reach and every head: `tests/test_print.gd`. Dressed: not built.)*
+  every body the sliders reach and every head, at 100% and at the smallest scale: `tests/test_print.gd`. Dressed:
+  not built.)*
 
 ## 13. Open questions (for the owner, when relevant)
 

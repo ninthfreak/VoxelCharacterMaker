@@ -9,6 +9,13 @@ extends Node3D
 ## what the body files were made for). Posing turns the bones; nothing is rebuilt. A pose is the game's
 ## (runtime/poses.gd): part name -> Euler angles in degrees, in Godot space.
 ##
+## The rig's origin is at the figure's feet on the ground. The rig is drawn at the figure's scale (LowpolyFigure.scale,
+## the character's: LowpolyAssembler.scale_of), evenly, about that origin: its own `scale` is set to it, and
+## everything below works in the figure's own size, as the files have it.
+##
+## (The figure's feet stay on the ground and its parts keep their shape in every pose, since the scale is the same
+## on every axis.)
+##
 ## The rig's origin is at the figure's feet on the ground. A pose that stands on the ground (its "ground" value,
 ## LowpolyPose.drop) lowers the whole skeleton until the lowest foot is there: a crouch lowers the hips instead of
 ## lifting the feet.
@@ -189,6 +196,7 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 		_pose = (pose as Dictionary).duplicate()
 	figure = p_figure
 	_clear()
+	scale = Vector3.ONE * (figure.scale if figure != null else 1.0)
 	if figure == null:
 		return
 	_feet = LowpolyPose.feet(figure)
@@ -524,12 +532,14 @@ static func _ray_triangle(o: Vector3, d: Vector3, a: Vector3, b: Vector3, c: Vec
 
 
 ## The bounds of the figure standing, in Godot space, for framing a camera. part: just that part's.
+## The figure's bounds at rest (or a part's), as it is drawn: in Godot units and axes, at its scale, where the rig
+## stands at the origin of what it is in (the editor's view, a GameCharacter).
 func figure_aabb(part: String = "") -> AABB:
 	if figure == null:
 		return AABB()
 	var b := figure.bounds(part)
-	var a := FigureAxes.point_to_godot(b.position)
-	var c := FigureAxes.point_to_godot(b.end)
+	var a := FigureAxes.point_to_godot(b.position) * figure.scale
+	var c := FigureAxes.point_to_godot(b.end) * figure.scale
 	return AABB(a, c - a).abs()
 
 

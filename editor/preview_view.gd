@@ -187,6 +187,7 @@ func show_lowpoly(figure: LowpolyFigure, flat: bool) -> void:
 	# Another body under a view that was moved by hand: the view goes with the figure (looking at the boots, it
 	# goes on looking at the boots), so that a shorter body is not left below the picture or a taller one above it.
 	var was_body := lowpoly_rig.figure.body_id if lowpoly_rig.figure != null else ""
+	var was_scale := lowpoly_rig.figure.scale if lowpoly_rig.figure != null else 1.0
 	var was_bounds := lowpoly_rig.figure_aabb("") if lowpoly_rig.figure != null else AABB()
 	var lit := lowpoly_rig.highlighted.duplicate()
 	lowpoly_rig.figure = null           # so that the shading changes without making the old figure's mesh again
@@ -198,6 +199,8 @@ func show_lowpoly(figure: LowpolyFigure, flat: bool) -> void:
 		fit_if_untouched()
 	elif camera.moved_by_user and not was_body.is_empty() and was_body != figure.body_id:
 		camera.follow(was_bounds, lowpoly_rig.figure_aabb(""))
+	elif camera.moved_by_user and not was_body.is_empty() and was_scale != figure.scale:
+		camera.follow(was_bounds, lowpoly_rig.figure_aabb(""), false)       # the same part, and bigger or smaller
 
 
 func set_flat_shading(on: bool) -> void:
@@ -225,7 +228,14 @@ func fit_view() -> void:
 		return
 	if lowpoly_rig == null or lowpoly_rig.figure == null:
 		return
-	camera.frame(lowpoly_rig.figure_aabb("head" if fit_mode == Fit.HEAD else ""), aspect)
+	if fit_mode == Fit.HEAD:
+		camera.frame(lowpoly_rig.figure_aabb("head"), aspect)
+		return
+	# The whole figure is framed as it is at 100%: every scale fits in it (the frame has room round it), and a
+	# character drawn bigger is seen bigger, against the frame and the ground, rather than framed to the same size.
+	var b := lowpoly_rig.figure_aabb("")
+	var s := lowpoly_rig.figure.scale
+	camera.frame(AABB(b.position / s, b.size / s), aspect)
 
 
 func fit_if_untouched() -> void:

@@ -65,6 +65,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_layout(t, ed)
 	_current_character(t, ed)
 	_body_row(t, ed)
+	_scale_row(t, ed)
 	_hair_page(t, ed)
 	_facial_hair(t, ed)
 	_glasses(t, ed)
@@ -159,7 +160,8 @@ static func _hair_pieces(w: Workspace) -> Dictionary:
 ## Where a slider's handle is at a value, in the window.
 static func _slider_at(slider: HSlider, value: float) -> Vector2:
 	var r := slider.get_global_rect()
-	return Vector2(r.position.x + 8.0 + (r.size.x - 16.0) * value / 100.0, r.position.y + r.size.y * 0.5)
+	var share := (value - slider.min_value) / (slider.max_value - slider.min_value)
+	return Vector2(r.position.x + 8.0 + (r.size.x - 16.0) * share, r.position.y + r.size.y * 0.5)
 
 
 ## A mouse event given to the window, as the mouse gives it: the control under the pointer gets it.
@@ -323,6 +325,80 @@ static func _body_row(t: TestReport, ed: CharacterEditor) -> void:
 	_slide_body(pv, "mix_20_70")
 	t.check(ed.current_character() == null and pv.view.lowpoly_rig.figure.body_id == "mix_20_70" and _bar_body(pv) == "mix_20_70",
 		"with no character in the wardrobe the sliders choose the plain figure's body")
+	_fresh(ed)
+
+
+## The scale: five stops on the body's row, Smaller to Larger. The character's own on the Character tab (one undo
+## step), tried on elsewhere; the figure drawn that much bigger, against the same frame.
+static func _scale_row(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: the scale on the body's row")
+	_fresh(ed)
+	ed.select_character("farmer")
+	var all := true
+	for ws2 in ed.workspaces:
+		var w: Workspace = ws2
+		ed.show_tab(w.title())
+		var s := w._scale_slide
+		all = all and s != null and s.is_visible_in_tree() and s.min_value == -2 and s.max_value == 2 and s.step == 1 \
+			and s.tick_count == 5 and s.ticks_on_borders and not s.scrollable and s.focus_mode == Control.FOCUS_NONE \
+			and s.get_global_rect().position.x > w._short_box.get_global_rect().end.x \
+			and s.get_global_rect().end.x <= w.view.body_bar.get_global_rect().end.x + 0.5
+	ed.show_tab("Character")
+	var pv := ed.preview
+	var farmer := ed.wardrobe.character("farmer")
+	var row := pv.view.body_bar.get_global_rect()
+	t.check(all and pv._scale_slide.value == 0 and pv._scale_slide.get_global_rect().size.x >= 80.0
+		and pv._scale_slide.tooltip_text == Workspace.SCALE_TIP
+		and row.size.x <= pv.view.get_global_rect().size.x + 0.5,
+		"every tab's Body row ends in Smaller [slider] Larger: five stops with a mark at each, the middle the character "
+		+ "as made, after Short and within the row (%d pixels wide); at 0 for the farmer" % pv._scale_slide.get_global_rect().size.x)
+
+	var steps := ed.history._entries.size()
+	var distance := pv.view.camera.distance
+	_window_mouse(ed, _slider_at(pv._scale_slide, 1), "press")
+	_window_mouse(ed, _slider_at(pv._scale_slide, 1), "release")
+	var rig := pv.view.lowpoly_rig
+	t.check(farmer.scale == 1 and ed.history._entries.size() == steps + 1 and ed.history.undo_label().contains("Set scale of Farmer")
+		and rig.scale.is_equal_approx(Vector3.ONE * 1.04) and rig.figure.body_id == "male_heavy" and not ed.trying_on()
+		and pv._summary.text.contains("Scale: +1 (104%)") and pv.lowpoly_status_text(rig.figure).contains("masculine heavy, at 104%")
+		and absf(pv.view.camera.distance - distance) < 1e-6,
+		"a press at +1: the farmer is drawn 4% bigger against the same view, as one undo step; the Who page and the status line say it",
+		"%s %s %s" % [farmer.scale, ed.history.undo_label(), pv.lowpoly_status_text(rig.figure)])
+	_window_mouse(ed, _slider_at(pv._scale_slide, 1), "press")
+	_window_mouse(ed, _slider_at(pv._scale_slide, -2), "drag")
+	t.check(farmer.scale == -2 and rig.scale.is_equal_approx(Vector3.ONE * 0.92) and ed.history._entries.size() == steps + 1,
+		"its handle held and moved: the figure follows it, and nothing is done yet")
+	_window_mouse(ed, _slider_at(pv._scale_slide, -2), "release")
+	t.check(farmer.scale == -2 and ed.history._entries.size() == steps + 2 and ed.history.undo_label().contains("Set scale of Farmer"),
+		"let go, one undo step", ed.history.undo_label())
+	ed.undo()
+	ed.undo()
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.scale == 0 and pv._scale_slide.value == 0 and pv.view.lowpoly_rig.scale == Vector3.ONE,
+		"undone, the farmer is as made again, and the slider says so")
+
+	ed.show_tab("Clothes")
+	var cl := ed.clothes
+	steps = ed.history._entries.size()
+	var dirty := ed.wardrobe.dirty
+	_window_mouse(ed, _slider_at(cl._scale_slide, 2), "press")
+	_window_mouse(ed, _slider_at(cl._scale_slide, 2), "release")
+	t.check(cl.view.lowpoly_rig.scale.is_equal_approx(Vector3.ONE * 1.08) and farmer.scale == 0 and ed.trying_on()
+		and ed.history._entries.size() == steps and ed.wardrobe.dirty == dirty
+		and cl.lowpoly_status_text(cl.view.lowpoly_rig.figure).contains("at 108%, ")
+		and cl.lowpoly_status_text(cl.view.lowpoly_rig.figure).contains("tried on: not Farmer's own"),
+		"on the Clothes tab it is tried on: the character keeps its own, nothing to undo or save, and the status line says so",
+		cl.lowpoly_status_text(cl.view.lowpoly_rig.figure))
+	ed.show_tab("Misc")
+	t.check(ed.misc._scale_slide.value == 2 and ed.misc.view.lowpoly_rig.scale.is_equal_approx(Vector3.ONE * 1.08),
+		"the scale tried on carries to the other tabs")
+	ed.show_tab("Character")
+	t.check(pv._scale_slide.value == 0 and pv.view.lowpoly_rig.scale == Vector3.ONE,
+		"the Character tab's row says the character's own scale all the while")
+	ed.show_tab("Clothes")
+	_window_mouse(ed, _slider_at(cl._scale_slide, 0), "press")
+	_window_mouse(ed, _slider_at(cl._scale_slide, 0), "release")
+	t.check(not ed.trying_on() and cl.view.lowpoly_rig.scale == Vector3.ONE, "back at the character's own: nothing is tried on")
 	_fresh(ed)
 
 
@@ -2166,11 +2242,33 @@ static func _print_export(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(wrote and size > 84 and ed.status_hint().begins_with("Wrote test_print_body.stl: 1:12, 98 mm tall"),
 		"it writes the file, .stl added, and says so", ed.status_hint())
 	ed._on_file_menu(CharacterEditor.FileMenu.EXPORT_HEAD)
-	t.check(ed._export_dialog.current_file == "head_%s_1-12.stl" % ed.head_shape and ed._export_dialog.current_dir == path.get_base_dir(),
+	t.check(ed._export_dialog.current_file == "head_%s_1-12.stl" % ed.preview.shown_head() and ed._export_dialog.current_dir == path.get_base_dir(),
 		"Export head offers the head shown, in the folder last written to", ed._export_dialog.current_file)
 	ed._export_dialog.hide()
 	t.check(ed.export_for_printing("head", path + "_head.stl") and ed.status_hint().contains("with the hole for the peg"),
 		"and writes the head", ed.status_hint())
+	# at a scale; and what the tab shows, not what was tried on elsewhere
+	ed.preview.scale_chosen(2)
+	ed._on_file_menu(CharacterEditor.FileMenu.EXPORT_BODY)
+	var offered := ed._export_dialog.current_file
+	ed._export_dialog.hide()
+	t.check(offered == "body_type30_build85_scale+2_1-12.stl" and ed.export_for_printing("body", path)
+		and ed.status_hint().begins_with("Wrote test_print_body.stl: 1:12, 106 mm tall"),
+		"at scale +2 the body is 8% bigger (its peg as it is), and the file says the scale", "%s / %s" % [offered, ed.status_hint()])
+	ed.show_tab("Clothes")
+	ed.clothes.body_values_chosen(100, 100, false)
+	ed.clothes.scale_chosen(-1)
+	ed._on_file_menu(CharacterEditor.FileMenu.EXPORT_BODY)
+	var on_clothes := ed._export_dialog.current_file
+	ed._export_dialog.hide()
+	ed.show_tab("Character")
+	ed._on_file_menu(CharacterEditor.FileMenu.EXPORT_BODY)
+	var on_character := ed._export_dialog.current_file
+	ed._export_dialog.hide()
+	t.check(ed.trying_on() and on_clothes == "body_masculine_heavy_scale-1_1-12.stl"
+		and on_character == "body_type30_build85_scale+2_1-12.stl",
+		"each tab exports what it shows: the body and scale tried on, on the Clothes tab; the character's own, on the Character tab",
+		"%s / %s" % [on_clothes, on_character])
 	for f in [path + ".stl", path + "_head.stl"]:
 		DirAccess.remove_absolute(f)
 
@@ -2235,7 +2333,7 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 		var words: Array = []
 		for label in w.view.body_bar.find_children("*", "Label", true, false):
 			words.append((label as Label).text)
-		bars_ok = bars_ok and words == ["Body", "Feminine", "Masculine", "Slim", "Heavy"]       # the body's row, then the rest
+		bars_ok = bars_ok and words == ["Body", "Feminine", "Masculine", "Slim", "Heavy", "Smaller", "Larger"]   # the body's row, then the rest
 		words = []
 		for label in w.view.figure_bar.find_children("*", "Label", true, false):
 			words.append((label as Label).text)

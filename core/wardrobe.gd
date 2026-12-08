@@ -63,11 +63,13 @@ extends RefCounted
 ##      to 100 masculine, the androgynous body at 50), "body_build" (0 slim to 100 heavy, the average at 50) and
 ##      "body_short". It was one of the bodies by name ("body_id": "male_heavy"); an older file's character has
 ##      that body's values, so it is the same body.
+##  16  a saved character has a scale (owner, 2026-12; LowpolyAssembler.scale_of): "scale", a step from -2 to 2, 4% a
+##      step, the whole figure drawn that much bigger or smaller. An older file's character is at 0, as it was.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 15                 ## 15: a character's body is two values and a switch (14: hair is the character's values...)
+const VERSION := 16                 ## 16: a character has a scale (15: its body is two values and a switch...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed

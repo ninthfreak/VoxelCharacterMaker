@@ -20,6 +20,9 @@ var name: String = ""
 var body_type: int = 100
 var body_build: int = 50
 var body_short: bool = false
+## How big the whole character is (owner, 2026-12): a step from -2 to 2, 0 as the files are, 4% a step
+## (LowpolyAssembler.scale_of). Head and all, evenly.
+var scale: int = 0
 ## The name of its body (LowpolyLibrary.body_id_at): what the figure is built from. It is not kept in the file. Given
 ## a body's name, the character takes that body's values (a short body's leaves the build as it was); a name that
 ## is no body's but begins as one does ("male_giant") is that body type's average, and any other changes nothing.
@@ -104,7 +107,8 @@ var back_id: String = ""
 var back_palette: String = ""
 
 ## The fields kept in the file as words, in this order: the fields above but id, which is the file's key, the body's
-## values (body_type, body_build, body_short: two numbers and a yes or no) and what is worn (a list).
+## values (body_type, body_build, body_short: two numbers and a yes or no), its scale (a number) and what is worn (a
+## list).
 const FIELDS: Array[String] = ["name", "head_shape", "skin_tone", "hair_color", "eye_color", "eye_set_id", "eye_palette",
 	"brow_hair", "lids", "mouth", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back", "hair_on_top",
 	"hair_tie", "mustache", "sideburns", "goatee", "cheeks", "accessory_id",
@@ -131,6 +135,7 @@ static func create(p_id: String, p_name: String) -> CharacterDef:
 ## assembler), so a character never fails to build because something it wore was deleted.
 func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	var request := CharacterRequest.make(body_id, head_shape, wardrobe)
+	request.scale = scale
 	request.skin_tone = skin_tone
 	request.hair_color = hair_color
 	request.eye_color = eye_color
@@ -371,6 +376,7 @@ func to_json() -> Dictionary:
 	out["body_type"] = body_type
 	out["body_build"] = body_build
 	out["body_short"] = body_short
+	out["scale"] = scale
 	var clothes: Array = []
 	for entry in worn:
 		var e: Dictionary = entry
@@ -395,6 +401,8 @@ static func from_json(p_id: String, data: Dictionary) -> CharacterDef:
 		c.body_build = clampi(int(data["body_build"]), 0, 100)
 	if data.get("body_short") is bool:
 		c.body_short = bool(data["body_short"])
+	if data.get("scale") is float or data.get("scale") is int:                    # version 16; before it, 0
+		c.scale = clampi(int(data["scale"]), -LowpolyAssembler.SCALE_STEPS, LowpolyAssembler.SCALE_STEPS)
 	if c.name.is_empty():
 		c.name = p_id
 	var clothes: Variant = data.get("worn", [])

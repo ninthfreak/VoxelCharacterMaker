@@ -14,6 +14,10 @@ extends RefCounted
 ##   little deeper, chamfered at its mouth, and ending in a cone so it prints with no supports inside.
 ## The peg and the hole are at the same place under the head on every body, so any head fits any body.
 ##
+## A character's scale (LowpolyAssembler.scale_of: 92% to 108%) makes the body and the head that much bigger or
+## smaller, as the game draws it; the peg and the hole stay as they are, so any head still fits any body, at any
+## scale. At 92% the thinnest neck (the feminine slim's) leaves 1.99 mm round the peg (2.47 at 100%; docs/NOTES.md).
+##
 ## The axes are the asset files' (SPEC.md section 2): x across (the figure's left is +x), y depth (it faces -y),
 ## z up; x = 0 and y = 0 at the figure's middle, the body's feet and the head's underside at z = 0.
 ##
@@ -46,39 +50,40 @@ const _SUBTRACT := CSGShape3D.OPERATION_SUBTRACTION
 
 
 ## The body as one solid, peg and all: triangles, three points each, in mm, wound outward (counter-clockwise seen
-## from outside). Empty if the merge gave nothing.
-static func body_solid(body: LowpolyLibrary.Body) -> PackedVector3Array:
+## from outside). `size`: the character's scale (1.0 as made). Empty if the merge gave nothing.
+static func body_solid(body: LowpolyLibrary.Body, size: float = 1.0) -> PackedVector3Array:
 	var shells := {}                                   # the skin, the arms, the feet: each a closed shell
 	for poly in body.polygons:
 		var piece := String(poly["piece"])
 		if not shells.has(piece):
 			shells[piece] = PackedVector3Array()
-		_fan(shells[piece], body.points64, poly["corners"])
+		_fan(shells[piece], body.points64, poly["corners"], MM * size)
 	var ops: Array = []
 	for piece in shells.keys():
 		ops.append([_UNION, shells[piece]])
-	var cut := neck_cut(body)
+	var cut := neck_cut(body, size)
 	ops.append([_SUBTRACT, _box(Vector3(-40.0, -40.0, cut), Vector3(40.0, 40.0, cut + 40.0))])   # the neck above it
 	ops.append([_UNION, peg(cut)])
 	return _merge(ops)
 
 
 ## The head as one solid, ears and all, with the hole for the peg: triangles in mm, wound outward, upright, its
-## underside at height 0.
-static func head_solid(head: LowpolyLibrary.Head) -> PackedVector3Array:
+## underside at height 0. `size`: the character's scale (1.0 as made); the hole is the same at any.
+static func head_solid(head: LowpolyLibrary.Head, size: float = 1.0) -> PackedVector3Array:
 	var ops: Array = []
-	for shell in _shells(head.points64, head.polygons):   # the head, and each ear, pushed into its side
+	for shell in _shells(head.points64, head.polygons, MM * size):   # the head, and each ear, pushed into its side
 		var moved := PackedVector3Array()
 		for p in shell:
-			moved.append(p - Vector3(0.0, 0.0, NECK_TOP * MM))
+			moved.append(p - Vector3(0.0, 0.0, NECK_TOP * MM * size))
 		ops.append([_UNION, moved])
 	ops.append([_SUBTRACT, hole()])
 	return _merge(ops)
 
 
-## The height of the cut at the top of the body's neck, in mm: where the head's underside is on this body.
-static func neck_cut(body: LowpolyLibrary.Body) -> float:
-	return (NECK_TOP + body.head_raise) * MM
+## The height of the cut at the top of the body's neck, in mm: where the head's underside is on this body, at this
+## scale.
+static func neck_cut(body: LowpolyLibrary.Body, size: float = 1.0) -> float:
+	return (NECK_TOP + body.head_raise) * MM * size
 
 
 ## The peg, standing up from the cut at `cut` (mm), from a millimeter under it. The corners of its sides are at
@@ -104,18 +109,23 @@ static func peg_center() -> Vector2:
 
 
 ## A file name that says what is in it: "body_masculine_heavy_1-12.stl", "body_type30_build85_1-12.stl",
-## "body_type30_short_1-12.stl"; "head_round_1-12.stl".
-static func body_file_name(body: LowpolyLibrary.Body) -> String:
+## "body_type30_short_1-12.stl"; "head_round_1-12.stl"; at a scale step other than 0, "..._scale+1_1-12.stl",
+## "..._scale-2_1-12.stl".
+static func body_file_name(body: LowpolyLibrary.Body, step: int = 0) -> String:
 	var what := ""
 	if body.sex == LowpolyLibrary.MIX:
 		what = "type%d_%s" % [body.body_type, "short" if body.short else "build%d" % body.body_build]
 	else:
 		what = body.display_name().replace(" ", "_")
-	return "body_%s_1-%d.stl" % [what, SCALE]
+	return "body_%s%s_1-%d.stl" % [what, _scaled(step), SCALE]
 
 
-static func head_file_name(shape: String) -> String:
-	return "head_%s_1-%d.stl" % [shape, SCALE]
+static func head_file_name(shape: String, step: int = 0) -> String:
+	return "head_%s%s_1-%d.stl" % [shape, _scaled(step), SCALE]
+
+
+static func _scaled(step: int) -> String:
+	return "" if step == 0 else "_scale%s%d" % ["+" if step > 0 else "", step]
 
 
 # ---------------------------------------------------------------------------------------------- the file ---
@@ -207,19 +217,19 @@ static func _join(parent: Dictionary, a: Vector3, b: Vector3) -> void:
 
 # ------------------------------------------------------------------------------------------------- parts ---
 
-## A polygon as triangles from its first corner (as every polygon is cut: MirrorCuts), into `out`, in mm, with the
-## figure's middle at x = 0, y = 0.
-static func _fan(out: PackedVector3Array, points64: PackedFloat64Array, corners: PackedInt32Array) -> void:
+## A polygon as triangles from its first corner (as every polygon is cut: MirrorCuts), into `out`, in mm (`mm` of
+## them to a unit), with the figure's middle at x = 0, y = 0.
+static func _fan(out: PackedVector3Array, points64: PackedFloat64Array, corners: PackedInt32Array, mm: float = MM) -> void:
 	var p: Array[Vector3] = []
 	for c in corners:
-		p.append(Vector3((points64[3 * c] - FigureAxes.MIRROR_X) * MM, (points64[3 * c + 1] - FigureAxes.DEPTH_CENTER) * MM,
-			points64[3 * c + 2] * MM))
+		p.append(Vector3((points64[3 * c] - FigureAxes.MIRROR_X) * mm, (points64[3 * c + 1] - FigureAxes.DEPTH_CENTER) * mm,
+			points64[3 * c + 2] * mm))
 	for k in range(1, p.size() - 1):
 		out.append_array([p[0], p[k], p[k + 1]])
 
 
 ## The closed shells of a set of polygons (those that share corners are one), each as triangles in mm.
-static func _shells(points64: PackedFloat64Array, polygons: Array) -> Array[PackedVector3Array]:
+static func _shells(points64: PackedFloat64Array, polygons: Array, mm: float = MM) -> Array[PackedVector3Array]:
 	var parent := {}
 	for poly in polygons:
 		var corners: PackedInt32Array = poly["corners"]
@@ -233,7 +243,7 @@ static func _shells(points64: PackedFloat64Array, polygons: Array) -> Array[Pack
 		var root := _root_of(parent, (poly["corners"] as PackedInt32Array)[0])
 		if not by_root.has(root):
 			by_root[root] = PackedVector3Array()
-		_fan(by_root[root], points64, poly["corners"])
+		_fan(by_root[root], points64, poly["corners"], mm)
 	var out: Array[PackedVector3Array] = []
 	for root in by_root.keys():
 		out.append(by_root[root])

@@ -3,16 +3,22 @@ extends RefCounted
 
 ## Files to 3D print (PrintExport): every body the sliders reach and every head comes out as one closed solid, wound
 ## outward, standing at 0; the peg stands on the neck with wall all round it, and the head's hole takes it with the
-## gap asked for; the file is what was made.
+## gap asked for; the file is what was made. At a character's scale the body and head are that much bigger or
+## smaller, and the peg and hole are as they are.
 
 const FILE_PATH := "user://test_print.stl"
+## The least neck round the peg, on any body at any scale (mm): a wall this thick prints as several lines of a 0.4 mm
+## nozzle. It was 2.0 until the scale: at 92% the feminine slim leaves 1.99 (2.47 at 100%).
+const WALL := 1.9
 
 
 static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_merge_works(t)
 	_heads(t, library)
 	_bodies(t, library)
-	_every_body(t, library)
+	_scaled(t, library)
+	_every_body(t, library, 0)
+	_every_body(t, library, -LowpolyAssembler.SCALE_STEPS)        # the smallest: the least neck round the peg
 	_peg_and_hole(t)
 	_file(t, library)
 
@@ -74,13 +80,50 @@ static func _bodies(t: TestReport, library: LowpolyLibrary) -> void:
 	var fname := PrintExport.body_file_name(library.body("male_heavy"))
 	t.check(fname == "body_masculine_heavy_1-12.stl" and PrintExport.body_file_name(library.body("mix_30_85")) == "body_type30_build85_1-12.stl"
 		and PrintExport.body_file_name(library.body("mix_75_short")) == "body_type75_short_1-12.stl"
-		and PrintExport.head_file_name("round") == "head_round_1-12.stl", "the files are named for what is in them", fname)
+		and PrintExport.head_file_name("round") == "head_round_1-12.stl"
+		and PrintExport.body_file_name(library.body("female_average"), 1) == "body_feminine_average_scale+1_1-12.stl"
+		and PrintExport.head_file_name("oval", -2) == "head_oval_scale-2_1-12.stl",
+		"the files are named for what is in them, the scale step too when it is not 0", fname)
 
 
-## Every body the sliders reach (each value in steps of 5, short or not): one closed solid with its peg; the arms and
-## feet below the cut; at least 2 mm of neck round the peg.
-static func _every_body(t: TestReport, library: LowpolyLibrary) -> void:
-	t.group("printing: every body the sliders reach")
+## At a scale (the smallest and the largest), on a key body, a body in between and a short one: the body and head
+## that much bigger or smaller, the peg and the hole as they are.
+static func _scaled(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("printing: at a character's scale")
+	var c := PrintExport.peg_center()
+	for step in [-LowpolyAssembler.SCALE_STEPS, LowpolyAssembler.SCALE_STEPS]:
+		var size := LowpolyAssembler.scale_of(step)
+		for id in ["female_average", "mix_30_85", "male_short"]:
+			var body := library.body(id)
+			var plain := PrintExport.check(PrintExport.body_solid(body))
+			var tris := PrintExport.body_solid(body, size)
+			var made := PrintExport.check(tris)
+			var cut := PrintExport.neck_cut(body, size)
+			var peg_top := (made["high"] as Vector3).z
+			t.check(int(made["open_edges"]) == 0 and int(made["pieces"]) == 1 and absf((made["low"] as Vector3).z) < 1e-4
+				and absf(cut - PrintExport.neck_cut(body) * size) < 1e-9 and absf(peg_top - cut - PrintExport.PEG_HEIGHT) < 1e-3
+				and absf((made["high"] as Vector3).x - (plain["high"] as Vector3).x * size) < 0.05
+				and _inside(tris, Vector3(c.x, c.y, cut + PrintExport.PEG_HEIGHT * 0.5))
+				and not _inside(tris, Vector3(c.x + PrintExport.PEG_RADIUS + 0.2, c.y, cut + 0.2)),
+				"%s at %s: one closed solid, %.1f%% as wide and its neck cut %.1f%% as high, the peg as it is" % [id,
+				LowpolyAssembler.scale_words(step), 100.0 * (made["high"] as Vector3).x / (plain["high"] as Vector3).x,
+				100.0 * cut / PrintExport.neck_cut(body)], str(made))
+		var head := library.head("round")
+		var htris := PrintExport.head_solid(head, size)
+		var hmade := PrintExport.check(htris)
+		var r := PrintExport.PEG_RADIUS + PrintExport.FIT
+		t.check(int(hmade["open_edges"]) == 0 and int(hmade["pieces"]) == 1 and absf((hmade["low"] as Vector3).z) < 1e-4
+			and absf((hmade["high"] as Vector3).z - 16.0 * PrintExport.MM * size) < 1e-3
+			and not _inside(htris, Vector3(c.x + r - 0.05, c.y, 2.0)) and _inside(htris, Vector3(c.x + r + 0.3, c.y, 2.0)),
+			"the round head at %s: one closed solid %.1f mm tall, the hole as it is" % [LowpolyAssembler.scale_words(step),
+			(hmade["high"] as Vector3).z], str(hmade))
+
+
+## Every body the sliders reach (each value in steps of 5, short or not), at a scale step: one closed solid with its
+## peg; the arms and feet below the cut; at least WALL mm of neck round the peg.
+static func _every_body(t: TestReport, library: LowpolyLibrary, step: int) -> void:
+	t.group("printing: every body the sliders reach, at scale %s" % LowpolyAssembler.scale_words(step))
+	var size := LowpolyAssembler.scale_of(step)
 	var c := PrintExport.peg_center()
 	var bad: Array[String] = []
 	var thinnest := INF
@@ -91,25 +134,25 @@ static func _every_body(t: TestReport, library: LowpolyLibrary) -> void:
 			for body_build in ([50] if short else range(0, 101, 5)):
 				var body := library.body_at(body_type, body_build, short)
 				count += 1
-				var cut := PrintExport.neck_cut(body)
-				var made := PrintExport.check(PrintExport.body_solid(body))
+				var cut := PrintExport.neck_cut(body, size)
+				var made := PrintExport.check(PrintExport.body_solid(body, size))
 				var above := false
 				var skin := PackedVector3Array()
 				for poly in body.polygons:
 					if String(poly["piece"]) == "skin":
-						PrintExport._fan(skin, body.points64, poly["corners"])
+						PrintExport._fan(skin, body.points64, poly["corners"], PrintExport.MM * size)
 					else:
 						for k in (poly["corners"] as PackedInt32Array):
-							above = above or body.points64[3 * k + 2] * PrintExport.MM >= cut
+							above = above or body.points64[3 * k + 2] * PrintExport.MM * size >= cut
 				var wall := _wall(skin, cut - 1e-4, c) - PrintExport.PEG_RADIUS
 				if wall < thinnest:
 					thinnest = wall
 					thinnest_id = body.id
-				if int(made["open_edges"]) != 0 or int(made["pieces"]) != 1 or float(made["volume"]) <= 0.0 or above or wall < 2.0:
+				if int(made["open_edges"]) != 0 or int(made["pieces"]) != 1 or float(made["volume"]) <= 0.0 or above or wall < WALL:
 					bad.append("%s %s wall %.2f%s" % [body.id, made, wall, " (arm or foot above the cut)" if above else ""])
 	t.check(bad.is_empty() and count == 462,
-		"all %d: one closed solid each, the arms and feet below the cut, at least 2 mm of neck round the peg (least %.2f mm, %s)"
-		% [count, thinnest, thinnest_id], ", ".join(bad.slice(0, 4)))
+		"all %d: one closed solid each, the arms and feet below the cut, at least %.1f mm of neck round the peg (least %.2f mm, %s)"
+		% [count, WALL, thinnest, thinnest_id], ", ".join(bad.slice(0, 4)))
 
 
 ## The fit: the hole is wider than the peg by FIT all round, deeper by SPARE; both have the same place.

@@ -3731,6 +3731,66 @@ bust; make a short body slim or heavy.
 through itself at the knee, hip and elbow, and need the skin cut at those joints first (as told to the owner before
 this was built: moderate work, about 75% confidence); not asked for now.
 
+## 4zzzd. A character's scale (owner, 2026-12: "Let's just scale everything evenly, a single scale value of -2 to +2 with 0 being default. It's just another way to add visual variety to a theoretical crowd of people. What would a good value for each scale step be?"; after pictures, "Build it with 4% steps.")
+
+**How it got here.** The owner first weighed a morph: one slider for width and depth together, one for height,
+maybe others for the head. Then a single scale, still separate for the head and the body, with a limit on how far
+apart the two could be. Then one scale for everything. Told them at the time: stretching only one way is not simple,
+because a skin bent on a stretched skeleton shears at the joints, so it would have to be built into the corners before
+posing, and checked against clothing on every body again; a separate head scale means the neck seam and the peg for
+printing change with it. An even scale of the whole figure has neither problem.
+
+**Why 4% a step.** I suggested 4 to 5%. Pictures of the Traveler at 100% beside 104, 105, 108 and 110%, then all
+five steps at 4% (`lowpoly/renders/scale_steps.png`). At 24 units to a meter every body but the short ones is 42
+units, 1.75 m, at 100%:
+
+| step | -2 | -1 | 0 | +1 | +2 |
+|---|---|---|---|---|---|
+| size | 92% | 96% | 100% | 104% | 108% |
+| height | 1.61 m (5'3½") | 1.68 m (5'6") | 1.75 m (5'9") | 1.82 m (5'11½") | 1.89 m (6'2½") |
+| short body | 1.38 m | 1.44 m | 1.50 m | 1.56 m | 1.62 m |
+
+The feminine bodies are as tall as the masculine ones, so a difference in height between them is made by the steps
+chosen. Real-world heights are a loose fit: the head is 16 of the 42 units.
+
+**Built.**
+- `CharacterDef.scale`, a step from -2 to 2, saved (wardrobe file version 16; an older file's characters are at 0,
+  and a value past the ends is read as the end). It goes into `CharacterRequest.scale`, and `LowpolyAssembler.face_on`
+  turns it into `LowpolyFigure.scale` (`scale_of`: 1 + 0.04 a step), for the game and the editor alike.
+- **The rig draws it**: `LowpolyRig.build` sets its own node scale to the figure's, so the skin, the clothes, the
+  hair, the cloth and held items all grow about the point between the feet. Nothing is built differently: the corners
+  and the pivots are those at 100%, so every clothing check on every body holds at every scale. `figure_aabb` gives
+  the bounds as drawn.
+- **No Python twin.** It is not a rule of the figure, and the Python does not read saved characters.
+- **The editor:** at the end of the body row, `Smaller [slider] Larger`, five places with a mark at each. On the
+  Character tab it is the character's own: a press is one undo step ("Set scale of Traveler"), a drag follows the
+  mouse and is one step when let go. On the other tabs it is part of the try-on, with the body and the head: no undo
+  step, kept across tabs, forgotten on another character. The Who page says "Scale: +2 (108%)"; the status line
+  "feminine average, at 108%, oval head".
+- **Framing:** a full-figure view is framed for the figure at 100% (its bounds divided by its scale), so a larger
+  character fills more of the view and a smaller one less, which is the point of it; 108% still fits. A head view
+  frames the head as drawn. A view moved by hand follows the figure and keeps its distance.
+- **Printing:** the body and the head are written at the character's scale. The peg and the hole are the same size
+  and in the same place at every scale, so any head fits any body at any scale. The least neck round the peg, over
+  all 462 bodies: 1.99 mm at 92%, 2.24 at 96%, 2.47 at 100%, 2.62 at 104%, 2.78 at 108%. **I had told the owner
+  about 2.1 mm at 92% before measuring; it is 1.99.** The test's least wall was 2.0 mm and is now 1.9 mm. A file
+  name says a scale that is not 0: `body_feminine_average_scale+1_1-12.stl`, `head_oval_scale-2_1-12.stl`.
+- **A bug found by working the editor:** exporting from the Character tab wrote the body and head tried on on
+  another tab (the stand's), not the character's own that the Character tab shows. It was there since the print
+  export was built (c69543b). Now every tab exports what it shows (`CharacterEditor._shown`).
+
+**Checked.**
+- The suite: 1310 passed. New: the steps and their words, the file round trip, old files and values past the ends,
+  the figure's points identical at every scale, the rig's scale and bounds, a game character at -2
+  (`test_characters.gd`); the slider on every tab, a press and a drag each one undo step, undo, the try-on carried
+  from Clothes to Misc while Character shows the character's own, the camera's distance unchanged when the view was
+  moved by hand, the export's file name and size at +2 and on each tab (`test_editor.gd`); three bodies and a head at
+  -2 and +2, closed, scaled, the peg and the hole unchanged, and every body at 92% (`test_print.gd`).
+- Once, not kept as a test (it takes minutes): all 462 bodies and all five heads at every step are closed solids.
+- The editor at its own window size, worked with real clicks: the slider to +2, the figure at 108%, one undo step;
+  Clothes tab, a try-on that says so; then at +1, the Character tab's export offered `body_feminine_average_scale+1_1-12.stl`,
+  102 mm tall with its peg, and `head_oval_scale+1_1-12.stl`, 58 mm.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

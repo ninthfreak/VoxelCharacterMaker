@@ -352,6 +352,30 @@ func shown_head() -> String:
 	return c.head_shape if c != null else head_shape
 
 
+## The scale: the character's own.
+func shown_scale() -> int:
+	var c := who()
+	return c.scale if c != null else editor.scale_step
+
+
+## A scale chosen on the row here is the character's own (on the other tabs it is only tried on). One undo step, as
+## a body is: a slider held and moved is one step, made when it is let go.
+func scale_chosen(step: int) -> void:
+	var c := who()
+	if c == null:
+		super(step)                                      # no character: the plain figure, at the scale chosen
+		return
+	if _guard > 0:
+		return
+	var was := c.scale
+	c.scale = step
+	editor.scale_step = step                             # its own now: nothing else is being tried on in its place
+	if not _body_dragging and was != step:
+		editor.commit("Set scale of %s" % c.name, self)
+	_refresh_summary()
+	rebuild()
+
+
 ## The build kept under a short body: the character's own.
 func shown_build_kept() -> int:
 	var c := who()
@@ -388,12 +412,14 @@ func body_drag_started() -> void:
 func body_drag_ended() -> void:
 	var c := who()
 	if c != null and not _body_before.is_empty() and _body_of(c) != _body_before:
-		editor.commit("Set body of %s" % c.name, self)
+		var only_scale := _body_of(c).slice(0, 3) == _body_before.slice(0, 3)
+		editor.commit(("Set scale of %s" if only_scale else "Set body of %s") % c.name, self)
 	_body_before = []
 
 
+## The values the body's row sets: the body's two and its switch, and the scale.
 static func _body_of(c: CharacterDef) -> Array:
-	return [c.body_type, c.body_build, c.body_short]
+	return [c.body_type, c.body_build, c.body_short, c.scale]
 
 
 func body_chosen() -> void:
@@ -896,6 +922,7 @@ func _refresh_summary() -> void:
 	if editor.library.body(c.body_id) != null:
 		body_name = editor.library.body(c.body_id).display_name()
 	lines.append("Body: %s, %s head, %s skin" % [body_name, c.head_shape, c.skin_tone])
+	lines.append("Scale: %s" % LowpolyAssembler.scale_words(c.scale))
 	lines.append("Eyelids: %s; brows %s" % [EyeLids.display_name(c.lids),
 		"follow the hair color" if shown.brow_hair.is_empty() else shown.brow_hair])
 	lines.append("Eyes: %s, %s" % [c.eye_color, _in_palette(eyes.name, eyes.palettes.size(), shown.eye_palette)

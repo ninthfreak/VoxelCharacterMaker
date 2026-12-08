@@ -45,6 +45,24 @@ extends RefCounted
 const BULK_UNIT := 0.48
 const FACE_PIECE := "face"
 
+## A character's scale (owner, 2026-12: "just another way to add visual variety to a theoretical crowd of people"):
+## the whole figure drawn bigger or smaller, evenly, head and all, by one of five steps of 4%: 92%, 96%, 100%, 104%,
+## 108%. Nothing is built differently: the figure is the same, drawn bigger (LowpolyRig), so clothes, hair and
+## poses are as they are at 100%, and nothing can come through anything that does not at 100%. A file keeps the
+## step, not the size, so a different step here changes every character evenly.
+const SCALE_STEP := 0.04
+const SCALE_STEPS := 2                     ## steps each way: -2 to 2
+
+
+## How much bigger a character of this scale step is drawn than its files (1.0 at 0).
+static func scale_of(step: int) -> float:
+	return 1.0 + SCALE_STEP * clampi(step, -SCALE_STEPS, SCALE_STEPS)
+
+
+## A scale step in words: "+1 (104%)", "0 (100%)", "-2 (92%)".
+static func scale_words(step: int) -> String:
+	return "%s%d (%d%%)" % ["+" if step > 0 else "", step, roundi(100.0 * scale_of(step))]
+
 
 static func assemble(library: LowpolyLibrary, req: CharacterRequest) -> LowpolyFigure:
 	var dressed := dress(library, req)
@@ -79,6 +97,7 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	var f: LowpolyFigure = dressed[0]
 	if copy:
 		f = f.copy()
+	f.scale = scale_of(req.scale)
 	var faced := f.polygons.size()
 	_draw_face(f, library.head(req.head_shape), library.body(req.body_id).head_raise, req,
 		GameColors.skin_tones(req.skin_tone)[1], dressed[1])

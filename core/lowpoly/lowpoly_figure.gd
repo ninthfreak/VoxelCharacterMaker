@@ -12,6 +12,9 @@ extends RefCounted
 
 var body_id := ""
 var head_shape := ""
+## how much bigger than its files it is drawn: the character's scale (LowpolyAssembler.scale_of). Every corner,
+## pivot and length here stays as the files have it; the rig draws the whole figure this much bigger, evenly.
+var scale := 1.0
 ## every corner, in the asset files' units
 var points := PackedVector3Array()
 ## the same corners in full precision (x, y, z of each in turn): what dressing, special shapes and cloth work from,
@@ -80,6 +83,7 @@ func copy() -> LowpolyFigure:
 	var c := LowpolyFigure.new()
 	c.body_id = body_id
 	c.head_shape = head_shape
+	c.scale = scale
 	c.points = points.duplicate()
 	c.points64 = points64.duplicate()
 	c.weights = weights.duplicate()

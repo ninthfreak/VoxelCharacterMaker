@@ -33,9 +33,9 @@ const APP_NAME := "Character Maker"
 const OLD_TAB_NAMES := {"Preview": "Character", "Face & Hair": "Character", "Hair": "Character"}
 ## How long a message stays up by the pointer.
 const TOAST_SECONDS := 4.5
-const EXPORT_BODY_TIP := "The body shown, bare and standing at rest, as an STL file to 3D print at 1:12, in millimeters. " \
+const EXPORT_BODY_TIP := "The body shown, at its scale, bare and standing at rest, as an STL file to 3D print at 1:12, in millimeters. " \
 	+ "Without its head: a peg stands up from the neck."
-const EXPORT_HEAD_TIP := "The head shown, bare, as an STL file to 3D print at 1:12, in millimeters. " \
+const EXPORT_HEAD_TIP := "The head shown, at its scale, bare, as an STL file to 3D print at 1:12, in millimeters. " \
 	+ "A file of its own, with a hole underneath for the body's peg."
 
 signal wardrobe_replaced
@@ -98,8 +98,24 @@ var head_shape: String:
 		if who == null:
 			_plain_head = value
 		_try_head = "" if who == null or value == who.head_shape else value
+## The scale on the stand (CharacterDef.scale: a step from -2 to 2), tried on as a body is: the current
+## character's own, unless another was chosen on a tab that makes parts. (Not `scale`: a Control has its own.)
+var scale_step: int:
+	get:
+		if _try_scale != NO_TRY:
+			return _try_scale
+		var who := current_character()
+		return who.scale if who != null else _plain_scale
+	set(value):
+		var who := current_character()
+		if who == null:
+			_plain_scale = value
+		_try_scale = NO_TRY if who == null or value == who.scale else value
 var _try_body := ""                  ## a body being tried on ("": the character's own)
 var _try_head := ""
+const NO_TRY := 99                   ## no scale is being tried on
+var _try_scale := NO_TRY
+var _plain_scale := 0
 var _plain_body := "male_average"    ## the figure shown when the wardrobe has no character
 var _kept_build := 50
 var _plain_head := "round"
@@ -401,6 +417,7 @@ func character_request() -> CharacterRequest:
 	var request := who.make_request(wardrobe) if who != null else CharacterRequest.make(body_id, head_shape, wardrobe)
 	request.body_id = body_id
 	request.head_shape = head_shape
+	request.scale = scale_step
 	return request
 
 
@@ -417,12 +434,13 @@ func _validate_character() -> void:
 func _to_own_body() -> void:
 	_try_body = ""
 	_try_head = ""
+	_try_scale = NO_TRY
 
 
 ## Whether the stand shows another body or head than the current character's own.
 func trying_on() -> bool:
 	var who := current_character()
-	return who != null and (body_id != who.body_id or head_shape != who.head_shape)
+	return who != null and (body_id != who.body_id or head_shape != who.head_shape or scale_step != who.scale)
 
 
 ## The current character as it is, on its own body and head (the Character tab). With no character, a plain figure.
@@ -694,13 +712,14 @@ func _on_file_menu(id: int) -> void:
 			_quit_when_safe()
 		FileMenu.EXPORT_BODY, FileMenu.EXPORT_HEAD:
 			_exporting = "body" if id == FileMenu.EXPORT_BODY else "head"
-			var body := library.body(body_id) if library != null else null
-			if body == null or library.head(head_shape) == null:
+			var shown := _shown()
+			var body := library.body(String(shown[0])) if library != null else null
+			if body == null or library.head(String(shown[1])) == null:
 				_message("There is no body or head to export.")
 				return
 			_export_dialog.title = "Export the body for printing" if _exporting == "body" else "Export the head for printing"
-			_export_dialog.current_file = PrintExport.body_file_name(body) if _exporting == "body" \
-				else PrintExport.head_file_name(head_shape)
+			_export_dialog.current_file = PrintExport.body_file_name(body, int(shown[2])) if _exporting == "body" \
+				else PrintExport.head_file_name(String(shown[1]), int(shown[2]))
 			if _export_dir.is_empty() and wardrobe != null and not wardrobe.path.is_empty():
 				_export_dir = wardrobe.path.get_base_dir()
 			if not _export_dir.is_empty():
@@ -708,21 +727,33 @@ func _on_file_menu(id: int) -> void:
 			_export_dialog.popup_centered_ratio(0.6)
 
 
-## Write the body or the head on the stand (`what`: "body" or "head") to `path`, as a solid to 3D print. Says what
-## was written, or why nothing was. Returns whether it wrote it.
+## The body, head and scale the tab showing shows: [body id, head shape, scale step]. The Character tab shows the
+## character's own, whatever is tried on elsewhere; the tabs that make parts, the stand's.
+func _shown() -> Array:
+	var ws := _current()
+	if ws == null:
+		return [body_id, head_shape, scale_step]
+	return [ws.shown_body(), ws.shown_head(), ws.shown_scale()]
+
+
+## Write the body or the head shown (`what`: "body" or "head"), at its scale, to `path`, as a solid to 3D print. Says
+## what was written, or why nothing was. Returns whether it wrote it.
 func export_for_printing(what: String, path: String) -> bool:
 	var target := path if path.to_lower().ends_with(".stl") else path + ".stl"
 	_export_dir = target.get_base_dir()
-	var body := library.body(body_id)
-	var head := library.head(head_shape)
-	var tris := PrintExport.body_solid(body) if what == "body" else PrintExport.head_solid(head)
+	var shown := _shown()
+	var body := library.body(String(shown[0]))
+	var head := library.head(String(shown[1]))
+	var step := int(shown[2])
+	var size := LowpolyAssembler.scale_of(step)
+	var tris := PrintExport.body_solid(body, size) if what == "body" else PrintExport.head_solid(head, size)
 	var made := PrintExport.check(tris)
 	if tris.is_empty() or int(made["open_edges"]) != 0 or int(made["pieces"]) != 1 or float(made["volume"]) <= 0.0:
 		_message("Could not make one closed solid of the %s, so nothing was written. (%d open edges, %d pieces)" \
 			% [what, int(made["open_edges"]), int(made["pieces"])])
 		return false
-	var title := "%s: %s, 1:%d, mm" % [APP_NAME, "body %s at rest, no head" % body.id if what == "body" \
-		else "head %s" % head.shape, PrintExport.SCALE]
+	var title := "%s: %s, scale %s, 1:%d, mm" % [APP_NAME, "body %s at rest, no head" % body.id if what == "body" \
+		else "head %s" % head.shape, LowpolyAssembler.scale_words(step), PrintExport.SCALE]
 	var err := PrintExport.write_stl(target, tris, title)
 	if err != OK:
 		_message("Could not write %s: %s" % [target, error_string(err)])
