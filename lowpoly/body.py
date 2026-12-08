@@ -513,8 +513,9 @@ def _unturned(sex, build):
     return spec, bands, polys, info
 
 
-def build(sex, build="average", head="round"):
-    """The body with one of the heads on it (heads.py). The body's own file leaves the head out.
+def build(sex, build="average", head="round", ears=None):
+    """The body with one of the heads on it (heads.py), with the ears of one kind (heads.EAR_KINDS; the first if not
+    given). The body's own file leaves the head out.
     bands: the band table at this body's heights. info: the crotch; the head's name; head_dz, how far the head is
     moved from the head library's heights to sit on this body's neck (0 but on a short body)."""
     import heads as head_library
@@ -524,10 +525,10 @@ def build(sex, build="average", head="round"):
         polys[i]["pts"] = np.roll(polys[i]["pts"], -1, axis=0)
     mirror_cuts(polys)
     dz = float(bands["neck"][1] - BANDS["neck"][1])
-    for r in head_library.build(head):
+    for r in head_library.build(head, ears=ears):
         if dz: r["pts"] = r["pts"] + np.array([0.0, 0.0, dz])
         polys.append(r)
-    info = dict(info, head=head, head_dz=dz)
+    info = dict(info, head=head, head_dz=dz, ears=ears or head_library.EAR_KIND)
     return dict(sex=sex, build=build, polys=polys, bands=bands, pivots=joint_pivots(spec["model"], bands),
                 shares=corner_shares(polys, bands), info=info)
 

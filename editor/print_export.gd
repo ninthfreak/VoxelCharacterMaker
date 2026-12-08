@@ -9,9 +9,9 @@ extends RefCounted
 ## - THE BODY: any body (a key body or one in between), bare, standing at rest (the body as built), its arms and feet
 ##   merged with it. The neck is cut level where the head's flat underside meets it, and a round PEG stands up from
 ##   the cut, its top chamfered.
-## - THE HEAD: any of the five, bare (no hair; the face is color only and is not in it), merged with its ears, upright
-##   with its flat underside at height 0, and a HOLE up into it for the peg: a little wider than the peg (FIT), a
-##   little deeper, chamfered at its mouth, and ending in a cone so it prints with no supports inside.
+## - THE HEAD: any of the five, bare (no hair; the face is color only and is not in it), merged with its ears (either
+##   kind), upright with its flat underside at height 0, and a HOLE up into it for the peg: a little wider than the
+##   peg (FIT), a little deeper, chamfered at its mouth, and ending in a cone so it prints with no supports inside.
 ## The peg and the hole are at the same place under the head on every body, so any head fits any body.
 ##
 ## A character's scale (LowpolyAssembler.scale_of: 92% to 108%) makes the body and the head that much bigger or
@@ -109,8 +109,8 @@ static func peg_center() -> Vector2:
 
 
 ## A file name that says what is in it: "body_masculine_heavy_1-12.stl", "body_type30_build85_1-12.stl",
-## "body_type30_short_1-12.stl"; "head_round_1-12.stl"; at a scale step other than 0, "..._scale+1_1-12.stl",
-## "..._scale-2_1-12.stl".
+## "body_type30_short_1-12.stl"; "head_round_1-12.stl", and with ears other than the usual "head_round_small_ears_1-12.stl";
+## at a scale step other than 0, "..._scale+1_1-12.stl", "..._scale-2_1-12.stl".
 static func body_file_name(body: LowpolyLibrary.Body, step: int = 0) -> String:
 	var what := ""
 	if body.sex == LowpolyLibrary.MIX:
@@ -120,8 +120,9 @@ static func body_file_name(body: LowpolyLibrary.Body, step: int = 0) -> String:
 	return "body_%s%s_1-%d.stl" % [what, _scaled(step), SCALE]
 
 
-static func head_file_name(shape: String, step: int = 0) -> String:
-	return "head_%s%s_1-%d.stl" % [shape, _scaled(step), SCALE]
+static func head_file_name(head: LowpolyLibrary.Head, step: int = 0) -> String:
+	var ears := "" if head.ear_kinds.is_empty() or head.ears == head.ear_kinds[0] else "_%s_ears" % head.ears
+	return "head_%s%s%s_1-%d.stl" % [head.shape, ears, _scaled(step), SCALE]
 
 
 static func _scaled(step: int) -> String:

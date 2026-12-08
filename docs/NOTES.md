@@ -3865,6 +3865,50 @@ today's ear and want to come back to it. Nothing about ears is built. What the m
   pointed ear would come through (in the mock-up one did, until the hood measured along the ear's edges too); printing merges it into the head.
 - **Any large ear that grows upward shows through a bob from the side**; today's ear stays hidden under one.
 
+## 4zzzg. The ears: upright octagons, usual and small (owner, 2026-12: "I don't like the way the top of the ear is a downward slope"; "How about more of a "Mr. Potatohead" style ears, except of course low poly? From the front they would look like an octagon stretched vertically"; "the top and bottom can be symmetrical, in fact I think they should be. It just needs to be a simple, cartoony, representation"; "thin over thick. But I think it's too stretched vertically, and the tilt it's at makes it look asymmetrical when viewed face on"; "For the standard ear, 2.4 will work. Small ear can be about the size of 1.8, but with the same connection area to the head if that makes design simpler.")
+
+The wedge ear (4zzzf) is gone. Mock-ups went through a flat top, octagons of four heights, thick and thin, and an
+octagon tilted to the side seam; the owner chose the upright thin one, 2.4 tall, and a small one of 1.8.
+- **The rule** (`heads.py` `ear`): the octagon's front face lies in the ear's front plane (`ear_planes`: through the
+  side seam, `EAR_CLEAR` in front of it), upright in that plane, its bottom edge level and pointing out. 1.4 wide
+  (`EAR_OUT`), its corners cut by 1/(2+√2) of the width and of the height so the eight sides are even on a square,
+  centered on height 32.575 (`EAR_MID`: the middle of the old ear). Its inner edge is 0.1 inside the head at the
+  seam's narrower end (`EAR_IN`). It runs straight back 0.8 (`EAR_DEEP`), and the back face's two inner corners are
+  moved out along the level to stay in the facet behind the seam, so no corner of the ear shows inside the head
+  from outside. 12 polygons an ear: front, back, six flat sides, and the two inner slanted sides split in two.
+- **Measured**: 1.36 to 1.40 off the skull on the five heads (a bob stands 1.5 off; at 1.5 wide the ear stood 1.49
+  to 1.50 and specks showed through a bob, so it was narrowed); its inner edge 0.09 or more inside the head.
+- **The small ear and "the same connection area"**: the ear is its own closed piece pushed into the head, so nothing
+  is fitted to it and the area it meets the head with makes nothing simpler. The small ear is the usual one at 1.8
+  tall, the same width and depth, about the same middle. Recommendation, not a decision: keep it so; a small ear
+  with the usual one's root would be a trapezoid, not an octagon.
+- **Every head file has both kinds** (format version 5: `"ear_kinds": {"usual": {"tall": 2.4}, "small": {...}}`, and
+  each ear polygon has `"ears"`). A character's head is the file with the other kind left out; every corner is kept,
+  so the corners are numbered the same with either. Python `heads.with_ears(data, kind)`; Godot
+  `Head.with_ears(kind)`, `LowpolyLibrary.head(shape, ears)` (a kind no head has gives the usual) and
+  `ear_kinds()`. `body.build(..., ears=)`.
+- **What follows the ear by itself**: the glasses' arms rest on its top (lower on small ears by the difference in
+  their tops); the gas mask's straps go round it; printing merges it into the head.
+- **What does not move**: hair on the sides ends at 34.175 above the ear and sideburns on a bald head stop there.
+  That was the old ear's top; it is now `ABOVE_EAR` in `hair.py`, `facial_hair.py` and their Godot twins. The new
+  ear's top is 33.775 (small: 33.475), so a little skin shows between. Moving the line would change every hair
+  style and every bald beard; it was left.
+- **The cap check** (`check.py`, `TestLowpoly._ears_and_a_cap`): the old ear filled the corner of the region cover,
+  so a cap ended at its faces. The octagon is smaller and stands inside that corner. The check is now about the
+  corner: beside the ear none of a cap in front of the plane of the ear's front, none under 31, its edge reaching out
+  its full thickness along both.
+- **A known limit**: an item covering `mid_head.*.B` covers round the ear and the ear stands through it. No item
+  does today (caps end in front of the ear's plane and at 31; the hood is a shape of its own).
+- **The character**: `CharacterDef.ears` ("usual" or "small", saved by name; wardrobe file version 18, an older
+  character has the usual ears) through `CharacterRequest.ears` to the assembler and the dressed figure's cache key.
+  The editor: an Ears menu just under Eye size on the Character tab's Face & hair page (Usual, Small), one undo
+  step ("Set ears of Farmer"); the Who page says "Ears: Small". The stand on the other tabs has the usual ears. A
+  head exported for printing has the ears shown, and its file name says "small_ears" when they are small.
+- **Checked**: `heads.py` (every head, both kinds: mirrored, 12 polygons, front in the plane, the same top and
+  bottom, the size, buried at the seam, off the head at most 1.45, on no head corner); `tests/lowpoly_expected.json`
+  has two dressed figures, a pair of glasses and a gas mask on small ears; Godot's glasses and gas mask shape checks
+  run on both kinds of every head; `TestLowpoly._ears`, `TestCharacters._ears`, and the editor's menu.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
@@ -3904,5 +3948,5 @@ Carried from `SPEC.md` section 13, plus what building raised:
    vanishes on a dark backdrop, leaving its lighter hem as a floating line;
    mock-ups: hem in the cape's color, or a blue cloak colorway). Neither
    is built; the mock-ups were scratch renders.
-9. **The ears** (4zzzf): the owner dislikes today's ear and wants to come back
-   to it, with variety (larger, smaller, pointed) in mind. Nothing built yet.
+9. **The ears: decided** (4zzzg): upright octagons, usual and small, built.
+   A larger ear and pointed ears are left for later (4zzzf).

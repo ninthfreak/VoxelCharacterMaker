@@ -40,7 +40,9 @@
    area, is the same on both sides, in the colors the game works out, and under the eyes; stubble and short lie
    flush, medium and long stand out by exactly their bulk; the mustache is clear of the eyes and hangs over the mouth.
    On a short body the head, the face and the facial hair are the average's, moved down with the head.
-9. Ears: a cap that leaves the nape bare ends at the ear's front and bottom at any thickness.
+9. Beside the ear: a cap that leaves the nape bare ends square at the side seam and at 31 at any thickness. (The
+   ears themselves, both kinds, are checked with the heads: upright octagons, inside the head at their inner edge,
+   under a bob.)
 10. Hair (the character's own values: a cut of four areas, a front, a back, something on top): the values, the stock
    styles and every number it is built from are the game's; every stock style leaves every head one closed surface,
    the same on both sides, the ears bare; on a figure it is in the colors the game works out, stands off the head by
@@ -202,10 +204,10 @@ for body_id in between:
 print("== heads ==")
 layout = None
 for name in hd.NAMES:
-    polys = hd.build(name)
+    polys = hd.build(name, ears="all")                               # every kind of ear, as the file has them
     ok, text = hd.check(name, polys)
     print(text)
-    expect(ok, f"{name}: geometry, regions, size, and a flat patch for each eye")
+    expect(ok, f"{name}: geometry, regions, size, a flat patch for each eye, and its ears")
     shape = [(len(r["pts"]), r["key"]) for r in polys]
     layout = layout or shape
     expect(shape == layout, f"{name}: the same layout of polygons and regions as the other heads")
@@ -634,7 +636,7 @@ else:
     for n in hd.NAMES:
         for hair, color in ((False, "auburn"), (True, "black"), (True, "teal 3")):     # bald, or a short cut; a natural color, or one of the 64
             crop = w.hair(short_cut) if hair else []
-            top = hd.BELT[1] if hair else fh.EAR_TOP                    # the sideburns end at the hair, or at the top of the ear
+            top = hd.BELT[1] if hair else fh.ABOVE_EAR                  # the sideburns end at the hair, or just above the ear
             for parts in [(p,) for p in fh.PARTS] + [fh.PARTS]:
                 for length in fh.LENGTHS:
                     item = w.facial_hair(parts, length)
@@ -680,24 +682,24 @@ else:
     expect(symmetric and clash == 0 and under == 0 and whole, "the mustache is the same on both sides and clear of the eyes in every lid state, at every eye size; "
                                                               "once it is more than stubble the mouth is cut where it hangs over it, and under stubble the mouth is whole")
 
-    # ---- ears and what is worn on the head: a cap that leaves the nape bare ends at the ear's front and bottom, at any
-    # thickness (heads.py: the ear's front and bottom stand straight out the way a region's cover stands off the head
-    # there, 1 mm out of it). It was a hair style, when hair was made of regions.
-    print("== ears, and a cap round them ==")
+    # ---- what is worn on the head beside the ear: a cap that leaves the nape bare ends square at the side seam and at
+    # 31, at any thickness, in the planes the ear's front is made from (heads.ear_planes, 1 mm out of the cap's edge).
+    # It was a hair style, when hair was made of regions. The ear (an octagon since 2026-12) no longer fills that corner:
+    # it stands through such a cap where the cap is thinner than the ear stands out. No item covers there today.
+    print("== a cap beside the ear ==")
     import copy
 
     def samples(p, k=8):
         """Points all over a polygon, cut into the fan of triangles it is drawn as (from its first corner)."""
         return np.array([p[0] + i / k * (p[t] - p[0]) + j / k * (p[t + 1] - p[0])
                          for t in range(1, len(p) - 1) for i in range(k + 1) for j in range(k + 1 - i)])
-    clear = True; reach = True; tops = True; margin = 9.0; dressed = 0
+    clear = True; reach = True; margin = 9.0; dressed = 0
     s4 = hd.HALF // 2
     for n, sex, build_name in [(n, "female", "average") for n in hd.NAMES] + [("strong", "male", "short")]:
         b = lb.build(sex, build_name, head=n); up = np.array([0.0, 0.0, b["info"]["head_dz"]])
         p0, front, low, way = hd.ear_planes(n, [r for r in hd.build(n) if r["at"][0] != "ear"])
         p0 = p0 + up; low += up[2]; corner = hd.rings(n)[3][s4] + up
-        top = max(v[2] for r in b["polys"] if r.get("at") == ("ear", "L") for v in r["pts"])
-        tops &= abs(top - up[2] - fh.EAR_TOP) < 1e-9
+        top = fh.ABOVE_EAR + up[2]                                   # where hair on the sides ends above the ear
         for bulk in (1, 2, 3):
             cap = f"check_cap_{bulk}"                                # the crown and the back of the mid head; the nape bare
             w.items[cap] = dict(name=cap, category="hat", draw_order=80, layer="clothes", edge_style="soft", mirror=True, roles=["cloth"],
@@ -708,7 +710,7 @@ else:
                 cloth = [q["pts"] for q in look.polys if q.get("by") == cap]
                 pts = np.concatenate([samples(p) for p in cloth])
                 pts[:, 0] = lb.CX + np.abs(pts[:, 0] - lb.CX)        # both sides, each as the left
-                beside = pts[pts[:, 2] < top - 1e-9]                  # no higher than the ear
+                beside = pts[pts[:, 2] < top - 1e-9]                  # beside the ear, under where hair ends above it
                 ahead = float(((beside - p0) @ front).max())
                 margin = min(margin, -ahead)
                 clear &= ahead < -1e-6 and bool(pts[:, 2].min() >= low + hd.EAR_CLEAR - 1e-9)
@@ -716,10 +718,10 @@ else:
                 if not beard:                                        # (a beard beside it turns the corner a hair's breadth)
                     reach &= any(np.linalg.norm(np.array(p) - out, axis=1).min() < 1e-6 for p in cloth)
                 dressed += 1
-    expect(clear and reach and tops,
+    expect(clear and reach,
            f"a cap with the nape bare ({dressed} ways: five heads and a short body, thickness 1 to 3, with and without a "
-           f"full beard): none of it in front of the ear or under it, {margin * 42:.1f} mm or more inside the ear's front and bottom; "
-           f"bare-faced, its edge reaches out its full thickness along them; the sideburns stop at the ear's top")
+           f"full beard): beside the ear none of it in front of the plane of the ear's front or under 31, {margin * 42:.1f} mm or more "
+           f"inside them; bare-faced, its edge reaches out its full thickness along them")
 
     # ---- hair: the character's own values (hair.py): a cut of four areas, a front, a back, something on top
     print("== hair ==")

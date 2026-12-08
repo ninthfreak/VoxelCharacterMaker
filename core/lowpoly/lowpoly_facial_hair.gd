@@ -30,7 +30,8 @@ const STEPS := {"stubble": 0.0, "short": 0.0, "medium": 0.5, "long": 1.0}
 ## where it stands among what is drawn on the head: under hair (70) and a face accessory (67), over clothes
 const DRAW_ORDER := 65
 
-const EAR_TOP := 34.175             ## on a bald head a sideburn stops at the top of the ear (its root's front: heads.py, 31 - EAR_CLEAR + EAR_TALL)
+const ABOVE_EAR := 34.175           ## on a bald head a sideburn stops here, and hair on the sides above the ear (LowpolyHair):
+                                    ## the top of the ear before 2026-12; the octagon ears (heads.py) are lower
 ## the top of the cheeks: beside the mouth, then at the next two corners round the head (then the foot of the
 ## sideburn, the head's fourth ring)
 const CHEEK_LINE := [29.95, 30.15, 30.55]
@@ -171,7 +172,7 @@ static func areas(head: LowpolyLibrary.Head, hair: bool) -> Array:
 				planes.append(_line(corners[c], corners[(c + 1) % 4], face, middle))
 			out.append(["mustache", ring.call(3, 0, s), planes])
 		# the sideburn: the column in front of the ear, from its foot up to the hair or the top of the ear
-		out.append(["sideburns", ring.call(2, 3, s), [] if hair else [down.call(EAR_TOP)]])
+		out.append(["sideburns", ring.call(2, 3, s), [] if hair else [down.call(ABOVE_EAR)]])
 		# the goatee: under the mouth, then a strip down the front of the jaw and under the chin
 		out.append(["goatee", ring.call(3, 0, s), [goatee_in, down.call(MOUTH_FLOOR)]])
 		for band in [4, 5]:

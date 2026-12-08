@@ -1380,6 +1380,48 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 		and absf(wide.call(pv.view.lowpoly_rig.figure) - usual) < 1e-9, "Ctrl+Z: the usual eyes again, and the menu says so",
 		"%d, menu %s, %.3f wide" % [who.eye_size, Workspace.option_value(pv._eye_size_pick), wide.call(pv.view.lowpoly_rig.figure)])
 
+	# the ears: the person's own, a menu under Eye size; one undo step; on every tab, as the character is
+	var ears := pv._ears_pick
+	var ear_tall := func(f: LowpolyFigure) -> float:         # how tall the figure's ears are: the tallest of their octagons
+		var tallest := 0.0
+		for poly in f.polygons:
+			if String(poly["at"]) == "ear" and (poly["corners"] as PackedInt32Array).size() == 8:
+				var lo := INF
+				var hi := -INF
+				for k in poly["corners"]:
+					lo = minf(lo, f.point64(k)[2])
+					hi = maxf(hi, f.point64(k)[2])
+				tallest = maxf(tallest, hi - lo)
+		return tallest
+	var at := ed.history._at                                 # (after an undo an edit replaces the step undone)
+	t.check(ears.item_count == 2 and ears.get_item_text(0) == "Usual" and ears.get_item_text(1) == "Small"
+		and Workspace.option_value(ears) == "usual" and not ears.disabled and ears.is_visible_in_tree()
+		and ears.get_parent().get_index() == pv._eye_size_pick.get_parent().get_index() + 1
+		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 2.4) < 1e-9,
+		"the Ears menu, just under Eye size: Usual, Small; the farmer's are the usual, 2.4 tall")
+	ears.select(1)
+	ears.item_selected.emit(1)
+	t.check(who.ears == "small" and ed.history._at == at + 1 and ed.history.undo_label().contains("Set ears of Farmer")
+		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 1.8) < 1e-9 and pv._summary.text.contains("Ears: Small"),
+		"Small chosen: the farmer's ears are 1.8 tall on the figure, one undo step, and the Who page says so",
+		"%s, %.3f tall; %s" % [who.ears, ear_tall.call(pv.view.lowpoly_rig.figure), ed.history.undo_label()])
+	ears.select(1)
+	ears.item_selected.emit(1)
+	t.check(ed.history._at == at + 1, "choosing the ears it has already is no edit")
+	ed.show_tab("Clothes")
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ON
+	ed.clothes.rebuild()
+	var there_tall: float = ear_tall.call(ed.clothes.view.lowpoly_rig.figure)
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
+	ed.show_tab("Character")
+	pv.show_section("Face & hair")
+	t.check(absf(there_tall - 1.8) < 1e-9 and Workspace.option_value(pv._ears_pick) == "small",
+		"on the Clothes tab the character has its small ears, and back here the menu still says Small", str(there_tall))
+	ed.undo()
+	who = ed.wardrobe.character("farmer")
+	t.check(who.ears == "usual" and Workspace.option_value(pv._ears_pick) == "usual"
+		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 2.4) < 1e-9, "Ctrl+Z: the usual ears again, and the menu says so")
+
 
 ## Panels that share an item see each other's edits; the camera lets go; a new wardrobe starts afresh.
 static func _panels_together(t: TestReport, ed: CharacterEditor) -> void:

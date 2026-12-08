@@ -47,6 +47,7 @@ var _mixed: Dictionary = {}       ## "mix_25_50" -> LowpolyLibrary.Body: the bod
 ## the region table (SPEC.md 3.4): every band, its heights and part family; the same on every body
 var regions: RegionMap = null
 var heads: Dictionary = {}        ## "round" -> LowpolyLibrary.Head
+var _eared: Dictionary = {}       ## "round|small" -> that head with only those ears (head())
 var errors: Array[String] = []
 
 
@@ -94,10 +95,16 @@ class Head extends RefCounted:
 	var points := PackedVector3Array()
 	## the same corners in full precision: x, y, z of each in turn
 	var points64 := PackedFloat64Array()
-	## {corners: PackedInt32Array, region: String, at: Array, at_key: String}; `at` says where on the head the
-	## polygon is: ["ring", ring band, place round it], ["crown", place], ["base", quarter] or ["ear", side];
-	## at_key is the same as one word ("ring|3|0")
+	## {corners: PackedInt32Array, region: String, at: Array, at_key: String, ears: String}; `at` says where on the
+	## head the polygon is: ["ring", ring band, place round it], ["crown", place], ["base", quarter] or ["ear", side];
+	## at_key is the same as one word ("ring|3|0"); an ear's polygon says which kind of ear it is in `ears` ("" for
+	## the rest). A head as the file has it carries every kind of ear; a character's head (LowpolyLibrary.head with
+	## the kind) only its own.
 	var polygons: Array = []
+	## the kinds of ear the file has, the usual first (lowpoly/heads.py EAR_KINDS)
+	var ear_kinds: Array[String] = []
+	## the kind of ear this head's polygons carry; "" for every kind, as the file has them
+	var ears := ""
 	## the seven rings, top to bottom: each fourteen points from the front center round the figure's left, x, y, z
 	## of each in turn, in full precision
 	var ring_points: Array[PackedFloat64Array] = []
@@ -115,6 +122,31 @@ class Head extends RefCounted:
 	## How deep the face is at x (across): the depth of its patch there. lowpoly/heads.py face_y.
 	func face_y(x: float) -> float:
 		return plane_y + absf(x - mirror_x) * tan(deg_to_rad(bend_degrees))
+
+	## This head with the ears of one kind only, the other kinds' polygons left out (lowpoly/heads.py with_ears): the
+	## corners, rings and face are shared, not copied. A kind it does not have: its usual ears.
+	func with_ears(kind: String) -> Head:
+		if not (kind in ear_kinds):
+			kind = ear_kinds[0] if not ear_kinds.is_empty() else ""
+		var h := Head.new()
+		h.shape = shape
+		h.points = points
+		h.points64 = points64
+		h.ring_points = ring_points
+		h.ring_z = ring_z
+		h.mirror_x = mirror_x
+		h.depth_center_y = depth_center_y
+		h.face_flat = face_flat
+		h.face_half_width = face_half_width
+		h.plane_y = plane_y
+		h.bend_degrees = bend_degrees
+		h.ear_kinds = ear_kinds
+		h.ears = kind
+		for p in polygons:
+			var e := String((p as Dictionary)["ears"])
+			if e.is_empty() or e == kind:
+				h.polygons.append(p)
+		return h
 
 
 static func body_path(sex: String, build: String) -> String:
@@ -184,6 +216,7 @@ func load_all() -> bool:
 	bodies.clear()
 	_mixed.clear()
 	heads.clear()
+	_eared.clear()
 	var table := JsonIO.read_dict(regions_path())
 	if String(table.get("format", "")) != "lowpoly_regions" or not table.has("regions"):
 		errors.append("%s: not a region table" % regions_path())
@@ -322,8 +355,30 @@ func _mix(body_type: int, body_build: int, short: bool) -> Body:
 	return b
 
 
-func head(shape: String) -> Head:
-	return heads.get(shape, null) as Head
+## A head by shape, with the ears of one kind (Head.ear_kinds; "" or one it does not have: the usual): what a
+## character's figure is built from. null if there is no such head.
+func head(shape: String, ears: String = "") -> Head:
+	var full := heads.get(shape, null) as Head
+	if full == null:
+		return null
+	var kind := ears if ears in full.ear_kinds else (full.ear_kinds[0] if not full.ear_kinds.is_empty() else "")
+	var key := "%s|%s" % [shape, kind]
+	if not _eared.has(key):
+		_eared[key] = full.with_ears(kind)
+	return _eared[key] as Head
+
+
+## The kinds of ear every head has, the usual first.
+func ear_kinds() -> Array[String]:
+	for shape in HEAD_SHAPES:
+		if heads.has(shape):
+			return (heads[shape] as Head).ear_kinds
+	return []
+
+
+## A kind of ear in words, for the editor: "Usual", "Small".
+static func ear_words(kind: String) -> String:
+	return kind.capitalize()
 
 
 # ------------------------------------------------------------------- reading ---
@@ -420,7 +475,9 @@ static func _read_head(data: Dictionary, shape: String) -> Head:
 		for k in at.size():
 			words.append(String(at[k]) if k == 0 else str(int(at[k])))
 		h.polygons.append({"corners": corners, "region": String(poly.get("region", "")), "at": at,
-			"at_key": "|".join(words)})
+			"at_key": "|".join(words), "ears": String(poly.get("ears", ""))})
+	for kind in (data.get("ear_kinds", {}) as Dictionary):
+		h.ear_kinds.append(String(kind))
 	# A ring's corner is one of the head's corners. The file gives the rings in full and the corners to four decimals:
 	# each corner on a ring is read as the ring has it, so that the head here is the head lowpoly/ cuts hair and
 	# facial hair into (its own, in full). Cut along the rings from corners a hair's breadth off them, two polygons

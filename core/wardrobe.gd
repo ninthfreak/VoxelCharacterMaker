@@ -68,11 +68,13 @@ extends RefCounted
 ##  17  a saved character has an eye size (owner, 2026-12; LowpolyFace.size_of): "eye_size", a step from -1 to 1, 10%
 ##      a step, the eyes drawn that much bigger or smaller about their own middles. An older file's character is at
 ##      0, as it was.
+##  18  a saved character has its ears (owner, 2026-12; LowpolyLibrary.ear_kinds): "ears", "usual" or "small". An
+##      older file's character has the usual ears.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 17                 ## 17: a character has an eye size (16: a scale; 15: its body is two values...)
+const VERSION := 18                 ## 18: a character has its ears (17: an eye size; 16: a scale; 15: its body...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed

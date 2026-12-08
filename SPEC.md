@@ -111,6 +111,28 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     just behind the top edge of a medium or long one. Left so (owner, 2026-12: "The beard thing is fine") rather than lower the cheeks of every beard; the check
     holds it to 0.025.
   - The file keeps the step (version 17, `eye_size`); an older character's eyes are the usual size.
+- **A character also has its ears** (owner, 2026-12): **usual** or **small**. The old ear, a wedge sloping down to
+  its tip, was replaced ("I don't like the way the top of the ear is a downward slope"). The new one is a
+  "Mr. Potato Head" ear, low-poly: seen from the front, an **upright octagon**, the same top and bottom ("a simple,
+  cartoony, representation that reads properly as what it's supposed to be"), **thin** ("thin over thick"), not
+  tilted ("the tilt it's at makes it look asymmetrical when viewed face on").
+  - The usual ear is **2.4 tall** and the small one **1.8** ("For the standard ear, 2.4 will work. Small ear can be
+    about the size of 1.8"); both **1.4 wide** (out from the head) and **0.8 deep**, the corners cut so all eight
+    sides are even, about the same middle (height 32.575, a little under the middle of the eyes, 33).
+  - Its front face lies in the plane of the head's side seam, 1 mm in front of it, so it faces forward: from the
+    front it is the octagon, from the side a thin edge. It stands straight out and runs straight back. Its inner edge is pushed 0.1 into the head; it is a
+    separate closed piece, and nothing of the head is cut for it. The owner offered "the same connection area to
+    the head if that makes design simpler": it does not, so the small ear is the usual one made smaller.
+  - It stands at most 1.40 off the head, under the 1.5 a bob stands off, so a bob still covers it.
+  - Every head file has both kinds; a character's head is the file with the other kind left out
+    (`LowpolyLibrary.head(shape, ears)`, `heads.py` `with_ears`). Glasses rest on the top of whichever it has, and a
+    gas mask's straps go round them.
+  - Hair on the sides still ends at 34.175 above the ear, and on a bald head sideburns still stop there
+    (`ABOVE_EAR`, which was the old ear's top), so there is skin between them and the ear's top (33.775 usual,
+    33.475 small). Left so: moving that line changes every hair style.
+  - An item that covers the back of the mid head (`mid_head.*.B`) covers round the ear, and the ear stands through
+    it. Nothing does that today: caps end at 31 and in front of the ear's plane, and the hood is a shape of its own.
+  - The file keeps the kind by name (version 18, `ears`); an older character has the usual ears.
 - **Joints: the body is one skin that bends.** Each corner follows one part, or several in a fixed share (blended
   skinning). Rigid pieces with rounded ends were built and compared, and rejected for the body
   (`lowpoly/renders/joints_rigid_or_bend.png`). **Clothing may need to be different** from the body at the joints;
@@ -472,11 +494,10 @@ fit — §5); strong keeps its square jaw under a
 rounded crown; boxy stays boxy. *(Low-poly, owner 2026-12: under the jaw both draw in toward the neck; neither ends
 in a flat base as wide as the jaw.)*
 
-*Low-poly ears (owner, 2026-12; NOTES 4zzl, 4zzm):* each ear sits at the lower front corner of the facet it is on
-(behind the side seam, between heights 31 and 37). Its front and bottom stand straight out of the head the way hair
-stands off it there, 1 mm outside the hair's edge, so hair on that facet ends at the ear's front and bottom
-at any thickness and does not grow in front of the ear or under it. The ear narrows toward its tip at the back and top
-only; its root and tip are the sizes they were.
+*Low-poly ears (owner, 2026-12):* an upright octagon on each side, usual or small (section 0). Until 2026-12 each ear
+filled the lower front corner of the facet it is on, its front and bottom standing out the way hair stands off the
+head there (NOTES 4zzl, 4zzm); the corner of the region cover is still lifted that way, so hair and a cap end along
+the same lines, now in front of and under the ear rather than at its faces.
 
 ## 5. Faces: eyes, lids and brows
 
@@ -634,7 +655,8 @@ character's body is three values (version 15: `body_type`, `body_build`, `body_s
 names one of the twelve bodies (`body_id`), and opens as that body. A saved character has a scale (version 16:
 `scale`, a step from -2 to 2; section 0); in an older file every character is at 0, and a value past the ends is
 read as the end. A saved character has an eye size (version 17: `eye_size`, a step from -1 to 1; section 0), the
-same way.
+same way. A saved character has its ears (version 18: `ears`, "usual" or "small"; section 0); in an older file every
+character has the usual ears.
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
@@ -947,6 +969,8 @@ Features (roughly in priority order):
 - **Eye size** is a menu just under Eye color: Smaller (90%), Usual (100%), Larger (110%). A choice is one undo
   step ("Set eye size of Farmer"), and the Who page gives it ("Eye size: Larger (110%)"). A menu, as every other
   choice on that page is; three places do not need a slider.
+- **Ears** is a menu just under Eye size: Usual, Small. One undo step ("Set ears of Farmer"); the Who page gives it
+  ("Ears: Small"). The person's own: the other tabs show the character with them, and the stand has the usual ears.
 - **Wardrobe panel:** items list (category, **layer**). The Clothes tab's
   list and the Character tab's both put clothes under a heading for each layer, the outermost at the top, so the
   order read down the list is the order seen on the figure.
@@ -981,7 +1005,7 @@ Features (roughly in priority order):
     rest whatever pose is shown, its arms and feet merged with it into one closed solid. The neck is cut level where the head's flat
     underside meets it, and a peg 5 mm across stands 8 mm up from the cut, its top chamfered.
   - **The head:** the head the tab shows, at the character's scale, bare (no hair; the face is color only and is not in it), merged with its
-    ears, upright on its flat underside, with a hole up into it for the peg: 0.15 mm wider all round (0.2 on the
+    ears (the character's own kind on the Character tab, the usual on the stand; a file name says "small_ears"), upright on its flat underside, with a hole up into it for the peg: 0.15 mm wider all round (0.2 on the
     first print), 0.5 mm deeper, its mouth chamfered, ending in a cone so it needs no supports.
   - The peg and the hole are at the same place under the head on every body, so any head fits any body: across at
     the middle, in depth half a unit behind it, which leaves at least 2.47 mm of neck round the peg on every body.
@@ -1100,7 +1124,6 @@ The two that still apply as written: the coordinate test from §2, and the wardr
   open jacket or a V-neck cannot show the layer underneath down the middle; and slots (at most one item per layer
   and body part), which the editor does not enforce.
 - Exact animation set and how faces change during animation (blink timing, talking).
-- **The ears** (owner, 2026-12: "The ear work has made me realize how much I dislike the original ears, we'll need
-  to come back to this"). Today's ear stays until then; variety (larger, smaller, pointed) is part of it.
-  `docs/NOTES.md` 4zzzf has what the mock-ups found.
+- **More kinds of ear.** Usual and small are built (section 0). A larger ear and pointed ears were asked for once
+  and set aside; what the mock-ups found is in `docs/NOTES.md` 4zzzf: an ear that grows upward shows through a bob.
 - Authoring canvas size (32 recommended) and whether the 24-wide reference box matters for gameplay.

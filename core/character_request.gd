@@ -11,6 +11,8 @@ extends RefCounted
 
 var body_id: String = "male_average"
 var head_shape: String = "round"
+## The kind of ear (LowpolyLibrary.ear_kinds): "" or "usual" for the usual ears, "small".
+var ears: String = ""
 ## How big the whole character is: a step from -2 to 2, 0 as the files are (LowpolyAssembler.scale_of).
 var scale: int = 0
 var wardrobe: Wardrobe = null

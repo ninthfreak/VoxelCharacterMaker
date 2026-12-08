@@ -409,6 +409,11 @@ func shown_head() -> String:
 	return head_shape
 
 
+## Override: the ears on the head this tab shows. The usual ones on the stand ("").
+func shown_ears() -> String:
+	return ""
+
+
 ## Override: a body, a head or a pose was chosen in the bar.
 func body_chosen() -> void:
 	rebuild()

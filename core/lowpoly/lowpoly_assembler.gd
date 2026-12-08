@@ -70,10 +70,10 @@ static func assemble(library: LowpolyLibrary, req: CharacterRequest) -> LowpolyF
 
 
 ## What dress() depends on, as text: two requests with the same key dress the same figure. Everything but the face's
-## own choices (eye set and its colors, lids, mouth, brow color): the body, head, skin tone and what is worn, with each
+## own choices (eye set and its colors, lids, mouth, brow color): the body, head and its ears, skin tone and what is worn, with each
 ## worn item and feature as it is now, so that any change to them is seen however it was made.
 static func dress_key(req: CharacterRequest) -> String:
-	var parts: Array = [req.body_id, req.head_shape, req.skin_tone, req.hair_color, req.solo_item, req.worn, req.features,
+	var parts: Array = [req.body_id, req.head_shape, req.ears, req.skin_tone, req.hair_color, req.solo_item, req.worn, req.features,
 		FacialHairSettings.clean(req.facial), _hair_of(req), req.hair_tie]
 	var w := req.wardrobe
 	if w != null:
@@ -99,9 +99,8 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 		f = f.copy()
 	f.scale = scale_of(req.scale)
 	var faced := f.polygons.size()
-	_draw_face(f, library.head(req.head_shape), library.body(req.body_id).head_raise, req,
-		GameColors.skin_tones(req.skin_tone)[1], dressed[1])
-	var head := library.head(req.head_shape)
+	var head := library.head(req.head_shape, req.ears)
+	_draw_face(f, head, library.body(req.body_id).head_raise, req, GameColors.skin_tones(req.skin_tone)[1], dressed[1])
 	var raise := library.body(req.body_id).head_raise
 	if MaskSettings.clean(req.mask).is_empty():
 		LowpolyGlasses.add(f, head, raise, req.glasses)              # a full-face mask is worn over them: not drawn
@@ -160,11 +159,11 @@ static func _item_colors(req: CharacterRequest, it: GarmentItem, palette: String
 ## library has no such body or head.
 static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 	var skin: Color = GameColors.skin_tones(req.skin_tone)[1]
-	var base := LowpolyFigure.make(library, req.body_id, req.head_shape, skin)
+	var base := LowpolyFigure.make(library, req.body_id, req.head_shape, skin, req.ears)
 	if base == null:
 		return []
 	var body := library.body(req.body_id)
-	var head := library.head(req.head_shape)
+	var head := library.head(req.head_shape, req.ears)
 	var raise := body.head_raise
 	var f := base
 	var whiskers := LowpolyFacialHair.whiskers(req)       # the character's own: no item is behind it

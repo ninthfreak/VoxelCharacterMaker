@@ -41,6 +41,9 @@ var body_id: String:
 		if not body_short:
 			body_build = int(v["build"])
 var head_shape: String = "round"
+## Its ears (owner, 2026-12): a kind of ear on every head (LowpolyLibrary.ear_kinds), "usual" or "small". An older
+## file's character has the usual ears, as it had.
+var ears: String = "usual"
 ## One of the six skin tones (GameColors.SKIN_TONE_NAMES), or, for a skin that is no natural tone, the name of any of
 ## the game's colors.
 var skin_tone: String = GameColors.DEFAULT_SKIN
@@ -112,7 +115,7 @@ var back_palette: String = ""
 ## The fields kept in the file as words, in this order: the fields above but id, which is the file's key, the body's
 ## values (body_type, body_build, body_short: two numbers and a yes or no), its scale and eye size (numbers) and what
 ## is worn (a list).
-const FIELDS: Array[String] = ["name", "head_shape", "skin_tone", "hair_color", "eye_color", "eye_set_id", "eye_palette",
+const FIELDS: Array[String] = ["name", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_set_id", "eye_palette",
 	"brow_hair", "lids", "mouth", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back", "hair_on_top",
 	"hair_tie", "mustache", "sideburns", "goatee", "cheeks", "accessory_id",
 	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette", "left_hip_id",
@@ -139,6 +142,7 @@ static func create(p_id: String, p_name: String) -> CharacterDef:
 func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	var request := CharacterRequest.make(body_id, head_shape, wardrobe)
 	request.scale = scale
+	request.ears = ears
 	request.skin_tone = skin_tone
 	request.hair_color = hair_color
 	request.eye_color = eye_color

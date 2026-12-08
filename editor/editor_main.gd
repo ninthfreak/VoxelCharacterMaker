@@ -714,12 +714,13 @@ func _on_file_menu(id: int) -> void:
 			_exporting = "body" if id == FileMenu.EXPORT_BODY else "head"
 			var shown := _shown()
 			var body := library.body(String(shown[0])) if library != null else null
-			if body == null or library.head(String(shown[1])) == null:
+			var head := library.head(String(shown[1]), String(shown[3])) if library != null else null
+			if body == null or head == null:
 				_message("There is no body or head to export.")
 				return
 			_export_dialog.title = "Export the body for printing" if _exporting == "body" else "Export the head for printing"
 			_export_dialog.current_file = PrintExport.body_file_name(body, int(shown[2])) if _exporting == "body" \
-				else PrintExport.head_file_name(String(shown[1]), int(shown[2]))
+				else PrintExport.head_file_name(head, int(shown[2]))
 			if _export_dir.is_empty() and wardrobe != null and not wardrobe.path.is_empty():
 				_export_dir = wardrobe.path.get_base_dir()
 			if not _export_dir.is_empty():
@@ -727,13 +728,13 @@ func _on_file_menu(id: int) -> void:
 			_export_dialog.popup_centered_ratio(0.6)
 
 
-## The body, head and scale the tab showing shows: [body id, head shape, scale step]. The Character tab shows the
-## character's own, whatever is tried on elsewhere; the tabs that make parts, the stand's.
+## The body, head, scale and ears the tab showing shows: [body id, head shape, scale step, ear kind]. The Character
+## tab shows the character's own, whatever is tried on elsewhere; the tabs that make parts, the stand's.
 func _shown() -> Array:
 	var ws := _current()
 	if ws == null:
-		return [body_id, head_shape, scale_step]
-	return [ws.shown_body(), ws.shown_head(), ws.shown_scale()]
+		return [body_id, head_shape, scale_step, ""]
+	return [ws.shown_body(), ws.shown_head(), ws.shown_scale(), ws.shown_ears()]
 
 
 ## Write the body or the head shown (`what`: "body" or "head"), at its scale, to `path`, as a solid to 3D print. Says
@@ -743,7 +744,7 @@ func export_for_printing(what: String, path: String) -> bool:
 	_export_dir = target.get_base_dir()
 	var shown := _shown()
 	var body := library.body(String(shown[0]))
-	var head := library.head(String(shown[1]))
+	var head := library.head(String(shown[1]), String(shown[3]))
 	var step := int(shown[2])
 	var size := LowpolyAssembler.scale_of(step)
 	var tris := PrintExport.body_solid(body, size) if what == "body" else PrintExport.head_solid(head, size)
@@ -753,7 +754,7 @@ func export_for_printing(what: String, path: String) -> bool:
 			% [what, int(made["open_edges"]), int(made["pieces"])])
 		return false
 	var title := "%s: %s, scale %s, 1:%d, mm" % [APP_NAME, "body %s at rest, no head" % body.id if what == "body" \
-		else "head %s" % head.shape, LowpolyAssembler.scale_words(step), PrintExport.SCALE]
+		else "head %s, %s ears" % [head.shape, head.ears], LowpolyAssembler.scale_words(step), PrintExport.SCALE]
 	var err := PrintExport.write_stl(target, tris, title)
 	if err != OK:
 		_message("Could not write %s: %s" % [target, error_string(err)])

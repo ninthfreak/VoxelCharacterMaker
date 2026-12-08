@@ -80,10 +80,11 @@ static func _bodies(t: TestReport, library: LowpolyLibrary) -> void:
 	var fname := PrintExport.body_file_name(library.body("male_heavy"))
 	t.check(fname == "body_masculine_heavy_1-12.stl" and PrintExport.body_file_name(library.body("mix_30_85")) == "body_type30_build85_1-12.stl"
 		and PrintExport.body_file_name(library.body("mix_75_short")) == "body_type75_short_1-12.stl"
-		and PrintExport.head_file_name("round") == "head_round_1-12.stl"
+		and PrintExport.head_file_name(library.head("round")) == "head_round_1-12.stl"
+		and PrintExport.head_file_name(library.head("round", "small")) == "head_round_small_ears_1-12.stl"
 		and PrintExport.body_file_name(library.body("female_average"), 1) == "body_feminine_average_scale+1_1-12.stl"
-		and PrintExport.head_file_name("oval", -2) == "head_oval_scale-2_1-12.stl",
-		"the files are named for what is in them, the scale step too when it is not 0", fname)
+		and PrintExport.head_file_name(library.head("oval"), -2) == "head_oval_scale-2_1-12.stl",
+		"the files are named for what is in them: the ears when they are not the usual, the scale step when it is not 0", fname)
 
 
 ## At a scale (the smallest and the largest), on a key body, a body in between and a short one: the body and head

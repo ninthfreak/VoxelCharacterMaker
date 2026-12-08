@@ -10,6 +10,7 @@
   python3 lowpoly/sheets.py heads     the five heads as rounded forms, with the face treated two ways
   python3 lowpoly/sheets.py faces     the face: eyes with lashes and lids, eyebrows, the mouth, skin tones, colors
   python3 lowpoly/sheets.py eye_sizes a character's eye size: smaller, usual, larger; with glasses, a mask, a beard
+  python3 lowpoly/sheets.py ears      a character's ears: usual and small, on every head; with hair, glasses, a mask
   python3 lowpoly/sheets.py beards    facial hair: four areas of the face, a length for each
   python3 lowpoly/sheets.py hair      hair: the cut, the front, the back, on top; the stock styles; with what is worn
   python3 lowpoly/sheets.py shapes    the special shapes built so far (skirt, cape, straps), standing, with their settings
@@ -659,7 +660,7 @@ def sheet_eye_sizes():
         groups = look.groups(None)
         if extra:
             if head not in heads:
-                with open(hd.head_path(head)) as f: heads[head] = json.load(f)
+                with open(hd.head_path(head)) as f: heads[head] = hd.with_ears(json.load(f))
             kind, settings = extra
             made = (gl if kind == "glasses" else mk).pieces(heads[head], tables["eyes"]["box"], fc.EYE_SIZE, settings, b["info"]["head_dz"])
             shade = {"frame": (40, 44, 58), "mask": (226, 224, 216), "dot": (30, 30, 34)}
@@ -693,6 +694,66 @@ def sheet_eye_sizes():
                                                   + [tile(s, 20, 12, full, worn=w.outfit("overalls"), **man) for s in steps], sized + sized, gap_after=(2,))))
     for n in sorted(notes): print("  note:", n)
     save_sheet(rows, "eye_sizes.png")
+
+
+def sheet_ears():
+    """A character's ears (owner, 2026-12): an upright thin octagon on each side, usual (2.4 tall) or small (1.8)."""
+    import glasses as gl, mask as mk
+    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    kinds = list(hd.EAR_KINDS); bodies = {}; heads = {}; notes = set()
+
+    def tile(kind, yaw, pitch, frame, head="round", sex="female", build="average", worn=(), extra=None, cut=SHORT, mark=False, **who):
+        if (sex, build, head, kind) not in bodies: bodies[(sex, build, head, kind)] = lb.build(sex, build, head=head, ears=kind)
+        b = bodies[(sex, build, head, kind)]
+        who.setdefault("skin", "tan"); who.setdefault("hair", "black"); who.setdefault("mouth", "neutral")
+        if cut is not None:
+            chosen = next(st["chosen"] for st in tables["hair_parts"]["styles"] if st["name"] == cut)
+            who["features"] = w.hair(chosen) + list(who.get("features", ()))
+        look = ld.dress(b, w, list(worn), eyes={}, **who)
+        notes.update(look.notes)
+        groups = look.groups(None)
+        if mark:                                     # a bald head in gray, its ears light, so the ear's outline shows
+            ear = lambda p: np.abs(p[:, 0] - hd.CX).min() > 6.5 and p[:, 2].min() > 30.9 and p[:, 2].max() < 36.0
+            groups = {g: [(np.asarray(p), (236, 214, 178) if ear(np.asarray(p)) else (112, 112, 120)) for p, c in polys]
+                      for g, polys in groups.items()}
+        if extra:
+            if (head, kind) not in heads:
+                with open(hd.head_path(head)) as f: heads[(head, kind)] = hd.with_ears(json.load(f), kind)
+            what, settings = extra
+            made = (gl if what == "glasses" else mk).pieces(heads[(head, kind)], tables["eyes"]["box"], fc.EYE_SIZE, settings, b["info"]["head_dz"])
+            shade = {"frame": (40, 44, 58), "mask": (226, 224, 216), "dot": (30, 30, 34), "glass": (60, 70, 80), "seal": (50, 50, 56),
+                     "can": (70, 72, 80), "band": (90, 70, 50), "strap": (90, 70, 50), "rim": (50, 50, 56)}
+            groups[what] = [(np.asarray(p), shade.get(role, (90, 90, 96))) for p, role in made if role not in ("lens",)]
+        return mr.render(mr.prepare_colored(groups), yaw, pitch, **frame)
+
+    close = dict(scale=26.0, width=20.0, z_range=(25.5, 44.0)); mid = dict(scale=18.0, width=22.0, z_range=(24.5, 44.0))
+    full = dict(scale=11.0, width=19.0, z_range=(-0.5, 44.0))
+    named = {k: f"{k} ({hd.EAR_KINDS[k]} tall)" for k in kinds}
+    rows = [("1. The two ears, marked", "the head gray and the ears light, bald, so their outline shows: from the front, turned, the side "
+             "and the back. From the front (and the back) an ear is the octagon; from the side it is a thin edge, 0.8 deep.",
+             band([tile(k, yaw, p, close, cut=None, mark=True) for k in kinds for yaw, p in ((0, 4), (40, 10), (90, 4), (180, 4))],
+                  [f"{named[k]}, {v}" for k in kinds for v in ("front", "turned", "side", "back")], gap_after=(3,)))]
+    rows.append(("2. As drawn", "skin, with a short cut (hair on the sides ends at 34.175 above the ear, as it did over the old ear)",
+                 band([tile(k, yaw, p, close) for k in kinds for yaw, p in ((0, 4), (40, 10), (90, 4))],
+                      [f"{k}, {v}" for k in kinds for v in ("front", "turned", "side")], gap_after=(2,))))
+    shapes = list(hd.NAMES)
+    for k in kinds:
+        rows.append((f"3. Every head, {k} ears" if k == kinds[0] else "", "", band([tile(k, 15, 8, mid, head=h) for h in shapes], shapes)))
+    thin = ("glasses", dict(style="round", thickness="thin", lenses="none")); gas = ("mask", dict(style="gas"))
+    beard = [(w.facial_hair(fh.PARTS, "long"), "default")]
+    rows.append(("4. With what goes round them", "glasses rest on the top of whichever ear the head has; a gas mask's straps go round it; "
+                 "a bob covers it (it stands 1.5 off the head, the ear at most 1.4); a bald head's sideburns stop above it",
+                 band([tile(k, 30, 8, mid, extra=thin) for k in kinds] + [tile(k, 30, 8, mid, extra=gas) for k in kinds]
+                      + [tile(k, 10, 4, mid, cut="Bob with bangs") for k in kinds]
+                      + [tile(k, 30, 8, mid, cut=None, head="strong", sex="male", features=beard, hair="brown") for k in kinds],
+                      [f"glasses, {k}" for k in kinds] + [f"gas mask, {k}" for k in kinds] + [f"a bob, {k}" for k in kinds]
+                      + [f"bald, long beard, {k}" for k in kinds], gap_after=(1, 3, 5))))
+    rows.append(("5. At about game size", "", band([tile(k, 30, 12, full, worn=w.outfit("everyday")) for k in kinds]
+                                                  + [tile(k, 20, 12, full, worn=w.outfit("overalls"), head="strong", sex="male", cut=None,
+                                                          features=beard, hair="brown") for k in kinds],
+                                                  [named[k] for k in kinds] * 2, gap_after=(1,))))
+    for n in sorted(notes): print("  note:", n)
+    save_sheet(rows, "ears.png")
 
 
 def sheet_beards():
@@ -1159,7 +1220,7 @@ def sheet_colors():
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, between=sheet_between, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads,
-                faces=sheet_faces, eye_sizes=sheet_eye_sizes, beards=sheet_beards, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
+                faces=sheet_faces, eye_sizes=sheet_eye_sizes, ears=sheet_ears, beards=sheet_beards, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
                 colors=sheet_colors)
     if which != "all" and which not in jobs:
         sys.exit(__doc__)

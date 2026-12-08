@@ -326,6 +326,7 @@ static func _file(t: TestReport) -> void:
 	_body_values(t, w)
 	_scale(t, w)
 	_eye_size(t, w)
+	_ears(t, w)
 
 
 ## A character's eye size (wardrobe file version 17): a step from -1 to 1, 10% a step, the person's own value.
@@ -337,8 +338,8 @@ static func _eye_size(t: TestReport, w: Wardrobe) -> void:
 		sizes.append(LowpolyFace.size_of(step))
 		right = right and absf(LowpolyFace.size_of(step) - float(want[step + 2])) < 1e-12
 	t.check(right and LowpolyFace.size_words(-1) == "Smaller (90%)" and LowpolyFace.size_words(0) == "Usual (100%)"
-		and LowpolyFace.size_words(1) == "Larger (110%)" and Wardrobe.VERSION == 17,
-		"three eye sizes, 90%, 100% and 110% of the usual; past the ends, the ends; the file is version 17", str(sizes))
+		and LowpolyFace.size_words(1) == "Larger (110%)",
+		"three eye sizes, 90%, 100% and 110% of the usual; past the ends, the ends", str(sizes))
 	var who := CharacterDef.create("test", "Test")
 	t.check(who.eye_size == 0 and who.make_request(w).eye_size == 0, "a new character's eyes are the usual size")
 	who.eye_size = 1
@@ -358,6 +359,25 @@ static func _eye_size(t: TestReport, w: Wardrobe) -> void:
 	var usual := plain.make_request(w)
 	t.check(LowpolyAssembler.dress_key(req) == LowpolyAssembler.dress_key(usual),
 		"drawn with the face: larger eyes or not, the figure is dressed the same (changing them does not dress it again)")
+
+
+## A character's ears (wardrobe file version 18): a kind of ear every head has, "usual" or "small", the person's own.
+static func _ears(t: TestReport, w: Wardrobe) -> void:
+	var who := CharacterDef.create("test", "Test")
+	t.check(Wardrobe.VERSION == 18 and who.ears == "usual" and who.make_request(w).ears == "usual",
+		"the file is version 18; a new character has the usual ears")
+	who.ears = "small"
+	var saved := who.to_json()
+	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(saved)))
+	t.check(saved["ears"] == "small" and back.same_as(who) and back.ears == "small" and back.make_request(w).ears == "small",
+		"its ears are kept in the file, come back as they were, and go to the figure asked for")
+	var old := CharacterDef.from_json("old", {"name": "Old", "body_type": 0, "body_build": 50, "eye_size": 1})
+	t.check(old.ears == "usual", "a character from before (version 17) has the usual ears")
+	var plain := CharacterDef.create("test", "Test")
+	t.check(not who.looks_like(plain, w) and who.duplicate_as("copy", "Copy").ears == "small",
+		"two characters that differ only in their ears do not look the same; a copy keeps them")
+	t.check(LowpolyAssembler.dress_key(who.make_request(w)) != LowpolyAssembler.dress_key(plain.make_request(w)),
+		"the ears are part of the dressed figure: changing them dresses it again")
 
 
 ## A character's scale (wardrobe file version 16): a step from -2 to 2, 4% a step; the whole figure drawn that much

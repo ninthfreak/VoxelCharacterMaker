@@ -43,7 +43,7 @@ ON_TOP = ("spikes", "crest")
 DRAW_ORDER = 70
 BOB_STEPS = 3.125                                    # a bob stands 1.5 off the head: more than an ear does, so it covers the ears
 
-EAR_TOP = fh.EAR_TOP
+ABOVE_EAR = fh.ABOVE_EAR
 CROWN_LINE = hd.RING_Z[1]                            # 39.4: the top's hair comes down to here all round, and to the hairline in front
 RIM = hd.RING_Z[3]                                   # 31: the bottom of the ears; hair hangs from here
 HAIRLINE = [(0.0, 38.5), (1.0, 38.5), (2.0, 38.9), (3.0, CROWN_LINE)]   # in front, from the center out to the temple
@@ -51,7 +51,7 @@ HAIRLINE = [(0.0, 38.5), (1.0, 38.5), (2.0, 38.9), (3.0, CROWN_LINE)]   # in fro
 SLABS = {
     "top": [(0.0, 1.0, 38.5, 38.5, CROWN_LINE, CROWN_LINE), (1.0, 2.0, 38.5, 38.9, CROWN_LINE, CROWN_LINE),
             (2.0, 3.0, 38.9, CROWN_LINE, CROWN_LINE, CROWN_LINE)],                  # and everything above the crown line
-    "sides": [(2.0, 3.0, 38.9, 37.0, 38.9, CROWN_LINE), (3.0, 4.5, EAR_TOP, EAR_TOP, CROWN_LINE, CROWN_LINE),
+    "sides": [(2.0, 3.0, 38.9, 37.0, 38.9, CROWN_LINE), (3.0, 4.5, ABOVE_EAR, ABOVE_EAR, CROWN_LINE, CROWN_LINE),
               (4.5, 5.5, RIM, RIM, CROWN_LINE, CROWN_LINE)],
     "back": [(5.5, 7.0, RIM, RIM, CROWN_LINE, CROWN_LINE)],
     "nape": [(4.5, 5.5, 30.3, 29.4, RIM, RIM), (5.5, 7.0, 29.4, 28.8, RIM, RIM)],
