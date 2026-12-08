@@ -3817,12 +3817,14 @@ usual, in every lid state, turned, with glasses, with a full beard and at game s
 - At +1 the brows of neutral and wink come down 0.01 and wide open's 0.31; **a wide open brow is then no higher than
   a neutral one** (the eye still opens wider). Said in SPEC section 0.
 - **At +1 the top edge of a beard's cheeks touches the bottom of the eye**, on every head: the cheek line
-  (`facial_hair.CHEEK_LINE`) runs from 29.95 beside the mouth to 30.15 at the side of the flat of the face, so it is
-  30.05 under the eye's lowest point, and the larger eye comes down to 30.03: 0.016 deep, about 0.7 mm life size.
+  (`facial_hair.CHEEK_LINE`) runs from 29.95 beside the mouth to 30.15 at the side of the flat of the face, so under
+  the eye's lowest point it is at 30.05, and the larger eye comes down to 30.03. What the two share is a sliver 0.18
+  wide and 0.020 tall (0.85 mm life size). (I first worked it out as 0.016, at the eye's middle only; the check
+  measured 0.020.)
   The eye is drawn over stubble and a short beard (they lie flush); a medium or long beard's top edge stands just in
   front of the eye's lowest point. Seen close up it is the eye's bottom touching the beard; at game size it does not
   show. Left as it is: the other ways are to lower the cheeks of every beard (a change to every beard, the owner's to
-  make) or a smaller step up (about +8%). `check.py` holds it: only the cheeks reach a larger eye, by 0.02 at most.
+  make) or a smaller step up (about +8%). `check.py` holds it: only the cheeks reach a larger eye, by 0.025 at most.
 - **Glasses and masks are unchanged**: both still use `EYE_SIZE`. At the larger size the eye fills most of a round
   lens, and the full-face mask's eye holes show the white to their edges (`lowpoly/renders/eye_sizes.png`, row 4).
 - `CharacterDef.eye_size`, saved (wardrobe file version 17; an older character's eyes are the usual size, a value
@@ -3838,7 +3840,7 @@ usual, in every lid state, turned, with glasses, with a full beard and at game s
   its flat patch of the face; no brow overlaps its eye; no brow reaches past 0.03 under the top of the flat of the
   face, and at the usual size none is moved (the highest is 0.08 under it); the mouth and the mustache are clear of
   the eyes at every size, and the rest of the facial hair at the usual and smaller sizes (at +1, only the cheeks,
-  by 0.02 at most); the room for a mustache is 0.5 at least at the usual size and 0.45 at least at the others
+  by 0.020, held to 0.025 at most); the room for a mustache is 0.5 at least at the usual size and 0.45 at least at the others
   (0.48 at +1).
 - Seen while looking at the editor at full size: a single pixel of skin inside the white of an eye, at the smaller
   and the larger size (none in that view at the usual size). The face's polygons meet at T-junctions (a corner of one

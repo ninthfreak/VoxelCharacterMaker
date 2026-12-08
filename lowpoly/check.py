@@ -663,8 +663,8 @@ else:
                                         "from hair and skin (stubble for stubble, the hair's color otherwise), with the brows still following the hair")
     expect(placed, "each part covers only its own area, no higher than the hair (or the top of the ear, bald), and nothing on the flat of the face reaches the eyes "
                    "in any lid state, at the usual eye size or the smaller")
-    expect(set(larger_reach) <= {"cheeks"} and max(larger_reach.values(), default=0.0) <= 0.02,
-           "at the larger eye size only the top edge of the cheeks reaches the eyes, the bottom of the eye by at most 0.02 (0.8 mm life size: "
+    expect(set(larger_reach) <= {"cheeks"} and max(larger_reach.values(), default=0.0) <= 0.025,
+           "at the larger eye size only the top edge of the cheeks reaches the eyes, the bottom of the eye by at most 0.025 (1 mm life size: "
            + (", ".join(f"{part} {deep:.3f}" for part, deep in sorted(larger_reach.items())) or "nothing") + ")")
     expect(flush and grown, f"stubble and short lie flush with the face; medium and long stand out by exactly {fh.LENGTHS['medium']:g} and {fh.LENGTHS['long']:g} steps of bulk")
 

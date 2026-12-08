@@ -687,7 +687,7 @@ def sheet_eye_sizes():
     beard = [(w.facial_hair(fh.PARTS, "medium"), "default")]
     man = dict(head="strong", sex="male", features=beard, skin="light", hair="brown")
     rows.append(("5. With a full beard", "the mustache stays clear of the eyes at every size. At the larger size the top edge of the cheeks "
-                 "touches the bottom of the eye (0.016 deep, under a millimeter life size)",
+                 "touches the bottom of the eye (a sliver 0.02 deep, under a millimeter life size)",
                  band([tile(s, 0, 6, mid, **man) for s in steps] + [tile(s, 35, 12, mid, **man) for s in steps], sized + sized, gap_after=(2,))))
     rows.append(("6. At about game size", "", band([tile(s, 20, 12, full, worn=w.outfit("everyday")) for s in steps]
                                                   + [tile(s, 20, 12, full, worn=w.outfit("overalls"), **man) for s in steps], sized + sized, gap_after=(2,))))
