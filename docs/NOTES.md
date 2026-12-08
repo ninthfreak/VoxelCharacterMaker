@@ -3680,6 +3680,57 @@ going to a file and back; an old file's `body_id`. The suite: 1219 passed (it wa
 **What it cannot do**, said to the owner before it was built: go past an end body; make broad shoulders with a
 bust; make a short body slim or heavy.
 
+## 4zzzc. Files to 3D print: the bare body and the head (owner, 2026-12: "I would like an exporter for undressed bodies"; "Let's build it for just the neutral pose for now. I just need it to be able to export any body created by the two sliders. Heads should be an extra part (like we did before, but with a slightly tighter fitting neck connection) and a separate export. 1:12 scale seems the appropriate size, and further shrinking or growing can be done in-slicer.")
+
+**Built.** File > *Export body for printing...* and *Export head for printing...* (`editor/print_export.gd`,
+`CharacterEditor.export_for_printing`). Each writes one closed solid as a binary STL, in millimeters, at 1:12.
+- **The body:** the one on the stand, bare, at rest (the body as built, whatever pose is shown). The skin, both
+  arms and both feet are merged into one solid. The neck is cut level at the head's underside (26 units up, or
+  lower by the body's head raise), and a peg stands on it: 5 mm across, 8 mm tall, its top chamfered 0.5 mm. It
+  starts 1 mm down inside the neck, so the two are one solid.
+- **The head:** the one on the stand, bare. The head and its two ears are three closed shells that overlap (the
+  ears are pushed into its sides), merged into one. It stands on its flat underside at 0, with a hole for the peg:
+  **0.15 mm wider all round** (the first print's was 0.2: "a slightly tighter fitting neck connection"), 0.5 mm
+  above the peg's top, its mouth chamfered 0.5 mm against the first layers' spread, and a 45 degree cone at its top,
+  so it prints with no supports inside.
+- **Where the peg goes.** The same place under the head on every body, so any head fits any body. Across, the
+  middle. In depth, of the places tried 0.05 units apart, the one that leaves the most neck round the peg on all 462
+  bodies the sliders reach: half a unit behind the middle (+1.74 mm), least wall **2.47 mm**, on the feminine slim.
+  The first print's peg was at +1.53 mm, the average of two bodies' necks, so a head from the first print does not
+  sit right on a body from now on: print both again.
+- **The merge is Godot's own** (CSG, which has been the Manifold library since Godot 4.4). Its result is built when
+  the node is next drawn; `_update_shape`, bound but named as internal, builds it at once, in or out of the scene
+  tree. A test holds that it still does, in case a Godot update changes that.
+- **No Python twin.** This makes no rule of the figure: it takes the bodies and heads the game already builds and
+  merges them. Python has no merge tool here (trimesh and manifold3d could not be installed), and the game never
+  prints a figure.
+- The file names say what is in them: `body_masculine_heavy_1-12.stl`, `body_type30_build85_1-12.stl`,
+  `body_type75_short_1-12.stl`, `head_round_1-12.stl`. The save dialog opens in the folder last written to (at
+  first, the wardrobe's).
+- **The editor checks before it writes**: closed (every edge met once the other way), one piece, wound outward.
+  If not, it writes nothing and says why.
+
+**Checked** (`tests/test_print.gd`, `test_editor.gd` "files to print"):
+- **Every body the sliders reach** (462), exported: one closed solid each, standing at 0, the peg's top 8 mm above
+  the cut, the arms and feet below the cut, the peg inside the neck with at least 2 mm round it. 16 seconds for all
+  of them. Each head likewise, with points tested inside and outside the hole.
+- The hole is exactly 0.15 mm wider than the peg at its narrowest; the peg is never more than 5 mm across.
+- The file read back: header, count, every corner as made.
+- The editor, worked as a person meets it (app's window size; sliders clicked to type 30, build 85; File menu;
+  the save dialog's Save button clicked): it offered `body_type30_build85_1-12.stl`, wrote it, and said "Wrote
+  body_type30_build85_1-12.stl: 1:12, 98 mm tall with its peg"; then the head. (The arrow keys chose the menu
+  entries: in this container a mouse moved over an open menu does not light its entries, for every menu alike.)
+- **One false alarm on the way, and the lesson in it:** one body of the 462 (type 70, build 20) first came out
+  with 8 open edges. The solid was right; the check was wrong. It rounded corners to 0.0001 mm before matching
+  them, and the merge had left two real corners 0.00005 mm apart, which the rounding made one. The check now
+  matches corners exactly, as a slicer first does and as the file keeps them.
+- `run_tests.gd` stops and says so when the editor's checks do not compile. It used to repeat the same error every
+  frame until it was killed.
+
+**What it is not:** posed, dressed, with hair or with color. The deep bends (sitting, the run) fold the skin
+through itself at the knee, hip and elbow, and need the skin cut at those joints first (as told to the owner before
+this was built: moderate work, about 75% confidence); not asked for now.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

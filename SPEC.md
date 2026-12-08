@@ -923,8 +923,23 @@ Features (roughly in priority order):
   markers, and a **pose preview** (arms raised, mid-stride, sitting) — the real test of part splits and pivots.
 - **Files:** native dialogs, Open / Save / Save As, Ctrl+S to the current file, unsaved-changes prompt, reopen last
   file. The File and Edit menus show their keys. (The owner strongly dislikes browser-style file handling; this was the reason an HTML editor was rejected.)
-- **Export:** .vox (MagicaVoxel), STL for 3D printing (with the edge-contact fix so it is manifold), OBJ if useful.
-  *(Voxel; not built. The low-poly bodies and heads have OBJ copies in `lowpoly/bodies/` and `lowpoly/heads/`.)*
+- **Files to 3D print** (owner, 2026-12: "an exporter for undressed bodies"; "just the neutral pose for now"; "any
+  body created by the two sliders"; heads "an extra part ... with a slightly tighter fitting neck connection" and "a
+  separate export"; "1:12 scale"). File menu: **Export body for printing...** and **Export head for printing...**,
+  each a native save dialog and an STL file (`editor/print_export.gd`).
+  - **The body:** the body on the stand (any the sliders reach, short or not), bare, standing at rest whatever pose
+    is shown, its arms and feet merged with it into one closed solid. The neck is cut level where the head's flat
+    underside meets it, and a peg 5 mm across stands 8 mm up from the cut, its top chamfered.
+  - **The head:** the head on the stand, bare (no hair; the face is color only and is not in it), merged with its
+    ears, upright on its flat underside, with a hole up into it for the peg: 0.15 mm wider all round (0.2 on the
+    first print), 0.5 mm deeper, its mouth chamfered, ending in a cone so it needs no supports.
+  - The peg and the hole are at the same place under the head on every body, so any head fits any body: across at
+    the middle, in depth half a unit behind it, which leaves at least 2.47 mm of neck round the peg on every body.
+  - **1:12, in millimeters**: an average body is 146 mm tall with its head, a short one 125 mm. Any other size is
+    the slicer's scaling. Axes as the asset files (section 2): it faces -y, z up, standing at 0.
+  - Before writing, the editor checks the solid is closed, one piece and wound outward, and writes nothing if not.
+  - Not built: poses, clothing, hair, color (STL has none). *(The voxel plan was .vox, STL with an edge-contact fix,
+    and OBJ. The low-poly bodies and heads also have OBJ copies in `lowpoly/bodies/` and `lowpoly/heads/`.)*
 - **Undo/redo** for every edit.
 
 **Accessibility:** never encode meaning in red vs green alone; use labels, shapes or a color-blind-safe palette
@@ -1017,7 +1032,8 @@ The two that still apply as written: the coordinate test from §2, and the wardr
   brow row a flat face; every lid state lands on every head.
 - A parametric garment generates without gaps on all six bodies; bulk-0 adds no voxels.
 - Wardrobe file round-trips unchanged (save → load → save is identical).
-- STL export of a dressed figure is watertight.
+- STL export of a dressed figure is watertight. *(Built for the bare body and the head, each one closed solid, on
+  every body the sliders reach and every head: `tests/test_print.gd`. Dressed: not built.)*
 
 ## 13. Open questions (for the owner, when relevant)
 

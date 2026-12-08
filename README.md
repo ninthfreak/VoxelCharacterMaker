@@ -40,7 +40,8 @@ against the Python corner by corner.
 | Hood (raised or lowered) | done |
 | Shapes of their own: long beard, ponytail, bun, horns, pauldrons (replacing the voxel drawn shape) | done |
 | Edge style | kept in the wardrobe file, not on the figure yet |
-| Export (.vox / STL / OBJ) | OBJ copies of the bodies and heads in `lowpoly/`; the rest deferred |
+| Files to 3D print: any body the sliders make, bare and at rest, and any head, each an STL at 1:12; the head fits on a peg | done (File menu; `editor/print_export.gd`) |
+| Export of a dressed or posed figure (.vox / STL / OBJ) | OBJ copies of the bodies and heads in `lowpoly/`; the rest deferred |
 
 See `docs/NOTES.md` for decisions taken while building, and for the things
 still open.
@@ -139,6 +140,13 @@ roles, and whatever wears the item wears it in one of its palettes. A wardrobe
 file from before this (it had colors of its own) still opens: each of its
 colors becomes the nearest of the 64. What belongs to a person, skin, hair
 and eyes, has natural colors of its own outside the 64.
+
+**Printing.** File > *Export body for printing...* writes the body shown,
+bare and standing at rest, as an STL file at 1:12 in millimeters: one closed
+solid, without its head, with a peg standing up from the neck. *Export head
+for printing...* writes the head shown as a file of its own, with a hole
+underneath that the peg fits into. Any head fits any body. Print the body
+standing on its feet and the head on its flat underside.
 
 The bodies and heads are made in Python (`lowpoly/`), not edited in the game.
 `runtime/character_demo.tscn` shows the saved characters built the way the game

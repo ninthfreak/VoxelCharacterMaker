@@ -48,14 +48,23 @@ func _initialize() -> void:
 	TestGlasses.run(_report, _library)
 	TestMasks.run(_report, _library)
 	TestSymmetry.run(_report, _library)
+	TestPrint.run(_report, _library)
 
 
 func _process(_delta: float) -> bool:
 	_frame += 1
 	if _frame == 1:
+		var compiled := (TestEditor as Script).get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "make")
+		if not compiled:                                    # it did not compile: say so and stop, rather than loop
+			_report.group("editor")
+			_report.check(false, "the editor's checks compile (tests/test_editor.gd)", "see the parse error above")
+			_finish()
+			return false
 		TestEditor.cleanup()
 		_editor = TestEditor.make()
 		root.add_child(_editor)
+		return false
+	if _editor == null:
 		return false
 	# Every tab is brought forward for a frame first, so that each has been laid out as the window lays it out. A tab
 	# never shown has every control at its smallest, stacked in a corner, and a check that works a control with the

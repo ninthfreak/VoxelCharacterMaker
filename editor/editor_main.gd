@@ -33,6 +33,10 @@ const APP_NAME := "Character Maker"
 const OLD_TAB_NAMES := {"Preview": "Character", "Face & Hair": "Character", "Hair": "Character"}
 ## How long a message stays up by the pointer.
 const TOAST_SECONDS := 4.5
+const EXPORT_BODY_TIP := "The body shown, bare and standing at rest, as an STL file to 3D print at 1:12, in millimeters. " \
+	+ "Without its head: a peg stands up from the neck."
+const EXPORT_HEAD_TIP := "The head shown, bare, as an STL file to 3D print at 1:12, in millimeters. " \
+	+ "A file of its own, with a hole underneath for the body's peg."
 
 signal wardrobe_replaced
 
@@ -124,13 +128,17 @@ var _who_ids: Array[String] = []
 
 var _open_dialog: FileDialog = null
 var _save_dialog: FileDialog = null
+## Where a file to print is saved, and which one it is: "body" or "head".
+var _export_dialog: FileDialog = null
+var _exporting := ""
+var _export_dir := ""
 var _unsaved_dialog: ConfirmationDialog = null
 var _message_dialog: AcceptDialog = null
 var _pending_after_prompt: Callable = Callable()
 ## Which document the open unsaved-changes prompt is about.
 var _prompt_doc := ""
 
-enum FileMenu { NEW, OPEN, SAVE, SAVE_AS, REOPEN_LAST, QUIT }
+enum FileMenu { NEW, OPEN, SAVE, SAVE_AS, REOPEN_LAST, QUIT, EXPORT_BODY, EXPORT_HEAD }
 enum EditMenu { UNDO, REDO }
 
 
@@ -207,6 +215,12 @@ func _build_ui() -> void:
 	file_popup.add_item("Save as...", FileMenu.SAVE_AS, KEY_MASK_CMD_OR_CTRL | KEY_MASK_SHIFT | KEY_S)
 	file_popup.add_separator()
 	file_popup.add_item("Reopen last file", FileMenu.REOPEN_LAST)
+	file_popup.add_separator()
+	# Files to 3D print: the body and the head on the stand, each a file of its own (PrintExport).
+	file_popup.add_item("Export body for printing...", FileMenu.EXPORT_BODY)
+	file_popup.set_item_tooltip(file_popup.get_item_index(FileMenu.EXPORT_BODY), EXPORT_BODY_TIP)
+	file_popup.add_item("Export head for printing...", FileMenu.EXPORT_HEAD)
+	file_popup.set_item_tooltip(file_popup.get_item_index(FileMenu.EXPORT_HEAD), EXPORT_HEAD_TIP)
 	file_popup.add_separator()
 	file_popup.add_item("Quit", FileMenu.QUIT)
 	file_popup.id_pressed.connect(_on_file_menu)
@@ -327,6 +341,14 @@ func _build_dialogs() -> void:
 	_message_dialog = AcceptDialog.new()
 	_message_dialog.title = APP_NAME
 	add_child(_message_dialog)
+
+	_export_dialog = FileDialog.new()
+	_export_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
+	_export_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_export_dialog.use_native_dialog = true
+	_export_dialog.add_filter("*.stl", "STL file, to 3D print")
+	_export_dialog.file_selected.connect(func(path: String) -> void: export_for_printing(_exporting, path))
+	add_child(_export_dialog)
 
 
 func _current() -> Workspace:
@@ -670,6 +692,45 @@ func _on_file_menu(id: int) -> void:
 			guard_unsaved(reopen)
 		FileMenu.QUIT:
 			_quit_when_safe()
+		FileMenu.EXPORT_BODY, FileMenu.EXPORT_HEAD:
+			_exporting = "body" if id == FileMenu.EXPORT_BODY else "head"
+			var body := library.body(body_id) if library != null else null
+			if body == null or library.head(head_shape) == null:
+				_message("There is no body or head to export.")
+				return
+			_export_dialog.title = "Export the body for printing" if _exporting == "body" else "Export the head for printing"
+			_export_dialog.current_file = PrintExport.body_file_name(body) if _exporting == "body" \
+				else PrintExport.head_file_name(head_shape)
+			if _export_dir.is_empty() and wardrobe != null and not wardrobe.path.is_empty():
+				_export_dir = wardrobe.path.get_base_dir()
+			if not _export_dir.is_empty():
+				_export_dialog.current_dir = _export_dir
+			_export_dialog.popup_centered_ratio(0.6)
+
+
+## Write the body or the head on the stand (`what`: "body" or "head") to `path`, as a solid to 3D print. Says what
+## was written, or why nothing was. Returns whether it wrote it.
+func export_for_printing(what: String, path: String) -> bool:
+	var target := path if path.to_lower().ends_with(".stl") else path + ".stl"
+	_export_dir = target.get_base_dir()
+	var body := library.body(body_id)
+	var head := library.head(head_shape)
+	var tris := PrintExport.body_solid(body) if what == "body" else PrintExport.head_solid(head)
+	var made := PrintExport.check(tris)
+	if tris.is_empty() or int(made["open_edges"]) != 0 or int(made["pieces"]) != 1 or float(made["volume"]) <= 0.0:
+		_message("Could not make one closed solid of the %s, so nothing was written. (%d open edges, %d pieces)" \
+			% [what, int(made["open_edges"]), int(made["pieces"])])
+		return false
+	var title := "%s: %s, 1:%d, mm" % [APP_NAME, "body %s at rest, no head" % body.id if what == "body" \
+		else "head %s" % head.shape, PrintExport.SCALE]
+	var err := PrintExport.write_stl(target, tris, title)
+	if err != OK:
+		_message("Could not write %s: %s" % [target, error_string(err)])
+		return false
+	var tall := (made["high"] as Vector3).z - (made["low"] as Vector3).z
+	set_status_hint("Wrote %s: 1:%d, %d mm tall%s" % [target.get_file(), PrintExport.SCALE, roundi(tall),
+		" with its peg" if what == "body" else ", with the hole for the peg"])
+	return true
 
 
 ## Quit, after asking about anything unsaved. File > Quit and the window's

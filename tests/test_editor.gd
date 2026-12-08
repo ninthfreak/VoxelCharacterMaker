@@ -84,6 +84,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_undo_timeline(t, ed)
 	_unsaved_guard(t, ed)
 	_hint(t, ed)
+	_print_export(t, ed)
 
 
 ## A new starter wardrobe. Its first character (Elder) is the current one; the stand is put on the average body
@@ -2137,6 +2138,41 @@ static func _hint(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.status_hint().begins_with("Saved"), "the Saved message shows", ed.status_hint())
 	ed.clothes.rebuild()
 	t.check(ed.status_hint().begins_with("Saved"), "and is still there after a rebuild")
+
+
+## File > Export body / head for printing: the body and the head on the stand, each a file of its own (PrintExport;
+## tests/test_print.gd holds the solids).
+static func _print_export(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: files to print")
+	_fresh(ed)
+	ed.show_tab("Character")
+	var popup := ed._menu_file.get_popup()
+	var labels: Array[String] = []
+	var tips := true
+	for id in [CharacterEditor.FileMenu.EXPORT_BODY, CharacterEditor.FileMenu.EXPORT_HEAD]:
+		var at := popup.get_item_index(id)
+		labels.append(popup.get_item_text(at))
+		tips = tips and not popup.get_item_tooltip(at).is_empty() and not popup.is_item_disabled(at)
+	t.check(labels == (["Export body for printing...", "Export head for printing..."] as Array[String]) and tips,
+		"the File menu has Export body and Export head for printing, each with a tooltip", str(labels))
+	ed.preview.body_values_chosen(30, 85, false)
+	ed._on_file_menu(CharacterEditor.FileMenu.EXPORT_BODY)
+	t.check(ed._export_dialog.visible and ed._export_dialog.current_file == "body_type30_build85_1-12.stl",
+		"Export body offers the body shown, named for its values", ed._export_dialog.current_file)
+	ed._export_dialog.hide()
+	var path := ProjectSettings.globalize_path("user://test_print_body")
+	var wrote := ed.export_for_printing("body", path)
+	var size := FileAccess.get_file_as_bytes(path + ".stl").size()
+	t.check(wrote and size > 84 and ed.status_hint().begins_with("Wrote test_print_body.stl: 1:12, 98 mm tall"),
+		"it writes the file, .stl added, and says so", ed.status_hint())
+	ed._on_file_menu(CharacterEditor.FileMenu.EXPORT_HEAD)
+	t.check(ed._export_dialog.current_file == "head_%s_1-12.stl" % ed.head_shape and ed._export_dialog.current_dir == path.get_base_dir(),
+		"Export head offers the head shown, in the folder last written to", ed._export_dialog.current_file)
+	ed._export_dialog.hide()
+	t.check(ed.export_for_printing("head", path + "_head.stl") and ed.status_hint().contains("with the hole for the peg"),
+		"and writes the head", ed.status_hint())
+	for f in [path + ".stl", path + "_head.stl"]:
+		DirAccess.remove_absolute(f)
 
 
 # ------------------------------------------------------- how the pages are laid out --
