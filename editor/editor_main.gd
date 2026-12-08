@@ -5,7 +5,7 @@ extends Control
 ## The in-engine character editor (SPEC.md section 8), as four separate tabs:
 ##
 ##   Clothes       every clothing item with all its parameters and its special
-##                 shapes, cycled through the eight bodies
+##                 shapes, cycled through the bodies
 ##   Items         held items (weapons, shields, tools, potions), built from simple parts
 ##   Character     any combination of the above, as a whole character, posed; saved characters
 ##                 (the tab was called Preview: PreviewWorkspace). A character's hair is its own values, chosen here:

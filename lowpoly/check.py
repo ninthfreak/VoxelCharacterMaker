@@ -95,7 +95,8 @@ for sex, build_name in lb.BODIES:
     for z0, yc in spec["torso"][1:]:
         z = spec["heights"](z0)
         ring = np.array([v for r in b["polys"] if r["piece"] == "skin" for v in r["pts"] if abs(v[2] - z) < 1e-6 and v[0] > lb.CX])
-        seam = max(seam, abs(ring[np.argmax(ring[:, 0])][1] - (lb.CY + yc)))
+        far = ring[ring[:, 0] > ring[:, 0].max() - 1e-6][:, 1] - (lb.CY + yc)    # where the shoulder is cut off flat, two corners are
+        seam = max(seam, float(np.abs(far).min()))                               # equally far out: the side corner is the nearer one
     expect(seam <= 0.5, f"the side seam lies within half a unit of each torso ring's center depth (furthest: {seam:.2f})")
     bare = [dict(pts=r["pts"], rgb=(0, 0, 0), part=r["part"], piece=r["piece"],
                  shares=[b["shares"][lb.share_key(r["piece"], v)] for v in r["pts"]]) for r in b["polys"]]
@@ -235,7 +236,7 @@ else:
         return out
 
     import multiprocessing
-    with multiprocessing.Pool(4) as pool:                          # the eight bodies side by side: a quarter of the time
+    with multiprocessing.Pool(4) as pool:                          # the bodies side by side: a quarter of the time
         for results in pool.map(dressed, list(lb.BODIES)):
             for ok, what in results: expect(ok, what)
 
@@ -688,7 +689,7 @@ else:
            f"under a mask (every mask covers the forehead) the {with_bangs} stock styles with bangs are built with none, the rest of "
            f"the hair as it is")
     scaled = True; longer = []
-    for sex in ("female", "male"):
+    for sex in lb.SEXES:
         for build_name in ("average", "short"):
             body = lb.build(sex, build_name, head="round"); dz = body.get("info", {}).get("head_dz", 0.0); bands = body["bands"]
             low = min(float(q["pts"][:, 2].min()) for q in ld.dress(body, w, [], skin="tan", features=w.hair(styles["Long, parted"]["chosen"]),
@@ -696,13 +697,13 @@ else:
             same_place = bands["belly"][0]; same_length = hp.HANG_ROWS["long"][-1][0] + dz
             scaled &= abs(low - (same_place + hp.HANG_LONGER * (same_length - same_place))) < 1e-6 and low > bands["waist"][0]
             longer.append((bands["neck"][1] - low) / (bands["neck"][1] - same_place))
-    expect(scaled and abs(longer[0] - 1.0) < 1e-9 and abs(longer[2] - 1.0) < 1e-9,
+    expect(scaled and all(abs(x - 1.0) < 1e-9 for x in longer[0::2]),
            f"hair that hangs reaches the same place among a body's own bands as on the average (long: the belly's bottom), and on a short "
            f"body a little further, for its size ({longer[1]:.3f} of that, but still above the hips)")
 
     # ---- the short bodies: the head sits lower, and the face and facial hair go with it
     beard = w.facial_hair(fh.PARTS, "medium")
-    for sex in ("female", "male"):
+    for sex in lb.SEXES:
         made = {}
         for build_name in ("average", "short"):
             b = lb.build(sex, build_name, head="strong")

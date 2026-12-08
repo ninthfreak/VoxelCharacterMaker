@@ -252,7 +252,7 @@ func refresh_bar() -> void:
 		return
 	var shown := refill_bodies(_body_pick, shown_body())
 	if shown != shown_body() and shown_body() == body_id:
-		body_id = shown                                  # a body the library has not got: the same sex's average
+		body_id = shown                                  # a body the library has not got: the same type's average
 	select_value(_head_pick, shown_head())
 	select_value(_pose_pick, pose)
 	select_value(_shading_pick, shading)
@@ -380,7 +380,7 @@ func status_extra() -> String:
 	return ""
 
 
-## Fill a body picker with the eight bodies. Returns the body id to show: `current`, or the same sex's average
+## Fill a body picker with the bodies. Returns the body id to show: `current`, or the same body type's average
 ## if there is no such body.
 func refill_bodies(option: OptionButton, current: String) -> String:
 	var ids: Array = []

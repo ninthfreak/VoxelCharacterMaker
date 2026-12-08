@@ -45,7 +45,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 			continue
 		var f := w.view.lowpoly_rig.figure
 		t.check(f != null and f.visible_polygons() > 0, "%s shows a figure" % w.title())
-	t.check_equal(ed.library.body_ids().size(), 8, "eight bodies to choose from, a short one for each sex")
+	t.check_equal(ed.library.body_ids().size(), 12, "twelve bodies to choose from, a short one for each body type")
 
 	_layout(t, ed)
 	_current_character(t, ed)
@@ -620,7 +620,7 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 		var rig := cl.view.lowpoly_rig
 		if _owners(cl).has("skirt") and not rig.laid_cloth.is_empty() and rig.figure.warnings.is_empty():
 			with_skirt += 1
-	t.check_equal(with_skirt, 8, "the skirt, its waistband and its hanging cloth, on all eight bodies")
+	t.check_equal(with_skirt, 12, "the skirt, its waistband and its hanging cloth, on all twelve bodies")
 	t.check(_owners(cl).keys() == ["skirt"], "'this item only' shows just the item", ", ".join(_owners(cl).keys()))
 	ed.select_character("farmer")
 	t.check(_owners(cl).keys() == ["skirt"],

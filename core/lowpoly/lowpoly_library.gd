@@ -8,14 +8,17 @@ extends RefCounted
 ## voxel's, 24 to the meter, in the same axes as every asset here: x across (the figure's left is +x, mirror plane
 ## x = 12), y depth (the figure faces -y, depth center y = 12), z up from the floor. FigureAxes converts them to Godot's.
 ##
-## Eight bodies (slim, average, heavy and short, for each sex) and five heads. All eight bodies have the same corners
-## in the same order and the same polygons; each is the feminine average with its corners moved. A short body has
-## the same bands at its own, lower heights, and its head is set lower by head_raise.
+## Twelve bodies (slim, average, heavy and short, for each of three body types: feminine, androgynous, masculine)
+## and five heads. All twelve bodies have the same corners in the same order and the same polygons; each is the
+## feminine average with its corners moved. A short body has the same bands at its own, lower heights, and its head
+## is set lower by head_raise.
 ##
 ## This class is the only place that knows the low-poly file names.
 
 const DIR := "res://assets/lowpoly"
-const SEXES: Array[String] = ["female", "male"]
+## The body types, as the files name them, in the order they are offered: the androgynous one between the other two.
+const SEXES: Array[String] = ["female", "androgynous", "male"]
+const SEX_NAMES := {"female": "feminine", "androgynous": "androgynous", "male": "masculine"}
 const BUILDS: Array[String] = ["slim", "average", "heavy", "short"]
 const HEAD_SHAPES: Array[String] = ["round", "boxy", "oval", "strong", "heart"]
 
@@ -55,7 +58,7 @@ class Body extends RefCounted:
 	var head_raise := 0.0
 
 	func display_name() -> String:
-		return "%s %s" % ["feminine" if sex == "female" else "masculine", build]
+		return "%s %s" % [SEX_NAMES.get(sex, sex), build]
 
 
 ## One head as its file has it: every corner follows the head part alone.
@@ -140,7 +143,7 @@ func load_all() -> bool:
 	return errors.is_empty()
 
 
-## Body ids in a fixed order: each sex's slim, average, heavy, short.
+## Body ids in a fixed order: each body type's slim, average, heavy, short.
 func body_ids() -> Array[String]:
 	var out: Array[String] = []
 	for sex in SEXES:

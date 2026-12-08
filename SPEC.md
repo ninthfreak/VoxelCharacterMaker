@@ -21,7 +21,8 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
 - **Style:** low-poly figures at about the level of detail of Final Fantasy VII, without that game's variety of
   character models.
 - **Bodies:** the same conventions (masculine and feminine, three builds each), **plus a "short" body for each**, to
-  use for dwarfs. Eight bodies.
+  use for dwarfs; **and a third body type, androgynous** (owner, 2026-12: "for variety reasons"; "it should be a
+  third body type"), with the same four builds. Twelve bodies.
 - **Heads and faces:** nearly the same system as sections 4 and 5, not voxelized.
 - **Clothing:** the same system as section 7 (regions with a color role and a bulk, plus special shapes), not
   voxelized.
@@ -35,13 +36,19 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   no bulge at the pelvis (the heavy's front straight down instead, and its seat fuller; 4zzy). The feminine upper
   chest dips a little between the collarbone and the bust, seen from the side (owner, 2026-12: "should be slight concave, straight could possibly be
   acceptable, but it's actually convex which looks terrible"; of four levels shown, the most concave: "0%").
+- **The androgynous body is made by what it leaves out** (owner, 2026-12: "more just 'without' characteristics like
+  broad shoulders or feminine hips, rather than only being some point in between the existing models"). Its clay
+  has its own values: no bust and no chest muscle (nothing stands out from the ribcage), no lats, shoulders about
+  as wide as the hips, hips that do not flare from the waist, a seat that does not stand out, arms and neck a
+  little above the feminine ones. A half-and-half mix of the other two was shown first and read as a woman with a
+  small bust (`docs/NOTES.md` 4zzz).
 - **Round forms are cut round their own tips** (owner, 2026-12: the bodies looked built "by layers like on a 3d
   printer"; of three ways shown, "Option 2 does seem to do the job"). Each breast and each buttock cheek is a dome
   patch: cut out of the level rings and filled with rings round its tip. Every body has them, so the masculine chest
   muscles and seat do too. 492 polygons a body, from 344 (`lowpoly/README.md`, "How a body is made").
 - **The other builds work off the average** (owner): they must be compatible enough with the average body that
-  every clothing rule still works. Slim, heavy and short of each sex are made from the average clays and cut the same
-  way, so all eight bodies have the same corners and polygons, regions and joints: each is the average body with its
+  every clothing rule still works. Slim, heavy and short of each body type are made from the average clays and cut
+  the same way, so all twelve bodies have the same corners and polygons, regions and joints: each is the average body with its
   corners moved (`lowpoly/renders/bodies_builds.png`; their shapes are a first pass). The short bodies, 36 tall with
   the same head, have the same bands at their own, lower heights, so section 3.3's identical row boundaries hold for
   the voxel bodies and the other low-poly builds, not for the short ones; see `lowpoly/README.md`.
@@ -134,12 +141,13 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   voxel blocks; the characters and what they hold are not. Items are made in the same editor, from simple shapes
   placed, turned and sized, as in a beginner's CAD tool (section 7.5).
 
-**Where this stands:** `lowpoly/README.md`. In short: eight bodies (slim, average, heavy and short, for each sex) are
+**Where this stands:** `lowpoly/README.md`. In short: twelve bodies (slim, average, heavy and short, for each of the
+three body types) are
 cut so that their polygons follow the region map of section 3.4, with the shares and pivots that make them bend;
 ordinary garments from the wardrobe file go onto them and bend with them. The five heads of section 4 are rebuilt as rounded low-poly
 forms that keep what section 4 says every head shares (size, eye box, ears). The faces of section 5 are rebuilt on
 them: eye sets and their palettes, the lid states, lids, brows and the six skin tones. Section 7.4's special
-shapes are rebuilt (straps, skirt, cape, hood), so all seven starter outfits dress all eight bodies, and facial hair is
+shapes are rebuilt (straps, skirt, cape, hood), so all seven starter outfits dress all twelve bodies, and facial hair is
 rebuilt for the new face (four parts and one length). The voxel drawn shape has no low-poly form: the owner chose fixed
 shape types with a few settings each in its place (2026-11): long beard, ponytail, bun, horns, pauldrons (section
 7.4). All of that is made in Python first (`lowpoly/`), and the game builds it the same way in Godot (`core/lowpoly/`,

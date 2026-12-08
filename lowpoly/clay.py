@@ -106,6 +106,35 @@ MASC_AVERAGE = dict(
     foot=((3.0, -1.35, 1.1), (1.9, 3.6, 1.5)),
 )
 
+# The androgynous average (owner, 2026-12; NOTES 4zzz). It is designed by what it leaves out, with its own values,
+# and is not a point between the other two (owner: "more just 'without' characteristics like broad shoulders or
+# feminine hips, rather than only being some point in between the existing models"; half and half of the two read
+# as a woman with a small bust). No bust and no chest muscle: nothing stands out from the ribcage. No lats. The
+# shoulders about as wide as the hips, the ribs no wider than the hips. Hips that do not flare from the waist: the
+# two other averages' hips are almost the same width, so the flare goes by narrower hips (a thicker waist instead
+# would have made the body stocky), and the legs stand in with them. A seat that does not stand out. Arms and neck
+# a little above the feminine ones.
+ANDRO_AVERAGE = dict(
+    ribcage=((0, 0.35, 19.8), (4.62, 3.3, 5.45)),
+    shoulders=((0, 0.4, 22.65), (5.85, 2.6, 1.8)),
+    trapezius=((0, 0.6, 23.9), (3.4, 2.1, 1.5)),
+    abdomen=((0, 0.15, 15.6), (4.0, 2.75, 3.5)),
+    pelvis=((0, 0.5, 12.3), (4.6, 3.0, 2.7)),                   # its front just behind the belly's, as on the masculine
+    glute=((2.1, 1.9, 11.65), (2.15, 1.75, 2.3)),
+    breast=((2.5, -1.5, 20.3), (2.5, 1.5, 2.1)),                # not a volume of this body: only where the chest's patch
+    chest_relief=0.0,                                           # of polygons has its center (body.py PATCHES)
+    neck=((0, 0.5, 23.8), (0, 0.3, 26.8), 1.95, 1.95),
+    head=((0, 0.0, 34.0), (8.0, 7.0, 8.0), 3.9),
+    deltoid=((6.0, 0.4, 22.3), 1.78),
+    upper_arm=((6.55, 0.4, 19.6), (1.48, 1.52, 4.0)),
+    forearm=((7.1, 0.2, 15.0), (1.27, 1.3, 3.9)),
+    hand=((7.5, -0.35, 10.7), (1.0, 1.35, 1.85)),
+    thigh=((2.56, 0.22, 8.9), (2.12, 2.3, 4.0)),
+    calf=((2.71, 0.5, 4.4), (1.72, 1.78, 3.4)),
+    heel=((2.75, 0.78, 1.1), (1.45, 1.55, 1.4)),
+    foot=((2.85, -1.28, 1.1), (1.82, 3.45, 1.5)),
+)
+
 # ------------------------------------------------------------------ the other builds ---
 # Slim, heavy and short are made from each sex's average clay, so that a change to the average carries over. First
 # pass, for the owner to judge (2026-11). The low-poly bodies are cut from them (body.py).
@@ -128,6 +157,12 @@ BUILD_FACTORS = {
     ("male", "slim"): dict(chest=0.78, waist=0.82, hips=0.85, depth=0.8, arm=0.76, leg=0.78, bust=0.78, neck=0.84, feet=0.92),
     ("male", "heavy"): dict(chest=1.17, waist=1.3, hips=1.25, depth=1.2, arm=1.3, leg=1.3, neck=1.15, feet=1.08),
     ("male", "short"): dict(chest=1.12, waist=1.2, hips=1.15, depth=1.15, arm=1.25, leg=1.25, neck=1.2, feet=1.12),
+    # the androgynous builds: between the other two's factors, the chest and the hips by nearly the same, so that
+    # the shoulders stay about as wide as the hips on every build. (The heavy's legs 1.24: at 1.27 its knee came
+    # 2.77 through a toga's opening when sitting, where check.py allows 2.75; at 1.24, 2.69.)
+    ("androgynous", "slim"): dict(chest=0.79, waist=0.8, hips=0.8, depth=0.82, arm=0.77, leg=0.78, neck=0.85, feet=0.92),
+    ("androgynous", "heavy"): dict(chest=1.18, waist=1.27, hips=1.2, depth=1.2, arm=1.27, leg=1.24, neck=1.13, feet=1.08),
+    ("androgynous", "short"): dict(chest=1.11, waist=1.17, hips=1.12, depth=1.13, arm=1.22, leg=1.22, neck=1.16, feet=1.12),
 }
 # the bands of height from the floor to the top of the neck, and how much of its height each keeps on a short body
 BAND_HEIGHTS = [("foot", 0, 2), ("ankle", 2, 3), ("shin", 3, 6), ("knee", 6, 7), ("lower_thigh", 7, 9), ("upper_thigh", 9, 11),
@@ -268,7 +303,7 @@ SHAPES = {
 def make_bodies(shapes=SHAPES):
     """Every build's clay, and the band heights of those that are not the average's: (bodies, heights)."""
     bodies = {}; heights = {}
-    for sex, base in (("female", FEM_AVERAGE), ("male", MASC_AVERAGE)):
+    for sex, base in (("female", FEM_AVERAGE), ("androgynous", ANDRO_AVERAGE), ("male", MASC_AVERAGE)):
         bodies[(sex, "average")] = base
         for (s, build), f in BUILD_FACTORS.items():
             if s != sex: continue

@@ -15,8 +15,13 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 - **Style:** low-poly, at about the level of detail of Final Fantasy VII.
 - **Bodies are cut from smooth clay models** on the clothing regions (method below).
 - **The other builds work off the average** (owner, 2026-11: they must be compatible enough with the average body
-  that every clothing rule still works). Slim, heavy and short are made from each sex's average clay and cut the same
-  way, so each is the average body with its corners moved.
+  that every clothing rule still works). Slim, heavy and short are made from each body type's average clay and cut
+  the same way, so each is the average body with its corners moved.
+- **Three body types: feminine, androgynous, masculine** (owner, 2026-12). The androgynous one is made by what it
+  leaves out, with a clay of its own (`clay.ANDRO_AVERAGE`), and is not a point between the other two (owner: "more
+  just 'without' characteristics like broad shoulders or feminine hips"): no bust and no chest muscle, no lats,
+  shoulders about as wide as the hips, hips that do not flare from the waist, a seat that does not stand out
+  (docs/NOTES.md 4zzz).
 - **Slim is clearly slimmer** (owner): about 0.78 of the average's widths. The first pass's 0.86 was hard to tell
   from the average once dressed.
 - **The feminine bodies' own shapes** (owner, 2026-12, each "just enough to notice without a side-by-side"): the
@@ -69,13 +74,13 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 
 | Area | State |
 |---|---|
-| Clay bodies (the smooth forms the bodies are cut from) | feminine average (approved), masculine average (first pass, "decent"); slim, heavy and short of each sex, made from the averages: a first pass for the owner to judge (`renders/bodies_builds_clay.png`) |
-| Bodies cut on the clothing regions | all eight: slim, average, heavy and short, each sex (`renders/bodies_builds.png`). 492 polygons (962 triangles) each without a head, and the same corners and polygons on all eight: each is the feminine average with its corners moved |
+| Clay bodies (the smooth forms the bodies are cut from) | feminine average (approved), masculine average (first pass, "decent"), androgynous average (2026-12; its shape approved as a mock-up); slim, heavy and short of each, made from the averages: a first pass for the owner to judge (`renders/bodies_builds_clay.png`) |
+| Bodies cut on the clothing regions | all twelve: slim, average, heavy and short, each of the three body types (`renders/bodies_builds.png`). 492 polygons (962 triangles) each without a head, and the same corners and polygons on all twelve: each is the feminine average with its corners moved |
 | Region map on the bodies (32 a side, the same bands as the voxel bodies) | done, checked. At the voxel bodies' heights on every body but the short ones, which have the same bands lower |
 | Joints: one bending skin over the same 11 parts, and the ankle (13 parts) | done: every corner's shares and every pivot are in the body files; posed in Python. The feet turn at the ankle (owner, 2026-12): docs/NOTES.md 4zzq |
-| Ordinary garments from the wardrobe file (regions, roles, bulk, mirror, layering) | built in Python, on all eight bodies; they bend with the body |
+| Ordinary garments from the wardrobe file (regions, roles, bulk, mirror, layering) | built in Python, on all twelve bodies; they bend with the body |
 | Clothing layers (underclothes, clothes, outerwear, armor, over everything) | built in Python (`dress.py`, rule 6) and in the game, checked polygon for polygon; the highest layer shows, at the thickness of the thickest thing worn there |
-| Special shapes: straps, skirt, cape | built, with every setting the voxel ones have; all seven starter outfits dress all eight bodies, in every test pose (`renders/special_shapes.png`, `renders/special_shapes_moving.png`, `renders/bodies_builds.png`) |
+| Special shapes: straps, skirt, cape | built, with every setting the voxel ones have; all seven starter outfits dress all twelve bodies, in every test pose (`renders/special_shapes.png`, `renders/special_shapes_moving.png`, `renders/bodies_builds.png`) |
 | Facial hair: four areas of the face, each none, stubble, short, medium or long | built, on every head; colors follow the hair and the skin as in the game (`renders/facial_hair.png`). The parts and the length are the game's own settings now (wardrobe file and editor); its three facial hair items were converted to them |
 | Special shapes: hood, and the shapes of their own (long beard, ponytail, bun, horns, pauldrons) | built, in Python and the game, checked against each other (`renders/hood.png`, `renders/shape_types.png`). The old drawn shape is kept in a file but not drawn |
 | Hair: a cut (four areas of the scalp, each none, stubble, buzz, short, medium or long), a front, a back, something on top | built, on every head, in Python (`hair.py`) and the game (`LowpolyHair`), checked polygon for polygon; the character's own values, with 13 stock styles that are named sets of them (`renders/hair.png`). There is no hair item |
@@ -89,7 +94,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 
 ## How a body is made
 
-0. **Builds** (`clay.py`). Slim, heavy and short are made from each sex's average clay (`derive`, `squash`), so a
+0. **Builds** (`clay.py`). Slim, heavy and short are made from each body type's average clay (`derive`, `squash`), so a
    change to an average carries over; then each build is given its own shape where the owner asked for one
    (`SHAPES`, `shape`: a fuller seat or bust, a narrower waist, the pelvis's front), which does not carry over. Slim and heavy keep every height and change widths and girths
    (`BUILD_FACTORS`); heavy is more mass everywhere and its belly never comes forward of the chest. Short is made
@@ -129,10 +134,10 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
    (neck, waist, elbow, knee) sit in their one-row trim bands: the band's two edge loops share the bend 75/25 and
    25/75, and the pivot is at the middle of the band. The hip bends on the leg-opening loop. The shoulder is a ball:
    the arm is a separate piece turning about the center of its shoulder.
-5. **Every build the same way** (`body.py`). All eight bodies are cut from their own clays by the same cutter, at the
+5. **Every build the same way** (`body.py`). All twelve bodies are cut from their own clays by the same cutter, at the
    same rings and columns. So they have the same corners in the same order and the same polygons, regions, parts and
    joint shares: each is the feminine average with its corners moved, and every clothing rule works on each as it
-   does on the average (`check.py` holds this, and dresses all eight in every outfit and pose). The game could even
+   does on the average (`check.py` holds this, and dresses all twelve in every outfit and pose). The game could even
    blend from one build to another. A short body has the same bands at its own heights: every height the cutter
    uses is the average's, moved to the short body's bands (`clay.Heights`); the body carries its band table
    (`body["bands"]`, `heights` in its file); the head from the head library is set on its neck (`head_raise` in the
@@ -377,8 +382,8 @@ GODOT=/path/to/godot python3 lowpoly/sheets.py all
 
 `check.py` also runs as part of `tests/run.sh` when numpy is installed. Its clothing and face checks, and every sheet
 with clothes or eyes on it, ask Godot for the game's wardrobe and tables: set `GODOT=/path/to/godot` (or have `godot`
-on PATH). Without Godot, `check.py` skips the clothing and the faces and says so. With it, the check takes about two
-minutes (the eight bodies are dressed side by side, four at a time).
+on PATH). Without Godot, `check.py` skips the clothing and the faces and says so. With it, the check takes about nine
+minutes on four cores (the twelve bodies are dressed side by side, four at a time).
 
 `sheets.py` takes `look`, `male`, `builds`, `bodies`, `regions`, `joints`, `heads`, `faces`, `beards`, `shapes`, `moving`, `hood`,
 `types` or `all`; the clay

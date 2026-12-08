@@ -20,7 +20,7 @@ against the Python corner by corner.
 
 | Area | State |
 |---|---|
-| Eight bodies (slim, average, heavy, short; each sex) and five heads | made in `lowpoly/`, read from `assets/lowpoly/` |
+| Twelve bodies (slim, average, heavy, short; feminine, androgynous, masculine) and five heads | made in `lowpoly/`, read from `assets/lowpoly/` |
 | One skin that bends at its joints; the test poses | done (`runtime/lowpoly_rig.gd`) |
 | Coordinate system and the mapping into Godot | done, locked by a test |
 | Region map (part family + band + side + front/back, 32 a side) | done |

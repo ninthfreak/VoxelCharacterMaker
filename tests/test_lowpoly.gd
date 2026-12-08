@@ -16,7 +16,7 @@ static func run(t: TestReport) -> void:
 	t.group("low-poly: the bodies and heads, read from assets/lowpoly/")
 	var library := LowpolyLibrary.new()
 	t.check(library.load_all(), "every low-poly body and head file reads", ", ".join(library.errors))
-	t.check_equal(library.body_ids().size(), 8, "eight bodies: slim, average, heavy and short, each sex")
+	t.check_equal(library.body_ids().size(), 12, "twelve bodies: slim, average, heavy and short, each of the three body types")
 	t.check_equal(library.head_shapes().size(), 5, "five heads")
 	if library.body_ids().is_empty() or library.head_shapes().is_empty():
 		return
@@ -61,7 +61,7 @@ static func _layout(t: TestReport, library: LowpolyLibrary) -> void:
 				sum += float(w[part])
 				weights_ok = weights_ok and LowpolyLibrary.PARTS.has(String(part))
 			weights_ok = weights_ok and (w as Dictionary).size() <= 4 and absf(sum - 1.0) < 1e-6
-	t.check(same, "all eight bodies have the same corners and polygons (%d and %d), in the same order, on the same regions"
+	t.check(same, "all twelve bodies have the same corners and polygons (%d and %d), in the same order, on the same regions"
 		% [first.points.size(), first.polygons.size()])
 	t.check(weights_ok, "every corner follows at most four parts, in shares that add up to one")
 	var visible := 0

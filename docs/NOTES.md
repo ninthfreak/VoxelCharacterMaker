@@ -3495,6 +3495,68 @@ own shape, like the feminine builds' seats and busts; the game picks one body fi
 the "reaching" pose; the heavy's toga, sitting, comes 2.57 through where the check allows 2.75), the Godot suite
 (1125 passed). The feminine bodies are unchanged, file for file.
 
+## 4zzz. A third body type: androgynous (owner, 2026-12: "I think I might want an androgynous body, for variety reasons"; of the second mock-up, "should be more just 'without' characteristics like broad shoulders or feminine hips, rather than only being some point in between the existing models"; of the third, "I think it should be a third body type")
+
+**Three looks, in the order shown.**
+1. *Half and half.* Every body has the same corners, so the feminine and masculine averages were mixed corner by
+   corner. It read as a woman with broader shoulders and a smaller bust: the bust decides the read. The masculine
+   slim was nearer to androgynous than the mix was.
+2. *A designed in-between.* Each clay volume a share of the way from the feminine average to the masculine
+   (shoulders 30%, ribs 40%, waist and seat 50%), with one soft chest volume in place of a bust or a muscle. Better,
+   but still a point between the two, and its front still flared at the hips. The owner's answer is the rule for
+   this body: leave the marked features out.
+3. *Made by what it leaves out* (built). A clay of its own values, `clay.ANDRO_AVERAGE`.
+
+**What it leaves out.** A bust and a chest muscle (`chest_relief` 0.0: nothing stands out from the ribcage); lats;
+broad shoulders (the shoulders about as wide as the hips, the ribs no wider than the hips); hips that flare from
+the waist; a seat that stands out; thick arms and neck (both a little above the feminine ones).
+
+| average | shoulders | waist | hips | shoulders / hips | waist / hips | seat past the small of the back |
+|---|---|---|---|---|---|---|
+| feminine | 9.33 | 7.55 | 10.08 | 0.93 | 0.75 | 1.15 |
+| androgynous | 9.71 | 8.30 | 9.37 | 1.04 | 0.89 | 0.55 |
+| masculine | 11.94 | 8.91 | 9.87 | 1.21 | 0.90 | 0.54 |
+
+(Widths of the torso's skin in units, the shoulders at 23, the waist at 15, the hips at 12.)
+
+- **The hips are narrower than on both other averages.** Those two are almost the same width at the hips (10.08
+  and 9.87), so a flare can only go by narrower hips or a thicker waist; a thicker waist would have made the body
+  stocky. The legs stand in with the hips, as `derive` moves them.
+- **The chest has no volume of its own.** The clay's `breast` entry is kept only because the chest's dome patch
+  takes its center from it (`body.py` `PATCHES`); with `chest_relief` 0.0 the patch's rings lie on the ribcage. They
+  still show as a faint round pattern of facets on each side, on bare skin: the same polygons as on every body, laid
+  on a curved surface. Not a bump: the profile is flat. It cannot be removed without giving this body polygons of
+  its own.
+- **It reads nearer masculine than feminine**, and was shown so: in this style the feminine body is marked by what
+  is added (bust, waist, hips, seat) and the masculine mostly by width, so a body with all of it left out sits
+  closer to a light-built man. The head decides: "heart" reads either way, "strong" masculine.
+
+**The builds** (`BUILD_FACTORS`): between the other two types' factors, the chest and the hips by nearly the same,
+so the shoulders stay about as wide as the hips: slim 0.98, average 1.04, heavy 1.04, short 1.06. The heavy's legs
+are 1.24 (the others' 1.25 and 1.3): at 1.27 its knee came 2.77 through a toga's opening when sitting, where
+`check.py` allows 2.75; at 1.24, 2.69. That is the closest call of the twelve (the masculine average: 2.65).
+
+**In the files and the game.**
+- `clay.py`: `ANDRO_AVERAGE`, its three build factors; `make_bodies` makes all three types.
+- `body.py`: `TORSO["androgynous"]`, `SEXES`. The cutter needed nothing else. The eight earlier bodies are the same
+  file for file but for one sentence of their note (the cuts of the patch polygons are chosen over all twelve
+  bodies and came out as they were).
+- `check.py`: the side-seam check took the first of the corners furthest out; where the shoulder is cut off flat
+  two are equally far out, and on this body the wrong one came first (1.31 against a real 0.00). It takes the
+  nearer of them now. The hair and short-body checks run over all three types.
+- The game: `LowpolyLibrary.SEXES` is feminine, androgynous, masculine, in the order offered; ids
+  `androgynous_slim` and so on; the editor's Body picker cycles through twelve. Nothing else names a body type:
+  clothes, hair, faces and held items are built from whichever body a figure has.
+- `sheets.py`: the two body sheets show the third type (`renders/bodies_builds.png`, `bodies_builds_clay.png`).
+
+**Asked next, not decided:** two sliders in place of the body picker, feminine to masculine with the androgynous
+body at the center, and thin to heavy with the average at the center. Possible because every body has the same
+corners and polygons, and clothes are built from the body each time: an in-between body is each corner part-way
+between its key bodies. Nine key bodies (three types by slim, average, heavy), all of which now exist. Open
+points given to the owner: a slider cannot go past its end bodies; one slider is one line (broad shoulders with
+a bust is not on it); the short bodies are not on the thin-to-heavy line (one short body a type); the checks would
+have to sample in-between bodies (about three times as long).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
