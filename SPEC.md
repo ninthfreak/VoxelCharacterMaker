@@ -129,8 +129,10 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     3.12 tall), about the same middle. The **pointed** ear is the usual ear below its point: the same bottom, root
     and inner edge, its upper outer side drawn into one point 0.55 out past its outer side and 0.9 above its top
     (seven corners, 3.3 tall). Both stand further off the head than a bob (the large 1.8, the pointed 2.0), so they
-    show through one; whether a bob should cover them is open (section 13). A raised hood stands clear of every
-    kind, a little wider over the pointed one.
+    show through one, and that is as it should be (owner: "If a hairdo naturally covers all or part of an ear,
+    that's fine. That's how normal hair works. We don't need special treatment, hair gets priority and ears can
+    partially stick through."): hair is never made to make room for an ear, nor to cover one. A raised hood stands
+    clear of every kind, a little wider over the pointed one.
   - In `heads.py` each kind is an outline (`EAR_KINDS`), out from its inner edge and up from the ear's middle; the
     front, back and sides are made from it the same way for every kind.
   - Every head file has every kind; a character's head is the file with the other kinds left out
@@ -1140,7 +1142,4 @@ The two that still apply as written: the coordinate test from §2, and the wardr
   open jacket or a V-neck cannot show the layer underneath down the middle; and slots (at most one item per layer
   and body part), which the editor does not enforce.
 - Exact animation set and how faces change during animation (blink timing, talking).
-- **A bob over the large and pointed ears.** They stand further off the head (1.8, 2.0) than a bob (1.5), so they
-  show through it (section 0). Whether a bob should cover them, standing further out where they are, is the owner's
-  to say.
 - Authoring canvas size (32 recommended) and whether the 24-wide reference box matters for gameplay.

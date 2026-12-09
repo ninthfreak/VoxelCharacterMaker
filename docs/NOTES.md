@@ -3944,9 +3944,11 @@ elf point.
     the arm's width). On the octagons that is their top, exactly as before; on the pointed ear it is 0.13 to 0.38
     higher than on the usual one (more for thick frames, which are wider), under the point.
 - **What it does to other things**: a bob (1.5 off the head) covers the usual and the small ear, not the large or
-  the pointed (a sliver of the large shows at its edge, the point clearly): left so, and asked. A raised hood stands
-  clear of every kind (a little wider over the point). Hair on the sides still ends at 34.175: the large ear's top
-  (34.135) is just under it, the point (34.675) stands out through it.
+  the pointed (a sliver of the large shows at its edge, the point clearly): left so. Asked, the owner: "If a hairdo
+  naturally covers all or part of an ear, that's fine. That's how normal hair works. We don't need special
+  treatment, hair gets priority and ears can partially stick through." A raised hood stands clear of every kind (a
+  little wider over the point). Hair on the sides still ends at 34.175: the large ear's top (34.135) is just under
+  it, the point (34.675) stands out through it.
 - **Polygons**: a head with an octagon ear is 126 on a character, with the pointed 124; the file has every kind, 196.
 - **Checked**: `heads.py` (every kind: the outline exactly, round the front and the back; edges closed for each kind;
   buried at the seam; how far off the head); `tests/lowpoly_expected.json` has a dressed figure with large ears
@@ -3995,5 +3997,5 @@ Carried from `SPEC.md` section 13, plus what building raised:
    vanishes on a dark backdrop, leaving its lighter hem as a floating line;
    mock-ups: hem in the cape's color, or a blue cloak colorway). Neither
    is built; the mock-ups were scratch renders.
-9. **The ears: decided** (4zzzg, 4zzzh): usual, small and large octagons and a pointed ear, built. Open: whether a
-   bob should cover the large and pointed ones, which stand further out than it.
+9. **The ears: decided** (4zzzg, 4zzzh): usual, small and large octagons and a pointed ear, built. Hair has
+   priority: an ear that stands out further than a hairdo shows through it, and nothing is done about it.

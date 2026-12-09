@@ -580,7 +580,8 @@ edge; a fair beard on light skin is hard to see; grown-out sideburns cover the f
 the side.
 
 12. **The ears: decided** (owner, 2026-12). Usual, small and large octagons and a pointed ear are built
-    (`docs/NOTES.md` 4zzzg, 4zzzh). Open: whether a bob should cover the large and pointed ones.
+    (`docs/NOTES.md` 4zzzg, 4zzzh). Hair has priority: an ear that stands out further than a hairdo shows through it
+    (owner: "hair gets priority and ears can partially stick through").
 
 Known weak spots of the bending skin, at this polygon count: a sharp bend loses a little volume on the inside of the
 joint, and the inner thigh stretches flat on a very high step. The shoulder is a ball, so a raised sleeve cuts into
