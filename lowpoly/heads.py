@@ -1,12 +1,15 @@
-"""The heads: round, boxy, oval, strong and heart, as low-poly forms.
+"""The heads: round, boxy, diamond, strong and heart, as low-poly forms.
 
-They follow the ideas of the five voxel heads (a round one, a square one, a narrow one, one with a strong jaw, one that
-tapers to the chin) as rounded forms, like the bodies: a domed crown, a round back, cheeks that turn the corner in
-steps, a jaw that tapers. What every head shares, so that faces, hair and hats fit any of them:
+Five shapes as rounded forms, like the bodies: a domed crown, a round back, cheeks that turn the corner in steps, a
+jaw that tapers. They were made bolder in 2026-12 (owner: "a little more cartoony and exaggerated", but not "one
+normal head, and a few different silly looking bigger heads"): each moves the round head's material rather than adding
+to it, and holds about its volume (93% to 108%). What every head shares, so that faces, hair and hats fit any of them:
 
-  - the same size: 16 tall (heights 26 to 42), 14 deep, 16 wide (the oval 14), attached at the neck;
+  - the same height: 16 tall (heights 26 to 42), no more than 14 deep, 15 to 17 wide, attached at the neck;
   - the face: each eye box, with the brow row above it, lies on one flat patch of the head (5 wide from 1 to 6 either
-    side of the center line, heights 29 to 36). FACE_BEND says how the two patches stand to each other: each is
+    side of the center line, heights 29 to 36), but for the box's lower outer corner: there the face is cut off
+    (FACE_CUT, owner 2026-12), a triangle facet from the face's side at the bottom of the ear down to its bottom. No
+    eye at any size reaches the cut (check.py). FACE_BEND says how the two patches stand to each other: each is
     turned outward by that many degrees, so that the front of the head is round as well (the owner chose 15; 0 would
     put both on one plane, the face plane, as the voxel heads have it). faces.py draws the eyes on them;
   - the ears, level with the eyes: a thin upright plate on each side, its front in the plane through the side seam
@@ -15,8 +18,9 @@ steps, a jaw that tapers. What every head shares, so that faces, hair and hats f
   - the same layout of polygons, with an edge on every head region (heights 31 and 37, the center line, the side seam).
 
 A head is seven rings of points, top to bottom, closed by a point at the crown and a flat base. Each ring is given by
-three numbers: its half-width, and its depth in front of and behind the center. Those numbers, and how square the back
-is, are the whole shape; they play the part the clay plays for the bodies.
+three numbers: its half-width, and its depth in front of and behind the center. Those numbers, how square the back is,
+how the cheek turns the corner and how far the face's lower corners are cut are the whole shape; they play the part
+the clay plays for the bodies.
 
   python3 lowpoly/heads.py     rebuild assets/lowpoly/head_*.json (every kind of ear) and lowpoly/heads/*.obj (the usual ears)
 """
@@ -101,22 +105,40 @@ EAR_CLEAR = 0.025               # 1 mm (a unit is 4.2 cm)
 
 # Per head, for the seven rings top to bottom: w half-width, f depth to the front, b depth to the back.
 # back: how square the back of the head is from above (2 is an ellipse, more is squarer).
+# cheek: how the cheek turns the corner from the face's edge to the side seam (CHEEK if not given): how far its first
+#   pull runs on along the face, and its second back from the seam, as shares of the way; more is squarer.
+# cut: how far in from the face's side each lower outer corner of the face is cut at its bottom (FACE_CUT).
+# Each holds about the round head's volume (2026-12): round 100%, boxy 100, diamond 100, strong 108, heart 93.
 HEADS = {
-    # round from every side
-    "round": dict(w=[4.2, 6.7, 7.7, 8.0, 7.8, 6.5, 4.4], f=[3.8, 5.8, 7.0, 7.0, 7.0, 6.3, 4.5], b=[3.9, 5.9, 6.8, 7.0, 6.4, 5.3, 3.6], back=2.0),
-    # a rounded square: flatter on top, straight sides, a square jaw. Under the jaw it draws in toward the neck
-    # (owner, 2026-12: its bottom was nearly as wide as the jaw, a flat base "like it's a popcap toy or it came off
-    # of a 3d printer's bed"; the jaw line itself keeps nearly all its width, so the head is still the square one)
-    "boxy": dict(w=[5.8, 7.4, 7.9, 8.0, 8.0, 7.2, 4.0], f=[5.0, 6.5, 7.0, 7.0, 7.0, 6.5, 4.0], b=[5.0, 6.5, 6.9, 7.0, 6.8, 6.0, 3.6], back=3.0),
-    # narrower, and tapering toward both the crown and the chin: an egg
-    "oval": dict(w=[3.3, 5.3, 6.6, 7.0, 6.8, 5.2, 3.0], f=[3.9, 5.9, 7.0, 7.0, 7.0, 6.2, 4.2], b=[4.0, 6.0, 6.8, 7.0, 6.3, 5.2, 3.4], back=2.0),
-    # a rounded crown over a jaw that keeps its width down to the jaw line, and draws in under it toward the neck
-    # (it kept its width to the very bottom: the same flat base as the boxy head's)
-    "strong": dict(w=[4.4, 6.8, 7.7, 8.0, 8.0, 7.6, 4.4], f=[3.9, 5.9, 7.0, 7.0, 7.0, 6.7, 4.4], b=[4.0, 6.0, 6.8, 7.0, 6.6, 5.8, 3.4], back=2.4),
-    # wide at the brow, narrowing from the cheeks to a pointed chin
-    "heart": dict(w=[4.4, 6.8, 7.8, 8.0, 7.5, 5.1, 2.6], f=[3.8, 5.8, 7.0, 7.0, 7.0, 6.2, 4.0], b=[3.9, 5.9, 6.8, 7.0, 6.0, 4.8, 3.2], back=2.0),
+    # round from every side. Its corner cut smaller than the others' (owner, 2026-12: "Round cut 1.2")
+    "round": dict(w=[4.2, 6.7, 7.7, 8.0, 7.8, 6.5, 4.4], f=[3.8, 5.8, 7.0, 7.0, 7.0, 6.3, 4.5], b=[3.9, 5.9, 6.8, 7.0, 6.4, 5.3, 3.6], back=2.0,
+                  cut=1.2),
+    # a square front over a round back: flat on top, straight sides, square cheeks and jaw, drawing in under the jaw
+    # toward the neck; a little smaller all round than the others, so that it is not a bigger head (owner, 2026-12,
+    # "boxy 4 is decent enough"; a head square all round was "still a little too big"). 15 wide, 13.6 deep
+    "boxy": dict(w=[6.03, 7.16, 7.4, 7.54, 7.54, 6.97, 4.15], f=[5.2, 6.7, 7.0, 7.0, 7.0, 6.6, 4.4],
+                 b=[3.77, 5.65, 6.41, 6.59, 6.12, 5.09, 3.39], back=2.0, cheek=(1.0, 0.95), cut=2.0),
+    # widest across the ears and cheeks, narrowing to the chin; the top as round as the round head's, so that hair
+    # does not sit on it like a small cap (owner, 2026-12: it replaced the oval; of three ways round the cap, "Go with
+    # #2", the rounder top). 17 wide
+    "diamond": dict(w=[3.99, 6.88, 8.28, 8.48, 7.18, 4.79, 2.79], f=[3.6, 5.6, 7.0, 7.0, 7.0, 6.2, 4.2],
+                    b=[3.79, 5.89, 6.88, 6.98, 6.19, 4.79, 3.19], back=2.0, cheek=(0.85, 0.7), cut=2.0),
+    # a smaller crown over a wide, heavy jaw, widest at the jaw line, square at the back, drawing in under the jaw
+    "strong": dict(w=[4.0, 6.4, 7.4, 8.2, 8.6, 8.4, 4.8], f=[3.7, 5.7, 7.0, 7.0, 7.0, 6.9, 4.8], b=[3.8, 5.8, 6.7, 7.0, 6.8, 6.2, 3.4], back=2.6,
+                   cheek=(0.85, 0.7), cut=2.0),
+    # the round head's crown and brow, narrowing hard from the cheeks to a pointed chin brought forward (owner, 2026-12:
+    # "focus more on narrowing the lower part rather than increasing the upper part"; "Heart 2 is good")
+    "heart": dict(w=[4.2, 6.7, 7.7, 7.8, 6.6, 3.9, 2.7], f=[3.8, 5.8, 7.0, 7.0, 7.0, 6.6, 4.8], b=[3.9, 5.9, 6.8, 7.0, 5.8, 4.2, 3.1], back=2.0,
+                  cheek=(0.7, 0.55), cut=2.0),
 }
 NAMES = list(HEADS)
+FORMER = {"oval": "diamond"}    # a head that was replaced, and the one a character that had it now has
+CHEEK = (0.75, 0.55)
+# Each lower outer corner of the face is cut off by a triangle facet (owner, 2026-12: "another pair of triangle facets
+# to the head, in the outside lower corners of the face ... perfectly symmetrical and placed in the most logical
+# place"): from the face's side at the first height (the bottom of the ear; the ring there) down to its bottom at the
+# second, where it is a head's "cut" in from the side. 2 makes it 45 degrees.
+FACE_CUT = (31.0, BELT[0])
 HALF = 8                        # points in half a ring: front center, eye edge, two on the cheek, side seam, two round the back, back center
 
 
@@ -126,7 +148,8 @@ def _on_belt(z):
 
 def half_ring(shape, i, bend):
     """Half of ring i of a head: eight points from the front center round the figure's left to the back center,
-    as (x from the center line, y from the depth center)."""
+    as (x from the center line, y from the depth center). On the ring at the face's bottom (FACE_CUT) the face's edge
+    is moved in along the face by the head's cut; the cheek is turned from where the edge was."""
     w, f, b = shape["w"][i], shape["f"][i], shape["b"][i]; z = RING_Z[i]
     tan = float(np.tan(np.radians(bend)))
     if _on_belt(z):
@@ -139,10 +162,13 @@ def half_ring(shape, i, bend):
     front = np.array([0.0, -f]); edge = np.array([e, -f + drop]); seam = np.array([w, SEAM])
     run = (edge - front) / np.linalg.norm(edge - front)              # the way the face runs where it ends
     dx, dy = seam - edge
-    c1 = edge + run * (0.75 * dx / max(run[0], 1e-6)); c2 = seam - np.array([0.0, 0.55 * dy])
+    pull, back_pull = shape.get("cheek", CHEEK)
+    c1 = edge + run * (pull * dx / max(run[0], 1e-6)); c2 = seam - np.array([0.0, back_pull * dy])
     cheek = lambda t: (1 - t) ** 3 * edge + 3 * (1 - t) ** 2 * t * c1 + 3 * (1 - t) * t ** 2 * c2 + t ** 3 * seam
     n = 2.0 / shape["back"]
     back = lambda deg: np.array([w * np.cos(np.radians(deg)) ** n, SEAM + (b - SEAM) * np.sin(np.radians(deg)) ** n])
+    if abs(z - FACE_CUT[1]) < 1e-9 and shape.get("cut", 0.0) > 0.0:   # the face's lower corner, cut: in along the face
+        e = FACE_HALF_WIDTH - shape["cut"]; edge = np.array([e, -f + e * tan])
     return [front, edge, cheek(0.38), cheek(0.72), seam, back(32.0), back(62.0), np.array([0.0, b])]
 
 
@@ -203,10 +229,17 @@ def build(name, bend=None, ears=None):
         r = lb.rec(pts, band, side, face, "head")
         if r is not None: r["at"] = at; out.append(r)
 
+    cut = (RING_Z.index(FACE_CUT[0]), RING_Z.index(FACE_CUT[1]))
     for i, ((za, a), (zb, b)) in enumerate(zip(zip(RING_Z[:-1], rg[:-1]), zip(RING_Z[1:], rg[1:]))):
         band = lb.band_at(0.5 * (za + zb), ("head",))
         band = "lower_head" if band == "neck" else band
         for k in range(n):
+            if (i, i + 1) == cut and k in (1, n - 2) and HEADS[name].get("cut", 0.0) > 0.0:
+                # beside the face's cut corner: two triangles, the cut facet (the face's side at the top, the cut
+                # corner and the cheek below) and the cheek above it, joined from the face's side to the cheek below
+                e, c = (1, 2) if k == 1 else (n - 1, n - 2)
+                add([a[e], b[c], b[e]], band, ("ring", i, k)); add([a[e], a[c], b[c]], band, ("ring", i, k))
+                continue
             add([a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]], band, ("ring", i, k))
     crown = np.array([CX, CY + SEAM, TOP])
     for k in range(n):                                               # the crown: a point, joined to the top ring
@@ -264,6 +297,16 @@ def _wind(polys, middle):
     for r in polys:
         if lb.ring_tools.normal(r["pts"]) @ (r["pts"].mean(axis=0) - middle) < 0:
             r["pts"] = r["pts"][::-1].copy()
+
+
+def on_face(u, z, cut=None):
+    """Whether a point u from the center line at height z is on the flat of the face: between its heights, no further
+    out than its edge, and not in a cut lower corner (cut: how far it is cut in; the largest of any head's if not
+    given)."""
+    cut = max(s.get("cut", 0.0) for s in HEADS.values()) if cut is None else cut
+    over = abs(u) - (FACE_HALF_WIDTH - cut)
+    return (BELT[0] - 1e-6 <= z <= BELT[1] + 1e-6 and abs(u) <= FACE_HALF_WIDTH + 1e-6
+            and (over <= 0.0 or (z - FACE_CUT[1]) * cut >= over * (FACE_CUT[0] - FACE_CUT[1]) - 1e-6))
 
 
 def face_y(x, bend=None):
@@ -327,8 +370,9 @@ def check(name, polys=None, bend=None):
     # each ear (every kind there is): a thin upright plate, its front in the plane through the side seam that holds the
     # way hair stands off at the facet's lower front corner (EAR_CLEAR in front of the seam), the outline of its kind
     # exactly; its inner edge inside the head at the front and at the back; an ear no wider than EAR_OUT (the usual and
-    # the small) no more than 1.45 off the head anywhere (a bob stands 1.5 off it), a wider one no more than 0.1 further
-    # off than it is wide (the head falls away above the ear); no corner of it on a corner of the head, where it would change the way hair stands off; the right ear
+    # the small) no more than 1.45 off the head anywhere (a bob stands 1.5 off it), a wider one no more than 0.2 further
+    # off than it is wide (the head falls away above the ear: on the strong head, whose crown is smaller than its jaw,
+    # the pointed ear's tip is 0.15 further off; it was 0.1 before 2026-12); no corner of it on a corner of the head, where it would change the way hair stands off; the right ear
     # the left's mirror twin
     rg = rings(name, bend); s = HALF // 2; n = len(rg[0])
     skull = [r for r in polys if r["at"][0] != "ear"]
@@ -359,23 +403,30 @@ def check(name, polys=None, bend=None):
         inside = min(inside, min(inner) if inner else 0.0)
         far = max(min(_to_triangle(v, *t) for t in tris) for v in corners)
         wide = max(c[0] for c in outline)
-        reach[kind] = far; ears_ok &= far <= (1.45 if wide <= EAR_OUT else wide + 0.1)
+        reach[kind] = far; ears_ok &= far <= (1.45 if wide <= EAR_OUT else wide + 0.2)
         ears_ok &= not any(tuple(np.round(v, 4)) in heads_corners for p in mine for v in p)
-    # the face: on every ring that carries it, the front is flat from the center line out to the eye boxes' edge, and
-    # stands where the face stands; and the head is wider than the eye boxes there
-    flat = True; room = 99.0
+    # the face: on every ring that carries it, the front is flat from the center line out to the eye boxes' edge (on
+    # the ring at its bottom, out to where the corner is cut), and stands where the face stands; the cut facet is a
+    # triangle from the face's side down to the cut corner and the cheek; and the head is wider than the eye boxes
+    flat = True; room = 99.0; cut = HEADS[name].get("cut", 0.0)
     for i, z in enumerate(RING_Z):
         if not _on_belt(z): continue
         front, edge = half_ring(HEADS[name], i, bend)[:2]
-        flat &= abs(CY + front[1] - FACE_Y) < 1e-9 and abs(edge[0] - FACE_HALF_WIDTH) < 1e-9 and abs(CY + edge[1] - face_y(CX + edge[0], bend)) < 1e-9
+        e = FACE_HALF_WIDTH - (cut if abs(z - FACE_CUT[1]) < 1e-9 else 0.0)
+        flat &= abs(CY + front[1] - FACE_Y) < 1e-9 and abs(edge[0] - e) < 1e-9 and abs(CY + edge[1] - face_y(CX + edge[0], bend)) < 1e-9
         room = min(room, HEADS[name]["w"][i] - FACE_HALF_WIDTH)
+    k_cut = RING_Z.index(FACE_CUT[0])
+    facets = [r["pts"] for r in polys if r["at"] == ("ring", k_cut, 1)]
+    corner = rg[RING_Z.index(FACE_CUT[1])][1]
+    flat &= 0.0 < cut <= 2.0 and len(facets) == 2 and all(len(p) == 3 for p in facets) \
+        and any(any(np.allclose(v, corner) for v in p) and any(np.allclose(v, rg[k_cut][1]) for v in p) for p in facets)
     covers = min(z for z in RING_Z if _on_belt(z)) <= FACE_Z[0] and max(z for z in RING_Z if _on_belt(z)) >= FACE_Z[1]
     face_ok = flat and covers and room >= 0.5
-    tall = abs(size[2] - 16.0) < 1e-6; deep = abs(size[1] - 14.0) < 1e-6
+    tall = abs(size[2] - 16.0) < 1e-6; deep = 13.5 <= size[1] <= 14.0 + 1e-6
     ok &= bow == 0 and odd == 0 and keys == want and not stray and face_ok and tall and deep and ears_ok
     lines.append(f"  {name:6s}: {len(polys)} polygons | twisted: {bow} | open or doubled edges: {odd} | regions: {len(keys)} of {len(want)}"
-                 f" | outside their band: {len(stray)} | size {size[0]:.0f} wide with ears, {size[1]:.0f} deep, {size[2]:.0f} tall"
-                 f" | a flat patch for each eye box and its brow: {'yes' if face_ok else 'NO'} ({room:.1f} to spare at the side)"
+                 f" | outside their band: {len(stray)} | size {size[0]:.1f} wide with ears, {size[1]:.1f} deep, {size[2]:.0f} tall"
+                 f" | a flat patch for each eye box and its brow, its lower outer corner cut {cut:.1f} in: {'yes' if face_ok else 'NO'} ({room:.1f} to spare at the side)"
                  f" | ears: front in the seam's plane, the outline of each kind, inner edge {inside:.2f} or more inside the head; off it: "
                  + ", ".join(f"{k} {v:.2f}" for k, v in reach.items()) + f": {'yes' if ears_ok else 'NO'}")
     return ok, "\n".join(lines)
@@ -404,8 +455,10 @@ def to_data(name, polys=None):
                     "left_x": [CX + EYE_BOX["inner"], CX + EYE_BOX["outer"]], "right_x": [CX - EYE_BOX["outer"], CX - EYE_BOX["inner"]]},
         "rings": [dict(z=z, half_width=shape["w"][i], front=shape["f"][i], back=shape["b"][i]) for i, z in enumerate(RING_Z)],
         "back_squareness": shape["back"],
-        "face": {"flat": list(BELT), "half_width": FACE_HALF_WIDTH,
-                 "note": "between these heights the face is flat: two patches turned outward (eye_box.bend_degrees) that meet down the middle"},
+        "face": {"flat": list(BELT), "half_width": FACE_HALF_WIDTH, "cut": shape.get("cut", 0.0), "cut_from": FACE_CUT[0],
+                 "note": "between these heights the face is flat: two patches turned outward (eye_box.bend_degrees) that meet down the middle;"
+                         " each lower outer corner is cut off, from the face's side at cut_from down to its bottom, cut in from the side"},
+        "cheek": list(shape.get("cheek", CHEEK)),
         "ring_points": [[[float(x) for x in p] for p in ring] for ring in rings(name)],
         "vertices": verts,
         "at_note": "each polygon's 'at': where on the head it is: [\"ring\", band of rings from the top, place round the ring from the front center by the figure's left], [\"crown\", place], [\"base\", quarter] or [\"ear\", side]; an ear's polygons also say which kind of ear they are ('ears': one of ear_kinds)",

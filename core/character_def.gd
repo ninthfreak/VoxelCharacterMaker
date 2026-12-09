@@ -405,6 +405,8 @@ static func from_json(p_id: String, data: Dictionary) -> CharacterDef:
 	for field in FIELDS:
 		if data.has(field) and data[field] is String:
 			c.set(field, String(data[field]))
+	if LowpolyLibrary.FORMER_HEADS.has(c.head_shape):                             # a head that was replaced (2026-12: the oval)
+		c.head_shape = String(LowpolyLibrary.FORMER_HEADS[c.head_shape])
 	if not data.has("mask_texture") and data.get("mask_pattern") is String:      # before version 13: its "pattern"
 		c.mask_texture = String(data["mask_pattern"])
 	if data.get("body_id") is String:                                             # before version 15: a body by name

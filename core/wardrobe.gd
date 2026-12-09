@@ -576,7 +576,7 @@ func unique_character_id(base: String) -> String:
 func _add_starter_characters() -> void:
 	var traveler := CharacterDef.create("traveler", "Traveler")
 	traveler.body_id = "female_average"
-	traveler.head_shape = "oval"
+	traveler.head_shape = "diamond"
 	traveler.skin_tone = "tan"
 	traveler.hair_color = "black"
 	traveler.set_hair(HairSettings.style_values("Ponytail"))

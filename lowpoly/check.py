@@ -31,7 +31,8 @@
    the special shapes' settings and defaults are the game's; every starter outfit dresses all eight bodies; hanging cloth
    hangs to its hem when standing, and in every test pose nothing of the figure comes through it; straps lie on the
    chest with nothing coming through them.
-7. Faces (also from the game's tables): every polygon of the eyes and the mouth lies on its flat patch of the face;
+7. Faces (also from the game's tables): every polygon of the eyes and the mouth lies on its flat patch of the face
+   (clear of its cut lower corners);
    in every lid state the lids and the iris of the oval eyes are where the game's own cells have them; the
    polygons of an eye and its brow tile; the lash line stays inside the eye; the mouth is clear of the eyes and
    brows.
@@ -422,8 +423,7 @@ else:
     def on_face(q, bend):
         p = q["pts"]
         return bool(np.allclose(p[:, 1], [hd.face_y(v, bend) - fc.LIFT for v in p[:, 0]], atol=1e-9)
-                    and np.abs(p[:, 0] - lb.CX).max() <= hd.FACE_HALF_WIDTH + 1e-6
-                    and p[:, 2].min() >= hd.BELT[0] - 1e-6 and p[:, 2].max() <= hd.BELT[1] + 1e-6)
+                    and all(hd.on_face(v[0] - lb.CX, v[2]) for v in p))         # clear of the cut corners too (the largest cut)
 
     flat = True
     for bend in (None, 0.0):                                         # the heads' own two patches, and one flat face
@@ -435,7 +435,7 @@ else:
         for m in fc.MOUTHS:
             flat &= all(on_face(q, bend) for q in fc.mouth(tables, m, bend=bend))
     expect(flat, f"every polygon of the eyes and brows (all {len(states)} lid states, at all {len(steps)} eye sizes, with long lashes or without) and of "
-                 f"the mouth (all {len(fc.MOUTHS)}) lies on its flat patch of the face")
+                 f"the mouth (all {len(fc.MOUTHS)}) lies on its flat patch of the face, clear of its cut lower corners")
 
     inside = lambda poly, x, r: all((poly[(i + 1) % len(poly)][0] - poly[i][0]) * (r - poly[i][1]) - (poly[(i + 1) % len(poly)][1] - poly[i][1]) * (x - poly[i][0]) >= -1e-9
                                     for i in range(len(poly)))

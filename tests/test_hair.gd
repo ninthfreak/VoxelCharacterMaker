@@ -317,7 +317,7 @@ static func _on_the_figure(t: TestReport, library: LowpolyLibrary) -> void:
 	# the same on both sides, all but swept bangs
 	var uneven: Array[String] = []
 	for name in HairSettings.style_names():
-		var f := _figure(library, w, "female_average", "oval", HairSettings.style_values(name))
+		var f := _figure(library, w, "female_average", "diamond", HairSettings.style_values(name))
 		var seen := {}
 		for p in _hair(f):
 			var mid := [0.0, 0.0, 0.0]                      # in full precision, and in bins no round number falls between

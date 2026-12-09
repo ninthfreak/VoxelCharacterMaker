@@ -91,7 +91,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Special shapes: hood, and the shapes of their own (long beard, ponytail, bun, horns, pauldrons) | built, in Python and the game, checked against each other (`renders/hood.png`, `renders/shape_types.png`). The old drawn shape is kept in a file but not drawn |
 | Hair: a cut (four areas of the scalp, each none, stubble, buzz, short, medium or long), a front, a back, something on top | built, on every head, in Python (`hair.py`) and the game (`LowpolyHair`), checked polygon for polygon; the character's own values, with 13 stock styles that are named sets of them (`renders/hair.png`). There is no hair item |
 | Edge style (soft / hard) | not carried over. The boots ask for "hard" and are built soft |
-| Heads | all five (round, boxy, oval, strong, heart) as rounded forms: 126 polygons each on a character (102, and 12 an octagon ear, 11 a pointed one; the file has every kind of ear, 196), same layout; any head goes on any body (`renders/heads.png`) |
+| Heads | all five (round, boxy, diamond, strong, heart) as rounded forms, bolder since 2026-12 and each about the round head's volume, the face's lower outer corners cut: 128 polygons each on a character (104, and 12 an octagon ear, 11 a pointed one; the file has every kind of ear, 198), same layout; any head goes on any body (`renders/head_shapes.png`; `docs/NOTES.md` 4zzzk) |
 | Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's twelve lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
 | A character's ears (owner, 2026-12): usual, small, large or pointed | built: an upright thin octagon, 2.4, 1.8 or 3.12 tall, or the usual one drawn up into a point, on every head (`heads.py`, `renders/ears.png`; `docs/NOTES.md` 4zzzg, 4zzzh); glasses rest on it (on a pointed one, on the edge under the point) and a gas mask's straps go round it |
 | A character's eye size (owner, 2026-12): a step smaller or larger, 10% a step | built: `faces.size_of`, the eye grown about its own middle, a brow that would leave the flat of the face brought down onto it; glasses and masks unchanged (`renders/eye_sizes.png`; `docs/NOTES.md` 4zzze) |
@@ -185,15 +185,19 @@ Four places where a region follows the body instead of a level line:
 ## How a head is made
 
 A head is seven rings of points, top to bottom, closed by a point at the crown and a flat base (`heads.py`). Each ring
-is given by three numbers: its half-width, and its depth in front of and behind the center. Those numbers, and how
-square the back is, are the whole shape. Every ring is laid out the same way: the face, cheeks that turn the corner in
+is given by three numbers: its half-width, and its depth in front of and behind the center. Those numbers, how
+square the back is, how the cheek turns the corner (`cheek`) and how far the face's lower corners are cut (`cut`) are
+the whole shape. Every ring is laid out the same way: the face, cheeks that turn the corner in
 steps, the side seam, a rounded back. So a head has a domed crown, a round back and a tapering jaw, like the bodies it
 sits on. (The first rebuild was a block with beveled edges; the owner found it too blocky:
 `renders/heads_first_rebuild.png`.)
 
-The five heads follow the ideas of the voxel heads without tracing them, and share what lets faces, hair and hats fit
-any of them: the size (16 tall, 14 deep, 16 wide, the oval 14), the ears level with the eyes, one layout of polygons
-with an edge on every head region, and the face. **The ears** (owner, 2026-12) are a thin upright plate on each
+The five heads (round, boxy, diamond, strong, heart) were made bolder in 2026-12, from mock-ups: each moves the round
+head's material instead of adding to it and holds about its volume (93% to 108%), so that none is a normal head made
+bigger. The diamond took the oval's place (a character that had the oval opens with the diamond:
+`LowpolyLibrary.FORMER_HEADS`). They share what lets faces, hair and hats fit any of them: the height (16 tall, no
+more than 14 deep, 15 to 17 wide), the ears level with the eyes, one layout of polygons with an edge on every head
+region, and the face. **The ears** (owner, 2026-12) are a thin upright plate on each
 side, its front in the plane of the side seam, 0.8 deep, each kind an outline (`EAR_KINDS`): the usual an octagon
 1.4 out from the head and 2.4 tall, the small 1.8 tall, the large the usual 1.3 times as big, all about height
 32.575; the pointed one the usual ear below a point 0.55 out past it and 0.9 above it. Each is a closed piece pushed
@@ -211,7 +215,11 @@ owner's rule), and have to lie flat. So the front of every head has a flat part,
 flat patches, one for each eye with its eyebrow, turned 15 degrees outward and meeting down the middle of the face,
 which makes the front of the head round as well. The angle is `FACE_BEND` in `heads.py`. (The owner chose this over
 one flat face for both eyes; both are on `renders/heads.png`.) Everything on the face has to fit on that flat part:
-above it the crown slopes back, and under it the jaw slopes away.
+above it the crown slopes back, and under it the jaw slopes away. Each lower outer corner of it is cut off (owner,
+2026-12): a triangle facet from the face's side at 31 down to its bottom at 29, cut in from the side by the head's
+`cut` (1.2 on round, 2 on the others: 45 degrees). It is made of the head's own rings (the ring at 29 has its face
+corner moved in along the face; the polygon beside it is two triangles), so facial hair, glasses, masks and hoods,
+made on the head's own points, follow it; no eye at any size reaches it (`check.py`, `heads.on_face`).
 
 ## How a face is made
 

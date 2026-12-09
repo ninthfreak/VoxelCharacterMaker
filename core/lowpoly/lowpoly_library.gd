@@ -36,7 +36,9 @@ const BUILD_KEYS: Array[String] = ["slim", "average", "heavy"]
 const MIX := "mix"
 ## How many in-between bodies are kept made (each a few tens of kilobytes); past it they are made again when asked for.
 const MIXED_KEPT := 128
-const HEAD_SHAPES: Array[String] = ["round", "boxy", "oval", "strong", "heart"]
+const HEAD_SHAPES: Array[String] = ["round", "boxy", "diamond", "strong", "heart"]
+## A head that was replaced, and the one a character that had it now has (2026-12: the diamond took the oval's place).
+const FORMER_HEADS := {"oval": "diamond"}
 
 ## The thirteen parts, each after its parent (SPEC 3.1; the feet turn at the ankle, lowpoly/body.py FOLLOWS).
 const PARTS: Array[String] = ["pelvis", "chest", "head", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R",

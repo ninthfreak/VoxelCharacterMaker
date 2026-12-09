@@ -180,6 +180,28 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   (`MirrorCuts`, `lowpoly/symmetry.py`). Held and carried items, and anything worn on one side, are their own.
 - **Heads are rounded forms**, like the bodies. The first low-poly rebuild, blocks with beveled edges, was too
   blocky.
+- **Five head shapes, bold but the same size** (owner, 2026-12: "a little more cartoony and exaggerated to really
+  emphasize they are different"; then "the original head with added material ... That's the look I want to avoid:
+  one normal head, and a few different silly looking bigger heads"). Each shape moves the round head's material
+  instead of adding to it and holds about its volume (round 100%, boxy 100, diamond 100, strong 108, heart 93); all
+  are 16 tall and no more than 14 deep. Chosen from mock-ups (`docs/NOTES.md` 4zzzk;
+  `lowpoly/renders/head_shapes.png`):
+  - **round** as it was;
+  - **boxy**: a square front over a round back, a little smaller all round (15 wide, 13.6 deep);
+  - **diamond**: widest across the ears and cheeks, narrowing to the chin, its top as round as round's. It took the
+    **oval**'s place; a character saved with the oval opens with the diamond (`LowpolyLibrary.FORMER_HEADS`). Its
+    top was narrower at first, and hair sat on it like a small cap; of three ways round that the owner chose the
+    rounder top, which changes nothing about hair;
+  - **strong**: a smaller crown over a wide, heavy jaw;
+  - **heart**: round's crown and brow, narrowing hard from the cheeks to a pointed chin brought forward (narrowing
+    the bottom, not widening the top: "it currently just reads as 'big forehead'").
+- **The face's lower outer corners are cut** (owner, 2026-12: "another pair of triangle facets to the head, in the
+  outside lower corners of the face ... perfectly symmetrical and placed in the most logical place"). On every head a
+  triangle facet runs from the face's side at the bottom of the ear (31) down to the face's bottom (29), where it is
+  cut in from the side: 1.2 on round, 2 (45 degrees) on the others ("Heart 2 cut 2, and Round cut 1.2"). It uses
+  the head's own rings, so nothing new crosses the face: the ring at 29 has its face corner moved in along the face,
+  and the polygon beside it is two triangles. No eye at any size, with or without long lashes, reaches the cut
+  (`check.py`); facial hair, glasses, masks and hoods are made on the head's own points and follow it.
 - **The face: each eye lies on its own flat patch**, the two patches turned 15 degrees outward and meeting down the
   middle of the face, so that the front of the head is round too (`lowpoly/renders/heads.png`, "B"). This replaces
   section 5's single face plane. The eye box itself is unchanged: 5 wide, 6 tall, a brow row above, the same on
@@ -516,7 +538,8 @@ The game reads the band table from `assets/lowpoly/regions.json`.
 
 ## 4. Heads
 
-*Voxel heads (removed in phase 5); the five low-poly heads keep the five shapes and what every head shares (section 0).*
+*Voxel heads (removed in phase 5); the five low-poly heads keep what every head shares (section 0). The shapes were made
+bolder in 2026-12 and the oval became the diamond (section 0, "Five head shapes").*
 
 Five unisex shapes: **round, boxy, oval, strong, heart** (14–16 wide, 14 deep, 16 tall + 4×4 neck). Every head shares:
 the neck socket (4×4 at z25, x10–13, y10–13), pivot (12, 12, 25), height z26–41, depth (so one face plane), ear rows,
@@ -894,7 +917,7 @@ Features (roughly in priority order):
       build). It keeps its place, and the build it shows is the body's again when Short is switched off.
     - **The view is framed for the figure at 100%**, so a larger character fills more of it and a smaller one less,
       and every step fits. A view moved by hand keeps its distance when the scale changes. The status line names a
-      scale that is not 100% ("feminine average, at 108%, oval head"); the Who page gives the step ("Scale: +2
+      scale that is not 100% ("feminine average, at 108%, diamond head"); the Who page gives the step ("Scale: +2
       (108%)").
   - **Each tab's column is pages (sub-tabs), and a page starts with its job.** A list of things to choose from
     stays in sight above the part of the page that scrolls. A list inside the scrolling part shows all its rows
@@ -1053,7 +1076,7 @@ Features (roughly in priority order):
     the thinnest neck leaves 1.99 mm round the peg.
   - **1:12, in millimeters**: an average body is 146 mm tall with its head at 100%, a short one 125 mm; at 108%,
     158 mm and 135 mm. Any other size is the slicer's scaling. A file name says a scale that is not 0
-    (`body_masculine_heavy_scale-1_1-12.stl`, `head_oval_scale+2_1-12.stl`). Axes as the asset files (section 2): it faces -y, z up, standing at 0.
+    (`body_masculine_heavy_scale-1_1-12.stl`, `head_diamond_scale+2_1-12.stl`). Axes as the asset files (section 2): it faces -y, z up, standing at 0.
   - Before writing, the editor checks the solid is closed, one piece and wound outward, and writes nothing if not.
   - Not built: poses, clothing, hair, color (STL has none). *(The voxel plan was .vox, STL with an edge-contact fix,
     and OBJ. The low-poly bodies and heads also have OBJ copies in `lowpoly/bodies/` and `lowpoly/heads/`.)*

@@ -375,6 +375,9 @@ static func _ears(t: TestReport, w: Wardrobe) -> void:
 		"its ears are kept in the file, come back as they were, and go to the figure asked for")
 	var old := CharacterDef.from_json("old", {"name": "Old", "body_type": 0, "body_build": 50, "eye_size": 1})
 	t.check(old.ears == "usual", "a character from before (version 17) has the usual ears")
+	var oval := CharacterDef.from_json("oval", {"name": "Oval", "head_shape": "oval"})
+	t.check(oval.head_shape == "diamond" and oval.head_shape in LowpolyLibrary.HEAD_SHAPES and not "oval" in LowpolyLibrary.HEAD_SHAPES,
+		"a character saved with the oval head, which the diamond replaced (2026-12), opens with the diamond", oval.head_shape)
 	var plain := CharacterDef.create("test", "Test")
 	t.check(not who.looks_like(plain, w) and who.duplicate_as("copy", "Copy").ears == "small",
 		"two characters that differ only in their ears do not look the same; a copy keeps them")

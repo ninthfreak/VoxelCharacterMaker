@@ -88,9 +88,9 @@ static func _bodies(t: TestReport, library: LowpolyLibrary) -> void:
 		and PrintExport.body_file_name(library.body("mix_75_short")) == "body_type75_short_1-12.stl"
 		and PrintExport.head_file_name(library.head("round")) == "head_round_1-12.stl"
 		and PrintExport.head_file_name(library.head("round", "small")) == "head_round_small_ears_1-12.stl"
-		and PrintExport.head_file_name(library.head("oval", "pointed")) == "head_oval_pointed_ears_1-12.stl"
+		and PrintExport.head_file_name(library.head("diamond", "pointed")) == "head_diamond_pointed_ears_1-12.stl"
 		and PrintExport.body_file_name(library.body("female_average"), 1) == "body_feminine_average_scale+1_1-12.stl"
-		and PrintExport.head_file_name(library.head("oval"), -2) == "head_oval_scale-2_1-12.stl",
+		and PrintExport.head_file_name(library.head("diamond"), -2) == "head_diamond_scale-2_1-12.stl",
 		"the files are named for what is in them: the ears when they are not the usual, the scale step when it is not 0", fname)
 
 

@@ -4013,6 +4013,48 @@ stuck out past the face like a blade. The owner chose B.
 - **Each step, pictured:** `lowpoly/renders/body_steps.png`, every place of each slider, bare and at game size.
 - The editor test's drag now lets go at 57 and finds the handle at 60.
 
+## 4zzzk. Bolder head shapes, and the face's lower corners cut (owner, 2026-12: "I'd like a little more work on the heads themselves. They could be a little more cartoony and exaggerated to really emphasize they are different."; then, from six mock-up sheets, the choices below)
+
+- **How it went.** The first mock-ups made each head more of itself, and were all bigger than round (107% to 142%
+  of its volume). The owner: "they don't seem to be a different head shape as much as they seem to be the original
+  head with added material ... one normal head, and a few different silly looking bigger heads." From then on each
+  shape was held to about round's volume by scaling its width and back depth (never narrower than the face or the
+  neck need), so material is moved, not added.
+- **The five** (`heads.py` `HEADS`; volume against round's, ears left out):
+  - **round** as it was (100%);
+  - **strong**: "strong A", a smaller crown over a wide jaw, square at the back (108%; "The A variations for strong
+    and heart are good");
+  - **heart**: "heart 2", round's crown and brow narrowing hard to a pointed chin brought forward (93%; the first
+    heart widened the top and "reads as 'big forehead'"; "Heart 2 is good");
+  - **boxy**: "boxy 4", a square front over a round back, scaled to round's volume, so 15 wide and 13.6 deep ("boxy 4
+    is decent enough"; square all round was "still a little too big"; the tall heads and the first boxy ones were
+    turned down);
+  - **diamond**, in the oval's place ("Oval is also in a weird spot"): widest across the ears and cheeks, narrowing
+    to the chin (100%). Widest at ear level at the owner's asking. On the first diamond, narrow on top, hair sat
+    like a small cap ("like a kippah"); three ways round were mocked up (a peaked top, a rounder top, or hair made to
+    fill out to round's outline); the owner chose the rounder top ("Go with #2"). It is the nearest of the five to
+    heart: wider, its chin less narrow.
+- **The face's lower outer corners are cut** on every head ("another pair of triangle facets ... in the outside
+  lower corners of the face"): from the face's side at 31 (the bottom of the ear, where the ring is) down to its
+  bottom at 29, cut in from the side: 1.2 on round, 2 (45 degrees) on the others ("Heart 2 cut 2, and Round cut
+  1.2"). The ring at 29 has its face corner moved in along the face; the polygon beside it is two triangles, the
+  cut facet and the cheek above it (same `at` for both). A head is 198 polygons in its file (196 before), 128 on a
+  character (126).
+- **Faces**: the eye box's lower outer corner is now off the flat patch, but no drawn eye reaches the cut (the
+  largest cut an eye clears is 6.4 at the usual size, 4.2 at the larger). `check.py` holds every eye, brow and
+  mouth (every lid state, size, lashes) clear of the largest cut (`heads.on_face`).
+- **What lies on the face** is made on the head's own ring points (facial hair's cheek line, glasses, masks, the
+  hood), so it follows the cut with no change: `lowpoly/renders/head_shapes.png`, rows 7 to 9.
+- **Checks loosened, and why:** a head may be less than 14 deep (13.5 to 14: boxy is 13.6). A pointed ear may stand
+  0.2 further off the head than it is wide (it was 0.1): on strong, whose crown is smaller than its jaw, the tip is
+  0.15 further; widening strong's temple to keep 0.1 would have taken it back to round's crown. The hood keeps clear
+  of the ears' actual corners, so nothing relied on the 0.1.
+- **Old files:** a character with `head_shape` "oval" opens with the diamond (`LowpolyLibrary.FORMER_HEADS`,
+  `CharacterDef.from_json`; `heads.FORMER`). No new file version: the field is the same.
+- **Tried and dropped along the way:** a lift rule that made hair grow sideways on the head below the top ring (it
+  cleaned a fine crease on the narrow-topped diamond's short cut, which the owner had not noticed, and it moved hair
+  on round, strong and heart by up to 0.7 too); taller heads (they would have needed hair's fixed heights moved).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

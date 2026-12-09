@@ -113,14 +113,14 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            # bodies in between the key bodies (BETWEEN_BODIES): clothes, hair and hanging cloth are made from the body
            # as it stands, so nothing of them is kept for a body
            ("mix_30_85", "round", "everyday", "Shoulder length", "brown"),
-           ("mix_70_15", "oval", "traveling", SHORT, "black"),
+           ("mix_70_15", "diamond", "traveling", SHORT, "black"),
            ("mix_75_short", "boxy", "dress", "Bob with bangs", "auburn"),
-           ("female_heavy", "oval", [("test_skirt_two", "default"), ("test_straps_wide", "default")], "Long, parted", "blond"),
+           ("female_heavy", "diamond", [("test_skirt_two", "default"), ("test_straps_wide", "default")], "Long, parted", "blond"),
            ("male_slim", "heart", [("test_wrap_two", "default"), ("test_cape_wide", "default")], "Undercut, swept", "black"),
            # long hair over a cape, on a short body
            ("female_short", "round", [("test_front_two", "default"), ("test_cape_narrow", "default")], "Long, parted", "brown"),
            # two hanging items: a cape over a skirt; two skirts at once (each over the one before), with straps
-           ("female_slim", "oval", [("boots", "default"), ("bodice", "default"), ("skirt", "default"), ("cloak", "default")],
+           ("female_slim", "diamond", [("boots", "default"), ("bodice", "default"), ("skirt", "default"), ("cloak", "default")],
             "Shoulder length", "auburn"),
            ("male_average", "boxy", [("shirt", "default"), ("skirt", "default"), ("wrap_skirt", "default"), ("suspenders", "default")],
             "Mohawk", "red"),
@@ -130,13 +130,13 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("female_average", "round", [("boots", "default"), ("tunic", "rust"), ("test_hood_up", "default")], "Ponytail"),
            ("male_heavy", "strong", [("tunic", "default"), ("test_hood_lined", "default")], "Long, parted", "black"),
            ("male_short", "heart", [("shirt", "default"), ("test_hood_down", "default")], "Bob with bangs", "auburn"),
-           ("female_slim", "oval", [("shirt", "default"), ("test_bun_top", "default"), ("test_horns", "default")], "Spiky", "blond"),
+           ("female_slim", "diamond", [("shirt", "default"), ("test_bun_top", "default"), ("test_horns", "default")], "Spiky", "blond"),
            ("male_average", "round", [("shirt", "default"), ("test_pauldrons", "default")],
             "Balding", "gray", fh.values(fh.PARTS, "medium"), [("long_beard", "default")]),
            ("female_short", "boxy", [("bodice", "default"), ("test_beard_long", "default"), ("test_ponytail_high", "default")],
             "Buzz cut", "black"),
            ("male_slim", "heart", [("shirt", "default"), ("test_bun_nape", "default")], "Ponytail", "teal 3"),
-           ("female_heavy", "oval", [("tunic", "default"), ("test_hood_shaped", "default")], "Bun", "auburn"),
+           ("female_heavy", "diamond", [("tunic", "default"), ("test_hood_shaped", "default")], "Bun", "auburn"),
            # layers: worn in an order that is not the layers' (armor first, underclothes last), so that the order worn
            # cannot be what decides. Underclothes given bulk 2 are skin-tight all the same; a skin-tight shirt shows
            # over them; a skin-tight vest (outerwear) shows over a thick jumper at the jumper's thickness; a breastplate
@@ -145,7 +145,7 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("male_average", "round", [("test_plate", "default"), ("test_belt", "default"), ("test_vest", "default"),
                                       ("test_jumper", "default"), ("test_cap", "default"), ("test_under", "default")],
             "Spiky", "black"),
-           ("female_short", "oval", [("test_vest", "default"), ("test_under", "default"), ("shirt", "default"), ("trousers", "default")], None),
+           ("female_short", "diamond", [("test_vest", "default"), ("test_under", "default"), ("shirt", "default"), ("trousers", "default")], None),
            # hanging cloth is laid in the layers' order: the skirt worn first is outerwear here, and hangs over the
            # wrap skirt worn after it (in one layer, the one worn later would hang over)
            ("female_average", "round", [("test_skirt_outer", "default"), ("wrap_skirt", "default"), ("bodice", "default")], None),
@@ -161,7 +161,7 @@ DRESSED = [("female_average", "round", outfit, style, "black")
                                                              "hair_front": "straight", "hair_back": "long"}, "red"),
            # bangs are left off under a mask (the mask itself is drawn over the face, and checked on its own)
            ("female_average", "round", [], "Bob with bangs", "black", {}, [], {"style": "full_face"}),
-           ("male_average", "oval", [], "Spiky", "brown", {}, [], {"style": "gas"}),
+           ("male_average", "diamond", [], "Spiky", "brown", {}, [], {"style": "gas"}),
            # small ears: hair over the sides and a cap over the crown beside them; a bald head's beard up to them
            ("female_average", "round", [("tunic", "default"), ("test_cap", "default")], SHORT, "brown", {}, [], {}, "small"),
            ("male_heavy", "boxy", [], None, "auburn", fh.values(fh.PARTS, "long"), [], {}, "small"),
@@ -169,7 +169,7 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            # clear of the point, and on a bald head with a beard
            ("female_slim", "heart", "everyday", "Bob with bangs", "black", {}, [], {}, "large"),
            ("male_slim", "strong", [("tunic", "default"), ("test_hood_up", "default")], SHORT, "brown", {}, [], {}, "pointed"),
-           ("female_heavy", "oval", [], None, "black", fh.values(fh.PARTS, "short"), [], {}, "pointed")]
+           ("female_heavy", "diamond", [], None, "black", fh.values(fh.PARTS, "short"), [], {}, "pointed")]
 CLOTH_POSES_ALL = ("female_average",)        # every test pose; the others: standing, sitting and mid stride
 CLOTH_POSES = ("rest", "sitting", "mid_stride")
 # Not a game pose: every part turned about all three axes, the pelvis too, so that cloth is laid over a figure turned
@@ -334,12 +334,12 @@ def dressed(tables, wardrobe):
 FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "Bob with bangs", "black", {}),
          ("male_average", "strong", "tan", "brown", "angry", "smile", SHORT, "auburn", fh.values(fh.PARTS, "medium")),
          ("male_short", "boxy", "brown", "amber", "wink", "open", None, "gray", fh.values(fh.PRESETS["Amish"], "long")),   # bald, gray beard and brows
-         ("male_heavy", "oval", "pale", "blue", "sad", "frown", "Undercut, swept", "brown", fh.values(fh.PRESETS["goatee and mustache"], "short")),
+         ("male_heavy", "diamond", "pale", "blue", "sad", "frown", "Undercut, swept", "brown", fh.values(fh.PRESETS["goatee and mustache"], "short")),
          ("female_slim", "heart", "deep", "hazel", "blink", "neutral", None, "black", fh.values(fh.PARTS, "stubble")),
          # sideburns into the hair, at the hair's own length there; and under a stubble fade
          ("male_slim", "round", "medium", "green", "wide_open", "smile", SHORT, "blond", fh.values(("sideburns",), "medium")),
          # none of the three a natural one: each one of the game's colors by name, with stubble worked out on it
-         ("female_average", "oval", "green 3", "flame 4", "neutral", "neutral", "Fade", "purple 4", fh.values(fh.PARTS, "stubble")),
+         ("female_average", "diamond", "green 3", "flame 4", "neutral", "neutral", "Fade", "purple 4", fh.values(fh.PARTS, "stubble")),
          # every area at a length of its own, and one with none: lengths side by side, each with its own edges
          ("male_average", "round", "tan", "brown", "neutral", "open", "Spiky", "black",
           {"mustache": "long", "sideburns": "medium", "goatee": "short", "cheeks": "stubble"}),
@@ -347,7 +347,7 @@ FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "Bob
          ("female_short", "heart", "tan", "brown", "neutral", "smile", "Long, parted", "red", {}),
          # a character's eye size, a step down or up (the last number): wide open at the larger size, its brows brought
          # down onto the flat of the face; and the smaller size under a long mustache
-         ("female_average", "oval", "light", "blue", "wide_open", "open", "Bob with bangs", "brown", {}, 1),
+         ("female_average", "diamond", "light", "blue", "wide_open", "open", "Bob with bangs", "brown", {}, 1),
          ("male_average", "strong", "tan", "hazel", "skeptical", "frown", SHORT, "black", fh.values(fh.PARTS, "long"), -1),
          ("male_slim", "heart", "medium", "green", "neutral", "smile", None, "auburn", {}, 1),
          # long lashes (the last yes): sad at the larger size (the brow over a flick's tip, the outer flick cut off where
@@ -355,7 +355,7 @@ FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "Bob
          # skeptical (a brow of its own height)
          ("female_average", "round", "tan", "brown", "sad", "frown", SHORT, "black", {}, 1, True),
          ("male_slim", "heart", "deep", "amber", "wide_open", "smile", None, "auburn", {}, 1, True),
-         ("female_slim", "oval", "pale", "green", "blink", "neutral", "Long, parted", "red", {}, -1, True),
+         ("female_slim", "diamond", "pale", "green", "blink", "neutral", "Long, parted", "red", {}, -1, True),
          ("male_average", "boxy", "light", "hazel", "angry", "frown", "Spiky", "black", fh.values(fh.PARTS, "long"), 0, True),
          ("female_average", "strong", "medium", "blue", "skeptical", "open", "Bob with bangs", "brown", {}, 0, True)]
 
@@ -467,13 +467,13 @@ def held_cases():
 # (head, body for its raise, settings, and the kind of ear if not the usual): every head, both shapes, both thicknesses,
 # every kind of lens, every kind of ear
 GLASSES = [("round", "female_average", {"style": "round", "thickness": "thin", "lenses": "clear"}),
-           ("oval", "male_short", {"style": "square", "thickness": "thick", "lenses": "solid"}),
+           ("diamond", "male_short", {"style": "square", "thickness": "thick", "lenses": "solid"}),
            ("heart", "female_slim", {"style": "round", "thickness": "thick", "lenses": "none"}),
            ("boxy", "male_heavy", {"style": "square", "thickness": "thin", "lenses": "tinted"}),
            ("strong", "female_short", {"style": "round", "thickness": "thin", "lenses": "clear"}),
            ("round", "female_average", {"style": "round", "thickness": "thick", "lenses": "clear"}, "small"),
            ("strong", "male_average", {"style": "square", "thickness": "thin", "lenses": "none"}, "large"),
-           ("oval", "female_slim", {"style": "round", "thickness": "thin", "lenses": "tinted"}, "pointed")]
+           ("diamond", "female_slim", {"style": "round", "thickness": "thin", "lenses": "tinted"}, "pointed")]
 
 
 def glasses_cases(tables):
@@ -493,7 +493,7 @@ MASKS = [("round", "female_average", {"style": "full_face", "texture": "plain"})
          ("heart", "male_short", {"style": "full_face", "texture": "hockey"}),
          ("boxy", "female_heavy", {"style": "full_face", "texture": "plain"}),
          ("strong", "male_slim", {"style": "full_face", "texture": "hockey"}),
-         ("oval", "female_short", {"style": "full_face", "texture": "plain"}),
+         ("diamond", "female_short", {"style": "full_face", "texture": "plain"}),
          ("round", "male_average", {"style": "full_face", "texture": "Skull"}),
          ("strong", "female_short", {"style": "full_face", "texture": "War paint"}),
          ("heart", "female_slim", {"style": "full_face", "texture": "uneven"}),

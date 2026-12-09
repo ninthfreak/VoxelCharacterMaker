@@ -853,7 +853,7 @@ static func _ears(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) ->
 static func _eye_sizes(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
 	var req := CharacterRequest.new()
 	req.body_id = "female_average"
-	req.head_shape = "oval"
+	req.head_shape = "diamond"
 	req.wardrobe = wardrobe
 	req.eye_set_id = wardrobe.first_eye_set_id()
 	req.lids = "wide_open"

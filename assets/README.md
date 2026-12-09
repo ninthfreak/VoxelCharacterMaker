@@ -11,7 +11,7 @@ to Godot's.
   body has the same corners in the same order and the same polygons; each corner lists the parts it follows and in
   what shares, and each polygon its region, part and piece. Also: the parts' parents and pivots, the band heights on
   this body, and how far the head library's heads are moved to sit on its neck.
-- `lowpoly/head_{shape}.json`: the five heads (round, boxy, oval, strong, heart). Any head goes on any body. Also: the
+- `lowpoly/head_{shape}.json`: the five heads (round, boxy, diamond, strong, heart). Any head goes on any body. Also: the
   head's rings in full precision and its face (two flat patches where the eyes, brows and mouth are drawn).
 - `lowpoly/regions.json`: the region table (SPEC.md 3.4): every band, its rows, its part family, and whether it is a
   one-row trim band.
