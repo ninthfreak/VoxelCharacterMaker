@@ -26,7 +26,8 @@ const SHOW_LABELS: Array[String] = ["The item alone (edit it here)", "In the rig
 	"At the left hip", "At the right hip", "On the back"]
 const HINT_PARTS := "Drag a part: move.   Pull a square: size (Shift keeps its shape).   Drag the ring: turn.   " \
 	+ "Shift+click: choose more.   Drag empty space: turn the view."
-const HINT_GRIP := "Drag the hand: move the grip.   Drag the ring: turn it.   Drag empty space: turn the view."
+const HINT_GRIP := "Drag the hand: move the grip.   Drag the ring: turn it.   Drag the other hand's diamond: move " \
+	+ "it.   Drag empty space: turn the view."
 const HINT_HANG := "Drag the diamond: move the hang point.   Drag the ring: turn the item about it.   " \
 	+ "Drag empty space: turn the view."
 const HINT_HAND := "Shown on the character. To change the item, set Show to: The item alone."
@@ -433,7 +434,7 @@ func uses_character() -> bool:
 
 
 ## The current character, holding the item being edited in the hand chosen, or carrying it at the spot chosen (in
-## place of what it has there).
+## place of what it has there; an item held in both hands takes the place of what either hand holds).
 func make_request() -> CharacterRequest:
 	var request := editor.character_request()
 	var it := held.item()
@@ -441,8 +442,9 @@ func make_request() -> CharacterRequest:
 		return request
 	var field := "side" if show_mode in [SHOW_RIGHT, SHOW_LEFT] else "spot"
 	var kept: Array = []
+	var both := field == "side" and HeldItemShape.two_handed(it)
 	for entry in (request.held if field == "side" else request.carried):
-		if String((entry as Dictionary)[field]) != show_mode:
+		if String((entry as Dictionary)[field]) != show_mode and not both:
 			kept.append(entry)
 	kept.append({"item": it.id, "palette": held.palette, field: show_mode})
 	if field == "side":

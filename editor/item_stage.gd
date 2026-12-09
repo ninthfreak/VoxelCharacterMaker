@@ -18,7 +18,8 @@ extends Node3D
 ##           a drag, the arrow keys, Delete and copying then work on all of them; the squares and the ring stay on
 ##           the one clicked last. The part under the pointer is outlined before it is clicked.
 ##   GRIP    the forearm and hand that will hold the item are shown at its grip: drag the hand (or the diamond at the
-##           grip) to move the grip, the ring to turn it.
+##           grip) to move the grip, the ring to turn it. An item held in both hands has a second diamond, "other
+##           hand", at its second grip, joined to the grip by a line (the hands lie along it): drag it to move it.
 ##   HANG    where the item hangs from when it is carried at a hip or on the back (GarmentItem.hang): drag the diamond
 ##           to move it, the ring to turn the item about it. Two arrows say which way will be up and which way out
 ##           from the body, and a see-through panel stands where the body will be. An item with no hang point of its
@@ -42,7 +43,7 @@ signal edit_finished(label: String, merge: bool)
 signal delete_requested
 
 enum Mode { PARTS, GRIP, HANG }
-enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN }
+enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND }
 
 const GRID := 12                    ## the grid reaches this many units each way from the middle
 const SNAP := 0.25
@@ -638,6 +639,14 @@ func _layout() -> void:
 		_quad(hot if _is(over, Grab.GRIP) else white, at, HANDLE_PX * px, right, up, true)
 		letter = _letter(letter, "grip" if mode == Mode.GRIP else "hang", at - up * 24.0 * px, Color.WHITE)
 		_knobs.append({"grab": Grab.GRIP, "view": at})
+		if mode == Mode.GRIP and not item.second_grip.is_empty():
+			var at2 := to_view(_vec(item.second_grip["position"]))
+			var px2 := _per_pixel(at2)
+			guides.append_array(PackedVector3Array([at, at2]))
+			_quad(dark, at2, 1.3 * HANDLE_PX * px2, right, up, true)
+			_quad(hot if _is(over, Grab.SECOND) else white, at2, HANDLE_PX * px2, right, up, true)
+			letter = _letter(letter, "other hand", at2 - up * 24.0 * px2, Color.WHITE)
+			_knobs.push_front({"grab": Grab.SECOND, "view": at2})
 
 	# the part under the pointer, outlined before it is clicked (not one already chosen: it has its edges)
 	var outline := PackedVector3Array()
@@ -848,7 +857,7 @@ func _point_at(hit: Dictionary) -> void:
 	match int(hit["grab"]):
 		Grab.NONE: cursor = Control.CURSOR_ARROW
 		Grab.PART: cursor = Control.CURSOR_MOVE if chosen().has(int(hit["part"])) else Control.CURSOR_POINTING_HAND
-		Grab.GRIP: cursor = Control.CURSOR_MOVE
+		Grab.GRIP, Grab.SECOND: cursor = Control.CURSOR_MOVE
 		_: cursor = Control.CURSOR_DRAG
 	var slim := hit.duplicate()
 	slim.erase("at")
@@ -898,6 +907,9 @@ func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
 			_press["start"] = _own_point().duplicate(true)
 			_press["center"] = _vec(point()["position"])
 			_press["angle0"] = _angle(from, _press["center"], int(_press["axis"]))
+		Grab.SECOND:
+			_press["start"] = item.second_grip.duplicate(true)
+			_press["grabbed"] = _vec(item.second_grip["position"])
 	_layout()
 
 
@@ -1013,6 +1025,12 @@ func _drag_to(at: Vector2, shift: bool = false) -> void:
 				return
 			_change(point(), "position", _moved(start["position"], by2))
 			readout = ("grip   " if mode == Mode.GRIP else "hang point   ") + _place_text(point()["position"], axis)
+		Grab.SECOND:
+			var by3: Variant = _steps(at, _press["grabbed"], axis)
+			if by3 == null:
+				return
+			_change(item.second_grip, "position", _moved(start["position"], by3))
+			readout = "other hand   " + _place_text(item.second_grip["position"], axis)
 	if _changed:
 		redraw()
 		edited.emit()
@@ -1044,6 +1062,7 @@ func _label_for(grab: int) -> String:
 		Grab.TURN: return "Turn part %d" % (selected + 1)
 		Grab.GRIP: return "Move grip" if mode == Mode.GRIP else "Move hang point"
 		Grab.GRIP_TURN: return "Turn grip" if mode == Mode.GRIP else "Turn hang"
+		Grab.SECOND: return "Move second grip"
 	return "Edit"
 
 
@@ -1084,6 +1103,7 @@ func _differs() -> bool:
 			return false
 		Grab.SIZE, Grab.TURN: return _part() != _press["start"]
 		Grab.GRIP, Grab.GRIP_TURN: return point() != _press["start"]
+		Grab.SECOND: return item.second_grip != _press["start"]
 	return false
 
 
@@ -1106,6 +1126,8 @@ func cancel() -> void:
 				item.hang = {} if bool(_press.get("was_none", false)) else start.duplicate(true)
 			else:
 				item.grip = start.duplicate(true)
+		Grab.SECOND:
+			item.second_grip = start.duplicate(true)
 	var was_changed := _changed
 	_press = {}
 	_dragging = false

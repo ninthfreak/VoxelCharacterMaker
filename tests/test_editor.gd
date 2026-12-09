@@ -1830,6 +1830,29 @@ static func _mouse_to(stage: ItemStage, at: Vector2, shift: bool = false, held: 
 
 
 ## Press at one place of the item's space, drag to another, let go. `shift`: held from the first move on.
+## Lay out a part of the window now, as the next frames would: a panel that comes into sight within a check (it had
+## nothing to show before) has had no frame to be laid out in, every control stacked in its corner. A few rounds,
+## each measuring afresh and then placing top down: wrapped text is as tall as the width the round before gave it.
+static func _lay_out(node: Node) -> void:
+	for _round in 3:
+		_measure_afresh(node)
+		_place(node)
+
+
+static func _measure_afresh(node: Node) -> void:
+	for child in node.get_children():
+		_measure_afresh(child)
+	if node is Control:
+		(node as Control).update_minimum_size()
+
+
+static func _place(node: Node) -> void:
+	if node is Container:
+		(node as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+	for child in node.get_children():
+		_place(child)
+
+
 static func _drag(stage: ItemStage, from: Vector2, to: Vector2, shift: bool = false) -> void:
 	_mouse(stage, from, true)
 	_mouse_to(stage, from.lerp(to, 0.5), shift)
@@ -2120,9 +2143,8 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 
 	# the grip
 	tab.show_section("Grip")
-	t.check(stage.mode == ItemStage.Mode.GRIP and stage._handles.is_empty() and stage._knobs.size() == 1
-		and (_panel(tab, GripPanel) as GripPanel).find_children("*", "CheckBox", true, false).is_empty(),
-		"on the Grip sub-tab the view edits the grip: a diamond at it, no squares (and no control for a second hand)")
+	t.check(stage.mode == ItemStage.Mode.GRIP and stage._handles.is_empty() and stage._knobs.size() == 1,
+		"on the Grip sub-tab the view edits the grip: a diamond at it, no squares")
 	steps = ed.history._entries.size()
 	_drag(stage, on.call(Vector3.ZERO), on.call(Vector3(0.0, 0.0, -1.0)))
 	t.check(it.grip["position"] == [0.0, 0.0, -1.0] and ed.history._entries.size() == steps + 1
@@ -2130,20 +2152,71 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	var grip := _panel(tab, GripPanel) as GripPanel
 	t.check(is_equal_approx(grip._place[2].value, -1.0), "and its number box follows")
 
+	# held in both hands
+	t.check(not grip._both.button_pressed and grip._both.is_visible_in_tree() and not grip._second[0].editable
+		and grip._second[0].is_visible_in_tree(),
+		"held in one hand: Held in both hands is off, and the other hand's numbers are there, grayed out")
+	steps = ed.history._entries.size()
+	_lay_out(tab)                      # the panel came into sight with the item, in this frame: as the next frames would
+	var box_at := grip._both.get_global_rect().get_center()
+	t.check(tab.scroller().get_global_rect().has_point(box_at),
+		"the switch is in sight on the Grip page, with no scrolling", "at %s" % box_at)
+	_window_mouse(ed, box_at, "move")
+	_window_mouse(ed, box_at, "press")
+	_window_mouse(ed, box_at, "release")
+	t.check(it.second_grip.get("position", []) == [0.0, 0.0, 5.0] and grip._second[2].editable
+		and ed.history._entries.size() == steps + 1 and ed.history.undo_label() == "Held in both hands"
+		and stage._knobs.size() == 2,
+		"a click on Held in both hands: a second grip 6 up the item from the grip, with a diamond, as one undo step",
+		"%s, %d diamonds, %s" % [it.second_grip, stage._knobs.size(), ed.history.undo_label()])
+	_drag(stage, on.call(Vector3(0.0, 0.0, 5.0)), on.call(Vector3(0.0, 0.0, 7.0)))
+	t.check(it.second_grip["position"] == [0.0, 0.0, 7.0] and ed.history.undo_label() == "Move second grip"
+		and is_equal_approx(grip._second[2].value, 7.0) and it.grip["position"] == [0.0, 0.0, -1.0],
+		"the other hand's diamond dragged up by 2: the second grip is there, as one undo step; the grip stays",
+		"%s, %s" % [it.second_grip, ed.history.undo_label()])
+	tab._show_pick.select(1)
+	tab._show_pick.item_selected.emit(1)
+	var both_fig := tab.view.lowpoly_rig.figure
+	var fists := {}
+	for p in both_fig.polygons:
+		if String(p["piece"]) == HeldItemShape.FIST_PIECE:
+			fists[String(p["at"])] = true
+	t.check(both_fig.held_pose.size() == 6 and fists.size() == 2,
+		"Show: in the right hand -- the character holds it in both hands, the arms in the held pose",
+		"%d angles held, fists %s" % [both_fig.held_pose.size(), fists.keys()])
+	tab._show_pick.select(0)
+	tab._show_pick.item_selected.emit(0)
+	stage.redraw()
+	box_at = grip._both.get_global_rect().get_center()
+	_window_mouse(ed, box_at, "press")
+	_window_mouse(ed, box_at, "release")
+	t.check(it.second_grip.is_empty() and not grip._second[0].editable and stage._knobs.size() == 1
+		and ed.history.undo_label() == "Held in one hand",
+		"a second click: held in one hand again, the diamond gone and the numbers grayed out")
+	ed.undo()
+	it = ed.wardrobe.item(it.id)
+	t.check(it.second_grip.get("position", []) == [0.0, 0.0, 7.0] and grip._both.button_pressed,
+		"and Ctrl+Z gives the second grip back")
+	ed.undo()
+	ed.undo()
+	it = ed.wardrobe.item(it.id)
+	t.check(it.second_grip.is_empty() and it.grip["position"] == [0.0, 0.0, -1.0], "two more: held in one hand, as before")
+
 	# the hang point
 	tab.show_section("Hang")
 	var hang := _panel(tab, HangPanel) as HangPanel
 	t.check(stage.mode == ItemStage.Mode.HANG and stage._handles.is_empty() and stage._knobs.size() == 1
 		and it.hang.is_empty() and stage.point()["position"] == it.grip["position"] and hang._plain.disabled,
 		"on the Hang sub-tab the view edits the hang point: a diamond at the grip's point while it has none of its own")
-	steps = ed.history._entries.size()
+	# (counted by the place in the history: the undos above leave steps to redo, which the next change drops)
+	steps = ed.history._at
 	_mouse(stage, on.call(Vector3(0.0, 0.0, -1.0)), true)
 	_mouse(stage, on.call(Vector3(0.0, 0.0, -1.0)), false)
-	t.check(it.hang.is_empty() and ed.history._entries.size() == steps,
+	t.check(it.hang.is_empty() and ed.history._at == steps,
 		"a click on the diamond changes nothing: still no hang point of its own")
 	_drag(stage, on.call(Vector3(0.0, 0.0, -1.0)), on.call(Vector3(0.0, 0.0, 1.0)))
 	t.check(it.hang.get("position", []) == [0.0, 0.0, 1.0] and it.hang.get("rotation", []) == [0.0, 0.0, 0.0]
-		and ed.history._entries.size() == steps + 1 and ed.history.undo_label() == "Move hang point"
+		and ed.history._at == steps + 1 and ed.history.undo_label() == "Move hang point"
 		and it.grip["position"] == [0.0, 0.0, -1.0],
 		"the diamond dragged up by 2: the item has a hang point of its own there, as one undo step; the grip stays")
 	t.check(is_equal_approx(hang._place[2].value, 1.0) and not hang._plain.disabled, "and its number box follows")

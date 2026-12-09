@@ -7,11 +7,17 @@ extends EditorPanel
 ## "up", the way its thumb does, as the right arm hangs. These numbers follow. Most items need no change here: an
 ## item made standing up with its handle at its middle is held as a sword is.
 ##
-## A second grip (for the other hand of a two-handed item) is kept in the file if it is there; nothing uses one yet,
-## so there is no control for it.
+## Held in both hands: a switch gives the item a second grip, where the other hand goes (HeldItemShape.both_hands), or
+## takes it away. The view marks it with a diamond to drag ("other hand"); its numbers are here for fine work, grayed
+## out while the item is held in one hand.
+
+## Where a new second grip goes: this far up the item from the grip (along its height, z), in units.
+const SECOND_UP := 6.0
 
 var _place: Array[SpinBox] = []
 var _turn: Array[SpinBox] = []
+var _both: CheckBox = null
+var _second: Array[SpinBox] = []
 
 
 func items_tab() -> ItemsWorkspace:
@@ -29,6 +35,17 @@ func _build() -> void:
 		+ "sword, is held pointing ahead with no turn. A bottle held upright: turn it sideways 90. The left hand "
 		+ "holds the mirror image.")
 
+	var two := section("Both hands")
+	_both = EditorPanel.clear_box(CheckBox.new())
+	_both.text = "Held in both hands"
+	_both.toggled.connect(_on_both)
+	two.add_child(_both)
+	_second = triple(two, "Other hand", ["x ", "y ", "z "], -96.0, 96.0, PartsPanel.STEP, PartsPanel.ARROW, "",
+		func(values: Array) -> void: _set_second(values))
+	hint(two, "Drag the diamond marked \"other hand\" in the view. The hand the item is held in holds it across the "
+		+ "body; turn the grip so the item lies across, and try it on (Show: In the right hand) to see the other arm "
+		+ "reach.")
+
 
 func _set_grip(field: String, values: Array, label: String) -> void:
 	var it := item()
@@ -36,6 +53,27 @@ func _set_grip(field: String, values: Array, label: String) -> void:
 		return
 	it.grip[field] = values
 	commit(label, true)
+
+
+func _on_both(on: bool) -> void:
+	var it := item()
+	if it == null or is_guarded() or on == not it.second_grip.is_empty():
+		return
+	if on:
+		var g: Array = it.grip["position"]
+		it.second_grip = {"position": [float(g[0]), float(g[1]), float(g[2]) + SECOND_UP], "rotation": [0.0, 0.0, 0.0]}
+	else:
+		it.second_grip = {}
+	commit("Held in both hands" if on else "Held in one hand")
+	refresh()
+
+
+func _set_second(values: Array) -> void:
+	var it := item()
+	if it == null or it.second_grip.is_empty() or it.second_grip["position"] == values:
+		return
+	it.second_grip["position"] = values
+	commit("Move second grip", true)
 
 
 func _on_to_part() -> void:
@@ -54,7 +92,12 @@ func refresh() -> void:
 	if it == null:
 		return
 	begin_guard()
+	var both := not it.second_grip.is_empty()
+	_both.button_pressed = both
 	for i in 3:
 		_place[i].value = float(it.grip["position"][i])
 		_turn[i].value = float(it.grip["rotation"][i])
+		_second[i].value = float(it.second_grip["position"][i]) if both else 0.0
+		_second[i].editable = both
+		_second[i].tooltip_text = "" if both else "Held in one hand: tick Held in both hands to give it a second grip"
 	end_guard()
