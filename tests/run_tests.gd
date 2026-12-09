@@ -15,7 +15,8 @@ extends SceneTree
 ##
 ##   python3 lowpoly/expected.py
 ##
-## Exit status is 0 when everything passed, 1 otherwise, so CI can use it.
+## Exit status is 0 when everything passed, 1 otherwise, so CI can use it. A script error anywhere in the run counts
+## as a failure: it stops the function it happens in, so the checks after it would otherwise go unrun unnoticed.
 ##
 ## The core suites run straight away. The editor suite needs the scene tree running -- a node added during
 ## _initialize does not get its _ready until the tree starts -- so it runs after the first few frames: the editor is
@@ -26,9 +27,26 @@ var _library := LowpolyLibrary.new()
 var _started := 0
 var _frame := 0
 var _editor: Control = null
+var _errors := ScriptErrors.new()
+
+
+## Script errors during the run. One stops the function it happens in, and every check after it there goes unrun,
+## silently: so each counts as a failure.
+class ScriptErrors extends Logger:
+	var seen: Array[String] = []
+	var _lock := Mutex.new()
+
+	func _log_error(_function: String, file: String, line: int, code: String, _rationale: String, _notify: bool,
+			error_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != ERROR_TYPE_SCRIPT:
+			return
+		_lock.lock()
+		seen.append("a script error at %s:%d (%s); the checks after it there did not run" % [file, line, code])
+		_lock.unlock()
 
 
 func _initialize() -> void:
+	OS.add_logger(_errors)
 	_started = Time.get_ticks_msec()
 	print("Character Maker - checks")
 	print("Godot %s" % Engine.get_version_info().get("string", "?"))
@@ -89,6 +107,11 @@ func _process(_delta: float) -> bool:
 
 
 func _finish() -> void:
+	OS.remove_logger(_errors)
+	if not _errors.seen.is_empty():
+		_report.group("script errors")
+		for error in _errors.seen:
+			_report.check(false, error)
 	var elapsed := Time.get_ticks_msec() - _started
 	print("\n%s" % "".lpad(60, "-"))
 	print("%s in %d ms" % [_report.summary(), elapsed])
