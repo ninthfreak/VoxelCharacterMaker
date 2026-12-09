@@ -870,7 +870,7 @@ and nothing is cut away (no holes: a hole would be a gap between parts). Turns a
 sideways (about y), then round (about z).
 
 **Holding.** The item's **grip** is where the hand closes, with a turn for how the item sits in it; a two-handed item
-also has a **second grip** (kept in the file if there; nothing uses it and the editor has no control for it yet).
+also has a **second grip**, where the other hand goes (see "Held in both hands" below).
 Unturned, an item made standing up and facing the front is held as a sword is, in the right hand with the arm hanging:
 its top points ahead, out of the thumb's side of the fist, its front faces outward and its left side down. So a sword
 or an axe made standing up needs no turn; a bottle held upright is turned 90 degrees sideways. **The left hand holds
@@ -883,6 +883,34 @@ but for the block's top face, up inside the wrist, and the lid over the wrist, w
 top ring of corners does, so a fist turned at the wrist bends there as an open hand does. Held items are drawn after the face, so
 changing what is held does not dress the figure again. A saved character keeps one item per hand;
 the game's `GameCharacter.hold(item, hand)` and `release(hand)` change it for that character only.
+
+**Held in both hands** (owner, 2026-12: "For items, I need to be able to have 2-handed items. First three things that
+come to mind are a rifle, an archery bow, and a broom"; after the mock-ups, option A, "build it with the turning
+fists"; NOTES 4zzzm). An item with a second grip is held in both hands; one without is held in one (a bow is held in
+one hand). The item is held in a hand as before (the main hand), and:
+- **The main arm takes a fixed stance**: upper arm forward 10 and out 12, elbow bent 70, forearm twisted 60 (the
+  right arm's; the left's is its mirror image), so its forearm lies across in front of the body. The item sits in
+  that hand by its grip, so the grip's turn decides where the item points: an author turns it to lie across the body.
+- **Both hands turn at the wrist** (at most 60 degrees) to lie along the line from the grip to the second grip. The
+  main hand's turn does not turn the item: the item is placed turned back by as much about the palm.
+- **The other arm reaches for the second grip**: its shoulder (forward, out, twist) and its elbow are found so that
+  its palm, the hand turned, is at the second grip, the wrist turned as little as will do, the arm kept clear of the
+  torso (a rounded box round each torso band, grown by 1 unit) and each angle within reach (elbow 5 to 140, out -15
+  to 100, forward -60 to 150, twist within 110). It is a damped least-squares search from five starting arms, with the
+  thumb toward the second grip and away from it; the closest wins.
+- **It is worked out once, standing, from the body and the item alone**, and the arms hold it in every pose: the
+  figure keeps the six angles (both upper arms, forearms and hands) as its held pose, which replaces the pose's own
+  for those parts (`LowpolyFigure.held_pose`, `LowpolyRig.with_held`). The legs, chest and head still walk, run and
+  sit; the arms do not swing.
+- **Within reach**: the item must lie across the body. On the feminine average a rifle across the body or upright and
+  a broom are held within 0.15 units (a rifle pointed straight ahead is out of reach: the other hand falls 1 to 2
+  units short). When the other palm is more than 0.25 units from the second grip the figure warns
+  (`HeldItemShape.SHORT_OF_GRIP`).
+- **One item per hand still**: an item held in both takes both hands, and whatever comes second for either is left
+  out, with a warning. In the game, holding a two-handed item puts down what the other hand held, and the other hand
+  taking something puts it down.
+- `lowpoly/held.py` `both_hands` and `held_both`; `HeldItemShape.both_hands`, checked against them to 0.01 degrees.
+  A solve takes about 0.1 to 0.2 seconds in the game and is kept for the same body and item.
 
 **Carrying** (owner, 2026-12; NOTES 4zzf). A held item can also hang at one of three **carry spots**: the left hip, the
 right hip, the back. It hangs from its **hang point** (`hang`: a point of the item and a turn, kept in the file if set;

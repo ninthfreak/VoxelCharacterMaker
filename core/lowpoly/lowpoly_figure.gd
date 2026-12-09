@@ -34,6 +34,10 @@ var polygons: Array = []
 var parts: Dictionary = {}
 ## hanging cloth (skirts, capes): laid afresh for every pose (LowpolyCloth.lay_all), in draw order
 var cloths: Array = []
+## the arms' angles while an item is held in both hands (HeldItemShape.both_hands), part -> Vector3 degrees as poses
+## write them: both upper arms, forearms and hands. They replace the pose's for those parts in every pose
+## (LowpolyRig.apply_pose_values); {} when nothing is held in both hands.
+var held_pose: Dictionary = {}
 var warnings: Array[String] = []
 
 
@@ -95,6 +99,7 @@ func copy() -> LowpolyFigure:
 	c.polygons = polygons.duplicate()
 	c.parts = parts
 	c.cloths = cloths.duplicate()
+	c.held_pose = held_pose.duplicate()
 	c.warnings = warnings.duplicate()
 	return c
 

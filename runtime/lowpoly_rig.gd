@@ -276,9 +276,10 @@ func apply_pose(pose_name: String) -> void:
 	apply_pose_values(Poses.get_pose(pose_name))
 
 
-## Apply explicit Euler angles in degrees: part name -> Vector3. The cloth bones turn with the legs.
+## Apply explicit Euler angles in degrees: part name -> Vector3. The cloth bones turn with the legs. While the figure
+## holds an item in both hands, its held pose replaces the pose's angles for both arms and hands (with_held).
 func apply_pose_values(pose: Dictionary) -> void:
-	_pose = pose.duplicate()
+	_pose = with_held(pose)
 	_laid_stale = true
 	_posed = PackedVector3Array()
 	if not highlighted.is_empty():
@@ -370,6 +371,16 @@ func current_pose() -> Dictionary:
 	return _pose.duplicate()
 
 
+## A pose with the figure's held pose over it (LowpolyFigure.held_pose): the arms that hold an item in both hands
+## keep holding it, whatever the pose does with them.
+func with_held(pose: Dictionary) -> Dictionary:
+	var out := pose.duplicate()
+	if figure != null:
+		for part in figure.held_pose:
+			out[part] = figure.held_pose[part]
+	return out
+
+
 ## How far the current pose lowers the figure to stand on the ground, in meters (0 for a pose that does not stand).
 func ground_drop() -> float:
 	return _drop * FigureAxes.UNIT
@@ -384,6 +395,7 @@ func _lowered(part: String, drop_units: float) -> Vector3:
 ## in Godot space. The same transforms the skeleton applies, worked out here so that the figure's corners can be
 ## found without drawing it (picking, and the checks against lowpoly/expected.py).
 func skinning(pose: Dictionary = _pose) -> Dictionary:
+	pose = with_held(pose)
 	var global := {}
 	var out := {}
 	var d := _drop if pose == _pose else LowpolyPose.drop(LowpolyPose.transforms(pose, figure.parts), pose, _feet)

@@ -4083,6 +4083,34 @@ stuck out past the face like a blade. The owner chose B.
 - **Next:** the two-handed hold itself (the main arm's stance, the other arm reaching the second grip, both hands
   turned), which uses this.
 
+## 4zzzm. Items held in both hands (owner, 2026-12: "For items, I need to be able to have 2-handed items. First three things that come to mind are a rifle, an archery bow, and a broom. How should we approach handling the existing item methodology?"; after the mock-ups of option A on the feminine average, "Yes, build it with the turning fists")
+
+- **The rule** (SPEC 7.5, "Held in both hands"): an item with a second grip is held in both hands. The main arm takes
+  a fixed stance (upper arm forward 10, out 12; elbow 70; forearm twisted 60), both hands turn at the wrist (at most
+  60 degrees, 4zzzl) to lie along the line between the grips, and the other arm is solved to put its palm on the
+  second grip, clear of the torso. Worked out once, standing, from the body and the item; the arms keep it in every
+  pose (the figure's held pose replaces the pose's angles for both arms and hands). The bow stays one-handed.
+- **The mock-ups** (scratch, sent as `build/twohand_mockup.png` and `build/twohand_hands.png`): a rifle across the
+  body, the rifle upright, a broom, standing and mid-walk; nothing touched the legs over a walk cycle. A rifle pointed
+  straight ahead is out of reach (the other hand fell 0.8 to 2.3 units short), so items lie across the body.
+- **From mock-up to rule, what changed**: the torso is a rounded box for each torso band (the mock-up sliced it every
+  0.75 units), so that the game can build the same boxes from a figure's bands; and a hand turns about its own pivot
+  at the wrist, as the new hand part does (the mock-up turned the fist about the top of the hand). Results stay close:
+  on the feminine average the rifle across the body is held 0.14 units off its second grip (0.02 in the mock-up),
+  upright 0.02, the broom 0.01. Drawn the same way as the mock-up, it looks the same (scratch sheet).
+- **The search**: damped least squares (Levenberg-Marquardt) over the other arm's shoulder (forward, out, twist) and
+  elbow, from five starting arms, with the other thumb toward the second grip and away from it; the lowest cost wins.
+  Twelve terms: the palm on the grip (weighted 20), the wrist's turn (a little, and much more past 60), each angle
+  within reach, and the elbow, the middle of the forearm and the wrist clear of the torso. It lands on the same answer
+  from nudged starts to 1e-8 degrees, so the game's twin agrees with Python to 4 decimals. About 1,400 to 3,200
+  evaluations: 80 to 190 ms in the game, then kept (same body, same palms, same grips: about 1 ms).
+- **Expected file**: seven cases (rifle across, rifle upright, broom; either hand; the feminine average, the masculine
+  heavy, the feminine short and the 30/85 mix): the held pose, the main hand's turn, the miss, the thumb, and the
+  item's corners placed turned back.
+- **Found on the way, not yet dealt with**: on the 30/85 mix (heavy, leaning masculine) the rifle across the body is
+  held 0.83 units off its second grip; the figure warns past 0.25. Checking the extremes is the owner's next step
+  ("branch out to a couple extremes for checking once the fundamentals are in place").
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

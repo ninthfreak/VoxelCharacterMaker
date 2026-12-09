@@ -112,6 +112,8 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 
 ## Held items, each at the palm of its hand and riding that hand (HeldItemShape), the hand closed round it into a
 ## fist (HeldItemShape.close_hand); then carried items, each hanging at its spot on the body (HeldItemShape.add_carried).
+## An item with a second grip is held in both hands (HeldItemShape.both_hands): both close, and the arms take the held
+## pose (LowpolyFigure.held_pose); the figure's warnings say if the other hand falls short of the second grip.
 ## One item per hand and per spot: a second for the same one is left out, and the figure's warnings say so.
 static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 	if req.wardrobe == null:
@@ -123,13 +125,28 @@ static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 		var side := String(e.get("side", RegionMap.SIDE_RIGHT))
 		if it == null or not it.is_held() or not (side in [RegionMap.SIDE_LEFT, RegionMap.SIDE_RIGHT]):
 			continue
-		if sides.has(side):
+		var both := HeldItemShape.two_handed(it)
+		var other := HeldItemShape.other_side(side)
+		var taken := side if sides.has(side) else (other if both and sides.has(other) else "")
+		if not taken.is_empty():
 			f.warnings.append("%s: the %s hand already holds %s" % [it.name,
-				"left" if side == RegionMap.SIDE_LEFT else "right", sides[side]])
+				"left" if taken == RegionMap.SIDE_LEFT else "right", sides[taken]])
 			continue
 		sides[side] = it.name
+		var colors := _item_colors(req, it, String(e.get("palette", "")))
+		if not both:
+			HeldItemShape.close_hand(f, side)
+			HeldItemShape.add_to_figure(f, it, colors, side)
+			continue
+		sides[other] = it.name
+		var hold := HeldItemShape.both_hands(f, it, side)
 		HeldItemShape.close_hand(f, side)
-		HeldItemShape.add_to_figure(f, it, _item_colors(req, it, String(e.get("palette", ""))), side)
+		HeldItemShape.close_hand(f, other)
+		HeldItemShape.add_to_figure(f, it, colors, side, hold["turn"])
+		f.held_pose = hold["pose"]
+		if float(hold["miss"]) > HeldItemShape.SHORT_OF_GRIP:
+			f.warnings.append("%s: the %s hand falls %.1f units short of the second grip" % [it.name,
+				"left" if other == RegionMap.SIDE_LEFT else "right", float(hold["miss"])])
 	var spots := {}
 	for entry in req.carried:
 		var e: Dictionary = entry

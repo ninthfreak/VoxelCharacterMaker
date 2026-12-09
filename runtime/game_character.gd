@@ -135,12 +135,17 @@ func stop() -> void:
 
 
 ## A held item in a hand ("R" the right, "L" the left), in a palette ("" = its first), for this character here.
-## Whatever that hand held is put down. Returns false, and changes nothing, if the wardrobe has no such held item.
+## Whatever that hand held is put down; an item with a second grip is held in both hands, so whatever the other hand
+## held is put down too, as is an item held in both hands when one of them takes something else. Returns false, and
+## changes nothing, if the wardrobe has no such held item.
 func hold(item_id: String, side: String = RegionMap.SIDE_RIGHT, palette: String = "") -> bool:
 	var it := wardrobe.item(item_id) if wardrobe != null else null
 	if definition == null or it == null or not it.is_held() or not (side in [RegionMap.SIDE_LEFT, RegionMap.SIDE_RIGHT]):
 		push_error("no held item '%s' to hold in the %s hand" % [item_id, side])
 		return false
+	var other := HeldItemShape.other_side(side)
+	if HeldItemShape.two_handed(it) or HeldItemShape.two_handed(wardrobe.item(held_in(other))):
+		_put(other, "", "")
 	_set_hand(side, item_id, palette)
 	return true
 
@@ -159,14 +164,18 @@ func held_in(side: String) -> String:
 
 
 func _set_hand(side: String, item_id: String, palette: String) -> void:
+	_put(side, item_id, palette)
+	if not _dressed.is_empty():
+		_show(_request())
+
+
+func _put(side: String, item_id: String, palette: String) -> void:
 	if side == RegionMap.SIDE_LEFT:
 		definition.left_hand_id = item_id
 		definition.left_hand_palette = palette
 	else:
 		definition.right_hand_id = item_id
 		definition.right_hand_palette = palette
-	if not _dressed.is_empty():
-		_show(_request())
 
 
 ## Hang a held item at a carry spot ("hip_L", "hip_R" or "back": HeldItemShape.SPOTS), in a palette ("" = its first),
