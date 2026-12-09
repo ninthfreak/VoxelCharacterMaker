@@ -95,6 +95,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's twelve lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
 | A character's ears (owner, 2026-12): usual, small, large or pointed | built: an upright thin octagon, 2.4, 1.8 or 3.12 tall, or the usual one drawn up into a point, on every head (`heads.py`, `renders/ears.png`; `docs/NOTES.md` 4zzzg, 4zzzh); glasses rest on it (on a pointed one, on the edge under the point) and a gas mask's straps go round it |
 | A character's eye size (owner, 2026-12): a step smaller or larger, 10% a step | built: `faces.size_of`, the eye grown about its own middle, a brow that would leave the flat of the face brought down onto it; glasses and masks unchanged (`renders/eye_sizes.png`; `docs/NOTES.md` 4zzze) |
+| A character's long eyelashes (owner, 2026-12): a yes or no | built: `faces.LONG_LASH`, `FLICKS`, the line 1.25 times as thick and three flicks at its outer end, following the lid; nothing of an eye past the side of the flat face (`renders/lashes.png`; `docs/NOTES.md` 4zzzi) |
 | Colors | the game's fixed 64 (Resurrect 64, by Kerrie Lake), read from the game by name; skin, hair color and eye color belong to the character: each a natural one (six skin tones, twelve hair colors, six eye colors, with values of their own) or any of the 64, with the lid, brow, stubble and mouth colors worked out by the game for each (`renders/colors.png`: every color with its name, the natural colors, the starter outfits) |
 | The mouth | a first pass: a short line, straight or curved, or a small open oval (four: neutral, smile, frown, open). New here; the voxel faces have none. The game's table of them is `core/mouths.gd`, next to the lid states; which mouth goes with which lid state is open |
 | Held items: parts placed, turned and sized; held at the palm, riding the forearm, the hand closed into a fist; carried at a hip or on the back from a hang point | built in Python (`held.py`) and in the game (`core/held_item_shape.gd`), checked corner for corner; the editor's Items tab makes them |
@@ -242,6 +243,10 @@ How it is drawn is the low-poly figure's own (`faces.py`):
   where the lid has come down, along the eye's own outline where it has not. It is thin (about a third of a row),
   a little thicker toward the outer corner, and never outside the eye. Its color is the eye set's "line" color.
   When the lids meet it is the line of the closed eye.
+- **Long lashes**, a character's own yes or no (owner, 2026-12): the line 1.25 times as thick, and three short flicks
+  on it at the outer end, leaning out from the lid's edge (`LONG_LASH`, `FLICKS`). They follow the lid as the line
+  does. They are the only part of an eye outside it, and are cut off at the side of the flat part of the face, which
+  the outer one's tip reaches at the larger eye size.
 - **The eyebrow** is a shape of its own above the eye: thicker toward the nose, with a low arch. It takes the hair's
   brow color. It moves with the lid's numbers, so each lid state still gives a face of its own: it rises a little
   for a wide open eye, comes down a little once the lid is half way down, and takes about half of the lid's tilt,

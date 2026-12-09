@@ -18,6 +18,8 @@ HOW it is drawn is the low-poly figure's own (owner, 2026-11):
               A lid cuts the oval straight across (on a slope when it is tilted).
   the lashes  a thin line along the top edge of the open eye, from corner to corner, never outside the eye. (The
               voxel face has one thick bar there that is lashes and eyebrow at once, and overhangs the eye.)
+              A character with long lashes (owner, 2026-12) has the line a little thicker and three short flicks at
+              its outer end, fanning out from the upper lid's edge; they are the only part of an eye outside it.
   the brow    a bar of its own above the eye. It rises for a wide open eye, comes down for a lowered lid, and takes
               part of the lid's tilt, so each lid state still gives a face of its own.
   its place   the eye box goes on the head slightly smaller than the voxel one (EYE_SIZE), its middle at the middle
@@ -51,6 +53,14 @@ PUPIL_SIDES = 10                 # "I think the iris needs a black pupil"). Blac
 # The numbers below are in the eye box's own cells and rows, so they shrink with the eye.
 LASH = 0.34                      # the lash line's thickness at the middle of the eye
 LASH_FLARE = 0.35                # it is this much thicker at the eye's outer end, and as much thinner at its inner end
+# A character's long lashes (owner, 2026-12: "a toggle option for long eyelashes. I don't want them to be especially
+# long, but enough to be noticeable"; from the mock-up, "I like B the best": three flicks). The lash line is LONG_LASH
+# times as thick, and three flicks stand on the top edge of the eye under the upper lid, at its outer end. Each flick
+# is a triangle: (where its middle is, from the outer edge of the eye's outline; half its width along the lid's edge;
+# its length; how far it leans out from square to the lid's edge, in degrees). Its foot sinks half the line's
+# thickness into the line. They follow the lid as the line does, and are cut off where the flat part of the face ends.
+LONG_LASH = 1.25
+FLICKS = ((0.55, 0.15, 0.85, 52.0), (1.0, 0.15, 0.72, 36.0), (1.45, 0.14, 0.58, 22.0))
 BROW_REACH = (0.3, 4.9)          # the brow from end to end, counted from the eye's outer edge
 BROW_GAP = 0.4                   # its lower edge above the top of the eye, at rest
 BROW_THICK = (0.36, 0.62)        # at its outer end, at its inner end
@@ -87,6 +97,17 @@ def _clip(poly, p, q, above=True):
 
 def _area(poly):
     return 0.5 * abs(sum(poly[i][0] * poly[(i + 1) % len(poly)][1] - poly[(i + 1) % len(poly)][0] * poly[i][1] for i in range(len(poly))))
+
+
+def _top(poly, x):
+    """The top of a convex polygon at x, or None where it does not reach."""
+    best = None
+    for i in range(len(poly)):
+        (ax, ar), (bx, br) = poly[i], poly[(i + 1) % len(poly)]
+        if (ax - x) * (bx - x) <= 0.0 and abs(bx - ax) > 1e-12:
+            r = ar + (br - ar) * (x - ax) / (bx - ax)
+            best = r if best is None else max(best, r)
+    return best
 
 
 def _tidy(poly):
@@ -169,6 +190,16 @@ def _apart(poly, hole):
     return [x for x in pieces if len(x) >= 3], rest
 
 
+def _cut(pieces, shape):
+    """Pieces [(polygon, role)] with a convex shape (anticlockwise) cut out of those it lies over."""
+    out = []
+    for poly, role in pieces:
+        around, inside = _apart(poly, shape)
+        if len(inside) >= 3 and _area(inside) > 1e-9: out += [(p, role) for p in around]
+        else: out.append((poly, role))
+    return out
+
+
 def role_at(pieces, x, r):
     """The role drawn at a point of the eye's box, or None."""
     for poly, role in pieces:
@@ -202,10 +233,10 @@ def shape_of(drawing):
     return dict(outline=box(list(drawing)), iris=(ix, ir, ia, ib), pupil=(ix, ir, ia * PUPIL_SHARE, ib * PUPIL_SHARE))
 
 
-def drawn(shape, state, eye, w, h):
+def drawn(shape, state, eye, w, h, long_lashes=False):
     """One eye as flat pieces [(polygon, role)], roles white, iris, pupil, line (the lashes), lid. shape: its ovals
     (shape_of). state: the game's numbers for this eye (the first five: the sixth is the brow's): upper lid rows, lower lid rows, where it looks (dx in
-    screen terms, dy), tilt of the upper lid."""
+    screen terms, dy), tilt of the upper lid. long_lashes: the line LONG_LASH times as thick, with the FLICKS."""
     upper, lower, dx, dy, tilt = (float(v) for v in state[:5])
     ox, oy, oa, ob = shape["outline"]; ix, iy, ia, ib = shape["iris"]; px, py, pa, pb = shape["pupil"]
     outline = oval(ox, oy, oa, ob, SIDES, ROUND)
@@ -218,7 +249,8 @@ def drawn(shape, state, eye, w, h):
     pieces = [(_clip(outline, *lid, True), "lid")]                   # the upper lid
     under = _clip(outline, *lid, False)                              # all of the eye under the upper lid's edge
     # the lashes: the top of that, from corner to corner. Cut by sliding the shape down its own thickness of lash.
-    thick = lambda x: LASH * (1.0 + LASH_FLARE * (1.0 - 2.0 * x / w))
+    lash = LASH * (LONG_LASH if long_lashes else 1.0)
+    thick = lambda x: lash * (1.0 + LASH_FLARE * (1.0 - 2.0 * x / w))
     lashes, rest = _apart(under, [(x, r - thick(x)) for x, r in under])
     pieces += [(p, "line") for p in lashes]
     pieces.append((_clip(rest, *low, False), "lid"))                 # the lower lid
@@ -229,7 +261,31 @@ def drawn(shape, state, eye, w, h):
         around, inside = _apart(seen, iris)                          # the white round the iris, and what of the iris is seen
         ring, middle = _apart(inside, pupil)                         # of that: the iris round the pupil, and the pupil
         pieces += [(p, "white") for p in around] + [(p, "iris") for p in ring] + [(middle, "pupil")]
-    return merge(pieces)
+    pieces = merge(pieces)
+    if long_lashes:
+        for flick in flicks_of(shape, under, tilt / (w - 1), 0.5 * lash):
+            pieces = _cut(pieces, flick) + [(flick, "line")]
+        pieces = merge(pieces)
+    return pieces
+
+
+def flicks_of(shape, under, slope, sink):
+    """Long lashes' flicks (FLICKS), as triangles (anticlockwise), standing on the top of `under` (the eye under the
+    upper lid). slope: the lid's tilt, as how much its edge falls for each cell toward the nose. sink: how far a
+    flick's foot goes down into the line."""
+    n = np.array([slope, 1.0]) / np.hypot(slope, 1.0)                # up, square to the upper lid's edge
+    t = np.array([n[1], -n[0]])                                     # along the lid's edge, toward the nose
+    edge = shape["outline"][0] - shape["outline"][2]                 # the outer edge of the eye's outline
+    out = []
+    for at, half, length, lean in FLICKS:
+        r = _top(under, edge + at)
+        if r is None: continue                                       # nothing of the eye under the lid there
+        c = np.array([edge + at, r]); a = np.radians(lean)
+        d = np.array([n[0] * np.cos(a) - n[1] * np.sin(a), n[0] * np.sin(a) + n[1] * np.cos(a)])     # leaning out
+        tri = [tuple(c - half * t - sink * n), tuple(c + half * t - sink * n), tuple(c + length * d)]
+        turn = sum(tri[i][0] * tri[(i + 1) % 3][1] - tri[(i + 1) % 3][0] * tri[i][1] for i in range(3))
+        out.append(tri if turn > 0 else tri[::-1])
+    return out
 
 
 def brow_of(state, w, h):
@@ -252,12 +308,7 @@ def brow_of(state, w, h):
 def with_brow(pieces, brow):
     """The eye's pieces with the brow added. Where the brow lies over the eye it is cut out of what is under it."""
     for part in brow:
-        out = []
-        for poly, role in pieces:
-            around, inside = _apart(poly, part)
-            if len(inside) >= 3 and _area(inside) > 1e-9: out += [(p, role) for p in around]
-            else: out.append((poly, role))
-        pieces = out
+        pieces = _cut(pieces, part)
     return merge(pieces) + [(part, "brow") for part in brow]
 
 
@@ -283,7 +334,9 @@ def size_of(step=0):
 def place(pieces, eye, box, bend=None, lift=LIFT, size=None):
     """Flat pieces of one eye onto its patch of the head: [(polygon in 3D, role)]. The eye box keeps the game's
     place across the face; its middle is at EYE_MIDDLE; size is how big it is against the game's box. A brow that
-    would reach higher than BROW_ROOM under the top of the flat part of the face comes down to it, the eye unmoved."""
+    would reach higher than BROW_ROOM under the top of the flat part of the face comes down to it, the eye unmoved.
+    What would reach past the side of the flat part of the face (a long lash's flick, at the larger eye size or
+    leaning out with a sad lid) is cut off there."""
     size = EYE_SIZE if size is None else size
     w, h = float(box["w"]), float(box["h"])
     middle = abs(float(box["x0"]) - CX) - 0.5 * w                   # the middle of the eye, from the face's center line
@@ -296,16 +349,24 @@ def place(pieces, eye, box, bend=None, lift=LIFT, size=None):
     over = max((z for i in brow for _, z in flat[i]), default=0.0) - (hd.BELT[1] - BROW_ROOM)
     if over > 0:
         for i in brow: flat[i] = [(x, z - over) for x, z in flat[i]]
-    return [(pts, role) for pts, (_, role) in zip(_on_face(flat, bend, lift), pieces)]
+    side = CX - hd.FACE_HALF_WIDTH if eye == "left" else CX + hd.FACE_HALF_WIDTH
+    kept = []
+    for poly, (_, role) in zip(flat, pieces):
+        if any(abs(x - CX) > hd.FACE_HALF_WIDTH for x, _ in poly):
+            poly = _tidy(_clip(poly, (side, 0.0), (side, 1.0), eye != "left"))
+            if len(poly) < 3: continue
+        kept.append((poly, role))
+    return [(pts, role) for pts, (_, role) in zip(_on_face([p for p, _ in kept], bend, lift), kept)]
 
 
 def eyes(tables, wardrobe, eye_set="standard", palette="default", lids=None, skin=None, hair=None, brow=None, color=None,
-         bend=None, size=None):
+         bend=None, size=None, long_lashes=False):
     """Both eyes with their brows on a head: [dict(pts, rgb, role, unlit)].
     lids: a lid state's name (the game's default if None), or "" for the eye wide open with no brow.
     skin: a skin's name. hair: the character's hair color, by name, which the brow follows (the game's default if
     None). brow: a color to use for the brow instead. color: the character's eye color, by name (the game's default
-    if None): a role of the eye set that follows the eye color takes it."""
+    if None): a role of the eye set that follows the eye color takes it. long_lashes: the character's long lashes
+    (LONG_LASH, FLICKS)."""
     t = tables["eyes"]; box = t["box"]; w, h = int(box["w"]), int(box["h"])
     lids = t["default"] if lids is None else lids
     skin = tables["default_skin"] if skin is None else skin
@@ -321,7 +382,7 @@ def eyes(tables, wardrobe, eye_set="standard", palette="default", lids=None, ski
     for i, eye in enumerate(EYES):
         if not drawing_of(es, eye): continue                        # nothing drawn for this eye (erased in the game's grid)
         state = t["states"][lids][i] if lids else [0, 0, 0, 0, 0]
-        pieces = drawn(shape_of(drawing_of(es, eye)), state, eye, w, h)
+        pieces = drawn(shape_of(drawing_of(es, eye)), state, eye, w, h, long_lashes)
         if lids != "": pieces = with_brow(pieces, brow_of(state, w, h))
         for pts, role in place(pieces, eye, box, bend, size=size):
             out.append(dict(pts=pts, rgb=color[role], role=role, unlit=role in flat))

@@ -1380,7 +1380,41 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 		and absf(wide.call(pv.view.lowpoly_rig.figure) - usual) < 1e-9, "Ctrl+Z: the usual eyes again, and the menu says so",
 		"%d, menu %s, %.3f wide" % [who.eye_size, Workspace.option_value(pv._eye_size_pick), wide.call(pv.view.lowpoly_rig.figure)])
 
-	# the ears: the person's own, a menu under Eye size; one undo step; on every tab, as the character is
+	# long eyelashes: the person's own, a box under Eye size; one undo step; on every tab, as the character is
+	var lashes := pv._lashes_box
+	var lash_corners := func(f: LowpolyFigure) -> int:      # how many corners the figure's lashes have, flicks and all
+		var n := 0
+		for poly in f.polygons:
+			if String(poly["piece"]) == LowpolyAssembler.FACE_PIECE and String(poly.get("role", "")) == LowpolyFace.ROLE_LINE:
+				n += (poly["corners"] as PackedInt32Array).size()
+		return n
+	var usual_lashes: int = lash_corners.call(pv.view.lowpoly_rig.figure)
+	var lash_at := ed.history._at
+	t.check(lashes.text == "Long" and not lashes.button_pressed and not lashes.disabled and lashes.is_visible_in_tree()
+		and lashes.get_parent().get_index() == pv._eye_size_pick.get_parent().get_index() + 1
+		and pv._summary.text.contains("Eyelashes: Usual"),
+		"the Eyelashes box, Long, just under Eye size: the farmer's are the usual, and the Who page says so")
+	lashes.button_pressed = true
+	var long_lashes: int = lash_corners.call(pv.view.lowpoly_rig.figure)
+	t.check(who.long_lashes and ed.history._at == lash_at + 1 and ed.history.undo_label().contains("Set eyelashes of Farmer")
+		and long_lashes > usual_lashes and pv._summary.text.contains("Eyelashes: Long"),
+		"Long ticked: the farmer's lashes have their flicks on the figure, one undo step, and the Who page says so",
+		"%d corners to %d; %s" % [usual_lashes, long_lashes, ed.history.undo_label()])
+	ed.show_tab("Clothes")
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ON
+	ed.clothes.rebuild()
+	var there_lashes: int = lash_corners.call(ed.clothes.view.lowpoly_rig.figure)
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
+	ed.show_tab("Character")
+	pv.show_section("Face & hair")
+	t.check(there_lashes == long_lashes and pv._lashes_box.button_pressed,
+		"on the Clothes tab the character has its long lashes, and back here the box is still ticked")
+	ed.undo()
+	who = ed.wardrobe.character("farmer")
+	t.check(not who.long_lashes and not pv._lashes_box.button_pressed
+		and lash_corners.call(pv.view.lowpoly_rig.figure) == usual_lashes, "Ctrl+Z: the usual lashes again, and the box is clear")
+
+	# the ears: the person's own, a menu under Eyelashes; one undo step; on every tab, as the character is
 	var ears := pv._ears_pick
 	var ear_tall := func(f: LowpolyFigure) -> float:         # how tall the figure's ears are: the tallest of their plates
 		var tallest := 0.0
@@ -1399,9 +1433,9 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 		ear_texts.append(ears.get_item_text(i))
 	t.check(ear_texts == ["Usual", "Small", "Large", "Pointed"]
 		and Workspace.option_value(ears) == "usual" and not ears.disabled and ears.is_visible_in_tree()
-		and ears.get_parent().get_index() == pv._eye_size_pick.get_parent().get_index() + 1
+		and ears.get_parent().get_index() == pv._lashes_box.get_parent().get_index() + 1
 		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 2.4) < 1e-9,
-		"the Ears menu, just under Eye size: Usual, Small, Large, Pointed; the farmer's are the usual, 2.4 tall", str(ear_texts))
+		"the Ears menu, just under Eyelashes: Usual, Small, Large, Pointed; the farmer's are the usual, 2.4 tall", str(ear_texts))
 	ears.select(3)
 	ears.item_selected.emit(3)
 	t.check(who.ears == "pointed" and ed.history._at == at + 1 and ed.history.undo_label().contains("Set ears of Farmer")

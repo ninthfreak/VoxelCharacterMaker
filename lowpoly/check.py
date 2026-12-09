@@ -416,7 +416,8 @@ else:
     states = tables["eyes"]["order"]
     steps = list(range(fc.EYE_STEPS[0], fc.EYE_STEPS[1] + 1))
     sizes_of = {step: fc.size_of(step) for step in steps}            # a character's eye size: smaller, the usual, larger
-    all_eyes = lambda **kw: [e for size in sizes_of.values() for state in states for e in fc.eyes(tables, w, lids=state, size=size, **kw)]
+    all_eyes = lambda **kw: [e for size in sizes_of.values() for state in states for long in (False, True)
+                             for e in fc.eyes(tables, w, lids=state, size=size, long_lashes=long, **kw)]
 
     def on_face(q, bend):
         p = q["pts"]
@@ -429,11 +430,12 @@ else:
         for eye_set in w.eye_sets:
             for state in states + [""]:
                 for size in sizes_of.values():
-                    flat &= all(on_face(q, bend) for q in fc.eyes(tables, w, eye_set=eye_set, lids=state, bend=bend, size=size))
+                    for long in (False, True):
+                        flat &= all(on_face(q, bend) for q in fc.eyes(tables, w, eye_set=eye_set, lids=state, bend=bend, size=size, long_lashes=long))
         for m in fc.MOUTHS:
             flat &= all(on_face(q, bend) for q in fc.mouth(tables, m, bend=bend))
-    expect(flat, f"every polygon of the eyes and brows (all {len(states)} lid states, at all {len(steps)} eye sizes) and of the mouth (all {len(fc.MOUTHS)}) "
-                 "lies on its flat patch of the face")
+    expect(flat, f"every polygon of the eyes and brows (all {len(states)} lid states, at all {len(steps)} eye sizes, with long lashes or without) and of "
+                 f"the mouth (all {len(fc.MOUTHS)}) lies on its flat patch of the face")
 
     inside = lambda poly, x, r: all((poly[(i + 1) % len(poly)][0] - poly[i][0]) * (r - poly[i][1]) - (poly[(i + 1) % len(poly)][1] - poly[i][1]) * (x - poly[i][0]) >= -1e-9
                                     for i in range(len(poly)))
@@ -501,6 +503,47 @@ else:
                           f"{min(counts)} to {max(counts)} polygons ({min(tris)} to {max(tris)} triangles) for a pair")
         expect(astray == 0 and hidden == 0, f"eye set '{eye_set}': the lash line never leaves the eye, and the brow never hides any of the open eye")
 
+    # long lashes (owner, 2026-12): the line thicker, and three flicks at its outer end. Nothing of the eye changes but
+    # what the lashes cover; the pieces still tile; the flicks stand on the outer third of the eye. A brow is drawn over
+    # what it lies on, as always: it hides none of the open eye, and of the lashes only the tip of a flick in the sad
+    # face, where the brow comes down at its outer end and the lid's tilt leans the flicks out under it.
+    for eye_set, es in w.eye_sets.items():
+        changed = 0; torn = 0; astray = 0; hidden = 0; tris = []; more = []; flicks = 0; tips = {}
+        for state in states:
+            tri = 0; extra = 0
+            for i, eye in enumerate(fc.EYES):
+                numbers = tables["eyes"]["states"][state][i]
+                shape = fc.shape_of(fc.drawing_of(es, eye)); brow = fc.brow_of(numbers, EW, EH)
+                usual = fc.with_brow(fc.drawn(shape, numbers, eye, EW, EH), brow)
+                bare = fc.drawn(shape, numbers, eye, EW, EH, True)
+                pieces = fc.with_brow(bare, brow)
+                tri += sum(len(p) - 2 for p, _ in pieces); extra += sum(len(p) - 2 for p, _ in pieces) - sum(len(p) - 2 for p, _ in usual)
+                ox, oy, oa, ob = shape["outline"]
+                outline = fc.oval(ox, oy, oa, ob, fc.SIDES, fc.ROUND)
+                within = fc.oval(ox, oy, 0.97 * oa, 0.97 * ob, fc.SIDES, fc.ROUND)
+                for x in np.arange(-0.963, EW, 0.11):
+                    for r in np.arange(-0.463, EH + 2.0, 0.11):
+                        n = sum(inside(p, x, r) for p, _ in pieces)
+                        torn += n > 1 or (n == 0 and inside(within, x, r))
+                        mine = fc.role_at(pieces, x, r)
+                        changed += mine != "line" and mine != fc.role_at(usual, x, r)
+                out = [(x, r) for p, role in pieces if role == "line" for x, r in p if not inside(outline, x, r)]
+                flicks += len(fc.flicks_of(shape, fc._clip(outline, (0.0, EH - numbers[0] + 0.5 * numbers[4] / (EW - 1)),
+                                                           (EW, EH - numbers[0] - (EW - 0.5) * numbers[4] / (EW - 1)), False),
+                                           numbers[4] / (EW - 1), 0.0))
+                astray += sum(x > ox - oa + 2.0 * oa / 3.0 for x, _ in out)
+                area = lambda made, roles: sum(fc._area(p) for p, role in made if role in roles)
+                hidden += abs(area(pieces, open_eye + ("pupil",)) - area(bare, open_eye + ("pupil",))) > 1e-6
+                lost = area(bare, ("line",)) - area(pieces, ("line",))
+                if lost > 1e-9: tips[state] = max(tips.get(state, 0.0), lost)
+            tris.append(tri); more.append(extra)
+        expect(changed == 0 and torn == 0 and flicks == len(states) * 2 * len(fc.FLICKS),
+               f"eye set '{eye_set}', long lashes: in every lid state only what the lashes cover changes, the polygons still tile, and both eyes have "
+               f"all {len(fc.FLICKS)} flicks; {min(tris)} to {max(tris)} triangles for a pair ({min(more)} to {max(more)} more than without)")
+        expect(astray == 0 and hidden == 0 and set(tips) <= {"sad"} and max(tips.values(), default=0.0) < 0.001,
+               f"eye set '{eye_set}', long lashes: what of them is outside the eye is on its outer third; the brow hides none of the open eye, "
+               "and of the lashes only the tip of a flick in the sad face (" + (", ".join(f"{k}: {v:.5f} of a cell" for k, v in sorted(tips.items())) or "none") + ")")
+
     def common(a, b):                                                # what two convex polygons share, as (x on the head, height)
         part = [tuple(v) for v in a]
         if fc._area(b) and sum(b[i][0] * b[(i + 1) % len(b)][1] - b[(i + 1) % len(b)][0] * b[i][1] for i in range(len(b))) < 0: b = b[::-1]
@@ -519,8 +562,8 @@ else:
     roof = hd.BELT[1] - fc.BROW_ROOM; struck = 0; tops = {}
     for eye_set in w.eye_sets:
         for step, size in sizes_of.items():
-            for state in states:
-                made = fc.eyes(tables, w, eye_set=eye_set, lids=state, size=size)
+            for state, long in ((st, lg) for st in states for lg in (False, True)):
+                made = fc.eyes(tables, w, eye_set=eye_set, lids=state, size=size, long_lashes=long)
                 for left in (True, False):
                     mine = [q for q in made if (q["pts"][:, 0].mean() > lb.CX) == left]
                     brows = [q for q in mine if q["role"] == "brow"]; rest = [q for q in mine if q["role"] != "brow"]
@@ -528,7 +571,7 @@ else:
                     tops[step] = max(tops.get(step, -99.0), max(float(q["pts"][:, 2].max()) for q in brows))
                     struck += sum(overlap(flat2(b), flat2(e)) > 1e-9 for b in brows for e in rest)
     expect(struck == 0 and tops[0] < roof - 1e-6 and max(tops.values()) <= roof + 1e-9 and abs(sizes_of[0] - fc.EYE_SIZE) < 1e-12,
-           f"eye sizes {', '.join(f'{size / fc.EYE_SIZE:.0%}' for size in sizes_of.values())} of the usual, every eye set and lid state: no brow "
+           f"eye sizes {', '.join(f'{size / fc.EYE_SIZE:.0%}' for size in sizes_of.values())} of the usual, every eye set and lid state, long lashes or not: no brow "
            f"overlaps any piece of its eye, and none reaches past {fc.BROW_ROOM} under the top of the "
            f"flat part of the face (the highest: " + ", ".join(f"{roof - t:.2f} under it at {step:+d}" for step, t in sorted(tops.items())) + "; at the usual size none is moved)")
     clash = 0; even = True; sizes = []; low = 99.0
@@ -541,7 +584,8 @@ else:
             clash += sum(overlap(flat2(q), flat2(e)) > 1e-9 for q in made)
     room = {step: min(float(e["pts"][:, 2].min()) for state in states for e in fc.eyes(tables, w, lids=state, size=size)) - (fc.MOUTH_Z + 0.5 * fc.MOUTH_THICK)
             for step, size in sizes_of.items()}
-    expect(clash == 0 and even, f"the mouth ({', '.join(fc.MOUTHS)}): the same on both sides, and clear of the eyes and brows in every lid state at every eye size; "
+    expect(clash == 0 and even, f"the mouth ({', '.join(fc.MOUTHS)}): the same on both sides, and clear of the eyes and brows in every lid state at every eye size "
+                                f"(long lashes or not); "
                                 f"{min(sizes)} to {max(sizes)} polygons")
     expect(low >= hd.BELT[0] + 0.05 and room[0] >= 0.5 and min(room.values()) >= 0.45,
            f"the mouth is on the flat part of the face (its lowest point {low - hd.BELT[0]:.2f} above the jaw), with room between a straight mouth "

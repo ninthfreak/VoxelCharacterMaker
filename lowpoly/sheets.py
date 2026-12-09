@@ -10,6 +10,7 @@
   python3 lowpoly/sheets.py heads     the five heads as rounded forms, with the face treated two ways
   python3 lowpoly/sheets.py faces     the face: eyes with lashes and lids, eyebrows, the mouth, skin tones, colors
   python3 lowpoly/sheets.py eye_sizes a character's eye size: smaller, usual, larger; with glasses, a mask, a beard
+  python3 lowpoly/sheets.py lashes    a character's long lashes: in every lid state, at every eye size, with glasses, a mask
   python3 lowpoly/sheets.py ears      a character's ears: usual and small, on every head; with hair, glasses, a mask
   python3 lowpoly/sheets.py beards    facial hair: four areas of the face, a length for each
   python3 lowpoly/sheets.py hair      hair: the cut, the front, the back, on top; the stock styles; with what is worn
@@ -696,6 +697,71 @@ def sheet_eye_sizes():
     save_sheet(rows, "eye_sizes.png")
 
 
+def sheet_lashes():
+    """A character's long lashes (owner, 2026-12): the lash line a little thicker, with three short flicks at its outer
+    end. Eye sizes, glasses and masks as they are."""
+    import glasses as gl, mask as mk
+    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    bodies = {}; heads = {}; notes = set()
+
+    def tile(long, yaw, pitch, frame, head="round", sex="female", build="average", worn=(), extra=None, step=0, lids=None, cut=SHORT, **who):
+        if (sex, build, head) not in bodies: bodies[(sex, build, head)] = lb.build(sex, build, head=head)
+        b = bodies[(sex, build, head)]
+        who.setdefault("skin", "tan"); who.setdefault("hair", "black"); who.setdefault("mouth", "neutral")
+        if cut is not None:
+            chosen = next(st["chosen"] for st in tables["hair_parts"]["styles"] if st["name"] == cut)
+            who["features"] = w.hair(chosen) + list(who.get("features", ()))
+        eyes = dict(size=fc.size_of(step), long_lashes=long)
+        if lids is not None: eyes["lids"] = lids
+        look = ld.dress(b, w, list(worn), eyes=eyes, **who)
+        notes.update(look.notes)
+        groups = look.groups(None)
+        if extra:
+            if head not in heads:
+                with open(hd.head_path(head)) as f: heads[head] = hd.with_ears(json.load(f))
+            kind, settings = extra
+            made = (gl if kind == "glasses" else mk).pieces(heads[head], tables["eyes"]["box"], fc.EYE_SIZE, settings, b["info"]["head_dz"])
+            shade = {"frame": (40, 44, 58), "mask": (226, 224, 216), "dot": (30, 30, 34)}
+            groups[kind] = [(np.asarray(p), shade[role]) for p, role in made if role in shade]
+        return mr.render(mr.prepare_colored(groups), yaw, pitch, **frame)
+
+    close = dict(scale=30.0, width=16.0, z_range=(28.0, 40.0)); mid = dict(scale=18.0, width=22.0, z_range=(24.5, 44.0))
+    side = dict(scale=30.0, width=14.0, z_range=(28.0, 40.0), center_x=9.5, center_y=8.0)
+    full = dict(scale=11.0, width=19.0, z_range=(-0.5, 44.0)); tiny = dict(scale=5.0, width=24.0, z_range=(-0.5, 43.0))
+    both = ["usual", "long"]
+    rows = [("1. Usual and long", f"long: the lash line {fc.LONG_LASH:g} times as thick, and three short flicks at its outer end, fanning out from the "
+             "upper lid's edge, in the eye set's line color. They lie flat on the face, as the line does.",
+             band([tile(lg, 0, 6, close) for lg in (False, True)] + [tile(lg, 35, 10, close) for lg in (False, True)]
+                  + [tile(lg, 75, 6, side) for lg in (False, True)],
+                  both + [n + ", turned" for n in both] + [n + ", side" for n in both], gap_after=(1, 3)))]
+    order = tables["eyes"]["order"]; label = lambda st: st.replace("_", " ")
+    rows.append(("2. Every lid state", "the lashes follow the upper lid: where it comes down, they come down with it, and they lean as it is tilted. "
+                 "In the sad face the brow comes down onto the tip of a flick, and is drawn over it.",
+                 band([tile(True, 0, 6, mid, lids=st) for st in order[:6]], [label(st) for st in order[:6]])))
+    rows.append(("", "", band([tile(True, 0, 6, mid, lids=st) for st in order[6:]], [label(st) for st in order[6:]])))
+    sizes = {-1: "smaller (90%)", 0: "usual", 1: "larger (110%)"}
+    rows.append(("3. Every eye size", "the flicks grow and shrink with the eye. At the larger size the outer flick's tip reaches past the side of the "
+                 "flat part of the face and is cut off there: 0.09 of it (4 mm life size), 0.26 when sad; at the usual size only the sad face's, by 0.005.",
+                 band([tile(True, 0, 6, mid, step=st) for st in sizes] + [tile(True, 0, 6, mid, step=1, lids=st) for st in ("wide_open", "sad")],
+                      list(sizes.values()) + ["larger, wide open", "larger, sad"], gap_after=(2,))))
+    tones = tables["skin_order"]; shapes = ["round", "boxy", "oval", "strong", "heart", "round"]
+    rows.append(("4. The six skin tones", "the lashes are the eye set's line color (purple 1). On deep skin they show less, as the lash line always has.",
+                 band([tile(True, 0, 6, mid, head=h, skin=tone) for tone, h in zip(tones, shapes)], [f"{tone} skin, {h} head" for tone, h in zip(tones, shapes)])))
+    thin = ("glasses", dict(style="round", thickness="thin", lenses="none")); face = ("mask", dict(style="full_face", texture="plain"))
+    man = dict(head="strong", sex="male", skin="light", hair="brown")
+    rows.append(("5. With glasses, a mask, a beard", "glasses and masks stay as they are: the lashes are on the face, behind both",
+                 band([tile(True, 30, 8, mid, extra=thin), tile(True, 30, 8, mid, extra=face), tile(False, 20, 8, mid, **man), tile(True, 20, 8, mid, **man),
+                       tile(True, 20, 8, mid, features=[(w.facial_hair(fh.PARTS, "medium"), "default")], **man)],
+                      ["glasses", "a mask", "masculine head, usual", "long", "long, with a full beard"], gap_after=(1,))))
+    rows.append(("6. At about game size", "", band([tile(lg, 20, 12, full, worn=w.outfit("everyday")) for lg in (False, True)]
+                                                  + [tile(lg, 20, 12, full, worn=w.outfit("overalls"), **man) for lg in (False, True)],
+                                                  both + both, gap_after=(1,))))
+    rows.append(("", "smaller still", band([tile(lg, yaw, 12, tiny, worn=w.outfit("everyday")) for lg in (False, True) for yaw in (0, 30)],
+                                           ["usual", "", "long", ""], gap_after=(1,))))
+    for n in sorted(notes): print("  note:", n)
+    save_sheet(rows, "lashes.png")
+
+
 def sheet_ears():
     """A character's ears (owner, 2026-12): a thin upright plate on each side, usual (an octagon 2.4 tall), small (1.8),
     large (the usual 1.3 times as big) or pointed (the usual below a point)."""
@@ -1231,7 +1297,7 @@ def sheet_colors():
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, between=sheet_between, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads,
-                faces=sheet_faces, eye_sizes=sheet_eye_sizes, ears=sheet_ears, beards=sheet_beards, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
+                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ears=sheet_ears, beards=sheet_beards, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
                 colors=sheet_colors)
     if which != "all" and which not in jobs:
         sys.exit(__doc__)

@@ -56,6 +56,9 @@ var eye_color: String = GameColors.DEFAULT_EYE
 ## Its eye size (owner, 2026-12): a step from -1 to 1, 0 the usual, 10% a step (LowpolyFace.size_of). The eyes grow
 ## or shrink about their own middles; glasses and masks stay as they are.
 var eye_size: int = 0
+## Long lashes (owner, 2026-12): the lash line a little thicker, with three short flicks at its outer end
+## (LowpolyFace.LONG_LASH, FLICKS). An older file's character has the usual lashes.
+var long_lashes: bool = false
 var eye_set_id: String = ""
 var eye_palette: String = ""
 ## The hair color whose brow to use instead of the character's own (a natural one, or one of the game's colors);
@@ -113,8 +116,8 @@ var back_id: String = ""
 var back_palette: String = ""
 
 ## The fields kept in the file as words, in this order: the fields above but id, which is the file's key, the body's
-## values (body_type, body_build, body_short: two numbers and a yes or no), its scale and eye size (numbers) and what
-## is worn (a list).
+## values (body_type, body_build, body_short: two numbers and a yes or no), its scale and eye size (numbers), whether
+## it has long lashes (a yes or no) and what is worn (a list).
 const FIELDS: Array[String] = ["name", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_set_id", "eye_palette",
 	"brow_hair", "lids", "mouth", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back", "hair_on_top",
 	"hair_tie", "mustache", "sideburns", "goatee", "cheeks", "accessory_id",
@@ -147,6 +150,7 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	request.hair_color = hair_color
 	request.eye_color = eye_color
 	request.eye_size = eye_size
+	request.long_lashes = long_lashes
 	var eyes := _eyes(wardrobe)
 	request.eye_set_id = eyes.id if eyes != null else ""
 	request.eye_palette = (eye_palette if eyes.palettes.has(eye_palette) else eyes.first_palette()) \
@@ -386,6 +390,7 @@ func to_json() -> Dictionary:
 	out["body_short"] = body_short
 	out["scale"] = scale
 	out["eye_size"] = eye_size
+	out["long_lashes"] = long_lashes
 	var clothes: Array = []
 	for entry in worn:
 		var e: Dictionary = entry
@@ -414,6 +419,8 @@ static func from_json(p_id: String, data: Dictionary) -> CharacterDef:
 		c.scale = clampi(int(data["scale"]), -LowpolyAssembler.SCALE_STEPS, LowpolyAssembler.SCALE_STEPS)
 	if data.get("eye_size") is float or data.get("eye_size") is int:              # version 17; before it, 0
 		c.eye_size = clampi(int(data["eye_size"]), LowpolyFace.EYE_STEPS[0], LowpolyFace.EYE_STEPS[1])
+	if data.get("long_lashes") is bool:                                           # version 19; before it, no
+		c.long_lashes = bool(data["long_lashes"])
 	if c.name.is_empty():
 		c.name = p_id
 	var clothes: Variant = data.get("worn", [])

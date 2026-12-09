@@ -125,6 +125,7 @@ var _brow_pick: OptionButton = null
 var _hair_color_pick: OptionButton = null
 var _eye_color_pick: OptionButton = null
 var _eye_size_pick: OptionButton = null
+var _lashes_box: CheckBox = null
 var _ears_pick: OptionButton = null
 var _eye_pick: OptionButton = null
 var _eye_palette_pick: OptionButton = null
@@ -159,7 +160,7 @@ var _body_before: Array = []        ## the character's body when a body slider w
 
 ## What a choice is called in the Edit menu ("Set hair of Farmer").
 const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone", "hair_color": "hair color",
-	"eye_color": "eye color", "eye_size": "eye size", "ears": "ears", "eye_set_id": "eyes",
+	"eye_color": "eye color", "eye_size": "eye size", "long_lashes": "eyelashes", "ears": "ears", "eye_set_id": "eyes",
 	"eye_palette": "eye colors", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "cut_top": "hair length on top",
 	"cut_sides": "hair length on the sides", "cut_back": "hair length at the back", "cut_nape": "hair length at the nape",
 	"hair_front": "bangs", "hair_back": "hair behind", "hair_on_top": "spikes or crest", "hair_tie": "hair tie color",
@@ -238,6 +239,11 @@ func _build() -> void:
 	_eye_size_pick = picker(face, "Eye size", sizes, sizes.map(func(v: String) -> String: return LowpolyFace.size_words(int(v))),
 		func(value: String) -> void: _choose_eye_size(int(value)))
 	_eye_size_pick.tooltip_text = "The eyes 10% smaller or larger, each about its own middle. Glasses and masks stay as they are."
+	_lashes_box = EditorPanel.clear_box(CheckBox.new())
+	_lashes_box.text = "Long"
+	_lashes_box.tooltip_text = "Long eyelashes: the lash line a little thicker, with three short flicks at its outer end."
+	_lashes_box.toggled.connect(func(on: bool) -> void: _choose_long_lashes(on))
+	row(face, "Eyelashes", _lashes_box)
 	var kinds := editor.library.ear_kinds() if editor.library != null else ([] as Array[String])
 	_ears_pick = picker(face, "Ears", kinds, kinds.map(func(v: String) -> String: return LowpolyLibrary.ear_words(v)),
 		func(value: String) -> void: _choose("ears", value))
@@ -608,6 +614,22 @@ func _choose_eye_size(step: int) -> void:
 	rebuild()
 
 
+## Long eyelashes on or off: the current character's from now on. One undo step.
+func _choose_long_lashes(on: bool) -> void:
+	if _guard > 0:
+		return
+	var c := who()
+	if c == null:
+		editor.set_status_hint("There is no character yet: press New on the Who page.")
+		return
+	if c.long_lashes == on:
+		return
+	c.long_lashes = on
+	editor.commit("Set eyelashes of %s" % c.name, self)
+	_refresh_summary()
+	rebuild()
+
+
 ## Put a saved outfit on the character.
 func wear_outfit(name: String) -> void:
 	var c := who()
@@ -654,6 +676,8 @@ func refresh() -> void:
 	_fill_color_menu(_eye_color_pick, GameColors.EYE_COLOR_NAMES, eye_icons,
 		eye_color if GameColors.is_eye(eye_color) else GameColors.DEFAULT_EYE, "%s")
 	select_value(_eye_size_pick, str(c.eye_size if c != null else 0))
+	_lashes_box.set_pressed_no_signal(c != null and c.long_lashes)
+	_lashes_box.disabled = c == null                         # no character: nothing to choose for
 	var head := editor.library.head(shown_head(), c.ears if c != null else "") if editor.library != null else null
 	if head != null:
 		select_value(_ears_pick, head.ears)                  # (an ear kind no head has shows as the one drawn)
@@ -967,6 +991,7 @@ func _refresh_summary() -> void:
 	lines.append("Eyes: %s, %s" % [c.eye_color, _in_palette(eyes.name, eyes.palettes.size(), shown.eye_palette)
 		if eyes != null else "basic"])
 	lines.append("Eye size: %s" % LowpolyFace.size_words(c.eye_size))
+	lines.append("Eyelashes: %s" % ("Long" if c.long_lashes else "Usual"))
 	var head := editor.library.head(c.head_shape, c.ears)
 	lines.append("Ears: %s" % LowpolyLibrary.ear_words(head.ears if head != null else c.ears))
 	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))

@@ -71,11 +71,13 @@ extends RefCounted
 ##  18  a saved character has its ears (owner, 2026-12; LowpolyLibrary.ear_kinds): "ears", "usual", "small", "large"
 ##      or "pointed" (the last two since 2026-12, with no change to the file). An older file's character has the usual
 ##      ears.
+##  19  a saved character can have long lashes (owner, 2026-12; LowpolyFace.LONG_LASH, FLICKS): "long_lashes", yes or
+##      no. An older file's character has the usual lashes.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 18                 ## 18: a character has its ears (17: an eye size; 16: a scale; 15: its body...)
+const VERSION := 19                 ## 19: a character's long lashes (18: its ears; 17: an eye size; 16: a scale...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed

@@ -62,6 +62,9 @@ var hair_color: String = GameColors.DEFAULT_HAIR
 var eye_color: String = GameColors.DEFAULT_EYE
 ## The character's eye size: a step from -1 to 1, 0 the usual (LowpolyFace.size_of). Glasses and masks keep theirs.
 var eye_size: int = 0
+## Whether the character has long lashes (LowpolyFace.LONG_LASH, FLICKS): the lash line a little thicker, with three
+## short flicks at its outer end.
+var long_lashes: bool = false
 ## Only this item of the clothes is worn, for the editor's "solo an item"; hair and facial hair stay. "" = all.
 var solo_item: String = ""
 

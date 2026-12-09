@@ -327,6 +327,7 @@ static func _file(t: TestReport) -> void:
 	_scale(t, w)
 	_eye_size(t, w)
 	_ears(t, w)
+	_long_lashes(t, w)
 
 
 ## A character's eye size (wardrobe file version 17): a step from -1 to 1, 10% a step, the person's own value.
@@ -365,8 +366,8 @@ static func _eye_size(t: TestReport, w: Wardrobe) -> void:
 ## the person's own.
 static func _ears(t: TestReport, w: Wardrobe) -> void:
 	var who := CharacterDef.create("test", "Test")
-	t.check(Wardrobe.VERSION == 18 and who.ears == "usual" and who.make_request(w).ears == "usual",
-		"the file is version 18; a new character has the usual ears")
+	t.check(Wardrobe.VERSION >= 18 and who.ears == "usual" and who.make_request(w).ears == "usual",
+		"the file is version 18 or later; a new character has the usual ears")
 	who.ears = "small"
 	var saved := who.to_json()
 	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(saved)))
@@ -379,6 +380,27 @@ static func _ears(t: TestReport, w: Wardrobe) -> void:
 		"two characters that differ only in their ears do not look the same; a copy keeps them")
 	t.check(LowpolyAssembler.dress_key(who.make_request(w)) != LowpolyAssembler.dress_key(plain.make_request(w)),
 		"the ears are part of the dressed figure: changing them dresses it again")
+
+
+## A character's long lashes (wardrobe file version 19): yes or no, the person's own.
+static func _long_lashes(t: TestReport, w: Wardrobe) -> void:
+	var who := CharacterDef.create("test", "Test")
+	t.check(Wardrobe.VERSION == 19 and not who.long_lashes and not who.make_request(w).long_lashes,
+		"the file is version 19; a new character has the usual lashes")
+	who.long_lashes = true
+	var saved := who.to_json()
+	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(saved)))
+	t.check(saved["long_lashes"] == true and back.same_as(who) and back.long_lashes and back.make_request(w).long_lashes,
+		"long lashes are kept in the file, come back as they were, and go to the figure asked for")
+	var old := CharacterDef.from_json("old", {"name": "Old", "body_type": 0, "body_build": 50, "ears": "small"})
+	var odd := CharacterDef.from_json("odd", {"long_lashes": "yes"})
+	t.check(not old.long_lashes and not odd.long_lashes,
+		"a character from before (version 18) has the usual lashes; a hand-edited value that is not a yes or no is a no")
+	var plain := CharacterDef.create("test", "Test")
+	t.check(not who.looks_like(plain, w) and who.duplicate_as("copy", "Copy").long_lashes,
+		"two characters that differ only in their lashes do not look the same; a copy keeps them")
+	t.check(LowpolyAssembler.dress_key(who.make_request(w)) == LowpolyAssembler.dress_key(plain.make_request(w)),
+		"drawn with the face: long lashes or not, the figure is dressed the same (changing them does not dress it again)")
 
 
 ## A character's scale (wardrobe file version 16): a step from -2 to 2, 4% a step; the whole figure drawn that much

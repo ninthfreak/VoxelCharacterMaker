@@ -31,8 +31,9 @@ with its case, so that Godot can make the same item.
 
 Faces (phase 3: eyes, lids, brows, mouths, facial hair): six characters across the bodies, heads, lid states, mouths,
 skin tones and hair, with five kinds of facial hair (none, a full beard, an Amish beard grown long, a mustache and
-goatee, stubble, sideburns into the hair). Each lists the head's polygons and the face's, in dress.py's order: corners,
-color, the item that made it, and whether it is drawn in its own color, unlit (the eye's white, iris, pupil and lashes).
+goatee, stubble, sideburns into the hair), at each eye size, and five with long lashes. Each lists the head's polygons
+and the face's, in dress.py's order: corners, color, the item that made it, and whether it is drawn in its own color,
+unlit (the eye's white, iris, pupil and lashes).
 
 Held (held.py): four test items between them using every kind of part, every way a drawing can go (a point, a notch,
 a straight run, a spin that misses the middle), mirrored and turned parts and turned grips, each held on a bare body in
@@ -348,23 +349,33 @@ FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "Bob
          # down onto the flat of the face; and the smaller size under a long mustache
          ("female_average", "oval", "light", "blue", "wide_open", "open", "Bob with bangs", "brown", {}, 1),
          ("male_average", "strong", "tan", "hazel", "skeptical", "frown", SHORT, "black", fh.values(fh.PARTS, "long"), -1),
-         ("male_slim", "heart", "medium", "green", "neutral", "smile", None, "auburn", {}, 1)]
+         ("male_slim", "heart", "medium", "green", "neutral", "smile", None, "auburn", {}, 1),
+         # long lashes (the last yes): sad at the larger size (the brow over a flick's tip, the outer flick cut off where
+         # the flat of the face ends), wide open at the larger size, a blink at the smaller, angry under a long mustache,
+         # skeptical (a brow of its own height)
+         ("female_average", "round", "tan", "brown", "sad", "frown", SHORT, "black", {}, 1, True),
+         ("male_slim", "heart", "deep", "amber", "wide_open", "smile", None, "auburn", {}, 1, True),
+         ("female_slim", "oval", "pale", "green", "blink", "neutral", "Long, parted", "red", {}, -1, True),
+         ("male_average", "boxy", "light", "hazel", "angry", "frown", "Spiky", "black", fh.values(fh.PARTS, "long"), 0, True),
+         ("female_average", "strong", "medium", "blue", "skeptical", "open", "Bob with bangs", "brown", {}, 0, True)]
 
 
 def faces(tables, wardrobe):
     out = []
     for body_id, head_name, skin, eye_color, lids, mouth, style, hair_color, facial, *more in FACES:
         step = more[0] if more else 0                                 # the character's eye size: -1, 0 or 1
+        long = bool(more[1]) if len(more) > 1 else False                # long lashes
         cut, tie = hair_of(tables, style)
         features = wardrobe.hair(cut, tie) + wardrobe.beard(facial)
         look = ld.dress(figure_from_files(body_id, head_name), wardrobe, [], skin=skin, features=features, hair=hair_color,
-                        eyes=dict(eye_set="standard", palette="default", color=eye_color, lids=lids, size=fc.size_of(step)), mouth=mouth,
+                        eyes=dict(eye_set="standard", palette="default", color=eye_color, lids=lids, size=fc.size_of(step),
+                                  long_lashes=long), mouth=mouth,
                         special_shapes=("facial_hair", "hair"))
         polys = [{"points": [[round(float(x), 4) for x in v] for v in q["pts"]], "color": "#%02x%02x%02x" % tuple(int(c) for c in q["rgb"]),
                   "by": q["by"] or "", "unlit": bool(q.get("unlit", False)), "piece": q["piece"]}
                  for q in look.polys if q["piece"] in ("head", "face")]
         out.append({"body": body_id, "head": head_name, "skin": skin, "eye_set": "standard", "eye_palette": "default", "eye_color": eye_color,
-                    "lids": lids, "eye_size": step, "mouth": mouth, "hair": cut, "hair_color": hair_color, "facial": facial, "polygons": polys})
+                    "lids": lids, "eye_size": step, "long_lashes": long, "mouth": mouth, "hair": cut, "hair_color": hair_color, "facial": facial, "polygons": polys})
     return out
 
 

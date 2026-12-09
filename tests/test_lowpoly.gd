@@ -680,6 +680,7 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		req.hair_color = String(case_["hair_color"])
 		req.lids = String(case_["lids"])
 		req.eye_size = int(case_.get("eye_size", 0))
+		req.long_lashes = bool(case_.get("long_lashes", false))
 		req.mouth = String(case_["mouth"])
 		var beard := "bare-faced"
 		req.hair = case_["hair"]
@@ -690,7 +691,8 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		var want: Array = case_["polygons"]
 		var mine := _polygons_of(f, ["head", LowpolyAssembler.FACE_PIECE])
 		var label := "%s, %s head, %s skin, %s%s, mouth %s, %s, %s: %d polygons" % [case_["body"], case_["head"],
-			case_["skin"], case_["lids"], "" if req.eye_size == 0 else " (eyes %s)" % LowpolyFace.size_words(req.eye_size),
+			case_["skin"], case_["lids"], ("" if req.eye_size == 0 else " (eyes %s)" % LowpolyFace.size_words(req.eye_size))
+			+ (" with long lashes" if req.long_lashes else ""),
 			case_["mouth"], "%s eyes, %s hair (%s)" % [case_["eye_color"], case_["hair_color"],
 			HairSettings.describe(req.hair)], beard, want.size()]
 		if mine.size() != want.size():

@@ -24,6 +24,7 @@ against the Python corner by corner.
 | Any body in between the twelve: a character's body is a body type (feminine, androgynous, masculine), a build (slim, average, heavy) and short or not | done (`LowpolyLibrary.body_at`) |
 | A character's scale: the whole figure 4% bigger or smaller a step, -2 to 2 | done (drawn by the rig; `LowpolyAssembler.scale_of`) |
 | A character's eye size: the eyes 10% smaller or larger, each about its own middle; glasses and masks unchanged | done (`LowpolyFace.size_of`; Python twin `lowpoly/faces.py`) |
+| A character's long eyelashes: the lash line a little thicker, with three short flicks at its outer end | done (`LowpolyFace.LONG_LASH`, `FLICKS`; Python twin `lowpoly/faces.py`) |
 | A character's ears: usual, small or large (an upright thin octagon on each side) or pointed; glasses rest on them and a gas mask's straps go round them | done (every head file has every kind; `LowpolyLibrary.head(shape, ears)`; Python twin `lowpoly/heads.py`) |
 | One skin that bends at its joints; the test poses | done (`runtime/lowpoly_rig.gd`) |
 | Coordinate system and the mapping into Godot | done, locked by a test |

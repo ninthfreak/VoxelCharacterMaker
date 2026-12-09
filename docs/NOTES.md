@@ -3958,6 +3958,46 @@ elf point.
   now look for any corner of an arm or a strap in an ear (its outline run straight back), where they used the ear's
   highest point and its box; `TestPrint` merges every kind of ear into one closed head; the editor's menu.
 
+## 4zzzi. Long eyelashes (owner, 2026-12: "I'm thinking we need a toggle option for long eyelashes. I don't want them to be especially long, but enough to be noticeable."; after the mock-up sheet, "I like B the best.")
+
+A mock-up drew three styles beside today's eye, in every lid state, at the three eye sizes, on several skins, with
+glasses and a mask, and at game size: A, the lash line 1.7 times as thick with one short wing past the outer corner;
+B, the line a little thicker with three short flicks at its outer end; C, a thin dark strip standing out of the face
+along the top of the eye. A read most clearly at game size, but as eyeliner more than lashes; B read as lashes close
+up and as a soft outer edge at game size; C was a lumpy thick line from the front, and turned, the far eye's strip
+stuck out past the face like a blade. The owner chose B.
+- **The rule, in Python first** (`faces.py`): `drawn(..., long_lashes)` cuts the lash line `LONG_LASH` (1.25) times
+  as thick, then stands the `FLICKS` on the top of the eye under the upper lid: each a triangle, its middle 0.55,
+  1.0 and 1.45 cells in from the outer edge of the eye's outline (so it follows an eye set's drawing), 0.3, 0.3 and
+  0.28 wide, 0.85, 0.72 and 0.58 long, leaning out from square to the lid's edge by 52, 36 and 22 degrees, its foot
+  sunk half the line's thickness into the line (`flicks_of`). Each flick is cut out of the pieces under it and added
+  in the line's role, so the pieces still tile; the brow is then cut in over everything as before (`_cut`, shared
+  with `with_brow`). Godot: `LowpolyFace.drawn(..., long_lashes)`, `flicks_of`, `_cut`, `_top`.
+- **The side of the flat face**: at the larger eye size the outer flick's tip reaches past 6 from the center line,
+  where the head turns away (0.09, and 0.26 in the sad face, whose tilted lid leans the flicks out; at the usual
+  size the sad face's, by 0.005). `place` now cuts whatever of an eye would pass the side of the flat part of the
+  face off there; nothing but a flick ever does, so no face without long lashes changes (the expected file came out
+  the same).
+- **The brow over a flick**: the sad brow comes down at its outer end, and with the lid's tilt leaning the flicks
+  out, it lies over the tip of the middle one, 0.02 deep. Left as the rule has it (a brow is drawn over whatever it
+  lies on) rather than shorten every flick for one face; every other lid state has 0.35 rows or more between the
+  flicks and the brow.
+- **Polygons**: a pair of eyes is 26 to 38 triangles more with long lashes (90 to 204 in all).
+- `CharacterDef.long_lashes`, saved (wardrobe file version 19; an older character has the usual lashes, and a value
+  that is not a yes or no is a no), through `CharacterRequest.long_lashes` to the assembler. Drawn with the face,
+  so changing it does not dress the figure again.
+- **The editor:** an Eyelashes row with a Long check box just under Eye size on the Character tab's Face & hair page.
+  Ticking it is one undo step ("Set eyelashes of Farmer"); the Who page says "Eyelashes: Long" or "Usual". Gray
+  when there is no character. Walked through with real clicks at the app's own size: ticked, unticked, ticked; the
+  Clothes tab shows the lashes; Ctrl+Z takes them off and clears the box (`build/lashes_walk/`).
+- **Checked**: `check.py` (every polygon on the flat face with long lashes too, at every size and lid state, both
+  bends; with long lashes only what the lashes cover changes, the pieces still tile, both eyes have all three
+  flicks, what is outside the eye is on its outer third, the brow hides none of the open eye and only the sad face's
+  flick tip; no brow overlaps its eye's pieces after it is brought down at the larger size; the mouth clear);
+  `tests/lowpoly_expected.json` has five faces with long lashes (sad and wide open at the larger size, a blink at
+  the smaller, angry under a long mustache, skeptical); `TestCharacters._long_lashes` (the file, an older file, a
+  copy, the dress key); the editor's box in `TestEditor`. Pictures: `lowpoly/renders/lashes.png`.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

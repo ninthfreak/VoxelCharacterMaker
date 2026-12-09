@@ -111,6 +111,25 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     just behind the top edge of a medium or long one. Left so (owner, 2026-12: "The beard thing is fine") rather than lower the cheeks of every beard; the check
     holds it to 0.025.
   - The file keeps the step (version 17, `eye_size`); an older character's eyes are the usual size.
+- **A character can have long eyelashes** (owner, 2026-12: "a toggle option for long eyelashes. I don't want them to
+  be especially long, but enough to be noticeable"; chosen from a mock-up of three styles: "I like B the best"). A yes
+  or no, the person's own like the eye size. Long lashes are **the lash line 1.25 times as thick, and three short
+  flicks at its outer end** (`LowpolyFace.LONG_LASH`, `FLICKS`), in the eye set's line color, flat on the face like
+  the line. The other two styles were a bolder line with one wing (it reads as eyeliner) and a thin strip standing
+  out of the face (from the front only a lumpy line; turned, the far eye's stuck out past the face like a blade).
+  - Each flick is a thin triangle standing on the top edge of the eye under the upper lid, 0.55, 1.0 and 1.45 cells
+    in from the outer edge of the eye's outline, 0.85, 0.72 and 0.58 rows long, leaning out from square to the lid's
+    edge by 52, 36 and 22 degrees. They follow the upper lid as the line does: where it comes down they come down
+    with it, and they lean as it is tilted. They grow and shrink with the eye.
+  - **The brow is drawn over what it lies on**, as over the eye: only in the sad face, whose brow comes down at its
+    outer end, does it meet a flick, and hides 0.02 of its tip.
+  - **Nothing of the eye goes past the side of the flat part of the face** (6 from the center line): at the larger
+    eye size the outer flick's tip is cut off there, 0.09 of it (4 mm life size; 0.26 when sad); at the usual size
+    only the sad face's, by 0.005. No other part of an eye reaches it.
+  - Glasses and masks stay as they are; the lashes are behind both, and show through a mask's eye holes. On deep skin
+    they show less, as the lash line always has (`lowpoly/renders/lashes.png`).
+  - A pair of eyes is 26 to 38 triangles more with them (90 to 204). The file keeps it (version 19,
+    `long_lashes`); an older character has the usual lashes.
 - **A character also has its ears** (owner, 2026-12): **usual**, **small**, **large** or **pointed**. The old ear, a
   wedge sloping down to its tip, was replaced ("I don't like the way the top of the ear is a downward slope"). The
   new one is a "Mr. Potato Head" ear, low-poly: seen from the front, an **upright octagon**, the same top and bottom
@@ -673,7 +692,8 @@ names one of the twelve bodies (`body_id`), and opens as that body. A saved char
 `scale`, a step from -2 to 2; section 0); in an older file every character is at 0, and a value past the ends is
 read as the end. A saved character has an eye size (version 17: `eye_size`, a step from -1 to 1; section 0), the
 same way. A saved character has its ears (version 18: `ears`, "usual", "small", "large" or "pointed"; section 0); in an older
-file every character has the usual ears.
+file every character has the usual ears. A saved character can have long lashes (version 19: `long_lashes`, yes or no;
+section 0); in an older file no character has them.
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
@@ -986,7 +1006,9 @@ Features (roughly in priority order):
 - **Eye size** is a menu just under Eye color: Smaller (90%), Usual (100%), Larger (110%). A choice is one undo
   step ("Set eye size of Farmer"), and the Who page gives it ("Eye size: Larger (110%)"). A menu, as every other
   choice on that page is; three places do not need a slider.
-- **Ears** is a menu just under Eye size: Usual, Small, Large, Pointed. One undo step ("Set ears of Farmer"); the Who
+- **Eyelashes** is a check box, Long, just under Eye size. One undo step ("Set eyelashes of Farmer"); the Who page
+  gives it ("Eyelashes: Long"). A yes or no is a box, not a menu of two.
+- **Ears** is a menu just under Eyelashes: Usual, Small, Large, Pointed. One undo step ("Set ears of Farmer"); the Who
   page gives it ("Ears: Pointed"). The person's own: the other tabs show the character with them, and the stand has
   the usual ears.
 - **Wardrobe panel:** items list (category, **layer**). The Clothes tab's
