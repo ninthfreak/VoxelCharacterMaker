@@ -20,7 +20,7 @@ import hang
 
 CX, CY = lb.CX, lb.CY
 ORDER = ["pelvis", "chest", "head", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R", "thigh_L", "thigh_R", "shin_L", "shin_R",
-         "foot_L", "foot_R"]
+         "foot_L", "foot_R", "hand_L", "hand_R"]
 
 
 def _rx(deg):
@@ -40,8 +40,9 @@ def _rz(deg):
 
 def transforms(pose, pivots):
     """pose: {part: {"fwd": deg, "side": deg, "turn": deg}}. fwd swings the part's far end forward (a knee bend is a
-    negative fwd on the shin; on a foot, which points forward, fwd lifts the toe and a negative fwd points it), side
-    lifts a limb out to its own side, turn twists it to the figure's left.
+    negative fwd on the shin; on a foot, which points forward, fwd lifts the toe and a negative fwd points it; a hand
+    turns at the wrist as a limb does at its joint), side lifts a limb out to its own side, turn twists it to the
+    figure's left.
     Returns {part: (A, t)} with posed = A @ rest + t."""
     out = {}
     for part in ORDER:

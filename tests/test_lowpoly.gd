@@ -193,8 +193,8 @@ static func _rig(t: TestReport, library: LowpolyLibrary) -> void:
 	var f := LowpolyFigure.make(library, "male_short", "strong", GameColors.SKIN_MID)
 	var rig := LowpolyRig.new()
 	rig.build(f)
-	t.check_equal(rig.skeleton.get_bone_count(), 13 + LowpolyPose.CLOTH_BONES.size(),
-		"a bone for each of the thirteen parts, and the nine cloth bones")
+	t.check_equal(rig.skeleton.get_bone_count(), 15 + LowpolyPose.CLOTH_BONES.size(),
+		"a bone for each of the fifteen parts, and the nine cloth bones")
 	var parents_ok := true
 	for part in LowpolyLibrary.PARTS:
 		var i := rig.skeleton.find_bone(part)
@@ -206,8 +206,8 @@ static func _rig(t: TestReport, library: LowpolyLibrary) -> void:
 	var arrays := mesh.surface_get_arrays(0)
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	t.check_equal(indices.size() / 3, f.triangles(), "the mesh draws every visible polygon, as %d triangles" % f.triangles())
-	t.check(rig.mesh_instance.skin != null and rig.mesh_instance.skin.get_bind_count() == 13 + LowpolyPose.CLOTH_BONES.size(),
-		"the mesh is skinned to all twenty-two bones")
+	t.check(rig.mesh_instance.skin != null and rig.mesh_instance.skin.get_bind_count() == LowpolyLibrary.PARTS.size() + LowpolyPose.CLOTH_BONES.size(),
+		"the mesh is skinned to all twenty-four bones (fifteen parts, nine cloth bones)")
 	var still := rig.posed_points({})
 	var moved := 0.0
 	for k in still.size():

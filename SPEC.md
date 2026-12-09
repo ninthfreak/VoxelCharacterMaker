@@ -304,13 +304,13 @@ export, cloth panels) describes the system removed in phase 5; each such passage
 later one disagree, this section wins.
 
 **Carried over, and already shown to work on the low-poly bodies:** the band table and its heights (the clay's unit
-is the old voxel, so rows are heights), the 32 regions a side, the 11 parts and their hierarchy (13 parts now: see
-the ankle below), and the wardrobe file
+is the old voxel, so rows are heights), the 32 regions a side, the 11 parts and their hierarchy (15 parts now: see
+the ankle and the wrist below), and the wardrobe file
 with its garment parameters (coverage, roles, bulk, mirror, draw order). Clothes are also worn in **layers** now
 (section 7.2).
 
 **Changed with the bending skin:** the parts are no longer rigid pieces but what the skin's corners follow. The
-hinge joints (neck, waist, elbow, knee, ankle) sit in their one-row trim bands: the band's two edge loops share the bend
+hinge joints (neck, waist, elbow, knee, ankle, wrist) sit in their one-row trim bands: the band's two edge loops share the bend
 75/25 and 25/75 and the pivot is at the middle of the band. The hip bends on the leg-opening loop. The shoulder is a
 ball: the arm is a separate piece turning about the center of its shoulder. Section 3.2's pivot table is the voxel
 bodies'; the low-poly pivots are in each body file.
@@ -322,6 +322,17 @@ end of the leg and the foot piece) follows the foot. As a region the foot band i
 region table is unchanged: what clothing names), so only the part a corner follows changed (`lowpoly/body.py`
 FOLLOWS). A foot's X turns it at the ankle, X+ lifting the toe. The figure stands on its feet (`LowpolyPose.FEET`).
 With every foot angle 0 a pose is exactly what it was without the ankle.
+
+**The wrist** (owner, 2026-12, for two-handed items: "build it with the turning fists. Also, open hands should be
+able to turn as well"): each hand is a part of its own, `hand_L` and `hand_R` under their forearms, 15 parts in all.
+It turns at the middle of the wrist band, on the line between the middle of the forearm and of the hand, and the band's
+edges share the bend 75/25 and 25/75, as the ankle does; the hand band below follows the hand. As with the foot, the
+region table is unchanged (the hand is still in the forearm's family for clothing), and only the part a corner
+follows changed (`lowpoly/body.py` FOLLOWS). A hand's X swings the fingers forward (toward the thumb), its Z out
+from the body (toward the back of the hand), its Y turns it about its length; the left mirrors the right. A held
+item rides the hand, and so does a fist, but for the fist's top face up inside the wrist and its lid, which follow
+the wrist as the hand's top ring does (section 7.5). With every hand angle 0 a pose is exactly what it was without
+the wrist; no pose or clip turns a hand yet.
 
 **Special shapes as polygons** (straps, skirt, cape; `lowpoly/specials.py`). Each takes the settings section 7.4
 gives it, under the same names and with the same defaults (a check holds them equal to the game's table). What is
@@ -445,8 +456,8 @@ editor plugins, no .NET toolchain); revisit only if meshing becomes too slow (th
 pelvis (root)
 ├── chest
 │   ├── head                 (from the head library)
-│   ├── upper_arm_L ── forearm_L   (forearm includes the hand)
-│   └── upper_arm_R ── forearm_R
+│   ├── upper_arm_L ── forearm_L ── hand_L   (low-poly: the hand turns at the wrist, section 0;
+│   └── upper_arm_R ── forearm_R ── hand_R    the voxel forearm included the hand)
 ├── thigh_L ── shin_L ── foot_L   (low-poly: the foot turns at the ankle, section 0;
 └── thigh_R ── shin_R ── foot_R    the voxel shin included the foot)
 ```
@@ -864,10 +875,12 @@ Unturned, an item made standing up and facing the front is held as a sword is, i
 its top points ahead, out of the thumb's side of the fist, its front faces outward and its left side down. So a sword
 or an axe made standing up needs no turn; a bottle held upright is turned 90 degrees sideways. **The left hand holds
 the mirror image.** The grip goes at the palm (the middle of the box round the open hand) and the item rides the
-forearm, as one rigid piece: there is no hand bone. **A hand that holds something is a fist** (owner, 2026-12, option
-G of the mock-ups: a fist with a thumb, rounded off; NOTES 4zze): the open hand is hidden and a block from the wrist
-down stands round the grip, with the thumb down its front, in the hand's color (skin, or a glove's), measured from the
-hand of each body (`HeldItemShape.close_hand`, `lowpoly/held.py` `fist`). Held items are drawn after the face, so
+hand, as one rigid piece (the hand turns at the wrist: section 0). **A hand that holds something is a fist** (owner,
+2026-12, option G of the mock-ups: a fist with a thumb, rounded off; NOTES 4zze): the open hand is hidden and a block
+from the wrist down stands round the grip, with the thumb down its front, in the hand's color (skin, or a glove's),
+measured from the hand of each body (`HeldItemShape.close_hand`, `lowpoly/held.py` `fist`). The fist rides the hand
+but for the block's top face, up inside the wrist, and the lid over the wrist, which follow the wrist as the hand's
+top ring of corners does, so a fist turned at the wrist bends there as an open hand does. Held items are drawn after the face, so
 changing what is held does not dress the figure again. A saved character keeps one item per hand;
 the game's `GameCharacter.hold(item, hand)` and `release(hand)` change it for that character only.
 
@@ -1088,7 +1101,7 @@ Features (roughly in priority order):
 ## 9. Runtime
 
 *The game now draws one skinned mesh that bends at its joints, plus its hanging cloth as a second skinned mesh on the
-same skeleton, which has nine cloth bones besides the thirteen parts (`runtime/lowpoly_rig.gd`; section 0). The voxel runtime below was removed in phase 5.*
+same skeleton, which has nine cloth bones besides the fifteen parts (`runtime/lowpoly_rig.gd`; section 0). The voxel runtime below was removed in phase 5.*
 
 **Animation** (`runtime/animations.gd`): clips of a few key poses, evenly spaced over a length, looping or not; every
 angle moves on a smooth curve through the keys (uniform Catmull-Rom). A clip is a walk on the spot: the game moves the

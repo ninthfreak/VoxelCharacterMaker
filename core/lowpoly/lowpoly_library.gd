@@ -40,9 +40,10 @@ const HEAD_SHAPES: Array[String] = ["round", "boxy", "diamond", "strong", "heart
 ## A head that was replaced, and the one a character that had it now has (2026-12: the diamond took the oval's place).
 const FORMER_HEADS := {"oval": "diamond"}
 
-## The thirteen parts, each after its parent (SPEC 3.1; the feet turn at the ankle, lowpoly/body.py FOLLOWS).
+## The fifteen parts, each after its parent (SPEC 3.1; the feet turn at the ankle and the hands at the wrist,
+## lowpoly/body.py FOLLOWS).
 const PARTS: Array[String] = ["pelvis", "chest", "head", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R",
-	"thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R"]
+	"thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R", "hand_L", "hand_R"]
 
 var bodies: Dictionary = {}       ## "female_average" -> LowpolyLibrary.Body: the twelve key bodies, from their files
 var _mixed: Dictionary = {}       ## "mix_25_50" -> LowpolyLibrary.Body: the bodies in between asked for so far

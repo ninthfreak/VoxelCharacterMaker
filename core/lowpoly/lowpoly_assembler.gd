@@ -110,7 +110,7 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	return f
 
 
-## Held items, each at the palm of its hand and riding that forearm (HeldItemShape), the hand closed round it into a
+## Held items, each at the palm of its hand and riding that hand (HeldItemShape), the hand closed round it into a
 ## fist (HeldItemShape.close_hand); then carried items, each hanging at its spot on the body (HeldItemShape.add_carried).
 ## One item per hand and per spot: a second for the same one is left out, and the figure's warnings say so.
 static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:

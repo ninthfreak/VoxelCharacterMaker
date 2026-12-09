@@ -145,7 +145,7 @@ static func hand_of(library: LowpolyLibrary, body_id: String) -> Array:
 	var back := Vec64.transpose(PackedFloat64Array(HeldItemShape.RIGHT_HAND))
 	var out: Array = []
 	for poly in f.polygons:
-		if String(poly["part"]) != "forearm_R" or bool(poly["hidden"]) or bool(poly.get("lid", false)):
+		if not (String(poly["part"]) in ["forearm_R", "hand_R"]) or bool(poly["hidden"]) or bool(poly.get("lid", false)):
 			continue                                     # the fist's lid is inside it: drawn see-through, it would show
 		var pts := PackedVector3Array()
 		for k in poly["corners"]:

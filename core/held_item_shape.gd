@@ -25,8 +25,9 @@ extends RefCounted
 ## ahead, out of the thumb's side of the fist; its front (-y) faces outward, away from the body; its left side (+x, on
 ## the viewer's right) faces down. So a sword or an axe made standing up needs no turn; a bottle, held upright, is
 ## turned 90 degrees sideways (its grip's rotation 0, 90, 0). The left hand holds the mirror image, as the body's left
-## arm mirrors its right. In a figure, a held item is drawn at the palm (the middle of the hand) and rides the forearm
-## (add_to_figure). lowpoly/held.py makes the same shapes and holds them the same way (tests/test_held_items.gd checks).
+## arm mirrors its right. In a figure, a held item is drawn at the palm (the middle of the hand) and rides the hand
+## (add_to_figure), the part that turns at the wrist. lowpoly/held.py makes the same shapes and holds them the same
+## way (tests/test_held_items.gd checks).
 
 const KINDS: Array[String] = ["box", "wedge", "cylinder", "cone", "sphere", "outline", "spin"]
 const ROUND: Array[String] = ["cylinder", "cone", "sphere", "spin"]
@@ -431,11 +432,11 @@ static func in_hand(item: GarmentItem, at: PackedFloat64Array, side: String) -> 
 	return [a, t]
 
 
-## Draw a held item in a figure's hand ("L" or "R"): every corner rides that forearm.
+## Draw a held item in a figure's hand ("L" or "R"): every corner rides that hand (the part that turns at the wrist).
 static func add_to_figure(figure: LowpolyFigure, item: GarmentItem, colors: Dictionary, side: String) -> void:
 	var placed := in_hand(item, palm(figure, side), side)
 	var mirrored := side == RegionMap.SIDE_LEFT
-	var part := "forearm_" + side
+	var part := "hand_" + side
 	for q in polygons(item, colors):
 		var flat: PackedFloat64Array = q["pts"]
 		var corners := PackedInt32Array()
@@ -481,10 +482,11 @@ const THUMB_SIDES := 6
 
 
 ## Close a figure's hand ("L" or "R") into a fist. The hand's polygons are hidden (all but a hem at the wrist, where
-## a glove meets a bare forearm) and the fist is drawn in their color (skin, or a glove's), riding the forearm as a held
+## a glove meets a bare forearm) and the fist is drawn in their color (skin, or a glove's), riding the hand as a held
 ## item does: the block and the thumb, each a closed piece whose polygons share their corners (smooth shading rounds
 ## them), and a lid over the wrist inside the block (on corners of its own; lid: true), so that nothing shows
-## through, whatever the block misses. A hidden polygon is a hidden copy (a figure copy shares its polygons with the figure:
+## through, whatever the block misses. The block's top face, up inside the wrist, and the lid follow the wrist as the
+## hand's top ring of corners does (fist_shares), so that a hand turned at the wrist bends there as an open one does. A hidden polygon is a hidden copy (a figure copy shares its polygons with the figure:
 ## LowpolyFigure.copy). lowpoly/held.py's fist() makes the same corners.
 static func close_hand(figure: LowpolyFigure, side: String) -> void:
 	var hand: Array[int] = []
@@ -522,16 +524,24 @@ static func close_hand(figure: LowpolyFigure, side: String) -> void:
 		figure.polygons[i] = hidden
 
 	var mirrored := side == RegionMap.SIDE_LEFT
-	var part := "forearm_" + side
+	var part := "hand_" + side
+	var at_wrist: Dictionary = (figure.weights[ring[0]] as Dictionary).duplicate()
 	var add := func(corners: PackedInt32Array) -> void:
 		if mirrored:
 			corners.reverse()
 		figure.polygons.append({"corners": corners, "color": first["color"], "region": first["region"], "part": part,
 			"piece": FIST_PIECE, "hidden": false, "by": first["by"], "at": side})
-	for solid in fist_solids(wrist, x_end):
+	var solids := fist_solids(wrist, x_end)
+	for s in solids.size():
+		var solid: Array = solids[s]
 		var made := PackedInt32Array()
+		var x_top := INF
 		for q in solid[0]:
-			made.push_back(figure.add_point(Vec64.add(Vec64.apply(frame, q), at), {part: 1.0}))
+			x_top = minf(x_top, float(q[0]))
+		for q in solid[0]:
+			var up_in_wrist := s == 0 and float(q[0]) <= x_top + 1e-9
+			made.push_back(figure.add_point(Vec64.add(Vec64.apply(frame, q), at),
+				at_wrist.duplicate() if up_in_wrist else {part: 1.0}))
 		for poly in solid[1]:
 			var corners := PackedInt32Array()
 			for j in poly:

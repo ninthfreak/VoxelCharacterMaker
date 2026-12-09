@@ -52,7 +52,8 @@ raised as a body raises it: every polygon in order, corners to a ten-thousandth,
 mask's rim, glass, can, band or strap).
 
 Fists (held.fist): the right hand of eleven bodies closed (two of them in between the key bodies), and two left hands, on bare bodies with the round head: the hand's
-polygons hidden (their numbers in the figure) and the fist's polygons in order, corners to a ten-thousandth.
+polygons hidden (their numbers in the figure) and the fist's polygons in order, corners to a ten-thousandth, with
+the parts each corner follows and in what share.
 """
 import json, os, sys
 
@@ -176,7 +177,8 @@ CLOTH_POSES = ("rest", "sitting", "mid_stride")
 # every way (Godot degrees about X, Y, Z, as the game writes poses). Every case with cloth is looked at in it.
 TWIST = {"pelvis": [4, 18, -5], "chest": [-12, 20, 6], "head": [5, -15, 4], "upper_arm_L": [25, 30, -35],
          "forearm_L": [40, 0, 0], "upper_arm_R": [-20, -25, 30], "forearm_R": [30, 10, 0], "thigh_L": [35, 12, 10],
-         "shin_L": [-45, 0, 0], "thigh_R": [-20, -10, -8], "shin_R": [-25, 6, 0], "foot_L": [20, 8, -6], "foot_R": [-15, -5, 4]}
+         "shin_L": [-45, 0, 0], "thigh_R": [-20, -10, -8], "shin_R": [-25, 6, 0], "foot_L": [20, 8, -6], "foot_R": [-15, -5, 4],
+         "hand_L": [30, -20, 15], "hand_R": [-25, 15, -10]}
 
 
 TORSO = ("collar", "upper_chest", "lower_chest", "belly", "waist")
@@ -552,9 +554,10 @@ FISTS = [(b, "R") for b in ("female_slim", "female_average", "female_heavy", "fe
 def fist_cases():
     out = []
     for body_id, side in FISTS:
-        hidden, made = hi.fist(figure_from_files(body_id, "round"), side)
+        hidden, made, shares = hi.fist(figure_from_files(body_id, "round"), side)
         out.append({"body": body_id, "head": "round", "side": side, "hidden": list(hidden),
-                    "polygons": [[[round(float(x), 4) for x in v] for v in pts] for pts in made]})
+                    "polygons": [[[round(float(x), 4) for x in v] for v in pts] for pts in made],
+                    "shares": [[{k: round(float(w), 4) for k, w in c.items()} for c in q] for q in shares]})
     return out
 
 

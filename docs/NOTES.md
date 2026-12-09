@@ -4062,6 +4062,27 @@ stuck out past the face like a blade. The owner chose B.
   cleaned a fine crease on the narrow-topped diamond's short cut, which the owner had not noticed, and it moved hair
   on round, strong and heart by up to 0.7 too); taller heads (they would have needed hair's fixed heights moved).
 
+## 4zzzl. The hands turn at the wrist (owner, 2026-12, after the two-handed mock-ups: "Yes, build it with the turning fists. Also, open hands should be able to turn as well. I don't have a use case for this now, so it's not worth a lot of work, but if there's shared infrastructure that can be built for all hands being able to turn, do it.")
+
+- **Why a part.** A two-handed item (a rifle, a broom) lies across the body, and each fist must turn at the wrist to
+  hold it: up to 60 degrees in the mock-ups. The shared way to let every hand turn, open or closed, is the one the
+  ankle took (4zzq): each hand is a part of its own, `hand_L` and `hand_R` under the forearms, 15 parts in all. Fists,
+  held items and open hands all ride it, and any pose or clip can turn it.
+- **How it bends.** The wrist band is a hinge band, as the ankle's is: its upper loop follows forearm 75 / hand 25,
+  its lower loop forearm 25 / hand 75, and the hand band below follows the hand alone. The pivot is at the middle of
+  the band, on the line between the middle of the forearm and of the hand (`body.py` `joint_pivots`). The region table
+  did not change: for clothing the hand is still the forearm's family. A body's corners did not change either (491 on
+  the feminine average); only the parts they follow.
+- **The fist** rides the hand, but for the block's top face (up inside the wrist) and the lid over the wrist: they take
+  the shares of the hand's top ring of corners, so a turned fist bends at the wrist as the open hand does, with no gap
+  at the cuff. `held.fist` now also gives every corner's shares, and the expected file holds them; Godot's
+  `close_hand` is checked against them.
+- **Angles.** A hand's X swings the fingers forward (toward the thumb), its Z out from the body (toward the back of
+  the hand), its Y turns it about its length; the left mirrors the right. All 0 is exactly the pose without a wrist;
+  no pose or clip turns a hand yet. The test "twist" case turns both hands.
+- **Next:** the two-handed hold itself (the main arm's stance, the other arm reaching the second grip, both hands
+  turned), which uses this.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

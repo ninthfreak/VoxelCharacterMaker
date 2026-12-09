@@ -2,7 +2,7 @@ class_name TestHeldItems
 extends RefCounted
 
 ## Held items (core/held_item_shape.gd): every kind of part a closed piece facing outward that fills its size; the
-## same corners as lowpoly/held.py; the file keeps them; a figure holds them at the palm, riding the forearm, the left
+## same corners as lowpoly/held.py; the file keeps them; a figure holds them at the palm, riding the hand, the left
 ## hand the right's mirror image; a hand that holds something is a fist (HeldItemShape.close_hand), as held.py's; an
 ## item carried at a hip or on the back hangs from its hang point, clear of the body, as held.py's carried().
 
@@ -256,11 +256,11 @@ static func _holding(t: TestReport, library: LowpolyLibrary) -> void:
 	var palm := HeldItemShape.palm(f, "R")
 	for p in held:
 		for k in p["corners"]:
-			rides = rides and f.weights[k] == {"forearm_R": 1.0}
+			rides = rides and f.weights[k] == {"hand_R": 1.0}
 			var at := f.point64(k)
 			if at[1] < tip[1]:
 				tip = at
-	t.check(rides, "every corner of it rides the right forearm")
+	t.check(rides, "every corner of it rides the right hand (the part that turns at the wrist)")
 	t.check(palm[0] < 12.0 and tip[1] < palm[1] - 10.0 and absf(tip[0] - palm[0]) < 0.5 and absf(tip[2] - palm[2]) < 0.5,
 		"its grip is at the right palm, and a sword made standing up points straight ahead",
 		"palm %s, tip %s" % [palm, tip])
@@ -323,7 +323,9 @@ static func _holding(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(upright, "a bottle with its grip turned 90 degrees sideways stands upright, in either hand")
 
 	var rig := LowpolyRig.new()
-	rig.build(f, Poses.get_pose(Poses.SITTING))
+	var turned := Poses.get_pose(Poses.SITTING)
+	turned["hand_R"] = Vector3(25, -30, 20)
+	rig.build(f, turned)
 	var posed := rig.posed_points()
 	var keep := true
 	var corners_held: Array = []
@@ -334,7 +336,7 @@ static func _holding(t: TestReport, library: LowpolyLibrary) -> void:
 		var a: int = corners_held[i]
 		var b: int = corners_held[i + 1]
 		keep = keep and absf((posed[a] - posed[b]).length() - (f.points[a] - f.points[b]).length()) < 1e-3
-	t.check(keep, "posed (sitting), it moves with the forearm as one solid piece")
+	t.check(keep, "posed (sitting, the hand turned at the wrist), it moves with the hand as one solid piece")
 	rig.free()
 
 
@@ -420,7 +422,15 @@ static func _fists_against_python(t: TestReport, library: LowpolyLibrary) -> voi
 					if d > worst:
 						worst = d
 						where = "polygon %d corner %d" % [i, k]
-		t.check(hidden == want_hidden and worst <= tolerance, "the %s's %s hand: %d polygons hidden, %d made, every corner within %s units" % [
+					var shares: Dictionary = case_["shares"][i][k]
+					var got: Dictionary = f.weights[corners[k]]
+					var same := got.size() == shares.size()
+					for part in shares:
+						same = same and absf(float(got.get(part, -1.0)) - float(shares[part])) < 1e-3
+					if not same:
+						worst = INF
+						where = "polygon %d corner %d follows %s, expected %s" % [i, k, got, shares]
+		t.check(hidden == want_hidden and worst <= tolerance, "the %s's %s hand: %d polygons hidden, %d made, every corner within %s units and following the same parts" % [
 			case_["body"], "left" if case_["side"] == "L" else "right", want_hidden.size(), want.size(), tolerance],
 			"hidden %s, expected %s; off by %f at %s" % [hidden, want_hidden, worst, where])
 
@@ -472,10 +482,14 @@ static func _fist(t: TestReport, library: LowpolyLibrary) -> void:
 	var skin: Color = GameColors.skin_tones(req.skin_tone)[1]
 	var rides := true
 	var looks := true
+	var at_wrist := 0
 	for p in fist:
-		looks = looks and p["color"] == skin and String(p["region"]) == "hand.R" and String(p["part"]) == "forearm_R"
+		looks = looks and p["color"] == skin and String(p["region"]) == "hand.R" and String(p["part"]) == "hand_R"
 		for k in p["corners"]:
-			rides = rides and f.weights[k] == {"forearm_R": 1.0}
+			var follows: Dictionary = f.weights[k]
+			if follows != {"hand_R": 1.0}:
+				at_wrist += 1
+				rides = rides and follows.size() == 2 and follows.has("forearm_R") and follows.has("hand_R")
 	t.check(looks, "in the skin's color, as the hand (a click on it picks the hand)")
 	var flats := _fist_pieces(f)
 	var block := _solid(flats.slice(0, 26))
@@ -495,18 +509,23 @@ static func _fist(t: TestReport, library: LowpolyLibrary) -> void:
 		"block %s..%s, palm %s" % [block_lo, block_hi, palm])
 
 	var rig := LowpolyRig.new()
-	rig.build(f, Poses.get_pose(Poses.SITTING))
+	var turned := Poses.get_pose(Poses.SITTING)
+	turned["hand_R"] = Vector3(25, -30, 20)
+	rig.build(f, turned)
 	var posed := rig.posed_points()
 	var keep := true
 	var corners: Array = []
 	for p in fist:
 		for k in p["corners"]:
-			corners.append(k)
+			if f.weights[k] == {"hand_R": 1.0}:
+				corners.append(k)
 	for i in range(0, corners.size() - 1, 5):
 		var a: int = corners[i]
 		var b: int = corners[i + 1]
 		keep = keep and absf((posed[a] - posed[b]).length() - (f.points[a] - f.points[b]).length()) < 1e-3
-	t.check(rides and keep, "it rides the right forearm: posed (sitting), it moves with it as one solid piece")
+	t.check(rides and keep and at_wrist > 0, "it rides the right hand, but for its top up inside the wrist, which "
+		+ "bends there as the hand does: posed (sitting, the hand turned), the rest moves as one solid piece",
+		"%d corners at the wrist" % at_wrist)
 	rig.free()
 
 	req.held = [{"item": sword.id, "palette": "", "side": "L"}]

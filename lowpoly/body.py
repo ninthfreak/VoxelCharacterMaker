@@ -42,11 +42,13 @@ BANDS = {
 CENTERED = ("head", "chest", "pelvis")
 PARENT = {"pelvis": None, "chest": "pelvis", "head": "chest", "upper_arm_L": "chest", "upper_arm_R": "chest",
           "forearm_L": "upper_arm_L", "forearm_R": "upper_arm_R", "thigh_L": "pelvis", "thigh_R": "pelvis", "shin_L": "thigh_L", "shin_R": "thigh_R",
-          "foot_L": "shin_L", "foot_R": "shin_R"}
-# The band whose corners follow a part other than its region family's. The foot is in the shin's family as a region
+          "foot_L": "shin_L", "foot_R": "shin_R", "hand_L": "forearm_L", "hand_R": "forearm_R"}
+# The bands whose corners follow a part other than their region family's. The foot is in the shin's family as a region
 # (the region table is what clothing names, SPEC 3.4: "the shin includes the foot"), but it turns at the ankle on a
-# part of its own (owner, 2026-12: "Add the ankle joint"), so that a foot can stay level while its shin leans.
-FOLLOWS = {"foot": "foot"}
+# part of its own (owner, 2026-12: "Add the ankle joint"), so that a foot can stay level while its shin leans. The hand
+# is in the forearm's family the same way, and turns at the wrist on a part of its own, so that a fist can lie along
+# what it holds (owner, 2026-12: two-handed items, "build it with the turning fists"; open hands too).
+FOLLOWS = {"foot": "foot", "hand": "hand"}
 
 TORSO_COLS = [20, 90, 120, 160]           # two columns on the back (until 2026-12 one, at 155: the seat's lower edge had three
 LEG_COLS = [315, 20, 90, 120, 180, 225, 270]  # points, and its outer polygon was bent into a long sliver; NOTES 4zzv)
@@ -395,12 +397,13 @@ def build_foot():
 # The body is one skin that bends (owner's decision). Each corner follows one part, or more than one in a fixed
 # share, and moves by the blend of their movements: plain blended skinning, which Godot's Skeleton3D does.
 #
-# Every joint except the hip and the shoulder sits in a one-row trim band (the ankle too: the foot is a part of its own). The band's upper edge loop follows the part
+# Every joint except the hip and the shoulder sits in a one-row trim band (the ankle and the wrist too: the foot and the
+# hand are parts of their own). The band's upper edge loop follows the part
 # above it 75/25, its lower loop 25/75, and the pivot is at the middle of the band. The hip bends on the leg-opening
 # loop, half and half, and the line between the legs follows mostly the pelvis. The shoulder is a ball: the arm is a
 # separate piece that turns as a whole about the center of its shoulder.
 JOINT_BANDS = {"neck": ("head", "chest"), "waist": ("chest", "pelvis"), "elbow": ("upper_arm", "forearm"), "knee": ("thigh", "shin"),
-               "ankle": ("shin", "foot")}
+               "ankle": ("shin", "foot"), "wrist": ("forearm", "hand")}
 
 
 def joint_pivots(model, bands=BANDS):
@@ -413,7 +416,8 @@ def joint_pivots(model, bands=BANDS):
     p = {"pelvis": (CX, CY, float(bands["hips"][0])), "chest": (CX, CY + 0.1, mid("waist")), "head": (CX, CY + 0.4, mid("neck")),
          "upper_arm_L": (CX + d[0], CY + d[1], d[2]), "forearm_L": on_line("upper_arm", "forearm", mid("elbow")),
          "thigh_L": (CX + th[0], CY + th[1], float(bands["hips"][0])), "shin_L": on_line("thigh", "calf", mid("knee")),
-         "foot_L": on_line("calf", "heel", mid("ankle"))}                 # above the back of the heel, as an ankle is
+         "foot_L": on_line("calf", "heel", mid("ankle")),                 # above the back of the heel, as an ankle is
+         "hand_L": on_line("forearm", "hand", mid("wrist"))}
     for k in list(p):
         if k.endswith("_L"):
             x, y, z = p[k]; p[k[:-1] + "R"] = (2 * CX - x, y, z)
@@ -446,7 +450,7 @@ def corner_shares(polys, bands=BANDS):
 
         w = None
         if piece.startswith("arm"):
-            w = band_share("elbow", "_" + piece[-1])
+            w = band_share("elbow", "_" + piece[-1]) or band_share("wrist", "_" + piece[-1])
         elif piece == "skin" and any(p.startswith(("thigh", "shin", "foot")) for p in parts):
             if on_center: w = {"pelvis": 0.6, "thigh_L": 0.2, "thigh_R": 0.2}      # the line between the legs
             elif "pelvis" in parts: w = {"pelvis": 0.5, f"thigh_{side}": 0.5}       # the leg opening

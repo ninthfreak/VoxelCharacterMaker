@@ -18,12 +18,15 @@ copy across the item's middle. Every shape is closed, its faces turned outward; 
 Holding: the item's GRIP is where the hand closes, and its turn is how the item sits in the hand. Unturned, an item
 made standing up and facing the front is held as a sword is, in the right hand with the arm hanging: its top ahead
 (out of the thumb's side of the fist), its front facing outward, its left side (+x) down. The left hand holds the
-mirror image. The item is drawn at the palm, the middle of the box round the hand, and rides the forearm.
+mirror image. The item is drawn at the palm, the middle of the box round the hand, and rides the hand (the part that
+turns at the wrist).
 
 The game builds the same shapes and holds them the same way (core/held_item_shape.gd), checked against this corner by
 corner (tests/test_lowpoly.gd, from tests/lowpoly_expected.json). The editor's Items tab makes items.
 """
 import numpy as np
+
+from body import share_key
 
 KINDS = ("box", "wedge", "cylinder", "cone", "sphere", "outline", "spin")
 GRID = 16
@@ -357,35 +360,45 @@ def ring_order(points):
 
 def fist(figure, side):
     """Close a figure's hand ("L" or "R") round what it holds: (the numbers of the hand's polygons it hides, the fist's
-    polygons [corners]: the block's, the thumb's, then a lid over the wrist inside the block). The hand's polygons are
-    all hidden but a hem at the wrist; the fist rides the forearm, in the hand's color. ((), []) for a hand with no
-    ring of corners at its top."""
+    polygons [corners]: the block's, the thumb's, then a lid over the wrist inside the block, and for each polygon the
+    shares of its corners {part: share}). The hand's polygons are all hidden but a hem at the wrist; the fist is in the
+    hand's color and rides the hand, but for the block's top face, up inside the wrist, and the lid: they follow the
+    wrist as the hand's top ring does, so that a fist turned at the wrist bends there as an open hand does.
+    ((), [], []) for a hand with no ring of corners at its top."""
     polys = figure["polys"]
     hand = [i for i, q in enumerate(polys)
             if q["band"] == "hand" and q["side"] == side and not q["hidden"] and not q.get("hem", False)]
     if not hand:
-        return (), []
+        return (), [], []
     top = max(float(p[2]) for i in hand for p in polys[i]["pts"])
-    ring = []
+    ring, ring_shares = [], []
     for i in hand:
         for p in polys[i]["pts"]:
             if p[2] >= top - 1e-6 and not any(np.array_equal(p, r) for r in ring):
                 ring.append(np.asarray(p, float))
+                ring_shares.append(dict(figure["shares"][share_key(polys[i]["piece"], p)]))
     if len(ring) < 3:
-        return (), []
+        return (), [], []
     at = palm(figure, side)
     frame = hand_frame(side)
     local = lambda p: frame.T @ (np.asarray(p, float) - at)
     x_end = max(float(local(p)[0]) for i in hand for p in polys[i]["pts"])
     wrist = [local(p) for p in ring]
-    out = []
-    for points, faces in fist_solids(wrist, x_end):
+    out, shares = [], []
+    for s, (points, faces) in enumerate(fist_solids(wrist, x_end)):
         placed = [frame @ q + at for q in points]
+        x_top = min(float(q[0]) for q in points)
+        follow = [dict(ring_shares[0]) if s == 0 and float(q[0]) <= x_top + 1e-9 else {"hand_" + side: 1.0}
+                  for q in points]
         out += [np.array([placed[j] for j in q]) for q in faces]
-    out.append(np.array([ring[j] for j in ring_order(wrist)]))
+        shares += [[follow[j] for j in q] for q in faces]
+    order = ring_order(wrist)
+    out.append(np.array([ring[j] for j in order]))
+    shares.append([ring_shares[j] for j in order])
     if side == "L":
         out = [q[::-1] for q in out]
-    return tuple(hand), out
+        shares = [q[::-1] for q in shares]
+    return tuple(hand), out, shares
 
 
 # ------------------------------------------------------------------------------------------- carried items ---
