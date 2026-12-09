@@ -4049,6 +4049,13 @@ stuck out past the face like a blade. The owner chose B.
   0.2 further off the head than it is wide (it was 0.1): on strong, whose crown is smaller than its jaw, the tip is
   0.15 further; widening strong's temple to keep 0.1 would have taken it back to round's crown. The hood keeps clear
   of the ears' actual corners, so nothing relied on the 0.1.
+- **A gas mask's straps over a crease.** Heart now tucks in sharply under its ring at 31 at the back, and with small
+  ears the lower strap runs across that ring: a flat strap over the bend had its middle 0.007 inside the head (the
+  Godot test caught it). Raising every strap would not do, for some heads bend more at heights a strap could reach
+  (round 0.15, heart 0.24). The rule now: each strap also finds the head at its middle line, and where the head bulges
+  there so far the middle would come within a quarter of the lift (0.03) of it, the strap stands out by the rest
+  (`mask.py` `_straps`, `LowpolyMask._straps`). Two straps move: heart's with small ears by up to 0.03, diamond's
+  by 0.01; every other head and ear is as it was.
 - **Old files:** a character with `head_shape` "oval" opens with the diamond (`LowpolyLibrary.FORMER_HEADS`,
   `CharacterDef.from_json`; `heads.FORMER`). No new file version: the field is the same.
 - **Tried and dropped along the way:** a lift rule that made hair grow sideways on the head below the top ring (it

@@ -560,7 +560,8 @@ def sheet_heads():
         old = Image.open(before).convert("RGB")
         tw, th, top = int(frame["scale"] * frame["width"]), int(frame["scale"] * 19.0), 3 * (78 + 418 + 30) + 78 + 30
         tl = [np.array(old.crop((PAD + i * (tw + PAD), top, PAD + i * (tw + PAD) + tw, top + th))) for i in range(5)]
-        rows.append(("1. As they were", "the first low-poly rebuild: blocks with beveled edges", band(tl, hd.NAMES)))
+        rows.append(("1. As they were", "the first low-poly rebuild: blocks with beveled edges",       # its names then
+                     band(tl, ["round", "boxy", "oval", "strong", "heart"])))
     (name_a, a), (name_b, b) = FACE_BENDS
     rows.append((f"2. Rounder, A: {name_a}", f"a domed crown, a round back, cheeks that turn the corner in steps, a tapering jaw. {count} polygons each. "
                  "Both eyes on one plane, as the spec has it, so the front stays flat.", band(shot(a, 35, 15), hd.NAMES)))

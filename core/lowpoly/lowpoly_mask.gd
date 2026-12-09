@@ -621,7 +621,9 @@ static func _can(base: PackedFloat64Array) -> Array:
 
 ## The two straps, painted on the head round the back (mask.py _straps): from under the plates' edge on one side to
 ## under it on the other, its height eased from the plates to beside the ears and on to the back, each corner where a
-## level ray in to the head's middle meets its surface, STRAP_LIFT off it.
+## level ray in to the head's middle meets its surface, STRAP_LIFT off it. Where the head bulges between a strap's two
+## edges (a ring's crease runs under it) so far its middle would come within a quarter of STRAP_LIFT of it, the strap
+## stands out by the rest, its middle that far off.
 static func _straps(head: LowpolyLibrary.Head, raise: float, tris: Array, outline: Array) -> Array:
 	var cx := head.mirror_x
 	var ya := head.depth_center_y
@@ -657,10 +659,16 @@ static func _straps(head: LowpolyLibrary.Head, raise: float, tris: Array, outlin
 			var f := (absf(a) - th0) / (PI - th0)
 			var z := lerpf(zf, ze, f / at_ear) if f < at_ear else lerpf(ze, zb, (f - at_ear) / (1.0 - at_ear))
 			var d := Vec64.v(-sin(a), cos(a), 0.0)
-			for e in 2:
-				var o := Vec64.v(cx + sin(a) * 40.0, ya - cos(a) * 40.0, z + raise + (0.5 if e == 0 else -0.5) * STRAP_W)
+			var origins: Array = []                                   # the top edge, the bottom edge, the middle
+			var ts: Array = []
+			for h in [0.5, -0.5, 0.0]:
+				var o := Vec64.v(cx + sin(a) * 40.0, ya - cos(a) * 40.0, z + raise + h * STRAP_W)
 				var t := _cast(tris, o, d)
-				rows[e].append(Vec64.add(o, Vec64.mul(d, (32.0 if t == INF else t) - STRAP_LIFT)))
+				origins.append(o)
+				ts.append(32.0 if t == INF else t)
+			var bulge := maxf(0.0, 0.5 * (float(ts[0]) + float(ts[1])) - float(ts[2]) - 0.75 * STRAP_LIFT)   # nearer at the middle
+			for e in 2:
+				rows[e].append(Vec64.add(origins[e], Vec64.mul(d, float(ts[e]) - STRAP_LIFT - bulge)))
 		for i in (rows[0] as Array).size() - 1:
 			var quad := [rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]]
 			var m := _mean(quad)

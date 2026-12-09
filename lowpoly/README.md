@@ -71,7 +71,8 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 - **A gas mask is the same values with style "gas"** (owner, 2026-12): the full face's plates with a round eyepiece
   each (rim and tinted glass), their edge sealed back to the face, a snout and a huge ribbed can, two straps painted
   round the head (`mask.py` gas_pieces). The seal and the straps find the head by level rays (`_cast`): here on the
-  bare head, in the game on the figure's head with its hair and beard. Its parts have color roles (mask, strap, rim,
+  bare head, in the game on the figure's head with its hair and beard. A strap that crosses a ring's crease stands out
+  enough that its middle stays a quarter of its lift off the head (NOTES 4zzzk). Its parts have color roles (mask, strap, rim,
   glass, can, band), each colored by the gas mask palette the character wears.
 
 ## Where it stands
