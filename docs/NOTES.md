@@ -3909,6 +3909,53 @@ octagon tilted to the side seam; the owner chose the upright thin one, 2.4 tall,
   has two dressed figures, a pair of glasses and a gas mask on small ears; Godot's glasses and gas mask shape checks
   run on both kinds of every head; `TestLowpoly._ears`, `TestCharacters._ears`, and the editor's menu.
 
+## 4zzzh. Large and pointed ears (owner, 2026-12: "We should do larger and pointed now."; after the mock-up sheet, "Build larger 1.3 and pointed elf")
+
+A mock-up put five shapes on the octagon's rule beside the usual ear (the large octagon at 1.15 and 1.3 times the
+usual; three pointed ones: a point straight up, an "elf" point up and out, a long one out to the side) under short
+hair, a bob, long hair, a raised hood, glasses and a gas mask, and at game size. At game size 1.15 was hard to tell
+from the usual; 1.3 reads, and makes even steps (small 1.8, usual 2.4, large 3.12, each about a third bigger). The
+elf point read clearly; the upward one only a little pointy; the long one as a goblin's. The owner chose 1.3 and the
+elf point.
+- **The rule, made general** (`heads.py`): each kind is an outline in the ear's front plane, (out from its inner
+  edge, up from `EAR_MID`), in `EAR_KINDS`; the corners at 0 out are the inner edge. `_octagon(W, H)` makes the
+  octagons, `_pointed` the point: the usual octagon with its two upper outer corners replaced by one, 0.55 out past
+  its outer side and 0.9 above its top (seven corners; the outline is convex, so the front is one flat polygon). The
+  front, the back, the sides and the sunk inner edge are made from the outline the same way for every kind; a side
+  with one corner on the inner edge is split in two, as before. The usual and small ears are corner for corner as
+  they were. 12 polygons an octagon ear, 11 a pointed one.
+- **The pointed ear shares the usual one's corners** below its point (the head file numbers each corner once), so
+  `heads.py` now counts open edges for each kind on its own: with every kind at once, the shared edges are on four
+  polygons.
+- **Measured**: off the head, large 1.78 to 1.81, pointed 1.93 to 2.03 (the usual and small 1.36 to 1.40). The check
+  holds an ear no wider than 1.4 to 1.45 off the head (a bob covers it) and a wider one to no more than 0.1 past its
+  width (the head falls away above the ear).
+- **What goes over the ear**: as the glasses and the gas mask were, both would have climbed to the point (they used
+  the ear's highest corner).
+  - A gas mask's upper strap lies on the head, where the ear is low, so it goes over the ear's top where it meets
+    the head: each kind's `rest`, now in the head file (`ear_kinds`, with `tall`), the higher of the two outline
+    corners beside the inner edge (`heads.ear_rest`; Godot `Head.ear_rest()`). For the octagons that is their top, as
+    before; for the pointed ear the usual ear's top (33.775), so a gas mask on pointed ears is exactly the one on the
+    usual ears. The lower strap still goes under the ear's lowest corner.
+  - Glasses' arms first rested there too, and the check that nothing of an arm is in the ear found that they cut
+    0.13 to 0.38 into the pointed ear's rising top edge: the arm passes 0.4 to 1.2 out from the ear's inner edge,
+    over the octagon's flat top but over the pointed ear's slope. So an arm now rests on the ear's highest point
+    under its width (`glasses._ear_top`, Godot `LowpolyGlasses._ear_top`: every ear polygon on that side clipped to
+    the arm's width). On the octagons that is their top, exactly as before; on the pointed ear it is 0.13 to 0.38
+    higher than on the usual one (more for thick frames, which are wider), under the point.
+- **What it does to other things**: a bob (1.5 off the head) covers the usual and the small ear, not the large or
+  the pointed (a sliver of the large shows at its edge, the point clearly): left so, and asked. A raised hood stands
+  clear of every kind (a little wider over the point). Hair on the sides still ends at 34.175: the large ear's top
+  (34.135) is just under it, the point (34.675) stands out through it.
+- **Polygons**: a head with an octagon ear is 126 on a character, with the pointed 124; the file has every kind, 196.
+- **Checked**: `heads.py` (every kind: the outline exactly, round the front and the back; edges closed for each kind;
+  buried at the seam; how far off the head); `tests/lowpoly_expected.json` has a dressed figure with large ears
+  under a bob and two with pointed ones (a raised hood; bald with a beard), glasses on each and a gas mask on each;
+  `TestLowpoly._ears` (four kinds in order, each at its heights, the pointed one sharing the usual's corners, the
+  glasses' arms on each kind's top, the gas mask the same on pointed and usual ears); `TestGlasses` and `TestMasks`
+  now look for any corner of an arm or a strap in an ear (its outline run straight back), where they used the ear's
+  highest point and its box; `TestPrint` merges every kind of ear into one closed head; the editor's menu.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
@@ -3948,5 +3995,5 @@ Carried from `SPEC.md` section 13, plus what building raised:
    vanishes on a dark backdrop, leaving its lighter hem as a floating line;
    mock-ups: hem in the cape's color, or a blue cloak colorway). Neither
    is built; the mock-ups were scratch renders.
-9. **The ears: decided** (4zzzg): upright octagons, usual and small, built.
-   A larger ear and pointed ears are left for later (4zzzf).
+9. **The ears: decided** (4zzzg, 4zzzh): usual, small and large octagons and a pointed ear, built. Open: whether a
+   bob should cover the large and pointed ones, which stand further out than it.

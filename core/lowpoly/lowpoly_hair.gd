@@ -17,7 +17,7 @@ extends RefCounted
 ## An area is given flat: across in columns round the head from the front center (0) by the side seam (4) to the
 ## back center (7), and up in the head's own heights. On the figure's right the same, mirrored.
 
-const BOB_STEPS := 3.125            ## a bob stands 1.5 off the head: more than an ear does, so it covers the ears
+const BOB_STEPS := 3.125            ## a bob stands 1.5 off the head, over the usual and small ears (not the large or pointed)
 const ABOVE_EAR := LowpolyFacialHair.ABOVE_EAR
 const CROWN_LINE := 39.4            ## the top's hair comes down to here all round (the head's second ring), and to the hairline in front
 const RIM := 31.0                   ## the bottom of the ears (the head's fourth ring); hair hangs from here

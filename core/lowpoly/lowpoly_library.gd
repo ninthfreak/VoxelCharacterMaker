@@ -105,6 +105,9 @@ class Head extends RefCounted:
 	var ear_kinds: Array[String] = []
 	## the kind of ear this head's polygons carry; "" for every kind, as the file has them
 	var ears := ""
+	## for each kind of ear, the height at which what goes over it rests on it (the arms of glasses, a gas mask's upper
+	## strap): its top where it meets the head, under the point of a pointed one (lowpoly/heads.py ear_rest)
+	var ear_rests: Dictionary = {}
 	## the seven rings, top to bottom: each fourteen points from the front center round the figure's left, x, y, z
 	## of each in turn, in full precision
 	var ring_points: Array[PackedFloat64Array] = []
@@ -118,6 +121,11 @@ class Head extends RefCounted:
 	var face_half_width := 6.0
 	var plane_y := 5.0
 	var bend_degrees := 15.0
+
+	## The height at which what goes over this head's ears rests on them (ear_rests; for every kind, the usual's).
+	func ear_rest() -> float:
+		var kind := ears if ear_rests.has(ears) else (ear_kinds[0] if not ear_kinds.is_empty() else "")
+		return float(ear_rests.get(kind, 0.0))
 
 	## How deep the face is at x (across): the depth of its patch there. lowpoly/heads.py face_y.
 	func face_y(x: float) -> float:
@@ -141,6 +149,7 @@ class Head extends RefCounted:
 		h.plane_y = plane_y
 		h.bend_degrees = bend_degrees
 		h.ear_kinds = ear_kinds
+		h.ear_rests = ear_rests
 		h.ears = kind
 		for p in polygons:
 			var e := String((p as Dictionary)["ears"])
@@ -376,7 +385,7 @@ func ear_kinds() -> Array[String]:
 	return []
 
 
-## A kind of ear in words, for the editor: "Usual", "Small".
+## A kind of ear in words, for the editor: "Usual", "Small", "Large", "Pointed".
 static func ear_words(kind: String) -> String:
 	return kind.capitalize()
 
@@ -476,8 +485,10 @@ static func _read_head(data: Dictionary, shape: String) -> Head:
 			words.append(String(at[k]) if k == 0 else str(int(at[k])))
 		h.polygons.append({"corners": corners, "region": String(poly.get("region", "")), "at": at,
 			"at_key": "|".join(words), "ears": String(poly.get("ears", ""))})
-	for kind in (data.get("ear_kinds", {}) as Dictionary):
+	var kinds: Dictionary = data.get("ear_kinds", {})
+	for kind in kinds:
 		h.ear_kinds.append(String(kind))
+		h.ear_rests[String(kind)] = float((kinds[kind] as Dictionary).get("rest", 0.0))
 	# A ring's corner is one of the head's corners. The file gives the rings in full and the corners to four decimals:
 	# each corner on a ring is read as the ring has it, so that the head here is the head lowpoly/ cuts hair and
 	# facial hair into (its own, in full). Cut along the rings from corners a hair's breadth off them, two polygons

@@ -50,6 +50,12 @@ static func _heads(t: TestReport, library: LowpolyLibrary) -> void:
 		var made := PrintExport.check(tris)
 		t.check(int(made["open_edges"]) == 0 and int(made["pieces"]) == 1 and float(made["volume"]) > 0.0,
 			"%s: one closed solid, wound outward, its ears merged with it (%d triangles)" % [shape, int(made["triangles"])], str(made))
+		var others: Array = []                               # with each other kind of ear: one closed solid too
+		for kind in library.ear_kinds().slice(1):
+			var with := PrintExport.check(PrintExport.head_solid(library.head(shape, kind)))
+			if not (int(with["open_edges"]) == 0 and int(with["pieces"]) == 1 and float(with["volume"]) > 0.99 * float(made["volume"])):
+				others.append("%s: %s" % [kind, with])
+		t.check(others.is_empty(), "%s: with every other kind of ear, one closed solid as well" % shape, str(others))
 		t.check(absf((made["low"] as Vector3).z) < 1e-4 and absf((made["high"] as Vector3).z - 16.0 * PrintExport.MM) < 1e-3,
 			"%s: upright, its underside at 0, %.1f mm tall" % [shape, (made["high"] as Vector3).z], str(made))
 		var r := PrintExport.PEG_RADIUS + PrintExport.FIT
@@ -82,6 +88,7 @@ static func _bodies(t: TestReport, library: LowpolyLibrary) -> void:
 		and PrintExport.body_file_name(library.body("mix_75_short")) == "body_type75_short_1-12.stl"
 		and PrintExport.head_file_name(library.head("round")) == "head_round_1-12.stl"
 		and PrintExport.head_file_name(library.head("round", "small")) == "head_round_small_ears_1-12.stl"
+		and PrintExport.head_file_name(library.head("oval", "pointed")) == "head_oval_pointed_ears_1-12.stl"
 		and PrintExport.body_file_name(library.body("female_average"), 1) == "body_feminine_average_scale+1_1-12.stl"
 		and PrintExport.head_file_name(library.head("oval"), -2) == "head_oval_scale-2_1-12.stl",
 		"the files are named for what is in them: the ears when they are not the usual, the scale step when it is not 0", fname)

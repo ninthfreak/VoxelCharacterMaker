@@ -6,7 +6,8 @@ face (heads.FACE_BEND, turned outward). A frame stands round each eye's box, a m
 to that eye's patch and OFF in front of it ("a little bit further off of the face. It doesn't matter if they are
 technically touching the face at all"): a rim of RIM[thickness] square section round a superellipse (round: power 2;
 square: power 7, its corners just rounded). A bridge joins the rims; an arm runs from each rim's outer side out past
-the side of the head, then back to rest over the top of the ear. Lenses fill the rims: clear and tinted are
+the side of the head, then back to rest on the ear: on its highest point under the arm (the top of an octagon; on a
+pointed ear, where the arm crosses the edge rising to the point). Lenses fill the rims: clear and tinted are
 see-through, solid is not.
 
 The rim's corners are shared round it, so smooth shading rounds it; the bridge and the arms are plain bars. Every piece
@@ -26,12 +27,29 @@ SIDES = 24                # corners round a rim
 ATTACH = 0.35             # the bridge and the arms leave the rims this share of the lens's half height above its middle
 ARM_OUT = 0.2             # the arm's hinge stands this far off the side of the head (its inner face does)
 ARM_BACK = 1.2            # and this far behind the rim
-ARM_REST = 0.05           # its underside rests this far over the top of the ear,
+ARM_REST = 0.05           # its underside rests this far over the ear (its highest point under the arm),
 ARM_SIDE = 0.1            # its inner face this far off the side of the head
 
 
 def _v(x, y, z):
     return np.array([x, y, z], float)
+
+
+def _ear_top(head, V, cx, s, near, far):
+    """The highest point of the ear on side s (-1 right, 1 left) between near and far out from the middle (the arm's
+    width): where the arm rests on it. On an octagon it is the top; on a pointed ear, where the arm crosses the rising
+    edge under the point."""
+    top = -np.inf
+    for poly in head["polygons"]:
+        if poly["at"][0] != "ear" or (V[poly["v"][0]][0] - cx) * s <= 0: continue
+        pts = [V[k] for k in poly["v"]]
+        for i, a in enumerate(pts):
+            b = pts[(i + 1) % len(pts)]
+            da, db = (a[0] - cx) * s, (b[0] - cx) * s
+            if near <= da <= far: top = max(top, a[2])
+            for d in (near, far):
+                if (da - d) * (db - d) < 0: top = max(top, a[2] + (d - da) / (db - da) * (b[2] - a[2]))
+    return float(top)
 
 
 def _outward(points, faces):
@@ -121,7 +139,8 @@ def pieces(head, box, eye_size, settings, raise_=0.0):
         start = c + u * (a + 0.5 * rim) + v * ATTACH * b
         hinge = _v(cx + s * (side + ARM_OUT + 0.5 * rim), start[1] + ARM_BACK, start[2])
         ear_y = sum(e[1] for e in ears) / len(ears)
-        rest = _v(cx + s * (side + ARM_SIDE + 0.5 * rim), ear_y, max(e[2] for e in ears) + ARM_REST + 0.5 * rim) + lift
+        top = _ear_top(head, V, cx, s, side + ARM_SIDE, side + ARM_SIDE + rim)
+        rest = _v(cx + s * (side + ARM_SIDE + 0.5 * rim), ear_y, top + ARM_REST + 0.5 * rim) + lift
         for p0, p1 in ((start, hinge), (hinge, rest)):
             bar = _bar(p0, p1, rim, rim)
             out += [(np.array([bar[0][j] for j in f]), "frame") for f in bar[1]]

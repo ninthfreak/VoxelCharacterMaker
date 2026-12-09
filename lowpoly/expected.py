@@ -163,7 +163,12 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("male_average", "oval", [], "Spiky", "brown", {}, [], {"style": "gas"}),
            # small ears: hair over the sides and a cap over the crown beside them; a bald head's beard up to them
            ("female_average", "round", [("tunic", "default"), ("test_cap", "default")], SHORT, "brown", {}, [], {}, "small"),
-           ("male_heavy", "boxy", [], None, "auburn", fh.values(fh.PARTS, "long"), [], {}, "small")]
+           ("male_heavy", "boxy", [], None, "auburn", fh.values(fh.PARTS, "long"), [], {}, "small"),
+           # large ears through a bob (they stand further out than it); pointed ones under a raised hood, which stands
+           # clear of the point, and on a bald head with a beard
+           ("female_slim", "heart", "everyday", "Bob with bangs", "black", {}, [], {}, "large"),
+           ("male_slim", "strong", [("tunic", "default"), ("test_hood_up", "default")], SHORT, "brown", {}, [], {}, "pointed"),
+           ("female_heavy", "oval", [], None, "black", fh.values(fh.PARTS, "short"), [], {}, "pointed")]
 CLOTH_POSES_ALL = ("female_average",)        # every test pose; the others: standing, sitting and mid stride
 CLOTH_POSES = ("rest", "sitting", "mid_stride")
 # Not a game pose: every part turned about all three axes, the pelvis too, so that cloth is laid over a figure turned
@@ -448,13 +453,16 @@ def held_cases():
     return out
 
 
-# (head, body for its raise, settings): every head, both shapes, both thicknesses, every kind of lens
+# (head, body for its raise, settings, and the kind of ear if not the usual): every head, both shapes, both thicknesses,
+# every kind of lens, every kind of ear
 GLASSES = [("round", "female_average", {"style": "round", "thickness": "thin", "lenses": "clear"}),
            ("oval", "male_short", {"style": "square", "thickness": "thick", "lenses": "solid"}),
            ("heart", "female_slim", {"style": "round", "thickness": "thick", "lenses": "none"}),
            ("boxy", "male_heavy", {"style": "square", "thickness": "thin", "lenses": "tinted"}),
            ("strong", "female_short", {"style": "round", "thickness": "thin", "lenses": "clear"}),
-           ("round", "female_average", {"style": "round", "thickness": "thick", "lenses": "clear"}, "small")]
+           ("round", "female_average", {"style": "round", "thickness": "thick", "lenses": "clear"}, "small"),
+           ("strong", "male_average", {"style": "square", "thickness": "thin", "lenses": "none"}, "large"),
+           ("oval", "female_slim", {"style": "round", "thickness": "thin", "lenses": "tinted"}, "pointed")]
 
 
 def glasses_cases(tables):
@@ -479,7 +487,8 @@ MASKS = [("round", "female_average", {"style": "full_face", "texture": "plain"})
          ("strong", "female_short", {"style": "full_face", "texture": "War paint"}),
          ("heart", "female_slim", {"style": "full_face", "texture": "uneven"}),
          ("round", "female_average", {"style": "gas"}), ("strong", "male_short", {"style": "gas"}),
-         ("heart", "female_heavy", {"style": "gas"}), ("boxy", "male_average", {"style": "gas"}, "small")]
+         ("heart", "female_heavy", {"style": "gas"}), ("boxy", "male_average", {"style": "gas"}, "small"),
+         ("heart", "male_slim", {"style": "gas"}, "large"), ("round", "female_average", {"style": "gas"}, "pointed")]
 
 
 def uneven_texture():

@@ -59,8 +59,8 @@ const BOSS := [0.03, 0.35]              ## the boss on the end: this far in fron
 const STRAP_W := 0.8
 const STRAP_LIFT := 0.12                ## the straps lie this far off the head's surface
 const STRAP_STEPS := 48                 ## corners along each strap from the plates round to the back of the head
-## The straps: [height at the plates' edge, over the ears' top (+) or under their bottom (-) beside them, the same at
-## the back of the head].
+## The straps: [height at the plates' edge, over the ears' top where it meets the head (+, Head.ear_rest) or under
+## their bottom (-) beside them, the same at the back of the head].
 const STRAPS := [[35.6, 0.8, 2.4], [29.4, -0.8, -0.6]]
 
 
@@ -626,15 +626,14 @@ static func _straps(head: LowpolyLibrary.Head, raise: float, tris: Array, outlin
 	var cx := head.mirror_x
 	var ya := head.depth_center_y
 	var th := deg_to_rad(ANGLE)
-	var ear_lo := INF
-	var ear_hi := -INF
+	var ear_lo := INF                    # under the ear's bottom
+	var ear_hi := head.ear_rest()        # over its top where it meets the head (under the point of a pointed one)
 	for poly in head.polygons:
 		var at: Array = poly.get("at", [])
 		if at.is_empty() or String(at[0]) != "ear":
 			continue
 		for k in (poly["corners"] as PackedInt32Array):
 			ear_lo = minf(ear_lo, head.points64[3 * k + 2])
-			ear_hi = maxf(ear_hi, head.points64[3 * k + 2])
 	var out: Array = []
 	for strap in STRAPS:
 		var zf := float(strap[0])

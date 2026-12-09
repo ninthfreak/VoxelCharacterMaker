@@ -41,7 +41,7 @@ BACKS = ("bob", "shoulder", "long", "ponytail", "bun")
 HANGS = ("bob", "shoulder", "long")                  # the backs that hang from the head: the sides and the back are long under them
 ON_TOP = ("spikes", "crest")
 DRAW_ORDER = 70
-BOB_STEPS = 3.125                                    # a bob stands 1.5 off the head: more than an ear does, so it covers the ears
+BOB_STEPS = 3.125                                    # a bob stands 1.5 off the head, over the usual and small ears (not the large or pointed)
 
 ABOVE_EAR = fh.ABOVE_EAR
 CROWN_LINE = hd.RING_Z[1]                            # 39.4: the top's hair comes down to here all round, and to the hairline in front

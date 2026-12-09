@@ -41,8 +41,8 @@ var body_id: String:
 		if not body_short:
 			body_build = int(v["build"])
 var head_shape: String = "round"
-## Its ears (owner, 2026-12): a kind of ear on every head (LowpolyLibrary.ear_kinds), "usual" or "small". An older
-## file's character has the usual ears, as it had.
+## Its ears (owner, 2026-12): a kind of ear on every head (LowpolyLibrary.ear_kinds), "usual", "small", "large" or
+## "pointed". An older file's character has the usual ears, as it had.
 var ears: String = "usual"
 ## One of the six skin tones (GameColors.SKIN_TONE_NAMES), or, for a skin that is no natural tone, the name of any of
 ## the game's colors.

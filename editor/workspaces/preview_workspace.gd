@@ -241,7 +241,7 @@ func _build() -> void:
 	var kinds := editor.library.ear_kinds() if editor.library != null else ([] as Array[String])
 	_ears_pick = picker(face, "Ears", kinds, kinds.map(func(v: String) -> String: return LowpolyLibrary.ear_words(v)),
 		func(value: String) -> void: _choose("ears", value))
-	_ears_pick.tooltip_text = "The usual ears, or small ones. Glasses rest on them and a mask's strap goes around them."
+	_ears_pick.tooltip_text = "The usual ears, small or large ones, or pointed. Glasses rest on them and a mask's straps go around them."
 
 	heading(face, "Hair")
 	_hair_color_pick = picker(face, "Hair color", [], [],

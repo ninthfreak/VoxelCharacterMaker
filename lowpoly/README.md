@@ -91,9 +91,9 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Special shapes: hood, and the shapes of their own (long beard, ponytail, bun, horns, pauldrons) | built, in Python and the game, checked against each other (`renders/hood.png`, `renders/shape_types.png`). The old drawn shape is kept in a file but not drawn |
 | Hair: a cut (four areas of the scalp, each none, stubble, buzz, short, medium or long), a front, a back, something on top | built, on every head, in Python (`hair.py`) and the game (`LowpolyHair`), checked polygon for polygon; the character's own values, with 13 stock styles that are named sets of them (`renders/hair.png`). There is no hair item |
 | Edge style (soft / hard) | not carried over. The boots ask for "hard" and are built soft |
-| Heads | all five (round, boxy, oval, strong, heart) as rounded forms: 126 polygons each on a character (102, and 12 an ear; the file has both kinds of ear, 150), same layout; any head goes on any body (`renders/heads.png`) |
+| Heads | all five (round, boxy, oval, strong, heart) as rounded forms: 126 polygons each on a character (102, and 12 an octagon ear, 11 a pointed one; the file has every kind of ear, 196), same layout; any head goes on any body (`renders/heads.png`) |
 | Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's twelve lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
-| A character's ears (owner, 2026-12): usual or small | built: an upright thin octagon, 2.4 or 1.8 tall, on every head (`heads.py`, `renders/ears.png`; `docs/NOTES.md` 4zzzg); glasses and a gas mask's straps follow whichever it has |
+| A character's ears (owner, 2026-12): usual, small, large or pointed | built: an upright thin octagon, 2.4, 1.8 or 3.12 tall, or the usual one drawn up into a point, on every head (`heads.py`, `renders/ears.png`; `docs/NOTES.md` 4zzzg, 4zzzh); glasses rest on it (on a pointed one, on the edge under the point) and a gas mask's straps go round it |
 | A character's eye size (owner, 2026-12): a step smaller or larger, 10% a step | built: `faces.size_of`, the eye grown about its own middle, a brow that would leave the flat of the face brought down onto it; glasses and masks unchanged (`renders/eye_sizes.png`; `docs/NOTES.md` 4zzze) |
 | Colors | the game's fixed 64 (Resurrect 64, by Kerrie Lake), read from the game by name; skin, hair color and eye color belong to the character: each a natural one (six skin tones, twelve hair colors, six eye colors, with values of their own) or any of the 64, with the lid, brow, stubble and mouth colors worked out by the game for each (`renders/colors.png`: every color with its name, the natural colors, the starter outfits) |
 | The mouth | a first pass: a short line, straight or curved, or a small open oval (four: neutral, smile, frown, open). New here; the voxel faces have none. The game's table of them is `core/mouths.gd`, next to the lid states; which mouth goes with which lid state is open |
@@ -192,15 +192,18 @@ sits on. (The first rebuild was a block with beveled edges; the owner found it t
 
 The five heads follow the ideas of the voxel heads without tracing them, and share what lets faces, hair and hats fit
 any of them: the size (16 tall, 14 deep, 16 wide, the oval 14), the ears level with the eyes, one layout of polygons
-with an edge on every head region, and the face. **The ears** (owner, 2026-12) are an upright thin octagon on each
-side, its front in the plane of the side seam, 1.4 out from the head and 0.8 deep: the usual 2.4 tall, the small 1.8,
-both about height 32.575. Each is a closed piece pushed 0.1 into the head; nothing of the head is cut for it. Every
-head file has both kinds, each ear polygon saying which (`"ears"`), and a character's head is the file with the other
-kind left out (`heads.with_ears`, `LowpolyLibrary.head(shape, ears)`); the OBJ copies have the usual ears. The corner
+with an edge on every head region, and the face. **The ears** (owner, 2026-12) are a thin upright plate on each
+side, its front in the plane of the side seam, 0.8 deep, each kind an outline (`EAR_KINDS`): the usual an octagon
+1.4 out from the head and 2.4 tall, the small 1.8 tall, the large the usual 1.3 times as big, all about height
+32.575; the pointed one the usual ear below a point 0.55 out past it and 0.9 above it. Each is a closed piece pushed
+0.1 into the head; nothing of the head is cut for it. Every head file has every kind, each ear polygon saying which
+(`"ears"`), and a character's head is the file with the other kinds left out (`heads.with_ears`,
+`LowpolyLibrary.head(shape, ears)`); the OBJ copies have the usual ears. The corner
 of the region cover in front of and under the ear is still lifted the way hair stands off the head there, 1 mm out,
 so hair and a cap end along the plane of the ear's front and at 31 at any thickness (`check.py` dresses a cap to
-check it). `heads.py` checks the ears on every head: upright, the same top and bottom, buried at the seam, at most
-1.40 off the head (a bob stands 1.5 off).
+check it). `heads.py` checks the ears on every head: each its outline exactly, buried at the seam; the usual and
+small at most 1.40 off the head (a bob stands 1.5 off), the large and pointed further (1.8, 2.0: they show through a
+bob).
 
 **The face** is the one part that cannot simply be made round: the eyes are big, the same on every head (the
 owner's rule), and have to lie flat. So the front of every head has a flat part, 8 units tall (heights 29 to 37): two
@@ -576,8 +579,8 @@ brow touches it; a mustache hides the upper part of the mouth, so a smile or a f
 edge; a fair beard on light skin is hard to see; grown-out sideburns cover the front of the ear a little, seen from
 the side.
 
-12. **The ears: decided** (owner, 2026-12). Usual and small octagons are built (`docs/NOTES.md` 4zzzg). Left for
-    later: a larger ear and pointed ears (`docs/NOTES.md` 4zzzf: an ear that grows upward shows through a bob).
+12. **The ears: decided** (owner, 2026-12). Usual, small and large octagons and a pointed ear are built
+    (`docs/NOTES.md` 4zzzg, 4zzzh). Open: whether a bob should cover the large and pointed ones.
 
 Known weak spots of the bending skin, at this polygon count: a sharp bend loses a little volume on the inside of the
 joint, and the inner thigh stretches flat on a very high step. The shoulder is a ball, so a raised sleeve cuts into

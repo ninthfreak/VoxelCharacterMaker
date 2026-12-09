@@ -363,19 +363,8 @@ static func _gas_shape(t: TestReport, library: LowpolyLibrary) -> void:
 				can_front = minf(can_front, q[1])
 		t.check(can_top < lowest_eye and can_front < head.plane_y - LowpolyMask.OFF - LowpolyMask.THICK - LowpolyMask.CAN_R,
 			"%s: the can stands out in front, below the eyes" % name, "top %f, front %f" % [can_top, can_front])
-		# the straps: on the head, between their corners too, and clear of the ears
+		# the straps: on the head, between their corners too, and clear of the ears (none of a strap in one)
 		var on := true
-		var ears: Array = [[Vec64.v(INF, INF, INF), Vec64.v(-INF, -INF, -INF)], [Vec64.v(INF, INF, INF), Vec64.v(-INF, -INF, -INF)]]
-		for poly in head.polygons:
-			var at: Array = poly.get("at", [])
-			if at.is_empty() or String(at[0]) != "ear":
-				continue
-			for k in (poly["corners"] as PackedInt32Array):
-				var q := Vec64.at(head.points64, k)
-				var box: Array = ears[0 if q[0] < cx else 1]
-				for i in 3:
-					box[0][i] = minf(box[0][i], q[i])
-					box[1][i] = maxf(box[1][i], q[i])
 		var clear := true
 		for piece in straps:
 			var poly: Array = piece[0]
@@ -386,11 +375,7 @@ static func _gas_shape(t: TestReport, library: LowpolyLibrary) -> void:
 					var out := Vec64.unit(Vec64.v(c[0] - cx, c[1] - head.depth_center_y, 0.0))
 					on = on and LowpolyMask._cast(tris, c, out) == INF
 					on = on and LowpolyMask._cast(tris, c, Vec64.neg(out)) <= LowpolyMask.STRAP_LIFT + 0.05
-				for box in ears:
-					var inside := true
-					for k in 3:
-						inside = inside and q[k] >= box[0][k] and q[k] <= box[1][k]
-					clear = clear and not inside
+					clear = clear and not TestGlasses.in_ear(head, c)
 		t.check(on, "%s: the straps lie on the head (%s off it), their edges too" % [name, LowpolyMask.STRAP_LIFT])
 		t.check(clear and straps.size() == 2 * 2 * LowpolyMask.STRAP_STEPS, "%s: two straps, clear of the ears" % name)
 

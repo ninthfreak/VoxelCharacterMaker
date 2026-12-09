@@ -41,8 +41,8 @@
    flush, medium and long stand out by exactly their bulk; the mustache is clear of the eyes and hangs over the mouth.
    On a short body the head, the face and the facial hair are the average's, moved down with the head.
 9. Beside the ear: a cap that leaves the nape bare ends square at the side seam and at 31 at any thickness. (The
-   ears themselves, both kinds, are checked with the heads: upright octagons, inside the head at their inner edge,
-   under a bob.)
+   ears themselves, every kind, are checked with the heads: each its outline, inside the head at its inner edge, the
+   usual and small under a bob.)
 10. Hair (the character's own values: a cut of four areas, a front, a back, something on top): the values, the stock
    styles and every number it is built from are the game's; every stock style leaves every head one closed surface,
    the same on both sides, the ears bare; on a figure it is in the colors the game works out, stands off the head by

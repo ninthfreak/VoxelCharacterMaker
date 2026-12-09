@@ -79,8 +79,8 @@ BOSS = (0.03, 0.35)     # the boss on the end: this far in front of it, this par
 STRAP_W = 0.8
 STRAP_LIFT = 0.12       # the straps lie this far off the head's surface
 STRAP_STEPS = 48        # corners along each strap from the plates round to the back of the head
-# the straps: (height at the plates' edge, over the ears' top (+) or under their bottom (-) beside them, the same at
-# the back of the head)
+# the straps: (height at the plates' edge, over the ears' top where it meets the head (+, heads.ear_rest: on a pointed
+# ear, under the point) or under their bottom (-) beside them, the same at the back of the head)
 STRAPS = ((35.6, 0.8, 2.4), (29.4, -0.8, -0.6))
 INF = float("inf")
 
@@ -512,7 +512,8 @@ def _straps(head, raise_, tris, outline):
     plane_y = float(head["eye_box"]["plane_y"])
     th = math.radians(ANGLE)
     ears = [float(head["vertices"][k][2]) for poly in head["polygons"] if poly["at"] and poly["at"][0] == "ear" for k in poly["v"]]
-    ear_lo, ear_hi = min(ears), max(ears)
+    ear_lo = min(ears)                                                # under the ear's bottom; over its top where it meets
+    ear_hi = float(head["ear_kinds"][head.get("ears") or next(iter(head["ear_kinds"]))]["rest"])   # the head (heads.ear_rest)
     out = []
     for zf, beside, at_back in STRAPS:
         ear = ear_hi if beside > 0 else ear_lo

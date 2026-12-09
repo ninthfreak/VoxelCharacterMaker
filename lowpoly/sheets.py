@@ -697,9 +697,11 @@ def sheet_eye_sizes():
 
 
 def sheet_ears():
-    """A character's ears (owner, 2026-12): an upright thin octagon on each side, usual (2.4 tall) or small (1.8)."""
-    import glasses as gl, mask as mk
+    """A character's ears (owner, 2026-12): a thin upright plate on each side, usual (an octagon 2.4 tall), small (1.8),
+    large (the usual 1.3 times as big) or pointed (the usual below a point)."""
+    import glasses as gl, mask as mk, expected as ex
     w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    w.items.update(ex.test_items(w))                             # a raised hood (the test items' test_hood_up)
     kinds = list(hd.EAR_KINDS); bodies = {}; heads = {}; notes = set()
 
     def tile(kind, yaw, pitch, frame, head="round", sex="female", build="average", worn=(), extra=None, cut=SHORT, mark=False, **who):
@@ -728,30 +730,39 @@ def sheet_ears():
 
     close = dict(scale=26.0, width=20.0, z_range=(25.5, 44.0)); mid = dict(scale=18.0, width=22.0, z_range=(24.5, 44.0))
     full = dict(scale=11.0, width=19.0, z_range=(-0.5, 44.0))
-    named = {k: f"{k} ({hd.EAR_KINDS[k]} tall)" for k in kinds}
-    rows = [("1. The two ears, marked", "the head gray and the ears light, bald, so their outline shows: from the front, turned, the side "
-             "and the back. From the front (and the back) an ear is the octagon; from the side it is a thin edge, 0.8 deep.",
-             band([tile(k, yaw, p, close, cut=None, mark=True) for k in kinds for yaw, p in ((0, 4), (40, 10), (90, 4), (180, 4))],
-                  [f"{named[k]}, {v}" for k in kinds for v in ("front", "turned", "side", "back")], gap_after=(3,)))]
-    rows.append(("2. As drawn", "skin, with a short cut (hair on the sides ends at 34.175 above the ear, as it did over the old ear)",
-                 band([tile(k, yaw, p, close) for k in kinds for yaw, p in ((0, 4), (40, 10), (90, 4))],
-                      [f"{k}, {v}" for k in kinds for v in ("front", "turned", "side")], gap_after=(2,))))
+    named = {k: f"{k} ({hd.ear_tall(k):g} tall)" for k in kinds}
+    views = lambda *vs: band([tile(k, yaw, p, close, cut=None, mark=True) for yaw, p, _ in vs for k in kinds],
+                             [f"{named[k]}, {v}" for _, _, v in vs for k in kinds], gap_after=(len(kinds) - 1,))
+    rows = [("1. The four ears, marked", "the head gray and the ears light, bald, so their outline shows. From the front (and the back) an "
+             "ear is its outline: the usual, small and large octagons, and the pointed one, the usual ear below its point; from the side "
+             "it is a thin edge, 0.8 deep.", views((0, 4, "front"), (40, 10, "turned"))),
+            ("", "", views((90, 4, "side"), (180, 4, "back")))]
+    rows.append(("2. As drawn", "skin, with a short cut (hair on the sides ends at 34.175: the large ear's top is just under it, the "
+                 "point stands out through it)", band([tile(k, yaw, p, close) for yaw, p in ((0, 4), (40, 10)) for k in kinds],
+                                                     [f"{k}, {v}" for v in ("front", "turned") for k in kinds], gap_after=(len(kinds) - 1,))))
     shapes = list(hd.NAMES)
-    for k in kinds:
-        rows.append((f"3. Every head, {k} ears" if k == kinds[0] else "", "", band([tile(k, 15, 8, mid, head=h) for h in shapes], shapes)))
+    for i in range(0, len(kinds), 2):
+        two = kinds[i:i + 2]
+        rows.append(("3. Every head, every kind of ear" if i == 0 else "", "", band([tile(k, 15, 8, mid, head=h) for k in two for h in shapes],
+                                                                                    [f"{h}, {k}" for k in two for h in shapes],
+                                                                                    gap_after=(len(shapes) - 1,))))
     thin = ("glasses", dict(style="round", thickness="thin", lenses="none")); gas = ("mask", dict(style="gas"))
     beard = [(w.facial_hair(fh.PARTS, "long"), "default")]
-    rows.append(("4. With what goes round them", "glasses rest on the top of whichever ear the head has; a gas mask's straps go round it; "
-                 "a bob covers it (it stands 1.5 off the head, the ear at most 1.4); a bald head's sideburns stop above it",
-                 band([tile(k, 30, 8, mid, extra=thin) for k in kinds] + [tile(k, 30, 8, mid, extra=gas) for k in kinds]
-                      + [tile(k, 10, 4, mid, cut="Bob with bangs") for k in kinds]
-                      + [tile(k, 30, 8, mid, cut=None, head="strong", sex="male", features=beard, hair="brown") for k in kinds],
-                      [f"glasses, {k}" for k in kinds] + [f"gas mask, {k}" for k in kinds] + [f"a bob, {k}" for k in kinds]
-                      + [f"bald, long beard, {k}" for k in kinds], gap_after=(1, 3, 5))))
+    rows.append(("4. With what goes round them", "glasses rest on the ear's highest point under the arm (on a pointed ear, on the edge "
+                 "rising to the point); a gas mask's upper strap goes over the ear where it meets the head (on a pointed ear, under the point)",
+                 band([tile(k, 30, 8, mid, extra=thin) for k in kinds] + [tile(k, 30, 8, mid, extra=gas) for k in kinds],
+                      [f"glasses, {k}" for k in kinds] + [f"gas mask, {k}" for k in kinds], gap_after=(len(kinds) - 1,))))
+    rows.append(("", "a bob stands 1.5 off the head: it covers the usual and the small ear (1.4 out), not the large (1.8) or the "
+                 "pointed (2.0); a raised hood stands clear of every ear; a bald head's sideburns stop above it",
+                 band([tile(k, 10, 4, mid, cut="Bob with bangs") for k in kinds]
+                      + [tile(k, 30, 8, mid, worn=[("tunic", "default"), ("test_hood_up", "default")]) for k in kinds],
+                      [f"a bob, {k}" for k in kinds] + [f"a raised hood, {k}" for k in kinds], gap_after=(len(kinds) - 1,))))
+    rows.append(("", "", band([tile(k, 30, 8, mid, cut=None, head="strong", sex="male", features=beard, hair="brown") for k in kinds],
+                              [f"bald, long beard, {k}" for k in kinds])))
     rows.append(("5. At about game size", "", band([tile(k, 30, 12, full, worn=w.outfit("everyday")) for k in kinds]
                                                   + [tile(k, 20, 12, full, worn=w.outfit("overalls"), head="strong", sex="male", cut=None,
                                                           features=beard, hair="brown") for k in kinds],
-                                                  [named[k] for k in kinds] * 2, gap_after=(1,))))
+                                                  [named[k] for k in kinds] * 2, gap_after=(len(kinds) - 1,))))
     for n in sorted(notes): print("  note:", n)
     save_sheet(rows, "ears.png")
 

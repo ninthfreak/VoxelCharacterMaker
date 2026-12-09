@@ -1382,10 +1382,10 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 
 	# the ears: the person's own, a menu under Eye size; one undo step; on every tab, as the character is
 	var ears := pv._ears_pick
-	var ear_tall := func(f: LowpolyFigure) -> float:         # how tall the figure's ears are: the tallest of their octagons
+	var ear_tall := func(f: LowpolyFigure) -> float:         # how tall the figure's ears are: the tallest of their plates
 		var tallest := 0.0
 		for poly in f.polygons:
-			if String(poly["at"]) == "ear" and (poly["corners"] as PackedInt32Array).size() == 8:
+			if String(poly["at"]) == "ear" and (poly["corners"] as PackedInt32Array).size() >= 7:
 				var lo := INF
 				var hi := -INF
 				for k in poly["corners"]:
@@ -1394,19 +1394,22 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 				tallest = maxf(tallest, hi - lo)
 		return tallest
 	var at := ed.history._at                                 # (after an undo an edit replaces the step undone)
-	t.check(ears.item_count == 2 and ears.get_item_text(0) == "Usual" and ears.get_item_text(1) == "Small"
+	var ear_texts: Array = []
+	for i in ears.item_count:
+		ear_texts.append(ears.get_item_text(i))
+	t.check(ear_texts == ["Usual", "Small", "Large", "Pointed"]
 		and Workspace.option_value(ears) == "usual" and not ears.disabled and ears.is_visible_in_tree()
 		and ears.get_parent().get_index() == pv._eye_size_pick.get_parent().get_index() + 1
 		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 2.4) < 1e-9,
-		"the Ears menu, just under Eye size: Usual, Small; the farmer's are the usual, 2.4 tall")
-	ears.select(1)
-	ears.item_selected.emit(1)
-	t.check(who.ears == "small" and ed.history._at == at + 1 and ed.history.undo_label().contains("Set ears of Farmer")
-		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 1.8) < 1e-9 and pv._summary.text.contains("Ears: Small"),
-		"Small chosen: the farmer's ears are 1.8 tall on the figure, one undo step, and the Who page says so",
+		"the Ears menu, just under Eye size: Usual, Small, Large, Pointed; the farmer's are the usual, 2.4 tall", str(ear_texts))
+	ears.select(3)
+	ears.item_selected.emit(3)
+	t.check(who.ears == "pointed" and ed.history._at == at + 1 and ed.history.undo_label().contains("Set ears of Farmer")
+		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 3.3) < 1e-9 and pv._summary.text.contains("Ears: Pointed"),
+		"Pointed chosen: the farmer's ears are 3.3 tall on the figure, one undo step, and the Who page says so",
 		"%s, %.3f tall; %s" % [who.ears, ear_tall.call(pv.view.lowpoly_rig.figure), ed.history.undo_label()])
-	ears.select(1)
-	ears.item_selected.emit(1)
+	ears.select(3)
+	ears.item_selected.emit(3)
 	t.check(ed.history._at == at + 1, "choosing the ears it has already is no edit")
 	ed.show_tab("Clothes")
 	ed.clothes.show_mode = ClothesWorkspace.SHOW_ON
@@ -1415,8 +1418,8 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
 	ed.show_tab("Character")
 	pv.show_section("Face & hair")
-	t.check(absf(there_tall - 1.8) < 1e-9 and Workspace.option_value(pv._ears_pick) == "small",
-		"on the Clothes tab the character has its small ears, and back here the menu still says Small", str(there_tall))
+	t.check(absf(there_tall - 3.3) < 1e-9 and Workspace.option_value(pv._ears_pick) == "pointed",
+		"on the Clothes tab the character has its pointed ears, and back here the menu still says Pointed", str(there_tall))
 	ed.undo()
 	who = ed.wardrobe.character("farmer")
 	t.check(who.ears == "usual" and Workspace.option_value(pv._ears_pick) == "usual"

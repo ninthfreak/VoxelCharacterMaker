@@ -361,7 +361,8 @@ static func _eye_size(t: TestReport, w: Wardrobe) -> void:
 		"drawn with the face: larger eyes or not, the figure is dressed the same (changing them does not dress it again)")
 
 
-## A character's ears (wardrobe file version 18): a kind of ear every head has, "usual" or "small", the person's own.
+## A character's ears (wardrobe file version 18): a kind of ear every head has ("usual", "small", "large", "pointed"),
+## the person's own.
 static func _ears(t: TestReport, w: Wardrobe) -> void:
 	var who := CharacterDef.create("test", "Test")
 	t.check(Wardrobe.VERSION == 18 and who.ears == "usual" and who.make_request(w).ears == "usual",

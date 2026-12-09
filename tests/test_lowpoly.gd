@@ -716,17 +716,22 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 			wrong if not wrong.is_empty() else "off by %f" % worst)
 
 
-## The ears (lowpoly/heads.py; owner, 2026-12): each head file has every kind of ear, the usual first, each an upright
-## octagon 1.4 wide, the usual 2.4 tall and the small 1.8, both about the same middle. A character's head has the kind
-## it asks for and only that one (any other: the usual), with the rest of the head as it is; the figure has them, and
-## a pair of glasses rests on whichever it has.
+## The ears (lowpoly/heads.py; owner, 2026-12): each head file has every kind of ear, the usual first: upright octagons
+## 1.4 wide, the usual 2.4 tall and the small 1.8, both about the same middle; a large one, the usual 1.3 times as big
+## each way, about it too; a pointed one, the usual ear below its point (seven corners). A character's head has the kind
+## it asks for and only that one (any other: the usual), with the rest of the head as it is; the figure has them; a pair
+## of glasses rests on the top of whichever it has, and a gas mask's upper strap goes over it where it meets the head.
 static func _ears(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
 	t.group("low-poly: the ears")
-	const TALL := {"usual": 2.4, "small": 1.8}
-	const MIDDLE := 32.575                                   # the middle of each ear's front (lowpoly/heads.py EAR_MID)
+	const KINDS := ["usual", "small", "large", "pointed"]
+	const CORNERS := {"usual": 8, "small": 8, "large": 8, "pointed": 7}     # round its front, and round its back
+	const LOW := {"usual": 31.375, "small": 31.675, "large": 31.015, "pointed": 31.375}   # its front's bottom and top
+	const TOP := {"usual": 33.775, "small": 33.475, "large": 34.135, "pointed": 34.675}
+	const REST := {"usual": 33.775, "small": 33.475, "large": 34.135, "pointed": 33.775}  # its top where it meets the head
 	var kinds := library.ear_kinds()
-	t.check(Array(kinds) == ["usual", "small"] and LowpolyLibrary.ear_words("usual") == "Usual"
-		and LowpolyLibrary.ear_words("small") == "Small", "two kinds of ear, the usual first: %s" % [kinds])
+	var words := Array(kinds).map(func(k: String) -> String: return LowpolyLibrary.ear_words(k))
+	t.check(Array(kinds) == KINDS and words == ["Usual", "Small", "Large", "Pointed"],
+		"four kinds of ear, the usual first: %s" % [kinds])
 	var ok := true
 	var said := ""
 	for shape in library.head_shapes():
@@ -734,17 +739,19 @@ static func _ears(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) ->
 		var rest := 0
 		for p in full.polygons:
 			rest += 0 if String(p["at"][0]) == "ear" else 1
+		var plates := {}                                     # kind -> the corners of its left front plate
 		for kind in kinds:
 			var h := library.head(shape, kind)
+			var n := int(CORNERS[kind])
 			var ears := 0
-			var octagons: Array = []                         # [how far back, its middle], each
+			var found: Array = []                            # [how far back, bottom, top, corners], each plate
 			for p in h.polygons:
 				if String(p["at"][0]) != "ear":
 					continue
 				ears += 1
 				ok = ok and String(p["ears"]) == kind
 				var c: PackedInt32Array = p["corners"]
-				if c.size() == 8:                            # the octagon in front, and the one behind it
+				if c.size() == n:                            # the plate in front, and the one behind it
 					var lo := INF
 					var hi := -INF
 					var back := 0.0
@@ -753,21 +760,30 @@ static func _ears(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) ->
 						lo = minf(lo, q[2])
 						hi = maxf(hi, q[2])
 						back += q[1] / c.size()
-					octagons.append([back, 0.5 * (lo + hi)])
-					if absf(hi - lo - float(TALL[kind])) > 1e-9:
-						ok = false
-						said = "%s, %s ears: an octagon %f tall" % [shape, kind, hi - lo]
-			octagons.sort()                                  # the two fronts first
-			if not (h.ears == kind and ears == 2 * 12 and octagons.size() == 4 and h.polygons.size() == rest + ears
-					and h.points64 == full.points64):
+					found.append([back, lo, hi, c])
+			found.sort()                                     # the two fronts first
+			if not (h.ears == kind and ears == 2 * (n + 4) and found.size() == 4 and h.polygons.size() == rest + ears
+					and h.points64 == full.points64 and absf(h.ear_rest() - float(REST[kind])) < 1e-9):
 				ok = false
-				said = "%s, %s ears: %d ear polygons, %d octagons, %d in all" % [shape, kind, ears, octagons.size(), h.polygons.size()]
-			for o in octagons.slice(0, 2):
-				if absf(float(o[1]) - MIDDLE) > 1e-9:
+				said = "%s, %s ears: %d ear polygons, %d plates, %d in all, rest %f" % [shape, kind, ears, found.size(),
+					h.polygons.size(), h.ear_rest()]
+			for o in found.slice(0, 2):
+				if absf(float(o[1]) - float(LOW[kind])) > 1e-9 or absf(float(o[2]) - float(TOP[kind])) > 1e-9:
 					ok = false
-					said = "%s, %s ears: a front's middle at %f" % [shape, kind, o[1]]
-	t.check(ok, "every head has two of each kind of ear, 12 polygons each, upright octagons 2.4 and 1.8 tall about the same middle; the rest of the head the same", said)
-	t.check(library.head("round", "pointed").ears == "usual" and library.head("round") == library.head("round", "usual")
+					said = "%s, %s ears: a front from %f to %f" % [shape, kind, o[1], o[2]]
+			for o in found.slice(0, 2):
+				if Vec64.at(h.points64, (o[3] as PackedInt32Array)[0])[0] > h.mirror_x:
+					plates[kind] = Array(o[3] as PackedInt32Array)
+		# the pointed ear is the usual one below its point: all its front's corners but one are the usual's
+		var shared := 0
+		for k in plates.get("pointed", []):
+			shared += 1 if k in plates.get("usual", []) else 0
+		if shared != 6:
+			ok = false
+			said = "%s: the pointed ear shares %d corners with the usual" % [shape, shared]
+	t.check(ok, "every head has two of each kind of ear, each its outline round the front and the back, at its heights; "
+		+ "the pointed one the usual below its point; the rest of the head the same", said)
+	t.check(library.head("round", "elf").ears == "usual" and library.head("round") == library.head("round", "usual")
 		and library.head("round", "") == library.head("round"), "an ear kind no head has gives the usual ears; asked twice, the same head")
 
 	var req := CharacterRequest.new()
@@ -779,46 +795,54 @@ static func _ears(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) ->
 	for kind in kinds:
 		req.ears = kind
 		figures[kind] = LowpolyAssembler.assemble(library, req)
-	var tall := {}                                            # the tallest of its octagons (front and back)
+	var tall := {}                                            # the tallest of its plates (front and back)
+	var counts := {}
 	for kind in kinds:
 		var f: LowpolyFigure = figures[kind]
 		tall[kind] = 0.0
+		counts[kind] = f.polygons.size()
 		for p in f.polygons:
-			if String(p["at"]) == "ear" and (p["corners"] as PackedInt32Array).size() == 8:
+			if String(p["at"]) == "ear" and (p["corners"] as PackedInt32Array).size() == int(CORNERS[kind]):
 				var lo := INF
 				var hi := -INF
 				for k in p["corners"]:
 					lo = minf(lo, f.point64(k)[2])
 					hi = maxf(hi, f.point64(k)[2])
 				tall[kind] = maxf(float(tall[kind]), hi - lo)
-	var a: LowpolyFigure = figures["usual"]
-	var b: LowpolyFigure = figures["small"]
-	t.check(a.polygons.size() == b.polygons.size() and absf(float(tall["usual"]) - 2.4) < 1e-9 and absf(float(tall["small"]) - 1.8) < 1e-9
-		and b.ears == "small" and a.ears == "usual",
-		"a character with small ears has them on its figure, 1.8 tall, with as many polygons as with the usual", str(tall))
-	# the arms of a pair of glasses end resting on the ear's top: as much lower on small ears as their tops are
+	var right := true
+	for kind in kinds:
+		var f: LowpolyFigure = figures[kind]
+		right = right and f.ears == kind and absf(float(tall[kind]) - (float(TOP[kind]) - float(LOW[kind]))) < 1e-9
+		# a pointed ear has one side fewer each than an octagon: two polygons fewer on the figure
+		right = right and int(counts[kind]) == int(counts["usual"]) - (2 if kind == "pointed" else 0)
+	t.check(right, "a character has the ears it chose on its figure, as tall as they are: small 1.8, usual 2.4, large 3.12, "
+		+ "pointed 3.3", "%s %s" % [tall, counts])
+	# the arms of a pair of glasses end resting on the ear's top: as much lower or higher as that is on the octagons; on
+	# a pointed ear higher than on the usual one, where the arm crosses the edge rising to the point, under the point
 	var settings := {"style": "round", "thickness": "thin", "lenses": "clear"}
 	var drop := true
+	var mask_same := true
 	for shape in library.head_shapes():
-		var rests: Array = []
-		var tops: Array = []
+		var rests := {}
 		for kind in kinds:
 			var h := library.head(shape, kind)
 			var made := LowpolyGlasses.pieces(h, 0.0, settings)
-			var top := -INF
-			for p in h.polygons:
-				if String(p["at"][0]) == "ear":
-					for k in p["corners"]:
-						if Vec64.at(h.points64, k)[0] > h.mirror_x:
-							top = maxf(top, Vec64.at(h.points64, k)[2])
 			var end := 0.0                                  # the far end of the left arm: the middle of its end face
 			for q in made[made.size() - 5][0]:
 				end += float(q[2]) / 4.0
-			rests.append(end)
-			tops.append(top)
-		drop = drop and absf((float(rests[0]) - float(rests[1])) - (float(tops[0]) - float(tops[1]))) < 1e-9 \
-			and float(tops[0]) > float(tops[1]) + 0.2
-	t.check(drop, "on every head the glasses' arms rest on the top of whichever ears it has")
+			rests[kind] = end
+		for kind in kinds:
+			if kind == "pointed":                            # where the arm crosses the edge rising to the point
+				drop = drop and float(rests[kind]) > float(rests["usual"]) + 0.1 and float(rests[kind]) < float(TOP[kind])
+			else:
+				drop = drop and absf((float(rests[kind]) - float(rests["usual"])) - (float(REST[kind]) - float(REST["usual"]))) < 1e-9
+		# a gas mask goes over the ear where it meets the head and under it: on a pointed ear, as on the usual one
+		var gas := {"style": "gas"}
+		var on_usual := LowpolyMask.pieces(library.head(shape, "usual"), 0.0, gas)
+		var on_pointed := LowpolyMask.pieces(library.head(shape, "pointed"), 0.0, gas)
+		mask_same = mask_same and str(on_usual) == str(on_pointed)
+	t.check(drop, "on every head the glasses' arms rest on the top of whichever ears it has (on a pointed one, on the edge under the point)")
+	t.check(mask_same, "a gas mask's straps go round a pointed ear as round the usual one (over it where it meets the head)")
 
 
 ## A character's eye size (LowpolyFace.size_of): each eye grows or shrinks about one point, the middle of its box, which

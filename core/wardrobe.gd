@@ -68,8 +68,9 @@ extends RefCounted
 ##  17  a saved character has an eye size (owner, 2026-12; LowpolyFace.size_of): "eye_size", a step from -1 to 1, 10%
 ##      a step, the eyes drawn that much bigger or smaller about their own middles. An older file's character is at
 ##      0, as it was.
-##  18  a saved character has its ears (owner, 2026-12; LowpolyLibrary.ear_kinds): "ears", "usual" or "small". An
-##      older file's character has the usual ears.
+##  18  a saved character has its ears (owner, 2026-12; LowpolyLibrary.ear_kinds): "ears", "usual", "small", "large"
+##      or "pointed" (the last two since 2026-12, with no change to the file). An older file's character has the usual
+##      ears.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).

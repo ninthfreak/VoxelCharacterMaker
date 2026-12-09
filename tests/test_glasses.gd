@@ -77,6 +77,53 @@ static func _solid(polys: Array) -> Array:
 	return [closed, volume]
 
 
+## Whether q is in one of the head's ears: behind its front plate and in front of its back plate, and inside the
+## front plate's outline seen straight through it (each ear is its outline run straight back; TestMasks uses it too).
+static func in_ear(head: LowpolyLibrary.Head, q: PackedFloat64Array) -> bool:
+	var plates := {}                                         # side -> its plates (the polygons of 7 or more corners)
+	for poly in head.polygons:
+		var at: Array = poly["at"]
+		var cs: PackedInt32Array = poly["corners"]
+		if at.is_empty() or String(at[0]) != "ear" or cs.size() < 7:
+			continue
+		var pts: Array = []
+		for k in cs:
+			pts.append(Vec64.at(head.points64, k))
+		var side := String(at[1])
+		if not plates.has(side):
+			plates[side] = []
+		(plates[side] as Array).append(pts)
+	for side in plates:
+		var two: Array = plates[side]
+		if two.size() != 2:
+			continue
+		var mean := func(pts: Array) -> PackedFloat64Array:
+			var m := Vec64.v(0.0, 0.0, 0.0)
+			for p in pts:
+				m = Vec64.add(m, p)
+			return Vec64.div(m, pts.size())
+		var front: Array = two[0] if mean.call(two[0])[1] < mean.call(two[1])[1] else two[1]
+		var back: Array = two[1] if front == two[0] else two[0]
+		var n := Vec64.unit(Vec64.cross(Vec64.sub(front[1], front[0]), Vec64.sub(front[2], front[0])))
+		if Vec64.dot(Vec64.sub(mean.call(back), mean.call(front)), n) < 0.0:
+			n = Vec64.neg(n)                                 # into the ear, from the front to the back
+		var depth := Vec64.dot(Vec64.sub(back[0], front[0]), n)
+		var along := Vec64.dot(Vec64.sub(q, front[0]), n)
+		if along <= 0.0 or along >= depth:
+			continue
+		var flat := Vec64.sub(q, Vec64.mul(n, along))
+		var inside := true
+		var sign := 0.0
+		for i in front.size():
+			var c := Vec64.dot(Vec64.cross(Vec64.sub(front[(i + 1) % front.size()], front[i]), Vec64.sub(flat, front[i])), n)
+			if sign == 0.0:
+				sign = signf(c)
+			inside = inside and c * sign > 0.0
+		if inside:
+			return true
+	return false
+
+
 static func _shape(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("glasses: their shape on every head")
 	var ok_pieces := true
@@ -88,9 +135,26 @@ static func _shape(t: TestReport, library: LowpolyLibrary) -> void:
 	for name in library.head_shapes():
 		for kind in library.ear_kinds():
 			heads.append(["%s (%s ears)" % [name, kind], library.head(name, kind)])
+	var finds := true                                         # in_ear finds the middle of each ear, and not its outside
 	for pair in heads:
 		var shape := String(pair[0])
 		var head: LowpolyLibrary.Head = pair[1]
+		for side in ["L", "R"]:
+			var m := Vec64.v(0.0, 0.0, 0.0)
+			var n := 0
+			var far := -INF
+			var sign := 0.0
+			for poly in head.polygons:
+				if (poly["at"] as Array).size() > 1 and String(poly["at"][0]) == "ear" and String(poly["at"][1]) == side \
+						and (poly["corners"] as PackedInt32Array).size() >= 7:
+					for k in poly["corners"]:
+						var q := Vec64.at(head.points64, k)
+						m = Vec64.add(m, q)
+						n += 1
+						far = maxf(far, absf(q[0] - head.mirror_x))
+						sign = signf(q[0] - head.mirror_x)
+			m = Vec64.div(m, maxf(n, 1))
+			finds = finds and n > 0 and in_ear(head, m) and not in_ear(head, Vec64.v(head.mirror_x + sign * (far + 0.1), m[1], m[2]))
 		for style in ["round", "square"]:
 			for thickness in ["thin", "thick"]:
 				var made := LowpolyGlasses.pieces(head, 0.0, {"style": style, "thickness": thickness, "lenses": "clear"})
@@ -119,29 +183,33 @@ static func _shape(t: TestReport, library: LowpolyLibrary) -> void:
 				for item in made.slice(0, 2 * (4 * LowpolyGlasses.SIDES + 1)):
 					for q in item[0]:
 						ok_front = ok_front and q[1] < head.face_y(q[0]) - 0.3
-				# the arms stay outside the side of the head (as wide as it is across the face) and end over the ears
+				# the arms stay outside the side of the head (as wide as it is across the face) and end over the ears:
+				# above the ear's top where it meets the head, and nowhere in the ear (over a pointed one, clear of
+				# the edge rising to the point)
 				var side := 0.0
-				var ear_top := -INF
 				for poly in head.polygons:
-					var ear := String(poly["at"][0]) == "ear"
+					if String(poly["at"][0]) == "ear":
+						continue
 					for k in poly["corners"]:
 						var q := Vec64.at(head.points64, k)
-						if ear:
-							ear_top = maxf(ear_top, q[2])
-						elif q[2] >= head.face_flat[0] - 1e-6 and q[2] <= head.face_flat[1] + 1e-6:
+						if q[2] >= head.face_flat[0] - 1e-6 and q[2] <= head.face_flat[1] + 1e-6:
 							side = maxf(side, absf(q[0] - head.mirror_x))
 				for i in range(made.size() - 18, made.size() - 12) + range(made.size() - 6, made.size()):
 					for q in made[i][0]:
 						if absf(q[0] - head.mirror_x) < side + LowpolyGlasses.ARM_SIDE - 0.01:
 							ok_arms = false
 							where = "%s: an arm inside the head's side" % shape
-						if q[1] > head.face_y(head.mirror_x) + 4.0 and q[2] < ear_top:
+						if q[1] > head.face_y(head.mirror_x) + 4.0 and q[2] < head.ear_rest():
 							ok_arms = false
 							where = "%s: an arm's end below the top of the ear" % shape
+						if in_ear(head, q):
+							ok_arms = false
+							where = "%s: an arm in the ear" % shape
 	t.check(ok_pieces, "each rim and each bar is a closed piece, faces outward (both shapes, both thicknesses, every head)", where)
 	t.check(ok_clear, "every lens is round its eye, clear of the eye's box")
 	t.check(ok_front, "the rims and lenses stand in front of the face, at least 0.3 off it")
-	t.check(ok_arms, "the arms run back outside the sides of the head and rest over the ears", where)
+	t.check(finds, "(the check for a point in an ear finds the middle of every ear, and nothing beyond it)")
+	t.check(ok_arms, "the arms run back outside the sides of the head and rest over the ears, clear of them", where)
 	var thin := LowpolyGlasses.pieces(library.head("round"), 0.0, {"style": "round", "thickness": "thin", "lenses": "none"})
 	var thick := LowpolyGlasses.pieces(library.head("round"), 0.0, {"style": "round", "thickness": "thick", "lenses": "none"})
 	t.check(thin.size() == 2 * 4 * LowpolyGlasses.SIDES + 5 * 6 and thick.size() == thin.size()
