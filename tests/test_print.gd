@@ -127,7 +127,8 @@ static func _scaled(t: TestReport, library: LowpolyLibrary) -> void:
 			(hmade["high"] as Vector3).z], str(hmade))
 
 
-## Every body the sliders reach (each value in steps of 5, short or not), at a scale step: one closed solid with its
+## Every body in steps of 5 (each value, short or not): every body the sliders reach (steps of Workspace.STEP) and the
+## ones between them, which a file or the game can ask for. At a scale step: one closed solid with its
 ## peg; the arms and feet below the cut; at least WALL mm of neck round the peg.
 static func _every_body(t: TestReport, library: LowpolyLibrary, step: int) -> void:
 	t.group("printing: every body the sliders reach, at scale %s" % LowpolyAssembler.scale_words(step))
@@ -158,8 +159,8 @@ static func _every_body(t: TestReport, library: LowpolyLibrary, step: int) -> vo
 					thinnest_id = body.id
 				if int(made["open_edges"]) != 0 or int(made["pieces"]) != 1 or float(made["volume"]) <= 0.0 or above or wall < WALL:
 					bad.append("%s %s wall %.2f%s" % [body.id, made, wall, " (arm or foot above the cut)" if above else ""])
-	t.check(bad.is_empty() and count == 462,
-		"all %d: one closed solid each, the arms and feet below the cut, at least %.1f mm of neck round the peg (least %.2f mm, %s)"
+	t.check(bad.is_empty() and count == 462 and Workspace.STEP % 5 == 0,
+		"all %d (every body the sliders reach among them): one closed solid each, the arms and feet below the cut, at least %.1f mm of neck round the peg (least %.2f mm, %s)"
 		% [count, WALL, thinnest, thinnest_id], ", ".join(bad.slice(0, 4)))
 
 

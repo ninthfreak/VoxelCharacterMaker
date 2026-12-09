@@ -3634,7 +3634,7 @@ average"; "androgynous to masculine, short".
   dark; Short would have been the hardest control on the row to see (`EditorPanel.clear_box`).
 - Nothing reads the body out in words beside the sliders: the status line under the view does, and the Who page.
 - A file may hold any whole value from 0 to 100 (the game can ask for `mix_33_47`). The sliders show such a body at
-  the nearest step of 5 and leave it as it is until the row is touched.
+  the nearest step (of 10 since 4zzzj) and leave it as it is until the row is touched.
 
 **How fast it follows.** A step of a slider rebuilds the dressed figure: 135 to 390 ms a step here, in a container
 with no graphics card (most of it the dressing). A drag moves in visible steps, not smoothly. Building the
@@ -3997,6 +3997,21 @@ stuck out past the face like a blade. The owner chose B.
   `tests/lowpoly_expected.json` has five faces with long lashes (sad and wide open at the larger size, a blink at
   the smaller, angry under a long mustache, skeptical); `TestCharacters._long_lashes` (the file, an older file, a
   copy, the dress key); the editor's box in `TestEditor`. Pictures: `lowpoly/renders/lashes.png`.
+
+## 4zzzj. The body sliders step by 10 (owner, 2026-12: "Maybe we should limit the sliders more, since individual steps aren't making a huge difference anyway. Maybe a step is a value of 10 rather than 5?")
+
+- **The two body sliders go in steps of 10, not 5** (`Workspace.STEP`): eleven places each, five from one key body
+  to the next. The key bodies (0, 50, 100) are still on steps, and the marks are where they were.
+- **What it gives:** 11 by 11 bodies and 11 short ones, 132 in all (it was 462). With the five head shapes and four
+  kinds of ear, 2,640 bodies with heads (it was 9,240).
+- **Nothing else changed.** The file still holds any whole value from 0 to 100, and the game can still ask for any.
+  A character saved at a value between steps (an old one at 25, say) is drawn as it is; the slider shows it at the
+  nearest step (25 shows at 30) and the body takes that step when the row is next touched, as before.
+- **The checks stay at steps of 5** (`check.py`, `test_print.gd`'s sweep of every body): every body the sliders reach
+  and one between each pair, which a file or the game can still ask for. The Godot test holds that 5 divides the
+  step, so the sweep always takes in every body the sliders reach.
+- **Each step, pictured:** `lowpoly/renders/body_steps.png`, every place of each slider, bare and at game size.
+- The editor test's drag now lets go at 57 and finds the handle at 60.
 
 ## 5. Still open, for the owner
 

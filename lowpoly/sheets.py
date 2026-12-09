@@ -5,6 +5,7 @@
   python3 lowpoly/sheets.py builds    the eight bodies as clay: slim, average, heavy and short, each sex
   python3 lowpoly/sheets.py bodies    the eight low-poly bodies: bare, their regions, dressed, posed, as characters
   python3 lowpoly/sheets.py between   bodies in between the key bodies: the two values a body is chosen by, as a grid
+  python3 lowpoly/sheets.py body_steps every place of the editor's two body sliders (steps of 10), bare and at game size
   python3 lowpoly/sheets.py regions   the bodies the clothing system uses: their regions, then starter outfits
   python3 lowpoly/sheets.py joints    the comparison behind the joints decision: rigid pieces, or one bending skin
   python3 lowpoly/sheets.py heads     the five heads as rounded forms, with the face treated two ways
@@ -272,6 +273,35 @@ def sheet_between():
     rows.append(("8. Dressed and posed", "the middle of each quarter of the two values, and two short ones: the bodies furthest from any key body "
                  "(check.py dresses these in every outfit and every pose)", band(tl, lab)))
     save_sheet(rows, "bodies_between.png")
+
+
+def sheet_body_steps():
+    """Every place of the editor's two body sliders (owner, 2026-12: steps of 10, Workspace.STEP), bare and at about
+    game size: how much one step changes. From the files, as the game mixes them."""
+    import expected
+    w = ld.Wardrobe(wardrobe_path())
+    steps = list(range(0, 101, 10))
+    big = dict(scale=10.0, width=24.0, z_range=(-0.5, 43.0)); small = dict(scale=5.0, width=24.0, z_range=(-0.5, 43.0))
+    body = lambda t, b=50, short=False: expected.figure_from_files(lb.body_id_at(t, b, short), "round")
+    kinds = {0: "0 feminine", 50: "50 androgynous", 100: "100 masculine"}; sizes = {0: "0 slim", 50: "50 average", 100: "100 heavy"}
+
+    def row(values, make, frame, yaw, worn=(), cut=None):
+        return band([mr.render(figure(make(v), w, list(worn), cut=cut)[0], yaw, 12, **frame) for v in values], [str(v) for v in values])
+
+    rows = [("1. Body type, average build", "left to right, the body type slider's eleven places: "
+             + ", ".join(kinds.values()) + " are the key bodies; one step is a fifth of the way from one to the next",
+             band([mr.render(figure(body(t), w, [])[0], 0, 12, **big) for t in steps], [kinds.get(t, str(t)) for t in steps])),
+            ("2. Build, feminine", "the build slider's eleven places: " + ", ".join(sizes.values()) + " are the key bodies",
+             band([mr.render(figure(body(0, b), w, [])[0], 0, 12, **big) for b in steps], [sizes.get(b, str(b)) for b in steps])),
+            ("3. Build, masculine", "",
+             band([mr.render(figure(body(100, b), w, [])[0], 0, 12, **big) for b in steps], [sizes.get(b, str(b)) for b in steps])),
+            ("4. Short, along the body type", "a short body has no build: only the body type slider moves it",
+             band([mr.render(figure(body(t, short=True), w, [])[0], 0, 12, **big) for t in steps], [kinds.get(t, str(t)) for t in steps])),
+            ("5. At about game size: body type, dressed", "average build, the everyday outfit, turned a little",
+             row(steps, lambda t: body(t), small, 20, w.outfit("everyday"), SHORT)),
+            ("6. At about game size: build, dressed", "masculine, the overalls, turned a little",
+             row(steps, lambda b: body(100, b), small, 20, w.outfit("overalls"), SHORT))]
+    save_sheet(rows, "body_steps.png")
 
 
 def first_cut(sex, spec):
@@ -1296,7 +1326,7 @@ def sheet_colors():
 
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
-    jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, between=sheet_between, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads,
+    jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, between=sheet_between, body_steps=sheet_body_steps, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads,
                 faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ears=sheet_ears, beards=sheet_beards, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
                 colors=sheet_colors)
     if which != "all" and which not in jobs:

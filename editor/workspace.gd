@@ -234,7 +234,7 @@ func _build_bar() -> void:
 	_shading_pick.tooltip_text = "Flat: every polygon one shade. Smooth: shade blended across polygons."
 
 
-const STEP := 5                      ## a slider's step: twenty to a slider, ten from one key body to the next
+const STEP := 10                     ## a slider's step: ten to a slider, five from one key body to the next (owner, 2026-12: it was 5)
 const TYPE_TIP := "Body type. Left end: feminine. Middle mark: androgynous. Right end: masculine."
 const BUILD_TIP := "Build. Left end: slim. Middle mark: average. Right end: heavy."
 const SHORT_TIP := "A short body. It has no build, so the slim to heavy slider is not used while this is on."
@@ -287,7 +287,7 @@ func _bar_gap() -> Control:
 	return gap
 
 
-## A slider of the body's row: by default a body slider, 0 to 100 in steps of 5, with a mark at either end and the
+## A slider of the body's row: by default a body slider, 0 to 100 in steps of 10, with a mark at either end and the
 ## middle (the key bodies).
 func _body_slider(tip: String, low: int = 0, high: int = 100, step: int = STEP, marks: int = 3) -> HSlider:
 	var slider := HSlider.new()

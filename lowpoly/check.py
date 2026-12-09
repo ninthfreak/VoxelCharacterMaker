@@ -13,7 +13,7 @@
 2b. Bodies in between the key bodies (body.py "bodies in between": a character's body is two values and a switch,
    and anywhere but on a key body it is a mix of the key bodies' files round it). A body has one name, which gives its
    values back; on a key body's values it is the key body's file, untouched; halfway between two it is halfway, and
-   in the middle of four their mean. Every body the editor's sliders reach (each value in steps of 5, short or not)
+   in the middle of four their mean. Every body in steps of 5 (each value, short or not: the 132 the editor's sliders reach, in steps of 10, and those between)
    has no twisted polygon and no edge shorter than the key bodies' shortest. Six of them (the middle of each quarter
    of the two values, and two short ones; BETWEEN) are held to everything a key body is held to that does not need
    its clay, and are dressed in every outfit in every pose with the key bodies (6). --wide adds the twelve halfway
@@ -179,7 +179,7 @@ got = {i: worst_of(i) for i in reach}
 keys_short = min(got[i][1] for i in key_ids); keys_bent = max(got[i][2] for i in key_ids)
 mixes = [i for i in reach if i not in key_ids]
 expect(all(got[i][0] == 0 for i in reach) and min(got[i][1] for i in mixes) >= keys_short - 1e-9 and max(got[i][2] for i in mixes) <= keys_bent + 1e-9,
-       f"every body the sliders reach ({len(reach)}: each value in steps of 5, short or not) has no twisted polygon, no edge shorter than the key bodies' "
+       f"every body in steps of 5 ({len(reach)}, short or not: every body the sliders reach, in steps of 10, and those between) has no twisted polygon, no edge shorter than the key bodies' "
        f"shortest ({min(got[i][1] for i in mixes):.2f} against {keys_short:.2f}) and no polygon more bent than their most bent ({max(got[i][2] for i in mixes):.2f} against {keys_bent:.2f})")
 for body_id in between:
     b = expected.figure_from_files(body_id, "round"); body_type, body_build, short = lb.body_values(body_id)

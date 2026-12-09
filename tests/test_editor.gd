@@ -218,54 +218,57 @@ static func _body_row(t: TestReport, ed: CharacterEditor) -> void:
 	_window_mouse(ed, _slider_at(pv._type_slide, 100), "move")
 	_window_mouse(ed, _slider_at(pv._type_slide, 100), "press")
 	_window_mouse(ed, _slider_at(pv._type_slide, 80), "drag")
-	_window_mouse(ed, _slider_at(pv._type_slide, 65), "drag")
-	t.check(pv._type_slide.value == 65 and farmer.body_type == 65 and pv.view.lowpoly_rig.figure.body_id == "mix_65_100"
+	_window_mouse(ed, _slider_at(pv._type_slide, 57), "drag")
+	var stopped := pv._type_slide.value
+	_window_mouse(ed, _slider_at(pv._type_slide, 60), "drag")
+	t.check(stopped == 60.0 and pv._type_slide.value == 60 and farmer.body_type == 60 and pv.view.lowpoly_rig.figure.body_id == "mix_60_100"
 		and ed.history._entries.size() == steps,
-		"a slider's handle held and moved: the figure follows it (a body between androgynous and masculine), and nothing is done yet",
-		"%s %s %s" % [pv._type_slide.value, farmer.body_id, pv.view.lowpoly_rig.figure.body_id])
-	_window_mouse(ed, _slider_at(pv._type_slide, 65), "release")
-	t.check(farmer.body_id == "mix_65_100" and ed.history._entries.size() == steps + 1 and ed.body_id == "mix_65_100" and not ed.trying_on()
+		"a slider's handle held and moved: the figure follows it (a body between androgynous and masculine), and nothing is done yet; "
+		+ "the handle stops only on steps of %d (let go at 57, it is at 60)" % Workspace.STEP,
+		"%s %s %s %s" % [stopped, pv._type_slide.value, farmer.body_id, pv.view.lowpoly_rig.figure.body_id])
+	_window_mouse(ed, _slider_at(pv._type_slide, 60), "release")
+	t.check(farmer.body_id == "mix_60_100" and ed.history._entries.size() == steps + 1 and ed.body_id == "mix_60_100" and not ed.trying_on()
 		and pv._summary.text.contains("Body: androgynous to masculine, heavy") and ed.wardrobe.dirty,
 		"let go, it is the character's body, as one undo step; the Who page says it in words", pv._summary.text)
 	# a press on the track
-	_window_mouse(ed, _slider_at(pv._build_slide, 25), "press")
-	_window_mouse(ed, _slider_at(pv._build_slide, 25), "release")
-	t.check(farmer.body_build == 25 and farmer.body_id == "mix_65_25" and ed.history._entries.size() == steps + 2
-		and pv.view.lowpoly_rig.figure.body_id == "mix_65_25",
+	_window_mouse(ed, _slider_at(pv._build_slide, 20), "press")
+	_window_mouse(ed, _slider_at(pv._build_slide, 20), "release")
+	t.check(farmer.body_build == 20 and farmer.body_id == "mix_60_20" and ed.history._entries.size() == steps + 2
+		and pv.view.lowpoly_rig.figure.body_id == "mix_60_20",
 		"a press on a slider's track puts the handle there: one undo step", farmer.body_id)
-	_window_mouse(ed, _slider_at(pv._build_slide, 25), "press")
-	_window_mouse(ed, _slider_at(pv._build_slide, 25), "release")
+	_window_mouse(ed, _slider_at(pv._build_slide, 20), "press")
+	_window_mouse(ed, _slider_at(pv._build_slide, 20), "release")
 	t.check(ed.history._entries.size() == steps + 2, "a press that moves nothing is no undo step")
 	_window_mouse(ed, _slider_at(pv._type_slide, 20), "wheel")
 	_window_mouse(ed, _slider_at(pv._type_slide, 20), "wheel_end")
-	t.check(farmer.body_id == "mix_65_25" and ed.history._entries.size() == steps + 2, "the wheel over a slider changes nothing")
+	t.check(farmer.body_id == "mix_60_20" and ed.history._entries.size() == steps + 2, "the wheel over a slider changes nothing")
 	# Short: a switch; the build has no meaning under it and is grayed out where it stands
 	var box := pv._short_box.get_global_rect()
 	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "press")
 	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "release")
-	t.check(farmer.body_short and farmer.body_id == "mix_65_short" and farmer.body_build == 25 and ed.history._entries.size() == steps + 3
-		and pv.view.lowpoly_rig.figure.body_id == "mix_65_short",
+	t.check(farmer.body_short and farmer.body_id == "mix_60_short" and farmer.body_build == 20 and ed.history._entries.size() == steps + 3
+		and pv.view.lowpoly_rig.figure.body_id == "mix_60_short",
 		"a press on Short makes the body short (between two body types still): one undo step; the build chosen is kept")
 	var grayed := true
 	for label in pv._build_names:
 		grayed = grayed and label.modulate == PreviewView.UNUSED and label.is_visible_in_tree()
-	t.check(not pv._build_slide.editable and pv._build_slide.is_visible_in_tree() and pv._build_slide.value == 25
+	t.check(not pv._build_slide.editable and pv._build_slide.is_visible_in_tree() and pv._build_slide.value == 20
 		and pv._build_slide.modulate == PreviewView.UNUSED and grayed and pv._build_slide.tooltip_text == Workspace.BUILD_UNUSED
 		and pv._type_slide.editable and pv._type_slide.modulate == Color.WHITE,
 		"the slim to heavy slider is grayed out where it stands, with its names, keeps its place and says why (a short body has no build); "
 		+ "the other slider is as it was")
 	_window_mouse(ed, _slider_at(pv._build_slide, 90), "press")
 	_window_mouse(ed, _slider_at(pv._build_slide, 90), "release")
-	t.check(farmer.body_build == 25 and pv._build_slide.value == 25 and ed.history._entries.size() == steps + 3,
+	t.check(farmer.body_build == 20 and pv._build_slide.value == 20 and ed.history._entries.size() == steps + 3,
 		"a press on the grayed slider does nothing")
-	_window_mouse(ed, _slider_at(pv._type_slide, 65), "press")
+	_window_mouse(ed, _slider_at(pv._type_slide, 60), "press")
 	_window_mouse(ed, _slider_at(pv._type_slide, 100), "drag")
 	_window_mouse(ed, _slider_at(pv._type_slide, 100), "release")
 	t.check(farmer.body_id == "male_short" and pv._summary.text.contains("Body: masculine short"),
 		"a slider let go on a mark is a key body (the masculine short one)", farmer.body_id)
 	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "press")
 	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "release")
-	t.check(not farmer.body_short and farmer.body_id == "mix_100_25" and pv._build_slide.editable and pv._build_slide.modulate == Color.WHITE
+	t.check(not farmer.body_short and farmer.body_id == "mix_100_20" and pv._build_slide.editable and pv._build_slide.modulate == Color.WHITE
 		and pv._build_slide.tooltip_text == Workspace.BUILD_TIP,
 		"Short switched off: the build it had comes back, and its slider is used again", farmer.body_id)
 	for k in 5:
@@ -276,7 +279,7 @@ static func _body_row(t: TestReport, ed: CharacterEditor) -> void:
 		"undone step by step, the character has its body back and the sliders say so", farmer.body_id)
 	ed.redo()
 	farmer = ed.wardrobe.character("farmer")
-	t.check(farmer.body_id == "mix_65_100" and pv._type_slide.value == 65, "redo brings the first step back")
+	t.check(farmer.body_id == "mix_60_100" and pv._type_slide.value == 60, "redo brings the first step back")
 	ed.undo()
 	farmer = ed.wardrobe.character("farmer")
 

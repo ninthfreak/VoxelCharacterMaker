@@ -165,8 +165,8 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
    - The line turns a corner at each key body: the change from slim to average is not the change from average to
      heavy. That is what a line through three bodies is.
    - `check.py` holds: names and values go there and back; a halfway body is the mean of its two key bodies and a
-     body halfway on both lines the mean of four; all 462 bodies the editor's sliders reach (steps of 5, short or
-     not) have no twisted polygon and no edge shorter than the key bodies' shortest; then, for a sample of them,
+     body halfway on both lines the mean of four; all 462 bodies in steps of 5 (short or
+     not; the editor's sliders step by 10, so these are the 132 they reach and the ones between) have no twisted polygon and no edge shorter than the key bodies' shortest; then, for a sample of them,
      everything a key body is held to but the clay (they have none): geometry, regions, seams, the pose checks,
      and every outfit in every pose.
 

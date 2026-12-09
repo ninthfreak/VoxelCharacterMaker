@@ -883,7 +883,7 @@ Features (roughly in priority order):
   - **Body is a row of its own, above the rest of the bar: two sliders, a switch and the scale** (owner, 2026-12;
     it was a menu of the twelve bodies).
     `Body  Feminine [slider] Masculine  Slim [slider] Heavy  [ ] Short  Smaller [slider] Larger`. A body slider goes
-    in steps of 5, with a mark at each end and at the middle (the key bodies); the scale slider has five places,
+    in steps of 10 (owner, 2026-12; it was 5: "individual steps aren't making a huge difference"), with a mark at each end and at the middle (the key bodies); the scale slider has five places,
     -2 to 2, a mark at each, 100% at the middle. A slider is worked with the mouse only:
     the wheel and the arrow keys do nothing to it (the wheel belongs to the page under the pointer, the arrows
     to the chosen part on the Items tab).
