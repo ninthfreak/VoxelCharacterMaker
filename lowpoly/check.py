@@ -1,5 +1,5 @@
 """Checks for the low-poly bodies:  python3 lowpoly/check.py   (needs numpy)
-                                    python3 lowpoly/check.py --wide    (twelve more bodies in between; see 2b)
+                                    python3 lowpoly/check.py --wide    (bodies in between dressed too; see 2b)
 
 1. The band table in body.py is the one the game reads (assets/lowpoly/regions.json): same bands, rows, part families
    and trim flags.
@@ -16,9 +16,10 @@
    in the middle of four their mean. Every body in steps of 5 (each value, short or not: the 132 the editor's sliders reach, in steps of 10, and those between)
    has no twisted polygon and no edge shorter than the key bodies' shortest. Six of them (the middle of each quarter
    of the two values, and two short ones; BETWEEN) are held to everything a key body is held to that does not need
-   its clay, and are dressed in every outfit in every pose with the key bodies (6). --wide adds the twelve halfway
-   along each line between two key bodies, and sits every body the sliders reach down in every outfit (the measure
-   nearest its limit): about six minutes more, for when a body or the cloth has changed.
+   its clay. Clothes are tried on the key bodies only (they hold the extremes of both values; owner, 2026-12: the
+   bodies in between took too long, and they report what looks wrong between). --wide also dresses those six and
+   twelve more (halfway along each line between two key bodies) in every outfit in every pose (6) and in a suit,
+   and sits every body the sliders reach down in every outfit (the measure nearest its limit): run it only when asked.
 3. The joints: every corner has shares that add up to one, over known parts; standing still the bending skin is the
    body as built; in a big move nothing flies off.
 4. The heads: closed, on their regions, the right size, the same layout of polygons on all five, and a flat patch
@@ -136,6 +137,7 @@ BETWEEN = ["mix_25_25", "mix_25_75", "mix_75_25", "mix_75_75", "mix_25_short", "
 BETWEEN_WIDE = [lb.body_id_at(t, b) for t, b in ((25, 0), (25, 50), (25, 100), (75, 0), (75, 50), (75, 100),
                                                   (0, 25), (50, 25), (100, 25), (0, 75), (50, 75), (100, 75))]
 between = BETWEEN + (BETWEEN_WIDE if "--wide" in sys.argv else [])
+dressed_between = between if "--wide" in sys.argv else []          # clothes on the key bodies only, unless --wide
 key_ids = [f"{sex}_{b}" for sex, b in lb.BODIES]
 named = all(lb.body_values(i) is not None and lb.body_id_at(*lb.body_values(i)) == i for i in key_ids + BETWEEN + BETWEEN_WIDE)
 values = all(lb.body_values(lb.body_id_at(t, b, s)) == (t, 50 if s else b, s) for t in range(0, 101, 5) for b in range(0, 101, 5) for s in (False, True))
@@ -341,7 +343,7 @@ else:
 
     import multiprocessing
     with multiprocessing.Pool(4) as pool:                          # the bodies side by side: a quarter of the time
-        for results in pool.map(dressed, list(lb.BODIES) + between):
+        for results in pool.map(dressed, list(lb.BODIES) + dressed_between):
             for ok, what in results: expect(ok, what)
         if "--wide" in sys.argv:
             # Sitting is the measure nearest its limit, and it does not go straight from one key body to the next
@@ -806,7 +808,7 @@ else:
                             + (f": {len(open_others)} not, first {open_others[0]}" if open_others else ""))
 
     # ---- suits (front.py; owner, 2026-12): an open front, a shirt's collar and a tie cut into the torso's front, and
-    # tails parted as far as the front. The settings are the game's. On every key body and the bodies in between, in
+    # tails parted as far as the front. The settings are the game's. On every key body (and, --wide, between), in
     # the starter suit, white tie and every other setting: inside each open shape nothing of its item shows, and where
     # something else worn covers, no skin (both but within front.SNAP of a shape's edge: a cut's edge moves that far at
     # most, to fall on a corner); a lapel shows in its own color, meets its cloth flush at its outer edge and
@@ -911,7 +913,7 @@ else:
         return out
 
     with multiprocessing.Pool(4) as pool:                          # the bodies side by side
-        for results in pool.map(suited, list(lb.BODIES) + between):
+        for results in pool.map(suited, list(lb.BODIES) + dressed_between):
             for ok, what in results: expect(ok, what)
 
     # ---- hats made of parts (hat.py; owner, 2026-12): fitted to the head and its hair where the band sits. Every

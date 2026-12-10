@@ -69,8 +69,10 @@ than silently changing course.
   `python3 lowpoly/check.py` checks them.
 - A character's body is two values and a switch (body type, build, short: SPEC.md section 0). The twelve body files
   are the key bodies; any other body is mixed from them, never kept in a file (`lowpoly/body.py` `mix`,
-  `LowpolyLibrary.body_at`). A change to a key body or to a clothing rule changes every body near it: run
-  `python3 lowpoly/check.py --wide`.
+  `LowpolyLibrary.body_at`). After a change to a key body or to a clothing rule, run `python3 lowpoly/check.py`: it
+  tries clothes on the twelve key bodies, which hold the extremes of both values. Do not run `--wide` (clothes on the
+  bodies in between) unless the owner asks: it took most of an hour, and they report what looks wrong in between
+  (owner, 2026-12).
 - A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole
   figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
 - `lowpoly/` reads the game's wardrobe, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
