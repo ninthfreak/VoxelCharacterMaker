@@ -138,6 +138,8 @@ var _hair_tie_pick: OptionButton = null
 var _beard_picks := {}              ## area -> OptionButton: the length of the hair there
 var _beard_all: OptionButton = null ## every area at once
 var _mustache_shape_pick: OptionButton = null
+var _beard_hang_pick: OptionButton = null
+var _beard_tip_pick: OptionButton = null
 var _glasses_pick: OptionButton = null
 var _glasses_thick_pick: OptionButton = null
 var _glasses_lenses_pick: OptionButton = null
@@ -168,7 +170,7 @@ const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone
 	"eye_palette": "eye colors", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "cut_top": "hair length on top",
 	"cut_sides": "hair length on the sides", "cut_back": "hair length at the back", "cut_nape": "hair length at the nape",
 	"hair_front": "bangs", "hair_back": "hair behind", "hair_on_top": "spikes or crest", "hair_tie": "hair tie color",
-	"mustache": "mustache", "mustache_shape": "mustache shape", "sideburns": "sideburns", "goatee": "goatee",
+	"mustache": "mustache", "mustache_shape": "mustache shape", "beard_hang": "beard length", "beard_tip": "beard tip", "sideburns": "sideburns", "goatee": "goatee",
 	"cheeks": "cheeks", "accessory_id": "face accessory", "accessory_palette": "face accessory colors", "right_hand_id": "right hand",
 	"right_hand_palette": "right hand colors", "left_hand_id": "left hand", "left_hand_palette": "left hand colors",
 	"left_hip_id": "left hip", "left_hip_palette": "left hip colors", "right_hip_id": "right hip",
@@ -299,6 +301,19 @@ func _build() -> void:
 	_beard_all = picker(face, "All four", [MIXED] + FacialHairSettings.CHOICES, ["(each its own)"] + lengths,
 		func(value: String) -> void: _choose_all_facial(value))
 	_beard_all.tooltip_text = "Every area at once: a full beard, or clean-shaven."
+	# A beard that hangs below the chin: from the whole jaw with hair on the cheeks, otherwise from the chin.
+	var hangs: Array = []
+	for h in FacialHairSettings.HANG_MAX + 1:
+		hangs.append(str(h))
+	_beard_hang_pick = picker(face, "Beard hangs to", hangs, FacialHairSettings.HANG_WORDS,
+		func(value: String) -> void: _choose_beard("beard_hang", int(value)))
+	_beard_hang_pick.tooltip_text = "A beard that hangs below the chin. With hair on the cheeks it grows from the " \
+		+ "whole jaw; otherwise from the chin."
+	var tips: Array = []
+	for k in FacialHairSettings.TIP_MAX + 1:
+		tips.append(str(k))
+	_beard_tip_pick = picker(face, "Beard tip", tips, FacialHairSettings.TIP_WORDS,
+		func(value: String) -> void: _choose_beard("beard_tip", int(value)))
 	note(face, "Its color is the hair color. Stubble is a tint on the skin.")
 
 	# Glasses: the character's own values, as its facial hair is (no item, no maker).
@@ -607,6 +622,23 @@ func load_character(c: CharacterDef) -> void:
 		editor.select_character(c.id)
 
 
+## How far a beard hangs, or its tip: the current character's from now on. One undo step; choosing what it has
+## already is none.
+func _choose_beard(field: String, value: int) -> void:
+	if _guard > 0:
+		return
+	var c := who()
+	if c == null:
+		editor.set_status_hint("There is no character yet: press New on the Who page.")
+		return
+	if int(c.get(field)) == value:
+		return
+	c.set(field, value)
+	editor.commit("Set %s of %s" % [WORDS.get(field, field), c.name], self)
+	refresh()                                            # the tip is grayed out while no beard hangs
+	rebuild()
+
+
 ## An eye size chosen (a step: -1, 0 or 1): the current character's from now on. One undo step; choosing the size it
 ## has already is none.
 func _choose_eye_size(step: int) -> void:
@@ -729,6 +761,13 @@ func refresh() -> void:
 	_mustache_shape_pick.disabled = c == null or no_mustache
 	_mustache_shape_pick.tooltip_text = "No mustache: give it a length first." if no_mustache \
 		else MUSTACHE_SHAPE_TIP
+	select_value(_beard_hang_pick, str(c.beard_hang if c != null else 0))
+	_beard_hang_pick.disabled = c == null
+	# the character's own tip, kept while no beard hangs (and shown grayed out then)
+	select_value(_beard_tip_pick, str(clampi(c.beard_tip, 0, FacialHairSettings.TIP_MAX) if c != null else FacialHairSettings.DEFAULT_TIP))
+	var hangs := c != null and c.beard_hang > 0
+	_beard_tip_pick.disabled = not hangs
+	_beard_tip_pick.tooltip_text = "Blunt to pointed." if hangs else "No beard hangs: choose how far it hangs first."
 	_fill_slot(_accessory_pick, "face_accessory", shown.accessory_id, "(none)")
 	_fill_palettes(_accessory_palette_pick, w.item(shown.accessory_id), shown.accessory_palette)
 	_fill_slot(_right_pick, GarmentItem.HELD, shown.right_hand_id, "(nothing)")
@@ -744,6 +783,9 @@ func refresh() -> void:
 	for menu in [_skin_pick, _hair_color_pick, _eye_color_pick, _eye_size_pick, _ears_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _accessory_pick,
 			_right_pick, _left_pick, _outfit_pick] + _spot_picks.values():
 		(menu as OptionButton).disabled = c == null      # no character: nothing to choose for
+	var no_accessories := w.feature_ids("face_accessory").is_empty() and shown.accessory_id.is_empty()
+	_accessory_pick.disabled = _accessory_pick.disabled or no_accessories
+	_accessory_pick.tooltip_text = "This wardrobe has no face accessories." if no_accessories else ""
 
 	_show_outfit()
 	_rebuild_clothes_rows()
@@ -1012,7 +1054,9 @@ func _refresh_summary() -> void:
 	lines.append("Ears: %s" % LowpolyLibrary.ear_words(head.ears if head != null else c.ears))
 	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))
 	lines.append("Hair: %s, %s" % [c.hair_color, HairSettings.describe(c.hair_chosen())])
-	lines.append("Facial hair: %s" % FacialHairSettings.describe(c.facial(), c.mustache_shape))
+	var hanging := FacialHairSettings.describe_hang(c.facial(), c.beard_hang, c.beard_tip)
+	lines.append("Facial hair: %s%s" % [FacialHairSettings.describe(c.facial(), c.mustache_shape),
+		"" if hanging.is_empty() else ("; " + hanging)])
 	lines.append("Glasses: %s%s" % [GlassesSettings.describe(c.glasses_settings()),
 		" (under the mask)" if not c.mask_settings().is_empty() and not c.glasses_settings().is_empty() else ""])
 	lines.append("Mask: %s" % MaskSettings.describe(c.mask_settings(w), shown.mask_palette))

@@ -229,6 +229,14 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   (`CharacterDef.mustache_shape`, wardrobe file version 20), grayed out on the Character tab while there is no
   mustache (`lowpoly/renders/mustaches.png`). A handlebar cannot be made this way: its ends would have to leave the
   face.
+- **A beard can hang below the chin** (owner, 2026-12: Karl Marx's beard grows "not just from the chin but from the
+  whole bottom of the face"). Two more values on the character (`CharacterDef.beard_hang`, `beard_tip`, wardrobe
+  file version 21): how far it hangs (none, upper chest, chest, lower chest, belly, waist) and its tip (blunt,
+  tapered, narrow, pointed). With hair on the cheeks it grows from the whole jaw, ear to ear; otherwise from the
+  chin. Its color is the hair color. On the Character tab under the four areas; the tip is grayed out while none
+  hangs (`lowpoly/renders/beards_hanging.png`). It took the place of the long beard item (a face accessory with
+  length, width, point and jut): an older file's long beard becomes these two values on each character that wore it,
+  and the item is dropped.
 - **Hair is the character's own too: a cut, and three parts** (owner, 2026-12, after asking whether hair should
   "be treated completely differently" and seeing mock-ups: "Go ahead and build it"; NOTES 4zzn). Seven values and a
   tie color on a saved character (`HairSettings`, `CharacterDef`), in its hair color:
@@ -294,8 +302,8 @@ forms that keep what section 4 says every head shares (size, eye box, ears). The
 them: eye sets and their palettes, the lid states, lids, brows and the six skin tones. Section 7.4's special
 shapes are rebuilt (straps, skirt, cape, hood), so all seven starter outfits dress all twelve bodies, and facial hair is
 rebuilt for the new face (four parts and one length). The voxel drawn shape has no low-poly form: the owner chose fixed
-shape types with a few settings each in its place (2026-11): long beard, ponytail, bun, horns, pauldrons (section
-7.4). All of that is made in Python first (`lowpoly/`), and the game builds it the same way in Godot (`core/lowpoly/`,
+shape types with a few settings each in its place (2026-11): ponytail, bun, horns, pauldrons (section
+7.4), and a long beard that became the character's own in 2026-12 (section 5.1). All of that is made in Python first (`lowpoly/`), and the game builds it the same way in Godot (`core/lowpoly/`,
 `runtime/lowpoly_rig.gd`), checked against the Python corner by corner. The move happened in five phases (owner's
 go-ahead, 2026-11), all done: 1, bare bodies and heads in the game, bending; 2, ordinary clothing; 3, faces and facial
 hair; 4, straps, skirts and capes; 5, the editor switched over and the voxel code removed (the last commit with it is
@@ -643,9 +651,10 @@ rejected: goatee, mustache, mustache + goatee, a volumetric full beard, flat sid
 - **Colors follow the character** through color references: `@stubble` is always darker than the skin (the skin
   half a shade darker, leaning a third toward the hair, darkened further if the hair is lighter than the skin);
   `@hair` is the character's hair color (section 6), with hair or bald. Any item role can use them.
-- **Face accessory** slot (optional, one at a time): the **long beard**. *On the voxel figure a hand-drawn shape at
-  the chin anchor; on the low-poly figure one of the shapes of their own (section 7.4: length, width, point, jut). It
-  starts on the face just under the lower lip and hangs straight down over the chest.* Its color is `@hair`.
+- **Face accessory** slot (optional, one at a time): empty in the starter wardrobe, kept for a wardrobe's own. *It
+  held the **long beard**: on the voxel figure a hand-drawn shape at the chin anchor, then one of the shapes of their
+  own (length, width, point, jut). Since 2026-12 (file version 21) a beard that hangs is the character's own (section
+  0).* While the wardrobe has none the Character tab's menu for it is grayed out, saying why.
 
 ## 6. Shading and color
 
@@ -744,7 +753,8 @@ A **saved character** (`core/character_def.gd`) is who someone is: body (body ty
 15), head, skin, hair color and eye color (each a natural one, or one of the 64),
 eye set, brows, resting eyelids and mouth, hair (the cut's four lengths, a front, a back, something on top and a tie
 color: file version 14), a face accessory (with its palette, if it has more than one), facial hair (a length for each
-of four areas of the face: file version 9), the clothes worn, and what it holds in each hand.
+of four areas of the face: file version 9; the mustache's shape: 20; how far a beard hangs and its tip: 21), the
+clothes worn, and what it holds in each hand.
 It names items, eye sets and colors by id; deleting an item takes it off every character, and anything else missing
 falls back (a palette to the item's first, an eye set to the first), so a character always builds. It makes the
 request the assembler builds from, for the editor and the game alike.
@@ -773,8 +783,7 @@ request the assembler builds from, for the editor and the game alike.
   - An item is only ever worn in one of its palettes. The combinations a game can show are the ones made in the
     editor and no others ("we want to restrict what combinations can be used"). An outfit and a saved character
     record which items are worn and in which palette.
-  - A role can **follow the character** instead of having a color: the long beard's hair follows the character's
-    hair color, stubble is worked out from the skin and the hair color, and an eye set's iris follows the
+  - A role can **follow the character** instead of having a color: `@hair` is the character's hair color, stubble is worked out from the skin and the hair color, and an eye set's iris follows the
     character's eye color. (A role can still be given a color of its own instead: a monster's red eyes.) Hair and
     facial hair are not items and have no roles: they are in the character's hair color.
   - A palette can be renamed (outfits and characters that wear it follow) and removed (what wore it is drawn in the
@@ -847,10 +856,12 @@ laid standing and following cloth bones (section 0). The hood: raised, a loose s
 open, falling to a cowl on the shoulders; lowered, a collar with the empty hood lying on the back (settings raised,
 looseness, opening, lined, and for its shape peak, brim, fullness at the back and cowl length; the top is round
 unless peaked). The drawn shape is replaced by shapes of their own, each fixed at a place on the figure
-with a few settings (owner, 2026-11): long beard (from under the lower lip, hanging straight: length, width, point, jut = how far its tip leans forward), ponytail (back of the
+with a few settings (owner, 2026-11): ponytail (back of the
 head: height, length, thickness, tie), bun (top, back or nape; size), horns (a pair from the brow: length, curve,
-spread, thickness), pauldrons (a pair on the shoulders: size, drop). An old file's drawn shape under the chin becomes a
-long beard, one at the nape a ponytail; any other is kept in the file and not drawn.* **Straps** run up the chest, across the top beside the neck and straight down the back, one voxel proud, in a
+spread, thickness), pauldrons (a pair on the shoulders: size, drop). The long beard was one of them (from under the
+lower lip, hanging straight: length, width, point, jut); since 2026-12 a beard that hangs is the character's own
+(section 5.1). An old file's drawn shape under the chin becomes a long beard, and so the character's beard; one at
+the nape a ponytail; any other is kept in the file and not drawn.* **Straps** run up the chest, across the top beside the neck and straight down the back, one voxel proud, in a
 column halfway between the neck and the chest's edge, so they fit every body. Worn over a shirt they are suspenders.
 **Overalls are an outfit, not a garment** (owner): trousers, a bib of zones, and suspenders, all in one color —
 the same idea as the dress.

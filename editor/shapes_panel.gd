@@ -6,8 +6,8 @@ extends EditorPanel
 ## each with a few settings (SpecialItem.param_spec).
 ##
 ## `kinds` are the shapes that can be added here: the ones that belong on clothes. (A ponytail and a bun are ways a
-## character's hair is worn, chosen on the Character tab, and the long beard is a stock face accessory: no page
-## adds them.) A shape the item already has is shown and edited whatever its kind.
+## character's hair is worn, and a beard that hangs is the character's own too, all chosen on the Character tab: no
+## page adds them.) A shape the item already has is shown and edited whatever its kind.
 
 ## The shapes that can be added on this page.
 var kinds: Array[String] = ["skirt", "cape", "hood", "straps", "horns", "pauldrons"]

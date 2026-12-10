@@ -23,7 +23,7 @@ cross-check and the place new rules are tried first.
 import json
 import numpy as np
 import body as lb
-import specials, facial_hair, symmetry
+import specials, facial_hair, symmetry, drawn
 import hair as hair_parts
 
 SKIN = (236, 178, 134)        # the project's default skin tone ("light", mid shade)
@@ -34,6 +34,9 @@ BULK_UNIT = 0.48              # how far one step of bulk stands off the body, in
 # same region the highest layer shows. Hair and facial hair are under them all.
 LAYERS = ("under", "clothes", "outer", "armor", "over")
 FEATURE_RANK = -1
+# a beard that hangs is built after every other shape that lies on the figure (all of them stack below this), so that
+# it lies over what is at the neck, a lowered hood's collar too; a raised hood still comes after it and stands clear
+AFTER_ALL = len(LAYERS) * 1000
 
 
 def hex_rgb(h):
@@ -74,15 +77,21 @@ class Wardrobe:
         self.features[item_id] = ("hair", item)
         return [(item_id, "default")]
 
-    def beard(self, values, shape=None):
+    def beard(self, values, shape=None, hang=0, tip=drawn.DEFAULT_TIP):
         """A character's facial hair, as the game holds it: {area: length} for the areas that have any (mustache,
-        sideburns, goatee, cheeks; stubble, short, medium, long), and the mustache's shape. Returns the features to
-        dress with: the areas of each length together, shortest length first, as the game cuts and claims them
-        (LowpolyFacialHair.whiskers)."""
+        sideburns, goatee, cheeks; stubble, short, medium, long), the mustache's shape, and how far a beard hangs
+        below the chin (0 for none, 1 to 5) with its tip (0 blunt to 3 pointed). Returns the features to dress with:
+        the areas of each length together, shortest length first, as the game cuts and claims them
+        (LowpolyFacialHair.whiskers); then the beard that hangs, from the jaw with hair on the cheeks, else from the
+        chin (drawn.beard)."""
         out = []
         for length in facial_hair.LENGTHS:
             parts = tuple(p for p in facial_hair.PARTS if values.get(p) == length)
             if parts: out.append((self.facial_hair(parts, length, shape), "default"))
+        if int(hang) > 0:
+            item_id, item = facial_hair.beard_item(hang, tip, facial_hair.grows_from_jaw(values))
+            self.features[item_id] = ("beard", item)
+            out.append((item_id, "default"))
         return out
 
 
@@ -294,7 +303,8 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
                 notes.append(f"{item_id}: special shape '{kind}' not built"); continue
             cov = {**specials.coverage(kind, sp.get("params", {})), **cov}       # the item's own regions come first
             # laid in the order of the layers, then the kind's own order: a cloak (outerwear) hangs over a skirt
-            shapes.append((kind in specials.HANGS, rank * 1000 + int(it["draw_order"]), len(shapes), item_id, kind, sp.get("params", {}), colors))
+            stack = AFTER_ALL if kind == "beard" else rank * 1000 + int(it["draw_order"])
+            shapes.append((kind in specials.HANGS, stack, len(shapes), item_id, kind, sp.get("params", {}), colors))
         if rank == LAYERS.index("under"):                            # underclothes are skin-tight, whatever bulk they were given
             cov = {k: (role, 0) for k, (role, _) in cov.items()}
         layers.append(dict(cov=cov, order=int(it["draw_order"]), rank=rank, colors=colors, id=item_id))

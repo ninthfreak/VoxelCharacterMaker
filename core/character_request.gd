@@ -31,6 +31,10 @@ var hair_tie: String = HairSettings.DEFAULT_TIE
 var facial: Dictionary = {}
 ## The mustache's shape (FacialHairSettings.MUSTACHE_SHAPES); the usual one while there is no mustache.
 var mustache_shape: String = FacialHairSettings.DEFAULT_SHAPE
+## A beard that hangs below the chin: how far (0 none, 1 to 5) and its tip (0 blunt to 3 pointed). From the jaw with
+## hair on the cheeks, else from the chin (LowpolyDrawn.beard).
+var beard_hang: int = 0
+var beard_tip: int = FacialHairSettings.DEFAULT_TIP
 ## Glasses: the character's own values (GlassesSettings.clean: style, thickness, lenses, frame, lens), {} for none.
 ## Drawn with the face (LowpolyGlasses), so a change of glasses does not dress the figure again.
 var glasses: Dictionary = {}

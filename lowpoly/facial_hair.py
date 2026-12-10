@@ -94,6 +94,25 @@ def item(parts, length, shape=SHAPES[0]):
                          draw_order=65, edge_style="soft", mirror=True, roles=["hair", "stubble"], specials=[dict(type="facial_hair", params=params)])
 
 
+BEARD = "beard"                  # the beard's name as the figure names it (LowpolyAssembler.BEARD)
+BEARD_ORDER = 67                 # its draw order as an item: the face accessory's, as the long beard item had it (it is
+                                 # built after every other shape all the same: dress.AFTER_ALL)
+
+
+def grows_from_jaw(values):
+    """Whether a beard hangs from the whole jaw ({area: length}: with hair on the cheeks) or from the chin."""
+    return values.get("cheeks") in LENGTHS
+
+
+def beard_item(hang, tip, jaw):
+    """The character's beard (hang 1 to 5 below the chin, tip 0 blunt to 3 pointed; from the jaw or the chin) as a
+    feature for dress(): (its id, the item). In the game it is no item: two values of the character
+    (LowpolyAssembler)."""
+    import drawn
+    return BEARD, dict(category="beard", name=BEARD, palettes={"default": {"hair": "@hair"}}, coverage={}, draw_order=BEARD_ORDER,
+                       edge_style="soft", mirror=True, roles=["hair"], specials=[dict(type="beard", params=drawn.beard_params(hang, tip, jaw))])
+
+
 # ---------------------------------------------------------------------------------------------- mesh tools ---
 
 def _split(r, point, normal):

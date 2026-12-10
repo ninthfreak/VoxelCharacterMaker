@@ -894,6 +894,44 @@ static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(pv.find_children("*", "ShapesPanel", true, false).is_empty() and not ("facial_id" in pv),
 		"there is no facial hair item to choose, and no page that makes one")
 
+	# A beard that hangs: how far, and its tip; the tip grayed out, saying why, while none hangs.
+	var hang_pick := pv._beard_hang_pick
+	var tip_pick := pv._beard_tip_pick
+	t.check(Workspace.option_value(hang_pick) == "0" and tip_pick.disabled and tip_pick.tooltip_text.begins_with("No beard hangs")
+		and hang_pick.item_count == FacialHairSettings.HANG_MAX + 1 and tip_pick.item_count == FacialHairSettings.TIP_MAX + 1,
+		"a beard that hangs is two menus, how far it hangs and its tip; the tip grayed out, saying why, while none hangs",
+		tip_pick.tooltip_text)
+	var hanging := func() -> int:
+		var n := 0
+		for poly in pv.view.lowpoly_rig.figure.polygons:
+			n += 1 if String(poly["piece"]) == "shape:" + LowpolyAssembler.BEARD else 0
+		return n
+	steps = ed.history._entries.size()
+	hang_pick.select(2)
+	hang_pick.item_selected.emit(2)
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.beard_hang == 2 and ed.history._entries.size() == steps + 1 and hanging.call() > 0
+		and not tip_pick.disabled and pv._summary.text.contains("a beard to the chest, from the jaw, narrow")
+		and pv.view.lowpoly_rig.figure.warnings.is_empty(),
+		"a beard to the chest hangs from the jaw (there is hair on the cheeks), as one undo step; its tip can now be "
+		+ "chosen, and the summary says so", pv._summary.text)
+	steps = ed.history._entries.size()
+	tip_pick.select(0)
+	tip_pick.item_selected.emit(0)
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.beard_tip == 0 and ed.history._entries.size() == steps + 1 and pv._summary.text.contains("blunt"),
+		"a blunt tip, as one undo step", pv._summary.text)
+	ed.undo()
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.beard_tip == FacialHairSettings.DEFAULT_TIP
+		and Workspace.option_value(tip_pick) == str(FacialHairSettings.DEFAULT_TIP),
+		"undo takes the tip back, in the menu too")
+	back = CharacterDef.from_json("farmer", JSON.parse_string(JSON.stringify(farmer.to_json())))
+	t.check(back.beard_hang == 2 and back.beard_tip == FacialHairSettings.DEFAULT_TIP and farmer.accessory_id.is_empty(),
+		"how far it hangs and its tip are kept in the file with the character; it is no face accessory")
+	t.check(pv._accessory_pick.disabled and pv._accessory_pick.tooltip_text == "This wardrobe has no face accessories.",
+		"the face accessory menu is grayed out, saying why, while the wardrobe has none")
+
 
 # ----------------------------------------------------------------- clothes --
 
@@ -1178,14 +1216,13 @@ static func _palettes(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.wardrobe.item("boots").palettes.size() == 1 and ed.history._entries.size() == steps
 		and ed.status_hint().contains("at least one palette"), "an item's last palette cannot be removed", ed.status_hint())
 
-	# A color that follows the character (the long beard's hair) is said in words, and a chart opened for one
-	# offers it. (No page opens it so now: hair and beards are the character's own values, not items with palettes.)
+	# A color that follows the character (the hair color) is said in words, and a chart opened for one offers it.
+	# (No page opens it so now: hair and beards are the character's own values, not items with palettes.)
 	var follows := Button.new()
 	ed.add_child(follows)
 	EditorPanel.show_color(follows, GameColors.REF_HAIR)
-	t.check(follows.text == String(GameColors.COLOR_REFERENCES[GameColors.REF_HAIR]) and follows.icon == null
-		and ed.wardrobe.item("long_beard").color_name_for("default", "hair") == GameColors.REF_HAIR,
-		"a color that follows the hair says so in words (the long beard's)", follows.text)
+	t.check(follows.text == String(GameColors.COLOR_REFERENCES[GameColors.REF_HAIR]) and follows.icon == null,
+		"a color that follows the hair says so in words", follows.text)
 	var chosen: Array[String] = []
 	ed.pick_color(follows, GameColors.REF_HAIR, func(name: String) -> void: chosen.append(name), [GameColors.REF_HAIR])
 	t.check(ed.color_chart._refs.visible, "a chart opened for it offers the colors that follow the character, above the 64")
@@ -2290,7 +2327,7 @@ static func _preview(t: TestReport, ed: CharacterEditor) -> void:
 	pv._choose_hair_style("Ponytail")
 	for area in ["sideburns", "goatee", "cheeks"]:       # a beard with no mustache
 		pv._choose(area, "medium")
-	pv._choose("accessory_id", "long_beard")
+	pv._choose_beard("beard_hang", 3)                    # from the jaw: there is hair on the cheeks
 	pv._choose("lids", "angry")
 	pv._choose("skin_tone", "deep")
 	pv.worn = ed.wardrobe.outfit("traveling")
@@ -2322,10 +2359,10 @@ static func _preview(t: TestReport, ed: CharacterEditor) -> void:
 	var pieces := {}
 	for poly in lp.figure.polygons:
 		pieces[String(poly["piece"])] = true
-	t.check(pieces.has("shape:hood") and pieces.has("shape:long_beard") and pieces.has("shape:ponytail"),
-		"the cloak's hood, the long beard and the ponytail's tail are drawn", ", ".join(pieces.keys()))
+	t.check(pieces.has("shape:hood") and pieces.has("shape:" + LowpolyAssembler.BEARD) and pieces.has("shape:ponytail"),
+		"the cloak's hood, the beard that hangs and the ponytail's tail are drawn", ", ".join(pieces.keys()))
 	var named := " ".join(lp.figure.warnings)
-	t.check(not named.contains("hood") and not named.contains("long_beard"),
+	t.check(not named.contains("hood") and not named.contains("beard"),
 		"and nothing is left out for want of a low-poly form", named)
 	t.check(pv._summary.text.contains("Wearing:") and pv._summary.text.contains("masculine short"),
 		"and a summary of what is on, naming the body", pv._summary.text)

@@ -77,16 +77,23 @@ static func _wardrobe_v2(t: TestReport) -> void:
 	var json := w.to_json()
 	t.check_equal(int(json["version"]), Wardrobe.VERSION, "written as the current version")
 	t.check((json["features"] as Dictionary).has("face_accessory"), "face accessories have their own section")
-	t.check(((json["features"] as Dictionary)["face_accessory"] as Dictionary).has("long_beard"), "with the long beard in it")
-	t.check(not (json["items"] as Dictionary).has("long_beard"), "and not among the clothes")
+	t.check(((json["features"] as Dictionary)["face_accessory"] as Dictionary).is_empty(),
+		"empty in the starter wardrobe: a beard is two values on the character since version 21")
+	t.check(not (json["items"] as Dictionary).has("long_beard"), "and no long beard among the clothes")
 	t.check(not (json["features"] as Dictionary).has("hair") and not (json["features"] as Dictionary).has("facial_hair"),
 		"hair and facial hair have none: they are a character's own values, not items")
 	t.check((json["eye_sets"] as Dictionary).has("standard"), "eye sets have their own")
 	var once := w.to_text()
 	t.check(Wardrobe.from_json(JSON.parse_string(once)).to_text() == once,
 		"a wardrobe with features and eye sets round-trips")
-	t.check(w.clothing_ids().has("tunic") and not w.clothing_ids().has("long_beard"), "clothing lists hold only clothing")
-	t.check(w.feature_ids("face_accessory").has("long_beard") and not w.feature_ids("face_accessory").has("tunic"),
+	var with_charm := Wardrobe.from_json(JSON.parse_string(once))
+	var charm := GarmentItem.create_feature("charm", "Charm", "face_accessory")
+	charm.roles = ["trim"]
+	charm.palettes = {"default": {"trim": "brown 5"}}
+	with_charm.add_item(charm)
+	t.check(with_charm.clothing_ids().has("tunic") and not with_charm.clothing_ids().has("charm"),
+		"clothing lists hold only clothing")
+	t.check(with_charm.feature_ids("face_accessory").has("charm") and not with_charm.feature_ids("face_accessory").has("tunic"),
 		"and face accessories only those")
 
 	t.group("model: version 1 files still load")
@@ -160,9 +167,9 @@ static func _special_settings(t: TestReport) -> void:
 	t.check(cloak != null and cloak.special_types().has("hood")
 		and JSON.stringify(again.item("cloak").to_json()) == JSON.stringify(cloak.to_json()),
 		"the cloak's hood keeps its settings in the file")
-	t.check(w.item("long_beard") != null and w.item("long_beard").special_types() == (["long_beard"] as Array[String])
-		and w.item("ponytail") == null,
-		"the starter long beard is the shape of its own (a ponytail is no item: it is one of the ways hair is worn behind)")
+	t.check(w.item("long_beard") == null and w.item("ponytail") == null and not SpecialItem.types().has("long_beard"),
+		"no long beard item and no ponytail item: a beard that hangs is two values on the character (version 21), "
+		+ "a ponytail one of the ways hair is worn behind")
 
 	t.group("model: old drawn shapes")
 	var old := {"name": "Old", "category": "accessory", "draw_order": 70, "roles": ["hair"],
@@ -172,7 +179,8 @@ static func _special_settings(t: TestReport) -> void:
 			{"type": "shape", "params": {"anchor": "hip", "wrap": true, "mirror": true, "cells": [[0, 0, 0, "hair"]]}}]}
 	var read := GarmentItem.from_json("old", old)
 	t.check_equal(read.special_types(), ["ponytail", "long_beard", "shape"] as Array[String],
-		"one at the nape becomes a ponytail, one under the chin a long beard; any other is kept as it was")
+		"one at the nape becomes a ponytail, one under the chin a long beard (which the wardrobe then turns into the "
+		+ "character's beard); any other is kept as it was")
 	t.check(JSON.stringify(read.special_params(0)) == JSON.stringify(SpecialItem.default_params("ponytail"))
 		and not (read.special_params(2)["cells"] as Array).is_empty(),
 		"at the type's own defaults; the one kept keeps its drawing")

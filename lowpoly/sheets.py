@@ -1040,6 +1040,57 @@ def sheet_mustaches():
     save_sheet(rows, "mustaches.png")
 
 
+def sheet_hanging():
+    """The beard that hangs: two values on the character (drawn.beard), how far it hangs (1 to 5) and its tip (blunt
+    to pointed). With hair on the cheeks it grows from the whole jaw; otherwise from the chin."""
+    w = ld.Wardrobe(wardrobe_path()); shown = _shown(w)
+    mid = dict(scale=15.0, width=24.0, z_range=(11.0, 44.0)); bodies = {}; notes = set()
+    full_beard = fh.values(fh.PARTS, "medium")
+
+    def tile(yaw, pitch, facial, hang, tip=dr.DEFAULT_TIP, hair="brown", head="strong", sex="male", build="average", frame=mid,
+             clothes=(("shirt", "default"),), **who):
+        if (sex, build, head) not in bodies: bodies[(sex, build, head)] = lb.build(sex, build, head)
+        prep, look = figure(bodies[(sex, build, head)], w, list(clothes), cut=SHORT if hair else None,
+                            features=w.beard(facial, hang=hang, tip=tip), hair=hair, **{"skin": "light", **who})
+        notes.update(n for n in look.notes if "edge style" not in n)
+        return mr.render(prep, yaw, pitch, **frame)
+
+    words = ["upper chest", "chest", "lower chest", "belly", "waist"]
+    tips = ["blunt", "tapered", "narrow", "pointed"]
+    rows = [("1. How far it hangs, from the jaw", "with hair on the cheeks it grows from the whole jaw, ear to ear. A medium full beard, "
+             "the tip narrow (the default).", band([tile(0, 8, full_beard, h) for h in range(1, 6)], words)),
+            ("", "", band([tile(60, 6, full_beard, h) for h in range(1, 6)], [f"{n}, turned more" for n in words]))]
+    rows.append(("2. Its tip", "to the belly, from the jaw: blunt is as wide at the end as it is at the chin; pointed comes to a point.",
+                 band([tile(0, 8, full_beard, 4, k) for k in range(4)] + [tile(35, 10, full_beard, 4, k) for k in (0, 3)],
+                      tips + ["blunt, turned", "pointed, turned"], gap_after=(3,))))
+    chin = {"mustache": "medium", "goatee": "medium"}
+    rows.append(("3. From the chin", "with no hair on the cheeks it grows from the chin alone, as the old long beard item did: "
+                 "under a goatee and mustache, or on a clean-shaven face.",
+                 band([tile(0, 8, chin, h) for h in (1, 3, 5)] + [tile(60, 6, chin, 3), tile(0, 8, {}, 3), tile(60, 6, {}, 3)],
+                      [f"{words[h - 1]}" for h in (1, 3, 5)] + ["chest, turned more", "clean-shaven, chest", "turned more"], gap_after=(3,))))
+    plan = [(dict(build="heavy", head="boxy", hair="gray"), fh.values(fh.PARTS, "long"), 5, 0, "heavy, boxy head: waist, blunt"),
+            (dict(build="slim", head="diamond", hair="black"), full_beard, 3, 3, "slim, diamond head: chest, pointed"),
+            (dict(build="short", head="heart", hair="auburn"), full_beard, 2, 2, "short, heart head: chest"),
+            (dict(sex="female", head="round", hair="red"), {"goatee": "short"}, 3, 2, "feminine, round head: from the chin")]
+    rows.append(("4. On other bodies and heads", "the beard is made from the dressed head and the chest it is on.",
+                 band([tile(0, 8, f, h, k, **who) for who, f, h, k, _ in plan] + [tile(60, 6, f, h, k, **who) for who, f, h, k, _ in plan],
+                      [p[4] for p in plan] + ["turned more"] * 4, gap_after=(3,))))
+    plan = [(w.outfit("overalls"), "overalls"), (shown["robe"], "robe"), (shown["traveling"], "cloak")]
+    rows.append(("5. Over what is worn", "it hangs in front of straps, collars and a cape's front.",
+                 band([tile(0, 8, full_beard, 4, clothes=c) for c, _ in plan] + [tile(35, 10, full_beard, 4, clothes=c) for c, _ in plan],
+                      [n for _, n in plan] + ["turned"] * 3, gap_after=(2,))))
+    whole = dict(scale=13.0, width=24.0, z_range=(-0.5, 43.0)); tiny = dict(scale=5.0, width=24.0, z_range=(-0.5, 43.0))
+    cast = [(dict(build="heavy", head="boxy", hair="gray"), fh.values(fh.PARTS, "long"), 5, 0, w.outfit("everyday"), "waist, blunt"),
+            (dict(head="strong", hair="black"), full_beard, 3, 3, w.outfit("overalls"), "chest, pointed"),
+            (dict(head="round", hair="brown"), chin, 2, 2, w.outfit("everyday"), "from the chin")]
+    rows.append(("6. Whole characters, and small", "about the size a character might be on screen at the right",
+                 band([tile(0, 12, f, h, k, frame=whole, clothes=c, **who) for who, f, h, k, c, _ in cast]
+                      + [tile(0, 12, f, h, k, frame=tiny, clothes=c, **who) for who, f, h, k, c, _ in cast],
+                      [p[5] for p in cast] + [""] * 3, gap_after=(2,))))
+    for n in sorted(notes): print("  note:", n)
+    save_sheet(rows, "beards_hanging.png")
+
+
 def _shown(w):
     """Palettes for pictures: the robe and the cloak are near-black in their own colors, which hides every fold on
     this background, so they are also shown in green."""
@@ -1264,7 +1315,6 @@ def sheet_types():
     w = ld.Wardrobe(wardrobe_path())
     poses = {name: ps.from_game(v["parts"]) for name, v in game.tables()["poses"].items()}
     clothes = [("boots", "default"), ("trousers", "default"), ("tunic", "rust")]
-    beard = w.facial_hair(("mustache", "sideburns", "goatee", "cheeks"), "short")
     colors = {"hair": "@hair", "tie": "brown 2", "horn": "cool gray 4", "plate": "cool gray 2"}
 
     def item(kind, **settings):
@@ -1278,10 +1328,12 @@ def sheet_types():
     notes = set()
 
     def tiles(kind, settings, views, frame, sex="male", build="average", shape="round", pose=None, hair=SHORT, whiskers=False,
-              hair_color=None):
-        features = [(beard, "default")] if whiskers else []
-        prep, look = figure(lb.build(sex, build, shape), w, clothes + [item(kind, **settings)], poses.get(pose) if pose else None, cut=hair,
-                            features=features, hair=hair_color)
+              hair_color=None, hang=0):
+        """kind: a type of shape, as an item worn; None for none. whiskers: a short full beard; hang: how far the
+        character's beard hangs (the beard is the character's own, not an item)."""
+        features = w.beard(fh.values(fh.PARTS, "short") if whiskers else {}, hang=hang)
+        prep, look = figure(lb.build(sex, build, shape), w, clothes + ([item(kind, **settings)] if kind else []),
+                            poses.get(pose) if pose else None, cut=hair, features=features, hair=hair_color)
         notes.update(n for n in look.notes if "edge style" not in n)
         return [mr.render(prep, y, p, **frame) for y, p in views]
 
@@ -1298,47 +1350,41 @@ def sheet_types():
             gaps.append(len(tl) - 1)
         rows.append((title, sub, band(tl, lab, gap_after=tuple(gaps[:-1]))))
 
-    kind_of = ["long_beard"]
-    row("1. Long beard (from under the lower lip), worn with a short full beard",
-        "length 1 to 5, width 1 to 4, point 0 (blunt) to 3 (a point), jut 0 to 3 (how far its tip leans forward). Its front is straight, its back on the chest. Defaults: length 3, width 3, point 2, jut 0.",
-        [("default: front, side", {}, [front, side]), ("length 1", dict(length=1), [side]), ("length 5", dict(length=5), [side]),
-         ("width 1", dict(width=1), [front]), ("width 4", dict(width=4), [front]), ("point 0", dict(point=0), [front]),
-         ("point 3", dict(point=3), [front]), ("jut 0", dict(jut=0), [side]), ("jut 3", dict(jut=3), [side])], tall, whiskers=True)
-    kind_of[0] = "ponytail"
-    row("2. Ponytail (from the back of the head)",
+    kind_of = ["ponytail"]
+    row("1. Ponytail (from the back of the head)",
         "what the shape can do: height 0 (the nape) to 3 (the crown), length 1 to 5, thickness 1 to 3, tie on or off. It hangs clear of the back. In the game a ponytail is one way to wear the hair behind, built with the defaults: height 1, length 3, thickness 2, tie on.",
         [("default: side, behind", {}, [side, behind]), ("height 0", dict(height=0), [side]), ("height 3", dict(height=3), [side]),
          ("length 1", dict(length=1), [side]), ("length 5", dict(length=5), [side]), ("thickness 1", dict(thickness=1), [behind]),
          ("thickness 3", dict(thickness=3), [behind]), ("no tie", dict(tie=False), [behind])], tall, sex="female", hair_color="black")
     kind_of[0] = "bun"
-    row("3. Bun", "what the shape can do: position top, back or nape; size 1 to 3. In the game a bun is one way to wear the hair behind, built with the defaults: back, size 2.",
+    row("2. Bun", "what the shape can do: position top, back or nape; size 1 to 3. In the game a bun is one way to wear the hair behind, built with the defaults: back, size 2.",
         [("top", dict(position="top"), [turned, side]), ("back", {}, [turned, side]), ("nape", dict(position="nape"), [side]),
          ("size 1", dict(size=1), [side]), ("size 3", dict(size=3), [side])], dict(scale=17.0, width=22.0, z_range=(14.0, 51.0)),
         sex="female", hair_color="black")
     kind_of[0] = "horns"
-    row("4. Horns (a pair, from the brow)",
+    row("3. Horns (a pair, from the brow)",
         "length 1 to 5, curve 0 (straight up) to 3 (swept back), spread 0 to 3, thickness 1 to 3. Defaults: length 2, curve 1, spread 1, thickness 2.",
         [("default: front, turned", {}, [front, turned]), ("length 1", dict(length=1), [front]), ("length 5", dict(length=5), [front]),
          ("curve 0", dict(curve=0), [side]), ("curve 3", dict(curve=3), [side]), ("spread 0", dict(spread=0), [front]),
          ("spread 3", dict(spread=3), [front]), ("thickness 3", dict(thickness=3), [turned])], dict(scale=17.0, width=22.0, z_range=(14.0, 50.0)), hair=None)
     kind_of[0] = "pauldrons"
-    row("5. Pauldrons (a pair, on the shoulders)", "size 1 to 3, drop 0 to 3 (how far down the arm). Defaults: size 2, drop 1.",
+    row("4. Pauldrons (a pair, on the shoulders)", "size 1 to 3, drop 0 to 3 (how far down the arm). Defaults: size 2, drop 1.",
         [("default: front, turned", {}, [front, turned]), ("size 1", dict(size=1), [front]), ("size 3", dict(size=3), [front]),
          ("drop 0", dict(drop=0), [front]), ("drop 3", dict(drop=3), [front])], tall, shape="strong", hair=None)
-    tl = tiles("long_beard", {}, [turned], tall, build="heavy", shape="strong", whiskers=True)
-    tl += tiles("long_beard", {}, [side], tall, sex="female", build="average", whiskers=True)
+    tl = tiles(None, {}, [turned], tall, build="heavy", shape="strong", whiskers=True, hang=3)
+    tl += tiles(None, {}, [side], tall, sex="female", build="average", hang=3)
     tl += tiles("ponytail", dict(height=2, length=4), [behind], tall, sex="female", build="short", shape="heart", hair_color="auburn")
     tl += tiles("horns", dict(length=3, curve=2), [turned], tall, sex="female", build="slim", shape="diamond", hair=None)
     tl += tiles("pauldrons", {}, [turned], tall, build="heavy", shape="boxy", hair=None)
-    rows.append(("6. On other builds and heads", "every type is measured from the dressed figure it is on.",
-                 band(tl, ["beard: heavy, strong head", "beard: female", "ponytail: short, heart head", "horns: slim, diamond head", "pauldrons: heavy"])))
+    rows.append(("5. On other builds and heads", "every type is measured from the dressed figure it is on.",
+                 band(tl, ["beard: heavy, strong head", "beard from the chin: female", "ponytail: short, heart head", "horns: slim, diamond head", "pauldrons: heavy"])))
     tl = tiles("ponytail", dict(length=4), [side], tall, sex="female", pose="mid_stride", hair_color="black")
     tl += tiles("ponytail", dict(length=4), [behind], tall, sex="female", pose="reaching", hair_color="black")
-    tl += tiles("long_beard", {}, [turned], tall, pose="reaching", whiskers=True)
+    tl += tiles(None, {}, [turned], tall, pose="reaching", whiskers=True, hang=3)
     tl += tiles("horns", dict(length=3), [turned], tall, pose="reaching", hair=None)
     tl += tiles("pauldrons", {}, [turned], tall, shape="strong", pose="arms_raised", hair=None)
     tl += tiles("pauldrons", {}, [turned], tall, shape="strong", pose="reaching", hair=None)
-    rows.append(("7. In the game's poses", "a beard, a tail, a bun and horns turn with the head. A pauldron bends between the chest and the arm: with the arm overhead it still sinks into the shoulder.",
+    rows.append(("6. In the game's poses", "a beard, a tail, a bun and horns turn with the head. A pauldron bends between the chest and the arm: with the arm overhead it still sinks into the shoulder.",
                  band(tl, ["tail: mid-stride", "tail: reaching", "beard: reaching", "horns: reaching", "pauldrons: arms raised", "reaching"], gap_after=(1, 3))))
     for n in sorted(notes): print("  note:", n)
     save_sheet(rows, "shape_types.png")
@@ -1438,7 +1484,7 @@ def sheet_colors():
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, between=sheet_between, body_steps=sheet_body_steps, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads, head_shapes=sheet_head_shapes,
-                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
+                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hanging=sheet_hanging, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
                 colors=sheet_colors)
     if which != "all" and which not in jobs:
         sys.exit(__doc__)

@@ -29,6 +29,14 @@ const CHOICES: Array[String] = ["none", "stubble", "short", "medium", "long"]
 ## The mustache's shapes (LowpolyFacialHair.MUSTACHES), the usual first.
 const MUSTACHE_SHAPES: Array[String] = ["full", "toothbrush", "pencil", "walrus"]
 const DEFAULT_SHAPE := "full"
+## A beard that hangs below the chin (owner, 2026-12): how far (0 none, 1 to 5; LowpolyDrawn.beard_length), and its tip
+## (0 blunt to 3 pointed). With hair on the cheeks it grows from the whole jaw, otherwise from the chin.
+const HANG_MAX := 5
+const TIP_MAX := 3
+const DEFAULT_TIP := 2
+## Where a beard of each hang reaches, on an average body, for the menu.
+const HANG_WORDS: Array[String] = ["None", "Upper chest", "Chest", "Lower chest", "Belly", "Waist"]
+const TIP_WORDS: Array[String] = ["Blunt", "Tapered", "Narrow", "Pointed"]
 
 
 static func part_label(part: String) -> String:
@@ -56,6 +64,14 @@ static func clean(values: Dictionary) -> Dictionary:
 		if LENGTHS.has(length):
 			out[part] = length
 	return out
+
+
+## A beard that hangs, in words, for a summary: "a beard to the chest, from the jaw, tapered", or "" for none.
+static func describe_hang(values: Dictionary, hang: int, tip: int) -> String:
+	if hang < 1:
+		return ""
+	return "a beard to the %s, from the %s, %s" % [HANG_WORDS[clampi(hang, 1, HANG_MAX)].to_lower(),
+		"jaw" if clean(values).has("cheeks") else "chin", TIP_WORDS[clampi(tip, 0, TIP_MAX)].to_lower()]
 
 
 ## In words, for a summary: "mustache long, goatee short", "toothbrush mustache short", or "none". shape: the

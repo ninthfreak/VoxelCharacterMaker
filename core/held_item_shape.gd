@@ -1059,8 +1059,8 @@ const BACK_LEAN := 35.0     ## on the back it lies across this much, its upper e
 const CARRY_CLEAR := 0.2    ## units between the body (or what it wears) and the item
 const CARRY_PIECE := "carried"
 ## The parts of the figure an item is set clear of: the body and what it wears, and shapes that lie on it (straps,
-## pauldrons, a lowered hood), not hair (a ponytail, a long beard).
-const CARRY_NOT_CLEAR_OF: Array[String] = ["shape:ponytail", "shape:long_beard", "shape:bun", "shape:horns", "shape:hair"]
+## pauldrons, a lowered hood), not hair (a ponytail, a beard).
+const CARRY_NOT_CLEAR_OF: Array[String] = ["shape:ponytail", "shape:beard", "shape:bun", "shape:horns", "shape:hair"]
 
 
 static func spot_label(spot: String) -> String:

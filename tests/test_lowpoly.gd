@@ -309,14 +309,19 @@ static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, ward
 		req.hair_tie = String(case_.get("hair_tie", HairSettings.DEFAULT_TIE))
 		req.hair_color = String(case_["hair_color"])
 		req.facial = case_.get("facial", {})
+		var beard: Dictionary = case_.get("beard", {})
+		req.beard_hang = int(beard.get("hang", 0))
+		req.beard_tip = int(beard.get("tip", FacialHairSettings.DEFAULT_TIP))
 		req.mask = case_.get("mask", {})
 		var f := LowpolyAssembler.assemble(library, req)
 		var want: Array = case_["polygons"]
 		var what := String(case_["outfit"]) if not String(case_["outfit"]).is_empty() else ", ".join(items.keys())
 		var label := "%s, %s, %s: %d polygons as lowpoly/ makes them" % [case_["body"], what if not what.is_empty() else "bare",
-			"%s hair (%s)%s%s" % [case_["hair_color"], HairSettings.describe(req.hair),
+			"%s hair (%s)%s%s%s" % [case_["hair_color"], HairSettings.describe(req.hair),
 			", under a %s mask" % req.mask["style"] if not req.mask.is_empty() else "",
-			", %s ears" % req.ears if req.ears not in ["", "usual"] else ""], want.size()]
+			", %s ears" % req.ears if req.ears not in ["", "usual"] else "",
+			", " + FacialHairSettings.describe_hang(req.facial, req.beard_hang, req.beard_tip).to_lower() if req.beard_hang > 0 else ""],
+			want.size()]
 		var mine := _polygons_of(f, [], true)     # all but the face and the mask, drawn on top
 		if f == null or mine.size() != want.size():
 			t.check(false, label, "%d polygons" % (mine.size() if f != null else -1))
@@ -1192,7 +1197,7 @@ static func _layer_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardr
 		"a new belt or accessory starts over everything, something for the back as outerwear, the rest as clothes")
 	var back := Wardrobe.from_json(JSON.parse_string(JsonIO.to_text(w.to_json())))
 	t.check(back.item("plate").layer == "armor" and back.item("under").layer == "under"
-		and not (back.to_json()["features"]["face_accessory"]["long_beard"] as Dictionary).has("layer"),
+		and not GarmentItem.create_feature("charm", "Charm", "face_accessory").to_json().has("layer"),
 		"the layer is kept in the wardrobe file, for clothing (a face accessory has none)")
 	var old: Dictionary = w.item("plate").to_json()
 	old.erase("layer")
@@ -1344,14 +1349,15 @@ static func _own_shapes(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 		t.check(follows_ok, "%s: %s" % [type, "each bends between the chest and its upper arm" if type == "pauldrons" else "turns with the head"])
 		t.check(left == right, "%s: the same on both sides" % type, "%d left, %d right" % [left, right])
 	# The settings reach the shape.
-	_one_shape(w, "beard_short", "long_beard", {"length": 1}, {"hair": "olive 1"})
-	_one_shape(w, "beard_long", "long_beard", {"length": 5}, {"hair": "olive 1"})
 	_one_shape(w, "tail_low", "ponytail", {"height": 0}, {"hair": "olive 1", "tie": "brown 2"})
 	_one_shape(w, "tail_high", "ponytail", {"height": 3}, {"hair": "olive 1", "tie": "brown 2"})
-	var lowest := func(id: String) -> float:
-		var f := _figure_with(library, w, "male_average", "round", ["shirt", id])
+	var lowest := func(hang: int) -> float:           # a beard that hangs is the character's own (version 21)
+		var req := CharacterRequest.make("male_average", "round", w)
+		req.worn.append({"item": "shirt", "palette": "default"})
+		req.beard_hang = hang
+		var f := LowpolyAssembler.assemble(library, req)
 		var z := INF
-		for p in _of(f, "shape:" + ("long_beard" if id.begins_with("beard") else "ponytail")):
+		for p in _of(f, "shape:" + LowpolyAssembler.BEARD):
 			for k in p["corners"]:
 				z = minf(z, f.points[k].z)
 		return z
@@ -1363,5 +1369,5 @@ static func _own_shapes(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 				for k in p["corners"]:
 					z = maxf(z, f.points[k].z)
 		return z
-	t.check(float(lowest.call("beard_long")) < float(lowest.call("beard_short")) - 6.0, "a longer beard hangs lower")
+	t.check(float(lowest.call(5)) < float(lowest.call(1)) - 6.0, "a longer beard hangs lower")
 	t.check(float(highest_tie.call("tail_high")) > float(highest_tie.call("tail_low")) + 6.0, "a higher ponytail is tied higher")

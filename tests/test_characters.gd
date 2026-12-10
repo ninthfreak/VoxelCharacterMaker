@@ -6,10 +6,105 @@ extends RefCounted
 
 static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_model(t, library)
+	_hanging_beard(t, library)
 	_palettes_and_skin(t)
 	_hair_and_eyes(t, library)
 	_file(t)
 	_game(t)
+
+
+## A face accessory for the checks: the wardrobe has none of its own since the long beard became the character's
+## (2026-12), and the slot is kept.
+static func _charm(w: Wardrobe) -> void:
+	var charm := GarmentItem.create_feature("test_charm", "Charm", "face_accessory")
+	charm.roles = ["trim"]
+	charm.palettes = {"default": {"trim": "brown 5"}}
+	w.add_item(charm)
+
+
+## A beard that hangs (wardrobe file version 21): the character's own two values; from the jaw with hair on the
+## cheeks, else from the chin; an older file's long beard item becomes them.
+static func _hanging_beard(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("characters: a beard that hangs is the character's own")
+	var w := Wardrobe.create_default()
+	var who := CharacterDef.create("test", "Test")
+	who.body_id = "male_average"
+	who.head_shape = "strong"
+	t.check(Wardrobe.VERSION >= 21 and who.beard_hang == 0 and who.make_request(w).beard_hang == 0
+		and w.feature_ids("face_accessory").is_empty() and not SpecialItem.types().has(SpecialItem.OLD_BEARD),
+		"a new character has none; there is no long beard item or type")
+	var count := func(f: LowpolyFigure, piece: String) -> int:
+		var n := 0
+		for p in f.polygons:
+			n += 1 if String(p["by"]) == LowpolyAssembler.BEARD and String(p["piece"]) == piece else 0
+		return n
+	who.beard_hang = 3
+	var chin := LowpolyAssembler.assemble(library, who.make_request(w))
+	who.cheeks = "medium"
+	var jaw := LowpolyAssembler.assemble(library, who.make_request(w))
+	var lowest := func(f: LowpolyFigure) -> float:
+		var z := INF
+		for p in f.polygons:
+			if String(p["by"]) == LowpolyAssembler.BEARD:
+				for k in p["corners"]:
+					z = minf(z, f.points[k].z)
+		return z
+	t.check(count.call(chin, "shape:beard") == 50 and count.call(jaw, "shape:beard") == 162
+		and chin.warnings.is_empty() and jaw.warnings.is_empty(),
+		"bare-cheeked it hangs from the chin (the long beard's 50 polygons); with hair on the cheeks, from the whole jaw (162)",
+		"%d / %d" % [count.call(chin, "shape:beard"), count.call(jaw, "shape:beard")])
+	# over a lowered hood: built after it, so that it lies over the collar, and the collar is as it is with no beard
+	var cloaked := CharacterDef.from_json("cloaked", who.to_json())
+	cloaked.worn = w.outfit("traveling")
+	var hood_of := func(f: LowpolyFigure) -> Array:
+		var pts: Array = []
+		var last := -1
+		for i in f.polygons.size():
+			if String(f.polygons[i]["piece"]) == "shape:hood":
+				last = i
+				for k in f.polygons[i]["corners"]:
+					pts.append(f.points[k])
+		return [pts, last]
+	var with_beard := LowpolyAssembler.assemble(library, cloaked.make_request(w))
+	cloaked.beard_hang = 0
+	var bare_chin := LowpolyAssembler.assemble(library, cloaked.make_request(w))
+	var first_beard := -1
+	for i in with_beard.polygons.size():
+		if first_beard < 0 and String(with_beard.polygons[i]["by"]) == LowpolyAssembler.BEARD:
+			first_beard = i
+	var hooded: Array = hood_of.call(with_beard)
+	t.check(int(hooded[1]) >= 0 and first_beard > int(hooded[1]) and hooded[0] == hood_of.call(bare_chin)[0]
+		and LowpolyAssembler.AFTER_ALL == GarmentItem.LAYERS.size() * 1000,
+		"over a cloak's lowered hood the beard is built after it, and the hood is just as it is with no beard",
+		"hood ends at %d, beard starts at %d" % [int(hooded[1]), first_beard])
+	who.beard_hang = 5
+	var longer := LowpolyAssembler.assemble(library, who.make_request(w))
+	t.check(lowest.call(longer) < lowest.call(jaw) - 3.0,
+		"a beard that hangs to the waist hangs lower than one to the lower chest (%.1f, %.1f)" % [lowest.call(longer), lowest.call(jaw)])
+	who.beard_tip = 3
+	var key := LowpolyAssembler.dress_key(who.make_request(w))
+	who.beard_hang = 0
+	t.check(key != LowpolyAssembler.dress_key(who.make_request(w)) and who.resolved(w).beard_tip == FacialHairSettings.DEFAULT_TIP
+		and who.beard_tip == 3,
+		"the beard is part of the dressed figure; with none hanging the tip resolves to the usual, and stays chosen")
+	who.beard_hang = 4
+	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(who.to_json())))
+	t.check(back.beard_hang == 4 and back.beard_tip == 3, "both are kept in the file")
+	# an older file: its long beard item is left out, and a character that wore it has the beard as its values
+	var data := w.to_json()
+	data["version"] = 20
+	(data["features"] as Dictionary)["face_accessory"] = {"long_beard": {"name": "Long beard", "category": "face_accessory",
+		"roles": ["hair"], "palettes": {"default": {"hair": "@hair"}},
+		"specials": [{"type": "long_beard", "params": {"length": 5, "width": 2, "point": 1, "jut": 1}}]}}
+	var elder_raw: Dictionary = (data["characters"] as Dictionary)["elder"]
+	elder_raw.erase("beard_hang")
+	elder_raw.erase("beard_tip")
+	elder_raw["accessory_id"] = "long_beard"
+	var old := Wardrobe.from_json(JSON.parse_string(JSON.stringify(data)))
+	var elder := old.character("elder")
+	t.check(old.item("long_beard") == null and elder.beard_hang == 5 and elder.beard_tip == 1 and elder.accessory_id.is_empty(),
+		"an older file's long beard is the character's own: its length the hang, its point the tip; the item is gone",
+		"%d %d '%s'" % [elder.beard_hang, elder.beard_tip, elder.accessory_id])
 
 
 static func _model(t: TestReport, library: LowpolyLibrary) -> void:
@@ -36,6 +131,7 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 			"%s builds with no warnings, with its hair and wearing everything it has" % who.name, ", ".join(f.warnings))
 
 	t.group("characters: what a character asks the assembler for")
+	_charm(w)
 	var who := CharacterDef.create("test", "Test")
 	who.body_id = "female_heavy"
 	who.head_shape = "boxy"
@@ -48,16 +144,16 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 	who.hair_front = "swept"                               # bangs need hair that stands on top: not built over a buzzed one
 	who.hair_back = "ponytail"
 	who.hair_tie = "flame 3"
-	who.accessory_id = "long_beard"
+	who.accessory_id = "test_charm"
 	who.accessory_palette = "no such palette"
 	who.worn = [{"item": "tunic", "palette": "rust"}, {"item": "gone", "palette": "default"},
-		{"item": "boots", "palette": "missing"}, {"item": "long_beard", "palette": "default"}]
+		{"item": "boots", "palette": "missing"}, {"item": "test_charm", "palette": "default"}]
 	var req := who.make_request(w)
 	t.check(req.body_id == "female_heavy" and req.head_shape == "boxy" and req.skin_tone == "deep"
 		and req.lids == "angry" and req.mouth == "frown", "body, head, skin, eyelids and mouth as saved")
 	t.check_equal(req.worn, [{"item": "tunic", "palette": "rust"}, {"item": "boots", "palette": "default"}],
 		"clothes the wardrobe has, in palettes it has (an item it lacks, or a feature, is left out)")
-	t.check_equal(req.features, [{"item": "long_beard", "palette": "default"}],
+	t.check_equal(req.features, [{"item": "test_charm", "palette": "default"}],
 		"the face accessory, a missing palette falling back to the first")
 	t.check(req.hair == {"cut_top": "buzz", "cut_sides": "short", "cut_back": "none", "cut_nape": "none", "hair_front": "none",
 		"hair_back": "ponytail", "hair_on_top": "none"} and req.hair_tie == "flame 3" and who.hair_front == "swept",
@@ -66,7 +162,7 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 
 	t.group("characters: the wardrobe keeps them whole")
 	w.add_character(who)
-	w.remove_item("long_beard")
+	w.remove_item("test_charm")
 	w.remove_item("tunic")
 	t.check(who.accessory_id == "" and not who.uses_item("tunic") and who.uses_item("boots"),
 		"deleting an item takes it off every character (its slot and the clothes)")
@@ -78,19 +174,20 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 static func _palettes_and_skin(t: TestReport) -> void:
 	t.group("characters: a palette renamed is renamed on whatever wears it")
 	var w := Wardrobe.create_default()
+	_charm(w)
 	var villager := w.character("villager")
 	var farmer := w.character("farmer")
-	villager.accessory_id = "long_beard"
-	farmer.accessory_id = "long_beard"                     # naming no palette: so, its first
-	w.item("long_beard").add_palette("with a ribbon")
+	villager.accessory_id = "test_charm"
+	farmer.accessory_id = "test_charm"                     # naming no palette: so, its first
+	w.item("test_charm").add_palette("with a ribbon")
 	villager.accessory_palette = "with a ribbon"
-	t.check(farmer.accessory_palette == "" and farmer.uses_item("long_beard") and villager.uses_item("long_beard"),
-		"the villager wears the long beard in a palette by name, the farmer in its first")
-	t.check(w.rename_palette("long_beard", "with a ribbon", "ribboned") and villager.accessory_palette == "ribboned"
-		and w.item("long_beard").has_palette("ribboned") and not w.item("long_beard").has_palette("with a ribbon"),
-		"that palette renamed: the villager's beard is in it under its new name")
+	t.check(farmer.accessory_palette == "" and farmer.uses_item("test_charm") and villager.uses_item("test_charm"),
+		"the villager wears the face accessory in a palette by name, the farmer in its first")
+	t.check(w.rename_palette("test_charm", "with a ribbon", "ribboned") and villager.accessory_palette == "ribboned"
+		and w.item("test_charm").has_palette("ribboned") and not w.item("test_charm").has_palette("with a ribbon"),
+		"that palette renamed: the villager's accessory is in it under its new name")
 	var before := farmer.make_request(w).features
-	t.check(w.rename_palette("long_beard", "default", "plain") and farmer.accessory_palette == "plain"
+	t.check(w.rename_palette("test_charm", "default", "plain") and farmer.accessory_palette == "plain"
 		and String((farmer.make_request(w).features[0] as Dictionary)["palette"]) == "plain"
 		and String((before[0] as Dictionary)["palette"]) == "default",
 		"the first palette renamed: a wearer that named none names it now, and looks as it did")
@@ -165,7 +262,7 @@ static func _hair_and_eyes(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(_all_colored(bald, full_beard, red) and _face_has(bald, GameColors.brow_from_hair(red)),
 		"bald: the beard and the brows are still red (a bald head's used to be dark brown, whoever it was)")
 	var elder := LowpolyAssembler.assemble(library, w.character("elder").make_request(w))
-	t.check(_all_colored(elder, "long_beard", GameColors.hair_color("gray")),
+	t.check(_all_colored(elder, LowpolyAssembler.BEARD, GameColors.hair_color("gray")),
 		"so the starter elder, balding, has a gray beard")
 	for area in FacialHairSettings.PARTS:
 		who.set(area, "stubble")

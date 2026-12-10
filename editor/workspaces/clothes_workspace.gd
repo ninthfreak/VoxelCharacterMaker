@@ -84,6 +84,7 @@ func make_request() -> CharacterRequest:
 		request.features = []
 		request.hair = {}                                # its bare body: no hair, no beard, no glasses or mask either
 		request.facial = {}
+		request.beard_hang = 0
 		request.glasses = {}
 		request.mask = {}
 		request.held = []

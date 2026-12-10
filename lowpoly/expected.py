@@ -108,7 +108,8 @@ def cases(tables):
 
 # (body, head, outfit or what is worn, hair: a stock style's name, the values, or None for a bald head, hair color,
 # facial hair: {area: length}, features: a face accessory, mask: the character's mask values, drawn over the face,
-# ears: a kind of ear, heads.EAR_KINDS; the usual if not given)
+# ears: a kind of ear, heads.EAR_KINDS; the usual if not given; beard: the character's beard that hangs, (hang, tip),
+# none if not given)
 SHORT = "Short back and sides"
 DRESSED = [("female_average", "round", outfit, style, "black")
            # every hair that hangs or is tied, under each outfit (the traveling one has a cloak, its hood lowered)
@@ -137,10 +138,13 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("male_heavy", "strong", [("tunic", "default"), ("test_hood_lined", "default")], "Long, parted", "black"),
            ("male_short", "heart", [("shirt", "default"), ("test_hood_down", "default")], "Bob with bangs", "auburn"),
            ("female_slim", "diamond", [("shirt", "default"), ("test_bun_top", "default"), ("test_horns", "default")], "Spiky", "blond"),
+           # beards that hang (the character's two values): from the jaw, with hair on the cheeks; from the chin under
+           # a goatee alone, long and pointed; to the waist and blunt, on a heavy body
            ("male_average", "round", [("shirt", "default"), ("test_pauldrons", "default")],
-            "Balding", "gray", fh.values(fh.PARTS, "medium"), [("long_beard", "default")]),
-           ("female_short", "boxy", [("bodice", "default"), ("test_beard_long", "default"), ("test_ponytail_high", "default")],
-            "Buzz cut", "black"),
+            "Balding", "gray", fh.values(fh.PARTS, "medium"), [], {}, hd.EAR_KIND, (3, 2)),
+           ("female_short", "boxy", [("bodice", "default"), ("test_ponytail_high", "default")],
+            "Buzz cut", "black", fh.values(("goatee",), "short"), [], {}, hd.EAR_KIND, (5, 3)),
+           ("male_heavy", "strong", [("tunic", "default")], None, "gray", fh.values(fh.PARTS, "long"), [], {}, hd.EAR_KIND, (5, 0)),
            ("male_slim", "heart", [("shirt", "default"), ("test_bun_nape", "default")], "Ponytail", "teal 3"),
            ("female_heavy", "diamond", [("tunic", "default"), ("test_hood_shaped", "default")], "Bun", "auburn"),
            # layers: worn in an order that is not the layers' (armor first, underclothes last), so that the order worn
@@ -233,7 +237,6 @@ def test_items(wardrobe):
                                 cowl_length=3),
         "test_hood_down": like("cloak", "hood", raised=False, depth=2, lined=True, cowl_length=0),
         "test_hood_shaped": like("cloak", "hood", raised=True, opening=0, brim=0, fullness=3, peak=2, cowl_length=2),
-        "test_beard_long": own("long_beard", length=5, width=1, point=3, jut=2),
         "test_ponytail_high": own("ponytail", height=3, length=5, thickness=1, tie=False),
         "test_bun_top": own("bun", position="top", size=3),
         "test_bun_nape": own("bun", position="nape", size=1),
@@ -311,10 +314,11 @@ def dressed(tables, wardrobe):
         features = case[6] if len(case) > 6 else []                      # a face accessory
         mask = case[7] if len(case) > 7 else {}                          # a mask: the bangs are left off under it
         ears = case[8] if len(case) > 8 else hd.EAR_KIND                # the kind of ear
+        hang, tip = case[9] if len(case) > 9 else (0, drawn.DEFAULT_TIP)   # a beard that hangs
         cut, tie = hair_of(tables, style)
         worn = wardrobe.outfit(outfit) if isinstance(outfit, str) else outfit
         body = figure_from_files(body_id, head_name, ears)
-        look = ld.dress(body, wardrobe, worn, features=wardrobe.hair(cut, tie) + features + wardrobe.beard(facial), hair=hair,
+        look = ld.dress(body, wardrobe, worn, features=wardrobe.hair(cut, tie) + features + wardrobe.beard(facial, hang=hang, tip=tip), hair=hair,
                         masked=bool(mask))
         polys = [{"points": [[round(float(x), 3) for x in v] for v in q["pts"]], "color": rgb(q["rgb"]), "by": q["by"] or ""}
                  for q in look.polys]
@@ -329,7 +333,7 @@ def dressed(tables, wardrobe):
         out.append({"body": body_id, "head": head_name, "ears": ears, "outfit": outfit if isinstance(outfit, str) else "",
                     "worn": [[i, pal] for i, pal in worn], "items": {i: extra[i] for i, _ in worn if i in extra},
                     "hair": cut, "hair_tie": tie, "hair_color": hair, "features": [[i, pal] for i, pal in features],
-                    "facial": facial, "mask": mask, "notes": look.notes, "polygons": polys, "cloths": cloths,
+                    "facial": facial, "beard": {"hang": hang, "tip": tip}, "mask": mask, "notes": look.notes, "polygons": polys, "cloths": cloths,
                     "custom_poses": {"twist": TWIST} if cloths else {}})
     return out
 

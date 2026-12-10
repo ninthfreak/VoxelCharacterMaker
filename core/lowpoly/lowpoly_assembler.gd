@@ -30,7 +30,7 @@ extends RefCounted
 ## stubble hides the mouth under it.
 ##
 ## Special shapes come last, measured from the figure as dressed: straps (LowpolyShapes) lie on the chest and bend
-## with it; the shapes of their own (LowpolyDrawn: long beard, ponytail, bun, horns, pauldrons) follow the head or the
+## with it; the shapes of their own (LowpolyDrawn: a beard, ponytail, bun, horns, pauldrons) follow the head or the
 ## shoulders; a hood (LowpolyHood) is built after them when raised, so that it stands clear of them; skirts and capes
 ## are hanging cloth (LowpolyCloth), kept on the figure and laid afresh for every pose, over everything worn and over
 ## the cloths before them. A skirt's waistband covers the waist as a garment would.
@@ -72,9 +72,16 @@ static func assemble(library: LowpolyLibrary, req: CharacterRequest) -> LowpolyF
 ## What dress() depends on, as text: two requests with the same key dress the same figure. Everything but the face's
 ## own choices (eye set and its colors, lids, mouth, brow color): the body, head and its ears, skin tone and what is worn, with each
 ## worn item and feature as it is now, so that any change to them is seen however it was made.
+## The character's beard that hangs, as the figure names it ("by").
+const BEARD := "beard"
+## Above every stack order (GarmentItem.stack_order: a layer's rank, 0 to 4, * 1000 + a draw order under 1000): the
+## hanging beard's place. Five layers (GarmentItem.LAYERS; a test holds the two together).
+const AFTER_ALL := 5 * 1000
+
+
 static func dress_key(req: CharacterRequest) -> String:
 	var parts: Array = [req.body_id, req.head_shape, req.ears, req.skin_tone, req.hair_color, req.solo_item, req.worn, req.features,
-		FacialHairSettings.clean(req.facial), req.mustache_shape, _hair_of(req), req.hair_tie]
+		FacialHairSettings.clean(req.facial), req.mustache_shape, req.beard_hang, req.beard_tip, _hair_of(req), req.hair_tie]
 	var w := req.wardrobe
 	if w != null:
 		parts.append(w.get_instance_id())
@@ -190,6 +197,12 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 		_grow_hair(base, head, raise, whiskers, hair, req)
 	var shapes: Array = []
 	var layers: Array = _layers(req, base.warnings, shapes) if req.wardrobe != null else []
+	if req.beard_hang > 0:                                # the character's own too: a beard that hangs, built after every
+		# other shape that lies on the figure (all stack below AFTER_ALL), so that it lies over what is at the neck, a
+		# lowered hood's collar too; a raised hood still comes after it and stands clear of it
+		shapes.append([false, AFTER_ALL, shapes.size(), BEARD, "beard",
+			LowpolyDrawn.beard_params(req.beard_hang, req.beard_tip, FacialHairSettings.clean(req.facial).has("cheeks")),
+			{"hair": CharacterRequest.hair_tones(req)[1]}])
 	var surface := {}
 	var bare_count := base.points.size()                 # the body's corners, then the head's (after hair and facial hair)
 	if not layers.is_empty() or not whiskers.is_empty() or grown:  # hair on a bare figure is dressed all the same
@@ -571,6 +584,7 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 			"skirt": made = LowpolyShapes.skirt(fit, params, colors, item_id)
 			"cape": made = LowpolyShapes.cape(fit, params, colors, item_id)
 			"hood": made = LowpolyHood.hood(fit, params, colors, item_id)
+			"beard": made = LowpolyDrawn.build(fit, kind, params, colors, item_id)
 			_:
 				if SpecialItem.OWN_SHAPES.has(kind):
 					made = LowpolyDrawn.build(fit, kind, params, colors, item_id)

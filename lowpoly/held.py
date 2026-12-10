@@ -655,7 +655,7 @@ SPOTS = ("hip_L", "hip_R", "back")
 HIP_LEAN = 30.0       # degrees: at a hip the lower end swings back this much
 BACK_LEAN = 35.0      # on the back it lies across this much
 CARRY_CLEAR = 0.2     # units between the body (or what it wears) and the item
-CARRY_NOT_CLEAR_OF = ("shape:ponytail", "shape:long_beard", "shape:bun", "shape:horns", "shape:hair")
+CARRY_NOT_CLEAR_OF = ("shape:ponytail", "shape:beard", "shape:bun", "shape:horns", "shape:hair")
 SPOT_FRAMES = {"hip_L": np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]),
                "hip_R": np.array([[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]),
                "back": np.array([[-1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, 1.0]])}

@@ -89,7 +89,8 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Clothing layers (underclothes, clothes, outerwear, armor, over everything) | built in Python (`dress.py`, rule 6) and in the game, checked polygon for polygon; the highest layer shows, at the thickness of the thickest thing worn there |
 | Special shapes: straps, skirt, cape | built, with every setting the voxel ones have; all seven starter outfits dress all twelve bodies, in every test pose (`renders/special_shapes.png`, `renders/special_shapes_moving.png`, `renders/bodies_builds.png`) |
 | Facial hair: four areas of the face, each none, stubble, short, medium or long | built, on every head; colors follow the hair and the skin as in the game (`renders/facial_hair.png`). The parts and the length are the game's own settings now (wardrobe file and editor); its three facial hair items were converted to them |
-| Special shapes: hood, and the shapes of their own (long beard, ponytail, bun, horns, pauldrons) | built, in Python and the game, checked against each other (`renders/hood.png`, `renders/shape_types.png`). The old drawn shape is kept in a file but not drawn |
+| Special shapes: hood, and the shapes of their own (ponytail, bun, horns, pauldrons) | built, in Python and the game, checked against each other (`renders/hood.png`, `renders/shape_types.png`). The old drawn shape is kept in a file but not drawn |
+| A beard that hangs: how far (none, 1 to 5) and its tip (blunt to pointed), the character's own; from the whole jaw with hair on the cheeks, else from the chin | built, in Python (`drawn.beard`) and the game, checked polygon for polygon (`renders/beards_hanging.png`). It replaced the long beard item |
 | Hair: a cut (four areas of the scalp, each none, stubble, buzz, short, medium or long), a front, a back, something on top | built, on every head, in Python (`hair.py`) and the game (`LowpolyHair`), checked polygon for polygon; the character's own values, with 13 stock styles that are named sets of them (`renders/hair.png`). There is no hair item |
 | Edge style (soft / hard) | not carried over. The boots ask for "hard" and are built soft |
 | Heads | all five (round, boxy, diamond, strong, heart) as rounded forms, bolder since 2026-12 and each about the round head's volume, the face's lower outer corners cut: 128 polygons each on a character (104, and 12 an octagon ear, 11 a pointed one; the file has every kind of ear, 198), same layout; any head goes on any body (`renders/head_shapes.png`; `docs/NOTES.md` 4zzzk) |
@@ -298,6 +299,22 @@ The **length** works the way bulk works on clothes:
 - **medium** and **long**: grown out from the face by half a step and a whole step of bulk (`LENGTHS`), with edges
   like a sleeve's. The chin grows downward, so a long beard hangs lower.
 
+A **beard that hangs** below the chin is two more values on the character: how far (`beard_hang`: none, or 1 to 5,
+upper chest to waist, `2 + 2 * hang` units below the chin) and its tip (`beard_tip`: 0 blunt to 3 pointed). It is a
+loft of rings, made on the dressed figure (`drawn.beard`, `LowpolyDrawn.beard`):
+
+- **from the jaw**, when the cheeks have hair: its top three rings follow the dressed head's jaw ring at three heights
+  (28.8, 27.5, 26), standing 0.5 to 1 off it, with a flat back a little in front of the ears; then eight rings down
+  to the tip. It widens a little below the chin when long, narrows to the tip by the tip setting, has a straight
+  front, and its back runs down the chest clear of it (`JAW_ROWS`, `HANG_SHARES`);
+- **from the chin**, otherwise: the old long beard's sections at width 3 and no jut, hung clear of the chest.
+
+Its color is the hair color. It is built after every other shape that lies on the figure (`dress.AFTER_ALL`), so
+that it lies over what is at the neck, a lowered hood's collar too; a raised hood still comes after it.
+
+Every shape of its own is one closed surface facing out: its faces are wound from its rings' order and the piece is
+turned out as a whole by its volume (`drawn.outward`). `check.py` holds every setting to that.
+
 Every part is made of the head's own polygons. The polygons a part covers are cut along its edge, the leftover pieces
 are joined back together where their colors match, and the ordinary garment rules recolor or lift the parts, so
 facial hair follows each head's shape. A mustache that is more than stubble hangs over the mouth, so the mouth is cut
@@ -381,7 +398,7 @@ rule grown up: four sides and a knee each, and smooth.
 | `dress.py` | a whole character from the wardrobe file: body, skin tone, eyes, mouth, features (hair, facial hair) and garments (see the note below). Every polygon it makes says which worn item made it |
 | `specials.py` | the special shapes: straps, skirt, cape, with the voxel generators' settings; the hood and the shapes of their own are in the next two files |
 | `hood.py` | the hood, raised or lowered |
-| `drawn.py` | the shapes of their own (long beard, ponytail, bun, horns, pauldrons): a loft of oval sections from each type's settings |
+| `drawn.py` | the shapes of their own (ponytail, bun, horns, pauldrons): a loft of oval sections from each type's settings; and the character's beard that hangs, from the jaw or the chin |
 | `facial_hair.py` | facial hair: four areas of the face and a length for each, cut into the head's own polygons |
 | `hair.py` | hair: the cut (four areas of the scalp and a length for each), bangs and a bob, cut into the head's own polygons; hair that hangs, spikes and a crest, built on the dressed figure |
 | `hang.py` | hanging cloth: how a skirt or a cape is laid over the figure in a pose |
@@ -510,7 +527,8 @@ All of these are the owner's to settle. Recommendations are recommendations.
      (`LENGTHS`). More lengths are one line each. A mustache or sideburns alone grown out a whole step stand off
      the face as much as a full beard does, which can read chunky (`renders/facial_hair.png`); each area now has
      its own length, so a shorter one is a choice on the character;
-   - the long beard is one of the shapes of their own: see 10.
+   - a beard that hangs is two more values on the character (see "A beard that hangs" above); it was the long
+     beard, one of the shapes of their own (10).
 8. **The mouth** is a first pass for the owner to react to: its size, its four shapes, its color, and whether a
    face has one at all. The game keeps the mouths in a small table next to the lid states (`core/mouths.gd`; `faces.py`
    draws from the same numbers, and `check.py` holds the two equal). Still to settle: how a mouth pairs with a lid
@@ -549,12 +567,12 @@ All of these are the owner's to settle. Recommendations are recommendations.
      and the default; brim; fullness at the back; cowl length, which for a lowered hood is its collar's);
    - **the shapes of their own** replace the voxel drawn shape (owner's choice: fixed types with a few settings, over
      hand-set sections or the cell drawing; `renders/drawn_shapes.png` is the comparison it was chosen from, and the
-     code that drew it is in commit `a8ef07e`). Five so far: long beard, ponytail, bun, horns, pauldrons. A new type
+     code that drew it is in commit `a8ef07e`). Four now: ponytail, bun, horns, pauldrons (the long beard became the character's own beard, 2026-12). A new type
      is a small function and its settings, here and in the game;
    - weak spots: an arm raised or reaching forward goes through the hood's cowl, which follows the chest (as an arm
      swung back goes through a cape's edge); over a ponytail the raised hood bulges in a rough ridge; a lowered hood's
      lining faces up and is hidden by the head at a low camera; a pauldron sinks into the shoulder when the arm goes
-     overhead (the arm is one rigid piece at the shoulder); a hand reaching forward goes through a long beard; from
+     overhead (the arm is one rigid piece at the shoulder); a hand reaching forward goes through a beard that hangs; from
      straight in front the big head hides much of a pauldron.
 
 11. **Hair** is built from the mock-ups the owner approved ("I think that covers it well enough"). Calls made while

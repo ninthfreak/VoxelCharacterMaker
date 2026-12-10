@@ -3,7 +3,7 @@ class_name SpecialItem
 extends RefCounted
 
 ## Special shapes: pieces the region-and-bulk system cannot express -- skirts, capes, straps, hoods, and
-## shapes of their own fixed at a place on the figure (a long beard, a ponytail, a bun, horns, pauldrons) (SPEC.md
+## shapes of their own fixed at a place on the figure (a ponytail, a bun, horns, pauldrons) (SPEC.md
 ## section 7.4). An item can carry several, alongside its regions; each has a few settings, and lengths are named by
 ## body bands ("to the knee"), not heights.
 ##
@@ -14,6 +14,10 @@ extends RefCounted
 ## The voxel figure's drawn shape ("shape": cells drawn in a box at an anchor) has no low-poly form. The owner chose
 ## fixed types with settings instead (2026-11). An old file's drawn shape under the chin becomes a long beard, one at
 ## the nape a ponytail (GarmentItem.from_json); any other is kept in the file, with its drawing, and not drawn.
+##
+## The long beard was a type too, worn as a face accessory, until 2026-12: a beard is the character's own now (two
+## values, CharacterDef.beard_hang and beard_tip), and an older file's long beard becomes them as it is read
+## (Wardrobe.from_json).
 
 const OPENINGS: Array[String] = ["none", "wrap", "front"]
 const SIDES: Array[String] = ["left", "right"]
@@ -39,11 +43,13 @@ const ANCHORS := {
 
 ## The types an item can be given. The old drawn shape is not among them: it is only read from old files.
 static func types() -> Array[String]:
-	return ["skirt", "cape", "hood", "straps", "long_beard", "ponytail", "bun", "horns", "pauldrons"]
+	return ["skirt", "cape", "hood", "straps", "ponytail", "bun", "horns", "pauldrons"]
 
 
 ## The shapes of their own.
-const OWN_SHAPES: Array[String] = ["long_beard", "ponytail", "bun", "horns", "pauldrons"]
+const OWN_SHAPES: Array[String] = ["ponytail", "bun", "horns", "pauldrons"]
+## The type a long beard was, before it was the character's own (it is read from older files only).
+const OLD_BEARD := "long_beard"
 const BUN_POSITIONS: Array[String] = ["top", "back", "nape"]
 
 
@@ -55,7 +61,7 @@ static func roles_of(type: String) -> Dictionary:
 		"skirt", "cape": return {"cloth": "warm gray 3", "hem": GameColors.DEFAULT}
 		"hood": return {"cloth": "warm gray 3", "lining": "brown 2"}
 		"straps": return {"strap": "brown 2"}
-		"long_beard", "bun": return {"hair": GameColors.REF_HAIR}
+		"bun": return {"hair": GameColors.REF_HAIR}
 		"ponytail": return {"hair": GameColors.REF_HAIR, "tie": "brown 2"}
 		"horns": return {"horn": "cool gray 4"}
 		"pauldrons": return {"plate": "cool gray 2"}
@@ -80,7 +86,7 @@ static func display_name(type: String) -> String:
 		"cape": return "Cape"
 		"shape": return "Drawn shape (old)"
 		"straps": return "Shoulder straps"
-		"long_beard": return "Long beard"
+		"long_beard": return "Long beard (old)"
 		"ponytail": return "Ponytail"
 		"bun": return "Bun"
 		"horns": return "Horns"
@@ -93,7 +99,6 @@ static func display_name(type: String) -> String:
 static func anchor_description(type: String, params: Dictionary = {}) -> String:
 	match type:
 		"hood": return "Up: over the head. Down: a collar on the back."
-		"long_beard": return "From under the lip, straight down the chest."
 		"ponytail": return "Tied at the back of the head, hanging clear."
 		"bun": return "On top, at the back, or at the nape."
 		"horns": return "A pair, from the forehead."
@@ -156,14 +161,6 @@ static func param_spec(type: String) -> Array:
 			{"name": "mirror", "label": "Mirror onto the other side", "type": "bool", "default": true},
 			# the drawing itself: kept in the file, not edited with a control
 			{"name": "cells", "label": "Shape", "type": "cells", "default": []},
-		]
-		"long_beard": return [
-			{"name": "length", "label": "Length", "type": "int", "default": 3, "min": 1, "max": 5},
-			{"name": "width", "label": "Width", "type": "int", "default": 3, "min": 1, "max": 4},
-			{"name": "point", "label": "Point", "type": "int", "default": 2, "min": 0, "max": 3,
-				"hint": "0 is blunt, 3 comes to a point"},
-			{"name": "jut", "label": "Lean", "type": "int", "default": 0, "min": 0, "max": 3,
-				"hint": "0 hangs straight down; higher leans its tip forward"},
 		]
 		"ponytail": return [
 			{"name": "height", "label": "Height", "type": "int", "default": 1, "min": 0, "max": 3,

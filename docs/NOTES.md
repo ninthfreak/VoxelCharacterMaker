@@ -4156,6 +4156,48 @@ stuck out past the face like a blade. The owner chose B.
   while there is no mustache; a shape chosen is kept, grayed out where it stands, while the mustache is off.
 - **Not possible this way**: a handlebar (its ends would leave the face) and anything thicker than a long length.
 
+## 4zzzp. A beard that hangs (owner, 2026-12: Karl Marx's and Ultron's human form's "big beards, not just from the chin but from the whole bottom of the face"; the plan, "the beard as two values on the character replacing the long-beard item": "Yes, go ahead")
+
+- **Two values on the character, not an item**: `beard_hang`, none or 1 to 5 (upper chest, chest, lower chest,
+  belly, waist: `2 + 2 * hang` units below the chin), and `beard_tip`, 0 blunt to 3 pointed (narrow, 2, by default).
+  Wardrobe file version 21. "A few values on the character beat a maker": the long beard was an item with four
+  settings in the face accessory slot, and every character with a beard would have needed one.
+- **Where it grows from follows the cheeks**: with hair on the cheeks (any length), from the whole jaw; without, from
+  the chin, as the long beard item did. So a goatee and mustache with a hanging beard is a chin beard; a full beard
+  that hangs is Marx's.
+- **The jaw beard** is a loft of 16-point rings made on the dressed figure (`drawn.jaw_beard`,
+  `LowpolyDrawn.jaw_beard`): three rings follow the dressed head's jaw (ray-cast from the head's middle to the
+  outside of its ring at 28.8, 27.5 and 26), standing 0.5, 0.75 and 1 off it, cut flat 0.6 in front of the head's
+  depth middle so the ears stay clear; then eight rings to the tip. Below the chin it widens by 0.12 a unit of
+  length past 6 (a long beard spreads), then rounds in to a tip `0.6 * (1 - tip / 3)` of that width (a pointed tip
+  is a point): over the whole of a short beard, over the lower 60% of one 8 or longer. Its front is one straight
+  line, its back runs down the chest 0.35 clear of it. Capped at the top, and at the tip unless it is a point.
+- **The chin beard** is the long beard's own sections at width 3, no jut, with the length and point from the two
+  values, hung clear of the chest as before.
+- **Old files**: a version 20 or older wardrobe's items with a long beard special are dropped, and every character
+  that wore one gets its length as the hang (3 if it had none) and its point as the tip. The starter wardrobe's
+  elder has a beard to the lower chest. The face accessory slot is kept, empty, for a wardrobe's own; its menu on the
+  Character tab is grayed out while there are none, saying why.
+- **The editor**: "Beard hangs to" and "Beard tip" under "All four" on the Character tab's Face & hair page; the
+  tip is grayed out while none hangs. Each choice is one undo step.
+- **Checked**: the Python and the game make the same corners (three dressed cases in the expected file: from the
+  jaw on a balding head with pauldrons, from the chin under a goatee, to the waist and blunt on a heavy bald body);
+  the starter elder; that a longer beard hangs lower; an old file's long beard becomes the values.
+- **Built after every other shape that lies on the figure** (`dress.AFTER_ALL`, `LowpolyAssembler.AFTER_ALL`), so
+  that it lies over a lowered hood's collar. Built first (as the long beard was, being a feature), the collar was
+  then made round it and stood in front of it, a ruff over the beard's top half. A raised hood still comes after it.
+- **The shapes of their own had faces turned in** (found by the new surface check, not by looking): each face of a
+  loft was turned out on its own, by which side of the piece's middle it faced, and where a piece is sheared that
+  goes wrong. Every chin beard of the shortest hang had one, and so did the ponytail at 768 of 1,440 body and
+  setting pairs (the game culls back faces, so those faces were holes). Now every face is wound from the rings'
+  order and the whole piece is turned out once by its volume (`drawn.outward`, `LowpolyDrawn.outward`). `check.py`
+  holds the beard on every key body at every hang, and the ponytail, bun, horns and pauldrons at every setting on two
+  bodies, to one closed surface facing out; the jaw beard also to nothing of the figure under it inside it.
+- **Weak spots**: a hand reaching forward goes through it, as it did through the long beard; with no cheeks and a
+  long mustache the chin beard starts under the mouth and leaves the jaw bare, which is what "from the chin" means.
+  A pointed tip on a jaw beard of chest length or more reads as a rounded spade with a small point, not a V: the
+  tip rounds in over the lower 60%. Over a lowered hood the beard leans forward to clear the collar.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

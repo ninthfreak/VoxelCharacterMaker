@@ -75,11 +75,16 @@ extends RefCounted
 ##      no. An older file's character has the usual lashes.
 ##  20  a saved character's mustache has a shape (owner, 2026-12; FacialHairSettings.MUSTACHE_SHAPES):
 ##      "mustache_shape", full, toothbrush, pencil or walrus. An older file's character has the full one, as it had.
+##  21  a saved character's beard can hang below the chin (owner, 2026-12): "beard_hang", 0 for none or 1 to 5, and
+##      "beard_tip", 0 blunt to 3 pointed. With hair on the cheeks it grows from the whole jaw, otherwise from the
+##      chin. There is no long beard item: an older file's face accessories with a long beard are left out as it is
+##      read, and a character that wore one has its length as the hang and its point as the tip (its width, its lean
+##      and a color of its own are lost; it is the hair color now). A long beard on any other item is left off it.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 20                 ## 20: a mustache's shape (19: long lashes; 18: its ears; 17: an eye size...)
+const VERSION := 21                 ## 21: a beard that hangs (20: a mustache's shape; 19: long lashes; 18: ears...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed
@@ -346,13 +351,10 @@ func _skirt_item(id: String, label: String, settings: Dictionary) -> GarmentItem
 
 
 func _add_starter_features() -> void:
-	# (Hair and facial hair are no items: a character has a few values for each, HairSettings and FacialHairSettings.)
-	# A face accessory: optional, hung under the chin, worn with facial hair or without.
-	var long_beard := GarmentItem.create_feature("long_beard", "Long beard", "face_accessory")
-	long_beard.roles = ["hair"]
-	long_beard.palettes = {"default": {"hair": GameColors.REF_HAIR}}
-	long_beard.add_special("long_beard")
-	add_item(long_beard)
+	# None: hair and facial hair, a beard that hangs among them, are no items (a character has a few values for each,
+	# HairSettings and FacialHairSettings). The face accessory slot is kept for what may come; the long beard was in it
+	# until 2026-12.
+	pass
 
 
 # -------------------------------------------------------------------- items --
@@ -602,7 +604,7 @@ func _add_starter_characters() -> void:
 	elder.skin_tone = "brown"
 	elder.hair_color = "gray"                            # balding: gray round the sides, and his beard and his brows
 	elder.set_hair(HairSettings.style_values("Balding"))
-	elder.accessory_id = "long_beard"
+	elder.beard_hang = 3                                 # from the chin: he has no hair on his cheeks
 	elder.worn = outfit("robe")
 	add_character(elder)
 
@@ -808,6 +810,21 @@ static func from_json(data: Dictionary) -> Wardrobe:
 			if raw_held[item_id3] is Dictionary:
 				w.items[String(item_id3)] = GarmentItem.from_json(String(item_id3), raw_held[item_id3], GarmentItem.HELD)
 
+	# Before version 21 a long beard was a face accessory: it is the character's own now (beard_hang, beard_tip).
+	var old_beards := {}                                 ## a long beard item's id -> its settings
+	if version < 21:
+		for item_id4 in w.items.keys():
+			var it4: GarmentItem = w.items[item_id4]
+			var kept: Array = []
+			for sp in it4.specials:
+				if String((sp as Dictionary).get("type", "")) != SpecialItem.OLD_BEARD:
+					kept.append(sp)
+				elif it4.is_feature() and not old_beards.has(item_id4):
+					old_beards[item_id4] = (sp as Dictionary).get("params", {})
+			it4.specials = kept
+			if old_beards.has(item_id4):
+				w.items.erase(item_id4)
+
 	var raw_eyes: Dictionary = data.get("eye_sets", {})
 	for set_id in raw_eyes.keys():
 		w.eye_sets[String(set_id)] = EyeSet.from_json(String(set_id), raw_eyes[set_id])
@@ -834,6 +851,12 @@ static func from_json(data: Dictionary) -> Wardrobe:
 				var wore := String((raw_one as Dictionary).get("hair_id", ""))
 				if version < 14 and old_hair.has(wore):
 					_from_old_hair(c, old_hair[wore], String((raw_one as Dictionary).get("hair_palette", "")), version)
+				if old_beards.has(c.accessory_id):
+					var p: Dictionary = old_beards[c.accessory_id]
+					c.beard_hang = clampi(LowpolyShapes._whole(p.get("length", 3), 3), 1, FacialHairSettings.HANG_MAX)
+					c.beard_tip = clampi(LowpolyShapes._whole(p.get("point", 2), 2), 0, FacialHairSettings.TIP_MAX)
+					c.accessory_id = ""
+					c.accessory_palette = ""
 				w.characters[String(character_id)] = c
 
 	# Version 13. An older file has neither: it opens with the starters.

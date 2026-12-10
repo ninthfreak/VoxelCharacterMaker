@@ -1,4 +1,4 @@
-"""Shapes of their own, fixed at a place on the figure: the long beard, the ponytail, the bun, horns and pauldrons.
+"""Shapes of their own, fixed at a place on the figure: the beard, the ponytail, the bun, horns and pauldrons.
 
 The owner's choice (2026-11): fixed types, each with a few settings, rather than a drawing. The voxel figure drew these
 as cells in a 17 by 7 by 21 box; that drawing has no low-poly form, and the comparison the owner chose from is
@@ -13,8 +13,10 @@ point, a tip. Where a section is, is given in its anchor's own directions:
   c   the anchor's third direction (forward under the chin, up at the back of the head and the brow, back at the crown,
       forward at a shoulder)
 
-  long_beard  from under the lower lip, hanging straight down over the chin and the chest: length, width, point (blunt
-              to pointed), jut (how far its tip leans forward)
+  beard       the character's own (two values, not an item): how far it hangs below the chin (1 to 5) and its tip
+              (blunt to pointed). With hair on the cheeks it grows from the whole jaw, sideburn to sideburn
+              (jaw_beard); otherwise from under the lower lip, over the chin (long_beard: it was an item, the long
+              beard, with a width and a jut of its own too, until 2026-12)
   ponytail    from the back of the head: height (from the nape up to the crown), length, thickness, and a tie in its own
               color
   bun         on the head: position (top, back or nape), size
@@ -39,8 +41,8 @@ SIDES = 8                       # points round every section
 CLEAR = 0.35                    # how far a beard or a tail stays off what it hangs over
 
 X, Y, Z = np.eye(3)
-TYPES = ("long_beard", "ponytail", "bun", "horns", "pauldrons")
-ROLES = {"long_beard": ("hair",), "ponytail": ("hair", "tie"), "bun": ("hair",), "horns": ("horn",), "pauldrons": ("plate",)}
+TYPES = ("ponytail", "bun", "horns", "pauldrons")       # the beard is the character's own, built from its values (beard)
+ROLES = {"beard": ("hair",), "ponytail": ("hair", "tie"), "bun": ("hair",), "horns": ("horn",), "pauldrons": ("plate",)}
 
 
 def _unit(v):
@@ -142,6 +144,7 @@ def hang_beard(sections, frame, m, P, p):
 # cheeks it grows from the whole jaw (jaw_beard); otherwise from the chin, as the long beard item did (long_beard).
 HANGS = (0, 1, 2, 3, 4, 5)       # 0: none
 TIPS = (0, 1, 2, 3)              # blunt to pointed
+DEFAULT_TIP = 2                  # the tip of a beard given none (narrow)
 BEARD_WIDTH = 3                  # the beard from the chin: the long beard item's width and jut, as it had them
 JAW_ROWS = ((BEARD_TOP, 0.5), (27.5, 0.75), (CHIN_Z, 1.0))   # the jaw's rows (head heights), how far the beard stands off the jaw there
 JAW_BACK = 0.6                   # its back at the jaw, this far in front of the head's depth center (the ear is just behind)
@@ -228,7 +231,7 @@ def jaw_beard(m, hang, tip, P):
     for z, shape, cy in rows[1:]:
         slope = max(slope, (y0 - (cy + float(shape[:, 1].min()))) / (z0 - z))
     for z, a, back, _ in hung:
-        slope = max(slope, (y0 - (back - LEAST)) / (z0 - z))
+        slope = max(slope, (y0 - (back - (LEAST if a > 0.0 else 0.0))) / (z0 - z))
     rings = []; centers = []
     for z, shape, cy in rows:
         front = y0 - slope * (z0 - z); here = cy + float(shape[:, 1].min())
@@ -253,20 +256,32 @@ def loft_rings(rings, centers, rgb, follows):
     four-cornered polygon between each two rings, a cap on each end that is not a point."""
     polys = []
 
-    def put(pts, center):
-        pts = np.array(pts); nrm = np.zeros(3)
-        for i in range(len(pts)): nrm += np.cross(pts[i], pts[(i + 1) % len(pts)])
-        if nrm @ (pts.mean(axis=0) - center) < 0: pts = pts[::-1].copy()
-        polys.append(dict(pts=pts, rgb=rgb, shares=[follows] * len(pts), part=max(follows, key=follows.get)))
+    def put(pts):
+        polys.append(dict(pts=np.array(pts), rgb=rgb, shares=[follows] * len(pts), part=max(follows, key=follows.get)))
 
     for i in range(len(rings) - 1):
-        A, B = rings[i], rings[i + 1]; mid = 0.5 * (centers[i] + centers[i + 1])
+        A, B = rings[i], rings[i + 1]
         if len(B) == 1:
-            for k in range(len(A)): put([A[k], A[(k + 1) % len(A)], B[0]], mid)
+            for k in range(len(A)): put([A[k], A[(k + 1) % len(A)], B[0]])
             continue
-        for k in range(len(A)): put([A[k], A[(k + 1) % len(A)], B[(k + 1) % len(B)], B[k]], mid)
-    put(rings[0], centers[1])
-    if len(rings[-1]) > 1: put(rings[-1], centers[-2])
+        for k in range(len(A)): put([A[k], A[(k + 1) % len(A)], B[(k + 1) % len(B)], B[k]])
+    put([rings[0][0]] + list(rings[0][:0:-1]))
+    if len(rings[-1]) > 1: put(rings[-1])
+    return outward(polys)
+
+
+def outward(polys):
+    """A closed piece, its faces wound from its rings' own order (so that every edge is crossed once each way), turned
+    to face out as a whole: if its volume comes out negative, every face is turned over. (A face turned on its own, by
+    which side of the piece's axis it faces, went wrong where the piece is sheared: the shortest beard from the chin,
+    a ponytail at many settings, each with a face turned in and so not drawn.)"""
+    volume = 0.0
+    for q in polys:
+        p = q["pts"]
+        for i in range(1, len(p) - 1): volume += float(np.dot(p[0], np.cross(p[i], p[i + 1])))
+    if volume < 0.0:
+        for q in polys:
+            q["pts"] = q["pts"][::-1].copy(); q["shares"] = q["shares"][::-1]
     return polys
 
 
@@ -312,7 +327,7 @@ def pauldrons(p):
     return [_sec(a * k, b, 0, w * k, t, "plate") for a, b, w, t in rows]
 
 
-SECTIONS = {"long_beard": long_beard, "ponytail": ponytail, "bun": bun, "horns": horns, "pauldrons": pauldrons}
+SECTIONS = {"ponytail": ponytail, "bun": bun, "horns": horns, "pauldrons": pauldrons}
 WIDTH_AXIS = {"pauldrons": "c"}          # which of the anchor's directions a section's width follows (else a)
 
 
@@ -356,37 +371,58 @@ def loft(sections, frame, colors, follows, width_axis="a", sign=1.0):
     part = max(follows[0], key=follows[0].get)
     polys = []
 
-    def put(pts, shares, rgb, center):
-        pts = np.array(pts); nrm = np.zeros(3)
-        for i in range(len(pts)): nrm += np.cross(pts[i], pts[(i + 1) % len(pts)])
-        if nrm @ (pts.mean(axis=0) - center) < 0: pts = pts[::-1].copy(); shares = shares[::-1]
-        polys.append(dict(pts=pts, rgb=rgb, shares=list(shares), part=part))
+    def put(pts, shares, rgb):
+        polys.append(dict(pts=np.array(pts), rgb=rgb, shares=list(shares), part=part))
 
     gray = (128, 128, 128)
-    for i in range(n - 1):
+    for i in range(n - 1):                                           # each wound from the rings' order: see outward
         a, b = rings[i], rings[i + 1]; rgb = colors.get(sections[i]["role"], gray)
-        mid = 0.5 * (cs[i] + cs[i + 1]); fa, fb = follows[i], follows[i + 1]
+        fa, fb = follows[i], follows[i + 1]
         if len(a) == 1 and len(b) == 1: continue
-        if len(a) == 1 or len(b) == 1:
-            tip, rim, ft, fr = (a[0], b, fa, fb) if len(a) == 1 else (b[0], a, fb, fa)
-            for k in range(SIDES): put([tip, rim[k], rim[(k + 1) % SIDES]], [ft, fr, fr], rgb, mid)
-            continue
-        for k in range(SIDES):
-            put([a[k], a[(k + 1) % SIDES], b[(k + 1) % SIDES], b[k]], [fa, fa, fb, fb], rgb, mid)
-    for i, beyond in ((0, 1), (n - 1, n - 2)):                       # close the ends that are not points
-        if len(rings[i]) > 1:
-            put(rings[i], [follows[i]] * SIDES, colors.get(sections[i]["role"], gray), cs[beyond])
-    return polys
+        if len(a) == 1:
+            for k in range(SIDES): put([a[0], b[(k + 1) % SIDES], b[k]], [fa, fb, fb], rgb)
+        elif len(b) == 1:
+            for k in range(SIDES): put([b[0], a[k], a[(k + 1) % SIDES]], [fb, fa, fa], rgb)
+        else:
+            for k in range(SIDES):
+                put([a[k], a[(k + 1) % SIDES], b[(k + 1) % SIDES], b[k]], [fa, fa, fb, fb], rgb)
+    if len(rings[0]) > 1:                                            # close the ends that are not points
+        put([rings[0][0]] + list(rings[0][:0:-1]), [follows[0]] * SIDES, colors.get(sections[0]["role"], gray))
+    if len(rings[-1]) > 1:
+        put(rings[-1], [follows[-1]] * SIDES, colors.get(sections[-1]["role"], gray))
+    return outward(polys)
+
+
+def beard_params(hang, tip, jaw):
+    """The settings the beard is built from: a character's hang and tip, and whether it grows from the jaw."""
+    return {"hang": int(hang), "tip": int(tip), "from": "jaw" if jaw else "chin"}
+
+
+def beard(fit, params, colors):
+    """The character's beard on the dressed figure (beard_params): [polygon dicts], [] for no hang."""
+    hang = int(np.clip(int(params.get("hang", 0)), 0, 5)); tip = int(np.clip(int(params.get("tip", 2)), 0, 3))
+    if hang < 1: return []
+    m = hd._Measure(fit)
+    if params.get("from") == "jaw":
+        P = np.array([v for q in fit._polys if not q["hidden"] and q["piece"] != "head" and q.get("band") != "neck" for v in q["pts"]])
+        rings, centers = jaw_beard(m, hang, tip, P)
+        return loft_rings(rings, centers, colors.get("hair", (128, 128, 128)), {"head": 1.0})
+    p = {"length": hang, "width": BEARD_WIDTH, "point": tip, "jut": 0}
+    sections = long_beard(p); frame = _chin(m)
+    P = np.array([v for q in fit._polys if not q["hidden"] and q["piece"] != "head" for v in q["pts"]])
+    return loft(hang_beard(sections, frame, m, P, p), frame, colors, [{"head": 1.0}] * len(sections))
 
 
 def build(fit, kind, params, colors, name=None):
-    """A shape of one of the TYPES on the dressed figure. Returns ([polygon dicts], notes)."""
+    """A shape of one of the TYPES, or the beard, on the dressed figure. Returns ([polygon dicts], notes)."""
     import specials
-    p = specials.settings(kind, params)
     name = name or kind
     info = fit.body.get("info", {})
     if kind != "pauldrons" and info.get("head") is None:
         return [], [f"{name}: no head to put it on"]
+    if kind == "beard":
+        return beard(fit, params, colors), []
+    p = specials.settings(kind, params)
     sections = SECTIONS[kind](p)
     corners = lambda head: np.array([v for q in fit._polys if not q["hidden"] and (head or q["piece"] != "head") for v in q["pts"]])
     if kind == "pauldrons":
@@ -401,9 +437,6 @@ def build(fit, kind, params, colors, name=None):
         return polys, []
     m = hd._Measure(fit)
     head = [{"head": 1.0}] * len(sections)
-    if kind == "long_beard":
-        frame = _chin(m)
-        return loft(hang_beard(sections, frame, m, corners(False), p), frame, colors, head), []
     if kind == "ponytail":
         frame = _head_back(m, 29.0 + 2.5 * int(np.clip(int(p["height"]), 0, 3)))
         stand_clear(sections, frame, corners(True), "b", 3)         # behind the back and the hair: the tie is in the hair

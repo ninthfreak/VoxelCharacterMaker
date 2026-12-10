@@ -86,6 +86,11 @@ var cheeks: String = FacialHairSettings.NONE
 ## The mustache's shape (FacialHairSettings.MUSTACHE_SHAPES: full, toothbrush, pencil, walrus); it means nothing
 ## while the mustache is none.
 var mustache_shape: String = FacialHairSettings.DEFAULT_SHAPE
+## A beard that hangs below the chin (owner, 2026-12): how far (0 none, 1 to 5: FacialHairSettings.HANG_WORDS) and its
+## tip (0 blunt to 3 pointed). With hair on the cheeks it grows from the whole jaw, otherwise from the chin. It was
+## a face accessory, the long beard, until then.
+var beard_hang: int = 0
+var beard_tip: int = FacialHairSettings.DEFAULT_TIP
 ## The face accessory: an item id ("" = none) and its palette ("" = the item's first).
 var accessory_id: String = ""
 var accessory_palette: String = ""
@@ -120,7 +125,7 @@ var back_palette: String = ""
 
 ## The fields kept in the file as words, in this order: the fields above but id, which is the file's key, the body's
 ## values (body_type, body_build, body_short: two numbers and a yes or no), its scale and eye size (numbers), whether
-## it has long lashes (a yes or no) and what is worn (a list).
+## it has long lashes (a yes or no), its beard's hang and tip (numbers) and what is worn (a list).
 const FIELDS: Array[String] = ["name", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_set_id", "eye_palette",
 	"brow_hair", "lids", "mouth", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back", "hair_on_top",
 	"hair_tie", "mustache", "mustache_shape", "sideburns", "goatee", "cheeks", "accessory_id",
@@ -169,6 +174,9 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	request.facial = facial()
 	request.mustache_shape = FacialHairSettings.clean_shape(mustache_shape) if request.facial.has("mustache") \
 		else FacialHairSettings.DEFAULT_SHAPE
+	request.beard_hang = clampi(beard_hang, 0, FacialHairSettings.HANG_MAX)
+	request.beard_tip = clampi(beard_tip, 0, FacialHairSettings.TIP_MAX) if request.beard_hang > 0 \
+		else FacialHairSettings.DEFAULT_TIP
 	request.glasses = glasses_settings()
 	request.mask = mask_settings(wardrobe)
 	if not request.mask.is_empty():
@@ -271,6 +279,8 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 	for part in FacialHairSettings.PARTS:
 		r.set(part, String(request.facial.get(part, FacialHairSettings.NONE)))
 	r.mustache_shape = request.mustache_shape            # the usual one while there is no mustache
+	r.beard_hang = request.beard_hang
+	r.beard_tip = request.beard_tip                      # the usual one while no beard hangs
 	for key in HairSettings.KEYS:                        # the hair as built: what does not apply is not there
 		r.set(key, String(request.hair[key]))
 	if request.hair["hair_back"] != "ponytail" or not GameColors.has(r.hair_tie):
@@ -397,6 +407,8 @@ func to_json() -> Dictionary:
 	out["scale"] = scale
 	out["eye_size"] = eye_size
 	out["long_lashes"] = long_lashes
+	out["beard_hang"] = beard_hang
+	out["beard_tip"] = beard_tip
 	var clothes: Array = []
 	for entry in worn:
 		var e: Dictionary = entry
@@ -429,6 +441,10 @@ static func from_json(p_id: String, data: Dictionary) -> CharacterDef:
 		c.eye_size = clampi(int(data["eye_size"]), LowpolyFace.EYE_STEPS[0], LowpolyFace.EYE_STEPS[1])
 	if data.get("long_lashes") is bool:                                           # version 19; before it, no
 		c.long_lashes = bool(data["long_lashes"])
+	if data.get("beard_hang") is float or data.get("beard_hang") is int:          # version 21; before it, none (or
+		c.beard_hang = clampi(int(data["beard_hang"]), 0, FacialHairSettings.HANG_MAX)   # a long beard item: Wardrobe)
+	if data.get("beard_tip") is float or data.get("beard_tip") is int:
+		c.beard_tip = clampi(int(data["beard_tip"]), 0, FacialHairSettings.TIP_MAX)
 	if c.name.is_empty():
 		c.name = p_id
 	var clothes: Variant = data.get("worn", [])
