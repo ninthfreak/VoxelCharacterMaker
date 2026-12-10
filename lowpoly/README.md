@@ -455,10 +455,11 @@ GODOT=/path/to/godot python3 lowpoly/sheets.py all
 `check.py` also runs as part of `tests/run.sh` when numpy is installed. Its clothing and face checks, and every sheet
 with clothes or eyes on it, ask Godot for the game's wardrobe and tables: set `GODOT=/path/to/godot` (or have `godot`
 on PATH). Without Godot, `check.py` skips the clothing and the faces and says so. With it, the check takes about
-eleven minutes on four cores (the twelve bodies and six in between are dressed side by side, four at a time).
-`python3 lowpoly/check.py --wide` dresses twelve more bodies in between (the quarter points on each line with the
-other on a key value) and sits every body the sliders reach down in every outfit: about seventeen minutes in all.
-Run it after a change to a body's shape or to a clothing rule.
+fourteen minutes on four cores (2026-12): clothes are tried on the twelve key bodies only, four at a time, and they
+hold the extremes of both values. Run it after a change to a body's shape or to a clothing rule.
+`python3 lowpoly/check.py --wide` also dresses eighteen bodies in between and sits every body the sliders reach down
+in every outfit: most of an hour. Run it only when the owner asks (owner, 2026-12: the bodies in between took too
+long, and they report what looks wrong between).
 
 `sheets.py` takes `look`, `male`, `builds`, `between`, `bodies`, `regions`, `joints`, `heads`, `faces`, `beards`, `mustaches`, `hanging`, `hats`, `suits`, `hair`, `shapes`, `moving`,
 `hood`, `types` or `all`; the clay

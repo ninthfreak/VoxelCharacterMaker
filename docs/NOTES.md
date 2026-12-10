@@ -4274,6 +4274,17 @@ stuck out past the face like a blade. The owner chose B.
   far as the front. On the way, the face check's loop had a variable named `game`, which hid the module of that name
   from everything after it in `check.py`.
 
+## 4zzzs. Checks: clothes on the key bodies only (owner, 2026-12: "I don't think you need to run checks with every 'in-between' body, it takes too long. Checking the extremes is fine, I can report any other problems if I see them.")
+
+- `check.py` tries clothes (every outfit in every pose, and the suits) on the twelve key bodies only; they hold the
+  extremes of both values and the short switch. The quick checks on six bodies in between stay (the mix itself, and
+  every body the sliders reach for twisted polygons): seconds, not minutes. `--wide` still dresses eighteen bodies in
+  between and sits every body down; it is run only when the owner asks.
+- Time: 14 minutes on four cores, 640 checks (the facial hair section is the longest, about 4.5 minutes). With
+  `--wide` it had grown to most of an hour.
+- What is given up: a fault only between key bodies. The suit's inward hems (4zzzr), the last fault `--wide` found,
+  were on key bodies too (11 of its 30 failures), so this check would have found it.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
