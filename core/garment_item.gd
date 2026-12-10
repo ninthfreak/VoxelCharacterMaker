@@ -108,6 +108,12 @@ var parts: Array = []
 var grip: Dictionary = {"position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0]}
 ## Where the other hand goes on a two-handed item ({} for a one-handed one): {"position": [x, y, z]}.
 var second_grip: Dictionary = {}
+## Clothing made of parts on the Items tab, as held items are (its `parts`), rather than of regions on the Clothes
+## tab: a hat, worn on the head and fitted to it where its band sits (LowpolyHat). Its category is always "hat".
+var made_of_parts := false
+## A hat made of parts: how high on the head its band's bottom edge sits, in the head's own heights (42 is the top of
+## every head; LowpolyHat.BAND_LOW to BAND_HIGH).
+var band: float = LowpolyHat.BAND
 ## Where a held item hangs from when it is carried at a hip or on the back, and how it turns there:
 ## {"position": [x, y, z], "rotation": [x, y, z]}, or {} to hang from the grip's point, unturned
 ## (HeldItemShape.hang_of).
@@ -138,6 +144,37 @@ static func create_held(p_id: String, p_name: String) -> GarmentItem:
 	item.palettes = {DEFAULT_PALETTE: HELD_START_COLORS.duplicate()}
 	item.parts = [HeldItemShape.new_part("box", "main")]
 	return item
+
+
+## A hat made of parts, worn on the head: a plain round crown to start from, the size of the opening a hat is made
+## to (LowpolyHat), in two roles.
+static func create_hat(p_id: String, p_name: String) -> GarmentItem:
+	var item := create(p_id, p_name, "hat")
+	item.made_of_parts = true
+	item.roles = ["main", "detail"]
+	item.palettes = {DEFAULT_PALETTE: HELD_START_COLORS.duplicate()}
+	var crown := HeldItemShape.new_part("cylinder", "main")
+	crown["size"] = [2.0 * LowpolyHat.RW, 2.0 * LowpolyHat.RD, 4.0]
+	crown["position"] = [0.0, 0.0, 2.0]
+	crown["sides"] = 12
+	item.parts = [crown]
+	return item
+
+
+## A held item made into a hat worn on the head (true), or a hat made of parts into a held item of a category
+## (false), its parts and colors kept: what the Items tab's category menu does. Its grip is kept while it is a hat,
+## but not saved.
+func set_worn_on_head(on: bool, held_category: String = "other") -> void:
+	if on:
+		slot = CLOTHES
+		made_of_parts = true
+		category = "hat"
+		layer = default_layer(category)
+	else:
+		slot = HELD
+		made_of_parts = false
+		category = held_category if held_category in HELD_CATEGORIES else "other"
+	draw_order = default_draw_order(category)
 
 
 ## A feature item for a slot: a face accessory.
@@ -202,6 +239,17 @@ func is_feature() -> bool:
 
 func is_held() -> bool:
 	return slot == HELD
+
+
+## A hat made of parts, worn as clothing (made_of_parts).
+func is_parts_hat() -> bool:
+	return slot == CLOTHES and made_of_parts
+
+
+## Which tab makes it, as the editor's item lists sort them: HELD for the Items tab (held items, and hats made of
+## parts), CLOTHES for the Clothes tab (clothing of regions), else its feature slot.
+func made_on() -> String:
+	return HELD if is_parts_hat() else slot
 
 
 ## True when the item has any special shape.
@@ -471,11 +519,15 @@ func to_json() -> Dictionary:
 				"params": JsonIO.normalize_numbers(e.get("params", {})),
 			})
 		out["specials"] = list
-	if slot == HELD:
+	if slot == HELD or is_parts_hat():
 		var list: Array = []
 		for part in parts:
 			list.append(HeldItemShape.clean_part(part, roles[0] if not roles.is_empty() else DEFAULT_ROLE))
 		out["parts"] = list
+	if is_parts_hat():
+		out["made_of_parts"] = true
+		out["band"] = band
+	if slot == HELD:
 		out["grip"] = HeldItemShape.clean_grip(grip, true)
 		if not second_grip.is_empty():
 			out["second_grip"] = HeldItemShape.clean_grip(second_grip, false)
@@ -547,13 +599,20 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 	for type in item.special_types():
 		item.complete_roles_for(type)
 
-	if p_slot == HELD:
+	if p_slot == CLOTHES and data.get("made_of_parts", false) is bool and bool(data.get("made_of_parts", false)):
+		item.made_of_parts = true                                                   # version 22
+		item.category = "hat"
+		var raw_band: Variant = data.get("band", LowpolyHat.BAND)
+		item.band = clampf(float(raw_band) if (raw_band is float or raw_band is int) else LowpolyHat.BAND,
+			LowpolyHat.BAND_LOW, LowpolyHat.BAND_HIGH)
+	if p_slot == HELD or item.made_of_parts:
 		item.parts.clear()
 		var raw_parts: Variant = data.get("parts", [])
 		if raw_parts is Array:
 			for raw in raw_parts:
 				if raw is Dictionary:
 					item.parts.append(HeldItemShape.clean_part(raw, item.roles[0]))
+	if p_slot == HELD:
 		item.grip = HeldItemShape.clean_grip(data.get("grip", {}), true)
 		item.second_grip = HeldItemShape.clean_grip(data.get("second_grip", {}), false)
 		item.hang = HeldItemShape.clean_grip(data.get("hang", {}), false)              # version 10

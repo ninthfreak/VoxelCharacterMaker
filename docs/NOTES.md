@@ -4158,6 +4158,8 @@ stuck out past the face like a blade. The owner chose B.
 
 ## 4zzzp. A beard that hangs (owner, 2026-12: Karl Marx's and Ultron's human form's "big beards, not just from the chin but from the whole bottom of the face"; the plan, "the beard as two values on the character replacing the long-beard item": "Yes, go ahead")
 
+- **Paused (owner, 2026-12-10, after seeing it built): "Pause the full beard, i just noticed it looks terrible."**
+  It stays in the game as committed (491f563), and nothing more is done on it until the owner takes it up again.
 - **Two values on the character, not an item**: `beard_hang`, none or 1 to 5 (upper chest, chest, lower chest,
   belly, waist: `2 + 2 * hang` units below the chin), and `beard_tip`, 0 blunt to 3 pointed (narrow, 2, by default).
   Wardrobe file version 21. "A few values on the character beat a maker": the long beard was an item with four

@@ -805,6 +805,74 @@ else:
                             "facing out (each face is wound from its rings' order, the piece turned out as a whole)"
                             + (f": {len(open_others)} not, first {open_others[0]}" if open_others else ""))
 
+    # ---- hats made of parts (hat.py; owner, 2026-12): fitted to the head and its hair where the band sits. Every
+    # head under every stock style, at the lowest, usual and highest band: something there to fit to, and stretched
+    # from the opening a hat is made to (RW by RD) no less than three quarters and no more than half again; the ears
+    # never reach the band (the same opening with each kind of ear, at the lowest); on a short body the same opening,
+    # lower. Each sample hat worn: closed surfaces facing out, the same on both sides, riding the head alone; spikes
+    # and a crest left off under it; a second hat made of parts left out, and said so.
+    print("== hats made of parts ==")
+    import hat as hats, sample_hats
+    sample_hats.add_to(w)
+    styles = {st["name"]: dict(st["chosen"]) for st in tables["hair_parts"]["styles"]}
+
+    def hat_openings(head):
+        """[stretch], [nothing to fit], [an ear reaching the band], [a short body's opening not the same], for a head."""
+        stretch = []; nowhere = []; ears_reach = []; short_off = []
+        avg = lb.build("male", "average", head=head); up = avg["info"]["head_dz"]
+        short = lb.build("female", "short", head=head); down = short["info"]["head_dz"]
+        for name, values in styles.items():
+            look = ld.dress(avg, w, [], features=w.hair(values), hair="brown")
+            for band in (hats.BAND_LOW, hats.BAND, hats.BAND_HIGH):
+                o = hats.opening(look.polys, band + up)
+                if o is None: nowhere.append(f"{head}, {name}, band {band}"); continue
+                stretch.append((min(o[1] / hats.RW, o[2] / hats.RD), max(o[1] / hats.RW, o[2] / hats.RD), f"{head}, {name}, band {band}"))
+            if name in ("Bald", "Short back and sides", "Long, parted"):
+                low = hats.opening(ld.dress(short, w, [], features=w.hair(values), hair="brown").polys, hats.BAND + down)
+                if low is None or not np.allclose(low, hats.opening(look.polys, hats.BAND + up), atol=1e-6):
+                    short_off.append(f"{head}, {name}")
+        ref = None
+        for ears in hd.EAR_KINDS:
+            o = hats.opening(ld.dress(lb.build("male", "average", head=head, ears=ears), w, [], hair="brown").polys, hats.BAND_LOW + up)
+            if ref is None: ref = o
+            elif o is None or not np.allclose(o, ref, atol=1e-9): ears_reach.append(f"{head}, {ears} ears")
+        return stretch, nowhere, ears_reach, short_off
+
+    import multiprocessing
+    with multiprocessing.Pool(5) as pool:                          # the heads side by side
+        found = pool.map(hat_openings, hd.NAMES)
+    stretch, nowhere, ears_reach, short_off = ([x for f in found for x in f[k]] for k in range(4))
+    least = min(stretch); most = max(stretch, key=lambda s: s[1])
+    expect(not nowhere and least[0] >= 0.75 and most[1] <= 1.5,
+           f"a hat on every head under every stock style ({len(stretch)} ways, bands {hats.BAND_LOW:g}, {hats.BAND:g} and {hats.BAND_HIGH:g}): "
+           f"stretched {least[0]:.2f} ({least[2]}) to {most[1]:.2f} ({most[2]}) of the opening it is made to"
+           + (f"; nothing to fit at {nowhere[0]}" if nowhere else ""))
+    expect(not ears_reach, f"no kind of ear reaches the lowest band ({hats.BAND_LOW:g}): the same opening with each, on every head"
+                           + (f": not {ears_reach[0]}" if ears_reach else ""))
+    expect(not short_off, "on a short body a hat fits the same opening, as much lower as its head is"
+                          + (f": not {short_off[0]}" if short_off else ""))
+    shut = mirrored = riding = True; worn = 0
+    for i, hat_id in enumerate(sample_hats.HATS):                  # every other one on a short body with long hair
+        for sex, build, head, style in ((("male", "average", "round", "Short back and sides"), ("female", "short", "heart", "Long, parted"))[i % 2],):
+            look = ld.dress(lb.build(sex, build, head=head), w, w.outfit("everyday") + [(hat_id, "default")],
+                            features=w.hair(styles[style]), hair="brown")
+            made = [q for q in look.polys if q["piece"] == "shape:hat"]; worn += 1
+            shut &= closed_out(made)
+            corners = {tuple(np.round(v, 5)) for q in made for v in q["pts"]}
+            mirrored &= corners == {(round(2 * lb.CX - x, 5), y, z) for x, y, z in corners}
+            riding &= bool(made) and all(sh_ == {"head": 1.0} for q in made for sh_ in q["shares"])
+    expect(shut and mirrored and riding, f"each sample hat worn ({worn} ways): closed surfaces facing out, the same on both sides, "
+                                         "every corner riding the head alone")
+    plain = lb.build("male", "average", head="round")
+    hair_on_top = lambda worn_, style: sum(q["piece"] == "shape:hair" for q in ld.dress(plain, w, worn_, features=w.hair(styles[style]), hair="black").polys)
+    left_off = {style: (hair_on_top([], style), hair_on_top([("sample_bowler", "default")], style)) for style in ("Spiky", "Mohawk")}
+    expect(all(bare > 0 and under == 0 for bare, under in left_off.values()),
+           "spikes and a crest are left off under a hat made of parts: " + ", ".join(f"{k.lower()} {a} polygons bare, {b} under it" for k, (a, b) in left_off.items()))
+    two = ld.dress(plain, w, [("sample_crown", "default"), ("sample_wizard_hat", "default")], hair="brown")
+    expect({q["by"] for q in two.polys if q["piece"] == "shape:hat"} == {"sample_crown"}
+           and any(n.startswith("sample_wizard_hat: a second hat made of parts") for n in two.notes),
+           "two hats made of parts: the first worn is built, the second left out and named in the notes")
+
     # ---- what is worn on the head beside the ear: a cap that leaves the nape bare ends square at the side seam and at
     # 31, at any thickness, in the planes the ear's front is made from (heads.ear_planes, 1 mm out of the cap's edge).
     # It was a hair style, when hair was made of regions. The ear (an octagon since 2026-12) no longer fills that corner:

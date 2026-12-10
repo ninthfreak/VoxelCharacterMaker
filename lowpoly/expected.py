@@ -66,7 +66,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import body as lb, heads as hd, pose as ps, dress as ld, facial_hair as fh, game, drawn, held as hi, glasses as gl, faces as fc, mask as mk
+import body as lb, heads as hd, pose as ps, dress as ld, facial_hair as fh, game, drawn, held as hi, glasses as gl, faces as fc, mask as mk, sample_hats
 
 OUT = os.path.join(os.path.dirname(HERE), "tests", "lowpoly_expected.json")
 TOLERANCE = 0.001           # units: a twenty-fourth of a millimeter
@@ -179,7 +179,21 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            # clear of the point, and on a bald head with a beard
            ("female_slim", "heart", "everyday", "Bob with bangs", "black", {}, [], {}, "large"),
            ("male_slim", "strong", [("tunic", "default"), ("test_hood_up", "default")], SHORT, "brown", {}, [], {}, "pointed"),
-           ("female_heavy", "diamond", [], None, "black", fh.values(fh.PARTS, "short"), [], {}, "pointed")]
+           ("female_heavy", "diamond", [], None, "black", fh.values(fh.PARTS, "short"), [], {}, "pointed"),
+           # hats made of parts (hat.py), each fitted to the head and hair where its band sits: a top hat over short
+           # hair; a fedora over a bob, on a short body; a wreath of turned leaves; a peaked cap over a ponytail, with
+           # pointed ears; a helmet over a raised hood; a crown over a cap of regions, the spikes left off under it and
+           # a second hat made of parts left out; a bowler on a body in between
+           ("male_average", "round", [("shirt", "default"), ("sample_top_hat", "default")], SHORT, "brown"),
+           ("female_short", "diamond", [("tunic", "default"), ("sample_fedora", "default")], "Bob with bangs", "auburn"),
+           ("male_slim", "strong", [("tunic", "default"), ("sample_wreath", "default")], "Undercut, swept", "black"),
+           ("female_heavy", "heart", [("shirt", "default"), ("sample_peaked_cap", "default")], "Ponytail", "black", {}, [], {},
+            "pointed"),
+           ("male_heavy", "boxy", [("tunic", "default"), ("test_hood_up", "default"), ("sample_helmet", "default")],
+            "Long, parted", "blond"),
+           ("female_slim", "round", [("shirt", "default"), ("test_cap", "default"), ("sample_crown", "default"),
+                                     ("sample_wizard_hat", "default")], "Spiky", "red"),
+           ("mix_30_85", "heart", [("shirt", "default"), ("sample_bowler", "default")], "Fade", "gray")]
 CLOTH_POSES_ALL = ("female_average",)        # every test pose; the others: standing, sitting and mid stride
 CLOTH_POSES = ("rest", "sitting", "mid_stride")
 # Not a game pose: every part turned about all three axes, the pelvis too, so that cloth is laid over a figure turned
@@ -250,6 +264,7 @@ def test_items(wardrobe):
         "test_belt": plain("over", "belt", "brown 2", 0, ("waist",)),
         "test_cap": plain("clothes", "hat", "brown 5", 0, ("crown", "mid_head")),
         "test_skirt_outer": {**copy.deepcopy(wardrobe.items["skirt"]), "layer": "outer", "name": "test: a skirt as outerwear"},
+        **copy.deepcopy(sample_hats.HATS),
     }
 
 

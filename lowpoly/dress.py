@@ -13,7 +13,8 @@ order, palettes, special shapes, outfits) and applies the parametric rules of SP
   8  nothing on a leg or foot grows toward the other leg
 Special shapes (specials.py): straps, skirt and cape are built; a skirt or a cape is hanging cloth (hang.py) and is
 placed after everything else that is worn. The hood (hood.py) and the shapes of their own (drawn.py) lie on the figure;
-a raised hood is built after every other shape that does, so that it stands clear of them. A skin tone, a face (faces.py), hair, a beard and a mustache
+a raised hood is built after every other shape that does, so that it stands clear of them. A hat made of parts (hat.py)
+is built last of all, over the head and everything on it. A skin tone, a face (faces.py), hair, a beard and a mustache
 (facial_hair.py) make the figure a character. Not done here: rule 7 (soft or hard edge style).
 
 The game keeps its garment logic in core/ (GDScript). The rules here are being moved there a phase at a time
@@ -23,7 +24,7 @@ cross-check and the place new rules are tried first.
 import json
 import numpy as np
 import body as lb
-import specials, facial_hair, symmetry, drawn
+import specials, facial_hair, symmetry, drawn, hat
 import hair as hair_parts
 
 SKIN = (236, 178, 134)        # the project's default skin tone ("light", mid shade)
@@ -282,6 +283,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
 
     polys = list(body["polys"])
     layers = []; shapes = []; whiskers = []; scalp = None            # scalp: (the hair's colors, its id), when hair is worn
+    hats = []                                                        # hats made of parts: (the item, its id, its colors)
     known = set(lb.all_region_keys())
     # (the item, its id, its palette, its layer's number: -1 for a feature, which is under all clothing)
     wearing = [(wardrobe.items[i], i, pal, LAYERS.index(wardrobe.items[i].get("layer", "clothes"))) for i, pal in worn] \
@@ -289,6 +291,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     for it, item_id, pal, rank in wearing:
         colors = {role: color_of(name) for role, name in it["palettes"][pal].items() if name.startswith("@") or name in wardrobe.colors}
         cov = resolve(it)
+        if it.get("made_of_parts", False): hats.append((it, item_id, colors))
         for sp in it.get("specials", []) if special_shapes else []:
             kind = sp["type"]
             if special_shapes is not True and kind not in special_shapes:     # left out on purpose: as if not built
@@ -437,7 +440,8 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         # top (not under a hat that covers the crown, nor under a raised hood)
         colors, item_id = scalp
         back, on_top = cut["hair_back"], cut["hair_on_top"]
-        hatted = hood_up or any(L["rank"] > FEATURE_RANK and any(k.startswith("crown.") for k in L["cov"]) for L in layers)
+        hatted = hood_up or bool(hats) or any(L["rank"] > FEATURE_RANK and any(k.startswith("crown.") for k in L["cov"])
+                                              for L in layers)
         if back == "bob": add(hair_parts.hanging(fit, back, colors["hair"], head, head_dz), "hair", item_id)
         if back in hair_parts.OWN:
             made, more = specials.BUILT[back](fit, hair_parts.OWN[back], colors, name=item_id)
@@ -460,6 +464,12 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     # hair that hangs down the back: last, clear of everything worn (a cape too); a raised hood has it inside
     if scalp is not None and cut["hair_back"] in ("shoulder", "long") and not hood_up:
         add(hair_parts.hanging(fit, cut["hair_back"], scalp[0]["hair"], head, head_dz), "hair", scalp[1])
+    # a hat made of parts: last of all, fitted over the head and everything on it (hat.py); one is worn at a time
+    for k, (it, item_id, colors) in enumerate(hats):
+        if k > 0: notes.append(f"{item_id}: a second hat made of parts is left out (one is worn at a time)"); continue
+        if head is None: notes.append(f"{item_id}: no head to wear it on"); continue
+        made, more = hat.on_head(out, it, colors, head_dz)
+        add(made, "hat", item_id); notes += [f"{item_id}: {m}" for m in more]
     symmetry.figure(out, shaped)
     faced = len(out)
     if eyes is not None or mouth is not None:                        # the face: under hair and hats, which stand in front of it

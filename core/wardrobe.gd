@@ -80,11 +80,14 @@ extends RefCounted
 ##      chin. There is no long beard item: an older file's face accessories with a long beard are left out as it is
 ##      read, and a character that wore one has its length as the hang and its point as the tip (its width, its lean
 ##      and a color of its own are lost; it is the hair color now). A long beard on any other item is left off it.
+##  22  hats made of parts (owner, 2026-12; LowpolyHat): a clothing item can be "made_of_parts" (yes), with the
+##      "parts" a held item has and a "band", how high on the head it sits. An older file has none, and reads as it
+##      did.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 21                 ## 21: a beard that hangs (20: a mustache's shape; 19: long lashes; 18: ears...)
+const VERSION := 22                 ## 22: hats made of parts (21: a beard that hangs; 20: a mustache's shape...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed
@@ -396,6 +399,21 @@ func item_ids_by_draw_order(p_slot: String = GarmentItem.CLOTHES) -> Array[Strin
 	return ids
 
 
+## Ids of the items one tab of the editor makes (GarmentItem.made_on: HELD for the Items tab, held items and hats
+## made of parts; CLOTHES for the Clothes tab, clothing of regions), in the same order.
+func item_ids_made_on(p_maker: String) -> Array[String]:
+	var pool: Array[String] = item_ids_by_draw_order(p_maker)
+	if p_maker in [GarmentItem.HELD, GarmentItem.CLOTHES]:
+		pool = item_ids_by_draw_order(GarmentItem.HELD)
+		pool.append_array(item_ids_by_draw_order(GarmentItem.CLOTHES))
+	var ids: Array[String] = []
+	for k in pool:
+		if (items[k] as GarmentItem).made_on() == p_maker:
+			ids.append(k)
+	return ids
+
+
+## Every item worn as clothing (hats made of parts too): what a character can wear.
 func clothing_ids() -> Array[String]:
 	return item_ids_by_draw_order(GarmentItem.CLOTHES)
 

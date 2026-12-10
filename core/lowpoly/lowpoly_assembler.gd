@@ -196,7 +196,8 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 	if not whiskers.is_empty() or grown:
 		_grow_hair(base, head, raise, whiskers, hair, req)
 	var shapes: Array = []
-	var layers: Array = _layers(req, base.warnings, shapes) if req.wardrobe != null else []
+	var hats: Array = []                                  # hats made of parts: [item, colors], as worn
+	var layers: Array = _layers(req, base.warnings, shapes, hats) if req.wardrobe != null else []
 	if req.beard_hang > 0:                                # the character's own too: a beard that hangs, built after every
 		# other shape that lies on the figure (all stack below AFTER_ALL), so that it lies over what is at the neck, a
 		# lowered hood's collar too; a raised hood still comes after it and stands clear of it
@@ -214,9 +215,9 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 		MirrorCuts.figure(f)
 	var back := String(hair["hair_back"])
 	var own_hair := back != HairSettings.NONE or String(hair["hair_on_top"]) != HairSettings.NONE
-	if not shapes.is_empty() or own_hair:
+	if not shapes.is_empty() or own_hair or not hats.is_empty():
 		var shaped := f.polygons.size()
-		_add_shapes(f, body, head, surface, shapes, bare_count, hair if own_hair else {}, req, layers)
+		_add_shapes(f, body, head, surface, shapes, bare_count, hair if own_hair else {}, req, layers, hats)
 		MirrorCuts.figure(f, shaped)
 	return [f, whiskers]
 
@@ -224,8 +225,9 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 ## Every worn item and feature, in the order worn: {cov: region -> {role, bulk}, order, rank (its layer's number, -1
 ## for a feature), colors: role -> Color, id}.
 ## Straps,
-## skirts and capes to `shapes`: [hangs, draw order, number, item, kind, settings, colors].
-static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Array) -> Array:
+## skirts and capes to `shapes`: [hangs, draw order, number, item, kind, settings, colors]. Hats made of parts to
+## `hats`: [item, colors], in the order worn.
+static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Array, hats: Array = []) -> Array:
 	var out: Array = []
 	var features_from := req.worn.size()
 	var all: Array = req.worn + req.features
@@ -250,6 +252,8 @@ static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Arra
 				warnings.append("%s: its %s color %s is not one of the game's colors, so it shows magenta" % [
 					it.id, role, "is not set" if key.is_empty() else "'%s'" % key])
 		var cov := it.effective_coverage()
+		if it.is_parts_hat():
+			hats.append([it, colors])
 		for at in it.specials.size():
 			var type := String((it.specials[at] as Dictionary).get("type", ""))
 			var params := it.special_params(at)
@@ -510,9 +514,11 @@ static func _moved(p: Dictionary, v: PackedFloat64Array, normal: PackedFloat64Ar
 ## hair: the character's hair as built, if it has shapes of its own ({} if not): a bob's drop, a ponytail or a bun, and
 ## what stands on top are built before any other shape (spikes and a crest not under a hat that covers the crown, nor
 ## under a raised hood); hair that hangs down the back last of all, clear of everything worn, a cape too (a raised
-## hood has it inside).
+## hood has it inside). A hat made of parts last of all (LowpolyHat), fitted over the head and everything on it; one is
+## worn at a time (hats: [item, colors], from _layers); spikes and a crest are left off under it.
 static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: LowpolyLibrary.Head, surface: Dictionary,
-		shapes: Array, bare_count: int, hair: Dictionary = {}, req: CharacterRequest = null, layers: Array = []) -> void:
+		shapes: Array, bare_count: int, hair: Dictionary = {}, req: CharacterRequest = null, layers: Array = [],
+		hats: Array = []) -> void:
 	var fit := LowpolyShapes.Fit.new()
 	fit.body = body
 	fit.figure = f
@@ -553,7 +559,7 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 		hair_color = CharacterRequest.hair_tones(req)[1]
 		var back := String(hair["hair_back"])
 		var on_top := String(hair["hair_on_top"])
-		var hatted := hood_up
+		var hatted := hood_up or not hats.is_empty()
 		for layer in layers:
 			if int(layer["rank"]) > GarmentItem.FEATURE_RANK:
 				for key in (layer["cov"] as Dictionary).keys():
@@ -605,6 +611,18 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 				fit.laid.append_array(cloth.lay(rest, got[0], got[1]))
 	if hangs_long:
 		put.call(LowpolyHair.hanging(fit, String(hair["hair_back"]), hair_color), "hair", HairSettings.OWNER)
+	for k in hats.size():
+		var it: GarmentItem = hats[k][0]
+		if k > 0:
+			f.warnings.append("%s: a second hat made of parts is left out (one is worn at a time)" % it.id)
+			continue
+		if head == null:
+			f.warnings.append("%s: no head to wear it on" % it.id)
+			continue
+		var on: Array = LowpolyHat.on_head(f, it, hats[k][1], body.head_raise)
+		put.call(on[0], LowpolyHat.KIND, it.id)
+		for note in on[1]:
+			f.warnings.append("%s: %s" % [it.id, note])
 
 
 # ---------------------------------------------------------------------------------------------- the face ---

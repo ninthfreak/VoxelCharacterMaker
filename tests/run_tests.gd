@@ -63,6 +63,7 @@ func _initialize() -> void:
 	TestHair.run(_report, _library)
 	TestAnimation.run(_report, _library)
 	TestHeldItems.run(_report, _library)
+	TestHats.run(_report, _library)
 	TestGlasses.run(_report, _library)
 	TestMasks.run(_report, _library)
 	TestSymmetry.run(_report, _library)
