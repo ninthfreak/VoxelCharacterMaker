@@ -15,24 +15,40 @@ extends Workspace
 ##
 ## On the Hang sub-tab the view moves the point the item hangs from when it is carried at a hip or on the back.
 ##
-## Show: the item alone, in a character's right or left hand, or hanging at one of its carry spots, in any pose.
+## Hats made of parts are made here too (GarmentItem.made_of_parts; LowpolyHat): an item whose Category is "Hat (worn
+## on the head)". A hat is worn, not held, so its Grip and Hang pages are grayed out; its own page is Fit, where the
+## view shows it on a stand-in head and a drag sets how low it sits. A held item's Fit page is grayed out in turn.
+##
+## Show: the item alone, in a character's right or left hand, or hanging at one of its carry spots, in any pose; a
+## hat alone or on the character's head. What does not apply to the item chosen is grayed out in the menu, and the
+## choice made is kept: a hat shown in a hand is shown on the head, and a held item shown on the head in the right
+## hand.
 
 const SHOW_ITEM := "item"
 const SHOW_RIGHT := "R"
 const SHOW_LEFT := "L"
 ## The carry spots are shown by their own names (HeldItemShape.SPOTS: "hip_L", "hip_R", "back").
-const SHOWS: Array[String] = [SHOW_ITEM, SHOW_RIGHT, SHOW_LEFT, "hip_L", "hip_R", "back"]
+const SHOW_HEAD := "head"
+const SHOWS: Array[String] = [SHOW_ITEM, SHOW_RIGHT, SHOW_LEFT, "hip_L", "hip_R", "back", SHOW_HEAD]
 const SHOW_LABELS: Array[String] = ["The item alone (edit it here)", "In the right hand", "In the left hand",
-	"At the left hip", "At the right hip", "On the back"]
+	"At the left hip", "At the right hip", "On the back", "On the head"]
+const HAT_ONLY := "A held item is held or carried, not worn on the head: set its Category to Hat to make it a hat."
+const HELD_ONLY := "A hat is worn on the head, not held or carried: Show it on the head."
 const HINT_PARTS := "Drag a part: move.   Pull a square: size (Shift keeps its shape).   Drag the ring: turn.   " \
 	+ "Shift+click: choose more.   Drag empty space: turn the view."
 const HINT_GRIP := "Drag the hand: move the grip.   Drag the ring: turn it.   Drag the other hand's diamond: move " \
 	+ "it.   Drag empty space: turn the view."
 const HINT_HANG := "Drag the diamond: move the hang point.   Drag the ring: turn the item about it.   " \
 	+ "Drag empty space: turn the view."
+const HINT_FIT := "Drag the hat, or the diamond at its band, up or down: how low it sits on the head.   " \
+	+ "Drag empty space: turn the view."
 const HINT_HAND := "Shown on the character. To change the item, set Show to: The item alone."
-const BAR_UNUSED := "Not used while the item is shown on its own. Set Show to a hand, a hip or the back to try " \
-	+ "bodies and poses."
+const BAR_UNUSED := "Not used while the item is shown on its own. Set Show to a hand, a hip, the back or the head " \
+	+ "to try bodies and poses."
+## Why a page is grayed out: a hat's Grip and Hang, a held item's Fit.
+const NO_GRIP := "A hat is worn, not held: it has no grip."
+const NO_HANG := "A hat is worn, not carried: it hangs from nothing."
+const NO_FIT := "Only a hat sits on the head: set the Category to Hat (worn on the head) on the Item page."
 ## A kind of part in a word, for its tool.
 const TOOL_NAMES := {"box": "Box", "wedge": "Wedge", "cylinder": "Cylinder", "cone": "Cone", "sphere": "Sphere",
 	"outline": "Outline", "spin": "Side view"}
@@ -55,6 +71,7 @@ var _list: ItemListPanel = null
 var _parts: PartsPanel = null
 var _grip: GripPanel = null
 var _hang: HangPanel = null
+var _fit: FitPanel = null
 var _drawing: DrawingPanel = null
 var _hint: Label = null
 var _keys: Label = null
@@ -63,6 +80,7 @@ static var _icons := {}
 ## The parts copied or cut (Ctrl+C, Ctrl+X): pasted into this item or another.
 var _clipboard: Array = []
 var _hand_body := ""
+var _stand_in_body := ""
 var _shown_id := ""
 
 
@@ -91,7 +109,7 @@ func _build() -> void:
 			rebuild()
 			editor.refresh_character_pick())             # live in a hand, grayed out for the item alone
 	_show_pick.tooltip_text = "In a hand: the current character holds it. At a hip or on the back: it carries it " \
-		+ "there. The bar above the view tries another body or pose."
+		+ "there. On the head: it wears the hat. The bar above the view tries another body or pose."
 
 	_list = ItemListPanel.new()
 	_list.rows = 5
@@ -101,11 +119,13 @@ func _build() -> void:
 	_drawing = add_panel(DrawingPanel.new(), held, page("Drawing")) as DrawingPanel
 	_grip = add_panel(GripPanel.new(), held, page("Grip")) as GripPanel
 	_hang = add_panel(HangPanel.new(), held, page("Hang")) as HangPanel
+	_fit = add_panel(FitPanel.new(), held, page("Fit")) as FitPanel
 	add_panel(ColorPanel.new(), held, page("Colors"))
 	start_fresh()
 
 
-## Another page: on the Grip page the view edits the grip, on the Hang page the hang point.
+## Another page: on the Grip page the view edits the grip, on the Hang page the hang point, on the Fit page a hat's
+## band.
 func _on_section() -> void:
 	rebuild()
 
@@ -238,29 +258,60 @@ static func _fill(image: Image, points: Array, color: Color) -> void:
 
 ## What the tab's controls are for now: shown in a hand, the tools and what the mouse does to parts are grayed out
 ## (an item is changed on its own); on its own, the bar is (no body, head or pose is shown).
+## The pages and Show choices that do not apply to the item are grayed out, each saying why: a hat's Grip and Hang,
+## and a held item's Fit; a hat's hands and carry spots, a held item's head.
 func _show_what_applies() -> void:
-	var alone := show_mode == SHOW_ITEM
+	var hat := is_hat()
+	set_page_used("Grip", not hat, NO_GRIP)
+	set_page_used("Hang", not hat, NO_HANG)
+	set_page_used("Fit", hat, NO_FIT)
+	for i in SHOWS.size():
+		var off := SHOWS[i] != SHOW_ITEM and (hat != (SHOWS[i] == SHOW_HEAD))
+		_show_pick.set_item_disabled(i, off)
+		_show_pick.set_item_tooltip(i, "" if not off else (HELD_ONLY if hat else HAT_ONLY))
+	select_value(_show_pick, shown())
+	var alone := shown() == SHOW_ITEM
 	set_bar_used(not alone, BAR_UNUSED)
 	for tool in _tools:
 		tool.disabled = not alone
-	var parts := alone and stage_mode() == ItemStage.Mode.PARTS
-	_hint.text = HINT_HAND if not alone else (HINT_PARTS if parts else
-		(HINT_HANG if stage_mode() == ItemStage.Mode.HANG else HINT_GRIP))
+	var mode := stage_mode()
+	var parts := alone and mode == ItemStage.Mode.PARTS
+	_hint.text = HINT_HAND if not alone else (HINT_PARTS if parts else (HINT_HANG if mode == ItemStage.Mode.HANG
+		else (HINT_FIT if mode == ItemStage.Mode.FIT else HINT_GRIP)))
 	_keys.modulate = Color.WHITE if parts else Color(1, 1, 1, 0.4)
 
 
-## A new or opened wardrobe: its first held item.
+## Whether the item chosen is a hat (made of parts, worn on the head) rather than a held item.
+func is_hat() -> bool:
+	var it := held.item()
+	return it != null and it.is_parts_hat()
+
+
+## Where the item is shown: the Show menu's choice, or, where that does not apply to the item, the one that does in
+## its place (a hat shown in a hand or at a carry spot is on the head; a held item on the head, in the right hand).
+func shown() -> String:
+	if show_mode == SHOW_ITEM:
+		return SHOW_ITEM
+	if is_hat():
+		return SHOW_HEAD
+	return SHOW_RIGHT if show_mode == SHOW_HEAD else show_mode
+
+
+## A new or opened wardrobe: its first item made here.
 func start_fresh() -> void:
-	var ids := editor.wardrobe.held_ids()
+	var ids := editor.wardrobe.item_ids_made_on(GarmentItem.HELD)
 	held.select(ids[0] if not ids.is_empty() else "")
 	part = 0
+	_stand_in_body = ""                                  # the stand-in's eyes are the new wardrobe's
 
 
-## Whether the view edits the grip (the Grip sub-tab is showing) or the hang point (Hang) rather than the parts.
+## Whether the view edits the grip (the Grip sub-tab is showing), the hang point (Hang) or a hat's band (Fit) rather
+## than the parts.
 func stage_mode() -> int:
 	match section():
 		"Grip": return ItemStage.Mode.GRIP
 		"Hang": return ItemStage.Mode.HANG
+		"Fit": return ItemStage.Mode.FIT
 	return ItemStage.Mode.PARTS
 
 
@@ -273,6 +324,7 @@ func select_part(index: int, others: Array = []) -> void:
 	_drawing.refresh()
 	_grip.refresh()
 	_hang.refresh()
+	_fit.refresh()
 	rebuild()
 
 
@@ -307,7 +359,7 @@ func delete_chosen() -> void:
 ## Add a part of this kind on top of the item, chosen, ready to be dragged into place. With no item yet, a new item
 ## is made of it.
 func add_part(kind: String) -> void:
-	if show_mode != SHOW_ITEM:
+	if shown() != SHOW_ITEM:
 		return
 	var it := held.item()
 	if it == null:
@@ -336,7 +388,7 @@ func add_part(kind: String) -> void:
 ## Put the chosen part on the item's middle along one axis (0 x, 1 y, 2 z): that place becomes 0.
 func center_part(axis: int) -> void:
 	var it := held.item()
-	if show_mode != SHOW_ITEM or it == null or part < 0 or part >= it.parts.size():
+	if shown() != SHOW_ITEM or it == null or part < 0 or part >= it.parts.size():
 		return
 	var p: Dictionary = it.parts[part]
 	if float(p["position"][axis]) == 0.0:
@@ -406,7 +458,7 @@ func paste_part() -> bool:
 
 
 func handle_shortcut(key: InputEventKey) -> bool:
-	if show_mode != SHOW_ITEM:
+	if shown() != SHOW_ITEM:
 		return false
 	match key.keycode:
 		KEY_C: return copy_part()
@@ -421,6 +473,7 @@ func _on_dragging() -> void:
 	_drawing.refresh()
 	_grip.refresh()
 	_hang.refresh()
+	_fit.refresh()
 	_show_status()
 
 
@@ -430,23 +483,34 @@ func camera_refit() -> void:
 
 ## No character is shown while the item is on its own: the selector is grayed out then.
 func uses_character() -> bool:
-	return show_mode != SHOW_ITEM
+	return shown() != SHOW_ITEM
 
 
 ## The current character, holding the item being edited in the hand chosen, or carrying it at the spot chosen (in
-## place of what it has there; an item held in both hands takes the place of what either hand holds).
+## place of what it has there; an item held in both hands takes the place of what either hand holds); or wearing the
+## hat, in place of any other hat made of parts it wears (one is worn at a time).
 func make_request() -> CharacterRequest:
 	var request := editor.character_request()
 	var it := held.item()
-	if it == null or show_mode == SHOW_ITEM:
+	var showing := shown()
+	if it == null or showing == SHOW_ITEM:
 		return request
-	var field := "side" if show_mode in [SHOW_RIGHT, SHOW_LEFT] else "spot"
+	if showing == SHOW_HEAD:
+		var worn: Array = []
+		for entry in request.worn:
+			var other := editor.wardrobe.item(String((entry as Dictionary).get("item", "")))
+			if other != null and other.id != it.id and not other.is_parts_hat():
+				worn.append(entry)
+		worn.append({"item": it.id, "palette": held.palette})
+		request.worn = worn
+		return request
+	var field := "side" if showing in [SHOW_RIGHT, SHOW_LEFT] else "spot"
 	var kept: Array = []
 	var both := field == "side" and HeldItemShape.two_handed(it)
 	for entry in (request.held if field == "side" else request.carried):
-		if String((entry as Dictionary)[field]) != show_mode and not both:
+		if String((entry as Dictionary)[field]) != showing and not both:
 			kept.append(entry)
-	kept.append({"item": it.id, "palette": held.palette, field: show_mode})
+	kept.append({"item": it.id, "palette": held.palette, field: showing})
 	if field == "side":
 		request.held = kept
 	else:
@@ -456,7 +520,7 @@ func make_request() -> CharacterRequest:
 
 func rebuild() -> void:
 	_show_what_applies()
-	if show_mode != SHOW_ITEM:
+	if shown() != SHOW_ITEM:
 		super.rebuild()
 		return
 	if editor == null or editor.library == null:
@@ -471,6 +535,9 @@ func rebuild() -> void:
 		_hand_body = body_id
 	var mode := stage_mode()
 	var it := held.item()
+	if it != null and it.is_parts_hat() and _stand_in_body != body_id:
+		stage.stand_in = ItemStage.stand_in_of(editor.library, body_id, editor.wardrobe)    # the head a hat is made on
+		_stand_in_body = body_id
 	if it == null:
 		_shown_id = ""
 		view.show_item(null, {}, -1, mode)
@@ -491,7 +558,9 @@ func _show_status() -> void:
 		editor.show_status_line(self, "No held item yet: press one of the Add a part tools beside the view, or New.", "")
 		return
 	var what := ""
-	if stage_mode() == ItemStage.Mode.GRIP:
+	if stage_mode() == ItemStage.Mode.FIT:
+		what = "   |   " + ItemStage.band_words(it.band)
+	elif stage_mode() == ItemStage.Mode.GRIP:
 		what = "   |   the grip"
 	elif stage_mode() == ItemStage.Mode.HANG:
 		what = "   |   the hang point" + ("" if it.hang.is_empty() else " (its own)")
@@ -513,9 +582,12 @@ func status_extra() -> String:
 	var who := editor.current_character()
 	var whose := "%s's" % who.name if who != null else "the"
 	var what := it.name if it != null else "nothing"
-	if show_mode in HeldItemShape.SPOTS:
-		return "   |   %s at %s %s" % [what, whose, HeldItemShape.spot_label(show_mode).to_lower()]
-	return "   |   %s in %s %s hand" % [what, whose, "right" if show_mode == SHOW_RIGHT else "left"]
+	var showing := shown()
+	if showing == SHOW_HEAD:
+		return "   |   %s on %s head" % [what, whose]
+	if showing in HeldItemShape.SPOTS:
+		return "   |   %s at %s %s" % [what, whose, HeldItemShape.spot_label(showing).to_lower()]
+	return "   |   %s in %s %s hand" % [what, whose, "right" if showing == SHOW_RIGHT else "left"]
 
 
 func refresh() -> void:
@@ -529,4 +601,4 @@ func refresh() -> void:
 		part = 0 if not it.parts.is_empty() else -1
 	also = chosen().slice(1)
 	refresh_bar()
-	select_value(_show_pick, show_mode)
+	select_value(_show_pick, shown())

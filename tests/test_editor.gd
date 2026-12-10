@@ -81,6 +81,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_characters(t, ed)
 	_items(t, ed)
 	_items_by_hand(t, ed)
+	_hats_by_hand(t, ed)
 	_animation(t, ed)
 	_undo_timeline(t, ed)
 	_unsaved_guard(t, ed)
@@ -2297,6 +2298,158 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(stage.mode == ItemStage.Mode.PARTS, "back on the Item sub-tab the view edits parts again")
 
 
+## A tab of the Items tab's pages, in the window: where a click on it lands.
+static func _page_tab(tab: Workspace, name: String) -> Vector2:
+	var bar := tab._tabs.get_tab_bar()
+	for i in bar.tab_count:
+		if bar.get_tab_title(i) == name:
+			return bar.get_global_transform() * bar.get_tab_rect(i).get_center()
+	return Vector2(-1, -1)
+
+
+## A hat made of parts, made on the Items tab: the Category makes an item a hat, its held pages and choices are
+## grayed out, and on its Fit page the hat is dragged up and down on a stand-in head.
+static func _hats_by_hand(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: Items -- a hat made of parts, fitted by hand")
+	_fresh(ed)
+	ed.show_tab("Items")
+	var tab := ed.items
+	var stage := tab.view.item_stage
+	var camera := tab.view.camera
+	var list := _panel(tab, ItemListPanel) as ItemListPanel
+	var details := _panel(tab, ItemDetailsPanel) as ItemDetailsPanel
+	var fit := _panel(tab, FitPanel) as FitPanel
+	var on := func(p: Vector3) -> Vector2:
+		return camera.unproject_position(ItemStage.to_view(p))
+	list._on_new()
+	var it := tab.held.item()
+	# Godot draws a clockwise triangle as its front: each of the new box's triangles must be clockwise seen from
+	# outside, its normal outward (until 2026-12 every item was drawn inside-out)
+	var drawn: ArrayMesh = null
+	for child in stage._scene.get_children():
+		if child is MeshInstance3D and (child as MeshInstance3D).mesh is ArrayMesh:
+			drawn = (child as MeshInstance3D).mesh
+			break
+	var from_outside := 0
+	var triangles := 0
+	if drawn != null:
+		var arrays := drawn.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		triangles = index.size() / 3
+		for k in triangles:
+			var a := verts[index[3 * k]]
+			var b := verts[index[3 * k + 1]]
+			var c := verts[index[3 * k + 2]]
+			var away := (a + b + c) / 3.0 - ItemStage.to_view(Vector3.ZERO)     # from the box's middle
+			if (b - a).cross(c - a).dot(away) < 0.0 and normals[index[3 * k]].dot(away) > 0.0:
+				from_outside += 1
+	t.check(triangles == 12 and from_outside == triangles,
+		"the item is drawn from outside: every triangle of a box is clockwise seen from outside, its normal outward",
+		"%d of %d" % [from_outside, triangles])
+	t.check(it != null and it.is_held() and _grayed(tab._show_pick, ItemsWorkspace.SHOW_HEAD)
+		and not _grayed(tab._show_pick, ItemsWorkspace.SHOW_RIGHT) and tab._tabs.is_tab_disabled(_page_index(tab, "Fit"))
+		and not tab._tabs.is_tab_disabled(_page_index(tab, "Grip")),
+		"a held item: Show On the head and the Fit page are grayed out; its hands and its Grip page are not")
+	t.check(tab._tabs.get_tab_tooltip(_page_index(tab, "Fit")) == ItemsWorkspace.NO_FIT, "and the Fit tab says why")
+
+	var steps: int = ed.history._entries.size()
+	_pick(details._category, "hat")
+	it = tab.held.item()
+	t.check(it != null and it.is_parts_hat() and it.parts.size() == 1 and ed.history._entries.size() == steps + 1
+		and ed.history.undo_label().begins_with("Make") and list._ids.has(it.id),
+		"Category: Hat (worn on the head) makes it a hat, its part kept, as one undo step; it stays in the Items list",
+		"%s" % ed.history.undo_label())
+	t.check(details._category.get_item_text(details._category.selected) == "Hat (worn on the head)"
+		and not details._layer.get_parent().visible, "the menu says so, and a hat has no layer to choose")
+	var clothes_list := _panel(ed.clothes, ItemListPanel) as ItemListPanel
+	clothes_list.refresh()
+	t.check(not clothes_list._ids.has(it.id) and ed.wardrobe.clothing_ids().has(it.id),
+		"it is not in the Clothes tab's list (it is made here), but it is clothing a character can wear")
+	t.check(tab._tabs.is_tab_disabled(_page_index(tab, "Grip")) and tab._tabs.is_tab_disabled(_page_index(tab, "Hang"))
+		and not tab._tabs.is_tab_disabled(_page_index(tab, "Fit"))
+		and tab._tabs.get_tab_tooltip(_page_index(tab, "Grip")) == ItemsWorkspace.NO_GRIP,
+		"a hat: its Grip and Hang pages are grayed out, and say why; Fit is not")
+	t.check(_grayed(tab._show_pick, ItemsWorkspace.SHOW_RIGHT) and _grayed(tab._show_pick, "back")
+		and not _grayed(tab._show_pick, ItemsWorkspace.SHOW_HEAD) and not _grayed(tab._show_pick, ItemsWorkspace.SHOW_ITEM),
+		"and Show: its hands and carry spots are grayed out, On the head is not")
+	t.check(not stage._fit.is_empty() and stage._hand_polys.is_empty() and stage.polygon_count() == 6,
+		"on the Item page it is shown with the stand-in head under it, see-through, for size, and no hand")
+
+	camera.set_view("front")
+	tab.view.fit_view()
+	stage.redraw()
+	_lay_out(tab)
+	var grip_at := _page_tab(tab, "Grip")
+	_window_mouse(ed, grip_at, "press")
+	_window_mouse(ed, grip_at, "release")
+	t.check(tab.section() == "Item", "a click on the grayed Grip tab does nothing", tab.section())
+	var fit_at := _page_tab(tab, "Fit")
+	_window_mouse(ed, fit_at, "press")
+	_window_mouse(ed, fit_at, "release")
+	t.check(tab.section() == "Fit" and stage.mode == ItemStage.Mode.FIT and stage._knobs.size() == 1
+		and stage._handles.is_empty(), "a click on the Fit tab: the view sets the band, with a diamond at it", tab.section())
+	camera.set_view("front")
+	tab.view.fit_view()
+	stage.redraw()
+	t.check(ed._status.text.contains("band height 38"), "the status line says the band's height", ed._status.text)
+
+	steps = ed.history._entries.size()
+	var lowest := func() -> float:
+		var out := INF
+		for entry in stage._polys:
+			for p in (entry[0] as PackedVector3Array):
+				out = minf(out, p.z)
+		return out
+	var was_low: float = lowest.call()
+	var mark := stage.band_mark()
+	_drag(stage, on.call(mark), on.call(mark + Vector3(0, 0, 1)))
+	t.check(it.band == 39.0 and ed.history._entries.size() == steps + 1 and ed.history.undo_label() == "Set band height"
+		and is_equal_approx(fit._band.value, 39.0),
+		"the diamond dragged up by 1: the band sits 1 higher, as one undo step, and the number follows", "%s" % it.band)
+	t.check(is_equal_approx(float(lowest.call()) - was_low, 1.0), "the hat moved up with it by 1",
+		"lowest %s, was %s" % [lowest.call(), was_low])
+	var front := stage.fitted(Vector3(0, -1, 0))                # the middle of the box's front
+	_drag(stage, on.call(front), on.call(front + Vector3(0, 0, -2)))
+	t.check(it.band == 37.0 and ed.history.undo_label() == "Set band height",
+		"the hat itself dragged down by 2: the band sits at 37", "%s" % it.band)
+	front = stage.fitted(Vector3(0, -1, 0))
+	_drag(stage, on.call(front), on.call(front + Vector3(0, 0, 9)))
+	t.check(it.band == LowpolyHat.BAND_HIGH, "dragged far up: it stops at the highest a band sits (40)", "%s" % it.band)
+	ed.undo()
+	it = tab.held.item()
+	t.check(it.band == 37.0, "Ctrl+Z puts it back", "%s" % it.band)
+	fit._band.value = 36.5
+	t.check(it.band == 36.5 and ed.history.undo_label() == "Set band height", "the number box sets it for fine work")
+
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_HEAD)
+	var hats := 0
+	for poly in tab.view.lowpoly_rig.figure.polygons:
+		hats += 1 if String(poly["piece"]) == "shape:" + LowpolyHat.KIND else 0
+	t.check(tab.shown() == ItemsWorkspace.SHOW_HEAD and hats > 0 and not tab.view.showing_item,
+		"Show: On the head -- the current character wears it", "%d hat polygons" % hats)
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_ITEM)
+
+	_pick(details._category, "tool")
+	it = tab.held.item()
+	t.check(it != null and it.is_held() and it.category == "tool" and tab.section() == "Item"
+		and tab._tabs.is_tab_disabled(_page_index(tab, "Fit")),
+		"Category: Tool makes it a held item again: the Fit page it was on is grayed out, and the Item page is brought forward",
+		tab.section())
+	tab.show_mode = ItemsWorkspace.SHOW_HEAD
+	t.check(tab.shown() == ItemsWorkspace.SHOW_RIGHT, "and a held item asked to be shown on the head is shown in the right hand")
+	tab.show_mode = ItemsWorkspace.SHOW_ITEM
+	tab.rebuild()
+
+
+static func _page_index(tab: Workspace, name: String) -> int:
+	for i in tab._tabs.get_tab_count():
+		if tab._tabs.get_tab_title(i) == name:
+			return i
+	return -1
+
+
 ## The Preview tab plays an animation; a pose stops it.
 static func _animation(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("editor: Character -- animation")
@@ -2587,7 +2740,7 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 		return ", ".join(names)
 	t.check(pages.call(ed.clothes) == "Item, Regions, Shapes, Colors"
 		and pages.call(ed.preview) == "Who, Face & hair, Clothes, Held"
-		and pages.call(ed.items) == "Item, Drawing, Grip, Hang, Colors",
+		and pages.call(ed.items) == "Item, Drawing, Grip, Hang, Fit, Colors",
 		"the pages of each tab", "%s / %s / %s" % [pages.call(ed.clothes), pages.call(ed.preview), pages.call(ed.items)])
 	t.check(ed.clothes._list.get_parent() == ed.clothes.top and not ed.clothes._list._list.auto_height,
 		"the Clothes tab's list of items stays in sight above its pages")

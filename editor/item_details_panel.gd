@@ -8,6 +8,13 @@ extends EditorPanel
 ## A clothing item's Layer says where it is worn among the others (GarmentItem.LAYERS): where two worn things cover
 ## the same part of the body, the one in the higher layer shows. It took the place of a "Draws at" number. The
 ## number is still in the file, and still decides between two items of the same layer and thickness by their kind.
+##
+## On the Items tab the Category also says whether the item is held or is a hat made of parts, worn on the head
+## ("Hat (worn on the head)"): choosing it makes the item one or the other, its parts and colors kept
+## (GarmentItem.set_worn_on_head). A hat has no layer to choose: it is built over everything on the head.
+
+## The Items tab's last category: not a held item at all, but a hat made of parts.
+const HAT_LABEL := "Hat (worn on the head)"
 
 var _none: Label = null
 var _details: VBoxContainer = null
@@ -32,6 +39,12 @@ func _build() -> void:
 			return
 		var it := item()
 		if it == null:
+			return
+		var value := option_value(_category)
+		if it.made_on() == GarmentItem.HELD and (value == "hat") != it.is_parts_hat():
+			it.set_worn_on_head(value == "hat", value)          # held <-> a hat made of parts, its parts kept
+			commit("Make %s a hat" % it.name if value == "hat" else "Make %s a held item" % it.name)
+			refresh()
 			return
 		# its layer follows the kind only if it was still the old kind's usual one (a belt goes over everything, a
 		# top is clothes): a layer chosen by hand is kept
@@ -75,8 +88,17 @@ func refresh() -> void:
 		if not _name.has_focus():
 			_name.text = it.name
 		_category.get_parent().visible = not it.is_feature() or it.is_held()
-		fill_options(_category, GarmentItem.HELD_CATEGORIES if it.is_held() else GarmentItem.CATEGORIES, it.category)
-		_layer.get_parent().visible = it.slot == GarmentItem.CLOTHES
+		if it.made_on() == GarmentItem.HELD:
+			var values: Array = GarmentItem.HELD_CATEGORIES.duplicate()
+			var labels: Array = []
+			for value in values:
+				labels.append(String(value).capitalize())
+			values.append("hat")
+			labels.append(HAT_LABEL)
+			fill_options(_category, values, it.category, labels)
+		else:
+			fill_options(_category, GarmentItem.CATEGORIES, it.category)
+		_layer.get_parent().visible = it.made_on() == GarmentItem.CLOTHES
 		var layer_labels: Array = []
 		for name in GarmentItem.LAYERS:
 			layer_labels.append(GarmentItem.layer_label(name))

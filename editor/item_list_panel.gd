@@ -2,8 +2,8 @@
 class_name ItemListPanel
 extends EditorPanel
 
-## The items of one wardrobe section -- clothing, a feature slot, or held items -- as a list to choose from, with New,
-## Duplicate and Delete. What the chosen item IS (name, category, layer, palette) is ItemDetailsPanel.
+## The items made on one tab -- clothing, a feature slot, or held items and hats made of parts (GarmentItem.made_on)
+## -- as a list to choose from, with New, Duplicate and Delete. What the chosen item IS (name, category, layer, palette) is ItemDetailsPanel.
 ##
 ## Clothing is listed under its layers, the outermost first, as on the Character tab: what is higher in the list
 ## shows over what is lower. In a layer it is by kind (a belt, a top, boots, a bottom) and then by name. A feature
@@ -46,7 +46,7 @@ func refresh() -> void:
 	if not is_clothes and not is_held:
 		_ids.append(NONE_ID)
 		_list.add_item("(none)")
-	var ids: Array = w.item_ids_by_draw_order(selection.slot)
+	var ids: Array = w.item_ids_made_on(selection.slot)
 	ids.sort_custom(func(a: String, b: String) -> bool:
 		var x := w.item(a)
 		var y := w.item(b)

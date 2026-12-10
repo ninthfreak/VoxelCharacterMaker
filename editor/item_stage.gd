@@ -2,7 +2,8 @@
 class_name ItemStage
 extends Node3D
 
-## A held item on its own in a PreviewView, put together by hand (the Items tab; SPEC.md section 8).
+## A held item, or a hat made of parts, on its own in a PreviewView, put together by hand (the Items tab; SPEC.md
+## section 8).
 ##
 ## The item stands where its own space puts it: its middle (x 0, y 0) over the grid's brighter middle lines, the grid
 ## lying under its lowest point. Nothing jumps as a part is dragged: only the grid goes down or up, once the drag is over.
@@ -24,6 +25,10 @@ extends Node3D
 ##           to move it, the ring to turn the item about it. Two arrows say which way will be up and which way out
 ##           from the body, and a see-through panel stands where the body will be. An item with no hang point of its
 ##           own shows its grip's point, unturned, and has one from its first change here.
+##   FIT     a hat made of parts on a stand-in head (stand_in_of), fitted to it as the game fits it (LowpolyHat): drag
+##           the hat, or the diamond at the front of its band, up or down to set how low it sits (GarmentItem.band).
+##           The head stays where it is and the hat moves. While a hat's parts are edited (PARTS) the same head is
+##           shown see-through under it, for size, as a held item's hand is.
 ##
 ## Everything goes in steps of a quarter unit and 15 degrees: items are a handful of parts and small in the game, so
 ## nothing finer is offered by hand (the panels' numbers take any value). A move steps from where the part is, so
@@ -42,8 +47,8 @@ signal edited
 signal edit_finished(label: String, merge: bool)
 signal delete_requested
 
-enum Mode { PARTS, GRIP, HANG }
-enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND }
+enum Mode { PARTS, GRIP, HANG, FIT }
+enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND }
 
 const GRID := 12                    ## the grid reaches this many units each way from the middle
 const SNAP := 0.25
@@ -80,6 +85,10 @@ var mode: int = Mode.PARTS
 ## makes it. With parts being edited only the hand is shown, for size; with the grip being edited, the forearm too,
 ## which is what says how the item will lie along the arm.
 var hand: Array = []
+## The head a hat is fitted to and seen on (stand_in_of makes it): {fit: the dressed figure the hat is fitted to,
+## look: its head as drawn, [corners (the figure's own units), color] each, raise: how far its head is raised, fits:
+## band -> LowpolyHat.fit, kept}. {} until a hat is shown.
+var stand_in: Dictionary = {}
 ## What a drag is doing, in words, for the view to show by the pointer ("" when nothing is dragged).
 var readout := ""
 ## The cursor for what the pointer is over (Control.CURSOR_*).
@@ -91,6 +100,7 @@ var _scene: Node3D = null
 var _gizmo: MeshInstance3D = null
 var _letters: Array[Label3D] = []
 var _polys: Array = []              ## [corners (item space), part, mirrored]
+var _fit: Array = []                ## a hat's LowpolyHat.fit on the stand-in, at its band, as last drawn; [] for none
 var _hand_polys: Array = []         ## the hand's polygons where it is drawn (item space)
 var _floor := 0.0
 var _handles: Array = []            ## {axis, sign, view}
@@ -153,6 +163,66 @@ static func hand_of(library: LowpolyLibrary, body_id: String) -> Array:
 			pts.push_back(Vec64.to_vector3(Vec64.apply(back, Vec64.sub(f.point64(k), palm))))
 		out.append([pts, RegionMap.key_band(String(poly["region"])) in ["hand", "wrist"]])
 	return out
+
+
+## The stand-in head a hat is made on, for `stand_in`: a body's round head with short back and sides, its face drawn
+## (with the wardrobe's first eyes), in the game's own colors for skin and hair. The hat is fitted to it as dressed,
+## before the face is drawn, as the game fits it (LowpolyAssembler.dress).
+static func stand_in_of(library: LowpolyLibrary, body_id: String, wardrobe: Wardrobe = null) -> Dictionary:
+	var req := CharacterRequest.make(body_id, "round", wardrobe)
+	req.hair = HairSettings.style_values(HairSettings.START_STYLE)
+	var dressed := LowpolyAssembler.dress(library, req)
+	if dressed.is_empty():
+		return {}
+	var faced := LowpolyAssembler.face_on(library, dressed, req)
+	var look: Array = []
+	for poly in faced.polygons:
+		if String(poly["part"]) != "head" or bool(poly["hidden"]):
+			continue
+		var pts := PackedVector3Array()
+		for k in poly["corners"]:
+			pts.push_back(Vec64.to_vector3(faced.point64(k)))
+		look.append([pts, poly["color"]])
+	return {"fit": dressed[0], "look": look, "raise": library.body(body_id).head_raise, "fits": {}}
+
+
+## How the hat would sit on the stand-in with its band at `band` (LowpolyHat.fit: [yc, sx, sy, zw]), kept for the
+## next time; [] with no stand-in.
+func fit_at(band: float) -> Array:
+	if stand_in.is_empty():
+		return []
+	var fits: Dictionary = stand_in["fits"]
+	if not fits.has(band):
+		fits[band] = LowpolyHat.fit(stand_in["fit"], band, float(stand_in["raise"]))
+	return fits[band]
+
+
+## Whether the item is a hat to be drawn on the stand-in.
+func _on_head() -> bool:
+	return item != null and item.is_parts_hat() and not fit_at(LowpolyHat.BAND).is_empty()
+
+
+## A point of the hat's own space where the FIT view draws it: on the stand-in as fitted, the head kept still (where
+## it is with a hat's band at LowpolyHat.BAND).
+func fitted(p: Vector3) -> Vector3:
+	var at := fit_at(LowpolyHat.BAND)
+	return Vector3(float(_fit[1]) * p.x, float(_fit[0]) - float(at[0]) + float(_fit[2]) * p.y,
+		float(_fit[3]) - float(at[3]) + p.z)
+
+
+## A point of the stand-in head where the view draws it: in the FIT view, still; on the parts page, in the hat's own
+## space (the stretch undone, so that the hat as made sits on it as it will).
+func _head_point(p: Vector3) -> Vector3:
+	if mode == Mode.FIT:
+		var at := fit_at(LowpolyHat.BAND)
+		return Vector3(p.x - LowpolyHat.CX, p.y - float(at[0]), p.z - float(at[3]))
+	return Vector3((p.x - LowpolyHat.CX) / float(_fit[1]), (p.y - float(_fit[0])) / float(_fit[2]), p.z - float(_fit[3]))
+
+
+## The diamond at the front of the band, in the FIT view.
+func band_mark() -> Vector3:
+	var at := fit_at(LowpolyHat.BAND)
+	return Vector3(0.0, float(_fit[0]) - float(at[0]) - float(_fit[2]) * LowpolyHat.RD, float(_fit[3]) - float(at[3]))
 
 
 func show_item(p_item: GarmentItem, p_colors: Dictionary, p_selected: int, p_mode: int, p_also: Array = []) -> void:
@@ -256,7 +326,7 @@ static func _material(color: Color, priority: int, over: bool = true) -> Standar
 	return _materials[key]
 
 
-## Draw the item, the grid under it, the hand, and the handles of what is chosen.
+## Draw the item, the grid under it, the hand (or a hat's stand-in head), and the handles of what is chosen.
 func redraw() -> void:
 	for child in _scene.get_children():
 		_scene.remove_child(child)
@@ -270,12 +340,16 @@ func redraw() -> void:
 	var shades := PackedColorArray()
 	var indices := PackedInt32Array()
 	var edges := PackedVector3Array()
+	_fit = fit_at(item.band) if item != null and _on_head() else []
+	var hat := not _fit.is_empty()
 	for q in (HeldItemShape.polygons(item, colors) if item != null else []):
 		var flat: PackedFloat64Array = q["pts"]
 		var own := PackedVector3Array()
 		var corners := PackedVector3Array()
 		for k in flat.size() / 3:
 			var p := Vector3(flat[3 * k], flat[3 * k + 1], flat[3 * k + 2])
+			if hat and mode == Mode.FIT:
+				p = fitted(p)
 			own.push_back(p)
 			corners.push_back(to_view(p))
 			lo = lo.min(p)
@@ -289,6 +363,22 @@ func redraw() -> void:
 	if _polys.is_empty():
 		lo = Vector3(-1, -1, 0)
 		hi = Vector3(1, 1, 2)
+	var head: Array = []                                 # a hat's stand-in head where it is drawn: [corners, color]
+	if hat:
+		for h in stand_in["look"]:
+			var pts := PackedVector3Array()
+			for q in (h[0] as PackedVector3Array):
+				var at := _head_point(q)
+				pts.push_back(at)
+				lo = lo.min(at)
+				hi = hi.max(at)
+			head.append([pts, h[1]])
+		if mode == Mode.FIT:                             # solid, lit as the hat is: the hat as it will look on a head
+			for h in head:
+				var corners := PackedVector3Array()
+				for q in (h[0] as PackedVector3Array):
+					corners.push_back(to_view(q))
+				_add_polygon(verts, normals, shades, indices, corners, h[1])
 	_add_mesh(verts, normals, shades, indices, body_material)
 	_add_lines(edges, _material(Color.WHITE, 9))
 
@@ -307,7 +397,10 @@ func redraw() -> void:
 	_add_lines(middle, _material(Color8(128, 138, 160), 0, false))
 	_add_label("front", Vector3(0, y, -(GRID + 1.5) * FigureAxes.UNIT), Color8(160, 168, 184))
 
-	if item != null:
+	if item != null and hat:
+		if mode != Mode.FIT:
+			_draw_see_through(head)
+	elif item != null:
 		if mode == Mode.HANG:
 			_draw_body()
 			_draw_hang_marks()
@@ -329,16 +422,18 @@ static func _add_polygon(verts: PackedVector3Array, normals: PackedVector3Array,
 	var n := Vector3.ZERO
 	for k in corners.size():
 		n += corners[k].cross(corners[(k + 1) % corners.size()])
-	# the view's axes are a mirror image of the item's (x is turned round), so a face that is outward in the item's
-	# space comes out clockwise here, which is what Godot draws as its front
-	n = -n.normalized()
+	# an item's faces, and a figure's, go round counterclockwise seen from outside, in their space and in the view's
+	# alike (to_view turns, it does not mirror: x and the depth and height swapping both flip); Godot draws a
+	# clockwise triangle as its front, so each is laid the other way round. (They were laid as given until 2026-12,
+	# on the belief that to_view mirrors: every item was drawn inside-out, its far side seen through its near one.)
+	n = n.normalized()
 	var base := verts.size()
 	for c in corners:
 		verts.push_back(c)
 		normals.push_back(n)
 		shades.push_back(color)
 	for i in range(1, corners.size() - 1):
-		indices.append_array(PackedInt32Array([base, base + i, base + i + 1]))
+		indices.append_array(PackedInt32Array([base, base + i + 1, base + i]))
 
 
 func _add_mesh(verts: PackedVector3Array, normals: PackedVector3Array, shades: PackedColorArray,
@@ -411,6 +506,32 @@ func _draw_hand() -> void:
 		for k in range(first, verts.size()):
 			shades[k] = Color(GameColors.SKIN_MID.r * shade, GameColors.SKIN_MID.g * shade, GameColors.SKIN_MID.b * shade,
 				0.5 if mode == Mode.GRIP else 0.3)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true            # the shades are sRGB colors (as albedo_color is): right in either renderer
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+	_add_mesh(verts, normals, shades, indices, m)
+
+
+## A hat's stand-in head under it, see-through, in its own colors: how big a head is, while the parts are edited.
+func _draw_see_through(head: Array) -> void:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var shades := PackedColorArray()
+	var indices := PackedInt32Array()
+	var light := Vector3(-0.45, 0.6, -0.65).normalized()
+	for h in head:
+		var corners := PackedVector3Array()
+		for q in (h[0] as PackedVector3Array):
+			corners.push_back(to_view(q))
+		var first := verts.size()
+		var color: Color = h[1]
+		_add_polygon(verts, normals, shades, indices, corners, color)
+		var shade := 0.62 + 0.38 * maxf(0.0, normals[first].dot(light))
+		for k in range(first, verts.size()):
+			shades[k] = Color(color.r * shade, color.g * shade, color.b * shade, 0.3)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true
@@ -627,7 +748,14 @@ func _layout() -> void:
 		_band(dark, at, radius, 3.5 * px, axis)
 		_band(hot if _is(over, Grab.TURN) else orange, at, radius, 2.0 * px, axis)
 		letter = _letter(letter, "turn", at + (right - up) * 0.7071 * (radius + 22.0 * px), GameColors.UI_ORANGE)
-	elif mode == Mode.GRIP or mode == Mode.HANG:
+	elif mode == Mode.FIT and not _fit.is_empty():
+		var at := to_view(band_mark())
+		var px := _per_pixel(at)
+		_quad(dark, at, 1.3 * HANDLE_PX * px, right, up, true)
+		_quad(hot if _is(over, Grab.BAND) else white, at, HANDLE_PX * px, right, up, true)
+		letter = _letter(letter, "band", at - up * 24.0 * px, Color.WHITE)
+		_knobs.append({"grab": Grab.BAND, "view": at})
+	elif (mode == Mode.GRIP or mode == Mode.HANG) and not item.is_parts_hat():
 		var at := to_view(_vec(point()["position"]))
 		var px := _per_pixel(at)
 		var radius := RING_PX * px
@@ -808,6 +936,11 @@ func _hit(at: Vector2) -> Dictionary:
 		return {"grab": Grab.SIZE, "side": int(handle["axis"]), "sign": float(handle["sign"])}
 	if _near_ring(at):
 		return {"grab": Grab.GRIP_TURN if mode != Mode.PARTS else Grab.TURN}
+	if mode == Mode.FIT:
+		if _fit.is_empty():
+			return {"grab": Grab.NONE}
+		var on_hat := _under(at, _polys)
+		return {"grab": Grab.BAND, "at": on_hat[1]} if not on_hat.is_empty() else {"grab": Grab.NONE}
 	if mode == Mode.HANG:
 		return {"grab": Grab.NONE}
 	if mode == Mode.GRIP:
@@ -858,6 +991,7 @@ func _point_at(hit: Dictionary) -> void:
 		Grab.NONE: cursor = Control.CURSOR_ARROW
 		Grab.PART: cursor = Control.CURSOR_MOVE if chosen().has(int(hit["part"])) else Control.CURSOR_POINTING_HAND
 		Grab.GRIP, Grab.SECOND: cursor = Control.CURSOR_MOVE
+		Grab.BAND: cursor = Control.CURSOR_VSIZE
 		_: cursor = Control.CURSOR_DRAG
 	var slim := hit.duplicate()
 	slim.erase("at")
@@ -910,6 +1044,10 @@ func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
 		Grab.SECOND:
 			_press["start"] = item.second_grip.duplicate(true)
 			_press["grabbed"] = _vec(item.second_grip["position"])
+		Grab.BAND:
+			_press["band"] = item.band
+			_press["grabbed"] = hit.get("at", band_mark())
+			_press["t0"] = _along(from, _press["grabbed"], Vector3(0, 0, 1))
 	_layout()
 
 
@@ -1031,6 +1169,17 @@ func _drag_to(at: Vector2, shift: bool = false) -> void:
 				return
 			_change(item.second_grip, "position", _moved(start["position"], by3))
 			readout = "other hand   " + _place_text(item.second_grip["position"], axis)
+		Grab.BAND:
+			# up and down only, along a line through where it was taken hold of: a view from above moves nothing
+			var t2 := _along(at, _press["grabbed"], Vector3(0, 0, 1))
+			if is_nan(t2) or is_nan(float(_press["t0"])):
+				return
+			var band := clampf(float(_press["band"]) + _clean(t2 - float(_press["t0"]), SNAP), LowpolyHat.BAND_LOW,
+				LowpolyHat.BAND_HIGH)
+			if band != item.band:
+				item.band = band
+				_changed = true
+			readout = band_words(item.band)
 	if _changed:
 		redraw()
 		edited.emit()
@@ -1045,6 +1194,11 @@ func _change(target: Variant, field: String, value: Variant) -> void:
 
 static func _number(v: float) -> String:
 	return str(snappedf(v, 0.01))
+
+
+## A hat's band height in words, for the view and the status line.
+static func band_words(band: float) -> String:
+	return "band height %s (42 is the top of the head)" % _number(band)
 
 
 static func _place_text(place: Array, axis: int) -> String:
@@ -1063,6 +1217,7 @@ func _label_for(grab: int) -> String:
 		Grab.GRIP: return "Move grip" if mode == Mode.GRIP else "Move hang point"
 		Grab.GRIP_TURN: return "Turn grip" if mode == Mode.GRIP else "Turn hang"
 		Grab.SECOND: return "Move second grip"
+		Grab.BAND: return "Set band height"
 	return "Edit"
 
 
@@ -1104,6 +1259,7 @@ func _differs() -> bool:
 		Grab.SIZE, Grab.TURN: return _part() != _press["start"]
 		Grab.GRIP, Grab.GRIP_TURN: return point() != _press["start"]
 		Grab.SECOND: return item.second_grip != _press["start"]
+		Grab.BAND: return item.band != float(_press["band"])
 	return false
 
 
@@ -1128,6 +1284,8 @@ func cancel() -> void:
 				item.grip = start.duplicate(true)
 		Grab.SECOND:
 			item.second_grip = start.duplicate(true)
+		Grab.BAND:
+			item.band = float(_press["band"])
 	var was_changed := _changed
 	_press = {}
 	_dragging = false

@@ -71,7 +71,7 @@ func _on_section() -> void:
 
 ## A new or opened wardrobe: its first item is the one chosen, as at start-up.
 func start_fresh() -> void:
-	var ids := editor.wardrobe.clothing_ids()
+	var ids := editor.wardrobe.item_ids_made_on(GarmentItem.CLOTHES)       # not hats made of parts (the Items tab's)
 	clothes.select(ids[0] if not ids.is_empty() else "")
 
 

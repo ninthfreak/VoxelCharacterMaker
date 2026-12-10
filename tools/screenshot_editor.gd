@@ -106,7 +106,7 @@ func _process(_delta: float) -> bool:
 			var wardrobe: Object = _editor.get("wardrobe")
 			var it: Object = wardrobe.call("item", _select)
 			if it != null:
-				var slot := String(it.get("slot"))
+				var slot := String(it.call("made_on"))      # held items and hats made of parts: the Items tab's
 				var target: Object = null
 				if slot == "held":
 					target = ws.get("held")

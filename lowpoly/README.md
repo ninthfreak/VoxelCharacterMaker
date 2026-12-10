@@ -91,6 +91,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Facial hair: four areas of the face, each none, stubble, short, medium or long | built, on every head; colors follow the hair and the skin as in the game (`renders/facial_hair.png`). The parts and the length are the game's own settings now (wardrobe file and editor); its three facial hair items were converted to them |
 | Special shapes: hood, and the shapes of their own (ponytail, bun, horns, pauldrons) | built, in Python and the game, checked against each other (`renders/hood.png`, `renders/shape_types.png`). The old drawn shape is kept in a file but not drawn |
 | A beard that hangs: how far (none, 1 to 5) and its tip (blunt to pointed), the character's own; from the whole jaw with hair on the cheeks, else from the chin | built, in Python (`drawn.beard`) and the game, checked polygon for polygon (`renders/beards_hanging.png`). It replaced the long beard item |
+| Hats made of parts (owner, 2026-12): made on the Items tab as a held item is, worn on the head, fitted to each head and the hair under it at its band height | built, in Python (`hat.py`) and the game (`LowpolyHat`), checked corner for corner; eight sample hats (`sample_hats.py`, `renders/hats.png`; SPEC 7.6, `docs/NOTES.md` 4zzzq). Hats made of regions are as they were |
 | Hair: a cut (four areas of the scalp, each none, stubble, buzz, short, medium or long), a front, a back, something on top | built, on every head, in Python (`hair.py`) and the game (`LowpolyHair`), checked polygon for polygon; the character's own values, with 13 stock styles that are named sets of them (`renders/hair.png`). There is no hair item |
 | Edge style (soft / hard) | not carried over. The boots ask for "hard" and are built soft |
 | Heads | all five (round, boxy, diamond, strong, heart) as rounded forms, bolder since 2026-12 and each about the round head's volume, the face's lower outer corners cut: 128 polygons each on a character (104, and 12 an octagon ear, 11 a pointed one; the file has every kind of ear, 198), same layout; any head goes on any body (`renders/head_shapes.png`; `docs/NOTES.md` 4zzzk) |
@@ -404,6 +405,8 @@ rule grown up: four sides and a knee each, and smooth.
 | `hang.py` | hanging cloth: how a skirt or a cape is laid over the figure in a pose |
 | `symmetry.py` | symmetric cuts: each polygon on the right starts at the mirror of its twin's first corner, so the two halves are cut into the same triangles (the game's `MirrorCuts` holds the same rule) |
 | `held.py` | held items (weapons, shields, tools, potions): their parts (box, wedge, cylinder, cone, sphere, a drawn outline with thickness, a drawn side view spun round) and how a hand holds them, closed into a fist (`fist`), and how they hang at a carry spot (`carried`) |
+| `hat.py` | hats made of parts: the opening each head and its hair give at the band, and the hat stretched to it across and front to back, never up |
+| `sample_hats.py` | eight hats made of parts (top hat, fedora, bowler, peaked cap, wizard hat, crown, laurel wreath, horned helmet), for the sheet and the checks |
 | `heads.py` | the five heads; writes `heads/*.json` and `*.obj` |
 | `faces.py` | the eyes, with their lids and brows, and the mouth, as flat polygons on a head |
 | `pose.py` | posing: the bending skin, hanging cloth, the game's poses and clips in this folder's terms, standing on the ground, how far a clip's cycle travels, and the rigid-piece alternative |
@@ -455,8 +458,8 @@ eleven minutes on four cores (the twelve bodies and six in between are dressed s
 other on a key value) and sits every body the sliders reach down in every outfit: about seventeen minutes in all.
 Run it after a change to a body's shape or to a clothing rule.
 
-`sheets.py` takes `look`, `male`, `builds`, `between`, `bodies`, `regions`, `joints`, `heads`, `faces`, `beards`, `shapes`, `moving`, `hood`,
-`types` or `all`; the clay
+`sheets.py` takes `look`, `male`, `builds`, `between`, `bodies`, `regions`, `joints`, `heads`, `faces`, `beards`, `mustaches`, `hanging`, `hats`, `shapes`, `moving`,
+`hood`, `types` or `all`; the clay
 pictures take about 40 seconds a view and are kept in `lowpoly/_work/` for the next run.
 
 ## Not decided yet

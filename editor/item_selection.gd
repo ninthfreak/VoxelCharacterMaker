@@ -5,7 +5,7 @@ extends RefCounted
 ## Which item a group of panels is working on, and in which palette.
 ##
 ## The Clothes tab has one of these for clothing, the Items tab one for held
-## items. Panels take a selection instead of asking the editor for "the"
+## items and hats made of parts. Panels take a selection instead of asking the editor for "the"
 ## selected item, so the same panels can edit a hat in one tab and a sword in
 ## another without their selections getting mixed up.
 
@@ -30,9 +30,10 @@ func item() -> GarmentItem:
 	if editor == null or editor.wardrobe == null or item_id.is_empty():
 		return null
 	var it := editor.wardrobe.item(item_id)
-	# A selection never points across sections: an id that is now some other
-	# slot's (after an undo, say) is no selection at all.
-	if it == null or it.slot != slot:
+	# A selection never points across sections: an id that is now made on another
+	# tab (after an undo, say) is no selection at all. A hat made of parts is
+	# clothing made on the Items tab (GarmentItem.made_on).
+	if it == null or it.made_on() != slot:
 		return null
 	return it
 

@@ -31,7 +31,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 import json
 import clay, rings as ring_tools, body as lb, dress as ld, picture as mr, pose as ps, heads as hd, faces as fc, facial_hair as fh, game
-import drawn as dr, hair as hp
+import drawn as dr, hair as hp, sample_hats, hat as ht
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -1091,6 +1091,58 @@ def sheet_hanging():
     save_sheet(rows, "beards_hanging.png")
 
 
+def sheet_hats():
+    """Hats made of parts (hat.py): made on the Items tab of the parts held items are made of, worn on the head, and
+    stretched across to fit each head and the hair under it at the band's height."""
+    w = ld.Wardrobe(wardrobe_path()); sample_hats.add_to(w)
+    names = {k: v["name"] for k, v in sample_hats.HATS.items()}
+    mid = dict(scale=11.0, width=26.0, z_range=(22.0, 60.0)); bodies = {}; notes = set()
+
+    def tile(yaw, pitch, hat_id, cut=SHORT, hair="brown", head="round", sex="male", build="average", frame=mid,
+             clothes=(("shirt", "default"),)):
+        if (sex, build, head) not in bodies: bodies[(sex, build, head)] = lb.build(sex, build, head)
+        worn = list(clothes) + ([(hat_id, "default")] if hat_id else [])
+        prep, look = figure(bodies[(sex, build, head)], w, worn, cut=cut, hair=hair, skin="light")
+        notes.update(n for n in look.notes if "edge style" not in n)
+        return mr.render(prep, yaw, pitch, **frame)
+
+    ids = list(sample_hats.HATS)
+    rows = []
+    for k, part in enumerate((ids[:4], ids[4:])):
+        rows.append((f"{k + 1}. Eight hats made of parts" if k == 0 else "",
+                     "each made of boxes, cylinders, cones, spheres and drawn side views, on the Items tab. Here on the "
+                     "average body's round head, short back and sides." if k == 0 else "",
+                     band([tile(25, 10, h) for h in part] + [tile(125, 8, h) for h in part],
+                          [names[h] for h in part] + [f"{names[h]}, from behind" for h in part], gap_after=(3,))))
+    heads = ["round", "diamond", "heart", "strong", "boxy"]
+    rows.append(("3. One hat, every head", "the opening is stretched across and front to back to fit the head at the band; "
+                 "it is never stretched up.",
+                 band([tile(25, 10, "sample_fedora", head=h) for h in heads]
+                      + [tile(25, 10, "sample_fedora", sex="female", build="short", head="heart", hair="auburn")],
+                      heads + ["short body, heart head"], gap_after=(4,))))
+    cuts = ["Bald", SHORT, "Bob with bangs", "Long, parted", "Ponytail", "Spiky", "Mohawk"]
+    rows.append(("4. Over the hair", "it fits the hair at the band too; hair that hangs comes out below it, and spikes "
+                 "and a crest are left off.",
+                 band([tile(35, 8, "sample_bowler", cut=c, hair="black") for c in cuts], [c.lower() for c in cuts])))
+    for b in (ht.BAND_LOW, 36.5, ht.BAND, 39.5, ht.BAND_HIGH):
+        w.items[f"cap {b}"] = {**w.items["sample_peaked_cap"], "band": b}; names[f"cap {b}"] = f"band {b:g}"
+    bands = [ht.BAND_LOW, 36.5, ht.BAND, 39.5, ht.BAND_HIGH]
+    rows.append(("5. The band", "the one value a hat has of its own: how low it sits, in the head's heights (42 is the "
+                 "top of every head), set by dragging the hat on the Fit page. A short hat pulled low lets the head through its top.",
+                 band([tile(15, 6, f"cap {b}") for b in bands] + [tile(90, 4, f"cap {b}") for b in (ht.BAND_LOW, ht.BAND_HIGH)],
+                      [names[f"cap {b}"] for b in bands] + ["35, from the side", "40, from the side"], gap_after=(4,))))
+    whole = dict(scale=9.0, width=26.0, z_range=(-0.5, 58.0)); tiny = dict(scale=4.0, width=26.0, z_range=(-0.5, 58.0))
+    cast = [(dict(head="strong", hair="black"), "sample_top_hat", w.outfit("everyday"), "top hat"),
+            (dict(sex="female", head="heart", hair="red", cut="Long, parted"), "sample_wizard_hat", w.outfit("everyday"), "wizard hat"),
+            (dict(build="heavy", head="boxy", hair="gray"), "sample_helmet", w.outfit("overalls"), "horned helmet")]
+    rows.append(("6. Whole characters, and small", "about the size a character might be on screen at the right",
+                 band([tile(20, 10, h, frame=whole, clothes=c, **who) for who, h, c, _ in cast]
+                      + [tile(20, 10, h, frame=tiny, clothes=c, **who) for who, h, c, _ in cast],
+                      [p[3] for p in cast] + [""] * 3, gap_after=(2,))))
+    for n in sorted(notes): print("  note:", n)
+    save_sheet(rows, "hats.png")
+
+
 def _shown(w):
     """Palettes for pictures: the robe and the cloak are near-black in their own colors, which hides every fold on
     this background, so they are also shown in green."""
@@ -1484,7 +1536,7 @@ def sheet_colors():
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, between=sheet_between, body_steps=sheet_body_steps, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads, head_shapes=sheet_head_shapes,
-                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hanging=sheet_hanging, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
+                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hanging=sheet_hanging, hats=sheet_hats, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
                 colors=sheet_colors)
     if which != "all" and which not in jobs:
         sys.exit(__doc__)

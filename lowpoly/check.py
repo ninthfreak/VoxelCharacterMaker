@@ -814,14 +814,14 @@ else:
     print("== hats made of parts ==")
     import hat as hats, sample_hats
     sample_hats.add_to(w)
-    styles = {st["name"]: dict(st["chosen"]) for st in tables["hair_parts"]["styles"]}
+    hat_styles = {st["name"]: dict(st["chosen"]) for st in tables["hair_parts"]["styles"]}
 
     def hat_openings(head):
         """[stretch], [nothing to fit], [an ear reaching the band], [a short body's opening not the same], for a head."""
         stretch = []; nowhere = []; ears_reach = []; short_off = []
         avg = lb.build("male", "average", head=head); up = avg["info"]["head_dz"]
         short = lb.build("female", "short", head=head); down = short["info"]["head_dz"]
-        for name, values in styles.items():
+        for name, values in hat_styles.items():
             look = ld.dress(avg, w, [], features=w.hair(values), hair="brown")
             for band in (hats.BAND_LOW, hats.BAND, hats.BAND_HIGH):
                 o = hats.opening(look.polys, band + up)
@@ -855,7 +855,7 @@ else:
     for i, hat_id in enumerate(sample_hats.HATS):                  # every other one on a short body with long hair
         for sex, build, head, style in ((("male", "average", "round", "Short back and sides"), ("female", "short", "heart", "Long, parted"))[i % 2],):
             look = ld.dress(lb.build(sex, build, head=head), w, w.outfit("everyday") + [(hat_id, "default")],
-                            features=w.hair(styles[style]), hair="brown")
+                            features=w.hair(hat_styles[style]), hair="brown")
             made = [q for q in look.polys if q["piece"] == "shape:hat"]; worn += 1
             shut &= closed_out(made)
             corners = {tuple(np.round(v, 5)) for q in made for v in q["pts"]}
@@ -864,7 +864,7 @@ else:
     expect(shut and mirrored and riding, f"each sample hat worn ({worn} ways): closed surfaces facing out, the same on both sides, "
                                          "every corner riding the head alone")
     plain = lb.build("male", "average", head="round")
-    hair_on_top = lambda worn_, style: sum(q["piece"] == "shape:hair" for q in ld.dress(plain, w, worn_, features=w.hair(styles[style]), hair="black").polys)
+    hair_on_top = lambda worn_, style: sum(q["piece"] == "shape:hair" for q in ld.dress(plain, w, worn_, features=w.hair(hat_styles[style]), hair="black").polys)
     left_off = {style: (hair_on_top([], style), hair_on_top([("sample_bowler", "default")], style)) for style in ("Spiky", "Mohawk")}
     expect(all(bare > 0 and under == 0 for bare, under in left_off.values()),
            "spikes and a crest are left off under a hat made of parts: " + ", ".join(f"{k.lower()} {a} polygons bare, {b} under it" for k, (a, b) in left_off.items()))

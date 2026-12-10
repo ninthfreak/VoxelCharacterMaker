@@ -82,16 +82,27 @@ static func opening(f: LowpolyFigure, zw: float) -> Array:
 	return [yc, hw, hd]
 
 
+## How a hat with its band at `band` sits on a figure: [its middle front to back, how much it is stretched across and
+## front to back, the band's height], each point of the hat (x, y, z) going to (CX + sx x, yc + sy y, zw + z); or []
+## where nothing is there to fit it to. The editor's stand-in head is drawn with it.
+static func fit(f: LowpolyFigure, band: float, raise: float) -> Array:
+	var zw := clampf(band, BAND_LOW, BAND_HIGH) + raise
+	var o := opening(f, zw)
+	if o.is_empty():
+		return []
+	return [float(o[0]), float(o[1]) / RW, float(o[2]) / RD, zw]
+
+
 ## A hat's polygons on a dressed figure, as the figure has it so far: [[{pts, shares, color, part}], notes].
 ## colors: role -> Color. raise: how far the figure's head is raised from the head library's heights.
 static func on_head(f: LowpolyFigure, item: GarmentItem, colors: Dictionary, raise: float) -> Array:
-	var zw := band_of(item) + raise
-	var fit := opening(f, zw)
-	if fit.is_empty():
+	var how := fit(f, band_of(item), raise)
+	if how.is_empty():
 		return [[], ["no head where its band sits"]]
-	var yc: float = fit[0]
-	var sx: float = float(fit[1]) / RW
-	var sy: float = float(fit[2]) / RD
+	var yc: float = how[0]
+	var sx: float = how[1]
+	var sy: float = how[2]
+	var zw: float = how[3]
 	var out: Array = []
 	for q in HeldItemShape.polygons(item, colors):
 		var flat: PackedFloat64Array = q["pts"]

@@ -4200,6 +4200,36 @@ stuck out past the face like a blade. The owner chose B.
   A pointed tip on a jaw beard of chest length or more reads as a rounded spade with a small point, not a V: the
   tip rounds in over the lower 60%. Over a lowered hood the beard leans forward to clear the collar.
 
+## 4zzzq. Hats made of parts (owner, 2026-12: "hats need an expansion ... along with better headwear, in a way that matches current conventions"; after the mock-up, "Yes, go ahead")
+
+- **Made as a held item is, worn as clothing is** (SPEC 7.6): the Items tab's parts, and the same item kind with
+  `made_of_parts` and category "hat", its parts and its band in the file (wardrobe file version 22). Hats made of
+  regions on the Clothes tab are as they were. A held item could become a hat and back, keeping its parts: the
+  Category menu.
+- **Fitted to the head as dressed**: the head, its hair, a cap of regions and a raised hood, cut level at the band
+  and half a unit and a unit above; the opening is the oval round every point of those cuts, 0.15 clear, and the hat
+  is stretched to it across and front to back, never up. Over the five heads, the 13 stock styles and bands 35 to
+  40, the stretch runs from 0.78 to 1.45. What stands out (a ponytail, a bun, horns) is not fitted.
+- **The band** is the hat's one value of its own, how high its bottom edge sits in the head's heights (42 the top),
+  38 to start, 35 to 40. At 35 a short hat (a peaked cap) lets the top of the head through: the head is round and
+  the hat flat-topped. The Fit page shows it as it will be; nothing stops it.
+- **The editor**: the Fit page (the head solid, the hat on it; drag the hat or the diamond at its band's front up or
+  down, a quarter unit a step); Grip and Hang grayed for a hat, Fit for a held item, each tab saying why; Show: On
+  the head, on the current character. On the other pages a see-through stand-in head under the hat for size.
+- **Every item on the Items tab was drawn inside-out**, until now. The view laid its triangles counterclockwise, for
+  a mirror between the item's axes and the view's; but `ItemStage.to_view` is a turn, not a mirror, and Godot's
+  front is a clockwise triangle. A single closed part looks much the same either way, as the far side seen from
+  inside; it showed only with the hat's stand-in head, whose back was drawn in front of its face, and a wizard hat's
+  brim read as a filled disk. Now laid clockwise; the editor test holds a box's twelve triangles to clockwise from
+  outside.
+- **Checked**: the Python and the game make the same hats corner for corner on the dressed cases in the expected
+  file; `check.py` fits a hat on every head under every stock style at bands 35, 38 and 40 (stretched 0.78 to 1.45),
+  finds no kind of ear reaching band 35, the same opening on a short body, lower, and each sample hat worn closed,
+  facing out, the same on both sides and riding the head alone; the editor test drives the Fit page with real mouse
+  events.
+- **Left for later** (named in the plan): a hat over a raised hood, two hats at once, a ring part for wreaths and
+  crowns (the wreath and the crown are made of boxes and wedges, and read as such).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

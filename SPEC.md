@@ -949,6 +949,35 @@ taken into account: a long robe can swallow an item at the hip. A saved characte
 `GameCharacter.carry(item, spot)` and `uncarry(spot)` change it (`HeldItemShape.add_carried`, `lowpoly/held.py`
 `carried`).
 
+### 7.6 Hats made of parts (owner, 2026-12)
+
+The owner: "hats need an expansion ... along with better headwear, in a way that matches current conventions"; after
+the mock-up (`hats.png` of NOTES 4zzzo), "Yes, go ahead". A hat can be **made of parts on the Items tab**, of the
+same kinds and by the same hand as a held item (section 7.5), and is **worn**: it is clothing (`made_of_parts`, its
+category always "hat"), put on a character as any clothing is, in the file's clothing with its parts and its band
+(wardrobe file version 22). Hats made of regions on the Clothes tab stay as they were.
+
+- **Made to one opening.** A hat is made in its own space, its origin the middle of the bottom edge of its band, x
+  across, y depth (front at -y), z up, to an opening 14.8 across and 14.0 front to back (`LowpolyHat.RW`, `RD`: half
+  of each). The view shows a stand-in head under it, for size.
+- **Fitted to each head and the hair under it.** On a figure the head as dressed (the head, its hair, a cap of
+  regions, a raised hood: `FITTED`) is cut level at the band and half a unit and a unit above it; the opening becomes
+  the oval round every point of those cuts, 0.15 clear of them; and the hat is stretched across and front to back to
+  that oval, **never up**. What stands out of the head (a ponytail, a bun, horns) is not fitted and shows through.
+  Over the 5 heads, the 13 stock hair styles and bands 35 to 40 the stretch is 0.78 to 1.45 (about 1.07 across on
+  an average head with short hair). Hair that hangs comes out below the hat; spikes and a crest are left off.
+- **One value of its own: the band**, how high on the head its bottom edge sits, in the head's own heights (42 is the
+  top of every head): 38 to start, 35 (above every kind of ear) to 40. A short hat pulled low lets the top of the head
+  through; the Fit page shows it.
+- **It rides the head**, every corner of it (shares `{"head": 1}`), and is built after every other shape, the hanging
+  hair too (piece `shape:hat`).
+- **One at a time**: a second hat made of parts is left out, with a warning (a cap of regions may be worn under one).
+- `lowpoly/hat.py`, `core/lowpoly/lowpoly_hat.gd`, checked corner for corner; eight sample hats in
+  `lowpoly/sample_hats.py` (top hat, fedora, bowler, peaked cap, wizard hat, crown, laurel wreath, horned helmet);
+  `lowpoly/renders/hats.png`.
+- Left for later (named in the plan): a hat over a raised hood, two hats at once, and a ring part for wreaths and
+  crowns.
+
 ---
 
 ## 8. Editor (in Godot)
@@ -1078,6 +1107,19 @@ Features (roughly in priority order):
   - A new item starts in two light colors (bone and rust), to be seen against the dark view.
   - Show: the item alone (where it is edited), or held in a character's right or left hand, in any pose. The Character
     tab chooses what each hand holds.
+  - **Hats made of parts are made here too** (section 7.6): the Category menu's last entry, "Hat (worn on the head)",
+    makes the item a hat, and a held kind makes a hat a held item again, its parts and colors kept. A hat is worn, not
+    held: its **Grip and Hang pages are grayed out**, each tab saying why, and Show's hands and carry spots too; its
+    own page is **Fit**, grayed out for a held item. Show: On the head puts it on the current character, in place of
+    any other hat made of parts it wears. A choice made is kept: a hat shown in a hand is shown on the head, and a
+    held item asked for on the head is shown in the right hand.
+  - On the Item page a hat stands on a **see-through stand-in head** (the body's round head, short back and sides,
+    the wardrobe's eyes), fitted as the game fits it, where a held item has its hand. On the **Fit page** the head is
+    solid and the hat sits on it as it will: **drag the hat, or the diamond at the front of its band, up or down** to
+    set the band, a quarter unit a step, within 35 to 40 (one undo step); the number box is for fine work.
+  - The view draws an item's faces from outside: Godot's front is a clockwise triangle and an item's faces go round
+    counterclockwise. *(Until 2026-12 every item was drawn inside-out, on the belief that the view's axes are a
+    mirror image of the item's; a single part looks much the same either way, which is why it went unseen.)*
 - **Characters** (Character tab): its Who page has the current character's name, New, Duplicate, Delete, and what
   it is made of; Face & hair, Clothes and Held choose what it has. All undoable.
 - **Outfits** are on the Character tab's Clothes page: the Outfit menu puts one on the character and says which is

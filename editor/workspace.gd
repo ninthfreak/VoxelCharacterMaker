@@ -202,6 +202,19 @@ func show_section(name: String) -> void:
 			_tabs.current_tab = i
 
 
+## Whether a page applies to what is chosen now. One that does not is grayed out where it stands, its tab saying
+## `why`; if it is the page showing, the first page is brought forward in its place.
+func set_page_used(name: String, used: bool, why: String = "") -> void:
+	for i in _tabs.get_tab_count():
+		if _tabs.get_tab_title(i) != name:
+			continue
+		if _tabs.is_tab_disabled(i) == used:
+			_tabs.set_tab_disabled(i, not used)
+		_tabs.set_tab_tooltip(i, "" if used else why)
+		if not used and _tabs.current_tab == i:
+			_tabs.current_tab = 0
+
+
 ## The page showing.
 func section() -> String:
 	return _tabs.get_tab_title(_tabs.current_tab) if _tabs != null and _tabs.current_tab >= 0 else ""
