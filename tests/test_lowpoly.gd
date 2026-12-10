@@ -685,8 +685,9 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		var beard := "bare-faced"
 		req.hair = case_["hair"]
 		req.facial = case_["facial"]
+		req.mustache_shape = String(case_.get("mustache_shape", FacialHairSettings.DEFAULT_SHAPE))
 		if not req.facial.is_empty():
-			beard = FacialHairSettings.describe(req.facial)
+			beard = FacialHairSettings.describe(req.facial, req.mustache_shape)
 		var f := LowpolyAssembler.assemble(library, req)
 		var want: Array = case_["polygons"]
 		var mine := _polygons_of(f, ["head", LowpolyAssembler.FACE_PIECE])
@@ -1021,6 +1022,22 @@ static func _face_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 	var hidden_top: float = top.call(f)
 	t.check(hidden_top < open_top - 0.1, "the mustache hides the top of an open mouth (it reaches %.2f, %.2f without it)"
 		% [hidden_top, open_top])
+	# the mustache's shape: what it hides of the mouth follows it
+	req.facial = {"mustache": "medium"}
+	var tops := {}
+	var each_cut := true
+	for shape in FacialHairSettings.MUSTACHE_SHAPES:
+		req.mustache_shape = shape
+		var fig := LowpolyAssembler.assemble(library, req)
+		tops[shape] = top.call(fig)
+		each_cut = each_cut and fig.warnings.is_empty()
+	req.mustache_shape = "handlebar"
+	var unknown: float = top.call(LowpolyAssembler.assemble(library, req))
+	req.mustache_shape = FacialHairSettings.DEFAULT_SHAPE
+	t.check(each_cut and tops["walrus"] < tops["full"] - 0.1 and tops["pencil"] > tops["full"] + 0.1
+		and is_equal_approx(tops["pencil"], open_top) and is_equal_approx(unknown, tops["full"]),
+		"a walrus mustache hides more of an open mouth than the full one; a pencil line lies across it, the top showing "
+		+ "above it; a shape that is no shape is the full one", str(tops))
 
 	# A length for each area: each group of one length is its own, and what is not a length is no facial hair.
 	req.facial = {"mustache": "long", "sideburns": "medium", "goatee": "short", "cheeks": "stubble"}

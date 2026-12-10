@@ -73,11 +73,13 @@ extends RefCounted
 ##      ears.
 ##  19  a saved character can have long lashes (owner, 2026-12; LowpolyFace.LONG_LASH, FLICKS): "long_lashes", yes or
 ##      no. An older file's character has the usual lashes.
+##  20  a saved character's mustache has a shape (owner, 2026-12; FacialHairSettings.MUSTACHE_SHAPES):
+##      "mustache_shape", full, toothbrush, pencil or walrus. An older file's character has the full one, as it had.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 19                 ## 19: a character's long lashes (18: its ears; 17: an eye size; 16: a scale...)
+const VERSION := 20                 ## 20: a mustache's shape (19: long lashes; 18: its ears; 17: an eye size...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed

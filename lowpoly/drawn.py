@@ -137,6 +137,139 @@ def hang_beard(sections, frame, m, P, p):
     return sections
 
 
+# The character's own beard (owner, 2026-12: Karl Marx's beard grows "not just from the chin but from the whole bottom
+# of the face"): a hang (how far it hangs below the chin, 1 to 5) and a tip (0 blunt to 3 pointed). With hair on the
+# cheeks it grows from the whole jaw (jaw_beard); otherwise from the chin, as the long beard item did (long_beard).
+HANGS = (0, 1, 2, 3, 4, 5)       # 0: none
+TIPS = (0, 1, 2, 3)              # blunt to pointed
+BEARD_WIDTH = 3                  # the beard from the chin: the long beard item's width and jut, as it had them
+JAW_ROWS = ((BEARD_TOP, 0.5), (27.5, 0.75), (CHIN_Z, 1.0))   # the jaw's rows (head heights), how far the beard stands off the jaw there
+JAW_BACK = 0.6                   # its back at the jaw, this far in front of the head's depth center (the ear is just behind)
+JAW_N = 16                       # points round each of its sections
+HANG_SHARES = (0.1, 0.25, 0.4, 0.55, 0.7, 0.82, 0.92, 1.0)   # its sections below the chin, as shares of the hang
+
+
+def beard_length(hang):
+    """How far a beard hangs below the chin's anchor, for a hang of 1 to 5."""
+    return 2.0 + 2.0 * int(np.clip(int(hang), 1, 5))
+
+
+def _ring_at(m, zh):
+    """The dressed head's ring at a head height, as figure points (between its two rings either side)."""
+    rg = m.head_rings; zs = [z for z, _ in rg]
+    if zh >= zs[0]: return np.array(rg[0][1], float)
+    if zh <= zs[-1]: return np.array(rg[-1][1], float)
+    i = next(i for i in range(len(zs) - 1) if zs[i + 1] <= zh <= zs[i])
+    f = (zs[i] - zh) / (zs[i] - zs[i + 1])
+    return np.array([(1 - f) * np.asarray(a, float) + f * np.asarray(b, float) for a, b in zip(rg[i][1], rg[i + 1][1])])
+
+
+def _ray(ring, c, d):
+    """How far from c, the way d points (both across and depth), a closed ring of (x, y) points reaches: its farthest
+    crossing, 0 if none."""
+    best = 0.0; n = len(ring)
+    for i in range(n):
+        a = ring[i] - c; e = ring[(i + 1) % n] - ring[i]
+        den = d[0] * (-e[1]) - d[1] * (-e[0])
+        if abs(den) < 1e-12: continue
+        t = (a[0] * (-e[1]) - a[1] * (-e[0])) / den
+        u = (d[0] * a[1] - d[1] * a[0]) / den
+        if -1e-9 <= u <= 1 + 1e-9 and t > best: best = t
+    return best
+
+
+def jaw_beard(m, hang, tip, P):
+    """A beard grown from the whole jaw, sideburn to sideburn: rings of JAW_N points, top to tip, and their centers.
+    Its top rows are the dressed jaw's own outline pushed out (JAW_ROWS), cut flat in front of the ears; below the chin
+    the chin's row hangs over the chest, keeping its shape, spreading a little if long, rounding in to the tip (blunt
+    to pointed). Its front is one straight line from its top; its back one line from behind the jaw down to the chest,
+    CLEAR of it. P: the dressed figure's corners, the head's and the neck's left out."""
+    dz = m.dz
+    length = beard_length(hang); point = int(np.clip(int(tip), 0, 3))
+    ear_back = CY - JAW_BACK
+    dirs = [np.array([np.cos(f), -np.sin(f)]) for f in (2 * np.pi * (k + 0.5) / JAW_N for k in range(JAW_N))]   # from the left, round by the front
+    rows = []                                                        # [figure z, shape (points from its center), center y]
+    for zh, margin in JAW_ROWS:
+        ring = _ring_at(m, zh)[:, :2]
+        front = float(ring[:, 1].min()) - margin; back = ear_back + margin
+        c = np.array([CX, 0.5 * (front + back)])
+        shape = []
+        for d in dirs:
+            r = _ray(ring, c, d) + margin
+            if d[1] > 1e-9: r = min(r, (back - c[1]) / d[1])        # flat in front of the ears
+            shape.append(r * d)
+        rows.append([zh + dz, np.array(shape), float(c[1])])
+    for i in (1, 2):                                                 # each row at least as wide as the one above: no waist at the chin
+        above, here = np.abs(rows[i - 1][1][:, 0]).max(), np.abs(rows[i][1][:, 0]).max()
+        if here < above: rows[i][1] = rows[i][1] * np.array([above / here, 1.0])
+    chin = rows[2][1]; a_chin = float(np.abs(chin[:, 0]).max())
+    widest = a_chin + 0.12 * max(0.0, length - 6.0)
+    end = 0.6 * (1.0 - point / 3.0)                                  # the tip's width, against the widest
+    round_from = min(0.4, max(0.0, (length - 4.0) / 10.0))
+    jaw_back = ear_back + JAW_ROWS[-1][1]
+    hung = []                                                        # [figure z, half-width, back, reaches the chest]
+    for f in HANG_SHARES:
+        z = CHIN_Z + dz - length * f
+        g = min(length * f / max(0.4 * length, 1.5), 1.0)
+        a = a_chin + (widest - a_chin) * g * g * (3.0 - 2.0 * g)
+        if f > round_from:
+            r = (f - round_from) / (1.0 - round_from)
+            a *= end + (1.0 - end) * np.sqrt(max(0.0, 1.0 - r * r))
+        near = P[(np.abs(P[:, 2] - z) <= 1.0) & (np.abs(P[:, 0] - CX) <= max(a * 0.85, 0.6))]
+        chest = (float(near[:, 1].min()) if len(near) else 99.0) - CLEAR
+        hung.append([z, a, min(jaw_back, chest), chest < jaw_back])
+    if any(h[3] for h in hung):                                      # the back: one line from behind the jaw to the chest
+        k = [h[3] for h in hung].index(True)
+        z2 = rows[2][0]
+        for i in range(k):
+            hung[i][2] = jaw_back + (hung[k][2] - jaw_back) * (z2 - hung[i][0]) / (z2 - hung[k][0])
+    z0 = rows[0][0]; y0 = rows[0][2] + float(rows[0][1][:, 1].min())   # the front: one line from the top's front
+    slope = 0.0
+    for z, shape, cy in rows[1:]:
+        slope = max(slope, (y0 - (cy + float(shape[:, 1].min()))) / (z0 - z))
+    for z, a, back, _ in hung:
+        slope = max(slope, (y0 - (back - LEAST)) / (z0 - z))
+    rings = []; centers = []
+    for z, shape, cy in rows:
+        front = y0 - slope * (z0 - z); here = cy + float(shape[:, 1].min())
+        sh = shape.copy()
+        if front < here:                                             # its front brought forward to the line
+            sh[:, 1] = np.where(sh[:, 1] < 0, sh[:, 1] * (cy - front) / (cy - here), sh[:, 1])
+        rings.append([np.array([CX + x, cy + y, z]) for x, y in sh]); centers.append(np.array([CX, cy, z]))
+    depth = float(chin[:, 1].max() - chin[:, 1].min())
+    for z, a, back, _ in hung:
+        front = y0 - slope * (z0 - z)
+        if a <= 1e-6:
+            rings.append([np.array([CX, front + 0.5, z])]); centers.append(np.array([CX, front + 0.5, z])); continue
+        t = max(back - front, LEAST)
+        sx, sy = a / a_chin, t / depth
+        cy = front - float(chin[:, 1].min()) * sy
+        rings.append([np.array([CX + x * sx, cy + y * sy, z]) for x, y in chin]); centers.append(np.array([CX, cy, z]))
+    return rings, centers
+
+
+def loft_rings(rings, centers, rgb, follows):
+    """The closed piece through rings of the same number of points, top to bottom (a ring of one point is a tip): one
+    four-cornered polygon between each two rings, a cap on each end that is not a point."""
+    polys = []
+
+    def put(pts, center):
+        pts = np.array(pts); nrm = np.zeros(3)
+        for i in range(len(pts)): nrm += np.cross(pts[i], pts[(i + 1) % len(pts)])
+        if nrm @ (pts.mean(axis=0) - center) < 0: pts = pts[::-1].copy()
+        polys.append(dict(pts=pts, rgb=rgb, shares=[follows] * len(pts), part=max(follows, key=follows.get)))
+
+    for i in range(len(rings) - 1):
+        A, B = rings[i], rings[i + 1]; mid = 0.5 * (centers[i] + centers[i + 1])
+        if len(B) == 1:
+            for k in range(len(A)): put([A[k], A[(k + 1) % len(A)], B[0]], mid)
+            continue
+        for k in range(len(A)): put([A[k], A[(k + 1) % len(A)], B[(k + 1) % len(B)], B[k]], mid)
+    put(rings[0], centers[1])
+    if len(rings[-1]) > 1: put(rings[-1], centers[-2])
+    return polys
+
+
 def ponytail(p):
     """Sections, in the directions of the back of the head (b back, c up), from where the tail is tied."""
     length = 4.0 + 2.5 * int(np.clip(int(p["length"]), 1, 5))

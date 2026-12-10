@@ -60,7 +60,8 @@ func _init() -> void:
 			"mouths": {"order": Mouths.names(), "default": Mouths.DEFAULT, "states": Mouths.STATES},
 			"facial_hair": {"areas": FacialHairSettings.PARTS, "lengths": FacialHairSettings.LENGTHS,
 				"steps": LowpolyFacialHair.STEPS, "draw_order": LowpolyFacialHair.DRAW_ORDER,
-				"owner": LowpolyFacialHair.owner(["mustache", "goatee"], "long")},
+				"owner": LowpolyFacialHair.owner(["mustache", "goatee"], "long"),
+				"shapes": FacialHairSettings.MUSTACHE_SHAPES, "mustaches": LowpolyFacialHair.MUSTACHES},
 			"hair_parts": _hair_parts()})
 	quit()
 

@@ -275,7 +275,10 @@ triangles); a mouth is 2 to 6.
 The areas that have the same length are cut and claimed together, shortest length first (`Wardrobe.beard` in
 `dress.py`, `LowpolyFacialHair.whiskers` in the game):
 
-- **mustache**: above the mouth;
+- **mustache**: above the mouth, in one of four shapes (`MUSTACHES`; the character's `mustache_shape`): full (the
+  usual), toothbrush (a short block under the nose), pencil (a thin line) or walrus (wide and low, over the mouth).
+  Each is a row of points out from the middle of the face, every piece between two of them a convex quad on the
+  flat of the face (`renders/mustaches.png`);
 - **sideburns**: in front of each ear, from about the bottom of the ear up to the hair (on a bald head, up to the
   top of the ear);
 - **goatee**: the chin, from under the mouth down the front of the jaw and under it;
@@ -300,9 +303,9 @@ are joined back together where their colors match, and the ordinary garment rule
 facial hair follows each head's shape. A mustache that is more than stubble hangs over the mouth, so the mouth is cut
 where the mustache is. Its color is the character's hair color, bald or not.
 
-In the game these are four values of a saved character (`mustache`, `sideburns`, `goatee`, `cheeks`; the names and
-lengths are in `core/specials/facial_hair_settings.gd`), and there is no facial hair item or shape. Here,
-`Wardrobe.beard({area: length})` in `dress.py` turns a character's values into features made on the spot, one for
+In the game these are four values of a saved character (`mustache`, `sideburns`, `goatee`, `cheeks`, and the
+mustache's `mustache_shape`; the names and lengths are in `core/specials/facial_hair_settings.gd`), and there is no
+facial hair item. Here, `Wardrobe.beard({area: length}, shape)` in `dress.py` turns a character's values into features made on the spot, one for
 each length worn, so that `dress()` treats them as it treats everything else; each is named as the game names the
 same group, so the two are compared polygon by polygon.
 

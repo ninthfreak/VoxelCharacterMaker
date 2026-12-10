@@ -14,6 +14,10 @@ extends RefCounted
 ##   medium      grown out by half a step of bulk
 ##   long        grown out by a whole step
 ##
+## The mustache also has a shape (owner, 2026-12): full (the usual), toothbrush (a short block under the nose, the
+## corners of the mouth bare), pencil (a thin line), walrus (wide and low, over the mouth). It means nothing while the
+## mustache is none.
+##
 ## (Before, a facial hair item had four parts, each on or off, and one length for all of them; and before that one
 ## "style". Both made a maker of what is a few values.)
 
@@ -22,6 +26,9 @@ const PARTS: Array[String] = ["mustache", "sideburns", "goatee", "cheeks"]
 const LENGTHS: Array[String] = ["stubble", "short", "medium", "long"]
 ## What an area can be set to, shortest first.
 const CHOICES: Array[String] = ["none", "stubble", "short", "medium", "long"]
+## The mustache's shapes (LowpolyFacialHair.MUSTACHES), the usual first.
+const MUSTACHE_SHAPES: Array[String] = ["full", "toothbrush", "pencil", "walrus"]
+const DEFAULT_SHAPE := "full"
 
 
 static func part_label(part: String) -> String:
@@ -30,6 +37,15 @@ static func part_label(part: String) -> String:
 
 static func length_label(length: String) -> String:
 	return length.capitalize()
+
+
+static func shape_label(shape: String) -> String:
+	return shape.capitalize()
+
+
+## A mustache shape, or the usual one if it is not one of them.
+static func clean_shape(shape: String) -> String:
+	return shape if MUSTACHE_SHAPES.has(shape) else DEFAULT_SHAPE
 
 
 ## Values for the four areas with nothing unknown in them: {area: length}, an area that has none left out.
@@ -42,14 +58,17 @@ static func clean(values: Dictionary) -> Dictionary:
 	return out
 
 
-## In words, for a summary: "mustache long, goatee short", or "none".
-static func describe(values: Dictionary) -> String:
+## In words, for a summary: "mustache long, goatee short", "toothbrush mustache short", or "none". shape: the
+## mustache's.
+static func describe(values: Dictionary, shape: String = DEFAULT_SHAPE) -> String:
 	var said: Array[String] = []
 	var had := clean(values)
+	shape = clean_shape(shape)
 	for part in PARTS:
 		if had.has(part):
-			said.append("%s %s" % [part, had[part]])
-	if said.size() == PARTS.size():
+			var word := part if part != "mustache" or shape == DEFAULT_SHAPE else "%s mustache" % shape
+			said.append("%s %s" % [word, had[part]])
+	if said.size() == PARTS.size() and shape == DEFAULT_SHAPE:
 		var first := String(had[PARTS[0]])
 		var same := true
 		for part in PARTS:

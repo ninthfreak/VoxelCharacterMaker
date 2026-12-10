@@ -335,7 +335,7 @@ def dressed(tables, wardrobe):
 
 
 # (body, head, skin, eye color, lid state, mouth, hair: a stock style's name or None, hair color, facial hair:
-# {area: length}). Skin, eye color, hair, hair color and facial hair are the character's own: the colors each a natural
+# {area: length}, [eye size, long lashes, the mustache's shape]). Skin, eye color, hair, hair color and facial hair are the character's own: the colors each a natural
 # one, or any of the game's 64; the hair a stock style's values; the facial hair a length for each area of the face
 # that has any.
 FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "Bob with bangs", "black", {}),
@@ -364,7 +364,14 @@ FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "Bob
          ("male_slim", "heart", "deep", "amber", "wide_open", "smile", None, "auburn", {}, 1, True),
          ("female_slim", "diamond", "pale", "green", "blink", "neutral", "Long, parted", "red", {}, -1, True),
          ("male_average", "boxy", "light", "hazel", "angry", "frown", "Spiky", "black", fh.values(fh.PARTS, "long"), 0, True),
-         ("female_average", "strong", "medium", "blue", "skeptical", "open", "Bob with bangs", "brown", {}, 0, True)]
+         ("female_average", "strong", "medium", "blue", "skeptical", "open", "Bob with bangs", "brown", {}, 0, True),
+         # the mustache's shapes (the last word): a toothbrush over an open mouth, a pencil line with a short goatee,
+         # a long walrus over a smile with a medium beard round it
+         ("male_average", "round", "light", "brown", "neutral", "open", SHORT, "black", fh.values(("mustache",), "short"), 0, False, "toothbrush"),
+         ("male_slim", "diamond", "tan", "hazel", "skeptical", "smile", "Undercut, swept", "brown",
+          {"mustache": "short", "goatee": "short"}, 0, False, "pencil"),
+         ("male_heavy", "strong", "medium", "blue", "neutral", "smile", None, "gray",
+          {"mustache": "long", "sideburns": "medium", "goatee": "medium", "cheeks": "medium"}, 0, False, "walrus")]
 
 
 def faces(tables, wardrobe):
@@ -372,8 +379,9 @@ def faces(tables, wardrobe):
     for body_id, head_name, skin, eye_color, lids, mouth, style, hair_color, facial, *more in FACES:
         step = more[0] if more else 0                                 # the character's eye size: -1, 0 or 1
         long = bool(more[1]) if len(more) > 1 else False                # long lashes
+        shape = more[2] if len(more) > 2 else fh.SHAPES[0]              # the mustache's shape
         cut, tie = hair_of(tables, style)
-        features = wardrobe.hair(cut, tie) + wardrobe.beard(facial)
+        features = wardrobe.hair(cut, tie) + wardrobe.beard(facial, shape)
         look = ld.dress(figure_from_files(body_id, head_name), wardrobe, [], skin=skin, features=features, hair=hair_color,
                         eyes=dict(eye_set="standard", palette="default", color=eye_color, lids=lids, size=fc.size_of(step),
                                   long_lashes=long), mouth=mouth,
@@ -382,7 +390,8 @@ def faces(tables, wardrobe):
                   "by": q["by"] or "", "unlit": bool(q.get("unlit", False)), "piece": q["piece"]}
                  for q in look.polys if q["piece"] in ("head", "face")]
         out.append({"body": body_id, "head": head_name, "skin": skin, "eye_set": "standard", "eye_palette": "default", "eye_color": eye_color,
-                    "lids": lids, "eye_size": step, "long_lashes": long, "mouth": mouth, "hair": cut, "hair_color": hair_color, "facial": facial, "polygons": polys})
+                    "lids": lids, "eye_size": step, "long_lashes": long, "mouth": mouth, "hair": cut, "hair_color": hair_color, "facial": facial,
+                    "mustache_shape": shape, "polygons": polys})
     return out
 
 

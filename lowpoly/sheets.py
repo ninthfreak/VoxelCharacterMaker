@@ -997,6 +997,49 @@ def sheet_beards():
     save_sheet(rows, "facial_hair.png")
 
 
+def sheet_mustaches():
+    """The mustache's four shapes (facial_hair.MUSTACHES): full, toothbrush, pencil, walrus."""
+    w = ld.Wardrobe(wardrobe_path())
+    near = dict(scale=26.0, width=14.0, z_range=(26.5, 36.5)); mid = dict(scale=18.0, width=22.0, z_range=(23.5, 43.5))
+    bodies = {}; notes = set()
+
+    def tile(yaw, pitch, facial, shape, hair="brown", head="strong", frame=mid, clothes=(), **who):
+        if head not in bodies: bodies[head] = lb.build("male", head=head)
+        prep, look = figure(bodies[head], w, list(clothes), cut=SHORT if hair else None, features=w.beard(facial, shape), hair=hair,
+                            **{"skin": "light", **who})
+        notes.update(look.notes)
+        return mr.render(prep, yaw, pitch, **frame)
+
+    shapes = list(fh.SHAPES)
+    alone = {"mustache": "short"}
+    rows = [("1. The four shapes", "the mustache alone, short, close up: full is the usual one; toothbrush a short block under the nose; "
+             "pencil a thin line; walrus wide and low, over the mouth",
+             band([tile(0, 6, alone, m, frame=near) for m in shapes], shapes)),
+            ("", "", band([tile(35, 10, alone, m, frame=near) for m in shapes], [f"{m}, turned" for m in shapes]))]
+    rows.append(("2. Grown out, over an open mouth", "long: a whole step of bulk out from the face. What it hides of the mouth follows its shape.",
+                 band([tile(0, 6, {"mustache": "long"}, m, frame=near, mouth="open") for m in shapes]
+                      + [tile(60, 4, {"mustache": "long"}, m, frame=near) for m in ("toothbrush", "walrus")],
+                      [f"{m}, open mouth" for m in shapes] + ["toothbrush, turned more", "walrus, turned more"], gap_after=(3,))))
+    beard = {"mustache": "long", "sideburns": "medium", "goatee": "medium", "cheeks": "medium"}
+    plan = [(beard, "walrus", "gray", "walrus with a medium beard"), (beard, "full", "gray", "full with the same beard"),
+            ({"mustache": "short", "goatee": "short"}, "pencil", "black", "pencil and a short goatee"),
+            ({"mustache": "short", "cheeks": "stubble", "goatee": "stubble", "sideburns": "stubble"}, "toothbrush", "black", "toothbrush over stubble")]
+    rows.append(("3. With the other areas", "the shape is the mustache's alone; the other areas keep their own lengths",
+                 band([tile(0, 8, f, m, hair=h) for f, m, h, _ in plan], [p[3] for p in plan])))
+    heads = list(hd.NAMES)
+    rows.append(("4. On every head", "a short toothbrush mustache, cut into each head's own polygons",
+                 band([tile(0, 8, alone, "toothbrush", head=h, hair="black") for h in heads], [f"{h} head" for h in heads])))
+    full = dict(scale=13.0, width=24.0, z_range=(-0.5, 43.0)); tiny = dict(scale=5.0, width=24.0, z_range=(-0.5, 43.0))
+    cast = [(alone, "toothbrush", "black", "strong", w.outfit("everyday"), "toothbrush"), (alone, "pencil", "black", "round", w.outfit("everyday"), "pencil"),
+            ({"mustache": "long"}, "walrus", "gray", "boxy", w.outfit("overalls"), "walrus")]
+    rows.append(("5. Whole characters, and small", "about the size a character might be on screen at the right",
+                 band([tile(0, 12, f, m, hair=h, head=hh, frame=full, clothes=c) for f, m, h, hh, c, _ in cast]
+                      + [tile(0, 12, f, m, hair=h, head=hh, frame=tiny, clothes=c) for f, m, h, hh, c, _ in cast],
+                      [p[5] for p in cast] + [""] * 3, gap_after=(2,))))
+    for n in sorted(notes): print("  note:", n)
+    save_sheet(rows, "mustaches.png")
+
+
 def _shown(w):
     """Palettes for pictures: the robe and the cloak are near-black in their own colors, which hides every fold on
     this background, so they are also shown in green."""
@@ -1395,7 +1438,7 @@ def sheet_colors():
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, between=sheet_between, body_steps=sheet_body_steps, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads, head_shapes=sheet_head_shapes,
-                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ears=sheet_ears, beards=sheet_beards, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
+                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
                 colors=sheet_colors)
     if which != "all" and which not in jobs:
         sys.exit(__doc__)

@@ -388,8 +388,8 @@ static func _ears(t: TestReport, w: Wardrobe) -> void:
 ## A character's long lashes (wardrobe file version 19): yes or no, the person's own.
 static func _long_lashes(t: TestReport, w: Wardrobe) -> void:
 	var who := CharacterDef.create("test", "Test")
-	t.check(Wardrobe.VERSION == 19 and not who.long_lashes and not who.make_request(w).long_lashes,
-		"the file is version 19; a new character has the usual lashes")
+	t.check(Wardrobe.VERSION >= 19 and not who.long_lashes and not who.make_request(w).long_lashes,
+		"the file is version 19 or later; a new character has the usual lashes")
 	who.long_lashes = true
 	var saved := who.to_json()
 	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(saved)))

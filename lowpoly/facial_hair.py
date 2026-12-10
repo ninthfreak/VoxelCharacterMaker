@@ -10,6 +10,8 @@ or none. There is no facial hair item in the game. The areas that have the same 
             goatee      the chin: from under the mouth, down the front of the jaw and under it
             cheeks      the rest of a beard, between the sideburns and the goatee: the jaw, the lower cheeks, and the
                         face beside the mouth, up to a line from beside the mouth to the foot of the sideburn
+  shape     the mustache's own (owner, 2026-12): full (the usual), toothbrush (a short block under the nose, the
+            corners of the mouth bare), pencil (a thin line), walrus (wide and low, over the mouth)
   length    thickness done the way clothes do bulk:
             stubble     a tint over the skin, as if seen through, flush with the face: the game's stubble color,
                         which it works out from the skin and the hair
@@ -52,22 +54,41 @@ CHEEK_LINE = (29.95, 30.15, 30.55, SIDEBURN_FOOT)   # the top of the cheeks: bes
 MOUTH_ROOM = 1.2                 # beside the mouth the cheeks keep this far from the middle of the face
 MOUTH_FLOOR = 29.12              # under the mouth the goatee comes up to here
 GOATEE_HALF = (2.0, 1.5)         # half the goatee's width: at the top of the jaw, and under the chin
-MUSTACHE = [(0.0, 29.66, 30.42), (1.0, 29.62, 30.28), (2.1, 29.50, 29.86)]   # from the middle of the face outward: (how far out, lower edge, upper edge)
+# The mustache's shapes, each from the middle of the face outward: (how far out, lower edge, upper edge), every piece
+# between two of them a convex quad on the flat of the face. The first is the usual one.
+MUSTACHES = {
+    "full": [(0.0, 29.66, 30.42), (1.0, 29.62, 30.28), (2.1, 29.50, 29.86)],
+    "toothbrush": [(0.0, 29.64, 30.62), (0.75, 29.64, 30.6)],
+    "pencil": [(0.0, 29.64, 29.9), (1.0, 29.62, 29.86), (2.0, 29.54, 29.76)],
+    "walrus": [(0.0, 29.3, 30.5), (1.3, 29.15, 30.42), (2.5, 29.02, 30.0)],
+}
+SHAPES = tuple(MUSTACHES)
+MUSTACHE = MUSTACHES["full"]
+
+
+def shape_of(name):
+    """A mustache shape by name; an unknown one is the usual."""
+    return MUSTACHES.get(str(name), MUSTACHE)
 
 
 def read(params):
-    """The areas and the length of a facial hair feature made by item(): (parts, length, notes)."""
+    """The areas, the length and the mustache's shape of a facial hair feature made by item(): (parts, length, shape,
+    notes)."""
     params = dict(params or {})
     parts = tuple(p for p in PARTS if params.get(p)); length = str(params.get("length", "stubble"))
-    if length not in LENGTHS: return (), "stubble", [f"unknown facial hair length '{length}'"]
-    return parts, length, []
+    shape = str(params.get("shape", SHAPES[0]))
+    notes = [] if shape in MUSTACHES else [f"unknown mustache shape '{shape}'"]
+    if length not in LENGTHS: return (), "stubble", SHAPES[0], notes + [f"unknown facial hair length '{length}'"]
+    return parts, length, shape if shape in MUSTACHES else SHAPES[0], notes
 
 
-def item(parts, length):
-    """Facial hair on these areas at this length, as a feature for dress(): (its id, the item). The id is what the
-    game names the same group (LowpolyFacialHair.owner), so the two can be compared polygon by polygon."""
+def item(parts, length, shape=SHAPES[0]):
+    """Facial hair on these areas at this length, as a feature for dress(): (its id, the item). shape: the mustache's,
+    if it is one of the areas. The id is what the game names the same group (LowpolyFacialHair.owner), so the two can
+    be compared polygon by polygon."""
     on = [p for p in PARTS if p in parts]
     params = {p: p in on for p in PARTS}; params["length"] = length
+    if "mustache" in on: params["shape"] = shape
     item_id = "facial hair: " + (", ".join(on) or "none") + ", " + length
     return item_id, dict(category="facial_hair", name=item_id, palettes={"default": {"hair": "@hair", "stubble": "@stubble"}}, coverage={},
                          draw_order=65, edge_style="soft", mirror=True, roles=["hair", "stubble"], specials=[dict(type="facial_hair", params=params)])
@@ -197,10 +218,10 @@ def conform(polys, piece="head"):
 
 # ---------------------------------------------------------------------------------------------- the parts ---
 
-def areas(head, hair):
+def areas(head, hair, shape=SHAPES[0]):
     """Where each part is on a head: [(part, pick, planes)]. pick chooses the head's polygons the part may cover;
     planes (a point, a normal pointing in) cut its edge through them. hair: whether hair is worn (the sideburns then
-    run up into it)."""
+    run up into it). shape: the mustache's (MUSTACHES)."""
     rg = hd.rings(head); n = len(rg[0]); zs = hd.RING_Z
     tilt = float(np.tan(np.radians(hd.FACE_BEND)))
     out = []
@@ -232,7 +253,8 @@ def areas(head, hair):
         goatee_in = (np.array([CX + s * g0, 0.0, hd.BELT[0]]), np.array([-s, 0.0, -slope]))   # the goatee's edge, pointing in
         goatee_out = (goatee_in[0], -goatee_in[1])
         # the mustache: each piece a convex quad on the flat of the face, above the mouth
-        for (ua, la, ha), (ub, lb_, hb) in zip(MUSTACHE[:-1], MUSTACHE[1:]):
+        m = shape_of(shape)
+        for (ua, la, ha), (ub, lb_, hb) in zip(m[:-1], m[1:]):
             corners = [flat(ua, la), flat(ub, lb_), flat(ub, hb), flat(ua, ha)]
             middle = np.mean(corners, axis=0)
             planes = [line(corners[k], corners[(k + 1) % 4], face, middle) for k in range(4)]
@@ -260,24 +282,25 @@ def areas(head, hair):
     return out
 
 
-def on_head(polys, parts, length, colors, order, head, hair, who=None, dz=0.0):
+def on_head(polys, parts, length, colors, order, head, hair, who=None, dz=0.0, shape=SHAPES[0]):
     """The figure's polygons with facial hair marked on the head: a new list in which the polygons it covers carry a
     claim (bulk, draw order, color, who), cut along its edge. parts: which of PARTS are on. colors: "hair" and
     "stubble". head: the name of the head's shape. hair: whether hair is worn. who: the item, for dress.py to name.
-    dz: how far the head stands from the head library's heights (a short body's head sits lower)."""
+    dz: how far the head stands from the head library's heights (a short body's head sits lower). shape: the
+    mustache's."""
     if not parts: return polys
     claim = (LENGTHS[length], order, colors["stubble" if length == "stubble" else "hair"], who)
     up = np.array([0.0, 0.0, dz])
-    for part, pick, planes in areas(head, hair):
+    for part, pick, planes in areas(head, hair, shape):
         if part in parts: polys = _carve(polys, pick, [(p + up, n) for p, n in planes] if dz else planes, claim)
     return conform(_merge(polys))
 
 
-def cover():
+def cover(shape=SHAPES[0]):
     """The mustache as flat polygons on the face [(x from the face's center line, height)], each on one side of the
     center line: what it hides of the mouth, once it is more than stubble."""
-    out = []
+    out = []; m = shape_of(shape)
     for s in (1.0, -1.0):
-        for (ua, la, ha), (ub, lb_, hb) in zip(MUSTACHE[:-1], MUSTACHE[1:]):
+        for (ua, la, ha), (ub, lb_, hb) in zip(m[:-1], m[1:]):
             out.append([(s * ua, la), (s * ub, lb_), (s * ub, hb), (s * ua, ha)])
     return out

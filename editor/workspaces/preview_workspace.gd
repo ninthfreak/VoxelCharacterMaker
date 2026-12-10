@@ -61,6 +61,9 @@ var hair_tie: String:
 var mustache: String:
 	get: return _of("mustache", FacialHairSettings.NONE)
 	set(value): _put("mustache", value)
+var mustache_shape: String:
+	get: return _of("mustache_shape", FacialHairSettings.DEFAULT_SHAPE)
+	set(value): _put("mustache_shape", value)
 var sideburns: String:
 	get: return _of("sideburns", FacialHairSettings.NONE)
 	set(value): _put("sideburns", value)
@@ -134,6 +137,7 @@ var _hair_picks := {}               ## a hair value (HairSettings.KEYS) -> its m
 var _hair_tie_pick: OptionButton = null
 var _beard_picks := {}              ## area -> OptionButton: the length of the hair there
 var _beard_all: OptionButton = null ## every area at once
+var _mustache_shape_pick: OptionButton = null
 var _glasses_pick: OptionButton = null
 var _glasses_thick_pick: OptionButton = null
 var _glasses_lenses_pick: OptionButton = null
@@ -164,8 +168,8 @@ const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone
 	"eye_palette": "eye colors", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "cut_top": "hair length on top",
 	"cut_sides": "hair length on the sides", "cut_back": "hair length at the back", "cut_nape": "hair length at the nape",
 	"hair_front": "bangs", "hair_back": "hair behind", "hair_on_top": "spikes or crest", "hair_tie": "hair tie color",
-	"mustache": "mustache", "sideburns": "sideburns", "goatee": "goatee", "cheeks": "cheeks",
-	"accessory_id": "face accessory", "accessory_palette": "face accessory colors", "right_hand_id": "right hand",
+	"mustache": "mustache", "mustache_shape": "mustache shape", "sideburns": "sideburns", "goatee": "goatee",
+	"cheeks": "cheeks", "accessory_id": "face accessory", "accessory_palette": "face accessory colors", "right_hand_id": "right hand",
 	"right_hand_palette": "right hand colors", "left_hand_id": "left hand", "left_hand_palette": "left hand colors",
 	"left_hip_id": "left hip", "left_hip_palette": "left hip colors", "right_hip_id": "right hip",
 	"right_hip_palette": "right hip colors", "back_id": "back", "back_palette": "back colors", "glasses": "glasses",
@@ -288,6 +292,10 @@ func _build() -> void:
 			func(value: String) -> void: _choose(area, value))
 		pick.tooltip_text = BEARD_TIPS[area]
 		_beard_picks[area] = pick
+		if area == "mustache":
+			_mustache_shape_pick = picker(face, "Mustache shape", FacialHairSettings.MUSTACHE_SHAPES,
+				FacialHairSettings.MUSTACHE_SHAPES.map(func(v: String) -> String: return FacialHairSettings.shape_label(v)),
+				func(value: String) -> void: _choose("mustache_shape", value))
 	_beard_all = picker(face, "All four", [MIXED] + FacialHairSettings.CHOICES, ["(each its own)"] + lengths,
 		func(value: String) -> void: _choose_all_facial(value))
 	_beard_all.tooltip_text = "Every area at once: a full beard, or clean-shaven."
@@ -485,6 +493,8 @@ func _play(clip: String) -> void:
 
 
 const MIXED := "#mixed"
+const MUSTACHE_SHAPE_TIP := "Full: the usual. Toothbrush: a short block under the nose. Pencil: a thin line. " \
+	+ "Walrus: wide and low, over the mouth."
 const BEARD_TIPS := {"mustache": "Above the mouth.", "sideburns": "In front of each ear, up to the hair.",
 	"goatee": "The chin: from under the mouth, down the front of the jaw.",
 	"cheeks": "The rest of a beard: between the sideburns and the goatee."}
@@ -713,6 +723,12 @@ func refresh() -> void:
 			one_length = MIXED
 	select_value(_beard_all, one_length)
 	_beard_all.disabled = c == null
+	# the character's own shape, kept while it has no mustache (and shown grayed out then)
+	select_value(_mustache_shape_pick, FacialHairSettings.clean_shape(c.mustache_shape) if c != null else FacialHairSettings.DEFAULT_SHAPE)
+	var no_mustache := shown.mustache == FacialHairSettings.NONE
+	_mustache_shape_pick.disabled = c == null or no_mustache
+	_mustache_shape_pick.tooltip_text = "No mustache: give it a length first." if no_mustache \
+		else MUSTACHE_SHAPE_TIP
 	_fill_slot(_accessory_pick, "face_accessory", shown.accessory_id, "(none)")
 	_fill_palettes(_accessory_palette_pick, w.item(shown.accessory_id), shown.accessory_palette)
 	_fill_slot(_right_pick, GarmentItem.HELD, shown.right_hand_id, "(nothing)")
@@ -996,7 +1012,7 @@ func _refresh_summary() -> void:
 	lines.append("Ears: %s" % LowpolyLibrary.ear_words(head.ears if head != null else c.ears))
 	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))
 	lines.append("Hair: %s, %s" % [c.hair_color, HairSettings.describe(c.hair_chosen())])
-	lines.append("Facial hair: %s" % FacialHairSettings.describe(c.facial()))
+	lines.append("Facial hair: %s" % FacialHairSettings.describe(c.facial(), c.mustache_shape))
 	lines.append("Glasses: %s%s" % [GlassesSettings.describe(c.glasses_settings()),
 		" (under the mask)" if not c.mask_settings().is_empty() and not c.glasses_settings().is_empty() else ""])
 	lines.append("Mask: %s" % MaskSettings.describe(c.mask_settings(w), shown.mask_palette))

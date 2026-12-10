@@ -29,6 +29,8 @@ var hair_tie: String = HairSettings.DEFAULT_TIE
 ## Facial hair: {area: length} for the areas of the face that have any (FacialHairSettings: mustache, sideburns,
 ## goatee, cheeks; stubble, short, medium, long). The character's own values: there is no facial hair item.
 var facial: Dictionary = {}
+## The mustache's shape (FacialHairSettings.MUSTACHE_SHAPES); the usual one while there is no mustache.
+var mustache_shape: String = FacialHairSettings.DEFAULT_SHAPE
 ## Glasses: the character's own values (GlassesSettings.clean: style, thickness, lenses, frame, lens), {} for none.
 ## Drawn with the face (LowpolyGlasses), so a change of glasses does not dress the figure again.
 var glasses: Dictionary = {}

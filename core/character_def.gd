@@ -83,6 +83,9 @@ var mustache: String = FacialHairSettings.NONE
 var sideburns: String = FacialHairSettings.NONE
 var goatee: String = FacialHairSettings.NONE
 var cheeks: String = FacialHairSettings.NONE
+## The mustache's shape (FacialHairSettings.MUSTACHE_SHAPES: full, toothbrush, pencil, walrus); it means nothing
+## while the mustache is none.
+var mustache_shape: String = FacialHairSettings.DEFAULT_SHAPE
 ## The face accessory: an item id ("" = none) and its palette ("" = the item's first).
 var accessory_id: String = ""
 var accessory_palette: String = ""
@@ -120,7 +123,7 @@ var back_palette: String = ""
 ## it has long lashes (a yes or no) and what is worn (a list).
 const FIELDS: Array[String] = ["name", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_set_id", "eye_palette",
 	"brow_hair", "lids", "mouth", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back", "hair_on_top",
-	"hair_tie", "mustache", "sideburns", "goatee", "cheeks", "accessory_id",
+	"hair_tie", "mustache", "mustache_shape", "sideburns", "goatee", "cheeks", "accessory_id",
 	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette", "left_hip_id",
 	"left_hip_palette", "right_hip_id", "right_hip_palette", "back_id", "back_palette", "glasses", "glasses_thickness",
 	"glasses_lenses", "glasses_frame", "glasses_lens", "mask", "mask_texture", "mask_color", "mask_palette"]
@@ -164,6 +167,8 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	request.hair = hair()
 	request.hair_tie = hair_tie if GameColors.has(hair_tie) else HairSettings.DEFAULT_TIE    # not magenta
 	request.facial = facial()
+	request.mustache_shape = FacialHairSettings.clean_shape(mustache_shape) if request.facial.has("mustache") \
+		else FacialHairSettings.DEFAULT_SHAPE
 	request.glasses = glasses_settings()
 	request.mask = mask_settings(wardrobe)
 	if not request.mask.is_empty():
@@ -265,6 +270,7 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 	r.worn = request.worn
 	for part in FacialHairSettings.PARTS:
 		r.set(part, String(request.facial.get(part, FacialHairSettings.NONE)))
+	r.mustache_shape = request.mustache_shape            # the usual one while there is no mustache
 	for key in HairSettings.KEYS:                        # the hair as built: what does not apply is not there
 		r.set(key, String(request.hair[key]))
 	if request.hair["hair_back"] != "ponytail" or not GameColors.has(r.hair_tie):

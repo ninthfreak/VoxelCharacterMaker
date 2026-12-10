@@ -56,12 +56,13 @@ class Wardrobe:
     def outfit(self, name):
         return [(e["item"], e["palette"]) for e in self.outfits[name]]
 
-    def facial_hair(self, parts, length):
+    def facial_hair(self, parts, length, shape=None):
         """Facial hair on these areas of the face at this length (facial_hair.py), as a feature to dress with: its id.
         In the game facial hair is no item: a character has a length for each area (see beard). Here the areas of one
-        length are a feature made on the spot, so that dress() treats it as it treats everything else."""
-        item_id, item = facial_hair.item(parts, length)
-        self.features.setdefault(item_id, ("facial_hair", item))
+        length are a feature made on the spot, so that dress() treats it as it treats everything else. shape: the
+        mustache's, if it is one of the areas (None: the usual)."""
+        item_id, item = facial_hair.item(parts, length, shape or facial_hair.SHAPES[0])
+        self.features[item_id] = ("facial_hair", item)
         return item_id
 
     def hair(self, values, tie="brown 2"):
@@ -73,14 +74,15 @@ class Wardrobe:
         self.features[item_id] = ("hair", item)
         return [(item_id, "default")]
 
-    def beard(self, values):
+    def beard(self, values, shape=None):
         """A character's facial hair, as the game holds it: {area: length} for the areas that have any (mustache,
-        sideburns, goatee, cheeks; stubble, short, medium, long). Returns the features to dress with: the areas of each
-        length together, shortest length first, as the game cuts and claims them (LowpolyFacialHair.whiskers)."""
+        sideburns, goatee, cheeks; stubble, short, medium, long), and the mustache's shape. Returns the features to
+        dress with: the areas of each length together, shortest length first, as the game cuts and claims them
+        (LowpolyFacialHair.whiskers)."""
         out = []
         for length in facial_hair.LENGTHS:
             parts = tuple(p for p in facial_hair.PARTS if values.get(p) == length)
-            if parts: out.append((self.facial_hair(parts, length), "default"))
+            if parts: out.append((self.facial_hair(parts, length, shape), "default"))
         return out
 
 
@@ -285,9 +287,9 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
             if kind == "hair":                                       # the character's hair: it claims the head's own polygons too
                 scalp = (colors, item_id); continue
             if kind == "facial_hair":                                # it claims the head's own polygons: see below
-                parts, length, more = facial_hair.read(sp.get("params", {}))
+                parts, length, shape, more = facial_hair.read(sp.get("params", {}))
                 notes += [f"{item_id}: {m}" for m in more]
-                whiskers.append((parts, length, colors, int(it["draw_order"]), item_id)); continue
+                whiskers.append((parts, length, shape, colors, int(it["draw_order"]), item_id)); continue
             if kind not in specials.BUILT:
                 notes.append(f"{item_id}: special shape '{kind}' not built"); continue
             cov = {**specials.coverage(kind, sp.get("params", {})), **cov}       # the item's own regions come first
@@ -302,10 +304,10 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         if unknown: notes.append(f"{item_id}: regions not on this body: {unknown}")
     head = body.get("info", {}).get("head")
     head_dz = body.get("info", {}).get("head_dz", 0.0)              # the head sits lower on a short body
-    for parts, length, colors, order, item_id in whiskers:         # facial hair claims the head's own polygons, before anything is lifted
+    for parts, length, shape, colors, order, item_id in whiskers:  # facial hair claims the head's own polygons, before anything is lifted
         if head is None:
             notes.append(f"{item_id}: no head to grow it on"); continue
-        polys = facial_hair.on_head(polys, parts, length, colors, order, head, wears_hair, who=item_id, dz=head_dz)
+        polys = facial_hair.on_head(polys, parts, length, colors, order, head, wears_hair, who=item_id, dz=head_dz, shape=shape)
     if scalp is not None and head is None:
         notes.append(f"{scalp[1]}: no head to grow it on"); scalp = None
     if scalp is not None:                                            # the cut, the front, a bob: claims on the head, as facial hair's are
@@ -453,8 +455,9 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     if eyes is not None or mouth is not None:                        # the face: under hair and hats, which stand in front of it
         import faces
         face = faces.eyes(game_tables(), wardrobe, skin=tone, hair=hair, brow=brow, **eyes) if eyes is not None else []
-        hides = any("mustache" in parts and length != "stubble" for parts, length, _, _, _ in whiskers) and head is not None
-        if mouth is not None: face += faces.lower_face(game_tables(), mouth, skin=tone, cover=facial_hair.cover() if hides else ())
+        hiding = [shape for parts, length, shape, _, _, _ in whiskers if "mustache" in parts and length != "stubble"]
+        hides = bool(hiding) and head is not None
+        if mouth is not None: face += faces.lower_face(game_tables(), mouth, skin=tone, cover=facial_hair.cover(hiding[0]) if hides else ())
         for q in face:                                               # made for the head library's heights: moved with the head
             pts = q["pts"] + np.array([0.0, 0.0, head_dz]) if head_dz else q["pts"]
             out.append(dict(pts=pts, rgb=q["rgb"], src=None, shares=[{"head": 1.0}] * len(q["pts"]), part="head", piece="face",

@@ -623,9 +623,11 @@ else:
     expect(theirs["areas"] == list(fh.PARTS) and theirs["lengths"] == list(fh.LENGTHS)
            and {k: float(v) for k, v in theirs["steps"].items()} == fh.LENGTHS and theirs["draw_order"] == fh.item(fh.PARTS, "long")[1]["draw_order"]
            and "facial_hair" not in tables["specials"] and all(slot != "facial_hair" for slot, _ in w.features.values())
-           and theirs["owner"] == fh.item(("mustache", "goatee"), "long")[0],
+           and theirs["owner"] == fh.item(("mustache", "goatee"), "long")[0]
+           and theirs.get("shapes") == list(fh.SHAPES) and {k: plain(v) for k, v in theirs.get("mustaches", {}).items()} == {k: plain(v) for k, v in fh.MUSTACHES.items()},
            f"the game's facial hair is a character's own: the four areas ({', '.join(fh.PARTS)}), each none or one of {', '.join(fh.LENGTHS)}, "
-           "standing out as far here as there; it is no item and no shape, and a group of areas is named the same")
+           f"standing out as far here as there, and the mustache one of {len(fh.SHAPES)} shapes ({', '.join(fh.SHAPES)}) drawn the same; "
+           "it is no item, and a group of areas is named the same")
     heads_on = {n: lb.build("male", head=n) for n in hd.NAMES}
     area3 = lambda p: 0.5 * float(np.linalg.norm(sum(np.cross(p[i], p[(i + 1) % len(p)]) for i in range(len(p)))))
     combos = [c for k in range(1, len(fh.PARTS) + 1) for c in itertools.combinations(fh.PARTS, k)]
@@ -634,8 +636,8 @@ else:
         mine = [r for r in heads_on[n]["polys"] if r["piece"] == "head"]
         before = sum(area3(r["pts"]) for r in mine)
         for hair in (False, True):
-            for parts in combos:
-                cut = [r for r in fh.on_head(heads_on[n]["polys"], parts, "short", dict(hair=(1, 2, 3), stubble=(4, 5, 6)), 65, n, hair) if r["piece"] == "head"]
+            for parts, shape in [(c, fh.SHAPES[0]) for c in combos] + [(c, m) for c in combos if "mustache" in c for m in fh.SHAPES[1:]]:
+                cut = [r for r in fh.on_head(heads_on[n]["polys"], parts, "short", dict(hair=(1, 2, 3), stubble=(4, 5, 6)), 65, n, hair, shape=shape) if r["piece"] == "head"]
                 edges = {}
                 for r in cut:
                     p = r["pts"]
@@ -646,7 +648,7 @@ else:
                 after = sum(area3(r["pts"]) for r in cut)                # not exact: some of the head's polygons are not flat
                 sound &= all(v == 2 for v in edges.values()) and abs(after - before) < 0.001 * before
                 added.append(len(cut) - len(mine))
-    expect(sound, f"all {len(combos)} ways of putting the parts together, cut into all five heads, bald and with hair, leave the head one closed surface "
+    expect(sound, f"all {len(combos)} ways of putting the parts together, with each mustache shape, cut into all five heads, bald and with hair, leave the head one closed surface "
                   f"(every edge shared by two polygons); they add {min(added)} to {max(added)} polygons to the head")
 
     # The eyes at the usual size and the smaller one; and the larger, whose bottom the top edge of the cheeks (fh.CHEEK_LINE)
@@ -668,8 +670,11 @@ else:
         return deep
     meets_eyes = lambda poly: reach_into(poly, eye_shapes) > 0.0
     larger_reach = {}                                                # facial hair part -> how far into a larger eye
+    def in_mustache(x, z, shape):
+        m = fh.MUSTACHES[shape]
+        return abs(x) <= m[-1][0] + 1e-6 and min(l for _, l, _ in m) - 1e-6 <= z <= max(h for _, _, h in m) + 1e-6
     where = {                                                        # where each part's polygons may be, by the head's own corners
-        "mustache": lambda x, z: abs(x) <= fh.MUSTACHE[-1][0] + 1e-6 and fh.MUSTACHE[-1][1] - 1e-6 <= z <= fh.MUSTACHE[0][2] + 1e-6,
+        "mustache": in_mustache,
         "goatee": lambda x, z: abs(x) <= fh.GOATEE_HALF[0] + 0.05 and z <= fh.MOUTH_FLOOR + 1e-6,
         "sideburns": lambda x, z: abs(x) >= hd.FACE_HALF_WIDTH and z >= fh.SIDEBURN_FOOT - 1e-6,
         "cheeks": lambda x, z: z <= fh.SIDEBURN_FOOT + 1e-6 and (abs(x) >= fh.MOUTH_ROOM - 1e-6 or z <= hd.BELT[0] + 1e-6),
@@ -681,9 +686,11 @@ else:
         for hair, color in ((False, "auburn"), (True, "black"), (True, "teal 3")):     # bald, or a short cut; a natural color, or one of the 64
             crop = w.hair(short_cut) if hair else []
             top = hd.BELT[1] if hair else fh.ABOVE_EAR                  # the sideburns end at the hair, or just above the ear
-            for parts in [(p,) for p in fh.PARTS] + [fh.PARTS]:
-                for length in fh.LENGTHS:
-                    item = w.facial_hair(parts, length)
+            cases = [(parts, length, fh.SHAPES[0]) for parts in [(p,) for p in fh.PARTS] + [fh.PARTS] for length in fh.LENGTHS]
+            cases += [(("mustache",), length, shape) for shape in fh.SHAPES[1:] for length in ("stubble", "long")]
+            for parts, length, shape in cases:
+                if True:
+                    item = w.facial_hair(parts, length, shape)
                     look = ld.dress(heads_on[n], w, [], skin="tan", eyes={}, mouth="neutral", features=crop + [(item, "default")], hair=color)
                     quiet &= not look.notes
                     want = tuple(tables["hair"][color]["stubble"]["tan"]) if length == "stubble" else tuple(tables["hair"][color]["mid"])
@@ -696,7 +703,8 @@ else:
                     colored &= all(q["rgb"] == tuple(tables["hair"][color]["mid"]) for q in look.polys if q.get("by") == "hair")
                     colored &= hair == any(q.get("by") == "hair" for q in look.polys)
                     if len(parts) == 1:
-                        placed &= all(where[parts[0]](v[0] - lb.CX, v[2]) for q in beard for v in q["src"])
+                        inside = (lambda x, z: in_mustache(x, z, shape)) if parts[0] == "mustache" else where[parts[0]]
+                        placed &= all(inside(v[0] - lb.CX, v[2]) for q in beard for v in q["src"])
                     moved = max(float(np.linalg.norm(q["pts"] - q["src"], axis=1).max()) for q in beard)
                     if fh.LENGTHS[length] == 0: flush &= moved < 1e-9
                     else: grown &= abs(moved - fh.LENGTHS[length] * ld.BULK_UNIT) < 1e-6
@@ -705,7 +713,7 @@ else:
                     if len(parts) == 1:
                         deep = max([reach_into([(float(v[0]), float(v[2])) for v in q["src"]], large_shapes) for q in on_flat] + [0.0])
                         if deep > 0.0: larger_reach[parts[0]] = max(larger_reach.get(parts[0], 0.0), deep)
-    expect(quiet and even and colored, "facial hair on all five heads, bald and with hair, at every length: the same on both sides, in the colors the game works out "
+    expect(quiet and even and colored, "facial hair on all five heads, bald and with hair, at every length, and each mustache shape: the same on both sides, in the colors the game works out "
                                         "from hair and skin (stubble for stubble, the hair's color otherwise), with the brows still following the hair")
     expect(placed, "each part covers only its own area, no higher than the hair (or the top of the ear, bald), and nothing on the flat of the face reaches the eyes "
                    "in any lid state, at the usual eye size or the smaller")
@@ -714,17 +722,19 @@ else:
            + (", ".join(f"{part} {deep:.3f}" for part, deep in sorted(larger_reach.items())) or "nothing") + ")")
     expect(flush and grown, f"stubble and short lie flush with the face; medium and long stand out by exactly {fh.LENGTHS['medium']:g} and {fh.LENGTHS['long']:g} steps of bulk")
 
-    cover = [[(lb.CX + u, z) for u, z in c] for c in fh.cover()]
-    mids = sorted((round(float(np.mean([x for x, _ in c])) - lb.CX, 6), round(float(np.mean([z for _, z in c])), 6)) for c in cover)
-    symmetric = mids == sorted((-u, z) for u, z in mids)
-    clash = sum(overlap(c, flat2(e)) > 1e-9 for e in all_eyes() for c in cover)
-    under = 0; whole = True
-    for m in fc.MOUTHS:
-        hidden = fc.lower_face(tables, m, cover=fh.cover())
-        under += sum(overlap(flat2(q), c) > 1e-9 for q in hidden for c in cover)
-        whole &= len(fc.lower_face(tables, m)) == len(fc.mouth_shape(m))
-    expect(symmetric and clash == 0 and under == 0 and whole, "the mustache is the same on both sides and clear of the eyes in every lid state, at every eye size; "
-                                                              "once it is more than stubble the mouth is cut where it hangs over it, and under stubble the mouth is whole")
+    symmetric = True; clash = 0; under = 0; whole = True
+    for shape in fh.SHAPES:
+        cover = [[(lb.CX + u, z) for u, z in c] for c in fh.cover(shape)]
+        mids = sorted((round(float(np.mean([x for x, _ in c])) - lb.CX, 6), round(float(np.mean([z for _, z in c])), 6)) for c in cover)
+        symmetric &= mids == sorted((-u, z) for u, z in mids)
+        clash += sum(overlap(c, flat2(e)) > 1e-9 for e in all_eyes() for c in cover)
+        for m in fc.MOUTHS:
+            hidden = fc.lower_face(tables, m, cover=fh.cover(shape))
+            under += sum(overlap(flat2(q), c) > 1e-9 for q in hidden for c in cover)
+            whole &= len(fc.lower_face(tables, m)) == len(fc.mouth_shape(m))
+    expect(symmetric and clash == 0 and under == 0 and whole,
+           "each mustache shape is the same on both sides and clear of the eyes in every lid state, at every eye size; "
+           "once it is more than stubble the mouth is cut where it hangs over it, and under stubble the mouth is whole")
 
     # ---- what is worn on the head beside the ear: a cap that leaves the nape bare ends square at the side seam and at
     # 31, at any thickness, in the planes the ear's front is made from (heads.ear_planes, 1 mm out of the cap's edge).

@@ -4139,6 +4139,23 @@ stuck out past the face like a blade. The owner chose B.
   checks after it went unrun while the run still said "every check passed" (found when a stray line in the editor
   checks threw one: six checks skipped silently). It listens through Godot's logger (`OS.add_logger`).
 
+## 4zzzo. The mustache's shapes (owner, 2026-12: "A proper Adolph Hitler would need the Charlie Chaplin style mustache. Can we add this capability, along with better headwear, in a way that matches current conventions?"; after the mock-up sheet, "Yes, go ahead")
+
+- **A value on the character, not an item**: `mustache_shape`, beside the mustache's length (SPEC 5.1): full, the
+  usual; toothbrush, a block 1.5 wide under the nose, from the top of the mouth's room to 30.62, the corners of the
+  mouth bare; pencil, a line about a quarter of a unit high just above a closed mouth (an open mouth reaches higher,
+  so it shows above and below the line); walrus, 5 wide and low, down to 29.02 at its ends, over the top of the
+  mouth. Wardrobe file version 20; an older file's mustache is the full one.
+- **The same cut as before**: each shape is a row of points out from the middle of the face, (how far out, lower edge,
+  upper edge), every piece between two of them a convex quad on the flat of the face cut into the head's polygons
+  (`facial_hair.MUSTACHES`, `LowpolyFacialHair.MUSTACHES`). What it hides of the mouth follows the shape.
+- **Checked**: every set of areas with every shape leaves the head one closed surface on all five heads, bald and with
+  hair; each shape stays in its own outline and clear of the eyes in every lid state and eye size; the game's table
+  is held to the Python's (check.py), and three face cases in the expected file hold Godot to the corners.
+- **The editor**: a "Mustache shape" menu under the mustache's length on the Character tab, grayed out and saying why
+  while there is no mustache; a shape chosen is kept, grayed out where it stands, while the mustache is off.
+- **Not possible this way**: a handlebar (its ends would leave the face) and anything thicker than a long length.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

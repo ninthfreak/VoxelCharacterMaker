@@ -74,7 +74,7 @@ static func assemble(library: LowpolyLibrary, req: CharacterRequest) -> LowpolyF
 ## worn item and feature as it is now, so that any change to them is seen however it was made.
 static func dress_key(req: CharacterRequest) -> String:
 	var parts: Array = [req.body_id, req.head_shape, req.ears, req.skin_tone, req.hair_color, req.solo_item, req.worn, req.features,
-		FacialHairSettings.clean(req.facial), _hair_of(req), req.hair_tie]
+		FacialHairSettings.clean(req.facial), req.mustache_shape, _hair_of(req), req.hair_tie]
 	var w := req.wardrobe
 	if w != null:
 		parts.append(w.get_instance_id())
@@ -210,7 +210,7 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 
 ## Every worn item and feature, in the order worn: {cov: region -> {role, bulk}, order, rank (its layer's number, -1
 ## for a feature), colors: role -> Color, id}.
-## Facial hair is added to `whiskers` as well: {parts, length, claim: [bulk, draw order, color, item]}; straps,
+## Straps,
 ## skirts and capes to `shapes`: [hangs, draw order, number, item, kind, settings, colors].
 static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Array) -> Array:
 	var out: Array = []
@@ -293,7 +293,7 @@ static func _grow_hair(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float
 		recs.append({"pts": pts, "at_key": hp["at_key"], "poly": f.polygons[first_poly + i], "claims": []})
 	var on_sides := String(hair["cut_sides"]) != HairSettings.NONE
 	for w in whiskers:
-		recs = LowpolyFacialHair.on_head(recs, head, w["parts"], w["claim"], on_sides, raise)
+		recs = LowpolyFacialHair.on_head(recs, head, w["parts"], w["claim"], on_sides, raise, String(w["shape"]))
 	var tones := CharacterRequest.hair_tones(req)
 	recs = LowpolyHair.on_head(recs, head, hair, tones[1],
 		GameColors.skin_like_tones(GameColors.stubble_color(req.skin_tone, tones[1]))[1], raise)
@@ -623,9 +623,12 @@ static func _draw_face(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float
 				CharacterRequest.brow_color_of(req), LowpolyFace.size_of(req.eye_size), req.long_lashes)
 	if Mouths.has_state(req.mouth):
 		var hides := false
+		var shape := FacialHairSettings.DEFAULT_SHAPE
 		for w in whiskers:
-			hides = hides or ((w["parts"] as Array).has("mustache") and String(w["length"]) != "stubble")
-		face.append_array(LowpolyFace.mouth(head, req.mouth, skin, LowpolyFacialHair.cover() if hides else []))
+			if (w["parts"] as Array).has("mustache") and String(w["length"]) != "stubble":
+				hides = true
+				shape = String(w["shape"])
+		face.append_array(LowpolyFace.mouth(head, req.mouth, skin, LowpolyFacialHair.cover(shape) if hides else []))
 	for q in face:
 		var pts: PackedFloat64Array = q["pts"]
 		var corners := PackedInt32Array()

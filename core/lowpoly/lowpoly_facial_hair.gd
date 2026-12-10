@@ -12,6 +12,8 @@ extends RefCounted
 ##   goatee     the chin: from under the mouth, down the front of the jaw and under it
 ##   cheeks     the rest of a beard, between the sideburns and the goatee
 ##
+## The mustache has a shape of its own (MUSTACHES): full (the usual), toothbrush, pencil, walrus.
+##
 ##   stubble    a tint flush with the face, in the game's stubble color (from the skin and the hair)
 ##   short      the hair's color, opaque, still flush with the face
 ##   medium     grown out from the face by half a step of bulk
@@ -38,13 +40,24 @@ const CHEEK_LINE := [29.95, 30.15, 30.55]
 const MOUTH_ROOM := 1.2             ## beside the mouth the cheeks keep this far from the middle of the face
 const MOUTH_FLOOR := 29.12          ## under the mouth the goatee comes up to here
 const GOATEE_HALF := [2.0, 1.5]     ## half the goatee's width: at the top of the jaw, and under the chin
-## from the middle of the face outward: [how far out, lower edge, upper edge]
-const MUSTACHE := [[0.0, 29.66, 30.42], [1.0, 29.62, 30.28], [2.1, 29.50, 29.86]]
+## The mustache's shapes (FacialHairSettings.MUSTACHE_SHAPES), each from the middle of the face outward: [how far out,
+## lower edge, upper edge], every piece between two of them a convex quad on the flat of the face
+const MUSTACHES := {
+	"full": [[0.0, 29.66, 30.42], [1.0, 29.62, 30.28], [2.1, 29.50, 29.86]],
+	"toothbrush": [[0.0, 29.64, 30.62], [0.75, 29.64, 30.6]],
+	"pencil": [[0.0, 29.64, 29.9], [1.0, 29.62, 29.86], [2.0, 29.54, 29.76]],
+	"walrus": [[0.0, 29.3, 30.5], [1.3, 29.15, 30.42], [2.5, 29.02, 30.0]],
+}
+
+
+## A mustache shape by name; an unknown one is the usual.
+static func mustache(shape: String) -> Array:
+	return MUSTACHES.get(shape, MUSTACHES[FacialHairSettings.DEFAULT_SHAPE])
 
 
 ## What a character's facial hair asks of the head (CharacterRequest.facial: {area: length}): one entry for each
-## length worn, shortest first, with the areas that have it: [{parts, length, claim}], and the claim is [bulk, draw
-## order, color, who]. The areas of one length are cut and claimed together, as lowpoly/facial_hair.py does it for a
+## length worn, shortest first, with the areas that have it: [{parts, length, shape, claim}], and the claim is [bulk,
+## draw order, color, who]; shape is the mustache's. The areas of one length are cut and claimed together, as lowpoly/facial_hair.py does it for a
 ## set of parts; "who" names them as that file names them, so the two can be compared polygon by polygon.
 static func whiskers(req: CharacterRequest) -> Array:
 	var out: Array = []
@@ -60,7 +73,7 @@ static func whiskers(req: CharacterRequest) -> Array:
 		var color: Color = hair[1]
 		if length == "stubble":
 			color = GameColors.skin_like_tones(GameColors.stubble_color(req.skin_tone, hair[1]))[1]
-		out.append({"parts": parts, "length": length,
+		out.append({"parts": parts, "length": length, "shape": FacialHairSettings.clean_shape(req.mustache_shape),
 			"claim": [float(STEPS[length]), DRAW_ORDER, color, owner(parts, length)]})
 	return out
 
@@ -77,12 +90,13 @@ static func is_owner(by: String) -> bool:
 
 ## The head's polygons with facial hair marked on them: a new list in which the polygons it covers carry the claim,
 ## cut along its edge. parts: which parts are on; hair: whether hair is worn (the sideburns then run up into it);
-## dz: how far the head stands from the head library's heights (a short body's head sits lower).
+## dz: how far the head stands from the head library's heights (a short body's head sits lower); shape: the
+## mustache's.
 static func on_head(polys: Array, head: LowpolyLibrary.Head, parts: Array[String], claim: Array, hair: bool,
-		dz: float) -> Array:
+		dz: float, shape: String = FacialHairSettings.DEFAULT_SHAPE) -> Array:
 	if parts.is_empty():
 		return polys
-	for area in areas(head, hair):
+	for area in areas(head, hair, shape):
 		if not parts.has(String(area[0])):
 			continue
 		var planes: Array = []
@@ -97,19 +111,21 @@ static func on_head(polys: Array, head: LowpolyLibrary.Head, parts: Array[String
 
 ## The mustache as flat polygons on the face (x from the face's center line, height), each on one side of the
 ## center line: what it hides of the mouth, once it is more than stubble.
-static func cover() -> Array:
+static func cover(shape: String = FacialHairSettings.DEFAULT_SHAPE) -> Array:
 	var out: Array = []
+	var m := mustache(shape)
 	for s in [1.0, -1.0]:
-		for k in MUSTACHE.size() - 1:
-			var a: Array = MUSTACHE[k]
-			var b: Array = MUSTACHE[k + 1]
+		for k in m.size() - 1:
+			var a: Array = m[k]
+			var b: Array = m[k + 1]
 			out.append(PackedFloat64Array([s * a[0], a[1], s * b[0], b[1], s * b[0], b[2], s * a[0], a[2]]))
 	return out
 
 
 ## Where each part is on a head: [[part, the at_key of the head polygon it may cover, planes]]; each plane is
-## [a point on it, its normal pointing in], and the part's edge is cut through the polygon along them.
-static func areas(head: LowpolyLibrary.Head, hair: bool) -> Array:
+## [a point on it, its normal pointing in], and the part's edge is cut through the polygon along them. shape: the
+## mustache's.
+static func areas(head: LowpolyLibrary.Head, hair: bool, shape: String = FacialHairSettings.DEFAULT_SHAPE) -> Array:
 	var rg := head.ring_points
 	var n := rg[0].size() / 3
 	var zs := head.ring_z
@@ -162,9 +178,10 @@ static func areas(head: LowpolyLibrary.Head, hair: bool) -> Array:
 		var goatee_out := [goatee_in[0], _mul(goatee_in[1], -1.0)]
 		var base_key := "base|%d" % (0 if s > 0.0 else 3)
 		# the mustache: each piece a convex quad on the flat of the face, above the mouth
-		for k in MUSTACHE.size() - 1:
-			var a: Array = MUSTACHE[k]
-			var b: Array = MUSTACHE[k + 1]
+		var m := mustache(shape)
+		for k in m.size() - 1:
+			var a: Array = m[k]
+			var b: Array = m[k + 1]
 			var corners := [flat.call(a[0], a[1]), flat.call(b[0], b[1]), flat.call(b[0], b[2]), flat.call(a[0], a[2])]
 			var middle := _mul(_add(_add(_add(corners[0], corners[1]), corners[2]), corners[3]), 0.25)
 			var planes: Array = []

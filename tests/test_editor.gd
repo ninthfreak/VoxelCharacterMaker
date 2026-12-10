@@ -859,9 +859,38 @@ static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 	farmer = ed.wardrobe.character("farmer")
 	t.check(farmer.goatee == "long" and farmer.mustache == "none"
 		and Workspace.option_value(pv._beard_picks["goatee"]) == "long", "undo takes it back, in the menus too")
+	# the mustache's shape: grayed out, saying why, while there is no mustache; kept when the mustache goes and comes back
+	var shape_pick := pv._mustache_shape_pick
+	t.check(shape_pick.disabled and shape_pick.tooltip_text.begins_with("No mustache")
+		and shape_pick.get_parent() == (pv._beard_picks["mustache"] as OptionButton).get_parent().get_parent().get_child(
+			(pv._beard_picks["mustache"] as OptionButton).get_parent().get_index() + 1)
+		and shape_pick.item_count == FacialHairSettings.MUSTACHE_SHAPES.size(),
+		"the mustache's shape is the row under the mustache, grayed out and saying why while there is none",
+		shape_pick.tooltip_text)
+	var short_at := FacialHairSettings.CHOICES.find("short")
+	(pv._beard_picks["mustache"] as OptionButton).select(short_at)
+	(pv._beard_picks["mustache"] as OptionButton).item_selected.emit(short_at)
+	var before_shape: int = count.call()
+	steps = ed.history._entries.size()
+	var brush_at := FacialHairSettings.MUSTACHE_SHAPES.find("toothbrush")
+	t.check(not shape_pick.disabled, "with a mustache its shape can be chosen")
+	shape_pick.select(brush_at)
+	shape_pick.item_selected.emit(brush_at)
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.mustache_shape == "toothbrush" and ed.history._entries.size() == steps + 1
+		and pv._summary.text.contains("toothbrush mustache short") and count.call() != before_shape
+		and pv.view.lowpoly_rig.figure.warnings.is_empty(),
+		"a toothbrush mustache is on the figure, as one undo step, and the summary says so", pv._summary.text)
+	(pv._beard_picks["mustache"] as OptionButton).select(none_at)
+	(pv._beard_picks["mustache"] as OptionButton).item_selected.emit(none_at)
+	t.check(shape_pick.disabled and Workspace.option_value(shape_pick) == "toothbrush",
+		"with the mustache gone the shape stays chosen, grayed out where it stands")
+	(pv._beard_picks["mustache"] as OptionButton).select(short_at)
+	(pv._beard_picks["mustache"] as OptionButton).item_selected.emit(short_at)
+	farmer = ed.wardrobe.character("farmer")
 	var back := CharacterDef.from_json("farmer", JSON.parse_string(JSON.stringify(farmer.to_json())))
-	t.check(back.facial() == farmer.facial() and not farmer.to_json().has("facial_id"),
-		"the four values are kept in the file with the character")
+	t.check(back.facial() == farmer.facial() and back.mustache_shape == "toothbrush" and not farmer.to_json().has("facial_id"),
+		"the four values and the mustache's shape are kept in the file with the character")
 	t.check(pv.find_children("*", "ShapesPanel", true, false).is_empty() and not ("facial_id" in pv),
 		"there is no facial hair item to choose, and no page that makes one")
 

@@ -223,6 +223,12 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   four at one length, an Amish beard all but the mustache (`lowpoly/renders/facial_hair.png`). *(It was an item with
   four parts, each on or off, and one length for all of them, made on a page of its own: "a beard maker which is
   unnecessary when each character can just have those values".)*
+- **The mustache has a shape** (owner, 2026-12: "A proper Adolph Hitler would need the Charlie Chaplin style
+  mustache"): full (the usual), toothbrush (a short block under the nose, the corners of the mouth bare), pencil (a
+  thin line) or walrus (wide and low, over the mouth). One more value on the character beside the mustache's length
+  (`CharacterDef.mustache_shape`, wardrobe file version 20), grayed out on the Character tab while there is no
+  mustache (`lowpoly/renders/mustaches.png`). A handlebar cannot be made this way: its ends would have to leave the
+  face.
 - **Hair is the character's own too: a cut, and three parts** (owner, 2026-12, after asking whether hair should
   "be treated completely differently" and seeing mock-ups: "Go ahead and build it"; NOTES 4zzn). Seven values and a
   tie color on a saved character (`HairSettings`, `CharacterDef`), in its hair color:
