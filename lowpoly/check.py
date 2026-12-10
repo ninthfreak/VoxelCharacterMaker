@@ -827,7 +827,7 @@ else:
     SUITS = {"suit": suit_w.outfit("suit"), "white tie": suit_w.outfit("white tie"),
              "open collar, plain front": [("test_collar_open", "white"), ("test_front_plain", "charcoal"), ("trousers", "charcoal")],
              "band collar, wide lapels": [("test_collar_band", "blue"), ("necktie", "blue"), ("test_front_wide", "tan")]}
-    SUIT_COST = 300                                                  # polygons the cuts may add (about 200 to 230 today)
+    SUIT_COST = 300                                                  # polygons the cuts may add (about 200 to 250 today)
     no_front = [k for k in tables["specials"] if k not in front.KINDS]
     rest_pose = ps.from_game(tables["poses"]["rest"]["parts"])
 
@@ -898,8 +898,8 @@ else:
                 plain = ld.dress(b, suit_w, worn, special_shapes=no_front)
                 tris = lambda L: sum(len(q["pts"]) - 2 for q in L.polys if not q["hidden"])
                 added = len(look.polys) - len(plain.polys)
-                expect(added <= SUIT_COST, f"{said}, {case}: {len(look.polys)} polygons, {tris(look)} triangles; the cuts add {added} "
-                                           f"(no more than {SUIT_COST}) to the same clothes without them")
+                expect(added <= SUIT_COST, f"{said}, {case}: {len(look.polys)} polygons, {tris(look)} triangles; the same clothes without "
+                                           f"the cuts {len(plain.polys)}, {tris(plain)}; the cuts add {added} polygons (no more than {SUIT_COST})")
             gaps = [front.cutaway_of(sp_.get("params", {})) * wide for i, _ in worn for sp_ in suit_w.items[i].get("specials", []) if sp_["type"] == "front"
                     and any(o["type"] == "skirt" for o in suit_w.items[i]["specials"])]
             if gaps:

@@ -4255,8 +4255,9 @@ stuck out past the face like a blade. The owner chose B.
   but for 0.002; so an opening's edge may move up to 0.05, and the check allows that much either way). Since then
   nothing turns over and every hem faces out on every body; the suit lost about 80
   polygons, and the short masculine body's tails no longer meet its legs in the run (0.72 against 1.25; it was 1.36).
-- **Cost**: on a figure with its head, the starter suit is 868 to 890 polygons, 1736 to 1780 triangles; the same
-  clothes uncut are 666 (1306). Small slivers are left where a tie's or a bow's corner falls near a body corner (some
+- **Cost**: on a figure with its head, the starter suit is 862 to 918 polygons, 1654 to 1788 triangles drawn, over
+  the twelve key bodies and six between (the short bodies most); the same clothes uncut are 666 (1240). An earlier
+  draft of this note gave 1736 to 1780 and 1306: the triangles were counted wrong, and the check now prints both. Small slivers are left where a tie's or a bow's corner falls near a body corner (some
   a hundred-thousandth of a square unit); nothing checks a least size, and none shows.
 - **Starter items**: a dress shirt (white, blue), a necktie and a bow tie (red, black, blue, white; worn as clothes,
   under a waistcoat or a jacket), a waistcoat (charcoal, white, black), a suit jacket (outerwear; charcoal, navy, tan),

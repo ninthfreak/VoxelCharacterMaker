@@ -1008,8 +1008,8 @@ into the head), and one more skirt length (wardrobe file version 23):
 - **Starter items and outfits**: a dress shirt (white or blue), a necktie and a bow tie (red, black, blue, white), a
   waistcoat, a suit jacket (charcoal, navy, tan), a tailcoat; trousers in charcoal and black. Outfits: "suit" and
   "white tie". No starter character wears them.
-- **Cost**: on a figure with its head, the starter suit is 868 to 890 polygons (1736 to 1780 triangles); the same
-  clothes uncut are 666 (1306). The cuts add about a third.
+- **Cost**: on a figure with its head, the starter suit is 862 to 918 polygons (1654 to 1788 triangles drawn) over
+  the twelve key bodies and six between; the same clothes uncut are 666 (1240). The cuts add about a third.
 - `lowpoly/front.py`, `core/lowpoly/lowpoly_front.gd`, checked corner for corner; `lowpoly/renders/suits.png`.
 
 ---
