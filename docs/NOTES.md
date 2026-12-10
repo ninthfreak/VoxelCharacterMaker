@@ -3825,6 +3825,8 @@ usual, in every lid state, turned, with glasses, with a full beard and at game s
   front of the eye's lowest point. Seen close up it is the eye's bottom touching the beard; at game size it does not
   show. Left as it is (owner, asked: "The beard thing is fine"): the other ways are to lower the cheeks of every beard (a change to every beard, the owner's to
   make) or a smaller step up (about +8%). `check.py` holds it: only the cheeks reach a larger eye, by 0.025 at most.
+  *Since 4zzzt the cheek line is lower (29.2 to 29.35 across the flat of the face) for the hanging beard, about 0.75
+  under the larger eye's bottom; nothing reaches it, and `check.py` holds that.*
 - **Glasses and masks are unchanged**: both still use `EYE_SIZE`. At the larger size the eye fills most of a round
   lens, and the full-face mask's eye holes show the white to their edges (`lowpoly/renders/eye_sizes.png`, row 4).
 - `CharacterDef.eye_size`, saved (wardrobe file version 17; an older character's eyes are the usual size, a value
@@ -3840,7 +3842,7 @@ usual, in every lid state, turned, with glasses, with a full beard and at game s
   its flat patch of the face; no brow overlaps its eye; no brow reaches past 0.03 under the top of the flat of the
   face, and at the usual size none is moved (the highest is 0.08 under it); the mouth and the mustache are clear of
   the eyes at every size, and the rest of the facial hair at the usual and smaller sizes (at +1, only the cheeks,
-  by 0.020, held to 0.025 at most); the room for a mustache is 0.5 at least at the usual size and 0.45 at least at the others
+  by 0.020, held to 0.025 at most; since 4zzzt, nothing at any size); the room for a mustache is 0.5 at least at the usual size and 0.45 at least at the others
   (0.48 at +1).
 - Seen while looking at the editor at full size: a single pixel of skin inside the white of an eye, at the smaller
   and the larger size (none in that view at the usual size). The face's polygons meet at T-junctions (a corner of one
@@ -4160,6 +4162,8 @@ stuck out past the face like a blade. The owner chose B.
 
 - **Paused (owner, 2026-12-10, after seeing it built): "Pause the full beard, i just noticed it looks terrible."**
   It stays in the game as committed (491f563), and nothing more is done on it until the owner takes it up again.
+  *Taken up again the same day, from mock-ups: rebuilt as one piece with the facial hair (4zzzt). The jaw beard and
+  chin beard below are as first built; 4zzzt replaces their shapes.*
 - **Two values on the character, not an item**: `beard_hang`, none or 1 to 5 (upper chest, chest, lower chest,
   belly, waist: `2 + 2 * hang` units below the chin), and `beard_tip`, 0 blunt to 3 pointed (narrow, 2, by default).
   Wardrobe file version 21. "A few values on the character beat a maker": the long beard was an item with four
@@ -4284,6 +4288,42 @@ stuck out past the face like a blade. The owner chose B.
   `--wide` it had grown to most of an hour.
 - What is given up: a fault only between key bodies. The suit's inward hems (4zzzr), the last fault `--wide` found,
   were on key bodies too (11 of its 30 failures), so this check would have found it.
+
+## 4zzzt. The beard, rebuilt as one piece with the facial hair (owner, 2026-12, on the first build: "it looks like it's tacked on like a separate piece. Of course, in a sense, this is exactly what it is. But we don't want to have it look that way"; on the second mock-up, "Yes, these beards look much better"; then "Yes, build it with lower and smooth")
+
+- **What was wrong**: the jaw beard of 4zzzp hung from a ring round the jaw, standing 0.5 to 1 off the head, so its
+  top was a ledge with the cheek hair showing above it: two pieces. Now its top ring lies on the facial hair along
+  the beard's own edge on the face, a hair's width over it (`EDGE_LIFT`, 0.06), and the beard grows fuller from
+  there to the jaw. There is no line where the two meet.
+- **The cheek line is lower** (`facial_hair.CHEEK_LINE`, `LowpolyFacialHair.CHEEK_LINE`): 29.2 beside the mouth,
+  29.35 and 29.95 on round to the sideburn's foot at 31; it was 29.95, 30.15, 30.55 (level with the bottom of the
+  eyes). Chosen from three on the first mock-up sheet ("today", "lower", "lowest"). It is the cheeks' own edge, so
+  every beard with cheeks has it, hanging or not.
+- **The jaw beard** (`drawn.jaw_beard`, `LowpolyDrawn.jaw_beard`): 20 strands out from a point inside the jaw, aimed
+  at the dressed head's own corners down the face and halfway between them (a strand between corners cut inside the
+  jaw's corners), where its side meets the cut 0.6 in front of the ear's middle, and two along the cut, then
+  mirrored, and the middle of the back. Three rings on the face: at the cheek line, halfway, and at the jaw (27.5),
+  each point the dressed head's farthest reach between its height and the edge's, plus the facial hair's own length,
+  plus 0.06 at the edge growing to 0.15 at the sides and 0.5 at the chin (a beard is fullest at the chin; the same
+  everywhere, it read as a scarf). Then eight sections below the jaw: the jaw's own outline, narrower by the tip
+  (`PROFILE`), the front a rounded line leaning to the tip (`BULGE`), the back flat, straight down the throat and
+  then CLEAR of the chest.
+- **The chin beard** (`drawn.chin_beard`): its top under the lower lip (29.12), on the goatee if there is one, 5 wide;
+  wider over the chin, then narrowing (`CHIN_PROFILE`), in rounded-square sections of 16 points; its back in the face
+  over the chin and then one straight line to the chest.
+- **Smooth, not notched**: the mock-up also had a notched end (the bottom in a few tufts instead of a flat end); the
+  owner chose smooth.
+- **Measured on the dressed head**: the head with hair or a hood on is about 0.24 wider at the sides than the bare
+  head's rings, and a beard measured on the bare head let the cheek hair show through at the jaw's sides.
+- **No section is squashed**: one squashed front to back under the jaw (to clear the collar) lit as a stripe across
+  the beard; it is clipped flat at the back instead.
+- **Cost**: a jaw beard is 436 triangles with a blunt tip (it was 348), a chin beard 284.
+- **Checked**: the Python and the game make the same corners (the expected file's three beard cases, regenerated);
+  `check.py` holds every hang and tip on every key body to one closed surface facing out, mirrored, with nothing of
+  the figure under the chin inside the jaw beard; the round-2 mock-up was closed on all five heads.
+- **Weak spots**: from the side, the beard's back is a straight vertical edge in front of the ear down the throat,
+  which reads as cut rather than grown. Light beards show a bright rim along the bottom edges of each section under a
+  strong light. A hand reaching forward still goes through it.
 
 ## 5. Still open, for the owner
 

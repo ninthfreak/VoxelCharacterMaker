@@ -11,8 +11,9 @@ extends RefCounted
 ## its anchor's own directions: a across (outward at a shoulder), b out from the anchor, c the third direction.
 ##
 ##   beard       the character's own (two values, not an item: CharacterDef.beard_hang, beard_tip): how far it hangs
-##               below the chin and its tip, blunt to pointed. With hair on the cheeks it grows from the whole jaw
-##               (jaw_beard); otherwise from under the lower lip, over the chin (long_beard: an item until 2026-12)
+##               below the chin and its tip, blunt to pointed; one piece with the facial hair it grows from. With hair
+##               on the cheeks it grows from the whole jaw (jaw_beard); otherwise from under the lower lip, over the
+##               chin (chin_beard)
 ##   ponytail    from the back of the head, clear of the back and the hair: height, length, thickness, tie
 ##   bun         on top, at the back or at the nape: position, size
 ##   horns       a pair, from the brow: length, curve, spread, thickness
@@ -24,22 +25,41 @@ const CLEAR := 0.35                  ## how far a beard or a tail stays off what
 const CX := 12.0
 const CY := 12.0
 const GRAY := Color8(128, 128, 128)
-# The long beard starts on the face just under the lower lip, where a chin would be (the heads have none drawn): the
-# owner's choice, 2026-11, over one hung from under the jaw (it read as a neck beard, and jutted out before it fell).
-const CHIN_Z := 26.0                 ## the chin's anchor: the head's lowest ring (head heights)
-const BEARD_TOP := LowpolyFace.MOUTH_Z - 0.5 * LowpolyFace.MOUTH_THICK - 0.45   ## the top: under the mouth's lowest point
-const BEARD_ROWS: Array[float] = [0.1, 0.25, 0.45, 0.65, 0.85, 1.0]   ## its sections below the top, as shares of top to tip
-const TOP_SHARE := 0.45              ## its width at the top, against its full width (which it has a quarter of the way down)
-const PROUD := 0.55                  ## how far its top stands in front of the face
-const FILL := 1.8                    ## over the chin, how far into the face its back goes
-const LEAST := 1.0                   ## the least a section is thick, front to back
-# The character's own beard (owner, 2026-12: Karl Marx's beard grows "not just from the chin but from the whole bottom
-# of the face"). From the chin it is the long beard item as it was, at its width and jut.
-const BEARD_WIDTH := 3
-const JAW_ROWS := [[BEARD_TOP, 0.5], [27.5, 0.75], [CHIN_Z, 1.0]]   ## the jaw's rows (head heights), how far it stands off the jaw there
+# The character's own beard (owner, 2026-12): a hang (how far it hangs below the chin, 1 to 5) and a tip (0 blunt to 3
+# pointed), one piece with the facial hair it grows from: its top lies on that hair along the beard's own edge on the
+# face, and it grows fuller toward the jaw, so no line shows where the two meet. With hair on the cheeks it wraps the
+# whole jaw back to the ears (jaw_beard); otherwise it grows from under the lower lip, over the chin (chin_beard).
+# lowpoly/drawn.py says how.
+const CHIN_Z := 26.0                 ## the head's lowest ring: a beard hangs beard_length below it (head heights)
+const JAW_Z := 27.5                  ## the jaw beard's rows on the face end here, at the jaw (head heights)
 const JAW_BACK := 0.6                ## its back at the jaw, this far in front of the head's depth center (the ear is just behind)
-const JAW_N := 16                    ## points round each of its sections
-const HANG_SHARES: Array[float] = [0.1, 0.25, 0.4, 0.55, 0.7, 0.82, 0.92, 1.0]   ## its sections below the chin, as shares of the hang
+const EDGE_LIFT := 0.06              ## at its top edge it lies this far over the facial hair it grows from
+const SIDE_LIFT := 0.15              ## at the jaw it stands this far over it at the sides,
+const CHIN_LIFT := 0.5               ## and this far at the chin: a beard is fullest at the chin
+const SHARES: Array[float] = [0.1, 0.22, 0.36, 0.5, 0.64, 0.78, 0.9, 1.0]   ## its sections below the top, as shares of the way to the tip
+## its half-width at each share, against the jaw's: by tip (blunt, tapered, narrow, pointed)
+const PROFILE := [
+	[0.99, 0.95, 0.89, 0.84, 0.79, 0.72, 0.62, 0.46],
+	[0.99, 0.93, 0.83, 0.72, 0.61, 0.48, 0.35, 0.22],
+	[0.98, 0.91, 0.79, 0.66, 0.52, 0.37, 0.22, 0.10],
+	[0.98, 0.90, 0.76, 0.61, 0.46, 0.30, 0.14, 0.0],
+]
+## from the chin: against its width under the lip, wider over the chin first
+const CHIN_PROFILE := [
+	[1.14, 1.18, 1.14, 1.08, 1.0, 0.9, 0.76, 0.58],
+	[1.14, 1.16, 1.08, 0.96, 0.82, 0.64, 0.46, 0.28],
+	[1.13, 1.14, 1.04, 0.9, 0.72, 0.52, 0.32, 0.14],
+	[1.12, 1.12, 1.0, 0.84, 0.64, 0.42, 0.2, 0.0],
+]
+const CHIN_HALF := 2.5               ## the beard from the chin: its half-width under the lip
+const CHIN_DEPTH := 2.4              ## and how far its back is behind its front there (in the face)
+const CHIN_N := 16                   ## points round each of its sections
+const CHIN_SQUARE := 2.6             ## its sections' roundness: 2 an ellipse, more is boxier
+const CHIN_TOP := 0.22               ## down to this share, it goes from its outline under the lip to its sections
+const BULGE := 0.45                  ## how far its front stands forward of a straight line from its top to its tip, at most
+const CHIN_BULGE := 0.72             ## the same, from the chin
+const TIP_THICK: Array[float] = [1.3, 1.1, 0.9, 0.6]   ## how thick it is at the tip, front to back, by tip
+const LEAST := 1.0                   ## the least a section is thick, front to back
 
 static var X := PackedFloat64Array([1.0, 0.0, 0.0])
 static var Y := PackedFloat64Array([0.0, 1.0, 0.0])
@@ -52,76 +72,18 @@ static func _sec(a: float, b: float, c: float, w: float, t: float, role: String)
 
 # ------------------------------------------------------------------------------------------------- types ---
 
-## Sections, in the chin's directions (b down, c forward), from the top under the lip to the tip: where each is, how
-## wide, and how thick at most. Where each is front to back is hang_beard's to say.
-static func long_beard(p: Dictionary) -> Array:
-	var length := 2.0 + 2.0 * clampi(LowpolyShapes._whole(p["length"], 3), 1, 5)    # the tip, below the chin's anchor
-	var width := 5.0 + 1.5 * clampi(LowpolyShapes._whole(p["width"], 3), 1, 4)
-	var point := clampi(LowpolyShapes._whole(p["point"], 2), 0, 3)
-	var end := 0.55 * (1.0 - point / 3.0)                # the bottom's width, against the full width
-	var top := CHIN_Z - BEARD_TOP                         # above the anchor: b is negative
-	var shares: Array[float] = [0.0]
-	shares.append_array(BEARD_ROWS)
-	var out: Array = []
-	for f in shares:
-		var g := TOP_SHARE + (1.0 - TOP_SHARE) * pow(f / 0.25, 0.7) if f <= 0.25 \
-			else 1.0 - (1.0 - end) * pow((f - 0.25) / 0.75, 1.2)
-		var w := width * g
-		var t := maxf(1.2, 4.4 * (1.0 - 0.55 * f))
-		if f == 1.0 and point == 3:
-			w = 0.0
-			t = 0.0
-		out.append(_sec(0.0, top + (length - top) * f, 0.0, w, t, "hair"))
-	return out
+## The settings a character's beard is built from: its hang and tip, and its facial hair ({area: length}): from the
+## jaw with hair on the cheeks, else from the chin; and how far that hair stands off the face where it grows (steps of
+## bulk).
+static func beard_params(hang: int, tip: int, values: Dictionary) -> Dictionary:
+	var worn := FacialHairSettings.clean(values)
+	var jaw := worn.has("cheeks")
+	var grows := String(worn.get("cheeks" if jaw else "goatee", ""))
+	return {"hang": hang, "tip": tip, "from": "jaw" if jaw else "chin",
+		"steps": float(LowpolyFacialHair.STEPS.get(grows, 0.0))}
 
 
-## Place the beard front to back. Its front is one straight line from its top, PROUD in front of the face, to its tip:
-## as upright as lets every section keep LEAST thickness clear of the chest, then leaned forward by its jut. Each
-## section is as thick as the room behind that line (into the face over the chin, to CLEAR off the chest below it), up
-## to its most. P: the dressed figure's corners (flat), the head's left out.
-static func hang_beard(sections: Array, frame: Array, m: LowpolyHood.Measure, P: PackedFloat64Array, p: Dictionary) -> Array:
-	var origin: PackedFloat64Array = frame[0]
-	var zs: Array[float] = []
-	var backs: Array[float] = []
-	for s in sections:
-		var level: Dictionary = (s as Dictionary).duplicate()
-		level["c"] = 0.0
-		var ctr := _center(frame, level)
-		var z := ctr[2]
-		var back := 0.0
-		if z > origin[2]:                                 # over the chin: its back is in the face
-			back = CY - m.head(0.0, z - m.dz) + FILL
-		else:
-			var half := maxf(0.5 * float(s["w"]), 0.6)
-			var nearest := INF
-			for j in P.size() / 3:
-				if absf(P[3 * j + 2] - z) <= 1.0 and absf(P[3 * j] - ctr[0]) <= half:
-					nearest = minf(nearest, P[3 * j + 1])
-			back = (nearest if nearest < INF else origin[1]) - CLEAR
-		zs.append(z)
-		backs.append(back)
-	var z0 := zs[0]
-	var y0 := CY - m.head(0.0, z0 - m.dz) - PROUD       # the top's front (smaller y is further forward)
-	var slope := 0.0
-	for i in range(1, sections.size()):
-		var least := LEAST if float(sections[i]["w"]) > 0.0 else 0.0
-		slope = maxf(slope, (y0 - (backs[i] - least)) / (z0 - zs[i]))
-	slope += 0.45 * clampi(LowpolyShapes._whole(p["jut"], 0), 0, 3) / (z0 - zs[zs.size() - 1])
-	for i in sections.size():
-		var s: Dictionary = sections[i]
-		var front := y0 - slope * (z0 - zs[i])
-		var t := minf(maxf(backs[i] - front, LEAST), maxf(float(s["t"]), LEAST)) if float(s["w"]) > 0.0 else 0.0
-		s["t"] = t
-		s["c"] = origin[1] - (front + 0.5 * t)
-	return sections
-
-
-## The settings the beard is built from: a character's hang and tip, and whether it grows from the jaw.
-static func beard_params(hang: int, tip: int, jaw: bool) -> Dictionary:
-	return {"hang": hang, "tip": tip, "from": "jaw" if jaw else "chin"}
-
-
-## How far a beard hangs below the chin's anchor, for a hang of 1 to 5.
+## How far a beard hangs below the chin (the head's lowest ring), for a hang of 1 to 5.
 static func beard_length(hang: int) -> float:
 	return 2.0 + 2.0 * clampi(hang, 1, 5)
 
@@ -129,27 +91,21 @@ static func beard_length(hang: int) -> float:
 ## The character's beard on the dressed figure (beard_params): its polygons, [] for no hang.
 static func beard(fit: LowpolyShapes.Fit, params: Dictionary, colors: Dictionary) -> Array:
 	var hang := clampi(int(params.get("hang", 0)), 0, 5)
-	var tip := clampi(int(params.get("tip", 2)), 0, 3)
+	var tip := clampi(int(params.get("tip", FacialHairSettings.DEFAULT_TIP)), 0, 3)
 	if hang < 1:
 		return []
 	var m := LowpolyHood.Measure.of(fit)
-	if String(params.get("from", "")) == "jaw":
-		var P := PackedFloat64Array()
-		for poly in fit.figure.polygons:
-			if bool(poly["hidden"]) or String(poly["piece"]) == "head" \
-					or RegionMap.key_band(String(poly.get("region", ""))) == "neck":
-				continue
-			for k in poly["corners"]:
-				P.append_array(fit.figure.point64(k))
-		var made := jaw_beard(m, hang, tip, P)
-		return loft_rings(made[0], made[1], colors.get("hair", GRAY), {"head": 1.0})
-	var p := {"length": hang, "width": BEARD_WIDTH, "point": tip, "jut": 0}
-	var sections := long_beard(p)
-	var frame := _chin(m)
-	var follows: Array = []
-	for s in sections:
-		follows.append({"head": 1.0})
-	return loft(hang_beard(sections, frame, m, m.corners(-INF, false), p), frame, colors, follows)
+	var P := PackedFloat64Array()
+	for poly in fit.figure.polygons:
+		if bool(poly["hidden"]) or String(poly["piece"]) == "head" \
+				or RegionMap.key_band(String(poly.get("region", ""))) == "neck":
+			continue
+		for k in poly["corners"]:
+			P.append_array(fit.figure.point64(k))
+	var lift := float(params.get("steps", 0.0)) * LowpolyAssembler.BULK_UNIT
+	var made := jaw_beard(m, hang, tip, P, lift) if String(params.get("from", "")) == "jaw" \
+		else chin_beard(m, hang, tip, P, lift)
+	return loft_rings(made[0], made[1], colors.get("hair", GRAY), {"head": 1.0})
 
 
 ## The dressed head's ring at a head height, as figure points (between its two rings either side).
@@ -193,133 +149,242 @@ static func _ray(ring: Array, cx: float, cy: float, dx: float, dy: float) -> flo
 	return best
 
 
-## A beard grown from the whole jaw, sideburn to sideburn: [rings of JAW_N points (one point for a tip), their
-## centers], top to tip. lowpoly/drawn.py jaw_beard says how. P: the dressed figure's corners (flat), the head's and
-## the neck's left out.
-static func jaw_beard(m: LowpolyHood.Measure, hang: int, tip: int, P: PackedFloat64Array) -> Array:
+## How far forward the figure under a beard's section reaches (the least depth of the corners P within a unit of its
+## height and most of its half-width a across), CLEAR in front of it; far back if nothing is there.
+static func _chest(P: PackedFloat64Array, z: float, a: float) -> float:
+	var reach := maxf(a * 0.85, 0.6)
+	var nearest := INF
+	for j in P.size() / 3:
+		if absf(P[3 * j + 2] - z) <= 1.0 and absf(P[3 * j] - CX) <= reach:
+			nearest = minf(nearest, P[3 * j + 1])
+	return (nearest if nearest < INF else 99.0) - CLEAR
+
+
+## The ways out from (CX, cy) the jaw beard's corners lie, each [dx, dy], in order round from the figure's left: at the
+## head's own corners down the face and halfway between them, where the head's side meets the cut in front of the
+## ear, two on the cut, the right side the mirror of the left, and the middle of the cut.
+static func _strands(m: LowpolyHood.Measure, cy: float, ear_back: float) -> Array:
+	var ring := _ring_at(m, 29.0)
+	var n := ring.size()
+	var left: Array = []                                 # [x, y]
+	for i in n:
+		var a: PackedFloat64Array = ring[i]
+		var b: PackedFloat64Array = ring[(i + 1) % n]
+		if a[0] < CX - 1e-6 or a[1] > ear_back:
+			continue
+		left.append([a[0], a[1]])
+		if b[1] <= ear_back:
+			left.append([0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])])
+		else:
+			var f := (ear_back - a[1]) / (b[1] - a[1])
+			left.append([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f])
+			break
+	var xb := float(left[left.size() - 1][0])
+	left.append([CX + (xb - CX) * 0.6, ear_back])
+	left.append([CX + (xb - CX) * 0.25, ear_back])
+	var pts: Array = left.duplicate()
+	for q in left:
+		if absf(float(q[0]) - CX) > 1e-6:
+			pts.append([2.0 * CX - float(q[0]), float(q[1])])
+	pts.append([CX, ear_back])
+	var keyed: Array = []                                # [angle, dx, dy]
+	for q in pts:
+		var dx := float(q[0]) - CX
+		var dy := float(q[1]) - cy
+		var length := sqrt(dx * dx + dy * dy)
+		dx /= length
+		dy /= length
+		keyed.append([fposmod(atan2(-dy, dx) - 1e-9, 2.0 * PI), dx, dy])
+	keyed.sort_custom(func(p: Array, q: Array) -> bool: return float(p[0]) < float(q[0]))
+	var out: Array = []
+	for k in keyed:
+		out.append([float(k[1]), float(k[2])])
+	return out
+
+
+static func _angle(x: float, y: float) -> float:
+	return atan2(absf(x - CX), -(y - CY))
+
+
+## How high the beard's edge is on the face, along the strand from (CX, cy) the way (dx, dy) points: the cheek line
+## (LowpolyFacialHair.CHEEK_LINE, then the sideburn's foot) between its points, at its first point under the mouth, at
+## its last on round to the cut.
+static func _edge(m: LowpolyHood.Measure, cy: float, dx: float, dy: float) -> float:
+	var ring := _ring_at(m, 30.0)
+	var a: PackedFloat64Array = ring[0]
+	var b: PackedFloat64Array = ring[1]
+	var f := LowpolyFacialHair.MOUTH_ROOM / absf(b[0] - a[0])
+	var line: Array = [float(LowpolyFacialHair.CHEEK_LINE[0]), float(LowpolyFacialHair.CHEEK_LINE[1]),
+		float(LowpolyFacialHair.CHEEK_LINE[2]), m.head_z[3]]
+	var knots: Array = [[_angle(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f), line[0]]]
+	for j in [1, 2, 3]:
+		var corner: PackedFloat64Array = ring[j]
+		knots.append([_angle(corner[0], corner[1]), line[j]])
+	var r := _ray(ring, CX, cy, dx, dy)
+	var phi := _angle(CX + r * dx, cy + r * dy)
+	if phi < float(knots[0][0]):
+		return float(knots[0][1])
+	if phi >= float(knots[3][0]):
+		return float(knots[3][1])
+	var k := 0
+	for i in 4:
+		if float(knots[i][0]) <= phi:
+			k = i
+	var p0 := float(knots[k][0])
+	var h0 := float(knots[k][1])
+	return h0 + (float(knots[k + 1][1]) - h0) * (phi - p0) / (float(knots[k + 1][0]) - p0)
+
+
+## A beard grown from the whole jaw, ear to ear: [rings of points top to tip (one point for a pointed tip), their
+## centers]. lowpoly/drawn.py jaw_beard says how. P: the dressed figure's corners (flat), the head's and the neck's
+## left out. lift: how far the facial hair it grows from stands off the face.
+static func jaw_beard(m: LowpolyHood.Measure, hang: int, tip: int, P: PackedFloat64Array, lift: float) -> Array:
 	var dz := m.dz
-	var length := beard_length(hang)
 	var point := clampi(tip, 0, 3)
 	var ear_back := CY - JAW_BACK
-	var dirs: Array = []                                 # from the left, round by the front
-	for k in JAW_N:
-		var f := 2.0 * PI * (k + 0.5) / JAW_N
-		dirs.append([cos(f), -sin(f)])
-	var rows: Array = []                                 # [figure z, shape [[x, y] from its center], center y]
-	for jr in JAW_ROWS:
-		var zh := float(jr[0])
-		var margin := float(jr[1])
-		var ring := _ring_at(m, zh)
-		var lowest := INF
-		for p in ring:
-			lowest = minf(lowest, (p as PackedFloat64Array)[1])
-		var front := lowest - margin
-		var back := ear_back + margin
-		var cy := 0.5 * (front + back)
-		var shape: Array = []
-		for d in dirs:
-			var r := _ray(ring, CX, cy, d[0], d[1]) + margin
-			if float(d[1]) > 1e-9:
-				r = minf(r, (back - cy) / float(d[1]))     # flat in front of the ears
-			shape.append([r * float(d[0]), r * float(d[1])])
-		rows.append([zh + dz, shape, cy])
-	for i in [1, 2]:                                     # each row at least as wide as the one above: no waist at the chin
-		var above := _widest(rows[i - 1][1])
-		var here := _widest(rows[i][1])
-		if here < above:
-			for v in rows[i][1]:
-				v[0] = float(v[0]) * (above / here)
-	var chin: Array = rows[2][1]
-	var a_chin := _widest(chin)
-	var widest := a_chin + 0.12 * maxf(0.0, length - 6.0)
-	var end := 0.6 * (1.0 - point / 3.0)                 # the tip's width, against the widest
-	var round_from := minf(0.4, maxf(0.0, (length - 4.0) / 10.0))
-	var jaw_back := ear_back + float(JAW_ROWS[2][1])
-	var hung: Array = []                                 # [figure z, half-width, back, reaches the chest]
-	for f in HANG_SHARES:
-		var z := CHIN_Z + dz - length * f
-		var g := minf(length * f / maxf(0.4 * length, 1.5), 1.0)
-		var a := a_chin + (widest - a_chin) * g * g * (3.0 - 2.0 * g)
-		if f > round_from:
-			var r := (f - round_from) / (1.0 - round_from)
-			a *= end + (1.0 - end) * sqrt(maxf(0.0, 1.0 - r * r))
-		var reach := maxf(a * 0.85, 0.6)
-		var nearest := INF
-		for j in P.size() / 3:
-			if absf(P[3 * j + 2] - z) <= 1.0 and absf(P[3 * j] - CX) <= reach:
-				nearest = minf(nearest, P[3 * j + 1])
-		var chest := (nearest if nearest < INF else 99.0) - CLEAR
-		hung.append([z, a, minf(jaw_back, chest), chest < jaw_back])
-	var k_chest := -1
-	for i in hung.size():
-		if bool(hung[i][3]):
-			k_chest = i
-			break
-	if k_chest >= 0:                                     # the back: one line from behind the jaw to the chest
-		var z2 := float(rows[2][0])
-		for i in k_chest:
-			hung[i][2] = jaw_back + (float(hung[k_chest][2]) - jaw_back) * (z2 - float(hung[i][0])) \
-				/ (z2 - float(hung[k_chest][0]))
-	var z0 := float(rows[0][0])
-	var y0 := float(rows[0][2]) + _front(rows[0][1])    # the front: one line from the top's front
-	var slope := 0.0
-	for i in range(1, rows.size()):
-		slope = maxf(slope, (y0 - (float(rows[i][2]) + _front(rows[i][1]))) / (z0 - float(rows[i][0])))
-	for h in hung:
-		slope = maxf(slope, (y0 - (float(h[2]) - (LEAST if float(h[1]) > 0.0 else 0.0))) / (z0 - float(h[0])))
+	var front_jaw := INF
+	for p in _ring_at(m, JAW_Z):
+		front_jaw = minf(front_jaw, (p as PackedFloat64Array)[1])
+	var cy := 0.5 * (front_jaw + ear_back)
+	var dirs := _strands(m, cy, ear_back)
+	var edge: Array[float] = []
+	for d in dirs:
+		edge.append(_edge(m, cy, float(d[0]), float(d[1])))
 	var rings: Array = []
 	var centers: Array = []
+	for s: float in [0.0, 0.5, 1.0]:                     # on the face: from its edge down to the jaw
+		var ring: Array = []
+		for i in dirs.size():
+			var dx := float(dirs[i][0])
+			var dy := float(dirs[i][1])
+			var h := edge[i]
+			var z := h + (JAW_Z - h) * s
+			var zs: Array[float] = [z, h]
+			for zr in m.head_z:
+				if z < zr and zr < h:
+					zs.append(zr)
+			var reach := 0.0
+			for zz in zs:
+				reach = maxf(reach, _ray(_ring_at(m, zz), CX, cy, dx, dy))
+			var front := maxf(0.0, -dy)
+			var out := lift + EDGE_LIFT * (1.0 - s) + (SIDE_LIFT + (CHIN_LIFT - SIDE_LIFT) * front * front) * s
+			ring.append(Vec64.v(CX + (reach + out) * dx, minf(cy + (reach + out) * dy, ear_back), z + dz))
+		rings.append(ring)
+		centers.append(Vec64.v(CX, cy, JAW_Z + dz))
+	var top: Array = rings[2]
+	var a0 := 0.0
+	var front0 := INF
+	for q in top:
+		a0 = maxf(a0, absf((q as PackedFloat64Array)[0] - CX))
+		front0 = minf(front0, (q as PackedFloat64Array)[1])
+	var z0 := JAW_Z + dz
+	var L := z0 - (CHIN_Z + dz - beard_length(hang))
+	var rows: Array = []                                 # [share, figure z, half-width, back]
+	for i in SHARES.size():
+		var f := SHARES[i]
+		var z := z0 - L * f
+		var a := a0 * float(PROFILE[point][i])
+		rows.append([f, z, a, minf(ear_back, _chest(P, z, maxf(a, 1.0)))])
+	var tip_front := float(rows[rows.size() - 1][3]) - TIP_THICK[point]
 	for row in rows:
-		var z := float(row[0])
-		var cy := float(row[2])
-		var front := y0 - slope * (z0 - z)
-		var here := cy + _front(row[1])
-		var ring: Array = []
-		for v in row[1]:
-			var y := float(v[1])
-			if front < here and y < 0.0:                 # its front brought forward to the line
-				y = y * (cy - front) / (cy - here)
-			ring.append(Vec64.v(CX + float(v[0]), cy + y, z))
-		rings.append(ring)
-		centers.append(Vec64.v(CX, cy, z))
-	var lowest_y := INF
-	var highest_y := -INF
-	for v in chin:
-		lowest_y = minf(lowest_y, float(v[1]))
-		highest_y = maxf(highest_y, float(v[1]))
-	var depth := highest_y - lowest_y
-	for h in hung:
-		var z := float(h[0])
-		var a := float(h[1])
-		var front := y0 - slope * (z0 - z)
+		var f := float(row[0])
+		var z := float(row[1])
+		var a := float(row[2])
+		var back := float(row[3])
+		var front := minf(front0 + (tip_front - front0) * pow(f, 1.4) - BULGE * 4.0 * f * (1.0 - f), back - LEAST)
 		if a <= 1e-6:
-			rings.append([Vec64.v(CX, front + 0.5, z)])
-			centers.append(Vec64.v(CX, front + 0.5, z))
+			rings.append([Vec64.v(CX, front + 0.4, z)])
+			centers.append(Vec64.v(CX, front + 0.4, z))
 			continue
-		var t := maxf(float(h[2]) - front, LEAST)
-		var sx := a / a_chin
-		var sy := t / depth
-		var cy := front - lowest_y * sy
 		var ring: Array = []
-		for v in chin:
-			ring.append(Vec64.v(CX + float(v[0]) * sx, cy + float(v[1]) * sy, z))
+		for q in top:
+			var qq: PackedFloat64Array = q
+			ring.append(Vec64.v(CX + (qq[0] - CX) * a / a0, minf(front + (qq[1] - front0), back), z))
 		rings.append(ring)
-		centers.append(Vec64.v(CX, cy, z))
+		centers.append(Vec64.v(CX, 0.5 * (front + back), z))
 	return [rings, centers]
 
 
-static func _widest(shape: Array) -> float:
-	var w := 0.0
-	for v in shape:
-		w = maxf(w, absf(float(v[0])))
-	return w
+static func _signed_pow(u: float, e: float) -> float:
+	return signf(u) * pow(absf(u), e)
 
 
-static func _front(shape: Array) -> float:
-	var y := INF
-	for v in shape:
-		y = minf(y, float(v[1]))
-	return y
+## A section of the beard from the chin: CHIN_N points round ([x, y]), half-width a, from front to back (depth).
+static func _section(a: float, front: float, back: float) -> Array:
+	var cy := 0.5 * (front + back)
+	var h := 0.5 * (back - front)
+	var e := 2.0 / CHIN_SQUARE
+	var out: Array = []
+	for k in CHIN_N:
+		var f := 2.0 * PI * (k + 0.5) / CHIN_N
+		out.append([CX + a * _signed_pow(cos(f), e), cy + h * _signed_pow(-sin(f), e)])
+	return out
+
+
+## A beard grown from under the lower lip, over the chin: [rings of points top to tip (one point for a pointed tip),
+## their centers]. lowpoly/drawn.py chin_beard says how. P: the dressed figure's corners (flat), the head's and the
+## neck's left out. lift: how far the chin's facial hair stands off the face (0 for none).
+static func chin_beard(m: LowpolyHood.Measure, hang: int, tip: int, P: PackedFloat64Array, lift: float) -> Array:
+	var dz := m.dz
+	var point := clampi(tip, 0, 3)
+	var front0 := INF
+	for p in _ring_at(m, LowpolyFacialHair.MOUTH_FLOOR):
+		front0 = minf(front0, (p as PackedFloat64Array)[1])
+	front0 -= lift
+	var a0 := CHIN_HALF
+	var top: Array = []                                  # [x, y]
+	for k in CHIN_N:
+		var f := 2.0 * PI * (k + 0.5) / CHIN_N
+		var u := cos(f)
+		var v := -sin(f)
+		top.append([CX + a0 * _signed_pow(u, 0.6), front0 + (0.0 if v < 0.0 else CHIN_DEPTH * pow(absf(v), 0.6))])
+	var z0 := LowpolyFacialHair.MOUTH_FLOOR + dz
+	var L := z0 - (CHIN_Z + dz - beard_length(hang))
+	var back_top := front0 + CHIN_DEPTH
+	var rows: Array = []                                 # [share, figure z, half-width, back]
+	for i in SHARES.size():
+		var f := SHARES[i]
+		var z := z0 - L * f
+		var a := a0 * float(CHIN_PROFILE[point][i])
+		rows.append([f, z, a, _chest(P, z, maxf(a, 1.0))])
+	var k_chest := -1
+	for i in rows.size():
+		if float(rows[i][3]) < back_top:
+			k_chest = i
+			break
+	for i in rows.size():                                # the back: one line from the chin's to the chest
+		if k_chest < 0 or i >= k_chest:
+			rows[i][3] = minf(back_top, float(rows[i][3]))
+		else:
+			rows[i][3] = back_top + (float(rows[k_chest][3]) - back_top) * (z0 - float(rows[i][1])) \
+				/ (z0 - float(rows[k_chest][1]))
+	var tip_front := float(rows[rows.size() - 1][3]) - TIP_THICK[point]
+	var first: Array = []
+	for q in top:
+		first.append(Vec64.v(float(q[0]), float(q[1]), z0))
+	var rings: Array = [first]
+	var centers: Array = [Vec64.v(CX, front0 + 1.2, z0)]
+	for row in rows:
+		var f := float(row[0])
+		var z := float(row[1])
+		var a := float(row[2])
+		var back := float(row[3])
+		var front := minf(front0 + (tip_front - front0) * pow(f, 1.4) - CHIN_BULGE * 4.0 * f * (1.0 - f), back - LEAST)
+		if a <= 1e-6:
+			rings.append([Vec64.v(CX, front + 0.4, z)])
+			centers.append(Vec64.v(CX, front + 0.4, z))
+			continue
+		var sec := _section(a, front, back)
+		var ring: Array = []
+		for j in sec.size():
+			var x := float(sec[j][0])
+			if f <= CHIN_TOP:                            # from its outline under the lip into the sections
+				var t := f / CHIN_TOP
+				x = (1.0 - t) * (CX + (float(top[j][0]) - CX) * a / a0) + t * x
+			ring.append(Vec64.v(x, float(sec[j][1]), z))
+		rings.append(ring)
+		centers.append(Vec64.v(CX, 0.5 * (front + back), z))
+	return [rings, centers]
 
 
 ## The closed piece through rings of the same number of points, top to bottom (a ring of one point is a tip): one
@@ -446,11 +511,6 @@ static func pauldrons(p: Dictionary) -> Array:
 
 static func _head_back(m: LowpolyHood.Measure, zh: float) -> Array:
 	return [Vec64.v(CX, CY + m.head(PI, zh), zh + m.dz), X, Y, Z]
-
-
-static func _chin(m: LowpolyHood.Measure) -> Array:
-	var front: PackedFloat64Array = m.head_rings[m.head_z.find(26.0)][0]
-	return [Vec64.add(front, Vec64.v(0.0, 1.2, 0.0)), X, Vec64.neg(Z), Vec64.neg(Y)]
 
 
 static func _crown(m: LowpolyHood.Measure) -> Array:

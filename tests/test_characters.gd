@@ -49,9 +49,9 @@ static func _hanging_beard(t: TestReport, library: LowpolyLibrary) -> void:
 				for k in p["corners"]:
 					z = minf(z, f.points[k].z)
 		return z
-	t.check(count.call(chin, "shape:beard") == 50 and count.call(jaw, "shape:beard") == 162
+	t.check(count.call(chin, "shape:beard") == 130 and count.call(jaw, "shape:beard") == 202
 		and chin.warnings.is_empty() and jaw.warnings.is_empty(),
-		"bare-cheeked it hangs from the chin (the long beard's 50 polygons); with hair on the cheeks, from the whole jaw (162)",
+		"bare-cheeked it hangs from the chin (130 polygons: 16 round, 8 sections under the lip); with hair on the cheeks, from the whole jaw (202: 20 round, 3 rings on the face, 8 below)",
 		"%d / %d" % [count.call(chin, "shape:beard"), count.call(jaw, "shape:beard")])
 	# over a lowered hood: built after it, so that it lies over the collar, and the collar is as it is with no beard
 	var cloaked := CharacterDef.from_json("cloaked", who.to_json())

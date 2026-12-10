@@ -653,8 +653,8 @@ else:
     expect(sound, f"all {len(combos)} ways of putting the parts together, with each mustache shape, cut into all five heads, bald and with hair, leave the head one closed surface "
                   f"(every edge shared by two polygons); they add {min(added)} to {max(added)} polygons to the head")
 
-    # The eyes at the usual size and the smaller one; and the larger, whose bottom the top edge of the cheeks (fh.CHEEK_LINE)
-    # reaches: by how much, and on which parts, is measured and held small.
+    # The eyes at every size. The larger one's bottom was reached by the top edge of the cheeks (fh.CHEEK_LINE) by 0.020
+    # until the line was lowered for the beard (2026-12); now nothing reaches it either, and that is held.
     framed = lambda es: [(min(x for x, _ in e), max(x for x, _ in e), min(z for _, z in e), e) for e in es]
     eye_shapes = framed([flat2(e) for step, size in sizes_of.items() if step <= 0 for state in states
                          for e in fc.eyes(tables, w, lids=state, size=size)])
@@ -719,9 +719,9 @@ else:
                                         "from hair and skin (stubble for stubble, the hair's color otherwise), with the brows still following the hair")
     expect(placed, "each part covers only its own area, no higher than the hair (or the top of the ear, bald), and nothing on the flat of the face reaches the eyes "
                    "in any lid state, at the usual eye size or the smaller")
-    expect(set(larger_reach) <= {"cheeks"} and max(larger_reach.values(), default=0.0) <= 0.025,
-           "at the larger eye size only the top edge of the cheeks reaches the eyes, the bottom of the eye by at most 0.025 (1 mm life size: "
-           + (", ".join(f"{part} {deep:.3f}" for part, deep in sorted(larger_reach.items())) or "nothing") + ")")
+    expect(not larger_reach, "at the larger eye size nothing reaches the eyes either: the cheeks' top edge is below the bottom of the eye "
+           "(it touched it by 0.020 until the cheek line was lowered)"
+           + "".join(f"; {part} reaches {deep:.3f}" for part, deep in sorted(larger_reach.items())))
     expect(flush and grown, f"stubble and short lie flush with the face; medium and long stand out by exactly {fh.LENGTHS['medium']:g} and {fh.LENGTHS['long']:g} steps of bulk")
 
     symmetric = True; clash = 0; under = 0; whole = True
@@ -779,12 +779,12 @@ else:
                     P = np.array([v for q in fit._polys if not q["hidden"] and q["piece"] != "head" and q.get("band") != "neck" for v in q["pts"]])
                     under = np.array([v for q in fit._polys if not q["hidden"] and q["piece"] != "head" and q.get("band") not in ("neck", "collar") for v in q["pts"]])
                     for hang, tip in itertools.product(range(1, 6), (0, 3)):
-                        polys = dr.beard(fit, dr.beard_params(hang, tip, jaw), {"hair": (90, 60, 40)}); made += 1
+                        polys = dr.beard(fit, dr.beard_params(hang, tip, facial), {"hair": (90, 60, 40)}); made += 1
                         shut &= closed_out(polys)
                         corners = {tuple(np.round(v, 5)) for q in polys for v in q["pts"]}
                         mirrored &= corners == {(round(2 * lb.CX - x, 5), y, z) for x, y, z in corners}
                         if not jaw: continue
-                        rings, _ = dr.jaw_beard(m, hang, tip, P)
+                        rings, _ = dr.jaw_beard(m, hang, tip, P, fh.LENGTHS[facial["cheeks"]] * ld.BULK_UNIT)
                         for ring in (np.array(r) for r in rings if len(r) > 2 and r[0][2] < dr.CHIN_Z + m.dz - 1e-6):
                             near = under[np.abs(under[:, 2] - ring[0][2]) <= 0.3]
                             if len(near) and inside(ring[:, :2], near[:, :2]).any(): sunk.append(f"{sex} {build}, {outfit}, hang {hang}, tip {tip}")

@@ -92,7 +92,7 @@ class Wardrobe:
             parts = tuple(p for p in facial_hair.PARTS if values.get(p) == length)
             if parts: out.append((self.facial_hair(parts, length, shape), "default"))
         if int(hang) > 0:
-            item_id, item = facial_hair.beard_item(hang, tip, facial_hair.grows_from_jaw(values))
+            item_id, item = facial_hair.beard_item(hang, tip, values)
             self.features[item_id] = ("beard", item)
             out.append((item_id, "default"))
         return out

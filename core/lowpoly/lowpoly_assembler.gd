@@ -203,7 +203,7 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 		# other shape that lies on the figure (all stack below AFTER_ALL), so that it lies over what is at the neck, a
 		# lowered hood's collar too; a raised hood still comes after it and stands clear of it
 		shapes.append([false, AFTER_ALL, shapes.size(), BEARD, "beard",
-			LowpolyDrawn.beard_params(req.beard_hang, req.beard_tip, FacialHairSettings.clean(req.facial).has("cheeks")),
+			LowpolyDrawn.beard_params(req.beard_hang, req.beard_tip, req.facial),
 			{"hair": CharacterRequest.hair_tones(req)[1]}])
 	var surface := {}
 	var bare_count := base.points.size()                 # the body's corners, then the head's (after hair and facial hair)

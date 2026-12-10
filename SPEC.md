@@ -106,10 +106,9 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     (`lowpoly/renders/eye_sizes.png`, row 4).
   - The mouth and the mustache stay clear of the eyes at every size. Between a straight mouth and the bottoms of the
     eyes there is 0.75 at the usual size and 0.48 at the larger, for a mustache (`lowpoly/check.py`).
-  - **At the larger size the top edge of a beard's cheeks touches the bottom of the eye**, a sliver 0.020 deep (0.85 mm
-    life size), on every head: the eye is drawn over stubble and a short beard, which lie flush, and its lowest point is
-    just behind the top edge of a medium or long one. Left so (owner, 2026-12: "The beard thing is fine") rather than lower the cheeks of every beard; the check
-    holds it to 0.025.
+  - **A beard stays clear of the eyes at every size.** At the larger size the top edge of the cheeks touched the
+    bottom of the eye by 0.020 (left so: "The beard thing is fine") until the cheek line was lowered for the hanging
+    beard (2026-12, section 5.1); it is now about 0.75 below it, and the check holds that nothing reaches the eyes.
   - The file keeps the step (version 17, `eye_size`); an older character's eyes are the usual size.
 - **A character can have long eyelashes** (owner, 2026-12: "a toggle option for long eyelashes. I don't want them to
   be especially long, but enough to be noticeable"; chosen from a mock-up of three styles: "I like B the best"). A yes
@@ -234,7 +233,12 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   file version 21): how far it hangs (none, upper chest, chest, lower chest, belly, waist) and its tip (blunt,
   tapered, narrow, pointed). With hair on the cheeks it grows from the whole jaw, ear to ear; otherwise from the
   chin. Its color is the hair color. On the Character tab under the four areas; the tip is grayed out while none
-  hangs (`lowpoly/renders/beards_hanging.png`). It took the place of the long beard item (a face accessory with
+  hangs (`lowpoly/renders/beards_hanging.png`). **It is one piece with the facial hair it grows from** (owner,
+  2026-12, on the first build: it looked "tacked on like a separate piece"; on the rebuild, "these beards look much
+  better"): its top lies on that hair along the beard's own edge on the face, it grows fuller toward the jaw (more at
+  the chin than at the sides), wraps the jaw back to the ear and hangs straight down the throat, with a smooth end.
+  The cheek hair's top edge is lower for it (29.2 beside the mouth to 29.95, from 29.95 to 30.55), chosen from
+  three lines on mock-ups (owner: "build it with lower and smooth"; `docs/NOTES.md` 4zzzt). It took the place of the long beard item (a face accessory with
   length, width, point and jut): an older file's long beard becomes these two values on each character that wore it,
   and the item is dropped.
 - **Hair is the character's own too: a cut, and three parts** (owner, 2026-12, after asking whether hair should

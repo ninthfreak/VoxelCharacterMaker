@@ -35,8 +35,9 @@ const DRAW_ORDER := 65
 const ABOVE_EAR := 34.175           ## on a bald head a sideburn stops here, and hair on the sides above the ear (LowpolyHair):
                                     ## the top of the ear before 2026-12; the octagon ears (heads.py) are lower
 ## the top of the cheeks: beside the mouth, then at the next two corners round the head (then the foot of the
-## sideburn, the head's fourth ring)
-const CHEEK_LINE := [29.95, 30.15, 30.55]
+## sideburn, the head's fourth ring). Lower than it was (29.95, 30.15, 30.55: level with the bottom of the eyes and
+## above the mouth; owner, 2026-12)
+const CHEEK_LINE := [29.2, 29.35, 29.95]
 const MOUTH_ROOM := 1.2             ## beside the mouth the cheeks keep this far from the middle of the face
 const MOUTH_FLOOR := 29.12          ## under the mouth the goatee comes up to here
 const GOATEE_HALF := [2.0, 1.5]     ## half the goatee's width: at the top of the jaw, and under the chin

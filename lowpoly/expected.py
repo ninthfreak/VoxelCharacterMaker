@@ -143,12 +143,15 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("male_short", "heart", [("shirt", "default"), ("test_hood_down", "default")], "Bob with bangs", "auburn"),
            ("female_slim", "diamond", [("shirt", "default"), ("test_bun_top", "default"), ("test_horns", "default")], "Spiky", "blond"),
            # beards that hang (the character's two values): from the jaw, with hair on the cheeks; from the chin under
-           # a goatee alone, long and pointed; to the waist and blunt, on a heavy body
+           # a goatee alone, long and pointed; to the waist and blunt, on a heavy body; from stubble on the jaw, to a
+           # point, over a lowered hood
            ("male_average", "round", [("shirt", "default"), ("test_pauldrons", "default")],
             "Balding", "gray", fh.values(fh.PARTS, "medium"), [], {}, hd.EAR_KIND, (3, 2)),
            ("female_short", "boxy", [("bodice", "default"), ("test_ponytail_high", "default")],
             "Buzz cut", "black", fh.values(("goatee",), "short"), [], {}, hd.EAR_KIND, (5, 3)),
            ("male_heavy", "strong", [("tunic", "default")], None, "gray", fh.values(fh.PARTS, "long"), [], {}, hd.EAR_KIND, (5, 0)),
+           ("male_slim", "diamond", [("shirt", "default"), ("test_hood_down", "default")], SHORT, "blond",
+            fh.values(fh.PRESETS["Amish"], "stubble"), [], {}, hd.EAR_KIND, (2, 3)),
            ("male_slim", "heart", [("shirt", "default"), ("test_bun_nape", "default")], "Ponytail", "teal 3"),
            ("female_heavy", "diamond", [("tunic", "default"), ("test_hood_shaped", "default")], "Bun", "auburn"),
            # layers: worn in an order that is not the layers' (armor first, underclothes last), so that the order worn

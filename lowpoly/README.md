@@ -90,7 +90,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Special shapes: straps, skirt, cape | built, with every setting the voxel ones have; all seven starter outfits dress all twelve bodies, in every test pose (`renders/special_shapes.png`, `renders/special_shapes_moving.png`, `renders/bodies_builds.png`) |
 | Facial hair: four areas of the face, each none, stubble, short, medium or long | built, on every head; colors follow the hair and the skin as in the game (`renders/facial_hair.png`). The parts and the length are the game's own settings now (wardrobe file and editor); its three facial hair items were converted to them |
 | Special shapes: hood, and the shapes of their own (ponytail, bun, horns, pauldrons) | built, in Python and the game, checked against each other (`renders/hood.png`, `renders/shape_types.png`). The old drawn shape is kept in a file but not drawn |
-| A beard that hangs: how far (none, 1 to 5) and its tip (blunt to pointed), the character's own; from the whole jaw with hair on the cheeks, else from the chin | built, in Python (`drawn.beard`) and the game, checked polygon for polygon (`renders/beards_hanging.png`). It replaced the long beard item |
+| A beard that hangs: how far (none, 1 to 5) and its tip (blunt to pointed), the character's own; from the whole jaw with hair on the cheeks, else from the chin | built, in Python (`drawn.beard`) and the game, checked polygon for polygon (`renders/beards_hanging.png`). One piece with the facial hair it grows from since 2026-12 (`docs/NOTES.md` 4zzzt). It replaced the long beard item |
 | Hats made of parts (owner, 2026-12): made on the Items tab as a held item is, worn on the head, fitted to each head and the hair under it at its band height | built, in Python (`hat.py`) and the game (`LowpolyHat`), checked corner for corner; eight sample hats (`sample_hats.py`, `renders/hats.png`; SPEC 7.6, `docs/NOTES.md` 4zzzq). Hats made of regions are as they were |
 | A suit (owner, 2026-12): an open front (a V to a button, lapels that roll, the fronts parted below it), a shirt's collar, a necktie or a bow tie, and tails | built, in Python (`front.py`, cut into the torso's front polygons) and the game (`LowpolyFront`), checked corner for corner; a suit is an outfit of ordinary items, and the starter wardrobe has a dress shirt, two ties, a waistcoat, a suit jacket, a tailcoat and the outfits "suit" and "white tie" (`renders/suits.png`; SPEC 7.7, `docs/NOTES.md` 4zzzr). A cut adds about a third to the figure's polygons |
 | Hair: a cut (four areas of the scalp, each none, stubble, buzz, short, medium or long), a front, a back, something on top | built, on every head, in Python (`hair.py`) and the game (`LowpolyHair`), checked polygon for polygon; the character's own values, with 13 stock styles that are named sets of them (`renders/hair.png`). There is no hair item |
@@ -303,13 +303,31 @@ The **length** works the way bulk works on clothes:
 
 A **beard that hangs** below the chin is two more values on the character: how far (`beard_hang`: none, or 1 to 5,
 upper chest to waist, `2 + 2 * hang` units below the chin) and its tip (`beard_tip`: 0 blunt to 3 pointed). It is a
-loft of rings, made on the dressed figure (`drawn.beard`, `LowpolyDrawn.beard`):
+loft of rings, made on the dressed figure (`drawn.beard`, `LowpolyDrawn.beard`).
 
-- **from the jaw**, when the cheeks have hair: its top three rings follow the dressed head's jaw ring at three heights
-  (28.8, 27.5, 26), standing 0.5 to 1 off it, with a flat back a little in front of the ears; then eight rings down
-  to the tip. It widens a little below the chin when long, narrows to the tip by the tip setting, has a straight
-  front, and its back runs down the chest clear of it (`JAW_ROWS`, `HANG_SHARES`);
-- **from the chin**, otherwise: the old long beard's sections at width 3 and no jut, hung clear of the chest.
+It is one piece with the facial hair it grows from (owner, 2026-12, on a beard hung from a ring round the jaw: "it
+looks like it's tacked on like a separate piece"). Its top ring lies on that hair along the beard's own edge, so
+there is no line where the two meet, and it grows fuller toward the jaw:
+
+- **from the jaw**, when the cheeks have hair: 20 strands out from a point inside the jaw, aimed at the head's own
+  corners down the face and halfway between them, where the head's side meets a cut 0.6 in front of the ear's
+  middle (`JAW_BACK`), and along that cut. Each strand's top is on the cheek line (`facial_hair.CHEEK_LINE`), at the
+  dressed head's surface plus the facial hair's own length; two more rings go down to the jaw (`JAW_Z`, 27.5),
+  standing a little further out, more at the chin than at the sides (`SIDE_LIFT` 0.15, `CHIN_LIFT` 0.5), so it
+  wraps the jaw back to the ear without puffing out like a scarf. Below the jaw, eight sections (`SHARES`) are the
+  jaw's outline, narrowed by the tip (`PROFILE`); the front is a rounded line leaning to the tip (`BULGE`), the back
+  is flat, straight down the throat and then on the chest, `CLEAR` of it (no section is ever squashed, which lit as
+  stripes);
+- **from the chin**, otherwise: its top is under the lower lip (`facial_hair.MOUTH_FLOOR`), on the goatee if there is
+  one, `CHIN_HALF` wide; it widens over the chin and narrows to the tip (`CHIN_PROFILE`), in rounded-square sections
+  of 16 points; its back is in the face over the chin, then one line down to the chest.
+
+The tip is the same rule for both: blunt is a flat end, pointed comes to one point (`TIP_THICK`, how thick the end is).
+The cheek line is lower than it was (29.2 beside the mouth, 29.35 and 29.95 on round to the sideburn's foot at 31; it
+was 29.95, 30.15, 30.55): on mock-ups of Lincoln's, an Amish and a full beard, the owner chose it over today's line
+and a lowest one. With it, the larger eye no longer touches the cheeks (SPEC section 5.1).
+A jaw beard is 436 triangles with a blunt tip (it was 348), a chin beard 284; a pointed tip has fewer
+(`renders/beards_hanging.png`).
 
 Its color is the hair color. It is built after every other shape that lies on the figure (`dress.AFTER_ALL`), so
 that it lies over what is at the neck, a lowered hood's collar too; a raised hood still comes after it.

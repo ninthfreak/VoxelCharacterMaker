@@ -50,7 +50,9 @@ def values(parts, length):
 SIDEBURN_FOOT = hd.RING_Z[3]     # 31: a sideburn comes down to about the bottom of the ear
 ABOVE_EAR = 34.175               # on a bald head a sideburn stops here, and hair on the sides above the ear (hair.py): the top of
                                  # the ear before 2026-12; the octagon ears (heads.py) are lower, the usual one's top 33.775
-CHEEK_LINE = (29.95, 30.15, 30.55, SIDEBURN_FOOT)   # the top of the cheeks: beside the mouth, then at the next three corners round the head
+CHEEK_LINE = (29.2, 29.35, 29.95, SIDEBURN_FOOT)    # the top of the cheeks: beside the mouth, then at the next three corners round the head
+                                 # (owner, 2026-12: lower than it was, 29.95, 30.15, 30.55, level with the bottom of the eyes
+                                 # and above the mouth; a beard with no mustache looked bizarre)
 MOUTH_ROOM = 1.2                 # beside the mouth the cheeks keep this far from the middle of the face
 MOUTH_FLOOR = 29.12              # under the mouth the goatee comes up to here
 GOATEE_HALF = (2.0, 1.5)         # half the goatee's width: at the top of the jaw, and under the chin
@@ -104,13 +106,13 @@ def grows_from_jaw(values):
     return values.get("cheeks") in LENGTHS
 
 
-def beard_item(hang, tip, jaw):
-    """The character's beard (hang 1 to 5 below the chin, tip 0 blunt to 3 pointed; from the jaw or the chin) as a
-    feature for dress(): (its id, the item). In the game it is no item: two values of the character
-    (LowpolyAssembler)."""
+def beard_item(hang, tip, values):
+    """The character's beard (hang 1 to 5 below the chin, tip 0 blunt to 3 pointed), grown from its facial hair
+    ({area: length}: from the jaw with hair on the cheeks, else from the chin), as a feature for dress(): (its id, the
+    item). In the game it is no item: two values of the character (LowpolyAssembler)."""
     import drawn
     return BEARD, dict(category="beard", name=BEARD, palettes={"default": {"hair": "@hair"}}, coverage={}, draw_order=BEARD_ORDER,
-                       edge_style="soft", mirror=True, roles=["hair"], specials=[dict(type="beard", params=drawn.beard_params(hang, tip, jaw))])
+                       edge_style="soft", mirror=True, roles=["hair"], specials=[dict(type="beard", params=drawn.beard_params(hang, tip, values))])
 
 
 # ---------------------------------------------------------------------------------------------- mesh tools ---
