@@ -14,7 +14,9 @@ order, palettes, special shapes, outfits) and applies the parametric rules of SP
 Special shapes (specials.py): straps, skirt and cape are built; a skirt or a cape is hanging cloth (hang.py) and is
 placed after everything else that is worn. The hood (hood.py) and the shapes of their own (drawn.py) lie on the figure;
 a raised hood is built after every other shape that does, so that it stands clear of them. A hat made of parts (hat.py)
-is built last of all, over the head and everything on it. A skin tone, a face (faces.py), hair, a beard and a mustache
+is built last of all, over the head and everything on it. An open front, a shirt's collar and a tie (front.py) are cut
+into the front of the torso before rule 6: inside an open front the item does not cover; a lapel, a collar's points and
+a tie claim what they lie on, each in its item's layer, and a lapel rolls (flush with its item at its outer edge). A skin tone, a face (faces.py), hair, a beard and a mustache
 (facial_hair.py) make the figure a character. Not done here: rule 7 (soft or hard edge style).
 
 The game keeps its garment logic in core/ (GDScript). The rules here are being moved there a phase at a time
@@ -24,7 +26,7 @@ cross-check and the place new rules are tried first.
 import json
 import numpy as np
 import body as lb
-import specials, facial_hair, symmetry, drawn, hat
+import specials, facial_hair, symmetry, drawn, hat, front
 import hair as hair_parts
 
 SKIN = (236, 178, 134)        # the project's default skin tone ("light", mid shade)
@@ -284,6 +286,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     polys = list(body["polys"])
     layers = []; shapes = []; whiskers = []; scalp = None            # scalp: (the hair's colors, its id), when hair is worn
     hats = []                                                        # hats made of parts: (the item, its id, its colors)
+    cuts = []                                                        # what is cut into the front of the torso (front.py)
     known = set(lb.all_region_keys())
     # (the item, its id, its palette, its layer's number: -1 for a feature, which is under all clothing)
     wearing = [(wardrobe.items[i], i, pal, LAYERS.index(wardrobe.items[i].get("layer", "clothes"))) for i, pal in worn] \
@@ -292,6 +295,10 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         colors = {role: color_of(name) for role, name in it["palettes"][pal].items() if name.startswith("@") or name in wardrobe.colors}
         cov = resolve(it)
         if it.get("made_of_parts", False): hats.append((it, item_id, colors))
+        fronts = []
+        gap = 0.0                                                    # an open front's cutaway: a skirt worn with it parts as far,
+        for sp in it.get("specials", []) if special_shapes else []:  # as wide as the front is drawn on this body
+            if sp["type"] == "front": gap = front.cutaway_of(sp.get("params", {})) * front.width(body)
         for sp in it.get("specials", []) if special_shapes else []:
             kind = sp["type"]
             if special_shapes is not True and kind not in special_shapes:     # left out on purpose: as if not built
@@ -302,15 +309,21 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
                 parts, length, shape, more = facial_hair.read(sp.get("params", {}))
                 notes += [f"{item_id}: {m}" for m in more]
                 whiskers.append((parts, length, shape, colors, int(it["draw_order"]), item_id)); continue
+            if kind in front.KINDS:                                  # cut into the torso's front: see below
+                cov = {**front.coverage(kind, sp.get("params", {})), **cov}
+                fronts.append((kind, sp.get("params", {}))); continue
             if kind not in specials.BUILT:
                 notes.append(f"{item_id}: special shape '{kind}' not built"); continue
             cov = {**specials.coverage(kind, sp.get("params", {})), **cov}       # the item's own regions come first
             # laid in the order of the layers, then the kind's own order: a cloak (outerwear) hangs over a skirt
             stack = AFTER_ALL if kind == "beard" else rank * 1000 + int(it["draw_order"])
-            shapes.append((kind in specials.HANGS, stack, len(shapes), item_id, kind, sp.get("params", {}), colors))
+            params = sp.get("params", {})
+            if kind == "skirt" and gap > 0.0: params = {**params, specials.FRONT_GAP: gap}
+            shapes.append((kind in specials.HANGS, stack, len(shapes), item_id, kind, params, colors))
         if rank == LAYERS.index("under"):                            # underclothes are skin-tight, whatever bulk they were given
             cov = {k: (role, 0) for k, (role, _) in cov.items()}
         layers.append(dict(cov=cov, order=int(it["draw_order"]), rank=rank, colors=colors, id=item_id))
+        cuts += [(kind, params, item_id, rank, int(it["draw_order"]), colors, cov) for kind, params in fronts]
         if it.get("edge_style", "soft") != "soft":
             notes.append(f"{item_id}: edge style '{it['edge_style']}' ignored")
         unknown = [k for k in it["coverage"] if k not in known]
@@ -325,50 +338,86 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         notes.append(f"{scalp[1]}: no head to grow it on"); scalp = None
     if scalp is not None:                                            # the cut, the front, a bob: claims on the head, as facial hair's are
         polys = hair_parts.on_head(polys, cut, scalp[0], head, who=scalp[1], dz=head_dz)
+    shares = body["shares"]
+    uncut = polys; along = {}                                        # a new corner: a mix of the body's own corners
+    if cuts:                                                         # an open front, a collar, a tie: cut into the torso
+        shares = dict(shares)                                        # (the new corners' shares; the body's are kept as they were)
+        polys = front.on_front(polys, cuts, body, shares, along)
     # rule 6: which worn item shows on each polygon -- the highest layer; within a layer the larger bulk, then the
     # higher draw order (then whichever is worn first) -- and how far out the surface stands there: the largest bulk
-    # of anything worn on it, whoever shows. win: (the surface's bulk, draw order, color, item) or None.
+    # of anything worn on it, whoever shows. Where an open front is cut, its item does not cover. win: (the surface's
+    # bulk, draw order, color, item, and for a lapel that shows: (how it rolls, the most bulk of all else there)) or None.
     win = []
     for r in polys:
-        best = None; most = 0
+        best = None; most = 0; seen = []
         if not r["hidden"] and r.get("at", ("",))[0] != "ear":       # ears stay skin: nothing made of regions covers them
             for L in layers:
-                if r["key"] in L["cov"]:
+                if r["key"] in L["cov"] and L["id"] not in r.get("open", ()):
                     role, bulk = L["cov"][r["key"]]
-                    most = max(most, bulk)
+                    most = max(most, bulk); seen.append(bulk)
                     if best is None or (L["rank"], bulk, L["order"]) > best[0]:
-                        best = ((L["rank"], bulk, L["order"]), L["colors"][role], L["id"])
-            for claim in r.get("claims", ()):                        # (bulk, draw order, color, the item claiming it): facial hair
-                most = max(most, claim[0])
-                if best is None or (FEATURE_RANK, claim[0], claim[1]) > best[0]:
-                    best = ((FEATURE_RANK, claim[0], claim[1]), claim[2], claim[3])
-        win.append(None if best is None else (most, best[0][2], best[1], best[2]))
+                        best = ((L["rank"], bulk, L["order"]), L["colors"][role], L["id"], None, len(seen) - 1)
+            # claims: (bulk, draw order, color, the item claiming it[, its layer's number, how it rolls]): facial hair and
+            # hair, under every layer; a lapel, a collar's points and a tie, in their items' layers (front.py)
+            for claim in r.get("claims", ()):
+                rank = claim[4] if len(claim) > 4 else FEATURE_RANK
+                most = max(most, claim[0]); seen.append(claim[0])
+                if best is None or (rank, claim[0], claim[1]) > best[0]:
+                    best = ((rank, claim[0], claim[1]), claim[2], claim[3], claim[5] if len(claim) > 5 else None, len(seen) - 1)
+        if best is None:
+            win.append(None)
+        elif best[3] is None:
+            win.append((most, best[0][2], best[1], best[2]))
+        else:
+            win.append((most, best[0][2], best[1], best[2], (best[3], max([b for k, b in enumerate(seen) if k != best[4]], default=0))))
 
-    # per piece: weld corners, corner normals from the visible polygons, who is across each edge, and the most
-    # bulk worn at each corner
+    # per piece: weld corners, corner normals from the visible polygons (as they were before the front was cut: a
+    # cut changes who shows, not how the cloth stands out), who is across each edge, and the most bulk worn at each
+    # corner
     key = lambda piece, v: (piece, tuple(np.round(v, 4)))
     acc = {}; across = {}; most = {}
+    for r in uncut:
+        if not r["hidden"]:
+            n = _normal(r["pts"])
+            for v in r["pts"]:
+                k = key(r["piece"], v)
+                acc[k] = acc.get(k, np.zeros(3)) + n
     for i, r in enumerate(polys):
         p = r["pts"]
         if not r["hidden"]:
-            n = _normal(p)
             for v in p:
                 k = key(r["piece"], v)
-                acc[k] = acc.get(k, np.zeros(3)) + n
                 b = win[i][0] if win[i] is not None else 0
                 if k not in most or b > most[k][0]: most[k] = (b, i)
         for a in range(len(p)):
             e = frozenset((key(r["piece"], p[a]), key(r["piece"], p[(a + 1) % len(p)])))
             across.setdefault(e, []).append(i)
 
-    def moved(r, v, bulk):
-        """Where a corner goes when its polygon is lifted by that much bulk."""
-        if bulk == 0: return v
-        n = acc.get(key(r["piece"], v), np.zeros(3)); ln = np.linalg.norm(n)
-        if ln < 1e-9: return v
-        n = n / ln; step = bulk * BULK_UNIT
+    def way(k):
+        """Which way a corner of the body stands out (rule 2: sideways; rule 3: along its normal where the body faces
+        up or down), for one step of bulk; None if it has no normal."""
+        n = acc.get(k)
+        if n is None or np.linalg.norm(n) < 1e-9: return None
+        n = n / np.linalg.norm(n)
         flat = np.array([n[0], n[1], 0.0]); fl = np.linalg.norm(flat)
-        d = flat / fl * step if (abs(n[2]) < 0.7 and fl > 1e-9) else n * step            # rule 2, rule 3
+        return flat / fl if (abs(n[2]) < 0.7 and fl > 1e-9) else n
+
+    def moved(r, v, bulk):
+        """Where a corner goes when its polygon is lifted by that much bulk. A corner the front's cut made stands out
+        the way the corners it was cut between do, mixed as it was taken along its edge (front._split), as far as its
+        bulk says: so a cut piece turns as the polygon it was cut from does."""
+        if bulk == 0: return v
+        k = key(r["piece"], v)
+        if k in along:
+            ways = [(way(c), w) for c, w in along[k].items()]
+            n = sum((u * w for u, w in ways if u is not None), np.zeros(3))
+            n = n / np.linalg.norm(n) if np.linalg.norm(n) > 1e-12 else None
+        else:
+            n = way(k)
+        if n is None: return v
+        step = bulk * BULK_UNIT
+        flat = np.array([n[0], n[1], 0.0]); fl = np.linalg.norm(flat)
+        d = n * step                                                                      # rule 2, rule 3
         if v[2] + d[2] < 0 and fl > 1e-9:                                                 # rule 3: not below the floor
             d = flat / fl * step; d[2] = -v[2]
         if lb.BANDS[r["band"]][2] in ("thigh", "shin"):                                   # rule 8: the gap between the legs
@@ -376,7 +425,11 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         return v + d
 
     def lifted(i, v):
-        return moved(polys[i], v, win[i][0]) if win[i] is not None else v
+        w = win[i]
+        if w is None: return v
+        if len(w) > 4:                                               # a lapel: its own roll, or more if anything else is
+            return moved(polys[i], v, max(front.roll_bulk(w[4][0], v), w[4][1]))
+        return moved(polys[i], v, w[0])
 
     def surface(piece, v):
         _, i = most.get(key(piece, v), (0, None))
@@ -386,17 +439,17 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
 
     def shares_of(r, src):
         if r["piece"] == "head": return [{"head": 1.0}] * len(src)   # every corner of a head follows the head alone
-        return [body["shares"][lb.share_key(r["piece"], s)] for s in src]
+        return [shares[lb.share_key(r["piece"], s)] for s in src]
 
     def put(r, pts, rgb, src, by=None, hem=False):
         out.append(dict(pts=np.asarray(pts, float), rgb=rgb, src=src, shares=shares_of(r, src), part=r["part"], piece=r["piece"],
-                        band=r["band"], hidden=r["hidden"], by=by, hem=hem))
+                        band=r["band"], key=r.get("key"), hidden=r["hidden"], by=by, hem=hem))
 
     for i, r in enumerate(polys):
         w = win[i]
         if w is None:
             put(r, r["pts"], paint.get(r["key"], skin) if (paint and not r["hidden"]) else skin, r["pts"]); continue
-        bulk, _, rgb, by = w
+        bulk, _, rgb, by = w[:4]
         if bulk == 0:
             put(r, r["pts"], rgb, r["pts"], by); continue
         p = r["pts"]

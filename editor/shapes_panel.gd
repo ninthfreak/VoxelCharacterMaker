@@ -3,14 +3,15 @@ class_name ShapesPanel
 extends EditorPanel
 
 ## An item's special shapes: the ones with a form of their own (a skirt, a cape, a hood, straps, horns, pauldrons),
-## each with a few settings (SpecialItem.param_spec).
+## and the ones cut into the front of the torso for a suit (an open front, a shirt collar, a tie), each with a few
+## settings (SpecialItem.param_spec).
 ##
 ## `kinds` are the shapes that can be added here: the ones that belong on clothes. (A ponytail and a bun are ways a
 ## character's hair is worn, and a beard that hangs is the character's own too, all chosen on the Character tab: no
 ## page adds them.) A shape the item already has is shown and edited whatever its kind.
 
 ## The shapes that can be added on this page.
-var kinds: Array[String] = ["skirt", "cape", "hood", "straps", "horns", "pauldrons"]
+var kinds: Array[String] = ["skirt", "cape", "hood", "straps", "horns", "pauldrons", "front", "collar", "tie"]
 
 var _none: Label = null
 var _box: VBoxContainer = null

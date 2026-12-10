@@ -464,15 +464,15 @@ else:
                         if any(abs(r + 0.5 - edge) < 1e-6 for edge in (numbers[1], EH - numbers[0])):
                             continue                                  # a lid of half a row: its edge runs through these cells' centers
                         looked += 1
-                        mine = fc.role_at(pieces, cc + 0.5, r + 0.5); game = theirs.get((cc, r))
+                        mine = fc.role_at(pieces, cc + 0.5, r + 0.5); given = theirs.get((cc, r))
                         if mine == "pupil": mine = "iris"            # the pupil is the middle of the iris: the game's cells have no pupil
-                        if game in open_eye:
+                        if given in open_eye:
                             top_edge = theirs.get((cc, r + 1)) not in open_eye
-                            wrong += not (mine == game or (mine == "line" and top_edge))
-                        elif game == "lid":
+                            wrong += not (mine == given or (mine == "line" and top_edge))
+                        elif given == "lid":
                             wrong += mine not in ("lid", "brow")
                         else:                                         # the game's bar, or nothing: here lid, brow or bare face
-                            wrong += mine not in (("lid", "brow", None) if game == "brow" else ("brow", None))
+                            wrong += mine not in (("lid", "brow", None) if given == "brow" else ("brow", None))
                 # the pieces tile the face round the eye: nowhere two of them, and no hole inside the eye's outline
                 ox, oy, oa, ob = shape["outline"]
                 outline = fc.oval(ox, oy, oa, ob, fc.SIDES, fc.ROUND)
@@ -804,6 +804,115 @@ else:
     expect(not open_others, f"ponytail, bun, horns and pauldrons at every setting on two bodies ({others} shapes): each one closed surface "
                             "facing out (each face is wound from its rings' order, the piece turned out as a whole)"
                             + (f": {len(open_others)} not, first {open_others[0]}" if open_others else ""))
+
+    # ---- suits (front.py; owner, 2026-12): an open front, a shirt's collar and a tie cut into the torso's front, and
+    # tails parted as far as the front. The settings are the game's. On every key body and the bodies in between, in
+    # the starter suit, white tie and every other setting: inside each open shape nothing of its item shows, and where
+    # something else worn covers, no skin (both but within front.SNAP of a shape's edge: a cut's edge moves that far at
+    # most, to fall on a corner); a lapel shows in its own color, meets its cloth flush at its outer edge and
+    # stands LAPEL_STAND over it along the V; the figure is the same on both sides; tails part at least as far as the
+    # front; and the cuts cost no more than SUIT_COST polygons.
+    print("== suits ==")
+    import front
+    for kind, ours in front.DEFAULTS.items():
+        theirs = {e["name"]: e["default"] for e in tables["specials"][kind]}
+        expect(ours == theirs, f"{kind}: the same settings and defaults as the game's")
+    most_of = lambda kind, name: next(int(e["max"]) for e in tables["specials"][kind] if e["name"] == name)
+    expect(list(front.DEPTHS) == options("front", "depth") and list(front.STYLES) == options("collar", "style")
+           and list(front.TIE_KINDS) == options("tie", "kind") and most_of("front", "lapels") == len(front.LAPEL_WIDTH) - 1
+           and most_of("front", "cutaway") == len(front.CUTAWAY) - 1,
+           "an open front's depths, lapels and cutaway, the collars and the ties: the game's options")
+    suit_w = ld.Wardrobe(game.wardrobe_path())
+    suit_w.items.update(expected.test_items(suit_w))
+    SUITS = {"suit": suit_w.outfit("suit"), "white tie": suit_w.outfit("white tie"),
+             "open collar, plain front": [("test_collar_open", "white"), ("test_front_plain", "charcoal"), ("trousers", "charcoal")],
+             "band collar, wide lapels": [("test_collar_band", "blue"), ("necktie", "blue"), ("test_front_wide", "tan")]}
+    SUIT_COST = 300                                                  # polygons the cuts may add (about 200 to 230 today)
+    no_front = [k for k in tables["specials"] if k not in front.KINDS]
+    rest_pose = ps.from_game(tables["poses"]["rest"]["parts"])
+
+    def in_view(shape, p, margin=0.0):
+        """Whether a front-view point (x out from the middle, height) is inside a convex front-view shape, by more than
+        the margin (a negative margin: within that much outside it too)."""
+        a = np.asarray(shape, float); b = np.roll(a, -1, axis=0)
+        turn = np.sign(np.sum(a[:, 0] * b[:, 1] - b[:, 0] * a[:, 1]))
+        cross = (b[:, 0] - a[:, 0]) * (p[1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (p[0] - a[:, 0])
+        return bool(np.all(turn * cross / np.hypot(b[:, 0] - a[:, 0], b[:, 1] - a[:, 1]) > margin + 1e-7))
+
+    def suited(which):
+        """Every suit on one body: [(ok, what)]."""
+        out = []; expect = lambda ok, what: out.append((bool(ok), what))
+        b = expected.figure_from_files(which, "round") if isinstance(which, str) else lb.build(*which)
+        said = which if isinstance(which, str) else " ".join(which)
+        f = front.heights(b); wide = front.width(b); U = ld.BULK_UNIT
+        for case, worn in SUITS.items():
+            look = ld.dress(b, suit_w, worn)
+            odd = [n for n in look.notes if not known(n)]
+            opens = {}; lapels = []; covers = {}
+            for item_id, pal in worn:
+                it = suit_w.items[item_id]; cov = ld.resolve(it); opens[item_id] = []
+                for sp_ in it.get("specials", []):
+                    if sp_["type"] not in front.KINDS: continue
+                    cov = {**front.coverage(sp_["type"], sp_.get("params", {})), **cov}
+                    for what, corners, role, stand, rolls in front.shapes(sp_["type"], sp_.get("params", {})):
+                        shape = [(x * wide, f(z)) for x, z in corners]
+                        if what == "open": opens[item_id].append(shape)
+                        elif rolls: lapels.append((item_id, shape, front.item_bulk(cov), stand, suit_w.colors[it["palettes"][pal][role]]))
+                covers[item_id] = set(cov)
+            shows = bare = 0; seen_open = 0
+            for q in look.polys:
+                key = q.get("key") or ""
+                if q["piece"] != "skin" or q["hidden"] or q.get("hem") or not front._on_front(q): continue
+                s = 1.0 if key.split(".")[1] == "L" else -1.0
+                c = q["src"].mean(axis=0); p = (s * (c[0] - lb.CX), c[2])
+                for item_id, shapes in opens.items():                 # a cut's edge moves up to front.SNAP to a corner
+                    if any(in_view(sh, p, front.SNAP) for sh in shapes):
+                        seen_open += 1; shows += q["by"] == item_id
+                worn_here = any(key in covers[i] and not any(in_view(sh, p, -front.SNAP) for sh in opens[i]) for i, _ in worn)
+                bare += worn_here and q["by"] is None
+            expect(not odd and seen_open > 0 and shows == 0 and bare == 0,
+                   f"{said}, {case}: inside each open front nothing of its item shows ({seen_open} polygons), and no skin where "
+                   f"something else worn covers" + (f" ({shows} of the item, {bare} bare)" if shows or bare else "")
+                   + (f" | NOTES: {odd}" if odd else ""))
+            for item_id, tri, base, stand, rgb in lapels:
+                on = []; cloth = set()
+                for q in look.polys:
+                    if q["by"] != item_id or q["piece"] != "skin" or q.get("hem"): continue
+                    key = q.get("key") or ""
+                    s = 1.0 if key.split(".")[1] == "L" else -1.0
+                    c = q["src"].mean(axis=0)
+                    if front._on_front(q) and in_view(tri, (s * (c[0] - lb.CX), c[2])): on.append(q)
+                    else: cloth |= {tuple(np.round(v, 4)) for v in q["pts"]}
+                lift = [(float(np.linalg.norm(v - u)), tuple(np.round(v, 4))) for q in on for v, u in zip(q["pts"], q["src"])]
+                flush = [v for d, v in lift if d <= base * U + 1e-6]
+                expect(on and all(np.allclose(q["rgb"], rgb) for q in on)
+                       and min(d for d, _ in lift) >= base * U - 1e-6 and abs(max(d for d, _ in lift) - (base + stand) * U) < 1e-6
+                       and flush and all(v in cloth for v in flush),
+                       f"{said}, {case}: {item_id}'s lapels ({len(on)} polygons) in their own color, flush with its cloth at their outer edge "
+                       f"({len(flush)} corners) and {stand:g} over it along the V")
+            P = np.unique(np.round(np.array([v for q in look.polys if not q["hidden"] for v in q["pts"]]), 7), axis=0)
+            M = P * [-1.0, 1.0, 1.0] + [2 * lb.CX, 0.0, 0.0]
+            off = max(float(np.sqrt(((P[None, :, :] - M[i:i + 200, None, :]) ** 2).sum(axis=2)).min(axis=1).max()) for i in range(0, len(M), 200))
+            expect(off < 1e-6, f"{said}, {case}: the same on both sides (every corner's mirror image is a corner, within {off:.0e})")
+            if case in ("suit", "white tie"):
+                plain = ld.dress(b, suit_w, worn, special_shapes=no_front)
+                tris = lambda L: sum(len(q["pts"]) - 2 for q in L.polys if not q["hidden"])
+                added = len(look.polys) - len(plain.polys)
+                expect(added <= SUIT_COST, f"{said}, {case}: {len(look.polys)} polygons, {tris(look)} triangles; the cuts add {added} "
+                                           f"(no more than {SUIT_COST}) to the same clothes without them")
+            gaps = [front.cutaway_of(sp_.get("params", {})) * wide for i, _ in worn for sp_ in suit_w.items[i].get("specials", []) if sp_["type"] == "front"
+                    and any(o["type"] == "skirt" for o in suit_w.items[i]["specials"])]
+            if gaps:
+                _, laid = ps.laid(b, look, rest_pose)
+                ahead = np.array([v for cloth, made in laid for pts, _ in made for v in pts if v[1] < lb.CY])
+                expect(len(ahead) and float(np.abs(ahead[:, 0] - lb.CX).min()) >= gaps[0] - 1e-6,
+                       f"{said}, {case}: the tails part at least as far as the front ({gaps[0]:.2f} each side of the middle; "
+                       f"nearest {float(np.abs(ahead[:, 0] - lb.CX).min()):.2f})")
+        return out
+
+    with multiprocessing.Pool(4) as pool:                          # the bodies side by side
+        for results in pool.map(suited, list(lb.BODIES) + between):
+            for ok, what in results: expect(ok, what)
 
     # ---- hats made of parts (hat.py; owner, 2026-12): fitted to the head and its hair where the band sits. Every
     # head under every stock style, at the lowest, usual and highest band: something there to fit to, and stretched

@@ -15,6 +15,8 @@
   python3 lowpoly/sheets.py lashes    a character's long lashes: in every lid state, at every eye size, with glasses, a mask
   python3 lowpoly/sheets.py ears      a character's ears: usual and small, on every head; with hair, glasses, a mask
   python3 lowpoly/sheets.py beards    facial hair: four areas of the face, a length for each
+  python3 lowpoly/sheets.py hats      hats made of parts: on every head, over the hair, the band, on whole characters
+  python3 lowpoly/sheets.py suits     a suit: an open front and its lapels, collars, ties, tails; on every kind of body
   python3 lowpoly/sheets.py hair      hair: the cut, the front, the back, on top; the stock styles; with what is worn
   python3 lowpoly/sheets.py shapes    the special shapes built so far (skirt, cape, straps), standing, with their settings
   python3 lowpoly/sheets.py moving    the same clothes in the game's test poses
@@ -1143,6 +1145,71 @@ def sheet_hats():
     save_sheet(rows, "hats.png")
 
 
+def sheet_suits():
+    """A suit (front.py): an open front with rolled lapels and its fronts parted below the button, a shirt's collar, a
+    tie, and tails parted as far as the front; their settings, close up; on every kind of body."""
+    w = ld.Wardrobe(wardrobe_path()); bodies = {}; notes = set()
+    whole = dict(scale=9.0, width=24.0, z_range=(-0.5, 46.0)); close = dict(scale=17.0, width=14.0, z_range=(9.5, 27.0))
+    suit = w.outfit("suit"); white_tie = w.outfit("white tie")
+
+    def tile(worn, yaw=20, pitch=8, frame=whole, sex="male", build="average", head="round", cut=SHORT, hair="brown",
+             skin="light", pose=None):
+        if (sex, build, head) not in bodies: bodies[(sex, build, head)] = lb.build(sex, build, head)
+        prep, look = figure(bodies[(sex, build, head)], w, list(worn), pose=pose, cut=cut, hair=hair, skin=skin)
+        notes.update(n for n in look.notes if "edge style" not in n)
+        return mr.render(prep, yaw, pitch, **frame)
+
+    def swap(worn, item_id, new_id):
+        return [(new_id if i == item_id else i, p) for i, p in worn]
+
+    rows = [("1. The starter suit", "a dress shirt with collar points, a necktie, and a jacket with an open front: a V to the belly, "
+             "lapels rolled back from it, and the fronts parted below the button. Each its own item.",
+             band([tile(suit, 0, 6), tile(suit, 30, 8), tile(suit, 90, 4), tile(suit, 180, 6),
+                   tile(suit, 20, 8, sex="female", head="heart", cut="Bob with bangs", hair="black", skin="tan")],
+                  ["front", "turned", "side", "back", "feminine average"], gap_after=(3,)))]
+    depths = [with_settings(w, "suit_jacket", depth=d) for d in ("to_chest", "to_belly", "to_waist")]
+    lapels = [with_settings(w, "suit_jacket", lapels=n) for n in range(4)]
+    parted = [with_settings(w, "suit_jacket", cutaway=n) for n in range(4)]
+    light = [(i, "default" if i == "trousers" else p) for i, p in suit]
+    rows.append(("2. An open front", "where the V ends (the lowest button), how wide the lapels are (they roll: flush with the jacket at their "
+                 "outer edge, standing out along the V), and how far the fronts part below the button. Lighter trousers here, so the parting shows.",
+                 band([tile(swap(light, "suit_jacket", j), 10, 4, close) for j in depths]
+                      + [tile(swap(light, "suit_jacket", j), 10, 4, close) for j in lapels[0::3]]
+                      + [tile(swap(light, "suit_jacket", j), 10, 4, close) for j in (parted[0], parted[3])],
+                      ["V to the chest", "to the belly", "to the waist", "no lapels", "wide lapels", "closed below", "parted 1.8"],
+                      gap_after=(2, 4))))
+    shirt_only = [("boots", "default"), ("trousers", "charcoal")]
+    collars = [with_settings(w, "dress_shirt", style=c) for c in ("band", "points", "open")]
+    bow = [("bow_tie", "black") if i == "necktie" else (i, p) for i, p in suit]
+    rows.append(("3. Collars and ties", "a shirt's collar: a band, points, or points spread with the neck open; a necktie or a bow tie, worn on "
+                 "the shirt and under a waistcoat or a jacket.",
+                 band([tile(shirt_only + [(c, "white")], 10, 4, close) for c in collars]
+                      + [tile(shirt_only + [("dress_shirt", "white"), ("necktie", "red")], 10, 4, close),
+                         tile(shirt_only + [("dress_shirt", "blue"), ("bow_tie", "black")], 10, 4, close),
+                         tile(shirt_only + [("dress_shirt", "white"), ("necktie", "blue"), ("waistcoat", "charcoal")], 10, 4, close),
+                         tile(bow, 10, 4, close)],
+                      ["band", "points", "open", "necktie", "bow tie", "under a waistcoat", "bow tie, jacket"], gap_after=(2,))))
+    tables = game.tables(); stride = ps.from_game(tables["poses"]["mid_stride"]["parts"])
+    rows.append(("4. White tie: tails", "a tailcoat is a jacket to the waist with a skirt to the seat; the skirt's flaps part as far as the "
+                 "front does. Over a white waistcoat and a white bow tie.",
+                 band([tile(white_tie, 0, 6), tile(white_tie, 40, 8), tile(white_tie, 90, 4), tile(white_tie, 160, 8),
+                       tile(white_tie, 40, 8, pose=stride),
+                       tile(white_tie, 30, 8, sex="female", build="slim", head="diamond", cut="Ponytail", hair="auburn", skin="pale")],
+                      ["front", "turned", "side", "back", "walking", "feminine slim"], gap_after=(4,))))
+    cast = [("female", "slim"), ("female", "heavy"), ("androgynous", "average"), ("male", "slim"), ("male", "heavy"), ("male", "short")]
+    tiny = dict(scale=4.0, width=24.0, z_range=(-0.5, 46.0))
+    navy = [(i, {"suit_jacket": "navy", "trousers": "default"}.get(i, p)) for i, p in suit]
+    rows.append(("5. Every kind of body, and small", "the shapes are drawn on the average body and moved to each body's own heights and "
+                 "neck width. At the right, about the size a character might be on screen.",
+                 band([tile(suit if k % 2 else navy, 20, 8, sex=sx, build=bd, head=("heart", "boxy", "round")[k % 3],
+                            hair=("black", "brown", "auburn")[k % 3], skin=("tan", "light", "deep")[k % 3]) for k, (sx, bd) in enumerate(cast)]
+                      + [tile(suit, 20, 8, tiny), tile(white_tie, 20, 8, tiny)],
+                      [f"{('feminine', 'androgynous', 'masculine')[('female', 'androgynous', 'male').index(sx)]} {bd}" for sx, bd in cast] + ["", ""],
+                      gap_after=(5,))))
+    for n in sorted(notes): print("  note:", n)
+    save_sheet(rows, "suits.png")
+
+
 def _shown(w):
     """Palettes for pictures: the robe and the cloak are near-black in their own colors, which hides every fold on
     this background, so they are also shown in green."""
@@ -1536,7 +1603,7 @@ def sheet_colors():
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, between=sheet_between, body_steps=sheet_body_steps, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads, head_shapes=sheet_head_shapes,
-                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hanging=sheet_hanging, hats=sheet_hats, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
+                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hanging=sheet_hanging, hats=sheet_hats, suits=sheet_suits, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
                 colors=sheet_colors)
     if which != "all" and which not in jobs:
         sys.exit(__doc__)

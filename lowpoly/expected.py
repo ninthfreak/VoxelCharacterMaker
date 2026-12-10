@@ -29,6 +29,10 @@ hanging items (a cape over a skirt, two skirts at once), and every case with clo
 not the game's, every part turned about all three axes (TWIST, listed with the case). A test item is listed in full
 with its case, so that Godot can make the same item.
 
+Suits (front.py): the starter suit and white tie, and every setting of an open front, a collar and a tie, on six bodies
+(one with a bust, a short one, a heavy one, one in between): the cuts into the torso's front, what shows through them,
+how a lapel rolls, and tails parted as far as the front.
+
 Faces (phase 3: eyes, lids, brows, mouths, facial hair): six characters across the bodies, heads, lid states, mouths,
 skin tones and hair, with five kinds of facial hair (none, a full beard, an Amish beard grown long, a mustache and
 goatee, stubble, sideburns into the hair), at each eye size, and five with long lashes. Each lists the head's polygons
@@ -193,7 +197,21 @@ DRESSED = [("female_average", "round", outfit, style, "black")
             "Long, parted", "blond"),
            ("female_slim", "round", [("shirt", "default"), ("test_cap", "default"), ("sample_crown", "default"),
                                      ("sample_wizard_hat", "default")], "Spiky", "red"),
-           ("mix_30_85", "heart", [("shirt", "default"), ("sample_bowler", "default")], "Fade", "gray")]
+           ("mix_30_85", "heart", [("shirt", "default"), ("sample_bowler", "default")], "Fade", "gray"),
+           # a suit (front.py): the starter suit; tails over a white waistcoat and a bow tie, on a body with a bust;
+           # every other setting: a V to the chest with no lapels over an open collar; a V to the waist with wide lapels,
+           # cut away a little, over a band collar and a tie, on a short body; a navy jacket over a waistcoat, on a heavy
+           # body and on one in between
+           ("male_average", "round", "suit", SHORT, "brown"),
+           ("female_average", "heart", "white tie", "Bob with bangs", "black"),
+           ("male_slim", "diamond", [("test_collar_open", "white"), ("test_front_plain", "charcoal"), ("trousers", "charcoal")],
+            "Undercut, swept", "black"),
+           ("male_short", "strong", [("test_collar_band", "blue"), ("necktie", "blue"), ("test_front_wide", "tan")], "Fade",
+            "auburn"),
+           ("female_heavy", "boxy", [("dress_shirt", "white"), ("necktie", "red"), ("waistcoat", "charcoal"),
+                                     ("suit_jacket", "navy")], "Ponytail", "brown"),
+           ("mix_70_15", "round", [("dress_shirt", "blue"), ("bow_tie", "black"), ("waistcoat", "black"),
+                                   ("suit_jacket", "charcoal")], SHORT, "black")]
 CLOTH_POSES_ALL = ("female_average",)        # every test pose; the others: standing, sitting and mid stride
 CLOTH_POSES = ("rest", "sitting", "mid_stride")
 # Not a game pose: every part turned about all three axes, the pelvis too, so that cloth is laid over a figure turned
@@ -264,6 +282,11 @@ def test_items(wardrobe):
         "test_belt": plain("over", "belt", "brown 2", 0, ("waist",)),
         "test_cap": plain("clothes", "hat", "brown 5", 0, ("crown", "mid_head")),
         "test_skirt_outer": {**copy.deepcopy(wardrobe.items["skirt"]), "layer": "outer", "name": "test: a skirt as outerwear"},
+        # a suit's settings the starter suit does not use (front.py)
+        "test_collar_open": like("dress_shirt", "collar", style="open"),
+        "test_collar_band": like("dress_shirt", "collar", style="band"),
+        "test_front_plain": like("suit_jacket", "front", depth="to_chest", lapels=0, cutaway=0),
+        "test_front_wide": like("suit_jacket", "front", depth="to_waist", lapels=3, cutaway=1),
         **copy.deepcopy(sample_hats.HATS),
     }
 

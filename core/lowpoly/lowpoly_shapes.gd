@@ -21,12 +21,16 @@ extends RefCounted
 const BUILT: Array[String] = ["skirt", "cape", "straps", "hood", "ponytail", "bun", "horns", "pauldrons"]
 const HANGS: Array[String] = ["skirt", "cape"]       ## placed after everything else worn; by layer, then draw order, among themselves
 
-const SKIRT_LENGTH := {"to_knee": "knee", "to_shin": "shin", "to_ankle": "ankle"}     ## the band whose floor the hem reaches
+const SKIRT_LENGTH := {"to_seat": "upper_thigh", "to_knee": "knee", "to_shin": "shin", "to_ankle": "ankle"}   ## the band whose floor the hem reaches
 const CAPE_LENGTH := {"to_waist": "waist", "to_knee": "knee", "to_ankle": "ankle"}
 const CAPE_WIDTH := {"narrow": -1.0, "shoulders": 0.0, "wide": 1.0}
 const MAX_SLANT := 6.0
 const MIN_ROWS := 2.0               ## however steep the slant, the high side keeps this much cloth below the hips
 const OPEN_AT_HEM := 2.0            ## a front opening: how far each flap's edge stands from the middle at the hem
+## Not a setting: on an item with an open front cut away below its button (LowpolyFront), how far each flap's edge
+## stands from the middle at the waist line; and how much further it parts by the hem.
+const FRONT_GAP := "_front_gap"
+const GAP_SPREAD := 1.4
 const WRAP_PAST_MIDDLE := 1.0       ## a wrap: how far past the middle its cut edge ends, at the hem
 const STRAP_PROUD := 0.12           ## how far a strap stands off what it lies on: a flat band, no thickness
 const STRAP_STRAIGHT := 0.12        ## a strap takes no extra points where it runs this straight
@@ -327,6 +331,7 @@ static func _argmin(xs: PackedFloat64Array) -> int:
 static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String) -> Array:
 	var p := settings("skirt", params)
 	var notes: Array[String] = []
+	var gap := float(params.get(FRONT_GAP, 0.0))
 	var cx := fit.cx
 	var z_top := fit.band("hips")[1]                       # the waist line: the cloth is fixed along it
 	var z_hip := fit.band("hips")[0]                       # below here an opening is open
@@ -478,17 +483,40 @@ static func skirt(fit: Fit, params: Dictionary, colors: Dictionary, name: String
 			sheets = [[run, false], [back_two.call(), false]]
 	else:                                                  # open down the front: two flaps
 		var flap := func(s: float) -> int:
-			return add.call(F, -1, 0.0, {"hem": hem_at.call(s * OPEN_AT_HEM), "spread": [z_hip, OPEN_AT_HEM],
-				"side": Vec64.v(s, 0.0, 0.0)})
+			if gap <= 0.0:
+				return add.call(F, -1, 0.0, {"hem": hem_at.call(s * OPEN_AT_HEM), "spread": [z_hip, OPEN_AT_HEM],
+					"side": Vec64.v(s, 0.0, 0.0)})
+			# the flaps already apart at the waist line, as an open front's cutaway is (a tailcoat's tails, a frock
+			# coat): that far out along the waist ring, past its next point toward the side where that is nearer the middle
+			var a := AL if s > 0.0 else AR
+			var b := SL if s > 0.0 else SR
+			var wa: PackedFloat64Array = w[a]
+			var wb: PackedFloat64Array = w[b]
+			var xa := absf(wa[0] - cx)
+			var settings := {"hem": hem_at.call(s * (gap + GAP_SPREAD)), "spread": [z_top, GAP_SPREAD], "side": Vec64.v(s, 0.0, 0.0)}
+			if gap <= xa:
+				return add.call(F, a, gap / xa, settings)
+			return add.call(a, b, minf((gap - xa) / maxf(absf(wb[0] - cx) - xa, 1e-9), 1.0), settings)
+		var wl: PackedFloat64Array = w[AL]
+		var wr: PackedFloat64Array = w[AR]
+		var past_l := gap > absf(wl[0] - cx)               # the flap starts beyond the ring's next point
+		var past_r := gap > absf(wr[0] - cx)
 		if four:
 			var run: Array = [flap.call(1.0)]
 			for k in range(AL, n):
-				run.append(add.call(k))
+				if not ((k == AL and past_l) or (k == AR and past_r)):
+					run.append(add.call(k))
 			run.append(flap.call(-1.0))
 			sheets = [[run, false]]
 		else:
-			var one: Array = [flap.call(1.0), add.call(AL), add.call(AL, SL, half)]
-			var two: Array = [add.call(SR, AR, half), add.call(AR), flap.call(-1.0)]
+			var one: Array = [flap.call(1.0)]
+			if not past_l:
+				one.append(add.call(AL))
+			one.append(add.call(AL, SL, half))
+			var two: Array = [add.call(SR, AR, half)]
+			if not past_r:
+				two.append(add.call(AR))
+			two.append(flap.call(-1.0))
 			sheets = [[one, false], [two, false], [back_two.call(), false]]
 	var cloth := LowpolyCloth.make(name, cols, sheets, colors, "pelvis", LowpolyCloth.OVER_SKIRT)
 	cloth.settle(rest, pp, z0)

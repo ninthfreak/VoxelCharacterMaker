@@ -978,6 +978,40 @@ category always "hat"), put on a character as any clothing is, in the file's clo
 - Left for later (named in the plan): a hat over a raised hood, two hats at once, and a ring part for wreaths and
   crowns.
 
+### 7.7 A suit (owner, 2026-12)
+
+The owner: "we'll also need more advanced clothing capabilities, to be able to build a conventional suit. Can this be
+added in a way that fits with current conventions and capabilities?"; after the plan, "Yes, go ahead". A suit is
+**an outfit of ordinary items**, as a dress is (section 7.4): trousers, a dress shirt, a tie, a jacket, perhaps a
+waistcoat; each its own item made on the Clothes tab, each going with anything else. What it needed were **three more
+special shapes**, which cut into the torso's front polygons along a shape seen from the front (as facial hair is cut
+into the head), and one more skirt length (wardrobe file version 23):
+
+- **Open front** (`front`): a V from the base of the neck down to its lowest button (*V down to*: the chest, the belly
+  or the waist), **lapels** rolled back from it (0 none, 1 narrow, 2 usual, 3 wide; their own color role, "lapel",
+  which starts as the item's cloth color), and the fronts **parted below the button** (0 closed, or 0.6, 1.2 or 1.8
+  apart at the waist line on each side). Inside the V and the parting the item does not cover, so what is worn under
+  it shows. A lapel rolls: flush with the item at its outer edge, standing 1.8 steps of thickness more along the V.
+  Also a waistcoat, a V-necked sweater, a cardigan, a robe.
+- **Shirt collar** (`collar`): a band round the neck (its own color role, "collar", the item's cloth to start), with
+  points, or the points spread and the neck open below them.
+- **Tie** (`tie`): on an item of its own, worn on the shirt and under a waistcoat or a jacket: a necktie (a knot and a
+  blade to the belly) or a bow tie (its role "tie").
+- **Tails**: a skirt can be as long as the seat (`to_seat`). A skirt that opens at the front, on an item with an open
+  front, parts exactly as far as the front does, so a tailcoat is a jacket to the waist with a skirt to the seat.
+- **They fit every body**: drawn on the average body's band heights, moved band by band to each body's own, and as
+  wide as its neck against the masculine average's (within 0.8 to 1.2).
+- **A cut changes who shows, never how cloth stands out**: a corner the cut makes stands out the way the two corners
+  of the edge it was cut on do, mixed as it was taken along that edge, as far as its thickness says; an opening cuts only what its item covers; a
+  corner within 0.05 of a cut is taken as on it. *(Standing out on its own, a corner cut at the base of the neck
+  turned its sliver over, and hems faced inward: `docs/NOTES.md` 4zzzr.)*
+- **Starter items and outfits**: a dress shirt (white or blue), a necktie and a bow tie (red, black, blue, white), a
+  waistcoat, a suit jacket (charcoal, navy, tan), a tailcoat; trousers in charcoal and black. Outfits: "suit" and
+  "white tie". No starter character wears them.
+- **Cost**: on a figure with its head, the starter suit is 868 to 890 polygons (1736 to 1780 triangles); the same
+  clothes uncut are 666 (1306). The cuts add about a third.
+- `lowpoly/front.py`, `core/lowpoly/lowpoly_front.gd`, checked corner for corner; `lowpoly/renders/suits.png`.
+
 ---
 
 ## 8. Editor (in Godot)

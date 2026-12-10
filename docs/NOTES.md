@@ -4230,6 +4230,49 @@ stuck out past the face like a blade. The owner chose B.
 - **Left for later** (named in the plan): a hat over a raised hood, two hats at once, a ring part for wreaths and
   crowns (the wreath and the crown are made of boxes and wedges, and read as such).
 
+## 4zzzr. A suit (owner, 2026-12: "we'll also need more advanced clothing capabilities, to be able to build a conventional suit. Can this be added in a way that fits with current conventions and capabilities?"; after the plan, "Yes, go ahead")
+
+- **An outfit of ordinary items** (SPEC 7.7), as a dress is: what was missing were three special shapes cut into the
+  torso's front, an open front (a V to a button, lapels, the fronts parted below it), a shirt's collar and a tie,
+  and tails (a skirt to the seat that parts as far as the front). Wardrobe file version 23.
+- **Cut, as facial hair is**: each shape is a few corners seen from the front, drawn on the average body's band heights
+  and moved band by band to each body's own, as wide as its neck against the masculine average's. Inside an opening
+  the item does not cover; inside a lapel, a collar's points or a tie the polygon gets a claim in the item's layer. A
+  lapel rolls: flush with its jacket at its outer edge, 1.8 steps of thickness more along the V.
+- **The tails part as far as the front.** At first the flap started at the waist ring's next point at most, so on a
+  narrow body (feminine slim) the tails came within 1.41 of the middle against a 1.8 parting; now the parting is
+  drawn as wide as the body's front, and past that point the flap starts between it and the next.
+- **A cut must not change how cloth stands out** (found by `check.py --wide`: on 30 of the 72 figures in a suit, some
+  hems faced inward, and some pieces at the base of the neck and on the feminine bust were turned over). A corner a
+  cut makes got its own normal, from the few pieces round it, and with rule 3 (along the normal where the body faces
+  up or down, else sideways) it could go the other way from the body's corners beside it; a thin piece between them
+  turned over, worst on a lapel, which stands 2.8 steps out. Three changes, in Python and the game alike: corner
+  normals are taken from the figure as it was before the cut, and a corner the cut made stands out the way the two
+  corners of its edge do, mixed as it was taken along the edge (as its shares are), as far as its thickness says (a
+  mix of two directions is shorter than either: left so, lapels stood short of 1.8 along the V, and the check caught
+  it); an opening cuts only what its item covers (the V ran on up the neck, where a jacket never is, and cut slivers into the shirt's collar there); and a
+  corner within 0.05 of a cut is taken as on it (the V starts 1.9 out, at a corner of the masculine average's neck
+  but for 0.002; so an opening's edge may move up to 0.05, and the check allows that much either way). Since then
+  nothing turns over and every hem faces out on every body; the suit lost about 80
+  polygons, and the short masculine body's tails no longer meet its legs in the run (0.72 against 1.25; it was 1.36).
+- **Cost**: on a figure with its head, the starter suit is 868 to 890 polygons, 1736 to 1780 triangles; the same
+  clothes uncut are 666 (1306). Small slivers are left where a tie's or a bow's corner falls near a body corner (some
+  a hundred-thousandth of a square unit); nothing checks a least size, and none shows.
+- **Starter items**: a dress shirt (white, blue), a necktie and a bow tie (red, black, blue, white; worn as clothes,
+  under a waistcoat or a jacket), a waistcoat (charcoal, white, black), a suit jacket (outerwear; charcoal, navy, tan),
+  a tailcoat (black, with lapels a shade lighter; navy); trousers in charcoal and black. Outfits "suit" and "white
+  tie". Two starter characters in them were tried and taken out: a new first character in the list changed what
+  the editor opens on, and the owner has not asked for one.
+- **The editor**: the Clothes tab's Shapes page offers Open front, Shirt collar and Tie; adding one brings its color
+  role (a lapel and a collar start in the item's cloth color). The editor test adds an open front to the tunic with
+  real mouse events.
+- **Checked**: the Python and the game make the same polygons on six dressed suit cases in the expected file;
+  `check.py` holds the shapes' settings to the game's, and on every body (`--wide` too) finds nothing of an item
+  inside its own openings and no bare skin where something else covers, lapels in their own color, flush at the outer
+  edge and standing 1.8 along the V, the two sides the same, at most 300 polygons added, and tails parted at least as
+  far as the front. On the way, the face check's loop had a variable named `game`, which hid the module of that name
+  from everything after it in `check.py`.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

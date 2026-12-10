@@ -325,16 +325,22 @@ func add_special(type: String) -> int:
 	return specials.size() - 1
 
 
-## Give the item the roles a special shape colors (SpecialItem.roles_of), in every palette, where it lacks them.
+## Give the item the roles a special shape colors (SpecialItem.roles_of), in every palette, where it lacks them. A role
+## that starts as the item's own (SpecialItem.SAME_AS_ITEM: a lapel, a collar) takes the color the item's first role
+## has in that palette.
 func complete_roles_for(type: String) -> void:
 	var wanted := SpecialItem.roles_of(type)
+	var first := String(roles[0]) if not roles.is_empty() else ""
 	for role in wanted.keys():
 		if not roles.has(String(role)):
 			roles.append(String(role))
 		for palette in palettes.keys():
 			var set_for: Dictionary = palettes[palette]
 			if not set_for.has(role):
-				set_for[String(role)] = String(wanted[role])
+				var start := String(wanted[role])
+				if start == SpecialItem.SAME_AS_ITEM:
+					start = String(set_for.get(first, GameColors.DEFAULT)) if not first.is_empty() else GameColors.DEFAULT
+				set_for[String(role)] = start
 
 
 ## The roles this item's special shapes read by name ({role: [type, ...]}): they cannot be renamed or removed while

@@ -74,6 +74,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_clothes(t, ed)
 	_paint(t, ed)
 	_shape_colors(t, ed)
+	_suit_shapes(t, ed)
 	_palettes(t, ed)
 	_panels_together(t, ed)
 	_skin_and_brows(t, ed)
@@ -1066,6 +1067,60 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 
 ## A special shape colors with roles by name: the Colors panel will not rename or remove one while a shape reads it
 ## (that left a cape magenta and a hood gray).
+## A suit's shapes (owner, 2026-12), added on the Clothes tab's Shapes page with the mouse: an open front on the tunic
+## opens it down the front, with lapels in a color of their own that starts as the tunic's cloth.
+static func _suit_shapes(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: Clothes -- a suit's shapes, added by hand")
+	_fresh(ed)
+	ed.show_tab("Clothes")
+	var cl := ed.clothes
+	var shapes := _panel(cl, ShapesPanel) as ShapesPanel
+	var offered: Array[String] = []
+	for i in shapes._add_type.item_count:
+		offered.append(shapes._add_type.get_item_text(i))
+	t.check(offered.has("Open front") and offered.has("Shirt collar") and offered.has("Tie"),
+		"the Shapes page offers an open front, a shirt collar and a tie", ", ".join(offered))
+	cl.clothes.select("tunic")
+	cl.show_section("Shapes")
+	var front_bare := func() -> int:                   # the tunic's front, bare inside its V (it is shown alone)
+		var n := 0
+		for p in cl.view.lowpoly_rig.figure.polygons:
+			if String(p["region"]).begins_with("upper_chest.") and String(p["region"]).ends_with(".F") and String(p["by"]).is_empty():
+				n += 1
+		return n
+	var bare_before: int = front_bare.call()
+	var add: Button = null
+	for b in shapes.find_children("*", "Button", true, false):
+		if (b as Button).text == "Add":
+			add = b
+	_pick(shapes._add_type, "front")
+	var steps: int = ed.history._entries.size()
+	_lay_out(cl)                       # the page came into sight in this frame: as the next frames would
+	var add_at := add.get_global_rect().get_center()
+	t.check(cl.scroller().get_global_rect().has_point(add_at), "Add is in sight on the Shapes page, with no scrolling",
+		"at %s" % add_at)
+	_window_mouse(ed, add_at, "move")
+	_window_mouse(ed, add_at, "press")
+	_window_mouse(ed, add_at, "release")
+	var tunic := ed.wardrobe.item("tunic")
+	t.check(tunic.special_types().has("front") and ed.history._entries.size() == steps + 1
+		and ed.history.undo_label() == "Add open front to Tunic",
+		"a click on Add gives the tunic an open front, as one undo step", ed.history.undo_label())
+	t.check(tunic.roles.has("lapel") and tunic.color_name_for("default", "lapel") == tunic.color_name_for("default", "cloth")
+		and tunic.color_name_for("rust", "lapel") == tunic.color_name_for("rust", "cloth"),
+		"it brings a 'lapel' role, in each palette the tunic's own cloth color to start with", str(tunic.roles))
+	cl.rebuild()
+	var labels: Array[String] = []
+	for l in shapes._params.find_children("*", "Label", true, false):
+		labels.append((l as Label).text)
+	t.check(front_bare.call() > bare_before and labels.has("V down to") and labels.has("Lapels")
+		and labels.has("Parted below the button"),
+		"the tunic opens down the front on the figure, and the shape's three settings are right below",
+		"%d bare at the upper chest, before %d; %s" % [front_bare.call(), bare_before, ", ".join(labels)])
+	ed.undo()
+	t.check(not ed.wardrobe.item("tunic").special_types().has("front"), "undo takes it off again")
+
+
 static func _shape_colors(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("editor: colors that special shapes and items use")
 	_fresh(ed)

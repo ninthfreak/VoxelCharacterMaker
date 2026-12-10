@@ -30,11 +30,14 @@ DEFAULTS = {
     "pauldrons": {"size": 2, "drop": 1},
 }
 BUN_POSITIONS = ("top", "back", "nape")
-SKIRT_LENGTH = {"to_knee": "knee", "to_shin": "shin", "to_ankle": "ankle"}       # the band whose floor the hem reaches
+SKIRT_LENGTH = {"to_seat": "upper_thigh", "to_knee": "knee", "to_shin": "shin", "to_ankle": "ankle"}   # the band whose floor the hem reaches
 CAPE_LENGTH = {"to_waist": "waist", "to_knee": "knee", "to_ankle": "ankle"}
 CAPE_WIDTH = {"narrow": -1.0, "shoulders": 0.0, "wide": 1.0}
 MAX_SLANT = 6; MIN_ROWS = 2              # however steep the slant, the high side keeps this much cloth below the hips
 OPEN_AT_HEM = 2.0                        # a front opening: how far each flap's edge stands from the middle at the hem
+FRONT_GAP = "_front_gap"                 # not a setting: on an item with an open front cut away below its button
+                                         # (front.py), how far each flap's edge stands from the middle at the waist line
+GAP_SPREAD = 1.4                         # and how much further it parts by the hem
 WRAP_PAST_MIDDLE = 1.0                   # a wrap: how far past the middle its cut edge ends, at the hem
 STRAP_PROUD = 0.12                       # how far a strap stands off what it lies on: a flat band, no thickness
 STRAP_STRAIGHT = 0.12                    # a strap takes no extra points where it runs this straight
@@ -84,6 +87,7 @@ def _skirt_over(q):
 def skirt(fit, params, colors, name="skirt"):
     """Returns (hang.Cloth or None, notes)."""
     p = settings("skirt", params); notes = []
+    gap = float((params or {}).get(FRONT_GAP, 0.0))
     z_top = fit.band("hips")[1]                                      # the waist line: the cloth is fixed along it
     z_hip = fit.band("hips")[0]                                      # below here an opening is open
     ring = fit.ring(z_top); n = len(ring)
@@ -175,12 +179,21 @@ def skirt(fit, params, colors, name="skirt"):
         else:
             run = [add(near(SR), near(AR), half), add(near(AR)), add(F)] + open_front(1, 2, half)
             sheets = [(run, False), (back_two(), False)]
-    else:                                                            # open down the front: two flaps
+    elif gap <= 0.0:                                                 # open down the front: two flaps
         flap = lambda s: add(F, hem=hem_at(s * OPEN_AT_HEM), spread=(z_hip, OPEN_AT_HEM), side=[s, 0.0, 0.0])
+    else:                                                            # the flaps already apart at the waist line, as an open
+        def flap(s):                                                 # front's cutaway is (a tailcoat's tails, a frock coat):
+            a, b = (AL, SL) if s > 0 else (AR, SR)                   # that far out along the waist ring, past its next point
+            xa = abs(W[a][0] - CX)                                   # toward the side where that is nearer the middle
+            at = (F, a, gap / xa) if gap <= xa else (a, b, min((gap - xa) / max(abs(W[b][0] - CX) - xa, 1e-9), 1.0))
+            return add(*at, hem=hem_at(s * (gap + GAP_SPREAD)), spread=(z_top, GAP_SPREAD), side=[s, 0.0, 0.0])
+    if opening == "front":
+        past_l = gap > abs(W[AL][0] - CX); past_r = gap > abs(W[AR][0] - CX)      # the flap starts beyond the ring's next point
         if four:
-            sheets = [([flap(1.0)] + [add(k) for k in range(AL, n)] + [flap(-1.0)], False)]
+            sheets = [([flap(1.0)] + [add(k) for k in range(AL, n) if not ((k == AL and past_l) or (k == AR and past_r))] + [flap(-1.0)], False)]
         else:
-            sheets = [([flap(1.0), add(AL), add(AL, SL, half)], False), ([add(SR, AR, half), add(AR), flap(-1.0)], False), (back_two(), False)]
+            sheets = [([flap(1.0)] + ([] if past_l else [add(AL)]) + [add(AL, SL, half)], False),
+                      ([add(SR, AR, half)] + ([] if past_r else [add(AR)]) + [flap(-1.0)], False), (back_two(), False)]
     cloth = hang.Cloth(name, cols, sheets, colors, "pelvis", _skirt_over)
     hang.settle(cloth, rest, P, Z0)
     return cloth, notes

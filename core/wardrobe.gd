@@ -83,11 +83,14 @@ extends RefCounted
 ##  22  hats made of parts (owner, 2026-12; LowpolyHat): a clothing item can be "made_of_parts" (yes), with the
 ##      "parts" a held item has and a "band", how high on the head it sits. An older file has none, and reads as it
 ##      did.
+##  23  three more special shapes, for a suit (owner, 2026-12; LowpolyFront): "front" (an open front: "depth", "lapels",
+##      "cutaway"), "collar" ("style") and "tie" ("kind"), and a skirt's length can be "to_seat" (a tailcoat's tails).
+##      An older file has none, and reads as it did.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 22                 ## 22: hats made of parts (21: a beard that hangs; 20: a mustache's shape...)
+const VERSION := 23                 ## 23: an open front, a collar, a tie (22: hats made of parts; 21: a beard...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed
@@ -168,6 +171,8 @@ func _add_starter_clothes() -> void:
 	trousers.palettes = {
 		"default": {"cloth": "warm gray 3", "trim": "warm gray 3"},
 		"denim": {"cloth": "blue 3", "trim": "blue 3"},
+		"charcoal": {"cloth": "sage 1", "trim": "sage 1"},
+		"black": {"cloth": "warm gray 1", "trim": "warm gray 1"},
 	}
 	for key in ["waist.L.F", "waist.L.B", "hips.L.F", "hips.L.B", "upper_thigh.L", "lower_thigh.L", "shin.L"]:
 		trousers.set_region(key, "cloth", 0)
@@ -298,6 +303,75 @@ func _add_starter_clothes() -> void:
 	cloak.set_special_param(hood_at, "raised", false)
 	add_item(cloak)
 
+	# A suit (owner, 2026-12): a shirt with a collar, a tie, and a jacket with an open front, its lapels rolled back and
+	# its fronts parted below the button; a waistcoat and a tailcoat for evening wear. Each is its own item, as a dress
+	# is, so a jacket goes over any shirt. The tie is an accessory worn under the waistcoat and the jacket (in the
+	# clothes layer, not over everything as an accessory usually is).
+	var dress_shirt := GarmentItem.create("dress_shirt", "Dress shirt", "top")
+	dress_shirt.roles = ["cloth"]
+	dress_shirt.palettes = {"white": {"cloth": "white"}, "blue": {"cloth": "blue 5"}}
+	for key in ["collar.L.F", "collar.L.B", "upper_chest.L.F", "upper_chest.L.B", "lower_chest.L.F",
+			"lower_chest.L.B", "belly.L.F", "belly.L.B", "waist.L.F", "waist.L.B",
+			"shoulder.L", "upper_arm.L", "elbow.L", "forearm.L", "wrist.L"]:
+		dress_shirt.set_region(key, "cloth", 0)
+	dress_shirt.add_special("collar")
+	add_item(dress_shirt)
+
+	for tie in [["necktie", "Necktie", "necktie"], ["bow_tie", "Bow tie", "bow"]]:
+		var t := GarmentItem.create(String(tie[0]), String(tie[1]), "accessory")
+		t.layer = GarmentItem.DEFAULT_LAYER
+		t.roles = ["tie"]
+		t.palettes = {"red": {"tie": "red 2"}, "black": {"tie": "warm gray 1"}, "blue": {"tie": "blue 3"},
+			"white": {"tie": "white"}}
+		var at := t.add_special("tie")
+		t.set_special_param(at, "kind", String(tie[2]))
+		add_item(t)
+
+	var waistcoat := GarmentItem.create("waistcoat", "Waistcoat", "top")
+	waistcoat.roles = ["cloth"]
+	waistcoat.palettes = {"charcoal": {"cloth": "sage 1"}, "white": {"cloth": "white"}, "black": {"cloth": "warm gray 1"}}
+	for key in ["upper_chest.L.F", "upper_chest.L.B", "lower_chest.L.F", "lower_chest.L.B",
+			"belly.L.F", "belly.L.B", "waist.L.F", "waist.L.B"]:
+		waistcoat.set_region(key, "cloth", 1)
+	var vest_front := waistcoat.add_special("front")
+	waistcoat.set_special_param(vest_front, "depth", "to_chest")
+	waistcoat.set_special_param(vest_front, "lapels", 0)
+	waistcoat.set_special_param(vest_front, "cutaway", 0)
+	add_item(waistcoat)
+
+	var jacket := GarmentItem.create("suit_jacket", "Suit jacket", "top")
+	jacket.layer = "outer"
+	jacket.roles = ["cloth"]
+	jacket.palettes = {"charcoal": {"cloth": "sage 1"}, "navy": {"cloth": "blue 1"}, "tan": {"cloth": "warm gray 5"}}
+	for key in ["collar.L.F", "collar.L.B", "upper_chest.L.F", "upper_chest.L.B", "lower_chest.L.F",
+			"lower_chest.L.B", "belly.L.F", "belly.L.B", "waist.L.F", "waist.L.B", "hips.L.F", "hips.L.B",
+			"shoulder.L", "upper_arm.L", "elbow.L", "forearm.L", "wrist.L"]:
+		jacket.set_region(key, "cloth", 1)
+	jacket.add_special("front")
+	add_item(jacket)
+
+	# Tails: the jacket stops at the waist, its front cut away wide, and a skirt to the seat parts as far behind it.
+	var tailcoat := GarmentItem.create("tailcoat", "Tailcoat", "top")
+	tailcoat.layer = "outer"
+	tailcoat.roles = ["cloth"]
+	tailcoat.palettes = {"black": {"cloth": "warm gray 1"}, "navy": {"cloth": "blue 1"}}
+	for key in ["collar.L.F", "collar.L.B", "upper_chest.L.F", "upper_chest.L.B", "lower_chest.L.F",
+			"lower_chest.L.B", "belly.L.F", "belly.L.B", "waist.L.F", "waist.L.B",
+			"shoulder.L", "upper_arm.L", "elbow.L", "forearm.L", "wrist.L"]:
+		tailcoat.set_region(key, "cloth", 1)
+	var tails_front := tailcoat.add_special("front")
+	tailcoat.set_special_param(tails_front, "lapels", 3)
+	tailcoat.set_special_param(tails_front, "cutaway", 3)
+	tailcoat.palettes["black"]["lapel"] = "warm gray 2"
+	var tails := tailcoat.add_special("skirt")
+	var tail_settings := {"length": "to_seat", "flare": 0, "panels": "four", "opening": "front", "waistband": false,
+		"hem_trim": false}
+	for key in tail_settings.keys():
+		tailcoat.set_special_param(tails, String(key), tail_settings[key])
+	for palette in tailcoat.palettes.values():
+		(palette as Dictionary)["hem"] = (palette as Dictionary)["cloth"]      # no trim: the hem in the cloth's color
+	add_item(tailcoat)
+
 	outfits["everyday"] = [
 		{"item": "boots", "palette": "default"},
 		{"item": "trousers", "palette": "default"},
@@ -329,6 +403,21 @@ func _add_starter_clothes() -> void:
 		{"item": "trousers", "palette": "default"},
 		{"item": "shirt", "palette": "default"},
 		{"item": "suspenders", "palette": "default"},
+	]
+	outfits["suit"] = [
+		{"item": "boots", "palette": "default"},
+		{"item": "trousers", "palette": "charcoal"},
+		{"item": "dress_shirt", "palette": "white"},
+		{"item": "necktie", "palette": "red"},
+		{"item": "suit_jacket", "palette": "charcoal"},
+	]
+	outfits["white tie"] = [
+		{"item": "boots", "palette": "default"},
+		{"item": "trousers", "palette": "black"},
+		{"item": "dress_shirt", "palette": "white"},
+		{"item": "bow_tie", "palette": "white"},
+		{"item": "waistcoat", "palette": "white"},
+		{"item": "tailcoat", "palette": "black"},
 	]
 	outfits["overalls"] = [
 		{"item": "boots", "palette": "default"},

@@ -197,7 +197,8 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 		_grow_hair(base, head, raise, whiskers, hair, req)
 	var shapes: Array = []
 	var hats: Array = []                                  # hats made of parts: [item, colors], as worn
-	var layers: Array = _layers(req, base.warnings, shapes, hats) if req.wardrobe != null else []
+	var cuts: Array = []                                  # what is cut into the front of the torso (LowpolyFront)
+	var layers: Array = _layers(req, base.warnings, shapes, hats, cuts, LowpolyFront.width(body)) if req.wardrobe != null else []
 	if req.beard_hang > 0:                                # the character's own too: a beard that hangs, built after every
 		# other shape that lies on the figure (all stack below AFTER_ALL), so that it lies over what is at the neck, a
 		# lowered hood's collar too; a raised hood still comes after it and stands clear of it
@@ -206,8 +207,12 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 			{"hair": CharacterRequest.hair_tones(req)[1]}])
 	var surface := {}
 	var bare_count := base.points.size()                 # the body's corners, then the head's (after hair and facial hair)
+	var uncut := base.polygons
+	var mixes := {}                                       # a new corner: a mix of the body's own corners
+	if not cuts.is_empty():                               # an open front, a collar, a tie: cut into the torso (its new
+		LowpolyFront.cut(base, body, library.region_map(), cuts, mixes)   # corners come after the head's)
 	if not layers.is_empty() or not whiskers.is_empty() or grown:  # hair on a bare figure is dressed all the same
-		var dressed := _dress(base, layers)
+		var dressed := _dress(base, layers, uncut, mixes)
 		f = dressed[0]
 		surface = dressed[1]
 		# each piece on the right cut into triangles as its mirror twin on the left is (MirrorCuts), before anything is
@@ -226,8 +231,11 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 ## for a feature), colors: role -> Color, id}.
 ## Straps,
 ## skirts and capes to `shapes`: [hangs, draw order, number, item, kind, settings, colors]. Hats made of parts to
-## `hats`: [item, colors], in the order worn.
-static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Array, hats: Array = []) -> Array:
+## `hats`: [item, colors], in the order worn. An open front, a shirt's collar and a tie to `cuts`: [kind, settings, item,
+## its layer's number, its draw order, its colors, its regions] (LowpolyFront.cut); a skirt on an item with an open
+## front parts as far as the front's cutaway, drawn `wide` times as wide (LowpolyFront.width of the body).
+static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Array, hats: Array = [],
+		cuts: Array = [], wide: float = 1.0) -> Array:
 	var out: Array = []
 	var features_from := req.worn.size()
 	var all: Array = req.worn + req.features
@@ -254,6 +262,11 @@ static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Arra
 		var cov := it.effective_coverage()
 		if it.is_parts_hat():
 			hats.append([it, colors])
+		var fronts: Array = []
+		var gap := 0.0                                    # an open front's cutaway: a skirt worn with it parts as far,
+		for at in it.specials.size():                     # as wide as the front is drawn on this body
+			if String((it.specials[at] as Dictionary).get("type", "")) == "front":
+				gap = LowpolyFront.cutaway_of(it.special_params(at)) * wide
 		for at in it.specials.size():
 			var type := String((it.specials[at] as Dictionary).get("type", ""))
 			var params := it.special_params(at)
@@ -261,6 +274,13 @@ static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Arra
 				if not it.roles.has(role):
 					warnings.append("%s: its %s colors with a role named '%s', which the item does not have" % [
 						it.id, type.replace("_", " "), role])
+			if LowpolyFront.KINDS.has(type):              # cut into the torso's front: see dress()
+				var mine := cov
+				cov = LowpolyFront.coverage(type, params)
+				for key in mine.keys():
+					cov[key] = mine[key]
+				fronts.append([type, params])
+				continue
 			if not LowpolyShapes.BUILT.has(type):
 				if type == "shape":
 					warnings.append("%s: its old drawn shape is not on the low-poly figure (the shapes of their own replace it)" % it.id)
@@ -271,6 +291,9 @@ static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Arra
 			cov = LowpolyShapes.coverage(type, params)      # the shape's regions, then the item's own over them
 			for key in own.keys():
 				cov[key] = own[key]
+			if type == "skirt" and gap > 0.0:
+				params = params.duplicate()
+				params[LowpolyShapes.FRONT_GAP] = gap
 			# laid in the order of the layers, then the kind's own order: a cloak (outerwear) hangs over a skirt
 			shapes.append([LowpolyShapes.HANGS.has(type), it.stack_order(), shapes.size(), it.id, type, params, colors])
 		if it.layer_rank() == GarmentItem.LAYERS.find(GarmentItem.LAYER_UNDER):
@@ -279,11 +302,15 @@ static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Arra
 				tight[key] = {"role": (cov[key] as Dictionary)["role"], "bulk": 0}
 			cov = tight
 		out.append({"cov": cov, "order": it.draw_order, "rank": it.layer_rank(), "colors": colors, "id": it.id})
+		for fr in fronts:
+			cuts.append([fr[0], fr[1], it.id, it.layer_rank(), it.draw_order, colors, cov])
 	return out
 
 
 ## The roles a special shape reads with these settings (SpecialItem.roles_of, less any the settings leave unused).
 static func _roles_read(type: String, params: Dictionary) -> Array:
+	if LowpolyFront.KINDS.has(type):
+		return LowpolyFront.roles_read(type, params)
 	var out: Array = SpecialItem.roles_of(type).keys()
 	if type == "hood" and not LowpolyShapes._flag(params.get("lined", false)):
 		out.erase("lining")
@@ -336,52 +363,91 @@ static func _grow_hair(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float
 
 ## The garment rules. Returns [the dressed figure, the dressed surface: {corner: where it went}, for every corner
 ## that moved, as the polygon with the most bulk on it carries it (what the special shapes measure)].
-static func _dress(base: LowpolyFigure, layers: Array) -> Array:
+static func _dress(base: LowpolyFigure, layers: Array, uncut: Array = [], mixes: Dictionary = {}) -> Array:
 	var polys := base.polygons
+	if uncut.is_empty():
+		uncut = polys
 
 	# rule 6: which worn item shows on each polygon (the highest layer; within a layer the larger bulk, then the
-	# higher draw order), counting what claims the head's own polygons (facial hair: under every layer, as hair is),
-	# and how far out the surface stands there: the largest bulk of anything worn on it. Ears stay skin.
-	var win: Array = []                 ## per polygon: [] or [the surface's bulk, draw order, color, item]
+	# higher draw order), counting what claims the polygon (facial hair and hair on the head: under every layer; a
+	# lapel, a collar's points and a tie on the torso: in their items' layers, LowpolyFront), and how far out the
+	# surface stands there: the largest bulk of anything worn on it. Where an open front is cut, its item does not
+	# cover. Ears stay skin.
+	var win: Array = []                 ## per polygon: [] or [the surface's bulk, draw order, color, item], and for a
+	                                    ## lapel that shows [how it rolls, the most bulk of all else there]
 	for p in polys:
-		var best: Array = []            ## [layer rank, its own bulk, draw order, color, item]
+		var best: Array = []            ## [layer rank, its own bulk, draw order, color, item, how it rolls, its number]
 		var most := 0.0
+		var seen := PackedFloat64Array()
 		if not bool(p["hidden"]) and String(p["at"]) != "ear":
+			var opened: Array = p.get("open", [])
 			for layer in layers:
 				var cov: Dictionary = layer["cov"]
-				if not cov.has(p["region"]):
+				if not cov.has(p["region"]) or opened.has(layer["id"]):
 					continue
 				var e: Dictionary = cov[p["region"]]
 				var mine := [int(layer["rank"]), float(int(e["bulk"])), int(layer["order"]),
-					(layer["colors"] as Dictionary).get(String(e["role"]), Color.MAGENTA), layer["id"]]
+					(layer["colors"] as Dictionary).get(String(e["role"]), Color.MAGENTA), layer["id"], null, seen.size()]
 				most = maxf(most, float(mine[1]))
+				seen.append(float(mine[1]))
 				if best.is_empty() or _over(mine, best):
 					best = mine
 			for c in p.get("claims", []):
 				var claim: Array = c
-				var mine2 := [GarmentItem.FEATURE_RANK, float(claim[0]), int(claim[1]), claim[2], claim[3]]
+				var mine2 := [int(claim[4]) if claim.size() > 4 else GarmentItem.FEATURE_RANK, float(claim[0]), int(claim[1]),
+					claim[2], claim[3], claim[5] if claim.size() > 5 else null, seen.size()]
 				most = maxf(most, float(mine2[1]))
+				seen.append(float(mine2[1]))
 				if best.is_empty() or _over(mine2, best):
 					best = mine2
-		win.append([] if best.is_empty() else [most, best[2], best[3], best[4]])
+		if best.is_empty():
+			win.append([])
+		elif best[5] == null:
+			win.append([most, best[2], best[3], best[4]])
+		else:
+			var others := 0.0
+			for k in seen.size():
+				if k != int(best[6]):
+					others = maxf(others, seen[k])
+			win.append([most, best[2], best[3], best[4], [best[5], others]])
 
-	# Each corner's normal (the sum of its visible polygons' area-weighted normals), the most bulk worn on it, and
-	# who is across each edge.
+	# Each corner's normal (the sum of its visible polygons' area-weighted normals, as they were before the front was
+	# cut: a cut changes who shows, not how the cloth stands out), which way it stands out (_way; a corner the cut made,
+	# the mix of the ways of the corners it was cut between, as long as one), the most bulk worn on it, and who is
+	# across each edge.
 	var normals := PackedFloat64Array()
 	normals.resize(base.points64.size())
 	normals.fill(0.0)
+	for p in uncut:
+		var corners: PackedInt32Array = p["corners"]
+		if not bool(p["hidden"]):
+			var n := PackedFloat64Array([0.0, 0.0, 0.0])
+			for a in corners.size():
+				n = Vec64.add(n, Vec64.cross(base.point64(corners[a]), base.point64(corners[(a + 1) % corners.size()])))
+			for k in corners:
+				for c in 3:
+					normals[3 * k + c] += n[c]
+	var ways := PackedFloat64Array()
+	ways.resize(normals.size())
+	for k in base.points64.size() / 3:
+		var u := _way(Vec64.at(normals, k))
+		for c in 3:
+			ways[3 * k + c] = u[c]
+	for k in mixes.keys():
+		var u := PackedFloat64Array([0.0, 0.0, 0.0])
+		for c in (mixes[k] as Dictionary).keys():
+			u = Vec64.add(u, Vec64.mul(_way(Vec64.at(normals, int(c))), float(mixes[k][c])))
+		var ln := Vec64.norm(u)
+		u = Vec64.div(u, ln) if ln > 1e-12 else PackedFloat64Array([0.0, 0.0, 0.0])
+		for c in 3:
+			ways[3 * int(k) + c] = u[c]
 	var most := {}                      ## corner -> [bulk, polygon]: the first polygon with the most bulk on it
 	var across := {}
 	for i in polys.size():
 		var corners: PackedInt32Array = polys[i]["corners"]
 		if not bool(polys[i]["hidden"]):
-			var n := PackedFloat64Array([0.0, 0.0, 0.0])
-			for a in corners.size():
-				n = Vec64.add(n, Vec64.cross(base.point64(corners[a]), base.point64(corners[(a + 1) % corners.size()])))
 			var b := 0.0 if (win[i] as Array).is_empty() else float(win[i][0])
 			for k in corners:
-				for c in 3:
-					normals[3 * k + c] += n[c]
 				if not most.has(k) or b > float(most[k][0]):
 					most[k] = [b, i]
 		for a in corners.size():
@@ -404,7 +470,10 @@ static func _dress(base: LowpolyFigure, layers: Array) -> Array:
 		var w: Array = win[i]
 		if w.is_empty():
 			return base.point64(k)
-		return _moved(polys[i], base.point64(k), Vec64.at(normals, k), float(w[0]))
+		if w.size() > 4:                # a lapel: its own roll, or more if anything else there is
+			var v := base.point64(k)
+			return _moved(polys[i], v, Vec64.at(ways, k), maxf(LowpolyFront.roll_bulk(w[4][0], v), float(w[4][1])))
+		return _moved(polys[i], base.point64(k), Vec64.at(ways, k), float(w[0]))
 	var corner_of := func(i: int, k: int) -> int:
 		var w: Array = win[i]
 		if w.is_empty() or float(w[0]) == 0.0:
@@ -477,24 +546,34 @@ static func _edge(a: int, b: int) -> Vector2i:
 static func _poly(like: Dictionary, corners: PackedInt32Array, color: Color, by: String) -> Dictionary:
 	var out := like.duplicate()
 	out.erase("claims")
+	out.erase("open")
 	out["corners"] = corners
 	out["color"] = color
 	out["by"] = by
 	return out
 
 
-## Where a corner goes when its polygon is lifted by that much bulk (rules 2, 3 and 8). Full precision.
-static func _moved(p: Dictionary, v: PackedFloat64Array, normal: PackedFloat64Array, bulk: float) -> PackedFloat64Array:
-	if bulk == 0.0:
-		return v
+## Which way a corner stands out for one step of bulk, from its normal (rule 2: sideways; rule 3: along the normal
+## where the body faces up or down); nothing if it has no normal. Full precision.
+static func _way(normal: PackedFloat64Array) -> PackedFloat64Array:
 	var ln := Vec64.norm(normal)
 	if ln < 1e-9:
-		return v
+		return PackedFloat64Array([0.0, 0.0, 0.0])
 	var n := Vec64.div(normal, ln)
-	var step := bulk * BULK_UNIT
 	var flat := Vec64.v(n[0], n[1], 0.0)
 	var fl := Vec64.norm(flat)
-	var d := Vec64.mul(Vec64.div(flat, fl), step) if (absf(n[2]) < 0.7 and fl > 1e-9) else Vec64.mul(n, step)   # rule 2, rule 3
+	return Vec64.div(flat, fl) if (absf(n[2]) < 0.7 and fl > 1e-9) else n
+
+
+## Where a corner goes when its polygon is lifted by that much bulk, the way it stands out (_way; rules 3 and 8 here).
+## Full precision.
+static func _moved(p: Dictionary, v: PackedFloat64Array, way: PackedFloat64Array, bulk: float) -> PackedFloat64Array:
+	if bulk == 0.0 or Vec64.norm(way) < 1e-12:
+		return v
+	var step := bulk * BULK_UNIT
+	var flat := Vec64.v(way[0], way[1], 0.0)
+	var fl := Vec64.norm(flat)
+	var d := Vec64.mul(way, step)
 	if v[2] + d[2] < 0.0 and fl > 1e-9:                                                # rule 3: not below the floor
 		d = Vec64.mul(Vec64.div(flat, fl), step)
 		d[2] = -v[2]

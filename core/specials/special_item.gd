@@ -15,6 +15,10 @@ extends RefCounted
 ## fixed types with settings instead (2026-11). An old file's drawn shape under the chin becomes a long beard, one at
 ## the nape a ponytail (GarmentItem.from_json); any other is kept in the file, with its drawing, and not drawn.
 ##
+## An open front, a shirt's collar and a tie (owner, 2026-12, for a suit) are cut into the front of the torso
+## (LowpolyFront): a V with lapels and the fronts parted below its button, a band round the neck with or without points,
+## a necktie or a bow tie.
+##
 ## The long beard was a type too, worn as a face accessory, until 2026-12: a beard is the character's own now (two
 ## values, CharacterDef.beard_hang and beard_tip), and an older file's long beard becomes them as it is read
 ## (Wardrobe.from_json).
@@ -43,7 +47,7 @@ const ANCHORS := {
 
 ## The types an item can be given. The old drawn shape is not among them: it is only read from old files.
 static func types() -> Array[String]:
-	return ["skirt", "cape", "hood", "straps", "ponytail", "bun", "horns", "pauldrons"]
+	return ["skirt", "cape", "hood", "straps", "ponytail", "bun", "horns", "pauldrons", "front", "collar", "tie"]
 
 
 ## The shapes of their own.
@@ -51,6 +55,13 @@ const OWN_SHAPES: Array[String] = ["ponytail", "bun", "horns", "pauldrons"]
 ## The type a long beard was, before it was the character's own (it is read from older files only).
 const OLD_BEARD := "long_beard"
 const BUN_POSITIONS: Array[String] = ["top", "back", "nape"]
+## An open front's V reaches the chest, the belly or the waist; a collar is a band, has points, or is open; a tie.
+const DEPTHS: Array[String] = ["to_chest", "to_belly", "to_waist"]
+const COLLARS: Array[String] = ["band", "points", "open"]
+const TIES: Array[String] = ["necktie", "bow"]
+## A role's starting color, in roles_of: the color the item's first role has in each palette (a lapel or a collar starts
+## in the item's own cloth).
+const SAME_AS_ITEM := ""
 
 
 ## The roles a type colors, by name, with the color a new one starts in. The figure reads these names, so an item
@@ -65,6 +76,9 @@ static func roles_of(type: String) -> Dictionary:
 		"ponytail": return {"hair": GameColors.REF_HAIR, "tie": "brown 2"}
 		"horns": return {"horn": "cool gray 4"}
 		"pauldrons": return {"plate": "cool gray 2"}
+		"front": return {"lapel": SAME_AS_ITEM}
+		"collar": return {"collar": SAME_AS_ITEM}
+		"tie": return {"tie": "red 3"}
 	return {}
 
 
@@ -76,7 +90,7 @@ static func hangs_clear(type: String) -> bool:
 
 ## Whether the low-poly figure builds this type yet.
 static func is_built(type: String) -> bool:
-	return type in ["skirt", "cape", "straps", "hood"] or type in OWN_SHAPES
+	return type in ["skirt", "cape", "straps", "hood", "front", "collar", "tie"] or type in OWN_SHAPES
 
 
 static func display_name(type: String) -> String:
@@ -91,6 +105,9 @@ static func display_name(type: String) -> String:
 		"bun": return "Bun"
 		"horns": return "Horns"
 		"pauldrons": return "Pauldrons"
+		"front": return "Open front"
+		"collar": return "Shirt collar"
+		"tie": return "Tie"
 	return type
 
 
@@ -107,6 +124,9 @@ static func anchor_description(type: String, params: Dictionary = {}) -> String:
 		"cape": return "From the shoulders; laid afresh in every pose."
 		"shape": return "Not drawn on this figure."
 		"straps": return "Over both shoulders, front to back."
+		"front": return "A V from the neck, lapels, and the fronts parted below the button."
+		"collar": return "Round the neck, over the shirt."
+		"tie": return "Down the front of the shirt, under a waistcoat or jacket."
 	return ""
 
 
@@ -117,7 +137,8 @@ static func param_spec(type: String) -> Array:
 	match type:
 		"skirt": return [
 			{"name": "length", "label": "Length", "type": "enum", "default": "to_knee",
-				"options": ["to_knee", "to_shin", "to_ankle"]},
+				"options": ["to_seat", "to_knee", "to_shin", "to_ankle"],
+				"hint": "To the seat: a tailcoat's tails, with an open front on the same item"},
 			{"name": "flare", "label": "Flare", "type": "int", "default": 1, "min": 0, "max": 3,
 				"hint": "How much wider the hem is than the hips"},
 			{"name": "panels", "label": "Panels", "type": "enum", "default": "four", "options": ["two", "four"],
@@ -187,6 +208,22 @@ static func param_spec(type: String) -> Array:
 		]
 		"straps": return [
 			{"name": "width", "label": "Strap width", "type": "int", "default": 1, "min": 1, "max": 2},
+		]
+		"front": return [
+			{"name": "depth", "label": "V down to", "type": "enum", "default": "to_belly", "options": DEPTHS,
+				"hint": "Where the V ends: the lowest button"},
+			{"name": "lapels", "label": "Lapels", "type": "int", "default": 2, "min": 0, "max": 3,
+				"hint": "0 none, 1 narrow, 2 usual, 3 wide. They roll back from the V, in their own color"},
+			{"name": "cutaway", "label": "Parted below the button", "type": "int", "default": 2, "min": 0, "max": 3,
+				"hint": "How far apart the fronts are at the waist. 0: closed. A skirt on the item parts as far"},
+		]
+		"collar": return [
+			{"name": "style", "label": "Collar", "type": "enum", "default": "points", "options": COLLARS,
+				"hint": "Band: round the neck. Points: a pointed collar. Open: the points spread, the neck open"},
+		]
+		"tie": return [
+			{"name": "kind", "label": "Tie", "type": "enum", "default": "necktie", "options": TIES,
+				"hint": "Worn on a shirt; a waistcoat or a jacket goes over it"},
 		]
 	return []
 
