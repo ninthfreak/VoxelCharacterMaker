@@ -4107,9 +4107,37 @@ stuck out past the face like a blade. The owner chose B.
 - **Expected file**: seven cases (rifle across, rifle upright, broom; either hand; the feminine average, the masculine
   heavy, the feminine short and the 30/85 mix): the held pose, the main hand's turn, the miss, the thumb, and the
   item's corners placed turned back.
-- **Found on the way, not yet dealt with**: on the 30/85 mix (heavy, leaning masculine) the rifle across the body is
-  held 0.83 units off its second grip; the figure warns past 0.25. Checking the extremes is the owner's next step
-  ("branch out to a couple extremes for checking once the fundamentals are in place").
+- **Found on the way**: on the 30/85 mix (heavy, leaning masculine) the rifle across the body was held 0.83 units off
+  its second grip. Dealt with in 4zzzn.
+
+## 4zzzn. The extremes check: the main arm gives; the editor's switch (owner, 2026-12: "work with a single body for prototyping, and then branch out to a couple extremes for checking once the fundamentals are in place")
+
+- **What the check found** (scratch sheet `build/twohand_bodies.png`, seven key bodies by three items): with the main
+  arm fixed in its stance, the rifle across the body was held 1.1 to 3.4 units off its second grip on the heavy and
+  short bodies (the feminine heavy and short, the masculine heavy and short; the androgynous heavy and short too). The
+  rifle upright and the broom were off by 1 to 1.5 on the masculine short only. The cause is reach, not the torso or
+  the angle limits: the second grip was farther from the other shoulder than a straight arm (masculine short: 11.7
+  against 9.7; masculine heavy: 13.1 against 12.0).
+- **The fix: the main arm gives** (SPEC 7.5). After the other arm's search, both arms are solved together from where
+  it ended, the main arm's shoulder (forward, out) and elbow free to move at 0.3 a degree (the palm off its grip costs
+  20 a unit), within the same angle limits as the other arm, and its elbow, mid-forearm and wrist clear of the torso
+  itself (no margin: in its stance the main wrist already rests within the other arm's 1-unit margin on most
+  bodies). Every case is now within 0.2 units (most within 0.05); on the heavy and short bodies the main arm draws
+  in, up to 30 degrees, and the rifle lies flatter across the belly. On the feminine average the main arm moves 2 to
+  4 degrees, and the other elbow, which had been stretched nearly straight (7 degrees), relaxes to about 33.
+- **Every body, not only those that fall short**: a first try gave only where the other hand was more than 0.05
+  units off. Along the feminine build slider the arms then jumped where that line was crossed (the other elbow from 15
+  to 31 degrees between builds 40 and 45); given everywhere, they move smoothly (23, 25, 27, 29, 31).
+- **Out of reach**: a second grip much more than 16 units from the grip (two-thirds of a meter between the hands) is
+  out of reach even so; at 40 the hand is 18 to 20 units off, the angle limits give way to the reach as the other
+  arm's always did, and the figure warns (a check holds it to that).
+- **The editor** (SPEC 8, the Grip sub-tab): a switch, "Held in both hands", adds a second grip 6 up the item from the
+  grip or takes it away; a diamond in the view, "other hand", joined to the grip by a line, moves it by a drag; its
+  number boxes are grayed out while the item is held in one hand. Trying it on in either hand puts down what both
+  hands held. The checks click the switch and drag the diamond with real mouse events.
+- **The test runner** now counts a script error as a failure. A script error stops the function it is in, and the
+  checks after it went unrun while the run still said "every check passed" (found when a stray line in the editor
+  checks threw one: six checks skipped silently). It listens through Godot's logger (`OS.add_logger`).
 
 ## 5. Still open, for the owner
 

@@ -888,7 +888,7 @@ the game's `GameCharacter.hold(item, hand)` and `release(hand)` change it for th
 come to mind are a rifle, an archery bow, and a broom"; after the mock-ups, option A, "build it with the turning
 fists"; NOTES 4zzzm). An item with a second grip is held in both hands; one without is held in one (a bow is held in
 one hand). The item is held in a hand as before (the main hand), and:
-- **The main arm takes a fixed stance**: upper arm forward 10 and out 12, elbow bent 70, forearm twisted 60 (the
+- **The main arm starts from a stance**: upper arm forward 10 and out 12, elbow bent 70, forearm twisted 60 (the
   right arm's; the left's is its mirror image), so its forearm lies across in front of the body. The item sits in
   that hand by its grip, so the grip's turn decides where the item points: an author turns it to lie across the body.
 - **Both hands turn at the wrist** (at most 60 degrees) to lie along the line from the grip to the second grip. The
@@ -898,19 +898,25 @@ one hand). The item is held in a hand as before (the main hand), and:
   torso (a rounded box round each torso band, grown by 1 unit) and each angle within reach (elbow 5 to 140, out -15
   to 100, forward -60 to 150, twist within 110). It is a damped least-squares search from five starting arms, with the
   thumb toward the second grip and away from it; the closest wins.
+- **The main arm gives** (the extremes check, 2026-12; NOTES 4zzzn): from there both arms are solved together, the
+  main arm's shoulder (forward, out) and elbow free to move from the stance at a cost, within the same reach, clear of
+  the torso itself. On a short or heavy body the second grip is past the reach of a straight arm (a rifle across the
+  body: up to 3.4 units short on the masculine short), and the main arm draws the item in as far as it must; where
+  the other hand reaches anyway it moves a few degrees at most. It is done on every body, so that a body slider moves
+  the arms smoothly.
 - **It is worked out once, standing, from the body and the item alone**, and the arms hold it in every pose: the
   figure keeps the six angles (both upper arms, forearms and hands) as its held pose, which replaces the pose's own
   for those parts (`LowpolyFigure.held_pose`, `LowpolyRig.with_held`). The legs, chest and head still walk, run and
   sit; the arms do not swing.
-- **Within reach**: the item must lie across the body. On the feminine average a rifle across the body or upright and
-  a broom are held within 0.15 units (a rifle pointed straight ahead is out of reach: the other hand falls 1 to 2
-  units short). When the other palm is more than 0.25 units from the second grip the figure warns
-  (`HeldItemShape.SHORT_OF_GRIP`).
+- **Within reach**: the item must lie across the body. On every key body a rifle across the body or upright and a
+  broom are held within 0.2 units (most within 0.05; the masculine short is the farthest off). A rifle pointed
+  straight ahead is out of reach, and so is a second grip much more than 16 units from the grip. When the other palm
+  is more than 0.25 units from the second grip the figure warns (`HeldItemShape.SHORT_OF_GRIP`).
 - **One item per hand still**: an item held in both takes both hands, and whatever comes second for either is left
   out, with a warning. In the game, holding a two-handed item puts down what the other hand held, and the other hand
   taking something puts it down.
 - `lowpoly/held.py` `both_hands` and `held_both`; `HeldItemShape.both_hands`, checked against them to 0.01 degrees.
-  A solve takes about 0.1 to 0.2 seconds in the game and is kept for the same body and item.
+  A solve takes about 0.1 seconds in the game and is kept for the same body and item.
 
 **Carrying** (owner, 2026-12; NOTES 4zzf). A held item can also hang at one of three **carry spots**: the left hip, the
 right hip, the back. It hangs from its **hang point** (`hang`: a point of the item and a turn, kept in the file if set;
@@ -1032,7 +1038,10 @@ Features (roughly in priority order):
   - Buttons above the view add a part of each kind, on top of the item, chosen. A see-through hand at the grip gives
     the size of things.
   - On the Grip sub-tab the view edits the grip instead: the forearm and hand that will hold the item are shown; drag
-    the hand to move the grip, the ring to turn it.
+    the hand to move the grip, the ring to turn it. A switch, "Held in both hands", gives the item a second grip (6 up
+    the item from the grip) or takes it away (section 7.5); the second grip is a diamond marked "other hand", joined
+    to the grip by a line: drag it to move it. Its number boxes are for fine work, grayed out while the item is held
+    in one hand. Show: In the right hand tries it on, and puts down what either hand held.
   - Everything goes in steps of a quarter unit and 15 degrees; nothing finer is offered by hand. A move steps
     from where the part is (not to the grid), so its sides stay on the lines they were on. What a drag is doing is
     written by the pointer. One drag is one undo step; Escape gives it up.

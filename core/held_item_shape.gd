@@ -458,16 +458,20 @@ static func add_to_figure(figure: LowpolyFigure, item: GarmentItem, colors: Dict
 # ----------------------------------------------------------------------------------- held in both hands ---
 
 ## An item with a second grip (a rifle, a broom) is held in both hands (owner, 2026-12: option A of the mock-ups, with
-## hands that turn at the wrist; docs/NOTES.md 4zzzm). The arm of the hand it is held in (the main arm) takes a fixed
-## stance, its forearm across in front of the body, and the item sits in that hand by its grip as a one-handed item
+## hands that turn at the wrist; docs/NOTES.md 4zzzm, 4zzzn). The arm of the hand it is held in (the main arm) starts
+## from a stance, its forearm across the body in front, and the item sits in that hand by its grip as a one-handed item
 ## does. Both hands turn at the wrist, at most HAND_TURN, to lie along the line from the grip to the second grip; the
 ## main hand's turn does not turn the item, which is placed turned back by as much about the palm (add_to_figure). The
 ## other arm reaches for the second grip: its shoulder (forward, sideways, twist) and elbow are solved so that its
 ## palm, the hand turned, is at the second grip, with as little turn at the wrist as will do, the arm kept clear of the
 ## torso (a rounded box for each torso band), each angle within reach: a damped least-squares search from each of
-## REACH_SEEDS, with the other hand's thumb toward the second grip and away from it; the closest is kept. All of it is
-## worked out standing, from the body and the item alone, and the arms hold it in every pose (LowpolyFigure.held_pose).
-## lowpoly/held.py both_hands makes the same (tests/test_held_items.gd checks).
+## REACH_SEEDS, with the other hand's thumb toward the second grip and away from it; the closest is kept. Then the main
+## arm gives: from there both arms are solved together, the main arm's shoulder (forward, sideways) and elbow free to
+## move from the stance at a cost (GIVE a degree), within what an arm can do, kept clear of the torso itself. On a short or heavy body the second
+## grip is past the reach of a straight arm and the main arm brings the item in; where the other hand reaches anyway,
+## it moves a few degrees at most. It is done on every body, so that a body slider moves the arms smoothly. All of it
+## is worked out standing, from the body and the item alone, and the arms hold it in every pose
+## (LowpolyFigure.held_pose). lowpoly/held.py both_hands makes the same (tests/test_held_items.gd checks).
 const HAND_TURN := 60.0
 ## The main arm's stance, held in the right hand: [fwd, side, turn] of the upper arm and of the forearm. Held in the
 ## left hand, its mirror image (the turns the other way).
@@ -480,6 +484,7 @@ const REACH_SEEDS := [[20.0, 10.0, 0.0, 60.0], [40.0, 20.0, 20.0, 50.0], [10.0, 
 const REACH_STEPS := 200
 const TORSO: Array[String] = ["collar", "upper_chest", "lower_chest", "belly", "waist", "hips"]
 const ARM_CLEAR := 1.0           ## units the other arm keeps from the torso's boxes
+const GIVE := 0.3                ## what a degree of the main arm's give costs (the search's terms)
 const SHORT_OF_GRIP := 0.25      ## the figure warns when the other palm is further than this from the second grip
 const TORSO_ROUND := 3.0         ## a box's rounding: |dx/a|^n + |dy/b|^n = 1
 
@@ -501,7 +506,9 @@ static func other_side(side: String) -> String:
 ##   "turn": the main hand's turn at the wrist (a 3 by 3 matrix, standing), to place the item by (add_to_figure);
 ##   "miss": how far (units) the other palm is from the second grip;
 ##   "thumb": 1.0 if the other hand's thumb points toward the second grip, -1.0 if away;
-##   "wrists": the two hands' turns at the wrist in degrees, [main, other]}.
+##   "wrists": the two hands' turns at the wrist in degrees, [main, other];
+##   "give": how far the main arm gave from the stance in degrees, [forward, sideways] at the shoulder and the elbow's
+##           bend}.
 static func both_hands(figure: LowpolyFigure, item: GarmentItem, side: String) -> Dictionary:
 	var other := other_side(side)
 	var p_main := palm(figure, side)
@@ -511,122 +518,180 @@ static func both_hands(figure: LowpolyFigure, item: GarmentItem, side: String) -
 	if _both_cache.has(key):
 		return (_both_cache[key] as Dictionary).duplicate(true)
 	var flip := 1.0 if side == RegionMap.SIDE_RIGHT else -1.0
-	var upper := [float(STANCE_UPPER[0]), float(STANCE_UPPER[1]), flip * float(STANCE_UPPER[2])]
-	var fore := [float(STANCE_FORE[0]), float(STANCE_FORE[1]), flip * float(STANCE_FORE[2])]
-	var main_arm := _arm(figure, side, upper, fore)
-	var a_f: PackedFloat64Array = main_arm[1][0]
-	var t_f: PackedFloat64Array = main_arm[1][1]
 	var placed := in_hand(item, p_main, side)
-	var g1 := _grip_at(item.grip["position"], placed, a_f, t_f)
-	var g2 := _grip_at(item.second_grip["position"], placed, a_f, t_f)
-	var d := Vec64.unit(Vec64.sub(g2, g1))
-	var w_main: Array = capped_turn(_column(hand_frame(side), 2), Vec64.apply(Vec64.transpose(a_f), d), HAND_TURN)
+	var g_in := _in_place(item.grip["position"], placed)            # the grips, in the main forearm's frame
+	var s_in := _in_place(item.second_grip["position"], placed)
+	var d_in := Vec64.unit(Vec64.sub(s_in, g_in))
+	var w_main: Array = capped_turn(_column(hand_frame(side), 2), d_in, HAND_TURN)
 	var w: PackedFloat64Array = w_main[0]
 	var hp: PackedFloat64Array = figure.parts["hand_" + side]["pivot64"]
-	g2 = Vec64.add(g2, Vec64.apply(a_f, Vec64.sub(Vec64.add(Vec64.apply(w, Vec64.sub(p_main, hp)), hp), p_main)))
-	var boxes := torso_boxes(figure)
-	var reach := {"figure": figure, "side": other, "flip": flip, "d": d, "palm": p_other, "goal": g2, "boxes": boxes,
+	s_in = Vec64.sub(Vec64.add(Vec64.add(s_in, Vec64.apply(w, Vec64.sub(p_main, hp))), hp), p_main)   # follows the palm
+	var reach := {"figure": figure, "side": other, "main": side, "flip": flip,
+		"upper": [float(STANCE_UPPER[0]), float(STANCE_UPPER[1]), flip * float(STANCE_UPPER[2])],
+		"fore": [float(STANCE_FORE[0]), float(STANCE_FORE[1]), flip * float(STANCE_FORE[2])],
+		"second": s_in, "along": d_in, "palm": p_other, "boxes": torso_boxes(figure),
 		"ahead": _column(hand_frame(other), 2), "hand": figure.parts["hand_" + other]["pivot64"],
-		"elbow": figure.parts["forearm_" + other]["pivot64"]}
+		"elbow": figure.parts["forearm_" + other]["pivot64"], "main_hand": hp,
+		"main_elbow": figure.parts["forearm_" + side]["pivot64"]}
+	var stance := _main(reach, PackedFloat64Array([0.0, 0.0, 0.0]))
+	reach["goal"] = stance[3]
+	reach["d"] = stance[4]
 	var best_cost := INF
 	var best_q := PackedFloat64Array()
 	var best_toward := 1.0
 	for toward in [1.0, -1.0]:
 		reach["toward"] = toward
 		for seed in REACH_SEEDS:
-			var q := PackedFloat64Array(seed)
-			var lam := 1e-2
-			var r := _residual(reach, q)
-			var cost := _dot(r, r)
-			for _i in REACH_STEPS:
-				var jtj := PackedFloat64Array()
-				jtj.resize(16)
-				var jtr := PackedFloat64Array()
-				jtr.resize(4)
-				var cols: Array = []
-				for k in 4:
-					var qk := q.duplicate()
-					qk[k] += 1e-3
-					var rk := _residual(reach, qk)
-					var col := PackedFloat64Array()
-					col.resize(r.size())
-					for j in r.size():
-						col[j] = (rk[j] - r[j]) / 1e-3
-					cols.append(col)
-				for a in 4:
-					jtr[a] = -_dot(cols[a], r)
-					for b in 4:
-						jtj[4 * a + b] = _dot(cols[a], cols[b]) + (lam if a == b else 0.0)
-				var step := solve4(jtj, jtr)
-				var q_try := q.duplicate()
-				for k in 4:
-					q_try[k] += step[k]
-				var r_try := _residual(reach, q_try)
-				var cost_try := _dot(r_try, r_try)
-				if cost_try < cost:
-					q = q_try
-					r = r_try
-					cost = cost_try
-					lam *= 0.5
-				else:
-					lam *= 4.0
-				if sqrt(_dot(step, step)) < 1e-6:
-					break
-			if cost < best_cost - 1e-9:
-				best_cost = cost
-				best_q = q
+			var found := _search(reach, PackedFloat64Array(seed))
+			if float(found[0]) < best_cost - 1e-9:
+				best_cost = float(found[0])
+				best_q = found[1]
 				best_toward = toward
 	reach["toward"] = best_toward
-	var got := _reach(reach, best_q)
-	var q := best_q
+	var x := best_q.duplicate()
+	x.append_array(PackedFloat64Array([0.0, 0.0, 0.0]))
+	x = _search(reach, x)[1]
+	var q := x.slice(0, 4)
+	var give := x.slice(4)
+	var held := _main(reach, give)
+	var up: Array = held[0]
+	var fo: Array = held[1]
+	var got := _reach(reach, q, held[4])
 	var out := {"pose": {
-		"upper_arm_" + side: limb_angles("upper_arm_" + side, upper[0], upper[1], upper[2]),
-		"forearm_" + side: limb_angles("forearm_" + side, fore[0], fore[1], fore[2]),
+		"upper_arm_" + side: limb_angles("upper_arm_" + side, up[0], up[1], up[2]),
+		"forearm_" + side: limb_angles("forearm_" + side, fo[0], fo[1], fo[2]),
 		"hand_" + side: hand_angles(w),
 		"upper_arm_" + other: limb_angles("upper_arm_" + other, q[0], q[1], flip * q[2]),
 		"forearm_" + other: limb_angles("forearm_" + other, q[3], 0.0, 0.0),
 		"hand_" + other: hand_angles(got[1])},
-		"turn": w, "miss": Vec64.norm(Vec64.sub(got[3], g2)), "thumb": best_toward,
-		"wrists": [minf(float(w_main[1]), HAND_TURN), minf(float(got[2]), HAND_TURN)]}
+		"turn": w, "miss": Vec64.norm(Vec64.sub(got[3], held[3])), "thumb": best_toward,
+		"wrists": [minf(float(w_main[1]), HAND_TURN), minf(float(got[2]), HAND_TURN)],
+		"give": [give[0], give[1], give[2]]}
 	_both_cache[key] = out.duplicate(true)
 	return out
 
 
-## Where a point of the item is, held in the main hand in its stance (before the hand turns).
-static func _grip_at(position: Array, placed: Array, a_f: PackedFloat64Array, t_f: PackedFloat64Array) -> PackedFloat64Array:
+## The damped least-squares search (lowpoly/held.py both_hands' search) from x: the other arm's four angles alone
+## (the main arm in its stance), or with the main arm's three gives after them. [its cost, where it ended].
+static func _search(reach: Dictionary, x: PackedFloat64Array) -> Array:
+	var n := x.size()
+	var lam := 1e-2
+	var r := _terms(reach, x)
+	var cost := _dot(r, r)
+	for _i in REACH_STEPS:
+		var cols: Array = []
+		for k in n:
+			var xk := x.duplicate()
+			xk[k] += 1e-3
+			var rk := _terms(reach, xk)
+			var col := PackedFloat64Array()
+			col.resize(r.size())
+			for j in r.size():
+				col[j] = (rk[j] - r[j]) / 1e-3
+			cols.append(col)
+		var jtj := PackedFloat64Array()
+		jtj.resize(n * n)
+		var jtr := PackedFloat64Array()
+		jtr.resize(n)
+		for a in n:
+			jtr[a] = -_dot(cols[a], r)
+			for b in n:
+				jtj[n * a + b] = _dot(cols[a], cols[b]) + (lam if a == b else 0.0)
+		var step := solve4(jtj, jtr)
+		var x_try := x.duplicate()
+		for k in n:
+			x_try[k] += step[k]
+		var r_try := _terms(reach, x_try)
+		var cost_try := _dot(r_try, r_try)
+		if cost_try < cost:
+			x = x_try
+			r = r_try
+			cost = cost_try
+			lam *= 0.5
+		else:
+			lam *= 4.0
+		if sqrt(_dot(step, step)) < 1e-6:
+			break
+	return [cost, x]
+
+
+## What the search makes small at x: the other arm's terms (the main arm in its stance), or, with the main arm's gives,
+## those with the main arm given, what the gives cost, how far the main arm is past what it can do, and how far it is
+## into the torso itself.
+static func _terms(reach: Dictionary, x: PackedFloat64Array) -> PackedFloat64Array:
+	if x.size() == 4:
+		return _residual(reach, x, reach["goal"], reach["d"])
+	var held := _main(reach, x.slice(4))
+	var r := _residual(reach, x.slice(0, 4), held[3], held[4])
+	for k in range(4, 7):
+		r.push_back(GIVE * x[k])
+	r.append_array(_within(float(held[0][0]), float(held[0][1]), float(held[1][0])))
+	r.append_array(_clear(reach, held[2], reach["main_elbow"], reach["main_hand"], 0.0))
+	return r
+
+
+## The main arm given [fwd, side of the upper arm, bend of the elbow] from the stance: [its upper arm's angles, its
+## forearm's, the arm (_arm), where the second grip is, the item's direction from grip to second grip].
+static func _main(reach: Dictionary, give: PackedFloat64Array) -> Array:
+	var upper: Array = reach["upper"]
+	var fore: Array = reach["fore"]
+	var up := [float(upper[0]) + give[0], float(upper[1]) + give[1], float(upper[2])]
+	var fo := [float(fore[0]) + give[2], float(fore[1]), float(fore[2])]
+	var arm := _arm(reach["figure"], String(reach["main"]), up, fo)
+	var a_f: PackedFloat64Array = arm[1][0]
+	return [up, fo, arm, Vec64.add(Vec64.apply(a_f, reach["second"]), arm[1][1]), Vec64.apply(a_f, reach["along"])]
+
+
+## Where a point of the item is in the main hand's forearm frame (placed: in_hand).
+static func _in_place(position: Array, placed: Array) -> PackedFloat64Array:
 	var g := Vec64.v(float(position[0]), float(position[1]), float(position[2]))
-	return Vec64.add(Vec64.apply(a_f, Vec64.add(Vec64.apply(placed[0], g), placed[1])), t_f)
+	return Vec64.add(Vec64.apply(placed[0], g), placed[1])
 
 
-## The other arm at q (fwd, side, turn, elbow): [the arm (_arm), the hand's turn, its angle, where its palm is].
-static func _reach(reach: Dictionary, q: PackedFloat64Array) -> Array:
+## The other arm at q (fwd, side, turn, elbow), the item along d: [the arm (_arm), the hand's turn, its angle, where
+## its palm is].
+static func _reach(reach: Dictionary, q: PackedFloat64Array, d: PackedFloat64Array) -> Array:
 	var side := String(reach["side"])
 	var arm := _arm(reach["figure"], side, [q[0], q[1], float(reach["flip"]) * q[2]], [q[3], 0.0, 0.0])
 	var a_fo: PackedFloat64Array = arm[1][0]
 	var t_fo: PackedFloat64Array = arm[1][1]
-	var toward := Vec64.mul(reach["d"], float(reach["toward"]))
+	var toward := Vec64.mul(d, float(reach["toward"]))
 	var turned := capped_turn(reach["ahead"], Vec64.apply(Vec64.transpose(a_fo), toward), HAND_TURN)
 	var hpo: PackedFloat64Array = reach["hand"]
 	var at := Vec64.add(Vec64.apply(a_fo, Vec64.add(Vec64.apply(turned[0], Vec64.sub(reach["palm"], hpo)), hpo)), t_fo)
 	return [arm, turned[0], turned[1], at]
 
 
-## What the search makes small (lowpoly/held.py both_hands' residual, term for term).
-static func _residual(reach: Dictionary, q: PackedFloat64Array) -> PackedFloat64Array:
-	var got := _reach(reach, q)
+## The other arm's terms (lowpoly/held.py both_hands' residual, term for term), the second grip at goal, the item
+## along d.
+static func _residual(reach: Dictionary, q: PackedFloat64Array, goal: PackedFloat64Array,
+		d: PackedFloat64Array) -> PackedFloat64Array:
+	var got := _reach(reach, q, d)
 	var ang := float(got[2])
-	var miss := Vec64.sub(got[3], reach["goal"])
+	var miss := Vec64.sub(got[3], goal)
 	var r := PackedFloat64Array([20.0 * miss[0], 20.0 * miss[1], 20.0 * miss[2], 0.06 * minf(ang, HAND_TURN),
-		0.6 * maxf(0.0, ang - HAND_TURN),
-		0.3 * maxf(0.0, 5.0 - q[3]) + 0.3 * maxf(0.0, q[3] - 140.0),          # the elbow bends one way
-		0.3 * maxf(0.0, -15.0 - q[1]) + 0.3 * maxf(0.0, q[1] - 100.0),        # not far in across the chest, nor up
-		0.3 * maxf(0.0, -60.0 - q[0]) + 0.3 * maxf(0.0, q[0] - 150.0),        # the shoulder's swing
-		0.3 * maxf(0.0, absf(q[2]) - 110.0)])                                 # and twist
-	var arm: Array = got[0]
-	var elbow := Vec64.add(Vec64.apply(arm[0][0], reach["elbow"]), arm[0][1])
-	var wrist := Vec64.add(Vec64.apply(arm[1][0], reach["hand"]), arm[1][1])
+		0.6 * maxf(0.0, ang - HAND_TURN)])
+	r.append_array(_within(q[0], q[1], q[3]))
+	r.push_back(0.3 * maxf(0.0, absf(q[2]) - 110.0))                         # and the shoulder's twist
+	r.append_array(_clear(reach, got[0], reach["elbow"], reach["hand"], ARM_CLEAR))
+	return r
+
+
+## How far an arm's angles are past what it can do: the search's terms.
+static func _within(fwd: float, side: float, elbow: float) -> PackedFloat64Array:
+	return PackedFloat64Array([0.3 * maxf(0.0, 5.0 - elbow) + 0.3 * maxf(0.0, elbow - 140.0),   # the elbow bends one way
+		0.3 * maxf(0.0, -15.0 - side) + 0.3 * maxf(0.0, side - 100.0),   # not far in across the chest, nor up
+		0.3 * maxf(0.0, -60.0 - fwd) + 0.3 * maxf(0.0, fwd - 150.0)])     # the shoulder's swing
+
+
+## How far into the torso an arm's elbow, mid-forearm and wrist are (its boxes grown by margin): the search's terms.
+static func _clear(reach: Dictionary, arm: Array, elbow_at: PackedFloat64Array, hand_at: PackedFloat64Array,
+		margin: float) -> PackedFloat64Array:
+	var elbow := Vec64.add(Vec64.apply(arm[0][0], elbow_at), arm[0][1])
+	var wrist := Vec64.add(Vec64.apply(arm[1][0], hand_at), arm[1][1])
+	var r := PackedFloat64Array()
 	for p in [elbow, Vec64.mul(Vec64.add(elbow, wrist), 0.5), wrist]:
-		r.push_back(3.0 * maxf(0.0, torso_depth(reach["boxes"], p, ARM_CLEAR)))
+		r.push_back(3.0 * maxf(0.0, torso_depth(reach["boxes"], p, margin)))
 	return r
 
 
@@ -723,7 +788,7 @@ static func torso_depth(boxes: Array, p: PackedFloat64Array, margin: float) -> f
 	return best
 
 
-## M x = v for a 4 by 4 M (row by row), by elimination with the largest pivot (lowpoly/held.py solve4).
+## M x = v for a small square M (row by row), by elimination with the largest pivot (lowpoly/held.py solve4).
 static func solve4(m_in: PackedFloat64Array, v_in: PackedFloat64Array) -> PackedFloat64Array:
 	var m := m_in.duplicate()
 	var v := v_in.duplicate()

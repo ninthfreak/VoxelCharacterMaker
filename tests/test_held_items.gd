@@ -543,6 +543,21 @@ static func _holding_both(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(warned == (float(hold["miss"]) > HeldItemShape.SHORT_OF_GRIP),
 		"it warns only when the other hand falls short of the second grip (by %.2f units here)" % float(hold["miss"]),
 		"%s" % [f.warnings])
+	var give: Array = hold["give"]
+	t.check(give.size() == 3 and absf(float(give[1])) < 15.0,
+		"on the villager the main arm gives only a little from its stance (%.1f degrees sideways)" % float(give[1]))
+	var pike := GarmentItem.from_json("test_pike", rifle_case["item"], GarmentItem.HELD)
+	pike.second_grip = {"position": [0.0, 0.0, 40.0], "rotation": [0.0, 0.0, 0.0]}
+	w.add_item(pike)
+	req.held = [{"item": pike.id, "palette": "", "side": "R"}]
+	var far := LowpolyAssembler.assemble(library, req)
+	warned = false
+	for line in far.warnings:
+		warned = warned or "short of the second grip" in line
+	var far_hold := HeldItemShape.both_hands(far, pike, "R")
+	t.check(warned and float(far_hold["miss"]) > HeldItemShape.SHORT_OF_GRIP,
+		"a second grip past any arm's reach (40 up the item) is not reached, and the figure says so",
+		"miss %.2f, %s" % [float(far_hold["miss"]), far.warnings])
 
 	var rig := LowpolyRig.new()
 	rig.build(f, Poses.get_pose(Poses.MID_STRIDE))
