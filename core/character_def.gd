@@ -87,8 +87,9 @@ var cheeks: String = FacialHairSettings.NONE
 ## while the mustache is none.
 var mustache_shape: String = FacialHairSettings.DEFAULT_SHAPE
 ## A beard that hangs below the chin (owner, 2026-12): how far (0 none, 1 to 5: FacialHairSettings.HANG_WORDS) and its
-## tip (0 blunt to 3 pointed). With hair on the cheeks it grows from the whole jaw, otherwise from the chin. It was
-## a face accessory, the long beard, until then.
+## tip (0 blunt to 3 pointed, or 4 spreading: FacialHairSettings.SPREADING). With hair on the cheeks it grows from the
+## whole jaw, otherwise from the chin (where spreading is drawn blunt; the character keeps it). It was a face
+## accessory, the long beard, until then.
 var beard_hang: int = 0
 var beard_tip: int = FacialHairSettings.DEFAULT_TIP
 ## The face accessory: an item id ("" = none) and its palette ("" = the item's first).
@@ -175,8 +176,8 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	request.mustache_shape = FacialHairSettings.clean_shape(mustache_shape) if request.facial.has("mustache") \
 		else FacialHairSettings.DEFAULT_SHAPE
 	request.beard_hang = clampi(beard_hang, 0, FacialHairSettings.HANG_MAX)
-	request.beard_tip = clampi(beard_tip, 0, FacialHairSettings.TIP_MAX) if request.beard_hang > 0 \
-		else FacialHairSettings.DEFAULT_TIP
+	request.beard_tip = FacialHairSettings.drawn_tip(request.facial, beard_tip) if request.beard_hang > 0 \
+		else FacialHairSettings.DEFAULT_TIP                  # spreading from the chin is drawn blunt
 	request.glasses = glasses_settings()
 	request.mask = mask_settings(wardrobe)
 	if not request.mask.is_empty():

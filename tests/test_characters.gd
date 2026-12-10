@@ -53,6 +53,31 @@ static func _hanging_beard(t: TestReport, library: LowpolyLibrary) -> void:
 		and chin.warnings.is_empty() and jaw.warnings.is_empty(),
 		"bare-cheeked it hangs from the chin (130 polygons: 16 round, 8 sections under the lip); with hair on the cheeks, from the whole jaw (202: 20 round, 3 rings on the face, 8 below)",
 		"%d / %d" % [count.call(chin, "shape:beard"), count.call(jaw, "shape:beard")])
+	# spreading (Karl Marx's): from the jaw it goes out to a broad end, wider than the narrow beard; from the chin it is
+	# drawn blunt, and the character keeps it
+	var width := func(f: LowpolyFigure) -> float:
+		var lo := INF
+		var hi := -INF
+		for p in f.polygons:
+			if String(p["by"]) == LowpolyAssembler.BEARD:
+				for k in p["corners"]:
+					lo = minf(lo, f.points[k].x)
+					hi = maxf(hi, f.points[k].x)
+		return hi - lo
+	who.beard_tip = FacialHairSettings.SPREADING
+	var spread := LowpolyAssembler.assemble(library, who.make_request(w))
+	t.check(count.call(spread, "shape:beard") == 281 and width.call(spread) > width.call(jaw) + 0.1 and spread.warnings.is_empty(),
+		"spreading from the jaw: 281 polygons (20 round, 3 rings on the face, 8 straight to the end, 3 rolling it under, "
+		+ "a point closing it), wider than the narrow one", "%d, %.2f wide against %.2f" % [count.call(spread, "shape:beard"),
+		width.call(spread), width.call(jaw)])
+	who.cheeks = FacialHairSettings.NONE
+	var bare_spread := who.make_request(w)
+	t.check(bare_spread.beard_tip == 0 and who.beard_tip == FacialHairSettings.SPREADING
+		and count.call(LowpolyAssembler.assemble(library, bare_spread), "shape:beard") == 130
+		and FacialHairSettings.describe_hang(who.facial(), who.beard_hang, who.beard_tip).ends_with("from the chin, blunt"),
+		"spreading needs hair on the cheeks: from the chin it is drawn blunt, and the character keeps it")
+	who.cheeks = "medium"
+	who.beard_tip = FacialHairSettings.DEFAULT_TIP
 	# over a lowered hood: built after it, so that it lies over the collar, and the collar is as it is with no beard
 	var cloaked := CharacterDef.from_json("cloaked", who.to_json())
 	cloaked.worn = w.outfit("traveling")

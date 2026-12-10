@@ -231,7 +231,7 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
 - **A beard can hang below the chin** (owner, 2026-12: Karl Marx's beard grows "not just from the chin but from the
   whole bottom of the face"). Two more values on the character (`CharacterDef.beard_hang`, `beard_tip`, wardrobe
   file version 21): how far it hangs (none, upper chest, chest, lower chest, belly, waist) and its tip (blunt,
-  tapered, narrow, pointed). With hair on the cheeks it grows from the whole jaw, ear to ear; otherwise from the
+  tapered, narrow, pointed; or spreading, below). With hair on the cheeks it grows from the whole jaw, ear to ear; otherwise from the
   chin. Its color is the hair color. On the Character tab under the four areas; the tip is grayed out while none
   hangs (`lowpoly/renders/beards_hanging.png`). **It is one piece with the facial hair it grows from** (owner,
   2026-12, on the first build: it looked "tacked on like a separate piece"; on the rebuild, "these beards look much
@@ -241,6 +241,16 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   three lines on mock-ups (owner: "build it with lower and smooth"; `docs/NOTES.md` 4zzzt). It took the place of the long beard item (a face accessory with
   length, width, point and jut): an older file's long beard becomes these two values on each character that wore it,
   and the item is dropped.
+  **The tip can also be spreading** (owner, 2026-12, on Karl Marx's beard and Ultron's human form's: "The tapering,
+  even a rough subtle taper, is exactly what Ultron and Marx' beards don't do. Their beards just go out"; on the
+  mock-up, "add it as a choice, it's good enough"; wardrobe file version 24, `beard_tip` 4). From its edge on the
+  cheeks its sides go out in one straight line to a broad end, a quarter of a unit wider each side for each unit down,
+  so a longer one is wider at its end; no bulge and no taper. The end is rounded off: an arc seen from the front,
+  rising to the chest seen from the side, rolled under. First in the tip menu. It needs hair on the cheeks: from the
+  chin it is drawn blunt, and the menu grays it out there, saying why; the character keeps it
+  (`lowpoly/renders/beards_hanging.png`; `docs/NOTES.md` 4zzzu). A first mock-up that made a beard fuller instead
+  (standing out further, spreading wider below the jaw and then narrowing) was rejected: "a bulging area in the
+  middle, which looks wrong under any circumstances", and it still tapered.
 - **Hair is the character's own too: a cut, and three parts** (owner, 2026-12, after asking whether hair should
   "be treated completely differently" and seeing mock-ups: "Go ahead and build it"; NOTES 4zzn). Seven values and a
   tie color on a saved character (`HairSettings`, `CharacterDef`), in its hair color:

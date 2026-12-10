@@ -4325,6 +4325,39 @@ stuck out past the face like a blade. The owner chose B.
   which reads as cut rather than grown. Light beards show a bright rim along the bottom edges of each section under a
   strong light. A hand reaching forward still goes through it.
 
+## 4zzzu. The spreading beard, Karl Marx's (owner, 2026-12: "Karl Marx and Ultron's human avatar aren't quite covered by these. Can we get a beard like that, too?"; on the first mock-up, "a bulging area in the middle ... and they also still taper down to a thinner end ... Their beards just go out"; on the second, "Yes, add it as a choice, it's good enough")
+
+- **One more tip, not a new value**: a beard's tip can be 4, spreading (`drawn.SPREADING`,
+  `FacialHairSettings.SPREADING`), beside blunt, tapered, narrow and pointed. The editor's Tip menu lists it first
+  (`TIP_ORDER`); the default tip is still narrow. Wardrobe and character files are version 24; an older build does
+  not open a file with it rather than draw it pointed.
+- **From the jaw only**: it needs hair on the cheeks. With bare cheeks the beard grows from the chin and is drawn
+  blunt (`FacialHairSettings.drawn_tip`; the request carries the drawn tip, the character keeps spreading, so putting
+  the cheeks back brings it back). The editor grays the menu entry out there and says why; the Who line says "from
+  the chin, blunt".
+- **The rule** (`drawn.spread_beard`, `LowpolyDrawn.spread_beard`): the top of the jaw beard is the same as the other
+  tips (`_jaw_top`: its edge on the facial hair and the rings down the face). From the top ring's widest point, each
+  side goes out in one straight line, 0.25 for each unit down (`SPREAD_SLOPE`); the two rings below the edge are
+  widened to it. Below the jaw each strand goes straight from the jaw ring to the end (`SPREAD_SHARES`, eight
+  sections), so nothing bulges and nothing narrows. Its end is a half superellipse 4 deep (`SPREAD_THICK`, square
+  2.2) at the side lines' width, its back on the chest; the end is a shallow bowl, lowest at the front middle and
+  1.5 higher at the corners and on the chest (`SPREAD_ARC`: an arc from the front, no heel on the chest from the
+  side); and it is rolled under by a quarter circle of 1.5 (`SPREAD_ROLL`, at 35, 65 and 90 degrees). The bottom is
+  closed by a point in its middle, not one face (one face folded into a tooth when cut into triangles). Each section
+  is held in front of the chest and at least `LEAST` in front of what is behind it (without that, a collar or the
+  bust came forward of it in 90 of 180 tries and left it open).
+- **Cost**: 558 triangles (281 faces), against 436 for the other jaw beards.
+- **The mock-up that was turned down**: "fullness" (close, thick, bushy) stood the beard out further and spread it
+  below the jaw, but it still narrowed to the end and bulged in the middle. Marx's and Spader's beards do neither.
+- **Checked**: the Python and the game make the same corners (two new expected cases: a long full beard on a heavy
+  boxy head, and a goatee on a heart head drawn blunt from the chin); `check.py` holds it on every key body and hang
+  to one closed surface facing out, mirrored, nothing of the figure under the chin inside, and each section below the
+  jaw wider than the one above down to its end (19.9 to 22.8 across at the end). The Godot tests try it in the request and in the editor (the menu
+  grays out without cheeks, undo brings it back).
+- **Weak spots**: it is a choice that is "good enough" (owner), not a likeness: at the waist it is wider than the
+  shoulders, which only a few real beards are. The end is one smooth roll; a real one is ragged. Its sides are
+  straight from the cheeks, so from the front there is a corner beside each ear where they start.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

@@ -11,9 +11,9 @@ extends RefCounted
 ## its anchor's own directions: a across (outward at a shoulder), b out from the anchor, c the third direction.
 ##
 ##   beard       the character's own (two values, not an item: CharacterDef.beard_hang, beard_tip): how far it hangs
-##               below the chin and its tip, blunt to pointed; one piece with the facial hair it grows from. With hair
-##               on the cheeks it grows from the whole jaw (jaw_beard); otherwise from under the lower lip, over the
-##               chin (chin_beard)
+##               below the chin and its tip, blunt to pointed, or spreading; one piece with the facial hair it grows
+##               from. With hair on the cheeks it grows from the whole jaw (jaw_beard; spreading, spread_beard);
+##               otherwise from under the lower lip, over the chin (chin_beard; spreading is drawn blunt there)
 ##   ponytail    from the back of the head, clear of the back and the hair: height, length, thickness, tie
 ##   bun         on top, at the back or at the nape: position, size
 ##   horns       a pair, from the brow: length, curve, spread, thickness
@@ -60,6 +60,16 @@ const BULGE := 0.45                  ## how far its front stands forward of a st
 const CHIN_BULGE := 0.72             ## the same, from the chin
 const TIP_THICK: Array[float] = [1.3, 1.1, 0.9, 0.6]   ## how thick it is at the tip, front to back, by tip
 const LEAST := 1.0                   ## the least a section is thick, front to back
+# The spreading beard (FacialHairSettings.SPREADING; owner, 2026-12, on Karl Marx's and Ultron's human form's: "Their
+# beards just go out"). From the jaw only: from the chin it is drawn blunt. spread_beard.
+const SPREAD_SLOPE := 0.25           ## each side goes out this far for each unit down, from the top edge's widest point
+const SPREAD_THICK := 4.0            ## how deep its end is, front to back
+const SPREAD_SQUARE := 2.2           ## its end's roundness in front: 2 an ellipse, more is boxier (flat on the chest behind)
+const SPREAD_N := 48                 ## its end's outline: this many edges round the front
+const SPREAD_ARC := 1.5              ## its end's corners, and its back on the chest, this much higher than its middle in front
+const SPREAD_ROLL := 1.5             ## its end is rolled under by a quarter circle this big, all round
+const SPREAD_SHARES: Array[float] = [0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 1.0]   ## its sections from the jaw to the end
+const SPREAD_TURNS: Array[float] = [35.0, 65.0, 90.0]   ## the rolled end's sections: degrees round the quarter circle
 
 static var X := PackedFloat64Array([1.0, 0.0, 0.0])
 static var Y := PackedFloat64Array([0.0, 1.0, 0.0])
@@ -91,7 +101,7 @@ static func beard_length(hang: int) -> float:
 ## The character's beard on the dressed figure (beard_params): its polygons, [] for no hang.
 static func beard(fit: LowpolyShapes.Fit, params: Dictionary, colors: Dictionary) -> Array:
 	var hang := clampi(int(params.get("hang", 0)), 0, 5)
-	var tip := clampi(int(params.get("tip", FacialHairSettings.DEFAULT_TIP)), 0, 3)
+	var tip := clampi(int(params.get("tip", FacialHairSettings.DEFAULT_TIP)), 0, FacialHairSettings.TIP_MAX)
 	if hang < 1:
 		return []
 	var m := LowpolyHood.Measure.of(fit)
@@ -235,12 +245,10 @@ static func _edge(m: LowpolyHood.Measure, cy: float, dx: float, dy: float) -> fl
 	return h0 + (float(knots[k + 1][1]) - h0) * (phi - p0) / (float(knots[k + 1][0]) - p0)
 
 
-## A beard grown from the whole jaw, ear to ear: [rings of points top to tip (one point for a pointed tip), their
-## centers]. lowpoly/drawn.py jaw_beard says how. P: the dressed figure's corners (flat), the head's and the neck's
-## left out. lift: how far the facial hair it grows from stands off the face.
-static func jaw_beard(m: LowpolyHood.Measure, hang: int, tip: int, P: PackedFloat64Array, lift: float) -> Array:
+## The jaw beard's rings on the face, top to the jaw: [rings, centers, ear_back, cy, dirs]. lowpoly/drawn.py _jaw_top
+## says how. (CX, cy): the center its strands go out from, the ways dirs ([dx, dy] each).
+static func _jaw_top(m: LowpolyHood.Measure, lift: float) -> Array:
 	var dz := m.dz
-	var point := clampi(tip, 0, 3)
 	var ear_back := CY - JAW_BACK
 	var front_jaw := INF
 	for p in _ring_at(m, JAW_Z):
@@ -271,6 +279,21 @@ static func jaw_beard(m: LowpolyHood.Measure, hang: int, tip: int, P: PackedFloa
 			ring.append(Vec64.v(CX + (reach + out) * dx, minf(cy + (reach + out) * dy, ear_back), z + dz))
 		rings.append(ring)
 		centers.append(Vec64.v(CX, cy, JAW_Z + dz))
+	return [rings, centers, ear_back, cy, dirs]
+
+
+## A beard grown from the whole jaw, ear to ear: [rings of points top to tip (one point for a pointed tip), their
+## centers]. lowpoly/drawn.py jaw_beard says how; the spreading tip is spread_beard. P: the dressed figure's corners
+## (flat), the head's and the neck's left out. lift: how far the facial hair it grows from stands off the face.
+static func jaw_beard(m: LowpolyHood.Measure, hang: int, tip: int, P: PackedFloat64Array, lift: float) -> Array:
+	if tip == FacialHairSettings.SPREADING:
+		return spread_beard(m, hang, P, lift)
+	var dz := m.dz
+	var point := clampi(tip, 0, 3)
+	var made := _jaw_top(m, lift)
+	var rings: Array = made[0]
+	var centers: Array = made[1]
+	var ear_back := float(made[2])
 	var top: Array = rings[2]
 	var a0 := 0.0
 	var front0 := INF
@@ -305,6 +328,111 @@ static func jaw_beard(m: LowpolyHood.Measure, hang: int, tip: int, P: PackedFloa
 	return [rings, centers]
 
 
+## The jaw beard with the spreading tip: [rings of points top to end, their centers]. lowpoly/drawn.py spread_beard
+## says how: its sides one straight line out from the top edge's widest point to a broad end, rounded in front, flat
+## on the chest, its corners and its back higher than its middle in front, rolled under and closed by a point.
+static func spread_beard(m: LowpolyHood.Measure, hang: int, P: PackedFloat64Array, lift: float) -> Array:
+	var dz := m.dz
+	var made := _jaw_top(m, lift)
+	var rings: Array = made[0]
+	var centers: Array = made[1]
+	var ear_back := float(made[2])
+	var dirs: Array = made[4]
+	var top: Array = rings[0]
+	var widest := 0
+	for i in top.size():
+		if absf((top[i] as PackedFloat64Array)[0] - CX) > absf((top[widest] as PackedFloat64Array)[0] - CX):
+			widest = i
+	var wt := absf((top[widest] as PackedFloat64Array)[0] - CX)
+	var zt := (top[widest] as PackedFloat64Array)[2]
+	for r in [1, 2]:                                     # on the face: never narrower than its sides
+		var ring: Array = rings[r]
+		var zsum := 0.0
+		var a := 0.0
+		for q in ring:
+			zsum += (q as PackedFloat64Array)[2]
+			a = maxf(a, absf((q as PackedFloat64Array)[0] - CX))
+		var k := maxf(1.0, (wt + SPREAD_SLOPE * (zt - zsum / ring.size())) / a)
+		var wider: Array = []
+		for q in ring:
+			var qq: PackedFloat64Array = q
+			wider.append(Vec64.v(CX + (qq[0] - CX) * k, qq[1], qq[2]))
+		rings[r] = wider
+	var jaw: Array = rings[2]
+	var ze := CHIN_Z + dz - beard_length(hang) + SPREAD_ROLL   # the middle of its end, before it is rolled under
+	var wb := wt + SPREAD_SLOPE * (zt - (ze + SPREAD_ARC))
+	var back := minf(ear_back, _chest(P, ze, wb))
+	var e := 2.0 / SPREAD_SQUARE                         # its end: rounded in front, flat on the chest
+	var outline: Array = []
+	for k in SPREAD_N + 1:
+		var f := PI * k / SPREAD_N
+		outline.append(PackedFloat64Array([CX + wb * signf(cos(f)) * pow(absf(cos(f)), e),
+			back - SPREAD_THICK * pow(absf(sin(f)), e)]))
+	var ce_y := back - 0.45 * SPREAD_THICK
+	var end: Array = []
+	for d in dirs:                                       # lowest in front in the middle
+		var dx := float(d[0])
+		var dy := float(d[1])
+		var r := _ray(outline, CX, ce_y, dx, dy)
+		var x := CX + r * dx
+		var y := ce_y + r * dy
+		var u := absf(x - CX) / wb
+		var v := (y - (back - SPREAD_THICK)) / SPREAD_THICK
+		end.append(Vec64.v(x, minf(y, back), ze + SPREAD_ARC * minf(1.0, u * u + v * v)))
+	for f in SPREAD_SHARES:                              # straight from the jaw to its end
+		var ring: Array = []
+		var zsum := 0.0
+		var a := 0.0
+		var front := INF
+		for i in jaw.size():
+			var q := Vec64.add(Vec64.mul(jaw[i], 1.0 - f), Vec64.mul(end[i], f))
+			ring.append(q)
+			zsum += q[2]
+			a = maxf(a, absf(q[0] - CX))
+			front = minf(front, q[1])
+		var z := zsum / ring.size()
+		var behind := minf(ear_back, _chest(P, z, maxf(a, 1.0)))
+		var push := maxf(0.0, front - (behind - LEAST))   # forward over what is there, never thinner
+		var placed: Array = []
+		for q in ring:
+			var qq: PackedFloat64Array = q
+			placed.append(Vec64.v(qq[0], minf(qq[1] - push, behind), qq[2]))
+		rings.append(placed)
+		centers.append(Vec64.v(CX, ce_y, z))
+	var last: Array = rings[rings.size() - 1]
+	var ysum := 0.0
+	var flat := -INF
+	for q in last:
+		ysum += (q as PackedFloat64Array)[1]
+		flat = maxf(flat, (q as PackedFloat64Array)[1])
+	var cr_y := ysum / last.size()
+	for turn in SPREAD_TURNS:                            # its end rolled under
+		var t := deg_to_rad(turn)
+		var ring: Array = []
+		var zsum := 0.0
+		for q in last:
+			var qq: PackedFloat64Array = q
+			var vx := qq[0] - CX
+			var vy := 0.0 if qq[1] > flat - 1e-3 else qq[1] - cr_y   # on the chest: it stays there
+			var n := sqrt(vx * vx + vy * vy)
+			var inset := minf(SPREAD_ROLL * (1.0 - cos(t)), 0.8 * n)
+			var z := qq[2] - SPREAD_ROLL * sin(t)
+			ring.append(Vec64.v(qq[0] - inset * (vx / maxf(n, 1e-9)), qq[1] - inset * (vy / maxf(n, 1e-9)), z))
+			zsum += z
+		rings.append(ring)
+		centers.append(Vec64.v(CX, cr_y, zsum / ring.size()))
+	last = rings[rings.size() - 1]                       # closed by a point under the middle, level with its lowest
+	ysum = 0.0
+	var low := INF
+	for q in last:
+		ysum += (q as PackedFloat64Array)[1]
+		low = minf(low, (q as PackedFloat64Array)[2])
+	var pt := Vec64.v(CX, ysum / last.size(), low)
+	rings.append([pt])
+	centers.append(pt)
+	return [rings, centers]
+
+
 static func _signed_pow(u: float, e: float) -> float:
 	return signf(u) * pow(absf(u), e)
 
@@ -326,7 +454,7 @@ static func _section(a: float, front: float, back: float) -> Array:
 ## neck's left out. lift: how far the chin's facial hair stands off the face (0 for none).
 static func chin_beard(m: LowpolyHood.Measure, hang: int, tip: int, P: PackedFloat64Array, lift: float) -> Array:
 	var dz := m.dz
-	var point := clampi(tip, 0, 3)
+	var point := 0 if tip == FacialHairSettings.SPREADING else clampi(tip, 0, 3)   # spreading: from the jaw only
 	var front0 := INF
 	for p in _ring_at(m, LowpolyFacialHair.MOUTH_FLOOR):
 		front0 = minf(front0, (p as PackedFloat64Array)[1])

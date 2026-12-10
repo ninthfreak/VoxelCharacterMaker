@@ -76,7 +76,7 @@ extends RefCounted
 ##  20  a saved character's mustache has a shape (owner, 2026-12; FacialHairSettings.MUSTACHE_SHAPES):
 ##      "mustache_shape", full, toothbrush, pencil or walrus. An older file's character has the full one, as it had.
 ##  21  a saved character's beard can hang below the chin (owner, 2026-12): "beard_hang", 0 for none or 1 to 5, and
-##      "beard_tip", 0 blunt to 3 pointed. With hair on the cheeks it grows from the whole jaw, otherwise from the
+##      "beard_tip", 0 blunt to 3 pointed (4, spreading, since 24). With hair on the cheeks it grows from the whole jaw, otherwise from the
 ##      chin. There is no long beard item: an older file's face accessories with a long beard are left out as it is
 ##      read, and a character that wore one has its length as the hang and its point as the tip (its width, its lean
 ##      and a color of its own are lost; it is the hair color now). A long beard on any other item is left off it.
@@ -86,11 +86,14 @@ extends RefCounted
 ##  23  three more special shapes, for a suit (owner, 2026-12; LowpolyFront): "front" (an open front: "depth", "lapels",
 ##      "cutaway"), "collar" ("style") and "tie" ("kind"), and a skirt's length can be "to_seat" (a tailcoat's tails).
 ##      An older file has none, and reads as it did.
+##  24  a beard's tip can be 4, spreading (owner, 2026-12; FacialHairSettings.SPREADING): from the cheeks it goes out
+##      to a broad end, as Karl Marx's does. An older file has none, and reads as it did; an older build does not open a
+##      file that has it, rather than draw it pointed.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 23                 ## 23: an open front, a collar, a tie (22: hats made of parts; 21: a beard...)
+const VERSION := 24                 ## 24: a spreading beard (23: an open front, a collar, a tie; 22: hats made of parts...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed

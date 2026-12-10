@@ -88,8 +88,9 @@ def _sec(a, b, c, w, t, role):
 # (jaw_beard); otherwise it grows from under the lower lip, over the chin (chin_beard). Below, it narrows as it hangs
 # (PROFILE, by the tip), its front rounded and leaning to the tip, its back flat on the chest.
 HANGS = (0, 1, 2, 3, 4, 5)       # 0: none
-TIPS = (0, 1, 2, 3)              # blunt to pointed
+TIPS = (0, 1, 2, 3, 4)           # blunt to pointed, and spreading (SPREADING)
 DEFAULT_TIP = 2                  # the tip of a beard given none (narrow)
+SPREADING = 4                    # the tip that does not narrow: it goes out to a broad end (spread_beard; from the jaw only)
 CHIN_Z = 26.0                    # the head's lowest ring: a beard hangs beard_length below it (head heights)
 JAW_Z = 27.5                     # the jaw beard's rows on the face end here, at the jaw (head heights)
 JAW_BACK = 0.6                   # its back at the jaw, this far in front of the head's depth center (the ear is just behind)
@@ -118,6 +119,17 @@ BULGE = 0.45                     # how far its front stands forward of a straigh
 CHIN_BULGE = 0.72                # the same, from the chin
 TIP_THICK = {0: 1.3, 1: 1.1, 2: 0.9, 3: 0.6}   # how thick it is at the tip, front to back, by tip
 LEAST = 1.0                      # the least a section is thick, front to back
+# The spreading beard (owner, 2026-12, on Karl Marx's and Ultron's human form's: "The tapering, even a rough subtle
+# taper, is exactly what Ultron and Marx' beards don't do. Their beards just go out"). From the jaw only.
+SPREAD_SLOPE = 0.25              # each side goes out this far for each unit down, from the top edge's widest point
+SPREAD_THICK = 4.0               # how deep its end is, front to back
+SPREAD_SQUARE = 2.2              # its end's roundness in front: 2 an ellipse, more is boxier (flat on the chest behind)
+SPREAD_N = 48                    # its end's outline: this many edges round the front
+SPREAD_ARC = 1.5                 # its end's corners, and its back on the chest, are this much higher than its middle in
+                                 # front: an arc seen from the front, rising to the chest seen from the side
+SPREAD_ROLL = 1.5                # its end is rolled under by a quarter circle this big, all round
+SPREAD_SHARES = (0.12, 0.25, 0.38, 0.5, 0.62, 0.75, 0.88, 1.0)   # its sections from the jaw to the end, straight
+SPREAD_TURNS = (35.0, 65.0, 90.0)   # the rolled end's sections: degrees round the quarter circle
 
 
 def beard_length(hang):
@@ -193,14 +205,12 @@ def _edge(m, c, d):
     return h0 + (h1 - h0) * (phi - p0) / (p1 - p0)
 
 
-def jaw_beard(m, hang, tip, P, lift):
-    """A beard grown from the whole jaw, ear to ear: rings of points top to tip (one point for a pointed tip), and
-    their centers. Its top ring lies on the facial hair (lift: how far that stands off the face) along the beard's
-    own edge on the face; two more rings down to the jaw stand further out (up to SIDE_LIFT at the sides, CHIN_LIFT at
-    the chin) and never in where the face slopes in below them; all are cut flat in front of the ears. Below the jaw
-    each section is the jaw's outline, as wide as PROFILE says, its front a rounded line to the tip, its back flat on
-    the chest, CLEAR of it. P: the dressed figure's corners, the head's and the neck's left out."""
-    dz = m.dz; point = int(np.clip(int(tip), 0, 3))
+def _jaw_top(m, lift):
+    """The jaw beard's rings on the face, top to the jaw: (rings, centers, ear_back, c, dirs). Its top ring lies on the
+    facial hair (lift: how far that stands off the face) along the beard's own edge on the face; two more rings down to
+    the jaw stand further out (up to SIDE_LIFT at the sides, CHIN_LIFT at the chin) and never in where the face slopes
+    in below them; all are cut flat in front of the ears. c: the center its strands go out from, the ways dirs."""
+    dz = m.dz
     ear_back = CY - JAW_BACK
     jaw = _ring_at(m, JAW_Z)[:, :2]
     c = np.array([CX, 0.5 * (float(jaw[:, 1].min()) + ear_back)])
@@ -216,6 +226,17 @@ def jaw_beard(m, hang, tip, P, lift):
             q = c + (max(_ray(_ring_at(m, zz)[:, :2], c, d) for zz in zs) + out) * d
             ring.append(np.array([q[0], min(q[1], ear_back), z + dz]))
         rings.append(ring); centers.append(np.array([CX, c[1], JAW_Z + dz]))
+    return rings, centers, ear_back, c, dirs
+
+
+def jaw_beard(m, hang, tip, P, lift):
+    """A beard grown from the whole jaw, ear to ear: rings of points top to tip (one point for a pointed tip), and
+    their centers. On the face, _jaw_top's rings. Below the jaw each section is the jaw's outline, as wide as PROFILE
+    says, its front a rounded line to the tip, its back flat on the chest, CLEAR of it; or, for the spreading tip, it
+    goes out to a broad end (spread_beard). P: the dressed figure's corners, the head's and the neck's left out."""
+    if int(tip) == SPREADING: return spread_beard(m, hang, P, lift)
+    dz = m.dz; point = int(np.clip(int(tip), 0, 3))
+    rings, centers, ear_back, c, dirs = _jaw_top(m, lift)
     top = [q[:2] for q in rings[-1]]
     a0 = max(abs(q[0] - CX) for q in top); front0 = min(q[1] for q in top)
     z0 = JAW_Z + dz; L = z0 - (CHIN_Z + dz - beard_length(hang))
@@ -230,6 +251,61 @@ def jaw_beard(m, hang, tip, P, lift):
             pt = np.array([CX, front + 0.4, z]); rings.append([pt]); centers.append(pt); continue
         rings.append([np.array([CX + (q[0] - CX) * a / a0, min(front + (q[1] - front0), back), z]) for q in top])
         centers.append(np.array([CX, 0.5 * (front + back), z]))
+    return rings, centers
+
+
+def spread_beard(m, hang, P, lift):
+    """The jaw beard with the spreading tip (Karl Marx's, Ultron's human form's): rings of points top to end, and their
+    centers. On the face, _jaw_top's rings, widened where they are narrower than its sides. Its sides go out in one
+    straight line (SPREAD_SLOPE) from the top edge's widest point to the end's corners, which are SPREAD_ARC higher
+    than its middle in front, as is its back on the chest; the end is rounded in front (SPREAD_SQUARE), SPREAD_THICK
+    deep, flat on the chest behind, CLEAR of it. Below the jaw every strand runs straight to the end, the front never less than LEAST in front of what is
+    behind it; the end is then rolled under by a quarter circle SPREAD_ROLL big, and closed by a point under its
+    middle. P: the dressed figure's corners, the head's and the neck's left out."""
+    dz = m.dz
+    rings, centers, ear_back, c, dirs = _jaw_top(m, lift)
+    top = rings[0]
+    widest = max(range(len(top)), key=lambda i: abs(top[i][0] - CX))
+    wt = abs(top[widest][0] - CX); zt = top[widest][2]
+    half = lambda z: wt + SPREAD_SLOPE * (zt - z)                    # its sides, half its width at a height
+    for r in (1, 2):                                                 # on the face: never narrower than its sides
+        z = sum(q[2] for q in rings[r]) / len(rings[r])
+        k = max(1.0, half(z) / max(abs(q[0] - CX) for q in rings[r]))
+        rings[r] = [np.array([CX + (q[0] - CX) * k, q[1], q[2]]) for q in rings[r]]
+    jaw = rings[-1]
+    ze = CHIN_Z + dz - beard_length(hang) + SPREAD_ROLL              # the middle of its end, before it is rolled under
+    wb = half(ze + SPREAD_ARC)
+    back = min(ear_back, _chest(P, ze, wb))
+    e = 2.0 / SPREAD_SQUARE                                          # its end: rounded in front, flat on the chest
+    outline = np.array([[CX + wb * np.sign(np.cos(f)) * abs(np.cos(f)) ** e, back - SPREAD_THICK * abs(np.sin(f)) ** e]
+                        for f in np.pi * np.arange(SPREAD_N + 1) / SPREAD_N])
+    ce = np.array([CX, back - 0.45 * SPREAD_THICK])
+    end = []
+    for d in dirs:                                                   # lowest in front in the middle: higher to the
+        xy = ce + _ray(outline, ce, d) * d                           # corners and back to the chest by SPREAD_ARC
+        u = abs(xy[0] - CX) / wb; v = (xy[1] - (back - SPREAD_THICK)) / SPREAD_THICK
+        end.append(np.array([xy[0], min(xy[1], back), ze + SPREAD_ARC * min(1.0, u * u + v * v)]))
+    for f in SPREAD_SHARES:                                          # straight from the jaw to its end
+        ring = [(1.0 - f) * p + f * q for p, q in zip(jaw, end)]
+        z = sum(q[2] for q in ring) / len(ring)
+        behind = min(ear_back, _chest(P, z, max(max(abs(q[0] - CX) for q in ring), 1.0)))
+        push = max(0.0, min(q[1] for q in ring) - (behind - LEAST))  # forward over what is there, never thinner
+        rings.append([np.array([q[0], min(q[1] - push, behind), q[2]]) for q in ring])
+        centers.append(np.array([CX, ce[1], z]))
+    last = rings[-1]
+    cr = np.array([CX, sum(q[1] for q in last) / len(last)]); flat = max(q[1] for q in last)
+    for t in np.radians(SPREAD_TURNS):                               # its end rolled under
+        ring = []
+        for q in last:
+            v = q[:2] - cr
+            if q[1] > flat - 1e-3: v = np.array([v[0], 0.0])         # on the chest: it stays there
+            n = float(np.sqrt(v[0] * v[0] + v[1] * v[1]))
+            xy = q[:2] - min(SPREAD_ROLL * (1.0 - np.cos(t)), 0.8 * n) * (v / max(n, 1e-9))
+            ring.append(np.array([xy[0], xy[1], q[2] - SPREAD_ROLL * np.sin(t)]))
+        rings.append(ring); centers.append(np.array([CX, cr[1], sum(q[2] for q in ring) / len(ring)]))
+    last = rings[-1]                                                 # closed by a point under the middle, level with
+    pt = np.array([CX, sum(q[1] for q in last) / len(last), min(q[2] for q in last)])   # its lowest: not one flat
+    rings.append([pt]); centers.append(pt)                           # polygon, as its end is not level
     return rings, centers
 
 
@@ -250,7 +326,7 @@ def chin_beard(m, hang, tip, P, lift):
     skin, under the mouth (facial_hair.MOUTH_FLOOR), CHIN_HALF wide; it widens over the chin and narrows as it hangs
     (CHIN_PROFILE), its front rounded, its back in the face over the chin and then one line down to the chest,
     CLEAR of it. P: the dressed figure's corners, the head's and the neck's left out."""
-    dz = m.dz; point = int(np.clip(int(tip), 0, 3))
+    dz = m.dz; point = 0 if int(tip) == SPREADING else int(np.clip(int(tip), 0, 3))   # spreading: from the jaw only
     front0 = float(_ring_at(m, fh.MOUTH_FLOOR)[:, 1].min()) - lift; a0 = CHIN_HALF
     top = []
     for k in range(CHIN_N):
@@ -434,7 +510,7 @@ def beard_params(hang, tip, values):
 def beard(fit, params, colors):
     """The character's beard on the dressed figure (beard_params): [polygon dicts], [] for no hang."""
     import dress
-    hang = int(np.clip(int(params.get("hang", 0)), 0, 5)); tip = int(np.clip(int(params.get("tip", DEFAULT_TIP)), 0, 3))
+    hang = int(np.clip(int(params.get("hang", 0)), 0, 5)); tip = int(np.clip(int(params.get("tip", DEFAULT_TIP)), 0, SPREADING))
     if hang < 1: return []
     m = hd._Measure(fit)
     P = np.array([v for q in fit._polys if not q["hidden"] and q["piece"] != "head" and q.get("band") != "neck" for v in q["pts"]])

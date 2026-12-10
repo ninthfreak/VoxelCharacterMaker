@@ -739,9 +739,10 @@ else:
            "once it is more than stubble the mouth is cut where it hangs over it, and under stubble the mouth is whole")
 
     # ---- a beard that hangs (drawn.beard; owner, 2026-12): two values on the character, from the whole jaw with hair
-    # on the cheeks, else from the chin. On every key body, at every hang and both ends of the tip: one closed surface
-    # facing out, the same on both sides, and below the chin no corner of the figure under it (clothes or skin, but
-    # for the neck and the collar band, which the jaw beard wraps) inside it. And every other shape of its own, at
+    # on the cheeks, else from the chin. On every key body, at every hang, at both ends of the tip and spreading: one
+    # closed surface facing out, the same on both sides, and no corner of the figure under it (clothes or skin, but
+    # the head, the neck and the collar band, which the jaw beard wraps) inside it; a spreading beard wider at every
+    # section below the jaw than at the one above, down to its end (no taper). And every other shape of its own, at
     # every setting, on two bodies: closed and facing out (a face turned in is not drawn).
     import drawn as dr, hood as hoods, itertools
 
@@ -754,19 +755,23 @@ else:
             for i in range(1, len(q["pts"]) - 1): volume += float(np.dot(q["pts"][0], np.cross(q["pts"][i], q["pts"][i + 1])))
         return bool(polys) and volume > 0.0 and all(c == 1 and edges.get((e[1], e[0]), 0) == 1 for e, c in edges.items())
 
-    def inside(ring, pts):
-        """Which of pts (x, y) lie inside the closed ring of (x, y) points."""
-        hit = np.zeros(len(pts), bool)
-        for i in range(len(ring)):
-            a, b = ring[i], ring[(i + 1) % len(ring)]
-            if a[1] == b[1]: continue
-            crosses = (a[1] > pts[:, 1]) != (b[1] > pts[:, 1])
-            hit ^= crosses & (pts[:, 0] < a[0] + (pts[:, 1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]))
-        return hit
+    def inside(polys, pts, d=np.array([0.0917, -1.0, 0.0533])):
+        """Which of pts (x, y, z) lie inside the closed surface polys: an odd number of its triangles crossed on the
+        way out from each (the way d, which lines up with no edge of it)."""
+        tris = np.array([(q["pts"][0], q["pts"][i], q["pts"][i + 1]) for q in polys for i in range(1, len(q["pts"]) - 1)], float)
+        lo = tris.reshape(-1, 3).min(0); hi = tris.reshape(-1, 3).max(0)
+        pts = pts[np.all((pts >= lo) & (pts <= hi), axis=1)]
+        count = np.zeros(len(pts), int)
+        for a, b, c in tris:
+            e1, e2 = b - a, c - a; h = np.cross(d, e2); det = float(np.dot(e1, h))
+            if abs(det) < 1e-12: continue
+            s_ = pts - a; u = (s_ @ h) / det; qv = np.cross(s_, e1); v = (qv @ d) / det; t = (qv @ e2) / det
+            count += ((u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-9)).astype(int)
+        return pts[count % 2 == 1]
 
     fits = []; real = sp.BUILT["beard"]
     sp.BUILT["beard"] = lambda fit, params, colors, name="beard": (fits.append(fit), real(fit, params, colors, name))[1]
-    shut = mirrored = True; sunk = []; made = 0; others = 0; open_others = []
+    shut = mirrored = True; sunk = []; made = 0; others = 0; open_others = []; tapers = []; spreads = []
     try:
         for sex, build in lb.BODIES:
             b = lb.build(sex, build)
@@ -777,17 +782,20 @@ else:
                     ld.dress(b, w, w.outfit(outfit), features=w.beard(facial, hang=1), hair="brown", eyes={}, mouth="neutral")
                     fit = fits[0]; m = hoods._Measure(fit)
                     P = np.array([v for q in fit._polys if not q["hidden"] and q["piece"] != "head" and q.get("band") != "neck" for v in q["pts"]])
-                    under = np.array([v for q in fit._polys if not q["hidden"] and q["piece"] != "head" and q.get("band") not in ("neck", "collar") for v in q["pts"]])
-                    for hang, tip in itertools.product(range(1, 6), (0, 3)):
+                    under = np.array([v for q in fit._polys if not q["hidden"] and q["piece"] not in ("head", "face")
+                                      and not str(q["piece"]).startswith("shape") and q.get("band") not in ("neck", "collar") for v in q["pts"]])
+                    for hang, tip in itertools.product(range(1, 6), (0, 3, dr.SPREADING)):
                         polys = dr.beard(fit, dr.beard_params(hang, tip, facial), {"hair": (90, 60, 40)}); made += 1
                         shut &= closed_out(polys)
                         corners = {tuple(np.round(v, 5)) for q in polys for v in q["pts"]}
                         mirrored &= corners == {(round(2 * lb.CX - x, 5), y, z) for x, y, z in corners}
                         if not jaw: continue
+                        if len(inside(polys, under)): sunk.append(f"{sex} {build}, {outfit}, hang {hang}, tip {tip}")
+                        if tip != dr.SPREADING: continue
                         rings, _ = dr.jaw_beard(m, hang, tip, P, fh.LENGTHS[facial["cheeks"]] * ld.BULK_UNIT)
-                        for ring in (np.array(r) for r in rings if len(r) > 2 and r[0][2] < dr.CHIN_Z + m.dz - 1e-6):
-                            near = under[np.abs(under[:, 2] - ring[0][2]) <= 0.3]
-                            if len(near) and inside(ring[:, :2], near[:, :2]).any(): sunk.append(f"{sex} {build}, {outfit}, hang {hang}, tip {tip}")
+                        a = [max(abs(q[0] - lb.CX) for q in r) for r in rings[2:3 + len(dr.SPREAD_SHARES)]]   # the jaw's and below
+                        if not all(a1 > a0 for a0, a1 in zip(a, a[1:])): tapers.append(f"{sex} {build}, {outfit}, hang {hang}")
+                        spreads.append(2.0 * a[-1])
                     if sex == "female" and build in ("average", "heavy") and facial.get("cheeks") and outfit == "everyday":
                         for kind in ("ponytail", "bun", "horns", "pauldrons"):
                             spec = {e["name"]: e for e in tables["specials"][kind]}
@@ -799,10 +807,12 @@ else:
                                 if not closed_out(made_): open_others.append(f"{kind} {params}")
     finally:
         sp.BUILT["beard"] = real
-    expect(shut and mirrored, f"a beard that hangs, from the jaw and from the chin, on every key body, at every hang, blunt and pointed ({made} beards): "
-                              "one closed surface facing out, the same on both sides")
-    expect(not sunk, "below the chin the jaw beard has nothing of the figure under it inside it (skin, a shirt, overalls' bib; the neck and "
+    expect(shut and mirrored, f"a beard that hangs, from the jaw and from the chin, on every key body, at every hang, blunt, pointed and "
+                              f"spreading ({made} beards; spreading from the chin is drawn blunt): one closed surface facing out, the same on both sides")
+    expect(not sunk, "the jaw beard has nothing of the figure under it inside it (skin, a shirt, overalls' bib; the head, the neck and the "
                      "collar band it wraps are left out)" + (f": {len(sunk)}, first {sunk[0]}" if sunk else ""))
+    expect(not tapers and spreads, "a spreading beard is wider at every section below the jaw than at the one above, down to its end: no taper "
+                                   f"(at its end {min(spreads):.1f} to {max(spreads):.1f} across)" + (f" | TAPERS: {len(tapers)}, first {tapers[0]}" if tapers else ""))
     expect(not open_others, f"ponytail, bun, horns and pauldrons at every setting on two bodies ({others} shapes): each one closed surface "
                             "facing out (each face is wound from its rings' order, the piece turned out as a whole)"
                             + (f": {len(open_others)} not, first {open_others[0]}" if open_others else ""))

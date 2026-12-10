@@ -1046,17 +1046,17 @@ def sheet_mustaches():
 
 def sheet_hanging():
     """The beard that hangs: two values on the character (drawn.beard), how far it hangs (1 to 5) and its tip (blunt
-    to pointed). With hair on the cheeks it grows from the whole jaw; otherwise from the chin. One piece with the
-    facial hair it grows from. Light hair colors only: a dark beard hides its shape (owner, 2026-12)."""
+    to pointed, or spreading). With hair on the cheeks it grows from the whole jaw; otherwise from the chin. One piece
+    with the facial hair it grows from. Light hair colors only: a dark beard hides its shape (owner, 2026-12)."""
     w = ld.Wardrobe(wardrobe_path()); shown = _shown(w)
     mid = dict(scale=15.0, width=24.0, z_range=(11.0, 44.0)); bodies = {}; notes = set()
     full_beard = fh.values(fh.PARTS, "medium")
 
     def tile(yaw, pitch, facial, hang, tip=dr.DEFAULT_TIP, hair="light brown", head="strong", sex="male", build="average", frame=mid,
-             clothes=(("shirt", "default"),), **who):
+             clothes=(("shirt", "default"),), shape=None, **who):
         if (sex, build, head) not in bodies: bodies[(sex, build, head)] = lb.build(sex, build, head)
         prep, look = figure(bodies[(sex, build, head)], w, list(clothes), cut=SHORT if hair else None,
-                            features=w.beard(facial, hang=hang, tip=tip), hair=hair, **{"skin": "light", **who})
+                            features=w.beard(facial, shape=shape, hang=hang, tip=tip), hair=hair, **{"skin": "light", **who})
         notes.update(n for n in look.notes if "edge style" not in n)
         return mr.render(prep, yaw, pitch, **frame)
 
@@ -1074,8 +1074,21 @@ def sheet_hanging():
     rows.append(("3. Its tip", "to the belly, from the jaw: blunt is a U, wide at the end; pointed comes to a point. Auburn.",
                  band([tile(0, 8, full_beard, 4, k, hair="auburn") for k in range(4)] + [tile(35, 10, full_beard, 4, k, hair="auburn") for k in (0, 3)],
                       tips + ["blunt, turned", "pointed, turned"], gap_after=(3,))))
+    long_full = fh.values(fh.PARTS, "long"); S = dr.SPREADING
+    rows.append(("4. Spreading (Karl Marx's)", "it does not narrow: from its edge on the cheeks its sides go out in one straight line "
+                 "to a broad end, rounded off, an arc from the front, rising to the chest from the side. A long full beard to the chest, "
+                 "a walrus mustache, gray.",
+                 band([tile(y, p, long_full, 2, S, frame=close, shape="walrus", **marx) for y, p in ((0, 8), (35, 8), (90, 6), (150, 8))],
+                      ["front", "turned", "side", "from behind"])))
+    rows.append(("", "the five lengths: the sides keep going out, so a longer one is wider at its end. A medium full beard, light brown.",
+                 band([tile(0, 8, full_beard, h, S) for h in range(1, 6)] + [tile(60, 6, full_beard, h, S) for h in (2, 5)],
+                      words + ["chest, turned more", "waist, turned more"], gap_after=(4,))))
+    rows.append(("", "on other heads; it needs hair on the cheeks: from the chin it is drawn blunt (the editor grays it out there).",
+                 band([tile(0, 8, full_beard, 2, S, head=hd_, hair=hc) for hd_, hc in (("round", "blond"), ("diamond", "auburn"), ("heart", "strawberry blond"))]
+                      + [tile(0, 8, {"mustache": "medium", "goatee": "medium"}, 2, S)],
+                      ["round head", "diamond head", "heart head", "from the chin: blunt"], gap_after=(2,))))
     chin = {"mustache": "medium", "goatee": "medium"}
-    rows.append(("4. From the chin", "with no hair on the cheeks it grows from under the lower lip, over the chin, lying on a goatee "
+    rows.append(("5. From the chin", "with no hair on the cheeks it grows from under the lower lip, over the chin, lying on a goatee "
                  "(here a medium goatee and mustache), or on a clean-shaven face. Strawberry blond.",
                  band([tile(0, 8, chin, h, hair="strawberry blond") for h in (1, 3, 5)] + [tile(60, 6, chin, 3, hair="strawberry blond"),
                        tile(0, 8, {}, 3, hair="strawberry blond"), tile(60, 6, {}, 3, hair="strawberry blond")],
@@ -1084,21 +1097,22 @@ def sheet_hanging():
             (dict(build="slim", head="diamond", hair="blond"), full_beard, 3, 3, "slim, diamond head: chest, pointed"),
             (dict(build="short", head="heart", hair="auburn"), full_beard, 2, 2, "short, heart head: chest"),
             (dict(sex="female", head="round", hair="red"), {"goatee": "short"}, 3, 2, "feminine, round head: from the chin")]
-    rows.append(("5. On other bodies and heads", "the beard is made from the dressed head and the chest it is on.",
+    rows.append(("6. On other bodies and heads", "the beard is made from the dressed head and the chest it is on.",
                  band([tile(0, 8, f, h, k, **who) for who, f, h, k, _ in plan] + [tile(60, 6, f, h, k, **who) for who, f, h, k, _ in plan],
                       [p[4] for p in plan] + ["turned more"] * 4, gap_after=(3,))))
     plan = [(w.outfit("overalls"), "overalls"), (shown["robe"], "robe"), (shown["traveling"], "cloak")]
-    rows.append(("6. Over what is worn", "it hangs in front of straps, collars and a cape's front.",
+    rows.append(("7. Over what is worn", "it hangs in front of straps, collars and a cape's front.",
                  band([tile(0, 8, full_beard, 4, clothes=c) for c, _ in plan] + [tile(35, 10, full_beard, 4, clothes=c) for c, _ in plan],
                       [n for _, n in plan] + ["turned"] * 3, gap_after=(2,))))
     whole = dict(scale=13.0, width=24.0, z_range=(-0.5, 43.0)); tiny = dict(scale=5.0, width=24.0, z_range=(-0.5, 43.0))
     cast = [(dict(build="heavy", head="boxy", hair="gray"), fh.values(fh.PARTS, "long"), 5, 0, w.outfit("everyday"), "waist, blunt"),
             (dict(head="strong", hair="dark blond"), full_beard, 3, 3, w.outfit("overalls"), "chest, pointed"),
-            (dict(head="round", hair="auburn"), chin, 2, 2, w.outfit("everyday"), "from the chin")]
-    rows.append(("7. Whole characters, and small", "about the size a character might be on screen at the right",
+            (dict(head="round", hair="auburn"), chin, 2, 2, w.outfit("everyday"), "from the chin"),
+            (dict(build="heavy", head="boxy", hair="gray"), fh.values(fh.PARTS, "long"), 2, dr.SPREADING, w.outfit("everyday"), "chest, spreading")]
+    rows.append(("8. Whole characters, and small", "about the size a character might be on screen at the right",
                  band([tile(0, 12, f, h, k, frame=whole, clothes=c, **who) for who, f, h, k, c, _ in cast]
                       + [tile(0, 12, f, h, k, frame=tiny, clothes=c, **who) for who, f, h, k, c, _ in cast],
-                      [p[5] for p in cast] + [""] * 3, gap_after=(2,))))
+                      [p[5] for p in cast] + [""] * 4, gap_after=(3,))))
     for n in sorted(notes): print("  note:", n)
     save_sheet(rows, "beards_hanging.png")
 

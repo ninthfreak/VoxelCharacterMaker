@@ -30,13 +30,25 @@ const CHOICES: Array[String] = ["none", "stubble", "short", "medium", "long"]
 const MUSTACHE_SHAPES: Array[String] = ["full", "toothbrush", "pencil", "walrus"]
 const DEFAULT_SHAPE := "full"
 ## A beard that hangs below the chin (owner, 2026-12): how far (0 none, 1 to 5; LowpolyDrawn.beard_length), and its tip
-## (0 blunt to 3 pointed). With hair on the cheeks it grows from the whole jaw, otherwise from the chin.
+## (0 blunt to 3 pointed, or 4 spreading). With hair on the cheeks it grows from the whole jaw, otherwise from the chin.
 const HANG_MAX := 5
-const TIP_MAX := 3
+const TIP_MAX := 4
 const DEFAULT_TIP := 2
+## The tip that does not narrow: from the cheeks it goes out in straight lines to a broad end, as Karl Marx's and
+## Ultron's human form's do (owner, 2026-12: "Their beards just go out"). It needs hair on the cheeks: from the chin a
+## beard with it is drawn blunt (and the menu grays it out there).
+const SPREADING := 4
 ## Where a beard of each hang reaches, on an average body, for the menu.
 const HANG_WORDS: Array[String] = ["None", "Upper chest", "Chest", "Lower chest", "Belly", "Waist"]
-const TIP_WORDS: Array[String] = ["Blunt", "Tapered", "Narrow", "Pointed"]
+const TIP_WORDS: Array[String] = ["Blunt", "Tapered", "Narrow", "Pointed", "Spreading"]
+## The tips in the menu's order: the broadest end first.
+const TIP_ORDER: Array[int] = [4, 0, 1, 2, 3]
+
+
+## The tip a beard is drawn with: spreading from the chin is drawn blunt.
+static func drawn_tip(values: Dictionary, tip: int) -> int:
+	var t := clampi(tip, 0, TIP_MAX)
+	return 0 if t == SPREADING and not clean(values).has("cheeks") else t
 
 
 static func part_label(part: String) -> String:
@@ -71,7 +83,7 @@ static func describe_hang(values: Dictionary, hang: int, tip: int) -> String:
 	if hang < 1:
 		return ""
 	return "a beard to the %s, from the %s, %s" % [HANG_WORDS[clampi(hang, 1, HANG_MAX)].to_lower(),
-		"jaw" if clean(values).has("cheeks") else "chin", TIP_WORDS[clampi(tip, 0, TIP_MAX)].to_lower()]
+		"jaw" if clean(values).has("cheeks") else "chin", TIP_WORDS[drawn_tip(values, tip)].to_lower()]
 
 
 ## In words, for a summary: "mustache long, goatee short", "toothbrush mustache short", or "none". shape: the

@@ -309,10 +309,12 @@ func _build() -> void:
 		func(value: String) -> void: _choose_beard("beard_hang", int(value)))
 	_beard_hang_pick.tooltip_text = "A beard that hangs below the chin. With hair on the cheeks it grows from the " \
 		+ "whole jaw; otherwise from the chin."
-	var tips: Array = []
-	for k in FacialHairSettings.TIP_MAX + 1:
+	var tips: Array = []                                 # the broadest end first: spreading, then blunt to pointed
+	var tip_words: Array = []
+	for k in FacialHairSettings.TIP_ORDER:
 		tips.append(str(k))
-	_beard_tip_pick = picker(face, "Beard tip", tips, FacialHairSettings.TIP_WORDS,
+		tip_words.append(FacialHairSettings.TIP_WORDS[k])
+	_beard_tip_pick = picker(face, "Beard tip", tips, tip_words,
 		func(value: String) -> void: _choose_beard("beard_tip", int(value)))
 	note(face, "Its color is the hair color. Stubble is a tint on the skin.")
 
@@ -510,6 +512,8 @@ func _play(clip: String) -> void:
 const MIXED := "#mixed"
 const MUSTACHE_SHAPE_TIP := "Full: the usual. Toothbrush: a short block under the nose. Pencil: a thin line. " \
 	+ "Walrus: wide and low, over the mouth."
+const SPREADING_TIP := "Goes out in straight lines from the cheeks to a broad end."
+const SPREADING_NEEDS := "Spreading needs hair on the cheeks. From the chin it is drawn blunt."
 const BEARD_TIPS := {"mustache": "Above the mouth.", "sideburns": "In front of each ear, up to the hair.",
 	"goatee": "The chin: from under the mouth, down the front of the jaw.",
 	"cheeks": "The rest of a beard: between the sideburns and the goatee."}
@@ -766,8 +770,18 @@ func refresh() -> void:
 	# the character's own tip, kept while no beard hangs (and shown grayed out then)
 	select_value(_beard_tip_pick, str(clampi(c.beard_tip, 0, FacialHairSettings.TIP_MAX) if c != null else FacialHairSettings.DEFAULT_TIP))
 	var hangs := c != null and c.beard_hang > 0
+	var cheeks := String(shown.get("cheeks")) != FacialHairSettings.NONE
 	_beard_tip_pick.disabled = not hangs
-	_beard_tip_pick.tooltip_text = "Blunt to pointed." if hangs else "No beard hangs: choose how far it hangs first."
+	# spreading needs hair on the cheeks: grayed out where it stands without, and kept if chosen
+	var spreading := FacialHairSettings.TIP_ORDER.find(FacialHairSettings.SPREADING)
+	_beard_tip_pick.set_item_disabled(spreading, not cheeks)
+	_beard_tip_pick.set_item_tooltip(spreading, SPREADING_TIP if cheeks else SPREADING_NEEDS)
+	if not hangs:
+		_beard_tip_pick.tooltip_text = "No beard hangs: choose how far it hangs first."
+	elif c.beard_tip == FacialHairSettings.SPREADING and not cheeks:
+		_beard_tip_pick.tooltip_text = SPREADING_NEEDS
+	else:
+		_beard_tip_pick.tooltip_text = "How its end is: spreading goes out to a broad end; blunt to pointed narrow."
 	_fill_slot(_accessory_pick, "face_accessory", shown.accessory_id, "(none)")
 	_fill_palettes(_accessory_palette_pick, w.item(shown.accessory_id), shown.accessory_palette)
 	_fill_slot(_right_pick, GarmentItem.HELD, shown.right_hand_id, "(nothing)")

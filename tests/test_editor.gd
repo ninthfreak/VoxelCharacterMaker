@@ -918,8 +918,9 @@ static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 		"a beard to the chest hangs from the jaw (there is hair on the cheeks), as one undo step; its tip can now be "
 		+ "chosen, and the summary says so", pv._summary.text)
 	steps = ed.history._entries.size()
-	tip_pick.select(0)
-	tip_pick.item_selected.emit(0)
+	var blunt_at := FacialHairSettings.TIP_ORDER.find(0)
+	tip_pick.select(blunt_at)
+	tip_pick.item_selected.emit(blunt_at)
 	farmer = ed.wardrobe.character("farmer")
 	t.check(farmer.beard_tip == 0 and ed.history._entries.size() == steps + 1 and pv._summary.text.contains("blunt"),
 		"a blunt tip, as one undo step", pv._summary.text)
@@ -931,6 +932,37 @@ static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 	back = CharacterDef.from_json("farmer", JSON.parse_string(JSON.stringify(farmer.to_json())))
 	t.check(back.beard_hang == 2 and back.beard_tip == FacialHairSettings.DEFAULT_TIP and farmer.accessory_id.is_empty(),
 		"how far it hangs and its tip are kept in the file with the character; it is no face accessory")
+	# Spreading (Karl Marx's): first in the menu; it needs hair on the cheeks, and is grayed out where it stands without.
+	var spread_at := FacialHairSettings.TIP_ORDER.find(FacialHairSettings.SPREADING)
+	var narrow_count: int = hanging.call()
+	steps = ed.history._at      # after the undo above, the undone step is still in the list: count where we are
+	tip_pick.select(spread_at)
+	tip_pick.item_selected.emit(spread_at)
+	farmer = ed.wardrobe.character("farmer")
+	t.check(spread_at == 0 and tip_pick.get_item_text(spread_at) == "Spreading" and not tip_pick.is_item_disabled(spread_at)
+		and farmer.beard_tip == FacialHairSettings.SPREADING and ed.history._at == steps + 1
+		and pv._summary.text.contains("from the jaw, spreading") and hanging.call() != narrow_count
+		and pv.view.lowpoly_rig.figure.warnings.is_empty(),
+		"a spreading tip, first in the menu, is on the figure as one undo step, and the summary says so",
+		"at %d, %s, disabled %s, tip %d, steps %d of %d, %d polygons (narrow %d), warnings %s" % [spread_at,
+		tip_pick.get_item_text(spread_at), tip_pick.is_item_disabled(spread_at), farmer.beard_tip, ed.history._at,
+		steps + 1, hanging.call(), narrow_count, pv.view.lowpoly_rig.figure.warnings])
+	var cheeks_pick: OptionButton = pv._beard_picks["cheeks"]
+	var none_cheeks := FacialHairSettings.CHOICES.find(FacialHairSettings.NONE)
+	cheeks_pick.select(none_cheeks)
+	cheeks_pick.item_selected.emit(none_cheeks)
+	farmer = ed.wardrobe.character("farmer")
+	t.check(not farmer.facial().has("cheeks") and farmer.beard_tip == FacialHairSettings.SPREADING
+		and Workspace.option_value(tip_pick) == str(FacialHairSettings.SPREADING) and tip_pick.is_item_disabled(spread_at)
+		and tip_pick.tooltip_text == PreviewWorkspace.SPREADING_NEEDS and pv._summary.text.contains("from the chin, blunt")
+		and hanging.call() > 0 and pv.view.lowpoly_rig.figure.warnings.is_empty(),
+		"with no hair on the cheeks spreading stays chosen, grayed out where it stands, saying why; the beard hangs "
+		+ "from the chin, blunt", tip_pick.tooltip_text + " | " + pv._summary.text)
+	ed.undo()
+	ed.undo()
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.facial().has("cheeks") and farmer.beard_tip == FacialHairSettings.DEFAULT_TIP and not tip_pick.is_item_disabled(spread_at),
+		"undo takes both back")
 	t.check(pv._accessory_pick.disabled and pv._accessory_pick.tooltip_text == "This wardrobe has no face accessories.",
 		"the face accessory menu is grayed out, saying why, while the wardrobe has none")
 
