@@ -43,6 +43,12 @@ signal wardrobe_replaced
 ## Where the last file is remembered. A variable so the tests can point it
 ## elsewhere before the editor starts, rather than overwrite a user's state.
 var state_path := STATE_PATH
+## The port Claude reaches the editor on (McpService): -1 for the usual one (editor/mcp/tools.json, or the
+## CHARACTER_MAKER_PORT environment variable); 0 for any free port, which the tests use so that an editor the owner
+## has open keeps its own. Set before the editor starts.
+var mcp_port := -1
+## Claude's way in (McpService; SPEC.md section 8, "Claude in the editor").
+var mcp: McpService = null
 
 ## The bodies, heads and region table (assets/lowpoly/).
 var library: LowpolyLibrary = null
@@ -191,6 +197,8 @@ func _ready() -> void:
 
 	_build_ui()
 	refresh_character_pick()
+	mcp = McpService.make(self, mcp_port)
+	add_child(mcp)
 	history.changed.connect(_refresh_edit_menu)
 	_refresh_edit_menu()
 	_refresh_title()
@@ -800,6 +808,22 @@ func _save_current() -> void:
 	else:
 		cancel_pending()
 		_message("Could not save: %s" % err)
+
+
+## Save the wardrobe to its file, or to `path` (".json" added if it has no such ending), as File > Save does. Returns
+## "" or what went wrong. (Claude saves through this: McpTools.)
+func save_wardrobe(path: String = "") -> String:
+	if wardrobe == null:
+		return "there is no wardrobe"
+	var target := path
+	if not target.is_empty() and not target.ends_with(".json"):
+		target += ".json"
+	if target.is_empty() and wardrobe.path.is_empty():
+		return "it has never been saved, so it needs a path"
+	var err := wardrobe.save_to(target)
+	if err.is_empty():
+		_after_wardrobe_saved()
+	return err
 
 
 func _do_save_as(path: String) -> void:

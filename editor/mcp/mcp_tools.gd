@@ -1,0 +1,903 @@
+@tool
+class_name McpTools
+extends RefCounted
+
+## What Claude can do in the editor, through the MCP service (McpService; SPEC.md section 8, "Claude in the editor").
+## Each tool's name, description and arguments are in editor/mcp/tools.json, which the bridge Claude Desktop starts
+## (tools/mcp_bridge.py) reads as well: that file is the one list of them.
+##
+## A tool changes the wardrobe as the tabs do: through the same objects (CharacterDef, GarmentItem, Wardrobe), as one
+## undo step (CharacterEditor.commit), and the editor shows what changed. Every value is checked before anything
+## changes; a call with anything wrong changes nothing and says every problem. Colors are the game's 64 by name, as
+## everywhere else.
+##
+## Every tool answers with an MCP tool result: {"content": [{"type": "text", "text": ...}], "isError": bool}. `look`
+## answers with what to draw ({"picture": ...}) instead: the service draws it, which takes a frame (McpService).
+
+const TOOLS_PATH := "res://editor/mcp/tools.json"
+## Every undo step Claude makes begins with this, so the Edit menu says whose change Ctrl+Z takes back.
+const LABEL := "Claude: "
+const VIEWS: Array[String] = ["front", "three_quarter", "left", "right", "back", "top"]
+const VIEW_WORDS := {"front": "from the front", "three_quarter": "from three quarters", "left": "from its left",
+	"right": "from its right", "back": "from the back", "top": "from above"}
+const KINDS: Array[String] = ["clothing", "hat", "held"]
+## A hat's lowest part comes at least this near its band (z 0); further up, it would float over the head.
+const HAT_REACH := 3.0
+
+var editor: CharacterEditor = null
+
+
+static func make(p_editor: CharacterEditor) -> McpTools:
+	var t := McpTools.new()
+	t.editor = p_editor
+	return t
+
+
+## tools.json, read.
+static func spec() -> Dictionary:
+	var text := FileAccess.get_file_as_string(TOOLS_PATH)
+	var parsed: Variant = JSON.parse_string(text)
+	return parsed if parsed is Dictionary else {}
+
+
+static func tool_names() -> Array[String]:
+	var out: Array[String] = []
+	for entry in (spec().get("tools", []) as Array):
+		out.append(String((entry as Dictionary).get("name", "")))
+	return out
+
+
+static func answer(text: String, is_error: bool = false) -> Dictionary:
+	return {"content": [{"type": "text", "text": text}], "isError": is_error}
+
+
+static func problems(list: Array) -> Dictionary:
+	return answer("Nothing was changed:\n- " + "\n- ".join(PackedStringArray(list)), true)
+
+
+static func as_json(value: Variant) -> String:
+	return JSON.stringify(value, " ", false)
+
+
+## Run a tool. Unknown tools and arguments of the wrong kind are answered, not raised.
+func call_tool(name: String, args: Dictionary) -> Dictionary:
+	if editor == null or editor.wardrobe == null:
+		return answer("The editor has no wardrobe open.", true)
+	match name:
+		"reference": return _reference(args)
+		"list_wardrobe": return _list_wardrobe()
+		"get_character": return _get_character(args)
+		"set_character": return _set_character(args)
+		"get_item": return _get_item(args)
+		"set_item": return _set_item(args)
+		"delete": return _delete(args)
+		"look": return _look(args)
+		"undo": return _undo()
+		"save": return _save(args)
+	return answer("There is no tool '%s'. The tools are: %s." % [name, ", ".join(tool_names())], true)
+
+
+# ------------------------------------------------------------------ helpers --
+
+static func _int_of(value: Variant) -> Variant:
+	if value is int:
+		return value
+	if value is float and is_equal_approx(float(value), roundf(float(value))):
+		return int(roundf(float(value)))
+	return null
+
+
+static func _is_number(value: Variant) -> bool:
+	return value is int or value is float
+
+
+static func _quote(list: Array) -> String:
+	var out: Array[String] = []
+	for v in list:
+		out.append("'%s'" % String(v))
+	return ", ".join(out)
+
+
+## Whether a name is a color: one of the 64, or (where `refs`) a color reference (GameColors.COLOR_REFERENCES).
+static func _is_color(value: Variant, refs: bool = false) -> bool:
+	return value is String and (GameColors.has(String(value)) or (refs and GameColors.COLOR_REFERENCES.has(String(value))))
+
+
+func _kind_of(it: GarmentItem) -> String:
+	if it.is_parts_hat():
+		return "hat"
+	if it.is_held():
+		return "held"
+	if it.is_feature():
+		return "face_accessory"
+	return "clothing"
+
+
+# ----------------------------------------------------------- the reference --
+
+## Every value a character has: what it is, and what it can be, against this wardrobe and library. One table, for the
+## reference and for the checks (_check_character). Each entry: "is" (words), and "values" (a list), "or_any_color",
+## "min"/"max" (a whole number), "type" ("text", "yes_no", "color", "list").
+func character_fields() -> Dictionary:
+	var w := editor.wardrobe
+	var lib := editor.library
+	var f := {}
+	f["name"] = {"is": "What it is called.", "type": "text"}
+	f["body_type"] = {"is": "0 feminine, 50 androgynous, 100 masculine; a number between mixes them.", "min": 0, "max": 100}
+	f["body_build"] = {"is": "0 slim, 50 average, 100 heavy; a number between mixes them. Kept, but not used, while short.",
+		"min": 0, "max": 100}
+	f["body_short"] = {"is": "A short body (shorter, with the average body's head). It has no build.", "type": "yes_no"}
+	f["scale"] = {"is": "How big the whole character is: a step from -2 to 2, 4% a step; 0 as made.", "min": -2, "max": 2}
+	f["head_shape"] = {"is": "The shape of the head.", "values": lib.head_shapes() if lib != null else []}
+	f["ears"] = {"is": "The ears.", "values": lib.ear_kinds() if lib != null else ["usual"]}
+	f["skin_tone"] = {"is": "A natural skin tone, or any of the 64 colors by name.", "values": GameColors.SKIN_TONE_NAMES,
+		"or_any_color": true}
+	f["hair_color"] = {"is": "A natural hair color, or any of the 64 colors. Hair, brows, facial hair and stubble take it.",
+		"values": GameColors.HAIR_COLOR_NAMES, "or_any_color": true}
+	f["eye_color"] = {"is": "A natural eye color, or any of the 64 colors.", "values": GameColors.EYE_COLOR_NAMES,
+		"or_any_color": true}
+	f["eye_size"] = {"is": "-1 smaller, 0 usual, 1 bigger (10% a step).", "min": -1, "max": 1}
+	f["long_lashes"] = {"is": "Long eyelashes.", "type": "yes_no"}
+	var sets: Array = [""]
+	sets.append_array(w.eye_set_ids())
+	f["eye_set_id"] = {"is": "The eye set ('' for the wardrobe's first).", "values": sets}
+	f["eye_palette"] = {"is": "One of the eye set's palettes ('' for its first).", "type": "text"}
+	f["brow_hair"] = {"is": "'' for brows in the hair color; or a natural hair color or any of the 64 colors for brows of their own.",
+		"values": [""] + Array(GameColors.HAIR_COLOR_NAMES), "or_any_color": true}
+	f["lids"] = {"is": "The eyelids at rest (the expression).", "values": EyeLids.names()}
+	f["mouth"] = {"is": "The mouth at rest.", "values": Mouths.names()}
+	for key in HairSettings.KEYS:
+		f[key] = {"is": "Hair: %s. %s" % [HairSettings.label(key), String(HairSettings.TIPS.get(key, ""))],
+			"values": HairSettings.CHOICES[key]}
+	f["hair_tie"] = {"is": "The color of a ponytail's tie.", "type": "color"}
+	for part in FacialHairSettings.PARTS:
+		f[part] = {"is": "Facial hair: how long it is on the %s." % part, "values": FacialHairSettings.CHOICES}
+	f["mustache_shape"] = {"is": "The mustache's shape (with a mustache).", "values": FacialHairSettings.MUSTACHE_SHAPES}
+	f["beard_hang"] = {"is": "How far a beard hangs below the chin: 0 none, then %s." % ", ".join(
+		FacialHairSettings.HANG_WORDS.slice(1)).to_lower() + " With cheeks it grows from the whole jaw, else from the chin.",
+		"min": 0, "max": FacialHairSettings.HANG_MAX}
+	f["beard_tip"] = {"is": "Its tip: 0 blunt, 1 tapered, 2 narrow, 3 pointed, 4 spreading (straight sides out to a broad end, "
+		+ "Karl Marx's; it needs cheeks, and from the chin it is drawn blunt).", "min": 0, "max": FacialHairSettings.TIP_MAX}
+	var features: Array = [""]
+	features.append_array(w.feature_ids("face_accessory"))
+	f["accessory_id"] = {"is": "A face accessory item ('' for none).", "values": features}
+	var held: Array = [""]
+	held.append_array(w.held_ids())
+	for slot in CharacterDef.SLOTS:
+		if String(slot[0]) == "accessory_id":
+			continue
+		f[String(slot[0])] = {"is": "A held item %s ('' for nothing)." % {"right_hand_id": "in the right hand",
+			"left_hand_id": "in the left hand", "left_hip_id": "at the left hip", "right_hip_id": "at the right hip",
+			"back_id": "on the back"}[String(slot[0])], "values": held}
+	for slot in CharacterDef.SLOTS:
+		f[String(slot[1])] = {"is": "Which of that item's palettes ('' for its first).", "type": "text"}
+	f["glasses"] = {"is": "Glasses: the frame's shape, or none.", "values": GlassesSettings.STYLES}
+	f["glasses_thickness"] = {"is": "The frame's thickness.", "values": GlassesSettings.THICKNESSES}
+	f["glasses_lenses"] = {"is": "The lenses.", "values": GlassesSettings.LENSES}
+	f["glasses_frame"] = {"is": "The frame's color (the editor offers %s)." % _quote(GlassesSettings.FRAME_CHOICES), "type": "color"}
+	f["glasses_lens"] = {"is": "A tinted or solid lens's color (the editor offers %s)." % _quote(GlassesSettings.LENS_CHOICES),
+		"type": "color"}
+	f["mask"] = {"is": "A mask, or none.", "values": MaskSettings.STYLES}
+	var textures: Array = []
+	textures.append_array(MaskSettings.BUILT_IN_TEXTURES)
+	textures.append_array(w.mask_texture_names())
+	f["mask_texture"] = {"is": "A full-face mask's texture.", "values": textures}
+	f["mask_color"] = {"is": "A full-face mask's color.", "type": "color"}
+	var gas: Array = [""]
+	gas.append_array(w.gas_palette_names())
+	f["mask_palette"] = {"is": "A gas mask's palette ('' for the first).", "values": gas}
+	f["worn"] = {"is": "The clothes worn (hats made of parts too), in the order put on: a list of {\"item\": id, \"palette\": name}. "
+		+ "Where two cover the same place, the higher layer shows.", "type": "list", "values": w.clothing_ids()}
+	f["hair_style"] = {"is": "A shortcut, not kept: sets every hair value to a stock style.", "values": HairSettings.style_names()}
+	f["outfit"] = {"is": "A shortcut, not kept: sets 'worn' to a saved outfit.", "values": w.outfit_names()}
+	return f
+
+
+func _reference(args: Dictionary) -> Dictionary:
+	match String(args.get("topic", "")):
+		"characters":
+			var styles := {}
+			for style in HairSettings.style_names():
+				styles[style] = HairSettings.style_values(style)
+			return answer(as_json({"values": character_fields(), "hair_styles": styles, "notes": [
+				"A character is values only: its hair, facial hair, glasses and mask are values, not items.",
+				"set_character changes only the values given. 'hair_style' and 'outfit' are shortcuts that set several.",
+				"Items worn or held are named by id (list_wardrobe); a palette is one of that item's palettes.",
+				"The game's look: big heads, low-poly, a JRPG. Colors by name only."]}))
+		"colors":
+			var list: Array = []
+			for entry in GameColors.LIST:
+				list.append({"name": String(entry[0]), "hex": "#" + String(entry[1])})
+			return answer(as_json({"colors": list, "natural": {"skin_tone": GameColors.SKIN_TONE_NAMES,
+				"hair_color": GameColors.HAIR_COLOR_NAMES, "eye_color": GameColors.EYE_COLOR_NAMES},
+				"references": GameColors.COLOR_REFERENCES, "notes": [
+				"The 64 are the game's only colors: an item's palette names them, never a hex value. The hex is for reading.",
+				"Numbers in a name run dark (1) to light (5 or 6) within that hue.",
+				"Skin, hair and eye colors have natural names of their own as well (natural).",
+				"A palette may name a reference instead of a color: it follows that character's own (references)."]}))
+		"clothes":
+			return answer(as_json(_clothes_reference()))
+		"parts":
+			return answer(as_json(_parts_reference()))
+	return answer("topic must be one of 'characters', 'colors', 'clothes', 'parts'.", true)
+
+
+func _clothes_reference() -> Dictionary:
+	var regions: Array = []
+	var map := editor.library.region_map() if editor.library != null else null
+	if map != null:
+		for key in map.all_keys():
+			regions.append({"key": key, "is": map.label_for(key)})
+	var shapes := {}
+	for type in SpecialItem.types():
+		var settings: Array = []
+		for entry in SpecialItem.param_spec(type):
+			var e := (entry as Dictionary).duplicate()
+			e.erase("label")
+			settings.append(e)
+		shapes[type] = {"is": SpecialItem.display_name(type), "roles": SpecialItem.roles_of(type).keys(), "settings": settings}
+	return {
+		"fields": {
+			"name": "What it is called.",
+			"category": "One of 'categories': what it is, and its draw order.",
+			"layer": "One of 'layers', innermost first: where several worn items cover the same place, the highest layer shows.",
+			"draw_order": "Optional: where it draws among items of the same layer (higher on top). Leave it out for the category's.",
+			"mirror": "true: made on the figure's left side (keys with .L) and mirrored to the right. false: both sides given.",
+			"roles": "Its color roles by name (cloth, trim, ...): each region and each shape is colored by one.",
+			"palettes": "Its sets of colors: {palette name: {role: color name}}. Every role needs a color in every palette.",
+			"coverage": "The body regions it covers: {region key: {\"role\": role, \"bulk\": 0 to %d}}." % GarmentItem.MAX_BULK,
+			"specials": "Special shapes on it: a list of {\"type\": a shape, \"params\": {setting: value}}; a setting left out is its default.",
+			"edge_style": "'soft' (cloth) or 'hard' (plate). Kept, not drawn yet.",
+		},
+		"categories": GarmentItem.CATEGORIES,
+		"layers": GarmentItem.LAYERS,
+		"bulk": "How far it stands off the body, in steps of 2 cm: 0 skin-tight, 1 usual cloth, 2 to 3 thick or padded, more for armor.",
+		"regions": regions,
+		"special_shapes": shapes,
+		"notes": [
+			"Read a similar item with get_item first (list_wardrobe has them): the starter tunic, trousers, boots, skirt, cloak, suit_jacket.",
+			"A region covered by a higher layer does not show; trim is usually its own role on collar, waist, wrist or hem.",
+			"A shape may add color roles of its own (special_shapes' roles): give them colors in every palette.",
+		],
+	}
+
+
+func _parts_reference() -> Dictionary:
+	var kinds := {}
+	for kind in HeldItemShape.KINDS:
+		kinds[kind] = HeldItemShape.kind_label(kind)
+	return {
+		"kinds": kinds,
+		"part": {
+			"kind": "One of 'kinds'.",
+			"role": "Which color role colors it.",
+			"position": "[x, y, z]: its middle, in the item's own units (24 a meter).",
+			"rotation": "[x, y, z] degrees: tipped about x, then sideways about y, then turned about z.",
+			"size": "[width x, depth y, height z]: the box it fills. At least %s." % HeldItemShape.MIN_SIZE,
+			"sides": "Round kinds: how many sides (%d to %d; 8 is nearly round, 4 square)." % [HeldItemShape.MIN_SIDES, HeldItemShape.MAX_SIDES],
+			"mirror": "true: drawn twice, the second across the item's middle (x to -x).",
+			"points": "outline: [across, up] points of a flat shape on a %d by %d grid, stretched to its size (at least 3). " % [HeldItemShape.GRID, HeldItemShape.GRID]
+				+ "spin: [out from the middle, up] points of half a side view, spun round (at least 2; out 0 is the middle).",
+		},
+		"held_item": {
+			"category": GarmentItem.HELD_CATEGORIES,
+			"parts": "A list of parts, drawn in order. Parts overlap; nothing is cut away.",
+			"grip": "{\"position\": [x, y, z], \"rotation\": [x, y, z]}: where the hand closes, and how the item turns in it.",
+			"second_grip": "Optional, for an item held in both hands: {\"position\": [x, y, z]}, where the other hand goes.",
+			"hang": "Optional: {\"position\", \"rotation\"}, where it hangs from when carried at a hip or on the back.",
+			"roles, palettes, name": "As for clothes.",
+		},
+		"hat": {
+			"parts": ("A list of parts, made in the hat's own space: its origin the middle of its band's bottom edge, so a "
+				+ "hat starts at z 0 and goes up; its front toward -y. Its opening is made %s across and %s front to back; "
+				+ "on a head it is stretched across (never up) to fit the head and its hair. A top hat: a crown "
+				+ "{\"kind\": \"cylinder\", \"size\": [15.1, 14.3, 11], \"position\": [0, 0, 5.5], \"sides\": 12}, a brim "
+				+ "of size [21, 20, 0.5] at [0, 0, 0.25], and a band of size [15.5, 14.7, 1.8] at [0, 0, 1.4].") % [
+				2 * LowpolyHat.RW, 2 * LowpolyHat.RD],
+			"band": "How high on the head its band's lower edge sits: %s to %s (%s usual)." % [LowpolyHat.BAND_LOW, LowpolyHat.BAND_HIGH, LowpolyHat.BAND],
+			"roles, palettes, name, layer": "As for clothes. Its category is always 'hat'.",
+		},
+		"holding": "Unturned, an item made standing up and facing the front is held as a sword is, in the right hand with the arm "
+			+ "hanging: its top (+z) points ahead, out of the thumb's side of the fist; its front (-y) faces away from the body; its "
+			+ "left (+x) faces down. So a sword or an axe made standing up needs no turn; a bottle held upright is turned 90 degrees "
+			+ "sideways (grip rotation [0, 90, 0]). The left hand holds the mirror image.",
+		"notes": ["Read a similar item with get_item first, if the wardrobe has one.",
+			"Small things are small: a sword's blade is about 1 across and 0.25 deep; a hand is about 2 across."],
+	}
+
+
+# ----------------------------------------------------------- the wardrobe --
+
+func _palettes_of(it: GarmentItem) -> Array:
+	return Array(it.palette_names())
+
+
+func _list_wardrobe() -> Dictionary:
+	var w := editor.wardrobe
+	var characters: Array = []
+	for id in w.character_ids():
+		characters.append({"id": id, "name": w.character(id).name})
+	var clothing: Array = []
+	var hats: Array = []
+	for id in w.clothing_ids():
+		var it := w.item(id)
+		if it.is_parts_hat():
+			hats.append({"id": id, "name": it.name, "palettes": _palettes_of(it)})
+		else:
+			clothing.append({"id": id, "name": it.name, "category": it.category, "layer": it.layer, "palettes": _palettes_of(it)})
+	var held: Array = []
+	for id in w.held_ids():
+		var it2 := w.item(id)
+		held.append({"id": id, "name": it2.name, "category": it2.category, "palettes": _palettes_of(it2),
+			"two_handed": HeldItemShape.two_handed(it2)})
+	var features: Array = []
+	for id in w.feature_ids("face_accessory"):
+		features.append({"id": id, "name": w.item(id).name, "palettes": _palettes_of(w.item(id))})
+	var outfits := {}
+	for name in w.outfit_names():
+		outfits[name] = w.outfit(name)
+	var eyes: Array = []
+	for id in w.eye_set_ids():
+		var e := w.eye_set(id)
+		eyes.append({"id": id, "name": e.name, "palettes": e.palettes.keys()})
+	return answer(as_json({
+		"file": w.path if not w.path.is_empty() else "(not saved yet)",
+		"unsaved_changes": w.dirty,
+		"current_character": editor.character_id,
+		"tab_showing": editor.current_tab_title(),
+		"characters": characters, "clothing": clothing, "hats": hats, "held_items": held, "face_accessories": features,
+		"outfits": outfits, "eye_sets": eyes, "gas_mask_palettes": w.gas_palette_names(), "mask_textures": w.mask_texture_names(),
+	}))
+
+
+# ----------------------------------------------------------- characters --
+
+func _get_character(args: Dictionary) -> Dictionary:
+	var id := String(args.get("id", editor.character_id))
+	var c := editor.wardrobe.character(id)
+	if c == null:
+		return answer("There is no character '%s'. The characters are: %s." % [id, _quote(editor.wardrobe.character_ids())], true)
+	return answer("%s\n\nHow it is drawn:\n%s" % [as_json({"id": id, "values": c.to_json()}), editor.preview.summary_text(c)])
+
+
+## What is wrong with these values for a character (nothing: []). `palettes_for`: the item each palette field is of, as
+## the character will have it.
+func _check_character(values: Dictionary, now: Dictionary) -> Array[String]:
+	var fields := character_fields()
+	var w := editor.wardrobe
+	var out: Array[String] = []
+	for key in values.keys():
+		var k := String(key)
+		var value: Variant = values[key]
+		if not fields.has(k):
+			out.append("'%s' is not a character's value (reference topic 'characters' lists them)." % k)
+			continue
+		var f: Dictionary = fields[k]
+		if f.has("min"):
+			var n: Variant = _int_of(value)
+			if n == null or int(n) < int(f["min"]) or int(n) > int(f["max"]):
+				out.append("%s cannot be %s: it is a whole number from %d to %d." % [k, JSON.stringify(value), int(f["min"]), int(f["max"])])
+			continue
+		match String(f.get("type", "")):
+			"text":
+				if not (value is String):
+					out.append("%s must be text." % k)
+				elif k == "name" and String(value).strip_edges().is_empty():
+					out.append("name must not be empty.")
+				continue
+			"yes_no":
+				if not (value is bool):
+					out.append("%s must be true or false." % k)
+				continue
+			"color":
+				if not _is_color(value):
+					out.append("%s must be one of the 64 colors by name (reference topic 'colors'), not %s." % [k, JSON.stringify(value)])
+				continue
+			"list":
+				if not (value is Array):
+					out.append("worn must be a list of {\"item\": id, \"palette\": name}.")
+					continue
+				for entry in (value as Array):
+					var item_id := String((entry as Dictionary).get("item", "")) if entry is Dictionary else ""
+					var it := w.item(item_id)
+					if it == null or it.slot != GarmentItem.CLOTHES:
+						out.append("worn: '%s' is no clothing item (list_wardrobe has them)." % item_id)
+						continue
+					var palette := String((entry as Dictionary).get("palette", ""))
+					if not palette.is_empty() and not it.has_palette(palette):
+						out.append("worn: %s has no palette '%s' (it has %s)." % [item_id, palette, _quote(_palettes_of(it))])
+				continue
+		var allowed: Array = f.get("values", [])
+		if value is String and (allowed.has(String(value)) or (bool(f.get("or_any_color", false)) and GameColors.has(String(value)))):
+			continue
+		out.append("%s cannot be %s. It can be %s%s." % [k, JSON.stringify(value), _quote(allowed),
+			", or any of the 64 colors" if bool(f.get("or_any_color", false)) else ""])
+	if values.has("worn") and values.has("outfit"):
+		out.append("Give worn or outfit, not both.")
+	# a palette is one of its item's, as the character will have it
+	for slot in CharacterDef.SLOTS:
+		var palette_key := String(slot[1])
+		var palette := String(values.get(palette_key, now.get(palette_key, "")))
+		if palette.is_empty() or not (values.get(palette_key, "") is String):
+			continue
+		var item_id := String(values.get(String(slot[0]), now.get(String(slot[0]), "")))
+		var it2 := w.item(item_id) if not item_id.is_empty() else null
+		if it2 != null and not it2.has_palette(palette) and values.has(palette_key):
+			out.append("%s: %s has no palette '%s' (it has %s)." % [palette_key, item_id, palette, _quote(_palettes_of(it2))])
+	if values.has("eye_palette") and values["eye_palette"] is String and not String(values["eye_palette"]).is_empty():
+		var set_id := String(values.get("eye_set_id", now.get("eye_set_id", "")))
+		var eyes := w.eye_set(set_id) if not set_id.is_empty() else w.eye_set(w.first_eye_set_id())
+		if eyes != null and not eyes.palettes.has(String(values["eye_palette"])):
+			out.append("eye_palette: the eye set has no palette '%s' (it has %s)." % [values["eye_palette"], _quote(eyes.palettes.keys())])
+	return out
+
+
+func _set_character(args: Dictionary) -> Dictionary:
+	var w := editor.wardrobe
+	if not (args.get("values", null) is Dictionary):
+		return answer("values must be an object: {value name: value}.", true)
+	var values: Dictionary = args["values"]
+	var id := String(args.get("id", ""))
+	var c: CharacterDef = null
+	if not id.is_empty():
+		c = w.character(id)
+		if c == null:
+			return answer("There is no character '%s' (leave out id to make a new one). The characters are: %s." \
+				% [id, _quote(w.character_ids())], true)
+	else:
+		# as the Character tab's New makes one: the first eyes, a plain short cut, the everyday outfit if there is one
+		var name := String(values.get("name", "New character")) if values.get("name", "") is String else "New character"
+		id = w.unique_character_id(name if not name.strip_edges().is_empty() else "New character")
+		c = CharacterDef.create(id, name)
+		c.eye_set_id = w.first_eye_set_id()
+		c.set_hair(HairSettings.style_values(HairSettings.START_STYLE))
+		c.worn = w.outfit("everyday") if w.outfit_names().has("everyday") else []
+	var now := c.to_json()
+	var wrong := _check_character(values, now)
+	if not wrong.is_empty():
+		return problems(wrong)
+	var made := w.character(id) == null
+	var data := now.duplicate(true)
+	if values.has("hair_style"):
+		var styled := CharacterDef.from_json(id, data)
+		styled.set_hair(HairSettings.style_values(String(values["hair_style"])))
+		data = styled.to_json()
+	if values.has("outfit"):
+		data["worn"] = w.outfit(String(values["outfit"]))
+	for key in values.keys():
+		if String(key) in ["hair_style", "outfit"]:
+			continue
+		var value: Variant = values[key]
+		data[String(key)] = _int_of(value) if _is_number(value) else value
+	var after := CharacterDef.from_json(id, data)
+	w.add_character(after)
+	var changed: Array[String] = []
+	for key in values.keys():
+		changed.append(String(key))
+	editor.commit(LABEL + ("make %s" % after.name if made else "change %s (%s)" % [after.name, ", ".join(changed)]))
+	editor.show_tab("Character")
+	editor.select_character(id)
+	editor.set_status_hint("Claude %s %s" % ["made" if made else "changed", after.name])
+	return answer("%s %s (id '%s'). How it is drawn:\n%s%s" % ["Made" if made else "Changed", after.name, id,
+		editor.preview.summary_text(after), _warnings(editor.preview)])
+
+
+## The warnings of the figure a tab shows ("" for none, or with no figure).
+func _warnings(ws: Workspace) -> String:
+	var rig := ws.view.lowpoly_rig if ws != null and ws.view != null else null
+	if rig == null or rig.figure == null or ws.view.showing_item:
+		return ""
+	if rig.figure.warnings.is_empty():
+		return "\nNo warnings."
+	return "\nWarnings:\n- " + "\n- ".join(PackedStringArray(rig.figure.warnings))
+
+
+# ----------------------------------------------------------------- items --
+
+func _get_item(args: Dictionary) -> Dictionary:
+	var id := String(args.get("id", ""))
+	var it := editor.wardrobe.item(id)
+	if it == null:
+		return answer("There is no item '%s' (list_wardrobe has them)." % id, true)
+	return answer(as_json({"id": id, "kind": _kind_of(it), "item": it.to_json()}))
+
+
+func _check_numbers(value: Variant, count: int, what: String, out: Array[String]) -> void:
+	if not (value is Array) or (value as Array).size() != count or not (value as Array).all(_is_number):
+		out.append("%s must be a list of %d numbers." % [what, count])
+
+
+func _check_grip(value: Variant, what: String, out: Array[String]) -> void:
+	if not (value is Dictionary):
+		out.append("%s must be {\"position\": [x, y, z], \"rotation\": [x, y, z]}." % what)
+		return
+	for key in (value as Dictionary).keys():
+		if not (String(key) in ["position", "rotation"]):
+			out.append("%s: '%s' is not one of its fields (position, rotation)." % [what, key])
+	if (value as Dictionary).has("position"):
+		_check_numbers(value["position"], 3, what + ".position", out)
+	if (value as Dictionary).has("rotation"):
+		_check_numbers(value["rotation"], 3, what + ".rotation", out)
+
+
+func _check_part(part: Variant, at: int, roles: Array, out: Array[String]) -> void:
+	var what := "parts[%d]" % at
+	if not (part is Dictionary):
+		out.append("%s must be an object." % what)
+		return
+	var p: Dictionary = part
+	for key in p.keys():
+		if not (String(key) in ["kind", "role", "position", "rotation", "size", "sides", "mirror", "points"]):
+			out.append("%s: '%s' is not one of a part's fields (reference topic 'parts')." % [what, key])
+	var kind := String(p.get("kind", ""))
+	if not (kind in HeldItemShape.KINDS):
+		out.append("%s: kind cannot be %s: it is one of %s." % [what, JSON.stringify(p.get("kind", null)), _quote(HeldItemShape.KINDS)])
+	if p.has("role") and not roles.has(String(p["role"])):
+		out.append("%s: role '%s' is not one of the item's roles (%s)." % [what, p["role"], _quote(roles)])
+	for key in ["position", "rotation", "size"]:
+		if p.has(key):
+			_check_numbers(p[key], 3, "%s.%s" % [what, key], out)
+	if p.get("size", null) is Array and (p["size"] as Array).size() == 3 and (p["size"] as Array).all(_is_number):
+		for v in (p["size"] as Array):
+			if float(v) < HeldItemShape.MIN_SIZE:
+				out.append("%s: every size must be at least %s." % [what, HeldItemShape.MIN_SIZE])
+				break
+	if p.has("sides"):
+		var n: Variant = _int_of(p["sides"])
+		if n == null or int(n) < HeldItemShape.MIN_SIDES or int(n) > HeldItemShape.MAX_SIDES:
+			out.append("%s: sides must be a whole number from %d to %d." % [what, HeldItemShape.MIN_SIDES, HeldItemShape.MAX_SIDES])
+	if p.has("mirror") and not (p["mirror"] is bool):
+		out.append("%s: mirror must be true or false." % what)
+	if kind in HeldItemShape.DRAWN:
+		var least := 3 if kind == "outline" else 2
+		var pts: Variant = p.get("points", null)
+		var ok := pts is Array and (pts as Array).size() >= least
+		if ok:
+			for q in (pts as Array):
+				if not (q is Array) or (q as Array).size() != 2 or _int_of(q[0]) == null or _int_of(q[1]) == null \
+						or int(_int_of(q[0])) < 0 or int(_int_of(q[0])) > HeldItemShape.GRID \
+						or int(_int_of(q[1])) < 0 or int(_int_of(q[1])) > HeldItemShape.GRID:
+					ok = false
+		if not ok:
+			out.append("%s: %s needs points: at least %d [x, y] whole numbers from 0 to %d." % [what, "an outline" if kind == "outline"
+				else "a spin", least, HeldItemShape.GRID])
+
+
+func _check_item(kind: String, data: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	var allowed := ["name", "roles", "palettes", "edge_style", "mirror"]
+	match kind:
+		"clothing": allowed.append_array(["category", "layer", "draw_order", "coverage", "specials"])
+		"hat": allowed.append_array(["layer", "draw_order", "parts", "band", "category", "made_of_parts"])
+		"held": allowed.append_array(["category", "draw_order", "parts", "grip", "second_grip", "hang"])
+	for key in data.keys():
+		if not (String(key) in allowed):
+			out.append("'%s' is not a field of a %s item. Its fields: %s." % [key, kind, ", ".join(allowed)])
+	if data.has("name") and (not (data["name"] is String) or String(data["name"]).strip_edges().is_empty()):
+		out.append("name must be text, not empty.")
+	var roles: Array = []
+	if data.has("roles"):
+		if not (data["roles"] is Array) or (data["roles"] as Array).is_empty():
+			out.append("roles must be a list of names, at least one.")
+		else:
+			for r in (data["roles"] as Array):
+				if not (r is String) or String(r).is_empty() or roles.has(String(r)):
+					out.append("roles: every role is a name, once.")
+					break
+				roles.append(String(r))
+	else:
+		roles = [GarmentItem.DEFAULT_ROLE]
+	# shapes add roles of their own (GarmentItem.complete_roles_for), with a color to start
+	var shape_roles: Array = []
+	if kind == "clothing" and data.get("specials", null) is Array:
+		for s in (data["specials"] as Array):
+			if s is Dictionary and String((s as Dictionary).get("type", "")) in SpecialItem.types():
+				for r2 in SpecialItem.roles_of(String((s as Dictionary)["type"])).keys():
+					shape_roles.append(String(r2))
+	if not (data.get("palettes", null) is Dictionary) or (data["palettes"] as Dictionary).is_empty():
+		out.append("palettes must be {palette name: {role: color name}}, at least one.")
+	else:
+		for pal in (data["palettes"] as Dictionary).keys():
+			var colors: Variant = data["palettes"][pal]
+			if not (colors is Dictionary):
+				out.append("palettes.%s must be {role: color name}." % pal)
+				continue
+			for role in roles:
+				if not (colors as Dictionary).has(role):
+					out.append("palettes.%s has no color for the role '%s'." % [pal, role])
+			for role in (colors as Dictionary).keys():
+				if not roles.has(String(role)) and not shape_roles.has(String(role)):
+					out.append("palettes.%s: '%s' is not one of its roles (%s)." % [pal, role, _quote(roles)])
+				elif not _is_color(colors[role], true):
+					out.append("palettes.%s.%s: %s is not one of the 64 colors by name (reference topic 'colors')." \
+						% [pal, role, JSON.stringify(colors[role])])
+	if data.has("edge_style") and not (String(data["edge_style"]) in ["soft", "hard"]):
+		out.append("edge_style must be 'soft' or 'hard'.")
+	if data.has("mirror") and not (data["mirror"] is bool):
+		out.append("mirror must be true or false.")
+	if data.has("draw_order") and _int_of(data["draw_order"]) == null:
+		out.append("draw_order must be a whole number.")
+	if data.has("layer") and not (String(data["layer"]) in GarmentItem.LAYERS):
+		out.append("layer cannot be %s: it is one of %s." % [JSON.stringify(data["layer"]), _quote(GarmentItem.LAYERS)])
+	match kind:
+		"clothing":
+			if not (String(data.get("category", "")) in GarmentItem.CATEGORIES):
+				out.append("category cannot be %s: it is one of %s." % [JSON.stringify(data.get("category", null)),
+					_quote(GarmentItem.CATEGORIES)])
+			_check_coverage(data, roles, out)
+			_check_specials(data, out)
+		"hat":
+			if data.has("category") and String(data["category"]) != "hat":
+				out.append("a hat's category is 'hat'.")
+			if data.has("band") and (not _is_number(data["band"]) or float(data["band"]) < LowpolyHat.BAND_LOW \
+					or float(data["band"]) > LowpolyHat.BAND_HIGH):
+				out.append("band must be a number from %s to %s." % [LowpolyHat.BAND_LOW, LowpolyHat.BAND_HIGH])
+			_check_parts(data, roles, out)
+			var lowest := _lowest_reach(data)
+			if lowest > HAT_REACH and lowest != INF:
+				out.append(("nothing reaches down to the band: the lowest part comes no nearer than %.1f above it. A hat is "
+					+ "made from its band, z 0, up (not at the head's heights): reference topic 'parts'.") % lowest)
+		"held":
+			if not (String(data.get("category", "")) in GarmentItem.HELD_CATEGORIES):
+				out.append("category cannot be %s: it is one of %s." % [JSON.stringify(data.get("category", null)),
+					_quote(GarmentItem.HELD_CATEGORIES)])
+			_check_parts(data, roles, out)
+			for key in ["grip", "second_grip", "hang"]:
+				if data.has(key):
+					_check_grip(data[key], key, out)
+	return out
+
+
+## How near its band (z 0) a hat's parts come, at the least: each part's middle less half its largest size, so that a
+## part turned any way is never thought to stand off when it does not. INF with no part to measure.
+func _lowest_reach(data: Dictionary) -> float:
+	var lowest := INF
+	var parts: Variant = data.get("parts", [])
+	if not (parts is Array):
+		return lowest
+	for part in (parts as Array):
+		if not (part is Dictionary):
+			continue
+		var pos: Variant = (part as Dictionary).get("position", [0, 0, 0])
+		var size: Variant = (part as Dictionary).get("size", [1, 1, 1])
+		if not (pos is Array and (pos as Array).size() == 3 and (pos as Array).all(_is_number)
+				and size is Array and (size as Array).size() == 3 and (size as Array).all(_is_number)):
+			continue
+		var most := maxf(absf(float(size[0])), maxf(absf(float(size[1])), absf(float(size[2]))))
+		lowest = minf(lowest, float(pos[2]) - most / 2.0)
+	return lowest
+
+
+func _check_parts(data: Dictionary, roles: Array, out: Array[String]) -> void:
+	if not (data.get("parts", null) is Array) or (data["parts"] as Array).is_empty():
+		out.append("parts must be a list of parts, at least one (reference topic 'parts').")
+		return
+	var at := 0
+	for part in (data["parts"] as Array):
+		_check_part(part, at, roles, out)
+		at += 1
+
+
+func _check_coverage(data: Dictionary, roles: Array, out: Array[String]) -> void:
+	if not data.has("coverage"):
+		return
+	if not (data["coverage"] is Dictionary):
+		out.append("coverage must be {region key: {\"role\": role, \"bulk\": number}}.")
+		return
+	var map := editor.library.region_map() if editor.library != null else null
+	var keys: Array = Array(map.all_keys()) if map != null else []
+	var mirrored := bool(data.get("mirror", true)) if data.get("mirror", true) is bool else true
+	for key in (data["coverage"] as Dictionary).keys():
+		var k := String(key)
+		if not keys.has(k):
+			out.append("coverage: '%s' is not a region (reference topic 'clothes' lists them)." % k)
+			continue
+		if mirrored and RegionMap.key_side(k) == RegionMap.SIDE_RIGHT:
+			out.append("coverage: '%s' is on the right side, and a mirrored item is made on its left (.L) only. " % k
+				+ "Use the left, or set mirror false.")
+		var e: Variant = data["coverage"][key]
+		if not (e is Dictionary):
+			out.append("coverage.%s must be {\"role\": role, \"bulk\": number}." % k)
+			continue
+		if not roles.has(String((e as Dictionary).get("role", GarmentItem.DEFAULT_ROLE))):
+			out.append("coverage.%s: role '%s' is not one of its roles (%s)." % [k, (e as Dictionary).get("role", ""), _quote(roles)])
+		var bulk: Variant = _int_of((e as Dictionary).get("bulk", 0))
+		if bulk == null or int(bulk) < 0 or int(bulk) > GarmentItem.MAX_BULK:
+			out.append("coverage.%s: bulk cannot be %s: it is a whole number from 0 to %d." % [k,
+				JSON.stringify((e as Dictionary).get("bulk", null)), GarmentItem.MAX_BULK])
+
+
+func _check_specials(data: Dictionary, out: Array[String]) -> void:
+	if not data.has("specials"):
+		return
+	if not (data["specials"] is Array):
+		out.append("specials must be a list of {\"type\": shape, \"params\": {setting: value}}.")
+		return
+	var at := 0
+	for s in (data["specials"] as Array):
+		var what := "specials[%d]" % at
+		at += 1
+		var type := String((s as Dictionary).get("type", "")) if s is Dictionary else ""
+		if not (type in SpecialItem.types()):
+			out.append("%s: type must be one of %s." % [what, _quote(SpecialItem.types())])
+			continue
+		var params: Variant = (s as Dictionary).get("params", {})
+		if not (params is Dictionary):
+			out.append("%s: params must be {setting: value}." % what)
+			continue
+		var by_name := {}
+		for entry in SpecialItem.param_spec(type):
+			by_name[String((entry as Dictionary)["name"])] = entry
+		for key in (params as Dictionary).keys():
+			if not by_name.has(String(key)):
+				out.append("%s: a %s has no setting '%s' (it has %s)." % [what, type, key, _quote(by_name.keys())])
+				continue
+			var spec_e: Dictionary = by_name[String(key)]
+			var v: Variant = params[key]
+			match String(spec_e["type"]):
+				"int":
+					var n: Variant = _int_of(v)
+					if n == null or int(n) < int(spec_e["min"]) or int(n) > int(spec_e["max"]):
+						out.append("%s.%s cannot be %s: it is a whole number from %d to %d." % [what, key, JSON.stringify(v),
+							int(spec_e["min"]), int(spec_e["max"])])
+				"bool":
+					if not (v is bool):
+						out.append("%s.%s must be true or false." % [what, key])
+				"enum":
+					if not (v is String) or not (spec_e["options"] as Array).has(String(v)):
+						out.append("%s.%s cannot be %s: it is one of %s." % [what, key, JSON.stringify(v), _quote(spec_e["options"])])
+
+
+## The JSON as the item will be read: whole numbers as whole numbers (JSON's numbers all arrive as decimals).
+static func _whole(value: Variant) -> Variant:
+	if value is Dictionary:
+		var d := {}
+		for k in (value as Dictionary).keys():
+			d[k] = _whole(value[k])
+		return d
+	if value is Array:
+		var a: Array = []
+		for v in (value as Array):
+			a.append(_whole(v))
+		return a
+	if value is float and is_equal_approx(float(value), roundf(float(value))):
+		return int(roundf(float(value)))
+	return value
+
+
+func _set_item(args: Dictionary) -> Dictionary:
+	var w := editor.wardrobe
+	var kind := String(args.get("kind", ""))
+	if not (kind in KINDS):
+		return answer("kind must be one of %s." % _quote(KINDS), true)
+	if not (args.get("item", null) is Dictionary):
+		return answer("item must be an object: the item's fields (get_item gives an example).", true)
+	var data: Dictionary = _whole(args["item"])
+	var id := String(args.get("id", ""))
+	var before := w.item(id) if not id.is_empty() else null
+	var wrong: Array[String] = []
+	if not id.is_empty() and before == null:
+		wrong.append("There is no item '%s' (leave out id to make a new one)." % id)
+	elif before != null and _kind_of(before) != kind:
+		wrong.append("'%s' is a %s item, not %s: make a new one instead (leave out id)." % [id, _kind_of(before), kind])
+	if before == null and not (data.get("name", null) is String):
+		wrong.append("A new item needs a name.")
+	wrong.append_array(_check_item(kind, data))
+	if not wrong.is_empty():
+		return problems(wrong)
+	if before == null:
+		id = w.unique_item_id(String(data["name"]))
+	var slot := GarmentItem.HELD if kind == "held" else GarmentItem.CLOTHES
+	if kind == "hat":
+		data["made_of_parts"] = true
+		data["category"] = "hat"
+	if not data.has("name"):
+		data["name"] = before.name
+	if kind != "hat" and not data.has("draw_order"):
+		data["draw_order"] = GarmentItem.default_draw_order(String(data.get("category", "other")))
+	var it := GarmentItem.from_json(id, data, slot)
+	if kind == "clothing" and not data.has("layer"):
+		it.layer = GarmentItem.default_layer(it.category)
+	w.add_item(it)
+	editor.commit(LABEL + ("make %s" % it.name if before == null else "change %s" % it.name))
+	var ws: Workspace
+	if kind == "clothing":
+		editor.show_tab("Clothes")
+		editor.clothes.clothes.select(id)
+		ws = editor.clothes
+	else:
+		editor.show_tab("Items")
+		editor.items.held.select(id)
+		ws = editor.items
+	ws.rebuild()
+	editor.set_status_hint("Claude %s %s" % ["made" if before == null else "changed", it.name])
+	var who := editor.current_character()
+	var shown := "Shown on the %s tab%s." % [ws.title(), " on %s" % who.name if who != null and ws.uses_character() else ", on its own"]
+	return answer("%s %s, a %s item (id '%s'). %s%s" % ["Made" if before == null else "Changed", it.name, kind, id, shown,
+		_warnings(ws)])
+
+
+func _delete(args: Dictionary) -> Dictionary:
+	var w := editor.wardrobe
+	var id := String(args.get("id", ""))
+	match String(args.get("what", "")):
+		"character":
+			var c := w.character(id)
+			if c == null:
+				return answer("There is no character '%s'." % id, true)
+			w.remove_character(id)
+			editor.commit(LABEL + "delete %s" % c.name)
+			editor.set_status_hint("Claude deleted %s" % c.name)
+			return answer("Deleted %s. Undo brings it back." % c.name)
+		"item":
+			var it := w.item(id)
+			if it == null:
+				return answer("There is no item '%s'." % id, true)
+			w.remove_item(id)
+			editor.commit(LABEL + "delete %s" % it.name)
+			editor.set_status_hint("Claude deleted %s" % it.name)
+			return answer("Deleted %s; it is off every character and out of every outfit. Undo brings it back." % it.name)
+	return answer("what must be 'character' or 'item'.", true)
+
+
+# --------------------------------------------------------- looking, undo, save --
+
+## What to draw: {"picture": {"workspace", "view", "close_up"}, "caption"}, or an answer saying why not.
+func _look(args: Dictionary) -> Dictionary:
+	var w := editor.wardrobe
+	var view := String(args.get("view", "front"))
+	if not (view in VIEWS):
+		return answer("view must be one of %s." % _quote(VIEWS), true)
+	var who_id := String(args.get("character", ""))
+	var item_id := String(args.get("item", ""))
+	if not who_id.is_empty() and w.character(who_id) == null:
+		return answer("There is no character '%s'." % who_id, true)
+	var it := w.item(item_id) if not item_id.is_empty() else null
+	if not item_id.is_empty() and (it == null or _kind_of(it) == "face_accessory"):
+		return answer("There is no clothing item, hat or held item '%s'." % item_id, true)
+	if not who_id.is_empty() and who_id != editor.character_id:
+		editor.select_character(who_id)
+	var ws: Workspace = editor.preview
+	if it != null and _kind_of(it) == "clothing":
+		ws = editor.clothes
+		editor.show_tab("Clothes")
+		editor.clothes.clothes.select(item_id)
+	elif it != null:
+		ws = editor.items
+		editor.show_tab("Items")
+		editor.items.held.select(item_id)
+	else:
+		editor.show_tab("Character")
+	ws.rebuild()
+	var who := editor.current_character()
+	var what := ""
+	if it != null:
+		what = "%s on the %s tab, %s" % [it.name, ws.title(), "on %s" % who.name if who != null and ws.uses_character()
+			else "on its own"]
+	else:
+		what = who.name if who != null else "the plain figure (there is no character)"
+	var close := bool(args.get("close_up", false)) if args.get("close_up", false) is bool else false
+	return {"picture": {"workspace": ws, "view": view, "close_up": close},
+		"caption": "%s, %s%s.%s" % [what, VIEW_WORDS[view], ", the head" if close else "", _warnings(ws)]}
+
+
+func _undo() -> Dictionary:
+	var doc := editor.next_undo_doc()
+	if doc.is_empty():
+		return answer("There is nothing to undo.")
+	var label := editor.history.undo_label()
+	editor.undo()
+	editor.set_status_hint("Claude undid: %s" % label)
+	return answer("Undid: %s" % label)
+
+
+func _save(args: Dictionary) -> Dictionary:
+	var path := String(args.get("path", ""))
+	if path.is_empty() and editor.wardrobe.path.is_empty():
+		return answer("This wardrobe has never been saved: give a path (a full path to a file ending in .json).", true)
+	if not path.is_empty() and not path.is_absolute_path():
+		return answer("path must be a full path, not '%s'." % path, true)
+	var err := editor.save_wardrobe(path)
+	if not err.is_empty():
+		return answer("Could not save: %s" % err, true)
+	return answer("Saved %s." % editor.wardrobe.path)

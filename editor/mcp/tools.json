@@ -1,0 +1,119 @@
+{
+  "server": {"name": "character-maker", "title": "Character Maker", "version": "1"},
+  "port": 47391,
+  "instructions": "Character Maker makes the low-poly characters of a JRPG, and the clothes, held items and hats they wear, in the editor the person has open. Every change you make shows in the editor's window at once and is one step of its undo (Ctrl+Z there, or the undo tool). Nothing is written to the file until save, and only when the person wants it saved.\n\nHow to work: call reference for the topic you need before making anything (characters, colors, clothes, parts), and list_wardrobe to see what there is. Change one thing at a time and look at the result: the picture is how you know it worked. Colors are always names from the game's fixed list of 64 (reference topic colors), never hex values; a person's skin, hair and eyes have natural colors of their own as well. A character is values, not parts: hair, facial hair, glasses and masks are values on the character, not items. Only clothes, held items and hats are made as items.\n\nUnits and axes for items: 24 units to a meter; x across (+x is the figure's left, the viewer's right from the front), y depth with the front at -y, z up.",
+  "tools": [
+    {
+      "name": "reference",
+      "title": "What everything can be",
+      "description": "What the values and items can be, from the editor's own tables. Topics: 'characters' (every value a character has, what each can be set to, the stock hair styles), 'colors' (the 64 colors by name with their hex for reading only, and the natural skin, hair and eye colors), 'clothes' (a clothing item's fields, the body regions it can cover, its special shapes and their settings), 'parts' (held items and hats made of parts: the part kinds, the grip, the hang, a hat's band, how an item is held). Call it once for each topic you need before making anything.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "topic": {"type": "string", "enum": ["characters", "colors", "clothes", "parts"]}
+        },
+        "required": ["topic"]
+      }
+    },
+    {
+      "name": "list_wardrobe",
+      "title": "What the wardrobe has",
+      "description": "Everything in the open wardrobe by id and name: the characters, the clothing items (with category, layer and palettes), the hats, the held items, the face accessories, the saved outfits (each a list of worn items), the eye sets, the gas mask palettes and the mask textures. Also the file it is in, whether there are unsaved changes, which character is current and which tab is showing.",
+      "inputSchema": {"type": "object", "properties": {}}
+    },
+    {
+      "name": "get_character",
+      "title": "Read a character",
+      "description": "One character's values, as the file keeps them, and a summary in words of how it is drawn. Leave out id for the current character.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "The character's id (list_wardrobe)."}
+        }
+      }
+    },
+    {
+      "name": "set_character",
+      "title": "Make or change a character",
+      "description": "Change some of a character's values, or make a new character (leave out id; give values.name). Only the values given change; every value is checked first, and if any is wrong nothing changes and every problem is said. Values are those of reference topic 'characters'. Two shortcuts: 'hair_style' sets all the hair values to a stock style, and 'outfit' sets 'worn' to a saved outfit. 'worn' is the whole list of clothes worn, each {item, palette}. The character becomes the current one and is shown on the Character tab. One undo step. Says how it is drawn and any warnings.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "The character to change. Leave out to make a new one."},
+          "values": {"type": "object", "description": "The values to set, by name (reference topic 'characters')."}
+        },
+        "required": ["values"]
+      }
+    },
+    {
+      "name": "get_item",
+      "title": "Read an item",
+      "description": "One item as the file keeps it: a clothing item, a hat or a held item, and which kind it is. Read a similar item before making a new one: it is the best example of the fields.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "The item's id (list_wardrobe)."}
+        },
+        "required": ["id"]
+      }
+    },
+    {
+      "name": "set_item",
+      "title": "Make or change an item",
+      "description": "Make an item, or replace one, with its whole definition as get_item gives it. kind: 'clothing' (covers body regions, may have special shapes: reference topic 'clothes'), 'hat' (made of parts, worn on the head: topic 'parts'), 'held' (made of parts, held in a hand or carried: topic 'parts'). Leave out id to make a new one (its id comes from its name). Everything is checked first; if anything is wrong nothing changes and every problem is said. Characters that wear or hold it keep it. It is shown on its tab, on the current character. One undo step. Says any warnings from putting it on the current character.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "The item to replace. Leave out to make a new one."},
+          "kind": {"type": "string", "enum": ["clothing", "hat", "held"]},
+          "item": {"type": "object", "description": "The item's fields (get_item, reference)."}
+        },
+        "required": ["kind", "item"]
+      }
+    },
+    {
+      "name": "delete",
+      "title": "Delete a character or an item",
+      "description": "Delete a character, or an item (it comes off every character that wore or held it, and out of every outfit). One undo step.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "what": {"type": "string", "enum": ["character", "item"]},
+          "id": {"type": "string"}
+        },
+        "required": ["what", "id"]
+      }
+    },
+    {
+      "name": "look",
+      "title": "Look at it",
+      "description": "A picture of a character, or of an item on the current character, as the editor draws it, and the editor shows the same. Give character (an id) to look at that character as it is (it becomes the current one); give item to look at that item as its tab in the editor shows it (the caption says whether it is on the current character or on its own). Give neither to look at the current character. view: front (the default), three_quarter (between the front and the figure's left), left and right (the figure's own left and right sides), back, top (from above). close_up: the head only. Look after every change.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "character": {"type": "string", "description": "A character's id."},
+          "item": {"type": "string", "description": "An item's id."},
+          "view": {"type": "string", "enum": ["front", "three_quarter", "left", "right", "back", "top"]},
+          "close_up": {"type": "boolean", "description": "The head only."}
+        }
+      }
+    },
+    {
+      "name": "undo",
+      "title": "Undo",
+      "description": "Undo the last change to the wardrobe, whoever made it (the same as Ctrl+Z in the editor). Says what was undone.",
+      "inputSchema": {"type": "object", "properties": {}}
+    },
+    {
+      "name": "save",
+      "title": "Save the wardrobe",
+      "description": "Write the wardrobe to its file. Only when the person asks for it to be saved. A wardrobe that has never been saved needs a path: a full path to a file ending in .json.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {"type": "string", "description": "Where to save it, for a wardrobe with no file yet (or to save it somewhere else)."}
+        }
+      }
+    }
+  ]
+}

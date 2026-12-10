@@ -1045,11 +1045,13 @@ func _live_worn() -> Array:
 
 
 func _refresh_summary() -> void:
-	var w := editor.wardrobe
 	var c := who()
-	if c == null:
-		_summary.text = "There is no character yet. Press New."
-		return
+	_summary.text = "There is no character yet. Press New." if c == null else summary_text(c)
+
+
+## How a character is drawn, in words, a line for each thing (the Who page shows it; Claude is told it, McpTools).
+func summary_text(c: CharacterDef) -> String:
+	var w := editor.wardrobe
 	var shown := c.resolved(w)
 	var eyes := w.eye_set(shown.eye_set_id)
 	var lines: Array[String] = []
@@ -1092,7 +1094,7 @@ func _refresh_summary() -> void:
 		var worn_item := w.item(String(e["item"]))
 		names.append(_in_palette(worn_item.name, worn_item.palettes.size(), String(e["palette"])))
 	lines.append("Wearing: %s" % (", ".join(names) if not names.is_empty() else "nothing"))
-	_summary.text = "\n".join(lines)
+	return "\n".join(lines)
 
 
 ## A thing by name, and in which of its palettes when it has more than one to be in ("Tunic (rust)").

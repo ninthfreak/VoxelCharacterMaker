@@ -20,6 +20,7 @@ static func make() -> Control:
 	var packed: PackedScene = load("res://editor/editor_main.tscn")
 	var editor: Control = packed.instantiate()
 	editor.set("state_path", STATE_PATH)
+	editor.set("mcp_port", 0)                         # any free port: an editor the owner has open keeps its own
 	return editor
 
 

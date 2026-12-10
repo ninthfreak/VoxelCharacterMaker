@@ -4358,6 +4358,43 @@ stuck out past the face like a blade. The owner chose B.
   shoulders, which only a few real beards are. The end is one smooth roll; a real one is ragged. Its sides are
   straight from the cheeks, so from the front there is a corner beside each ear where they start.
 
+## 4zzzv. Claude in the editor, through MCP (owner, 2026-12: "Could the editor have an MCP service built in, so I could make characters, clothes, items, etc using Claude Desktop on Linux?"; then "Yes, add the capability. I'm not really concerned about security for it right now, so let the connections be simple.")
+
+- **Why a bridge.** Claude Desktop starts its MCP servers itself and talks to them on stdin and stdout; it cannot
+  attach to a program already open. So the editor listens on a port of its own (`McpService`, 127.0.0.1:47391, a
+  JSON line a call and a line back), and Claude Desktop starts `tools/mcp_bridge.py`, which speaks MCP and passes
+  each tool call on. The bridge is plain Python with nothing to install, and answers the handshake and the list of
+  tools itself, from `editor/mcp/tools.json`, so Claude sees the tools even with the editor closed; a call then says
+  the editor is not open. The bridge makes no MCP library a dependency: MCP's tools, text and pictures have not
+  changed between its versions, and the bridge answers the version Claude asks for.
+- **Simple connections, as asked**: no password or token. It listens on this computer only, not the network;
+  anything running on this computer can talk to the open editor. A token could be added later (the editor writes
+  one to a file, the bridge reads it) without changing the tools.
+- **The editor does the work, as a person would.** The tools (`McpTools`) change the wardrobe the same way the tabs
+  do: each change is one step of undo labeled "Claude: ...", the editor shows it (its tab, the character or item
+  selected; the status line says "Claude changed Smith"), and nothing is saved but by `save`. A character is set
+  value by value, by the names the editor uses (one table, `character_fields`, is both the reference Claude reads
+  and the check); an item is sent whole, as the wardrobe file has it. Everything is checked first, and every problem
+  is said in one answer, quoting the value refused and what it can be; nothing changes until all is right.
+- **Pictures.** `look` draws 640 pixels square from a camera of its own (`PreviewView.picture`: an offscreen
+  viewport in the same world as the tab's view), so the person's own view does not move. It draws the character, or
+  the item as its tab shows it. Claude is told to look after each change: the picture is how it knows what it made.
+  A picture takes 0.1 to 0.4 s on the software Vulkan driver.
+- **Found in the end-to-end run** (the real editor under a virtual screen, the bridge, a stand-in for Claude Desktop
+  speaking MCP; pictures in `build/mcp/`): `look` refused every held item (it took "not clothing" for "a face
+  accessory"), and the reference told Claude to make a hat's parts at the head's heights when a hat is made from its
+  band, z 0, up, so a hat made by it floated a head's height above the head. Both fixed; a hat with nothing reaching
+  its band is now refused, saying why, and the tests make a held item and look at it.
+- **Checked**: `tests/test_mcp.gd` (51 checks: every tool, the refusals, undo, save, a real connection with three
+  calls and a bad line) and `tests/test_mcp_bridge.py` (26 checks, the bridge as Claude Desktop runs it, against a
+  stand-in editor: the handshake, the list, calls passed on and answered, the editor hanging up and coming back, the
+  editor closed, what is refused).
+- **Weak spots**: not tried with Claude Desktop itself (it cannot run here), only with a stand-in speaking the same
+  MCP; Claude Desktop for Linux is new (2026), and if its config file or menu differs from the README's, the README
+  is what to fix. One editor at a time: a second one finds the port taken. Held items and hats are made by numbers,
+  which Claude does by trying and looking; expect a few rounds for anything with a turned part or an exact grip. Face
+  accessories, the Misc tab's settings and exports are not reached through it.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

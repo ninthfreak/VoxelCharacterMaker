@@ -56,6 +56,9 @@ var _press_at := Vector2.INF        ## where the left button went down (INF: it 
 var _dragged := false
 var _hover := ""                    ## the region under the pointer
 var _hover_text := ""
+## A camera of its own on the same scene, for pictures (picture): made when first asked for.
+var _shot: SubViewport = null
+var _shot_camera: OrbitCamera = null
 
 
 func _init() -> void:
@@ -242,6 +245,39 @@ func fit_if_untouched() -> void:
 	if camera != null and camera.moved_by_user:
 		return
 	fit_view()
+
+
+## A picture of what the view shows, `px` pixels square, from one of the camera's views (OrbitCamera.VIEWS), framed
+## on the whole figure (or the item shown on its own), or on the head (`close_up`). A camera of its own takes it,
+## looking at the same scene, so the view on screen does not move (Claude looks with this: McpService). It takes two
+## frames. null if nothing was drawn.
+func picture(view_name: String, close_up: bool, px: int) -> Image:
+	if _viewport == null:
+		return null
+	if _shot == null:
+		_shot = SubViewport.new()
+		_shot.world_3d = _viewport.find_world_3d()
+		_shot.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_shot_camera = OrbitCamera.new()
+		_shot.add_child(_shot_camera)
+		add_child(_shot)
+	_shot.size = Vector2i(px, px)
+	var bounds := AABB()
+	if showing_item:
+		bounds = item_stage.bounds
+	elif lowpoly_rig != null and lowpoly_rig.figure != null:
+		bounds = lowpoly_rig.figure_aabb("head" if close_up else "")
+	var v: Vector2 = OrbitCamera.VIEWS.get(view_name, OrbitCamera.VIEWS["front"])
+	_shot_camera.yaw = v.x
+	_shot_camera.pitch = v.y
+	_shot_camera.current = true
+	_shot_camera.frame(bounds, 1.0)
+	_shot.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	var image := _shot.get_texture().get_image()
+	_shot.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	return image
 
 
 # ----------------------------------------------------------------- input ---

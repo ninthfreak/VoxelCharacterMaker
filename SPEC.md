@@ -1239,6 +1239,33 @@ Features (roughly in priority order):
     and OBJ. The low-poly bodies and heads also have OBJ copies in `lowpoly/bodies/` and `lowpoly/heads/`.)*
 - **Undo/redo** for every edit.
 
+**Claude in the editor (MCP)** (owner, 2026-12: "Could the editor have an MCP service built in, so I could make
+characters, clothes, items, etc using Claude Desktop on Linux?"; then "Yes, add the capability. I'm not really
+concerned about security for it right now, so let the connections be simple."; docs/NOTES.md 4zzzv):
+- **The editor listens; a bridge speaks for Claude.** While it is open, the editor (`McpService`,
+  `editor/mcp/mcp_service.gd`) listens on this computer only (127.0.0.1), on port 47391 (`CHARACTER_MAKER_PORT`
+  changes it), for a tool call a line, as JSON, and answers each with a line. There is no password or token: the
+  owner's choice. Claude Desktop starts `tools/mcp_bridge.py` (plain Python 3.8+, nothing to install), which speaks
+  MCP on stdin and stdout, answers the handshake and the list of tools itself and passes each call to the editor;
+  with the editor closed, a call says so. The one list of tools, with what each is for, is `editor/mcp/tools.json`;
+  both sides read it.
+- **The tools** (`McpTools`, `editor/mcp/mcp_tools.gd`): `reference` (the values a character has, the 64 colors,
+  what clothes and parts are made of), `list_wardrobe`, `get_character`, `set_character` (any values; no id makes
+  one; `hair_style` and `outfit` are shortcuts that set several), `get_item`, `set_item` (clothing, a hat or a held
+  item, as the wardrobe file has it), `delete`, `look` (a picture), `undo`, `save`.
+- **It works the editor, as a person does.** Every change is one step of the editor's undo, labeled "Claude: ...";
+  the editor shows it at once (its tab, the item or character selected) and says so in its status line. Nothing is
+  written to the file but by `save`.
+- **Everything is checked before anything changes**, and every problem is said at once, naming the value refused
+  and what it can be: a color is one of the 64 by name (or a person's natural colors), a region a region, a part's
+  sizes at least the least size, and so on. A hat whose parts do not reach down to its band is refused: a hat is
+  made from its band up, not at the head's heights.
+- **`look`** draws the character, or the item as its tab shows it, from a view (front, three quarters, its left or
+  right, the back, above; or the head close up), 640 pixels square, from a camera of its own in the same world as
+  the tab's view, so the person's own view is left as it is. With no screen (the tests) it says it cannot draw.
+- **Not done through it:** face accessories, the Misc tab's settings, exports. An item is changed by sending it
+  whole (`get_item`, change it, `set_item`). One editor at a time: a second one open finds the port taken, and says so in its status line.
+
 **Accessibility:** never encode meaning in red vs green alone; use labels, shapes or a color-blind-safe palette
 (e.g. Okabe-Ito). Prefer clear labels and short hints over dense text; readable type sizes.
 

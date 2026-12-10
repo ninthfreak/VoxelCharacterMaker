@@ -49,6 +49,12 @@ else
   echo "== low-poly: skipped (python3 with numpy not found) =="
 fi
 
+# The bridge Claude Desktop starts (tools/mcp_bridge.py): plain Python, nothing to install.
+if command -v python3 >/dev/null 2>&1; then
+  echo "== checking the Claude bridge =="
+  python3 tests/test_mcp_bridge.py
+fi
+
 echo
 echo "== Godot checks =="
 # A script error does not fail a check: it stops the suite it happens in, and

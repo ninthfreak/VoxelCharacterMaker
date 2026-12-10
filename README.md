@@ -45,6 +45,7 @@ against the Python corner by corner.
 | Shapes of their own: long beard, ponytail, bun, horns, pauldrons (replacing the voxel drawn shape) | done |
 | Edge style | kept in the wardrobe file, not on the figure yet |
 | Files to 3D print: any body the sliders make, bare and at rest, and any head, each an STL at 1:12 and at the character's scale; the head fits on a peg | done (File menu; `editor/print_export.gd`) |
+| Claude in the editor: Claude Desktop (or Claude Code) makes and changes characters, clothes, hats and held items in the open editor, and looks at them | done (`editor/mcp/`, `tools/mcp_bridge.py`; see *Claude in the editor* below) |
 | Export of a dressed or posed figure (.vox / STL / OBJ) | OBJ copies of the bodies and heads in `lowpoly/`; the rest deferred |
 
 See `docs/NOTES.md` for decisions taken while building, and for the things
@@ -160,6 +161,49 @@ The bodies and heads are made in Python (`lowpoly/`), not edited in the game.
 `runtime/character_demo.tscn` shows the saved characters built the way the game
 does it (`GameCharacter`), walking on the spot, with no editor involved.
 
+## Claude in the editor
+
+While the editor is open, Claude can work in it: make and change characters,
+clothes, hats and held items, look at them from any side, undo, and save. Every
+change shows in the editor at once and is one step of its undo (Ctrl+Z), so you
+can watch, take over, or take a change back. Nothing is written to the file
+until Claude saves, and Claude is told to save only when you want it to.
+
+**Claude Desktop (Linux, macOS or Windows).** Settings > Developer > Edit
+Config opens `claude_desktop_config.json`. Add the editor to it, with the full
+path to your copy of this project:
+
+```json
+{
+  "mcpServers": {
+    "character-maker": {
+      "command": "python3",
+      "args": ["/full/path/to/VoxelCharacterMaker/tools/mcp_bridge.py"]
+    }
+  }
+}
+```
+
+Restart Claude Desktop. Then open the editor (`godot --path .`) and ask
+Claude, for example: "Make a blacksmith with a red spreading beard, a bowler
+hat and a short sword, and show me."
+
+**Claude Code** instead:
+
+```bash
+claude mcp add character-maker -- python3 /full/path/to/VoxelCharacterMaker/tools/mcp_bridge.py
+```
+
+How it works: Claude starts `tools/mcp_bridge.py` (Python 3.8 or newer,
+nothing to install), and the bridge passes each request to the editor, which
+listens on this computer only (127.0.0.1), on port 47391. There is no password:
+anything running on this computer can talk to the open editor. To use another
+port, set `CHARACTER_MAKER_PORT` for both the editor and the bridge (in Claude
+Desktop's config, an `"env": {"CHARACTER_MAKER_PORT": "47400"}` beside
+`"args"`). If the editor is closed, Claude is told so. The status line at the
+bottom of the editor says when Claude is connected and what it changed; if two
+editors are open, the second cannot listen and says so there.
+
 ## Tests
 
 ```bash
@@ -169,7 +213,8 @@ tests/run.sh
 runs the Godot checks (`tests/run_tests.gd`: the coordinate lock, the wardrobe,
 the model, the low-poly figure against the Python, the editor) and, where
 Python 3 with numpy is installed, the low-poly Python checks
-(`lowpoly/check.py`). After changing anything in `lowpoly/`, regenerate what
+(`lowpoly/check.py`), and the bridge Claude Desktop starts
+(`tests/test_mcp_bridge.py`, plain Python). After changing anything in `lowpoly/`, regenerate what
 the game reads and the numbers Godot is held to:
 
 ```bash
