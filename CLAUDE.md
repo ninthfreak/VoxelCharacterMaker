@@ -51,6 +51,22 @@ than silently changing course.
   section 8 ("How the tabs are laid out"): a page starts with its job; no list that scrolls inside a page that
   scrolls; a note is one line; a click acts and a drag turns the view; a color is a square of it beside its name.
 
+## Pace (owner, 2026-12)
+Builds had grown from about 20 minutes to 2 or 3 hours, mostly from chasing flaws nobody would see and measuring them
+again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a strap flaw under a pixel). The owner:
+"I'd like it if you told me more about the scope you plan to test ahead of time."
+- **Before building, give the plan in a few short lines**: about how long it should take; what will be tested while
+  building (which two key bodies and why, which poses, which outfits); what runs at the end; what counts as done;
+  what will not be chased.
+- **Fix what shows.** A flaw is fixed if it shows in a picture at game size or in the editor at its usual zoom.
+  Smaller ones go in `docs/NOTES.md` as weak spots. If a flaw needs a second fix, or it is unclear whether it
+  matters, show the owner a picture and let them decide.
+- **Two key bodies while building.** `python3 lowpoly/check.py` covers all twelve once, at the end.
+- **At 1.5 times the estimate, stop** and report what is left.
+- **Pictures before the twin.** For a change to how characters look, show pictures after the Python half, before
+  the GDScript twin is built.
+- **No waiting.** Anything over two minutes runs in the background. Scratch Godot scripts run under `timeout 120`.
+
 ## Conventions
 - Engine: current stable Godot 4.x, GDScript. The character assembly code (body + head + face + worn items -> a
   dressed figure: `core/lowpoly/lowpoly_assembler.gd`) exists exactly once and is shared by the game and the editor.
