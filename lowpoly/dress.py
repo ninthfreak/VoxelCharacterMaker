@@ -235,7 +235,7 @@ def pose_heights(body):
 
 
 def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, brow=None, mouth=None, special_shapes=True,
-          hair=None, masked=False):
+          hair=None, masked=False, age="none"):
     """A figure, dressed. Returns a Look.
     worn      [(item id, palette)] from the wardrobe's items
     features  [(feature id, palette)] from its features: hair, facial hair (Wardrobe.facial_hair makes any)
@@ -248,6 +248,8 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
               name), lids, size ({} for the standard eye, neutral, in the game's default eye color)
     brow      a brow color, instead of the one the hair gives
     mouth     None for no mouth, or the name of one of faces.MOUTHS
+    age       the character's age lines (age.py): one of age.AGES ("none" for none). Laid on the head's bare skin, after
+              everything worn is on it (hair and a beard leave no skin for them)
     masked    whether a mask is worn (mask.py draws it over the face, after this): every one covers the forehead, so
               the hair's bangs are left off under it
     paint     optional {region key: rgb} to color bare regions (for the region map)
@@ -443,7 +445,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
 
     def put(r, pts, rgb, src, by=None, hem=False):
         out.append(dict(pts=np.asarray(pts, float), rgb=rgb, src=src, shares=shares_of(r, src), part=r["part"], piece=r["piece"],
-                        band=r["band"], key=r.get("key"), hidden=r["hidden"], by=by, hem=hem))
+                        band=r["band"], key=r.get("key"), hidden=r["hidden"], by=by, hem=hem, at=r.get("at")))
 
     for i, r in enumerate(polys):
         w = win[i]
@@ -535,5 +537,11 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
             pts = q["pts"] + np.array([0.0, 0.0, head_dz]) if head_dz else q["pts"]
             out.append(dict(pts=pts, rgb=q["rgb"], src=None, shares=[{"head": 1.0}] * len(q["pts"]), part="head", piece="face",
                             band=None, hidden=False, unlit=q["unlit"], role=q["role"], by=None))
+    import age as age_lines
+    if age_lines.clean(age) != age_lines.NONE and head is not None:   # on the figure's own skin, at its own heights
+        size = (eyes or {}).get("size")
+        for pts, rgb in age_lines.lines(out[:faced], age, skin, game_tables()["eyes"]["box"], size, head_dz):
+            out.append(dict(pts=pts, rgb=rgb, src=None, shares=[{"head": 1.0}] * len(pts), part="head", piece="face",
+                            band=None, hidden=False, unlit=False, role="age", by=None))
     symmetry.figure(out, faced)
     return Look(body, out, cloths, notes)

@@ -35,9 +35,10 @@ how a lapel rolls, and tails parted as far as the front.
 
 Faces (phase 3: eyes, lids, brows, mouths, facial hair): six characters across the bodies, heads, lid states, mouths,
 skin tones and hair, with five kinds of facial hair (none, a full beard, an Amish beard grown long, a mustache and
-goatee, stubble, sideburns into the hair), at each eye size, and five with long lashes. Each lists the head's polygons
-and the face's, in dress.py's order: corners, color, the item that made it, and whether it is drawn in its own color,
-unlit (the eye's white, iris, pupil and lashes).
+goatee, stubble, sideburns into the hair), at each eye size, five with long lashes, and five with age lines (each
+age, on a short body, under bangs, stubble and a mustache: age.py). Each lists the head's polygons and the face's, in
+dress.py's order: corners, color, the item that made it, and whether it is drawn in its own color, unlit (the eye's
+white, iris, pupil and lashes).
 
 Held (held.py): four test items between them using every kind of part, every way a drawing can go (a point, a notch,
 a straight run, a spin that misses the middle), mirrored and turned parts and turned grips, each held on a bare body in
@@ -385,7 +386,7 @@ def dressed(tables, wardrobe):
 
 
 # (body, head, skin, eye color, lid state, mouth, hair: a stock style's name or None, hair color, facial hair:
-# {area: length}, [eye size, long lashes, the mustache's shape]). Skin, eye color, hair, hair color and facial hair are the character's own: the colors each a natural
+# {area: length}, [eye size, long lashes, the mustache's shape, age lines]). Skin, eye color, hair, hair color and facial hair are the character's own: the colors each a natural
 # one, or any of the game's 64; the hair a stock style's values; the facial hair a length for each area of the face
 # that has any.
 FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "Bob with bangs", "black", {}),
@@ -421,7 +422,18 @@ FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "Bob
          ("male_slim", "diamond", "tan", "hazel", "skeptical", "smile", "Undercut, swept", "brown",
           {"mustache": "short", "goatee": "short"}, 0, False, "pencil"),
          ("male_heavy", "strong", "medium", "blue", "neutral", "smile", None, "gray",
-          {"mustache": "long", "sideburns": "medium", "goatee": "medium", "cheeks": "medium"}, 0, False, "walrus")]
+          {"mustache": "long", "sideburns": "medium", "goatee": "medium", "cheeks": "medium"}, 0, False, "walrus"),
+         # age lines (the last word; age.py): middle-aged under the plain short cut; senior on a short body (its head
+         # lower) with larger eyes wide open, balding, its stubble taking the skin round the mouth; elderly with
+         # smaller eyes and long lashes under bangs, which take the forehead; elderly with a walrus mustache and a
+         # short goatee; elderly at the larger eye size under long hair, skeptical (a brow of its own height)
+         ("female_average", "round", "tan", "brown", "neutral", "smile", SHORT, "gray", {}, 0, False, fh.SHAPES[0], "middle_aged"),
+         ("male_short", "boxy", "light", "blue", "wide_open", "open", "Balding", "white", fh.values(fh.PARTS, "stubble"), 1, False,
+          fh.SHAPES[0], "senior"),
+         ("female_slim", "strong", "deep", "hazel", "sad", "frown", "Bob with bangs", "white", {}, -1, True, fh.SHAPES[0], "elderly"),
+         ("male_heavy", "diamond", "pale", "green", "angry", "neutral", None, "gray", {"mustache": "medium", "goatee": "short"}, 0, False,
+          "walrus", "elderly"),
+         ("female_average", "heart", "medium", "amber", "skeptical", "smile", "Long, parted", "auburn", {}, 1, False, fh.SHAPES[0], "elderly")]
 
 
 def faces(tables, wardrobe):
@@ -430,18 +442,19 @@ def faces(tables, wardrobe):
         step = more[0] if more else 0                                 # the character's eye size: -1, 0 or 1
         long = bool(more[1]) if len(more) > 1 else False                # long lashes
         shape = more[2] if len(more) > 2 else fh.SHAPES[0]              # the mustache's shape
+        age = more[3] if len(more) > 3 else "none"                      # age lines
         cut, tie = hair_of(tables, style)
         features = wardrobe.hair(cut, tie) + wardrobe.beard(facial, shape)
         look = ld.dress(figure_from_files(body_id, head_name), wardrobe, [], skin=skin, features=features, hair=hair_color,
                         eyes=dict(eye_set="standard", palette="default", color=eye_color, lids=lids, size=fc.size_of(step),
-                                  long_lashes=long), mouth=mouth,
+                                  long_lashes=long), mouth=mouth, age=age,
                         special_shapes=("facial_hair", "hair"))
         polys = [{"points": [[round(float(x), 4) for x in v] for v in q["pts"]], "color": "#%02x%02x%02x" % tuple(int(c) for c in q["rgb"]),
                   "by": q["by"] or "", "unlit": bool(q.get("unlit", False)), "piece": q["piece"]}
                  for q in look.polys if q["piece"] in ("head", "face")]
         out.append({"body": body_id, "head": head_name, "skin": skin, "eye_set": "standard", "eye_palette": "default", "eye_color": eye_color,
                     "lids": lids, "eye_size": step, "long_lashes": long, "mouth": mouth, "hair": cut, "hair_color": hair_color, "facial": facial,
-                    "mustache_shape": shape, "polygons": polys})
+                    "mustache_shape": shape, "age_lines": age, "polygons": polys})
     return out
 
 

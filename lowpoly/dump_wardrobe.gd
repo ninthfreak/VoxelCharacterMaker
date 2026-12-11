@@ -6,7 +6,7 @@ extends SceneTree
 #                    game's colors (GameColors: the 64, by name, in order) and the colors the game works out: each
 #                    skin with its lid color (the six tones, in their order, and every one of the 64 as a skin); each
 #                    hair color (the natural ones, in their order, and every one of the 64 as one) with the brow and
-#                    the stubble it gives; each eye color (the natural ones, and every one of the 64); the mouths;
+#                    the stubble it gives; each eye color (the natural ones, and every one of the 64); the mouths; the ages (age lines);
 #                    facial hair and hair (the values, the stock styles, and the numbers they are built from)
 #
 #   godot --headless --path . --script lowpoly/dump_wardrobe.gd -- --out lowpoly/_work/starter_wardrobe.json \
@@ -58,6 +58,9 @@ func _init() -> void:
 			"eye_colors": _eye_colors(), "eye_order": GameColors.EYE_COLOR_NAMES, "default_eye": GameColors.DEFAULT_EYE,
 			"references": {"hair": GameColors.REF_HAIR, "stubble": GameColors.REF_STUBBLE, "eye": GameColors.REF_EYE},
 			"mouths": {"order": Mouths.names(), "default": Mouths.DEFAULT, "states": Mouths.STATES},
+			"ages": {"order": LowpolyAge.AGES, "words": LowpolyAge.WORDS, "shades": LowpolyAge.SHADES,
+				"thick": LowpolyAge.THICK, "lift": LowpolyAge.LIFT, "facing": LowpolyAge.FACING,
+				"side_view": LowpolyAge.SIDE_VIEW, "corner": LowpolyAge.CORNER},
 			"facial_hair": {"areas": FacialHairSettings.PARTS, "lengths": FacialHairSettings.LENGTHS,
 				"steps": LowpolyFacialHair.STEPS, "draw_order": LowpolyFacialHair.DRAW_ORDER,
 				"owner": LowpolyFacialHair.owner(["mustache", "goatee"], "long"),

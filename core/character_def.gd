@@ -59,6 +59,10 @@ var eye_size: int = 0
 ## Long lashes (owner, 2026-12): the lash line a little thicker, with three short flicks at its outer end
 ## (LowpolyFace.LONG_LASH, FLICKS). An older file's character has the usual lashes.
 var long_lashes: bool = false
+## Age lines (owner, 2026-12; LowpolyAge): "none", "middle_aged", "senior" or "elderly". A few lines on the forehead,
+## round the eyes and beside the mouth, more for each age, in the skin's own color made darker. An older file's
+## character has none.
+var age_lines: String = LowpolyAge.NONE
 var eye_set_id: String = ""
 var eye_palette: String = ""
 ## The hair color whose brow to use instead of the character's own (a natural one, or one of the game's colors);
@@ -127,7 +131,7 @@ var back_palette: String = ""
 ## The fields kept in the file as words, in this order: the fields above but id, which is the file's key, the body's
 ## values (body_type, body_build, body_short: two numbers and a yes or no), its scale and eye size (numbers), whether
 ## it has long lashes (a yes or no), its beard's hang and tip (numbers) and what is worn (a list).
-const FIELDS: Array[String] = ["name", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_set_id", "eye_palette",
+const FIELDS: Array[String] = ["name", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "age_lines", "eye_set_id", "eye_palette",
 	"brow_hair", "lids", "mouth", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back", "hair_on_top",
 	"hair_tie", "mustache", "mustache_shape", "sideburns", "goatee", "cheeks", "accessory_id",
 	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette", "left_hip_id",
@@ -160,6 +164,7 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	request.eye_color = eye_color
 	request.eye_size = eye_size
 	request.long_lashes = long_lashes
+	request.age_lines = LowpolyAge.clean(age_lines)
 	var eyes := _eyes(wardrobe)
 	request.eye_set_id = eyes.id if eyes != null else ""
 	request.eye_palette = (eye_palette if eyes.palettes.has(eye_palette) else eyes.first_palette()) \
@@ -280,6 +285,7 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 	for part in FacialHairSettings.PARTS:
 		r.set(part, String(request.facial.get(part, FacialHairSettings.NONE)))
 	r.mustache_shape = request.mustache_shape            # the usual one while there is no mustache
+	r.age_lines = request.age_lines                      # none, if it was none of the ages
 	r.beard_hang = request.beard_hang
 	r.beard_tip = request.beard_tip                      # the usual one while no beard hangs
 	for key in HairSettings.KEYS:                        # the hair as built: what does not apply is not there

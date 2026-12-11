@@ -450,6 +450,7 @@ static func _file(t: TestReport) -> void:
 	_eye_size(t, w)
 	_ears(t, w)
 	_long_lashes(t, w)
+	_age_lines(t, w)
 
 
 ## A character's eye size (wardrobe file version 17): a step from -1 to 1, 10% a step, the person's own value.
@@ -526,6 +527,48 @@ static func _long_lashes(t: TestReport, w: Wardrobe) -> void:
 		"two characters that differ only in their lashes do not look the same; a copy keeps them")
 	t.check(LowpolyAssembler.dress_key(who.make_request(w)) == LowpolyAssembler.dress_key(plain.make_request(w)),
 		"drawn with the face: long lashes or not, the figure is dressed the same (changing them does not dress it again)")
+
+
+## A character's age lines (wardrobe file version 25): none, middle-aged, senior or elderly, the person's own; drawn
+## with the face, on the skin the dressed figure leaves bare.
+static func _age_lines(t: TestReport, w: Wardrobe) -> void:
+	var who := CharacterDef.create("test", "Test")
+	t.check(Wardrobe.VERSION >= 25 and who.age_lines == LowpolyAge.NONE and who.make_request(w).age_lines == LowpolyAge.NONE
+		and LowpolyAge.AGES == ["none", "middle_aged", "senior", "elderly"]
+		and LowpolyAge.AGES.map(func(a: String) -> String: return LowpolyAge.words(a)) == ["None", "Middle-aged", "Senior", "Elderly"],
+		"the file is version 25 or later; a new character has no age lines; the ages are None, Middle-aged, Senior and Elderly")
+	who.age_lines = "senior"
+	var saved := who.to_json()
+	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(saved)))
+	t.check(saved["age_lines"] == "senior" and back.same_as(who) and back.age_lines == "senior" and back.make_request(w).age_lines == "senior",
+		"age lines are kept in the file, come back as they were, and go to the figure asked for")
+	var old := CharacterDef.from_json("old", {"name": "Old", "body_type": 0, "body_build": 50, "long_lashes": true})
+	var odd := CharacterDef.from_json("odd", {"age_lines": "ancient"})
+	t.check(old.age_lines == LowpolyAge.NONE and odd.make_request(w).age_lines == LowpolyAge.NONE
+		and odd.resolved(w).age_lines == LowpolyAge.NONE,
+		"a character from before (version 24) has none; a hand-edited age the game does not have is drawn as none")
+	var plain := CharacterDef.create("test", "Test")
+	t.check(not who.looks_like(plain, w) and who.duplicate_as("copy", "Copy").age_lines == "senior",
+		"two characters that differ only in their age lines do not look the same; a copy keeps them")
+	t.check(LowpolyAssembler.dress_key(who.make_request(w)) == LowpolyAssembler.dress_key(plain.make_request(w)),
+		"drawn with the face: the figure is dressed the same whatever the age (changing it does not dress it again)")
+	var library := LowpolyLibrary.new()
+	library.load_all()
+	var counts: Array = []
+	var colors_ok := true
+	var skin := GameColors.skin_tones(who.skin_tone)[1]
+	for age in LowpolyAge.AGES:
+		who.age_lines = age
+		var f := LowpolyAssembler.assemble(library, who.make_request(w))
+		var n := 0
+		for p in f.polygons:
+			if String(p.get("role", "")) == LowpolyAge.ROLE:
+				n += 1
+				colors_ok = colors_ok and p["color"] == LowpolyAge.color(skin, age) and not bool(p["unlit"]) \
+					and String(p["piece"]) == LowpolyAssembler.FACE_PIECE
+		counts.append(n)
+	t.check(counts[0] == 0 and counts[1] > 0 and counts[2] > counts[1] and counts[3] > counts[2] and colors_ok,
+		"on the figure: none, then more lines for each age (%s pieces), each the skin's color made darker and lit as the skin is" % [counts])
 
 
 ## A character's scale (wardrobe file version 16): a step from -2 to 2, 4% a step; the whole figure drawn that much

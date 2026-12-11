@@ -618,6 +618,77 @@ else:
     expect(game_mouths.get("order") == list(fc.MOUTHS) and game_mouths.get("states") == {k: plain(v) for k, v in fc.MOUTHS.items()}
            and game_mouths.get("default") in fc.MOUTHS,
            f"the game's mouth table (core/mouths.gd) is the one drawn here: {', '.join(fc.MOUTHS)}")
+    # ---- age lines (age.py): strips laid on the head's bare skin as the game draws it
+    print("== age lines ==")
+    import age as ag
+
+    def hits(tris, o, d):
+        """How far along the ray o + t d each triangle is met (inf where it is not)."""
+        A = tris[:, 0]; e1 = tris[:, 1] - A; e2 = tris[:, 2] - A
+        pv = np.cross(d, e2); det = np.einsum("ij,ij->i", e1, pv)
+        ok = np.abs(det) > 1e-12; inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
+        sv = o - A; u = np.einsum("ij,ij->i", sv, pv) * inv
+        qv = np.cross(sv, e1); v = (qv @ d) * inv; t = np.einsum("ij,ij->i", e2, qv) * inv
+        good = ok & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9) & (t > 0)
+        return np.where(good, t, np.inf)
+
+    theirs = tables.get("ages", {})
+    expect(theirs.get("order") == list(ag.AGES) and theirs.get("words") == ag.WORDS
+           and {k: plain(v) for k, v in theirs.get("shades", {}).items()} == {k: plain(v) for k, v in ag.SHADES.items()}
+           and [theirs.get(k) for k in ("thick", "lift", "facing", "side_view")] == [ag.THICK, ag.LIFT, ag.FACING, ag.SIDE_VIEW]
+           and plain(theirs.get("corner")) == plain(ag.CORNER),
+           f"the game's ages (LowpolyAge) are the ones drawn here: {', '.join(ag.WORDS[a] for a in ag.AGES)}, the same shades and sizes")
+    flat_of = lambda pts, across: [(float((v - np.array([lb.CX, lb.CY, 0.0])) @ across), float(v[2])) for v in pts]
+    lost = 0.0; behind = 0.0; struck = 0; uneven = 0; most = {}; checked = 0
+    sizes = {step: sizes_of[step] for step in steps}
+    face_parts = {step: [flat2(e) for state in states for long in (False, True) for e in fc.eyes(tables, w, lids=state, size=size, long_lashes=long)]
+                  + [flat2(q) for m in fc.MOUTHS for q in fc.mouth(tables, m)] for step, size in sizes.items()}
+    bounds = lambda p: (min(x for x, _ in p), max(x for x, _ in p), min(z for _, z in p), max(z for _, z in p))
+    face_bounds = {step: [(bounds(p), p) for p in parts] for step, parts in face_parts.items()}
+    for n in hd.NAMES:
+        for body_id in ("female_average", "male_short"):
+            fig = expected.figure_from_files(body_id, n)
+            look = ld.dress(fig, w, [], skin="tan")
+            dz = fig["info"]["head_dz"]
+            all_head = np.array([t for q in look.polys if q["piece"] == "head" for t in
+                                 [(q["pts"][0], q["pts"][k], q["pts"][k + 1]) for k in range(1, len(q["pts"]) - 1)]])
+            for step, size in sizes.items():
+                for age in ag.AGES[1:]:
+                    made = ag.laid(look.polys, age, box, size, dz); checked += 1
+                    tris = 0; mids = []
+                    for piece, on_head, across, way in made:
+                        lost = max(lost, abs(fc._area(piece) - sum(fc._area(flat_of(p, across)) for p in on_head)) / fc._area(piece))
+                        for p in on_head:
+                            tris += len(p) - 2
+                            c = p.mean(axis=0); mids.append(tuple(np.round([c[0] - lb.CX, c[1], c[2]], 5)))
+                            # from where the line is drawn, nothing of the head is in front of it: the first thing met
+                            # going in from it is its own triangle of skin, LIFT behind it
+                            behind = max(behind, abs(float(hits(all_head, c - 10.0 * way, way).min()) - 10.0 - ag.LIFT))
+                            f = [(x, z - dz) for x, z in flat2(dict(pts=p))]; fb = bounds(f)    # the face is made at the library's heights
+                            for (x0, x1, z0, z1), e in face_bounds[step]:
+                                if x0 > fb[1] or x1 < fb[0] or z0 > fb[3] or z1 < fb[2]: continue
+                                struck += overlap(f, e) > 1e-9
+                    most[age] = max(most.get(age, 0), tris)
+                    uneven += sorted(mids) != sorted((-x, y, z) for x, y, z in mids)
+    expect(lost < 1e-9 and behind < 1e-6 and uneven == 0,
+           f"age lines ({', '.join(ag.WORDS[a] for a in ag.AGES[1:])}), on every head, on the average body and a short one, at every eye "
+           f"size ({checked} in all): on the bare head none of any line is lost (at most {lost:.1e} of a piece), each piece lies {ag.LIFT} in front of "
+           f"the skin it is laid on with nothing of the head in front of it (to {behind:.1e}), and the two sides are each other's mirror image")
+    expect(struck == 0, "age lines: clear of the eyes and brows (every lid state, long lashes or not) and of the mouth (every one), at every eye size, "
+                        "seen from the front")
+    expect(most["elderly"] <= 180, "age lines: at most " + ", ".join(f"{most[a]} triangles ({ag.WORDS[a]})" for a in ag.AGES[1:])
+                                   + " on any head (a pair of eyes is about 90 to 200)")
+    fig = expected.figure_from_files("male_average", "round")
+    cut, tie = expected.hair_of(tables, "Bob with bangs")
+    bare = [q for q in ld.dress(fig, w, [], skin="tan", age="elderly").polys if q.get("role") == "age"]
+    dressed_up = ld.dress(fig, w, [], skin="tan", age="elderly", features=w.hair(cut, tie) + w.beard({part: "short" for part in ("mustache", "sideburns", "goatee", "cheeks")}))
+    under = [q for q in dressed_up.polys if q.get("role") == "age"]
+    skin_color = tuple(tables["skin"]["tan"]["mid"])
+    expect(0 < len(under) < len(bare) and all(q["piece"] == "face" and not q["unlit"] and tuple(q["rgb"]) == ag.color(skin_color, "elderly") for q in under)
+           and max(q["pts"][:, 2].max() for q in under) < 37.0 and min(q["pts"][:, 2].min() for q in under) > 29.0,
+           f"age lines on a figure: the skin's own color made darker, lit as the skin is; bangs and a full short beard leave no skin for the lines "
+           f"on the forehead and round the mouth ({len(under)} pieces of {len(bare)} are left)")
+
     # ---- facial hair: four areas of the face, each with a length of its own or none (facial_hair.py)
     print("== facial hair ==")
     import itertools, facial_hair as fh

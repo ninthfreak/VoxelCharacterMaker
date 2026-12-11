@@ -39,10 +39,9 @@ def prepare(parts):
                 vn.append(s / ln if ln > 1e-9 else n)
             vn = np.array(vn)
             k = len(p)
-            if k == 4:                                             # split a four-sided polygon along its shorter diagonal
-                order = [(0, 1, 2), (0, 2, 3)] if np.linalg.norm(p[0] - p[2]) <= np.linalg.norm(p[1] - p[3]) else [(0, 1, 3), (1, 2, 3)]
-            else:
-                order = [(0, i, i + 1) for i in range(1, k - 1)]
+            # a fan of triangles from the first corner, as the game draws a polygon (LowpolyRig): where one is not flat,
+            # its first corner decides its shape (symmetry.py), and what is laid on it (age.py) is laid on that shape
+            order = [(0, i, i + 1) for i in range(1, k - 1)]
             for a, b, c in order:
                 tris.append(p[[a, b, c]]); flat.append(n); smooth.append(vn[[a, b, c]])
             for i in range(k):

@@ -89,11 +89,13 @@ extends RefCounted
 ##  24  a beard's tip can be 4, spreading (owner, 2026-12; FacialHairSettings.SPREADING): from the cheeks it goes out
 ##      to a broad end, as Karl Marx's does. An older file has none, and reads as it did; an older build does not open a
 ##      file that has it, rather than draw it pointed.
+##  25  a saved character can have age lines (owner, 2026-12; LowpolyAge): "age_lines", "none", "middle_aged",
+##      "senior" or "elderly". An older file's character has none.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 24                 ## 24: a spreading beard (23: an open front, a collar, a tie; 22: hats made of parts...)
+const VERSION := 25                 ## 25: age lines (24: a spreading beard; 23: an open front, a collar, a tie...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed

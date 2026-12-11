@@ -711,6 +711,7 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 ## not drawn at all is left out.
 static func _draw_face(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float, req: CharacterRequest,
 		skin: Color, whiskers: Array) -> void:
+	var count := f.polygons.size()             # the figure as dressed: its head's bare skin takes the age lines
 	var face: Array = []
 	if req.wardrobe != null:
 		var eyes := req.wardrobe.eye_set(req.eye_set_id)
@@ -747,3 +748,4 @@ static func _draw_face(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float
 			corners.push_back(f.add_point(Vec64.v(pts[3 * i], pts[3 * i + 1], pts[3 * i + 2] + raise), {"head": 1.0}))
 		f.polygons.append({"corners": corners, "color": q["color"], "region": "", "part": "head",
 			"piece": FACE_PIECE, "hidden": false, "by": "", "at": "", "unlit": q["unlit"], "role": q["role"]})
+	LowpolyAge.add(f, count, head, req.age_lines, LowpolyFace.size_of(req.eye_size), raise, skin)
