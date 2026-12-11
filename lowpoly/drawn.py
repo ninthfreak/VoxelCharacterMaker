@@ -433,6 +433,16 @@ def pauldrons(p):
 
 
 SECTIONS = {"ponytail": ponytail, "bun": bun, "horns": horns, "pauldrons": pauldrons}
+
+# A ponytail's two bones (owner, 2026-12: "try the ponytail thing"): one at the tie and one halfway down the tail. Here
+# they turn with the head; the game swings them as the head moves (runtime/lowpoly_rig.gd, a spring), so the tail lags
+# and settles. Its sections follow the head to the tie, the first bone down to halfway and the second to the tip.
+TAIL_BONES = ("tail_top", "tail_mid")
+
+
+def tail_follows(n):
+    """What each of a ponytail's n sections follows (TAIL_BONES)."""
+    return [{"head": 1.0}] * 3 + [{"tail_top": 1.0}] + [{"tail_mid": 1.0}] * (n - 4)
 WIDTH_AXIS = {"pauldrons": "c"}          # which of the anchor's directions a section's width follows (else a)
 
 
@@ -546,7 +556,7 @@ def build(fit, kind, params, colors, name=None):
     if kind == "ponytail":
         frame = _head_back(m, 29.0 + 2.5 * int(np.clip(int(p["height"]), 0, 3)))
         stand_clear(sections, frame, corners(True), "b", 3)         # behind the back and the hair: the tie is in the hair
-        return loft(sections, frame, colors, head), []
+        return loft(sections, frame, colors, tail_follows(len(sections))), []
     if kind == "bun":
         where = str(p["position"])
         frame = _crown(m) if where == "top" else _head_back(m, 35.0 if where == "back" else 29.5)

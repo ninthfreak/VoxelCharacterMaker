@@ -75,11 +75,15 @@ def shrug_offset(upper, side, pivots):
     return R @ (piv - c) + c - piv
 
 
+TAIL_BONES = ("tail_top", "tail_mid")                 # a ponytail's bones: drawn.TAIL_BONES
+
+
 def transforms(pose, pivots):
     """pose: {part: {"fwd": deg, "side": deg, "turn": deg}}. fwd swings the part's far end forward (a knee bend is a
     negative fwd on the shin; on a foot, which points forward, fwd lifts the toe and a negative fwd points it; a hand
     turns at the wrist as a limb does at its joint), side lifts a limb out to its own side, turn twists it to the
     figure's left. A clavicle is not posed: it turns with its arm (shrug_turn), and the arm's joint rides on it.
+    A ponytail's bones (drawn.TAIL_BONES) turn with the head: only the game swings them.
     Returns {part: (A, t)} with posed = A @ rest + t."""
     out = {}
     for part in ORDER:
@@ -97,6 +101,8 @@ def transforms(pose, pivots):
         else:
             Ap, tp = out[parent]
             out[part] = (Ap @ R, Ap @ t + tp)
+    for bone in TAIL_BONES:
+        out[bone] = out["head"]
     return out
 
 

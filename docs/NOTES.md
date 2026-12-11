@@ -2989,7 +2989,7 @@ and beards (`lowpoly/renders/hair.png`; the game's own renders were scratch).
 **Weak spots seen and left**: a crest is thin from straight in front; short sideburns against stubble sides read as a
 dark block by the ear; a bob's drop shows a faint line at the bottom of the ears; an item carried on the back lies
 under hair that hangs (long hair hides most of a sword, and its guard shows through in places; a ponytail's tail
-crosses it); glasses' arms run over a bob; hair that hangs does not swing.
+crosses it); glasses' arms run over a bob; hair that hangs does not swing (a ponytail does since 4zzzza).
 
 ## 4zzo. Forward+ (owner, 2026-12: "move to Forward+ sooner rather than later")
 
@@ -4513,11 +4513,37 @@ The owner's answers, item by item:
 - **The body shapes**: good enough for the time being.
 - **The polygon budget**: a warning limit of 1000 polygons drawn. The editor's status line warns above it
   (`Workspace.POLYGON_WARNING`); a test holds every starter character under it.
-- **Hair that swings**: "would be nice, maybe", with doubts about how it suits the style and what it costs; a
-  feasibility read was given, nothing built.
+- **Hair that swings**: "would be nice, maybe", with doubts about how it suits the style and what it costs; after
+  a feasibility read, the ponytail was tried (4zzzza).
 - **A sleeve on a raised arm**: the owner guesses it is not a problem and asked for a good picture to judge by.
 - **How big a character is on screen** is the game's decision, not the editor's. The sheets' game-size view
   (roughly 200 pixels tall) stays the yardstick for whether a flaw shows (CLAUDE.md, "Pace").
+
+## 4zzzza. The ponytail swings (owner, 2026-12: "Some clipping of the hair through other parts of the body or clothes is totally fine. I can tolerate even more if it's only while moving. Yes, try the ponytail thing.")
+
+- **What it is**: in the game a ponytail lags behind the head as the character moves and settles after, a few
+  tenths of a second. Nothing else about it changes: it is built as before, and still it hangs as before.
+- **How**: the tail has two bones of its own, `tail_top` (at the tie) and `tail_mid` (halfway down), which hang from
+  the head. Its seven sections follow the head (the tie and the two above it), `tail_top` (the next) and `tail_mid`
+  (the rest): `drawn.py` `tail_follows`, `LowpolyDrawn.tail_follows`. Every pose turns both with the head
+  (`pose.py`, `LowpolyPose`), so a still figure, the review sheets, picking and the print export see the tail as
+  it hangs. In the game Godot's own spring (`SpringBoneSimulator3D`, a node under the rig's skeleton) swings the two
+  bones, from the tie to halfway and on to the end (`LowpolyFigure.tail` keeps those three points). Its three
+  values are first guesses: stiffness 0.6, drag 0.35, gravity 0.4 (`LowpolyRig.TAIL_*`). `LowpolyRig.swing = false`
+  holds the tail stiff. The swing is the game's, like the scale, so it has no Python twin.
+- **Every rig has the two bones**, ponytail or not (28 in all), so every skin is the same shape; with no ponytail
+  they sit at the head's pivot and nothing follows them.
+- **Checked**: a clip of the feminine average in the everyday outfit, stiff beside swinging, standing, walking,
+  stopping, jumping, landing and turning round (`build/ponytail_swing.gif`, scratch script). The tail trails in the
+  walk, lags and flips up on landing, flings out on a fast turn and folds once, and is settled within about half a
+  second. No stretched or torn polygons at the tie. Godot tests: the bones, the spring, swing off, and no spring
+  without a ponytail. The expected file is unchanged (the corners do not move; the tail's shares are new).
+- **Weak spots**: on a fast turn (180 degrees in a third of a second) the tail swings out nearly level and passes
+  through the back of the head for a few frames; the owner allows clipping while moving. The spring has no
+  colliders, so it can also pass into the back or a cape. A figure with two ponytails (the hair's and an old
+  file's ponytail item) has one pair of bones: the second tail swings from the first one's tie. Hair that hangs loose (a bob, shoulder length, long) is
+  still stiff; the same way would need bones down the back of the hair, which is more work (about 1½ hours, the
+  read given before this was built) and more likely to clip.
 
 ## 5. Still open, for the owner
 

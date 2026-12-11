@@ -22,8 +22,11 @@ var points := PackedVector3Array()
 ## the same corners in full precision (x, y, z of each in turn): what dressing, special shapes and cloth work from,
 ## so that they agree with lowpoly/ (Vec64). `points` is these rounded to single precision, for drawing.
 var points64 := PackedFloat64Array()
-## per corner: {part: share}
+## per corner: {part: share}; a ponytail's corners follow its bones (LowpolyDrawn.TAIL_BONES)
 var weights: Array = []
+## a ponytail's bones: where the first turns, where the second turns, where the tail ends (x, y, z of each, asset
+## units); empty with no ponytail. For the game's spring (LowpolyRig).
+var tail := PackedFloat64Array()
 ## {corners: PackedInt32Array (into points), color: Color, region: String, part: String, piece: String,
 ##  hidden: bool, by: String (the worn item that made it, "" for bare skin), at: String (on a head: "ring",
 ##  "crown", "base" or "ear"; "" elsewhere), hard: bool (made by a hard item: drawn flat, LowpolyAssembler._mark_hard;
@@ -100,6 +103,7 @@ func copy() -> LowpolyFigure:
 	c.polygons = polygons.duplicate()
 	c.parts = parts
 	c.cloths = cloths.duplicate()
+	c.tail = tail.duplicate()
 	c.held_pose = held_pose.duplicate()
 	c.warnings = warnings.duplicate()
 	return c

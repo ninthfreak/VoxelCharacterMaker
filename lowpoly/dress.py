@@ -219,12 +219,12 @@ class Fit:
         return self._shrug
 
     def rest(self):
-        return {part: (np.eye(3), np.zeros(3)) for part in lb.PARENT}
+        return {part: (np.eye(3), np.zeros(3)) for part in list(lb.PARENT) + list(ps.TAIL_BONES)}
 
     def rest_bones(self):
         """At rest, with the cloth bones too (pose.with_cloth_bones): nothing turned."""
         import hang as _h
-        return {part: (np.eye(3), np.zeros(3)) for part in list(lb.PARENT) + list(_h.SKIRT_BONES + _h.CAPE_BONES)}
+        return {part: (np.eye(3), np.zeros(3)) for part in list(lb.PARENT) + list(_h.SKIRT_BONES + _h.CAPE_BONES) + list(ps.TAIL_BONES)}
 
 
 class Look:

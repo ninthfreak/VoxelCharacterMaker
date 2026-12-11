@@ -80,6 +80,15 @@ var laid_cloth: Array:
 			_laid_stale = false
 		return _laid
 var flat_shading := false: set = set_flat_shading          ## smooth by default (see the top of this file)
+## A ponytail swings: its two bones lag behind the head as it moves and settle (Godot's SpringBoneSimulator3D). Off,
+## it turns with the head as everything else does. Set before build().
+var swing := true
+var tail_spring: SpringBoneSimulator3D = null
+## How the tail swings (owner, 2026-12: "try the ponytail thing"): how strongly it returns to hanging, how quickly its
+## swing dies down, and how much it is pulled down.
+const TAIL_STIFFNESS := 0.6
+const TAIL_DRAG := 0.35
+const TAIL_GRAVITY := 0.4
 
 var _material: ShaderMaterial = null
 ## the same, drawn from both sides: for hanging cloth, whose inside shows (lowpoly/picture.py draws it so too)
@@ -211,6 +220,7 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 			skeleton.set_bone_parent(i, _bone[parent])
 		skeleton.set_bone_rest(i, _rest_local(part))
 	skeleton.reset_bone_poses()
+	_add_tail_spring()
 
 	var skin := Skin.new()
 	for part in _bones():
@@ -244,12 +254,38 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 	rebuilt.emit()
 
 
-## The skeleton's bones: the seventeen parts, then the cloth bones.
+## The skeleton's bones: the seventeen parts, the cloth bones, then a ponytail's two (there with no ponytail too).
 func _bones() -> Array[String]:
 	var out: Array[String] = []
 	out.append_array(LowpolyLibrary.PARTS)
 	out.append_array(LowpolyPose.CLOTH_BONES)
+	out.append_array(LowpolyDrawn.TAIL_BONES)
 	return out
+
+
+## The spring that swings a ponytail's bones, under the skeleton: the chain from the tie to halfway down, then on to
+## the tail's end. Nothing with no ponytail, or with swing off.
+func _add_tail_spring() -> void:
+	tail_spring = null
+	if not swing or figure.tail.size() < 9:
+		return
+	tail_spring = SpringBoneSimulator3D.new()
+	tail_spring.name = "TailSpring"
+	skeleton.add_child(tail_spring)
+	tail_spring.setting_count = 1
+	tail_spring.set_root_bone_name(0, "tail_top")
+	tail_spring.set_end_bone_name(0, "tail_mid")
+	tail_spring.set_extend_end_bone(0, true)
+	tail_spring.set_end_bone_direction(0, SpringBoneSimulator3D.BONE_DIRECTION_FROM_PARENT)
+	tail_spring.set_end_bone_length(0, FigureAxes.direction_to_godot(_tail_point(2) - _tail_point(1)).length())
+	tail_spring.set_stiffness(0, TAIL_STIFFNESS)
+	tail_spring.set_drag(0, TAIL_DRAG)
+	tail_spring.set_gravity(0, TAIL_GRAVITY)
+
+
+## One of the figure's ponytail points (LowpolyFigure.tail): 0 the tie, 1 halfway, 2 the end.
+func _tail_point(i: int) -> Vector3:
+	return Vector3(figure.tail[3 * i], figure.tail[3 * i + 1], figure.tail[3 * i + 2])
 
 
 func _clear() -> void:
@@ -297,6 +333,10 @@ func apply_pose_values(pose: Dictionary) -> void:
 		var i: int = _bone[bone]
 		skeleton.set_bone_pose_position(i, _rest_local(bone).origin)
 		skeleton.set_bone_pose_rotation(i, godot_basis(turns[bone]).get_rotation_quaternion())
+	for bone in LowpolyDrawn.TAIL_BONES:             # with the head; the spring, if any, swings them from there
+		var i: int = _bone[bone]
+		skeleton.set_bone_pose_position(i, _rest_local(bone).origin)
+		skeleton.set_bone_pose_rotation(i, Quaternion.IDENTITY)
 
 
 ## A turn in the asset files' axes (x across, y depth, z up) as Godot's: M r M^T, M taking (x, y, z) to (-x, z, y).
@@ -407,6 +447,8 @@ func skinning(pose: Dictionary = _pose) -> Dictionary:
 		var parent := _parent(part)
 		global[part] = local if parent.is_empty() else (global[parent] as Transform3D) * local
 		out[part] = (global[part] as Transform3D) * _rest_global(part).affine_inverse()
+	for bone in LowpolyDrawn.TAIL_BONES:             # a ponytail as it hangs, not as it swings
+		out[bone] = out["head"]
 	return out
 
 
@@ -563,12 +605,18 @@ func figure_aabb(part: String = "") -> AABB:
 func _parent(part: String) -> String:
 	if part in LowpolyPose.CLOTH_BONES:
 		return LowpolyPose.cloth_parent(part)
+	if part in LowpolyDrawn.TAIL_BONES:
+		return "head" if part == "tail_top" else "tail_top"
 	return String((figure.parts[part] as Dictionary)["parent"])
 
 
 func _pivot(part: String) -> Vector3:
 	if part in LowpolyPose.CLOTH_BONES:
 		return Vec64.to_vector3(LowpolyPose.cloth_pivot(figure.parts, part))
+	if part in LowpolyDrawn.TAIL_BONES:              # with no ponytail, at the head's own pivot
+		if figure.tail.size() < 9:
+			return (figure.parts["head"] as Dictionary)["pivot"]
+		return _tail_point(0 if part == "tail_top" else 1)
 	return (figure.parts[part] as Dictionary)["pivot"]
 
 

@@ -29,6 +29,7 @@ against the Python corner by corner.
 | A character's ears: usual, small or large (an upright thin octagon on each side) or pointed; glasses rest on them and a gas mask's straps go round them | done (every head file has every kind; `LowpolyLibrary.head(shape, ears)`; Python twin `lowpoly/heads.py`) |
 | One skin that bends at its joints; the test poses | done (`runtime/lowpoly_rig.gd`) |
 | The shoulder shrugs as an arm rises, and what lies on the shoulders follows it | done (`docs/NOTES.md` 4zzzy) |
+| A ponytail swings in the game (Godot's spring on two bones of its own) | done (`docs/NOTES.md` 4zzzza) |
 | Coordinate system and the mapping into Godot | done, locked by a test |
 | Region map (part family + band + side + front/back, 32 a side) | done |
 | Garments made of regions: roles, bulk, hems, mirror | done |

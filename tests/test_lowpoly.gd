@@ -35,6 +35,7 @@ static func run(t: TestReport) -> void:
 	_ears_and_a_cap(t, library, wardrobe)
 	_layer_rules(t, library, wardrobe)
 	_cloth_in_the_rig(t, library, wardrobe)
+	_tail_in_the_rig(t, library, wardrobe)
 	_hard_drawn_flat(t, library, wardrobe)
 
 	t.group("low-poly: the hood, and the shapes of their own")
@@ -194,8 +195,8 @@ static func _rig(t: TestReport, library: LowpolyLibrary) -> void:
 	var f := LowpolyFigure.make(library, "male_short", "strong", GameColors.SKIN_MID)
 	var rig := LowpolyRig.new()
 	rig.build(f)
-	t.check_equal(rig.skeleton.get_bone_count(), 17 + LowpolyPose.CLOTH_BONES.size(),
-		"a bone for each of the seventeen parts (the clavicles too), and the nine cloth bones")
+	t.check_equal(rig.skeleton.get_bone_count(), 17 + LowpolyPose.CLOTH_BONES.size() + LowpolyDrawn.TAIL_BONES.size(),
+		"a bone for each of the seventeen parts (the clavicles too), the nine cloth bones and the two ponytail bones")
 	var parents_ok := true
 	for part in LowpolyLibrary.PARTS:
 		var i := rig.skeleton.find_bone(part)
@@ -207,8 +208,9 @@ static func _rig(t: TestReport, library: LowpolyLibrary) -> void:
 	var arrays := mesh.surface_get_arrays(0)
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	t.check_equal(indices.size() / 3, f.triangles(), "the mesh draws every visible polygon, as %d triangles" % f.triangles())
-	t.check(rig.mesh_instance.skin != null and rig.mesh_instance.skin.get_bind_count() == LowpolyLibrary.PARTS.size() + LowpolyPose.CLOTH_BONES.size(),
-		"the mesh is skinned to all twenty-six bones (seventeen parts, nine cloth bones)")
+	t.check(rig.mesh_instance.skin != null and rig.mesh_instance.skin.get_bind_count() == LowpolyLibrary.PARTS.size() + LowpolyPose.CLOTH_BONES.size()
+		+ LowpolyDrawn.TAIL_BONES.size(),
+		"the mesh is skinned to all twenty-eight bones (seventeen parts, nine cloth bones, two ponytail bones)")
 	var still := rig.posed_points({})
 	var moved := 0.0
 	for k in still.size():
@@ -548,6 +550,45 @@ static func _ears_and_a_cap(t: TestReport, library: LowpolyLibrary, wardrobe: Wa
 	t.check(clear and reach,
 		"a cap with the nape bare, on %d figures (five heads and a short body, thickness 1 to 3, with and without a full beard): beside the ear none of it in front of the plane of the ear's front or under 31, %.1f mm or more inside them; bare-faced, its edge reaches out its full thickness along them" % [cases, margin * 42.0],
 		worst)
+
+
+## A ponytail swings in the game: its corners below the tie follow two bones of its own, which hang from the head and
+## which Godot's spring (SpringBoneSimulator3D) swings. How it swings is seen in a clip, not tested.
+static func _tail_in_the_rig(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+	var req := CharacterRequest.new()
+	req.body_id = "female_average"
+	req.wardrobe = wardrobe
+	req.hair = HairSettings.style_values("Ponytail")
+	var f := LowpolyAssembler.assemble(library, req)
+	var follows := {}
+	for k in f.points.size():
+		for bone in (f.weights[k] as Dictionary).keys():
+			follows[String(bone)] = true
+	t.check(f.tail.size() == 9 and follows.has("tail_top") and follows.has("tail_mid"),
+		"a ponytail's figure keeps the tie, halfway and the end, and its corners below the tie follow the two tail bones")
+	var rig := LowpolyRig.new()
+	rig.build(f)
+	var spring := rig.tail_spring
+	t.check(spring != null and spring.get_parent() == rig.skeleton and spring.get_root_bone_name(0) == "tail_top"
+		and spring.get_end_bone_name(0) == "tail_mid" and spring.get_end_bone_length(0) > 0.0,
+		"the rig swings them with a spring from the tie to halfway, and on to the end")
+	var hangs := true
+	var head := rig.skinning()["head"] as Transform3D
+	for bone in LowpolyDrawn.TAIL_BONES:
+		hangs = hangs and (rig.skinning()[bone] as Transform3D).is_equal_approx(head)
+	t.check(hangs, "still, the tail hangs as the head holds it (the picking and pictures use that)")
+	rig.free()
+	var stiff := LowpolyRig.new()
+	stiff.swing = false
+	stiff.build(f)
+	t.check(stiff.tail_spring == null and stiff.skeleton.get_node_or_null("TailSpring") == null,
+		"with swing off, no spring: the tail is held stiff by the head")
+	stiff.free()
+	req.hair = HairSettings.style_values("Short back and sides")
+	var short := LowpolyRig.new()
+	short.build(LowpolyAssembler.assemble(library, req))
+	t.check(short.tail_spring == null and short.figure.tail.is_empty(), "no ponytail, no spring")
+	short.free()
 
 
 static func _cloth_in_the_rig(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
@@ -1417,12 +1458,16 @@ static func _own_shapes(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 				var share: Dictionary = f.weights[k]
 				if type == "pauldrons":
 					follows_ok = follows_ok and share.has("chest") and (share.has("upper_arm_L") or share.has("upper_arm_R"))
+				elif type == "ponytail":                 # the tie with the head, the tail below it with its swinging bones
+					follows_ok = follows_ok and share.size() == 1 and (share.has("head")
+						or LowpolyDrawn.TAIL_BONES.has(String(share.keys()[0])))
 				else:
 					follows_ok = follows_ok and is_equal_approx(float(share.get("head", 0.0)), 1.0)
 				left += 1 if f.points[k].x > 12.0 + 1e-3 else 0
 				right += 1 if f.points[k].x < 12.0 - 1e-3 else 0
 		t.check(not made.is_empty() and in_colors, "%s: built, in its roles' colors (%d polygons)" % [type, made.size()])
-		t.check(follows_ok, "%s: %s" % [type, "each bends between the chest and its upper arm" if type == "pauldrons" else "turns with the head"])
+		t.check(follows_ok, "%s: %s" % [type, "each bends between the chest and its upper arm" if type == "pauldrons"
+			else "the tie turns with the head, the tail with its two swinging bones" if type == "ponytail" else "turns with the head"])
 		t.check(left == right, "%s: the same on both sides" % type, "%d left, %d right" % [left, right])
 	# The settings reach the shape.
 	_one_shape(w, "tail_low", "ponytail", {"height": 0}, {"hair": "olive 1", "tie": "brown 2"})

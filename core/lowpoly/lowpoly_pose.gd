@@ -37,6 +37,8 @@ static func transforms(pose: Dictionary, parts: Dictionary) -> Dictionary:
 			var ap: PackedFloat64Array = out[parent][0]
 			var tp: PackedFloat64Array = out[parent][1]
 			out[part] = [Vec64.matmul(ap, r), Vec64.add(Vec64.apply(ap, t), tp)]
+	for bone in LowpolyDrawn.TAIL_BONES:          # a ponytail's bones turn with the head: only the game swings them
+		out[bone] = out["head"]
 	return out
 
 

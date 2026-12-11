@@ -767,7 +767,33 @@ static func _put(polys: Array, pts: Array, shares: Array, color: Color, part: St
 
 # --------------------------------------------------------------------------------------------- building ---
 
-## A shape of one of SpecialItem.OWN_SHAPES on the dressed figure: [polygons, notes].
+## A ponytail's two bones (owner, 2026-12: "try the ponytail thing"): one at the tie and one halfway down the tail.
+## They turn with the head in every pose; the game swings them as the head moves (LowpolyRig, a spring), so the tail
+## lags and settles. Its sections follow the head to the tie, the first bone down to halfway and the second to the tip
+## (lowpoly/drawn.py, tail_follows).
+const TAIL_BONES: Array[String] = ["tail_top", "tail_mid"]
+
+
+static func tail_follows(n: int) -> Array:
+	var out: Array = []
+	for i in n:
+		out.append({"head": 1.0} if i < 3 else ({"tail_top": 1.0} if i == 3 else {"tail_mid": 1.0}))
+	return out
+
+
+## Where a ponytail's bones turn and where its tail ends (x, y, z of each in turn): the tie, between the bones'
+## sections, and the tip. For the game's spring only (nothing here turns them), so it has no Python twin.
+static func tail_points(sections: Array, frame: Array) -> PackedFloat64Array:
+	var c := func(i: int) -> PackedFloat64Array: return _center(frame, sections[i], 1.0)
+	var out := PackedFloat64Array()
+	out.append_array(c.call(1))
+	out.append_array(Vec64.mul(Vec64.add(c.call(3), c.call(4)), 0.5))
+	out.append_array(c.call(sections.size() - 1))
+	return out
+
+
+## A shape of one of SpecialItem.OWN_SHAPES on the dressed figure: [polygons, notes], and for a ponytail a third:
+## where its bones are (tail_points).
 static func build(fit: LowpolyShapes.Fit, kind: String, params: Dictionary, colors: Dictionary, name: String) -> Array:
 	if kind != "pauldrons" and fit.head == null:
 		return [[], ["%s: no head to put it on" % name]]
@@ -798,7 +824,7 @@ static func build(fit: LowpolyShapes.Fit, kind: String, params: Dictionary, colo
 		"ponytail":
 			var frame := _head_back(m, 29.0 + 2.5 * clampi(LowpolyShapes._whole(p["height"], 1), 0, 3))
 			stand_clear(sections, frame, m.corners(-INF, true), "b", 3)       # behind the back and the hair
-			return [loft(sections, frame, colors, head), []]
+			return [loft(sections, frame, colors, tail_follows(sections.size())), [], tail_points(sections, frame)]
 		"bun":
 			var where := LowpolyShapes._text(p["position"])
 			var frame := _crown(m) if where == "top" else _head_back(m, 35.0 if where == "back" else 29.5)

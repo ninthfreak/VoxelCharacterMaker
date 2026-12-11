@@ -669,6 +669,8 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 			var own := LowpolyDrawn.build(fit, back, HairSettings.OWN_SHAPES[back], {"hair": hair_color, "tie": tie},
 				HairSettings.OWNER)
 			put.call(own[0], back, HairSettings.OWNER)
+			if own.size() > 2:
+				f.tail = own[2]
 			for note in own[1]:
 				f.warnings.append(String(note))
 		if on_top == "spikes" and not hatted:
@@ -697,6 +699,8 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 			continue
 		for note in made[1]:
 			f.warnings.append(String(note))
+		if made.size() > 2:
+			f.tail = made[2]
 		if not bool(shape[0]):
 			put.call(made[0], kind, item_id)
 		elif made[0] != null:

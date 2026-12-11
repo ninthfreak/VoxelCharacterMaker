@@ -303,6 +303,11 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     left off; under a raised hood, hair that hangs is left off too; under a mask (full-face or gas), bangs are left
     off, and are back when it comes off. The cut is the same on both sides, polygon for
     polygon (all but swept bangs). `lowpoly/hair.py`, `core/lowpoly/lowpoly_hair.gd`; `lowpoly/renders/hair.png`.
+  - **A ponytail swings in the game** (owner, 2026-12: "Some clipping of the hair through other parts of the body
+    or clothes is totally fine. I can tolerate even more if it's only while moving. Yes, try the ponytail thing.").
+    Below the tie the tail follows two bones of its own, which every pose turns with the head; the game swings them
+    with Godot's spring (`SpringBoneSimulator3D`), so the tail lags as the character moves and settles. Built as
+    before, and still it hangs as before. Other hair that hangs does not swing.
   - There is no hair item and nothing to make. *(A hair style was an item made on a Hair tab by painting the head's
     regions, 64 of them on the whole figure and far too coarse for a hairline: every style was a helmet.)* What a
     value does not apply to is grayed out on the Character tab, saying why, and is kept as chosen.
