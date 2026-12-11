@@ -4529,7 +4529,8 @@ The owner's answers, item by item:
   (`pose.py`, `LowpolyPose`), so a still figure, the review sheets, picking and the print export see the tail as
   it hangs. In the game Godot's own spring (`SpringBoneSimulator3D`, a node under the rig's skeleton) swings the two
   bones, from the tie to halfway and on to the end (`LowpolyFigure.tail` keeps those three points). Its three
-  values are first guesses: stiffness 0.6, drag 0.35, gravity 0.4 (`LowpolyRig.TAIL_*`). `LowpolyRig.swing = false`
+  values: stiffness 0.6, drag 0.35, gravity 0.4 (`LowpolyRig.TAIL_*`); the owner, on the clip: "The ponytail
+  movement looks really good", so they stay. `LowpolyRig.swing = false`
   holds the tail stiff. The swing is the game's, like the scale, so it has no Python twin.
 - **Every rig has the two bones**, ponytail or not (28 in all), so every skin is the same shape; with no ponytail
   they sit at the head's pivot and nothing follows them.
