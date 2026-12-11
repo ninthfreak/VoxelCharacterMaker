@@ -62,6 +62,10 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 - **Glasses are the character's own values** (owner, 2026-12): round or square, thin or thick, lenses none, clear,
   tinted or solid, a frame color and a lens color (`glasses.py`). Built round each eye's box on the face, 0.85 in
   front of it, with a bridge and arms back over the ears; clear and tinted lenses are see-through.
+- **Age lines are the character's own value** (owner, 2026-12): none, middle-aged, senior or elderly (`age.py`). A few
+  lines on the forehead, around the eyes and beside the mouth, more for each age, in the skin's own color made darker
+  (lightest when middle-aged). Laid on the head's bare skin as the game draws it, so hair, facial hair and garments
+  cover them (`renders/age_lines.png`).
 - **A full-face mask is the character's own values** (owner, 2026-12): a texture and a color (`mask.py`). Two flat
   plates at the face's angle, 0.6 in front of it, eye holes; hockey paints black dots on it (no holes). Cut into
   straight-sided strips so that Python and the game make the same corners. A painted texture (made on the editor's
@@ -100,6 +104,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | A character's ears (owner, 2026-12): usual, small, large or pointed | built: an upright thin octagon, 2.4, 1.8 or 3.12 tall, or the usual one drawn up into a point, on every head (`heads.py`, `renders/ears.png`; `docs/NOTES.md` 4zzzg, 4zzzh); glasses rest on it (on a pointed one, on the edge under the point) and a gas mask's straps go round it |
 | A character's eye size (owner, 2026-12): a step smaller or larger, 10% a step | built: `faces.size_of`, the eye grown about its own middle, a brow that would leave the flat of the face brought down onto it; glasses and masks unchanged (`renders/eye_sizes.png`; `docs/NOTES.md` 4zzze) |
 | A character's long eyelashes (owner, 2026-12): a yes or no | built: `faces.LONG_LASH`, `FLICKS`, the line 1.25 times as thick and three flicks at its outer end, following the lid; nothing of an eye past the side of the flat face (`renders/lashes.png`; `docs/NOTES.md` 4zzzi) |
+| A character's age lines (owner, 2026-12): none, middle-aged, senior or elderly | built: `age.py`, tapered strips laid on the drawn triangles of the head's bare skin, the skin's color times a shade for each age; at most 52, 114, 170 triangles (`renders/age_lines.png`; `docs/NOTES.md` 4zzzw) |
 | Colors | the game's fixed 64 (Resurrect 64, by Kerrie Lake), read from the game by name; skin, hair color and eye color belong to the character: each a natural one (six skin tones, twelve hair colors, six eye colors, with values of their own) or any of the 64, with the lid, brow, stubble and mouth colors worked out by the game for each (`renders/colors.png`: every color with its name, the natural colors, the starter outfits) |
 | The mouth | a first pass: a short line, straight or curved, or a small open oval (four: neutral, smile, frown, open). New here; the voxel faces have none. The game's table of them is `core/mouths.gd`, next to the lid states; which mouth goes with which lid state is open |
 | Held items: parts placed, turned and sized; held at the palm, riding the hand (which turns at the wrist), the hand closed into a fist; held in both hands by a second grip (`both_hands`: the other arm reaches, the main arm gives); carried at a hip or on the back from a hang point | built in Python (`held.py`) and in the game (`core/held_item_shape.gd`), checked corner for corner; the editor's Items tab makes them |
@@ -259,6 +264,11 @@ How it is drawn is the low-poly figure's own (`faces.py`):
   on it at the outer end, leaning out from the lid's edge (`LONG_LASH`, `FLICKS`). They follow the lid as the line
   does. They are the only part of an eye outside it, and are cut off at the side of the flat part of the face, which
   the outer one's tip reaches at the larger eye size.
+- **Age lines** (owner, 2026-12; `age.py`): none, middle-aged, senior or elderly. Each line is a strip that tapers,
+  worked out flat in a view of the head (the crow's feet from 58 degrees round the side), then cut to the head's bare
+  skin triangles as the game draws them (a fan from each polygon's first corner) and put in each one's plane, 0.05
+  toward the viewer. They are added after the face, so hair, facial hair and garments have already taken their skin.
+  The lines under the eyes and the crow's feet go with the eye's middle and size.
 - **The eyebrow** is a shape of its own above the eye: thicker toward the nose, with a low arch. It takes the hair's
   brow color. It moves with the lid's numbers, so each lid state still gives a face of its own: it rises a little
   for a wide open eye, comes down a little once the lid is half way down, and takes about half of the lid's tilt,
@@ -442,8 +452,9 @@ rule grown up: four sides and a knee each, and smooth.
 | `sample_hats.py` | eight hats made of parts (top hat, fedora, bowler, peaked cap, wizard hat, crown, laurel wreath, horned helmet), for the sheet and the checks |
 | `heads.py` | the five heads; writes `heads/*.json` and `*.obj` |
 | `faces.py` | the eyes, with their lids and brows, and the mouth, as flat polygons on a head |
+| `age.py` | age lines: tapered strips on the forehead, around the eyes and beside the mouth, laid on the head's bare skin |
 | `pose.py` | posing: the bending skin, hanging cloth, the game's poses and clips in this folder's terms, standing on the ground, how far a clip's cycle travels, and the rigid-piece alternative |
-| `picture.py` | pictures of polygon meshes: flat shade, smooth shade, edges drawn |
+| `picture.py` | pictures of polygon meshes: flat shade, smooth shade, edges drawn; each polygon cut into triangles as the game cuts it, a fan from its first corner |
 | `sheets.py` | builds the review sheets in `renders/` |
 | `check.py` | checks the band table, the geometry, the regions, the files, the clothing in every test pose, the faces against the game's own cells, and the facial hair and the hair on every head |
 | `game.py` | fetches what is taken from the game: the starter wardrobe, the test poses, the special shapes' settings, the eyes and lid states, the skin, brow and stubble colors |
@@ -453,7 +464,7 @@ rule grown up: four sides and a knee each, and smooth.
 | `expected.py` | writes `tests/lowpoly_expected.json`: where every corner of a figure must be in each test pose, every polygon of some dressed figures and their hanging cloth in several poses, some faces with facial hair, four test held items in a hand, items held in both hands, fists on every body, and items carried at every spot, which the Godot tests hold the game to |
 | `renders/` | the sheets each decision was made from. `faces_first_port.png` is the eyes as first ported, in cells with straight or square edges, which the owner turned down for rounded ovals |
 
-`dress.py`, `specials.py`, `hang.py`, `faces.py`, `facial_hair.py` and `hair.py` hold the clothing, face and hair rules for polygons in
+`dress.py`, `specials.py`, `hang.py`, `faces.py`, `age.py`, `facial_hair.py` and `hair.py` hold the clothing, face and hair rules for polygons in
 Python. The game builds the same rules in GDScript (`core/lowpoly/`), and these files are where a rule is tried first
 and the cross-check the game is held to (`expected.py`): a change to a rule is made in both. Nothing here copies the
 game's tables: the wardrobe, the poses, the special shapes' settings, the eyes, the lid states, the mouths and the

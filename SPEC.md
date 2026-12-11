@@ -168,6 +168,32 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   - An item that covers the back of the mid head (`mid_head.*.B`) covers round the ear, and the ear stands through
     it. Nothing does that today: caps end at 31 and in front of the ear's plane, and the hood is a shape of its own.
   - The file keeps the kind by name (version 18, `ears`); an older character has the usual ears.
+- **A character can show its age: age lines** (owner, 2026-12: "a facial aging feature, to better convey a
+  character's age. A handful of proper aging lines on the face should do it"). The person's own, like the eye size:
+  **none**, **middle-aged**, **senior** or **elderly** (`lowpoly/age.py`, `LowpolyAge`). Chosen from a mock-up of
+  three levels in two line weights: the bolder weight, with middle-aged "a bit more subtle ... slightly lighter
+  shade", the mock-up's oldest "Elderly looks fine, but let's call it Senior", and a last stage, Elderly, "beyond
+  your sample. Just a little bit."
+  - **What each age draws.** Middle-aged: two short lines across the forehead, a short smile line beside each corner
+    of the mouth, two crow's feet at each eye. Senior: the forehead lines longer, two frown lines between the brows,
+    a line under each eye, the smile lines longer, three crow's feet. Elderly: a third forehead line, a second line
+    under each eye, the smile lines on down past the mouth, four crow's feet, and every line a little longer and about
+    a tenth thicker than a senior's.
+  - **The color is the character's own skin, darker** (owner: "Are the colors of the lines based on the skin color?
+    If not, they should be."): the skin color times a shade for each age, lightest when middle-aged (`SHADES`). The
+    lines are lit as the skin is, like the mouth, so on the deepest skins they show less.
+  - **They lie on the head's bare skin as the game draws it.** A line is a tapered strip worked out flat in a view of
+    the head (from the front; the crow's feet from 58 degrees round the side, so they go round the corner of the
+    face), then each piece of it over one of the skin's drawn triangles is put in that triangle's plane, 0.05 toward
+    the viewer. So a line follows every crease of every head shape, and nothing of the head is in front of it.
+  - **Hair, facial hair and garments cover them**: where any of them has claimed the skin (bangs, stubble, a beard, a
+    hat made of regions) there is no skin, so no line. Glasses and masks are in front of them, as of the face.
+  - The lines under the eyes and the crow's feet are placed from the eye's middle and grow with the eye's size; the
+    rest are at the head's own heights. None of them reaches an eye, a brow or the mouth, in any lid state or mouth
+    (`check.py`). The face moves; the lines stay where they are.
+  - A face is at most 52, 114 and 170 triangles more (middle-aged, senior, elderly; on the round head 44, 94, 142).
+    They are made with the face, not the clothes: a change of age redraws only the face.
+  - The file keeps it by name (version 25, `age_lines`); an older character has none.
 - **Joints: the body is one skin that bends.** Each corner follows one part, or several in a fixed share (blended
   skinning). Rigid pieces with rounded ends were built and compared, and rejected for the body
   (`lowpoly/renders/joints_rigid_or_bend.png`). **Clothing may need to be different** from the body at the joints;
@@ -756,7 +782,8 @@ names one of the twelve bodies (`body_id`), and opens as that body. A saved char
 read as the end. A saved character has an eye size (version 17: `eye_size`, a step from -1 to 1; section 0), the
 same way. A saved character has its ears (version 18: `ears`, "usual", "small", "large" or "pointed"; section 0); in an older
 file every character has the usual ears. A saved character can have long lashes (version 19: `long_lashes`, yes or no;
-section 0); in an older file no character has them.
+section 0); in an older file no character has them. A saved character can have age lines (version 25: `age_lines`,
+"none", "middle_aged", "senior" or "elderly"; section 0); in an older file no character has them.
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
@@ -767,8 +794,8 @@ A **saved character** (`core/character_def.gd`) is who someone is: body (body ty
 15), head, skin, hair color and eye color (each a natural one, or one of the 64),
 eye set, brows, resting eyelids and mouth, hair (the cut's four lengths, a front, a back, something on top and a tie
 color: file version 14), a face accessory (with its palette, if it has more than one), facial hair (a length for each
-of four areas of the face: file version 9; the mustache's shape: 20; how far a beard hangs and its tip: 21), the
-clothes worn, and what it holds in each hand.
+of four areas of the face: file version 9; the mustache's shape: 20; how far a beard hangs and its tip: 21), age
+lines (25), the clothes worn, and what it holds in each hand.
 It names items, eye sets and colors by id; deleting an item takes it off every character, and anything else missing
 falls back (a palette to the item's first, an eye set to the first), so a character always builds. It makes the
 request the assembler builds from, for the editor and the game alike.
@@ -1191,6 +1218,9 @@ Features (roughly in priority order):
 - **Ears** is a menu just under Eyelashes: Usual, Small, Large, Pointed. One undo step ("Set ears of Farmer"); the Who
   page gives it ("Ears: Pointed"). The person's own: the other tabs show the character with them, and the stand has
   the usual ears.
+- **Age lines** is a menu just under Ears: None, Middle-aged, Senior, Elderly. One undo step ("Set age lines of
+  Farmer"); the Who page gives it ("Age lines: Senior"). The person's own: the other tabs show the character with
+  them.
 - **Wardrobe panel:** items list (category, **layer**). The Clothes tab's
   list and the Character tab's both put clothes under a heading for each layer, the outermost at the top, so the
   order read down the list is the order seen on the figure.

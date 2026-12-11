@@ -25,6 +25,7 @@ against the Python corner by corner.
 | A character's scale: the whole figure 4% bigger or smaller a step, -2 to 2 | done (drawn by the rig; `LowpolyAssembler.scale_of`) |
 | A character's eye size: the eyes 10% smaller or larger, each about its own middle; glasses and masks unchanged | done (`LowpolyFace.size_of`; Python twin `lowpoly/faces.py`) |
 | A character's long eyelashes: the lash line a little thicker, with three short flicks at its outer end | done (`LowpolyFace.LONG_LASH`, `FLICKS`; Python twin `lowpoly/faces.py`) |
+| A character's age lines: none, middle-aged, senior or elderly; a few lines in the skin's own color made darker, covered by hair and beards | done (`LowpolyAge`; Python twin `lowpoly/age.py`) |
 | A character's ears: usual, small or large (an upright thin octagon on each side) or pointed; glasses rest on them and a gas mask's straps go round them | done (every head file has every kind; `LowpolyLibrary.head(shape, ears)`; Python twin `lowpoly/heads.py`) |
 | One skin that bends at its joints; the test poses | done (`runtime/lowpoly_rig.gd`) |
 | Coordinate system and the mapping into Godot | done, locked by a test |
@@ -37,7 +38,7 @@ against the Python corner by corner.
 | Glasses: round or square, thin or thick, lenses none, clear, tinted or solid, frame and lens colors, on the character | done |
 | Masks: a full face (flat, plain or hockey) or a First World War gas mask, a color, on the character | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
-| One-file wardrobe (v16: saved characters, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
+| One-file wardrobe (v25: saved characters, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
 | Editor: four tabs (Clothes, Items, Character, Misc); smooth shading by default, flat to choose | done |
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |

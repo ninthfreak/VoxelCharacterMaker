@@ -1617,6 +1617,48 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(who.ears == "usual" and Workspace.option_value(pv._ears_pick) == "usual"
 		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 2.4) < 1e-9, "Ctrl+Z: the usual ears again, and the menu says so")
 
+	# age lines: the person's own, a menu under Ears; one undo step; on every tab, as the character is
+	var ages := pv._age_pick
+	var age_pieces := func(f: LowpolyFigure) -> int:        # how many polygons of age lines the figure has
+		var n := 0
+		for poly in f.polygons:
+			if String(poly.get("role", "")) == LowpolyAge.ROLE:
+				n += 1
+		return n
+	var age_at := ed.history._at
+	var age_texts: Array = []
+	for i in ages.item_count:
+		age_texts.append(ages.get_item_text(i))
+	t.check(age_texts == ["None", "Middle-aged", "Senior", "Elderly"]
+		and Workspace.option_value(ages) == "none" and not ages.disabled and ages.is_visible_in_tree()
+		and ages.get_parent().get_index() == pv._ears_pick.get_parent().get_index() + 1
+		and age_pieces.call(pv.view.lowpoly_rig.figure) == 0 and pv._summary.text.contains("Age lines: None"),
+		"the Age lines menu, just under Ears: None, Middle-aged, Senior, Elderly; the farmer has none, and the Who page says so",
+		str(age_texts))
+	ages.select(3)
+	ages.item_selected.emit(3)
+	var elderly: int = age_pieces.call(pv.view.lowpoly_rig.figure)
+	t.check(who.age_lines == "elderly" and ed.history._at == age_at + 1 and ed.history.undo_label().contains("Set age lines of Farmer")
+		and elderly > 0 and pv._summary.text.contains("Age lines: Elderly"),
+		"Elderly chosen: the farmer's face has its lines on the figure, one undo step, and the Who page says so",
+		"%s, %d pieces; %s" % [who.age_lines, elderly, ed.history.undo_label()])
+	ages.select(3)
+	ages.item_selected.emit(3)
+	t.check(ed.history._at == age_at + 1, "choosing the age it has already is no edit")
+	ed.show_tab("Clothes")
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ON
+	ed.clothes.rebuild()
+	var there_ages: int = age_pieces.call(ed.clothes.view.lowpoly_rig.figure)
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
+	ed.show_tab("Character")
+	pv.show_section("Face & hair")
+	t.check(there_ages == elderly and Workspace.option_value(pv._age_pick) == "elderly",
+		"on the Clothes tab the character has its age lines, and back here the menu still says Elderly", str(there_ages))
+	ed.undo()
+	who = ed.wardrobe.character("farmer")
+	t.check(who.age_lines == "none" and Workspace.option_value(pv._age_pick) == "none"
+		and age_pieces.call(pv.view.lowpoly_rig.figure) == 0, "Ctrl+Z: no age lines again, and the menu says so")
+
 
 ## Panels that share an item see each other's edits; the camera lets go; a new wardrobe starts afresh.
 static func _panels_together(t: TestReport, ed: CharacterEditor) -> void:

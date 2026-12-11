@@ -13,6 +13,7 @@
   python3 lowpoly/sheets.py faces     the face: eyes with lashes and lids, eyebrows, the mouth, skin tones, colors
   python3 lowpoly/sheets.py eye_sizes a character's eye size: smaller, usual, larger; with glasses, a mask, a beard
   python3 lowpoly/sheets.py lashes    a character's long lashes: in every lid state, at every eye size, with glasses, a mask
+  python3 lowpoly/sheets.py ages      a character's age lines: on every head and skin tone, under hair and beards, at game size
   python3 lowpoly/sheets.py ears      a character's ears: usual and small, on every head; with hair, glasses, a mask
   python3 lowpoly/sheets.py beards    facial hair: four areas of the face, a length for each
   python3 lowpoly/sheets.py hats      hats made of parts: on every head, over the hair, the band, on whole characters
@@ -862,6 +863,72 @@ def sheet_lashes():
     save_sheet(rows, "lashes.png")
 
 
+def sheet_ages():
+    """A character's age lines (owner, 2026-12; age.py): none, middle-aged, senior, elderly. On every head and skin tone,
+    turned, under hair and beards, with glasses, expressions and eye sizes, and at game size."""
+    import age as ag, glasses as gl
+    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    bodies = {}; heads = {}; notes = set()
+
+    def tile(age, yaw, pitch, frame, head="round", sex="female", build="average", worn=(), cut=SHORT, step=0, lids=None,
+             glasses=None, **who):
+        if (sex, build, head) not in bodies: bodies[(sex, build, head)] = lb.build(sex, build, head=head)
+        b = bodies[(sex, build, head)]
+        who.setdefault("skin", "tan"); who.setdefault("hair", "gray"); who.setdefault("mouth", "neutral")
+        if cut is not None:
+            chosen = next(st["chosen"] for st in tables["hair_parts"]["styles"] if st["name"] == cut)
+            who["features"] = w.hair(chosen) + list(who.get("features", ()))
+        eyes = dict(size=fc.size_of(step))
+        if lids is not None: eyes["lids"] = lids
+        look = ld.dress(b, w, list(worn), eyes=eyes, age=age, **who)
+        notes.update(look.notes)
+        groups = look.groups(None)
+        if glasses:
+            if head not in heads:
+                with open(hd.head_path(head)) as f: heads[head] = hd.with_ears(json.load(f))
+            made = gl.pieces(heads[head], tables["eyes"]["box"], fc.EYE_SIZE, glasses, b["info"]["head_dz"])
+            groups["glasses"] = [(np.asarray(p), (40, 44, 58)) for p, role in made if role == "frame"]
+        return mr.render(mr.prepare_colored(groups), yaw, pitch, **frame)
+
+    close = dict(scale=30.0, width=16.0, z_range=(26.5, 40.5)); mid = dict(scale=18.0, width=20.0, z_range=(25.0, 44.0))
+    side = dict(scale=30.0, width=14.0, z_range=(26.5, 40.5), center_x=9.5, center_y=8.0)
+    full = dict(scale=11.0, width=19.0, z_range=(-0.5, 44.0)); tiny = dict(scale=5.0, width=24.0, z_range=(-0.5, 43.0))
+    ages = list(ag.AGES); names = [ag.WORDS[a] for a in ages]
+    rows = [("1. None, Middle-aged, Senior, Elderly",
+             "each age adds lines: the forehead, smile lines, crow's feet; then frown lines and under the eyes; then more of each. "
+             "The skin's own color made darker: lightest when middle-aged, darkest when elderly",
+             band([tile(a, 0, 6, close) for a in ages], names))]
+    rows.append(("2. Turned and from the side", "laid on the head's own surface: the crow's feet go round the corner of the face",
+                 band([tile(a, 35, 10, close) for a in ages[1:]] + [tile("elderly", 75, 6, side)],
+                      names[1:] + ["Elderly, side"], gap_after=(2,))))
+    shapes = ["round", "boxy", "diamond", "strong", "heart"]
+    rows.append(("3. Every head (Senior)", "", band([tile("senior", 15, 8, mid, head=h, sex="male" if h in ("boxy", "strong") else "female")
+                                                    for h in shapes], shapes)))
+    tones = tables["skin_order"]
+    rows.append(("4. Every skin tone (Elderly)", "each skin's own color, darker: on the deepest skins they show less, as the mouth does",
+                 band([tile("elderly", 15, 8, mid, skin=t, hair="white") for t in tones], tones)))
+    man = dict(sex="male", head="strong", skin="light", hair="white")
+    thin = dict(style="round", thickness="thin", lenses="none")
+    rows.append(("5. With hair, a beard, glasses (Senior)",
+                 "hair and facial hair take the skin they grow on, so they leave no lines there: bangs the forehead, stubble or a beard the mouth's",
+                 band([tile("senior", 15, 8, mid, cut="Bob with bangs"),
+                       tile("senior", 15, 8, mid, cut="Balding", **man),
+                       tile("senior", 15, 8, mid, features=[(w.facial_hair(fh.PARTS, "stubble"), "default")], **man),
+                       tile("senior", 15, 8, mid, features=[(w.facial_hair(fh.PARTS, "medium"), "default")], **man),
+                       tile("senior", 15, 8, mid, features=[(w.facial_hair(("mustache",), "short"), "default")], **man),
+                       tile("senior", 15, 8, mid, glasses=thin)],
+                      ["bob with bangs", "balding", "stubble", "full beard", "mustache", "glasses"])))
+    rows.append(("6. Expressions and eye sizes (Elderly)",
+                 "the lines stay where they are when the face moves; under the eyes and the crow's feet follow the eye's size",
+                 band([tile("elderly", 15, 8, mid, mouth="smile", lids="unimpressed"), tile("elderly", 15, 8, mid, lids="wide_open", mouth="open"),
+                       tile("elderly", 15, 8, mid, lids="angry", mouth="frown"), tile("elderly", 15, 8, mid, step=-1), tile("elderly", 15, 8, mid, step=1)],
+                      ["smiling", "wide open", "angry", "smaller eyes", "larger eyes"], gap_after=(2,))))
+    rows.append(("7. At about game size", "", band([tile(a, 20, 12, full, worn=w.outfit("everyday")) for a in ages], names)))
+    rows.append(("", "smaller still", band([tile(a, 20, 12, tiny, worn=w.outfit("everyday")) for a in ages], names)))
+    for n in sorted(notes): print("  note:", n)
+    save_sheet(rows, "age_lines.png")
+
+
 def sheet_ears():
     """A character's ears (owner, 2026-12): a thin upright plate on each side, usual (an octagon 2.4 tall), small (1.8),
     large (the usual 1.3 times as big) or pointed (the usual below a point)."""
@@ -1627,7 +1694,7 @@ def sheet_colors():
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, between=sheet_between, body_steps=sheet_body_steps, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads, head_shapes=sheet_head_shapes,
-                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hanging=sheet_hanging, hats=sheet_hats, suits=sheet_suits, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
+                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ages=sheet_ages, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hanging=sheet_hanging, hats=sheet_hats, suits=sheet_suits, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
                 colors=sheet_colors)
     if which != "all" and which not in jobs:
         sys.exit(__doc__)

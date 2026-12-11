@@ -4395,6 +4395,48 @@ stuck out past the face like a blade. The owner chose B.
   which Claude does by trying and looking; expect a few rounds for anything with a turned part or an exact grip. Face
   accessories, the Misc tab's settings and exports are not reached through it.
 
+## 4zzzw. Age lines (owner, 2026-12: "I think we need to add a facial aging feature, to better convey a characters age. A handful of proper aging lines on the face should do it. I'm thinking we have middle age, elderly, and ancient (~90+ years, and maybe a more sensitive naming)")
+
+- **From a mock-up** (three levels, each in a thin and a bold line weight, on the round head). The owner kept the bold
+  weight and the number and size of the lines, and asked: "Are the colors of the lines based on the skin color? If
+  not, they should be." (they were one fixed brown in the mock-up); "I'd like the lines to be a bit more subtle on
+  middle aged ... slightly lighter shade"; "Elderly looks fine, but let's call it Senior"; "Let's call the last stage
+  Elderly, and increase the aging effect beyond your sample. Just a little bit."
+- **Built**: a character's own value, `age_lines`: none, middle-aged, senior, elderly (`lowpoly/age.py`,
+  `LowpolyAge`; wardrobe file version 25). The color is the skin's times a shade: middle-aged (0.78, 0.72, 0.70),
+  senior (0.70, 0.62, 0.60), elderly (0.65, 0.56, 0.54), so each skin's lines are its own color, darker, a little
+  warmer than gray. The mock-up's oldest is Senior, unchanged. Elderly goes past it: a third forehead line, a second
+  line under each eye, the smile lines on past the mouth, four crow's feet, every line about a tenth thicker and a
+  little longer, and the darkest shade. Middle-aged has the mock-up's lines in a lighter shade.
+- **How a line is laid on the head.** The mock-up's lines were flat strips stood in front of the face, and on the
+  boxy and strong heads the forehead lines sank into the brow. Built, each line is worked out flat in a view of the
+  head, then cut to the head's bare skin as the game draws it: the triangles each polygon is cut into (a fan from its
+  first corner; `symmetry.py`, `MirrorCuts`). Each piece goes in its triangle's plane, 0.05 toward the viewer. So a
+  line bends with every crease of every head, the pieces meet, and nothing of the head is in front of them. The
+  crow's feet are worked out from 58 degrees round the side, so they go round the corner of the face.
+- **Hair and beards cover them without a rule of their own**: the lines are added after the face, and only on
+  polygons that are still the head's skin. Bangs take the forehead's, stubble or a beard the mouth's, a balding cut
+  leaves the forehead bare. Glasses and masks are drawn in front of them.
+- **The pictures now cut polygons as the game does.** `picture.py` cut a four-cornered polygon along its shorter
+  diagonal; the game fans from the first corner. On a polygon that is not flat the two give different triangles, and
+  a line laid on the game's triangles was hidden in the picture where the picture's triangle stood in front. It now
+  fans from the first corner too. A sheet drawn before this may differ from one drawn now on polygons that are not
+  flat, by a shade on a crease; the meshes are the same.
+- **Size and speed.** A face is at most 52, 114 and 170 triangles more (on the round head 44, 94, 142). They are made
+  with the face, not the clothes, so a change of age redraws only the face: in Godot, building a face took 6.0 ms
+  with none, 9.6 middle-aged, 11.1 senior, 12.4 elderly (software Vulkan container; the CPU work, not the drawing).
+- **Checked**: `check.py` (90 faces: five heads, two bodies, three eye sizes, three ages): nothing of a line is lost
+  in the cutting, every piece lies 0.05 in front of its skin with nothing of the head in front of it, the two sides
+  mirror, no line touches an eye, a brow or the mouth in any lid state or mouth, with or without long lashes, and the
+  game's table of ages is the Python's. Under bangs and a short beard the lines are fewer and all between the mouth
+  and the bangs. Godot matches the Python corner for corner on five faces with age lines (`tests/lowpoly_expected.json`);
+  the editor's menu, undo and the Who page, the file, old files and MCP are tested (`test_characters`, `test_editor`,
+  `test_mcp`). Walked through in the editor with real clicks: Character tab, Face & hair, Age lines, Elderly, Ctrl+Z.
+  Sheet: `lowpoly/renders/age_lines.png`.
+- **Weak spots**: the lines do not move with the face (a smile does not deepen the smile lines). On the deepest skin
+  they show less, as the mouth does; a lighter shade would be the fix if that is wanted. At game size middle-aged is
+  faint by design; senior and elderly read clearly.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

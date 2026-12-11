@@ -130,6 +130,7 @@ var _eye_color_pick: OptionButton = null
 var _eye_size_pick: OptionButton = null
 var _lashes_box: CheckBox = null
 var _ears_pick: OptionButton = null
+var _age_pick: OptionButton = null
 var _eye_pick: OptionButton = null
 var _eye_palette_pick: OptionButton = null
 var _hair_style_pick: OptionButton = null ## a stock style: every hair value at once
@@ -166,7 +167,7 @@ var _body_before: Array = []        ## the character's body when a body slider w
 
 ## What a choice is called in the Edit menu ("Set hair of Farmer").
 const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone", "hair_color": "hair color",
-	"eye_color": "eye color", "eye_size": "eye size", "long_lashes": "eyelashes", "ears": "ears", "eye_set_id": "eyes",
+	"eye_color": "eye color", "eye_size": "eye size", "long_lashes": "eyelashes", "ears": "ears", "age_lines": "age lines", "eye_set_id": "eyes",
 	"eye_palette": "eye colors", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "cut_top": "hair length on top",
 	"cut_sides": "hair length on the sides", "cut_back": "hair length at the back", "cut_nape": "hair length at the nape",
 	"hair_front": "bangs", "hair_back": "hair behind", "hair_on_top": "spikes or crest", "hair_tie": "hair tie color",
@@ -254,6 +255,10 @@ func _build() -> void:
 	_ears_pick = picker(face, "Ears", kinds, kinds.map(func(v: String) -> String: return LowpolyLibrary.ear_words(v)),
 		func(value: String) -> void: _choose("ears", value))
 	_ears_pick.tooltip_text = "The usual ears, small or large ones, or pointed. Glasses rest on them and a mask's straps go around them."
+	_age_pick = picker(face, "Age lines", LowpolyAge.AGES, LowpolyAge.AGES.map(func(v: String) -> String: return LowpolyAge.words(v)),
+		func(value: String) -> void: _choose("age_lines", value))
+	_age_pick.tooltip_text = "Lines on the forehead, around the eyes and beside the mouth, more for each age, in the skin's own color " \
+		+ "made darker. Hair and beards cover them."
 
 	heading(face, "Hair")
 	_hair_color_pick = picker(face, "Hair color", [], [],
@@ -727,6 +732,7 @@ func refresh() -> void:
 	var head := editor.library.head(shown_head(), c.ears if c != null else "") if editor.library != null else null
 	if head != null:
 		select_value(_ears_pick, head.ears)                  # (an ear kind no head has shows as the one drawn)
+	select_value(_age_pick, LowpolyAge.clean(c.age_lines) if c != null else LowpolyAge.NONE)
 	# brows: the character's own hair color, or another: a natural one, or any of the game's
 	var brow_values: Array = [""]
 	var brow_icons: Array = [null]
@@ -794,7 +800,7 @@ func refresh() -> void:
 		var id_now := String(shown.get(spot[0]))
 		_fill_slot(_spot_picks[spot[0]], GarmentItem.HELD, id_now, "(nothing)")
 		_fill_palettes(_spot_palette_picks[spot[0]], w.item(id_now), String(shown.get(spot[1])))
-	for menu in [_skin_pick, _hair_color_pick, _eye_color_pick, _eye_size_pick, _ears_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _accessory_pick,
+	for menu in [_skin_pick, _hair_color_pick, _eye_color_pick, _eye_size_pick, _ears_pick, _age_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _accessory_pick,
 			_right_pick, _left_pick, _outfit_pick] + _spot_picks.values():
 		(menu as OptionButton).disabled = c == null      # no character: nothing to choose for
 	var no_accessories := w.feature_ids("face_accessory").is_empty() and shown.accessory_id.is_empty()
@@ -1068,6 +1074,7 @@ func summary_text(c: CharacterDef) -> String:
 	lines.append("Eyelashes: %s" % ("Long" if c.long_lashes else "Usual"))
 	var head := editor.library.head(c.head_shape, c.ears)
 	lines.append("Ears: %s" % LowpolyLibrary.ear_words(head.ears if head != null else c.ears))
+	lines.append("Age lines: %s" % LowpolyAge.words(c.age_lines))
 	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))
 	lines.append("Hair: %s, %s" % [c.hair_color, HairSettings.describe(c.hair_chosen())])
 	var hanging := FacialHairSettings.describe_hang(c.facial(), c.beard_hang, c.beard_tip)
