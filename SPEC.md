@@ -1038,8 +1038,11 @@ category always "hat"), put on a character as any clothing is, in the file's clo
 - `lowpoly/hat.py`, `core/lowpoly/lowpoly_hat.gd`, checked corner for corner; eight sample hats in
   `lowpoly/sample_hats.py` (top hat, fedora, bowler, peaked cap, wizard hat, crown, laurel wreath, horned helmet);
   `lowpoly/renders/hats.png`.
-- Left for later (named in the plan): a hat over a raised hood, two hats at once, and a ring part for wreaths and
-  crowns.
+- Not wanted (owner, 2026-12): a hat over a raised hood, and two hats at once ("Don't want it"; "Also, don't want").
+- **A ring part** (owner, 2026-12: "This one I do want"; being built, docs/NOTES.md 4zzzzc): any part of a hat or a
+  held item can be set to a ring of 3 to 24, drawn that many times evenly round the middle, each copy turned to face
+  out as the first does; on a hat the copies follow the opening's oval. The rule is in `lowpoly/held.py`
+  (`ring_copies`); the sample crown and wreath, the Godot twin and the editor's menu wait for the owner's look.
 
 ### 7.7 A suit (owner, 2026-12)
 

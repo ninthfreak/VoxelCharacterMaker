@@ -12,10 +12,13 @@ import held
 from hat import RW, RD
 
 
-def part(kind, role, size, position=(0, 0, 0), rotation=(0, 0, 0), sides=8, points=(), mirror=False):
-    return {"kind": kind, "role": role, "size": [float(v) for v in size], "position": [float(v) for v in position],
-            "rotation": [float(v) for v in rotation], "sides": int(sides), "points": [[int(a), int(b)] for a, b in points],
-            "mirror": bool(mirror)}
+def part(kind, role, size, position=(0, 0, 0), rotation=(0, 0, 0), sides=8, points=(), mirror=False, ring=1):
+    """A part as the wardrobe file keeps it (held.py); ring: drawn that many times round the hat (held.RINGS)."""
+    out = {"kind": kind, "role": role, "size": [float(v) for v in size], "position": [float(v) for v in position],
+           "rotation": [float(v) for v in rotation], "sides": int(sides), "points": [[int(a), int(b)] for a, b in points],
+           "mirror": bool(mirror)}
+    if ring != 1: out["ring"] = int(ring)
+    return out
 
 
 def hat(name, colors, band, parts, edge_style="soft"):

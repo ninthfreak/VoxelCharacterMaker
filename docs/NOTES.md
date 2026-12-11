@@ -4232,7 +4232,8 @@ stuck out past the face like a blade. The owner chose B.
   facing out, the same on both sides and riding the head alone; the editor test drives the Fit page with real mouse
   events.
 - **Left for later** (named in the plan): a hat over a raised hood, two hats at once, a ring part for wreaths and
-  crowns (the wreath and the crown are made of boxes and wedges, and read as such).
+  crowns (the wreath and the crown are made of boxes and wedges, and read as such). The owner, 2026-12: the first
+  two are not wanted ("Don't want it"; "Also, don't want"); the ring part is (4zzzzc).
 
 ## 4zzzr. A suit (owner, 2026-12: "we'll also need more advanced clothing capabilities, to be able to build a conventional suit. Can this be added in a way that fits with current conventions and capabilities?"; after the plan, "Yes, go ahead")
 
@@ -4575,6 +4576,25 @@ The owner's answers, item by item:
   turn it passes into the back and the shoulder for a few frames (the spring has no colliders; the owner allows
   clipping while moving). Shoulder-length hair is short below the neck, so its swing barely shows. A cape under long
   hair does not push it: the hair can pass into the cape while moving.
+
+## 4zzzzc. A ring part (owner, 2026-12: "'a ring part for wreaths and crowns' This one I do want")
+
+The plan given: any part can be set to a ring, drawn N times evenly round the middle, each copy turned to face out as
+the first does; one menu on the part (Ring off, or 3, 4, 5, 6, 8, 10, 12, 16, 24); on a hat the copies follow the
+opening's oval, on a held item they go round its upright axis (a flanged mace). Python first, pictures, then the
+owner's look before the Godot twin and the editor's menu. About an hour and a half.
+
+- **The rule** (`lowpoly/held.py` `ring_copies`): copy k is the part turned 360k/n about the upright axis through the
+  item's origin. On a hat each whole copy is then moved across by its place's x times (RW / RD - 1), so the copies
+  stand on the opening's oval without being stretched (the opening is 7.4 across by 7.0 front to back). A mirrored
+  ring is mirrored whole, after its copies. A part with no ring, or one not in the list, is drawn once.
+- **The crown** as a ring (band, top, a ring of 4 gems, a ring of 8 points: 4 parts, from 9 drawn and mirrored)
+  looks the same as before: same on both sides, closed, riding the head, on the round, boxy and heart heads.
+- **The wreath** cannot be made the same way. A ring turns its part, so every leaf points the same way round the
+  head, like a vine; the laurel of 4zzzq has its leaves pointing toward the forehead on both sides, which is a
+  mirror, not a turn. Three were drawn (`build/ring_wreaths.png`): today's (12 parts, mirrored), two rings of 12
+  one way (3 parts), and two rings of 12 each mirrored, which gives V pairs and reads as a hedge. Waiting on the
+  owner.
 
 ## 5. Still open, for the owner
 

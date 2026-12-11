@@ -72,7 +72,7 @@ def on_head(polys, item, colors, head_dz):
     yc, hw, hd = fit
     sx, sy = hw / RW, hd / RD
     out = []
-    for pts, _, role in held.polygons(item):
+    for pts, _, role in held.polygons(item, oval=RW / RD):     # a ring follows the opening's oval
         w = np.column_stack([CX + sx * pts[:, 0], yc + sy * pts[:, 1], zw + pts[:, 2]])
         out.append(dict(pts=w, rgb=colors.get(role, (128, 128, 128)), shares=[{"head": 1.0}] * len(w), part="head"))
     return out, []

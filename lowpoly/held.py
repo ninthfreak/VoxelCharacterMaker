@@ -13,7 +13,10 @@ with its front at -y, z up, in the figure's units), colored by one of the item's
 
 A part fills its size exactly (its width, depth and height are the box round it, whatever its number of sides), and is
 turned forward about x, then sideways about y, then about z, and moved. A mirrored part is drawn twice, the second
-copy across the item's middle. Every shape is closed, its faces turned outward; parts overlap, nothing is cut.
+copy across the item's middle. A part may be a RING (owner, 2026-12: "a ring part for wreaths and crowns"): drawn
+that many times, evenly round the item's middle (its upright axis; a hat's, the middle of its opening), each copy
+turned with it so that it faces out as the part does; a hat's copies follow its opening's oval (ring_copies). Every
+shape is closed, its faces turned outward; parts overlap, nothing is cut.
 
 Holding: the item's GRIP is where the hand closes, and its turn is how the item sits in the hand. Unturned, an item
 made standing up and facing the front is held as a sword is, in the right hand with the arm hanging: its top ahead
@@ -30,6 +33,7 @@ from body import share_key
 import pose as ps
 
 KINDS = ("box", "wedge", "cylinder", "cone", "sphere", "outline", "spin")
+RINGS = (1, 3, 4, 5, 6, 8, 10, 12, 16, 24)   # how many copies a part may have round the middle: 1 is not a ring
 GRID = 16
 EPS = 1e-12
 
@@ -232,11 +236,33 @@ def part_polygons(part):
     return [np.array([R @ c + t for c in poly]) for poly in local]
 
 
-def polygons(item):
-    """Every polygon of an item in its own space: [(corners, part number, role)], a mirrored part's copy after it."""
+def ring_of(part):
+    """How many copies of a part go round the item's middle (1: not a ring)."""
+    n = part.get("ring", 1)
+    return int(n) if isinstance(n, (int, float)) and int(n) in RINGS else 1
+
+
+def ring_copies(made, part, oval=1.0):
+    """A part's polygons as made, and for a ring its copies after them, turned evenly round the middle (about z). The
+    copies are placed on an oval through the part's own place: across, `oval` times as far out as front to back (a
+    hat's opening, RW / RD); each is moved there whole, not stretched. Returns a list of polygon lists."""
+    n = ring_of(part)
+    out = [made]
+    c = np.array(part["position"], float)
+    for k in range(1, n):
+        R = _rz(360.0 * k / n)
+        at = R @ c
+        shift = np.array([at[0] * (oval - 1.0), 0.0, 0.0])
+        out.append([np.array([R @ p + shift for p in poly]) for poly in made])
+    return out
+
+
+def polygons(item, oval=1.0):
+    """Every polygon of an item in its own space: [(corners, part number, role)]: each part's, a ring's copies after
+    it, and a mirrored part's mirror image of them all after those. oval: ring_copies (a hat's is RW / RD)."""
     out = []
     for i, part in enumerate(item["parts"]):
-        made = part_polygons(part)
+        made = [pts for copy in ring_copies(part_polygons(part), part, oval) for pts in copy]
         out += [(pts, i, part["role"]) for pts in made]
         if part.get("mirror", False):
             out += [(pts[::-1] * np.array([-1.0, 1.0, 1.0]), i, part["role"]) for pts in made]
