@@ -4560,7 +4560,8 @@ The owner's answers, item by item:
   adds a second chain to the hair spring, from the middle of the hair at the back of the head to halfway down and on
   to its bottom (`LowpolyFigure.hang`, `LowpolyHair._hang_points`). The rig has thirty bones now.
 - **Its values**: stiffness 2.0, drag 0.5, gravity 0.4 (`LowpolyRig.HANG_*`). With the ponytail's values long hair
-  stood out behind a walk nearly level, like a board; stiffer and slower it trails back about 30 degrees in a walk.
+  stood out behind a walk nearly level, like a board; stiffer and slower it trails back about 30 degrees in a walk. The
+  owner, on the clip: "It's seems about right to me", so they stay.
 - **Checked**: a clip, stiff beside swinging, of the feminine average with Long, parted and the masculine heavy with
   Shoulder length, both in the everyday outfit: standing, walking, stopping, jumping, landing and turning round
   (`build/hair_swing.gif`). No tears where the hair meets the head. Godot tests: the bones, the spring's chain, still
