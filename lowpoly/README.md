@@ -531,7 +531,9 @@ All of these are the owner's to settle. Recommendations are recommendations.
    triangles) when flush and up to about 56 (134 triangles) when grown out, for a full beard on a bald head; less
    with hair, and less for fewer parts. The first two cuts of the body were 273 ("A", no region edges, a plain block
    for a head) and 603 ("B"); work since has used A. For scale: the 1997 Final Fantasy VII battle model of Cloud is put at about 900
-   polygons for the whole character.
+   polygons for the whole character. **A warning limit** (owner, 2026-12: "something to alert me if it's growing too
+   complex, let's set it at 1000"): the editor's status line warns when a figure draws more than 1000 polygons
+   (`Workspace.POLYGON_WARNING`), and a test holds every starter character under it.
 3. **Flat or smooth shading.** Smooth, for the time being (owner, 2026-12). Seen side by side with flat and five ways
    between (a softer light, facets leaned toward their neighbors, soft creases), the owner: "it's hard to not pick
    G" (smooth). The figure in the game and the editor is smooth-shaded unless flat is chosen; the editor's Shading
@@ -545,7 +547,7 @@ All of these are the owner's to settle. Recommendations are recommendations.
    `CAPE_OVER` 3): with thinner clothes it lay closer to the seat, and in a reach the chest pulled it into it.
 5. **Edge style.** Decided and built (owner, 2026-12): a hard item is drawn flat, every polygon one shade
    (`docs/NOTES.md` 4zzr, 4zzzx).
-6. **The masculine clay** is a first pass: shoulder width (about 20% wider than the feminine), the amount of chest
+6. **The masculine clay** is a first pass, good enough for the time being (owner, 2026-12), as are the builds below: shoulder width (about 20% wider than the feminine), the amount of chest
    muscle, the slight belly and arm thickness are the parts most open to change. The chest muscle is set by one
    value, `chest_relief` (0.3): how far the chest stands out from the bare ribcage, as a share of how far the
    chest volumes would make it. The two distances are mixed (`clay.body`); scaling the volumes themselves does not
@@ -583,8 +585,9 @@ All of these are the owner's to settle. Recommendations are recommendations.
      beard, one of the shapes of their own (10).
 8. **The mouth** is a first pass for the owner to react to: its size, its four shapes, its color, and whether a
    face has one at all. The game keeps the mouths in a small table next to the lid states (`core/mouths.gd`; `faces.py`
-   draws from the same numbers, and `check.py` holds the two equal). Still to settle: how a mouth pairs with a lid
-   state (for now they are chosen apart).
+   draws from the same numbers, and `check.py` holds the two equal). How a mouth pairs with a lid
+   state is not the editor's (owner, 2026-12): "I think an 'expression' will be an in-game thing, a defined
+   combination of mouths and eyes." The editor keeps them chosen apart.
    Other calls made in the faces, each easy to change:
    - "vertically centered" was taken as: the middle of the eye at the middle of the flat part of the face. Higher
      than that, the eyebrows run out of room under the hairline;
@@ -641,10 +644,9 @@ All of these are the owner's to settle. Recommendations are recommendations.
    - **spikes stand in whole columns**, the same on both sides (in the mock-ups the top ring was half a column off);
    - **under a hat or a hood**: spikes and a crest are left off under a hat that covers the crown and under a raised
      hood; hair that hangs is left off under a raised hood only, and lies over a lowered one and a cloak;
-   - **under a mask** bangs are left off (owner, 2026-12). **To review later (owner, 2026-12): spikes under a mask.**
-     They are kept; on the boxy head the foot of the front spike shows through the full-face mask's top edge as a
-     small notch (about a pixel at game size; `docs/NOTES.md` 4zzn). Leaving spikes off under a mask, as under a hat,
-     is the fix if it is wanted;
+   - **under a mask** bangs and spikes are left off (owner, 2026-12): every mask covers the forehead, and on the boxy
+     head the foot of the front spike showed through the full-face mask's top edge as a small notch (about a pixel at
+     game size; `docs/NOTES.md` 4zzn). Spikes go as under a hat; a crest stays;
    - weak spots: a crest is thin seen from straight in front; short sideburns against stubble sides read as a dark
      block by the ear; a bob's drop shows a faint line where it meets the bob at the bottom of the ears; an item
      carried on the back lies under hair that hangs (by design: `CARRY_NOT_CLEAR_OF`), so long hair hides most of it

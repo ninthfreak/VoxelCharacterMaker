@@ -182,7 +182,7 @@ DRESSED = [("female_average", "round", outfit, style, "black")
                                         "hair_front": "straight", "hair_back": "bob", "hair_on_top": "spikes"}, "black"),
            ("female_short", "boxy", [("tunic", "default")], {"cut_top": "long", "cut_sides": "short", "cut_back": "short",
                                                              "hair_front": "straight", "hair_back": "long"}, "red"),
-           # bangs are left off under a mask (the mask itself is drawn over the face, and checked on its own)
+           # bangs and spikes are left off under a mask (the mask itself is drawn over the face, and checked on its own)
            ("female_average", "round", [], "Bob with bangs", "black", {}, [], {"style": "full_face"}),
            ("male_average", "diamond", [], "Spiky", "brown", {}, [], {"style": "gas"}),
            # small ears: hair over the sides and a cap over the crown beside them; a bald head's beard up to them

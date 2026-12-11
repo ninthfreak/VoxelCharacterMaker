@@ -542,10 +542,25 @@ func rebuild() -> void:
 			view.fit_view()
 		else:
 			view.fit_if_untouched()
+	var warnings: Array = figure.warnings.duplicate()
+	var many := polygon_warning(figure.visible_polygons())
+	if not many.is_empty():
+		warnings.push_front(many)
 	var warning := ""
-	if not figure.warnings.is_empty():
-		warning = figure.warnings[0] + ("" if figure.warnings.size() == 1 else " (and %d more)" % (figure.warnings.size() - 1))
+	if not warnings.is_empty():
+		warning = String(warnings[0]) + ("" if warnings.size() == 1 else " (and %d more)" % (warnings.size() - 1))
 	editor.show_status_line(self, lowpoly_status_text(figure), warning)
+
+
+## Above this many polygons drawn, a figure is said to be getting too complex (owner, 2026-12: "If we want a
+## 'warning' limit, something to alert me if it's growing too complex, let's set it at 1000"). A dressed starter
+## character draws 622 to 786.
+const POLYGON_WARNING := 1000
+
+
+## What the status line warns about a figure drawn with this many polygons: "" at or under the limit.
+static func polygon_warning(drawn: int) -> String:
+	return "" if drawn <= POLYGON_WARNING else "%d polygons, over the limit of %d" % [drawn, POLYGON_WARNING]
 
 
 ## Short description of a figure for the status line: what the tab is showing first, the figure's numbers last.

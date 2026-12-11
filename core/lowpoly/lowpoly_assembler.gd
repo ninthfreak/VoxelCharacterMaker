@@ -91,7 +91,7 @@ static func dress_key(req: CharacterRequest) -> String:
 	return var_to_str(parts)
 
 
-## The character's hair as it is built: the values that apply, with no bangs under a mask (every mask the game has
+## The character's hair as it is built: the values that apply, with no bangs or spikes under a mask (every mask the game has
 ## covers the whole face, the forehead too).
 static func _hair_of(req: CharacterRequest) -> Dictionary:
 	return HairSettings.clean(req.hair, not MaskSettings.clean(req.mask).is_empty())

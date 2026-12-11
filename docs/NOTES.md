@@ -4499,6 +4499,26 @@ stuck out past the face like a blade. The owner chose B.
   not make it a true one. The quarter and the 30° are first values, each one number in `pose.py` and
   `LowpolyPose`.
 
+## 4zzzz. The open list gone through (owner, 2026-12)
+
+The owner's answers, item by item:
+- **Spikes under a mask**: left off, as under a hat (`hair.py` and `HairSettings.clean`, masked). A crest stays.
+  The Spikes choice is grayed out under a mask and says why. The choice is kept and comes back without the mask.
+- **Pauldrons and a raised hood's cowl with the arms up**: looked at again now that they rise with the shrug
+  (pictures only, nothing changed).
+- **The lowered hood's collar**: can wait. **The cloak's colors**: not an issue: "There's what the editor is capable
+  of making, and there's what actually appears in the game. Don't worry about this unless I bring it up again."
+- **The mouth with the eyes**: "I think an 'expression' will be an in-game thing, a defined combination of mouths and
+  eyes. This doesn't need to be defined by the editor."
+- **The body shapes**: good enough for the time being.
+- **The polygon budget**: a warning limit of 1000 polygons drawn. The editor's status line warns above it
+  (`Workspace.POLYGON_WARNING`); a test holds every starter character under it.
+- **Hair that swings**: "would be nice, maybe", with doubts about how it suits the style and what it costs; a
+  feasibility read was given, nothing built.
+- **A sleeve on a raised arm**: the owner guesses it is not a problem and asked for a good picture to judge by.
+- **How big a character is on screen** is the game's decision, not the editor's. The sheets' game-size view
+  (roughly 200 pixels tall) stays the yardstick for whether a flaw shows (CLAUDE.md, "Pace").
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
@@ -4537,6 +4557,9 @@ Carried from `SPEC.md` section 13, plus what building raised:
    V front, open throat) and the cloak's colors (its near-black cape
    vanishes on a dark backdrop, leaving its lighter hem as a floating line;
    mock-ups: hem in the cape's color, or a blue cloak colorway). Neither
-   is built; the mock-ups were scratch renders.
+   is built; the mock-ups were scratch renders. Asked again (owner, 2026-12):
+   the collar can wait; the cloak's colors are not an issue ("There's what
+   the editor is capable of making, and there's what actually appears in the
+   game. Don't worry about this unless I bring it up again").
 9. **The ears: decided** (4zzzg, 4zzzh): usual, small and large octagons and a pointed ear, built. Hair has
    priority: an ear that stands out further than a hairdo shows through it, and nothing is done about it.

@@ -58,7 +58,8 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
 - **Before building, give the plan in a few short lines**: about how long it should take; what will be tested while
   building (which two key bodies and why, which poses, which outfits); what runs at the end; what counts as done;
   what will not be chased.
-- **Fix what shows.** A flaw is fixed if it shows in a picture at game size or in the editor at its usual zoom.
+- **Fix what shows.** A flaw is fixed if it shows in a picture at game size (the sheets' rough game-size view, about
+  200 pixels tall; the real one is the game's decision, not the editor's) or in the editor at its usual zoom.
   Smaller ones go in `docs/NOTES.md` as weak spots. If a flaw needs a second fix, or it is unclear whether it
   matters, show the owner a picture and let them decide.
 - **Two key bodies while building.** `python3 lowpoly/check.py` covers all twelve once, at the end.

@@ -78,6 +78,12 @@ static func _values(t: TestReport) -> void:
 		masked_ok = masked_ok and under == HairSettings.clean(v) and HairSettings.why_not(v, "hair_front", "", true).contains("mask")
 	t.check(masked_ok and HairSettings.clean(bobbed)["hair_front"] == "straight" and HairSettings.why_not(bobbed, "hair_front").is_empty(),
 		"under a mask there are no bangs (every mask covers the forehead), and Front says why; with no mask they are back")
+	var spiky := HairSettings.chosen({"cut_top": "short", "hair_on_top": "spikes"})
+	t.check(HairSettings.clean(spiky, true)["hair_on_top"] == HairSettings.NONE and HairSettings.clean(spiky)["hair_on_top"] == "spikes"
+		and HairSettings.clean(HairSettings.chosen({"cut_top": "short", "hair_on_top": "crest"}), true)["hair_on_top"] == "crest"
+		and HairSettings.why_not(spiky, "hair_on_top", "spikes", true).contains("mask")
+		and HairSettings.why_not(spiky, "hair_on_top", "spikes").is_empty(),
+		"under a mask there are no spikes (the front one showed through its top edge), and Spikes says why; a crest stays")
 	t.check(HairSettings.describe({"cut_top": "short", "hair_on_top": "crest"}) == "top short, crest"
 		and HairSettings.describe({"cut_top": "buzz", "hair_front": "swept"}) == "top buzz" and HairSettings.describe({}) == "bald",
 		"hair that is no stock style is described by what is on each area and its parts, as built")

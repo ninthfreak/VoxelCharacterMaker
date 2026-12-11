@@ -465,9 +465,9 @@ they are easy to change):
    (about 19.4 on the feminine bodies, 20.7 on the masculine), so both regions stay on the front.
 
 **Not decided yet** (the owner's to settle; `lowpoly/README.md` has the detail): how far each facial hair length
-grows out; the mouth's shapes; sleeves at the
-shoulder (the shrug is built: "The shoulder shrug" above, `docs/NOTES.md` 4zzzy; what is left is the sleeve itself); the polygon budget; and the final shape of the masculine
-clay.
+grows out; the mouth's shapes (an expression, a mouth with eyes, is the game's to define, not the editor's); sleeves at the
+shoulder (the shrug is built: "The shoulder shrug" above, `docs/NOTES.md` 4zzzy; what is left is the sleeve itself); the polygon budget (the editor warns above 1000 polygons drawn); and the final shape of the masculine
+clay (good enough for the time being, owner 2026-12).
 
 ---
 

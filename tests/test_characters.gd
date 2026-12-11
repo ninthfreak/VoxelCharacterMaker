@@ -321,6 +321,18 @@ static func _hair_and_eyes(t: TestReport, library: LowpolyLibrary) -> void:
 	for id in w.character_ids():
 		all_brown = all_brown and w.character(id).eye_color == "brown"
 	t.check(all_brown, "and so are the starter characters'")
+	var most := 0
+	var most_who := ""
+	for id in w.character_ids():
+		var drawn := LowpolyAssembler.assemble(library, w.character(id).make_request(w)).visible_polygons()
+		if drawn > most:
+			most = drawn
+			most_who = id
+	t.check(most <= Workspace.POLYGON_WARNING and Workspace.polygon_warning(most).is_empty()
+		and Workspace.polygon_warning(Workspace.POLYGON_WARNING).is_empty()
+		and Workspace.polygon_warning(Workspace.POLYGON_WARNING + 1).contains("%d polygons" % (Workspace.POLYGON_WARNING + 1)),
+		"every starter character draws no more than the editor's warning limit of %d polygons (the most: %s, %d); one more is warned about"
+		% [Workspace.POLYGON_WARNING, most_who, most])
 	eyed.eye_color = "green"
 	t.check(_iris(LowpolyAssembler.assemble(library, eyed.make_request(w))).is_equal_approx(GameColors.eye_color("green")),
 		"green eyes: the irises are the natural green")
