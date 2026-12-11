@@ -27,6 +27,7 @@ corner (tests/test_lowpoly.gd, from tests/lowpoly_expected.json). The editor's I
 import numpy as np
 
 from body import share_key
+import pose as ps
 
 KINDS = ("box", "wedge", "cylinder", "cone", "sphere", "outline", "spin")
 GRID = 16
@@ -489,13 +490,16 @@ def torso_depth(boxes, p, margin):
 
 
 def _arm(pivots, side, upper, fore):
-    """(A, t) of an arm's upper arm and forearm, standing (the chest unturned), each turned (fwd, side, turn)."""
+    """(A, t) of an arm's upper arm and forearm, standing (the chest unturned), each turned (fwd, side, turn); the
+    shoulder joint riding on its clavicle (pose.shrug_offset)."""
     out = []
     A, t = np.eye(3), np.zeros(3)
     for part, R in (("upper_arm_" + side, _limb_turn("upper_arm_" + side, *upper)),
                     ("forearm_" + side, _limb_turn("forearm_" + side, *fore))):
         piv = np.asarray(pivots[part], float)
         t = A @ (piv - R @ piv) + t
+        if part.startswith("upper_arm_"):
+            t = t + ps.shrug_offset(R, side, pivots)
         A = A @ R
         out.append((A, t))
     return out

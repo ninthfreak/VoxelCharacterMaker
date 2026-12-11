@@ -1021,11 +1021,20 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 		"a ray from in front, just right of the middle, at chest height, picks the lower chest, right, front",
 		"picked %s" % (String(rig.figure.polygons[hit]["region"]) if hit >= 0 else "nothing"))
 	rig.apply_pose(Poses.T_POSE)
-	hit = rig.pick(Vector3(0.5, 0.92, -3.0), Vector3(0, 0, 1))     # Godot's +x is the character's right
-	t.check(hit >= 0 and String(rig.figure.polygons[hit]["region"]).ends_with(".R")
+	# Aimed at the middle of the posed forearm (Godot's +x is the character's right), which the shoulder's shrug lifts.
+	var forearm := Vector3.ZERO
+	var counted := 0
+	var posed := rig.posed_godot()
+	for k in rig.figure.weights.size():
+		if float((rig.figure.weights[k] as Dictionary).get("forearm_R", 0.0)) > 0.99:
+			forearm += posed[k]
+			counted += 1
+	forearm /= maxf(counted, 1)
+	hit = rig.pick(Vector3(forearm.x, forearm.y, -3.0), Vector3(0, 0, 1))
+	t.check(forearm.x > 0.4 and hit >= 0 and String(rig.figure.polygons[hit]["region"]).ends_with(".R")
 		and String(rig.figure.polygons[hit]["part"]).ends_with("arm_R"),
 		"in a T-pose, the same kind of ray far out to the right picks the raised right arm: picking follows the pose",
-		"picked %s" % (String(rig.figure.polygons[hit]["region"]) if hit >= 0 else "nothing"))
+		"aimed at %s; picked %s" % [forearm, String(rig.figure.polygons[hit]["region"]) if hit >= 0 else "nothing"])
 	rig.apply_pose(Poses.REST)
 
 	# The layer: a menu on the item, in place of the draw-order number.

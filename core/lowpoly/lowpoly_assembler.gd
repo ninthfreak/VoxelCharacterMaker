@@ -224,6 +224,7 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 		var shaped := f.polygons.size()
 		_add_shapes(f, body, head, surface, shapes, bare_count, hair if own_hair else {}, req, layers, hats)
 		MirrorCuts.figure(f, shaped)
+		LowpolyShapes.follow_clavicles(f, shaped, body)   # the shapes follow the shoulder shrug
 	_mark_hard(f, req)
 	return [f, whiskers]
 

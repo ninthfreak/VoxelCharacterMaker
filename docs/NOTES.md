@@ -3174,7 +3174,7 @@ a toe under the ground held to a quarter unit (was 2); the walk no higher at con
 bodies); the landing's crouch flat. The expected file's twisted pose turns both feet about all three axes and the
 mid-stride test pose has its back foot on its ball (+25), so the ankle is cross-checked corner for corner.
 
-## 4zzr. Clothing at the joints: what fails, and options for the shoulder and for "hard" (owner, 2026-12: "Work on clothing at the joints next"; on the recommendation, "Your recommendation is fine, build it": hard drawn flat, built, 4zzzx; the shrug, C at a quarter, being built)
+## 4zzr. Clothing at the joints: what fails, and options for the shoulder and for "hard" (owner, 2026-12: "Work on clothing at the joints next"; on the recommendation, "Your recommendation is fine, build it": hard drawn flat, built, 4zzzx; the shrug, C at a quarter, built, 4zzzy)
 
 **What fails.** A test garment over the whole body at two steps of bulk, in sitting, the stride, the run, the jump's
 tuck and the landing's crouch: the hinge joints hold (neck, waist, elbow, hip, knee, ankle). A lifted garment replaces
@@ -4465,6 +4465,39 @@ stuck out past the face like a blade. The owner chose B.
 - **Weak spots**: a hard item on a body's rounded parts (the chest, a bust) shows every polygon of the body under it,
   which on a breastplate reads as hammered metal and on a hard tunic as busy. At game size the difference is slight.
   Nothing else differs, and a soft item is as it was.
+
+## 4zzzy. The shoulder shrug (owner, 2026-12, on 4zzr's recommendation, C at a quarter: "Your recommendation is fine, build it")
+
+- **What it is**: when an arm rises past 30° from hanging, the top of its shoulder rises with it. A clavicle part on
+  each side (`clavicle_L`, `clavicle_R`, under the chest; the figure has seventeen parts now) turns up about a point
+  beside the base of the neck by a quarter of the rise past 30°, at most 40°, and carries the shoulder joint, so the
+  arm turns from a raised point. Hanging or out to 30° nothing changes; an arm straight up shrugs 37.5° (the fit
+  below allows for 40°).
+- **The skin**: the torso's corners round each shoulder follow the clavicle as well as the chest, fully within 1.5 of
+  the shoulder joint and fading to nothing by 4.5; nothing below 3 under the joint or within 1.2 of the middle moves
+  (`body.py` `clavicle_share`). The shares are worked out on the androgynous average and written to all twelve body
+  files (version 6), so every body and every body in between has the same ones.
+- **What lies on the shoulders**: a dressed corner that follows the chest alone and lies near a shoulder takes the
+  clavicle share that keeps it over the same spot of skin when the shoulder is shrugged as far as it goes
+  (`dress.py` `Shrug`, `follow_clavicles`; `LowpolyShapes.Shrug` in the game). So straps, the lowered hood, hair,
+  pauldrons and the cape's top rise with the shoulder rather than being cut through. A strap is checked once more
+  as drawn, at the most shrug: where the skin comes up through a stretch, that stretch's corners follow the clavicle
+  more until it lies clear (at most four passes). At rest nothing moves.
+- **Held items**: the two-handed solve and a held item's arm both reach from the shrugged shoulder
+  (`held.py`, `HeldItemShape._arm`).
+- **Cost**: dressing a figure takes longer, mostly the strap check. In Python 0.18 s to 0.34 s for shirt and
+  suspenders; in Godot 67 to 111 ms for the same, 73 to 91 for the traveling outfit, 102 to 112 for a dress with
+  long hair, and no change for an outfit with no straps (26 ms). A character is dressed when it changes, not each
+  frame.
+- **Checked**: the expected file holds Godot to the Python's corners and shares, shrug included (the posed figures
+  and the two-handed cases); twelve bodies all carry the same clavicle shares; `check.py` on the key bodies. Close
+  up at the most shrug and with the arms raised: no skin comes through a strap by more than 0.014 (half a
+  millimeter) on any key body; it was up to 0.32 before the strap check. Sheet: `lowpoly/renders/shrug.png` (without
+  and with the shrug, T-pose, jump and arms raised, from the front, back and side; bare, a cloak with its hood
+  lowered, pauldrons, a suit, long hair, straps).
+- **Weak spots**: a sleeve on a raised arm still folds into the chest a little; the shrug eases the shoulder but does
+  not make it a true one. The quarter and the 30° are first values, each one number in `pose.py` and
+  `LowpolyPose`.
 
 ## 5. Still open, for the owner
 

@@ -15,6 +15,7 @@
   python3 lowpoly/sheets.py lashes    a character's long lashes: in every lid state, at every eye size, with glasses, a mask
   python3 lowpoly/sheets.py ages      a character's age lines: on every head and skin tone, under hair and beards, at game size
   python3 lowpoly/sheets.py hard      hard items drawn flat on the smooth figure, beside the same items soft
+  python3 lowpoly/sheets.py shrug     the shoulder shrug, without and with, bare and under what lies on the shoulders
   python3 lowpoly/sheets.py ears      a character's ears: usual and small, on every head; with hair, glasses, a mask
   python3 lowpoly/sheets.py beards    facial hair: four areas of the face, a length for each
   python3 lowpoly/sheets.py hats      hats made of parts: on every head, over the hair, the band, on whole characters
@@ -910,6 +911,47 @@ def sheet_hard():
     save_sheet(rows, "hard.png")
 
 
+def sheet_shrug():
+    """The shoulder shrug (owner, 2026-12; pose.shrug_turn): as an arm rises past 30 degrees its shoulder rises by a
+    quarter of it. Without it (pose.SHRUG at 0) and with it, bare and in what lies on the shoulders: straps, a cloak
+    with its hood lowered, pauldrons, a suit, hair that hangs down the back."""
+    import expected
+    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    poses = {name: ps.from_game(v["parts"]) for name, v in tables["poses"].items()}
+    extra = expected.test_items(w)
+    w.items["test_pauldrons"] = extra["test_pauldrons"]
+    clip = tables["animations"]["jump"]
+    jump = max((ps.sample(clip, clip["length"] * k / 40.0) for k in range(41)),
+               key=lambda p: max(abs(p.get(q, (0, 0, 0))[0]) + abs(p.get(q, (0, 0, 0))[2]) for q in ("upper_arm_L", "upper_arm_R")))
+    shown = [("T-pose", poses["t_pose"]), ("jump", ps.from_game(jump)), ("arms raised", poses["arms_raised"])]
+    who = dict(skin="tan", hair="gray")
+    frame = dict(scale=11.0, width=26.0, z_range=(12.0, 44.0))
+    cases = [("female", "average", "bare", [], None), ("male", "heavy", "bare", [], None),
+             ("female", "average", "shirt and suspenders", w.outfit("shirt and suspenders"), None),
+             ("male", "average", "traveling (a cloak, its hood lowered)", w.outfit("traveling"), None),
+             ("androgynous", "average", "pauldrons", w.outfit("everyday") + [("test_pauldrons", "default")], None),
+             ("male", "slim", "suit", w.outfit("suit"), SHORT),
+             ("female", "short", "long hair", w.outfit("dress"), "Long, parted")]
+    rows = []
+    for sex, build_name, label, worn, cut in cases:
+        b = lb.build(sex, build_name, head="round")
+        tiles, names = [], []
+        for on in (False, True):
+            keep = ps.SHRUG
+            ps.SHRUG = keep if on else 0.0
+            try:
+                for name, p in shown:
+                    for yaw in (150, 60):
+                        prep, look = figure(b, w, worn, p, cut=cut, **who)
+                        assert not look.notes, look.notes
+                        tiles.append(mr.render(prep, yaw, 8, mode="smooth", **frame))
+                        names.append(f"{'with' if on else 'without'}: {name}{', back' if yaw == 150 else ''}")
+            finally:
+                ps.SHRUG = keep
+        rows.append((f"{sex} {build_name}, {label}", "", band(tiles, names, gap_after=(5,))))
+    save_sheet(rows, "shrug.png")
+
+
 def sheet_ages():
     """A character's age lines (owner, 2026-12; age.py): none, middle-aged, senior, elderly. On every head and skin tone,
     turned, under hair and beards, with glasses, expressions and eye sizes, and at game size."""
@@ -1741,7 +1783,7 @@ def sheet_colors():
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, between=sheet_between, body_steps=sheet_body_steps, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads, head_shapes=sheet_head_shapes,
-                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ages=sheet_ages, hard=sheet_hard, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hanging=sheet_hanging, hats=sheet_hats, suits=sheet_suits, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
+                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ages=sheet_ages, hard=sheet_hard, shrug=sheet_shrug, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hanging=sheet_hanging, hats=sheet_hats, suits=sheet_suits, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
                 colors=sheet_colors)
     if which != "all" and which not in jobs:
         sys.exit(__doc__)

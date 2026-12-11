@@ -151,7 +151,10 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 4. **Joints** (`body.py`). Each corner gets its shares: the parts it follows when the figure moves. The hinge joints
    (neck, waist, elbow, knee) sit in their one-row trim bands: the band's two edge loops share the bend 75/25 and
    25/75, and the pivot is at the middle of the band. The hip bends on the leg-opening loop. The shoulder is a ball:
-   the arm is a separate piece turning about the center of its shoulder.
+   the arm is a separate piece turning about the center of its shoulder. The shoulder shrugs (`docs/NOTES.md`
+   4zzzy): a clavicle part on each side turns up by a quarter of the arm's rise past 30° (at most 40°) and carries the
+   shoulder joint; the torso's corners within 4.5 of the joint follow it (`clavicle_share`), with the same shares on
+   every body (worked out on the androgynous average and written to all twelve files).
 5. **Every build the same way** (`body.py`). All twelve bodies are cut from their own clays by the same cutter, at the
    same rings and columns. So they have the same corners in the same order and the same polygons, regions, parts and
    joint shares: each is the feminine average with its corners moved, and every clothing rule works on each as it
@@ -514,7 +517,8 @@ All of these are the owner's to settle. Recommendations are recommendations.
 1. **How hanging cloth moves.** Decided (owner, 2026-11): laid standing, then following cloth bones ("How clothing
    moves" above). Still open under the same heading: sleeves at the shoulder. Surveyed (`docs/NOTES.md` 4zzr): the
    hinge joints hold; the shoulder is the weak joint, bare or dressed. Chosen (owner, 2026-12): the shoulder shrug,
-   C at a quarter; being built. "Hard" became drawn flat (5).
+   C at a quarter; built (4zzzy). It eases the shoulder; a sleeve on a raised arm still folds into the chest a
+   little. "Hard" became drawn flat (5).
 2. **Polygon budget.** A body is 492 polygons (962 triangles) with an edge on every region boundary, and a head 126
    (114 until the ears were made octagons, 2026-12): 618 for the figure, 590 of them drawn (the rest are ends hidden inside a neighboring piece). The dome patches added
    104 to every body (2026-12; it was 344, 710 triangles; the owner accepted about a quarter more for rounder busts and
@@ -667,5 +671,6 @@ the side.
     (owner: "hair gets priority and ears can partially stick through").
 
 Known weak spots of the bending skin, at this polygon count: a sharp bend loses a little volume on the inside of the
-joint, and the inner thigh stretches flat on a very high step. The shoulder is a ball, so a raised sleeve cuts into
-the chest instead of flowing into it.
+joint, and the inner thigh stretches flat on a very high step. The shoulder is a ball with a shrug (4zzzy): the
+shrug lifts the top of the shoulder with a raised arm, but a raised sleeve still folds into the chest a little
+instead of flowing into it.

@@ -369,6 +369,15 @@ hinge joints (neck, waist, elbow, knee, ankle, wrist) sit in their one-row trim 
 ball: the arm is a separate piece turning about the center of its shoulder. Section 3.2's pivot table is the voxel
 bodies'; the low-poly pivots are in each body file.
 
+**The shoulder shrug** (owner, 2026-12, on `docs/NOTES.md` 4zzr: "Your recommendation is fine, build it"; 4zzzy):
+each side has a clavicle part, `clavicle_L` and `clavicle_R`, under the chest, turning about a point beside the base
+of the neck. When an arm rises past 30° from hanging, its clavicle turns up by a quarter of the rise past 30°, at
+most 40°, and carries the shoulder joint with it. The torso's corners round each shoulder follow it, fully within
+1.5 of the shoulder joint and fading out by 4.5 (`lowpoly/body.py` `clavicle_share`); the shares are the same on
+every body. What lies on the shoulders follows the shrug as the skin under it does: straps, the lowered hood, hair,
+pauldrons, the cape's top. The two-handed solve reaches with the shrugged shoulder. It is part of the pose rule, so
+nothing about it is set by hand.
+
 **The ankle** (owner, 2026-12: "Add the ankle joint"): each foot is a part of its own, `foot_L` and `foot_R` under
 their shins, 13 parts in all. It turns at the middle of the ankle band, on the leg's line above the back of the heel;
 the band's edges share the bend 75/25 and 25/75 as the other hinges do, and the foot below it (the foot band's hidden
@@ -457,7 +466,7 @@ they are easy to change):
 
 **Not decided yet** (the owner's to settle; `lowpoly/README.md` has the detail): how far each facial hair length
 grows out; the mouth's shapes; sleeves at the
-shoulder (the shrug is being built: `docs/NOTES.md` 4zzr); the polygon budget; and the final shape of the masculine
+shoulder (the shrug is built: "The shoulder shrug" above, `docs/NOTES.md` 4zzzy; what is left is the sleeve itself); the polygon budget; and the final shape of the masculine
 clay.
 
 ---
@@ -1307,7 +1316,7 @@ concerned about security for it right now, so let the connections be simple."; d
 ## 9. Runtime
 
 *The game now draws one skinned mesh that bends at its joints, plus its hanging cloth as a second skinned mesh on the
-same skeleton, which has nine cloth bones besides the fifteen parts (`runtime/lowpoly_rig.gd`; section 0). The voxel runtime below was removed in phase 5.*
+same skeleton, which has nine cloth bones besides the seventeen parts (`runtime/lowpoly_rig.gd`; section 0). The voxel runtime below was removed in phase 5.*
 
 **Animation** (`runtime/animations.gd`): clips of a few key poses, evenly spaced over a length, looping or not; every
 angle moves on a smooth curve through the keys (uniform Catmull-Rom). A clip is a walk on the spot: the game moves the

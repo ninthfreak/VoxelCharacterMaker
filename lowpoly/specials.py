@@ -41,6 +41,7 @@ GAP_SPREAD = 1.4                         # and how much further it parts by the 
 WRAP_PAST_MIDDLE = 1.0                   # a wrap: how far past the middle its cut edge ends, at the hem
 STRAP_PROUD = 0.12                       # how far a strap stands off what it lies on: a flat band, no thickness
 STRAP_STRAIGHT = 0.12                    # a strap takes no extra points where it runs this straight
+STRAP_SHRUG_PASSES = 4                  # how many times a strap's clavicle shares are raised to clear a shrugged shoulder
 STRAP_AT_WAIST = 0.6                     # where a strap meets the waist, as a share of the waist's half width
 
 LEG_BANDS = ("upper_thigh", "lower_thigh", "knee", "shin", "ankle", "foot")
@@ -254,8 +255,9 @@ def _cross(loop, x, back):
     return best
 
 
-def _above(points, direction, tris):
-    """For each point: how far along `direction` the surface (triangles) still is. 0 where it is not in the way."""
+def _above(points, direction, tris, limit=3.0):
+    """For each point: how far along `direction` the surface (triangles) still is, up to `limit`. 0 where it is not in
+    the way."""
     out = np.zeros(len(points))
     if len(tris) == 0: return out
     a = tris[:, 0]; e1 = tris[:, 1] - a; e2 = tris[:, 2] - a
@@ -265,9 +267,45 @@ def _above(points, direction, tris):
         s = p - a; u = np.einsum("ij,ij->i", s, h) * inv
         q = np.cross(s, e1); v = (q @ direction) * inv
         far = np.einsum("ij,ij->i", e2, q) * inv
-        hit = ok & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1.0 + 1e-9) & (far > 1e-6) & (far < 3.0)
+        hit = ok & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1.0 + 1e-9) & (far > 1e-6) & (far < limit)
         if hit.any(): out[i] = far[hit].max()
     return out
+
+
+def _through(face, tris, limit=1.0):
+    """How far the surface (triangles, (k, 3, 3)) stands above the triangle `face` (a, b, c, wound to face out), where
+    it is over the face: 0 if it is nowhere over it, and none further than `limit` counts. Exact for flat triangles:
+    the most is at a corner of the face (under the surface), a corner of the surface (over the face), or where an
+    edge of the surface crosses an edge of the face."""
+    a, b, c = (np.asarray(x, float) for x in face)
+    n = np.cross(b - a, c - a); size = np.linalg.norm(n)
+    if size < 1e-12 or len(tris) == 0: return 0.0
+    n = n / size
+    most = float(_above(np.array([a, b, c]), n, tris, limit=limit).max())
+    e1 = (b - a) / np.linalg.norm(b - a); e2 = np.cross(n, e1)
+    flat = lambda X: np.stack([(X - a) @ e1, (X - a) @ e2], axis=-1)
+    fa, fb, fc = flat(a), flat(b), flat(c)
+    corners = tris.reshape(-1, 3)
+    h = (corners - a) @ n; p = flat(corners)
+    cross2 = lambda u, v: u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0]
+    inside = (cross2(fb - fa, p - fa) >= 0.0) & (cross2(fc - fb, p - fb) >= 0.0) & (cross2(fa - fc, p - fc) >= 0.0)
+    ok = inside & (h > 0.0) & (h < limit)
+    if ok.any(): most = max(most, float(h[ok].max()))
+    U = np.concatenate([tris[:, 0], tris[:, 1], tris[:, 2]]); V = np.concatenate([tris[:, 1], tris[:, 2], tris[:, 0]])
+    hU, hV = (U - a) @ n, (V - a) @ n; pU, pV = flat(U), flat(V)
+    for P, Q in ((fa, fb), (fb, fc), (fc, fa)):
+        d, e = pV - pU, Q - P
+        den = cross2(d, e)
+        live = np.abs(den) > 1e-12
+        with np.errstate(divide="ignore", invalid="ignore"):
+            s_ = np.where(live, cross2(P - pU, e) / np.where(live, den, 1.0), -1.0)
+            t_ = np.where(live, cross2(P - pU, d) / np.where(live, den, 1.0), -1.0)
+        hit = live & (s_ >= 0.0) & (s_ <= 1.0) & (t_ >= 0.0) & (t_ <= 1.0)
+        if hit.any():
+            hh = hU[hit] + s_[hit] * (hV[hit] - hU[hit])
+            hh = hh[(hh > 0.0) & (hh < limit)]
+            if len(hh): most = max(most, float(hh.max()))
+    return most
 
 
 def straps(fit, params, colors, name="straps"):
@@ -289,7 +327,9 @@ def straps(fit, params, colors, name="straps"):
     if width >= 2: at_top += 0.5 if at_top + 1.5 <= edge + 0.25 else -0.5
     at_waist = min(at_top, STRAP_AT_WAIST * (max(v[0] for v in bare[z0]) - CX) + (0.5 if width >= 2 else 0.0))
     where = lambda z: at_waist + (at_top - at_waist) * (z - z0) / (z1 - z0)
-    tris = fit.triangles(lambda q: q["piece"] == "skin" and q["band"] in ("waist", "belly", "lower_chest", "upper_chest", "collar", "neck"))
+    over = lambda q: q["piece"] == "skin" and q["band"] in ("waist", "belly", "lower_chest", "upper_chest", "collar", "neck")
+    tris = fit.triangles(over)
+    shrug, shrugged = fit.shrug(), fit.shrugged(over)              # the shoulders shrugged their most (dress.Shrug)
     bottom_share = fit.shares(fit.ring(zs[0])[0])                    # the belly's bottom row bends a little with the waist
     inside = np.array([CX, CY + 0.2, 0.5 * (z0 + z1)])
     polys = []
@@ -344,7 +384,45 @@ def straps(fit, params, colors, name="straps"):
             rise = _above(np.array(grid), hang.unit(ups[j] + ups[j + 1]), tris).max()
             need[j] = max(need[j], rise); need[j + 1] = max(need[j + 1], rise)
         rows = [tuple(stations[i][e] + ups[j] * (STRAP_PROUD + need[j]) for e in range(3)) for j, i in enumerate(keep)]
-        follow = [bottom_share if i in (0, count - 1) else {"chest": 1.0} for i in keep]
+        # each corner follows its clavicle as the shapes do (dress.Shrug); and where, with the shoulders shrugged their
+        # most, the skin would still come closer than half the strap's standoff (a long triangle of it sweeping up with
+        # the shoulder), the corners of that stretch take more of their clavicle, until it clears: the strap lifts off a
+        # raised shoulder, as a real one does, rather than the shirt coming through it
+        takes = [[None if i in (0, count - 1) else shrug.share(v) for v in rows[j]] for j, i in enumerate(keep)]
+        for _ in range(STRAP_SHRUG_PASSES):
+            moved = [[v if t is None else shrug.moved(v, {"clavicle_" + t[0]: t[1]}) for v, t in zip(rows[j], takes[j])]
+                     for j in range(len(keep))]
+            more = False
+            for j in range(len(keep) - 1):
+                if all(t is None for t in takes[j] + takes[j + 1]): continue     # a stretch the shrug does not move
+                A, B = moved[j], moved[j + 1]
+                n = np.cross(B[1] - A[1], (A[2] - A[0]) + (B[2] - B[0]))
+                if n @ (ups[j] + ups[j + 1]) < 0: n = -n
+                n = hang.unit(n)
+                # its faces as they are drawn: two where it folds over a corner, else one across
+                folded = stations[keep[j]][3] or stations[keep[j + 1]][3]
+                faces = [(A[e], A[e + 1], B[e + 1], B[e]) for e in (0, 1)] if folded else [(A[0], A[2], B[2], B[0])]
+                rise = 0.0
+                for f in faces:
+                    f = [c - n * (0.5 * STRAP_PROUD) for c in f]
+                    lo, hi = np.min(f, axis=0) - 1.0, np.max(f, axis=0) + 1.0  # only the skin near it can come through it
+                    near = shrugged[np.all(shrugged.max(axis=1) >= lo, axis=1) & np.all(shrugged.min(axis=1) <= hi, axis=1)]
+                    for tri in ((f[0], f[1], f[2]), (f[0], f[2], f[3]), (f[0], f[1], f[3]), (f[1], f[2], f[3])):   # cut either way
+                        if (np.cross(tri[1] - tri[0], tri[2] - tri[0]) @ n) < 0: tri = tri[::-1]
+                        rise = max(rise, _through(tri, near))
+                if rise <= 0.0: continue
+                for jj in (j, j + 1):
+                    for e in range(3):
+                        t = takes[jj][e]
+                        if t is None or t[1] >= 1.0: continue
+                        R, tr = shrug.turns["LR".index(t[0])]
+                        go = float((R @ rows[jj][e] + tr - rows[jj][e]) @ n)    # how far its clavicle takes it out
+                        if go > 1e-6:
+                            takes[jj][e] = (t[0], min(1.0, t[1] + rise / go)); more = True
+            if not more: break
+        follow = [[bottom_share if i in (0, count - 1) else
+                   ({"chest": 1.0} if t is None else {"chest": 1.0 - t[1], "clavicle_" + t[0]: t[1]}) for t in takes[j]]
+                  for j, i in enumerate(keep)]
 
         def put(pts, sh, facing):
             pts = np.array(pts); n = np.zeros(3)
@@ -354,12 +432,13 @@ def straps(fit, params, colors, name="straps"):
             polys.append(dict(pts=pts, rgb=colors["strap"], shares=sh))
 
         for j in range(len(rows) - 1):
-            sh = [follow[j], follow[j], follow[j + 1], follow[j + 1]]; facing = ups[j] + ups[j + 1]
+            facing = ups[j] + ups[j + 1]
             if stations[keep[j]][3] or stations[keep[j + 1]][3]:     # folded over a corner here: two faces
                 for e in (0, 1):
-                    put([rows[j][e], rows[j][e + 1], rows[j + 1][e + 1], rows[j + 1][e]], list(sh), facing)
+                    put([rows[j][e], rows[j][e + 1], rows[j + 1][e + 1], rows[j + 1][e]],
+                        [follow[j][e], follow[j][e + 1], follow[j + 1][e + 1], follow[j + 1][e]], facing)
             else:
-                put([rows[j][0], rows[j][2], rows[j + 1][2], rows[j + 1][0]], list(sh), facing)
+                put([rows[j][0], rows[j][2], rows[j + 1][2], rows[j + 1][0]], [follow[j][0], follow[j][2], follow[j + 1][2], follow[j + 1][0]], facing)
     return polys, []
 
 

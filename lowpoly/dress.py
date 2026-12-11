@@ -20,6 +20,9 @@ a tie claim what they lie on, each in its item's layer, and a lapel rolls (flush
 (facial_hair.py) make the figure a character. Rule 7, the edge style: a hard item (armor, a boot) is drawn flat, every
 polygon of it one shade with crisp edges, on the smoothly shaded figure (owner, 2026-12); each of its polygons, and its
 hanging cloth, is marked `hard`, and pose.posed_groups draws them so. It bends at the joints as anything else does.
+What lies on the figure follows the shoulder shrug (pose.shrug_turn) as the skin under it does: a garment's corners
+take the body's shares, the shoulder line a cape hangs from too; a shape made following the chest (straps, a hood, hair,
+a drawn shape) has its chest share split near each shoulder as the skin's nearest to it is (follow_clavicles).
 
 The game keeps its garment logic in core/ (GDScript). The rules here are being moved there a phase at a time
 (core/lowpoly/, SPEC.md section 0); what has moved is checked against this file (expected.py), which then stays as the
@@ -28,6 +31,7 @@ cross-check and the place new rules are tried first.
 import json
 import numpy as np
 import body as lb
+import pose as ps
 import specials, facial_hair, symmetry, drawn, hat, front
 import hair as hair_parts
 
@@ -201,6 +205,19 @@ class Fit:
             tris += [p[[0, i, i + 1]] for i in range(1, len(p) - 1)]
         return np.array(tris) if tris else np.zeros((0, 3, 3))
 
+    def shrugged(self, over):
+        """triangles(over) with the shoulders shrugged their most (Shrug), each corner moved by its shares."""
+        shrug = self.shrug(); tris = []
+        for q in self._polys:
+            if not over(q): continue
+            p = np.array([shrug.moved(v, s) for v, s in zip(q["pts"], q["shares"])])
+            tris += [p[[0, i, i + 1]] for i in range(1, len(p) - 1)]
+        return np.array(tris) if tris else np.zeros((0, 3, 3))
+
+    def shrug(self):
+        if getattr(self, "_shrug", None) is None: self._shrug = Shrug(self.body)
+        return self._shrug
+
     def rest(self):
         return {part: (np.eye(3), np.zeros(3)) for part in lb.PARENT}
 
@@ -228,6 +245,136 @@ class Look:
         """The figure in a pose (standing if none), ready for picture.prepare_colored."""
         import pose
         return pose.posed_groups(self.body, self, pose_ or {})
+
+
+# A shape's corner further than this from both shoulder joints (at rest) follows the chest as it was made to.
+CLAVICLE_REACH = lb.CLAVICLE_NONE + 3.0
+
+
+def nearest_on_triangles(p, A, B, C):
+    """For each triangle (rows of A, B, C), the point nearest p as its weights on the three corners, and the distance
+    squared: (weights (n, 3), distances (n,)). Ericson's regions, in his order: each corner, then each edge, then
+    inside (core/lowpoly/lowpoly_assembler.gd does the same, one triangle at a time)."""
+    ab, ac = B - A, C - A
+    dot = lambda u, v: u[:, 0] * v[:, 0] + u[:, 1] * v[:, 1] + u[:, 2] * v[:, 2]
+    ap, bp, cp = p - A, p - B, p - C
+    d1, d2, d3, d4, d5, d6 = dot(ab, ap), dot(ac, ap), dot(ab, bp), dot(ac, bp), dot(ab, cp), dot(ac, cp)
+    vc, vb, va = d1 * d4 - d3 * d2, d5 * d2 - d1 * d6, d3 * d6 - d5 * d4
+    n = len(A); w = np.zeros((n, 3)); left = np.ones(n, bool)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        for m, row in (((d1 <= 0.0) & (d2 <= 0.0), lambda: (1.0, 0.0, 0.0)),
+                       ((d3 >= 0.0) & (d4 <= d3), lambda: (0.0, 1.0, 0.0)),
+                       ((d6 >= 0.0) & (d5 <= d6), lambda: (0.0, 0.0, 1.0)),
+                       ((vc <= 0.0) & (d1 >= 0.0) & (d3 <= 0.0), lambda: (1.0 - d1 / (d1 - d3), d1 / (d1 - d3), 0.0)),
+                       ((vb <= 0.0) & (d2 >= 0.0) & (d6 <= 0.0), lambda: (1.0 - d2 / (d2 - d6), 0.0, d2 / (d2 - d6))),
+                       ((va <= 0.0) & (d4 - d3 >= 0.0) & (d5 - d6 >= 0.0),
+                        lambda: (0.0, 1.0 - (d4 - d3) / ((d4 - d3) + (d5 - d6)), (d4 - d3) / ((d4 - d3) + (d5 - d6)))),
+                       (np.ones(n, bool), lambda: (1.0 - vb / (va + vb + vc) - vc / (va + vb + vc), vb / (va + vb + vc), vc / (va + vb + vc)))):
+            take = m & left
+            if take.any():
+                got = row()
+                for k in range(3):
+                    w[take, k] = (got[k] if np.ndim(got[k]) == 0 else got[k][take])
+            left &= ~take
+    q = w[:, :1] * A + w[:, 1:2] * B + w[:, 2:] * C
+    return w, dot(p - q, p - q)
+
+
+class Shrug:
+    """The shoulders shrugged their most (pose.SHRUG_MOST) under a still chest: where a corner goes by its shares, and
+    the share of a clavicle that a shape's corner takes to keep its place over the skin (follow_clavicles)."""
+
+    def __init__(self, body):
+        pv = body["pivots"]
+        self.joints = [np.asarray(pv["upper_arm_" + s], float) for s in "LR"]
+        self.turns = []                                              # each clavicle at its most, under the chest
+        for s in "LR":
+            R = ps.clavicle_turn(s, ps.SHRUG_MOST); c = np.asarray(pv["clavicle_" + s], float)
+            self.turns.append((R, c - R @ c))
+        tris = []
+        for r in body["polys"]:
+            if r["piece"] != "skin" or r["hidden"]: continue
+            p = [np.asarray(v, float) for v in r["pts"]]
+            if all(self.reach(v) > CLAVICLE_REACH + 4.0 for v in p): continue
+            split = []
+            for v in r["pts"]:
+                sh = body["shares"][lb.share_key("skin", v)]
+                whole = sh.get("chest", 0.0) + sh.get("clavicle_L", 0.0) + sh.get("clavicle_R", 0.0)
+                split.append((sh.get("clavicle_L", 0.0) / whole, sh.get("clavicle_R", 0.0) / whole) if whole > 0.0 else (0.0, 0.0))
+            moved = [self.moved(v, {"clavicle_L": l, "clavicle_R": rr}) for v, (l, rr) in zip(p, split)]
+            for i in range(1, len(p) - 1):
+                tris.append((p[0], p[i], p[i + 1], moved[0], moved[i], moved[i + 1], split[0], split[i], split[i + 1]))
+        self.tris = len(tris)
+        if not tris: return
+        self.A, self.B, self.C, self.MA, self.MB, self.MC = (np.array([t[k] for t in tris], float) for k in range(6))
+        self.S = np.array([[t[6], t[7], t[8]] for t in tris], float)      # (triangle, corner, side)
+        self.N, self.MN = self._normals(self.A, self.B, self.C), self._normals(self.MA, self.MB, self.MC)
+
+    @staticmethod
+    def _normals(a, b, c):
+        n = np.cross(b - a, c - a); size = np.linalg.norm(n, axis=1)
+        ok = size > 1e-9
+        n[ok] /= size[ok][:, None]; n[~ok] = 0.0
+        return n
+
+    def reach(self, v):
+        """How far a point is from the nearer shoulder joint."""
+        return min(float(np.linalg.norm(np.asarray(v, float) - j)) for j in self.joints)
+
+    def moved(self, v, shares):
+        """Where a corner with these shares goes: only its clavicle shares move it."""
+        v = np.asarray(v, float); out = v.copy()
+        for s, (R, t) in zip("LR", self.turns):
+            k = shares.get("clavicle_" + s, 0.0)
+            if k: out = out + k * (R @ v + t - v)
+        return out
+
+    def share(self, v):
+        """The clavicle and its share for a corner of a shape that lies on the figure at v, following the chest: so
+        that with the shoulder shrugged its most it keeps its place over the skin, over the point of the torso nearest
+        it, on its nearest triangle (the triangles the game draws: fans from each polygon's first corner), as far off it
+        as at rest. (Splitting it as the skin's shares are split at that point is not enough: a point inside a triangle
+        does not move as its corners do, and a strap sank into a raised shoulder.) None far from both shoulders, or
+        over skin that does not follow a clavicle; else (side, share), side "L" or "R"."""
+        v = np.asarray(v, float)
+        if not self.tris or self.reach(v) > CLAVICLE_REACH: return None
+        k, d = nearest_on_triangles(v, self.A, self.B, self.C)
+        i = int(np.argmin(d))                                        # the first nearest
+        left, right = (float(k[i] @ self.S[i, :, s]) for s in (0, 1))
+        if left <= 0.0 and right <= 0.0: return None
+        side = 0 if left >= right else 1
+        off = v - (k[i, 0] * self.A[i] + k[i, 1] * self.B[i] + k[i, 2] * self.C[i])
+        off = off + float(off @ self.N[i]) * (self.MN[i] - self.N[i])    # its height off the skin turns with the skin
+        goal = k[i, 0] * self.MA[i] + k[i, 1] * self.MB[i] + k[i, 2] * self.MC[i] + off
+        R, t = self.turns[side]
+        step = R @ v + t - v                                         # where all the clavicle's share would take it
+        size = float(step @ step)
+        share = min(max(float(step @ (goal - v)) / size, 0.0), 1.0) if size > 1e-9 else (left, right)[side]
+        return ("LR"[side], share) if share > 0.0 else None
+
+    def follow(self, v):
+        """Where a corner at v that follows the chest goes, once it follows its clavicle too."""
+        got = self.share(v)
+        return np.asarray(v, float) if got is None else self.moved(v, {"clavicle_" + got[0]: got[1]})
+
+
+def follow_clavicles(polys, body):
+    """Shapes that lie on the figure are made following the chest (straps, a hood, hair, a drawn shape). Near a shoulder
+    they follow its clavicle as the skin under them does: a corner's chest share is split between the chest and the
+    clavicle as Shrug.share says. A corner that already follows a clavicle (its shares are the body's) is left as it
+    is. Changes the polygons' shares in place."""
+    shrug = Shrug(body)
+    for q in polys:
+        new = []
+        for v, w in zip(q["pts"], q["shares"]):
+            got = None if ("chest" not in w or "clavicle_L" in w or "clavicle_R" in w) else shrug.share(v)
+            if got is None:
+                new.append(w); continue
+            c = w["chest"]; w = dict(w)
+            w["chest"] = c * (1.0 - got[1])
+            w["clavicle_" + got[0]] = c * got[1]
+            new.append(w)
+        q["shares"] = new
 
 
 def pose_heights(body):
@@ -529,6 +676,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         made, more = hat.on_head(out, it, colors, head_dz)
         add(made, "hat", item_id); notes += [f"{item_id}: {m}" for m in more]
     symmetry.figure(out, shaped)
+    follow_clavicles(out[shaped:], body)                             # the shapes follow the shoulder shrug
     faced = len(out)
     if eyes is not None or mouth is not None:                        # the face: under hair and hats, which stand in front of it
         import faces

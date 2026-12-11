@@ -4,7 +4,7 @@ extends Node3D
 
 ## A low-poly character as Godot draws it: one skin that bends at its joints (SPEC.md section 0).
 ##
-## A Skeleton3D has a bone for each of the fifteen parts, at the part's pivot, each under its parent. The figure is one
+## A Skeleton3D has a bone for each of the seventeen parts, at the part's pivot, each under its parent. The figure is one
 ## skinned mesh: every corner follows the parts its weights name, in those shares (plain blended skinning, which is
 ## what the body files were made for). Posing turns the bones; nothing is rebuilt. A pose is the game's
 ## (runtime/poses.gd): part name -> Euler angles in degrees, in Godot space.
@@ -244,7 +244,7 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 	rebuilt.emit()
 
 
-## The skeleton's bones: the fifteen parts, then the cloth bones.
+## The skeleton's bones: the seventeen parts, then the cloth bones.
 func _bones() -> Array[String]:
 	var out: Array[String] = []
 	out.append_array(LowpolyLibrary.PARTS)
@@ -290,7 +290,7 @@ func apply_pose_values(pose: Dictionary) -> void:
 	_drop = LowpolyPose.drop(t, _pose, _feet)
 	for part in LowpolyLibrary.PARTS:
 		var i: int = _bone[part]
-		skeleton.set_bone_pose_position(i, _rest_local(part).origin + _lowered(part, _drop))
+		skeleton.set_bone_pose_position(i, _rest_local(part).origin + _lowered(part, _drop) + _shift(part, _pose))
 		skeleton.set_bone_pose_rotation(i, _turn(part, _pose).get_rotation_quaternion())
 	var turns := LowpolyPose.cloth_turns(t)
 	for bone in LowpolyPose.CLOTH_BONES:
@@ -403,7 +403,7 @@ func skinning(pose: Dictionary = _pose) -> Dictionary:
 	var out := {}
 	var d := _drop if pose == _pose else LowpolyPose.drop(LowpolyPose.transforms(pose, figure.parts), pose, _feet)
 	for part in LowpolyLibrary.PARTS:
-		var local := Transform3D(_turn(part, pose), _rest_local(part).origin + _lowered(part, d))
+		var local := Transform3D(_turn(part, pose), _rest_local(part).origin + _lowered(part, d) + _shift(part, pose))
 		var parent := _parent(part)
 		global[part] = local if parent.is_empty() else (global[parent] as Transform3D) * local
 		out[part] = (global[part] as Transform3D) * _rest_global(part).affine_inverse()
@@ -586,10 +586,23 @@ func _rest_global(part: String) -> Transform3D:
 	return Transform3D(Basis(), FigureAxes.pivot_to_godot(_pivot(part)))
 
 
-## How a part is turned in a pose: Godot's Euler angles, in its usual order (as Node3D.rotation_degrees).
+## How a part is turned in a pose: Godot's Euler angles, in its usual order (as Node3D.rotation_degrees). A clavicle
+## is not posed: it turns with its arm (the shoulder shrug, LowpolyPose.shrug_turn).
 func _turn(part: String, pose: Dictionary) -> Basis:
+	if part.begins_with("clavicle_"):
+		var s := part.right(1)
+		return godot_basis(LowpolyPose.shrug_turn(LowpolyPose.limb_turn("upper_arm_" + s, pose.get("upper_arm_" + s, Vector3.ZERO)), s))
 	var v: Vector3 = pose.get(part, Vector3.ZERO)
 	return Basis.from_euler(Vector3(deg_to_rad(v.x), deg_to_rad(v.y), deg_to_rad(v.z)))
+
+
+## How far a part's joint is moved in a pose, in Godot space: an upper arm's rides on its clavicle
+## (LowpolyPose.shrug_offset); nothing else moves.
+func _shift(part: String, pose: Dictionary) -> Vector3:
+	if not part.begins_with("upper_arm_"):
+		return Vector3.ZERO
+	var up := LowpolyPose.limb_turn(part, pose.get(part, Vector3.ZERO))
+	return FigureAxes.direction_to_godot(Vec64.to_vector3(LowpolyPose.shrug_offset(up, part.right(1), figure.parts)))
 
 
 ## One skinned surface. Each polygon has its own corners, so it keeps its own color and, for flat shading, its own

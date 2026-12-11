@@ -695,7 +695,8 @@ static func _clear(reach: Dictionary, arm: Array, elbow_at: PackedFloat64Array, 
 	return r
 
 
-## [[A, t] of the upper arm, [A, t] of the forearm], standing (the chest unturned), each turned [fwd, side, turn].
+## [[A, t] of the upper arm, [A, t] of the forearm], standing (the chest unturned), each turned [fwd, side, turn]; the
+## shoulder joint riding on its clavicle (LowpolyPose.shrug_offset).
 static func _arm(figure: LowpolyFigure, side: String, upper: Array, fore: Array) -> Array:
 	var a := Vec64.identity()
 	var t := Vec64.v(0.0, 0.0, 0.0)
@@ -706,6 +707,8 @@ static func _arm(figure: LowpolyFigure, side: String, upper: Array, fore: Array)
 		var r := _limb_turn(part, float(angles[0]), float(angles[1]), float(angles[2]))
 		var piv: PackedFloat64Array = figure.parts[part]["pivot64"]
 		t = Vec64.add(Vec64.apply(a, Vec64.sub(piv, Vec64.apply(r, piv))), t)
+		if part.begins_with("upper_arm_"):
+			t = Vec64.add(t, LowpolyPose.shrug_offset(r, side, figure.parts))
 		a = Vec64.matmul(a, r)
 		out.append([a, t])
 	return out

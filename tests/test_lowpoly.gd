@@ -194,8 +194,8 @@ static func _rig(t: TestReport, library: LowpolyLibrary) -> void:
 	var f := LowpolyFigure.make(library, "male_short", "strong", GameColors.SKIN_MID)
 	var rig := LowpolyRig.new()
 	rig.build(f)
-	t.check_equal(rig.skeleton.get_bone_count(), 15 + LowpolyPose.CLOTH_BONES.size(),
-		"a bone for each of the fifteen parts, and the nine cloth bones")
+	t.check_equal(rig.skeleton.get_bone_count(), 17 + LowpolyPose.CLOTH_BONES.size(),
+		"a bone for each of the seventeen parts (the clavicles too), and the nine cloth bones")
 	var parents_ok := true
 	for part in LowpolyLibrary.PARTS:
 		var i := rig.skeleton.find_bone(part)
@@ -208,7 +208,7 @@ static func _rig(t: TestReport, library: LowpolyLibrary) -> void:
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	t.check_equal(indices.size() / 3, f.triangles(), "the mesh draws every visible polygon, as %d triangles" % f.triangles())
 	t.check(rig.mesh_instance.skin != null and rig.mesh_instance.skin.get_bind_count() == LowpolyLibrary.PARTS.size() + LowpolyPose.CLOTH_BONES.size(),
-		"the mesh is skinned to all twenty-four bones (fifteen parts, nine cloth bones)")
+		"the mesh is skinned to all twenty-six bones (seventeen parts, nine cloth bones)")
 	var still := rig.posed_points({})
 	var moved := 0.0
 	for k in still.size():
@@ -1358,8 +1358,13 @@ static func _hood_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 				if f.points[k].z > 26.5 + raise:
 					head_rows = head_rows and is_equal_approx(float(share.get("head", 0.0)), 1.0)
 				elif f.points[k].z < library.body(body).heights64["collar"][0] + 0.1:
-					cowl = cowl and is_equal_approx(float(share.get("chest", 0.0)), 1.0)
-		t.check(head_rows and cowl, "%s: the hood over the head turns with the head, the cowl on the shoulders with the chest" % body)
+					# the chest, or near a shoulder the chest and that side's clavicle (the shrug), and nothing else
+					var rest := float(share.get("chest", 0.0)) + float(share.get("clavicle_L", 0.0)) + float(share.get("clavicle_R", 0.0))
+					var known := 0
+					for part in ["chest", "clavicle_L", "clavicle_R"]:
+						known += 1 if share.has(part) else 0
+					cowl = cowl and share.has("chest") and known == share.size() and is_equal_approx(rest, 1.0)
+		t.check(head_rows and cowl, "%s: the hood over the head turns with the head, the cowl on the shoulders with the chest (and the clavicle near a shoulder)" % body)
 		var unlined := true
 		for p in hood:
 			unlined = unlined and (p["color"] as Color).is_equal_approx(moss)
