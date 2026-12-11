@@ -681,7 +681,8 @@ else:
     fig = expected.figure_from_files("male_average", "round")
     cut, tie = expected.hair_of(tables, "Bob with bangs")
     bare = [q for q in ld.dress(fig, w, [], skin="tan", age="elderly").polys if q.get("role") == "age"]
-    dressed_up = ld.dress(fig, w, [], skin="tan", age="elderly", features=w.hair(cut, tie) + w.beard({part: "short" for part in ("mustache", "sideburns", "goatee", "cheeks")}))
+    own = ld.Wardrobe(game.wardrobe_path())       # a wardrobe of its own: making a beard keeps it in the wardrobe, and the facial hair check below wants none
+    dressed_up = ld.dress(fig, own, [], skin="tan", age="elderly", features=own.hair(cut, tie) + own.beard({part: "short" for part in ("mustache", "sideburns", "goatee", "cheeks")}))
     under = [q for q in dressed_up.polys if q.get("role") == "age"]
     skin_color = tuple(tables["skin"]["tan"]["mid"])
     expect(0 < len(under) < len(bare) and all(q["piece"] == "face" and not q["unlit"] and tuple(q["rgb"]) == ag.color(skin_color, "elderly") for q in under)
