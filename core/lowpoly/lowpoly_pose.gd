@@ -39,6 +39,8 @@ static func transforms(pose: Dictionary, parts: Dictionary) -> Dictionary:
 			out[part] = [Vec64.matmul(ap, r), Vec64.add(Vec64.apply(ap, t), tp)]
 	for bone in LowpolyDrawn.TAIL_BONES:          # a ponytail's bones turn with the head: only the game swings them
 		out[bone] = out["head"]
+	for bone in LowpolyHair.HANG_BONES:           # and long hair's with the chest
+		out[bone] = out["chest"]
 	return out
 
 

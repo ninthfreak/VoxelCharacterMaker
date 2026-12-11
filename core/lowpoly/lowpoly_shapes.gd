@@ -403,21 +403,25 @@ class Shrug extends RefCounted:
 
 ## Shapes that lie on the figure (its polygons from `first` on: straps, a hood, hair, a drawn shape) are made following
 ## the chest. Near a shoulder they follow its clavicle as the skin under them does: a corner's chest share is split
-## between the chest and the clavicle as Shrug.share says. A corner that already follows a clavicle is left as it is.
-## lowpoly/dress.py follow_clavicles.
+## between the chest and the clavicle as Shrug.share says (hair that swings: the share of its bone, which stands in
+## for the chest's). A corner that already follows a clavicle is left as it is. lowpoly/dress.py follow_clavicles.
 static func follow_clavicles(f: LowpolyFigure, first: int, body: LowpolyLibrary.Body) -> void:
 	var shrug := Shrug.new(body)
 	for j in range(first, f.polygons.size()):
 		for k in f.polygons[j]["corners"]:
 			var w: Dictionary = f.weights[k]
-			if not w.has("chest") or w.has("clavicle_L") or w.has("clavicle_R"):
+			var key := "chest"
+			for bone in LowpolyHair.HANG_BONES:
+				if not w.has(key) and w.has(bone):
+					key = bone
+			if not w.has(key) or w.has("clavicle_L") or w.has("clavicle_R"):
 				continue
 			var got := shrug.share(Vec64.at(f.points64, k))
 			if got.is_empty():
 				continue
-			var c := float(w["chest"])
+			var c := float(w[key])
 			var nw := w.duplicate()
-			nw["chest"] = c * (1.0 - float(got[1]))
+			nw[key] = c * (1.0 - float(got[1]))
 			nw["clavicle_" + String(got[0])] = c * float(got[1])
 			f.weights[k] = nw
 

@@ -2989,7 +2989,7 @@ and beards (`lowpoly/renders/hair.png`; the game's own renders were scratch).
 **Weak spots seen and left**: a crest is thin from straight in front; short sideburns against stubble sides read as a
 dark block by the ear; a bob's drop shows a faint line at the bottom of the ears; an item carried on the back lies
 under hair that hangs (long hair hides most of a sword, and its guard shows through in places; a ponytail's tail
-crosses it); glasses' arms run over a bob; hair that hangs does not swing (a ponytail does since 4zzzza).
+crosses it); glasses' arms run over a bob; hair that hangs does not swing (a ponytail does since 4zzzza, shoulder length and long since 4zzzzb).
 
 ## 4zzo. Forward+ (owner, 2026-12: "move to Forward+ sooner rather than later")
 
@@ -4544,7 +4544,31 @@ The owner's answers, item by item:
   colliders, so it can also pass into the back or a cape. A figure with two ponytails (the hair's and an old
   file's ponytail item) has one pair of bones: the second tail swings from the first one's tie. Hair that hangs loose (a bob, shoulder length, long) is
   still stiff; the same way would need bones down the back of the hair, which is more work (about 1½ hours, the
-  read given before this was built) and more likely to clip.
+  read given before this was built) and more likely to clip. (Built for shoulder length and long: 4zzzzb.)
+
+## 4zzzzb. Long and shoulder-length hair swing (owner, 2026-12, after the ponytail: "Yes, try long and shoulder-length hair swinging")
+
+- **What it is**: in the game, hair that hangs down the back (shoulder length, long) lags as the character moves and
+  settles, as a ponytail does (4zzzza). Built as before, and still it hangs as before. A bob does not swing: it is too
+  short to show it.
+- **How**: hanging hair already followed the head down to the back of the neck and the chest below, with a mix
+  between (`hair.py` FOLLOW_HEAD, FOLLOW_CHEST), so that it stays on the back when the head turns. What followed the
+  chest now follows two bones of its own in its place, `hang_top` and `hang_mid` (`hair.py` HANG_BONES, HANG_SPLIT:
+  the second from the fourth row of long hair, the third of shoulder length). Every pose turns them with the chest
+  (`pose.py`, `LowpolyPose`), and the shoulder shrug splits their share as it split the chest's
+  (`follow_clavicles`), so a still figure is exactly as before (the expected file is unchanged). In the game the rig
+  adds a second chain to the hair spring, from the middle of the hair at the back of the head to halfway down and on
+  to its bottom (`LowpolyFigure.hang`, `LowpolyHair._hang_points`). The rig has thirty bones now.
+- **Its values**: stiffness 2.0, drag 0.5, gravity 0.4 (`LowpolyRig.HANG_*`). With the ponytail's values long hair
+  stood out behind a walk nearly level, like a board; stiffer and slower it trails back about 30 degrees in a walk.
+- **Checked**: a clip, stiff beside swinging, of the feminine average with Long, parted and the masculine heavy with
+  Shoulder length, both in the everyday outfit: standing, walking, stopping, jumping, landing and turning round
+  (`build/hair_swing.gif`). No tears where the hair meets the head. Godot tests: the bones, the spring's chain, still
+  they turn with the chest, a bob has none. `check.py` on the twelve key bodies.
+- **Weak spots**: the hair below the neck moves as one sheet, so it tilts like a board more than it flows. On a fast
+  turn it passes into the back and the shoulder for a few frames (the spring has no colliders; the owner allows
+  clipping while moving). Shoulder-length hair is short below the neck, so its swing barely shows. A cape under long
+  hair does not push it: the hair can pass into the cape while moving.
 
 ## 5. Still open, for the owner
 

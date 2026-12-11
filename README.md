@@ -30,6 +30,7 @@ against the Python corner by corner.
 | One skin that bends at its joints; the test poses | done (`runtime/lowpoly_rig.gd`) |
 | The shoulder shrugs as an arm rises, and what lies on the shoulders follows it | done (`docs/NOTES.md` 4zzzy) |
 | A ponytail swings in the game (Godot's spring on two bones of its own) | done (`docs/NOTES.md` 4zzzza) |
+| Shoulder-length and long hair swing in the game (two bones below the neck, under the chest) | done (`docs/NOTES.md` 4zzzzb) |
 | Coordinate system and the mapping into Godot | done, locked by a test |
 | Region map (part family + band + side + front/back, 32 a side) | done |
 | Garments made of regions: roles, bulk, hems, mirror | done |

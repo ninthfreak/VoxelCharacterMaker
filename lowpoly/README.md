@@ -650,12 +650,16 @@ All of these are the owner's to settle. Recommendations are recommendations.
    - weak spots: a crest is thin seen from straight in front; short sideburns against stubble sides read as a dark
      block by the ear; a bob's drop shows a faint line where it meets the bob at the bottom of the ears; an item
      carried on the back lies under hair that hangs (by design: `CARRY_NOT_CLEAR_OF`), so long hair hides most of it
-     and its guard can show through, and a ponytail's tail crosses it; glasses' arms run over a bob; hair that hangs
-     loose (a bob, shoulder length, long) is stiff: it follows the head and the chest and does not swing;
+     and its guard can show through, and a ponytail's tail crosses it; glasses' arms run over a bob; a bob is
+     stiff: it follows the head and the chest and does not swing;
    - **a ponytail swings in the game** (2026-12): below the tie it follows two bones of its own, `tail_top` and
      `tail_mid` (`drawn.py` `tail_follows`), which every pose turns with the head, so here it hangs as before; in
      the game Godot's spring (`SpringBoneSimulator3D`, `LowpolyRig`) makes them lag and settle. No colliders: on a
-     fast turn it passes through the back of the head for a few frames (`docs/NOTES.md` 4zzzza).
+     fast turn it passes through the back of the head for a few frames (`docs/NOTES.md` 4zzzza);
+   - **shoulder-length and long hair swing in the game too** (2026-12): what of them followed the chest follows two
+     bones of their own in its place, `hang_top` and `hang_mid` (`hair.py` HANG_BONES), which every pose turns with the
+     chest, so here it hangs as before; the game swings them, stiffer than a ponytail. It moves as one sheet, and on
+     a fast turn passes into the back for a few frames (`docs/NOTES.md` 4zzzzb).
 
 Known weak spots of the clothing built so far: hands hang close to the hips, so a skirt with much flare meets them;
 a bulky boot touches a shin-length hem and pushes it out a little; the wardrobe's shirt and trousers leave the waist

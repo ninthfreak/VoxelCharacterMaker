@@ -27,6 +27,9 @@ var weights: Array = []
 ## a ponytail's bones: where the first turns, where the second turns, where the tail ends (x, y, z of each, asset
 ## units); empty with no ponytail. For the game's spring (LowpolyRig).
 var tail := PackedFloat64Array()
+## the same for shoulder-length or long hair's bones (LowpolyHair.HANG_BONES), which follow the chest: where the first
+## turns, where the second turns, where the hair ends; empty with no such hair.
+var hang := PackedFloat64Array()
 ## {corners: PackedInt32Array (into points), color: Color, region: String, part: String, piece: String,
 ##  hidden: bool, by: String (the worn item that made it, "" for bare skin), at: String (on a head: "ring",
 ##  "crown", "base" or "ear"; "" elsewhere), hard: bool (made by a hard item: drawn flat, LowpolyAssembler._mark_hard;
@@ -104,6 +107,7 @@ func copy() -> LowpolyFigure:
 	c.parts = parts
 	c.cloths = cloths.duplicate()
 	c.tail = tail.duplicate()
+	c.hang = hang.duplicate()
 	c.held_pose = held_pose.duplicate()
 	c.warnings = warnings.duplicate()
 	return c

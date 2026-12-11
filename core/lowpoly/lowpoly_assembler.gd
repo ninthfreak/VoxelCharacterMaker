@@ -712,7 +712,10 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 				var got := fit.points(cloth.over)
 				fit.laid.append_array(cloth.lay(rest, got[0], got[1]))
 	if hangs_long:
-		put.call(LowpolyHair.hanging(fit, String(hair["hair_back"]), hair_color), "hair", HairSettings.OWNER)
+		var bones: Array = []
+		put.call(LowpolyHair.hanging(fit, String(hair["hair_back"]), hair_color, bones), "hair", HairSettings.OWNER)
+		if not bones.is_empty():
+			f.hang = bones[0]
 	for k in hats.size():
 		var it: GarmentItem = hats[k][0]
 		if k > 0:

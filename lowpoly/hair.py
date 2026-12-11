@@ -79,6 +79,12 @@ HANG_CLEAR = 0.35                # how far hanging hair stays off what it hangs 
 HANG_NEAR_X = 1.0                # at its two edges it stays clear of what is this far out to the side, too
 HANG_FADE = 0.5                  # and of what is this much further off than it need be, less and less
 FOLLOW_HEAD, FOLLOW_CHEST = 28.0, 24.0   # hanging hair follows the head down to the first height, the chest from the second, a mix between
+# Shoulder-length and long hair swing in the game (owner, 2026-12: "Yes, try long and shoulder-length hair swinging").
+# What of them follows the chest follows two bones of its own instead, which every pose turns with the chest (pose.py)
+# and which the game swings (LowpolyRig): the first down to the row before HANG_SPLIT, the second from it. A bob does
+# not swing: it is too short to show it.
+HANG_BONES = ("hang_top", "hang_mid")
+HANG_SPLIT = {"shoulder": 3, "long": 4}   # the first row (counting the rim as 0) that follows the second bone
 # The rows above are the average body's heights. Below the neck the hair hangs down past these bands, and on another
 # body a row is at the same place among its own (a short body's are lower and closer together)...
 DOWN_BACK = ("neck", "collar", "upper_chest", "lower_chest", "belly", "waist", "hips")
@@ -295,10 +301,11 @@ def _put(out, pts, shares, rgb, outward):
     out.append(dict(pts=pts, rgb=rgb, shares=shares, part="head"))
 
 
-def _follow(z):
-    """What a corner of hanging hair follows at a height of the head library: the head, lower down the chest."""
+def _follow(z, below="chest"):
+    """What a corner of hanging hair follows at a height of the head library: the head, lower down the chest (or, for
+    hair that swings, one of its HANG_BONES in the chest's place)."""
     w = float(np.clip((z - FOLLOW_CHEST) / (FOLLOW_HEAD - FOLLOW_CHEST), 0.0, 1.0))
-    return {k: f for k, f in (("head", w), ("chest", 1.0 - w)) if f > 1e-9}
+    return {k: f for k, f in (("head", w), (below, 1.0 - w)) if f > 1e-9}
 
 
 def _down_back(fit, z, dz):
@@ -331,14 +338,16 @@ def hanging(fit, kind, rgb, head, dz=0.0):
         d = v[:2] - mid
         return np.array([mid[0] + d[0] * sx, mid[1] + d[1] * (sy if d[1] > 0 else 1.0), _down_back(fit, z, dz)])
 
-    outer = [list(rim)]; inner = [list(bare)]; follows = [_follow(RIM)]
+    split = HANG_SPLIT.get(kind)
+    below = lambda r: "chest" if split is None else HANG_BONES[0] if r < split else HANG_BONES[1]
+    outer = [list(rim)]; inner = [list(bare)]; follows = [_follow(RIM, below(0))]
     for z, sx, sy in HANG_ROWS[kind]:                               # every row as it is drawn in, before anything moves it
         ro = []; ri = []
         for b, o in zip(bare, rim):
             d = o - b; t = float(np.linalg.norm(d))
             i_ = o - d / t * min(thick, t) if t > 1e-9 else b
             ro.append(drawn(o, z, sx, sy)); ri.append(drawn(i_, z, sx, sy))
-        outer.append(ro); inner.append(ri); follows.append(_follow(z))
+        outer.append(ro); inner.append(ri); follows.append(_follow(z, below(len(follows))))
     # What is behind it: of everything on the figure so far but the head, each polygon's corners, the middles of its
     # edges and its own middle. Each corner of the hair is moved straight back until it stands clear of all of them
     # that are behind the quads it is a corner of (so nothing comes through a quad), and, fading out, a little beyond.

@@ -219,12 +219,12 @@ class Fit:
         return self._shrug
 
     def rest(self):
-        return {part: (np.eye(3), np.zeros(3)) for part in list(lb.PARENT) + list(ps.TAIL_BONES)}
+        return {part: (np.eye(3), np.zeros(3)) for part in list(lb.PARENT) + list(ps.TAIL_BONES) + list(ps.HANG_BONES)}
 
     def rest_bones(self):
         """At rest, with the cloth bones too (pose.with_cloth_bones): nothing turned."""
         import hang as _h
-        return {part: (np.eye(3), np.zeros(3)) for part in list(lb.PARENT) + list(_h.SKIRT_BONES + _h.CAPE_BONES) + list(ps.TAIL_BONES)}
+        return {part: (np.eye(3), np.zeros(3)) for part in list(lb.PARENT) + list(_h.SKIRT_BONES + _h.CAPE_BONES) + list(ps.TAIL_BONES) + list(ps.HANG_BONES)}
 
 
 class Look:
@@ -361,17 +361,19 @@ class Shrug:
 def follow_clavicles(polys, body):
     """Shapes that lie on the figure are made following the chest (straps, a hood, hair, a drawn shape). Near a shoulder
     they follow its clavicle as the skin under them does: a corner's chest share is split between the chest and the
-    clavicle as Shrug.share says. A corner that already follows a clavicle (its shares are the body's) is left as it
+    clavicle as Shrug.share says (hair that swings: the share of its bone, which stands in for the chest's). A
+    corner that already follows a clavicle (its shares are the body's) is left as it
     is. Changes the polygons' shares in place."""
     shrug = Shrug(body)
     for q in polys:
         new = []
         for v, w in zip(q["pts"], q["shares"]):
-            got = None if ("chest" not in w or "clavicle_L" in w or "clavicle_R" in w) else shrug.share(v)
+            key = next((k for k in ("chest",) + ps.HANG_BONES if k in w), None)   # hair that swings: its bone
+            got = None if (key is None or "clavicle_L" in w or "clavicle_R" in w) else shrug.share(v)
             if got is None:
                 new.append(w); continue
-            c = w["chest"]; w = dict(w)
-            w["chest"] = c * (1.0 - got[1])
+            c = w[key]; w = dict(w)
+            w[key] = c * (1.0 - got[1])
             w["clavicle_" + got[0]] = c * got[1]
             new.append(w)
         q["shares"] = new
