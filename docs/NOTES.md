@@ -4561,6 +4561,7 @@ The owner's answers, item by item:
   to its bottom (`LowpolyFigure.hang`, `LowpolyHair._hang_points`). The rig has thirty bones now.
 - **Its values**: stiffness 2.0, drag 0.5, gravity 0.4 (`LowpolyRig.HANG_*`). With the ponytail's values long hair
   stood out behind a walk nearly level, like a board; stiffer and slower it trails back about 30 degrees in a walk. The
+  owner, on the clip: "It seems about right to me", so they stay. The
   owner, on the clip: "It's seems about right to me", so they stay.
 - **Checked**: a clip, stiff beside swinging, of the feminine average with Long, parted and the masculine heavy with
   Shoulder length, both in the everyday outfit: standing, walking, stopping, jumping, landing and turning round
