@@ -224,7 +224,25 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 		var shaped := f.polygons.size()
 		_add_shapes(f, body, head, surface, shapes, bare_count, hair if own_hair else {}, req, layers, hats)
 		MirrorCuts.figure(f, shaped)
+	_mark_hard(f, req)
 	return [f, whiskers]
+
+
+## A hard item (armor, a boot: GarmentItem.EdgeStyle.HARD) is drawn flat, every polygon one shade with crisp edges,
+## on the smoothly shaded figure (owner, 2026-12; lowpoly/dress.py, rule 7). Each of its polygons gets hard: true and
+## its hanging cloth `hard`; LowpolyRig gives them their own normals. They bend at the joints as anything else does.
+static func _mark_hard(f: LowpolyFigure, req: CharacterRequest) -> void:
+	var hard := {}
+	if req.wardrobe != null:
+		for entry in req.worn:
+			var id := String((entry as Dictionary).get("item", ""))
+			var it := req.wardrobe.item(id)
+			if it != null and it.edge_style == GarmentItem.EdgeStyle.HARD:
+				hard[id] = true
+	for p in f.polygons:
+		p["hard"] = hard.has(String(p["by"]))
+	for c in f.cloths:
+		(c as LowpolyCloth).hard = hard.has((c as LowpolyCloth).by)
 
 
 ## Every worn item and feature, in the order worn: {cov: region -> {role, bulk}, order, rank (its layer's number, -1

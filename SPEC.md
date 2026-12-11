@@ -348,7 +348,7 @@ shape types with a few settings each in its place (2026-11): ponytail, bun, horn
 go-ahead, 2026-11), all done: 1, bare bodies and heads in the game, bending; 2, ordinary clothing; 3, faces and facial
 hair; 4, straps, skirts and capes; 5, the editor switched over and the voxel code removed (the last commit with it is
 `fa40fa0`). The editor has four tabs (Clothes, Items, Character, Misc: section 8); bodies and heads are made in
-Python, not edited in the game. Not on the low-poly figure yet, though the wardrobe file keeps its setting: edge style.
+Python, not edited in the game. A hard item (edge style; owner, 2026-12) is drawn flat on the smooth figure (7.3, rule 7).
 
 **How to read the rest of this document.** Sections 1 to 13 are the original design, for voxel figures. They stay
 the record of what was decided and still holds: the part hierarchy (3.1), the region map (3.4), faces (5), the
@@ -456,9 +456,9 @@ they are easy to change):
    (about 19.4 on the feminine bodies, 20.7 on the masculine), so both regions stay on the front.
 
 **Not decided yet** (the owner's to settle; `lowpoly/README.md` has the detail): how far each facial hair length
-grows out; the mouth's shapes; hard pieces and
-sleeves at the joints; the polygon budget; what
-becomes of edge style; and the final shape of the masculine clay.
+grows out; the mouth's shapes; sleeves at the
+shoulder (the shrug is being built: `docs/NOTES.md` 4zzr); the polygon budget; and the final shape of the masculine
+clay.
 
 ---
 
@@ -854,7 +854,12 @@ Bulk rules:
    underneath gives its size to what is on top and is never left poking through it. **Underclothes are always
    skin-tight** (their bulk counts as 0); skin-tight Clothes still show over them, being the higher layer.
    Hair and facial hair lose to any clothing on the same region, but still add their bulk to the surface.
-7. **Edge style** per garment: soft (rounded corners, cloth) or hard (squared, plate).
+7. **Edge style** per garment: soft (cloth) or hard (armor, a boot, a helmet). Voxel: rounded or squared corners.
+   **Low-poly (owner, 2026-12): a hard item is drawn flat**, every polygon one shade with crisp edges, on the
+   smoothly shaded figure; its shades are kept out of its neighbors' (a soft polygon's smooth normal leaves the hard
+   ones out). It is shaped, layered and bent at the joints exactly as a soft one: only its shading differs. Its
+   hanging cloth too, and a hat made of parts. A held item is always drawn flat (its polygons share no corners). The
+   editor's Item page has a box, Surface: Hard; on the Items tab it is grayed out and ticked for a held item.
 8. **Nothing worn on the legs or feet grows into the gap between them** (owner, 2026-11). The side of a leg that
    faces the other leg gets no added voxels; the leg's own inner face is recolored instead. The legs stand two voxels
    apart, so each growing one voxel inward would fuse trousers or boots into one block. Applies to thigh and shin
@@ -1095,8 +1100,8 @@ Features (roughly in priority order):
     item on its own; the Items tab's tools while the item is shown in a hand), not hidden: a thing that was there
     a moment ago and is gone reads as a fault (owner, 2026-12).
   - **A note is one line.** What a setting does in detail is its tooltip. Nothing about the program's insides or
-    about what is not built yet. No control that does nothing (the Edge style menu is gone from the editor; the
-    setting stays in the file).
+    about what is not built yet. No control that does nothing (the Edge style menu was taken out while it did
+    nothing; it came back as the Hard box when hard came to mean drawn flat, 2026-12).
   - **A click on the figure acts; a drag turns the view.** There is no box to tick first and no mode. A press that
     moves less than four pixels is a click, and the view does not move under it.
   - **A message about what was just done appears by the pointer** for a few seconds, as well as in the status line.

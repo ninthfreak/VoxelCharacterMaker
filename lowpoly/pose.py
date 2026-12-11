@@ -309,11 +309,14 @@ def posed(body, look, pose):
 
 def posed_groups(body, look, pose):
     """The same, as picture.prepare_colored takes it: the parts of the face that are drawn in their own color,
-    untouched by the light (eye white, iris, pupil), apart from everything that is lit."""
+    untouched by the light (eye white, iris, pupil), apart from everything that is lit; and what a hard item made
+    (dress.py, rule 7), drawn flat even in a smooth picture."""
     bent, cloths = laid(body, look, pose)
-    lit = [(pts, q["rgb"]) for q, pts in bent if not q.get("unlit")]
-    lit += [(pts, cloth.colors[role]) for cloth, made in cloths for pts, role in made]
-    return {"all": lit, "unlit:face": [(pts, q["rgb"]) for q, pts in bent if q.get("unlit")]}
+    lit = [(pts, q["rgb"]) for q, pts in bent if not q.get("unlit") and not q.get("hard")]
+    lit += [(pts, cloth.colors[role]) for cloth, made in cloths if not cloth.hard for pts, role in made]
+    hard = [(pts, q["rgb"]) for q, pts in bent if q.get("hard") and not q.get("unlit")]
+    hard += [(pts, cloth.colors[role]) for cloth, made in cloths if cloth.hard for pts, role in made]
+    return {"all": lit, "flat:hard": hard, "unlit:face": [(pts, q["rgb"]) for q, pts in bent if q.get("unlit")]}
 
 
 # --------------------------------------------------------------------------------------------------- rigid ---

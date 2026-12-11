@@ -85,6 +85,7 @@ var frame := "pelvis"                   ## the part whose turning the columns fa
 var over := OVER_SKIRT                  ## which of the figure's polygons it hangs over
 var inner := INNER
 var by := ""                            ## the worn item it is
+var hard := false                       ## drawn flat: its item's edge style is hard (LowpolyAssembler._mark_hard)
 
 
 static func make(p_name: String, p_columns: Array, p_sheets: Array, p_colors: Dictionary, p_frame: String,

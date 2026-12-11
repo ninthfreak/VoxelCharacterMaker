@@ -14,6 +14,7 @@
   python3 lowpoly/sheets.py eye_sizes a character's eye size: smaller, usual, larger; with glasses, a mask, a beard
   python3 lowpoly/sheets.py lashes    a character's long lashes: in every lid state, at every eye size, with glasses, a mask
   python3 lowpoly/sheets.py ages      a character's age lines: on every head and skin tone, under hair and beards, at game size
+  python3 lowpoly/sheets.py hard      hard items drawn flat on the smooth figure, beside the same items soft
   python3 lowpoly/sheets.py ears      a character's ears: usual and small, on every head; with hair, glasses, a mask
   python3 lowpoly/sheets.py beards    facial hair: four areas of the face, a length for each
   python3 lowpoly/sheets.py hats      hats made of parts: on every head, over the hair, the band, on whole characters
@@ -201,7 +202,7 @@ def sheet_bodies():
 
     def dressed(sex, b, worn, yaw, pitch, pose=None, frame=full, **who):
         prep, look = figure(bodies[(sex, b)], w, worn, pose, **who)
-        odd = [n for n in look.notes if "edge style" not in n and "'hood' not built" not in n]      # not built yet: see the README
+        odd = [n for n in look.notes if "'hood' not built" not in n]      # not built yet: see the README
         assert not odd, f"{sex} {b}: {odd}"
         return mr.render(prep, yaw, pitch, **frame)
 
@@ -863,6 +864,52 @@ def sheet_lashes():
     save_sheet(rows, "lashes.png")
 
 
+def sheet_hard():
+    """Hard items (owner, 2026-12; dress.py rule 7): drawn flat, every polygon one shade with crisp edges, on the
+    smoothly shaded figure; soft and hard side by side, in smooth pictures as the game draws."""
+    import expected
+    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    poses = {name: ps.from_game(v["parts"]) for name, v in tables["poses"].items()}
+    extra = expected.test_items(w)
+    for k in ("test_plate", "test_pauldrons", "test_front_two"):              # hard in the cross-check; soft twins here
+        w.items[k] = extra[k]
+        w.items[k + "_soft"] = {**copy.deepcopy(extra[k]), "edge_style": "soft"}
+    w.items["tunic_hard"] = {**copy.deepcopy(w.items["tunic"]), "edge_style": "hard"}
+    w.items["boots_soft"] = {**copy.deepcopy(w.items["boots"]), "edge_style": "soft"}
+    soft = lambda ids: [(i, "default") for i in ids]
+    armor_soft = soft(["boots_soft", "trousers", "shirt", "test_plate_soft", "test_pauldrons_soft"])
+    armor_hard = soft(["boots", "trousers", "shirt", "test_plate", "test_pauldrons"])
+    b = lb.build("male", "average", head="strong"); bf = lb.build("female", "average", head="round")
+    who = dict(skin="tan", hair="gray")
+
+    def tile(body, worn, yaw, pitch, frame, pose=None, cut=SHORT):
+        prep, look = figure(body, w, worn, pose, cut=cut, **who)
+        assert not look.notes, look.notes
+        return mr.render(prep, yaw, pitch, mode="smooth", **frame)
+
+    chest = dict(scale=16.0, width=22.0, z_range=(12.0, 36.0)); feet = dict(scale=26.0, width=13.0, z_range=(-0.5, 8.0))
+    full = dict(scale=11.0, width=19.0, z_range=(-0.5, 44.0)); tiny = dict(scale=5.0, width=24.0, z_range=(-0.5, 43.0))
+    pair = ["soft", "hard"]
+    rows = [("1. Soft and hard: a breastplate, pauldrons, boots",
+             "hard: each polygon one shade with crisp edges; soft: the shade blended across the polygons, as the whole figure is. "
+             "Everything else on the figure is as it was",
+             band([tile(b, a, 30, 8, chest) for a in (armor_soft, armor_hard)] + [tile(b, a, 150, 8, chest) for a in (armor_soft, armor_hard)],
+                  pair + [n + ", back" for n in pair], gap_after=(1,)))]
+    rows.append(("2. The boots (hard in the starter wardrobe)", "",
+                 band([tile(bf, soft([bt, "trousers", "tunic"]), 35, 15, feet) for bt in ("boots_soft", "boots")], pair)))
+    rows.append(("3. Any item can be hard: a tunic, a skirt's hanging cloth", "",
+                 band([tile(bf, soft(["boots", "trousers", t]), 30, 8, chest) for t in ("tunic", "tunic_hard")]
+                      + [tile(bf, soft(["boots", "bodice", s]), 30, 8, dict(scale=12.0, width=20.0, z_range=(4.0, 30.0)), poses["sitting"])
+                         for s in ("test_front_two_soft", "test_front_two")],
+                      pair + [n + " skirt, sitting" for n in pair], gap_after=(1,))))
+    rows.append(("4. It bends at the joints as anything else does", "",
+                 band([tile(b, armor_hard, 30, 10, full, poses[p]) for p in ("mid_stride", "sitting", "reaching")],
+                      ["striding", "sitting", "reaching"])))
+    rows.append(("5. At about game size", "", band([tile(b, a, 25, 12, full) for a in (armor_soft, armor_hard)]
+                                                  + [tile(b, a, 25, 12, tiny) for a in (armor_soft, armor_hard)], pair + pair, gap_after=(1,))))
+    save_sheet(rows, "hard.png")
+
+
 def sheet_ages():
     """A character's age lines (owner, 2026-12; age.py): none, middle-aged, senior, elderly. On every head and skin tone,
     turned, under hair and beards, with glasses, expressions and eye sizes, and at game size."""
@@ -1124,7 +1171,7 @@ def sheet_hanging():
         if (sex, build, head) not in bodies: bodies[(sex, build, head)] = lb.build(sex, build, head)
         prep, look = figure(bodies[(sex, build, head)], w, list(clothes), cut=SHORT if hair else None,
                             features=w.beard(facial, shape=shape, hang=hang, tip=tip), hair=hair, **{"skin": "light", **who})
-        notes.update(n for n in look.notes if "edge style" not in n)
+        notes.update(look.notes)
         return mr.render(prep, yaw, pitch, **frame)
 
     words = ["upper chest", "chest", "lower chest", "belly", "waist"]
@@ -1196,7 +1243,7 @@ def sheet_hats():
         if (sex, build, head) not in bodies: bodies[(sex, build, head)] = lb.build(sex, build, head)
         worn = list(clothes) + ([(hat_id, "default")] if hat_id else [])
         prep, look = figure(bodies[(sex, build, head)], w, worn, cut=cut, hair=hair, skin="light")
-        notes.update(n for n in look.notes if "edge style" not in n)
+        notes.update(look.notes)
         return mr.render(prep, yaw, pitch, **frame)
 
     ids = list(sample_hats.HATS)
@@ -1247,7 +1294,7 @@ def sheet_suits():
              skin="light", pose=None):
         if (sex, build, head) not in bodies: bodies[(sex, build, head)] = lb.build(sex, build, head)
         prep, look = figure(bodies[(sex, build, head)], w, list(worn), pose=pose, cut=cut, hair=hair, skin=skin)
-        notes.update(n for n in look.notes if "edge style" not in n)
+        notes.update(look.notes)
         return mr.render(prep, yaw, pitch, **frame)
 
     def swap(worn, item_id, new_id):
@@ -1325,7 +1372,7 @@ def sheet_hair():
         key = (sex, build, head)
         if key not in bodies: bodies[key] = lb.build(sex, build, head)
         prep, look = figure(bodies[key], w, list(worn), pose, features=w.hair(values), hair=hair, **{"skin": "light", **who})
-        notes.update(n for n in look.notes if "edge style" not in n)
+        notes.update(look.notes)
         return mr.render(prep, yaw, pitch, **frame)
 
     front, turned, side, behind, back = (0, 8), (35, 10), (90, 5), (145, 12), (180, 8)
@@ -1465,7 +1512,7 @@ def sheet_hood():
 
     def tiles(worn, sex, build, head_shape, views, frame=head, pose=None, **who):
         prep, look = figure(lb.build(sex, build, head_shape), w, worn, poses.get(pose) if pose else None, **who)
-        notes.update(n for n in look.notes if "edge style" not in n)
+        notes.update(look.notes)
         return [mr.render(prep, y, p, **frame) for y, p in views]
 
     five = [(0, 8), (35, 10), (90, 8), (145, 12), (180, 8)]
@@ -1544,7 +1591,7 @@ def sheet_types():
         features = w.beard(fh.values(fh.PARTS, "short") if whiskers else {}, hang=hang)
         prep, look = figure(lb.build(sex, build, shape), w, clothes + ([item(kind, **settings)] if kind else []),
                             poses.get(pose) if pose else None, cut=hair, features=features, hair=hair_color)
-        notes.update(n for n in look.notes if "edge style" not in n)
+        notes.update(look.notes)
         return [mr.render(prep, y, p, **frame) for y, p in views]
 
     tall = dict(scale=16.0, width=22.0, z_range=(8.0, 45.0))
@@ -1694,7 +1741,7 @@ def sheet_colors():
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, between=sheet_between, body_steps=sheet_body_steps, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads, head_shapes=sheet_head_shapes,
-                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ages=sheet_ages, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hanging=sheet_hanging, hats=sheet_hats, suits=sheet_suits, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
+                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ages=sheet_ages, hard=sheet_hard, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hanging=sheet_hanging, hats=sheet_hats, suits=sheet_suits, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
                 colors=sheet_colors)
     if which != "all" and which not in jobs:
         sys.exit(__doc__)

@@ -18,9 +18,9 @@ def part(kind, role, size, position=(0, 0, 0), rotation=(0, 0, 0), sides=8, poin
             "mirror": bool(mirror)}
 
 
-def hat(name, colors, band, parts):
-    """A hat as the wardrobe file keeps it."""
-    return {"name": name, "category": "hat", "draw_order": 80, "edge_style": "soft", "mirror": True, "layer": "clothes",
+def hat(name, colors, band, parts, edge_style="soft"):
+    """A hat as the wardrobe file keeps it; a hard one (armor) is drawn flat (dress.py rule 7)."""
+    return {"name": name, "category": "hat", "draw_order": 80, "edge_style": edge_style, "mirror": True, "layer": "clothes",
             "roles": list(colors), "palettes": {"default": dict(colors)}, "coverage": {}, "made_of_parts": True,
             "band": float(band), "parts": parts}
 
@@ -121,7 +121,8 @@ HELMET = hat("Horned helmet", {"metal": "cool gray 3", "rim": "brown 3", "horn":
     part("spin", "metal", (2 * RW + 0.8, 2 * RD + 0.8, 8.6), (0, 0, 4.3), sides=12, points=[[16, 0], [16, 5], [13, 11], [8, 15], [0, 16]]),
     part("cylinder", "rim", (2 * RW + 1.3, 2 * RD + 1.3, 1.4), (0, 0, 0.6), sides=12),
     part("box", "rim", (1.3, 0.6, 4.4), (0, -RD - 0.6, -1.4)),
-    part("cone", "horn", (2.4, 2.4, 6.5), (RW + 2.2, 0.4, 5.2), orient((0.75, 0, 0.66), (0, -1, 0)), sides=6, mirror=True)])
+    part("cone", "horn", (2.4, 2.4, 6.5), (RW + 2.2, 0.4, 5.2), orient((0.75, 0, 0.66), (0, -1, 0)), sides=6, mirror=True)],
+    edge_style="hard")
 
 # by wardrobe id
 HATS = {"sample_top_hat": TOP_HAT, "sample_fedora": FEDORA, "sample_bowler": BOWLER, "sample_peaked_cap": PEAKED_CAP,

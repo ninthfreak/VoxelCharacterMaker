@@ -17,7 +17,9 @@ a raised hood is built after every other shape that does, so that it stands clea
 is built last of all, over the head and everything on it. An open front, a shirt's collar and a tie (front.py) are cut
 into the front of the torso before rule 6: inside an open front the item does not cover; a lapel, a collar's points and
 a tie claim what they lie on, each in its item's layer, and a lapel rolls (flush with its item at its outer edge). A skin tone, a face (faces.py), hair, a beard and a mustache
-(facial_hair.py) make the figure a character. Not done here: rule 7 (soft or hard edge style).
+(facial_hair.py) make the figure a character. Rule 7, the edge style: a hard item (armor, a boot) is drawn flat, every
+polygon of it one shade with crisp edges, on the smoothly shaded figure (owner, 2026-12); each of its polygons, and its
+hanging cloth, is marked `hard`, and pose.posed_groups draws them so. It bends at the joints as anything else does.
 
 The game keeps its garment logic in core/ (GDScript). The rules here are being moved there a phase at a time
 (core/lowpoly/, SPEC.md section 0); what has moved is checked against this file (expected.py), which then stays as the
@@ -287,6 +289,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
 
     polys = list(body["polys"])
     layers = []; shapes = []; whiskers = []; scalp = None            # scalp: (the hair's colors, its id), when hair is worn
+    hard = set()                                                     # the worn items whose edge style is hard (rule 7)
     hats = []                                                        # hats made of parts: (the item, its id, its colors)
     cuts = []                                                        # what is cut into the front of the torso (front.py)
     known = set(lb.all_region_keys())
@@ -326,8 +329,8 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
             cov = {k: (role, 0) for k, (role, _) in cov.items()}
         layers.append(dict(cov=cov, order=int(it["draw_order"]), rank=rank, colors=colors, id=item_id))
         cuts += [(kind, params, item_id, rank, int(it["draw_order"]), colors, cov) for kind, params in fronts]
-        if it.get("edge_style", "soft") != "soft":
-            notes.append(f"{item_id}: edge style '{it['edge_style']}' ignored")
+        if it.get("edge_style", "soft") == "hard":
+            hard.add(item_id)
         unknown = [k for k in it["coverage"] if k not in known]
         if unknown: notes.append(f"{item_id}: regions not on this body: {unknown}")
     head = body.get("info", {}).get("head")
@@ -544,4 +547,8 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
             out.append(dict(pts=pts, rgb=rgb, src=None, shares=[{"head": 1.0}] * len(pts), part="head", piece="face",
                             band=None, hidden=False, unlit=False, role="age", by=None))
     symmetry.figure(out, faced)
+    for q in out:                                                    # rule 7: a hard item is drawn flat
+        q["hard"] = q.get("by") in hard
+    for cloth in cloths:
+        cloth.hard = cloth.name in hard
     return Look(body, out, cloths, notes)

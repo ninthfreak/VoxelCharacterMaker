@@ -269,7 +269,8 @@ def test_items(wardrobe):
         "test_skirt_two": like("skirt", "skirt", panels="two", opening="none", length="to_knee", flare=3, slant=3, side="right",
                                waistband=False, hem_trim=False),
         "test_wrap_two": like("skirt", "skirt", panels="two", opening="wrap", side="right", slant=2, length="to_shin"),
-        "test_front_two": like("skirt", "skirt", panels="two", opening="front", flare=0, length="to_knee"),
+        # hard (drawn flat): a skirt (its hanging cloth), the pauldrons, the plate
+        "test_front_two": {**like("skirt", "skirt", panels="two", opening="front", flare=0, length="to_knee"), "edge_style": "hard"},
         "test_cape_wide": like("cloak", "cape", width="wide", length="to_waist", flare=3, hem_trim=False),
         "test_cape_narrow": like("cloak", "cape", width="narrow", length="to_ankle", flare=0),
         "test_straps_wide": like("suspenders", "straps", width=2),
@@ -282,12 +283,12 @@ def test_items(wardrobe):
         "test_bun_top": own("bun", position="top", size=3),
         "test_bun_nape": own("bun", position="nape", size=1),
         "test_horns": own("horns", length=4, curve=3, spread=2, thickness=1),
-        "test_pauldrons": own("pauldrons", size=3, drop=2),
+        "test_pauldrons": {**own("pauldrons", size=3, drop=2), "edge_style": "hard"},
         # layers (GarmentItem.LAYERS): plain garments of regions, each in its own layer and color
         "test_under": plain("under", "top", "cool gray 4", 2, TORSO + ARMS + ("hips",)),
         "test_jumper": plain("clothes", "top", "olive 2", 2, TORSO + ARMS),
         "test_vest": plain("outer", "top", "blue 3", 0, TORSO),
-        "test_plate": plain("armor", "top", "cool gray 2", 1, ("upper_chest", "lower_chest", "belly", "waist", "shoulder")),
+        "test_plate": {**plain("armor", "top", "cool gray 2", 1, ("upper_chest", "lower_chest", "belly", "waist", "shoulder")), "edge_style": "hard"},
         "test_belt": plain("over", "belt", "brown 2", 0, ("waist",)),
         "test_cap": plain("clothes", "hat", "brown 5", 0, ("crown", "mid_head")),
         "test_skirt_outer": {**copy.deepcopy(wardrobe.items["skirt"]), "layer": "outer", "name": "test: a skirt as outerwear"},
@@ -367,8 +368,8 @@ def dressed(tables, wardrobe):
         body = figure_from_files(body_id, head_name, ears)
         look = ld.dress(body, wardrobe, worn, features=wardrobe.hair(cut, tie) + features + wardrobe.beard(facial, hang=hang, tip=tip), hair=hair,
                         masked=bool(mask))
-        polys = [{"points": [[round(float(x), 3) for x in v] for v in q["pts"]], "color": rgb(q["rgb"]), "by": q["by"] or ""}
-                 for q in look.polys]
+        polys = [{"points": [[round(float(x), 3) for x in v] for v in q["pts"]], "color": rgb(q["rgb"]), "by": q["by"] or "",
+                  "hard": bool(q["hard"])} for q in look.polys]
         cloths = {}
         game_poses = sorted(p for p in poses if p != "twist")
         for pose_name in (game_poses if body_id in CLOTH_POSES_ALL else list(CLOTH_POSES)) + ["twist"]:
@@ -376,7 +377,7 @@ def dressed(tables, wardrobe):
                 break
             _, laid = ps.laid(body, look, ps.from_game(poses[pose_name]))
             cloths[pose_name] = [{"points": [[round(float(x), 3) for x in v] for v in pts], "color": rgb(cloth.colors[role]),
-                                  "role": role, "by": cloth.name} for cloth, made in laid for pts, role in made]
+                                  "role": role, "by": cloth.name, "hard": cloth.hard} for cloth, made in laid for pts, role in made]
         out.append({"body": body_id, "head": head_name, "ears": ears, "outfit": outfit if isinstance(outfit, str) else "",
                     "worn": [[i, pal] for i, pal in worn], "items": {i: extra[i] for i, _ in worn if i in extra},
                     "hair": cut, "hair_tie": tie, "hair_color": hair, "features": [[i, pal] for i, pal in features],

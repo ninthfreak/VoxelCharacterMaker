@@ -44,7 +44,7 @@ against the Python corner by corner.
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
 | Hood (raised or lowered) | done |
 | Shapes of their own: long beard, ponytail, bun, horns, pauldrons (replacing the voxel drawn shape) | done |
-| Edge style | kept in the wardrobe file, not on the figure yet |
+| Hard items (armor, boots, a helmet): drawn flat, every polygon one shade, on the smooth figure | done (the Hard box on an item's page; `docs/NOTES.md` 4zzzx) |
 | Files to 3D print: any body the sliders make, bare and at rest, and any head, each an STL at 1:12 and at the character's scale; the head fits on a peg | done (File menu; `editor/print_export.gd`) |
 | Claude in the editor: Claude Desktop (or Claude Code) makes and changes characters, clothes, hats and held items in the open editor, and looks at them | done (`editor/mcp/`, `tools/mcp_bridge.py`; see *Claude in the editor* below) |
 | Export of a dressed or posed figure (.vox / STL / OBJ) | OBJ copies of the bodies and heads in `lowpoly/`; the rest deferred |

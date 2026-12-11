@@ -309,7 +309,8 @@ static func godot_basis(r: PackedFloat64Array) -> Basis:
 
 
 ## The hanging cloth as one skinned surface, from its standing binding: each polygon with its own corners, so it keeps
-## its own color and (flat shading) its own normal; smooth shading shares a normal wherever pieces meet.
+## its own color and (flat shading, or a hard item's cloth) its own normal; smooth shading shares a normal wherever
+## pieces of soft cloth meet.
 func _make_cloth_mesh() -> ArrayMesh:
 	var pieces: Array = []               # [corners (flat, standing), shares per corner, color]
 	for c in figure.cloths:
@@ -323,7 +324,7 @@ func _make_cloth_mesh() -> ArrayMesh:
 			for k in ids:
 				flat.append_array(Vec64.at(points, k))
 				sh.append(shares[k])
-			pieces.append([flat, sh, cloth.colors.get(String(entry[1]), Color.MAGENTA)])
+			pieces.append([flat, sh, cloth.colors.get(String(entry[1]), Color.MAGENTA), cloth.hard])
 	var sums := {}
 	var own: Array = []
 	for piece in pieces:
@@ -332,6 +333,8 @@ func _make_cloth_mesh() -> ArrayMesh:
 		for i in pts.size() / 3:
 			n = Vec64.add(n, Vec64.cross(Vec64.at(pts, i), Vec64.at(pts, (i + 1) % (pts.size() / 3))))
 		own.append(n)
+		if bool(piece[3]):                                    # a hard item's: its own normals, and none of its neighbors'
+			continue
 		for i in pts.size() / 3:
 			var key := Vector3i(roundi(pts[3 * i] * 1e4), roundi(pts[3 * i + 1] * 1e4), roundi(pts[3 * i + 2] * 1e4))
 			sums[key] = Vec64.add(sums.get(key, PackedFloat64Array([0.0, 0.0, 0.0])), n)
@@ -347,7 +350,7 @@ func _make_cloth_mesh() -> ArrayMesh:
 		var count := pts.size() / 3
 		for i in count:
 			var key := Vector3i(roundi(pts[3 * i] * 1e4), roundi(pts[3 * i + 1] * 1e4), roundi(pts[3 * i + 2] * 1e4))
-			var n: PackedFloat64Array = own[j] if flat_shading else sums[key]
+			var n: PackedFloat64Array = own[j] if flat_shading or bool(pieces[j][3]) else sums[key]
 			verts.push_back(FigureAxes.point_to_godot(Vec64.to_vector3(Vec64.at(pts, i))))
 			normals.push_back(FigureAxes.direction_to_godot(Vec64.to_vector3(n)).normalized())
 			colors.push_back(pieces[j][2])
@@ -592,13 +595,15 @@ func _turn(part: String, pose: Dictionary) -> Basis:
 ## One skinned surface. Each polygon has its own corners, so it keeps its own color and, for flat shading, its own
 ## normal on every corner: a polygon that is not quite flat is still one shade, as on the review sheets. For smooth
 ## shading a corner's normal is shared: the area-weighted sum of the normals of the visible polygons that use it.
+## What a hard item made (hard: true) has its own normals in either: it is drawn flat on the smooth figure, and it
+## is left out of its neighbors' sums, so its crisp shades do not spread onto them (lowpoly/picture.py likewise).
 ## `see_through`: only the see-through polygons (a lens), their color's alpha how much of it shows; else all the others.
 ## (With none of them, a mesh with no surface.)
 func _make_mesh(see_through: bool = false) -> ArrayMesh:
 	var sums := PackedVector3Array()
 	sums.resize(figure.points.size())
 	for p in figure.polygons:
-		if bool(p["hidden"]) or p.has("see_through"):
+		if bool(p["hidden"]) or p.has("see_through") or bool(p.get("hard", false)):
 			continue
 		var corners: PackedInt32Array = p["corners"]
 		var n := _newell(corners)
@@ -616,11 +621,12 @@ func _make_mesh(see_through: bool = false) -> ArrayMesh:
 		var corners: PackedInt32Array = p["corners"]
 		var base := verts.size()
 		var own := FigureAxes.direction_to_godot(_newell(corners)).normalized()
+		var flat := flat_shading or bool(p.get("hard", false))
 		var color: Color = p["color"]
 		color.a = float(p["see_through"]) if see_through else (0.0 if bool(p.get("unlit", false)) else 1.0)
 		for k in corners:
 			verts.push_back(FigureAxes.point_to_godot(figure.points[k]))
-			normals.push_back(own if flat_shading else FigureAxes.direction_to_godot(sums[k]).normalized())
+			normals.push_back(own if flat else FigureAxes.direction_to_godot(sums[k]).normalized())
 			colors.push_back(color)
 			_push_weights(bones, weights, figure.weights[k])
 		# A fan from the first corner, each triangle reversed: Godot's front faces are clockwise.

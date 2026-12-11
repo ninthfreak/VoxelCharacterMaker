@@ -98,7 +98,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Hats made of parts (owner, 2026-12): made on the Items tab as a held item is, worn on the head, fitted to each head and the hair under it at its band height | built, in Python (`hat.py`) and the game (`LowpolyHat`), checked corner for corner; eight sample hats (`sample_hats.py`, `renders/hats.png`; SPEC 7.6, `docs/NOTES.md` 4zzzq). Hats made of regions are as they were |
 | A suit (owner, 2026-12): an open front (a V to a button, lapels that roll, the fronts parted below it), a shirt's collar, a necktie or a bow tie, and tails | built, in Python (`front.py`, cut into the torso's front polygons) and the game (`LowpolyFront`), checked corner for corner; a suit is an outfit of ordinary items, and the starter wardrobe has a dress shirt, two ties, a waistcoat, a suit jacket, a tailcoat and the outfits "suit" and "white tie" (`renders/suits.png`; SPEC 7.7, `docs/NOTES.md` 4zzzr). A cut adds about a third to the figure's polygons |
 | Hair: a cut (four areas of the scalp, each none, stubble, buzz, short, medium or long), a front, a back, something on top | built, on every head, in Python (`hair.py`) and the game (`LowpolyHair`), checked polygon for polygon; the character's own values, with 13 stock styles that are named sets of them (`renders/hair.png`). There is no hair item |
-| Edge style (soft / hard) | not carried over. The boots ask for "hard" and are built soft |
+| Edge style (soft / hard) | built (owner, 2026-12): a hard item is drawn flat, every polygon one shade with crisp edges, on the smooth figure, and left out of its neighbors' smooth shades (`dress.py` rule 7 marks its polygons and cloth `hard`; `pose.py` puts them in a group of their own; `picture.py` and the game's rig give them their own normals). Shaped and bent as a soft one. The boots and the sample helmet are hard (`renders/hard.png`; `docs/NOTES.md` 4zzzx) |
 | Heads | all five (round, boxy, diamond, strong, heart) as rounded forms, bolder since 2026-12 and each about the round head's volume, the face's lower outer corners cut: 128 polygons each on a character (104, and 12 an octagon ear, 11 a pointed one; the file has every kind of ear, 198), same layout; any head goes on any body (`renders/head_shapes.png`; `docs/NOTES.md` 4zzzk) |
 | Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's twelve lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
 | A character's ears (owner, 2026-12): usual, small, large or pointed | built: an upright thin octagon, 2.4, 1.8 or 3.12 tall, or the usual one drawn up into a point, on every head (`heads.py`, `renders/ears.png`; `docs/NOTES.md` 4zzzg, 4zzzh); glasses rest on it (on a pointed one, on the edge under the point) and a gas mask's straps go round it |
@@ -512,9 +512,9 @@ pictures take about 40 seconds a view and are kept in `lowpoly/_work/` for the n
 All of these are the owner's to settle. Recommendations are recommendations.
 
 1. **How hanging cloth moves.** Decided (owner, 2026-11): laid standing, then following cloth bones ("How clothing
-   moves" above). Still open under the same heading: hard pieces fixed to one part so that they never bend (which
-   could be what the "hard" edge style comes to mean), and sleeves at the shoulder. Surveyed, with options for both
-   (`docs/NOTES.md` 4zzr): the hinge joints hold; the shoulder is the weak joint, bare or dressed.
+   moves" above). Still open under the same heading: sleeves at the shoulder. Surveyed (`docs/NOTES.md` 4zzr): the
+   hinge joints hold; the shoulder is the weak joint, bare or dressed. Chosen (owner, 2026-12): the shoulder shrug,
+   C at a quarter; being built. "Hard" became drawn flat (5).
 2. **Polygon budget.** A body is 492 polygons (962 triangles) with an edge on every region boundary, and a head 126
    (114 until the ears were made octagons, 2026-12): 618 for the figure, 590 of them drawn (the rest are ends hidden inside a neighboring piece). The dome patches added
    104 to every body (2026-12; it was 344, 710 triangles; the owner accepted about a quarter more for rounder busts and
@@ -539,8 +539,8 @@ All of these are the owner's to settle. Recommendations are recommendations.
    1.5 cm were compared in the editor. One number here (`dress.py`, `BULK_UNIT`) and one in the game
    (`LowpolyAssembler.BULK_UNIT`). A cape now comes to follow the hips a little higher and sooner (`CAPE_FROM` 3.5,
    `CAPE_OVER` 3): with thinner clothes it lay closer to the seat, and in a reach the chest pulled it into it.
-5. **Edge style.** Soft and hard edges were about which corner voxels to drop; they need a new meaning (see 1) or to
-   go. Proposed (`docs/NOTES.md` 4zzr): a hard garment is drawn flat, every polygon one shade.
+5. **Edge style.** Decided and built (owner, 2026-12): a hard item is drawn flat, every polygon one shade
+   (`docs/NOTES.md` 4zzr, 4zzzx).
 6. **The masculine clay** is a first pass: shoulder width (about 20% wider than the feminine), the amount of chest
    muscle, the slight belly and arm thickness are the parts most open to change. The chest muscle is set by one
    value, `chest_relief` (0.3): how far the chest stands out from the bare ribcage, as a share of how far the

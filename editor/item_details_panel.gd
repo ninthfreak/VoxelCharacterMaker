@@ -12,6 +12,11 @@ extends EditorPanel
 ## On the Items tab the Category also says whether the item is held or is a hat made of parts, worn on the head
 ## ("Hat (worn on the head)"): choosing it makes the item one or the other, its parts and colors kept
 ## (GarmentItem.set_worn_on_head). A hat has no layer to choose: it is built over everything on the head.
+##
+## A clothing item, a hat made of parts too, can be Hard (GarmentItem.EdgeStyle.HARD; the file's edge_style): armor, a
+## boot, a helmet. It is drawn flat, every polygon one shade with crisp edges, on the smoothly shaded figure (owner,
+## 2026-12). A yes or no, so a box. A held item is always drawn flat (each of its polygons has corners of its own,
+## HeldItemShape.add_to_figure): on the Items tab its box stays, ticked and grayed out, and says so.
 
 ## The Items tab's last category: not a held item at all, but a hat made of parts.
 const HAT_LABEL := "Hat (worn on the head)"
@@ -21,7 +26,12 @@ var _details: VBoxContainer = null
 var _name: LineEdit = null
 var _category: OptionButton = null
 var _layer: OptionButton = null
+var _hard: CheckBox = null
 var _palette: OptionButton = null
+
+const HARD_TIP := "Hard, like armor, a boot or a helmet: drawn flat, every polygon one shade with crisp edges, on " \
+	+ "the smoothly shaded figure. It still bends at the joints it covers."
+const HELD_FLAT_TIP := "A held item is always drawn flat, every polygon one shade with crisp edges."
 
 
 func _build() -> void:
@@ -69,6 +79,20 @@ func _build() -> void:
 		commit("Set layer of %s" % it.name)
 		refresh())
 
+	_hard = labeled(_details, "Surface", EditorPanel.clear_box(CheckBox.new())) as CheckBox
+	_hard.text = "Hard"
+	_hard.tooltip_text = HARD_TIP
+	_hard.toggled.connect(func(on: bool) -> void:
+		if is_guarded():
+			return
+		var it := item()
+		var style := GarmentItem.EdgeStyle.HARD if on else GarmentItem.EdgeStyle.SOFT
+		if it == null or it.is_held() or it.edge_style == style:
+			return
+		it.edge_style = style
+		commit("Make %s %s" % [it.name, "hard" if on else "soft"])
+		refresh())
+
 	_palette = labeled(_details, "Palette", OptionButton.new()) as OptionButton
 	_palette.tooltip_text = "Which of its sets of colors is shown and edited"
 	_palette.item_selected.connect(func(_i: int) -> void:
@@ -103,6 +127,10 @@ func refresh() -> void:
 		for name in GarmentItem.LAYERS:
 			layer_labels.append(GarmentItem.layer_label(name))
 		fill_options(_layer, GarmentItem.LAYERS, it.layer, layer_labels)
+		_hard.get_parent().visible = not it.is_feature() or it.is_held()
+		_hard.disabled = it.is_held()                                  # always drawn flat: grayed out, says so
+		_hard.tooltip_text = HELD_FLAT_TIP if it.is_held() else HARD_TIP
+		_hard.set_pressed_no_signal(it.is_held() or it.edge_style == GarmentItem.EdgeStyle.HARD)
 		fill_options(_palette, it.palette_names(), selection.palette)
 		_palette.get_parent().visible = it.palettes.size() > 1         # with one there is nothing to choose
 	end_guard()

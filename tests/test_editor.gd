@@ -1056,6 +1056,38 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 	regions.refresh()
 	t.check(ed.wardrobe.item("tunic").layer == "clothes" and regions._bulk.editable and int(regions._bulk.value) == 2,
 		"undo puts it back, and the thickness chosen before is the one offered again")
+
+	# Hard: a box on the item (the file's edge style); a hard item is drawn flat on the smooth figure
+	var hard_of := func(id: String) -> Array:          # [polygons of the item on the figure, how many of them are hard]
+		var n := 0
+		var hard := 0
+		for p in cl.view.lowpoly_rig.figure.polygons:
+			if String(p["by"]) == id:
+				n += 1
+				hard += 1 if bool(p.get("hard", false)) else 0
+		return [n, hard]
+	t.check(details._hard.get_parent().visible and not details._hard.button_pressed and details._hard.text == "Hard",
+		"a clothing item has a box, Hard; the tunic is not hard")
+	cl.clothes.select("boots")
+	cl.rebuild()
+	var boots: Array = hard_of.call("boots")
+	t.check(details._hard.button_pressed and ed.wardrobe.item("boots").edge_style == GarmentItem.EdgeStyle.HARD
+		and int(boots[0]) > 0 and boots[0] == boots[1],
+		"the boots are hard, the box says so, and every polygon of them on the figure is drawn flat (%d)" % int(boots[0]))
+	var hard_at: int = ed.history._at
+	details._hard.button_pressed = false
+	cl.rebuild()
+	boots = hard_of.call("boots")
+	t.check(ed.wardrobe.item("boots").edge_style == GarmentItem.EdgeStyle.SOFT and ed.history._at == hard_at + 1
+		and ed.history.undo_label().contains("Make Boots soft") and int(boots[0]) > 0 and int(boots[1]) == 0,
+		"unticked: the boots are soft, one undo step, and none of them is drawn flat",
+		"%s; %s" % [ed.history.undo_label(), str(boots)])
+	ed.undo()
+	cl.rebuild()
+	boots = hard_of.call("boots")
+	t.check(ed.wardrobe.item("boots").edge_style == GarmentItem.EdgeStyle.HARD and details._hard.button_pressed
+		and boots[0] == boots[1], "Ctrl+Z: hard again, and the box says so")
+	cl.clothes.select("tunic")
 	regions._bulk.value = 1
 	var by_name: Array[String] = []
 	var in_clothes := false
@@ -2483,6 +2515,9 @@ static func _hats_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 		and not tab._tabs.is_tab_disabled(_page_index(tab, "Grip")),
 		"a held item: Show On the head and the Fit page are grayed out; its hands and its Grip page are not")
 	t.check(tab._tabs.get_tab_tooltip(_page_index(tab, "Fit")) == ItemsWorkspace.NO_FIT, "and the Fit tab says why")
+	t.check(details._hard.is_visible_in_tree() and details._hard.disabled and details._hard.button_pressed
+		and details._hard.tooltip_text == ItemDetailsPanel.HELD_FLAT_TIP,
+		"a held item's Hard box is there, ticked and grayed out: it is always drawn flat, and says so")
 
 	var steps: int = ed.history._entries.size()
 	_pick(details._category, "hat")
@@ -2493,6 +2528,15 @@ static func _hats_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 		"%s" % ed.history.undo_label())
 	t.check(details._category.get_item_text(details._category.selected) == "Hat (worn on the head)"
 		and not details._layer.get_parent().visible, "the menu says so, and a hat has no layer to choose")
+	t.check(details._hard.is_visible_in_tree() and not details._hard.disabled and not details._hard.button_pressed
+		and details._hard.tooltip_text == ItemDetailsPanel.HARD_TIP, "a hat made of parts can be hard (a helmet): its box is not grayed out")
+	var hat_steps: int = ed.history._at
+	details._hard.button_pressed = true
+	t.check(it.edge_style == GarmentItem.EdgeStyle.HARD and ed.history._at == hat_steps + 1
+		and ed.history.undo_label().contains("hard"), "ticked: the hat is hard, as one undo step", ed.history.undo_label())
+	details._hard.button_pressed = false
+	t.check(it.edge_style == GarmentItem.EdgeStyle.SOFT and ed.history.undo_label().contains("soft"),
+		"unticked: soft again", ed.history.undo_label())
 	var clothes_list := _panel(ed.clothes, ItemListPanel) as ItemListPanel
 	clothes_list.refresh()
 	t.check(not clothes_list._ids.has(it.id) and ed.wardrobe.clothing_ids().has(it.id),

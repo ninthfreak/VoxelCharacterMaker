@@ -35,6 +35,7 @@ static func run(t: TestReport) -> void:
 	_ears_and_a_cap(t, library, wardrobe)
 	_layer_rules(t, library, wardrobe)
 	_cloth_in_the_rig(t, library, wardrobe)
+	_hard_drawn_flat(t, library, wardrobe)
 
 	t.group("low-poly: the hood, and the shapes of their own")
 	_hood_rules(t, library, wardrobe)
@@ -334,13 +335,14 @@ static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, ward
 			var corners: PackedInt32Array = got["corners"]
 			var pts: Array = e["points"]
 			var color := "#" + (got["color"] as Color).to_html(false)
-			if corners.size() != pts.size() or color != String(e["color"]) or String(got["by"]) != String(e["by"]):
-				wrong = "polygon %d: %d corners, %s by '%s'; expected %d, %s by '%s'" % [i, corners.size(), color,
-					got["by"], pts.size(), e["color"], e["by"]]
+			if corners.size() != pts.size() or color != String(e["color"]) or String(got["by"]) != String(e["by"]) \
+					or bool(got.get("hard", false)) != bool(e["hard"]):
+				wrong = "polygon %d: %d corners, %s by '%s'%s; expected %d, %s by '%s'%s" % [i, corners.size(), color,
+					got["by"], " (hard)" if got.get("hard", false) else "", pts.size(), e["color"], e["by"], " (hard)" if e["hard"] else ""]
 				break
 			for k in pts.size():
 				worst = maxf(worst, Vec64.norm(Vec64.sub(f.point64(corners[k]), _vec64(pts[k]))))
-		t.check(wrong.is_empty() and worst <= tolerance, label + " (colors, items, corners within %s)" % tolerance,
+		t.check(wrong.is_empty() and worst <= tolerance, label + " (colors, items, hard or not, corners within %s)" % tolerance,
 			wrong if not wrong.is_empty() else "off by %f" % worst)
 		var cloths: Dictionary = case_.get("cloths", {})
 		for pose_name in cloths.keys():
@@ -370,7 +372,7 @@ static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, ward
 				var color := "#" + (cloth.colors.get(laid[i][1], Color.MAGENTA) as Color).to_html(false)
 				var expect_pts: Array = e["points"]
 				if pts.size() != 3 * expect_pts.size() or String(laid[i][1]) != String(e["role"]) or color != String(e["color"]) \
-						or cloth.by != String(e["by"]):
+						or cloth.by != String(e["by"]) or cloth.hard != bool(e["hard"]):
 					bad = "piece %d: %d corners, %s %s by %s; expected %d, %s %s by %s" % [i, pts.size() / 3, laid[i][1], color,
 						cloth.by, expect_pts.size(), e["role"], e["color"], e["by"]]
 					break
@@ -641,6 +643,74 @@ static func _cloth_in_the_rig(t: TestReport, library: LowpolyLibrary, wardrobe: 
 
 
 ## Every corner of a figure's hanging cloth in a pose, flat.
+## A hard item (armor, a boot) is drawn flat on the smooth figure: each of its polygons one normal, its own, and left
+## out of its neighbors' shared normals (lowpoly/dress.py rule 7, picture.py). Its hanging cloth too.
+static func _hard_drawn_flat(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+	var w := Wardrobe.from_json(wardrobe.to_json())
+	var skirt := GarmentItem.from_json("hard_skirt", w.item("skirt").to_json())
+	skirt.edge_style = GarmentItem.EdgeStyle.HARD
+	w.add_item(skirt)
+	var f := _figure_with(library, w, "female_average", "round", ["boots", "bodice", "hard_skirt"], "Ponytail")
+	var marked := true
+	var boots := 0
+	for p in f.polygons:
+		var by := String(p["by"])
+		marked = marked and bool(p.get("hard", false)) == (by in ["boots", "hard_skirt"])
+		boots += 1 if by == "boots" else 0
+	t.check(marked and boots > 0 and f.cloths.size() == 1 and (f.cloths[0] as LowpolyCloth).hard,
+		"the boots and the hard skirt's cloth are marked hard (%d polygons of boots); nothing else is" % boots)
+	var rig := LowpolyRig.new()
+	rig.build(f)
+	var normals: PackedVector3Array = (rig.mesh_instance.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_NORMAL]
+	var soft_sums := PackedVector3Array()                # the shared normals as they should be: soft polygons only
+	soft_sums.resize(f.points.size())
+	for p in f.polygons:
+		if bool(p["hidden"]) or p.has("see_through") or bool(p.get("hard", false)):
+			continue
+		var c: PackedInt32Array = p["corners"]
+		var n := Vector3.ZERO
+		for i in c.size():
+			n += f.points[c[i]].cross(f.points[c[(i + 1) % c.size()]])
+		for k in c:
+			soft_sums[k] += n
+	var hard_off := 0.0
+	var soft_off := 0.0
+	var soft_spread := 0.0
+	var at := 0
+	for p in f.polygons:
+		if bool(p["hidden"]) or p.has("see_through"):
+			continue
+		var c: PackedInt32Array = p["corners"]
+		if bool(p.get("hard", false)):
+			var own := Vector3.ZERO
+			for i in c.size():
+				own += f.points[c[i]].cross(f.points[c[(i + 1) % c.size()]])
+			own = FigureAxes.direction_to_godot(own).normalized()
+			for i in c.size():
+				hard_off = maxf(hard_off, normals[at + i].distance_to(own))
+		else:
+			for i in c.size():
+				soft_off = maxf(soft_off, normals[at + i].distance_to(FigureAxes.direction_to_godot(soft_sums[c[i]]).normalized()))
+				soft_spread = maxf(soft_spread, normals[at + i].distance_to(normals[at]))
+		at += c.size()
+	# a mesh keeps its normals packed, to about a ten-thousandth
+	t.check(not rig.flat_shading and hard_off < 1e-3 and soft_off < 1e-3 and soft_spread > 0.3,
+		"smooth-shaded, a hard polygon's corners all have its own normal; the rest share normals as before, without the hard ones'",
+		"hard off by %f, soft off by %f, soft spread %f" % [hard_off, soft_off, soft_spread])
+	var cloth_arrays := (rig.cloth_instance.mesh as ArrayMesh).surface_get_arrays(0)
+	var cloth_normals: PackedVector3Array = cloth_arrays[Mesh.ARRAY_NORMAL]
+	var cloth_spread := 0.0
+	var k := 0
+	for entry in (f.cloths[0] as LowpolyCloth).bound["polys"]:
+		var count := (entry[0] as PackedInt32Array).size()
+		for i in count:
+			cloth_spread = maxf(cloth_spread, cloth_normals[k + i].distance_to(cloth_normals[k]))
+		k += count
+	t.check(k == cloth_normals.size() and cloth_spread < 1e-4, "the hard skirt's cloth is drawn flat too: one normal a piece",
+		"spread %f over %d corners" % [cloth_spread, k])
+	rig.free()
+
+
 static func _cloth_points(f: LowpolyFigure, pose: Dictionary) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	for pair in LowpolyCloth.lay_all(f, pose):

@@ -249,7 +249,7 @@ func _clothes_reference() -> Dictionary:
 			"palettes": "Its sets of colors: {palette name: {role: color name}}. Every role needs a color in every palette.",
 			"coverage": "The body regions it covers: {region key: {\"role\": role, \"bulk\": 0 to %d}}." % GarmentItem.MAX_BULK,
 			"specials": "Special shapes on it: a list of {\"type\": a shape, \"params\": {setting: value}}; a setting left out is its default.",
-			"edge_style": "'soft' (cloth) or 'hard' (plate). Kept, not drawn yet.",
+			"edge_style": "'soft' (cloth) or 'hard' (armor, a boot): a hard item is drawn flat, every polygon one shade with crisp edges.",
 		},
 		"categories": GarmentItem.CATEGORIES,
 		"layers": GarmentItem.LAYERS,

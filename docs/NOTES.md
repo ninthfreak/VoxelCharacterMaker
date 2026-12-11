@@ -3174,7 +3174,7 @@ a toe under the ground held to a quarter unit (was 2); the walk no higher at con
 bodies); the landing's crouch flat. The expected file's twisted pose turns both feet about all three axes and the
 mid-stride test pose has its back foot on its ball (+25), so the ankle is cross-checked corner for corner.
 
-## 4zzr. Clothing at the joints: what fails, and options for the shoulder and for "hard" (owner, 2026-12: "Work on clothing at the joints next"); nothing built yet
+## 4zzr. Clothing at the joints: what fails, and options for the shoulder and for "hard" (owner, 2026-12: "Work on clothing at the joints next"; on the recommendation, "Your recommendation is fine, build it": hard drawn flat, built, 4zzzx; the shrug, C at a quarter, being built)
 
 **What fails.** A test garment over the whole body at two steps of bulk, in sitting, the stride, the run, the jump's
 tuck and the landing's crouch: the hinge joints hold (neck, waist, elbow, hip, knee, ankle). A lifted garment replaces
@@ -4436,6 +4436,35 @@ stuck out past the face like a blade. The owner chose B.
 - **Weak spots**: the lines do not move with the face (a smile does not deepen the smile lines). On the deepest skin
   they show less, as the mouth does; a lighter shade would be the fix if that is wanted. At game size middle-aged is
   faint by design; senior and elderly read clearly.
+
+## 4zzzx. Hard items drawn flat (owner, 2026-12, on 4zzr's recommendation, C at a quarter and hard drawn flat: "Your recommendation is fine, build it")
+
+- **What it is**: an item's edge style, soft or hard, kept in every wardrobe file since the voxel days and not used
+  by the low-poly figure until now. A hard item (armor, a boot, a helmet) is drawn flat, every polygon one shade
+  with crisp edges, on the smoothly shaded figure. It is shaped, layered and bent at the joints as a soft one is;
+  only its shading differs. Its hanging cloth too (a hard skirt's panels), and a hat made of parts.
+- **How**: `dress.py` rule 7 marks each polygon and each hanging cloth with `hard` (the worn item's edge style), and
+  `LowpolyAssembler._mark_hard` does the same in the game. The rig gives a hard polygon its own normal on every corner
+  and leaves it out of the sums its neighbors' smooth normals are made of, so its crisp shades do not spread onto
+  the skin or the cloth beside it (`LowpolyRig._make_mesh`, `_make_cloth_mesh`). In the pictures, `pose.py` puts hard
+  polygons in a group of their own ("flat:hard") and `picture.py` gives that group flat normals. The flat-shading
+  choice is as it was: with it, everything is flat.
+- **What is hard**: the starter boots (they always asked for it) and the sample horned helmet (`sample_hats.py`; all
+  metal and horn). A held item is always drawn flat already: each of its polygons has corners of its own
+  (`HeldItemShape.add_to_figure`), so there are no shared corners to smooth across.
+- **The editor**: the Item page has a box, Surface: Hard (a yes or no is a box). On the Clothes tab it is there for
+  every item; on the Items tab it works for a hat made of parts and is grayed out and ticked for a held item, its
+  tooltip saying a held item is always drawn flat. One undo step ("Make Boots soft"). MCP's item fields describe it.
+- **Checked**: Godot matches the Python's `hard` marks on every dressed polygon and hanging cloth of the expected
+  file (the test plate, pauldrons and a two-panel skirt were made hard, and the sample helmet is). In the rig a hard
+  polygon has its own normal and the soft polygons' normals are the sums of soft neighbors only; a hard skirt's cloth
+  has no spread of normals across a polygon. The editor: the box, the boots going soft and back, the hat, the held
+  item (`test_editor`). Walked through with real clicks: Clothes tab, Boots, the Hard box, Ctrl+Z; Items tab, the
+  Stick. Sheet: `lowpoly/renders/hard.png` (soft and hard close up, from behind, a hard tunic and a hard skirt sitting,
+  three poses, at about game size).
+- **Weak spots**: a hard item on a body's rounded parts (the chest, a bust) shows every polygon of the body under it,
+  which on a breastplate reads as hammered metal and on a hard tunic as busy. At game size the difference is slight.
+  Nothing else differs, and a soft item is as it was.
 
 ## 5. Still open, for the owner
 

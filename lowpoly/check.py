@@ -259,7 +259,6 @@ else:
     clips = tables["animations"]                                    # every clip, every eighth of its length (one that
     clip_frames = [(f"{name} {k}/8", ps.from_game(ps.sample(c, k / 8 * c["length"])))  # stops: its end too)
                    for name, c in sorted(clips.items()) for k in range(8 if c["loop"] else 9)]
-    known = lambda note: "edge style" in note                       # not built yet; see the README
     chest = lambda q: q["piece"] == "skin" and q["band"] in ("waist", "belly", "lower_chest", "upper_chest", "collar", "neck")
 
     def through(bent, cloth, polys, T):
@@ -280,7 +279,7 @@ else:
             b = lb.build(sex, build_name)
         for name in sorted(w.outfits):
             look = ld.dress(b, w, w.outfit(name))
-            odd = [n for n in look.notes if not known(n)]
+            odd = list(look.notes)
             said = f"{sex} {build_name}, '{name}'"
             parent = None; inward = 0; hems = 0                     # every hem faces out over its step
             for q in look.polys:
@@ -931,7 +930,7 @@ else:
         f = front.heights(b); wide = front.width(b); U = ld.BULK_UNIT
         for case, worn in SUITS.items():
             look = ld.dress(b, suit_w, worn)
-            odd = [n for n in look.notes if not known(n)]
+            odd = list(look.notes)
             opens = {}; lapels = []; covers = {}
             for item_id, pal in worn:
                 it = suit_w.items[item_id]; cov = ld.resolve(it); opens[item_id] = []
