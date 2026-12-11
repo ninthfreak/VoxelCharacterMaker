@@ -4496,7 +4496,7 @@ stuck out past the face like a blade. The owner chose B.
   and with the shrug, T-pose, jump and arms raised, from the front, back and side; bare, a cloak with its hood
   lowered, pauldrons, a suit, long hair, straps).
 - **Weak spots**: a sleeve on a raised arm still folds into the chest a little; the shrug eases the shoulder but does
-  not make it a true one. The quarter and the 30° are first values, each one number in `pose.py` and
+  not make it a true one. (Shown close up, the owner sees no problem with it: 4zzzz.) The quarter and the 30° are first values, each one number in `pose.py` and
   `LowpolyPose`.
 
 ## 4zzzz. The open list gone through (owner, 2026-12)
@@ -4515,7 +4515,11 @@ The owner's answers, item by item:
   (`Workspace.POLYGON_WARNING`); a test holds every starter character under it.
 - **Hair that swings**: "would be nice, maybe", with doubts about how it suits the style and what it costs; after
   a feasibility read, the ponytail was tried (4zzzza).
-- **A sleeve on a raised arm**: the owner guesses it is not a problem and asked for a good picture to judge by.
+- **A sleeve on a raised arm**: the owner guessed it is not a problem and asked for a good picture to judge by
+  (`build/sleeve_raised.png`: two bodies, arms raised and reaching, three close views each). On it: "I don't see any
+  problem with the sleeve." Left as it is. The arms going through the head in that picture are the test pose's
+  (`Poses.ARMS_RAISED`, straight up, written when the head was smaller); the owner: "animations will be their own
+  thing".
 - **How big a character is on screen** is the game's decision, not the editor's. The sheets' game-size view
   (roughly 200 pixels tall) stays the yardstick for whether a flaw shows (CLAUDE.md, "Pace").
 

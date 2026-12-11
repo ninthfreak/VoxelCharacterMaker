@@ -518,7 +518,8 @@ All of these are the owner's to settle. Recommendations are recommendations.
    moves" above). Still open under the same heading: sleeves at the shoulder. Surveyed (`docs/NOTES.md` 4zzr): the
    hinge joints hold; the shoulder is the weak joint, bare or dressed. Chosen (owner, 2026-12): the shoulder shrug,
    C at a quarter; built (4zzzy). It eases the shoulder; a sleeve on a raised arm still folds into the chest a
-   little. "Hard" became drawn flat (5).
+   little, which the owner, shown it close up, sees no problem with (`docs/NOTES.md` 4zzzz). "Hard" became drawn
+   flat (5).
 2. **Polygon budget.** A body is 492 polygons (962 triangles) with an edge on every region boundary, and a head 126
    (114 until the ears were made octagons, 2026-12): 618 for the figure, 590 of them drawn (the rest are ends hidden inside a neighboring piece). The dome patches added
    104 to every body (2026-12; it was 344, 710 triangles; the owner accepted about a quarter more for rounder busts and
