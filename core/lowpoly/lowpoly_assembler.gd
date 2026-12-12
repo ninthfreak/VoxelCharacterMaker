@@ -478,6 +478,7 @@ static func _dress(base: LowpolyFigure, layers: Array, uncut: Array = [], mixes:
 	var f := LowpolyFigure.new()
 	f.body_id = base.body_id
 	f.head_shape = base.head_shape
+	f.head_scale = base.head_scale
 	f.parts = base.parts
 	f.warnings = base.warnings
 	f.points = base.points.duplicate()

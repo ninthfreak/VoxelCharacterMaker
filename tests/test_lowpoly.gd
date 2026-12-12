@@ -250,9 +250,11 @@ static func _rig(t: TestReport, library: LowpolyLibrary) -> void:
 	rig.free()
 
 
-static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
-	var expected := JsonIO.read_dict(EXPECTED_PATH)
-	if not t.check(String(expected.get("format", "")) == "lowpoly_expected", "tests/lowpoly_expected.json reads",
+## path: the expected file (the child's has its own, tests/run_child_tests.gd); what is said of it is said of the
+## twelve key bodies' unless `what` says otherwise.
+static func _against_python(t: TestReport, library: LowpolyLibrary, path: String = EXPECTED_PATH, what: String = "") -> void:
+	var expected := JsonIO.read_dict(path)
+	if not t.check(String(expected.get("format", "")) == "lowpoly_expected", "%s reads" % path.trim_prefix("res://"),
 			"run: python3 lowpoly/expected.py"):
 		return
 	var tolerance := float(expected.get("tolerance", 0.001))
@@ -280,17 +282,19 @@ static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
 				where = "%s %s, corner %d" % [case_["body"], case_["pose"], k]
 		cases += 1
 	rig.free()
-	t.check(worst <= tolerance, "in all %d cases (every key body and five in between standing; every test pose on the feminine average, the masculine short and one in between) every corner is where lowpoly/ puts it, within %s units"
-		% [cases, tolerance], "off by %f at %s" % [worst, where])
+	if what.is_empty():
+		what = "every key body and five in between standing; every test pose on the feminine average, the masculine short and one in between"
+	t.check(worst <= tolerance, "in all %d cases (%s) every corner is where lowpoly/ puts it, within %s units"
+		% [cases, what, tolerance], "off by %f at %s" % [worst, where])
 
 
 ## Every dressed figure in tests/lowpoly_expected.json, polygon by polygon: the same polygons in the same order, each
 ## with its corners where lowpoly/dress.py puts them, in its color, made by the same worn item (straps among them);
 ## then its hanging cloth in each pose it was laid in, as lowpoly/hang.py lays it.
-static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
-	var expected := JsonIO.read_dict(EXPECTED_PATH)
+static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe, path: String = EXPECTED_PATH) -> void:
+	var expected := JsonIO.read_dict(path)
 	var cases: Array = expected.get("dressed", [])
-	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has dressed figures", "run: python3 lowpoly/expected.py"):
+	if not t.check(not cases.is_empty(), "%s has dressed figures" % path.trim_prefix("res://"), "run: python3 lowpoly/expected.py"):
 		return
 	var tolerance := float(expected.get("tolerance", 0.001))
 	var w := Wardrobe.from_json(wardrobe.to_json())

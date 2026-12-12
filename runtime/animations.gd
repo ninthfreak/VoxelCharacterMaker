@@ -267,7 +267,7 @@ static func cycle_distance(which: Variant, figure: LowpolyFigure) -> float:
 	for k in TRAVEL_STEPS + 1:
 		var pose := sample(c, k * length / TRAVEL_STEPS)
 		poses.append(pose)
-		var t := LowpolyPose.stand(LowpolyPose.transforms(pose, figure.parts), pose, the_feet)
+		var t := LowpolyPose.stand(LowpolyPose.transforms(pose, figure.parts, figure.head_scale), pose, the_feet)
 		at.append(LowpolyPose.foot_points(t, the_feet))
 	var back := 0.0
 	var moments := 0

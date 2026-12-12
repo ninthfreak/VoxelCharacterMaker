@@ -16,7 +16,10 @@ extends RefCounted
 ## For every part, in the order of LowpolyLibrary.PARTS (every part after its parent): [A, t].
 ## parts: part -> {"parent": String, "pivot64": PackedFloat64Array}, as LowpolyFigure.parts has it. A clavicle is not
 ## posed: it turns with its arm (shrug_turn), and the arm's joint rides on it (shrug_offset).
-static func transforms(pose: Dictionary, parts: Dictionary) -> Dictionary:
+## head_scale: the head and all that follows it drawn that much smaller about the head's pivot (the child's body,
+## LowpolyLibrary.Body.head_scale): the head part and a ponytail's bones with it, and long hair's bones, which follow
+## the chest, about the same point. lowpoly/pose.py transforms.
+static func transforms(pose: Dictionary, parts: Dictionary, head_scale: float = 1.0) -> Dictionary:
 	var out := {}
 	for part in LowpolyLibrary.PARTS:
 		var r: PackedFloat64Array
@@ -25,6 +28,8 @@ static func transforms(pose: Dictionary, parts: Dictionary) -> Dictionary:
 			r = shrug_turn(limb_turn("upper_arm_" + s, pose.get("upper_arm_" + s, Vector3.ZERO)), s)
 		else:
 			r = limb_turn(part, pose.get(part, Vector3.ZERO))
+		if part == "head" and head_scale != 1.0:
+			r = _scaled(r, head_scale)
 		var entry: Dictionary = parts[part]
 		var piv: PackedFloat64Array = entry["pivot64"]
 		var t := Vec64.sub(piv, Vec64.apply(r, piv))
@@ -41,6 +46,18 @@ static func transforms(pose: Dictionary, parts: Dictionary) -> Dictionary:
 		out[bone] = out["head"]
 	for bone in LowpolyHair.HANG_BONES:           # and long hair's with the chest
 		out[bone] = out["chest"]
+		if head_scale != 1.0:                     # drawn at the head's size, about the head's pivot
+			var a: PackedFloat64Array = out["chest"][0]
+			var hp: PackedFloat64Array = (parts["head"] as Dictionary)["pivot64"]
+			out[bone] = [_scaled(a, head_scale), Vec64.add(Vec64.apply(a, Vec64.sub(hp, Vec64.mul(hp, head_scale))), out["chest"][1])]
+	return out
+
+
+## s * m, for a 3 by 3 matrix.
+static func _scaled(m: PackedFloat64Array, s: float) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for x in m:
+		out.append(s * x)
 	return out
 
 

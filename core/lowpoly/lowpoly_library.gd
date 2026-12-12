@@ -23,6 +23,10 @@ extends RefCounted
 ## A body has one name either way (body_id_at): a key body's own, "female_slim", or "mix_25_50" in between; nothing
 ## of an in-between body is kept in a file. lowpoly/body.py ("bodies in between") is the same rule, sum for sum.
 ##
+## **The child** (owner, 2026-12; SPEC.md section 0, "Children") is one more body, by the name "child", in its own file
+## (body_child.json). It is not a key body and is not mixed with them: it has its own polygons. Its head is any head,
+## drawn at head_scale (90%) about the head's pivot (LowpolyPose.transforms, LowpolyRig).
+##
 ## This class is the only place that knows the low-poly file names.
 
 const DIR := "res://assets/lowpoly"
@@ -34,6 +38,8 @@ const BUILDS: Array[String] = ["slim", "average", "heavy", "short"]
 const BUILD_KEYS: Array[String] = ["slim", "average", "heavy"]
 ## The first word of the name of a body in between the key bodies: "mix_<body type>_<build>", "mix_<body type>_short".
 const MIX := "mix"
+## The child's body: its name, and the word for it.
+const CHILD := "child"
 ## How many in-between bodies are kept made (each a few tens of kilobytes); past it they are made again when asked for.
 const MIXED_KEPT := 128
 const HEAD_SHAPES: Array[String] = ["round", "boxy", "diamond", "strong", "heart"]
@@ -83,9 +89,13 @@ class Body extends RefCounted:
 	var heights64: Dictionary = {}
 	## how far the head from the head library is moved to sit on this body's neck (0 but on a short body)
 	var head_raise := 0.0
+	## how big the head is drawn, about its pivot: 1 but on the child (its file's head_scale)
+	var head_scale := 1.0
+	## the child's body (LowpolyLibrary.CHILD)
+	var child := false
 
 	func display_name() -> String:
-		return LowpolyLibrary.body_name(body_type, body_build, short)
+		return LowpolyLibrary.CHILD if child else LowpolyLibrary.body_name(body_type, body_build, short)
 
 
 ## One head as its file has it: every corner follows the head part alone.
@@ -166,6 +176,10 @@ static func body_path(sex: String, build: String) -> String:
 	return "%s/body_%s_%s.json" % [DIR, sex, build]
 
 
+static func child_path() -> String:
+	return "%s/body_%s.json" % [DIR, CHILD]
+
+
 static func regions_path() -> String:
 	return "%s/regions.json" % DIR
 
@@ -243,6 +257,11 @@ func load_all() -> bool:
 				errors.append("%s: not a low-poly body file" % path)
 			else:
 				bodies[body.id] = body
+	var child := _read_body(JsonIO.read_dict(child_path()), CHILD, CHILD)
+	if child == null:
+		errors.append("%s: not a low-poly body file" % child_path())
+	else:
+		bodies[CHILD] = child
 	for shape in HEAD_SHAPES:
 		var path := head_path(shape)
 		var head := _read_head(JsonIO.read_dict(path), shape)
@@ -271,7 +290,8 @@ func head_shapes() -> Array[String]:
 	return out
 
 
-## A body by name: a key body, or one in between (made when first asked for, and kept). null if `id` names none.
+## A body by name: a key body, the child, or one in between (made when first asked for, and kept). null if `id`
+## names none.
 func body(id: String) -> Body:
 	if bodies.has(id):
 		return bodies[id] as Body
@@ -335,8 +355,8 @@ static func _lerp(a: PackedFloat64Array, b: PackedFloat64Array, share: float) ->
 
 
 ## The body in between at these values, made from the key bodies (all twelve must be here). Its polygons and its
-## corners' shares are the key bodies' own (every body has the same); its corners, pivots, heights and head's raise
-## are mixed.
+## corners' shares are the key bodies' own (every key body has the same); its corners, pivots, heights and head's
+## raise are mixed.
 func _mix(body_type: int, body_build: int, short: bool) -> Body:
 	for sex in SEXES:
 		for build in BUILDS:
@@ -432,8 +452,9 @@ static func _read_body(data: Dictionary, sex: String, build: String) -> Body:
 	var b := Body.new()
 	b.sex = sex
 	b.build = build
-	b.id = body_id(sex, build)
-	b.body_type = 50 * maxi(0, SEXES.find(sex))
+	b.child = sex == CHILD
+	b.id = CHILD if b.child else body_id(sex, build)
+	b.body_type = 50 * maxi(0, SEXES.find(sex)) if not b.child else 50
 	b.short = build == "short"
 	b.body_build = 50 if b.short else 50 * maxi(0, BUILD_KEYS.find(build))
 	b.points = _points(data["vertices"])
@@ -468,6 +489,7 @@ static func _read_body(data: Dictionary, sex: String, build: String) -> Body:
 		b.heights[String(band)] = Vector2(float(h[0]), float(h[1]))
 		b.heights64[String(band)] = PackedFloat64Array([float(h[0]), float(h[1])])
 	b.head_raise = float(data.get("head_raise", 0.0))
+	b.head_scale = float(data.get("head_scale", 1.0))
 	return b
 
 

@@ -17,6 +17,9 @@ var ears := ""
 ## how much bigger than its files it is drawn: the character's scale (LowpolyAssembler.scale_of). Every corner,
 ## pivot and length here stays as the files have it; the rig draws the whole figure this much bigger, evenly.
 var scale := 1.0
+## how big the head is drawn, about its pivot: the body's (LowpolyLibrary.Body.head_scale; 0.9 on the child, 1
+## otherwise). The head and all that follows it are made here at full size; the rig and LowpolyPose draw them smaller.
+var head_scale := 1.0
 ## every corner, in the asset files' units
 var points := PackedVector3Array()
 ## the same corners in full precision (x, y, z of each in turn): what dressing, special shapes and cloth work from,
@@ -60,6 +63,7 @@ static func make(library: LowpolyLibrary, p_body_id: String, p_head_shape: Strin
 	f.body_id = p_body_id
 	f.head_shape = p_head_shape
 	f.ears = head.ears
+	f.head_scale = body.head_scale
 	f.parts = body.parts.duplicate(true)
 	f.points.append_array(body.points)
 	f.points64.append_array(body.points64)
@@ -93,6 +97,22 @@ func add_point(p: PackedFloat64Array, shares: Dictionary) -> int:
 	return points.size() - 1
 
 
+## A corner where the figure at rest is drawn: where it is here, but for what follows the head (the head part, a
+## ponytail's bones and long hair's) on a figure whose head is drawn smaller (head_scale), which is drawn that much
+## nearer the head's pivot (LowpolyPose.transforms at rest).
+func drawn_at_rest(k: int) -> Vector3:
+	var p := points[k]
+	if head_scale == 1.0:
+		return p
+	var hp: Vector3 = (parts["head"] as Dictionary)["pivot"]
+	var w: Dictionary = weights[k]
+	var at := Vector3.ZERO
+	for bone in w:
+		var follows: bool = bone == "head" or bone in LowpolyDrawn.TAIL_BONES or bone in LowpolyHair.HANG_BONES
+		at += float(w[bone]) * (hp + (p - hp) * head_scale if follows else p)
+	return at
+
+
 ## A copy to draw more on (LowpolyAssembler.face_on): its own lists of corners, polygons, cloths and warnings. The
 ## polygons, corner shares and cloths in them are the same ones, and are not changed by adding to the lists.
 func copy() -> LowpolyFigure:
@@ -100,6 +120,7 @@ func copy() -> LowpolyFigure:
 	c.body_id = body_id
 	c.head_shape = head_shape
 	c.scale = scale
+	c.head_scale = head_scale
 	c.points = points.duplicate()
 	c.points64 = points64.duplicate()
 	c.weights = weights.duplicate()
@@ -134,8 +155,8 @@ func triangles() -> int:
 	return n
 
 
-## Bounds of the corners that a part's visible polygons use, at rest, in the asset files' units. "" for the whole
-## figure.
+## Bounds of the corners that a part's visible polygons use, at rest, as drawn (drawn_at_rest), in the asset files'
+## units. "" for the whole figure.
 func bounds(part: String = "") -> AABB:
 	var lo := Vector3(INF, INF, INF)
 	var hi := Vector3(-INF, -INF, -INF)
@@ -143,8 +164,9 @@ func bounds(part: String = "") -> AABB:
 		if bool(p["hidden"]) or (not part.is_empty() and String(p["part"]) != part):
 			continue
 		for k in p["corners"]:
-			lo = lo.min(points[k])
-			hi = hi.max(points[k])
+			var at := drawn_at_rest(k)
+			lo = lo.min(at)
+			hi = hi.max(at)
 	if lo.x > hi.x:
 		return AABB()
 	return AABB(lo, hi - lo)

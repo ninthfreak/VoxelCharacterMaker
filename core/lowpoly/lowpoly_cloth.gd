@@ -620,7 +620,7 @@ static func lay_all(figure: LowpolyFigure, pose: Dictionary) -> Array:
 	if figure.cloths.is_empty():
 		return out
 	bind_all(figure)
-	var t := LowpolyPose.stand(LowpolyPose.transforms(pose, figure.parts), pose, LowpolyPose.feet(figure))
+	var t := LowpolyPose.stand(LowpolyPose.transforms(pose, figure.parts, figure.head_scale), pose, LowpolyPose.feet(figure))
 	t = LowpolyPose.with_cloth_bones(t, figure.parts)
 	for c in figure.cloths:
 		out.append([c, posed((c as LowpolyCloth).bound, t)])

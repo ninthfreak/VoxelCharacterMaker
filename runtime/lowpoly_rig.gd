@@ -16,6 +16,11 @@ extends Node3D
 ## (The figure's feet stay on the ground and its parts keep their shape in every pose, since the scale is the same
 ## on every axis.)
 ##
+## The child's head (LowpolyFigure.head_scale, 0.9) is drawn smaller by its bone's scale, about its pivot; a
+## ponytail's bones are the head's children and follow. Long hair's bones follow the chest, so they are scaled too,
+## about the head's pivot (_hair_origin): hair made at full size hangs at the head's size. LowpolyPose.transforms
+## does the same in full precision.
+##
 ## The rig's origin is at the figure's feet on the ground. A pose that stands on the ground (its "ground" value,
 ## LowpolyPose.drop) lowers the whole skeleton until the lowest foot is there: a crouch lowers the hips instead of
 ## lifting the feet.
@@ -342,12 +347,13 @@ func apply_pose_values(pose: Dictionary) -> void:
 		highlight([])                                # it was drawn where the figure stood
 	if skeleton == null:
 		return
-	var t := LowpolyPose.transforms(_pose, figure.parts)
+	var t := LowpolyPose.transforms(_pose, figure.parts, figure.head_scale)
 	_drop = LowpolyPose.drop(t, _pose, _feet)
 	for part in LowpolyLibrary.PARTS:
 		var i: int = _bone[part]
 		skeleton.set_bone_pose_position(i, _rest_local(part).origin + _lowered(part, _drop) + _shift(part, _pose))
 		skeleton.set_bone_pose_rotation(i, _turn(part, _pose).get_rotation_quaternion())
+		skeleton.set_bone_pose_scale(i, Vector3.ONE * _size(part))
 	var turns := LowpolyPose.cloth_turns(t)
 	for bone in LowpolyPose.CLOTH_BONES:
 		var i: int = _bone[bone]
@@ -355,8 +361,9 @@ func apply_pose_values(pose: Dictionary) -> void:
 		skeleton.set_bone_pose_rotation(i, godot_basis(turns[bone]).get_rotation_quaternion())
 	for bone in LowpolyDrawn.TAIL_BONES + LowpolyHair.HANG_BONES:   # with the head or the chest; the spring swings them
 		var i: int = _bone[bone]
-		skeleton.set_bone_pose_position(i, _rest_local(bone).origin)
+		skeleton.set_bone_pose_position(i, _hair_origin(bone))
 		skeleton.set_bone_pose_rotation(i, Quaternion.IDENTITY)
+		skeleton.set_bone_pose_scale(i, Vector3.ONE * _size(bone))
 
 
 ## A turn in the asset files' axes (x across, y depth, z up) as Godot's: M r M^T, M taking (x, y, z) to (-x, z, y).
@@ -461,16 +468,19 @@ func skinning(pose: Dictionary = _pose) -> Dictionary:
 	pose = with_held(pose)
 	var global := {}
 	var out := {}
-	var d := _drop if pose == _pose else LowpolyPose.drop(LowpolyPose.transforms(pose, figure.parts), pose, _feet)
+	var d := _drop if pose == _pose else LowpolyPose.drop(LowpolyPose.transforms(pose, figure.parts, figure.head_scale), pose, _feet)
 	for part in LowpolyLibrary.PARTS:
-		var local := Transform3D(_turn(part, pose), _rest_local(part).origin + _lowered(part, d) + _shift(part, pose))
+		var local := Transform3D(_turn(part, pose).scaled(Vector3.ONE * _size(part)),
+			_rest_local(part).origin + _lowered(part, d) + _shift(part, pose))
 		var parent := _parent(part)
 		global[part] = local if parent.is_empty() else (global[parent] as Transform3D) * local
 		out[part] = (global[part] as Transform3D) * _rest_global(part).affine_inverse()
 	for bone in LowpolyDrawn.TAIL_BONES:             # hair as it hangs, not as it swings
 		out[bone] = out["head"]
+	var s := figure.head_scale                       # long hair at the head's size, about the head's pivot
+	var hp := FigureAxes.pivot_to_godot(_pivot("head"))
 	for bone in LowpolyHair.HANG_BONES:
-		out[bone] = out["chest"]
+		out[bone] = (out["chest"] as Transform3D) * Transform3D(Basis.from_scale(Vector3.ONE * s), hp * (1.0 - s))
 	return out
 
 
@@ -656,6 +666,22 @@ func _rest_local(part: String) -> Transform3D:
 	if parent.is_empty():
 		return Transform3D(Basis(), FigureAxes.pivot_to_godot(_pivot(part)))
 	return Transform3D(Basis(), FigureAxes.direction_to_godot(_pivot(part) - _pivot(parent)))
+
+
+## How big a bone draws what follows it, under its parent: the head and long hair's first bone at the figure's
+## head_scale (the child's), all else 1. A ponytail's bones and long hair's second follow theirs.
+func _size(bone: String) -> float:
+	return figure.head_scale if bone == "head" or bone == "hang_top" else 1.0
+
+
+## Where a hair bone sits under its parent in every pose (with no turn of its own: the spring swings it). Long hair's
+## first bone is under the chest but drawn at the head's size about the head's pivot: its step from the chest's
+## pivot is the head's pivot's, plus its own from there at the head's size.
+func _hair_origin(bone: String) -> Vector3:
+	if bone != "hang_top" or figure.head_scale == 1.0:
+		return _rest_local(bone).origin
+	var hp := FigureAxes.pivot_to_godot(_pivot("head"))
+	return hp + (FigureAxes.pivot_to_godot(_pivot(bone)) - hp) * figure.head_scale - FigureAxes.pivot_to_godot(_pivot("chest"))
 
 
 func _rest_global(part: String) -> Transform3D:
