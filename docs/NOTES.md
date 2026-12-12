@@ -4613,6 +4613,30 @@ owner's look before the Godot twin and the editor's menu. About an hour and a ha
 - **The owner's verdict** (2026-12), on the laurel made from mirrored rings and the Ring menu: "Okay, that works
   well."
 
+## 4zzzzd. Children (owner, 2026-12: "I think a single body will do, just misc 'child slightly before puberty starts'")
+- **The owner's scope**: few children in the game will matter, most are background. One body, a child slightly
+  before puberty; the character's scale makes one a little younger. No toddlers; a baby, if ever, is an object.
+  Start from the thin androgynous adult and work with proportions. The existing heads, scaled, nothing else
+  changed. The adults' clothes fitting is a plus, not worth a lot of other costs. Never test against the child
+  unless the work is about children or the owner asks (now in CLAUDE.md).
+- **The plan given** (about 4 to 4½ hours, three sittings): a Python mock-up and the owner's look; the real Python
+  child (body file, everything on the head follows the smaller head, the starter outfits, the child's own checks,
+  run only when asked); then Godot (a Child switch that grays out body type, build and Short and says why; file
+  version, editor, opt-in tests).
+- **The mock-up** (`build/child_mockup.png`; scratch scripts, nothing in the repository yet): the androgynous
+  average clay made narrower (chest 0.66, waist 0.7, hips 0.66, depth 0.72, arms 0.62, legs 0.64, neck 0.7, feet
+  0.72) and every band 0.72 as tall, with three changes found on the way:
+  - the upper thigh keeps 0.9 of its height: it holds the leg opening (as on the short body, which keeps all of
+    it), and at 0.85 or less the skin at the crotch twists;
+  - the feet are 0.75 as long, shortened about the ankle (the feet factor narrows them only, and the foot's rings
+    are placed along the clay's length);
+  - the hands are 0.85 as long again, so that they end up about 0.72 like the rest (a squashed volume keeps more of
+    its own height than its band does).
+  The head is any head, shrunk about the neck's pivot with all its hair. At 90% the child is 33.4 tall to the
+  adult's 42, 0.80, about right for ten or eleven; the scale slider's −2 takes that to about 0.74. The everyday
+  clothes and the dress fit as they are, as the owner expected. Head sizes 85, 90 and 95% shown; 90% recommended
+  (100% looked like a big-headed toy, 80% like a small adult).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
