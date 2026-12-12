@@ -471,6 +471,14 @@ they are easy to change):
 4. Upper / lower chest across each breast: the edge at 20 runs from the dome patch's edge straight in to its tip
    (about 19.4 on the feminine bodies, 20.7 on the masculine), so both regions stay on the front.
 
+**Children** (owner, 2026-12; being built, `docs/NOTES.md` 4zzzzd). Few children in the game will matter; most will
+be background, so there is no variety of children's bodies. One child body, "slightly before puberty starts",
+androgynous; a simple scale makes one a little younger. No toddlers; a baby, if ever, is an object to be held or
+placed in a crib. The child is made from the thin androgynous adult, its proportions changed. Its head is any of
+the existing heads, scaled, with nothing else changed. Wearing the adults' clothes would be a plus, worth some cost
+but not a lot; the owner expects them to fit if the body is built right. Nothing is ever tested on the child
+unless the work is about children or the owner asks (CLAUDE.md).
+
 **Not decided yet** (the owner's to settle; `lowpoly/README.md` has the detail): how far each facial hair length
 grows out; the mouth's shapes (an expression, a mouth with eyes, is the game's to define, not the editor's); the polygon budget (the editor warns above 1000 polygons drawn); and the final shape of the masculine
 clay (good enough for the time being, owner 2026-12). Sleeves at the shoulder are settled: the shrug is built ("The shoulder
@@ -492,8 +500,8 @@ pixel-art-shaded voxel figures. Parts of it:
 5. **Editor** — an in-engine tool for creating wardrobe items and faces (and later editing bodies).
 6. **Runtime** — assembling a dressed character and animating it with rigid parts.
 
-Out of scope for now: children (they will get their own model and clothing later), physics cloth, LOD, final
-animation set. (Held items were out of scope; they are in now: section 7.5.)
+Out of scope for now: physics cloth, LOD, final animation set. (Children were out of scope; one child body is in
+now: section 0, "Children".) (Held items were out of scope; they are in now: section 7.5.)
 
 **Engine: Godot 4.** Chosen because its scenes and resources are plain text and editor tools are easy to write, which
 suits building with Claude Code. Use the current stable 4.x release. *Recommended:* GDScript (works directly in

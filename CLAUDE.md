@@ -90,6 +90,11 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   tries clothes on the twelve key bodies, which hold the extremes of both values. Do not run `--wide` (clothes on the
   bodies in between) unless the owner asks: it took most of an hour, and they report what looks wrong in between
   (owner, 2026-12).
+- **No tests against the child body** unless the work is explicitly about children or the owner asks (owner,
+  2026-12: "I would never want ANY tests done vs the child body, unless explicitly about them or explicitly asked
+  for"). The child is not a key body: `check.py`, the sheets and the Godot tests leave it out by default, and its
+  own checks run only when asked for. A change elsewhere that breaks the child is accepted; most children in the
+  game are background characters.
 - A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole
   figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
 - `lowpoly/` reads the game's wardrobe, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
