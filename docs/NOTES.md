@@ -4636,6 +4636,16 @@ owner's look before the Godot twin and the editor's menu. About an hour and a ha
   adult's 42, 0.80, about right for ten or eleven; the scale slider's −2 takes that to about 0.74. The everyday
   clothes and the dress fit as they are, as the owner expected. Head sizes 85, 90 and 95% shown; 90% recommended
   (100% looked like a big-headed toy, 80% like a small adult).
+- **The owner's look** (2026-12): "90% head seems about right." And: "Give the front of the torso less definition,
+  and make the butt flatter. (I want to de-sexualize the child body as much as possible.)"
+  - The seat: the glute half as deep (derive's seat 0.5), the belly's front level with the chest's. The owner:
+    "The butt from A looks about right."
+  - The chest: the dome patch drawn halfway to a skin spanned across its edge went from convex to concave ("it does
+    too much ... We're looking for flat and even"); a fifth or a third of the way still shows two round shapes. No
+    patch on the chest at all, plain rows like the back, is flat and even, and the clothes fit it
+    (`build/child_chest_options.png`, bottom row). Its cost: the child no longer has the adults' polygon layout, and
+    two steps in body.py take one layout for every body (which patch polygons are cut the other way, and which
+    corners follow a clavicle, by number); the child gets its own. Python only: the game reads both from the file.
 
 ## 5. Still open, for the owner
 
