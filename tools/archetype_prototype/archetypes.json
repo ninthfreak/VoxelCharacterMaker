@@ -1,0 +1,115 @@
+{
+  "people": {
+    "name": "People",
+    "people": {
+      "body_short": [[false, 14], [true, 1]],
+      "body_type": {"from": 0, "to": 100},
+      "body_build": [[{"from": 30, "to": 70}, 4], [{"from": 0, "to": 30}, 1], [{"from": 70, "to": 100}, 1]],
+      "scale": [[0, 3], [-1, 2], [1, 2], [-2, 1], [2, 1]],
+      "age_lines": [["none", 5], ["middle_aged", 3], ["senior", 2], ["elderly", 1]],
+      "head_shape": [["round", 1], ["boxy", 1], ["diamond", 1], ["strong", 1], ["heart", 1]],
+      "ears": [["usual", 8], ["small", 1], ["large", 1]],
+      "skin_tone": [["pale", 1], ["light", 1], ["tan", 1], ["medium", 1], ["brown", 1], ["deep", 1]],
+      "hair_color": [["black", 3], ["dark brown", 3], ["brown", 3], ["light brown", 2], ["dark blond", 1], ["blond", 1], ["red", 1], ["auburn", 1]],
+      "eye_color": [["brown", 4], ["hazel", 2], ["amber", 1], ["green", 1], ["blue", 2], ["gray", 1]],
+      "eye_size": [[0, 3], [-1, 1], [1, 1]],
+      "hair": [["Short back and sides", 3], ["Buzz cut", 1], ["Fade", 1], ["Undercut, swept", 1], ["Spiky", 1],
+        ["Bob with bangs", 2], ["Shoulder length", 2], ["Long, parted", 2], ["Ponytail", 2], ["Bun", 1]],
+      "glasses": [["none", 12], ["round", 1], ["square", 1]]
+    },
+    "rules": [
+      {"when": {"body_type": {"to": 50}}, "aspect": "facial_hair", "only": [{}]},
+      {"when": {"body_type": {"from": 51}}, "items": ["skirt", "bodice", "wrap_skirt", "robe_skirt"]},
+      {"when": {"body_type": {"to": 40}}, "is": {"long_lashes": [[true, 1], [false, 1]]}},
+      {"when": {"body_type": {"to": 40}}, "aspect": "hair", "times": 0.1,
+        "not": ["Buzz cut", "Fade", "Undercut, swept", "Spiky", "Balding", "Bald", "Mohawk"]},
+      {"when": {"body_type": {"from": 60}}, "aspect": "hair", "times": 0.1,
+        "not": ["Bob with bangs", "Shoulder length", "Long, parted", "Bun"]},
+      {"when": {"age_lines": ["senior", "elderly"]}, "is": {"hair_color": [["gray", 4], ["white", 3], ["dark brown", 1]]}},
+      {"when": {"age_lines": ["elderly"], "body_type": {"from": 60}}, "is": {
+        "hair": [["Balding", 3], ["Bald", 1], ["Short back and sides", 2]]}},
+      {"when": {"body_child": true}, "is": {"age_lines": [["none", 1]], "glasses": [["none", 1]]}},
+      {"when": {"body_child": true}, "aspect": "facial_hair", "only": [{}]},
+      {"when": {"body_child": true}, "items": ["pitchfork", "hoe", "spear", "sword", "shield"]}
+    ]
+  },
+
+  "soldier": {
+    "name": "Soldier", "parent": "people",
+    "people": {
+      "body_short": [[false, 1]],
+      "body_type": [[{"from": 60, "to": 100}, 3], [{"from": 0, "to": 40}, 1]],
+      "body_build": {"from": 25, "to": 65},
+      "scale": [[0, 3], [-1, 1], [1, 2]],
+      "age_lines": [["none", 6], ["middle_aged", 2]],
+      "hair": [["Buzz cut", 3], ["Short back and sides", 3], ["Fade", 2], ["Ponytail", 2], ["Bun", 2]],
+      "facial_hair": [[{}, 6], [{"mustache": "short"}, 2],
+        [{"mustache": "stubble", "sideburns": "stubble", "goatee": "stubble", "cheeks": "stubble"}, 2],
+        [{"mustache": "short", "sideburns": "short", "goatee": "short", "cheeks": "short"}, 1]],
+      "glasses": [["none", 1]]
+    },
+    "rules": [
+      {"when": {"body_type": {"from": 60}}, "aspect": "hair", "not": ["Ponytail"], "times": 0.1},
+      {"when": {"right_hand_id": ["sword"]}, "items": ["sword"]}
+    ],
+    "kit": [
+      {"slot": "uniform", "choices": [
+        [[{"item": "tunic", "palettes": ["north", "south"]}, {"item": "trousers", "palettes": ["north", "south"]}, {"item": "boots"}], 1]]},
+      {"slot": "head", "choices": [
+        [[{"item": "helmet"}], 3], [[{"item": "cap", "palettes": ["north", "south"]}], 1], [[], 1]]},
+      {"slot": "cloak", "choices": [
+        [[], 5], [[{"item": "cloak", "palettes": ["north", "south"]}], 1]]},
+      {"slot": "right hand", "at": "right_hand", "choices": [
+        [[{"item": "spear"}], 3], [[{"item": "sword"}], 2]]},
+      {"slot": "left hand", "at": "left_hand", "choices": [
+        [[{"item": "shield", "palettes": ["north", "south"]}], 1], [[], 1]]},
+      {"slot": "hip", "at": "left_hip", "choices": [
+        [[{"item": "sword"}], 2], [[], 1]]}
+    ]
+  },
+  "soldier_north": {
+    "name": "Northern soldier", "parent": "soldier", "common": 1,
+    "palettes": ["north"],
+    "people": {
+      "skin_tone": [["pale", 3], ["light", 3], ["tan", 1]],
+      "hair_color": [["blond", 3], ["dark blond", 3], ["light brown", 2], ["red", 1], ["brown", 1]],
+      "eye_color": [["blue", 3], ["gray", 2], ["green", 1], ["hazel", 1]]
+    }
+  },
+  "soldier_south": {
+    "name": "Southern soldier", "parent": "soldier", "common": 1,
+    "palettes": ["south"],
+    "people": {
+      "skin_tone": [["tan", 2], ["medium", 3], ["brown", 3], ["deep", 2]],
+      "hair_color": [["black", 4], ["dark brown", 3], ["brown", 1]],
+      "eye_color": [["brown", 5], ["amber", 1], ["hazel", 1]]
+    }
+  },
+
+  "farmer": {
+    "name": "Farmer", "parent": "people",
+    "people": {
+      "body_child": [[false, 7], [true, 1]],
+      "body_build": [[{"from": 40, "to": 100}, 3], [{"from": 10, "to": 40}, 1]],
+      "skin_tone": [["pale", 1], ["light", 3], ["tan", 3], ["medium", 1]],
+      "facial_hair": [[{}, 4],
+        [{"mustache": "stubble", "sideburns": "stubble", "goatee": "stubble", "cheeks": "stubble"}, 2],
+        [{"mustache": "short", "sideburns": "short", "goatee": "short", "cheeks": "short"}, 2],
+        [{"mustache": "medium", "sideburns": "medium", "goatee": "medium", "cheeks": "medium"}, 2],
+        [{"mustache": "medium", "mustache_shape": "walrus"}, 1]]
+    },
+    "kit": [
+      {"slot": "clothes", "choices": [
+        [[{"item": "tunic", "palettes": ["default", "rust"]}, {"item": "trousers", "palettes": ["default", "charcoal"]}], 4],
+        [[{"item": "shirt"}, {"item": "trousers", "palettes": ["default", "denim"]}, {"item": "suspenders", "palettes": ["default"]}], 3],
+        [[{"item": "shirt"}, {"item": "trousers", "palettes": ["denim"]}, {"item": "bib", "palettes": ["default"]}, {"item": "suspenders", "palettes": ["denim"]}], 3],
+        [[{"item": "bodice", "palettes": ["default"]}, {"item": "skirt", "palettes": ["default"]}], 2],
+        [[{"item": "bodice", "palettes": ["moss"]}, {"item": "skirt", "palettes": ["moss"]}], 2],
+        [[{"item": "shirt"}, {"item": "skirt"}], 3]]},
+      {"slot": "feet", "choices": [[[{"item": "boots"}], 1]]},
+      {"slot": "hat", "choices": [[[], 3], [[{"item": "straw_hat"}], 2]]},
+      {"slot": "right hand", "at": "right_hand", "choices": [
+        [[], 4], [[{"item": "pitchfork"}], 1], [[{"item": "hoe"}], 1]]}
+    ]
+  }
+}

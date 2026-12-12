@@ -1102,6 +1102,25 @@ into the head), and one more skirt length (wardrobe file version 23):
   the twelve key bodies and six between; the same clothes uncut are 666 (1240). The cuts add about a third.
 - `lowpoly/front.py`, `core/lowpoly/lowpoly_front.gd`, checked corner for corner; `lowpoly/renders/suits.png`.
 
+### 7.8 Two ways to define a character: a person, an archetype (owner, 2026-12; first pass)
+
+- **A specific person** is a saved character (7.1): one body, face and hair. What it wears and holds in the file is
+  what it starts in; the game keeps an inventory and changes both on its node (`GameCharacter.wear`, `hold`).
+- **An archetype** (`core/archetype.gd`) is a kind of person the game makes many of: a soldier, a farmer. It rolls
+  an ordinary character from a number, the same number always the same person, so the game keeps one number for
+  each background character.
+  - *People*: for each aspect (body, age, head, skin, hair, face), a range or a list of choices and how common each
+    is.
+  - *Kit*: slots (clothes, a hat, each hand, a hip), each a list of choices of one or more items, the palettes
+    each may come in, and how common; nothing is a choice.
+  - *Groups under groups*: a group takes everything from the one above and says what differs (a region's people
+    and its uniform's palette). Rolling a group with groups under it rolls one of them.
+  - *Rules* for things that go together (owner: "prevent things like full beards on feminine bodies, or at least
+    make them rare"): when something already rolled is so, some choices are never chosen or are rare, or an aspect
+    is something else instead.
+- **Not built yet**: archetypes in the wardrobe file, the game node building from one, and the editor's page for
+  them (it must make the roster of clothes and equipment). `docs/NOTES.md` 4zzzze.
+
 ---
 
 ## 8. Editor (in Godot)

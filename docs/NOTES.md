@@ -4693,6 +4693,66 @@ owner's look before the Godot twin and the editor's menu. About an hour and a ha
     it, checks the rig against `LowpolyPose` with the head at 90%, the character's switch and file, and works the
     editor's Child switch with the mouse. The main expected file is unchanged.
 
+## 4zzzze. Archetypes, a first pass (owner, 2026-12: "We need to work on how we define a character, mostly in terms of saved files. I can think of two ways I want to define them.")
+
+**The owner's two definitions.**
+- *A specific person*: "a specific body, hairstyle, etc. Clothing and items could vary for them, they'd have a
+  connected inventory and the game engine would have logic for what they have equipped and when." Nothing to build:
+  a saved character is one, its clothes and held items what it starts in, and `GameCharacter` already changes both
+  for its node alone (`wear`, `wear_outfit`, `hold`, `carry`). The inventory is the game's.
+- *An archetype*: "ranges for different body types and appearance attributes, and at what frequency they'd occur",
+  one outfit picked at random, the palettes it may come in, what is likely held; a soldier with "only subtle
+  variations on their clothing, with a single possible palette because they wear uniforms", a farmer with "a wider
+  variety of potential clothes, but of course only ones appropriate for a farmer"; and "sub-groupings that restrict
+  beyond the initial group ... one soldier or guard archetype and then groups underneath it for specific regions
+  or affiliations".
+
+**The shape proposed, and agreed to as a start** ("Go ahead and get started"): an archetype rolls an ordinary
+character from a number, so everything after the roll is what exists. People half (each value a range or a list
+with how common), kit half (slots of choices), groups under groups.
+
+**The owner on two weak spots.**
+- Things that go together: "I'd like to be able to prevent things like full beards on feminine bodies, or at least
+  make them rare. Maybe a system of adding restrictions/checks for after a character is rolled? Or however you
+  think it's best to implement."
+- The same people under two jobs (northern farmers and northern soldiers): "I don't mind the idea of nesting as
+  much as possible, if it's a straightforward system that's easy to build. If it's not, I don't see this kind of
+  duplication being much of a problem." So: one parent for each group, and nothing borrowed across.
+
+**Built: the roll** (`core/archetype.gd`; its header says what it reads). Not in the wardrobe file yet and not in
+the editor; no Python twin, since it makes no shape (as the scale has none).
+- *Rules, not checks after.* A check after the roll can only throw a person away and roll again: it cannot say
+  "rare", and it shifts everything else that person had. A rule is applied as each aspect is rolled, and looks back
+  at what came before (body first, then age, then the face and hair, then the kit slot by slot).
+- *Two kinds of rule, and why.* The first try had one kind: "when the body type is feminine, the hair is one of
+  these", taking the place of the group's list. In the first picture a northern soldier had long hair: the general
+  rule at the top had thrown out the soldiers' own list of cuts. So a rule now either **thins** (these choices never,
+  or a tenth as often: leaves every group's own list alone, and so can be said once at the top for every group
+  under it) or says what an aspect **is** instead (a senior's hair is gray or white, whatever the region's colors).
+  Thinning also reaches the kit by item: no skirt on a masculine body, no farm tool in a child's hand, no sword
+  at the hip with one in the hand.
+- *Palettes by group.* A group can name the palettes it wears; every piece that has one of them takes it. The
+  soldier's roster is written once, and "Northern" says only `north` and its people.
+- *The dice.* Each aspect and slot is rolled from the number, the group the person landed in and its own name, so
+  a change to one list changes nothing else about anybody. (Without the group, northern soldier 1 and southern
+  soldier 1 were the same person in two colors: seen in the first pictures.) The seed is a SHA-256 of them: Godot's
+  string hash gave close seeds for close numbers, and 934 northerners in 2000 where 1000 were due.
+
+**Looked at** (`tools/archetype_crowd.gd` draws a row of rolled people; pictures in `build/archetypes/`): a soldier
+with a northern and a southern group under it, and a farmer, written by hand (`tools/archetype_prototype/`) over the
+starter wardrobe with a helmet, a cap, a straw hat, a sword, a spear, a shield, a pitchfork and a hoe added. Twelve of each at full size,
+fourteen at game size. Over 3000 rolls of each: no facial hair at a body type of 50 or under, no skirt over 50, no
+child with a tool, lines or a beard, every uniform piece in its region's palette, half northern, the body types
+even, and the same number the same person every time.
+
+**Weak spots.**
+- The prototype's spear stands a little under the ground on a small figure, and the shield hangs edge-on at the
+  side: the quick items' own, not the roll's.
+- A rule's `when` can only look at one field at a time against a range or a list (and several fields, all of which
+  must hold). "Either of these" needs two rules.
+- A choice of several fields (facial hair, a hair style not in stock) is matched by a rule only as a whole.
+- Nothing yet says what happens to a number when a group gains a sub-group: the person lands in one of them.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

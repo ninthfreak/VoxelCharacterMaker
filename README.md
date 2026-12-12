@@ -264,6 +264,15 @@ skirt`, `--view back`, `--set body_id=female_short` (or a body in between:
 `body_id=mix_25_75`), `--scroll PX`,
 `--name FILE`. Drop `xvfb-run -a` on a machine with a display.
 
+To look at a crowd rolled from an archetype (`core/archetype.gd`; a first pass,
+read from a JSON file until the wardrobe file keeps them; the hand-written
+soldier and farmer of the first look are in `tools/archetype_prototype/`, with
+`--group soldier`, `soldier_north`, `soldier_south` or `farmer`):
+
+```bash
+xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --wardrobe tools/archetype_prototype/wardrobe.vxwardrobe.json --archetypes tools/archetype_prototype/archetypes.json --group farmer
+```
+
 The project renders with Forward+, which needs Vulkan. On a machine with no
 graphics card (a cloud container), install the software Vulkan driver
 (`apt-get install mesa-vulkan-drivers`, which is lavapipe) so the pictures are
