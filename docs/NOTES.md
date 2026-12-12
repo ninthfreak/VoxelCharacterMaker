@@ -4610,6 +4610,8 @@ owner's look before the Godot twin and the editor's menu. About an hour and a ha
 - **Weak spots**: dragging a copy on a hat's oval moves the part a little less or more than the pointer across
   (the oval's shift is not undone); copies can overlap at high counts; a mirrored ring started far from the front
   runs past the back into its mirror. None shows at game size.
+- **The owner's verdict** (2026-12), on the laurel made from mirrored rings and the Ring menu: "Okay, that works
+  well."
 
 ## 5. Still open, for the owner
 
