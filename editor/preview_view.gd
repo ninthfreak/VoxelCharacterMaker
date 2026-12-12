@@ -48,8 +48,12 @@ const UNUSED := Color(1, 1, 1, 0.45)
 ## is shown. And the one chosen among them (-1 for none): a plate on the ground under it says which.
 var crowd: Array[LowpolyRig] = []
 var crowd_chosen := -1: set = set_crowd_chosen
+var crowd_rows := 1                  ## in how many rows the crowd stands
 const CROWD_SPACING := 0.8           ## meters from one of a crowd to the next
 const CROWD_DEPTH := 0.45            ## how much nearer than its middle a crowd seen from the front is
+const CROWD_STEP_UP := 2.2           ## rows stand on steps: meters from one step up to the next, at least
+const CROWD_STEP_BACK := 1.2         ## and back; a step is as deep
+const CROWD_STEP_CLEAR := 0.15       ## room between a number over a head and the step above
 
 var _container: SubViewportContainer = null
 var _viewport: SubViewport = null
@@ -69,6 +73,7 @@ var _shot: SubViewport = null
 var _shot_camera: OrbitCamera = null
 var _crowd_extra: Array[LowpolyRig] = []     ## the rigs of a crowd after the first
 var _crowd_numbers: Array[Label3D] = []
+var _crowd_steps: Array[MeshInstance3D] = []          ## the ground under each row above the first
 var _crowd_plate: MeshInstance3D = null
 
 
@@ -235,7 +240,11 @@ func set_pose(name: String) -> void:
 ## Show several figures standing in a row (the Archetypes tab: people rolled from an archetype), the first at the
 ## left as seen from the front. `numbers` are said above their heads. A rig is built again only where its figure is
 ## another than it had, so a change that leaves a person as they were costs nothing for them.
-func show_crowd(figures: Array, flat: bool, numbers: Array = []) -> void:
+##
+## With `across` (how many stand in a row) fewer than there are, they stand in rows, read as a page is: the first
+## row at the top. Rows stand on steps, each higher and further back than the one in front, so that nobody hides
+## anybody; and the view is flat (OrbitCamera.always_flat), so that every row is seen from the same angle.
+func show_crowd(figures: Array, flat: bool, numbers: Array = [], across: int = 0) -> void:
 	showing_item = false
 	item_stage.visible = false
 	lowpoly_rig.visible = true
@@ -266,18 +275,41 @@ func show_crowd(figures: Array, flat: bool, numbers: Array = []) -> void:
 		_crowd_numbers.append(said)
 	while _crowd_numbers.size() > figures.size():
 		(_crowd_numbers.pop_back() as Label3D).queue_free()
+	var in_row := figures.size() if across <= 0 else mini(across, figures.size())
+	var rows := 1 if in_row <= 0 else int(ceil(float(figures.size()) / in_row))
+	var was_rows := crowd_rows
+	crowd_rows = rows
+	camera.always_flat = rows > 1
+	var tallest := 0.0
 	for i in figures.size():
 		var rig := crowd[i]
-		rig.position = Vector3((0.5 * (figures.size() - 1) - i) * CROWD_SPACING, 0, 0)
 		var figure: LowpolyFigure = figures[i]
 		if figure != null and (rig.figure != figure or rig.flat_shading != flat):
 			rig.figure = null
 			rig.flat_shading = flat
 			rig.build(figure, Poses.get_pose(pose_name))
 		rig.visible = figure != null
+		tallest = maxf(tallest, rig.figure_aabb("").end.y)
+	# A step is high enough for the tallest of them, the number over their head and some room.
+	var step_up := maxf(CROWD_STEP_UP, tallest + 0.14 + 0.16 + CROWD_STEP_CLEAR)
+	for i in figures.size():
+		var rig := crowd[i]
+		var up := rows - 1 - i / in_row                       # the first row is the highest
+		rig.position = Vector3((0.5 * (in_row - 1) - i % in_row) * CROWD_SPACING, up * step_up, up * CROWD_STEP_BACK)
 		_crowd_numbers[i].text = String(numbers[i]) if i < numbers.size() else ""
 		_crowd_numbers[i].position = rig.position + Vector3(0, rig.figure_aabb("").end.y + 0.14, 0)
-	_ground.scale = Vector3(maxf(1.0, (figures.size() * CROWD_SPACING + 1.0) / 2.4), 1, 1)
+	var wide := maxf(1.0, (in_row * CROWD_SPACING + 1.0) / 2.4)
+	_ground.scale = Vector3(wide, 1, 1.0 if rows == 1 else CROWD_STEP_BACK / 2.4)
+	while _crowd_steps.size() < rows - 1:
+		var step := _ground.duplicate() as MeshInstance3D
+		_viewport.add_child(step)
+		_crowd_steps.append(step)
+	while _crowd_steps.size() > rows - 1:
+		(_crowd_steps.pop_back() as MeshInstance3D).queue_free()
+	for i in _crowd_steps.size():
+		_crowd_steps[i].scale = _ground.scale
+		_crowd_steps[i].position = Vector3(0, (i + 1) * step_up - 0.001, (i + 1) * CROWD_STEP_BACK)
+		_crowd_steps[i].visible = true
 	if _crowd_plate == null:
 		_crowd_plate = MeshInstance3D.new()
 		var disc := CylinderMesh.new()
@@ -292,6 +324,8 @@ func show_crowd(figures: Array, flat: bool, numbers: Array = []) -> void:
 		_crowd_plate.material_override = plate_material
 		_viewport.add_child(_crowd_plate)
 	set_crowd_chosen(crowd_chosen if crowd_chosen < figures.size() else -1)
+	if rows != was_rows:                                      # another number of rows is another picture: all of it
+		camera.moved_by_user = false
 	if first or (not camera.moved_by_user and was.size != _crowd_bounds().size):
 		fit_if_untouched()
 
@@ -306,7 +340,8 @@ func set_crowd_chosen(index: int) -> void:
 		_crowd_plate.position = crowd[index].position + Vector3(0, 0.002, 0)
 
 
-## The bounds of the whole crowd, each figure as it is at 100% (as fit_view frames one figure).
+## The bounds of the whole crowd, each figure as it is at 100% (as fit_view frames one figure), with the number
+## over the head of each where they stand in rows (a flat view has no room to spare for them).
 func _crowd_bounds() -> AABB:
 	var all := AABB()
 	var any := false
@@ -315,6 +350,8 @@ func _crowd_bounds() -> AABB:
 			continue
 		var b := rig.figure_aabb("")
 		var one := AABB(b.position / rig.figure.scale + rig.position, b.size / rig.figure.scale)
+		if crowd_rows > 1:
+			one = one.expand(Vector3(rig.position.x, rig.position.y + b.end.y + 0.3, rig.position.z))
 		all = all.merge(one) if any else one
 		any = true
 	return all
@@ -402,7 +439,8 @@ func fit_if_untouched() -> void:
 
 ## A picture of what the view shows, `px` pixels square, from one of the camera's views (OrbitCamera.VIEWS), framed
 ## on the whole figure (or the item shown on its own), or on the head (`close_up`). A row of people (an archetype's)
-## is drawn twice as wide and three quarters as tall, framed on all of them. A camera of its own takes it,
+## is drawn twice as wide and three quarters as tall, and taller by half for each row more, framed on all of them
+## and flat where the view is. A camera of its own takes it,
 ## looking at the same scene, so the view on screen does not move (Claude looks with this: McpService). It takes two
 ## frames. null if nothing was drawn.
 func picture(view_name: String, close_up: bool, px: int) -> Image:
@@ -416,7 +454,8 @@ func picture(view_name: String, close_up: bool, px: int) -> Image:
 		_shot.add_child(_shot_camera)
 		add_child(_shot)
 	var row := crowd.size() > 1 and not close_up        # a row of people is drawn wide, each as large as can be
-	_shot.size = Vector2i(px * 2, px * 3 / 4) if row else Vector2i(px, px)
+	_shot.size = Vector2i(px * 2, px * (1 + 2 * crowd_rows) / 4) if row else Vector2i(px, px)
+	_shot_camera.always_flat = row and crowd_rows > 1
 	var bounds := AABB()
 	if showing_item:
 		bounds = item_stage.bounds

@@ -4904,6 +4904,43 @@ front, from three quarters and from the back, and a kept person.
 - The count's bands for body type and build are fixed at twenty wide.
 - A mask rolled 136 times in the first 300 where the lists make about 113 likely. Tried over 20,000: even. Chance.
 
+## 4zzzzi. Sixteen or twenty-four people in the Archetypes view (owner, 2026-12: "8 is pretty good, but I would enjoy more")
+
+**What was built.** A menu in the bar's People group, beside "Roll again": 8, 16 or 24
+(`ArchetypesWorkspace.SIZES`, `crowd_size`). `PreviewView.show_crowd` takes how many stand in a row;
+`OrbitCamera.always_flat`. Claude's `look` takes the same `count`. SPEC.md 7.8 and 8. No shape changes.
+
+- *Rows of eight, read as a page*: the first row at the top. "Roll again" and "<" go by as many as stand there.
+- *Steps, not rows in depth.* People standing behind people are hidden from the front, which is where a mix is
+  judged. So each row stands on a step, higher and further back than the one in front (2.2 m up, or more for a
+  tall crowd, and 1.2 m back): whole from the front, a grandstand from three quarters, and three rows from above.
+- *Flat.* In perspective the lowest of three rows is seen from some 20 degrees above (hat brims over faces) and
+  the highest from below. A flat view sees every row from the same angle, as a sheet does, and stays flat when
+  it is turned by hand. Eight in one row are in perspective, as they were.
+- *Fitted again.* Another number of rows is another picture, so it is fitted into view even where the view had
+  been moved by hand. The camera may now stand 24 m back (it was 12: three rows did not fit).
+- *It is the view's choice, not the file's*: no undo step, kept while the editor is open (through visits to other
+  tabs), eight again at the next start.
+- *Size.* At the app's size (1600 by 900) sixteen come out 6% smaller than eight (273 pixels from feet to number
+  against 290), twenty-four about two thirds the size.
+- *Time*, in the container, without a graphics card: about 0.11 to 0.2 s a person. A roll of everybody is about
+  0.9 to 1.7 s for eight, 1.7 to 2.6 s for sixteen, 2.7 to 3.7 s for twenty-four (soldiers, farmers). A change
+  that leaves people as they were costs about 0.1 s. Not measured on the owner's machine.
+
+**Checked.** `tests/test_archetype_editor.gd` (`_more_people`), with the pointer on the editor started as the app
+starts it: 16 chosen from the menu; who stands there, in which rows, flat, all in sight from feet to number, no
+row reaching into the one above, nearly as large as eight; Roll again and <; somebody in the second row chosen
+with a click and still chosen among 24; kept as a character; the view turned by hand stays flat; 8 again is as it
+was at first; a visit to another tab. `tests/test_mcp.gd`: `look` with a count, with none, with one that is no
+size. Pictures at the app's size from the front, three quarters and above, and through Claude's connection.
+
+**Weak spots.**
+- With 24 the editor stands still for some seconds at each roll (above). If that is too long on a real machine,
+  the next thing would be to build people a few at a time, so that the tab stays live. Not built.
+- From the left or the right a row is still one person hiding seven.
+- A step is drawn as a floor only; it has no front.
+- Not more than 24: a fourth row would make people about 140 pixels tall at the app's size.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

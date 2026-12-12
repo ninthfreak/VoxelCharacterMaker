@@ -120,7 +120,8 @@ func _process(_delta: float) -> bool:
 			ws.call("show_section", _section)
 		if not _set.is_empty():
 			for key in _set.keys():
-				ws.set(String(key), _set[key])
+				var now: Variant = ws.get(String(key))               # a number stays a number
+				ws.set(String(key), int(String(_set[key])) if now is int else _set[key])
 			ws.call("refresh")
 			ws.call("rebuild")
 		if not _preview.is_empty():

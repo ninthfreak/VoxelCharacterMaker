@@ -461,6 +461,21 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 		and String(job.get("caption", "")).count("\n- ") == ArchetypesWorkspace.CROWD,
 		"look at an archetype: eight of its people from the number given stand on the Archetypes tab, and the caption "
 		+ "says who each is", String(job.get("caption", _text(job))).left(300))
+	var more := ed.mcp.tools.call_tool("look", {"archetype": "farmer", "count": 16.0})
+	t.check(more.has("picture") and ed.archetypes.crowd_size == 16 and ed.archetypes.view.crowd.size() == 16
+		and ed.archetypes.view.crowd_rows == 2 and ed.archetypes.first_number == 1
+		and String(more.get("caption", "")).contains("numbers 1 to 16") and String(more.get("caption", "")).contains("2 rows of 8")
+		and String(more.get("caption", "")).count("\n- ") == 16,
+		"look with a count: sixteen stand in two rows on the tab, and the caption says who each is",
+		String(more.get("caption", _text(more))).left(200))
+	var as_shown := ed.mcp.tools.call_tool("look", {"archetype": "soldier"})
+	t.check(as_shown.has("picture") and ed.archetypes.crowd_size == 16 and String(as_shown.get("caption", "")).count("\n- ") == 16,
+		"with no count, as many as the tab shows")
+	t.check(bool(_call(ed, "look", {"archetype": "farmer", "count": 12.0})["isError"])
+		and _text(_call(ed, "look", {"archetype": "farmer", "count": 12.0})).contains("8, 16, 24") and ed.archetypes.crowd_size == 16,
+		"a count that is no size of the tab is refused, with the sizes", _text(_call(ed, "look", {"archetype": "farmer", "count": 12.0})))
+	t.check(ed.mcp.tools.call_tool("look", {"archetype": "farmer", "count": 8.0}).has("picture") and ed.archetypes.crowd_size == 8
+		and ed.archetypes.view.crowd.size() == 8, "and eight again")
 	t.check(bool(_call(ed, "look", {"archetype": "farmer", "close_up": true})["isError"])
 		and bool(_call(ed, "look", {"archetype": "farmer", "character": kept_who.id})["isError"])
 		and bool(_call(ed, "look", {"archetype": "pirate"})["isError"]),

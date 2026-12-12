@@ -144,7 +144,8 @@ items.)
 - **Archetypes** -- kinds of person the game makes many of (a soldier, a
   farmer). A saved character is one person; an archetype rolls one from a
   number, the same number always the same person. The view shows eight people
-  rolled from the archetype chosen; **Roll again** shows the next eight. Click
+  rolled from the archetype chosen; **Roll again** shows the next eight. The
+  menu beside it makes that 16 or 24, in rows of eight. Click
   one and press **Keep as a character** to make them a saved character.
   The archetypes are a tree: a group under another takes everything from it
   and says only what differs (New, New under, Copy, Delete; the name box).
@@ -187,7 +188,7 @@ does it (`GameCharacter`), walking on the spot, with no editor involved.
 While the editor is open, Claude can work in it: make and change characters,
 clothes, hats, held items and archetypes, look at them from any side, undo, and
 save. With an archetype it can also roll people and count how often each thing
-comes up, look at eight of them in a row, and keep one as a character. Every
+comes up, look at 8, 16 or 24 of them in rows, and keep one as a character. Every
 change shows in the editor at once and is one step of its undo (Ctrl+Z), so you
 can watch, take over, or take a change back. Nothing is written to the file
 until Claude saves, and Claude is told to save only when you want it to.

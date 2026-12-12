@@ -884,7 +884,12 @@ func _look(args: Dictionary) -> Dictionary:
 		var number: Variant = _int_of(args.get("number", 1))
 		if number == null or int(number) < 1:
 			return answer("number must be a whole number, 1 or more: the first of the eight people shown.", true)
-		return archetypes.look(kind_id, int(number), view)
+		var count: Variant = _int_of(args.get("count", 0))
+		if args.has("count") and (count == null or not ArchetypesWorkspace.SIZES.has(int(count))):
+			return answer("count must be one of %s: how many people stand in the picture, in rows of %d." % [
+				", ".join(PackedStringArray(ArchetypesWorkspace.SIZES.map(func(n: int) -> String: return str(n)))),
+				ArchetypesWorkspace.CROWD], true)
+		return archetypes.look(kind_id, int(number), view, int(count))
 	if not who_id.is_empty() and w.character(who_id) == null:
 		return answer("There is no character '%s'." % who_id, true)
 	var it := w.item(item_id) if not item_id.is_empty() else null

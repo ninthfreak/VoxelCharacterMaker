@@ -167,8 +167,8 @@ func reference_topic() -> Dictionary:
 			"Read an archetype there is before making one (list_wardrobe, get_archetype): it is the best example.",
 			"Never and rare thin a group's own list, so a rule said once at the top holds for every group under it.",
 			"Each aspect and each slot is rolled on its own: a hat added to a kit changes nobody's face.",
-			"After a change, look (archetype) for a picture of eight of them, and roll_archetype to count how often "
-				+ "each thing comes up: 'rare' cannot be judged from eight.",
+			"After a change, look (archetype) for a picture of them (8, 16 or 24), and roll_archetype to count how "
+				+ "often each thing comes up: 'rare' cannot be judged from a picture.",
 			"Items in a kit are ids of the wardrobe's items: clothes and hats for 'worn', held items elsewhere. Make "
 				+ "an item first if the kit needs one.",
 		]}))
@@ -758,13 +758,18 @@ func keep_rolled(args: Dictionary) -> Dictionary:
 		% [name, kept.id] + "How it is drawn:\n%s%s" % [editor.preview.summary_text(kept), tools._warnings(editor.preview)])
 
 
-## What to draw for look: the eight people from `number`, on the Archetypes tab.
-func look(id: String, number: int, view: String) -> Dictionary:
+## What to draw for look: the people from `number`, on the Archetypes tab; `count` of them (one of the tab's sizes),
+## or as many as the tab shows (0).
+func look(id: String, number: int, view: String, count: int = 0) -> Dictionary:
 	if _w().archetype(id) == null:
 		return _no_such(id)
-	_show(id, number)
 	var ws := editor.archetypes
+	if count > 0:
+		ws.crowd_size = count
+	_show(id, number)
+	var rows := ws.crowd_size / ArchetypesWorkspace.CROWD
 	return {"picture": {"workspace": ws, "view": view, "close_up": false},
-		"caption": "%s, numbers %d to %d, %s, each with their number above them:\n%s%s" % [_w().archetype(id).name,
-			ws.first_number, ws.first_number + ArchetypesWorkspace.CROWD - 1, McpTools.VIEW_WORDS[view],
-			_said(id, ws.first_number, ArchetypesWorkspace.CROWD), _warnings()]}
+		"caption": "%s, numbers %d to %d, %s, each with their number above them%s:\n%s%s" % [_w().archetype(id).name,
+			ws.first_number, ws.first_number + ws.crowd_size - 1, McpTools.VIEW_WORDS[view],
+			"" if rows == 1 else " (%d rows of %d, the first row at the top)" % [rows, ArchetypesWorkspace.CROWD],
+			_said(id, ws.first_number, ws.crowd_size), _warnings()]}

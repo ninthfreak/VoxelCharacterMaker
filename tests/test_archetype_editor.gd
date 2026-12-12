@@ -15,6 +15,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_by_hand(t, ed)
 	_groups(t, ed)
 	_keeping(t, ed)
+	_more_people(t, ed)
 	_nothing_there(t, ed)
 	_kit(t, ed)
 	_rules(t, ed)
@@ -537,6 +538,121 @@ static func _keeping(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(posed and ws.view.pose_name == ws.pose, "a pose chosen in the bar is everybody's")
 	ws.pose = Poses.REST
 	ws.pose_chosen()
+
+
+## One of the people from their feet to the number over their head, as two points of the window.
+static func _person_span(ws: ArchetypesWorkspace, index: int) -> Array:
+	var rig := ws.view.crowd[index]
+	var origin := ws.view._container.get_global_rect().position
+	var top := rig.position + Vector3(0, rig.figure_aabb("").end.y + 0.3, 0)
+	return [origin + ws.view.camera.unproject_position(rig.position), origin + ws.view.camera.unproject_position(top)]
+
+
+static func _all_in_sight(ws: ArchetypesWorkspace) -> bool:
+	var pane := ws.view._container.get_global_rect()
+	for i in ws.view.crowd.size():
+		var span := _person_span(ws, i)
+		if not pane.has_point(span[0]) or not pane.has_point(span[1]):
+			return false
+	return true
+
+
+## More people than eight: sixteen or twenty-four, in rows of eight, chosen in the bar.
+static func _more_people(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("archetypes tab: sixteen or twenty-four people, in rows")
+	TestEditor._fresh(ed)
+	ed.show_tab("Archetypes")
+	var ws := ed.archetypes
+	var w := ed.wardrobe
+	TestEditor._lay_out(ws)
+	_click_group(ed, ws, "villager")
+	ws.view.camera.look_from(0.0, -8.0)
+	ws.view.camera.moved_by_user = false
+	ws.view.fit_view()
+	var near := ws.view.camera.distance
+	var tall := absf((_person_span(ws, 0)[0] as Vector2).y - (_person_span(ws, 0)[1] as Vector2).y)
+	t.check(_reachable(ed, ws._size) and ws._size.item_count == 3 and ws._size.get_item_text(ws._size.selected) == "8"
+		and not ws._size.tooltip_text.is_empty(),
+		"how many people stand in the view is chosen in the bar, in sight: 8, 16 or 24; 8 at first", ws._size.tooltip_text)
+	t.check(_choose(ed, ws._size, "16"), "16 is chosen with the pointer")
+	var built := 0
+	var same := ws.people.size() == 16
+	for i in ws.view.crowd.size():
+		built += 1 if ws.view.crowd[i].figure != null and ws.view.crowd[i].visible else 0
+		same = same and i < ws.people.size() and ws.people[i].same_as(w.roll("villager", 1 + i))
+	t.check(ws.crowd_size == 16 and ws.view.crowd.size() == 16 and built == 16 and same and ws._shown.text == "1 to 16",
+		"sixteen people stand in the view: numbers 1 to 16", "%d built, %s" % [built, ws._shown.text])
+	var crowd := ws.view.crowd
+	t.check(ws.view.crowd_rows == 2 and crowd[0].position.y > crowd[8].position.y + 1.5
+		and is_equal_approx(crowd[0].position.x, crowd[8].position.x) and crowd[0].position.z > crowd[8].position.z
+		and is_equal_approx(crowd[0].position.y, crowd[7].position.y) and crowd[8].position.y == 0.0,
+		"in two rows of eight, read as a page: the first row above the second, and a step behind it")
+	t.check(ws.view.camera.always_flat and ws.view.camera.projection == Camera3D.PROJECTION_ORTHOGONAL,
+		"the view is flat, so both rows are seen from the same angle")
+	t.check(_all_in_sight(ws), "all sixteen are in sight, from their feet to the numbers over their heads")
+	var apart := true
+	for i in 8:
+		apart = apart and (_person_span(ws, i)[0] as Vector2).y < (_person_span(ws, i + 8)[1] as Vector2).y
+	t.check(apart, "nobody in the second row reaches up to the feet of the first")
+	var tall_now := absf((_person_span(ws, 0)[0] as Vector2).y - (_person_span(ws, 0)[1] as Vector2).y)
+	t.check(tall_now >= tall * 0.9, "sixteen are drawn nearly as large as eight were (within a tenth)",
+		"%.0f px, were %.0f" % [tall_now, tall])
+	_click(ed, ws._roll)
+	t.check(ws.first_number == 17 and ws._shown.text == "17 to 32" and ws.people[0].same_as(w.roll("villager", 17))
+		and ws._roll.tooltip_text.contains("16"), "Roll again shows the next sixteen", ws._shown.text)
+	_click(ed, ws._back)
+	t.check(ws.first_number == 1 and ws._shown.text == "1 to 16", "< goes back as many")
+	# Somebody in the second row is chosen with a click, and stays chosen when more people come to stand.
+	var at := _person_point(ws, 11)
+	_mouse(ed, at, "move")
+	_mouse(ed, at, "press")
+	_mouse(ed, at, "release")
+	t.check(ws.chosen == 11 and ws.view.crowd_chosen == 11 and not ws._keep.disabled and ws.view._crowd_plate.visible
+		and ws.view._crowd_plate.position.distance_to(crowd[11].position) < 0.01,
+		"a click on the fourth of the second row chooses them: the plate lies under them")
+	t.check(_choose(ed, ws._size, "24"), "24 is chosen with the pointer")
+	crowd = ws.view.crowd
+	t.check(ws.crowd_size == 24 and ws.people.size() == 24 and crowd.size() == 24 and ws.view.crowd_rows == 3
+		and ws._shown.text == "1 to 24" and crowd[0].position.y > crowd[8].position.y and crowd[8].position.y > crowd[16].position.y,
+		"twenty-four people stand in three rows", ws._shown.text)
+	t.check(_all_in_sight(ws), "all twenty-four are in sight")
+	t.check(ws.chosen == 11 and ws.view._crowd_plate.position.distance_to(crowd[11].position) < 0.01,
+		"whoever was chosen is still chosen, where they stand now")
+	var before := w.character_ids().size()
+	_click(ed, ws._keep)
+	var kept := w.character("villager_12")
+	t.check(w.character_ids().size() == before + 1 and kept != null and kept.same_as(w.roll("villager", 12).duplicate_as(kept.id, kept.name)),
+		"Keep as a character keeps the one chosen in a lower row", str(w.character_ids()))
+	ed.undo()
+	ed.show_tab("Archetypes")
+	TestEditor._lay_out(ws)
+	# The view turned by hand stays flat; another number of people is fitted into view again.
+	at = ws.view._container.get_global_rect().position + Vector2(40, 40)
+	var yaw := ws.view.camera.yaw
+	_mouse(ed, at, "move")
+	_mouse(ed, at, "press")
+	for step in 6:
+		_point(ed, at + Vector2(12.0 * (step + 1), 0), Vector2(12, 0), true)
+	_mouse(ed, at + Vector2(72, 0), "release")
+	t.check(not is_equal_approx(ws.view.camera.yaw, yaw) and ws.view.camera.moved_by_user
+		and ws.view.camera.projection == Camera3D.PROJECTION_ORTHOGONAL, "turned by hand, the rows stay flat")
+	ws.view.camera.look_from(0.0, -8.0)
+	t.check(_choose(ed, ws._size, "8"), "8 is chosen again")
+	t.check(ws.crowd_size == 8 and ws.people.size() == 8 and ws.view.crowd.size() == 8 and ws.view.crowd_rows == 1
+		and not ws.view.camera.always_flat and ws.view.camera.projection == Camera3D.PROJECTION_PERSPECTIVE
+		and ws.view._crowd_steps.is_empty() and ws._shown.text == "1 to 8",
+		"eight stand in one row again, seen as before", ws._shown.text)
+	t.check(not ws.view.camera.moved_by_user and is_equal_approx(ws.view.camera.distance, near) and _all_in_sight(ws),
+		"and are fitted into view as they were at first", "%.3f, was %.3f" % [ws.view.camera.distance, near])
+	t.check(ws.chosen == -1 and ws._keep.disabled, "somebody who no longer stands there is no longer chosen")
+	# A choice made on one tab is still made after a visit to another.
+	_choose(ed, ws._size, "16")
+	ed.show_tab("Character")
+	ed.show_tab("Archetypes")
+	TestEditor._lay_out(ws)
+	t.check(ws.crowd_size == 16 and ws._size.get_item_text(ws._size.selected) == "16" and ws.view.crowd.size() == 16,
+		"after a visit to another tab, sixteen still stand there")
+	_choose(ed, ws._size, "8")
 
 
 ## A wardrobe with no archetype: everything stands where it was, grayed out, and says what to do.

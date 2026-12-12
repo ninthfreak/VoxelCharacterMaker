@@ -25,7 +25,8 @@ extends Workspace
 ##
 ## The bar's Body and Head are not used here (everybody has their own) and are grayed out; Pose and Shading are.
 
-const CROWD := 8                     ## how many people stand in the view
+const CROWD := 8                     ## how many people stand in a row, and in the view at the least
+const SIZES: Array[int] = [8, 16, 24]          ## how many can stand in the view: one, two or three rows
 const BODY := "Body"
 const FACE := "Face & hair"
 const KIT := "Kit"
@@ -77,6 +78,8 @@ const FACIAL_STYLES := [
 var archetype_id := ""
 ## The number of the first person in the view; each after it is one more.
 var first_number := 1
+## How many people stand in the view: one of SIZES.
+var crowd_size := CROWD
 ## The people in the view, as rolled, and which is chosen (its place in the row; -1 for none).
 var people: Array[CharacterDef] = []
 var chosen := -1
@@ -94,6 +97,7 @@ var _common: Button = null
 var _common_menu: PopupMenu = null
 var _common_note: Label = null
 var _roll: Button = null
+var _size: OptionButton = null
 var _back: Button = null
 var _shown: Label = null
 var _keep: Button = null
@@ -128,18 +132,23 @@ func _build() -> void:
 	if view.camera != null:
 		view.camera.look_from(0.0, -8.0)                 # a row of people is seen whole from the front, a little from above
 	view.set_groups_used([view.body_bar, view.figure_bar.get_child(0)], false, BAR_UNUSED)
+	_size = OptionButton.new()
+	for count in SIZES:
+		_size.add_item(str(count))
+	_size.select(SIZES.find(crowd_size))
+	_size.tooltip_text = "How many people stand in the view, in rows of %d." % CROWD
+	_size.item_selected.connect(func(index: int) -> void: set_crowd_size(SIZES[index]))
 	_back = Button.new()
 	_back.text = "<"
-	_back.pressed.connect(func() -> void: _show_from(first_number - CROWD))
+	_back.pressed.connect(func() -> void: _show_from(first_number - crowd_size))
 	_shown = Label.new()
 	_roll = Button.new()
 	_roll.text = "Roll again"
-	_roll.tooltip_text = "The next %d people of this archetype." % CROWD
-	_roll.pressed.connect(func() -> void: _show_from(first_number + CROWD))
+	_roll.pressed.connect(func() -> void: _show_from(first_number + crowd_size))
 	_keep = Button.new()
 	_keep.text = "Keep as a character"
 	_keep.pressed.connect(_keep_chosen)
-	_bar_group("People", [_back, _shown, _roll, _keep])
+	_bar_group("People", [_size, _back, _shown, _roll, _keep])
 	view.person_clicked.connect(func(index: int) -> void:
 		chosen = index
 		view.crowd_chosen = index
@@ -565,6 +574,18 @@ func _set_common(level: int) -> void:
 
 # ------------------------------------------------------------- the people ---
 
+## How many people stand in the view: one of SIZES. Whoever is chosen stays chosen while they are still there.
+func set_crowd_size(count: int) -> void:
+	if not SIZES.has(count) or count == crowd_size:
+		return
+	crowd_size = count
+	if chosen >= count:
+		chosen = -1
+	if _size != null:
+		_size.select(SIZES.find(count))
+	rebuild()
+
+
 func _show_from(number: int) -> void:
 	first_number = maxi(1, number)
 	chosen = -1
@@ -611,7 +632,7 @@ func rebuild() -> void:
 	var warnings: Array = []
 	var used := {}
 	if archetype() != null:
-		for i in CROWD:
+		for i in crowd_size:
 			var who := w.roll(archetype_id, first_number + i)
 			people.append(who)
 			var said := who.to_json()
@@ -631,7 +652,7 @@ func rebuild() -> void:
 	if chosen >= people.size():
 		chosen = -1
 	view.pose_name = pose
-	view.show_crowd(figures, shading == "flat", numbers)
+	view.show_crowd(figures, shading == "flat", numbers, CROWD)
 	view.crowd_chosen = chosen
 	_refresh_view_tools()
 	_say_status(warnings)
@@ -639,10 +660,13 @@ func rebuild() -> void:
 
 func _refresh_view_tools() -> void:
 	var a := archetype()
-	_shown.text = "%d to %d" % [first_number, first_number + CROWD - 1] if a != null else "nobody"
+	if _size.selected != SIZES.find(crowd_size):
+		_size.select(SIZES.find(crowd_size))
+	_shown.text = "%d to %d" % [first_number, first_number + crowd_size - 1] if a != null else "nobody"
 	_back.disabled = a == null or first_number <= 1
-	_back.tooltip_text = "The %d people before these." % CROWD if not _back.disabled else "These are the first."
+	_back.tooltip_text = "The %d people before these." % crowd_size if not _back.disabled else "These are the first."
 	_roll.disabled = a == null
+	_roll.tooltip_text = "The next %d people of this archetype." % crowd_size
 	_keep.disabled = chosen < 0 or chosen >= people.size()
 	_keep.tooltip_text = "Make the chosen person a saved character, to change by hand on the Character tab." \
 		if not _keep.disabled else "Click one of the people first."
@@ -653,7 +677,7 @@ func _say_status(warnings: Array) -> void:
 	if a == null:
 		editor.show_status_line(self, NO_ARCHETYPE)
 		return
-	var text := "%s: numbers %d to %d" % [a.name, first_number, first_number + CROWD - 1]
+	var text := "%s: numbers %d to %d" % [a.name, first_number, first_number + crowd_size - 1]
 	if chosen >= 0 and chosen < people.size():
 		text += "   |   chosen: %s" % describe(people[chosen], first_number + chosen)
 	var warning := ""
