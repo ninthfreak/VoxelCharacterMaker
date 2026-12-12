@@ -85,6 +85,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 |---|---|
 | Clay bodies (the smooth forms the bodies are cut from) | feminine average (approved), masculine average (first pass, "decent"), androgynous average (2026-12; its shape approved as a mock-up); slim, heavy and short of each, made from the averages: a first pass for the owner to judge (`renders/bodies_builds_clay.png`) |
 | Bodies cut on the clothing regions | all twelve: slim, average, heavy and short, each of the three body types (`renders/bodies_builds.png`). 492 polygons (962 triangles) each without a head, and the same corners and polygons on all twelve: each is the feminine average with its corners moved |
+| The child (owner, 2026-12): one body, slightly before puberty, androgynous; the character's scale makes one younger | built in Python (`clay.CHILD`, `body.py` `CHILD`, `body_child.json`): the thin androgynous adult's proportions, 0.72 as tall below the neck, narrower, a plain chest and a flat seat; any head at 90%, drawn smaller with all that follows it (`pose.transforms` `head_scale`). Its own polygons; not a key body, not mixed. Checked only when asked (`check_child.py`). The game's side is next (`docs/NOTES.md` 4zzzzd) |
 | Bodies in between the twelve (owner, 2026-12: two sliders and a switch) | done, in Python (`body.py` `mix`, `body_data`) and the game (`LowpolyLibrary.body_at`), which agree bit for bit: a body type (feminine 0, androgynous 50, masculine 100), a build (slim 0, average 50, heavy 100) and short or not; the twelve are the key bodies (`renders/bodies_between.png`) |
 | A character's scale (owner, 2026-12): the whole figure 4% bigger or smaller a step, -2 to 2 | done in the game only: the rig draws the figure at that size, and nothing is built differently, so Python has no twin of it (it does not read saved characters) |
 | Region map on the bodies (32 a side, the same bands as the voxel bodies) | done, checked. At the voxel bodies' heights on every body but the short ones, which have the same bands lower |
@@ -461,9 +462,11 @@ rule grown up: four sides and a knee each, and smooth.
 | `picture.py` | pictures of polygon meshes: flat shade, smooth shade, edges drawn; each polygon cut into triangles as the game cuts it, a fan from its first corner |
 | `sheets.py` | builds the review sheets in `renders/` |
 | `check.py` | checks the band table, the geometry, the regions, the files, the clothing in every test pose, the faces against the game's own cells, and the facial hair and the hair on every head |
+| `outfit_checks.py` | what `check.py` holds every starter outfit to on a body, in every test pose, kept apart so that `check_child.py` holds the child to the same |
+| `check_child.py` | the child's own checks: its body and files, the head drawn at 90%, every starter outfit in every test pose, the walk and run. Run only when asked (owner, 2026-12); `check.py` leaves the child out |
 | `game.py` | fetches what is taken from the game: the starter wardrobe, the test poses, the special shapes' settings, the eyes and lid states, the skin, brow and stubble colors |
 | `dump_wardrobe.gd` | run by `game.py` in Godot: writes those as JSON into `_work/` |
-| `../assets/lowpoly/` | what the game reads (Godot ignores this folder, so the files live there). The twelve body files (`body_<sex>_<build>.json`): corners and their shares, polygons with region and part, pivots, the band table and each band's heights on that body, how far the head is raised. The five head files: corners, polygons with their region, the eye box and its angle, the seven sections that define the shape. Generated; do not hand-edit |
+| `../assets/lowpoly/` | what the game reads (Godot ignores this folder, so the files live there). The twelve body files (`body_<sex>_<build>.json`) and the child's (`body_child.json`, with its `head_scale`): corners and their shares, polygons with region and part, pivots, the band table and each band's heights on that body, how far the head is raised. The five head files: corners, polygons with their region, the eye box and its angle, the seven sections that define the shape. Generated; do not hand-edit |
 | `bodies/`, `heads/` | the same bodies and heads as OBJ files, to look at in any 3D viewer. Generated |
 | `expected.py` | writes `tests/lowpoly_expected.json`: where every corner of a figure must be in each test pose, every polygon of some dressed figures and their hanging cloth in several poses, some faces with facial hair, four test held items in a hand, items held in both hands, fists on every body, and items carried at every spot, which the Godot tests hold the game to |
 | `renders/` | the sheets each decision was made from. `faces_first_port.png` is the eyes as first ported, in cells with straight or square edges, which the owner turned down for rounded ovals |
@@ -506,6 +509,9 @@ hold the extremes of both values. Run it after a change to a body's shape or to 
 `python3 lowpoly/check.py --wide` also dresses eighteen bodies in between and sits every body the sliders reach down
 in every outfit: most of an hour. Run it only when the owner asks (owner, 2026-12: the bodies in between took too
 long, and they report what looks wrong between).
+`python3 lowpoly/check_child.py` checks the child body: only when the work is about children or the owner asks
+(owner, 2026-12). `body.py` rebuilds the child's file with the others but does not check it, and a change that
+breaks it leaves its file as it was.
 
 `sheets.py` takes `look`, `male`, `builds`, `between`, `bodies`, `regions`, `joints`, `heads`, `faces`, `beards`, `mustaches`, `hanging`, `hats`, `suits`, `hair`, `shapes`, `moving`,
 `hood`, `types` or `all`; the clay

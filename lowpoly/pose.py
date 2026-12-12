@@ -79,13 +79,16 @@ TAIL_BONES = ("tail_top", "tail_mid")                 # a ponytail's bones: draw
 HANG_BONES = ("hang_top", "hang_mid")                 # long and shoulder-length hair's: hair.HANG_BONES
 
 
-def transforms(pose, pivots):
+def transforms(pose, pivots, head_scale=1.0):
     """pose: {part: {"fwd": deg, "side": deg, "turn": deg}}. fwd swings the part's far end forward (a knee bend is a
     negative fwd on the shin; on a foot, which points forward, fwd lifts the toe and a negative fwd points it; a hand
     turns at the wrist as a limb does at its joint), side lifts a limb out to its own side, turn twists it to the
     figure's left. A clavicle is not posed: it turns with its arm (shrug_turn), and the arm's joint rides on it.
     A ponytail's bones (drawn.TAIL_BONES) turn with the head, and those of hair that hangs down the back
     (hair.HANG_BONES) with the chest: only the game swings them.
+    head_scale: the head and all that follows it drawn that much smaller about the head's pivot (the child's body,
+    body.CHILD_HEAD): the head part and the ponytail's bones with it, and long hair's bones, which follow the chest,
+    about the same point (hair made at full size is drawn at the head's size wherever it hangs).
     Returns {part: (A, t)} with posed = A @ rest + t."""
     out = {}
     for part in ORDER:
@@ -94,6 +97,8 @@ def transforms(pose, pivots):
             R = shrug_turn(limb_turn("upper_arm_" + part[-1], pose.get("upper_arm_" + part[-1], {})), part[-1])
         else:
             R = limb_turn(part, pose.get(part, {}))
+        if part == "head" and head_scale != 1.0:
+            R = head_scale * R
         t = piv - R @ piv
         if part.startswith("upper_arm_"):
             t = t + shrug_offset(R, part[-1], pivots)
@@ -107,6 +112,9 @@ def transforms(pose, pivots):
         out[bone] = out["head"]
     for bone in HANG_BONES:
         out[bone] = out["chest"]
+        if head_scale != 1.0:
+            A, t = out["chest"]; hp = np.array(pivots["head"], float)
+            out[bone] = (head_scale * A, A @ (hp - head_scale * hp) + t)
     return out
 
 
@@ -296,7 +304,7 @@ def stand(T, pose, F):
 
 def posed_transforms(body, pose):
     """Every part's transform in a pose, standing as the pose says."""
-    return stand(transforms(pose, body["pivots"]), pose, feet(body))
+    return stand(transforms(pose, body["pivots"], body.get("head_scale", 1.0)), pose, feet(body))
 
 
 # ------------------------------------------------------------------------------------------------- travel ---

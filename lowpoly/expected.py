@@ -335,7 +335,8 @@ def figure_from_files(body_id, head_name, ears=None):
     bands = {k: (v[0], v[1], lb.BANDS[k][2], lb.BANDS[k][3]) for k, v in data["heights"].items()}
     return dict(sex=sex, build=build, polys=polys, bands=bands, shares=shares,
                 pivots={k: tuple(v["pivot"]) for k, v in data["parts"].items()},
-                info=dict(head=head_name, head_dz=data["head_raise"], ears=ears or hd.EAR_KIND))
+                info=dict(head=head_name, head_dz=data["head_raise"], ears=ears or hd.EAR_KIND),
+                head_scale=data.get("head_scale", 1.0))
 
 
 def hair_of(tables, style):

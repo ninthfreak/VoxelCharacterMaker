@@ -4646,6 +4646,21 @@ owner's look before the Godot twin and the editor's menu. About an hour and a ha
     (`build/child_chest_options.png`, bottom row). Its cost: the child no longer has the adults' polygon layout, and
     two steps in body.py take one layout for every body (which patch polygons are cut the other way, and which
     corners follow a clavicle, by number); the child gets its own. Python only: the game reads both from the file.
+  The owner: "Yes, like the final row."
+- **Built in Python** (2026-12):
+  - `clay.CHILD` (`make_child`: the factors above, seat 0.5, the belly level with the chest, feet and hands
+    shorter) and `body.py` `CHILD` = ("androgynous", "child"), kept out of `BODIES` (the key bodies) and in `SPECS`.
+    A spec may name its dome patches; the child's is the seat's alone. Its cuts (`_turned_of`) and clavicle corners
+    (`clavicle_shares(CHILD)`) are worked out on itself.
+  - The head: `CHILD_HEAD` 0.9, written to the child's file as `head_scale` (the key bodies' files are as they were).
+    `pose.transforms` draws the head part that much smaller about its pivot, the ponytail's bones with it, and long
+    hair's bones (which follow the chest) scaled about the same point; so hair, hats, the hood's top, the beard
+    follow with no rules of their own. Glasses and masks follow the head in the game; the Python sheets draw them
+    apart, and the child's pictures scale them the same way.
+  - Its file is `assets/lowpoly/body_child.json` (body id "child"), rebuilt by `body.py` with the others but not
+    checked there (a change that breaks it leaves the file as it was).
+  - Its own checks: `check_child.py`, run only when asked. check.py's outfit checks moved to `outfit_checks.py` so
+    that both use them; check.py does what it did.
 
 ## 5. Still open, for the owner
 

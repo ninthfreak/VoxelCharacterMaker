@@ -478,6 +478,13 @@ placed in a crib. The child is made from the thin androgynous adult, its proport
 the existing heads, scaled, with nothing else changed. Wearing the adults' clothes would be a plus, worth some cost
 but not a lot; the owner expects them to fit if the body is built right. Nothing is ever tested on the child
 unless the work is about children or the owner asks (CLAUDE.md).
+What the owner chose from the mock-ups: the head at 90% ("90% head seems about right"), and a body de-sexualized
+"as much as possible": a flat, even front (no dome patch on the chest, plain rows as on the back) and a flatter
+seat (half as deep). The head and everything on it are made at full size and drawn at 90% about the head's pivot
+(the body file's `head_scale`; the rig scales the head's bone), so hair, hats, glasses and masks follow with no
+rules of their own. The child has its own polygons, not the key bodies', and is not mixed with them. Built in
+Python (`clay.CHILD`, `body.py` `CHILD`, `assets/lowpoly/body_child.json`; its own checks: `lowpoly/check_child.py`,
+run only when asked); the game's side is next.
 
 **Not decided yet** (the owner's to settle; `lowpoly/README.md` has the detail): how far each facial hair length
 grows out; the mouth's shapes (an expression, a mouth with eyes, is the game's to define, not the editor's); the polygon budget (the editor warns above 1000 polygons drawn); and the final shape of the masculine

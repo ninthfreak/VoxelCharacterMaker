@@ -56,7 +56,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import body as lb, pose as ps, heads as hd, dress as ld, specials as sp, hang, game
+import body as lb, pose as ps, heads as hd, dress as ld, specials as sp, hang, game, outfit_checks
 
 failed = []
 
@@ -222,18 +222,7 @@ for name in hd.NAMES:
     close = np.array(disk["vertices"]).shape == np.array(fresh["vertices"]).shape and bool(np.allclose(np.array(disk["vertices"]), np.array(fresh["vertices"]), atol=2e-4))
     expect(close and all(disk[k] == fresh[k] for k in fresh if k != "vertices"), f"{os.path.relpath(path, HERE)} is what a rebuild gives")
 
-THROUGH = 0.15      # how far a corner of the figure may come through hanging cloth: 0.15 units is 6 mm, at a hem's edge
-SIT_THROUGH = 2.75  # sitting, cloth that follows bones (hang.py) cuts the corner where the lap meets the belly: the
-                    # body comes through there by up to about 2 units, mostly hidden under the lap and the hands; and
-                    # in front of the knee in a wrap's opening: 2.56, the heavy female body in a toga, which was 2.39
-                    # before the seat was cut as two domes (2026-12; the skirt settles a little differently round it)
-# The run, jump and land (first passes) bend the legs further apart and higher than the walk, and the same corner is
-# cut wherever two neighboring columns follow different legs: the back corner of the seat while both knees are forward
-# in the run (the side follows its thigh, the back does not move; most 1.21, the short female body in a dress, 1.14 in
-# a toga), the seat in the landing's crouch (0.55, the same body in a toga; the knee came through by 1.0 there before
-# the ankle, NOTES 4zzq), the lap meeting the belly (0.5). The walk, idle and fall are held to THROUGH.
-CLIPS_LOOSE = ("run", "jump", "land")
-CLIP_THROUGH = 1.25
+from outfit_checks import THROUGH, SIT_THROUGH, CLIPS_LOOSE, CLIP_THROUGH, chest, through   # (section 6; outfit_checks.py)
 
 print("== clothing ==")
 if not game.available():
@@ -259,76 +248,16 @@ else:
     clips = tables["animations"]                                    # every clip, every eighth of its length (one that
     clip_frames = [(f"{name} {k}/8", ps.from_game(ps.sample(c, k / 8 * c["length"])))  # stops: its end too)
                    for name, c in sorted(clips.items()) for k in range(8 if c["loop"] else 9)]
-    chest = lambda q: q["piece"] == "skin" and q["band"] in ("waist", "belly", "lower_chest", "upper_chest", "collar", "neck")
-
-    def through(bent, cloth, polys, T):
-        """How far the figure comes through one hanging cloth as laid (units): hang.through, over what the cloth covers."""
-        seen = [pts for q, pts in bent if cloth.over(q) and not q["hidden"] and not (cloth.facing is not None and q["piece"].startswith("arm"))]
-        P = np.concatenate(seen) if seen else np.zeros((0, 3))
-        if cloth.facing is None: return hang.through(polys, P, axis=(lb.CX, lb.CY))
-        return hang.through(polys, P, facing=T[cloth.frame][0] @ np.array(cloth.facing))
 
     def dressed(which):
         """Every starter outfit on one body, in every test pose: [(ok, what)]. Run for the bodies side by side. `which`:
         a key body (sex, build), cut from its clay; or the name of a body in between, mixed from the files."""
-        out = []; expect = lambda ok, what: out.append((bool(ok), what))
         if isinstance(which, str):
             b = expected.figure_from_files(which, "round"); sex, build_name = "in between:", which
         else:
             sex, build_name = which
             b = lb.build(sex, build_name)
-        for name in sorted(w.outfits):
-            look = ld.dress(b, w, w.outfit(name))
-            odd = list(look.notes)
-            said = f"{sex} {build_name}, '{name}'"
-            parent = None; inward = 0; hems = 0                     # every hem faces out over its step
-            for q in look.polys:
-                if not q.get("hem"):
-                    parent = q; continue
-                n = sum(np.cross(q["pts"][i], q["pts"][(i + 1) % len(q["pts"])]) for i in range(len(q["pts"])))
-                if np.linalg.norm(n) < 1e-9: continue
-                hems += 1; inward += int(n @ (q["pts"].mean(axis=0) - parent["pts"].mean(axis=0)) <= 0)
-            expect(inward == 0, f"{said}: all {hems} hems face out over their step, away from the garment they edge")
-            hems = True; worst = 0.0; sitting = 0.0; loose = 0.0; longest = 0.0; whole = True
-            for pose_name, pose in list(poses.items()) + clip_frames:
-                bent, cloths = ps.laid(b, look, pose)
-                whole &= all(np.isfinite(pts).all() for _, pts in bent)
-                T = ps.transforms(pose, b["pivots"])
-                for cloth, made in cloths:
-                    polys = [p for p, _ in made]
-                    whole &= all(np.isfinite(p).all() for p in polys)
-                    longest = max([longest] + [float(np.linalg.norm(p[i] - p[(i + 1) % len(p)])) for p in polys for i in range(len(p))])
-                    got = through(bent, cloth, polys, T)
-                    if pose_name == "sitting": sitting = max(sitting, got)
-                    elif pose_name.split(" ")[0] in CLIPS_LOOSE: loose = max(loose, got)
-                    else: worst = max(worst, got)
-                    if pose_name == "rest":
-                        P0 = np.concatenate([q["pts"] for q in look.polys if cloth.over(q)])
-                        hems &= all(abs(end[2] - col.hem) < 1e-6 for end, col in zip(hang.ends(cloth, T, P0, P0[:, 2]), cloth.columns))
-            n_cloth = sum(len(made) for _, made in ps.laid(b, look, {})[1])
-            if look.cloths:
-                n_loose = sum(1 for f, _ in clip_frames if f.split(" ")[0] in CLIPS_LOOSE)
-                expect(not odd and whole and hems and worst < THROUGH and sitting < SIT_THROUGH and loose < CLIP_THROUGH and longest < 16.0,
-                       f"{said}: {len(look.polys) + n_cloth} polygons, {n_cloth} of them hanging cloth; it hangs to its hem; in the {len(poses) - 1} test poses "
-                       f"but sitting and {len(clip_frames) - n_loose} frames of the walk, idle and fall nothing comes through it by {THROUGH} units or more (most: {worst:.2f}); "
-                       f"sitting, less than {SIT_THROUGH} (most: {sitting:.2f}); in {n_loose} frames of the run, jump and land, less than {CLIP_THROUGH} "
-                       f"(most: {loose:.2f})" + (f" | NOTES: {odd}" if odd else ""))
-            else:
-                expect(not odd and whole, f"{said}: {len(look.polys)} polygons" + (f" | NOTES: {odd}" if odd else ""))
-            straps = [q for q in look.polys if q["piece"] == "shape:straps"]
-            if any(e["item"] == "suspenders" for e in w.outfits[name]):
-                tris = np.array([q["pts"][[0, i, i + 1]] for q in look.polys if chest(q) for i in range(1, len(q["pts"]) - 1)])
-                rise = 0.0; sides = set()
-                for q in straps:
-                    p = q["pts"]; n = np.zeros(3)
-                    for i in range(len(p)):
-                        n += np.cross(p[i], p[(i + 1) % len(p)])
-                    center = p.mean(axis=0); sides.add(bool(center[0] > lb.CX))
-                    probe = np.array([center] + [center + 0.8 * (v - center) for v in p])
-                    rise = max(rise, float(sp._above(probe, hang.unit(n), tris).max()))
-                expect(len(straps) > 0 and sides == {True, False} and rise == 0.0,
-                       f"{said}: two straps ({len(straps)} polygons), with nothing of the chest coming through them")
-        return out
+        return outfit_checks.outfits(b, f"{sex} {build_name}", w, poses, clip_frames)
 
     def sitting(body_id):
         """How far one body from the files comes through hanging cloth when sitting, at most, over the starter outfits."""
@@ -336,7 +265,7 @@ else:
         for name in sorted(w.outfits):
             look = ld.dress(b, w, w.outfit(name))
             if not look.cloths: continue
-            bent, cloths = ps.laid(b, look, poses["sitting"]); T = ps.transforms(poses["sitting"], b["pivots"])
+            bent, cloths = ps.laid(b, look, poses["sitting"]); T = ps.transforms(poses["sitting"], b["pivots"], b.get("head_scale", 1.0))
             most = max([most] + [float(through(bent, cloth, [p for p, _ in made], T)) for cloth, made in cloths])
         return most
 
@@ -373,7 +302,7 @@ else:
     def hips_at(c, b, share):
         """How far a clip has lowered the figure this share of the way through it (units; lowered is negative)."""
         p = ps.from_game(ps.sample(c, share * c["length"]))
-        return -ps.drop(ps.transforms(p, b["pivots"]), p, ps.feet(b))
+        return -ps.drop(ps.transforms(p, b["pivots"], b.get("head_scale", 1.0)), p, ps.feet(b))
 
     def soles(c, b, share):
         """For each foot, this share of the way through a clip: how high the lowest corner of its heel and of its toe

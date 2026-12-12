@@ -332,6 +332,37 @@ def make_bodies(shapes=SHAPES):
 BODIES, HEIGHTS = make_bodies()   # HEIGHTS: the builds whose bands are not at the average's heights -> short_heights()
 
 
+# ------------------------------------------------------------------------------------------------- the child ---
+# One child body (owner, 2026-12; docs/NOTES.md 4zzzzd): "child slightly before puberty starts", androgynous, made
+# from the thin androgynous adult's proportions; the character's scale makes one a little younger. Not a key body:
+# nothing is mixed with it, and it is kept out of BODIES. De-sexualized "as much as possible" (owner): a seat half
+# as deep and the belly's front level with the chest's (body.py also leaves the chest's dome patch off: plain rows,
+# flat and even). Its head is any head at body.CHILD_HEAD of its size.
+CHILD_KEEPS = dict({name: 0.72 for name, _, _ in BAND_HEIGHTS},
+                   upper_thigh=0.9)     # holds the leg opening, as on the short body: at 0.85 or less the crotch twists
+CHILD_FACTORS = dict(chest=0.66, waist=0.7, hips=0.66, depth=0.72, arm=0.62, leg=0.64, neck=0.7, feet=0.72, seat=0.5)
+CHILD_FOOT = 0.75       # the feet this much as long, about the ankle (the feet factor narrows them only)
+CHILD_HAND = 0.85       # the hands this much as long again: a squashed volume keeps more of its height than its band
+
+
+def make_child():
+    """The child's clay and band heights."""
+    heights = short_heights(CHILD_KEEPS)
+    m = derive(ANDRO_AVERAGE, **CHILD_FACTORS)
+    rc, rr = m["ribcage"]; c, r = m["abdomen"]                      # the belly's front level with the chest's
+    m["abdomen"] = ((c[0], rc[1] - rr[1] + r[1], c[2]), r)
+    ay = m["calf"][0][1]
+    for name in ("heel", "foot"):
+        c, r = m[name]; m[name] = ((c[0], ay + (c[1] - ay) * CHILD_FOOT, c[2]), (r[0], r[1] * CHILD_FOOT, r[2]))
+    m = squash(m, heights)
+    c, r = m["hand"]; top = c[2] + r[2]                             # the hand shorter, its top kept at the wrist
+    m["hand"] = ((c[0], c[1], top - r[2] * CHILD_HAND), (r[0], r[1], r[2] * CHILD_HAND))
+    return m, heights
+
+
+CHILD, CHILD_HEIGHTS = make_child()
+
+
 def body(p, m=FEM_AVERAGE, parts=None):
     """Distance to the body's surface for points p (N x 3, voxel units). Negative inside.
     parts = "torso" gives the torso alone (no head, arms or legs), for measuring."""
