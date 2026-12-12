@@ -339,15 +339,20 @@ BODIES, HEIGHTS = make_bodies()   # HEIGHTS: the builds whose bands are not at t
 # as deep and the belly's front level with the chest's (body.py also leaves the chest's dome patch off: plain rows,
 # flat and even). Its head is any head at body.CHILD_HEAD of its size.
 CHILD_KEEPS = dict({name: 0.72 for name, _, _ in BAND_HEIGHTS},
-                   upper_thigh=0.9)     # holds the leg opening, as on the short body: at 0.85 or less the crotch twists
+                   upper_thigh=0.9,     # holds the leg opening, as on the short body: at 0.85 or less the crotch twists
+                   collar=1.0, neck=1.0)    # with CHILD_SHOULDERS, room on the shoulder for a strap (below)
 CHILD_FACTORS = dict(chest=0.66, waist=0.7, hips=0.66, depth=0.72, arm=0.62, leg=0.64, neck=0.7, feet=0.72, seat=0.5)
 CHILD_FOOT = 0.75       # the feet this much as long, about the ankle (the feet factor narrows them only)
 CHILD_HAND = 0.85       # the hands this much as long again: a squashed volume keeps more of its height than its band
+# A strap needs a unit of shoulder between the neck and the edge of the chest's top row (specials.straps). The
+# neck's blend into the shoulders is the same size on every clay, so on the child's narrow chest it took all but 0.35
+# of it; the collar and the neck at full height and the shoulders this much broader leave 1.15 (the thin adult: 1.08).
+CHILD_SHOULDERS = 1.15
 
 
 def make_child():
-    """The child's clay and band heights."""
-    heights = short_heights(CHILD_KEEPS)
+    """The child's clay and band heights (to four decimals, as its file has them: a ring is found by its height)."""
+    heights = [(name, round(z0, 4), round(z1, 4)) for name, z0, z1 in short_heights(CHILD_KEEPS)]
     m = derive(ANDRO_AVERAGE, **CHILD_FACTORS)
     rc, rr = m["ribcage"]; c, r = m["abdomen"]                      # the belly's front level with the chest's
     m["abdomen"] = ((c[0], rc[1] - rr[1] + r[1], c[2]), r)
@@ -357,7 +362,7 @@ def make_child():
     m = squash(m, heights)
     c, r = m["hand"]; top = c[2] + r[2]                             # the hand shorter, its top kept at the wrist
     m["hand"] = ((c[0], c[1], top - r[2] * CHILD_HAND), (r[0], r[1], r[2] * CHILD_HAND))
-    return m, heights
+    return shape(m, shoulders=CHILD_SHOULDERS), heights
 
 
 CHILD, CHILD_HEIGHTS = make_child()

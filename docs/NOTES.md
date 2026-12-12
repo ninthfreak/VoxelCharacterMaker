@@ -4661,6 +4661,14 @@ owner's look before the Godot twin and the editor's menu. About an hour and a ha
     checked there (a change that breaks it leaves the file as it was).
   - Its own checks: `check_child.py`, run only when asked. check.py's outfit checks moved to `outfit_checks.py` so
     that both use them; check.py does what it did.
+  - **Room for straps.** The first run of the child's checks failed the suspenders and the overalls: the strap rule
+    needs a unit of shoulder between the side of the neck and the edge of the shoulder, and the child had 0.35 (the
+    thin adults have about 1.05). A narrower neck did not help (the shoulder's blends are a fixed size). Two changes
+    give 1.15: the collar and neck bands keep their full height (the child's neck was squashed to 0.72 like the rest,
+    which pulled the shoulder line up into it), and the shoulders are 15% broader (`clay.CHILD_SHOULDERS`). It still
+    reads as a child (`build/child_straps.png`), and stands about 34 tall now (0.81 of the adult's 42, from 0.80;
+    the scale slider's −2 still takes it to about 0.74). The child's band heights are kept to four decimals, as its file has
+    them: the strap rule finds a ring by its exact height.
 
 ## 5. Still open, for the owner
 

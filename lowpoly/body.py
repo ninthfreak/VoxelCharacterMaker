@@ -893,11 +893,11 @@ if __name__ == "__main__":
         n = counts(b, head=False); print(f"{sex} {build_name}: {n[0]} polygons, {n[1]} triangles without a head, check {'passed' if ok else 'FAILED'}"); print(text)
         if not ok: sys.exit(1)
         write_json(b, body_path(sex, build_name)); write_obj(b, body_path(sex, build_name, "obj"))
-    # The child is not checked here (owner, 2026-12: no tests against the child unless asked; check.py --child), and a
+    # The child is not checked here (owner, 2026-12: no tests against the child unless asked; check_child.py), and a
     # change that breaks it is accepted: its file is left as it was.
     try:
         b = build(*CHILD)
         write_json(b, body_path(*CHILD)); write_obj(b, body_path(*CHILD, "obj"))
-        n = counts(b, head=False); print(f"child: {n[0]} polygons, {n[1]} triangles without a head (not checked: check.py --child)")
+        n = counts(b, head=False); print(f"child: {n[0]} polygons, {n[1]} triangles without a head (not checked: check_child.py)")
     except Exception as e:
         print(f"child: not built ({type(e).__name__}: {e}); its file is left as it was")
