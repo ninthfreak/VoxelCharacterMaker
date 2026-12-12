@@ -210,7 +210,8 @@ static func _body_row(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(farmer.body_id == "male_heavy" and pv._type_slide.value == 100 and pv._build_slide.value == 100 and not pv._short_box.button_pressed
 		and pv._build_slide.editable, "the sliders say the character's body (the farmer: masculine, heavy, not short)")
 	var row := pv.view.body_bar.get_global_rect()
-	if not t.check(pv._type_slide.get_global_rect().size.x >= 200.0 and pv._build_slide.get_global_rect().size.x >= 200.0
+	# 160: with the Child switch (2026-12) each is about 173 at the window's size, 16 pixels a step (docs/NOTES.md 4zzzzd)
+	if not t.check(pv._type_slide.get_global_rect().size.x >= 160.0 and pv._build_slide.get_global_rect().size.x >= 160.0
 			and row.size.x <= pv.view.get_global_rect().size.x + 0.5 and pv._short_box.get_global_rect().end.x <= row.end.x + 0.5
 			and pv._type_slide.get_global_rect().end.x < pv._build_slide.get_global_rect().position.x,
 			"the row fits above the view in the window as it opens, with each slider wide enough to take hold of (%d and %d pixels)"

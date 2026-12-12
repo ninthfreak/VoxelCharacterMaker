@@ -486,7 +486,10 @@ rules of their own. Its neck keeps its full height and its shoulders are 15% bro
 that a strap (suspenders, overalls) has room beside the neck. The child has its own polygons, not the key bodies',
 and is not mixed with them. Built in
 Python (`clay.CHILD`, `body.py` `CHILD`, `assets/lowpoly/body_child.json`; its own checks: `lowpoly/check_child.py`,
-run only when asked); the game's side is next.
+run only when asked) and in Godot: the body named "child" (`LowpolyLibrary.CHILD`), a character's Child switch
+(`CharacterDef.body_child`, wardrobe file version 26), under which body type, build and short are kept and grayed out
+in the editor, saying why; the scale makes a child a little younger. Godot's checks of the child are apart too
+(`tests/run_child_tests.gd`). Printing a child is not made: the File menu's print entries are grayed out for one.
 
 **Not decided yet** (the owner's to settle; `lowpoly/README.md` has the detail): how far each facial hair length
 grows out; the mouth's shapes (an expression, a mouth with eyes, is the game's to define, not the editor's); the polygon budget (the editor warns above 1000 polygons drawn); and the final shape of the masculine

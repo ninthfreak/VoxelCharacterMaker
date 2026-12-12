@@ -37,6 +37,8 @@ const EXPORT_BODY_TIP := "The body shown, at its scale, bare and standing at res
 	+ "Without its head: a peg stands up from the neck."
 const EXPORT_HEAD_TIP := "The head shown, at its scale, bare, as an STL file to 3D print at 1:12, in millimeters. " \
 	+ "A file of its own, with a hole underneath for the body's peg."
+## Printing a child is not made: its neck is too thin for the peg, and its head is drawn smaller than its file.
+const EXPORT_CHILD_UNUSED := "Not for a child: printing a child is not made yet. Switch Child off to print a body or head."
 
 signal wardrobe_replaced
 
@@ -82,8 +84,21 @@ var body_id: String:
 			_plain_body = value
 		_try_body = "" if who == null or value == who.body_id else value
 		var v := LowpolyLibrary.body_values(value)
+		if not v.is_empty():
+			_kept_body = value
 		if not v.is_empty() and not bool(v["short"]):
 			_kept_build = int(v["build"])
+## The body that comes back when a child on the stand is no longer a child (the child's body has no body type, build
+## or short, and the sliders and the switch keep their places under it): the current character's own while the stand
+## shows its body, otherwise the one last chosen on the stand.
+var kept_body: String:
+	get:
+		var who := current_character()
+		if who != null and _try_body.is_empty():
+			return LowpolyLibrary.body_id_at(who.body_type, who.body_build, who.body_short)
+		return _kept_body
+	set(value):
+		_kept_body = value
 ## The build that comes back when a short body on the stand is no longer short (a short body has no build, and the
 ## slim to heavy slider keeps its place under it): the current character's own while the stand shows its body,
 ## otherwise the one last chosen on the stand.
@@ -124,6 +139,7 @@ var _try_scale := NO_TRY
 var _plain_scale := 0
 var _plain_body := "male_average"    ## the figure shown when the wardrobe has no character
 var _kept_build := 50
+var _kept_body := "male_average"
 var _plain_head := "round"
 ## The pose and shading the figure is shown in: one choice for every tab, as the body is (the bar above each view).
 var pose: String = Poses.REST
@@ -248,6 +264,7 @@ func _build_ui() -> void:
 	file_popup.add_separator()
 	file_popup.add_item("Quit", FileMenu.QUIT)
 	file_popup.id_pressed.connect(_on_file_menu)
+	file_popup.about_to_popup.connect(_gray_file_menu)
 	bar.add_child(_menu_file)
 	_menu_edit = MenuButton.new()
 	_menu_edit.text = "Edit"
@@ -734,6 +751,16 @@ func _on_file_menu(id: int) -> void:
 			if not _export_dir.is_empty():
 				_export_dialog.current_dir = _export_dir
 			_export_dialog.popup_centered_ratio(0.6)
+
+
+## The File menu as it opens: printing is grayed out for a child (not made), and says why.
+func _gray_file_menu() -> void:
+	var popup := _menu_file.get_popup()
+	var child := String(_shown()[0]) == LowpolyLibrary.CHILD
+	for entry in [[FileMenu.EXPORT_BODY, EXPORT_BODY_TIP], [FileMenu.EXPORT_HEAD, EXPORT_HEAD_TIP]]:
+		var i := popup.get_item_index(int(entry[0]))
+		popup.set_item_disabled(i, child)
+		popup.set_item_tooltip(i, EXPORT_CHILD_UNUSED if child else String(entry[1]))
 
 
 ## The body, head, scale and ears the tab showing shows: [body id, head shape, scale step, ear kind]. The Character

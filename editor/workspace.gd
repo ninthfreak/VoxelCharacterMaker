@@ -64,13 +64,15 @@ var _stale := true
 var _panels_stale := false          ## the wardrobe was edited in another tab: the panels refresh when shown
 var _tabs: TabContainer = null      ## the pages
 ## The body shown, as the two values and the switch a body is chosen by (LowpolyLibrary): feminine to masculine, slim
-## to heavy, short.
+## to heavy, short; and whether it is the child, under which those three keep their places and are not used.
 var _type_slide: HSlider = null
 var _build_slide: HSlider = null
 var _short_box: CheckBox = null
+var _child_box: CheckBox = null
 ## The scale shown (CharacterDef.scale): five stops, -2 to 2.
 var _scale_slide: HSlider = null
-var _build_names: Array[Label] = []  ## "Slim" and "Heavy": grayed with their slider under a short body
+var _build_names: Array[Label] = []  ## "Slim" and "Heavy": grayed with their slider under a short body or a child
+var _type_names: Array[Label] = []   ## "Feminine" and "Masculine": grayed with their slider under a child
 var _bar_used := true               ## false where the bar is not used at all (the Items tab's item on its own)
 var _bar_guard := 0                 ## the sliders are being set to what is shown: nothing was chosen
 var _body_dragging := false         ## a slider is held: the figure follows it, and the choice is made when it is let go
@@ -252,20 +254,24 @@ const TYPE_TIP := "Body type. Left end: feminine. Middle mark: androgynous. Righ
 const BUILD_TIP := "Build. Left end: slim. Middle mark: average. Right end: heavy."
 const SHORT_TIP := "A short body. It has no build, so the slim to heavy slider is not used while this is on."
 const BUILD_UNUSED := "Not used for a short body: it has no build. Switch Short off to use this."
+const CHILD_TIP := "A child: one body, its head drawn at 90%. The scale makes a child younger. Body type, build and Short are kept, but not used."
+const CHILD_UNUSED := "Not used for a child: there is one child's body. Switch Child off to use this."
 const SCALE_TIP := "Scale: the whole character, head and all, 4% bigger or smaller a step. Middle mark: as made (100%)."
 
 
-## The body's row: Feminine [slider] Masculine, Slim [slider] Heavy, Short; then Smaller [slider] Larger, the scale.
+## The body's row: Feminine [slider] Masculine, Slim [slider] Heavy, Short, Child; then Smaller [slider] Larger, the
+## scale.
 ## A mark in the middle of each body slider is its middle key body (androgynous; average); the scale's five marks are
 ## its five steps.
 func _build_body_row() -> void:
 	var bar := view.body_bar
 	bar.add_child(_bar_word("Body"))
 	bar.add_child(_bar_gap())
-	bar.add_child(_bar_word("Feminine"))
+	_type_names = [_bar_word("Feminine"), _bar_word("Masculine")]
+	bar.add_child(_type_names[0])
 	_type_slide = _body_slider(TYPE_TIP)
 	bar.add_child(_type_slide)
-	bar.add_child(_bar_word("Masculine"))
+	bar.add_child(_type_names[1])
 	bar.add_child(_bar_gap())
 	_build_names = [_bar_word("Slim"), _bar_word("Heavy")]
 	bar.add_child(_build_names[0])
@@ -278,6 +284,11 @@ func _build_body_row() -> void:
 	_short_box.tooltip_text = SHORT_TIP
 	_short_box.toggled.connect(func(_on: bool) -> void: _on_body_set())
 	bar.add_child(_short_box)
+	_child_box = EditorPanel.clear_box(CheckBox.new())
+	_child_box.text = "Child"
+	_child_box.tooltip_text = CHILD_TIP
+	_child_box.toggled.connect(func(_on: bool) -> void: _on_body_set())
+	bar.add_child(_child_box)
 	bar.add_child(_bar_gap())
 	bar.add_child(_bar_word("Smaller"))
 	_scale_slide = _body_slider(SCALE_TIP, -LowpolyAssembler.SCALE_STEPS, LowpolyAssembler.SCALE_STEPS, 1,
@@ -348,14 +359,14 @@ static func _slider_mark() -> Texture2D:
 	return _mark
 
 
-## A slider was moved or Short switched, by hand.
+## A slider was moved, or Short or Child switched, by hand.
 func _on_body_set() -> void:
 	if _bar_guard > 0:
 		return
 	if _scale_slide != null and int(_scale_slide.value) != shown_scale():
 		scale_chosen(int(_scale_slide.value))
 		return
-	body_values_chosen(int(_type_slide.value), int(_build_slide.value), _short_box.button_pressed)
+	body_values_chosen(int(_type_slide.value), int(_build_slide.value), _short_box.button_pressed, _child_box.button_pressed)
 
 
 ## Override: a scale was chosen on the row. Here it goes on the stand (a try-on on the tabs that make parts).
@@ -369,12 +380,14 @@ func shown_scale() -> int:
 	return editor.scale_step if editor != null else 0
 
 
-## Override: a body was chosen with the sliders and the switch. Here it goes on the stand (a try-on on the tabs that
-## make parts); the figure follows a slider while it is held.
-func body_values_chosen(body_type: int, body_build: int, short: bool) -> void:
+## Override: a body was chosen with the sliders and the switches. Here it goes on the stand (a try-on on the tabs that
+## make parts); the figure follows a slider while it is held. A child keeps the other three under it.
+func body_values_chosen(body_type: int, body_build: int, short: bool, child: bool = false) -> void:
 	editor.kept_build = body_build
-	body_id = LowpolyLibrary.body_id_at(body_type, body_build, short)
-	_gray_build()
+	var kept := LowpolyLibrary.body_id_at(body_type, body_build, short)
+	editor.kept_body = kept
+	body_id = LowpolyLibrary.CHILD if child else kept
+	_gray_body()
 	body_chosen()
 
 
@@ -393,24 +406,39 @@ func shown_build_kept() -> int:
 	return editor.kept_build
 
 
-## The slim to heavy slider is grayed out where it stands under a short body, and says why.
-func _gray_build() -> void:
+## Override: the body the sliders and Short stand at under a child (which has none of them): the one that comes back
+## when Child is switched off.
+func shown_body_kept() -> String:
+	return editor.kept_body
+
+
+## What does not apply to the body shown is grayed out where it stands, and says why: the slim to heavy slider under
+## a short body; under a child, both sliders and Short.
+func _gray_body() -> void:
 	if not _bar_used or _build_slide == null:
 		return
 	var short := _short_box.button_pressed
-	_build_slide.editable = not short
-	_build_slide.tooltip_text = BUILD_UNUSED if short else BUILD_TIP
-	_build_slide.modulate = PreviewView.UNUSED if short else Color.WHITE
+	var child := _child_box.button_pressed
+	_build_slide.editable = not (short or child)
+	_build_slide.tooltip_text = CHILD_UNUSED if child else BUILD_UNUSED if short else BUILD_TIP
+	_build_slide.modulate = PreviewView.UNUSED if short or child else Color.WHITE
 	for label in _build_names:
-		label.modulate = PreviewView.UNUSED if short else Color.WHITE
+		label.modulate = PreviewView.UNUSED if short or child else Color.WHITE
+	_type_slide.editable = not child
+	_type_slide.tooltip_text = CHILD_UNUSED if child else TYPE_TIP
+	_type_slide.modulate = PreviewView.UNUSED if child else Color.WHITE
+	for label in _type_names:
+		label.modulate = PreviewView.UNUSED if child else Color.WHITE
+	_short_box.disabled = child
+	_short_box.tooltip_text = CHILD_UNUSED if child else SHORT_TIP
 
 
 ## Whether the bar is used by what is shown (PreviewView.set_bar_used): where it is not, all of it is grayed out and
-## says `why`; where it is, the slim to heavy slider is still grayed under a short body.
+## says `why`; where it is, what does not apply to the body shown is still grayed (_gray_body).
 func set_bar_used(used: bool, why: String = "") -> void:
 	_bar_used = used
 	view.set_bar_used(used, why)
-	_gray_build()
+	_gray_body()
 
 
 ## Override: the body and head this tab shows, and its bar says. The stand's, on the tabs that make parts.
@@ -444,15 +472,17 @@ func pose_chosen() -> void:
 func refresh_bar() -> void:
 	if editor == null or editor.library == null or _type_slide == null:
 		return
-	var v := LowpolyLibrary.body_values(shown_body())
+	var child := shown_body() == LowpolyLibrary.CHILD
+	var v := LowpolyLibrary.body_values(shown_body_kept() if child else shown_body())
 	if not v.is_empty() and not _body_dragging:          # (a slider that is held is where the hand has it)
 		_bar_guard += 1
 		_type_slide.value = int(v["type"])
 		_short_box.button_pressed = bool(v["short"])
+		_child_box.button_pressed = child
 		_build_slide.value = shown_build_kept() if bool(v["short"]) else int(v["build"])
 		_scale_slide.value = shown_scale()
 		_bar_guard -= 1
-	_gray_build()
+	_gray_body()
 	select_value(_head_pick, shown_head())
 	select_value(_pose_pick, pose)
 	select_value(_shading_pick, shading)

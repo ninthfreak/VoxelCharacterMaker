@@ -233,6 +233,21 @@ python3 lowpoly/heads.py
 python3 lowpoly/expected.py
 ```
 
+The child body has checks of its own, left out of all of the above: run them only
+when the work is about children or the owner asks (owner, 2026-12).
+
+```bash
+python3 lowpoly/check_child.py
+```
+
+```bash
+python3 lowpoly/expected.py --child
+```
+
+```bash
+godot --headless --path . --script res://tests/run_child_tests.gd
+```
+
 ## Looking at it
 
 A test suite over a geometry pipeline can be green and still have the figure

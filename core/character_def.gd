@@ -20,22 +20,31 @@ var name: String = ""
 var body_type: int = 100
 var body_build: int = 50
 var body_short: bool = false
+## A child (owner, 2026-12; SPEC.md section 0, "Children"): the one child's body (LowpolyLibrary.CHILD), its head drawn
+## at 90%. Body type, build and short are kept under it and not used, and are the character's again when it is no
+## longer a child. The scale makes a child a little younger.
+var body_child: bool = false
 ## How big the whole character is (owner, 2026-12): a step from -2 to 2, 0 as the files are, 4% a step
 ## (LowpolyAssembler.scale_of). Head and all, evenly.
 var scale: int = 0
-## The name of its body (LowpolyLibrary.body_id_at): what the figure is built from. It is not kept in the file. Given
-## a body's name, the character takes that body's values (a short body's leaves the build as it was); a name that
-## is no body's but begins as one does ("male_giant") is that body type's average, and any other changes nothing.
+## The name of its body (LowpolyLibrary.body_id_at, or "child"): what the figure is built from. It is not kept in the
+## file. Given a body's name, the character takes that body's values (a short body's leaves the build as it was; the
+## child's leaves all three as they were); a name that is no body's but begins as one does ("male_giant") is that
+## body type's average, and any other changes nothing.
 var body_id: String:
 	get:
-		return LowpolyLibrary.body_id_at(body_type, body_build, body_short)
+		return LowpolyLibrary.CHILD if body_child else LowpolyLibrary.body_id_at(body_type, body_build, body_short)
 	set(value):
+		if value == LowpolyLibrary.CHILD:
+			body_child = true
+			return
 		var v := LowpolyLibrary.body_values(value)
 		if v.is_empty():
 			var at := LowpolyLibrary.SEXES.find(value.get_slice("_", 0))
 			if at < 0:
 				return
 			v = {"type": 50 * at, "build": 50, "short": false}
+		body_child = false
 		body_type = int(v["type"])
 		body_short = bool(v["short"])
 		if not body_short:
@@ -129,8 +138,8 @@ var back_id: String = ""
 var back_palette: String = ""
 
 ## The fields kept in the file as words, in this order: the fields above but id, which is the file's key, the body's
-## values (body_type, body_build, body_short: two numbers and a yes or no), its scale and eye size (numbers), whether
-## it has long lashes (a yes or no), its beard's hang and tip (numbers) and what is worn (a list).
+## values (body_type, body_build, body_short, body_child: two numbers and two yes or nos), its scale and eye size
+## (numbers), whether it has long lashes (a yes or no), its beard's hang and tip (numbers) and what is worn (a list).
 const FIELDS: Array[String] = ["name", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "age_lines", "eye_set_id", "eye_palette",
 	"brow_hair", "lids", "mouth", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back", "hair_on_top",
 	"hair_tie", "mustache", "mustache_shape", "sideburns", "goatee", "cheeks", "accessory_id",
@@ -323,6 +332,10 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 		r.brow_hair = ""
 	if r.body_short:
 		r.body_build = 50                                  # a short body has no build: whatever is kept under it does not show
+	if r.body_child:                                     # nor are a child's body type, build and short
+		r.body_type = 50
+		r.body_build = 50
+		r.body_short = false
 	r.mask_texture = used_mask_texture(wardrobe)
 	r.mask_palette = used_gas_palette(wardrobe)
 	return r
@@ -411,6 +424,7 @@ func to_json() -> Dictionary:
 	out["body_type"] = body_type
 	out["body_build"] = body_build
 	out["body_short"] = body_short
+	out["body_child"] = body_child
 	out["scale"] = scale
 	out["eye_size"] = eye_size
 	out["long_lashes"] = long_lashes
@@ -442,6 +456,8 @@ static func from_json(p_id: String, data: Dictionary) -> CharacterDef:
 		c.body_build = clampi(int(data["body_build"]), 0, 100)
 	if data.get("body_short") is bool:
 		c.body_short = bool(data["body_short"])
+	if data.get("body_child") is bool:                                           # version 26; before it, no
+		c.body_child = bool(data["body_child"])
 	if data.get("scale") is float or data.get("scale") is int:                    # version 16; before it, 0
 		c.scale = clampi(int(data["scale"]), -LowpolyAssembler.SCALE_STEPS, LowpolyAssembler.SCALE_STEPS)
 	if data.get("eye_size") is float or data.get("eye_size") is int:              # version 17; before it, 0

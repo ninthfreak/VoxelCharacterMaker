@@ -436,13 +436,19 @@ func shown_build_kept() -> int:
 	return c.body_build if c != null else editor.kept_build
 
 
+## The body kept under a child: the character's own body type, build and short.
+func shown_body_kept() -> String:
+	var c := who()
+	return LowpolyLibrary.body_id_at(c.body_type, c.body_build, c.body_short) if c != null else editor.kept_body
+
+
 ## A body chosen with the sliders here is the character's own (on the other tabs it is only tried on): its two values
-## and its switch. One undo step; a slider held and moved is one step too, made when it is let go, and the figure
+## and its switches. One undo step; a slider held and moved is one step too, made when it is let go, and the figure
 ## follows it on the way.
-func body_values_chosen(body_type: int, body_build: int, short: bool) -> void:
+func body_values_chosen(body_type: int, body_build: int, short: bool, child: bool = false) -> void:
 	var c := who()
 	if c == null:
-		super(body_type, body_build, short)              # no character: the plain figure, on the body chosen
+		super(body_type, body_build, short, child)       # no character: the plain figure, on the body chosen
 		return
 	if _guard > 0:
 		return
@@ -450,8 +456,9 @@ func body_values_chosen(body_type: int, body_build: int, short: bool) -> void:
 	c.body_type = body_type
 	c.body_build = body_build
 	c.body_short = short
+	c.body_child = child
 	editor.body_id = c.body_id                           # its own now: nothing else is being tried on in its place
-	_gray_build()
+	_gray_body()
 	if not _body_dragging and _body_of(c) != was:
 		editor.commit("Set body of %s" % c.name, self)
 	_refresh_summary()
@@ -466,14 +473,14 @@ func body_drag_started() -> void:
 func body_drag_ended() -> void:
 	var c := who()
 	if c != null and not _body_before.is_empty() and _body_of(c) != _body_before:
-		var only_scale := _body_of(c).slice(0, 3) == _body_before.slice(0, 3)
+		var only_scale := _body_of(c).slice(0, 4) == _body_before.slice(0, 4)
 		editor.commit(("Set scale of %s" if only_scale else "Set body of %s") % c.name, self)
 	_body_before = []
 
 
-## The values the body's row sets: the body's two and its switch, and the scale.
+## The values the body's row sets: the body's two and its switches, and the scale.
 static func _body_of(c: CharacterDef) -> Array:
-	return [c.body_type, c.body_build, c.body_short, c.scale]
+	return [c.body_type, c.body_build, c.body_short, c.body_child, c.scale]
 
 
 func body_chosen() -> void:

@@ -4669,6 +4669,29 @@ owner's look before the Godot twin and the editor's menu. About an hour and a ha
     reads as a child (`build/child_straps.png`), and stands about 34 tall now (0.81 of the adult's 42, from 0.80;
     the scale slider's −2 still takes it to about 0.74). The child's band heights are kept to four decimals, as its file has
     them: the strap rule finds a ring by its exact height.
+- **The owner's look at the Python child** (2026-12): "Yes, the child looks good enough."
+- **Built in Godot** (2026-12):
+  - `LowpolyLibrary` reads `body_child.json` as the body named "child" (`CHILD`), with its `head_scale`; it is not
+    one of `body_ids()` (the twelve key bodies), so nothing that goes through those meets it.
+  - `LowpolyPose.transforms` takes the head's scale, the twin of `pose.transforms`. The rig scales the head's bone
+    (a ponytail's bones are its children and follow); long hair's first bone, under the chest, is scaled too and
+    placed so that it is scaled about the head's pivot (`LowpolyRig._hair_origin`). The figure's bounds at rest follow
+    (`LowpolyFigure.drawn_at_rest`), so the editor frames the smaller head.
+  - The character: `CharacterDef.body_child`, wardrobe file version 26. Its body type, build and short stay under it,
+    as the build stays under a short body. Two children look alike whatever is under them. Claude can set it
+    (`body_child` in the MCP tool's character fields).
+  - The editor: a Child box after Short on every tab's body row. Under it both sliders and Short are grayed out where
+    they stand, with their names, and their tooltips say why; Child off brings back the body under it. On the tabs
+    that make parts it is tried on, like any body, and carries from tab to tab (`kept_body` beside `kept_build`). The
+    row is fuller: each slider is about 173 pixels at the window's size (it was 200 or more), 16 pixels a step; the
+    editor's check of the row now asks for 160.
+  - Not made: printing a child. Its neck is likely too thin for the adults' peg, and its head is drawn smaller than
+    its file; the File menu's two print entries are grayed out for a child and say so.
+  - Checks, apart from the main ones: `python3 lowpoly/expected.py --child` writes
+    `tests/lowpoly_child_expected.json` (the child in every test pose; seven dressed: a ponytail, long hair, the
+    overalls' straps, a robe's cloth, a top hat, the suit, a raised hood); `tests/run_child_tests.gd` holds Godot to
+    it, checks the rig against `LowpolyPose` with the head at 90%, the character's switch and file, and works the
+    editor's Child switch with the mouse. The main expected file is unchanged.
 
 ## 5. Still open, for the owner
 

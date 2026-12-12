@@ -85,7 +85,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 |---|---|
 | Clay bodies (the smooth forms the bodies are cut from) | feminine average (approved), masculine average (first pass, "decent"), androgynous average (2026-12; its shape approved as a mock-up); slim, heavy and short of each, made from the averages: a first pass for the owner to judge (`renders/bodies_builds_clay.png`) |
 | Bodies cut on the clothing regions | all twelve: slim, average, heavy and short, each of the three body types (`renders/bodies_builds.png`). 492 polygons (962 triangles) each without a head, and the same corners and polygons on all twelve: each is the feminine average with its corners moved |
-| The child (owner, 2026-12): one body, slightly before puberty, androgynous; the character's scale makes one younger | built in Python (`clay.CHILD`, `body.py` `CHILD`, `body_child.json`): the thin androgynous adult's proportions, 0.72 as tall below the neck (the neck itself full height), narrower, shoulders a little broader for straps, a plain chest and a flat seat; any head at 90%, drawn smaller with all that follows it (`pose.transforms` `head_scale`). Its own polygons; not a key body, not mixed. Checked only when asked (`check_child.py`). The game's side is next (`docs/NOTES.md` 4zzzzd) |
+| The child (owner, 2026-12): one body, slightly before puberty, androgynous; the character's scale makes one younger | built in Python (`clay.CHILD`, `body.py` `CHILD`, `body_child.json`): the thin androgynous adult's proportions, 0.72 as tall below the neck (the neck itself full height), narrower, shoulders a little broader for straps, a plain chest and a flat seat; any head at 90%, drawn smaller with all that follows it (`pose.transforms` `head_scale`). Its own polygons; not a key body, not mixed. Checked only when asked (`check_child.py`). In the game and the editor: a Child switch on the character (wardrobe file version 26; body type, build and Short kept under it and grayed out), the head at 90% in the rig (`LowpolyPose.transforms`, `LowpolyRig`); not printed (`docs/NOTES.md` 4zzzzd) |
 | Bodies in between the twelve (owner, 2026-12: two sliders and a switch) | done, in Python (`body.py` `mix`, `body_data`) and the game (`LowpolyLibrary.body_at`), which agree bit for bit: a body type (feminine 0, androgynous 50, masculine 100), a build (slim 0, average 50, heavy 100) and short or not; the twelve are the key bodies (`renders/bodies_between.png`) |
 | A character's scale (owner, 2026-12): the whole figure 4% bigger or smaller a step, -2 to 2 | done in the game only: the rig draws the figure at that size, and nothing is built differently, so Python has no twin of it (it does not read saved characters) |
 | Region map on the bodies (32 a side, the same bands as the voxel bodies) | done, checked. At the voxel bodies' heights on every body but the short ones, which have the same bands lower |
@@ -511,7 +511,10 @@ in every outfit: most of an hour. Run it only when the owner asks (owner, 2026-1
 long, and they report what looks wrong between).
 `python3 lowpoly/check_child.py` checks the child body: only when the work is about children or the owner asks
 (owner, 2026-12). `body.py` rebuilds the child's file with the others but does not check it, and a change that
-breaks it leaves its file as it was.
+breaks it leaves its file as it was. Godot's side of the child has its own checks too, as apart:
+`python3 lowpoly/expected.py --child` writes `tests/lowpoly_child_expected.json`, and
+`godot --headless --path . --script res://tests/run_child_tests.gd` holds Godot to it and works the editor's Child
+switch with the mouse (about ten seconds).
 
 `sheets.py` takes `look`, `male`, `builds`, `between`, `bodies`, `regions`, `joints`, `heads`, `faces`, `beards`, `mustaches`, `hanging`, `hats`, `suits`, `hair`, `shapes`, `moving`,
 `hood`, `types` or `all`; the clay

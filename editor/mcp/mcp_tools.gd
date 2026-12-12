@@ -127,6 +127,8 @@ func character_fields() -> Dictionary:
 	f["body_build"] = {"is": "0 slim, 50 average, 100 heavy; a number between mixes them. Kept, but not used, while short.",
 		"min": 0, "max": 100}
 	f["body_short"] = {"is": "A short body (shorter, with the average body's head). It has no build.", "type": "yes_no"}
+	f["body_child"] = {"is": "A child: the one child's body, its head drawn at 90%. Body type, build and short are kept, but "
+		+ "not used, while a child. The scale makes one a little younger.", "type": "yes_no"}
 	f["scale"] = {"is": "How big the whole character is: a step from -2 to 2, 4% a step; 0 as made.", "min": -2, "max": 2}
 	f["head_shape"] = {"is": "The shape of the head.", "values": lib.head_shapes() if lib != null else []}
 	f["ears"] = {"is": "The ears.", "values": lib.ear_kinds() if lib != null else ["usual"]}

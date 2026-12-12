@@ -91,11 +91,13 @@ extends RefCounted
 ##      file that has it, rather than draw it pointed.
 ##  25  a saved character can have age lines (owner, 2026-12; LowpolyAge): "age_lines", "none", "middle_aged",
 ##      "senior" or "elderly". An older file's character has none.
+##  26  a saved character can be a child (owner, 2026-12; SPEC.md section 0, "Children"): "body_child", yes or no. Its
+##      body type, build and short are kept under it. An older file's character is not a child.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 25                 ## 25: age lines (24: a spreading beard; 23: an open front, a collar, a tie...)
+const VERSION := 26                 ## 26: a child (25: age lines; 24: a spreading beard; 23: an open front...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed
