@@ -278,6 +278,10 @@ func _parts_reference() -> Dictionary:
 			"size": "[width x, depth y, height z]: the box it fills. At least %s." % HeldItemShape.MIN_SIZE,
 			"sides": "Round kinds: how many sides (%d to %d; 8 is nearly round, 4 square)." % [HeldItemShape.MIN_SIDES, HeldItemShape.MAX_SIDES],
 			"mirror": "true: drawn twice, the second across the item's middle (x to -x).",
+			"ring": ("A ring: drawn that many times (one of %s; 1 is not a ring) evenly round the item's middle (its "
+				% JSON.stringify(HeldItemShape.RINGS)) + "upright axis), each copy turned to face out as the part does. Mirrored, "
+				+ "the ring goes halfway round on the part's side and the mirror makes the other half (a laurel's leaves "
+				+ "meeting at the forehead). On a hat the copies follow the opening's oval.",
 			"points": "outline: [across, up] points of a flat shape on a %d by %d grid, stretched to its size (at least 3). " % [HeldItemShape.GRID, HeldItemShape.GRID]
 				+ "spin: [out from the middle, up] points of half a side view, spun round (at least 2; out 0 is the middle).",
 		},
@@ -529,7 +533,7 @@ func _check_part(part: Variant, at: int, roles: Array, out: Array[String]) -> vo
 		return
 	var p: Dictionary = part
 	for key in p.keys():
-		if not (String(key) in ["kind", "role", "position", "rotation", "size", "sides", "mirror", "points"]):
+		if not (String(key) in ["kind", "role", "position", "rotation", "size", "sides", "mirror", "ring", "points"]):
 			out.append("%s: '%s' is not one of a part's fields (reference topic 'parts')." % [what, key])
 	var kind := String(p.get("kind", ""))
 	if not (kind in HeldItemShape.KINDS):
@@ -550,6 +554,10 @@ func _check_part(part: Variant, at: int, roles: Array, out: Array[String]) -> vo
 			out.append("%s: sides must be a whole number from %d to %d." % [what, HeldItemShape.MIN_SIDES, HeldItemShape.MAX_SIDES])
 	if p.has("mirror") and not (p["mirror"] is bool):
 		out.append("%s: mirror must be true or false." % what)
+	if p.has("ring"):
+		var n: Variant = _int_of(p["ring"])
+		if n == null or not (int(n) in HeldItemShape.RINGS):
+			out.append("%s: ring must be one of %s (1: not a ring)." % [what, JSON.stringify(HeldItemShape.RINGS)])
 	if kind in HeldItemShape.DRAWN:
 		var least := 3 if kind == "outline" else 2
 		var pts: Variant = p.get("points", null)

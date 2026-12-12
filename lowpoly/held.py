@@ -15,7 +15,8 @@ A part fills its size exactly (its width, depth and height are the box round it,
 turned forward about x, then sideways about y, then about z, and moved. A mirrored part is drawn twice, the second
 copy across the item's middle. A part may be a RING (owner, 2026-12: "a ring part for wreaths and crowns"): drawn
 that many times, evenly round the item's middle (its upright axis; a hat's, the middle of its opening), each copy
-turned with it so that it faces out as the part does; a hat's copies follow its opening's oval (ring_copies). Every
+turned with it so that it faces out as the part does; a mirrored ring goes halfway round and its mirror image is the
+other half (a laurel's leaves meeting at the forehead); a hat's copies follow its opening's oval (ring_copies). Every
 shape is closed, its faces turned outward; parts overlap, nothing is cut.
 
 Holding: the item's GRIP is where the hand closes, and its turn is how the item sits in the hand. Unturned, an item
@@ -243,14 +244,17 @@ def ring_of(part):
 
 
 def ring_copies(made, part, oval=1.0):
-    """A part's polygons as made, and for a ring its copies after them, turned evenly round the middle (about z). The
-    copies are placed on an oval through the part's own place: across, `oval` times as far out as front to back (a
+    """A part's polygons as made, and for a ring its copies after them, turned evenly round the middle (about z). A
+    mirrored ring goes halfway round, on the part's own side, a step of 180 / n, and its mirror image is the other
+    half: a ring of 6 mirrored is 12, the two halves facing each other (a laurel's leaves meeting at the forehead).
+    The copies are placed on an oval through the part's own place: across, `oval` times as far out as front to back (a
     hat's opening, RW / RD); each is moved there whole, not stretched. Returns a list of polygon lists."""
     n = ring_of(part)
     out = [made]
     c = np.array(part["position"], float)
+    step = (-180.0 if c[0] < 0.0 else 180.0) / n if part.get("mirror", False) else 360.0 / n
     for k in range(1, n):
-        R = _rz(360.0 * k / n)
+        R = _rz(step * k)
         at = R @ c
         shift = np.array([at[0] * (oval - 1.0), 0.0, 0.0])
         out.append([np.array([R @ p + shift for p in poly]) for poly in made])

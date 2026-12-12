@@ -84,6 +84,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_items(t, ed)
 	_items_by_hand(t, ed)
 	_hats_by_hand(t, ed)
+	_ring_by_hand(t, ed)
 	_animation(t, ed)
 	_undo_timeline(t, ed)
 	_unsaved_guard(t, ed)
@@ -2047,6 +2048,51 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 		"on the Items tab, at the right hip: the current character carries it there", tab.status_extra())
 	tab._show_pick.select(0)
 	tab._show_pick.item_selected.emit(0)
+
+
+## A ring, on the Items tab: the part's Ring menu draws it that many times round the middle, as one undo step, and the
+## list says so; a drag on a copy moves the part the way the copy went.
+static func _ring_by_hand(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: Items -- a ring")
+	_fresh(ed)
+	ed.show_tab("Items")
+	var tab := ed.items
+	var stage := tab.view.item_stage
+	var camera := tab.view.camera
+	var list := _panel(tab, ItemListPanel) as ItemListPanel
+	var parts := _panel(tab, PartsPanel) as PartsPanel
+	var on := func(p: Vector3) -> Vector2:
+		return camera.unproject_position(ItemStage.to_view(p))
+	list._on_new()
+	var it := tab.held.item()
+	it.parts[0]["position"] = [0.0, -4.0, 0.0]
+	tab.refresh()
+	var steps: int = ed.history._at
+	var offered: Array = []
+	for i in parts._ring.item_count:
+		offered.append(int(String(parts._ring.get_item_metadata(i))))
+	_pick(parts._ring, "8")
+	t.check(offered == HeldItemShape.RINGS and int(it.parts[0]["ring"]) == 8 and ed.history._at == steps + 1
+		and ed.history.undo_label() == "Set part ring" and stage.polygon_count() == 8 * 6
+		and parts._list.get_item_text(0).contains("ring of 8"),
+		"the part's Ring menu offers off and 3 to 24; Ring 8 draws the box eight times round the middle, as one undo "
+		+ "step, and the parts list says so", "%s, %d polygons" % [ed.history.undo_label(), stage.polygon_count()])
+	camera.set_view("front")
+	tab.view.fit_view()
+	stage.redraw()
+	_lay_out(tab)
+	_drag(stage, on.call(Vector3(4.6, -1.0, 0.0)), on.call(Vector3(5.6, -1.0, 0.0)))
+	var at: Array = it.parts[0]["position"]
+	t.check(absf(float(at[0])) < 0.01 and absf(float(at[1]) + 5.0) < 0.01 and absf(float(at[2])) < 0.01,
+		"a drag on the copy at the side, out to the side, moves the part out at the front: the way the copy went",
+		"%s" % [at])
+	var after: int = ed.history._at
+	while ed.history._at > steps:
+		ed.undo()
+	it = tab.held.item()
+	t.check(after == steps + 2 and it != null and int(it.parts[0]["ring"]) == 1 and stage.polygon_count() == 6,
+		"the ring and the drag are an undo step each; undone, one box again",
+		"%d steps, ring %s, %d polygons" % [after - steps, it.parts[0]["ring"] if it != null else "-", stage.polygon_count()])
 
 
 static func _mouse(stage: ItemStage, at: Vector2, pressed: bool, shift: bool = false) -> bool:

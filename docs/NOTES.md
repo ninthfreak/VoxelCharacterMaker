@@ -4593,8 +4593,23 @@ owner's look before the Godot twin and the editor's menu. About an hour and a ha
 - **The wreath** cannot be made the same way. A ring turns its part, so every leaf points the same way round the
   head, like a vine; the laurel of 4zzzq has its leaves pointing toward the forehead on both sides, which is a
   mirror, not a turn. Three were drawn (`build/ring_wreaths.png`): today's (12 parts, mirrored), two rings of 12
-  one way (3 parts), and two rings of 12 each mirrored, which gives V pairs and reads as a hedge. Waiting on the
-  owner.
+  one way (3 parts), and two rings of 12 each mirrored, which gives V pairs and reads as a hedge. The owner: "B is
+  fine, although A looks better. I assume B is much easier to create in the editor."
+- **So a mirrored ring goes halfway round.** A mirror on a ring meant V pairs, which nobody wanted; now it means the
+  ring goes halfway, on the part's own side (a step of 180 / n, the way away from the front), and the mirror makes
+  the other half. A ring of 6 mirrored is 12 leaves, six down each side, all pointing at the forehead: the laurel,
+  from one leaf made by hand (`build/ring_wreaths_2.png`). A part placed half a step off the center line gives an
+  even ring; one on the center line meets its own mirror there. The sample wreath is a vine and two such rings
+  (3 parts, from 12), the upper half a step on from the lower; it is the same on both sides, so the hat check
+  holding every sample hat to that still holds.
+- **The editor**: the part's Ring menu (Off, or 3 to 24 round the middle) under its Mirror box, with a one-line note
+  ("Mirrored: halfway round, and the mirror does the rest."); the parts list says "ring of 8". The copies are drawn in the view and can be grabbed: a drag on a copy moves the
+  part the way the copy went (turned back by the copy's turn, and mirrored back for a mirrored copy). The handles
+  stay on the part itself. Claude in the editor can set `ring` on a part (one of the counts; anything else is
+  refused with the list). Old files have no ring and open as before; a part read with a count not offered has none.
+- **Weak spots**: dragging a copy on a hat's oval moves the part a little less or more than the pointer across
+  (the oval's shift is not undone); copies can overlap at high counts; a mirrored ring started far from the front
+  runs past the back into its mirror. None shows at game size.
 
 ## 5. Still open, for the owner
 

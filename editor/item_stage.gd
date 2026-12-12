@@ -342,7 +342,8 @@ func redraw() -> void:
 	var edges := PackedVector3Array()
 	_fit = fit_at(item.band) if item != null and _on_head() else []
 	var hat := not _fit.is_empty()
-	for q in (HeldItemShape.polygons(item, colors) if item != null else []):
+	var oval := LowpolyHat.RW / LowpolyHat.RD if item != null and item.is_parts_hat() else 1.0   # a hat's rings
+	for q in (HeldItemShape.polygons(item, colors, oval) if item != null else []):
 		var flat: PackedFloat64Array = q["pts"]
 		var own := PackedVector3Array()
 		var corners := PackedVector3Array()
@@ -354,7 +355,7 @@ func redraw() -> void:
 			corners.push_back(to_view(p))
 			lo = lo.min(p)
 			hi = hi.max(p)
-		_polys.append([own, int(q["part"]), bool(q["mirrored"])])
+		_polys.append([own, int(q["part"]), bool(q["mirrored"]), float(q["turn"])])
 		_add_polygon(verts, normals, shades, indices, corners, q["color"])
 		if mode == Mode.PARTS and (int(q["part"]) == selected or also.has(int(q["part"]))):
 			for k in corners.size():
@@ -949,7 +950,8 @@ func _hit(at: Vector2) -> Dictionary:
 	var on := _under(at, _polys)
 	if on.is_empty():
 		return {"grab": Grab.NONE}
-	return {"grab": Grab.PART, "part": int(_polys[on[0]][1]), "mirrored": bool(_polys[on[0]][2]), "at": on[1]}
+	return {"grab": Grab.PART, "part": int(_polys[on[0]][1]), "mirrored": bool(_polys[on[0]][2]),
+		"turn": float(_polys[on[0]][3]), "at": on[1]}
 
 
 ## The view's input, before the camera takes it. Returns whether it was used here.
@@ -1086,16 +1088,18 @@ func _angle(at: Vector2, center: Vector3, axis: int) -> float:
 ## How far the pointer has gone from where it took hold, in the plane across `axis`, in whole steps: [x, y, z] (0
 ## along `axis`), or null where its ray runs along the plane. Steps, not places: what is moved keeps whatever it had
 ## beyond the grid, so a part's sides stay on the lines they were on.
-func _steps(at: Vector2, grabbed: Vector3, axis: int, flip_x: bool = false) -> Variant:
+func _steps(at: Vector2, grabbed: Vector3, axis: int, flip_x: bool = false, turn: float = 0.0) -> Variant:
 	var on: Variant = _on_plane(at, grabbed, axis)
 	if on == null:
 		return null
 	var d: Vector3 = (on as Vector3) - grabbed
 	if flip_x:
 		d.x = -d.x
+	if turn != 0.0:                                      # a copy in a ring: the part moves the way the copy did
+		d = d.rotated(Vector3(0, 0, 1), deg_to_rad(-turn))
 	var out: Array = [0.0, 0.0, 0.0]
 	for j in 3:
-		if j != axis:
+		if j != axis or turn != 0.0:
 			out[j] = _clean(d[j], SNAP)
 	return out
 
@@ -1113,7 +1117,7 @@ func _drag_to(at: Vector2, shift: bool = false) -> void:
 	match int(_press["grab"]):
 		Grab.PART:
 			var starts: Dictionary = _press["starts"]
-			var by: Variant = _steps(at, _press["grabbed"], axis, bool(_press["mirrored"]))
+			var by: Variant = _steps(at, _press["grabbed"], axis, bool(_press["mirrored"]), float(_press.get("turn", 0.0)))
 			if by == null or starts.is_empty():
 				return
 			for i in starts.keys():

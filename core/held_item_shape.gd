@@ -16,7 +16,10 @@ extends RefCounted
 ## A part fills its size: width across (x), depth (y), height (z), in the figure's units (24 a meter). A drawing is
 ## made on a GRID x GRID grid and stretched to the part's size: an outline's points are (across, up); a spin's are
 ## (out from the middle, up), out 0 being the middle. A part can also be mirrored: drawn twice, the second copy across
-## the item's middle (x -> -x).
+## the item's middle (x -> -x). And it can be a RING (owner, 2026-12: "a ring part for wreaths and crowns"): drawn that
+## many times evenly round the item's middle (its upright axis), each copy turned with it so that it faces out as the
+## part does; a mirrored ring goes halfway round and its mirror image is the other half; on a hat the copies follow
+## the opening's oval (ring_copies).
 ##
 ## Every shape is a closed piece with its faces turned outward. Nothing is cut away from anything: parts overlap.
 ##
@@ -30,6 +33,8 @@ extends RefCounted
 ## way (tests/test_held_items.gd checks).
 
 const KINDS: Array[String] = ["box", "wedge", "cylinder", "cone", "sphere", "outline", "spin"]
+## How many copies a part may have round the item's middle (1: not a ring).
+const RINGS: Array[int] = [1, 3, 4, 5, 6, 8, 10, 12, 16, 24]
 const ROUND: Array[String] = ["cylinder", "cone", "sphere", "spin"]
 const DRAWN: Array[String] = ["outline", "spin"]
 const GRID := 16
@@ -59,7 +64,7 @@ static func kind_name(kind: String) -> String:
 ## A part of this kind at the item's middle, in a role.
 static func new_part(kind: String, role: String) -> Dictionary:
 	var part := {"kind": kind, "role": role, "position": [0.0, 0.0, 0.0], "rotation": [0.0, 0.0, 0.0],
-		"size": [2.0, 2.0, 2.0], "sides": 8, "mirror": false, "points": []}
+		"size": [2.0, 2.0, 2.0], "sides": 8, "mirror": false, "ring": 1, "points": []}
 	match kind:
 		"cylinder": part["size"] = [1.0, 1.0, 4.0]
 		"cone": part["size"] = [2.0, 2.0, 3.0]
@@ -97,6 +102,7 @@ static func clean_part(raw: Dictionary, fallback_role: String) -> Dictionary:
 	var sides: Variant = raw.get("sides", base["sides"])
 	base["sides"] = clampi(int(sides) if (sides is int or sides is float) else 8, MIN_SIDES, MAX_SIDES)
 	base["mirror"] = bool(raw.get("mirror", false)) if raw.get("mirror", false) is bool else false
+	base["ring"] = ring_of(raw)
 	if kind in DRAWN:
 		var points: Array = []
 		var raw_points: Variant = raw.get("points", base["points"])
@@ -367,23 +373,57 @@ static func _outward(polys: Array) -> void:
 
 # --------------------------------------------------------------------------------------------- an item ---
 
-## Every polygon of a held item, in its own space: [{pts (flat), color, part (its number), mirrored}].
-## colors: role -> Color (a role it lacks is gray).
-static func polygons(item: GarmentItem, colors: Dictionary) -> Array:
+## How many copies of a part go round the item's middle (1: not a ring; a number not in RINGS is read as 1).
+static func ring_of(part: Dictionary) -> int:
+	var n: Variant = part.get("ring", 1)
+	return int(n) if (n is int or n is float) and int(n) in RINGS else 1
+
+
+## A part's polygons as made, and for a ring its copies after them, turned evenly round the middle (about z):
+## [[turn (degrees), polygons]], the part's own first (turn 0). A mirrored ring goes halfway round, on the part's own
+## side, a step of 180 / n, and its mirror image (polygons) is the other half: a ring of 6 mirrored is 12, the two
+## halves facing each other. The copies stand on an oval through the part's own place: across, `oval` times as far out
+## as front to back (a hat's opening, LowpolyHat.RW / RD); each is moved there whole, not stretched.
+static func ring_copies(made: Array, part: Dictionary, oval: float = 1.0) -> Array:
+	var n := ring_of(part)
+	var out: Array = [[0.0, made]]
+	var at: Array = part["position"]
+	var c := Vec64.v(float(at[0]), float(at[1]), float(at[2]))
+	var step := ((-180.0 if c[0] < 0.0 else 180.0) / n) if bool(part.get("mirror", false)) else 360.0 / n
+	for k in range(1, n):
+		var r := Vec64.rz(step * k)
+		var shift := Vec64.v(Vec64.apply(r, c)[0] * (oval - 1.0), 0.0, 0.0)
+		var copy: Array = []
+		for flat in made:
+			var f: PackedFloat64Array = flat
+			var m := PackedFloat64Array()
+			for j in f.size() / 3:
+				m.append_array(Vec64.add(Vec64.apply(r, Vec64.v(f[3 * j], f[3 * j + 1], f[3 * j + 2])), shift))
+			copy.append(m)
+		out.append([step * k, copy])
+	return out
+
+
+## Every polygon of a held item, in its own space: [{pts (flat), color, part (its number), mirrored, turn}]: each
+## part's, a ring's copies after it (turn: how far round, in degrees), and a mirrored part's mirror image of them all
+## after those. colors: role -> Color (a role it lacks is gray). oval: ring_copies (a hat's is LowpolyHat.RW / RD).
+static func polygons(item: GarmentItem, colors: Dictionary, oval: float = 1.0) -> Array:
 	var out: Array = []
 	for i in item.parts.size():
 		var part: Dictionary = item.parts[i]
 		var color: Color = colors.get(String(part.get("role", "")), Color8(128, 128, 128))
-		var made := part_polygons(part)
-		for flat in made:
-			out.append({"pts": flat, "color": color, "part": i, "mirrored": false})
+		var copies := ring_copies(part_polygons(part), part, oval)
+		for copy in copies:
+			for flat in (copy[1] as Array):
+				out.append({"pts": flat, "color": color, "part": i, "mirrored": false, "turn": float(copy[0])})
 		if bool(part.get("mirror", false)):
-			for flat in made:
-				var m := PackedFloat64Array()
-				var f: PackedFloat64Array = flat
-				for k in range(f.size() / 3 - 1, -1, -1):          # across the middle, and turned round to face out
-					m.append_array(Vec64.v(-f[3 * k], f[3 * k + 1], f[3 * k + 2]))
-				out.append({"pts": m, "color": color, "part": i, "mirrored": true})
+			for copy in copies:
+				for flat in (copy[1] as Array):
+					var m := PackedFloat64Array()
+					var f: PackedFloat64Array = flat
+					for k in range(f.size() / 3 - 1, -1, -1):          # across the middle, and turned round to face out
+						m.append_array(Vec64.v(-f[3 * k], f[3 * k + 1], f[3 * k + 2]))
+					out.append({"pts": m, "color": color, "part": i, "mirrored": true, "turn": float(copy[0])})
 	return out
 
 

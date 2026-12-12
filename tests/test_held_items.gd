@@ -123,6 +123,51 @@ static func _shapes(t: TestReport) -> void:
 		and ((both[3] as Vector3) - (both[2] as Vector3)).distance_to(Vector3(6, 2, 2)) < 1e-9,
 		"a mirrored part is drawn twice, across the middle, both facing outward")
 
+	# a ring (owner, 2026-12): the part and its copies evenly round the middle, each the first turned with it; a
+	# mirrored ring goes halfway round on its own side, and its mirror image is the other half; on a hat the copies
+	# stand on the opening's oval, moved there whole
+	var ring := GarmentItem.create_held("ring", "Ring")
+	ring.parts[0]["position"] = [0.0, -3.0, 1.0]
+	ring.parts[0]["ring"] = 8
+	var one := HeldItemShape.part_polygons(ring.parts[0])
+	var all := HeldItemShape.polygons(ring, {})
+	var r45 := Vec64.rz(45.0)
+	var turned_ok := all.size() == 8 * one.size() and float(all[one.size()]["turn"]) == 45.0
+	for k in one.size():
+		var was: PackedFloat64Array = one[k]
+		var now: PackedFloat64Array = all[one.size() + k]["pts"]
+		for j in was.size() / 3:
+			turned_ok = turned_ok and Vec64.to_vector3(Vec64.apply(r45, Vec64.at(was, j))).distance_to(Vec64.to_vector3(Vec64.at(now, j))) < 1e-9
+	var ringed := _solid(_flats(ring))
+	t.check(turned_ok and bool(ringed[0]) and absf(float(ringed[1]) - 64.0) < 1e-9,
+		"a ring of 8: the part and seven copies, the second the first turned 45 degrees round the middle, all facing outward")
+	ring.parts[0]["position"] = [-1.0, -3.0, 1.0]
+	ring.parts[0]["size"] = [1.0, 1.0, 1.0]
+	ring.parts[0]["mirror"] = true
+	ring.parts[0]["ring"] = 6
+	var half := HeldItemShape.polygons(ring, {})
+	var own_side := 0
+	for q in half:
+		var mid := Vector3.ZERO
+		var f: PackedFloat64Array = q["pts"]
+		for j in f.size() / 3:
+			mid += Vec64.to_vector3(Vec64.at(f, j)) / float(f.size() / 3)
+		own_side += 1 if (mid.x < 0.0) != bool(q["mirrored"]) else 0
+	t.check(half.size() == 12 * one.size() and own_side == half.size() and float(half[one.size()]["turn"]) == -30.0,
+		"a mirrored ring of 6 is 12: six down the part's own side, 30 degrees apart, and their mirror images down the other")
+	ring.parts[0]["mirror"] = false
+	ring.parts[0]["position"] = [0.0, -3.0, 1.0]
+	ring.parts[0]["ring"] = 4
+	var front := HeldItemShape.part_polygons(ring.parts[0])
+	var on_oval := HeldItemShape.polygons(ring, {}, 1.5)
+	var oval_ok := true
+	for k in front.size():                               # the copy a quarter round: (x, y) -> (-y, x), then 1.5 out
+		var made: PackedFloat64Array = front[k]
+		var moved: PackedFloat64Array = on_oval[front.size() + k]["pts"]
+		for j in made.size() / 3:
+			oval_ok = oval_ok and Vector3(-made[3 * j + 1] + 1.5, made[3 * j], made[3 * j + 2]).distance_to(Vec64.to_vector3(Vec64.at(moved, j))) < 1e-9
+	t.check(oval_ok, "on an oval half again as wide as deep, the copy at the side is moved out by half its place, not stretched")
+
 
 ## Each held item in tests/lowpoly_expected.json, held on a bare body: the same polygons in the same order, each corner
 ## where lowpoly/held.py puts it.
@@ -207,6 +252,9 @@ static func _file(t: TestReport) -> void:
 	t.check(clean["kind"] == "box" and clean["size"] == [HeldItemShape.MIN_SIZE, HeldItemShape.MIN_SIZE, 999.0]
 		and clean["sides"] == HeldItemShape.MAX_SIDES and clean["mirror"] == false and clean["role"] == "main",
 		"a part read with nonsense in it comes back within its limits")
+	t.check(HeldItemShape.clean_part({"ring": 7}, "main")["ring"] == 1 and HeldItemShape.clean_part({"ring": "8"}, "main")["ring"] == 1
+		and HeldItemShape.clean_part({"ring": 12.0}, "main")["ring"] == 12 and HeldItemShape.clean_part({}, "main")["ring"] == 1,
+		"a ring is read as one of the counts offered (3 to 24), anything else as no ring")
 	var drawn := HeldItemShape.clean_part({"kind": "outline", "points": [[-5, 40], [3, 3], "x"]}, "main")
 	t.check(drawn["points"] == [[0, HeldItemShape.GRID], [3, 3]], "a drawing's points are kept on the grid")
 	var old := w.to_json()

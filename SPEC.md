@@ -1039,10 +1039,14 @@ category always "hat"), put on a character as any clothing is, in the file's clo
   `lowpoly/sample_hats.py` (top hat, fedora, bowler, peaked cap, wizard hat, crown, laurel wreath, horned helmet);
   `lowpoly/renders/hats.png`.
 - Not wanted (owner, 2026-12): a hat over a raised hood, and two hats at once ("Don't want it"; "Also, don't want").
-- **A ring part** (owner, 2026-12: "This one I do want"; being built, docs/NOTES.md 4zzzzc): any part of a hat or a
-  held item can be set to a ring of 3 to 24, drawn that many times evenly round the middle, each copy turned to face
-  out as the first does; on a hat the copies follow the opening's oval. The rule is in `lowpoly/held.py`
-  (`ring_copies`); the sample crown and wreath, the Godot twin and the editor's menu wait for the owner's look.
+- **A ring** (owner, 2026-12: "This one I do want"; docs/NOTES.md 4zzzzc): any part of a hat or a held item can be
+  a ring of 3 to 24 (the part's Ring menu on the Items tab), drawn that many times evenly round the middle, each copy
+  turned to face out as the first does. One part is made and placed by hand; the copies follow it, and a drag on
+  any copy moves it. A mirrored ring goes halfway round, on the part's side, and its mirror image is the other half:
+  a laurel's leaves meeting at the forehead. On a hat the copies follow the opening's oval, moved there whole, not
+  stretched. The sample crown is 4 parts (a ring of 4 gems, a ring of 8 points) and the wreath 3 (a vine and two
+  mirrored rings of 6 leaves). `lowpoly/held.py` `ring_copies`, `HeldItemShape.ring_copies`, checked corner for
+  corner.
 
 ### 7.7 A suit (owner, 2026-12)
 

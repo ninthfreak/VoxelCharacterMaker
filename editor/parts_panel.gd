@@ -3,7 +3,7 @@ class_name PartsPanel
 extends EditorPanel
 
 ## The parts of a held item (HeldItemShape): a list of them, and the chosen one's shape, color role, place, turn,
-## size, sides and mirror. The Items tab says which part is chosen (ItemsWorkspace.part, and the others chosen with
+## size, sides, mirror and ring. The Items tab says which part is chosen (ItemsWorkspace.part, and the others chosen with
 ## it, .also); a click on a part in the view chooses it too. A drawn part's shape is drawn on the Drawing sub-tab
 ## (DrawingPanel).
 ##
@@ -25,6 +25,7 @@ var _size: Array[SpinBox] = []
 var _sides: SpinBox = null
 var _sides_row: Control = null
 var _mirror: CheckBox = null
+var _ring: OptionButton = null
 var _draw: Button = null
 
 
@@ -76,6 +77,13 @@ func _build() -> void:
 	_mirror.text = "Mirror: draw it again across the middle"
 	_mirror.toggled.connect(func(on: bool) -> void: _set_field("mirror", on, "Mirror part"))
 	_details.add_child(_mirror)
+	_ring = labeled(_details, "Ring", OptionButton.new()) as OptionButton
+	for i in HeldItemShape.RINGS.size():
+		var n := HeldItemShape.RINGS[i]
+		_ring.add_item("Off" if n == 1 else "%d round the middle" % n, i)
+		_ring.set_item_metadata(i, str(n))
+	_ring.item_selected.connect(func(_i: int) -> void: _set_field("ring", int(option_value(_ring)), "Set part ring"))
+	hint(_details, "Mirrored: halfway round, and the mirror does the rest.")
 
 	_draw = Button.new()
 	_draw.text = "Draw its shape (Drawing tab)"
@@ -100,7 +108,7 @@ func _set_field(field: String, value: Variant, label: String, merge: bool = fals
 		return
 	(part as Dictionary)[field] = value
 	commit(label, merge)
-	if field == "role" or field == "mirror":
+	if field == "role" or field == "mirror" or field == "ring":
 		refresh()
 
 
@@ -116,7 +124,8 @@ func refresh() -> void:
 	for i in it.parts.size():
 		var p: Dictionary = it.parts[i]
 		_list.add_item("%d   %s   -   %s%s%s" % [i + 1, HeldItemShape.kind_name(String(p["kind"])),
-			String(p["role"]), "   (mirrored)" if bool(p.get("mirror", false)) else "",
+			String(p["role"]), ("   (ring of %d)" % HeldItemShape.ring_of(p) if HeldItemShape.ring_of(p) > 1 else "")
+				+ ("   (mirrored)" if bool(p.get("mirror", false)) else ""),
 			"   [also chosen]" if items_tab().also.has(i) else ""])
 	if chosen >= 0 and chosen < it.parts.size():
 		_list.select(chosen)
@@ -135,6 +144,7 @@ func refresh() -> void:
 		_sides_row.visible = kind in HeldItemShape.ROUND
 		_sides.value = int(p2.get("sides", 8))
 		_mirror.button_pressed = bool(p2.get("mirror", false))
+		Workspace.select_value(_ring, str(HeldItemShape.ring_of(p2)))
 		_draw.visible = kind in HeldItemShape.DRAWN
 	end_guard()
 

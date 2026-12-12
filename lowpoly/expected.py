@@ -194,9 +194,10 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("male_slim", "strong", [("tunic", "default"), ("test_hood_up", "default")], SHORT, "brown", {}, [], {}, "pointed"),
            ("female_heavy", "diamond", [], None, "black", fh.values(fh.PARTS, "short"), [], {}, "pointed"),
            # hats made of parts (hat.py), each fitted to the head and hair where its band sits: a top hat over short
-           # hair; a fedora over a bob, on a short body; a wreath of turned leaves; a peaked cap over a ponytail, with
-           # pointed ears; a helmet over a raised hood; a crown over a cap of regions, the spikes left off under it and
-           # a second hat made of parts left out; a bowler on a body in between
+           # hair; a fedora over a bob, on a short body; a wreath of turned leaves, two mirrored rings of them; a peaked
+           # cap over a ponytail, with pointed ears; a helmet over a raised hood; a crown over a cap of regions, its
+           # gems and points rings, the spikes left off under it and a second hat made of parts left out; a bowler on a
+           # body in between
            ("male_average", "round", [("shirt", "default"), ("sample_top_hat", "default")], SHORT, "brown"),
            ("female_short", "diamond", [("tunic", "default"), ("sample_fedora", "default")], "Bob with bangs", "auburn"),
            ("male_slim", "strong", [("tunic", "default"), ("sample_wreath", "default")], "Undercut, swept", "black"),

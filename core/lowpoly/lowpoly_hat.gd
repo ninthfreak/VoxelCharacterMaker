@@ -104,7 +104,7 @@ static func on_head(f: LowpolyFigure, item: GarmentItem, colors: Dictionary, rai
 	var sy: float = how[2]
 	var zw: float = how[3]
 	var out: Array = []
-	for q in HeldItemShape.polygons(item, colors):
+	for q in HeldItemShape.polygons(item, colors, RW / RD):     # a ring follows the opening's oval
 		var flat: PackedFloat64Array = q["pts"]
 		var w := PackedFloat64Array()
 		var shares: Array = []

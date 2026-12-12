@@ -1292,7 +1292,7 @@ def sheet_hats():
     rows = []
     for k, part in enumerate((ids[:4], ids[4:])):
         rows.append((f"{k + 1}. Eight hats made of parts" if k == 0 else "",
-                     "each made of boxes, cylinders, cones, spheres and drawn side views, on the Items tab. Here on the "
+                     "each made of boxes, cylinders, cones, spheres and drawn side views, on the Items tab (the crown's points and gems and the wreath's leaves are rings). Here on the "
                      "average body's round head, short back and sides." if k == 0 else "",
                      band([tile(25, 10, h) for h in part] + [tile(125, 8, h) for h in part],
                           [names[h] for h in part] + [f"{names[h]}, from behind" for h in part], gap_after=(3,))))

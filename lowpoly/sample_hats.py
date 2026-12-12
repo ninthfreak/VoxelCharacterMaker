@@ -87,38 +87,32 @@ WIZARD = hat("Wizard hat", {"cloth": "blue 2", "band": "flame 5"}, 38.0, [
     part("cylinder", "band", (2 * RW + 0.7, 2 * RD + 0.7, 1.4), (0, 0, 1.1), sides=10)])
 
 
-def _crown_points():
-    out = []
-    for deg, mirror in ((0, False), (45, True), (90, True), (135, True), (180, False)):
-        t = np.radians(deg)
-        out.append(part("cone", "gold", (2.4, 0.9, 3.4), ((RW + 0.25) * np.sin(-t), -(RD + 0.25) * np.cos(t), 4.6),
-                        (0, 0, -deg), sides=4, mirror=mirror))
-    return out
-
-
+# A crown: its band and its top, a ring of four gems and a ring of eight points (the front one of each made, the rest
+# copies round the band).
 CROWN = hat("Crown", {"gold": "brown 5", "velvet": "red 2", "gem": "blue 3"}, 38.5, [
     part("cylinder", "gold", (2 * RW + 0.5, 2 * RD + 0.5, 3.0), (0, 0, 1.5), sides=12),
     part("sphere", "velvet", (2 * RW - 0.6, 2 * RD - 0.6, 7.0), (0, 0, 3.0), sides=10),
-    part("sphere", "gem", (1.3, 0.7, 1.3), (0, -RD - 0.25, 1.5), sides=6),
-    part("sphere", "gem", (0.7, 1.3, 1.3), (-RW - 0.25, 0, 1.5), sides=6, mirror=True)] + _crown_points())
+    part("sphere", "gem", (1.3, 0.7, 1.3), (0, -RD - 0.25, 1.5), sides=6, ring=4),
+    part("cone", "gold", (2.4, 0.9, 3.4), (0, -(RD + 0.25), 4.6), sides=4, ring=8)])
 
 
-def _leaves():
-    """Two rows of leaves round the head, pointing forward and up, meeting over the forehead."""
-    out = []
-    for row, (z, degs, size) in enumerate(((0.6, (166, 140, 114, 88, 62, 36), (2.0, 0.55, 4.4)),
-                                          (1.9, (153, 127, 101, 75, 49, 24), (1.8, 0.55, 4.0)))):
-        for deg in degs:
-            t = np.radians(deg)
-            pos = (-(RW + 0.35) * np.sin(t), -(RD + 0.35) * np.cos(t), z)
-            out_dir = np.array([-np.sin(t), -np.cos(t), 0.0])
-            ahead = np.array([np.cos(t), -np.sin(t), 0.0])                 # along the ring toward the front
-            e = orient(0.8 * ahead + 0.6 * np.array([0, 0, 1.0]) + 0.25 * out_dir, out_dir)
-            out.append(part("sphere", "leaf" if row == 0 else "leaf2", size, pos, e, sides=6, mirror=True))
-    return out
+def _leaves(z, deg, size, role):
+    """A row of leaves: one, deg round from the front, pointing along the ring toward the front and up, made a mirrored
+    ring of six: six down one side, a step of 30 degrees, and their mirror image down the other, meeting at the
+    forehead."""
+    t = np.radians(deg)
+    pos = (-(RW + 0.35) * np.sin(t), -(RD + 0.35) * np.cos(t), z)
+    out_dir = np.array([-np.sin(t), -np.cos(t), 0.0])
+    ahead = np.array([np.cos(t), -np.sin(t), 0.0])                 # along the ring toward the front
+    e = orient(0.8 * ahead + 0.6 * np.array([0, 0, 1.0]) + 0.25 * out_dir, out_dir)
+    return part("sphere", role, size, pos, e, sides=6, mirror=True, ring=6)
 
 
-WREATH = hat("Laurel wreath", {"leaf": "green 3", "leaf2": "green 4"}, 38.8, _leaves())
+# A laurel wreath: a thin vine round the head and two rows of leaves on it, the upper a half step on from the lower.
+WREATH = hat("Laurel wreath", {"leaf": "green 3", "leaf2": "green 4"}, 38.8, [
+    part("cylinder", "leaf2", (2 * RW + 0.5, 2 * RD + 0.5, 0.8), (0, 0, 0.9), sides=12),
+    _leaves(0.6, 30.0, (2.0, 0.55, 4.4), "leaf"),
+    _leaves(1.9, 15.0, (1.8, 0.55, 4.0), "leaf2")])
 
 HELMET = hat("Horned helmet", {"metal": "cool gray 3", "rim": "brown 3", "horn": "warm gray 5"}, 37.8, [
     part("spin", "metal", (2 * RW + 0.8, 2 * RD + 0.8, 8.6), (0, 0, 4.3), sides=12, points=[[16, 0], [16, 5], [13, 11], [8, 15], [0, 16]]),
