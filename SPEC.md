@@ -1155,8 +1155,13 @@ into the head), and one more skirt length (wardrobe file version 23):
     this instead] [these]", made of menus, a range line and boxes to tick. Rules from above stand first, grayed
     out, under a line saying whose they are. A rule that is about something rolled before what it looks at says
     so: it would never see it.
-  - **Not built**: archetypes through MCP (8), and dragging a group, a slot or a rule to another place in its
-    list. `docs/NOTES.md` 4zzzze, 4zzzzf, 4zzzzg.
+  - **Through Claude's connection** (8): everything the tab does. Claude reads the groups as a tree and one group
+    with what it takes from above, makes and changes a group, rolls people and counts how often each thing comes
+    up, looks at a picture of eight, and keeps one as a character. It writes only what the tab can show: how
+    common is one of the five steps, a rule one of the tab's kinds, and a rule that could never see what it asks
+    about is refused.
+  - **Not built**: dragging a group, a slot or a rule to another place in its list. `docs/NOTES.md` 4zzzze,
+    4zzzzf, 4zzzzg, 4zzzzh.
 
 ---
 
@@ -1392,7 +1397,8 @@ concerned about security for it right now, so let the connections be simple."; d
 - **The tools** (`McpTools`, `editor/mcp/mcp_tools.gd`): `reference` (the values a character has, the 64 colors,
   what clothes and parts are made of), `list_wardrobe`, `get_character`, `set_character` (any values; no id makes
   one; `hair_style` and `outfit` are shortcuts that set several), `get_item`, `set_item` (clothing, a hat or a held
-  item, as the wardrobe file has it), `delete`, `look` (a picture), `undo`, `save`.
+  item, as the wardrobe file has it), `get_archetype`, `set_archetype`, `roll_archetype`, `keep_rolled` (7.8;
+  `McpArchetypes`, `editor/mcp/mcp_archetypes.gd`), `delete`, `look` (a picture), `undo`, `save`.
 - **It works the editor, as a person does.** Every change is one step of the editor's undo, labeled "Claude: ...";
   the editor shows it at once (its tab, the item or character selected) and says so in its status line. Nothing is
   written to the file but by `save`.
@@ -1400,10 +1406,29 @@ concerned about security for it right now, so let the connections be simple."; d
   and what it can be: a color is one of the 64 by name (or a person's natural colors), a region a region, a part's
   sizes at least the least size, and so on. A hat whose parts do not reach down to its band is refused: a hat is
   made from its band up, not at the head's heights.
-- **`look`** draws the character, or the item as its tab shows it, from a view (front, three quarters, its left or
+- **`look`** draws the character, the item as its tab shows it, or eight people of an archetype, from a view (front, three quarters, its left or
   right, the back, above; or the head close up), 640 pixels square, from a camera of its own in the same world as
   the tab's view, so the person's own view is left as it is. With no screen (the tests) it says it cannot draw.
-- **Not done through it:** archetypes (7.8), face accessories, the Misc tab's settings, exports. An item is changed by sending it
+- **Archetypes** (7.8). `list_wardrobe` has them as a tree (each with the group it stands under); the reference
+  has a topic for them (the aspects in the order rolled, what a choice of each can be, the kit's places, a rule's
+  forms). `get_archetype` gives one group's own values and, apart, what it takes from the groups above and from
+  whom. `set_archetype` changes only the values given: in `people` only the aspects given, and `null` takes one
+  out so that it comes from above again; the kit, the rules and the palettes are given whole. A new group needs a
+  name, and its id is made from it, once.
+  - *Only what the tab can show.* How common is 1, 2, 4, 8 or 16 (rare, less, usual, more, most); a rule's `times`
+    is 0.1 (rare) or left out; a set of values is taken for hair, facial hair, glasses and a mask only. The
+    file's own reading leaves out what it does not understand without a word; here each such thing is refused and
+    said, with the others, before anything changes.
+  - *A rule must be able to see what it asks about.* One that asks about something rolled after the aspect it
+    changes, or about what is held when it changes a person, is refused with the reason.
+  - *`roll_archetype`* rolls up to 500 people from a number on and counts how many have each thing (which group
+    they landed in, body, face, hair by its style's name, what is worn and held), the commonest first; sixteen or
+    fewer are also said one by one. Under 100 it says that a share cannot be judged from so few.
+  - *`look`* with an archetype draws the eight people from a number, each with their number above them, as a wide
+    picture (1280 by 480), and says who each is. The Archetypes tab shows the same eight.
+  - *`keep_rolled`* makes one of them a saved character and the current one, as the tab's "Keep as a character".
+  - *`delete`* takes a group and those under it; an item deleted goes out of every kit.
+- **Not done through it:** face accessories, the Misc tab's settings, exports. An item is changed by sending it
   whole (`get_item`, change it, `set_item`). One editor at a time: a second one open finds the port taken, and says so in its status line.
 
 **Accessibility:** never encode meaning in red vs green alone; use labels, shapes or a color-blind-safe palette

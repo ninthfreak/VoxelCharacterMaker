@@ -1,16 +1,16 @@
 {
   "server": {"name": "character-maker", "title": "Character Maker", "version": "1"},
   "port": 47391,
-  "instructions": "Character Maker makes the low-poly characters of a JRPG, and the clothes, held items and hats they wear, in the editor the person has open. Every change you make shows in the editor's window at once and is one step of its undo (Ctrl+Z there, or the undo tool). Nothing is written to the file until save, and only when the person wants it saved.\n\nHow to work: call reference for the topic you need before making anything (characters, colors, clothes, parts), and list_wardrobe to see what there is. Change one thing at a time and look at the result: the picture is how you know it worked. Colors are always names from the game's fixed list of 64 (reference topic colors), never hex values; a person's skin, hair and eyes have natural colors of their own as well. A character is values, not parts: hair, facial hair, glasses and masks are values on the character, not items. Only clothes, held items and hats are made as items.\n\nUnits and axes for items: 24 units to a meter; x across (+x is the figure's left, the viewer's right from the front), y depth with the front at -y, z up.",
+  "instructions": "Character Maker makes the low-poly characters of a JRPG, and the clothes, held items and hats they wear, in the editor the person has open. Every change you make shows in the editor's window at once and is one step of its undo (Ctrl+Z there, or the undo tool). Nothing is written to the file until save, and only when the person wants it saved.\n\nHow to work: call reference for the topic you need before making anything (characters, colors, clothes, parts, archetypes), and list_wardrobe to see what there is. Change one thing at a time and look at the result: the picture is how you know it worked. Colors are always names from the game's fixed list of 64 (reference topic colors), never hex values; a person's skin, hair and eyes have natural colors of their own as well. A character is values, not parts: hair, facial hair, glasses and masks are values on the character, not items. Only clothes, held items and hats are made as items.\n\nArchetypes: a saved character is one person; an archetype is a kind of person the game makes many of (a soldier, a farmer), a recipe that rolls a character from a number, the same number always the same person. Read reference topic archetypes and an archetype there is (get_archetype) before making one. A group under another takes everything from it and says only what differs. How common a choice is, is one of five steps: 1 rare, 2 less, 4 usual, 8 more, 16 most. After a change, look at the archetype for a picture of eight of its people, and count with roll_archetype: whether something is rare cannot be judged from eight.\n\nUnits and axes for items: 24 units to a meter; x across (+x is the figure's left, the viewer's right from the front), y depth with the front at -y, z up.",
   "tools": [
     {
       "name": "reference",
       "title": "What everything can be",
-      "description": "What the values and items can be, from the editor's own tables. Topics: 'characters' (every value a character has, what each can be set to, the stock hair styles), 'colors' (the 64 colors by name with their hex for reading only, and the natural skin, hair and eye colors), 'clothes' (a clothing item's fields, the body regions it can cover, its special shapes and their settings), 'parts' (held items and hats made of parts: the part kinds, the grip, the hang, a hat's band, how an item is held). Call it once for each topic you need before making anything.",
+      "description": "What the values and items can be, from the editor's own tables. Topics: 'characters' (every value a character has, what each can be set to, the stock hair styles), 'colors' (the 64 colors by name with their hex for reading only, and the natural skin, hair and eye colors), 'clothes' (a clothing item's fields, the body regions it can cover, its special shapes and their settings), 'parts' (held items and hats made of parts: the part kinds, the grip, the hang, a hat's band, how an item is held), 'archetypes' (what an archetype holds: the aspects of a person in the order they are rolled and what each can be, how common, the kit, the rules). Call it once for each topic you need before making anything.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "topic": {"type": "string", "enum": ["characters", "colors", "clothes", "parts"]}
+          "topic": {"type": "string", "enum": ["characters", "colors", "clothes", "parts", "archetypes"]}
         },
         "required": ["topic"]
       }
@@ -18,7 +18,7 @@
     {
       "name": "list_wardrobe",
       "title": "What the wardrobe has",
-      "description": "Everything in the open wardrobe by id and name: the characters, the clothing items (with category, layer and palettes), the hats, the held items, the face accessories, the saved outfits (each a list of worn items), the eye sets, the gas mask palettes and the mask textures. Also the file it is in, whether there are unsaved changes, which character is current and which tab is showing.",
+      "description": "Everything in the open wardrobe by id and name: the characters, the archetypes (as a tree reads: each with the group it stands under and how common it is there), the clothing items (with category, layer and palettes), the hats, the held items, the face accessories, the saved outfits (each a list of worn items), the eye sets, the gas mask palettes and the mask textures. Also the file it is in, whether there are unsaved changes, which character is current and which tab is showing.",
       "inputSchema": {"type": "object", "properties": {}}
     },
     {
@@ -72,13 +72,65 @@
       }
     },
     {
-      "name": "delete",
-      "title": "Delete a character or an item",
-      "description": "Delete a character, or an item (it comes off every character that wore or held it, and out of every outfit). One undo step.",
+      "name": "get_archetype",
+      "title": "Read an archetype",
+      "description": "One archetype as the file keeps it (values: what this group itself says), the groups right under it, and what it takes from the groups above it (from_above: each thing with the id of the group that says it). Read one before making or changing one: it is the best example of the format.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "what": {"type": "string", "enum": ["character", "item"]},
+          "id": {"type": "string", "description": "The archetype's id (list_wardrobe)."}
+        },
+        "required": ["id"]
+      }
+    },
+    {
+      "name": "set_archetype",
+      "title": "Make or change an archetype",
+      "description": "Change an archetype, or make a new one (leave out id; give values.name; its id comes from its name and never changes after). Only the values given change: name, parent (the id of the group it stands under, '' for none), common, people, kit, rules, palettes (reference topic 'archetypes' says what each is). In people only the aspects given change, and an aspect given as null is no longer said here, so it comes from the group above again; kit, rules and palettes are each given whole. Everything is checked first; if anything is wrong nothing changes and every problem is said. It is shown on the Archetypes tab. One undo step. Says eight of its people in words and any warnings from building them.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "The archetype to change. Leave out to make a new one."},
+          "values": {"type": "object", "description": "The values to set, by name (reference topic 'archetypes')."}
+        },
+        "required": ["values"]
+      }
+    },
+    {
+      "name": "roll_archetype",
+      "title": "Roll people from an archetype",
+      "description": "Roll people from an archetype and count what came up: how many landed in each group under it, and how many have each body, age, head, skin, hair, face and piece of kit. count is how many to roll (8 if left out, up to 500), from number (1 if left out); the same number is always the same person. With 16 or fewer, each person is also said in words. Use a few hundred to see whether something is as common or as rare as meant. Changes nothing.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "The archetype's id (list_wardrobe)."},
+          "number": {"type": "integer", "description": "The first person's number (1 if left out)."},
+          "count": {"type": "integer", "description": "How many to roll: 1 to 500 (8 if left out)."}
+        },
+        "required": ["id"]
+      }
+    },
+    {
+      "name": "keep_rolled",
+      "title": "Keep a rolled person as a character",
+      "description": "Make one of an archetype's people a saved character: the person its number rolls, as they are. It becomes the current character and is shown on the Character tab; change it with set_character, look at it with look. One undo step.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "description": "The archetype's id (list_wardrobe)."},
+          "number": {"type": "integer", "description": "Which of its people: the number above them in the picture."}
+        },
+        "required": ["id", "number"]
+      }
+    },
+    {
+      "name": "delete",
+      "title": "Delete a character, an item or an archetype",
+      "description": "Delete a character, or an item (it comes off every character that wore or held it, out of every outfit and out of every archetype's kit), or an archetype (with every group under it). One undo step.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "what": {"type": "string", "enum": ["character", "item", "archetype"]},
           "id": {"type": "string"}
         },
         "required": ["what", "id"]
@@ -87,12 +139,14 @@
     {
       "name": "look",
       "title": "Look at it",
-      "description": "A picture of a character, or of an item on the current character, as the editor draws it, and the editor shows the same. Give character (an id) to look at that character as it is (it becomes the current one); give item to look at that item as its tab in the editor shows it (the caption says whether it is on the current character or on its own). Give neither to look at the current character. view: front (the default), three_quarter (between the front and the figure's left), left and right (the figure's own left and right sides), back, top (from above). close_up: the head only. Look after every change.",
+      "description": "A picture of a character, of an item on the current character, or of eight people rolled from an archetype, as the editor draws it, and the editor shows the same. Give character (an id) to look at that character as it is (it becomes the current one); give item to look at that item as its tab in the editor shows it (the caption says whether it is on the current character or on its own); give archetype to look at eight of its people in a row, each with their number above them (number is the first of the eight: 1 if left out; the caption says who each is). Give none of them to look at the current character. view: front (the default), three_quarter (between the front and the figure's left), left and right (the figure's own left and right sides), back, top (from above). close_up: the head only (not with archetype). Look after every change.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "character": {"type": "string", "description": "A character's id."},
           "item": {"type": "string", "description": "An item's id."},
+          "archetype": {"type": "string", "description": "An archetype's id: eight of its people."},
+          "number": {"type": "integer", "description": "With archetype: the number of the first of the eight (1 if left out)."},
           "view": {"type": "string", "enum": ["front", "three_quarter", "left", "right", "back", "top"]},
           "close_up": {"type": "boolean", "description": "The head only."}
         }

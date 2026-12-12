@@ -4797,7 +4797,7 @@ the child's own tests (`tests/test_child.gd`), not the main run. Twelve starter 
   sees.
 - The starter People list gives every skin, hair and eye color evenly mixed: a place to start, not a people.
 - An archetype's id is part of everybody's dice. There is no way to change an id and keep the people.
-- Claude's connection to the editor (MCP) cannot read or write archetypes yet.
+- Claude's connection to the editor (MCP) could not read or write archetypes then. It can since 4zzzzh.
 
 ## 4zzzzg. The Archetypes tab (owner, 2026-12: "Yes, go on to step 3")
 
@@ -4853,7 +4853,56 @@ through every kind, and one that warns about its order. The pages were looked at
 - A rule's "when" can ask about what is held, but not about what is worn.
 - A hair choice written by hand as a set of values (not a stock style) is shown in words and can be set how
   common, but one cannot be made on the tab.
-- Claude's connection to the editor (MCP) cannot read or write archetypes yet.
+- Claude's connection to the editor (MCP) could not read or write archetypes then. It can since 4zzzzh.
+
+## 4zzzzh. Archetypes through Claude's connection (owner, 2026-12: "Add archetypes to Claude's connection to the editor")
+
+**What was built.** `editor/mcp/mcp_archetypes.gd` (`McpArchetypes`), four tools in `editor/mcp/tools.json`
+(`get_archetype`, `set_archetype`, `roll_archetype`, `keep_rolled`), and archetypes in four that were there
+(`reference`, `list_wardrobe`, `delete`, `look`). SPEC.md 7.8 and 8. No shape changes, so nothing in Python.
+
+- *What Claude writes is what the tab can show.* How common is one of the five steps as the file has them (1, 2,
+  4, 8, 16); a rule is one of the tab's kinds ("never", "rare" as `times` 0.1, "only", "this instead", or kit
+  items), and its "when" a range for a number, yes or no, or a list of words. A group written with a weight of 3
+  would roll, and the tab would show it as the nearest step: a thing the owner could not see as it is. So it is
+  refused.
+- *Nothing is left out without a word.* `Archetype.from_json` drops what it cannot read (right for a file from
+  another version). Through the connection each such thing is a problem that is said: an aspect that is none, a
+  word an aspect cannot be, an item that is not in the wardrobe or is the wrong kind for the place, a palette the
+  item does not have, a slot named twice, two hand items in one choice, a group put under itself. All of them are
+  said at once and nothing changes until there is none.
+- *A rule must be able to see.* The roll goes in one order (body, face, hair, then the kit). A rule that asks
+  about something rolled after what it changes, or about what is held when it changes a person, never fires. The
+  tab warns ("! Order: ..."); here it is refused, with which is rolled before which.
+- *Only what is given changes.* In `people`, only the aspects given; `null` takes one out, so that it comes from
+  the group above again. The kit, the rules and the palettes are lists and are given whole.
+- *Counting is its own tool.* Eight people say what a group looks like, not how often a thing comes up.
+  `roll_archetype` counts up to 500 from a number on, in lines a person can read ("- hair: Ponytail 3 (38%),
+  ..."), the commonest first, and under 100 says that a share cannot be judged from so few.
+- *A row is drawn wide.* `PreviewView.picture` gives 1280 by 480 for a row of people (in a square each of
+  eight was under 80 pixels across), and steps back for a row turned away from the front, whose near end is nearer
+  than its middle (the first try from three quarters cut the last person off at the knees).
+- *The id.* A new group's id is made from its name, once (`Wardrobe.unique_archetype_id`); a name changed later
+  leaves it.
+
+**Checked.** `tests/test_mcp.gd` (`_archetypes`): the example file's Soldier and its two groups deleted, made again
+from nothing through the tools, and compared with the file's, value for value, and 40 numbers of each group roll
+the same people as before; a change to part of a group, and `null`; undo; one call with thirty things wrong,
+each looked for in the answer, and nothing changed by it; counts over 8 and over 400 against the roll itself; a
+person kept; `look` with an archetype; the refusals (no such group, close up, a character and an archetype at
+once); an item deleted leaves the kits. The bridge's own test (`tests/test_mcp_bridge.py`) reads the same tool
+list. Pictures were drawn through the running editor, over its connection, under a virtual screen: a row from the
+front, from three quarters and from the back, and a kept person.
+
+**Weak spots.**
+- Not tried in the real Claude Desktop app: it cannot run in the container. The bridge is what was tested.
+- The answers are long: the reference topic about 8,900 characters, a group with what it takes from above about
+  3,500 (the example Soldier), a count over 400 about 1,700. No trouble seen; a model reads them, not a person.
+- From the back the row runs right to left (number 1 is at the right), as it would for somebody walking round
+  it. The numbers stand above each person.
+- A row seen from the left or the right is one person hiding seven.
+- The count's bands for body type and build are fixed at twenty wide.
+- A mask rolled 136 times in the first 300 where the lists make about 113 likely. Tried over 20,000: even. Chance.
 
 ## 5. Still open, for the owner
 

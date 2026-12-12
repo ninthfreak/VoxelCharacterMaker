@@ -25,11 +25,14 @@ const KINDS: Array[String] = ["clothing", "hat", "held"]
 const HAT_REACH := 3.0
 
 var editor: CharacterEditor = null
+## The archetypes' tools: what they read, check and change (McpArchetypes).
+var archetypes: McpArchetypes = null
 
 
 static func make(p_editor: CharacterEditor) -> McpTools:
 	var t := McpTools.new()
 	t.editor = p_editor
+	t.archetypes = McpArchetypes.make(t)
 	return t
 
 
@@ -70,6 +73,10 @@ func call_tool(name: String, args: Dictionary) -> Dictionary:
 		"set_character": return _set_character(args)
 		"get_item": return _get_item(args)
 		"set_item": return _set_item(args)
+		"get_archetype": return archetypes.get_archetype(args)
+		"set_archetype": return archetypes.set_archetype(args)
+		"roll_archetype": return archetypes.roll_archetype(args)
+		"keep_rolled": return archetypes.keep_rolled(args)
 		"delete": return _delete(args)
 		"look": return _look(args)
 		"undo": return _undo()
@@ -223,7 +230,9 @@ func _reference(args: Dictionary) -> Dictionary:
 			return answer(as_json(_clothes_reference()))
 		"parts":
 			return answer(as_json(_parts_reference()))
-	return answer("topic must be one of 'characters', 'colors', 'clothes', 'parts'.", true)
+		"archetypes":
+			return archetypes.reference_topic()
+	return answer("topic must be one of 'characters', 'colors', 'clothes', 'parts', 'archetypes'.", true)
 
 
 func _clothes_reference() -> Dictionary:
@@ -353,7 +362,8 @@ func _list_wardrobe() -> Dictionary:
 		"unsaved_changes": w.dirty,
 		"current_character": editor.character_id,
 		"tab_showing": editor.current_tab_title(),
-		"characters": characters, "clothing": clothing, "hats": hats, "held_items": held, "face_accessories": features,
+		"characters": characters, "archetypes": archetypes.listed(),
+		"clothing": clothing, "hats": hats, "held_items": held, "face_accessories": features,
 		"outfits": outfits, "eye_sets": eyes, "gas_mask_palettes": w.gas_palette_names(), "mask_textures": w.mask_texture_names(),
 	}))
 
@@ -848,8 +858,11 @@ func _delete(args: Dictionary) -> Dictionary:
 			w.remove_item(id)
 			editor.commit(LABEL + "delete %s" % it.name)
 			editor.set_status_hint("Claude deleted %s" % it.name)
-			return answer("Deleted %s; it is off every character and out of every outfit. Undo brings it back." % it.name)
-	return answer("what must be 'character' or 'item'.", true)
+			return answer("Deleted %s; it is off every character, out of every outfit and out of every archetype's kit. "
+				% it.name + "Undo brings it back.")
+		"archetype":
+			return archetypes.delete(id)
+	return answer("what must be 'character', 'item' or 'archetype'.", true)
 
 
 # --------------------------------------------------------- looking, undo, save --
@@ -862,6 +875,16 @@ func _look(args: Dictionary) -> Dictionary:
 		return answer("view must be one of %s." % _quote(VIEWS), true)
 	var who_id := String(args.get("character", ""))
 	var item_id := String(args.get("item", ""))
+	var kind_id := String(args.get("archetype", ""))
+	if not kind_id.is_empty():
+		if not who_id.is_empty() or not item_id.is_empty():
+			return answer("Give one of character, item and archetype, not several.", true)
+		if args.get("close_up", false) is bool and bool(args.get("close_up", false)):
+			return answer("close_up is of one character: keep one of the archetype's people (keep_rolled), then look at it.", true)
+		var number: Variant = _int_of(args.get("number", 1))
+		if number == null or int(number) < 1:
+			return answer("number must be a whole number, 1 or more: the first of the eight people shown.", true)
+		return archetypes.look(kind_id, int(number), view)
 	if not who_id.is_empty() and w.character(who_id) == null:
 		return answer("There is no character '%s'." % who_id, true)
 	var it := w.item(item_id) if not item_id.is_empty() else null

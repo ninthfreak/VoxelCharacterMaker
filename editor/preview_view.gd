@@ -401,7 +401,8 @@ func fit_if_untouched() -> void:
 
 
 ## A picture of what the view shows, `px` pixels square, from one of the camera's views (OrbitCamera.VIEWS), framed
-## on the whole figure (or the item shown on its own), or on the head (`close_up`). A camera of its own takes it,
+## on the whole figure (or the item shown on its own), or on the head (`close_up`). A row of people (an archetype's)
+## is drawn twice as wide and three quarters as tall, framed on all of them. A camera of its own takes it,
 ## looking at the same scene, so the view on screen does not move (Claude looks with this: McpService). It takes two
 ## frames. null if nothing was drawn.
 func picture(view_name: String, close_up: bool, px: int) -> Image:
@@ -414,7 +415,8 @@ func picture(view_name: String, close_up: bool, px: int) -> Image:
 		_shot_camera = OrbitCamera.new()
 		_shot.add_child(_shot_camera)
 		add_child(_shot)
-	_shot.size = Vector2i(px, px)
+	var row := crowd.size() > 1 and not close_up        # a row of people is drawn wide, each as large as can be
+	_shot.size = Vector2i(px * 2, px * 3 / 4) if row else Vector2i(px, px)
 	var bounds := AABB()
 	if showing_item:
 		bounds = item_stage.bounds
@@ -426,7 +428,10 @@ func picture(view_name: String, close_up: bool, px: int) -> Image:
 	_shot_camera.yaw = v.x
 	_shot_camera.pitch = v.y
 	_shot_camera.current = true
-	_shot_camera.frame(bounds, 1.0, CROWD_DEPTH if crowd.size() > 1 and not close_up else -1.0)
+	var nearer := -1.0
+	if row:                                              # a row turned away from the front has an end nearer than its middle
+		nearer = CROWD_DEPTH + absf(sin(deg_to_rad(v.x))) * bounds.size.x * 0.5
+	_shot_camera.frame(bounds, float(_shot.size.x) / float(_shot.size.y), nearer)
 	_shot.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw

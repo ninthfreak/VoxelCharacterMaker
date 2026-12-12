@@ -80,6 +80,8 @@ var first_number := 1
 ## The people in the view, as rolled, and which is chosen (its place in the row; -1 for none).
 var people: Array[CharacterDef] = []
 var chosen := -1
+## What building those people warned of, each with their number.
+var crowd_warnings: Array = []
 
 var rows := {}                       ## aspect -> ChoiceRow
 var kit: KitPage = null
@@ -625,6 +627,7 @@ func rebuild() -> void:
 				for warning in figure.warnings:
 					warnings.append("%d: %s" % [first_number + i, warning])
 	_figures = used
+	crowd_warnings = warnings
 	if chosen >= people.size():
 		chosen = -1
 	view.pose_name = pose

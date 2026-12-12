@@ -32,6 +32,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_characters(t, ed)
 	_items(t, ed)
 	_look_undo_save(t, ed)
+	_archetypes(t, ed)
 	_socket(t, ed)
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(SAVE_PATH)
@@ -41,8 +42,9 @@ static func _tool_list(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("Claude in the editor: the tools and the connection")
 	var spec := McpTools.spec()
 	var names := McpTools.tool_names()
-	t.check_equal(names, ["reference", "list_wardrobe", "get_character", "set_character", "get_item", "set_item", "delete",
-		"look", "undo", "save"] as Array[String], "tools.json lists the ten tools, the one list the bridge reads too")
+	t.check_equal(names, ["reference", "list_wardrobe", "get_character", "set_character", "get_item", "set_item",
+		"get_archetype", "set_archetype", "roll_archetype", "keep_rolled", "delete", "look", "undo", "save"] as Array[String],
+		"tools.json lists the fourteen tools, the one list the bridge reads too")
 	var described := true
 	for entry in (spec["tools"] as Array):
 		var e: Dictionary = entry
@@ -280,6 +282,196 @@ static func _look_undo_save(t: TestReport, ed: CharacterEditor) -> void:
 	var back := Wardrobe.load_from(SAVE_PATH)
 	t.check(not bool(saved["isError"]) and ed.wardrobe.path == SAVE_PATH and not ed.wardrobe.dirty and back != null
 		and back.character("farmer").mouth == "smile", "save writes the file, as File > Save does", _text(saved))
+
+
+## Archetypes (McpArchetypes): read, made, changed, rolled, kept and looked at. The example file's Soldier and the two
+## groups under it are deleted and made again through the tools alone, and must roll the people they rolled.
+static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("Claude in the editor: archetypes")
+	TestEditor._fresh(ed)
+	var topic := _json(_call(ed, "reference", {"topic": "archetypes"}))
+	var said_aspects: Array = []
+	for entry in (topic.get("aspects_in_the_order_rolled", []) as Array):
+		said_aspects.append(String((entry as Dictionary)["aspect"]))
+	var steps: Dictionary = topic.get("how_common", {})
+	t.check(said_aspects == Array(Archetype.ASPECTS) and steps.size() == 5 and int(steps["rare"]) == HowCommon.weight(1)
+		and int(steps["most"]) == HowCommon.weight(5) and (topic.get("kit_places", []) as Array).has("left_hip")
+		and (topic.get("rule_forms", {}) as Dictionary).has("instead") and (topic.get("values", {}) as Dictionary).has("kit"),
+		"the reference's topic 'archetypes': the aspects in the order they are rolled, the tab's five steps of how common, "
+		+ "the kit's places, the rules' forms")
+	var listed: Array = _json(_call(ed, "list_wardrobe")).get("archetypes", [])
+	t.check(listed.size() == 2 and String(listed[0]["id"]) == "people" and String(listed[1]["id"]) == "villager"
+		and String(listed[1]["under"]) == "people", "list_wardrobe has the archetypes as a tree reads", str(listed))
+	var villager := _json(_call(ed, "get_archetype", {"id": "villager"}))
+	var above: Dictionary = villager.get("from_above", {})
+	t.check(JSON.stringify(villager.get("values")) == JSON.stringify(JSON.parse_string(JSON.stringify(
+			ed.wardrobe.archetype("villager").to_json())))
+		and String(((above.get("people", {}) as Dictionary).get("skin_tone", {}) as Dictionary).get("by", "")) == "people"
+		and (above.get("rules", []) as Array).size() == ed.wardrobe.archetype("people").rules.size()
+		and not (above.get("people", {}) as Dictionary).has("facial_hair"),
+		"get_archetype: what the group says as the file keeps it, and what it takes from above, each with whose it is")
+	var none := _call(ed, "get_archetype", {"id": "pirate"})
+	t.check(bool(none["isError"]) and _text(none).contains("'villager'"), "an archetype that is not there: said, with those there are")
+
+	# The example file's Soldier, deleted and made again through the tools alone.
+	ed.cancel_pending()
+	ed._replace_wardrobe(Wardrobe.load_from("res://tools/archetype_examples/soldiers_and_farmers.vxwardrobe.json"), "Test start")
+	var w := ed.wardrobe
+	var was := {}
+	var rolled := {}
+	for id in ["soldier", "soldier_north", "soldier_south"]:
+		was[id] = JSON.parse_string(JSON.stringify(w.archetype(id).to_json()))      # as Claude is given it: JSON's numbers
+		var people: Array = []
+		for n in range(1, 41):
+			people.append(JSON.stringify(w.roll(id, n).to_json()))
+		rolled[id] = people
+	var steps_before: int = ed.history._entries.size()
+	var gone := _call(ed, "delete", {"what": "archetype", "id": "soldier"})
+	t.check(not bool(gone["isError"]) and w.archetype("soldier") == null and w.archetype("soldier_north") == null
+		and _text(gone).contains("the 2 under it") and ed.history._entries.size() == steps_before + 1,
+		"delete an archetype: gone with the groups under it, as one undo step", _text(gone))
+	var made := _call(ed, "set_archetype", {"values": was["soldier"]})
+	t.check(not bool(made["isError"]) and w.archetype("soldier") != null and _text(made).contains("id 'soldier'")
+		and _text(made).count("\n- ") == ArchetypesWorkspace.CROWD and ed.current_tab_title() == "Archetypes"
+		and ed.archetypes.archetype_id == "soldier" and ed.archetypes.people.size() == ArchetypesWorkspace.CROWD
+		and ed.history.undo_label().begins_with("Claude: make the archetype Soldier"),
+		"set_archetype with no id makes one: its id from its name, shown on the Archetypes tab, eight of its people said, "
+		+ "one undo step that says whose", _text(made))
+	for group in [["soldier_north", "Soldier north"], ["soldier_south", "Soldier south"]]:
+		var values: Dictionary = (was[group[0]] as Dictionary).duplicate(true)
+		var name := String(values["name"])
+		values["name"] = group[1]                        # the id is made from the first name...
+		_call(ed, "set_archetype", {"values": values})
+		_call(ed, "set_archetype", {"id": group[0], "values": {"name": name}})      # ...and stays when the name changes
+	var same := true
+	var detail := ""
+	for id in ["soldier", "soldier_north", "soldier_south"]:
+		var now := w.archetype(id)
+		if now == null or JSON.stringify(now.to_json()) != JSON.stringify(w.archetype(id).duplicate_as(id, now.name).to_json()) \
+				or JSON.stringify(JSON.parse_string(JSON.stringify(now.to_json()))) != JSON.stringify(was[id]):
+			same = false
+			detail = "%s is not as it was" % id
+			continue
+		for n in range(1, 41):
+			if JSON.stringify(w.roll(id, n).to_json()) != String((rolled[id] as Array)[n - 1]):
+				same = false
+				detail = "%s number %d is another person" % [id, n]
+	t.check(same and w.archetype("soldier_north").name == "Northern soldier",
+		"the Soldier and its two groups, made again through the tools: each as the file had it, and every one of 40 "
+		+ "numbers of each the person it was", detail)
+
+	# Only what is given changes.
+	var before_hair := JSON.stringify(w.archetype("soldier_north").people["hair_color"])
+	var changed := _call(ed, "set_archetype", {"id": "soldier_north", "values": {"people": {"skin_tone": null,
+		"eye_color": [["green", 16.0]]}, "common": 8.0}})
+	var north := w.archetype("soldier_north")
+	var north_said := _json(_call(ed, "get_archetype", {"id": "soldier_north"}))
+	t.check(not bool(changed["isError"]) and not north.people.has("skin_tone")
+		and JSON.stringify(north.people["eye_color"]) == "[[\"green\",16]]" and JSON.stringify(north.people["hair_color"]) == before_hair
+		and is_equal_approx(north.common, 8.0) and north.palettes == ["north"] and north.parent == "soldier"
+		and String((((north_said.get("from_above", {}) as Dictionary).get("people", {}) as Dictionary).get("skin_tone", {})
+			as Dictionary).get("by", "")) == "people"
+		and ed.history.undo_label().contains("people") and ed.history.undo_label().contains("common"),
+		"only the values given change; an aspect given as null comes from the group above again; the undo step names "
+		+ "what changed", ed.history.undo_label())
+	_call(ed, "undo")
+	w = ed.wardrobe
+	t.check(w.archetype("soldier_north").people.has("skin_tone") and is_equal_approx(w.archetype("soldier_north").common, 1.0),
+		"undo takes it back")
+
+	# Everything is checked first, and every problem is said.
+	var file_before := JSON.stringify(w.to_json())
+	var steps_now: int = ed.history._entries.size()
+	var wrong := _call(ed, "set_archetype", {"id": "soldier", "values": {"common": 3.0, "nonsense": 1.0, "parent": "soldier_north",
+		"people": {"skin_tone": [["purple", 4.0]], "hair": [["Mullet", 5.0]], "facial_hair": [["none", 4.0]],
+			"scale": {"from": -5.0, "to": 1.0}, "wings": [[true, 4.0]], "ears": {"from": 1.0, "to": 2.0},
+			"glasses": [[{"glasses_frame": "red 2"}, 4.0]], "eye_size": [[0.0, 4.0], [0.0, 2.0]]},
+		"kit": [{"slot": "hand", "at": "right_hand", "choices": [[[{"item": "tunic"}], 4.0], [[{"item": "spear"}, {"item": "sword"}], 4.0]]},
+			{"slot": "hand", "at": "pocket", "choices": []},
+			{"slot": "c", "choices": [[[{"item": "tunic", "palettes": ["nope"]}], 4.0], [[{"item": "spear"}], 4.0]]}],
+		"palettes": ["nope"],
+		"rules": [{"when": {"glasses": ["round"]}, "aspect": "skin_tone", "not": ["pale"]},
+			{"when": {"hair": ["Bun"]}, "items": ["tunic"]}, {"when": {}, "is": {"ears": [["small", 4.0]]}},
+			{"when": {"body_type": 5.0}, "aspect": "ears", "only": ["small"], "times": 0.1},
+			{"when": {"right_hand_id": ["sword"]}, "aspect": "ears", "not": ["small"]},
+			{"when": {"body_short": true}, "items": ["dragon"], "times": 0.5},
+			{"when": {"age_lines": ["ancient"]}, "aspect": "body_type", "not": [10.0]}]}})
+	var said := _text(wrong)
+	var missed: Array[String] = []
+	for phrase in ["'nonsense' is not a value", "itself or a group under it", "common is 1 (rare)", "skin_tone cannot be \"purple\"",
+			"hair cannot be \"Mullet\"", "not 5. A choice that never happens", "facial hair is always a set",
+			"'from' must be a whole number from -2 to 2", "'wings' is no aspect", "only 'body_type', 'body_build', 'scale', 'eye_size' can be a range",
+			"must give 'glasses' itself", "0 is in the list twice", "'tunic' is no held item", "right hand takes one item, not 2",
+			"two slots of this name", "not \"pocket\"", "with at least one choice", "tunic has no palette \"nope\"",
+			"'spear' is no clothing item or hat", "no item in the wardrobe has a palette \"nope\"",
+			"skin_tone is rolled before glasses", "not 'hair' (hair and facial hair are several values)",
+			"rule 3: 'when' is", "'times' goes with 'not' or 'items'", "rule 4, when body_type: a range",
+			"the kit is rolled after ears", "'dragon' is no item", "'times' is 0.1 (rare)", "age_lines cannot be \"ancient\"",
+			"(a number is changed with 'is')"]:
+		if not said.contains(phrase):
+			missed.append(phrase)
+	t.check(bool(wrong["isError"]) and said.begins_with("Nothing was changed") and missed.is_empty(),
+		"a call with thirty things wrong: every one is said, in words that say what it can be", "not said: %s" % str(missed))
+	t.check(JSON.stringify(ed.wardrobe.to_json()) == file_before and ed.history._entries.size() == steps_now,
+		"and nothing was changed: the wardrobe is as it was, with no undo step")
+	t.check(bool(_call(ed, "set_archetype", {"values": {"common": 4.0}})["isError"])
+		and bool(_call(ed, "set_archetype", {"id": "pirate", "values": {"name": "Pirate"}})["isError"])
+		and bool(_call(ed, "set_archetype", {"values": "soldier"})["isError"]),
+		"a new one needs a name; an id that is not there is said; values must be an object")
+
+	# Rolling: people in words, and a count.
+	var eight := _text(_call(ed, "roll_archetype", {"id": "soldier"}))
+	t.check(eight.contains("numbers 1 to 8") and eight.get_slice("One by one:", 1).count("\n- ") == 8
+		and eight.contains("wears ") and eight.contains("With so few"),
+		"roll_archetype: eight people, each said in words, and a warning that eight is few", eight.right(400))
+	var many := _text(_call(ed, "roll_archetype", {"id": "soldier", "number": 101.0, "count": 400.0}))
+	var north_count := 0
+	var spears := 0
+	for n in range(101, 501):
+		var who := ed.wardrobe.roll("soldier", n)
+		north_count += 1 if who.name == "Northern soldier" else 0
+		spears += 1 if who.right_hand_id == "spear" else 0
+	t.check(many.contains("numbers 101 to 500") and many.contains("Northern soldier %d (" % north_count)
+		and many.contains("Southern soldier %d (" % (400 - north_count)) and many.contains("spear %d (" % spears)
+		and not many.contains("One by one") and ed.history._entries.size() == steps_now,
+		"four hundred from a number: how many landed in each group and hold each thing, as the roll gives them; "
+		+ "not said one by one; nothing changed", many.left(300))
+	t.check(bool(_call(ed, "roll_archetype", {"id": "soldier", "count": 501.0})["isError"])
+		and bool(_call(ed, "roll_archetype", {"id": "soldier", "number": 0.0})["isError"])
+		and bool(_call(ed, "roll_archetype", {"id": "pirate"})["isError"]), "too many, a number under 1, no such archetype: said")
+
+	# Keeping one, and looking.
+	var rolled_five := ed.wardrobe.roll("soldier", 5)
+	var kept := _call(ed, "keep_rolled", {"id": "soldier", "number": 5.0})
+	var kept_who := ed.current_character()
+	var as_rolled := rolled_five.to_json()
+	var as_kept := kept_who.to_json() if kept_who != null else {}
+	as_rolled.erase("name")
+	as_kept.erase("name")
+	t.check(not bool(kept["isError"]) and kept_who != null and kept_who.name == "%s 5" % rolled_five.name
+		and JSON.stringify(as_kept) == JSON.stringify(as_rolled) and ed.current_tab_title() == "Character"
+		and ed.wardrobe.character(kept_who.id) == kept_who and ed.history.undo_label().begins_with("Claude: keep"),
+		"keep_rolled: that person, as rolled, is a saved character and the current one, on the Character tab", _text(kept))
+	t.check(bool(_call(ed, "keep_rolled", {"id": "soldier"})["isError"]), "keep_rolled needs a number")
+	var job := ed.mcp.tools.call_tool("look", {"archetype": "farmer", "number": 9.0, "view": "three_quarter"})
+	t.check(job.has("picture") and (job["picture"] as Dictionary)["workspace"] == ed.archetypes
+		and ed.current_tab_title() == "Archetypes" and ed.archetypes.archetype_id == "farmer" and ed.archetypes.first_number == 9
+		and ed.archetypes.view.crowd.size() == ArchetypesWorkspace.CROWD
+		and String(job.get("caption", "")).contains("numbers 9 to 16, from three quarters")
+		and String(job.get("caption", "")).count("\n- ") == ArchetypesWorkspace.CROWD,
+		"look at an archetype: eight of its people from the number given stand on the Archetypes tab, and the caption "
+		+ "says who each is", String(job.get("caption", _text(job))).left(300))
+	t.check(bool(_call(ed, "look", {"archetype": "farmer", "close_up": true})["isError"])
+		and bool(_call(ed, "look", {"archetype": "farmer", "character": kept_who.id})["isError"])
+		and bool(_call(ed, "look", {"archetype": "pirate"})["isError"]),
+		"a close-up of a row, an archetype with a character, no such archetype: said")
+	var deleted := _call(ed, "delete", {"what": "item", "id": "spear"})
+	var holds_spear := false
+	for slot in ed.wardrobe.archetype("soldier").kit:
+		holds_spear = holds_spear or JSON.stringify(slot).contains("spear")
+	t.check(not bool(deleted["isError"]) and not holds_spear and _text(deleted).contains("archetype's kit"),
+		"an item deleted is out of every archetype's kit, and the answer says so")
+	TestEditor._fresh(ed)
 
 
 ## The connection the bridge uses: a line of JSON in, a line out, in order.

@@ -50,7 +50,7 @@ against the Python corner by corner.
 | Shapes of their own: long beard, ponytail, bun, horns, pauldrons (replacing the voxel drawn shape) | done |
 | Hard items (armor, boots, a helmet): drawn flat, every polygon one shade, on the smooth figure | done (the Hard box on an item's page; `docs/NOTES.md` 4zzzx) |
 | Files to 3D print: any body the sliders make, bare and at rest, and any head, each an STL at 1:12 and at the character's scale; the head fits on a peg | done (File menu; `editor/print_export.gd`) |
-| Claude in the editor: Claude Desktop (or Claude Code) makes and changes characters, clothes, hats and held items in the open editor, and looks at them | done (`editor/mcp/`, `tools/mcp_bridge.py`; see *Claude in the editor* below) |
+| Claude in the editor: Claude Desktop (or Claude Code) makes and changes characters, clothes, hats, held items and archetypes in the open editor, and looks at them | done (`editor/mcp/`, `tools/mcp_bridge.py`; see *Claude in the editor* below) |
 | Export of a dressed or posed figure (.vox / STL / OBJ) | OBJ copies of the bodies and heads in `lowpoly/`; the rest deferred |
 
 See `docs/NOTES.md` for decisions taken while building, and for the things
@@ -185,7 +185,9 @@ does it (`GameCharacter`), walking on the spot, with no editor involved.
 ## Claude in the editor
 
 While the editor is open, Claude can work in it: make and change characters,
-clothes, hats and held items, look at them from any side, undo, and save. Every
+clothes, hats, held items and archetypes, look at them from any side, undo, and
+save. With an archetype it can also roll people and count how often each thing
+comes up, look at eight of them in a row, and keep one as a character. Every
 change shows in the editor at once and is one step of its undo (Ctrl+Z), so you
 can watch, take over, or take a change back. Nothing is written to the file
 until Claude saves, and Claude is told to save only when you want it to.
@@ -207,7 +209,10 @@ path to your copy of this project:
 
 Restart Claude Desktop. Then open the editor (`godot --path .`) and ask
 Claude, for example: "Make a blacksmith with a red spreading beard, a bowler
-hat and a short sword, and show me."
+hat and a short sword, and show me." Or, for an archetype: "Make a town guard
+archetype: mostly broad, a helmet or a cap, a spear or a sword, a mustache
+only on the masculine ones. Show me eight, and tell me how many of 300 carry
+a spear."
 
 **Claude Code** instead:
 
