@@ -782,6 +782,24 @@ func unique_archetype_id(base: String) -> String:
 	return _unique(base, archetypes, "archetype")
 
 
+## Give an archetype another id, and the groups under it their parent by it. Returns the id it has afterwards (the
+## old one, if the new one is taken or there is no such archetype). Its people are other people from then on: the
+## id is in everybody's dice (Archetype.roll), so this is for an archetype nobody has used yet (the editor: one
+## whose id was made for a name nobody chose).
+func reid_archetype(old_id: String, new_id: String) -> String:
+	var kind := archetype(old_id)
+	if kind == null or new_id.is_empty() or new_id == old_id or archetypes.has(new_id):
+		return old_id
+	archetypes.erase(old_id)
+	kind.id = new_id
+	archetypes[new_id] = kind
+	for other in archetypes.values():
+		if (other as Archetype).parent == old_id:
+			(other as Archetype).parent = new_id
+	mark_dirty()
+	return new_id
+
+
 ## A person of an archetype: a character of its own, not added to the wardrobe; the same number gives the same
 ## person (Archetype.roll). Null if there is no such archetype.
 func roll(archetype_id: String, number: int) -> CharacterDef:

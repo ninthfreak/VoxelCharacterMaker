@@ -21,6 +21,8 @@ extends VBoxContainer
 signal region_clicked(region: String)
 ## The pointer came over a region, or left the figure ("").
 signal region_hovered(region: String)
+## One of a crowd was clicked (show_crowd): its place in the row, or -1 for a click beside them all.
+signal person_clicked(index: int)
 
 ## What "Fit" frames: the whole figure, or just the head.
 enum Fit { FIGURE, HEAD }
@@ -42,6 +44,12 @@ var figure_bar: HFlowContainer = null
 var body_bar: HBoxContainer = null
 ## How a control that does not apply now is grayed, with its name.
 const UNUSED := Color(1, 1, 1, 0.45)
+## A crowd (show_crowd): every rig of it in the order they stand, the first `lowpoly_rig`. Empty while one figure
+## is shown. And the one chosen among them (-1 for none): a plate on the ground under it says which.
+var crowd: Array[LowpolyRig] = []
+var crowd_chosen := -1: set = set_crowd_chosen
+const CROWD_SPACING := 0.8           ## meters from one of a crowd to the next
+const CROWD_DEPTH := 0.45            ## how much nearer than its middle a crowd seen from the front is
 
 var _container: SubViewportContainer = null
 var _viewport: SubViewport = null
@@ -59,6 +67,9 @@ var _hover_text := ""
 ## A camera of its own on the same scene, for pictures (picture): made when first asked for.
 var _shot: SubViewport = null
 var _shot_camera: OrbitCamera = null
+var _crowd_extra: Array[LowpolyRig] = []     ## the rigs of a crowd after the first
+var _crowd_numbers: Array[Label3D] = []
+var _crowd_plate: MeshInstance3D = null
 
 
 func _init() -> void:
@@ -208,11 +219,150 @@ func show_lowpoly(figure: LowpolyFigure, flat: bool) -> void:
 
 func set_flat_shading(on: bool) -> void:
 	lowpoly_rig.flat_shading = on
+	for rig in _crowd_extra:
+		rig.flat_shading = on
 
 
 func set_pose(name: String) -> void:
 	pose_name = name
 	lowpoly_rig.apply_pose(name)
+	for rig in _crowd_extra:
+		rig.apply_pose(name)
+
+
+# ----------------------------------------------------------------- a crowd ---
+
+## Show several figures standing in a row (the Archetypes tab: people rolled from an archetype), the first at the
+## left as seen from the front. `numbers` are said above their heads. A rig is built again only where its figure is
+## another than it had, so a change that leaves a person as they were costs nothing for them.
+func show_crowd(figures: Array, flat: bool, numbers: Array = []) -> void:
+	showing_item = false
+	item_stage.visible = false
+	lowpoly_rig.visible = true
+	_ground.visible = true
+	_container.focus_mode = Control.FOCUS_NONE
+	camera.allow_flat = false
+	var first := crowd.is_empty()
+	var was := _crowd_bounds()
+	while _crowd_extra.size() < figures.size() - 1:
+		var rig := LowpolyRig.new()
+		rig.name = "Person%d" % (_crowd_extra.size() + 2)
+		_viewport.add_child(rig)
+		_crowd_extra.append(rig)
+	while _crowd_extra.size() > maxi(figures.size() - 1, 0):
+		(_crowd_extra.pop_back() as LowpolyRig).queue_free()
+	crowd.clear()
+	crowd.append(lowpoly_rig)
+	crowd.append_array(_crowd_extra)
+	while _crowd_numbers.size() < figures.size():
+		var said := Label3D.new()
+		said.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		said.no_depth_test = true
+		said.pixel_size = 0.004
+		said.font_size = 40
+		said.outline_size = 10
+		said.modulate = Color8(226, 230, 240)
+		_viewport.add_child(said)
+		_crowd_numbers.append(said)
+	while _crowd_numbers.size() > figures.size():
+		(_crowd_numbers.pop_back() as Label3D).queue_free()
+	for i in figures.size():
+		var rig := crowd[i]
+		rig.position = Vector3((0.5 * (figures.size() - 1) - i) * CROWD_SPACING, 0, 0)
+		var figure: LowpolyFigure = figures[i]
+		if figure != null and (rig.figure != figure or rig.flat_shading != flat):
+			rig.figure = null
+			rig.flat_shading = flat
+			rig.build(figure, Poses.get_pose(pose_name))
+		rig.visible = figure != null
+		_crowd_numbers[i].text = String(numbers[i]) if i < numbers.size() else ""
+		_crowd_numbers[i].position = rig.position + Vector3(0, rig.figure_aabb("").end.y + 0.14, 0)
+	_ground.scale = Vector3(maxf(1.0, (figures.size() * CROWD_SPACING + 1.0) / 2.4), 1, 1)
+	if _crowd_plate == null:
+		_crowd_plate = MeshInstance3D.new()
+		var disc := CylinderMesh.new()
+		disc.top_radius = 0.36
+		disc.bottom_radius = 0.36
+		disc.height = 0.004
+		disc.radial_segments = 32
+		_crowd_plate.mesh = disc
+		var plate_material := StandardMaterial3D.new()
+		plate_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		plate_material.albedo_color = Color8(132, 146, 178)
+		_crowd_plate.material_override = plate_material
+		_viewport.add_child(_crowd_plate)
+	set_crowd_chosen(crowd_chosen if crowd_chosen < figures.size() else -1)
+	if first or (not camera.moved_by_user and was.size != _crowd_bounds().size):
+		fit_if_untouched()
+
+
+## Mark one of the crowd as chosen (-1: none): a lighter plate on the ground under it.
+func set_crowd_chosen(index: int) -> void:
+	crowd_chosen = index
+	if _crowd_plate == null:
+		return
+	_crowd_plate.visible = index >= 0 and index < crowd.size()
+	if _crowd_plate.visible:
+		_crowd_plate.position = crowd[index].position + Vector3(0, 0.002, 0)
+
+
+## The bounds of the whole crowd, each figure as it is at 100% (as fit_view frames one figure).
+func _crowd_bounds() -> AABB:
+	var all := AABB()
+	var any := false
+	for rig in crowd:
+		if rig.figure == null:
+			continue
+		var b := rig.figure_aabb("")
+		var one := AABB(b.position / rig.figure.scale + rig.position, b.size / rig.figure.scale)
+		all = all.merge(one) if any else one
+		any = true
+	return all
+
+
+## The one of the crowd under a point of the view: its place in the row, or -1. By its bounds, not its polygons:
+## it is asked at every move of the pointer.
+func person_at(screen_position: Vector2) -> int:
+	var from := camera.project_ray_origin(screen_position)
+	var way := camera.project_ray_normal(screen_position)
+	var best := -1
+	var nearest := INF
+	for i in crowd.size():
+		var rig := crowd[i]
+		if rig.figure == null:
+			continue
+		var b := rig.figure_aabb("")
+		var hit: Variant = AABB(b.position + rig.position, b.size).intersects_ray(from, way)
+		if hit != null and from.distance_squared_to(hit) < nearest:
+			nearest = from.distance_squared_to(hit)
+			best = i
+	return best
+
+
+## A crowd under the mouse: a press that does not move is a click on the person under it (or beside them all); one
+## that moves turns the view as ever. Returns whether the camera should NOT see the event.
+func _crowd_input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return false
+		if mb.pressed:
+			_press_at = mb.position
+			_dragged = false
+			return false
+		var clicked := _press_at != Vector2.INF and not _dragged and not mb.shift_pressed
+		_press_at = Vector2.INF
+		if clicked:
+			person_clicked.emit(person_at(mb.position))
+		return false
+	if event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if _press_at != Vector2.INF:
+			_dragged = _dragged or mm.position.distance_to(_press_at) > DRAG_PX
+			return not _dragged
+		_container.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if mm.button_mask == 0 \
+			and person_at(mm.position) >= 0 else Control.CURSOR_ARROW
+	return false
 
 
 func handle_key(event: InputEvent) -> bool:
@@ -230,6 +380,9 @@ func fit_view() -> void:
 		camera.frame(item_stage.bounds, aspect)
 		return
 	if lowpoly_rig == null or lowpoly_rig.figure == null:
+		return
+	if crowd.size() > 1:
+		camera.frame(_crowd_bounds(), aspect, CROWD_DEPTH)
 		return
 	if fit_mode == Fit.HEAD:
 		camera.frame(lowpoly_rig.figure_aabb("head"), aspect)
@@ -265,13 +418,15 @@ func picture(view_name: String, close_up: bool, px: int) -> Image:
 	var bounds := AABB()
 	if showing_item:
 		bounds = item_stage.bounds
+	elif crowd.size() > 1 and not close_up:
+		bounds = _crowd_bounds()
 	elif lowpoly_rig != null and lowpoly_rig.figure != null:
 		bounds = lowpoly_rig.figure_aabb("head" if close_up else "")
 	var v: Vector2 = OrbitCamera.VIEWS.get(view_name, OrbitCamera.VIEWS["front"])
 	_shot_camera.yaw = v.x
 	_shot_camera.pitch = v.y
 	_shot_camera.current = true
-	_shot_camera.frame(bounds, 1.0)
+	_shot_camera.frame(bounds, 1.0, CROWD_DEPTH if crowd.size() > 1 and not close_up else -1.0)
 	_shot.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
@@ -296,6 +451,9 @@ func _on_container_input(event: InputEvent) -> void:
 			_container.accept_event()
 			return
 	elif painting and _paint_input(event):
+		_container.accept_event()
+		return
+	elif crowd.size() > 1 and _crowd_input(event):
 		_container.accept_event()
 		return
 	if camera.handle_input(event):
@@ -418,6 +576,12 @@ func add_side_tools(tools: Control) -> void:
 func set_bar_used(used: bool, why: String = "") -> void:
 	var groups: Array = [body_bar]
 	groups.append_array(figure_bar.get_children())
+	set_groups_used(groups, used, why)
+
+
+## The same for some of the bar's groups only (the Archetypes tab: its people have bodies and heads of their own,
+## and stand in the pose and shading chosen).
+func set_groups_used(groups: Array, used: bool, why: String = "") -> void:
 	for group in groups:
 		for node in (group as Node).get_children():
 			var button := node as BaseButton

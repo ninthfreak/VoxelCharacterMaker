@@ -5,7 +5,7 @@ the bodies and heads, and the Python that makes, dresses, poses and checks them.
 five phases (owner's go-ahead, 2026-11; `docs/NOTES.md` 4t to 4y), all done: the game reads the bodies, heads and
 region table from `assets/lowpoly/`, dresses them in clothing made of regions, straps, skirts and capes,
 grows hair and facial hair on them and draws their faces (`core/lowpoly/`), and draws them bending, with their hanging
-cloth following cloth bones (`runtime/lowpoly_rig.gd`). The editor's four tabs (Clothes, Items, Character, Misc)
+cloth following cloth bones (`runtime/lowpoly_rig.gd`). The editor's five tabs (Clothes, Items, Character, Archetypes, Misc)
 show them, and a click on the figure picks a region; the Items tab makes held items (`held.py`). The voxel system was removed in phase 5.
 
 Godot ignores this folder (`.gdignore`), so nothing here is imported into the project.

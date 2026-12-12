@@ -4756,7 +4756,7 @@ even, and the same number the same person every time.
 
 ## 4zzzzf. Archetypes in the wardrobe file and the game (owner, 2026-12: "Yes, go on to step 2")
 
-**Built.** The second of three steps (the first: 4zzzze; the third, the editor's page, is not built).
+**Built.** The second of three steps (the first: 4zzzze; the third, the editor's page: 4zzzzg).
 - *The file.* `archetypes` in the wardrobe file, id -> what it says, version 27; an older file opens with none.
   `Wardrobe.archetypes`, `add_archetype`, `remove_archetype` (with every group under it), `archetype_ids` (as a tree
   reads, each level by name), `roll(archetype id, number)`. The editor's undo keeps the whole wardrobe as its file
@@ -4797,6 +4797,62 @@ the child's own tests (`tests/test_child.gd`), not the main run. Twelve starter 
   sees.
 - The starter People list gives every skin, hair and eye color evenly mixed: a place to start, not a people.
 - An archetype's id is part of everybody's dice. There is no way to change an id and keep the people.
+- Claude's connection to the editor (MCP) cannot read or write archetypes yet.
+
+## 4zzzzg. The Archetypes tab (owner, 2026-12: "Yes, go on to step 3")
+
+**Built.** The third of three steps (4zzzze, 4zzzzf): the editor makes archetypes, by hand. A fifth tab, after
+Character (`editor/workspaces/archetypes_workspace.gd`).
+- *The view is the answer.* Eight people rolled from the archetype chosen stand in a row, numbered, and are rolled
+  again on every change. "Roll again" is the next eight numbers, "<" the eight before. A click on one chooses
+  them (a lighter plate under them; the status line says who they are); a drag turns the view. "Keep as a
+  character" makes the chosen one a saved character and the current one. Somebody who comes out the same after a
+  change is not built again.
+- *The groups are a tree.* New, New under, Copy, Delete; a name box; how common a group is among those beside it
+  (grayed out, with the reason, for a group under none).
+- *An id is made once.* A new group's id is made from the first real name typed ("Soldier" -> `soldier`), and never
+  changes after: the game's mentions of it and everybody's rolls hang on it. The id is shown in gray under the
+  name. `Wardrobe.reid_archetype` moves the groups under it along.
+- *How common is five steps* (`editor/how_common.gd`): Rare, Less, Usual, More, Most = 1, 2, 4, 8, 16 in the file,
+  and Never, which takes the choice out. Each chip says its step and its share ("Usual 33%"). The starters and the
+  example file were rewritten onto the steps so that the editor shows them as they are. A number written by hand
+  rolls as written and shows as the nearest step, until a step is chosen.
+- *Body and Face & hair*: a row for each aspect (`editor/choice_row.gd`). A tick says "said here"; unticked, the
+  row shows what comes from the group above, or what everybody has, grayed out. Skin, hair and eye colors are a
+  square beside a name, with "Another color..." for any of the 64. The scale's steps are words (Smallest to
+  Largest). Facial hair is eight named sets of the character's lengths (None, Stubble, Mustache, Goatee,
+  Sideburns, Short beard, Full beard, Long beard).
+- *Body type and build are ranges* (`editor/range_bar.gd`): a line with two handles, the ends named once above;
+  "+ Range" adds another. Two handles standing on one point come apart by which way the first pull goes.
+- *Kit* (`editor/kit_page.gd`): slots, each a name, a place (Worn, Right hand, Left hand, Left hip, Right hip,
+  Back) and choices; a choice is how common and its pieces; "+ Item" picks from the wardrobe (clothes for Worn,
+  held items elsewhere); a press on a piece opens its palettes to tick, and Remove. A choice with no piece is
+  "nothing". A slot from above is grayed out with "Change here"; one of the group's own has "Remove", which
+  gives the one from above back. Under the slots, the group's palettes.
+- *Rules* (`editor/rules_page.gd`): "When [aspect] is [a range, or boxes ticked] (and ...), [aspect or the kit's
+  items] is [never / rare / only / this instead] [boxes ticked]". Changing between "only these" and "never" keeps
+  the meaning (only A and B = never the others). A rule that says several things instead is shown as one box for
+  each, and the one changed becomes a rule of its own. A rule that cannot see what it asks about says so in a
+  line of its own ("! Order: ..."). Rules from a group above stand first, grayed out, under a line saying whose
+  they are ("From People (changed there)"); the group's own under "Soldier's own rules".
+- *Elsewhere.* The Character selector and the bar's Body and Head are grayed out on this tab, each saying why;
+  Pose and Shading work on the whole row of people. The view can show a row of figures (`PreviewView.show_crowd`).
+
+**Checked.** `tests/test_archetype_editor.gd`, 127 checks, all with mouse and keyboard events on the editor
+started as the app starts it (1600 x 900, no file): the tab at first sight; a group made, named, and its people
+set by ticks, chips and dragged handles; groups under groups, copy, delete, undo; a person chosen in the view and
+kept; a wardrobe with no archetypes; the example file's Soldier deleted and its kit made again from nothing (five
+slots, items picked, palettes ticked, steps set) and compared with the file's; a rule made from nothing, changed
+through every kind, and one that warns about its order. The pages were looked at in pictures at the app's size.
+
+**Weak spots.**
+- Nothing is dragged to another place: groups stand by name; slots and rules stand in the order they were made.
+- Only the Soldier was made again from nothing in the tests. The Farmer uses the same controls.
+- Under the tests' headless window a click outside an open menu does not close it, so the test closes the
+  palettes menu itself. In the app that is the toolkit's own behavior; it was not checked on a real screen.
+- A rule's "when" can ask about what is held, but not about what is worn.
+- A hair choice written by hand as a set of values (not a stock style) is shown in words and can be set how
+  common, but one cannot be made on the tab.
 - Claude's connection to the editor (MCP) cannot read or write archetypes yet.
 
 ## 5. Still open, for the owner

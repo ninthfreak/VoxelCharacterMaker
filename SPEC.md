@@ -354,7 +354,7 @@ shape types with a few settings each in its place (2026-11): ponytail, bun, horn
 `runtime/lowpoly_rig.gd`), checked against the Python corner by corner. The move happened in five phases (owner's
 go-ahead, 2026-11), all done: 1, bare bodies and heads in the game, bending; 2, ordinary clothing; 3, faces and facial
 hair; 4, straps, skirts and capes; 5, the editor switched over and the voxel code removed (the last commit with it is
-`fa40fa0`). The editor has four tabs (Clothes, Items, Character, Misc: section 8); bodies and heads are made in
+`fa40fa0`). The editor has five tabs (Clothes, Items, Character, Archetypes, Misc: section 8); bodies and heads are made in
 Python, not edited in the game. A hard item (edge style; owner, 2026-12) is drawn flat on the smooth figure (7.3, rule 7).
 
 **How to read the rest of this document.** Sections 1 to 13 are the original design, for voxel figures. They stay
@@ -1130,8 +1130,33 @@ into the head), and one more skirt length (wardrobe file version 23):
     rule; a renamed palette is followed in the kit.
   - The starter wardrobe has two as examples: **People** (the general lists, and the rules for what goes together)
     and a **Villager** under it, in the starter clothes.
-- **Not built yet**: the editor's page for archetypes (it must make the roster of clothes and equipment). Until
-  then they are written in the file by hand. `docs/NOTES.md` 4zzzze, 4zzzzf.
+  - *How common is one of five steps*: rare, less, usual, more, most, each twice as common as the one before
+    (1, 2, 4, 8, 16 in the file; "never" is a choice left out). A share is the choice's number out of the list's
+    total: the editor says it beside the step ("Usual 33%"). Any number written by hand still rolls; the editor
+    shows the nearest step.
+- **Archetypes are made on the Archetypes tab** (`editor/workspaces/archetypes_workspace.gd`; `docs/NOTES.md`
+  4zzzzg). An archetype needs its roster of clothes and equipment made, which a saved character does not.
+  - **The view is a row of eight people rolled from the archetype chosen**, numbered. "Roll again" shows the next
+    eight, "<" the eight before. Whether a mix is right is a thing to see, so every change is rolled at once. A
+    click on one chooses them; "Keep as a character" makes them a saved character, to change by hand on the
+    Character tab.
+  - **The groups are a tree**: New, New under (a group under the chosen one), Copy, Delete, a name box, and how
+    common the group is among the groups beside it. A group's id is made from the first name
+    it is given and never changes after: the game's mentions of it, and everybody's rolls, hang on the id.
+  - **Body** and **Face & hair**: a row for each aspect. A tick says the group says it; unticked, the row shows
+    what comes from above, grayed out. Each choice is a chip with how common it is; a press on a chip opens the
+    five steps and Never. Body type and build are ranges, each a line with two handles to drag, and "+ Range" for
+    another (mostly feminine, some masculine, none between).
+  - **Kit**: slots (a name and where it goes: worn, a hand, a hip, the back), each a list of choices and how
+    common; a choice is nothing, or one or more items picked from the wardrobe, each with the palettes it may
+    come in ticked. A slot from above is grayed out with "Change here", which makes it the group's own. Below
+    them, the group's own palettes: a region's color for every piece of the uniform.
+  - **Rules**: each reads as a sentence, "When [body type] is [0 to 50], [facial hair] is [never / rare / only /
+    this instead] [these]", made of menus, a range line and boxes to tick. Rules from above stand first, grayed
+    out, under a line saying whose they are. A rule that is about something rolled before what it looks at says
+    so: it would never see it.
+  - **Not built**: archetypes through MCP (8), and dragging a group, a slot or a rule to another place in its
+    list. `docs/NOTES.md` 4zzzze, 4zzzzf, 4zzzzg.
 
 ---
 
@@ -1149,7 +1174,8 @@ Features (roughly in priority order):
   - **One bar above the view for the figure shown: Body, Head, Pose, Shading.** The same four on every tab, and what
     is chosen there is chosen for every tab. A tab adds what is its own (Clothes: "this item only" or "on the
     character"; Character: an animation). **The bar is on every tab and is never
-    hidden**: where it is not used (the Items tab, with the item shown on its own) it is grayed out and says why.
+    hidden**: where it is not used (the Items tab, with the item shown on its own; Body and Head on the
+    Archetypes tab, where everybody is rolled with their own) it is grayed out and says why.
     These are not repeated at the top of pages.
   - **Body is a row of its own, above the rest of the bar: two sliders, a switch and the scale** (owner, 2026-12;
     it was a menu of the twelve bodies).
@@ -1186,7 +1212,10 @@ Features (roughly in priority order):
   - **One name for one thing**: Color role (it was "role"), Thickness (it was "bulk"; the file still says bulk),
     Palette (it was "colourway"), Character (the tab that was Preview).
   - Pages: Clothes: Item, Regions, Shapes, Colors, under the list of items. Items: Item, Drawing, Grip, Hang,
-    Colors. Character: Who, Face & hair, Clothes, Held.
+    Colors. Character: Who, Face & hair, Clothes, Held. Archetypes: Body, Face & hair, Kit, Rules, under the
+    tree of groups (7.8).
+  - **A set of things to switch on and off is boxes to tick** (an archetype's rule, a piece's palettes), not
+    buttons that stay down: a button that is down and one that is not differ by a shade.
   - **The Misc tab is for things with simple editing needs of their own** (owner, 2026-12: "a main tab at the top,
     but then offer the misc edit items on a bar on the left"): Gas mask palettes, Face mask textures. The bar takes
     the place of the pages' tabs. It changes nothing of a character: the view shows the current character in what is
@@ -1196,7 +1225,8 @@ Features (roughly in priority order):
   relevant"; and "creating a character is an aspect of the final view ... outside of that view, there aren't any
   relevant changes to a character, because we're only working on parts").
   - The selector is in the top row, beside File and Edit, on every tab. It lists the wardrobe's characters by
-    name. It is grayed out where no character is shown: on the Items tab while an item is on its own.
+    name. It is grayed out where no character is shown, and says why: on the Items tab while an item is on its
+    own, and on the Archetypes tab, where the people in the view are rolled.
   - **Every view shows the current character**, and the part being made is shown on it: a clothing item on top of
     what it wears (or alone on its bare body, with no hair and no beard); a held item in its hand.
   - **Only two kinds of part are made in the editor: clothes and held items**, and on the Misc tab, the masks'
@@ -1373,7 +1403,7 @@ concerned about security for it right now, so let the connections be simple."; d
 - **`look`** draws the character, or the item as its tab shows it, from a view (front, three quarters, its left or
   right, the back, above; or the head close up), 640 pixels square, from a camera of its own in the same world as
   the tab's view, so the person's own view is left as it is. With no screen (the tests) it says it cannot draw.
-- **Not done through it:** face accessories, the Misc tab's settings, exports. An item is changed by sending it
+- **Not done through it:** archetypes (7.8), face accessories, the Misc tab's settings, exports. An item is changed by sending it
   whole (`get_item`, change it, `set_item`). One editor at a time: a second one open finds the port taken, and says so in its status line.
 
 **Accessibility:** never encode meaning in red vs green alone; use labels, shapes or a color-blind-safe palette

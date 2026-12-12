@@ -68,8 +68,10 @@ var moved_by_user := false
 ##
 ## `aspect` is the viewport's width over its height. The field of view is
 ## vertical, so a pane that is narrow relative to the figure needs extra
-## distance or the figure is cropped at the sides.
-func frame(bounds: AABB, aspect: float = 1.0) -> void:
+## distance or the figure is cropped at the sides. `nearer`: how much nearer than its middle the box's nearest face
+## is taken to be (by default half its width or depth, whichever is more: right for one figure seen from any side;
+## a row of figures seen from the front is wide, and no nearer for it).
+func frame(bounds: AABB, aspect: float = 1.0, nearer: float = -1.0) -> void:
 	if bounds.size == Vector3.ZERO:
 		return
 	target = bounds.get_center()
@@ -82,7 +84,7 @@ func frame(bounds: AABB, aspect: float = 1.0) -> void:
 	# closer to the camera, and perspective makes it bigger, so step back by
 	# that much too -- a deep head seen from three-quarters otherwise runs off
 	# the edge of the view.
-	distance = clampf(maxf(for_height, for_width) * FRAME_MARGIN + widest,
+	distance = clampf(maxf(for_height, for_width) * FRAME_MARGIN + (widest if nearer < 0.0 else nearer),
 		MIN_DISTANCE, MAX_DISTANCE)
 	_apply()
 
@@ -111,6 +113,14 @@ func set_view(view: String) -> void:
 	flat = allow_flat and view != "three_quarter"
 	if flat and view == "top":
 		pitch = -PITCH_LIMIT                        # straight down, where the view in perspective looks from a slant
+	_apply()
+
+
+## Look from an angle of one's own (degrees; a turn about the figure, and how far from above).
+func look_from(p_yaw: float, p_pitch: float) -> void:
+	yaw = p_yaw
+	pitch = clampf(p_pitch, -PITCH_LIMIT, PITCH_LIMIT)
+	flat = false
 	_apply()
 
 

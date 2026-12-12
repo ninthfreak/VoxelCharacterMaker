@@ -46,12 +46,12 @@ static func cleanup() -> void:
 
 
 static func run(t: TestReport, ed: CharacterEditor) -> void:
-	t.group("editor: four separate tabs")
+	t.group("editor: five separate tabs")
 	var titles: Array[String] = []
 	for ws in ed.workspaces:
 		titles.append((ws as Workspace).title())
-	t.check_equal(titles, ["Clothes", "Items", "Character", "Misc"] as Array[String],
-		"the tabs are Clothes, Items, Character, Misc")
+	t.check_equal(titles, ["Clothes", "Items", "Character", "Archetypes", "Misc"] as Array[String],
+		"the tabs are Clothes, Items, Character, Archetypes, Misc")
 	t.check(not ed.get_tree().auto_accept_quit, "closing the window is routed through the editor, not accepted outright")
 	for ws2 in ed.workspaces:
 		var w: Workspace = ws2
@@ -417,11 +417,11 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 	for w in ed.workspaces:
 		titles.append((w as Workspace).title())
 	ed.show_tab("Hair")                                  # a tab an older session was left on
-	t.check(titles == (["Clothes", "Items", "Character", "Misc"] as Array[String]) and ed._current() == ed.preview
+	t.check(titles == (["Clothes", "Items", "Character", "Archetypes", "Misc"] as Array[String]) and ed._current() == ed.preview
 		and ed.find_children("*", "EyeSetPanel", true, false).is_empty() and ed.wardrobe.feature_ids("facial_hair").is_empty()
 		and not GarmentItem.FEATURE_SLOTS.has("hair") and not GarmentItem.FEATURE_SLOTS.has("facial_hair")
 		and not SpecialItem.types().has("facial_hair") and not SpecialItem.types().has("hair"),
-		"four tabs, none of them for hair: no hair items, no facial hair items, no eye sets to make (hair and a beard "
+		"five tabs, none of them for hair: no hair items, no facial hair items, no eye sets to make (hair and a beard "
 		+ "are a character's own values); a session left on the old Hair tab opens on Character", ", ".join(titles))
 	var shapes := _panel(ed.clothes, ShapesPanel) as ShapesPanel
 	t.check(not shapes.kinds.has("ponytail") and not shapes.kinds.has("bun"),
@@ -3223,9 +3223,10 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 					skin = skin or (poly["color"] as Color).is_equal_approx(GameColors.skin_tones(farmer.skin_tone)[1])
 			t.check(skin and (ws as Workspace).view.lowpoly_rig.figure.body_id == "male_heavy",
 				"%s shows the current character (its body, its skin)" % (ws as Workspace).title())
-	t.check(disabled_on == (["Items"] as Array[String]) and ed._who_pick.get_item_text(ed._who_pick.selected) == "Farmer",
-		"the selector is grayed out on the Items tab, where an item is shown on its own, and nowhere else; it still "
-		+ "says who is current", str(disabled_on))
+	t.check(disabled_on == (["Items", "Archetypes"] as Array[String])
+		and ed._who_pick.get_item_text(ed._who_pick.selected) == "Farmer",
+		"the selector is grayed out on the Items tab, where an item is shown on its own, and on the Archetypes tab, "
+		+ "where the people are rolled, and nowhere else; it still says who is current", str(disabled_on))
 
 	# On the tabs that make parts, another body is a try-on: it changes nothing of the character.
 	ed.show_tab("Clothes")

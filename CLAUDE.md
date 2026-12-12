@@ -97,7 +97,10 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   game are background characters.
 - A character is defined one of two ways (SPEC.md section 7.8): a saved character (`CharacterDef`), one person; or
   an archetype (`core/archetype.gd`), a kind of person, which rolls a character from a number, the same number the
-  same person. Both are in the wardrobe file. The roll makes no shape, so it has no Python twin.
+  same person. Both are in the wardrobe file. The roll makes no shape, so it has no Python twin. Archetypes are made
+  on the editor's Archetypes tab; how common a choice is, is one of five steps to click (rare, less, usual, more,
+  most: 1, 2, 4, 8, 16 in the file), never a number to type. An archetype's id is made from its first name and
+  never changes after: everybody's roll hangs on it.
 - A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole
   figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
 - `lowpoly/` reads the game's wardrobe, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);

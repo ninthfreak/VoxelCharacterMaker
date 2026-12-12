@@ -67,46 +67,48 @@ const PLACES := {"right_hand": ["right_hand_id", "right_hand_palette"], "left_ha
 	"back": ["back_id", "back_palette"]}
 
 ## The starter wardrobe's: everyone, with the rules for what goes together, and a villager under it in the starter
-## clothes. Examples of what an archetype holds, and something for the game to roll from the first run.
+## clothes. Examples of what an archetype holds, and something for the game to roll from the first run. How common
+## a choice is, is one of the editor's five steps (HowCommon: 1 rare, 2 less, 4 usual, 8 more, 16 most); a file
+## may hold any number, and the editor shows the nearest step.
 const STARTERS := {
 	"people": {
 		"name": "People",
 		"people": {
-			"body_short": [[false, 14], [true, 1]],
+			"body_short": [[false, 16], [true, 1]],
 			"body_type": {"from": 0, "to": 100},
 			"body_build": [[{"from": 30, "to": 70}, 4], [{"from": 0, "to": 30}, 1], [{"from": 70, "to": 100}, 1]],
-			"scale": [[0, 3], [-1, 2], [1, 2], [-2, 1], [2, 1]],
-			"age_lines": [["none", 5], ["middle_aged", 3], ["senior", 2], ["elderly", 1]],
-			"head_shape": [["round", 1], ["boxy", 1], ["diamond", 1], ["strong", 1], ["heart", 1]],
+			"scale": [[0, 4], [-1, 2], [1, 2], [-2, 1], [2, 1]],
+			"age_lines": [["none", 8], ["middle_aged", 4], ["senior", 2], ["elderly", 1]],
+			"head_shape": [["round", 4], ["boxy", 4], ["diamond", 4], ["strong", 4], ["heart", 4]],
 			"ears": [["usual", 8], ["small", 1], ["large", 1]],
-			"skin_tone": [["pale", 1], ["light", 1], ["tan", 1], ["medium", 1], ["brown", 1], ["deep", 1]],
-			"hair_color": [["black", 3], ["dark brown", 3], ["brown", 3], ["light brown", 2], ["dark blond", 1],
+			"skin_tone": [["pale", 4], ["light", 4], ["tan", 4], ["medium", 4], ["brown", 4], ["deep", 4]],
+			"hair_color": [["black", 4], ["dark brown", 4], ["brown", 4], ["light brown", 2], ["dark blond", 1],
 				["blond", 1], ["red", 1], ["auburn", 1]],
 			"eye_color": [["brown", 4], ["hazel", 2], ["amber", 1], ["green", 1], ["blue", 2], ["gray", 1]],
-			"eye_size": [[0, 3], [-1, 1], [1, 1]],
-			"hair": [["Short back and sides", 3], ["Buzz cut", 1], ["Fade", 1], ["Undercut, swept", 1], ["Spiky", 1],
+			"eye_size": [[0, 4], [-1, 1], [1, 1]],
+			"hair": [["Short back and sides", 4], ["Buzz cut", 1], ["Fade", 1], ["Undercut, swept", 1], ["Spiky", 1],
 				["Bob with bangs", 2], ["Shoulder length", 2], ["Long, parted", 2], ["Ponytail", 2], ["Bun", 1]],
-			"glasses": [["none", 12], ["round", 1], ["square", 1]],
+			"glasses": [["none", 16], ["round", 1], ["square", 1]],
 		},
 		"rules": [
 			{"when": {"body_type": {"to": 50}}, "aspect": "facial_hair", "only": [{}]},
 			{"when": {"body_type": {"from": 51}}, "items": ["skirt", "bodice"]},
-			{"when": {"body_type": {"to": 40}}, "is": {"long_lashes": [[true, 1], [false, 1]]}},
+			{"when": {"body_type": {"to": 40}}, "is": {"long_lashes": [[true, 4], [false, 4]]}},
 			{"when": {"body_type": {"to": 40}}, "aspect": "hair", "times": 0.1,
 				"not": ["Buzz cut", "Fade", "Undercut, swept", "Spiky", "Balding", "Bald", "Mohawk"]},
 			{"when": {"body_type": {"from": 60}}, "aspect": "hair", "times": 0.1,
 				"not": ["Bob with bangs", "Shoulder length", "Long, parted", "Bun"]},
-			{"when": {"age_lines": ["senior", "elderly"]}, "is": {"hair_color": [["gray", 4], ["white", 3], ["dark brown", 1]]}},
+			{"when": {"age_lines": ["senior", "elderly"]}, "is": {"hair_color": [["gray", 4], ["white", 4], ["dark brown", 1]]}},
 			{"when": {"age_lines": ["elderly"], "body_type": {"from": 60}}, "is": {
-				"hair": [["Balding", 3], ["Bald", 1], ["Short back and sides", 2]]}},
-			{"when": {"body_child": true}, "is": {"age_lines": [["none", 1]], "glasses": [["none", 1]]}},
+				"hair": [["Balding", 4], ["Bald", 1], ["Short back and sides", 2]]}},
+			{"when": {"body_child": true}, "is": {"age_lines": [["none", 4]], "glasses": [["none", 4]]}},
 			{"when": {"body_child": true}, "aspect": "facial_hair", "only": [{}]},
 		],
 	},
 	"villager": {
 		"name": "Villager", "parent": "people",
 		"people": {
-			"facial_hair": [[{}, 5],
+			"facial_hair": [[{}, 8],
 				[{"mustache": "stubble", "sideburns": "stubble", "goatee": "stubble", "cheeks": "stubble"}, 2],
 				[{"mustache": "short", "sideburns": "short", "goatee": "short", "cheeks": "short"}, 2],
 				[{"mustache": "medium"}, 1]],
@@ -121,8 +123,8 @@ const STARTERS := {
 				[[{"item": "bodice", "palettes": ["default"]}, {"item": "skirt", "palettes": ["default"]}], 2],
 				[[{"item": "bodice", "palettes": ["moss"]}, {"item": "skirt", "palettes": ["moss"]}], 2],
 				[[{"item": "shirt"}, {"item": "skirt"}], 2]]},
-			{"slot": "feet", "choices": [[[{"item": "boots"}], 1]]},
-			{"slot": "cloak", "choices": [[[], 6], [[{"item": "cloak"}], 1]]},
+			{"slot": "feet", "choices": [[[{"item": "boots"}], 4]]},
+			{"slot": "cloak", "choices": [[[], 8], [[{"item": "cloak"}], 1]]},
 		],
 	},
 }
@@ -297,6 +299,68 @@ static func line_of(all: Dictionary, group: Archetype) -> Array[Archetype]:
 		line.push_front(at)
 		at = all.get(at.parent)
 	return line
+
+
+## What a group's people are for one aspect: [what it can be, the group that says so], from the nearest group in its
+## line that says it; [null, null] if none does (everybody has what a new character has).
+static func said(all: Dictionary, group: Archetype, aspect: String) -> Array:
+	var line := line_of(all, group)
+	for i in range(line.size() - 1, -1, -1):
+		if line[i].people.has(aspect):
+			return [line[i].people[aspect], line[i]]
+	return [null, null]
+
+
+## What an aspect can be, as the file keeps it (a range, or a list of choices and how common each is); null if it
+## says nothing. What the editor puts in `people` goes through this.
+static func cleaned_spec(aspect: String, raw: Variant) -> Variant:
+	return _clean_spec(aspect, raw)
+
+
+## The kit slots of a group's people, in the order they are filled, each with the group that says it (the roll
+## fills them the same way: a slot of a group's own replaces the one of that name from above):
+## [[the slot, whose it is], ...].
+static func kit_said(all: Dictionary, group: Archetype) -> Array:
+	var out: Array = []
+	for a in line_of(all, group):
+		for slot in a.kit:
+			var found := -1
+			for i in out.size():
+				if String(((out[i] as Array)[0] as Dictionary)["slot"]) == String((slot as Dictionary)["slot"]):
+					found = i
+			if found < 0:
+				out.append([slot, a])
+			else:
+				out[found] = [slot, a]
+	return out
+
+
+## The palettes a group's kit is narrowed to, and the group that says so: [the names, whose they are], or
+## [[], null] where nobody narrows them.
+static func palettes_said(all: Dictionary, group: Archetype) -> Array:
+	var line := line_of(all, group)
+	for i in range(line.size() - 1, -1, -1):
+		if not line[i].palettes.is_empty():
+			return [line[i].palettes, line[i]]
+	return [[], null]
+
+
+## The rules that hold for a group's people, each with the group that says it: [[the rule, whose it is], ...].
+static func rules_said(all: Dictionary, group: Archetype) -> Array:
+	var out: Array = []
+	for a in line_of(all, group):
+		for rule in a.rules:
+			out.append([rule, a])
+	return out
+
+
+## A kit slot, or a rule, as a file's would be read: {} if it can do nothing.
+static func cleaned_slot(raw: Variant) -> Dictionary:
+	return _clean_slot(raw)
+
+
+static func cleaned_rule(raw: Variant) -> Dictionary:
+	return _clean_rule(raw)
 
 
 ## A person of this kind: a character of its own (id `group id`_`number`, named as the group it landed in), not

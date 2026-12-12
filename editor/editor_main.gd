@@ -2,7 +2,7 @@
 class_name CharacterEditor
 extends Control
 
-## The in-engine character editor (SPEC.md section 8), as four separate tabs:
+## The in-engine character editor (SPEC.md section 8), as five separate tabs:
 ##
 ##   Clothes       every clothing item with all its parameters and its special
 ##                 shapes, cycled through the bodies
@@ -10,6 +10,8 @@ extends Control
 ##   Character     any combination of the above, as a whole character, posed; saved characters
 ##                 (the tab was called Preview: PreviewWorkspace). A character's hair is its own values, chosen here:
 ##                 there was a Hair tab where hair styles were made as items, and it is gone
+##   Archetypes    the kinds of person the game makes many of: who each one's people can be and how often, shown
+##                 as a row of people rolled from it (ArchetypesWorkspace)
 ##   Misc          things with simple editing needs, chosen in a bar at its left: gas mask palettes, face mask
 ##                 textures (MiscWorkspace)
 ##
@@ -60,6 +62,7 @@ var history := EditHistory.new()
 var clothes: ClothesWorkspace = null
 var items: ItemsWorkspace = null
 var preview: PreviewWorkspace = null
+var archetypes: ArchetypesWorkspace = null
 var misc: MiscWorkspace = null
 var workspaces: Array = []
 ## The current character: whose look every view shows (owner, 2026-12: "a selector for current character that's
@@ -331,8 +334,9 @@ func _build_ui() -> void:
 	clothes = ClothesWorkspace.new()
 	items = ItemsWorkspace.new()
 	preview = PreviewWorkspace.new()
+	archetypes = ArchetypesWorkspace.new()
 	misc = MiscWorkspace.new()
-	workspaces = [clothes, items, preview, misc]
+	workspaces = [clothes, items, preview, archetypes, misc]
 	for ws in workspaces:
 		var w: Workspace = ws
 		w.name = w.title()
@@ -492,7 +496,7 @@ func refresh_character_pick() -> void:
 	_who_label.modulate = Color(1, 1, 1, 0.45) if _who_pick.disabled else Color.WHITE     # its name grays with it
 	_who_pick.tooltip_text = "Make a character on the Character tab." if _who_ids.is_empty() \
 		else ("Whose look the views show. A character is changed on the Character tab only." if used
-		else "Not used here: an item is shown on its own.")
+		else current.why_no_character())
 
 
 # -------------------------------------------------------------- documents --

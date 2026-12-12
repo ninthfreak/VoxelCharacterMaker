@@ -41,9 +41,10 @@ against the Python corner by corner.
 | Glasses: round or square, thin or thick, lenses none, clear, tinted or solid, frame and lens colors, on the character | done |
 | Masks: a full face (flat, plain or hockey) or a First World War gas mask, a color, on the character | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
-| One-file wardrobe (v25: saved characters, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
+| One-file wardrobe (v27: saved characters, archetypes, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
-| Editor: four tabs (Clothes, Items, Character, Misc); smooth shading by default, flat to choose | done |
+| Editor: five tabs (Clothes, Items, Character, Archetypes, Misc); smooth shading by default, flat to choose | done |
+| Archetypes: a kind of person (soldier, farmer) that rolls a character from a number; made on the Archetypes tab | done (`core/archetype.gd`) |
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
 | Hood (raised or lowered) | done |
 | Shapes of their own: long beard, ponytail, bun, horns, pauldrons (replacing the voxel drawn shape) | done |
@@ -63,12 +64,13 @@ Godot 4.7 or newer.
 godot --path .
 ```
 
-The editor is the project's main scene. It has four tabs:
+The editor is the project's main scene. It has five tabs:
 
 In the top row, beside File and Edit, is the **Character** selector: whose
 look every view shows. It is there on every tab, and grayed out on the Items
-tab while an item is shown on its own. A character is made and changed on
-the Character tab only; the other tabs make parts and show them on it.
+tab while an item is shown on its own and on the Archetypes tab, where the
+people are rolled. A character is made and changed on the Character tab
+only; the other tabs make parts and show them on it.
 
 Above every view is one bar for the figure shown: **Body, Head, Pose,
 Shading**. What is chosen there is the same on every tab. On the tabs that
@@ -139,6 +141,21 @@ items.)
   are chosen here, for the character: each menu has the natural colors and
   then "Another color...", for any of the game's 64. The hair, the brows and a
   beard all take the one hair color, however the hair is worn.
+- **Archetypes** -- kinds of person the game makes many of (a soldier, a
+  farmer). A saved character is one person; an archetype rolls one from a
+  number, the same number always the same person. The view shows eight people
+  rolled from the archetype chosen; **Roll again** shows the next eight. Click
+  one and press **Keep as a character** to make them a saved character.
+  The archetypes are a tree: a group under another takes everything from it
+  and says only what differs (New, New under, Copy, Delete; the name box).
+  Pages: *Body* and *Face & hair* (a row for each thing about a person: tick
+  it to say it here, then press a choice to set how common it is: Never, Rare,
+  Less, Usual, More or Most, each twice the one before; body type and build
+  are ranges, dragged by their two handles), *Kit* (slots such as Clothes,
+  Hat, Right hand; each a list of choices, a choice being nothing or one or
+  more items from the wardrobe, each with its palettes ticked) and *Rules*
+  (what goes with what: "When body type is 0 to 50, facial hair is never full
+  beard").
 - **Misc** -- things with simple editing of their own, chosen in a bar at its
   left: gas mask palettes, and face mask textures painted on a grid.
 
@@ -265,13 +282,14 @@ skirt`, `--view back`, `--set body_id=female_short` (or a body in between:
 `--name FILE`. Drop `xvfb-run -a` on a machine with a display.
 
 To look at a crowd rolled from an archetype (`core/archetype.gd`; archetypes
-are kept in the wardrobe file). The starter wardrobe has a `villager`:
+are kept in the wardrobe file and made on the Archetypes tab) as a picture.
+The starter wardrobe has a `villager`:
 
 ```bash
 xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --group villager
 ```
 
-A hand-written soldier (with a northern and a southern group under it) and a
+An example soldier (with a northern and a southern group under it) and a
 farmer are in `tools/archetype_examples/`, with `--group soldier`,
 `soldier_north`, `soldier_south` or `farmer`:
 
@@ -304,7 +322,7 @@ core/lowpoly/    the low-poly figure: library, assembler, face, hair, facial
 core/specials/   special shapes' settings (and hair's and facial hair's)
 runtime/         the rig the game uses, the test poses, a demo scene
 editor/          the in-engine editor, which calls the same core
-editor/workspaces/   its four tabs
+editor/workspaces/   its five tabs
 tests/           headless checks
 tools/           editor screenshots, and timings of the editor's actions
 assets/lowpoly/  generated bodies, heads and the region table

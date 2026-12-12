@@ -613,6 +613,11 @@ func uses_character() -> bool:
 	return true
 
 
+## Override: why not, in the selector's own words, where it does not.
+func why_no_character() -> String:
+	return "Not used here: an item is shown on its own."
+
+
 ## Override: another character was picked.
 func on_character_changed() -> void:
 	pass
