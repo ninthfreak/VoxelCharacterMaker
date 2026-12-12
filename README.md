@@ -264,13 +264,19 @@ skirt`, `--view back`, `--set body_id=female_short` (or a body in between:
 `body_id=mix_25_75`), `--scroll PX`,
 `--name FILE`. Drop `xvfb-run -a` on a machine with a display.
 
-To look at a crowd rolled from an archetype (`core/archetype.gd`; a first pass,
-read from a JSON file until the wardrobe file keeps them; the hand-written
-soldier and farmer of the first look are in `tools/archetype_prototype/`, with
-`--group soldier`, `soldier_north`, `soldier_south` or `farmer`):
+To look at a crowd rolled from an archetype (`core/archetype.gd`; archetypes
+are kept in the wardrobe file). The starter wardrobe has a `villager`:
 
 ```bash
-xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --wardrobe tools/archetype_prototype/wardrobe.vxwardrobe.json --archetypes tools/archetype_prototype/archetypes.json --group farmer
+xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --group villager
+```
+
+A hand-written soldier (with a northern and a southern group under it) and a
+farmer are in `tools/archetype_examples/`, with `--group soldier`,
+`soldier_north`, `soldier_south` or `farmer`:
+
+```bash
+xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --wardrobe tools/archetype_examples/soldiers_and_farmers.vxwardrobe.json --group soldier
 ```
 
 The project renders with Forward+, which needs Vulkan. On a machine with no

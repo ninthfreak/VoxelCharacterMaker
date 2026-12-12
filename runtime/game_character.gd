@@ -2,10 +2,13 @@
 class_name GameCharacter
 extends Node3D
 
-## A saved character in the game: built by its id from a wardrobe (CharacterDef), through the same assembler the
-## editor uses, and shown by a LowpolyRig under this node. The node's origin is at the figure's feet.
+## A character in the game: a saved one built by its id from a wardrobe (CharacterDef), or a person of an archetype
+## rolled from a number (Archetype), through the same assembler the editor uses, and shown by a LowpolyRig under
+## this node. The node's origin is at the figure's feet.
 ##
 ##   setup(wardrobe, "farmer")        build a character (or set wardrobe_path and character_id, and add it to a tree)
+##   setup_rolled(wardrobe, "villager", 7)   build villager number 7: the same number is the same person, so the
+##                                    game keeps the number, not the character (or set archetype_id and number)
 ##   set_expression("angry", "frown") eyelids and mouth; the clothes are not dressed again
 ##   set_pose("mid_stride")           a pose from runtime/poses.gd (stops any animation); the cloth follows its bones
 ##   play("walk")                     an animation from runtime/animations.gd, blended in from the pose it has
@@ -25,12 +28,16 @@ signal built
 @export var wardrobe_path: String = ""
 ## The saved character's id in that wardrobe.
 @export var character_id: String = ""
+## With no character_id: an archetype's id in that wardrobe, and which of its people this is.
+@export var archetype_id: String = ""
+@export var number: int = 0
 @export var pose: String = Poses.REST
 ## An animation to play from the start ("" = none: hold the pose).
 @export var animation: String = ""
 
 var wardrobe: Wardrobe = null
-## The character as built: a copy of the saved one, so what the game changes here (wear_outfit) stays here.
+## The character as built: a copy of the saved one (or the rolled one), so what the game changes here (wear_outfit)
+## stays here.
 var definition: CharacterDef = null
 var lids: String = EyeLids.DEFAULT
 var mouth: String = Mouths.DEFAULT
@@ -72,6 +79,8 @@ static func load_wardrobe(path: String) -> Wardrobe:
 func _ready() -> void:
 	if definition == null and not character_id.is_empty():
 		setup(load_wardrobe(wardrobe_path), character_id)
+	elif definition == null and not archetype_id.is_empty():
+		setup_rolled(load_wardrobe(wardrobe_path), archetype_id, number)
 
 
 ## Build a saved character. Returns false, and builds nothing, if the wardrobe or the character is missing or its
@@ -79,11 +88,29 @@ func _ready() -> void:
 func setup(p_wardrobe: Wardrobe, p_character_id: String) -> bool:
 	wardrobe = p_wardrobe
 	character_id = p_character_id
+	archetype_id = ""
 	var who := wardrobe.character(character_id) if wardrobe != null else null
 	if who == null:
 		push_error("no character '%s' in the wardrobe" % character_id)
 		return false
 	definition = who.duplicate_as(who.id, who.name)
+	lids = definition.lids
+	mouth = definition.mouth
+	return _dress()
+
+
+## Build a person of an archetype: the one of this number, the same each time (Wardrobe.roll). Returns false, and
+## builds nothing, if the wardrobe or the archetype is missing.
+func setup_rolled(p_wardrobe: Wardrobe, p_archetype_id: String, p_number: int) -> bool:
+	wardrobe = p_wardrobe
+	character_id = ""
+	archetype_id = p_archetype_id
+	number = p_number
+	var who := wardrobe.roll(archetype_id, number) if wardrobe != null else null
+	if who == null:
+		push_error("no archetype '%s' in the wardrobe" % archetype_id)
+		return false
+	definition = who
 	lids = definition.lids
 	mouth = definition.mouth
 	return _dress()
@@ -230,8 +257,11 @@ func wear_outfit(outfit_name: String) -> bool:
 	return wear(wardrobe.outfit(outfit_name))
 
 
-## Build again from the saved character, as the wardrobe has it now (after the wardrobe was changed).
+## Build again from the saved character, or the archetype and the number, as the wardrobe has it now (after the
+## wardrobe was changed).
 func reload() -> bool:
+	if character_id.is_empty() and not archetype_id.is_empty():
+		return setup_rolled(wardrobe, archetype_id, number)
 	return setup(wardrobe, character_id)
 
 
@@ -249,7 +279,7 @@ func _dress() -> bool:
 	var request := _request()
 	_dressed = LowpolyAssembler.dress(lib, request)
 	if _dressed.is_empty():
-		push_error("%s: no low-poly body '%s' or head '%s'" % [character_id, request.body_id, request.head_shape])
+		push_error("%s: no low-poly body '%s' or head '%s'" % [definition.id, request.body_id, request.head_shape])
 		return false
 	return _show(request)
 
@@ -257,7 +287,7 @@ func _dress() -> bool:
 func _show(request: CharacterRequest) -> bool:
 	figure = LowpolyAssembler.face_on(library(), _dressed, request)
 	for warning in figure.warnings:
-		push_warning("%s: %s" % [character_id, warning])
+		push_warning("%s: %s" % [definition.id, warning])
 	if rig == null:
 		rig = LowpolyRig.new()
 		rig.name = "Figure"

@@ -93,11 +93,13 @@ extends RefCounted
 ##      "senior" or "elderly". An older file's character has none.
 ##  26  a saved character can be a child (owner, 2026-12; SPEC.md section 0, "Children"): "body_child", yes or no. Its
 ##      body type, build and short are kept under it. An older file's character is not a child.
+##  27  archetypes (owner, 2026-12; Archetype, SPEC.md section 7.8): "archetypes", id -> a kind of person the game
+##      makes many of, which rolls a character from a number. An older file has none.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 26                 ## 26: a child (25: age lines; 24: a spreading beard; 23: an open front...)
+const VERSION := 27                 ## 27: archetypes (26: a child; 25: age lines; 24: a spreading beard...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed
@@ -114,6 +116,10 @@ var outfits: Dictionary = {}
 
 ## character id -> CharacterDef: saved characters, made in the Preview tab and built by the game (GameCharacter)
 var characters: Dictionary = {}
+
+## archetype id -> Archetype: kinds of person the game makes many of, each a recipe that rolls a character from a
+## number (`roll`; GameCharacter.setup_rolled). One can stand under another.
+var archetypes: Dictionary = {}
 
 ## The gas mask's palettes, made on the Misc tab: name -> {part: color name} (MaskSettings.GAS_ROLES). A character
 ## with a gas mask names one.
@@ -136,6 +142,7 @@ static func create_default() -> Wardrobe:
 	w.eye_sets[standard.id] = standard
 	w._add_starter_characters()
 	w._add_starter_masks()
+	w.archetypes = Archetype.all_from_json(Archetype.STARTERS)
 	w.dirty = false
 	return w
 
@@ -472,6 +479,8 @@ func remove_item(item_id: String) -> void:
 				worn.remove_at(i)
 	for character_id in characters.keys():
 		(characters[character_id] as CharacterDef).drop_item(item_id)
+	for archetype_id in archetypes.keys():
+		(archetypes[archetype_id] as Archetype).drop_item(item_id)
 	mark_dirty()
 
 
@@ -595,8 +604,8 @@ func eye_role_color(eye_set_id: String, palette: String, role: String, eye_color
 	return GameColors.eye_color(eye_color) if named == GameColors.REF_EYE else GameColors.color(named)
 
 
-## Rename one of an item's palettes, and with it every mention of it: in the saved outfits and on the saved
-## characters, so that whatever wore it still does. False (and nothing changed) if it cannot be: no such item or
+## Rename one of an item's palettes, and with it every mention of it: in the saved outfits, on the saved characters
+## and in the archetypes' kit, so that whatever wore it still does. False (and nothing changed) if it cannot be: no such item or
 ## palette, or the new name is empty or taken.
 func rename_palette(item_id: String, old_name: String, new_name: String) -> bool:
 	var it := item(item_id)
@@ -612,6 +621,8 @@ func rename_palette(item_id: String, old_name: String, new_name: String) -> bool
 				e["palette"] = new_name
 	for character_id in characters.keys():
 		(characters[character_id] as CharacterDef).rename_palette(item_id, old_name, new_name, was_first)
+	for archetype_id in archetypes.keys():
+		(archetypes[archetype_id] as Archetype).rename_palette(item_id, old_name, new_name)
 	mark_dirty()
 	return true
 
@@ -732,6 +743,51 @@ func _add_starter_characters() -> void:
 	add_character(villager)
 
 
+# --------------------------------------------------------------- archetypes --
+
+## Add an archetype, or put one in the place of the one with its id. The group it stands under is added first: an
+## archetype under a group that is not there, or under itself, stands under none (Archetype.mend).
+func add_archetype(kind: Archetype) -> void:
+	archetypes[kind.id] = kind
+	Archetype.mend(archetypes)
+	mark_dirty()
+
+
+## Take an archetype out, and with it every group under it.
+func remove_archetype(archetype_id: String) -> void:
+	if not archetypes.has(archetype_id):
+		return
+	archetypes.erase(archetype_id)
+	for below in Archetype.under(archetypes, archetype_id):
+		remove_archetype(below.id)
+	mark_dirty()
+
+
+func archetype(archetype_id: String) -> Archetype:
+	return archetypes.get(archetype_id, null) as Archetype
+
+
+## Ids of the archetypes as a tree reads: each group, then those under it, every level by name.
+func archetype_ids(under: String = "") -> Array[String]:
+	var level: Array[Archetype] = Archetype.under(archetypes, under)
+	level.sort_custom(func(a: Archetype, b: Archetype) -> bool: return a.name.naturalnocasecmp_to(b.name) < 0)
+	var out: Array[String] = []
+	for kind in level:
+		out.append(kind.id)
+		out.append_array(archetype_ids(kind.id))
+	return out
+
+
+func unique_archetype_id(base: String) -> String:
+	return _unique(base, archetypes, "archetype")
+
+
+## A person of an archetype: a character of its own, not added to the wardrobe; the same number gives the same
+## person (Archetype.roll). Null if there is no such archetype.
+func roll(archetype_id: String, number: int) -> CharacterDef:
+	return Archetype.roll(archetypes, archetype_id, number, self)
+
+
 # ------------------------------------------------------------- masks (Misc) --
 
 ## The gas mask palettes' names, in order.
@@ -834,6 +890,10 @@ func to_json() -> Dictionary:
 	for character_id in characters.keys():
 		characters_out[String(character_id)] = (characters[character_id] as CharacterDef).to_json()
 
+	var archetypes_out := {}
+	for archetype_id in archetypes.keys():
+		archetypes_out[String(archetype_id)] = (archetypes[archetype_id] as Archetype).to_json()
+
 	var gas_out := {}
 	for name in gas_palettes.keys():
 		gas_out[String(name)] = MaskSettings.clean_palette(gas_palettes[name])
@@ -850,6 +910,7 @@ func to_json() -> Dictionary:
 		"eye_sets": eyes_out,
 		"outfits": outfits_out,
 		"characters": characters_out,
+		"archetypes": archetypes_out,
 		"gas_mask_palettes": gas_out,
 		"mask_textures": textures_out,
 	}
@@ -972,6 +1033,9 @@ static func from_json(data: Dictionary) -> Wardrobe:
 					c.accessory_id = ""
 					c.accessory_palette = ""
 				w.characters[String(character_id)] = c
+
+	if data.get("archetypes") is Dictionary:                    # version 27
+		w.archetypes = Archetype.all_from_json(data["archetypes"])
 
 	# Version 13. An older file has neither: it opens with the starters.
 	if data.get("gas_mask_palettes") is Dictionary and data.get("mask_textures") is Dictionary:

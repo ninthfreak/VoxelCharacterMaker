@@ -4719,8 +4719,8 @@ with how common), kit half (slots of choices), groups under groups.
   much as possible, if it's a straightforward system that's easy to build. If it's not, I don't see this kind of
   duplication being much of a problem." So: one parent for each group, and nothing borrowed across.
 
-**Built: the roll** (`core/archetype.gd`; its header says what it reads). Not in the wardrobe file yet and not in
-the editor; no Python twin, since it makes no shape (as the scale has none).
+**Built: the roll** (`core/archetype.gd`; its header says what it reads). Not in the wardrobe file yet (it is
+since 4zzzzf) and not in the editor; no Python twin, since it makes no shape (as the scale has none).
 - *Rules, not checks after.* A check after the roll can only throw a person away and roll again: it cannot say
   "rare", and it shifts everything else that person had. A rule is applied as each aspect is rolled, and looks back
   at what came before (body first, then age, then the face and hair, then the kit slot by slot).
@@ -4739,7 +4739,8 @@ the editor; no Python twin, since it makes no shape (as the scale has none).
   string hash gave close seeds for close numbers, and 934 northerners in 2000 where 1000 were due.
 
 **Looked at** (`tools/archetype_crowd.gd` draws a row of rolled people; pictures in `build/archetypes/`): a soldier
-with a northern and a southern group under it, and a farmer, written by hand (`tools/archetype_prototype/`) over the
+with a northern and a southern group under it, and a farmer, written by hand (`tools/archetype_prototype/`, now
+`tools/archetype_examples/`) over the
 starter wardrobe with a helmet, a cap, a straw hat, a sword, a spear, a shield, a pitchfork and a hoe added. Twelve of each at full size,
 fourteen at game size. Over 3000 rolls of each: no facial hair at a body type of 50 or under, no skirt over 50, no
 child with a tool, lines or a beard, every uniform piece in its region's palette, half northern, the body types
@@ -4752,6 +4753,51 @@ even, and the same number the same person every time.
   must hold). "Either of these" needs two rules.
 - A choice of several fields (facial hair, a hair style not in stock) is matched by a rule only as a whole.
 - Nothing yet says what happens to a number when a group gains a sub-group: the person lands in one of them.
+
+## 4zzzzf. Archetypes in the wardrobe file and the game (owner, 2026-12: "Yes, go on to step 2")
+
+**Built.** The second of three steps (the first: 4zzzze; the third, the editor's page, is not built).
+- *The file.* `archetypes` in the wardrobe file, id -> what it says, version 27; an older file opens with none.
+  `Wardrobe.archetypes`, `add_archetype`, `remove_archetype` (with every group under it), `archetype_ids` (as a tree
+  reads, each level by name), `roll(archetype id, number)`. The editor's undo keeps the whole wardrobe as its file
+  would be, so archetypes are undone with everything else when the editor has a page for them.
+- *Cleaned as it is read* (`Archetype.from_json`, `mend`). Kept: the aspects there are; for a number, a range or
+  numbers; for a switch, yes or no; for the rest, words or a set of the character's own fields; rules that can do
+  something; slots with a name of their own and a place there is. A group under one that is not there, or under
+  itself by way of others, stands under none. So the roll does not check anything again, and a file written by hand
+  cannot stop it.
+- *Follows the wardrobe.* A deleted item leaves every kit piece and every rule's items (a rule about nothing else
+  is gone; a choice of only that item is a choice of nothing, and keeps how common it was). A renamed palette is
+  renamed in that item's kit pieces. A group's own `palettes` are names any item may have, and are left alone.
+- *The game.* `GameCharacter.setup_rolled(wardrobe, archetype id, number)`, or `archetype_id` and `number` set on
+  the node; `reload` rolls again from them. The rolled character is passed through the file's own reading
+  (`duplicate_as`), so every number is within its ends as a saved character's is. `CharacterDemo` stands a row of
+  an archetype's people with `archetype_id`, `count` and `first_number`.
+- *Three more aspects*, after the glasses: `mask`, `lids`, `mouth` (a masked bandit; a kind of person who scowls).
+  A hair choice can also be the hair's values as a set, for a style not in stock.
+- *Groups under a group are taken in the order of their ids*, not their names: a group renamed keeps everybody
+  where they were.
+- *Starters.* `Archetype.STARTERS`: **People**, with the general lists and nine rules (no facial hair at a body type
+  of 50 or under, no skirt or bodice over 50, long lashes for half of those at 40 or under, short cuts rare at 40
+  or under and long ones rare at 60 or over, a senior's hair gray or white, an elderly masculine head mostly
+  balding, nothing of age or beard on a child), and a **Villager** under it in the starter clothes. Neither says
+  how many are children, so nobody is.
+- *The prototype's soldier and farmer* are one wardrobe file now, `tools/archetype_examples/`, with the archetypes
+  inside; `tools/archetype_crowd.gd` reads them from the wardrobe.
+
+**Checked.** `tests/test_archetype.gd`, 56 checks: kept in the file and read back; an older file; what a file can
+get wrong; the same number the same person; a change to one list changes nothing else about anybody; landing in
+groups and what a group takes from above; never, rare, only and is; kit, palettes, both hands, hip and back; a
+deleted item and a renamed palette; the game node; twenty villagers built with no warning. A rolled child is in
+the child's own tests (`tests/test_child.gd`), not the main run. Twelve starter villagers were drawn and looked at.
+
+**Weak spots.**
+- Four of the first twelve starter villagers have red hair, where the list says one in fifteen. Over 3000 it is
+  153 (as it should be, the gray of the old taken out): the dice, not a fault, but it is the first picture anyone
+  sees.
+- The starter People list gives every skin, hair and eye color evenly mixed: a place to start, not a people.
+- An archetype's id is part of everybody's dice. There is no way to change an id and keep the people.
+- Claude's connection to the editor (MCP) cannot read or write archetypes yet.
 
 ## 5. Still open, for the owner
 

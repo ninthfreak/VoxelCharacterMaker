@@ -1,0 +1,414 @@
+@tool
+class_name TestArchetype
+extends RefCounted
+
+## Archetypes (SPEC.md section 7.8): kinds of person the game makes many of, kept in the wardrobe file, each a recipe
+## that rolls a character from a number. That they are kept and read back, that a roll is the same each time and
+## keeps to what the lists and the rules say, that deleting an item or renaming a palette follows into them, and
+## that the game builds a rolled person as it builds a saved one.
+##
+## Nobody here is a child: the starter archetypes roll none, and the child's own tests roll one (tests/test_child.gd).
+
+const TEMP_PATH := "user://test_archetype_wardrobe.json"
+const MANY := 300
+
+
+static func run(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("archetypes: in the wardrobe file")
+	_file(t)
+	t.group("archetypes: what a file can get wrong is left out")
+	_cleaning(t)
+	t.group("archetypes: a roll is the same person each time")
+	_same_each_time(t)
+	t.group("archetypes: groups under groups")
+	_groups(t)
+	t.group("archetypes: rules for what goes together")
+	_rules(t)
+	t.group("archetypes: kit")
+	_kit(t)
+	t.group("archetypes: a deleted item and a renamed palette follow")
+	_follows(t)
+	t.group("archetypes: the game builds a rolled person")
+	_in_the_game(t, library)
+
+
+## A wardrobe with the starter clothes and these archetypes ({id: its values}) in place of the starters'.
+static func _wardrobe_with(kinds: Dictionary) -> Wardrobe:
+	var w := Wardrobe.create_default()
+	w.archetypes = Archetype.all_from_json(kinds)
+	return w
+
+
+static func _file(t: TestReport) -> void:
+	var w := Wardrobe.create_default()
+	t.check(w.archetype("people") != null and w.archetype("villager") != null and w.archetype("villager").parent == "people",
+		"the starter wardrobe has two: people, and a villager under it", ", ".join(w.archetype_ids()))
+	var data := w.to_json()
+	t.check(int(data["version"]) == Wardrobe.VERSION and Wardrobe.VERSION >= 27 and data.get("archetypes") is Dictionary
+		and (data["archetypes"] as Dictionary).size() == 2, "the file keeps them (version %d)" % Wardrobe.VERSION)
+	var read := Wardrobe.from_json(data)
+	t.check(read != null and read.archetype("villager") != null and read.archetype("villager").same_as(w.archetype("villager"))
+		and read.archetype("people").same_as(w.archetype("people")), "read back, each is as it was")
+	var same := true
+	for number in range(1, 21):
+		same = same and read.roll("villager", number).same_as(w.roll("villager", number))
+	t.check(same, "and rolls the same twenty people")
+
+	var error := w.save_to(TEMP_PATH)
+	var from_disk := Wardrobe.load_from(TEMP_PATH)
+	t.check(error.is_empty() and from_disk != null and from_disk.to_text() == w.to_text(),
+		"saved to disk and opened again, the file is the same", error)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_PATH))
+
+	var older := data.duplicate(true)
+	older.erase("archetypes")
+	older["version"] = 26
+	var old := Wardrobe.from_json(older)
+	t.check(old != null and old.archetypes.is_empty() and old.character("farmer") != null and old.roll("villager", 1) == null,
+		"a file from before them opens, with none")
+
+	t.check(w.archetype_ids() == (["people", "villager"] as Array[String]), "listed as a tree reads: a group, then those under it")
+	w.add_archetype(Archetype.create("baker", "Baker", "villager"))
+	w.add_archetype(Archetype.create("apprentice", "Apprentice", "baker"))
+	w.add_archetype(Archetype.create("guard", "Guard", "people"))
+	t.check(w.archetype_ids() == (["people", "guard", "villager", "baker", "apprentice"] as Array[String]),
+		"every level by name", ", ".join(w.archetype_ids()))
+	t.check(w.unique_archetype_id("Guard") == "guard_2" and w.unique_archetype_id("Town crier") == "town_crier",
+		"a new one gets an id nothing has")
+	w.remove_archetype("villager")
+	t.check(w.archetype_ids() == (["people", "guard"] as Array[String]), "taking one out takes out every group under it",
+		", ".join(w.archetype_ids()))
+	w.add_archetype(Archetype.create("lost", "Lost", "nowhere"))
+	t.check(w.archetype("lost").parent == "", "one added under a group that is not there stands under none")
+
+
+static func _cleaning(t: TestReport) -> void:
+	var all := Archetype.all_from_json({
+		"a": {"name": "A", "parent": "b", "common": -3,
+			"people": {
+				"wings": [["large", 1]],                           # no such aspect
+				"body_type": {"from": 80, "to": 20},               # ends the wrong way round
+				"body_build": [[40, 1], ["heavy", 1], [{"from": 10, "to": 20}, 2]],   # a word is no number
+				"body_short": [[true, 1], ["yes", 1]],             # a word is no yes or no
+				"skin_tone": [["pale", -2], ["tan", 1.0], "deep", ["brown"]],   # less than none; not a pair
+				"facial_hair": [[{"mustache": "short", "wings": "large", "beard_hang": 2.0}, 1], ["beard", 1]],
+				"ears": "large",                                   # neither a range nor a list
+				"eye_size": [],
+			},
+			"rules": [
+				{"when": {"body_type": {"from": 60}}},             # does nothing
+				{"when": {"body_type": {"from": 60}}, "aspect": "wings", "not": ["large"]},
+				{"when": {"body_type": {"from": 60.0, "upto": 70}}, "aspect": "ears", "not": ["large"], "times": 0.5},
+				{"items": ["skirt", 4], "times": -1},
+				"nonsense",
+			],
+			"kit": [
+				{"choices": [[[{"item": "tunic"}], 1]]},           # no name
+				{"slot": "top", "at": "elbow", "choices": [[[{"item": "tunic", "palettes": []}, {"thing": "x"}], 2], [[], 1], "x"]},
+				{"slot": "top", "choices": [[[{"item": "shirt"}], 1]]},   # the name again
+			],
+			"palettes": ["north", 3, "north"]},
+		"b": {"name": "B", "parent": "a"},
+		"c": {"parent": "nowhere"},
+		"d": "nonsense",
+	})
+	var a: Archetype = all["a"]
+	t.check(all.size() == 3 and not all.has("d"), "what is not an archetype is left out")
+	t.check((a.parent == "b") != ((all["b"] as Archetype).parent == "a"), "no group stands under itself by way of another",
+		"a under '%s', b under '%s'" % [a.parent, (all["b"] as Archetype).parent])
+	t.check((all["c"] as Archetype).parent == "" and (all["c"] as Archetype).name == "c",
+		"one under a group that is not there stands under none; one with no name has its id")
+	t.check(is_zero_approx(a.common), "it cannot be less common than never")
+	t.check(not a.people.has("wings") and not a.people.has("ears") and not a.people.has("eye_size"),
+		"an aspect there is none of, or that says nothing, is left out", ", ".join(a.people.keys()))
+	t.check(a.people["body_type"] == {"from": 20, "to": 80}, "a range is from its lower end", str(a.people["body_type"]))
+	t.check(a.people["body_build"] == [[40, 1], [{"from": 10, "to": 20}, 2]] and a.people["body_short"] == [[true, 1]],
+		"a choice of the wrong kind for its aspect is left out", "%s  %s" % [a.people["body_build"], a.people["body_short"]])
+	t.check(a.people["skin_tone"] == [["pale", 0], ["tan", 1]], "how common is never less than nothing, and a choice is a pair",
+		str(a.people["skin_tone"]))
+	t.check(a.people["facial_hair"] == [[{"mustache": "short", "beard_hang": 2}, 1]],
+		"a set of fields has only the character's fields; facial hair is always a set", str(a.people["facial_hair"]))
+	t.check(a.rules.size() == 2 and a.rules[0] == {"when": {"body_type": {"from": 60}}, "aspect": "ears", "not": ["large"], "times": 0.5}
+		and a.rules[1] == {"when": {}, "items": ["skirt"]}, "a rule that can do nothing is left out", str(a.rules))
+	t.check(a.kit.size() == 1 and a.kit[0] == {"slot": "top", "at": "worn", "choices": [[[{"item": "tunic"}], 2], [[], 1]]},
+		"a slot has a name of its own and a place there is", str(a.kit))
+	t.check(a.palettes == ["north"], "a group's palettes are names, each once", str(a.palettes))
+	var again := Archetype.all_from_json({"a": a.to_json(), "b": (all["b"] as Archetype).to_json()})
+	t.check((again["a"] as Archetype).same_as(a), "what is kept reads back the same")
+	var loop := Archetype.create("x", "X", "x")
+	t.check(Archetype.landed({"x": loop}, "x", 1) == loop and Archetype.line_of({"x": loop}, loop).size() == 1,
+		"and a group under itself in memory still rolls")
+
+
+static func _same_each_time(t: TestReport) -> void:
+	var w := Wardrobe.create_default()
+	var people: Array[CharacterDef] = []
+	var kinds := {}
+	var same := true
+	for number in range(1, 41):
+		var who := w.roll("villager", number)
+		people.append(who)
+		kinds[JsonIO.to_text(who.to_json())] = true
+		same = same and who.same_as(w.roll("villager", number)) and who.id == "villager_%d" % number
+	t.check(same, "villager number 1 to 40: each the same person when rolled again, with its number in its id")
+	t.check(kinds.size() >= 38, "and they are different people", "%d different of 40" % kinds.size())
+	t.check(w.character(people[0].id) == null and w.characters.size() == 4 and not w.dirty,
+		"a rolled person is not added to the wardrobe")
+
+	var allowed := true
+	var worn_all := true
+	var said: Dictionary = w.archetype("people").people
+	for who in people:
+		allowed = allowed and _among(said["skin_tone"], who.skin_tone) and _among(said["head_shape"], who.head_shape) \
+			and _among(said["eye_color"], who.eye_color) and _among(said["scale"], who.scale) and who.body_type >= 0 \
+			and who.body_type <= 100 and who.body_build >= 0 and who.body_build <= 100 and not who.body_child
+		worn_all = worn_all and who.worn.size() >= 3 and who.right_hand_id.is_empty()
+	t.check(allowed, "each has only what the lists allow: skin, head, eye color, scale, a body within the ranges")
+	t.check(worn_all, "each is dressed from the kit: clothes and boots, nothing in the hand")
+
+	# Each thing is rolled from the number and its own name: a change to one list changes nothing else.
+	var hats := Wardrobe.create_default()
+	(hats.archetype("villager").kit as Array).append({"slot": "extra", "at": "worn", "choices": [[[{"item": "cloak"}], 1]]})
+	(hats.archetype("people").people as Dictionary)["ears"] = [["pointed", 1]]
+	var only_that := true
+	for i in people.size():
+		var now := hats.roll("villager", i + 1)
+		var before := people[i].to_json()
+		var after := now.to_json()
+		only_that = only_that and now.ears == "pointed" and now.worn.size() == people[i].worn.size() + 1
+		for key in ["ears", "worn"]:
+			before.erase(key)
+			after.erase(key)
+		only_that = only_that and before == after
+	t.check(only_that, "one more slot in the kit and another list of ears: everybody is who they were, but for those")
+
+
+static func _among(spec: Array, value: Variant) -> bool:
+	for entry in spec:
+		if (entry as Array)[0] == value:
+			return true
+	return false
+
+
+static func _groups(t: TestReport) -> void:
+	var w := _wardrobe_with({
+		"guard": {"name": "Guard", "people": {"skin_tone": [["pale", 1]], "hair_color": [["black", 1]], "ears": [["large", 1]],
+				"body_type": {"from": 0, "to": 100}, "body_build": {"from": 0, "to": 100},
+				"head_shape": [["round", 1], ["boxy", 1], ["diamond", 1], ["strong", 1], ["heart", 1]]},
+			"kit": [{"slot": "clothes", "choices": [[[{"item": "tunic"}, {"item": "trousers"}], 1]]},
+				{"slot": "feet", "choices": [[[{"item": "boots"}], 1]]}]},
+		"guard_north": {"name": "Northern guard", "parent": "guard", "palettes": ["rust"],
+			"people": {"hair_color": [["blond", 1]]},
+			"kit": [{"slot": "feet", "choices": [[[], 1]]}]},
+		"guard_south": {"name": "Southern guard", "parent": "guard", "palettes": ["default"],
+			"people": {"skin_tone": [["deep", 1]]}},
+		"guard_ghost": {"name": "Guard nobody is", "parent": "guard", "common": 0},
+	})
+	var count := {"guard_north": 0, "guard_south": 0, "guard_ghost": 0}
+	var right := true
+	var same_as_leaf := true
+	for number in range(1, MANY + 1):
+		var leaf := Archetype.landed(w.archetypes, "guard", number)
+		var who := w.roll("guard", number)
+		count[leaf.id] += 1
+		same_as_leaf = same_as_leaf and who.same_as(w.roll(leaf.id, number)) and who.id == "%s_%d" % [leaf.id, number] \
+			and who.name == leaf.name
+		var tunic := ""
+		var has_boots := false
+		for entry in who.worn:
+			if String((entry as Dictionary)["item"]) == "tunic":
+				tunic = String((entry as Dictionary)["palette"])
+			has_boots = has_boots or String((entry as Dictionary)["item"]) == "boots"
+		if leaf.id == "guard_north":
+			right = right and who.hair_color == "blond" and who.skin_tone == "pale" and tunic == "rust" and not has_boots
+		else:
+			right = right and who.hair_color == "black" and who.skin_tone == "deep" and tunic == "default" and has_boots
+		right = right and who.ears == "large"
+	t.check(count["guard_ghost"] == 0 and count["guard_north"] > MANY * 0.4 and count["guard_south"] > MANY * 0.4,
+		"a roll of a group lands in one of the groups under it, each as common as it says",
+		"%d north, %d south, %d of the one that is never" % [count["guard_north"], count["guard_south"], count["guard_ghost"]])
+	t.check(same_as_leaf, "guard number 5, landing in the north, is northern guard number 5, and is named as one")
+	t.check(right, "a group says only what differs: its own lists and slots in place of those above, the rest from above")
+	var twins := 0
+	for number in range(1, 41):
+		var north := w.roll("guard_north", number).to_json()
+		var south := w.roll("guard_south", number).to_json()
+		for key in ["name", "worn", "skin_tone", "hair_color"]:
+			north.erase(key)
+			south.erase(key)
+		twins += 1 if north == south else 0
+	t.check(twins <= 2, "the same number in two groups is two people, not one in two colors", "%d of 40 alike" % twins)
+
+
+static func _rules(t: TestReport) -> void:
+	# The starters' rules, on the starter villager.
+	var w := Wardrobe.create_default()
+	var beards_low := 0
+	var beards_high := 0
+	var skirts_high := 0
+	var skirts_low := 0
+	var old_not_gray := 0
+	var old := 0
+	for number in range(1, MANY + 1):
+		var who := w.roll("villager", number)
+		var bearded := false
+		for part in FacialHairSettings.PARTS:
+			bearded = bearded or String(who.get(part)) != FacialHairSettings.NONE
+		var skirted := false
+		for entry in who.worn:
+			skirted = skirted or String((entry as Dictionary)["item"]) in ["skirt", "bodice"]
+		if who.body_type <= 50:
+			beards_low += 1 if bearded else 0
+			skirts_low += 1 if skirted else 0
+		else:
+			beards_high += 1 if bearded else 0
+			skirts_high += 1 if skirted else 0
+		if who.age_lines in ["senior", "elderly"]:
+			old += 1
+			old_not_gray += 0 if who.hair_color in ["gray", "white", "dark brown"] else 1
+	t.check(beards_low == 0 and beards_high > 20, "never: no facial hair on a feminine body, of %d villagers" % MANY,
+		"%d at or under 50, %d over" % [beards_low, beards_high])
+	t.check(skirts_high == 0 and skirts_low > 20, "never, for kit: no skirt on a masculine body",
+		"%d over 50, %d at or under" % [skirts_high, skirts_low])
+	t.check(old > 20 and old_not_gray == 0, "is: a senior's hair is one of the colors the rule gives, whatever the list says",
+		"%d of %d not" % [old_not_gray, old])
+
+	# Rare, and what a rule does to a group's own list.
+	var rare := _wardrobe_with({
+		"top": {"name": "Top", "people": {"body_type": [[20, 1], [80, 1]], "hair": [["Bun", 1], ["Buzz cut", 1], ["Fade", 1]]},
+			"rules": [
+				{"when": {"body_type": {"from": 60}}, "aspect": "hair", "not": ["Bun"], "times": 0.1},
+				{"when": {"body_type": {"to": 40}}, "aspect": "hair", "only": ["Bun"]},
+				{"when": {"body_type": 80, "hair_back": ["bun"]}, "is": {"glasses": [["round", 1]]}},
+			]},
+		"under": {"name": "Under", "parent": "top", "people": {"hair": [["Bun", 1], ["Ponytail", 1], ["Spiky", 1]]}},
+	})
+	var buns := 0
+	var masculine := 0
+	var feminine_ok := true
+	var looks_back := true
+	var bun: Dictionary = HairSettings.style_values("Bun")
+	for number in range(1, 2 * MANY + 1):
+		var who := rare.roll("under", number)
+		var has_bun := who.hair_back == String(bun["hair_back"])
+		if who.body_type == 80:
+			masculine += 1
+			buns += 1 if has_bun else 0
+			looks_back = looks_back and (who.glasses == "round") == has_bun
+		else:
+			feminine_ok = feminine_ok and has_bun and who.glasses == GlassesSettings.NONE
+	var share := float(buns) / maxi(masculine, 1)
+	t.check(share > 0.01 and share < 0.12, "rare: a choice a tenth as often is there, and is seldom",
+		"%d of %d, where 1 in 3 without the rule and 1 in 21 with it" % [buns, masculine])
+	t.check(feminine_ok, "only: every choice but these is never chosen, in the list of the group under it too")
+	t.check(looks_back, "a rule looks back at what was rolled before: glasses with a bun, on one body type")
+
+
+static func _kit(t: TestReport) -> void:
+	var w := Wardrobe.create_default()
+	var staff := GarmentItem.create_held("staff", "Staff")
+	staff.second_grip = {"z": 8.0}
+	w.add_item(staff)
+	var knife := GarmentItem.create_held("knife", "Knife")
+	w.add_item(knife)
+	w.archetypes = Archetype.all_from_json({
+		"walker": {"name": "Walker",
+			"rules": [{"when": {"right_hand_id": ["knife"]}, "items": ["knife"]}],
+			"kit": [
+				{"slot": "clothes", "choices": [[[{"item": "tunic", "palettes": ["rust"]}, {"item": "trousers", "palettes": ["denim", "black"]},
+					{"item": "no such thing"}], 1]]},
+				{"slot": "right", "at": "right_hand", "choices": [[[{"item": "staff"}], 1], [[{"item": "knife"}], 1], [[], 1]]},
+				{"slot": "left", "at": "left_hand", "choices": [[[{"item": "knife"}], 1]]},
+				{"slot": "hip", "at": "left_hip", "choices": [[[{"item": "knife"}], 3], [[], 1]]},
+				{"slot": "back", "at": "back", "choices": [[[{"item": "staff"}], 1], [[], 3]]},
+			]},
+	})
+	var hands := {"staff": 0, "knife": 0, "": 0}
+	var right := true
+	var palettes := {}
+	var hips := 0
+	var backs := 0
+	for number in range(1, MANY + 1):
+		var who := w.roll("walker", number)
+		hands[who.right_hand_id] += 1
+		match who.right_hand_id:
+			"staff": right = right and who.left_hand_id.is_empty()             # it takes both hands
+			"knife": right = right and who.left_hand_id.is_empty() and who.left_hip_id.is_empty()   # the rule
+			_: right = right and who.left_hand_id == "knife"
+		right = right and who.worn.size() == 2 and String(who.worn[0]["palette"]) == "rust"
+		palettes[String(who.worn[1]["palette"])] = true
+		hips += 1 if who.left_hip_id == "knife" else 0
+		backs += 1 if who.back_id == "staff" else 0
+	t.check(hands["staff"] > 60 and hands["knife"] > 60 and hands[""] > 60, "a slot gives one of its choices, or nothing",
+		"%d staff, %d knife, %d nothing" % [hands["staff"], hands["knife"], hands[""]])
+	t.check(right, "what takes both hands leaves the other empty; a rule keeps a second knife away; an item there is none of is left out")
+	t.check(palettes.keys().size() == 2 and palettes.has("denim") and palettes.has("black"), "a piece is in one of the palettes it names",
+		", ".join(palettes.keys()))
+	t.check(hips > 20 and backs > 20, "a slot can be a hip or the back", "%d at the hip, %d on the back" % [hips, backs])
+
+
+static func _follows(t: TestReport) -> void:
+	var w := Wardrobe.create_default()
+	var text := JsonIO.to_text(w.archetype("villager").to_json()) + JsonIO.to_text(w.archetype("people").to_json())
+	t.check(text.contains("\"skirt\"") and text.contains("\"denim\""), "the starters name a skirt, and trousers in denim")
+	t.check(w.rename_palette("trousers", "denim", "blue jeans"), "the trousers' denim palette is renamed")
+	var named := {}
+	var others := {}
+	for slot in w.archetype("villager").kit:
+		for choice in ((slot as Dictionary)["choices"] as Array):
+			for piece in ((choice as Array)[0] as Array):
+				for palette in (piece as Dictionary).get("palettes", []):
+					(named if String(piece["item"]) == "trousers" else others)[String(palette)] = true
+	t.check(named.has("blue jeans") and not named.has("denim") and others.has("denim"),
+		"the kit's trousers name the new one; the suspenders' own denim is as it was", ", ".join(named.keys()))
+	var dressed := true
+	for number in range(1, 61):
+		for entry in w.roll("villager", number).worn:
+			dressed = dressed and w.item(String(entry["item"])).palettes.has(String(entry["palette"]))
+	t.check(dressed, "and everybody rolled is in a palette its item has")
+
+	w.remove_item("skirt")
+	text = JsonIO.to_text(w.archetype("villager").to_json()) + JsonIO.to_text(w.archetype("people").to_json())
+	var skirt_rule := false
+	for rule in w.archetype("people").rules:
+		skirt_rule = skirt_rule or (rule as Dictionary).get("items", []) == ["bodice"]
+	t.check(not text.contains("\"skirt\"") and skirt_rule, "a deleted item is in no kit and no rule any more")
+	w.remove_item("bodice")
+	var item_rules := 0
+	for rule in w.archetype("people").rules:
+		item_rules += 1 if (rule as Dictionary).has("items") else 0
+	t.check(item_rules == 0, "a rule about nothing but deleted items is gone")
+	var still := true
+	for number in range(1, 61):
+		var who := w.roll("villager", number)
+		for entry in who.worn:
+			still = still and w.item(String(entry["item"])) != null
+	t.check(still and Wardrobe.from_json(w.to_json()).archetype("villager").same_as(w.archetype("villager")),
+		"everybody rolled wears only what there is, and the file reads back the same")
+
+
+static func _in_the_game(t: TestReport, library: LowpolyLibrary) -> void:
+	var w := Wardrobe.create_default()
+	var node := GameCharacter.new()
+	var is_built := node.setup_rolled(w, "villager", 7)
+	t.check(is_built and node.figure != null and node.definition != null and node.definition.id == "villager_7"
+		and node.definition.same_as(w.roll("villager", 7)) and node.character_id.is_empty(),
+		"GameCharacter builds villager number 7 from the archetype and the number")
+	var first := node.definition.duplicate_as(node.definition.id, node.definition.name)
+	node.wear_outfit("robe")
+	t.check(node.reload() and node.definition.same_as(first), "built again, it is the same person, as rolled")
+	t.check(node.setup(w, "farmer") and node.archetype_id.is_empty() and node.definition.name == "Farmer",
+		"and the node builds a saved character after it")
+	node.free()
+
+	var built := 0
+	var warnings: Array[String] = []
+	for number in range(1, 21):
+		var who := w.roll("villager", number)
+		var figure := LowpolyAssembler.assemble(library, who.make_request(w))
+		if figure != null:
+			built += 1
+			for warning in figure.warnings:
+				warnings.append("%d: %s" % [number, warning])
+	t.check(built == 20 and warnings.is_empty(), "twenty villagers are built as any character is, with nothing to warn of",
+		"%d built; %s" % [built, "; ".join(warnings)])

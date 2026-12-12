@@ -1,15 +1,14 @@
 extends SceneTree
 
 ## Draw a row of people rolled from an archetype (Archetype), so a crowd can be looked at: whether the mix is
-## believable is a thing to see, not to test. Each is built as the game builds a saved character (GameCharacter).
+## believable is a thing to see, not to test. Each is built as the game builds one (GameCharacter.setup_rolled).
 ## Needs a display, so not under --headless (see tools/screenshot_editor.gd):
 ##
+##   xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --group villager
 ##   xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- \
-##       --wardrobe build/archetypes/prototype.vxwardrobe.json \
-##       --archetypes build/archetypes/prototype_archetypes.json --group farmer
+##       --wardrobe tools/archetype_examples/soldiers_and_farmers.vxwardrobe.json --group soldier
 ##
-##   --wardrobe PATH     the wardrobe file ("" = the starter wardrobe)
-##   --archetypes PATH   a JSON file of archetypes ({id: its values}); FIRST PASS: they are not in the wardrobe yet
+##   --wardrobe PATH     the wardrobe file the archetypes are in ("" = the starter wardrobe)
 ##   --group ID          the archetype to roll
 ##   --count N           how many people (12)
 ##   --rows N            in how many rows (2)
@@ -25,7 +24,6 @@ const SPACING := 0.95                              ## meters between people
 const SHOWN_HEIGHT := 2.5                          ## meters of height the picture shows
 
 var _wardrobe_path := ""
-var _archetypes_path := ""
 var _group := ""
 var _count := 12
 var _rows := 2
@@ -43,7 +41,6 @@ func _initialize() -> void:
 	for i in range(0, args.size() - 1):
 		match String(args[i]):
 			"--wardrobe": _wardrobe_path = String(args[i + 1])
-			"--archetypes": _archetypes_path = String(args[i + 1])
 			"--group": _group = String(args[i + 1])
 			"--count": _count = int(args[i + 1])
 			"--rows": _rows = maxi(1, int(args[i + 1]))
@@ -53,12 +50,10 @@ func _initialize() -> void:
 			"--name": _name = String(args[i + 1])
 			"--tall": _tall = int(args[i + 1])
 	var wardrobe := GameCharacter.load_wardrobe(_wardrobe_path)
-	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(_archetypes_path))
-	if wardrobe == null or not data is Dictionary:
-		push_error("no wardrobe or no archetypes")
+	if wardrobe == null:
 		quit(1)
 		return
-	var all := Archetype.all_from_json(data)
+	var all := wardrobe.archetypes
 	if not all.has(_group):
 		push_error("no archetype '%s'" % _group)
 		quit(1)
@@ -87,8 +82,6 @@ func _initialize() -> void:
 	camera.look_at_from_position(Vector3(2.2, 2.0, -8.0), Vector3(0, 0.92, 0), Vector3.UP)
 	for i in _count:
 		var number := _first + i
-		var who := Archetype.roll(all, _group, number, wardrobe)
-		wardrobe.add_character(who)
 		var node := GameCharacter.new()
 		var column := i % across
 		var row := i / across
@@ -97,8 +90,10 @@ func _initialize() -> void:
 		node.position = camera.basis.x * (column - 0.5 * (across - 1)) * SPACING \
 			- camera.basis.y * SHOWN_HEIGHT * (row - 0.5 * (_rows - 1)) + camera.basis.y * (0.12 if _words_shown else 0.0)
 		_view.add_child(node)
-		if not node.setup(wardrobe, who.id):
-			push_error("could not build %s" % who.id)
+		if not node.setup_rolled(wardrobe, _group, number):
+			push_error("could not build %s number %d" % [_group, number])
+			continue
+		var who := node.definition
 		print("%3d  %s" % [number, _line(who)])
 		if not _words_shown:
 			continue

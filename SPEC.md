@@ -820,7 +820,9 @@ read as the end. A saved character has an eye size (version 17: `eye_size`, a st
 same way. A saved character has its ears (version 18: `ears`, "usual", "small", "large" or "pointed"; section 0); in an older
 file every character has the usual ears. A saved character can have long lashes (version 19: `long_lashes`, yes or no;
 section 0); in an older file no character has them. A saved character can have age lines (version 25: `age_lines`,
-"none", "middle_aged", "senior" or "elderly"; section 0); in an older file no character has them.
+"none", "middle_aged", "senior" or "elderly"; section 0); in an older file no character has them. A saved character
+can be a child (version 26: `body_child`; section 0). **Archetypes** are kept in the file (version 27: `archetypes`;
+section 7.8); an older file has none.
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
@@ -1102,13 +1104,15 @@ into the head), and one more skirt length (wardrobe file version 23):
   the twelve key bodies and six between; the same clothes uncut are 666 (1240). The cuts add about a third.
 - `lowpoly/front.py`, `core/lowpoly/lowpoly_front.gd`, checked corner for corner; `lowpoly/renders/suits.png`.
 
-### 7.8 Two ways to define a character: a person, an archetype (owner, 2026-12; first pass)
+### 7.8 Two ways to define a character: a person, an archetype (owner, 2026-12)
 
 - **A specific person** is a saved character (7.1): one body, face and hair. What it wears and holds in the file is
   what it starts in; the game keeps an inventory and changes both on its node (`GameCharacter.wear`, `hold`).
 - **An archetype** (`core/archetype.gd`) is a kind of person the game makes many of: a soldier, a farmer. It rolls
   an ordinary character from a number, the same number always the same person, so the game keeps one number for
-  each background character.
+  each background character. Archetypes are kept in the wardrobe file (version 27, `Wardrobe.archetypes`), and
+  the game builds a person from one as it builds a saved character (`GameCharacter.setup_rolled(wardrobe,
+  archetype id, number)`, or the node's `archetype_id` and `number`).
   - *People*: for each aspect (body, age, head, skin, hair, face), a range or a list of choices and how common each
     is.
   - *Kit*: slots (clothes, a hat, each hand, a hip), each a list of choices of one or more items, the palettes
@@ -1118,8 +1122,16 @@ into the head), and one more skirt length (wardrobe file version 23):
   - *Rules* for things that go together (owner: "prevent things like full beards on feminine bodies, or at least
     make them rare"): when something already rolled is so, some choices are never chosen or are rare, or an aspect
     is something else instead.
-- **Not built yet**: archetypes in the wardrobe file, the game node building from one, and the editor's page for
-  them (it must make the roster of clothes and equipment). `docs/NOTES.md` 4zzzze.
+  - *Each thing is rolled on its own*, from the number, the group the person landed in and the thing's name: a
+    hat added to a roster changes nobody's face. A person's number is theirs for good as long as their group
+    keeps its id; a name can change freely.
+  - *What the file holds wrong is left out as it is read* (an aspect there is none of, a choice of the wrong kind,
+    a group under itself), so a roll never fails on a file. An item deleted from the wardrobe leaves every kit and
+    rule; a renamed palette is followed in the kit.
+  - The starter wardrobe has two as examples: **People** (the general lists, and the rules for what goes together)
+    and a **Villager** under it, in the starter clothes.
+- **Not built yet**: the editor's page for archetypes (it must make the roster of clothes and equipment). Until
+  then they are written in the file by hand. `docs/NOTES.md` 4zzzze, 4zzzzf.
 
 ---
 

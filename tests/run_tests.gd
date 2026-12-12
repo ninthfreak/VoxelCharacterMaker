@@ -60,6 +60,7 @@ func _initialize() -> void:
 	TestModel.run(_report, _library)
 	TestLowpoly.run(_report)
 	TestCharacters.run(_report, _library)
+	TestArchetype.run(_report, _library)
 	TestHair.run(_report, _library)
 	TestAnimation.run(_report, _library)
 	TestHeldItems.run(_report, _library)

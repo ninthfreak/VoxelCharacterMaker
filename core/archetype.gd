@@ -2,13 +2,13 @@
 class_name Archetype
 extends RefCounted
 
-## A kind of person the game makes many of (owner, 2026-12): a soldier, a farmer. Where a saved character
-## (CharacterDef) is one person, an archetype is a recipe that rolls one: `roll` gives an ordinary CharacterDef, built
-## and shown as any other, and the same number always gives the same person. The game keeps one number for each
-## background character, not the character.
+## A kind of person the game makes many of (owner, 2026-12; SPEC.md section 7.8): a soldier, a farmer. Where a saved
+## character (CharacterDef) is one person, an archetype is a recipe that rolls one: `roll` gives an ordinary
+## CharacterDef, built and shown as any other, and the same number always gives the same person. The game keeps one
+## number for each background character, not the character.
 ##
-## FIRST PASS (docs/NOTES.md 4zzzze): the roll and what it reads. Archetypes are not yet kept in the wardrobe file,
-## and the editor does not make them.
+## Archetypes are kept in the wardrobe file (version 27; Wardrobe.archetypes, Wardrobe.roll), and the game builds a
+## person from one (GameCharacter.setup_rolled). The editor does not make them yet.
 ##
 ## Groups. An archetype can stand under another (`parent`): it takes everything from the group above and says only
 ## what differs ("Soldier" > "Northern": this palette, these skin and hair colors). Rolling a group that has groups
@@ -17,9 +17,10 @@ extends RefCounted
 ## People. `people` says, for each aspect of a person (ASPECTS, in the order they are rolled), what it can be:
 ##     {"from": 60, "to": 100}        a number anywhere from one end to the other
 ##     [["pale", 3], ["tan", 1]]      one of these, each as common as its number
-## A choice is a value of the character's field of that name, a range of them, or a set of fields
-## ({"mustache": "short"}; {} is no facial hair); a hair choice is a stock style's name. An aspect nobody names keeps
-## the value a new character has.
+## A choice is a value of the character's field of that name (a number for NUMBERS, where it can also be a range;
+## yes or no for SWITCHES; otherwise a word), or a set of the character's fields ({"mustache": "short"}; {} is no
+## facial hair, which is always a set). A hair choice is a stock style's name, or the hair's values as a set. An
+## aspect nobody names keeps the value a new character has.
 ##
 ## Kit. `kit` is a list of slots, filled in order: a name, where it goes (`at`: worn, or a hand, a hip, the back) and
 ## its choices, each a list of pieces ({"item": id, "palettes": [names]}) and how common; no pieces is nothing. A
@@ -44,20 +45,91 @@ extends RefCounted
 ## Each aspect and each slot is rolled from the number, the group the person landed in and its own name: adding a
 ## hat to a roster changes nobody's face, and a northern soldier is not the southern one of the same number in
 ## another color. So "Soldier" number 5, landing in the north, is "Northern soldier" number 5.
+##
+## It makes no shape, so it has no twin in lowpoly/ (as the scale has none).
 
 ## The aspects of a person, in the order they are rolled. A rule's `when` names what was rolled before what it
 ## changes.
 const ASPECTS: Array[String] = ["body_child", "body_short", "body_type", "body_build", "scale", "age_lines",
 	"head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_size", "long_lashes", "hair", "facial_hair",
-	"glasses"]
+	"glasses", "mask", "lids", "mouth"]
+## The aspects that are numbers, and those that are yes or no; the rest are words, or sets of fields.
+const NUMBERS: Array[String] = ["body_type", "body_build", "scale", "eye_size"]
+const SWITCHES: Array[String] = ["body_child", "body_short", "long_lashes"]
+const HAIR := "hair"
+const FACIAL_HAIR := "facial_hair"
+## The fields a set of fields can give besides the character's words (CharacterDef.FIELDS): numbers.
+const NUMBER_FIELDS: Array[String] = ["beard_hang", "beard_tip"]
 ## Where a slot's pieces go: worn, or the character's field for a hand or a carry spot.
 const WORN := "worn"
 const PLACES := {"right_hand": ["right_hand_id", "right_hand_palette"], "left_hand": ["left_hand_id", "left_hand_palette"],
 	"left_hip": ["left_hip_id", "left_hip_palette"], "right_hip": ["right_hip_id", "right_hip_palette"],
 	"back": ["back_id", "back_palette"]}
 
+## The starter wardrobe's: everyone, with the rules for what goes together, and a villager under it in the starter
+## clothes. Examples of what an archetype holds, and something for the game to roll from the first run.
+const STARTERS := {
+	"people": {
+		"name": "People",
+		"people": {
+			"body_short": [[false, 14], [true, 1]],
+			"body_type": {"from": 0, "to": 100},
+			"body_build": [[{"from": 30, "to": 70}, 4], [{"from": 0, "to": 30}, 1], [{"from": 70, "to": 100}, 1]],
+			"scale": [[0, 3], [-1, 2], [1, 2], [-2, 1], [2, 1]],
+			"age_lines": [["none", 5], ["middle_aged", 3], ["senior", 2], ["elderly", 1]],
+			"head_shape": [["round", 1], ["boxy", 1], ["diamond", 1], ["strong", 1], ["heart", 1]],
+			"ears": [["usual", 8], ["small", 1], ["large", 1]],
+			"skin_tone": [["pale", 1], ["light", 1], ["tan", 1], ["medium", 1], ["brown", 1], ["deep", 1]],
+			"hair_color": [["black", 3], ["dark brown", 3], ["brown", 3], ["light brown", 2], ["dark blond", 1],
+				["blond", 1], ["red", 1], ["auburn", 1]],
+			"eye_color": [["brown", 4], ["hazel", 2], ["amber", 1], ["green", 1], ["blue", 2], ["gray", 1]],
+			"eye_size": [[0, 3], [-1, 1], [1, 1]],
+			"hair": [["Short back and sides", 3], ["Buzz cut", 1], ["Fade", 1], ["Undercut, swept", 1], ["Spiky", 1],
+				["Bob with bangs", 2], ["Shoulder length", 2], ["Long, parted", 2], ["Ponytail", 2], ["Bun", 1]],
+			"glasses": [["none", 12], ["round", 1], ["square", 1]],
+		},
+		"rules": [
+			{"when": {"body_type": {"to": 50}}, "aspect": "facial_hair", "only": [{}]},
+			{"when": {"body_type": {"from": 51}}, "items": ["skirt", "bodice"]},
+			{"when": {"body_type": {"to": 40}}, "is": {"long_lashes": [[true, 1], [false, 1]]}},
+			{"when": {"body_type": {"to": 40}}, "aspect": "hair", "times": 0.1,
+				"not": ["Buzz cut", "Fade", "Undercut, swept", "Spiky", "Balding", "Bald", "Mohawk"]},
+			{"when": {"body_type": {"from": 60}}, "aspect": "hair", "times": 0.1,
+				"not": ["Bob with bangs", "Shoulder length", "Long, parted", "Bun"]},
+			{"when": {"age_lines": ["senior", "elderly"]}, "is": {"hair_color": [["gray", 4], ["white", 3], ["dark brown", 1]]}},
+			{"when": {"age_lines": ["elderly"], "body_type": {"from": 60}}, "is": {
+				"hair": [["Balding", 3], ["Bald", 1], ["Short back and sides", 2]]}},
+			{"when": {"body_child": true}, "is": {"age_lines": [["none", 1]], "glasses": [["none", 1]]}},
+			{"when": {"body_child": true}, "aspect": "facial_hair", "only": [{}]},
+		],
+	},
+	"villager": {
+		"name": "Villager", "parent": "people",
+		"people": {
+			"facial_hair": [[{}, 5],
+				[{"mustache": "stubble", "sideburns": "stubble", "goatee": "stubble", "cheeks": "stubble"}, 2],
+				[{"mustache": "short", "sideburns": "short", "goatee": "short", "cheeks": "short"}, 2],
+				[{"mustache": "medium"}, 1]],
+		},
+		"kit": [
+			{"slot": "clothes", "choices": [
+				[[{"item": "tunic"}, {"item": "trousers", "palettes": ["default", "charcoal"]}], 4],
+				[[{"item": "shirt", "palettes": ["default"]}, {"item": "trousers", "palettes": ["default", "denim"]},
+					{"item": "suspenders", "palettes": ["default"]}], 2],
+				[[{"item": "shirt"}, {"item": "trousers", "palettes": ["denim"]}, {"item": "bib", "palettes": ["default"]},
+					{"item": "suspenders", "palettes": ["denim"]}], 2],
+				[[{"item": "bodice", "palettes": ["default"]}, {"item": "skirt", "palettes": ["default"]}], 2],
+				[[{"item": "bodice", "palettes": ["moss"]}, {"item": "skirt", "palettes": ["moss"]}], 2],
+				[[{"item": "shirt"}, {"item": "skirt"}], 2]]},
+			{"slot": "feet", "choices": [[[{"item": "boots"}], 1]]},
+			{"slot": "cloak", "choices": [[[], 6], [[{"item": "cloak"}], 1]]},
+		],
+	},
+}
+
 var id: String = ""
 var name: String = ""
+## The group it stands under ("" for none), and how common it is among the groups there.
 var parent: String = ""
 var common: float = 1.0
 var people: Dictionary = {}
@@ -66,72 +138,184 @@ var kit: Array = []
 var palettes: Array = []
 
 
-static func from_json(p_id: String, data: Dictionary) -> Archetype:
+static func create(p_id: String, p_name: String, p_parent: String = "") -> Archetype:
 	var a := Archetype.new()
 	a.id = p_id
-	a.name = String(data.get("name", p_id))
-	a.parent = String(data.get("parent", ""))
-	a.common = float(data.get("common", 1.0))
-	a.people = (data.get("people", {}) as Dictionary).duplicate(true)
-	a.rules = (data.get("rules", []) as Array).duplicate(true)
-	a.kit = (data.get("kit", []) as Array).duplicate(true)
-	a.palettes = (data.get("palettes", []) as Array).duplicate()
+	a.name = p_name
+	a.parent = p_parent
 	return a
 
 
-## Every archetype in `data` ({id: its values}), by id.
-static func all_from_json(data: Dictionary) -> Dictionary:
-	var out := {}
-	for key in data.keys():
-		out[String(key)] = from_json(String(key), data[key])
+# --------------------------------------------------------------- as a file --
+
+## As the file holds it: only what it says. `from_json` reads it back the same.
+func to_json() -> Dictionary:
+	var out := {"name": name}
+	if not parent.is_empty():
+		out["parent"] = parent
+	if not is_equal_approx(common, 1.0):
+		out["common"] = JsonIO.normalize_numbers(common)
+	if not people.is_empty():
+		out["people"] = people.duplicate(true)
+	if not rules.is_empty():
+		out["rules"] = rules.duplicate(true)
+	if not kit.is_empty():
+		out["kit"] = kit.duplicate(true)
+	if not palettes.is_empty():
+		out["palettes"] = palettes.duplicate()
 	return out
 
 
-## The groups right under this one, in the order of `all`.
+## Read one, keeping what can be understood and leaving out the rest, so a roll never trips over a file: an aspect
+## that is none, a choice of the wrong kind for its aspect, a rule that does nothing, a slot with no name.
+static func from_json(p_id: String, data: Dictionary) -> Archetype:
+	var a := Archetype.new()
+	a.id = p_id
+	a.name = String(data.get("name", p_id)) if data.get("name") is String else p_id
+	if a.name.is_empty():
+		a.name = p_id
+	a.parent = String(data["parent"]) if data.get("parent") is String else ""
+	a.common = maxf(_number(data.get("common"), 1.0), 0.0)
+	if data.get("people") is Dictionary:
+		a.people = _clean_people(data["people"])
+	if data.get("rules") is Array:
+		for raw in (data["rules"] as Array):
+			var rule := _clean_rule(raw)
+			if not rule.is_empty():
+				a.rules.append(rule)
+	if data.get("kit") is Array:
+		var seen := {}
+		for raw in (data["kit"] as Array):
+			var slot := _clean_slot(raw)
+			if not slot.is_empty() and not seen.has(slot["slot"]):
+				seen[slot["slot"]] = true
+				a.kit.append(slot)
+	if data.get("palettes") is Array:
+		a.palettes = _words(data["palettes"])
+	return a
+
+
+## Every archetype in `data` ({id: its values}), by id, with every `parent` one that is there and no group under
+## itself (`mend`).
+static func all_from_json(data: Dictionary) -> Dictionary:
+	var out := {}
+	for key in data.keys():
+		if data[key] is Dictionary:
+			out[String(key)] = from_json(String(key), data[key])
+	mend(out)
+	return out
+
+
+## Put right what a file could get wrong between groups: a group under one that is not there, or under itself by
+## way of others, stands under none.
+static func mend(all: Dictionary) -> void:
+	for key in all.keys():
+		var a: Archetype = all[key]
+		var seen := {a.id: true}
+		var at := a
+		while not at.parent.is_empty():
+			if not all.has(at.parent) or seen.has(at.parent):
+				at.parent = ""
+				break
+			seen[at.parent] = true
+			at = all[at.parent]
+
+
+func duplicate_as(p_id: String, p_name: String) -> Archetype:
+	var a := Archetype.from_json(p_id, to_json())
+	a.name = p_name
+	return a
+
+
+## Whether two archetypes are the same, the id aside.
+func same_as(other: Archetype) -> bool:
+	return other != null and to_json() == other.to_json()
+
+
+## An item was deleted from the wardrobe: no piece and no rule names it any more. A choice that was only that item
+## is nothing now.
+func drop_item(item_id: String) -> void:
+	for slot in kit:
+		for choice in ((slot as Dictionary)["choices"] as Array):
+			var pieces: Array = (choice as Array)[0]
+			for i in range(pieces.size() - 1, -1, -1):
+				if String((pieces[i] as Dictionary)["item"]) == item_id:
+					pieces.remove_at(i)
+	for i in range(rules.size() - 1, -1, -1):
+		var rule: Dictionary = rules[i]
+		if rule.has("items"):
+			(rule["items"] as Array).erase(item_id)
+			if (rule["items"] as Array).is_empty():
+				rules.remove_at(i)
+
+
+## One of an item's palettes was renamed: the pieces of that item that named it name the new one. (A group's own
+## `palettes` are names any item may have, and are left as they are.)
+func rename_palette(item_id: String, old_name: String, new_name: String) -> void:
+	for slot in kit:
+		for choice in ((slot as Dictionary)["choices"] as Array):
+			for piece in ((choice as Array)[0] as Array):
+				var named: Array = (piece as Dictionary).get("palettes", [])
+				if String((piece as Dictionary)["item"]) == item_id and named.has(old_name):
+					named[named.find(old_name)] = new_name
+
+
+# ---------------------------------------------------------------- the roll --
+
+## The groups right under this one, by id (not by name: a new name must not move anybody to another group).
 static func under(all: Dictionary, group_id: String) -> Array[Archetype]:
 	var out: Array[Archetype] = []
 	for key in all.keys():
 		if (all[key] as Archetype).parent == group_id:
 			out.append(all[key])
+	out.sort_custom(func(a: Archetype, b: Archetype) -> bool: return a.id < b.id)
 	return out
 
 
 ## The group a roll of `group_id` with this number lands in: itself, or (and so on down) one of the groups under it.
+## Null if there is no such group.
 static func landed(all: Dictionary, group_id: String, number: int) -> Archetype:
 	var at: Archetype = all.get(group_id)
-	while at != null:
-		var below := under(all, at.id)
-		if below.is_empty():
-			break
+	var seen := {}
+	while at != null and not seen.has(at.id):
+		seen[at.id] = true
 		var odds: Array = []
-		for b in below:
-			odds.append([b, b.common])
-		at = _pick(odds, _rng(number, "group:" + at.id))
+		for below in under(all, at.id):
+			odds.append([below, below.common])
+		var next: Variant = _pick(odds, _rng(number, "group:" + at.id))
+		if next == null:
+			break                                          # none under it, or none of them ever chosen
+		at = next
 	return at
 
 
-## A person of this kind: a character of its own (id `group id`_`number`), not added to the wardrobe. The same
-## number gives the same person. Null if there is no such group.
+## The group and those above it, the topmost first.
+static func line_of(all: Dictionary, group: Archetype) -> Array[Archetype]:
+	var line: Array[Archetype] = []
+	var at := group
+	while at != null and not line.has(at):
+		line.push_front(at)
+		at = all.get(at.parent)
+	return line
+
+
+## A person of this kind: a character of its own (id `group id`_`number`, named as the group it landed in), not
+## added to the wardrobe. The same number gives the same person. Null if there is no such group.
 static func roll(all: Dictionary, group_id: String, number: int, wardrobe: Wardrobe) -> CharacterDef:
 	var leaf := landed(all, group_id, number)
 	if leaf == null:
 		return null
-	var line: Array[Archetype] = []                      # the group and those above it, the topmost first
-	var at := leaf
-	while at != null and not line.has(at):
-		line.push_front(at)
-		at = all.get(at.parent)
 	var says := {}
 	var rule_list: Array = []
 	var slots: Array = []
 	var only: Array = []
-	for a in line:
+	for a in line_of(all, leaf):
 		says.merge(a.people, true)
 		rule_list.append_array(a.rules)
 		for slot in a.kit:
 			var found := -1
 			for i in slots.size():
-				if String((slots[i] as Dictionary).get("slot", "")) == String((slot as Dictionary).get("slot", "")):
+				if String((slots[i] as Dictionary)["slot"]) == String((slot as Dictionary)["slot"]):
 					found = i
 			if found < 0:
 				slots.append(slot)
@@ -144,31 +328,32 @@ static func roll(all: Dictionary, group_id: String, number: int, wardrobe: Wardr
 		var spec: Variant = says.get(aspect)
 		for rule in rule_list:
 			var instead: Dictionary = (rule as Dictionary).get("is", {})
-			if instead.has(aspect) and _holds((rule as Dictionary).get("when", {}), c):
+			if instead.has(aspect) and _holds((rule as Dictionary)["when"], c):
 				spec = instead[aspect]
 		if spec is Array:
 			spec = _thinned(spec, rule_list, c, aspect)
 		if spec != null:
 			_give(c, aspect, _rolled(spec, _rng(number, leaf.id + "/" + aspect)))
 	for slot in slots:
-		var place := String((slot as Dictionary).get("at", WORN))
-		var rng := _rng(number, leaf.id + "/kit:" + String((slot as Dictionary).get("slot", "")))
-		var pieces: Variant = _pick(_thinned((slot as Dictionary).get("choices", []), rule_list, c, ""), rng)
+		var place := String((slot as Dictionary)["at"])
+		var rng := _rng(number, leaf.id + "/kit:" + String((slot as Dictionary)["slot"]))
+		var pieces: Variant = _pick(_thinned((slot as Dictionary)["choices"], rule_list, c, ""), rng)
 		if not pieces is Array:
 			continue
 		for piece in (pieces as Array):
-			var item := wardrobe.item(String((piece as Dictionary).get("item", ""))) if wardrobe != null else null
+			var item := wardrobe.item(String((piece as Dictionary)["item"])) if wardrobe != null else null
 			if item == null:
 				continue
 			var palette := _palette(item, (piece as Dictionary).get("palettes", []), only, rng)
 			if place == WORN:
 				c.worn.append({"item": item.id, "palette": palette})
-			elif PLACES.has(place):
+			else:
 				c.set(String(PLACES[place][0]), item.id)
 				c.set(String(PLACES[place][1]), palette)
 	if wardrobe != null and HeldItemShape.two_handed(wardrobe.item(c.right_hand_id)):
 		c.left_hand_id = ""                                # what takes both hands leaves the other with nothing
-	return c
+		c.left_hand_palette = ""
+	return c.duplicate_as(c.id, c.name)                  # as a file's character is read: every number within its ends
 
 
 ## An aspect's choices, or (aspect "") a kit slot's, as the never and rare rules that hold for this person leave
@@ -181,14 +366,14 @@ static func _thinned(odds: Array, rule_list: Array, c: CharacterDef, aspect: Str
 		var rule: Dictionary = r
 		var about_kit := aspect.is_empty() and rule.has("items")
 		var about_aspect := not aspect.is_empty() and String(rule.get("aspect", "")) == aspect
-		if not (about_kit or about_aspect) or not _holds(rule.get("when", {}), c):
+		if not (about_kit or about_aspect) or not _holds(rule["when"], c):
 			continue
 		for o in out:
 			var choice: Variant = (o as Array)[0]
 			var named := false
 			if about_kit:
 				for piece in (choice as Array):
-					named = named or (rule["items"] as Array).has((piece as Dictionary).get("item", ""))
+					named = named or (rule["items"] as Array).has((piece as Dictionary)["item"])
 			elif rule.has("only"):
 				named = not (rule["only"] as Array).has(choice)
 			else:
@@ -216,7 +401,7 @@ static func _palette(item: GarmentItem, named: Array, only: Array, rng: RandomNu
 ## What a spec comes out as: a number in its range, or one of its choices (itself a range, perhaps).
 static func _rolled(spec: Variant, rng: RandomNumberGenerator) -> Variant:
 	if spec is Dictionary:
-		return rng.randi_range(int((spec as Dictionary).get("from", 0)), int((spec as Dictionary).get("to", 0)))
+		return rng.randi_range(int((spec as Dictionary)["from"]), int((spec as Dictionary)["to"]))
 	if spec is Array:
 		var chosen: Variant = _pick(spec, rng)
 		return _rolled(chosen, rng) if chosen is Dictionary and (chosen as Dictionary).has("from") else chosen
@@ -238,38 +423,46 @@ static func _pick(odds: Array, rng: RandomNumberGenerator) -> Variant:
 	return (odds[odds.size() - 1] as Array)[0]
 
 
-## Give the character what an aspect came out as: a stock hair style, a set of fields, or the field of its name.
-## Facial hair starts from none, so a choice says only what is grown.
+## Give the character what an aspect came out as: a number, a yes or no, a stock hair style, a set of fields, or
+## the field of its name. Hair and facial hair start from none, so a set says only what there is.
 static func _give(c: CharacterDef, aspect: String, value: Variant) -> void:
 	if value == null:
 		return
-	if aspect == "hair" and value is String:
-		c.set_hair(HairSettings.style_values(String(value)))
-		return
-	if aspect == "facial_hair":
-		for part in FacialHairSettings.PARTS:
-			c.set(part, FacialHairSettings.NONE)
-		c.beard_hang = 0
-	if value is Dictionary:
+	if NUMBERS.has(aspect):
+		c.set(aspect, int(value))
+	elif SWITCHES.has(aspect):
+		c.set(aspect, bool(value))
+	elif aspect == HAIR:
+		c.set_hair(HairSettings.style_values(String(value)) if value is String else (value as Dictionary))
+		if value is Dictionary and (value as Dictionary).get("hair_tie") is String:
+			c.hair_tie = String((value as Dictionary)["hair_tie"])
+	elif value is Dictionary:
+		if aspect == FACIAL_HAIR:
+			for part in FacialHairSettings.PARTS:
+				c.set(part, FacialHairSettings.NONE)
+			c.beard_hang = 0
 		for key in (value as Dictionary).keys():
 			c.set(String(key), (value as Dictionary)[key])
 	else:
-		c.set(aspect, value)
+		c.set(aspect, String(value))
 
 
 ## Whether every `when` holds for the character so far: a range for a number, a list of the values it may have, or
-## the one value.
+## the one value. A field the character has not is never as wanted.
 static func _holds(when: Dictionary, c: CharacterDef) -> bool:
 	for key in when.keys():
 		var value: Variant = c.get(String(key))
 		var want: Variant = when[key]
+		if value == null:
+			return false
 		if want is Dictionary:
-			if float(value) < float((want as Dictionary).get("from", -INF)) or float(value) > float((want as Dictionary).get("to", INF)):
+			if not (value is int or value is float) or float(value) < float((want as Dictionary).get("from", -INF)) \
+					or float(value) > float((want as Dictionary).get("to", INF)):
 				return false
 		elif want is Array:
 			if not (want as Array).has(value):
 				return false
-		elif value != want:
+		elif typeof(value) != typeof(want) or value != want:
 			return false
 	return true
 
@@ -279,3 +472,141 @@ static func _rng(number: int, what: String) -> RandomNumberGenerator:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = ("%d:%s" % [number, what]).sha256_text().left(15).hex_to_int()   # well mixed: close numbers, far seeds
 	return rng
+
+
+# ---------------------------------------------------------------- cleaning --
+
+static func _number(value: Variant, otherwise: float) -> float:
+	return float(value) if (value is int or value is float) and is_finite(float(value)) else otherwise
+
+
+static func _words(list: Array) -> Array:
+	var out: Array = []
+	for w in list:
+		if w is String and not (w as String).is_empty() and not out.has(w):
+			out.append(w)
+	return out
+
+
+## {aspect: spec}, the aspects there are and the specs that say something.
+static func _clean_people(raw: Dictionary) -> Dictionary:
+	var out := {}
+	for aspect in ASPECTS:
+		if raw.has(aspect):
+			var spec: Variant = _clean_spec(aspect, raw[aspect])
+			if spec != null:
+				out[aspect] = spec
+	return out
+
+
+## A range (for a number), or a list of choices with how common each is; null if it is neither.
+static func _clean_spec(aspect: String, raw: Variant) -> Variant:
+	if raw is Dictionary:
+		return _clean_range(raw) if NUMBERS.has(aspect) else null
+	if not raw is Array:
+		return null
+	var out: Array = []
+	for entry in (raw as Array):
+		if not entry is Array or (entry as Array).size() < 2:
+			continue
+		var choice: Variant = _clean_choice(aspect, (entry as Array)[0])
+		if choice != null:
+			out.append([choice, JsonIO.normalize_numbers(maxf(_number((entry as Array)[1], 0.0), 0.0))])
+	return out if not out.is_empty() else null
+
+
+static func _clean_range(raw: Dictionary) -> Variant:
+	if not (raw.get("from") is int or raw.get("from") is float) or not (raw.get("to") is int or raw.get("to") is float):
+		return null
+	var ends := [int(roundf(float(raw["from"]))), int(roundf(float(raw["to"])))]
+	return {"from": mini(ends[0], ends[1]), "to": maxi(ends[0], ends[1])}
+
+
+## A choice of the kind its aspect takes; null if it is not.
+static func _clean_choice(aspect: String, raw: Variant) -> Variant:
+	if NUMBERS.has(aspect):
+		if raw is Dictionary:
+			return _clean_range(raw)
+		return int(roundf(float(raw))) if raw is int or raw is float else null
+	if SWITCHES.has(aspect):
+		return raw if raw is bool else null
+	if raw is String:
+		return raw if aspect != FACIAL_HAIR else null
+	if raw is Dictionary:
+		var out := {}
+		for key in (raw as Dictionary).keys():
+			var value: Variant = (raw as Dictionary)[key]
+			if CharacterDef.FIELDS.has(String(key)) and String(key) != "name" and value is String:
+				out[String(key)] = value
+			elif NUMBER_FIELDS.has(String(key)) and (value is int or value is float):
+				out[String(key)] = int(roundf(float(value)))
+		return out
+	return null
+
+
+## A rule that can do something, or {}.
+static func _clean_rule(raw: Variant) -> Dictionary:
+	if not raw is Dictionary:
+		return {}
+	var out := {"when": {}}
+	if (raw as Dictionary).get("when") is Dictionary:
+		for key in ((raw as Dictionary)["when"] as Dictionary).keys():
+			var want: Variant = JsonIO.normalize_numbers(raw["when"][key])
+			if want is Dictionary:
+				var ends := {}
+				for end in ["from", "to"]:
+					if (want as Dictionary).get(end) is int or (want as Dictionary).get(end) is float:
+						ends[end] = want[end]
+				want = ends
+			if want is Dictionary or want is Array or want is String or want is bool or want is int or want is float:
+				out["when"][String(key)] = want
+	if (raw as Dictionary).get("is") is Dictionary:
+		var instead := _clean_people(raw["is"])
+		if not instead.is_empty():
+			out["is"] = instead
+			return out
+	var times: Variant = JsonIO.normalize_numbers(maxf(_number((raw as Dictionary).get("times"), 0.0), 0.0))
+	if (raw as Dictionary).get("items") is Array:
+		var items := _words(raw["items"])
+		if not items.is_empty():
+			out["items"] = items
+			if times is float or times != 0:
+				out["times"] = times
+			return out
+	var aspect: Variant = (raw as Dictionary).get("aspect")
+	if aspect is String and ASPECTS.has(aspect) and not NUMBERS.has(aspect):
+		for kind in ["only", "not"]:
+			if (raw as Dictionary).get(kind) is Array:
+				var named: Array = []
+				for choice in (raw[kind] as Array):
+					var clean: Variant = _clean_choice(aspect, choice)
+					if clean != null:
+						named.append(clean)
+				if kind == "only" or not named.is_empty():
+					out["aspect"] = aspect
+					out[kind] = named
+					if times is float or times != 0:
+						out["times"] = times
+					return out
+	return {}
+
+
+## A slot with a name, a place and its choices, or {}.
+static func _clean_slot(raw: Variant) -> Dictionary:
+	if not raw is Dictionary or not (raw as Dictionary).get("slot") is String or String(raw["slot"]).is_empty():
+		return {}
+	var place: Variant = (raw as Dictionary).get("at", WORN)
+	var out := {"slot": String(raw["slot"]), "at": place if place is String and PLACES.has(place) else WORN, "choices": []}
+	if (raw as Dictionary).get("choices") is Array:
+		for entry in (raw["choices"] as Array):
+			if not entry is Array or (entry as Array).size() < 2 or not (entry as Array)[0] is Array:
+				continue
+			var pieces: Array = []
+			for piece in ((entry as Array)[0] as Array):
+				if piece is Dictionary and (piece as Dictionary).get("item") is String and not String(piece["item"]).is_empty():
+					var one := {"item": String(piece["item"])}
+					if (piece as Dictionary).get("palettes") is Array and not _words(piece["palettes"]).is_empty():
+						one["palettes"] = _words(piece["palettes"])
+					pieces.append(one)
+			(out["choices"] as Array).append([pieces, JsonIO.normalize_numbers(maxf(_number((entry as Array)[1], 0.0), 0.0))])
+	return out

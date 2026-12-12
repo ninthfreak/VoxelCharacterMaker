@@ -36,6 +36,9 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("the child: a character can be one")
 	_character(t, library)
 
+	t.group("the child: an archetype can roll one")
+	_rolled(t, library)
+
 
 ## On the child, the head and all that follows it (a ponytail, long hair, a hat) are drawn at 90% about the head's
 ## pivot, in the rig as in LowpolyPose (which lowpoly/ checks in full precision): standing, every such corner is where
@@ -114,6 +117,36 @@ static func _character(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(f != null and f.body_id == LowpolyLibrary.CHILD and is_equal_approx(f.head_scale, 0.9)
 		and is_equal_approx(f.scale, LowpolyAssembler.scale_of(-2)),
 		"it is built on the child's body, its head at 90%, and the scale makes it smaller still (a younger child)")
+
+
+## An archetype (Archetype) can say how many of its people are children; the starters' rules keep facial hair, age
+## lines and glasses off a child, and a rolled child is built on the child's body.
+static func _rolled(t: TestReport, library: LowpolyLibrary) -> void:
+	var w := Wardrobe.create_default()
+	var young := Archetype.create("young_villager", "Young villager", "villager")
+	young.people = {"body_child": [[true, 1], [false, 1]],
+		"age_lines": [["elderly", 1]], "glasses": [["round", 1]],
+		"facial_hair": [[{"mustache": "medium"}, 1]], "body_type": {"from": 60, "to": 100}}
+	w.add_archetype(young)
+	var children := 0
+	var grown := 0
+	var right := true
+	var first: CharacterDef = null
+	for number in range(1, 81):
+		var who := w.roll("young_villager", number)
+		if who.body_child:
+			children += 1
+			first = who if first == null else first
+			right = right and who.mustache == FacialHairSettings.NONE and who.age_lines == LowpolyAge.NONE \
+				and who.glasses == GlassesSettings.NONE
+		else:
+			grown += 1
+			right = right and who.mustache == "medium" and who.age_lines == "elderly" and who.glasses == "round"
+	t.check(children > 25 and grown > 25, "as many children as the archetype says: about half of 80", "%d children" % children)
+	t.check(right, "the starters' rules hold for them: no facial hair, age lines or glasses on a child, whatever the group says")
+	var f := LowpolyAssembler.assemble(library, first.make_request(w)) if first != null else null
+	t.check(f != null and f.body_id == LowpolyLibrary.CHILD and f.warnings.is_empty(), "a rolled child is built on the child's body",
+		"; ".join(f.warnings) if f != null else "none rolled")
 
 
 ## Whether there are checks of the editor to run (run_editor): the runner makes the editor only then.
