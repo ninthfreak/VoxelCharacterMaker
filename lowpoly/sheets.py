@@ -1020,8 +1020,9 @@ def sheet_ages():
 
 
 def sheet_skin():
-    """Skin marks (owner, 2026-12; skin.py): one skin for every body type. A belly button and nipples on everyone, a
-    character's muscle lines, a senior's and an elderly character's age lines on the body. On four key bodies, from behind, under clothes, in
+    """Skin marks (owner, 2026-12; skin.py): one skin for every body type. A belly button, nipples, a patch of pubic
+    hair and a dot at the back on everyone, a character's muscle lines, a senior's and an elderly character's age
+    lines on the body. On four key bodies, from behind, under clothes, in
     poses and at game size."""
     w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
     bodies = {}; notes = set()
@@ -1039,12 +1040,14 @@ def sheet_skin():
     posed = dict(scale=20.0, width=28.0, z_range=(7.0, 30.0))
     four = [("male", "heavy", "masculine heavy"), ("male", "slim", "masculine slim"), ("androgynous", "average", "androgynous average"),
             ("female", "average", "feminine average"), ("female", "heavy", "feminine heavy")]
-    rows = [("1. Everyone: a belly button and two nipples", "the skin's own color made darker. The nipples are at the tips of the chest's patches, on every body",
+    rows = [("1. Everyone: a belly button, two nipples, a patch of pubic hair",
+             "the skin's own color made darker; the patch in the character's hair color. It and a dot at the back (row 2, from behind) are there "
+             "for the game to blur",
              band([tile(s, b, 0, torso) for s, b, _ in four], [n for _, _, n in four]))]
     rows.append(("2. Muscle lines: slight", "the collarbones and a short line down the middle of the chest, the same on every body type. "
                  "Nothing under the chest, on the belly or on the hips: lines there did not suit every body (owner)",
                  band([tile(s, b, 0, torso, muscle="slight") for s, b, _ in four], [n for _, _, n in four])))
-    rows.append(("", "turned, and from behind: the spine and the shoulder blades",
+    rows.append(("", "turned, and from behind: the spine and the shoulder blades; and everyone's dot low between the cheeks",
                  band([tile("male", "heavy", 35, torso, muscle="slight"), tile("female", "heavy", 35, torso, muscle="slight"),
                        tile("male", "heavy", 180, torso, muscle="slight"), tile("male", "slim", 180, torso, muscle="slight"),
                        tile("female", "average", 180, torso, muscle="slight")],

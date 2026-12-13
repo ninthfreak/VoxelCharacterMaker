@@ -7,7 +7,8 @@ muscle lines a choice on the character, body age marks without the crease at the
 WHAT is drawn, on the body's bare skin. ONE SKIN FOR EVERY BODY TYPE (owner: "Ideally I'd like a single skin that works
 on all body types"): nothing here asks whether a chest is a bust or flat, or what the body type is.
 
-  everyone      a belly button and two nipples
+  everyone      a belly button and two nipples; a patch of pubic hair, in the character's own hair color; and at the
+                back a dot low between the cheeks (the anus)
   muscle lines  the character's own value, none or slight (MUSCLE). Slight draws the collarbones and a short line down
                 the middle of the chest; and on the back a line down the spine and one for each shoulder blade
   age           the character's age lines (age.py) reach the body: a senior has a crease across the belly and a line
@@ -21,6 +22,15 @@ them"), and an old bust had a line in the fold under it ("far too dark": it lay 
 is darker than the skin round it whatever its color, see below). Then, for one skin on every body: a flat chest had a
 line under each chest muscle and, when old, a lower one, and a bust's nipples were a little larger; a chest was
 called a bust where its tips stood in front of its middle line. All of that is gone.
+
+The patch and the dot are there for a gag (owner, 2026-12: "On the skin, I think I want a hint of genitals/and or
+pubic hair, possibly an anus. If they are ever exposed in the game, I'd put a blurring effect over them, so there
+doesn't need to be detail here. It's all for a visual gag. But there needs to be something to blur, to make the
+visual humor work"). Of three mock-ups of the front (the hair alone; with a short line under it; with a small shape
+under it): "A is probably best", the hair alone, which is also the one that asks nothing about the body type. A blur
+over plain skin shows nothing at game size; over the patch it shows dark squares. The blur is the game's; nothing
+here draws it. Lines on the hands for fingers were mocked up with these and dropped ("Forget the fingers, not
+working").
 
 HOW. As age lines are drawn on the face (age.py), with what the body needs besides:
 
@@ -38,7 +48,8 @@ HOW. As age lines are drawn on the face (age.py), with what the body needs besid
     Where those three move differently (the waist, round a shoulder) it stands a little further off the skin
     (STAND), or the inside of a bend would swallow it.
 
-The color is the character's skin color made darker (SHADES; an age mark has the face's age color). A mark is lit
+The color is the character's skin color made darker (SHADES; an age mark has the face's age color, the patch of
+hair the character's hair color). A mark is lit
 by the way its own triangle of the skin faces, as an age line on the face is, and not by the rounded shading of the
 skin round it: on skin that faces the viewer the two are the same; on skin that faces down a mark would be darker
 than its color, so none is put there. core/lowpoly/lowpoly_skin.gd holds the same rule.
@@ -63,6 +74,9 @@ TORSO = ("hips", "waist", "belly", "lower_chest", "upper_chest", "collar")     #
 LEG = ("knee", "lower_thigh")                                                  # the leg's bands that take a mark
 NAVEL = (15.45, 0.21, 1.45)       # the belly button: its height, its half width, how much taller than wide
 NIPPLE = 0.33                     # a nipple's radius
+# the patch of pubic hair: its corners (share of the torso's half width, height on the average body), anticlockwise
+HAIR_PATCH = ((-0.05, 10.95), (0.05, 10.95), (0.17, 11.35), (0.25, 11.8), (0.22, 12.15), (-0.22, 12.15), (-0.25, 11.8), (-0.17, 11.35))
+BACK_DOT = (10.75, 0.17, 1.25)    # the dot between the cheeks: its height, its half width, how much taller than wide
 SIDES = 8                         # the corners of a disc
 PIECE, ROLE = "mark", "mark"      # what a mark's polygon is called (dress.py; LowpolySkin.PIECE)
 
@@ -162,7 +176,8 @@ def _disc(x, z, r, tall=1.0):
 #           point at both ends, `weight` its width against THICK
 #   shade   one of SHADES, or "age": the face's age color for the character's age
 def marks(fr, muscle=NONE, age=ag.NONE):
-    """What is drawn on this body's skin (frame), each mark flat in its view, in the order they are laid."""
+    """What is drawn on this body's skin (frame), each mark flat in its view, in the order they are laid: (view, kind,
+    points, weight, shade: one of SHADES, "age" for the face's age color, or "hair" for the character's hair color)."""
     muscle = clean(muscle); age = ag.clean(age)
     out = []
     x, tall = NAVEL[1], NAVEL[2]
@@ -172,6 +187,8 @@ def marks(fr, muscle=NONE, age=ag.NONE):
     old = age in ("senior", "elderly")
     for side in (1, -1):
         out.append(("front", "disc", _disc(side * fr["tip"][0], fr["tip"][2], NIPPLE), 1.0, "nipple"))
+    out.append(("front", "disc", _torso(fr, HAIR_PATCH), 1.0, "hair"))
+    out.append(("back", "disc", _disc(0.0, height(fr, BACK_DOT[0]), BACK_DOT[1], BACK_DOT[2]), 1.0, "navel"))
     if muscle == SLIGHT:
         for side in (1, -1):                                         # the collarbones
             out.append(("front", "strip", _torso(fr, [(0.12, 23.72), (0.34, 23.52), (0.60, 23.60), (0.80, 23.88)], side), 1.0, "line"))
@@ -325,16 +342,17 @@ def laid(polys, body, muscle=NONE, age=ag.NONE):
     return out
 
 
-def on_body(polys, body, skin_rgb, muscle=NONE, age=ag.NONE):
+def on_body(polys, body, skin_rgb, hair_rgb, muscle=NONE, age=ag.NONE):
     """A figure's skin marks on its dressed body: [(corners in 3D, the parts each corner follows, rgb, the part)].
     polys     dress.py's polygons, the body's among them, as the game draws them (each started where symmetry.py says)
     body      the body they were made from (body.build, or a mix)
     skin_rgb  the character's skin color (0 to 255 each)
+    hair_rgb  the character's hair color
     muscle    the character's muscle lines: one of MUSCLE
     age       the character's age lines: one of age.AGES"""
     age = ag.clean(age)
     out = []
     for pieces, shade in laid(polys, body, muscle, age):
-        rgb = ag.color(skin_rgb, age) if shade == "age" else color(skin_rgb, shade)
+        rgb = ag.color(skin_rgb, age) if shade == "age" else tuple(hair_rgb) if shade == "hair" else color(skin_rgb, shade)
         out += [(pts, follows, rgb, part) for pts, follows, part, _ in pieces]
     return out

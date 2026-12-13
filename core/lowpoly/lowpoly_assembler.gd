@@ -112,7 +112,8 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	var raise := library.body(req.body_id).head_raise
 	_draw_face(f, head, raise, req, skin, dressed[1])
 	# the marks on the body's bare skin, as dressed (here, with the face: a change of them dresses nothing again)
-	LowpolySkin.add(f, faced, library.body(req.body_id), library.region_map(), req.muscle, req.age_lines, skin)
+	LowpolySkin.add(f, faced, library.body(req.body_id), library.region_map(), req.muscle, req.age_lines, skin,
+		CharacterRequest.hair_tones(req)[1])
 	if MaskSettings.clean(req.mask).is_empty():
 		LowpolyGlasses.add(f, head, raise, req.glasses)              # a full-face mask is worn over them: not drawn
 	LowpolyMask.add(f, head, raise, req.mask)

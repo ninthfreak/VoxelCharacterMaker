@@ -202,6 +202,14 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     types"). Nothing in the marks asks about the body type, or whether a chest is a bust or flat: the same marks,
     placed from each body's own measures. **Do not add a mark, a size or a shade for one body type.**
   - **Everyone** has a belly button (an oval) and two nipples. **A child** has the belly button alone.
+  - **Everyone but a child also has a patch of pubic hair and, at the back, a dot low between the cheeks** (the
+    anus), for a gag (owner, 2026-12: "On the skin, I think I want a hint of genitals/and or pubic hair, possibly
+    an anus. If they are ever exposed in the game, I'd put a blurring effect over them, so there doesn't need to be
+    detail here. It's all for a visual gag. But there needs to be something to blur, to make the visual humor
+    work"). The patch is in the character's own hair color; the dot is the belly button's shade. Of three
+    mock-ups of the front (hair alone; hair and a short line; hair and a small shape) the owner chose the hair
+    alone ("A is probably best"): it asks nothing about the body type. No control: clothes cover them, as any
+    mark. **The blur is the game's to draw**; the editor shows them as they are. Never on a child.
   - **Muscle lines are the person's own: none or slight**, none to start with. Slight draws the collarbones and a
     short line down the middle of the chest; on the back a line down the spine and one for each shoulder blade.
   - **Age lines reach the body** for a senior and an elderly character: a crease across the belly and a line over

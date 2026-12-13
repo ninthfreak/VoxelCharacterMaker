@@ -66,7 +66,9 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
   lines on the forehead, around the eyes and beside the mouth, more for each age, in the skin's own color made darker
   (lightest when middle-aged). Laid on the head's bare skin as the game draws it, so hair, facial hair and garments
   cover them (`renders/age_lines.png`).
-- **Skin marks** (owner, 2026-12; `skin.py`): everyone has a belly button and two nipples on the body's bare skin; a
+- **Skin marks** (owner, 2026-12; `skin.py`): everyone has a belly button and two nipples on the body's bare skin,
+  a patch of pubic hair in the character's hair color and a dot low between the cheeks at the back (those two for
+  the game to blur, a gag; never on a child); a
   character's **muscle lines** (none or slight) add the collarbones, a short line down the middle of the chest, and on
   the back the spine and shoulder blades; a senior's or an elderly character's age lines reach the belly and the
   knees. **One skin for every body type**: nothing in it asks about the chest. A child has the belly button alone.

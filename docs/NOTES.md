@@ -4998,6 +4998,40 @@ patch tips 0.3 in front of the chest's middle line), in four places. All four ar
   one, and `skin.py` has no `DOME`.
 - What a figure with muscle lines has now, on any body: 2 collarbones, 1 line down the chest, 1 spine, 2 shoulder
   blades; with a belly button and 2 nipples on everyone.
+- The owner on the line down the chest, after the pictures: "Sure, a subtle one is fine for all." It is the
+  faintest shade the marks have.
+
+**Something to blur** (owner: "On the skin, I think I want a hint of genitals/and or pubic hair, possibly an anus.
+If they are ever exposed in the game, I'd put a blurring effect over them, so there doesn't need to be detail here.
+It's all for a visual gag. But there needs to be something to blur, to make the visual humor work").
+- *Mock-up first* (`build/skin/hint_*.png`), on masculine heavy and feminine heavy, with a blur drawn over the
+  figure at game size. What it showed: a blur over plain skin is nearly invisible; over a dark patch it shows dark
+  squares and reads as censored. So the patch of hair is what the gag needs.
+- *The front, three ways*: A, hair alone; B, hair and a short line under it (too small to read); C, hair and a
+  small dark shape under it. Under the blur A and C are the same. The owner: "For the front, A is probably best."
+  A is also the one that asks nothing about the body type, so it keeps the one skin.
+- *The back*: a small dark dot low between the cheeks. The owner: "The back is fine."
+- *Built* (`HAIR_PATCH`, `BACK_DOT`): everyone but a child has both, with no control, like the belly button; clothes
+  cover them as any mark. The patch is eight corners, placed as a share of the hips' width, in the character's own
+  hair color (the shade "hair": the skin marks are given the hair color now, as well as the skin's); the dot is the
+  belly button's shade. Neither overlaps another mark: marks all stand the same distance off the skin, so two that
+  overlapped would flicker.
+- *Why the patch is not lower.* Under about height 10.2 the skin at the middle folds back between the legs and
+  faces down; a mark there is cut up by the fold (the first mock-up's B and C were). The patch is 10.95 to 12.15.
+- *The blur is not built.* It is the game's. The editor shows the marks as they are.
+- *Weak spots, not chased.* From behind at game size the dot is about a pixel, so a blur there shows little; a
+  bigger dot would show more. Blond hair on pale skin gives the patch little contrast. Sitting, the thighs hide
+  most of the patch.
+- *The patch in the fold of the hips* (a weak spot, measured and left). Its lower end lies on skin that follows the
+  pelvis and both thighs; when the thighs bend far (the landing crouch, sitting, running) that skin folds, and a
+  corner of the patch is under it by up to 0.08 (the heavy bodies; 0.02 to 0.03 on the slim ones), in 7 of the 44
+  poses tried. In pictures of those poses, close and whole, the patch stays one clean shape that folds with the
+  hips; nothing looks cut. `check.py` holds every other mark to "never under the skin" and the patch to 0.12. A
+  fix would be a larger stand-off for every mark (`STAND`), which would lift the other marks off the skin for
+  nothing.
+- *Finger lines, dropped.* Three short lines on the back of each hand were mocked up with these (worked out in a
+  view from the hand's outer side, laid on the hand alone). The owner: "Forget the fingers, not working." Nothing
+  of it was built.
 
 **How it is placed and how it bends** (the parts that took the time).
 - *Placed from the body* (`frame`), because a body is a mix of the twelve and a short one has its bands lower:

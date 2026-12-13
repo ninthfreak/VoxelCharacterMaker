@@ -9,7 +9,10 @@ extends RefCounted
 ## tests/test_lowpoly.gd holds the two together.
 ##
 ## In short. ONE SKIN FOR EVERY BODY TYPE (owner: "Ideally I'd like a single skin that works on all body types"):
-## nothing here asks whether a chest is a bust or flat. Everyone has a belly button and two nipples; a character's
+## nothing here asks whether a chest is a bust or flat. Everyone has a belly button and two nipples, a patch of
+## pubic hair in the character's own hair color and, at the back, a dot low between the cheeks (those two for a gag,
+## owner: "If they are ever exposed in the game, I'd put a blurring effect over them ... But there needs to be
+## something to blur, to make the visual humor work"; the blur is the game's, nothing here draws it); a character's
 ## muscle lines (MUSCLE: none or slight) add the collarbones and a short line down the middle of the chest, with the
 ## spine and shoulder blades on the back; a senior's or an elderly character's age lines (LowpolyAge) reach the
 ## belly and the knees; a child has the belly button alone. A mark is a flat shape (a strip that
@@ -18,8 +21,9 @@ extends RefCounted
 ## skin there is no mark. It is placed from the body's own bands, widths and chest patches (frame), and each corner
 ## follows the parts its triangle's corners follow, so it bends with the body; where they move differently it
 ## stands further off the skin (STAND). The color is the skin's, darker (SHADES; an age mark has the face's age
-## color). A mark is lit by the way its own triangle faces, not by the rounded shading of the skin round it: on skin
-## that faces down it would be darker than its color, so none is put there (no line under a chest).
+## color, the patch of hair the character's hair color). A mark is lit by the way its own triangle faces, not by
+## the rounded shading of the skin round it: on skin that faces down it would be darker than its color, so none is
+## put there (no line under a chest).
 
 const NONE := "none"
 const SLIGHT := "slight"
@@ -38,6 +42,10 @@ const TORSO: Array[String] = ["hips", "waist", "belly", "lower_chest", "upper_ch
 const LEG: Array[String] = ["knee", "lower_thigh"]                 ## the leg's bands that take a mark
 const NAVEL := [15.45, 0.21, 1.45]  ## the belly button: its height, its half width, how much taller than wide
 const NIPPLE := 0.33                ## a nipple's radius
+## The patch of pubic hair: its corners (share of the torso's half width, height on the average body; in turn),
+## anticlockwise.
+const HAIR_PATCH := [-0.05, 10.95, 0.05, 10.95, 0.17, 11.35, 0.25, 11.8, 0.22, 12.15, -0.22, 12.15, -0.25, 11.8, -0.17, 11.35]
+const BACK_DOT := [10.75, 0.17, 1.25]  ## the dot between the cheeks: its height, its half width, how much taller than wide
 const SIDES := 8                    ## the corners of a disc
 ## A mark's polygons are this piece, with this role (LowpolyFigure.polygons).
 const PIECE := "mark"
@@ -215,7 +223,7 @@ static func _disc(x: float, z: float, r: float, tall: float = 1.0) -> PackedFloa
 ## What is drawn on this body's skin (frame), each mark flat in its view, in the order they are laid:
 ## [view ("front" or "back"), kind ("disc": the points are its corners; "strip": a line through the points, tapering
 ## to a point at both ends), points (across, height; in turn), weight (a strip's width against THICK), shade (one of
-## SHADES, or "age": the face's age color for the character's age)].
+## SHADES; "age": the face's age color for the character's age; or "hair": the character's hair color)].
 static func marks(fr: Dictionary, muscle: String = NONE, age: String = LowpolyAge.NONE) -> Array:
 	muscle = clean(muscle)
 	age = LowpolyAge.clean(age)
@@ -227,6 +235,8 @@ static func marks(fr: Dictionary, muscle: String = NONE, age: String = LowpolyAg
 	var old := age == "senior" or age == "elderly"
 	for side in [1, -1]:
 		out.append(["front", "disc", _disc(side * tip[0], tip[2], NIPPLE), 1.0, "nipple"])
+	out.append(["front", "disc", _torso(fr, PackedFloat64Array(HAIR_PATCH)), 1.0, "hair"])
+	out.append(["back", "disc", _disc(0.0, height(fr, float(BACK_DOT[0])), float(BACK_DOT[1]), float(BACK_DOT[2])), 1.0, "navel"])
 	if muscle == SLIGHT:
 		for side in [1, -1]:                                         # the collarbones
 			out.append(["front", "strip", _torso(fr, PackedFloat64Array([0.12, 23.72, 0.34, 23.52, 0.60, 23.60, 0.80, 23.88]), side),
@@ -436,15 +446,16 @@ static func laid(f: LowpolyFigure, count: int, body: LowpolyLibrary.Body, region
 
 ## A character's skin marks, added to its figure as polygons of their own (piece PIECE, role ROLE, each corner
 ## following the parts of the skin under it), laid on the bare skin of the figure's first `count` polygons.
-## body: the figure's body; skin: the character's skin color; muscle: one of MUSCLE; age: one of LowpolyAge.AGES.
+## body: the figure's body; skin: the character's skin color; hair: their hair color (the patch of pubic hair);
+## muscle: one of MUSCLE; age: one of LowpolyAge.AGES.
 static func add(f: LowpolyFigure, count: int, body: LowpolyLibrary.Body, regions: RegionMap, muscle: String, age: String,
-		skin: Color) -> void:
+		skin: Color, hair: Color) -> void:
 	if body == null or regions == null:
 		return
 	age = LowpolyAge.clean(age)
 	for made in laid(f, count, body, regions, muscle, age):
 		var shade := String(made[1])
-		var rgb := LowpolyAge.color(skin, age) if shade == "age" else color(skin, shade)
+		var rgb := LowpolyAge.color(skin, age) if shade == "age" else hair if shade == "hair" else color(skin, shade)
 		for piece in made[0]:
 			var p: PackedFloat64Array = piece[0]
 			var follows: Array = piece[1]

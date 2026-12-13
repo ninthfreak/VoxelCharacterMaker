@@ -893,6 +893,7 @@ static func _marks_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		req.head_shape = String(case_["head"])
 		req.wardrobe = w
 		req.skin_tone = String(case_["skin"])
+		req.hair_color = String(case_["hair"])
 		req.muscle = String(case_["muscle"])
 		req.age_lines = String(case_["age_lines"])
 		var worn: Array[String] = []
@@ -959,9 +960,11 @@ static func _mark_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 				shares_ok = shares_ok and LowpolyLibrary.PARTS.has(String(part))
 			shares_ok = shares_ok and follows.size() <= LowpolySkin.MOST_PARTS and absf(sum - 1.0) < 1e-9
 	var skin: Color = GameColors.skin_tones(req.skin_tone)[1]
-	t.check(colors.size() == 2 and colors.has(LowpolySkin.color(skin, "navel").to_html(false))
-		and colors.has(LowpolySkin.color(skin, "nipple").to_html(false)) and bare_ok,
-		"everyone has a belly button and two nipples on the bare skin: the skin's color made darker, on no region and by no item",
+	t.check(colors.size() == 3 and colors.has(LowpolySkin.color(skin, "navel").to_html(false))
+		and colors.has(LowpolySkin.color(skin, "nipple").to_html(false))
+		and colors.has(CharacterRequest.hair_tones(req)[1].to_html(false)) and bare_ok,
+		"everyone has a belly button, two nipples and a dot at the back on the bare skin, in the skin's color made darker, and "
+		+ "a patch of hair in the character's hair color: on no region and by no item",
 		"%s" % [colors.keys()])
 	t.check(shares_ok, "every corner of a mark follows at most four parts, in shares that add up to one")
 	req.muscle = LowpolySkin.SLIGHT

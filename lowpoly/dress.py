@@ -701,7 +701,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
                             band=None, hidden=False, unlit=False, role="age", by=None))
     import skin as skin_marks
     if not paint:                                                    # the marks on the body's bare skin, bending with it
-        for pts, follows, rgb, part in skin_marks.on_body(out[:faced], body, skin, muscle, age):
+        for pts, follows, rgb, part in skin_marks.on_body(out[:faced], body, skin, color_of("@hair"), muscle, age):
             out.append(dict(pts=pts, rgb=rgb, src=None, shares=follows, part=part, piece=skin_marks.PIECE,
                             band=None, hidden=False, unlit=False, role=skin_marks.ROLE, by=None))
     symmetry.figure(out, faced)

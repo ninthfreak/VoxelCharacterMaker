@@ -469,18 +469,18 @@ def faces(tables, wardrobe):
     return out
 
 
-# (body, head, what is worn, muscle lines, age lines, skin). Skin marks (skin.py; one skin for every body type): every muscle
+# (body, head, what is worn, muscle lines, age lines, skin, hair color). Skin marks (skin.py; one skin for every body type): every muscle
 # line on a heavy masculine body; a heavy feminine one, elderly (both creases, two lines a knee); a short masculine
 # one, senior (its bands lower); under trousers and suspenders (the straps cut the lines); a body in between,
 # elderly with no muscle lines; a waistcoat open at the neck (the skin in the cut front); and a one-shoulder top (one
-# side of the chest bare).
-MARKS = [("male_heavy", "round", [], "slight", "none", "tan"),
-         ("female_heavy", "heart", [], "slight", "elderly", "pale"),
-         ("male_short", "boxy", [], "slight", "senior", "deep"),
-         ("androgynous_average", "round", [("trousers", "default"), ("suspenders", "default")], "slight", "none", "medium"),
-         ("mix_30_85", "strong", [], "none", "elderly", "light"),
-         ("male_slim", "diamond", [("waistcoat", "charcoal"), ("trousers", "charcoal")], "slight", "middle_aged", "brown"),
-         ("female_average", "round", [("one_shoulder_top", "default"), ("skirt", "default")], "none", "senior", "tan")]
+# side of the chest bare). Each has a hair color of its own, for the patch of pubic hair where the hips are bare.
+MARKS = [("male_heavy", "round", [], "slight", "none", "tan", "brown"),
+         ("female_heavy", "heart", [], "slight", "elderly", "pale", "white"),
+         ("male_short", "boxy", [], "slight", "senior", "deep", "black"),
+         ("androgynous_average", "round", [("trousers", "default"), ("suspenders", "default")], "slight", "none", "medium", "red"),
+         ("mix_30_85", "strong", [], "none", "elderly", "light", "gray"),
+         ("male_slim", "diamond", [("waistcoat", "charcoal"), ("trousers", "charcoal")], "slight", "middle_aged", "brown", "blond"),
+         ("female_average", "round", [("one_shoulder_top", "default"), ("skirt", "default")], "none", "senior", "tan", "auburn")]
 
 
 def marks(tables, wardrobe):
@@ -488,12 +488,12 @@ def marks(tables, wardrobe):
     ten-thousandth, the color, the part of the skin under it, and the parts each corner follows (to a millionth)."""
     import skin as sk
     out = []
-    for body_id, head_name, worn, muscle, age, skin in MARKS:
-        look = ld.dress(figure_from_files(body_id, head_name), wardrobe, worn, skin=skin, muscle=muscle, age=age)
+    for body_id, head_name, worn, muscle, age, skin, hair in MARKS:
+        look = ld.dress(figure_from_files(body_id, head_name), wardrobe, worn, skin=skin, hair=hair, muscle=muscle, age=age)
         polys = [{"points": [[round(float(x), 4) for x in v] for v in q["pts"]], "color": "#%02x%02x%02x" % tuple(int(c) for c in q["rgb"]),
                   "part": q["part"], "shares": [{part: round(float(share), 6) for part, share in s.items()} for s in q["shares"]]}
                  for q in look.polys if q["piece"] == sk.PIECE]
-        out.append({"body": body_id, "head": head_name, "worn": [[i, pal] for i, pal in worn], "skin": skin, "muscle": muscle,
+        out.append({"body": body_id, "head": head_name, "worn": [[i, pal] for i, pal in worn], "skin": skin, "hair": hair, "muscle": muscle,
                     "age_lines": age, "polygons": polys})
     return out
 
