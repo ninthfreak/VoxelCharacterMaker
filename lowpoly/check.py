@@ -648,6 +648,7 @@ else:
     wrong_chest = []; uneven = []; other = []; off_tip = 0.0; lost = 0.0; stands = [9.0, 0.0]; sunk = (9.0, "", ""); few = [9999, 0]; many = [9999, 0]
     shown = []; shares_bad = 0; patch_lost = 0.0; hair_wrong = []; peek = []; folded = (9.0, "", "")
     hair_mid = lambda name: tuple(tables["hair"][name]["mid"])
+    shape_wrong = []; stands_out = {sk.MASCULINE: [99.0, 0.0], sk.FEMININE: [99.0, 0.0]}
     for sex, build_name in lb.BODIES:
         body_id = f"{sex}_{build_name}"
         fig = expected.figure_from_files(body_id, "round")
@@ -708,6 +709,25 @@ else:
                 if id(pts) in in_fold:
                     if low < folded[0]: folded = (low, body_id, pose_name)
                 elif low < sunk[0]: sunk = (low, body_id, pose_name)
+        # the shape at the front (genitals): each kind's own, mirrored, on the pelvis alone, there on a bare body and
+        # under a top, gone under anything over the hips
+        for kind, tris_want in ((sk.MASCULINE, 66), (sk.FEMININE, 52)):
+            got = sk.shape(fig, kind)
+            pts_all = np.array([v for corners, _ in got for v in corners])
+            side = lambda sign: sorted(tuple(np.round([sign * (v[0] - lb.CX), v[1], v[2]], 6)) for v in pts_all)
+            bare_n = tri_count(marks_of(genitals=kind)) - tri_count(everyone)
+            counts = [tri_count(marks_of(worn=[(item, "default")], genitals=kind)) - tri_count(marks_of(worn=[(item, "default")]))
+                      for item in ("trousers", "skirt", "shirt")]
+            with_it = [q for q in marks_of(genitals=kind) if q["part"] == sk.PELVIS and all(f == {sk.PELVIS: 1.0} for f in q["shares"])
+                       and tuple(q["rgb"]) in (tuple(tables["skin"]["tan"]["mid"]), sk.color(tables["skin"]["tan"]["mid"], "navel"))]
+            if not (sum(len(c) - 2 for c, _ in got) == tris_want and side(1) == side(-1) and bare_n == tris_want and counts == [0, 0, tris_want]
+                    and tri_count(with_it) >= tris_want and float(pts_all[:, 2].max()) < fr["bands"]["hips"][1]
+                    and float(np.abs(pts_all[:, 0] - lb.CX).max()) < 1.5):
+                shape_wrong.append(f"{body_id} {kind}: {sum(len(c) - 2 for c, _ in got)} triangles, {bare_n} bare, {counts} under trousers, a skirt, a shirt")
+            reach = float(max(sk.depth(sk.body_triangles(fig), lb.CX, sk.height(fr, sk.ROOT[0])) - v[1] for v in pts_all))
+            stands_out[kind] = [min(stands_out[kind][0], reach), max(stands_out[kind][1], reach)]
+        if tri_count(marks_of(genitals=sk.NO_SHAPE)) != tri_count(everyone) or sk.shape(fig, sk.NO_SHAPE):
+            shape_wrong.append(f"{body_id}: none is not none")
         covered = marks_of(worn=[("bodice", "default"), ("trousers", "default")], muscle="slight", age="elderly")
         strapped = marks_of(worn=[("trousers", "default"), ("suspenders", "default")], muscle="slight")
         shown.append((body_id, len(covered), tri_count(strapped), tri_count(marks_of(muscle="slight"))))
@@ -737,6 +757,18 @@ else:
     expect(few[1] <= 110 and many[1] <= 450,
            f"skin marks: {few[0]} to {few[1]} triangles for a belly button, nipples, the patch of hair and the dot at the back, {many[0]} to "
            f"{many[1]} at the most (muscle lines; or elderly with them), on a bare body")
+    expect(theirs.get("genitals") == list(sk.GENITALS) and plain(theirs.get("root")) == plain(sk.ROOT) and theirs.get("bare") == sk.BARE
+           and theirs.get("pelvis") == sk.PELVIS
+           and {k: plain(v) for k, v in theirs.get("masc", {}).items()} == {k: plain(v) for k, v in sk.MASC.items()}
+           and {k: plain(v) for k, v in theirs.get("fem", {}).items()} == {k: plain(v) for k, v in sk.FEM.items()},
+           f"the game's shapes at the front (LowpolySkin: {', '.join(sk.GENITALS)}) are the ones made here: the same sizes, and the same "
+           f"share of bare skin asked for ({sk.BARE})")
+    expect(not shape_wrong and stands_out[sk.MASCULINE][0] > 2.0 * stands_out[sk.FEMININE][1],
+           f"the shape at the front, on every key body: the masculine one is 66 triangles and the feminine one 52, each its own mirror image, "
+           f"on the pelvis alone, below the top of the hips, in the skin's color (the line in the belly button's); there on a bare body and "
+           f"under a shirt, gone under trousers and under a skirt; none is none. The masculine one stands {stands_out[sk.MASCULINE][0]:.2f} to "
+           f"{stands_out[sk.MASCULINE][1]:.2f} in front of the skin it hangs from, the feminine one {stands_out[sk.FEMININE][0]:.2f} to "
+           f"{stands_out[sk.FEMININE][1]:.2f}" + "".join(f" ({x})" for x in shape_wrong))
     expect(all(c == 0 and 0 < s < b for _, c, s, b in shown),
            "skin marks under clothes, on every key body: a bodice and trousers leave none; trousers and suspenders leave some, fewer than a bare body has"
            + "".join(f" ({i}: {c} covered, {s} strapped of {b})" for i, c, s, b in shown if not (c == 0 and 0 < s < b)))

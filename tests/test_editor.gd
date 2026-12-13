@@ -1748,6 +1748,59 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	who = ed.wardrobe.character("farmer")
 	t.check(who.muscle == "none" and Workspace.option_value(pv._muscle_pick) == "none",
 		"Ctrl+Z: no muscle lines again, and the menu says so")
+
+	# genitals: the person's own, a menu under Muscle lines; one undo step a choice; grayed out for a child, saying why
+	who.worn = []                                           # bare again (the undo brought the clothes back)
+	pv.refresh()
+	pv.rebuild()
+	var parts := pv._genitals_pick
+	var part_texts: Array = []
+	for i in parts.item_count:
+		part_texts.append(parts.get_item_text(i))
+	var shape_at := ed.history._at
+	var as_body: int = marks.call(pv.view.lowpoly_rig.figure)
+	t.check(part_texts == ["Same as body type", "Masculine", "Feminine", "None"] and Workspace.option_value(parts) == "body"
+		and not parts.disabled and parts.is_visible_in_tree() and parts.tooltip_text == PreviewWorkspace.GENITALS_TIP
+		and parts.get_parent().get_index() == muscles.get_parent().get_index() + 1
+		and pv._summary.text.contains("Genitals: Same as body type (masculine)"),
+		"the Genitals menu, just under Muscle lines: Same as body type, Masculine, Feminine, None; the farmer has the same as "
+		+ "his body type, and the Who page says which that is", "%s; %s" % [part_texts, Workspace.option_value(parts)])
+	_lay_out(pv)
+	var parts_in_reach := TestArchetypeEditor._reachable(ed, parts)
+	var none_by_hand := parts_in_reach and TestArchetypeEditor._choose(ed, parts, "none")
+	var without: int = marks.call(pv.view.lowpoly_rig.figure)
+	t.check(none_by_hand and who.genitals == "none" and ed.history._at == shape_at + 1
+		and ed.history.undo_label().contains("Set genitals of Farmer") and without > 0 and without < as_body
+		and pv._summary.text.contains("Genitals: None"),
+		"None chosen with the pointer (the menu in sight as the page opens, no scrolling): the shape is gone from the figure, "
+		+ "one undo step, and the Who page says so",
+		"in reach %s, chosen %s, %s, %d then %d polygons; %s" % [parts_in_reach, none_by_hand, who.genitals, as_body, without,
+			ed.history.undo_label()])
+	var other_by_hand := TestArchetypeEditor._choose(ed, parts, "feminine")
+	var other_kind: int = marks.call(pv.view.lowpoly_rig.figure)
+	t.check(other_by_hand and who.genitals == "feminine" and other_kind > without and other_kind != as_body
+		and ed.history._at == shape_at + 2 and pv._summary.text.contains("Genitals: Feminine"),
+		"Feminine chosen: the other shape is on the figure, whatever the body type", "%d polygons" % other_kind)
+	ed.show_tab("Clothes")
+	ed.show_tab("Character")
+	pv.show_section("Face & hair")
+	t.check(Workspace.option_value(pv._genitals_pick) == "feminine", "after a visit to the Clothes tab the menu still says Feminine")
+	who.body_child = true
+	pv.refresh()
+	pv.rebuild()
+	t.check(parts.disabled and parts.tooltip_text == PreviewWorkspace.GENITALS_CHILD and Workspace.option_value(parts) == "feminine"
+		and parts.is_visible_in_tree() and pv._summary.text.contains("Genitals: Feminine (a child has none)"),
+		"for a child the menu is grayed out where it stands and says why; the choice is kept, and the Who page says a child has none",
+		parts.tooltip_text)
+	who.body_child = false
+	pv.refresh()
+	pv.rebuild()
+	t.check(not parts.disabled and parts.tooltip_text == PreviewWorkspace.GENITALS_TIP, "no child again: the menu is live again")
+	ed.undo()
+	ed.undo()
+	who = ed.wardrobe.character("farmer")
+	t.check(who.genitals == "body" and Workspace.option_value(pv._genitals_pick) == "body" and ed.history._at == shape_at,
+		"Ctrl+Z twice: the same as the body type again, and the menu says so")
 	who.worn = clothed
 	pv.refresh()
 	pv.rebuild()

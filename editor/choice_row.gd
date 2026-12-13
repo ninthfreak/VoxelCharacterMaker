@@ -191,8 +191,9 @@ func _show_tick(own: bool, why: String, usable: bool) -> void:
 	_guard += 1
 	tick.button_pressed = own and usable
 	tick.disabled = not usable
+	var reason := why.trim_prefix("Not ticked: ")           # the rows' own words start with it: said once
 	tick.tooltip_text = why if not usable else "%s Ticked: said here. Not ticked: %s" % [String(tick.get_meta("tip")),
-		why.left(1).to_lower() + why.substr(1)]
+		reason.left(1).to_lower() + reason.substr(1)]
 	_guard -= 1
 
 

@@ -111,20 +111,22 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 	var at := ed.history._at
 	var before := ed.wardrobe.to_text()
 	var bad := _call(ed, "set_character", {"id": "farmer", "values": {"head_shape": "banana", "beard_tip": 9,
-		"glasses_frame": "#ff0000", "wings": true, "age_lines": "ancient", "muscle": "bulging", "worn": [{"item": "jetpack"}]}})
+		"glasses_frame": "#ff0000", "wings": true, "age_lines": "ancient", "muscle": "bulging", "genitals": "both",
+		"worn": [{"item": "jetpack"}]}})
 	var said := _text(bad)
 	t.check(bool(bad["isError"]) and said.contains("head_shape") and said.contains("beard_tip") and said.contains("glasses_frame")
-		and said.contains("wings") and said.contains("age_lines") and said.contains("muscle") and said.contains("jetpack"),
+		and said.contains("wings") and said.contains("age_lines") and said.contains("muscle") and said.contains("genitals")
+		and said.contains("jetpack"),
 		"every problem is said at once", said)
 	t.check(ed.history._at == at and ed.wardrobe.to_text() == before, "and nothing changed")
 
 	ed.show_tab("Clothes")
 	var changed := _call(ed, "set_character", {"id": "farmer", "values": {"beard_hang": 3.0, "beard_tip": 4,
-		"hair_color": "light brown", "cheeks": "long", "age_lines": "senior", "muscle": "slight"}})
+		"hair_color": "light brown", "cheeks": "long", "age_lines": "senior", "muscle": "slight", "genitals": "none"}})
 	var farmer := ed.wardrobe.character("farmer")
 	t.check(not bool(changed["isError"]) and farmer.beard_hang == 3 and farmer.beard_tip == FacialHairSettings.SPREADING
 		and farmer.hair_color == "light brown" and farmer.cheeks == "long" and farmer.age_lines == "senior"
-		and farmer.muscle == "slight",
+		and farmer.muscle == "slight" and farmer.genitals == "none",
 		"set_character changes the values given",
 		_text(changed))
 	t.check(ed.history._at == at + 1 and ed.history.undo_label().begins_with(McpTools.LABEL)
@@ -441,6 +443,26 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(bool(_call(ed, "roll_archetype", {"id": "soldier", "count": 501.0})["isError"])
 		and bool(_call(ed, "roll_archetype", {"id": "soldier", "number": 0.0})["isError"])
 		and bool(_call(ed, "roll_archetype", {"id": "pirate"})["isError"]), "too many, a number under 1, no such archetype: said")
+
+	# Genitals: nobody says, so the count shows the rule; 'body' and 'other' are choices, and a rule asks for a kind.
+	var shape_fem := 0
+	for n in range(101, 501):
+		shape_fem += 1 if ed.wardrobe.roll("soldier", n).genitals == "feminine" else 0
+	t.check(many.contains("genitals") and many.contains("feminine %d (" % shape_fem),
+		"the count has what genitals came out as, a kind for each person", "%d feminine" % shape_fem)
+	var shape_steps := ed.history._entries.size()
+	var shape_odd := _call(ed, "set_archetype", {"id": "soldier", "values": {"people": {"genitals": [["both", 4.0]]}}})
+	var shape_rule := _call(ed, "set_archetype", {"id": "soldier", "values": {"rules": [
+		{"when": {"genitals": ["body"]}, "is": {"head_shape": [["boxy", 4.0]]}}]}})
+	t.check(bool(shape_odd["isError"]) and _text(shape_odd).contains("'other'") and bool(shape_rule["isError"])
+		and _text(shape_rule).contains("settled as the person is rolled") and ed.history._entries.size() == shape_steps,
+		"a word genitals cannot be is said, with those they can; so is a rule asking for 'body': a rolled person holds a kind",
+		_text(shape_rule))
+	var shape_mixed := _call(ed, "set_archetype", {"id": "soldier", "values": {"people": {"genitals": [["body", 16.0], ["other", 1.0], ["none", 1.0]]}}})
+	t.check(not bool(shape_mixed["isError"]) and ed.wardrobe.archetype("soldier").people.get("genitals") == [["body", 16], ["other", 1], ["none", 1]]
+		and (ed.archetypes.rows["genitals"] as ChoiceRow).tick.button_pressed == (ed.archetypes.archetype_id == "soldier"),
+		"a list with 'body', 'other' and a kind is taken, and the tab shows it", _text(shape_mixed).left(200))
+	ed.undo()
 
 	# Keeping one, and looking.
 	var rolled_five := ed.wardrobe.roll("soldier", 5)

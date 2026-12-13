@@ -200,7 +200,8 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   top"; and "Body age marks similar to the face also wouldn't be a bad addition"). `lowpoly/skin.py`, `LowpolySkin`.
   - **One skin for every body type** (owner, 2026-12: "Ideally I'd like a single skin that works on all body
     types"). Nothing in the marks asks about the body type, or whether a chest is a bust or flat: the same marks,
-    placed from each body's own measures. **Do not add a mark, a size or a shade for one body type.**
+    placed from each body's own measures. **Do not add a mark, a size or a shade for one body type.** (The shape
+    at the front, below, is the character's own choice; it only starts as the body type's.)
   - **Everyone** has a belly button (an oval) and two nipples. **A child** has the belly button alone.
   - **Everyone but a child also has a patch of pubic hair and, at the back, a dot low between the cheeks** (the
     anus), for a gag (owner, 2026-12: "On the skin, I think I want a hint of genitals/and or pubic hair, possibly
@@ -210,6 +211,27 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     mock-ups of the front (hair alone; hair and a short line; hair and a small shape) the owner chose the hair
     alone ("A is probably best"): it asks nothing about the body type. No control: clothes cover them, as any
     mark. **The blur is the game's to draw**; the editor shows them as they are. Never on a child.
+  - **The shape at the front (genitals) is the person's own: the same as the body type, masculine, feminine or
+    none** (owner, 2026-12, after the patch: "There should probably be a tacked on shape for genitals, one
+    masculine (penis and testicles) and one feminine (pubic mound, slightly raised, with line in the middle.)
+    Again, doesn't have to be detailed, just for something to be behind the blur"; and, asked whether it follows
+    the body type or is the character's choice: "B, with a "none" choice"). It is the one thing on the skin that
+    is real polygons standing out from the body: asked for by name, so the exception to "I don't want them as 3d
+    body mesh details".
+    - *Masculine*: a shaft hanging in front of a rounder shape, 66 triangles, 1.3 times the first mock-up ("The
+      male part should probably be larger"). *Feminine*: a low mound with a line down its middle, 52 triangles.
+      In the skin's own color, shaded round as the skin is; the line in the belly button's shade.
+    - **A character starts with "the same as the body type"**: masculine above the middle of the body type (51
+      to 100), feminine at the middle and below. A new character and one from an older file so have one with no
+      choice made, and it changes with the body type slider. Masculine, Feminine or None, once chosen, stands
+      whatever the body type.
+    - Placed from the body (heights by the hips band, how deep by the body's own skin at the middle), and every
+      corner follows the pelvis alone.
+    - **Shown only on bare skin**: 98% of a small disc of skin at the middle must be bare. Anything worn over
+      the hips (trousers, a skirt, a robe's skirt) has that skin, and the shape is not there at all: no garment
+      has a rule for it and nothing pokes through cloth.
+    - **Never on a child**, whatever is chosen (the choice is kept). Not in a print. The blur is the game's.
+    - **An archetype rolls it**: section 7.8.
   - **Muscle lines are the person's own: none or slight**, none to start with. Slight draws the collarbones and a
     short line down the middle of the chest; on the back a line down the spine and one for each shoulder blade.
   - **Age lines reach the body** for a senior and an elderly character: a crease across the belly and a line over
@@ -234,10 +256,12 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     those move differently (the waist, round a shoulder) a mark stands a little further off the skin, or the inside
     of a bend would swallow it. In every test pose and clip on the twelve key bodies no corner goes under the skin
     (`check.py`).
-  - 48 triangles for a belly button and nipples; 330 at the most (muscle lines, or elderly with them). They are made
-    with the face, not the clothes: a change of muscle lines or age dresses nothing again. They are not in a print.
+  - 70 triangles for a belly button, nipples, the patch and the dot; 278 at the most (muscle lines, or elderly with
+    them); the shape at the front adds 66 or 52. They are made with the face, not the clothes: a change of muscle
+    lines, age or genitals dresses nothing again. They are not in a print.
   - The file keeps muscle lines by name (version 28, `muscle`); an older character has none. An archetype can roll
-    them (section 7.8).
+    them (section 7.8). It keeps the shape at the front by name too (version 29, `genitals`: "body", "masculine",
+    "feminine" or "none"); an older character has "body", the same as its body type.
 - **Joints: the body is one skin that bends.** Each corner follows one part, or several in a fixed share (blended
   skinning). Rigid pieces with rounded ends were built and compared, and rejected for the body
   (`lowpoly/renders/joints_rigid_or_bend.png`). **Clothing may need to be different** from the body at the joints;
@@ -867,7 +891,9 @@ section 0); in an older file no character has them. A saved character can have a
 "none", "middle_aged", "senior" or "elderly"; section 0); in an older file no character has them. A saved character
 can be a child (version 26: `body_child`; section 0). **Archetypes** are kept in the file (version 27: `archetypes`;
 section 7.8); an older file has none. A saved character can have muscle lines (version 28: `muscle`, "none" or
-"slight"; section 0), and an archetype can roll them; in an older file no character has them.
+"slight"; section 0), and an archetype can roll them; in an older file no character has them. A saved character
+has genitals (version 29: `genitals`, "body" for the same as the body type, "masculine", "feminine" or "none";
+section 0), and an archetype rolls them; an older file's character has "body".
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
@@ -1160,6 +1186,14 @@ into the head), and one more skirt length (wardrobe file version 23):
   archetype id, number)`, or the node's `archetype_id` and `number`).
   - *People*: for each aspect (body, age, muscle lines, head, skin, hair, face), a range or a list of choices and
     how common each is. An aspect a group does not say keeps a new character's value (muscle lines: none).
+  - *Genitals are the one aspect with a rule of their own where no group says* (owner, 2026-12: "This needs to be
+    factored into archetypes, where the rule should be that genitals follow body type 95% of the time"): 19
+    people in 20 have the same as their body type, the 20th the other kind. A group can say instead, as for any
+    aspect, with five choices: Same as body type, Other than body type, Masculine, Feminine, None. The first two
+    are settled as a person is rolled, from the body type rolled before, so a rolled person always holds a kind
+    (masculine, feminine or none) and a rule can ask what it came out as. A rolled child has none. The tab shows
+    the rule where nobody says ("Same as body type 95%, Other than body type 5%"), and ticking the row keeps it
+    as it stood.
   - *Kit*: slots (clothes, a hat, each hand, a hip), each a list of choices of one or more items, the palettes
     each may come in, and how common; nothing is a choice.
   - *Groups under groups*: a group takes everything from the one above and says what differs (a region's people
@@ -1389,6 +1423,10 @@ Features (roughly in priority order):
 - **Muscle lines** is a menu just under Skin tone: None, Slight. One undo step ("Set muscle lines of Farmer"); the
   Who page gives it ("Muscle lines: Slight"). For a child it is grayed out where it stands and says why ("A child
   has no muscle lines. The choice is kept."). The person's own: the other tabs show the character with them.
+- **Genitals** is a menu just under Muscle lines: Same as body type, Masculine, Feminine, None. One undo step
+  ("Set genitals of Farmer"); the Who page gives it, and which kind the body type gives ("Genitals: Same as body
+  type (masculine)"). For a child it is grayed out where it stands and says why ("A child has none. The choice is
+  kept."). The shape shows on the bare figure only: try it with the outfit set to none.
 - **Wardrobe panel:** items list (category, **layer**). The Clothes tab's
   list and the Character tab's both put clothes under a heading for each layer, the outermost at the top, so the
   order read down the list is the order seen on the figure.

@@ -896,6 +896,7 @@ static func _marks_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		req.hair_color = String(case_["hair"])
 		req.muscle = String(case_["muscle"])
 		req.age_lines = String(case_["age_lines"])
+		req.genitals = String(case_.get("genitals", LowpolySkin.NO_SHAPE))
 		var worn: Array[String] = []
 		for pair in case_["worn"]:
 			req.worn.append({"item": String(pair[0]), "palette": String(pair[1])})
@@ -903,9 +904,9 @@ static func _marks_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		var f := LowpolyAssembler.assemble(library, req)
 		var want: Array = case_["polygons"]
 		var mine := _polygons_of(f, [LowpolySkin.PIECE])
-		var label := "%s, %s, %s skin, muscle lines %s, age lines %s: %d polygons of skin marks" % [case_["body"],
+		var label := "%s, %s, %s skin, muscle lines %s, age lines %s, genitals %s: %d polygons of skin marks" % [case_["body"],
 			"bare" if worn.is_empty() else ", ".join(worn), case_["skin"], LowpolySkin.words(req.muscle).to_lower(),
-			LowpolyAge.words(req.age_lines).to_lower(), want.size()]
+			LowpolyAge.words(req.age_lines).to_lower(), req.genitals, want.size()]
 		if mine.size() != want.size():
 			t.check(false, label, "%d polygons" % mine.size())
 			continue
@@ -937,6 +938,86 @@ static func _marks_against_python(t: TestReport, library: LowpolyLibrary, wardro
 		t.check(wrong.is_empty() and worst <= tolerance and off <= 1e-5,
 			label + " as lowpoly/ lays them (colors, corners within %s, the parts each corner follows)" % tolerance,
 			wrong if not wrong.is_empty() else "corners off by %f, shares by %f" % [worst, off])
+
+
+## The rules of the shape at the front (LowpolySkin.shape), on a few figures.
+static func _shape_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+	var req := CharacterRequest.new()
+	req.body_id = "male_heavy"
+	req.head_shape = "round"
+	req.wardrobe = wardrobe
+	var none := _polygons_of(LowpolyAssembler.assemble(library, req), [LowpolySkin.PIECE]).size()
+	var counts := {}
+	var welded := true
+	var skin: Color = GameColors.skin_tones(req.skin_tone)[1]
+	var colors_ok := true
+	for kind in [LowpolySkin.MASCULINE, LowpolySkin.FEMININE]:
+		req.genitals = kind
+		var f := LowpolyAssembler.assemble(library, req)
+		var marks := _polygons_of(f, [LowpolySkin.PIECE])
+		var added := marks.slice(none)
+		counts[kind] = added.size()
+		var used := {}                       # a corner's number -> how many of the shape's polygons use it
+		var uses := 0
+		for p in added:
+			var c := p["color"] as Color
+			colors_ok = colors_ok and (c == skin or (kind == LowpolySkin.FEMININE and c == LowpolySkin.color(skin, "navel"))) \
+				and String(p["part"]) == LowpolySkin.PELVIS and String(p["role"]) == LowpolySkin.ROLE
+			for k in p["corners"]:
+				used[k] = int(used.get(k, 0)) + 1
+				uses += 1
+				var follows: Dictionary = f.weights[k]
+				welded = welded and follows.size() == 1 and float(follows.get(LowpolySkin.PELVIS, 0.0)) == 1.0
+		welded = welded and uses >= 3 * used.size()
+	t.check(int(counts[LowpolySkin.MASCULINE]) > 0 and int(counts[LowpolySkin.FEMININE]) > 0 and welded and colors_ok,
+		"the masculine and the feminine shape are each a few polygons after the marks, in the skin's color (the feminine one's "
+		+ "line darker), every corner following the pelvis alone, and its polygons sharing their corners (so it is shaded round)",
+		"%s polygons" % [counts])
+	req.genitals = LowpolySkin.MASCULINE
+	var same_dress := LowpolyAssembler.dress_key(req) == LowpolyAssembler.dress_key(CharacterRequest.make("male_heavy", "round", wardrobe))
+	req.worn = [{"item": "trousers", "palette": "default"}]
+	var trousers := _polygons_of(LowpolyAssembler.assemble(library, req), [LowpolySkin.PIECE])
+	var low := INF
+	var f2 := LowpolyAssembler.assemble(library, req)
+	for p in _polygons_of(f2, [LowpolySkin.PIECE]):
+		for k in p["corners"]:
+			low = minf(low, f2.point64(k)[2])
+	req.worn = [{"item": "shirt", "palette": "default"}]
+	var shirt := _polygons_of(LowpolyAssembler.assemble(library, req), [LowpolySkin.PIECE]).size()
+	req.genitals = LowpolySkin.NO_SHAPE
+	var shirt_none := _polygons_of(LowpolyAssembler.assemble(library, req), [LowpolySkin.PIECE]).size()
+	t.check(same_dress and low > 13.0 and shirt - shirt_none == int(counts[LowpolySkin.MASCULINE]),
+		"the shape is there only where the hips are bare: gone under trousers, there under a shirt alone; the figure is not "
+		+ "dressed again for it", "under trousers the lowest mark is at %.2f (%d marks); a shirt alone adds %d" % [low,
+		trousers.size(), shirt - shirt_none])
+	req.worn = []
+	req.body_id = LowpolyLibrary.CHILD
+	req.genitals = LowpolySkin.MASCULINE
+	var child := _polygons_of(LowpolyAssembler.assemble(library, req), [LowpolySkin.PIECE]).size()
+	req.genitals = LowpolySkin.NO_SHAPE
+	var child_none := _polygons_of(LowpolyAssembler.assemble(library, req), [LowpolySkin.PIECE]).size()
+	t.check(child == child_none and LowpolySkin.shape(library.body(LowpolyLibrary.CHILD), library.region_map(), LowpolySkin.FEMININE).is_empty(),
+		"a child has no shape, whatever is asked for", "%d polygons of marks with one asked for, %d without" % [child, child_none])
+	var who := CharacterDef.create("who", "Who")
+	var starts := who.genitals == LowpolySkin.AS_BODY
+	who.body_type = 51
+	var above := who.genitals_kind()
+	who.body_type = 50
+	var middle := who.genitals_kind()
+	who.genitals = LowpolySkin.MASCULINE
+	var own := who.genitals_kind()
+	who.genitals = LowpolySkin.NO_SHAPE
+	var no := who.genitals_kind()
+	who.genitals = "something else"
+	var other := who.genitals_kind()
+	who.genitals = LowpolySkin.FEMININE
+	who.body_child = true
+	t.check(starts and above == LowpolySkin.MASCULINE and middle == LowpolySkin.FEMININE and own == LowpolySkin.MASCULINE
+		and no == LowpolySkin.NO_SHAPE and other == LowpolySkin.FEMININE and who.genitals_kind() == LowpolySkin.NO_SHAPE
+		and who.make_request(wardrobe).genitals == LowpolySkin.NO_SHAPE,
+		"a character starts with the same as its body type: masculine above the middle, feminine at it and below; its own "
+		+ "choice stands whatever the body type; a child has none",
+		"starts %s; at 51 %s, at 50 %s; chosen %s, none %s, a word that is no choice %s" % [who.genitals, above, middle, own, no, other])
 
 
 ## The rules of skin marks themselves, on a few figures.
@@ -999,6 +1080,7 @@ static func _mark_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 		"%d polygons" % _polygons_of(covered, [LowpolySkin.PIECE]).size())
 	t.check(LowpolySkin.clean("bulging") == LowpolySkin.NONE and LowpolySkin.words("slight") == "Slight",
 		"a muscle value that is neither none nor slight is none")
+	_shape_rules(t, library, wardrobe)
 	# a click on a mark picks the skin under it
 	var rig := LowpolyRig.new()
 	rig.build(plain)

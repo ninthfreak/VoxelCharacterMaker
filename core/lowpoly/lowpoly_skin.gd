@@ -24,6 +24,18 @@ extends RefCounted
 ## color, the patch of hair the character's hair color). A mark is lit by the way its own triangle faces, not by
 ## the rounded shading of the skin round it: on skin that faces down it would be darker than its color, so none is
 ## put there (no line under a chest).
+##
+## THE SHAPE AT THE FRONT (genitals) is the one thing here that is not flat (owner, 2026-12: "There should probably
+## be a tacked on shape for genitals, one masculine (penis and testicles) and one feminine (pubic mound, slightly
+## raised, with line in the middle.) Again, doesn't have to be detailed, just for something to be behind the blur").
+## Which one is the character's own, not the body type's (owner: "B, with a "none" choice"): CharacterDef.genitals
+## is one of GENITALS_CHOICES and starts as "the same as the body type"; what is drawn is a kind, one of GENITALS
+## (genitals_of). Masculine is a shaft hanging in front of a rounder shape (MASC, 66 triangles; 1.3 times the first
+## mock-up, owner: "The male part should probably be larger"), feminine a low mound with a line down its middle
+## (FEM, 52). Real polygons in the skin's color, placed from the hips band and the body's own skin at the middle
+## (depth), every corner on the pelvis alone, their corners shared so that the rig shades them round. Shown only
+## where a disc of skin at the middle (ROOT) is bare, BARE of it at least: anything worn over the hips has that
+## skin, and the shape is not there. Never on a child. An archetype rolls it (Archetype.GENITALS_UNSAID).
 
 const NONE := "none"
 const SLIGHT := "slight"
@@ -50,6 +62,40 @@ const SIDES := 8                    ## the corners of a disc
 ## A mark's polygons are this piece, with this role (LowpolyFigure.polygons).
 const PIECE := "mark"
 const ROLE := "mark"
+## The shape at the front (see the top): the names it is built from.
+const NO_SHAPE := "none"
+const MASCULINE := "masculine"
+const FEMININE := "feminine"
+const GENITALS: Array[String] = ["none", "masculine", "feminine"]
+## A character's own value has one more, the one it starts with: the masculine shape on a body type above the
+## middle, the feminine one otherwise (genitals_of). The names a file keeps, and what the editor calls them.
+const AS_BODY := "body"
+const GENITALS_CHOICES: Array[String] = ["body", "masculine", "feminine", "none"]
+const GENITALS_WORDS := {"body": "Same as body type", "masculine": "Masculine", "feminine": "Feminine", "none": "None"}
+const ROOT := [10.6, 0.45]          ## the skin a shape hangs from: a disc at the middle (its height, its radius) ...
+const BARE := 0.98                  ## ... of which at least this share must be bare skin, or the shape is not there
+const PELVIS := "pelvis"            ## the part a shape follows
+## The masculine shape: a shaft hanging in front of a rounder shape. Heights are the average body's; depths are from
+## the skin at the middle, at `top` (less is further forward).
+##   round        the rounder shape's middle: behind the skin, below the top; half its width, height, depth
+##   round_rings  its rings: above its middle (a share of half its height), its size against the widest
+##   shaft        half its width, half its depth, its length; the depth of its top and of its end
+##   shaft_rings  its rings: how far along, its size
+const MASC := {"top": 10.9, "sides": 6, "round": [0.30, 1.30, 0.988, 0.65, 0.676],
+	"round_rings": [[0.62, 0.72], [0.0, 1.0], [-0.62, 0.74]], "shaft": [0.468, 0.442, 1.586, 0.05, -0.506],
+	"shaft_rings": [[0.0, 1.0], [0.86, 0.94], [0.97, 0.6]]}
+## The feminine shape: a low mound in the hollow under the hips' front, with a line down its middle.
+##   rows    height, half width, how far the middle stands out
+##   line    half its width, how deep it lies in the mound
+##   sink    how far under the skin the mound's rim is
+##   reach   the rim is at most this far behind the middle's own line
+##   base    the middle's own line runs straight through the skin at these two heights
+##   round   how far from the middle toward the rim the corner between them stands back
+##   end     the point that closes the bottom: its height; behind the middle's line at this height, by this much
+##   inside  a point inside the body, for telling which way a polygon faces: its height, behind the middle's line
+const FEM := {"rows": [[10.95, 1.25, 0.0], [10.62, 1.10, 0.26], [10.28, 0.85, 0.36], [9.96, 0.50, 0.32], [9.72, 0.16, 0.12]],
+	"line": [0.075, 0.07], "sink": 0.10, "reach": 0.6, "base": [10.95, 10.2], "round": 0.25, "end": [9.55, 9.6, 0.25],
+	"inside": [10.3, 1.0]}
 const CX := 12.0
 const CY := 12.0
 
@@ -62,6 +108,33 @@ static func clean(muscle: String) -> String:
 ## Muscle lines in words: "Slight", "None".
 static func words(muscle: String) -> String:
 	return String(WORDS[clean(muscle)])
+
+
+## One of GENITALS; anything else is none.
+static func clean_genitals(kind: String) -> String:
+	return kind if GENITALS.has(kind) else NO_SHAPE
+
+
+## One of GENITALS_CHOICES, a character's own value; anything else is the one a character starts with.
+static func clean_choice(choice: String) -> String:
+	return choice if GENITALS_CHOICES.has(choice) else AS_BODY
+
+
+## The shape a body type has when the character's value says "same as body type": the masculine one above the
+## middle (0 feminine to 100 masculine, as CharacterDef.body_type), the feminine one otherwise.
+static func by_body_type(body_type: int) -> String:
+	return MASCULINE if body_type > 50 else FEMININE
+
+
+## The shape a character's value gives on its body type: one of GENITALS.
+static func genitals_of(choice: String, body_type: int) -> String:
+	choice = clean_choice(choice)
+	return by_body_type(body_type) if choice == AS_BODY else choice
+
+
+## A character's value in words: "Same as body type", "Masculine", "Feminine", "None".
+static func genitals_words(choice: String) -> String:
+	return String(GENITALS_WORDS[clean_choice(choice)])
 
 
 ## A mark's color: the skin's, darker, rounded as Python rounds (half to even).
@@ -420,6 +493,211 @@ static func _laid(piece: PackedFloat64Array, seen: Array, origin: PackedFloat64A
 	return out
 
 
+# ---------------------------------------------------------------------------------- the shape at the front ---
+
+## Every triangle of the body's own skin, whatever is worn over it: [[a, b, c], ...] (each x, y, z), a fan from each
+## polygon's first corner.
+static func body_triangles(body: LowpolyLibrary.Body) -> Array:
+	var out: Array = []
+	for q in body.polygons:
+		if String(q["piece"]) != "skin":
+			continue
+		var c: PackedInt32Array = q["corners"]
+		for k in range(1, c.size() - 1):
+			out.append([Vec64.at(body.points64, c[0]), Vec64.at(body.points64, c[k]), Vec64.at(body.points64, c[k + 1])])
+	return out
+
+
+## How deep (y) the skin nearest the front is at (x, z); NAN where there is none.
+static func depth(tris: Array, x: float, z: float) -> float:
+	var best := NAN
+	for tri in tris:
+		var a: PackedFloat64Array = tri[0]
+		var b: PackedFloat64Array = tri[1]
+		var c: PackedFloat64Array = tri[2]
+		var d := (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
+		if absf(d) < 1e-12:
+			continue
+		var w1 := ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / d
+		var w2 := ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / d
+		if w1 < -1e-9 or w2 < -1e-9 or w1 + w2 > 1.0 + 1e-9:
+			continue
+		var y := a[1] + w1 * (b[1] - a[1]) + w2 * (c[1] - a[1])
+		if is_nan(best) or y < best:
+			best = y
+	return best
+
+
+## A polygon (its corners, each x, y, z) turned to face away from a point inside its shape.
+static func _outward(pts: Array, inside: PackedFloat64Array) -> Array:
+	var n := Vec64.cross(Vec64.sub(pts[1], pts[0]), Vec64.sub(pts[2], pts[0]))
+	var mid := Vec64.v(0.0, 0.0, 0.0)
+	for p in pts:
+		mid = Vec64.add(mid, p)
+	mid = Vec64.div(mid, float(pts.size()))
+	if Vec64.dot(n, Vec64.sub(mid, inside)) > 0.0:
+		return pts
+	var back := pts.duplicate()
+	back.reverse()
+	return back
+
+
+## A ring's corners round c, in the plane square to `run` (which has no part across): `a` across, `d` the other way.
+static func _ring(c: PackedFloat64Array, a: float, d: float, run: PackedFloat64Array, sides: int) -> Array:
+	var ln := sqrt(run[1] * run[1] + run[2] * run[2])
+	var vy := run[2] / ln
+	var vz := -run[1] / ln
+	var out: Array = []
+	for k in sides:
+		var t := 2.0 * PI * (k + 0.5) / sides
+		out.append(Vec64.v(c[0] + a * cos(t), c[1] + d * sin(t) * vy, c[2] + d * sin(t) * vz))
+	return out
+
+
+## Polygons round a run of rings (each [its middle, half its width, half its depth, the way its run goes]), four
+## corners each between two rings; `first` and `last` are the points that close the ends (empty: left open, inside
+## the body).
+static func _lathe(rings: Array, sides: int, first: PackedFloat64Array, last: PackedFloat64Array) -> Array:
+	var made: Array = []
+	var mid := Vec64.v(0.0, 0.0, 0.0)
+	for r in rings:
+		made.append(_ring(r[0], float(r[1]), float(r[2]), r[3], sides))
+		mid = Vec64.add(mid, r[0])
+	mid = Vec64.div(mid, float(rings.size()))
+	var out: Array = []
+	for i in made.size() - 1:
+		var r0: Array = made[i]
+		var r1: Array = made[i + 1]
+		for k in sides:
+			out.append(_outward([r0[k], r0[(k + 1) % sides], r1[(k + 1) % sides], r1[k]], mid))
+	var ends := [[first, made[0]], [last, made[-1]]]
+	for e in ends:
+		var point: PackedFloat64Array = e[0]
+		if point.is_empty():
+			continue
+		var ring: Array = e[1]
+		for k in sides:
+			out.append(_outward([point, ring[k], ring[(k + 1) % sides]], mid))
+	return out
+
+
+## [[corners, shade], ...]: the rounder shape, then the shaft over its front.
+static func _masculine(fr: Dictionary, tris: Array) -> Array:
+	var top := height(fr, float(MASC["top"]))
+	var ys := depth(tris, CX, top)
+	if is_nan(ys):
+		return []
+	var sides := int(MASC["sides"])
+	var m: Array = MASC["round"]
+	var a := float(m[2])
+	var h := float(m[3])
+	var d := float(m[4])
+	var c := Vec64.v(CX, ys + float(m[0]), top - float(m[1]))
+	var down := Vec64.v(0.0, 0.0, -1.0)
+	var rings: Array = []
+	for r in MASC["round_rings"]:
+		rings.append([Vec64.v(c[0], c[1], c[2] + float(r[0]) * h), a * float(r[1]), d * float(r[1]), down])
+	var polys := _lathe(rings, sides, Vec64.v(c[0], c[1], c[2] + h), Vec64.v(c[0], c[1], c[2] - h))
+	var sh: Array = MASC["shaft"]
+	a = float(sh[0])
+	d = float(sh[1])
+	var p0 := Vec64.v(CX, ys + float(sh[3]), top)
+	var p1 := Vec64.v(CX, ys + float(sh[4]), top - float(sh[2]))
+	var run := Vec64.sub(p1, p0)
+	rings = []
+	for r in MASC["shaft_rings"]:
+		rings.append([Vec64.add(p0, Vec64.mul(run, float(r[0]))), a * float(r[1]), d * float(r[1]), run])
+	polys.append_array(_lathe(rings, sides, PackedFloat64Array(), p1))
+	var out: Array = []
+	for p in polys:
+		out.append([p, "skin"])
+	return out
+
+
+## [[corners, shade], ...]: the mound, row by row from the top, six polygons across (the two in the middle are the
+## line), then the six that close its bottom to a point.
+static func _feminine(fr: Dictionary, tris: Array) -> Array:
+	var z_a := height(fr, float(FEM["base"][0]))
+	var z_b := height(fr, float(FEM["base"][1]))
+	var y_a := depth(tris, CX, z_a)
+	var y_b := depth(tris, CX, z_b)
+	if is_nan(y_a) or is_nan(y_b):
+		return []
+	var base := func(z: float) -> float:                               # the skin at the middle, straight on past the fold
+		return y_a + (y_b - y_a) * (z_a - z) / (z_a - z_b)
+	var g := float(FEM["line"][0])
+	var deep := float(FEM["line"][1])
+	var reach := float(FEM["reach"])
+	var sink := float(FEM["sink"])
+	var rounded := float(FEM["round"])
+	var rim := func(x: float, z: float) -> float:
+		var y := depth(tris, CX + x, z)
+		return (float(base.call(z)) if is_nan(y) else minf(y, float(base.call(z)) + reach)) + sink
+	var grid: Array = []
+	var rows: Array = FEM["rows"]
+	for k in rows.size():
+		var z := height(fr, float(rows[k][0]))
+		var w := float(rows[k][1])
+		var yc := float(base.call(z)) - float(rows[k][2])
+		var gk := 0.0 if k == 0 else g                                  # the line starts at a point, at the top
+		var dk := 0.0 if k == 0 else deep
+		var left := float(rim.call(-w, z))
+		var right := float(rim.call(w, z))
+		grid.append([Vec64.v(CX - w, left, z), Vec64.v(CX - 0.5 * w, yc + rounded * (left - yc), z), Vec64.v(CX - gk, yc, z),
+			Vec64.v(CX, yc + dk, z),
+			Vec64.v(CX + gk, yc, z), Vec64.v(CX + 0.5 * w, yc + rounded * (right - yc), z), Vec64.v(CX + w, right, z)])
+	var z_in := height(fr, float(FEM["inside"][0]))
+	var inside := Vec64.v(CX, float(base.call(z_in)) + float(FEM["inside"][1]), z_in)
+	var out: Array = []
+	for i in grid.size() - 1:
+		var r0: Array = grid[i]
+		var r1: Array = grid[i + 1]
+		for k in 6:
+			var quad: Array = [r0[k], r0[k + 1], r1[k + 1], r1[k]]
+			if Vec64.norm(Vec64.sub(quad[0], quad[1])) < 1e-9:           # the top row's two in the middle start at one point
+				quad = quad.slice(1)
+			out.append([_outward(quad, inside), "cleft" if k == 2 or k == 3 else "skin"])
+	var end := Vec64.v(CX, float(base.call(height(fr, float(FEM["end"][1])))) + float(FEM["end"][2]), height(fr, float(FEM["end"][0])))
+	var last: Array = grid[-1]
+	for k in 6:
+		out.append([_outward([last[k], last[k + 1], end], inside), "cleft" if k == 2 or k == 3 else "skin"])
+	return out
+
+
+## The shape at the front of this body, standing: [[corners in 3D (each x, y, z), shade ("skin": the skin's own
+## color; "cleft": the line's)], ...], facing out. kind: one of GENITALS. Nothing for none, and nothing on a child.
+static func shape(body: LowpolyLibrary.Body, regions: RegionMap, kind: String) -> Array:
+	kind = clean_genitals(kind)
+	if kind == NO_SHAPE or body == null or regions == null:
+		return []
+	var fr := frame(body, regions)
+	if bool(fr["child"]) or (fr["tip"] as PackedFloat64Array).is_empty():
+		return []
+	var tris := body_triangles(body)
+	return _masculine(fr, tris) if kind == MASCULINE else _feminine(fr, tris)
+
+
+## How much of the skin a shape hangs from is bare (0 to 1): the share of a disc at the middle (ROOT), seen from the
+## front, that lies on bare skin as the figure's first `count` polygons draw it. Anything worn over the hips takes
+## that skin.
+static func bare_at_root(f: LowpolyFigure, count: int, body: LowpolyLibrary.Body, regions: RegionMap) -> float:
+	var fr := frame(body, regions)
+	var origin := Vec64.v(CX, CY, 0.0)
+	var v := view("front")
+	var across: PackedFloat64Array = v[0]
+	var way: PackedFloat64Array = v[1]
+	var disc := _disc(0.0, height(fr, float(ROOT[0])), float(ROOT[1]))
+	var got := 0.0
+	for piece in _laid(disc, _seen(skin_triangles(f, count), origin, across, way), origin, across, way):
+		var p: PackedFloat64Array = piece[0]
+		var flat := PackedFloat64Array()
+		for i in p.size() / 3:
+			flat.append(Vec64.dot(Vec64.sub(Vec64.at(p, i), origin), across))
+			flat.append(p[3 * i + 2])
+		got += LowpolyFace._area(flat)
+	return got / LowpolyFace._area(disc)
+
+
 ## Each mark as laid: [[its pieces on the skin [[corners in 3D, the parts each follows, the part], ...], its shade],
 ## ...], in the order of marks(). The figure's first `count` polygons are its body and what is worn on it.
 static func laid(f: LowpolyFigure, count: int, body: LowpolyLibrary.Body, regions: RegionMap, muscle: String = NONE,
@@ -445,11 +723,12 @@ static func laid(f: LowpolyFigure, count: int, body: LowpolyLibrary.Body, region
 
 
 ## A character's skin marks, added to its figure as polygons of their own (piece PIECE, role ROLE, each corner
-## following the parts of the skin under it), laid on the bare skin of the figure's first `count` polygons.
+## following the parts of the skin under it), laid on the bare skin of the figure's first `count` polygons; and after
+## them the shape at its front, which follows the pelvis and is there only where the skin it hangs from is bare.
 ## body: the figure's body; skin: the character's skin color; hair: their hair color (the patch of pubic hair);
-## muscle: one of MUSCLE; age: one of LowpolyAge.AGES.
+## muscle: one of MUSCLE; age: one of LowpolyAge.AGES; genitals: one of GENITALS.
 static func add(f: LowpolyFigure, count: int, body: LowpolyLibrary.Body, regions: RegionMap, muscle: String, age: String,
-		skin: Color, hair: Color) -> void:
+		skin: Color, hair: Color, genitals: String = NO_SHAPE) -> void:
 	if body == null or regions == null:
 		return
 	age = LowpolyAge.clean(age)
@@ -464,3 +743,18 @@ static func add(f: LowpolyFigure, count: int, body: LowpolyLibrary.Body, regions
 				corners.push_back(f.add_point(Vec64.v(p[3 * i], p[3 * i + 1], p[3 * i + 2]), follows[i]))
 			f.polygons.append({"corners": corners, "color": rgb, "region": "", "part": String(piece[2]),
 				"piece": PIECE, "hidden": false, "by": "", "at": "", "unlit": false, "role": ROLE})
+	var made := shape(body, regions, genitals)
+	if made.is_empty() or bare_at_root(f, count, body, regions) < BARE:
+		return
+	var colors := {"skin": skin, "cleft": color(skin, "navel")}
+	var known := {}                     # a corner of the shape -> its number: its polygons share it, and so its shading
+	for piece in made:
+		var corners := PackedInt32Array()
+		for p in piece[0]:
+			var at: PackedFloat64Array = p
+			var key := "%.9f %.9f %.9f" % [at[0], at[1], at[2]]
+			if not known.has(key):
+				known[key] = f.add_point(at, {PELVIS: 1.0})
+			corners.push_back(int(known[key]))
+		f.polygons.append({"corners": corners, "color": colors[String(piece[1])], "region": "", "part": PELVIS,
+			"piece": PIECE, "hidden": false, "by": "", "at": "", "unlit": false, "role": ROLE})

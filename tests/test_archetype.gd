@@ -196,6 +196,61 @@ static func _same_each_time(t: TestReport) -> void:
 		only_muscle = only_muscle and before == after
 	t.check(only_muscle, "a list of muscle lines: everybody has them and is otherwise who they were; with no list, nobody has them")
 
+	# Genitals (LowpolySkin; an aspect since version 29): where nobody says, as the body type 19 times in 20
+	# (owner: "the rule should be that genitals follow body type 95% of the time").
+	var crowd := 2000
+	var as_body := 0
+	var a_kind := true
+	var both := {}
+	for number in range(1, crowd + 1):
+		var who := w.roll("villager", number)
+		a_kind = a_kind and who.genitals in [LowpolySkin.MASCULINE, LowpolySkin.FEMININE] and who.genitals_kind() == who.genitals
+		as_body += 1 if who.genitals == LowpolySkin.by_body_type(who.body_type) else 0
+		both[who.genitals] = true
+	t.check(a_kind and both.size() == 2, "nobody says what genitals are: every rolled person holds a kind, masculine or feminine")
+	t.check(as_body > crowd * 0.935 and as_body < crowd * 0.965,
+		"and of %d people about 95 in 100 have their body type's" % crowd, "%.1f in 100" % (100.0 * as_body / crowd))
+	t.check(Archetype.GENITALS_CHOICES == ["body", "other", "masculine", "feminine", "none"]
+		and Archetype.GENITALS_CHOICES.map(func(g: String) -> String: return Archetype.genitals_words(g))
+			== ["Same as body type", "Other than body type", "Masculine", "Feminine", "None"]
+		and Archetype.genitals_given("body", 80) == "masculine" and Archetype.genitals_given("other", 80) == "feminine"
+		and Archetype.genitals_given("body", 50) == "feminine" and Archetype.genitals_given("other", 50) == "masculine"
+		and Archetype.genitals_given("none", 80) == "none" and Archetype.genitals_given("feminine", 80) == "feminine",
+		"a choice is a kind, or 'same as body type' or 'other than body type', which are settled from the body type rolled")
+	var came := {}
+	for choice in Archetype.GENITALS_CHOICES:
+		var one := Wardrobe.create_default()
+		(one.archetype("people").people as Dictionary)["genitals"] = [[choice, 4]]
+		var right := true
+		for i in people.size():
+			var now := one.roll("villager", i + 1)
+			var before := people[i].to_json()
+			var after := now.to_json()
+			right = right and now.genitals == Archetype.genitals_given(choice, now.body_type)
+			before.erase("genitals")
+			after.erase("genitals")
+			right = right and before == after
+		came[choice] = right
+	t.check(not came.values().has(false),
+		"a group's own list takes the rule's place: everybody has what it says and is otherwise who they were", str(came))
+	var asked := Wardrobe.create_default()
+	(asked.archetype("people").rules as Array).append({"when": {"genitals": ["feminine"]}, "is": {"head_shape": [["heart", 4]]}})
+	(asked.archetype("people").rules as Array).append({"when": {"genitals": ["masculine"]}, "is": {"head_shape": [["boxy", 4]]}})
+	var seen := true
+	for i in people.size():
+		var now := asked.roll("villager", i + 1)
+		seen = seen and now.genitals == people[i].genitals and now.head_shape == ("heart" if now.genitals == "feminine" else "boxy")
+	t.check(seen, "a rule can ask what they came out as: a kind, whether or not it is the body type's")
+	var young := Wardrobe.create_default()
+	(young.archetype("people").people as Dictionary)["body_child"] = [[true, 4]]
+	(young.archetype("people").people as Dictionary)["genitals"] = [["masculine", 4]]
+	var no_child_has := true
+	for number in range(1, 9):
+		var kid := young.roll("villager", number)
+		no_child_has = no_child_has and kid.body_child and kid.genitals_kind() == LowpolySkin.NO_SHAPE \
+			and kid.make_request(young).genitals == LowpolySkin.NO_SHAPE
+	t.check(no_child_has, "a rolled child has none, whatever a group says")
+
 
 static func _among(spec: Array, value: Variant) -> bool:
 	for entry in spec:

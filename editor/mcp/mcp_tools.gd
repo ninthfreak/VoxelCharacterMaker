@@ -152,6 +152,9 @@ func character_fields() -> Dictionary:
 	f["muscle"] = {"is": "Muscle lines on the bare skin of the body: collarbones, the middle of the chest and the back, the "
 		+ "same on every body type. Everyone has a belly button and nipples without it. Clothes cover them; a child has none.",
 		"values": LowpolySkin.MUSCLE}
+	f["genitals"] = {"is": "The simple shape at the front of the bare body, for the game to blur: 'body' is the same as "
+		+ "the body type (masculine above 50, feminine otherwise), the start for every character. Anything worn over the "
+		+ "hips covers it; a child has none.", "values": LowpolySkin.GENITALS_CHOICES}
 	var sets: Array = [""]
 	sets.append_array(w.eye_set_ids())
 	f["eye_set_id"] = {"is": "The eye set ('' for the wardrobe's first).", "values": sets}

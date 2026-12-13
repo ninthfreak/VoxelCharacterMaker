@@ -75,6 +75,9 @@ var long_lashes: bool = false
 var age_lines: String = LowpolyAge.NONE
 ## The character's muscle lines (LowpolySkin.MUSCLE): "none" or "slight".
 var muscle: String = LowpolySkin.NONE
+## The shape at the character's front (LowpolySkin.GENITALS): "none", "masculine" or "feminine". What the character's
+## own value came to on its body type (CharacterDef.genitals); there only where the hips are bare.
+var genitals: String = LowpolySkin.NO_SHAPE
 ## Only this item of the clothes is worn, for the editor's "solo an item"; hair and facial hair stay. "" = all.
 var solo_item: String = ""
 

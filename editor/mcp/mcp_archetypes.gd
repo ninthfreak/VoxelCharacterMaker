@@ -85,6 +85,8 @@ func _words_of(aspect: String, fields: Dictionary) -> Array:
 		return HairSettings.style_names()
 	if Archetype.NUMBERS.has(aspect) or Archetype.SWITCHES.has(aspect) or aspect == Archetype.FACIAL_HAIR:
 		return []
+	if aspect == Archetype.GENITALS:
+		return Archetype.GENITALS_CHOICES
 	return (fields.get(aspect, {}) as Dictionary).get("values", [])
 
 
@@ -115,7 +117,12 @@ func reference_topic() -> Dictionary:
 			entry["a_choice_is"] = "one of the words" + (", or any of the 64 colors by name" if bool(f.get("or_any_color", false))
 				else "") + ("" if set_fields(aspect).is_empty() else "; or a set of: %s (it must give '%s')" % [
 				", ".join(PackedStringArray(set_fields(aspect))), aspect])
-			entry["words"] = f.get("values", [])
+			entry["words"] = _words_of(aspect, fields)
+			if aspect == Archetype.GENITALS:
+				entry["is"] = "The simple shape at the front of the bare body, for the game to blur. 'body' is the same as " \
+					+ "the body type, 'other' the kind the body type has not; a rolled person holds a kind (masculine, " \
+					+ "feminine or none), and that is what a rule's 'when' asks. An archetype that does not say has " \
+					+ "[[\"body\", 19], [\"other\", 1]]: 19 in 20 the same as the body type. A child has none."
 		aspects.append(entry)
 	var places: Array = [Archetype.WORN]
 	places.append_array(Archetype.PLACES.keys())
@@ -130,7 +137,7 @@ func reference_topic() -> Dictionary:
 			"people": "{aspect: what it can be}. A list of [choice, how common]: [[\"pale\", 4], [\"tan\", 1]]. For "
 				+ "body_type, body_build, scale and eye_size also one range, {\"from\": 60, \"to\": 100}, or ranges as "
 				+ "choices, [[{\"from\": 60, \"to\": 100}, 4], [{\"from\": 0, \"to\": 40}, 1]]. An aspect no group says "
-				+ "stays as a new character has it. In set_archetype only the aspects given change; null takes one out, "
+				+ "stays as a new character has it (but genitals: see the aspect). In set_archetype only the aspects given change; null takes one out, "
 				+ "so that it comes from the group above again.",
 			"kit": "The whole list of slots, filled in order: {\"slot\": a name, \"at\": a place, \"choices\": "
 				+ "[[pieces, how common], ...]}. pieces is a list of {\"item\": id, \"palettes\": [names]}: every piece "
@@ -511,7 +518,10 @@ func _check_rules(rules: Variant, fields: Dictionary, out: Array[String]) -> voi
 				out.append("%s: a list of the words it may be, with at least one, not %s." % [at, JSON.stringify(want)])
 			else:
 				for word in (want as Array):
-					if word is String:
+					if k == Archetype.GENITALS and word is String and not LowpolySkin.GENITALS.has(word):
+						out.append("%s: a rolled person's genitals are one of %s, not %s ('body' and 'other' are settled as "
+							% [at, McpTools._quote(LowpolySkin.GENITALS), JSON.stringify(word)] + "the person is rolled).")
+					elif word is String:
 						_check_choice(k, word, fields, at, out)
 					else:
 						out.append("%s: a list of words, not %s." % [at, JSON.stringify(word)])
@@ -707,9 +717,9 @@ func roll_archetype(args: Dictionary) -> Dictionary:
 			_count(tally, "body_build", _band(who.body_build))
 		if not who.body_child:
 			_count(tally, "body_type", _band(who.body_type))
-		for aspect in ["scale", "age_lines", "muscle", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_size",
+		for aspect in ["scale", "age_lines", "muscle", "genitals", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_size",
 				"long_lashes", "glasses", "mask", "lids", "mouth"]:
-			_count(tally, aspect, str(who.get(aspect)))
+			_count(tally, aspect, who.genitals_kind() if aspect == Archetype.GENITALS else str(who.get(aspect)))   # a child: none
 		var style := HairSettings.style_of(who.hair_chosen())     # a stock style by its name, as the lists say it
 		_count(tally, "hair", style if not style.is_empty() else HairSettings.describe(who.hair_chosen()))
 		_count(tally, "facial_hair", FacialHairSettings.describe(who.facial()))

@@ -73,6 +73,11 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
   the back the spine and shoulder blades; a senior's or an elderly character's age lines reach the belly and the
   knees. **One skin for every body type**: nothing in it asks about the chest. A child has the belly button alone.
   Flat shapes laid on the skin as it is drawn, so clothes cover them with no rule (`renders/skin_marks.png`).
+- **The shape at the front (genitals)** (owner, 2026-12; `skin.py` `shape`): the character's own choice of masculine
+  (a shaft in front of a rounder shape, 66 triangles), feminine (a low mound with a line down its middle, 52) or
+  none; the game's value can also say "the same as the body type", which is what a character starts with. Real
+  polygons in the skin's color, placed from the body, following the pelvis alone, and there only while the skin at
+  the middle of the hips is bare: anything worn over the hips leaves none. Never on a child. For the game to blur.
 - **A full-face mask is the character's own values** (owner, 2026-12): a texture and a color (`mask.py`). Two flat
   plates at the face's angle, 0.6 in front of it, eye holes; hockey paints black dots on it (no holes). Cut into
   straight-sided strips so that Python and the game make the same corners. A painted texture (made on the editor's
@@ -114,7 +119,8 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | A character's eye size (owner, 2026-12): a step smaller or larger, 10% a step | built: `faces.size_of`, the eye grown about its own middle, a brow that would leave the flat of the face brought down onto it; glasses and masks unchanged (`renders/eye_sizes.png`; `docs/NOTES.md` 4zzze) |
 | A character's long eyelashes (owner, 2026-12): a yes or no | built: `faces.LONG_LASH`, `FLICKS`, the line 1.25 times as thick and three flicks at its outer end, following the lid; nothing of an eye past the side of the flat face (`renders/lashes.png`; `docs/NOTES.md` 4zzzi) |
 | A character's age lines (owner, 2026-12): none, middle-aged, senior or elderly | built: `age.py`, tapered strips laid on the drawn triangles of the head's bare skin, the skin's color times a shade for each age; at most 52, 114, 170 triangles (`renders/age_lines.png`; `docs/NOTES.md` 4zzzw) |
-| Skin marks (owner, 2026-12): a belly button and nipples; muscle lines, none or slight; age lines on the body | built: `skin.py`, discs and tapered strips laid on the drawn triangles of the body's bare skin, placed from each body's bands, widths and chest patches, each corner following the parts its triangle's corners follow; 48 triangles, 330 at the most (`renders/skin_marks.png`; `docs/NOTES.md` 4zzzzj) |
+| Skin marks (owner, 2026-12): a belly button and nipples; muscle lines, none or slight; age lines on the body | built: `skin.py`, discs and tapered strips laid on the drawn triangles of the body's bare skin, placed from each body's bands, widths and chest patches, each corner following the parts its triangle's corners follow; 70 triangles, 278 at the most (`renders/skin_marks.png`; `docs/NOTES.md` 4zzzzj) |
+| Genitals (owner, 2026-12): the character's own choice, masculine, feminine or none | built: `skin.py` `shape`, two lathed shapes or a mound with a line, placed from the hips band and the body's own skin, on the pelvis alone, shown only where the skin at the middle of the hips is bare; 66 or 52 triangles (`renders/skin_marks.png` row 6; `docs/NOTES.md` 4zzzzk) |
 | Colors | the game's fixed 64 (Resurrect 64, by Kerrie Lake), read from the game by name; skin, hair color and eye color belong to the character: each a natural one (six skin tones, twelve hair colors, six eye colors, with values of their own) or any of the 64, with the lid, brow, stubble and mouth colors worked out by the game for each (`renders/colors.png`: every color with its name, the natural colors, the starter outfits) |
 | The mouth | a first pass: a short line, straight or curved, or a small open oval (four: neutral, smile, frown, open). New here; the voxel faces have none. The game's table of them is `core/mouths.gd`, next to the lid states; which mouth goes with which lid state is open |
 | Held items: parts placed, turned and sized; held at the palm, riding the hand (which turns at the wrist), the hand closed into a fist; held in both hands by a second grip (`both_hands`: the other arm reaches, the main arm gives); carried at a hip or on the back from a hang point | built in Python (`held.py`) and in the game (`core/held_item_shape.gd`), checked corner for corner; the editor's Items tab makes them |
@@ -475,7 +481,7 @@ rule grown up: four sides and a knee each, and smooth.
 | `heads.py` | the five heads; writes `heads/*.json` and `*.obj` |
 | `faces.py` | the eyes, with their lids and brows, and the mouth, as flat polygons on a head |
 | `age.py` | age lines: tapered strips on the forehead, around the eyes and beside the mouth, laid on the head's bare skin |
-| `skin.py` | skin marks: a belly button, nipples, muscle lines and the body's age lines, laid on the body's bare skin and bending with it |
+| `skin.py` | skin marks: a belly button, nipples, muscle lines and the body's age lines, laid on the body's bare skin and bending with it; and the shape at the front (genitals) |
 | `pose.py` | posing: the bending skin, hanging cloth, the game's poses and clips in this folder's terms, standing on the ground, how far a clip's cycle travels, and the rigid-piece alternative |
 | `picture.py` | pictures of polygon meshes: flat shade, smooth shade, edges drawn; each polygon cut into triangles as the game cuts it, a fan from its first corner |
 | `sheets.py` | builds the review sheets in `renders/` |

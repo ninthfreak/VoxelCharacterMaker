@@ -464,6 +464,7 @@ static func _file(t: TestReport) -> void:
 	_long_lashes(t, w)
 	_age_lines(t, w)
 	_muscle(t, w)
+	_genitals(t, w)
 
 
 ## A character's eye size (wardrobe file version 17): a step from -1 to 1, 10% a step, the person's own value.
@@ -584,6 +585,50 @@ static func _muscle(t: TestReport, w: Wardrobe) -> void:
 		counts.append(n)
 	t.check(counts[0] > 0 and counts[1] > counts[0],
 		"a bare character has its belly button and nipples without muscle lines, and more marks with them", str(counts))
+
+
+## A character's genitals (wardrobe file version 29): the same as the body type, masculine, feminine or none, the
+## person's own; the shape is drawn with the face, on a bare body (LowpolySkin). A child keeps the choice and has
+## none.
+static func _genitals(t: TestReport, w: Wardrobe) -> void:
+	var who := CharacterDef.create("test", "Test")
+	t.check(Wardrobe.VERSION >= 29 and who.genitals == "body" and LowpolySkin.GENITALS_CHOICES == ["body", "masculine", "feminine", "none"]
+		and LowpolySkin.GENITALS_CHOICES.map(func(g: String) -> String: return LowpolySkin.genitals_words(g))
+			== ["Same as body type", "Masculine", "Feminine", "None"],
+		"the file is version 29 or later; a new character has the same as its body type; the choices are that, Masculine, Feminine and None")
+	var kinds: Array = []
+	for body_type in [100, 51, 50, 0]:
+		who.body_type = body_type
+		kinds.append(who.make_request(w).genitals)
+	t.check(kinds == ["masculine", "masculine", "feminine", "feminine"],
+		"the same as the body type: masculine above the middle, feminine at it and below", str(kinds))
+	who.body_type = 100
+	who.genitals = "feminine"
+	var saved := who.to_json()
+	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(saved)))
+	t.check(saved["genitals"] == "feminine" and back.same_as(who) and back.genitals == "feminine" and back.make_request(w).genitals == "feminine",
+		"the choice is kept in the file, comes back as it was, and goes to the figure asked for whatever the body type")
+	who.genitals = "none"
+	t.check(who.make_request(w).genitals == LowpolySkin.NO_SHAPE, "none is none")
+	var old := CharacterDef.from_json("old", {"name": "Old", "body_type": 0, "body_build": 50, "muscle": "slight"})
+	var odd := CharacterDef.from_json("odd", {"genitals": "both", "body_type": 80})
+	t.check(old.genitals == "body" and old.make_request(w).genitals == "feminine" and odd.make_request(w).genitals == "masculine",
+		"a character from before (version 28) has the same as its body type; so has a hand-edited value the game does not have")
+	var plain := CharacterDef.create("test", "Test")
+	var said := plain.duplicate_as("test", "Test")
+	said.genitals = "masculine"
+	who.genitals = "feminine"
+	t.check(not who.looks_like(plain, w) and said.looks_like(plain, w) and who.duplicate_as("copy", "Copy").genitals == "feminine",
+		"two characters that differ in the shape do not look the same; 'same as body type' and that kind do; a copy keeps the choice")
+	t.check(LowpolyAssembler.dress_key(who.make_request(w)) == LowpolyAssembler.dress_key(plain.make_request(w)),
+		"drawn with the face: the figure is dressed the same whatever the shape (changing it does not dress it again)")
+	var kid := who.duplicate_as("kid", "Kid")
+	kid.body_child = true
+	var plain_kid := plain.duplicate_as("kid", "Kid")
+	plain_kid.body_child = true
+	t.check(kid.genitals == "feminine" and kid.genitals_kind() == LowpolySkin.NO_SHAPE and kid.make_request(w).genitals == LowpolySkin.NO_SHAPE
+		and kid.looks_like(plain_kid, w),
+		"a child keeps the choice and has none: two children that differ only in it look the same")
 
 
 ## A character's age lines (wardrobe file version 25): none, middle-aged, senior or elderly, the person's own; drawn

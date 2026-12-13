@@ -20,7 +20,8 @@ extends RefCounted
 ## A choice is a value of the character's field of that name (a number for NUMBERS, where it can also be a range;
 ## yes or no for SWITCHES; otherwise a word), or a set of the character's fields ({"mustache": "short"}; {} is no
 ## facial hair, which is always a set). A hair choice is a stock style's name, or the hair's values as a set. An
-## aspect nobody names keeps the value a new character has.
+## aspect nobody names keeps the value a new character has; but genitals, which are then the same as the body type
+## 19 times in 20 and the other kind the 20th (GENITALS_UNSAID).
 ##
 ## Kit. `kit` is a list of slots, filled in order: a name, where it goes (`at`: worn, or a hand, a hip, the back) and
 ## its choices, each a list of pieces ({"item": id, "palettes": [names]}) and how common; no pieces is nothing. A
@@ -51,13 +52,25 @@ extends RefCounted
 ## The aspects of a person, in the order they are rolled. A rule's `when` names what was rolled before what it
 ## changes.
 const ASPECTS: Array[String] = ["body_child", "body_short", "body_type", "body_build", "scale", "age_lines",
-	"muscle", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_size", "long_lashes", "hair", "facial_hair",
+	"muscle", "genitals", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_size", "long_lashes", "hair", "facial_hair",
 	"glasses", "mask", "lids", "mouth"]
 ## The aspects that are numbers, and those that are yes or no; the rest are words, or sets of fields.
 const NUMBERS: Array[String] = ["body_type", "body_build", "scale", "eye_size"]
 const SWITCHES: Array[String] = ["body_child", "body_short", "long_lashes"]
 const HAIR := "hair"
 const FACIAL_HAIR := "facial_hair"
+## Genitals (LowpolySkin; the shape at the front of the bare body). A choice is a kind (masculine, feminine, none)
+## or one of two that are settled as the person is rolled, from the body type rolled before: "body", the same as
+## the body type, and "other", the kind the body type does not have. A rolled person holds a kind, never one of
+## those two, so a rule can ask what it came out as. Where no group and no rule says what they can be, they are
+## GENITALS_UNSAID: the same as the body type 19 times in 20 (owner, 2026-12: "the rule should be that genitals
+## follow body type 95% of the time"). The one aspect that does not keep a new character's value when nobody names
+## it. A group that names it, or a rule's "is", says instead, as for any aspect.
+const GENITALS := "genitals"
+const GENITALS_OTHER := "other"
+const GENITALS_CHOICES: Array[String] = [LowpolySkin.AS_BODY, GENITALS_OTHER, LowpolySkin.MASCULINE, LowpolySkin.FEMININE,
+	LowpolySkin.NO_SHAPE]
+const GENITALS_UNSAID := [[LowpolySkin.AS_BODY, 19.0], [GENITALS_OTHER, 1.0]]
 ## The fields a set of fields can give besides the character's words (CharacterDef.FIELDS): numbers.
 const NUMBER_FIELDS: Array[String] = ["beard_hang", "beard_tip"]
 ## Where a slot's pieces go: worn, or the character's field for a hand or a carry spot.
@@ -394,6 +407,8 @@ static func roll(all: Dictionary, group_id: String, number: int, wardrobe: Wardr
 			var instead: Dictionary = (rule as Dictionary).get("is", {})
 			if instead.has(aspect) and _holds((rule as Dictionary)["when"], c):
 				spec = instead[aspect]
+		if spec == null and aspect == GENITALS and not c.body_child:
+			spec = GENITALS_UNSAID.duplicate(true)
 		if spec is Array:
 			spec = _thinned(spec, rule_list, c, aspect)
 		if spec != null:
@@ -418,6 +433,20 @@ static func roll(all: Dictionary, group_id: String, number: int, wardrobe: Wardr
 		c.left_hand_id = ""                                # what takes both hands leaves the other with nothing
 		c.left_hand_palette = ""
 	return c.duplicate_as(c.id, c.name)                  # as a file's character is read: every number within its ends
+
+
+## The kind a choice of genitals comes out as on a body type: "body" as the body type has, "other" as it has not,
+## a kind as it is.
+static func genitals_given(choice: String, body_type: int) -> String:
+	var own := LowpolySkin.by_body_type(body_type)
+	if choice == GENITALS_OTHER:
+		return LowpolySkin.FEMININE if own == LowpolySkin.MASCULINE else LowpolySkin.MASCULINE
+	return LowpolySkin.genitals_of(choice, body_type)
+
+
+## A choice of genitals in words, as the Archetypes tab's chip says it.
+static func genitals_words(choice: String) -> String:
+	return "Other than body type" if choice == GENITALS_OTHER else LowpolySkin.genitals_words(choice)
 
 
 ## An aspect's choices, or (aspect "") a kit slot's, as the never and rare rules that hold for this person leave
@@ -496,6 +525,8 @@ static func _give(c: CharacterDef, aspect: String, value: Variant) -> void:
 		c.set(aspect, int(value))
 	elif SWITCHES.has(aspect):
 		c.set(aspect, bool(value))
+	elif aspect == GENITALS:
+		c.genitals = genitals_given(String(value), c.body_type)
 	elif aspect == HAIR:
 		c.set_hair(HairSettings.style_values(String(value)) if value is String else (value as Dictionary))
 		if value is Dictionary and (value as Dictionary).get("hair_tie") is String:

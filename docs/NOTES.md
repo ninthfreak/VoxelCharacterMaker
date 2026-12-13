@@ -5075,6 +5075,73 @@ It's all for a visual gag. But there needs to be something to blur, to make the 
 - The child was given the navel-only rule and one count, no pictures (no tests against the child unless asked).
 - Bodies in between the twelve were not swept; one (`mix_30_85`) is in the expected file.
 
+## 4zzzzk. Genitals: a shape at the front, the character's own choice (owner, 2026-12: "There should probably be a tacked on shape for genitals")
+
+The owner, after the patch of hair and the dot (4zzzzj): "No, leave the dot. There should probably be a tacked on
+shape for genitals, one masculine (penis and testicles) and one feminine (pubic mound, slightly raised, with line in
+the middle.) Again, doesn't have to be detailed, just for something to be behind the blur." After a mock-up
+(`build/skin/shape_*.png`: two shapes, two sizes), asked whether the shape follows the body type (A) or is the
+character's own choice (B): "B, with a "none" choice. This needs to be factored into archetypes, where the rule
+should be that genitals follow body type 95% of the time. The male part should probably be larger."
+
+**What was built.** SPEC.md section 0 and 7.8.
+- *The shapes* (`lowpoly/skin.py` `shape`, twin `LowpolySkin.shape`): masculine, a shaft hanging in front of a
+  rounder shape, two lathed shapes of six sides, 66 triangles, at 1.3 times the mock-up's first size; feminine, a
+  low mound in the hollow under the front of the hips with a line down its middle, 52 triangles. Real polygons (the
+  one exception to "not as 3d body mesh details": asked for by name), in the skin's color; the line in the belly
+  button's shade.
+- *Placed from the body*: heights through the hips band as the marks are; how deep by a ray from the front onto the
+  body's own skin triangles at the middle (`depth`). Every corner follows the pelvis alone.
+- *Shown only on bare skin* (`bare_at_root`): a disc of skin at the middle (height 10.6, radius 0.45) must be bare,
+  98% of it. Anything over the hips has that skin, and then there is no shape at all, so nothing pokes through
+  cloth and no garment has a rule. The share is 1.00 or 0.00 for every item of the starter wardrobe worn alone.
+- *The character's value* (`CharacterDef.genitals`, file version 29): "body" (Same as body type), "masculine",
+  "feminine", "none". **A call made while building, not the owner's words**: the menu has "Same as body type" as
+  well as the three the owner named, and a character starts with it. Without it every character would need a
+  choice made, old files would have nothing, and moving a new character's body type from masculine to feminine
+  would leave the first shape behind unnoticed. The body type gives masculine above 50 and feminine at 50 and
+  below (so the exact middle is feminine; nobody chose that, it is where the line fell).
+- *A child* keeps the choice and has none: the kind is settled in `CharacterDef.genitals_kind`, and `shape` gives
+  nothing on a child body whatever it is asked.
+- *The editor*: a Genitals menu on the Character tab's Face & hair page, under Muscle lines; grayed out for a
+  child, saying why; the Who page says which kind "Same as body type" comes to.
+- *Archetypes* (`Archetype.GENITALS_UNSAID`): where no group and no rule says, 19 people in 20 have the same as
+  their body type and the 20th the other kind. The roll is each aspect's own dice, so nobody's other values
+  changed. A group can say instead, with two choices besides the kinds: "body" and "other", settled as the person
+  is rolled from the body type rolled before. A rolled person therefore always holds a kind, which is what a
+  rule's `when` asks. The Archetypes tab has the row (it shows the rule where nobody says, 95% and 5%, and ticking
+  it keeps the rule as it stood: 19 and 1 in the file, which the tab shows as Most and Rare); Claude's connection
+  takes the same five words, and counts what came out in `roll_archetype`.
+- `resolved()` now holds the kind drawn, so a character set to "Same as body type" and one set outright to that
+  kind look the same (`looks_like`).
+- A row's tick said "Not ticked: not ticked: ..." in its tooltip on every row of the tab; said once now.
+
+**Checked.**
+- `python3 lowpoly/check.py`, on the twelve key bodies: each shape has its count of triangles, is its own mirror
+  image, lies on the pelvis alone and below the top of the hips band; a bare body has it, a shirt alone leaves it,
+  trousers and a skirt leave none; none is none; the game's constants are the ones here. The masculine one
+  reaches 1.00 to 1.11 in front of the skin it hangs from, the feminine one 0.27 to 0.33.
+- `tests/lowpoly_expected.json` holds eight figures' marks with a shape or none (a shape that is not the body
+  type's among them, and one on a body in between); Godot matches them corner for corner.
+- `tests/test_lowpoly.gd` (the shape's polygons, colors, the pelvis, shared corners; gone under trousers; the dress
+  key unchanged; **no shape on a child**: one check against the child body, kept because it guards that rule),
+  `tests/test_characters.gd` (the value, the file, an old file, a child), `tests/test_archetype.gd` (2,000 villagers:
+  about 95 in 100 as their body type; a group's list; a rule asking for a kind; a rolled child), `tests/test_editor.gd`
+  and `tests/test_archetype_editor.gd` (the menu and the row with the pointer, undo), `tests/test_mcp.gd`.
+- Pictures at full size: both shapes on masculine heavy, feminine heavy and masculine slim from the front, turned
+  and from the side; whole figures bare, with a shirt, in trousers, in a skirt, sitting and mid stride; at game
+  size with a blur (`build/skin/genitals_*.png`; `lowpoly/renders/skin_marks.png` rows 6 and 7).
+
+**Weak spots.**
+- The shape follows the pelvis and nothing else. In a deep bend of the legs a thigh passes through its edges
+  (sitting and mid stride were looked at and read fine; deeper bends were not chased).
+- From the front at game size a blur over the shape looks much as a blur over the patch of hair alone did: the
+  hair gives the dark squares. The shape tells when the figure is turned, closer, or not blurred.
+- Whether 1.3 times is large enough for the masculine one is the owner's to say; it is one number (`MASC`).
+- Bodies in between the twelve were not swept (one is in the expected file).
+- The feminine one is low by design ("slightly raised", a third of a unit): from the front it reads mostly by its
+  line, and from the side barely at all.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

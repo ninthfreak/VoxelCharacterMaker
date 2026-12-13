@@ -76,6 +76,12 @@ var age_lines: String = LowpolyAge.NONE
 ## collarbones, the middle of the chest and the back, the same on every body type. Everyone has a belly button
 ## and nipples without it. An older file's character has none.
 var muscle: String = LowpolySkin.NONE
+## Genitals (owner, 2026-12; LowpolySkin.GENITALS_CHOICES): "body", "masculine", "feminine" or "none". A simple shape
+## at the front of the bare body, there for the game to blur; anything worn over the hips covers it, and a child
+## has none. "body", which every character starts with, is the masculine shape on a body type above the middle and
+## the feminine one otherwise (genitals_kind), so it follows the body type as that is changed. An older file's
+## character has "body".
+var genitals: String = LowpolySkin.AS_BODY
 var eye_set_id: String = ""
 var eye_palette: String = ""
 ## The hair color whose brow to use instead of the character's own (a natural one, or one of the game's colors);
@@ -144,7 +150,7 @@ var back_palette: String = ""
 ## The fields kept in the file as words, in this order: the fields above but id, which is the file's key, the body's
 ## values (body_type, body_build, body_short, body_child: two numbers and two yes or nos), its scale and eye size
 ## (numbers), whether it has long lashes (a yes or no), its beard's hang and tip (numbers) and what is worn (a list).
-const FIELDS: Array[String] = ["name", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "age_lines", "muscle", "eye_set_id", "eye_palette",
+const FIELDS: Array[String] = ["name", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "age_lines", "muscle", "genitals", "eye_set_id", "eye_palette",
 	"brow_hair", "lids", "mouth", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back", "hair_on_top",
 	"hair_tie", "mustache", "mustache_shape", "sideburns", "goatee", "cheeks", "accessory_id",
 	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette", "left_hip_id",
@@ -165,6 +171,12 @@ static func create(p_id: String, p_name: String) -> CharacterDef:
 	return c
 
 
+## The shape at this character's front (LowpolySkin.GENITALS): what its own value comes to on its body type. None on
+## a child, always.
+func genitals_kind() -> String:
+	return LowpolySkin.NO_SHAPE if body_child else LowpolySkin.genitals_of(genitals, body_type)
+
+
 ## What the assembler builds this character from, against a wardrobe. Anything the wardrobe no longer has is left
 ## out (an item) or falls back (a palette to the item's first; an eye set to the wardrobe's first, by the
 ## assembler), so a character never fails to build because something it wore was deleted.
@@ -179,6 +191,7 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	request.long_lashes = long_lashes
 	request.age_lines = LowpolyAge.clean(age_lines)
 	request.muscle = LowpolySkin.clean(muscle)
+	request.genitals = genitals_kind()
 	var eyes := _eyes(wardrobe)
 	request.eye_set_id = eyes.id if eyes != null else ""
 	request.eye_palette = (eye_palette if eyes.palettes.has(eye_palette) else eyes.first_palette()) \
@@ -301,6 +314,7 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 	r.mustache_shape = request.mustache_shape            # the usual one while there is no mustache
 	r.age_lines = request.age_lines                      # none, if it was none of the ages
 	r.muscle = request.muscle                            # none, if it was neither
+	r.genitals = request.genitals                        # the kind drawn: "same as body type" and that kind look the same
 	r.beard_hang = request.beard_hang
 	r.beard_tip = request.beard_tip                      # the usual one while no beard hangs
 	for key in HairSettings.KEYS:                        # the hair as built: what does not apply is not there
@@ -338,8 +352,8 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 		r.brow_hair = ""
 	if r.body_short:
 		r.body_build = 50                                  # a short body has no build: whatever is kept under it does not show
-	if r.body_child:                                     # nor are a child's body type, build, short and muscle lines
-		r.body_type = 50
+	if r.body_child:                                     # nor are a child's body type, build, short, muscle lines
+		r.body_type = 50                                   # and genitals: a child has none, whatever is kept under it
 		r.body_build = 50
 		r.body_short = false
 		r.muscle = LowpolySkin.NONE

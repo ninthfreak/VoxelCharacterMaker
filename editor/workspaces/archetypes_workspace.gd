@@ -33,6 +33,7 @@ const KIT := "Kit"
 const RULES := "Rules"
 const BAR_UNUSED := "Not used here: an archetype's people are rolled, each with a body and head of their own."
 const NO_ARCHETYPE := "There is no archetype yet. Press New to make one."
+const GENITALS_UNSAID := "19 in 20 have the same as their body type, 1 in 20 the other kind."
 const NEW_NAME := "New archetype"
 const NEW_UNDER_NAME := "New group"
 
@@ -45,6 +46,7 @@ const ROWS := [
 	["scale", BODY, "Scale", "The whole person, 4% bigger or smaller a step."],
 	["age_lines", BODY, "Age lines", "Lines on the face, more for each age."],
 	["muscle", BODY, "Muscle lines", "A few lines on the bare skin of the body."],
+	["genitals", BODY, "Genitals", "A simple shape on the bare body, for the game to blur."],
 	["head_shape", FACE, "Head", "The shape of the head."],
 	["ears", FACE, "Ears", "The ears."],
 	["skin_tone", FACE, "Skin", "The skin tone."],
@@ -278,6 +280,9 @@ func options(aspect: String, spec: Array) -> Array:
 		"muscle":
 			for muscle in LowpolySkin.MUSCLE:
 				out.append({"value": muscle, "label": LowpolySkin.words(muscle)})
+		Archetype.GENITALS:
+			for choice in Archetype.GENITALS_CHOICES:
+				out.append({"value": choice, "label": Archetype.genitals_words(choice)})
 		"head_shape":
 			for shape in library.head_shapes():
 				out.append({"value": shape, "label": shape.capitalize()})
@@ -374,6 +379,8 @@ func _shown_for(aspect: String) -> Array:
 	var by: Archetype = found[1]
 	var spec: Variant = found[0]
 	var why := "as %s says." % by.name if by != null else "everybody has what a new character has."
+	if by == null and aspect == Archetype.GENITALS:        # the one aspect with a rule of its own where nobody says
+		return [Archetype.GENITALS_UNSAID.duplicate(true), false, GENITALS_UNSAID]
 	if RANGED.has(aspect):
 		var ranges := as_ranges(spec) if by != null else [[int(_plain(aspect)), int(_plain(aspect)), HowCommon.weight(HowCommon.USUAL)]]
 		return [ranges, by == a, why]
@@ -698,6 +705,8 @@ func describe(who: CharacterDef, number: int) -> String:
 		said.append(LowpolyAge.words(who.age_lines).to_lower())
 	if who.muscle != LowpolySkin.NONE and not who.body_child:
 		said.append("muscle lines")
+	if not who.body_child and who.genitals_kind() != LowpolySkin.by_body_type(who.body_type):
+		said.append("genitals: %s" % who.genitals_kind())       # only where they are not as the body type's
 	said.append("%s skin" % who.skin_tone)
 	said.append("%s hair, %s" % [who.hair_color, HairSettings.describe(who.hair_chosen()).to_lower()])
 	var beard := FacialHairSettings.describe(who.facial())

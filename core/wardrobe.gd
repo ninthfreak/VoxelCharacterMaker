@@ -97,11 +97,14 @@ extends RefCounted
 ##      makes many of, which rolls a character from a number. An older file has none.
 ##  28  a saved character can have muscle lines (owner, 2026-12; LowpolySkin): "muscle", "none" or "slight"; and an
 ##      archetype can roll them. An older file's character has none.
+##  29  a saved character has genitals (owner, 2026-12; LowpolySkin.GENITALS_CHOICES): "genitals", "body" (the same as
+##      its body type), "masculine", "feminine" or "none"; and an archetype rolls them. An older file's character
+##      has "body".
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 28                 ## 28: muscle lines (27: archetypes; 26: a child; 25: age lines...)
+const VERSION := 29                 ## 29: genitals (28: muscle lines; 27: archetypes; 26: a child...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed

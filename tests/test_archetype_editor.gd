@@ -12,8 +12,9 @@ extends RefCounted
 
 static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_first_sight(t, ed)
+	_genitals(t, ed)
 	_by_hand(t, ed)
-	_groups(t, ed)
+	_groups(t, ed)                                          # goes on from what _by_hand made
 	_keeping(t, ed)
 	_more_people(t, ed)
 	_nothing_there(t, ed)
@@ -421,6 +422,49 @@ static func _by_hand(t: TestReport, ed: CharacterEditor) -> void:
 
 
 ## Groups: New under, how common among its group, Copy, Delete.
+## Genitals: the one aspect with a rule of its own where nobody says (as the body type 19 times in 20).
+static func _genitals(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("archetypes tab: genitals")
+	TestEditor._fresh(ed)
+	ed.show_tab("Archetypes")
+	var ws := ed.archetypes
+	var people := ed.wardrobe.archetype("people")
+	ws.show_section(ArchetypesWorkspace.BODY)
+	TestEditor._lay_out(ws)
+	var row: ChoiceRow = ws.rows["genitals"]
+	_show(ed, row.tick)
+	var texts: Array = []
+	for chip in row.chips:
+		texts.append(chip.text)
+	t.check(row.is_visible_in_tree() and row.get_index() == (ws.rows["muscle"] as ChoiceRow).get_index() + 1
+		and texts == ["Same as body type  95%", "Other than body type  5%", "Masculine", "Feminine", "None"],
+		"the Body page has a Genitals row under Muscle lines, with the rule as it stands where nobody says", str(texts))
+	t.check(not row.tick.button_pressed and row.chips[0].disabled and row.chips[0].tooltip_text == "Not ticked: " + ArchetypesWorkspace.GENITALS_UNSAID
+		and row.tick.tooltip_text.contains("Not ticked: 19 in 20"),
+		"not ticked: grayed out where it stands, and it says 19 in 20 have the same as their body type", row.tick.tooltip_text)
+	var at := ed.history._at
+	_click(ed, row.tick, Vector2(0.1, 0.5))
+	t.check(people.people.get("genitals") == [["body", 19], ["other", 1]] and row.tick.button_pressed and not row.chips[0].disabled
+		and ed.history._at == at + 1, "a click on its tick: said here, as it stood", str(people.people.get("genitals")))
+	var set_none := _set_step(ed, row, row.chip_of("none"), HowCommon.USUAL)
+	t.check(set_none and people.people.get("genitals") == [["body", 19], ["other", 1], ["none", 4]]
+		and row.chip_of("none").text == "None  17%" and ed.history._at == at + 2,
+		"None pressed and Usual picked: one more choice, with its share", "%s, %s" % [people.people.get("genitals"), row.chip_of("none").text])
+	var none := 0
+	for number in range(1, 401):
+		none += 1 if ed.wardrobe.roll("villager", number).genitals == "none" else 0
+	t.check(none > 40 and none < 100, "and about one villager in six has none", "%d of 400" % none)
+	var asked: Array = ws.rules._asked("genitals").map(func(choice: Dictionary) -> String: return String(choice["value"]))
+	t.check(asked == ["masculine", "feminine", "none"],
+		"a rule asks what they came out as: Masculine, Feminine or None (the other two are settled as a person is rolled)", str(asked))
+	ed.undo()
+	ed.undo()
+	people = ed.wardrobe.archetype("people")
+	row = ws.rows["genitals"]
+	t.check(not people.people.has("genitals") and not row.tick.button_pressed and ed.history._at == at,
+		"Ctrl+Z twice: nobody says again")
+
+
 static func _groups(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("archetypes tab: groups under groups")
 	var ws := ed.archetypes

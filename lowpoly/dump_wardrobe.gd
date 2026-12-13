@@ -66,6 +66,8 @@ func _init() -> void:
 				"stand": LowpolySkin.STAND, "most_parts": LowpolySkin.MOST_PARTS, "torso": LowpolySkin.TORSO,
 				"leg": LowpolySkin.LEG, "navel": LowpolySkin.NAVEL, "nipple": LowpolySkin.NIPPLE, "sides": LowpolySkin.SIDES,
 				"hair_patch": LowpolySkin.HAIR_PATCH, "back_dot": LowpolySkin.BACK_DOT,
+				"genitals": LowpolySkin.GENITALS, "root": LowpolySkin.ROOT, "bare": LowpolySkin.BARE,
+				"masc": LowpolySkin.MASC, "fem": LowpolySkin.FEM, "pelvis": LowpolySkin.PELVIS,
 				"piece": LowpolySkin.PIECE, "role": LowpolySkin.ROLE},
 			"facial_hair": {"areas": FacialHairSettings.PARTS, "lengths": FacialHairSettings.LENGTHS,
 				"steps": LowpolyFacialHair.STEPS, "draw_order": LowpolyFacialHair.DRAW_ORDER,

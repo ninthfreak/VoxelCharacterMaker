@@ -1022,14 +1022,16 @@ def sheet_ages():
 def sheet_skin():
     """Skin marks (owner, 2026-12; skin.py): one skin for every body type. A belly button, nipples, a patch of pubic
     hair and a dot at the back on everyone, a character's muscle lines, a senior's and an elderly character's age
-    lines on the body. On four key bodies, from behind, under clothes, in
-    poses and at game size."""
+    lines on the body; and the shape at the front (genitals), the character's own choice. On four key bodies, from
+    behind, under clothes, in poses and at game size. Each figure has the shape of its body type, as a new character
+    has, unless a tile says otherwise."""
     w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
     bodies = {}; notes = set()
 
     def tile(sex, build, yaw, frame, pitch=4, worn=(), pose=None, hair="brown", **who):
         if (sex, build) not in bodies: bodies[(sex, build)] = lb.build(sex, build, head="round")
         chosen = next(st["chosen"] for st in tables["hair_parts"]["styles"] if st["name"] == SHORT)
+        who.setdefault("genitals", "masculine" if sex == "male" else "feminine")      # the same as the body type
         look = ld.dress(bodies[(sex, build)], w, list(worn), eyes={}, skin=who.pop("skin", "tan"), hair=hair, mouth="neutral",
                         features=w.hair(chosen), **who)
         notes.update(look.notes)
@@ -1073,7 +1075,21 @@ def sheet_skin():
                        tile("female", "heavy", 20, posed, 6, pose=poses["sitting"], age="elderly", hair="gray"),
                        tile("male", "slim", 200, posed, 6, pose=poses["mid_stride"], muscle="slight")],
                       ["reaching", "arms raised", "sitting", "mid stride, from behind"])))
-    rows.append(("6. At about game size", "the five bodies of row 2, in the same order, with muscle lines",
+    hips = dict(scale=40.0, width=13.0, z_range=(5.5, 15.5))
+    rows.append(("6. The shape at the front (genitals): the character's own choice",
+                 "the same as the body type (a new character's), masculine, feminine or none. A simple shape in the skin's color, for the game "
+                 "to blur; it follows the hips",
+                 band([tile("male", "heavy", 0, hips), tile("male", "heavy", 40, hips), tile("male", "heavy", 90, hips),
+                       tile("female", "heavy", 0, hips), tile("female", "heavy", 40, hips),
+                       tile("male", "slim", 0, hips, genitals="feminine"), tile("female", "average", 0, hips, genitals="none")],
+                      ["masculine, on masculine heavy", "turned", "from the side", "feminine, on feminine heavy", "turned",
+                       "feminine, on masculine slim", "none"], gap_after=(2, 4))))
+    rows.append(("", "it is there on bare skin only: anything worn over the hips covers it, with no rule of the garment's",
+                 band([tile("male", "heavy", 0, full), tile("male", "heavy", 0, full, worn=[("shirt", "default")]),
+                       tile("male", "heavy", 0, full, worn=[("trousers", "default")]), tile("female", "heavy", 0, full, worn=[("skirt", "default")]),
+                       tile("male", "heavy", 30, full, 6, pose=poses["sitting"]), tile("female", "heavy", 30, full, 6, pose=poses["mid_stride"])],
+                      ["bare", "a shirt alone: there", "trousers: not there", "a skirt: not there", "sitting", "mid stride"])))
+    rows.append(("7. At about game size", "the five bodies of row 2, in the same order, with muscle lines",
                  band([tile(s, b, 0, small, muscle="slight") for s, b, _ in four], [""] * len(four))))
     for n in sorted(notes): print("  note:", n)
     save_sheet(rows, "skin_marks.png")

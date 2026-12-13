@@ -132,6 +132,7 @@ var _lashes_box: CheckBox = null
 var _ears_pick: OptionButton = null
 var _age_pick: OptionButton = null
 var _muscle_pick: OptionButton = null
+var _genitals_pick: OptionButton = null
 var _eye_pick: OptionButton = null
 var _eye_palette_pick: OptionButton = null
 var _hair_style_pick: OptionButton = null ## a stock style: every hair value at once
@@ -222,6 +223,9 @@ func _build() -> void:
 	_muscle_pick = picker(face, "Muscle lines", LowpolySkin.MUSCLE,
 		LowpolySkin.MUSCLE.map(func(v: String) -> String: return LowpolySkin.words(v)),
 		func(value: String) -> void: _choose("muscle", value))
+	_genitals_pick = picker(face, "Genitals", LowpolySkin.GENITALS_CHOICES,
+		LowpolySkin.GENITALS_CHOICES.map(func(v: String) -> String: return LowpolySkin.genitals_words(v)),
+		func(value: String) -> void: _choose("genitals", value))
 	heading(face, "Face")
 	var lid_labels: Array = []
 	for state in EyeLids.names():
@@ -470,12 +474,15 @@ func body_values_chosen(body_type: int, body_build: int, short: bool, child: boo
 	rebuild()
 
 
-## The muscle lines' menu: the character's own choice, kept while it is a child and grayed out then, saying why.
+## The muscle lines' menu and the genitals': the character's own choices, kept while it is a child and grayed out
+## then, saying why.
 func _gray_muscle() -> void:
 	var c := who()
 	var is_child := c != null and c.body_child
 	_muscle_pick.disabled = c == null or is_child
 	_muscle_pick.tooltip_text = MUSCLE_CHILD if is_child else MUSCLE_TIP
+	_genitals_pick.disabled = c == null or is_child
+	_genitals_pick.tooltip_text = GENITALS_CHILD if is_child else GENITALS_TIP
 
 
 func body_drag_started() -> void:
@@ -537,6 +544,8 @@ func _play(clip: String) -> void:
 const MIXED := "#mixed"
 const MUSCLE_TIP := "A few lines on the bare skin: collarbones, the middle of the chest, the back. Clothes cover them."
 const MUSCLE_CHILD := "A child has no muscle lines. The choice is kept."
+const GENITALS_TIP := "A simple shape on the bare body, for the game to blur. Anything worn over the hips covers it."
+const GENITALS_CHILD := "A child has none. The choice is kept."
 const MUSTACHE_SHAPE_TIP := "Full: the usual. Toothbrush: a short block under the nose. Pencil: a thin line. " \
 	+ "Walrus: wide and low, over the mouth."
 const SPREADING_TIP := "Goes out in straight lines from the cheeks to a broad end."
@@ -756,6 +765,7 @@ func refresh() -> void:
 		select_value(_ears_pick, head.ears)                  # (an ear kind no head has shows as the one drawn)
 	select_value(_age_pick, LowpolyAge.clean(c.age_lines) if c != null else LowpolyAge.NONE)
 	select_value(_muscle_pick, LowpolySkin.clean(c.muscle) if c != null else LowpolySkin.NONE)
+	select_value(_genitals_pick, LowpolySkin.clean_choice(c.genitals) if c != null else LowpolySkin.AS_BODY)
 	# brows: the character's own hair color, or another: a natural one, or any of the game's
 	var brow_values: Array = [""]
 	var brow_icons: Array = [null]
@@ -823,7 +833,7 @@ func refresh() -> void:
 		var id_now := String(shown.get(spot[0]))
 		_fill_slot(_spot_picks[spot[0]], GarmentItem.HELD, id_now, "(nothing)")
 		_fill_palettes(_spot_palette_picks[spot[0]], w.item(id_now), String(shown.get(spot[1])))
-	for menu in [_skin_pick, _muscle_pick, _hair_color_pick, _eye_color_pick, _eye_size_pick, _ears_pick, _age_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _accessory_pick,
+	for menu in [_skin_pick, _muscle_pick, _genitals_pick, _hair_color_pick, _eye_color_pick, _eye_size_pick, _ears_pick, _age_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _accessory_pick,
 			_right_pick, _left_pick, _outfit_pick] + _spot_picks.values():
 		(menu as OptionButton).disabled = c == null      # no character: nothing to choose for
 	_gray_muscle()
@@ -1100,6 +1110,9 @@ func summary_text(c: CharacterDef) -> String:
 	lines.append("Ears: %s" % LowpolyLibrary.ear_words(head.ears if head != null else c.ears))
 	lines.append("Age lines: %s" % LowpolyAge.words(c.age_lines))
 	lines.append("Muscle lines: %s" % (LowpolySkin.words(c.muscle) + (" (a child has none)" if c.body_child and LowpolySkin.clean(c.muscle) != LowpolySkin.NONE else "")))
+	var as_body := LowpolySkin.clean_choice(c.genitals) == LowpolySkin.AS_BODY
+	lines.append("Genitals: %s%s" % [LowpolySkin.genitals_words(c.genitals), " (a child has none)" if c.body_child
+		else (" (%s)" % LowpolySkin.by_body_type(c.body_type)) if as_body else ""])
 	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))
 	lines.append("Hair: %s, %s" % [c.hair_color, HairSettings.describe(c.hair_chosen())])
 	var hanging := FacialHairSettings.describe_hang(c.facial(), c.beard_hang, c.beard_tip)

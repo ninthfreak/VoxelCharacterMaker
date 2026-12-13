@@ -125,13 +125,23 @@ func _choices(key: String, also: Array = []) -> Array:
 	return workspace.options(key, spec)
 
 
+## The choices a condition can ask a key for: what a rolled person can have. Genitals come out as a kind (the
+## choices "same as body type" and "other than body type" are settled as the person is rolled).
+func _asked(key: String, also: Array = []) -> Array:
+	var out := _choices(key, also)
+	if key != Archetype.GENITALS:
+		return out
+	return out.filter(func(choice: Dictionary) -> bool:
+		return LowpolySkin.GENITALS.has(choice["value"]) or _has(also, choice["value"]))
+
+
 ## What a condition starts as, for a key.
 func _first_condition(key: String) -> Variant:
 	if NUMBER_ENDS.has(key):
 		return {"from": int(NUMBER_ENDS[key][0]), "to": int(NUMBER_ENDS[key][1])}
 	if Archetype.SWITCHES.has(key):
 		return true
-	var choices := _choices(key)
+	var choices := _asked(key)
 	return [choices[0]["value"]] if not choices.is_empty() else []
 
 
@@ -304,7 +314,7 @@ func _rule_box(rule: Dictionary, index: int, by: Archetype, aspect: String) -> C
 			flow.add_theme_constant_override("h_separation", 4)
 			flow.add_theme_constant_override("v_separation", 4)
 			var named: Array = want if want is Array else [want]
-			var choices := _choices(key, named if not Archetype.SWITCHES.has(key) else [])
+			var choices := _asked(key, named if not Archetype.SWITCHES.has(key) else [])
 			condition["chips"] = _chips(flow, choices, named, own, why, "Ticked: the rule holds for a person with this.",
 				func(value: Variant, on: bool) -> void: _toggle_condition(index, aspect, key, value, on))
 			for choice in choices:

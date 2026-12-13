@@ -53,6 +53,31 @@ hair the character's hair color). A mark is lit
 by the way its own triangle of the skin faces, as an age line on the face is, and not by the rounded shading of the
 skin round it: on skin that faces the viewer the two are the same; on skin that faces down a mark would be darker
 than its color, so none is put there. core/lowpoly/lowpoly_skin.gd holds the same rule.
+
+THE SHAPE AT THE FRONT (genitals): the one thing here that is not flat. Owner, 2026-12: "There should probably be a
+tacked on shape for genitals, one masculine (penis and testicles) and one feminine (pubic mound, slightly raised,
+with line in the middle.) Again, doesn't have to be detailed, just for something to be behind the blur." Asked for by
+name, for the same gag as the patch and the dot, so it is the one exception to "I don't want them as 3d body mesh
+details". Which one a character has is the character's own, not the body type's (owner: "B, with a "none" choice"):
+the game keeps that value (CharacterDef.genitals: the same as the body type, masculine, feminine or none) and what
+reaches here is the kind, one of GENITALS.
+
+  masculine   a shaft hanging in front of a rounder shape (MASC): two lathed shapes of six sides, 66 triangles. 1.3
+              times the first mock-up's size (owner: "The male part should probably be larger")
+  feminine    a low mound in the hollow under the front of the hips, with a line down its middle (FEM): 52 triangles
+  none        nothing
+
+  * It is real polygons standing out from the body, not laid on the skin. Every corner follows the pelvis alone, so
+    it moves with the hips and with nothing else.
+  * PLACED FROM THE BODY, as a mark is: heights by the hips band (height), and how deep by the body's own skin at
+    the middle (depth), so it sits on a slim body and on a heavy one alike. Its rim is sunk under the skin.
+  * SHOWN ONLY ON BARE SKIN: a disc of skin at the middle (ROOT) must be bare, BARE of it at least. Anything worn
+    over the hips has claimed that skin, and then the shape is not there at all: no garment has a rule for it, and
+    nothing pokes through cloth.
+  * In the skin's own color, shaded round as the skin is; the feminine one's line is in the belly button's color.
+  * Never on a child.
+
+The pieces of a shape are a figure's polygons like the marks (piece "mark"), after them.
 """
 import numpy as np
 import body as lb, age as ag, faces as fc
@@ -79,11 +104,41 @@ HAIR_PATCH = ((-0.05, 10.95), (0.05, 10.95), (0.17, 11.35), (0.25, 11.8), (0.22,
 BACK_DOT = (10.75, 0.17, 1.25)    # the dot between the cheeks: its height, its half width, how much taller than wide
 SIDES = 8                         # the corners of a disc
 PIECE, ROLE = "mark", "mark"      # what a mark's polygon is called (dress.py; LowpolySkin.PIECE)
+# The shape at the front (see the top): the names the game builds from (LowpolySkin.GENITALS). A character's own
+# value has one more, "body": the masculine one on a body type above the middle, the feminine one otherwise
+# (CharacterDef.genitals_kind); that is settled before anything is built, so it is not here.
+NO_SHAPE, MASCULINE, FEMININE = "none", "masculine", "feminine"
+GENITALS = (NO_SHAPE, MASCULINE, FEMININE)
+ROOT = (10.6, 0.45)               # the skin a shape hangs from: a disc at the middle (its height, its radius) ...
+BARE = 0.98                       # ... of which at least this share must be bare skin, or the shape is not there
+PELVIS = "pelvis"                 # the part a shape follows
+# The masculine shape: a shaft hanging in front of a rounder shape. Heights are the average body's; depths are from
+# the skin at the middle, at `top` (less is further forward).
+MASC = dict(top=10.9,             # the height it hangs from
+            sides=6,              # the corners of a ring
+            round=(0.30, 1.30, 0.988, 0.65, 0.676),             # the rounder shape's middle: behind the skin, below the top; half its width, height, depth
+            round_rings=((0.62, 0.72), (0.0, 1.0), (-0.62, 0.74)),   # its rings: above its middle (a share of half its height), its size against the widest
+            shaft=(0.468, 0.442, 1.586, 0.05, -0.506),          # the shaft: half its width, half its depth, its length; the depth of its top and of its end
+            shaft_rings=((0.0, 1.0), (0.86, 0.94), (0.97, 0.6)))     # its rings: how far along, its size
+# The feminine shape: a low mound in the hollow under the hips' front, with a line down its middle.
+FEM = dict(rows=((10.95, 1.25, 0.0), (10.62, 1.10, 0.26), (10.28, 0.85, 0.36), (9.96, 0.50, 0.32), (9.72, 0.16, 0.12)),   # height, half width, how far the middle stands out
+           line=(0.075, 0.07),    # the line: half its width, how deep it lies in the mound
+           sink=0.10,             # how far under the skin the mound's rim is
+           reach=0.6,             # the rim is at most this far behind the middle's own line
+           base=(10.95, 10.2),    # the middle's own line runs straight through the skin at these two heights
+           round=0.25,            # how far from the middle toward the rim the corner between them stands back
+           end=(9.55, 9.6, 0.25), # the point that closes the bottom: its height; behind the middle's line at this height, by this much
+           inside=(10.3, 1.0))    # a point inside the body, for telling which way a polygon faces: its height, behind the middle's line
 
 
 def clean(muscle):
     """One of MUSCLE; anything else is none."""
     return muscle if muscle in MUSCLE else NONE
+
+
+def clean_genitals(kind):
+    """One of GENITALS; anything else is none."""
+    return kind if kind in GENITALS else NO_SHAPE
 
 
 def color(skin_rgb, shade):
@@ -324,6 +379,156 @@ def _laid(piece, seen, across, way):
     return out
 
 
+# ------------------------------------------------------------------------------------- the shape at the front ---
+
+def body_triangles(body):
+    """Every triangle of the body's own skin, whatever is worn over it: [(a, b, c)], a fan from each polygon's first
+    corner."""
+    out = []
+    for q in body["polys"]:
+        if q["piece"] != "skin":
+            continue
+        p = np.asarray(q["pts"], float)
+        out += [(p[0], p[k], p[k + 1]) for k in range(1, len(p) - 1)]
+    return out
+
+
+def depth(tris, x, z):
+    """How deep (y) the skin nearest the front is at (x, z); None where there is none."""
+    best = None
+    for a, b, c in tris:
+        d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
+        if abs(d) < 1e-12:
+            continue
+        w1 = ((x - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (z - a[2])) / d
+        w2 = ((b[0] - a[0]) * (z - a[2]) - (x - a[0]) * (b[2] - a[2])) / d
+        if w1 < -1e-9 or w2 < -1e-9 or w1 + w2 > 1.0 + 1e-9:
+            continue
+        y = a[1] + w1 * (b[1] - a[1]) + w2 * (c[1] - a[1])
+        if best is None or y < best:
+            best = y
+    return best
+
+
+def _outward(pts, inside):
+    """A polygon turned to face away from a point inside its shape."""
+    p = np.asarray(pts, float)
+    n = np.cross(p[1] - p[0], p[2] - p[0])
+    return p if n @ (p.mean(axis=0) - inside) > 0.0 else p[::-1].copy()
+
+
+def _ring(c, a, d, run, sides):
+    """A ring's corners round c, in the plane square to `run` (which has no part across): `a` across, `d` the other
+    way."""
+    ln = np.hypot(run[1], run[2])
+    vy, vz = run[2] / ln, -run[1] / ln
+    out = []
+    for k in range(sides):
+        t = 2.0 * np.pi * (k + 0.5) / sides
+        out.append(np.array([c[0] + a * np.cos(t), c[1] + d * np.sin(t) * vy, c[2] + d * np.sin(t) * vz]))
+    return out
+
+
+def _lathe(rings, sides, first=None, last=None):
+    """Polygons round a run of rings (each (its middle, half its width, half its depth, the way its run goes)), four
+    corners each between two rings; `first` and `last` are the points that close the ends (None: left open, inside
+    the body)."""
+    made = [_ring(np.asarray(c, float), a, d, np.asarray(run, float), sides) for c, a, d, run in rings]
+    mid = np.mean([np.asarray(c, float) for c, _, _, _ in rings], axis=0)
+    out = []
+    for r0, r1 in zip(made, made[1:]):
+        for k in range(sides):
+            out.append(_outward([r0[k], r0[(k + 1) % sides], r1[(k + 1) % sides], r1[k]], mid))
+    for point, ring in ((first, made[0]), (last, made[-1])):
+        if point is None:
+            continue
+        for k in range(sides):
+            out.append(_outward([np.asarray(point, float), ring[k], ring[(k + 1) % sides]], mid))
+    return out
+
+
+def _masculine(fr, tris):
+    """[(corners, shade)]: the rounder shape, then the shaft over its front."""
+    m = MASC
+    top = height(fr, m["top"])
+    ys = depth(tris, CX, top)
+    if ys is None:
+        return []
+    back, below, a, h, d = m["round"]
+    c = np.array([CX, ys + back, top - below])
+    down = np.array([0.0, 0.0, -1.0])
+    rings = [(c + np.array([0.0, 0.0, up * h]), a * k, d * k, down) for up, k in m["round_rings"]]
+    out = _lathe(rings, m["sides"], first=c + np.array([0.0, 0.0, h]), last=c - np.array([0.0, 0.0, h]))
+    a, d, length, y0, y1 = m["shaft"]
+    p0 = np.array([CX, ys + y0, top]); p1 = np.array([CX, ys + y1, top - length])
+    run = p1 - p0
+    out += _lathe([(p0 + t * run, a * k, d * k, run) for t, k in m["shaft_rings"]], m["sides"], last=p1)
+    return [(p, "skin") for p in out]
+
+
+def _feminine(fr, tris):
+    """[(corners, shade)]: the mound, row by row from the top, six polygons across (the two in the middle are the
+    line), then the six that close its bottom to a point."""
+    m = FEM
+    z_a, z_b = height(fr, m["base"][0]), height(fr, m["base"][1])
+    y_a, y_b = depth(tris, CX, z_a), depth(tris, CX, z_b)
+    if y_a is None or y_b is None:
+        return []
+    base = lambda z: y_a + (y_b - y_a) * (z_a - z) / (z_a - z_b)           # the skin at the middle, straight on past the fold
+    g, deep = m["line"]
+
+    def rim(x, z):
+        y = depth(tris, CX + x, z)
+        return (base(z) if y is None else min(y, base(z) + m["reach"])) + m["sink"]
+
+    grid = []
+    for k, (z0, w, out) in enumerate(m["rows"]):
+        z = height(fr, z0)
+        yc = base(z) - out
+        gk, dk = (0.0, 0.0) if k == 0 else (g, deep)                       # the line starts at a point, at the top
+        left, right = rim(-w, z), rim(w, z)
+        grid.append([np.array([CX - w, left, z]), np.array([CX - 0.5 * w, yc + m["round"] * (left - yc), z]), np.array([CX - gk, yc, z]),
+                     np.array([CX, yc + dk, z]),
+                     np.array([CX + gk, yc, z]), np.array([CX + 0.5 * w, yc + m["round"] * (right - yc), z]), np.array([CX + w, right, z])])
+    z_in = height(fr, m["inside"][0])
+    inside = np.array([CX, base(z_in) + m["inside"][1], z_in])
+    out = []
+    for r0, r1 in zip(grid, grid[1:]):
+        for k in range(6):
+            quad = [r0[k], r0[k + 1], r1[k + 1], r1[k]]
+            if np.linalg.norm(quad[0] - quad[1]) < 1e-9:                   # the top row's two in the middle start at one point
+                quad = quad[1:]
+            out.append((_outward(quad, inside), "cleft" if k in (2, 3) else "skin"))
+    end = np.array([CX, base(height(fr, m["end"][1])) + m["end"][2], height(fr, m["end"][0])])
+    for k in range(6):
+        out.append((_outward([grid[-1][k], grid[-1][k + 1], end], inside), "cleft" if k in (2, 3) else "skin"))
+    return out
+
+
+def shape(body, kind):
+    """The shape at the front of this body, standing: [(corners in 3D, shade: "skin" for the skin's own color, "cleft"
+    for the line's)], facing out. kind: one of GENITALS. Nothing for none, and nothing on a child."""
+    kind = clean_genitals(kind)
+    fr = frame(body)
+    if kind == NO_SHAPE or fr["child"] or fr["tip"] is None:
+        return []
+    tris = body_triangles(body)
+    return _masculine(fr, tris) if kind == MASCULINE else _feminine(fr, tris)
+
+
+def bare_at_root(polys, body):
+    """How much of the skin a shape hangs from is bare (0 to 1): the share of a disc at the middle (ROOT), seen from
+    the front, that lies on bare skin as the game draws it. Anything worn over the hips takes that skin."""
+    fr = frame(body)
+    across, way = view("front")
+    o = np.array([CX, CY, 0.0])
+    disc = [np.asarray(p, float) for p in _disc(0.0, height(fr, ROOT[0]), ROOT[1])]
+    got = 0.0
+    for pts, _, _, _ in _laid(disc, _seen(skin_triangles(polys), across, way), across, way):
+        got += fc._area([((v - o) @ across, v[2]) for v in pts])
+    return got / fc._area(disc)
+
+
 def laid(polys, body, muscle=NONE, age=ag.NONE):
     """Each mark as laid: [(its pieces on the skin [(corners in 3D, the parts each follows, the part, the triangle
     of skin it lies on (its corners, their shares))], its shade)], in the order of marks(). polys: dress.py's
@@ -342,17 +547,23 @@ def laid(polys, body, muscle=NONE, age=ag.NONE):
     return out
 
 
-def on_body(polys, body, skin_rgb, hair_rgb, muscle=NONE, age=ag.NONE):
-    """A figure's skin marks on its dressed body: [(corners in 3D, the parts each corner follows, rgb, the part)].
+def on_body(polys, body, skin_rgb, hair_rgb, muscle=NONE, age=ag.NONE, genitals=NO_SHAPE):
+    """A figure's skin marks on its dressed body, and after them the shape at its front:
+    [(corners in 3D, the parts each corner follows, rgb, the part)].
     polys     dress.py's polygons, the body's among them, as the game draws them (each started where symmetry.py says)
     body      the body they were made from (body.build, or a mix)
     skin_rgb  the character's skin color (0 to 255 each)
     hair_rgb  the character's hair color
     muscle    the character's muscle lines: one of MUSCLE
-    age       the character's age lines: one of age.AGES"""
+    age       the character's age lines: one of age.AGES
+    genitals  the shape at the front: one of GENITALS. It is there only where the skin it hangs from is bare"""
     age = ag.clean(age)
     out = []
     for pieces, shade in laid(polys, body, muscle, age):
         rgb = ag.color(skin_rgb, age) if shade == "age" else tuple(hair_rgb) if shade == "hair" else color(skin_rgb, shade)
         out += [(pts, follows, rgb, part) for pts, follows, part, _ in pieces]
+    made = shape(body, genitals)
+    if made and bare_at_root(polys, body) >= BARE:
+        rgbs = {"skin": tuple(skin_rgb), "cleft": color(skin_rgb, "navel")}
+        out += [(pts, [{PELVIS: 1.0}] * len(pts), rgbs[shade], PELVIS) for pts, shade in made]
     return out
