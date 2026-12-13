@@ -23,6 +23,10 @@ extends RefCounted
 ## A body has one name either way (body_id_at): a key body's own, "female_slim", or "mix_25_50" in between; nothing
 ## of an in-between body is kept in a file. lowpoly/body.py ("bodies in between") is the same rule, sum for sum.
 ##
+## **The child** (owner, 2026-12; SPEC.md section 0, "Children") is one more body, by the name "child", in its own file
+## (body_child.json). It is not a key body and is not mixed with them: it has its own polygons. Its head is any head,
+## drawn at head_scale (90%) about the head's pivot (LowpolyPose.transforms, LowpolyRig).
+##
 ## This class is the only place that knows the low-poly file names.
 
 const DIR := "res://assets/lowpoly"
@@ -34,13 +38,19 @@ const BUILDS: Array[String] = ["slim", "average", "heavy", "short"]
 const BUILD_KEYS: Array[String] = ["slim", "average", "heavy"]
 ## The first word of the name of a body in between the key bodies: "mix_<body type>_<build>", "mix_<body type>_short".
 const MIX := "mix"
+## The child's body: its name, and the word for it.
+const CHILD := "child"
 ## How many in-between bodies are kept made (each a few tens of kilobytes); past it they are made again when asked for.
 const MIXED_KEPT := 128
-const HEAD_SHAPES: Array[String] = ["round", "boxy", "oval", "strong", "heart"]
+const HEAD_SHAPES: Array[String] = ["round", "boxy", "diamond", "strong", "heart"]
+## A head that was replaced, and the one a character that had it now has (2026-12: the diamond took the oval's place).
+const FORMER_HEADS := {"oval": "diamond"}
 
-## The thirteen parts, each after its parent (SPEC 3.1; the feet turn at the ankle, lowpoly/body.py FOLLOWS).
+## The seventeen parts, each after its parent (SPEC 3.1; the feet turn at the ankle and the hands at the wrist,
+## lowpoly/body.py FOLLOWS). The two clavicles come last: nothing poses them, they turn with their arms (the shoulder
+## shrug, LowpolyPose.shrug_turn), and an arm's joint rides on its clavicle without being its child.
 const PARTS: Array[String] = ["pelvis", "chest", "head", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R",
-	"thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R"]
+	"thigh_L", "thigh_R", "shin_L", "shin_R", "foot_L", "foot_R", "hand_L", "hand_R", "clavicle_L", "clavicle_R"]
 
 var bodies: Dictionary = {}       ## "female_average" -> LowpolyLibrary.Body: the twelve key bodies, from their files
 var _mixed: Dictionary = {}       ## "mix_25_50" -> LowpolyLibrary.Body: the bodies in between asked for so far
@@ -79,9 +89,13 @@ class Body extends RefCounted:
 	var heights64: Dictionary = {}
 	## how far the head from the head library is moved to sit on this body's neck (0 but on a short body)
 	var head_raise := 0.0
+	## how big the head is drawn, about its pivot: 1 but on the child (its file's head_scale)
+	var head_scale := 1.0
+	## the child's body (LowpolyLibrary.CHILD)
+	var child := false
 
 	func display_name() -> String:
-		return LowpolyLibrary.body_name(body_type, body_build, short)
+		return LowpolyLibrary.CHILD if child else LowpolyLibrary.body_name(body_type, body_build, short)
 
 
 ## One head as its file has it: every corner follows the head part alone.
@@ -105,6 +119,9 @@ class Head extends RefCounted:
 	var ear_kinds: Array[String] = []
 	## the kind of ear this head's polygons carry; "" for every kind, as the file has them
 	var ears := ""
+	## for each kind of ear, the height at which what goes over it rests on it (the arms of glasses, a gas mask's upper
+	## strap): its top where it meets the head, under the point of a pointed one (lowpoly/heads.py ear_rest)
+	var ear_rests: Dictionary = {}
 	## the seven rings, top to bottom: each fourteen points from the front center round the figure's left, x, y, z
 	## of each in turn, in full precision
 	var ring_points: Array[PackedFloat64Array] = []
@@ -118,6 +135,11 @@ class Head extends RefCounted:
 	var face_half_width := 6.0
 	var plane_y := 5.0
 	var bend_degrees := 15.0
+
+	## The height at which what goes over this head's ears rests on them (ear_rests; for every kind, the usual's).
+	func ear_rest() -> float:
+		var kind := ears if ear_rests.has(ears) else (ear_kinds[0] if not ear_kinds.is_empty() else "")
+		return float(ear_rests.get(kind, 0.0))
 
 	## How deep the face is at x (across): the depth of its patch there. lowpoly/heads.py face_y.
 	func face_y(x: float) -> float:
@@ -141,6 +163,7 @@ class Head extends RefCounted:
 		h.plane_y = plane_y
 		h.bend_degrees = bend_degrees
 		h.ear_kinds = ear_kinds
+		h.ear_rests = ear_rests
 		h.ears = kind
 		for p in polygons:
 			var e := String((p as Dictionary)["ears"])
@@ -151,6 +174,10 @@ class Head extends RefCounted:
 
 static func body_path(sex: String, build: String) -> String:
 	return "%s/body_%s_%s.json" % [DIR, sex, build]
+
+
+static func child_path() -> String:
+	return "%s/body_%s.json" % [DIR, CHILD]
 
 
 static func regions_path() -> String:
@@ -230,6 +257,11 @@ func load_all() -> bool:
 				errors.append("%s: not a low-poly body file" % path)
 			else:
 				bodies[body.id] = body
+	var child := _read_body(JsonIO.read_dict(child_path()), CHILD, CHILD)
+	if child == null:
+		errors.append("%s: not a low-poly body file" % child_path())
+	else:
+		bodies[CHILD] = child
 	for shape in HEAD_SHAPES:
 		var path := head_path(shape)
 		var head := _read_head(JsonIO.read_dict(path), shape)
@@ -258,7 +290,8 @@ func head_shapes() -> Array[String]:
 	return out
 
 
-## A body by name: a key body, or one in between (made when first asked for, and kept). null if `id` names none.
+## A body by name: a key body, the child, or one in between (made when first asked for, and kept). null if `id`
+## names none.
 func body(id: String) -> Body:
 	if bodies.has(id):
 		return bodies[id] as Body
@@ -322,8 +355,8 @@ static func _lerp(a: PackedFloat64Array, b: PackedFloat64Array, share: float) ->
 
 
 ## The body in between at these values, made from the key bodies (all twelve must be here). Its polygons and its
-## corners' shares are the key bodies' own (every body has the same); its corners, pivots, heights and head's raise
-## are mixed.
+## corners' shares are the key bodies' own (every key body has the same); its corners, pivots, heights and head's
+## raise are mixed.
 func _mix(body_type: int, body_build: int, short: bool) -> Body:
 	for sex in SEXES:
 		for build in BUILDS:
@@ -376,7 +409,7 @@ func ear_kinds() -> Array[String]:
 	return []
 
 
-## A kind of ear in words, for the editor: "Usual", "Small".
+## A kind of ear in words, for the editor: "Usual", "Small", "Large", "Pointed".
 static func ear_words(kind: String) -> String:
 	return kind.capitalize()
 
@@ -419,8 +452,9 @@ static func _read_body(data: Dictionary, sex: String, build: String) -> Body:
 	var b := Body.new()
 	b.sex = sex
 	b.build = build
-	b.id = body_id(sex, build)
-	b.body_type = 50 * maxi(0, SEXES.find(sex))
+	b.child = sex == CHILD
+	b.id = CHILD if b.child else body_id(sex, build)
+	b.body_type = 50 * maxi(0, SEXES.find(sex)) if not b.child else 50
 	b.short = build == "short"
 	b.body_build = 50 if b.short else 50 * maxi(0, BUILD_KEYS.find(build))
 	b.points = _points(data["vertices"])
@@ -455,6 +489,7 @@ static func _read_body(data: Dictionary, sex: String, build: String) -> Body:
 		b.heights[String(band)] = Vector2(float(h[0]), float(h[1]))
 		b.heights64[String(band)] = PackedFloat64Array([float(h[0]), float(h[1])])
 	b.head_raise = float(data.get("head_raise", 0.0))
+	b.head_scale = float(data.get("head_scale", 1.0))
 	return b
 
 
@@ -476,8 +511,10 @@ static func _read_head(data: Dictionary, shape: String) -> Head:
 			words.append(String(at[k]) if k == 0 else str(int(at[k])))
 		h.polygons.append({"corners": corners, "region": String(poly.get("region", "")), "at": at,
 			"at_key": "|".join(words), "ears": String(poly.get("ears", ""))})
-	for kind in (data.get("ear_kinds", {}) as Dictionary):
+	var kinds: Dictionary = data.get("ear_kinds", {})
+	for kind in kinds:
 		h.ear_kinds.append(String(kind))
+		h.ear_rests[String(kind)] = float((kinds[kind] as Dictionary).get("rest", 0.0))
 	# A ring's corner is one of the head's corners. The file gives the rings in full and the corners to four decimals:
 	# each corner on a ring is read as the ring has it, so that the head here is the head lowpoly/ cuts hair and
 	# facial hair into (its own, in full). Cut along the rings from corners a hair's breadth off them, two polygons

@@ -2,7 +2,7 @@
 class_name CharacterEditor
 extends Control
 
-## The in-engine character editor (SPEC.md section 8), as four separate tabs:
+## The in-engine character editor (SPEC.md section 8), as five separate tabs:
 ##
 ##   Clothes       every clothing item with all its parameters and its special
 ##                 shapes, cycled through the bodies
@@ -10,6 +10,8 @@ extends Control
 ##   Character     any combination of the above, as a whole character, posed; saved characters
 ##                 (the tab was called Preview: PreviewWorkspace). A character's hair is its own values, chosen here:
 ##                 there was a Hair tab where hair styles were made as items, and it is gone
+##   Archetypes    the kinds of person the game makes many of: who each one's people can be and how often, shown
+##                 as a row of people rolled from it (ArchetypesWorkspace)
 ##   Misc          things with simple editing needs, chosen in a bar at its left: gas mask palettes, face mask
 ##                 textures (MiscWorkspace)
 ##
@@ -37,12 +39,20 @@ const EXPORT_BODY_TIP := "The body shown, at its scale, bare and standing at res
 	+ "Without its head: a peg stands up from the neck."
 const EXPORT_HEAD_TIP := "The head shown, at its scale, bare, as an STL file to 3D print at 1:12, in millimeters. " \
 	+ "A file of its own, with a hole underneath for the body's peg."
+## Printing a child is not made: its neck is too thin for the peg, and its head is drawn smaller than its file.
+const EXPORT_CHILD_UNUSED := "Not for a child: printing a child is not made yet. Switch Child off to print a body or head."
 
 signal wardrobe_replaced
 
 ## Where the last file is remembered. A variable so the tests can point it
 ## elsewhere before the editor starts, rather than overwrite a user's state.
 var state_path := STATE_PATH
+## The port Claude reaches the editor on (McpService): -1 for the usual one (editor/mcp/tools.json, or the
+## CHARACTER_MAKER_PORT environment variable); 0 for any free port, which the tests use so that an editor the owner
+## has open keeps its own. Set before the editor starts.
+var mcp_port := -1
+## Claude's way in (McpService; SPEC.md section 8, "Claude in the editor").
+var mcp: McpService = null
 
 ## The bodies, heads and region table (assets/lowpoly/).
 var library: LowpolyLibrary = null
@@ -52,6 +62,7 @@ var history := EditHistory.new()
 var clothes: ClothesWorkspace = null
 var items: ItemsWorkspace = null
 var preview: PreviewWorkspace = null
+var archetypes: ArchetypesWorkspace = null
 var misc: MiscWorkspace = null
 var workspaces: Array = []
 ## The current character: whose look every view shows (owner, 2026-12: "a selector for current character that's
@@ -76,8 +87,21 @@ var body_id: String:
 			_plain_body = value
 		_try_body = "" if who == null or value == who.body_id else value
 		var v := LowpolyLibrary.body_values(value)
+		if not v.is_empty():
+			_kept_body = value
 		if not v.is_empty() and not bool(v["short"]):
 			_kept_build = int(v["build"])
+## The body that comes back when a child on the stand is no longer a child (the child's body has no body type, build
+## or short, and the sliders and the switch keep their places under it): the current character's own while the stand
+## shows its body, otherwise the one last chosen on the stand.
+var kept_body: String:
+	get:
+		var who := current_character()
+		if who != null and _try_body.is_empty():
+			return LowpolyLibrary.body_id_at(who.body_type, who.body_build, who.body_short)
+		return _kept_body
+	set(value):
+		_kept_body = value
 ## The build that comes back when a short body on the stand is no longer short (a short body has no build, and the
 ## slim to heavy slider keeps its place under it): the current character's own while the stand shows its body,
 ## otherwise the one last chosen on the stand.
@@ -118,6 +142,7 @@ var _try_scale := NO_TRY
 var _plain_scale := 0
 var _plain_body := "male_average"    ## the figure shown when the wardrobe has no character
 var _kept_build := 50
+var _kept_body := "male_average"
 var _plain_head := "round"
 ## The pose and shading the figure is shown in: one choice for every tab, as the body is (the bar above each view).
 var pose: String = Poses.REST
@@ -191,6 +216,8 @@ func _ready() -> void:
 
 	_build_ui()
 	refresh_character_pick()
+	mcp = McpService.make(self, mcp_port)
+	add_child(mcp)
 	history.changed.connect(_refresh_edit_menu)
 	_refresh_edit_menu()
 	_refresh_title()
@@ -240,6 +267,7 @@ func _build_ui() -> void:
 	file_popup.add_separator()
 	file_popup.add_item("Quit", FileMenu.QUIT)
 	file_popup.id_pressed.connect(_on_file_menu)
+	file_popup.about_to_popup.connect(_gray_file_menu)
 	bar.add_child(_menu_file)
 	_menu_edit = MenuButton.new()
 	_menu_edit.text = "Edit"
@@ -306,8 +334,9 @@ func _build_ui() -> void:
 	clothes = ClothesWorkspace.new()
 	items = ItemsWorkspace.new()
 	preview = PreviewWorkspace.new()
+	archetypes = ArchetypesWorkspace.new()
 	misc = MiscWorkspace.new()
-	workspaces = [clothes, items, preview, misc]
+	workspaces = [clothes, items, preview, archetypes, misc]
 	for ws in workspaces:
 		var w: Workspace = ws
 		w.name = w.title()
@@ -467,7 +496,7 @@ func refresh_character_pick() -> void:
 	_who_label.modulate = Color(1, 1, 1, 0.45) if _who_pick.disabled else Color.WHITE     # its name grays with it
 	_who_pick.tooltip_text = "Make a character on the Character tab." if _who_ids.is_empty() \
 		else ("Whose look the views show. A character is changed on the Character tab only." if used
-		else "Not used here: an item is shown on its own.")
+		else current.why_no_character())
 
 
 # -------------------------------------------------------------- documents --
@@ -728,6 +757,16 @@ func _on_file_menu(id: int) -> void:
 			_export_dialog.popup_centered_ratio(0.6)
 
 
+## The File menu as it opens: printing is grayed out for a child (not made), and says why.
+func _gray_file_menu() -> void:
+	var popup := _menu_file.get_popup()
+	var child := String(_shown()[0]) == LowpolyLibrary.CHILD
+	for entry in [[FileMenu.EXPORT_BODY, EXPORT_BODY_TIP], [FileMenu.EXPORT_HEAD, EXPORT_HEAD_TIP]]:
+		var i := popup.get_item_index(int(entry[0]))
+		popup.set_item_disabled(i, child)
+		popup.set_item_tooltip(i, EXPORT_CHILD_UNUSED if child else String(entry[1]))
+
+
 ## The body, head, scale and ears the tab showing shows: [body id, head shape, scale step, ear kind]. The Character
 ## tab shows the character's own, whatever is tried on elsewhere; the tabs that make parts, the stand's.
 func _shown() -> Array:
@@ -800,6 +839,22 @@ func _save_current() -> void:
 	else:
 		cancel_pending()
 		_message("Could not save: %s" % err)
+
+
+## Save the wardrobe to its file, or to `path` (".json" added if it has no such ending), as File > Save does. Returns
+## "" or what went wrong. (Claude saves through this: McpTools.)
+func save_wardrobe(path: String = "") -> String:
+	if wardrobe == null:
+		return "there is no wardrobe"
+	var target := path
+	if not target.is_empty() and not target.ends_with(".json"):
+		target += ".json"
+	if target.is_empty() and wardrobe.path.is_empty():
+		return "it has never been saved, so it needs a path"
+	var err := wardrobe.save_to(target)
+	if err.is_empty():
+		_after_wardrobe_saved()
+	return err
 
 
 func _do_save_as(path: String) -> void:

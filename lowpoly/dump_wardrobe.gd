@@ -6,7 +6,7 @@ extends SceneTree
 #                    game's colors (GameColors: the 64, by name, in order) and the colors the game works out: each
 #                    skin with its lid color (the six tones, in their order, and every one of the 64 as a skin); each
 #                    hair color (the natural ones, in their order, and every one of the 64 as one) with the brow and
-#                    the stubble it gives; each eye color (the natural ones, and every one of the 64); the mouths;
+#                    the stubble it gives; each eye color (the natural ones, and every one of the 64); the mouths; the ages (age lines);
 #                    facial hair and hair (the values, the stock styles, and the numbers they are built from)
 #
 #   godot --headless --path . --script lowpoly/dump_wardrobe.gd -- --out lowpoly/_work/starter_wardrobe.json \
@@ -58,9 +58,21 @@ func _init() -> void:
 			"eye_colors": _eye_colors(), "eye_order": GameColors.EYE_COLOR_NAMES, "default_eye": GameColors.DEFAULT_EYE,
 			"references": {"hair": GameColors.REF_HAIR, "stubble": GameColors.REF_STUBBLE, "eye": GameColors.REF_EYE},
 			"mouths": {"order": Mouths.names(), "default": Mouths.DEFAULT, "states": Mouths.STATES},
+			"ages": {"order": LowpolyAge.AGES, "words": LowpolyAge.WORDS, "shades": LowpolyAge.SHADES,
+				"thick": LowpolyAge.THICK, "lift": LowpolyAge.LIFT, "facing": LowpolyAge.FACING,
+				"side_view": LowpolyAge.SIDE_VIEW, "corner": LowpolyAge.CORNER},
+			"skin_marks": {"muscle": LowpolySkin.MUSCLE, "words": LowpolySkin.WORDS, "shades": LowpolySkin.SHADES,
+				"thick": LowpolySkin.THICK, "lift": LowpolySkin.LIFT, "facing": LowpolySkin.FACING,
+				"stand": LowpolySkin.STAND, "most_parts": LowpolySkin.MOST_PARTS, "torso": LowpolySkin.TORSO,
+				"leg": LowpolySkin.LEG, "navel": LowpolySkin.NAVEL, "nipple": LowpolySkin.NIPPLE, "sides": LowpolySkin.SIDES,
+				"hair_patch": LowpolySkin.HAIR_PATCH, "back_dot": LowpolySkin.BACK_DOT,
+				"genitals": LowpolySkin.GENITALS, "root": LowpolySkin.ROOT, "bare": LowpolySkin.BARE,
+				"masc": LowpolySkin.MASC, "fem": LowpolySkin.FEM, "pelvis": LowpolySkin.PELVIS,
+				"piece": LowpolySkin.PIECE, "role": LowpolySkin.ROLE},
 			"facial_hair": {"areas": FacialHairSettings.PARTS, "lengths": FacialHairSettings.LENGTHS,
 				"steps": LowpolyFacialHair.STEPS, "draw_order": LowpolyFacialHair.DRAW_ORDER,
-				"owner": LowpolyFacialHair.owner(["mustache", "goatee"], "long")},
+				"owner": LowpolyFacialHair.owner(["mustache", "goatee"], "long"),
+				"shapes": FacialHairSettings.MUSTACHE_SHAPES, "mustaches": LowpolyFacialHair.MUSTACHES},
 			"hair_parts": _hair_parts()})
 	quit()
 

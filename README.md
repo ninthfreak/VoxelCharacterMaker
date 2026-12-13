@@ -24,8 +24,14 @@ against the Python corner by corner.
 | Any body in between the twelve: a character's body is a body type (feminine, androgynous, masculine), a build (slim, average, heavy) and short or not | done (`LowpolyLibrary.body_at`) |
 | A character's scale: the whole figure 4% bigger or smaller a step, -2 to 2 | done (drawn by the rig; `LowpolyAssembler.scale_of`) |
 | A character's eye size: the eyes 10% smaller or larger, each about its own middle; glasses and masks unchanged | done (`LowpolyFace.size_of`; Python twin `lowpoly/faces.py`) |
-| A character's ears: usual or small, an upright thin octagon on each side; glasses and a gas mask's straps follow them | done (every head file has both; `LowpolyLibrary.head(shape, ears)`; Python twin `lowpoly/heads.py`) |
+| A character's long eyelashes: the lash line a little thicker, with three short flicks at its outer end | done (`LowpolyFace.LONG_LASH`, `FLICKS`; Python twin `lowpoly/faces.py`) |
+| A character's age lines: none, middle-aged, senior or elderly; a few lines in the skin's own color made darker, covered by hair and beards | done (`LowpolyAge`; Python twin `lowpoly/age.py`) |
+| Skin marks on the body's bare skin: a belly button and nipples on everyone, with a patch of pubic hair (the character's hair color) and a dot at the back for the game to blur (never on a child); a character's muscle lines (none or slight: collarbones, the middle of the chest, spine and shoulder blades); a senior's or elderly character's age lines on the belly and the knees. One skin for every body type. Flat shapes on the skin, covered by clothes. And genitals, the character's own choice (the same as the body type, masculine, feminine or none): a simple shape at the front of the bare body for the game to blur, gone under anything worn over the hips, never on a child; an archetype rolls the body type's 19 times in 20 | done (`LowpolySkin`; Python twin `lowpoly/skin.py`) |
+| A character's ears: usual, small or large (an upright thin octagon on each side) or pointed; glasses rest on them and a gas mask's straps go round them | done (every head file has every kind; `LowpolyLibrary.head(shape, ears)`; Python twin `lowpoly/heads.py`) |
 | One skin that bends at its joints; the test poses | done (`runtime/lowpoly_rig.gd`) |
+| The shoulder shrugs as an arm rises, and what lies on the shoulders follows it | done (`docs/NOTES.md` 4zzzy) |
+| A ponytail swings in the game (Godot's spring on two bones of its own) | done (`docs/NOTES.md` 4zzzza) |
+| Shoulder-length and long hair swing in the game (two bones below the neck, under the chest) | done (`docs/NOTES.md` 4zzzzb) |
 | Coordinate system and the mapping into Godot | done, locked by a test |
 | Region map (part family + band + side + front/back, 32 a side) | done |
 | Garments made of regions: roles, bulk, hems, mirror | done |
@@ -36,14 +42,16 @@ against the Python corner by corner.
 | Glasses: round or square, thin or thick, lenses none, clear, tinted or solid, frame and lens colors, on the character | done |
 | Masks: a full face (flat, plain or hockey) or a First World War gas mask, a color, on the character | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
-| One-file wardrobe (v16: saved characters, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
+| One-file wardrobe (v27: saved characters, archetypes, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
-| Editor: four tabs (Clothes, Items, Character, Misc); smooth shading by default, flat to choose | done |
+| Editor: five tabs (Clothes, Items, Character, Archetypes, Misc); smooth shading by default, flat to choose | done |
+| Archetypes: a kind of person (soldier, farmer) that rolls a character from a number; made on the Archetypes tab | done (`core/archetype.gd`) |
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
 | Hood (raised or lowered) | done |
 | Shapes of their own: long beard, ponytail, bun, horns, pauldrons (replacing the voxel drawn shape) | done |
-| Edge style | kept in the wardrobe file, not on the figure yet |
+| Hard items (armor, boots, a helmet): drawn flat, every polygon one shade, on the smooth figure | done (the Hard box on an item's page; `docs/NOTES.md` 4zzzx) |
 | Files to 3D print: any body the sliders make, bare and at rest, and any head, each an STL at 1:12 and at the character's scale; the head fits on a peg | done (File menu; `editor/print_export.gd`) |
+| Claude in the editor: Claude Desktop (or Claude Code) makes and changes characters, clothes, hats, held items and archetypes in the open editor, and looks at them | done (`editor/mcp/`, `tools/mcp_bridge.py`; see *Claude in the editor* below) |
 | Export of a dressed or posed figure (.vox / STL / OBJ) | OBJ copies of the bodies and heads in `lowpoly/`; the rest deferred |
 
 See `docs/NOTES.md` for decisions taken while building, and for the things
@@ -57,12 +65,13 @@ Godot 4.7 or newer.
 godot --path .
 ```
 
-The editor is the project's main scene. It has four tabs:
+The editor is the project's main scene. It has five tabs:
 
 In the top row, beside File and Edit, is the **Character** selector: whose
 look every view shows. It is there on every tab, and grayed out on the Items
-tab while an item is shown on its own. A character is made and changed on
-the Character tab only; the other tabs make parts and show them on it.
+tab while an item is shown on its own and on the Archetypes tab, where the
+people are rolled. A character is made and changed on the Character tab
+only; the other tabs make parts and show them on it.
 
 Above every view is one bar for the figure shown: **Body, Head, Pose,
 Shading**. What is chosen there is the same on every tab. On the tabs that
@@ -133,6 +142,22 @@ items.)
   are chosen here, for the character: each menu has the natural colors and
   then "Another color...", for any of the game's 64. The hair, the brows and a
   beard all take the one hair color, however the hair is worn.
+- **Archetypes** -- kinds of person the game makes many of (a soldier, a
+  farmer). A saved character is one person; an archetype rolls one from a
+  number, the same number always the same person. The view shows eight people
+  rolled from the archetype chosen; **Roll again** shows the next eight. The
+  menu beside it makes that 16 or 24, in rows of eight. Click
+  one and press **Keep as a character** to make them a saved character.
+  The archetypes are a tree: a group under another takes everything from it
+  and says only what differs (New, New under, Copy, Delete; the name box).
+  Pages: *Body* and *Face & hair* (a row for each thing about a person: tick
+  it to say it here, then press a choice to set how common it is: Never, Rare,
+  Less, Usual, More or Most, each twice the one before; body type and build
+  are ranges, dragged by their two handles), *Kit* (slots such as Clothes,
+  Hat, Right hand; each a list of choices, a choice being nothing or one or
+  more items from the wardrobe, each with its palettes ticked) and *Rules*
+  (what goes with what: "When body type is 0 to 50, facial hair is never full
+  beard").
 - **Misc** -- things with simple editing of their own, chosen in a bar at its
   left: gas mask palettes, and face mask textures painted on a grid.
 
@@ -159,6 +184,54 @@ The bodies and heads are made in Python (`lowpoly/`), not edited in the game.
 `runtime/character_demo.tscn` shows the saved characters built the way the game
 does it (`GameCharacter`), walking on the spot, with no editor involved.
 
+## Claude in the editor
+
+While the editor is open, Claude can work in it: make and change characters,
+clothes, hats, held items and archetypes, look at them from any side, undo, and
+save. With an archetype it can also roll people and count how often each thing
+comes up, look at 8, 16 or 24 of them in rows, and keep one as a character. Every
+change shows in the editor at once and is one step of its undo (Ctrl+Z), so you
+can watch, take over, or take a change back. Nothing is written to the file
+until Claude saves, and Claude is told to save only when you want it to.
+
+**Claude Desktop (Linux, macOS or Windows).** Settings > Developer > Edit
+Config opens `claude_desktop_config.json`. Add the editor to it, with the full
+path to your copy of this project:
+
+```json
+{
+  "mcpServers": {
+    "character-maker": {
+      "command": "python3",
+      "args": ["/full/path/to/VoxelCharacterMaker/tools/mcp_bridge.py"]
+    }
+  }
+}
+```
+
+Restart Claude Desktop. Then open the editor (`godot --path .`) and ask
+Claude, for example: "Make a blacksmith with a red spreading beard, a bowler
+hat and a short sword, and show me." Or, for an archetype: "Make a town guard
+archetype: mostly broad, a helmet or a cap, a spear or a sword, a mustache
+only on the masculine ones. Show me eight, and tell me how many of 300 carry
+a spear."
+
+**Claude Code** instead:
+
+```bash
+claude mcp add character-maker -- python3 /full/path/to/VoxelCharacterMaker/tools/mcp_bridge.py
+```
+
+How it works: Claude starts `tools/mcp_bridge.py` (Python 3.8 or newer,
+nothing to install), and the bridge passes each request to the editor, which
+listens on this computer only (127.0.0.1), on port 47391. There is no password:
+anything running on this computer can talk to the open editor. To use another
+port, set `CHARACTER_MAKER_PORT` for both the editor and the bridge (in Claude
+Desktop's config, an `"env": {"CHARACTER_MAKER_PORT": "47400"}` beside
+`"args"`). If the editor is closed, Claude is told so. The status line at the
+bottom of the editor says when Claude is connected and what it changed; if two
+editors are open, the second cannot listen and says so there.
+
 ## Tests
 
 ```bash
@@ -168,7 +241,8 @@ tests/run.sh
 runs the Godot checks (`tests/run_tests.gd`: the coordinate lock, the wardrobe,
 the model, the low-poly figure against the Python, the editor) and, where
 Python 3 with numpy is installed, the low-poly Python checks
-(`lowpoly/check.py`). After changing anything in `lowpoly/`, regenerate what
+(`lowpoly/check.py`), and the bridge Claude Desktop starts
+(`tests/test_mcp_bridge.py`, plain Python). After changing anything in `lowpoly/`, regenerate what
 the game reads and the numbers Godot is held to:
 
 ```bash
@@ -181,6 +255,21 @@ python3 lowpoly/heads.py
 
 ```bash
 python3 lowpoly/expected.py
+```
+
+The child body has checks of its own, left out of all of the above: run them only
+when the work is about children or the owner asks (owner, 2026-12).
+
+```bash
+python3 lowpoly/check_child.py
+```
+
+```bash
+python3 lowpoly/expected.py --child
+```
+
+```bash
+godot --headless --path . --script res://tests/run_child_tests.gd
 ```
 
 ## Looking at it
@@ -198,6 +287,22 @@ Other options: `--tab Clothes --section Regions`, `--tab Clothes --select
 skirt`, `--view back`, `--set body_id=female_short` (or a body in between:
 `body_id=mix_25_75`), `--scroll PX`,
 `--name FILE`. Drop `xvfb-run -a` on a machine with a display.
+
+To look at a crowd rolled from an archetype (`core/archetype.gd`; archetypes
+are kept in the wardrobe file and made on the Archetypes tab) as a picture.
+The starter wardrobe has a `villager`:
+
+```bash
+xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --group villager
+```
+
+An example soldier (with a northern and a southern group under it) and a
+farmer are in `tools/archetype_examples/`, with `--group soldier`,
+`soldier_north`, `soldier_south` or `farmer`:
+
+```bash
+xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --wardrobe tools/archetype_examples/soldiers_and_farmers.vxwardrobe.json --group soldier
+```
 
 The project renders with Forward+, which needs Vulkan. On a machine with no
 graphics card (a cloud container), install the software Vulkan driver
@@ -224,7 +329,7 @@ core/lowpoly/    the low-poly figure: library, assembler, face, hair, facial
 core/specials/   special shapes' settings (and hair's and facial hair's)
 runtime/         the rig the game uses, the test poses, a demo scene
 editor/          the in-engine editor, which calls the same core
-editor/workspaces/   its four tabs
+editor/workspaces/   its five tabs
 tests/           headless checks
 tools/           editor screenshots, and timings of the editor's actions
 assets/lowpoly/  generated bodies, heads and the region table

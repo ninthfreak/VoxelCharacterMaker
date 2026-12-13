@@ -1,0 +1,4139 @@
+{
+  "archetypes": {
+    "farmer": {
+      "kit": [
+        {
+          "at": "worn",
+          "choices": [
+            [
+              [
+                {
+                  "item": "tunic",
+                  "palettes": [
+                    "default",
+                    "rust"
+                  ]
+                },
+                {
+                  "item": "trousers",
+                  "palettes": [
+                    "default",
+                    "charcoal"
+                  ]
+                }
+              ],
+              4
+            ],
+            [
+              [
+                {
+                  "item": "shirt"
+                },
+                {
+                  "item": "trousers",
+                  "palettes": [
+                    "default",
+                    "denim"
+                  ]
+                },
+                {
+                  "item": "suspenders",
+                  "palettes": [
+                    "default"
+                  ]
+                }
+              ],
+              4
+            ],
+            [
+              [
+                {
+                  "item": "shirt"
+                },
+                {
+                  "item": "trousers",
+                  "palettes": [
+                    "denim"
+                  ]
+                },
+                {
+                  "item": "bib",
+                  "palettes": [
+                    "default"
+                  ]
+                },
+                {
+                  "item": "suspenders",
+                  "palettes": [
+                    "denim"
+                  ]
+                }
+              ],
+              4
+            ],
+            [
+              [
+                {
+                  "item": "bodice",
+                  "palettes": [
+                    "default"
+                  ]
+                },
+                {
+                  "item": "skirt",
+                  "palettes": [
+                    "default"
+                  ]
+                }
+              ],
+              2
+            ],
+            [
+              [
+                {
+                  "item": "bodice",
+                  "palettes": [
+                    "moss"
+                  ]
+                },
+                {
+                  "item": "skirt",
+                  "palettes": [
+                    "moss"
+                  ]
+                }
+              ],
+              2
+            ],
+            [
+              [
+                {
+                  "item": "shirt"
+                },
+                {
+                  "item": "skirt"
+                }
+              ],
+              4
+            ]
+          ],
+          "slot": "clothes"
+        },
+        {
+          "at": "worn",
+          "choices": [
+            [
+              [
+                {
+                  "item": "boots"
+                }
+              ],
+              4
+            ]
+          ],
+          "slot": "feet"
+        },
+        {
+          "at": "worn",
+          "choices": [
+            [
+              [],
+              4
+            ],
+            [
+              [
+                {
+                  "item": "straw_hat"
+                }
+              ],
+              2
+            ]
+          ],
+          "slot": "hat"
+        },
+        {
+          "at": "right_hand",
+          "choices": [
+            [
+              [],
+              4
+            ],
+            [
+              [
+                {
+                  "item": "pitchfork"
+                }
+              ],
+              1
+            ],
+            [
+              [
+                {
+                  "item": "hoe"
+                }
+              ],
+              1
+            ]
+          ],
+          "slot": "right hand"
+        }
+      ],
+      "name": "Farmer",
+      "parent": "people",
+      "people": {
+        "body_build": [
+          [
+            {
+              "from": 40,
+              "to": 100
+            },
+            4
+          ],
+          [
+            {
+              "from": 10,
+              "to": 40
+            },
+            1
+          ]
+        ],
+        "body_child": [
+          [
+            false,
+            8
+          ],
+          [
+            true,
+            1
+          ]
+        ],
+        "facial_hair": [
+          [
+            {},
+            4
+          ],
+          [
+            {
+              "cheeks": "stubble",
+              "goatee": "stubble",
+              "mustache": "stubble",
+              "sideburns": "stubble"
+            },
+            2
+          ],
+          [
+            {
+              "cheeks": "short",
+              "goatee": "short",
+              "mustache": "short",
+              "sideburns": "short"
+            },
+            2
+          ],
+          [
+            {
+              "cheeks": "medium",
+              "goatee": "medium",
+              "mustache": "medium",
+              "sideburns": "medium"
+            },
+            2
+          ],
+          [
+            {
+              "mustache": "medium",
+              "mustache_shape": "walrus"
+            },
+            1
+          ]
+        ],
+        "skin_tone": [
+          [
+            "pale",
+            1
+          ],
+          [
+            "light",
+            4
+          ],
+          [
+            "tan",
+            4
+          ],
+          [
+            "medium",
+            1
+          ]
+        ]
+      }
+    },
+    "people": {
+      "name": "People",
+      "people": {
+        "age_lines": [
+          [
+            "none",
+            8
+          ],
+          [
+            "middle_aged",
+            4
+          ],
+          [
+            "senior",
+            2
+          ],
+          [
+            "elderly",
+            1
+          ]
+        ],
+        "body_build": [
+          [
+            {
+              "from": 30,
+              "to": 70
+            },
+            4
+          ],
+          [
+            {
+              "from": 0,
+              "to": 30
+            },
+            1
+          ],
+          [
+            {
+              "from": 70,
+              "to": 100
+            },
+            1
+          ]
+        ],
+        "body_short": [
+          [
+            false,
+            16
+          ],
+          [
+            true,
+            1
+          ]
+        ],
+        "body_type": {
+          "from": 0,
+          "to": 100
+        },
+        "ears": [
+          [
+            "usual",
+            8
+          ],
+          [
+            "small",
+            1
+          ],
+          [
+            "large",
+            1
+          ]
+        ],
+        "eye_color": [
+          [
+            "brown",
+            4
+          ],
+          [
+            "hazel",
+            2
+          ],
+          [
+            "amber",
+            1
+          ],
+          [
+            "green",
+            1
+          ],
+          [
+            "blue",
+            2
+          ],
+          [
+            "gray",
+            1
+          ]
+        ],
+        "eye_size": [
+          [
+            0,
+            4
+          ],
+          [
+            -1,
+            1
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        "glasses": [
+          [
+            "none",
+            16
+          ],
+          [
+            "round",
+            1
+          ],
+          [
+            "square",
+            1
+          ]
+        ],
+        "hair": [
+          [
+            "Short back and sides",
+            4
+          ],
+          [
+            "Buzz cut",
+            1
+          ],
+          [
+            "Fade",
+            1
+          ],
+          [
+            "Undercut, swept",
+            1
+          ],
+          [
+            "Spiky",
+            1
+          ],
+          [
+            "Bob with bangs",
+            2
+          ],
+          [
+            "Shoulder length",
+            2
+          ],
+          [
+            "Long, parted",
+            2
+          ],
+          [
+            "Ponytail",
+            2
+          ],
+          [
+            "Bun",
+            1
+          ]
+        ],
+        "hair_color": [
+          [
+            "black",
+            4
+          ],
+          [
+            "dark brown",
+            4
+          ],
+          [
+            "brown",
+            4
+          ],
+          [
+            "light brown",
+            2
+          ],
+          [
+            "dark blond",
+            1
+          ],
+          [
+            "blond",
+            1
+          ],
+          [
+            "red",
+            1
+          ],
+          [
+            "auburn",
+            1
+          ]
+        ],
+        "head_shape": [
+          [
+            "round",
+            4
+          ],
+          [
+            "boxy",
+            4
+          ],
+          [
+            "diamond",
+            4
+          ],
+          [
+            "strong",
+            4
+          ],
+          [
+            "heart",
+            4
+          ]
+        ],
+        "scale": [
+          [
+            0,
+            4
+          ],
+          [
+            -1,
+            2
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            -2,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "skin_tone": [
+          [
+            "pale",
+            4
+          ],
+          [
+            "light",
+            4
+          ],
+          [
+            "tan",
+            4
+          ],
+          [
+            "medium",
+            4
+          ],
+          [
+            "brown",
+            4
+          ],
+          [
+            "deep",
+            4
+          ]
+        ]
+      },
+      "rules": [
+        {
+          "aspect": "facial_hair",
+          "only": [
+            {}
+          ],
+          "when": {
+            "body_type": {
+              "to": 50
+            }
+          }
+        },
+        {
+          "items": [
+            "skirt",
+            "bodice",
+            "wrap_skirt",
+            "robe_skirt"
+          ],
+          "when": {
+            "body_type": {
+              "from": 51
+            }
+          }
+        },
+        {
+          "is": {
+            "long_lashes": [
+              [
+                true,
+                4
+              ],
+              [
+                false,
+                4
+              ]
+            ]
+          },
+          "when": {
+            "body_type": {
+              "to": 40
+            }
+          }
+        },
+        {
+          "aspect": "hair",
+          "not": [
+            "Buzz cut",
+            "Fade",
+            "Undercut, swept",
+            "Spiky",
+            "Balding",
+            "Bald",
+            "Mohawk"
+          ],
+          "times": 0.1,
+          "when": {
+            "body_type": {
+              "to": 40
+            }
+          }
+        },
+        {
+          "aspect": "hair",
+          "not": [
+            "Bob with bangs",
+            "Shoulder length",
+            "Long, parted",
+            "Bun"
+          ],
+          "times": 0.1,
+          "when": {
+            "body_type": {
+              "from": 60
+            }
+          }
+        },
+        {
+          "is": {
+            "hair_color": [
+              [
+                "gray",
+                4
+              ],
+              [
+                "white",
+                4
+              ],
+              [
+                "dark brown",
+                1
+              ]
+            ]
+          },
+          "when": {
+            "age_lines": [
+              "senior",
+              "elderly"
+            ]
+          }
+        },
+        {
+          "is": {
+            "hair": [
+              [
+                "Balding",
+                4
+              ],
+              [
+                "Bald",
+                1
+              ],
+              [
+                "Short back and sides",
+                2
+              ]
+            ]
+          },
+          "when": {
+            "age_lines": [
+              "elderly"
+            ],
+            "body_type": {
+              "from": 60
+            }
+          }
+        },
+        {
+          "is": {
+            "age_lines": [
+              [
+                "none",
+                4
+              ]
+            ],
+            "glasses": [
+              [
+                "none",
+                4
+              ]
+            ]
+          },
+          "when": {
+            "body_child": true
+          }
+        },
+        {
+          "aspect": "facial_hair",
+          "only": [
+            {}
+          ],
+          "when": {
+            "body_child": true
+          }
+        },
+        {
+          "items": [
+            "pitchfork",
+            "hoe",
+            "spear",
+            "sword",
+            "shield"
+          ],
+          "when": {
+            "body_child": true
+          }
+        }
+      ]
+    },
+    "soldier": {
+      "kit": [
+        {
+          "at": "worn",
+          "choices": [
+            [
+              [
+                {
+                  "item": "tunic",
+                  "palettes": [
+                    "north",
+                    "south"
+                  ]
+                },
+                {
+                  "item": "trousers",
+                  "palettes": [
+                    "north",
+                    "south"
+                  ]
+                },
+                {
+                  "item": "boots"
+                }
+              ],
+              4
+            ]
+          ],
+          "slot": "uniform"
+        },
+        {
+          "at": "worn",
+          "choices": [
+            [
+              [
+                {
+                  "item": "helmet"
+                }
+              ],
+              4
+            ],
+            [
+              [
+                {
+                  "item": "cap",
+                  "palettes": [
+                    "north",
+                    "south"
+                  ]
+                }
+              ],
+              1
+            ],
+            [
+              [],
+              1
+            ]
+          ],
+          "slot": "head"
+        },
+        {
+          "at": "worn",
+          "choices": [
+            [
+              [],
+              4
+            ],
+            [
+              [
+                {
+                  "item": "cloak",
+                  "palettes": [
+                    "north",
+                    "south"
+                  ]
+                }
+              ],
+              1
+            ]
+          ],
+          "slot": "cloak"
+        },
+        {
+          "at": "right_hand",
+          "choices": [
+            [
+              [
+                {
+                  "item": "spear"
+                }
+              ],
+              4
+            ],
+            [
+              [
+                {
+                  "item": "sword"
+                }
+              ],
+              2
+            ]
+          ],
+          "slot": "right hand"
+        },
+        {
+          "at": "left_hand",
+          "choices": [
+            [
+              [
+                {
+                  "item": "shield",
+                  "palettes": [
+                    "north",
+                    "south"
+                  ]
+                }
+              ],
+              4
+            ],
+            [
+              [],
+              4
+            ]
+          ],
+          "slot": "left hand"
+        },
+        {
+          "at": "left_hip",
+          "choices": [
+            [
+              [
+                {
+                  "item": "sword"
+                }
+              ],
+              4
+            ],
+            [
+              [],
+              2
+            ]
+          ],
+          "slot": "hip"
+        }
+      ],
+      "name": "Soldier",
+      "parent": "people",
+      "people": {
+        "age_lines": [
+          [
+            "none",
+            4
+          ],
+          [
+            "middle_aged",
+            1
+          ]
+        ],
+        "body_build": {
+          "from": 25,
+          "to": 65
+        },
+        "body_short": [
+          [
+            false,
+            4
+          ]
+        ],
+        "body_type": [
+          [
+            {
+              "from": 60,
+              "to": 100
+            },
+            4
+          ],
+          [
+            {
+              "from": 0,
+              "to": 40
+            },
+            1
+          ]
+        ],
+        "facial_hair": [
+          [
+            {},
+            8
+          ],
+          [
+            {
+              "mustache": "short"
+            },
+            2
+          ],
+          [
+            {
+              "cheeks": "stubble",
+              "goatee": "stubble",
+              "mustache": "stubble",
+              "sideburns": "stubble"
+            },
+            2
+          ],
+          [
+            {
+              "cheeks": "short",
+              "goatee": "short",
+              "mustache": "short",
+              "sideburns": "short"
+            },
+            1
+          ]
+        ],
+        "glasses": [
+          [
+            "none",
+            4
+          ]
+        ],
+        "hair": [
+          [
+            "Buzz cut",
+            4
+          ],
+          [
+            "Short back and sides",
+            4
+          ],
+          [
+            "Fade",
+            2
+          ],
+          [
+            "Ponytail",
+            2
+          ],
+          [
+            "Bun",
+            2
+          ]
+        ],
+        "scale": [
+          [
+            0,
+            4
+          ],
+          [
+            -1,
+            1
+          ],
+          [
+            1,
+            2
+          ]
+        ]
+      },
+      "rules": [
+        {
+          "aspect": "hair",
+          "not": [
+            "Ponytail"
+          ],
+          "times": 0.1,
+          "when": {
+            "body_type": {
+              "from": 60
+            }
+          }
+        },
+        {
+          "items": [
+            "sword"
+          ],
+          "when": {
+            "right_hand_id": [
+              "sword"
+            ]
+          }
+        }
+      ]
+    },
+    "soldier_north": {
+      "name": "Northern soldier",
+      "palettes": [
+        "north"
+      ],
+      "parent": "soldier",
+      "people": {
+        "eye_color": [
+          [
+            "blue",
+            4
+          ],
+          [
+            "gray",
+            2
+          ],
+          [
+            "green",
+            1
+          ],
+          [
+            "hazel",
+            1
+          ]
+        ],
+        "hair_color": [
+          [
+            "blond",
+            4
+          ],
+          [
+            "dark blond",
+            4
+          ],
+          [
+            "light brown",
+            2
+          ],
+          [
+            "red",
+            1
+          ],
+          [
+            "brown",
+            1
+          ]
+        ],
+        "skin_tone": [
+          [
+            "pale",
+            4
+          ],
+          [
+            "light",
+            4
+          ],
+          [
+            "tan",
+            1
+          ]
+        ]
+      }
+    },
+    "soldier_south": {
+      "name": "Southern soldier",
+      "palettes": [
+        "south"
+      ],
+      "parent": "soldier",
+      "people": {
+        "eye_color": [
+          [
+            "brown",
+            4
+          ],
+          [
+            "amber",
+            1
+          ],
+          [
+            "hazel",
+            1
+          ]
+        ],
+        "hair_color": [
+          [
+            "black",
+            4
+          ],
+          [
+            "dark brown",
+            4
+          ],
+          [
+            "brown",
+            1
+          ]
+        ],
+        "skin_tone": [
+          [
+            "tan",
+            2
+          ],
+          [
+            "medium",
+            4
+          ],
+          [
+            "brown",
+            4
+          ],
+          [
+            "deep",
+            2
+          ]
+        ]
+      }
+    }
+  },
+  "characters": {
+    "elder": {
+      "accessory_id": "",
+      "accessory_palette": "",
+      "age_lines": "none",
+      "back_id": "",
+      "back_palette": "",
+      "beard_hang": 3,
+      "beard_tip": 2,
+      "body_build": 50,
+      "body_child": false,
+      "body_short": true,
+      "body_type": 100,
+      "brow_hair": "",
+      "cheeks": "none",
+      "cut_back": "short",
+      "cut_nape": "short",
+      "cut_sides": "short",
+      "cut_top": "none",
+      "ears": "usual",
+      "eye_color": "brown",
+      "eye_palette": "",
+      "eye_set_id": "",
+      "eye_size": 0,
+      "glasses": "none",
+      "glasses_frame": "warm gray 1",
+      "glasses_lens": "blue 4",
+      "glasses_lenses": "clear",
+      "glasses_thickness": "thin",
+      "goatee": "none",
+      "hair_back": "none",
+      "hair_color": "gray",
+      "hair_front": "none",
+      "hair_on_top": "none",
+      "hair_tie": "brown 2",
+      "head_shape": "strong",
+      "left_hand_id": "",
+      "left_hand_palette": "",
+      "left_hip_id": "",
+      "left_hip_palette": "",
+      "lids": "neutral",
+      "long_lashes": false,
+      "mask": "none",
+      "mask_color": "white",
+      "mask_palette": "",
+      "mask_texture": "plain",
+      "mouth": "neutral",
+      "mustache": "none",
+      "mustache_shape": "full",
+      "name": "Elder",
+      "right_hand_id": "",
+      "right_hand_palette": "",
+      "right_hip_id": "",
+      "right_hip_palette": "",
+      "scale": 0,
+      "sideburns": "none",
+      "skin_tone": "brown",
+      "worn": [
+        {
+          "item": "boots",
+          "palette": "default"
+        },
+        {
+          "item": "trousers",
+          "palette": "default"
+        },
+        {
+          "item": "robe_top",
+          "palette": "default"
+        },
+        {
+          "item": "robe_skirt",
+          "palette": "default"
+        }
+      ]
+    },
+    "farmer": {
+      "accessory_id": "",
+      "accessory_palette": "",
+      "age_lines": "none",
+      "back_id": "",
+      "back_palette": "",
+      "beard_hang": 0,
+      "beard_tip": 2,
+      "body_build": 100,
+      "body_child": false,
+      "body_short": false,
+      "body_type": 100,
+      "brow_hair": "",
+      "cheeks": "medium",
+      "cut_back": "short",
+      "cut_nape": "buzz",
+      "cut_sides": "short",
+      "cut_top": "medium",
+      "ears": "usual",
+      "eye_color": "brown",
+      "eye_palette": "",
+      "eye_set_id": "",
+      "eye_size": 0,
+      "glasses": "none",
+      "glasses_frame": "warm gray 1",
+      "glasses_lens": "blue 4",
+      "glasses_lenses": "clear",
+      "glasses_thickness": "thin",
+      "goatee": "medium",
+      "hair_back": "none",
+      "hair_color": "brown",
+      "hair_front": "none",
+      "hair_on_top": "none",
+      "hair_tie": "brown 2",
+      "head_shape": "round",
+      "left_hand_id": "",
+      "left_hand_palette": "",
+      "left_hip_id": "",
+      "left_hip_palette": "",
+      "lids": "neutral",
+      "long_lashes": false,
+      "mask": "none",
+      "mask_color": "white",
+      "mask_palette": "",
+      "mask_texture": "plain",
+      "mouth": "neutral",
+      "mustache": "medium",
+      "mustache_shape": "full",
+      "name": "Farmer",
+      "right_hand_id": "",
+      "right_hand_palette": "",
+      "right_hip_id": "",
+      "right_hip_palette": "",
+      "scale": 0,
+      "sideburns": "medium",
+      "skin_tone": "light",
+      "worn": [
+        {
+          "item": "boots",
+          "palette": "default"
+        },
+        {
+          "item": "trousers",
+          "palette": "denim"
+        },
+        {
+          "item": "shirt",
+          "palette": "default"
+        },
+        {
+          "item": "bib",
+          "palette": "default"
+        },
+        {
+          "item": "suspenders",
+          "palette": "denim"
+        }
+      ]
+    },
+    "traveler": {
+      "accessory_id": "",
+      "accessory_palette": "",
+      "age_lines": "none",
+      "back_id": "",
+      "back_palette": "",
+      "beard_hang": 0,
+      "beard_tip": 2,
+      "body_build": 50,
+      "body_child": false,
+      "body_short": false,
+      "body_type": 0,
+      "brow_hair": "",
+      "cheeks": "none",
+      "cut_back": "long",
+      "cut_nape": "medium",
+      "cut_sides": "long",
+      "cut_top": "long",
+      "ears": "usual",
+      "eye_color": "brown",
+      "eye_palette": "",
+      "eye_set_id": "",
+      "eye_size": 0,
+      "glasses": "none",
+      "glasses_frame": "warm gray 1",
+      "glasses_lens": "blue 4",
+      "glasses_lenses": "clear",
+      "glasses_thickness": "thin",
+      "goatee": "none",
+      "hair_back": "ponytail",
+      "hair_color": "black",
+      "hair_front": "swept",
+      "hair_on_top": "none",
+      "hair_tie": "brown 2",
+      "head_shape": "diamond",
+      "left_hand_id": "",
+      "left_hand_palette": "",
+      "left_hip_id": "",
+      "left_hip_palette": "",
+      "lids": "neutral",
+      "long_lashes": false,
+      "mask": "none",
+      "mask_color": "white",
+      "mask_palette": "",
+      "mask_texture": "plain",
+      "mouth": "neutral",
+      "mustache": "none",
+      "mustache_shape": "full",
+      "name": "Traveler",
+      "right_hand_id": "",
+      "right_hand_palette": "",
+      "right_hip_id": "",
+      "right_hip_palette": "",
+      "scale": 0,
+      "sideburns": "none",
+      "skin_tone": "tan",
+      "worn": [
+        {
+          "item": "boots",
+          "palette": "default"
+        },
+        {
+          "item": "cloak",
+          "palette": "default"
+        },
+        {
+          "item": "trousers",
+          "palette": "default"
+        },
+        {
+          "item": "tunic",
+          "palette": "rust"
+        }
+      ]
+    },
+    "villager": {
+      "accessory_id": "",
+      "accessory_palette": "",
+      "age_lines": "none",
+      "back_id": "",
+      "back_palette": "",
+      "beard_hang": 0,
+      "beard_tip": 2,
+      "body_build": 0,
+      "body_child": false,
+      "body_short": false,
+      "body_type": 0,
+      "brow_hair": "",
+      "cheeks": "none",
+      "cut_back": "long",
+      "cut_nape": "medium",
+      "cut_sides": "long",
+      "cut_top": "long",
+      "ears": "usual",
+      "eye_color": "brown",
+      "eye_palette": "",
+      "eye_set_id": "",
+      "eye_size": 0,
+      "glasses": "none",
+      "glasses_frame": "warm gray 1",
+      "glasses_lens": "blue 4",
+      "glasses_lenses": "clear",
+      "glasses_thickness": "thin",
+      "goatee": "none",
+      "hair_back": "bob",
+      "hair_color": "auburn",
+      "hair_front": "straight",
+      "hair_on_top": "none",
+      "hair_tie": "brown 2",
+      "head_shape": "heart",
+      "left_hand_id": "",
+      "left_hand_palette": "",
+      "left_hip_id": "",
+      "left_hip_palette": "",
+      "lids": "neutral",
+      "long_lashes": false,
+      "mask": "none",
+      "mask_color": "white",
+      "mask_palette": "",
+      "mask_texture": "plain",
+      "mouth": "neutral",
+      "mustache": "none",
+      "mustache_shape": "full",
+      "name": "Villager",
+      "right_hand_id": "",
+      "right_hand_palette": "",
+      "right_hip_id": "",
+      "right_hip_palette": "",
+      "scale": 0,
+      "sideburns": "none",
+      "skin_tone": "pale",
+      "worn": [
+        {
+          "item": "boots",
+          "palette": "default"
+        },
+        {
+          "item": "bodice",
+          "palette": "default"
+        },
+        {
+          "item": "skirt",
+          "palette": "default"
+        }
+      ]
+    }
+  },
+  "eye_sets": {
+    "standard": {
+      "eye": {
+        "left": [
+          [
+            0,
+            1,
+            "white"
+          ],
+          [
+            0,
+            2,
+            "white"
+          ],
+          [
+            0,
+            3,
+            "white"
+          ],
+          [
+            0,
+            4,
+            "white"
+          ],
+          [
+            1,
+            0,
+            "white"
+          ],
+          [
+            1,
+            1,
+            "white"
+          ],
+          [
+            1,
+            2,
+            "white"
+          ],
+          [
+            1,
+            3,
+            "white"
+          ],
+          [
+            1,
+            4,
+            "white"
+          ],
+          [
+            1,
+            5,
+            "white"
+          ],
+          [
+            2,
+            0,
+            "white"
+          ],
+          [
+            2,
+            1,
+            "white"
+          ],
+          [
+            2,
+            2,
+            "iris"
+          ],
+          [
+            2,
+            3,
+            "iris"
+          ],
+          [
+            2,
+            4,
+            "white"
+          ],
+          [
+            2,
+            5,
+            "white"
+          ],
+          [
+            3,
+            0,
+            "white"
+          ],
+          [
+            3,
+            1,
+            "white"
+          ],
+          [
+            3,
+            2,
+            "white"
+          ],
+          [
+            3,
+            3,
+            "white"
+          ],
+          [
+            3,
+            4,
+            "white"
+          ],
+          [
+            3,
+            5,
+            "white"
+          ],
+          [
+            4,
+            1,
+            "white"
+          ],
+          [
+            4,
+            2,
+            "white"
+          ],
+          [
+            4,
+            3,
+            "white"
+          ],
+          [
+            4,
+            4,
+            "white"
+          ]
+        ],
+        "right": [
+          [
+            0,
+            1,
+            "white"
+          ],
+          [
+            0,
+            2,
+            "white"
+          ],
+          [
+            0,
+            3,
+            "white"
+          ],
+          [
+            0,
+            4,
+            "white"
+          ],
+          [
+            1,
+            0,
+            "white"
+          ],
+          [
+            1,
+            1,
+            "white"
+          ],
+          [
+            1,
+            2,
+            "white"
+          ],
+          [
+            1,
+            3,
+            "white"
+          ],
+          [
+            1,
+            4,
+            "white"
+          ],
+          [
+            1,
+            5,
+            "white"
+          ],
+          [
+            2,
+            0,
+            "white"
+          ],
+          [
+            2,
+            1,
+            "white"
+          ],
+          [
+            2,
+            2,
+            "iris"
+          ],
+          [
+            2,
+            3,
+            "iris"
+          ],
+          [
+            2,
+            4,
+            "white"
+          ],
+          [
+            2,
+            5,
+            "white"
+          ],
+          [
+            3,
+            0,
+            "white"
+          ],
+          [
+            3,
+            1,
+            "white"
+          ],
+          [
+            3,
+            2,
+            "white"
+          ],
+          [
+            3,
+            3,
+            "white"
+          ],
+          [
+            3,
+            4,
+            "white"
+          ],
+          [
+            3,
+            5,
+            "white"
+          ],
+          [
+            4,
+            1,
+            "white"
+          ],
+          [
+            4,
+            2,
+            "white"
+          ],
+          [
+            4,
+            3,
+            "white"
+          ],
+          [
+            4,
+            4,
+            "white"
+          ]
+        ]
+      },
+      "name": "Standard",
+      "palettes": {
+        "default": {
+          "iris": "@eye",
+          "line": "purple 1",
+          "white": "white"
+        }
+      }
+    }
+  },
+  "features": {
+    "face_accessory": {}
+  },
+  "format": "voxel_wardrobe",
+  "gas_mask_palettes": {
+    "army": {
+      "band": "sage 1",
+      "can": "sage 3",
+      "glass": "green 3",
+      "mask": "sage 2",
+      "rim": "brown 5",
+      "strap": "warm gray 2"
+    },
+    "black": {
+      "band": "warm gray 3",
+      "can": "sage 1",
+      "glass": "teal 2",
+      "mask": "warm gray 1",
+      "rim": "brown 5",
+      "strap": "warm gray 2"
+    },
+    "gray": {
+      "band": "warm gray 3",
+      "can": "cool gray 3",
+      "glass": "flame 5",
+      "mask": "cool gray 2",
+      "rim": "cool gray 4",
+      "strap": "warm gray 2"
+    },
+    "leather": {
+      "band": "brown 2",
+      "can": "olive 2",
+      "glass": "olive 4",
+      "mask": "olive 1",
+      "rim": "brown 5",
+      "strap": "brown 1"
+    }
+  },
+  "held_items": {
+    "hoe": {
+      "category": "tool",
+      "coverage": {},
+      "draw_order": 45,
+      "edge_style": "soft",
+      "grip": {
+        "position": [
+          0.0,
+          0.0,
+          13.5
+        ],
+        "rotation": [
+          0.0,
+          90.0,
+          0.0
+        ]
+      },
+      "mirror": true,
+      "name": "Hoe",
+      "palettes": {
+        "default": {
+          "metal": "cool gray 2",
+          "shaft": "olive 1"
+        }
+      },
+      "parts": [
+        {
+          "kind": "cylinder",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            0.0,
+            17.0
+          ],
+          "ring": 1,
+          "role": "shaft",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 8,
+          "size": [
+            0.8,
+            0.8,
+            34.0
+          ]
+        },
+        {
+          "kind": "box",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            -1.6,
+            33.4
+          ],
+          "ring": 1,
+          "role": "metal",
+          "rotation": [
+            -20.0,
+            0.0,
+            0.0
+          ],
+          "sides": 8,
+          "size": [
+            3.4,
+            3.0,
+            0.5
+          ]
+        }
+      ],
+      "roles": [
+        "shaft",
+        "metal"
+      ]
+    },
+    "pitchfork": {
+      "category": "tool",
+      "coverage": {},
+      "draw_order": 45,
+      "edge_style": "soft",
+      "grip": {
+        "position": [
+          0.0,
+          0.0,
+          13.5
+        ],
+        "rotation": [
+          0.0,
+          90.0,
+          0.0
+        ]
+      },
+      "mirror": true,
+      "name": "Pitchfork",
+      "palettes": {
+        "default": {
+          "metal": "cool gray 2",
+          "shaft": "olive 1"
+        }
+      },
+      "parts": [
+        {
+          "kind": "cylinder",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            0.0,
+            15.0
+          ],
+          "ring": 1,
+          "role": "shaft",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 8,
+          "size": [
+            0.8,
+            0.8,
+            30.0
+          ]
+        },
+        {
+          "kind": "box",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            0.0,
+            30.2
+          ],
+          "ring": 1,
+          "role": "metal",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 8,
+          "size": [
+            0.7,
+            5.2,
+            0.7
+          ]
+        },
+        {
+          "kind": "cylinder",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            0.0,
+            33.8
+          ],
+          "ring": 1,
+          "role": "metal",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 4,
+          "size": [
+            0.5,
+            0.5,
+            7.0
+          ]
+        },
+        {
+          "kind": "cylinder",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            2.3,
+            33.8
+          ],
+          "ring": 1,
+          "role": "metal",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 4,
+          "size": [
+            0.5,
+            0.5,
+            7.0
+          ]
+        },
+        {
+          "kind": "cylinder",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            -2.3,
+            33.8
+          ],
+          "ring": 1,
+          "role": "metal",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 4,
+          "size": [
+            0.5,
+            0.5,
+            7.0
+          ]
+        }
+      ],
+      "roles": [
+        "shaft",
+        "metal"
+      ]
+    },
+    "shield": {
+      "category": "weapon",
+      "coverage": {},
+      "draw_order": 45,
+      "edge_style": "soft",
+      "grip": {
+        "position": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "mirror": true,
+      "name": "Shield",
+      "palettes": {
+        "north": {
+          "face": "blue 3",
+          "rim": "cool gray 3"
+        },
+        "south": {
+          "face": "brown 5",
+          "rim": "brown 2"
+        }
+      },
+      "parts": [
+        {
+          "kind": "cylinder",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "ring": 1,
+          "role": "face",
+          "rotation": [
+            90.0,
+            0.0,
+            0.0
+          ],
+          "sides": 12,
+          "size": [
+            11.0,
+            11.0,
+            0.9
+          ]
+        },
+        {
+          "kind": "cylinder",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            0.4,
+            0.0
+          ],
+          "ring": 1,
+          "role": "rim",
+          "rotation": [
+            90.0,
+            0.0,
+            0.0
+          ],
+          "sides": 12,
+          "size": [
+            12.2,
+            12.2,
+            0.6
+          ]
+        },
+        {
+          "kind": "sphere",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            -0.8,
+            0.0
+          ],
+          "ring": 1,
+          "role": "rim",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 8,
+          "size": [
+            3.2,
+            2.4,
+            3.2
+          ]
+        }
+      ],
+      "roles": [
+        "face",
+        "rim"
+      ]
+    },
+    "spear": {
+      "category": "weapon",
+      "coverage": {},
+      "draw_order": 45,
+      "edge_style": "soft",
+      "grip": {
+        "position": [
+          0.0,
+          0.0,
+          14.0
+        ],
+        "rotation": [
+          0.0,
+          90.0,
+          0.0
+        ]
+      },
+      "mirror": true,
+      "name": "Spear",
+      "palettes": {
+        "default": {
+          "shaft": "olive 1",
+          "tip": "cool gray 3"
+        }
+      },
+      "parts": [
+        {
+          "kind": "cylinder",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            0.0,
+            22.0
+          ],
+          "ring": 1,
+          "role": "shaft",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 8,
+          "size": [
+            0.8,
+            0.8,
+            44.0
+          ]
+        },
+        {
+          "kind": "cone",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            0.0,
+            46.5
+          ],
+          "ring": 1,
+          "role": "tip",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 6,
+          "size": [
+            1.8,
+            1.8,
+            5.0
+          ]
+        }
+      ],
+      "roles": [
+        "shaft",
+        "tip"
+      ]
+    },
+    "sword": {
+      "category": "weapon",
+      "coverage": {},
+      "draw_order": 45,
+      "edge_style": "soft",
+      "grip": {
+        "position": [
+          0.0,
+          0.0,
+          0.5
+        ],
+        "rotation": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "hang": {
+        "position": [
+          0.0,
+          0.0,
+          2.25
+        ],
+        "rotation": [
+          180.0,
+          0.0,
+          15.0
+        ]
+      },
+      "mirror": true,
+      "name": "Gladius",
+      "palettes": {
+        "default": {
+          "blade": "cool gray 3",
+          "grip": "brown 2"
+        }
+      },
+      "parts": [
+        {
+          "kind": "cylinder",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            0.0,
+            0.5
+          ],
+          "ring": 1,
+          "role": "grip",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 8,
+          "size": [
+            1.0,
+            1.0,
+            3.0
+          ]
+        },
+        {
+          "kind": "sphere",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            0.0,
+            -1.4
+          ],
+          "ring": 1,
+          "role": "grip",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 8,
+          "size": [
+            1.6,
+            1.6,
+            1.4
+          ]
+        },
+        {
+          "kind": "box",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            0.0,
+            2.3
+          ],
+          "ring": 1,
+          "role": "grip",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 8,
+          "size": [
+            2.6,
+            1.0,
+            0.6
+          ]
+        },
+        {
+          "kind": "outline",
+          "mirror": false,
+          "points": [
+            [
+              3,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              13,
+              12
+            ],
+            [
+              8,
+              16
+            ],
+            [
+              3,
+              12
+            ]
+          ],
+          "position": [
+            0.0,
+            0.0,
+            7.1
+          ],
+          "ring": 1,
+          "role": "blade",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 8,
+          "size": [
+            2.2,
+            0.35,
+            9.0
+          ]
+        }
+      ],
+      "roles": [
+        "blade",
+        "grip"
+      ]
+    }
+  },
+  "items": {
+    "bib": {
+      "category": "other",
+      "coverage": {
+        "belly.L.B": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "belly.L.F": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "lower_chest.L.F": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "waist.L.B": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "waist.L.F": {
+          "bulk": 0,
+          "role": "cloth"
+        }
+      },
+      "draw_order": 45,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "mirror": true,
+      "name": "Bib",
+      "palettes": {
+        "bone": {
+          "cloth": "cool gray 4"
+        },
+        "default": {
+          "cloth": "blue 3"
+        }
+      },
+      "roles": [
+        "cloth"
+      ]
+    },
+    "bodice": {
+      "category": "top",
+      "coverage": {
+        "belly.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "belly.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "collar.L.B": {
+          "bulk": 1,
+          "role": "trim"
+        },
+        "collar.L.F": {
+          "bulk": 1,
+          "role": "trim"
+        },
+        "lower_chest.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "lower_chest.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "shoulder.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_chest.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_chest.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "waist.L.B": {
+          "bulk": 1,
+          "role": "trim"
+        },
+        "waist.L.F": {
+          "bulk": 1,
+          "role": "trim"
+        }
+      },
+      "draw_order": 30,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "mirror": true,
+      "name": "Bodice",
+      "palettes": {
+        "default": {
+          "cloth": "purple 2",
+          "trim": "cool gray 4"
+        },
+        "moss": {
+          "cloth": "olive 2",
+          "trim": "cool gray 4"
+        }
+      },
+      "roles": [
+        "cloth",
+        "trim"
+      ]
+    },
+    "boots": {
+      "category": "feet",
+      "coverage": {
+        "ankle.L": {
+          "bulk": 1,
+          "role": "leather"
+        },
+        "foot.L": {
+          "bulk": 1,
+          "role": "leather"
+        }
+      },
+      "draw_order": 20,
+      "edge_style": "hard",
+      "layer": "clothes",
+      "mirror": true,
+      "name": "Boots",
+      "palettes": {
+        "default": {
+          "leather": "blue 1"
+        }
+      },
+      "roles": [
+        "leather"
+      ]
+    },
+    "bow_tie": {
+      "category": "accessory",
+      "coverage": {},
+      "draw_order": 55,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "mirror": true,
+      "name": "Bow tie",
+      "palettes": {
+        "black": {
+          "tie": "warm gray 1"
+        },
+        "blue": {
+          "tie": "blue 3"
+        },
+        "red": {
+          "tie": "red 2"
+        },
+        "white": {
+          "tie": "white"
+        }
+      },
+      "roles": [
+        "tie"
+      ],
+      "specials": [
+        {
+          "params": {
+            "kind": "bow"
+          },
+          "type": "tie"
+        }
+      ]
+    },
+    "cap": {
+      "band": 38.0,
+      "category": "hat",
+      "coverage": {},
+      "draw_order": 80,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "made_of_parts": true,
+      "mirror": true,
+      "name": "Cap",
+      "palettes": {
+        "north": {
+          "badge": "cool gray 4",
+          "band": "blue 1",
+          "cloth": "blue 3",
+          "peak": "blue 1"
+        },
+        "south": {
+          "badge": "white",
+          "band": "brown 2",
+          "cloth": "brown 5",
+          "peak": "brown 2"
+        }
+      },
+      "parts": [
+        {
+          "kind": "cylinder",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            0.0,
+            1.3
+          ],
+          "ring": 1,
+          "role": "band",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 12,
+          "size": [
+            15.0,
+            14.2,
+            2.6
+          ]
+        },
+        {
+          "kind": "spin",
+          "mirror": false,
+          "points": [
+            [
+              12,
+              0
+            ],
+            [
+              16,
+              10
+            ],
+            [
+              16,
+              13
+            ],
+            [
+              0,
+              16
+            ]
+          ],
+          "position": [
+            0.0,
+            0.4,
+            4.3
+          ],
+          "ring": 1,
+          "role": "cloth",
+          "rotation": [
+            -8.0,
+            0.0,
+            0.0
+          ],
+          "sides": 12,
+          "size": [
+            19.0,
+            19.5,
+            3.8
+          ]
+        },
+        {
+          "kind": "outline",
+          "mirror": false,
+          "points": [
+            [
+              16,
+              0
+            ],
+            [
+              15,
+              8
+            ],
+            [
+              12,
+              14
+            ],
+            [
+              8,
+              16
+            ],
+            [
+              4,
+              14
+            ],
+            [
+              1,
+              8
+            ],
+            [
+              0,
+              0
+            ]
+          ],
+          "position": [
+            0.0,
+            -8.61795963641697,
+            -0.33651648353978
+          ],
+          "ring": 1,
+          "role": "peak",
+          "rotation": [
+            112.0,
+            0.0,
+            0.0
+          ],
+          "sides": 8,
+          "size": [
+            12.5,
+            0.45,
+            5.0
+          ]
+        },
+        {
+          "kind": "box",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            -7.4,
+            4.1
+          ],
+          "ring": 1,
+          "role": "badge",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 8,
+          "size": [
+            1.6,
+            0.5,
+            1.1
+          ]
+        }
+      ],
+      "roles": [
+        "cloth",
+        "band",
+        "peak",
+        "badge"
+      ]
+    },
+    "cloak": {
+      "category": "back",
+      "coverage": {
+        "collar.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "collar.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        }
+      },
+      "draw_order": 60,
+      "edge_style": "soft",
+      "layer": "outer",
+      "mirror": true,
+      "name": "Hooded cloak",
+      "palettes": {
+        "default": {
+          "cloth": "blue 1",
+          "hem": "warm gray 3",
+          "lining": "brown 2"
+        },
+        "north": {
+          "cloth": "blue 2",
+          "hem": "cool gray 4",
+          "lining": "cool gray 3"
+        },
+        "south": {
+          "cloth": "brown 3",
+          "hem": "brown 5",
+          "lining": "brown 5"
+        }
+      },
+      "roles": [
+        "cloth",
+        "lining",
+        "hem"
+      ],
+      "specials": [
+        {
+          "params": {
+            "flare": 1,
+            "hem_trim": true,
+            "length": "to_knee",
+            "width": "shoulders"
+          },
+          "type": "cape"
+        },
+        {
+          "params": {
+            "brim": 1,
+            "cowl_length": 1,
+            "depth": 1,
+            "fullness": 1,
+            "lined": false,
+            "opening": 1,
+            "peak": 0,
+            "raised": false
+          },
+          "type": "hood"
+        }
+      ]
+    },
+    "dress_shirt": {
+      "category": "top",
+      "coverage": {
+        "belly.L.B": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "belly.L.F": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "collar.L.B": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "collar.L.F": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "elbow.L": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "forearm.L": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "lower_chest.L.B": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "lower_chest.L.F": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "shoulder.L": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "upper_arm.L": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "upper_chest.L.B": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "upper_chest.L.F": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "waist.L.B": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "waist.L.F": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "wrist.L": {
+          "bulk": 0,
+          "role": "cloth"
+        }
+      },
+      "draw_order": 30,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "mirror": true,
+      "name": "Dress shirt",
+      "palettes": {
+        "blue": {
+          "cloth": "blue 5",
+          "collar": "blue 5"
+        },
+        "white": {
+          "cloth": "white",
+          "collar": "white"
+        }
+      },
+      "roles": [
+        "cloth",
+        "collar"
+      ],
+      "specials": [
+        {
+          "params": {
+            "style": "points"
+          },
+          "type": "collar"
+        }
+      ]
+    },
+    "helmet": {
+      "band": 37.8,
+      "category": "hat",
+      "coverage": {},
+      "draw_order": 80,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "made_of_parts": true,
+      "mirror": true,
+      "name": "Helmet",
+      "palettes": {
+        "default": {
+          "metal": "cool gray 3",
+          "rim": "cool gray 2"
+        }
+      },
+      "parts": [
+        {
+          "kind": "spin",
+          "mirror": false,
+          "points": [
+            [
+              16,
+              0
+            ],
+            [
+              16,
+              5
+            ],
+            [
+              13,
+              11
+            ],
+            [
+              8,
+              15
+            ],
+            [
+              0,
+              16
+            ]
+          ],
+          "position": [
+            0.0,
+            0.0,
+            4.3
+          ],
+          "ring": 1,
+          "role": "metal",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 12,
+          "size": [
+            15.6,
+            14.8,
+            8.6
+          ]
+        },
+        {
+          "kind": "cylinder",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            0.0,
+            0.6
+          ],
+          "ring": 1,
+          "role": "rim",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 12,
+          "size": [
+            16.1,
+            15.3,
+            1.4
+          ]
+        },
+        {
+          "kind": "box",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            -7.6,
+            -1.4
+          ],
+          "ring": 1,
+          "role": "rim",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 8,
+          "size": [
+            1.3,
+            0.6,
+            4.4
+          ]
+        }
+      ],
+      "roles": [
+        "metal",
+        "rim"
+      ]
+    },
+    "necktie": {
+      "category": "accessory",
+      "coverage": {},
+      "draw_order": 55,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "mirror": true,
+      "name": "Necktie",
+      "palettes": {
+        "black": {
+          "tie": "warm gray 1"
+        },
+        "blue": {
+          "tie": "blue 3"
+        },
+        "red": {
+          "tie": "red 2"
+        },
+        "white": {
+          "tie": "white"
+        }
+      },
+      "roles": [
+        "tie"
+      ],
+      "specials": [
+        {
+          "params": {
+            "kind": "necktie"
+          },
+          "type": "tie"
+        }
+      ]
+    },
+    "one_shoulder_top": {
+      "category": "top",
+      "coverage": {
+        "belly.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "belly.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "belly.R.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "belly.R.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "lower_chest.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "lower_chest.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "lower_chest.R.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "lower_chest.R.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "shoulder.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_chest.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_chest.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "waist.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "waist.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "waist.R.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "waist.R.F": {
+          "bulk": 1,
+          "role": "cloth"
+        }
+      },
+      "draw_order": 30,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "mirror": false,
+      "name": "One-shoulder top",
+      "palettes": {
+        "default": {
+          "cloth": "cool gray 4"
+        },
+        "plum": {
+          "cloth": "purple 2"
+        }
+      },
+      "roles": [
+        "cloth"
+      ]
+    },
+    "robe_skirt": {
+      "category": "bottom",
+      "coverage": {
+        "hips.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "hips.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        }
+      },
+      "draw_order": 10,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "mirror": true,
+      "name": "Robe skirt",
+      "palettes": {
+        "default": {
+          "cloth": "blue 1",
+          "hem": "brown 2"
+        },
+        "moss": {
+          "cloth": "olive 2",
+          "hem": "brown 5"
+        }
+      },
+      "roles": [
+        "cloth",
+        "hem"
+      ],
+      "specials": [
+        {
+          "params": {
+            "flare": 1,
+            "hem_trim": true,
+            "length": "to_ankle",
+            "opening": "front",
+            "panels": "four",
+            "side": "left",
+            "slant": 0,
+            "waistband": true
+          },
+          "type": "skirt"
+        }
+      ]
+    },
+    "robe_top": {
+      "category": "top",
+      "coverage": {
+        "belly.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "belly.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "collar.L.B": {
+          "bulk": 1,
+          "role": "trim"
+        },
+        "collar.L.F": {
+          "bulk": 1,
+          "role": "trim"
+        },
+        "elbow.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "forearm.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "lower_chest.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "lower_chest.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "shoulder.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_arm.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_chest.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_chest.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "waist.L.B": {
+          "bulk": 1,
+          "role": "trim"
+        },
+        "waist.L.F": {
+          "bulk": 1,
+          "role": "trim"
+        }
+      },
+      "draw_order": 30,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "mirror": true,
+      "name": "Robe top",
+      "palettes": {
+        "default": {
+          "cloth": "blue 1",
+          "trim": "brown 2"
+        },
+        "moss": {
+          "cloth": "olive 2",
+          "trim": "brown 5"
+        }
+      },
+      "roles": [
+        "cloth",
+        "trim"
+      ]
+    },
+    "shirt": {
+      "category": "top",
+      "coverage": {
+        "belly.L.B": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "belly.L.F": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "collar.L.B": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "collar.L.F": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "lower_chest.L.B": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "lower_chest.L.F": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "shoulder.L": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "upper_arm.L": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "upper_chest.L.B": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "upper_chest.L.F": {
+          "bulk": 0,
+          "role": "cloth"
+        }
+      },
+      "draw_order": 30,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "mirror": true,
+      "name": "Shirt",
+      "palettes": {
+        "default": {
+          "cloth": "cool gray 4"
+        },
+        "rust": {
+          "cloth": "brown 2"
+        }
+      },
+      "roles": [
+        "cloth"
+      ]
+    },
+    "skirt": {
+      "category": "bottom",
+      "coverage": {
+        "hips.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "hips.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        }
+      },
+      "draw_order": 10,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "mirror": true,
+      "name": "Skirt",
+      "palettes": {
+        "default": {
+          "cloth": "purple 2",
+          "hem": "brown 5"
+        },
+        "ink": {
+          "cloth": "blue 1",
+          "hem": "brown 2"
+        },
+        "moss": {
+          "cloth": "olive 2",
+          "hem": "blue 1"
+        }
+      },
+      "roles": [
+        "cloth",
+        "hem"
+      ],
+      "specials": [
+        {
+          "params": {
+            "flare": 1,
+            "hem_trim": true,
+            "length": "to_shin",
+            "opening": "none",
+            "panels": "four",
+            "side": "left",
+            "slant": 0,
+            "waistband": true
+          },
+          "type": "skirt"
+        }
+      ]
+    },
+    "straw_hat": {
+      "band": 38.0,
+      "category": "hat",
+      "coverage": {},
+      "draw_order": 80,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "made_of_parts": true,
+      "mirror": true,
+      "name": "Straw hat",
+      "palettes": {
+        "default": {
+          "band": "brown 2",
+          "felt": "brown 5"
+        }
+      },
+      "parts": [
+        {
+          "kind": "spin",
+          "mirror": false,
+          "points": [
+            [
+              16,
+              0
+            ],
+            [
+              16,
+              9
+            ],
+            [
+              14,
+              15
+            ],
+            [
+              9,
+              16
+            ],
+            [
+              4,
+              14
+            ],
+            [
+              0,
+              13
+            ]
+          ],
+          "position": [
+            0.0,
+            0.3,
+            3.2
+          ],
+          "ring": 1,
+          "role": "felt",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 10,
+          "size": [
+            15.2,
+            15.6,
+            6.4
+          ]
+        },
+        {
+          "kind": "cylinder",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            -0.3,
+            0.35
+          ],
+          "ring": 1,
+          "role": "felt",
+          "rotation": [
+            5.0,
+            0.0,
+            0.0
+          ],
+          "sides": 12,
+          "size": [
+            20.5,
+            21.0,
+            0.45
+          ]
+        },
+        {
+          "kind": "cylinder",
+          "mirror": false,
+          "points": [],
+          "position": [
+            0.0,
+            0.3,
+            1.2
+          ],
+          "ring": 1,
+          "role": "band",
+          "rotation": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "sides": 10,
+          "size": [
+            15.6,
+            16.0,
+            1.3
+          ]
+        }
+      ],
+      "roles": [
+        "felt",
+        "band"
+      ]
+    },
+    "suit_jacket": {
+      "category": "top",
+      "coverage": {
+        "belly.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "belly.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "collar.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "collar.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "elbow.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "forearm.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "hips.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "hips.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "lower_chest.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "lower_chest.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "shoulder.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_arm.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_chest.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_chest.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "waist.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "waist.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "wrist.L": {
+          "bulk": 1,
+          "role": "cloth"
+        }
+      },
+      "draw_order": 30,
+      "edge_style": "soft",
+      "layer": "outer",
+      "mirror": true,
+      "name": "Suit jacket",
+      "palettes": {
+        "charcoal": {
+          "cloth": "sage 1",
+          "lapel": "sage 1"
+        },
+        "navy": {
+          "cloth": "blue 1",
+          "lapel": "blue 1"
+        },
+        "tan": {
+          "cloth": "warm gray 5",
+          "lapel": "warm gray 5"
+        }
+      },
+      "roles": [
+        "cloth",
+        "lapel"
+      ],
+      "specials": [
+        {
+          "params": {
+            "cutaway": 2,
+            "depth": "to_belly",
+            "lapels": 2
+          },
+          "type": "front"
+        }
+      ]
+    },
+    "suspenders": {
+      "category": "accessory",
+      "coverage": {},
+      "draw_order": 55,
+      "edge_style": "soft",
+      "layer": "over",
+      "mirror": true,
+      "name": "Suspenders",
+      "palettes": {
+        "default": {
+          "strap": "brown 2"
+        },
+        "denim": {
+          "strap": "blue 3"
+        }
+      },
+      "roles": [
+        "strap"
+      ],
+      "specials": [
+        {
+          "params": {
+            "width": 1
+          },
+          "type": "straps"
+        }
+      ]
+    },
+    "tailcoat": {
+      "category": "top",
+      "coverage": {
+        "belly.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "belly.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "collar.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "collar.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "elbow.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "forearm.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "lower_chest.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "lower_chest.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "shoulder.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_arm.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_chest.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_chest.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "waist.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "waist.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "wrist.L": {
+          "bulk": 1,
+          "role": "cloth"
+        }
+      },
+      "draw_order": 30,
+      "edge_style": "soft",
+      "layer": "outer",
+      "mirror": true,
+      "name": "Tailcoat",
+      "palettes": {
+        "black": {
+          "cloth": "warm gray 1",
+          "hem": "warm gray 1",
+          "lapel": "warm gray 2"
+        },
+        "navy": {
+          "cloth": "blue 1",
+          "hem": "blue 1",
+          "lapel": "blue 1"
+        }
+      },
+      "roles": [
+        "cloth",
+        "lapel",
+        "hem"
+      ],
+      "specials": [
+        {
+          "params": {
+            "cutaway": 3,
+            "depth": "to_belly",
+            "lapels": 3
+          },
+          "type": "front"
+        },
+        {
+          "params": {
+            "flare": 0,
+            "hem_trim": false,
+            "length": "to_seat",
+            "opening": "front",
+            "panels": "four",
+            "side": "left",
+            "slant": 0,
+            "waistband": false
+          },
+          "type": "skirt"
+        }
+      ]
+    },
+    "trousers": {
+      "category": "bottom",
+      "coverage": {
+        "ankle.L": {
+          "bulk": 0,
+          "role": "trim"
+        },
+        "hips.L.B": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "hips.L.F": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "knee.L": {
+          "bulk": 0,
+          "role": "trim"
+        },
+        "lower_thigh.L": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "shin.L": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "upper_thigh.L": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "waist.L.B": {
+          "bulk": 0,
+          "role": "cloth"
+        },
+        "waist.L.F": {
+          "bulk": 0,
+          "role": "cloth"
+        }
+      },
+      "draw_order": 10,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "mirror": true,
+      "name": "Trousers",
+      "palettes": {
+        "black": {
+          "cloth": "warm gray 1",
+          "trim": "warm gray 1"
+        },
+        "charcoal": {
+          "cloth": "sage 1",
+          "trim": "sage 1"
+        },
+        "default": {
+          "cloth": "warm gray 3",
+          "trim": "warm gray 3"
+        },
+        "denim": {
+          "cloth": "blue 3",
+          "trim": "blue 3"
+        },
+        "north": {
+          "cloth": "blue 1",
+          "trim": "blue 1"
+        },
+        "south": {
+          "cloth": "warm gray 3",
+          "trim": "warm gray 3"
+        }
+      },
+      "roles": [
+        "cloth",
+        "trim"
+      ]
+    },
+    "tunic": {
+      "category": "top",
+      "coverage": {
+        "belly.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "belly.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "collar.L.B": {
+          "bulk": 1,
+          "role": "trim"
+        },
+        "collar.L.F": {
+          "bulk": 1,
+          "role": "trim"
+        },
+        "lower_chest.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "lower_chest.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "shoulder.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_arm.L": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_chest.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_chest.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "waist.L.B": {
+          "bulk": 1,
+          "role": "trim"
+        },
+        "waist.L.F": {
+          "bulk": 1,
+          "role": "trim"
+        }
+      },
+      "draw_order": 30,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "mirror": true,
+      "name": "Tunic",
+      "palettes": {
+        "default": {
+          "cloth": "teal 2",
+          "trim": "cool gray 4"
+        },
+        "north": {
+          "cloth": "blue 3",
+          "trim": "cool gray 4"
+        },
+        "rust": {
+          "cloth": "brown 2",
+          "trim": "brown 5"
+        },
+        "south": {
+          "cloth": "brown 5",
+          "trim": "brown 2"
+        }
+      },
+      "roles": [
+        "cloth",
+        "trim"
+      ]
+    },
+    "waistcoat": {
+      "category": "top",
+      "coverage": {
+        "belly.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "belly.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "lower_chest.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "lower_chest.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_chest.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "upper_chest.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "waist.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "waist.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        }
+      },
+      "draw_order": 30,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "mirror": true,
+      "name": "Waistcoat",
+      "palettes": {
+        "black": {
+          "cloth": "warm gray 1",
+          "lapel": "warm gray 1"
+        },
+        "charcoal": {
+          "cloth": "sage 1",
+          "lapel": "sage 1"
+        },
+        "white": {
+          "cloth": "white",
+          "lapel": "white"
+        }
+      },
+      "roles": [
+        "cloth",
+        "lapel"
+      ],
+      "specials": [
+        {
+          "params": {
+            "cutaway": 0,
+            "depth": "to_chest",
+            "lapels": 0
+          },
+          "type": "front"
+        }
+      ]
+    },
+    "wrap_skirt": {
+      "category": "bottom",
+      "coverage": {
+        "hips.L.B": {
+          "bulk": 1,
+          "role": "cloth"
+        },
+        "hips.L.F": {
+          "bulk": 1,
+          "role": "cloth"
+        }
+      },
+      "draw_order": 10,
+      "edge_style": "soft",
+      "layer": "clothes",
+      "mirror": true,
+      "name": "Wrap skirt",
+      "palettes": {
+        "default": {
+          "cloth": "cool gray 4",
+          "hem": "brown 5"
+        },
+        "plum": {
+          "cloth": "purple 2",
+          "hem": "brown 5"
+        }
+      },
+      "roles": [
+        "cloth",
+        "hem"
+      ],
+      "specials": [
+        {
+          "params": {
+            "flare": 1,
+            "hem_trim": true,
+            "length": "to_ankle",
+            "opening": "wrap",
+            "panels": "four",
+            "side": "left",
+            "slant": 4,
+            "waistband": true
+          },
+          "type": "skirt"
+        }
+      ]
+    }
+  },
+  "mask_textures": {
+    "Skull": {
+      "colors": [
+        "warm gray 1"
+      ],
+      "rows": [
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "......11111..........11111......",
+        "....111111111......111111111....",
+        "...111.....111....111.....111...",
+        "...1.........11..11.........1...",
+        "..11..........1..1..........11..",
+        "..11..........1111..........11..",
+        "..11..........1111..........11..",
+        ".111..........1111..........111.",
+        ".111..........1111..........111.",
+        "..11..........1111..........11..",
+        "..11..........1111..........11..",
+        "..11..........1..1..........11..",
+        "...1.........11..11.........1...",
+        "...111.....111....111.....111...",
+        "....111111111......111111111....",
+        "......11111....11....11111......",
+        "..............1111..............",
+        "..............1111..............",
+        "................................",
+        ".........11111111111111.........",
+        ".........1..1..11..1..1.........",
+        ".........1..1..11..1..1.........",
+        ".........11111111111111.........",
+        "................................"
+      ]
+    },
+    "War paint": {
+      "colors": [
+        "blue 3",
+        "red 2"
+      ],
+      "rows": [
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "................................",
+        "1111..........1111..........1111",
+        "1111..........1111..........1111",
+        "1111..........1111..........1111",
+        "1111..........1111..........1111",
+        "1111..........1111..........1111",
+        "1111..........1111..........1111",
+        "................................",
+        "................................",
+        "................................",
+        "......2.2..2........2..2.2......",
+        "......2.2..2........2..2.2......",
+        "......2.2..2........2..2.2......",
+        "......2.2..2........2..2.2......",
+        "......2.2..2........2..2.2......",
+        "......2.2..2........2..2.2......",
+        "................................",
+        "................................",
+        "................................",
+        "................................"
+      ]
+    }
+  },
+  "outfits": {
+    "dress": [
+      {
+        "item": "boots",
+        "palette": "default"
+      },
+      {
+        "item": "bodice",
+        "palette": "default"
+      },
+      {
+        "item": "skirt",
+        "palette": "default"
+      }
+    ],
+    "everyday": [
+      {
+        "item": "boots",
+        "palette": "default"
+      },
+      {
+        "item": "trousers",
+        "palette": "default"
+      },
+      {
+        "item": "tunic",
+        "palette": "default"
+      }
+    ],
+    "overalls": [
+      {
+        "item": "boots",
+        "palette": "default"
+      },
+      {
+        "item": "trousers",
+        "palette": "denim"
+      },
+      {
+        "item": "shirt",
+        "palette": "default"
+      },
+      {
+        "item": "bib",
+        "palette": "default"
+      },
+      {
+        "item": "suspenders",
+        "palette": "denim"
+      }
+    ],
+    "robe": [
+      {
+        "item": "boots",
+        "palette": "default"
+      },
+      {
+        "item": "trousers",
+        "palette": "default"
+      },
+      {
+        "item": "robe_top",
+        "palette": "default"
+      },
+      {
+        "item": "robe_skirt",
+        "palette": "default"
+      }
+    ],
+    "shirt and suspenders": [
+      {
+        "item": "boots",
+        "palette": "default"
+      },
+      {
+        "item": "trousers",
+        "palette": "default"
+      },
+      {
+        "item": "shirt",
+        "palette": "default"
+      },
+      {
+        "item": "suspenders",
+        "palette": "default"
+      }
+    ],
+    "suit": [
+      {
+        "item": "boots",
+        "palette": "default"
+      },
+      {
+        "item": "trousers",
+        "palette": "charcoal"
+      },
+      {
+        "item": "dress_shirt",
+        "palette": "white"
+      },
+      {
+        "item": "necktie",
+        "palette": "red"
+      },
+      {
+        "item": "suit_jacket",
+        "palette": "charcoal"
+      }
+    ],
+    "toga": [
+      {
+        "item": "one_shoulder_top",
+        "palette": "default"
+      },
+      {
+        "item": "wrap_skirt",
+        "palette": "default"
+      }
+    ],
+    "traveling": [
+      {
+        "item": "boots",
+        "palette": "default"
+      },
+      {
+        "item": "cloak",
+        "palette": "default"
+      },
+      {
+        "item": "trousers",
+        "palette": "default"
+      },
+      {
+        "item": "tunic",
+        "palette": "rust"
+      }
+    ],
+    "white tie": [
+      {
+        "item": "boots",
+        "palette": "default"
+      },
+      {
+        "item": "trousers",
+        "palette": "black"
+      },
+      {
+        "item": "dress_shirt",
+        "palette": "white"
+      },
+      {
+        "item": "bow_tie",
+        "palette": "white"
+      },
+      {
+        "item": "waistcoat",
+        "palette": "white"
+      },
+      {
+        "item": "tailcoat",
+        "palette": "black"
+      }
+    ]
+  },
+  "version": 27
+}

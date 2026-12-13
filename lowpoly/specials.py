@@ -1,5 +1,5 @@
 """Special shapes as polygons: straps, skirt, cape. (Facial hair is in facial_hair.py; the hood is in hood.py, and the
-shapes of their own (long beard, ponytail, bun, horns, pauldrons) in drawn.py.)
+shapes of their own (ponytail, bun, horns, pauldrons; and the character's beard) in drawn.py.)
 
 Each takes the game's own settings for it (core/specials/special_item.gd), with the same names, options and defaults;
 check.py holds DEFAULTS below equal to the game's table. The game builds them the same way
@@ -24,21 +24,24 @@ DEFAULTS = {
               "waistband": True, "hem_trim": True},
     "cape": {"length": "to_knee", "width": "shoulders", "flare": 1, "hem_trim": True},
     "hood": {"raised": True, "depth": 1, "opening": 1, "lined": False, "brim": 1, "fullness": 1, "peak": 0, "cowl_length": 1},
-    "long_beard": {"length": 3, "width": 3, "point": 2, "jut": 0},
     "ponytail": {"height": 1, "length": 3, "thickness": 2, "tie": True},
     "bun": {"position": "back", "size": 2},
     "horns": {"length": 2, "curve": 1, "spread": 1, "thickness": 2},
     "pauldrons": {"size": 2, "drop": 1},
 }
 BUN_POSITIONS = ("top", "back", "nape")
-SKIRT_LENGTH = {"to_knee": "knee", "to_shin": "shin", "to_ankle": "ankle"}       # the band whose floor the hem reaches
+SKIRT_LENGTH = {"to_seat": "upper_thigh", "to_knee": "knee", "to_shin": "shin", "to_ankle": "ankle"}   # the band whose floor the hem reaches
 CAPE_LENGTH = {"to_waist": "waist", "to_knee": "knee", "to_ankle": "ankle"}
 CAPE_WIDTH = {"narrow": -1.0, "shoulders": 0.0, "wide": 1.0}
 MAX_SLANT = 6; MIN_ROWS = 2              # however steep the slant, the high side keeps this much cloth below the hips
 OPEN_AT_HEM = 2.0                        # a front opening: how far each flap's edge stands from the middle at the hem
+FRONT_GAP = "_front_gap"                 # not a setting: on an item with an open front cut away below its button
+                                         # (front.py), how far each flap's edge stands from the middle at the waist line
+GAP_SPREAD = 1.4                         # and how much further it parts by the hem
 WRAP_PAST_MIDDLE = 1.0                   # a wrap: how far past the middle its cut edge ends, at the hem
 STRAP_PROUD = 0.12                       # how far a strap stands off what it lies on: a flat band, no thickness
 STRAP_STRAIGHT = 0.12                    # a strap takes no extra points where it runs this straight
+STRAP_SHRUG_PASSES = 4                  # how many times a strap's clavicle shares are raised to clear a shrugged shoulder
 STRAP_AT_WAIST = 0.6                     # where a strap meets the waist, as a share of the waist's half width
 
 LEG_BANDS = ("upper_thigh", "lower_thigh", "knee", "shin", "ankle", "foot")
@@ -85,6 +88,7 @@ def _skirt_over(q):
 def skirt(fit, params, colors, name="skirt"):
     """Returns (hang.Cloth or None, notes)."""
     p = settings("skirt", params); notes = []
+    gap = float((params or {}).get(FRONT_GAP, 0.0))
     z_top = fit.band("hips")[1]                                      # the waist line: the cloth is fixed along it
     z_hip = fit.band("hips")[0]                                      # below here an opening is open
     ring = fit.ring(z_top); n = len(ring)
@@ -176,12 +180,21 @@ def skirt(fit, params, colors, name="skirt"):
         else:
             run = [add(near(SR), near(AR), half), add(near(AR)), add(F)] + open_front(1, 2, half)
             sheets = [(run, False), (back_two(), False)]
-    else:                                                            # open down the front: two flaps
+    elif gap <= 0.0:                                                 # open down the front: two flaps
         flap = lambda s: add(F, hem=hem_at(s * OPEN_AT_HEM), spread=(z_hip, OPEN_AT_HEM), side=[s, 0.0, 0.0])
+    else:                                                            # the flaps already apart at the waist line, as an open
+        def flap(s):                                                 # front's cutaway is (a tailcoat's tails, a frock coat):
+            a, b = (AL, SL) if s > 0 else (AR, SR)                   # that far out along the waist ring, past its next point
+            xa = abs(W[a][0] - CX)                                   # toward the side where that is nearer the middle
+            at = (F, a, gap / xa) if gap <= xa else (a, b, min((gap - xa) / max(abs(W[b][0] - CX) - xa, 1e-9), 1.0))
+            return add(*at, hem=hem_at(s * (gap + GAP_SPREAD)), spread=(z_top, GAP_SPREAD), side=[s, 0.0, 0.0])
+    if opening == "front":
+        past_l = gap > abs(W[AL][0] - CX); past_r = gap > abs(W[AR][0] - CX)      # the flap starts beyond the ring's next point
         if four:
-            sheets = [([flap(1.0)] + [add(k) for k in range(AL, n)] + [flap(-1.0)], False)]
+            sheets = [([flap(1.0)] + [add(k) for k in range(AL, n) if not ((k == AL and past_l) or (k == AR and past_r))] + [flap(-1.0)], False)]
         else:
-            sheets = [([flap(1.0), add(AL), add(AL, SL, half)], False), ([add(SR, AR, half), add(AR), flap(-1.0)], False), (back_two(), False)]
+            sheets = [([flap(1.0)] + ([] if past_l else [add(AL)]) + [add(AL, SL, half)], False),
+                      ([add(SR, AR, half)] + ([] if past_r else [add(AR)]) + [flap(-1.0)], False), (back_two(), False)]
     cloth = hang.Cloth(name, cols, sheets, colors, "pelvis", _skirt_over)
     hang.settle(cloth, rest, P, Z0)
     return cloth, notes
@@ -242,8 +255,9 @@ def _cross(loop, x, back):
     return best
 
 
-def _above(points, direction, tris):
-    """For each point: how far along `direction` the surface (triangles) still is. 0 where it is not in the way."""
+def _above(points, direction, tris, limit=3.0):
+    """For each point: how far along `direction` the surface (triangles) still is, up to `limit`. 0 where it is not in
+    the way."""
     out = np.zeros(len(points))
     if len(tris) == 0: return out
     a = tris[:, 0]; e1 = tris[:, 1] - a; e2 = tris[:, 2] - a
@@ -253,9 +267,45 @@ def _above(points, direction, tris):
         s = p - a; u = np.einsum("ij,ij->i", s, h) * inv
         q = np.cross(s, e1); v = (q @ direction) * inv
         far = np.einsum("ij,ij->i", e2, q) * inv
-        hit = ok & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1.0 + 1e-9) & (far > 1e-6) & (far < 3.0)
+        hit = ok & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1.0 + 1e-9) & (far > 1e-6) & (far < limit)
         if hit.any(): out[i] = far[hit].max()
     return out
+
+
+def _through(face, tris, limit=1.0):
+    """How far the surface (triangles, (k, 3, 3)) stands above the triangle `face` (a, b, c, wound to face out), where
+    it is over the face: 0 if it is nowhere over it, and none further than `limit` counts. Exact for flat triangles:
+    the most is at a corner of the face (under the surface), a corner of the surface (over the face), or where an
+    edge of the surface crosses an edge of the face."""
+    a, b, c = (np.asarray(x, float) for x in face)
+    n = np.cross(b - a, c - a); size = np.linalg.norm(n)
+    if size < 1e-12 or len(tris) == 0: return 0.0
+    n = n / size
+    most = float(_above(np.array([a, b, c]), n, tris, limit=limit).max())
+    e1 = (b - a) / np.linalg.norm(b - a); e2 = np.cross(n, e1)
+    flat = lambda X: np.stack([(X - a) @ e1, (X - a) @ e2], axis=-1)
+    fa, fb, fc = flat(a), flat(b), flat(c)
+    corners = tris.reshape(-1, 3)
+    h = (corners - a) @ n; p = flat(corners)
+    cross2 = lambda u, v: u[..., 0] * v[..., 1] - u[..., 1] * v[..., 0]
+    inside = (cross2(fb - fa, p - fa) >= 0.0) & (cross2(fc - fb, p - fb) >= 0.0) & (cross2(fa - fc, p - fc) >= 0.0)
+    ok = inside & (h > 0.0) & (h < limit)
+    if ok.any(): most = max(most, float(h[ok].max()))
+    U = np.concatenate([tris[:, 0], tris[:, 1], tris[:, 2]]); V = np.concatenate([tris[:, 1], tris[:, 2], tris[:, 0]])
+    hU, hV = (U - a) @ n, (V - a) @ n; pU, pV = flat(U), flat(V)
+    for P, Q in ((fa, fb), (fb, fc), (fc, fa)):
+        d, e = pV - pU, Q - P
+        den = cross2(d, e)
+        live = np.abs(den) > 1e-12
+        with np.errstate(divide="ignore", invalid="ignore"):
+            s_ = np.where(live, cross2(P - pU, e) / np.where(live, den, 1.0), -1.0)
+            t_ = np.where(live, cross2(P - pU, d) / np.where(live, den, 1.0), -1.0)
+        hit = live & (s_ >= 0.0) & (s_ <= 1.0) & (t_ >= 0.0) & (t_ <= 1.0)
+        if hit.any():
+            hh = hU[hit] + s_[hit] * (hV[hit] - hU[hit])
+            hh = hh[(hh > 0.0) & (hh < limit)]
+            if len(hh): most = max(most, float(hh.max()))
+    return most
 
 
 def straps(fit, params, colors, name="straps"):
@@ -277,7 +327,9 @@ def straps(fit, params, colors, name="straps"):
     if width >= 2: at_top += 0.5 if at_top + 1.5 <= edge + 0.25 else -0.5
     at_waist = min(at_top, STRAP_AT_WAIST * (max(v[0] for v in bare[z0]) - CX) + (0.5 if width >= 2 else 0.0))
     where = lambda z: at_waist + (at_top - at_waist) * (z - z0) / (z1 - z0)
-    tris = fit.triangles(lambda q: q["piece"] == "skin" and q["band"] in ("waist", "belly", "lower_chest", "upper_chest", "collar", "neck"))
+    over = lambda q: q["piece"] == "skin" and q["band"] in ("waist", "belly", "lower_chest", "upper_chest", "collar", "neck")
+    tris = fit.triangles(over)
+    shrug, shrugged = fit.shrug(), fit.shrugged(over)              # the shoulders shrugged their most (dress.Shrug)
     bottom_share = fit.shares(fit.ring(zs[0])[0])                    # the belly's bottom row bends a little with the waist
     inside = np.array([CX, CY + 0.2, 0.5 * (z0 + z1)])
     polys = []
@@ -332,7 +384,45 @@ def straps(fit, params, colors, name="straps"):
             rise = _above(np.array(grid), hang.unit(ups[j] + ups[j + 1]), tris).max()
             need[j] = max(need[j], rise); need[j + 1] = max(need[j + 1], rise)
         rows = [tuple(stations[i][e] + ups[j] * (STRAP_PROUD + need[j]) for e in range(3)) for j, i in enumerate(keep)]
-        follow = [bottom_share if i in (0, count - 1) else {"chest": 1.0} for i in keep]
+        # each corner follows its clavicle as the shapes do (dress.Shrug); and where, with the shoulders shrugged their
+        # most, the skin would still come closer than half the strap's standoff (a long triangle of it sweeping up with
+        # the shoulder), the corners of that stretch take more of their clavicle, until it clears: the strap lifts off a
+        # raised shoulder, as a real one does, rather than the shirt coming through it
+        takes = [[None if i in (0, count - 1) else shrug.share(v) for v in rows[j]] for j, i in enumerate(keep)]
+        for _ in range(STRAP_SHRUG_PASSES):
+            moved = [[v if t is None else shrug.moved(v, {"clavicle_" + t[0]: t[1]}) for v, t in zip(rows[j], takes[j])]
+                     for j in range(len(keep))]
+            more = False
+            for j in range(len(keep) - 1):
+                if all(t is None for t in takes[j] + takes[j + 1]): continue     # a stretch the shrug does not move
+                A, B = moved[j], moved[j + 1]
+                n = np.cross(B[1] - A[1], (A[2] - A[0]) + (B[2] - B[0]))
+                if n @ (ups[j] + ups[j + 1]) < 0: n = -n
+                n = hang.unit(n)
+                # its faces as they are drawn: two where it folds over a corner, else one across
+                folded = stations[keep[j]][3] or stations[keep[j + 1]][3]
+                faces = [(A[e], A[e + 1], B[e + 1], B[e]) for e in (0, 1)] if folded else [(A[0], A[2], B[2], B[0])]
+                rise = 0.0
+                for f in faces:
+                    f = [c - n * (0.5 * STRAP_PROUD) for c in f]
+                    lo, hi = np.min(f, axis=0) - 1.0, np.max(f, axis=0) + 1.0  # only the skin near it can come through it
+                    near = shrugged[np.all(shrugged.max(axis=1) >= lo, axis=1) & np.all(shrugged.min(axis=1) <= hi, axis=1)]
+                    for tri in ((f[0], f[1], f[2]), (f[0], f[2], f[3]), (f[0], f[1], f[3]), (f[1], f[2], f[3])):   # cut either way
+                        if (np.cross(tri[1] - tri[0], tri[2] - tri[0]) @ n) < 0: tri = tri[::-1]
+                        rise = max(rise, _through(tri, near))
+                if rise <= 0.0: continue
+                for jj in (j, j + 1):
+                    for e in range(3):
+                        t = takes[jj][e]
+                        if t is None or t[1] >= 1.0: continue
+                        R, tr = shrug.turns["LR".index(t[0])]
+                        go = float((R @ rows[jj][e] + tr - rows[jj][e]) @ n)    # how far its clavicle takes it out
+                        if go > 1e-6:
+                            takes[jj][e] = (t[0], min(1.0, t[1] + rise / go)); more = True
+            if not more: break
+        follow = [[bottom_share if i in (0, count - 1) else
+                   ({"chest": 1.0} if t is None else {"chest": 1.0 - t[1], "clavicle_" + t[0]: t[1]}) for t in takes[j]]
+                  for j, i in enumerate(keep)]
 
         def put(pts, sh, facing):
             pts = np.array(pts); n = np.zeros(3)
@@ -342,12 +432,13 @@ def straps(fit, params, colors, name="straps"):
             polys.append(dict(pts=pts, rgb=colors["strap"], shares=sh))
 
         for j in range(len(rows) - 1):
-            sh = [follow[j], follow[j], follow[j + 1], follow[j + 1]]; facing = ups[j] + ups[j + 1]
+            facing = ups[j] + ups[j + 1]
             if stations[keep[j]][3] or stations[keep[j + 1]][3]:     # folded over a corner here: two faces
                 for e in (0, 1):
-                    put([rows[j][e], rows[j][e + 1], rows[j + 1][e + 1], rows[j + 1][e]], list(sh), facing)
+                    put([rows[j][e], rows[j][e + 1], rows[j + 1][e + 1], rows[j + 1][e]],
+                        [follow[j][e], follow[j][e + 1], follow[j + 1][e + 1], follow[j + 1][e]], facing)
             else:
-                put([rows[j][0], rows[j][2], rows[j + 1][2], rows[j + 1][0]], list(sh), facing)
+                put([rows[j][0], rows[j][2], rows[j + 1][2], rows[j + 1][0]], [follow[j][0], follow[j][2], follow[j + 1][2], follow[j + 1][0]], facing)
     return polys, []
 
 
@@ -364,5 +455,5 @@ def _shape_type(kind):
 
 
 BUILT = {"skirt": skirt, "cape": cape, "straps": straps, "hood": hood}
-BUILT.update({kind: _shape_type(kind) for kind in ("long_beard", "ponytail", "bun", "horns", "pauldrons")})
+BUILT.update({kind: _shape_type(kind) for kind in ("beard", "ponytail", "bun", "horns", "pauldrons")})
 HANGS = ("skirt", "cape")                # placed after everything else that is worn, in draw order among themselves

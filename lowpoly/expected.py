@@ -29,10 +29,20 @@ hanging items (a cape over a skirt, two skirts at once), and every case with clo
 not the game's, every part turned about all three axes (TWIST, listed with the case). A test item is listed in full
 with its case, so that Godot can make the same item.
 
+Suits (front.py): the starter suit and white tie, and every setting of an open front, a collar and a tie, on six bodies
+(one with a bust, a short one, a heavy one, one in between): the cuts into the torso's front, what shows through them,
+how a lapel rolls, and tails parted as far as the front.
+
 Faces (phase 3: eyes, lids, brows, mouths, facial hair): six characters across the bodies, heads, lid states, mouths,
 skin tones and hair, with five kinds of facial hair (none, a full beard, an Amish beard grown long, a mustache and
-goatee, stubble, sideburns into the hair). Each lists the head's polygons and the face's, in dress.py's order: corners,
-color, the item that made it, and whether it is drawn in its own color, unlit (the eye's white, iris, pupil and lashes).
+goatee, stubble, sideburns into the hair), at each eye size, five with long lashes, and five with age lines (each
+age, on a short body, under bangs, stubble and a mustache: age.py). Each lists the head's polygons and the face's, in
+dress.py's order: corners, color, the item that made it, and whether it is drawn in its own color, unlit (the eye's
+white, iris, pupil and lashes).
+
+Marks (skin.py): the skin marks of seven figures, bare and dressed, with and without muscle lines, at each age that
+draws any, on each body type, a short body and one in between. Each lists the marks' polygons in dress.py's
+order: corners, color, the part of the skin under it, and the parts each corner follows.
 
 Held (held.py): four test items between them using every kind of part, every way a drawing can go (a point, a notch,
 a straight run, a spin that misses the middle), mirrored and turned parts and turned grips, each held on a bare body in
@@ -50,8 +60,14 @@ and an uneven test texture), and the gas mask (on the bare head), on every head
 raised as a body raises it: every polygon in order, corners to a ten-thousandth, and its role (the mask, a dot, a gas
 mask's rim, glass, can, band or strap).
 
+Held in both hands (held.both_hands): a rifle across the body, the rifle upright and a broom, in either hand, on four
+bodies: the held pose (both arms' and hands' angles as the game writes them, to a ten-thousandth of a degree), the main
+hand's turn at the wrist, how far the other palm is from the second grip, and the item's polygons, placed turned back by
+the main hand's turn (held.held_both), corners to a ten-thousandth.
+
 Fists (held.fist): the right hand of eleven bodies closed (two of them in between the key bodies), and two left hands, on bare bodies with the round head: the hand's
-polygons hidden (their numbers in the figure) and the fist's polygons in order, corners to a ten-thousandth.
+polygons hidden (their numbers in the figure) and the fist's polygons in order, corners to a ten-thousandth, with
+the parts each corner follows and in what share.
 """
 import json, os, sys
 
@@ -59,9 +75,12 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import body as lb, heads as hd, pose as ps, dress as ld, facial_hair as fh, game, drawn, held as hi, glasses as gl, faces as fc, mask as mk
+import body as lb, heads as hd, pose as ps, dress as ld, facial_hair as fh, game, drawn, held as hi, glasses as gl, faces as fc, mask as mk, sample_hats
 
 OUT = os.path.join(os.path.dirname(HERE), "tests", "lowpoly_expected.json")
+# The child's own (--child): written, and held to, only when asked (owner, 2026-12: no tests against the child unless
+# the work is about children or the owner asks). tests/run_child_tests.gd reads it.
+CHILD_OUT = os.path.join(os.path.dirname(HERE), "tests", "lowpoly_child_expected.json")
 TOLERANCE = 0.001           # units: a twenty-fourth of a millimeter
 POSED_BODIES = ("female_average", "male_short", "mix_30_85")
 # Bodies in between the key bodies (body.py "bodies in between"): between two body types at a key build, between two
@@ -77,7 +96,7 @@ def load(path):
 def posed(body_data, head_data, parts):
     """Every corner of the body file and then of the head file, in a pose as the game writes it."""
     pivots = {k: tuple(v["pivot"]) for k, v in body_data["parts"].items()}
-    T = ps.transforms(ps.from_game(parts), pivots)
+    T = ps.transforms(ps.from_game(parts), pivots, body_data.get("head_scale", 1.0))
     out = []
     for v, w in zip(body_data["vertices"], body_data["shares"]):
         v = np.array(v, float)
@@ -101,7 +120,8 @@ def cases(tables):
 
 # (body, head, outfit or what is worn, hair: a stock style's name, the values, or None for a bald head, hair color,
 # facial hair: {area: length}, features: a face accessory, mask: the character's mask values, drawn over the face,
-# ears: a kind of ear, heads.EAR_KINDS; the usual if not given)
+# ears: a kind of ear, heads.EAR_KINDS; the usual if not given; beard: the character's beard that hangs, (hang, tip),
+# none if not given)
 SHORT = "Short back and sides"
 DRESSED = [("female_average", "round", outfit, style, "black")
            # every hair that hangs or is tied, under each outfit (the traveling one has a cloak, its hood lowered)
@@ -112,14 +132,14 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            # bodies in between the key bodies (BETWEEN_BODIES): clothes, hair and hanging cloth are made from the body
            # as it stands, so nothing of them is kept for a body
            ("mix_30_85", "round", "everyday", "Shoulder length", "brown"),
-           ("mix_70_15", "oval", "traveling", SHORT, "black"),
+           ("mix_70_15", "diamond", "traveling", SHORT, "black"),
            ("mix_75_short", "boxy", "dress", "Bob with bangs", "auburn"),
-           ("female_heavy", "oval", [("test_skirt_two", "default"), ("test_straps_wide", "default")], "Long, parted", "blond"),
+           ("female_heavy", "diamond", [("test_skirt_two", "default"), ("test_straps_wide", "default")], "Long, parted", "blond"),
            ("male_slim", "heart", [("test_wrap_two", "default"), ("test_cape_wide", "default")], "Undercut, swept", "black"),
            # long hair over a cape, on a short body
            ("female_short", "round", [("test_front_two", "default"), ("test_cape_narrow", "default")], "Long, parted", "brown"),
            # two hanging items: a cape over a skirt; two skirts at once (each over the one before), with straps
-           ("female_slim", "oval", [("boots", "default"), ("bodice", "default"), ("skirt", "default"), ("cloak", "default")],
+           ("female_slim", "diamond", [("boots", "default"), ("bodice", "default"), ("skirt", "default"), ("cloak", "default")],
             "Shoulder length", "auburn"),
            ("male_average", "boxy", [("shirt", "default"), ("skirt", "default"), ("wrap_skirt", "default"), ("suspenders", "default")],
             "Mohawk", "red"),
@@ -129,13 +149,24 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("female_average", "round", [("boots", "default"), ("tunic", "rust"), ("test_hood_up", "default")], "Ponytail"),
            ("male_heavy", "strong", [("tunic", "default"), ("test_hood_lined", "default")], "Long, parted", "black"),
            ("male_short", "heart", [("shirt", "default"), ("test_hood_down", "default")], "Bob with bangs", "auburn"),
-           ("female_slim", "oval", [("shirt", "default"), ("test_bun_top", "default"), ("test_horns", "default")], "Spiky", "blond"),
+           ("female_slim", "diamond", [("shirt", "default"), ("test_bun_top", "default"), ("test_horns", "default")], "Spiky", "blond"),
+           # beards that hang (the character's two values): from the jaw, with hair on the cheeks; from the chin under
+           # a goatee alone, long and pointed; to the waist and blunt, on a heavy body; from stubble on the jaw, to a
+           # point, over a lowered hood; spreading from the jaw (Karl Marx's), and spreading under a goatee alone,
+           # which is drawn blunt
            ("male_average", "round", [("shirt", "default"), ("test_pauldrons", "default")],
-            "Balding", "gray", fh.values(fh.PARTS, "medium"), [("long_beard", "default")]),
-           ("female_short", "boxy", [("bodice", "default"), ("test_beard_long", "default"), ("test_ponytail_high", "default")],
-            "Buzz cut", "black"),
+            "Balding", "gray", fh.values(fh.PARTS, "medium"), [], {}, hd.EAR_KIND, (3, 2)),
+           ("female_short", "boxy", [("bodice", "default"), ("test_ponytail_high", "default")],
+            "Buzz cut", "black", fh.values(("goatee",), "short"), [], {}, hd.EAR_KIND, (5, 3)),
+           ("male_heavy", "strong", [("tunic", "default")], None, "gray", fh.values(fh.PARTS, "long"), [], {}, hd.EAR_KIND, (5, 0)),
+           ("male_slim", "diamond", [("shirt", "default"), ("test_hood_down", "default")], SHORT, "blond",
+            fh.values(fh.PRESETS["Amish"], "stubble"), [], {}, hd.EAR_KIND, (2, 3)),
+           ("male_heavy", "boxy", [("shirt", "default")], "Balding", "gray", fh.values(fh.PARTS, "long"), [], {}, hd.EAR_KIND,
+            (2, drawn.SPREADING)),
+           ("male_average", "heart", [("tunic", "default")], None, "light brown", fh.values(("goatee",), "medium"), [], {},
+            hd.EAR_KIND, (1, drawn.SPREADING)),
            ("male_slim", "heart", [("shirt", "default"), ("test_bun_nape", "default")], "Ponytail", "teal 3"),
-           ("female_heavy", "oval", [("tunic", "default"), ("test_hood_shaped", "default")], "Bun", "auburn"),
+           ("female_heavy", "diamond", [("tunic", "default"), ("test_hood_shaped", "default")], "Bun", "auburn"),
            # layers: worn in an order that is not the layers' (armor first, underclothes last), so that the order worn
            # cannot be what decides. Underclothes given bulk 2 are skin-tight all the same; a skin-tight shirt shows
            # over them; a skin-tight vest (outerwear) shows over a thick jumper at the jumper's thickness; a breastplate
@@ -144,7 +175,7 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("male_average", "round", [("test_plate", "default"), ("test_belt", "default"), ("test_vest", "default"),
                                       ("test_jumper", "default"), ("test_cap", "default"), ("test_under", "default")],
             "Spiky", "black"),
-           ("female_short", "oval", [("test_vest", "default"), ("test_under", "default"), ("shirt", "default"), ("trousers", "default")], None),
+           ("female_short", "diamond", [("test_vest", "default"), ("test_under", "default"), ("shirt", "default"), ("trousers", "default")], None),
            # hanging cloth is laid in the layers' order: the skirt worn first is outerwear here, and hangs over the
            # wrap skirt worn after it (in one layer, the one worn later would hang over)
            ("female_average", "round", [("test_skirt_outer", "default"), ("wrap_skirt", "default"), ("bodice", "default")], None),
@@ -158,19 +189,54 @@ DRESSED = [("female_average", "round", outfit, style, "black")
                                         "hair_front": "straight", "hair_back": "bob", "hair_on_top": "spikes"}, "black"),
            ("female_short", "boxy", [("tunic", "default")], {"cut_top": "long", "cut_sides": "short", "cut_back": "short",
                                                              "hair_front": "straight", "hair_back": "long"}, "red"),
-           # bangs are left off under a mask (the mask itself is drawn over the face, and checked on its own)
+           # bangs and spikes are left off under a mask (the mask itself is drawn over the face, and checked on its own)
            ("female_average", "round", [], "Bob with bangs", "black", {}, [], {"style": "full_face"}),
-           ("male_average", "oval", [], "Spiky", "brown", {}, [], {"style": "gas"}),
+           ("male_average", "diamond", [], "Spiky", "brown", {}, [], {"style": "gas"}),
            # small ears: hair over the sides and a cap over the crown beside them; a bald head's beard up to them
            ("female_average", "round", [("tunic", "default"), ("test_cap", "default")], SHORT, "brown", {}, [], {}, "small"),
-           ("male_heavy", "boxy", [], None, "auburn", fh.values(fh.PARTS, "long"), [], {}, "small")]
+           ("male_heavy", "boxy", [], None, "auburn", fh.values(fh.PARTS, "long"), [], {}, "small"),
+           # large ears through a bob (they stand further out than it); pointed ones under a raised hood, which stands
+           # clear of the point, and on a bald head with a beard
+           ("female_slim", "heart", "everyday", "Bob with bangs", "black", {}, [], {}, "large"),
+           ("male_slim", "strong", [("tunic", "default"), ("test_hood_up", "default")], SHORT, "brown", {}, [], {}, "pointed"),
+           ("female_heavy", "diamond", [], None, "black", fh.values(fh.PARTS, "short"), [], {}, "pointed"),
+           # hats made of parts (hat.py), each fitted to the head and hair where its band sits: a top hat over short
+           # hair; a fedora over a bob, on a short body; a wreath of turned leaves, two mirrored rings of them; a peaked
+           # cap over a ponytail, with pointed ears; a helmet over a raised hood; a crown over a cap of regions, its
+           # gems and points rings, the spikes left off under it and a second hat made of parts left out; a bowler on a
+           # body in between
+           ("male_average", "round", [("shirt", "default"), ("sample_top_hat", "default")], SHORT, "brown"),
+           ("female_short", "diamond", [("tunic", "default"), ("sample_fedora", "default")], "Bob with bangs", "auburn"),
+           ("male_slim", "strong", [("tunic", "default"), ("sample_wreath", "default")], "Undercut, swept", "black"),
+           ("female_heavy", "heart", [("shirt", "default"), ("sample_peaked_cap", "default")], "Ponytail", "black", {}, [], {},
+            "pointed"),
+           ("male_heavy", "boxy", [("tunic", "default"), ("test_hood_up", "default"), ("sample_helmet", "default")],
+            "Long, parted", "blond"),
+           ("female_slim", "round", [("shirt", "default"), ("test_cap", "default"), ("sample_crown", "default"),
+                                     ("sample_wizard_hat", "default")], "Spiky", "red"),
+           ("mix_30_85", "heart", [("shirt", "default"), ("sample_bowler", "default")], "Fade", "gray"),
+           # a suit (front.py): the starter suit; tails over a white waistcoat and a bow tie, on a body with a bust;
+           # every other setting: a V to the chest with no lapels over an open collar; a V to the waist with wide lapels,
+           # cut away a little, over a band collar and a tie, on a short body; a navy jacket over a waistcoat, on a heavy
+           # body and on one in between
+           ("male_average", "round", "suit", SHORT, "brown"),
+           ("female_average", "heart", "white tie", "Bob with bangs", "black"),
+           ("male_slim", "diamond", [("test_collar_open", "white"), ("test_front_plain", "charcoal"), ("trousers", "charcoal")],
+            "Undercut, swept", "black"),
+           ("male_short", "strong", [("test_collar_band", "blue"), ("necktie", "blue"), ("test_front_wide", "tan")], "Fade",
+            "auburn"),
+           ("female_heavy", "boxy", [("dress_shirt", "white"), ("necktie", "red"), ("waistcoat", "charcoal"),
+                                     ("suit_jacket", "navy")], "Ponytail", "brown"),
+           ("mix_70_15", "round", [("dress_shirt", "blue"), ("bow_tie", "black"), ("waistcoat", "black"),
+                                   ("suit_jacket", "charcoal")], SHORT, "black")]
 CLOTH_POSES_ALL = ("female_average",)        # every test pose; the others: standing, sitting and mid stride
 CLOTH_POSES = ("rest", "sitting", "mid_stride")
 # Not a game pose: every part turned about all three axes, the pelvis too, so that cloth is laid over a figure turned
 # every way (Godot degrees about X, Y, Z, as the game writes poses). Every case with cloth is looked at in it.
 TWIST = {"pelvis": [4, 18, -5], "chest": [-12, 20, 6], "head": [5, -15, 4], "upper_arm_L": [25, 30, -35],
          "forearm_L": [40, 0, 0], "upper_arm_R": [-20, -25, 30], "forearm_R": [30, 10, 0], "thigh_L": [35, 12, 10],
-         "shin_L": [-45, 0, 0], "thigh_R": [-20, -10, -8], "shin_R": [-25, 6, 0], "foot_L": [20, 8, -6], "foot_R": [-15, -5, 4]}
+         "shin_L": [-45, 0, 0], "thigh_R": [-20, -10, -8], "shin_R": [-25, 6, 0], "foot_L": [20, 8, -6], "foot_R": [-15, -5, 4],
+         "hand_L": [30, -20, 15], "hand_R": [-25, 15, -10]}
 
 
 TORSO = ("collar", "upper_chest", "lower_chest", "belly", "waist")
@@ -211,7 +277,8 @@ def test_items(wardrobe):
         "test_skirt_two": like("skirt", "skirt", panels="two", opening="none", length="to_knee", flare=3, slant=3, side="right",
                                waistband=False, hem_trim=False),
         "test_wrap_two": like("skirt", "skirt", panels="two", opening="wrap", side="right", slant=2, length="to_shin"),
-        "test_front_two": like("skirt", "skirt", panels="two", opening="front", flare=0, length="to_knee"),
+        # hard (drawn flat): a skirt (its hanging cloth), the pauldrons, the plate
+        "test_front_two": {**like("skirt", "skirt", panels="two", opening="front", flare=0, length="to_knee"), "edge_style": "hard"},
         "test_cape_wide": like("cloak", "cape", width="wide", length="to_waist", flare=3, hem_trim=False),
         "test_cape_narrow": like("cloak", "cape", width="narrow", length="to_ankle", flare=0),
         "test_straps_wide": like("suspenders", "straps", width=2),
@@ -220,20 +287,25 @@ def test_items(wardrobe):
                                 cowl_length=3),
         "test_hood_down": like("cloak", "hood", raised=False, depth=2, lined=True, cowl_length=0),
         "test_hood_shaped": like("cloak", "hood", raised=True, opening=0, brim=0, fullness=3, peak=2, cowl_length=2),
-        "test_beard_long": own("long_beard", length=5, width=1, point=3, jut=2),
         "test_ponytail_high": own("ponytail", height=3, length=5, thickness=1, tie=False),
         "test_bun_top": own("bun", position="top", size=3),
         "test_bun_nape": own("bun", position="nape", size=1),
         "test_horns": own("horns", length=4, curve=3, spread=2, thickness=1),
-        "test_pauldrons": own("pauldrons", size=3, drop=2),
+        "test_pauldrons": {**own("pauldrons", size=3, drop=2), "edge_style": "hard"},
         # layers (GarmentItem.LAYERS): plain garments of regions, each in its own layer and color
         "test_under": plain("under", "top", "cool gray 4", 2, TORSO + ARMS + ("hips",)),
         "test_jumper": plain("clothes", "top", "olive 2", 2, TORSO + ARMS),
         "test_vest": plain("outer", "top", "blue 3", 0, TORSO),
-        "test_plate": plain("armor", "top", "cool gray 2", 1, ("upper_chest", "lower_chest", "belly", "waist", "shoulder")),
+        "test_plate": {**plain("armor", "top", "cool gray 2", 1, ("upper_chest", "lower_chest", "belly", "waist", "shoulder")), "edge_style": "hard"},
         "test_belt": plain("over", "belt", "brown 2", 0, ("waist",)),
         "test_cap": plain("clothes", "hat", "brown 5", 0, ("crown", "mid_head")),
         "test_skirt_outer": {**copy.deepcopy(wardrobe.items["skirt"]), "layer": "outer", "name": "test: a skirt as outerwear"},
+        # a suit's settings the starter suit does not use (front.py)
+        "test_collar_open": like("dress_shirt", "collar", style="open"),
+        "test_collar_band": like("dress_shirt", "collar", style="band"),
+        "test_front_plain": like("suit_jacket", "front", depth="to_chest", lapels=0, cutaway=0),
+        "test_front_wide": like("suit_jacket", "front", depth="to_waist", lapels=3, cutaway=1),
+        **copy.deepcopy(sample_hats.HATS),
     }
 
 
@@ -270,7 +342,8 @@ def figure_from_files(body_id, head_name, ears=None):
     bands = {k: (v[0], v[1], lb.BANDS[k][2], lb.BANDS[k][3]) for k, v in data["heights"].items()}
     return dict(sex=sex, build=build, polys=polys, bands=bands, shares=shares,
                 pivots={k: tuple(v["pivot"]) for k, v in data["parts"].items()},
-                info=dict(head=head_name, head_dz=data["head_raise"], ears=ears or hd.EAR_KIND))
+                info=dict(head=head_name, head_dz=data["head_raise"], ears=ears or hd.EAR_KIND),
+                head_scale=data.get("head_scale", 1.0))
 
 
 def hair_of(tables, style):
@@ -283,7 +356,8 @@ def hair_of(tables, style):
     return {key: values.get(key, "none") for key in hp["keys"]}, tie
 
 
-def dressed(tables, wardrobe):
+def dressed(tables, wardrobe, which=None):
+    """Every case in DRESSED (or `which`), dressed as lowpoly/dress.py dresses it, with its cloth laid in its poses."""
     import pose as ps
     poses = {name: v["parts"] for name, v in tables["poses"].items()}
     poses["twist"] = TWIST
@@ -291,20 +365,21 @@ def dressed(tables, wardrobe):
     wardrobe.items.update(extra)
     rgb = lambda c: "#%02x%02x%02x" % tuple(int(x) for x in c)
     out = []
-    for case in DRESSED:
+    for case in DRESSED if which is None else which:
         body_id, head_name, outfit, style = case[:4]
         hair = case[4] if len(case) > 4 else tables["default_hair"]      # the character's hair color
         facial = case[5] if len(case) > 5 else {}                        # its facial hair: {area: length}
         features = case[6] if len(case) > 6 else []                      # a face accessory
         mask = case[7] if len(case) > 7 else {}                          # a mask: the bangs are left off under it
         ears = case[8] if len(case) > 8 else hd.EAR_KIND                # the kind of ear
+        hang, tip = case[9] if len(case) > 9 else (0, drawn.DEFAULT_TIP)   # a beard that hangs
         cut, tie = hair_of(tables, style)
         worn = wardrobe.outfit(outfit) if isinstance(outfit, str) else outfit
         body = figure_from_files(body_id, head_name, ears)
-        look = ld.dress(body, wardrobe, worn, features=wardrobe.hair(cut, tie) + features + wardrobe.beard(facial), hair=hair,
+        look = ld.dress(body, wardrobe, worn, features=wardrobe.hair(cut, tie) + features + wardrobe.beard(facial, hang=hang, tip=tip), hair=hair,
                         masked=bool(mask))
-        polys = [{"points": [[round(float(x), 3) for x in v] for v in q["pts"]], "color": rgb(q["rgb"]), "by": q["by"] or ""}
-                 for q in look.polys]
+        polys = [{"points": [[round(float(x), 3) for x in v] for v in q["pts"]], "color": rgb(q["rgb"]), "by": q["by"] or "",
+                  "hard": bool(q["hard"])} for q in look.polys]
         cloths = {}
         game_poses = sorted(p for p in poses if p != "twist")
         for pose_name in (game_poses if body_id in CLOTH_POSES_ALL else list(CLOTH_POSES)) + ["twist"]:
@@ -312,28 +387,28 @@ def dressed(tables, wardrobe):
                 break
             _, laid = ps.laid(body, look, ps.from_game(poses[pose_name]))
             cloths[pose_name] = [{"points": [[round(float(x), 3) for x in v] for v in pts], "color": rgb(cloth.colors[role]),
-                                  "role": role, "by": cloth.name} for cloth, made in laid for pts, role in made]
+                                  "role": role, "by": cloth.name, "hard": cloth.hard} for cloth, made in laid for pts, role in made]
         out.append({"body": body_id, "head": head_name, "ears": ears, "outfit": outfit if isinstance(outfit, str) else "",
                     "worn": [[i, pal] for i, pal in worn], "items": {i: extra[i] for i, _ in worn if i in extra},
                     "hair": cut, "hair_tie": tie, "hair_color": hair, "features": [[i, pal] for i, pal in features],
-                    "facial": facial, "mask": mask, "notes": look.notes, "polygons": polys, "cloths": cloths,
+                    "facial": facial, "beard": {"hang": hang, "tip": tip}, "mask": mask, "notes": look.notes, "polygons": polys, "cloths": cloths,
                     "custom_poses": {"twist": TWIST} if cloths else {}})
     return out
 
 
 # (body, head, skin, eye color, lid state, mouth, hair: a stock style's name or None, hair color, facial hair:
-# {area: length}). Skin, eye color, hair, hair color and facial hair are the character's own: the colors each a natural
+# {area: length}, [eye size, long lashes, the mustache's shape, age lines]). Skin, eye color, hair, hair color and facial hair are the character's own: the colors each a natural
 # one, or any of the game's 64; the hair a stock style's values; the facial hair a length for each area of the face
 # that has any.
 FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "Bob with bangs", "black", {}),
          ("male_average", "strong", "tan", "brown", "angry", "smile", SHORT, "auburn", fh.values(fh.PARTS, "medium")),
          ("male_short", "boxy", "brown", "amber", "wink", "open", None, "gray", fh.values(fh.PRESETS["Amish"], "long")),   # bald, gray beard and brows
-         ("male_heavy", "oval", "pale", "blue", "sad", "frown", "Undercut, swept", "brown", fh.values(fh.PRESETS["goatee and mustache"], "short")),
+         ("male_heavy", "diamond", "pale", "blue", "sad", "frown", "Undercut, swept", "brown", fh.values(fh.PRESETS["goatee and mustache"], "short")),
          ("female_slim", "heart", "deep", "hazel", "blink", "neutral", None, "black", fh.values(fh.PARTS, "stubble")),
          # sideburns into the hair, at the hair's own length there; and under a stubble fade
          ("male_slim", "round", "medium", "green", "wide_open", "smile", SHORT, "blond", fh.values(("sideburns",), "medium")),
          # none of the three a natural one: each one of the game's colors by name, with stubble worked out on it
-         ("female_average", "oval", "green 3", "flame 4", "neutral", "neutral", "Fade", "purple 4", fh.values(fh.PARTS, "stubble")),
+         ("female_average", "diamond", "green 3", "flame 4", "neutral", "neutral", "Fade", "purple 4", fh.values(fh.PARTS, "stubble")),
          # every area at a length of its own, and one with none: lengths side by side, each with its own edges
          ("male_average", "round", "tan", "brown", "neutral", "open", "Spiky", "black",
           {"mustache": "long", "sideburns": "medium", "goatee": "short", "cheeks": "stubble"}),
@@ -341,25 +416,88 @@ FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "Bob
          ("female_short", "heart", "tan", "brown", "neutral", "smile", "Long, parted", "red", {}),
          # a character's eye size, a step down or up (the last number): wide open at the larger size, its brows brought
          # down onto the flat of the face; and the smaller size under a long mustache
-         ("female_average", "oval", "light", "blue", "wide_open", "open", "Bob with bangs", "brown", {}, 1),
+         ("female_average", "diamond", "light", "blue", "wide_open", "open", "Bob with bangs", "brown", {}, 1),
          ("male_average", "strong", "tan", "hazel", "skeptical", "frown", SHORT, "black", fh.values(fh.PARTS, "long"), -1),
-         ("male_slim", "heart", "medium", "green", "neutral", "smile", None, "auburn", {}, 1)]
+         ("male_slim", "heart", "medium", "green", "neutral", "smile", None, "auburn", {}, 1),
+         # long lashes (the last yes): sad at the larger size (the brow over a flick's tip, the outer flick cut off where
+         # the flat of the face ends), wide open at the larger size, a blink at the smaller, angry under a long mustache,
+         # skeptical (a brow of its own height)
+         ("female_average", "round", "tan", "brown", "sad", "frown", SHORT, "black", {}, 1, True),
+         ("male_slim", "heart", "deep", "amber", "wide_open", "smile", None, "auburn", {}, 1, True),
+         ("female_slim", "diamond", "pale", "green", "blink", "neutral", "Long, parted", "red", {}, -1, True),
+         ("male_average", "boxy", "light", "hazel", "angry", "frown", "Spiky", "black", fh.values(fh.PARTS, "long"), 0, True),
+         ("female_average", "strong", "medium", "blue", "skeptical", "open", "Bob with bangs", "brown", {}, 0, True),
+         # the mustache's shapes (the last word): a toothbrush over an open mouth, a pencil line with a short goatee,
+         # a long walrus over a smile with a medium beard round it
+         ("male_average", "round", "light", "brown", "neutral", "open", SHORT, "black", fh.values(("mustache",), "short"), 0, False, "toothbrush"),
+         ("male_slim", "diamond", "tan", "hazel", "skeptical", "smile", "Undercut, swept", "brown",
+          {"mustache": "short", "goatee": "short"}, 0, False, "pencil"),
+         ("male_heavy", "strong", "medium", "blue", "neutral", "smile", None, "gray",
+          {"mustache": "long", "sideburns": "medium", "goatee": "medium", "cheeks": "medium"}, 0, False, "walrus"),
+         # age lines (the last word; age.py): middle-aged under the plain short cut; senior on a short body (its head
+         # lower) with larger eyes wide open, balding, its stubble taking the skin round the mouth; elderly with
+         # smaller eyes and long lashes under bangs, which take the forehead; elderly with a walrus mustache and a
+         # short goatee; elderly at the larger eye size under long hair, skeptical (a brow of its own height)
+         ("female_average", "round", "tan", "brown", "neutral", "smile", SHORT, "gray", {}, 0, False, fh.SHAPES[0], "middle_aged"),
+         ("male_short", "boxy", "light", "blue", "wide_open", "open", "Balding", "white", fh.values(fh.PARTS, "stubble"), 1, False,
+          fh.SHAPES[0], "senior"),
+         ("female_slim", "strong", "deep", "hazel", "sad", "frown", "Bob with bangs", "white", {}, -1, True, fh.SHAPES[0], "elderly"),
+         ("male_heavy", "diamond", "pale", "green", "angry", "neutral", None, "gray", {"mustache": "medium", "goatee": "short"}, 0, False,
+          "walrus", "elderly"),
+         ("female_average", "heart", "medium", "amber", "skeptical", "smile", "Long, parted", "auburn", {}, 1, False, fh.SHAPES[0], "elderly")]
 
 
 def faces(tables, wardrobe):
     out = []
     for body_id, head_name, skin, eye_color, lids, mouth, style, hair_color, facial, *more in FACES:
         step = more[0] if more else 0                                 # the character's eye size: -1, 0 or 1
+        long = bool(more[1]) if len(more) > 1 else False                # long lashes
+        shape = more[2] if len(more) > 2 else fh.SHAPES[0]              # the mustache's shape
+        age = more[3] if len(more) > 3 else "none"                      # age lines
         cut, tie = hair_of(tables, style)
-        features = wardrobe.hair(cut, tie) + wardrobe.beard(facial)
+        features = wardrobe.hair(cut, tie) + wardrobe.beard(facial, shape)
         look = ld.dress(figure_from_files(body_id, head_name), wardrobe, [], skin=skin, features=features, hair=hair_color,
-                        eyes=dict(eye_set="standard", palette="default", color=eye_color, lids=lids, size=fc.size_of(step)), mouth=mouth,
+                        eyes=dict(eye_set="standard", palette="default", color=eye_color, lids=lids, size=fc.size_of(step),
+                                  long_lashes=long), mouth=mouth, age=age,
                         special_shapes=("facial_hair", "hair"))
         polys = [{"points": [[round(float(x), 4) for x in v] for v in q["pts"]], "color": "#%02x%02x%02x" % tuple(int(c) for c in q["rgb"]),
                   "by": q["by"] or "", "unlit": bool(q.get("unlit", False)), "piece": q["piece"]}
                  for q in look.polys if q["piece"] in ("head", "face")]
         out.append({"body": body_id, "head": head_name, "skin": skin, "eye_set": "standard", "eye_palette": "default", "eye_color": eye_color,
-                    "lids": lids, "eye_size": step, "mouth": mouth, "hair": cut, "hair_color": hair_color, "facial": facial, "polygons": polys})
+                    "lids": lids, "eye_size": step, "long_lashes": long, "mouth": mouth, "hair": cut, "hair_color": hair_color, "facial": facial,
+                    "mustache_shape": shape, "age_lines": age, "polygons": polys})
+    return out
+
+
+# (body, head, what is worn, muscle lines, age lines, skin, hair color, genitals). Skin marks (skin.py; one skin for every
+# body type): every muscle line on a heavy masculine body; a heavy feminine one, elderly (both creases, two lines a
+# knee); a short masculine one, senior (its bands lower); under trousers and suspenders (the straps cut the lines); a
+# body in between, elderly with no muscle lines; a waistcoat open at the neck (the skin in the cut front); a
+# one-shoulder top (one side of the chest bare); and a shirt alone (the hips bare under it). Each has a hair color of
+# its own, for the patch of pubic hair where the hips are bare, and the shape at its front: the masculine and the
+# feminine one on bare hips of each body type and on the short body, both under trousers (not there), and none.
+MARKS = [("male_heavy", "round", [], "slight", "none", "tan", "brown", "masculine"),
+         ("female_heavy", "heart", [], "slight", "elderly", "pale", "white", "feminine"),
+         ("male_short", "boxy", [], "slight", "senior", "deep", "black", "feminine"),
+         ("androgynous_average", "round", [("trousers", "default"), ("suspenders", "default")], "slight", "none", "medium", "red", "masculine"),
+         ("mix_30_85", "strong", [], "none", "elderly", "light", "gray", "masculine"),
+         ("male_slim", "diamond", [("waistcoat", "charcoal"), ("trousers", "charcoal")], "slight", "middle_aged", "brown", "blond", "feminine"),
+         ("female_average", "round", [("one_shoulder_top", "default"), ("skirt", "default")], "none", "senior", "tan", "auburn", "none"),
+         ("androgynous_slim", "heart", [("shirt", "default")], "none", "none", "medium", "dark brown", "feminine")]
+
+
+def marks(tables, wardrobe):
+    """Every case in MARKS: the figure's skin marks as lowpoly/skin.py lays them, and the shape at its front after them, in its order: corners to a
+    ten-thousandth, the color, the part of the skin under it, and the parts each corner follows (to a millionth)."""
+    import skin as sk
+    out = []
+    for body_id, head_name, worn, muscle, age, skin, hair, genitals in MARKS:
+        look = ld.dress(figure_from_files(body_id, head_name), wardrobe, worn, skin=skin, hair=hair, muscle=muscle, age=age, genitals=genitals)
+        polys = [{"points": [[round(float(x), 4) for x in v] for v in q["pts"]], "color": "#%02x%02x%02x" % tuple(int(c) for c in q["rgb"]),
+                  "part": q["part"], "shares": [{part: round(float(share), 6) for part, share in s.items()} for s in q["shares"]]}
+                 for q in look.polys if q["piece"] == sk.PIECE]
+        out.append({"body": body_id, "head": head_name, "worn": [[i, pal] for i, pal in worn], "skin": skin, "hair": hair, "muscle": muscle,
+                    "age_lines": age, "genitals": genitals, "polygons": polys})
     return out
 
 
@@ -437,6 +575,46 @@ HELD = [("female_average", "R", "test_sword"), ("female_average", "L", "test_axe
         ("male_heavy", "L", "test_shield"), ("male_short", "L", "test_sword"), ("mix_70_15", "R", "test_sword")]
 
 
+# Held in both hands (held.both_hands): a rifle lying across the body, the same rifle upright, a broom.
+_RIFLE = [
+    _part("outline", "main", (3.2, 1.0, 7.0), (0.9, 0, -7.0), points=[[0, 0], [16, 0], [16, 3], [7, 16], [3, 16], [0, 12]]),
+    _part("box", "main", (1.3, 1.0, 3.4), (0.35, 0, -2.0)),
+    _part("box", "detail", (1.4, 1.1, 3.0), (-0.2, 0, -1.0)),
+    _part("box", "main", (1.1, 1.0, 7.0), (0.1, 0, 3.6)),
+    _part("cylinder", "detail", (0.6, 0.6, 9.5), (-0.55, 0, 5.0), sides=6),
+    _part("box", "detail", (0.5, 0.4, 0.5), (-1.0, 0, 9.0)),
+    _part("outline", "detail", (1.0, 0.4, 1.4), (1.2, 0, -1.6), points=[[0, 16], [16, 16], [16, 4], [8, 0], [0, 4]])]
+BOTH_ITEMS = {
+    "test_rifle": _item("Test rifle", _RIFLE, grip=((0.4, 0, -2.4), (13, -68, -11)), second=(0.2, 0, 3.4)),
+    "test_rifle_upright": _item("Test rifle, upright", _RIFLE, grip=((0.4, 0, -2.4), (-3, -13, 48)), second=(0.2, 0, 3.4)),
+    "test_broom": _item("Test broom", [
+        _part("cylinder", "main", (0.7, 0.7, 24.0), (0, 0, 5.0), sides=6),
+        _part("cylinder", "detail", (1.3, 1.3, 1.0), (0, 0, -7.2), sides=6),
+        _part("spin", "detail", (4.2, 2.4, 6.5), (0, 0, -10.6), sides=8, points=[[4, 16], [9, 12], [14, 5], [16, 0], [0, 0]])],
+        grip=((0, 0, 2.0), (-4, -5, 57)), second=(0, 0, 9.5)),
+}
+# (body, the hand it is held in, item): on bare bodies with the round head
+BOTH = [("female_average", "R", "test_rifle"), ("female_average", "R", "test_rifle_upright"), ("female_average", "R", "test_broom"),
+        ("female_average", "L", "test_rifle"), ("male_heavy", "R", "test_broom"), ("female_short", "L", "test_rifle_upright"),
+        ("mix_30_85", "R", "test_rifle")]
+
+
+def both_hands_cases():
+    out = []
+    for body_id, side, item_id in BOTH:
+        item = BOTH_ITEMS[item_id]
+        figure = figure_from_files(body_id, "round")
+        r = hi.both_hands(figure, item, side)
+        made = hi.held_both(figure, item, side, r["turn"])
+        out.append({"body": body_id, "head": "round", "side": side, "id": item_id, "item": item,
+                    "pose": {k: [round(float(x), 4) for x in v] for k, v in r["pose"].items()},
+                    "turn": [round(float(x), 6) for x in np.asarray(r["turn"]).flatten()],
+                    "miss": round(r["miss"], 4), "thumb": r["thumb"],
+                    "polygons": [{"points": [[round(float(x), 4) for x in v] for v in pts], "part": i, "role": role}
+                                 for pts, i, role in made]})
+    return out
+
+
 def held_cases():
     out = []
     for body_id, side, item_id in HELD:
@@ -448,13 +626,16 @@ def held_cases():
     return out
 
 
-# (head, body for its raise, settings): every head, both shapes, both thicknesses, every kind of lens
+# (head, body for its raise, settings, and the kind of ear if not the usual): every head, both shapes, both thicknesses,
+# every kind of lens, every kind of ear
 GLASSES = [("round", "female_average", {"style": "round", "thickness": "thin", "lenses": "clear"}),
-           ("oval", "male_short", {"style": "square", "thickness": "thick", "lenses": "solid"}),
+           ("diamond", "male_short", {"style": "square", "thickness": "thick", "lenses": "solid"}),
            ("heart", "female_slim", {"style": "round", "thickness": "thick", "lenses": "none"}),
            ("boxy", "male_heavy", {"style": "square", "thickness": "thin", "lenses": "tinted"}),
            ("strong", "female_short", {"style": "round", "thickness": "thin", "lenses": "clear"}),
-           ("round", "female_average", {"style": "round", "thickness": "thick", "lenses": "clear"}, "small")]
+           ("round", "female_average", {"style": "round", "thickness": "thick", "lenses": "clear"}, "small"),
+           ("strong", "male_average", {"style": "square", "thickness": "thin", "lenses": "none"}, "large"),
+           ("diamond", "female_slim", {"style": "round", "thickness": "thin", "lenses": "tinted"}, "pointed")]
 
 
 def glasses_cases(tables):
@@ -474,12 +655,13 @@ MASKS = [("round", "female_average", {"style": "full_face", "texture": "plain"})
          ("heart", "male_short", {"style": "full_face", "texture": "hockey"}),
          ("boxy", "female_heavy", {"style": "full_face", "texture": "plain"}),
          ("strong", "male_slim", {"style": "full_face", "texture": "hockey"}),
-         ("oval", "female_short", {"style": "full_face", "texture": "plain"}),
+         ("diamond", "female_short", {"style": "full_face", "texture": "plain"}),
          ("round", "male_average", {"style": "full_face", "texture": "Skull"}),
          ("strong", "female_short", {"style": "full_face", "texture": "War paint"}),
          ("heart", "female_slim", {"style": "full_face", "texture": "uneven"}),
          ("round", "female_average", {"style": "gas"}), ("strong", "male_short", {"style": "gas"}),
-         ("heart", "female_heavy", {"style": "gas"}), ("boxy", "male_average", {"style": "gas"}, "small")]
+         ("heart", "female_heavy", {"style": "gas"}), ("boxy", "male_average", {"style": "gas"}, "small"),
+         ("heart", "male_slim", {"style": "gas"}, "large"), ("round", "female_average", {"style": "gas"}, "pointed")]
 
 
 def uneven_texture():
@@ -532,10 +714,35 @@ FISTS = [(b, "R") for b in ("female_slim", "female_average", "female_heavy", "fe
 def fist_cases():
     out = []
     for body_id, side in FISTS:
-        hidden, made = hi.fist(figure_from_files(body_id, "round"), side)
+        hidden, made, shares = hi.fist(figure_from_files(body_id, "round"), side)
         out.append({"body": body_id, "head": "round", "side": side, "hidden": list(hidden),
-                    "polygons": [[[round(float(x), 4) for x in v] for v in pts] for pts in made]})
+                    "polygons": [[[round(float(x), 4) for x in v] for v in pts] for pts in made],
+                    "shares": [[{k: round(float(w), 4) for k, w in c.items()} for c in q] for q in shares]})
     return out
+
+
+# The child (body.CHILD; --child only): its head made at full size and drawn at 90%, and what follows it. A ponytail,
+# long hair over a dress, straps on the overalls, a robe's hanging cloth, a hat made of parts, the suit, a raised hood
+# over a ponytail.
+CHILD_DRESSED = [("child", "round", "everyday", "Ponytail", "blond"),
+                 ("child", "diamond", "dress", "Long, parted", "black"),
+                 ("child", "heart", "overalls", SHORT, "auburn"),
+                 ("child", "boxy", "robe", "Bob with bangs", "brown"),
+                 ("child", "round", [("shirt", "default"), ("sample_top_hat", "default")], SHORT, "brown"),
+                 ("child", "strong", "suit", "Fade", "black"),
+                 ("child", "round", [("tunic", "default"), ("test_hood_up", "default")], "Ponytail", "red")]
+
+
+def child_data(tables, wardrobe):
+    """The child's expected file: its bare figure in every test pose, and the dressed cases above."""
+    poses = {name: v["parts"] for name, v in tables["poses"].items()}
+    data_ = lb.body_data("child"); head = load(hd.head_path("round"))
+    return {"format": "lowpoly_expected", "version": 3, "tolerance": TOLERANCE,
+            "note": "The child's (lowpoly/expected.py --child), checked only when asked: tests/run_child_tests.gd. "
+                    "Regenerate rather than hand-edit.",
+            "cases": [{"body": "child", "head": "round", "pose": name, "points": posed(data_, head, poses[name])}
+                      for name in sorted(poses)],
+            "dressed": dressed(tables, wardrobe, CHILD_DRESSED)}
 
 
 def data(tables, wardrobe=None):
@@ -543,16 +750,23 @@ def data(tables, wardrobe=None):
             "note": "Generated by lowpoly/expected.py from assets/lowpoly/ and the game's test poses; regenerate rather "
                     "than hand-edit. Each case: the body file's corners, then the head file's (raised onto the neck), "
                     "posed; x across, y depth, z up.",
-            "cases": cases(tables), "animations": animations(tables), "standing": standing(tables), "held": held_cases(), "fists": fist_cases(), "carried": carried_cases(), "glasses": glasses_cases(tables), "masks": mask_cases(tables)}
+            "cases": cases(tables), "animations": animations(tables), "standing": standing(tables), "held": held_cases(), "both_hands": both_hands_cases(), "fists": fist_cases(), "carried": carried_cases(), "glasses": glasses_cases(tables), "masks": mask_cases(tables)}
     if wardrobe is not None:
         d["dressed"] = dressed(tables, wardrobe)
         d["faces"] = faces(tables, wardrobe)
+        d["marks"] = marks(tables, wardrobe)
     return d
 
 
 if __name__ == "__main__":
+    if "--child" in sys.argv:
+        d = child_data(game.tables(), ld.Wardrobe(game.wardrobe_path()))
+        with open(CHILD_OUT, "w") as fh:
+            json.dump(d, fh, separators=(",", ":"))
+        print(f"{os.path.relpath(CHILD_OUT)}: the child, {len(d['cases'])} posed, {len(d['dressed'])} dressed")
+        sys.exit(0)
     d = data(game.tables(), ld.Wardrobe(game.wardrobe_path()))
     with open(OUT, "w") as fh:
         json.dump(d, fh, separators=(",", ":"))
     print(f"{os.path.relpath(OUT)}: {len(d['cases'])} posed figures, {len(d['dressed'])} dressed, {len(d['faces'])} faces, "
-          f"{len(d['animations'])} animations sampled, {len(d['held'])} held items, {len(d['fists'])} fists, {len(d['carried'])} carried, {len(d['glasses'])} pairs of glasses, {len(d['masks'])} masks")
+          f"{len(d['marks'])} figures' skin marks, {len(d['animations'])} animations sampled, {len(d['held'])} held items, {len(d['both_hands'])} held in both hands, {len(d['fists'])} fists, {len(d['carried'])} carried, {len(d['glasses'])} pairs of glasses, {len(d['masks'])} masks")

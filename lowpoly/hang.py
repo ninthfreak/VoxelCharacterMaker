@@ -67,6 +67,7 @@ class Cloth:
         self.columns = columns
         self.sheets = sheets                  # [(column numbers side by side, closed into a ring or not)]
         self.colors = colors                # {"cloth": rgb, "hem": rgb}
+        self.hard = False                     # drawn flat: its item's edge style is hard (dress.py, rule 7)
         self.frame = frame                    # the part whose turning the columns face with
         self.over = over                      # which of the figure's polygons it hangs over: f(polygon) -> bool
         self.inner = inner

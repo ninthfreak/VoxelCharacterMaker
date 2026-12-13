@@ -106,7 +106,7 @@ func _process(_delta: float) -> bool:
 			var wardrobe: Object = _editor.get("wardrobe")
 			var it: Object = wardrobe.call("item", _select)
 			if it != null:
-				var slot := String(it.get("slot"))
+				var slot := String(it.call("made_on"))      # held items and hats made of parts: the Items tab's
 				var target: Object = null
 				if slot == "held":
 					target = ws.get("held")
@@ -120,7 +120,8 @@ func _process(_delta: float) -> bool:
 			ws.call("show_section", _section)
 		if not _set.is_empty():
 			for key in _set.keys():
-				ws.set(String(key), _set[key])
+				var now: Variant = ws.get(String(key))               # a number stays a number
+				ws.set(String(key), int(String(_set[key])) if now is int else _set[key])
 			ws.call("refresh")
 			ws.call("rebuild")
 		if not _preview.is_empty():

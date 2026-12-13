@@ -20,7 +20,7 @@ import hang
 
 CX, CY = lb.CX, lb.CY
 ORDER = ["pelvis", "chest", "head", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R", "thigh_L", "thigh_R", "shin_L", "shin_R",
-         "foot_L", "foot_R"]
+         "foot_L", "foot_R", "hand_L", "hand_R", "clavicle_L", "clavicle_R"]
 
 
 def _rx(deg):
@@ -38,25 +38,83 @@ def _rz(deg):
     return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
 
 
-def transforms(pose, pivots):
+# ------------------------------------------------------------------------------------------- the shoulder shrug ---
+# As an arm rises, its shoulder rises with it (owner, 2026-12; docs/NOTES.md 4zzr, C at a quarter): its clavicle
+# (body.CLAVICLES) turns up about its pivot beside the base of the neck by a quarter of how far the arm is past 30
+# degrees from hanging straight down (seen from the chest), at most 40. The shoulder joint rides on the clavicle: the
+# arm moves up with it and keeps the direction the pose gives it. Nothing in a walk or a run (the arms stay under 40);
+# the joint rises about 1.3 units (5 cm) in a T-pose, 3 (13 cm) with the arms straight up.
+SHRUG, SHRUG_FROM, SHRUG_MOST = 0.25, 30.0, 40.0
+
+
+def limb_turn(part, p):
+    """A part's own turn in a pose (p: its {"fwd", "side", "turn"}), under its parent."""
+    hangs = part not in ("chest", "head", "pelvis")                  # limbs hang below their pivot
+    side_sign = -1.0 if part.endswith("_L") else 1.0
+    # the game's order (Godot turns a part about its Y, then X, then Z): turn, then forward, then sideways
+    return _rz(p.get("turn", 0.0)) @ _rx((-1.0 if hangs else 1.0) * p.get("fwd", 0.0)) @ _ry(side_sign * p.get("side", 0.0))
+
+
+def shrug_turn(upper, side):
+    """A clavicle's turn under the chest, for its upper arm turned `upper` under the chest: up about the depth axis,
+    its outer end lifting."""
+    d = upper @ np.array([0.0, 0.0, -1.0])
+    rise = float(np.degrees(np.arccos(np.clip(-d[2], -1.0, 1.0))))   # from hanging straight down
+    return clavicle_turn(side, min(max(SHRUG * (rise - SHRUG_FROM), 0.0), SHRUG_MOST))
+
+
+def clavicle_turn(side, deg):
+    """A clavicle turned up `deg` under the chest, its outer end lifting."""
+    return _ry(-deg if side == "L" else deg)
+
+
+def shrug_offset(upper, side, pivots):
+    """How far the shoulder joint is moved under the chest by its clavicle, for its upper arm turned `upper`."""
+    R = shrug_turn(upper, side)
+    piv = np.asarray(pivots["upper_arm_" + side], float); c = np.asarray(pivots["clavicle_" + side], float)
+    return R @ (piv - c) + c - piv
+
+
+TAIL_BONES = ("tail_top", "tail_mid")                 # a ponytail's bones: drawn.TAIL_BONES
+HANG_BONES = ("hang_top", "hang_mid")                 # long and shoulder-length hair's: hair.HANG_BONES
+
+
+def transforms(pose, pivots, head_scale=1.0):
     """pose: {part: {"fwd": deg, "side": deg, "turn": deg}}. fwd swings the part's far end forward (a knee bend is a
-    negative fwd on the shin; on a foot, which points forward, fwd lifts the toe and a negative fwd points it), side
-    lifts a limb out to its own side, turn twists it to the figure's left.
+    negative fwd on the shin; on a foot, which points forward, fwd lifts the toe and a negative fwd points it; a hand
+    turns at the wrist as a limb does at its joint), side lifts a limb out to its own side, turn twists it to the
+    figure's left. A clavicle is not posed: it turns with its arm (shrug_turn), and the arm's joint rides on it.
+    A ponytail's bones (drawn.TAIL_BONES) turn with the head, and those of hair that hangs down the back
+    (hair.HANG_BONES) with the chest: only the game swings them.
+    head_scale: the head and all that follows it drawn that much smaller about the head's pivot (the child's body,
+    body.CHILD_HEAD): the head part and the ponytail's bones with it, and long hair's bones, which follow the chest,
+    about the same point (hair made at full size is drawn at the head's size wherever it hangs).
     Returns {part: (A, t)} with posed = A @ rest + t."""
     out = {}
     for part in ORDER:
-        p = pose.get(part, {}); piv = np.array(pivots[part], float)
-        hangs = part not in ("chest", "head", "pelvis")              # limbs hang below their pivot
-        side_sign = -1.0 if part.endswith("_L") else 1.0
-        # the game's order (Godot turns a part about its Y, then X, then Z): turn, then forward, then sideways
-        R = _rz(p.get("turn", 0.0)) @ _rx((-1.0 if hangs else 1.0) * p.get("fwd", 0.0)) @ _ry(side_sign * p.get("side", 0.0))
+        piv = np.array(pivots[part], float)
+        if part.startswith("clavicle_"):
+            R = shrug_turn(limb_turn("upper_arm_" + part[-1], pose.get("upper_arm_" + part[-1], {})), part[-1])
+        else:
+            R = limb_turn(part, pose.get(part, {}))
+        if part == "head" and head_scale != 1.0:
+            R = head_scale * R
         t = piv - R @ piv
+        if part.startswith("upper_arm_"):
+            t = t + shrug_offset(R, part[-1], pivots)
         parent = lb.PARENT[part]
         if parent is None:
             out[part] = (R, t)
         else:
             Ap, tp = out[parent]
             out[part] = (Ap @ R, Ap @ t + tp)
+    for bone in TAIL_BONES:
+        out[bone] = out["head"]
+    for bone in HANG_BONES:
+        out[bone] = out["chest"]
+        if head_scale != 1.0:
+            A, t = out["chest"]; hp = np.array(pivots["head"], float)
+            out[bone] = (head_scale * A, A @ (hp - head_scale * hp) + t)
     return out
 
 
@@ -246,7 +304,7 @@ def stand(T, pose, F):
 
 def posed_transforms(body, pose):
     """Every part's transform in a pose, standing as the pose says."""
-    return stand(transforms(pose, body["pivots"]), pose, feet(body))
+    return stand(transforms(pose, body["pivots"], body.get("head_scale", 1.0)), pose, feet(body))
 
 
 # ------------------------------------------------------------------------------------------------- travel ---
@@ -308,11 +366,14 @@ def posed(body, look, pose):
 
 def posed_groups(body, look, pose):
     """The same, as picture.prepare_colored takes it: the parts of the face that are drawn in their own color,
-    untouched by the light (eye white, iris, pupil), apart from everything that is lit."""
+    untouched by the light (eye white, iris, pupil), apart from everything that is lit; and what a hard item made
+    (dress.py, rule 7), drawn flat even in a smooth picture."""
     bent, cloths = laid(body, look, pose)
-    lit = [(pts, q["rgb"]) for q, pts in bent if not q.get("unlit")]
-    lit += [(pts, cloth.colors[role]) for cloth, made in cloths for pts, role in made]
-    return {"all": lit, "unlit:face": [(pts, q["rgb"]) for q, pts in bent if q.get("unlit")]}
+    lit = [(pts, q["rgb"]) for q, pts in bent if not q.get("unlit") and not q.get("hard")]
+    lit += [(pts, cloth.colors[role]) for cloth, made in cloths if not cloth.hard for pts, role in made]
+    hard = [(pts, q["rgb"]) for q, pts in bent if q.get("hard") and not q.get("unlit")]
+    hard += [(pts, cloth.colors[role]) for cloth, made in cloths if cloth.hard for pts, role in made]
+    return {"all": lit, "flat:hard": hard, "unlit:face": [(pts, q["rgb"]) for q, pts in bent if q.get("unlit")]}
 
 
 # --------------------------------------------------------------------------------------------------- rigid ---

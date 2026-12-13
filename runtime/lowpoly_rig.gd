@@ -4,7 +4,7 @@ extends Node3D
 
 ## A low-poly character as Godot draws it: one skin that bends at its joints (SPEC.md section 0).
 ##
-## A Skeleton3D has a bone for each of the thirteen parts, at the part's pivot, each under its parent. The figure is one
+## A Skeleton3D has a bone for each of the seventeen parts, at the part's pivot, each under its parent. The figure is one
 ## skinned mesh: every corner follows the parts its weights name, in those shares (plain blended skinning, which is
 ## what the body files were made for). Posing turns the bones; nothing is rebuilt. A pose is the game's
 ## (runtime/poses.gd): part name -> Euler angles in degrees, in Godot space.
@@ -15,6 +15,11 @@ extends Node3D
 ##
 ## (The figure's feet stay on the ground and its parts keep their shape in every pose, since the scale is the same
 ## on every axis.)
+##
+## The child's head (LowpolyFigure.head_scale, 0.9) is drawn smaller by its bone's scale, about its pivot; a
+## ponytail's bones are the head's children and follow. Long hair's bones follow the chest, so they are scaled too,
+## about the head's pivot (_hair_origin): hair made at full size hangs at the head's size. LowpolyPose.transforms
+## does the same in full precision.
 ##
 ## The rig's origin is at the figure's feet on the ground. A pose that stands on the ground (its "ground" value,
 ## LowpolyPose.drop) lowers the whole skeleton until the lowest foot is there: a crouch lowers the hips instead of
@@ -80,6 +85,22 @@ var laid_cloth: Array:
 			_laid_stale = false
 		return _laid
 var flat_shading := false: set = set_flat_shading          ## smooth by default (see the top of this file)
+## Hair swings: a ponytail's two bones lag behind the head as it moves and settle, and so do the two of shoulder-length
+## or long hair behind the chest (Godot's SpringBoneSimulator3D, one chain for each). Off, the hair turns with the head
+## and the chest as everything else does. Set before build().
+var swing := true
+## the spring, under the skeleton; null with nothing to swing or swing off
+var hair_spring: SpringBoneSimulator3D = null
+## How a ponytail swings (owner, 2026-12: "The ponytail movement looks really good"): how strongly it returns to
+## hanging, how quickly its swing dies down, and how much it is pulled down.
+const TAIL_STIFFNESS := 0.6
+const TAIL_DRAG := 0.35
+const TAIL_GRAVITY := 0.4
+## How shoulder-length and long hair swing: stiffer and slower than a ponytail, as a sheet lying on the back. (With the
+## ponytail's values, long hair stood out behind a walk nearly level, like a board.)
+const HANG_STIFFNESS := 2.0
+const HANG_DRAG := 0.5
+const HANG_GRAVITY := 0.4
 
 var _material: ShaderMaterial = null
 ## the same, drawn from both sides: for hanging cloth, whose inside shows (lowpoly/picture.py draws it so too)
@@ -211,6 +232,7 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 			skeleton.set_bone_parent(i, _bone[parent])
 		skeleton.set_bone_rest(i, _rest_local(part))
 	skeleton.reset_bone_poses()
+	_add_spring()
 
 	var skin := Skin.new()
 	for part in _bones():
@@ -244,12 +266,51 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 	rebuilt.emit()
 
 
-## The skeleton's bones: the thirteen parts, then the cloth bones.
+## The skeleton's bones: the seventeen parts, the cloth bones, then a ponytail's two and long hair's two (there without
+## such hair too).
 func _bones() -> Array[String]:
 	var out: Array[String] = []
 	out.append_array(LowpolyLibrary.PARTS)
 	out.append_array(LowpolyPose.CLOTH_BONES)
+	out.append_array(LowpolyDrawn.TAIL_BONES)
+	out.append_array(LowpolyHair.HANG_BONES)
 	return out
+
+
+## The spring that swings the hair, under the skeleton: a chain for a ponytail (from the tie to halfway down, then on
+## to the tail's end) and one for shoulder-length or long hair (from the back of the head to halfway, then on to its
+## bottom). Nothing with neither, or with swing off.
+func _add_spring() -> void:
+	hair_spring = null
+	if not swing:
+		return
+	var chains: Array = []                         # [bones, points, stiffness, drag, gravity]
+	if figure.tail.size() >= 9:
+		chains.append([LowpolyDrawn.TAIL_BONES, figure.tail, TAIL_STIFFNESS, TAIL_DRAG, TAIL_GRAVITY])
+	if figure.hang.size() >= 9:
+		chains.append([LowpolyHair.HANG_BONES, figure.hang, HANG_STIFFNESS, HANG_DRAG, HANG_GRAVITY])
+	if chains.is_empty():
+		return
+	hair_spring = SpringBoneSimulator3D.new()
+	hair_spring.name = "HairSpring"
+	skeleton.add_child(hair_spring)
+	hair_spring.setting_count = chains.size()
+	for i in chains.size():
+		var bones: Array[String] = chains[i][0]
+		var points: PackedFloat64Array = chains[i][1]
+		hair_spring.set_root_bone_name(i, bones[0])
+		hair_spring.set_end_bone_name(i, bones[1])
+		hair_spring.set_extend_end_bone(i, true)
+		hair_spring.set_end_bone_direction(i, SpringBoneSimulator3D.BONE_DIRECTION_FROM_PARENT)
+		hair_spring.set_end_bone_length(i, FigureAxes.direction_to_godot(_point(points, 2) - _point(points, 1)).length())
+		hair_spring.set_stiffness(i, float(chains[i][2]))
+		hair_spring.set_drag(i, float(chains[i][3]))
+		hair_spring.set_gravity(i, float(chains[i][4]))
+
+
+## One of a hair chain's points (LowpolyFigure.tail, .hang): 0 where its first bone turns, 1 its second, 2 its end.
+func _point(points: PackedFloat64Array, i: int) -> Vector3:
+	return Vector3(points[3 * i], points[3 * i + 1], points[3 * i + 2])
 
 
 func _clear() -> void:
@@ -276,26 +337,33 @@ func apply_pose(pose_name: String) -> void:
 	apply_pose_values(Poses.get_pose(pose_name))
 
 
-## Apply explicit Euler angles in degrees: part name -> Vector3. The cloth bones turn with the legs.
+## Apply explicit Euler angles in degrees: part name -> Vector3. The cloth bones turn with the legs. While the figure
+## holds an item in both hands, its held pose replaces the pose's angles for both arms and hands (with_held).
 func apply_pose_values(pose: Dictionary) -> void:
-	_pose = pose.duplicate()
+	_pose = with_held(pose)
 	_laid_stale = true
 	_posed = PackedVector3Array()
 	if not highlighted.is_empty():
 		highlight([])                                # it was drawn where the figure stood
 	if skeleton == null:
 		return
-	var t := LowpolyPose.transforms(_pose, figure.parts)
+	var t := LowpolyPose.transforms(_pose, figure.parts, figure.head_scale)
 	_drop = LowpolyPose.drop(t, _pose, _feet)
 	for part in LowpolyLibrary.PARTS:
 		var i: int = _bone[part]
-		skeleton.set_bone_pose_position(i, _rest_local(part).origin + _lowered(part, _drop))
+		skeleton.set_bone_pose_position(i, _rest_local(part).origin + _lowered(part, _drop) + _shift(part, _pose))
 		skeleton.set_bone_pose_rotation(i, _turn(part, _pose).get_rotation_quaternion())
+		skeleton.set_bone_pose_scale(i, Vector3.ONE * _size(part))
 	var turns := LowpolyPose.cloth_turns(t)
 	for bone in LowpolyPose.CLOTH_BONES:
 		var i: int = _bone[bone]
 		skeleton.set_bone_pose_position(i, _rest_local(bone).origin)
 		skeleton.set_bone_pose_rotation(i, godot_basis(turns[bone]).get_rotation_quaternion())
+	for bone in LowpolyDrawn.TAIL_BONES + LowpolyHair.HANG_BONES:   # with the head or the chest; the spring swings them
+		var i: int = _bone[bone]
+		skeleton.set_bone_pose_position(i, _hair_origin(bone))
+		skeleton.set_bone_pose_rotation(i, Quaternion.IDENTITY)
+		skeleton.set_bone_pose_scale(i, Vector3.ONE * _size(bone))
 
 
 ## A turn in the asset files' axes (x across, y depth, z up) as Godot's: M r M^T, M taking (x, y, z) to (-x, z, y).
@@ -308,7 +376,8 @@ static func godot_basis(r: PackedFloat64Array) -> Basis:
 
 
 ## The hanging cloth as one skinned surface, from its standing binding: each polygon with its own corners, so it keeps
-## its own color and (flat shading) its own normal; smooth shading shares a normal wherever pieces meet.
+## its own color and (flat shading, or a hard item's cloth) its own normal; smooth shading shares a normal wherever
+## pieces of soft cloth meet.
 func _make_cloth_mesh() -> ArrayMesh:
 	var pieces: Array = []               # [corners (flat, standing), shares per corner, color]
 	for c in figure.cloths:
@@ -322,7 +391,7 @@ func _make_cloth_mesh() -> ArrayMesh:
 			for k in ids:
 				flat.append_array(Vec64.at(points, k))
 				sh.append(shares[k])
-			pieces.append([flat, sh, cloth.colors.get(String(entry[1]), Color.MAGENTA)])
+			pieces.append([flat, sh, cloth.colors.get(String(entry[1]), Color.MAGENTA), cloth.hard])
 	var sums := {}
 	var own: Array = []
 	for piece in pieces:
@@ -331,6 +400,8 @@ func _make_cloth_mesh() -> ArrayMesh:
 		for i in pts.size() / 3:
 			n = Vec64.add(n, Vec64.cross(Vec64.at(pts, i), Vec64.at(pts, (i + 1) % (pts.size() / 3))))
 		own.append(n)
+		if bool(piece[3]):                                    # a hard item's: its own normals, and none of its neighbors'
+			continue
 		for i in pts.size() / 3:
 			var key := Vector3i(roundi(pts[3 * i] * 1e4), roundi(pts[3 * i + 1] * 1e4), roundi(pts[3 * i + 2] * 1e4))
 			sums[key] = Vec64.add(sums.get(key, PackedFloat64Array([0.0, 0.0, 0.0])), n)
@@ -346,7 +417,7 @@ func _make_cloth_mesh() -> ArrayMesh:
 		var count := pts.size() / 3
 		for i in count:
 			var key := Vector3i(roundi(pts[3 * i] * 1e4), roundi(pts[3 * i + 1] * 1e4), roundi(pts[3 * i + 2] * 1e4))
-			var n: PackedFloat64Array = own[j] if flat_shading else sums[key]
+			var n: PackedFloat64Array = own[j] if flat_shading or bool(pieces[j][3]) else sums[key]
 			verts.push_back(FigureAxes.point_to_godot(Vec64.to_vector3(Vec64.at(pts, i))))
 			normals.push_back(FigureAxes.direction_to_godot(Vec64.to_vector3(n)).normalized())
 			colors.push_back(pieces[j][2])
@@ -370,6 +441,16 @@ func current_pose() -> Dictionary:
 	return _pose.duplicate()
 
 
+## A pose with the figure's held pose over it (LowpolyFigure.held_pose): the arms that hold an item in both hands
+## keep holding it, whatever the pose does with them.
+func with_held(pose: Dictionary) -> Dictionary:
+	var out := pose.duplicate()
+	if figure != null:
+		for part in figure.held_pose:
+			out[part] = figure.held_pose[part]
+	return out
+
+
 ## How far the current pose lowers the figure to stand on the ground, in meters (0 for a pose that does not stand).
 func ground_drop() -> float:
 	return _drop * FigureAxes.UNIT
@@ -384,14 +465,22 @@ func _lowered(part: String, drop_units: float) -> Vector3:
 ## in Godot space. The same transforms the skeleton applies, worked out here so that the figure's corners can be
 ## found without drawing it (picking, and the checks against lowpoly/expected.py).
 func skinning(pose: Dictionary = _pose) -> Dictionary:
+	pose = with_held(pose)
 	var global := {}
 	var out := {}
-	var d := _drop if pose == _pose else LowpolyPose.drop(LowpolyPose.transforms(pose, figure.parts), pose, _feet)
+	var d := _drop if pose == _pose else LowpolyPose.drop(LowpolyPose.transforms(pose, figure.parts, figure.head_scale), pose, _feet)
 	for part in LowpolyLibrary.PARTS:
-		var local := Transform3D(_turn(part, pose), _rest_local(part).origin + _lowered(part, d))
+		var local := Transform3D(_turn(part, pose).scaled(Vector3.ONE * _size(part)),
+			_rest_local(part).origin + _lowered(part, d) + _shift(part, pose))
 		var parent := _parent(part)
 		global[part] = local if parent.is_empty() else (global[parent] as Transform3D) * local
 		out[part] = (global[part] as Transform3D) * _rest_global(part).affine_inverse()
+	for bone in LowpolyDrawn.TAIL_BONES:             # hair as it hangs, not as it swings
+		out[bone] = out["head"]
+	var s := figure.head_scale                       # long hair at the head's size, about the head's pivot
+	var hp := FigureAxes.pivot_to_godot(_pivot("head"))
+	for bone in LowpolyHair.HANG_BONES:
+		out[bone] = (out["chest"] as Transform3D) * Transform3D(Basis.from_scale(Vector3.ONE * s), hp * (1.0 - s))
 	return out
 
 
@@ -421,8 +510,10 @@ func pick(origin: Vector3, direction: Vector3) -> int:
 	var hit := -1
 	for i in figure.polygons.size():
 		var p: Dictionary = figure.polygons[i]
-		if bool(p["hidden"]) or String(p["piece"]) in [LowpolyAssembler.FACE_PIECE, LowpolyGlasses.PIECE, LowpolyMask.PIECE]:
-			continue                         # the face, glasses and mask lie off the head: a click on them picks the head under it
+		if bool(p["hidden"]) or String(p["piece"]) in [LowpolyAssembler.FACE_PIECE, LowpolyGlasses.PIECE, LowpolyMask.PIECE,
+				LowpolySkin.PIECE]:
+			continue                         # the face, glasses and mask lie off the head, a skin mark off the body: a click on
+			                                 # them picks what is under it
 		var corners: PackedInt32Array = p["corners"]
 		for j in range(1, corners.size() - 1):
 			var t := _ray_triangle(origin, direction, at[corners[0]], at[corners[j]], at[corners[j + 1]])
@@ -548,12 +639,24 @@ func figure_aabb(part: String = "") -> AABB:
 func _parent(part: String) -> String:
 	if part in LowpolyPose.CLOTH_BONES:
 		return LowpolyPose.cloth_parent(part)
+	if part in LowpolyDrawn.TAIL_BONES:
+		return "head" if part == "tail_top" else "tail_top"
+	if part in LowpolyHair.HANG_BONES:
+		return "chest" if part == "hang_top" else "hang_top"
 	return String((figure.parts[part] as Dictionary)["parent"])
 
 
 func _pivot(part: String) -> Vector3:
 	if part in LowpolyPose.CLOTH_BONES:
 		return Vec64.to_vector3(LowpolyPose.cloth_pivot(figure.parts, part))
+	if part in LowpolyDrawn.TAIL_BONES:              # with no ponytail, at the head's own pivot
+		if figure.tail.size() < 9:
+			return (figure.parts["head"] as Dictionary)["pivot"]
+		return _point(figure.tail, 0 if part == "tail_top" else 1)
+	if part in LowpolyHair.HANG_BONES:               # with no long hair, at the chest's own pivot
+		if figure.hang.size() < 9:
+			return (figure.parts["chest"] as Dictionary)["pivot"]
+		return _point(figure.hang, 0 if part == "hang_top" else 1)
 	return (figure.parts[part] as Dictionary)["pivot"]
 
 
@@ -567,26 +670,57 @@ func _rest_local(part: String) -> Transform3D:
 	return Transform3D(Basis(), FigureAxes.direction_to_godot(_pivot(part) - _pivot(parent)))
 
 
+## How big a bone draws what follows it, under its parent: the head and long hair's first bone at the figure's
+## head_scale (the child's), all else 1. A ponytail's bones and long hair's second follow theirs.
+func _size(bone: String) -> float:
+	return figure.head_scale if bone == "head" or bone == "hang_top" else 1.0
+
+
+## Where a hair bone sits under its parent in every pose (with no turn of its own: the spring swings it). Long hair's
+## first bone is under the chest but drawn at the head's size about the head's pivot: its step from the chest's
+## pivot is the head's pivot's, plus its own from there at the head's size.
+func _hair_origin(bone: String) -> Vector3:
+	if bone != "hang_top" or figure.head_scale == 1.0:
+		return _rest_local(bone).origin
+	var hp := FigureAxes.pivot_to_godot(_pivot("head"))
+	return hp + (FigureAxes.pivot_to_godot(_pivot(bone)) - hp) * figure.head_scale - FigureAxes.pivot_to_godot(_pivot("chest"))
+
+
 func _rest_global(part: String) -> Transform3D:
 	return Transform3D(Basis(), FigureAxes.pivot_to_godot(_pivot(part)))
 
 
-## How a part is turned in a pose: Godot's Euler angles, in its usual order (as Node3D.rotation_degrees).
+## How a part is turned in a pose: Godot's Euler angles, in its usual order (as Node3D.rotation_degrees). A clavicle
+## is not posed: it turns with its arm (the shoulder shrug, LowpolyPose.shrug_turn).
 func _turn(part: String, pose: Dictionary) -> Basis:
+	if part.begins_with("clavicle_"):
+		var s := part.right(1)
+		return godot_basis(LowpolyPose.shrug_turn(LowpolyPose.limb_turn("upper_arm_" + s, pose.get("upper_arm_" + s, Vector3.ZERO)), s))
 	var v: Vector3 = pose.get(part, Vector3.ZERO)
 	return Basis.from_euler(Vector3(deg_to_rad(v.x), deg_to_rad(v.y), deg_to_rad(v.z)))
+
+
+## How far a part's joint is moved in a pose, in Godot space: an upper arm's rides on its clavicle
+## (LowpolyPose.shrug_offset); nothing else moves.
+func _shift(part: String, pose: Dictionary) -> Vector3:
+	if not part.begins_with("upper_arm_"):
+		return Vector3.ZERO
+	var up := LowpolyPose.limb_turn(part, pose.get(part, Vector3.ZERO))
+	return FigureAxes.direction_to_godot(Vec64.to_vector3(LowpolyPose.shrug_offset(up, part.right(1), figure.parts)))
 
 
 ## One skinned surface. Each polygon has its own corners, so it keeps its own color and, for flat shading, its own
 ## normal on every corner: a polygon that is not quite flat is still one shade, as on the review sheets. For smooth
 ## shading a corner's normal is shared: the area-weighted sum of the normals of the visible polygons that use it.
+## What a hard item made (hard: true) has its own normals in either: it is drawn flat on the smooth figure, and it
+## is left out of its neighbors' sums, so its crisp shades do not spread onto them (lowpoly/picture.py likewise).
 ## `see_through`: only the see-through polygons (a lens), their color's alpha how much of it shows; else all the others.
 ## (With none of them, a mesh with no surface.)
 func _make_mesh(see_through: bool = false) -> ArrayMesh:
 	var sums := PackedVector3Array()
 	sums.resize(figure.points.size())
 	for p in figure.polygons:
-		if bool(p["hidden"]) or p.has("see_through"):
+		if bool(p["hidden"]) or p.has("see_through") or bool(p.get("hard", false)):
 			continue
 		var corners: PackedInt32Array = p["corners"]
 		var n := _newell(corners)
@@ -604,11 +738,12 @@ func _make_mesh(see_through: bool = false) -> ArrayMesh:
 		var corners: PackedInt32Array = p["corners"]
 		var base := verts.size()
 		var own := FigureAxes.direction_to_godot(_newell(corners)).normalized()
+		var flat := flat_shading or bool(p.get("hard", false))
 		var color: Color = p["color"]
 		color.a = float(p["see_through"]) if see_through else (0.0 if bool(p.get("unlit", false)) else 1.0)
 		for k in corners:
 			verts.push_back(FigureAxes.point_to_godot(figure.points[k]))
-			normals.push_back(own if flat_shading else FigureAxes.direction_to_godot(sums[k]).normalized())
+			normals.push_back(own if flat else FigureAxes.direction_to_godot(sums[k]).normalized())
 			colors.push_back(color)
 			_push_weights(bones, weights, figure.weights[k])
 		# A fan from the first corner, each triangle reversed: Godot's front faces are clockwise.

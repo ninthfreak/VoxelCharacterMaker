@@ -42,11 +42,18 @@ BANDS = {
 CENTERED = ("head", "chest", "pelvis")
 PARENT = {"pelvis": None, "chest": "pelvis", "head": "chest", "upper_arm_L": "chest", "upper_arm_R": "chest",
           "forearm_L": "upper_arm_L", "forearm_R": "upper_arm_R", "thigh_L": "pelvis", "thigh_R": "pelvis", "shin_L": "thigh_L", "shin_R": "thigh_R",
-          "foot_L": "shin_L", "foot_R": "shin_R"}
-# The band whose corners follow a part other than its region family's. The foot is in the shin's family as a region
+          "foot_L": "shin_L", "foot_R": "shin_R", "hand_L": "forearm_L", "hand_R": "forearm_R",
+          "clavicle_L": "chest", "clavicle_R": "chest"}
+# The clavicles (owner, 2026-12: the shoulder shrug, docs/NOTES.md 4zzr): a part each side that no pose turns. As the
+# arm rises past 30 degrees its clavicle lifts the shoulder by a quarter of the rise (pose.shrug_turn): the shoulder
+# joint rides on it, and the torso's corners round the joint follow it (clavicle_shares).
+CLAVICLES = ("clavicle_L", "clavicle_R")
+# The bands whose corners follow a part other than their region family's. The foot is in the shin's family as a region
 # (the region table is what clothing names, SPEC 3.4: "the shin includes the foot"), but it turns at the ankle on a
-# part of its own (owner, 2026-12: "Add the ankle joint"), so that a foot can stay level while its shin leans.
-FOLLOWS = {"foot": "foot"}
+# part of its own (owner, 2026-12: "Add the ankle joint"), so that a foot can stay level while its shin leans. The hand
+# is in the forearm's family the same way, and turns at the wrist on a part of its own, so that a fist can lie along
+# what it holds (owner, 2026-12: two-handed items, "build it with the turning fists"; open hands too).
+FOLLOWS = {"foot": "foot", "hand": "hand"}
 
 TORSO_COLS = [20, 90, 120, 160]           # two columns on the back (until 2026-12 one, at 155: the seat's lower edge had three
 LEG_COLS = [315, 20, 90, 120, 180, 225, 270]  # points, and its outer polygon was bent into a long sliver; NOTES 4zzv)
@@ -67,6 +74,19 @@ SEXES = ("female", "androgynous", "male")   # the feminine first: every body is 
 BUILDS = ("average", "slim", "heavy", "short")
 BODIES = {(sex, b): dict(model=clay.BODIES[(sex, b)], torso=TORSO[sex], heights=clay.Heights(clay.HEIGHTS.get((sex, b))))
           for sex in SEXES for b in BUILDS}
+# The child (owner, 2026-12; clay.CHILD, docs/NOTES.md 4zzzzd): not a key body, so not in BODIES. Its chest has no
+# dome patch (owner: "flat and even"; a patch is rings round a tip, and at low poly that reads as a dome however
+# shallow), so its polygons are not the key bodies' and its own are worked out on itself (turned_patch_polygons,
+# clavicle_shares). Its head is any head, drawn at CHILD_HEAD of its size about the head's pivot (the neck) with
+# everything that follows the head (pose.transforms; the body file's "head_scale"): the head and all built on it are
+# made at full size, and only drawn smaller.
+CHILD = ("androgynous", "child")
+CHILD_ID = "child"                      # the child's body id, and its file's name (body_child.json)
+CHILD_HEAD = 0.9                        # owner, 2026-12: "90% head seems about right"
+SPECS = dict(BODIES)
+SPECS[CHILD] = dict(model=clay.CHILD, torso=TORSO["androgynous"], heights=clay.Heights(clay.CHILD_HEIGHTS), patches=("seat",),
+                    head_scale=CHILD_HEAD)
+
 HIP_RINGS = [11.6]                      # rings between the hip ring and the leg opening: one through the fullest part of the seat
 HOLE = dict(side=11.0, oblique=10.6, lift=0.7, cols={120: 9.95, 160: 9.75})  # the leg opening: its height at the side, at
                                         # the front oblique, under the seat (a curve through 11 at the side, 9.7 at 155 and
@@ -275,7 +295,8 @@ def build_skin(spec, bands):
     out = []
     at = spec["heights"]
     zs = [at(float(np.mean(z))) for z, _ in spec["torso"]]                # a ring's level: the mean of its points' heights
-    across = {(r, pt["face"]) for pt in PATCHES.values() for r in range(pt["rows"][0] + 1, pt["rows"][1])}     # rings a patch crosses
+    patches = {k: v for k, v in PATCHES.items() if k in spec.get("patches", PATCHES)}
+    across = {(r, pt["face"]) for pt in patches.values() for r in range(pt["rows"][0] + 1, pt["rows"][1])}     # rings a patch crosses
     snap = lambda r: ((r, "F") not in across, (r, "B") not in across)                 # (the front, the back)
     halves = [np.array(torso_ring(z, yc, at, snap=snap(i))) for i, (z, yc) in enumerate(spec["torso"])]
     neck_top = bands["neck"][1]
@@ -300,7 +321,7 @@ def build_skin(spec, bands):
         return band, band == "foot"
 
     patched = set()
-    for name, pt in PATCHES.items():
+    for name, pt in patches.items():
         (r0, r1), (k0, k1) = pt["rows"], pt["cols"]
         cells = {(r, k) for r in range(r0, r1) for k in range(k0, k1)}
         assert not cells & patched and r0 >= 0 and r1 < len(rows) - len(LEG_Z) and not any(cell_band(r)[1] for r in range(r0, r1)), name
@@ -395,12 +416,13 @@ def build_foot():
 # The body is one skin that bends (owner's decision). Each corner follows one part, or more than one in a fixed
 # share, and moves by the blend of their movements: plain blended skinning, which Godot's Skeleton3D does.
 #
-# Every joint except the hip and the shoulder sits in a one-row trim band (the ankle too: the foot is a part of its own). The band's upper edge loop follows the part
+# Every joint except the hip and the shoulder sits in a one-row trim band (the ankle and the wrist too: the foot and the
+# hand are parts of their own). The band's upper edge loop follows the part
 # above it 75/25, its lower loop 25/75, and the pivot is at the middle of the band. The hip bends on the leg-opening
 # loop, half and half, and the line between the legs follows mostly the pelvis. The shoulder is a ball: the arm is a
 # separate piece that turns as a whole about the center of its shoulder.
 JOINT_BANDS = {"neck": ("head", "chest"), "waist": ("chest", "pelvis"), "elbow": ("upper_arm", "forearm"), "knee": ("thigh", "shin"),
-               "ankle": ("shin", "foot")}
+               "ankle": ("shin", "foot"), "wrist": ("forearm", "hand")}
 
 
 def joint_pivots(model, bands=BANDS):
@@ -413,7 +435,9 @@ def joint_pivots(model, bands=BANDS):
     p = {"pelvis": (CX, CY, float(bands["hips"][0])), "chest": (CX, CY + 0.1, mid("waist")), "head": (CX, CY + 0.4, mid("neck")),
          "upper_arm_L": (CX + d[0], CY + d[1], d[2]), "forearm_L": on_line("upper_arm", "forearm", mid("elbow")),
          "thigh_L": (CX + th[0], CY + th[1], float(bands["hips"][0])), "shin_L": on_line("thigh", "calf", mid("knee")),
-         "foot_L": on_line("calf", "heel", mid("ankle"))}                 # above the back of the heel, as an ankle is
+         "foot_L": on_line("calf", "heel", mid("ankle")),                 # above the back of the heel, as an ankle is
+         "hand_L": on_line("forearm", "hand", mid("wrist"))}
+    p["clavicle_L"] = (CX + CLAVICLE_IN, p["upper_arm_L"][1], p["upper_arm_L"][2] + CLAVICLE_UP)   # beside the base of the neck
     for k in list(p):
         if k.endswith("_L"):
             x, y, z = p[k]; p[k[:-1] + "R"] = (2 * CX - x, y, z)
@@ -422,6 +446,67 @@ def joint_pivots(model, bands=BANDS):
 
 def share_key(piece, v):
     return (piece, tuple(float(x) for x in np.round(v, 4)))
+
+
+# Where a clavicle turns: this far from the middle, at its shoulder joint's depth, this far above the joint.
+CLAVICLE_IN, CLAVICLE_UP = 1.2, 1.6
+# Which of the torso's corners follow a clavicle, and how much: a corner that follows the chest alone, this near its
+# shoulder joint, follows the clavicle fully; none at this distance and beyond, nor more than this far below the joint,
+# nor this near the middle (the front and back of the neck stay with the chest).
+CLAVICLE_FULL, CLAVICLE_NONE, CLAVICLE_BELOW, CLAVICLE_MIDDLE = 1.5, 4.5, 3.0, 1.2
+# Worked out on the androgynous average body and the same on all twelve, corner for corner, as every other share is:
+# an in-between body takes its shares from a key body's file (body_data), so they must not differ between them.
+CLAVICLE_BODY = ("androgynous", "average")
+
+
+def vertex_order(polys):
+    """Every corner of a body but its head, numbered as its file numbers them (to_data): {share key: number}."""
+    order = {}
+    for r in polys:
+        if r["piece"] == "head": continue
+        for v in r["pts"]:
+            order.setdefault(share_key(r["piece"], v), len(order))
+    return order
+
+
+def clavicle_share(pos, joint):
+    """How much a torso corner at rest at pos follows its clavicle: 0 to 1, by its distance from the shoulder joint."""
+    pos = np.asarray(pos, float); joint = np.asarray(joint, float)
+    if pos[2] < joint[2] - CLAVICLE_BELOW or abs(pos[0] - CX) < CLAVICLE_MIDDLE: return 0.0
+    d = float(np.linalg.norm(pos - joint))
+    return float(np.clip((CLAVICLE_NONE - d) / (CLAVICLE_NONE - CLAVICLE_FULL), 0.0, 1.0))
+
+
+_CLAVICLE = {}
+
+
+def clavicle_shares(key=CLAVICLE_BODY):
+    """{corner number: (side, how much)}: the torso's corners that follow a clavicle, on CLAVICLE_BODY (the child: on
+    itself), rounded to a ten-thousandth (the shares are written to the body files)."""
+    body = CHILD if key == CHILD else CLAVICLE_BODY
+    if body not in _CLAVICLE:
+        spec, bands, polys, _ = _final(*body)
+        pivots = joint_pivots(spec["model"], bands); shares = corner_shares(polys, bands)
+        out = {}
+        for key, n in vertex_order(polys).items():
+            piece, pos = key
+            if piece != "skin" or shares[key] != {"chest": 1.0}: continue
+            side = "L" if pos[0] > CX else "R"
+            k = round(clavicle_share(pos, pivots["upper_arm_" + side]), 4)
+            if k > 0: out[n] = (side, k)
+        _CLAVICLE[body] = out
+    return _CLAVICLE[body]
+
+
+def with_clavicles(polys, shares, key=CLAVICLE_BODY):
+    """The shares with the torso's corners round each shoulder following its clavicle (clavicle_shares)."""
+    clav = clavicle_shares(key)
+    for key, n in vertex_order(polys).items():
+        if n not in clav: continue
+        side, k = clav[n]
+        assert shares[key] == {"chest": 1.0}, f"corner {n} follows {shares[key]} on this body, the chest alone where it was worked out"
+        shares[key] = {"chest": round(1.0 - k, 4), "clavicle_" + side: k}
+    return shares
 
 
 def corner_shares(polys, bands=BANDS):
@@ -446,7 +531,7 @@ def corner_shares(polys, bands=BANDS):
 
         w = None
         if piece.startswith("arm"):
-            w = band_share("elbow", "_" + piece[-1])
+            w = band_share("elbow", "_" + piece[-1]) or band_share("wrist", "_" + piece[-1])
         elif piece == "skin" and any(p.startswith(("thigh", "shin", "foot")) for p in parts):
             if on_center: w = {"pelvis": 0.6, "thigh_L": 0.2, "thigh_R": 0.2}      # the line between the legs
             elif "pelvis" in parts: w = {"pelvis": 0.5, f"thigh_{side}": 0.5}       # the leg opening
@@ -469,6 +554,7 @@ def _cuts(P, piece):
 
 
 _TURNED = None
+_TURNED_CHILD = None
 
 
 def turned_patch_polygons():
@@ -491,9 +577,14 @@ def turned_patch_polygons():
     return _TURNED
 
 
+def _turned_of(polys):
+    """The same choice on one body of its own (the child), from its own polygons."""
+    return frozenset(i for i, r in enumerate(polys) if r.get("patch") and len(r["pts"]) == 4 and (lambda a, b: b < a)(*_cuts(r["pts"], r["piece"])))
+
+
 def _unturned(sex, build):
     """The body's polygons, wound outward, before turned_patch_polygons(). Sets ring_tools up for this body."""
-    spec = BODIES[(sex, build)]
+    spec = SPECS[(sex, build)]
     bands = bands_of(spec["heights"])
     ring_tools.use(spec["model"], spec["heights"])
     skin, info = build_skin(spec, bands)
@@ -513,24 +604,34 @@ def _unturned(sex, build):
     return spec, bands, polys, info
 
 
+def _final(sex, build_name):
+    """A body's pieces as its file has them, before a head is put on: (spec, bands, polygons, info)."""
+    turned = turned_patch_polygons()                                 # (builds every body, so before this one is set up)
+    spec, bands, polys, info = _unturned(sex, build_name)
+    if (sex, build_name) == CHILD:
+        turned = _turned_of(polys)
+    for i in turned:
+        polys[i]["pts"] = np.roll(polys[i]["pts"], -1, axis=0)
+    mirror_cuts(polys)
+    return spec, bands, polys, info
+
+
 def build(sex, build="average", head="round", ears=None):
     """The body with one of the heads on it (heads.py), with the ears of one kind (heads.EAR_KINDS; the first if not
     given). The body's own file leaves the head out.
     bands: the band table at this body's heights. info: the crotch; the head's name; head_dz, how far the head is
     moved from the head library's heights to sit on this body's neck (0 but on a short body)."""
     import heads as head_library
-    turned = turned_patch_polygons()                                 # (builds every body, so before this one is set up)
-    spec, bands, polys, info = _unturned(sex, build)
-    for i in turned:
-        polys[i]["pts"] = np.roll(polys[i]["pts"], -1, axis=0)
-    mirror_cuts(polys)
+    clavicle_shares((sex, build))                                    # (builds a body of its own, so before this one)
+    spec, bands, polys, info = _final(sex, build)
     dz = float(bands["neck"][1] - BANDS["neck"][1])
     for r in head_library.build(head, ears=ears):
         if dz: r["pts"] = r["pts"] + np.array([0.0, 0.0, dz])
         polys.append(r)
     info = dict(info, head=head, head_dz=dz, ears=ears or head_library.EAR_KIND)
     return dict(sex=sex, build=build, polys=polys, bands=bands, pivots=joint_pivots(spec["model"], bands),
-                shares=corner_shares(polys, bands), info=info)
+                shares=with_clavicles(polys, corner_shares(polys, bands), (sex, build)), info=info,
+                head_scale=spec.get("head_scale", 1.0))
 
 
 # ---------------------------------------------------------------------------------------------------- checks ---
@@ -615,17 +716,29 @@ def to_data(body):
     polys = [dict(v=[vid(r["piece"], v) for v in r["pts"]], region=r["key"], part=r["part"], piece=r["piece"], hidden=bool(r["hidden"]),
                   **({"patch": r["patch"]} if r.get("patch") else {}))
              for r in body["polys"] if r["piece"] != "head"]
-    return {
-        "format": "lowpoly_body", "version": 5, "units_per_meter": 24, "facing": "-y", "mirror_plane_x": CX, "depth_center_y": CY,
+    child = (body["sex"], body["build"]) == CHILD
+    data = {
+        "format": "lowpoly_body", "version": 6, "units_per_meter": 24, "facing": "-y", "mirror_plane_x": CX, "depth_center_y": CY,
         "sex": body["sex"], "build": body["build"],
         "head": "from the head library (head_*.json beside this file); it sits on the neck, raised by head_raise, and follows the head part",
         "head_raise": body["info"]["head_dz"],
-        "note": "Generated by lowpoly/body.py; regenerate rather than hand-edit. 'regions' is the game's region table (its rows are the voxel bodies'); 'heights' is where each band is on this body: the old voxel rows on every build but short. 'hidden' polygons are ends buried inside a neighboring piece. 'patch' marks the polygons of a dome patch (a breast, a buttock cheek: rings round its own tip, not level rings). 'shares' has one entry per corner: the parts that corner follows when the figure moves, and in what share. All twelve bodies have the same vertices in the same order and the same polygons.",
+        "note": "Generated by lowpoly/body.py; regenerate rather than hand-edit. 'regions' is the game's region table (its rows are the voxel bodies'); 'heights' is where each band is on this body: the old voxel rows on every build but short. 'hidden' polygons are ends buried inside a neighboring piece. 'patch' marks the polygons of a dome patch (a breast, a buttock cheek: rings round its own tip, not level rings). 'shares' has one entry per corner: the parts that corner follows when the figure moves, and in what share; the same in all twelve bodies. The clavicles (version 6) are parts that no pose turns: each turns with its arm (lowpoly/pose.py shrug_turn), and the torso's corners round the shoulder follow it. All twelve bodies have the same vertices in the same order and the same polygons.",
         "parts": {k: {"parent": PARENT[k], "pivot": [float(x) for x in body["pivots"][k]]} for k in PARENT},
         "regions": {k: {"z0": v[0], "z1": v[1] - 1, "part": v[2], "trim": v[3]} for k, v in BANDS.items()},
         "heights": {k: [round(float(v[0]), 4), round(float(v[1]), 4)] for k, v in body["bands"].items()},
         "vertices": verts, "shares": shares, "polygons": polys,
     }
+    if child:                                                        # (the key bodies' files stay as they were)
+        data.update(sex=CHILD_ID, build=CHILD_ID, head_scale=body["head_scale"], note=CHILD_NOTE)
+    return data
+
+
+CHILD_NOTE = ("Generated by lowpoly/body.py; regenerate rather than hand-edit. The child's body (docs/NOTES.md 4zzzzd): "
+              "the same kind of file as the twelve key bodies', but its own vertices and polygons (no dome patch on its "
+              "chest), and not mixed with them. 'head_scale': the head and everything that follows it are drawn that much "
+              "smaller about the head's pivot (the head part, a ponytail's bones; long hair's bones, which follow the chest, "
+              "are scaled about the same point): made at full size, drawn smaller. 'shares' has one entry per corner: the "
+              "parts that corner follows when the figure moves, and in what share.")
 
 
 def write_json(body, path):
@@ -656,9 +769,10 @@ ASSETS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))
 def body_path(sex, build_name, ext="json"):
     """The game reads the JSON from assets/lowpoly/ (Godot ignores this folder); the OBJ, for looking at in any 3D
     viewer, stays in lowpoly/bodies/."""
+    name = CHILD_ID if (sex, build_name) == CHILD else f"{sex}_{build_name}"
     if ext == "json":
-        return os.path.join(ASSETS, f"body_{sex}_{build_name}.json")
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "bodies", f"body_{sex}_{build_name}.{ext}")
+        return os.path.join(ASSETS, f"body_{name}.json")
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "bodies", f"body_{name}.{ext}")
 
 
 REGIONS_PATH = os.path.join(ASSETS, "regions.json")
@@ -751,7 +865,9 @@ def _key_file(sex, build_name):
 def body_data(body_id):
     """A body's file as the game reads it, by name: a key body's own (assets/lowpoly/), or, for a body in between,
     the mix of the key bodies' files round it (its corners, pivots, heights and head's raise; the rest is the same
-    in every body file). "sex" and "build" are the words of its name."""
+    in every body file); or the child's own ("child"). "sex" and "build" are the words of its name."""
+    if body_id == CHILD_ID:
+        return _key_file(*CHILD)
     body_type, body_build, short = body_values(body_id)
     words = body_id_at(body_type, body_build, short).split("_")
     if words[0] != MIX:
@@ -777,3 +893,11 @@ if __name__ == "__main__":
         n = counts(b, head=False); print(f"{sex} {build_name}: {n[0]} polygons, {n[1]} triangles without a head, check {'passed' if ok else 'FAILED'}"); print(text)
         if not ok: sys.exit(1)
         write_json(b, body_path(sex, build_name)); write_obj(b, body_path(sex, build_name, "obj"))
+    # The child is not checked here (owner, 2026-12: no tests against the child unless asked; check_child.py), and a
+    # change that breaks it is accepted: its file is left as it was.
+    try:
+        b = build(*CHILD)
+        write_json(b, body_path(*CHILD)); write_obj(b, body_path(*CHILD, "obj"))
+        n = counts(b, head=False); print(f"child: {n[0]} polygons, {n[1]} triangles without a head (not checked: check_child.py)")
+    except Exception as e:
+        print(f"child: not built ({type(e).__name__}: {e}); its file is left as it was")

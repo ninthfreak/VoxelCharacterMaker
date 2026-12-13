@@ -13,8 +13,16 @@ order, palettes, special shapes, outfits) and applies the parametric rules of SP
   8  nothing on a leg or foot grows toward the other leg
 Special shapes (specials.py): straps, skirt and cape are built; a skirt or a cape is hanging cloth (hang.py) and is
 placed after everything else that is worn. The hood (hood.py) and the shapes of their own (drawn.py) lie on the figure;
-a raised hood is built after every other shape that does, so that it stands clear of them. A skin tone, a face (faces.py), hair, a beard and a mustache
-(facial_hair.py) make the figure a character. Not done here: rule 7 (soft or hard edge style).
+a raised hood is built after every other shape that does, so that it stands clear of them. A hat made of parts (hat.py)
+is built last of all, over the head and everything on it. An open front, a shirt's collar and a tie (front.py) are cut
+into the front of the torso before rule 6: inside an open front the item does not cover; a lapel, a collar's points and
+a tie claim what they lie on, each in its item's layer, and a lapel rolls (flush with its item at its outer edge). A skin tone, a face (faces.py), hair, a beard and a mustache
+(facial_hair.py) make the figure a character. Rule 7, the edge style: a hard item (armor, a boot) is drawn flat, every
+polygon of it one shade with crisp edges, on the smoothly shaded figure (owner, 2026-12); each of its polygons, and its
+hanging cloth, is marked `hard`, and pose.posed_groups draws them so. It bends at the joints as anything else does.
+What lies on the figure follows the shoulder shrug (pose.shrug_turn) as the skin under it does: a garment's corners
+take the body's shares, the shoulder line a cape hangs from too; a shape made following the chest (straps, a hood, hair,
+a drawn shape) has its chest share split near each shoulder as the skin's nearest to it is (follow_clavicles).
 
 The game keeps its garment logic in core/ (GDScript). The rules here are being moved there a phase at a time
 (core/lowpoly/, SPEC.md section 0); what has moved is checked against this file (expected.py), which then stays as the
@@ -23,7 +31,8 @@ cross-check and the place new rules are tried first.
 import json
 import numpy as np
 import body as lb
-import specials, facial_hair, symmetry
+import pose as ps
+import specials, facial_hair, symmetry, drawn, hat, front
 import hair as hair_parts
 
 SKIN = (236, 178, 134)        # the project's default skin tone ("light", mid shade)
@@ -34,6 +43,9 @@ BULK_UNIT = 0.48              # how far one step of bulk stands off the body, in
 # same region the highest layer shows. Hair and facial hair are under them all.
 LAYERS = ("under", "clothes", "outer", "armor", "over")
 FEATURE_RANK = -1
+# a beard that hangs is built after every other shape that lies on the figure (all of them stack below this), so that
+# it lies over what is at the neck, a lowered hood's collar too; a raised hood still comes after it and stands clear
+AFTER_ALL = len(LAYERS) * 1000
 
 
 def hex_rgb(h):
@@ -56,12 +68,13 @@ class Wardrobe:
     def outfit(self, name):
         return [(e["item"], e["palette"]) for e in self.outfits[name]]
 
-    def facial_hair(self, parts, length):
+    def facial_hair(self, parts, length, shape=None):
         """Facial hair on these areas of the face at this length (facial_hair.py), as a feature to dress with: its id.
         In the game facial hair is no item: a character has a length for each area (see beard). Here the areas of one
-        length are a feature made on the spot, so that dress() treats it as it treats everything else."""
-        item_id, item = facial_hair.item(parts, length)
-        self.features.setdefault(item_id, ("facial_hair", item))
+        length are a feature made on the spot, so that dress() treats it as it treats everything else. shape: the
+        mustache's, if it is one of the areas (None: the usual)."""
+        item_id, item = facial_hair.item(parts, length, shape or facial_hair.SHAPES[0])
+        self.features[item_id] = ("facial_hair", item)
         return item_id
 
     def hair(self, values, tie="brown 2"):
@@ -73,14 +86,21 @@ class Wardrobe:
         self.features[item_id] = ("hair", item)
         return [(item_id, "default")]
 
-    def beard(self, values):
+    def beard(self, values, shape=None, hang=0, tip=drawn.DEFAULT_TIP):
         """A character's facial hair, as the game holds it: {area: length} for the areas that have any (mustache,
-        sideburns, goatee, cheeks; stubble, short, medium, long). Returns the features to dress with: the areas of each
-        length together, shortest length first, as the game cuts and claims them (LowpolyFacialHair.whiskers)."""
+        sideburns, goatee, cheeks; stubble, short, medium, long), the mustache's shape, and how far a beard hangs
+        below the chin (0 for none, 1 to 5) with its tip (0 blunt to 3 pointed). Returns the features to dress with:
+        the areas of each length together, shortest length first, as the game cuts and claims them
+        (LowpolyFacialHair.whiskers); then the beard that hangs, from the jaw with hair on the cheeks, else from the
+        chin (drawn.beard)."""
         out = []
         for length in facial_hair.LENGTHS:
             parts = tuple(p for p in facial_hair.PARTS if values.get(p) == length)
-            if parts: out.append((self.facial_hair(parts, length), "default"))
+            if parts: out.append((self.facial_hair(parts, length, shape), "default"))
+        if int(hang) > 0:
+            item_id, item = facial_hair.beard_item(hang, tip, values)
+            self.features[item_id] = ("beard", item)
+            out.append((item_id, "default"))
         return out
 
 
@@ -185,13 +205,26 @@ class Fit:
             tris += [p[[0, i, i + 1]] for i in range(1, len(p) - 1)]
         return np.array(tris) if tris else np.zeros((0, 3, 3))
 
+    def shrugged(self, over):
+        """triangles(over) with the shoulders shrugged their most (Shrug), each corner moved by its shares."""
+        shrug = self.shrug(); tris = []
+        for q in self._polys:
+            if not over(q): continue
+            p = np.array([shrug.moved(v, s) for v, s in zip(q["pts"], q["shares"])])
+            tris += [p[[0, i, i + 1]] for i in range(1, len(p) - 1)]
+        return np.array(tris) if tris else np.zeros((0, 3, 3))
+
+    def shrug(self):
+        if getattr(self, "_shrug", None) is None: self._shrug = Shrug(self.body)
+        return self._shrug
+
     def rest(self):
-        return {part: (np.eye(3), np.zeros(3)) for part in lb.PARENT}
+        return {part: (np.eye(3), np.zeros(3)) for part in list(lb.PARENT) + list(ps.TAIL_BONES) + list(ps.HANG_BONES)}
 
     def rest_bones(self):
         """At rest, with the cloth bones too (pose.with_cloth_bones): nothing turned."""
         import hang as _h
-        return {part: (np.eye(3), np.zeros(3)) for part in list(lb.PARENT) + list(_h.SKIRT_BONES + _h.CAPE_BONES)}
+        return {part: (np.eye(3), np.zeros(3)) for part in list(lb.PARENT) + list(_h.SKIRT_BONES + _h.CAPE_BONES) + list(ps.TAIL_BONES) + list(ps.HANG_BONES)}
 
 
 class Look:
@@ -214,6 +247,138 @@ class Look:
         return pose.posed_groups(self.body, self, pose_ or {})
 
 
+# A shape's corner further than this from both shoulder joints (at rest) follows the chest as it was made to.
+CLAVICLE_REACH = lb.CLAVICLE_NONE + 3.0
+
+
+def nearest_on_triangles(p, A, B, C):
+    """For each triangle (rows of A, B, C), the point nearest p as its weights on the three corners, and the distance
+    squared: (weights (n, 3), distances (n,)). Ericson's regions, in his order: each corner, then each edge, then
+    inside (core/lowpoly/lowpoly_assembler.gd does the same, one triangle at a time)."""
+    ab, ac = B - A, C - A
+    dot = lambda u, v: u[:, 0] * v[:, 0] + u[:, 1] * v[:, 1] + u[:, 2] * v[:, 2]
+    ap, bp, cp = p - A, p - B, p - C
+    d1, d2, d3, d4, d5, d6 = dot(ab, ap), dot(ac, ap), dot(ab, bp), dot(ac, bp), dot(ab, cp), dot(ac, cp)
+    vc, vb, va = d1 * d4 - d3 * d2, d5 * d2 - d1 * d6, d3 * d6 - d5 * d4
+    n = len(A); w = np.zeros((n, 3)); left = np.ones(n, bool)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        for m, row in (((d1 <= 0.0) & (d2 <= 0.0), lambda: (1.0, 0.0, 0.0)),
+                       ((d3 >= 0.0) & (d4 <= d3), lambda: (0.0, 1.0, 0.0)),
+                       ((d6 >= 0.0) & (d5 <= d6), lambda: (0.0, 0.0, 1.0)),
+                       ((vc <= 0.0) & (d1 >= 0.0) & (d3 <= 0.0), lambda: (1.0 - d1 / (d1 - d3), d1 / (d1 - d3), 0.0)),
+                       ((vb <= 0.0) & (d2 >= 0.0) & (d6 <= 0.0), lambda: (1.0 - d2 / (d2 - d6), 0.0, d2 / (d2 - d6))),
+                       ((va <= 0.0) & (d4 - d3 >= 0.0) & (d5 - d6 >= 0.0),
+                        lambda: (0.0, 1.0 - (d4 - d3) / ((d4 - d3) + (d5 - d6)), (d4 - d3) / ((d4 - d3) + (d5 - d6)))),
+                       (np.ones(n, bool), lambda: (1.0 - vb / (va + vb + vc) - vc / (va + vb + vc), vb / (va + vb + vc), vc / (va + vb + vc)))):
+            take = m & left
+            if take.any():
+                got = row()
+                for k in range(3):
+                    w[take, k] = (got[k] if np.ndim(got[k]) == 0 else got[k][take])
+            left &= ~take
+    q = w[:, :1] * A + w[:, 1:2] * B + w[:, 2:] * C
+    return w, dot(p - q, p - q)
+
+
+class Shrug:
+    """The shoulders shrugged their most (pose.SHRUG_MOST) under a still chest: where a corner goes by its shares, and
+    the share of a clavicle that a shape's corner takes to keep its place over the skin (follow_clavicles)."""
+
+    def __init__(self, body):
+        pv = body["pivots"]
+        self.joints = [np.asarray(pv["upper_arm_" + s], float) for s in "LR"]
+        self.turns = []                                              # each clavicle at its most, under the chest
+        for s in "LR":
+            R = ps.clavicle_turn(s, ps.SHRUG_MOST); c = np.asarray(pv["clavicle_" + s], float)
+            self.turns.append((R, c - R @ c))
+        tris = []
+        for r in body["polys"]:
+            if r["piece"] != "skin" or r["hidden"]: continue
+            p = [np.asarray(v, float) for v in r["pts"]]
+            if all(self.reach(v) > CLAVICLE_REACH + 4.0 for v in p): continue
+            split = []
+            for v in r["pts"]:
+                sh = body["shares"][lb.share_key("skin", v)]
+                whole = sh.get("chest", 0.0) + sh.get("clavicle_L", 0.0) + sh.get("clavicle_R", 0.0)
+                split.append((sh.get("clavicle_L", 0.0) / whole, sh.get("clavicle_R", 0.0) / whole) if whole > 0.0 else (0.0, 0.0))
+            moved = [self.moved(v, {"clavicle_L": l, "clavicle_R": rr}) for v, (l, rr) in zip(p, split)]
+            for i in range(1, len(p) - 1):
+                tris.append((p[0], p[i], p[i + 1], moved[0], moved[i], moved[i + 1], split[0], split[i], split[i + 1]))
+        self.tris = len(tris)
+        if not tris: return
+        self.A, self.B, self.C, self.MA, self.MB, self.MC = (np.array([t[k] for t in tris], float) for k in range(6))
+        self.S = np.array([[t[6], t[7], t[8]] for t in tris], float)      # (triangle, corner, side)
+        self.N, self.MN = self._normals(self.A, self.B, self.C), self._normals(self.MA, self.MB, self.MC)
+
+    @staticmethod
+    def _normals(a, b, c):
+        n = np.cross(b - a, c - a); size = np.linalg.norm(n, axis=1)
+        ok = size > 1e-9
+        n[ok] /= size[ok][:, None]; n[~ok] = 0.0
+        return n
+
+    def reach(self, v):
+        """How far a point is from the nearer shoulder joint."""
+        return min(float(np.linalg.norm(np.asarray(v, float) - j)) for j in self.joints)
+
+    def moved(self, v, shares):
+        """Where a corner with these shares goes: only its clavicle shares move it."""
+        v = np.asarray(v, float); out = v.copy()
+        for s, (R, t) in zip("LR", self.turns):
+            k = shares.get("clavicle_" + s, 0.0)
+            if k: out = out + k * (R @ v + t - v)
+        return out
+
+    def share(self, v):
+        """The clavicle and its share for a corner of a shape that lies on the figure at v, following the chest: so
+        that with the shoulder shrugged its most it keeps its place over the skin, over the point of the torso nearest
+        it, on its nearest triangle (the triangles the game draws: fans from each polygon's first corner), as far off it
+        as at rest. (Splitting it as the skin's shares are split at that point is not enough: a point inside a triangle
+        does not move as its corners do, and a strap sank into a raised shoulder.) None far from both shoulders, or
+        over skin that does not follow a clavicle; else (side, share), side "L" or "R"."""
+        v = np.asarray(v, float)
+        if not self.tris or self.reach(v) > CLAVICLE_REACH: return None
+        k, d = nearest_on_triangles(v, self.A, self.B, self.C)
+        i = int(np.argmin(d))                                        # the first nearest
+        left, right = (float(k[i] @ self.S[i, :, s]) for s in (0, 1))
+        if left <= 0.0 and right <= 0.0: return None
+        side = 0 if left >= right else 1
+        off = v - (k[i, 0] * self.A[i] + k[i, 1] * self.B[i] + k[i, 2] * self.C[i])
+        off = off + float(off @ self.N[i]) * (self.MN[i] - self.N[i])    # its height off the skin turns with the skin
+        goal = k[i, 0] * self.MA[i] + k[i, 1] * self.MB[i] + k[i, 2] * self.MC[i] + off
+        R, t = self.turns[side]
+        step = R @ v + t - v                                         # where all the clavicle's share would take it
+        size = float(step @ step)
+        share = min(max(float(step @ (goal - v)) / size, 0.0), 1.0) if size > 1e-9 else (left, right)[side]
+        return ("LR"[side], share) if share > 0.0 else None
+
+    def follow(self, v):
+        """Where a corner at v that follows the chest goes, once it follows its clavicle too."""
+        got = self.share(v)
+        return np.asarray(v, float) if got is None else self.moved(v, {"clavicle_" + got[0]: got[1]})
+
+
+def follow_clavicles(polys, body):
+    """Shapes that lie on the figure are made following the chest (straps, a hood, hair, a drawn shape). Near a shoulder
+    they follow its clavicle as the skin under them does: a corner's chest share is split between the chest and the
+    clavicle as Shrug.share says (hair that swings: the share of its bone, which stands in for the chest's). A
+    corner that already follows a clavicle (its shares are the body's) is left as it
+    is. Changes the polygons' shares in place."""
+    shrug = Shrug(body)
+    for q in polys:
+        new = []
+        for v, w in zip(q["pts"], q["shares"]):
+            key = next((k for k in ("chest",) + ps.HANG_BONES if k in w), None)   # hair that swings: its bone
+            got = None if (key is None or "clavicle_L" in w or "clavicle_R" in w) else shrug.share(v)
+            if got is None:
+                new.append(w); continue
+            c = w[key]; w = dict(w)
+            w[key] = c * (1.0 - got[1])
+            w["clavicle_" + got[0]] = c * got[1]
+            new.append(w)
+        q["shares"] = new
+
+
 def pose_heights(body):
     """The heights where the cloth bones turn: the hip line and the knees (pose.hip_point, pose.knee_point)."""
     pv = body["pivots"]
@@ -221,7 +386,7 @@ def pose_heights(body):
 
 
 def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, brow=None, mouth=None, special_shapes=True,
-          hair=None, masked=False):
+          hair=None, masked=False, age="none", muscle="none", genitals="none"):
     """A figure, dressed. Returns a Look.
     worn      [(item id, palette)] from the wardrobe's items
     features  [(feature id, palette)] from its features: hair, facial hair (Wardrobe.facial_hair makes any)
@@ -234,6 +399,13 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
               name), lids, size ({} for the standard eye, neutral, in the game's default eye color)
     brow      a brow color, instead of the one the hair gives
     mouth     None for no mouth, or the name of one of faces.MOUTHS
+    age       the character's age lines (age.py): one of age.AGES ("none" for none). Laid on the head's bare skin, after
+              everything worn is on it (hair and a beard leave no skin for them); a senior's and an elderly figure's
+              reach the body's bare skin too (skin.py)
+    muscle    the character's muscle lines (skin.py): one of skin.MUSCLE ("none" for none). Every figure has a belly
+              button and nipples on its bare skin besides, but one painted for the region map
+    genitals  the shape at the character's front (skin.py): one of skin.GENITALS ("none" for none). There only where
+              the skin it hangs from is bare, and never on a child
     masked    whether a mask is worn (mask.py draws it over the face, after this): every one covers the forehead, so
               the hair's bangs are left off under it
     paint     optional {region key: rgb} to color bare regions (for the region map)
@@ -271,6 +443,9 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
 
     polys = list(body["polys"])
     layers = []; shapes = []; whiskers = []; scalp = None            # scalp: (the hair's colors, its id), when hair is worn
+    hard = set()                                                     # the worn items whose edge style is hard (rule 7)
+    hats = []                                                        # hats made of parts: (the item, its id, its colors)
+    cuts = []                                                        # what is cut into the front of the torso (front.py)
     known = set(lb.all_region_keys())
     # (the item, its id, its palette, its layer's number: -1 for a feature, which is under all clothing)
     wearing = [(wardrobe.items[i], i, pal, LAYERS.index(wardrobe.items[i].get("layer", "clothes"))) for i, pal in worn] \
@@ -278,6 +453,11 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     for it, item_id, pal, rank in wearing:
         colors = {role: color_of(name) for role, name in it["palettes"][pal].items() if name.startswith("@") or name in wardrobe.colors}
         cov = resolve(it)
+        if it.get("made_of_parts", False): hats.append((it, item_id, colors))
+        fronts = []
+        gap = 0.0                                                    # an open front's cutaway: a skirt worn with it parts as far,
+        for sp in it.get("specials", []) if special_shapes else []:  # as wide as the front is drawn on this body
+            if sp["type"] == "front": gap = front.cutaway_of(sp.get("params", {})) * front.width(body)
         for sp in it.get("specials", []) if special_shapes else []:
             kind = sp["type"]
             if special_shapes is not True and kind not in special_shapes:     # left out on purpose: as if not built
@@ -285,75 +465,118 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
             if kind == "hair":                                       # the character's hair: it claims the head's own polygons too
                 scalp = (colors, item_id); continue
             if kind == "facial_hair":                                # it claims the head's own polygons: see below
-                parts, length, more = facial_hair.read(sp.get("params", {}))
+                parts, length, shape, more = facial_hair.read(sp.get("params", {}))
                 notes += [f"{item_id}: {m}" for m in more]
-                whiskers.append((parts, length, colors, int(it["draw_order"]), item_id)); continue
+                whiskers.append((parts, length, shape, colors, int(it["draw_order"]), item_id)); continue
+            if kind in front.KINDS:                                  # cut into the torso's front: see below
+                cov = {**front.coverage(kind, sp.get("params", {})), **cov}
+                fronts.append((kind, sp.get("params", {}))); continue
             if kind not in specials.BUILT:
                 notes.append(f"{item_id}: special shape '{kind}' not built"); continue
             cov = {**specials.coverage(kind, sp.get("params", {})), **cov}       # the item's own regions come first
             # laid in the order of the layers, then the kind's own order: a cloak (outerwear) hangs over a skirt
-            shapes.append((kind in specials.HANGS, rank * 1000 + int(it["draw_order"]), len(shapes), item_id, kind, sp.get("params", {}), colors))
+            stack = AFTER_ALL if kind == "beard" else rank * 1000 + int(it["draw_order"])
+            params = sp.get("params", {})
+            if kind == "skirt" and gap > 0.0: params = {**params, specials.FRONT_GAP: gap}
+            shapes.append((kind in specials.HANGS, stack, len(shapes), item_id, kind, params, colors))
         if rank == LAYERS.index("under"):                            # underclothes are skin-tight, whatever bulk they were given
             cov = {k: (role, 0) for k, (role, _) in cov.items()}
         layers.append(dict(cov=cov, order=int(it["draw_order"]), rank=rank, colors=colors, id=item_id))
-        if it.get("edge_style", "soft") != "soft":
-            notes.append(f"{item_id}: edge style '{it['edge_style']}' ignored")
+        cuts += [(kind, params, item_id, rank, int(it["draw_order"]), colors, cov) for kind, params in fronts]
+        if it.get("edge_style", "soft") == "hard":
+            hard.add(item_id)
         unknown = [k for k in it["coverage"] if k not in known]
         if unknown: notes.append(f"{item_id}: regions not on this body: {unknown}")
     head = body.get("info", {}).get("head")
     head_dz = body.get("info", {}).get("head_dz", 0.0)              # the head sits lower on a short body
-    for parts, length, colors, order, item_id in whiskers:         # facial hair claims the head's own polygons, before anything is lifted
+    for parts, length, shape, colors, order, item_id in whiskers:  # facial hair claims the head's own polygons, before anything is lifted
         if head is None:
             notes.append(f"{item_id}: no head to grow it on"); continue
-        polys = facial_hair.on_head(polys, parts, length, colors, order, head, wears_hair, who=item_id, dz=head_dz)
+        polys = facial_hair.on_head(polys, parts, length, colors, order, head, wears_hair, who=item_id, dz=head_dz, shape=shape)
     if scalp is not None and head is None:
         notes.append(f"{scalp[1]}: no head to grow it on"); scalp = None
     if scalp is not None:                                            # the cut, the front, a bob: claims on the head, as facial hair's are
         polys = hair_parts.on_head(polys, cut, scalp[0], head, who=scalp[1], dz=head_dz)
+    shares = body["shares"]
+    uncut = polys; along = {}                                        # a new corner: a mix of the body's own corners
+    if cuts:                                                         # an open front, a collar, a tie: cut into the torso
+        shares = dict(shares)                                        # (the new corners' shares; the body's are kept as they were)
+        polys = front.on_front(polys, cuts, body, shares, along)
     # rule 6: which worn item shows on each polygon -- the highest layer; within a layer the larger bulk, then the
     # higher draw order (then whichever is worn first) -- and how far out the surface stands there: the largest bulk
-    # of anything worn on it, whoever shows. win: (the surface's bulk, draw order, color, item) or None.
+    # of anything worn on it, whoever shows. Where an open front is cut, its item does not cover. win: (the surface's
+    # bulk, draw order, color, item, and for a lapel that shows: (how it rolls, the most bulk of all else there)) or None.
     win = []
     for r in polys:
-        best = None; most = 0
+        best = None; most = 0; seen = []
         if not r["hidden"] and r.get("at", ("",))[0] != "ear":       # ears stay skin: nothing made of regions covers them
             for L in layers:
-                if r["key"] in L["cov"]:
+                if r["key"] in L["cov"] and L["id"] not in r.get("open", ()):
                     role, bulk = L["cov"][r["key"]]
-                    most = max(most, bulk)
+                    most = max(most, bulk); seen.append(bulk)
                     if best is None or (L["rank"], bulk, L["order"]) > best[0]:
-                        best = ((L["rank"], bulk, L["order"]), L["colors"][role], L["id"])
-            for claim in r.get("claims", ()):                        # (bulk, draw order, color, the item claiming it): facial hair
-                most = max(most, claim[0])
-                if best is None or (FEATURE_RANK, claim[0], claim[1]) > best[0]:
-                    best = ((FEATURE_RANK, claim[0], claim[1]), claim[2], claim[3])
-        win.append(None if best is None else (most, best[0][2], best[1], best[2]))
+                        best = ((L["rank"], bulk, L["order"]), L["colors"][role], L["id"], None, len(seen) - 1)
+            # claims: (bulk, draw order, color, the item claiming it[, its layer's number, how it rolls]): facial hair and
+            # hair, under every layer; a lapel, a collar's points and a tie, in their items' layers (front.py)
+            for claim in r.get("claims", ()):
+                rank = claim[4] if len(claim) > 4 else FEATURE_RANK
+                most = max(most, claim[0]); seen.append(claim[0])
+                if best is None or (rank, claim[0], claim[1]) > best[0]:
+                    best = ((rank, claim[0], claim[1]), claim[2], claim[3], claim[5] if len(claim) > 5 else None, len(seen) - 1)
+        if best is None:
+            win.append(None)
+        elif best[3] is None:
+            win.append((most, best[0][2], best[1], best[2]))
+        else:
+            win.append((most, best[0][2], best[1], best[2], (best[3], max([b for k, b in enumerate(seen) if k != best[4]], default=0))))
 
-    # per piece: weld corners, corner normals from the visible polygons, who is across each edge, and the most
-    # bulk worn at each corner
+    # per piece: weld corners, corner normals from the visible polygons (as they were before the front was cut: a
+    # cut changes who shows, not how the cloth stands out), who is across each edge, and the most bulk worn at each
+    # corner
     key = lambda piece, v: (piece, tuple(np.round(v, 4)))
     acc = {}; across = {}; most = {}
+    for r in uncut:
+        if not r["hidden"]:
+            n = _normal(r["pts"])
+            for v in r["pts"]:
+                k = key(r["piece"], v)
+                acc[k] = acc.get(k, np.zeros(3)) + n
     for i, r in enumerate(polys):
         p = r["pts"]
         if not r["hidden"]:
-            n = _normal(p)
             for v in p:
                 k = key(r["piece"], v)
-                acc[k] = acc.get(k, np.zeros(3)) + n
                 b = win[i][0] if win[i] is not None else 0
                 if k not in most or b > most[k][0]: most[k] = (b, i)
         for a in range(len(p)):
             e = frozenset((key(r["piece"], p[a]), key(r["piece"], p[(a + 1) % len(p)])))
             across.setdefault(e, []).append(i)
 
-    def moved(r, v, bulk):
-        """Where a corner goes when its polygon is lifted by that much bulk."""
-        if bulk == 0: return v
-        n = acc.get(key(r["piece"], v), np.zeros(3)); ln = np.linalg.norm(n)
-        if ln < 1e-9: return v
-        n = n / ln; step = bulk * BULK_UNIT
+    def way(k):
+        """Which way a corner of the body stands out (rule 2: sideways; rule 3: along its normal where the body faces
+        up or down), for one step of bulk; None if it has no normal."""
+        n = acc.get(k)
+        if n is None or np.linalg.norm(n) < 1e-9: return None
+        n = n / np.linalg.norm(n)
         flat = np.array([n[0], n[1], 0.0]); fl = np.linalg.norm(flat)
-        d = flat / fl * step if (abs(n[2]) < 0.7 and fl > 1e-9) else n * step            # rule 2, rule 3
+        return flat / fl if (abs(n[2]) < 0.7 and fl > 1e-9) else n
+
+    def moved(r, v, bulk):
+        """Where a corner goes when its polygon is lifted by that much bulk. A corner the front's cut made stands out
+        the way the corners it was cut between do, mixed as it was taken along its edge (front._split), as far as its
+        bulk says: so a cut piece turns as the polygon it was cut from does."""
+        if bulk == 0: return v
+        k = key(r["piece"], v)
+        if k in along:
+            ways = [(way(c), w) for c, w in along[k].items()]
+            n = sum((u * w for u, w in ways if u is not None), np.zeros(3))
+            n = n / np.linalg.norm(n) if np.linalg.norm(n) > 1e-12 else None
+        else:
+            n = way(k)
+        if n is None: return v
+        step = bulk * BULK_UNIT
+        flat = np.array([n[0], n[1], 0.0]); fl = np.linalg.norm(flat)
+        d = n * step                                                                      # rule 2, rule 3
         if v[2] + d[2] < 0 and fl > 1e-9:                                                 # rule 3: not below the floor
             d = flat / fl * step; d[2] = -v[2]
         if lb.BANDS[r["band"]][2] in ("thigh", "shin"):                                   # rule 8: the gap between the legs
@@ -361,7 +584,11 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         return v + d
 
     def lifted(i, v):
-        return moved(polys[i], v, win[i][0]) if win[i] is not None else v
+        w = win[i]
+        if w is None: return v
+        if len(w) > 4:                                               # a lapel: its own roll, or more if anything else is
+            return moved(polys[i], v, max(front.roll_bulk(w[4][0], v), w[4][1]))
+        return moved(polys[i], v, w[0])
 
     def surface(piece, v):
         _, i = most.get(key(piece, v), (0, None))
@@ -371,17 +598,17 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
 
     def shares_of(r, src):
         if r["piece"] == "head": return [{"head": 1.0}] * len(src)   # every corner of a head follows the head alone
-        return [body["shares"][lb.share_key(r["piece"], s)] for s in src]
+        return [shares[lb.share_key(r["piece"], s)] for s in src]
 
     def put(r, pts, rgb, src, by=None, hem=False):
         out.append(dict(pts=np.asarray(pts, float), rgb=rgb, src=src, shares=shares_of(r, src), part=r["part"], piece=r["piece"],
-                        band=r["band"], hidden=r["hidden"], by=by, hem=hem))
+                        band=r["band"], key=r.get("key"), hidden=r["hidden"], by=by, hem=hem, at=r.get("at")))
 
     for i, r in enumerate(polys):
         w = win[i]
         if w is None:
             put(r, r["pts"], paint.get(r["key"], skin) if (paint and not r["hidden"]) else skin, r["pts"]); continue
-        bulk, _, rgb, by = w
+        bulk, _, rgb, by = w[:4]
         if bulk == 0:
             put(r, r["pts"], rgb, r["pts"], by); continue
         p = r["pts"]
@@ -425,7 +652,8 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         # top (not under a hat that covers the crown, nor under a raised hood)
         colors, item_id = scalp
         back, on_top = cut["hair_back"], cut["hair_on_top"]
-        hatted = hood_up or any(L["rank"] > FEATURE_RANK and any(k.startswith("crown.") for k in L["cov"]) for L in layers)
+        hatted = hood_up or bool(hats) or any(L["rank"] > FEATURE_RANK and any(k.startswith("crown.") for k in L["cov"])
+                                              for L in layers)
         if back == "bob": add(hair_parts.hanging(fit, back, colors["hair"], head, head_dz), "hair", item_id)
         if back in hair_parts.OWN:
             made, more = specials.BUILT[back](fit, hair_parts.OWN[back], colors, name=item_id)
@@ -448,16 +676,39 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     # hair that hangs down the back: last, clear of everything worn (a cape too); a raised hood has it inside
     if scalp is not None and cut["hair_back"] in ("shoulder", "long") and not hood_up:
         add(hair_parts.hanging(fit, cut["hair_back"], scalp[0]["hair"], head, head_dz), "hair", scalp[1])
+    # a hat made of parts: last of all, fitted over the head and everything on it (hat.py); one is worn at a time
+    for k, (it, item_id, colors) in enumerate(hats):
+        if k > 0: notes.append(f"{item_id}: a second hat made of parts is left out (one is worn at a time)"); continue
+        if head is None: notes.append(f"{item_id}: no head to wear it on"); continue
+        made, more = hat.on_head(out, it, colors, head_dz)
+        add(made, "hat", item_id); notes += [f"{item_id}: {m}" for m in more]
     symmetry.figure(out, shaped)
+    follow_clavicles(out[shaped:], body)                             # the shapes follow the shoulder shrug
     faced = len(out)
     if eyes is not None or mouth is not None:                        # the face: under hair and hats, which stand in front of it
         import faces
         face = faces.eyes(game_tables(), wardrobe, skin=tone, hair=hair, brow=brow, **eyes) if eyes is not None else []
-        hides = any("mustache" in parts and length != "stubble" for parts, length, _, _, _ in whiskers) and head is not None
-        if mouth is not None: face += faces.lower_face(game_tables(), mouth, skin=tone, cover=facial_hair.cover() if hides else ())
+        hiding = [shape for parts, length, shape, _, _, _ in whiskers if "mustache" in parts and length != "stubble"]
+        hides = bool(hiding) and head is not None
+        if mouth is not None: face += faces.lower_face(game_tables(), mouth, skin=tone, cover=facial_hair.cover(hiding[0]) if hides else ())
         for q in face:                                               # made for the head library's heights: moved with the head
             pts = q["pts"] + np.array([0.0, 0.0, head_dz]) if head_dz else q["pts"]
             out.append(dict(pts=pts, rgb=q["rgb"], src=None, shares=[{"head": 1.0}] * len(q["pts"]), part="head", piece="face",
                             band=None, hidden=False, unlit=q["unlit"], role=q["role"], by=None))
+    import age as age_lines
+    if age_lines.clean(age) != age_lines.NONE and head is not None:   # on the figure's own skin, at its own heights
+        size = (eyes or {}).get("size")
+        for pts, rgb in age_lines.lines(out[:faced], age, skin, game_tables()["eyes"]["box"], size, head_dz):
+            out.append(dict(pts=pts, rgb=rgb, src=None, shares=[{"head": 1.0}] * len(pts), part="head", piece="face",
+                            band=None, hidden=False, unlit=False, role="age", by=None))
+    import skin as skin_marks
+    if not paint:                                                    # the marks on the body's bare skin, bending with it
+        for pts, follows, rgb, part in skin_marks.on_body(out[:faced], body, skin, color_of("@hair"), muscle, age, genitals):
+            out.append(dict(pts=pts, rgb=rgb, src=None, shares=follows, part=part, piece=skin_marks.PIECE,
+                            band=None, hidden=False, unlit=False, role=skin_marks.ROLE, by=None))
     symmetry.figure(out, faced)
+    for q in out:                                                    # rule 7: a hard item is drawn flat
+        q["hard"] = q.get("by") in hard
+    for cloth in cloths:
+        cloth.hard = cloth.name in hard
     return Look(body, out, cloths, notes)

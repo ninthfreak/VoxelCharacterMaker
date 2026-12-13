@@ -79,8 +79,8 @@ BOSS = (0.03, 0.35)     # the boss on the end: this far in front of it, this par
 STRAP_W = 0.8
 STRAP_LIFT = 0.12       # the straps lie this far off the head's surface
 STRAP_STEPS = 48        # corners along each strap from the plates round to the back of the head
-# the straps: (height at the plates' edge, over the ears' top (+) or under their bottom (-) beside them, the same at
-# the back of the head)
+# the straps: (height at the plates' edge, over the ears' top where it meets the head (+, heads.ear_rest: on a pointed
+# ear, under the point) or under their bottom (-) beside them, the same at the back of the head)
 STRAPS = ((35.6, 0.8, 2.4), (29.4, -0.8, -0.6))
 INF = float("inf")
 
@@ -506,13 +506,16 @@ def _can(base):
 def _straps(head, raise_, tris, outline):
     """The two straps, painted on the head round the back: from under the plates' edge on one side to under it on the
     other, the height eased from the plates to beside the ears and on to the back, each corner where a level ray in to
-    the head's middle meets its surface, STRAP_LIFT off it."""
+    the head's middle meets its surface, STRAP_LIFT off it. Where the head bulges between a strap's two edges (a ring's
+    crease runs under it) so far its middle would come within a quarter of STRAP_LIFT of it, the strap stands out by the
+    rest, its middle that far off."""
     cx = float(head["mirror_plane_x"])
     ya = float(head["depth_center_y"])
     plane_y = float(head["eye_box"]["plane_y"])
     th = math.radians(ANGLE)
     ears = [float(head["vertices"][k][2]) for poly in head["polygons"] if poly["at"] and poly["at"][0] == "ear" for k in poly["v"]]
-    ear_lo, ear_hi = min(ears), max(ears)
+    ear_lo = min(ears)                                                # under the ear's bottom; over its top where it meets
+    ear_hi = float(head["ear_kinds"][head.get("ears") or next(iter(head["ear_kinds"]))]["rest"])   # the head (heads.ear_rest)
     out = []
     for zf, beside, at_back in STRAPS:
         ear = ear_hi if beside > 0 else ear_lo
@@ -532,10 +535,12 @@ def _straps(head, raise_, tris, outline):
             f = (abs(a) - th0) / (math.pi - th0)
             z = zf + (ze - zf) * (f / at_ear) if f < at_ear else ze + (zb - ze) * ((f - at_ear) / (1.0 - at_ear))
             d = np.array([-math.sin(a), math.cos(a), 0.0])
+            origin = lambda h: np.array([cx + math.sin(a) * 40.0, ya - math.cos(a) * 40.0, z + raise_ + h * STRAP_W])
+            reach = lambda h: (lambda t: 32.0 if t == INF else t)(_cast(tris, origin(h), d))
+            ts = [reach(0.5), reach(-0.5)]                          # the top edge, the bottom edge
+            bulge = max(0.0, 0.5 * (ts[0] + ts[1]) - reach(0.0) - 0.75 * STRAP_LIFT)   # the head nearer at the middle
             for e in range(2):
-                o = np.array([cx + math.sin(a) * 40.0, ya - math.cos(a) * 40.0, z + raise_ + (0.5 if e == 0 else -0.5) * STRAP_W])
-                t = _cast(tris, o, d)
-                rows[e].append(o + d * ((32.0 if t == INF else t) - STRAP_LIFT))
+                rows[e].append(origin(0.5 if e == 0 else -0.5) + d * (ts[e] - STRAP_LIFT - bulge))
         for i in range(len(rows[0]) - 1):
             quad = [rows[0][i], rows[0][i + 1], rows[1][i + 1], rows[1][i]]
             m = _mean(quad)

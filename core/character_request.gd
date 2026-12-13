@@ -11,7 +11,7 @@ extends RefCounted
 
 var body_id: String = "male_average"
 var head_shape: String = "round"
-## The kind of ear (LowpolyLibrary.ear_kinds): "" or "usual" for the usual ears, "small".
+## The kind of ear (LowpolyLibrary.ear_kinds): "" or "usual" for the usual ears, "small", "large", "pointed".
 var ears: String = ""
 ## How big the whole character is: a step from -2 to 2, 0 as the files are (LowpolyAssembler.scale_of).
 var scale: int = 0
@@ -29,6 +29,12 @@ var hair_tie: String = HairSettings.DEFAULT_TIE
 ## Facial hair: {area: length} for the areas of the face that have any (FacialHairSettings: mustache, sideburns,
 ## goatee, cheeks; stubble, short, medium, long). The character's own values: there is no facial hair item.
 var facial: Dictionary = {}
+## The mustache's shape (FacialHairSettings.MUSTACHE_SHAPES); the usual one while there is no mustache.
+var mustache_shape: String = FacialHairSettings.DEFAULT_SHAPE
+## A beard that hangs below the chin: how far (0 none, 1 to 5) and its tip (0 blunt to 3 pointed, 4 spreading). From
+## the jaw with hair on the cheeks, else from the chin, where spreading is drawn blunt (LowpolyDrawn.beard).
+var beard_hang: int = 0
+var beard_tip: int = FacialHairSettings.DEFAULT_TIP
 ## Glasses: the character's own values (GlassesSettings.clean: style, thickness, lenses, frame, lens), {} for none.
 ## Drawn with the face (LowpolyGlasses), so a change of glasses does not dress the figure again.
 var glasses: Dictionary = {}
@@ -62,6 +68,16 @@ var hair_color: String = GameColors.DEFAULT_HAIR
 var eye_color: String = GameColors.DEFAULT_EYE
 ## The character's eye size: a step from -1 to 1, 0 the usual (LowpolyFace.size_of). Glasses and masks keep theirs.
 var eye_size: int = 0
+## Whether the character has long lashes (LowpolyFace.LONG_LASH, FLICKS): the lash line a little thicker, with three
+## short flicks at its outer end.
+var long_lashes: bool = false
+## The character's age lines (LowpolyAge.AGES): "none", "middle_aged", "senior" or "elderly".
+var age_lines: String = LowpolyAge.NONE
+## The character's muscle lines (LowpolySkin.MUSCLE): "none" or "slight".
+var muscle: String = LowpolySkin.NONE
+## The shape at the character's front (LowpolySkin.GENITALS): "none", "masculine" or "feminine". What the character's
+## own value came to on its body type (CharacterDef.genitals); there only where the hips are bare.
+var genitals: String = LowpolySkin.NO_SHAPE
 ## Only this item of the clothes is worn, for the editor's "solo an item"; hair and facial hair stay. "" = all.
 var solo_item: String = ""
 

@@ -37,6 +37,11 @@ than silently changing course.
   regions, and every style came out a helmet). Only clothes and held items are made in the editor. Before building
   a page that makes a kind of thing, ask how many of them there will ever be, and whether a handful of values on
   the character says the same.
+- **A detail on the body suits every body with one rule, or it is left out** (owner, 2026-12, on the skin marks'
+  abs and hip lines: "they don't scale to different body types well and I don't want a lot of special rules so get
+  rid of them"; and then: "Ideally I'd like a single skin that works on all body types"). The skin marks ask
+  nothing about the body type: no mark, size or shade for a bust or for a flat chest. Look at a detail on the slim
+  and heavy bodies of each body type before keeping it.
 - **Nothing comes and goes.** A control that does not apply now is grayed out where it stands, and says why; it is
   not hidden. A choice made on one tab is still made after a visit to another.
 - Anything the owner edits must be edited by hand: click, drag, handles in the view. Number boxes are for fine work
@@ -50,6 +55,23 @@ than silently changing course.
   passes while the button for it is two screens down. The rules that came out of doing this are in SPEC.md
   section 8 ("How the tabs are laid out"): a page starts with its job; no list that scrolls inside a page that
   scrolls; a note is one line; a click acts and a drag turns the view; a color is a square of it beside its name.
+
+## Pace (owner, 2026-12)
+Builds had grown from about 20 minutes to 2 or 3 hours, mostly from chasing flaws nobody would see and measuring them
+again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a strap flaw under a pixel). The owner:
+"I'd like it if you told me more about the scope you plan to test ahead of time."
+- **Before building, give the plan in a few short lines**: about how long it should take; what will be tested while
+  building (which two key bodies and why, which poses, which outfits); what runs at the end; what counts as done;
+  what will not be chased.
+- **Fix what shows.** A flaw is fixed if it shows in a picture at game size (the sheets' rough game-size view, about
+  200 pixels tall; the real one is the game's decision, not the editor's) or in the editor at its usual zoom.
+  Smaller ones go in `docs/NOTES.md` as weak spots. If a flaw needs a second fix, or it is unclear whether it
+  matters, show the owner a picture and let them decide.
+- **Two key bodies while building.** `python3 lowpoly/check.py` covers all twelve once, at the end.
+- **At 1.5 times the estimate, stop** and report what is left.
+- **Pictures before the twin.** For a change to how characters look, show pictures after the Python half, before
+  the GDScript twin is built.
+- **No waiting.** Anything over two minutes runs in the background. Scratch Godot scripts run under `timeout 120`.
 
 ## Conventions
 - Engine: current stable Godot 4.x, GDScript. The character assembly code (body + head + face + worn items -> a
@@ -69,8 +91,22 @@ than silently changing course.
   `python3 lowpoly/check.py` checks them.
 - A character's body is two values and a switch (body type, build, short: SPEC.md section 0). The twelve body files
   are the key bodies; any other body is mixed from them, never kept in a file (`lowpoly/body.py` `mix`,
-  `LowpolyLibrary.body_at`). A change to a key body or to a clothing rule changes every body near it: run
-  `python3 lowpoly/check.py --wide`.
+  `LowpolyLibrary.body_at`). After a change to a key body or to a clothing rule, run `python3 lowpoly/check.py`: it
+  tries clothes on the twelve key bodies, which hold the extremes of both values. Do not run `--wide` (clothes on the
+  bodies in between) unless the owner asks: it took most of an hour, and they report what looks wrong in between
+  (owner, 2026-12).
+- **No tests against the child body** unless the work is explicitly about children or the owner asks (owner,
+  2026-12: "I would never want ANY tests done vs the child body, unless explicitly about them or explicitly asked
+  for"). The child is not a key body: `check.py`, the sheets and the Godot tests leave it out by default, and its
+  own checks run only when asked for. A change elsewhere that breaks the child is accepted; most children in the
+  game are background characters.
+- A character is defined one of two ways (SPEC.md section 7.8): a saved character (`CharacterDef`), one person; or
+  an archetype (`core/archetype.gd`), a kind of person, which rolls a character from a number, the same number the
+  same person. Both are in the wardrobe file. The roll makes no shape, so it has no Python twin. Archetypes are made
+  on the editor's Archetypes tab; how common a choice is, is one of five steps to click (rare, less, usual, more,
+  most: 1, 2, 4, 8, 16 in the file), never a number to type. An archetype's id is made from its first name and
+  never changes after: everybody's roll hangs on it. Claude's connection to the editor writes only what the tab
+  can show (`editor/mcp/mcp_archetypes.gd`): what is added to archetypes is added to the tab and to it together.
 - A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole
   figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
 - `lowpoly/` reads the game's wardrobe, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);

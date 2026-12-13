@@ -20,6 +20,7 @@ static func make() -> Control:
 	var packed: PackedScene = load("res://editor/editor_main.tscn")
 	var editor: Control = packed.instantiate()
 	editor.set("state_path", STATE_PATH)
+	editor.set("mcp_port", 0)                         # any free port: an editor the owner has open keeps its own
 	return editor
 
 
@@ -45,12 +46,12 @@ static func cleanup() -> void:
 
 
 static func run(t: TestReport, ed: CharacterEditor) -> void:
-	t.group("editor: four separate tabs")
+	t.group("editor: five separate tabs")
 	var titles: Array[String] = []
 	for ws in ed.workspaces:
 		titles.append((ws as Workspace).title())
-	t.check_equal(titles, ["Clothes", "Items", "Character", "Misc"] as Array[String],
-		"the tabs are Clothes, Items, Character, Misc")
+	t.check_equal(titles, ["Clothes", "Items", "Character", "Archetypes", "Misc"] as Array[String],
+		"the tabs are Clothes, Items, Character, Archetypes, Misc")
 	t.check(not ed.get_tree().auto_accept_quit, "closing the window is routed through the editor, not accepted outright")
 	for ws2 in ed.workspaces:
 		var w: Workspace = ws2
@@ -74,6 +75,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_clothes(t, ed)
 	_paint(t, ed)
 	_shape_colors(t, ed)
+	_suit_shapes(t, ed)
 	_palettes(t, ed)
 	_panels_together(t, ed)
 	_skin_and_brows(t, ed)
@@ -81,6 +83,8 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_characters(t, ed)
 	_items(t, ed)
 	_items_by_hand(t, ed)
+	_hats_by_hand(t, ed)
+	_ring_by_hand(t, ed)
 	_animation(t, ed)
 	_undo_timeline(t, ed)
 	_unsaved_guard(t, ed)
@@ -206,7 +210,8 @@ static func _body_row(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(farmer.body_id == "male_heavy" and pv._type_slide.value == 100 and pv._build_slide.value == 100 and not pv._short_box.button_pressed
 		and pv._build_slide.editable, "the sliders say the character's body (the farmer: masculine, heavy, not short)")
 	var row := pv.view.body_bar.get_global_rect()
-	if not t.check(pv._type_slide.get_global_rect().size.x >= 200.0 and pv._build_slide.get_global_rect().size.x >= 200.0
+	# 160: with the Child switch (2026-12) each is about 173 at the window's size, 16 pixels a step (docs/NOTES.md 4zzzzd)
+	if not t.check(pv._type_slide.get_global_rect().size.x >= 160.0 and pv._build_slide.get_global_rect().size.x >= 160.0
 			and row.size.x <= pv.view.get_global_rect().size.x + 0.5 and pv._short_box.get_global_rect().end.x <= row.end.x + 0.5
 			and pv._type_slide.get_global_rect().end.x < pv._build_slide.get_global_rect().position.x,
 			"the row fits above the view in the window as it opens, with each slider wide enough to take hold of (%d and %d pixels)"
@@ -218,54 +223,57 @@ static func _body_row(t: TestReport, ed: CharacterEditor) -> void:
 	_window_mouse(ed, _slider_at(pv._type_slide, 100), "move")
 	_window_mouse(ed, _slider_at(pv._type_slide, 100), "press")
 	_window_mouse(ed, _slider_at(pv._type_slide, 80), "drag")
-	_window_mouse(ed, _slider_at(pv._type_slide, 65), "drag")
-	t.check(pv._type_slide.value == 65 and farmer.body_type == 65 and pv.view.lowpoly_rig.figure.body_id == "mix_65_100"
+	_window_mouse(ed, _slider_at(pv._type_slide, 57), "drag")
+	var stopped := pv._type_slide.value
+	_window_mouse(ed, _slider_at(pv._type_slide, 60), "drag")
+	t.check(stopped == 60.0 and pv._type_slide.value == 60 and farmer.body_type == 60 and pv.view.lowpoly_rig.figure.body_id == "mix_60_100"
 		and ed.history._entries.size() == steps,
-		"a slider's handle held and moved: the figure follows it (a body between androgynous and masculine), and nothing is done yet",
-		"%s %s %s" % [pv._type_slide.value, farmer.body_id, pv.view.lowpoly_rig.figure.body_id])
-	_window_mouse(ed, _slider_at(pv._type_slide, 65), "release")
-	t.check(farmer.body_id == "mix_65_100" and ed.history._entries.size() == steps + 1 and ed.body_id == "mix_65_100" and not ed.trying_on()
+		"a slider's handle held and moved: the figure follows it (a body between androgynous and masculine), and nothing is done yet; "
+		+ "the handle stops only on steps of %d (let go at 57, it is at 60)" % Workspace.STEP,
+		"%s %s %s %s" % [stopped, pv._type_slide.value, farmer.body_id, pv.view.lowpoly_rig.figure.body_id])
+	_window_mouse(ed, _slider_at(pv._type_slide, 60), "release")
+	t.check(farmer.body_id == "mix_60_100" and ed.history._entries.size() == steps + 1 and ed.body_id == "mix_60_100" and not ed.trying_on()
 		and pv._summary.text.contains("Body: androgynous to masculine, heavy") and ed.wardrobe.dirty,
 		"let go, it is the character's body, as one undo step; the Who page says it in words", pv._summary.text)
 	# a press on the track
-	_window_mouse(ed, _slider_at(pv._build_slide, 25), "press")
-	_window_mouse(ed, _slider_at(pv._build_slide, 25), "release")
-	t.check(farmer.body_build == 25 and farmer.body_id == "mix_65_25" and ed.history._entries.size() == steps + 2
-		and pv.view.lowpoly_rig.figure.body_id == "mix_65_25",
+	_window_mouse(ed, _slider_at(pv._build_slide, 20), "press")
+	_window_mouse(ed, _slider_at(pv._build_slide, 20), "release")
+	t.check(farmer.body_build == 20 and farmer.body_id == "mix_60_20" and ed.history._entries.size() == steps + 2
+		and pv.view.lowpoly_rig.figure.body_id == "mix_60_20",
 		"a press on a slider's track puts the handle there: one undo step", farmer.body_id)
-	_window_mouse(ed, _slider_at(pv._build_slide, 25), "press")
-	_window_mouse(ed, _slider_at(pv._build_slide, 25), "release")
+	_window_mouse(ed, _slider_at(pv._build_slide, 20), "press")
+	_window_mouse(ed, _slider_at(pv._build_slide, 20), "release")
 	t.check(ed.history._entries.size() == steps + 2, "a press that moves nothing is no undo step")
 	_window_mouse(ed, _slider_at(pv._type_slide, 20), "wheel")
 	_window_mouse(ed, _slider_at(pv._type_slide, 20), "wheel_end")
-	t.check(farmer.body_id == "mix_65_25" and ed.history._entries.size() == steps + 2, "the wheel over a slider changes nothing")
+	t.check(farmer.body_id == "mix_60_20" and ed.history._entries.size() == steps + 2, "the wheel over a slider changes nothing")
 	# Short: a switch; the build has no meaning under it and is grayed out where it stands
 	var box := pv._short_box.get_global_rect()
 	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "press")
 	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "release")
-	t.check(farmer.body_short and farmer.body_id == "mix_65_short" and farmer.body_build == 25 and ed.history._entries.size() == steps + 3
-		and pv.view.lowpoly_rig.figure.body_id == "mix_65_short",
+	t.check(farmer.body_short and farmer.body_id == "mix_60_short" and farmer.body_build == 20 and ed.history._entries.size() == steps + 3
+		and pv.view.lowpoly_rig.figure.body_id == "mix_60_short",
 		"a press on Short makes the body short (between two body types still): one undo step; the build chosen is kept")
 	var grayed := true
 	for label in pv._build_names:
 		grayed = grayed and label.modulate == PreviewView.UNUSED and label.is_visible_in_tree()
-	t.check(not pv._build_slide.editable and pv._build_slide.is_visible_in_tree() and pv._build_slide.value == 25
+	t.check(not pv._build_slide.editable and pv._build_slide.is_visible_in_tree() and pv._build_slide.value == 20
 		and pv._build_slide.modulate == PreviewView.UNUSED and grayed and pv._build_slide.tooltip_text == Workspace.BUILD_UNUSED
 		and pv._type_slide.editable and pv._type_slide.modulate == Color.WHITE,
 		"the slim to heavy slider is grayed out where it stands, with its names, keeps its place and says why (a short body has no build); "
 		+ "the other slider is as it was")
 	_window_mouse(ed, _slider_at(pv._build_slide, 90), "press")
 	_window_mouse(ed, _slider_at(pv._build_slide, 90), "release")
-	t.check(farmer.body_build == 25 and pv._build_slide.value == 25 and ed.history._entries.size() == steps + 3,
+	t.check(farmer.body_build == 20 and pv._build_slide.value == 20 and ed.history._entries.size() == steps + 3,
 		"a press on the grayed slider does nothing")
-	_window_mouse(ed, _slider_at(pv._type_slide, 65), "press")
+	_window_mouse(ed, _slider_at(pv._type_slide, 60), "press")
 	_window_mouse(ed, _slider_at(pv._type_slide, 100), "drag")
 	_window_mouse(ed, _slider_at(pv._type_slide, 100), "release")
 	t.check(farmer.body_id == "male_short" and pv._summary.text.contains("Body: masculine short"),
 		"a slider let go on a mark is a key body (the masculine short one)", farmer.body_id)
 	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "press")
 	_window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "release")
-	t.check(not farmer.body_short and farmer.body_id == "mix_100_25" and pv._build_slide.editable and pv._build_slide.modulate == Color.WHITE
+	t.check(not farmer.body_short and farmer.body_id == "mix_100_20" and pv._build_slide.editable and pv._build_slide.modulate == Color.WHITE
 		and pv._build_slide.tooltip_text == Workspace.BUILD_TIP,
 		"Short switched off: the build it had comes back, and its slider is used again", farmer.body_id)
 	for k in 5:
@@ -276,7 +284,7 @@ static func _body_row(t: TestReport, ed: CharacterEditor) -> void:
 		"undone step by step, the character has its body back and the sliders say so", farmer.body_id)
 	ed.redo()
 	farmer = ed.wardrobe.character("farmer")
-	t.check(farmer.body_id == "mix_65_100" and pv._type_slide.value == 65, "redo brings the first step back")
+	t.check(farmer.body_id == "mix_60_100" and pv._type_slide.value == 60, "redo brings the first step back")
 	ed.undo()
 	farmer = ed.wardrobe.character("farmer")
 
@@ -409,11 +417,11 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 	for w in ed.workspaces:
 		titles.append((w as Workspace).title())
 	ed.show_tab("Hair")                                  # a tab an older session was left on
-	t.check(titles == (["Clothes", "Items", "Character", "Misc"] as Array[String]) and ed._current() == ed.preview
+	t.check(titles == (["Clothes", "Items", "Character", "Archetypes", "Misc"] as Array[String]) and ed._current() == ed.preview
 		and ed.find_children("*", "EyeSetPanel", true, false).is_empty() and ed.wardrobe.feature_ids("facial_hair").is_empty()
 		and not GarmentItem.FEATURE_SLOTS.has("hair") and not GarmentItem.FEATURE_SLOTS.has("facial_hair")
 		and not SpecialItem.types().has("facial_hair") and not SpecialItem.types().has("hair"),
-		"four tabs, none of them for hair: no hair items, no facial hair items, no eye sets to make (hair and a beard "
+		"five tabs, none of them for hair: no hair items, no facial hair items, no eye sets to make (hair and a beard "
 		+ "are a character's own values); a session left on the old Hair tab opens on Character", ", ".join(titles))
 	var shapes := _panel(ed.clothes, ShapesPanel) as ShapesPanel
 	t.check(not shapes.kinds.has("ponytail") and not shapes.kinds.has("bun"),
@@ -856,11 +864,110 @@ static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 	farmer = ed.wardrobe.character("farmer")
 	t.check(farmer.goatee == "long" and farmer.mustache == "none"
 		and Workspace.option_value(pv._beard_picks["goatee"]) == "long", "undo takes it back, in the menus too")
+	# the mustache's shape: grayed out, saying why, while there is no mustache; kept when the mustache goes and comes back
+	var shape_pick := pv._mustache_shape_pick
+	t.check(shape_pick.disabled and shape_pick.tooltip_text.begins_with("No mustache")
+		and shape_pick.get_parent() == (pv._beard_picks["mustache"] as OptionButton).get_parent().get_parent().get_child(
+			(pv._beard_picks["mustache"] as OptionButton).get_parent().get_index() + 1)
+		and shape_pick.item_count == FacialHairSettings.MUSTACHE_SHAPES.size(),
+		"the mustache's shape is the row under the mustache, grayed out and saying why while there is none",
+		shape_pick.tooltip_text)
+	var short_at := FacialHairSettings.CHOICES.find("short")
+	(pv._beard_picks["mustache"] as OptionButton).select(short_at)
+	(pv._beard_picks["mustache"] as OptionButton).item_selected.emit(short_at)
+	var before_shape: int = count.call()
+	steps = ed.history._entries.size()
+	var brush_at := FacialHairSettings.MUSTACHE_SHAPES.find("toothbrush")
+	t.check(not shape_pick.disabled, "with a mustache its shape can be chosen")
+	shape_pick.select(brush_at)
+	shape_pick.item_selected.emit(brush_at)
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.mustache_shape == "toothbrush" and ed.history._entries.size() == steps + 1
+		and pv._summary.text.contains("toothbrush mustache short") and count.call() != before_shape
+		and pv.view.lowpoly_rig.figure.warnings.is_empty(),
+		"a toothbrush mustache is on the figure, as one undo step, and the summary says so", pv._summary.text)
+	(pv._beard_picks["mustache"] as OptionButton).select(none_at)
+	(pv._beard_picks["mustache"] as OptionButton).item_selected.emit(none_at)
+	t.check(shape_pick.disabled and Workspace.option_value(shape_pick) == "toothbrush",
+		"with the mustache gone the shape stays chosen, grayed out where it stands")
+	(pv._beard_picks["mustache"] as OptionButton).select(short_at)
+	(pv._beard_picks["mustache"] as OptionButton).item_selected.emit(short_at)
+	farmer = ed.wardrobe.character("farmer")
 	var back := CharacterDef.from_json("farmer", JSON.parse_string(JSON.stringify(farmer.to_json())))
-	t.check(back.facial() == farmer.facial() and not farmer.to_json().has("facial_id"),
-		"the four values are kept in the file with the character")
+	t.check(back.facial() == farmer.facial() and back.mustache_shape == "toothbrush" and not farmer.to_json().has("facial_id"),
+		"the four values and the mustache's shape are kept in the file with the character")
 	t.check(pv.find_children("*", "ShapesPanel", true, false).is_empty() and not ("facial_id" in pv),
 		"there is no facial hair item to choose, and no page that makes one")
+
+	# A beard that hangs: how far, and its tip; the tip grayed out, saying why, while none hangs.
+	var hang_pick := pv._beard_hang_pick
+	var tip_pick := pv._beard_tip_pick
+	t.check(Workspace.option_value(hang_pick) == "0" and tip_pick.disabled and tip_pick.tooltip_text.begins_with("No beard hangs")
+		and hang_pick.item_count == FacialHairSettings.HANG_MAX + 1 and tip_pick.item_count == FacialHairSettings.TIP_MAX + 1,
+		"a beard that hangs is two menus, how far it hangs and its tip; the tip grayed out, saying why, while none hangs",
+		tip_pick.tooltip_text)
+	var hanging := func() -> int:
+		var n := 0
+		for poly in pv.view.lowpoly_rig.figure.polygons:
+			n += 1 if String(poly["piece"]) == "shape:" + LowpolyAssembler.BEARD else 0
+		return n
+	steps = ed.history._entries.size()
+	hang_pick.select(2)
+	hang_pick.item_selected.emit(2)
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.beard_hang == 2 and ed.history._entries.size() == steps + 1 and hanging.call() > 0
+		and not tip_pick.disabled and pv._summary.text.contains("a beard to the chest, from the jaw, narrow")
+		and pv.view.lowpoly_rig.figure.warnings.is_empty(),
+		"a beard to the chest hangs from the jaw (there is hair on the cheeks), as one undo step; its tip can now be "
+		+ "chosen, and the summary says so", pv._summary.text)
+	steps = ed.history._entries.size()
+	var blunt_at := FacialHairSettings.TIP_ORDER.find(0)
+	tip_pick.select(blunt_at)
+	tip_pick.item_selected.emit(blunt_at)
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.beard_tip == 0 and ed.history._entries.size() == steps + 1 and pv._summary.text.contains("blunt"),
+		"a blunt tip, as one undo step", pv._summary.text)
+	ed.undo()
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.beard_tip == FacialHairSettings.DEFAULT_TIP
+		and Workspace.option_value(tip_pick) == str(FacialHairSettings.DEFAULT_TIP),
+		"undo takes the tip back, in the menu too")
+	back = CharacterDef.from_json("farmer", JSON.parse_string(JSON.stringify(farmer.to_json())))
+	t.check(back.beard_hang == 2 and back.beard_tip == FacialHairSettings.DEFAULT_TIP and farmer.accessory_id.is_empty(),
+		"how far it hangs and its tip are kept in the file with the character; it is no face accessory")
+	# Spreading (Karl Marx's): first in the menu; it needs hair on the cheeks, and is grayed out where it stands without.
+	var spread_at := FacialHairSettings.TIP_ORDER.find(FacialHairSettings.SPREADING)
+	var narrow_count: int = hanging.call()
+	steps = ed.history._at      # after the undo above, the undone step is still in the list: count where we are
+	tip_pick.select(spread_at)
+	tip_pick.item_selected.emit(spread_at)
+	farmer = ed.wardrobe.character("farmer")
+	t.check(spread_at == 0 and tip_pick.get_item_text(spread_at) == "Spreading" and not tip_pick.is_item_disabled(spread_at)
+		and farmer.beard_tip == FacialHairSettings.SPREADING and ed.history._at == steps + 1
+		and pv._summary.text.contains("from the jaw, spreading") and hanging.call() != narrow_count
+		and pv.view.lowpoly_rig.figure.warnings.is_empty(),
+		"a spreading tip, first in the menu, is on the figure as one undo step, and the summary says so",
+		"at %d, %s, disabled %s, tip %d, steps %d of %d, %d polygons (narrow %d), warnings %s" % [spread_at,
+		tip_pick.get_item_text(spread_at), tip_pick.is_item_disabled(spread_at), farmer.beard_tip, ed.history._at,
+		steps + 1, hanging.call(), narrow_count, pv.view.lowpoly_rig.figure.warnings])
+	var cheeks_pick: OptionButton = pv._beard_picks["cheeks"]
+	var none_cheeks := FacialHairSettings.CHOICES.find(FacialHairSettings.NONE)
+	cheeks_pick.select(none_cheeks)
+	cheeks_pick.item_selected.emit(none_cheeks)
+	farmer = ed.wardrobe.character("farmer")
+	t.check(not farmer.facial().has("cheeks") and farmer.beard_tip == FacialHairSettings.SPREADING
+		and Workspace.option_value(tip_pick) == str(FacialHairSettings.SPREADING) and tip_pick.is_item_disabled(spread_at)
+		and tip_pick.tooltip_text == PreviewWorkspace.SPREADING_NEEDS and pv._summary.text.contains("from the chin, blunt")
+		and hanging.call() > 0 and pv.view.lowpoly_rig.figure.warnings.is_empty(),
+		"with no hair on the cheeks spreading stays chosen, grayed out where it stands, saying why; the beard hangs "
+		+ "from the chin, blunt", tip_pick.tooltip_text + " | " + pv._summary.text)
+	ed.undo()
+	ed.undo()
+	farmer = ed.wardrobe.character("farmer")
+	t.check(farmer.facial().has("cheeks") and farmer.beard_tip == FacialHairSettings.DEFAULT_TIP and not tip_pick.is_item_disabled(spread_at),
+		"undo takes both back")
+	t.check(pv._accessory_pick.disabled and pv._accessory_pick.tooltip_text == "This wardrobe has no face accessories.",
+		"the face accessory menu is grayed out, saying why, while the wardrobe has none")
 
 
 # ----------------------------------------------------------------- clothes --
@@ -916,11 +1023,20 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 		"a ray from in front, just right of the middle, at chest height, picks the lower chest, right, front",
 		"picked %s" % (String(rig.figure.polygons[hit]["region"]) if hit >= 0 else "nothing"))
 	rig.apply_pose(Poses.T_POSE)
-	hit = rig.pick(Vector3(0.5, 0.92, -3.0), Vector3(0, 0, 1))     # Godot's +x is the character's right
-	t.check(hit >= 0 and String(rig.figure.polygons[hit]["region"]).ends_with(".R")
+	# Aimed at the middle of the posed forearm (Godot's +x is the character's right), which the shoulder's shrug lifts.
+	var forearm := Vector3.ZERO
+	var counted := 0
+	var posed := rig.posed_godot()
+	for k in rig.figure.weights.size():
+		if float((rig.figure.weights[k] as Dictionary).get("forearm_R", 0.0)) > 0.99:
+			forearm += posed[k]
+			counted += 1
+	forearm /= maxf(counted, 1)
+	hit = rig.pick(Vector3(forearm.x, forearm.y, -3.0), Vector3(0, 0, 1))
+	t.check(forearm.x > 0.4 and hit >= 0 and String(rig.figure.polygons[hit]["region"]).ends_with(".R")
 		and String(rig.figure.polygons[hit]["part"]).ends_with("arm_R"),
 		"in a T-pose, the same kind of ray far out to the right picks the raised right arm: picking follows the pose",
-		"picked %s" % (String(rig.figure.polygons[hit]["region"]) if hit >= 0 else "nothing"))
+		"aimed at %s; picked %s" % [forearm, String(rig.figure.polygons[hit]["region"]) if hit >= 0 else "nothing"])
 	rig.apply_pose(Poses.REST)
 
 	# The layer: a menu on the item, in place of the draw-order number.
@@ -951,6 +1067,38 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 	regions.refresh()
 	t.check(ed.wardrobe.item("tunic").layer == "clothes" and regions._bulk.editable and int(regions._bulk.value) == 2,
 		"undo puts it back, and the thickness chosen before is the one offered again")
+
+	# Hard: a box on the item (the file's edge style); a hard item is drawn flat on the smooth figure
+	var hard_of := func(id: String) -> Array:          # [polygons of the item on the figure, how many of them are hard]
+		var n := 0
+		var hard := 0
+		for p in cl.view.lowpoly_rig.figure.polygons:
+			if String(p["by"]) == id:
+				n += 1
+				hard += 1 if bool(p.get("hard", false)) else 0
+		return [n, hard]
+	t.check(details._hard.get_parent().visible and not details._hard.button_pressed and details._hard.text == "Hard",
+		"a clothing item has a box, Hard; the tunic is not hard")
+	cl.clothes.select("boots")
+	cl.rebuild()
+	var boots: Array = hard_of.call("boots")
+	t.check(details._hard.button_pressed and ed.wardrobe.item("boots").edge_style == GarmentItem.EdgeStyle.HARD
+		and int(boots[0]) > 0 and boots[0] == boots[1],
+		"the boots are hard, the box says so, and every polygon of them on the figure is drawn flat (%d)" % int(boots[0]))
+	var hard_at: int = ed.history._at
+	details._hard.button_pressed = false
+	cl.rebuild()
+	boots = hard_of.call("boots")
+	t.check(ed.wardrobe.item("boots").edge_style == GarmentItem.EdgeStyle.SOFT and ed.history._at == hard_at + 1
+		and ed.history.undo_label().contains("Make Boots soft") and int(boots[0]) > 0 and int(boots[1]) == 0,
+		"unticked: the boots are soft, one undo step, and none of them is drawn flat",
+		"%s; %s" % [ed.history.undo_label(), str(boots)])
+	ed.undo()
+	cl.rebuild()
+	boots = hard_of.call("boots")
+	t.check(ed.wardrobe.item("boots").edge_style == GarmentItem.EdgeStyle.HARD and details._hard.button_pressed
+		and boots[0] == boots[1], "Ctrl+Z: hard again, and the box says so")
+	cl.clothes.select("tunic")
 	regions._bulk.value = 1
 	var by_name: Array[String] = []
 	var in_clothes := false
@@ -995,6 +1143,60 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 
 ## A special shape colors with roles by name: the Colors panel will not rename or remove one while a shape reads it
 ## (that left a cape magenta and a hood gray).
+## A suit's shapes (owner, 2026-12), added on the Clothes tab's Shapes page with the mouse: an open front on the tunic
+## opens it down the front, with lapels in a color of their own that starts as the tunic's cloth.
+static func _suit_shapes(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: Clothes -- a suit's shapes, added by hand")
+	_fresh(ed)
+	ed.show_tab("Clothes")
+	var cl := ed.clothes
+	var shapes := _panel(cl, ShapesPanel) as ShapesPanel
+	var offered: Array[String] = []
+	for i in shapes._add_type.item_count:
+		offered.append(shapes._add_type.get_item_text(i))
+	t.check(offered.has("Open front") and offered.has("Shirt collar") and offered.has("Tie"),
+		"the Shapes page offers an open front, a shirt collar and a tie", ", ".join(offered))
+	cl.clothes.select("tunic")
+	cl.show_section("Shapes")
+	var front_bare := func() -> int:                   # the tunic's front, bare inside its V (it is shown alone)
+		var n := 0
+		for p in cl.view.lowpoly_rig.figure.polygons:
+			if String(p["region"]).begins_with("upper_chest.") and String(p["region"]).ends_with(".F") and String(p["by"]).is_empty():
+				n += 1
+		return n
+	var bare_before: int = front_bare.call()
+	var add: Button = null
+	for b in shapes.find_children("*", "Button", true, false):
+		if (b as Button).text == "Add":
+			add = b
+	_pick(shapes._add_type, "front")
+	var steps: int = ed.history._entries.size()
+	_lay_out(cl)                       # the page came into sight in this frame: as the next frames would
+	var add_at := add.get_global_rect().get_center()
+	t.check(cl.scroller().get_global_rect().has_point(add_at), "Add is in sight on the Shapes page, with no scrolling",
+		"at %s" % add_at)
+	_window_mouse(ed, add_at, "move")
+	_window_mouse(ed, add_at, "press")
+	_window_mouse(ed, add_at, "release")
+	var tunic := ed.wardrobe.item("tunic")
+	t.check(tunic.special_types().has("front") and ed.history._entries.size() == steps + 1
+		and ed.history.undo_label() == "Add open front to Tunic",
+		"a click on Add gives the tunic an open front, as one undo step", ed.history.undo_label())
+	t.check(tunic.roles.has("lapel") and tunic.color_name_for("default", "lapel") == tunic.color_name_for("default", "cloth")
+		and tunic.color_name_for("rust", "lapel") == tunic.color_name_for("rust", "cloth"),
+		"it brings a 'lapel' role, in each palette the tunic's own cloth color to start with", str(tunic.roles))
+	cl.rebuild()
+	var labels: Array[String] = []
+	for l in shapes._params.find_children("*", "Label", true, false):
+		labels.append((l as Label).text)
+	t.check(front_bare.call() > bare_before and labels.has("V down to") and labels.has("Lapels")
+		and labels.has("Parted below the button"),
+		"the tunic opens down the front on the figure, and the shape's three settings are right below",
+		"%d bare at the upper chest, before %d; %s" % [front_bare.call(), bare_before, ", ".join(labels)])
+	ed.undo()
+	t.check(not ed.wardrobe.item("tunic").special_types().has("front"), "undo takes it off again")
+
+
 static func _shape_colors(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("editor: colors that special shapes and items use")
 	_fresh(ed)
@@ -1146,14 +1348,13 @@ static func _palettes(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.wardrobe.item("boots").palettes.size() == 1 and ed.history._entries.size() == steps
 		and ed.status_hint().contains("at least one palette"), "an item's last palette cannot be removed", ed.status_hint())
 
-	# A color that follows the character (the long beard's hair) is said in words, and a chart opened for one
-	# offers it. (No page opens it so now: hair and beards are the character's own values, not items with palettes.)
+	# A color that follows the character (the hair color) is said in words, and a chart opened for one offers it.
+	# (No page opens it so now: hair and beards are the character's own values, not items with palettes.)
 	var follows := Button.new()
 	ed.add_child(follows)
 	EditorPanel.show_color(follows, GameColors.REF_HAIR)
-	t.check(follows.text == String(GameColors.COLOR_REFERENCES[GameColors.REF_HAIR]) and follows.icon == null
-		and ed.wardrobe.item("long_beard").color_name_for("default", "hair") == GameColors.REF_HAIR,
-		"a color that follows the hair says so in words (the long beard's)", follows.text)
+	t.check(follows.text == String(GameColors.COLOR_REFERENCES[GameColors.REF_HAIR]) and follows.icon == null,
+		"a color that follows the hair says so in words", follows.text)
 	var chosen: Array[String] = []
 	ed.pick_color(follows, GameColors.REF_HAIR, func(name: String) -> void: chosen.append(name), [GameColors.REF_HAIR])
 	t.check(ed.color_chart._refs.visible, "a chart opened for it offers the colors that follow the character, above the 64")
@@ -1380,12 +1581,46 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 		and absf(wide.call(pv.view.lowpoly_rig.figure) - usual) < 1e-9, "Ctrl+Z: the usual eyes again, and the menu says so",
 		"%d, menu %s, %.3f wide" % [who.eye_size, Workspace.option_value(pv._eye_size_pick), wide.call(pv.view.lowpoly_rig.figure)])
 
-	# the ears: the person's own, a menu under Eye size; one undo step; on every tab, as the character is
+	# long eyelashes: the person's own, a box under Eye size; one undo step; on every tab, as the character is
+	var lashes := pv._lashes_box
+	var lash_corners := func(f: LowpolyFigure) -> int:      # how many corners the figure's lashes have, flicks and all
+		var n := 0
+		for poly in f.polygons:
+			if String(poly["piece"]) == LowpolyAssembler.FACE_PIECE and String(poly.get("role", "")) == LowpolyFace.ROLE_LINE:
+				n += (poly["corners"] as PackedInt32Array).size()
+		return n
+	var usual_lashes: int = lash_corners.call(pv.view.lowpoly_rig.figure)
+	var lash_at := ed.history._at
+	t.check(lashes.text == "Long" and not lashes.button_pressed and not lashes.disabled and lashes.is_visible_in_tree()
+		and lashes.get_parent().get_index() == pv._eye_size_pick.get_parent().get_index() + 1
+		and pv._summary.text.contains("Eyelashes: Usual"),
+		"the Eyelashes box, Long, just under Eye size: the farmer's are the usual, and the Who page says so")
+	lashes.button_pressed = true
+	var long_lashes: int = lash_corners.call(pv.view.lowpoly_rig.figure)
+	t.check(who.long_lashes and ed.history._at == lash_at + 1 and ed.history.undo_label().contains("Set eyelashes of Farmer")
+		and long_lashes > usual_lashes and pv._summary.text.contains("Eyelashes: Long"),
+		"Long ticked: the farmer's lashes have their flicks on the figure, one undo step, and the Who page says so",
+		"%d corners to %d; %s" % [usual_lashes, long_lashes, ed.history.undo_label()])
+	ed.show_tab("Clothes")
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ON
+	ed.clothes.rebuild()
+	var there_lashes: int = lash_corners.call(ed.clothes.view.lowpoly_rig.figure)
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
+	ed.show_tab("Character")
+	pv.show_section("Face & hair")
+	t.check(there_lashes == long_lashes and pv._lashes_box.button_pressed,
+		"on the Clothes tab the character has its long lashes, and back here the box is still ticked")
+	ed.undo()
+	who = ed.wardrobe.character("farmer")
+	t.check(not who.long_lashes and not pv._lashes_box.button_pressed
+		and lash_corners.call(pv.view.lowpoly_rig.figure) == usual_lashes, "Ctrl+Z: the usual lashes again, and the box is clear")
+
+	# the ears: the person's own, a menu under Eyelashes; one undo step; on every tab, as the character is
 	var ears := pv._ears_pick
-	var ear_tall := func(f: LowpolyFigure) -> float:         # how tall the figure's ears are: the tallest of their octagons
+	var ear_tall := func(f: LowpolyFigure) -> float:         # how tall the figure's ears are: the tallest of their plates
 		var tallest := 0.0
 		for poly in f.polygons:
-			if String(poly["at"]) == "ear" and (poly["corners"] as PackedInt32Array).size() == 8:
+			if String(poly["at"]) == "ear" and (poly["corners"] as PackedInt32Array).size() >= 7:
 				var lo := INF
 				var hi := -INF
 				for k in poly["corners"]:
@@ -1394,19 +1629,22 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 				tallest = maxf(tallest, hi - lo)
 		return tallest
 	var at := ed.history._at                                 # (after an undo an edit replaces the step undone)
-	t.check(ears.item_count == 2 and ears.get_item_text(0) == "Usual" and ears.get_item_text(1) == "Small"
+	var ear_texts: Array = []
+	for i in ears.item_count:
+		ear_texts.append(ears.get_item_text(i))
+	t.check(ear_texts == ["Usual", "Small", "Large", "Pointed"]
 		and Workspace.option_value(ears) == "usual" and not ears.disabled and ears.is_visible_in_tree()
-		and ears.get_parent().get_index() == pv._eye_size_pick.get_parent().get_index() + 1
+		and ears.get_parent().get_index() == pv._lashes_box.get_parent().get_index() + 1
 		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 2.4) < 1e-9,
-		"the Ears menu, just under Eye size: Usual, Small; the farmer's are the usual, 2.4 tall")
-	ears.select(1)
-	ears.item_selected.emit(1)
-	t.check(who.ears == "small" and ed.history._at == at + 1 and ed.history.undo_label().contains("Set ears of Farmer")
-		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 1.8) < 1e-9 and pv._summary.text.contains("Ears: Small"),
-		"Small chosen: the farmer's ears are 1.8 tall on the figure, one undo step, and the Who page says so",
+		"the Ears menu, just under Eyelashes: Usual, Small, Large, Pointed; the farmer's are the usual, 2.4 tall", str(ear_texts))
+	ears.select(3)
+	ears.item_selected.emit(3)
+	t.check(who.ears == "pointed" and ed.history._at == at + 1 and ed.history.undo_label().contains("Set ears of Farmer")
+		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 3.3) < 1e-9 and pv._summary.text.contains("Ears: Pointed"),
+		"Pointed chosen: the farmer's ears are 3.3 tall on the figure, one undo step, and the Who page says so",
 		"%s, %.3f tall; %s" % [who.ears, ear_tall.call(pv.view.lowpoly_rig.figure), ed.history.undo_label()])
-	ears.select(1)
-	ears.item_selected.emit(1)
+	ears.select(3)
+	ears.item_selected.emit(3)
 	t.check(ed.history._at == at + 1, "choosing the ears it has already is no edit")
 	ed.show_tab("Clothes")
 	ed.clothes.show_mode = ClothesWorkspace.SHOW_ON
@@ -1415,12 +1653,157 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
 	ed.show_tab("Character")
 	pv.show_section("Face & hair")
-	t.check(absf(there_tall - 1.8) < 1e-9 and Workspace.option_value(pv._ears_pick) == "small",
-		"on the Clothes tab the character has its small ears, and back here the menu still says Small", str(there_tall))
+	t.check(absf(there_tall - 3.3) < 1e-9 and Workspace.option_value(pv._ears_pick) == "pointed",
+		"on the Clothes tab the character has its pointed ears, and back here the menu still says Pointed", str(there_tall))
 	ed.undo()
 	who = ed.wardrobe.character("farmer")
 	t.check(who.ears == "usual" and Workspace.option_value(pv._ears_pick) == "usual"
 		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 2.4) < 1e-9, "Ctrl+Z: the usual ears again, and the menu says so")
+
+	# age lines: the person's own, a menu under Ears; one undo step; on every tab, as the character is
+	var ages := pv._age_pick
+	var age_pieces := func(f: LowpolyFigure) -> int:        # how many polygons of age lines the figure has
+		var n := 0
+		for poly in f.polygons:
+			if String(poly.get("role", "")) == LowpolyAge.ROLE:
+				n += 1
+		return n
+	var age_at := ed.history._at
+	var age_texts: Array = []
+	for i in ages.item_count:
+		age_texts.append(ages.get_item_text(i))
+	t.check(age_texts == ["None", "Middle-aged", "Senior", "Elderly"]
+		and Workspace.option_value(ages) == "none" and not ages.disabled and ages.is_visible_in_tree()
+		and ages.get_parent().get_index() == pv._ears_pick.get_parent().get_index() + 1
+		and age_pieces.call(pv.view.lowpoly_rig.figure) == 0 and pv._summary.text.contains("Age lines: None"),
+		"the Age lines menu, just under Ears: None, Middle-aged, Senior, Elderly; the farmer has none, and the Who page says so",
+		str(age_texts))
+	ages.select(3)
+	ages.item_selected.emit(3)
+	var elderly: int = age_pieces.call(pv.view.lowpoly_rig.figure)
+	t.check(who.age_lines == "elderly" and ed.history._at == age_at + 1 and ed.history.undo_label().contains("Set age lines of Farmer")
+		and elderly > 0 and pv._summary.text.contains("Age lines: Elderly"),
+		"Elderly chosen: the farmer's face has its lines on the figure, one undo step, and the Who page says so",
+		"%s, %d pieces; %s" % [who.age_lines, elderly, ed.history.undo_label()])
+	ages.select(3)
+	ages.item_selected.emit(3)
+	t.check(ed.history._at == age_at + 1, "choosing the age it has already is no edit")
+	ed.show_tab("Clothes")
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ON
+	ed.clothes.rebuild()
+	var there_ages: int = age_pieces.call(ed.clothes.view.lowpoly_rig.figure)
+	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
+	ed.show_tab("Character")
+	pv.show_section("Face & hair")
+	t.check(there_ages == elderly and Workspace.option_value(pv._age_pick) == "elderly",
+		"on the Clothes tab the character has its age lines, and back here the menu still says Elderly", str(there_ages))
+	ed.undo()
+	who = ed.wardrobe.character("farmer")
+	t.check(who.age_lines == "none" and Workspace.option_value(pv._age_pick) == "none"
+		and age_pieces.call(pv.view.lowpoly_rig.figure) == 0, "Ctrl+Z: no age lines again, and the menu says so")
+
+	# muscle lines: the person's own, a menu under Skin tone; one undo step; grayed out for a child, saying why
+	var muscles := pv._muscle_pick
+	var marks := func(f: LowpolyFigure) -> int:              # how many polygons of skin marks the figure has
+		var n := 0
+		for poly in f.polygons:
+			if String(poly["piece"]) == LowpolySkin.PIECE:
+				n += 1
+		return n
+	var clothed: Array = who.worn.duplicate(true)
+	who.worn = []                                           # bare, so that the marks show
+	pv.refresh()
+	pv.rebuild()
+	var muscle_at := ed.history._at
+	var muscle_texts: Array = []
+	for i in muscles.item_count:
+		muscle_texts.append(muscles.get_item_text(i))
+	var plain_marks: int = marks.call(pv.view.lowpoly_rig.figure)
+	t.check(muscle_texts == ["None", "Slight"] and Workspace.option_value(muscles) == "none" and not muscles.disabled
+		and muscles.is_visible_in_tree() and muscles.get_parent().get_index() == pv._skin_pick.get_parent().get_index() + 1
+		and plain_marks > 0 and pv._summary.text.contains("Muscle lines: None"),
+		"the Muscle lines menu, just under Skin tone: None, Slight; the farmer, bare, has a belly button and nipples and no "
+		+ "muscle lines, and the Who page says so", "%s, %d polygons of marks" % [muscle_texts, plain_marks])
+	# with the pointer, as a person does it: the menu is in the window as the page opens, pressed, and Slight clicked
+	_lay_out(pv)
+	var in_reach := TestArchetypeEditor._reachable(ed, muscles)
+	var by_hand := in_reach and TestArchetypeEditor._choose(ed, muscles, "slight")
+	var lined: int = marks.call(pv.view.lowpoly_rig.figure)
+	t.check(by_hand and who.muscle == "slight" and ed.history._at == muscle_at + 1
+		and ed.history.undo_label().contains("Set muscle lines of Farmer")
+		and lined > plain_marks and pv._summary.text.contains("Muscle lines: Slight"),
+		"Slight chosen with the pointer (the menu in sight as the page opens, no scrolling): the farmer has the lines on the "
+		+ "figure, one undo step, and the Who page says so",
+		"in reach %s, chosen %s, %s, %d polygons; %s" % [in_reach, by_hand, who.muscle, lined, ed.history.undo_label()])
+	who.body_child = true
+	pv.refresh()
+	t.check(muscles.disabled and muscles.tooltip_text == PreviewWorkspace.MUSCLE_CHILD and Workspace.option_value(muscles) == "slight"
+		and muscles.is_visible_in_tree() and pv._summary.text.contains("a child has none"),
+		"for a child the menu is grayed out where it stands and says why; the choice is kept, and the Who page says it does not show",
+		muscles.tooltip_text)
+	who.body_child = false
+	pv.refresh()
+	t.check(not muscles.disabled and muscles.tooltip_text == PreviewWorkspace.MUSCLE_TIP, "no child again: the menu is live again")
+	ed.undo()
+	who = ed.wardrobe.character("farmer")
+	t.check(who.muscle == "none" and Workspace.option_value(pv._muscle_pick) == "none",
+		"Ctrl+Z: no muscle lines again, and the menu says so")
+
+	# genitals: the person's own, a menu under Muscle lines; one undo step a choice; grayed out for a child, saying why
+	who.worn = []                                           # bare again (the undo brought the clothes back)
+	pv.refresh()
+	pv.rebuild()
+	var parts := pv._genitals_pick
+	var part_texts: Array = []
+	for i in parts.item_count:
+		part_texts.append(parts.get_item_text(i))
+	var shape_at := ed.history._at
+	var as_body: int = marks.call(pv.view.lowpoly_rig.figure)
+	t.check(part_texts == ["Same as body type", "Masculine", "Feminine", "None"] and Workspace.option_value(parts) == "body"
+		and not parts.disabled and parts.is_visible_in_tree() and parts.tooltip_text == PreviewWorkspace.GENITALS_TIP
+		and parts.get_parent().get_index() == muscles.get_parent().get_index() + 1
+		and pv._summary.text.contains("Genitals: Same as body type (masculine)"),
+		"the Genitals menu, just under Muscle lines: Same as body type, Masculine, Feminine, None; the farmer has the same as "
+		+ "his body type, and the Who page says which that is", "%s; %s" % [part_texts, Workspace.option_value(parts)])
+	_lay_out(pv)
+	var parts_in_reach := TestArchetypeEditor._reachable(ed, parts)
+	var none_by_hand := parts_in_reach and TestArchetypeEditor._choose(ed, parts, "none")
+	var without: int = marks.call(pv.view.lowpoly_rig.figure)
+	t.check(none_by_hand and who.genitals == "none" and ed.history._at == shape_at + 1
+		and ed.history.undo_label().contains("Set genitals of Farmer") and without > 0 and without < as_body
+		and pv._summary.text.contains("Genitals: None"),
+		"None chosen with the pointer (the menu in sight as the page opens, no scrolling): the shape is gone from the figure, "
+		+ "one undo step, and the Who page says so",
+		"in reach %s, chosen %s, %s, %d then %d polygons; %s" % [parts_in_reach, none_by_hand, who.genitals, as_body, without,
+			ed.history.undo_label()])
+	var other_by_hand := TestArchetypeEditor._choose(ed, parts, "feminine")
+	var other_kind: int = marks.call(pv.view.lowpoly_rig.figure)
+	t.check(other_by_hand and who.genitals == "feminine" and other_kind > without and other_kind != as_body
+		and ed.history._at == shape_at + 2 and pv._summary.text.contains("Genitals: Feminine"),
+		"Feminine chosen: the other shape is on the figure, whatever the body type", "%d polygons" % other_kind)
+	ed.show_tab("Clothes")
+	ed.show_tab("Character")
+	pv.show_section("Face & hair")
+	t.check(Workspace.option_value(pv._genitals_pick) == "feminine", "after a visit to the Clothes tab the menu still says Feminine")
+	who.body_child = true
+	pv.refresh()
+	pv.rebuild()
+	t.check(parts.disabled and parts.tooltip_text == PreviewWorkspace.GENITALS_CHILD and Workspace.option_value(parts) == "feminine"
+		and parts.is_visible_in_tree() and pv._summary.text.contains("Genitals: Feminine (a child has none)"),
+		"for a child the menu is grayed out where it stands and says why; the choice is kept, and the Who page says a child has none",
+		parts.tooltip_text)
+	who.body_child = false
+	pv.refresh()
+	pv.rebuild()
+	t.check(not parts.disabled and parts.tooltip_text == PreviewWorkspace.GENITALS_TIP, "no child again: the menu is live again")
+	ed.undo()
+	ed.undo()
+	who = ed.wardrobe.character("farmer")
+	t.check(who.genitals == "body" and Workspace.option_value(pv._genitals_pick) == "body" and ed.history._at == shape_at,
+		"Ctrl+Z twice: the same as the body type again, and the menu says so")
+	who.worn = clothed
+	pv.refresh()
+	pv.rebuild()
 
 
 ## Panels that share an item see each other's edits; the camera lets go; a new wardrobe starts afresh.
@@ -1771,6 +2154,51 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	tab._show_pick.item_selected.emit(0)
 
 
+## A ring, on the Items tab: the part's Ring menu draws it that many times round the middle, as one undo step, and the
+## list says so; a drag on a copy moves the part the way the copy went.
+static func _ring_by_hand(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: Items -- a ring")
+	_fresh(ed)
+	ed.show_tab("Items")
+	var tab := ed.items
+	var stage := tab.view.item_stage
+	var camera := tab.view.camera
+	var list := _panel(tab, ItemListPanel) as ItemListPanel
+	var parts := _panel(tab, PartsPanel) as PartsPanel
+	var on := func(p: Vector3) -> Vector2:
+		return camera.unproject_position(ItemStage.to_view(p))
+	list._on_new()
+	var it := tab.held.item()
+	it.parts[0]["position"] = [0.0, -4.0, 0.0]
+	tab.refresh()
+	var steps: int = ed.history._at
+	var offered: Array = []
+	for i in parts._ring.item_count:
+		offered.append(int(String(parts._ring.get_item_metadata(i))))
+	_pick(parts._ring, "8")
+	t.check(offered == HeldItemShape.RINGS and int(it.parts[0]["ring"]) == 8 and ed.history._at == steps + 1
+		and ed.history.undo_label() == "Set part ring" and stage.polygon_count() == 8 * 6
+		and parts._list.get_item_text(0).contains("ring of 8"),
+		"the part's Ring menu offers off and 3 to 24; Ring 8 draws the box eight times round the middle, as one undo "
+		+ "step, and the parts list says so", "%s, %d polygons" % [ed.history.undo_label(), stage.polygon_count()])
+	camera.set_view("front")
+	tab.view.fit_view()
+	stage.redraw()
+	_lay_out(tab)
+	_drag(stage, on.call(Vector3(4.6, -1.0, 0.0)), on.call(Vector3(5.6, -1.0, 0.0)))
+	var at: Array = it.parts[0]["position"]
+	t.check(absf(float(at[0])) < 0.01 and absf(float(at[1]) + 5.0) < 0.01 and absf(float(at[2])) < 0.01,
+		"a drag on the copy at the side, out to the side, moves the part out at the front: the way the copy went",
+		"%s" % [at])
+	var after: int = ed.history._at
+	while ed.history._at > steps:
+		ed.undo()
+	it = tab.held.item()
+	t.check(after == steps + 2 and it != null and int(it.parts[0]["ring"]) == 1 and stage.polygon_count() == 6,
+		"the ring and the drag are an undo step each; undone, one box again",
+		"%d steps, ring %s, %d polygons" % [after - steps, it.parts[0]["ring"] if it != null else "-", stage.polygon_count()])
+
+
 static func _mouse(stage: ItemStage, at: Vector2, pressed: bool, shift: bool = false) -> bool:
 	var ev := InputEventMouseButton.new()
 	ev.button_index = MOUSE_BUTTON_LEFT
@@ -1790,6 +2218,29 @@ static func _mouse_to(stage: ItemStage, at: Vector2, shift: bool = false, held: 
 
 
 ## Press at one place of the item's space, drag to another, let go. `shift`: held from the first move on.
+## Lay out a part of the window now, as the next frames would: a panel that comes into sight within a check (it had
+## nothing to show before) has had no frame to be laid out in, every control stacked in its corner. A few rounds,
+## each measuring afresh and then placing top down: wrapped text is as tall as the width the round before gave it.
+static func _lay_out(node: Node) -> void:
+	for _round in 3:
+		_measure_afresh(node)
+		_place(node)
+
+
+static func _measure_afresh(node: Node) -> void:
+	for child in node.get_children():
+		_measure_afresh(child)
+	if node is Control:
+		(node as Control).update_minimum_size()
+
+
+static func _place(node: Node) -> void:
+	if node is Container:
+		(node as Container).notification(Container.NOTIFICATION_SORT_CHILDREN)
+	for child in node.get_children():
+		_place(child)
+
+
 static func _drag(stage: ItemStage, from: Vector2, to: Vector2, shift: bool = false) -> void:
 	_mouse(stage, from, true)
 	_mouse_to(stage, from.lerp(to, 0.5), shift)
@@ -2080,9 +2531,8 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 
 	# the grip
 	tab.show_section("Grip")
-	t.check(stage.mode == ItemStage.Mode.GRIP and stage._handles.is_empty() and stage._knobs.size() == 1
-		and (_panel(tab, GripPanel) as GripPanel).find_children("*", "CheckBox", true, false).is_empty(),
-		"on the Grip sub-tab the view edits the grip: a diamond at it, no squares (and no control for a second hand)")
+	t.check(stage.mode == ItemStage.Mode.GRIP and stage._handles.is_empty() and stage._knobs.size() == 1,
+		"on the Grip sub-tab the view edits the grip: a diamond at it, no squares")
 	steps = ed.history._entries.size()
 	_drag(stage, on.call(Vector3.ZERO), on.call(Vector3(0.0, 0.0, -1.0)))
 	t.check(it.grip["position"] == [0.0, 0.0, -1.0] and ed.history._entries.size() == steps + 1
@@ -2090,20 +2540,71 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	var grip := _panel(tab, GripPanel) as GripPanel
 	t.check(is_equal_approx(grip._place[2].value, -1.0), "and its number box follows")
 
+	# held in both hands
+	t.check(not grip._both.button_pressed and grip._both.is_visible_in_tree() and not grip._second[0].editable
+		and grip._second[0].is_visible_in_tree(),
+		"held in one hand: Held in both hands is off, and the other hand's numbers are there, grayed out")
+	steps = ed.history._entries.size()
+	_lay_out(tab)                      # the panel came into sight with the item, in this frame: as the next frames would
+	var box_at := grip._both.get_global_rect().get_center()
+	t.check(tab.scroller().get_global_rect().has_point(box_at),
+		"the switch is in sight on the Grip page, with no scrolling", "at %s" % box_at)
+	_window_mouse(ed, box_at, "move")
+	_window_mouse(ed, box_at, "press")
+	_window_mouse(ed, box_at, "release")
+	t.check(it.second_grip.get("position", []) == [0.0, 0.0, 5.0] and grip._second[2].editable
+		and ed.history._entries.size() == steps + 1 and ed.history.undo_label() == "Held in both hands"
+		and stage._knobs.size() == 2,
+		"a click on Held in both hands: a second grip 6 up the item from the grip, with a diamond, as one undo step",
+		"%s, %d diamonds, %s" % [it.second_grip, stage._knobs.size(), ed.history.undo_label()])
+	_drag(stage, on.call(Vector3(0.0, 0.0, 5.0)), on.call(Vector3(0.0, 0.0, 7.0)))
+	t.check(it.second_grip["position"] == [0.0, 0.0, 7.0] and ed.history.undo_label() == "Move second grip"
+		and is_equal_approx(grip._second[2].value, 7.0) and it.grip["position"] == [0.0, 0.0, -1.0],
+		"the other hand's diamond dragged up by 2: the second grip is there, as one undo step; the grip stays",
+		"%s, %s" % [it.second_grip, ed.history.undo_label()])
+	tab._show_pick.select(1)
+	tab._show_pick.item_selected.emit(1)
+	var both_fig := tab.view.lowpoly_rig.figure
+	var fists := {}
+	for p in both_fig.polygons:
+		if String(p["piece"]) == HeldItemShape.FIST_PIECE:
+			fists[String(p["at"])] = true
+	t.check(both_fig.held_pose.size() == 6 and fists.size() == 2,
+		"Show: in the right hand -- the character holds it in both hands, the arms in the held pose",
+		"%d angles held, fists %s" % [both_fig.held_pose.size(), fists.keys()])
+	tab._show_pick.select(0)
+	tab._show_pick.item_selected.emit(0)
+	stage.redraw()
+	box_at = grip._both.get_global_rect().get_center()
+	_window_mouse(ed, box_at, "press")
+	_window_mouse(ed, box_at, "release")
+	t.check(it.second_grip.is_empty() and not grip._second[0].editable and stage._knobs.size() == 1
+		and ed.history.undo_label() == "Held in one hand",
+		"a second click: held in one hand again, the diamond gone and the numbers grayed out")
+	ed.undo()
+	it = ed.wardrobe.item(it.id)
+	t.check(it.second_grip.get("position", []) == [0.0, 0.0, 7.0] and grip._both.button_pressed,
+		"and Ctrl+Z gives the second grip back")
+	ed.undo()
+	ed.undo()
+	it = ed.wardrobe.item(it.id)
+	t.check(it.second_grip.is_empty() and it.grip["position"] == [0.0, 0.0, -1.0], "two more: held in one hand, as before")
+
 	# the hang point
 	tab.show_section("Hang")
 	var hang := _panel(tab, HangPanel) as HangPanel
 	t.check(stage.mode == ItemStage.Mode.HANG and stage._handles.is_empty() and stage._knobs.size() == 1
 		and it.hang.is_empty() and stage.point()["position"] == it.grip["position"] and hang._plain.disabled,
 		"on the Hang sub-tab the view edits the hang point: a diamond at the grip's point while it has none of its own")
-	steps = ed.history._entries.size()
+	# (counted by the place in the history: the undos above leave steps to redo, which the next change drops)
+	steps = ed.history._at
 	_mouse(stage, on.call(Vector3(0.0, 0.0, -1.0)), true)
 	_mouse(stage, on.call(Vector3(0.0, 0.0, -1.0)), false)
-	t.check(it.hang.is_empty() and ed.history._entries.size() == steps,
+	t.check(it.hang.is_empty() and ed.history._at == steps,
 		"a click on the diamond changes nothing: still no hang point of its own")
 	_drag(stage, on.call(Vector3(0.0, 0.0, -1.0)), on.call(Vector3(0.0, 0.0, 1.0)))
 	t.check(it.hang.get("position", []) == [0.0, 0.0, 1.0] and it.hang.get("rotation", []) == [0.0, 0.0, 0.0]
-		and ed.history._entries.size() == steps + 1 and ed.history.undo_label() == "Move hang point"
+		and ed.history._at == steps + 1 and ed.history.undo_label() == "Move hang point"
 		and it.grip["position"] == [0.0, 0.0, -1.0],
 		"the diamond dragged up by 2: the item has a hang point of its own there, as one undo step; the grip stays")
 	t.check(is_equal_approx(hang._place[2].value, 1.0) and not hang._plain.disabled, "and its number box follows")
@@ -2116,6 +2617,170 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(it.hang.get("rotation", []) == [180.0, 0.0, 0.0], "and Ctrl+Z brings it back")
 	tab.show_section("Item")
 	t.check(stage.mode == ItemStage.Mode.PARTS, "back on the Item sub-tab the view edits parts again")
+
+
+## A tab of the Items tab's pages, in the window: where a click on it lands.
+static func _page_tab(tab: Workspace, name: String) -> Vector2:
+	var bar := tab._tabs.get_tab_bar()
+	for i in bar.tab_count:
+		if bar.get_tab_title(i) == name:
+			return bar.get_global_transform() * bar.get_tab_rect(i).get_center()
+	return Vector2(-1, -1)
+
+
+## A hat made of parts, made on the Items tab: the Category makes an item a hat, its held pages and choices are
+## grayed out, and on its Fit page the hat is dragged up and down on a stand-in head.
+static func _hats_by_hand(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: Items -- a hat made of parts, fitted by hand")
+	_fresh(ed)
+	ed.show_tab("Items")
+	var tab := ed.items
+	var stage := tab.view.item_stage
+	var camera := tab.view.camera
+	var list := _panel(tab, ItemListPanel) as ItemListPanel
+	var details := _panel(tab, ItemDetailsPanel) as ItemDetailsPanel
+	var fit := _panel(tab, FitPanel) as FitPanel
+	var on := func(p: Vector3) -> Vector2:
+		return camera.unproject_position(ItemStage.to_view(p))
+	list._on_new()
+	var it := tab.held.item()
+	# Godot draws a clockwise triangle as its front: each of the new box's triangles must be clockwise seen from
+	# outside, its normal outward (until 2026-12 every item was drawn inside-out)
+	var drawn: ArrayMesh = null
+	for child in stage._scene.get_children():
+		if child is MeshInstance3D and (child as MeshInstance3D).mesh is ArrayMesh:
+			drawn = (child as MeshInstance3D).mesh
+			break
+	var from_outside := 0
+	var triangles := 0
+	if drawn != null:
+		var arrays := drawn.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		triangles = index.size() / 3
+		for k in triangles:
+			var a := verts[index[3 * k]]
+			var b := verts[index[3 * k + 1]]
+			var c := verts[index[3 * k + 2]]
+			var away := (a + b + c) / 3.0 - ItemStage.to_view(Vector3.ZERO)     # from the box's middle
+			if (b - a).cross(c - a).dot(away) < 0.0 and normals[index[3 * k]].dot(away) > 0.0:
+				from_outside += 1
+	t.check(triangles == 12 and from_outside == triangles,
+		"the item is drawn from outside: every triangle of a box is clockwise seen from outside, its normal outward",
+		"%d of %d" % [from_outside, triangles])
+	t.check(it != null and it.is_held() and _grayed(tab._show_pick, ItemsWorkspace.SHOW_HEAD)
+		and not _grayed(tab._show_pick, ItemsWorkspace.SHOW_RIGHT) and tab._tabs.is_tab_disabled(_page_index(tab, "Fit"))
+		and not tab._tabs.is_tab_disabled(_page_index(tab, "Grip")),
+		"a held item: Show On the head and the Fit page are grayed out; its hands and its Grip page are not")
+	t.check(tab._tabs.get_tab_tooltip(_page_index(tab, "Fit")) == ItemsWorkspace.NO_FIT, "and the Fit tab says why")
+	t.check(details._hard.is_visible_in_tree() and details._hard.disabled and details._hard.button_pressed
+		and details._hard.tooltip_text == ItemDetailsPanel.HELD_FLAT_TIP,
+		"a held item's Hard box is there, ticked and grayed out: it is always drawn flat, and says so")
+
+	var steps: int = ed.history._entries.size()
+	_pick(details._category, "hat")
+	it = tab.held.item()
+	t.check(it != null and it.is_parts_hat() and it.parts.size() == 1 and ed.history._entries.size() == steps + 1
+		and ed.history.undo_label().begins_with("Make") and list._ids.has(it.id),
+		"Category: Hat (worn on the head) makes it a hat, its part kept, as one undo step; it stays in the Items list",
+		"%s" % ed.history.undo_label())
+	t.check(details._category.get_item_text(details._category.selected) == "Hat (worn on the head)"
+		and not details._layer.get_parent().visible, "the menu says so, and a hat has no layer to choose")
+	t.check(details._hard.is_visible_in_tree() and not details._hard.disabled and not details._hard.button_pressed
+		and details._hard.tooltip_text == ItemDetailsPanel.HARD_TIP, "a hat made of parts can be hard (a helmet): its box is not grayed out")
+	var hat_steps: int = ed.history._at
+	details._hard.button_pressed = true
+	t.check(it.edge_style == GarmentItem.EdgeStyle.HARD and ed.history._at == hat_steps + 1
+		and ed.history.undo_label().contains("hard"), "ticked: the hat is hard, as one undo step", ed.history.undo_label())
+	details._hard.button_pressed = false
+	t.check(it.edge_style == GarmentItem.EdgeStyle.SOFT and ed.history.undo_label().contains("soft"),
+		"unticked: soft again", ed.history.undo_label())
+	var clothes_list := _panel(ed.clothes, ItemListPanel) as ItemListPanel
+	clothes_list.refresh()
+	t.check(not clothes_list._ids.has(it.id) and ed.wardrobe.clothing_ids().has(it.id),
+		"it is not in the Clothes tab's list (it is made here), but it is clothing a character can wear")
+	t.check(tab._tabs.is_tab_disabled(_page_index(tab, "Grip")) and tab._tabs.is_tab_disabled(_page_index(tab, "Hang"))
+		and not tab._tabs.is_tab_disabled(_page_index(tab, "Fit"))
+		and tab._tabs.get_tab_tooltip(_page_index(tab, "Grip")) == ItemsWorkspace.NO_GRIP,
+		"a hat: its Grip and Hang pages are grayed out, and say why; Fit is not")
+	t.check(_grayed(tab._show_pick, ItemsWorkspace.SHOW_RIGHT) and _grayed(tab._show_pick, "back")
+		and not _grayed(tab._show_pick, ItemsWorkspace.SHOW_HEAD) and not _grayed(tab._show_pick, ItemsWorkspace.SHOW_ITEM),
+		"and Show: its hands and carry spots are grayed out, On the head is not")
+	t.check(not stage._fit.is_empty() and stage._hand_polys.is_empty() and stage.polygon_count() == 6,
+		"on the Item page it is shown with the stand-in head under it, see-through, for size, and no hand")
+
+	camera.set_view("front")
+	tab.view.fit_view()
+	stage.redraw()
+	_lay_out(tab)
+	var grip_at := _page_tab(tab, "Grip")
+	_window_mouse(ed, grip_at, "press")
+	_window_mouse(ed, grip_at, "release")
+	t.check(tab.section() == "Item", "a click on the grayed Grip tab does nothing", tab.section())
+	var fit_at := _page_tab(tab, "Fit")
+	_window_mouse(ed, fit_at, "press")
+	_window_mouse(ed, fit_at, "release")
+	t.check(tab.section() == "Fit" and stage.mode == ItemStage.Mode.FIT and stage._knobs.size() == 1
+		and stage._handles.is_empty(), "a click on the Fit tab: the view sets the band, with a diamond at it", tab.section())
+	camera.set_view("front")
+	tab.view.fit_view()
+	stage.redraw()
+	t.check(ed._status.text.contains("band height 38"), "the status line says the band's height", ed._status.text)
+
+	steps = ed.history._entries.size()
+	var lowest := func() -> float:
+		var out := INF
+		for entry in stage._polys:
+			for p in (entry[0] as PackedVector3Array):
+				out = minf(out, p.z)
+		return out
+	var was_low: float = lowest.call()
+	var mark := stage.band_mark()
+	_drag(stage, on.call(mark), on.call(mark + Vector3(0, 0, 1)))
+	t.check(it.band == 39.0 and ed.history._entries.size() == steps + 1 and ed.history.undo_label() == "Set band height"
+		and is_equal_approx(fit._band.value, 39.0),
+		"the diamond dragged up by 1: the band sits 1 higher, as one undo step, and the number follows", "%s" % it.band)
+	t.check(is_equal_approx(float(lowest.call()) - was_low, 1.0), "the hat moved up with it by 1",
+		"lowest %s, was %s" % [lowest.call(), was_low])
+	var front := stage.fitted(Vector3(0, -1, 0))                # the middle of the box's front
+	_drag(stage, on.call(front), on.call(front + Vector3(0, 0, -2)))
+	t.check(it.band == 37.0 and ed.history.undo_label() == "Set band height",
+		"the hat itself dragged down by 2: the band sits at 37", "%s" % it.band)
+	front = stage.fitted(Vector3(0, -1, 0))
+	_drag(stage, on.call(front), on.call(front + Vector3(0, 0, 9)))
+	t.check(it.band == LowpolyHat.BAND_HIGH, "dragged far up: it stops at the highest a band sits (40)", "%s" % it.band)
+	ed.undo()
+	it = tab.held.item()
+	t.check(it.band == 37.0, "Ctrl+Z puts it back", "%s" % it.band)
+	fit._band.value = 36.5
+	t.check(it.band == 36.5 and ed.history.undo_label() == "Set band height", "the number box sets it for fine work")
+
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_HEAD)
+	var hats := 0
+	for poly in tab.view.lowpoly_rig.figure.polygons:
+		hats += 1 if String(poly["piece"]) == "shape:" + LowpolyHat.KIND else 0
+	t.check(tab.shown() == ItemsWorkspace.SHOW_HEAD and hats > 0 and not tab.view.showing_item,
+		"Show: On the head -- the current character wears it", "%d hat polygons" % hats)
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_ITEM)
+
+	_pick(details._category, "tool")
+	it = tab.held.item()
+	t.check(it != null and it.is_held() and it.category == "tool" and tab.section() == "Item"
+		and tab._tabs.is_tab_disabled(_page_index(tab, "Fit")),
+		"Category: Tool makes it a held item again: the Fit page it was on is grayed out, and the Item page is brought forward",
+		tab.section())
+	tab.show_mode = ItemsWorkspace.SHOW_HEAD
+	t.check(tab.shown() == ItemsWorkspace.SHOW_RIGHT, "and a held item asked to be shown on the head is shown in the right hand")
+	tab.show_mode = ItemsWorkspace.SHOW_ITEM
+	tab.rebuild()
+
+
+static func _page_index(tab: Workspace, name: String) -> int:
+	for i in tab._tabs.get_tab_count():
+		if tab._tabs.get_tab_title(i) == name:
+			return i
+	return -1
 
 
 ## The Preview tab plays an animation; a pose stops it.
@@ -2148,7 +2813,7 @@ static func _preview(t: TestReport, ed: CharacterEditor) -> void:
 	pv._choose_hair_style("Ponytail")
 	for area in ["sideburns", "goatee", "cheeks"]:       # a beard with no mustache
 		pv._choose(area, "medium")
-	pv._choose("accessory_id", "long_beard")
+	pv._choose_beard("beard_hang", 3)                    # from the jaw: there is hair on the cheeks
 	pv._choose("lids", "angry")
 	pv._choose("skin_tone", "deep")
 	pv.worn = ed.wardrobe.outfit("traveling")
@@ -2180,10 +2845,10 @@ static func _preview(t: TestReport, ed: CharacterEditor) -> void:
 	var pieces := {}
 	for poly in lp.figure.polygons:
 		pieces[String(poly["piece"])] = true
-	t.check(pieces.has("shape:hood") and pieces.has("shape:long_beard") and pieces.has("shape:ponytail"),
-		"the cloak's hood, the long beard and the ponytail's tail are drawn", ", ".join(pieces.keys()))
+	t.check(pieces.has("shape:hood") and pieces.has("shape:" + LowpolyAssembler.BEARD) and pieces.has("shape:ponytail"),
+		"the cloak's hood, the beard that hangs and the ponytail's tail are drawn", ", ".join(pieces.keys()))
 	var named := " ".join(lp.figure.warnings)
-	t.check(not named.contains("hood") and not named.contains("long_beard"),
+	t.check(not named.contains("hood") and not named.contains("beard"),
 		"and nothing is left out for want of a low-poly form", named)
 	t.check(pv._summary.text.contains("Wearing:") and pv._summary.text.contains("masculine short"),
 		"and a summary of what is on, naming the body", pv._summary.text)
@@ -2408,7 +3073,7 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 		return ", ".join(names)
 	t.check(pages.call(ed.clothes) == "Item, Regions, Shapes, Colors"
 		and pages.call(ed.preview) == "Who, Face & hair, Clothes, Held"
-		and pages.call(ed.items) == "Item, Drawing, Grip, Hang, Colors",
+		and pages.call(ed.items) == "Item, Drawing, Grip, Hang, Fit, Colors",
 		"the pages of each tab", "%s / %s / %s" % [pages.call(ed.clothes), pages.call(ed.preview), pages.call(ed.items)])
 	t.check(ed.clothes._list.get_parent() == ed.clothes.top and not ed.clothes._list._list.auto_height,
 		"the Clothes tab's list of items stays in sight above its pages")
@@ -2661,9 +3326,10 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 					skin = skin or (poly["color"] as Color).is_equal_approx(GameColors.skin_tones(farmer.skin_tone)[1])
 			t.check(skin and (ws as Workspace).view.lowpoly_rig.figure.body_id == "male_heavy",
 				"%s shows the current character (its body, its skin)" % (ws as Workspace).title())
-	t.check(disabled_on == (["Items"] as Array[String]) and ed._who_pick.get_item_text(ed._who_pick.selected) == "Farmer",
-		"the selector is grayed out on the Items tab, where an item is shown on its own, and nowhere else; it still "
-		+ "says who is current", str(disabled_on))
+	t.check(disabled_on == (["Items", "Archetypes"] as Array[String])
+		and ed._who_pick.get_item_text(ed._who_pick.selected) == "Farmer",
+		"the selector is grayed out on the Items tab, where an item is shown on its own, and on the Archetypes tab, "
+		+ "where the people are rolled, and nowhere else; it still says who is current", str(disabled_on))
 
 	# On the tabs that make parts, another body is a try-on: it changes nothing of the character.
 	ed.show_tab("Clothes")

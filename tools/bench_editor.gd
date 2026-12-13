@@ -86,8 +86,8 @@ func _run() -> void:
 	shapes.worn = [{"item": "tunic", "palette": "default"}]
 	shapes.hair = HairSettings.style_values("Ponytail")
 	shapes.facial = {"mustache": "medium", "sideburns": "medium", "goatee": "medium", "cheeks": "medium"}
-	shapes.features = [{"item": "long_beard", "palette": "default"}]
-	_time("ponytail, full beard and long beard", func() -> void: LowpolyAssembler.assemble(library, shapes))
+	shapes.beard_hang = 3                                 # from the jaw: the cheeks have hair
+	_time("ponytail, full beard and a beard that hangs", func() -> void: LowpolyAssembler.assemble(library, shapes))
 
 	print("\nshowing a figure (LowpolyRig), no editor:")
 	var rig := LowpolyRig.new()

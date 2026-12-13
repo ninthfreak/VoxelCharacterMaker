@@ -68,13 +68,43 @@ extends RefCounted
 ##  17  a saved character has an eye size (owner, 2026-12; LowpolyFace.size_of): "eye_size", a step from -1 to 1, 10%
 ##      a step, the eyes drawn that much bigger or smaller about their own middles. An older file's character is at
 ##      0, as it was.
-##  18  a saved character has its ears (owner, 2026-12; LowpolyLibrary.ear_kinds): "ears", "usual" or "small". An
-##      older file's character has the usual ears.
+##  18  a saved character has its ears (owner, 2026-12; LowpolyLibrary.ear_kinds): "ears", "usual", "small", "large"
+##      or "pointed" (the last two since 2026-12, with no change to the file). An older file's character has the usual
+##      ears.
+##  19  a saved character can have long lashes (owner, 2026-12; LowpolyFace.LONG_LASH, FLICKS): "long_lashes", yes or
+##      no. An older file's character has the usual lashes.
+##  20  a saved character's mustache has a shape (owner, 2026-12; FacialHairSettings.MUSTACHE_SHAPES):
+##      "mustache_shape", full, toothbrush, pencil or walrus. An older file's character has the full one, as it had.
+##  21  a saved character's beard can hang below the chin (owner, 2026-12): "beard_hang", 0 for none or 1 to 5, and
+##      "beard_tip", 0 blunt to 3 pointed (4, spreading, since 24). With hair on the cheeks it grows from the whole jaw, otherwise from the
+##      chin. There is no long beard item: an older file's face accessories with a long beard are left out as it is
+##      read, and a character that wore one has its length as the hang and its point as the tip (its width, its lean
+##      and a color of its own are lost; it is the hair color now). A long beard on any other item is left off it.
+##  22  hats made of parts (owner, 2026-12; LowpolyHat): a clothing item can be "made_of_parts" (yes), with the
+##      "parts" a held item has and a "band", how high on the head it sits. An older file has none, and reads as it
+##      did.
+##  23  three more special shapes, for a suit (owner, 2026-12; LowpolyFront): "front" (an open front: "depth", "lapels",
+##      "cutaway"), "collar" ("style") and "tie" ("kind"), and a skirt's length can be "to_seat" (a tailcoat's tails).
+##      An older file has none, and reads as it did.
+##  24  a beard's tip can be 4, spreading (owner, 2026-12; FacialHairSettings.SPREADING): from the cheeks it goes out
+##      to a broad end, as Karl Marx's does. An older file has none, and reads as it did; an older build does not open a
+##      file that has it, rather than draw it pointed.
+##  25  a saved character can have age lines (owner, 2026-12; LowpolyAge): "age_lines", "none", "middle_aged",
+##      "senior" or "elderly". An older file's character has none.
+##  26  a saved character can be a child (owner, 2026-12; SPEC.md section 0, "Children"): "body_child", yes or no. Its
+##      body type, build and short are kept under it. An older file's character is not a child.
+##  27  archetypes (owner, 2026-12; Archetype, SPEC.md section 7.8): "archetypes", id -> a kind of person the game
+##      makes many of, which rolls a character from a number. An older file has none.
+##  28  a saved character can have muscle lines (owner, 2026-12; LowpolySkin): "muscle", "none" or "slight"; and an
+##      archetype can roll them. An older file's character has none.
+##  29  a saved character has genitals (owner, 2026-12; LowpolySkin.GENITALS_CHOICES): "genitals", "body" (the same as
+##      its body type), "masculine", "feminine" or "none"; and an archetype rolls them. An older file's character
+##      has "body".
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 18                 ## 18: a character has its ears (17: an eye size; 16: a scale; 15: its body...)
+const VERSION := 29                 ## 29: genitals (28: muscle lines; 27: archetypes; 26: a child...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed
@@ -91,6 +121,10 @@ var outfits: Dictionary = {}
 
 ## character id -> CharacterDef: saved characters, made in the Preview tab and built by the game (GameCharacter)
 var characters: Dictionary = {}
+
+## archetype id -> Archetype: kinds of person the game makes many of, each a recipe that rolls a character from a
+## number (`roll`; GameCharacter.setup_rolled). One can stand under another.
+var archetypes: Dictionary = {}
 
 ## The gas mask's palettes, made on the Misc tab: name -> {part: color name} (MaskSettings.GAS_ROLES). A character
 ## with a gas mask names one.
@@ -113,6 +147,7 @@ static func create_default() -> Wardrobe:
 	w.eye_sets[standard.id] = standard
 	w._add_starter_characters()
 	w._add_starter_masks()
+	w.archetypes = Archetype.all_from_json(Archetype.STARTERS)
 	w.dirty = false
 	return w
 
@@ -155,6 +190,8 @@ func _add_starter_clothes() -> void:
 	trousers.palettes = {
 		"default": {"cloth": "warm gray 3", "trim": "warm gray 3"},
 		"denim": {"cloth": "blue 3", "trim": "blue 3"},
+		"charcoal": {"cloth": "sage 1", "trim": "sage 1"},
+		"black": {"cloth": "warm gray 1", "trim": "warm gray 1"},
 	}
 	for key in ["waist.L.F", "waist.L.B", "hips.L.F", "hips.L.B", "upper_thigh.L", "lower_thigh.L", "shin.L"]:
 		trousers.set_region(key, "cloth", 0)
@@ -285,6 +322,75 @@ func _add_starter_clothes() -> void:
 	cloak.set_special_param(hood_at, "raised", false)
 	add_item(cloak)
 
+	# A suit (owner, 2026-12): a shirt with a collar, a tie, and a jacket with an open front, its lapels rolled back and
+	# its fronts parted below the button; a waistcoat and a tailcoat for evening wear. Each is its own item, as a dress
+	# is, so a jacket goes over any shirt. The tie is an accessory worn under the waistcoat and the jacket (in the
+	# clothes layer, not over everything as an accessory usually is).
+	var dress_shirt := GarmentItem.create("dress_shirt", "Dress shirt", "top")
+	dress_shirt.roles = ["cloth"]
+	dress_shirt.palettes = {"white": {"cloth": "white"}, "blue": {"cloth": "blue 5"}}
+	for key in ["collar.L.F", "collar.L.B", "upper_chest.L.F", "upper_chest.L.B", "lower_chest.L.F",
+			"lower_chest.L.B", "belly.L.F", "belly.L.B", "waist.L.F", "waist.L.B",
+			"shoulder.L", "upper_arm.L", "elbow.L", "forearm.L", "wrist.L"]:
+		dress_shirt.set_region(key, "cloth", 0)
+	dress_shirt.add_special("collar")
+	add_item(dress_shirt)
+
+	for tie in [["necktie", "Necktie", "necktie"], ["bow_tie", "Bow tie", "bow"]]:
+		var t := GarmentItem.create(String(tie[0]), String(tie[1]), "accessory")
+		t.layer = GarmentItem.DEFAULT_LAYER
+		t.roles = ["tie"]
+		t.palettes = {"red": {"tie": "red 2"}, "black": {"tie": "warm gray 1"}, "blue": {"tie": "blue 3"},
+			"white": {"tie": "white"}}
+		var at := t.add_special("tie")
+		t.set_special_param(at, "kind", String(tie[2]))
+		add_item(t)
+
+	var waistcoat := GarmentItem.create("waistcoat", "Waistcoat", "top")
+	waistcoat.roles = ["cloth"]
+	waistcoat.palettes = {"charcoal": {"cloth": "sage 1"}, "white": {"cloth": "white"}, "black": {"cloth": "warm gray 1"}}
+	for key in ["upper_chest.L.F", "upper_chest.L.B", "lower_chest.L.F", "lower_chest.L.B",
+			"belly.L.F", "belly.L.B", "waist.L.F", "waist.L.B"]:
+		waistcoat.set_region(key, "cloth", 1)
+	var vest_front := waistcoat.add_special("front")
+	waistcoat.set_special_param(vest_front, "depth", "to_chest")
+	waistcoat.set_special_param(vest_front, "lapels", 0)
+	waistcoat.set_special_param(vest_front, "cutaway", 0)
+	add_item(waistcoat)
+
+	var jacket := GarmentItem.create("suit_jacket", "Suit jacket", "top")
+	jacket.layer = "outer"
+	jacket.roles = ["cloth"]
+	jacket.palettes = {"charcoal": {"cloth": "sage 1"}, "navy": {"cloth": "blue 1"}, "tan": {"cloth": "warm gray 5"}}
+	for key in ["collar.L.F", "collar.L.B", "upper_chest.L.F", "upper_chest.L.B", "lower_chest.L.F",
+			"lower_chest.L.B", "belly.L.F", "belly.L.B", "waist.L.F", "waist.L.B", "hips.L.F", "hips.L.B",
+			"shoulder.L", "upper_arm.L", "elbow.L", "forearm.L", "wrist.L"]:
+		jacket.set_region(key, "cloth", 1)
+	jacket.add_special("front")
+	add_item(jacket)
+
+	# Tails: the jacket stops at the waist, its front cut away wide, and a skirt to the seat parts as far behind it.
+	var tailcoat := GarmentItem.create("tailcoat", "Tailcoat", "top")
+	tailcoat.layer = "outer"
+	tailcoat.roles = ["cloth"]
+	tailcoat.palettes = {"black": {"cloth": "warm gray 1"}, "navy": {"cloth": "blue 1"}}
+	for key in ["collar.L.F", "collar.L.B", "upper_chest.L.F", "upper_chest.L.B", "lower_chest.L.F",
+			"lower_chest.L.B", "belly.L.F", "belly.L.B", "waist.L.F", "waist.L.B",
+			"shoulder.L", "upper_arm.L", "elbow.L", "forearm.L", "wrist.L"]:
+		tailcoat.set_region(key, "cloth", 1)
+	var tails_front := tailcoat.add_special("front")
+	tailcoat.set_special_param(tails_front, "lapels", 3)
+	tailcoat.set_special_param(tails_front, "cutaway", 3)
+	tailcoat.palettes["black"]["lapel"] = "warm gray 2"
+	var tails := tailcoat.add_special("skirt")
+	var tail_settings := {"length": "to_seat", "flare": 0, "panels": "four", "opening": "front", "waistband": false,
+		"hem_trim": false}
+	for key in tail_settings.keys():
+		tailcoat.set_special_param(tails, String(key), tail_settings[key])
+	for palette in tailcoat.palettes.values():
+		(palette as Dictionary)["hem"] = (palette as Dictionary)["cloth"]      # no trim: the hem in the cloth's color
+	add_item(tailcoat)
+
 	outfits["everyday"] = [
 		{"item": "boots", "palette": "default"},
 		{"item": "trousers", "palette": "default"},
@@ -317,6 +423,21 @@ func _add_starter_clothes() -> void:
 		{"item": "shirt", "palette": "default"},
 		{"item": "suspenders", "palette": "default"},
 	]
+	outfits["suit"] = [
+		{"item": "boots", "palette": "default"},
+		{"item": "trousers", "palette": "charcoal"},
+		{"item": "dress_shirt", "palette": "white"},
+		{"item": "necktie", "palette": "red"},
+		{"item": "suit_jacket", "palette": "charcoal"},
+	]
+	outfits["white tie"] = [
+		{"item": "boots", "palette": "default"},
+		{"item": "trousers", "palette": "black"},
+		{"item": "dress_shirt", "palette": "white"},
+		{"item": "bow_tie", "palette": "white"},
+		{"item": "waistcoat", "palette": "white"},
+		{"item": "tailcoat", "palette": "black"},
+	]
 	outfits["overalls"] = [
 		{"item": "boots", "palette": "default"},
 		{"item": "trousers", "palette": "denim"},
@@ -341,13 +462,10 @@ func _skirt_item(id: String, label: String, settings: Dictionary) -> GarmentItem
 
 
 func _add_starter_features() -> void:
-	# (Hair and facial hair are no items: a character has a few values for each, HairSettings and FacialHairSettings.)
-	# A face accessory: optional, hung under the chin, worn with facial hair or without.
-	var long_beard := GarmentItem.create_feature("long_beard", "Long beard", "face_accessory")
-	long_beard.roles = ["hair"]
-	long_beard.palettes = {"default": {"hair": GameColors.REF_HAIR}}
-	long_beard.add_special("long_beard")
-	add_item(long_beard)
+	# None: hair and facial hair, a beard that hangs among them, are no items (a character has a few values for each,
+	# HairSettings and FacialHairSettings). The face accessory slot is kept for what may come; the long beard was in it
+	# until 2026-12.
+	pass
 
 
 # -------------------------------------------------------------------- items --
@@ -366,6 +484,8 @@ func remove_item(item_id: String) -> void:
 				worn.remove_at(i)
 	for character_id in characters.keys():
 		(characters[character_id] as CharacterDef).drop_item(item_id)
+	for archetype_id in archetypes.keys():
+		(archetypes[archetype_id] as Archetype).drop_item(item_id)
 	mark_dirty()
 
 
@@ -389,6 +509,21 @@ func item_ids_by_draw_order(p_slot: String = GarmentItem.CLOTHES) -> Array[Strin
 	return ids
 
 
+## Ids of the items one tab of the editor makes (GarmentItem.made_on: HELD for the Items tab, held items and hats
+## made of parts; CLOTHES for the Clothes tab, clothing of regions), in the same order.
+func item_ids_made_on(p_maker: String) -> Array[String]:
+	var pool: Array[String] = item_ids_by_draw_order(p_maker)
+	if p_maker in [GarmentItem.HELD, GarmentItem.CLOTHES]:
+		pool = item_ids_by_draw_order(GarmentItem.HELD)
+		pool.append_array(item_ids_by_draw_order(GarmentItem.CLOTHES))
+	var ids: Array[String] = []
+	for k in pool:
+		if (items[k] as GarmentItem).made_on() == p_maker:
+			ids.append(k)
+	return ids
+
+
+## Every item worn as clothing (hats made of parts too): what a character can wear.
 func clothing_ids() -> Array[String]:
 	return item_ids_by_draw_order(GarmentItem.CLOTHES)
 
@@ -474,8 +609,8 @@ func eye_role_color(eye_set_id: String, palette: String, role: String, eye_color
 	return GameColors.eye_color(eye_color) if named == GameColors.REF_EYE else GameColors.color(named)
 
 
-## Rename one of an item's palettes, and with it every mention of it: in the saved outfits and on the saved
-## characters, so that whatever wore it still does. False (and nothing changed) if it cannot be: no such item or
+## Rename one of an item's palettes, and with it every mention of it: in the saved outfits, on the saved characters
+## and in the archetypes' kit, so that whatever wore it still does. False (and nothing changed) if it cannot be: no such item or
 ## palette, or the new name is empty or taken.
 func rename_palette(item_id: String, old_name: String, new_name: String) -> bool:
 	var it := item(item_id)
@@ -491,6 +626,8 @@ func rename_palette(item_id: String, old_name: String, new_name: String) -> bool
 				e["palette"] = new_name
 	for character_id in characters.keys():
 		(characters[character_id] as CharacterDef).rename_palette(item_id, old_name, new_name, was_first)
+	for archetype_id in archetypes.keys():
+		(archetypes[archetype_id] as Archetype).rename_palette(item_id, old_name, new_name)
 	mark_dirty()
 	return true
 
@@ -573,7 +710,7 @@ func unique_character_id(base: String) -> String:
 func _add_starter_characters() -> void:
 	var traveler := CharacterDef.create("traveler", "Traveler")
 	traveler.body_id = "female_average"
-	traveler.head_shape = "oval"
+	traveler.head_shape = "diamond"
 	traveler.skin_tone = "tan"
 	traveler.hair_color = "black"
 	traveler.set_hair(HairSettings.style_values("Ponytail"))
@@ -597,7 +734,7 @@ func _add_starter_characters() -> void:
 	elder.skin_tone = "brown"
 	elder.hair_color = "gray"                            # balding: gray round the sides, and his beard and his brows
 	elder.set_hair(HairSettings.style_values("Balding"))
-	elder.accessory_id = "long_beard"
+	elder.beard_hang = 3                                 # from the chin: he has no hair on his cheeks
 	elder.worn = outfit("robe")
 	add_character(elder)
 
@@ -609,6 +746,69 @@ func _add_starter_characters() -> void:
 	villager.hair_color = "auburn"
 	villager.worn = outfit("dress")
 	add_character(villager)
+
+
+# --------------------------------------------------------------- archetypes --
+
+## Add an archetype, or put one in the place of the one with its id. The group it stands under is added first: an
+## archetype under a group that is not there, or under itself, stands under none (Archetype.mend).
+func add_archetype(kind: Archetype) -> void:
+	archetypes[kind.id] = kind
+	Archetype.mend(archetypes)
+	mark_dirty()
+
+
+## Take an archetype out, and with it every group under it.
+func remove_archetype(archetype_id: String) -> void:
+	if not archetypes.has(archetype_id):
+		return
+	archetypes.erase(archetype_id)
+	for below in Archetype.under(archetypes, archetype_id):
+		remove_archetype(below.id)
+	mark_dirty()
+
+
+func archetype(archetype_id: String) -> Archetype:
+	return archetypes.get(archetype_id, null) as Archetype
+
+
+## Ids of the archetypes as a tree reads: each group, then those under it, every level by name.
+func archetype_ids(under: String = "") -> Array[String]:
+	var level: Array[Archetype] = Archetype.under(archetypes, under)
+	level.sort_custom(func(a: Archetype, b: Archetype) -> bool: return a.name.naturalnocasecmp_to(b.name) < 0)
+	var out: Array[String] = []
+	for kind in level:
+		out.append(kind.id)
+		out.append_array(archetype_ids(kind.id))
+	return out
+
+
+func unique_archetype_id(base: String) -> String:
+	return _unique(base, archetypes, "archetype")
+
+
+## Give an archetype another id, and the groups under it their parent by it. Returns the id it has afterwards (the
+## old one, if the new one is taken or there is no such archetype). Its people are other people from then on: the
+## id is in everybody's dice (Archetype.roll), so this is for an archetype nobody has used yet (the editor: one
+## whose id was made for a name nobody chose).
+func reid_archetype(old_id: String, new_id: String) -> String:
+	var kind := archetype(old_id)
+	if kind == null or new_id.is_empty() or new_id == old_id or archetypes.has(new_id):
+		return old_id
+	archetypes.erase(old_id)
+	kind.id = new_id
+	archetypes[new_id] = kind
+	for other in archetypes.values():
+		if (other as Archetype).parent == old_id:
+			(other as Archetype).parent = new_id
+	mark_dirty()
+	return new_id
+
+
+## A person of an archetype: a character of its own, not added to the wardrobe; the same number gives the same
+## person (Archetype.roll). Null if there is no such archetype.
+func roll(archetype_id: String, number: int) -> CharacterDef:
+	return Archetype.roll(archetypes, archetype_id, number, self)
 
 
 # ------------------------------------------------------------- masks (Misc) --
@@ -713,6 +913,10 @@ func to_json() -> Dictionary:
 	for character_id in characters.keys():
 		characters_out[String(character_id)] = (characters[character_id] as CharacterDef).to_json()
 
+	var archetypes_out := {}
+	for archetype_id in archetypes.keys():
+		archetypes_out[String(archetype_id)] = (archetypes[archetype_id] as Archetype).to_json()
+
 	var gas_out := {}
 	for name in gas_palettes.keys():
 		gas_out[String(name)] = MaskSettings.clean_palette(gas_palettes[name])
@@ -729,6 +933,7 @@ func to_json() -> Dictionary:
 		"eye_sets": eyes_out,
 		"outfits": outfits_out,
 		"characters": characters_out,
+		"archetypes": archetypes_out,
 		"gas_mask_palettes": gas_out,
 		"mask_textures": textures_out,
 	}
@@ -803,6 +1008,21 @@ static func from_json(data: Dictionary) -> Wardrobe:
 			if raw_held[item_id3] is Dictionary:
 				w.items[String(item_id3)] = GarmentItem.from_json(String(item_id3), raw_held[item_id3], GarmentItem.HELD)
 
+	# Before version 21 a long beard was a face accessory: it is the character's own now (beard_hang, beard_tip).
+	var old_beards := {}                                 ## a long beard item's id -> its settings
+	if version < 21:
+		for item_id4 in w.items.keys():
+			var it4: GarmentItem = w.items[item_id4]
+			var kept: Array = []
+			for sp in it4.specials:
+				if String((sp as Dictionary).get("type", "")) != SpecialItem.OLD_BEARD:
+					kept.append(sp)
+				elif it4.is_feature() and not old_beards.has(item_id4):
+					old_beards[item_id4] = (sp as Dictionary).get("params", {})
+			it4.specials = kept
+			if old_beards.has(item_id4):
+				w.items.erase(item_id4)
+
 	var raw_eyes: Dictionary = data.get("eye_sets", {})
 	for set_id in raw_eyes.keys():
 		w.eye_sets[String(set_id)] = EyeSet.from_json(String(set_id), raw_eyes[set_id])
@@ -829,7 +1049,16 @@ static func from_json(data: Dictionary) -> Wardrobe:
 				var wore := String((raw_one as Dictionary).get("hair_id", ""))
 				if version < 14 and old_hair.has(wore):
 					_from_old_hair(c, old_hair[wore], String((raw_one as Dictionary).get("hair_palette", "")), version)
+				if old_beards.has(c.accessory_id):
+					var p: Dictionary = old_beards[c.accessory_id]
+					c.beard_hang = clampi(LowpolyShapes._whole(p.get("length", 3), 3), 1, FacialHairSettings.HANG_MAX)
+					c.beard_tip = clampi(LowpolyShapes._whole(p.get("point", 2), 2), 0, FacialHairSettings.TIP_MAX)
+					c.accessory_id = ""
+					c.accessory_palette = ""
 				w.characters[String(character_id)] = c
+
+	if data.get("archetypes") is Dictionary:                    # version 27
+		w.archetypes = Archetype.all_from_json(data["archetypes"])
 
 	# Version 13. An older file has neither: it opens with the starters.
 	if data.get("gas_mask_palettes") is Dictionary and data.get("mask_textures") is Dictionary:

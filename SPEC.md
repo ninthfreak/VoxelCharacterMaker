@@ -106,33 +106,162 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     (`lowpoly/renders/eye_sizes.png`, row 4).
   - The mouth and the mustache stay clear of the eyes at every size. Between a straight mouth and the bottoms of the
     eyes there is 0.75 at the usual size and 0.48 at the larger, for a mustache (`lowpoly/check.py`).
-  - **At the larger size the top edge of a beard's cheeks touches the bottom of the eye**, a sliver 0.020 deep (0.85 mm
-    life size), on every head: the eye is drawn over stubble and a short beard, which lie flush, and its lowest point is
-    just behind the top edge of a medium or long one. Left so (owner, 2026-12: "The beard thing is fine") rather than lower the cheeks of every beard; the check
-    holds it to 0.025.
+  - **A beard stays clear of the eyes at every size.** At the larger size the top edge of the cheeks touched the
+    bottom of the eye by 0.020 (left so: "The beard thing is fine") until the cheek line was lowered for the hanging
+    beard (2026-12, section 5.1); it is now about 0.75 below it, and the check holds that nothing reaches the eyes.
   - The file keeps the step (version 17, `eye_size`); an older character's eyes are the usual size.
-- **A character also has its ears** (owner, 2026-12): **usual** or **small**. The old ear, a wedge sloping down to
-  its tip, was replaced ("I don't like the way the top of the ear is a downward slope"). The new one is a
-  "Mr. Potato Head" ear, low-poly: seen from the front, an **upright octagon**, the same top and bottom ("a simple,
-  cartoony, representation that reads properly as what it's supposed to be"), **thin** ("thin over thick"), not
-  tilted ("the tilt it's at makes it look asymmetrical when viewed face on").
+- **A character can have long eyelashes** (owner, 2026-12: "a toggle option for long eyelashes. I don't want them to
+  be especially long, but enough to be noticeable"; chosen from a mock-up of three styles: "I like B the best"). A yes
+  or no, the person's own like the eye size. Long lashes are **the lash line 1.25 times as thick, and three short
+  flicks at its outer end** (`LowpolyFace.LONG_LASH`, `FLICKS`), in the eye set's line color, flat on the face like
+  the line. The other two styles were a bolder line with one wing (it reads as eyeliner) and a thin strip standing
+  out of the face (from the front only a lumpy line; turned, the far eye's stuck out past the face like a blade).
+  - Each flick is a thin triangle standing on the top edge of the eye under the upper lid, 0.55, 1.0 and 1.45 cells
+    in from the outer edge of the eye's outline, 0.85, 0.72 and 0.58 rows long, leaning out from square to the lid's
+    edge by 52, 36 and 22 degrees. They follow the upper lid as the line does: where it comes down they come down
+    with it, and they lean as it is tilted. They grow and shrink with the eye.
+  - **The brow is drawn over what it lies on**, as over the eye: only in the sad face, whose brow comes down at its
+    outer end, does it meet a flick, and hides 0.02 of its tip.
+  - **Nothing of the eye goes past the side of the flat part of the face** (6 from the center line): at the larger
+    eye size the outer flick's tip is cut off there, 0.09 of it (4 mm life size; 0.26 when sad); at the usual size
+    only the sad face's, by 0.005. No other part of an eye reaches it.
+  - Glasses and masks stay as they are; the lashes are behind both, and show through a mask's eye holes. On deep skin
+    they show less, as the lash line always has (`lowpoly/renders/lashes.png`).
+  - A pair of eyes is 26 to 38 triangles more with them (90 to 204). The file keeps it (version 19,
+    `long_lashes`); an older character has the usual lashes.
+- **A character also has its ears** (owner, 2026-12): **usual**, **small**, **large** or **pointed**. The old ear, a
+  wedge sloping down to its tip, was replaced ("I don't like the way the top of the ear is a downward slope"). The
+  new one is a "Mr. Potato Head" ear, low-poly: seen from the front, an **upright octagon**, the same top and bottom
+  ("a simple, cartoony, representation that reads properly as what it's supposed to be"), **thin** ("thin over
+  thick"), not tilted ("the tilt it's at makes it look asymmetrical when viewed face on").
   - The usual ear is **2.4 tall** and the small one **1.8** ("For the standard ear, 2.4 will work. Small ear can be
     about the size of 1.8"); both **1.4 wide** (out from the head) and **0.8 deep**, the corners cut so all eight
     sides are even, about the same middle (height 32.575, a little under the middle of the eyes, 33).
   - Its front face lies in the plane of the head's side seam, 1 mm in front of it, so it faces forward: from the
-    front it is the octagon, from the side a thin edge. It stands straight out and runs straight back. Its inner edge is pushed 0.1 into the head; it is a
-    separate closed piece, and nothing of the head is cut for it. The owner offered "the same connection area to
+    front it is the octagon, from the side a thin edge. It stands straight out and runs straight back. Its inner
+    edge is pushed 0.1 into the head; it is a separate closed piece, and nothing of the head is cut for it. The owner offered "the same connection area to
     the head if that makes design simpler": it does not, so the small ear is the usual one made smaller.
-  - It stands at most 1.40 off the head, under the 1.5 a bob stands off, so a bob still covers it.
-  - Every head file has both kinds; a character's head is the file with the other kind left out
-    (`LowpolyLibrary.head(shape, ears)`, `heads.py` `with_ears`). Glasses rest on the top of whichever it has, and a
-    gas mask's straps go round them.
+  - The usual and the small ear stand at most 1.40 off the head, under the 1.5 a bob stands off, so a bob covers them.
+  - **Large and pointed** were mocked up on the same rule and chosen from the sheet (`docs/NOTES.md` 4zzzh; owner:
+    "Build larger 1.3 and pointed elf"). The **large** ear is the usual octagon 1.3 times as big each way (1.82 wide,
+    3.12 tall), about the same middle. The **pointed** ear is the usual ear below its point: the same bottom, root
+    and inner edge, its upper outer side drawn into one point 0.55 out past its outer side and 0.9 above its top
+    (seven corners, 3.3 tall). Both stand further off the head than a bob (the large 1.8, the pointed 2.0), so they
+    show through one, and that is as it should be (owner: "If a hairdo naturally covers all or part of an ear,
+    that's fine. That's how normal hair works. We don't need special treatment, hair gets priority and ears can
+    partially stick through."): hair is never made to make room for an ear, nor to cover one. A raised hood stands
+    clear of every kind, a little wider over the pointed one.
+  - In `heads.py` each kind is an outline (`EAR_KINDS`), out from its inner edge and up from the ear's middle; the
+    front, back and sides are made from it the same way for every kind.
+  - Every head file has every kind; a character's head is the file with the other kinds left out
+    (`LowpolyLibrary.head(shape, ears)`, `heads.py` `with_ears`). The pointed ear shares the usual one's corners
+    below its point.
+  - A gas mask's upper strap goes over the ear's top **where it meets the head** (`ear_rest`, in the head file for
+    each kind): the top of the octagons; on the pointed ear the usual ear's top, under the point. The lower strap
+    goes under the ear's bottom. The arms of glasses rest on the ear's **highest point under the arm**: the top of an
+    octagon; on the pointed ear where the arm crosses the edge rising to the point (0.13 to 0.38 above the usual
+    ear's top, more for thick frames), so it neither climbs to the tip nor cuts into the ear.
   - Hair on the sides still ends at 34.175 above the ear, and on a bald head sideburns still stop there
     (`ABOVE_EAR`, which was the old ear's top), so there is skin between them and the ear's top (33.775 usual,
-    33.475 small). Left so: moving that line changes every hair style.
+    33.475 small, 34.135 large). Left so: moving that line changes every hair style. The point (34.675) stands out
+    through hair on the sides there.
   - An item that covers the back of the mid head (`mid_head.*.B`) covers round the ear, and the ear stands through
     it. Nothing does that today: caps end at 31 and in front of the ear's plane, and the hood is a shape of its own.
   - The file keeps the kind by name (version 18, `ears`); an older character has the usual ears.
+- **A character can show its age: age lines** (owner, 2026-12: "a facial aging feature, to better convey a
+  character's age. A handful of proper aging lines on the face should do it"). The person's own, like the eye size:
+  **none**, **middle-aged**, **senior** or **elderly** (`lowpoly/age.py`, `LowpolyAge`). Chosen from a mock-up of
+  three levels in two line weights: the bolder weight, with middle-aged "a bit more subtle ... slightly lighter
+  shade", the mock-up's oldest "Elderly looks fine, but let's call it Senior", and a last stage, Elderly, "beyond
+  your sample. Just a little bit."
+  - **What each age draws.** Middle-aged: two short lines across the forehead, a short smile line beside each corner
+    of the mouth, two crow's feet at each eye. Senior: the forehead lines longer, two frown lines between the brows,
+    a line under each eye, the smile lines longer, three crow's feet. Elderly: a third forehead line, a second line
+    under each eye, the smile lines on down past the mouth, four crow's feet, and every line a little longer and about
+    a tenth thicker than a senior's.
+  - **The color is the character's own skin, darker** (owner: "Are the colors of the lines based on the skin color?
+    If not, they should be."): the skin color times a shade for each age, lightest when middle-aged (`SHADES`). The
+    lines are lit as the skin is, like the mouth, so on the deepest skins they show less.
+  - **They lie on the head's bare skin as the game draws it.** A line is a tapered strip worked out flat in a view of
+    the head (from the front; the crow's feet from 58 degrees round the side, so they go round the corner of the
+    face), then each piece of it over one of the skin's drawn triangles is put in that triangle's plane, 0.05 toward
+    the viewer. So a line follows every crease of every head shape, and nothing of the head is in front of it.
+  - **Hair, facial hair and garments cover them**: where any of them has claimed the skin (bangs, stubble, a beard, a
+    hat made of regions) there is no skin, so no line. Glasses and masks are in front of them, as of the face.
+  - The lines under the eyes and the crow's feet are placed from the eye's middle and grow with the eye's size; the
+    rest are at the head's own heights. None of them reaches an eye, a brow or the mouth, in any lid state or mouth
+    (`check.py`). The face moves; the lines stay where they are.
+  - A face is at most 52, 114 and 170 triangles more (middle-aged, senior, elderly; on the round head 44, 94, 142).
+    They are made with the face, not the clothes: a change of age redraws only the face.
+  - The file keeps it by name (version 25, `age_lines`); an older character has none.
+- **Skin marks: the body's bare skin is not blank** (owner, 2026-12: "We should add belly buttons, nipples, and
+  similar details to the character skins for when they are wearing partially revealing clothing. Some very slight
+  muscle definition could be added here. I don't want them as 3d body mesh details, just part of the texture on
+  top"; and "Body age marks similar to the face also wouldn't be a bad addition"). `lowpoly/skin.py`, `LowpolySkin`.
+  - **One skin for every body type** (owner, 2026-12: "Ideally I'd like a single skin that works on all body
+    types"). Nothing in the marks asks about the body type, or whether a chest is a bust or flat: the same marks,
+    placed from each body's own measures. **Do not add a mark, a size or a shade for one body type.** (The shape
+    at the front, below, is the character's own choice; it only starts as the body type's.)
+  - **Everyone** has a belly button (an oval) and two nipples. **A child** has the belly button alone.
+  - **Everyone but a child also has a patch of pubic hair and, at the back, a dot low between the cheeks** (the
+    anus), for a gag (owner, 2026-12: "On the skin, I think I want a hint of genitals/and or pubic hair, possibly
+    an anus. If they are ever exposed in the game, I'd put a blurring effect over them, so there doesn't need to be
+    detail here. It's all for a visual gag. But there needs to be something to blur, to make the visual humor
+    work"). The patch is in the character's own hair color; the dot is the belly button's shade. Of three
+    mock-ups of the front (hair alone; hair and a short line; hair and a small shape) the owner chose the hair
+    alone ("A is probably best"): it asks nothing about the body type. No control: clothes cover them, as any
+    mark. **The blur is the game's to draw**; the editor shows them as they are. Never on a child.
+  - **The shape at the front (genitals) is the person's own: the same as the body type, masculine, feminine or
+    none** (owner, 2026-12, after the patch: "There should probably be a tacked on shape for genitals, one
+    masculine (penis and testicles) and one feminine (pubic mound, slightly raised, with line in the middle.)
+    Again, doesn't have to be detailed, just for something to be behind the blur"; and, asked whether it follows
+    the body type or is the character's choice: "B, with a "none" choice"). It is the one thing on the skin that
+    is real polygons standing out from the body: asked for by name, so the exception to "I don't want them as 3d
+    body mesh details".
+    - *Masculine*: a shaft hanging in front of a rounder shape, 66 triangles, 1.3 times the first mock-up ("The
+      male part should probably be larger"; and on the pictures of it at that size: "I think that will do"). *Feminine*: a low mound with a line down its middle, 52 triangles.
+      In the skin's own color, shaded round as the skin is; the line in the belly button's shade.
+    - **A character starts with "the same as the body type"**: masculine above the middle of the body type (51
+      to 100), feminine at the middle and below. A new character and one from an older file so have one with no
+      choice made, and it changes with the body type slider. Masculine, Feminine or None, once chosen, stands
+      whatever the body type.
+    - Placed from the body (heights by the hips band, how deep by the body's own skin at the middle), and every
+      corner follows the pelvis alone.
+    - **Shown only on bare skin**: 98% of a small disc of skin at the middle must be bare. Anything worn over
+      the hips (trousers, a skirt, a robe's skirt) has that skin, and the shape is not there at all: no garment
+      has a rule for it and nothing pokes through cloth.
+    - **Never on a child**, whatever is chosen (the choice is kept). Not in a print. The blur is the game's.
+    - **An archetype rolls it**: section 7.8.
+  - **Muscle lines are the person's own: none or slight**, none to start with. Slight draws the collarbones and a
+    short line down the middle of the chest; on the back a line down the spine and one for each shoulder blade.
+  - **Age lines reach the body** for a senior and an elderly character: a crease across the belly and a line over
+    each knee; elderly adds a second crease, below the belly button, and a second line over each knee. Middle-aged
+    shows on the face alone.
+  - **Pulled back after the first pictures** (owner: "we'll need to pull back some"). Slight also had three short
+    lines across each side of the belly, a line down it and a line in to each hip: "they don't scale to different
+    body types well and I don't want a lot of special rules so get rid of them". An old bust had a line in the fold
+    under it ("far too dark"): removed, see the next point. Then, for the one skin: the line under each chest
+    muscle (and an old flat chest's lower one) went, since only a flat chest had it, and a bust's slightly larger
+    nipples became everyone's one size.
+  - **They are flat shapes laid on the skin as it is drawn**, as the face's age lines are: worked out in a view from
+    the front or the back, each piece put in its triangle's plane, 0.05 toward the viewer, in the skin's own color
+    made darker (an age mark in the face's age color). So clothes cover them with no rule: where a garment has
+    claimed the skin there is no skin, so no mark. A mark is lit by the way its own triangle faces, not by the
+    rounded shading of the skin round it; on skin that faces down (under a chest) it is darker than the skin beside
+    it whatever its color, so no mark is put there.
+  - **Placed from the body**, since a body is a mix: heights are the average body's, moved to this body's bands;
+    across is a share of the torso's width at that height; the nipples are at the tips of the chest's dome patches
+    (every body has them); the knee lines are placed from the knee.
+  - **They bend with the body**: each corner follows the parts its triangle's corners follow (four at most). Where
+    those move differently (the waist, round a shoulder) a mark stands a little further off the skin, or the inside
+    of a bend would swallow it. In every test pose and clip on the twelve key bodies no corner goes under the skin
+    (`check.py`).
+  - 70 triangles for a belly button, nipples, the patch and the dot; 278 at the most (muscle lines, or elderly with
+    them); the shape at the front adds 66 or 52. They are made with the face, not the clothes: a change of muscle
+    lines, age or genitals dresses nothing again. They are not in a print.
+  - The file keeps muscle lines by name (version 28, `muscle`); an older character has none. An archetype can roll
+    them (section 7.8). It keeps the shape at the front by name too (version 29, `genitals`: "body", "masculine",
+    "feminine" or "none"); an older character has "body", the same as its body type.
 - **Joints: the body is one skin that bends.** Each corner follows one part, or several in a fixed share (blended
   skinning). Rigid pieces with rounded ends were built and compared, and rejected for the body
   (`lowpoly/renders/joints_rigid_or_bend.png`). **Clothing may need to be different** from the body at the joints;
@@ -144,6 +273,28 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   (`MirrorCuts`, `lowpoly/symmetry.py`). Held and carried items, and anything worn on one side, are their own.
 - **Heads are rounded forms**, like the bodies. The first low-poly rebuild, blocks with beveled edges, was too
   blocky.
+- **Five head shapes, bold but the same size** (owner, 2026-12: "a little more cartoony and exaggerated to really
+  emphasize they are different"; then "the original head with added material ... That's the look I want to avoid:
+  one normal head, and a few different silly looking bigger heads"). Each shape moves the round head's material
+  instead of adding to it and holds about its volume (round 100%, boxy 100, diamond 100, strong 108, heart 93); all
+  are 16 tall and no more than 14 deep. Chosen from mock-ups (`docs/NOTES.md` 4zzzk;
+  `lowpoly/renders/head_shapes.png`):
+  - **round** as it was;
+  - **boxy**: a square front over a round back, a little smaller all round (15 wide, 13.6 deep);
+  - **diamond**: widest across the ears and cheeks, narrowing to the chin, its top as round as round's. It took the
+    **oval**'s place; a character saved with the oval opens with the diamond (`LowpolyLibrary.FORMER_HEADS`). Its
+    top was narrower at first, and hair sat on it like a small cap; of three ways round that the owner chose the
+    rounder top, which changes nothing about hair;
+  - **strong**: a smaller crown over a wide, heavy jaw;
+  - **heart**: round's crown and brow, narrowing hard from the cheeks to a pointed chin brought forward (narrowing
+    the bottom, not widening the top: "it currently just reads as 'big forehead'").
+- **The face's lower outer corners are cut** (owner, 2026-12: "another pair of triangle facets to the head, in the
+  outside lower corners of the face ... perfectly symmetrical and placed in the most logical place"). On every head a
+  triangle facet runs from the face's side at the bottom of the ear (31) down to the face's bottom (29), where it is
+  cut in from the side: 1.2 on round, 2 (45 degrees) on the others ("Heart 2 cut 2, and Round cut 1.2"). It uses
+  the head's own rings, so nothing new crosses the face: the ring at 29 has its face corner moved in along the face,
+  and the polygon beside it is two triangles. No eye at any size, with or without long lashes, reaches the cut
+  (`check.py`); facial hair, glasses, masks and hoods are made on the head's own points and follow it.
 - **The face: each eye lies on its own flat patch**, the two patches turned 15 degrees outward and meeting down the
   middle of the face, so that the front of the head is round too (`lowpoly/renders/heads.png`, "B"). This replaces
   section 5's single face plane. The eye box itself is unchanged: 5 wide, 6 tall, a brow row above, the same on
@@ -165,6 +316,35 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   four at one length, an Amish beard all but the mustache (`lowpoly/renders/facial_hair.png`). *(It was an item with
   four parts, each on or off, and one length for all of them, made on a page of its own: "a beard maker which is
   unnecessary when each character can just have those values".)*
+- **The mustache has a shape** (owner, 2026-12: "A proper Adolph Hitler would need the Charlie Chaplin style
+  mustache"): full (the usual), toothbrush (a short block under the nose, the corners of the mouth bare), pencil (a
+  thin line) or walrus (wide and low, over the mouth). One more value on the character beside the mustache's length
+  (`CharacterDef.mustache_shape`, wardrobe file version 20), grayed out on the Character tab while there is no
+  mustache (`lowpoly/renders/mustaches.png`). A handlebar cannot be made this way: its ends would have to leave the
+  face.
+- **A beard can hang below the chin** (owner, 2026-12: Karl Marx's beard grows "not just from the chin but from the
+  whole bottom of the face"). Two more values on the character (`CharacterDef.beard_hang`, `beard_tip`, wardrobe
+  file version 21): how far it hangs (none, upper chest, chest, lower chest, belly, waist) and its tip (blunt,
+  tapered, narrow, pointed; or spreading, below). With hair on the cheeks it grows from the whole jaw, ear to ear; otherwise from the
+  chin. Its color is the hair color. On the Character tab under the four areas; the tip is grayed out while none
+  hangs (`lowpoly/renders/beards_hanging.png`). **It is one piece with the facial hair it grows from** (owner,
+  2026-12, on the first build: it looked "tacked on like a separate piece"; on the rebuild, "these beards look much
+  better"): its top lies on that hair along the beard's own edge on the face, it grows fuller toward the jaw (more at
+  the chin than at the sides), wraps the jaw back to the ear and hangs straight down the throat, with a smooth end.
+  The cheek hair's top edge is lower for it (29.2 beside the mouth to 29.95, from 29.95 to 30.55), chosen from
+  three lines on mock-ups (owner: "build it with lower and smooth"; `docs/NOTES.md` 4zzzt). It took the place of the long beard item (a face accessory with
+  length, width, point and jut): an older file's long beard becomes these two values on each character that wore it,
+  and the item is dropped.
+  **The tip can also be spreading** (owner, 2026-12, on Karl Marx's beard and Ultron's human form's: "The tapering,
+  even a rough subtle taper, is exactly what Ultron and Marx' beards don't do. Their beards just go out"; on the
+  mock-up, "add it as a choice, it's good enough"; wardrobe file version 24, `beard_tip` 4). From its edge on the
+  cheeks its sides go out in one straight line to a broad end, a quarter of a unit wider each side for each unit down,
+  so a longer one is wider at its end; no bulge and no taper. The end is rounded off: an arc seen from the front,
+  rising to the chest seen from the side, rolled under. First in the tip menu. It needs hair on the cheeks: from the
+  chin it is drawn blunt, and the menu grays it out there, saying why; the character keeps it
+  (`lowpoly/renders/beards_hanging.png`; `docs/NOTES.md` 4zzzu). A first mock-up that made a beard fuller instead
+  (standing out further, spreading wider below the jaw and then narrowing) was rejected: "a bulging area in the
+  middle, which looks wrong under any circumstances", and it still tapered.
 - **Hair is the character's own too: a cut, and three parts** (owner, 2026-12, after asking whether hair should
   "be treated completely differently" and seeing mock-ups: "Go ahead and build it"; NOTES 4zzn). Seven values and a
   tie color on a saved character (`HairSettings`, `CharacterDef`), in its hair color:
@@ -191,6 +371,13 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     left off; under a raised hood, hair that hangs is left off too; under a mask (full-face or gas), bangs are left
     off, and are back when it comes off. The cut is the same on both sides, polygon for
     polygon (all but swept bangs). `lowpoly/hair.py`, `core/lowpoly/lowpoly_hair.gd`; `lowpoly/renders/hair.png`.
+  - **A ponytail swings in the game** (owner, 2026-12: "Some clipping of the hair through other parts of the body
+    or clothes is totally fine. I can tolerate even more if it's only while moving. Yes, try the ponytail thing.").
+    Below the tie the tail follows two bones of its own, which every pose turns with the head; the game swings them
+    with Godot's spring (`SpringBoneSimulator3D`), so the tail lags as the character moves and settles. Built as
+    before, and still it hangs as before. So does shoulder-length and long hair (owner, 2026-12: "Yes, try long and
+    shoulder-length hair swinging"): below the neck it follows two bones of its own, which every pose turns with the
+    chest, swung the same way, stiffer. A bob does not swing.
   - There is no hair item and nothing to make. *(A hair style was an item made on a Hair tab by painting the head's
     regions, 64 of them on the whole figure and far too coarse for a hairline: every style was a helmet.)* What a
     value does not apply to is grayed out on the Character tab, saying why, and is kept as chosen.
@@ -230,13 +417,13 @@ forms that keep what section 4 says every head shares (size, eye box, ears). The
 them: eye sets and their palettes, the lid states, lids, brows and the six skin tones. Section 7.4's special
 shapes are rebuilt (straps, skirt, cape, hood), so all seven starter outfits dress all twelve bodies, and facial hair is
 rebuilt for the new face (four parts and one length). The voxel drawn shape has no low-poly form: the owner chose fixed
-shape types with a few settings each in its place (2026-11): long beard, ponytail, bun, horns, pauldrons (section
-7.4). All of that is made in Python first (`lowpoly/`), and the game builds it the same way in Godot (`core/lowpoly/`,
+shape types with a few settings each in its place (2026-11): ponytail, bun, horns, pauldrons (section
+7.4), and a long beard that became the character's own in 2026-12 (section 5.1). All of that is made in Python first (`lowpoly/`), and the game builds it the same way in Godot (`core/lowpoly/`,
 `runtime/lowpoly_rig.gd`), checked against the Python corner by corner. The move happened in five phases (owner's
 go-ahead, 2026-11), all done: 1, bare bodies and heads in the game, bending; 2, ordinary clothing; 3, faces and facial
 hair; 4, straps, skirts and capes; 5, the editor switched over and the voxel code removed (the last commit with it is
-`fa40fa0`). The editor has four tabs (Clothes, Items, Character, Misc: section 8); bodies and heads are made in
-Python, not edited in the game. Not on the low-poly figure yet, though the wardrobe file keeps its setting: edge style.
+`fa40fa0`). The editor has five tabs (Clothes, Items, Character, Archetypes, Misc: section 8); bodies and heads are made in
+Python, not edited in the game. A hard item (edge style; owner, 2026-12) is drawn flat on the smooth figure (7.3, rule 7).
 
 **How to read the rest of this document.** Sections 1 to 13 are the original design, for voxel figures. They stay
 the record of what was decided and still holds: the part hierarchy (3.1), the region map (3.4), faces (5), the
@@ -246,16 +433,25 @@ export, cloth panels) describes the system removed in phase 5; each such passage
 later one disagree, this section wins.
 
 **Carried over, and already shown to work on the low-poly bodies:** the band table and its heights (the clay's unit
-is the old voxel, so rows are heights), the 32 regions a side, the 11 parts and their hierarchy (13 parts now: see
-the ankle below), and the wardrobe file
+is the old voxel, so rows are heights), the 32 regions a side, the 11 parts and their hierarchy (15 parts now: see
+the ankle and the wrist below), and the wardrobe file
 with its garment parameters (coverage, roles, bulk, mirror, draw order). Clothes are also worn in **layers** now
 (section 7.2).
 
 **Changed with the bending skin:** the parts are no longer rigid pieces but what the skin's corners follow. The
-hinge joints (neck, waist, elbow, knee, ankle) sit in their one-row trim bands: the band's two edge loops share the bend
+hinge joints (neck, waist, elbow, knee, ankle, wrist) sit in their one-row trim bands: the band's two edge loops share the bend
 75/25 and 25/75 and the pivot is at the middle of the band. The hip bends on the leg-opening loop. The shoulder is a
 ball: the arm is a separate piece turning about the center of its shoulder. Section 3.2's pivot table is the voxel
 bodies'; the low-poly pivots are in each body file.
+
+**The shoulder shrug** (owner, 2026-12, on `docs/NOTES.md` 4zzr: "Your recommendation is fine, build it"; 4zzzy):
+each side has a clavicle part, `clavicle_L` and `clavicle_R`, under the chest, turning about a point beside the base
+of the neck. When an arm rises past 30° from hanging, its clavicle turns up by a quarter of the rise past 30°, at
+most 40°, and carries the shoulder joint with it. The torso's corners round each shoulder follow it, fully within
+1.5 of the shoulder joint and fading out by 4.5 (`lowpoly/body.py` `clavicle_share`); the shares are the same on
+every body. What lies on the shoulders follows the shrug as the skin under it does: straps, the lowered hood, hair,
+pauldrons, the cape's top. The two-handed solve reaches with the shrugged shoulder. It is part of the pose rule, so
+nothing about it is set by hand.
 
 **The ankle** (owner, 2026-12: "Add the ankle joint"): each foot is a part of its own, `foot_L` and `foot_R` under
 their shins, 13 parts in all. It turns at the middle of the ankle band, on the leg's line above the back of the heel;
@@ -264,6 +460,17 @@ end of the leg and the foot piece) follows the foot. As a region the foot band i
 region table is unchanged: what clothing names), so only the part a corner follows changed (`lowpoly/body.py`
 FOLLOWS). A foot's X turns it at the ankle, X+ lifting the toe. The figure stands on its feet (`LowpolyPose.FEET`).
 With every foot angle 0 a pose is exactly what it was without the ankle.
+
+**The wrist** (owner, 2026-12, for two-handed items: "build it with the turning fists. Also, open hands should be
+able to turn as well"): each hand is a part of its own, `hand_L` and `hand_R` under their forearms, 15 parts in all.
+It turns at the middle of the wrist band, on the line between the middle of the forearm and of the hand, and the band's
+edges share the bend 75/25 and 25/75, as the ankle does; the hand band below follows the hand. As with the foot, the
+region table is unchanged (the hand is still in the forearm's family for clothing), and only the part a corner
+follows changed (`lowpoly/body.py` FOLLOWS). A hand's X swings the fingers forward (toward the thumb), its Z out
+from the body (toward the back of the hand), its Y turns it about its length; the left mirrors the right. A held
+item rides the hand, and so does a fist, but for the fist's top face up inside the wrist and its lid, which follow
+the wrist as the hand's top ring does (section 7.5). With every hand angle 0 a pose is exactly what it was without
+the wrist; no pose or clip turns a hand yet.
 
 **Special shapes as polygons** (straps, skirt, cape; `lowpoly/specials.py`). Each takes the settings section 7.4
 gives it, under the same names and with the same defaults (a check holds them equal to the game's table). What is
@@ -332,10 +539,31 @@ they are easy to change):
 4. Upper / lower chest across each breast: the edge at 20 runs from the dome patch's edge straight in to its tip
    (about 19.4 on the feminine bodies, 20.7 on the masculine), so both regions stay on the front.
 
+**Children** (owner, 2026-12; being built, `docs/NOTES.md` 4zzzzd). Few children in the game will matter; most will
+be background, so there is no variety of children's bodies. One child body, "slightly before puberty starts",
+androgynous; a simple scale makes one a little younger. No toddlers; a baby, if ever, is an object to be held or
+placed in a crib. The child is made from the thin androgynous adult, its proportions changed. Its head is any of
+the existing heads, scaled, with nothing else changed. Wearing the adults' clothes would be a plus, worth some cost
+but not a lot; the owner expects them to fit if the body is built right. Nothing is ever tested on the child
+unless the work is about children or the owner asks (CLAUDE.md).
+What the owner chose from the mock-ups: the head at 90% ("90% head seems about right"), and a body de-sexualized
+"as much as possible": a flat, even front (no dome patch on the chest, plain rows as on the back) and a flatter
+seat (half as deep). The head and everything on it are made at full size and drawn at 90% about the head's pivot
+(the body file's `head_scale`; the rig scales the head's bone), so hair, hats, glasses and masks follow with no
+rules of their own. Its neck keeps its full height and its shoulders are 15% broader than the rest would give, so
+that a strap (suspenders, overalls) has room beside the neck. The child has its own polygons, not the key bodies',
+and is not mixed with them. Built in
+Python (`clay.CHILD`, `body.py` `CHILD`, `assets/lowpoly/body_child.json`; its own checks: `lowpoly/check_child.py`,
+run only when asked) and in Godot: the body named "child" (`LowpolyLibrary.CHILD`), a character's Child switch
+(`CharacterDef.body_child`, wardrobe file version 26), under which body type, build and short are kept and grayed out
+in the editor, saying why; the scale makes a child a little younger. Godot's checks of the child are apart too
+(`tests/run_child_tests.gd`). Printing a child is not made: the File menu's print entries are grayed out for one.
+
 **Not decided yet** (the owner's to settle; `lowpoly/README.md` has the detail): how far each facial hair length
-grows out; the mouth's shapes; hard pieces and
-sleeves at the joints; the polygon budget; what
-becomes of edge style; and the final shape of the masculine clay.
+grows out; the mouth's shapes (an expression, a mouth with eyes, is the game's to define, not the editor's); the polygon budget (the editor warns above 1000 polygons drawn); and the final shape of the masculine
+clay (good enough for the time being, owner 2026-12). Sleeves at the shoulder are settled: the shrug is built ("The shoulder
+shrug" above, `docs/NOTES.md` 4zzzy), and the little fold left under a raised arm the owner sees no problem with
+(4zzzz).
 
 ---
 
@@ -352,8 +580,8 @@ pixel-art-shaded voxel figures. Parts of it:
 5. **Editor** — an in-engine tool for creating wardrobe items and faces (and later editing bodies).
 6. **Runtime** — assembling a dressed character and animating it with rigid parts.
 
-Out of scope for now: children (they will get their own model and clothing later), physics cloth, LOD, final
-animation set. (Held items were out of scope; they are in now: section 7.5.)
+Out of scope for now: physics cloth, LOD, final animation set. (Children were out of scope; one child body is in
+now: section 0, "Children".) (Held items were out of scope; they are in now: section 7.5.)
 
 **Engine: Godot 4.** Chosen because its scenes and resources are plain text and editor tools are easy to write, which
 suits building with Claude Code. Use the current stable 4.x release. *Recommended:* GDScript (works directly in
@@ -387,8 +615,8 @@ editor plugins, no .NET toolchain); revisit only if meshing becomes too slow (th
 pelvis (root)
 ├── chest
 │   ├── head                 (from the head library)
-│   ├── upper_arm_L ── forearm_L   (forearm includes the hand)
-│   └── upper_arm_R ── forearm_R
+│   ├── upper_arm_L ── forearm_L ── hand_L   (low-poly: the hand turns at the wrist, section 0;
+│   └── upper_arm_R ── forearm_R ── hand_R    the voxel forearm included the hand)
 ├── thigh_L ── shin_L ── foot_L   (low-poly: the foot turns at the ankle, section 0;
 └── thigh_R ── shin_R ── foot_R    the voxel shin included the foot)
 ```
@@ -480,7 +708,8 @@ The game reads the band table from `assets/lowpoly/regions.json`.
 
 ## 4. Heads
 
-*Voxel heads (removed in phase 5); the five low-poly heads keep the five shapes and what every head shares (section 0).*
+*Voxel heads (removed in phase 5); the five low-poly heads keep what every head shares (section 0). The shapes were made
+bolder in 2026-12 and the oval became the diamond (section 0, "Five head shapes").*
 
 Five unisex shapes: **round, boxy, oval, strong, heart** (14–16 wide, 14 deep, 16 tall + 4×4 neck). Every head shares:
 the neck socket (4×4 at z25, x10–13, y10–13), pivot (12, 12, 25), height z26–41, depth (so one face plane), ear rows,
@@ -494,7 +723,7 @@ fit — §5); strong keeps its square jaw under a
 rounded crown; boxy stays boxy. *(Low-poly, owner 2026-12: under the jaw both draw in toward the neck; neither ends
 in a flat base as wide as the jaw.)*
 
-*Low-poly ears (owner, 2026-12):* an upright octagon on each side, usual or small (section 0). Until 2026-12 each ear
+*Low-poly ears (owner, 2026-12):* a thin upright plate on each side, usual, small, large or pointed (section 0). Until 2026-12 each ear
 filled the lower front corner of the facet it is on, its front and bottom standing out the way hair stands off the
 head there (NOTES 4zzl, 4zzm); the corner of the region cover is still lifted that way, so hair and a cap end along
 the same lines, now in front of and under the ear rather than at its faces.
@@ -567,9 +796,10 @@ rejected: goatee, mustache, mustache + goatee, a volumetric full beard, flat sid
 - **Colors follow the character** through color references: `@stubble` is always darker than the skin (the skin
   half a shade darker, leaning a third toward the hair, darkened further if the hair is lighter than the skin);
   `@hair` is the character's hair color (section 6), with hair or bald. Any item role can use them.
-- **Face accessory** slot (optional, one at a time): the **long beard**. *On the voxel figure a hand-drawn shape at
-  the chin anchor; on the low-poly figure one of the shapes of their own (section 7.4: length, width, point, jut). It
-  starts on the face just under the lower lip and hangs straight down over the chest.* Its color is `@hair`.
+- **Face accessory** slot (optional, one at a time): empty in the starter wardrobe, kept for a wardrobe's own. *It
+  held the **long beard**: on the voxel figure a hand-drawn shape at the chin anchor, then one of the shapes of their
+  own (length, width, point, jut). Since 2026-12 (file version 21) a beard that hangs is the character's own (section
+  0).* While the wardrobe has none the Character tab's menu for it is grayed out, saying why.
 
 ## 6. Shading and color
 
@@ -655,8 +885,15 @@ character's body is three values (version 15: `body_type`, `body_build`, `body_s
 names one of the twelve bodies (`body_id`), and opens as that body. A saved character has a scale (version 16:
 `scale`, a step from -2 to 2; section 0); in an older file every character is at 0, and a value past the ends is
 read as the end. A saved character has an eye size (version 17: `eye_size`, a step from -1 to 1; section 0), the
-same way. A saved character has its ears (version 18: `ears`, "usual" or "small"; section 0); in an older file every
-character has the usual ears.
+same way. A saved character has its ears (version 18: `ears`, "usual", "small", "large" or "pointed"; section 0); in an older
+file every character has the usual ears. A saved character can have long lashes (version 19: `long_lashes`, yes or no;
+section 0); in an older file no character has them. A saved character can have age lines (version 25: `age_lines`,
+"none", "middle_aged", "senior" or "elderly"; section 0); in an older file no character has them. A saved character
+can be a child (version 26: `body_child`; section 0). **Archetypes** are kept in the file (version 27: `archetypes`;
+section 7.8); an older file has none. A saved character can have muscle lines (version 28: `muscle`, "none" or
+"slight"; section 0), and an archetype can roll them; in an older file no character has them. A saved character
+has genitals (version 29: `genitals`, "body" for the same as the body type, "masculine", "feminine" or "none";
+section 0), and an archetype rolls them; an older file's character has "body".
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
@@ -667,7 +904,8 @@ A **saved character** (`core/character_def.gd`) is who someone is: body (body ty
 15), head, skin, hair color and eye color (each a natural one, or one of the 64),
 eye set, brows, resting eyelids and mouth, hair (the cut's four lengths, a front, a back, something on top and a tie
 color: file version 14), a face accessory (with its palette, if it has more than one), facial hair (a length for each
-of four areas of the face: file version 9), the clothes worn, and what it holds in each hand.
+of four areas of the face: file version 9; the mustache's shape: 20; how far a beard hangs and its tip: 21), age
+lines (25), the clothes worn, and what it holds in each hand.
 It names items, eye sets and colors by id; deleting an item takes it off every character, and anything else missing
 falls back (a palette to the item's first, an eye set to the first), so a character always builds. It makes the
 request the assembler builds from, for the editor and the game alike.
@@ -696,8 +934,7 @@ request the assembler builds from, for the editor and the game alike.
   - An item is only ever worn in one of its palettes. The combinations a game can show are the ones made in the
     editor and no others ("we want to restrict what combinations can be used"). An outfit and a saved character
     record which items are worn and in which palette.
-  - A role can **follow the character** instead of having a color: the long beard's hair follows the character's
-    hair color, stubble is worked out from the skin and the hair color, and an eye set's iris follows the
+  - A role can **follow the character** instead of having a color: `@hair` is the character's hair color, stubble is worked out from the skin and the hair color, and an eye set's iris follows the
     character's eye color. (A role can still be given a color of its own instead: a monster's red eyes.) Hair and
     facial hair are not items and have no roles: they are in the character's hair color.
   - A palette can be renamed (outfits and characters that wear it follow) and removed (what wore it is drawn in the
@@ -727,7 +964,12 @@ Bulk rules:
    underneath gives its size to what is on top and is never left poking through it. **Underclothes are always
    skin-tight** (their bulk counts as 0); skin-tight Clothes still show over them, being the higher layer.
    Hair and facial hair lose to any clothing on the same region, but still add their bulk to the surface.
-7. **Edge style** per garment: soft (rounded corners, cloth) or hard (squared, plate).
+7. **Edge style** per garment: soft (cloth) or hard (armor, a boot, a helmet). Voxel: rounded or squared corners.
+   **Low-poly (owner, 2026-12): a hard item is drawn flat**, every polygon one shade with crisp edges, on the
+   smoothly shaded figure; its shades are kept out of its neighbors' (a soft polygon's smooth normal leaves the hard
+   ones out). It is shaped, layered and bent at the joints exactly as a soft one: only its shading differs. Its
+   hanging cloth too, and a hat made of parts. A held item is always drawn flat (its polygons share no corners). The
+   editor's Item page has a box, Surface: Hard; on the Items tab it is grayed out and ticked for a held item.
 8. **Nothing worn on the legs or feet grows into the gap between them** (owner, 2026-11). The side of a leg that
    faces the other leg gets no added voxels; the leg's own inner face is recolored instead. The legs stand two voxels
    apart, so each growing one voxel inward would fuse trousers or boots into one block. Applies to thigh and shin
@@ -770,10 +1012,12 @@ laid standing and following cloth bones (section 0). The hood: raised, a loose s
 open, falling to a cowl on the shoulders; lowered, a collar with the empty hood lying on the back (settings raised,
 looseness, opening, lined, and for its shape peak, brim, fullness at the back and cowl length; the top is round
 unless peaked). The drawn shape is replaced by shapes of their own, each fixed at a place on the figure
-with a few settings (owner, 2026-11): long beard (from under the lower lip, hanging straight: length, width, point, jut = how far its tip leans forward), ponytail (back of the
+with a few settings (owner, 2026-11): ponytail (back of the
 head: height, length, thickness, tie), bun (top, back or nape; size), horns (a pair from the brow: length, curve,
-spread, thickness), pauldrons (a pair on the shoulders: size, drop). An old file's drawn shape under the chin becomes a
-long beard, one at the nape a ponytail; any other is kept in the file and not drawn.* **Straps** run up the chest, across the top beside the neck and straight down the back, one voxel proud, in a
+spread, thickness), pauldrons (a pair on the shoulders: size, drop). The long beard was one of them (from under the
+lower lip, hanging straight: length, width, point, jut); since 2026-12 a beard that hangs is the character's own
+(section 5.1). An old file's drawn shape under the chin becomes a long beard, and so the character's beard; one at
+the nape a ponytail; any other is kept in the file and not drawn.* **Straps** run up the chest, across the top beside the neck and straight down the back, one voxel proud, in a
 column halfway between the neck and the chest's edge, so they fit every body. Worn over a shirt they are suspenders.
 **Overalls are an outfit, not a garment** (owner): trousers, a bib of zones, and suspenders, all in one color —
 the same idea as the dress.
@@ -799,17 +1043,53 @@ and nothing is cut away (no holes: a hole would be a gap between parts). Turns a
 sideways (about y), then round (about z).
 
 **Holding.** The item's **grip** is where the hand closes, with a turn for how the item sits in it; a two-handed item
-also has a **second grip** (kept in the file if there; nothing uses it and the editor has no control for it yet).
+also has a **second grip**, where the other hand goes (see "Held in both hands" below).
 Unturned, an item made standing up and facing the front is held as a sword is, in the right hand with the arm hanging:
 its top points ahead, out of the thumb's side of the fist, its front faces outward and its left side down. So a sword
 or an axe made standing up needs no turn; a bottle held upright is turned 90 degrees sideways. **The left hand holds
 the mirror image.** The grip goes at the palm (the middle of the box round the open hand) and the item rides the
-forearm, as one rigid piece: there is no hand bone. **A hand that holds something is a fist** (owner, 2026-12, option
-G of the mock-ups: a fist with a thumb, rounded off; NOTES 4zze): the open hand is hidden and a block from the wrist
-down stands round the grip, with the thumb down its front, in the hand's color (skin, or a glove's), measured from the
-hand of each body (`HeldItemShape.close_hand`, `lowpoly/held.py` `fist`). Held items are drawn after the face, so
+hand, as one rigid piece (the hand turns at the wrist: section 0). **A hand that holds something is a fist** (owner,
+2026-12, option G of the mock-ups: a fist with a thumb, rounded off; NOTES 4zze): the open hand is hidden and a block
+from the wrist down stands round the grip, with the thumb down its front, in the hand's color (skin, or a glove's),
+measured from the hand of each body (`HeldItemShape.close_hand`, `lowpoly/held.py` `fist`). The fist rides the hand
+but for the block's top face, up inside the wrist, and the lid over the wrist, which follow the wrist as the hand's
+top ring of corners does, so a fist turned at the wrist bends there as an open hand does. Held items are drawn after the face, so
 changing what is held does not dress the figure again. A saved character keeps one item per hand;
 the game's `GameCharacter.hold(item, hand)` and `release(hand)` change it for that character only.
+
+**Held in both hands** (owner, 2026-12: "For items, I need to be able to have 2-handed items. First three things that
+come to mind are a rifle, an archery bow, and a broom"; after the mock-ups, option A, "build it with the turning
+fists"; NOTES 4zzzm). An item with a second grip is held in both hands; one without is held in one (a bow is held in
+one hand). The item is held in a hand as before (the main hand), and:
+- **The main arm starts from a stance**: upper arm forward 10 and out 12, elbow bent 70, forearm twisted 60 (the
+  right arm's; the left's is its mirror image), so its forearm lies across in front of the body. The item sits in
+  that hand by its grip, so the grip's turn decides where the item points: an author turns it to lie across the body.
+- **Both hands turn at the wrist** (at most 60 degrees) to lie along the line from the grip to the second grip. The
+  main hand's turn does not turn the item: the item is placed turned back by as much about the palm.
+- **The other arm reaches for the second grip**: its shoulder (forward, out, twist) and its elbow are found so that
+  its palm, the hand turned, is at the second grip, the wrist turned as little as will do, the arm kept clear of the
+  torso (a rounded box round each torso band, grown by 1 unit) and each angle within reach (elbow 5 to 140, out -15
+  to 100, forward -60 to 150, twist within 110). It is a damped least-squares search from five starting arms, with the
+  thumb toward the second grip and away from it; the closest wins.
+- **The main arm gives** (the extremes check, 2026-12; NOTES 4zzzn): from there both arms are solved together, the
+  main arm's shoulder (forward, out) and elbow free to move from the stance at a cost, within the same reach, clear of
+  the torso itself. On a short or heavy body the second grip is past the reach of a straight arm (a rifle across the
+  body: up to 3.4 units short on the masculine short), and the main arm draws the item in as far as it must; where
+  the other hand reaches anyway it moves a few degrees at most. It is done on every body, so that a body slider moves
+  the arms smoothly.
+- **It is worked out once, standing, from the body and the item alone**, and the arms hold it in every pose: the
+  figure keeps the six angles (both upper arms, forearms and hands) as its held pose, which replaces the pose's own
+  for those parts (`LowpolyFigure.held_pose`, `LowpolyRig.with_held`). The legs, chest and head still walk, run and
+  sit; the arms do not swing.
+- **Within reach**: the item must lie across the body. On every key body a rifle across the body or upright and a
+  broom are held within 0.2 units (most within 0.05; the masculine short is the farthest off). A rifle pointed
+  straight ahead is out of reach, and so is a second grip much more than 16 units from the grip. When the other palm
+  is more than 0.25 units from the second grip the figure warns (`HeldItemShape.SHORT_OF_GRIP`).
+- **One item per hand still**: an item held in both takes both hands, and whatever comes second for either is left
+  out, with a warning. In the game, holding a two-handed item puts down what the other hand held, and the other hand
+  taking something puts it down.
+- `lowpoly/held.py` `both_hands` and `held_both`; `HeldItemShape.both_hands`, checked against them to 0.01 degrees.
+  A solve takes about 0.1 seconds in the game and is kept for the same body and item.
 
 **Carrying** (owner, 2026-12; NOTES 4zzf). A held item can also hang at one of three **carry spots**: the left hip, the
 right hip, the back. It hangs from its **hang point** (`hang`: a point of the item and a turn, kept in the file if set;
@@ -824,6 +1104,148 @@ taken into account: a long robe can swallow an item at the hip. A saved characte
 (`left_hip_id`, `right_hip_id`, `back_id`, each with a palette; wardrobe file version 10); the game's
 `GameCharacter.carry(item, spot)` and `uncarry(spot)` change it (`HeldItemShape.add_carried`, `lowpoly/held.py`
 `carried`).
+
+### 7.6 Hats made of parts (owner, 2026-12)
+
+The owner: "hats need an expansion ... along with better headwear, in a way that matches current conventions"; after
+the mock-up (`hats.png` of NOTES 4zzzo), "Yes, go ahead". A hat can be **made of parts on the Items tab**, of the
+same kinds and by the same hand as a held item (section 7.5), and is **worn**: it is clothing (`made_of_parts`, its
+category always "hat"), put on a character as any clothing is, in the file's clothing with its parts and its band
+(wardrobe file version 22). Hats made of regions on the Clothes tab stay as they were.
+
+- **Made to one opening.** A hat is made in its own space, its origin the middle of the bottom edge of its band, x
+  across, y depth (front at -y), z up, to an opening 14.8 across and 14.0 front to back (`LowpolyHat.RW`, `RD`: half
+  of each). The view shows a stand-in head under it, for size.
+- **Fitted to each head and the hair under it.** On a figure the head as dressed (the head, its hair, a cap of
+  regions, a raised hood: `FITTED`) is cut level at the band and half a unit and a unit above it; the opening becomes
+  the oval round every point of those cuts, 0.15 clear of them; and the hat is stretched across and front to back to
+  that oval, **never up**. What stands out of the head (a ponytail, a bun, horns) is not fitted and shows through.
+  Over the 5 heads, the 13 stock hair styles and bands 35 to 40 the stretch is 0.78 to 1.45 (about 1.07 across on
+  an average head with short hair). Hair that hangs comes out below the hat; spikes and a crest are left off.
+- **One value of its own: the band**, how high on the head its bottom edge sits, in the head's own heights (42 is the
+  top of every head): 38 to start, 35 (above every kind of ear) to 40. A short hat pulled low lets the top of the head
+  through; the Fit page shows it.
+- **It rides the head**, every corner of it (shares `{"head": 1}`), and is built after every other shape, the hanging
+  hair too (piece `shape:hat`).
+- **One at a time**: a second hat made of parts is left out, with a warning (a cap of regions may be worn under one).
+- `lowpoly/hat.py`, `core/lowpoly/lowpoly_hat.gd`, checked corner for corner; eight sample hats in
+  `lowpoly/sample_hats.py` (top hat, fedora, bowler, peaked cap, wizard hat, crown, laurel wreath, horned helmet);
+  `lowpoly/renders/hats.png`.
+- Not wanted (owner, 2026-12): a hat over a raised hood, and two hats at once ("Don't want it"; "Also, don't want").
+- **A ring** (owner, 2026-12: "This one I do want"; docs/NOTES.md 4zzzzc): any part of a hat or a held item can be
+  a ring of 3 to 24 (the part's Ring menu on the Items tab), drawn that many times evenly round the middle, each copy
+  turned to face out as the first does. One part is made and placed by hand; the copies follow it, and a drag on
+  any copy moves it. A mirrored ring goes halfway round, on the part's side, and its mirror image is the other half:
+  a laurel's leaves meeting at the forehead. On a hat the copies follow the opening's oval, moved there whole, not
+  stretched. The sample crown is 4 parts (a ring of 4 gems, a ring of 8 points) and the wreath 3 (a vine and two
+  mirrored rings of 6 leaves). `lowpoly/held.py` `ring_copies`, `HeldItemShape.ring_copies`, checked corner for
+  corner.
+
+### 7.7 A suit (owner, 2026-12)
+
+The owner: "we'll also need more advanced clothing capabilities, to be able to build a conventional suit. Can this be
+added in a way that fits with current conventions and capabilities?"; after the plan, "Yes, go ahead". A suit is
+**an outfit of ordinary items**, as a dress is (section 7.4): trousers, a dress shirt, a tie, a jacket, perhaps a
+waistcoat; each its own item made on the Clothes tab, each going with anything else. What it needed were **three more
+special shapes**, which cut into the torso's front polygons along a shape seen from the front (as facial hair is cut
+into the head), and one more skirt length (wardrobe file version 23):
+
+- **Open front** (`front`): a V from the base of the neck down to its lowest button (*V down to*: the chest, the belly
+  or the waist), **lapels** rolled back from it (0 none, 1 narrow, 2 usual, 3 wide; their own color role, "lapel",
+  which starts as the item's cloth color), and the fronts **parted below the button** (0 closed, or 0.6, 1.2 or 1.8
+  apart at the waist line on each side). Inside the V and the parting the item does not cover, so what is worn under
+  it shows. A lapel rolls: flush with the item at its outer edge, standing 1.8 steps of thickness more along the V.
+  Also a waistcoat, a V-necked sweater, a cardigan, a robe.
+- **Shirt collar** (`collar`): a band round the neck (its own color role, "collar", the item's cloth to start), with
+  points, or the points spread and the neck open below them.
+- **Tie** (`tie`): on an item of its own, worn on the shirt and under a waistcoat or a jacket: a necktie (a knot and a
+  blade to the belly) or a bow tie (its role "tie").
+- **Tails**: a skirt can be as long as the seat (`to_seat`). A skirt that opens at the front, on an item with an open
+  front, parts exactly as far as the front does, so a tailcoat is a jacket to the waist with a skirt to the seat.
+- **They fit every body**: drawn on the average body's band heights, moved band by band to each body's own, and as
+  wide as its neck against the masculine average's (within 0.8 to 1.2).
+- **A cut changes who shows, never how cloth stands out**: a corner the cut makes stands out the way the two corners
+  of the edge it was cut on do, mixed as it was taken along that edge, as far as its thickness says; an opening cuts only what its item covers; a
+  corner within 0.05 of a cut is taken as on it. *(Standing out on its own, a corner cut at the base of the neck
+  turned its sliver over, and hems faced inward: `docs/NOTES.md` 4zzzr.)*
+- **Starter items and outfits**: a dress shirt (white or blue), a necktie and a bow tie (red, black, blue, white), a
+  waistcoat, a suit jacket (charcoal, navy, tan), a tailcoat; trousers in charcoal and black. Outfits: "suit" and
+  "white tie". No starter character wears them.
+- **Cost**: on a figure with its head, the starter suit is 862 to 918 polygons (1654 to 1788 triangles drawn) over
+  the twelve key bodies and six between; the same clothes uncut are 666 (1240). The cuts add about a third.
+- `lowpoly/front.py`, `core/lowpoly/lowpoly_front.gd`, checked corner for corner; `lowpoly/renders/suits.png`.
+
+### 7.8 Two ways to define a character: a person, an archetype (owner, 2026-12)
+
+- **A specific person** is a saved character (7.1): one body, face and hair. What it wears and holds in the file is
+  what it starts in; the game keeps an inventory and changes both on its node (`GameCharacter.wear`, `hold`).
+- **An archetype** (`core/archetype.gd`) is a kind of person the game makes many of: a soldier, a farmer. It rolls
+  an ordinary character from a number, the same number always the same person, so the game keeps one number for
+  each background character. Archetypes are kept in the wardrobe file (version 27, `Wardrobe.archetypes`), and
+  the game builds a person from one as it builds a saved character (`GameCharacter.setup_rolled(wardrobe,
+  archetype id, number)`, or the node's `archetype_id` and `number`).
+  - *People*: for each aspect (body, age, muscle lines, head, skin, hair, face), a range or a list of choices and
+    how common each is. An aspect a group does not say keeps a new character's value (muscle lines: none).
+  - *Genitals are the one aspect with a rule of their own where no group says* (owner, 2026-12: "This needs to be
+    factored into archetypes, where the rule should be that genitals follow body type 95% of the time"): 19
+    people in 20 have the same as their body type, the 20th the other kind. A group can say instead, as for any
+    aspect, with five choices: Same as body type, Other than body type, Masculine, Feminine, None. The first two
+    are settled as a person is rolled, from the body type rolled before, so a rolled person always holds a kind
+    (masculine, feminine or none) and a rule can ask what it came out as. A rolled child has none. The tab shows
+    the rule where nobody says ("Same as body type 95%, Other than body type 5%"), and ticking the row keeps it
+    as it stood.
+  - *Kit*: slots (clothes, a hat, each hand, a hip), each a list of choices of one or more items, the palettes
+    each may come in, and how common; nothing is a choice.
+  - *Groups under groups*: a group takes everything from the one above and says what differs (a region's people
+    and its uniform's palette). Rolling a group with groups under it rolls one of them.
+  - *Rules* for things that go together (owner: "prevent things like full beards on feminine bodies, or at least
+    make them rare"): when something already rolled is so, some choices are never chosen or are rare, or an aspect
+    is something else instead.
+  - *Each thing is rolled on its own*, from the number, the group the person landed in and the thing's name: a
+    hat added to a roster changes nobody's face. A person's number is theirs for good as long as their group
+    keeps its id; a name can change freely.
+  - *What the file holds wrong is left out as it is read* (an aspect there is none of, a choice of the wrong kind,
+    a group under itself), so a roll never fails on a file. An item deleted from the wardrobe leaves every kit and
+    rule; a renamed palette is followed in the kit.
+  - The starter wardrobe has two as examples: **People** (the general lists, and the rules for what goes together)
+    and a **Villager** under it, in the starter clothes.
+  - *How common is one of five steps*: rare, less, usual, more, most, each twice as common as the one before
+    (1, 2, 4, 8, 16 in the file; "never" is a choice left out). A share is the choice's number out of the list's
+    total: the editor says it beside the step ("Usual 33%"). Any number written by hand still rolls; the editor
+    shows the nearest step.
+- **Archetypes are made on the Archetypes tab** (`editor/workspaces/archetypes_workspace.gd`; `docs/NOTES.md`
+  4zzzzg). An archetype needs its roster of clothes and equipment made, which a saved character does not.
+  - **The view is a row of eight people rolled from the archetype chosen**, numbered. "Roll again" shows the next
+    eight, "<" the eight before. Whether a mix is right is a thing to see, so every change is rolled at once. A
+    click on one chooses them; "Keep as a character" makes them a saved character, to change by hand on the
+    Character tab.
+  - **Eight, sixteen or twenty-four** (owner, 2026-12: "8 is pretty good, but I would enjoy more"), chosen in the
+    bar beside "Roll again", which then goes on by as many. More than eight stand in rows of eight, read as a page
+    is: the first row at the top. The rows stand on steps, each higher and further back than the one in front, so
+    nobody hides anybody from the front, from three quarters or from above; and the view is flat (orthographic)
+    from any side, so every row is seen from the same angle. Eight stand as they did, in perspective.
+  - **The groups are a tree**: New, New under (a group under the chosen one), Copy, Delete, a name box, and how
+    common the group is among the groups beside it. A group's id is made from the first name
+    it is given and never changes after: the game's mentions of it, and everybody's rolls, hang on the id.
+  - **Body** and **Face & hair**: a row for each aspect. A tick says the group says it; unticked, the row shows
+    what comes from above, grayed out. Each choice is a chip with how common it is; a press on a chip opens the
+    five steps and Never. Body type and build are ranges, each a line with two handles to drag, and "+ Range" for
+    another (mostly feminine, some masculine, none between).
+  - **Kit**: slots (a name and where it goes: worn, a hand, a hip, the back), each a list of choices and how
+    common; a choice is nothing, or one or more items picked from the wardrobe, each with the palettes it may
+    come in ticked. A slot from above is grayed out with "Change here", which makes it the group's own. Below
+    them, the group's own palettes: a region's color for every piece of the uniform.
+  - **Rules**: each reads as a sentence, "When [body type] is [0 to 50], [facial hair] is [never / rare / only /
+    this instead] [these]", made of menus, a range line and boxes to tick. Rules from above stand first, grayed
+    out, under a line saying whose they are. A rule that is about something rolled before what it looks at says
+    so: it would never see it.
+  - **Through Claude's connection** (8): everything the tab does. Claude reads the groups as a tree and one group
+    with what it takes from above, makes and changes a group, rolls people and counts how often each thing comes
+    up, looks at a picture of them (8, 16 or 24), and keeps one as a character. It writes only what the tab can show: how
+    common is one of the five steps, a rule one of the tab's kinds, and a rule that could never see what it asks
+    about is refused.
+  - **Not built**: dragging a group, a slot or a rule to another place in its list. `docs/NOTES.md` 4zzzze,
+    4zzzzf, 4zzzzg, 4zzzzh.
 
 ---
 
@@ -841,12 +1263,13 @@ Features (roughly in priority order):
   - **One bar above the view for the figure shown: Body, Head, Pose, Shading.** The same four on every tab, and what
     is chosen there is chosen for every tab. A tab adds what is its own (Clothes: "this item only" or "on the
     character"; Character: an animation). **The bar is on every tab and is never
-    hidden**: where it is not used (the Items tab, with the item shown on its own) it is grayed out and says why.
+    hidden**: where it is not used (the Items tab, with the item shown on its own; Body and Head on the
+    Archetypes tab, where everybody is rolled with their own) it is grayed out and says why.
     These are not repeated at the top of pages.
   - **Body is a row of its own, above the rest of the bar: two sliders, a switch and the scale** (owner, 2026-12;
     it was a menu of the twelve bodies).
     `Body  Feminine [slider] Masculine  Slim [slider] Heavy  [ ] Short  Smaller [slider] Larger`. A body slider goes
-    in steps of 5, with a mark at each end and at the middle (the key bodies); the scale slider has five places,
+    in steps of 10 (owner, 2026-12; it was 5: "individual steps aren't making a huge difference"), with a mark at each end and at the middle (the key bodies); the scale slider has five places,
     -2 to 2, a mark at each, 100% at the middle. A slider is worked with the mouse only:
     the wheel and the arrow keys do nothing to it (the wheel belongs to the page under the pointer, the arrows
     to the chosen part on the Items tab).
@@ -857,7 +1280,7 @@ Features (roughly in priority order):
       build). It keeps its place, and the build it shows is the body's again when Short is switched off.
     - **The view is framed for the figure at 100%**, so a larger character fills more of it and a smaller one less,
       and every step fits. A view moved by hand keeps its distance when the scale changes. The status line names a
-      scale that is not 100% ("feminine average, at 108%, oval head"); the Who page gives the step ("Scale: +2
+      scale that is not 100% ("feminine average, at 108%, diamond head"); the Who page gives the step ("Scale: +2
       (108%)").
   - **Each tab's column is pages (sub-tabs), and a page starts with its job.** A list of things to choose from
     stays in sight above the part of the page that scrolls. A list inside the scrolling part shows all its rows
@@ -867,8 +1290,8 @@ Features (roughly in priority order):
     item on its own; the Items tab's tools while the item is shown in a hand), not hidden: a thing that was there
     a moment ago and is gone reads as a fault (owner, 2026-12).
   - **A note is one line.** What a setting does in detail is its tooltip. Nothing about the program's insides or
-    about what is not built yet. No control that does nothing (the Edge style menu is gone from the editor; the
-    setting stays in the file).
+    about what is not built yet. No control that does nothing (the Edge style menu was taken out while it did
+    nothing; it came back as the Hard box when hard came to mean drawn flat, 2026-12).
   - **A click on the figure acts; a drag turns the view.** There is no box to tick first and no mode. A press that
     moves less than four pixels is a click, and the view does not move under it.
   - **A message about what was just done appears by the pointer** for a few seconds, as well as in the status line.
@@ -878,7 +1301,10 @@ Features (roughly in priority order):
   - **One name for one thing**: Color role (it was "role"), Thickness (it was "bulk"; the file still says bulk),
     Palette (it was "colourway"), Character (the tab that was Preview).
   - Pages: Clothes: Item, Regions, Shapes, Colors, under the list of items. Items: Item, Drawing, Grip, Hang,
-    Colors. Character: Who, Face & hair, Clothes, Held.
+    Colors. Character: Who, Face & hair, Clothes, Held. Archetypes: Body, Face & hair, Kit, Rules, under the
+    tree of groups (7.8).
+  - **A set of things to switch on and off is boxes to tick** (an archetype's rule, a piece's palettes), not
+    buttons that stay down: a button that is down and one that is not differ by a shade.
   - **The Misc tab is for things with simple editing needs of their own** (owner, 2026-12: "a main tab at the top,
     but then offer the misc edit items on a bar on the left"): Gas mask palettes, Face mask textures. The bar takes
     the place of the pages' tabs. It changes nothing of a character: the view shows the current character in what is
@@ -888,7 +1314,8 @@ Features (roughly in priority order):
   relevant"; and "creating a character is an aspect of the final view ... outside of that view, there aren't any
   relevant changes to a character, because we're only working on parts").
   - The selector is in the top row, beside File and Edit, on every tab. It lists the wardrobe's characters by
-    name. It is grayed out where no character is shown: on the Items tab while an item is on its own.
+    name. It is grayed out where no character is shown, and says why: on the Items tab while an item is on its
+    own, and on the Archetypes tab, where the people in the view are rolled.
   - **Every view shows the current character**, and the part being made is shown on it: a clothing item on top of
     what it wears (or alone on its bare body, with no hair and no beard); a held item in its hand.
   - **Only two kinds of part are made in the editor: clothes and held items**, and on the Misc tab, the masks'
@@ -931,7 +1358,10 @@ Features (roughly in priority order):
   - Buttons above the view add a part of each kind, on top of the item, chosen. A see-through hand at the grip gives
     the size of things.
   - On the Grip sub-tab the view edits the grip instead: the forearm and hand that will hold the item are shown; drag
-    the hand to move the grip, the ring to turn it.
+    the hand to move the grip, the ring to turn it. A switch, "Held in both hands", gives the item a second grip (6 up
+    the item from the grip) or takes it away (section 7.5); the second grip is a diamond marked "other hand", joined
+    to the grip by a line: drag it to move it. Its number boxes are for fine work, grayed out while the item is held
+    in one hand. Show: In the right hand tries it on, and puts down what either hand held.
   - Everything goes in steps of a quarter unit and 15 degrees; nothing finer is offered by hand. A move steps
     from where the part is (not to the grid), so its sides stay on the lines they were on. What a drag is doing is
     written by the pointer. One drag is one undo step; Escape gives it up.
@@ -951,6 +1381,19 @@ Features (roughly in priority order):
   - A new item starts in two light colors (bone and rust), to be seen against the dark view.
   - Show: the item alone (where it is edited), or held in a character's right or left hand, in any pose. The Character
     tab chooses what each hand holds.
+  - **Hats made of parts are made here too** (section 7.6): the Category menu's last entry, "Hat (worn on the head)",
+    makes the item a hat, and a held kind makes a hat a held item again, its parts and colors kept. A hat is worn, not
+    held: its **Grip and Hang pages are grayed out**, each tab saying why, and Show's hands and carry spots too; its
+    own page is **Fit**, grayed out for a held item. Show: On the head puts it on the current character, in place of
+    any other hat made of parts it wears. A choice made is kept: a hat shown in a hand is shown on the head, and a
+    held item asked for on the head is shown in the right hand.
+  - On the Item page a hat stands on a **see-through stand-in head** (the body's round head, short back and sides,
+    the wardrobe's eyes), fitted as the game fits it, where a held item has its hand. On the **Fit page** the head is
+    solid and the hat sits on it as it will: **drag the hat, or the diamond at the front of its band, up or down** to
+    set the band, a quarter unit a step, within 35 to 40 (one undo step); the number box is for fine work.
+  - The view draws an item's faces from outside: Godot's front is a clockwise triangle and an item's faces go round
+    counterclockwise. *(Until 2026-12 every item was drawn inside-out, on the belief that the view's axes are a
+    mirror image of the item's; a single part looks much the same either way, which is why it went unseen.)*
 - **Characters** (Character tab): its Who page has the current character's name, New, Duplicate, Delete, and what
   it is made of; Face & hair, Clothes and Held choose what it has. All undoable.
 - **Outfits** are on the Character tab's Clothes page: the Outfit menu puts one on the character and says which is
@@ -969,8 +1412,21 @@ Features (roughly in priority order):
 - **Eye size** is a menu just under Eye color: Smaller (90%), Usual (100%), Larger (110%). A choice is one undo
   step ("Set eye size of Farmer"), and the Who page gives it ("Eye size: Larger (110%)"). A menu, as every other
   choice on that page is; three places do not need a slider.
-- **Ears** is a menu just under Eye size: Usual, Small. One undo step ("Set ears of Farmer"); the Who page gives it
-  ("Ears: Small"). The person's own: the other tabs show the character with them, and the stand has the usual ears.
+- **Eyelashes** is a check box, Long, just under Eye size. One undo step ("Set eyelashes of Farmer"); the Who page
+  gives it ("Eyelashes: Long"). A yes or no is a box, not a menu of two.
+- **Ears** is a menu just under Eyelashes: Usual, Small, Large, Pointed. One undo step ("Set ears of Farmer"); the Who
+  page gives it ("Ears: Pointed"). The person's own: the other tabs show the character with them, and the stand has
+  the usual ears.
+- **Age lines** is a menu just under Ears: None, Middle-aged, Senior, Elderly. One undo step ("Set age lines of
+  Farmer"); the Who page gives it ("Age lines: Senior"). The person's own: the other tabs show the character with
+  them.
+- **Muscle lines** is a menu just under Skin tone: None, Slight. One undo step ("Set muscle lines of Farmer"); the
+  Who page gives it ("Muscle lines: Slight"). For a child it is grayed out where it stands and says why ("A child
+  has no muscle lines. The choice is kept."). The person's own: the other tabs show the character with them.
+- **Genitals** is a menu just under Muscle lines: Same as body type, Masculine, Feminine, None. One undo step
+  ("Set genitals of Farmer"); the Who page gives it, and which kind the body type gives ("Genitals: Same as body
+  type (masculine)"). For a child it is grayed out where it stands and says why ("A child has none. The choice is
+  kept."). The shape shows on the bare figure only: try it with the outfit set to none.
 - **Wardrobe panel:** items list (category, **layer**). The Clothes tab's
   list and the Character tab's both put clothes under a heading for each layer, the outermost at the top, so the
   order read down the list is the order seen on the figure.
@@ -1005,7 +1461,7 @@ Features (roughly in priority order):
     rest whatever pose is shown, its arms and feet merged with it into one closed solid. The neck is cut level where the head's flat
     underside meets it, and a peg 5 mm across stands 8 mm up from the cut, its top chamfered.
   - **The head:** the head the tab shows, at the character's scale, bare (no hair; the face is color only and is not in it), merged with its
-    ears (the character's own kind on the Character tab, the usual on the stand; a file name says "small_ears"), upright on its flat underside, with a hole up into it for the peg: 0.15 mm wider all round (0.2 on the
+    ears (the character's own kind on the Character tab, the usual on the stand; a file name says "small_ears", "pointed_ears"), upright on its flat underside, with a hole up into it for the peg: 0.15 mm wider all round (0.2 on the
     first print), 0.5 mm deeper, its mouth chamfered, ending in a cone so it needs no supports.
   - The peg and the hole are at the same place under the head on every body, so any head fits any body: across at
     the middle, in depth half a unit behind it, which leaves at least 2.47 mm of neck round the peg on every body.
@@ -1013,11 +1469,59 @@ Features (roughly in priority order):
     the thinnest neck leaves 1.99 mm round the peg.
   - **1:12, in millimeters**: an average body is 146 mm tall with its head at 100%, a short one 125 mm; at 108%,
     158 mm and 135 mm. Any other size is the slicer's scaling. A file name says a scale that is not 0
-    (`body_masculine_heavy_scale-1_1-12.stl`, `head_oval_scale+2_1-12.stl`). Axes as the asset files (section 2): it faces -y, z up, standing at 0.
+    (`body_masculine_heavy_scale-1_1-12.stl`, `head_diamond_scale+2_1-12.stl`). Axes as the asset files (section 2): it faces -y, z up, standing at 0.
   - Before writing, the editor checks the solid is closed, one piece and wound outward, and writes nothing if not.
   - Not built: poses, clothing, hair, color (STL has none). *(The voxel plan was .vox, STL with an edge-contact fix,
     and OBJ. The low-poly bodies and heads also have OBJ copies in `lowpoly/bodies/` and `lowpoly/heads/`.)*
 - **Undo/redo** for every edit.
+
+**Claude in the editor (MCP)** (owner, 2026-12: "Could the editor have an MCP service built in, so I could make
+characters, clothes, items, etc using Claude Desktop on Linux?"; then "Yes, add the capability. I'm not really
+concerned about security for it right now, so let the connections be simple."; docs/NOTES.md 4zzzv):
+- **The editor listens; a bridge speaks for Claude.** While it is open, the editor (`McpService`,
+  `editor/mcp/mcp_service.gd`) listens on this computer only (127.0.0.1), on port 47391 (`CHARACTER_MAKER_PORT`
+  changes it), for a tool call a line, as JSON, and answers each with a line. There is no password or token: the
+  owner's choice. Claude Desktop starts `tools/mcp_bridge.py` (plain Python 3.8+, nothing to install), which speaks
+  MCP on stdin and stdout, answers the handshake and the list of tools itself and passes each call to the editor;
+  with the editor closed, a call says so. The one list of tools, with what each is for, is `editor/mcp/tools.json`;
+  both sides read it.
+- **The tools** (`McpTools`, `editor/mcp/mcp_tools.gd`): `reference` (the values a character has, the 64 colors,
+  what clothes and parts are made of), `list_wardrobe`, `get_character`, `set_character` (any values; no id makes
+  one; `hair_style` and `outfit` are shortcuts that set several), `get_item`, `set_item` (clothing, a hat or a held
+  item, as the wardrobe file has it), `get_archetype`, `set_archetype`, `roll_archetype`, `keep_rolled` (7.8;
+  `McpArchetypes`, `editor/mcp/mcp_archetypes.gd`), `delete`, `look` (a picture), `undo`, `save`.
+- **It works the editor, as a person does.** Every change is one step of the editor's undo, labeled "Claude: ...";
+  the editor shows it at once (its tab, the item or character selected) and says so in its status line. Nothing is
+  written to the file but by `save`.
+- **Everything is checked before anything changes**, and every problem is said at once, naming the value refused
+  and what it can be: a color is one of the 64 by name (or a person's natural colors), a region a region, a part's
+  sizes at least the least size, and so on. A hat whose parts do not reach down to its band is refused: a hat is
+  made from its band up, not at the head's heights.
+- **`look`** draws the character, the item as its tab shows it, or the people of an archetype, from a view (front, three quarters, its left or
+  right, the back, above; or the head close up), 640 pixels square, from a camera of its own in the same world as
+  the tab's view, so the person's own view is left as it is. With no screen (the tests) it says it cannot draw.
+- **Archetypes** (7.8). `list_wardrobe` has them as a tree (each with the group it stands under); the reference
+  has a topic for them (the aspects in the order rolled, what a choice of each can be, the kit's places, a rule's
+  forms). `get_archetype` gives one group's own values and, apart, what it takes from the groups above and from
+  whom. `set_archetype` changes only the values given: in `people` only the aspects given, and `null` takes one
+  out so that it comes from above again; the kit, the rules and the palettes are given whole. A new group needs a
+  name, and its id is made from it, once.
+  - *Only what the tab can show.* How common is 1, 2, 4, 8 or 16 (rare, less, usual, more, most); a rule's `times`
+    is 0.1 (rare) or left out; a set of values is taken for hair, facial hair, glasses and a mask only. The
+    file's own reading leaves out what it does not understand without a word; here each such thing is refused and
+    said, with the others, before anything changes.
+  - *A rule must be able to see what it asks about.* One that asks about something rolled after the aspect it
+    changes, or about what is held when it changes a person, is refused with the reason.
+  - *`roll_archetype`* rolls up to 500 people from a number on and counts how many have each thing (which group
+    they landed in, body, face, hair by its style's name, what is worn and held), the commonest first; sixteen or
+    fewer are also said one by one. Under 100 it says that a share cannot be judged from so few.
+  - *`look`* with an archetype draws the people from a number, each with their number above them, and says who
+    each is: 8, 16 or 24 of them (`count`; left out, as many as the tab shows), as a wide picture (1280 by 480 for
+    eight, 800 tall for sixteen, 1120 for twenty-four). The Archetypes tab shows the same people.
+  - *`keep_rolled`* makes one of them a saved character and the current one, as the tab's "Keep as a character".
+  - *`delete`* takes a group and those under it; an item deleted goes out of every kit.
+- **Not done through it:** face accessories, the Misc tab's settings, exports. An item is changed by sending it
+  whole (`get_item`, change it, `set_item`). One editor at a time: a second one open finds the port taken, and says so in its status line.
 
 **Accessibility:** never encode meaning in red vs green alone; use labels, shapes or a color-blind-safe palette
 (e.g. Okabe-Ito). Prefer clear labels and short hints over dense text; readable type sizes.
@@ -1025,7 +1529,7 @@ Features (roughly in priority order):
 ## 9. Runtime
 
 *The game now draws one skinned mesh that bends at its joints, plus its hanging cloth as a second skinned mesh on the
-same skeleton, which has nine cloth bones besides the thirteen parts (`runtime/lowpoly_rig.gd`; section 0). The voxel runtime below was removed in phase 5.*
+same skeleton, which has nine cloth bones besides the seventeen parts (`runtime/lowpoly_rig.gd`; section 0). The voxel runtime below was removed in phase 5.*
 
 **Animation** (`runtime/animations.gd`): clips of a few key poses, evenly spaced over a length, looping or not; every
 angle moves on a smooth curve through the keys (uniform Catmull-Rom). A clip is a walk on the spot: the game moves the
@@ -1124,6 +1628,4 @@ The two that still apply as written: the coordinate test from §2, and the wardr
   open jacket or a V-neck cannot show the layer underneath down the middle; and slots (at most one item per layer
   and body part), which the editor does not enforce.
 - Exact animation set and how faces change during animation (blink timing, talking).
-- **More kinds of ear.** Usual and small are built (section 0). A larger ear and pointed ears were asked for once
-  and set aside; what the mock-ups found is in `docs/NOTES.md` 4zzzf: an ear that grows upward shows through a bob.
 - Authoring canvas size (32 recommended) and whether the 24-wide reference box matters for gameplay.
