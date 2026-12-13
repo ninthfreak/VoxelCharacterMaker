@@ -8,17 +8,18 @@ extends RefCounted
 ## wouldn't be a bad addition"). lowpoly/skin.py holds the same rule, and says what is drawn and how;
 ## tests/test_lowpoly.gd holds the two together.
 ##
-## In short. Everyone has a belly button and two nipples; a character's muscle lines (MUSCLE: none or slight) add
-## the collarbones and, on a flat chest, the line under each chest muscle and a short one between them, with the
+## In short. ONE SKIN FOR EVERY BODY TYPE (owner: "Ideally I'd like a single skin that works on all body types"):
+## nothing here asks whether a chest is a bust or flat. Everyone has a belly button and two nipples; a character's
+## muscle lines (MUSCLE: none or slight) add the collarbones and a short line down the middle of the chest, with the
 ## spine and shoulder blades on the back; a senior's or an elderly character's age lines (LowpolyAge) reach the
-## belly, a flat chest and the knees; a child has the belly button alone. A mark is a flat shape (a strip that
+## belly and the knees; a child has the belly button alone. A mark is a flat shape (a strip that
 ## tapers, or a small disc) worked out in a view of the body from the front or the back and laid on the body's bare
 ## skin as it is drawn, each piece in its triangle's plane, LIFT toward the viewer: where a garment has claimed the
 ## skin there is no mark. It is placed from the body's own bands, widths and chest patches (frame), and each corner
 ## follows the parts its triangle's corners follow, so it bends with the body; where they move differently it
 ## stands further off the skin (STAND). The color is the skin's, darker (SHADES; an age mark has the face's age
 ## color). A mark is lit by the way its own triangle faces, not by the rounded shading of the skin round it: on skin
-## that faces down it would be darker than its color, so none is put there (no line under a bust).
+## that faces down it would be darker than its color, so none is put there (no line under a chest).
 
 const NONE := "none"
 const SLIGHT := "slight"
@@ -31,13 +32,12 @@ const SHADES := {"navel": [0.62, 0.52, 0.50], "nipple": [0.70, 0.55, 0.55], "lin
 const THICK := LowpolyAge.THICK     ## a line of weight 1, across at its widest
 const LIFT := LowpolyAge.LIFT       ## how far a mark stands off the skin, toward the viewer
 const FACING := LowpolyAge.FACING   ## a triangle of the skin takes a mark only where it faces the view at least this much
-const DOME := 0.3                   ## a chest whose patch tips stand this far in front of its middle line is drawn as a bust
 const STAND := 1.5                  ## how much further off the skin a mark stands where the skin bends under it (_laid)
 const MOST_PARTS := 4               ## the parts one corner can follow (LowpolyRig: four bones a corner)
 const TORSO: Array[String] = ["hips", "waist", "belly", "lower_chest", "upper_chest", "collar"]   ## from the bottom
 const LEG: Array[String] = ["knee", "lower_thigh"]                 ## the leg's bands that take a mark
 const NAVEL := [15.45, 0.21, 1.45]  ## the belly button: its height, its half width, how much taller than wide
-const NIPPLE := [0.30, 0.36]        ## a nipple's radius: on a flat chest, on a bust
+const NIPPLE := 0.33                ## a nipple's radius
 const SIDES := 8                    ## the corners of a disc
 ## A mark's polygons are this piece, with this role (LowpolyFigure.polygons).
 const PIECE := "mark"
@@ -80,7 +80,6 @@ static func _round6(x: float) -> float:
 ##   average  the same on the average body (the region table's rows as heights)
 ##   widths   the torso's half width where its bands meet, from the bottom of the hips up (one more than TORSO)
 ##   tip      the tip of the left chest patch: [out from the middle, depth, height]; empty on a body with no patch
-##   dome     whether the chest is drawn as a bust
 ##   knee     the left knee: [its middle out from the body's middle, its half width]
 ##   child    whether this is the child's body
 static func frame(body: LowpolyLibrary.Body, regions: RegionMap) -> Dictionary:
@@ -96,7 +95,6 @@ static func frame(body: LowpolyLibrary.Body, regions: RegionMap) -> Dictionary:
 	widths.fill(0.0)
 	# the tip: the corner that the most polygons of the left patch share (its innermost ring is triangles round it)
 	var count := {}                     # a corner to six places, as text -> [how many polygons, x, y, z]
-	var middle := INF
 	var knee_lo := INF
 	var knee_hi := -INF
 	for q in body.polygons:
@@ -116,17 +114,13 @@ static func frame(body: LowpolyLibrary.Body, regions: RegionMap) -> Dictionary:
 			if skin and band == "knee" and left:
 				knee_lo = minf(knee_lo, x - CX)
 				knee_hi = maxf(knee_hi, x - CX)
-			if String(q["patch"]) == "bust":
-				if absf(x - CX) < 1e-6:
-					middle = minf(middle, y)
-				if left:
-					var at := [_round6(x), _round6(y), _round6(z)]
-					var key := "%.6f %.6f %.6f" % at
-					if not count.has(key):
-						count[key] = [0, at[0], at[1], at[2]]
-					count[key][0] += 1
+			if left and String(q["patch"]) == "bust":
+				var at := [_round6(x), _round6(y), _round6(z)]
+				var key := "%.6f %.6f %.6f" % at
+				if not count.has(key):
+					count[key] = [0, at[0], at[1], at[2]]
+				count[key][0] += 1
 	var tip := PackedFloat64Array()
-	var dome := false
 	if not count.is_empty():
 		var best := 0
 		for key in count:
@@ -137,8 +131,7 @@ static func frame(body: LowpolyLibrary.Body, regions: RegionMap) -> Dictionary:
 			if int(c[0]) == best and (least.is_empty() or _before(c, least)):
 				least = c
 		tip = PackedFloat64Array([float(least[1]) - CX, float(least[2]), float(least[3])])
-		dome = middle - tip[1] > DOME
-	return {"bands": body.heights64, "average": average, "widths": widths, "tip": tip, "dome": dome,
+	return {"bands": body.heights64, "average": average, "widths": widths, "tip": tip,
 		"knee": [0.5 * (knee_lo + knee_hi), 0.5 * (knee_hi - knee_lo)], "child": body.child}
 
 
@@ -188,21 +181,6 @@ static func _torso(fr: Dictionary, points: PackedFloat64Array, side: int = 1) ->
 	return out
 
 
-## Points (share of the half width, how far under the tip of the chest patch, in the lower chest's own measure)
-## flat in the view.
-static func _hung(fr: Dictionary, points: PackedFloat64Array, side: int = 1) -> PackedFloat64Array:
-	var lo: float = fr["bands"]["lower_chest"][0]
-	var hi: float = fr["bands"]["lower_chest"][1]
-	var k := (hi - lo) / (float(fr["average"]["lower_chest"][1]) - float(fr["average"]["lower_chest"][0]))
-	var ref: float = fr["average"]["lower_chest"][1]                  # the width is read off round the chest line
-	var tip: PackedFloat64Array = fr["tip"]
-	var out := PackedFloat64Array()
-	for i in points.size() / 2:
-		out.append(side * points[2 * i] * width(fr, ref + points[2 * i + 1]))
-		out.append(tip[2] + points[2 * i + 1] * k)
-	return out
-
-
 ## Points (share of the knee's half width from its middle, height on the average body) flat in the view.
 static func _knee(fr: Dictionary, points: PackedFloat64Array, side: int = 1) -> PackedFloat64Array:
 	var c := float(fr["knee"][0])
@@ -246,18 +224,14 @@ static func marks(fr: Dictionary, muscle: String = NONE, age: String = LowpolyAg
 	var tip: PackedFloat64Array = fr["tip"]
 	if bool(fr["child"]) or tip.is_empty():
 		return out
-	var dome: bool = fr["dome"]
 	var old := age == "senior" or age == "elderly"
 	for side in [1, -1]:
-		out.append(["front", "disc", _disc(side * tip[0], tip[2], float(NIPPLE[1 if dome else 0])), 1.0, "nipple"])
+		out.append(["front", "disc", _disc(side * tip[0], tip[2], NIPPLE), 1.0, "nipple"])
 	if muscle == SLIGHT:
-		for side in [1, -1]:
+		for side in [1, -1]:                                         # the collarbones
 			out.append(["front", "strip", _torso(fr, PackedFloat64Array([0.12, 23.72, 0.34, 23.52, 0.60, 23.60, 0.80, 23.88]), side),
 				1.0, "line"])
-			if not dome and not old:                                 # under the chest muscle (an old chest's line is lower)
-				out.append(["front", "strip", _hung(fr, _arc(0.095, -1.21, 0.84, -0.66, 0.45, 7), side), 1.1, "faint"])
-		if not dome:                                                 # between the chest muscles
-			out.append(["front", "strip", _torso(fr, PackedFloat64Array([0.0, 22.6, 0.0, 21.4, 0.0, 20.2])), 0.8, "faint"])
+		out.append(["front", "strip", _torso(fr, PackedFloat64Array([0.0, 22.6, 0.0, 21.4, 0.0, 20.2])), 0.8, "faint"])   # down the middle of the chest
 		out.append(["back", "strip", _torso(fr, PackedFloat64Array([0.0, 23.0, 0.0, 19.5, 0.0, 16.0, 0.0, 14.4])), 1.0, "line"])
 		for side in [1, -1]:                                         # the shoulder blades
 			out.append(["back", "strip", _torso(fr, PackedFloat64Array([0.29, 22.7, 0.46, 21.6, 0.57, 20.3, 0.56, 19.3]), side),
@@ -268,8 +242,6 @@ static func marks(fr: Dictionary, muscle: String = NONE, age: String = LowpolyAg
 		if elderly:
 			out.append(["front", "strip", _torso(fr, _arc(-0.65, 14.55, 0.65, 14.55, 0.3, 7)), 1.0, "age"])
 		for side in [1, -1]:
-			if not dome:                                             # under a flat chest, lower than a young one's
-				out.append(["front", "strip", _hung(fr, _arc(0.13, -1.36, 0.81, -0.96, 0.5, 7), side), 1.0, "age"])
 			for z in ([7.25, 6.83] if elderly else [7.25]):          # over each knee
 				out.append(["front", "strip", _knee(fr, _arc(-0.48, z, 0.48, z, -0.18, 5), side), 0.9, "age"])
 	return out

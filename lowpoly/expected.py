@@ -41,7 +41,7 @@ dress.py's order: corners, color, the item that made it, and whether it is drawn
 white, iris, pupil and lashes).
 
 Marks (skin.py): the skin marks of seven figures, bare and dressed, with and without muscle lines, at each age that
-draws any, on a flat chest and a bust, a short body and one in between. Each lists the marks' polygons in dress.py's
+draws any, on each body type, a short body and one in between. Each lists the marks' polygons in dress.py's
 order: corners, color, the part of the skin under it, and the parts each corner follows.
 
 Held (held.py): four test items between them using every kind of part, every way a drawing can go (a point, a notch,
@@ -469,9 +469,9 @@ def faces(tables, wardrobe):
     return out
 
 
-# (body, head, what is worn, muscle lines, age lines, skin). Skin marks (skin.py): every line on a heavy flat chest;
-# a heavy bust, elderly (no line under it; both creases, two lines a knee); a short flat chest, senior (its bands
-# lower, the chest's line an old one's); under trousers and suspenders (the straps cut the lines); a body in between,
+# (body, head, what is worn, muscle lines, age lines, skin). Skin marks (skin.py; one skin for every body type): every muscle
+# line on a heavy masculine body; a heavy feminine one, elderly (both creases, two lines a knee); a short masculine
+# one, senior (its bands lower); under trousers and suspenders (the straps cut the lines); a body in between,
 # elderly with no muscle lines; a waistcoat open at the neck (the skin in the cut front); and a one-shoulder top (one
 # side of the chest bare).
 MARKS = [("male_heavy", "round", [], "slight", "none", "tan"),

@@ -62,7 +62,7 @@ func _init() -> void:
 				"thick": LowpolyAge.THICK, "lift": LowpolyAge.LIFT, "facing": LowpolyAge.FACING,
 				"side_view": LowpolyAge.SIDE_VIEW, "corner": LowpolyAge.CORNER},
 			"skin_marks": {"muscle": LowpolySkin.MUSCLE, "words": LowpolySkin.WORDS, "shades": LowpolySkin.SHADES,
-				"thick": LowpolySkin.THICK, "lift": LowpolySkin.LIFT, "facing": LowpolySkin.FACING, "dome": LowpolySkin.DOME,
+				"thick": LowpolySkin.THICK, "lift": LowpolySkin.LIFT, "facing": LowpolySkin.FACING,
 				"stand": LowpolySkin.STAND, "most_parts": LowpolySkin.MOST_PARTS, "torso": LowpolySkin.TORSO,
 				"leg": LowpolySkin.LEG, "navel": LowpolySkin.NAVEL, "nipple": LowpolySkin.NIPPLE, "sides": LowpolySkin.SIDES,
 				"piece": LowpolySkin.PIECE, "role": LowpolySkin.ROLE},

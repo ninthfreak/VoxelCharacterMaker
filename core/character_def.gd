@@ -73,7 +73,7 @@ var long_lashes: bool = false
 ## character has none.
 var age_lines: String = LowpolyAge.NONE
 ## Muscle lines (owner, 2026-12; LowpolySkin): "none" or "slight". A few lines on the bare skin of the body: the
-## collarbones, the back and, on a flat chest, the chest muscles. Everyone has a belly button
+## collarbones, the middle of the chest and the back, the same on every body type. Everyone has a belly button
 ## and nipples without it. An older file's character has none.
 var muscle: String = LowpolySkin.NONE
 var eye_set_id: String = ""

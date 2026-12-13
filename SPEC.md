@@ -198,27 +198,30 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   similar details to the character skins for when they are wearing partially revealing clothing. Some very slight
   muscle definition could be added here. I don't want them as 3d body mesh details, just part of the texture on
   top"; and "Body age marks similar to the face also wouldn't be a bad addition"). `lowpoly/skin.py`, `LowpolySkin`.
+  - **One skin for every body type** (owner, 2026-12: "Ideally I'd like a single skin that works on all body
+    types"). Nothing in the marks asks about the body type, or whether a chest is a bust or flat: the same marks,
+    placed from each body's own measures. **Do not add a mark, a size or a shade for one body type.**
   - **Everyone** has a belly button (an oval) and two nipples. **A child** has the belly button alone.
-  - **Muscle lines are the person's own: none or slight**, none to start with. Slight draws the collarbones; on a
-    flat chest (masculine and androgynous) the line under each chest muscle and a short line between them; on the
-    back a line down the spine and one for each shoulder blade.
-  - **Age lines reach the body** for a senior and an elderly character: a crease across the belly, a line under each
-    side of a flat chest, a line over each knee; elderly adds a second crease, below the belly button, and a second
-    line over each knee. Middle-aged shows on the face alone.
+  - **Muscle lines are the person's own: none or slight**, none to start with. Slight draws the collarbones and a
+    short line down the middle of the chest; on the back a line down the spine and one for each shoulder blade.
+  - **Age lines reach the body** for a senior and an elderly character: a crease across the belly and a line over
+    each knee; elderly adds a second crease, below the belly button, and a second line over each knee. Middle-aged
+    shows on the face alone.
   - **Pulled back after the first pictures** (owner: "we'll need to pull back some"). Slight also had three short
     lines across each side of the belly, a line down it and a line in to each hip: "they don't scale to different
-    body types well and I don't want a lot of special rules so get rid of them". The line under a chest muscle is
-    lighter ("maybe could be lighter"). An old bust had a line in the fold under it ("far too dark"): removed, see
-    the next point. **Do not add a mark that needs a rule of its own for a kind of body.**
+    body types well and I don't want a lot of special rules so get rid of them". An old bust had a line in the fold
+    under it ("far too dark"): removed, see the next point. Then, for the one skin: the line under each chest
+    muscle (and an old flat chest's lower one) went, since only a flat chest had it, and a bust's slightly larger
+    nipples became everyone's one size.
   - **They are flat shapes laid on the skin as it is drawn**, as the face's age lines are: worked out in a view from
     the front or the back, each piece put in its triangle's plane, 0.05 toward the viewer, in the skin's own color
     made darker (an age mark in the face's age color). So clothes cover them with no rule: where a garment has
     claimed the skin there is no skin, so no mark. A mark is lit by the way its own triangle faces, not by the
-    rounded shading of the skin round it; on skin that faces down (under a bust) it is darker than the skin beside
+    rounded shading of the skin round it; on skin that faces down (under a chest) it is darker than the skin beside
     it whatever its color, so no mark is put there.
   - **Placed from the body**, since a body is a mix: heights are the average body's, moved to this body's bands;
     across is a share of the torso's width at that height; the nipples are at the tips of the chest's dome patches
-    and the chest lines hang from them; the knee lines are placed from the knee.
+    (every body has them); the knee lines are placed from the knee.
   - **They bend with the body**: each corner follows the parts its triangle's corners follow (four at most). Where
     those move differently (the waist, round a shoulder) a mark stands a little further off the skin, or the inside
     of a bend would swallow it. In every test pose and clip on the twelve key bodies no corner goes under the skin

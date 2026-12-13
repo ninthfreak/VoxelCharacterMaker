@@ -628,8 +628,8 @@ else:
     theirs = tables.get("skin_marks", {})
     expect(theirs.get("muscle") == list(sk.MUSCLE) and theirs.get("words") == sk.WORDS
            and {k: plain(v) for k, v in theirs.get("shades", {}).items()} == {k: plain(v) for k, v in sk.SHADES.items()}
-           and [theirs.get(k) for k in ("thick", "lift", "facing", "dome", "stand", "most_parts", "sides", "piece", "role")]
-           == [sk.THICK, sk.LIFT, sk.FACING, sk.DOME, sk.STAND, sk.MOST_PARTS, sk.SIDES, sk.PIECE, sk.ROLE]
+           and [theirs.get(k) for k in ("thick", "lift", "facing", "stand", "most_parts", "sides", "piece", "role")]
+           == [sk.THICK, sk.LIFT, sk.FACING, sk.STAND, sk.MOST_PARTS, sk.SIDES, sk.PIECE, sk.ROLE]
            and theirs.get("torso") == list(sk.TORSO) and theirs.get("leg") == list(sk.LEG)
            and plain(theirs.get("navel")) == plain(sk.NAVEL) and plain(theirs.get("nipple")) == plain(sk.NIPPLE),
            f"the game's skin marks (LowpolySkin) are the ones laid here: muscle lines {', '.join(sk.WORDS[m] for m in sk.MUSCLE)}, "
@@ -650,7 +650,7 @@ else:
         body_id = f"{sex}_{build_name}"
         fig = expected.figure_from_files(body_id, "round")
         fr = sk.frame(fig)
-        if fr["tip"] is None or fr["dome"] != (sex == "female"):
+        if fr["tip"] is None:
             wrong_chest.append(body_id)
         marks_of = lambda **kw: [q for q in ld.dress(fig, w, kw.pop("worn", []), skin="tan", **kw).polys if q["piece"] == sk.PIECE]
         everyone = marks_of()
@@ -659,26 +659,19 @@ else:
         few = [min(few[0], tri_count(everyone)), max(few[1], tri_count(everyone))]
         n_most = max(tri_count(marks_of(muscle="slight")), tri_count(on_look))
         many = [min(many[0], n_most), max(many[1], n_most)]
-        # every mark there is, each piece with the triangle of skin it lies on (skin.laid): an old body's with muscle
-        # lines, and a young one's (its chest line is its own)
-        pieces = {}
-        for which in (dict(muscle="slight", age="elderly"), dict(muscle="slight")):
-            made = sk.laid(look.polys, fig, **which)
-            corners = lambda pts: sorted(tuple(v) for v in np.round(pts, 5).tolist())    # whichever corner it starts at
-            if "age" in which and sorted(corners(q["pts"]) for q in on_look) != sorted(corners(pts) for got, _ in made for pts, _, _, _ in got):
-                other.append(body_id)
-            for got, _ in made:
-                for pts, follows, _, home in got:
-                    pieces[np.round(pts, 6).tobytes()] = (pts, follows, home)
-            # the nipples are the first two marks after the belly button, each a whole disc round its chest patch's tip
-            for side, (got, shade) in zip((1, -1), made[1:3]):
-                areas = [flat_area(pts) for pts, _, _, _ in got]
-                total = sum(a for a, _ in areas); middle = sum(a * c for a, c in areas) / total
-                r = sk.NIPPLE[1 if fr["dome"] else 0]
-                whole = 0.5 * sk.SIDES * r * r * np.sin(2.0 * np.pi / sk.SIDES)
-                off_tip = max(off_tip, abs(middle[0] - side * fr["tip"][0]) + abs(middle[1] - fr["tip"][2]) + (0.0 if shade == "nipple" else 9.0))
-                lost = max(lost, abs(1.0 - total / whole))
-        every = list(pieces.values())
+        # every mark there is (an elderly body's, with muscle lines), each piece with the triangle of skin it lies on
+        made = sk.laid(look.polys, fig, muscle="slight", age="elderly")
+        corners = lambda pts: sorted(tuple(v) for v in np.round(pts, 5).tolist())    # whichever corner it starts at
+        if sorted(corners(q["pts"]) for q in on_look) != sorted(corners(pts) for got, _ in made for pts, _, _, _ in got):
+            other.append(body_id)
+        every = [(pts, follows, home) for got, _ in made for pts, follows, _, home in got]
+        # the nipples are the first two marks after the belly button, each a whole disc round its chest patch's tip
+        for side, (got, shade) in zip((1, -1), made[1:3]):
+            areas = [flat_area(pts) for pts, _, _, _ in got]
+            total = sum(a for a, _ in areas); middle = sum(a * c for a, c in areas) / total
+            whole = 0.5 * sk.SIDES * sk.NIPPLE * sk.NIPPLE * np.sin(2.0 * np.pi / sk.SIDES)
+            off_tip = max(off_tip, abs(middle[0] - side * fr["tip"][0]) + abs(middle[1] - fr["tip"][2]) + (0.0 if shade == "nipple" else 9.0))
+            lost = max(lost, abs(1.0 - total / whole))
         mids = [tuple(np.round([pts.mean(axis=0)[0] - lb.CX, pts.mean(axis=0)[1], pts.mean(axis=0)[2]], 4)) for pts, _, _ in every]
         if sorted(mids) != sorted((-x if x else x, y, z) for x, y, z in mids):
             uneven.append(body_id)
@@ -698,8 +691,11 @@ else:
         covered = marks_of(worn=[("bodice", "default"), ("trousers", "default")], muscle="slight", age="elderly")
         strapped = marks_of(worn=[("trousers", "default"), ("suspenders", "default")], muscle="slight")
         shown.append((body_id, len(covered), tri_count(strapped), tri_count(marks_of(muscle="slight"))))
-    expect(not wrong_chest, "skin marks, on each of the twelve key bodies: the chest patch's tip is found, and the chest is drawn as a bust on the "
-                            "feminine bodies and flat on the androgynous and the masculine" + (f" (not so: {', '.join(wrong_chest)})" if wrong_chest else ""))
+    same = [m[:2] + m[3:] for m in sk.marks(sk.frame(expected.figure_from_files("male_heavy", "round")), "slight", "elderly")] \
+        == [m[:2] + m[3:] for m in sk.marks(sk.frame(expected.figure_from_files("female_heavy", "round")), "slight", "elderly")]
+    expect(not wrong_chest and same and not hasattr(sk, "DOME"),
+           "skin marks, one skin for every body type: the chest patch's tip is found on each of the twelve key bodies, and a heavy masculine "
+           "body and a heavy feminine one are given the same marks, one for one" + (f" (no tip: {', '.join(wrong_chest)})" if wrong_chest else ""))
     expect(off_tip < 1e-6 and lost < 1e-6 and not other,
            f"skin marks: each nipple is a whole disc round the tip of its chest patch (its middle to {off_tip:.1e}, its area to {lost:.1e}); and a "
            f"figure's marks are the ones measured below" + (f" (not so: {', '.join(other)})" if other else ""))

@@ -988,8 +988,8 @@ static func _mark_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 			aged += 1
 			if String(p["part"]).begins_with("thigh") or String(p["part"]).begins_with("shin"):
 				knees += 1
-	t.check(aged > 0 and knees > 0, "an elderly character's age lines reach the body, in the face's age color: the belly, "
-		+ "the chest, the knees", "%d polygons, %d of them on the legs" % [aged, knees])
+	t.check(aged > 0 and knees > 0, "an elderly character's age lines reach the body, in the face's age color: the belly "
+		+ "and the knees", "%d polygons, %d of them on the legs" % [aged, knees])
 	req.worn = [{"item": "bodice", "palette": "default"}, {"item": "trousers", "palette": "default"}]
 	var covered := LowpolyAssembler.assemble(library, req)
 	t.check(_polygons_of(covered, [LowpolySkin.PIECE]).is_empty(), "under clothes that cover the torso and the legs, no mark is drawn",

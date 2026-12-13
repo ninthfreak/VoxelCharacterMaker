@@ -4951,10 +4951,11 @@ lines a choice on the character, body age marks without the crease at the top of
 **What was built.** `lowpoly/skin.py` and its twin `core/lowpoly/lowpoly_skin.gd` (`LowpolySkin`); SPEC.md section 0.
 - *Everyone*: a belly button and two nipples. *A child*: the belly button alone.
 - *Muscle lines*, the character's own value, none or slight (`CharacterDef.muscle`, file version 28; none to start
-  with): the collarbones; on a flat chest the line under each chest muscle and a short line between them; on the
-  back the spine and the shoulder blades.
-- *Age* (the character's age lines, senior and elderly): a crease across the belly, a line under each side of a
-  flat chest, a line over each knee; elderly, a second crease and a second line over each knee.
+  with): the collarbones and a short line down the middle of the chest; on the back the spine and the shoulder
+  blades. (As first built, a flat chest also had a line under each chest muscle: see "One skin" below.)
+- *Age* (the character's age lines, senior and elderly): a crease across the belly and a line over each knee;
+  elderly, a second crease and a second line over each knee. (As first built, also a line under each side of a
+  flat chest.)
 - A mark is a disc or a tapered strip worked out flat in a view from the front or the back and laid on the bare
   skin's drawn triangles, each piece in its triangle's plane, 0.05 toward the viewer (`LIFT`), as the face's age
   lines are. Polygons of piece and role "mark", on no region, by no item: the rig's pick and the region highlight
@@ -4983,13 +4984,27 @@ lines a choice on the character, body age marks without the crease at the top of
 - The short line between the chest muscles was not mentioned; kept, and said so to the owner.
 - The lesson, in SPEC.md: do not add a mark that needs a rule of its own for a kind of body.
 
+**One skin for every body type** (owner, after the pulled-back pictures: "Ideally I'd like a single skin that works
+on all body types"). The pulled-back rule still asked one question, "is this chest a bust or flat?" (`DOME`: the
+patch tips 0.3 in front of the chest's middle line), in four places. All four are gone, and the question with them:
+- *The line under each chest muscle* (flat chests only), and *an old flat chest's lower line*: removed. Under a
+  bust no line could be drawn (above), so the one rule is no line under any chest.
+- *The nipples*: one radius, 0.33 (they were 0.30 on a flat chest and 0.36 on a bust).
+- *The short line down the middle of the chest* (flat chests only): now on everyone with muscle lines. On a bust
+  it lies between the two sides and reads as the line there; pictures of both ways on six bodies went to the owner
+  (`build/skin/one_skin_*.png`). It is the one mark here that was the builder's call, not the owner's.
+- `_hung` (points hung from the chest patch's tip) went with the lines that used it; the frame no longer has
+  "dome". `check.py` holds it: a heavy masculine body and a heavy feminine one are given the same marks, one for
+  one, and `skin.py` has no `DOME`.
+- What a figure with muscle lines has now, on any body: 2 collarbones, 1 line down the chest, 1 spine, 2 shoulder
+  blades; with a belly button and 2 nipples on everyone.
+
 **How it is placed and how it bends** (the parts that took the time).
 - *Placed from the body* (`frame`), because a body is a mix of the twelve and a short one has its bands lower:
   heights are the average body's, moved to this body's bands (the same band, the same share of the way up);
   across is a share of the torso's half width at that height; the nipples are at the tip of each chest dome patch
-  (the corner the most of its polygons share) and the chest lines hang from it; the knee lines from the knee.
-  A chest whose tips stand 0.3 in front of its middle line (`DOME`) is a bust (the feminine key bodies); the
-  androgynous and masculine are flat.
+  (the corner the most of its polygons share); the knee lines from the knee. (Until the one skin, a chest whose
+  tips stood 0.3 in front of its middle line, `DOME`, was a bust, and lines hung from the tip of a flat one.)
 - *Bends with the body*: each corner follows its triangle's corners' parts, mixed by where it lies between them;
   at most four (the rig's limit), the heaviest, made to add up to one.
 - *The stand-off* (`STAND` 1.5). A corner that follows a mix moves on a curve as the parts turn while the skin's

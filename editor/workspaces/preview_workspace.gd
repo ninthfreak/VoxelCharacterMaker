@@ -262,7 +262,7 @@ func _build() -> void:
 	_age_pick = picker(face, "Age lines", LowpolyAge.AGES, LowpolyAge.AGES.map(func(v: String) -> String: return LowpolyAge.words(v)),
 		func(value: String) -> void: _choose("age_lines", value))
 	_age_pick.tooltip_text = "Lines on the forehead, around the eyes and beside the mouth, more for each age, in the skin's own color " \
-		+ "made darker. Hair and beards cover them. Senior and elderly: on the belly, a flat chest and knees too, where they are bare."
+		+ "made darker. Hair and beards cover them. Senior and elderly: on the belly and knees too, where they are bare."
 
 	heading(face, "Hair")
 	_hair_color_pick = picker(face, "Hair color", [], [],
@@ -535,7 +535,7 @@ func _play(clip: String) -> void:
 
 
 const MIXED := "#mixed"
-const MUSCLE_TIP := "A few lines on the bare skin: collarbones and back; on a flat chest, the chest muscles too. Clothes cover them."
+const MUSCLE_TIP := "A few lines on the bare skin: collarbones, the middle of the chest, the back. Clothes cover them."
 const MUSCLE_CHILD := "A child has no muscle lines. The choice is kept."
 const MUSTACHE_SHAPE_TIP := "Full: the usual. Toothbrush: a short block under the nose. Pencil: a thin line. " \
 	+ "Walrus: wide and low, over the mouth."

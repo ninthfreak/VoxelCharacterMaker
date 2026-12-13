@@ -4,22 +4,23 @@ want them as 3d body mesh details, just part of the texture on top"; and "Body a
 wouldn't be a bad addition"). From the mock-up (build/skin/): the belly button an oval, the bolder of two strengths,
 muscle lines a choice on the character, body age marks without the crease at the top of the chest.
 
-WHAT is drawn, on the body's bare skin:
+WHAT is drawn, on the body's bare skin. ONE SKIN FOR EVERY BODY TYPE (owner: "Ideally I'd like a single skin that works
+on all body types"): nothing here asks whether a chest is a bust or flat, or what the body type is.
 
   everyone      a belly button and two nipples
-  muscle lines  the character's own value, none or slight (MUSCLE). Slight draws the collarbones; on a flat chest the
-                line under each chest muscle and a short line between them; and on the back a line down the spine
-                and one for each shoulder blade
-  age           the character's age lines (age.py) reach the body: a senior has a crease across the belly, on a flat
-                chest a line under each side of it, and a line over each knee; an elderly figure a second crease,
-                below the belly button, and a second line over each knee. Middle-aged shows on the face alone
+  muscle lines  the character's own value, none or slight (MUSCLE). Slight draws the collarbones and a short line down
+                the middle of the chest; and on the back a line down the spine and one for each shoulder blade
+  age           the character's age lines (age.py) reach the body: a senior has a crease across the belly and a line
+                over each knee; an elderly figure a second crease, below the belly button, and a second line over
+                each knee. Middle-aged shows on the face alone
   a child       the belly button, and nothing else
 
-Pulled back after the first pictures (owner, 2026-12): slight had lines across and down the belly and a line in to
-each hip ("they don't scale to different body types well and I don't want a lot of special rules so get rid of them"),
-the line under a chest muscle was darker ("maybe could be lighter"), and an old bust had a line in the fold under it
-("far too dark": it lay on skin that faces down, where a mark is darker than the skin round it whatever its color,
-see below; the body's own shading draws that fold).
+Pulled back twice (owner, 2026-12). After the first pictures: slight had lines across and down the belly and a line
+in to each hip ("they don't scale to different body types well and I don't want a lot of special rules so get rid of
+them"), and an old bust had a line in the fold under it ("far too dark": it lay on skin that faces down, where a mark
+is darker than the skin round it whatever its color, see below). Then, for one skin on every body: a flat chest had a
+line under each chest muscle and, when old, a lower one, and a bust's nipples were a little larger; a chest was
+called a bust where its tips stood in front of its middle line. All of that is gone.
 
 HOW. As age lines are drawn on the face (age.py), with what the body needs besides:
 
@@ -31,9 +32,7 @@ HOW. As age lines are drawn on the face (age.py), with what the body needs besid
     (frame): heights are the average body's, moved to this body's bands (the same band, the same share of the way up
     it); across is a share of the torso's half width at that height (straight between the widths where its bands
     meet); the nipples are at the tips of the chest's two dome patches (body.py PATCHES: every key body has them, the
-    masculine chest muscle too), and the lines under the chest hang from those tips; the lines over the knees are
-    placed from the knee's own middle and width. A chest whose tips stand in front of its middle line (DOME) is
-    drawn as a bust: no line under it, for muscle or for age.
+    masculine chest muscle too); the lines over the knees are placed from the knee's own middle and width.
   * It BENDS WITH THE BODY: each corner follows the parts that the three corners of its triangle follow, in the
     shares of where it lies between them (at most four parts, the rig's limit, the heaviest; made to add up to one).
     Where those three move differently (the waist, round a shoulder) it stands a little further off the skin
@@ -58,13 +57,12 @@ SHADES = {"navel": (0.62, 0.52, 0.50),                     # a mark's color: the
 THICK = ag.THICK          # a line of weight 1, across at its widest
 LIFT = ag.LIFT            # how far a mark stands off the skin, toward the viewer
 FACING = ag.FACING        # a triangle of the skin takes a mark only where it faces the view at least this much
-DOME = 0.3                # a chest whose patch tips stand this far in front of its middle line is drawn as a bust
 STAND = 1.5               # how much further off the skin a mark stands where the skin bends under it (_laid): at most a quarter of this
 MOST_PARTS = 4            # the parts one corner can follow (LowpolyRig: four bones a corner)
 TORSO = ("hips", "waist", "belly", "lower_chest", "upper_chest", "collar")     # the torso's bands, from the bottom
 LEG = ("knee", "lower_thigh")                                                  # the leg's bands that take a mark
 NAVEL = (15.45, 0.21, 1.45)       # the belly button: its height, its half width, how much taller than wide
-NIPPLE = (0.30, 0.36)             # a nipple's radius: on a flat chest, on a bust
+NIPPLE = 0.33                     # a nipple's radius
 SIDES = 8                         # the corners of a disc
 PIECE, ROLE = "mark", "mark"      # what a mark's polygon is called (dress.py; LowpolySkin.PIECE)
 
@@ -86,7 +84,6 @@ def frame(body):
     bands   {band: (bottom, top)} at this body's heights
     widths  the torso's half width where its bands meet, from the bottom of the hips up (one more than TORSO)
     tip     the tip of the left chest patch: (out from the middle, depth, height); None on a body with no such patch
-    dome    whether the chest is drawn as a bust
     knee    the left knee: (its middle out from the body's middle, its half width)
     child   whether this is the child's body"""
     polys = body["polys"]
@@ -96,24 +93,20 @@ def frame(body):
     for z in [bands[TORSO[0]][0]] + [bands[name][1] for name in TORSO]:
         widths.append(max(abs(v[0] - CX) for p in torso for v in p if abs(v[2] - z) < 1e-6))
     # the tip: the corner that the most polygons of the left patch share (its innermost ring is triangles round it)
-    count = {}; middle = []
+    count = {}
     for q in polys:
-        if q.get("patch") != "bust":
+        if q.get("patch") != "bust" or q.get("side") != "L":
             continue
         for v in np.asarray(q["pts"], float):
-            if abs(v[0] - CX) < 1e-6:
-                middle.append(float(v[1]))
-            if q.get("side") == "L":
-                k = tuple(np.round(v, 6))
-                count[k] = count.get(k, 0) + 1
-    tip = None; dome = False
+            k = tuple(np.round(v, 6))
+            count[k] = count.get(k, 0) + 1
+    tip = None
     if count:
         best = max(count.values())
         tip = min(k for k, n in count.items() if n == best)
         tip = (tip[0] - CX, tip[1], tip[2])
-        dome = min(middle) - tip[1] > DOME
     xs = [float(v[0]) - CX for q in polys if q["piece"] == "skin" and q["band"] == "knee" and q.get("side") == "L" for v in q["pts"]]
-    return dict(bands=bands, widths=widths, tip=tip, dome=dome, knee=(0.5 * (min(xs) + max(xs)), 0.5 * (max(xs) - min(xs))),
+    return dict(bands=bands, widths=widths, tip=tip, knee=(0.5 * (min(xs) + max(xs)), 0.5 * (max(xs) - min(xs))),
                 child=(body.get("sex"), body.get("build")) == lb.CHILD)
 
 
@@ -147,15 +140,6 @@ def _torso(fr, points, side=1):
     return [(side * u * width(fr, z), height(fr, z)) for u, z in points]
 
 
-def _hung(fr, points, side=1):
-    """Points (share of the half width, how far under the tip of the chest patch, in the lower chest's own measure)
-    flat in the view."""
-    lo, hi = fr["bands"]["lower_chest"]
-    k = (hi - lo) / (lb.BANDS["lower_chest"][1] - lb.BANDS["lower_chest"][0])
-    ref = lb.BANDS["lower_chest"][1]                                 # the width is read off round the chest line
-    return [(side * u * width(fr, ref + dz), fr["tip"][2] + dz * k) for u, dz in points]
-
-
 def _knee(fr, points, side=1):
     """Points (share of the knee's half width from its middle, height on the average body) flat in the view."""
     c, h = fr["knee"]
@@ -185,17 +169,13 @@ def marks(fr, muscle=NONE, age=ag.NONE):
     out.append(("front", "disc", _disc(0.0, height(fr, NAVEL[0]), x, tall), 1.0, "navel"))
     if fr["child"] or fr["tip"] is None:
         return out
-    dome = fr["dome"]
     old = age in ("senior", "elderly")
     for side in (1, -1):
-        out.append(("front", "disc", _disc(side * fr["tip"][0], fr["tip"][2], NIPPLE[1 if dome else 0]), 1.0, "nipple"))
+        out.append(("front", "disc", _disc(side * fr["tip"][0], fr["tip"][2], NIPPLE), 1.0, "nipple"))
     if muscle == SLIGHT:
-        for side in (1, -1):
+        for side in (1, -1):                                         # the collarbones
             out.append(("front", "strip", _torso(fr, [(0.12, 23.72), (0.34, 23.52), (0.60, 23.60), (0.80, 23.88)], side), 1.0, "line"))
-            if not dome and not old:                                 # under the chest muscle (an old chest's line is lower)
-                out.append(("front", "strip", _hung(fr, _arc(0.095, -1.21, 0.84, -0.66, 0.45, 7), side), 1.1, "faint"))
-        if not dome:                                                 # between the chest muscles
-            out.append(("front", "strip", _torso(fr, [(0.0, 22.6), (0.0, 21.4), (0.0, 20.2)]), 0.8, "faint"))
+        out.append(("front", "strip", _torso(fr, [(0.0, 22.6), (0.0, 21.4), (0.0, 20.2)]), 0.8, "faint"))    # down the middle of the chest
         out.append(("back", "strip", _torso(fr, [(0.0, 23.0), (0.0, 19.5), (0.0, 16.0), (0.0, 14.4)]), 1.0, "line"))
         for side in (1, -1):                                         # the shoulder blades
             out.append(("back", "strip", _torso(fr, [(0.29, 22.7), (0.46, 21.6), (0.57, 20.3), (0.56, 19.3)], side), 0.95, "faint"))
@@ -205,8 +185,6 @@ def marks(fr, muscle=NONE, age=ag.NONE):
         if elderly:
             out.append(("front", "strip", _torso(fr, _arc(-0.65, 14.55, 0.65, 14.55, 0.3, 7)), 1.0, "age"))
         for side in (1, -1):
-            if not dome:                                             # under a flat chest, lower than a young one's
-                out.append(("front", "strip", _hung(fr, _arc(0.13, -1.36, 0.81, -0.96, 0.5, 7), side), 1.0, "age"))
             for z in ((7.25, 6.83) if elderly else (7.25,)):         # over each knee
                 out.append(("front", "strip", _knee(fr, _arc(-0.48, z, 0.48, z, -0.18, 5), side), 0.9, "age"))
     return out

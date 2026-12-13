@@ -148,9 +148,9 @@ func character_fields() -> Dictionary:
 	f["eye_size"] = {"is": "-1 smaller, 0 usual, 1 bigger (10% a step).", "min": -1, "max": 1}
 	f["long_lashes"] = {"is": "Long eyelashes.", "type": "yes_no"}
 	f["age_lines"] = {"is": "Lines that show age: on the forehead, around the eyes, beside the mouth; more for each age. "
-		+ "Hair and beards cover them. Senior and elderly: on the bare belly, a flat chest and knees too.", "values": LowpolyAge.AGES}
-	f["muscle"] = {"is": "Muscle lines on the bare skin of the body: collarbones, back and, on a flat chest, the "
-		+ "chest muscles. Everyone has a belly button and nipples without it. Clothes cover them; a child has none.",
+		+ "Hair and beards cover them. Senior and elderly: on the bare belly and knees too.", "values": LowpolyAge.AGES}
+	f["muscle"] = {"is": "Muscle lines on the bare skin of the body: collarbones, the middle of the chest and the back, the "
+		+ "same on every body type. Everyone has a belly button and nipples without it. Clothes cover them; a child has none.",
 		"values": LowpolySkin.MUSCLE}
 	var sets: Array = [""]
 	sets.append_array(w.eye_set_ids())

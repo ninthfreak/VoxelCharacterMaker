@@ -1020,8 +1020,8 @@ def sheet_ages():
 
 
 def sheet_skin():
-    """Skin marks (owner, 2026-12; skin.py): a belly button and nipples on everyone, a character's muscle lines, a
-    senior's and an elderly character's age lines on the body. On four key bodies, from behind, under clothes, in
+    """Skin marks (owner, 2026-12; skin.py): one skin for every body type. A belly button and nipples on everyone, a
+    character's muscle lines, a senior's and an elderly character's age lines on the body. On four key bodies, from behind, under clothes, in
     poses and at game size."""
     w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
     bodies = {}; notes = set()
@@ -1041,8 +1041,8 @@ def sheet_skin():
             ("female", "average", "feminine average"), ("female", "heavy", "feminine heavy")]
     rows = [("1. Everyone: a belly button and two nipples", "the skin's own color made darker. The nipples are at the tips of the chest's patches, on every body",
              band([tile(s, b, 0, torso) for s, b, _ in four], [n for _, _, n in four]))]
-    rows.append(("2. Muscle lines: slight", "the collarbones; on a flat chest the line under each chest muscle and a short one between them. "
-                 "Nothing on the belly or the hips: lines there did not suit every body (owner)",
+    rows.append(("2. Muscle lines: slight", "the collarbones and a short line down the middle of the chest, the same on every body type. "
+                 "Nothing under the chest, on the belly or on the hips: lines there did not suit every body (owner)",
                  band([tile(s, b, 0, torso, muscle="slight") for s, b, _ in four], [n for _, _, n in four])))
     rows.append(("", "turned, and from behind: the spine and the shoulder blades",
                  band([tile("male", "heavy", 35, torso, muscle="slight"), tile("female", "heavy", 35, torso, muscle="slight"),
@@ -1051,8 +1051,8 @@ def sheet_skin():
                       ["masculine heavy", "feminine heavy", "masculine heavy", "masculine slim", "feminine average"], gap_after=(1,))))
     old = [("male", "heavy", "senior"), ("male", "heavy", "elderly"), ("female", "heavy", "senior"), ("female", "heavy", "elderly")]
     rows.append(("3. Age lines reach the body: senior, elderly",
-                 "a crease across the belly, a line under each side of a flat chest, a line over each knee; elderly, a second crease and a "
-                 "second line over each knee. None under a bust: a mark there is dark whatever its color",
+                 "a crease across the belly and a line over each knee; elderly, a second crease and a second line over each knee. "
+                 "The same on every body type",
                  band([tile(s, b, 0, legs, age=a, hair="gray") for s, b, a in old],
                       ["masculine heavy, senior", "elderly", "feminine heavy, senior", "elderly"], gap_after=(1,))))
     boots = ("boots", "default")

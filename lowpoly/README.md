@@ -67,10 +67,10 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
   (lightest when middle-aged). Laid on the head's bare skin as the game draws it, so hair, facial hair and garments
   cover them (`renders/age_lines.png`).
 - **Skin marks** (owner, 2026-12; `skin.py`): everyone has a belly button and two nipples on the body's bare skin; a
-  character's **muscle lines** (none or slight) add the collarbones, on a flat chest the line under each chest muscle
-  and a short one between them, and on the back the spine and shoulder blades; a senior's or an elderly character's
-  age lines reach the belly, a flat chest and the knees. A child has the belly button alone. Flat shapes laid on
-  the skin as it is drawn, so clothes cover them with no rule (`renders/skin_marks.png`).
+  character's **muscle lines** (none or slight) add the collarbones, a short line down the middle of the chest, and on
+  the back the spine and shoulder blades; a senior's or an elderly character's age lines reach the belly and the
+  knees. **One skin for every body type**: nothing in it asks about the chest. A child has the belly button alone.
+  Flat shapes laid on the skin as it is drawn, so clothes cover them with no rule (`renders/skin_marks.png`).
 - **A full-face mask is the character's own values** (owner, 2026-12): a texture and a color (`mask.py`). Two flat
   plates at the face's angle, 0.6 in front of it, eye holes; hockey paints black dots on it (no holes). Cut into
   straight-sided strips so that Python and the game make the same corners. A painted texture (made on the editor's
@@ -283,12 +283,12 @@ How it is drawn is the low-poly figure's own (`faces.py`):
 - **Skin marks** (owner, 2026-12; `skin.py`): a belly button, nipples, muscle lines and the body's age lines, made as
   the face's age lines are, with what a body needs besides. Each is **placed from the body** (`frame`): heights are
   the average body's, moved to this body's bands; across is a share of the torso's half width at that height; the
-  nipples are at the tips of the chest's dome patches, and the chest lines hang from them; the knee lines are placed
-  from the knee. It **bends with the body**: a corner follows the parts its triangle's corners follow, mixed by where
+  nipples are at the tips of the chest's dome patches (every body has them); the knee lines are placed from the
+  knee. It **bends with the body**: a corner follows the parts its triangle's corners follow, mixed by where
   it lies between them (four at most); where those move differently it stands further off the skin (`STAND`), toward
   the viewer, or the inside of a bend would swallow it. It is added with the face, after the clothes, so a garment
   has already taken its skin. A mark is lit by its own triangle's facing, not the rounded shading round it: none is
-  put on skin that faces down (under a bust), where it would be dark whatever its color.
+  put on skin that faces down (under a chest), where it would be dark whatever its color.
 - **The eyebrow** is a shape of its own above the eye: thicker toward the nose, with a low arch. It takes the hair's
   brow color. It moves with the lid's numbers, so each lid state still gives a face of its own: it rises a little
   for a wide open eye, comes down a little once the lid is half way down, and takes about half of the lid's tilt,
