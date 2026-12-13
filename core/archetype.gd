@@ -115,7 +115,6 @@ const STARTERS := {
 			{"when": {"age_lines": ["elderly"], "body_type": {"from": 60}}, "is": {
 				"hair": [["Balding", 4], ["Bald", 1], ["Short back and sides", 2]]}},
 			{"when": {"body_child": true}, "is": {"age_lines": [["none", 4]], "glasses": [["none", 4]]}},
-			{"when": {"body_child": true}, "aspect": "facial_hair", "only": [{}]},
 		],
 	},
 	"villager": {
@@ -402,6 +401,8 @@ static func roll(all: Dictionary, group_id: String, number: int, wardrobe: Wardr
 			only = a.palettes
 	var c := CharacterDef.create("%s_%d" % [leaf.id, number], leaf.name)
 	for aspect in ASPECTS:
+		if aspect == FACIAL_HAIR and c.body_child:
+			continue                                         # a child has none, whatever a group or a rule says
 		var spec: Variant = says.get(aspect)
 		for rule in rule_list:
 			var instead: Dictionary = (rule as Dictionary).get("is", {})

@@ -78,6 +78,12 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
   none; the game's value can also say "the same as the body type", which is what a character starts with. Real
   polygons in the skin's color, placed from the body, following the pelvis alone, and there only while the skin at
   the middle of the hips is bare: anything worn over the hips leaves none. Never on a child. For the game to blur.
+- **A child's underpants** (owner, 2026-12: "brief style underpants as a permanent part of the child skin"; `skin.py`
+  `BRIEFS`, `dress.py`): the four regions of the child's hips are drawn in the game's white wherever they are bare.
+  The child's own skin in another color, not an item and not a mark: rounded and bending as the body does, at no cost
+  in triangles; trousers and a skirt cover them. Nobody else has them. Checked by `check_child.py`, when asked.
+- **A child never has facial hair** (owner, 2026-12: "This combination should never work"; `dress.py`
+  `CHILD_HAS_NO`): on the child's body the facial hair and the hanging beard asked for are left out.
 - **A full-face mask is the character's own values** (owner, 2026-12): a texture and a color (`mask.py`). Two flat
   plates at the face's angle, 0.6 in front of it, eye holes; hockey paints black dots on it (no holes). Cut into
   straight-sided strips so that Python and the game make the same corners. A painted texture (made on the editor's

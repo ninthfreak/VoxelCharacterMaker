@@ -254,7 +254,7 @@ const TYPE_TIP := "Body type. Left end: feminine. Middle mark: androgynous. Righ
 const BUILD_TIP := "Build. Left end: slim. Middle mark: average. Right end: heavy."
 const SHORT_TIP := "A short body. It has no build, so the slim to heavy slider is not used while this is on."
 const BUILD_UNUSED := "Not used for a short body: it has no build. Switch Short off to use this."
-const CHILD_TIP := "A child: one body, its head drawn at 90%. The scale makes a child younger. Body type, build and Short are kept, but not used."
+const CHILD_TIP := "A child: one body, its head drawn at 90%, always in underpants, never with facial hair. The scale makes a child younger. Body type, build and Short are kept, but not used."
 const CHILD_UNUSED := "Not used for a child: there is one child's body. Switch Child off to use this."
 const SCALE_TIP := "Scale: the whole character, head and all, 4% bigger or smaller a step. Middle mark: as made (100%)."
 

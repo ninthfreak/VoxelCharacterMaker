@@ -33,6 +33,12 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("the child: clothing, as lowpoly/ dresses it")
 	TestLowpoly._dressed_against_python(t, library, Wardrobe.create_default(), EXPECTED_PATH)
 
+	t.group("the child: its underpants")
+	_underpants(t, library)
+
+	t.group("the child: no facial hair")
+	_no_facial_hair(t, library)
+
 	t.group("the child: a character can be one")
 	_character(t, library)
 
@@ -80,6 +86,132 @@ static func _head_drawn_smaller(t: TestReport, library: LowpolyLibrary) -> void:
 		rig.free()
 
 
+## What is on a figure's hips (LowpolySkin.BRIEFS) and on the rest of its skin, of the polygons that are drawn:
+## [bare ones of the hips in the underpants' color, bare ones of the hips in another, the hips' that an item has,
+## bare skin elsewhere that is not the skin's color].
+static func _hips(f: LowpolyFigure, skin: Color) -> Array:
+	var white := GameColors.color(LowpolySkin.BRIEFS_COLOR)
+	var out := [0, 0, 0, 0]
+	for p in f.polygons:
+		var q: Dictionary = p
+		if String(q["piece"]) != "skin" or bool(q["hidden"]) or bool(q.get("hem", false)):
+			continue
+		var bare := String(q["by"]).is_empty()
+		var color: Color = q["color"]
+		if not LowpolySkin.BRIEFS.has(String(q["region"])):
+			out[3] += 1 if (bare and not color.is_equal_approx(skin)) else 0
+		elif not bare:
+			out[2] += 1
+		else:
+			out[0 if color.is_equal_approx(white) else 1] += 1
+	return out
+
+
+## A child's underpants (owner, 2026-12: "brief style underpants as a permanent part of the child skin";
+## LowpolySkin.BRIEFS): its hips are the game's white wherever they are bare, as skin and not as an item; trousers and
+## a skirt cover them; nobody but a child has them.
+static func _underpants(t: TestReport, library: LowpolyLibrary) -> void:
+	var w := Wardrobe.create_default()
+	var built := func(body_id: String, worn: Array, plain: bool = false) -> Array:
+		var req := CharacterRequest.make(body_id, "round", w)
+		req.worn = worn
+		if not plain:                                # everything that draws on skin, asked for
+			req.muscle = LowpolySkin.SLIGHT
+			req.age_lines = "elderly"
+			req.genitals = LowpolySkin.MASCULINE
+		var f := LowpolyAssembler.assemble(library, req)
+		var marks := 0
+		for p in f.polygons:
+			marks += 1 if String((p as Dictionary)["piece"]) == LowpolySkin.PIECE else 0
+		return _hips(f, GameColors.skin_tones(req.skin_tone)[1]) + [marks]
+	var child := LowpolyLibrary.CHILD
+	var bare: Array = built.call(child, [])
+	t.check(LowpolySkin.briefs(library.body(child)) == LowpolySkin.BRIEFS and GameColors.has(LowpolySkin.BRIEFS_COLOR)
+		and int(bare[0]) > 0 and int(bare[1]) == 0 and int(bare[2]) == 0 and int(bare[3]) == 0,
+		"bare, the %d polygons of a child's hips are the game's %s, as skin and not as an item; the rest of its skin is the skin's color"
+		% [bare[0], LowpolySkin.BRIEFS_COLOR], str(bare))
+	var navel: Array = built.call(child, [], true)
+	t.check(int(bare[4]) > 0 and int(bare[4]) == int(navel[4]),
+		"its skin marks are the belly button alone (%d pieces), whatever is asked for: muscle lines, age lines and a shape at the front add nothing"
+		% bare[4], "%d asked for, %d plain" % [bare[4], navel[4]])
+	var topped: Array = built.call(child, [{"item": "shirt", "palette": "default"}])
+	t.check(int(topped[0]) == int(bare[0]) and int(topped[1]) == 0, "under a shirt alone they are there", str(topped))
+	for item in ["trousers", "skirt"]:
+		var covered: Array = built.call(child, [{"item": item, "palette": "default"}])
+		t.check(int(covered[0]) == 0 and int(covered[1]) == 0 and int(covered[2]) > 0 and int(covered[3]) == 0,
+			"%s cover them, as they cover skin" % ("trousers" if item == "trousers" else "a skirt"), str(covered))
+	var grown: Array = built.call("androgynous_average", [])
+	t.check(LowpolySkin.briefs(library.body("androgynous_average")).is_empty() and int(grown[0]) == 0 and int(grown[1]) > 0 and int(grown[3]) == 0,
+		"nobody but a child has them: a grown body's hips are bare skin", str(grown))
+
+
+## How many of a figure's polygons facial hair or a hanging beard made.
+static func _whiskers(f: LowpolyFigure) -> int:
+	var n := 0
+	for p in f.polygons:
+		var by := String((p as Dictionary)["by"])
+		n += 1 if (by.begins_with("facial hair") or by == LowpolyAssembler.BEARD) else 0
+	return n
+
+
+## A child never has facial hair (owner, 2026-12, of a child with a full beard: "This combination should never
+## work"): the assembler builds none on the child's body whatever the request says; a character that is a child
+## keeps its values and asks for none; a rolled child holds none.
+static func _no_facial_hair(t: TestReport, library: LowpolyLibrary) -> void:
+	var w := Wardrobe.create_default()
+	var full := {"mustache": "long", "sideburns": "medium", "goatee": "long", "cheeks": "medium"}
+	var req := CharacterRequest.make("male_average", "round", w)
+	req.facial = full
+	req.beard_hang = 3
+	var grown := LowpolyAssembler.assemble(library, req)
+	req.body_id = LowpolyLibrary.CHILD
+	var child := LowpolyAssembler.assemble(library, req)
+	var plain := LowpolyAssembler.assemble(library, CharacterRequest.make(LowpolyLibrary.CHILD, "round", w))
+	t.check(_whiskers(grown) > 0 and child != null and _whiskers(child) == 0 and child.polygons.size() == plain.polygons.size()
+		and child.cloths.size() == plain.cloths.size() and child.warnings.is_empty(),
+		"a request for a full beard that hangs, on the child's body: none is built (the same request on a grown body: %d polygons of it)"
+		% _whiskers(grown), "%d on the child, %d polygons against %d" % [_whiskers(child), child.polygons.size(), plain.polygons.size()])
+	var c := CharacterDef.create("kid", "Kid")
+	for part in full:
+		c.set(part, full[part])
+	c.beard_hang = 3
+	c.mustache_shape = "walrus"
+	var before := c.make_request(w)
+	c.body_child = true
+	var asked := c.make_request(w)
+	var shaven := CharacterDef.create("kid2", "Kid")
+	shaven.body_child = true
+	t.check(not before.facial.is_empty() and before.beard_hang == 3 and asked.facial.is_empty() and asked.beard_hang == 0
+		and asked.mustache_shape == FacialHairSettings.DEFAULT_SHAPE and c.mustache == "long" and c.beard_hang == 3
+		and c.mustache_shape == "walrus",
+		"a character made a child asks for no facial hair, and keeps its own values")
+	t.check(c.looks_like(shaven, w), "a child with a beard kept under it looks like one with none")
+	c.body_child = false
+	t.check(c.make_request(w).facial == before.facial and c.make_request(w).beard_hang == 3 and not c.looks_like(shaven, w),
+		"Child switched off: the beard is back")
+	var bearded := Archetype.create("bearded", "Bearded", "")
+	bearded.people = {"body_child": [[true, 1], [false, 1]], "facial_hair": [[full.merged({"beard_hang": 3}), 1]]}
+	w.add_archetype(bearded)
+	var children := 0
+	var right := true
+	for number in range(1, 61):
+		var who := w.roll("bearded", number)
+		children += 1 if who.body_child else 0
+		if who.body_child:
+			right = right and who.facial().is_empty() and who.beard_hang == 0
+		else:
+			right = right and who.facial() == full and who.beard_hang == 3
+	t.check(children > 15 and children < 45 and right,
+		"an archetype with no rule about it, all of whose people have a full beard: its %d children of 60 hold none, the grown all do" % children)
+	var people: Dictionary = Archetype.STARTERS
+	var unused := false
+	for id in people:
+		for rule in (people[id] as Dictionary).get("rules", []):
+			unused = unused or ((rule as Dictionary).get("when", {}) as Dictionary).has("body_child") \
+				and String((rule as Dictionary).get("aspect", "")) == Archetype.FACIAL_HAIR
+	t.check(not unused, "the starter archetypes have no rule left that keeps facial hair off a child: it would do nothing")
+
+
 ## A character is a child by a switch (CharacterDef.body_child): its body type, build and short kept under it; in the
 ## wardrobe file since version 26; an older file's character is not a child.
 static func _character(t: TestReport, library: LowpolyLibrary) -> void:
@@ -119,8 +251,9 @@ static func _character(t: TestReport, library: LowpolyLibrary) -> void:
 		"it is built on the child's body, its head at 90%, and the scale makes it smaller still (a younger child)")
 
 
-## An archetype (Archetype) can say how many of its people are children; the starters' rules keep facial hair, age
-## lines and glasses off a child, and a rolled child is built on the child's body.
+## An archetype (Archetype) can say how many of its people are children; the starters' rules keep age lines and
+## glasses off a child (facial hair is off a child whatever any rule says: _no_facial_hair), and a rolled child is
+## built on the child's body.
 static func _rolled(t: TestReport, library: LowpolyLibrary) -> void:
 	var w := Wardrobe.create_default()
 	var young := Archetype.create("young_villager", "Young villager", "villager")
@@ -143,7 +276,7 @@ static func _rolled(t: TestReport, library: LowpolyLibrary) -> void:
 			grown += 1
 			right = right and who.mustache == "medium" and who.age_lines == "elderly" and who.glasses == "round"
 	t.check(children > 25 and grown > 25, "as many children as the archetype says: about half of 80", "%d children" % children)
-	t.check(right, "the starters' rules hold for them: no facial hair, age lines or glasses on a child, whatever the group says")
+	t.check(right, "the starters' rules hold for them: no age lines or glasses on a child, whatever the group says; and no facial hair, with no rule")
 	var f := LowpolyAssembler.assemble(library, first.make_request(w)) if first != null else null
 	t.check(f != null and f.body_id == LowpolyLibrary.CHILD and f.warnings.is_empty(), "a rolled child is built on the child's body",
 		"; ".join(f.warnings) if f != null else "none rolled")
@@ -266,3 +399,33 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 		and pv._type_slide.value == 100,
 		"a child saved and opened again in the editor is still a child, the body under it kept", err)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	# the farmer has a full beard: as a child he has none, and the menus say why
+	ed.show_tab("Character")
+	pv.show_section("Face & hair")
+	var grayed_out := farmer.facial().size() == 4 and _whiskers(pv.view.lowpoly_rig.figure) == 0 \
+		and pv._beard_all.disabled and pv._beard_all.tooltip_text == PreviewWorkspace.BEARD_CHILD and pv._beard_all.is_visible_in_tree() \
+		and pv._beard_hang_pick.disabled and pv._beard_tip_pick.disabled and pv._mustache_shape_pick.disabled \
+		and pv._mustache_shape_pick.tooltip_text == PreviewWorkspace.BEARD_CHILD
+	for area in FacialHairSettings.PARTS:
+		var menu: OptionButton = pv._beard_picks[area]
+		grayed_out = grayed_out and menu.disabled and menu.tooltip_text == PreviewWorkspace.BEARD_CHILD and menu.is_visible_in_tree() \
+			and String(menu.get_item_metadata(menu.selected)) == String(farmer.get(area))
+	t.check(grayed_out and pv._summary.text.contains("(a child has none)"),
+		"the farmer as a child has no beard on the figure; the facial hair menus are grayed out where they stand, keep his values and say why; the Who page says it",
+		pv._summary.text)
+	box = pv._child_box.get_global_rect()
+	TestEditor._window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "press")
+	TestEditor._window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "release")
+	t.check(not farmer.body_child and _whiskers(pv.view.lowpoly_rig.figure) > 0 and not pv._beard_all.disabled
+		and pv._beard_all.tooltip_text == PreviewWorkspace.BEARD_ALL_TIP and not (pv._beard_picks["cheeks"] as OptionButton).disabled,
+		"Child switched off: his beard is back, and the menus are used again")
+	TestEditor._window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "press")
+	TestEditor._window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "release")
+	t.check(farmer.body_child and pv._beard_all.disabled and _whiskers(pv.view.lowpoly_rig.figure) == 0,
+		"and switched on again: grayed out again, at once")
+	farmer.worn = []
+	pv.refresh()
+	pv.rebuild()
+	var hips := _hips(pv.view.lowpoly_rig.figure, GameColors.skin_tones(farmer.skin_tone)[1])
+	t.check(int(hips[0]) > 0 and int(hips[1]) == 0 and int(hips[3]) == 0,
+		"with nothing on, the child on the Character tab is in its underpants (%d polygons of its hips, white)" % hips[0], str(hips))

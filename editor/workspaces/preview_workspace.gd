@@ -313,15 +313,14 @@ func _build() -> void:
 				func(value: String) -> void: _choose("mustache_shape", value))
 	_beard_all = picker(face, "All four", [MIXED] + FacialHairSettings.CHOICES, ["(each its own)"] + lengths,
 		func(value: String) -> void: _choose_all_facial(value))
-	_beard_all.tooltip_text = "Every area at once: a full beard, or clean-shaven."
+	_beard_all.tooltip_text = BEARD_ALL_TIP
 	# A beard that hangs below the chin: from the whole jaw with hair on the cheeks, otherwise from the chin.
 	var hangs: Array = []
 	for h in FacialHairSettings.HANG_MAX + 1:
 		hangs.append(str(h))
 	_beard_hang_pick = picker(face, "Beard hangs to", hangs, FacialHairSettings.HANG_WORDS,
 		func(value: String) -> void: _choose_beard("beard_hang", int(value)))
-	_beard_hang_pick.tooltip_text = "A beard that hangs below the chin. With hair on the cheeks it grows from the " \
-		+ "whole jaw; otherwise from the chin."
+	_beard_hang_pick.tooltip_text = BEARD_HANG_TIP
 	var tips: Array = []                                 # the broadest end first: spreading, then blunt to pointed
 	var tip_words: Array = []
 	for k in FacialHairSettings.TIP_ORDER:
@@ -468,10 +467,56 @@ func body_values_chosen(body_type: int, body_build: int, short: bool, child: boo
 	editor.body_id = c.body_id                           # its own now: nothing else is being tried on in its place
 	_gray_body()
 	_gray_muscle()
+	_refresh_facial(c, c.resolved(editor.wardrobe))
 	if not _body_dragging and _body_of(c) != was:
 		editor.commit("Set body of %s" % c.name, self)
 	_refresh_summary()
 	rebuild()
+
+
+## The facial hair's menus, as the character is drawn. A child has no facial hair (owner, 2026-12): every one of
+## them is grayed out where it stands and says why, showing the character's own values, which are kept (`shown`,
+## the character as drawn, has none for a child).
+func _refresh_facial(c: CharacterDef, shown: CharacterDef) -> void:
+	var is_child := c != null and c.body_child
+	var whiskers: Dictionary = c.facial() if is_child else shown.facial()
+	var one_length := String(whiskers.get(FacialHairSettings.PARTS[0], FacialHairSettings.NONE))
+	for area in FacialHairSettings.PARTS:
+		var length := String(whiskers.get(area, FacialHairSettings.NONE))
+		select_value(_beard_picks[area], length)
+		(_beard_picks[area] as OptionButton).disabled = c == null or is_child
+		(_beard_picks[area] as OptionButton).tooltip_text = BEARD_CHILD if is_child else String(BEARD_TIPS[area])
+		if length != one_length:
+			one_length = MIXED
+	select_value(_beard_all, one_length)
+	_beard_all.disabled = c == null or is_child
+	_beard_all.tooltip_text = BEARD_CHILD if is_child else BEARD_ALL_TIP
+	# the character's own shape, kept while it has no mustache (and shown grayed out then)
+	select_value(_mustache_shape_pick, FacialHairSettings.clean_shape(c.mustache_shape) if c != null else FacialHairSettings.DEFAULT_SHAPE)
+	var no_mustache := not whiskers.has("mustache")
+	_mustache_shape_pick.disabled = c == null or no_mustache or is_child
+	_mustache_shape_pick.tooltip_text = BEARD_CHILD if is_child else "No mustache: give it a length first." if no_mustache \
+		else MUSTACHE_SHAPE_TIP
+	select_value(_beard_hang_pick, str(c.beard_hang if c != null else 0))
+	_beard_hang_pick.disabled = c == null or is_child
+	_beard_hang_pick.tooltip_text = BEARD_CHILD if is_child else BEARD_HANG_TIP
+	# the character's own tip, kept while no beard hangs (and shown grayed out then)
+	select_value(_beard_tip_pick, str(clampi(c.beard_tip, 0, FacialHairSettings.TIP_MAX) if c != null else FacialHairSettings.DEFAULT_TIP))
+	var hangs := c != null and c.beard_hang > 0
+	var cheeks := whiskers.has("cheeks")
+	_beard_tip_pick.disabled = not hangs or is_child
+	# spreading needs hair on the cheeks: grayed out where it stands without, and kept if chosen
+	var spreading := FacialHairSettings.TIP_ORDER.find(FacialHairSettings.SPREADING)
+	_beard_tip_pick.set_item_disabled(spreading, not cheeks)
+	_beard_tip_pick.set_item_tooltip(spreading, SPREADING_TIP if cheeks else SPREADING_NEEDS)
+	if is_child:
+		_beard_tip_pick.tooltip_text = BEARD_CHILD
+	elif not hangs:
+		_beard_tip_pick.tooltip_text = "No beard hangs: choose how far it hangs first."
+	elif c.beard_tip == FacialHairSettings.SPREADING and not cheeks:
+		_beard_tip_pick.tooltip_text = SPREADING_NEEDS
+	else:
+		_beard_tip_pick.tooltip_text = "How its end is: spreading goes out to a broad end; blunt to pointed narrow."
 
 
 ## The muscle lines' menu and the genitals': the character's own choices, kept while it is a child and grayed out
@@ -546,6 +591,9 @@ const MUSCLE_TIP := "A few lines on the bare skin: collarbones, the middle of th
 const MUSCLE_CHILD := "A child has no muscle lines. The choice is kept."
 const GENITALS_TIP := "A simple shape on the bare body, for the game to blur. Anything worn over the hips covers it."
 const GENITALS_CHILD := "A child has none. The choice is kept."
+const BEARD_CHILD := "A child has no facial hair. The values are kept."
+const BEARD_ALL_TIP := "Every area at once: a full beard, or clean-shaven."
+const BEARD_HANG_TIP := "A beard that hangs below the chin. With hair on the cheeks it grows from the whole jaw; otherwise from the chin."
 const MUSTACHE_SHAPE_TIP := "Full: the usual. Toothbrush: a short block under the nose. Pencil: a thin line. " \
 	+ "Walrus: wide and low, over the mouth."
 const SPREADING_TIP := "Goes out in straight lines from the cheeks to a broad end."
@@ -790,37 +838,7 @@ func refresh() -> void:
 	_fill_palettes(_eye_palette_pick, w.eye_set(shown.eye_set_id), shown.eye_palette)
 
 	_refresh_hair(c, shown)
-	var one_length := String(shown.get(FacialHairSettings.PARTS[0]))
-	for area in FacialHairSettings.PARTS:
-		select_value(_beard_picks[area], String(shown.get(area)))
-		(_beard_picks[area] as OptionButton).disabled = c == null
-		if String(shown.get(area)) != one_length:
-			one_length = MIXED
-	select_value(_beard_all, one_length)
-	_beard_all.disabled = c == null
-	# the character's own shape, kept while it has no mustache (and shown grayed out then)
-	select_value(_mustache_shape_pick, FacialHairSettings.clean_shape(c.mustache_shape) if c != null else FacialHairSettings.DEFAULT_SHAPE)
-	var no_mustache := shown.mustache == FacialHairSettings.NONE
-	_mustache_shape_pick.disabled = c == null or no_mustache
-	_mustache_shape_pick.tooltip_text = "No mustache: give it a length first." if no_mustache \
-		else MUSTACHE_SHAPE_TIP
-	select_value(_beard_hang_pick, str(c.beard_hang if c != null else 0))
-	_beard_hang_pick.disabled = c == null
-	# the character's own tip, kept while no beard hangs (and shown grayed out then)
-	select_value(_beard_tip_pick, str(clampi(c.beard_tip, 0, FacialHairSettings.TIP_MAX) if c != null else FacialHairSettings.DEFAULT_TIP))
-	var hangs := c != null and c.beard_hang > 0
-	var cheeks := String(shown.get("cheeks")) != FacialHairSettings.NONE
-	_beard_tip_pick.disabled = not hangs
-	# spreading needs hair on the cheeks: grayed out where it stands without, and kept if chosen
-	var spreading := FacialHairSettings.TIP_ORDER.find(FacialHairSettings.SPREADING)
-	_beard_tip_pick.set_item_disabled(spreading, not cheeks)
-	_beard_tip_pick.set_item_tooltip(spreading, SPREADING_TIP if cheeks else SPREADING_NEEDS)
-	if not hangs:
-		_beard_tip_pick.tooltip_text = "No beard hangs: choose how far it hangs first."
-	elif c.beard_tip == FacialHairSettings.SPREADING and not cheeks:
-		_beard_tip_pick.tooltip_text = SPREADING_NEEDS
-	else:
-		_beard_tip_pick.tooltip_text = "How its end is: spreading goes out to a broad end; blunt to pointed narrow."
+	_refresh_facial(c, shown)
 	_fill_slot(_accessory_pick, "face_accessory", shown.accessory_id, "(none)")
 	_fill_palettes(_accessory_palette_pick, w.item(shown.accessory_id), shown.accessory_palette)
 	_fill_slot(_right_pick, GarmentItem.HELD, shown.right_hand_id, "(nothing)")
@@ -1116,8 +1134,9 @@ func summary_text(c: CharacterDef) -> String:
 	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))
 	lines.append("Hair: %s, %s" % [c.hair_color, HairSettings.describe(c.hair_chosen())])
 	var hanging := FacialHairSettings.describe_hang(c.facial(), c.beard_hang, c.beard_tip)
-	lines.append("Facial hair: %s%s" % [FacialHairSettings.describe(c.facial(), c.mustache_shape),
-		"" if hanging.is_empty() else ("; " + hanging)])
+	lines.append("Facial hair: %s%s%s" % [FacialHairSettings.describe(c.facial(), c.mustache_shape),
+		"" if hanging.is_empty() else ("; " + hanging),
+		" (a child has none)" if c.body_child and not (c.facial().is_empty() and hanging.is_empty()) else ""])
 	lines.append("Glasses: %s%s" % [GlassesSettings.describe(c.glasses_settings()),
 		" (under the mask)" if not c.mask_settings().is_empty() and not c.glasses_settings().is_empty() else ""])
 	lines.append("Mask: %s" % MaskSettings.describe(c.mask_settings(w), shown.mask_palette))

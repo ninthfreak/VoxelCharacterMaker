@@ -51,8 +51,8 @@ var held_pose: Dictionary = {}
 var warnings: Array[String] = []
 
 
-## A bare body with a head on it, with the ears of one kind ("": the usual), in one color. Returns null if the
-## body or the head is not in the library.
+## A bare body with a head on it, with the ears of one kind ("": the usual), in one color: but a child's hips,
+## which are its underpants (LowpolySkin.briefs). Returns null if the body or the head is not in the library.
 static func make(library: LowpolyLibrary, p_body_id: String, p_head_shape: String, skin: Color,
 		p_ears: String = "") -> LowpolyFigure:
 	var body := library.body(p_body_id)
@@ -69,9 +69,12 @@ static func make(library: LowpolyLibrary, p_body_id: String, p_head_shape: Strin
 	f.points64.append_array(body.points64)
 	for w in body.shares:
 		f.weights.append((w as Dictionary).duplicate())
+	var under := LowpolySkin.briefs(body)
+	var white := GameColors.color(LowpolySkin.BRIEFS_COLOR)
 	for p in body.polygons:
 		var poly: Dictionary = p
-		f.polygons.append({"corners": poly["corners"], "color": skin, "region": poly["region"],
+		var mine := white if (under.has(String(poly["region"])) and String(poly["piece"]) == "skin") else skin
+		f.polygons.append({"corners": poly["corners"], "color": mine, "region": poly["region"],
 			"part": poly["part"], "piece": poly["piece"], "hidden": poly["hidden"], "by": "", "at": ""})
 	# The head library's heads stand at the average body's heights; a short body's neck is lower.
 	var first := f.points.size()

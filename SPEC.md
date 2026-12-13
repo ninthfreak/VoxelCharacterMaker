@@ -203,6 +203,13 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     placed from each body's own measures. **Do not add a mark, a size or a shade for one body type.** (The shape
     at the front, below, is the character's own choice; it only starts as the body type's.)
   - **Everyone** has a belly button (an oval) and two nipples. **A child** has the belly button alone.
+  - **A child is always in underpants** (owner, 2026-12: "we can go ahead and add brief style underpants as a
+    permanent part of the child skin"). They are the child's own skin in another color, not an item: the four
+    regions of its hips (front and back, left and right) are drawn in the game's white wherever they are bare.
+    The cut is a brief's because the hips' own lower edge is: from the top of the hips down to the fold of each
+    leg, lower in the middle than at the sides. Nothing wears them or takes them off; no character, archetype or
+    control has a value for them; trousers and a skirt cover them as they cover skin; nobody but a child has
+    them. One color for every child. The Child box's tooltip says it. (`skin.BRIEFS`, `LowpolySkin.BRIEFS`.)
   - **Everyone but a child also has a patch of pubic hair and, at the back, a dot low between the cheeks** (the
     anus), for a gag (owner, 2026-12: "On the skin, I think I want a hint of genitals/and or pubic hair, possibly
     an anus. If they are ever exposed in the game, I'd put a blurring effect over them, so there doesn't need to be
@@ -316,6 +323,15 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   four at one length, an Amish beard all but the mustache (`lowpoly/renders/facial_hair.png`). *(It was an item with
   four parts, each on or off, and one length for all of them, made on a page of its own: "a beard maker which is
   unnecessary when each character can just have those values".)*
+- **A child never has facial hair** (owner, 2026-12, on a picture of the bearded farmer switched to Child: "you
+  gave a child a full beard. This combination should never work"). The figure is built with none on the child's
+  body, whatever is asked for: no mustache, sideburns, goatee, cheeks or stubble, and no beard that hangs. The rule
+  is where the figure is assembled (`LowpolyAssembler.dress`; `dress.CHILD_HAS_NO` in Python), so no way of making
+  a request gets round it: a saved character, a rolled one, a part tried on a child in the editor. **The values
+  are kept**: a character made a child keeps its beard under it and has it again with Child switched off. On the
+  Character tab the facial hair menus are grayed out where they stand for a child, show the kept values, and say
+  why ("A child has no facial hair. The values are kept."); the Who page says "(a child has none)". An archetype's
+  rolled child holds none, with no rule needed (the starters' rule for it was taken out: it would do nothing).
 - **The mustache has a shape** (owner, 2026-12: "A proper Adolph Hitler would need the Charlie Chaplin style
   mustache"): full (the usual), toothbrush (a short block under the nose, the corners of the mouth bare), pencil (a
   thin line) or walrus (wide and low, over the mouth). One more value on the character beside the mustache's length
@@ -558,6 +574,8 @@ run only when asked) and in Godot: the body named "child" (`LowpolyLibrary.CHILD
 (`CharacterDef.body_child`, wardrobe file version 26), under which body type, build and short are kept and grayed out
 in the editor, saying why; the scale makes a child a little younger. Godot's checks of the child are apart too
 (`tests/run_child_tests.gd`). Printing a child is not made: the File menu's print entries are grayed out for one.
+A child's bare hips are its underpants, always: above, "Skin marks". A child never has facial hair: above, "Facial
+hair is the character's own".
 
 **Not decided yet** (the owner's to settle; `lowpoly/README.md` has the detail): how far each facial hair length
 grows out; the mouth's shapes (an expression, a mouth with eyes, is the game's to define, not the editor's); the polygon budget (the editor warns above 1000 polygons drawn); and the final shape of the masculine

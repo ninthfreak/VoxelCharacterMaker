@@ -5143,6 +5143,91 @@ should be that genitals follow body type 95% of the time. The male part should p
 - The feminine one is low by design ("slightly raised", a third of a unit): from the front it reads mostly by its
   line, and from the side barely at all.
 
+## 4zzzzl. A child's underpants (owner, 2026-12: "add brief style underpants as a permanent part of the child skin")
+
+The owner, when the docket named the one test against the child body (4zzzzk: no shape on a child): ""The one
+child-body test" Yes, and we can go ahead and add brief style underpants as a permanent part of the child skin."
+**Read as**: the test stays (it guards that rule); if that reading is wrong, it is one check to take out of
+`tests/test_lowpoly.gd`.
+
+**What was built.** SPEC.md section 0, "Skin marks".
+- The four regions of the child's hips (`hips.L.F`, `hips.R.F`, `hips.L.B`, `hips.R.B`: `skin.BRIEFS`,
+  `LowpolySkin.BRIEFS`) are drawn in the game's white (`BRIEFS_COLOR`) wherever they are bare. In Python where a bare
+  polygon gets its color (`dress.py`); in Godot where a figure starts as bare skin (`LowpolyFigure.make`), which
+  whatever is worn then covers.
+- **The child's own skin, not an item and not a mark.** No item in the wardrobe, no value on a character or an
+  archetype, no control in the editor, no field in Claude's connection: "permanent". The Child box's tooltip and
+  Claude's description of a child say "always in underpants". A click on them in the editor is a click on skin, and
+  the Who page says "Wearing: nothing". They cost no triangles and are rounded and bend as the body does.
+- **Why not a mark** (the way the belly button is drawn): a mark is flat, lit by its own triangle and laid only
+  where the skin faces the view, so white ones would be faceted and would stop at the sides of the body.
+- **The cut is the body's own.** The hips' regions run from the top of the hips (10.44 on the child) down to the
+  fold of each leg, 7.25 in the middle at the front and 8.28 at the sides: a brief's shape with no cutting. A
+  higher leg was mocked up by cutting the front's outer polygons on a diagonal; the edge came out stepped, like a
+  tab, and it was dropped. A smooth high cut would mean cutting polygons and making corners, as an open front does
+  (`front.py`): not worth it at this size.
+- Covered as skin is: trousers, a skirt and a robe's skirt claim the hips; a shirt alone leaves them showing,
+  with a strip of bare belly above when the shirt is short.
+- `skin.is_child` now knows the child both as `body.build` makes it and as its file names it. Before, a child read
+  from its file was not known as one by name, and had no nipples, patch, dot or shape only because it has no dome
+  patch on its chest. Nothing drawn changed.
+
+**Checked** (the child's own checks, this work being about children).
+- `python3 lowpoly/check_child.py`: bare, the 84 polygons of its hips are white and the rest of its skin the skin's
+  color, as built and as read from its file; there under a shirt; none under trousers or a skirt; its marks are
+  the belly button alone whatever is asked for.
+- `tests/lowpoly_child_expected.json` has one more dressed case, the bare child, and the others' bare hips are
+  white in it; Godot matches polygon for polygon (`tests/run_child_tests.gd`, with the same checks on the game's
+  figure and on the Character tab's view).
+- `python3 lowpoly/check.py`: the game's regions and color are the ones here, and none of the twelve key bodies has
+  them: bare, all of a grown body's skin is the skin's color.
+- Pictures at full size: close from five sides; the whole child bare in four skin tones, sitting, mid stride and
+  arms raised; under a shirt, trousers, a skirt, the dress and the everyday clothes; at game size
+  (`build/skin/underpants_*.png`).
+
+**Weak spots.**
+- One color, white, for every child. A child whose skin is the game's white (one of the 64 as a skin) would not
+  show them.
+- From a turned view the lower edge steps down just behind the side seam, where the seat's region reaches lower
+  than the front's. It is the body's own edge; not seen at game size.
+- No waistband, seam or fly: one flat color.
+
+## 4zzzzm. A child never has facial hair (owner, 2026-12: "you gave a child a full beard. This combination should never work")
+
+The owner, on a picture made while checking the underpants in the editor (4zzzzl): "In the example pic, for some
+reason, you gave a child a full beard. This combination should never work." The picture was the saved Farmer, who
+has a full beard, switched to Child; nothing stopped the beard. The starter archetypes had a rule that kept facial
+hair off a rolled child, but a saved character had nothing.
+
+**What was built.** SPEC.md section 0, "A child never has facial hair".
+- *The rule, in one place*: `LowpolyAssembler.dress` builds no facial hair (the four areas, stubble too) and no
+  hanging beard on the child's body, whatever the request says. Python the same (`dress.py` `CHILD_HAS_NO`). Put
+  where the figure is assembled, not where a character makes its request, because the editor's other tabs try a
+  part on a child by changing the body of a request already made.
+- *The character keeps its values* (`CharacterDef.make_request` asks for none while a child; `facial()` still gives
+  the kept ones). `resolved()` so has none for a child: a child with a beard kept under it looks like one with none.
+- *The editor*: the Character tab's facial hair menus (the four areas, All four, Mustache shape, Beard hangs to,
+  Beard tip) are grayed out for a child where they stand, show the kept values and say "A child has no facial
+  hair. The values are kept."; the Who page adds "(a child has none)"; the Child box's tooltip says "never with
+  facial hair". They gray out the moment Child is switched, and come back with it off.
+- *Archetypes*: the roll skips facial hair for a child (`Archetype.roll`), so a rolled child holds none with no
+  rule. Each aspect has its own dice, so nobody else's roll changed. The starter People group's rule for it was
+  taken out (it would do nothing); a file that still has that rule is read as before and the rule is harmless.
+- *Claude's connection*: the description of `body_child` says it. No new field.
+
+**Checked** (the child's own checks).
+- `python3 lowpoly/check_child.py`: asked for a full beard that hangs, the child is polygon for polygon as with
+  none asked for, as built and from its file; the same asked of a grown body makes polygons.
+- `tests/lowpoly_child_expected.json`: one more dressed case, the child in the everyday clothes asked for a full
+  beard that hangs; Godot matches it.
+- `tests/test_child.gd`: the request on the child's body builds none; a character made a child asks for none and
+  keeps its values; Child off brings the beard back; `looks_like`; 60 rolled from an archetype whose people all
+  have a full beard and no rule: the children hold none; in the editor, with the pointer, the menus gray out, keep
+  the values and say why, and come back.
+
+**Not done, and not asked for.** Age lines and glasses on a child are still allowed for a saved character (the
+starter archetypes keep them off rolled children by a rule, which can be changed). Asked of the owner.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

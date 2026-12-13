@@ -195,7 +195,9 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 	var head := library.head(req.head_shape, req.ears)
 	var raise := body.head_raise
 	var f := base
-	var whiskers := LowpolyFacialHair.whiskers(req)       # the character's own: no item is behind it
+	# the character's own: no item is behind it. A child has none, whatever is asked for (owner, 2026-12, of a child
+	# with a full beard: "This combination should never work"): here, so that no way of making a request gets round it
+	var whiskers: Array = [] if body.child else LowpolyFacialHair.whiskers(req)
 	var hair := _hair_of(req)                             # its own too: the values as built
 	var grown := LowpolyHair.claims_head(hair)
 	if not whiskers.is_empty() or grown:
@@ -204,7 +206,7 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 	var hats: Array = []                                  # hats made of parts: [item, colors], as worn
 	var cuts: Array = []                                  # what is cut into the front of the torso (LowpolyFront)
 	var layers: Array = _layers(req, base.warnings, shapes, hats, cuts, LowpolyFront.width(body)) if req.wardrobe != null else []
-	if req.beard_hang > 0:                                # the character's own too: a beard that hangs, built after every
+	if req.beard_hang > 0 and not body.child:             # the character's own too: a beard that hangs, built after every
 		# other shape that lies on the figure (all stack below AFTER_ALL), so that it lies over what is at the neck, a
 		# lowered hood's collar too; a raised hood still comes after it and stands clear of it
 		shapes.append([false, AFTER_ALL, shapes.size(), BEARD, "beard",

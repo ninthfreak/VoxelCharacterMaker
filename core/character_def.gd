@@ -204,10 +204,10 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	var features: Array = []
 	request.hair = hair()
 	request.hair_tie = hair_tie if GameColors.has(hair_tie) else HairSettings.DEFAULT_TIE    # not magenta
-	request.facial = facial()
+	request.facial = {} if body_child else facial()        # a child has none; its values are kept (LowpolyAssembler)
 	request.mustache_shape = FacialHairSettings.clean_shape(mustache_shape) if request.facial.has("mustache") \
 		else FacialHairSettings.DEFAULT_SHAPE
-	request.beard_hang = clampi(beard_hang, 0, FacialHairSettings.HANG_MAX)
+	request.beard_hang = 0 if body_child else clampi(beard_hang, 0, FacialHairSettings.HANG_MAX)
 	request.beard_tip = FacialHairSettings.drawn_tip(request.facial, beard_tip) if request.beard_hang > 0 \
 		else FacialHairSettings.DEFAULT_TIP                  # spreading from the chin is drawn blunt
 	request.glasses = glasses_settings()
@@ -290,7 +290,8 @@ func set_hair(values: Dictionary) -> void:
 		set(key, String(v[key]))
 
 
-## Its facial hair as the figure is asked for it: {area: length}, the areas that have none left out.
+## Its facial hair, the character's own values: {area: length}, the areas that have none left out. A child keeps
+## them and is drawn with none (make_request).
 func facial() -> Dictionary:
 	return FacialHairSettings.clean({"mustache": mustache, "sideburns": sideburns, "goatee": goatee, "cheeks": cheeks})
 

@@ -36,6 +36,7 @@ import specials, facial_hair, symmetry, drawn, hat, front
 import hair as hair_parts
 
 SKIN = (236, 178, 134)        # the project's default skin tone ("light", mid shade)
+CHILD_HAS_NO = ("facial_hair", "beard")     # the features a child's figure is never built with, whatever is asked for
 BULK_UNIT = 0.48              # how far one step of bulk stands off the body, in voxels: 2 cm (owner, 2026-12; it was one voxel, 4.2 cm, puffy on sleeves)
 
 
@@ -390,11 +391,14 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     """A figure, dressed. Returns a Look.
     worn      [(item id, palette)] from the wardrobe's items
     features  [(feature id, palette)] from its features: hair, facial hair (Wardrobe.facial_hair makes any)
+              On a child, facial hair and a beard that hangs are left out (owner, 2026-12, of a child with a full
+              beard: "This combination should never work"; CHILD_HAS_NO, LowpolyAssembler)
     hair      the character's hair color, by name: one of the game's natural hair colors or one of its 64 (the game's
               default if None). The hair worn, a beard, stubble and the brows come from it, whatever the style, and
               a bald figure has one too
     skin      a color, or the name of a skin: one of the game's six tones or one of its 64 colors (lids, stubble and
               the mouth need the name)
+              A child's hips are drawn as its underpants, in white, wherever they are bare (skin.py)
     eyes      None for a blank face, or what faces.eyes takes: eye_set, palette, color (the character's eye color, by
               name), lids, size ({} for the standard eye, neutral, in the game's default eye color)
     brow      a brow color, instead of the one the hair gives
@@ -413,6 +417,9 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
               "straps", ...): what the game's low-poly figure builds so far, a phase at a time (lowpoly/expected.py)"""
     notes = []
     tables = []
+    import skin as skin_marks
+    if skin_marks.is_child(body):                                    # a child has no facial hair, whatever is asked for
+        features = [(i, pal) for i, pal in features if wardrobe.features[i][0] not in CHILD_HAS_NO]
 
     def game_tables():                                               # only fetched when a face or a skin tone needs them
         if not tables:
@@ -604,10 +611,13 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         out.append(dict(pts=np.asarray(pts, float), rgb=rgb, src=src, shares=shares_of(r, src), part=r["part"], piece=r["piece"],
                         band=r["band"], key=r.get("key"), hidden=r["hidden"], by=by, hem=hem, at=r.get("at")))
 
+    under = set(skin_marks.briefs(body))                             # a child's underpants: its own skin, in white
+    white = color_of(skin_marks.BRIEFS_COLOR) if under else None
     for i, r in enumerate(polys):
         w = win[i]
         if w is None:
-            put(r, r["pts"], paint.get(r["key"], skin) if (paint and not r["hidden"]) else skin, r["pts"]); continue
+            mine = white if (r.get("key") in under and r["piece"] == "skin") else skin
+            put(r, r["pts"], paint.get(r["key"], skin) if (paint and not r["hidden"]) else mine, r["pts"]); continue
         bulk, _, rgb, by = w[:4]
         if bulk == 0:
             put(r, r["pts"], rgb, r["pts"], by); continue
@@ -701,7 +711,6 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         for pts, rgb in age_lines.lines(out[:faced], age, skin, game_tables()["eyes"]["box"], size, head_dz):
             out.append(dict(pts=pts, rgb=rgb, src=None, shares=[{"head": 1.0}] * len(pts), part="head", piece="face",
                             band=None, hidden=False, unlit=False, role="age", by=None))
-    import skin as skin_marks
     if not paint:                                                    # the marks on the body's bare skin, bending with it
         for pts, follows, rgb, part in skin_marks.on_body(out[:faced], body, skin, color_of("@hair"), muscle, age, genitals):
             out.append(dict(pts=pts, rgb=rgb, src=None, shares=follows, part=part, piece=skin_marks.PIECE,

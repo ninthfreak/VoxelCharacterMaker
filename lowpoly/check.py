@@ -649,10 +649,14 @@ else:
     shown = []; shares_bad = 0; patch_lost = 0.0; hair_wrong = []; peek = []; folded = (9.0, "", "")
     hair_mid = lambda name: tuple(tables["hair"][name]["mid"])
     shape_wrong = []; stands_out = {sk.MASCULINE: [99.0, 0.0], sk.FEMININE: [99.0, 0.0]}
+    in_briefs = []                                          # a key body with underpants: only a child has them
     for sex, build_name in lb.BODIES:
         body_id = f"{sex}_{build_name}"
         fig = expected.figure_from_files(body_id, "round")
         fr = sk.frame(fig)
+        if sk.briefs(fig) or any(tuple(q["rgb"]) != tuple(tables["skin"]["tan"]["mid"]) for q in ld.dress(fig, w, [], skin="tan").polys
+                                 if q["piece"] == "skin"):
+            in_briefs.append(body_id)
         if fr["tip"] is None:
             wrong_chest.append(body_id)
         marks_of = lambda **kw: [q for q in ld.dress(fig, w, kw.pop("worn", []), skin="tan", **kw).polys if q["piece"] == sk.PIECE]
@@ -763,6 +767,11 @@ else:
            and {k: plain(v) for k, v in theirs.get("fem", {}).items()} == {k: plain(v) for k, v in sk.FEM.items()},
            f"the game's shapes at the front (LowpolySkin: {', '.join(sk.GENITALS)}) are the ones made here: the same sizes, and the same "
            f"share of bare skin asked for ({sk.BARE})")
+    expect(theirs.get("briefs") == list(sk.BRIEFS) and theirs.get("briefs_color") == sk.BRIEFS_COLOR and sk.BRIEFS_COLOR in w.colors
+           and set(sk.BRIEFS) <= set(lb.all_region_keys()) and not in_briefs,
+           f"a child's underpants (skin.py) are the game's (LowpolySkin): the regions {', '.join(sk.BRIEFS)}, in the game's {sk.BRIEFS_COLOR}; "
+           f"none of the {len(lb.BODIES)} key bodies has them: bare, all of its skin is the skin's color"
+           + "".join(f" ({x})" for x in in_briefs) + " (the child's own checks: python3 lowpoly/check_child.py)")
     expect(not shape_wrong and stands_out[sk.MASCULINE][0] > 2.0 * stands_out[sk.FEMININE][1],
            f"the shape at the front, on every key body: the masculine one is 66 triangles and the feminine one 52, each its own mirror image, "
            f"on the pelvis alone, below the top of the hips, in the skin's color (the line in the belly button's); there on a bare body and "

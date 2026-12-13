@@ -723,14 +723,17 @@ def fist_cases():
 
 # The child (body.CHILD; --child only): its head made at full size and drawn at 90%, and what follows it. A ponytail,
 # long hair over a dress, straps on the overalls, a robe's hanging cloth, a hat made of parts, the suit, a raised hood
-# over a ponytail.
+# over a ponytail; bare, in its underpants; and asked for a beard, with none.
 CHILD_DRESSED = [("child", "round", "everyday", "Ponytail", "blond"),
                  ("child", "diamond", "dress", "Long, parted", "black"),
                  ("child", "heart", "overalls", SHORT, "auburn"),
                  ("child", "boxy", "robe", "Bob with bangs", "brown"),
                  ("child", "round", [("shirt", "default"), ("sample_top_hat", "default")], SHORT, "brown"),
                  ("child", "strong", "suit", "Fade", "black"),
-                 ("child", "round", [("tunic", "default"), ("test_hood_up", "default")], "Ponytail", "red")]
+                 ("child", "round", [("tunic", "default"), ("test_hood_up", "default")], "Ponytail", "red"),
+                 ("child", "round", [], SHORT, "brown"),                 # bare: its underpants (skin.BRIEFS)
+                 # asked for a full beard that hangs: a child has none (dress.CHILD_HAS_NO)
+                 ("child", "boxy", "everyday", SHORT, "black", fh.values(fh.PARTS, "medium"), [], {}, hd.EAR_KIND, (3, 2))]
 
 
 def child_data(tables, wardrobe):
