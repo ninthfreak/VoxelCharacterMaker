@@ -5137,7 +5137,8 @@ should be that genitals follow body type 95% of the time. The male part should p
   (sitting and mid stride were looked at and read fine; deeper bends were not chased).
 - From the front at game size a blur over the shape looks much as a blur over the patch of hair alone did: the
   hair gives the dark squares. The shape tells when the figure is turned, closer, or not blurred.
-- Whether 1.3 times is large enough for the masculine one is the owner's to say; it is one number (`MASC`).
+- The masculine one's size, 1.3 times the mock-up, is settled (owner, on the pictures: "I think that will do").
+  It is one number (`MASC`) if it ever needs to change.
 - Bodies in between the twelve were not swept (one is in the expected file).
 - The feminine one is low by design ("slightly raised", a third of a unit): from the front it reads mostly by its
   line, and from the side barely at all.

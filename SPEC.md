@@ -219,7 +219,7 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     is real polygons standing out from the body: asked for by name, so the exception to "I don't want them as 3d
     body mesh details".
     - *Masculine*: a shaft hanging in front of a rounder shape, 66 triangles, 1.3 times the first mock-up ("The
-      male part should probably be larger"). *Feminine*: a low mound with a line down its middle, 52 triangles.
+      male part should probably be larger"; and on the pictures of it at that size: "I think that will do"). *Feminine*: a low mound with a line down its middle, 52 triangles.
       In the skin's own color, shaded round as the skin is; the line in the belly button's shade.
     - **A character starts with "the same as the body type"**: masculine above the middle of the body type (51
       to 100), feminine at the middle and below. A new character and one from an older file so have one with no
