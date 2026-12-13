@@ -386,7 +386,7 @@ def pose_heights(body):
 
 
 def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, brow=None, mouth=None, special_shapes=True,
-          hair=None, masked=False, age="none"):
+          hair=None, masked=False, age="none", muscle="none"):
     """A figure, dressed. Returns a Look.
     worn      [(item id, palette)] from the wardrobe's items
     features  [(feature id, palette)] from its features: hair, facial hair (Wardrobe.facial_hair makes any)
@@ -400,7 +400,10 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     brow      a brow color, instead of the one the hair gives
     mouth     None for no mouth, or the name of one of faces.MOUTHS
     age       the character's age lines (age.py): one of age.AGES ("none" for none). Laid on the head's bare skin, after
-              everything worn is on it (hair and a beard leave no skin for them)
+              everything worn is on it (hair and a beard leave no skin for them); a senior's and an elderly figure's
+              reach the body's bare skin too (skin.py)
+    muscle    the character's muscle lines (skin.py): one of skin.MUSCLE ("none" for none). Every figure has a belly
+              button and nipples on its bare skin besides, but one painted for the region map
     masked    whether a mask is worn (mask.py draws it over the face, after this): every one covers the forehead, so
               the hair's bangs are left off under it
     paint     optional {region key: rgb} to color bare regions (for the region map)
@@ -696,6 +699,11 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         for pts, rgb in age_lines.lines(out[:faced], age, skin, game_tables()["eyes"]["box"], size, head_dz):
             out.append(dict(pts=pts, rgb=rgb, src=None, shares=[{"head": 1.0}] * len(pts), part="head", piece="face",
                             band=None, hidden=False, unlit=False, role="age", by=None))
+    import skin as skin_marks
+    if not paint:                                                    # the marks on the body's bare skin, bending with it
+        for pts, follows, rgb, part in skin_marks.on_body(out[:faced], body, skin, muscle, age):
+            out.append(dict(pts=pts, rgb=rgb, src=None, shares=follows, part=part, piece=skin_marks.PIECE,
+                            band=None, hidden=False, unlit=False, role=skin_marks.ROLE, by=None))
     symmetry.figure(out, faced)
     for q in out:                                                    # rule 7: a hard item is drawn flat
         q["hard"] = q.get("by") in hard

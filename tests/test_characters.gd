@@ -463,6 +463,7 @@ static func _file(t: TestReport) -> void:
 	_ears(t, w)
 	_long_lashes(t, w)
 	_age_lines(t, w)
+	_muscle(t, w)
 
 
 ## A character's eye size (wardrobe file version 17): a step from -1 to 1, 10% a step, the person's own value.
@@ -539,6 +540,50 @@ static func _long_lashes(t: TestReport, w: Wardrobe) -> void:
 		"two characters that differ only in their lashes do not look the same; a copy keeps them")
 	t.check(LowpolyAssembler.dress_key(who.make_request(w)) == LowpolyAssembler.dress_key(plain.make_request(w)),
 		"drawn with the face: long lashes or not, the figure is dressed the same (changing them does not dress it again)")
+
+
+## A character's muscle lines (wardrobe file version 28): none or slight, the person's own; drawn with the face, on
+## the skin the dressed figure leaves bare (LowpolySkin). A child keeps the choice and shows none.
+static func _muscle(t: TestReport, w: Wardrobe) -> void:
+	var who := CharacterDef.create("test", "Test")
+	t.check(Wardrobe.VERSION >= 28 and who.muscle == LowpolySkin.NONE and who.make_request(w).muscle == LowpolySkin.NONE
+		and LowpolySkin.MUSCLE == ["none", "slight"]
+		and LowpolySkin.MUSCLE.map(func(m: String) -> String: return LowpolySkin.words(m)) == ["None", "Slight"],
+		"the file is version 28 or later; a new character has no muscle lines; the choices are None and Slight")
+	who.muscle = "slight"
+	var saved := who.to_json()
+	var back := CharacterDef.from_json("test", JSON.parse_string(JSON.stringify(saved)))
+	t.check(saved["muscle"] == "slight" and back.same_as(who) and back.muscle == "slight" and back.make_request(w).muscle == "slight",
+		"muscle lines are kept in the file, come back as they were, and go to the figure asked for")
+	var old := CharacterDef.from_json("old", {"name": "Old", "body_type": 0, "body_build": 50, "age_lines": "senior"})
+	var odd := CharacterDef.from_json("odd", {"muscle": "bulging"})
+	t.check(old.muscle == LowpolySkin.NONE and odd.make_request(w).muscle == LowpolySkin.NONE
+		and odd.resolved(w).muscle == LowpolySkin.NONE,
+		"a character from before (version 27) has none; a hand-edited value the game does not have is drawn as none")
+	var plain := CharacterDef.create("test", "Test")
+	t.check(not who.looks_like(plain, w) and who.duplicate_as("copy", "Copy").muscle == "slight",
+		"two characters that differ only in their muscle lines do not look the same; a copy keeps them")
+	t.check(LowpolyAssembler.dress_key(who.make_request(w)) == LowpolyAssembler.dress_key(plain.make_request(w)),
+		"drawn with the face: the figure is dressed the same with them or without (changing it does not dress it again)")
+	var kid := who.duplicate_as("kid", "Kid")
+	kid.body_child = true
+	var plain_kid := plain.duplicate_as("kid", "Kid")
+	plain_kid.body_child = true
+	t.check(kid.muscle == "slight" and kid.resolved(w).muscle == LowpolySkin.NONE and kid.looks_like(plain_kid, w),
+		"a child keeps the choice and shows none: two children that differ only in it look the same")
+	var library := LowpolyLibrary.new()
+	library.load_all()
+	var counts: Array = []
+	for muscle in LowpolySkin.MUSCLE:
+		who.muscle = muscle
+		var f := LowpolyAssembler.assemble(library, who.make_request(w))
+		var n := 0
+		for p in f.polygons:
+			if String(p["piece"]) == LowpolySkin.PIECE:
+				n += 1
+		counts.append(n)
+	t.check(counts[0] > 0 and counts[1] > counts[0],
+		"a bare character has its belly button and nipples without muscle lines, and more marks with them", str(counts))
 
 
 ## A character's age lines (wardrobe file version 25): none, middle-aged, senior or elderly, the person's own; drawn

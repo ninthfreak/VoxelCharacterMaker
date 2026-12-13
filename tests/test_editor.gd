@@ -1702,6 +1702,56 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(who.age_lines == "none" and Workspace.option_value(pv._age_pick) == "none"
 		and age_pieces.call(pv.view.lowpoly_rig.figure) == 0, "Ctrl+Z: no age lines again, and the menu says so")
 
+	# muscle lines: the person's own, a menu under Skin tone; one undo step; grayed out for a child, saying why
+	var muscles := pv._muscle_pick
+	var marks := func(f: LowpolyFigure) -> int:              # how many polygons of skin marks the figure has
+		var n := 0
+		for poly in f.polygons:
+			if String(poly["piece"]) == LowpolySkin.PIECE:
+				n += 1
+		return n
+	var clothed: Array = who.worn.duplicate(true)
+	who.worn = []                                           # bare, so that the marks show
+	pv.refresh()
+	pv.rebuild()
+	var muscle_at := ed.history._at
+	var muscle_texts: Array = []
+	for i in muscles.item_count:
+		muscle_texts.append(muscles.get_item_text(i))
+	var plain_marks: int = marks.call(pv.view.lowpoly_rig.figure)
+	t.check(muscle_texts == ["None", "Slight"] and Workspace.option_value(muscles) == "none" and not muscles.disabled
+		and muscles.is_visible_in_tree() and muscles.get_parent().get_index() == pv._skin_pick.get_parent().get_index() + 1
+		and plain_marks > 0 and pv._summary.text.contains("Muscle lines: None"),
+		"the Muscle lines menu, just under Skin tone: None, Slight; the farmer, bare, has a belly button and nipples and no "
+		+ "muscle lines, and the Who page says so", "%s, %d polygons of marks" % [muscle_texts, plain_marks])
+	# with the pointer, as a person does it: the menu is in the window as the page opens, pressed, and Slight clicked
+	_lay_out(pv)
+	var in_reach := TestArchetypeEditor._reachable(ed, muscles)
+	var by_hand := in_reach and TestArchetypeEditor._choose(ed, muscles, "slight")
+	var lined: int = marks.call(pv.view.lowpoly_rig.figure)
+	t.check(by_hand and who.muscle == "slight" and ed.history._at == muscle_at + 1
+		and ed.history.undo_label().contains("Set muscle lines of Farmer")
+		and lined > plain_marks and pv._summary.text.contains("Muscle lines: Slight"),
+		"Slight chosen with the pointer (the menu in sight as the page opens, no scrolling): the farmer has the lines on the "
+		+ "figure, one undo step, and the Who page says so",
+		"in reach %s, chosen %s, %s, %d polygons; %s" % [in_reach, by_hand, who.muscle, lined, ed.history.undo_label()])
+	who.body_child = true
+	pv.refresh()
+	t.check(muscles.disabled and muscles.tooltip_text == PreviewWorkspace.MUSCLE_CHILD and Workspace.option_value(muscles) == "slight"
+		and muscles.is_visible_in_tree() and pv._summary.text.contains("a child has none"),
+		"for a child the menu is grayed out where it stands and says why; the choice is kept, and the Who page says it does not show",
+		muscles.tooltip_text)
+	who.body_child = false
+	pv.refresh()
+	t.check(not muscles.disabled and muscles.tooltip_text == PreviewWorkspace.MUSCLE_TIP, "no child again: the menu is live again")
+	ed.undo()
+	who = ed.wardrobe.character("farmer")
+	t.check(who.muscle == "none" and Workspace.option_value(pv._muscle_pick) == "none",
+		"Ctrl+Z: no muscle lines again, and the menu says so")
+	who.worn = clothed
+	pv.refresh()
+	pv.rebuild()
+
 
 ## Panels that share an item see each other's edits; the camera lets go; a new wardrobe starts afresh.
 static func _panels_together(t: TestReport, ed: CharacterEditor) -> void:

@@ -131,6 +131,7 @@ var _eye_size_pick: OptionButton = null
 var _lashes_box: CheckBox = null
 var _ears_pick: OptionButton = null
 var _age_pick: OptionButton = null
+var _muscle_pick: OptionButton = null
 var _eye_pick: OptionButton = null
 var _eye_palette_pick: OptionButton = null
 var _hair_style_pick: OptionButton = null ## a stock style: every hair value at once
@@ -167,7 +168,7 @@ var _body_before: Array = []        ## the character's body when a body slider w
 
 ## What a choice is called in the Edit menu ("Set hair of Farmer").
 const WORDS := {"body_id": "body", "head_shape": "head", "skin_tone": "skin tone", "hair_color": "hair color",
-	"eye_color": "eye color", "eye_size": "eye size", "long_lashes": "eyelashes", "ears": "ears", "age_lines": "age lines", "eye_set_id": "eyes",
+	"eye_color": "eye color", "eye_size": "eye size", "long_lashes": "eyelashes", "ears": "ears", "age_lines": "age lines", "muscle": "muscle lines", "eye_set_id": "eyes",
 	"eye_palette": "eye colors", "brow_hair": "brows", "lids": "eyelids", "mouth": "mouth", "cut_top": "hair length on top",
 	"cut_sides": "hair length on the sides", "cut_back": "hair length at the back", "cut_nape": "hair length at the nape",
 	"hair_front": "bangs", "hair_back": "hair behind", "hair_on_top": "spikes or crest", "hair_tie": "hair tie color",
@@ -218,6 +219,9 @@ func _build() -> void:
 	_skin_pick = picker(face, "Skin tone", [], [],
 		func(value: String) -> void: _choose_color("skin_tone", _skin_pick, value, "Skin"))
 	_skin_pick.tooltip_text = "One of the six skin tones, or (Another color...) any of the game's colors."
+	_muscle_pick = picker(face, "Muscle lines", LowpolySkin.MUSCLE,
+		LowpolySkin.MUSCLE.map(func(v: String) -> String: return LowpolySkin.words(v)),
+		func(value: String) -> void: _choose("muscle", value))
 	heading(face, "Face")
 	var lid_labels: Array = []
 	for state in EyeLids.names():
@@ -258,7 +262,7 @@ func _build() -> void:
 	_age_pick = picker(face, "Age lines", LowpolyAge.AGES, LowpolyAge.AGES.map(func(v: String) -> String: return LowpolyAge.words(v)),
 		func(value: String) -> void: _choose("age_lines", value))
 	_age_pick.tooltip_text = "Lines on the forehead, around the eyes and beside the mouth, more for each age, in the skin's own color " \
-		+ "made darker. Hair and beards cover them."
+		+ "made darker. Hair and beards cover them. Senior and elderly: on the belly, a flat chest and knees too, where they are bare."
 
 	heading(face, "Hair")
 	_hair_color_pick = picker(face, "Hair color", [], [],
@@ -459,10 +463,19 @@ func body_values_chosen(body_type: int, body_build: int, short: bool, child: boo
 	c.body_child = child
 	editor.body_id = c.body_id                           # its own now: nothing else is being tried on in its place
 	_gray_body()
+	_gray_muscle()
 	if not _body_dragging and _body_of(c) != was:
 		editor.commit("Set body of %s" % c.name, self)
 	_refresh_summary()
 	rebuild()
+
+
+## The muscle lines' menu: the character's own choice, kept while it is a child and grayed out then, saying why.
+func _gray_muscle() -> void:
+	var c := who()
+	var is_child := c != null and c.body_child
+	_muscle_pick.disabled = c == null or is_child
+	_muscle_pick.tooltip_text = MUSCLE_CHILD if is_child else MUSCLE_TIP
 
 
 func body_drag_started() -> void:
@@ -522,6 +535,8 @@ func _play(clip: String) -> void:
 
 
 const MIXED := "#mixed"
+const MUSCLE_TIP := "A few lines on the bare skin: collarbones and back; on a flat chest, the chest muscles too. Clothes cover them."
+const MUSCLE_CHILD := "A child has no muscle lines. The choice is kept."
 const MUSTACHE_SHAPE_TIP := "Full: the usual. Toothbrush: a short block under the nose. Pencil: a thin line. " \
 	+ "Walrus: wide and low, over the mouth."
 const SPREADING_TIP := "Goes out in straight lines from the cheeks to a broad end."
@@ -740,6 +755,7 @@ func refresh() -> void:
 	if head != null:
 		select_value(_ears_pick, head.ears)                  # (an ear kind no head has shows as the one drawn)
 	select_value(_age_pick, LowpolyAge.clean(c.age_lines) if c != null else LowpolyAge.NONE)
+	select_value(_muscle_pick, LowpolySkin.clean(c.muscle) if c != null else LowpolySkin.NONE)
 	# brows: the character's own hair color, or another: a natural one, or any of the game's
 	var brow_values: Array = [""]
 	var brow_icons: Array = [null]
@@ -807,9 +823,10 @@ func refresh() -> void:
 		var id_now := String(shown.get(spot[0]))
 		_fill_slot(_spot_picks[spot[0]], GarmentItem.HELD, id_now, "(nothing)")
 		_fill_palettes(_spot_palette_picks[spot[0]], w.item(id_now), String(shown.get(spot[1])))
-	for menu in [_skin_pick, _hair_color_pick, _eye_color_pick, _eye_size_pick, _ears_pick, _age_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _accessory_pick,
+	for menu in [_skin_pick, _muscle_pick, _hair_color_pick, _eye_color_pick, _eye_size_pick, _ears_pick, _age_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _accessory_pick,
 			_right_pick, _left_pick, _outfit_pick] + _spot_picks.values():
 		(menu as OptionButton).disabled = c == null      # no character: nothing to choose for
+	_gray_muscle()
 	var no_accessories := w.feature_ids("face_accessory").is_empty() and shown.accessory_id.is_empty()
 	_accessory_pick.disabled = _accessory_pick.disabled or no_accessories
 	_accessory_pick.tooltip_text = "This wardrobe has no face accessories." if no_accessories else ""
@@ -1082,6 +1099,7 @@ func summary_text(c: CharacterDef) -> String:
 	var head := editor.library.head(c.head_shape, c.ears)
 	lines.append("Ears: %s" % LowpolyLibrary.ear_words(head.ears if head != null else c.ears))
 	lines.append("Age lines: %s" % LowpolyAge.words(c.age_lines))
+	lines.append("Muscle lines: %s" % (LowpolySkin.words(c.muscle) + (" (a child has none)" if c.body_child and LowpolySkin.clean(c.muscle) != LowpolySkin.NONE else "")))
 	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))
 	lines.append("Hair: %s, %s" % [c.hair_color, HairSettings.describe(c.hair_chosen())])
 	var hanging := FacialHairSettings.describe_hang(c.facial(), c.beard_hang, c.beard_tip)

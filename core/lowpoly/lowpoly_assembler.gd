@@ -97,7 +97,8 @@ static func _hair_of(req: CharacterRequest) -> Dictionary:
 	return HairSettings.clean(req.hair, not MaskSettings.clean(req.mask).is_empty())
 
 
-## The face drawn on a dressed figure ([figure, whiskers], from dress()), its glasses and mask, and what it holds: on a copy of it, unless
+## The face drawn on a dressed figure ([figure, whiskers], from dress()), the marks on its bare skin (LowpolySkin), its glasses and
+## mask, and what it holds: on a copy of it, unless
 ## `copy` is false, so that the editor can keep a dressed figure and draw another face, or another held item, on it
 ## when only those change.
 static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterRequest, copy: bool = true) -> LowpolyFigure:
@@ -107,8 +108,11 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	f.scale = scale_of(req.scale)
 	var faced := f.polygons.size()
 	var head := library.head(req.head_shape, req.ears)
-	_draw_face(f, head, library.body(req.body_id).head_raise, req, GameColors.skin_tones(req.skin_tone)[1], dressed[1])
+	var skin: Color = GameColors.skin_tones(req.skin_tone)[1]
 	var raise := library.body(req.body_id).head_raise
+	_draw_face(f, head, raise, req, skin, dressed[1])
+	# the marks on the body's bare skin, as dressed (here, with the face: a change of them dresses nothing again)
+	LowpolySkin.add(f, faced, library.body(req.body_id), library.region_map(), req.muscle, req.age_lines, skin)
 	if MaskSettings.clean(req.mask).is_empty():
 		LowpolyGlasses.add(f, head, raise, req.glasses)              # a full-face mask is worn over them: not drawn
 	LowpolyMask.add(f, head, raise, req.mask)

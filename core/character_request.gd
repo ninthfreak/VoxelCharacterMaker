@@ -73,6 +73,8 @@ var eye_size: int = 0
 var long_lashes: bool = false
 ## The character's age lines (LowpolyAge.AGES): "none", "middle_aged", "senior" or "elderly".
 var age_lines: String = LowpolyAge.NONE
+## The character's muscle lines (LowpolySkin.MUSCLE): "none" or "slight".
+var muscle: String = LowpolySkin.NONE
 ## Only this item of the clothes is worn, for the editor's "solo an item"; hair and facial hair stay. "" = all.
 var solo_item: String = ""
 

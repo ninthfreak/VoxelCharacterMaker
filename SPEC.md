@@ -194,6 +194,39 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   - A face is at most 52, 114 and 170 triangles more (middle-aged, senior, elderly; on the round head 44, 94, 142).
     They are made with the face, not the clothes: a change of age redraws only the face.
   - The file keeps it by name (version 25, `age_lines`); an older character has none.
+- **Skin marks: the body's bare skin is not blank** (owner, 2026-12: "We should add belly buttons, nipples, and
+  similar details to the character skins for when they are wearing partially revealing clothing. Some very slight
+  muscle definition could be added here. I don't want them as 3d body mesh details, just part of the texture on
+  top"; and "Body age marks similar to the face also wouldn't be a bad addition"). `lowpoly/skin.py`, `LowpolySkin`.
+  - **Everyone** has a belly button (an oval) and two nipples. **A child** has the belly button alone.
+  - **Muscle lines are the person's own: none or slight**, none to start with. Slight draws the collarbones; on a
+    flat chest (masculine and androgynous) the line under each chest muscle and a short line between them; on the
+    back a line down the spine and one for each shoulder blade.
+  - **Age lines reach the body** for a senior and an elderly character: a crease across the belly, a line under each
+    side of a flat chest, a line over each knee; elderly adds a second crease, below the belly button, and a second
+    line over each knee. Middle-aged shows on the face alone.
+  - **Pulled back after the first pictures** (owner: "we'll need to pull back some"). Slight also had three short
+    lines across each side of the belly, a line down it and a line in to each hip: "they don't scale to different
+    body types well and I don't want a lot of special rules so get rid of them". The line under a chest muscle is
+    lighter ("maybe could be lighter"). An old bust had a line in the fold under it ("far too dark"): removed, see
+    the next point. **Do not add a mark that needs a rule of its own for a kind of body.**
+  - **They are flat shapes laid on the skin as it is drawn**, as the face's age lines are: worked out in a view from
+    the front or the back, each piece put in its triangle's plane, 0.05 toward the viewer, in the skin's own color
+    made darker (an age mark in the face's age color). So clothes cover them with no rule: where a garment has
+    claimed the skin there is no skin, so no mark. A mark is lit by the way its own triangle faces, not by the
+    rounded shading of the skin round it; on skin that faces down (under a bust) it is darker than the skin beside
+    it whatever its color, so no mark is put there.
+  - **Placed from the body**, since a body is a mix: heights are the average body's, moved to this body's bands;
+    across is a share of the torso's width at that height; the nipples are at the tips of the chest's dome patches
+    and the chest lines hang from them; the knee lines are placed from the knee.
+  - **They bend with the body**: each corner follows the parts its triangle's corners follow (four at most). Where
+    those move differently (the waist, round a shoulder) a mark stands a little further off the skin, or the inside
+    of a bend would swallow it. In every test pose and clip on the twelve key bodies no corner goes under the skin
+    (`check.py`).
+  - 48 triangles for a belly button and nipples; 330 at the most (muscle lines, or elderly with them). They are made
+    with the face, not the clothes: a change of muscle lines or age dresses nothing again. They are not in a print.
+  - The file keeps muscle lines by name (version 28, `muscle`); an older character has none. An archetype can roll
+    them (section 7.8).
 - **Joints: the body is one skin that bends.** Each corner follows one part, or several in a fixed share (blended
   skinning). Rigid pieces with rounded ends were built and compared, and rejected for the body
   (`lowpoly/renders/joints_rigid_or_bend.png`). **Clothing may need to be different** from the body at the joints;
@@ -822,7 +855,8 @@ file every character has the usual ears. A saved character can have long lashes 
 section 0); in an older file no character has them. A saved character can have age lines (version 25: `age_lines`,
 "none", "middle_aged", "senior" or "elderly"; section 0); in an older file no character has them. A saved character
 can be a child (version 26: `body_child`; section 0). **Archetypes** are kept in the file (version 27: `archetypes`;
-section 7.8); an older file has none.
+section 7.8); an older file has none. A saved character can have muscle lines (version 28: `muscle`, "none" or
+"slight"; section 0), and an archetype can roll them; in an older file no character has them.
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
@@ -1113,8 +1147,8 @@ into the head), and one more skirt length (wardrobe file version 23):
   each background character. Archetypes are kept in the wardrobe file (version 27, `Wardrobe.archetypes`), and
   the game builds a person from one as it builds a saved character (`GameCharacter.setup_rolled(wardrobe,
   archetype id, number)`, or the node's `archetype_id` and `number`).
-  - *People*: for each aspect (body, age, head, skin, hair, face), a range or a list of choices and how common each
-    is.
+  - *People*: for each aspect (body, age, muscle lines, head, skin, hair, face), a range or a list of choices and
+    how common each is. An aspect a group does not say keeps a new character's value (muscle lines: none).
   - *Kit*: slots (clothes, a hat, each hand, a hip), each a list of choices of one or more items, the palettes
     each may come in, and how common; nothing is a choice.
   - *Groups under groups*: a group takes everything from the one above and says what differs (a region's people
@@ -1341,6 +1375,9 @@ Features (roughly in priority order):
 - **Age lines** is a menu just under Ears: None, Middle-aged, Senior, Elderly. One undo step ("Set age lines of
   Farmer"); the Who page gives it ("Age lines: Senior"). The person's own: the other tabs show the character with
   them.
+- **Muscle lines** is a menu just under Skin tone: None, Slight. One undo step ("Set muscle lines of Farmer"); the
+  Who page gives it ("Muscle lines: Slight"). For a child it is grayed out where it stands and says why ("A child
+  has no muscle lines. The choice is kept."). The person's own: the other tabs show the character with them.
 - **Wardrobe panel:** items list (category, **layer**). The Clothes tab's
   list and the Character tab's both put clothes under a heading for each layer, the outermost at the top, so the
   order read down the list is the order seen on the figure.

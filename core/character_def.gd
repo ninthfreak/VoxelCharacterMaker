@@ -72,6 +72,10 @@ var long_lashes: bool = false
 ## round the eyes and beside the mouth, more for each age, in the skin's own color made darker. An older file's
 ## character has none.
 var age_lines: String = LowpolyAge.NONE
+## Muscle lines (owner, 2026-12; LowpolySkin): "none" or "slight". A few lines on the bare skin of the body: the
+## collarbones, the back and, on a flat chest, the chest muscles. Everyone has a belly button
+## and nipples without it. An older file's character has none.
+var muscle: String = LowpolySkin.NONE
 var eye_set_id: String = ""
 var eye_palette: String = ""
 ## The hair color whose brow to use instead of the character's own (a natural one, or one of the game's colors);
@@ -140,7 +144,7 @@ var back_palette: String = ""
 ## The fields kept in the file as words, in this order: the fields above but id, which is the file's key, the body's
 ## values (body_type, body_build, body_short, body_child: two numbers and two yes or nos), its scale and eye size
 ## (numbers), whether it has long lashes (a yes or no), its beard's hang and tip (numbers) and what is worn (a list).
-const FIELDS: Array[String] = ["name", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "age_lines", "eye_set_id", "eye_palette",
+const FIELDS: Array[String] = ["name", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "age_lines", "muscle", "eye_set_id", "eye_palette",
 	"brow_hair", "lids", "mouth", "cut_top", "cut_sides", "cut_back", "cut_nape", "hair_front", "hair_back", "hair_on_top",
 	"hair_tie", "mustache", "mustache_shape", "sideburns", "goatee", "cheeks", "accessory_id",
 	"accessory_palette", "right_hand_id", "right_hand_palette", "left_hand_id", "left_hand_palette", "left_hip_id",
@@ -174,6 +178,7 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	request.eye_size = eye_size
 	request.long_lashes = long_lashes
 	request.age_lines = LowpolyAge.clean(age_lines)
+	request.muscle = LowpolySkin.clean(muscle)
 	var eyes := _eyes(wardrobe)
 	request.eye_set_id = eyes.id if eyes != null else ""
 	request.eye_palette = (eye_palette if eyes.palettes.has(eye_palette) else eyes.first_palette()) \
@@ -295,6 +300,7 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 		r.set(part, String(request.facial.get(part, FacialHairSettings.NONE)))
 	r.mustache_shape = request.mustache_shape            # the usual one while there is no mustache
 	r.age_lines = request.age_lines                      # none, if it was none of the ages
+	r.muscle = request.muscle                            # none, if it was neither
 	r.beard_hang = request.beard_hang
 	r.beard_tip = request.beard_tip                      # the usual one while no beard hangs
 	for key in HairSettings.KEYS:                        # the hair as built: what does not apply is not there
@@ -332,10 +338,11 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 		r.brow_hair = ""
 	if r.body_short:
 		r.body_build = 50                                  # a short body has no build: whatever is kept under it does not show
-	if r.body_child:                                     # nor are a child's body type, build and short
+	if r.body_child:                                     # nor are a child's body type, build, short and muscle lines
 		r.body_type = 50
 		r.body_build = 50
 		r.body_short = false
+		r.muscle = LowpolySkin.NONE
 	r.mask_texture = used_mask_texture(wardrobe)
 	r.mask_palette = used_gas_palette(wardrobe)
 	return r

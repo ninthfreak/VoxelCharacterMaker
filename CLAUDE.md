@@ -37,6 +37,9 @@ than silently changing course.
   regions, and every style came out a helmet). Only clothes and held items are made in the editor. Before building
   a page that makes a kind of thing, ask how many of them there will ever be, and whether a handful of values on
   the character says the same.
+- **A detail on the body suits every body with one rule, or it is left out** (owner, 2026-12, on the skin marks'
+  abs and hip lines: "they don't scale to different body types well and I don't want a lot of special rules so get
+  rid of them"). Look at a detail on the slim and heavy bodies of each body type before keeping it.
 - **Nothing comes and goes.** A control that does not apply now is grayed out where it stands, and says why; it is
   not hidden. A choice made on one tab is still made after a visit to another.
 - Anything the owner edits must be edited by hand: click, drag, handles in the view. Number boxes are for fine work

@@ -50,6 +50,10 @@
    the same on both sides, the ears bare; on a figure it is in the colors the game works out, stands off the head by
    its length, and hangs, is tied and stands on top as chosen; spikes and a crest are left off under a hat or a
    raised hood, hair that hangs under a raised hood, and bangs and spikes under a mask.
+11. Skin marks (skin.py: a belly button and nipples, muscle lines, the body's age lines): the names and numbers are
+   the game's; on each key body the chest is read as a bust or flat, the nipples are at the chest patches' tips, the
+   two sides mirror, every corner stands off its skin at rest and stays out of it in the game's poses and clips, and
+   clothes that cover the skin leave no mark.
 """
 import json, os, shutil, sys
 import numpy as np
@@ -617,6 +621,103 @@ else:
            and max(q["pts"][:, 2].max() for q in under) < 37.0 and min(q["pts"][:, 2].min() for q in under) > 29.0,
            f"age lines on a figure: the skin's own color made darker, lit as the skin is; bangs and a full short beard leave no skin for the lines "
            f"on the forehead and round the mouth ({len(under)} pieces of {len(bare)} are left)")
+
+    # ---- skin marks (skin.py): flat marks laid on the body's bare skin as the game draws it, bending with it
+    print("== skin marks ==")
+    import skin as sk
+    theirs = tables.get("skin_marks", {})
+    expect(theirs.get("muscle") == list(sk.MUSCLE) and theirs.get("words") == sk.WORDS
+           and {k: plain(v) for k, v in theirs.get("shades", {}).items()} == {k: plain(v) for k, v in sk.SHADES.items()}
+           and [theirs.get(k) for k in ("thick", "lift", "facing", "dome", "stand", "most_parts", "sides", "piece", "role")]
+           == [sk.THICK, sk.LIFT, sk.FACING, sk.DOME, sk.STAND, sk.MOST_PARTS, sk.SIDES, sk.PIECE, sk.ROLE]
+           and theirs.get("torso") == list(sk.TORSO) and theirs.get("leg") == list(sk.LEG)
+           and plain(theirs.get("navel")) == plain(sk.NAVEL) and plain(theirs.get("nipple")) == plain(sk.NIPPLE),
+           f"the game's skin marks (LowpolySkin) are the ones laid here: muscle lines {', '.join(sk.WORDS[m] for m in sk.MUSCLE)}, "
+           f"the same shades, sizes and stand-off")
+    mark_poses = {name: ps.from_game(v["parts"]) for name, v in tables["poses"].items()}
+    mark_poses["mid stride"] = ps.WALK; mark_poses["a big move"] = ps.BIG
+    for name, clip in tables["animations"].items():
+        for i in range(6):
+            mark_poses[f"{name}, {i} sixths in"] = ps.from_game(ps.sample(clip, float(clip.get("length", 1.0)) * i / 6.0))
+    tri_count = lambda qs: sum(len(q["pts"]) - 2 for q in qs)
+    def flat_area(pts):                                     # a piece seen from the front: (its area, its middle)
+        x = pts[:, 0] - lb.CX; z = pts[:, 2]; x1 = np.roll(x, -1); z1 = np.roll(z, -1)
+        cross = x * z1 - x1 * z; area = 0.5 * cross.sum()
+        return abs(area), np.array([((x + x1) * cross).sum(), ((z + z1) * cross).sum()]) / (6.0 * area)
+    wrong_chest = []; uneven = []; other = []; off_tip = 0.0; lost = 0.0; stands = [9.0, 0.0]; sunk = (9.0, "", ""); few = [9999, 0]; many = [9999, 0]
+    shown = []; shares_bad = 0
+    for sex, build_name in lb.BODIES:
+        body_id = f"{sex}_{build_name}"
+        fig = expected.figure_from_files(body_id, "round")
+        fr = sk.frame(fig)
+        if fr["tip"] is None or fr["dome"] != (sex == "female"):
+            wrong_chest.append(body_id)
+        marks_of = lambda **kw: [q for q in ld.dress(fig, w, kw.pop("worn", []), skin="tan", **kw).polys if q["piece"] == sk.PIECE]
+        everyone = marks_of()
+        look = ld.dress(fig, w, [], skin="tan", muscle="slight", age="elderly")
+        on_look = [q for q in look.polys if q["piece"] == sk.PIECE]
+        few = [min(few[0], tri_count(everyone)), max(few[1], tri_count(everyone))]
+        n_most = max(tri_count(marks_of(muscle="slight")), tri_count(on_look))
+        many = [min(many[0], n_most), max(many[1], n_most)]
+        # every mark there is, each piece with the triangle of skin it lies on (skin.laid): an old body's with muscle
+        # lines, and a young one's (its chest line is its own)
+        pieces = {}
+        for which in (dict(muscle="slight", age="elderly"), dict(muscle="slight")):
+            made = sk.laid(look.polys, fig, **which)
+            corners = lambda pts: sorted(tuple(v) for v in np.round(pts, 5).tolist())    # whichever corner it starts at
+            if "age" in which and sorted(corners(q["pts"]) for q in on_look) != sorted(corners(pts) for got, _ in made for pts, _, _, _ in got):
+                other.append(body_id)
+            for got, _ in made:
+                for pts, follows, _, home in got:
+                    pieces[np.round(pts, 6).tobytes()] = (pts, follows, home)
+            # the nipples are the first two marks after the belly button, each a whole disc round its chest patch's tip
+            for side, (got, shade) in zip((1, -1), made[1:3]):
+                areas = [flat_area(pts) for pts, _, _, _ in got]
+                total = sum(a for a, _ in areas); middle = sum(a * c for a, c in areas) / total
+                r = sk.NIPPLE[1 if fr["dome"] else 0]
+                whole = 0.5 * sk.SIDES * r * r * np.sin(2.0 * np.pi / sk.SIDES)
+                off_tip = max(off_tip, abs(middle[0] - side * fr["tip"][0]) + abs(middle[1] - fr["tip"][2]) + (0.0 if shade == "nipple" else 9.0))
+                lost = max(lost, abs(1.0 - total / whole))
+        every = list(pieces.values())
+        mids = [tuple(np.round([pts.mean(axis=0)[0] - lb.CX, pts.mean(axis=0)[1], pts.mean(axis=0)[2]], 4)) for pts, _, _ in every]
+        if sorted(mids) != sorted((-x if x else x, y, z) for x, y, z in mids):
+            uneven.append(body_id)
+        shares_bad += sum(len(f) > sk.MOST_PARTS or abs(sum(f.values()) - 1.0) > 1e-9 for _, follows, _ in every for f in follows)
+        # each piece against the triangle of skin it lies on: how far in front of it at rest, and in every pose
+        def off(pts, tri):
+            n = np.cross(tri[1] - tri[0], tri[2] - tri[0]); n /= np.linalg.norm(n)
+            return (pts - tri[0]) @ n
+        for pts, _, (tri, _) in every:
+            d = off(pts, tri)
+            stands = [min(stands[0], float(d.min())), max(stands[1], float(d.max()))]
+        for pose_name, pose in mark_poses.items():
+            Tm = ps.posed_transforms(fig, pose)
+            for pts, follows, (tri, tri_shares) in every:
+                low = float(off(ps._bent({"pts": pts, "shares": follows}, Tm), ps._bent({"pts": tri, "shares": tri_shares}, Tm)).min())
+                if low < sunk[0]: sunk = (low, body_id, pose_name)
+        covered = marks_of(worn=[("bodice", "default"), ("trousers", "default")], muscle="slight", age="elderly")
+        strapped = marks_of(worn=[("trousers", "default"), ("suspenders", "default")], muscle="slight")
+        shown.append((body_id, len(covered), tri_count(strapped), tri_count(marks_of(muscle="slight"))))
+    expect(not wrong_chest, "skin marks, on each of the twelve key bodies: the chest patch's tip is found, and the chest is drawn as a bust on the "
+                            "feminine bodies and flat on the androgynous and the masculine" + (f" (not so: {', '.join(wrong_chest)})" if wrong_chest else ""))
+    expect(off_tip < 1e-6 and lost < 1e-6 and not other,
+           f"skin marks: each nipple is a whole disc round the tip of its chest patch (its middle to {off_tip:.1e}, its area to {lost:.1e}); and a "
+           f"figure's marks are the ones measured below" + (f" (not so: {', '.join(other)})" if other else ""))
+    expect(not uneven and shares_bad == 0,
+           f"skin marks: the two sides are each other's mirror image, and every corner follows at most {sk.MOST_PARTS} parts in shares that add up to one"
+           + (f" (not mirrored: {', '.join(uneven)})" if uneven else "") + (f" ({shares_bad} corners' shares are not)" if shares_bad else ""))
+    expect(stands[0] > sk.LIFT * sk.FACING - 1e-9 and stands[1] < sk.LIFT + sk.STAND * 0.25 + 1e-6,
+           f"skin marks at rest: every corner stands {stands[0]:.3f} to {stands[1]:.3f} off the triangle of skin it lies on (never in it, and no "
+           f"further than {sk.LIFT} and a quarter of {sk.STAND})")
+    expect(sunk[0] > 0.0,
+           f"skin marks in the game's {len(tables['poses'])} test poses, mid stride, a big move and six times through each of its {len(tables['animations'])} "
+           f"clips, on every key body: no corner goes under the skin it lies on (the lowest is {sunk[0]:.3f} off it: {sunk[1]}, {sunk[2]})")
+    expect(few[1] <= 60 and many[1] <= 400,
+           f"skin marks: {few[0]} to {few[1]} triangles for a belly button and nipples, {many[0]} to {many[1]} at the most (muscle lines; or elderly with "
+           f"them), on a bare body")
+    expect(all(c == 0 and 0 < s < b for _, c, s, b in shown),
+           "skin marks under clothes, on every key body: a bodice and trousers leave none; trousers and suspenders leave some, fewer than a bare body has"
+           + "".join(f" ({i}: {c} covered, {s} strapped of {b})" for i, c, s, b in shown if not (c == 0 and 0 < s < b)))
 
     # ---- facial hair: four areas of the face, each with a length of its own or none (facial_hair.py)
     print("== facial hair ==")

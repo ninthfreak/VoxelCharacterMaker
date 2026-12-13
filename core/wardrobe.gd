@@ -95,11 +95,13 @@ extends RefCounted
 ##      body type, build and short are kept under it. An older file's character is not a child.
 ##  27  archetypes (owner, 2026-12; Archetype, SPEC.md section 7.8): "archetypes", id -> a kind of person the game
 ##      makes many of, which rolls a character from a number. An older file has none.
+##  28  a saved character can have muscle lines (owner, 2026-12; LowpolySkin): "muscle", "none" or "slight"; and an
+##      archetype can roll them. An older file's character has none.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 27                 ## 27: archetypes (26: a child; 25: age lines; 24: a spreading beard...)
+const VERSION := 28                 ## 28: muscle lines (27: archetypes; 26: a child; 25: age lines...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed

@@ -111,18 +111,20 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 	var at := ed.history._at
 	var before := ed.wardrobe.to_text()
 	var bad := _call(ed, "set_character", {"id": "farmer", "values": {"head_shape": "banana", "beard_tip": 9,
-		"glasses_frame": "#ff0000", "wings": true, "age_lines": "ancient", "worn": [{"item": "jetpack"}]}})
+		"glasses_frame": "#ff0000", "wings": true, "age_lines": "ancient", "muscle": "bulging", "worn": [{"item": "jetpack"}]}})
 	var said := _text(bad)
 	t.check(bool(bad["isError"]) and said.contains("head_shape") and said.contains("beard_tip") and said.contains("glasses_frame")
-		and said.contains("wings") and said.contains("age_lines") and said.contains("jetpack"), "every problem is said at once", said)
+		and said.contains("wings") and said.contains("age_lines") and said.contains("muscle") and said.contains("jetpack"),
+		"every problem is said at once", said)
 	t.check(ed.history._at == at and ed.wardrobe.to_text() == before, "and nothing changed")
 
 	ed.show_tab("Clothes")
 	var changed := _call(ed, "set_character", {"id": "farmer", "values": {"beard_hang": 3.0, "beard_tip": 4,
-		"hair_color": "light brown", "cheeks": "long", "age_lines": "senior"}})
+		"hair_color": "light brown", "cheeks": "long", "age_lines": "senior", "muscle": "slight"}})
 	var farmer := ed.wardrobe.character("farmer")
 	t.check(not bool(changed["isError"]) and farmer.beard_hang == 3 and farmer.beard_tip == FacialHairSettings.SPREADING
-		and farmer.hair_color == "light brown" and farmer.cheeks == "long" and farmer.age_lines == "senior",
+		and farmer.hair_color == "light brown" and farmer.cheeks == "long" and farmer.age_lines == "senior"
+		and farmer.muscle == "slight",
 		"set_character changes the values given",
 		_text(changed))
 	t.check(ed.history._at == at + 1 and ed.history.undo_label().begins_with(McpTools.LABEL)

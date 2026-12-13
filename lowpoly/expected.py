@@ -40,6 +40,10 @@ age, on a short body, under bangs, stubble and a mustache: age.py). Each lists t
 dress.py's order: corners, color, the item that made it, and whether it is drawn in its own color, unlit (the eye's
 white, iris, pupil and lashes).
 
+Marks (skin.py): the skin marks of seven figures, bare and dressed, with and without muscle lines, at each age that
+draws any, on a flat chest and a bust, a short body and one in between. Each lists the marks' polygons in dress.py's
+order: corners, color, the part of the skin under it, and the parts each corner follows.
+
 Held (held.py): four test items between them using every kind of part, every way a drawing can go (a point, a notch,
 a straight run, a spin that misses the middle), mirrored and turned parts and turned grips, each held on a bare body in
 one hand or the other. Each lists the item as the wardrobe file keeps it, and every polygon held.py makes, in its
@@ -465,6 +469,35 @@ def faces(tables, wardrobe):
     return out
 
 
+# (body, head, what is worn, muscle lines, age lines, skin). Skin marks (skin.py): every line on a heavy flat chest;
+# a heavy bust, elderly (no line under it; both creases, two lines a knee); a short flat chest, senior (its bands
+# lower, the chest's line an old one's); under trousers and suspenders (the straps cut the lines); a body in between,
+# elderly with no muscle lines; a waistcoat open at the neck (the skin in the cut front); and a one-shoulder top (one
+# side of the chest bare).
+MARKS = [("male_heavy", "round", [], "slight", "none", "tan"),
+         ("female_heavy", "heart", [], "slight", "elderly", "pale"),
+         ("male_short", "boxy", [], "slight", "senior", "deep"),
+         ("androgynous_average", "round", [("trousers", "default"), ("suspenders", "default")], "slight", "none", "medium"),
+         ("mix_30_85", "strong", [], "none", "elderly", "light"),
+         ("male_slim", "diamond", [("waistcoat", "charcoal"), ("trousers", "charcoal")], "slight", "middle_aged", "brown"),
+         ("female_average", "round", [("one_shoulder_top", "default"), ("skirt", "default")], "none", "senior", "tan")]
+
+
+def marks(tables, wardrobe):
+    """Every case in MARKS: the figure's skin marks as lowpoly/skin.py lays them, in its order: corners to a
+    ten-thousandth, the color, the part of the skin under it, and the parts each corner follows (to a millionth)."""
+    import skin as sk
+    out = []
+    for body_id, head_name, worn, muscle, age, skin in MARKS:
+        look = ld.dress(figure_from_files(body_id, head_name), wardrobe, worn, skin=skin, muscle=muscle, age=age)
+        polys = [{"points": [[round(float(x), 4) for x in v] for v in q["pts"]], "color": "#%02x%02x%02x" % tuple(int(c) for c in q["rgb"]),
+                  "part": q["part"], "shares": [{part: round(float(share), 6) for part, share in s.items()} for s in q["shares"]]}
+                 for q in look.polys if q["piece"] == sk.PIECE]
+        out.append({"body": body_id, "head": head_name, "worn": [[i, pal] for i, pal in worn], "skin": skin, "muscle": muscle,
+                    "age_lines": age, "polygons": polys})
+    return out
+
+
 def animations(tables):
     """Every animation clip sampled at twelve times over one and a half lengths (so a loop is seen wrapping): seconds,
     and the pose ({part: [x, y, z]} degrees, to a thousandth)."""
@@ -718,6 +751,7 @@ def data(tables, wardrobe=None):
     if wardrobe is not None:
         d["dressed"] = dressed(tables, wardrobe)
         d["faces"] = faces(tables, wardrobe)
+        d["marks"] = marks(tables, wardrobe)
     return d
 
 
@@ -732,4 +766,4 @@ if __name__ == "__main__":
     with open(OUT, "w") as fh:
         json.dump(d, fh, separators=(",", ":"))
     print(f"{os.path.relpath(OUT)}: {len(d['cases'])} posed figures, {len(d['dressed'])} dressed, {len(d['faces'])} faces, "
-          f"{len(d['animations'])} animations sampled, {len(d['held'])} held items, {len(d['both_hands'])} held in both hands, {len(d['fists'])} fists, {len(d['carried'])} carried, {len(d['glasses'])} pairs of glasses, {len(d['masks'])} masks")
+          f"{len(d['marks'])} figures' skin marks, {len(d['animations'])} animations sampled, {len(d['held'])} held items, {len(d['both_hands'])} held in both hands, {len(d['fists'])} fists, {len(d['carried'])} carried, {len(d['glasses'])} pairs of glasses, {len(d['masks'])} masks")

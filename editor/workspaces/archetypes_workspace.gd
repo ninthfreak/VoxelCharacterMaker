@@ -44,6 +44,7 @@ const ROWS := [
 	["body_build", BODY, "Build", "From slim (0) to heavy (100)."],
 	["scale", BODY, "Scale", "The whole person, 4% bigger or smaller a step."],
 	["age_lines", BODY, "Age lines", "Lines on the face, more for each age."],
+	["muscle", BODY, "Muscle lines", "A few lines on the bare skin of the body."],
 	["head_shape", FACE, "Head", "The shape of the head."],
 	["ears", FACE, "Ears", "The ears."],
 	["skin_tone", FACE, "Skin", "The skin tone."],
@@ -274,6 +275,9 @@ func options(aspect: String, spec: Array) -> Array:
 		"age_lines":
 			for age in LowpolyAge.AGES:
 				out.append({"value": age, "label": LowpolyAge.words(age)})
+		"muscle":
+			for muscle in LowpolySkin.MUSCLE:
+				out.append({"value": muscle, "label": LowpolySkin.words(muscle)})
 		"head_shape":
 			for shape in library.head_shapes():
 				out.append({"value": shape, "label": shape.capitalize()})
@@ -692,6 +696,8 @@ func describe(who: CharacterDef, number: int) -> String:
 	var said: Array[String] = ["%s %d" % [who.name, number], body.display_name() if body != null else who.body_id]
 	if who.age_lines != LowpolyAge.NONE:
 		said.append(LowpolyAge.words(who.age_lines).to_lower())
+	if who.muscle != LowpolySkin.NONE and not who.body_child:
+		said.append("muscle lines")
 	said.append("%s skin" % who.skin_tone)
 	said.append("%s hair, %s" % [who.hair_color, HairSettings.describe(who.hair_chosen()).to_lower()])
 	var beard := FacialHairSettings.describe(who.facial())

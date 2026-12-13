@@ -182,6 +182,20 @@ static func _same_each_time(t: TestReport) -> void:
 		only_that = only_that and before == after
 	t.check(only_that, "one more slot in the kit and another list of ears: everybody is who they were, but for those")
 
+	# Muscle lines (LowpolySkin; an aspect since version 28): with no list nobody has them, as a new character has none.
+	var lined := Wardrobe.create_default()
+	(lined.archetype("people").people as Dictionary)["muscle"] = [["slight", 1]]
+	var only_muscle := Archetype.ASPECTS.has("muscle")
+	for i in people.size():
+		var now := lined.roll("villager", i + 1)
+		var before := people[i].to_json()
+		var after := now.to_json()
+		only_muscle = only_muscle and now.muscle == "slight" and people[i].muscle == "none"
+		before.erase("muscle")
+		after.erase("muscle")
+		only_muscle = only_muscle and before == after
+	t.check(only_muscle, "a list of muscle lines: everybody has them and is otherwise who they were; with no list, nobody has them")
+
 
 static func _among(spec: Array, value: Variant) -> bool:
 	for entry in spec:

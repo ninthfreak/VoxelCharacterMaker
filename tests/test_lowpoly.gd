@@ -48,6 +48,10 @@ static func run(t: TestReport) -> void:
 	_eye_sizes(t, library, wardrobe)
 	_ears(t, library, wardrobe)
 
+	t.group("low-poly: skin marks, as lowpoly/ lays them")
+	_marks_against_python(t, library, wardrobe)
+	_mark_rules(t, library, wardrobe)
+
 
 static func _layout(t: TestReport, library: LowpolyLibrary) -> void:
 	var first := library.body(library.body_ids()[0])
@@ -873,6 +877,136 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 			wrong if not wrong.is_empty() else "off by %f" % worst)
 
 
+## Every figure's skin marks in tests/lowpoly_expected.json (lowpoly/skin.py): the marks' polygons in dress.py's
+## order, each with its corners, its color, the part of the skin under it and the parts each corner follows.
+static func _marks_against_python(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var cases: Array = expected.get("marks", [])
+	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has skin marks", "run: python3 lowpoly/expected.py"):
+		return
+	var tolerance := float(expected.get("tolerance", 0.001))
+	var w := Wardrobe.from_json(wardrobe.to_json())
+	for c in cases:
+		var case_: Dictionary = c
+		var req := CharacterRequest.new()
+		req.body_id = String(case_["body"])
+		req.head_shape = String(case_["head"])
+		req.wardrobe = w
+		req.skin_tone = String(case_["skin"])
+		req.muscle = String(case_["muscle"])
+		req.age_lines = String(case_["age_lines"])
+		var worn: Array[String] = []
+		for pair in case_["worn"]:
+			req.worn.append({"item": String(pair[0]), "palette": String(pair[1])})
+			worn.append(String(pair[0]))
+		var f := LowpolyAssembler.assemble(library, req)
+		var want: Array = case_["polygons"]
+		var mine := _polygons_of(f, [LowpolySkin.PIECE])
+		var label := "%s, %s, %s skin, muscle lines %s, age lines %s: %d polygons of skin marks" % [case_["body"],
+			"bare" if worn.is_empty() else ", ".join(worn), case_["skin"], LowpolySkin.words(req.muscle).to_lower(),
+			LowpolyAge.words(req.age_lines).to_lower(), want.size()]
+		if mine.size() != want.size():
+			t.check(false, label, "%d polygons" % mine.size())
+			continue
+		var worst := 0.0
+		var off := 0.0
+		var wrong := ""
+		for i in want.size():
+			var e: Dictionary = want[i]
+			var got: Dictionary = mine[i]
+			var corners: PackedInt32Array = got["corners"]
+			var pts: Array = e["points"]
+			var shares: Array = e["shares"]
+			var color := "#" + (got["color"] as Color).to_html(false)
+			if corners.size() != pts.size() or color != String(e["color"]) or String(got["part"]) != String(e["part"]):
+				wrong = "polygon %d: %d corners, %s on the %s; expected %d, %s on the %s" % [i, corners.size(), color,
+					got["part"], pts.size(), e["color"], e["part"]]
+				break
+			for k in pts.size():
+				worst = maxf(worst, Vec64.norm(Vec64.sub(f.point64(corners[k]), _vec64(pts[k]))))
+				var follows: Dictionary = f.weights[corners[k]]
+				var want_follows: Dictionary = shares[k]
+				if follows.size() != want_follows.size():
+					wrong = "polygon %d, corner %d follows %s; expected %s" % [i, k, follows, want_follows]
+					break
+				for part in want_follows:
+					off = maxf(off, absf(float(follows.get(part, -1.0)) - float(want_follows[part])))
+			if not wrong.is_empty():
+				break
+		t.check(wrong.is_empty() and worst <= tolerance and off <= 1e-5,
+			label + " as lowpoly/ lays them (colors, corners within %s, the parts each corner follows)" % tolerance,
+			wrong if not wrong.is_empty() else "corners off by %f, shares by %f" % [worst, off])
+
+
+## The rules of skin marks themselves, on a few figures.
+static func _mark_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+	var req := CharacterRequest.new()
+	req.body_id = "male_average"
+	req.head_shape = "round"
+	req.wardrobe = wardrobe
+	var plain := LowpolyAssembler.assemble(library, req)
+	var colors := {}
+	var shares_ok := true
+	var bare_ok := true
+	for p in _polygons_of(plain, [LowpolySkin.PIECE]):
+		colors[(p["color"] as Color).to_html(false)] = true
+		bare_ok = bare_ok and String(p["region"]).is_empty() and String(p["by"]).is_empty() and String(p["role"]) == LowpolySkin.ROLE
+		for k in p["corners"]:
+			var follows: Dictionary = plain.weights[k]
+			var sum := 0.0
+			for part in follows:
+				sum += float(follows[part])
+				shares_ok = shares_ok and LowpolyLibrary.PARTS.has(String(part))
+			shares_ok = shares_ok and follows.size() <= LowpolySkin.MOST_PARTS and absf(sum - 1.0) < 1e-9
+	var skin: Color = GameColors.skin_tones(req.skin_tone)[1]
+	t.check(colors.size() == 2 and colors.has(LowpolySkin.color(skin, "navel").to_html(false))
+		and colors.has(LowpolySkin.color(skin, "nipple").to_html(false)) and bare_ok,
+		"everyone has a belly button and two nipples on the bare skin: the skin's color made darker, on no region and by no item",
+		"%s" % [colors.keys()])
+	t.check(shares_ok, "every corner of a mark follows at most four parts, in shares that add up to one")
+	req.muscle = LowpolySkin.SLIGHT
+	var lined := LowpolyAssembler.assemble(library, req)
+	var front := 0
+	var back := 0
+	for p in _polygons_of(lined, [LowpolySkin.PIECE]):
+		if lined.point64((p["corners"] as PackedInt32Array)[0])[1] < LowpolySkin.CY:
+			front += 1
+		else:
+			back += 1
+	var plain_count := _polygons_of(plain, [LowpolySkin.PIECE]).size()
+	t.check(front > plain_count and back > 0 and LowpolyAssembler.dress_key(req) == LowpolyAssembler.dress_key(CharacterRequest.make(
+		"male_average", "round", wardrobe)),
+		"muscle lines add lines on the front and on the back (spine, shoulder blades); the figure is not dressed again for them",
+		"%d on the front, %d on the back; %d without" % [front, back, plain_count])
+	req.age_lines = "elderly"
+	var old := LowpolyAssembler.assemble(library, req)
+	var age_color := LowpolyAge.color(skin, "elderly").to_html(false)
+	var aged := 0
+	var knees := 0
+	for p in _polygons_of(old, [LowpolySkin.PIECE]):
+		if (p["color"] as Color).to_html(false) == age_color:
+			aged += 1
+			if String(p["part"]).begins_with("thigh") or String(p["part"]).begins_with("shin"):
+				knees += 1
+	t.check(aged > 0 and knees > 0, "an elderly character's age lines reach the body, in the face's age color: the belly, "
+		+ "the chest, the knees", "%d polygons, %d of them on the legs" % [aged, knees])
+	req.worn = [{"item": "bodice", "palette": "default"}, {"item": "trousers", "palette": "default"}]
+	var covered := LowpolyAssembler.assemble(library, req)
+	t.check(_polygons_of(covered, [LowpolySkin.PIECE]).is_empty(), "under clothes that cover the torso and the legs, no mark is drawn",
+		"%d polygons" % _polygons_of(covered, [LowpolySkin.PIECE]).size())
+	t.check(LowpolySkin.clean("bulging") == LowpolySkin.NONE and LowpolySkin.words("slight") == "Slight",
+		"a muscle value that is neither none nor slight is none")
+	# a click on a mark picks the skin under it
+	var rig := LowpolyRig.new()
+	rig.build(plain)
+	var navel := LowpolySkin.height(LowpolySkin.frame(library.body(req.body_id), library.region_map()), float(LowpolySkin.NAVEL[0]))
+	var hit := rig.pick(Vector3(0.004, navel / 24.0, -3.0), Vector3(0, 0, 1))
+	t.check(hit >= 0 and String(plain.polygons[hit]["piece"]) == "skin" and String(plain.polygons[hit]["region"]).begins_with("belly"),
+		"a click on the belly button picks the skin of the belly under it",
+		"picked %s" % (("%s %s" % [plain.polygons[hit]["piece"], plain.polygons[hit]["region"]]) if hit >= 0 else "nothing"))
+	rig.free()
+
+
 ## The ears (lowpoly/heads.py; owner, 2026-12): each head file has every kind of ear, the usual first: upright octagons
 ## 1.4 wide, the usual 2.4 tall and the small 1.8, both about the same middle; a large one, the usual 1.3 times as big
 ## each way, about it too; a pointed one, the usual ear below its point (seven corners). A character's head has the kind
@@ -1289,11 +1423,11 @@ static func _layer_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardr
 	var bare := _figure_with(library, w, body, "round", [])
 	var u := _figure_with(library, w, body, "round", ["under"])
 	var u0 := _figure_with(library, w, body, "round", ["under_tight"])
-	t.check(u.points64 == u0.points64 and u.points64 == bare.points64 and _shows(u, "belly") == "under",
+	t.check(u.points64 == u0.points64 and u.points64 == _unmarked(bare) and _shows(u, "belly") == "under",
 		"underclothes are skin-tight whatever bulk they were given: given 2, they lie on the body as given 0")
 	var us := _figure_with(library, w, body, "round", ["shirt_tight", "under"])
 	t.check(_shows(us, "belly") == "shirt_tight" and _shows(us, "forearm") == "shirt_tight" and _shows(us, "hips") == "under"
-		and us.points64 == bare.points64,
+		and us.points64 == _unmarked(bare),
 		"a skin-tight shirt shows over skin-tight underclothes (worn before them or after), and the underclothes show "
 		+ "below it, on the hips it does not cover", "belly %s, hips %s" % [_shows(us, "belly"), _shows(us, "hips")])
 
@@ -1360,6 +1494,15 @@ static func _layer_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardr
 
 
 ## A figure in what is worn, with a stock hair style ("" for none).
+## A figure's corners (full precision) without its skin marks' (LowpolySkin): those before its first mark's. A bare
+## figure has marks that a covered one has not; in these figures nothing comes after them (no glasses, no mask).
+static func _unmarked(f: LowpolyFigure) -> PackedFloat64Array:
+	for p in f.polygons:
+		if String(p["piece"]) == LowpolySkin.PIECE:
+			return f.points64.slice(0, 3 * int((p["corners"] as PackedInt32Array)[0]))
+	return f.points64
+
+
 static func _figure_with(library: LowpolyLibrary, w: Wardrobe, body: String, head: String, worn: Array, style: String = "") -> LowpolyFigure:
 	var req := CharacterRequest.make(body, head, w)
 	for id in worn:

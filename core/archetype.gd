@@ -8,7 +8,7 @@ extends RefCounted
 ## number for each background character, not the character.
 ##
 ## Archetypes are kept in the wardrobe file (version 27; Wardrobe.archetypes, Wardrobe.roll), and the game builds a
-## person from one (GameCharacter.setup_rolled). The editor does not make them yet.
+## person from one (GameCharacter.setup_rolled). They are made on the editor's Archetypes tab.
 ##
 ## Groups. An archetype can stand under another (`parent`): it takes everything from the group above and says only
 ## what differs ("Soldier" > "Northern": this palette, these skin and hair colors). Rolling a group that has groups
@@ -51,7 +51,7 @@ extends RefCounted
 ## The aspects of a person, in the order they are rolled. A rule's `when` names what was rolled before what it
 ## changes.
 const ASPECTS: Array[String] = ["body_child", "body_short", "body_type", "body_build", "scale", "age_lines",
-	"head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_size", "long_lashes", "hair", "facial_hair",
+	"muscle", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_size", "long_lashes", "hair", "facial_hair",
 	"glasses", "mask", "lids", "mouth"]
 ## The aspects that are numbers, and those that are yes or no; the rest are words, or sets of fields.
 const NUMBERS: Array[String] = ["body_type", "body_build", "scale", "eye_size"]

@@ -707,7 +707,7 @@ func roll_archetype(args: Dictionary) -> Dictionary:
 			_count(tally, "body_build", _band(who.body_build))
 		if not who.body_child:
 			_count(tally, "body_type", _band(who.body_type))
-		for aspect in ["scale", "age_lines", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_size",
+		for aspect in ["scale", "age_lines", "muscle", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_size",
 				"long_lashes", "glasses", "mask", "lids", "mouth"]:
 			_count(tally, aspect, str(who.get(aspect)))
 		var style := HairSettings.style_of(who.hair_chosen())     # a stock style by its name, as the lists say it

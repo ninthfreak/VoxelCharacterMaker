@@ -26,6 +26,7 @@ against the Python corner by corner.
 | A character's eye size: the eyes 10% smaller or larger, each about its own middle; glasses and masks unchanged | done (`LowpolyFace.size_of`; Python twin `lowpoly/faces.py`) |
 | A character's long eyelashes: the lash line a little thicker, with three short flicks at its outer end | done (`LowpolyFace.LONG_LASH`, `FLICKS`; Python twin `lowpoly/faces.py`) |
 | A character's age lines: none, middle-aged, senior or elderly; a few lines in the skin's own color made darker, covered by hair and beards | done (`LowpolyAge`; Python twin `lowpoly/age.py`) |
+| Skin marks on the body's bare skin: a belly button and nipples on everyone; a character's muscle lines (none or slight: collarbones, a flat chest's muscles, spine and shoulder blades); a senior's or elderly character's age lines on the belly, a flat chest and the knees. Flat shapes on the skin, covered by clothes | done (`LowpolySkin`; Python twin `lowpoly/skin.py`) |
 | A character's ears: usual, small or large (an upright thin octagon on each side) or pointed; glasses rest on them and a gas mask's straps go round them | done (every head file has every kind; `LowpolyLibrary.head(shape, ears)`; Python twin `lowpoly/heads.py`) |
 | One skin that bends at its joints; the test poses | done (`runtime/lowpoly_rig.gd`) |
 | The shoulder shrugs as an arm rises, and what lies on the shoulders follows it | done (`docs/NOTES.md` 4zzzy) |

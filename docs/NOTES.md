@@ -4941,6 +4941,91 @@ size. Pictures at the app's size from the front, three quarters and above, and t
 - A step is drawn as a floor only; it has no front.
 - Not more than 24: a fourth row would make people about 140 pixels tall at the app's size.
 
+## 4zzzzj. Skin marks: a belly button, nipples, muscle lines, the body's age lines (owner, 2026-12: "We should add belly buttons, nipples, and similar details to the character skins for when they are wearing partially revealing clothing")
+
+The owner: "Some very slight muscle definition could be added here. I don't want them as 3d body mesh details, just
+part of the texture on top"; and "Body age marks similar to the face also wouldn't be a bad addition". After a
+mock-up (`build/skin/mock_*.png`): "Yes, do it" (the belly button an oval, the bolder of two strengths, muscle
+lines a choice on the character, body age marks without the crease at the top of the chest).
+
+**What was built.** `lowpoly/skin.py` and its twin `core/lowpoly/lowpoly_skin.gd` (`LowpolySkin`); SPEC.md section 0.
+- *Everyone*: a belly button and two nipples. *A child*: the belly button alone.
+- *Muscle lines*, the character's own value, none or slight (`CharacterDef.muscle`, file version 28; none to start
+  with): the collarbones; on a flat chest the line under each chest muscle and a short line between them; on the
+  back the spine and the shoulder blades.
+- *Age* (the character's age lines, senior and elderly): a crease across the belly, a line under each side of a
+  flat chest, a line over each knee; elderly, a second crease and a second line over each knee.
+- A mark is a disc or a tapered strip worked out flat in a view from the front or the back and laid on the bare
+  skin's drawn triangles, each piece in its triangle's plane, 0.05 toward the viewer (`LIFT`), as the face's age
+  lines are. Polygons of piece and role "mark", on no region, by no item: the rig's pick and the region highlight
+  pass them over, and a print never has them (it is made from the library's body).
+- They are added in the face step (`LowpolyAssembler.face_on`; `dress.py` after the age lines), so the dress key
+  is unchanged: a change of muscle lines or age dresses nothing again.
+- The editor: a "Muscle lines" menu just under Skin tone on the Character tab (grayed for a child, saying why);
+  an archetype aspect `muscle` with a row on the Archetypes tab; Claude's connection takes `muscle` on a character
+  and in an archetype's `people`. An aspect is rolled from the number, the group and its own name, so adding one
+  changed nobody's roll.
+
+**Pulled back after the first pictures** (owner: "From what I'm seeing so far, we'll need to pull back some").
+- Liked: "The collar bone highlights look good, the nipples and belly buttons are fine, the back highlights look
+  fine."
+- *The abs, removed* (three short lines across each side of the belly, and the line down it): "The abs look
+  alright, but they don't scale to different body types well and I don't want a lot of special rules so get rid of
+  them."
+- *The lines in to the hips, removed*: they "also don't scale to the different bodies well, so eliminate them."
+- *The line under a chest muscle, lighter*: "looks okay on the male body but maybe could be lighter". It is the
+  "faint" shade now (0.84), not "line" (0.78).
+- *The line under a bust (an old one's), removed*: "the same highlight under feminine breasts looks too far too
+  dark". Tried at 0.84, 0.90 and 0.94 of the skin's color and in the skin's own color (1.0): still a dark line.
+  The cause is not the color. A mark is lit by its own triangle's facing; the skin round it has rounded shading
+  (a corner's normal is shared by the polygons round it). Under a bust the triangles face down, so anything flat
+  on them is darker than the rounded skin beside it. The body's own shading already draws that fold.
+- The short line between the chest muscles was not mentioned; kept, and said so to the owner.
+- The lesson, in SPEC.md: do not add a mark that needs a rule of its own for a kind of body.
+
+**How it is placed and how it bends** (the parts that took the time).
+- *Placed from the body* (`frame`), because a body is a mix of the twelve and a short one has its bands lower:
+  heights are the average body's, moved to this body's bands (the same band, the same share of the way up);
+  across is a share of the torso's half width at that height; the nipples are at the tip of each chest dome patch
+  (the corner the most of its polygons share) and the chest lines hang from it; the knee lines from the knee.
+  A chest whose tips stand 0.3 in front of its middle line (`DOME`) is a bust (the feminine key bodies); the
+  androgynous and masculine are flat.
+- *Bends with the body*: each corner follows its triangle's corners' parts, mixed by where it lies between them;
+  at most four (the rig's limit), the heaviest, made to add up to one.
+- *The stand-off* (`STAND` 1.5). A corner that follows a mix moves on a curve as the parts turn while the skin's
+  triangle stays flat between its corners; on the inside of a bend the curve is under the flat, and the mark sank
+  into the skin (waist, shoulders) in poses. So a corner stands further off by `STAND` times the product of its
+  shares of each two corners times how differently those two move. Toward the viewer, not along the triangle's
+  normal: along normals, two pieces meeting on an edge of the skin moved apart and left a crack.
+- First tries that went wrong: hooks at the ends of lines on heavy bodies (lines shortened); a wrong sign on the
+  stand-off; cracks from pushing along normals.
+
+**Checked.**
+- `python3 lowpoly/check.py`, "skin marks", on the twelve key bodies: the chest tip found and bust or flat as the
+  body type says; each nipple a whole disc round its tip; the two sides mirror images; every corner's shares at
+  most four, adding up to one; at rest every corner 0.026 to 0.233 off its triangle; in the game's 6 test poses,
+  mid stride, a big move and six times through each of its 6 clips **no corner under the skin** (the lowest
+  +0.021, masculine slim, run); 48 triangles for a belly button and nipples, 232 to 330 at the most; a bodice and
+  trousers leave none, trousers and suspenders some.
+- `tests/lowpoly_expected.json` holds seven figures' marks (bare and dressed, each age, a body in between);
+  `tests/test_lowpoly.gd` holds Godot to them corner for corner, color, part and shares; and the rules (the dress
+  key, the rig's pick passes a mark over, clothes leave none).
+- `tests/test_characters.gd` (the value, the file, a child), `tests/test_editor.gd` (the menu with the pointer, undo,
+  grayed for a child), `tests/test_mcp.gd`, `tests/test_archetype.gd` (a list gives everybody muscle lines and
+  changes nothing else).
+- Pictures at full size on masculine heavy, feminine heavy and masculine slim, dressed, posed and at game size
+  (`lowpoly/renders/skin_marks.png`; `build/skin/pulled_*.png` are what the owner was shown).
+
+**Weak spots.**
+- A mark is lit flat, by its own triangle (above). It shows only where the skin faces well away from the viewer's
+  side; nothing is drawn there now. Lighting a mark as the skin under it (its corners taking the skin's shared
+  normals) would let a line lie anywhere; it needs the rig and `picture.py` to take a normal for a corner. About
+  an hour. Not built.
+- Marks are placed for a view from the front or the back; nothing is laid on the sides of the body.
+- On the deepest skins the faint lines show little, as the face's age lines do.
+- The child was given the navel-only rule and one count, no pictures (no tests against the child unless asked).
+- Bodies in between the twelve were not swept; one (`mix_30_85`) is in the expected file.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

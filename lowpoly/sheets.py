@@ -14,6 +14,7 @@
   python3 lowpoly/sheets.py eye_sizes a character's eye size: smaller, usual, larger; with glasses, a mask, a beard
   python3 lowpoly/sheets.py lashes    a character's long lashes: in every lid state, at every eye size, with glasses, a mask
   python3 lowpoly/sheets.py ages      a character's age lines: on every head and skin tone, under hair and beards, at game size
+  python3 lowpoly/sheets.py skin      skin marks: a belly button and nipples, muscle lines, the body's age lines; under clothes, posed
   python3 lowpoly/sheets.py hard      hard items drawn flat on the smooth figure, beside the same items soft
   python3 lowpoly/sheets.py shrug     the shoulder shrug, without and with, bare and under what lies on the shoulders
   python3 lowpoly/sheets.py ears      a character's ears: usual and small, on every head; with hair, glasses, a mask
@@ -1018,6 +1019,63 @@ def sheet_ages():
     save_sheet(rows, "age_lines.png")
 
 
+def sheet_skin():
+    """Skin marks (owner, 2026-12; skin.py): a belly button and nipples on everyone, a character's muscle lines, a
+    senior's and an elderly character's age lines on the body. On four key bodies, from behind, under clothes, in
+    poses and at game size."""
+    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    bodies = {}; notes = set()
+
+    def tile(sex, build, yaw, frame, pitch=4, worn=(), pose=None, hair="brown", **who):
+        if (sex, build) not in bodies: bodies[(sex, build)] = lb.build(sex, build, head="round")
+        chosen = next(st["chosen"] for st in tables["hair_parts"]["styles"] if st["name"] == SHORT)
+        look = ld.dress(bodies[(sex, build)], w, list(worn), eyes={}, skin=who.pop("skin", "tan"), hair=hair, mouth="neutral",
+                        features=w.hair(chosen), **who)
+        notes.update(look.notes)
+        return mr.render(mr.prepare_colored(look.groups(pose)), yaw, pitch, mode="smooth", **frame)    # as the game shows it
+
+    torso = dict(scale=24.0, width=21.0, z_range=(8.5, 27.5)); legs = dict(scale=24.0, width=21.0, z_range=(2.0, 27.5))
+    full = dict(scale=14.0, width=22.0, z_range=(-0.5, 43.0)); small = dict(scale=4.65, width=22.0, z_range=(-0.5, 43.0))
+    posed = dict(scale=20.0, width=28.0, z_range=(7.0, 30.0))
+    four = [("male", "heavy", "masculine heavy"), ("male", "slim", "masculine slim"), ("androgynous", "average", "androgynous average"),
+            ("female", "average", "feminine average"), ("female", "heavy", "feminine heavy")]
+    rows = [("1. Everyone: a belly button and two nipples", "the skin's own color made darker. The nipples are at the tips of the chest's patches, on every body",
+             band([tile(s, b, 0, torso) for s, b, _ in four], [n for _, _, n in four]))]
+    rows.append(("2. Muscle lines: slight", "the collarbones; on a flat chest the line under each chest muscle and a short one between them. "
+                 "Nothing on the belly or the hips: lines there did not suit every body (owner)",
+                 band([tile(s, b, 0, torso, muscle="slight") for s, b, _ in four], [n for _, _, n in four])))
+    rows.append(("", "turned, and from behind: the spine and the shoulder blades",
+                 band([tile("male", "heavy", 35, torso, muscle="slight"), tile("female", "heavy", 35, torso, muscle="slight"),
+                       tile("male", "heavy", 180, torso, muscle="slight"), tile("male", "slim", 180, torso, muscle="slight"),
+                       tile("female", "average", 180, torso, muscle="slight")],
+                      ["masculine heavy", "feminine heavy", "masculine heavy", "masculine slim", "feminine average"], gap_after=(1,))))
+    old = [("male", "heavy", "senior"), ("male", "heavy", "elderly"), ("female", "heavy", "senior"), ("female", "heavy", "elderly")]
+    rows.append(("3. Age lines reach the body: senior, elderly",
+                 "a crease across the belly, a line under each side of a flat chest, a line over each knee; elderly, a second crease and a "
+                 "second line over each knee. None under a bust: a mark there is dark whatever its color",
+                 band([tile(s, b, 0, legs, age=a, hair="gray") for s, b, a in old],
+                      ["masculine heavy, senior", "elderly", "feminine heavy, senior", "elderly"], gap_after=(1,))))
+    boots = ("boots", "default")
+    rows.append(("4. Under clothes", "a mark lies on bare skin: where a garment has the skin there is none",
+                 band([tile("male", "heavy", 0, full, worn=[("trousers", "default"), ("suspenders", "default"), boots], muscle="slight"),
+                       tile("female", "heavy", 0, full, worn=[("one_shoulder_top", "default"), ("skirt", "default"), boots]),
+                       tile("male", "slim", 0, full, worn=[("waistcoat", "charcoal"), ("trousers", "charcoal"), boots], muscle="slight"),
+                       tile("female", "average", 0, full, worn=[("bodice", "default"), ("trousers", "default"), boots], muscle="slight", age="elderly",
+                            hair="gray")],
+                      ["trousers and suspenders", "a one-shoulder top", "a waistcoat, open at the neck", "a bodice: all covered"])))
+    poses = {name: ps.from_game(v["parts"]) for name, v in tables["poses"].items()}
+    rows.append(("5. In poses", "each corner follows the parts the skin under it follows, and stands a little further off where the skin bends",
+                 band([tile("male", "heavy", 0, posed, 6, pose=poses["reaching"], muscle="slight"),
+                       tile("male", "heavy", 30, posed, 6, pose=poses["arms_raised"], muscle="slight"),
+                       tile("female", "heavy", 20, posed, 6, pose=poses["sitting"], age="elderly", hair="gray"),
+                       tile("male", "slim", 200, posed, 6, pose=poses["mid_stride"], muscle="slight")],
+                      ["reaching", "arms raised", "sitting", "mid stride, from behind"])))
+    rows.append(("6. At about game size", "the five bodies of row 2, in the same order, with muscle lines",
+                 band([tile(s, b, 0, small, muscle="slight") for s, b, _ in four], [""] * len(four))))
+    for n in sorted(notes): print("  note:", n)
+    save_sheet(rows, "skin_marks.png")
+
+
 def sheet_ears():
     """A character's ears (owner, 2026-12): a thin upright plate on each side, usual (an octagon 2.4 tall), small (1.8),
     large (the usual 1.3 times as big) or pointed (the usual below a point)."""
@@ -1783,7 +1841,7 @@ def sheet_colors():
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "all"
     jobs = dict(look=sheet_look, male=sheet_male, builds=sheet_builds, bodies=sheet_bodies, between=sheet_between, body_steps=sheet_body_steps, regions=sheet_regions, joints=sheet_joints, heads=sheet_heads, head_shapes=sheet_head_shapes,
-                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ages=sheet_ages, hard=sheet_hard, shrug=sheet_shrug, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hanging=sheet_hanging, hats=sheet_hats, suits=sheet_suits, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
+                faces=sheet_faces, eye_sizes=sheet_eye_sizes, lashes=sheet_lashes, ages=sheet_ages, skin=sheet_skin, hard=sheet_hard, shrug=sheet_shrug, ears=sheet_ears, beards=sheet_beards, mustaches=sheet_mustaches, hanging=sheet_hanging, hats=sheet_hats, suits=sheet_suits, hair=sheet_hair, shapes=sheet_shapes, moving=sheet_moving, hood=sheet_hood, types=sheet_types,
                 colors=sheet_colors)
     if which != "all" and which not in jobs:
         sys.exit(__doc__)
