@@ -422,6 +422,19 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 		and bool(_call(ed, "set_archetype", {"id": "pirate", "values": {"name": "Pirate"}})["isError"])
 		and bool(_call(ed, "set_archetype", {"values": "soldier"})["isError"]),
 		"a new one needs a name; an id that is not there is said; values must be an object")
+	var thirds := _call(ed, "set_archetype", {"values": {"name": "Thirds", "parent": "people", "rules": [
+		{"when": {"body_type": {"from": 60.0}}, "aspect": "ears", "not": ["small"], "times": 0.33},
+		{"when": {"body_type": {"to": 40.0}}, "aspect": "ears", "not": ["large"], "times": 0.67}]}})
+	var thirds_now := ed.wardrobe.archetype("thirds")
+	var forms := _text(_call(ed, "reference", {"topic": "archetypes"}))
+	t.check(not bool(thirds["isError"]) and thirds_now != null and thirds_now.rules.size() == 2
+		and thirds_now.rules[0]["times"] == Archetype.RULE_TIMES["uncommon"] and thirds_now.rules[1]["times"] == Archetype.RULE_TIMES["less"]
+		and RulesPage.kind_of(thirds_now.rules[0]) == "uncommon" and RulesPage.kind_of(thirds_now.rules[1]) == "less"
+		and forms.contains("uncommon") and forms.contains("less_common") and forms.contains("two thirds as often"),
+		"a rule can be uncommon (times 0.33) or less common (0.67): kept as a third and two thirds, as the Rules page shows them; the reference says both",
+		_text(thirds).left(300))
+	_call(ed, "delete", {"what": "archetype", "id": "thirds"})
+	steps_now = ed.history._entries.size()            # the two steps above: made, and deleted again
 
 	# Rolling: people in words, and a count.
 	var eight := _text(_call(ed, "roll_archetype", {"id": "soldier"}))

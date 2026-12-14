@@ -370,6 +370,35 @@ static func _rules(t: TestReport) -> void:
 	t.check(share > 0.01 and share < 0.12, "rare: a choice a tenth as often is there, and is seldom",
 		"%d of %d, where 1 in 3 without the rule and 1 in 21 with it" % [buns, masculine])
 	t.check(feminine_ok, "only: every choice but these is never chosen, in the list of the group under it too")
+	# Less often, by its three steps (Archetype.RULE_TIMES): one of three equal choices, named by a rule
+	var shares := {}
+	for word in ["rare", "uncommon", "less", ""]:
+		var rules: Array = [] if word == "" else [{"when": {"body_short": false}, "aspect": "hair", "not": ["Bun"],
+			"times": Archetype.RULE_TIMES[word]}]
+		var thinned := _wardrobe_with({"some": {"name": "Some", "people": {"body_short": [[false, 1]],
+			"hair": [["Bun", 1], ["Buzz cut", 1], ["Fade", 1]]}, "rules": rules}})
+		var with_bun := 0
+		for number in range(1, 4 * MANY + 1):
+			with_bun += 1 if thinned.roll("some", number).hair_back == String(bun["hair_back"]) else 0
+		shares[word] = float(with_bun) / (4 * MANY)
+	t.check(absf(shares["rare"] - 1.0 / 21.0) < 0.03 and absf(shares["uncommon"] - 1.0 / 7.0) < 0.04
+		and absf(shares["less"] - 0.25) < 0.04 and absf(shares[""] - 1.0 / 3.0) < 0.04
+		and shares["rare"] < shares["uncommon"] and shares["uncommon"] < shares["less"] and shares["less"] < shares[""],
+		"rare, uncommon, less common: a tenth, a third and two thirds as often (one of three equal choices: 1 in 21, 1 in 7, 1 in 4; 1 in 3 with no rule)",
+		"%.3f rare, %.3f uncommon, %.3f less common, %.3f with no rule" % [shares["rare"], shares["uncommon"], shares["less"], shares[""]])
+	var short_hand := Archetype.all_from_json({"some": {"name": "Some", "rules": [
+		{"when": {"body_short": false}, "aspect": "hair", "not": ["Bun"], "times": 0.33},
+		{"when": {"body_short": false}, "aspect": "hair", "not": ["Fade"], "times": 0.67},
+		{"when": {"body_short": false}, "aspect": "hair", "not": ["Spiky"], "times": 0.5}]}})
+	var kept: Array = (short_hand["some"] as Archetype).rules
+	var again: Array = (Archetype.all_from_json(JSON.parse_string(JSON.stringify({"some": (short_hand["some"] as Archetype).to_json()})))["some"] as Archetype).rules
+	t.check(kept.size() == 3 and kept[0]["times"] == Archetype.RULE_TIMES["uncommon"] and kept[1]["times"] == Archetype.RULE_TIMES["less"]
+		and is_equal_approx(float(kept[2]["times"]), 0.5) and again.size() == 3 and again[0]["times"] == Archetype.RULE_TIMES["uncommon"]
+		and again[1]["times"] == Archetype.RULE_TIMES["less"]
+		and Archetype.rule_times_word(0.0) == "never" and Archetype.rule_times_word(0.1) == "rare" and Archetype.rule_times_word(0.3) == "uncommon"
+		and Archetype.rule_times_word(0.7) == "less",
+		"a third and two thirds written short (0.33, 0.67) are read as the steps themselves, and stay so through a file; another number is kept as it is, and has the nearest step's word",
+		str(kept))
 	t.check(looks_back, "a rule looks back at what was rolled before: glasses with a bun, on one body type")
 
 

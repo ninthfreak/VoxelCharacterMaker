@@ -160,7 +160,9 @@ items.)
   Hat, Right hand; each a list of choices, a choice being nothing or one or
   more items from the wardrobe, each with its palettes ticked) and *Rules*
   (what goes with what: "When body type is 0 to 50, facial hair is never full
-  beard").
+  beard"; a rule says never, rare, uncommon, less common, only, or what it
+  is instead: rare is a tenth as often, uncommon a third, less common two
+  thirds).
 - **Misc** -- things with simple editing of their own, chosen in a bar at its
   left: gas mask palettes, and face mask textures painted on a grid.
 

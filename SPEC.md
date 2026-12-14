@@ -1227,8 +1227,11 @@ into the head), and one more skirt length (wardrobe file version 23):
   - *Groups under groups*: a group takes everything from the one above and says what differs (a region's people
     and its uniform's palette). Rolling a group with groups under it rolls one of them.
   - *Rules* for things that go together (owner: "prevent things like full beards on feminine bodies, or at least
-    make them rare"): when something already rolled is so, some choices are never chosen or are rare, or an aspect
-    is something else instead.
+    make them rare"): when something already rolled is so, some choices are never chosen or are chosen less
+    often, or an aspect is something else instead. Less often is one of three steps (owner, 2026-12, of never
+    and rare: "I'd like to add both "less common" and "uncommon" to that list"; and "2/3 and 1/3 are better than
+    1/2 and 1/4"): **rare** a tenth as often, **uncommon** a third, **less common** two thirds
+    (`Archetype.RULE_TIMES`; the rule's `times` in the file).
   - *Each thing is rolled on its own*, from the number, the group the person landed in and the thing's name: a
     hat added to a roster changes nobody's face. A person's number is theirs for good as long as their group
     keeps its id; a name can change freely.
@@ -1263,8 +1266,8 @@ into the head), and one more skirt length (wardrobe file version 23):
     common; a choice is nothing, or one or more items picked from the wardrobe, each with the palettes it may
     come in ticked. A slot from above is grayed out with "Change here", which makes it the group's own. Below
     them, the group's own palettes: a region's color for every piece of the uniform.
-  - **Rules**: each reads as a sentence, "When [body type] is [0 to 50], [facial hair] is [never / rare / only /
-    this instead] [these]", made of menus, a range line and boxes to tick. Rules from above stand first, grayed
+  - **Rules**: each reads as a sentence, "When [body type] is [0 to 50], [facial hair] is [never / rare / uncommon /
+    less common / only / this instead] [these]", made of menus, a range line and boxes to tick. Rules from above stand first, grayed
     out, under a line saying whose they are. A rule that is about something rolled before what it looks at says
     so: it would never see it.
   - **Through Claude's connection** (8): everything the tab does. Claude reads the groups as a tree and one group
@@ -1535,7 +1538,7 @@ concerned about security for it right now, so let the connections be simple."; d
   out so that it comes from above again; the kit, the rules and the palettes are given whole. A new group needs a
   name, and its id is made from it, once.
   - *Only what the tab can show.* How common is 1, 2, 4, 8 or 16 (rare, less, usual, more, most); a rule's `times`
-    is 0.1 (rare) or left out; a set of values is taken for hair, facial hair, glasses and a mask only. The
+    is 0.1 (rare), 0.33 (uncommon: kept as a third) or 0.67 (less common: two thirds), or left out (never); a set of values is taken for hair, facial hair, glasses and a mask only. The
     file's own reading leaves out what it does not understand without a word; here each such thing is refused and
     said, with the others, before anything changes.
   - *A rule must be able to see what it asks about.* One that asks about something rolled after the aspect it

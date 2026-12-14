@@ -891,10 +891,21 @@ static func _rules(t: TestReport, ed: CharacterEditor) -> void:
 
 	# What it does, picked: rare names the others; instead says what it is.
 	box = ws.rules.rules[above]
-	t.check(_choose(ed, box["kind"], "is rare") and soldier.rules[0].get("times") == RulesPage.RARE
+	t.check(_choose(ed, box["kind"], "is rare") and soldier.rules[0].get("times") == Archetype.RULE_TIMES["rare"]
 		and (soldier.rules[0]["not"] as Array).size() == ArchetypesWorkspace.FACIAL_STYLES.size() - 1
 		and not (soldier.rules[0]["not"] as Array).has({}) and not soldier.rules[0].has("only"),
 		"is rare, picked: every facial hair but None is named, a tenth as often", str(soldier.rules[0]))
+	var named_rare: Array = (soldier.rules[0]["not"] as Array).duplicate(true)
+	for step in [["is uncommon", "uncommon", "a third"], ["is less common", "less", "two thirds"], ["is never", "", ""], ["is rare", "rare", "a tenth"]]:
+		box = ws.rules.rules[above]
+		var picked := _choose(ed, box["kind"], step[0])
+		box = ws.rules.rules[above]
+		var menu: OptionButton = box["kind"]
+		t.check(picked and soldier.rules[0].get("times", 0.0) == Archetype.RULE_TIMES.get(step[1], 0.0) and soldier.rules[0].has("times") == (step[1] != "")
+			and soldier.rules[0]["not"] == named_rare and menu.get_item_text(menu.selected) == step[0]
+			and ed.history.undo_label().contains(step[0]),
+			"%s, picked: the same ones named, %s; one undo step that says so" % [step[0], "%s as often" % step[2] if step[1] != "" else "never"],
+			"%s / %s" % [str(soldier.rules[0].get("times")), ed.history.undo_label()])
 	lone.rules = soldier.rules.duplicate(true)
 	bearded_feminine = 0
 	for n in range(1, 401):
@@ -934,6 +945,17 @@ static func _rules(t: TestReport, ed: CharacterEditor) -> void:
 	if first != "sword":
 		_press(ed, _tick_of(box["chips"], box["values"], first))
 	t.check(soldier.rules[0].get("items") == ["sword"], "the sword ticked, the first item unticked", str(soldier.rules[0].get("items")))
+	for step in [["is less common", "less"], ["is uncommon", "uncommon"], ["is never", ""]]:
+		box = ws.rules.rules[above]
+		var picked := _choose(ed, box["kind"], step[0])
+		t.check(picked and soldier.rules[0].get("items") == ["sword"] and soldier.rules[0].get("times", 0.0) == Archetype.RULE_TIMES.get(step[1], 0.0)
+			and soldier.rules[0].has("times") == (step[1] != ""),
+			"a rule about the kit's items: %s, picked" % step[0], str(soldier.rules[0]))
+	box = ws.rules.rules[above]
+	var kit_menu: OptionButton = box["kind"]
+	t.check(kit_menu.item_count == RulesPage.KINDS.size() and kit_menu.is_item_disabled(RulesPage.KINDS.find("only"))
+		and kit_menu.get_item_tooltip(RulesPage.KINDS.find("only")) == RulesPage.KIT_CANNOT and not kit_menu.is_item_disabled(RulesPage.KINDS.find("less")),
+		"for the kit's items, only and instead are grayed out where they stand and say why; the four that thin are not")
 	box = ws.rules.rules[above]
 	_press(ed, _tick_of(box["chips"], box["values"], "sword"))
 	t.check(soldier.rules[0].get("items") == ["sword"] and ed._toast.visible and ed._toast.text == RulesPage.NEEDS_ONE,

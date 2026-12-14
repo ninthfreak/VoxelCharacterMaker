@@ -14,8 +14,8 @@ extends RefCounted
 ## is left out).
 const STEPS := {"rare": 1, "less": 2, "usual": 4, "more": 8, "most": 16}
 const STEP_WORDS := "1 (rare), 2 (less), 4 (usual), 8 (more) or 16 (most)"
-## A rule's "times" for rare (RulesPage.RARE): the one value the tab shows.
-const RARE := 0.1
+## A rule's "times", as Claude gives it: the tab's three steps (Archetype.RULE_TIMES), written short.
+const TIMES_WORDS := "0.1 (rare), 0.33 (uncommon) or 0.67 (less common)"
 const ROLL_MAX := 500                ## people rolled for a count, at most
 const SAID_MAX := 16                 ## people said one by one, at most
 const VALUE_KEYS: Array[String] = ["name", "parent", "common", "people", "kit", "rules", "palettes"]
@@ -167,14 +167,17 @@ func reference_topic() -> Dictionary:
 		"rule_forms": {
 			"never": "{\"when\": ..., \"aspect\": name, \"not\": [choices]}: these choices are never chosen",
 			"rare": "the same with \"times\": 0.1: a tenth as often",
+			"uncommon": "the same with \"times\": 0.33: a third as often",
+			"less_common": "the same with \"times\": 0.67: two thirds as often",
 			"only": "{\"when\": ..., \"aspect\": name, \"only\": [choices]}: no choice but these",
 			"instead": "{\"when\": ..., \"is\": {aspect: what it can be}}: the aspect is this instead, whatever any group says",
 			"kit_items": "{\"when\": ..., \"items\": [item ids]}: no kit choice with one of these items (with "
-				+ "\"times\": 0.1, a tenth as often)",
+				+ "\"times\": 0.1, 0.33 or 0.67, that much as often)",
 		},
 		"notes": [
 			"Read an archetype there is before making one (list_wardrobe, get_archetype): it is the best example.",
-			"Never and rare thin a group's own list, so a rule said once at the top holds for every group under it.",
+			"Never, rare, uncommon and less common thin a group's own list, so a rule said once at the top holds for "
+				+ "every group under it.",
 			"Each aspect and each slot is rolled on its own: a hat added to a kit changes nobody's face.",
 			"After a change, look (archetype) for a picture of them (8, 16 or 24), and roll_archetype to count how "
 				+ "often each thing comes up: 'rare' cannot be judged from a picture.",
@@ -477,9 +480,10 @@ func _check_rules(rules: Variant, fields: Dictionary, out: Array[String]) -> voi
 					for choice in (rule[kind] as Array):
 						_check_choice(String(aspect), choice, fields, "%s, %s" % [where, kind], out)
 			if kind == "only" and rule.has("times"):
-				out.append("%s: 'times' goes with 'not' or 'items' (rare), not with 'only'." % where)
-		if rule.has("times") and not (McpTools._is_number(rule["times"]) and is_equal_approx(float(rule["times"]), RARE)):
-			out.append("%s: 'times' is %s (rare), or left out (never); not %s." % [where, str(RARE), JSON.stringify(rule["times"])])
+				out.append("%s: 'times' goes with 'not' or 'items' (rare, uncommon, less common), not with 'only'." % where)
+		if rule.has("times") and not (McpTools._is_number(rule["times"])
+				and Archetype.RULE_TIMES.values().has(Archetype.rule_times(float(rule["times"])))):
+			out.append("%s: 'times' is %s, or left out (never); not %s." % [where, TIMES_WORDS, JSON.stringify(rule["times"])])
 		# when: what it asks, and whether it can see it
 		var when: Variant = rule.get("when")
 		if not (when is Dictionary) or (when as Dictionary).is_empty():

@@ -33,12 +33,13 @@ extends RefCounted
 ## every one of which must hold for the person so far; it only looks back, at what was rolled before. Then one of:
 ##     "is": {aspect: what it can be}       the aspect is one of these instead, whatever any group says
 ##                                          (a senior's hair is gray or white)
-##     "aspect": name, "not": [choices]     these choices of the aspect are never chosen, or with "times": 0.1,
-##                                          a tenth as often (a buzz cut, rare on a feminine body)
+##     "aspect": name, "not": [choices]     these choices of the aspect are never chosen, or with "times" less
+##                                          often (RULE_TIMES: 0.1, a tenth as often, is rare; a buzz cut, rare on
+##                                          a feminine body)
 ##     "aspect": name, "only": [choices]    the same for every choice but these (no facial hair but none)
 ##     "items": [ids]                       the same for every kit choice with one of these items (no skirt on a
 ##                                          masculine body; no sword at the hip with one in the hand)
-## Never and rare leave a group's own list as it is and only thin it, so a rule said once at the top holds for every
+## Never and the less often ones leave a group's own list as it is and only thin it, so a rule said once at the top holds for every
 ## group under it. The rules of the groups above come first; of two "is" rules that hold, the later is the one.
 ## (Not a check after the roll: that can only throw a person away and roll again, which cannot say "rare" and shifts
 ## everything else the roll decided.)
@@ -59,6 +60,12 @@ const NUMBERS: Array[String] = ["body_type", "body_build", "scale", "eye_size"]
 const SWITCHES: Array[String] = ["body_child", "body_short", "long_lashes"]
 const HAIR := "hair"
 const FACIAL_HAIR := "facial_hair"
+## How often the choices a rule names still happen, by the editor's word for it: rare a tenth as often, uncommon a
+## third, less common two thirds (owner, 2026-12, of never and rare: "I'd like to add both "less common" and
+## "uncommon" to that list"; and "2/3 and 1/3 are better than 1/2 and 1/4"). Never is no "times" at all. A file
+## may hold any number: one written short (0.33) is read as its step, and the editor shows any other as the nearest.
+const RULE_TIMES := {"rare": 0.1, "uncommon": 1.0 / 3.0, "less": 2.0 / 3.0}
+const RULE_TIMES_NEAR := 0.01        ## a "times" this near a step is that step
 ## What a child never has (owner, 2026-12; LowpolyAssembler): the roll leaves these as a new character has them.
 const CHILD_HAS_NO: Array[String] = ["age_lines", FACIAL_HAIR]
 ## Genitals (LowpolySkin; the shape at the front of the bare body). A choice is a kind (masculine, feminine, none)
@@ -662,7 +669,7 @@ static func _clean_rule(raw: Variant) -> Dictionary:
 		if not instead.is_empty():
 			out["is"] = instead
 			return out
-	var times: Variant = JsonIO.normalize_numbers(maxf(_number((raw as Dictionary).get("times"), 0.0), 0.0))
+	var times: Variant = JsonIO.normalize_numbers(rule_times(maxf(_number((raw as Dictionary).get("times"), 0.0), 0.0)))
 	if (raw as Dictionary).get("items") is Array:
 		var items := _words(raw["items"])
 		if not items.is_empty():
@@ -686,6 +693,26 @@ static func _clean_rule(raw: Variant) -> Dictionary:
 						out["times"] = times
 					return out
 	return {}
+
+
+## A rule's "times" as it is kept: the step's own value where it is one of RULE_TIMES written short (0.33 for a
+## third), anything else as it is.
+static func rule_times(times: float) -> float:
+	for word in RULE_TIMES:
+		if absf(times - float(RULE_TIMES[word])) < RULE_TIMES_NEAR:
+			return float(RULE_TIMES[word])
+	return times
+
+
+## The editor's word for a rule's "times": "never" for none, or the nearest of RULE_TIMES.
+static func rule_times_word(times: float) -> String:
+	if times <= 0.0:
+		return "never"
+	var best := ""
+	for word in RULE_TIMES:
+		if best.is_empty() or absf(times - float(RULE_TIMES[word])) < absf(times - float(RULE_TIMES[best])):
+			best = word
+	return best
 
 
 ## A slot with a name, a place and its choices, or {}.

@@ -104,7 +104,8 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   an archetype (`core/archetype.gd`), a kind of person, which rolls a character from a number, the same number the
   same person. Both are in the wardrobe file. The roll makes no shape, so it has no Python twin. Archetypes are made
   on the editor's Archetypes tab; how common a choice is, is one of five steps to click (rare, less, usual, more,
-  most: 1, 2, 4, 8, 16 in the file), never a number to type. An archetype's id is made from its first name and
+  most: 1, 2, 4, 8, 16 in the file), never a number to type. A rule that makes choices come up less often says
+  never, rare, uncommon or less common (not at all, a tenth, a third, two thirds as often: `Archetype.RULE_TIMES`). An archetype's id is made from its first name and
   never changes after: everybody's roll hangs on it. Claude's connection to the editor writes only what the tab
   can show (`editor/mcp/mcp_archetypes.gd`): what is added to archetypes is added to the tab and to it together.
 - A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole

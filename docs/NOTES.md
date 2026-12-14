@@ -5297,6 +5297,41 @@ page and in Claude's connection.
 **For next time.** A starter rule that leaves something out of the game's people is the owner's to ask for. This
 one was added without being asked for and without a reason written down.
 
+## 4zzzzp. A rule can say "uncommon" and "less common" (owner, 2026-12: "I'd like to add both ... to that list")
+
+From 4zzzzo: a rule could make choices never happen, or rare (a tenth as often), and nothing between rare and no
+change. The owner, quoting that: "I'd like to add both "less common" and "uncommon" to that list." Half and a
+quarter were proposed and being built when the owner said: "I think 2/3 and 1/3 are better than 1/2 and 1/4."
+
+**What was built.** SPEC.md 7.8, "Rules".
+- *The steps, in one place*: `Archetype.RULE_TIMES`: rare 0.1, uncommon a third, less common two thirds. The roll
+  already took any `times` (`_thinned` multiplies by it), so nobody's roll changed and no file version did.
+- *Thirds in a file*: a third does not end in decimals, so a `times` within 0.01 of a step is read as the step
+  itself (`Archetype.rule_times`): 0.33 and 0.333333333333333 are both a third, and a file read and written again
+  holds the same. Any other number is kept as it is, and the Rules page shows it as the nearest step
+  (`rule_times_word`).
+- *The Rules page*: the menu after what a rule is about reads is never / is rare / is uncommon / is less common /
+  is only / is instead, in the order of how often. Going between the four that thin keeps the choices ticked.
+  For the kit's items, only and instead stay grayed out where they stand, saying why. The page's own value for
+  rare (`RulesPage.RARE`) is gone: one table for the roll, the page and the connection.
+- *Claude's connection*: `times` is 0.1, 0.33 or 0.67 (kept as the thirds), or left out; anything else is refused
+  and said. The reference's rule forms name uncommon and less_common.
+
+**Checked.** `tests/test_archetype.gd`: one of three equal choices named by a rule comes up 1 in 21, 1 in 7 and 1 in
+4 (rare, uncommon, less common) against 1 in 3 with no rule, of 1200 rolled each (46, 164 and 268 against 380:
+the four counts share one set of dice, which ran a little low); thirds written short are read
+as the steps and stay so through a file. `tests/test_archetype_editor.gd`: each step picked from the menu with
+the pointer, for an aspect and for the kit's items, one undo step each. `tests/test_mcp.gd`: a rule with 0.33 and
+one with 0.67 are taken and shown by the Rules page as uncommon and less common. The Rules page was looked at with
+the menu open.
+
+**Weak spots.**
+- "Rare" and "less" are also two of the five steps of how common a choice is (1 and 2 against the usual 4), where
+  they mean something else: a quarter and a half as common as usual. The rule's words are "is rare" and "is less
+  common"; nobody has been confused by it yet.
+- No starter rule uses the new steps. Glasses on a child (4zzzzo) are as common as on anyone: making them less
+  common on a child is one rule on the Rules page, and the owner's to add or to ask for.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
