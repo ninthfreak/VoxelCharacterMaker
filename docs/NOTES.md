@@ -5332,6 +5332,47 @@ the menu open.
 - No starter rule uses the new steps, by the owner's choice. Asked whether the starters should make glasses less
   common on a child (4zzzzo), the owner: "No, not needed." Glasses on a child are as common as on anyone.
 
+## 4zzzzq. Face mask textures come in as PNG pictures; the grain is still open (owner, 2026-12)
+
+The owner: "The system for drawing on masks doesn't really work. I doubt we'll have a large number of different
+styles. Maybe simple texture uploads from PNG files? I'm open to suggestions." Three ways were offered: a PNG read
+into the same 32 by 30 grid; a real picture mapped onto the mask, finer than squares; no tool at all, a built-in
+list. The owner chose the first ("Yes, build the PNG import and export. There should be an export for blank mask to
+give a proper canvas to create a mask texture from").
+
+**Built.** `MaskPaint.to_image`, `canvas` and `from_image`: a texture as a picture of 32 by 30 pixels, a pixel a
+square. The canvas has the mask's squares see-through and everything off the mask (outside it, and over the eye
+holes) in one dark blue (`MaskPaint.SURROUND`); reading a picture, what is off the mask is ignored whatever is
+there, a pixel more see-through than half is a bare square, and any other is painted in the nearest of the game's
+colors (`GameColors.nearest`), so the wardrobe file still names colors. More than nine colors: the most used are
+kept and the rest take the nearest kept; it says so, as it does when a color was not one of the game's. A picture
+of another size is not read, and it says why. The Misc tab's page: Export blank PNG, Import PNG (named after the
+file, numbered if the name is taken), then for the chosen texture Replace from PNG (it keeps its name, so whoever
+wears it still does), Export PNG, Rename, Delete; its colors are shown, a square of each beside its name. The grid
+to paint on (`MaskPaintGrid`), the brushes, Mirror, New and Copy went, and with them `MaskPaint.change_color` and
+`remove_color`. Nothing of how a texture is kept or drawn changed, so the Python needed nothing.
+
+**Found on the way, fixed.** At the app's own window size (1600 by 900) the Misc tab's column ran off the right
+edge: its bar at the left (190) and the body's row (which had grown with Child and the scale) left the column about
+350 of its 500. Most of the painting grid was out of reach, and the gas mask palettes showed two of their six
+parts. On this tab the scale now stands a row down (`MiscWorkspace._scale_down_a_row`), and the column is whole.
+The palette table still wants more than the column has and scrolls sideways: a weak spot, not chased.
+
+**Then, while it was being built, the owner saw the blank canvas:** "The sample blank mask I'm seeing looks to be
+about the same grid as the hand-drawing version. This would mean it would have the exact same problems and
+limitations I'm trying to address." So the limit that matters is the grain, 2 cm squares, not the way a texture is
+made. The offer had said the look would be the same as today's; that was not enough to make it plain. Lesson: when
+what is wrong with something has not been said, ask what is wrong before offering ways to fix it.
+
+**What a finer grain takes** (read, not built). The paint is polygons: each row's run of one color is a rectangle,
+and Skull alone takes the Elder past the 1000-polygon warning, so a finer grid of squares is not a way. A real
+picture is: the plates' own front pieces (`LowpolyMask.strips`), copied a little in front of the plates, each
+corner given its place in the picture (worked out from where it is on its plate), drawn by the rig as its own mesh
+with the picture on it, the way the glass of a lens is its own mesh (`LowpolyRig._make_mesh(true)`). The rim and
+the eye holes are then cut by the polygons, exactly, and a texture costs a few dozen polygons however much is
+drawn. The page, the dialogs, the canvas and the reading of a PNG stay as built; the grid's size becomes a
+number. The Python half makes the same pieces, and its sheets would show the mask's own color only.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

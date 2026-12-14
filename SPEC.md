@@ -1339,7 +1339,18 @@ Features (roughly in priority order):
   - **The Misc tab is for things with simple editing needs of their own** (owner, 2026-12: "a main tab at the top,
     but then offer the misc edit items on a bar on the left"): Gas mask palettes, Face mask textures. The bar takes
     the place of the pages' tabs. It changes nothing of a character: the view shows the current character in what is
-    being edited.
+    being edited. The bar takes room the other tabs' views have, so here the scale stands a row down, beside Head,
+    Pose and Shading: with it in the body's row the column ran off the window's edge.
+  - **A face mask texture is drawn in a paint program, not in the editor** (owner, 2026-12: "The system for
+    drawing on masks doesn't really work. I doubt we'll have a large number of different styles. Maybe simple
+    texture uploads from PNG files?"). The page has Export blank PNG (the canvas to start from: "an export for
+    blank mask to give a proper canvas"; the mask's shape see-through, what is off it dark blue and ignored when
+    read), Import PNG (a texture named after its file), Replace from PNG and Export PNG for the chosen one,
+    Rename and Delete. A see-through pixel is the mask's own color; any other becomes the nearest of the game's
+    colors, so the wardrobe still names colors and holds none. The grid to paint on, square by square, was taken
+    out. **Open (owner, 2026-12):** the picture is still the 32 by 30 grid of 2 cm squares, and that grain is the
+    limit the owner wants gone ("the exact same problems and limitations I'm trying to address"); a finer one
+    needs a real picture mapped onto the mask in place of squares built as polygons (docs/NOTES.md 4zzzzq).
 - **One current character, chosen in a selector that is always in sight** (owner, 2026-12: "a selector for current
   character that's always visible and always in the same place. Grayed out if in an area where it's not
   relevant"; and "creating a character is an aspect of the final view ... outside of that view, there aren't any

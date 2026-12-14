@@ -348,9 +348,16 @@ static func _scale_row(t: TestReport, ed: CharacterEditor) -> void:
 		ed.show_tab(w.title())
 		var s := w._scale_slide
 		all = all and s != null and s.is_visible_in_tree() and s.min_value == -2 and s.max_value == 2 and s.step == 1 \
-			and s.tick_count == 5 and s.ticks_on_borders and not s.scrollable and s.focus_mode == Control.FOCUS_NONE \
-			and s.get_global_rect().position.x > w._short_box.get_global_rect().end.x \
-			and s.get_global_rect().end.x <= w.view.body_bar.get_global_rect().end.x + 0.5
+			and s.tick_count == 5 and s.ticks_on_borders and not s.scrollable and s.focus_mode == Control.FOCUS_NONE
+		if w == ed.misc:
+			# the Misc tab's bar at the left takes the room: there the scale stands a row down, after Shading
+			all = all and s.get_global_rect().position.y > w.view.body_bar.get_global_rect().end.y - 0.5 \
+				and s.get_global_rect().position.x > w._shading_pick.get_global_rect().end.x \
+				and s.get_global_rect().end.x <= w.view.get_global_rect().end.x + 0.5 \
+				and w.column.get_global_rect().end.x <= ed.get_viewport().get_visible_rect().size.x + 0.5
+		else:
+			all = all and s.get_global_rect().position.x > w._short_box.get_global_rect().end.x \
+				and s.get_global_rect().end.x <= w.view.body_bar.get_global_rect().end.x + 0.5
 	ed.show_tab("Character")
 	var pv := ed.preview
 	var farmer := ed.wardrobe.character("farmer")
@@ -358,7 +365,8 @@ static func _scale_row(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(all and pv._scale_slide.value == 0 and pv._scale_slide.get_global_rect().size.x >= 80.0
 		and pv._scale_slide.tooltip_text == Workspace.SCALE_TIP
 		and row.size.x <= pv.view.get_global_rect().size.x + 0.5,
-		"every tab's Body row ends in Smaller [slider] Larger: five stops with a mark at each, the middle the character "
+		"every tab's Body row ends in Smaller [slider] Larger (on the Misc tab it stands a row down, and the column is "
+		+ "whole within the window): five stops with a mark at each, the middle the character "
 		+ "as made, after Short and within the row (%d pixels wide); at 0 for the farmer" % pv._scale_slide.get_global_rect().size.x)
 
 	var steps := ed.history._entries.size()
@@ -701,8 +709,8 @@ static func _masks(t: TestReport, ed: CharacterEditor) -> void:
 		"Ctrl+Z takes the mask off, and the glasses show again")
 
 
-## The Misc tab: a bar at the left chooses what is edited; gas mask palettes in a table, face mask textures painted on
-## a grid. Nothing here changes the character.
+## The Misc tab: a bar at the left chooses what is edited; gas mask palettes in a table, face mask textures read from
+## and written as PNG pictures. Nothing here changes the character.
 static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("editor: the Misc tab")
 	_fresh(ed)
@@ -756,63 +764,98 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 		and misc._texture_list.item_count == 4, "Face mask textures: Plain, Hockey and the two painted ones")
 	t.check(misc._texture_name.text == misc.texture and misc._texture_names[misc._texture_list.get_selected_items()[0]] == misc.texture,
 		"opened, the texture chosen is marked in the list and named in the Name box (%s)" % misc._texture_name.text)
+	_lay_out(misc)
+	# (the list takes its height when it is first drawn: its width is what can be asked here)
+	var in_reach := misc._texture_list.get_global_rect().end.x <= ed.get_viewport().get_visible_rect().size.x + 0.5 \
+		and misc._texture_list.is_visible_in_tree() and TestArchetypeEditor._reachable(ed, misc._texture_name)
+	for k in ["blank", "import", "replace", "export", "rename", "delete"]:
+		in_reach = in_reach and TestArchetypeEditor._reachable(ed, misc._texture_buttons[k])
+	t.check(in_reach and misc._texture_buttons.size() == 6 and misc.page(MiscWorkspace.TEXTURES).get_child_count() == 0,
+		"at the app's own window size the list, the name box and all six buttons are within the window; nothing is below them to scroll to")
 	misc._texture_list.select(2)
 	misc._texture_list.item_selected.emit(2)
-	var grid := misc._grid
-	grid.size = Vector2(420, 400)
-	var skull: Dictionary = ed.wardrobe.mask_textures["Skull"]
+	var skull: Dictionary = ed.wardrobe.mask_textures["Skull"].duplicate(true)
+	var folder := ProjectSettings.globalize_path("user://")
+	t.check(misc.texture == "Skull" and misc._texture_colors.get_child_count() == 1 and not (misc._texture_buttons["export"] as Button).disabled,
+		"Skull chosen: its one color is shown, a square of it beside its name")
+	TestArchetypeEditor._click(ed, misc._texture_buttons["blank"])
+	t.check(misc._png_save.visible and misc._png_save.current_file == "mask_blank.png" and misc._png_save.title.contains("blank"),
+		"Export blank PNG, pressed: it asks where to write the canvas, offering mask_blank.png", misc._png_save.current_file)
+	misc._png_save.hide()
+	var blank_path := folder.path_join("test_mask_blank")
+	var canvas := Image.load_from_file(blank_path + ".png") if misc.export_png(blank_path, true) else null
+	t.check(canvas != null and canvas.get_width() == MaskPaint.COLUMNS and canvas.get_height() == MaskPaint.ROWS
+		and canvas.get_pixel(15, 15).a == 0.0 and canvas.get_pixel(0, 0).to_rgba32() == MaskPaint.SURROUND.to_rgba32()
+		and ed.status_hint().contains("blank canvas"),
+		"the blank canvas is written (.png added to the name): the mask see-through, what is off it dark blue", ed.status_hint())
+	TestArchetypeEditor._click(ed, misc._texture_buttons["export"])
+	t.check(misc._png_save.visible and misc._png_save.current_file == "Skull.png" and misc._png_save.title.contains("Skull")
+		and misc._png_save.current_dir.simplify_path() == folder.simplify_path(),
+		"Export PNG, pressed: it offers Skull.png, in the folder last written to", misc._png_save.current_file)
+	misc._png_save.hide()
+	var skull_path := folder.path_join("test_skull.png")
+	t.check(misc.export_png(skull_path) and MaskPaint.from_image(Image.load_from_file(skull_path))["paint"] == skull,
+		"Skull written as a PNG reads back as the same texture")
+	# a texture drawn on the canvas, as in a paint program: two colors of the game's and one that is not
+	var drawn := canvas.duplicate() as Image
+	for c in range(12, 20):
+		drawn.set_pixel(c, 20, GameColors.color("red 2"))
+		drawn.set_pixel(c, 21, GameColors.color("blue 3"))
+	drawn.set_pixel(15, 3, Color8(255, 0, 0))
+	drawn.set_pixel(0, 0, GameColors.color("red 2"))
+	var oni_path := folder.path_join("oni.png")
+	drawn.save_png(oni_path)
 	var before: int = parts.call(LowpolyMask.PAINT).size()
 	steps = ed.history._entries.size()
-	var press := func(cell: Vector2i, button: MouseButton, down: bool) -> void:
-		var ev := InputEventMouseButton.new()
-		ev.button_index = button
-		ev.pressed = down
-		ev.position = grid.cell_center(cell.x, cell.y)
-		grid._gui_input(ev)
-	var move := func(cell: Vector2i) -> void:
-		var ev := InputEventMouseMotion.new()
-		ev.position = grid.cell_center(cell.x, cell.y)
-		grid._gui_input(ev)
-	t.check(misc.texture == "Skull" and grid.editable and misc._brushes.get_child_count() == 2 and grid.brush == 1,
-		"Skull chosen: it can be painted; its brush, warm gray 1, and Erase")
-	press.call(Vector2i(0, 12), MOUSE_BUTTON_LEFT, true)
-	move.call(Vector2i(0, 13))
-	press.call(Vector2i(0, 13), MOUSE_BUTTON_LEFT, false)
-	t.check(MaskPaint.at(skull, 0, 12) == "warm gray 1" and MaskPaint.at(skull, 31, 12) == "warm gray 1"
-		and MaskPaint.at(skull, 0, 13) != "" and MaskPaint.at(skull, 31, 13) != ""
-		and parts.call(LowpolyMask.PAINT).size() > before and ed.history._entries.size() == steps + 1,
-		"a press and drag paints the squares it crosses, and their mirrors across the fold; the figure shows it; one undo step")
-	press.call(Vector2i(0, 12), MOUSE_BUTTON_RIGHT, true)
-	press.call(Vector2i(0, 12), MOUSE_BUTTON_RIGHT, false)
-	t.check(MaskPaint.at(skull, 0, 12) == "" and MaskPaint.at(skull, 31, 12) == "", "a right-press bares a square and its mirror")
+	TestArchetypeEditor._click(ed, misc._texture_buttons["import"])
+	t.check(misc._png_open.visible and misc._png_open.title.contains("Import"), "Import PNG, pressed: it asks for the file")
+	misc._png_open.hide()
+	var read := misc.import_png(oni_path)
+	var oni: Dictionary = ed.wardrobe.mask_textures.get("oni", {})
+	t.check(read and misc.texture == "oni" and misc._texture_name.text == "oni" and (oni.get("colors", []) as Array).size() == 3
+		and MaskPaint.at(oni, 12, 20) == "red 2" and MaskPaint.at(oni, 19, 21) == "blue 3" and MaskPaint.at(oni, 0, 0) == ""
+		and MaskPaint.painted(oni) == 17 and parts.call(LowpolyMask.PAINT).size() != before and parts.call(LowpolyMask.PAINT).size() > 0
+		and ed.history._entries.size() == steps + 1 and misc._texture_list.item_count == 5
+		and ed.status_hint().contains("Added oni") and ed.status_hint().contains("not the game's"),
+		"a PNG read: a texture named after its file, chosen, on the figure; what was drawn off the mask left out; a color "
+		+ "that is not the game's the nearest, and it says so; one undo step", ed.status_hint())
+	t.check(misc.import_png(oni_path) and ed.wardrobe.mask_textures.has("oni 2") and misc.texture == "oni 2",
+		"the same file read again: its name is taken, so the texture is oni 2")
+	var villager_now := ed.wardrobe.character("villager")
+	villager_now.mask = MaskSettings.FULL_FACE
+	villager_now.mask_texture = "Skull"
+	misc._texture_list.select(misc._texture_names.find("Skull"))
+	misc._texture_list.item_selected.emit(misc._texture_names.find("Skull"))
+	TestArchetypeEditor._click(ed, misc._texture_buttons["replace"])
+	t.check(misc._png_open.visible and misc._png_open.title.contains("Replace Skull"), "Replace from PNG, pressed: it asks for the file, naming Skull")
+	misc._png_open.hide()
+	t.check(misc.import_png(oni_path, true) and ed.wardrobe.mask_textures["Skull"] == oni and misc.texture == "Skull"
+		and ed.wardrobe.character("villager").mask_texture == "Skull" and ed.status_hint().contains("Replaced Skull"),
+		"Skull has the picture read; it keeps its name, and the villager, who wears it, still does", ed.status_hint())
 	ed.undo()
-	t.check(MaskPaint.at(ed.wardrobe.mask_textures["Skull"], 0, 12) == "warm gray 1" and misc._grid.paint == ed.wardrobe.mask_textures["Skull"],
-		"Ctrl+Z paints it again; the grid paints the wardrobe's texture as it is now")
-	misc._mirror.button_pressed = false
-	press.call(Vector2i(1, 12), MOUSE_BUTTON_LEFT, true)
-	press.call(Vector2i(1, 12), MOUSE_BUTTON_LEFT, false)
-	skull = ed.wardrobe.mask_textures["Skull"]
-	t.check(MaskPaint.at(skull, 1, 12) == "warm gray 1" and MaskPaint.at(skull, 30, 12) == "", "Mirror off: one side only")
-	misc._mirror.button_pressed = true
-	press.call(Vector2i(8, 13), MOUSE_BUTTON_LEFT, true)
-	press.call(Vector2i(8, 13), MOUSE_BUTTON_LEFT, false)
-	t.check(MaskPaint.at(skull, 8, 13) == "", "a square over an eye hole is not painted")
-	misc._texture_name.text = "freckles"
-	misc._new_texture()
-	t.check(ed.wardrobe.mask_textures.has("freckles") and misc.texture == "freckles"
-		and MaskPaint.painted(ed.wardrobe.mask_textures["freckles"]) == 0 and misc._brushes.get_child_count() == 2,
-		"New: a texture with nothing painted and one color to paint with")
+	t.check(ed.wardrobe.mask_textures["Skull"] == skull, "Ctrl+Z gives Skull its own picture back")
+	var wrong := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	wrong.save_png(folder.path_join("test_wrong.png"))
+	var count: int = ed.wardrobe.mask_textures.size()
+	t.check(not misc.import_png(folder.path_join("test_wrong.png")) and ed.wardrobe.mask_textures.size() == count
+		and ed.status_hint().contains("64 by 64") and not misc.import_png(folder.path_join("no_such_file.png")),
+		"a picture of another size is not read, and it says why; nor a file that is not there", ed.status_hint())
 	misc._texture_list.select(1)
 	misc._texture_list.item_selected.emit(1)
-	t.check(misc.texture == "hockey" and not misc._grid.editable and (misc._texture_buttons["rename"] as Button).disabled
-		and (misc._texture_buttons["delete"] as Button).disabled and misc._paint_note.text.contains("built in"),
-		"Hockey: built in, not painted here; it cannot be renamed or deleted, saying why")
+	var grayed := true
+	for k in ["replace", "export", "rename", "delete"]:
+		grayed = grayed and (misc._texture_buttons[k] as Button).disabled and (misc._texture_buttons[k] as Button).tooltip_text.contains("built in")
+	t.check(misc.texture == "hockey" and grayed and not (misc._texture_buttons["import"] as Button).disabled
+		and not (misc._texture_buttons["blank"] as Button).disabled and not misc._texture_name.editable
+		and (misc._texture_buttons["replace"] as Button).visible,
+		"Hockey: built in, not a picture; Replace, Export, Rename and Delete are grayed out where they stand, saying why; "
+		+ "Import and Export blank are not")
 	ed.show_tab("Character")
 	ed.preview.refresh()
 	var offered: Array = []
 	for i in ed.preview._mask_texture_pick.item_count:
 		offered.append(ed.preview._mask_texture_pick.get_item_text(i))
-	t.check(offered.has("freckles"), "the Character tab offers the new texture", ", ".join(offered))
+	t.check(offered.has("oni"), "the Character tab offers the texture read", ", ".join(offered))
 
 
 static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
@@ -3086,11 +3129,13 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 		var words: Array = []
 		for label in w.view.body_bar.find_children("*", "Label", true, false):
 			words.append((label as Label).text)
-		bars_ok = bars_ok and words == ["Body", "Feminine", "Masculine", "Slim", "Heavy", "Smaller", "Larger"]   # the body's row, then the rest
+		# the body's row, then the rest; on the Misc tab, whose bar at the left takes the room, the scale is a row down
+		var scale_words: Array = ["Smaller", "Larger"]
+		bars_ok = bars_ok and words == ["Body", "Feminine", "Masculine", "Slim", "Heavy"] + ([] if w == ed.misc else scale_words)
 		words = []
 		for label in w.view.figure_bar.find_children("*", "Label", true, false):
 			words.append((label as Label).text)
-		bars_ok = bars_ok and words.slice(0, 3) == ["Head", "Pose", "Shading"]
+		bars_ok = bars_ok and words.slice(0, 3) == ["Head", "Pose", "Shading"] and (w != ed.misc or words.slice(3) == scale_words)
 		for label in w.column.find_children("*", "Label", true, false):
 			in_pages += 1 if (label as Label).text in ["Body", "Head", "Pose", "Shading"] else 0
 		ticks += w.view._buttons.find_children("*", "CheckBox", true, false).size()

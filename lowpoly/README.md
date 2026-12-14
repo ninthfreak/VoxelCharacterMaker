@@ -88,8 +88,8 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
   the age asked for is taken as none, on the face and on the body.
 - **A full-face mask is the character's own values** (owner, 2026-12): a texture and a color (`mask.py`). Two flat
   plates at the face's angle, 0.6 in front of it, eye holes; hockey paints black dots on it (no holes). Cut into
-  straight-sided strips so that Python and the game make the same corners. A painted texture (made on the editor's
-  Misc tab, kept in the wardrobe) is a grid of 0.5 squares over the plates; each row's run of one color on one plate
+  straight-sided strips so that Python and the game make the same corners. A painted texture (brought into the editor's
+  Misc tab as a PNG, kept in the wardrobe) is a grid of 0.5 squares over the plates; each row's run of one color on one plate
   is a rectangle, cut to the strips where it is not wholly on the front (`paint_flat`), its own colors over the
   mask's.
 - **A gas mask is the same values with style "gas"** (owner, 2026-12): the full face's plates with a round eyepiece

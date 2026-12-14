@@ -446,7 +446,7 @@ static func _gas_on_characters(t: TestReport, library: LowpolyLibrary) -> void:
 		"straps out %f against %f" % [out_hair, out_skin])
 
 
-## A painted texture's squares (MaskPaint), as the Misc tab changes them.
+## A painted texture's squares (MaskPaint), and a texture as a picture: what the Misc tab reads and writes.
 static func _paint_data(t: TestReport) -> void:
 	t.group("masks: a painted texture's squares")
 	var odd := MaskPaint.clean({"colors": ["red 2", "plaid", "blue 3"], "rows": ["123x4", "..9"]})
@@ -469,15 +469,60 @@ static func _paint_data(t: TestReport) -> void:
 	t.check(MaskPaint.at(p, 3, 10) == "red 2" and MaskPaint.at(p, 28, 10) == "red 2" and MaskPaint.at(p, 5, 20) == "blue 3"
 		and MaskPaint.painted(p) == 3 and MaskPaint.painted(p, red) == 2 and MaskPaint.add_color(p, "red 2") == red
 		and not MaskPaint.put(p, 3, 10, red),
-		"painted square by square; the square across the fold is the mirror column; a color added twice is one")
-	MaskPaint.change_color(p, red, "blue 3")
-	t.check(p["colors"] == ["blue 3"] and MaskPaint.at(p, 3, 10) == "blue 3" and MaskPaint.at(p, 5, 20) == "blue 3"
-		and MaskPaint.painted(p, 1) == 3, "a color changed to one it has: they become one, every square in it")
-	MaskPaint.add_color(p, "olive 1")
-	MaskPaint.put(p, 6, 20, 2)
-	MaskPaint.remove_color(p, 1)
-	t.check(p["colors"] == ["olive 1"] and MaskPaint.painted(p) == 1 and MaskPaint.at(p, 6, 20) == "olive 1",
-		"a color taken out: its squares bare, the colors after it numbered down")
+		"a square put in a color; the square across the fold is the mirror column; a color added twice is one")
+	# as a picture: drawn in a paint program, brought in as a PNG
+	var canvas := MaskPaint.canvas()
+	var see_through := 0
+	var surround := 0
+	for r in MaskPaint.ROWS:
+		for c in MaskPaint.COLUMNS:
+			var px := canvas.get_pixel(c, r)
+			see_through += 1 if px.a == 0.0 and MaskPaint.paintable(c, r) else 0
+			surround += 1 if px.a == 1.0 and px.to_rgba32() == MaskPaint.SURROUND.to_rgba32() and not MaskPaint.paintable(c, r) else 0
+	t.check(canvas.get_width() == MaskPaint.COLUMNS and canvas.get_height() == MaskPaint.ROWS
+		and see_through + surround == MaskPaint.COLUMNS * MaskPaint.ROWS and see_through > 500,
+		"the blank canvas: a pixel a square, the mask's squares see-through (%d), what is off it one dark blue (%d)" % [see_through, surround])
+	var back := MaskPaint.from_image(canvas)
+	t.check(String(back["why"]).is_empty() and MaskPaint.painted(back["paint"]) == 0 and (back["paint"]["colors"] as Array).is_empty(),
+		"the canvas read back untouched is a texture with nothing painted: its dark blue is not paint")
+	var round_trip := true
+	for name in MaskPaint.starters():
+		var was: Dictionary = MaskPaint.starters()[name]
+		var got := MaskPaint.from_image(MaskPaint.to_image(was))
+		round_trip = round_trip and got["paint"] == was and String(got["said"]).is_empty()
+	t.check(round_trip, "Skull and War paint written as pictures and read back are the same textures, nothing said")
+	var drawn := MaskPaint.canvas()
+	drawn.set_pixel(15, 15, GameColors.color("red 2"))
+	drawn.set_pixel(16, 15, Color8(255, 0, 0))                      # not one of the game's
+	drawn.set_pixel(15, 16, Color(0, 0, 0, 0.2))                    # too faint to be paint
+	drawn.set_pixel(0, 0, GameColors.color("blue 3"))               # off the mask
+	drawn.set_pixel(8, 13, GameColors.color("blue 3"))              # over an eye hole
+	var read := MaskPaint.from_image(drawn)
+	var rp: Dictionary = read["paint"]
+	t.check(MaskPaint.at(rp, 15, 15) == "red 2" and MaskPaint.at(rp, 16, 15) == GameColors.nearest(Color8(255, 0, 0))
+		and MaskPaint.at(rp, 15, 16) == "" and MaskPaint.at(rp, 0, 0) == "" and MaskPaint.at(rp, 8, 13) == ""
+		and MaskPaint.painted(rp) == 2 and String(read["said"]).contains("1 of its colors is not the game's"),
+		"a picture read: a pixel in a game color is that color; any other the nearest, and it says so; a faint pixel is "
+		+ "bare; what is drawn off the mask or over an eye hole is ignored", String(read["said"]))
+	var rainbow := MaskPaint.canvas()
+	var all := GameColors.names()
+	var n := 0
+	for r in MaskPaint.ROWS:
+		for c in MaskPaint.COLUMNS:
+			if MaskPaint.paintable(c, r):
+				# twelve colors, the first nine on far more squares than the last three
+				rainbow.set_pixel(c, r, GameColors.color(all[(n % 9) if n > 2 else 9 + n]))
+				n += 1
+	var many_read := MaskPaint.from_image(rainbow)
+	var kept: Array = many_read["paint"]["colors"]
+	t.check(kept.size() == MaskPaint.MAX_COLORS and not kept.has(all[9]) and not kept.has(all[10]) and not kept.has(all[11])
+		and MaskPaint.painted(many_read["paint"]) == n and String(many_read["said"]).contains("12 colors"),
+		"more colors than a texture holds: the most used are kept, the squares of the others take the nearest kept, and it says so",
+		"%s; %s" % [str(kept), many_read["said"]])
+	t.check(MaskPaint.from_image(Image.create(64, 64, false, Image.FORMAT_RGBA8))["why"].contains("64 by 64")
+		and (MaskPaint.from_image(Image.create(64, 64, false, Image.FORMAT_RGBA8))["paint"] as Dictionary).is_empty()
+		and not String(MaskPaint.from_image(null)["why"]).is_empty(),
+		"a picture of another size, or a file that is no picture, is not read, and it says why")
 	var starters := MaskPaint.starters()
 	var good := true
 	for name in starters:
