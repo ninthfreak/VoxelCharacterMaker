@@ -12,7 +12,7 @@ extends SceneTree
 ##       --script res://tools/screenshot_editor.gd -- --out docs/renders --tab Preview
 ##
 ##   --open PATH       open this wardrobe file first
-##   --tab NAME        the tab to bring forward (Clothes, Items, Character, Misc)
+##   --tab NAME        the tab to bring forward (Clothes, Items, Character, Archetypes, Animations, Misc)
 ##   --section NAME    a page within it (Item, Regions, Shapes, Colors; Who, Face & hair, Clothes, Held...)
 ##   --name NAME       the file name, without .png
 ##   --select ID       select a wardrobe item (in its own section)

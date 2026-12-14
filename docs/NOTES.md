@@ -5486,6 +5486,8 @@ parts. The last two both want clips kept as data in a file, not in code.
 
 ## 4zzzzt. Motion files fitted to our seventeen parts (a trial, 2026-12; nothing built)
 
+*Built since: 4zzzzu. Where the two differ, 4zzzzu is how it is.*
+
 Owner: "Yes, try the three motion files." Three of the motion files the game's old body used (walking, running,
 crouched sneaking left: Mixamo, COLLADA, 30 frames a second; taken from the game's history, the commit before its
 `87c6484`) were fitted to our figure by scratch scripts and played on the starter traveler, farmer and elder. No
@@ -5560,6 +5562,108 @@ videos (front and side, our keyed walk and run beside the fitted ones, and at ab
 - No blend from one fitted clip into another was tried, and no clip that does not loop (a jump, a landing, a turn).
 - A video loops after about four seconds; a clip of another length in the same video skips once there. That is
   the video, not the clip.
+
+## 4zzzzu. Motion files are brought in on an Animations tab (owner, 2026-12)
+
+Owner, of the trial's videos (4zzzzt), asked whether the motion suits the characters well enough to build the
+import for real: "Yes, it looks fine." Built in three parts.
+
+**1. A clip can be a file** (`runtime/motion_clips.gd`). The game plays a clip by its name whether it is keyed in
+`runtime/animations.gd` (the six, unchanged) or a file in `assets/lowpoly/animations/`; `RigAnimator` blends from
+one into the other. A file is a clip: `walking.json`, the id being the file's name, made when it is brought in and
+never changed after (the game's code asks for it; the name shown in the editor is inside and can change). It
+holds:
+
+    {"format": 1, "label": "Walking", "from": "walking.dae", "loop": true, "travels": true, "turned": 0, "rate": 30,
+     "parts": ["pelvis", "chest", ...],
+     "turns": [[x, y, z, w,  x, y, z, w, ...], ...],      a line a key, a quaternion a part
+     "ground": [[share, foot, lift], ...]}                a line a key
+
+- **Turns are quaternions, a key for every moment recorded.** The trial showed why: three angles run together at
+  a right-angle knee, and two of three clips wound a whole turn where the loop closes. Between two keys a turn goes
+  the short way round.
+- **A turn is the part's own, under its parent, in Godot's space**: the same thing a pose's three angles say.
+- **`ground`** is the keyed clips' own rule: the figure is stood on the foot named (-1 left, 1 right, 0 the lower
+  one), `lift` units above the ground in a flight. So `Animations.cycle_distance` and the new `cycle_travel` (how
+  far, and which way: a sidestep goes sideways) answer for a file's clip as they do for a keyed one.
+- A file cannot take a keyed clip's name. A file with a newer `format`, or with parts the figure has not, is not
+  read. Sizes: 5 to 65 KB a clip.
+
+**2. The fit** (`editor/motion/collada_motion.gd` reads the file; `editor/motion/motion_fit.gd` fits it). As the
+trial (4zzzzt, "How the fit works"), in GDScript, with these differences:
+
+- **Godot does read COLLADA, but only through its editor's importer**, so the file is read here with `XMLParser`:
+  the joints, each one's matrix for every frame, and the skin's inverse bind matrices. The mesh is skipped (a
+  body's file of several megabytes reads in a blink). Reading a file takes about 6 ms and fitting it 5.
+- **The file's facing is kept.** The trial turned every clip so that its hips, on average, faced ahead. Most of
+  the game's old files hold a stance: the hips 39 to 43 degrees round, the head ahead. Turned "hips ahead", the
+  head looks 43 degrees aside. So a clip faces as its file does, says how far its hips are from ahead, and can be
+  turned afterwards (`MotionClips.turned`, the tab's Facing: only the pelvis' turn changes, everything else being
+  under it). The sneak is the case for turning: its body faces 158 degrees round, and it travels to its own left.
+- **Any units.** Every length is scaled by our pelvis height over the file's hips height at rest, so a file in
+  centimeters and one in meters fit the same.
+- **A foot is planted within 4 cm of the lowest any foot goes** (the trial: 2 cm), and slower than 0.35 m/s. The
+  sneak's still feet stand 2.0 to 2.5 cm up, and at 2 cm fourteen of its frames had no foot planted.
+- **A loop is found**: the last frame is the first again, every joint within 10 degrees (the idle's ends are 4.7
+  apart). The repeat is dropped. The first frame of a loop takes its foot's speed from across the loop's end.
+- **Neither foot planted is a flight**: the figure is held as high as its lower sole is in the file.
+- **The fit is made once, on one body** (androgynous average, round head, bare), for every body.
+
+**3. The Animations tab** (`editor/workspaces/animations_workspace.gd`; SPEC.md section 8 says what is on it).
+
+- **The body file.** The game's old motion files hold no rest pose: their scene is the first frame. The rest pose
+  is in the old body's file (its skin). So the tab asks once for "the body these motions were made for" and
+  remembers it, with the folder the files came from, in the editor's state. A motion file with its own skin needs
+  none. Mixamo's own words for the two are "with skin" and "without skin".
+- **Names.** A clip is named after its file. One named as a built-in clip gets a number in its id and its name
+  ("idle_2", "Idle 2"), so that the Character tab's Animation menu does not list two Idles.
+- **Clips are files, written at once**: not in the wardrobe, not under Ctrl+Z. Remove asks first.
+- The Character tab's Animation menu lists the files' clips after the six.
+
+**What the game's old files give** (bare reference body; "the file" is the file's own body):
+
+| file | keys | length | loops | its hips face | a cycle carries it |
+|---|---|---|---|---|---|
+| walking | 31 | 1.03 s | yes | ahead | 0.77 m forward (the file: 0.78) |
+| running | 21 | 0.70 s | yes | ahead | 1.32 m forward (the file: 1.41); a flight of 1 unit |
+| crouched_sneaking_left | 38 | 1.27 s | yes | 158 degrees to its right | 0.57 m to its right, 0.08 back; hips ahead: 0.50 m to its left, 0.29 forward |
+| idle | 112 | 3.73 s | yes | 39 degrees to its right | |
+| jumping_up | 8 | 0.23 s | no | 39 degrees to its right | a flight of 2.4 units at its end |
+| hard_landing | 61 | 2.00 s | no | ahead | a flight of 2.3 units at its start |
+| run_to_stop | 23 | 0.73 s | no | 20 degrees to its right | |
+| left_turn | 31 | 1.03 s | yes | 43 degrees to its right | (the file turns on the spot and ends as it began) |
+| falling_idle | 20 | 0.67 s | yes | 43 degrees to its right | |
+
+Against the trial's Python, on the traveler, before the changes above: every part but the feet within 0.001
+degrees, the feet within 0.01 (walk) and 0.4 (run: the scaling), the planted flags the same.
+
+**Checks.** `tests/test_motion.gd` (a clip as a file: written, read back, sampled, blended, played by name, the
+travel), `tests/test_motion_fit.gd` (the reader and the fit, on a made-up body with Mixamo's joint names marching
+on the spot, `tests/motion_fixture.gd`: the limbs point where the file's do, a standing foot is planted and flat,
+centimeters and meters fit the same, a file with no rest pose is refused and says why) and
+`tests/test_animations_tab.gd` (the tab, with real mouse clicks). The fit's checks were tried against a broken
+fit (the limb correction turned round, the planted speed a hundred times too high): three failed, as they should.
+No motion file of Mixamo's is in the repository: the tests make their own.
+
+**Weak spots, not fixed**
+
+- **The planted foot still slides 4 to 6 cm in a step** (4zzzzt): only turns are carried over.
+- **Skirts** break in the fitted run and open in the sneak (4zzzzt); `check.py` tries clothes in the six keyed
+  clips only, so nothing holds cloth to a file's clip.
+- **Planted is a guess** from two numbers (4 cm, 0.35 m/s). A motion whose feet hang still in the air (the falling
+  idle) has them taken for planted, so its feet are flat and it stands on the ground; the game would play it on a
+  figure it holds in the air, where that does not show.
+- **A jump's rise is not carried over**: the file's travel is dropped, upward too. A flight is only as high as the
+  feet are above the lowest any foot goes.
+- **Hands are one part**: fingers are dropped, the hands stay open.
+- **No FBX**, no glTF. Mixamo writes COLLADA; another tool's joint names would need a table of their own
+  (`MotionFit.JOINT`).
+- **No trimming**, no cutting a long file into clips, no changing a pose. A clip is its file.
+- **Not under Ctrl+Z**, and nothing through Claude's connection to the editor (no tool lists, brings in or removes
+  a clip).
+- **The tab's page does not scroll**: it needs about 570 pixels of height; the list takes what is left and scrolls
+  on its own.
+- The jump's last frame leans the chest 56 degrees forward. That is the file (55.6), not the fit.
 
 ## 5. Still open, for the owner
 

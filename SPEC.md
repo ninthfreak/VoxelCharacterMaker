@@ -449,7 +449,7 @@ shape types with a few settings each in its place (2026-11): ponytail, bun, horn
 `runtime/lowpoly_rig.gd`), checked against the Python corner by corner. The move happened in five phases (owner's
 go-ahead, 2026-11), all done: 1, bare bodies and heads in the game, bending; 2, ordinary clothing; 3, faces and facial
 hair; 4, straps, skirts and capes; 5, the editor switched over and the voxel code removed (the last commit with it is
-`fa40fa0`). The editor has five tabs (Clothes, Items, Character, Archetypes, Misc: section 8); bodies and heads are made in
+`fa40fa0`). The editor has six tabs (Clothes, Items, Character, Archetypes, Animations, Misc: section 8); bodies and heads are made in
 Python, not edited in the game. A hard item (edge style; owner, 2026-12) is drawn flat on the smooth figure (7.3, rule 7).
 
 **How to read the rest of this document.** Sections 1 to 13 are the original design, for voxel figures. They stay
@@ -1363,6 +1363,31 @@ Features (roughly in priority order):
     should think about later"):** whether 128 is fine enough or it should be 256, and whether a border should
     also be something the editor makes (a color and a width) and not only something drawn (docs/NOTES.md
     4zzzzr). Not waiting on an answer.
+- **Animation clips are brought in on the Animations tab** (`editor/workspaces/animations_workspace.gd`; owner,
+  2026-12; `docs/NOTES.md` 4zzzzu). They are not made there: a clip comes from a motion file, or is one of the six
+  keyed in code.
+  - **The page is the list of every clip the game can play**, the built-in ones marked "(built in)". A click on a
+    row plays it on the current character; one that does not loop plays again after a pause. A built-in clip can
+    only be watched: its controls are grayed out and say why.
+  - **Bring in motion files...** takes one or more files. Each becomes a clip named after its file
+    (`crouched_sneaking_left.dae`: id `crouched_sneaking_left`, name "Crouched sneaking left"); a file brought in
+    again replaces its clip and keeps its name. A file named as a built-in clip gets a number ("idle_2", "Idle 2").
+    A file that cannot be fitted is left out, and the line under the button says which and why.
+  - **A clip has four things to set**: its Name (what the editor shows; the id, shown beside "The game plays it
+    as", does not change), Loops (found from whether the file ends where it starts; a box to tick if that guess is
+    wrong), Facing ("As its file has it" or "Hips ahead": many motion files hold a stance, the hips turned and the
+    head ahead, and some travel sideways, so the file's facing is kept unless the owner says otherwise), and
+    Remove, which asks first.
+  - **A line says what the clip is**: its keys, its length, its file, where its hips face if not ahead, and how far
+    and which way a cycle carries an average body (a short body's own legs carry it less: the game asks each
+    character, `GameCharacter.cycle_distance`).
+  - **The body file.** A motion file downloaded "without skin" holds no rest pose, and the fit needs one: the tab
+    asks once for the file of the body the motions were made for, and remembers it (with the editor's state, as
+    it remembers the folder the files came from). A motion file with its own body in it needs none.
+  - **Clips are files, written at once**: they are not in the wardrobe file, File > Save has nothing to do with
+    them, and Ctrl+Z does not undo them.
+  - **File type: COLLADA (`.dae`), as Mixamo writes it** (joints named `mixamorig_...`). FBX is not read. A clip
+    cannot be trimmed or changed pose by pose here.
 - **One current character, chosen in a selector that is always in sight** (owner, 2026-12: "a selector for current
   character that's always visible and always in the same place. Grayed out if in an area where it's not
   relevant"; and "creating a character is an aspect of the final view ... outside of that view, there aren't any
@@ -1599,6 +1624,19 @@ times their pace. `lowpoly/pose.py` samples clips the same way; `tests/lowpoly_e
 drops and distances the game is checked against, and `lowpoly/check.py` holds the cloth to 0.15 units in eight frames
 of the walk, idle and fall, and to 1.25 in the run, jump and land, on every body and outfit, and the feet to a quarter
 unit under the ground (docs/NOTES.md 4zzp, 4zzq).
+
+**Clips from motion files** (owner, 2026-12, after a trial on three of the game's old motion files: "Yes, it looks
+fine"; `docs/NOTES.md` 4zzzzt, 4zzzzu). A clip can be a file as well as a table in code, and the game plays either by
+its name (`play("walking")`); the six keyed clips stay as they are. A file's clip (`runtime/motion_clips.gd`) is one
+file in `assets/lowpoly/animations/`, named by its id (`walking.json`; the id is made when the file is brought in
+and never changes: the game's code asks for it). It holds a key for every moment the motion was recorded at
+(30 a second for Mixamo's), each part's turn under its parent as a quaternion, and how each key stands on the
+ground; between two keys a turn goes the short way round, and one clip blends into another the same way. It
+also says whether it loops, whether it travels, the motion file it came from, and how far it has been turned from
+how that file had it. `Animations.cycle_distance` and `cycle_travel` answer for it as for a keyed clip (a sidestep
+travels sideways). A file cannot take a keyed clip's name. The editor makes these files (section 8: the Animations
+tab, `editor/motion/`): it reads a Mixamo motion file (COLLADA) and fits it to the seventeen parts, once for every
+body. The fit makes no shape, so it has no Python twin, and `lowpoly/` does not sample these clips.
 
 **`GameCharacter`** (`runtime/game_character.gd`) is the node the game uses: it builds a saved character by its id
 from a wardrobe, through the same assembler as the editor, and shows it with a LowpolyRig. It changes the expression

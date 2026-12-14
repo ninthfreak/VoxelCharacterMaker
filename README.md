@@ -47,8 +47,9 @@ against the Python corner by corner.
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
 | One-file wardrobe (v27: saved characters, archetypes, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
-| Editor: five tabs (Clothes, Items, Character, Archetypes, Misc); smooth shading by default, flat to choose | done |
+| Editor: six tabs (Clothes, Items, Character, Archetypes, Animations, Misc); smooth shading by default, flat to choose | done |
 | Archetypes: a kind of person (soldier, farmer) that rolls a character from a number; made on the Archetypes tab | done (`core/archetype.gd`) |
+| Animation clips from motion files: a Mixamo motion file (COLLADA, `.dae`) is brought in on the Animations tab, fitted to the figure's parts and kept as a clip file the game plays by name | done (`editor/motion/`, `runtime/motion_clips.gd`; `docs/NOTES.md` 4zzzzu) |
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
 | Hood (raised or lowered) | done |
 | Shapes of their own: long beard, ponytail, bun, horns, pauldrons (replacing the voxel drawn shape) | done |
@@ -68,7 +69,7 @@ Godot 4.7 or newer.
 godot --path .
 ```
 
-The editor is the project's main scene. It has five tabs:
+The editor is the project's main scene. It has six tabs:
 
 In the top row, beside File and Edit, is the **Character** selector: whose
 look every view shows. It is there on every tab, and grayed out on the Items
@@ -163,6 +164,19 @@ items.)
   beard"; a rule says never, rare, uncommon, less common, only, or what it
   is instead: rare is a tenth as often, uncommon a third, less common two
   thirds).
+- **Animations** -- the clips the game plays by name. The six built-in ones
+  (idle, walk, run, jump, fall, land) are keyed in code and only watched here.
+  **Bring in motion files...** takes one or more Mixamo motion files (COLLADA,
+  `.dae`), fits each to the figure and adds it to the list; click a clip to
+  watch it on the current character. A clip brought in has a **Name**, a
+  **Loops** box, a **Facing** (as its file has it, or turned so the hips face
+  ahead) and **Remove**. Under them: how long it is and how far a cycle
+  carries the figure. Motion files with no body in them (Mixamo's "without
+  skin") need the **Body file** they were made for, chosen once and
+  remembered. Each clip is a file of its own in `assets/lowpoly/animations/`,
+  written at once: it is not in the wardrobe file, and Ctrl+Z does not bring
+  a removed clip back (Remove asks first). The Character tab's Animation menu
+  lists them too.
 - **Misc** -- things with simple editing of their own, chosen in a bar at its
   left: gas mask palettes, and face mask textures, each drawn in a paint
   program and brought in as a PNG of 128 by 120 pixels (Export blank PNG
@@ -334,12 +348,15 @@ core/            the wardrobe model, eye sets and lid states, mouths, the game's
 core/lowpoly/    the low-poly figure: library, assembler, face, hair, facial
                  hair, special shapes, hanging cloth, posing in full precision
 core/specials/   special shapes' settings (and hair's and facial hair's)
-runtime/         the rig the game uses, the test poses, a demo scene
+runtime/         the rig the game uses, the test poses, the animation clips
+                 (keyed in code, and read from files), a demo scene
 editor/          the in-engine editor, which calls the same core
-editor/workspaces/   its five tabs
+editor/workspaces/   its six tabs
+editor/motion/   reading a motion file and fitting it to the figure's parts
 tests/           headless checks
 tools/           editor screenshots, and timings of the editor's actions
-assets/lowpoly/  generated bodies, heads and the region table
+assets/lowpoly/  generated bodies, heads and the region table; in animations/,
+                 the clips brought in on the Animations tab
 lowpoly/         the Python that makes and checks all of it
 docs/            build notes and review renders
 reference/       earlier prototypes, for feature ideas only

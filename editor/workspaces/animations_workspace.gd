@@ -31,9 +31,9 @@ const NAME_TIP := "What the clip is called in the editor. The game goes by the n
 const LOOP_TIP := "On: the clip runs from its end back into its start, over and over (a walk). Off: it plays once " \
 	+ "and holds its last moment (a jump)."
 const FACING_TIP := "As its file has it: the clip faces as the motion file does; a stance may have the hips turned " \
-	+ "and the head ahead. Hips ahead: the whole clip is turned so that the hips, on average, face ahead."
+	+ "and the head ahead.\nHips ahead: the whole clip is turned so that the hips, on average, face ahead."
 const BODY_TIP := "A motion file downloaded without its body has no rest pose: the fit needs the body it was made " \
-	+ "for, a .dae file with the body (the skin) in it. Chosen once and remembered. Mixamo: the character " \
+	+ "for,\na .dae file with the body (the skin) in it. Chosen once and remembered. Mixamo: the character " \
 	+ "downloaded \"with skin\"."
 const NO_BODY := "(none chosen yet)"
 ## a clip that does not loop plays again after this long (seconds)
@@ -241,7 +241,7 @@ func about(id: String) -> String:
 			ways.append("%.2f m %s" % [absf(t[1]), "forward" if t[1] > 0.0 else "back"])
 		if absf(t[0]) >= 0.05:
 			ways.append("%.2f m to its %s" % [absf(t[0]), "left" if t[0] > 0.0 else "right"])
-		out += " A cycle carries it %s." % " and ".join(ways)
+		out += " A cycle carries an average body %s." % " and ".join(ways)   # each body's own legs set its own
 	return out
 
 

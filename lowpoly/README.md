@@ -5,7 +5,7 @@ the bodies and heads, and the Python that makes, dresses, poses and checks them.
 five phases (owner's go-ahead, 2026-11; `docs/NOTES.md` 4t to 4y), all done: the game reads the bodies, heads and
 region table from `assets/lowpoly/`, dresses them in clothing made of regions, straps, skirts and capes,
 grows hair and facial hair on them and draws their faces (`core/lowpoly/`), and draws them bending, with their hanging
-cloth following cloth bones (`runtime/lowpoly_rig.gd`). The editor's five tabs (Clothes, Items, Character, Archetypes, Misc)
+cloth following cloth bones (`runtime/lowpoly_rig.gd`). The editor's six tabs (Clothes, Items, Character, Archetypes, Animations, Misc)
 show them, and a click on the figure picks a region; the Items tab makes held items (`held.py`). The voxel system was removed in phase 5.
 
 Godot ignores this folder (`.gdignore`), so nothing here is imported into the project.
@@ -724,10 +724,12 @@ the side.
     (`docs/NOTES.md` 4zzzg, 4zzzh). Hair has priority: an ear that stands out further than a hairdo shows through it
     (owner: "hair gets priority and ears can partially stick through").
 
-13. **How animation clips are made.** Open. Today a clip is a table of angles in `runtime/animations.gd`, written by
-    Claude. The other ways: an Animations page where a figure is posed by hand at key moments, or motion files
-    fitted to the seventeen parts. Motion files were tried on three of the game's old ones and suit these bodies
-    (`docs/NOTES.md` 4zzzzs, 4zzzzt); nothing is built.
+13. **How animation clips are made: decided** (owner, 2026-12, of three of the game's old motion files fitted to
+    our figure: "Yes, it looks fine"). Motion files are brought in on the editor's Animations tab, fitted to the
+    seventeen parts and kept as clip files the game plays by name (`docs/NOTES.md` 4zzzzt, 4zzzzu; SPEC.md 8 and
+    9). The six clips keyed in `runtime/animations.gd` stay, and are still the only ones Python samples and
+    `check.py` tries clothes in. An Animations page where a figure is posed by hand at key moments is not built.
+    **Still open:** which clips the game starts with (none is in the repository yet).
 
 Known weak spots of the bending skin, at this polygon count: a sharp bend loses a little volume on the inside of the
 joint, and the inner thigh stretches flat on a very high step. The shoulder is a ball with a shrug (4zzzy): the

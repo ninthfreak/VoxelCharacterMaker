@@ -111,6 +111,11 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   (`editor/mcp/mcp_archetypes.gd`): what is added to archetypes is added to the tab and to it together.
 - A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole
   figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
+- An animation clip is one of two kinds, played the same way by name: keyed in code (`runtime/animations.gd`, the
+  six; Python samples these and `check.py` tries clothes in them) or a file in `assets/lowpoly/animations/`, made
+  from a motion file on the editor's Animations tab (`runtime/motion_clips.gd`; the fit is `editor/motion/`;
+  SPEC.md section 9). The fit makes no shape, so it has no Python twin. A clip's id is its file's name and never
+  changes after: the game's code asks for it. Clips are not in the wardrobe file.
 - `lowpoly/` reads the game's wardrobe, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
   do not copy those tables into Python.
 - Before showing any generated mesh, run its geometry check and look at every part of it at full size.

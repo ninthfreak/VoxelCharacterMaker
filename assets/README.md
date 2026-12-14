@@ -15,6 +15,10 @@ to Godot's.
   head's rings in full precision and its face (two flat patches where the eyes, brows and mouth are drawn).
 - `lowpoly/regions.json`: the region table (SPEC.md 3.4): every band, its rows, its part family, and whether it is a
   one-row trim band.
+- `lowpoly/animations/{id}.json`: animation clips brought in from motion files on the editor's Animations tab, a
+  file a clip (SPEC.md 9; `runtime/motion_clips.gd` says what is in one). These are the only files here that Python
+  does not generate: the editor writes them, and they are not hand-edited either. The folder is not there until a
+  clip is brought in.
 
 The voxel bodies, heads and face that were here (`body42_*`, `head42_*`, `face42_open.json`) were removed with the
 voxel system (2026-11); the last commit with them is `fa40fa0`.

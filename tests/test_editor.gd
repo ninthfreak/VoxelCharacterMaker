@@ -46,12 +46,12 @@ static func cleanup() -> void:
 
 
 static func run(t: TestReport, ed: CharacterEditor) -> void:
-	t.group("editor: five separate tabs")
+	t.group("editor: six separate tabs")
 	var titles: Array[String] = []
 	for ws in ed.workspaces:
 		titles.append((ws as Workspace).title())
 	t.check_equal(titles, ["Clothes", "Items", "Character", "Archetypes", "Animations", "Misc"] as Array[String],
-		"the tabs are Clothes, Items, Character, Archetypes, Misc")
+		"the tabs are Clothes, Items, Character, Archetypes, Animations, Misc")
 	t.check(not ed.get_tree().auto_accept_quit, "closing the window is routed through the editor, not accepted outright")
 	for ws2 in ed.workspaces:
 		var w: Workspace = ws2
