@@ -203,12 +203,18 @@ func _put(field: String, value: String) -> void:
 		c.set(field, value)
 
 
+## What the Animation menu calls each clip, after "(none)".
+static func _animation_labels() -> Array:
+	var out: Array = ["(none)"]
+	for clip in Animations.all_names():
+		out.append(Animations.display_name(clip))
+	return out
+
+
 func _build() -> void:
-	var anim_labels: Array = ["(none)"]
-	for clip in Animations.names():
-		anim_labels.append(Animations.display_name(clip))
-	_anim_pick = bar_picker("Animation", [""] + Animations.names(), anim_labels,
+	_anim_pick = bar_picker("Animation", [""] + Animations.all_names(), _animation_labels(),
 		func(value: String) -> void: _play(value))
+	_anim_pick.tooltip_text = "Play a clip on the character: the six built in, then the ones brought in on the Animations tab."
 
 	add_panel(CharacterPanel.new(), null, page_head("Who"))
 	heading(page("Who"), "What it is made of")
@@ -791,6 +797,12 @@ func refresh() -> void:
 	var c := who()
 	_guard += 1
 	refresh_bar()
+	if not animation.is_empty() and Animations.clip(animation).is_empty():
+		animation = ""                           # the clip playing was removed on the Animations tab
+		if _animator != null:
+			_animator.stop()
+		view.set_pose(pose)
+	refill(_anim_pick, [""] + Animations.all_names(), _animation_labels(), animation)
 	select_value(_anim_pick, animation)
 	var skin_icons: Array = []
 	for tone in GameColors.SKIN_TONE_NAMES:

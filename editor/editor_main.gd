@@ -63,7 +63,12 @@ var clothes: ClothesWorkspace = null
 var items: ItemsWorkspace = null
 var preview: PreviewWorkspace = null
 var archetypes: ArchetypesWorkspace = null
+var animations: AnimationsWorkspace = null
 var misc: MiscWorkspace = null
+## The Animations tab's body file (the rest pose for motion files that hold none) and the folder a motion file was
+## last brought in from: remembered from one session to the next, with the editor's own state.
+var motion_body := ""
+var motion_dir := ""
 var workspaces: Array = []
 ## The current character: whose look every view shows (owner, 2026-12: "a selector for current character that's
 ## always visible and always in the same place"). One of the wardrobe's saved characters, or "" when it has none.
@@ -211,6 +216,8 @@ func _ready() -> void:
 	_ensure_eye_set()
 	history.reset(wardrobe.to_json())
 	character_id = String(state.get("character", ""))
+	motion_body = String(state.get("motion_body", ""))
+	motion_dir = String(state.get("motion_dir", ""))
 	_validate_character()
 	_to_own_body()
 
@@ -335,8 +342,9 @@ func _build_ui() -> void:
 	items = ItemsWorkspace.new()
 	preview = PreviewWorkspace.new()
 	archetypes = ArchetypesWorkspace.new()
+	animations = AnimationsWorkspace.new()
 	misc = MiscWorkspace.new()
-	workspaces = [clothes, items, preview, archetypes, misc]
+	workspaces = [clothes, items, preview, archetypes, animations, misc]
 	for ws in workspaces:
 		var w: Workspace = ws
 		w.name = w.title()
@@ -1003,7 +1011,18 @@ func _save_state() -> void:
 	cfg.set_value("editor", "wardrobe_path", wardrobe.path if wardrobe != null else "")
 	cfg.set_value("editor", "tab", current_tab_title())
 	cfg.set_value("editor", "character", character_id)
+	cfg.set_value("editor", "motion_body", motion_body)
+	cfg.set_value("editor", "motion_dir", motion_dir)
 	cfg.save(state_path)
+
+
+## The Animations tab's body file and the folder motion files come from, kept for the next session.
+func remember_motion(body: String, dir: String) -> void:
+	if body == motion_body and dir == motion_dir:
+		return
+	motion_body = body
+	motion_dir = dir
+	_save_state()
 
 
 func _load_state() -> Dictionary:

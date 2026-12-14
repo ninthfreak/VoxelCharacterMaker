@@ -1,0 +1,282 @@
+@tool
+class_name TestAnimationsTab
+extends RefCounted
+
+## The Animations tab, worked the way a person works it: the pointer pressed on the controls where they stand in the
+## window, at the app's own window size, and a name typed with the keys. The one thing done by a call is choosing
+## files in the system's file dialog, which a test cannot work: the tab is handed the paths the dialog would give.
+##
+## The motion files are the small made-up ones of tests/motion_fixture.gd; the clips go in a folder of the test's own.
+
+const WORK := "user://test_animations_tab"
+
+
+static func run(t: TestReport, ed: CharacterEditor) -> void:
+	cleanup(ed)
+	MotionFixture.write(WORK + "/body.dae", "body")
+	MotionFixture.write(WORK + "/march.dae", "motion")
+	MotionFixture.write(WORK + "/march_left.dae", "motion", 1.0, 90.0)
+	MotionFixture.write(WORK + "/half.dae", "motion", 1.0, 0.0, 8)
+	MotionFixture.write(WORK + "/whole.dae", "both")
+	MotionFixture.write(WORK + "/Idle.dae", "both")
+	var notes := FileAccess.open(WORK + "/notes.dae", FileAccess.WRITE)
+	notes.store_string("walking, running, a jump\n")
+	notes.close()
+	MotionClips.dir = WORK + "/clips"
+	MotionClips.read_again()
+	_as_met(t, ed)
+	_bringing_in(t, ed)
+	_changing(t, ed)
+	_removing(t, ed)
+	cleanup(ed)
+
+
+static func cleanup(ed: CharacterEditor) -> void:
+	for folder in [WORK + "/clips", WORK]:
+		var d := DirAccess.open(folder)
+		if d != null:
+			for file in d.get_files():
+				d.remove(file)
+			DirAccess.remove_absolute(folder)
+	MotionClips.dir = MotionClips.DIR
+	MotionClips.read_again()
+	if ed != null:
+		ed.motion_body = ""
+		ed.motion_dir = ""
+		if ed.animations != null and ed.animations._animator != null:
+			ed.animations.chosen = ""
+			ed.animations._animator.stop()
+
+
+# ------------------------------------------------------------------ hands ---
+
+static func _click(ed: CharacterEditor, control: Control) -> void:
+	TestArchetypeEditor._click(ed, control)
+
+
+static func _reachable(ed: CharacterEditor, control: Control) -> bool:
+	return TestArchetypeEditor._reachable(ed, control)
+
+
+## Click the row of the list that starts with these words. Whether there was one.
+static func _click_row(ed: CharacterEditor, ws: AnimationsWorkspace, words: String) -> bool:
+	var list := ws._list
+	TestEditor._lay_out(ws)
+	list.force_update_list_size()                    # (its rows are placed when it is drawn, which a check does not wait for)
+	for i in list.item_count:
+		if list.get_item_text(i).begins_with(words):
+			var bar := list.get_v_scroll_bar()
+			bar.value = clampf(list.get_item_rect(i).end.y - list.size.y + 4.0, 0.0, bar.max_value)
+			var at := list.get_global_rect().position + list.get_item_rect(i).get_center() - Vector2(0, bar.value)
+			for kind in ["move", "press", "release"]:
+				TestEditor._window_mouse(ed, at, kind)
+			return true
+	return false
+
+
+static func _rows(ws: AnimationsWorkspace) -> Array[String]:
+	var out: Array[String] = []
+	for i in ws._list.item_count:
+		out.append(ws._list.get_item_text(i))
+	return out
+
+
+## The tab brought forward with the pointer, on the top row of tabs.
+static func _open_tab(ed: CharacterEditor, title: String) -> void:
+	var bar := ed._tabs.get_tab_bar()
+	for i in bar.tab_count:
+		if bar.get_tab_title(i) == title:
+			var at := bar.get_global_rect().position + bar.get_tab_rect(i).get_center()
+			for kind in ["move", "press", "release"]:
+				TestEditor._window_mouse(ed, at, kind)
+
+
+# ----------------------------------------------------------------- checks ---
+
+static func _as_met(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("animations tab: as it is met")
+	TestEditor._fresh(ed)
+	ed.select_character("farmer")
+	_open_tab(ed, "Animations")
+	var ws := ed.animations
+	TestEditor._lay_out(ws)
+	t.check(ed._current() == ws and ws.title() == "Animations", "there is an Animations tab, and a click on it brings it forward")
+	var rows := _rows(ws)
+	var built_in := rows.size() == 6
+	for row in rows:
+		built_in = built_in and row.ends_with("(built in)")
+	t.check(built_in and rows[0].begins_with("Idle") and rows[1].begins_with("Walk"),
+		"with no clips brought in, the list holds the six built in, each marked so", str(rows))
+	t.check(ws.chosen == "idle" and ws._list.is_selected(0) and ws.playing() and ws._animator.clip_name == "idle"
+		and ws.view.lowpoly_rig.figure != null and ws.view.lowpoly_rig.figure.body_id == "male_heavy"
+		and ed._status.text.contains("Idle (playing)"),
+		"the first is chosen and plays on the current character, and the status line says so", ed._status.text)
+	var before := ws.view.lowpoly_rig.current_pose()
+	ws._animator.advance(0.7)
+	t.check(TestMotion._pose_apart(before, ws.view.lowpoly_rig.current_pose()) > 0.5, "the figure moves as the clip plays")
+	var reach := true
+	var out_of_reach := ""
+	for control in [ws._bring, ws._list, ws._id_box, ws._name, ws._loop_box, ws._facing_pick, ws._remove, ws._body_button]:
+		if not _reachable(ed, control):
+			reach = false
+			out_of_reach = str(control)
+	t.check(reach and not ws.scroller().visible, "every control of the tab is in the window at the app's own size, " +
+		"with nothing to scroll to", out_of_reach)
+	t.check(not ws._name.editable and ws._loop_box.disabled and ws._facing_pick.disabled and ws._remove.disabled
+		and ws._name.tooltip_text == AnimationsWorkspace.BUILT_IN and ws._remove.tooltip_text == AnimationsWorkspace.BUILT_IN
+		and ws._name.is_visible_in_tree() and ws._remove.is_visible_in_tree() and ws._id_box.text == "idle"
+		and ws._about.text.contains("Built in"),
+		"a built-in clip's name, loop, facing and Remove are grayed out where they stand, and say why", ws._about.text)
+	t.check(_click_row(ed, ws, "Walk") and ws.chosen == "walk" and ws._animator.clip_name == "walk" and ws._id_box.text == "walk"
+		and ws._name.text == "Walk", "a click on another clip chooses it and plays it")
+	t.check(ws._body_label.text == AnimationsWorkspace.NO_BODY and ws._body_label.tooltip_text == AnimationsWorkspace.BODY_TIP,
+		"no body file is chosen yet, and the row says what one is for")
+
+
+static func _bringing_in(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("animations tab: bringing in motion files")
+	var ws := ed.animations
+	_click(ed, ws._bring)
+	t.check(ws._open.visible and ws._open.file_mode == FileDialog.FILE_MODE_OPEN_FILES,
+		"Bring in motion files, pressed: it asks for the files, any number at once")
+	ws._open.hide()
+	var folder := ProjectSettings.globalize_path(WORK)
+	# a motion with no rest pose of its own, and no body file yet: the body file is asked for, then it comes in
+	var came := ws.bring_in(PackedStringArray([folder + "/march.dae"]))
+	t.check(came == 0 and Animations.file_names().is_empty() and ws._body_open.visible and ws._said.visible
+		and ws._said.text.contains("march.dae has no rest pose of its own"),
+		"a motion file without its body waits, and the body it was made for is asked for", ws._said.text)
+	ws._body_open.hide()
+	ws._on_body_chosen(folder + "/body.dae")
+	TestEditor._lay_out(ws)
+	var cfg := ConfigFile.new()
+	cfg.load(ed.state_path)
+	t.check(Animations.file_names() == ["march"] and ws.chosen == "march" and ws.playing() and ws._animator.clip_name == "march"
+		and _rows(ws).size() == 7 and _rows(ws)[6] == "March" and ws._list.is_selected(6),
+		"with the body chosen the march comes in: it is in the list after the built-in ones, chosen and playing", str(_rows(ws)))
+	t.check(ed.motion_body == folder + "/body.dae" and ws._body_label.text == "body.dae"
+		and String(cfg.get_value("editor", "motion_body", "")) == folder + "/body.dae"
+		and String(cfg.get_value("editor", "motion_dir", "")) == folder,
+		"the body file is remembered with the editor's own state, and so is the folder", ws._body_label.text)
+	t.check(FileAccess.file_exists(WORK + "/clips/march.json") and ws._id_box.text == "march" and ws._name.text == "March"
+		and ws._name.editable and not ws._loop_box.disabled and ws._loop_box.button_pressed and not ws._remove.disabled
+		and ws._about.text.contains("20 keys") and ws._about.text.contains("loops") and ws._about.text.contains("march.dae"),
+		"the clip is a file named by its id, which is what the game plays; its controls are live and say what it is",
+		ws._about.text)
+	t.check(not ws.set_body(folder + "/march.dae") and ed.motion_body == folder + "/body.dae"
+		and ws._said.text.contains("cannot be the body file") and ws._body_label.text == "body.dae",
+		"a file with no body in it is not taken as the body file, and the tab says why", ws._said.text)
+	# several at once: one with its own rest pose, one named as a built-in clip is, one that is no motion file
+	came = ws.bring_in(PackedStringArray([folder + "/whole.dae", folder + "/Idle.dae", folder + "/notes.dae"]))
+	TestEditor._lay_out(ws)
+	t.check(came == 2 and Animations.file_names() == ["idle_2", "march", "whole"] and Animations.display_name("idle_2") == "Idle 2"
+		and ws.chosen == "idle_2" and Animations.names().size() == 6,
+		"several come in at once; one named as a built-in clip is gets a number, in its id and its name",
+		str(Animations.file_names()))
+	t.check(ws._said.text.contains("Brought in 2 clips") and ws._said.text.contains("Not brought in: notes.dae: it"),
+		"and the tab says how many came in, and why the one that did not", ws._said.text)
+	# the Character tab's Animation menu offers them
+	ed.show_tab("Character")
+	var offered: Array[String] = []
+	for i in ed.preview._anim_pick.item_count:
+		offered.append(String(ed.preview._anim_pick.get_item_metadata(i)))
+	var picked := TestArchetypeEditor._choose(ed, ed.preview._anim_pick, "march")
+	t.check(offered == ([""] as Array[String]) + Animations.all_names() and picked and ed.preview.animation == "march"
+		and ed.preview._animator.clip_name == "march",
+		"the Character tab's Animation menu offers the clips brought in, and plays one chosen there", str(offered))
+	ed.preview._play("")
+	_open_tab(ed, "Animations")
+	TestEditor._lay_out(ws)
+
+
+static func _changing(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("animations tab: a clip's name, loop and facing")
+	var ws := ed.animations
+	var folder := ProjectSettings.globalize_path(WORK)
+	t.check(_click_row(ed, ws, "March") and ws.chosen == "march", "the march is chosen with a click")
+	_click(ed, ws._name)
+	ws._name.select_all()
+	TestArchetypeEditor._type(ed, "Parade")
+	TestArchetypeEditor._key(ed, KEY_ENTER)
+	t.check(Animations.display_name("march") == "Parade" and "Parade" in _rows(ws) and not "March" in _rows(ws)
+		and ws._id_box.text == "march" and Animations.file_names().has("march")
+		and FileAccess.get_file_as_string(WORK + "/clips/march.json").contains("\"label\": \"Parade\""),
+		"a name typed and Enter: the clip is called that in the list and in its file; what the game plays it as stays",
+		str(_rows(ws)))
+	ws.bring_in(PackedStringArray([folder + "/march.dae"]))
+	t.check(Animations.file_names().count("march") == 1 and Animations.display_name("march") == "Parade"
+		and ws._said.text.contains("again"),
+		"its motion file brought in again replaces the clip, which keeps its name", ws._said.text)
+
+	var keys: int = (Animations.clip("march")["turns"] as Array).size()
+	_click(ed, ws._loop_box)
+	var once := Animations.clip("march")
+	t.check(not bool(once["loop"]) and is_equal_approx(float(once["length"]), (keys - 1) / 30.0) and not ws._loop_box.button_pressed
+		and ws._about.text.contains("plays once") and FileAccess.get_file_as_string(WORK + "/clips/march.json").contains("\"loop\": false"),
+		"Loops, clicked off: the clip plays once, ends on its last key, and its file says so", ws._about.text)
+	ws._animator.advance(5.0)
+	t.check(not ws._animator.playing and not ws._again.is_stopped() and ws.playing(),
+		"a clip that plays once is played again after a moment, to be watched")
+	ws._again.timeout.emit()
+	t.check(ws._animator.playing and ws._animator.clip_name == "march", "and it does play again")
+	_click(ed, ws._loop_box)
+	t.check(bool(Animations.clip("march")["loop"]) and is_equal_approx(float(Animations.clip("march")["length"]), keys / 30.0)
+		and ws._loop_box.button_pressed, "clicked on again, it loops as before")
+
+	ws.bring_in(PackedStringArray([folder + "/march_left.dae"]))
+	TestEditor._lay_out(ws)
+	var left := Animations.clip("march_left")
+	t.check(ws.chosen == "march_left" and absf(MotionClips.facing(left) - 90.0) < 1.0 and ws._about.text.contains("90° round to its left")
+		and Workspace.option_value(ws._facing_pick) == "file",
+		"a motion recorded facing its own left is shown so, and the tab says how far round its hips face", ws._about.text)
+	var ahead := TestArchetypeEditor._choose(ed, ws._facing_pick, "ahead")
+	var turned := Animations.clip("march_left")
+	t.check(ahead and absf(MotionClips.facing(turned)) < 1.0 and absf(float(turned["turned"]) + 90.0) < 1.0
+		and not ws._about.text.contains("round to its") and Workspace.option_value(ws._facing_pick) == "ahead"
+		and TestMotionFit._clips_apart(MotionClips.turned(left, -MotionClips.facing(left)), turned) < 0.05,
+		"Facing, Hips ahead: the whole clip is turned to face ahead, and its file says how far it was turned",
+		"faces %.2f, turned %.2f" % [MotionClips.facing(turned), float(turned["turned"])])
+	var as_file := TestArchetypeEditor._choose(ed, ws._facing_pick, "file")
+	var back := Animations.clip("march_left")
+	t.check(as_file and is_zero_approx(float(back["turned"])) and TestMotionFit._clips_apart(left, back) < 0.05
+		and Workspace.option_value(ws._facing_pick) == "file",
+		"Facing, As its file has it: it is as it was brought in", "%.4f apart" % TestMotionFit._clips_apart(left, back))
+
+	t.check(TestArchetypeEditor._choose(ed, ws._pose_pick, "sitting") and not ws.playing() and ws.pose == "sitting"
+		and ed._status.text.contains("(stopped)"),
+		"a pose chosen in the bar stops the clip", ed._status.text)
+	t.check(_click_row(ed, ws, "March left") and ws.playing() and ws._animator.clip_name == "march_left",
+		"and a click on the clip plays it again")
+	TestArchetypeEditor._choose(ed, ws._pose_pick, Poses.REST)
+
+
+static func _removing(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("animations tab: removing a clip")
+	var ws := ed.animations
+	t.check(_click_row(ed, ws, "Whole") and ws.chosen == "whole", "a clip is chosen")
+	_click(ed, ws._remove)
+	t.check(ws._confirm.visible and ws._confirm.dialog_text.contains("\"Whole\"") and Animations.file_names().has("whole"),
+		"Remove, pressed: it asks first, naming the clip, and nothing is removed yet", ws._confirm.dialog_text)
+	ws._confirm.hide()
+	ws._confirm.canceled.emit()
+	t.check(Animations.file_names().has("whole") and FileAccess.file_exists(WORK + "/clips/whole.json"), "Cancel leaves it")
+	_click(ed, ws._remove)
+	ws._confirm.hide()
+	ws._confirm.confirmed.emit()
+	TestEditor._lay_out(ws)
+	t.check(not Animations.file_names().has("whole") and not FileAccess.file_exists(WORK + "/clips/whole.json")
+		and not "Whole" in _rows(ws) and ws.chosen != "whole" and not ws.chosen.is_empty() and ws._said.text.contains("Removed"),
+		"Remove, answered: its file is gone, the list no longer has it, and another clip is chosen", str(_rows(ws)))
+	t.check(_click_row(ed, ws, "Parade") and ws.chosen == "march", "another is chosen")
+	TestArchetypeEditor._key(ed, KEY_DELETE)
+	t.check(ws._confirm.visible and ws._confirm.dialog_text.contains("\"Parade\""), "the Delete key asks to remove the clip chosen in the list")
+	ws._confirm.hide()
+	t.check(_click_row(ed, ws, "Fall") and ws.chosen == "fall", "a built-in clip is chosen")
+	TestArchetypeEditor._key(ed, KEY_DELETE)
+	_click(ed, ws._remove)
+	t.check(not ws._confirm.visible and Animations.names().size() == 6, "a built-in clip cannot be removed, by the key or the button")
+	ed.show_tab("Character")
+	var offered: Array[String] = []
+	for i in ed.preview._anim_pick.item_count:
+		offered.append(String(ed.preview._anim_pick.get_item_metadata(i)))
+	t.check(not "whole" in offered and "march" in offered, "the Character tab's menu no longer offers the clip removed", str(offered))

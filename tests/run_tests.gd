@@ -101,6 +101,7 @@ func _process(_delta: float) -> bool:
 	if _frame - 3 == tabs.size():
 		TestEditor.run(_report, _editor as CharacterEditor)
 		TestArchetypeEditor.run(_report, _editor as CharacterEditor)
+		TestAnimationsTab.run(_report, _editor as CharacterEditor)
 		TestMcp.run(_report, _editor as CharacterEditor)
 		root.remove_child(_editor)
 		_editor.free()

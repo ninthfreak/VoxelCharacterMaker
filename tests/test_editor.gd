@@ -50,7 +50,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	var titles: Array[String] = []
 	for ws in ed.workspaces:
 		titles.append((ws as Workspace).title())
-	t.check_equal(titles, ["Clothes", "Items", "Character", "Archetypes", "Misc"] as Array[String],
+	t.check_equal(titles, ["Clothes", "Items", "Character", "Archetypes", "Animations", "Misc"] as Array[String],
 		"the tabs are Clothes, Items, Character, Archetypes, Misc")
 	t.check(not ed.get_tree().auto_accept_quit, "closing the window is routed through the editor, not accepted outright")
 	for ws2 in ed.workspaces:
@@ -425,7 +425,7 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 	for w in ed.workspaces:
 		titles.append((w as Workspace).title())
 	ed.show_tab("Hair")                                  # a tab an older session was left on
-	t.check(titles == (["Clothes", "Items", "Character", "Archetypes", "Misc"] as Array[String]) and ed._current() == ed.preview
+	t.check(titles == (["Clothes", "Items", "Character", "Archetypes", "Animations", "Misc"] as Array[String]) and ed._current() == ed.preview
 		and ed.find_children("*", "EyeSetPanel", true, false).is_empty() and ed.wardrobe.feature_ids("facial_hair").is_empty()
 		and not GarmentItem.FEATURE_SLOTS.has("hair") and not GarmentItem.FEATURE_SLOTS.has("facial_hair")
 		and not SpecialItem.types().has("facial_hair") and not SpecialItem.types().has("hair"),
