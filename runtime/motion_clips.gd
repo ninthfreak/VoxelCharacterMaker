@@ -15,12 +15,13 @@ extends RefCounted
 ## angles can spin a limb a whole turn. Between two keys every part turns the short way from one to the other.
 ##
 ## The file:
-##   {"format": 1, "label": "Walking", "from": "walking.dae", "loop": true, "travels": true, "rate": 30,
+##   {"format": 1, "label": "Walking", "from": "walking.dae", "loop": true, "travels": true, "turned": 0, "rate": 30,
 ##    "parts": ["pelvis", ...],
 ##    "turns": [[x, y, z, w,  x, y, z, w, ...], ...],      one row for each key, four numbers for each part
 ##    "ground": [[share, foot, lift], ...]}                one for each key (LowpolyPose, "on the ground")
 ## A turn is a part's own, under its parent, in Godot space: what Basis.from_euler gives for a pose's angles. A part
-## the file does not name is not turned.
+## the file does not name is not turned. "turned" is how far the whole clip has been turned about the upright from
+## how its motion file had it (degrees, + to the figure's left; turned()).
 ##
 ## In memory (what clip() returns, and Animations.clip for a file's id): the same, with "length" in seconds, "turns" as
 ## an Array of Arrays of Quaternion, "ground" as an Array of Vector3, and "file": true.
@@ -143,15 +144,17 @@ static func from_data(data: Dictionary) -> Dictionary:
 		turns.append(key)
 		ground.append(Vector3(float(how[0]), float(how[1]), float(how[2])))
 	var loop := bool(data.get("loop", true))
-	return make(String(data.get("label", "")), parts, turns, ground, loop, bool(data.get("travels", false)), rate,
+	var out := make(String(data.get("label", "")), parts, turns, ground, loop, bool(data.get("travels", false)), rate,
 		String(data.get("from", "")))
+	out["turned"] = float(data.get("turned", 0.0))
+	return out
 
 
 ## A clip in memory. turns: for each key, a Quaternion for each of `parts`; ground: for each key, how it stands.
 static func make(label: String, parts: Array[String], turns: Array, ground: Array, loop: bool, travels: bool,
 		rate: float = RATE, from: String = "") -> Dictionary:
 	var n := turns.size()
-	return {"file": true, "label": label, "from": from, "loop": loop, "travels": travels, "rate": rate,
+	return {"file": true, "label": label, "from": from, "loop": loop, "travels": travels, "turned": 0.0, "rate": rate,
 		"parts": parts, "turns": turns, "ground": ground, "length": length_of(n, loop, rate)}
 
 
@@ -213,6 +216,7 @@ static func to_text(c: Dictionary) -> String:
 		" \"from\": %s," % JSON.stringify(String(c.get("from", ""))),
 		" \"loop\": %s," % ("true" if bool(c.get("loop", true)) else "false"),
 		" \"travels\": %s," % ("true" if bool(c.get("travels", false)) else "false"),
+		" \"turned\": %s," % _number(float(c.get("turned", 0.0)), 3),
 		" \"rate\": %s," % _number(float(c.get("rate", RATE)), 4),
 		" \"parts\": [%s]," % ", ".join(names),
 		" \"turns\": [",
@@ -224,6 +228,38 @@ static func to_text(c: Dictionary) -> String:
 		"}",
 	]
 	return "\n".join(lines) + "\n"
+
+
+## Which way the clip's hips face, on average over its keys (degrees: 0 is ahead, + is round to the figure's left).
+static func facing(c: Dictionary) -> float:
+	var at := (c["parts"] as Array).find("pelvis")
+	if at < 0:
+		return 0.0
+	var sines := 0.0
+	var cosines := 0.0
+	for key in (c["turns"] as Array):
+		var ahead: Vector3 = (key[at] as Quaternion) * Vector3(0, 0, -1)
+		var a := atan2(-ahead.x, -ahead.z)
+		sines += sin(a)
+		cosines += cos(a)
+	return rad_to_deg(atan2(sines, cosines))
+
+
+## The clip turned about the upright by `degrees` (+ to the figure's left). Only the hips' own turn changes: every
+## other part turns under its parent, so the whole figure comes round with them, and where its feet stand with it.
+static func turned(c: Dictionary, degrees: float) -> Dictionary:
+	var out := c.duplicate()
+	var at := (c["parts"] as Array).find("pelvis")
+	var by := Quaternion(Vector3.UP, deg_to_rad(degrees))
+	var turns: Array = []
+	for key in (c["turns"] as Array):
+		var k: Array = (key as Array).duplicate()
+		if at >= 0:
+			k[at] = (by * (k[at] as Quaternion)).normalized()
+		turns.append(k)
+	out["turns"] = turns
+	out["turned"] = wrapf(float(c.get("turned", 0.0)) + degrees, -180.0, 180.0)
+	return out
 
 
 ## A number with at most `places` after the point, no trailing zeros.

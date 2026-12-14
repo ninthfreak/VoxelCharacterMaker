@@ -129,7 +129,7 @@ static func _files(t: TestReport) -> void:
 		and Animations.display_name("made_up") == "Made up" and Animations.names().size() == 6,
 		"the game finds it by its id, after the six keyed clips, which are still six")
 	t.check(MotionClips.to_text(got) == FileAccess.get_file_as_string(WORK + "/made_up.json")
-		and FileAccess.get_file_as_string(WORK + "/made_up.json").count("\n") == 19,
+		and FileAccess.get_file_as_string(WORK + "/made_up.json").count("\n") == 20,
 		"written again it is the same text, a key to a line")
 
 	t.group("motion clips: between two keys, the short way round")
