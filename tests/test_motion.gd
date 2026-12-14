@@ -1,0 +1,268 @@
+class_name TestMotion
+extends RefCounted
+
+## Animation clips kept as files (runtime/motion_clips.gd): read, written, sampled and played beside the keyed ones.
+
+const WORK := "user://test_motion_clips"
+
+
+static func run(t: TestReport, library: LowpolyLibrary) -> void:
+	_cleanup()                                       # what a run that was stopped left behind
+	_turns(t)
+	_files(t)
+	_playing(t, library)
+	_cleanup()
+
+
+static func _cleanup() -> void:
+	var d := DirAccess.open(WORK)
+	if d != null:
+		for file in d.get_files():
+			d.remove(file)
+		DirAccess.remove_absolute(WORK)
+	MotionClips.dir = MotionClips.DIR
+	MotionClips.read_again()
+
+
+## How far apart two turns are, in degrees.
+static func _apart(a: Quaternion, b: Quaternion) -> float:
+	var d := a.inverse() * b                         # not angle_to: an arc cosine near 1 is good to a twentieth of a degree
+	return rad_to_deg(2.0 * atan2(Vector3(d.x, d.y, d.z).length(), absf(d.w)))
+
+
+## The largest difference between two poses, part by part, as turns (degrees), and in how they stand.
+static func _pose_apart(a: Dictionary, b: Dictionary) -> float:
+	var worst := 0.0
+	var parts := {}
+	for p in a.keys():
+		parts[p] = true
+	for p in b.keys():
+		parts[p] = true
+	for p in parts.keys():
+		var va: Vector3 = a.get(p, Vector3.ZERO)
+		var vb: Vector3 = b.get(p, Vector3.ZERO)
+		if String(p) == LowpolyPose.GROUND:
+			worst = maxf(worst, (va - vb).length())
+		else:
+			worst = maxf(worst, _apart(MotionClips.turn(va), MotionClips.turn(vb)))
+	return worst
+
+
+## A keyed clip written out as a file's clip: a key for every thirtieth of a second.
+static func as_file_clip(name: String) -> Dictionary:
+	var c := Animations.clip(name)
+	var parts: Array[String] = []
+	for part in LowpolyLibrary.PARTS:
+		if not part.begins_with("clavicle_"):
+			parts.append(part)
+	var loop := bool(c["loop"])
+	var steps := int(round(float(c["length"]) * MotionClips.RATE))
+	var turns: Array = []
+	var ground: Array = []
+	for k in (steps if loop else steps + 1):
+		var pose := Animations.sample(name, k / MotionClips.RATE)
+		var key: Array = []
+		for part in parts:
+			key.append(MotionClips.turn(pose.get(part, Vector3.ZERO)))
+		turns.append(key)
+		ground.append(pose.get(LowpolyPose.GROUND, Vector3.ZERO))
+	return MotionClips.make(String(c["label"]) + ", as a file", parts, turns, ground, loop, bool(c["travels"]))
+
+
+static func _turns(t: TestReport) -> void:
+	t.group("motion clips: a turn and a pose's three angles are the same thing")
+	var worst := 0.0
+	var back := 0.0
+	var cases := [Vector3(24, 0, 0), Vector3(-100, 0, 0), Vector3(90, 0, 0), Vector3(-90, 30, 0), Vector3(20, -35, 50),
+		Vector3(0, 0, -170), Vector3(95, 10, -12), Vector3(-44, 170, 8), Vector3(135, -60, 100)]
+	for part in ["pelvis", "chest", "head", "upper_arm_L", "upper_arm_R", "shin_L", "foot_R", "hand_L"]:
+		for deg in cases:
+			var q := MotionClips.turn(deg)
+			var rule := LowpolyRig.godot_basis(LowpolyPose.limb_turn(part, deg)).get_rotation_quaternion()
+			worst = maxf(worst, _apart(q, rule))
+			back = maxf(back, _apart(q, MotionClips.turn(MotionClips.angles(q))))
+	t.check(worst < 1e-3, "a turn made from a pose's angles is the turn the posing rule makes of them (every kind of part)",
+		"%.5f degrees apart at most" % worst)
+	t.check(back < 1e-2, "and written back as angles it is the same turn, past a right angle and at one too",
+		"%.5f degrees apart at most" % back)
+	var a := {"thigh_L": Vector3(-170, 0, 0), "chest": Vector3(0, 20, 0), LowpolyPose.GROUND: Vector3(1, -1, 0)}
+	var b := {"thigh_L": Vector3(170, 0, 0), "head": Vector3(10, 0, 0), LowpolyPose.GROUND: Vector3(1, 1, 2)}
+	var mid := MotionClips.blend(a, b, 0.5)
+	t.check(_apart(MotionClips.turn(mid["thigh_L"]), MotionClips.turn(Vector3(180, 0, 0))) < 1e-2
+		and _apart(MotionClips.turn(mid["chest"]), MotionClips.turn(Vector3(0, 10, 0))) < 1e-2
+		and _apart(MotionClips.turn(mid["head"]), MotionClips.turn(Vector3(5, 0, 0))) < 1e-2
+		and (mid[LowpolyPose.GROUND] as Vector3).is_equal_approx(Vector3(1, 0, 1)),
+		"a blend of two poses turns each part the short way (170 back to 170 forward goes through 180, not through 0), " +
+		"a part one of them leaves out from no turn, and moves how it stands evenly")
+	t.check(MotionClips.blend(a, b, 0.0) == a and MotionClips.blend(a, b, 1.0) == b, "at its ends a blend is the pose itself")
+
+
+static func _files(t: TestReport) -> void:
+	t.group("motion clips: a clip is read from and written to a file")
+	MotionClips.dir = WORK
+	MotionClips.read_again()
+	t.check(MotionClips.names().is_empty() and MotionClips.clip("nothing").is_empty() and Animations.clip("nothing").is_empty(),
+		"a folder that is not there holds no clips, and that is no error")
+	# three keys: the left shin a third of a turn further back at each, so that the loop closes the short way
+	var parts: Array[String] = ["shin_L", "chest"]
+	var turns: Array = []
+	var ground: Array = []
+	for k in 3:
+		turns.append([MotionClips.turn(Vector3(-120.0 * k, 0, 0)), MotionClips.turn(Vector3(0, 10.0 * k, 0))])
+		ground.append(Vector3(1, -1, 0.5 * k))
+	var made := MotionClips.make("Made up", parts, turns, ground, true, false, 30.0, "made_up.dae")
+	var wrote := MotionClips.write("made_up", made)
+	t.check(wrote == "" and FileAccess.file_exists(WORK + "/made_up.json"), "a clip is written as its id's file", wrote)
+	var got := MotionClips.clip("made_up")
+	var same: bool = not got.is_empty() and got["label"] == "Made up" and got["from"] == "made_up.dae" and bool(got["loop"]) \
+		and not bool(got["travels"]) and got["parts"] == parts and (got["turns"] as Array).size() == 3 \
+		and is_equal_approx(float(got["length"]), 0.1)
+	var off := 0.0
+	if same:
+		for k in 3:
+			for i in 2:
+				off = maxf(off, _apart(got["turns"][k][i], turns[k][i]))
+	t.check(same and off < 0.01 and got["ground"] == ground, "and read back the same: its label, where it came from, " +
+		"its three keys (a tenth of a second, looping)", "%.4f degrees apart at most" % off)
+	t.check(MotionClips.names() == ["made_up"] and Animations.file_names() == ["made_up"]
+		and Animations.all_names() == Animations.names() + ["made_up"] and Animations.clip("made_up") == got
+		and Animations.display_name("made_up") == "Made up" and Animations.names().size() == 6,
+		"the game finds it by its id, after the six keyed clips, which are still six")
+	t.check(MotionClips.to_text(got) == FileAccess.get_file_as_string(WORK + "/made_up.json")
+		and FileAccess.get_file_as_string(WORK + "/made_up.json").count("\n") == 19,
+		"written again it is the same text, a key to a line")
+
+	t.group("motion clips: between two keys, the short way round")
+	var at_keys := 0.0
+	for k in 3:
+		var pose := Animations.sample("made_up", k / 30.0)
+		at_keys = maxf(at_keys, _apart(MotionClips.turn(pose["shin_L"]), turns[k][0]))
+		at_keys = maxf(at_keys, absf((pose[LowpolyPose.GROUND] as Vector3).z - 0.5 * k))
+	t.check(at_keys < 0.01, "at a key's own moment, the key")
+	var between := Animations.sample("made_up", 0.5 / 30.0)
+	t.check(_apart(MotionClips.turn(between["shin_L"]), MotionClips.turn(Vector3(-60, 0, 0))) < 0.01
+		and _apart(MotionClips.turn(between["chest"]), MotionClips.turn(Vector3(0, 5, 0))) < 0.01
+		and is_equal_approx((between[LowpolyPose.GROUND] as Vector3).z, 0.25),
+		"half way between two keys, half way round, and how it stands half way")
+	var seam := Animations.sample("made_up", 2.5 / 30.0)
+	t.check(_apart(MotionClips.turn(seam["shin_L"]), MotionClips.turn(Vector3(-300, 0, 0))) < 0.01,
+		"from its last key back to its first a looping clip goes on round (240 to 360), not back the way it came",
+		"the shin is %.1f degrees from where it should be" % _apart(MotionClips.turn(seam["shin_L"]), MotionClips.turn(Vector3(-300, 0, 0))))
+	t.check(_pose_apart(Animations.sample("made_up", 0.1 + 0.5 / 30.0), between) < 0.01
+		and _pose_apart(Animations.sample("made_up", -0.1 + 0.5 / 30.0), between) < 0.01, "and round again, before its start too")
+	var once := MotionClips.make("Once", parts, turns, ground, false, false)
+	t.check(is_equal_approx(float(once["length"]), 2.0 / 30.0)
+		and _apart(MotionClips.turn(Animations.sample(once, 5.0)["shin_L"]), turns[2][0]) < 0.01
+		and _apart(MotionClips.turn(Animations.sample(once, -1.0)["shin_L"]), turns[0][0]) < 0.01,
+		"a clip that does not loop ends on its last key and holds it; before its start, its first")
+
+	t.group("motion clips: what is not a clip is not read")
+	var good: Dictionary = JSON.parse_string(MotionClips.to_text(made))
+	var bad := {
+		"a format from another version": func(d: Dictionary) -> void: d["format"] = 2,
+		"a part there is not": func(d: Dictionary) -> void: d["parts"] = ["shin_L", "tail"],
+		"a part a clip cannot turn (a clavicle follows its arm)": func(d: Dictionary) -> void: d["parts"] = ["shin_L", "clavicle_L"],
+		"a key with a number missing": func(d: Dictionary) -> void: (d["turns"][1] as Array).pop_back(),
+		"a key that does not say how it stands": func(d: Dictionary) -> void: (d["ground"] as Array).pop_back(),
+		"no keys": func(d: Dictionary) -> void: d["turns"] = []; d["ground"] = [],
+		"a turn of no length": func(d: Dictionary) -> void: d["turns"][0] = [0, 0, 0, 0, 0, 0, 0, 1],
+	}
+	t.check(not MotionClips.from_data(good).is_empty(), "the made-up clip's own text is a clip")
+	for what in bad.keys():
+		var d: Dictionary = good.duplicate(true)
+		(bad[what] as Callable).call(d)
+		t.check(MotionClips.from_data(d).is_empty() and not MotionClips.last_error().is_empty(), "not read: " + String(what),
+			MotionClips.last_error())
+	t.check(MotionClips.write("Made Up", made) != "" and MotionClips.id_from("Crouched Sneaking Left.dae") == "crouched_sneaking_left"
+		and MotionClips.id_from("walking (1).dae") == "walking_1" and MotionClips.valid_id("walking_1")
+		and not MotionClips.valid_id("") and MotionClips.id_from("---.dae") == "clip",
+		"an id is small letters, digits and _, made from a file's name")
+	# a file with a keyed clip's name does not take its place
+	MotionClips.write("walk", made)
+	t.check(Animations.clip("walk").has("keys") and Animations.file_names() == ["made_up"],
+		"a file named as a keyed clip does not take the keyed clip's place, and is not listed")
+	MotionClips.remove("walk")
+	t.check(MotionClips.remove("made_up") == "" and MotionClips.names().is_empty() and MotionClips.remove("made_up") != "",
+		"a clip is removed with its file; removing what is not there says so")
+
+	t.group("motion clips: the clips in the game's own folder")
+	MotionClips.dir = MotionClips.DIR
+	MotionClips.read_again()
+	var broken: Array[String] = []
+	var d := DirAccess.open(MotionClips.DIR)
+	if d != null:
+		for file in d.get_files():
+			if file.ends_with(".json") and MotionClips.read_file(MotionClips.DIR + "/" + file).is_empty():
+				broken.append("%s (%s)" % [file, MotionClips.last_error()])
+			elif file.ends_with(".json") and not MotionClips.valid_id(file.get_basename()):
+				broken.append("%s (not an id)" % file)
+	t.check(broken.is_empty(), "every file in assets/lowpoly/animations is a clip (%d of them)" % MotionClips.names().size(),
+		", ".join(broken))
+
+
+static func _playing(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("motion clips: a file's clip plays as a keyed one does")
+	MotionClips.dir = WORK
+	MotionClips.read_again()
+	var walk := as_file_clip(Animations.WALK)
+	MotionClips.write("walk_file", walk)
+	MotionClips.write("land_file", as_file_clip(Animations.LAND))
+	var worst := 0.0
+	for k in 30:
+		worst = maxf(worst, _pose_apart(Animations.sample("walk_file", k / 30.0), Animations.sample(Animations.WALK, k / 30.0)))
+	var mid := 0.0
+	for k in 60:
+		mid = maxf(mid, _pose_apart(Animations.sample("walk_file", (k + 0.5) / 60.0), Animations.sample(Animations.WALK, (k + 0.5) / 60.0)))
+	t.check(worst < 0.01 and mid < 1.0, "the keyed walk written as a file is the walk at every thirtieth of a second, " +
+		"and within a degree of it between", "%.4f at the keys, %.3f between" % [worst, mid])
+	var w := Wardrobe.create_default()
+	var who := GameCharacter.new()
+	who.setup(w, "traveler")
+	var keyed := who.cycle_distance(Animations.WALK)
+	var filed := who.cycle_distance("walk_file")
+	var way := who.cycle_travel("walk_file")
+	t.check(absf(filed - keyed) < 0.02 * keyed and absf(way.x) < 0.005 and absf(way.y - filed) < 1e-4
+		and who.cycle_distance("land_file") == 0.0,
+		"and carries the traveler as far in a cycle, straight ahead (%.3f m; keyed %.3f); a clip that does not travel, nowhere" % [filed, keyed])
+	# a sidestep: the same walk with the hips turned a quarter turn to the figure's left goes to its left
+	var side := walk.duplicate(true)
+	var hip := (side["parts"] as Array).find("pelvis")
+	for key in (side["turns"] as Array):
+		key[hip] = MotionClips.turn(Vector3(0, 90, 0)) * (key[hip] as Quaternion)
+	var gone := Animations.cycle_travel(side, who.rig.figure)
+	t.check(absf(gone[0] - filed) < 0.02 * filed and absf(gone[1]) < 0.01
+		and absf(Animations.cycle_distance(side, who.rig.figure) - filed) < 0.02 * filed,
+		"a clip may go any way over the ground: that walk with the hips turned a quarter turn to the left goes as far, to the figure's left",
+		"%.3f m to its left, %.3f forward" % [gone[0], gone[1]])
+	who.play(Animations.RUN, 0.0)
+	who.animator.advance(0.2)
+	var from := who.rig.current_pose()
+	who.play("walk_file", 0.2)
+	t.check(who.animation == "walk_file" and who.animator.playing and _pose_apart(who.rig.current_pose(), from) < 1e-3,
+		"the traveler plays it by its id, starting from the pose it had")
+	who.animator.advance(0.1)
+	var part_way := who.rig.current_pose()
+	var to := Animations.sample("walk_file", 0.1)
+	var far := 0.0
+	for part in to.keys():
+		if String(part) == LowpolyPose.GROUND:
+			continue
+		var a := MotionClips.turn(from.get(part, Vector3.ZERO))
+		var b := MotionClips.turn(to[part])
+		var m := MotionClips.turn(part_way.get(part, Vector3.ZERO))
+		far = maxf(far, _apart(a, m) + _apart(m, b) - _apart(a, b))       # 0 when it is on the short way between
+	t.check(far < 0.05, "half way through the crossfade every part is on the short way from the run to the walk",
+		"%.3f degrees off it at most" % far)
+	who.animator.advance(0.2)
+	t.check(_pose_apart(who.rig.current_pose(), Animations.sample("walk_file", 0.3)) < 1e-3, "after it, the clip itself")
+	who.animator.advance(1.0)
+	t.check(who.animator.playing and _pose_apart(who.rig.current_pose(), Animations.sample("walk_file", 0.3)) < 1e-2,
+		"and on round its loop")
+	var ended: Array = []
+	who.animator.finished.connect(func(n: String) -> void: ended.append(n))
+	who.play("land_file", 0.0)
+	who.animator.advance(0.5)
+	var last := Animations.sample(Animations.LAND, 0.4)
+	t.check(not who.animator.playing and ended == ["land_file"] and _pose_apart(who.rig.current_pose(), last) < 0.01,
+		"a file's clip that does not loop says when it is over and holds its last pose")
+	who.free()

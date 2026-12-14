@@ -63,6 +63,7 @@ func _initialize() -> void:
 	TestArchetype.run(_report, _library)
 	TestHair.run(_report, _library)
 	TestAnimation.run(_report, _library)
+	TestMotion.run(_report, _library)
 	TestHeldItems.run(_report, _library)
 	TestHats.run(_report, _library)
 	TestGlasses.run(_report, _library)

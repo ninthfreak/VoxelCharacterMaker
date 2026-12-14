@@ -253,8 +253,10 @@ static func _animator(t: TestReport, library: LowpolyLibrary) -> void:
 	a.play(Animations.WALK, 0.2)
 	t.check(_close(rig.current_pose(), {}, 0.0) < 1e-6, "a clip starts from the pose the figure had (the crossfade's start)")
 	a.advance(0.1)
-	var half := Poses.blend({}, Animations.sample(Animations.WALK, 0.1), 0.5)
+	var half := MotionClips.blend({}, Animations.sample(Animations.WALK, 0.1), 0.5)
 	t.check(_close(rig.current_pose(), half, 0.0) < 1e-4, "half way through the crossfade, half way to the clip")
+	t.check(_close(half, Poses.blend({}, Animations.sample(Animations.WALK, 0.1), 0.5), 0.0) < 0.5,
+		"turning the short way, which for a walk's small angles is within half a degree of half of each angle")
 	a.advance(0.3)
 	t.check(_close(rig.current_pose(), Animations.sample(Animations.WALK, 0.4), 0.0) < 1e-6,
 		"after it, the clip itself")

@@ -154,6 +154,16 @@ func cycle_distance(clip_name: String) -> float:
 	return float(_distances[clip_name])
 
 
+## Which way a cycle carries it: Vector2(to its left, forward), meters. A keyed clip goes straight ahead; a clip
+## from a motion file may be a sidestep (Animations.cycle_travel).
+func cycle_travel(clip_name: String) -> Vector2:
+	var f: LowpolyFigure = rig.figure if rig != null else null
+	if f == null:
+		return Vector2.ZERO
+	var v := Animations.cycle_travel(clip_name, f)
+	return Vector2(v[0], v[1])
+
+
 ## Stop the animation; the figure keeps the pose it has.
 func stop() -> void:
 	animation = ""
