@@ -175,6 +175,23 @@ static func _bringing_in(t: TestReport, ed: CharacterEditor) -> void:
 		str(Animations.file_names()))
 	t.check(ws._said.text.contains("Brought in 2 clips") and ws._said.text.contains("Not brought in: notes.dae: it"),
 		"and the tab says how many came in, and why the one that did not", ws._said.text)
+	# two files whose names would give one id: "idle (2).dae" beside "Idle.dae", which is idle_2 already
+	MotionFixture.write(folder + "/idle (2).dae", "both")
+	came = ws.bring_in(PackedStringArray([folder + "/idle (2).dae"]))
+	var mine := Animations.clip("idle_2")
+	var other := Animations.clip("idle_2_2")
+	t.check(came == 1 and Animations.file_names() == ["idle_2", "idle_2_2", "march", "whole"] and String(mine["from"]) == "Idle.dae"
+		and not other.is_empty() and String(other["from"]) == "idle (2).dae" and not ws._said.text.contains("again"),
+		"a file whose name would give it another file's clip's id gets a number: it does not replace that clip",
+		"%s; %s" % [str(Animations.file_names()), ws._said.text])
+	came = ws.bring_in(PackedStringArray([folder + "/Idle.dae", folder + "/idle (2).dae"]))
+	t.check(came == 2 and Animations.file_names() == ["idle_2", "idle_2_2", "march", "whole"]
+		and String(Animations.clip("idle_2")["from"]) == "Idle.dae" and String(Animations.clip("idle_2_2")["from"]) == "idle (2).dae"
+		and ws._said.text.contains("2 of them again"),
+		"and each, brought in again, replaces its own clip", "%s; %s" % [str(Animations.file_names()), ws._said.text])
+	MotionClips.remove("idle_2_2")
+	ws.chosen = "idle_2"
+	ws.refresh()
 	# the Character tab's Animation menu offers them
 	ed.show_tab("Character")
 	var offered: Array[String] = []

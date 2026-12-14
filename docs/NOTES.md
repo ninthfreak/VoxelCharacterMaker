@@ -5602,11 +5602,20 @@ trial (4zzzzt, "How the fit works"), in GDScript, with these differences:
   under it). The sneak is the case for turning: its body faces 158 degrees round, and it travels to its own left.
 - **Any units.** Every length is scaled by our pelvis height over the file's hips height at rest, so a file in
   centimeters and one in meters fit the same.
-- **A foot is planted within 4 cm of the lowest any foot goes** (the trial: 2 cm), and slower than 0.35 m/s. The
-  sneak's still feet stand 2.0 to 2.5 cm up, and at 2 cm fourteen of its frames had no foot planted.
-- **A loop is found**: the last frame is the first again, every joint within 10 degrees (the idle's ends are 4.7
-  apart). The repeat is dropped. The first frame of a loop takes its foot's speed from across the loop's end.
-- **Neither foot planted is a flight**: the figure is held as high as its lower sole is in the file.
+- **A foot is planted within 4 cm of the ground** (the trial: 2 cm), and slower than 0.35 m/s. The sneak's still
+  feet stand 2.0 to 2.5 cm up, and at 2 cm fourteen of its frames had no foot planted.
+- **The ground is where the file's rest pose stands**, or up to 3 cm under it where a foot that is still goes lower
+  (the trial: as low as any foot goes). A toe that dips in passing does not lower it, nor a foot lying on its
+  side after a roll (6 cm under, in the fall into a roll: the figure then stood 6 cm in the air at the end); and
+  feet that hang still in the air do not raise it (the falling idle's hang 9 cm up, and were taken for planted).
+- **A loop is found**: the last frame is the first again, every joint within 20 degrees. The repeat is dropped. The
+  first frame of a loop takes its foot's speed from across the loop's end. (Of the 22 files, the loops' ends are 0
+  to 5 degrees apart, three cycles cut a little short 11 to 15, and everything else 69 or more.)
+- **Neither foot planted: in the air, or rolling.** The figure is held as high as its lower sole is in the file;
+  and never lower than keeps all of it out of the ground, so in a roll it rests on its back and its head (the
+  game stands a figure by a foot: that foot is held that much higher). It is not lifted in a moment: the keys
+  before and after rise to it and come down from it, at 2.5 m/s at most. The fall into a roll had its head and
+  shoulders under the ground; it now rolls on it.
 - **The fit is made once, on one body** (androgynous average, round head, bare), for every body.
 
 **3. The Animations tab** (`editor/workspaces/animations_workspace.gd`; SPEC.md section 8 says what is on it).
@@ -5616,23 +5625,36 @@ trial (4zzzzt, "How the fit works"), in GDScript, with these differences:
   remembers it, with the folder the files came from, in the editor's state. A motion file with its own skin needs
   none. Mixamo's own words for the two are "with skin" and "without skin".
 - **Names.** A clip is named after its file. One named as a built-in clip gets a number in its id and its name
-  ("idle_2", "Idle 2"), so that the Character tab's Animation menu does not list two Idles.
+  ("idle_2", "Idle 2"), so that the Character tab's Animation menu does not list two Idles. So does one whose id
+  another file's clip has: the game's old files have "idle.dae" beside "idle (2).dae", and the second brought in
+  replaced the first until this was tried. A file brought in again still gets the id it got before.
 - **Clips are files, written at once**: not in the wardrobe, not under Ctrl+Z. Remove asks first.
 - The Character tab's Animation menu lists the files' clips after the six.
 
-**What the game's old files give** (bare reference body; "the file" is the file's own body):
+**What the game's old files give.** All 22 of them (`bodies/animations/` in the game's history, the commit before
+its `87c6484`) are read and fitted, with `fem.dae` there as the body file. On the bare reference body ("the file"
+is the file's own body):
 
 | file | keys | length | loops | its hips face | a cycle carries it |
 |---|---|---|---|---|---|
 | walking | 31 | 1.03 s | yes | ahead | 0.77 m forward (the file: 0.78) |
-| running | 21 | 0.70 s | yes | ahead | 1.32 m forward (the file: 1.41); a flight of 1 unit |
-| crouched_sneaking_left | 38 | 1.27 s | yes | 158 degrees to its right | 0.57 m to its right, 0.08 back; hips ahead: 0.50 m to its left, 0.29 forward |
-| idle | 112 | 3.73 s | yes | 39 degrees to its right | |
-| jumping_up | 8 | 0.23 s | no | 39 degrees to its right | a flight of 2.4 units at its end |
-| hard_landing | 61 | 2.00 s | no | ahead | a flight of 2.3 units at its start |
-| run_to_stop | 23 | 0.73 s | no | 20 degrees to its right | |
-| left_turn | 31 | 1.03 s | yes | 43 degrees to its right | (the file turns on the spot and ends as it began) |
-| falling_idle | 20 | 0.67 s | yes | 43 degrees to its right | |
+| running | 21 | 0.70 s | yes | ahead | 1.32 m forward (the file: 1.41); a flight of 0.9 units |
+| crouched sneaking left | 38 | 1.27 s | yes | 158 degrees to its right | 0.57 m to its right, 0.08 back; hips ahead: 0.50 m to its left, 0.29 forward |
+| crouched sneaking right | 32 | 1.07 s | yes | 162 degrees to its left | 0.54 m to its left (the file: 0.51) |
+| left cover sneak | 34 | 1.13 s | yes | 168 degrees to its right | 0.60 m to its right (the file: 0.57) |
+| right cover sneak | 33 | 1.10 s | yes | 168 degrees to its left | 0.61 m to its left (the file: 0.55) |
+| idle, idle (2) to (5) | 68 to 300 | 2.27 to 10 s | yes | 39 to 51 degrees to its right; (4) and (5): 175 and 155 | |
+| left turn, right turn | 31, 26 | 1.03, 0.87 s | yes | 43 degrees to its right | (the files turn on the spot and end as they began) |
+| falling idle | 20 | 0.67 s | yes | 43 degrees to its right | in the air, 2.2 units up |
+| jumping up | 8 | 0.23 s | no | 39 degrees to its right | a flight of 2.2 units at its end |
+| hard landing | 61 | 2.00 s | no | ahead | a flight of 2.2 units at its start |
+| falling to roll | 55 | 1.80 s | no | 51 degrees to its right | held up to 12 units up in the roll (the file goes 1.30 m forward) |
+| run to stop | 23 | 0.73 s | no | 20 degrees to its right | (the file goes 0.36 m forward) |
+| cover to stand, and (2) | 40, 42 | 1.30, 1.37 s | no | 76, 81 degrees to its right | |
+| stand to cover, and (2) | 27, 29 | 0.87, 0.93 s | no | 107, 116 degrees to its right | |
+
+Reading a file takes about 6 ms; fitting it 3 to 30, and a roll about 100 (it is posed corner by corner to keep it
+out of the ground).
 
 Against the trial's Python, on the traveler, before the changes above: every part but the feet within 0.001
 degrees, the feet within 0.01 (walk) and 0.4 (run: the scaling), the planted flags the same.
@@ -5640,21 +5662,35 @@ degrees, the feet within 0.01 (walk) and 0.4 (run: the scaling), the planted fla
 **Checks.** `tests/test_motion.gd` (a clip as a file: written, read back, sampled, blended, played by name, the
 travel), `tests/test_motion_fit.gd` (the reader and the fit, on a made-up body with Mixamo's joint names marching
 on the spot, `tests/motion_fixture.gd`: the limbs point where the file's do, a standing foot is planted and flat,
-centimeters and meters fit the same, a file with no rest pose is refused and says why) and
-`tests/test_animations_tab.gd` (the tab, with real mouse clicks). The fit's checks were tried against a broken
-fit (the limb correction turned round, the planted speed a hundred times too high): three failed, as they should.
-No motion file of Mixamo's is in the repository: the tests make their own.
+centimeters and meters fit the same, a file with no rest pose is refused and says why, a fall hangs in the air, a
+tumble never goes under the ground and is not lifted in a moment) and `tests/test_animations_tab.gd` (the tab,
+with real mouse clicks). The fit's checks were tried against a broken fit (the limb correction turned round, the
+planted speed a hundred times too high, the ground's bound, the lift and its ramp each taken out): each failed
+as it should. No motion file of Mixamo's is in the repository: the tests make their own.
 
 **Weak spots, not fixed**
 
 - **The planted foot still slides 4 to 6 cm in a step** (4zzzzt): only turns are carried over.
 - **Skirts** break in the fitted run and open in the sneak (4zzzzt); `check.py` tries clothes in the six keyed
   clips only, so nothing holds cloth to a file's clip.
-- **Planted is a guess** from two numbers (4 cm, 0.35 m/s). A motion whose feet hang still in the air (the falling
-  idle) has them taken for planted, so its feet are flat and it stands on the ground; the game would play it on a
-  figure it holds in the air, where that does not show.
+- **Planted is a guess** from three numbers (4 cm, 0.35 m/s, and a ground no more than 3 cm under the rest pose).
+  It takes the file's body to move over the ground as Mixamo writes it. **A file downloaded "in place"** (its
+  travel taken out) has no foot that is ever still, so no key names a foot: it plays, standing on whichever foot is
+  lower, but the clip does not know how far a cycle carries it. Not tried: none of the game's files is one.
+- **The hands and the head go into the ground in a deep crouch.** In the hard landing the file's body puts its
+  hands on the ground and bows its small head near it, both feet planted. On ours the right hand goes 14 cm
+  under, the left 10, and the head, twice the size, 7, for about a second (measured on the bare reference body;
+  a picture of it was sent to the owner). A figure with a foot planted is not lifted: its feet would leave the
+  ground instead. The real cure is to bend the arms until the hands rest on the ground (the two-handed hold has
+  such a solve); not built. Of the other 21 files, none goes more than 1.5 cm under but one key of a cover to
+  stand (5 cm).
+- **In a roll the cloak goes under the ground**, and a foot for a moment: the figure is kept out of the ground as
+  the bare reference body, not as each character is dressed.
+- **A clip that plays once does not say how far it goes** (run to stop: 0.36 m in the file; fall into a roll:
+  1.30 m). `cycle_travel` answers for loops only; the game moves the node by its own numbers.
 - **A jump's rise is not carried over**: the file's travel is dropped, upward too. A flight is only as high as the
-  feet are above the lowest any foot goes.
+  lower foot is above the ground in the file.
+- Two files whose names have no letter or digit in them ("---.dae") are both "clip", "clip_2": named, not lost.
 - **Hands are one part**: fingers are dropped, the hands stay open.
 - **No FBX**, no glTF. Mixamo writes COLLADA; another tool's joint names would need a table of their own
   (`MotionFit.JOINT`).

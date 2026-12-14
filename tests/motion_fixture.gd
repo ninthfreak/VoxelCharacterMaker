@@ -43,6 +43,12 @@ const JOINTS := {
 	"RightToeBase": ["RightFoot", Vector3(-0.09, 0.01, 0.13)],
 	"RightToe_End": ["RightToeBase", Vector3(-0.09, 0.0, 0.20)],
 }
+## Two other motions, for the next file written (set back after): the whole body held this far above where it
+## stands (meters: a fall, its feet never on the ground), and the whole body turned head over heels about its hips,
+## once round in a cycle (a tumble: half way, its feet are in the air and its head is the lowest thing).
+static var raised := 0.0
+static var tumble := false
+
 ## Joints that do not lie along the world's axes at rest, as Mixamo's legs do not: a turn about z, in degrees.
 const REST_TURNED := {"LeftUpLeg": 180.0, "LeftLeg": 180.0, "RightUpLeg": 180.0, "RightLeg": 180.0}
 
@@ -108,6 +114,12 @@ static func world(frame: int, units: float = 1.0, faces: float = 0.0) -> Diction
 		if not up.is_empty():
 			origin = (out[up] as Transform3D).origin + turn_of(up, frame, faces) * (origin - (at_rest[up] as Transform3D).origin)
 		out[joint] = Transform3D(basis, origin)
+	if tumble or raised != 0.0:
+		var about: Vector3 = (at_rest["Hips"] as Transform3D).origin
+		var over := Basis(Vector3.RIGHT, TAU * float(frame % CYCLE) / CYCLE) if tumble else Basis.IDENTITY
+		for joint in JOINTS:
+			var was: Transform3D = out[joint]
+			out[joint] = Transform3D(over * was.basis, about + over * (was.origin - about) + Vector3(0, raised * units, 0))
 	return out
 
 

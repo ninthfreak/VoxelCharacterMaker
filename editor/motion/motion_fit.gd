@@ -18,6 +18,8 @@ extends RefCounted
 ## The file's travel over the ground is dropped: the game moves the node. Every key says which foot the figure stands
 ## on (LowpolyPose, "on the ground"), so the game's own rule stands it there, and Animations.cycle_travel can tell
 ## how far a cycle carries it.
+## With no foot planted the figure is in the air, as high as its lower foot is in the file; or it is rolling, and
+## rests on whatever is lowest: it is never held lower than keeps all of it out of the ground.
 ##
 ## Feet have a rule of their own. The file's foot is short, stands on a raised heel and rolls far over its toes; ours
 ## is long and flat with no toe joint, and the file's tilt would drive its toe under the ground. So a foot is planted
@@ -50,14 +52,19 @@ const SIDES := {"L": "Left", "R": "Right"}
 ## moves over the ground slower than this (meters a second): a toe that skims the ground is not planted.
 const PLANTED_HEIGHT := 0.04
 const PLANTED_SPEED := 0.35
+## a figure lifted clear of the ground (a roll) rises and comes down no faster than this (meters a second)
+const LIFT_SPEED := 2.5
+## how far under where its rest pose stands a file's ground can be (meters, at our figure's size)
+const FLOOR_UNDER := 0.03
 ## a planted foot rests on its heel only where the file lifts its toe this far (degrees); else on its toe
 const HEEL_FROM := 8.0
 ## a foot in the air is kept this far off the ground (meters)
 const CLEAR := 0.012
 ## both feet off the ground: the figure is lifted only when the lower one is this far up (meters)
 const LIFT_FROM := 0.008
-## a motion loops when its last frame is its first again, every joint within this (degrees)
-const LOOP_WITHIN := 10.0
+## a motion loops when its last frame is its first again, every joint within this (degrees). Of the game's 22 old
+## motion files the loops' ends are 0 to 5 apart, three cycles cut a little short 11 to 15, and the rest 69 or more.
+const LOOP_WITHIN := 20.0
 ## a looping motion travels when it carries its own body this far in a cycle (meters, at our figure's size)
 const TRAVELS_FROM := 0.1
 
@@ -201,13 +208,9 @@ static func fit(motion: ColladaMotion, rest: Dictionary, figure: LowpolyFigure, 
 	var loop := apart <= LOOP_WITHIN
 	var picked := count - 1 if loop else count        # a loop's last frame is its first again
 
-	var floor_at := INF
-	for f in count:
-		for side in SIDES.keys():
-			floor_at = minf(floor_at, float(soles[f][side]))
 	# a loop's first frame comes after its last but one, a cycle's travel back
 	var cycle: Vector3 = (hips[count - 1] as Vector3) - (hips[0] as Vector3)
-	var stands := func(f: int, side: String) -> bool:
+	var slow := func(f: int, side: String) -> bool:
 		var before := maxi(f - 1, 0)
 		var after := mini(f + 1, count - 1)
 		var a: Vector3 = balls[before][side]
@@ -216,8 +219,22 @@ static func fit(motion: ColladaMotion, rest: Dictionary, figure: LowpolyFigure, 
 		if loop and f == 0 and count > 2:
 			a = (balls[count - 2][side] as Vector3) - cycle
 			between = 2
-		var speed := Vector2(b.x - a.x, b.z - a.z).length() / (step * between)
-		return float(soles[f][side]) - floor_at < PLANTED_HEIGHT and speed < PLANTED_SPEED
+		return Vector2(b.x - a.x, b.z - a.z).length() / (step * between) < PLANTED_SPEED
+	# The ground is where the feet stand in the file's rest pose, or a little under it (FLOOR_UNDER) where a foot that
+	# is still goes lower: a toe that dips in passing does not lower it, nor a foot lying on its side after a roll,
+	# and feet that hang still in the air (a fall) do not raise it. (No foot ever still: as low as any foot goes.)
+	var floor_at := INF
+	var lowest_at := INF
+	for f in count:
+		for side in SIDES.keys():
+			lowest_at = minf(lowest_at, float(soles[f][side]))
+			if bool(slow.call(f, side)):
+				floor_at = minf(floor_at, float(soles[f][side]))
+	if floor_at == INF:
+		floor_at = lowest_at
+	floor_at = clampf(floor_at, -FLOOR_UNDER, 0.0)
+	var stands := func(f: int, side: String) -> bool:
+		return float(soles[f][side]) - floor_at < PLANTED_HEIGHT and bool(slow.call(f, side))
 
 	var keys: Array = []
 	var ground: Array = []
@@ -283,8 +300,43 @@ static func fit(motion: ColladaMotion, rest: Dictionary, figure: LowpolyFigure, 
 	parts.assign(ORDER)
 	var rate := snappedf((count - 1) / seconds, 0.001)
 	var clip := MotionClips.make(label, parts, keys, ground, loop, loop and file_travel.length() >= TRAVELS_FROM, rate, from)
+	# A key with no foot planted rests on whatever is lowest (a roll: its back, its head). The game stands a figure by
+	# its lower foot, so that foot is held as high as keeps the rest of the figure out of the ground.
+	var the_feet := LowpolyPose.feet(figure)
+	var stood: Array = clip["ground"]
+	var n := stood.size()
+	var lifts := PackedFloat32Array()
+	for k in n:
+		var lift: float = (stood[k] as Vector3).z
+		if not (flags[k][0] or flags[k][1]):
+			lift = maxf(lift, _under_feet(figure, MotionClips.sample(clip, k / rate), the_feet))
+		lifts.append(lift)
+	# and it is not lifted in a moment: the keys before and after rise to it and come down from it (LIFT_SPEED)
+	var per_key := LIFT_SPEED * FigureAxes.UNITS_PER_METER / rate
+	for turn in 2 if loop else 1:
+		for k in range(1, n) if not loop else range(n):
+			lifts[k] = maxf(lifts[k], lifts[(k - 1 + n) % n] - per_key)
+		for k in range(n - 2, -1, -1) if not loop else range(n - 1, -1, -1):
+			lifts[k] = maxf(lifts[k], lifts[(k + 1) % n] - per_key)
+	for k in n:
+		var g: Vector3 = stood[k]
+		stood[k] = Vector3(g.x, g.y, lifts[k])
+		highest = maxf(highest, lifts[k])
 	return {"clip": clip, "frames": count, "seconds": seconds, "ends_apart": apart, "file_travel": file_travel,
 		"planted": flags, "lift": highest}
+
+
+## How far the figure's lowest corner is under its lower foot in a pose, in the asset files' units (0 when a foot is
+## the lowest thing there is). Posed as the game poses it (LowpolyPose).
+static func _under_feet(figure: LowpolyFigure, pose: Dictionary, the_feet: Dictionary) -> float:
+	var t := LowpolyPose.transforms(pose, figure.parts, figure.head_scale)
+	var foot_low := LowpolyPose._lowest(LowpolyPose.foot_points(t, the_feet))
+	var low := foot_low
+	for k in figure.weights.size():
+		var shares: Dictionary = figure.weights[k]
+		if t.has_all(shares.keys()):
+			low = minf(low, LowpolyPose.bend(t, figure.point64(k), shares)[2])
+	return foot_low - low
 
 
 ## The box round the left foot at rest, in Godot space (meters).

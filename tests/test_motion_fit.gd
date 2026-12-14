@@ -60,6 +60,27 @@ static func _world_turns(figure: LowpolyFigure, clip: Dictionary, key: int) -> D
 	return out
 
 
+## Where the figure's feet stand at rest: the ground, in the asset files' units.
+static func _ground(figure: LowpolyFigure) -> float:
+	var the_feet := LowpolyPose.feet(figure)
+	var low := INF
+	for part in the_feet.keys():
+		low = minf(low, LowpolyPose._lowest(the_feet[part]))
+	return low
+
+
+## How far the figure's lowest corner is under the ground at a key of a clip, stood as the game stands it (units; 0
+## when nothing is).
+static func _under_ground(figure: LowpolyFigure, clip: Dictionary, key: int) -> float:
+	var pose := MotionClips.sample(clip, key / float(clip["rate"]))
+	var the_feet := LowpolyPose.feet(figure)
+	var t := LowpolyPose.stand(LowpolyPose.transforms(pose, figure.parts), pose, the_feet)
+	var low := INF
+	for k in figure.weights.size():
+		low = minf(low, LowpolyPose.bend(t, figure.point64(k), figure.weights[k])[2])
+	return maxf(0.0, _ground(figure) - low)
+
+
 static func _pivot(figure: LowpolyFigure, part: String) -> Vector3:
 	return FigureAxes.pivot_to_godot(Vec64.to_vector3((figure.parts[part] as Dictionary)["pivot64"]))
 
@@ -189,6 +210,48 @@ static func _fitting(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(stands_right, "while a foot is lifted the figure stands on the other one (-1 the left, 1 the right)")
 	t.check(flat < 0.5 and is_zero_approx(lifted) and is_zero_approx(float(got["lift"])),
 		"and that foot is flat on the ground; a march never lifts the figure off it", "%.3f degrees from flat" % flat)
+
+	t.group("motion files: in the air, and head over heels")
+	# a fall: the whole body held 0.3 of its hips' height up, its feet still marching in the air
+	MotionFixture.raised = 0.3
+	MotionFixture.write(WORK + "/fall.dae", "motion")
+	MotionFixture.raised = 0.0
+	var fall_file := ColladaMotion.read(WORK + "/fall.dae")
+	var fall := {} if fall_file == null else MotionFit.fit(fall_file, body.rest, figure, "Fall", "fall.dae")
+	var hips_up := float((figure.parts["pelvis"] as Dictionary)["pivot64"][2]) - _ground(figure)
+	var in_air := not fall.is_empty()
+	var held := 0.0
+	if in_air:
+		for k in (fall["clip"]["ground"] as Array).size():
+			var g: Vector3 = fall["clip"]["ground"][k]
+			if fall["planted"][k][0] or fall["planted"][k][1] or not is_equal_approx(g.y, 0.0):
+				in_air = false
+			held = maxf(held, absf(g.z - 0.3 * hips_up))
+	t.check(in_air and held < 0.02 * hips_up, "feet that never come down to where the rest pose stands are not planted: " +
+		"the figure is held as high as the file has it (0.3 of its hips' height)", "%.3f units off at most" % held)
+	# a tumble: once round about the hips. Half way the feet are up and the head is down
+	MotionFixture.tumble = true
+	MotionFixture.write(WORK + "/tumble.dae", "motion")
+	MotionFixture.tumble = false
+	var tumble_file := ColladaMotion.read(WORK + "/tumble.dae")
+	var tumble := {} if tumble_file == null else MotionFit.fit(tumble_file, body.rest, figure, "Tumble", "tumble.dae")
+	t.check(not tumble.is_empty(), "a tumble is fitted", MotionFit.last_error)
+	if not tumble.is_empty():
+		var rolled: Dictionary = tumble["clip"]
+		var count := (rolled["ground"] as Array).size()
+		var deepest := 0.0
+		var steepest := 0.0
+		var half: Vector3 = rolled["ground"][count / 2]
+		for k in count:
+			deepest = maxf(deepest, _under_ground(figure, rolled, k))
+			var before: Vector3 = rolled["ground"][(k - 1 + count) % count]
+			steepest = maxf(steepest, absf((rolled["ground"][k] as Vector3).z - before.z))
+		var most := MotionFit.LIFT_SPEED * FigureAxes.UNITS_PER_METER / float(rolled["rate"])
+		t.check(deepest < 0.05 and half.z > hips_up, "upside down, the figure rests on its head: no part of it is " +
+			"under the ground at any key, though the game stands it by a foot",
+			"%.3f units under at most; the foot held %.1f units up half way" % [deepest, half.z])
+		t.check(steepest <= most * 1.001,
+			"and it is not lifted in a moment", "%.2f units from one key to the next at most (%.2f a key)" % [steepest, most])
 
 	t.group("motion files: the file's units, its own rest pose, and which way it faces")
 	MotionFixture.write(WORK + "/body_cm.dae", "body", 100.0)

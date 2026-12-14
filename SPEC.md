@@ -1371,7 +1371,8 @@ Features (roughly in priority order):
     only be watched: its controls are grayed out and say why.
   - **Bring in motion files...** takes one or more files. Each becomes a clip named after its file
     (`crouched_sneaking_left.dae`: id `crouched_sneaking_left`, name "Crouched sneaking left"); a file brought in
-    again replaces its clip and keeps its name. A file named as a built-in clip gets a number ("idle_2", "Idle 2").
+    again replaces its clip and keeps its name. A file named as a built-in clip, or as another file's clip is
+    ("idle.dae" beside "idle (2).dae"), gets a number ("idle_2", "Idle 2").
     A file that cannot be fitted is left out, and the line under the button says which and why.
   - **A clip has four things to set**: its Name (what the editor shows; the id, shown beside "The game plays it
     as", does not change), Loops (found from whether the file ends where it starts; a box to tick if that guess is

@@ -471,17 +471,25 @@ func _body() -> Dictionary:
 	return _body_rest
 
 
-## The id a motion file's clip gets: its file's name in small letters, numbered if a built-in clip has that name.
+## The id a motion file's clip gets: its file's name in small letters. Numbered if that name is taken, by a built-in
+## clip or by a clip that came from a file of another name ("idle.dae" beside "idle (2).dae": both would be idle_2).
+## A file brought in again gets the id it got before, so it replaces its own clip and no other.
 static func id_for(path: String) -> String:
 	var id := MotionClips.id_from(path.get_file())
 	if id.is_empty():
 		id = "clip"
 	var out := id
 	var n := 2
-	while out in Animations.names():
+	while out in Animations.names() or _from_another(out, path.get_file()):
 		out = "%s_%d" % [id, n]
 		n += 1
 	return out
+
+
+## Whether there is a clip of this id that came from a file of another name.
+static func _from_another(id: String, file: String) -> bool:
+	var was := MotionClips.clip(id)
+	return not was.is_empty() and String(was.get("from", file)) != file
 
 
 ## Bring in motion files: each is read, fitted and written as a clip named after it; the last is chosen and plays.
