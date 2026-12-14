@@ -668,34 +668,6 @@
           }
         },
         {
-          "is": {
-            "age_lines": [
-              [
-                "none",
-                4
-              ]
-            ],
-            "glasses": [
-              [
-                "none",
-                4
-              ]
-            ]
-          },
-          "when": {
-            "body_child": true
-          }
-        },
-        {
-          "aspect": "facial_hair",
-          "only": [
-            {}
-          ],
-          "when": {
-            "body_child": true
-          }
-        },
-        {
           "items": [
             "pitchfork",
             "hoe",

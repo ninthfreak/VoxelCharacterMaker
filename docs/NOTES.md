@@ -5263,8 +5263,39 @@ alone and the grown bodies' expected file came out unchanged).
   all elderly and no rule: the children hold none; in the editor, with the pointer, the menu grays out, keeps the
   choice and says why, and comes back.
 
-**Not done, and not asked for.** Glasses on a child are still allowed for a saved character; the starter
-archetypes keep them off rolled children by a rule, which can be changed on the Archetypes tab.
+**Not done, and not asked for.** Glasses on a child were still allowed for a saved character; the starter
+archetypes kept them off rolled children by a rule. That rule is gone: 4zzzzo.
+
+## 4zzzzo. Glasses are not kept off a child (owner, 2026-12: "never exclude")
+
+The owner asked why glasses were excluded from children by rule. There was no reason. The starter People group's
+rule for a child was written when archetypes were made (2026-12-12, 4zzzzf) to keep "age or beard" off a
+rolled child, and glasses were put in the same rule with nothing said about why; the owner had not asked for it,
+and glasses fit the child's head (`build/skin/child_glasses_editor.png` at the time). The owner: "I don't know why
+we'd excluded glasses from children. Maybe a very slightly lower instance of them, but never exclude."
+
+**What was changed.** The rule is out of the starters (`Archetype.STARTERS`), so the starter People group has no
+rule about a child left: facial hair and age lines are off a child by the roll itself (4zzzzm, 4zzzzn). Out of the
+example file too (`tools/archetype_examples/soldiers_and_farmers.vxwardrobe.json`), with its rule that kept facial
+hair off a child, which did nothing any more; its rule that keeps tools and weapons out of a child's hands stays.
+A wardrobe file saved before this holds its own copy of the rule: it is deleted on the Archetypes tab's Rules page.
+
+**Checked.** `tests/test_child.gd`: from a group whose people all wear round glasses, the children wear them too;
+of 400 children rolled under the starter Villager 40 wear glasses and of 400 grown villagers 51, both about the
+group's own 1 in 9 (none 16, round 1, square 1; each group has its own dice); no starter rule names glasses for a
+child.
+
+**"Very slightly lower" is not built.** The owner's "maybe". Two things in the way, said to the owner:
+- A rule can only say never, rare (a tenth as often), only, or "this instead" (`RulesPage.RARE` is the one value
+  the tab shows, and Claude's connection writes only what the tab shows). A tenth is not "very slightly".
+- "This instead" could give children their own odds, but how common a choice is has five steps, and the starters'
+  glasses are already at the lowest against the highest (1 and 1 against 16). There is no step below.
+At 1 in 9, a slightly lower rate would hardly be seen in a crowd in any case: of six children, fewer than one
+wears glasses on average either way. What it would take, if wanted: one more kind of rule, "is less common" (half as often), on the Rules
+page and in Claude's connection.
+
+**For next time.** A starter rule that leaves something out of the game's people is the owner's to ask for. This
+one was added without being asked for and without a reason written down.
 
 ## 5. Still open, for the owner
 

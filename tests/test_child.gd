@@ -308,9 +308,10 @@ static func _character(t: TestReport, library: LowpolyLibrary) -> void:
 		"it is built on the child's body, its head at 90%, and the scale makes it smaller still (a younger child)")
 
 
-## An archetype (Archetype) can say how many of its people are children; the starters' rule keeps glasses off a
-## child (facial hair and age lines are off a child whatever any rule says: _no_facial_hair, _no_age_lines), and a
-## rolled child is built on the child's body.
+## An archetype (Archetype) can say how many of its people are children. A rolled child wears glasses as often as
+## its group says (owner, 2026-12: "never exclude"; the starters had a rule that kept them off a child); facial
+## hair and age lines are off a child whatever any rule says (_no_facial_hair, _no_age_lines); and a rolled child
+## is built on the child's body.
 static func _rolled(t: TestReport, library: LowpolyLibrary) -> void:
 	var w := Wardrobe.create_default()
 	var young := Archetype.create("young_villager", "Young villager", "villager")
@@ -328,12 +329,30 @@ static func _rolled(t: TestReport, library: LowpolyLibrary) -> void:
 			children += 1
 			first = who if first == null else first
 			right = right and who.mustache == FacialHairSettings.NONE and who.age_lines == LowpolyAge.NONE \
-				and who.glasses == GlassesSettings.NONE
+				and who.glasses == "round"
 		else:
 			grown += 1
 			right = right and who.mustache == "medium" and who.age_lines == "elderly" and who.glasses == "round"
 	t.check(children > 25 and grown > 25, "as many children as the archetype says: about half of 80", "%d children" % children)
-	t.check(right, "no glasses on a child, by the starters' rule, whatever the group says; and no facial hair or age lines, with no rule")
+	t.check(right, "a group whose people all wear round glasses: its children wear them too; and they have no facial hair or age lines, with no rule")
+	var kept_off := false
+	for id in Archetype.STARTERS:
+		for rule in (Archetype.STARTERS[id] as Dictionary).get("rules", []):
+			kept_off = kept_off or ((rule as Dictionary).get("when", {}) as Dictionary).has("body_child") \
+				and (((rule as Dictionary).get("is", {}) as Dictionary).has("glasses") or String((rule as Dictionary).get("aspect", "")) == "glasses")
+	var kids := Archetype.create("village_children", "Village children", "villager")
+	kids.people = {"body_child": [[true, 1]]}
+	w.add_archetype(kids)
+	var adults := Archetype.create("village_grown", "Village grown", "villager")
+	adults.people = {"body_child": [[false, 1]]}
+	w.add_archetype(adults)
+	var with_glasses := [0, 0]
+	for number in range(1, 401):
+		with_glasses[0] += 0 if w.roll("village_children", number).glasses == GlassesSettings.NONE else 1
+		with_glasses[1] += 0 if w.roll("village_grown", number).glasses == GlassesSettings.NONE else 1
+	t.check(not kept_off and with_glasses[0] > 20 and with_glasses[0] < 70 and with_glasses[1] > 20 and with_glasses[1] < 70,
+		"the starters have no rule about glasses on a child: of 400 village children %d wear glasses, of 400 grown villagers %d; both about the group's own 1 in 9 (each group has its own dice)"
+		% [with_glasses[0], with_glasses[1]])
 	var f := LowpolyAssembler.assemble(library, first.make_request(w)) if first != null else null
 	t.check(f != null and f.body_id == LowpolyLibrary.CHILD and f.warnings.is_empty(), "a rolled child is built on the child's body",
 		"; ".join(f.warnings) if f != null else "none rolled")

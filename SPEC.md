@@ -583,7 +583,9 @@ run only when asked) and in Godot: the body named "child" (`LowpolyLibrary.CHILD
 in the editor, saying why; the scale makes a child a little younger. Godot's checks of the child are apart too
 (`tests/run_child_tests.gd`). Printing a child is not made: the File menu's print entries are grayed out for one.
 A child's bare hips are its underpants, always: above, "Skin marks". A child never has facial hair: above, "Facial
-hair is the character's own". Nor age lines: above, "Age lines".
+hair is the character's own". Nor age lines: above, "Age lines". **Glasses are a child's as anyone's** (owner,
+2026-12: "never exclude"): nothing keeps them off a child, saved or rolled; a rolled child wears them as often as
+its group says.
 
 **Not decided yet** (the owner's to settle; `lowpoly/README.md` has the detail): how far each facial hair length
 grows out; the mouth's shapes (an expression, a mouth with eyes, is the game's to define, not the editor's); the polygon budget (the editor warns above 1000 polygons drawn); and the final shape of the masculine

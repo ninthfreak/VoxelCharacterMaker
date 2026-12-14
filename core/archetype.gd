@@ -116,7 +116,6 @@ const STARTERS := {
 			{"when": {"age_lines": ["senior", "elderly"]}, "is": {"hair_color": [["gray", 4], ["white", 4], ["dark brown", 1]]}},
 			{"when": {"age_lines": ["elderly"], "body_type": {"from": 60}}, "is": {
 				"hair": [["Balding", 4], ["Bald", 1], ["Short back and sides", 2]]}},
-			{"when": {"body_child": true}, "is": {"glasses": [["none", 4]]}},
 		],
 	},
 	"villager": {
