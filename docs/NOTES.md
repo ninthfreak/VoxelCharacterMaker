@@ -5707,6 +5707,30 @@ settled here (Claude could not settle it). The motion files themselves are still
   on its own.
 - The jump's last frame leans the chest 56 degrees forward. That is the file (55.6), not the fit.
 
+## 4zzzzv. Aiming a rifle and a pistol: a mock-up (owner, 2026-12; nothing built)
+
+The owner expects rifles and pistols in the game and asked, of an aimed hold with the chest facing the target, "what
+if they stand sideways and turn their head?" Mocked up on the feminine average and the masculine short (scratch
+solver: both arms, both wrists, the head and the chest found together, each angle at a cost and within reach; the
+rifle is the two-handed mock-up's, 24 units long; sheets `build/aim_feminine_average.png`,
+`build/aim_masculine_short.png`).
+
+- **The reach decides it.** Shoulder to palm is 11.8 units (about 49 cm). With the butt at the front of the right
+  shoulder and the rifle pointed straight ahead, the fore-end is 18.9 units from the left shoulder: out of reach,
+  as SPEC 7.5 already says. Turned sideways it comes in: 11.6 at 45 degrees, 8.7 at 60, 5.0 at 80. A rifle 70% as
+  long reaches from about 30 degrees.
+- **Standing sideways works.** At 45, 60 and 80 degrees on both bodies: pointed within a degree of the target, both
+  hands on their grips, the face on the target. The feminine average turns its head 47 to 49 degrees; the masculine
+  short needs 85 (the mock-up's neck limit) and its chest leans and twists more.
+- **Chest facing the target** works only with the shorter rifle, and then the chest twists 42 to 49 degrees: it is a
+  sideways stance anyway.
+- **The gun is never at the eye.** The eye is 37 to 49 cm above the gun's line on every pose: the head is big and
+  the neck short. Shouldered and aimed at shoulder height, with the head upright, is the look these bodies give.
+  Put at the eye (first try) the pistol sat against the face like a telescope.
+- **Pistol in one hand**, held out at shoulder height: clean on both bodies (3 to 8 degrees off, face on target).
+- **Pistol in two hands** is weak: the arms fold in and the pistol is held close to the chest (8 to 10 degrees off).
+  Not chased.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
