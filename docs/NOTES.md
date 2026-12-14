@@ -5376,3 +5376,13 @@ Carried from `SPEC.md` section 13, plus what building raised:
    game. Don't worry about this unless I bring it up again").
 9. **The ears: decided** (4zzzg, 4zzzh): usual, small and large octagons and a pointed ear, built. Hair has
    priority: an ear that stands out further than a hairdo shows through it, and nothing is done about it.
+10. **The wardrobe file as one file: put off** (owner, 2026-12: "The wardrobe file seems like it might be a bit
+    monolithic for my tastes"; "I have a general gut aversion to over-grouping"; and of splitting it: "let's not do
+    that right now"). Nothing was built. What was read: the file has nine sections. Five only share a file (clothes,
+    held items, eye sets, gas mask palettes, mask textures: none names another); outfits, characters and archetypes
+    name those by id and palette. The split that was offered: a project as a folder with a file for each kind, read
+    into the one `Wardrobe` in memory as now, so that delete, rename and undo stay whole (the reading and writing
+    are `Wardrobe.load_from` and `save_to`; about 2.5 hours). Its weak spot: a file copied between projects saved by
+    different versions, since an upgrade crosses sections. Do not offer it again unasked. Found on the way, not
+    touched: no tab makes a face accessory (`features` in the file), so the Character tab's Face accessory menu is
+    always grayed out.
