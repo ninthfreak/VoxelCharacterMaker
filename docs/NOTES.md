@@ -5459,8 +5459,12 @@ swinging hair starts over and anything hung on a bone is gone. One frame of a wa
 - Known already: one fist for everything held; no page makes a face accessory; the Elder in a full-face mask is
   over the 1000-polygon warning.
 
-**Recommended first** (a recommendation): a small test room, one character walked with the keys among about
-thirty villagers under a sun and a lamp. It shows most of the above at once and gives real numbers.
+**Where the line is** (owner, 2026-12, on a test room that was offered here, one character walked with the keys
+among thirty villagers: "that test room is a better fit for the game, not the editor"; agreed, and the offer is
+withdrawn). A room to walk in is the game's: its camera, its light, its speeds, its collision body. What this
+project owes the game is what a character can do, what the game can ask of it, and what that costs; those are
+checked here with tests and timings, and need no room. What only a real scene shows (the look under the world's
+light, how many is too many on the owner's machine) waits for the game. Do not offer a test room here again.
 
 ## 5. Still open, for the owner
 
