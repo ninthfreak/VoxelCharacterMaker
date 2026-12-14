@@ -5409,7 +5409,8 @@ figure about 200 pixels tall) a 1 cm border reads as a thin dark outline and 2 c
 **Shown to the owner** (`build/masks/mask_finer_on_the_mask.png`, `mask_border_widths.png`): the same drawing with
 a 1 cm border drawn at 128, drawn at 256, and with a border made exactly over a drawing at 128. At game size the
 three are the same. Close up, at 128 the border's inner edge steps in 5 mm pixels; at 256 the steps are hard to
-see; made, it is exact and even. **Open, the owner's:** 128 or 256, and whether the editor should make a border
+see; made, it is exact and even. **Put off by the owner** (2026-12: "Mask designs might be a bigger thing that I
+should think about later"), so not waiting on an answer: 128 or 256, and whether the editor should make a border
 (a color and a width) as well. A made border would not need polygons: one picture of how far each place is from
 the nearest edge, read by the same shader, gives an exact border at any width, and the plates' edge with it.
 
@@ -5419,6 +5420,47 @@ expected file holds Godot to it for every full-face case. The review sheets show
 **Weak spots, not chased.** The picture's texture is made again when a texture changes; sixteen are kept
 (`LowpolyRig.PICTURES_KEPT`). The far-off mix of pixels is made from the colors as they are (sRGB), not in linear
 light: a hair darker than exact where two colors meet, under a pixel at game size.
+
+## 4zzzzs. What the game gets from this, and where it is thin (a read, 2026-12; nothing built)
+
+The owner: "Let's think about the core foundation that this is supposed to provide to a game to use. Where are we
+lacking?" What follows is a read with measurements, not decisions.
+
+**Measured** (the starter wardrobe, a debug build in a container; an exported game on a desk machine will be
+faster, by how much is not measured). Building a character: 150 to 180 ms (dressing 136, the face 18, the meshes
+and skeleton 18), in one call on the main thread; 20 people of an archetype 147 ms each, about 3 seconds in all.
+A change of expression: 26 to 33 ms, and it makes the meshes and the skeleton again (`LowpolyRig.build`), so
+swinging hair starts over and anything hung on a bone is gone. One frame of a walk: 0.47 ms a character
+(`apply_pose_values` 0.39 of it, in GDScript: full-precision transforms, 30 bones set one by one); 20 walking,
+9.4 ms of a 16.7 ms frame. A character is 800 to 940 polygons, 1 to 4 skinned meshes, 30 bones.
+
+**Thin, by what a game asks of a character:**
+- *Acting.* Six clips (idle, walk, run, jump, land, fall), each a table of angles in `runtime/animations.gd`.
+  Nothing for talking, gestures, sitting, battle or handling things. No page makes or adjusts a clip by hand. The
+  player runs one clip with a crossfade: no two clips mixed, no clip on the arms over a walk, no moments in a clip
+  the game can hear (a footstep, the frame a blow lands). The fork under it: keep these clips, or hold them as
+  Godot's own animations (its editor, mixing, layers and events), with the shrug, the cloth bones and the ground
+  rule done after it each frame.
+- *Faces in motion.* Twelve lid states and four mouths, set whole. Nothing blinks, talks or looks at a place, and
+  a change costs what is measured above.
+- *Many at once.* The build and frame costs above; nothing is built off the main thread, kept between people who
+  dress alike, saved, skipped when out of sight or drawn simpler far off.
+- *In a scene.* The rig's shader is unshaded with a fixed light on the camera ("a preview light, not the game's"):
+  no light or shadow from the world reaches a character. Unsettled, and a matter of look.
+- *Being there.* No collision shape; nothing tells the game a character's height, where its head top, eyes or
+  hands are, or gives a place to hang something that lasts through a rebuild. SPEC section 9's only words on
+  collision are from the voxel runtime (as are its last four bullets).
+- *Changing a character in play.* `wear` replaces everything worn; nothing puts on or takes off one thing, or
+  says what is worn. What the game changed (worn, held, carried, expression) is on the node only: nothing hands
+  it over to be saved and given back.
+- *Reaching the game.* This project is the editor (its main scene). The game's part is `core/`, `runtime/`,
+  `assets/lowpoly/` and a wardrobe file, not set apart; never run from an exported game.
+- *Only people.* One skeleton, human bodies. Whether creatures are this system's job is not said anywhere.
+- Known already: one fist for everything held; no page makes a face accessory; the Elder in a full-face mask is
+  over the 1000-polygon warning.
+
+**Recommended first** (a recommendation): a small test room, one character walked with the keys among about
+thirty villagers under a sun and a lamp. It shows most of the above at once and gives real numbers.
 
 ## 5. Still open, for the owner
 

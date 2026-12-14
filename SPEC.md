@@ -1359,9 +1359,10 @@ Features (roughly in priority order):
     able to do, is have a border around the mask itself, and around the eye holes. Without higher resolution,
     this is impossible"). A texture holds up to 52 colors. A border wants two pixels or more: one pixel breaks up
     along the rim, where the mask's edge cuts through its pixels. A texture from before opens as the same
-    drawing, each square 4 by 4 pixels. **Open (owner, 2026-12):** whether 128 is fine enough or it should be
-    256, and whether a border should also be something the editor makes (a color and a width) and not only
-    something drawn (docs/NOTES.md 4zzzzr).
+    drawing, each square 4 by 4 pixels. **Put off (owner, 2026-12: "Mask designs might be a bigger thing that I
+    should think about later"):** whether 128 is fine enough or it should be 256, and whether a border should
+    also be something the editor makes (a color and a width) and not only something drawn (docs/NOTES.md
+    4zzzzr). Not waiting on an answer.
 - **One current character, chosen in a selector that is always in sight** (owner, 2026-12: "a selector for current
   character that's always visible and always in the same place. Grayed out if in an area where it's not
   relevant"; and "creating a character is an aspect of the final view ... outside of that view, there aren't any
