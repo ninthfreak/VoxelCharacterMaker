@@ -5453,8 +5453,9 @@ swinging hair starts over and anything hung on a bone is gone. One frame of a wa
 - *Changing a character in play.* `wear` replaces everything worn; nothing puts on or takes off one thing, or
   says what is worn. What the game changed (worn, held, carried, expression) is on the node only: nothing hands
   it over to be saved and given back.
-- *Reaching the game.* This project is the editor (its main scene). The game's part is `core/`, `runtime/`,
-  `assets/lowpoly/` and a wardrobe file, not set apart; never run from an exported game.
+- *Reaching the game.* Not a gap (owner, 2026-12: "The game is already it's own project", "I don't need a handoff
+  for that feature"). The game is `ninthfreak/ActionAdventureVoxel`; it copies `core/`, `runtime/` and
+  `assets/lowpoly/` in with a tool of its own and treats them as read-only. Leave the handoff alone.
 - *Only people.* One skeleton, human bodies. Whether creatures are this system's job is not said anywhere.
 - Known already: one fist for everything held; no page makes a face accessory; the Elder in a full-face mask is
   over the 1000-polygon warning.
@@ -5465,6 +5466,23 @@ withdrawn). A room to walk in is the game's: its camera, its light, its speeds, 
 project owes the game is what a character can do, what the game can ask of it, and what that costs; those are
 checked here with tests and timings, and need no room. What only a real scene shows (the look under the world's
 light, how many is too many on the owner's machine) waits for the game. Do not offer a test room here again.
+
+**What the game does with characters today** (read from its project, 2026-12; nothing was changed there). It calls
+itself a voxel action RPG: moving, jumping, first and third person, in real time; no combat and nobody but the
+player yet. The player is one `GameCharacter`, "traveler" from the starter wardrobe. Its plan says it "does not
+author or store character animations": they come from here. It plays the six clips and nothing else. The body it
+had before (a Mixamo one) came with 22 motion files, gone since the player became one of ours: walking, running,
+jumping up, falling idle, falling to roll, hard landing, run to stop, left and right turn, crouched sneaking left
+and right, cover sneak left and right, stand to cover and cover to stand (two each), and five idles. It walks at
+6 m/s and runs at 12 (its own values, the owner's to set); a walk cycle here carries a full-size body 0.85 m in a
+second and a run cycle about 1.4 m in 0.7 s, so the walk plays at about 7 times its own pace and the run at 6.
+Its capsule, its camera and its light are its own; it notes that characters do not take the world's light yet.
+
+**Animations, as the next thing the editor gives** (a read; the way of making them is the owner's choice). The gap
+is how a clip is made more than how many there are: a clip is a table of angles in code, written by Claude and
+judged from stills, and the game's list will keep growing. Three ways: Claude keeps writing them; an Animations
+page where a figure is posed by hand at key moments; or motion files (as the game had) fitted to the seventeen
+parts. The last two both want clips kept as data in a file, not in code.
 
 ## 5. Still open, for the owner
 
