@@ -5329,8 +5329,8 @@ the menu open.
 - "Rare" and "less" are also two of the five steps of how common a choice is (1 and 2 against the usual 4), where
   they mean something else: a quarter and a half as common as usual. The rule's words are "is rare" and "is less
   common"; nobody has been confused by it yet.
-- No starter rule uses the new steps. Glasses on a child (4zzzzo) are as common as on anyone: making them less
-  common on a child is one rule on the Rules page, and the owner's to add or to ask for.
+- No starter rule uses the new steps, by the owner's choice. Asked whether the starters should make glasses less
+  common on a child (4zzzzo), the owner: "No, not needed." Glasses on a child are as common as on anyone.
 
 ## 5. Still open, for the owner
 
