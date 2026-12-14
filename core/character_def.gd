@@ -70,7 +70,7 @@ var eye_size: int = 0
 var long_lashes: bool = false
 ## Age lines (owner, 2026-12; LowpolyAge): "none", "middle_aged", "senior" or "elderly". A few lines on the forehead,
 ## round the eyes and beside the mouth, more for each age, in the skin's own color made darker. An older file's
-## character has none.
+## character has none. A child is drawn with none (owner, 2026-12); the value is kept for when it is not one.
 var age_lines: String = LowpolyAge.NONE
 ## Muscle lines (owner, 2026-12; LowpolySkin): "none" or "slight". A few lines on the bare skin of the body: the
 ## collarbones, the middle of the chest and the back, the same on every body type. Everyone has a belly button
@@ -189,7 +189,7 @@ func make_request(wardrobe: Wardrobe) -> CharacterRequest:
 	request.eye_color = eye_color
 	request.eye_size = eye_size
 	request.long_lashes = long_lashes
-	request.age_lines = LowpolyAge.clean(age_lines)
+	request.age_lines = LowpolyAge.NONE if body_child else LowpolyAge.clean(age_lines)   # a child has none; its value is kept
 	request.muscle = LowpolySkin.clean(muscle)
 	request.genitals = genitals_kind()
 	var eyes := _eyes(wardrobe)
@@ -313,7 +313,7 @@ func resolved(wardrobe: Wardrobe) -> CharacterDef:
 	for part in FacialHairSettings.PARTS:
 		r.set(part, String(request.facial.get(part, FacialHairSettings.NONE)))
 	r.mustache_shape = request.mustache_shape            # the usual one while there is no mustache
-	r.age_lines = request.age_lines                      # none, if it was none of the ages
+	r.age_lines = request.age_lines                      # none, if it was none of the ages, and none on a child
 	r.muscle = request.muscle                            # none, if it was neither
 	r.genitals = request.genitals                        # the kind drawn: "same as body type" and that kind look the same
 	r.beard_hang = request.beard_hang

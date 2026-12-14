@@ -16,7 +16,8 @@ child body, unless explicitly about them or explicitly asked for"). check.py lea
    and as the game reads it from its file; there under a shirt, covered by trousers and by a skirt. Its skin marks
    are the belly button alone.
 5. No facial hair: asked for a full beard that hangs, it is built as with none asked for.
-6. The walk and the run carry it forward, its foot sliding less than a tenth of a cycle's distance.
+6. No age lines: asked for an elderly face, it is built as with none asked for.
+7. The walk and the run carry it forward, its foot sliding less than a tenth of a cycle's distance.
 """
 import json, os, sys
 import numpy as np
@@ -110,6 +111,18 @@ else:
                and all(tuple(p["rgb"]) == tuple(q["rgb"]) and np.array_equal(p["pts"], q["pts"]) for p, q in zip(asked.polys, plain.polys)),
                f"no facial hair ({'as built' if ch is b else 'from its file'}): asked for a full beard that hangs, the child is polygon for "
                f"polygon as with none asked for (the same on a grown body: {made(grown)} polygons of it)")
+
+    # no age lines (dress: a child's age is none): asked for an elderly face, the child is as with none asked for
+    for ch in (b, expected.figure_from_files(lb.CHILD_ID, "round")):
+        face = dict(skin="tan", hair="black", eyes={}, mouth="neutral")
+        asked = ld.dress(ch, w, [], age="elderly", **face)
+        plain = ld.dress(ch, w, [], **face)
+        grown = ld.dress(expected.figure_from_files("male_average", "round"), w, [], age="elderly", **face)
+        lines = lambda look: sum(1 for q in look.polys if q.get("role") == "age")
+        expect(lines(grown) > 0 and lines(asked) == 0 and len(asked.polys) == len(plain.polys)
+               and all(tuple(p["rgb"]) == tuple(q["rgb"]) and np.array_equal(p["pts"], q["pts"]) for p, q in zip(asked.polys, plain.polys)),
+               f"no age lines ({'as built' if ch is b else 'from its file'}): asked for an elderly face, the child is polygon for "
+               f"polygon as with none asked for (the same on a grown body: {lines(grown)} pieces of line)")
 
     print("== animation ==")
     got = {name: ps.travel(c, b) for name, c in sorted(clips.items()) if c.get("travels")}

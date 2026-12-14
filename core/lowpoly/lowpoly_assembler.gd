@@ -110,9 +110,12 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	var head := library.head(req.head_shape, req.ears)
 	var skin: Color = GameColors.skin_tones(req.skin_tone)[1]
 	var raise := library.body(req.body_id).head_raise
-	_draw_face(f, head, raise, req, skin, dressed[1])
+	# a child has no age lines, on its face or its body, whatever is asked for (owner, 2026-12: "no age lines on a
+	# child"; dress.py)
+	var age := LowpolyAge.NONE if library.body(req.body_id).child else req.age_lines
+	_draw_face(f, head, raise, req, skin, dressed[1], age)
 	# the marks on the body's bare skin, as dressed (here, with the face: a change of them dresses nothing again)
-	LowpolySkin.add(f, faced, library.body(req.body_id), library.region_map(), req.muscle, req.age_lines, skin,
+	LowpolySkin.add(f, faced, library.body(req.body_id), library.region_map(), req.muscle, age, skin,
 		CharacterRequest.hair_tones(req)[1], req.genitals)
 	if MaskSettings.clean(req.mask).is_empty():
 		LowpolyGlasses.add(f, head, raise, req.glasses)              # a full-face mask is worn over them: not drawn
@@ -744,7 +747,7 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 ## mouth, as their own polygons on the head's flat patches: piece "face", following the head. An eye the eye set has
 ## not drawn at all is left out.
 static func _draw_face(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float, req: CharacterRequest,
-		skin: Color, whiskers: Array) -> void:
+		skin: Color, whiskers: Array, age: String) -> void:
 	var count := f.polygons.size()             # the figure as dressed: its head's bare skin takes the age lines
 	var face: Array = []
 	if req.wardrobe != null:
@@ -782,4 +785,4 @@ static func _draw_face(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float
 			corners.push_back(f.add_point(Vec64.v(pts[3 * i], pts[3 * i + 1], pts[3 * i + 2] + raise), {"head": 1.0}))
 		f.polygons.append({"corners": corners, "color": q["color"], "region": "", "part": "head",
 			"piece": FACE_PIECE, "hidden": false, "by": "", "at": "", "unlit": q["unlit"], "role": q["role"]})
-	LowpolyAge.add(f, count, head, req.age_lines, LowpolyFace.size_of(req.eye_size), raise, skin)
+	LowpolyAge.add(f, count, head, age, LowpolyFace.size_of(req.eye_size), raise, skin)

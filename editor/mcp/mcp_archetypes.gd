@@ -123,6 +123,8 @@ func reference_topic() -> Dictionary:
 					+ "the body type, 'other' the kind the body type has not; a rolled person holds a kind (masculine, " \
 					+ "feminine or none), and that is what a rule's 'when' asks. An archetype that does not say has " \
 					+ "[[\"body\", 19], [\"other\", 1]]: 19 in 20 the same as the body type. A child has none."
+		if Archetype.CHILD_HAS_NO.has(aspect):               # the roll gives a child none of these
+			entry["is"] = String(entry["is"]) + " A child gets none, whatever is said."
 		aspects.append(entry)
 	var places: Array = [Archetype.WORN]
 	places.append_array(Archetype.PLACES.keys())

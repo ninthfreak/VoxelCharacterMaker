@@ -39,7 +39,7 @@ const NEW_UNDER_NAME := "New group"
 
 ## The aspects, in the order they are rolled (Archetype.ASPECTS): [aspect, page, its name, what it is].
 const ROWS := [
-	["body_child", BODY, "Child", "Whether a person is a child."],
+	["body_child", BODY, "Child", "Whether a person is a child. A child gets no facial hair and no age lines."],
 	["body_short", BODY, "Short", "Whether a person has the short body."],
 	["body_type", BODY, "Body type", "From feminine (0) to masculine (100)."],
 	["body_build", BODY, "Build", "From slim (0) to heavy (100)."],

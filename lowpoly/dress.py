@@ -405,7 +405,8 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     mouth     None for no mouth, or the name of one of faces.MOUTHS
     age       the character's age lines (age.py): one of age.AGES ("none" for none). Laid on the head's bare skin, after
               everything worn is on it (hair and a beard leave no skin for them); a senior's and an elderly figure's
-              reach the body's bare skin too (skin.py)
+              reach the body's bare skin too (skin.py). A child has none, whatever is asked for (owner, 2026-12:
+              "no age lines on a child"; LowpolyAssembler)
     muscle    the character's muscle lines (skin.py): one of skin.MUSCLE ("none" for none). Every figure has a belly
               button and nipples on its bare skin besides, but one painted for the region map
     genitals  the shape at the character's front (skin.py): one of skin.GENITALS ("none" for none). There only where
@@ -420,6 +421,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     import skin as skin_marks
     if skin_marks.is_child(body):                                    # a child has no facial hair, whatever is asked for
         features = [(i, pal) for i, pal in features if wardrobe.features[i][0] not in CHILD_HAS_NO]
+        age = "none"                                                 # nor age lines, on its face or its body
 
     def game_tables():                                               # only fetched when a face or a skin tone needs them
         if not tables:

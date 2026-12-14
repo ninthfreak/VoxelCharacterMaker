@@ -265,8 +265,7 @@ func _build() -> void:
 	_ears_pick.tooltip_text = "The usual ears, small or large ones, or pointed. Glasses rest on them and a mask's straps go around them."
 	_age_pick = picker(face, "Age lines", LowpolyAge.AGES, LowpolyAge.AGES.map(func(v: String) -> String: return LowpolyAge.words(v)),
 		func(value: String) -> void: _choose("age_lines", value))
-	_age_pick.tooltip_text = "Lines on the forehead, around the eyes and beside the mouth, more for each age, in the skin's own color " \
-		+ "made darker. Hair and beards cover them. Senior and elderly: on the belly and knees too, where they are bare."
+	_age_pick.tooltip_text = AGE_TIP
 
 	heading(face, "Hair")
 	_hair_color_pick = picker(face, "Hair color", [], [],
@@ -519,11 +518,13 @@ func _refresh_facial(c: CharacterDef, shown: CharacterDef) -> void:
 		_beard_tip_pick.tooltip_text = "How its end is: spreading goes out to a broad end; blunt to pointed narrow."
 
 
-## The muscle lines' menu and the genitals': the character's own choices, kept while it is a child and grayed out
-## then, saying why.
+## The age lines' menu, the muscle lines' and the genitals': the character's own choices, kept while it is a child
+## and grayed out then, saying why.
 func _gray_muscle() -> void:
 	var c := who()
 	var is_child := c != null and c.body_child
+	_age_pick.disabled = c == null or is_child
+	_age_pick.tooltip_text = AGE_CHILD if is_child else AGE_TIP
 	_muscle_pick.disabled = c == null or is_child
 	_muscle_pick.tooltip_text = MUSCLE_CHILD if is_child else MUSCLE_TIP
 	_genitals_pick.disabled = c == null or is_child
@@ -587,6 +588,9 @@ func _play(clip: String) -> void:
 
 
 const MIXED := "#mixed"
+const AGE_TIP := "Lines on the forehead, around the eyes and beside the mouth, more for each age, in the skin's own color " \
+	+ "made darker. Hair and beards cover them. Senior and elderly: on the belly and knees too, where they are bare."
+const AGE_CHILD := "A child has no age lines. The choice is kept."
 const MUSCLE_TIP := "A few lines on the bare skin: collarbones, the middle of the chest, the back. Clothes cover them."
 const MUSCLE_CHILD := "A child has no muscle lines. The choice is kept."
 const GENITALS_TIP := "A simple shape on the bare body, for the game to blur. Anything worn over the hips covers it."
@@ -1126,7 +1130,7 @@ func summary_text(c: CharacterDef) -> String:
 	lines.append("Eyelashes: %s" % ("Long" if c.long_lashes else "Usual"))
 	var head := editor.library.head(c.head_shape, c.ears)
 	lines.append("Ears: %s" % LowpolyLibrary.ear_words(head.ears if head != null else c.ears))
-	lines.append("Age lines: %s" % LowpolyAge.words(c.age_lines))
+	lines.append("Age lines: %s" % (LowpolyAge.words(c.age_lines) + (" (a child has none)" if c.body_child and LowpolyAge.clean(c.age_lines) != LowpolyAge.NONE else "")))
 	lines.append("Muscle lines: %s" % (LowpolySkin.words(c.muscle) + (" (a child has none)" if c.body_child and LowpolySkin.clean(c.muscle) != LowpolySkin.NONE else "")))
 	var as_body := LowpolySkin.clean_choice(c.genitals) == LowpolySkin.AS_BODY
 	lines.append("Genitals: %s%s" % [LowpolySkin.genitals_words(c.genitals), " (a child has none)" if c.body_child

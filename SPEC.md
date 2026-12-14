@@ -194,6 +194,14 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   - A face is at most 52, 114 and 170 triangles more (middle-aged, senior, elderly; on the round head 44, 94, 142).
     They are made with the face, not the clothes: a change of age redraws only the face.
   - The file keeps it by name (version 25, `age_lines`); an older character has none.
+  - **A child never has age lines** (owner, 2026-12: "Yes, no age lines on a child"), on its face or its body,
+    whatever is asked for. As with facial hair (below), the rule is where the figure is assembled
+    (`LowpolyAssembler`; `dress.py` in Python), so a saved character, a rolled one and a child tried on in the
+    editor all follow it. **The value is kept**: the lines are back with Child switched off. On the Character tab
+    the Age lines menu is grayed out where it stands for a child, shows the kept choice and says why ("A child has
+    no age lines. The choice is kept."); the Who page says "(a child has none)". An archetype's rolled child holds
+    none, with no rule needed (`Archetype.CHILD_HAS_NO`). The owner expects to want them on a child only for a
+    particular plot device, and would change the rule then; nothing is built for that now.
 - **Skin marks: the body's bare skin is not blank** (owner, 2026-12: "We should add belly buttons, nipples, and
   similar details to the character skins for when they are wearing partially revealing clothing. Some very slight
   muscle definition could be added here. I don't want them as 3d body mesh details, just part of the texture on
@@ -575,7 +583,7 @@ run only when asked) and in Godot: the body named "child" (`LowpolyLibrary.CHILD
 in the editor, saying why; the scale makes a child a little younger. Godot's checks of the child are apart too
 (`tests/run_child_tests.gd`). Printing a child is not made: the File menu's print entries are grayed out for one.
 A child's bare hips are its underpants, always: above, "Skin marks". A child never has facial hair: above, "Facial
-hair is the character's own".
+hair is the character's own". Nor age lines: above, "Age lines".
 
 **Not decided yet** (the owner's to settle; `lowpoly/README.md` has the detail): how far each facial hair length
 grows out; the mouth's shapes (an expression, a mouth with eyes, is the game's to define, not the editor's); the polygon budget (the editor warns above 1000 polygons drawn); and the final shape of the masculine

@@ -59,6 +59,8 @@ const NUMBERS: Array[String] = ["body_type", "body_build", "scale", "eye_size"]
 const SWITCHES: Array[String] = ["body_child", "body_short", "long_lashes"]
 const HAIR := "hair"
 const FACIAL_HAIR := "facial_hair"
+## What a child never has (owner, 2026-12; LowpolyAssembler): the roll leaves these as a new character has them.
+const CHILD_HAS_NO: Array[String] = ["age_lines", FACIAL_HAIR]
 ## Genitals (LowpolySkin; the shape at the front of the bare body). A choice is a kind (masculine, feminine, none)
 ## or one of two that are settled as the person is rolled, from the body type rolled before: "body", the same as
 ## the body type, and "other", the kind the body type does not have. A rolled person holds a kind, never one of
@@ -114,7 +116,7 @@ const STARTERS := {
 			{"when": {"age_lines": ["senior", "elderly"]}, "is": {"hair_color": [["gray", 4], ["white", 4], ["dark brown", 1]]}},
 			{"when": {"age_lines": ["elderly"], "body_type": {"from": 60}}, "is": {
 				"hair": [["Balding", 4], ["Bald", 1], ["Short back and sides", 2]]}},
-			{"when": {"body_child": true}, "is": {"age_lines": [["none", 4]], "glasses": [["none", 4]]}},
+			{"when": {"body_child": true}, "is": {"glasses": [["none", 4]]}},
 		],
 	},
 	"villager": {
@@ -401,7 +403,7 @@ static func roll(all: Dictionary, group_id: String, number: int, wardrobe: Wardr
 			only = a.palettes
 	var c := CharacterDef.create("%s_%d" % [leaf.id, number], leaf.name)
 	for aspect in ASPECTS:
-		if aspect == FACIAL_HAIR and c.body_child:
+		if c.body_child and CHILD_HAS_NO.has(aspect):
 			continue                                         # a child has none, whatever a group or a rule says
 		var spec: Variant = says.get(aspect)
 		for rule in rule_list:

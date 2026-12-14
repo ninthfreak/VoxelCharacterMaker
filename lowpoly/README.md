@@ -84,6 +84,8 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
   in triangles; trousers and a skirt cover them. Nobody else has them. Checked by `check_child.py`, when asked.
 - **A child never has facial hair** (owner, 2026-12: "This combination should never work"; `dress.py`
   `CHILD_HAS_NO`): on the child's body the facial hair and the hanging beard asked for are left out.
+- **A child never has age lines** (owner, 2026-12: "no age lines on a child"; `dress.py`): on the child's body
+  the age asked for is taken as none, on the face and on the body.
 - **A full-face mask is the character's own values** (owner, 2026-12): a texture and a color (`mask.py`). Two flat
   plates at the face's angle, 0.6 in front of it, eye holes; hockey paints black dots on it (no holes). Cut into
   straight-sided strips so that Python and the game make the same corners. A painted texture (made on the editor's

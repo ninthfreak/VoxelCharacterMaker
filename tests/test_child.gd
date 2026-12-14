@@ -39,6 +39,9 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("the child: no facial hair")
 	_no_facial_hair(t, library)
 
+	t.group("the child: no age lines")
+	_no_age_lines(t, library)
+
 	t.group("the child: a character can be one")
 	_character(t, library)
 
@@ -212,6 +215,60 @@ static func _no_facial_hair(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(not unused, "the starter archetypes have no rule left that keeps facial hair off a child: it would do nothing")
 
 
+## How many of a figure's polygons are age lines.
+static func _age_lines(f: LowpolyFigure) -> int:
+	var n := 0
+	for p in f.polygons:
+		n += 1 if String((p as Dictionary).get("role", "")) == LowpolyAge.ROLE else 0
+	return n
+
+
+## A child never has age lines (owner, 2026-12: "no age lines on a child"): the assembler draws none on the child's
+## body whatever the request says; a character that is a child keeps its value and asks for none; a rolled child
+## holds none.
+static func _no_age_lines(t: TestReport, library: LowpolyLibrary) -> void:
+	var w := Wardrobe.create_default()
+	var req := CharacterRequest.make("male_average", "round", w)
+	req.age_lines = "elderly"
+	var grown := LowpolyAssembler.assemble(library, req)
+	req.body_id = LowpolyLibrary.CHILD
+	var child := LowpolyAssembler.assemble(library, req)
+	var plain := LowpolyAssembler.assemble(library, CharacterRequest.make(LowpolyLibrary.CHILD, "round", w))
+	t.check(_age_lines(grown) > 0 and child != null and _age_lines(child) == 0 and child.polygons.size() == plain.polygons.size()
+		and child.warnings.is_empty(),
+		"a request for an elderly face, on the child's body: no line is drawn (the same request on a grown body: %d pieces of line)"
+		% _age_lines(grown), "%d on the child, %d polygons against %d" % [_age_lines(child), child.polygons.size(), plain.polygons.size()])
+	var c := CharacterDef.create("kid", "Kid")
+	c.age_lines = "senior"
+	var before := c.make_request(w)
+	c.body_child = true
+	var asked := c.make_request(w)
+	var young := CharacterDef.create("kid2", "Kid")
+	young.body_child = true
+	t.check(before.age_lines == "senior" and asked.age_lines == LowpolyAge.NONE and c.age_lines == "senior",
+		"a character made a child asks for no age lines, and keeps its own value")
+	t.check(c.looks_like(young, w), "a child with age lines kept under it looks like one with none")
+	c.body_child = false
+	t.check(c.make_request(w).age_lines == "senior" and not c.looks_like(young, w), "Child switched off: the lines are back")
+	var old := Archetype.create("old", "Old", "")
+	old.people = {"body_child": [[true, 1], [false, 1]], "age_lines": [["elderly", 1]]}
+	w.add_archetype(old)
+	var children := 0
+	var right := true
+	for number in range(1, 61):
+		var who := w.roll("old", number)
+		children += 1 if who.body_child else 0
+		right = right and who.age_lines == (LowpolyAge.NONE if who.body_child else "elderly")
+	t.check(children > 15 and children < 45 and right,
+		"an archetype with no rule about it, all of whose people are elderly: its %d children of 60 hold no age lines, the grown all do" % children)
+	var unused := false
+	for id in Archetype.STARTERS:
+		for rule in (Archetype.STARTERS[id] as Dictionary).get("rules", []):
+			unused = unused or ((rule as Dictionary).get("when", {}) as Dictionary).has("body_child") \
+				and ((rule as Dictionary).get("is", {}) as Dictionary).has("age_lines")
+	t.check(not unused, "the starter archetypes have no rule left that keeps age lines off a child: it would do nothing")
+
+
 ## A character is a child by a switch (CharacterDef.body_child): its body type, build and short kept under it; in the
 ## wardrobe file since version 26; an older file's character is not a child.
 static func _character(t: TestReport, library: LowpolyLibrary) -> void:
@@ -251,9 +308,9 @@ static func _character(t: TestReport, library: LowpolyLibrary) -> void:
 		"it is built on the child's body, its head at 90%, and the scale makes it smaller still (a younger child)")
 
 
-## An archetype (Archetype) can say how many of its people are children; the starters' rules keep age lines and
-## glasses off a child (facial hair is off a child whatever any rule says: _no_facial_hair), and a rolled child is
-## built on the child's body.
+## An archetype (Archetype) can say how many of its people are children; the starters' rule keeps glasses off a
+## child (facial hair and age lines are off a child whatever any rule says: _no_facial_hair, _no_age_lines), and a
+## rolled child is built on the child's body.
 static func _rolled(t: TestReport, library: LowpolyLibrary) -> void:
 	var w := Wardrobe.create_default()
 	var young := Archetype.create("young_villager", "Young villager", "villager")
@@ -276,7 +333,7 @@ static func _rolled(t: TestReport, library: LowpolyLibrary) -> void:
 			grown += 1
 			right = right and who.mustache == "medium" and who.age_lines == "elderly" and who.glasses == "round"
 	t.check(children > 25 and grown > 25, "as many children as the archetype says: about half of 80", "%d children" % children)
-	t.check(right, "the starters' rules hold for them: no age lines or glasses on a child, whatever the group says; and no facial hair, with no rule")
+	t.check(right, "no glasses on a child, by the starters' rule, whatever the group says; and no facial hair or age lines, with no rule")
 	var f := LowpolyAssembler.assemble(library, first.make_request(w)) if first != null else null
 	t.check(f != null and f.body_id == LowpolyLibrary.CHILD and f.warnings.is_empty(), "a rolled child is built on the child's body",
 		"; ".join(f.warnings) if f != null else "none rolled")
@@ -423,6 +480,25 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 	TestEditor._window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "release")
 	t.check(farmer.body_child and pv._beard_all.disabled and _whiskers(pv.view.lowpoly_rig.figure) == 0,
 		"and switched on again: grayed out again, at once")
+	# age lines: a child has none, and the menu says why
+	farmer.age_lines = "senior"
+	pv.refresh()
+	pv.rebuild()
+	t.check(_age_lines(pv.view.lowpoly_rig.figure) == 0 and pv._age_pick.disabled and pv._age_pick.is_visible_in_tree()
+		and pv._age_pick.tooltip_text == PreviewWorkspace.AGE_CHILD
+		and String(pv._age_pick.get_item_metadata(pv._age_pick.selected)) == "senior"
+		and pv._summary.text.contains("Age lines: Senior (a child has none)"),
+		"the farmer as a child, with a senior's age lines: none on the figure; the Age lines menu is grayed out where it stands, keeps his choice and says why; the Who page says it",
+		pv._summary.text)
+	TestEditor._window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "press")
+	TestEditor._window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "release")
+	t.check(not farmer.body_child and _age_lines(pv.view.lowpoly_rig.figure) > 0 and not pv._age_pick.disabled
+		and pv._age_pick.tooltip_text == PreviewWorkspace.AGE_TIP and not pv._summary.text.contains("Age lines: Senior (a child"),
+		"Child switched off: his age lines are back, and the menu is used again")
+	TestEditor._window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "press")
+	TestEditor._window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "release")
+	t.check(farmer.body_child and pv._age_pick.disabled and _age_lines(pv.view.lowpoly_rig.figure) == 0,
+		"and switched on again: no lines, and grayed out again")
 	farmer.worn = []
 	pv.refresh()
 	pv.rebuild()

@@ -5225,8 +5225,46 @@ hair off a rolled child, but a saved character had nothing.
   have a full beard and no rule: the children hold none; in the editor, with the pointer, the menus gray out, keep
   the values and say why, and come back.
 
-**Not done, and not asked for.** Age lines and glasses on a child are still allowed for a saved character (the
-starter archetypes keep them off rolled children by a rule, which can be changed). Asked of the owner.
+**Not done, and not asked for.** Age lines and glasses on a child were still allowed for a saved character (the
+starter archetypes kept them off rolled children by a rule). The owner was asked about age lines: 4zzzzn.
+
+## 4zzzzn. A child never has age lines (owner, 2026-12: "Yes, no age lines on a child")
+
+Asked whether age lines should never show on a child, as facial hair now never does (4zzzzm), the owner: "Yes, no
+age lines on a child. I imagine I'd ever want to include them for a specific plot device, and if I decide to do so
+there's nothing stopping me from doing that." Read as: a hard rule now; a child with age lines would only ever be
+for a particular plot device, and the rule can be changed the day that comes. Nothing is built for that day.
+
+**What was built.** SPEC.md section 0, "Age lines" (its last point). The same shape as 4zzzzm.
+- *The rule, in one place*: `LowpolyAssembler.face_on` takes a child's age as none, for the lines on the face
+  (`LowpolyAge.add`) and for the marks on the body (`LowpolySkin.add`, which already gave a child the belly button
+  alone). Python the same (`dress.py`: on a child `age` is none). Where the figure is assembled, so a part tried on
+  a child from another tab follows it.
+- *The character keeps its choice* (`CharacterDef.make_request` asks for none while a child); `resolved()` has
+  none for a child, so a child with age lines kept under it looks like one with none.
+- *The editor*: the Character tab's Age lines menu is grayed out for a child where it stands, shows the kept
+  choice and says "A child has no age lines. The choice is kept." (with the muscle lines' and the genitals' menus:
+  `_gray_muscle`); the Who page adds "(a child has none)"; the Child box's tooltip says "never with facial hair or
+  age lines".
+- *Archetypes*: the roll skips age lines for a child, as it skips facial hair (`Archetype.CHILD_HAS_NO`). A child
+  so rolls as having none, and the rules that ask about age (gray hair for a senior) do not hold for it. The
+  starter People group's rule for a child now keeps glasses off only; its age-lines half would do nothing. Each
+  aspect has its own dice, so nobody else's roll changed. The Archetypes tab's Child row says "A child gets no
+  facial hair and no age lines."
+- *Claude's connection*: the descriptions of `body_child` and of the archetypes' age lines and facial hair say it.
+  No new field.
+
+**Checked** (the child's own checks; the twelve key bodies were not run again, since the rule acts on a child
+alone and the grown bodies' expected file came out unchanged).
+- `python3 lowpoly/check_child.py`: asked for an elderly face, the child is polygon for polygon as with none asked
+  for, as built and from its file; the same asked of a grown body draws lines.
+- `tests/test_child.gd`: the request on the child's body draws none; a character made a child asks for none and
+  keeps its choice; Child off brings the lines back; `looks_like`; 60 rolled from an archetype whose people are
+  all elderly and no rule: the children hold none; in the editor, with the pointer, the menu grays out, keeps the
+  choice and says why, and comes back.
+
+**Not done, and not asked for.** Glasses on a child are still allowed for a saved character; the starter
+archetypes keep them off rolled children by a rule, which can be changed on the Archetypes tab.
 
 ## 5. Still open, for the owner
 
