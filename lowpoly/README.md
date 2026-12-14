@@ -724,6 +724,11 @@ the side.
     (`docs/NOTES.md` 4zzzg, 4zzzh). Hair has priority: an ear that stands out further than a hairdo shows through it
     (owner: "hair gets priority and ears can partially stick through").
 
+13. **How animation clips are made.** Open. Today a clip is a table of angles in `runtime/animations.gd`, written by
+    Claude. The other ways: an Animations page where a figure is posed by hand at key moments, or motion files
+    fitted to the seventeen parts. Motion files were tried on three of the game's old ones and suit these bodies
+    (`docs/NOTES.md` 4zzzzs, 4zzzzt); nothing is built.
+
 Known weak spots of the bending skin, at this polygon count: a sharp bend loses a little volume on the inside of the
 joint, and the inner thigh stretches flat on a very high step. The shoulder is a ball with a shrug (4zzzy): the
 shrug lifts the top of the shoulder with a raised arm, but a raised sleeve still folds into the chest a little

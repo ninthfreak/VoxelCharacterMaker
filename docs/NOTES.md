@@ -5484,6 +5484,83 @@ judged from stills, and the game's list will keep growing. Three ways: Claude ke
 page where a figure is posed by hand at key moments; or motion files (as the game had) fitted to the seventeen
 parts. The last two both want clips kept as data in a file, not in code.
 
+## 4zzzzt. Motion files fitted to our seventeen parts (a trial, 2026-12; nothing built)
+
+Owner: "Yes, try the three motion files." Three of the motion files the game's old body used (walking, running,
+crouched sneaking left: Mixamo, COLLADA, 30 frames a second; taken from the game's history, the commit before its
+`87c6484`) were fitted to our figure by scratch scripts and played on the starter traveler, farmer and elder. No
+product code changed, and neither the motion files nor the scripts are in this repository. The owner was sent
+videos (front and side, our keyed walk and run beside the fitted ones, and at about game size).
+
+**What it showed**
+
+- **Recorded motion suits these bodies.** The walk, the run and the sneak all read as what they are on the traveler
+  and on the heavy farmer; the big head and short limbs do not break them. They are softer and more real than the
+  keyed clips (bent knees, a rolling weight, the chest turning against the hips); the keyed ones are snappier.
+  Which suits the game is the owner's taste.
+- **One fit serves every body.** The walk fitted on the traveler and played on the farmer carries it 0.75 m a
+  cycle; fitted on the farmer, 0.73 (the short elder: 0.52 and 0.48), with the same slide. A clip is fitted once,
+  not once a body.
+- **How far a cycle carries the figure** (traveler; a foot counts while the file has it planted): fitted walk 0.72 m
+  in 1.03 s (the file's own body: 0.78; our keyed walk: 0.85 m in 1.0 s); fitted run 1.20 m in 0.7 s (file 1.41;
+  keyed 1.38); sneak 0.37 m to its left and 0.24 m forward in 1.27 s (file 0.53 and 0.21). The farmer: the same
+  within 2 cm. The short elder: 0.48, 0.79, 0.20. So a motion file's stride is no longer than a keyed one's: the
+  gap to the game's speeds (it walks at 6 m/s and runs at 12, its own values) is not closed by motion files.
+- **The planted foot slides 4 to 6 cm in a step** (walk 4.9, run 3.8, sneak 5.9, most 9.5): about 5 pixels at game
+  size. Only turns are carried over, and our legs and feet are not the file's, so the foot is not pinned.
+
+**How the fit works** (enough to build it again)
+
+- The file gives every joint a matrix under its parent for every frame. Its scene holds frame 0, not a rest pose:
+  the rest pose is in the old body's skin (the inverse bind matrices), where the arms hang and the feet stand on a
+  raised heel.
+- For a joint, the world turn from rest is D = A(frame) x A(rest) transposed. Into our space (the file faces +z
+  with its left at +x; ours faces -z): S x D x S with S = diag(-1, 1, -1). The mean turn of the hips about the
+  upright is taken out first, so a clip recorded facing any way faces ahead (the sneak was recorded 158 degrees
+  round).
+- Our limbs do not point quite where the file's do at rest. Each limb's turn is followed by the shortest turn that
+  takes the file's resting limb direction onto ours (the hand takes its forearm's). Pelvis, chest and head need none.
+- Ours from theirs: pelvis from Hips, chest from Spine2, head from Head (so the lower spine and the neck are in
+  them), upper arm, forearm, hand, thigh, shin and foot from Arm, ForeArm, Hand, UpLeg, Leg and Foot. The file's
+  shoulder joint and its fingers are dropped. A part's own turn is its parent's world turn, transposed, times its
+  own; written as our three angles.
+- The file's travel is dropped: the figure is stood on the ground by the game's own rule (`ground` 1 in every key),
+  with a lift only where both of the file's feet are in the air (the run).
+- **Feet need a rule of their own.** The file's foot is short, stands on a raised heel and rolls 70 to 80 degrees
+  over its toes; ours is long and flat with no toe joint, and copying the tilt drives the toe under the ground. So:
+  a foot is planted while the file has it at the ground and still (within 2 cm, slower than 0.35 m/s: a toe that
+  skims the ground is not planted); a planted foot is tilted only as far as keeps its toe on the ground (its heel,
+  where the file lifts the toe); a foot in the air takes the file's tilt scaled by the two feet's lengths (0.58)
+  and never below the ground; the foot keeps its heading and loses its roll.
+
+**What a real version would need** (none of it started)
+
+1. **Clips kept as data in a file**, not as tables in `runtime/animations.gd`, which the game then copies. An
+   Animations page would need the same.
+2. **Turns kept another way for these clips.** Three angles are weak exactly where recorded motion goes: at a
+   right-angle knee or elbow the three run together, and two of the three fitted clips wind a whole turn where the
+   loop closes (the run's forearm, the sneak's shin), which the smooth blend between keys would spin through. The
+   trial sidestepped it (a key for every frame, applied as it is). A real version keeps a clip's turns as
+   quaternions, or keeps a key a frame and never blends between them.
+3. **Reading the file in Godot.** The trial read COLLADA in Python. Godot reads glTF and FBX while a program runs;
+   COLLADA only through its own editor's importer (believed, not tried).
+4. **The fit in GDScript**, behind a small page: bring in a file, see it on a character, name it, say whether it
+   loops. It makes no shape, so it needs no Python twin; the keyed clips stay as they are.
+5. **How far a cycle carries the figure, kept with the clip.** `Animations.cycle_distance` counts only keys that
+   name a foot, and a fitted key does not.
+6. Only if the slide shows: pin the planted foot with a leg solve (the arm has one, for two-handed holds).
+
+**Weak spots seen, not fixed**
+
+- The elder's robe skirt holds in the fitted walk and breaks in the fitted run (the hem dips under the ground and
+  folds across the legs) and in the sneak (it opens between the legs). Skirts were made for the keyed clips' range;
+  a high knee under a forward lean and a wide crouch are outside it.
+- In the run the chest turns far against the hips, so the cloak and its hood swing round with it.
+- A hand is one part: the file's fingers are dropped and the hands stay open.
+- No blend from one fitted clip into another was tried, and no clip that does not loop (a jump, a landing, a turn).
+- A video loops after about four seconds; a clip of another length in the same video skips once there. That is
+  the video, not the clip.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
