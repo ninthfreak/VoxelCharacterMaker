@@ -729,7 +729,8 @@ the side.
     seventeen parts and kept as clip files the game plays by name (`docs/NOTES.md` 4zzzzt, 4zzzzu; SPEC.md 8 and
     9). The six clips keyed in `runtime/animations.gd` stay, and are still the only ones Python samples and
     `check.py` tries clothes in. An Animations page where a figure is posed by hand at key moments is not built.
-    **Still open:** which clips the game starts with (none is in the repository yet).
+    The first clips are the game's 22 old motion files, fitted (`assets/lowpoly/animations/`; `docs/NOTES.md`
+    4zzzzu, "The first clips").
 
 Known weak spots of the bending skin, at this polygon count: a sharp bend loses a little volume on the inside of the
 joint, and the inner thigh stretches flat on a very high step. The shoulder is a ball with a shrug (4zzzy): the

@@ -5668,6 +5668,12 @@ with real mouse clicks). The fit's checks were tried against a broken fit (the l
 planted speed a hundred times too high, the ground's bound, the lift and its ramp each taken out): each failed
 as it should. No motion file of Mixamo's is in the repository: the tests make their own.
 
+**The first clips** (owner, 2026-12: "Sure", asked whether the 22 fitted clips should be kept here). All 22 were
+brought in on the tab, as they came, into `assets/lowpoly/animations/` (about 0.7 MB). Their ids are the tab's own:
+`idle.dae` came after `idle (2).dae` to `idle (5).dae` and is `idle_6` ("Idle 6"), since `idle` is a built-in clip.
+The clips come from Mixamo's motions; whether Adobe's terms allow the fitted data in a public repository is not
+settled here (Claude could not settle it). The motion files themselves are still not in the repository.
+
 **Weak spots, not fixed**
 
 - **The planted foot still slides 4 to 6 cm in a step** (4zzzzt): only turns are carried over.
