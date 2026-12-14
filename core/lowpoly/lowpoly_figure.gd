@@ -38,7 +38,11 @@ var hang := PackedFloat64Array()
 ##  "crown", "base" or "ear"; "" elsewhere), hard: bool (made by a hard item: drawn flat, LowpolyAssembler._mark_hard;
 ##  absent on the face)}; a hem also has hem: true. The face's polygons are piece "face",
 ##  with role (white, iris, pupil, line, lid, brow or mouth) and unlit: true for those drawn in their own color.
+##  A full-face mask's front pieces under a painted texture also have uv: PackedVector2Array, where in the picture
+##  each corner is (LowpolyMask.picture_at); they are drawn in their color with `mask_picture` over it.
 var polygons: Array = []
+## the painted texture on the figure's full-face mask (MaskPaint), {} with none
+var mask_picture: Dictionary = {}
 ## part -> {"parent": String, "pivot": Vector3, "pivot64": PackedFloat64Array}, every part after its parent
 ## (LowpolyLibrary.PARTS)
 var parts: Dictionary = {}
@@ -128,6 +132,7 @@ func copy() -> LowpolyFigure:
 	c.points64 = points64.duplicate()
 	c.weights = weights.duplicate()
 	c.polygons = polygons.duplicate()
+	c.mask_picture = mask_picture
 	c.parts = parts
 	c.cloths = cloths.duplicate()
 	c.tail = tail.duplicate()

@@ -415,8 +415,11 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   as a mesh of their own, over the figure (`LowpolyRig.glass_instance`). Set on the Character tab's Face & hair page.
 - **A mask is the character's own values too** (owner, 2026-12; NOTES 4zzh, 4zzi, 4zzk): a style (none, full face,
   or gas mask), a texture (the full face's: plain; hockey, black dots painted where a hockey mask has vents, no holes,
-  "treat it as a texture only"; or one painted on the editor's Misc tab, in squares 2 cm wide, with colors of its
-  own), a color (the full face's) and a palette (the gas mask's). The full-face mask is
+  "treat it as a texture only"; or a painted one, a picture of 128 by 120 pixels, about 5 mm each, in colors of its
+  own, drawn in a paint program and brought in on the editor's Misc tab), a color (the full face's) and a palette
+  (the gas mask's). A painted texture is drawn as a picture on the mask's front (`LowpolyRig.picture_instance`),
+  not built: the mask is the same polygons with or without one, its rim and eye holes cut the picture exactly, and
+  the plates' edge takes the color painted along it, so a border drawn to the edge goes over it. The full-face mask is
   flat: two plates meeting down the middle of the face, each turned back 15 degrees as the face's patches are, 0.6 in
   front of the face and 0.3 thick, an oval from the forehead to under the chin a little larger than the face, with eye
   holes; nothing wraps round the head (`lowpoly/mask.py`, `LowpolyMask`). It is drawn with the face, over the brows
@@ -921,7 +924,10 @@ can be a child (version 26: `body_child`; section 0). **Archetypes** are kept in
 section 7.8); an older file has none. A saved character can have muscle lines (version 28: `muscle`, "none" or
 "slight"; section 0), and an archetype can roll them; in an older file no character has them. A saved character
 has genitals (version 29: `genitals`, "body" for the same as the body type, "masculine", "feminine" or "none";
-section 0), and an archetype rolls them; an older file's character has "body".
+section 0), and an archetype rolls them; an older file's character has "body". A face mask texture is a picture of
+128 by 120 pixels (version 30: `mask_textures`, each `{"colors", "runs"}`, a row its runs of one color, a count and a
+letter, "." bare; `MaskPaint`); an older file's texture (30 rows of 32 squares) opens as the same drawing, each square
+4 by 4 pixels.
 
 **A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
@@ -1348,9 +1354,14 @@ Features (roughly in priority order):
     read), Import PNG (a texture named after its file), Replace from PNG and Export PNG for the chosen one,
     Rename and Delete. A see-through pixel is the mask's own color; any other becomes the nearest of the game's
     colors, so the wardrobe still names colors and holds none. The grid to paint on, square by square, was taken
-    out. **Open (owner, 2026-12):** the picture is still the 32 by 30 grid of 2 cm squares, and that grain is the
-    limit the owner wants gone ("the exact same problems and limitations I'm trying to address"); a finer one
-    needs a real picture mapped onto the mask in place of squares built as polygons (docs/NOTES.md 4zzzzq).
+    out. The picture is 128 by 120 pixels, a pixel about 5 mm (it was 32 by 30 squares of 2 cm; the owner, of
+    that grain: "the exact same problems and limitations I'm trying to address", and "One thing I'd like to be
+    able to do, is have a border around the mask itself, and around the eye holes. Without higher resolution,
+    this is impossible"). A texture holds up to 52 colors. A border wants two pixels or more: one pixel breaks up
+    along the rim, where the mask's edge cuts through its pixels. A texture from before opens as the same
+    drawing, each square 4 by 4 pixels. **Open (owner, 2026-12):** whether 128 is fine enough or it should be
+    256, and whether a border should also be something the editor makes (a color and a width) and not only
+    something drawn (docs/NOTES.md 4zzzzr).
 - **One current character, chosen in a selector that is always in sight** (owner, 2026-12: "a selector for current
   character that's always visible and always in the same place. Grayed out if in an area where it's not
   relevant"; and "creating a character is an aspect of the final view ... outside of that view, there aren't any

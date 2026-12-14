@@ -29,6 +29,11 @@ extends Node3D
 ## follows the body and the cloth bones (LowpolyPose), which the skeleton has too and which every pose turns. Nothing
 ## is worked out per pose but those nine turns, so a pose costs the same with cloth as without.
 ##
+## Two kinds of polygon are meshes of their own on the same skeleton, made as the figure's is (_make_mesh): what is
+## see-through (a lens: glass_instance, drawn over the rest), and what a picture is drawn on (the front of a
+## full-face mask under a painted texture: picture_instance, the same shader with the picture laid over each
+## polygon's own color).
+##
 ## Shading: smooth (shade blended across the polygons from corner to corner, the way 1990s 3D games lit their
 ## models; the polygons show in the outline) or flat (every polygon one shade). Smooth is the default for the time
 ## being (owner, 2026-12, after seeing flat, smooth and five between side by side: "it's hard to not pick G"); flat
@@ -40,7 +45,7 @@ signal rebuilt
 const SHADER_CODE := """
 shader_type spatial;
 render_mode unshaded, CULL_MODE;
-
+PICTURE_UNIFORM
 // Vertex colors are the game's colors as they are, lit as the review sheets light them, and shown as they are.
 SRGB_TO_LINEAR
 
@@ -60,9 +65,17 @@ void fragment() {
 	if (COLOR.a < 0.5) {
 		light = 1.0;
 	}
-	ALBEDO = shown(clamp(COLOR.rgb * light, vec3(0.0), vec3(1.0)));
+	ALBEDO = shown(clamp(PICTURE_COLOR * light, vec3(0.0), vec3(1.0)));
 }
 """
+
+## The same, for the polygons a picture is drawn on (a full-face mask's front under a painted texture, MaskPaint):
+## the picture's pixel over the polygon's own color, lit as the rest. Each pixel is one flat color with hard edges
+## close up (nearest); far off, where many pixels fall in one of the screen's, their mix (mipmaps), so a thin line
+## neither flickers nor drops out as the figure moves. The picture's bare pixels are see-through black, so a mix of
+## pixels is its color times how much of it is painted: the polygon's color shows through the rest.
+const PICTURE_UNIFORM := "uniform sampler2D picture : filter_nearest_mipmap, repeat_disable;"
+const PICTURE_COLOR := "(COLOR.rgb * (1.0 - texture(picture, UV).a) + texture(picture, UV).rgb)"
 
 var figure: LowpolyFigure = null
 var skeleton: Skeleton3D = null
@@ -71,6 +84,9 @@ var mesh_instance: MeshInstance3D = null
 var cloth_instance: MeshInstance3D = null
 ## see-through polygons (clear or tinted lenses; null when the figure has none): skinned like the body, drawn after it
 var glass_instance: MeshInstance3D = null
+## the polygons a picture is drawn on (a painted full-face mask's front; null when the figure has none): skinned like
+## the body, in a material of its own that holds the picture
+var picture_instance: MeshInstance3D = null
 ## that cloth in the current pose: [[polygon (flat points, asset units, posed), color], ...], worked out in full
 ## precision when asked (picking, checks), not for drawing
 var laid_cloth: Array:
@@ -189,11 +205,47 @@ static var _shared := {}
 static func _make_material(cull: String) -> ShaderMaterial:
 	if not _shared.has(cull):
 		var shader := Shader.new()
-		shader.code = SHADER_CODE.replace("CULL_MODE", cull).replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR)
+		shader.code = SHADER_CODE.replace("CULL_MODE", cull).replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR) \
+			.replace("PICTURE_UNIFORM", "").replace("PICTURE_COLOR", "COLOR.rgb")
 		var m := ShaderMaterial.new()
 		m.shader = shader
 		_shared[cull] = m
 	return _shared[cull]
+
+
+## The pictures drawn on figures, as textures: one for each painted texture in use, shared by every rig that shows it
+## (a crowd in one mask). [[the painted texture, its texture]]; the oldest is dropped past PICTURES_KEPT.
+static var _pictures: Array = []
+const PICTURES_KEPT := 16
+
+
+## A painted texture (MaskPaint) as a texture to draw: its pixels as they are, with mipmaps.
+static func picture_texture(paint: Dictionary) -> ImageTexture:
+	for i in _pictures.size():
+		if _pictures[i][0] == paint:
+			var found: Array = _pictures.pop_at(i)
+			_pictures.append(found)
+			return found[1]
+	var image := MaskPaint.picture(paint)
+	image.generate_mipmaps()
+	var texture := ImageTexture.create_from_image(image)
+	_pictures.append([paint.duplicate(true), texture])
+	if _pictures.size() > PICTURES_KEPT:
+		_pictures.pop_front()
+	return texture
+
+
+## A material that draws `paint` on its polygons: the shader is shared, the material holds the picture.
+static func _picture_material(paint: Dictionary) -> ShaderMaterial:
+	if not _shared.has("picture"):
+		var shader := Shader.new()
+		shader.code = SHADER_CODE.replace("CULL_MODE", "cull_back").replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR) \
+			.replace("PICTURE_UNIFORM", PICTURE_UNIFORM).replace("PICTURE_COLOR", PICTURE_COLOR)
+		_shared["picture"] = shader
+	var m := ShaderMaterial.new()
+	m.shader = _shared["picture"]
+	m.set_shader_parameter("picture", picture_texture(paint))
+	return m
 
 
 ## Flat or smooth: the normals change, so the mesh is made again (it is under a thousand triangles).
@@ -205,6 +257,8 @@ func set_flat_shading(on: bool) -> void:
 		mesh_instance.mesh = _make_mesh()
 		if cloth_instance != null:
 			cloth_instance.mesh = _make_cloth_mesh()
+		if picture_instance != null:
+			picture_instance.mesh = _make_mesh(PICTURED)
 
 
 func material() -> ShaderMaterial:
@@ -253,7 +307,16 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 		add_child(cloth_instance)
 		cloth_instance.skin = skin
 		cloth_instance.skeleton = NodePath("../Skeleton")
-	var glass := _make_mesh(true)
+	var pictured := _make_mesh(PICTURED)
+	if pictured.get_surface_count() > 0 and not figure.mask_picture.is_empty():
+		picture_instance = MeshInstance3D.new()
+		picture_instance.name = "Picture"
+		picture_instance.mesh = pictured
+		picture_instance.material_override = _picture_material(figure.mask_picture)
+		add_child(picture_instance)
+		picture_instance.skin = skin
+		picture_instance.skeleton = NodePath("../Skeleton")
+	var glass := _make_mesh(GLASS)
 	if glass.get_surface_count() > 0:
 		glass_instance = MeshInstance3D.new()
 		glass_instance.name = "Glass"
@@ -321,6 +384,7 @@ func _clear() -> void:
 	mesh_instance = null
 	cloth_instance = null
 	glass_instance = null
+	picture_instance = null
 	_highlight = null
 	highlighted = []
 	highlight_polygons = 0
@@ -714,9 +778,17 @@ func _shift(part: String, pose: Dictionary) -> Vector3:
 ## shading a corner's normal is shared: the area-weighted sum of the normals of the visible polygons that use it.
 ## What a hard item made (hard: true) has its own normals in either: it is drawn flat on the smooth figure, and it
 ## is left out of its neighbors' sums, so its crisp shades do not spread onto them (lowpoly/picture.py likewise).
-## `see_through`: only the see-through polygons (a lens), their color's alpha how much of it shows; else all the others.
+## `kind`: GLASS only the see-through polygons (a lens), their color's alpha how much of it shows; PICTURED only those
+## a picture is drawn on (`uv`: where in it each corner is), when the figure has the picture; else all the others.
 ## (With none of them, a mesh with no surface.)
-func _make_mesh(see_through: bool = false) -> ArrayMesh:
+const SOLID := 0
+const GLASS := 1
+const PICTURED := 2
+
+
+func _make_mesh(kind: int = SOLID) -> ArrayMesh:
+	var see_through := kind == GLASS
+	var with_picture := figure != null and not figure.mask_picture.is_empty()
 	var sums := PackedVector3Array()
 	sums.resize(figure.points.size())
 	for p in figure.polygons:
@@ -729,11 +801,12 @@ func _make_mesh(see_through: bool = false) -> ArrayMesh:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
 	var indices := PackedInt32Array()
 	for p in figure.polygons:
-		if bool(p["hidden"]) or p.has("see_through") != see_through:
+		if bool(p["hidden"]) or p.has("see_through") != see_through or (with_picture and p.has("uv")) != (kind == PICTURED):
 			continue
 		var corners: PackedInt32Array = p["corners"]
 		var base := verts.size()
@@ -746,6 +819,8 @@ func _make_mesh(see_through: bool = false) -> ArrayMesh:
 			normals.push_back(own if flat else FigureAxes.direction_to_godot(sums[k]).normalized())
 			colors.push_back(color)
 			_push_weights(bones, weights, figure.weights[k])
+		if kind == PICTURED:
+			uvs.append_array(p["uv"])
 		# A fan from the first corner, each triangle reversed: Godot's front faces are clockwise.
 		for i in range(1, corners.size() - 1):
 			indices.append_array(PackedInt32Array([base, base + i + 1, base + i]))
@@ -756,6 +831,8 @@ func _make_mesh(see_through: bool = false) -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = verts
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_COLOR] = colors
+	if kind == PICTURED:
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_BONES] = bones
 	arrays[Mesh.ARRAY_WEIGHTS] = weights
 	arrays[Mesh.ARRAY_INDEX] = indices

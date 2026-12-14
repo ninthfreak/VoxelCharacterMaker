@@ -13,7 +13,8 @@ extends Workspace
 ##                        paint program and brought in as a PNG (owner, 2026-12: "simple texture uploads from PNG
 ##                        files"): Import PNG adds one, Replace from PNG changes the chosen one's picture, Export
 ##                        PNG writes it out to change, Export blank PNG writes the canvas to start from ("an export
-##                        for blank mask to give a proper canvas"); Plain and Hockey are built in
+##                        for blank mask to give a proper canvas"); Plain and Hockey are built in. The stand
+##                        shows the chosen one on the mask, as the game draws it (LowpolyRig's picture)
 ##
 ## The pages are the column's pages, without their tabs: the bar chooses between them.
 
@@ -272,7 +273,7 @@ func _marked_as(name: String, label: String) -> void:
 # ----------------------------------------------------------------- textures --
 
 const PNG_NOTE := "A texture is a PNG of %d by %d pixels, drawn in a paint program." % [MaskPaint.COLUMNS, MaskPaint.ROWS]
-const PNG_TIP := ("Start from Export blank PNG. One pixel is one 2 cm square of the mask. A see-through pixel stays "
+const PNG_TIP := ("Start from Export blank PNG. One pixel is about 5 mm of the mask. A see-through pixel stays "
 	+ "the mask's own color. The dark blue is off the mask (outside it, and the eye holes): whatever is drawn there "
 	+ "is ignored. Every color becomes the nearest of the game's 64; a texture holds at most %d." % MaskPaint.MAX_COLORS)
 const BLANK_FILE := "mask_blank.png"
@@ -439,7 +440,7 @@ func import_png(path: String, replace: bool = false) -> bool:
 		% [name, path.get_file()])
 	rebuild()
 	var colors := (paint["colors"] as Array).size()
-	editor.set_status_hint(("%s %s from %s: %d squares in %d color%s. %s" % ["Replaced" if replace else "Added", name,
+	editor.set_status_hint(("%s %s from %s: %d pixels in %d color%s. %s" % ["Replaced" if replace else "Added", name,
 		path.get_file(), MaskPaint.painted(paint), colors, "" if colors == 1 else "s", got["said"]]).strip_edges())
 	return true
 
@@ -555,4 +556,4 @@ func status_extra() -> String:
 	var paint: Dictionary = editor.wardrobe.mask_textures.get(texture, {})
 	if paint.is_empty():
 		return ", in the face mask texture %s" % MaskSettings.texture_label(texture)
-	return ", in the face mask texture \"%s\" (%d squares painted)" % [texture, MaskPaint.painted(paint)]
+	return ", in the face mask texture \"%s\" (%d pixels painted)" % [texture, MaskPaint.painted(paint)]

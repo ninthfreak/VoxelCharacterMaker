@@ -18,7 +18,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_gas_shape(t, library)
 	_gas_on_characters(t, library)
 	_paint_data(t)
-	_paint_shape(t, library)
+	_picture_places(t, library)
 	_paint_on_a_character(t, library)
 	_palettes(t, library)
 
@@ -56,6 +56,31 @@ static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
 		var what := "gas mask" if String(s["style"]) == MaskSettings.GAS else "%s full-face mask" % s["texture"]
 		t.check(worst <= tolerance, "a %s on the %s head, %s ears (%s): %d polygons, every corner within %s units" % [
 			what, case_["head"], case_.get("ears", "usual"), case_["body"], want.size(), tolerance], "off by %f at %s" % [worst, where])
+		if String(s["style"]) != MaskSettings.FULL_FACE or made.size() != want.size():
+			continue
+		# where in a painted texture's picture each corner is (mask.py picture_places)
+		var head := library.head(String(case_["head"]), String(case_.get("ears", "")))
+		var shape := LowpolyMask.half(head.mirror_x)
+		var off := 0.0
+		var placed := 0
+		var at := ""
+		for i in want.size():
+			var places: Array = want[i]["places"]
+			var got := PackedVector2Array()
+			if String(made[i][1]) == "mask":
+				got = LowpolyMask.picture_places(head, float(case_["raise"]), made[i][0], shape)
+			if got.size() != places.size():
+				off = INF
+				at = "polygon %d: %d places, expected %d" % [i, got.size(), places.size()]
+				break
+			placed += 1 if not places.is_empty() else 0
+			for k in places.size():
+				var d := got[k].distance_to(Vector2(places[k][0], places[k][1]))
+				if d > off:
+					off = d
+					at = "polygon %d corner %d" % [i, k]
+		t.check(off <= 1e-4 and placed > 0, "  and where a painted texture's picture lies on it: %d of its polygons, every corner within a ten-thousandth of the picture"
+			% placed, "off by %f at %s" % [off, at])
 
 
 ## [closed, volume] of polygons (Arrays of corners).
@@ -446,42 +471,59 @@ static func _gas_on_characters(t: TestReport, library: LowpolyLibrary) -> void:
 		"straps out %f against %f" % [out_hair, out_skin])
 
 
-## A painted texture's squares (MaskPaint), and a texture as a picture: what the Misc tab reads and writes.
+## A painted texture's pixels (MaskPaint), and a texture as a picture: what the Misc tab reads and writes.
 static func _paint_data(t: TestReport) -> void:
-	t.group("masks: a painted texture's squares")
-	var odd := MaskPaint.clean({"colors": ["red 2", "plaid", "blue 3"], "rows": ["123x4", "..9"]})
-	var shaped := (odd["rows"] as Array).size() == MaskPaint.ROWS
-	for line in odd["rows"]:
-		shaped = shaped and String(line).length() == MaskPaint.COLUMNS
-	t.check(shaped and odd["colors"] == ["red 2", MaskPaint.FALLBACK_COLOR, "blue 3"] and String(odd["rows"][0]).begins_with("123..")
-		and String(odd["rows"][1]).begins_with("..."),
-		"anything else is made right: every row there and full, a color that is not the game's the fallback, a number it does not have bare")
+	t.group("masks: a painted texture's pixels")
+	var g := MaskPaint.GRAIN
+	t.check(MaskPaint.COLUMNS == 32 * g and MaskPaint.ROWS == 30 * g and is_equal_approx(MaskPaint.CELL * g, 0.5)
+		and MaskPaint.COLUMNS == 128, "a texture is 128 by 120 pixels: four to a side of one of the old 2 cm squares")
+	# what a wardrobe file from before holds: squares
+	var old := MaskPaint.clean({"colors": ["red 2", "plaid", "blue 3"], "rows": ["...............1..", "...............23x4", "...............9"]})
+	var shaped := (old["runs"] as Array).size() == MaskPaint.ROWS
+	for line in old["runs"]:
+		shaped = shaped and MaskPaint._row_right(String(line), 3)
+	t.check(shaped and old["colors"] == ["red 2", MaskPaint.FALLBACK_COLOR, "blue 3"]
+		and MaskPaint.at(old, 15 * g, 2) == "red 2" and MaskPaint.at(old, 15 * g + g - 1, 3) == "red 2" and MaskPaint.at(old, 16 * g, 3) == ""
+		and MaskPaint.at(old, 15 * g, g) == MaskPaint.FALLBACK_COLOR and MaskPaint.at(old, 16 * g, g) == "blue 3"
+		and MaskPaint.at(old, 17 * g, g) == "" and MaskPaint.at(old, 18 * g, g) == "" and MaskPaint.at(old, 15 * g, 2 * g) == ""
+		and MaskPaint.at(old, 15 * g, 0) == "",
+		"a texture from before (squares): each square is its pixels, where they are on the mask; a color that is not the game's "
+		+ "the fallback; a number it does not have, or anything else, bare")
+	t.check(MaskPaint.clean(old) == old and MaskPaint.clean(MaskPaint.starters()["Skull"]) == MaskPaint.starters()["Skull"],
+		"a texture made right is kept as it is")
+	var odd := MaskPaint.clean({"colors": ["red 2"], "runs": ["3A200.", "5B10A", "0A128.", "x", 7]})
+	t.check(odd["runs"][0] == "3A125." and odd["runs"][1] == "5.10A113." and odd["runs"][2] == "128." and odd["runs"][3] == "128."
+		and odd["runs"][4] == "128." and (odd["runs"] as Array).size() == MaskPaint.ROWS,
+		"anything else is made right: a row too long cut, too short filled bare, a color it does not have bare, every row there",
+		str((odd["runs"] as Array).slice(0, 5)))
 	var many: Array = []
-	for k in 12:
+	for k in 60:
 		many.append("red 2")
-	t.check((MaskPaint.clean({"colors": many})["colors"] as Array).size() == MaskPaint.MAX_COLORS, "at most nine colors")
-	var p := MaskPaint.blank()
-	var red := MaskPaint.add_color(p, "red 2")
-	var blue := MaskPaint.add_color(p, "blue 3")
-	MaskPaint.put(p, 3, 10, red)
-	MaskPaint.put(p, MaskPaint.mirror_column(3), 10, red)
-	MaskPaint.put(p, 5, 20, blue)
-	t.check(MaskPaint.at(p, 3, 10) == "red 2" and MaskPaint.at(p, 28, 10) == "red 2" and MaskPaint.at(p, 5, 20) == "blue 3"
-		and MaskPaint.painted(p) == 3 and MaskPaint.painted(p, red) == 2 and MaskPaint.add_color(p, "red 2") == red
-		and not MaskPaint.put(p, 3, 10, red),
-		"a square put in a color; the square across the fold is the mirror column; a color added twice is one")
+	t.check((MaskPaint.clean({"colors": many})["colors"] as Array).size() == MaskPaint.MAX_COLORS and MaskPaint.MAX_COLORS == 52,
+		"at most 52 colors")
+	var px := PackedByteArray()
+	px.resize(MaskPaint.COLUMNS * MaskPaint.ROWS)
+	px[10 * MaskPaint.COLUMNS + 3] = 1
+	px[10 * MaskPaint.COLUMNS + 4] = 1
+	px[20 * MaskPaint.COLUMNS + 5] = 2
+	var p := MaskPaint.from_pixels(["red 2", "blue 3"], px)
+	t.check(MaskPaint.at(p, 3, 10) == "red 2" and MaskPaint.at(p, 4, 10) == "red 2" and MaskPaint.at(p, 5, 20) == "blue 3"
+		and MaskPaint.at(p, 5, 10) == "" and MaskPaint.at(p, -1, 0) == "" and MaskPaint.painted(p) == 3 and MaskPaint.painted(p, 1) == 2
+		and MaskPaint.painted(p, 2) == 1 and MaskPaint.pixels(p) == px and p["runs"][10] == "3.2A123." and p["runs"][0] == "128."
+		and MaskPaint.clean(p) == p and MaskPaint.painted(MaskPaint.blank()) == 0,
+		"a texture of its pixels and back: a row is its runs, a count and a color's letter (3.2A123.)", str(p["runs"][10]))
 	# as a picture: drawn in a paint program, brought in as a PNG
 	var canvas := MaskPaint.canvas()
 	var see_through := 0
 	var surround := 0
 	for r in MaskPaint.ROWS:
 		for c in MaskPaint.COLUMNS:
-			var px := canvas.get_pixel(c, r)
-			see_through += 1 if px.a == 0.0 and MaskPaint.paintable(c, r) else 0
-			surround += 1 if px.a == 1.0 and px.to_rgba32() == MaskPaint.SURROUND.to_rgba32() and not MaskPaint.paintable(c, r) else 0
+			var at := canvas.get_pixel(c, r)
+			see_through += 1 if at.a == 0.0 and MaskPaint.on_mask(c, r) else 0
+			surround += 1 if at.a == 1.0 and at.to_rgba32() == MaskPaint.SURROUND.to_rgba32() and not MaskPaint.on_mask(c, r) else 0
 	t.check(canvas.get_width() == MaskPaint.COLUMNS and canvas.get_height() == MaskPaint.ROWS
-		and see_through + surround == MaskPaint.COLUMNS * MaskPaint.ROWS and see_through > 500,
-		"the blank canvas: a pixel a square, the mask's squares see-through (%d), what is off it one dark blue (%d)" % [see_through, surround])
+		and see_through + surround == MaskPaint.COLUMNS * MaskPaint.ROWS and see_through > 8000,
+		"the blank canvas: the mask's pixels see-through (%d), what is off it one dark blue (%d)" % [see_through, surround])
 	var back := MaskPaint.from_image(canvas)
 	t.check(String(back["why"]).is_empty() and MaskPaint.painted(back["paint"]) == 0 and (back["paint"]["colors"] as Array).is_empty(),
 		"the canvas read back untouched is a texture with nothing painted: its dark blue is not paint")
@@ -489,18 +531,18 @@ static func _paint_data(t: TestReport) -> void:
 	for name in MaskPaint.starters():
 		var was: Dictionary = MaskPaint.starters()[name]
 		var got := MaskPaint.from_image(MaskPaint.to_image(was))
-		round_trip = round_trip and got["paint"] == was and String(got["said"]).is_empty()
+		round_trip = round_trip and got["paint"] == was and MaskPaint.same(got["paint"], was) and String(got["said"]).is_empty()
 	t.check(round_trip, "Skull and War paint written as pictures and read back are the same textures, nothing said")
 	var drawn := MaskPaint.canvas()
-	drawn.set_pixel(15, 15, GameColors.color("red 2"))
-	drawn.set_pixel(16, 15, Color8(255, 0, 0))                      # not one of the game's
-	drawn.set_pixel(15, 16, Color(0, 0, 0, 0.2))                    # too faint to be paint
+	drawn.set_pixel(62, 62, GameColors.color("red 2"))
+	drawn.set_pixel(63, 62, Color8(255, 0, 0))                      # not one of the game's
+	drawn.set_pixel(62, 63, Color(0, 0, 0, 0.2))                    # too faint to be paint
 	drawn.set_pixel(0, 0, GameColors.color("blue 3"))               # off the mask
-	drawn.set_pixel(8, 13, GameColors.color("blue 3"))              # over an eye hole
+	drawn.set_pixel(34, 54, GameColors.color("blue 3"))             # over an eye hole
 	var read := MaskPaint.from_image(drawn)
 	var rp: Dictionary = read["paint"]
-	t.check(MaskPaint.at(rp, 15, 15) == "red 2" and MaskPaint.at(rp, 16, 15) == GameColors.nearest(Color8(255, 0, 0))
-		and MaskPaint.at(rp, 15, 16) == "" and MaskPaint.at(rp, 0, 0) == "" and MaskPaint.at(rp, 8, 13) == ""
+	t.check(MaskPaint.at(rp, 62, 62) == "red 2" and MaskPaint.at(rp, 63, 62) == GameColors.nearest(Color8(255, 0, 0))
+		and MaskPaint.at(rp, 62, 63) == "" and MaskPaint.at(rp, 0, 0) == "" and MaskPaint.at(rp, 34, 54) == ""
 		and MaskPaint.painted(rp) == 2 and String(read["said"]).contains("1 of its colors is not the game's"),
 		"a picture read: a pixel in a game color is that color; any other the nearest, and it says so; a faint pixel is "
 		+ "bare; what is drawn off the mask or over an eye hole is ignored", String(read["said"]))
@@ -509,92 +551,112 @@ static func _paint_data(t: TestReport) -> void:
 	var n := 0
 	for r in MaskPaint.ROWS:
 		for c in MaskPaint.COLUMNS:
-			if MaskPaint.paintable(c, r):
-				# twelve colors, the first nine on far more squares than the last three
-				rainbow.set_pixel(c, r, GameColors.color(all[(n % 9) if n > 2 else 9 + n]))
+			if MaskPaint.on_mask(c, r):
+				# sixty colors, the first fifty-two on far more pixels than the last eight
+				rainbow.set_pixel(c, r, GameColors.color(all[(n % 52) if n > 7 else 52 + n]))
 				n += 1
 	var many_read := MaskPaint.from_image(rainbow)
 	var kept: Array = many_read["paint"]["colors"]
-	t.check(kept.size() == MaskPaint.MAX_COLORS and not kept.has(all[9]) and not kept.has(all[10]) and not kept.has(all[11])
-		and MaskPaint.painted(many_read["paint"]) == n and String(many_read["said"]).contains("12 colors"),
-		"more colors than a texture holds: the most used are kept, the squares of the others take the nearest kept, and it says so",
+	var dropped := false
+	for k in range(52, 60):
+		dropped = dropped or kept.has(all[k])
+	t.check(all.size() >= 60 and kept.size() == MaskPaint.MAX_COLORS and not dropped
+		and MaskPaint.painted(many_read["paint"]) == n and String(many_read["said"]).contains("60 colors"),
+		"more colors than a texture holds: the most used are kept, the pixels of the others take the nearest kept, and it says so",
 		"%s; %s" % [str(kept), many_read["said"]])
-	t.check(MaskPaint.from_image(Image.create(64, 64, false, Image.FORMAT_RGBA8))["why"].contains("64 by 64")
-		and (MaskPaint.from_image(Image.create(64, 64, false, Image.FORMAT_RGBA8))["paint"] as Dictionary).is_empty()
+	t.check(MaskPaint.from_image(Image.create(32, 30, false, Image.FORMAT_RGBA8))["why"].contains("32 by 30")
+		and (MaskPaint.from_image(Image.create(32, 30, false, Image.FORMAT_RGBA8))["paint"] as Dictionary).is_empty()
 		and not String(MaskPaint.from_image(null)["why"]).is_empty(),
-		"a picture of another size, or a file that is no picture, is not read, and it says why")
+		"a picture of another size (a 32 by 30 one from before, too), or a file that is no picture, is not read, and it says why")
 	var starters := MaskPaint.starters()
 	var good := true
 	for name in starters:
-		var rows: Array = starters[name]["rows"]
+		var all_px := MaskPaint.pixels(starters[name])
 		for r in MaskPaint.ROWS:
-			var line := String(rows[r])
 			for c in MaskPaint.COLUMNS:
-				good = good and line[c] == line[MaskPaint.mirror_column(c)]
-				good = good and (line[c] == MaskPaint.BARE or MaskPaint.paintable(c, r))
-	t.check(good and starters.keys() == ["Skull", "War paint"], "the starters, Skull and War paint: the same on both sides, on the front")
+				var index := all_px[r * MaskPaint.COLUMNS + c]
+				good = good and index == all_px[r * MaskPaint.COLUMNS + MaskPaint.COLUMNS - 1 - c]
+				good = good and (index == 0 or MaskPaint.on_mask(c, r))
+	t.check(good and starters.keys() == ["Skull", "War paint"] and MaskPaint.painted(starters["Skull"]) > 2000,
+		"the starters, Skull and War paint: the same on both sides, on the mask")
 	var count := 0
+	var mirrored := true
 	for r in MaskPaint.ROWS:
 		for c in MaskPaint.COLUMNS:
-			count += 1 if MaskPaint.paintable(c, r) else 0
-	t.check(count > 500 and count < 620 and not MaskPaint.paintable(8, 13) and not MaskPaint.paintable(0, 0)
-		and MaskPaint.paintable(15, 15) and MaskPaint.paintable(15, 0), "the squares that can be painted: the mask's front, not over an eye hole (%d)" % count)
+			count += 1 if MaskPaint.on_mask(c, r) else 0
+			mirrored = mirrored and MaskPaint.on_mask(c, r) == MaskPaint.on_mask(MaskPaint.COLUMNS - 1 - c, r)
+	t.check(count > 8500 and count < 9500 and mirrored and not MaskPaint.on_mask(34, 54) and not MaskPaint.on_mask(0, 0)
+		and MaskPaint.on_mask(62, 62) and MaskPaint.on_mask(63, 4) and not MaskPaint.on_mask(63, 1),
+		"the mask's pixels: any that touch its front, not those wholly over an eye hole or off the edge (%d)" % count)
+	# every place on the front is in a pixel that is the mask's: nothing of a drawing can be cut short of the edge
+	var parts := LowpolyMask.half(MirrorCuts.CX)
+	var covered := true
+	for ring in [parts[0]] + (parts[1] as Array):
+		for i in (ring as Array).size():
+			var a: Array = ring[i]
+			var b: Array = ring[(i + 1) % (ring as Array).size()]
+			for k in 9:
+				var x := lerpf(float(a[0]), float(b[0]), k / 8.0)
+				var z := lerpf(float(a[1]), float(b[1]), k / 8.0)
+				var near := false                     # a place on an edge: one of the pixels round it is the mask's
+				for dc in [-1, 0, 1]:
+					for dr in [-1, 0, 1]:
+						near = near or MaskPaint.on_mask(int(floor((x - MaskPaint.LEFT) / MaskPaint.CELL)) + dc,
+							int(floor((MaskPaint.TOP - z) / MaskPaint.CELL)) + dr)
+				covered = covered and near
+	t.check(covered, "every place along the rim and round the eye holes has a pixel of the mask's at it")
 
 
-## Where a painted texture's paint lies on the mask: on its front, every square's part of it, convex pieces.
-static func _paint_shape(t: TestReport, library: LowpolyLibrary) -> void:
-	t.group("masks: a painted texture's paint")
+## Where a painted texture's picture lies on the mask: on its front pieces as they are, and along the plates' edge.
+static func _picture_places(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("masks: where a painted texture's picture lies")
 	var head := library.head("round")
-	var parts := LowpolyMask.half(head.mirror_x)
-	var outline: Array = parts[0]
-	var hole: Array = parts[1][0]
-	var p := MaskPaint.blank()
-	MaskPaint.add_color(p, "red 2")
-	for r in MaskPaint.ROWS:
-		for c in MaskPaint.COLUMNS:
-			if (c * 3 + r) % 4 != 0 or c < 3:                   # uneven: the left plate has fewer
-				MaskPaint.put(p, c, r, 1)
-	var flat := LowpolyMask.paint_flat(p, outline, parts[1])
-	var area := 0.0
-	var convex := true
-	for made in flat:
-		var pts: Array = made[0]
-		area += absf(LowpolyMask._area2(pts)) * 0.5
-		for i in pts.size():
-			var a: Array = pts[i]
-			var b: Array = pts[(i + 1) % pts.size()]
-			var q: Array = pts[(i + 2) % pts.size()]
-			var turn := (float(b[0]) - float(a[0])) * (float(q[1]) - float(b[1])) - (float(b[1]) - float(a[1])) * (float(q[0]) - float(b[0]))
-			convex = convex and turn >= -1e-9 * maxf(1.0, absf(turn))
-	var want := 0.0
-	var flip := func(poly: Array) -> Array:
-		var out: Array = []
-		for i in range(poly.size() - 1, -1, -1):
-			out.append([-float(poly[i][0]), float(poly[i][1])])
-		return out
-	for r in MaskPaint.ROWS:
-		for c in MaskPaint.COLUMNS:
-			if MaskPaint.at(p, c, r).is_empty():
-				continue
-			var x0 := MaskPaint.LEFT + c * MaskPaint.CELL
-			var z1 := MaskPaint.TOP - r * MaskPaint.CELL
-			var ring: Array = flip.call(outline) if x0 >= 0.0 else outline
-			var h: Array = flip.call(hole) if x0 >= 0.0 else hole
-			want += absf(LowpolyMask._area2(LowpolyMask._clip(ring, x0, x0 + MaskPaint.CELL, z1 - MaskPaint.CELL, z1))) * 0.5
-			want -= absf(LowpolyMask._area2(LowpolyMask._clip(h, x0, x0 + MaskPaint.CELL, z1 - MaskPaint.CELL, z1))) * 0.5
-	t.check(absf(area - want) < 1e-6 and convex, "the paint covers exactly the painted squares' part of the front (%.4f square units) in convex pieces (%d)"
-		% [area, flat.size()], "%.6f against %.6f; convex: %s" % [area, want, convex])
-	var made := LowpolyMask.pieces(head, 0.0, {"style": "full_face", "texture": "test", "paint": p})
-	var plain := LowpolyMask.pieces(head, 0.0, {"style": "full_face", "texture": "plain"})
-	var front := true
-	var painted := 0
+	var raise := 1.25
+	var shape := LowpolyMask.half(head.mirror_x)
+	var made := LowpolyMask.pieces(head, raise, {"style": "full_face", "texture": "hockey"})
+	var c := cos(deg_to_rad(LowpolyMask.ANGLE))
+	var fronts := 0
+	var edges := 0
+	var none := 0
+	var right := true
+	var inside := true
+	var edge_in := true
 	for piece in made:
-		if String(piece[1]).begins_with("paint:"):
-			painted += 1
-			for q in piece[0]:
-				front = front and q[1] < head.face_y(q[0]) - LowpolyMask.OFF - LowpolyMask.THICK * 0.9
-	t.check(made.size() == plain.size() + flat.size() and painted == flat.size() and front,
-		"on the mask: the plates as plain, then the paint, standing off the front")
+		var corners: Array = piece[0]
+		var uv := LowpolyMask.picture_places(head, raise, corners, shape)
+		if String(piece[1]) == "dot":
+			right = right and uv.is_empty()
+			continue
+		if uv.is_empty():
+			none += 1
+			continue
+		right = right and uv.size() == corners.size()
+		var on_front := true
+		for q in corners:
+			on_front = on_front and absf(float(q[1]) - (head.plane_y - LowpolyMask.OFF - LowpolyMask.THICK
+				+ absf(float(q[0]) - head.mirror_x) * tan(deg_to_rad(LowpolyMask.ANGLE)))) < 1e-6
+		for k in corners.size():
+			var q: PackedFloat64Array = corners[k]
+			var across := (q[0] - head.mirror_x) / c
+			var own := Vector2((across - MaskPaint.LEFT) / 16.0, (MaskPaint.TOP - (q[2] - raise)) / 15.0)
+			inside = inside and uv[k].x > 0.0 and uv[k].x < 1.0 and uv[k].y > 0.0 and uv[k].y < 1.0
+			if on_front:
+				right = right and uv[k].distance_to(own) < 1e-9
+			else:
+				# an edge's corner: EDGE_IN from where it is, to the side that is on the front
+				var d := Vector2((uv[k].x - own.x) * 16.0, (uv[k].y - own.y) * 15.0)
+				edge_in = edge_in and absf(d.length() - LowpolyMask.EDGE_IN) < 1e-4
+				edge_in = edge_in and LowpolyMask._on_plate(shape, uv[k].x * 16.0 + MaskPaint.LEFT, MaskPaint.TOP - uv[k].y * 15.0)
+		fronts += 1 if on_front else 0
+		edges += 0 if on_front else 1
+	t.check(right and inside and fronts > 0 and fronts == none, "a front piece's corners are where they are in the picture (%d pieces); "
+		% fronts + "the back pieces and the hockey dots have none", "%d fronts, %d with none" % [fronts, none])
+	t.check(edge_in and edges > 0, "the plates' edge (%d pieces, round the rim and the eye holes) is where the front's edge beside it is, "
+		% edges + "most of a pixel inside it: it is the color painted along it")
+	var pa := LowpolyMask.picture_at(head, raise, Vec64.v(head.mirror_x, 0.0, 40.0 + raise))
+	var pb := LowpolyMask.picture_at(head, raise, Vec64.v(head.mirror_x - 8.0 * c, 0.0, 25.0 + raise))
+	t.check(absf(pa[0] - 0.5) < 1e-9 and absf(pa[1]) < 1e-9 and absf(pb[0]) < 1e-9 and absf(pb[1] - 1.0) < 1e-9,
+		"the fold is the middle of the picture, its top at height 40 on the head; the figure's right is the picture's left")
 
 
 static func _paint_on_a_character(t: TestReport, library: LowpolyLibrary) -> void:
@@ -602,21 +664,60 @@ static func _paint_on_a_character(t: TestReport, library: LowpolyLibrary) -> voi
 	var w := Wardrobe.create_default()
 	var who := w.character("villager")
 	who.mask = "full_face"
-	who.mask_texture = "Skull"
+	who.mask_texture = "plain"
 	who.mask_color = "cool gray 4"
+	var plain := LowpolyAssembler.assemble(library, who.make_request(w))
+	who.mask_texture = "Skull"
 	var f := LowpolyAssembler.assemble(library, who.make_request(w))
-	var paint := 0
+	var pictured := 0
 	var ok := true
+	var masks := 0
 	for p in f.polygons:
 		if String(p["piece"]) != LowpolyMask.PIECE:
 			continue
-		if String(p["at"]) == LowpolyMask.PAINT:
-			paint += 1
-			ok = ok and p["color"] == GameColors.color("warm gray 1") and not bool(p["unlit"])
-		else:
-			ok = ok and p["color"] == GameColors.color("cool gray 4")
-	t.check(paint > 0 and ok, "the villager in the Skull texture: its paint in its own color (warm gray 1), lit, over the "
-		+ "mask in the villager's color (%d pieces of paint)" % paint)
+		masks += 1
+		ok = ok and p["color"] == GameColors.color("cool gray 4") and not bool(p["unlit"])
+		if p.has("uv"):
+			pictured += 1
+			ok = ok and (p["uv"] as PackedVector2Array).size() == (p["corners"] as PackedInt32Array).size()
+	var plain_uv := 0
+	for p in plain.polygons:
+		plain_uv += 1 if p.has("uv") else 0
+	t.check(pictured > 0 and ok and f.mask_picture == w.mask_textures["Skull"] and f.polygons.size() == plain.polygons.size()
+		and f.points.size() == plain.points.size() and plain_uv == 0 and plain.mask_picture.is_empty(),
+		"the villager in the Skull texture: the same polygons as in a plain mask, in the villager's color; %d of the mask's %d "
+		% [pictured, masks] + "(its front and its edge) say where in the picture they are, and the figure has the picture")
+	var rig := LowpolyRig.new()
+	rig.build(f, Poses.get_pose(Poses.REST))
+	var drawn := rig.picture_instance != null and rig.picture_instance.mesh.get_surface_count() == 1
+	var uvs := 0
+	var all_triangles := 0
+	if drawn:
+		var arrays := rig.picture_instance.mesh.surface_get_arrays(0)
+		uvs = (arrays[Mesh.ARRAY_TEX_UV] as PackedVector2Array).size()
+		drawn = uvs == (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() and uvs > 0
+		var texture: Texture2D = (rig.picture_instance.material_override as ShaderMaterial).get_shader_parameter("picture")
+		drawn = drawn and texture != null and texture.get_width() == MaskPaint.COLUMNS and texture.get_height() == MaskPaint.ROWS
+		all_triangles = rig.triangle_count()
+	var plain_rig := LowpolyRig.new()
+	plain_rig.build(plain, Poses.get_pose(Poses.REST))
+	t.check(drawn and plain_rig.picture_instance == null and all_triangles == plain_rig.triangle_count(),
+		"drawn: those polygons in a mesh of their own with the picture (128 by 120) laid on it; a plain mask has none; as many "
+		+ "triangles either way (%d)" % all_triangles)
+	rig.flat_shading = true
+	t.check(rig.picture_instance != null and rig.picture_instance.mesh.get_surface_count() == 1, "flat shading: the picture is still on it")
+	var again := LowpolyRig.picture_texture(w.mask_textures["Skull"])
+	t.check(again == LowpolyRig.picture_texture(MaskPaint.starters()["Skull"]) and again != LowpolyRig.picture_texture(w.mask_textures["War paint"]),
+		"a texture's picture is made once and shared by everyone wearing it")
+	rig.free()
+	plain_rig.free()
+	var bare_texture := w.mask_textures.duplicate(true)
+	w.mask_textures["Nothing"] = MaskPaint.blank()
+	who.mask_texture = "Nothing"
+	var nothing := LowpolyAssembler.assemble(library, who.make_request(w))
+	t.check(nothing.mask_picture.is_empty() and nothing.polygons.size() == plain.polygons.size(), "a texture with nothing painted: a plain mask")
+	w.mask_textures = bare_texture
+	who.mask_texture = "Skull"
 	t.check(MaskSettings.describe(who.mask_settings(w)) == "full face, Skull, cool gray 4", "said in words")
 	w.rename_mask_texture("Skull", "Bones")
 	t.check(who.mask_texture == "Bones" and who.mask_settings(w).has("paint"), "a texture renamed: the character still wears it")
@@ -626,10 +727,22 @@ static func _paint_on_a_character(t: TestReport, library: LowpolyLibrary) -> voi
 	t.check(who.mask_settings(w) == {"style": "full_face", "texture": "plain", "color": "cool gray 4"}
 		and who.resolved(w).mask_texture == "plain", "a texture deleted: the character's mask is plain")
 	var w2 := Wardrobe.create_default()
-	MaskPaint.put(w2.mask_textures["War paint"], 2, 25, 2)
+	var changed := MaskPaint.pixels(w2.mask_textures["War paint"])
+	changed[100 * MaskPaint.COLUMNS + 10] = 2
+	w2.mask_textures["War paint"] = MaskPaint.from_pixels(w2.mask_textures["War paint"]["colors"], changed)
 	w2.gas_palettes["new"] = MaskSettings.clean_palette({"glass": "yellow 3"})
 	var text := w2.to_text()
 	t.check(Wardrobe.from_json(JSON.parse_string(text)).to_text() == text, "saved, opened and saved again: the same file")
+	# a file from before the finer grain: its textures are squares, and open as the same drawing in pixels
+	var v29: Dictionary = JSON.parse_string(Wardrobe.create_default().to_text())
+	v29["version"] = 29
+	v29["mask_textures"] = {"Skull": {"colors": ["warm gray 1"], "rows": MaskPaint.SKULL},
+		"Mine": {"colors": ["red 2"], "rows": ["................", "...............11"]}}
+	var w29 := Wardrobe.from_json(v29)
+	t.check(w29 != null and w29.mask_textures["Skull"] == MaskPaint.starters()["Skull"]
+		and MaskPaint.painted(w29.mask_textures["Mine"]) > 0 and MaskPaint.at(w29.mask_textures["Mine"], 62, 6) == "red 2"
+		and MaskPaint.at(w29.mask_textures["Mine"], 65, 5) == "red 2" and int(w29.to_json()["version"]) >= 30,
+		"a version 29 file opens: a texture's squares are the same drawing in pixels, and it is saved as version 30")
 
 
 static func _palettes(t: TestReport, library: LowpolyLibrary) -> void:

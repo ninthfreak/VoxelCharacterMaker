@@ -5373,6 +5373,53 @@ the eye holes are then cut by the polygons, exactly, and a texture costs a few d
 drawn. The page, the dialogs, the canvas and the reading of a PNG stay as built; the grid's size becomes a
 number. The Python half makes the same pieces, and its sheets would show the mask's own color only.
 
+## 4zzzzr. A finer face mask texture: a real picture on the mask (owner, 2026-12)
+
+The owner, after the canvas of 4zzzzq: "One thing I'd like to be able to do, is have a border around the mask
+itself, and around the eye holes. Without higher resolution, this is impossible." Taken as the go-ahead for the
+finer texture, with a border as something it must be able to do.
+
+**Built.** A texture is 128 by 120 pixels (`MaskPaint.GRAIN` 4: four pixels to a side of an old 2 cm square, so a
+pixel is about 5 mm), up to 52 colors. It is kept as `{"colors", "runs"}`: a row is its runs of one color, a count
+(left out when 1) and a symbol, `.` bare, `A` the first color (`62.4A62.`); about a tenth the text of a string of
+128 characters a row, and `clean` keeps a row that is already right as it is, since the wardrobe is written out on
+every edit for undo. A texture from before (`rows`, 30 strings of 32) is read as the same drawing, each square 4 by
+4 pixels, cut to the mask; the wardrobe file is version 30.
+
+It is drawn, not built. The mask's polygons are the same with or without a texture; the front pieces and the
+pieces of the plates' edge get `uv`, where in the picture each corner is (`LowpolyMask.picture_places`), the figure
+holds the texture (`LowpolyFigure.mask_picture`), and the rig draws those polygons as a mesh of their own
+(`LowpolyRig.picture_instance`) with a shader that lays the picture's pixel over the polygon's own color and lights
+it as the rest. Close up a pixel is one flat color with hard edges; far off, the mix of the pixels under one of
+the screen's (mipmaps), so a thin line does not flicker as the figure moves. As built squares a texture added a
+polygon or more for every run of a color; as a picture it adds none, whatever is drawn.
+
+**The canvas reaches the edge.** A pixel is the mask's if any of it touches the front (`MaskPaint.on_mask`, worked
+out from the plates' own strips), not only if its middle does: so a drawing can always be taken right to the rim,
+and the polygons cut it there, smooth.
+
+**The plates' edge.** Turned, the thickness of the plate showed in the mask's color outside a drawn border, a pale
+line round a dark one. The edge's pieces now take their color from the picture just inside the front's edge beside
+them (`EDGE_IN`, three quarters of a pixel), so whatever is painted along the edge goes over it.
+
+**What a border needs, found by trying.** Two pixels (about 1 cm) or more. One pixel breaks up along the rim: the
+mask's edge runs through the outermost pixels, so a line one pixel wide is partly cut away. At game size (the
+figure about 200 pixels tall) a 1 cm border reads as a thin dark outline and 2 cm as a bold one.
+
+**Shown to the owner** (`build/masks/mask_finer_on_the_mask.png`, `mask_border_widths.png`): the same drawing with
+a 1 cm border drawn at 128, drawn at 256, and with a border made exactly over a drawing at 128. At game size the
+three are the same. Close up, at 128 the border's inner edge steps in 5 mm pixels; at 256 the steps are hard to
+see; made, it is exact and even. **Open, the owner's:** 128 or 256, and whether the editor should make a border
+(a color and a width) as well. A made border would not need polygons: one picture of how far each place is from
+the nearest edge, read by the same shader, gives an exact border at any width, and the plates' edge with it.
+
+**The Python half.** `mask.py` lost `paint_runs`, `paint_flat` and their clipping, and has `picture_places`; the
+expected file holds Godot to it for every full-face case. The review sheets show a painted mask in its own color.
+
+**Weak spots, not chased.** The picture's texture is made again when a texture changes; sixteen are kept
+(`LowpolyRig.PICTURES_KEPT`). The far-off mix of pixels is made from the colors as they are (sRGB), not in linear
+light: a hair darker than exact where two colors meet, under a pixel at game size.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

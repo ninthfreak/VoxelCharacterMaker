@@ -682,9 +682,15 @@ static func _masks(t: TestReport, ed: CharacterEditor) -> void:
 	pick.call(pv._mask_texture_pick, "Skull")
 	var paint := 0
 	for poly in pv.view.lowpoly_rig.figure.polygons:
-		paint += 1 if String(poly["piece"]) == LowpolyMask.PIECE and String(poly["at"]) == LowpolyMask.PAINT else 0
-	t.check(villager.mask_texture == "Skull" and paint > 0 and pv._summary.text.contains("Mask: full face, Skull, red 2"),
-		"Skull paints its squares on the mask", pv._summary.text)
+		paint += 1 if String(poly["piece"]) == LowpolyMask.PIECE and poly.has("uv") else 0
+	t.check(villager.mask_texture == "Skull" and paint > 0 and pv._summary.text.contains("Mask: full face, Skull, red 2")
+		and pv.view.lowpoly_rig.figure.mask_picture == ed.wardrobe.mask_textures["Skull"]
+		and pv.view.lowpoly_rig.picture_instance != null,
+		"Skull is drawn on the mask: the figure has its picture, laid on the mask's front", pv._summary.text)
+	pick.call(pv._mask_texture_pick, "hockey")
+	t.check(pv.view.lowpoly_rig.picture_instance == null and pv.view.lowpoly_rig.figure.mask_picture.is_empty(),
+		"back to Hockey: no picture")
+	pick.call(pv._mask_texture_pick, "Skull")
 	pick.call(pv._mask_pick, "gas")
 	var glass := 0
 	for poly in pv.view.lowpoly_rig.figure.polygons:
@@ -702,7 +708,7 @@ static func _masks(t: TestReport, ed: CharacterEditor) -> void:
 			rims_ok = rims_ok and poly["color"] == GameColors.color("teal 2")
 	t.check(villager.mask_palette == "black" and rims_ok and pv._summary.text.contains("Mask: gas mask, black"),
 		"Palette: black, its glass teal 2", pv._summary.text)
-	for k in 6:
+	for k in 8:
 		ed.undo()
 	villager = ed.wardrobe.character("villager")
 	t.check(villager.mask == "none" and villager.glasses == "round" and count.call() == 0 and not pv._glasses_pick.disabled,
@@ -785,7 +791,7 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 	var blank_path := folder.path_join("test_mask_blank")
 	var canvas := Image.load_from_file(blank_path + ".png") if misc.export_png(blank_path, true) else null
 	t.check(canvas != null and canvas.get_width() == MaskPaint.COLUMNS and canvas.get_height() == MaskPaint.ROWS
-		and canvas.get_pixel(15, 15).a == 0.0 and canvas.get_pixel(0, 0).to_rgba32() == MaskPaint.SURROUND.to_rgba32()
+		and canvas.get_pixel(62, 62).a == 0.0 and canvas.get_pixel(0, 0).to_rgba32() == MaskPaint.SURROUND.to_rgba32()
 		and ed.status_hint().contains("blank canvas"),
 		"the blank canvas is written (.png added to the name): the mask see-through, what is off it dark blue", ed.status_hint())
 	TestArchetypeEditor._click(ed, misc._texture_buttons["export"])
@@ -798,14 +804,15 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 		"Skull written as a PNG reads back as the same texture")
 	# a texture drawn on the canvas, as in a paint program: two colors of the game's and one that is not
 	var drawn := canvas.duplicate() as Image
-	for c in range(12, 20):
-		drawn.set_pixel(c, 20, GameColors.color("red 2"))
-		drawn.set_pixel(c, 21, GameColors.color("blue 3"))
-	drawn.set_pixel(15, 3, Color8(255, 0, 0))
+	for c in range(50, 78):
+		drawn.set_pixel(c, 100, GameColors.color("red 2"))
+		drawn.set_pixel(c, 101, GameColors.color("blue 3"))
+	drawn.set_pixel(62, 12, Color8(255, 0, 0))
 	drawn.set_pixel(0, 0, GameColors.color("red 2"))
 	var oni_path := folder.path_join("oni.png")
 	drawn.save_png(oni_path)
-	var before: int = parts.call(LowpolyMask.PAINT).size()
+	var stand: LowpolyRig = misc.view.lowpoly_rig
+	var before: Dictionary = stand.figure.mask_picture
 	steps = ed.history._entries.size()
 	TestArchetypeEditor._click(ed, misc._texture_buttons["import"])
 	t.check(misc._png_open.visible and misc._png_open.title.contains("Import"), "Import PNG, pressed: it asks for the file")
@@ -813,8 +820,9 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 	var read := misc.import_png(oni_path)
 	var oni: Dictionary = ed.wardrobe.mask_textures.get("oni", {})
 	t.check(read and misc.texture == "oni" and misc._texture_name.text == "oni" and (oni.get("colors", []) as Array).size() == 3
-		and MaskPaint.at(oni, 12, 20) == "red 2" and MaskPaint.at(oni, 19, 21) == "blue 3" and MaskPaint.at(oni, 0, 0) == ""
-		and MaskPaint.painted(oni) == 17 and parts.call(LowpolyMask.PAINT).size() != before and parts.call(LowpolyMask.PAINT).size() > 0
+		and MaskPaint.at(oni, 50, 100) == "red 2" and MaskPaint.at(oni, 77, 101) == "blue 3" and MaskPaint.at(oni, 0, 0) == ""
+		and MaskPaint.painted(oni) == 57 and before == skull and misc.view.lowpoly_rig.figure.mask_picture == oni
+		and misc.view.lowpoly_rig.picture_instance != null
 		and ed.history._entries.size() == steps + 1 and misc._texture_list.item_count == 5
 		and ed.status_hint().contains("Added oni") and ed.status_hint().contains("not the game's"),
 		"a PNG read: a texture named after its file, chosen, on the figure; what was drawn off the mask left out; a color "

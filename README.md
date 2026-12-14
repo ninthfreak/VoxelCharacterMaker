@@ -165,8 +165,8 @@ items.)
   thirds).
 - **Misc** -- things with simple editing of their own, chosen in a bar at its
   left: gas mask palettes, and face mask textures, each drawn in a paint
-  program and brought in as a PNG (Export blank PNG writes the canvas to
-  start from).
+  program and brought in as a PNG of 128 by 120 pixels (Export blank PNG
+  writes the canvas to start from).
 
 **Colors.** The game has one fixed list of 64 colors: Resurrect 64, by Kerrie
 Lake. Each has a name, a run and a number counted from the dark end ("blue 1"

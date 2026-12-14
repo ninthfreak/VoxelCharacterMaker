@@ -100,11 +100,14 @@ extends RefCounted
 ##  29  a saved character has genitals (owner, 2026-12; LowpolySkin.GENITALS_CHOICES): "genitals", "body" (the same as
 ##      its body type), "masculine", "feminine" or "none"; and an archetype rolls them. An older file's character
 ##      has "body".
+##  30  a face mask texture is a finer picture (owner, 2026-12; MaskPaint): 128 by 120 pixels, kept as "runs" (a
+##      row's runs of one color: a count and a letter). An older file's texture ("rows": 30 strings of 32 squares) is
+##      read as the same drawing, each square 4 by 4 pixels.
 
 ## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
 ## opens (lowpoly/ checks it too).
 const FORMAT := "voxel_wardrobe"
-const VERSION := 29                 ## 29: genitals (28: muscle lines; 27: archetypes; 26: a child...)
+const VERSION := 30                 ## 30: finer mask textures (29: genitals; 28: muscle lines; 27: archetypes...)
 const DEFAULT_EXTENSION := "vxwardrobe.json"
 
 signal changed
