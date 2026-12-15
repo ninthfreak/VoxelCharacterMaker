@@ -5711,25 +5711,36 @@ settled here (Claude could not settle it). The motion files themselves are still
 
 The owner expects rifles and pistols in the game and asked, of an aimed hold with the chest facing the target, "what
 if they stand sideways and turn their head?" Mocked up on the feminine average and the masculine short (scratch
-solver: both arms, both wrists, the head and the chest found together, each angle at a cost and within reach; the
-rifle is the two-handed mock-up's, 24 units long; sheets `build/aim_feminine_average.png`,
-`build/aim_masculine_short.png`).
+solver: both arms, both wrists, the head and the chest found together; the rifle is the two-handed mock-up's, 24
+units long; sheets `build/aim_feminine_average.png`, `build/aim_masculine_short.png`).
 
-- **The reach decides it.** Shoulder to palm is 11.8 units (about 49 cm). With the butt at the front of the right
-  shoulder and the rifle pointed straight ahead, the fore-end is 18.9 units from the left shoulder: out of reach,
-  as SPEC 7.5 already says. Turned sideways it comes in: 11.6 at 45 degrees, 8.7 at 60, 5.0 at 80. A rifle 70% as
-  long reaches from about 30 degrees.
-- **Standing sideways works.** At 45, 60 and 80 degrees on both bodies: pointed within a degree of the target, both
-  hands on their grips, the face on the target. The feminine average turns its head 47 to 49 degrees; the masculine
-  short needs 85 (the mock-up's neck limit) and its chest leans and twists more.
-- **Chest facing the target** works only with the shorter rifle, and then the chest twists 42 to 49 degrees: it is a
-  sideways stance anyway.
-- **The gun is never at the eye.** The eye is 37 to 49 cm above the gun's line on every pose: the head is big and
-  the neck short. Shouldered and aimed at shoulder height, with the head upright, is the look these bodies give.
-  Put at the eye (first try) the pistol sat against the face like a telescope.
-- **Pistol in one hand**, held out at shoulder height: clean on both bodies (3 to 8 degrees off, face on target).
-- **Pistol in two hands** is weak: the arms fold in and the pistol is held close to the chest (8 to 10 degrees off).
-  Not chased.
+**The first round was wrong.** The owner: "In nearly every sample picture you showed me, the wrists and/or elbows are
+twisted into painful looking angles." Measured, they were: wrists bent 80 to 140 degrees, twisted 40 to 70 at the
+wrist itself (a wrist cannot twist; the forearm does), shoulders twisted 90 to 145. The solver gave the wrist one
+light "60 degrees any way" allowance, and pointing the gun won. Its conclusion (sideways works) leaned on those
+wrists. Solved again with a human arm's limits (wrist bent 60 to the palm or the back, 25 to either side, not
+twisted; forearm twisted 85 either way; shoulder 80; elbow bent at least 15), each joint measured from the posed
+parts (rest: arms hanging, palms to the body, thumbs forward; that rest is an assumption):
+
+- **The reach.** Shoulder to palm is 11.8 units (about 49 cm). Pointed straight ahead the rifle's fore-end is 18.9
+  units from the left shoulder, out of reach (as SPEC 7.5 says); 11.6 at 45 degrees sideways, 8.7 at 60, 5.0 at 80.
+  Standing sideways is still needed.
+- **A straight rifle grip cannot be shouldered** with human wrists: the butt stays 20 cm in front of the shoulder and
+  the right wrist still bends 40 to the side. The arms are short, so the forearm lies along the rifle, and a grip
+  straight through the fist needs a wrist bent 40 to 90 degrees.
+- **An angled grip (turned 90 degrees, like a pistol grip) nearly does it**: standing 45 degrees sideways, pointed
+  within 2 degrees, the left hand on the fore-end, the head on the target; the butt 7 to 9 cm off the shoulder and the
+  right wrist bent 63 to 67 toward the palm (past the 60 used here, within a real wrist's 70 to 80). It reads as a
+  rifle held at chest height, not at the cheek. The masculine short leans and hunches.
+- **The gun is never at the eye**: the eye is 42 to 60 cm above the gun's line on every pose (the head is big, the
+  neck short).
+- **Pistol in one hand**, held out at shoulder height: within every limit on both bodies, 5 to 9 degrees off.
+- **Pistol in two hands**: within every limit on both bodies, 9 degrees off, the left hand on the right.
+
+**The game's two-handed hold has the same fault** (measured, `held.both_hands`, the rifle and the broom on the twelve
+key bodies): the other hand twists 21 to 56 degrees at the wrist on every body, its shoulder twists past 80 on five
+(the masculine short 145 to 154). The main arm is within reach everywhere: its stance twists the forearm (60), the
+other arm never twists its forearm, so its turn lands in the wrist. Not changed; the owner's call.
 
 ## 5. Still open, for the owner
 
