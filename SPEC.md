@@ -1098,13 +1098,18 @@ one hand). The item is held in a hand as before (the main hand), and:
 - **The main arm starts from a stance**: upper arm forward 10 and out 12, elbow bent 70, forearm twisted 60 (the
   right arm's; the left's is its mirror image), so its forearm lies across in front of the body. The item sits in
   that hand by its grip, so the grip's turn decides where the item points: an author turns it to lie across the body.
-- **Both hands turn at the wrist** (at most 60 degrees) to lie along the line from the grip to the second grip. The
-  main hand's turn does not turn the item: the item is placed turned back by as much about the palm.
-- **The other arm reaches for the second grip**: its shoulder (forward, out, twist) and its elbow are found so that
-  its palm, the hand turned, is at the second grip, the wrist turned as little as will do, the arm kept clear of the
-  torso (a rounded box round each torso band, grown by 1 unit) and each angle within reach (elbow 5 to 140, out -15
-  to 100, forward -60 to 150, twist within 110). It is a damped least-squares search from five starting arms, with the
-  thumb toward the second grip and away from it; the closest wins.
+- **The main hand turns at the wrist** (at most 60 degrees) to lie along the line from the grip to the second grip.
+  Its turn does not turn the item: the item is placed turned back by as much about the palm. (The stance's forearm
+  twist lines the hand up, so its wrist only bends.)
+- **The other arm reaches for the second grip**: its shoulder (forward, out, twist), its elbow and its forearm's
+  twist about its own length are found so that its palm is at the second grip with the fist along the item. **Its
+  wrist only bends, toward or away from the thumb; it never twists** (owner, 2026-12: "the wrists and/or elbows are
+  twisted into painful looking angles"; NOTES 4zzzzv): the forearm takes the twist, as a person's does. Each joint is
+  kept within a person's reach: the wrist bent at most 25 degrees, the forearm twisted at most 85, the shoulder
+  twisted at most 80 (a twist measured as a joint feels it: the turn less its swing), the elbow 5 to 140, out -15 to
+  100, forward -60 to 150; and the arm is kept clear of the torso (a rounded box round each torso band, grown by 1
+  unit). It is a damped least-squares search from five starting arms, with the thumb toward the second grip and away
+  from it; the closest wins.
 - **The main arm gives** (the extremes check, 2026-12; NOTES 4zzzn): from there both arms are solved together, the
   main arm's shoulder (forward, out) and elbow free to move from the stance at a cost, within the same reach, clear of
   the torso itself. On a short or heavy body the second grip is past the reach of a straight arm (a rifle across the

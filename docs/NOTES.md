@@ -5740,7 +5740,21 @@ parts (rest: arms hanging, palms to the body, thumbs forward; that rest is an as
 **The game's two-handed hold has the same fault** (measured, `held.both_hands`, the rifle and the broom on the twelve
 key bodies): the other hand twists 21 to 56 degrees at the wrist on every body, its shoulder twists past 80 on five
 (the masculine short 145 to 154). The main arm is within reach everywhere: its stance twists the forearm (60), the
-other arm never twists its forearm, so its turn lands in the wrist. Not changed; the owner's call.
+other arm never twists its forearm, so its turn lands in the wrist.
+
+**Fixed** (owner: "Yes, fix the carry hold"; SPEC 7.5, `held.both_hands`, `HeldItemShape.both_hands`). The other
+arm gets a fifth angle, its forearm's twist about its own length, and its wrist only bends toward or away from the
+thumb (what is left of the fist's turn off the item's line is a cost the forearm's twist must take). The search keeps
+the wrist bend within 25, the forearm twist within 85 and the shoulder's twist, now measured as a joint feels it,
+within 80. On the twelve key bodies, rifle and broom: the left wrist twists 0 to 4 degrees (was 21 to 56), the left
+shoulder at most 81 (was up to 154), and the left hand is within 0.25 units of its grip on every body (the
+masculine short closest, 0.24 with the rifle; 0.23 before). The feminine average looks almost the same; on the
+masculine short the other arm is now nearly straight and the top hand rides up near the chin, where before the
+forearm lay across the chest with the upper arm wrung round. Pictures: `build/carry_fix_*.png` (not kept).
+Weak spots, not chased: the masculine short's left elbow is bent only 10 to 11 degrees, a straight arm, under the
+mock-up's 15 bar but not a painful one; the 2 to 4 degrees of wrist twist left is the hand's own line standing a
+little off the line from elbow to wrist, not a turn the rule makes; the shoulder's limit is a cost, so it can sit a
+degree past 80.
 
 ## 5. Still open, for the owner
 
