@@ -5780,7 +5780,8 @@ Sheets: `build/aim3_feminine_average.png`, `build/aim3_masculine_short.png` (not
   do not have). Each arm: shoulder, elbow, forearm twist, and a wrist that only bends; the main hand holds the grip
   as the item's grip says, the other palm goes on the item within 3 units of the second grip. Where the main arm is
   short, the item is drawn in: down to 2 units under the jaw first, then back along its line (below the jaw nothing
-  of the head is in the way: no point of the rifle inside the head on either body, drawn in or not, measured). On the
+  of the head is in the way: 2 units down, slid back up to 6, no point of the rifle went inside the head on either
+  body). On the
   feminine average it is not drawn in (both hands on, 2 points of about 1900 grazing the head, as in the mock-up);
   the masculine short draws it in 24 cm, and it sits at the top of the chest, eye 33 cm above it. Both take about
   2 to 3 seconds in Python. The test rifle's pistol grip is 8 cm back of a real rifle's (the mock-up's); where an
