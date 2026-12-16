@@ -5750,6 +5750,8 @@ Sheets: `build/aim3_feminine_average.png`, `build/aim3_masculine_short.png` (not
   sideways with the rifle slid 12 cm back along its line, and then the stock goes into the body and pokes out behind
   (seen in the chest aim). A 1 m rifle is too long for his arms; a shorter gun, or a rifle that scales with the
   body, would be the honest fix.
+- **No hip aim** (owner: "Shooting from the hip with a rifle is just as bad of an idea as shooting from the hip with a
+  pistol, if not worse"). It is out; the chest-height and the cheated shoulder aims are left.
 
 **The game's two-handed hold has the same fault** (measured, `held.both_hands`, the rifle and the broom on the twelve
 key bodies): the other hand twists 21 to 56 degrees at the wrist on every body, its shoulder twists past 80 on five
