@@ -5737,6 +5737,20 @@ parts (rest: arms hanging, palms to the body, thumbs forward; that rest is an as
 - **Pistol in one hand**, held out at shoulder height: within every limit on both bodies, 5 to 9 degrees off.
 - **Pistol in two hands**: within every limit on both bodies, 9 degrees off, the left hand on the right.
 
+**Three rifle aims posed by hand** (owner: "Yes, mock up those three rifle aims"; a mock-up, nothing built). The body,
+the head and the rifle's place were set by hand, for the look; only the arms were solved, to reach it within a
+person's reach (the carry fix's arm: the forearm twists, the wrist only bends). The rifle got a pistol grip, hanging
+under the stock, which the right hand holds; the left hand takes the nearest place on the fore-end it can reach.
+Sheets: `build/aim3_feminine_average.png`, `build/aim3_masculine_short.png` (not kept).
+- **Feminine average, standing 45 to 50 degrees sideways**: all three are within every limit, both hands on the
+  rifle. Chest height (the stock against the chest under the shoulder), hip (the stock against the right side; it
+  had to come up to just above the hip before the hands reached, so it reads close to the chest aim) and the cheated
+  shoulder (the stock in the shoulder, the head turned and leaning in, the gun 45 cm below the eye).
+- **Masculine short**: with the same places the hands came up 4 to 12 cm short. It reaches only standing 65 degrees
+  sideways with the rifle slid 12 cm back along its line, and then the stock goes into the body and pokes out behind
+  (seen in the chest aim). A 1 m rifle is too long for his arms; a shorter gun, or a rifle that scales with the
+  body, would be the honest fix.
+
 **The game's two-handed hold has the same fault** (measured, `held.both_hands`, the rifle and the broom on the twelve
 key bodies): the other hand twists 21 to 56 degrees at the wrist on every body, its shoulder twists past 80 on five
 (the masculine short 145 to 154). The main arm is within reach everywhere: its stance twists the forearm (60), the
