@@ -5751,7 +5751,12 @@ Sheets: `build/aim3_feminine_average.png`, `build/aim3_masculine_short.png` (not
   (seen in the chest aim). A 1 m rifle is too long for his arms; a shorter gun, or a rifle that scales with the
   body, would be the honest fix.
 - **No hip aim** (owner: "Shooting from the hip with a rifle is just as bad of an idea as shooting from the hip with a
-  pistol, if not worse"). It is out; the chest-height and the cheated shoulder aims are left.
+  pistol, if not worse"). It is out.
+- **No chest-height aim either** (owner: "None of those aiming stances get very close to a real stance. No chest
+  height aiming."). Of the three, none is accepted; the cheated shoulder is not one either. What keeps a real stance
+  out of reach is the eye: 45 to 60 cm above the stock's line in the shoulder, where a real cheek on the stock puts
+  it a few centimeters above. A real stance would need the gun brought up to the eye (the stock off the shoulder,
+  against the cheek), not yet tried.
 
 **The game's two-handed hold has the same fault** (measured, `held.both_hands`, the rifle and the broom on the twelve
 key bodies): the other hand twists 21 to 56 degrees at the wrist on every body, its shoulder twists past 80 on five
