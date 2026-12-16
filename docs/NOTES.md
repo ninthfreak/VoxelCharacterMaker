@@ -5765,6 +5765,14 @@ Sheets: `build/aim3_feminine_average.png`, `build/aim3_masculine_short.png` (not
   its way), and the stock behind it runs into the head, hidden. The masculine short's right hand is still 10 cm
   short. Tried and dropped on the way: the gun beside the head, the stock past the cheek (the head had to be wrung
   face up and sideways to reach); a stockless rifle held out further (the hand falls further short).
+- **Not through the head** (owner: "The gun going through the head isn't good... The gun position itself looks like
+  it might be alright, it's at least shoulder height. Can we try with a less aggressive head lean?"; subtle or niche
+  clipping is acceptable, this was neither). Tried next (sheet `build/aim5_under_cheek.png`, not kept): the head
+  bowed 10 and tilted 8, the gun at mouth height, tucked under the right cheek. Below the cheeks the head is cut back
+  (the chin is narrower), so there the stock runs back to the shoulder clear of the face: 2 of about 2000 points along
+  the rifle's edges touch the head, a graze. The eye is 26 cm above the sights' line (45 in the cheated shoulder).
+  The feminine average is within every joint limit with the pistol grip 8 cm further back than a rifle has it (half
+  the last cheat). The masculine short's right hand is still 6 to 17 cm short in every stance tried.
 
 **The game's two-handed hold has the same fault** (measured, `held.both_hands`, the rifle and the broom on the twelve
 key bodies): the other hand twists 21 to 56 degrees at the wrist on every body, its shoulder twists past 80 on five
