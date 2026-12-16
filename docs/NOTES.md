@@ -5757,6 +5757,14 @@ Sheets: `build/aim3_feminine_average.png`, `build/aim3_masculine_short.png` (not
   out of reach is the eye: 45 to 60 cm above the stock's line in the shoulder, where a real cheek on the stock puts
   it a few centimeters above. A real stance would need the gun brought up to the eye (the stock off the shoulder,
   against the cheek), not yet tried.
+- **Gun at the eye** (owner: "Mock up eye aim"; sheet `build/aim4_gun_at_eye.png`, not kept). The rear sight just
+  in front of the right eye (5 cm off the eye's line), the head bowed 15 and tilted 15 onto the gun, standing 75
+  degrees sideways. It reads as aiming, and on the feminine average every joint is within reach, but only with two
+  cheats: the right hand holds the gun at the very back, under the cheek, where a real rifle has its stock (the
+  pistol grip moved 4 units back; with the grip where a rifle has it the hand falls 2 to 3 units short, the head in
+  its way), and the stock behind it runs into the head, hidden. The masculine short's right hand is still 10 cm
+  short. Tried and dropped on the way: the gun beside the head, the stock past the cheek (the head had to be wrung
+  face up and sideways to reach); a stockless rifle held out further (the hand falls further short).
 
 **The game's two-handed hold has the same fault** (measured, `held.both_hands`, the rifle and the broom on the twelve
 key bodies): the other hand twists 21 to 56 degrees at the wrist on every body, its shoulder twists past 80 on five
