@@ -5773,6 +5773,18 @@ Sheets: `build/aim3_feminine_average.png`, `build/aim3_masculine_short.png` (not
   the rifle's edges touch the head, a graze. The eye is 26 cm above the sights' line (45 in the cheated shoulder).
   The feminine average is within every joint limit with the pistol grip 8 cm further back than a rifle has it (half
   the last cheat). The masculine short's right hand is still 6 to 17 cm short in every stance tried.
+- **Being built** (owner: "Pursue this aim"). The rule is in Python (`held.aimed`; the Godot twin waits on the owner's
+  look at the pictures, `build/aim6_rule.png`). The figure's pelvis turns 75 degrees, so the target stays straight
+  ahead of where it stood; the head turns back, bowed 10 and tilted 8. The item points at the target, level; its top
+  above the grip goes under the main side's jaw, placed from the bare head's box (not the eyes, which the body files
+  do not have). Each arm: shoulder, elbow, forearm twist, and a wrist that only bends; the main hand holds the grip
+  as the item's grip says, the other palm goes on the item within 3 units of the second grip. Where the main arm is
+  short, the item is drawn in: down to 2 units under the jaw first, then back along its line (below the jaw nothing
+  of the head is in the way: no point of the rifle inside the head on either body, drawn in or not, measured). On the
+  feminine average it is not drawn in (both hands on, 2 points of about 1900 grazing the head, as in the mock-up);
+  the masculine short draws it in 24 cm, and it sits at the top of the chest, eye 33 cm above it. Both take about
+  2 to 3 seconds in Python. The test rifle's pistol grip is 8 cm back of a real rifle's (the mock-up's); where an
+  item's grip is, is its author's.
 
 **The game's two-handed hold has the same fault** (measured, `held.both_hands`, the rifle and the broom on the twelve
 key bodies): the other hand twists 21 to 56 degrees at the wrist on every body, its shoulder twists past 80 on five
