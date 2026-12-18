@@ -14,6 +14,7 @@ extends EditorPanel
 const STEP := 0.001                 ## what a typed number is kept to (ItemStage.PLACES)
 const ARROW := 0.25                 ## what an arrow click adds
 const TURN_ARROW := 15.0
+const NO_ROLE := "A block has no colors: its material colors it where the game places it."
 
 var _list: ItemList = null
 var _details: VBoxContainer = null
@@ -123,8 +124,8 @@ func refresh() -> void:
 	_list.clear()
 	for i in it.parts.size():
 		var p: Dictionary = it.parts[i]
-		_list.add_item("%d   %s   -   %s%s%s" % [i + 1, HeldItemShape.kind_name(String(p["kind"])),
-			String(p["role"]), ("   (ring of %d)" % HeldItemShape.ring_of(p) if HeldItemShape.ring_of(p) > 1 else "")
+		_list.add_item("%d   %s%s%s%s" % [i + 1, HeldItemShape.kind_name(String(p["kind"])),
+			"" if it.is_block() else "   -   " + String(p["role"]), ("   (ring of %d)" % HeldItemShape.ring_of(p) if HeldItemShape.ring_of(p) > 1 else "")
 				+ ("   (mirrored)" if bool(p.get("mirror", false)) else ""),
 			"   [also chosen]" if items_tab().also.has(i) else ""])
 	if chosen >= 0 and chosen < it.parts.size():
@@ -137,6 +138,8 @@ func refresh() -> void:
 		var kind := String(p2["kind"])
 		Workspace.select_value(_kind, kind)
 		fill_options(_role, it.roles, String(p2["role"]))
+		_role.disabled = it.is_block()                   # grayed out where it stands, saying why
+		_role.tooltip_text = NO_ROLE if it.is_block() else ""
 		for i in 3:
 			_place[i].value = float(p2["position"][i])
 			_turn[i].value = float(p2["rotation"][i])

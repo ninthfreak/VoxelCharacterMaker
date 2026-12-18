@@ -47,7 +47,8 @@ against the Python corner by corner.
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
 | One game file per game, a `.chargame` (a ZIP of `game.json` and the game's clips; v31: saved characters, archetypes, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
-| Editor: six tabs (Clothes, Items, Character, Archetypes, Animations, Misc); smooth shading by default, flat to choose | done |
+| Editor: seven tabs (Clothes, Items, Character, Archetypes, Animations, Blocks, Misc); smooth shading by default, flat to choose | done |
+| Blocks for the game's world: a shape in a 1 m cell made of a few parts, on the Blocks tab; the fourteen stock shapes from PrismCraft; each exported as the `.glb` file the game reads (File > Export blocks). A block is a bare shape: its material is the game's, where it places it | done (`core/block_shape.gd`, `core/block_glb.gd`; `docs/NOTES.md` 4zzzzx); materials not started |
 | Archetypes: a kind of person (soldier, farmer) that rolls a character from a number; made on the Archetypes tab | done (`core/archetype.gd`) |
 | Animation clips from motion files: a Mixamo motion file (COLLADA, `.dae`) is brought in on the Animations tab, fitted to the figure's parts and kept as a clip file the game plays by name | done (`editor/motion/`, `runtime/motion_clips.gd`; `docs/NOTES.md` 4zzzzu) |
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
@@ -69,12 +70,12 @@ Godot 4.7 or newer.
 godot --path .
 ```
 
-The editor is the project's main scene. It has six tabs:
+The editor is the project's main scene. It has seven tabs:
 
 In the top row, beside File and Edit, is the **Character** selector: whose
 look every view shows. It is there on every tab, and grayed out on the Items
-tab while an item is shown on its own and on the Archetypes tab, where the
-people are rolled. A character is made and changed on the Character tab
+tab while an item is shown on its own, on the Archetypes tab, where the
+people are rolled, and on the Blocks tab. A character is made and changed on the Character tab
 only; the other tabs make parts and show them on it.
 
 Above every view is one bar for the figure shown: **Body, Head, Pose,
@@ -176,6 +177,15 @@ items.)
   remembered. The clips are in the game file and saved with File > Save;
   Ctrl+Z does not bring a removed clip back (Remove asks first). The Character tab's Animation menu
   lists them too.
+- **Blocks** -- the game's blocks, each a shape in a 1 m cell made of a few
+  parts, as held items are made on the Items tab (the same parts, handles and
+  keys). The block stands in its cell, with the same block see-through in the
+  cells beside it. **Add a stock shape** (Ctrl+L) makes a new block from one
+  of the fourteen stock shapes (PrismCraft's); **Turn left (Q)**, **Turn right
+  (E)** and **Upside down** turn the whole block. A block has no colors: the
+  game puts a material on it where it places it. File > **Export blocks**
+  writes each block as the `.glb` file the game reads (`slab-quarter.glb`),
+  and leaves out one with a part outside its cell, saying which.
 - **Misc** -- things with simple editing of their own, chosen in a bar at its
   left: gas mask palettes, and face mask textures, each drawn in a paint
   program and brought in as a PNG of 128 by 120 pixels (Export blank PNG
@@ -350,7 +360,7 @@ core/specials/   special shapes' settings (and hair's and facial hair's)
 runtime/         the rig the game uses, the test poses, the animation clips
                  (keyed in code, and read from files), a demo scene
 editor/          the in-engine editor, which calls the same core
-editor/workspaces/   its six tabs
+editor/workspaces/   its seven tabs
 editor/motion/   reading a motion file and fitting it to the figure's parts
 tests/           headless checks
 tools/           editor screenshots, and timings of the editor's actions

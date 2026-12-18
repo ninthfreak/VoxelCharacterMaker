@@ -42,8 +42,9 @@ func refresh() -> void:
 	_list.clear()
 	var w := editor.game_file
 	var is_held := selection.slot == GarmentItem.HELD
+	var is_block := selection.slot == GarmentItem.BLOCK
 	var is_clothes := selection.slot == GarmentItem.CLOTHES
-	if not is_clothes and not is_held:
+	if not is_clothes and not is_held and not is_block:
 		_ids.append(NONE_ID)
 		_list.add_item("(none)")
 	var ids: Array = w.item_ids_made_on(selection.slot)
@@ -68,6 +69,8 @@ func refresh() -> void:
 			text = "    %s   (%s)" % [it.name, it.category]
 		elif is_held:
 			text += "   (%s, %d part%s)" % [it.category, it.parts.size(), "" if it.parts.size() == 1 else "s"]
+		elif is_block:
+			text += "   (%s.glb, %d part%s)" % [it.id.replace("_", "-"), it.parts.size(), "" if it.parts.size() == 1 else "s"]
 		_list.add_item(text)
 	var at2 := _ids.find(selection.item_id) if not (is_clothes and selection.item_id.is_empty()) else -1
 	if at2 >= 0:
@@ -88,6 +91,8 @@ func _on_new() -> void:
 	var label := "New item"
 	if selection.slot == GarmentItem.HELD:
 		label = "New held item"
+	elif selection.slot == GarmentItem.BLOCK:
+		label = BlockShape.free_name(w)
 	elif selection.slot != GarmentItem.CLOTHES:
 		label = "New %s" % GarmentItem.slot_label(selection.slot).to_lower()
 	var id := w.unique_item_id(label)
@@ -96,6 +101,10 @@ func _on_new() -> void:
 		it = GarmentItem.create(id, label, "top")
 	elif selection.slot == GarmentItem.HELD:
 		it = GarmentItem.create_held(id, label)
+	elif selection.slot == GarmentItem.BLOCK:
+		it = BlockShape.make(id, label, [HeldItemShape.new_part("box", GarmentItem.DEFAULT_ROLE)])
+		it.parts[0]["position"] = [0.0, 0.0, BlockShape.HALF]                # a new block starts as a cube
+		it.parts[0]["size"] = [BlockShape.CELL, BlockShape.CELL, BlockShape.CELL]
 	else:
 		it = GarmentItem.create_feature(id, label, selection.slot)
 		it.roles = ["hair"]

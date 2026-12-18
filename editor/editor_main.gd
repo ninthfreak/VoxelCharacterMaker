@@ -39,6 +39,8 @@ const EXPORT_BODY_TIP := "The body shown, at its scale, bare and standing at res
 	+ "Without its head: a peg stands up from the neck."
 const EXPORT_HEAD_TIP := "The head shown, at its scale, bare, as an STL file to 3D print at 1:12, in millimeters. " \
 	+ "A file of its own, with a hole underneath for the body's peg."
+const EXPORT_BLOCKS_TIP := "Every block in the game file, each a .glb file of its own named for it (slab-quarter.glb), " \
+	+ "into a folder you choose. A file of the same name there is replaced."
 ## Printing a child is not made: its neck is too thin for the peg, and its head is drawn smaller than its file.
 const EXPORT_CHILD_UNUSED := "Not for a child: printing a child is not made yet. Switch Child off to print a body or head."
 
@@ -64,6 +66,7 @@ var items: ItemsWorkspace = null
 var preview: PreviewWorkspace = null
 var archetypes: ArchetypesWorkspace = null
 var animations: AnimationsWorkspace = null
+var blocks: BlocksWorkspace = null
 var misc: MiscWorkspace = null
 ## The Animations tab's body file (the rest pose for motion files that hold none) and the folder a motion file was
 ## last brought in from: remembered from one session to the next, with the editor's own state.
@@ -176,6 +179,8 @@ var _open_dialog: FileDialog = null
 var _save_dialog: FileDialog = null
 ## Where a file to print is saved, and which one it is: "body" or "head".
 var _export_dialog: FileDialog = null
+## The folder the blocks are exported to (File > Export blocks).
+var _blocks_dialog: FileDialog = null
 var _exporting := ""
 var _export_dir := ""
 var _unsaved_dialog: ConfirmationDialog = null
@@ -184,7 +189,7 @@ var _pending_after_prompt: Callable = Callable()
 ## Which document the open unsaved-changes prompt is about.
 var _prompt_doc := ""
 
-enum FileMenu { NEW, OPEN, SAVE, SAVE_AS, REOPEN_LAST, QUIT, EXPORT_BODY, EXPORT_HEAD }
+enum FileMenu { NEW, OPEN, SAVE, SAVE_AS, REOPEN_LAST, QUIT, EXPORT_BODY, EXPORT_HEAD, EXPORT_BLOCKS }
 enum EditMenu { UNDO, REDO }
 
 
@@ -273,6 +278,9 @@ func _build_ui() -> void:
 	file_popup.set_item_tooltip(file_popup.get_item_index(FileMenu.EXPORT_BODY), EXPORT_BODY_TIP)
 	file_popup.add_item("Export head for printing...", FileMenu.EXPORT_HEAD)
 	file_popup.set_item_tooltip(file_popup.get_item_index(FileMenu.EXPORT_HEAD), EXPORT_HEAD_TIP)
+	# The blocks, for the game: a .glb file each (BlockGlb).
+	file_popup.add_item("Export blocks...", FileMenu.EXPORT_BLOCKS)
+	file_popup.set_item_tooltip(file_popup.get_item_index(FileMenu.EXPORT_BLOCKS), EXPORT_BLOCKS_TIP)
 	file_popup.add_separator()
 	file_popup.add_item("Quit", FileMenu.QUIT)
 	file_popup.id_pressed.connect(_on_file_menu)
@@ -345,8 +353,9 @@ func _build_ui() -> void:
 	preview = PreviewWorkspace.new()
 	archetypes = ArchetypesWorkspace.new()
 	animations = AnimationsWorkspace.new()
+	blocks = BlocksWorkspace.new()
 	misc = MiscWorkspace.new()
-	workspaces = [clothes, items, preview, archetypes, animations, misc]
+	workspaces = [clothes, items, preview, archetypes, animations, blocks, misc]
 	for ws in workspaces:
 		var w: Workspace = ws
 		w.name = w.title()
@@ -405,6 +414,14 @@ func _build_dialogs() -> void:
 	_export_dialog.add_filter("*.stl", "STL file, to 3D print")
 	_export_dialog.file_selected.connect(func(path: String) -> void: export_for_printing(_exporting, path))
 	add_child(_export_dialog)
+
+	_blocks_dialog = FileDialog.new()
+	_blocks_dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+	_blocks_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_blocks_dialog.use_native_dialog = true
+	_blocks_dialog.title = "Export the blocks: choose a folder"
+	_blocks_dialog.dir_selected.connect(func(folder: String) -> void: export_blocks(folder))
+	add_child(_blocks_dialog)
 
 
 func _current() -> Workspace:
@@ -776,6 +793,12 @@ func _on_file_menu(id: int) -> void:
 			if not _export_dir.is_empty():
 				_export_dialog.current_dir = _export_dir
 			_export_dialog.popup_centered_ratio(0.6)
+		FileMenu.EXPORT_BLOCKS:
+			if _export_dir.is_empty() and game_file != null and not game_file.path.is_empty():
+				_export_dir = game_file.path.get_base_dir()
+			if not _export_dir.is_empty():
+				_blocks_dialog.current_dir = _export_dir
+			_blocks_dialog.popup_centered_ratio(0.6)
 
 
 ## The File menu as it opens: printing is grayed out for a child (not made), and says why.
@@ -823,6 +846,22 @@ func export_for_printing(what: String, path: String) -> bool:
 	set_status_hint("Wrote %s: 1:%d, %d mm tall%s" % [target.get_file(), PrintExport.SCALE, roundi(tall),
 		" with its peg" if what == "body" else ", with the hole for the peg"])
 	return true
+
+
+## Every block in the game file as a .glb file of its own, into a folder (File > Export blocks). A block that breaks
+## the game's rules for a block file is left out, and the message says which and why. Returns BlockGlb.export_all's
+## {"written": [file names], "refused": [what was wrong]}.
+func export_blocks(folder: String) -> Dictionary:
+	_export_dir = folder
+	var done := BlockGlb.export_all(game_file, folder)
+	var written: Array = done["written"]
+	var refused: Array = done["refused"]
+	if refused.is_empty():
+		set_status_hint("Wrote %d blocks into %s" % [written.size(), folder.get_file()])
+	else:
+		_message("Wrote %d blocks. Left out %d:\n%s" % [written.size(), refused.size(),
+			"\n".join(PackedStringArray(refused))])
+	return done
 
 
 ## Quit, after asking about anything unsaved. File > Quit and the window's
@@ -1008,8 +1047,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				if tab != null and tab.handle_shortcut(key):
 					accept_event()
 		return
-	# Number keys pick the camera views of whichever tab is showing.
+	# A tab's own keys (the Blocks tab's Q and E), then the number keys, which pick the camera views of whichever tab
+	# is showing.
 	var ws := _current()
+	if ws != null and ws.handle_key(key):
+		accept_event()
+		return
 	if ws != null and ws.view.handle_key(event):
 		accept_event()
 

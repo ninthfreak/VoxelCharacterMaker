@@ -449,7 +449,7 @@ shape types with a few settings each in its place (2026-11): ponytail, bun, horn
 `runtime/lowpoly_rig.gd`), checked against the Python corner by corner. The move happened in five phases (owner's
 go-ahead, 2026-11), all done: 1, bare bodies and heads in the game, bending; 2, ordinary clothing; 3, faces and facial
 hair; 4, straps, skirts and capes; 5, the editor switched over and the voxel code removed (the last commit with it is
-`fa40fa0`). The editor has six tabs (Clothes, Items, Character, Archetypes, Animations, Misc: section 8); bodies and heads are made in
+`fa40fa0`). The editor has seven tabs (Clothes, Items, Character, Archetypes, Animations, Blocks, Misc: section 8); bodies and heads are made in
 Python, not edited in the game. A hard item (edge style; owner, 2026-12) is drawn flat on the smooth figure (7.3, rule 7).
 
 **How to read the rest of this document.** Sections 1 to 13 are the original design, for voxel figures. They stay
@@ -1326,6 +1326,32 @@ into the head), and one more skirt length (game file version 23):
   - **Not built**: dragging a group, a slot or a rule to another place in its list. `docs/NOTES.md` 4zzzze,
     4zzzzf, 4zzzzg, 4zzzzh.
 
+### 7.9 Blocks (owner, 2026-12)
+
+The owner: "The game is going to be block based still, but those blocks are no longer going to be made out of voxels.
+The blocks will be made out of primitives, with something similar to the item editor." The starting blocks are the
+fourteen of PrismCraft, the owner's block tool before this, whose conventions that are not about voxels are kept.
+
+- **A block is a shape, and nothing else.** "Shape and material apart" (owner): the game puts a material (a flat
+  color or a texture: not worked out yet) on a block where it places it, so a block has no colors and no roles.
+- **Made of parts** (`core/block_shape.gd`): the held items' parts (7.5: box, wedge, cylinder, cone, sphere, drawn
+  outline, side view), in a cell 24 units each way (1 m), x and y from -12 to 12, z from 0 to 24. A block is kept as
+  a `GarmentItem` of slot `block`, with the items (so the Items tab's parts, handles, copy and paste and undo work on
+  it); in the file under `blocks`, as `{id: {"name", "parts"}}`. Game file version 32; an older file is given the
+  fourteen.
+- **The fourteen** (PrismCraft's ids): cube, ramp, gable, diagwall, diamond, chamfered, cross, panel, slab_quarter,
+  slab_half, stairs_4, pipe_quarter, octagon_full, octagon_half. Three are a little off PrismCraft's, as a drawn
+  outline's points are on a 16-step grid: the diagonal wall is 1/4 thick (7/32 there), the octagons are regular, and
+  the pipe bend is 1/16 thick.
+- **Turned as a whole**: a quarter turn left or right, seen from above, and upside down (`BlockShape.turn_quarter`,
+  `turn_upside_down`). The game turns a placed block itself; these are for making a block from another.
+- **Exported for the game** (`core/block_glb.gd`): each block a `.glb` file named for its id with hyphens
+  (`slab-quarter.glb`), under PrismCraft's contract, checked with its validator copied as it was: the cell is x and
+  z from -0.5 to 0.5 and y from 0 to 1 in Godot's axes, one mesh with flat normals, no colors, materials or UVs, at
+  most 500 triangles. A block with a part outside its cell, or that breaks the contract, is not written, and says
+  why.
+- **No Python twin**: a block is not a character, and the rules are the parts' own (`HeldItemShape`), already shared.
+
 ---
 
 ## 8. Editor (in Godot)
@@ -1405,6 +1431,16 @@ Features (roughly in priority order):
     should think about later"):** whether 128 is fine enough or it should be 256, and whether a border should
     also be something the editor makes (a color and a width) and not only something drawn (docs/NOTES.md
     4zzzzr). Not waiting on an answer.
+- **Blocks are made on the Blocks tab** (`editor/workspaces/blocks_workspace.gd`; 7.9), as held items are on the
+  Items tab: the same parts, handles, numbers and keys. The block stands in its cell (drawn as lines), with the same
+  block see-through in the four cells beside it, to see how it meets them. Above the list: **Add a stock shape**
+  (Ctrl+L, PrismCraft's Shape Library) makes a new block from one of the fourteen, and **Turn left (Q)**, **Turn
+  right (E)** and **Upside down** turn the whole block. New makes a block of one box filling the cell. A part
+  outside the cell is said in a line above the list. File > **Export blocks** writes every block into a folder.
+  The bar's Body, Head and Pose are grayed out ("A block has no body, head or pose."), and a part's color role
+  too. Left out of PrismCraft's: its view cube and axis overlay (this editor's view buttons, 1 to 6, and the
+  chosen part's axes do it), its mirror buttons (a part has the Mirror box), its lighting preview (with materials,
+  later), and its right-drag to turn the view (a drag on empty space turns it here, on every tab).
 - **Animation clips are brought in on the Animations tab** (`editor/workspaces/animations_workspace.gd`; owner,
   2026-12; `docs/NOTES.md` 4zzzzu). They are not made there: a clip comes from a motion file, or is one of the six
   keyed in code.

@@ -117,6 +117,11 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   SPEC.md section 9). The fit makes no shape, so it has no Python twin. A clip's id is its file's name and never
   changes after: the game's code asks for it. The starter clips are in `assets/lowpoly/animations/`; a new game
   starts with them.
+- **Blocks** (owner, 2026-12; SPEC.md section 7.9): the game's world is made of blocks, each a shape of a few parts
+  in a 1 m cell, made on the Blocks tab and exported as a `.glb` file each under PrismCraft's contract
+  (`core/block_glb.gd`, whose validator is PrismCraft's, copied as it was). A block is a bare shape: shape and
+  material are apart, and the game puts the material on. A block is a `GarmentItem` of slot `block`; it makes no
+  character shape, so it has no Python twin.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

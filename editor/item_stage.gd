@@ -38,6 +38,10 @@ extends Node3D
 ## Told apart by shape and a letter, never by red against green: squares resize, the ring turns, a diamond is a grip
 ## (or the hang point).
 ##
+## A BLOCK (block_cell; the Blocks tab, BlockShape) stands in its cell, 24 units each way, drawn as a box of lines on
+## the grid, and the same block stands see-through in the four cells beside it, to show how it meets its neighbors.
+## A block has no hand, grip or hang point.
+##
 ## The stage changes the item itself while a drag goes on (`edited`: the panels follow) and says when the drag is
 ## over (`edit_finished`: one undo step for whoever owns the game file).
 
@@ -80,6 +84,8 @@ var selected: int = -1
 ## The other parts chosen along with `selected` (Shift+click): moved, nudged, deleted and copied with it.
 var also: Array = []
 var mode: int = Mode.PARTS
+## The item is a block (BlockShape): drawn in its cell, with its neighbors, and without a hand.
+var block_cell := false
 ## The forearm and hand that hold the item, in the hand's own frame (the palm at 0; HeldItemShape.RIGHT_HAND undone):
 ## Array of [corners (PackedVector3Array), whether it is of the hand itself (not the forearm above it)]. hand_of()
 ## makes it. With parts being edited only the hand is shown, for size; with the grip being edited, the forearm too,
@@ -383,22 +389,31 @@ func redraw() -> void:
 	_add_mesh(verts, normals, shades, indices, body_material)
 	_add_lines(edges, _material(Color.WHITE, 9))
 
-	if not _dragging:
+	if block_cell:
+		_floor = 0.0                                     # a block's cell has its floor at 0, whatever is in it
+	elif not _dragging:
 		_floor = floorf(lo.z + 1e-6)
 	var grid := PackedVector3Array()
 	var middle := PackedVector3Array()
 	var y := _floor * FigureAxes.UNIT - 0.0005
-	var reach := GRID * FigureAxes.UNIT
-	for i in range(-GRID, GRID + 1):
+	var span := GRID * 3 if block_cell else GRID       # a block's grid reaches under its neighbors
+	var reach := span * FigureAxes.UNIT
+	for i in range(-span, span + 1):
 		var at := i * FigureAxes.UNIT
 		var target := middle if i == 0 else grid
 		target.append_array(PackedVector3Array([Vector3(at, y, -reach), Vector3(at, y, reach), Vector3(-reach, y, at),
 			Vector3(reach, y, at)]))
 	_add_lines(grid, _material(Color8(70, 78, 96), 0, false))
 	_add_lines(middle, _material(Color8(128, 138, 160), 0, false))
-	_add_label("front", Vector3(0, y, -(GRID + 1.5) * FigureAxes.UNIT), Color8(160, 168, 184))
+	_add_label("front", Vector3(0, y, -(span + 1.5) * FigureAxes.UNIT), Color8(160, 168, 184))
 
-	if item != null and hat:
+	if block_cell:
+		_draw_cell()
+		# framed with half of each neighbor round it, to see how the block meets them
+		var round_it := BlockShape.CELL
+		lo = lo.min(Vector3(-round_it, -round_it, 0.0))
+		hi = hi.max(Vector3(round_it, round_it, BlockShape.CELL))
+	elif item != null and hat:
 		if mode != Mode.FIT:
 			_draw_see_through(head)
 	elif item != null:
@@ -480,6 +495,31 @@ func _add_label(text: String, at: Vector3, color: Color) -> void:
 	_scene.add_child(label)                              # _layout gives it its size on the screen
 
 
+## A block's cell as a box of lines, and the block again, see-through, in the four cells beside it.
+func _draw_cell() -> void:
+	var h := BlockShape.HALF
+	var c := BlockShape.CELL
+	var box := PackedVector3Array()
+	var corners := [Vector3(-h, -h, 0), Vector3(h, -h, 0), Vector3(h, h, 0), Vector3(-h, h, 0)]
+	for k in 4:
+		var a: Vector3 = corners[k]
+		var b: Vector3 = corners[(k + 1) % 4]
+		for line in [[a, b], [a + Vector3(0, 0, c), b + Vector3(0, 0, c)], [a, a + Vector3(0, 0, c)]]:
+			box.push_back(to_view(line[0]))
+			box.push_back(to_view(line[1]))
+	_add_lines(box, _material(Color8(150, 160, 184), 1, false))
+	if item == null:
+		return
+	var beside: Array = []
+	for shift in [Vector3(c, 0, 0), Vector3(-c, 0, 0), Vector3(0, c, 0), Vector3(0, -c, 0)]:
+		for q in _polys:
+			var moved := PackedVector3Array()
+			for p in (q[0] as PackedVector3Array):
+				moved.push_back(p + shift)
+			beside.append([moved, Color8(150, 156, 170)])
+	_draw_see_through(beside, 0.16)                      # fainter than a hat's head: they are only company
+
+
 ## The forearm and hand at the grip, see-through: what will hold the item, and how big a hand is.
 func _draw_hand() -> void:
 	if hand.is_empty():
@@ -517,7 +557,7 @@ func _draw_hand() -> void:
 
 
 ## A hat's stand-in head under it, see-through, in its own colors: how big a head is, while the parts are edited.
-func _draw_see_through(head: Array) -> void:
+func _draw_see_through(head: Array, alpha := 0.3) -> void:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var shades := PackedColorArray()
@@ -532,7 +572,7 @@ func _draw_see_through(head: Array) -> void:
 		_add_polygon(verts, normals, shades, indices, corners, color)
 		var shade := 0.62 + 0.38 * maxf(0.0, normals[first].dot(light))
 		for k in range(first, verts.size()):
-			shades[k] = Color(color.r * shade, color.g * shade, color.b * shade, 0.3)
+			shades[k] = Color(color.r * shade, color.g * shade, color.b * shade, alpha)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true

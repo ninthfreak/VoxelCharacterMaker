@@ -629,6 +629,12 @@ func handle_shortcut(_key: InputEventKey) -> bool:
 	return false
 
 
+## Override: a plain key (no Ctrl) the tab uses itself, before the view's number keys (the Blocks tab's Q and E).
+## Returns whether it was used.
+func handle_key(_key: InputEventKey) -> bool:
+	return false
+
+
 ## Override: what a tab adds to its status line ("   |   ...").
 func status_extra() -> String:
 	return ""

@@ -5845,6 +5845,41 @@ Built:
   option is `--game`. Python reads only the starter game's JSON dump (`lowpoly/dump_game.gd`), so nothing in
   `lowpoly/` reads a ZIP.
 
+## 4zzzzx. Blocks made of parts, the Blocks tab (owner, 2026-12)
+
+The owner: "The game is going to be block based still, but those blocks are no longer going to be made out of
+voxels. The blocks will be made out of primitives, with something similar to the item editor. The block editor will
+be integrated into this project, under it's own tab of course. You can take a ton from my PrismCraft experiment ...
+the basic blocks it has are going to be the starting blocks for this addition. Blocks will then have either flat
+colors or textures applied, but there are things to work out there. Editor conventions in PrismCraft that aren't
+specific to voxels should be reproduced." Asked whether a block holds its colors or the game puts them on at
+placement (as the game's renderer plan, `docs/voxel-renderer-rework.md` in the game, has it): "Shape and material
+apart". Step 1, shapes only, is built (SPEC.md 7.9, section 8); step 2, materials, is not started.
+
+- **A block is a `GarmentItem` of slot `block`** (made while building): the Items tab's list, parts, handles,
+  copy and paste and undo work on it unchanged, and `BlocksWorkspace` extends `ItemsWorkspace` with a few hooks
+  (`add_tip`, `center_tips`, `center_value`, `main_page`, `_place_new`). The debt: a block is not clothing, and
+  `GarmentItem` carries fields a block never uses (roles, palettes, grip). Worth a class of its own if blocks
+  grow fields of their own (materials might).
+- **Off PrismCraft's numbers** (an outline's points are on a 16-step grid; PrismCraft's on 32): the diagonal wall
+  is 1/4 thick (PrismCraft's 7/32; volume 0.4375 against 0.3896), the octagons are regular (0.8284 and 0.2071
+  against 0.8418 and 0.2012), the pipe bend is 1/16 thick. Compared with PrismCraft's own export of the fourteen:
+  every other volume and middle within 0.002.
+- **Parts that touch or overlap leave faces inside the block** (the stairs' four boxes, the cross's three). The
+  contract allows it and the game will not see them, but they are triangles drawn for nothing. Weak spot, not
+  chased; a merge of parts would be work for little.
+- **Godot's glTF reader flips the winding**: a file read back in Godot gives a negative volume, for PrismCraft's
+  files and ours alike. Ours are checked by PrismCraft's validator on the bytes, which reads them as written.
+- **Left out of PrismCraft's editor**: the view cube and the axis overlay (this editor's view buttons, 1 to 6,
+  and the chosen part's axes do the same: one way to do each thing), Mirror X and Z (a part's Mirror box), the
+  lighting preview (with materials), and right-drag to turn the view (a drag on empty space turns it here, as on
+  every tab). Kept: the Shape Library as Add a stock shape (Ctrl+L), Q and E to turn, upside down, hyphenated
+  file names, the export contract and validator.
+- **The view** frames the block with half of each neighbor round it; the neighbors are drawn fainter than a
+  hat's head is, as they are only there to see how the block meets them.
+- **Not built**: a block's thumbnail in the list; materials (flat colors, textures); a block bigger than its
+  cell (the export refuses it).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

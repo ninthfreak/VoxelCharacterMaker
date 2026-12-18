@@ -159,7 +159,7 @@ func _build_toolbar() -> void:
 		button.text = TOOL_NAMES[kind]
 		button.icon = kind_icon(kind)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.tooltip_text = "Add a %s on top of the item" % HeldItemShape.kind_label(kind).to_lower()
+		button.tooltip_text = add_tip(kind)
 		button.pressed.connect(add_part.bind(kind))
 		side.add_child(button)
 		_tools.append(button)
@@ -169,7 +169,7 @@ func _build_toolbar() -> void:
 	for axis in 3:
 		var button := Button.new()
 		button.text = ItemStage.AXES[axis]
-		button.tooltip_text = CENTER_TIPS[axis]
+		button.tooltip_text = center_tips()[axis]
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(center_part.bind(axis))
 		axes.add_child(button)
@@ -187,6 +187,25 @@ func _build_toolbar() -> void:
 	_keys.add_theme_color_override("font_color", Color8(160, 168, 184))
 	said.add_child(_keys)
 	view.add_row(said)
+
+
+## A tool's tip: what pressing it adds, and where.
+func add_tip(kind: String) -> String:
+	return "Add a %s on top of the item" % HeldItemShape.kind_label(kind).to_lower()
+
+
+func center_tips() -> Array[String]:
+	return CENTER_TIPS
+
+
+## Where "Center it on" puts a part along an axis (0 x, 1 y, 2 z): the item's middle, 0.
+func center_value(_axis: int) -> float:
+	return 0.0
+
+
+## The page a part's numbers are on (the Blocks tab calls it Block).
+func main_page() -> String:
+	return "Item"
 
 
 func _tool_title(text: String) -> Label:
@@ -331,12 +350,15 @@ func select_part(index: int, others: Array = []) -> void:
 	part = index
 	also = others.duplicate()
 	also.erase(index)
-	_parts.refresh()
-	_drawing.refresh()
-	_grip.refresh()
-	_hang.refresh()
-	_fit.refresh()
+	_refresh_panels()
 	rebuild()
+
+
+## The panels that show the chosen part (a tab without a Grip, Hang or Fit page has none of those).
+func _refresh_panels() -> void:
+	for panel in [_parts, _drawing, _grip, _hang, _fit]:
+		if panel != null:
+			(panel as EditorPanel).refresh()
 
 
 ## Every part chosen, the one with the handles first; only parts the item has.
@@ -380,6 +402,18 @@ func add_part(kind: String) -> void:
 			return
 		it.parts.clear()
 	var fresh := HeldItemShape.new_part(kind, it.roles[0] if not it.roles.is_empty() else GarmentItem.DEFAULT_ROLE)
+	_place_new(fresh, it)
+	it.parts.append(fresh)
+	part = it.parts.size() - 1
+	also = []
+	show_section("Drawing" if kind in HeldItemShape.DRAWN else main_page())      # a drawn part: its shape is drawn next
+	editor.commit("Add %s" % HeldItemShape.kind_name(kind).to_lower(), self)
+	edited.emit(self)
+	view.fit_view()                                    # the new part is on top: bring it into the view
+
+
+## Where a new part goes: on top of the item.
+func _place_new(fresh: Dictionary, it: GarmentItem) -> void:
 	var top := -INF
 	for q in HeldItemShape.polygons(it, {}):
 		var flat: PackedFloat64Array = q["pts"]
@@ -387,13 +421,6 @@ func add_part(kind: String) -> void:
 			top = maxf(top, flat[3 * k + 2])
 	if top > -INF:
 		fresh["position"] = [0.0, 0.0, ceilf((top + 0.5 * float(fresh["size"][2])) / ItemStage.SNAP - 1e-6) * ItemStage.SNAP]
-	it.parts.append(fresh)
-	part = it.parts.size() - 1
-	also = []
-	show_section("Drawing" if kind in HeldItemShape.DRAWN else "Item")      # a drawn part: its shape is drawn next
-	editor.commit("Add %s" % HeldItemShape.kind_name(kind).to_lower(), self)
-	edited.emit(self)
-	view.fit_view()                                    # the new part is on top: bring it into the view
 
 
 ## Put the chosen part on the item's middle along one axis (0 x, 1 y, 2 z): that place becomes 0.
@@ -402,10 +429,10 @@ func center_part(axis: int) -> void:
 	if shown() != SHOW_ITEM or it == null or part < 0 or part >= it.parts.size():
 		return
 	var p: Dictionary = it.parts[part]
-	if float(p["position"][axis]) == 0.0:
+	if float(p["position"][axis]) == center_value(axis):
 		return
 	var place: Array = (p["position"] as Array).duplicate()
-	place[axis] = 0.0
+	place[axis] = center_value(axis)
 	p["position"] = place
 	editor.commit("Center part %d on %s" % [part + 1, ItemStage.AXES[axis]], self)
 	edited.emit(self)
@@ -480,11 +507,7 @@ func handle_shortcut(key: InputEventKey) -> bool:
 
 ## A part is being dragged in the view: the numbers follow (no undo step until it is let go).
 func _on_dragging() -> void:
-	_parts.refresh()
-	_drawing.refresh()
-	_grip.refresh()
-	_hang.refresh()
-	_fit.refresh()
+	_refresh_panels()
 	_show_status()
 
 
