@@ -108,6 +108,8 @@ extends RefCounted
 ##      compression, holding "game.json" (all of the above; format "chargame") and "animations/<id>.json" (the game's
 ##      animation clips, MotionClips). An older file was the JSON alone (format "voxel_wardrobe", ".vxwardrobe.json"):
 ##      it opens with the starter clips (STARTER_CLIPS), and is saved as a .chargame beside it.
+##  32  "blocks" (owner, 2026-12: the game's blocks are made of parts, on a Blocks tab; BlockShape): {id: {"name",
+##      "parts"}}, a shape each and no colors. An older file opens with the starter blocks (BlockShape.STARTERS).
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -115,7 +117,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 31                 ## 31: a .chargame, with its clips (30: finer mask textures; 29: genitals...)
+const VERSION := 32                 ## 32: blocks (31: a .chargame, with its clips; 30: finer mask textures...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -174,8 +176,17 @@ static func create_default() -> GameFile:
 	w._add_starter_masks()
 	w.archetypes = Archetype.all_from_json(Archetype.STARTERS)
 	w.clips = starter_clips()
+	w._add_starter_blocks()
 	w.dirty = false
 	return w
+
+
+## The starter blocks (BlockShape.STARTERS): PrismCraft's fourteen shapes, made of parts. (An id an older file's item
+## already has keeps that item: blocks and items share their ids.)
+func _add_starter_blocks() -> void:
+	for block in BlockShape.starters():
+		if not items.has(block.id):
+			items[block.id] = block
 
 
 ## The starter clips: id -> file text.
@@ -921,12 +932,15 @@ func rename_mask_texture(old_name: String, new_name: String) -> bool:
 func to_json() -> Dictionary:
 	var clothes_out := {}
 	var held_out := {}
+	var blocks_out := {}
 	var features_out := {}
 	for slot in GarmentItem.FEATURE_SLOTS:
 		features_out[slot] = {}
 	for item_id in items.keys():
 		var it: GarmentItem = items[item_id]
-		if it.is_held():
+		if it.is_block():
+			blocks_out[String(item_id)] = BlockShape.to_json(it)
+		elif it.is_held():
 			held_out[String(item_id)] = it.to_json()
 		elif it.is_feature():
 			if not features_out.has(it.slot):
@@ -968,6 +982,7 @@ func to_json() -> Dictionary:
 		"items": clothes_out,
 		"features": features_out,
 		"held_items": held_out,
+		"blocks": blocks_out,
 		"eye_sets": eyes_out,
 		"outfits": outfits_out,
 		"characters": characters_out,
@@ -1107,6 +1122,13 @@ static func from_json(data: Dictionary) -> GameFile:
 				w.mask_textures[String(name)] = MaskPaint.clean(data["mask_textures"][name])
 	else:
 		w._add_starter_masks()
+
+	if data.get("blocks") is Dictionary:                        # version 32; an older file has the starters
+		for block_id in (data["blocks"] as Dictionary).keys():
+			if data["blocks"][block_id] is Dictionary and not w.items.has(String(block_id)):
+				w.items[String(block_id)] = BlockShape.from_json(String(block_id), data["blocks"][block_id])
+	else:
+		w._add_starter_blocks()
 
 	w.dirty = false
 	return w

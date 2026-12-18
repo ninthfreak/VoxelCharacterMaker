@@ -67,6 +67,10 @@ const FEATURE_RANK := -1
 ## Held items (weapons, shields, tools, potions): built from parts, held in a hand (HeldItemShape). Not worn, not
 ## dressed: kept in the game file under "held_items".
 const HELD := "held"
+## A block's shape (BlockShape; SPEC.md section 7.9): parts in a 1 m cell, and nothing else: no colors (a block's
+## color or texture is its material's, chosen where it is placed), no grip. Kept in the game file under "blocks". A
+## block is a GarmentItem only so that the Items tab's panels, handles and undo work on it as they do on a held item.
+const BLOCK := "block"
 const HELD_CATEGORIES: Array[String] = ["weapon", "shield", "tool", "consumable", "other"]
 const DEFAULT_PALETTE := "default"
 const DEFAULT_ROLE := "cloth"
@@ -228,13 +232,18 @@ static func slot_label(p_slot: String) -> String:
 	match p_slot:
 		"face_accessory": return "Face accessory"
 		HELD: return "Held items"
+		BLOCK: return "Blocks"
 		CLOTHES: return "Clothes"
 	return p_slot.capitalize()
 
 
-## Not clothing: a feature (a face accessory) or a held item.
+## Not clothing: a feature (a face accessory) or a held item. (A block is neither: is_block.)
 func is_feature() -> bool:
-	return slot != CLOTHES
+	return slot != CLOTHES and slot != BLOCK
+
+
+func is_block() -> bool:
+	return slot == BLOCK
 
 
 func is_held() -> bool:
