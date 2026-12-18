@@ -5836,8 +5836,8 @@ Built:
   ZIPPacker's lightest compression to `<file>.part` and then put in place, so a failed save leaves the old file.
   `"format": "chargame"`; an older `voxel_wardrobe` JSON opens with the starter clips, and Save writes the
   `.chargame` beside it (the old file is left).
-- **The name is the file's name.** No name inside the file (a decision made while building, the simpler of the two:
-  one way to name a game, nothing to disagree with). The title bar shows it.
+- **The name is the file's name.** No name inside the file (made while building, the simpler of the two: one way to
+  name a game, nothing to disagree with; the owner, asked after: "File name is fine"). The title bar shows it.
 - **Clips go with the game.** `MotionClips` reads the clips of the game file in use (`MotionClips.use`;
   `GameCharacter.setup` and the editor call it). A clip brought in, renamed or removed is now unsaved until
   File > Save (before, it was written at once); Ctrl+Z still does not undo clips.

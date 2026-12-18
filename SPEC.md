@@ -907,8 +907,8 @@ saving needs to be per game. And the name shouldn't be wardrobe, that's just too
 file" until version 31). A game file is a ZIP with its own ending, **`.chargame`**, written with the lightest
 compression (the owner chose ZIP over 7z: Godot reads and writes ZIP itself and has nothing for 7z). Inside it:
 `game.json`, everything below, and `animations/`, the game's animation clips, one JSON file each (section 9). The
-game's name is its file's name ("Action Adventure.chargame" is the game Action Adventure): there is no name inside
-the file to disagree with it. File > New game starts one with the starter items, characters and the starter clips
+game's name is its file's name ("Action Adventure.chargame" is the game Action Adventure; owner: "File name is
+fine"): there is no name inside the file to disagree with it. File > New game starts one with the starter items, characters and the starter clips
 (`assets/lowpoly/animations/`); File > Open game opens one.
 
 Everything else lives in that **one game file** (`game.json`): every item with its color roles and palettes, saved
