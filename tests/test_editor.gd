@@ -2595,6 +2595,10 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(not grip._both.button_pressed and grip._both.is_visible_in_tree() and not grip._second[0].editable
 		and grip._second[0].is_visible_in_tree(),
 		"held in one hand: Held in both hands is off, and the other hand's numbers are there, grayed out")
+	var aim_at := ItemsWorkspace.SHOWS.find(ItemsWorkspace.SHOW_AIM_RIGHT)
+	t.check(_grayed(tab._show_pick, ItemsWorkspace.SHOW_AIM_RIGHT) and _grayed(tab._show_pick, ItemsWorkspace.SHOW_AIM_LEFT)
+		and tab._show_pick.get_item_tooltip(aim_at) == ItemsWorkspace.AIM_ONLY,
+		"and Show's two Aimed choices are grayed out, saying why: only an item held in both hands is aimed")
 	steps = ed.history._entries.size()
 	_lay_out(tab)                      # the panel came into sight with the item, in this frame: as the next frames would
 	var box_at := grip._both.get_global_rect().get_center()
@@ -2623,6 +2627,19 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(both_fig.held_pose.size() == 6 and fists.size() == 2,
 		"Show: in the right hand -- the character holds it in both hands, the arms in the held pose",
 		"%d angles held, fists %s" % [both_fig.held_pose.size(), fists.keys()])
+	t.check(not _grayed(tab._show_pick, ItemsWorkspace.SHOW_AIM_RIGHT) and tab._show_pick.get_item_tooltip(aim_at) == "",
+		"held in both hands, the Aimed choices can be chosen")
+	var started := Time.get_ticks_msec()
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_AIM_RIGHT)
+	var aim_ms := Time.get_ticks_msec() - started
+	var aim_fig := tab.view.lowpoly_rig.figure
+	t.check(tab.shown() == ItemsWorkspace.SHOW_AIM_RIGHT and aim_fig.held_pose.has("pelvis") and aim_fig.held_pose.has("head")
+		and tab.status_extra().contains("aimed, in"),
+		"Show: Aimed, in the right hand -- the character aims it: the pelvis, chest, head and both arms in the aimed pose",
+		"%s, %s (%d ms)" % [aim_fig.held_pose.keys(), tab.status_extra(), aim_ms])
+	print("    (the first aim took %d ms)" % aim_ms)
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_RIGHT)
+	t.check(not tab.view.lowpoly_rig.figure.held_pose.has("pelvis"), "back to In the right hand: carried across the body again")
 	tab._show_pick.select(0)
 	tab._show_pick.item_selected.emit(0)
 	stage.redraw()
@@ -2632,6 +2649,9 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(it.second_grip.is_empty() and not grip._second[0].editable and stage._knobs.size() == 1
 		and ed.history.undo_label() == "Held in one hand",
 		"a second click: held in one hand again, the diamond gone and the numbers grayed out")
+	tab.show_mode = ItemsWorkspace.SHOW_AIM_LEFT
+	t.check(tab.shown() == ItemsWorkspace.SHOW_LEFT, "an item held in one hand, asked to be shown aimed in the left hand, is shown in it")
+	tab.show_mode = ItemsWorkspace.SHOW_ITEM
 	ed.undo()
 	it = ed.wardrobe.item(it.id)
 	t.check(it.second_grip.get("position", []) == [0.0, 0.0, 7.0] and grip._both.button_pressed,

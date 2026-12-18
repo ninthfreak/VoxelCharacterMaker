@@ -5794,7 +5794,11 @@ Sheets: `build/aim3_feminine_average.png`, `build/aim3_masculine_short.png` (not
   (60 and 1.5), so it now points within 0.5 degrees. On the twelve key bodies: the palms within 0.03 units, no rifle
   edge point inside the head, drawn in 0 to 6 units. Weak spots, not chased: the limits are costs, so a stretched
   arm leans past them by up to 2 degrees (the shoulder twist 81.6 on the feminine slim, the wrist 26.9); the stock
-  runs into the shoulder area on some bodies; the test rifle's grip is 8 cm back; no editor control to try it yet.
+  runs into the shoulder area on some bodies; the test rifle's grip is 8 cm back.
+- **Tried in the editor** (owner: "Add aim switch"): Show on the Items tab has "Aimed, in the right hand" and
+  "Aimed, in the left hand", grayed out (saying why) unless the item is held in both hands. Weak spot: an aim is
+  worked out the first time for each body, about 0.75 seconds in the editor (the carry across the body, 0.3), so
+  dragging a body slider while aimed stutters at each step; kept per body after that.
 
 **The game's two-handed hold has the same fault** (measured, `held.both_hands`, the rifle and the broom on the twelve
 key bodies): the other hand twists 21 to 56 degrees at the wrist on every body, its shoulder twists past 80 on five

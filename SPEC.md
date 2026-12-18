@@ -1472,7 +1472,11 @@ Features (roughly in priority order):
     the hand to move the grip, the ring to turn it. A switch, "Held in both hands", gives the item a second grip (6 up
     the item from the grip) or takes it away (section 7.5); the second grip is a diamond marked "other hand", joined
     to the grip by a line: drag it to move it. Its number boxes are for fine work, grayed out while the item is held
-    in one hand. Show: In the right hand tries it on, and puts down what either hand held.
+    in one hand. Show: In the right hand tries it on, and puts down what either hand held; Show: Aimed, in the right
+    (or left) hand tries it aimed (section 7.5, "Aimed"). The two Aimed choices are grayed out, saying why, for an
+    item held in one hand and for a hat; an item held in one hand that was shown aimed is shown in that hand. An aim
+    is worked out the first time for each body (about 0.75 seconds in the editor), so a body slider dragged while it
+    is aimed stops for that long at each step.
   - Everything goes in steps of a quarter unit and 15 degrees; nothing finer is offered by hand. A move steps
     from where the part is (not to the grid), so its sides stay on the lines they were on. What a drag is doing is
     written by the pointer. One drag is one undo step; Escape gives it up.
@@ -1490,7 +1494,8 @@ Features (roughly in priority order):
     panel, in sight without scrolling (click to add a point, drag to move one, right-click to remove one); adding a
     drawn part goes there.
   - A new item starts in two light colors (bone and rust), to be seen against the dark view.
-  - Show: the item alone (where it is edited), or held in a character's right or left hand, in any pose. The Character
+  - Show: the item alone (where it is edited), or held in a character's right or left hand, or aimed in either (an
+    item held in both hands), in any pose. The Character
     tab chooses what each hand holds.
   - **Hats made of parts are made here too** (section 7.6): the Category menu's last entry, "Hat (worn on the head)",
     makes the item a hat, and a held kind makes a hat a held item again, its parts and colors kept. A hat is worn, not
