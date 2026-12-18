@@ -13,7 +13,7 @@ extends RefCounted
 ## The editor's remembered state is pointed at a scratch location first, so a test run never touches the user's own.
 
 const STATE_PATH := "user://test_editor_state.cfg"
-const SAVE_PATH := "user://test_editor_wardrobe.json"
+const SAVE_PATH := "user://test_editor_game_file.chargame"
 
 
 static func make() -> Control:
@@ -57,7 +57,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 		var w: Workspace = ws2
 		ed.show_tab(w.title())
 		if w == ed.items:
-			t.check(w.view.showing_item, "Items shows the item alone (the starter wardrobe has none)")
+			t.check(w.view.showing_item, "Items shows the item alone (the starter game file has none)")
 			continue
 		var f := w.view.lowpoly_rig.figure
 		t.check(f != null and f.visible_polygons() > 0, "%s shows a figure" % w.title())
@@ -92,13 +92,13 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_print_export(t, ed)
 
 
-## A new starter wardrobe. Its first character (Elder) is the current one; the stand is put on the average body
+## A new starter game file. Its first character (Elder) is the current one; the stand is put on the average body
 ## and the round head, as a part is tried on another body, so that the checks do not depend on who comes first.
 static func _fresh(ed: CharacterEditor) -> void:
 	ed.cancel_pending()
 	ed.pose = Poses.REST
 	ed.shading = "smooth"
-	ed._replace_wardrobe(Wardrobe.create_default(), "Test start")
+	ed._replace_game(GameFile.create_default(), "Test start")
 	ed.body_id = "male_average"
 	ed.head_shape = "round"
 	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
@@ -206,7 +206,7 @@ static func _body_row(t: TestReport, ed: CharacterEditor) -> void:
 		+ "with a mark at either end and in the middle (the key bodies), and a Short box; the wheel and the arrow keys do not move a slider")
 	ed.show_tab("Character")
 	var pv := ed.preview
-	var farmer := ed.wardrobe.character("farmer")
+	var farmer := ed.game_file.character("farmer")
 	t.check(farmer.body_id == "male_heavy" and pv._type_slide.value == 100 and pv._build_slide.value == 100 and not pv._short_box.button_pressed
 		and pv._build_slide.editable, "the sliders say the character's body (the farmer: masculine, heavy, not short)")
 	var row := pv.view.body_bar.get_global_rect()
@@ -233,7 +233,7 @@ static func _body_row(t: TestReport, ed: CharacterEditor) -> void:
 		"%s %s %s %s" % [stopped, pv._type_slide.value, farmer.body_id, pv.view.lowpoly_rig.figure.body_id])
 	_window_mouse(ed, _slider_at(pv._type_slide, 60), "release")
 	t.check(farmer.body_id == "mix_60_100" and ed.history._entries.size() == steps + 1 and ed.body_id == "mix_60_100" and not ed.trying_on()
-		and pv._summary.text.contains("Body: androgynous to masculine, heavy") and ed.wardrobe.dirty,
+		and pv._summary.text.contains("Body: androgynous to masculine, heavy") and ed.game_file.dirty,
 		"let go, it is the character's body, as one undo step; the Who page says it in words", pv._summary.text)
 	# a press on the track
 	_window_mouse(ed, _slider_at(pv._build_slide, 20), "press")
@@ -278,26 +278,26 @@ static func _body_row(t: TestReport, ed: CharacterEditor) -> void:
 		"Short switched off: the build it had comes back, and its slider is used again", farmer.body_id)
 	for k in 5:
 		ed.undo()
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(farmer.body_id == "male_heavy" and pv._type_slide.value == 100 and pv._build_slide.value == 100 and not pv._short_box.button_pressed
 		and pv.view.lowpoly_rig.figure.body_id == "male_heavy" and ed.history._entries.size() >= steps,
 		"undone step by step, the character has its body back and the sliders say so", farmer.body_id)
 	ed.redo()
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(farmer.body_id == "mix_60_100" and pv._type_slide.value == 60, "redo brings the first step back")
 	ed.undo()
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 
 	# on the tabs that make parts the same row tries a part on another body
 	ed.show_tab("Clothes")
 	var cl := ed.clothes
 	steps = ed.history._entries.size()
-	var dirty := ed.wardrobe.dirty
+	var dirty := ed.game_file.dirty
 	_window_mouse(ed, _slider_at(cl._type_slide, 100), "press")
 	_window_mouse(ed, _slider_at(cl._type_slide, 30), "drag")
 	_window_mouse(ed, _slider_at(cl._type_slide, 30), "release")
 	t.check(cl.view.lowpoly_rig.figure.body_id == "mix_30_100" and farmer.body_id == "male_heavy" and ed.trying_on()
-		and ed.history._entries.size() == steps and ed.wardrobe.dirty == dirty
+		and ed.history._entries.size() == steps and ed.game_file.dirty == dirty
 		and cl.lowpoly_status_text(cl.view.lowpoly_rig.figure).contains("feminine to androgynous, heavy")
 		and cl.lowpoly_status_text(cl.view.lowpoly_rig.figure).contains("tried on: not Farmer's own"),
 		"on the Clothes tab the sliders try the part on another body, one in between included: the character keeps its own, "
@@ -325,14 +325,14 @@ static func _body_row(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(not ed.trying_on() and ed.history._entries.size() == steps, "the sliders put back on the character's own body: nothing is tried on any more")
 
 	# with no character there is still a figure to choose a body for
-	var none := Wardrobe.create_default()
+	var none := GameFile.create_default()
 	for id in none.character_ids():
 		none.remove_character(id)
-	ed._replace_wardrobe(none, "No characters")
+	ed._replace_game(none, "No characters")
 	ed.show_tab("Character")
 	_slide_body(pv, "mix_20_70")
 	t.check(ed.current_character() == null and pv.view.lowpoly_rig.figure.body_id == "mix_20_70" and _bar_body(pv) == "mix_20_70",
-		"with no character in the wardrobe the sliders choose the plain figure's body")
+		"with no character in the game file the sliders choose the plain figure's body")
 	_fresh(ed)
 
 
@@ -360,7 +360,7 @@ static func _scale_row(t: TestReport, ed: CharacterEditor) -> void:
 				and s.get_global_rect().end.x <= w.view.body_bar.get_global_rect().end.x + 0.5
 	ed.show_tab("Character")
 	var pv := ed.preview
-	var farmer := ed.wardrobe.character("farmer")
+	var farmer := ed.game_file.character("farmer")
 	var row := pv.view.body_bar.get_global_rect()
 	t.check(all and pv._scale_slide.value == 0 and pv._scale_slide.get_global_rect().size.x >= 80.0
 		and pv._scale_slide.tooltip_text == Workspace.SCALE_TIP
@@ -389,18 +389,18 @@ static func _scale_row(t: TestReport, ed: CharacterEditor) -> void:
 		"let go, one undo step", ed.history.undo_label())
 	ed.undo()
 	ed.undo()
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(farmer.scale == 0 and pv._scale_slide.value == 0 and pv.view.lowpoly_rig.scale == Vector3.ONE,
 		"undone, the farmer is as made again, and the slider says so")
 
 	ed.show_tab("Clothes")
 	var cl := ed.clothes
 	steps = ed.history._entries.size()
-	var dirty := ed.wardrobe.dirty
+	var dirty := ed.game_file.dirty
 	_window_mouse(ed, _slider_at(cl._scale_slide, 2), "press")
 	_window_mouse(ed, _slider_at(cl._scale_slide, 2), "release")
 	t.check(cl.view.lowpoly_rig.scale.is_equal_approx(Vector3.ONE * 1.08) and farmer.scale == 0 and ed.trying_on()
-		and ed.history._entries.size() == steps and ed.wardrobe.dirty == dirty
+		and ed.history._entries.size() == steps and ed.game_file.dirty == dirty
 		and cl.lowpoly_status_text(cl.view.lowpoly_rig.figure).contains("at 108%, ")
 		and cl.lowpoly_status_text(cl.view.lowpoly_rig.figure).contains("tried on: not Farmer's own"),
 		"on the Clothes tab it is tried on: the character keeps its own, nothing to undo or save, and the status line says so",
@@ -426,7 +426,7 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 		titles.append((w as Workspace).title())
 	ed.show_tab("Hair")                                  # a tab an older session was left on
 	t.check(titles == (["Clothes", "Items", "Character", "Archetypes", "Animations", "Misc"] as Array[String]) and ed._current() == ed.preview
-		and ed.find_children("*", "EyeSetPanel", true, false).is_empty() and ed.wardrobe.feature_ids("facial_hair").is_empty()
+		and ed.find_children("*", "EyeSetPanel", true, false).is_empty() and ed.game_file.feature_ids("facial_hair").is_empty()
 		and not GarmentItem.FEATURE_SLOTS.has("hair") and not GarmentItem.FEATURE_SLOTS.has("facial_hair")
 		and not SpecialItem.types().has("facial_hair") and not SpecialItem.types().has("hair"),
 		"five tabs, none of them for hair: no hair items, no facial hair items, no eye sets to make (hair and a beard "
@@ -438,7 +438,7 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 	var pv := ed.preview
 	pv.show_section("Face & hair")
 	ed.select_character("farmer")                        # short back and sides, a full beard
-	var farmer := ed.wardrobe.character("farmer")
+	var farmer := ed.game_file.character("farmer")
 	var style := pv._hair_style_pick
 	var menus_show := true
 	for key in HairSettings.KEYS:
@@ -454,9 +454,9 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 	var steps: int = ed.history._entries.size()
 	var before: int = ed.history._at
 	_pick(style, "Bob with bangs")
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(farmer.hair_back == "bob" and farmer.hair_front == "straight" and farmer.cut_top == "long"
-		and ed.history._entries.size() == steps + 1 and ed.wardrobe.dirty
+		and ed.history._entries.size() == steps + 1 and ed.game_file.dirty
 		and ed._menu_edit.get_popup().get_item_text(0).contains("Set hair of Farmer to Bob with bangs")
 		and Workspace.option_value(pv._hair_picks["hair_back"]) == "bob" and _hair_pieces(pv).has("shape:hair"),
 		"a style chosen sets every value at once, as one undo step named for it; the figure has the bob",
@@ -472,7 +472,7 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.history._entries.size() == steps + 1, "choosing the style it already has is no undo step")
 
 	_pick(pv._hair_picks["cut_top"], "buzz")
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	var front := pv._hair_picks["hair_front"] as OptionButton
 	var on_top := pv._hair_picks["hair_on_top"] as OptionButton
 	t.check(farmer.cut_top == "buzz" and ed.history._entries.size() == steps + 2 and Workspace.option_value(style) == PreviewWorkspace.MIXED
@@ -489,7 +489,7 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 		"the top grown out again: the bangs are back as they were chosen, and it is the stock style again")
 	var with_bangs := TestHair._hair_shape(pv.view.lowpoly_rig.figure)
 	_pick(pv._mask_pick, "full_face")
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	var masked_shape := TestHair._hair_shape(pv.view.lowpoly_rig.figure)
 	t.check(front.disabled and front.is_visible_in_tree() and front.tooltip_text.contains("mask") and farmer.hair_front == "straight"
 		and Workspace.option_value(front) == "none" and String(pv.make_request().hair["hair_front"]) == "none"
@@ -502,7 +502,7 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 		"the mask taken off: the bangs are back on the figure as they were")
 
 	_pick(pv._hair_picks["hair_back"], "ponytail")
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(not sides.disabled and not back.disabled and not pv._hair_tie_pick.disabled and _hair_pieces(pv).has("shape:ponytail")
 		and not _hair_pieces(pv).has("shape:hair") and Workspace.option_value(pv._hair_tie_pick) == HairSettings.DEFAULT_TIE,
 		"a ponytail behind: Sides and Back can be set again, the figure has the tail in place of the bob, and Tie "
@@ -511,14 +511,14 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 	var tie := false
 	for p in pv.view.lowpoly_rig.figure.polygons:
 		tie = tie or (String(p["piece"]) == "shape:ponytail" and (p["color"] as Color).is_equal_approx(GameColors.color("blue 3")))
-	t.check(tie and ed.wardrobe.character("farmer").hair_tie == "blue 3" and Workspace.option_value(pv._hair_tie_pick) == "blue 3"
+	t.check(tie and ed.game_file.character("farmer").hair_tie == "blue 3" and Workspace.option_value(pv._hair_tie_pick) == "blue 3"
 		and ed._menu_edit.get_popup().get_item_text(0).contains("hair tie color"),
 		"a tie color chosen is on the figure and is an entry of the menu", ed._menu_edit.get_popup().get_item_text(0))
 	var undone := 0
 	while ed.history._at > before and undone < 12:
 		ed.undo()
 		undone += 1
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(undone == 7 and HairSettings.style_of(farmer.hair_chosen()) == "Short back and sides" and farmer.hair_tie == HairSettings.DEFAULT_TIE
 		and Workspace.option_value(style) == "Short back and sides" and not _hair_pieces(pv).has("shape:ponytail")
 		and farmer.mask == MaskSettings.NONE,
@@ -529,18 +529,18 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 	for pair in [["cut_top", "long"], ["cut_nape", "medium"], ["hair_back", "bob"], ["hair_front", "straight"]]:
 		_pick(pv._hair_picks[pair[0]], pair[1])
 	var shown_as := Workspace.option_value(style)
-	var sides_kept := ed.wardrobe.character("farmer").cut_sides
+	var sides_kept := ed.game_file.character("farmer").cut_sides
 	_pick(style, "Bob with bangs")
 	t.check(style.allow_reselect and shown_as == "Bob with bangs" and sides_kept == "short"
-		and ed.wardrobe.character("farmer").hair_chosen() == HairSettings.style_values("Bob with bangs"),
+		and ed.game_file.character("farmer").hair_chosen() == HairSettings.style_values("Bob with bangs"),
 		"a bob put together by hand is shown as the stock style it looks like, and choosing that style sets all of "
 		+ "it, the short sides kept under the bob too", "%s, sides %s" % [shown_as, sides_kept])
 	_pick(on_top, "spikes")
 	_pick(pv._hair_picks["cut_top"], "buzz")
-	var spikes_kept := ed.wardrobe.character("farmer").hair_on_top
+	var spikes_kept := ed.game_file.character("farmer").hair_on_top
 	_pick(on_top, "none")
 	_pick(pv._hair_picks["cut_top"], "long")
-	t.check(on_top.allow_reselect and spikes_kept == "spikes" and ed.wardrobe.character("farmer").hair_on_top == "none"
+	t.check(on_top.allow_reselect and spikes_kept == "spikes" and ed.game_file.character("farmer").hair_on_top == "none"
 		and Workspace.option_value(on_top) == "none",
 		"spikes kept under a buzzed top (On top shows None) are cleared by choosing None: grown out again, no spikes")
 	while ed.history._at > before_kept:
@@ -584,7 +584,7 @@ static func _glasses(t: TestReport, ed: CharacterEditor) -> void:
 	var pv := ed.preview
 	pv.show_section("Face & hair")
 	pv.refresh()
-	var villager := ed.wardrobe.character("villager")
+	var villager := ed.game_file.character("villager")
 	var pick := func(option: OptionButton, value: String) -> void:
 		for i in option.item_count:
 			if String(option.get_item_metadata(i)) == value:
@@ -626,11 +626,11 @@ static func _glasses(t: TestReport, ed: CharacterEditor) -> void:
 	ed.undo()
 	ed.undo()
 	ed.undo()
-	villager = ed.wardrobe.character("villager")
+	villager = ed.game_file.character("villager")
 	t.check(villager.glasses == "round" and villager.glasses_lenses == "clear" and villager.glasses_frame == GlassesSettings.DEFAULT_FRAME,
 		"Ctrl+Z takes each choice back in turn")
 	ed.undo()
-	villager = ed.wardrobe.character("villager")
+	villager = ed.game_file.character("villager")
 	t.check(villager.glasses == "none" and (parts.call() as Array)[0] == 0, "and the glasses off")
 
 
@@ -642,7 +642,7 @@ static func _masks(t: TestReport, ed: CharacterEditor) -> void:
 	var pv := ed.preview
 	pv.show_section("Face & hair")
 	pv.refresh()
-	var villager := ed.wardrobe.character("villager")
+	var villager := ed.game_file.character("villager")
 	var pick := func(option: OptionButton, value: String) -> void:
 		for i in option.item_count:
 			if String(option.get_item_metadata(i)) == value:
@@ -674,7 +674,7 @@ static func _masks(t: TestReport, ed: CharacterEditor) -> void:
 		offered.append(pv._mask_texture_pick.get_item_text(i))
 	t.check(offered == ["Plain", "Hockey (built in)", "Skull", "War paint"] and pv._mask_palette_pick.disabled
 		and pv._mask_palette_pick.tooltip_text.contains("Only a gas mask"),
-		"Texture offers Plain, Hockey and the wardrobe's painted textures; the palette is grayed out, saying why", ", ".join(offered))
+		"Texture offers Plain, Hockey and the game file's painted textures; the palette is grayed out, saying why", ", ".join(offered))
 	pick.call(pv._mask_texture_pick, "hockey")
 	pick.call(pv._mask_color_pick, "red 2")
 	t.check(villager.mask_texture == "hockey" and count.call() > plain and villager.mask_color == "red 2",
@@ -684,7 +684,7 @@ static func _masks(t: TestReport, ed: CharacterEditor) -> void:
 	for poly in pv.view.lowpoly_rig.figure.polygons:
 		paint += 1 if String(poly["piece"]) == LowpolyMask.PIECE and poly.has("uv") else 0
 	t.check(villager.mask_texture == "Skull" and paint > 0 and pv._summary.text.contains("Mask: full face, Skull, red 2")
-		and pv.view.lowpoly_rig.figure.mask_picture == ed.wardrobe.mask_textures["Skull"]
+		and pv.view.lowpoly_rig.figure.mask_picture == ed.game_file.mask_textures["Skull"]
 		and pv.view.lowpoly_rig.picture_instance != null,
 		"Skull is drawn on the mask: the figure has its picture, laid on the mask's front", pv._summary.text)
 	pick.call(pv._mask_texture_pick, "hockey")
@@ -710,7 +710,7 @@ static func _masks(t: TestReport, ed: CharacterEditor) -> void:
 		"Palette: black, its glass teal 2", pv._summary.text)
 	for k in 8:
 		ed.undo()
-	villager = ed.wardrobe.character("villager")
+	villager = ed.game_file.character("villager")
 	t.check(villager.mask == "none" and villager.glasses == "round" and count.call() == 0 and not pv._glasses_pick.disabled,
 		"Ctrl+Z takes the mask off, and the glasses show again")
 
@@ -724,7 +724,7 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 	ed.show_tab("Misc")
 	var misc := ed.misc
 	misc.show_misc(MiscWorkspace.GAS)
-	var villager := ed.wardrobe.character("villager")
+	var villager := ed.game_file.character("villager")
 	var buttons: Array = misc._bar_buttons.values()
 	t.check(buttons.size() == 2 and (misc._bar_buttons[MiscWorkspace.GAS] as Button).button_pressed
 		and (misc._bar_buttons[MiscWorkspace.GAS] as Button).text.begins_with("▶") and not misc._tabs.tabs_visible
@@ -745,25 +745,25 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 	var steps: int = ed.history._entries.size()
 	misc._table.color_chosen.emit("gray", "glass", "blue 3")
 	glass = parts.call("glass")
-	t.check(ed.wardrobe.gas_palettes["gray"]["glass"] == "blue 3" and (glass[0] as Dictionary)["color"] == GameColors.color("blue 3")
+	t.check(ed.game_file.gas_palettes["gray"]["glass"] == "blue 3" and (glass[0] as Dictionary)["color"] == GameColors.color("blue 3")
 		and ed.history._entries.size() == steps + 1, "a color chosen in the table: the palette has it, the figure shows it, one undo step")
 	villager.mask = "gas"
 	villager.mask_palette = "gray"
 	misc._palette_name.text = "dusk"
 	misc._rename_palette()
-	t.check(ed.wardrobe.gas_palettes.has("dusk") and not ed.wardrobe.gas_palettes.has("gray")
-		and ed.wardrobe.character("villager").mask_palette == "dusk" and misc.marked_palette == "dusk",
+	t.check(ed.game_file.gas_palettes.has("dusk") and not ed.game_file.gas_palettes.has("gray")
+		and ed.game_file.character("villager").mask_palette == "dusk" and misc.marked_palette == "dusk",
 		"Rename: the palette has the name typed, and the villager, who wore it, still does")
 	misc._palette_name.text = "night"
 	misc._copy_palette()
-	t.check(ed.wardrobe.gas_palettes.get("night", {}) == ed.wardrobe.gas_palettes["dusk"] and misc.marked_palette == "night",
+	t.check(ed.game_file.gas_palettes.get("night", {}) == ed.game_file.gas_palettes["dusk"] and misc.marked_palette == "night",
 		"Copy: a palette like the marked one, named as typed")
 	misc._palette_name.text = "army"
 	misc._new_palette()
-	t.check(ed.wardrobe.gas_palette_names().size() == 5 and ed.status_hint().contains("already"),
+	t.check(ed.game_file.gas_palette_names().size() == 5 and ed.status_hint().contains("already"),
 		"a name that is taken is not used; it says so")
 	misc._delete_palette()
-	t.check(not ed.wardrobe.gas_palettes.has("night") and ed.wardrobe.gas_palette_names().size() == 4, "Delete: the marked palette goes")
+	t.check(not ed.game_file.gas_palettes.has("night") and ed.game_file.gas_palette_names().size() == 4, "Delete: the marked palette goes")
 
 	misc.show_misc(MiscWorkspace.TEXTURES)
 	t.check((misc._bar_buttons[MiscWorkspace.TEXTURES] as Button).text.begins_with("▶") and misc._tabs.current_tab == 1
@@ -780,7 +780,7 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 		"at the app's own window size the list, the name box and all six buttons are within the window; nothing is below them to scroll to")
 	misc._texture_list.select(2)
 	misc._texture_list.item_selected.emit(2)
-	var skull: Dictionary = ed.wardrobe.mask_textures["Skull"].duplicate(true)
+	var skull: Dictionary = ed.game_file.mask_textures["Skull"].duplicate(true)
 	var folder := ProjectSettings.globalize_path("user://")
 	t.check(misc.texture == "Skull" and misc._texture_colors.get_child_count() == 1 and not (misc._texture_buttons["export"] as Button).disabled,
 		"Skull chosen: its one color is shown, a square of it beside its name")
@@ -818,7 +818,7 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(misc._png_open.visible and misc._png_open.title.contains("Import"), "Import PNG, pressed: it asks for the file")
 	misc._png_open.hide()
 	var read := misc.import_png(oni_path)
-	var oni: Dictionary = ed.wardrobe.mask_textures.get("oni", {})
+	var oni: Dictionary = ed.game_file.mask_textures.get("oni", {})
 	t.check(read and misc.texture == "oni" and misc._texture_name.text == "oni" and (oni.get("colors", []) as Array).size() == 3
 		and MaskPaint.at(oni, 50, 100) == "red 2" and MaskPaint.at(oni, 77, 101) == "blue 3" and MaskPaint.at(oni, 0, 0) == ""
 		and MaskPaint.painted(oni) == 57 and before == skull and misc.view.lowpoly_rig.figure.mask_picture == oni
@@ -827,9 +827,9 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 		and ed.status_hint().contains("Added oni") and ed.status_hint().contains("not the game's"),
 		"a PNG read: a texture named after its file, chosen, on the figure; what was drawn off the mask left out; a color "
 		+ "that is not the game's the nearest, and it says so; one undo step", ed.status_hint())
-	t.check(misc.import_png(oni_path) and ed.wardrobe.mask_textures.has("oni 2") and misc.texture == "oni 2",
+	t.check(misc.import_png(oni_path) and ed.game_file.mask_textures.has("oni 2") and misc.texture == "oni 2",
 		"the same file read again: its name is taken, so the texture is oni 2")
-	var villager_now := ed.wardrobe.character("villager")
+	var villager_now := ed.game_file.character("villager")
 	villager_now.mask = MaskSettings.FULL_FACE
 	villager_now.mask_texture = "Skull"
 	misc._texture_list.select(misc._texture_names.find("Skull"))
@@ -837,15 +837,15 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 	TestArchetypeEditor._click(ed, misc._texture_buttons["replace"])
 	t.check(misc._png_open.visible and misc._png_open.title.contains("Replace Skull"), "Replace from PNG, pressed: it asks for the file, naming Skull")
 	misc._png_open.hide()
-	t.check(misc.import_png(oni_path, true) and ed.wardrobe.mask_textures["Skull"] == oni and misc.texture == "Skull"
-		and ed.wardrobe.character("villager").mask_texture == "Skull" and ed.status_hint().contains("Replaced Skull"),
+	t.check(misc.import_png(oni_path, true) and ed.game_file.mask_textures["Skull"] == oni and misc.texture == "Skull"
+		and ed.game_file.character("villager").mask_texture == "Skull" and ed.status_hint().contains("Replaced Skull"),
 		"Skull has the picture read; it keeps its name, and the villager, who wears it, still does", ed.status_hint())
 	ed.undo()
-	t.check(ed.wardrobe.mask_textures["Skull"] == skull, "Ctrl+Z gives Skull its own picture back")
+	t.check(ed.game_file.mask_textures["Skull"] == skull, "Ctrl+Z gives Skull its own picture back")
 	var wrong := Image.create(64, 64, false, Image.FORMAT_RGBA8)
 	wrong.save_png(folder.path_join("test_wrong.png"))
-	var count: int = ed.wardrobe.mask_textures.size()
-	t.check(not misc.import_png(folder.path_join("test_wrong.png")) and ed.wardrobe.mask_textures.size() == count
+	var count: int = ed.game_file.mask_textures.size()
+	t.check(not misc.import_png(folder.path_join("test_wrong.png")) and ed.game_file.mask_textures.size() == count
 		and ed.status_hint().contains("64 by 64") and not misc.import_png(folder.path_join("no_such_file.png")),
 		"a picture of another size is not read, and it says why; nor a file that is not there", ed.status_hint())
 	misc._texture_list.select(1)
@@ -874,7 +874,7 @@ static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 	var pv := ed.preview
 	pv.show_section("Face & hair")
 	pv.refresh()
-	var farmer := ed.wardrobe.character("farmer")
+	var farmer := ed.game_file.character("farmer")
 	var shown: Array = []
 	for area in FacialHairSettings.PARTS:
 		shown.append(Workspace.option_value(pv._beard_picks[area]))
@@ -912,7 +912,7 @@ static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 		and ed.history._entries.size() == steps + 1 and pv._summary.text.contains("full beard, stubble"),
 		"\"All four\" sets every area at once, as one undo step", pv._summary.text)
 	ed.undo()
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(farmer.goatee == "long" and farmer.mustache == "none"
 		and Workspace.option_value(pv._beard_picks["goatee"]) == "long", "undo takes it back, in the menus too")
 	# the mustache's shape: grayed out, saying why, while there is no mustache; kept when the mustache goes and comes back
@@ -932,7 +932,7 @@ static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(not shape_pick.disabled, "with a mustache its shape can be chosen")
 	shape_pick.select(brush_at)
 	shape_pick.item_selected.emit(brush_at)
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(farmer.mustache_shape == "toothbrush" and ed.history._entries.size() == steps + 1
 		and pv._summary.text.contains("toothbrush mustache short") and count.call() != before_shape
 		and pv.view.lowpoly_rig.figure.warnings.is_empty(),
@@ -943,7 +943,7 @@ static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 		"with the mustache gone the shape stays chosen, grayed out where it stands")
 	(pv._beard_picks["mustache"] as OptionButton).select(short_at)
 	(pv._beard_picks["mustache"] as OptionButton).item_selected.emit(short_at)
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	var back := CharacterDef.from_json("farmer", JSON.parse_string(JSON.stringify(farmer.to_json())))
 	t.check(back.facial() == farmer.facial() and back.mustache_shape == "toothbrush" and not farmer.to_json().has("facial_id"),
 		"the four values and the mustache's shape are kept in the file with the character")
@@ -965,7 +965,7 @@ static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 	steps = ed.history._entries.size()
 	hang_pick.select(2)
 	hang_pick.item_selected.emit(2)
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(farmer.beard_hang == 2 and ed.history._entries.size() == steps + 1 and hanging.call() > 0
 		and not tip_pick.disabled and pv._summary.text.contains("a beard to the chest, from the jaw, narrow")
 		and pv.view.lowpoly_rig.figure.warnings.is_empty(),
@@ -975,11 +975,11 @@ static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 	var blunt_at := FacialHairSettings.TIP_ORDER.find(0)
 	tip_pick.select(blunt_at)
 	tip_pick.item_selected.emit(blunt_at)
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(farmer.beard_tip == 0 and ed.history._entries.size() == steps + 1 and pv._summary.text.contains("blunt"),
 		"a blunt tip, as one undo step", pv._summary.text)
 	ed.undo()
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(farmer.beard_tip == FacialHairSettings.DEFAULT_TIP
 		and Workspace.option_value(tip_pick) == str(FacialHairSettings.DEFAULT_TIP),
 		"undo takes the tip back, in the menu too")
@@ -992,7 +992,7 @@ static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 	steps = ed.history._at      # after the undo above, the undone step is still in the list: count where we are
 	tip_pick.select(spread_at)
 	tip_pick.item_selected.emit(spread_at)
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(spread_at == 0 and tip_pick.get_item_text(spread_at) == "Spreading" and not tip_pick.is_item_disabled(spread_at)
 		and farmer.beard_tip == FacialHairSettings.SPREADING and ed.history._at == steps + 1
 		and pv._summary.text.contains("from the jaw, spreading") and hanging.call() != narrow_count
@@ -1005,7 +1005,7 @@ static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 	var none_cheeks := FacialHairSettings.CHOICES.find(FacialHairSettings.NONE)
 	cheeks_pick.select(none_cheeks)
 	cheeks_pick.item_selected.emit(none_cheeks)
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(not farmer.facial().has("cheeks") and farmer.beard_tip == FacialHairSettings.SPREADING
 		and Workspace.option_value(tip_pick) == str(FacialHairSettings.SPREADING) and tip_pick.is_item_disabled(spread_at)
 		and tip_pick.tooltip_text == PreviewWorkspace.SPREADING_NEEDS and pv._summary.text.contains("from the chin, blunt")
@@ -1014,11 +1014,11 @@ static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
 		+ "from the chin, blunt", tip_pick.tooltip_text + " | " + pv._summary.text)
 	ed.undo()
 	ed.undo()
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(farmer.facial().has("cheeks") and farmer.beard_tip == FacialHairSettings.DEFAULT_TIP and not tip_pick.is_item_disabled(spread_at),
 		"undo takes both back")
-	t.check(pv._accessory_pick.disabled and pv._accessory_pick.tooltip_text == "This wardrobe has no face accessories.",
-		"the face accessory menu is grayed out, saying why, while the wardrobe has none")
+	t.check(pv._accessory_pick.disabled and pv._accessory_pick.tooltip_text == "This game file has no face accessories.",
+		"the face accessory menu is grayed out, saying why, while the game file has none")
 
 
 # ----------------------------------------------------------------- clothes --
@@ -1042,7 +1042,7 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 	ed.select_character("farmer")
 	t.check(_owners(cl).keys() == ["skirt"],
 		"on a character with hair and a beard too: its bare body has neither", ", ".join(_owners(cl).keys()))
-	var farmer_c := ed.wardrobe.character("farmer")
+	var farmer_c := ed.game_file.character("farmer")
 	var had := [farmer_c.glasses, farmer_c.mask]
 	farmer_c.glasses = "round"
 	farmer_c.mask = "full_face"
@@ -1051,7 +1051,7 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 		"nor the character's glasses or mask")
 	farmer_c.glasses = String(had[0])
 	farmer_c.mask = String(had[1])
-	var worn_before := ed.wardrobe.character("farmer").worn.duplicate(true)
+	var worn_before := ed.game_file.character("farmer").worn.duplicate(true)
 	var steps_cl: int = ed.history._entries.size()
 	cl.show_mode = ClothesWorkspace.SHOW_ON
 	cl.rebuild()
@@ -1060,7 +1060,7 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 		and cl.status_extra().contains("does not wear it"),
 		"'on the character' shows the current character as dressed, hair and all, with the item being edited on it "
 		+ "(which it does not wear)", "%s / %s" % [_owners(cl).keys(), cl.status_extra()])
-	t.check(ed.wardrobe.character("farmer").worn == worn_before and ed.history._entries.size() == steps_cl,
+	t.check(ed.game_file.character("farmer").worn == worn_before and ed.history._entries.size() == steps_cl,
 		"and nothing of the character is changed by it")
 	cl.show_mode = ClothesWorkspace.SHOW_ITEM
 	cl.clothes.select("tunic")
@@ -1103,7 +1103,7 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 	var before_steps: int = ed.history._entries.size()
 	details._layer.select(0)
 	details._layer.item_selected.emit(0)
-	t.check(ed.wardrobe.item("tunic").layer == "under" and ed.history._entries.size() == before_steps + 1
+	t.check(ed.game_file.item("tunic").layer == "under" and ed.history._entries.size() == before_steps + 1
 		and not regions._bulk.editable and int(regions.brush()["bulk"]) == 0 and regions._summary.text.contains("skin-tight"),
 		"choosing Underclothes: one undo step, and its thickness can no longer be set (underclothes are skin-tight)",
 		regions._summary.text)
@@ -1116,7 +1116,7 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 		"the list is under its layers' names, the outermost first (as on the Character tab), each row an item's name")
 	ed.undo()
 	regions.refresh()
-	t.check(ed.wardrobe.item("tunic").layer == "clothes" and regions._bulk.editable and int(regions._bulk.value) == 2,
+	t.check(ed.game_file.item("tunic").layer == "clothes" and regions._bulk.editable and int(regions._bulk.value) == 2,
 		"undo puts it back, and the thickness chosen before is the one offered again")
 
 	# Hard: a box on the item (the file's edge style); a hard item is drawn flat on the smooth figure
@@ -1133,21 +1133,21 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 	cl.clothes.select("boots")
 	cl.rebuild()
 	var boots: Array = hard_of.call("boots")
-	t.check(details._hard.button_pressed and ed.wardrobe.item("boots").edge_style == GarmentItem.EdgeStyle.HARD
+	t.check(details._hard.button_pressed and ed.game_file.item("boots").edge_style == GarmentItem.EdgeStyle.HARD
 		and int(boots[0]) > 0 and boots[0] == boots[1],
 		"the boots are hard, the box says so, and every polygon of them on the figure is drawn flat (%d)" % int(boots[0]))
 	var hard_at: int = ed.history._at
 	details._hard.button_pressed = false
 	cl.rebuild()
 	boots = hard_of.call("boots")
-	t.check(ed.wardrobe.item("boots").edge_style == GarmentItem.EdgeStyle.SOFT and ed.history._at == hard_at + 1
+	t.check(ed.game_file.item("boots").edge_style == GarmentItem.EdgeStyle.SOFT and ed.history._at == hard_at + 1
 		and ed.history.undo_label().contains("Make Boots soft") and int(boots[0]) > 0 and int(boots[1]) == 0,
 		"unticked: the boots are soft, one undo step, and none of them is drawn flat",
 		"%s; %s" % [ed.history.undo_label(), str(boots)])
 	ed.undo()
 	cl.rebuild()
 	boots = hard_of.call("boots")
-	t.check(ed.wardrobe.item("boots").edge_style == GarmentItem.EdgeStyle.HARD and details._hard.button_pressed
+	t.check(ed.game_file.item("boots").edge_style == GarmentItem.EdgeStyle.HARD and details._hard.button_pressed
 		and boots[0] == boots[1], "Ctrl+Z: hard again, and the box says so")
 	cl.clothes.select("tunic")
 	regions._bulk.value = 1
@@ -1157,8 +1157,8 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 	for i in items._ids.size():
 		if items._ids[i] == ItemListPanel.HEADING:
 			in_clothes = items._list.get_item_text(i) == "Clothes"
-		elif in_clothes and ed.wardrobe.item(items._ids[i]).category == "top":
-			by_name.append(ed.wardrobe.item(items._ids[i]).name)
+		elif in_clothes and ed.game_file.item(items._ids[i]).category == "top":
+			by_name.append(ed.game_file.item(items._ids[i]).name)
 	var sorted_names := by_name.duplicate()
 	sorted_names.sort()
 	t.check(by_name.size() >= 4 and by_name == sorted_names, "in a layer, items of a kind are in order of their names",
@@ -1166,11 +1166,11 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 	cl.clothes.select("tunic")
 	details._category.select(GarmentItem.CATEGORIES.find("belt"))
 	details._category.item_selected.emit(GarmentItem.CATEGORIES.find("belt"))
-	t.check(ed.wardrobe.item("tunic").layer == "over", "made a belt, an item still in its kind's usual layer goes to the belt's (over everything)")
-	ed.wardrobe.item("tunic").layer = "armor"
+	t.check(ed.game_file.item("tunic").layer == "over", "made a belt, an item still in its kind's usual layer goes to the belt's (over everything)")
+	ed.game_file.item("tunic").layer = "armor"
 	details._category.select(GarmentItem.CATEGORIES.find("top"))
 	details._category.item_selected.emit(GarmentItem.CATEGORIES.find("top"))
-	t.check(ed.wardrobe.item("tunic").layer == "armor", "but a layer chosen by hand is kept when the kind changes")
+	t.check(ed.game_file.item("tunic").layer == "armor", "but a layer chosen by hand is kept when the kind changes")
 	ed.undo()
 	ed.undo()
 	ed.show_tab("Character")
@@ -1185,11 +1185,11 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 
 	# Deleting the selected item clears the selection rather than dangling.
 	cl.clothes.select("boots")
-	ed.wardrobe.remove_item("boots")
+	ed.game_file.remove_item("boots")
 	ed.commit("Delete boots", cl)
 	cl.refresh()
 	t.check_equal(cl.clothes.item_id, "", "deleting the selected item clears the selection")
-	t.check(not ed.wardrobe.character("elder").uses_item("boots"), "and no character wears it any more")
+	t.check(not ed.game_file.character("elder").uses_item("boots"), "and no character wears it any more")
 
 
 ## A special shape colors with roles by name: the Colors panel will not rename or remove one while a shape reads it
@@ -1229,7 +1229,7 @@ static func _suit_shapes(t: TestReport, ed: CharacterEditor) -> void:
 	_window_mouse(ed, add_at, "move")
 	_window_mouse(ed, add_at, "press")
 	_window_mouse(ed, add_at, "release")
-	var tunic := ed.wardrobe.item("tunic")
+	var tunic := ed.game_file.item("tunic")
 	t.check(tunic.special_types().has("front") and ed.history._entries.size() == steps + 1
 		and ed.history.undo_label() == "Add open front to Tunic",
 		"a click on Add gives the tunic an open front, as one undo step", ed.history.undo_label())
@@ -1245,7 +1245,7 @@ static func _suit_shapes(t: TestReport, ed: CharacterEditor) -> void:
 		"the tunic opens down the front on the figure, and the shape's three settings are right below",
 		"%d bare at the upper chest, before %d; %s" % [front_bare.call(), bare_before, ", ".join(labels)])
 	ed.undo()
-	t.check(not ed.wardrobe.item("tunic").special_types().has("front"), "undo takes it off again")
+	t.check(not ed.game_file.item("tunic").special_types().has("front"), "undo takes it off again")
 
 
 static func _shape_colors(t: TestReport, ed: CharacterEditor) -> void:
@@ -1265,7 +1265,7 @@ static func _shape_colors(t: TestReport, ed: CharacterEditor) -> void:
 	colors._roles.select(colors._role_names.find("cloth"))
 	colors._role_name.text = "fabric"
 	colors._on_rename_role()
-	var cloak := ed.wardrobe.item("cloak")
+	var cloak := ed.game_file.item("cloak")
 	t.check(cloak.roles.has("cloth") and not cloak.roles.has("fabric"), "renaming the cloak's 'cloth' is refused",
 		str(cloak.roles))
 	t.check(ed.status_hint().contains("keeps that name"), "and the status line says why", ed.status_hint())
@@ -1279,13 +1279,13 @@ static func _shape_colors(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(not cloak.roles.has("extra"), "a role no shape reads can still be removed")
 
 	# Adding a shape to an item gives it the roles the shape reads: a cape on the tunic gets a hem color.
-	var tunic := ed.wardrobe.item("tunic")
+	var tunic := ed.game_file.item("tunic")
 	tunic.add_special("cape")
 	t.check(tunic.roles.has("hem") and tunic.color_name_for("default", "hem") == GameColors.DEFAULT,
 		"a cape added to the tunic brings a 'hem' role, in the color new things start in", str(tunic.roles))
 
 	# A file made elsewhere can still lack them: the figure says so rather than showing magenta in silence.
-	var w := Wardrobe.from_json(ed.wardrobe.to_json())
+	var w := GameFile.from_json(ed.game_file.to_json())
 	var bare := w.item("cloak")
 	for palette in bare.palettes.keys():
 		(bare.palettes[palette] as Dictionary)["cloth"] = "no_such_color"
@@ -1314,10 +1314,10 @@ static func _shape_colors(t: TestReport, ed: CharacterEditor) -> void:
 		"renaming a role to a name the item already has is refused, with no undo step", ed.status_hint())
 
 	# A file from before eye sets has none: the standard one is there to draw a face with.
-	var old := Wardrobe.create_default()
+	var old := GameFile.create_default()
 	old.eye_sets.clear()
-	ed._replace_wardrobe(old, "Old file")
-	t.check(not ed.wardrobe.eye_set_ids().is_empty(), "a wardrobe with no eye sets gets the standard one")
+	ed._replace_game(old, "Old file")
+	t.check(not ed.game_file.eye_set_ids().is_empty(), "a game file with no eye sets gets the standard one")
 
 
 ## An item's palettes show as a table, a color is chosen from the chart of the game's 64, and nothing makes a color.
@@ -1336,7 +1336,7 @@ static func _palettes(t: TestReport, ed: CharacterEditor) -> void:
 		and (colors._table.rows["default"] as CheckBox).button_pressed and not (colors._table.rows["rust"] as CheckBox).button_pressed,
 		"the tunic's two palettes are two rows, its two color roles two columns; a cell is a square of the color beside "
 		+ "its name; the row marked is the palette on the figure", "%s, %d cells, %s" % [names, colors._table.cells.size(), cell.text])
-	t.check(cl.find_children("*", "ColorPickerButton", true, false).is_empty() and not ed.wardrobe.to_json().has("palette"),
+	t.check(cl.find_children("*", "ColorPickerButton", true, false).is_empty() and not ed.game_file.to_json().has("palette"),
 		"nothing on the page makes a color or changes one: the colors are the game's 64")
 
 	(colors._table.cells["rust/trim"] as Button).pressed.emit()
@@ -1346,29 +1346,29 @@ static func _palettes(t: TestReport, ed: CharacterEditor) -> void:
 		"a press on a cell opens the chart: the 64, with the cell's color marked (and nothing about hair: it is a tunic)")
 	var steps: int = ed.history._entries.size()
 	chart.choose("olive 4")
-	t.check(ed.wardrobe.item("tunic").color_name_for("rust", "trim") == "olive 4" and ed.history._entries.size() == steps + 1
+	t.check(ed.game_file.item("tunic").color_name_for("rust", "trim") == "olive 4" and ed.history._entries.size() == steps + 1
 		and (colors._table.cells["rust/trim"] as Button).text == "olive 4",
 		"a color chosen there is the cell's, as one undo step")
 	(colors._table.cells["rust/trim"] as Button).pressed.emit()
 	chart.choose("olive 4")
 	t.check_equal(ed.history._entries.size(), steps + 1, "choosing the color it has already is no edit")
 	ed.undo()
-	t.check(ed.wardrobe.item("tunic").color_name_for("rust", "trim") == "brown 5"
+	t.check(ed.game_file.item("tunic").color_name_for("rust", "trim") == "brown 5"
 		and (colors._table.cells["rust/trim"] as Button).text == "brown 5", "undo takes it back, in the table too")
 
 	(colors._table.rows["rust"] as CheckBox).button_pressed = true
-	t.check(cl.clothes.palette == "rust" and colors.shown_palette(ed.wardrobe.item("tunic")) == "rust"
+	t.check(cl.clothes.palette == "rust" and colors.shown_palette(ed.game_file.item("tunic")) == "rust"
 		and colors._palette_name.text == "rust",
 		"a press on a row's name marks it: the figure shows that palette, and the Name box says its name")
 	colors._palette_name.text = "wint"
 	(colors._table.cells["rust/trim"] as Button).pressed.emit()
 	chart.choose("olive 4")
-	t.check(colors._palette_name.text == "wint" and ed.wardrobe.item("tunic").color_name_for("rust", "trim") == "olive 4",
+	t.check(colors._palette_name.text == "wint" and ed.game_file.item("tunic").color_name_for("rust", "trim") == "olive 4",
 		"a name being typed is still there after a color is chosen (the box went back to the marked palette's name)")
 	ed.undo()
 	colors._palette_name.text = "winter"
 	colors._on_add_palette()
-	var tunic := ed.wardrobe.item("tunic")
+	var tunic := ed.game_file.item("tunic")
 	t.check(tunic.palettes["winter"] == tunic.palettes["rust"] and cl.clothes.palette == "winter"
 		and colors._table.rows.has("winter"),
 		"Add palette: a third row, named as typed, starting as a copy of the one marked, and now the one marked")
@@ -1381,8 +1381,8 @@ static func _palettes(t: TestReport, ed: CharacterEditor) -> void:
 	steps = ed.history._entries.size()
 	colors._on_rename_palette()
 	t.check(tunic.has_palette("autumn") and not tunic.has_palette("rust") and cl.clothes.palette == "autumn"
-		and ed.wardrobe.outfit("traveling").has({"item": "tunic", "palette": "autumn"})
-		and ed.wardrobe.character("traveler").worn.has({"item": "tunic", "palette": "autumn"})
+		and ed.game_file.outfit("traveling").has({"item": "tunic", "palette": "autumn"})
+		and ed.game_file.character("traveler").worn.has({"item": "tunic", "palette": "autumn"})
 		and ed.history._entries.size() == steps + 1,
 		"Rename: the palette has the name typed, and the outfit and the character that wore it wear it still")
 	colors._palette_name.text = "default"
@@ -1391,12 +1391,12 @@ static func _palettes(t: TestReport, ed: CharacterEditor) -> void:
 		"a rename to a name another palette has is refused", ed.status_hint())
 	colors._on_remove_palette()
 	t.check(not tunic.has_palette("autumn") and cl.clothes.palette == "default"
-		and ed.wardrobe.character("traveler").make_request(ed.wardrobe).worn.has({"item": "tunic", "palette": "default"}),
+		and ed.game_file.character("traveler").make_request(ed.game_file).worn.has({"item": "tunic", "palette": "default"}),
 		"Remove: the marked palette goes, and what wore it is drawn in the item's first")
 	cl.clothes.select("boots")
 	steps = ed.history._entries.size()
 	colors._on_remove_palette()
-	t.check(ed.wardrobe.item("boots").palettes.size() == 1 and ed.history._entries.size() == steps
+	t.check(ed.game_file.item("boots").palettes.size() == 1 and ed.history._entries.size() == steps
 		and ed.status_hint().contains("at least one palette"), "an item's last palette cannot be removed", ed.status_hint())
 
 	# A color that follows the character (the hair color) is said in words, and a chart opened for one offers it.
@@ -1439,24 +1439,24 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(skin.item_count == 7 and skin.get_item_text(last) == "Another color..." and skin.get_item_icon(0) != null
 		and skin.get_item_icon(last) == null and Workspace.option_value(skin) == "light",
 		"the Skin tone menu has the six tones, each beside a square of it, and then Another color...")
-	ed.wardrobe.character("farmer").skin_tone = "no such tone"
+	ed.game_file.character("farmer").skin_tone = "no such tone"
 	pv.refresh()
 	t.check(Workspace.option_value(pv._skin_pick) == GameColors.DEFAULT_SKIN and pv._skin_pick.item_count == 7,
 		"a skin name that is no skin shows as the default tone, which is what the figure is drawn in (it showed as "
 		+ "the first tone)", Workspace.option_value(pv._skin_pick))
-	ed.wardrobe.character("farmer").skin_tone = "light"
+	ed.game_file.character("farmer").skin_tone = "light"
 	pv.refresh()
 	skin = pv._skin_pick
 	var steps: int = ed.history._entries.size()
 	skin.select(last)
 	skin.item_selected.emit(last)
 	t.check(ed.color_chart != null and ed.color_chart._current == "light" and not ed.color_chart._refs.visible
-		and Workspace.option_value(skin) == "light" and ed.wardrobe.character("farmer").skin_tone == "light"
+		and Workspace.option_value(skin) == "light" and ed.game_file.character("farmer").skin_tone == "light"
 		and ed.history._entries.size() == steps,
 		"Another color... opens the chart; until a color is chosen there the character and the menu are as they were")
 	ed.color_chart.choose("green 3")
 	skin = pv._skin_pick
-	t.check(ed.wardrobe.character("farmer").skin_tone == "green 3" and skin.item_count == 8
+	t.check(ed.game_file.character("farmer").skin_tone == "green 3" and skin.item_count == 8
 		and Workspace.option_value(skin) == "green 3" and skin.get_item_text(skin.selected) == "green 3"
 		and skin.get_item_icon(skin.selected) != null and ed.history._entries.size() == steps + 1,
 		"green 3 chosen: the farmer's skin is green 3, as one undo step, and the menu has it as an entry of its own")
@@ -1471,7 +1471,7 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	var tan_at := GameColors.SKIN_TONE_NAMES.find("tan")
 	skin.select(tan_at)
 	skin.item_selected.emit(tan_at)
-	t.check(ed.wardrobe.character("farmer").skin_tone == "tan" and pv._skin_pick.item_count == 7,
+	t.check(ed.game_file.character("farmer").skin_tone == "tan" and pv._skin_pick.item_count == 7,
 		"a tone chosen again: the color's own entry is gone from the menu")
 
 	var brows := pv._brow_pick
@@ -1483,7 +1483,7 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	var black_at := 1 + GameColors.HAIR_COLOR_NAMES.find("black")
 	brows.select(black_at)
 	brows.item_selected.emit(black_at)
-	t.check(ed.wardrobe.character("farmer").brow_hair == "black" and ed.wardrobe.character("farmer").make_request(ed.wardrobe)
+	t.check(ed.game_file.character("farmer").brow_hair == "black" and ed.game_file.character("farmer").make_request(ed.game_file)
 		.brow_color.is_equal_approx(GameColors.brow_from_hair(GameColors.hair_color("black"))),
 		"black chosen: black brows on a brown-haired farmer")
 	brows = pv._brow_pick
@@ -1491,15 +1491,15 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	brows.item_selected.emit(brows.item_count - 1)
 	ed.color_chart.choose("cool gray 3")
 	brows = pv._brow_pick
-	var request := ed.wardrobe.character("farmer").make_request(ed.wardrobe)
-	t.check(ed.wardrobe.character("farmer").brow_hair == "cool gray 3" and brows.item_count == natural + 3
+	var request := ed.game_file.character("farmer").make_request(ed.game_file)
+	t.check(ed.game_file.character("farmer").brow_hair == "cool gray 3" and brows.item_count == natural + 3
 		and brows.get_item_text(brows.selected) == "cool gray 3"
 		and request.brow_color.is_equal_approx(GameColors.brow_from_hair(GameColors.color("cool gray 3"))),
 		"Another color..., cool gray 3: brows of that color one shade darker, and the menu has it as an entry",
 		brows.get_item_text(brows.selected))
 	brows.select(0)
 	brows.item_selected.emit(0)
-	t.check(ed.wardrobe.character("farmer").brow_hair == "" and pv._brow_pick.item_count == natural + 2,
+	t.check(ed.game_file.character("farmer").brow_hair == "" and pv._brow_pick.item_count == natural + 2,
 		"and back to following the hair color")
 
 	t.group("editor: hair color and eye color are chosen for the character")
@@ -1530,7 +1530,7 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 			crop += 1 if String(poly["by"]) == HairSettings.OWNER else 0
 			beard += 1 if String(poly["by"]) == FULL_BEARD else 0
 			off += 0 if (poly["color"] as Color).is_equal_approx(red) else 1
-	t.check(ed.wardrobe.character("farmer").hair_color == "red" and ed.history._entries.size() == steps + 1
+	t.check(ed.game_file.character("farmer").hair_color == "red" and ed.history._entries.size() == steps + 1
 		and crop > 0 and beard > 0 and off == 0,
 		"red chosen: the farmer's hair and beard are red on the figure, as one undo step",
 		"%d hair, %d beard, %d not red" % [crop, beard, off])
@@ -1538,10 +1538,10 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	hair.select(hair.item_count - 1)
 	hair.item_selected.emit(hair.item_count - 1)
 	t.check(ed.color_chart._current == "red" and not ed.color_chart._refs.visible
-		and ed.wardrobe.character("farmer").hair_color == "red", "Another color... opens the chart, and changes nothing yet")
+		and ed.game_file.character("farmer").hair_color == "red", "Another color... opens the chart, and changes nothing yet")
 	ed.color_chart.choose("purple 4")
 	hair = pv._hair_color_pick
-	t.check(ed.wardrobe.character("farmer").hair_color == "purple 4" and hair.item_count == natural + 2
+	t.check(ed.game_file.character("farmer").hair_color == "purple 4" and hair.item_count == natural + 2
 		and hair.get_item_text(hair.selected) == "purple 4" and hair.get_item_icon(hair.selected) != null,
 		"purple 4 chosen there: hair of that color, and the menu has it as an entry of its own")
 	ed.show_tab("Clothes")
@@ -1572,14 +1572,14 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 			iris = poly["color"]
 		elif String(poly.get("role", "")) == LowpolyFace.ROLE_PUPIL:
 			pupil = poly["color"]
-	t.check(ed.wardrobe.character("farmer").eye_color == "blue" and iris.is_equal_approx(GameColors.eye_color("blue"))
+	t.check(ed.game_file.character("farmer").eye_color == "blue" and iris.is_equal_approx(GameColors.eye_color("blue"))
 		and pupil.is_equal_approx(GameColors.PUPIL),
 		"blue chosen: the farmer's irises are blue on the figure, round black pupils")
 	eye = pv._eye_color_pick
 	eye.select(eye.item_count - 1)
 	eye.item_selected.emit(eye.item_count - 1)
 	ed.color_chart.choose("flame 4")
-	t.check(ed.wardrobe.character("farmer").eye_color == "flame 4"
+	t.check(ed.game_file.character("farmer").eye_color == "flame 4"
 		and pv._eye_color_pick.get_item_text(pv._eye_color_pick.selected) == "flame 4", "Another color..., flame 4: eyes of that color")
 	t.check(pv._summary.text.contains("Hair: purple 4, short back and sides") and pv._summary.text.contains("Eyes: flame 4, Standard")
 		and pv._summary.text.contains("Boots,") and pv._summary.text.contains("Trousers (denim)"),
@@ -1589,7 +1589,7 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	# the eye size: the person's own, a menu under Eye color; one undo step; on every tab, as the character is
 	var sizes := pv._eye_size_pick
 	var row := sizes.get_parent()
-	var who := ed.wardrobe.character("farmer")
+	var who := ed.game_file.character("farmer")
 	var edits := ed.history._entries.size()
 	var wide := func(f: LowpolyFigure) -> float:              # how wide the figure's left eye is, lids and all
 		var lo := INF
@@ -1627,7 +1627,7 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(absf(there - larger) < 1e-9 and Workspace.option_value(pv._eye_size_pick) == "1",
 		"on the Clothes tab the character has its larger eyes, and back here the menu still says Larger")
 	ed.undo()
-	who = ed.wardrobe.character("farmer")                   # undone: the wardrobe is the one from before
+	who = ed.game_file.character("farmer")                   # undone: the game file is the one from before
 	t.check(who.eye_size == 0 and Workspace.option_value(pv._eye_size_pick) == "0"
 		and absf(wide.call(pv.view.lowpoly_rig.figure) - usual) < 1e-9, "Ctrl+Z: the usual eyes again, and the menu says so",
 		"%d, menu %s, %.3f wide" % [who.eye_size, Workspace.option_value(pv._eye_size_pick), wide.call(pv.view.lowpoly_rig.figure)])
@@ -1662,7 +1662,7 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(there_lashes == long_lashes and pv._lashes_box.button_pressed,
 		"on the Clothes tab the character has its long lashes, and back here the box is still ticked")
 	ed.undo()
-	who = ed.wardrobe.character("farmer")
+	who = ed.game_file.character("farmer")
 	t.check(not who.long_lashes and not pv._lashes_box.button_pressed
 		and lash_corners.call(pv.view.lowpoly_rig.figure) == usual_lashes, "Ctrl+Z: the usual lashes again, and the box is clear")
 
@@ -1707,7 +1707,7 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(absf(there_tall - 3.3) < 1e-9 and Workspace.option_value(pv._ears_pick) == "pointed",
 		"on the Clothes tab the character has its pointed ears, and back here the menu still says Pointed", str(there_tall))
 	ed.undo()
-	who = ed.wardrobe.character("farmer")
+	who = ed.game_file.character("farmer")
 	t.check(who.ears == "usual" and Workspace.option_value(pv._ears_pick) == "usual"
 		and absf(ear_tall.call(pv.view.lowpoly_rig.figure) - 2.4) < 1e-9, "Ctrl+Z: the usual ears again, and the menu says so")
 
@@ -1749,7 +1749,7 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(there_ages == elderly and Workspace.option_value(pv._age_pick) == "elderly",
 		"on the Clothes tab the character has its age lines, and back here the menu still says Elderly", str(there_ages))
 	ed.undo()
-	who = ed.wardrobe.character("farmer")
+	who = ed.game_file.character("farmer")
 	t.check(who.age_lines == "none" and Workspace.option_value(pv._age_pick) == "none"
 		and age_pieces.call(pv.view.lowpoly_rig.figure) == 0, "Ctrl+Z: no age lines again, and the menu says so")
 
@@ -1796,7 +1796,7 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	pv.refresh()
 	t.check(not muscles.disabled and muscles.tooltip_text == PreviewWorkspace.MUSCLE_TIP, "no child again: the menu is live again")
 	ed.undo()
-	who = ed.wardrobe.character("farmer")
+	who = ed.game_file.character("farmer")
 	t.check(who.muscle == "none" and Workspace.option_value(pv._muscle_pick) == "none",
 		"Ctrl+Z: no muscle lines again, and the menu says so")
 
@@ -1849,7 +1849,7 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(not parts.disabled and parts.tooltip_text == PreviewWorkspace.GENITALS_TIP, "no child again: the menu is live again")
 	ed.undo()
 	ed.undo()
-	who = ed.wardrobe.character("farmer")
+	who = ed.game_file.character("farmer")
 	t.check(who.genitals == "body" and Workspace.option_value(pv._genitals_pick) == "body" and ed.history._at == shape_at,
 		"Ctrl+Z twice: the same as the body type again, and the menu says so")
 	who.worn = clothed
@@ -1857,7 +1857,7 @@ static func _skin_and_brows(t: TestReport, ed: CharacterEditor) -> void:
 	pv.rebuild()
 
 
-## Panels that share an item see each other's edits; the camera lets go; a new wardrobe starts afresh.
+## Panels that share an item see each other's edits; the camera lets go; a new game file starts afresh.
 static func _panels_together(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("editor: panels see each other's edits")
 	_fresh(ed)
@@ -1884,7 +1884,7 @@ static func _panels_together(t: TestReport, ed: CharacterEditor) -> void:
 	cl.clothes.select("tunic")
 	cl.clothes.set_palette("rust")
 	colors.refresh()
-	t.check(colors.shown_palette(ed.wardrobe.item("tunic")) == "rust" and (colors._table.rows["rust"] as CheckBox).button_pressed,
+	t.check(colors.shown_palette(ed.game_file.item("tunic")) == "rust" and (colors._table.rows["rust"] as CheckBox).button_pressed,
 		"the Colors page marks the palette chosen for the item (the one the figure shows)")
 	(colors._table.rows["default"] as CheckBox).button_pressed = true
 	t.check_equal(cl.clothes.palette, "default", "and marking one on the Colors page chooses it for the item")
@@ -1911,12 +1911,12 @@ static func _panels_together(t: TestReport, ed: CharacterEditor) -> void:
 	cam.handle_input(release)
 	t.check(not cam._dragging_pan and not cam._dragging_orbit, "a drag ends when the button is let go, Shift or not")
 
-	# A new wardrobe: its first character is the current one.
+	# A new game file: its first character is the current one.
 	ed.select_character("villager")
 	ed.preview.worn = []
 	_fresh(ed)
 	t.check(ed.character_id == "elder" and not ed.preview.worn.is_empty(),
-		"a new wardrobe starts on its first character, dressed as it was made")
+		"a new game file starts on its first character, dressed as it was made")
 
 
 ## Two requests ask for the same character: the same dressing, eyes and expression.
@@ -1934,22 +1934,22 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 	var pv := ed.preview
 	var panel := _panel(pv, CharacterPanel) as CharacterPanel
 	ed.select_character("farmer")
-	var farmer := ed.wardrobe.character("farmer")
+	var farmer := ed.game_file.character("farmer")
 	t.check(panel != null and panel._name.text == "Farmer" and pv.view.lowpoly_rig.figure.body_id == "male_heavy"
-		and pv.mustache == "medium" and _same_request(farmer.make_request(ed.wardrobe), pv.make_request())
+		and pv.mustache == "medium" and _same_request(farmer.make_request(ed.game_file), pv.make_request())
 		and pv._summary.text.contains("masculine heavy") and pv.status_extra().contains("Farmer"),
 		"the tab shows the current character, whole, on its own body, and names it")
 
 	var steps: int = ed.history._entries.size()
 	pv._choose("hair_back", "ponytail")
-	t.check(farmer.hair_back == "ponytail" and ed.history._entries.size() == steps + 1 and ed.wardrobe.dirty
+	t.check(farmer.hair_back == "ponytail" and ed.history._entries.size() == steps + 1 and ed.game_file.dirty
 		and ed._menu_edit.get_popup().get_item_text(0).contains("Set hair behind of Farmer") and _hair_pieces(pv).has("shape:ponytail"),
 		"a choice here is the character's at once: one undo step, named for what it is",
 		ed._menu_edit.get_popup().get_item_text(0))
 	pv._choose("hair_back", "ponytail")
 	t.check(ed.history._entries.size() == steps + 1, "choosing what it already has is no undo step")
 	ed.undo()
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(farmer.hair_back == "none" and not _hair_pieces(pv).has("shape:ponytail") and _hair_pieces(pv).has("head"),
 		"undo gives it its hair back")
 
@@ -1959,13 +1959,13 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 	pv._choose("skin_tone", "deep")
 	pv._choose("lids", "angry")
 	t.check(farmer.skin_tone == "deep" and farmer.lids == "angry" and pv._summary.text.contains("deep")
-		and _same_request(farmer.make_request(ed.wardrobe), pv.make_request()),
+		and _same_request(farmer.make_request(ed.game_file), pv.make_request()),
 		"skin and eyelids too; the figure shown is the character as it is kept")
 
 	# Clothes: an outfit, and item by item.
 	steps = ed.history._entries.size()
 	pv.wear_outfit("toga")
-	t.check(farmer.worn.size() == ed.wardrobe.outfit("toga").size() and pv.outfit_worn() == "toga"
+	t.check(farmer.worn.size() == ed.game_file.outfit("toga").size() and pv.outfit_worn() == "toga"
 		and ed.history._entries.size() == steps + 1 and _owners(pv).has("wrap_skirt"),
 		"an outfit chosen is put on the character: one undo step")
 	for line in pv._clothes_rows.get_children():
@@ -1978,21 +1978,21 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 	var outfits := pv._outfits
 	outfits._name.text = ""
 	outfits._on_save()
-	t.check(not ed.wardrobe.outfit_names().has("") and ed.status_hint().contains("Type a name"),
+	t.check(not ed.game_file.outfit_names().has("") and ed.status_hint().contains("Type a name"),
 		"keeping what is worn as an outfit needs a name")
 	outfits._name.text = "toga and boots"
 	outfits._on_save()
-	t.check(ed.wardrobe.outfit_names().has("toga and boots") and pv.outfit_worn() == "toga and boots"
+	t.check(ed.game_file.outfit_names().has("toga and boots") and pv.outfit_worn() == "toga and boots"
 		and Workspace.option_value(pv._outfit_pick) == "toga and boots" and outfits._update.text.contains("toga and boots"),
 		"\"Save as a new outfit\" keeps what the character wears under the name typed, and the menu shows it on")
 	for line in pv._clothes_rows.get_children():
 		if line is HBoxContainer and (line.get_child(0) as CheckBox).text.begins_with("Bib"):
 			(line.get_child(0) as CheckBox).button_pressed = true
-	var kept := ed.wardrobe.outfit("toga").duplicate(true)
+	var kept := ed.game_file.outfit("toga").duplicate(true)
 	steps = ed.history._entries.size()
 	outfits._name.text = "toga"
 	outfits._on_save()
-	t.check(ed.wardrobe.outfit("toga") == kept and ed.history._entries.size() == steps
+	t.check(ed.game_file.outfit("toga") == kept and ed.history._entries.size() == steps
 		and ed.status_hint().contains("already") and outfits._update.text.contains("toga")
 		and outfits._name.text == "toga",
 		"\"Save as a new outfit\" under a name an outfit has changes nothing and says so: Update is the button for that")
@@ -2001,18 +2001,18 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(pv.outfit_worn() == "" and outfits._update.text.contains("toga and boots"),
 		"with something more put on it is no saved outfit, and Update still names the one last saved", outfits._update.text)
 	outfits._on_update()
-	t.check(ed.wardrobe.outfit("toga and boots").size() == ed.wardrobe.outfit("toga").size() + 2
+	t.check(ed.game_file.outfit("toga and boots").size() == ed.game_file.outfit("toga").size() + 2
 		and pv.outfit_worn() == "toga and boots",
 		"Update keeps what is worn now in that outfit")
 	outfits._on_delete()
-	t.check(not ed.wardrobe.outfit_names().has("toga and boots") and outfits._update.disabled,
+	t.check(not ed.game_file.outfit_names().has("toga and boots") and outfits._update.disabled,
 		"Delete: the outfit is gone (the character keeps what it has on)")
 
 	# New, Duplicate, a name, Delete.
 	steps = ed.history._entries.size()
 	panel._on_new()
 	var fresh := ed.current_character()
-	t.check(fresh != null and fresh.name == "New character" and ed.wardrobe.characters.size() == 5
+	t.check(fresh != null and fresh.name == "New character" and ed.game_file.characters.size() == 5
 		and ed._who_pick.get_item_text(ed._who_pick.selected) == "New character" and not fresh.worn.is_empty()
 		and ed.history._entries.size() == steps + 1 and pv.view.lowpoly_rig.figure.body_id == fresh.body_id,
 		"New: another character, current at once, in the everyday outfit to start from; one undo step")
@@ -2023,17 +2023,17 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 	pv._choose("skin_tone", "pale")
 	panel._on_duplicate()
 	var copy := ed.current_character()
-	t.check(copy != fresh and copy.name == "Hero copy" and copy.skin_tone == "pale" and ed.wardrobe.characters.size() == 6,
+	t.check(copy != fresh and copy.name == "Hero copy" and copy.skin_tone == "pale" and ed.game_file.characters.size() == 6,
 		"Duplicate: another like it, and current")
 	panel._on_delete()
-	t.check(ed.wardrobe.characters.size() == 5 and ed.current_character() != null and ed.current_character().name != "Hero copy",
+	t.check(ed.game_file.characters.size() == 5 and ed.current_character() != null and ed.current_character().name != "Hero copy",
 		"Delete: gone, and another character is current")
 	ed.undo()
-	t.check(ed.wardrobe.characters.size() == 6, "undo brings it back")
+	t.check(ed.game_file.characters.size() == 6, "undo brings it back")
 
 	# An edit that removes the current character leaves one that is there as the current one, without being told.
 	var gone := ed.character_id
-	ed.wardrobe.remove_character(gone)
+	ed.game_file.remove_character(gone)
 	ed.commit("Delete one", pv)
 	t.check(ed.character_id != gone and ed.current_character() != null
 		and ed._who_pick.get_item_text(ed._who_pick.selected) == ed.current_character().name
@@ -2042,8 +2042,8 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 	ed.undo()
 
 	# With no character at all, the tabs still show a figure and the selector says so.
-	for id in ed.wardrobe.character_ids():
-		ed.wardrobe.remove_character(id)
+	for id in ed.game_file.character_ids():
+		ed.game_file.remove_character(id)
 	ed.commit("Delete them all", pv)
 	t.check(ed.character_id == "", "with the last one gone there is no current character")
 	ed.select_character("")
@@ -2164,7 +2164,7 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 		held_polys += 1 if String(p["piece"]) == HeldItemShape.PIECE else 0
 	t.check(held_polys > 0 and pv.current_character().right_hand_id == it.id and pv._summary.text.contains("Right hand"),
 		"choosing it for the right hand: the character holds it, and the summary says so")
-	t.check(ed.wardrobe.character(ed.character_id).right_hand_id == it.id and ed.wardrobe.dirty,
+	t.check(ed.game_file.character(ed.character_id).right_hand_id == it.id and ed.game_file.dirty,
 		"and the character has it from then on (a choice on this tab is the character's at once)")
 	ed.show_tab("Items")
 	tab._show_pick.select(2)
@@ -2187,11 +2187,11 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	var on_back := 0
 	for p in pv.view.lowpoly_rig.figure.polygons:
 		on_back += 1 if String(p["piece"]) == HeldItemShape.CARRY_PIECE and String(p["at"]) == "back" else 0
-	t.check(on_back > 0 and ed.wardrobe.character(ed.character_id).back_id == it.id and pv._summary.text.contains("Back:")
+	t.check(on_back > 0 and ed.game_file.character(ed.character_id).back_id == it.id and pv._summary.text.contains("Back:")
 		and ed.history._entries.size() == before + 1 and ed.history.undo_label().contains("back"),
 		"choosing it for the back: the character carries it there, the summary says so, one undo step")
 	ed.undo()
-	t.check(ed.wardrobe.character(ed.character_id).back_id.is_empty(), "and Ctrl+Z takes it off")
+	t.check(ed.game_file.character(ed.character_id).back_id.is_empty(), "and Ctrl+Z takes it off")
 	ed.show_tab("Items")
 	var at := tab.SHOWS.find("hip_R")
 	tab._show_pick.select(at)
@@ -2653,12 +2653,12 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(tab.shown() == ItemsWorkspace.SHOW_LEFT, "an item held in one hand, asked to be shown aimed in the left hand, is shown in it")
 	tab.show_mode = ItemsWorkspace.SHOW_ITEM
 	ed.undo()
-	it = ed.wardrobe.item(it.id)
+	it = ed.game_file.item(it.id)
 	t.check(it.second_grip.get("position", []) == [0.0, 0.0, 7.0] and grip._both.button_pressed,
 		"and Ctrl+Z gives the second grip back")
 	ed.undo()
 	ed.undo()
-	it = ed.wardrobe.item(it.id)
+	it = ed.game_file.item(it.id)
 	t.check(it.second_grip.is_empty() and it.grip["position"] == [0.0, 0.0, -1.0], "two more: held in one hand, as before")
 
 	# the hang point
@@ -2684,7 +2684,7 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	hang._on_plain()
 	t.check(it.hang.is_empty() and hang._plain.disabled, "Hang from the grip: no hang point of its own again")
 	ed.undo()
-	it = ed.wardrobe.item(it.id)
+	it = ed.game_file.item(it.id)
 	t.check(it.hang.get("rotation", []) == [180.0, 0.0, 0.0], "and Ctrl+Z brings it back")
 	tab.show_section("Item")
 	t.check(stage.mode == ItemStage.Mode.PARTS, "back on the Item sub-tab the view edits parts again")
@@ -2769,7 +2769,7 @@ static func _hats_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 		"unticked: soft again", ed.history.undo_label())
 	var clothes_list := _panel(ed.clothes, ItemListPanel) as ItemListPanel
 	clothes_list.refresh()
-	t.check(not clothes_list._ids.has(it.id) and ed.wardrobe.clothing_ids().has(it.id),
+	t.check(not clothes_list._ids.has(it.id) and ed.game_file.clothing_ids().has(it.id),
 		"it is not in the Clothes tab's list (it is made here), but it is clothing a character can wear")
 	t.check(tab._tabs.is_tab_disabled(_page_index(tab, "Grip")) and tab._tabs.is_tab_disabled(_page_index(tab, "Hang"))
 		and not tab._tabs.is_tab_disabled(_page_index(tab, "Fit"))
@@ -2887,7 +2887,7 @@ static func _preview(t: TestReport, ed: CharacterEditor) -> void:
 	pv._choose_beard("beard_hang", 3)                    # from the jaw: there is hair on the cheeks
 	pv._choose("lids", "angry")
 	pv._choose("skin_tone", "deep")
-	pv.worn = ed.wardrobe.outfit("traveling")
+	pv.worn = ed.game_file.outfit("traveling")
 	pv.refresh()
 	pv.rebuild()
 	t.check(Workspace.option_value(pv._outfit_pick) == "traveling" and pv.outfit_worn() == "traveling",
@@ -2898,7 +2898,7 @@ static func _preview(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(Workspace.option_value(pv._outfit_pick) == "" and pv._outfit_pick.get_item_text(pv._outfit_pick.selected).contains("own mix"),
 		"with one item taken off it is no saved outfit any more, and the menu says so",
 		pv._outfit_pick.get_item_text(pv._outfit_pick.selected))
-	pv.worn = ed.wardrobe.outfit("traveling")
+	pv.worn = ed.game_file.outfit("traveling")
 	pv.refresh()
 	pv.rebuild()
 	var lp := pv.view.lowpoly_rig
@@ -2971,21 +2971,21 @@ static func _undo_timeline(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("editor: one undo timeline")
 	_fresh(ed)
 	ed.show_tab("Clothes")
-	var original_order := ed.wardrobe.item("tunic").draw_order
-	ed.wardrobe.item("tunic").draw_order = 31
+	var original_order := ed.game_file.item("tunic").draw_order
+	ed.game_file.item("tunic").draw_order = 31
 	ed.commit("Set draw order A", ed.clothes)
-	ed.wardrobe.item("tunic").draw_order = 32
+	ed.game_file.item("tunic").draw_order = 32
 	ed.commit("Set draw order B", ed.clothes)
 	t.check(ed._menu_edit.get_popup().get_item_text(0).contains("Set draw order B"),
 		"the menu names the edit undo will reverse", ed._menu_edit.get_popup().get_item_text(0))
 	ed.undo()
-	t.check_equal(ed.wardrobe.item("tunic").draw_order, 31, "undo reverses B")
+	t.check_equal(ed.game_file.item("tunic").draw_order, 31, "undo reverses B")
 	ed.undo()
-	t.check_equal(ed.wardrobe.item("tunic").draw_order, original_order, "undo reverses A")
+	t.check_equal(ed.game_file.item("tunic").draw_order, original_order, "undo reverses A")
 	t.check(not ed.undo(), "and then there is nothing left")
 	ed.redo()
 	ed.redo()
-	t.check_equal(ed.wardrobe.item("tunic").draw_order, 32, "redo replays them in order")
+	t.check_equal(ed.game_file.item("tunic").draw_order, 32, "redo replays them in order")
 
 
 # ---------------------------------------------------------- unsaved guard --
@@ -2999,10 +2999,10 @@ static func _unsaved_guard(t: TestReport, ed: CharacterEditor) -> void:
 	ed.guard_unsaved(action)
 	t.check_equal(ran[0], 1, "with nothing unsaved the action runs at once")
 
-	ed.wardrobe.item("tunic").draw_order = 40
+	ed.game_file.item("tunic").draw_order = 40
 	ed.commit("Make it dirty", ed.clothes)
 	ed.guard_unsaved(action)
-	t.check_equal(ran[0], 1, "a dirty wardrobe stops the action")
+	t.check_equal(ran[0], 1, "a dirty game file stops the action")
 	ed._on_discard_changes()
 	t.check_equal(ran[0], 2, "Discard lets it run")
 
@@ -3011,15 +3011,15 @@ static func _unsaved_guard(t: TestReport, ed: CharacterEditor) -> void:
 	ed.resume_pending()
 	t.check_equal(ran[0], 2, "a canceled prompt's action never fires later")
 
-	ed.wardrobe.path = SAVE_PATH
+	ed.game_file.path = SAVE_PATH
 	ed.guard_unsaved(action)
 	ed._unsaved_dialog.hide()
 	ed._on_save_then_continue()
-	t.check(not ed.wardrobe.dirty, "Save first saved the wardrobe")
+	t.check(not ed.game_file.dirty, "Save first saved the game file")
 	t.check_equal(ran[0], 3, "and then ran the action")
 
 	# The window's close button goes through the same guard as File > Quit.
-	ed.wardrobe.item("tunic").draw_order = 42
+	ed.game_file.item("tunic").draw_order = 42
 	ed.commit("Dirty before closing", ed.clothes)
 	ed._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	t.check(ed._unsaved_dialog.visible, "closing the window with unsaved changes asks instead of quitting")
@@ -3031,8 +3031,8 @@ static func _hint(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("editor: messages survive the rebuild after them")
 	_fresh(ed)
 	ed.show_tab("Clothes")
-	ed.wardrobe.path = SAVE_PATH
-	ed.wardrobe.item("tunic").draw_order = 43
+	ed.game_file.path = SAVE_PATH
+	ed.game_file.item("tunic").draw_order = 43
 	ed.commit("Dirty", ed.clothes)
 	ed._save_current()
 	t.check(ed.status_hint().begins_with("Saved"), "the Saved message shows", ed.status_hint())
@@ -3348,7 +3348,7 @@ static func _paint(t: TestReport, ed: CharacterEditor) -> void:
 	regions._on_clear_all()
 	t.check(it.coverage.is_empty() and ed.history._entries.size() == last + 1, "Bare everything: one undo step")
 	ed.undo()
-	t.check(ed.wardrobe.item(it.id).coverage.size() == 2, "and undo brings the cover back")
+	t.check(ed.game_file.item(it.id).coverage.size() == 2, "and undo brings the cover back")
 	regions._bulk.value = 1
 	cl.show_mode = ClothesWorkspace.SHOW_ON
 	cl.rebuild()
@@ -3383,9 +3383,9 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 	var steps: int = ed.history._entries.size()
 	ed._who_pick.select(farmer_at)
 	ed._who_pick.item_selected.emit(farmer_at)
-	var farmer := ed.wardrobe.character("farmer")
+	var farmer := ed.game_file.character("farmer")
 	t.check(ed.character_id == "farmer" and ed.body_id == "male_heavy" and ed.clothes.view.lowpoly_rig.figure.body_id == "male_heavy"
-		and ed.history._entries.size() == steps and not ed.wardrobe.dirty,
+		and ed.history._entries.size() == steps and not ed.game_file.dirty,
 		"picking a character in it shows that character, on its own body; picking is not an edit")
 	var disabled_on: Array[String] = []
 	for ws in ed.workspaces:
@@ -3410,7 +3410,7 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 	steps = ed.history._entries.size()
 	_slide_body(cl, "female_slim")
 	t.check(cl.view.lowpoly_rig.figure.body_id == "female_slim" and farmer.body_id == "male_heavy"
-		and ed.history._entries.size() == steps and not ed.wardrobe.dirty,
+		and ed.history._entries.size() == steps and not ed.game_file.dirty,
 		"on the Clothes tab a body chosen in the bar tries the part on it: the character keeps its own body, and "
 		+ "there is nothing to undo or to save")
 	ed.show_tab("Misc")
@@ -3438,12 +3438,12 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(cl.view.lowpoly_rig.figure.body_id == "male_short" and _bar_body(cl) == "male_short",
 		"the Clothes tab shows it")
 	ed.undo()
-	farmer = ed.wardrobe.character("farmer")             # undo reads the wardrobe again: another object
+	farmer = ed.game_file.character("farmer")             # undo reads the game file again: another object
 	t.check(farmer.body_id == "male_heavy" and ed.body_id == "male_heavy" and cl.view.lowpoly_rig.figure.body_id == "male_heavy",
 		"undo gives the character its body back, and the tabs show that")
 	_slide_body(cl, "female_slim")
 	ed.select_character("traveler")
-	t.check(not ed.trying_on() and cl.view.lowpoly_rig.figure.body_id == ed.wardrobe.character("traveler").body_id,
+	t.check(not ed.trying_on() and cl.view.lowpoly_rig.figure.body_id == ed.game_file.character("traveler").body_id,
 		"another character picked is shown on its own body: what was tried on the last is forgotten")
 	ed.select_character("farmer")
 

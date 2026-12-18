@@ -95,7 +95,7 @@ static func runs() -> Array:
 
 
 ## The name of the list's color nearest to any color (by distance in OKLab, which follows the eye better than RGB
-## does). For wardrobe files from before the list, whose colors were free.
+## does). For game files from before the list, whose colors were free.
 ## `among`: only these names (all of the list's if empty).
 static func nearest(c: Color, among: Array = []) -> String:
 	_ready_list()

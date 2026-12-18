@@ -56,7 +56,7 @@ static func _bare(t: TestReport, library: LowpolyLibrary) -> void:
 
 static func _characters(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("symmetry: dressed characters")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var cases: Array = []
 	for who in w.character_ids():
 		cases.append([who, w.character(who).make_request(w)])

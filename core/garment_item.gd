@@ -17,7 +17,7 @@ extends RefCounted
 ## mirror on does not delete right-side work; it is simply ignored while on.
 ##
 ## Features (a face accessory) are items like any other, but they live in
-## their own section of the wardrobe file and fill a SLOT: a character has one,
+## their own section of the game file and fill a SLOT: a character has one,
 ## chosen, rather than any number of worn items. (Hair and facial hair were
 ## feature items once: they are the character's own values now, HairSettings
 ## and FacialHairSettings.)
@@ -65,7 +65,7 @@ const DEFAULT_LAYER := "clothes"
 ## Where a feature (hair, facial hair, a face accessory) stands among the layers: under them all.
 const FEATURE_RANK := -1
 ## Held items (weapons, shields, tools, potions): built from parts, held in a hand (HeldItemShape). Not worn, not
-## dressed: kept in the wardrobe file under "held_items".
+## dressed: kept in the game file under "held_items".
 const HELD := "held"
 const HELD_CATEGORIES: Array[String] = ["weapon", "shield", "tool", "consumable", "other"]
 const DEFAULT_PALETTE := "default"

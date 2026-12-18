@@ -2,7 +2,7 @@
 class_name CharacterDemo
 extends Node3D
 
-## The game-side path, shown on its own: saved characters, each a GameCharacter built by its id from the wardrobe,
+## The game-side path, shown on its own: saved characters, each a GameCharacter built by its id from the game file,
 ## standing in a row, walking on the spot (or, with no animation, going through the test poses). With an
 ## archetype_id it is a row of that archetype's people instead, each rolled from its number.
 ##
@@ -10,9 +10,9 @@ extends Node3D
 ## Nothing in this file knows about dressing or cloth -- GameCharacter asks LowpolyAssembler for a figure and hands
 ## it to a LowpolyRig (SPEC.md section 9).
 
-## The wardrobe file; "" = the starter wardrobe.
-@export var wardrobe_path: String = ""
-## The characters to show, by id; empty = every saved character in the wardrobe.
+## The game file; "" = the starter game file.
+@export var game_path: String = ""
+## The characters to show, by id; empty = every saved character in the game file.
 @export var character_ids: Array[String] = []
 ## An archetype's id: show `count` of its people, numbers `first_number` and up, instead of the saved characters.
 @export var archetype_id: String = ""
@@ -31,10 +31,10 @@ var _pose_index := 0
 
 
 func _ready() -> void:
-	var wardrobe := GameCharacter.load_wardrobe(wardrobe_path)
-	if wardrobe == null:
+	var game_file := GameCharacter.load_game(game_path)
+	if game_file == null:
 		return
-	var ids: Array[String] = character_ids if not character_ids.is_empty() else wardrobe.character_ids()
+	var ids: Array[String] = character_ids if not character_ids.is_empty() else game_file.character_ids()
 	if not archetype_id.is_empty():
 		ids = []
 		for i in maxi(count, 0):
@@ -44,8 +44,8 @@ func _ready() -> void:
 		who.name = ids[i]
 		who.position = Vector3((i - 0.5 * (ids.size() - 1)) * spacing, 0, 0)
 		add_child(who)
-		var is_built := who.setup_rolled(wardrobe, archetype_id, first_number + i) if not archetype_id.is_empty() \
-			else who.setup(wardrobe, ids[i])
+		var is_built := who.setup_rolled(game_file, archetype_id, first_number + i) if not archetype_id.is_empty() \
+			else who.setup(game_file, ids[i])
 		if is_built:
 			characters.append(who)
 			if not animation.is_empty():

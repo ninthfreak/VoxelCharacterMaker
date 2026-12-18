@@ -39,7 +39,7 @@ extends Node3D
 ## (or the hang point).
 ##
 ## The stage changes the item itself while a drag goes on (`edited`: the panels follow) and says when the drag is
-## over (`edit_finished`: one undo step for whoever owns the wardrobe).
+## over (`edit_finished`: one undo step for whoever owns the game file).
 
 ## What is chosen changed here: the part with the handles, and the others chosen with it.
 signal selection_changed(part: int, also: Array)
@@ -166,10 +166,10 @@ static func hand_of(library: LowpolyLibrary, body_id: String) -> Array:
 
 
 ## The stand-in head a hat is made on, for `stand_in`: a body's round head with short back and sides, its face drawn
-## (with the wardrobe's first eyes), in the game's own colors for skin and hair. The hat is fitted to it as dressed,
+## (with the game file's first eyes), in the game's own colors for skin and hair. The hat is fitted to it as dressed,
 ## before the face is drawn, as the game fits it (LowpolyAssembler.dress).
-static func stand_in_of(library: LowpolyLibrary, body_id: String, wardrobe: Wardrobe = null) -> Dictionary:
-	var req := CharacterRequest.make(body_id, "round", wardrobe)
+static func stand_in_of(library: LowpolyLibrary, body_id: String, game_file: GameFile = null) -> Dictionary:
+	var req := CharacterRequest.make(body_id, "round", game_file)
 	req.hair = HairSettings.style_values(HairSettings.START_STYLE)
 	var dressed := LowpolyAssembler.dress(library, req)
 	if dressed.is_empty():

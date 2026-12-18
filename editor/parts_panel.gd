@@ -114,7 +114,7 @@ func _set_field(field: String, value: Variant, label: String, merge: bool = fals
 
 func refresh() -> void:
 	var it := item()
-	if it == null or editor.wardrobe == null:
+	if it == null or editor.game_file == null:
 		visible = false
 		return
 	visible = true

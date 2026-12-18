@@ -232,9 +232,9 @@ static func _turns(t: TestReport) -> void:
 
 
 static func _file(t: TestReport) -> void:
-	t.group("held items: in the wardrobe file")
-	var w := Wardrobe.create_default()
-	t.check(w.held_ids().is_empty(), "the starter wardrobe has no held items (the owner makes them)")
+	t.group("held items: in the game file")
+	var w := GameFile.create_default()
+	t.check(w.held_ids().is_empty(), "the starter game file has no held items (the owner makes them)")
 	var item := GarmentItem.create_held("short_sword", "Short sword")
 	item.parts.append(HeldItemShape.new_part("outline", "detail"))
 	item.parts.append(HeldItemShape.new_part("spin", "main"))
@@ -242,10 +242,10 @@ static func _file(t: TestReport) -> void:
 	item.second_grip = {"position": [0.0, 0.0, -4.0], "rotation": [0.0, 0.0, 0.0]}
 	w.add_item(item)
 	var data := w.to_json()
-	t.check(int(data["version"]) == Wardrobe.VERSION and (data["held_items"] as Dictionary).has("short_sword")
+	t.check(int(data["version"]) == GameFile.VERSION and (data["held_items"] as Dictionary).has("short_sword")
 		and not (data["items"] as Dictionary).has("short_sword"),
 		"a held item is kept in its own section, not among the clothes or features")
-	var back := Wardrobe.from_json(JSON.parse_string(JsonIO.to_text(data)))
+	var back := GameFile.from_json(JSON.parse_string(JsonIO.to_text(data)))
 	t.check(back != null and back.item("short_sword") != null and back.item("short_sword").is_held()
 		and back.held_ids() == ["short_sword"], "and read back as a held item")
 	t.check(back != null and JsonIO.to_text(back.to_json()) == JsonIO.to_text(data), "save, load, save: the same file")
@@ -262,7 +262,7 @@ static func _file(t: TestReport) -> void:
 	var old := w.to_json()
 	old["version"] = 3
 	old.erase("held_items")
-	t.check(Wardrobe.from_json(old) != null and Wardrobe.from_json(old).held_ids().is_empty(),
+	t.check(GameFile.from_json(old) != null and GameFile.from_json(old).held_ids().is_empty(),
 		"a version 3 file (before held items) still opens")
 	item.rename_role("main", "blade")
 	t.check(String(item.parts[0]["role"]) == "blade" and String(item.parts[2]["role"]) == "blade",
@@ -287,7 +287,7 @@ static func _sword() -> GarmentItem:
 
 static func _holding(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("held items: held in a hand")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var sword := _sword()
 	w.add_item(sword)
 	var req := w.character("villager").make_request(w)
@@ -395,7 +395,7 @@ static func _holding(t: TestReport, library: LowpolyLibrary) -> void:
 
 static func _characters(t: TestReport) -> void:
 	t.group("held items: saved characters and the game")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var sword := _sword()
 	w.add_item(sword)
 	var who := w.character("villager")
@@ -416,7 +416,7 @@ static func _characters(t: TestReport) -> void:
 	t.check(who.right_hand_id.is_empty() and who.make_request(w).held.is_empty(),
 		"deleting the item empties the hand")
 
-	var w2 := Wardrobe.create_default()
+	var w2 := GameFile.create_default()
 	w2.add_item(_sword())
 	var game := GameCharacter.new()
 	game.setup(w2, "villager")
@@ -556,7 +556,7 @@ static func _holding_both(t: TestReport, library: LowpolyLibrary) -> void:
 			rifle_case = c
 	if not t.check(not rifle_case.is_empty(), "the expected file's test rifle", "run: python3 lowpoly/expected.py"):
 		return
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var rifle := GarmentItem.from_json("test_rifle", rifle_case["item"], GarmentItem.HELD)
 	w.add_item(rifle)
 	var sword := _sword()
@@ -697,7 +697,7 @@ static func _aiming(t: TestReport, library: LowpolyLibrary) -> void:
 	var cases: Array = expected.get("aimed", [])
 	if not t.check(not cases.is_empty(), "the expected file's aimed rifle", "run: python3 lowpoly/expected.py"):
 		return
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var rifle := GarmentItem.from_json("test_aim_rifle", (cases[0] as Dictionary)["item"], GarmentItem.HELD)
 	w.add_item(rifle)
 	var req := w.character("villager").make_request(w)
@@ -752,7 +752,7 @@ static func _fist_pieces(f: LowpolyFigure) -> Array:
 
 static func _fist(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("held items: the hand that holds one is a fist")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var sword := _sword()
 	w.add_item(sword)
 	var req := w.character("villager").make_request(w)
@@ -929,7 +929,7 @@ static func _carried_pieces(f: LowpolyFigure, spot: String) -> Array:
 
 static func _carrying(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("held items: carried at a hip or on the back")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var sword := _sword()
 	sword.hang = {"position": [0.0, 0.0, 2.25], "rotation": [180.0, 0.0, 0.0]}
 	w.add_item(sword)
@@ -1048,18 +1048,18 @@ static func _carrying(t: TestReport, library: LowpolyLibrary) -> void:
 	w.remove_item(sword.id)
 	t.check(who.right_hip_id.is_empty() and who.make_request(w).carried.is_empty(), "deleting the item empties the spot")
 
-	var w2 := Wardrobe.create_default()
+	var w2 := GameFile.create_default()
 	var s2 := _sword()
 	s2.hang = {"position": [0.0, 0.5, 2.0], "rotation": [180.0, 0.0, 10.0]}
 	w2.add_item(s2)
 	w2.character("villager").back_id = s2.id
-	var again := Wardrobe.from_json(w2.to_json())
+	var again := GameFile.from_json(w2.to_json())
 	t.check(again != null and again.item(s2.id).hang == s2.hang and again.character("villager").back_id == s2.id,
-		"the hang point and what is carried are kept in the wardrobe file")
+		"the hang point and what is carried are kept in the game file")
 	var older := w2.to_json()
 	older["version"] = 9
 	(older["held_items"][s2.id] as Dictionary).erase("hang")
-	var old_w := Wardrobe.from_json(older)
+	var old_w := GameFile.from_json(older)
 	t.check(old_w != null and old_w.item(s2.id).hang.is_empty(), "a version 9 file opens: its items hang from their grips")
 
 	var game := GameCharacter.new()

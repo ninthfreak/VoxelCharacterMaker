@@ -7,9 +7,9 @@ extends Workspace
 ## what can be edited here, and the column shows the one chosen. The view shows the current character wearing it, on
 ## the stand's body and head; nothing here changes the character (it chooses what it wears on the Character tab).
 ##
-##   Gas mask palettes    the gas mask's palettes (Wardrobe.gas_palettes) as a table, one row a palette, one column
+##   Gas mask palettes    the gas mask's palettes (GameFile.gas_palettes) as a table, one row a palette, one column
 ##                        each of its parts (MaskSettings.GAS_ROLES); a character with a gas mask names one
-##   Face mask textures   the full-face mask's painted textures (Wardrobe.mask_textures, MaskPaint), each drawn in a
+##   Face mask textures   the full-face mask's painted textures (GameFile.mask_textures, MaskPaint), each drawn in a
 ##                        paint program and brought in as a PNG (owner, 2026-12: "simple texture uploads from PNG
 ##                        files"): Import PNG adds one, Replace from PNG changes the chosen one's picture, Export
 ##                        PNG writes it out to change, Export blank PNG writes the canvas to start from ("an export
@@ -43,7 +43,7 @@ var _png_open: FileDialog = null
 var _png_save: FileDialog = null
 ## What the dialog showing is for: "import", "replace", "export" or "blank".
 var _png_doing := ""
-## The folder last read from or written to (the wardrobe's own until then).
+## The folder last read from or written to (the game file's own until then).
 var _png_dir := ""
 var _guard := 0
 
@@ -180,7 +180,7 @@ func _build_gas() -> void:
 
 
 func _refresh_gas() -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var names := w.gas_palette_names()
 	if not w.gas_palettes.has(marked_palette):
 		var who := editor.current_character()
@@ -192,7 +192,7 @@ func _refresh_gas() -> void:
 
 
 func _set_gas_color(palette: String, role: String, color: String) -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	if not w.gas_palettes.has(palette):
 		return
 	(w.gas_palettes[palette] as Dictionary)[role] = color
@@ -211,7 +211,7 @@ func _new_name(box: LineEdit, taken: Dictionary, base: String, current: String, 
 		while taken.has("%s %d" % [base, n]):
 			n += 1
 		name = "%s %d" % [base, n]
-	var why := editor.wardrobe.why_not_name(name, taken, texture_name)
+	var why := editor.game_file.why_not_name(name, taken, texture_name)
 	if not why.is_empty():
 		editor.set_status_hint(why)
 		return ""
@@ -219,15 +219,15 @@ func _new_name(box: LineEdit, taken: Dictionary, base: String, current: String, 
 
 
 func _new_palette() -> void:
-	var name := _new_name(_palette_name, editor.wardrobe.gas_palettes, "palette", marked_palette, false)
+	var name := _new_name(_palette_name, editor.game_file.gas_palettes, "palette", marked_palette, false)
 	if name.is_empty():
 		return
-	editor.wardrobe.gas_palettes[name] = MaskSettings.clean_palette(MaskSettings.DEFAULT_GAS_PALETTE)
+	editor.game_file.gas_palettes[name] = MaskSettings.clean_palette(MaskSettings.DEFAULT_GAS_PALETTE)
 	_marked_as(name, "Add gas mask palette %s" % name)
 
 
 func _copy_palette() -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	if not w.gas_palettes.has(marked_palette):
 		return
 	var name := _new_name(_palette_name, w.gas_palettes, "palette", marked_palette, false)
@@ -242,17 +242,17 @@ func _rename_palette() -> void:
 	if name == marked_palette:
 		editor.set_status_hint("Type the new name for %s first." % marked_palette)
 		return
-	var why := editor.wardrobe.why_not_name(name, editor.wardrobe.gas_palettes, false)
+	var why := editor.game_file.why_not_name(name, editor.game_file.gas_palettes, false)
 	if not why.is_empty():
 		editor.set_status_hint(why)
 		return
 	var old := marked_palette
-	if editor.wardrobe.rename_gas_palette(old, name):
+	if editor.game_file.rename_gas_palette(old, name):
 		_marked_as(name, "Rename gas mask palette %s to %s" % [old, name])
 
 
 func _delete_palette() -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	if not w.gas_palettes.has(marked_palette):
 		return
 	if w.gas_palettes.size() <= 1:
@@ -340,7 +340,7 @@ func _build_textures() -> void:
 
 
 func _refresh_textures() -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	_texture_names.clear()
 	_texture_names.append_array(MaskSettings.BUILT_IN_TEXTURES)
 	_texture_names.append_array(w.mask_texture_names())
@@ -361,7 +361,7 @@ func _refresh_textures() -> void:
 ## The buttons and the colors, for the texture chosen. A built-in texture is not a picture: what cannot be done with
 ## it is grayed out where it stands, and says why.
 func _refresh_texture_tools() -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var paint: Dictionary = w.mask_textures.get(texture, {})
 	var built_in := texture in MaskSettings.BUILT_IN_TEXTURES
 	_texture_name.editable = not built_in
@@ -394,13 +394,13 @@ func _refresh_texture_tools() -> void:
 
 
 ## Open the dialog for one of the four things done with a PNG (`doing`: "import", "replace", "export", "blank"), in
-## the folder last used (the wardrobe's own until then), offering the file's name where one is written.
+## the folder last used (the game file's own until then), offering the file's name where one is written.
 func _ask_png(doing: String) -> void:
-	if doing in ["replace", "export"] and not editor.wardrobe.mask_textures.has(texture):
+	if doing in ["replace", "export"] and not editor.game_file.mask_textures.has(texture):
 		return
 	_png_doing = doing
-	if _png_dir.is_empty() and not editor.wardrobe.path.is_empty():
-		_png_dir = editor.wardrobe.path.get_base_dir()
+	if _png_dir.is_empty() and not editor.game_file.path.is_empty():
+		_png_dir = editor.game_file.path.get_base_dir()
 	var dialog := _png_open if doing in ["import", "replace"] else _png_save
 	dialog.title = {"import": "Import a face mask texture", "replace": "Replace %s from a PNG" % texture,
 		"export": "Export %s as a PNG" % texture, "blank": "Export the blank canvas"}[doing]
@@ -416,7 +416,7 @@ func _ask_png(doing: String) -> void:
 ## Read a PNG as a texture: a new one named after the file (numbered if that name is taken), or with `replace` the
 ## chosen one's picture. Says what was read, or why nothing was. Whether it was read.
 func import_png(path: String, replace: bool = false) -> bool:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	if replace and not w.mask_textures.has(texture):
 		return false
 	_png_dir = path.get_base_dir()
@@ -448,7 +448,7 @@ func import_png(path: String, replace: bool = false) -> bool:
 ## Write the chosen texture as a PNG, or with `blank` the canvas to start one from. Says what was written, or why
 ## nothing was. Whether it was written.
 func export_png(path: String, blank: bool = false) -> bool:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	if not blank and not w.mask_textures.has(texture):
 		return false
 	var target := path if path.to_lower().ends_with(".png") else path + ".png"
@@ -465,22 +465,22 @@ func export_png(path: String, blank: bool = false) -> bool:
 
 func _rename_texture() -> void:
 	var name := _texture_name.text.strip_edges()
-	if not editor.wardrobe.mask_textures.has(texture):
+	if not editor.game_file.mask_textures.has(texture):
 		return
 	if name == texture:
 		editor.set_status_hint("Type the new name for %s first." % texture)
 		return
-	var why := editor.wardrobe.why_not_name(name, editor.wardrobe.mask_textures, true)
+	var why := editor.game_file.why_not_name(name, editor.game_file.mask_textures, true)
 	if not why.is_empty():
 		editor.set_status_hint(why)
 		return
 	var old := texture
-	if editor.wardrobe.rename_mask_texture(old, name):
+	if editor.game_file.rename_mask_texture(old, name):
 		_chosen_as(name, "Rename face mask texture %s to %s" % [old, name])
 
 
 func _delete_texture() -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	if not w.mask_textures.has(texture):
 		return
 	var old := texture
@@ -512,7 +512,7 @@ func _button_row(parent: Container, buttons: Array) -> HFlowContainer:
 
 
 func refresh() -> void:
-	if editor == null or editor.wardrobe == null:
+	if editor == null or editor.game_file == null:
 		return
 	_guard += 1
 	if showing == GAS:
@@ -527,16 +527,16 @@ func on_character_changed() -> void:
 	if who == null:
 		return
 	if who.mask == MaskSettings.GAS:
-		marked_palette = who.used_gas_palette(editor.wardrobe)
+		marked_palette = who.used_gas_palette(editor.game_file)
 	elif who.mask == MaskSettings.FULL_FACE:
-		texture = who.used_mask_texture(editor.wardrobe)
+		texture = who.used_mask_texture(editor.game_file)
 
 
 ## The current character on the stand, wearing what is shown here: a gas mask in the marked palette, or a full-face
 ## mask in the chosen texture (in its own mask color, if it wears one).
 func make_request() -> CharacterRequest:
 	var request := editor.character_request()
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var raw := {}
 	if showing == GAS:
 		raw = {"style": MaskSettings.GAS, "palette": w.gas_palettes.get(marked_palette, {})}
@@ -553,7 +553,7 @@ func make_request() -> CharacterRequest:
 func status_extra() -> String:
 	if showing == GAS:
 		return ", in the gas mask palette \"%s\"" % marked_palette
-	var paint: Dictionary = editor.wardrobe.mask_textures.get(texture, {})
+	var paint: Dictionary = editor.game_file.mask_textures.get(texture, {})
 	if paint.is_empty():
 		return ", in the face mask texture %s" % MaskSettings.texture_label(texture)
 	return ", in the face mask texture \"%s\" (%d pixels painted)" % [texture, MaskPaint.painted(paint)]

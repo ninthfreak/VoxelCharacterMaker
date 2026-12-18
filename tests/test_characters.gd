@@ -1,7 +1,7 @@
 class_name TestCharacters
 extends RefCounted
 
-## Saved characters: the model (CharacterDef, in the wardrobe file) and the game's node (GameCharacter).
+## Saved characters: the model (CharacterDef, in the game file) and the game's node (GameCharacter).
 
 
 static func run(t: TestReport, library: LowpolyLibrary) -> void:
@@ -13,24 +13,24 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_game(t)
 
 
-## A face accessory for the checks: the wardrobe has none of its own since the long beard became the character's
+## A face accessory for the checks: the game file has none of its own since the long beard became the character's
 ## (2026-12), and the slot is kept.
-static func _charm(w: Wardrobe) -> void:
+static func _charm(w: GameFile) -> void:
 	var charm := GarmentItem.create_feature("test_charm", "Charm", "face_accessory")
 	charm.roles = ["trim"]
 	charm.palettes = {"default": {"trim": "brown 5"}}
 	w.add_item(charm)
 
 
-## A beard that hangs (wardrobe file version 21): the character's own two values; from the jaw with hair on the
+## A beard that hangs (game file version 21): the character's own two values; from the jaw with hair on the
 ## cheeks, else from the chin; an older file's long beard item becomes them.
 static func _hanging_beard(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("characters: a beard that hangs is the character's own")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var who := CharacterDef.create("test", "Test")
 	who.body_id = "male_average"
 	who.head_shape = "strong"
-	t.check(Wardrobe.VERSION >= 21 and who.beard_hang == 0 and who.make_request(w).beard_hang == 0
+	t.check(GameFile.VERSION >= 21 and who.beard_hang == 0 and who.make_request(w).beard_hang == 0
 		and w.feature_ids("face_accessory").is_empty() and not SpecialItem.types().has(SpecialItem.OLD_BEARD),
 		"a new character has none; there is no long beard item or type")
 	var count := func(f: LowpolyFigure, piece: String) -> int:
@@ -125,7 +125,7 @@ static func _hanging_beard(t: TestReport, library: LowpolyLibrary) -> void:
 	elder_raw.erase("beard_hang")
 	elder_raw.erase("beard_tip")
 	elder_raw["accessory_id"] = "long_beard"
-	var old := Wardrobe.from_json(JSON.parse_string(JSON.stringify(data)))
+	var old := GameFile.from_json(JSON.parse_string(JSON.stringify(data)))
 	var elder := old.character("elder")
 	t.check(old.item("long_beard") == null and elder.beard_hang == 5 and elder.beard_tip == 1 and elder.accessory_id.is_empty(),
 		"an older file's long beard is the character's own: its length the hang, its point the tip; the item is gone",
@@ -134,7 +134,7 @@ static func _hanging_beard(t: TestReport, library: LowpolyLibrary) -> void:
 
 static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("characters: the starter characters")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var names: Array[String] = []
 	for id in w.character_ids():
 		names.append(w.character(id).name)
@@ -177,7 +177,7 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(req.body_id == "female_heavy" and req.head_shape == "boxy" and req.skin_tone == "deep"
 		and req.lids == "angry" and req.mouth == "frown", "body, head, skin, eyelids and mouth as saved")
 	t.check_equal(req.worn, [{"item": "tunic", "palette": "rust"}, {"item": "boots", "palette": "default"}],
-		"clothes the wardrobe has, in palettes it has (an item it lacks, or a feature, is left out)")
+		"clothes the game file has, in palettes it has (an item it lacks, or a feature, is left out)")
 	t.check_equal(req.features, [{"item": "test_charm", "palette": "default"}],
 		"the face accessory, a missing palette falling back to the first")
 	t.check(req.hair == {"cut_top": "buzz", "cut_sides": "short", "cut_back": "none", "cut_nape": "none", "hair_front": "none",
@@ -185,7 +185,7 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 		"its hair as it is built, with the tie's color: bangs over a buzzed top are not asked for, and stay chosen on the character")
 	t.check(req.brow_color.is_equal_approx(GameColors.brow_from_hair(GameColors.color("warm gray 1"))), "brows like black hair")
 
-	t.group("characters: the wardrobe keeps them whole")
+	t.group("characters: the game file keeps them whole")
 	w.add_character(who)
 	w.remove_item("test_charm")
 	w.remove_item("tunic")
@@ -198,7 +198,7 @@ static func _model(t: TestReport, library: LowpolyLibrary) -> void:
 ## A palette renamed is renamed on whatever wears it; a skin can be any of the game's colors.
 static func _palettes_and_skin(t: TestReport) -> void:
 	t.group("characters: a palette renamed is renamed on whatever wears it")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	_charm(w)
 	var villager := w.character("villager")
 	var farmer := w.character("farmer")
@@ -247,7 +247,7 @@ static func _palettes_and_skin(t: TestReport) -> void:
 ## color. Each is a natural color or any of the game's 64. (The hair itself: TestHair.)
 static func _hair_and_eyes(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("characters: hair color is the character's")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	t.check(not GarmentItem.FEATURE_SLOTS.has("hair") and w.item("short_crop") == null and w.item("ponytail") == null,
 		"hair is no item, so there is no style to give a color of its own: it is in the character's hair color")
 	t.check(w.character("traveler").hair_color == "black" and w.character("farmer").hair_color == "brown"
@@ -435,25 +435,25 @@ static func _middle(f: LowpolyFigure, p: Dictionary) -> Vector3:
 
 
 static func _file(t: TestReport) -> void:
-	t.group("characters: in the wardrobe file")
-	var w := Wardrobe.create_default()
+	t.group("characters: in the game file")
+	var w := GameFile.create_default()
 	var copy := w.character("farmer").duplicate_as("farmer_2", "Farmer, older")
 	copy.brow_hair = "brown 2"
 	w.add_character(copy)
 	var data := w.to_json()
-	t.check_equal(int(data["version"]), Wardrobe.VERSION, "saved as the current version")
-	var back := Wardrobe.from_json(JSON.parse_string(JSON.stringify(data)))
-	t.check(back != null and back.to_json() == data, "saved and read back: the same wardrobe, characters and all")
+	t.check_equal(int(data["version"]), GameFile.VERSION, "saved as the current version")
+	var back := GameFile.from_json(JSON.parse_string(JSON.stringify(data)))
+	t.check(back != null and back.to_json() == data, "saved and read back: the same game file, characters and all")
 	t.check(back.character("farmer_2").same_as(copy) and back.character("farmer_2").name == "Farmer, older",
 		"a character comes back as it was saved")
 	var v2 := data.duplicate(true)
 	v2["version"] = 2
 	v2.erase("characters")
-	var old := Wardrobe.from_json(v2)
+	var old := GameFile.from_json(v2)
 	t.check(old != null and old.characters.is_empty(), "a version 2 file (before characters) still opens, with none")
 	var odd := data.duplicate(true)
 	odd["characters"] = {"bad": "not a character", "half": {"body_id": "male_slim", "worn": "not a list"}}
-	var tolerant := Wardrobe.from_json(odd)
+	var tolerant := GameFile.from_json(odd)
 	t.check(tolerant != null and tolerant.character("bad") == null and tolerant.character("half").name == "half"
 		and tolerant.character("half").worn.is_empty() and tolerant.character("half").body_id == "male_slim",
 		"a hand-edited file: what is not a character is skipped, what is missing takes its default")
@@ -467,8 +467,8 @@ static func _file(t: TestReport) -> void:
 	_genitals(t, w)
 
 
-## A character's eye size (wardrobe file version 17): a step from -1 to 1, 10% a step, the person's own value.
-static func _eye_size(t: TestReport, w: Wardrobe) -> void:
+## A character's eye size (game file version 17): a step from -1 to 1, 10% a step, the person's own value.
+static func _eye_size(t: TestReport, w: GameFile) -> void:
 	var sizes: Array = []
 	var right := true
 	var want := [0.81, 0.81, 0.9, 0.99, 0.99]
@@ -499,11 +499,11 @@ static func _eye_size(t: TestReport, w: Wardrobe) -> void:
 		"drawn with the face: larger eyes or not, the figure is dressed the same (changing them does not dress it again)")
 
 
-## A character's ears (wardrobe file version 18): a kind of ear every head has ("usual", "small", "large", "pointed"),
+## A character's ears (game file version 18): a kind of ear every head has ("usual", "small", "large", "pointed"),
 ## the person's own.
-static func _ears(t: TestReport, w: Wardrobe) -> void:
+static func _ears(t: TestReport, w: GameFile) -> void:
 	var who := CharacterDef.create("test", "Test")
-	t.check(Wardrobe.VERSION >= 18 and who.ears == "usual" and who.make_request(w).ears == "usual",
+	t.check(GameFile.VERSION >= 18 and who.ears == "usual" and who.make_request(w).ears == "usual",
 		"the file is version 18 or later; a new character has the usual ears")
 	who.ears = "small"
 	var saved := who.to_json()
@@ -522,10 +522,10 @@ static func _ears(t: TestReport, w: Wardrobe) -> void:
 		"the ears are part of the dressed figure: changing them dresses it again")
 
 
-## A character's long lashes (wardrobe file version 19): yes or no, the person's own.
-static func _long_lashes(t: TestReport, w: Wardrobe) -> void:
+## A character's long lashes (game file version 19): yes or no, the person's own.
+static func _long_lashes(t: TestReport, w: GameFile) -> void:
 	var who := CharacterDef.create("test", "Test")
-	t.check(Wardrobe.VERSION >= 19 and not who.long_lashes and not who.make_request(w).long_lashes,
+	t.check(GameFile.VERSION >= 19 and not who.long_lashes and not who.make_request(w).long_lashes,
 		"the file is version 19 or later; a new character has the usual lashes")
 	who.long_lashes = true
 	var saved := who.to_json()
@@ -543,11 +543,11 @@ static func _long_lashes(t: TestReport, w: Wardrobe) -> void:
 		"drawn with the face: long lashes or not, the figure is dressed the same (changing them does not dress it again)")
 
 
-## A character's muscle lines (wardrobe file version 28): none or slight, the person's own; drawn with the face, on
+## A character's muscle lines (game file version 28): none or slight, the person's own; drawn with the face, on
 ## the skin the dressed figure leaves bare (LowpolySkin). A child keeps the choice and shows none.
-static func _muscle(t: TestReport, w: Wardrobe) -> void:
+static func _muscle(t: TestReport, w: GameFile) -> void:
 	var who := CharacterDef.create("test", "Test")
-	t.check(Wardrobe.VERSION >= 28 and who.muscle == LowpolySkin.NONE and who.make_request(w).muscle == LowpolySkin.NONE
+	t.check(GameFile.VERSION >= 28 and who.muscle == LowpolySkin.NONE and who.make_request(w).muscle == LowpolySkin.NONE
 		and LowpolySkin.MUSCLE == ["none", "slight"]
 		and LowpolySkin.MUSCLE.map(func(m: String) -> String: return LowpolySkin.words(m)) == ["None", "Slight"],
 		"the file is version 28 or later; a new character has no muscle lines; the choices are None and Slight")
@@ -587,12 +587,12 @@ static func _muscle(t: TestReport, w: Wardrobe) -> void:
 		"a bare character has its belly button and nipples without muscle lines, and more marks with them", str(counts))
 
 
-## A character's genitals (wardrobe file version 29): the same as the body type, masculine, feminine or none, the
+## A character's genitals (game file version 29): the same as the body type, masculine, feminine or none, the
 ## person's own; the shape is drawn with the face, on a bare body (LowpolySkin). A child keeps the choice and has
 ## none.
-static func _genitals(t: TestReport, w: Wardrobe) -> void:
+static func _genitals(t: TestReport, w: GameFile) -> void:
 	var who := CharacterDef.create("test", "Test")
-	t.check(Wardrobe.VERSION >= 29 and who.genitals == "body" and LowpolySkin.GENITALS_CHOICES == ["body", "masculine", "feminine", "none"]
+	t.check(GameFile.VERSION >= 29 and who.genitals == "body" and LowpolySkin.GENITALS_CHOICES == ["body", "masculine", "feminine", "none"]
 		and LowpolySkin.GENITALS_CHOICES.map(func(g: String) -> String: return LowpolySkin.genitals_words(g))
 			== ["Same as body type", "Masculine", "Feminine", "None"],
 		"the file is version 29 or later; a new character has the same as its body type; the choices are that, Masculine, Feminine and None")
@@ -631,11 +631,11 @@ static func _genitals(t: TestReport, w: Wardrobe) -> void:
 		"a child keeps the choice and has none: two children that differ only in it look the same")
 
 
-## A character's age lines (wardrobe file version 25): none, middle-aged, senior or elderly, the person's own; drawn
+## A character's age lines (game file version 25): none, middle-aged, senior or elderly, the person's own; drawn
 ## with the face, on the skin the dressed figure leaves bare.
-static func _age_lines(t: TestReport, w: Wardrobe) -> void:
+static func _age_lines(t: TestReport, w: GameFile) -> void:
 	var who := CharacterDef.create("test", "Test")
-	t.check(Wardrobe.VERSION >= 25 and who.age_lines == LowpolyAge.NONE and who.make_request(w).age_lines == LowpolyAge.NONE
+	t.check(GameFile.VERSION >= 25 and who.age_lines == LowpolyAge.NONE and who.make_request(w).age_lines == LowpolyAge.NONE
 		and LowpolyAge.AGES == ["none", "middle_aged", "senior", "elderly"]
 		and LowpolyAge.AGES.map(func(a: String) -> String: return LowpolyAge.words(a)) == ["None", "Middle-aged", "Senior", "Elderly"],
 		"the file is version 25 or later; a new character has no age lines; the ages are None, Middle-aged, Senior and Elderly")
@@ -673,9 +673,9 @@ static func _age_lines(t: TestReport, w: Wardrobe) -> void:
 		"on the figure: none, then more lines for each age (%s pieces), each the skin's color made darker and lit as the skin is" % [counts])
 
 
-## A character's scale (wardrobe file version 16): a step from -2 to 2, 4% a step; the whole figure drawn that much
+## A character's scale (game file version 16): a step from -2 to 2, 4% a step; the whole figure drawn that much
 ## bigger, evenly, and built no differently.
-static func _scale(t: TestReport, w: Wardrobe) -> void:
+static func _scale(t: TestReport, w: GameFile) -> void:
 	var steps: Array = []
 	var right := true
 	var want := [0.92, 0.92, 0.96, 1.0, 1.04, 1.08, 1.08]
@@ -721,15 +721,15 @@ static func _scale(t: TestReport, w: Wardrobe) -> void:
 	t.check(rig.scale == Vector3.ONE, "and a figure at 0 again as it is")
 	rig.free()
 	var game := GameCharacter.new()
-	var w2 := Wardrobe.from_json(w.to_json())
+	var w2 := GameFile.from_json(w.to_json())
 	(w2.character("traveler") as CharacterDef).scale = -2
 	t.check(game.setup(w2, "traveler") and game.rig.scale.is_equal_approx(Vector3.ONE * 0.92),
 		"the game draws a character at its scale (the traveler at -2: 92%)")
 	game.free()
 
 
-## A character's body is two values and a switch (wardrobe file version 15); before, one of the bodies by name.
-static func _body_values(t: TestReport, w: Wardrobe) -> void:
+## A character's body is two values and a switch (game file version 15); before, one of the bodies by name.
+static func _body_values(t: TestReport, w: GameFile) -> void:
 	var who := CharacterDef.create("test", "Test")
 	t.check(who.body_type == 100 and who.body_build == 50 and not who.body_short and who.body_id == "male_average",
 		"a new character's body: masculine (100), average (50), not short")
@@ -778,7 +778,7 @@ static func _body_values(t: TestReport, w: Wardrobe) -> void:
 
 static func _game(t: TestReport) -> void:
 	t.group("characters: the game builds one by its id (GameCharacter)")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var who := GameCharacter.new()
 	var ok := who.setup(w, "farmer")
 	t.check(ok and who.figure != null and who.rig.figure == who.figure and who.figure.warnings.is_empty(),
@@ -799,9 +799,9 @@ static func _game(t: TestReport) -> void:
 	for p in who.figure.polygons:
 		wears_tunic = wears_tunic or String(p["by"]) == "tunic"
 	t.check(wears_tunic and not w.character("farmer").uses_item("tunic"),
-		"it wears the tunic now, and the saved farmer does not: the wardrobe is not changed")
+		"it wears the tunic now, and the saved farmer does not: the game file is not changed")
 	who.free()
 
 	var missing := GameCharacter.new()
-	t.check(not missing.setup(w, "nobody") and missing.figure == null, "an id the wardrobe does not have builds nothing")
+	t.check(not missing.setup(w, "nobody") and missing.figure == null, "an id the game file does not have builds nothing")
 	missing.free()

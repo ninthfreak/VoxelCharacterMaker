@@ -45,7 +45,7 @@ against the Python corner by corner.
 | Glasses: round or square, thin or thick, lenses none, clear, tinted or solid, frame and lens colors, on the character | done |
 | Masks: a full face (flat, plain or hockey) or a First World War gas mask, a color, on the character | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
-| One-file wardrobe (v27: saved characters, archetypes, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
+| One game file per game, a `.chargame` (a ZIP of `game.json` and the game's clips; v31: saved characters, archetypes, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
 | Editor: six tabs (Clothes, Items, Character, Archetypes, Animations, Misc); smooth shading by default, flat to choose | done |
 | Archetypes: a kind of person (soldier, farmer) that rolls a character from a number; made on the Archetypes tab | done (`core/archetype.gd`) |
@@ -159,7 +159,7 @@ items.)
   Less, Usual, More or Most, each twice the one before; body type and build
   are ranges, dragged by their two handles), *Kit* (slots such as Clothes,
   Hat, Right hand; each a list of choices, a choice being nothing or one or
-  more items from the wardrobe, each with its palettes ticked) and *Rules*
+  more items from the game_file, each with its palettes ticked) and *Rules*
   (what goes with what: "When body type is 0 to 50, facial hair is never full
   beard"; a rule says never, rare, uncommon, less common, only, or what it
   is instead: rare is a tenth as often, uncommon a third, less common two
@@ -173,9 +173,8 @@ items.)
   ahead) and **Remove**. Under them: how long it is and how far a cycle
   carries the figure. Motion files with no body in them (Mixamo's "without
   skin") need the **Body file** they were made for, chosen once and
-  remembered. Each clip is a file of its own in `assets/lowpoly/animations/`,
-  written at once: it is not in the wardrobe file, and Ctrl+Z does not bring
-  a removed clip back (Remove asks first). The Character tab's Animation menu
+  remembered. The clips are in the game file and saved with File > Save;
+  Ctrl+Z does not bring a removed clip back (Remove asks first). The Character tab's Animation menu
   lists them too.
 - **Misc** -- things with simple editing of their own, chosen in a bar at its
   left: gas mask palettes, and face mask textures, each drawn in a paint
@@ -187,7 +186,7 @@ Lake. Each has a name, a run and a number counted from the dark end ("blue 1"
 is the darkest blue), and the editor always shows a color as a square of it
 beside its name. Nothing adds a color or mixes one. An item's **palettes**
 choose from the list: a palette is one color for each of the item's color
-roles, and whatever wears the item wears it in one of its palettes. A wardrobe
+roles, and whatever wears the item wears it in one of its palettes. A game file
 file from before this (it had colors of its own) still opens: each of its
 colors becomes the nearest of the 64. What belongs to a person, skin, hair
 and eyes, has natural colors of its own outside the 64.
@@ -259,7 +258,7 @@ editors are open, the second cannot listen and says so there.
 tests/run.sh
 ```
 
-runs the Godot checks (`tests/run_tests.gd`: the coordinate lock, the wardrobe,
+runs the Godot checks (`tests/run_tests.gd`: the coordinate lock, the game file,
 the model, the low-poly figure against the Python, the editor) and, where
 Python 3 with numpy is installed, the low-poly Python checks
 (`lowpoly/check.py`), and the bridge Claude Desktop starts
@@ -310,8 +309,8 @@ skirt`, `--view back`, `--set body_id=female_short` (or a body in between:
 `--name FILE`. Drop `xvfb-run -a` on a machine with a display.
 
 To look at a crowd rolled from an archetype (`core/archetype.gd`; archetypes
-are kept in the wardrobe file and made on the Archetypes tab) as a picture.
-The starter wardrobe has a `villager`:
+are kept in the game file and made on the Archetypes tab) as a picture.
+The starter game file has a `villager`:
 
 ```bash
 xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --group villager
@@ -322,7 +321,7 @@ farmer are in `tools/archetype_examples/`, with `--group soldier`,
 `soldier_north`, `soldier_south` or `farmer`:
 
 ```bash
-xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --wardrobe tools/archetype_examples/soldiers_and_farmers.vxwardrobe.json --group soldier
+xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --game tools/archetype_examples/soldiers_and_farmers.chargame --group soldier
 ```
 
 The project renders with Forward+, which needs Vulkan. On a machine with no
@@ -342,8 +341,8 @@ godot --headless --path . --script res://tools/bench_editor.gd
 ## Layout
 
 ```
-core/            the wardrobe model, eye sets and lid states, mouths, the game's 64
-                 colors (game_colors.gd), reading older wardrobe files,
+core/            the game_file model, eye sets and lid states, mouths, the game's 64
+                 colors (game_colors.gd), reading older game files,
                  region map, the character request, the axes
 core/lowpoly/    the low-poly figure: library, assembler, face, hair, facial
                  hair, special shapes, hanging cloth, posing in full precision

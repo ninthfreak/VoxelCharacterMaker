@@ -27,7 +27,7 @@
 5. The files in assets/lowpoly/ (and the OBJ copies in lowpoly/bodies/ and lowpoly/heads/) are what a rebuild gives,
    and so is tests/lowpoly_expected.json, which the Godot tests hold the game's posed figures to. They are generated,
    not hand-edited.
-6. Clothing, with the game's own starter wardrobe and test poses (written out by dump_wardrobe.gd, so this part
+6. Clothing, with the game's own starter game file and test poses (written out by dump_game.gd, so this part
    needs Godot: GODOT=/path/to/godot, or the two files already in lowpoly/_work/; without either it is skipped):
    the special shapes' settings and defaults are the game's; every starter outfit dresses all eight bodies; hanging cloth
    hangs to its hem when standing, and in every test pose nothing of the figure comes through it; straps lie on the
@@ -230,11 +230,11 @@ from outfit_checks import THROUGH, SIT_THROUGH, CLIPS_LOOSE, CLIP_THROUGH, chest
 
 print("== clothing ==")
 if not game.available():
-    print("  skipped: needs the game's wardrobe and poses (set GODOT=/path/to/godot)")
+    print("  skipped: needs the game's game file and poses (set GODOT=/path/to/godot)")
 else:
     have_godot = bool(os.environ.get("GODOT") or shutil.which("godot"))
     tables = game.tables(fresh=have_godot)                           # fresh from the game whenever Godot is here
-    w = ld.Wardrobe(game.wardrobe_path())
+    w = ld.GameFile(game.game_path())
     for kind, ours in sp.DEFAULTS.items():
         theirs = {e["name"]: e["default"] for e in tables["specials"][kind]}
         expect(ours == theirs, f"{kind}: the same settings and defaults as the game's")
@@ -245,7 +245,7 @@ else:
     poses = {name: ps.from_game(v["parts"]) for name, v in tables["poses"].items()}
     import expected                                                  # what the Godot side is checked against
     on_disk = json.load(open(expected.OUT)) if os.path.exists(expected.OUT) else {}
-    fresh = json.loads(json.dumps(expected.data(tables, ld.Wardrobe(game.wardrobe_path()))))
+    fresh = json.loads(json.dumps(expected.data(tables, ld.GameFile(game.game_path()))))
     expect(all(on_disk.get(k) == fresh[k] for k in ("cases", "dressed", "faces", "animations", "standing", "tolerance")),
            f"tests/lowpoly_expected.json ({len(fresh['cases'])} posed figures, {len(fresh['dressed'])} dressed, {len(fresh['faces'])} faces, for the Godot tests) "
            f"is what a rebuild gives (run: python3 lowpoly/expected.py)")
@@ -613,7 +613,7 @@ else:
     fig = expected.figure_from_files("male_average", "round")
     cut, tie = expected.hair_of(tables, "Bob with bangs")
     bare = [q for q in ld.dress(fig, w, [], skin="tan", age="elderly").polys if q.get("role") == "age"]
-    own = ld.Wardrobe(game.wardrobe_path())       # a wardrobe of its own: making a beard keeps it in the wardrobe, and the facial hair check below wants none
+    own = ld.GameFile(game.game_path())       # a game file of its own: making a beard keeps it in the game file, and the facial hair check below wants none
     dressed_up = ld.dress(fig, own, [], skin="tan", age="elderly", features=own.hair(cut, tie) + own.beard({part: "short" for part in ("mustache", "sideburns", "goatee", "cheeks")}))
     under = [q for q in dressed_up.polys if q.get("role") == "age"]
     skin_color = tuple(tables["skin"]["tan"]["mid"])
@@ -998,7 +998,7 @@ else:
            and list(front.TIE_KINDS) == options("tie", "kind") and most_of("front", "lapels") == len(front.LAPEL_WIDTH) - 1
            and most_of("front", "cutaway") == len(front.CUTAWAY) - 1,
            "an open front's depths, lapels and cutaway, the collars and the ties: the game's options")
-    suit_w = ld.Wardrobe(game.wardrobe_path())
+    suit_w = ld.GameFile(game.game_path())
     suit_w.items.update(expected.test_items(suit_w))
     SUITS = {"suit": suit_w.outfit("suit"), "white tie": suit_w.outfit("white tie"),
              "open collar, plain front": [("test_collar_open", "white"), ("test_front_plain", "charcoal"), ("trousers", "charcoal")],
@@ -1209,7 +1209,7 @@ else:
             and theirs["fronts"] == list(hp.FRONTS) and theirs["backs"] == list(hp.BACKS) and theirs["hangs"] == list(hp.HANGS)
             and theirs["on_top"] == list(hp.ON_TOP) and theirs["draw_order"] == hp.DRAW_ORDER and theirs["own_shapes"] == hp.OWN
             and theirs["owner"] == hp.item(short_cut)[0] and "hair" not in tables["specials"]
-            and all(slot != "hair" for slot, _ in json.load(open(sys.modules["game"].wardrobe_path()))["features"].items()))
+            and all(slot != "hair" for slot, _ in json.load(open(sys.modules["game"].game_path()))["features"].items()))
     expect(same, f"the game's hair is a character's own: a cut of four areas ({', '.join(hp.AREAS)}), each none or one of {', '.join(hp.LENGTHS)}; "
                  f"a front ({', '.join(hp.FRONTS)}), a back ({', '.join(hp.BACKS)}), something on top ({', '.join(hp.ON_TOP)}); "
                  "it is no item and no shape, and a ponytail and a bun are built as here")

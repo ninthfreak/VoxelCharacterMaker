@@ -24,8 +24,7 @@ static func cleanup() -> void:
 			for file in d.get_files():
 				d.remove(file)
 			DirAccess.remove_absolute(folder)
-	MotionClips.dir = MotionClips.DIR
-	MotionClips.read_again()
+	MotionClips.use(TestMotion.starter_game())
 
 
 static func _apart(a: Quaternion, b: Quaternion) -> float:
@@ -306,8 +305,7 @@ static func _fitting(t: TestReport, library: LowpolyLibrary) -> void:
 		"each with its reason", " / ".join([why_rest, why_motion, why_joint]))
 
 	t.group("motion files: the game plays what was fitted")
-	MotionClips.dir = WORK + "/clips"
-	MotionClips.read_again()
+	MotionClips.use(GameFile.new())
 	var wrote := MotionClips.write("march", clip)
 	var pose := Animations.sample("march", 0.2)
 	var travel := Animations.cycle_travel("march", figure)

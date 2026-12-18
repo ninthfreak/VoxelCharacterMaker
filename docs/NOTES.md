@@ -5819,6 +5819,32 @@ mock-up's 15 bar but not a painful one; the 2 to 4 degrees of wrist twist left i
 little off the line from elbow to wrist, not a turn the rule makes; the shoulder's limit is a cost, so it can sit a
 degree past 80.
 
+## 4zzzzw. One game file per game, a `.chargame` (owner, 2026-12)
+
+The owner: "I want per-game saving. This editor is enough to be the source of assets for multiple games, so saving
+needs to be per game. And the name shouldn't be wardrobe, that's just too narrow." They took the recommendations
+(call it the game file, File > New game / Open game, the old files still open, the clips go with the game), except a
+folder per game: "a game's asset save is a zip or 7z file ... It should have it's own extension though". ZIP was
+recommended over 7z (Godot reads and writes ZIP itself, `ZIPReader`/`ZIPPacker`, and nothing for 7z; measured: a
+700 KB game written in 34 ms and read in 3 ms, 228 KB on disk); the owner: "zip is fine then. Lightest compression."
+
+Built:
+- **The rename.** `Wardrobe` is `GameFile` (`core/game_file.gd`), `wardrobe_path` is `game_path`, the MCP tool
+  `list_wardrobe` is `list_game`, and so on through code, tests and docs. The entries above keep the old word: they
+  are history.
+- **The file** (version 31): a ZIP ending in `.chargame`, `game.json` and `animations/<id>.json`, written with
+  ZIPPacker's lightest compression to `<file>.part` and then put in place, so a failed save leaves the old file.
+  `"format": "chargame"`; an older `voxel_wardrobe` JSON opens with the starter clips, and Save writes the
+  `.chargame` beside it (the old file is left).
+- **The name is the file's name.** No name inside the file (a decision made while building, the simpler of the two:
+  one way to name a game, nothing to disagree with). The title bar shows it.
+- **Clips go with the game.** `MotionClips` reads the clips of the game file in use (`MotionClips.use`;
+  `GameCharacter.setup` and the editor call it). A clip brought in, renamed or removed is now unsaved until
+  File > Save (before, it was written at once); Ctrl+Z still does not undo clips.
+- The crowd example is `tools/archetype_examples/soldiers_and_farmers.chargame` (no clips), and the crowd tool's
+  option is `--game`. Python reads only the starter game's JSON dump (`lowpoly/dump_game.gd`), so nothing in
+  `lowpoly/` reads a ZIP.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
@@ -5863,7 +5889,7 @@ Carried from `SPEC.md` section 13, plus what building raised:
    game. Don't worry about this unless I bring it up again").
 9. **The ears: decided** (4zzzg, 4zzzh): usual, small and large octagons and a pointed ear, built. Hair has
    priority: an ear that stands out further than a hairdo shows through it, and nothing is done about it.
-10. **The wardrobe file as one file: put off** (owner, 2026-12: "The wardrobe file seems like it might be a bit
+10. **The wardrobe file as one file: put off** (since then it is one `.chargame` per game: 4zzzzw) (owner, 2026-12: "The wardrobe file seems like it might be a bit
     monolithic for my tastes"; "I have a general gut aversion to over-grouping"; and of splitting it: "let's not do
     that right now"). Nothing was built. What was read: the file has nine sections. Five only share a file (clothes,
     held items, eye sets, gas mask palettes, mask textures: none names another); outfits, characters and archetypes

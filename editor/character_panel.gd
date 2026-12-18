@@ -10,7 +10,7 @@ extends EditorPanel
 ##   Duplicate   another like the current one
 ##   Delete      the current one goes
 ##
-## All of these are edits of the wardrobe, as every choice on this tab is: they can be undone, and they mark the
+## All of these are edits of the game file, as every choice on this tab is: they can be undone, and they mark the
 ## file as changed. (There was a list here, with Save as new, Update and Rename: a character was a try-out until it
 ## was saved over the old one.)
 
@@ -39,7 +39,7 @@ func _who() -> CharacterDef:
 
 
 func refresh() -> void:
-	if wardrobe() == null:
+	if game_file() == null:
 		return
 	begin_guard()
 	var c := _who()
@@ -65,7 +65,7 @@ func _apply_name(text: String) -> void:
 
 
 func _on_new() -> void:
-	var w := wardrobe()
+	var w := game_file()
 	var id := w.unique_character_id("New character")
 	var c := CharacterDef.create(id, "New character")
 	# someone to start from: the first eyes, a plain short cut, and the everyday outfit if there is one
@@ -81,7 +81,7 @@ func _on_duplicate() -> void:
 	var c := _who()
 	if c == null:
 		return
-	var w := wardrobe()
+	var w := game_file()
 	var id := w.unique_character_id(c.name + " copy")
 	w.add_character(c.duplicate_as(id, c.name + " copy"))
 	commit("Duplicate character %s" % c.name)
@@ -92,6 +92,6 @@ func _on_delete() -> void:
 	var c := _who()
 	if c == null:
 		return
-	wardrobe().remove_character(c.id)
+	game_file().remove_character(c.id)
 	commit("Delete character %s" % c.name)
 	editor.select_character("")                      # the first one left, or none

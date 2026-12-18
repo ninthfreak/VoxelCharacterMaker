@@ -195,9 +195,9 @@ static func _settings(t: TestReport) -> void:
 	var back := CharacterDef.from_json("test", c.to_json())
 	t.check(back.same_as(c) and back.mask_settings() == {"style": "full_face", "texture": "hockey", "color": "red 2"},
 		"kept in the file")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	w.characters["test"] = c
-	t.check(int(w.to_json()["version"]) >= 14, "the wardrobe file is version 14 or later")
+	t.check(int(w.to_json()["version"]) >= 14, "the game file is version 14 or later")
 	var older := w.to_json()
 	older["version"] = 11
 	for id in (older["characters"] as Dictionary):
@@ -205,7 +205,7 @@ static func _settings(t: TestReport) -> void:
 			(older["characters"][id] as Dictionary).erase(field)
 	older.erase("gas_mask_palettes")
 	older.erase("mask_textures")
-	var old_w := Wardrobe.from_json(older)
+	var old_w := GameFile.from_json(older)
 	t.check(old_w != null and old_w.character("test").mask == "none", "a version 11 file opens: no one has a mask")
 	var v12 := w.to_json()
 	v12["version"] = 12
@@ -214,7 +214,7 @@ static func _settings(t: TestReport) -> void:
 	(v12["characters"]["test"] as Dictionary).erase("mask_texture")
 	(v12["characters"]["test"] as Dictionary).erase("mask_palette")
 	v12["characters"]["test"]["mask_pattern"] = "hockey"
-	var w12 := Wardrobe.from_json(v12)
+	var w12 := GameFile.from_json(v12)
 	t.check(w12 != null and w12.character("test").mask_texture == "hockey" and w12.gas_palette_names() == ["army", "black", "gray", "leather"]
 		and w12.mask_texture_names() == ["Skull", "War paint"],
 		"a version 12 file opens: a character's pattern is its texture; the starter palettes and textures are there")
@@ -229,7 +229,7 @@ static func _settings(t: TestReport) -> void:
 
 static func _on_a_character(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("masks: on a character")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var who := w.character("farmer")
 	who.glasses = "round"
 	who.mask = "full_face"
@@ -269,7 +269,7 @@ static func _on_a_character(t: TestReport, library: LowpolyLibrary) -> void:
 
 static func _dots_on_a_character(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("masks: the hockey texture's dots")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var who := w.character("villager")
 	who.mask = "full_face"
 	who.mask_texture = "hockey"
@@ -414,7 +414,7 @@ static func _mean_x(poly: Array) -> float:
 
 static func _gas_on_characters(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("masks: the gas mask on a character")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	# a bare head: the mask lies on the figure's head as mask.py lies it on the bare head
 	var bare := CharacterRequest.make("female_short", "heart", w)
 	bare.mask = MaskSettings.clean({"style": "gas", "palette": w.gas_palettes["leather"]})
@@ -477,7 +477,7 @@ static func _paint_data(t: TestReport) -> void:
 	var g := MaskPaint.GRAIN
 	t.check(MaskPaint.COLUMNS == 32 * g and MaskPaint.ROWS == 30 * g and is_equal_approx(MaskPaint.CELL * g, 0.5)
 		and MaskPaint.COLUMNS == 128, "a texture is 128 by 120 pixels: four to a side of one of the old 2 cm squares")
-	# what a wardrobe file from before holds: squares
+	# what a game file from before holds: squares
 	var old := MaskPaint.clean({"colors": ["red 2", "plaid", "blue 3"], "rows": ["...............1..", "...............23x4", "...............9"]})
 	var shaped := (old["runs"] as Array).size() == MaskPaint.ROWS
 	for line in old["runs"]:
@@ -661,7 +661,7 @@ static func _picture_places(t: TestReport, library: LowpolyLibrary) -> void:
 
 static func _paint_on_a_character(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("masks: a painted texture on a character")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var who := w.character("villager")
 	who.mask = "full_face"
 	who.mask_texture = "plain"
@@ -726,19 +726,19 @@ static func _paint_on_a_character(t: TestReport, library: LowpolyLibrary) -> voi
 	w.mask_textures.erase("Bones")
 	t.check(who.mask_settings(w) == {"style": "full_face", "texture": "plain", "color": "cool gray 4"}
 		and who.resolved(w).mask_texture == "plain", "a texture deleted: the character's mask is plain")
-	var w2 := Wardrobe.create_default()
+	var w2 := GameFile.create_default()
 	var changed := MaskPaint.pixels(w2.mask_textures["War paint"])
 	changed[100 * MaskPaint.COLUMNS + 10] = 2
 	w2.mask_textures["War paint"] = MaskPaint.from_pixels(w2.mask_textures["War paint"]["colors"], changed)
 	w2.gas_palettes["new"] = MaskSettings.clean_palette({"glass": "yellow 3"})
 	var text := w2.to_text()
-	t.check(Wardrobe.from_json(JSON.parse_string(text)).to_text() == text, "saved, opened and saved again: the same file")
+	t.check(GameFile.from_json(JSON.parse_string(text)).to_text() == text, "saved, opened and saved again: the same file")
 	# a file from before the finer grain: its textures are squares, and open as the same drawing in pixels
-	var v29: Dictionary = JSON.parse_string(Wardrobe.create_default().to_text())
+	var v29: Dictionary = JSON.parse_string(GameFile.create_default().to_text())
 	v29["version"] = 29
 	v29["mask_textures"] = {"Skull": {"colors": ["warm gray 1"], "rows": MaskPaint.SKULL},
 		"Mine": {"colors": ["red 2"], "rows": ["................", "...............11"]}}
-	var w29 := Wardrobe.from_json(v29)
+	var w29 := GameFile.from_json(v29)
 	t.check(w29 != null and w29.mask_textures["Skull"] == MaskPaint.starters()["Skull"]
 		and MaskPaint.painted(w29.mask_textures["Mine"]) > 0 and MaskPaint.at(w29.mask_textures["Mine"], 62, 6) == "red 2"
 		and MaskPaint.at(w29.mask_textures["Mine"], 65, 5) == "red 2" and int(w29.to_json()["version"]) >= 30,
@@ -747,9 +747,9 @@ static func _paint_on_a_character(t: TestReport, library: LowpolyLibrary) -> voi
 
 static func _palettes(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("masks: gas mask palettes")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	t.check(w.gas_palette_names() == ["army", "black", "gray", "leather"] and w.gas_palette_for("") == "army"
-		and w.gas_palette_for("nope") == "army", "a new wardrobe has four; a character naming none, or one not there, wears the first")
+		and w.gas_palette_for("nope") == "army", "a new game file has four; a character naming none, or one not there, wears the first")
 	t.check(MaskSettings.clean_palette({"glass": "plaid", "can": "red 2"}) == {"mask": "sage 2", "strap": "warm gray 2",
 		"rim": "brown 5", "glass": "green 3", "can": "red 2", "band": "sage 1"}, "a palette's missing or wrong colors are the default's")
 	var who := w.character("farmer")

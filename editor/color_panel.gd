@@ -87,7 +87,7 @@ func _build() -> void:
 
 
 func refresh() -> void:
-	if wardrobe() == null:
+	if game_file() == null:
 		return
 	begin_guard()
 	var it := item()
@@ -171,7 +171,7 @@ func _on_rename_palette() -> void:
 	if it.palettes.has(name):
 		editor.set_status_hint("%s already has a palette named %s." % [it.name, name])
 		return
-	wardrobe().rename_palette(it.id, old_name, name)
+	game_file().rename_palette(it.id, old_name, name)
 	commit("Rename palette %s to %s" % [old_name, name])
 	_show_palette(name)
 

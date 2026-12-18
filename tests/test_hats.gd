@@ -1,7 +1,7 @@
 class_name TestHats
 extends RefCounted
 
-## Hats made of parts (LowpolyHat; GarmentItem.made_of_parts): kept among the clothes in the wardrobe file with their
+## Hats made of parts (LowpolyHat; GarmentItem.made_of_parts): kept among the clothes in the game file with their
 ## parts and band, read back the same; made on the Items tab (GarmentItem.made_on), worn as clothing; a held item made
 ## into a hat and back keeps its parts; worn, a hat rides the head, sits at its band, fits the head under it, leaves
 ## spikes off, and a second one is left out. Its corners against lowpoly/hat.py are in TestLowpoly (the dressed cases).
@@ -35,8 +35,8 @@ static func top_hat() -> GarmentItem:
 
 
 static func _file(t: TestReport) -> void:
-	t.group("hats made of parts: in the wardrobe file")
-	var w := Wardrobe.create_default()
+	t.group("hats made of parts: in the game file")
+	var w := GameFile.create_default()
 	var fresh := GarmentItem.create_hat("plain", "Plain hat")
 	t.check(fresh.is_parts_hat() and fresh.category == "hat" and fresh.parts.size() == 1 and fresh.band == LowpolyHat.BAND
 		and not fresh.is_held() and not fresh.is_feature(),
@@ -46,11 +46,11 @@ static func _file(t: TestReport) -> void:
 	w.add_item(it)
 	var data := w.to_json()
 	var kept: Dictionary = (data["items"] as Dictionary).get("top_hat", {})
-	t.check(int(data["version"]) == Wardrobe.VERSION and Wardrobe.VERSION >= 22 and bool(kept.get("made_of_parts", false))
+	t.check(int(data["version"]) == GameFile.VERSION and GameFile.VERSION >= 22 and bool(kept.get("made_of_parts", false))
 		and (kept.get("parts", []) as Array).size() == 3 and float(kept.get("band", 0)) == 37.5
 		and not kept.has("grip") and not (data["held_items"] as Dictionary).has("top_hat"),
 		"kept among the clothes, made of parts, with its three parts and its band (no grip)")
-	var back := Wardrobe.from_json(JSON.parse_string(JsonIO.to_text(data)))
+	var back := GameFile.from_json(JSON.parse_string(JsonIO.to_text(data)))
 	var again := back.item("top_hat") if back != null else null
 	t.check(again != null and again.is_parts_hat() and again.parts.size() == 3 and again.band == 37.5,
 		"and read back as a hat made of parts")
@@ -67,7 +67,7 @@ static func _file(t: TestReport) -> void:
 	var old := w.to_json()
 	old["version"] = 21
 	(old["items"] as Dictionary).erase("top_hat")
-	var read := Wardrobe.from_json(old)
+	var read := GameFile.from_json(old)
 	t.check(read != null and read.item("tunic") != null and not read.item("tunic").is_parts_hat(),
 		"a version 21 file (before hats made of parts) opens as it did")
 
@@ -83,7 +83,7 @@ static func _kind(t: TestReport) -> void:
 	sword.set_worn_on_head(false, "shield")
 	t.check(sword.is_held() and not sword.made_of_parts and sword.category == "shield" and sword.parts.size() == 2,
 		"and made a held item again, a shield, still has them")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var it := top_hat()
 	w.add_item(it)
 	var who := CharacterDef.create("hatter", "Hatter")
@@ -110,7 +110,7 @@ static func _hat_of(f: LowpolyFigure) -> Array:
 
 static func _worn(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("hats made of parts: worn")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var it := top_hat()
 	w.add_item(it)
 	var req := CharacterRequest.make("male_average", "round", w)

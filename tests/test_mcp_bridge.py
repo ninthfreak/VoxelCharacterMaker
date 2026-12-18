@@ -146,9 +146,9 @@ def main():
     r = bridge.ask({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "delete",
                                                                                   "arguments": {"what": "item"}}})
     check("an error from the editor stays an error", r["result"].get("isError") is True, str(r))
-    r = bridge.ask({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "list_wardrobe"}})
+    r = bridge.ask({"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "list_game"}})
     check("a call with no arguments sends empty ones", editor.calls[-1] == {"id": editor.calls[-1]["id"],
-          "tool": "list_wardrobe", "arguments": {}} and not r["result"]["isError"], str(editor.calls[-1:]))
+          "tool": "list_game", "arguments": {}} and not r["result"]["isError"], str(editor.calls[-1:]))
     check("one connection serves every call", editor.connections == 1, str(editor.connections))
 
     # -- the editor closed mid-call, then open again: the bridge connects again --
@@ -183,7 +183,7 @@ def main():
     bridge = Bridge(free_port())
     r = bridge.ask({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
     check("with the editor closed the list still comes", len(r["result"]["tools"]) == len(SPEC["tools"]))
-    r = bridge.ask({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "list_wardrobe"}})
+    r = bridge.ask({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "list_game"}})
     res = r.get("result", {})
     check("with the editor closed a call says so", res.get("isError") is True and "not open" in text_of(res), str(r))
     bridge.finish()

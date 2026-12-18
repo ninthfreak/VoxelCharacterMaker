@@ -2,7 +2,7 @@
 
 Facial hair is the character's own (owner, 2026-12): for each of four areas of the face, how long the hair is there,
 or none. There is no facial hair item in the game. The areas that have the same length are cut and claimed together
-(dress.Wardrobe.beard makes a feature of each such group, on the spot):
+(dress.GameFile.beard makes a feature of each such group, on the spot):
 
   areas     mustache   above the mouth
             sideburns   in front of each ear, from about the bottom of the ear up to the hair (on a bald head, up to

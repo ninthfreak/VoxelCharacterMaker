@@ -34,13 +34,13 @@ func _build() -> void:
 
 
 func refresh() -> void:
-	if selection == null or editor.wardrobe == null:
+	if selection == null or editor.game_file == null:
 		return
 	selection.validate()
 	begin_guard()
 	_ids.clear()
 	_list.clear()
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var is_held := selection.slot == GarmentItem.HELD
 	var is_clothes := selection.slot == GarmentItem.CLOTHES
 	if not is_clothes and not is_held:
@@ -84,7 +84,7 @@ func refresh() -> void:
 # ------------------------------------------------------------------ actions --
 
 func _on_new() -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var label := "New item"
 	if selection.slot == GarmentItem.HELD:
 		label = "New held item"
@@ -110,7 +110,7 @@ func _on_duplicate() -> void:
 	var it := item()
 	if it == null:
 		return
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var id := w.unique_item_id(it.name + " copy")
 	w.add_item(it.duplicate_as(id, it.name + " copy"))
 	selection.select(id)
@@ -123,7 +123,7 @@ func _on_delete() -> void:
 	if it == null:
 		return
 	var label := it.name
-	editor.wardrobe.remove_item(it.id)                   # (it comes off every character that wore it)
+	editor.game_file.remove_item(it.id)                   # (it comes off every character that wore it)
 	selection.select(NONE_ID)
 	commit("Delete %s" % label)
 	refresh()

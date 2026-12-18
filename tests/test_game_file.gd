@@ -1,21 +1,21 @@
 @tool
-class_name TestWardrobe
+class_name TestGameFile
 extends RefCounted
 
-## SPEC.md section 12: "Wardrobe file round-trips unchanged (save -> load ->
+## SPEC.md section 12: "Game file round-trips unchanged (save -> load ->
 ## save is identical)." Plus the section 7 model rules: the mirror flag is not
 ## destructive, palettes resolve, and an outfit records items and palettes.
 
-const TEMP_PATH := "user://test_wardrobe_round_trip.json"
+const TEMP_PATH := "user://test_game_file_round_trip.chargame"
 
 
 static func run(t: TestReport) -> void:
-	t.group("wardrobe: round-trip")
-	var original := Wardrobe.create_default()
+	t.group("game file: round-trip")
+	var original := GameFile.create_default()
 	var first := original.to_text()
 
-	var reloaded := Wardrobe.from_json(original.to_json())
-	t.check(reloaded != null, "a wardrobe reloads from its own JSON")
+	var reloaded := GameFile.from_json(original.to_json())
+	t.check(reloaded != null, "a game file reloads from its own JSON")
 	if reloaded == null:
 		return
 	t.check(reloaded.to_text() == first,
@@ -24,27 +24,28 @@ static func run(t: TestReport) -> void:
 
 	# And through the disk, which is what the requirement actually means.
 	var error := original.save_to(TEMP_PATH)
-	t.check(error.is_empty(), "the wardrobe saves to disk", error)
-	var from_disk := Wardrobe.load_from(TEMP_PATH)
-	t.check(from_disk != null, "the wardrobe loads back from disk")
+	t.check(error.is_empty(), "the game file saves to disk", error)
+	var from_disk := GameFile.load_from(TEMP_PATH)
+	t.check(from_disk != null, "the game file loads back from disk")
 	if from_disk != null:
 		t.check(from_disk.to_text() == first, "the file on disk round-trips unchanged")
 		var second_error := from_disk.save_to(TEMP_PATH)
 		t.check(second_error.is_empty(), "it saves again", second_error)
 		var text_on_disk := ""
-		var handle := FileAccess.open(TEMP_PATH, FileAccess.READ)
-		if handle != null:
-			text_on_disk = handle.get_as_text()
-			handle.close()
-		t.check(text_on_disk == first, "the bytes on disk match the first write")
+		var zip := ZIPReader.new()
+		if zip.open(TEMP_PATH) == OK:
+			text_on_disk = zip.read_file(GameFile.GAME_JSON).get_string_from_utf8()
+			zip.close()
+		t.check(text_on_disk == first, "the game.json in the file on disk matches the first write")
 	DirAccess.remove_absolute(TEMP_PATH)
+	_one_file_a_game(t)
 
-	# The default wardrobe is the easy case: every field in it is one that
+	# The default game file is the easy case: every field in it is one that
 	# from_json casts back. A real file also has special items, whose free-form
 	# parameters are not cast, plus every non-default setting. That is where
 	# the round-trip actually broke (an int 1 came back as 1.0).
-	t.group("wardrobe: round-trip of a full file")
-	var full := Wardrobe.create_default()
+	t.group("game file: round-trip of a full file")
+	var full := GameFile.create_default()
 	var skirt := GarmentItem.create("skirt", "Skirt", "bottom")
 	skirt.add_special("skirt")
 	skirt.set_special_param(0, "flare", 3)
@@ -72,21 +73,21 @@ static func run(t: TestReport) -> void:
 	])
 
 	var once := full.to_text()
-	var twice := Wardrobe.from_json(JSON.parse_string(once)).to_text()
-	var thrice := Wardrobe.from_json(JSON.parse_string(twice)).to_text()
+	var twice := GameFile.from_json(JSON.parse_string(once)).to_text()
+	var thrice := GameFile.from_json(JSON.parse_string(twice)).to_text()
 	t.check(twice == once, "a file with special items round-trips byte for byte",
 		"first difference at line %d" % _first_difference(once, twice))
 	t.check(thrice == twice, "and stays identical on every further round-trip")
 
 	# Through the disk as well, since that is what the requirement means.
-	var path2 := "user://test_wardrobe_full.json"
-	t.check(full.save_to(path2).is_empty(), "the full wardrobe saves")
-	var back := Wardrobe.load_from(path2)
+	var path2 := "user://test_game_file_full.chargame"
+	t.check(full.save_to(path2).is_empty(), "the full game file saves")
+	var back := GameFile.load_from(path2)
 	t.check(back != null and back.to_text() == once, "and reloads to the same bytes")
 	DirAccess.remove_absolute(path2)
 
 	# The special parameters come back as the type they went in as.
-	var reloaded_skirt := Wardrobe.from_json(JSON.parse_string(once)).item("skirt")
+	var reloaded_skirt := GameFile.from_json(JSON.parse_string(once)).item("skirt")
 	t.check_equal(typeof(reloaded_skirt.special_params(0)["flare"]), TYPE_INT,
 		"an int parameter reloads as an int, not a float")
 
@@ -165,9 +166,9 @@ static func run(t: TestReport) -> void:
 				var eye_named := String((original.eye_sets[id] as EyeSet).palettes[palette][role])
 				listed = listed and (GameColors.has(eye_named) or eye_named == GameColors.REF_EYE)
 	t.check(listed and not original.to_json().has("palette") and not original.to_json().has("colors"),
-		"every color the starter wardrobe uses is one of the 64, and its file has no color list of its own")
+		"every color the starter game file uses is one of the 64, and its file has no color list of its own")
 
-	t.group("wardrobe: items and palettes")
+	t.group("game file: items and palettes")
 	var tunic := original.item("tunic")
 	t.check(tunic != null, "the starter tunic is present")
 	if tunic == null:
@@ -189,7 +190,7 @@ static func run(t: TestReport) -> void:
 	t.check_near(tones[0].r, base.r + (1.0 - base.r) * GameColors.GARMENT_LIGHT_LIFT,
 		"light lifts the base 28 per cent toward white")
 
-	t.group("wardrobe: the mirror flag is not destructive")
+	t.group("game file: the mirror flag is not destructive")
 	var item := GarmentItem.create("sash", "Sash", "accessory")
 	item.roles = ["cloth"]
 	item.palettes = {"default": {"cloth": "brown 5"}}
@@ -209,7 +210,7 @@ static func run(t: TestReport) -> void:
 	t.check(item.coverage.has("lower_chest.R.F"),
 		"turning mirror on and off again kept the right-side work")
 
-	t.group("wardrobe: outfits")
+	t.group("game file: outfits")
 	var names := original.outfit_names()
 	t.check(not names.is_empty(), "there is a starter outfit")
 	if not names.is_empty():
@@ -226,12 +227,12 @@ static func run(t: TestReport) -> void:
 	# An outfit that names a deleted item must not break on load.
 	original.save_outfit("test", [{"item": "ghost", "palette": "default"}])
 	t.check_equal(original.outfit("test").size(), 0,
-		"an outfit silently drops items that are no longer in the wardrobe")
+		"an outfit silently drops items that are no longer in the game file")
 
-	t.group("wardrobe: refuses what it should")
-	t.check(Wardrobe.from_json({"format": "something else"}) == null,
-		"a file that is not a wardrobe is refused")
-	t.check(Wardrobe.from_json({"format": Wardrobe.FORMAT, "version": 999}) == null,
+	t.group("game file: refuses what it should")
+	t.check(GameFile.from_json({"format": "something else"}) == null,
+		"a file that is not a game file is refused")
+	t.check(GameFile.from_json({"format": GameFile.FORMAT, "version": 999}) == null,
 		"a file from a newer version is refused rather than half-read")
 
 
@@ -242,3 +243,50 @@ static func _first_difference(a: String, b: String) -> int:
 		if la[i] != lb[i]:
 			return i + 1
 	return mini(la.size(), lb.size()) + 1
+
+
+
+## A game file is one .chargame for each game (owner, 2026-12): a ZIP of its game.json and its animation clips, the
+## lightest compression. An older file (its JSON alone) opens with the starter clips and is saved as a .chargame
+## beside it.
+static func _one_file_a_game(t: TestReport) -> void:
+	t.group("game file: one .chargame for each game, its clips in it")
+	var g := GameFile.create_default()
+	var starters := GameFile.starter_clips()
+	t.check(not starters.is_empty() and g.clips.keys().size() == starters.size(),
+		"a new game starts with the starter clips (%d)" % starters.size())
+	g.clips = {"wave": String(starters.values()[0])}
+	var plain := "user://test_one_game"
+	var err := g.save_to(plain)
+	var path := plain + ".chargame"
+	var zip := ZIPReader.new()
+	var opened := zip.open(path) == OK
+	var names: Array = Array(zip.get_files()).filter(func(n: String) -> bool: return not n.ends_with("/")) if opened else []
+	names.sort()
+	if opened:
+		zip.close()
+	t.check(err == "" and g.path == path and names == ["animations/wave.json", "game.json"],
+		"saved, .chargame added to a path without it: a ZIP of game.json and animations/<id>.json", "%s %s" % [err, names])
+	var back := GameFile.load_from(path)
+	t.check(back != null and back.clips.keys() == ["wave"] and back.clips["wave"] == g.clips["wave"] and not back.dirty
+		and back.to_text() == g.to_text() and back.display_path() == "test_one_game",
+		"opened again: the same game file and clips, nothing unsaved, named by its file")
+	MotionClips.use(back)
+	t.check(MotionClips.names() == ["wave"], "the clips played are the game file's own")
+	MotionClips.use(null)
+	DirAccess.remove_absolute(path)
+
+	var old_path := "user://test_older.vxwardrobe.json"
+	JsonIO.write_dict(old_path, g.to_json().merged({"format": GameFile.OLD_FORMAT, "version": 30}, true))
+	var old := GameFile.load_from(old_path)
+	t.check(old != null and old.path == "user://test_older.chargame" and old.on_disk == old_path and old.dirty
+		and old.clips.size() == starters.size(),
+		"an older file opens with the starter clips, to be saved as a .chargame beside it (unsaved until then)")
+	DirAccess.remove_absolute(old_path)
+	var junk := "user://test_not_a_game.chargame"
+	var f := FileAccess.open(junk, FileAccess.WRITE)
+	f.store_string("not a zip")
+	f.close()
+	t.check(GameFile.load_from(junk) == null and GameFile.last_error() != "", "a file that is not a ZIP is refused, saying why",
+		GameFile.last_error())
+	DirAccess.remove_absolute(junk)

@@ -56,7 +56,7 @@ func _initialize() -> void:
 		_report.failed += _library.errors.size()
 	# Ordered so a foundational failure is reported before what it would break.
 	TestAxes.run(_report, _library)
-	TestWardrobe.run(_report)
+	TestGameFile.run(_report)
 	TestModel.run(_report, _library)
 	TestLowpoly.run(_report)
 	TestCharacters.run(_report, _library)

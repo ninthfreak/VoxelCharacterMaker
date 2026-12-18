@@ -66,8 +66,8 @@ func _group() -> Archetype:
 	return workspace.archetype()
 
 
-func _wardrobe() -> Wardrobe:
-	return workspace.editor.wardrobe
+func _game_file() -> GameFile:
+	return workspace.editor.game_file
 
 
 # ------------------------------------------------------------ the model ---
@@ -108,7 +108,7 @@ func _condition_words(key: String) -> String:
 ## The items the group's kit puts in a place (all of them, for ""), by id, in the order they are met.
 func _kit_items(place: String = "") -> Array[String]:
 	var out: Array[String] = []
-	for entry in Archetype.kit_said(_wardrobe().archetypes, _group()):
+	for entry in Archetype.kit_said(_game_file().archetypes, _group()):
 		var slot: Dictionary = (entry as Array)[0]
 		if not place.is_empty() and String(slot["at"]) != place:
 			continue
@@ -128,8 +128,8 @@ func _choices(key: String, also: Array = []) -> Array:
 			if id is String and not ids.has(id):
 				ids.append(String(id))
 		for id in ids:
-			var item := _wardrobe().item(id)
-			out.append({"value": id, "label": item.name if item != null else "%s (not in the wardrobe)" % id})
+			var item := _game_file().item(id)
+			out.append({"value": id, "label": item.name if item != null else "%s (not in the game file)" % id})
 		return out
 	var spec: Array = []
 	for value in also:
@@ -191,7 +191,7 @@ func show_rules() -> void:
 	headings.clear()
 	if a != null:
 		var last: Archetype = null
-		for entry in Archetype.rules_said(_wardrobe().archetypes, a):
+		for entry in Archetype.rules_said(_game_file().archetypes, a):
 			var rule: Dictionary = (entry as Array)[0]
 			var by: Archetype = (entry as Array)[1]
 			var index := a.rules.find(rule) if by == a else -1

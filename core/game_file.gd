@@ -1,8 +1,8 @@
 @tool
-class_name Wardrobe
+class_name GameFile
 extends RefCounted
 
-## The one wardrobe file (SPEC.md section 7.1).
+## The one game file (SPEC.md section 7.1).
 ##
 ## Everything a character wears lives here: every clothing item, every feature
 ## (face accessories), every held item, every eye set, the saved outfits and the
@@ -31,7 +31,7 @@ extends RefCounted
 ##      how they were worn then, so nothing made before looks different.
 ##   6  the colors are the game's fixed list (GameColors), so the file has no color list of its own; an item's sets of
 ##      colors are its "palettes" (before: "colourways"), and a worn entry names a "palette". American spelling in the
-##      keys. An older file is brought up to this by WardrobeUpgrade as it is read: every color it used becomes the
+##      keys. An older file is brought up to this by GameFileUpgrade as it is read: every color it used becomes the
 ##      nearest of the list.
 ##   7  a saved character has a "hair_color" and an "eye_color" of its own (owner, 2026-12: "treat hair like skin"): a
 ##      natural one by name, or one of the game's colors. The hair and an eye set's iris follow them (the color
@@ -103,12 +103,27 @@ extends RefCounted
 ##  30  a face mask texture is a finer picture (owner, 2026-12; MaskPaint): 128 by 120 pixels, kept as "runs" (a
 ##      row's runs of one color: a count and a letter). An older file's texture ("rows": 30 strings of 32 squares) is
 ##      read as the same drawing, each square 4 by 4 pixels.
+##  31  a game file is one file for each game (owner, 2026-12: "This editor is enough to be the source of assets for
+##      multiple games, so saving needs to be per game"): a ZIP with its own ending, .chargame, the lightest
+##      compression, holding "game.json" (all of the above; format "chargame") and "animations/<id>.json" (the game's
+##      animation clips, MotionClips). An older file was the JSON alone (format "voxel_wardrobe", ".vxwardrobe.json"):
+##      it opens with the starter clips (STARTER_CLIPS), and is saved as a .chargame beside it.
+##
+## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
-## The file's format name, from when the characters were voxels; kept so that every wardrobe file saved since still
-## opens (lowpoly/ checks it too).
-const FORMAT := "voxel_wardrobe"
-const VERSION := 30                 ## 30: finer mask textures (29: genitals; 28: muscle lines; 27: archetypes...)
-const DEFAULT_EXTENSION := "vxwardrobe.json"
+## The format name of game.json in a .chargame (lowpoly/ checks it too).
+const FORMAT := "chargame"
+## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
+const OLD_FORMAT := "voxel_wardrobe"
+const VERSION := 31                 ## 31: a .chargame, with its clips (30: finer mask textures; 29: genitals...)
+const EXTENSION := "chargame"
+## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
+const GAME_JSON := "game.json"
+const CLIPS_IN := "animations/"
+## The clips a new game starts with, and an older file opens with (they were the editor's own until version 31).
+const STARTER_CLIPS := "res://assets/lowpoly/animations"
+## ZIPPacker's lightest compression (owner, 2026-12: "Lightest compression"): a third of the size for milliseconds.
+const COMPRESSION := 1
 
 signal changed
 
@@ -137,13 +152,20 @@ var gas_palettes: Dictionary = {}
 ## with a full-face mask names one, or a built-in texture (MaskSettings.BUILT_IN_TEXTURES), whose names are not used.
 var mask_textures: Dictionary = {}
 
+## The game's animation clips: id -> the clip's file text (MotionClips.to_text). Not in the JSON: each is a file of its
+## own in the .chargame. Not undone by Ctrl+Z (MotionClips.write and remove change it at once and mark it unsaved).
+var clips: Dictionary = {}
+
+## Where it is saved to (a .chargame); and the file it was last read from or saved to, which for an older file opened
+## and not yet saved is that file (the editor reopens it).
 var path: String = ""
+var on_disk: String = ""
 var dirty: bool = false
 
 
-## A wardrobe with starter content, the game's standard open eye among it.
-static func create_default() -> Wardrobe:
-	var w := Wardrobe.new()
+## A game file with starter content, the game's standard open eye among it.
+static func create_default() -> GameFile:
+	var w := GameFile.new()
 	w._add_starter_clothes()
 	w._add_starter_features()
 	var standard := EyeSet.standard()
@@ -151,8 +173,21 @@ static func create_default() -> Wardrobe:
 	w._add_starter_characters()
 	w._add_starter_masks()
 	w.archetypes = Archetype.all_from_json(Archetype.STARTERS)
+	w.clips = starter_clips()
 	w.dirty = false
 	return w
+
+
+## The starter clips: id -> file text.
+static func starter_clips() -> Dictionary:
+	var out := {}
+	var d := DirAccess.open(STARTER_CLIPS)
+	if d == null:
+		return out
+	for file in d.get_files():
+		if file.ends_with(".json"):
+			out[file.get_basename()] = FileAccess.get_file_as_string(STARTER_CLIPS.path_join(file))
+	return out
 
 
 ## The Misc tab's starters: four gas mask palettes, two painted textures.
@@ -646,7 +681,7 @@ func outfit_names() -> Array[String]:
 
 
 ## An outfit as a list of {"item": id, "palette": name}, items missing from
-## the wardrobe dropped.
+## the game file dropped.
 func outfit(name: String) -> Array:
 	var out: Array = []
 	for entry in (outfits.get(name, []) as Array):
@@ -808,7 +843,7 @@ func reid_archetype(old_id: String, new_id: String) -> String:
 	return new_id
 
 
-## A person of an archetype: a character of its own, not added to the wardrobe; the same number gives the same
+## A person of an archetype: a character of its own, not added to the game file; the same number gives the same
 ## person (Archetype.roll). Null if there is no such archetype.
 func roll(archetype_id: String, number: int) -> CharacterDef:
 	return Archetype.roll(archetypes, archetype_id, number, self)
@@ -966,20 +1001,20 @@ static func _from_old_hair(c: CharacterDef, it: GarmentItem, palette: String, ve
 		c.hair_color = hair_color
 
 
-static func from_json(data: Dictionary) -> Wardrobe:
-	if String(data.get("format", "")) != FORMAT:
-		push_error("not a wardrobe file (format is '%s')" % data.get("format", ""))
+static func from_json(data: Dictionary) -> GameFile:
+	if not (String(data.get("format", "")) in [FORMAT, OLD_FORMAT]):
+		push_error("not a game file (format is '%s')" % data.get("format", ""))
 		return null
 	var version := int(data.get("version", 0))
 	if version > VERSION:
-		push_error("wardrobe file version %d is newer than this build understands (%d)"
+		push_error("game file version %d is newer than this build understands (%d)"
 			% [version, VERSION])
 		return null
 
-	if version < WardrobeUpgrade.VERSION:
-		data = WardrobeUpgrade.to_current(data)
+	if version < GameFileUpgrade.VERSION:
+		data = GameFileUpgrade.to_current(data)
 
-	var w := Wardrobe.new()
+	var w := GameFile.new()
 	var dropped := {}                                    ## hair items of an older file: hair is no item now (version 14)
 	var raw_items: Dictionary = data.get("items", {})
 	for item_id in raw_items.keys():
@@ -1077,28 +1112,104 @@ static func from_json(data: Dictionary) -> Wardrobe:
 	return w
 
 
-static func load_from(p_path: String) -> Wardrobe:
-	var data := JsonIO.read_dict(p_path)
-	if data.is_empty():
+static var _last_error := ""
+
+
+## What went wrong with the last load_from, for the person.
+static func last_error() -> String:
+	return _last_error
+
+
+## A .chargame by its path; or an older file (its JSON alone), which comes with the starter clips, its path set to a
+## .chargame beside it and marked unsaved, so that Save writes the new file and leaves the old one as it was. Null if
+## it cannot be read (last_error says why).
+static func load_from(p_path: String) -> GameFile:
+	_last_error = ""
+	if not p_path.ends_with("." + EXTENSION):
+		var data := JsonIO.read_dict(p_path)
+		if data.is_empty():
+			_last_error = JsonIO.last_error()
+			return null
+		var old := GameFile.from_json(data)
+		if old == null:
+			_last_error = "not a game file"
+			return null
+		old.clips = starter_clips()
+		old.path = as_chargame(p_path)
+		old.on_disk = p_path
+		old.dirty = true
+		return old
+	var zip := ZIPReader.new()
+	if zip.open(p_path) != OK:
+		_last_error = "not found, or not a .chargame (a ZIP)"
 		return null
-	var w := Wardrobe.from_json(data)
-	if w != null:
-		w.path = p_path
+	var text := zip.read_file(GAME_JSON).get_string_from_utf8() if zip.file_exists(GAME_JSON) else ""
+	var parsed: Variant = JSON.parse_string(text) if not text.is_empty() else null
+	if not (parsed is Dictionary):
+		zip.close()
+		_last_error = "it has no %s, or it is not JSON" % GAME_JSON
+		return null
+	var w := GameFile.from_json(parsed)
+	if w == null:
+		zip.close()
+		_last_error = "its %s is not a game file this version reads" % GAME_JSON
+		return null
+	for name in zip.get_files():
+		if name.begins_with(CLIPS_IN) and name.ends_with(".json"):
+			w.clips[name.trim_prefix(CLIPS_IN).get_basename()] = zip.read_file(name).get_string_from_utf8()
+	zip.close()
+	w.path = p_path
+	w.on_disk = p_path
+	w.dirty = false
 	return w
 
 
-## Save to `path`, or to a new path. Returns "" on success, else the error.
+## An older file's path as a .chargame beside it: "heroes.vxwardrobe.json" is "heroes.chargame".
+static func as_chargame(p_path: String) -> String:
+	var base := p_path.get_file()
+	for ending in [".vxwardrobe.json", ".json"]:
+		if base.ends_with(ending):
+			base = base.trim_suffix(ending)
+			break
+	return p_path.get_base_dir().path_join(base + "." + EXTENSION)
+
+
+## Save to `path`, or to a new path (".chargame" added if it has another ending). Returns "" on success, else the
+## error. Written to a file beside it first, which then takes its place: a failed save leaves the last one whole.
 func save_to(p_path: String = "") -> String:
 	var target := p_path if not p_path.is_empty() else path
 	if target.is_empty():
 		return "no path to save to"
-	var err := JsonIO.write_dict(target, to_json())
-	if not err.is_empty():
-		return err
+	if not target.ends_with("." + EXTENSION):
+		target += "." + EXTENSION
+	var part := target + ".part"
+	var zip := ZIPPacker.new()
+	zip.compression_level = COMPRESSION
+	if zip.open(part) != OK:
+		return "could not write %s" % part
+	_add(zip, GAME_JSON, to_text())
+	var ids := clips.keys()
+	ids.sort()
+	for id in ids:
+		_add(zip, CLIPS_IN + String(id) + ".json", String(clips[id]))
+	if zip.close() != OK:
+		return "could not finish writing %s" % part
+	if FileAccess.file_exists(target):
+		DirAccess.remove_absolute(target)
+	var err := DirAccess.rename_absolute(part, target)
+	if err != OK:
+		return "could not put %s in place (error %d)" % [target.get_file(), err]
 	path = target
+	on_disk = target
 	dirty = false
 	changed.emit()
 	return ""
+
+
+static func _add(zip: ZIPPacker, name: String, text: String) -> void:
+	zip.start_file(name)
+	zip.write_file(text.to_utf8_buffer())
+	zip.close_file()
 
 
 ## The serialized text, for the unsaved-changes check and the round-trip test.
@@ -1111,7 +1222,8 @@ func mark_dirty() -> void:
 	changed.emit()
 
 
+## The game's name: its file's, without the ending.
 func display_path() -> String:
 	if path.is_empty():
-		return "(unsaved wardrobe)"
-	return path.get_file()
+		return "(a new game, not saved)"
+	return path.get_file().trim_suffix("." + EXTENSION)

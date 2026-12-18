@@ -7,7 +7,7 @@ extends RefCounted
 ## CharacterDef, built and shown as any other, and the same number always gives the same person. The game keeps one
 ## number for each background character, not the character.
 ##
-## Archetypes are kept in the wardrobe file (version 27; Wardrobe.archetypes, Wardrobe.roll), and the game builds a
+## Archetypes are kept in the game file (version 27; GameFile.archetypes, GameFile.roll), and the game builds a
 ## person from one (GameCharacter.setup_rolled). They are made on the editor's Archetypes tab.
 ##
 ## Groups. An archetype can stand under another (`parent`): it takes everything from the group above and says only
@@ -88,7 +88,7 @@ const PLACES := {"right_hand": ["right_hand_id", "right_hand_palette"], "left_ha
 	"left_hip": ["left_hip_id", "left_hip_palette"], "right_hip": ["right_hip_id", "right_hip_palette"],
 	"back": ["back_id", "back_palette"]}
 
-## The starter wardrobe's: everyone, with the rules for what goes together, and a villager under it in the starter
+## The starter game file's: everyone, with the rules for what goes together, and a villager under it in the starter
 ## clothes. Examples of what an archetype holds, and something for the game to roll from the first run. How common
 ## a choice is, is one of the editor's five steps (HowCommon: 1 rare, 2 less, 4 usual, 8 more, 16 most); a file
 ## may hold any number, and the editor shows the nearest step.
@@ -254,7 +254,7 @@ func same_as(other: Archetype) -> bool:
 	return other != null and to_json() == other.to_json()
 
 
-## An item was deleted from the wardrobe: no piece and no rule names it any more. A choice that was only that item
+## An item was deleted from the game file: no piece and no rule names it any more. A choice that was only that item
 ## is nothing now.
 func drop_item(item_id: String) -> void:
 	for slot in kit:
@@ -384,8 +384,8 @@ static func cleaned_rule(raw: Variant) -> Dictionary:
 
 
 ## A person of this kind: a character of its own (id `group id`_`number`, named as the group it landed in), not
-## added to the wardrobe. The same number gives the same person. Null if there is no such group.
-static func roll(all: Dictionary, group_id: String, number: int, wardrobe: Wardrobe) -> CharacterDef:
+## added to the game file. The same number gives the same person. Null if there is no such group.
+static func roll(all: Dictionary, group_id: String, number: int, game_file: GameFile) -> CharacterDef:
 	var leaf := landed(all, group_id, number)
 	if leaf == null:
 		return null
@@ -429,7 +429,7 @@ static func roll(all: Dictionary, group_id: String, number: int, wardrobe: Wardr
 		if not pieces is Array:
 			continue
 		for piece in (pieces as Array):
-			var item := wardrobe.item(String((piece as Dictionary)["item"])) if wardrobe != null else null
+			var item := game_file.item(String((piece as Dictionary)["item"])) if game_file != null else null
 			if item == null:
 				continue
 			var palette := _palette(item, (piece as Dictionary).get("palettes", []), only, rng)
@@ -438,7 +438,7 @@ static func roll(all: Dictionary, group_id: String, number: int, wardrobe: Wardr
 			else:
 				c.set(String(PLACES[place][0]), item.id)
 				c.set(String(PLACES[place][1]), palette)
-	if wardrobe != null and HeldItemShape.two_handed(wardrobe.item(c.right_hand_id)):
+	if game_file != null and HeldItemShape.two_handed(game_file.item(c.right_hand_id)):
 		c.left_hand_id = ""                                # what takes both hands leaves the other with nothing
 		c.left_hand_palette = ""
 	return c.duplicate_as(c.id, c.name)                  # as a file's character is read: every number within its ends

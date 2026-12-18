@@ -1,6 +1,6 @@
-"""Garments from the project's wardrobe file onto a region-tagged low-poly body.
+"""Garments from the project's game file onto a region-tagged low-poly body.
 
-It reads the project's own wardrobe JSON (items with coverage = {region key: {role, bulk}}, mirror flag, draw
+It reads the project's own game file JSON (items with coverage = {region key: {role, bulk}}, mirror flag, draw
 order, palettes, special shapes, outfits) and applies the parametric rules of SPEC 7.3 to polygons instead of voxels:
 
   1  bulk 0 recolors the body's own polygons; bulk N lifts them N units off the body
@@ -54,10 +54,10 @@ def hex_rgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
-class Wardrobe:
+class GameFile:
     def __init__(self, path):
         d = json.load(open(path))
-        assert d["format"] == "voxel_wardrobe"
+        assert d["format"] in ("voxel_wardrobe", "chargame")
         import game                                                # the game's 64 colors, by name: its list, not a copy
         self.colors = {k: tuple(v) for k, v in game.tables()["colors"].items()}
         self.items = d["items"]; self.outfits = d["outfits"]
@@ -386,11 +386,11 @@ def pose_heights(body):
     return 0.5 * (pv["thigh_L"][2] + pv["thigh_R"][2]), 0.5 * (pv["shin_L"][2] + pv["shin_R"][2])
 
 
-def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, brow=None, mouth=None, special_shapes=True,
+def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, brow=None, mouth=None, special_shapes=True,
           hair=None, masked=False, age="none", muscle="none", genitals="none"):
     """A figure, dressed. Returns a Look.
-    worn      [(item id, palette)] from the wardrobe's items
-    features  [(feature id, palette)] from its features: hair, facial hair (Wardrobe.facial_hair makes any)
+    worn      [(item id, palette)] from the game file's items
+    features  [(feature id, palette)] from its features: hair, facial hair (GameFile.facial_hair makes any)
               On a child, facial hair and a beard that hangs are left out (owner, 2026-12, of a child with a full
               beard: "This combination should never work"; CHILD_HAS_NO, LowpolyAssembler)
     hair      the character's hair color, by name: one of the game's natural hair colors or one of its 64 (the game's
@@ -420,7 +420,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     tables = []
     import skin as skin_marks
     if skin_marks.is_child(body):                                    # a child has no facial hair, whatever is asked for
-        features = [(i, pal) for i, pal in features if wardrobe.features[i][0] not in CHILD_HAS_NO]
+        features = [(i, pal) for i, pal in features if game_file.features[i][0] not in CHILD_HAS_NO]
         age = "none"                                                 # nor age lines, on its face or its body
 
     def game_tables():                                               # only fetched when a face or a skin tone needs them
@@ -435,7 +435,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     # the character's hair (hair.py), and whether there is hair on the sides of the head (the sideburns then run up into it)
     cut = None
     for i, _ in features:
-        for sp in wardrobe.features[i][1].get("specials", []):
+        for sp in game_file.features[i][1].get("specials", []):
             if sp["type"] == "hair": cut = hair_parts.clean(sp.get("params", {}), masked)
     wears_hair = cut is not None and cut["cut_sides"] != hair_parts.NONE
 
@@ -448,7 +448,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         if name == "@stubble":
             t = game_tables()
             return tuple(t["hair"][hair or t["default_hair"]]["stubble"][tone or t["default_skin"]])
-        return wardrobe.colors[name]
+        return game_file.colors[name]
 
     polys = list(body["polys"])
     layers = []; shapes = []; whiskers = []; scalp = None            # scalp: (the hair's colors, its id), when hair is worn
@@ -457,10 +457,10 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     cuts = []                                                        # what is cut into the front of the torso (front.py)
     known = set(lb.all_region_keys())
     # (the item, its id, its palette, its layer's number: -1 for a feature, which is under all clothing)
-    wearing = [(wardrobe.items[i], i, pal, LAYERS.index(wardrobe.items[i].get("layer", "clothes"))) for i, pal in worn] \
-        + [(wardrobe.features[i][1], i, pal, FEATURE_RANK) for i, pal in features]
+    wearing = [(game_file.items[i], i, pal, LAYERS.index(game_file.items[i].get("layer", "clothes"))) for i, pal in worn] \
+        + [(game_file.features[i][1], i, pal, FEATURE_RANK) for i, pal in features]
     for it, item_id, pal, rank in wearing:
-        colors = {role: color_of(name) for role, name in it["palettes"][pal].items() if name.startswith("@") or name in wardrobe.colors}
+        colors = {role: color_of(name) for role, name in it["palettes"][pal].items() if name.startswith("@") or name in game_file.colors}
         cov = resolve(it)
         if it.get("made_of_parts", False): hats.append((it, item_id, colors))
         fronts = []
@@ -699,7 +699,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     faced = len(out)
     if eyes is not None or mouth is not None:                        # the face: under hair and hats, which stand in front of it
         import faces
-        face = faces.eyes(game_tables(), wardrobe, skin=tone, hair=hair, brow=brow, **eyes) if eyes is not None else []
+        face = faces.eyes(game_tables(), game_file, skin=tone, hair=hair, brow=brow, **eyes) if eyes is not None else []
         hiding = [shape for parts, length, shape, _, _, _ in whiskers if "mustache" in parts and length != "stubble"]
         hides = bool(hiding) and head is not None
         if mouth is not None: face += faces.lower_face(game_tables(), mouth, skin=tone, cover=facial_hair.cover(hiding[0]) if hides else ())

@@ -5,7 +5,7 @@ extends Workspace
 ## The Animations tab: the clips the game plays by name, and the way a new one is made from a motion file.
 ##
 ## The list holds every clip: the six keyed in code (Animations), marked built in, then the ones kept as files
-## (MotionClips; assets/lowpoly/animations/, one clip a file). A click on one plays it on the current character, on
+## (MotionClips; in the game file, one clip a file in its .chargame). A click on one plays it on the current character, on
 ## the stand's body; one that does not loop plays again after a moment.
 ##
 ## Bring in motion files reads COLLADA (.dae) files as Mixamo writes them (ColladaMotion) and fits each to the
@@ -14,15 +14,15 @@ extends Workspace
 ## with the editor's own state. A clip is named after its file; its id, which is what the game plays, is made then
 ## and does not change. A file brought in again replaces its clip.
 ##
-## What can be changed of a brought-in clip, each written to its file at once: its name; whether it loops; which
-## way it faces (as its file has it, or turned so that the hips face ahead: a sneak along a wall is recorded with
-## the body turned right round); and it can be removed. The clips are files of their own, not part of the wardrobe:
-## undo does not reach them, so removing one asks first.
+## What can be changed of a brought-in clip, each put in the game file at once (unsaved until File > Save): its name;
+## whether it loops; which way it faces (as its file has it, or turned so that the hips face ahead: a sneak along a
+## wall is recorded with the body turned right round); and it can be removed. Undo does not reach the clips, so
+## removing one asks first.
 
 const PAGE := "Clips"
 const NOTE := "The game plays these by name. Click one to watch it."
 const NOTE_TIP := "A motion file is a COLLADA (.dae) file as Mixamo writes it. Each is fitted to the character's " \
-	+ "parts and kept as a clip in assets/lowpoly/animations/, where the game reads it."
+	+ "parts and kept as a clip in the game file (saved with File > Save), where the game reads it."
 const BRING_TIP := "Choose one or more motion files (.dae). Each becomes a clip named after its file. A file brought " \
 	+ "in again replaces its clip."
 const BUILT_IN := "Built in: this clip is keyed in code, not made from a motion file. It cannot be changed here."
@@ -216,7 +216,7 @@ func _refresh_chosen() -> void:
 	_facing_pick.disabled = not file
 	_facing_pick.tooltip_text = FACING_TIP if file else BUILT_IN
 	_remove.disabled = not file
-	_remove.tooltip_text = "Remove this clip: its file is deleted, and the game can no longer play it. The motion " \
+	_remove.tooltip_text = "Remove this clip: it is taken out of the game file, and the game can no longer play it. The motion " \
 		+ "file it came from is not touched." if file else BUILT_IN
 	_about.text = about(chosen)
 	_guard -= 1

@@ -3,7 +3,7 @@ patches.
 
 WHAT is shown comes from the game, not from here (game.py), as on the voxel faces (SPEC 5):
 
-  an eye set     the open eye, drawn once per eye in the eye box's cells, from the wardrobe file. What is taken from
+  an eye set     the open eye, drawn once per eye in the eye box's cells, from the game file. What is taken from
                  the drawing is how much of the box it fills and where its iris sits.
   a palette    which of the game's colors each of its roles takes (white, iris, line). The iris follows the
                  character's eye color unless the set gives it one; the lash line takes the "line" color
@@ -359,7 +359,7 @@ def place(pieces, eye, box, bend=None, lift=LIFT, size=None):
     return [(pts, role) for pts, (_, role) in zip(_on_face([p for p, _ in kept], bend, lift), kept)]
 
 
-def eyes(tables, wardrobe, eye_set="standard", palette="default", lids=None, skin=None, hair=None, brow=None, color=None,
+def eyes(tables, game_file, eye_set="standard", palette="default", lids=None, skin=None, hair=None, brow=None, color=None,
          bend=None, size=None, long_lashes=False):
     """Both eyes with their brows on a head: [dict(pts, rgb, role, unlit)].
     lids: a lid state's name (the game's default if None), or "" for the eye wide open with no brow.
@@ -370,10 +370,10 @@ def eyes(tables, wardrobe, eye_set="standard", palette="default", lids=None, ski
     t = tables["eyes"]; box = t["box"]; w, h = int(box["w"]), int(box["h"])
     lids = t["default"] if lids is None else lids
     skin = tables["default_skin"] if skin is None else skin
-    es = wardrobe.eye_sets[eye_set]
+    es = game_file.eye_sets[eye_set]
     chosen = es["palettes"][palette if palette in es["palettes"] else sorted(es["palettes"])[0]]
     eye_rgb = tuple(tables["eye_colors"][color or tables["default_eye"]])
-    color = {role: eye_rgb if name == tables["references"]["eye"] else wardrobe.colors[name] for role, name in chosen.items()}
+    color = {role: eye_rgb if name == tables["references"]["eye"] else game_file.colors[name] for role, name in chosen.items()}
     color["pupil"] = tuple(t["pupil"]["color"])
     color["lid"] = tuple(tables["skin"][skin]["lid"])
     color["brow"] = tuple(brow) if brow is not None else tuple(tables["hair"][hair or tables["default_hair"]]["brow"])

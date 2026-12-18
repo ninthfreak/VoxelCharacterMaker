@@ -2,19 +2,19 @@
 class_name TestArchetype
 extends RefCounted
 
-## Archetypes (SPEC.md section 7.8): kinds of person the game makes many of, kept in the wardrobe file, each a recipe
+## Archetypes (SPEC.md section 7.8): kinds of person the game makes many of, kept in the game file, each a recipe
 ## that rolls a character from a number. That they are kept and read back, that a roll is the same each time and
 ## keeps to what the lists and the rules say, that deleting an item or renaming a palette follows into them, and
 ## that the game builds a rolled person as it builds a saved one.
 ##
 ## Nobody here is a child: the starter archetypes roll none, and the child's own tests roll one (tests/test_child.gd).
 
-const TEMP_PATH := "user://test_archetype_wardrobe.json"
+const TEMP_PATH := "user://test_archetype_game_file.chargame"
 const MANY := 300
 
 
 static func run(t: TestReport, library: LowpolyLibrary) -> void:
-	t.group("archetypes: in the wardrobe file")
+	t.group("archetypes: in the game file")
 	_file(t)
 	t.group("archetypes: what a file can get wrong is left out")
 	_cleaning(t)
@@ -32,21 +32,21 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_in_the_game(t, library)
 
 
-## A wardrobe with the starter clothes and these archetypes ({id: its values}) in place of the starters'.
-static func _wardrobe_with(kinds: Dictionary) -> Wardrobe:
-	var w := Wardrobe.create_default()
+## A game file with the starter clothes and these archetypes ({id: its values}) in place of the starters'.
+static func _game_with(kinds: Dictionary) -> GameFile:
+	var w := GameFile.create_default()
 	w.archetypes = Archetype.all_from_json(kinds)
 	return w
 
 
 static func _file(t: TestReport) -> void:
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	t.check(w.archetype("people") != null and w.archetype("villager") != null and w.archetype("villager").parent == "people",
-		"the starter wardrobe has two: people, and a villager under it", ", ".join(w.archetype_ids()))
+		"the starter game file has two: people, and a villager under it", ", ".join(w.archetype_ids()))
 	var data := w.to_json()
-	t.check(int(data["version"]) == Wardrobe.VERSION and Wardrobe.VERSION >= 27 and data.get("archetypes") is Dictionary
-		and (data["archetypes"] as Dictionary).size() == 2, "the file keeps them (version %d)" % Wardrobe.VERSION)
-	var read := Wardrobe.from_json(data)
+	t.check(int(data["version"]) == GameFile.VERSION and GameFile.VERSION >= 27 and data.get("archetypes") is Dictionary
+		and (data["archetypes"] as Dictionary).size() == 2, "the file keeps them (version %d)" % GameFile.VERSION)
+	var read := GameFile.from_json(data)
 	t.check(read != null and read.archetype("villager") != null and read.archetype("villager").same_as(w.archetype("villager"))
 		and read.archetype("people").same_as(w.archetype("people")), "read back, each is as it was")
 	var same := true
@@ -55,7 +55,7 @@ static func _file(t: TestReport) -> void:
 	t.check(same, "and rolls the same twenty people")
 
 	var error := w.save_to(TEMP_PATH)
-	var from_disk := Wardrobe.load_from(TEMP_PATH)
+	var from_disk := GameFile.load_from(TEMP_PATH)
 	t.check(error.is_empty() and from_disk != null and from_disk.to_text() == w.to_text(),
 		"saved to disk and opened again, the file is the same", error)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEMP_PATH))
@@ -63,7 +63,7 @@ static func _file(t: TestReport) -> void:
 	var older := data.duplicate(true)
 	older.erase("archetypes")
 	older["version"] = 26
-	var old := Wardrobe.from_json(older)
+	var old := GameFile.from_json(older)
 	t.check(old != null and old.archetypes.is_empty() and old.character("farmer") != null and old.roll("villager", 1) == null,
 		"a file from before them opens, with none")
 
@@ -141,7 +141,7 @@ static func _cleaning(t: TestReport) -> void:
 
 
 static func _same_each_time(t: TestReport) -> void:
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var people: Array[CharacterDef] = []
 	var kinds := {}
 	var same := true
@@ -153,7 +153,7 @@ static func _same_each_time(t: TestReport) -> void:
 	t.check(same, "villager number 1 to 40: each the same person when rolled again, with its number in its id")
 	t.check(kinds.size() >= 38, "and they are different people", "%d different of 40" % kinds.size())
 	t.check(w.character(people[0].id) == null and w.characters.size() == 4 and not w.dirty,
-		"a rolled person is not added to the wardrobe")
+		"a rolled person is not added to the game file")
 
 	var allowed := true
 	var worn_all := true
@@ -167,7 +167,7 @@ static func _same_each_time(t: TestReport) -> void:
 	t.check(worn_all, "each is dressed from the kit: clothes and boots, nothing in the hand")
 
 	# Each thing is rolled from the number and its own name: a change to one list changes nothing else.
-	var hats := Wardrobe.create_default()
+	var hats := GameFile.create_default()
 	(hats.archetype("villager").kit as Array).append({"slot": "extra", "at": "worn", "choices": [[[{"item": "cloak"}], 1]]})
 	(hats.archetype("people").people as Dictionary)["ears"] = [["pointed", 1]]
 	var only_that := true
@@ -183,7 +183,7 @@ static func _same_each_time(t: TestReport) -> void:
 	t.check(only_that, "one more slot in the kit and another list of ears: everybody is who they were, but for those")
 
 	# Muscle lines (LowpolySkin; an aspect since version 28): with no list nobody has them, as a new character has none.
-	var lined := Wardrobe.create_default()
+	var lined := GameFile.create_default()
 	(lined.archetype("people").people as Dictionary)["muscle"] = [["slight", 1]]
 	var only_muscle := Archetype.ASPECTS.has("muscle")
 	for i in people.size():
@@ -219,7 +219,7 @@ static func _same_each_time(t: TestReport) -> void:
 		"a choice is a kind, or 'same as body type' or 'other than body type', which are settled from the body type rolled")
 	var came := {}
 	for choice in Archetype.GENITALS_CHOICES:
-		var one := Wardrobe.create_default()
+		var one := GameFile.create_default()
 		(one.archetype("people").people as Dictionary)["genitals"] = [[choice, 4]]
 		var right := true
 		for i in people.size():
@@ -233,7 +233,7 @@ static func _same_each_time(t: TestReport) -> void:
 		came[choice] = right
 	t.check(not came.values().has(false),
 		"a group's own list takes the rule's place: everybody has what it says and is otherwise who they were", str(came))
-	var asked := Wardrobe.create_default()
+	var asked := GameFile.create_default()
 	(asked.archetype("people").rules as Array).append({"when": {"genitals": ["feminine"]}, "is": {"head_shape": [["heart", 4]]}})
 	(asked.archetype("people").rules as Array).append({"when": {"genitals": ["masculine"]}, "is": {"head_shape": [["boxy", 4]]}})
 	var seen := true
@@ -241,7 +241,7 @@ static func _same_each_time(t: TestReport) -> void:
 		var now := asked.roll("villager", i + 1)
 		seen = seen and now.genitals == people[i].genitals and now.head_shape == ("heart" if now.genitals == "feminine" else "boxy")
 	t.check(seen, "a rule can ask what they came out as: a kind, whether or not it is the body type's")
-	var young := Wardrobe.create_default()
+	var young := GameFile.create_default()
 	(young.archetype("people").people as Dictionary)["body_child"] = [[true, 4]]
 	(young.archetype("people").people as Dictionary)["genitals"] = [["masculine", 4]]
 	var no_child_has := true
@@ -260,7 +260,7 @@ static func _among(spec: Array, value: Variant) -> bool:
 
 
 static func _groups(t: TestReport) -> void:
-	var w := _wardrobe_with({
+	var w := _game_with({
 		"guard": {"name": "Guard", "people": {"skin_tone": [["pale", 1]], "hair_color": [["black", 1]], "ears": [["large", 1]],
 				"body_type": {"from": 0, "to": 100}, "body_build": {"from": 0, "to": 100},
 				"head_shape": [["round", 1], ["boxy", 1], ["diamond", 1], ["strong", 1], ["heart", 1]]},
@@ -311,7 +311,7 @@ static func _groups(t: TestReport) -> void:
 
 static func _rules(t: TestReport) -> void:
 	# The starters' rules, on the starter villager.
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var beards_low := 0
 	var beards_high := 0
 	var skirts_high := 0
@@ -343,7 +343,7 @@ static func _rules(t: TestReport) -> void:
 		"%d of %d not" % [old_not_gray, old])
 
 	# Rare, and what a rule does to a group's own list.
-	var rare := _wardrobe_with({
+	var rare := _game_with({
 		"top": {"name": "Top", "people": {"body_type": [[20, 1], [80, 1]], "hair": [["Bun", 1], ["Buzz cut", 1], ["Fade", 1]]},
 			"rules": [
 				{"when": {"body_type": {"from": 60}}, "aspect": "hair", "not": ["Bun"], "times": 0.1},
@@ -375,7 +375,7 @@ static func _rules(t: TestReport) -> void:
 	for word in ["rare", "uncommon", "less", ""]:
 		var rules: Array = [] if word == "" else [{"when": {"body_short": false}, "aspect": "hair", "not": ["Bun"],
 			"times": Archetype.RULE_TIMES[word]}]
-		var thinned := _wardrobe_with({"some": {"name": "Some", "people": {"body_short": [[false, 1]],
+		var thinned := _game_with({"some": {"name": "Some", "people": {"body_short": [[false, 1]],
 			"hair": [["Bun", 1], ["Buzz cut", 1], ["Fade", 1]]}, "rules": rules}})
 		var with_bun := 0
 		for number in range(1, 4 * MANY + 1):
@@ -403,7 +403,7 @@ static func _rules(t: TestReport) -> void:
 
 
 static func _kit(t: TestReport) -> void:
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var staff := GarmentItem.create_held("staff", "Staff")
 	staff.second_grip = {"z": 8.0}
 	w.add_item(staff)
@@ -446,7 +446,7 @@ static func _kit(t: TestReport) -> void:
 
 
 static func _follows(t: TestReport) -> void:
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var text := JsonIO.to_text(w.archetype("villager").to_json()) + JsonIO.to_text(w.archetype("people").to_json())
 	t.check(text.contains("\"skirt\"") and text.contains("\"denim\""), "the starters name a skirt, and trousers in denim")
 	t.check(w.rename_palette("trousers", "denim", "blue jeans"), "the trousers' denim palette is renamed")
@@ -481,12 +481,12 @@ static func _follows(t: TestReport) -> void:
 		var who := w.roll("villager", number)
 		for entry in who.worn:
 			still = still and w.item(String(entry["item"])) != null
-	t.check(still and Wardrobe.from_json(w.to_json()).archetype("villager").same_as(w.archetype("villager")),
+	t.check(still and GameFile.from_json(w.to_json()).archetype("villager").same_as(w.archetype("villager")),
 		"everybody rolled wears only what there is, and the file reads back the same")
 
 
 static func _in_the_game(t: TestReport, library: LowpolyLibrary) -> void:
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var node := GameCharacter.new()
 	var is_built := node.setup_rolled(w, "villager", 7)
 	t.check(is_built and node.figure != null and node.definition != null and node.definition.id == "villager_7"

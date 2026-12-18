@@ -142,10 +142,10 @@ static func _add_item(ed: CharacterEditor, ws: ArchetypesWorkspace, slot_name: S
 	var shown := _slot(ws, slot_name)
 	if shown.is_empty() or choice >= (shown["choices"] as Array).size():
 		return false
-	var held := String(ed.wardrobe.archetype(ws.archetype_id).kit.filter(
+	var held := String(ed.game_file.archetype(ws.archetype_id).kit.filter(
 		func(slot: Dictionary) -> bool: return String(slot["slot"]) == slot_name)[0]["at"]) != Archetype.WORN
 	_press(ed, shown["choices"][choice]["add"])
-	return _pick_step(ed, ws.kit.items_menu, ed.wardrobe.item_ids_by_draw_order(GarmentItem.HELD if held else GarmentItem.CLOTHES).find(item_id))
+	return _pick_step(ed, ws.kit.items_menu, ed.game_file.item_ids_by_draw_order(GarmentItem.HELD if held else GarmentItem.CLOTHES).find(item_id))
 
 
 ## A tick of a set, by its value.
@@ -249,7 +249,7 @@ static func _first_sight(t: TestReport, ed: CharacterEditor) -> void:
 		and ws.people.size() == ArchetypesWorkspace.CROWD, "eight people stand in the view", "%d built" % built)
 	var same := true
 	for i in ws.people.size():
-		same = same and ws.people[i].same_as(ed.wardrobe.roll("people", 1 + i))
+		same = same and ws.people[i].same_as(ed.game_file.roll("people", 1 + i))
 	t.check(same, "they are numbers 1 to 8 of the archetype, as the game would roll them")
 	var pane := ws.view._container.get_global_rect()
 	var inside := true
@@ -305,7 +305,7 @@ static func _by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	TestEditor._fresh(ed)
 	ed.show_tab("Archetypes")
 	var ws := ed.archetypes
-	var w := ed.wardrobe
+	var w := ed.game_file
 	TestEditor._lay_out(ws)
 	var new_button: Button = ws._buttons["New"]
 	t.check(_reachable(ed, new_button), "New is in sight")
@@ -418,7 +418,7 @@ static func _by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	ws.show_section(ArchetypesWorkspace.BODY)
 	# Undo takes the last change back, here as anywhere.
 	ed.undo()
-	t.check(ed.wardrobe.archetype("soldier") != null and ed.wardrobe.archetype("soldier").people.has("hair"), "Ctrl+Z brings the hair back")
+	t.check(ed.game_file.archetype("soldier") != null and ed.game_file.archetype("soldier").people.has("hair"), "Ctrl+Z brings the hair back")
 
 
 ## Groups: New under, how common among its group, Copy, Delete.
@@ -428,7 +428,7 @@ static func _genitals(t: TestReport, ed: CharacterEditor) -> void:
 	TestEditor._fresh(ed)
 	ed.show_tab("Archetypes")
 	var ws := ed.archetypes
-	var people := ed.wardrobe.archetype("people")
+	var people := ed.game_file.archetype("people")
 	ws.show_section(ArchetypesWorkspace.BODY)
 	TestEditor._lay_out(ws)
 	var row: ChoiceRow = ws.rows["genitals"]
@@ -452,14 +452,14 @@ static func _genitals(t: TestReport, ed: CharacterEditor) -> void:
 		"None pressed and Usual picked: one more choice, with its share", "%s, %s" % [people.people.get("genitals"), row.chip_of("none").text])
 	var none := 0
 	for number in range(1, 401):
-		none += 1 if ed.wardrobe.roll("villager", number).genitals == "none" else 0
+		none += 1 if ed.game_file.roll("villager", number).genitals == "none" else 0
 	t.check(none > 40 and none < 100, "and about one villager in six has none", "%d of 400" % none)
 	var asked: Array = ws.rules._asked("genitals").map(func(choice: Dictionary) -> String: return String(choice["value"]))
 	t.check(asked == ["masculine", "feminine", "none"],
 		"a rule asks what they came out as: Masculine, Feminine or None (the other two are settled as a person is rolled)", str(asked))
 	ed.undo()
 	ed.undo()
-	people = ed.wardrobe.archetype("people")
+	people = ed.game_file.archetype("people")
 	row = ws.rows["genitals"]
 	t.check(not people.people.has("genitals") and not row.tick.button_pressed and ed.history._at == at,
 		"Ctrl+Z twice: nobody says again")
@@ -468,7 +468,7 @@ static func _genitals(t: TestReport, ed: CharacterEditor) -> void:
 static func _groups(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("archetypes tab: groups under groups")
 	var ws := ed.archetypes
-	var w := ed.wardrobe
+	var w := ed.game_file
 	if w.archetype("soldier") == null:
 		t.check(false, "the soldier of the check before is there")
 		return
@@ -521,7 +521,7 @@ static func _groups(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(w.archetype("soldier") == null and w.archetype("north") == null and w.archetype("south") == null,
 		"Delete on Soldier takes every group under it too")
 	ed.undo()
-	w = ed.wardrobe
+	w = ed.game_file
 	t.check(w.archetype("soldier") != null and w.archetype("north") != null and w.archetype("south") != null,
 		"and Ctrl+Z brings them all back")
 
@@ -532,7 +532,7 @@ static func _keeping(t: TestReport, ed: CharacterEditor) -> void:
 	TestEditor._fresh(ed)
 	ed.show_tab("Archetypes")
 	var ws := ed.archetypes
-	var w := ed.wardrobe
+	var w := ed.game_file
 	TestEditor._lay_out(ws)
 	_click_group(ed, ws, "villager")
 	t.check(_reachable(ed, ws._roll) and _reachable(ed, ws._keep) and _reachable(ed, ws._back), "Roll again, < and Keep are in the bar, in sight")
@@ -572,7 +572,7 @@ static func _keeping(t: TestReport, ed: CharacterEditor) -> void:
 		t.check(ed.character_id == "villager_3", "and is the current character, to be changed on the Character tab")
 	t.check(_undo_text(ed).contains("Keep Villager 3"), "the Edit menu names it", _undo_text(ed))
 	ed.undo()
-	t.check(ed.wardrobe.character("villager_3") == null, "Ctrl+Z takes it out again")
+	t.check(ed.game_file.character("villager_3") == null, "Ctrl+Z takes it out again")
 	# The pose and the shading of the bar are the crowd's.
 	ws.pose = "walk" if Poses.names().has("walk") else Poses.names()[1]
 	ws.pose_chosen()
@@ -607,7 +607,7 @@ static func _more_people(t: TestReport, ed: CharacterEditor) -> void:
 	TestEditor._fresh(ed)
 	ed.show_tab("Archetypes")
 	var ws := ed.archetypes
-	var w := ed.wardrobe
+	var w := ed.game_file
 	TestEditor._lay_out(ws)
 	_click_group(ed, ws, "villager")
 	ws.view.camera.look_from(0.0, -8.0)
@@ -699,13 +699,13 @@ static func _more_people(t: TestReport, ed: CharacterEditor) -> void:
 	_choose(ed, ws._size, "8")
 
 
-## A wardrobe with no archetype: everything stands where it was, grayed out, and says what to do.
+## A game file with no archetype: everything stands where it was, grayed out, and says what to do.
 static func _nothing_there(t: TestReport, ed: CharacterEditor) -> void:
-	t.group("archetypes tab: a wardrobe with none")
+	t.group("archetypes tab: a game file with none")
 	TestEditor._fresh(ed)
 	ed.show_tab("Archetypes")
 	var ws := ed.archetypes
-	var w := ed.wardrobe
+	var w := ed.game_file
 	TestEditor._lay_out(ws)
 	_click(ed, ws._buttons["Delete"])                    # People, and Villager under it
 	t.check(w.archetypes.is_empty() and ws.archetype_id.is_empty(), "the last archetype deleted: there is none")
@@ -715,19 +715,19 @@ static func _nothing_there(t: TestReport, ed: CharacterEditor) -> void:
 		"the rows and buttons stay, grayed out, saying to press New", row.tick.tooltip_text)
 	t.check(ed._status.text.contains("no archetype"), "and the status line says so", ed._status.text)
 	ed.undo()
-	t.check(ed.wardrobe.archetype("people") != null and ws.archetype_id == "people" and ws.people.size() == ArchetypesWorkspace.CROWD,
+	t.check(ed.game_file.archetype("people") != null and ws.archetype_id == "people" and ws.people.size() == ArchetypesWorkspace.CROWD,
 		"Ctrl+Z brings them back, and the people with them")
 	ed.show_tab("Clothes")
 
 
-## The example soldier's kit made again from nothing: slots, items picked from the wardrobe, palettes ticked.
+## The example soldier's kit made again from nothing: slots, items picked from the game file, palettes ticked.
 static func _kit(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("archetypes tab: a kit made by hand")
 	ed.cancel_pending()
-	ed._replace_wardrobe(Wardrobe.load_from("res://tools/archetype_examples/soldiers_and_farmers.vxwardrobe.json"), "Test start")
+	ed._replace_game(GameFile.load_from("res://tools/archetype_examples/soldiers_and_farmers.chargame"), "Test start")
 	ed.show_tab("Archetypes")
 	var ws := ed.archetypes
-	var w := ed.wardrobe
+	var w := ed.game_file
 	ws.on_shown()
 	TestEditor._lay_out(ws)
 	t.check(_click_group(ed, ws, "soldier"), "the example file's Soldier is in the tree")
@@ -754,7 +754,7 @@ static func _kit(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(soldier.kit.size() == 1 and String(soldier.kit[0]["slot"]) == "uniform" and not _slot(ws, "uniform").is_empty(),
 		"its name typed", str(soldier.kit))
 	t.check(_add_item(ed, ws, "uniform", 0, "tunic") and _add_item(ed, ws, "uniform", 0, "trousers") and _add_item(ed, ws, "uniform", 0, "boots"),
-		"+ Item, three times, each picked from the wardrobe's clothes")
+		"+ Item, three times, each picked from the game file's clothes")
 	var pieces: Array = soldier.kit[0]["choices"][0][0] if soldier.kit.size() == 1 else []
 	t.check(pieces.size() == 3 and String(pieces[0]["item"]) == "tunic" and String(pieces[1]["item"]) == "trousers"
 		and String(pieces[2]["item"]) == "boots", "the choice is a tunic, trousers and boots", str(pieces))
@@ -780,7 +780,7 @@ static func _kit(t: TestReport, ed: CharacterEditor) -> void:
 	_key(ed, KEY_ENTER)
 	t.check(_choose(ed, _slot(ws, "right hand").get("place"), "right_hand") and String(soldier.kit[1]["at"]) == "right_hand",
 		"a second slot, its place picked: the right hand", str(soldier.kit[1]) if soldier.kit.size() > 1 else "")
-	t.check(_add_item(ed, ws, "right hand", 0, "spear"), "its items are the wardrobe's held ones: a spear")
+	t.check(_add_item(ed, ws, "right hand", 0, "spear"), "its items are the game file's held ones: a spear")
 	_press(ed, _slot(ws, "right hand")["add_choice"])
 	t.check(_add_item(ed, ws, "right hand", 1, "sword"), "+ Choice, and a sword in it")
 	_press(ed, _slot(ws, "right hand")["choices"][1]["chip"])
@@ -840,7 +840,7 @@ static func _kit(t: TestReport, ed: CharacterEditor) -> void:
 static func _rules(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("archetypes tab: rules made by hand")
 	var ws := ed.archetypes
-	var w := ed.wardrobe
+	var w := ed.game_file
 	var soldier := w.archetype("soldier")
 	if soldier == null or soldier.kit.size() < 2:
 		t.check(false, "the soldier of the check before is there")
@@ -996,5 +996,5 @@ static func _rules(t: TestReport, ed: CharacterEditor) -> void:
 	_press(ed, box["remove"])
 	t.check(soldier.rules.size() == 1 and ws.rules.rules.size() == above + 1, "Remove takes the rule out")
 	ed.undo()
-	t.check(ed.wardrobe.archetype("soldier").rules.size() == 2, "and Ctrl+Z brings it back")
+	t.check(ed.game_file.archetype("soldier").rules.size() == 2, "and Ctrl+Z brings it back")
 	ed.show_tab("Clothes")

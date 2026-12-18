@@ -10,7 +10,7 @@ extends RefCounted
 ## tests/lowpoly_child_expected.json (python3 lowpoly/expected.py --child).
 
 const EXPECTED_PATH := "res://tests/lowpoly_child_expected.json"
-const SAVE_PATH := "user://test_child_wardrobe.json"
+const SAVE_PATH := "user://test_child_game_file.chargame"
 
 
 static func run(t: TestReport, library: LowpolyLibrary) -> void:
@@ -31,7 +31,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_head_drawn_smaller(t, library)
 
 	t.group("the child: clothing, as lowpoly/ dresses it")
-	TestLowpoly._dressed_against_python(t, library, Wardrobe.create_default(), EXPECTED_PATH)
+	TestLowpoly._dressed_against_python(t, library, GameFile.create_default(), EXPECTED_PATH)
 
 	t.group("the child: its underpants")
 	_underpants(t, library)
@@ -53,7 +53,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 ## pivot, in the rig as in LowpolyPose (which lowpoly/ checks in full precision): standing, every such corner is where
 ## that puts it; in a pose, every corner of the rig is where LowpolyPose puts it.
 static func _head_drawn_smaller(t: TestReport, library: LowpolyLibrary) -> void:
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	for style in ["Ponytail", "Long, parted"]:
 		var req := CharacterRequest.make(LowpolyLibrary.CHILD, "round", w)
 		req.hair = HairSettings.style_values(style)
@@ -114,7 +114,7 @@ static func _hips(f: LowpolyFigure, skin: Color) -> Array:
 ## LowpolySkin.BRIEFS): its hips are the game's white wherever they are bare, as skin and not as an item; trousers and
 ## a skirt cover them; nobody but a child has them.
 static func _underpants(t: TestReport, library: LowpolyLibrary) -> void:
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var built := func(body_id: String, worn: Array, plain: bool = false) -> Array:
 		var req := CharacterRequest.make(body_id, "round", w)
 		req.worn = worn
@@ -161,7 +161,7 @@ static func _whiskers(f: LowpolyFigure) -> int:
 ## work"): the assembler builds none on the child's body whatever the request says; a character that is a child
 ## keeps its values and asks for none; a rolled child holds none.
 static func _no_facial_hair(t: TestReport, library: LowpolyLibrary) -> void:
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var full := {"mustache": "long", "sideburns": "medium", "goatee": "long", "cheeks": "medium"}
 	var req := CharacterRequest.make("male_average", "round", w)
 	req.facial = full
@@ -227,7 +227,7 @@ static func _age_lines(f: LowpolyFigure) -> int:
 ## body whatever the request says; a character that is a child keeps its value and asks for none; a rolled child
 ## holds none.
 static func _no_age_lines(t: TestReport, library: LowpolyLibrary) -> void:
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var req := CharacterRequest.make("male_average", "round", w)
 	req.age_lines = "elderly"
 	var grown := LowpolyAssembler.assemble(library, req)
@@ -270,7 +270,7 @@ static func _no_age_lines(t: TestReport, library: LowpolyLibrary) -> void:
 
 
 ## A character is a child by a switch (CharacterDef.body_child): its body type, build and short kept under it; in the
-## wardrobe file since version 26; an older file's character is not a child.
+## game file since version 26; an older file's character is not a child.
 static func _character(t: TestReport, library: LowpolyLibrary) -> void:
 	var c := CharacterDef.create("kid", "Kid")
 	c.body_id = "female_slim"
@@ -289,11 +289,11 @@ static func _character(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(bool(json["body_child"]) and again.body_child and again.body_type == 0 and again.body_build == 0
 		and not CharacterDef.from_json("kid", older).body_child,
 		"kept in the file as body_child, with what is under it; a file from before it has no child")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	w.add_character(c)
-	var read := Wardrobe.from_json(w.to_json())
-	t.check(int(w.to_json()["version"]) == Wardrobe.VERSION and Wardrobe.VERSION >= 26 and read.character("kid") != null
-		and read.character("kid").body_child, "the wardrobe file keeps a child (version %d)" % Wardrobe.VERSION)
+	var read := GameFile.from_json(w.to_json())
+	t.check(int(w.to_json()["version"]) == GameFile.VERSION and GameFile.VERSION >= 26 and read.character("kid") != null
+		and read.character("kid").body_child, "the game file keeps a child (version %d)" % GameFile.VERSION)
 	var other := c.duplicate_as("kid2", "Kid")
 	other.body_type = 100
 	other.body_short = true
@@ -313,7 +313,7 @@ static func _character(t: TestReport, library: LowpolyLibrary) -> void:
 ## hair and age lines are off a child whatever any rule says (_no_facial_hair, _no_age_lines); and a rolled child
 ## is built on the child's body.
 static func _rolled(t: TestReport, library: LowpolyLibrary) -> void:
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var young := Archetype.create("young_villager", "Young villager", "villager")
 	young.people = {"body_child": [[true, 1], [false, 1]],
 		"age_lines": [["elderly", 1]], "glasses": [["round", 1]],
@@ -381,7 +381,7 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(all, "every tab has a Child box after Short, and the row still fits above the view in the window as it opens")
 	ed.show_tab("Character")
 	var pv := ed.preview
-	var farmer := ed.wardrobe.character("farmer")
+	var farmer := ed.game_file.character("farmer")
 	var steps := ed.history._entries.size()
 	var box := pv._child_box.get_global_rect()
 	TestEditor._window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "press")
@@ -426,14 +426,14 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 		"and printing is there again")
 	for k in 3:
 		ed.undo()
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(not farmer.body_child and farmer.scale == 0 and farmer.body_id == "male_heavy", "undone, the farmer is as it was")
 	ed.redo()
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(farmer.body_child and not pv._child_box.disabled and pv._child_box.button_pressed and not pv._type_slide.editable,
 		"redo makes it a child again, and the row says so")
 	ed.undo()
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 
 	ed.show_tab("Clothes")
 	var cl := ed.clothes
@@ -465,11 +465,11 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 	box = pv._child_box.get_global_rect()
 	TestEditor._window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "press")
 	TestEditor._window_mouse(ed, box.position + Vector2(10, box.size.y * 0.5), "release")
-	var err := ed.save_wardrobe(SAVE_PATH)
+	var err := ed.save_game(SAVE_PATH)
 	ed._do_open(SAVE_PATH)
 	ed.select_character("farmer")
 	ed.show_tab("Character")
-	farmer = ed.wardrobe.character("farmer")
+	farmer = ed.game_file.character("farmer")
 	t.check(err.is_empty() and farmer != null and farmer.body_child and farmer.body_type == 100 and farmer.body_build == 100
 		and pv.view.lowpoly_rig.figure.body_id == LowpolyLibrary.CHILD and pv._child_box.button_pressed and not pv._type_slide.editable
 		and pv._type_slide.value == 100,

@@ -31,11 +31,11 @@ func _build() -> void:
 
 func _target() -> String:
 	var name := String(workspace.get("last_outfit")) if workspace != null else ""
-	return name if editor.wardrobe != null and editor.wardrobe.outfit_names().has(name) else ""
+	return name if editor.game_file != null and editor.game_file.outfit_names().has(name) else ""
 
 
 func refresh() -> void:
-	if editor.wardrobe == null or _update == null:
+	if editor.game_file == null or _update == null:
 		return
 	var name := _target()
 	_update.text = "Update" if name.is_empty() else "Update \"%s\"" % name
@@ -50,12 +50,12 @@ func _on_save() -> void:
 	if name.is_empty():
 		editor.set_status_hint("Type a name for the outfit first.")
 		return
-	if editor.wardrobe.outfit_names().has(name):         # a new one never takes the place of another, unasked
+	if editor.game_file.outfit_names().has(name):         # a new one never takes the place of another, unasked
 		workspace.set("last_outfit", name)               # Update and Delete now name it
 		refresh()
 		editor.set_status_hint("An outfit named %s exists already. Press Update to change it." % name)
 		return
-	editor.wardrobe.save_outfit(name, workspace.call("get_worn"))
+	editor.game_file.save_outfit(name, workspace.call("get_worn"))
 	workspace.set("last_outfit", name)
 	_name.text = ""
 	commit("Save outfit %s" % name)
@@ -66,7 +66,7 @@ func _on_update() -> void:
 	var name := _target()
 	if name.is_empty():
 		return
-	editor.wardrobe.save_outfit(name, workspace.call("get_worn"))
+	editor.game_file.save_outfit(name, workspace.call("get_worn"))
 	commit("Update outfit %s" % name)
 	workspace.call("refresh")
 
@@ -75,7 +75,7 @@ func _on_delete() -> void:
 	var name := _target()
 	if name.is_empty():
 		return
-	editor.wardrobe.remove_outfit(name)
+	editor.game_file.remove_outfit(name)
 	workspace.set("last_outfit", "")
 	commit("Delete outfit %s" % name)
 	workspace.call("refresh")

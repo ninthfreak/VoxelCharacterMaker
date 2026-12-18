@@ -14,11 +14,11 @@ extends RefCounted
 ## is drawn as a picture (LowpolyMask's "picture" pieces, LowpolyRig), not built: a texture costs the same few
 ## polygons however much is drawn, and the mask's rim and eye holes cut it exactly.
 ##
-## Kept in the wardrobe by name (Wardrobe.mask_textures) as {"colors": [color names], "runs": [ROWS strings]}: a row
+## Kept in the game file by name (GameFile.mask_textures) as {"colors": [color names], "runs": [ROWS strings]}: a row
 ## is its runs from the figure's right (across < 0, the left of the picture as the mask is seen from the front) to
 ## its left, each a count (left out when 1) and a symbol: "." bare, "A" the texture's first color, "B" its second
 ## (SYMBOLS). "62.4A62." is a row bare but for four pixels of the first color in the middle. The top row first. The
-## fold between the plates runs between the middle two columns. A texture from before (wardrobe version 29 and
+## fold between the plates runs between the middle two columns. A texture from before (game file version 29 and
 ## earlier: {"colors", "rows"}, 30 strings of 32 squares, "1" to "9" its colors) is read as it was painted, each
 ## square GRAIN by GRAIN pixels (clean).
 ##
@@ -118,7 +118,7 @@ const WAR_PAINT := [
 static var _on_mask: PackedByteArray = PackedByteArray()
 
 
-## The textures a new wardrobe starts with (drawn as squares, before the grain: each square GRAIN by GRAIN pixels).
+## The textures a new game file starts with (drawn as squares, before the grain: each square GRAIN by GRAIN pixels).
 static func starters() -> Dictionary:
 	return {"Skull": clean({"colors": ["warm gray 1"], "rows": SKULL}),
 		"War paint": clean({"colors": ["blue 3", "red 2"], "rows": WAR_PAINT})}

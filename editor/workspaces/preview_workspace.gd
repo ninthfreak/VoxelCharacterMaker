@@ -4,7 +4,7 @@ extends Workspace
 
 ## The Character tab (it was called Preview): where a character is made and changed. The other tabs make parts;
 ## here they are put together into someone -- a body, a head, a skin tone, eyes, eyelids, hair, facial hair,
-## clothes, held items -- who is kept in the wardrobe file (CharacterDef) for the game to build by name.
+## clothes, held items -- who is kept in the game file (CharacterDef) for the game to build by name.
 ## Everything that is a character's own choice is chosen here and nowhere else: its hair is seven values (a length
 ## for each of four areas of the scalp, a front, a back, something on top) and its facial hair four (a length for each
 ## area of the face), not items made on another tab.
@@ -108,7 +108,7 @@ var worn: Array:
 	set(value):
 		if who() != null:
 			who().worn = value.duplicate(true)
-## The current character's id ("" = the wardrobe has none).
+## The current character's id ("" = the game file has none).
 var character_id: String:
 	get: return editor.character_id if editor != null else ""
 	set(value):
@@ -187,7 +187,7 @@ func title() -> String:
 	return "Character"
 
 
-## The current character (null when the wardrobe has none).
+## The current character (null when the game file has none).
 func who() -> CharacterDef:
 	return editor.current_character() if editor != null else null
 
@@ -472,7 +472,7 @@ func body_values_chosen(body_type: int, body_build: int, short: bool, child: boo
 	editor.body_id = c.body_id                           # its own now: nothing else is being tried on in its place
 	_gray_body()
 	_gray_muscle()
-	_refresh_facial(c, c.resolved(editor.wardrobe))
+	_refresh_facial(c, c.resolved(editor.game_file))
 	if not _body_dragging and _body_of(c) != was:
 		editor.commit("Set body of %s" % c.name, self)
 	_refresh_summary()
@@ -631,7 +631,7 @@ func _choose_hair_style(style: String) -> void:
 ## that another overrides (the sides under hair that hangs) shows what is built, and what was chosen is kept.
 func _refresh_hair(c: CharacterDef, shown: CharacterDef) -> void:
 	var chosen := c.hair_chosen() if c != null else HairSettings.chosen({})
-	var masked := c != null and not c.mask_settings(editor.wardrobe).is_empty()
+	var masked := c != null and not c.mask_settings(editor.game_file).is_empty()
 	var style := HairSettings.style_of(chosen)
 	select_value(_hair_style_pick, style if not style.is_empty() else MIXED)
 	_hair_style_pick.disabled = c == null
@@ -773,9 +773,9 @@ func _choose_long_lashes(on: bool) -> void:
 ## Put a saved outfit on the character.
 func wear_outfit(name: String) -> void:
 	var c := who()
-	if c == null or not editor.wardrobe.outfit_names().has(name):
+	if c == null or not editor.game_file.outfit_names().has(name):
 		return
-	c.worn = editor.wardrobe.outfit(name)
+	c.worn = editor.game_file.outfit(name)
 	last_outfit = name
 	editor.commit("Dress %s in %s" % [c.name, name], self)
 	refresh()
@@ -791,7 +791,7 @@ func make_request() -> CharacterRequest:
 
 
 func refresh() -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	if w == null or _lid_pick == null:
 		return
 	var c := who()
@@ -873,7 +873,7 @@ func refresh() -> void:
 	_gray_muscle()
 	var no_accessories := w.feature_ids("face_accessory").is_empty() and shown.accessory_id.is_empty()
 	_accessory_pick.disabled = _accessory_pick.disabled or no_accessories
-	_accessory_pick.tooltip_text = "This wardrobe has no face accessories." if no_accessories else ""
+	_accessory_pick.tooltip_text = "This game file has no face accessories." if no_accessories else ""
 
 	_show_outfit()
 	_rebuild_clothes_rows()
@@ -883,7 +883,7 @@ func refresh() -> void:
 
 ## The mask's menus, as the glasses'.
 func _refresh_mask(c: CharacterDef, shown: CharacterDef) -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var none := shown.mask == MaskSettings.NONE
 	select_value(_mask_pick, shown.mask)
 	var textures: Array = []
@@ -981,9 +981,9 @@ func _choose_color(field: String, option: OptionButton, value: String, title: St
 func _fill_slot(option: OptionButton, slot: String, current: String, none_label: String) -> void:
 	var values: Array = [""]
 	var labels: Array = [none_label]
-	for id in editor.wardrobe.feature_ids(slot):
+	for id in editor.game_file.feature_ids(slot):
 		values.append(id)
-		labels.append(editor.wardrobe.item(id).name)
+		labels.append(editor.game_file.item(id).name)
 	refill(option, values, labels, current if current in values else "")
 
 
@@ -1001,8 +1001,8 @@ func _fill_palettes(option: OptionButton, of: Variant, current: String) -> void:
 ## The saved outfit that is exactly what is worn now ("" if none is: a mix of the wearer's own).
 func outfit_worn() -> String:
 	var now := _as_set(_live_worn())
-	for name in editor.wardrobe.outfit_names():
-		var saved := _as_set(editor.wardrobe.outfit(name))
+	for name in editor.game_file.outfit_names():
+		var saved := _as_set(editor.game_file.outfit(name))
 		if not saved.is_empty() and saved == now:
 			return name
 	return ""
@@ -1011,7 +1011,7 @@ func outfit_worn() -> String:
 func _as_set(list: Array) -> Dictionary:
 	var out := {}
 	for entry in list:
-		var it := editor.wardrobe.item(String((entry as Dictionary)["item"]))
+		var it := editor.game_file.item(String((entry as Dictionary)["item"]))
 		if it != null and not it.is_feature():
 			var wanted := String((entry as Dictionary)["palette"])
 			out[it.id] = wanted if it.has_palette(wanted) else it.first_palette()
@@ -1021,7 +1021,7 @@ func _as_set(list: Array) -> Dictionary:
 ## The Outfit menu says which outfit is on: it used to go back to "(choose an outfit to wear)" as soon as one was
 ## chosen, so nothing said what was worn.
 func _show_outfit() -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var on := outfit_worn()
 	if not on.is_empty():
 		last_outfit = on
@@ -1046,7 +1046,7 @@ func _rebuild_clothes_rows() -> void:
 	for child in _clothes_rows.get_children():
 		_clothes_rows.remove_child(child)
 		child.queue_free()
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var c := who()
 	var ids: Array = w.clothing_ids()
 	ids.sort_custom(func(a: String, b: String) -> bool:   # the outermost layer first; in a layer by kind, then by name
@@ -1057,7 +1057,7 @@ func _rebuild_clothes_rows() -> void:
 		return x.name.naturalnocasecmp_to(y.name) < 0)
 	var layer := ""
 	for id in ids:
-		var it := editor.wardrobe.item(id)
+		var it := editor.game_file.item(id)
 		if it.layer != layer:
 			layer = it.layer
 			var title := Label.new()
@@ -1115,7 +1115,7 @@ func _worn_index(item_id: String) -> int:
 
 func _live_worn() -> Array:
 	var c := who()
-	return c.live_worn(editor.wardrobe) if c != null else []
+	return c.live_worn(editor.game_file) if c != null else []
 
 
 func _refresh_summary() -> void:
@@ -1125,7 +1125,7 @@ func _refresh_summary() -> void:
 
 ## How a character is drawn, in words, a line for each thing (the Who page shows it; Claude is told it, McpTools).
 func summary_text(c: CharacterDef) -> String:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var shown := c.resolved(w)
 	var eyes := w.eye_set(shown.eye_set_id)
 	var lines: Array[String] = []

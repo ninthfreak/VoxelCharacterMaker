@@ -308,12 +308,12 @@ func shown() -> String:
 	return SHOW_RIGHT if show_mode == SHOW_HEAD else show_mode
 
 
-## A new or opened wardrobe: its first item made here.
+## A new or opened game file: its first item made here.
 func start_fresh() -> void:
-	var ids := editor.wardrobe.item_ids_made_on(GarmentItem.HELD)
+	var ids := editor.game_file.item_ids_made_on(GarmentItem.HELD)
 	held.select(ids[0] if not ids.is_empty() else "")
 	part = 0
-	_stand_in_body = ""                                  # the stand-in's eyes are the new wardrobe's
+	_stand_in_body = ""                                  # the stand-in's eyes are the new game file's
 
 
 ## Whether the view edits the grip (the Grip sub-tab is showing), the hang point (Hang) or a hat's band (Fit) rather
@@ -509,7 +509,7 @@ func make_request() -> CharacterRequest:
 	if showing == SHOW_HEAD:
 		var worn: Array = []
 		for entry in request.worn:
-			var other := editor.wardrobe.item(String((entry as Dictionary).get("item", "")))
+			var other := editor.game_file.item(String((entry as Dictionary).get("item", "")))
 			if other != null and other.id != it.id and not other.is_parts_hat():
 				worn.append(entry)
 		worn.append({"item": it.id, "palette": held.palette})
@@ -550,7 +550,7 @@ func rebuild() -> void:
 	var mode := stage_mode()
 	var it := held.item()
 	if it != null and it.is_parts_hat() and _stand_in_body != body_id:
-		stage.stand_in = ItemStage.stand_in_of(editor.library, body_id, editor.wardrobe)    # the head a hat is made on
+		stage.stand_in = ItemStage.stand_in_of(editor.library, body_id, editor.game_file)    # the head a hat is made on
 		_stand_in_body = body_id
 	if it == null:
 		_shown_id = ""
@@ -607,7 +607,7 @@ func status_extra() -> String:
 
 
 func refresh() -> void:
-	if editor.wardrobe == null:
+	if editor.game_file == null:
 		return
 	held.validate()
 	var it := held.item()

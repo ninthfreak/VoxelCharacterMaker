@@ -141,7 +141,7 @@ static func _standing(t: TestReport, library: LowpolyLibrary) -> void:
 			"%.5f m off at most" % off)
 
 	# a rig standing as its pose says: the deepest moment of the landing lowers it, and its feet are then on the ground
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var fig := LowpolyAssembler.assemble(library, w.character("villager").make_request(w))
 	var rig := LowpolyRig.new()
 	rig.build(fig)
@@ -244,7 +244,7 @@ static func _ankle(t: TestReport, library: LowpolyLibrary) -> void:
 
 static func _animator(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("animation: playing a clip on a figure")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var req := w.character("villager").make_request(w)
 	var f := LowpolyAssembler.assemble(library, req)
 	var rig := LowpolyRig.new()

@@ -5,7 +5,7 @@ extends HSplitContainer
 ## One top-level tab of the editor: a view on the left, its controls on the right, and its own idea of what the
 ## view shows.
 ##
-## The tabs share the documents (the wardrobe file, the low-poly library) and what figure is being looked at (body,
+## The tabs share the documents (the game file, the low-poly library) and what figure is being looked at (body,
 ## head, pose, shading) through the editor shell. A tab that is not showing does not rebuild; it is marked stale
 ## and catches up when it is brought forward.
 ##
@@ -61,7 +61,7 @@ var column: VBoxContainer = null
 var top: VBoxContainer = null
 
 var _stale := true
-var _panels_stale := false          ## the wardrobe was edited in another tab: the panels refresh when shown
+var _panels_stale := false          ## the game file was edited in another tab: the panels refresh when shown
 var _tabs: TabContainer = null      ## the pages
 ## The body shown, as the two values and the switch a body is chosen by (LowpolyLibrary): feminine to masculine, slim
 ## to heavy, short; and whether it is the child, under which those three keep their places and are not used.
@@ -116,7 +116,7 @@ func setup(p_editor: CharacterEditor) -> void:
 	_tabs.tab_changed.connect(func(_index: int) -> void:
 		section_changed.emit(section())
 		_on_section())
-	editor.wardrobe_replaced.connect(func() -> void:
+	editor.game_replaced.connect(func() -> void:
 		refresh()
 		mark_stale())
 	# A tab that could not rebuild because it was not showing catches up as soon as it is: whatever order the
@@ -146,7 +146,7 @@ func _on_section() -> void:
 	pass
 
 
-## Override: a new or opened wardrobe replaced the last one; take up the starting choices again (what is worn), so
+## Override: a new or opened game file replaced the last one; take up the starting choices again (what is worn), so
 ## nothing of the last file's carries over.
 func start_fresh() -> void:
 	pass
@@ -637,7 +637,7 @@ func status_extra() -> String:
 func mark_stale() -> void:
 	_stale = true
 	_panels_stale = true
-	_dressed = []                        # the wardrobe changed elsewhere: dress afresh (the key would say so too)
+	_dressed = []                        # the game file changed elsewhere: dress afresh (the key would say so too)
 	if is_visible_in_tree():
 		rebuild()
 

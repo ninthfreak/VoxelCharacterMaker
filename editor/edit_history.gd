@@ -4,16 +4,16 @@ extends RefCounted
 
 ## Undo/redo for every edit (SPEC.md section 8), by snapshot.
 ##
-## The documents being edited here are small -- a wardrobe is a few kilobytes
+## The documents being edited here are small -- a game file is a few kilobytes
 ## of JSON, a body is a few thousand cells -- so a snapshot per edit costs
 ## almost nothing and cannot drift out of sync with the model the way a command
 ## stack can. Every edit path therefore goes through one call:
 ##
-##   history.commit("Set bulk on upper chest", wardrobe.to_json())
+##   history.commit("Set bulk on upper chest", game_file.to_json())
 ##
 ## taken AFTER the change is applied. The entry before it is what undo restores.
 ##
-## This class knows nothing about what a snapshot contains. The wardrobe stores
+## This class knows nothing about what a snapshot contains. The game file stores
 ## its JSON here and the body editor stores its cells; each caller turns what
 ## comes back into its own model again. That is what lets one undo stack serve
 ## both without either knowing about the other.

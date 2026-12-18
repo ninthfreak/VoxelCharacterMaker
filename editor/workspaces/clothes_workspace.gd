@@ -69,9 +69,9 @@ func _on_section() -> void:
 	view.painting = section() == PAINT_PAGE
 
 
-## A new or opened wardrobe: its first item is the one chosen, as at start-up.
+## A new or opened game file: its first item is the one chosen, as at start-up.
 func start_fresh() -> void:
-	var ids := editor.wardrobe.item_ids_made_on(GarmentItem.CLOTHES)       # not hats made of parts (the Items tab's)
+	var ids := editor.game_file.item_ids_made_on(GarmentItem.CLOTHES)       # not hats made of parts (the Items tab's)
 	clothes.select(ids[0] if not ids.is_empty() else "")
 
 
@@ -106,7 +106,7 @@ func make_request() -> CharacterRequest:
 
 
 func refresh() -> void:
-	if editor.wardrobe == null:
+	if editor.game_file == null:
 		return
 	clothes.validate()
 	refresh_bar()

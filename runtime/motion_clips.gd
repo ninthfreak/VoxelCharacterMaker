@@ -6,8 +6,10 @@ extends RefCounted
 ## from motion files; the game plays one by its id as it plays a keyed clip: Animations.clip, Animations.sample and
 ## RigAnimator know both kinds.
 ##
-## One clip, one file: assets/lowpoly/animations/<id>.json. The id is the file's name and is what the game plays; it is
-## made when the clip is brought in and does not change after. The label is what the editor shows.
+## A game's clips are in its game file (GameFile.clips; in the .chargame, animations/<id>.json), one file a clip, and
+## the clips played are those of the game file in use (use(): GameCharacter and the editor call it). The id is the
+## file's name and is what the game plays; it is made when the clip is brought in and does not change after. The
+## label is what the editor shows.
 ##
 ## A keyed clip is a few poses with a smooth curve through them. A clip from a file has a key for every moment it was
 ## recorded at (30 a second), and keeps each part's turn whole (a quaternion), not as three angles: recorded motion
@@ -26,14 +28,13 @@ extends RefCounted
 ## In memory (what clip() returns, and Animations.clip for a file's id): the same, with "length" in seconds, "turns" as
 ## an Array of Arrays of Quaternion, "ground" as an Array of Vector3, and "file": true.
 
-const DIR := "res://assets/lowpoly/animations"
 const FORMAT := 1
 ## keys a second, when a file does not say
 const RATE := 30.0
 const GROUND := LowpolyPose.GROUND
 
-## where the clips are read from and written to (the tests point it somewhere of their own)
-static var dir := DIR
+## the game file whose clips are played, and written to (null: none)
+static var _game: GameFile = null
 static var _clips: Dictionary = {}
 static var _read := false
 static var _last_error := ""
@@ -64,8 +65,20 @@ static func has(id: String) -> bool:
 	return _clips.has(id)
 
 
-## Read the folder again (after a clip was written or removed, or `dir` was changed). Not called reload: a script has
-## a reload of its own, which MotionClips.reload() from outside would call instead, and which sets `dir` back.
+## Play the clips of this game file (null: none). Read when first asked for.
+static func use(game: GameFile) -> void:
+	if game == _game and _read:
+		return
+	_game = game
+	read_again()
+
+
+static func in_use() -> GameFile:
+	return _game
+
+
+## Read the clips again (after one was written or removed). Not called reload: a script has a reload of its own,
+## which MotionClips.reload() from outside would call instead.
 static func read_again() -> void:
 	_read = false
 	_clips = {}
@@ -76,21 +89,15 @@ static func _ensure() -> void:
 		return
 	_read = true
 	_clips = {}
-	var d := DirAccess.open(dir)
-	if d == null:
-		return                                   # no folder: no clips
-	for file in d.get_files():
-		if not file.ends_with(".json"):
-			continue
-		var c := read_file(dir.path_join(file))
+	if _game == null:
+		return
+	for id in _game.clips.keys():
+		var parsed: Variant = JSON.parse_string(String(_game.clips[id]))
+		var c := from_data(parsed) if parsed is Dictionary else {}
 		if c.is_empty():
-			push_error("animation clip %s: %s" % [file, _last_error])
+			push_error("animation clip %s: %s" % [id, _last_error if parsed is Dictionary else "not a JSON object"])
 			continue
-		_clips[file.get_basename()] = c
-
-
-static func path_of(id: String) -> String:
-	return dir.path_join(id + ".json")
+		_clips[String(id)] = c
 
 
 ## A clip from a file, as clip() gives it; {} if the file is not a clip (last_error says why).
@@ -163,30 +170,25 @@ static func length_of(keys: int, loop: bool, rate: float) -> float:
 	return (keys if loop else maxi(keys - 1, 1)) / rate
 
 
-## Write a clip as <id>.json in the folder. "" when written, or what went wrong.
+## Put a clip in the game file in use, as <id>: it is unsaved until the game file is saved. "" when it is there, or
+## what went wrong.
 static func write(id: String, c: Dictionary) -> String:
 	if not valid_id(id):
 		return "'%s' cannot be a clip's id (small letters, digits and _ only)" % id
-	if not DirAccess.dir_exists_absolute(dir):
-		var err := DirAccess.make_dir_recursive_absolute(dir)
-		if err != OK:
-			return "could not make the folder %s (error %d)" % [dir, err]
-	var f := FileAccess.open(path_of(id), FileAccess.WRITE)
-	if f == null:
-		return "could not write %s (error %d)" % [path_of(id), FileAccess.get_open_error()]
-	f.store_string(to_text(c))
-	f.close()
+	if _game == null:
+		return "there is no game file to keep it in"
+	_game.clips[id] = to_text(c)
+	_game.mark_dirty()
 	read_again()
 	return ""
 
 
-## Delete a clip's file. "" when it is gone, or what went wrong.
+## Take a clip out of the game file in use. "" when it is gone, or what went wrong.
 static func remove(id: String) -> String:
-	if not FileAccess.file_exists(path_of(id)):
+	if _game == null or not _game.clips.has(id):
 		return "there is no clip '%s'" % id
-	var err := DirAccess.remove_absolute(path_of(id))
-	if err != OK:
-		return "could not delete %s (error %d)" % [path_of(id), err]
+	_game.clips.erase(id)
+	_game.mark_dirty()
 	read_again()
 	return ""
 

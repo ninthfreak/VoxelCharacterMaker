@@ -2,7 +2,7 @@
 
 **The characters are low-poly (owner's decision, 2026-11). Read section 0 first: it is the system as built.**
 Sections 1 to 13 are the original design, made for voxel figures. What they decided about parts, regions, faces, the
-wardrobe and the editor carried over; what they say about voxel geometry describes a system that was removed in phase
+game file and the editor carried over; what they say about voxel geometry describes a system that was removed in phase
 5 of the move (2026-11). Where they and section 0 disagree, section 0 wins.
 
 Where this document says *recommended* it is a recommendation, not a decision; everything else was decided.
@@ -343,11 +343,11 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
 - **The mustache has a shape** (owner, 2026-12: "A proper Adolph Hitler would need the Charlie Chaplin style
   mustache"): full (the usual), toothbrush (a short block under the nose, the corners of the mouth bare), pencil (a
   thin line) or walrus (wide and low, over the mouth). One more value on the character beside the mustache's length
-  (`CharacterDef.mustache_shape`, wardrobe file version 20), grayed out on the Character tab while there is no
+  (`CharacterDef.mustache_shape`, game file version 20), grayed out on the Character tab while there is no
   mustache (`lowpoly/renders/mustaches.png`). A handlebar cannot be made this way: its ends would have to leave the
   face.
 - **A beard can hang below the chin** (owner, 2026-12: Karl Marx's beard grows "not just from the chin but from the
-  whole bottom of the face"). Two more values on the character (`CharacterDef.beard_hang`, `beard_tip`, wardrobe
+  whole bottom of the face"). Two more values on the character (`CharacterDef.beard_hang`, `beard_tip`, game file
   file version 21): how far it hangs (none, upper chest, chest, lower chest, belly, waist) and its tip (blunt,
   tapered, narrow, pointed; or spreading, below). With hair on the cheeks it grows from the whole jaw, ear to ear; otherwise from the
   chin. Its color is the hair color. On the Character tab under the four areas; the tip is grayed out while none
@@ -361,7 +361,7 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   and the item is dropped.
   **The tip can also be spreading** (owner, 2026-12, on Karl Marx's beard and Ultron's human form's: "The tapering,
   even a rough subtle taper, is exactly what Ultron and Marx' beards don't do. Their beards just go out"; on the
-  mock-up, "add it as a choice, it's good enough"; wardrobe file version 24, `beard_tip` 4). From its edge on the
+  mock-up, "add it as a choice, it's good enough"; game file version 24, `beard_tip` 4). From its edge on the
   cheeks its sides go out in one straight line to a broad end, a quarter of a unit wider each side for each unit down,
   so a longer one is wider at its end; no bulge and no taper. The end is rounded off: an arc seen from the front,
   rising to the chest seen from the side, rolled under. First in the tip menu. It needs hair on the cheeks: from the
@@ -429,7 +429,7 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   through), their edge sealed straight back to the face (to within 0.05, at most 3), a snout into a huge ribbed can
   pointing out and down, and two straps painted round the head over its hair, one over the ears and one under them.
   Its colors are its palette's, one for each part (mask, straps, rims, glass, can, bands): "We'll handle the colors,
-  including tint, with the palette system." Palettes and painted textures are kept in the wardrobe by name and made
+  including tint, with the palette system." Palettes and painted textures are kept in the game file by name and made
   on the Misc tab. An N95-style mask and a respirator were tried and
   shelved; a face shield may follow.
 - **Held items are low-poly too** (owner, 2026-11): weapons, shields, tools, a potion being drunk. The world will be
@@ -439,7 +439,7 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
 **Where this stands:** `lowpoly/README.md`. In short: twelve bodies (slim, average, heavy and short, for each of the
 three body types) are
 cut so that their polygons follow the region map of section 3.4, with the shares and pivots that make them bend;
-ordinary garments from the wardrobe file go onto them and bend with them. The five heads of section 4 are rebuilt as rounded low-poly
+ordinary garments from the game file go onto them and bend with them. The five heads of section 4 are rebuilt as rounded low-poly
 forms that keep what section 4 says every head shares (size, eye box, ears). The faces of section 5 are rebuilt on
 them: eye sets and their palettes, the lid states, lids, brows and the six skin tones. Section 7.4's special
 shapes are rebuilt (straps, skirt, cape, hood), so all seven starter outfits dress all twelve bodies, and facial hair is
@@ -454,14 +454,14 @@ Python, not edited in the game. A hard item (edge style; owner, 2026-12) is draw
 
 **How to read the rest of this document.** Sections 1 to 13 are the original design, for voxel figures. They stay
 the record of what was decided and still holds: the part hierarchy (3.1), the region map (3.4), faces (5), the
-wardrobe file, items, bulk rules and special items (7), and accessibility (8). What they say about voxel geometry
+game file, items, bulk rules and special items (7), and accessibility (8). What they say about voxel geometry
 (grids, cell counts, baked shading, the mesher, the voxel body, head and face files, the body editor, .vox and STL
 export, cloth panels) describes the system removed in phase 5; each such passage is marked. Where this section and a
 later one disagree, this section wins.
 
 **Carried over, and already shown to work on the low-poly bodies:** the band table and its heights (the clay's unit
 is the old voxel, so rows are heights), the 32 regions a side, the 11 parts and their hierarchy (15 parts now: see
-the ankle and the wrist below), and the wardrobe file
+the ankle and the wrist below), and the game file
 with its garment parameters (coverage, roles, bulk, mirror, draw order). Clothes are also worn in **layers** now
 (section 7.2).
 
@@ -521,7 +521,7 @@ different from 7.4:
 - A cape hangs from the shoulder line and drapes over the back; it does not react to the arms.
 
 **Faces and facial hair as polygons** (`lowpoly/faces.py`, `lowpoly/facial_hair.py`). The options are section 5's,
-and are read from the game each time: the eye sets and their palettes in the wardrobe file, the lid
+and are read from the game each time: the eye sets and their palettes in the game file, the lid
 states with their numbers for each eye, the lid color from the skin tone, the brow and stubble colors from the
 hair. What is different:
 
@@ -551,7 +551,7 @@ hair. What is different:
   left round the mouth. A mustache that is more than stubble hangs over the mouth. With hair on, sideburns run up
   into the hair; on a bald head they stop at the top of the ear.
 - **Section 5.1 turned down** the goatee, the mustache and a beard with volume for the voxel face; all three are
-  back, by the owner's design. The parts and the length are the game's own facial hair settings (wardrobe file and
+  back, by the owner's design. The parts and the length are the game's own facial hair settings (game file and
   editor); its three items, once a style each, are now parts and a length (stubble: every part at stubble;
   chinstrap: all but the mustache, medium; full beard: every part, medium).
 - Ears stay skin under hair.
@@ -582,7 +582,7 @@ that a strap (suspenders, overalls) has room beside the neck. The child has its 
 and is not mixed with them. Built in
 Python (`clay.CHILD`, `body.py` `CHILD`, `assets/lowpoly/body_child.json`; its own checks: `lowpoly/check_child.py`,
 run only when asked) and in Godot: the body named "child" (`LowpolyLibrary.CHILD`), a character's Child switch
-(`CharacterDef.body_child`, wardrobe file version 26), under which body type, build and short are kept and grayed out
+(`CharacterDef.body_child`, game file version 26), under which body type, build and short are kept and grayed out
 in the editor, saying why; the scale makes a child a little younger. Godot's checks of the child are apart too
 (`tests/run_child_tests.gd`). Printing a child is not made: the File menu's print entries are grayed out for one.
 A child's bare hips are its underpants, always: above, "Skin marks". A child never has facial hair: above, "Facial
@@ -606,9 +606,9 @@ pixel-art-shaded voxel figures. Parts of it:
 1. **Base bodies** — six bare, featureless bodies (masculine/feminine × slim/average/heavy), 11 rigid parts each.
 2. **Heads** — a library of five unisex head shapes that fit any body.
 3. **Faces** — eyes with a lid-and-brow system, as skin-tight overlays.
-4. **Wardrobe** — hair and clothing as overlays, mostly *parametric* (body regions + color + bulk), plus a limited
+4. **Game file** — hair and clothing as overlays, mostly *parametric* (body regions + color + bulk), plus a limited
    set of *special* generated shapes (hoods, skirts/dresses/robes/togas, capes...). All unisex.
-5. **Editor** — an in-engine tool for creating wardrobe items and faces (and later editing bodies).
+5. **Editor** — an in-engine tool for creating game file items and faces (and later editing bodies).
 6. **Runtime** — assembling a dressed character and animating it with rigid parts.
 
 Out of scope for now: physics cloth, LOD, final animation set. (Children were out of scope; one child body is in
@@ -802,7 +802,7 @@ colors and skin tones, draws the eye as an oval with a lash line and a brow of i
   lid state); and the pupil, black, which is no role of an eye set's: it is the same in every eye.
 - **No drawn expressions** (owner, 2026-11: retired completely). An eye set is the open eye, drawn **once per eye in box
   cells** (c from the eye's outer edge, r from its bottom row) in the Face & Hair tab, plus its palettes; every look
-  is a lid state over it. Older wardrobe files load their "neutral" drawing as the eye. The game's standard eye is
+  is a lid state over it. Older game files load their "neutral" drawing as the eye. The game's standard eye is
   `EyeSet.STANDARD_CELLS` (`core/eye_set.gd`). No ^ ^ (happy arcs) for now (owner).
 - Draw order: the face draws **under** hair and hats.
 
@@ -810,7 +810,7 @@ colors and skin tones, draws the eye as an oval with a lash line and a brow of i
 
 *Section 0 replaces this: facial hair is a character's own values, a length for each of four areas of the face, and
 no item. What follows is how it stood before.* For the low-poly figures it was first four parts (mustache,
-sideburns, goatee, cheeks), each on or off, and one length (stubble, short, medium, long). Those are the generator's settings in the wardrobe file
+sideburns, goatee, cheeks), each on or off, and one length (stubble, short, medium, long). Those are the generator's settings in the game file
 now (`mustache`, `sideburns`, `goatee`, `cheeks`, `length`; a file saved with the old `style` is read as parts and a
 length; `FacialHairSettings`). The voxel generator described below was removed in phase 5.*
 
@@ -827,10 +827,10 @@ rejected: goatee, mustache, mustache + goatee, a volumetric full beard, flat sid
 - **Colors follow the character** through color references: `@stubble` is always darker than the skin (the skin
   half a shade darker, leaning a third toward the hair, darkened further if the hair is lighter than the skin);
   `@hair` is the character's hair color (section 6), with hair or bald. Any item role can use them.
-- **Face accessory** slot (optional, one at a time): empty in the starter wardrobe, kept for a wardrobe's own. *It
+- **Face accessory** slot (optional, one at a time): empty in the starter game file, kept for a game file's own. *It
   held the **long beard**: on the voxel figure a hand-drawn shape at the chin anchor, then one of the shapes of their
   own (length, width, point, jut). Since 2026-12 (file version 21) a beard that hangs is the character's own (section
-  0).* While the wardrobe has none the Character tab's menu for it is grayed out, saying why.
+  0).* While the game file has none the Character tab's menu for it is grayed out, saying why.
 
 ## 6. Shading and color
 
@@ -898,11 +898,20 @@ smooth, which is still the owner's call (section 0); the skin tones, garment ton
 
 ---
 
-## 7. Wardrobe
+## 7. Game file
 
 ### 7.1 One file
 
-Everything lives in **one wardrobe file** (JSON): every item with its color roles and palettes, saved
+**One file for each game** (owner, 2026-12: "This editor is enough to be the source of assets for multiple games, so
+saving needs to be per game. And the name shouldn't be wardrobe, that's just too narrow"; it was the "wardrobe
+file" until version 31). A game file is a ZIP with its own ending, **`.chargame`**, written with the lightest
+compression (the owner chose ZIP over 7z: Godot reads and writes ZIP itself and has nothing for 7z). Inside it:
+`game.json`, everything below, and `animations/`, the game's animation clips, one JSON file each (section 9). The
+game's name is its file's name ("Action Adventure.chargame" is the game Action Adventure): there is no name inside
+the file to disagree with it. File > New game starts one with the starter items, characters and the starter clips
+(`assets/lowpoly/animations/`); File > Open game opens one.
+
+Everything else lives in that **one game file** (`game.json`): every item with its color roles and palettes, saved
 outfits, eye sets, **saved characters** (version 3), **held items** (version 4, section 7.5) and each garment's
 **layer** (version 5, section 7.2). Bodies, heads and
 faces are separate library files. The colors are not in the file: they are the game's fixed list (section 6), and
@@ -927,12 +936,14 @@ has genitals (version 29: `genitals`, "body" for the same as the body type, "mas
 section 0), and an archetype rolls them; an older file's character has "body". A face mask texture is a picture of
 128 by 120 pixels (version 30: `mask_textures`, each `{"colors", "runs"}`, a row its runs of one color, a count and a
 letter, "." bare; `MaskPaint`); an older file's texture (30 rows of 32 squares) opens as the same drawing, each square
-4 by 4 pixels.
+4 by 4 pixels. The file is a `.chargame` with the game's clips in it (version 31); an older file is one JSON file
+(a "wardrobe", `"format": "voxel_wardrobe"`), and opens with the starter clips: File > Save writes a `.chargame`
+beside it, of the same name, and leaves the old file as it was.
 
-**A file from before version 6 opens** (`core/wardrobe_upgrade.gd`): it had a color list of its own, any names and
+**A file from before version 6 opens** (`core/game_file_upgrade.gd`): it had a color list of its own, any names and
 any values. Every color it used becomes one of the 64: a starter color still at its starter value becomes the color
 it was re-picked as by hand; any other becomes the nearest of the 64 (by distance in OKLab). What it spelled the old
-way ("colourways", "armour", "moustache") is read. Nothing changes on disk until the wardrobe is saved.
+way ("colourways", "armour", "moustache") is read. Nothing changes on disk until the game file is saved.
 
 A **saved character** (`core/character_def.gd`) is who someone is: body (body type, build and short: file version
 15), head, skin, hair color and eye color (each a natural one, or one of the 64),
@@ -975,7 +986,7 @@ request the assembler builds from, for the editor and the game alike.
     item's first palette). An item always has at least one.
   - Eye sets have palettes too (white, iris, line), for the white and the lash line; the iris follows the
     character.
-  - (Before 2026-12 a palette was called a "colourway" here and in the files, and "the palette" meant the wardrobe's
+  - (Before 2026-12 a palette was called a "colourway" here and in the files, and "the palette" meant the game file's
     own list of colors, which is gone.)
 - **Unisex by construction**: parametric items regenerate from each body's surface, so one item fits all six bodies.
 
@@ -1061,7 +1072,7 @@ would stop them fitting other bodies). Decals (buttons, emblems) are deferred; t
 
 ### 7.5 Held items (owner, 2026-11)
 
-Weapons, shields, tools and potions: items a character holds, in the same wardrobe file (section `held_items`) with
+Weapons, shields, tools and potions: items a character holds, in the same game file (section `held_items`) with
 color roles and palettes like any item, made in the editor's Items tab. They are not worn and not dressed: an item is a
 list of **parts**, each one simple shape placed, turned and sized in the item's own space (the figure's axes and
 units), colored by a role (`core/held_item_shape.gd`; `lowpoly/held.py` makes the same corners):
@@ -1166,7 +1177,7 @@ upper back. The spot leans what hangs there: at a hip its lower end swings back 
 image of the left's. Whatever the depth of its hang point, the item is set just clear (0.2) of the body and what it
 wears over its height, and rides the pelvis (a hip) or the chest (the back). Hanging cloth (skirts, capes) is not
 taken into account: a long robe can swallow an item at the hip. A saved character keeps one item per spot
-(`left_hip_id`, `right_hip_id`, `back_id`, each with a palette; wardrobe file version 10); the game's
+(`left_hip_id`, `right_hip_id`, `back_id`, each with a palette; game file version 10); the game's
 `GameCharacter.carry(item, spot)` and `uncarry(spot)` change it (`HeldItemShape.add_carried`, `lowpoly/held.py`
 `carried`).
 
@@ -1176,7 +1187,7 @@ The owner: "hats need an expansion ... along with better headwear, in a way that
 the mock-up (`hats.png` of NOTES 4zzzo), "Yes, go ahead". A hat can be **made of parts on the Items tab**, of the
 same kinds and by the same hand as a held item (section 7.5), and is **worn**: it is clothing (`made_of_parts`, its
 category always "hat"), put on a character as any clothing is, in the file's clothing with its parts and its band
-(wardrobe file version 22). Hats made of regions on the Clothes tab stay as they were.
+(game file version 22). Hats made of regions on the Clothes tab stay as they were.
 
 - **Made to one opening.** A hat is made in its own space, its origin the middle of the bottom edge of its band, x
   across, y depth (front at -y), z up, to an opening 14.8 across and 14.0 front to back (`LowpolyHat.RW`, `RD`: half
@@ -1213,7 +1224,7 @@ added in a way that fits with current conventions and capabilities?"; after the 
 **an outfit of ordinary items**, as a dress is (section 7.4): trousers, a dress shirt, a tie, a jacket, perhaps a
 waistcoat; each its own item made on the Clothes tab, each going with anything else. What it needed were **three more
 special shapes**, which cut into the torso's front polygons along a shape seen from the front (as facial hair is cut
-into the head), and one more skirt length (wardrobe file version 23):
+into the head), and one more skirt length (game file version 23):
 
 - **Open front** (`front`): a V from the base of the neck down to its lowest button (*V down to*: the chest, the belly
   or the waist), **lapels** rolled back from it (0 none, 1 narrow, 2 usual, 3 wide; their own color role, "lapel",
@@ -1246,8 +1257,8 @@ into the head), and one more skirt length (wardrobe file version 23):
   what it starts in; the game keeps an inventory and changes both on its node (`GameCharacter.wear`, `hold`).
 - **An archetype** (`core/archetype.gd`) is a kind of person the game makes many of: a soldier, a farmer. It rolls
   an ordinary character from a number, the same number always the same person, so the game keeps one number for
-  each background character. Archetypes are kept in the wardrobe file (version 27, `Wardrobe.archetypes`), and
-  the game builds a person from one as it builds a saved character (`GameCharacter.setup_rolled(wardrobe,
+  each background character. Archetypes are kept in the game file (version 27, `GameFile.archetypes`), and
+  the game builds a person from one as it builds a saved character (`GameCharacter.setup_rolled(game file,
   archetype id, number)`, or the node's `archetype_id` and `number`).
   - *People*: for each aspect (body, age, muscle lines, head, skin, hair, face), a range or a list of choices and
     how common each is. An aspect a group does not say keeps a new character's value (muscle lines: none).
@@ -1273,9 +1284,9 @@ into the head), and one more skirt length (wardrobe file version 23):
     hat added to a roster changes nobody's face. A person's number is theirs for good as long as their group
     keeps its id; a name can change freely.
   - *What the file holds wrong is left out as it is read* (an aspect there is none of, a choice of the wrong kind,
-    a group under itself), so a roll never fails on a file. An item deleted from the wardrobe leaves every kit and
+    a group under itself), so a roll never fails on a file. An item deleted from the game file leaves every kit and
     rule; a renamed palette is followed in the kit.
-  - The starter wardrobe has two as examples: **People** (the general lists, and the rules for what goes together)
+  - The starter game file has two as examples: **People** (the general lists, and the rules for what goes together)
     and a **Villager** under it, in the starter clothes.
   - *How common is one of five steps*: rare, less, usual, more, most, each twice as common as the one before
     (1, 2, 4, 8, 16 in the file; "never" is a choice left out). A share is the choice's number out of the list's
@@ -1300,7 +1311,7 @@ into the head), and one more skirt length (wardrobe file version 23):
     five steps and Never. Body type and build are ranges, each a line with two handles to drag, and "+ Range" for
     another (mostly feminine, some masculine, none between).
   - **Kit**: slots (a name and where it goes: worn, a hand, a hip, the back), each a list of choices and how
-    common; a choice is nothing, or one or more items picked from the wardrobe, each with the palettes it may
+    common; a choice is nothing, or one or more items picked from the game file, each with the palettes it may
     come in ticked. A slot from above is grayed out with "Change here", which makes it the group's own. Below
     them, the group's own palettes: a region's color for every piece of the uniform.
   - **Rules**: each reads as a sentence, "When [body type] is [0 to 50], [facial hair] is [never / rare / uncommon /
@@ -1384,7 +1395,7 @@ Features (roughly in priority order):
     blank mask to give a proper canvas"; the mask's shape see-through, what is off it dark blue and ignored when
     read), Import PNG (a texture named after its file), Replace from PNG and Export PNG for the chosen one,
     Rename and Delete. A see-through pixel is the mask's own color; any other becomes the nearest of the game's
-    colors, so the wardrobe still names colors and holds none. The grid to paint on, square by square, was taken
+    colors, so the game file still names colors and holds none. The grid to paint on, square by square, was taken
     out. The picture is 128 by 120 pixels, a pixel about 5 mm (it was 32 by 30 squares of 2 cm; the owner, of
     that grain: "the exact same problems and limitations I'm trying to address", and "One thing I'd like to be
     able to do, is have a border around the mask itself, and around the eye holes. Without higher resolution,
@@ -1416,15 +1427,16 @@ Features (roughly in priority order):
   - **The body file.** A motion file downloaded "without skin" holds no rest pose, and the fit needs one: the tab
     asks once for the file of the body the motions were made for, and remembers it (with the editor's state, as
     it remembers the folder the files came from). A motion file with its own body in it needs none.
-  - **Clips are files, written at once**: they are not in the wardrobe file, File > Save has nothing to do with
-    them, and Ctrl+Z does not undo them.
+  - **Clips are the game file's** (version 31; section 7.1): a clip brought in, renamed or removed is saved with
+    File > Save, like everything else, and the title shows the file unsaved till then. Ctrl+Z does not undo
+    them (their texts are large to keep copies of for undo), so Remove asks first.
   - **File type: COLLADA (`.dae`), as Mixamo writes it** (joints named `mixamorig_...`). FBX is not read. A clip
     cannot be trimmed or changed pose by pose here.
 - **One current character, chosen in a selector that is always in sight** (owner, 2026-12: "a selector for current
   character that's always visible and always in the same place. Grayed out if in an area where it's not
   relevant"; and "creating a character is an aspect of the final view ... outside of that view, there aren't any
   relevant changes to a character, because we're only working on parts").
-  - The selector is in the top row, beside File and Edit, on every tab. It lists the wardrobe's characters by
+  - The selector is in the top row, beside File and Edit, on every tab. It lists the game file's characters by
     name. It is grayed out where no character is shown, and says why: on the Items tab while an item is on its
     own, and on the Archetypes tab, where the people in the view are rolled.
   - **Every view shows the current character**, and the part being made is shown on it: a clothing item on top of
@@ -1432,7 +1444,7 @@ Features (roughly in priority order):
   - **Only two kinds of part are made in the editor: clothes and held items**, and on the Misc tab, the masks'
     palettes and textures. *(There were three, with hair styles, on a Hair tab; before that a Face & Hair tab had
     pages that made eye sets, facial hair and face accessories.)* Hair and facial hair are a character's own values
-    (section 0). Eye sets and face accessories are a fixed handful that comes with the wardrobe: chosen on the
+    (section 0). Eye sets and face accessories are a fixed handful that comes with the game file: chosen on the
     Character tab, not made. A session left on the Hair tab opens on the Character tab.
   - **Hair on the Character tab's Face & hair page**: Hair color, then Style (the stock styles; "(Custom)" when the
     hair is no stock style), then a menu for each value: Top, Sides, Back, Nape; Front, Behind, On top; and Tie
@@ -1452,7 +1464,7 @@ Features (roughly in priority order):
   - **The Character tab is where a character is made and changed, and what is chosen there is the character's at
     once**: an edit like any other, undone with Ctrl+Z, written when the file is saved. There is no "Update" and
     no "changed since saved". New, Duplicate and Delete, and a name box, as for an item.
-  - With no character in the wardrobe the selector says so and the tabs show a plain figure.
+  - With no character in the game file the selector says so and the tabs show a plain figure.
 - **Held items** (Items tab, section 7.5) **are put together by hand in the view** (owner, 2026-11: editing by
   numbers alone is not workable; numbers are for fine work and exact places). One rule for every drag: it moves flat
   to the view being faced (from the front: across and up; from above: across and depth; from a side: depth and up;
@@ -1504,7 +1516,7 @@ Features (roughly in priority order):
     any other hat made of parts it wears. A choice made is kept: a hat shown in a hand is shown on the head, and a
     held item asked for on the head is shown in the right hand.
   - On the Item page a hat stands on a **see-through stand-in head** (the body's round head, short back and sides,
-    the wardrobe's eyes), fitted as the game fits it, where a held item has its hand. On the **Fit page** the head is
+    the game file's eyes), fitted as the game fits it, where a held item has its hand. On the **Fit page** the head is
     solid and the hat sits on it as it will: **drag the hat, or the diamond at the front of its band, up or down** to
     set the band, a quarter unit a step, within 35 to 40 (one undo step); the number box is for fine work.
   - The view draws an item's faces from outside: Godot's front is a clockwise triangle and an item's faces go round
@@ -1543,7 +1555,7 @@ Features (roughly in priority order):
   ("Set genitals of Farmer"); the Who page gives it, and which kind the body type gives ("Genitals: Same as body
   type (masculine)"). For a child it is grayed out where it stands and says why ("A child has none. The choice is
   kept."). The shape shows on the bare figure only: try it with the outfit set to none.
-- **Wardrobe panel:** items list (category, **layer**). The Clothes tab's
+- **Game file panel:** items list (category, **layer**). The Clothes tab's
   list and the Character tab's both put clothes under a heading for each layer, the outermost at the top, so the
   order read down the list is the order seen on the figure.
 - **Garment editing: regions are painted on the figure** (owner, 2026-12; it was rows chosen in a list and an
@@ -1556,7 +1568,7 @@ Features (roughly in priority order):
   wears it or not.
 - **Special items:** choose a type, edit its parameters with live preview.
 - **Eyes:** an eye set is a name and its eye colors (white, iris, lash line). It is not made in the editor: the
-  wardrobe comes with the standard one, and the Character tab offers a choice only when there is more than one.
+  game file comes with the standard one, and the Character tab offers a choice only when there is more than one.
   *The grid on which an eye was painted cell by cell was taken out (owner, 2026-12): the low-poly eye is an oval, and
   a pixel editor does not belong to that art.* An eye set still keeps the cells of the old drawing, which give the
   oval its size and its iris its place; every set made now has the standard ones. (Expressions were retired: lids
@@ -1602,9 +1614,9 @@ concerned about security for it right now, so let the connections be simple."; d
   with the editor closed, a call says so. The one list of tools, with what each is for, is `editor/mcp/tools.json`;
   both sides read it.
 - **The tools** (`McpTools`, `editor/mcp/mcp_tools.gd`): `reference` (the values a character has, the 64 colors,
-  what clothes and parts are made of), `list_wardrobe`, `get_character`, `set_character` (any values; no id makes
+  what clothes and parts are made of), `list_game`, `get_character`, `set_character` (any values; no id makes
   one; `hair_style` and `outfit` are shortcuts that set several), `get_item`, `set_item` (clothing, a hat or a held
-  item, as the wardrobe file has it), `get_archetype`, `set_archetype`, `roll_archetype`, `keep_rolled` (7.8;
+  item, as the game file has it), `get_archetype`, `set_archetype`, `roll_archetype`, `keep_rolled` (7.8;
   `McpArchetypes`, `editor/mcp/mcp_archetypes.gd`), `delete`, `look` (a picture), `undo`, `save`.
 - **It works the editor, as a person does.** Every change is one step of the editor's undo, labeled "Claude: ...";
   the editor shows it at once (its tab, the item or character selected) and says so in its status line. Nothing is
@@ -1616,7 +1628,7 @@ concerned about security for it right now, so let the connections be simple."; d
 - **`look`** draws the character, the item as its tab shows it, or the people of an archetype, from a view (front, three quarters, its left or
   right, the back, above; or the head close up), 640 pixels square, from a camera of its own in the same world as
   the tab's view, so the person's own view is left as it is. With no screen (the tests) it says it cannot draw.
-- **Archetypes** (7.8). `list_wardrobe` has them as a tree (each with the group it stands under); the reference
+- **Archetypes** (7.8). `list_game` has them as a tree (each with the group it stands under); the reference
   has a topic for them (the aspects in the order rolled, what a choice of each can be, the kit's places, a rule's
   forms). `get_archetype` gives one group's own values and, apart, what it takes from the groups above and from
   whom. `set_archetype` changes only the values given: in `people` only the aspects given, and `null` takes one
@@ -1665,8 +1677,10 @@ unit under the ground (docs/NOTES.md 4zzp, 4zzq).
 **Clips from motion files** (owner, 2026-12, after a trial on three of the game's old motion files: "Yes, it looks
 fine"; `docs/NOTES.md` 4zzzzt, 4zzzzu). A clip can be a file as well as a table in code, and the game plays either by
 its name (`play("walking")`); the six keyed clips stay as they are. A file's clip (`runtime/motion_clips.gd`) is one
-file in `assets/lowpoly/animations/`, named by its id (`walking.json`; the id is made when the file is brought in
-and never changes: the game's code asks for it). It holds a key for every moment the motion was recorded at
+file in the game file's `animations/` (section 7.1), named by its id (`walking.json`; the id is made when the file
+is brought in and never changes: the game's code asks for it). The clips played are those of the game file in use:
+`GameCharacter.setup` makes its game file the one in use (`MotionClips.use`); the starter clips are in
+`assets/lowpoly/animations/`, and a new game starts with them. It holds a key for every moment the motion was recorded at
 (30 a second for Mixamo's), each part's turn under its parent as a quaternion, and how each key stands on the
 ground; between two keys a turn goes the short way round, and one clip blends into another the same way. It
 also says whether it loops, whether it travels, the motion file it came from, and how far it has been turned from
@@ -1676,10 +1690,10 @@ tab, `editor/motion/`): it reads a Mixamo motion file (COLLADA) and fits it to t
 body. The fit makes no shape, so it has no Python twin, and `lowpoly/` does not sample these clips.
 
 **`GameCharacter`** (`runtime/game_character.gd`) is the node the game uses: it builds a saved character by its id
-from a wardrobe, through the same assembler as the editor, and shows it with a LowpolyRig. It changes the expression
+from a game file, through the same assembler as the editor, and shows it with a LowpolyRig. It changes the expression
 (eyelids, mouth) without dressing the figure again, a pose, an animation (`play`), the clothes worn, or what it holds
-(`hold`, `release`; for that node only: the wardrobe is not changed), and whether an item held in both hands is aimed
-(`aim(true)`, `aim(false)`; section 7.5). The library of bodies and heads, and a wardrobe read from a file, are read once and shared.
+(`hold`, `release`; for that node only: the game file is not changed), and whether an item held in both hands is aimed
+(`aim(true)`, `aim(false)`; section 7.5). The library of bodies and heads, and a game file read from a file, are read once and shared.
 `runtime/character_demo.tscn` stands the saved characters in a row, walking on the spot.
 
 - Each part is a mesh under a Node3D at its pivot, parented per §3.1; animation rotates the pivots (AnimationPlayer).
@@ -1711,7 +1725,7 @@ reference/   earlier editor prototypes (HTML, PySide) and a CLI exporter
 - Body files: per part, parent, pivot, voxel list `[x, y, z]`; head voxels are empty (supplied by the head library);
   the region table is included. The `.vox` files are previews with the round head and baked shading.
 - Head files: head voxels, neck socket, pivot, eye box. Face files: eye box spec, per-eye cells, absolute voxels.
-- `reference/` prototypes implement an older hand-painted wardrobe model (explicit voxels per item). Use them for
+- `reference/` prototypes implement an older hand-painted game file model (explicit voxels per item). Use them for
   feature ideas only; do not port their file format.
 
 ## 11. Suggested build order
@@ -1720,7 +1734,7 @@ reference/   earlier editor prototypes (HTML, PySide) and a CLI exporter
 
 1. Godot project, coordinate mapping test, load body/head/face JSON, mesher, preview with orbit camera.
 2. Rigid-part hierarchy and pose preview (a few test poses).
-3. Wardrobe data model + one-file save/load + parametric garment generation (bulk rules) + layering.
+3. Game file data model + one-file save/load + parametric garment generation (bulk rules) + layering.
 4. Editor panels for items, color roles, palettes, outfits; garment region editing.
 5. Special item generators (start with hood and skirt) and cloth panels.
 6. Face editor.
@@ -1730,8 +1744,8 @@ reference/   earlier editor prototypes (HTML, PySide) and a CLI exporter
 ## 12. Acceptance checks (automate where possible)
 
 *The voxel acceptance checks, retired with the voxel system in phase 5. The checks now are `tests/` (Godot: the
-coordinate lock, the wardrobe, the model, the low-poly figure against the Python, the editor) and `lowpoly/check.py`.
-The two that still apply as written: the coordinate test from §2, and the wardrobe round-trip.*
+coordinate lock, the game file, the model, the low-poly figure against the Python, the editor) and `lowpoly/check.py`.
+The two that still apply as written: the coordinate test from §2, and the game file round-trip.*
 
 - Coordinate test from §2 passes.
 - Loading each body reproduces its voxel counts (masc. slim 4754, average 5310, heavy 6630; fem. slim 4480,
@@ -1742,7 +1756,7 @@ The two that still apply as written: the coordinate test from §2, and the wardr
 - The eyes fit every head (no eye cell falls off the face plane); every head gives the whole eye box and
   brow row a flat face; every lid state lands on every head.
 - A parametric garment generates without gaps on all six bodies; bulk-0 adds no voxels.
-- Wardrobe file round-trips unchanged (save → load → save is identical).
+- Game file round-trips unchanged (save → load → save is identical).
 - STL export of a dressed figure is watertight. *(Built for the bare body and the head, each one closed solid, on
   every body the sliders reach and every head, at 100% and at the smallest scale: `tests/test_print.gd`. Dressed:
   not built.)*

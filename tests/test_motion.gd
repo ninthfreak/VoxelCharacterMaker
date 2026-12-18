@@ -14,14 +14,20 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_cleanup()
 
 
+## A game file holding nothing but the starter clips (GameFile.STARTER_CLIPS), for the clips to be played from.
+static func starter_game() -> GameFile:
+	var g := GameFile.new()
+	g.clips = GameFile.starter_clips()
+	return g
+
+
 static func _cleanup() -> void:
 	var d := DirAccess.open(WORK)
 	if d != null:
 		for file in d.get_files():
 			d.remove(file)
 		DirAccess.remove_absolute(WORK)
-	MotionClips.dir = MotionClips.DIR
-	MotionClips.read_again()
+	MotionClips.use(TestMotion.starter_game())
 
 
 ## How far apart two turns are, in degrees.
@@ -98,11 +104,10 @@ static func _turns(t: TestReport) -> void:
 
 
 static func _files(t: TestReport) -> void:
-	t.group("motion clips: a clip is read from and written to a file")
-	MotionClips.dir = WORK
-	MotionClips.read_again()
+	t.group("motion clips: a clip is kept in the game file in use")
+	MotionClips.use(GameFile.new())                  # a game file with no clips
 	t.check(MotionClips.names().is_empty() and MotionClips.clip("nothing").is_empty() and Animations.clip("nothing").is_empty(),
-		"a folder that is not there holds no clips, and that is no error")
+		"a game file with no clips holds none, and that is no error")
 	# three keys: the left shin a third of a turn further back at each, so that the loop closes the short way
 	var parts: Array[String] = ["shin_L", "chest"]
 	var turns: Array = []
@@ -112,7 +117,7 @@ static func _files(t: TestReport) -> void:
 		ground.append(Vector3(1, -1, 0.5 * k))
 	var made := MotionClips.make("Made up", parts, turns, ground, true, false, 30.0, "made_up.dae")
 	var wrote := MotionClips.write("made_up", made)
-	t.check(wrote == "" and FileAccess.file_exists(WORK + "/made_up.json"), "a clip is written as its id's file", wrote)
+	t.check(wrote == "" and MotionClips.in_use().clips.has("made_up"), "a clip is kept in the game file under its id", wrote)
 	var got := MotionClips.clip("made_up")
 	var same: bool = not got.is_empty() and got["label"] == "Made up" and got["from"] == "made_up.dae" and bool(got["loop"]) \
 		and not bool(got["travels"]) and got["parts"] == parts and (got["turns"] as Array).size() == 3 \
@@ -128,8 +133,8 @@ static func _files(t: TestReport) -> void:
 		and Animations.all_names() == Animations.names() + ["made_up"] and Animations.clip("made_up") == got
 		and Animations.display_name("made_up") == "Made up" and Animations.names().size() == 6,
 		"the game finds it by its id, after the six keyed clips, which are still six")
-	t.check(MotionClips.to_text(got) == FileAccess.get_file_as_string(WORK + "/made_up.json")
-		and FileAccess.get_file_as_string(WORK + "/made_up.json").count("\n") == 20,
+	t.check(MotionClips.to_text(got) == String(MotionClips.in_use().clips["made_up"])
+		and String(MotionClips.in_use().clips["made_up"]).count("\n") == 20,
 		"written again it is the same text, a key to a line")
 
 	t.group("motion clips: between two keys, the short way round")
@@ -185,14 +190,13 @@ static func _files(t: TestReport) -> void:
 	t.check(MotionClips.remove("made_up") == "" and MotionClips.names().is_empty() and MotionClips.remove("made_up") != "",
 		"a clip is removed with its file; removing what is not there says so")
 
-	t.group("motion clips: the clips in the game's own folder")
-	MotionClips.dir = MotionClips.DIR
-	MotionClips.read_again()
+	t.group("motion clips: the starter clips")
+	MotionClips.use(TestMotion.starter_game())
 	var broken: Array[String] = []
-	var d := DirAccess.open(MotionClips.DIR)
+	var d := DirAccess.open(GameFile.STARTER_CLIPS)
 	if d != null:
 		for file in d.get_files():
-			if file.ends_with(".json") and MotionClips.read_file(MotionClips.DIR + "/" + file).is_empty():
+			if file.ends_with(".json") and MotionClips.read_file(GameFile.STARTER_CLIPS + "/" + file).is_empty():
 				broken.append("%s (%s)" % [file, MotionClips.last_error()])
 			elif file.ends_with(".json") and not MotionClips.valid_id(file.get_basename()):
 				broken.append("%s (not an id)" % file)
@@ -202,8 +206,9 @@ static func _files(t: TestReport) -> void:
 
 static func _playing(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("motion clips: a file's clip plays as a keyed one does")
-	MotionClips.dir = WORK
-	MotionClips.read_again()
+	var w := GameFile.create_default()
+	w.clips = {}                                     # a game file with no clips, but the walk and the landing below
+	MotionClips.use(w)
 	var walk := as_file_clip(Animations.WALK)
 	MotionClips.write("walk_file", walk)
 	MotionClips.write("land_file", as_file_clip(Animations.LAND))
@@ -215,7 +220,6 @@ static func _playing(t: TestReport, library: LowpolyLibrary) -> void:
 		mid = maxf(mid, _pose_apart(Animations.sample("walk_file", (k + 0.5) / 60.0), Animations.sample(Animations.WALK, (k + 0.5) / 60.0)))
 	t.check(worst < 0.01 and mid < 1.0, "the keyed walk written as a file is the walk at every thirtieth of a second, " +
 		"and within a degree of it between", "%.4f at the keys, %.3f between" % [worst, mid])
-	var w := Wardrobe.create_default()
 	var who := GameCharacter.new()
 	who.setup(w, "traveler")
 	var keyed := who.cycle_distance(Animations.WALK)

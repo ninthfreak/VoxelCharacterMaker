@@ -1,5 +1,5 @@
 """The child body's own checks:  python3 lowpoly/check_child.py   (needs numpy; the clothing part needs the game's
-wardrobe and poses, as check.py's section 6 does)
+game file and poses, as check.py's section 6 does)
 
 Run only when asked, or when the work is about children (owner, 2026-12: "I would never want ANY tests done vs the
 child body, unless explicitly about them or explicitly asked for"). check.py leaves the child out.
@@ -47,9 +47,9 @@ expect(disk.get("head_scale") == lb.CHILD_HEAD and lb.body_data(lb.CHILD_ID) is 
        f"the file says the head is drawn at {lb.CHILD_HEAD:.0%}; the game reads it by the name '{lb.CHILD_ID}'")
 
 print("== the head's size ==")
-w = ld.Wardrobe(game.wardrobe_path()) if game.available() else None
+w = ld.GameFile(game.game_path()) if game.available() else None
 if w is None:
-    print("  skipped: needs the game's wardrobe (set GODOT=/path/to/godot)")
+    print("  skipped: needs the game's game file (set GODOT=/path/to/godot)")
 else:
     tables = game.tables()
     styles = {st["name"]: st for st in tables["hair_parts"]["styles"]}
@@ -67,7 +67,7 @@ else:
 
 print("== clothing ==")
 if w is None:
-    print("  skipped: needs the game's wardrobe and poses")
+    print("  skipped: needs the game's game file and poses")
 else:
     poses = {name: ps.from_game(v["parts"]) for name, v in tables["poses"].items()}
     clips = tables["animations"]

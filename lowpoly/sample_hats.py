@@ -1,5 +1,5 @@
 """Eight hats made of parts, as the editor's Items tab makes them (hat.py), for the pictures, the checks and the game's
-cross-check (expected.py). Not the game's: the owner makes the game's hats. Each is a wardrobe item as the file keeps
+cross-check (expected.py). Not the game's: the owner makes the game's hats. Each is a game file item as the file keeps
 it: worn clothing, category hat, made of parts, with its band's height on the head.
 
 Made in the hat's own space (x across, y depth with the front at -y, z up), its origin the middle of its band's
@@ -13,7 +13,7 @@ from hat import RW, RD
 
 
 def part(kind, role, size, position=(0, 0, 0), rotation=(0, 0, 0), sides=8, points=(), mirror=False, ring=1):
-    """A part as the wardrobe file keeps it (held.py); ring: drawn that many times round the hat (held.RINGS)."""
+    """A part as the game file keeps it (held.py); ring: drawn that many times round the hat (held.RINGS)."""
     out = {"kind": kind, "role": role, "size": [float(v) for v in size], "position": [float(v) for v in position],
            "rotation": [float(v) for v in rotation], "sides": int(sides), "points": [[int(a), int(b)] for a, b in points],
            "mirror": bool(mirror)}
@@ -22,7 +22,7 @@ def part(kind, role, size, position=(0, 0, 0), rotation=(0, 0, 0), sides=8, poin
 
 
 def hat(name, colors, band, parts, edge_style="soft"):
-    """A hat as the wardrobe file keeps it; a hard one (armor) is drawn flat (dress.py rule 7)."""
+    """A hat as the game file keeps it; a hard one (armor) is drawn flat (dress.py rule 7)."""
     return {"name": name, "category": "hat", "draw_order": 80, "edge_style": edge_style, "mirror": True, "layer": "clothes",
             "roles": list(colors), "palettes": {"default": dict(colors)}, "coverage": {}, "made_of_parts": True,
             "band": float(band), "parts": parts}
@@ -121,12 +121,12 @@ HELMET = hat("Horned helmet", {"metal": "cool gray 3", "rim": "brown 3", "horn":
     part("cone", "horn", (2.4, 2.4, 6.5), (RW + 2.2, 0.4, 5.2), orient((0.75, 0, 0.66), (0, -1, 0)), sides=6, mirror=True)],
     edge_style="hard")
 
-# by wardrobe id
+# by game file id
 HATS = {"sample_top_hat": TOP_HAT, "sample_fedora": FEDORA, "sample_bowler": BOWLER, "sample_peaked_cap": PEAKED_CAP,
         "sample_wizard_hat": WIZARD, "sample_crown": CROWN, "sample_wreath": WREATH, "sample_helmet": HELMET}
 
 
-def add_to(wardrobe):
-    """Put the sample hats in a wardrobe (dress.Wardrobe) as worn items; returns their ids."""
-    wardrobe.items.update({k: dict(v) for k, v in HATS.items()})
+def add_to(game_file):
+    """Put the sample hats in a game file (dress.GameFile) as worn items; returns their ids."""
+    game_file.items.update({k: dict(v) for k, v in HATS.items()})
     return list(HATS)

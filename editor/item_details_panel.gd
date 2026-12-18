@@ -102,7 +102,7 @@ func _build() -> void:
 
 
 func refresh() -> void:
-	if selection == null or editor.wardrobe == null:
+	if selection == null or editor.game_file == null:
 		return
 	begin_guard()
 	var it := item()

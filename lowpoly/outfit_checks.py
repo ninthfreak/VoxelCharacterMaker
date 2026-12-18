@@ -27,7 +27,7 @@ def through(bent, cloth, polys, T):
 
 def outfits(b, who, w, poses, clip_frames):
     """Every starter outfit on one body (b: as body.build makes it), in every test pose and the clips' frames:
-    [(ok, what)], each said of `who`. w: the game's wardrobe; poses: {name: pose}, with "rest" and "sitting";
+    [(ok, what)], each said of `who`. w: the game's game file; poses: {name: pose}, with "rest" and "sitting";
     clip_frames: [(name, pose)], a clip's name first."""
     out = []; expect = lambda ok, what: out.append((bool(ok), what))
     for name in sorted(w.outfits):

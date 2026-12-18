@@ -6,7 +6,7 @@ extends RefCounted
 ## Each tool's name, description and arguments are in editor/mcp/tools.json, which the bridge Claude Desktop starts
 ## (tools/mcp_bridge.py) reads as well: that file is the one list of them.
 ##
-## A tool changes the wardrobe as the tabs do: through the same objects (CharacterDef, GarmentItem, Wardrobe), as one
+## A tool changes the game file as the tabs do: through the same objects (CharacterDef, GarmentItem, Game file), as one
 ## undo step (CharacterEditor.commit), and the editor shows what changed. Every value is checked before anything
 ## changes; a call with anything wrong changes nothing and says every problem. Colors are the game's 64 by name, as
 ## everywhere else.
@@ -64,11 +64,11 @@ static func as_json(value: Variant) -> String:
 
 ## Run a tool. Unknown tools and arguments of the wrong kind are answered, not raised.
 func call_tool(name: String, args: Dictionary) -> Dictionary:
-	if editor == null or editor.wardrobe == null:
-		return answer("The editor has no wardrobe open.", true)
+	if editor == null or editor.game_file == null:
+		return answer("The editor has no game file open.", true)
 	match name:
 		"reference": return _reference(args)
-		"list_wardrobe": return _list_wardrobe()
+		"list_game": return _list_game()
 		"get_character": return _get_character(args)
 		"set_character": return _set_character(args)
 		"get_item": return _get_item(args)
@@ -122,11 +122,11 @@ func _kind_of(it: GarmentItem) -> String:
 
 # ----------------------------------------------------------- the reference --
 
-## Every value a character has: what it is, and what it can be, against this wardrobe and library. One table, for the
+## Every value a character has: what it is, and what it can be, against this game file and library. One table, for the
 ## reference and for the checks (_check_character). Each entry: "is" (words), and "values" (a list), "or_any_color",
 ## "min"/"max" (a whole number), "type" ("text", "yes_no", "color", "list").
 func character_fields() -> Dictionary:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var lib := editor.library
 	var f := {}
 	f["name"] = {"is": "What it is called.", "type": "text"}
@@ -159,7 +159,7 @@ func character_fields() -> Dictionary:
 		+ "hips covers it; a child has none.", "values": LowpolySkin.GENITALS_CHOICES}
 	var sets: Array = [""]
 	sets.append_array(w.eye_set_ids())
-	f["eye_set_id"] = {"is": "The eye set ('' for the wardrobe's first).", "values": sets}
+	f["eye_set_id"] = {"is": "The eye set ('' for the game file's first).", "values": sets}
 	f["eye_palette"] = {"is": "One of the eye set's palettes ('' for its first).", "type": "text"}
 	f["brow_hair"] = {"is": "'' for brows in the hair color; or a natural hair color or any of the 64 colors for brows of their own.",
 		"values": [""] + Array(GameColors.HAIR_COLOR_NAMES), "or_any_color": true}
@@ -221,7 +221,7 @@ func _reference(args: Dictionary) -> Dictionary:
 			return answer(as_json({"values": character_fields(), "hair_styles": styles, "notes": [
 				"A character is values only: its hair, facial hair, glasses and mask are values, not items.",
 				"set_character changes only the values given. 'hair_style' and 'outfit' are shortcuts that set several.",
-				"Items worn or held are named by id (list_wardrobe); a palette is one of that item's palettes.",
+				"Items worn or held are named by id (list_game); a palette is one of that item's palettes.",
 				"The game's look: big heads, low-poly, a JRPG. Colors by name only."]}))
 		"colors":
 			var list: Array = []
@@ -276,7 +276,7 @@ func _clothes_reference() -> Dictionary:
 		"regions": regions,
 		"special_shapes": shapes,
 		"notes": [
-			"Read a similar item with get_item first (list_wardrobe has them): the starter tunic, trousers, boots, skirt, cloak, suit_jacket.",
+			"Read a similar item with get_item first (list_game has them): the starter tunic, trousers, boots, skirt, cloak, suit_jacket.",
 			"A region covered by a higher layer does not show; trim is usually its own role on collar, waist, wrist or hem.",
 			"A shape may add color roles of its own (special_shapes' roles): give them colors in every palette.",
 		],
@@ -326,19 +326,19 @@ func _parts_reference() -> Dictionary:
 			+ "hanging: its top (+z) points ahead, out of the thumb's side of the fist; its front (-y) faces away from the body; its "
 			+ "left (+x) faces down. So a sword or an axe made standing up needs no turn; a bottle held upright is turned 90 degrees "
 			+ "sideways (grip rotation [0, 90, 0]). The left hand holds the mirror image.",
-		"notes": ["Read a similar item with get_item first, if the wardrobe has one.",
+		"notes": ["Read a similar item with get_item first, if the game file has one.",
 			"Small things are small: a sword's blade is about 1 across and 0.25 deep; a hand is about 2 across."],
 	}
 
 
-# ----------------------------------------------------------- the wardrobe --
+# ----------------------------------------------------------- the game file --
 
 func _palettes_of(it: GarmentItem) -> Array:
 	return Array(it.palette_names())
 
 
-func _list_wardrobe() -> Dictionary:
-	var w := editor.wardrobe
+func _list_game() -> Dictionary:
+	var w := editor.game_file
 	var characters: Array = []
 	for id in w.character_ids():
 		characters.append({"id": id, "name": w.character(id).name})
@@ -380,9 +380,9 @@ func _list_wardrobe() -> Dictionary:
 
 func _get_character(args: Dictionary) -> Dictionary:
 	var id := String(args.get("id", editor.character_id))
-	var c := editor.wardrobe.character(id)
+	var c := editor.game_file.character(id)
 	if c == null:
-		return answer("There is no character '%s'. The characters are: %s." % [id, _quote(editor.wardrobe.character_ids())], true)
+		return answer("There is no character '%s'. The characters are: %s." % [id, _quote(editor.game_file.character_ids())], true)
 	return answer("%s\n\nHow it is drawn:\n%s" % [as_json({"id": id, "values": c.to_json()}), editor.preview.summary_text(c)])
 
 
@@ -390,7 +390,7 @@ func _get_character(args: Dictionary) -> Dictionary:
 ## the character will have it.
 func _check_character(values: Dictionary, now: Dictionary) -> Array[String]:
 	var fields := character_fields()
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var out: Array[String] = []
 	for key in values.keys():
 		var k := String(key)
@@ -427,7 +427,7 @@ func _check_character(values: Dictionary, now: Dictionary) -> Array[String]:
 					var item_id := String((entry as Dictionary).get("item", "")) if entry is Dictionary else ""
 					var it := w.item(item_id)
 					if it == null or it.slot != GarmentItem.CLOTHES:
-						out.append("worn: '%s' is no clothing item (list_wardrobe has them)." % item_id)
+						out.append("worn: '%s' is no clothing item (list_game has them)." % item_id)
 						continue
 					var palette := String((entry as Dictionary).get("palette", ""))
 					if not palette.is_empty() and not it.has_palette(palette):
@@ -459,7 +459,7 @@ func _check_character(values: Dictionary, now: Dictionary) -> Array[String]:
 
 
 func _set_character(args: Dictionary) -> Dictionary:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	if not (args.get("values", null) is Dictionary):
 		return answer("values must be an object: {value name: value}.", true)
 	var values: Dictionary = args["values"]
@@ -522,9 +522,9 @@ func _warnings(ws: Workspace) -> String:
 
 func _get_item(args: Dictionary) -> Dictionary:
 	var id := String(args.get("id", ""))
-	var it := editor.wardrobe.item(id)
+	var it := editor.game_file.item(id)
 	if it == null:
-		return answer("There is no item '%s' (list_wardrobe has them)." % id, true)
+		return answer("There is no item '%s' (list_game has them)." % id, true)
 	return answer(as_json({"id": id, "kind": _kind_of(it), "item": it.to_json()}))
 
 
@@ -796,7 +796,7 @@ static func _whole(value: Variant) -> Variant:
 
 
 func _set_item(args: Dictionary) -> Dictionary:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var kind := String(args.get("kind", ""))
 	if not (kind in KINDS):
 		return answer("kind must be one of %s." % _quote(KINDS), true)
@@ -848,7 +848,7 @@ func _set_item(args: Dictionary) -> Dictionary:
 
 
 func _delete(args: Dictionary) -> Dictionary:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var id := String(args.get("id", ""))
 	match String(args.get("what", "")):
 		"character":
@@ -877,7 +877,7 @@ func _delete(args: Dictionary) -> Dictionary:
 
 ## What to draw: {"picture": {"workspace", "view", "close_up"}, "caption"}, or an answer saying why not.
 func _look(args: Dictionary) -> Dictionary:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var view := String(args.get("view", "front"))
 	if not (view in VIEWS):
 		return answer("view must be one of %s." % _quote(VIEWS), true)
@@ -941,11 +941,11 @@ func _undo() -> Dictionary:
 
 func _save(args: Dictionary) -> Dictionary:
 	var path := String(args.get("path", ""))
-	if path.is_empty() and editor.wardrobe.path.is_empty():
-		return answer("This wardrobe has never been saved: give a path (a full path to a file ending in .json).", true)
+	if path.is_empty() and editor.game_file.path.is_empty():
+		return answer("This game file has never been saved: give a path (a full path; .chargame is added if it has another ending).", true)
 	if not path.is_empty() and not path.is_absolute_path():
 		return answer("path must be a full path, not '%s'." % path, true)
-	var err := editor.save_wardrobe(path)
+	var err := editor.save_game(path)
 	if not err.is_empty():
 		return answer("Could not save: %s" % err, true)
-	return answer("Saved %s." % editor.wardrobe.path)
+	return answer("Saved %s." % editor.game_file.path)

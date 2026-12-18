@@ -10,6 +10,16 @@ extends RefCounted
 
 const WORK := "user://test_animations_tab"
 
+## the editor's own clips, kept while the tab's checks run on a game file with none
+static var _kept_clips = null
+
+
+## A fresh game file, with no clips: the checks count the clips brought in.
+static func _fresh(ed: CharacterEditor) -> void:
+	TestEditor._fresh(ed)
+	ed.game_file.clips = {}
+	MotionClips.read_again()
+
 
 static func run(t: TestReport, ed: CharacterEditor) -> void:
 	cleanup(ed)
@@ -22,7 +32,9 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	var notes := FileAccess.open(WORK + "/notes.dae", FileAccess.WRITE)
 	notes.store_string("walking, running, a jump\n")
 	notes.close()
-	MotionClips.dir = WORK + "/clips"
+	_kept_clips = ed.game_file.clips                 # the tab's clips are the game file's: start it with none
+	ed.game_file.clips = {}
+	MotionClips.use(ed.game_file)
 	MotionClips.read_again()
 	_as_met(t, ed)
 	_bringing_in(t, ed)
@@ -38,9 +50,12 @@ static func cleanup(ed: CharacterEditor) -> void:
 			for file in d.get_files():
 				d.remove(file)
 			DirAccess.remove_absolute(folder)
-	MotionClips.dir = MotionClips.DIR
-	MotionClips.read_again()
+	if ed != null and _kept_clips != null:
+		ed.game_file.clips = _kept_clips
+		_kept_clips = null
 	if ed != null:
+		MotionClips.use(ed.game_file)
+		MotionClips.read_again()
 		ed.motion_body = ""
 		ed.motion_dir = ""
 		if ed.animations != null and ed.animations._animator != null:
@@ -95,7 +110,7 @@ static func _open_tab(ed: CharacterEditor, title: String) -> void:
 
 static func _as_met(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("animations tab: as it is met")
-	TestEditor._fresh(ed)
+	_fresh(ed)
 	ed.select_character("farmer")
 	_open_tab(ed, "Animations")
 	var ws := ed.animations
@@ -158,7 +173,7 @@ static func _bringing_in(t: TestReport, ed: CharacterEditor) -> void:
 		and String(cfg.get_value("editor", "motion_body", "")) == folder + "/body.dae"
 		and String(cfg.get_value("editor", "motion_dir", "")) == folder,
 		"the body file is remembered with the editor's own state, and so is the folder", ws._body_label.text)
-	t.check(FileAccess.file_exists(WORK + "/clips/march.json") and ws._id_box.text == "march" and ws._name.text == "March"
+	t.check(_has_clip("march") and ws._id_box.text == "march" and ws._name.text == "March"
 		and ws._name.editable and not ws._loop_box.disabled and ws._loop_box.button_pressed and not ws._remove.disabled
 		and ws._about.text.contains("20 keys") and ws._about.text.contains("loops") and ws._about.text.contains("march.dae"),
 		"the clip is a file named by its id, which is what the game plays; its controls are live and say what it is",
@@ -217,7 +232,7 @@ static func _changing(t: TestReport, ed: CharacterEditor) -> void:
 	TestArchetypeEditor._key(ed, KEY_ENTER)
 	t.check(Animations.display_name("march") == "Parade" and "Parade" in _rows(ws) and not "March" in _rows(ws)
 		and ws._id_box.text == "march" and Animations.file_names().has("march")
-		and FileAccess.get_file_as_string(WORK + "/clips/march.json").contains("\"label\": \"Parade\""),
+		and _clip_text("march").contains("\"label\": \"Parade\""),
 		"a name typed and Enter: the clip is called that in the list and in its file; what the game plays it as stays",
 		str(_rows(ws)))
 	ws.bring_in(PackedStringArray([folder + "/march.dae"]))
@@ -229,7 +244,7 @@ static func _changing(t: TestReport, ed: CharacterEditor) -> void:
 	_click(ed, ws._loop_box)
 	var once := Animations.clip("march")
 	t.check(not bool(once["loop"]) and is_equal_approx(float(once["length"]), (keys - 1) / 30.0) and not ws._loop_box.button_pressed
-		and ws._about.text.contains("plays once") and FileAccess.get_file_as_string(WORK + "/clips/march.json").contains("\"loop\": false"),
+		and ws._about.text.contains("plays once") and _clip_text("march").contains("\"loop\": false"),
 		"Loops, clicked off: the clip plays once, ends on its last key, and its file says so", ws._about.text)
 	ws._animator.advance(5.0)
 	t.check(not ws._animator.playing and not ws._again.is_stopped() and ws.playing(),
@@ -276,12 +291,12 @@ static func _removing(t: TestReport, ed: CharacterEditor) -> void:
 		"Remove, pressed: it asks first, naming the clip, and nothing is removed yet", ws._confirm.dialog_text)
 	ws._confirm.hide()
 	ws._confirm.canceled.emit()
-	t.check(Animations.file_names().has("whole") and FileAccess.file_exists(WORK + "/clips/whole.json"), "Cancel leaves it")
+	t.check(Animations.file_names().has("whole") and _has_clip("whole"), "Cancel leaves it")
 	_click(ed, ws._remove)
 	ws._confirm.hide()
 	ws._confirm.confirmed.emit()
 	TestEditor._lay_out(ws)
-	t.check(not Animations.file_names().has("whole") and not FileAccess.file_exists(WORK + "/clips/whole.json")
+	t.check(not Animations.file_names().has("whole") and not _has_clip("whole")
 		and not "Whole" in _rows(ws) and ws.chosen != "whole" and not ws.chosen.is_empty() and ws._said.text.contains("Removed"),
 		"Remove, answered: its file is gone, the list no longer has it, and another clip is chosen", str(_rows(ws)))
 	t.check(_click_row(ed, ws, "Parade") and ws.chosen == "march", "another is chosen")
@@ -297,3 +312,12 @@ static func _removing(t: TestReport, ed: CharacterEditor) -> void:
 	for i in ed.preview._anim_pick.item_count:
 		offered.append(String(ed.preview._anim_pick.get_item_metadata(i)))
 	t.check(not "whole" in offered and "march" in offered, "the Character tab's menu no longer offers the clip removed", str(offered))
+
+
+## Whether the game file in use holds a clip; and its text.
+static func _has_clip(id: String) -> bool:
+	return MotionClips.in_use() != null and MotionClips.in_use().clips.has(id)
+
+
+static func _clip_text(id: String) -> String:
+	return String(MotionClips.in_use().clips.get(id, "")) if MotionClips.in_use() != null else ""
