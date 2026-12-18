@@ -732,7 +732,7 @@ def held_both(figure, item, side, turn):
 # first down, up to AIM_DROP under the jaw, then back along its line. Below the jaw nothing of the head is in the way.
 AIM_TURN = 75.0                 # degrees the figure stands sideways to the target
 AIM_HEAD = (10.0, 8.0)          # degrees the head is bowed and tilted toward the main side
-AIM_AT = (0.5, 0.18, 0.1)       # the top: this share of the jaw's half width out from its middle, toward the main
+AIM_AT = (0.5, 0.18, 0.045)      # the top: this share of the jaw's half width out from its middle, toward the main
                                 # side; of the head's depth back from its front; of its height up from its bottom
 AIM_JAW = 0.3                   # the jaw: the head's corners in this share of its height, from the bottom up
 AIM_DROP = 2.0                  # units the item comes down, at most, before it comes back
@@ -764,17 +764,19 @@ def rotation_degrees(R):
 
 def head_box(figure):
     """The bare head's corners, standing: (lowest, highest) corner of the box round them, and the same for the jaw."""
-    pts = np.array([p for q in figure["polys"] if q["part"] == "head" and not q.get("by") for p in q["pts"]], float)
+    pts = np.array([p for q in figure["polys"] if q["part"] == "head" and q.get("piece", "head") == "head" and not q.get("by")
+                    for p in q["pts"]], float)
     lo, hi = pts.min(axis=0), pts.max(axis=0)
     jaw = pts[pts[:, 2] <= lo[2] + AIM_JAW * (hi[2] - lo[2])]
     return lo, hi, jaw.min(axis=0), jaw.max(axis=0)
 
 
 def head_depth(T_head, box, p, margin):
-    """How far a point is inside the head (a rounded box round the bare head, grown by margin): > 0 inside."""
-    A, t = T_head
+    """How far a point is inside the head (a rounded box round the bare head, grown by margin): > 0 inside. T_head: the
+    head's turn (without its scale), where its rest frame's origin goes, and its scale."""
+    R, t, hs = T_head
     lo, hi = box
-    q = np.linalg.solve(A, p - t)
+    q = (R.T @ (p - t)) / hs
     c = 0.5 * (lo + hi); h = 0.5 * (hi - lo) + margin
     r = sum((abs(q[i] - c[i]) / h[i]) ** TORSO_ROUND for i in range(3))
     return (1.0 - r ** (1.0 / TORSO_ROUND)) * float(h.min())
@@ -789,16 +791,18 @@ def item_top(item):
 
 def aimed(figure, item, side="R"):
     """How a figure aims an item with a second grip, held in the `side` hand: a dict of
-        pose    {part: (x, y, z)}: the pelvis, the head and both arms (upper arms, forearms, hands) as the game writes
+        pose    {part: (x, y, z)}: the pelvis, the chest (held still), the head and both arms (upper arms, forearms, hands) as the game writes
                 them;
-        miss    how far (units) each palm is from where it holds the item: (main, other);
+        miss    how far (units) each palm is from where it holds the item: (main: from where the item should be;
+                other: from the item as the main hand holds it);
+        off     how far (degrees) the item points off the target, as the main hand holds it;
         draw    how far (units) the item was drawn in from its place under the cheek, for a short arm;
         slide   where the other hand is along the item from the second grip (units, + toward the item's top end);
         thumb   1 if the other hand's thumb points along the item toward its top end, -1 if back;
         joints  each arm's joints {"M"/"O": (shoulder twist, elbow bend, forearm twist, wrist toward the palm, wrist
                 toward the thumb)}, degrees;
-        item    (A, t) taking the item's points to the figure, standing with its pelvis unturned (turn it by the pose's
-                pelvis to see it as posed; the item rides the main hand, held(), all the same)."""
+        item    (A, t) taking the item's points to the figure, standing with its pelvis unturned, as the main hand
+                holds it (turn it by the pose's pelvis to see it as posed; the item rides the main hand, held())."""
     pivots = figure["pivots"]
     other = other_side(side)
     flip = 1.0 if side == "R" else -1.0
@@ -806,9 +810,9 @@ def aimed(figure, item, side="R"):
     # The head, turned to the target, and the item, pointing at it.
     bow, tilt = AIM_HEAD
     head = (-bow, flip * AIM_TURN, -flip * tilt)                      # as the game writes it (x, y, z)
-    R_h = hs * (_rz(head[1]) @ _rx(bow) @ _ry(head[2]))
+    R_h = _rz(head[1]) @ _rx(bow) @ _ry(head[2])
     piv_h = np.asarray(pivots["head"], float)
-    T_head = (R_h, piv_h - R_h @ piv_h)
+    T_head = (R_h, piv_h - hs * (R_h @ piv_h), hs)
     a = np.radians(AIM_TURN)
     d = np.array([flip * np.sin(a), -np.cos(a), 0.0])
     x = np.array([0.0, 0.0, -1.0])
@@ -816,7 +820,7 @@ def aimed(figure, item, side="R"):
     lo, hi, jlo, jhi = head_box(figure)
     at = np.array([0.5 * (jlo[0] + jhi[0]) - flip * AIM_AT[0] * 0.5 * (jhi[0] - jlo[0]),
                    lo[1] + AIM_AT[1] * (hi[1] - lo[1]), lo[2] + AIM_AT[2] * (hi[2] - lo[2])])
-    place = R_h @ at + T_head[1]
+    place = hs * (R_h @ at) + T_head[1]
     top = item_top(item)
     grip = np.asarray(item["grip"]["position"], float)
     second = np.asarray(item["second_grip"]["position"], float)
@@ -871,7 +875,7 @@ def aimed(figure, item, side="R"):
         arm, W, _ = arm_of(side, x[:7])
         p, R = hand_at(side, arm, W)
         A, t = item_at(x[7])
-        r = list(20.0 * (p - (A @ grip + t))) + list(0.4 * rotation_degrees(A.T @ R @ A_h))
+        r = list(60.0 * (p - (A @ grip + t))) + list(1.5 * rotation_degrees(A.T @ R @ A_h))
         return np.array(r + limits(side, x[:7], arm) + [AIM_DRAW * x[7], 5.0 * max(0.0, -x[7])])
 
     def search(f, x):
@@ -900,7 +904,12 @@ def aimed(figure, item, side="R"):
             if best is None or cost < best[0] - 1e-9:
                 best = (cost, xm)
     xm = best[1]
-    A, t = item_at(xm[7])
+    arm, W, _ = arm_of(side, xm[:7])                              # the item as the main hand holds it
+    p, R = hand_at(side, arm, W)
+    A = R @ A_h
+    t = p - A @ grip
+    A_want, t_want = item_at(xm[7])
+    off = float(np.degrees(np.arccos(np.clip(A[:, 2] @ A_want[:, 2], -1.0, 1.0))))
     line = A @ np.array([0.0, 0.0, 1.0])
 
     def reach(x, toward):
@@ -919,7 +928,7 @@ def aimed(figure, item, side="R"):
             if best is None or cost < best[0] - 1e-9:
                 best = (cost, xo, toward)
     _, xo, toward = best
-    pose = {"pelvis": (0.0, -flip * AIM_TURN, 0.0), "head": head}
+    pose = {"pelvis": (0.0, -flip * AIM_TURN, 0.0), "chest": (0.0, 0.0, 0.0), "head": head}   # the chest held still
     miss, joints = [], {}
     for key, s, x_ in (("M", side, xm), ("O", other, xo)):
         arm, W, R_fo = arm_of(s, x_[:7])
@@ -927,12 +936,12 @@ def aimed(figure, item, side="R"):
         pose["forearm_" + s] = hand_angles(R_fo)
         pose["hand_" + s] = hand_angles(W)
         p, R = hand_at(s, arm, W)
-        want = A @ grip + t if key == "M" else A @ (second + np.array([0.0, 0.0, x_[7]])) + t
+        want = A_want @ grip + t_want if key == "M" else A @ (second + np.array([0.0, 0.0, x_[7]])) + t
         miss.append(float(np.linalg.norm(p - want)))
         up_axis = np.asarray(pivots["forearm_" + s], float) - np.asarray(pivots["upper_arm_" + s], float)
         tw = twist_about(_limb_turn("upper_arm_" + s, x_[0], x_[1], flip * x_[2]), up_axis)
         joints[key] = (tw, float(x_[3]), float(x_[4]), float(x_[5]), float(x_[6]))
-    return {"pose": pose, "miss": tuple(miss), "draw": float(max(xm[7], 0.0)), "slide": float(xo[7]),
+    return {"pose": pose, "miss": tuple(miss), "off": off, "draw": float(max(xm[7], 0.0)), "slide": float(xo[7]),
             "thumb": toward, "joints": joints, "item": (A, t)}
 
 

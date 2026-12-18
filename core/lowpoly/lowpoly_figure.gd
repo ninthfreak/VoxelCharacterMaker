@@ -49,8 +49,9 @@ var parts: Dictionary = {}
 ## hanging cloth (skirts, capes): laid afresh for every pose (LowpolyCloth.lay_all), in draw order
 var cloths: Array = []
 ## the arms' angles while an item is held in both hands (HeldItemShape.both_hands), part -> Vector3 degrees as poses
-## write them: both upper arms, forearms and hands. They replace the pose's for those parts in every pose
-## (LowpolyRig.apply_pose_values); {} when nothing is held in both hands.
+## write them: both upper arms, forearms and hands; aimed (HeldItemShape.aimed), the pelvis, the chest and the head too. They
+## replace the pose's for those parts in every pose (LowpolyRig.apply_pose_values); {} when nothing is held in both
+## hands.
 var held_pose: Dictionary = {}
 var warnings: Array[String] = []
 

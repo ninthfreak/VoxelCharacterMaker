@@ -1130,6 +1130,32 @@ one hand). The item is held in a hand as before (the main hand), and:
 - `lowpoly/held.py` `both_hands` and `held_both`; `HeldItemShape.both_hands`, checked against them to 0.01 degrees.
   A solve takes about 0.1 seconds in the game and is kept for the same body and item.
 
+**Aimed** (owner, 2026-12: "Pursue this aim", after mock-ups; NOTES 4zzzzv). An item held in both hands can be aimed
+instead of carried across the body (`GameCharacter.aim(true)`; not kept with a character, it is what the character is
+doing). No hip aim and no chest-height aim (owner: neither is a real stance); the gun at the eye cannot be done with
+these heads without the gun going through the head. What is built is the gun under the cheek:
+- **The figure stands 75 degrees sideways**, the main side back: its pelvis turns, so the target stays straight ahead
+  of where it stood (the game need not turn the node). The head turns back to the target, bowed 10 and tilted 8 toward
+  the main side.
+- **The item points at the target, level**, its underside down. Its **top** (its highest point, above the grip) goes
+  low under the main side's cheek: half the jaw's half width out from its middle, 0.18 of the head's depth back from
+  its front, 0.045 of its height up from the chin (the bare head's box, not the neck). Below the jaw the head is cut
+  back, so the stock runs to the shoulder clear of the face.
+- **Both arms within a person's reach**, each with the forearm twisting and the wrist only bending (60 toward the palm
+  or its back, 25 toward the thumb or away), the shoulder twisted at most 80, the elbow bent at least 15, the arm clear
+  of the torso and the head. The main hand holds the grip as the item's grip says (a pistol grip aims well; an item
+  held along the fist, as a sword is, cannot be aimed). The other palm goes on the item, as the main hand holds it, at
+  its second grip or up to 3 units in front or behind, the fist along the item.
+- **Short arms draw it in**: first down, up to 2 units under the jaw, then back along its line (the masculine short
+  draws a rifle in about 6 units). The item as held points within half a degree of the target.
+- **Worked out once, standing**, from the body and the item alone, and kept; the pose holds the pelvis, the chest (still:
+  a walk's chest turns 8 degrees, and the arms ride it), the head and both arms (`LowpolyFigure.held_pose`). The legs
+  still walk; walking while aiming, and aiming up or down, are not
+  built.
+- `lowpoly/held.py` `aimed`; `HeldItemShape.aimed`, checked against it to 0.01 degrees; `check.py` aims a test rifle on
+  the twelve key bodies (palms on, joints within reach, at most 1 in 400 of its edge points inside the head). About
+  2 to 3 seconds a solve in Python, a few in the game, the first time.
+
 **Carrying** (owner, 2026-12; NOTES 4zzf). A held item can also hang at one of three **carry spots**: the left hip, the
 right hip, the back. It hangs from its **hang point** (`hang`: a point of the item and a turn, kept in the file if set;
 with none, the grip's point, unturned). Unturned, an item made standing up hangs upright with its front facing out from
@@ -1647,7 +1673,8 @@ body. The fit makes no shape, so it has no Python twin, and `lowpoly/` does not 
 **`GameCharacter`** (`runtime/game_character.gd`) is the node the game uses: it builds a saved character by its id
 from a wardrobe, through the same assembler as the editor, and shows it with a LowpolyRig. It changes the expression
 (eyelids, mouth) without dressing the figure again, a pose, an animation (`play`), the clothes worn, or what it holds
-(`hold`, `release`; for that node only: the wardrobe is not changed). The library of bodies and heads, and a wardrobe read from a file, are read once and shared.
+(`hold`, `release`; for that node only: the wardrobe is not changed), and whether an item held in both hands is aimed
+(`aim(true)`, `aim(false)`; section 7.5). The library of bodies and heads, and a wardrobe read from a file, are read once and shared.
 `runtime/character_demo.tscn` stands the saved characters in a row, walking on the spot.
 
 - Each part is a mesh under a Node3D at its pivot, parented per §3.1; animation rotates the pivots (AnimationPlayer).

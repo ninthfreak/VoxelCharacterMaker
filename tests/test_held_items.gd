@@ -20,6 +20,8 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_fist(t, library)
 	_both_hands_against_python(t, library)
 	_holding_both(t, library)
+	_aimed_against_python(t, library)
+	_aiming(t, library)
 	_carried_against_python(t, library)
 	_carrying(t, library)
 	_characters(t)
@@ -644,6 +646,95 @@ static func _holding_both(t: TestReport, library: LowpolyLibrary) -> void:
 	game.hold(sword.id, "L")
 	t.check(both and game.held_in("L") == sword.id and game.held_in("R").is_empty() and game.figure.held_pose.is_empty(),
 		"in the game, holding the rifle puts down what the other hand held, and the other hand taking something puts the rifle down")
+	game.free()
+
+
+static func _aimed_against_python(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("aimed: as lowpoly/held.py aims")
+	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var cases: Array = expected.get("aimed", [])
+	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has aimed items", "run: python3 lowpoly/expected.py"):
+		return
+	var slowest := 0
+	for c in cases:
+		var case_: Dictionary = c
+		var side := String(case_["side"])
+		var item := GarmentItem.from_json(String(case_["id"]), case_["item"], GarmentItem.HELD)
+		var f := LowpolyFigure.make(library, String(case_["body"]), String(case_["head"]), GameColors.SKIN_MID)
+		var began := Time.get_ticks_msec()
+		var aim := HeldItemShape.aimed(f, item, side)
+		slowest = maxi(slowest, Time.get_ticks_msec() - began)
+		var angle_off := 0.0
+		var where := ""
+		var want_pose: Dictionary = case_["pose"]
+		var pose: Dictionary = aim["pose"]
+		if pose.size() != want_pose.size():
+			angle_off = INF
+			where = "parts %s, expected %s" % [pose.keys(), want_pose.keys()]
+		for part in want_pose:
+			var want := Vector3(want_pose[part][0], want_pose[part][1], want_pose[part][2])
+			var got: Vector3 = pose.get(part, Vector3(INF, INF, INF))
+			var off := maxf(absf(got.x - want.x), maxf(absf(got.y - want.y), absf(got.z - want.z)))
+			if off > angle_off:
+				angle_off = off
+				where = "%s: %s, expected %s" % [part, got, want]
+		var placed: Array = aim["item"]
+		var at_off := Vec64.norm(Vec64.sub(placed[1], Vec64.v(case_["item_at"][0], case_["item_at"][1], case_["item_at"][2])))
+		var miss_off := maxf(absf(float(aim["miss"][0]) - float(case_["miss"][0])), absf(float(aim["miss"][1]) - float(case_["miss"][1])))
+		t.check(angle_off <= 0.01 and at_off <= 1e-3 and miss_off <= 1e-3 and absf(float(aim["draw"]) - float(case_["draw"])) <= 1e-3 and absf(float(aim["off"]) - float(case_["off"])) <= 0.01
+			and float(aim["thumb"]) == float(case_["thumb"]),
+			"%s in the %s hand of the %s: the pelvis, head and arms within 0.01 degrees, the item where it is put (drawn in %.2f units), the palms %.2f and %.2f units off their grips" % [
+			item.name, "left" if side == "L" else "right", case_["body"], float(case_["draw"]), float(case_["miss"][0]),
+			float(case_["miss"][1])],
+			"angles off by %f (%s), item by %f, miss by %f, draw %f (expected %f), thumb %s" % [angle_off, where, at_off,
+			miss_off, float(aim["draw"]), float(case_["draw"]), aim["thumb"]])
+	t.check(slowest < 5000, "each is worked out in under 5 seconds (the slowest: %d ms); the same again is kept" % slowest)
+
+
+static func _aiming(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("aimed: a character aiming a rifle")
+	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var cases: Array = expected.get("aimed", [])
+	if not t.check(not cases.is_empty(), "the expected file's aimed rifle", "run: python3 lowpoly/expected.py"):
+		return
+	var w := Wardrobe.create_default()
+	var rifle := GarmentItem.from_json("test_aim_rifle", (cases[0] as Dictionary)["item"], GarmentItem.HELD)
+	w.add_item(rifle)
+	var req := w.character("villager").make_request(w)
+	req.held = [{"item": rifle.id, "palette": "", "side": "R"}]
+	req.aiming = true
+	var f := LowpolyAssembler.assemble(library, req)
+	var parts := ["pelvis", "chest", "head", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R", "hand_L", "hand_R"]
+	parts.sort()
+	var have: Array = f.held_pose.keys()
+	have.sort()
+	t.check(have == parts, "the figure keeps the aimed pose: the pelvis, the chest, the head, both arms and both hands", "%s" % [have])
+	var aim := HeldItemShape.aimed(f, rifle, "R")
+	var rig := LowpolyRig.new()
+	rig.build(f, Poses.get_pose(Poses.MID_STRIDE))
+	var m := rig.skinning()
+	var placed := HeldItemShape.in_hand(rifle, HeldItemShape.palm(f, "R"), "R")
+	var posed := func(part: String, p: PackedFloat64Array) -> Vector3:
+		return FigureAxes.godot_to_point((m[part] as Transform3D) * FigureAxes.point_to_godot(Vec64.to_vector3(p)))
+	var s2: Array = rifle.second_grip["position"]
+	var second := Vec64.add(Vec64.apply(placed[0], Vec64.v(s2[0], s2[1], s2[2] + float(aim["slide"]))), placed[1])
+	var gap: float = posed.call("hand_R", second).distance_to(posed.call("hand_L", HeldItemShape.palm(f, "L")))
+	var muzzle: Vector3 = posed.call("hand_R", Vec64.add(Vec64.apply(placed[0], Vec64.v(0.0, 0.0, 10.0)), placed[1])) \
+		- posed.call("hand_R", Vec64.add(Vec64.apply(placed[0], Vec64.v(0.0, 0.0, 0.0)), placed[1]))
+	var ahead := muzzle.normalized()
+	t.check(absf(gap - float(aim["miss"][1])) < 0.01 and ahead.y < -0.999,
+		"mid-stride, the rifle points straight ahead of where the figure stands, level (%s), the left palm %.2f units from where it holds the rifle" % [
+		ahead.snapped(Vector3.ONE * 0.001), gap], "gap %f, miss %f, ahead %s" % [gap, float(aim["miss"][1]), ahead])
+	rig.free()
+
+	var game := GameCharacter.new()
+	game.setup(w, "villager")
+	var nothing := not game.aim(true) and game.figure.held_pose.is_empty()
+	game.hold(rifle.id, "R")
+	var aimed := game.is_aiming() and game.figure.held_pose.has("pelvis")
+	game.aim(false)
+	t.check(nothing and aimed and not game.figure.held_pose.has("pelvis") and game.figure.held_pose.has("upper_arm_L"),
+		"in the game, aim(true) with nothing in both hands aims nothing; the rifle taken up is aimed; aim(false) carries it again")
 	game.free()
 
 

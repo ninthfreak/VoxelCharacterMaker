@@ -45,6 +45,9 @@ var mask: Dictionary = {}
 ## right hand). Drawn with the face, after everything worn (LowpolyAssembler.face_on), so a change of what is held
 ## does not dress the figure again.
 var held: Array = []
+## An item held in both hands is aimed (HeldItemShape.aimed), not carried across the body: the game's
+## GameCharacter.aim. Not kept with a character: it is what the character is doing.
+var aiming := false
 ## Carried items, hanging at a spot on the body: Array of {"item": id, "palette": name, "spot": "hip_L", "hip_R" or
 ## "back"} (HeldItemShape.SPOTS). Held items, hung by their hang point; drawn with them.
 var carried: Array = []

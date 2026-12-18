@@ -5707,7 +5707,7 @@ settled here (Claude could not settle it). The motion files themselves are still
   on its own.
 - The jump's last frame leans the chest 56 degrees forward. That is the file (55.6), not the fit.
 
-## 4zzzzv. Aiming a rifle and a pistol: a mock-up (owner, 2026-12; nothing built)
+## 4zzzzv. Aiming a rifle and a pistol: mock-ups, then built (owner, 2026-12)
 
 The owner expects rifles and pistols in the game and asked, of an aimed hold with the chest facing the target, "what
 if they stand sideways and turn their head?" Mocked up on the feminine average and the masculine short (scratch
@@ -5786,6 +5786,15 @@ Sheets: `build/aim3_feminine_average.png`, `build/aim3_masculine_short.png` (not
   the masculine short draws it in 24 cm, and it sits at the top of the chest, eye 33 cm above it. Both take about
   2 to 3 seconds in Python. The test rifle's pistol grip is 8 cm back of a real rifle's (the mock-up's); where an
   item's grip is, is its author's.
+- **Built** (owner: "Build the Godot twin"; SPEC 7.5 "Aimed"). `HeldItemShape.aimed` matches the Python to 0.01
+  degrees; the game asks with `GameCharacter.aim(true)`. Changed on the way: the head box leaves out the neck's top
+  (22 polygons the head part carries), so the chin is its bottom and the top's height share went from 0.1 to 0.045
+  (the same place); the other hand is put on the item as the main hand holds it, not where it should be (they were 3
+  to 4 degrees apart, and in a walk the other palm came 0.4 units off), and the main hand's grip and turn weigh more
+  (60 and 1.5), so it now points within 0.5 degrees. On the twelve key bodies: the palms within 0.03 units, no rifle
+  edge point inside the head, drawn in 0 to 6 units. Weak spots, not chased: the limits are costs, so a stretched
+  arm leans past them by up to 2 degrees (the shoulder twist 81.6 on the feminine slim, the wrist 26.9); the stock
+  runs into the shoulder area on some bodies; the test rifle's grip is 8 cm back; no editor control to try it yet.
 
 **The game's two-handed hold has the same fault** (measured, `held.both_hands`, the rifle and the broom on the twelve
 key bodies): the other hand twists 21 to 56 degrees at the wrist on every body, its shoulder twists past 80 on five

@@ -128,7 +128,9 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 ## Held items, each at the palm of its hand and riding that hand (HeldItemShape), the hand closed round it into a
 ## fist (HeldItemShape.close_hand); then carried items, each hanging at its spot on the body (HeldItemShape.add_carried).
 ## An item with a second grip is held in both hands (HeldItemShape.both_hands): both close, and the arms take the held
-## pose (LowpolyFigure.held_pose); the figure's warnings say if the other hand falls short of the second grip.
+## pose (LowpolyFigure.held_pose); the figure's warnings say if the other hand falls short of the second grip. Aimed
+## (CharacterRequest.aiming) it is held as HeldItemShape.aimed says instead: the item unturned in the main hand, the
+## held pose the aimed pose (the pelvis, the chest and the head too), a warning if either hand falls short of its grip.
 ## One item per hand and per spot: a second for the same one is left out, and the figure's warnings say so.
 static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 	if req.wardrobe == null:
@@ -154,6 +156,18 @@ static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 			HeldItemShape.add_to_figure(f, it, colors, side)
 			continue
 		sides[other] = it.name
+		if req.aiming:
+			var aim := HeldItemShape.aimed(f, it, side)
+			HeldItemShape.close_hand(f, side)
+			HeldItemShape.close_hand(f, other)
+			HeldItemShape.add_to_figure(f, it, colors, side)
+			f.held_pose = aim["pose"]
+			for k in 2:
+				if float(aim["miss"][k]) > HeldItemShape.SHORT_OF_GRIP:
+					var s := side if k == 0 else other
+					f.warnings.append("%s: aimed, the %s hand falls %.1f units short of its grip" % [it.name,
+						"left" if s == RegionMap.SIDE_LEFT else "right", float(aim["miss"][k])])
+			continue
 		var hold := HeldItemShape.both_hands(f, it, side)
 		HeldItemShape.close_hand(f, side)
 		HeldItemShape.close_hand(f, other)

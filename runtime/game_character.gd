@@ -18,6 +18,8 @@ extends Node3D
 ##   wear_outfit("traveling")        other clothes for this character, here only: the wardrobe is not changed
 ##   hold("short_sword", "R")          a held item in the right hand ("L" the left); the clothes are not dressed again
 ##   release("R")                      empty that hand
+##   aim(true)                         aim what is held in both hands (a rifle) at what is straight ahead of where
+##                                    the character stands; aim(false) carries it again
 ##
 ## The low-poly library (the bodies and heads) is read once and shared by every GameCharacter; so is a wardrobe read
 ## from a file.
@@ -39,6 +41,8 @@ var wardrobe: Wardrobe = null
 ## The character as built: a copy of the saved one (or the rolled one), so what the game changes here (wear_outfit)
 ## stays here.
 var definition: CharacterDef = null
+## Whether an item held in both hands is aimed (aim).
+var aiming := false
 var lids: String = EyeLids.DEFAULT
 var mouth: String = Mouths.DEFAULT
 var figure: LowpolyFigure = null
@@ -187,6 +191,29 @@ func hold(item_id: String, side: String = RegionMap.SIDE_RIGHT, palette: String 
 	return true
 
 
+## Aim what this character holds in both hands, or carry it again (false): HeldItemShape.aimed. The figure turns
+## its hips sideways and its head back, so that the item points straight ahead of where the node faces (-y in the
+## figure's axes), level; the arms hold it through every pose, as they carry it. The first aim with an item on a body
+## takes a moment (about a second) and is kept. Holding nothing in both hands it does nothing but remember it, for the
+## next item held so. Returns whether an item is aimed now.
+func aim(on: bool = true) -> bool:
+	if aiming != on:
+		aiming = on
+		if definition != null and not _dressed.is_empty():
+			_show(_request())
+	return aiming and is_aiming()
+
+
+## Whether an item held in both hands is aimed now.
+func is_aiming() -> bool:
+	if not aiming or definition == null or wardrobe == null:
+		return false
+	for side in [RegionMap.SIDE_RIGHT, RegionMap.SIDE_LEFT]:
+		if HeldItemShape.two_handed(wardrobe.item(held_in(side))):
+			return true
+	return false
+
+
 ## Empty a hand ("R" or "L").
 func release(side: String = RegionMap.SIDE_RIGHT) -> void:
 	if definition != null:
@@ -279,6 +306,7 @@ func _request() -> CharacterRequest:
 	var request := definition.make_request(wardrobe)
 	request.lids = lids
 	request.mouth = mouth
+	request.aiming = aiming
 	return request
 
 

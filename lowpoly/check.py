@@ -1349,5 +1349,53 @@ else:
         same = len(a) == len(s) and all(p["rgb"] == q["rgb"] and np.allclose(p["pts"] + np.array([0.0, 0.0, dz]), q["pts"], atol=1e-9) for p, q in zip(a, s))
         expect(same and not notes_a and not notes_s and dz < 0, f"{sex} short: the head, the eyes and mouth, and a full beard are the average's, {-dz:.2f} lower ({len(s)} polygons)")
 
+# ---- aimed (held.aimed): a rifle with a pistol grip on every key body, both hands on it, within a person's reach, and
+# hardly into the head (an edge point of the rifle in four hundred at most; the feminine average grazes it)
+print("== aimed ==")
+import held as hi
+aim_rifle = expected.AIM_ITEMS["test_aim_rifle"]
+
+
+def edge_points(polys, step=0.25):
+    out = []
+    for P in polys:
+        P = np.asarray(P, float)
+        for i in range(len(P)):
+            a_, b_ = P[i], P[(i + 1) % len(P)]
+            n = max(1, int(np.linalg.norm(b_ - a_) / step))
+            out += [a_ + (b_ - a_) * k / n for k in range(n)]
+    return np.array(out)
+
+
+def inside_mesh(tris, p, d=np.array([1.0, 0.123, 0.0371])):
+    v0, v1, v2 = tris[:, 0], tris[:, 1], tris[:, 2]
+    e1, e2 = v1 - v0, v2 - v0
+    h = np.cross(d, e2); a_ = np.einsum("ij,ij->i", e1, h)
+    ok = np.abs(a_) > 1e-12
+    f = np.where(ok, 1.0 / np.where(ok, a_, 1.0), 0.0)
+    s_ = p - v0; u = f * np.einsum("ij,ij->i", s_, h)
+    qv = np.cross(s_, e1); v = f * (qv @ d); t_ = f * np.einsum("ij,ij->i", e2, qv)
+    return int((ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t_ > 1e-9)).sum()) % 2 == 1
+
+
+rifle_edges = edge_points([pts for pts, _, _ in hi.polygons(aim_rifle)])
+for body_id in key_ids:
+    fig = expected.figure_from_files(body_id, "round")
+    r = hi.aimed(fig, aim_rifle, "R")
+    tris = np.array([(q["pts"][0], q["pts"][i], q["pts"][i + 1]) for q in fig["polys"] if q["piece"] == "head"
+                     for i in range(1, len(q["pts"]) - 1)])
+    T = ps.transforms(ps.from_game(r["pose"]), fig["pivots"], fig.get("head_scale", 1.0))
+    (Ap, tp), (Ah, th) = T["pelvis"], T["head"]
+    A, t = r["item"]
+    into = sum(inside_mesh(tris, np.linalg.solve(Ah, Ap @ (A @ q + t) + tp - th)) for q in rifle_edges)
+    # The rule's limits (80, 15, 85, 60, 25) are costs, not walls: a stretched arm leans on them by a degree or two.
+    within = all(abs(j[0]) <= 82.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0 and abs(j[4]) <= 27.0
+                 for j in r["joints"].values())
+    worst = [max(abs(j[i]) for j in r["joints"].values()) for i in (0, 2, 3, 4)]
+    expect(r["miss"][0] <= 0.3 and r["miss"][1] <= 0.25 and within and into <= len(rifle_edges) // 400,
+           f"{body_id}: aimed, the palms {r['miss'][0]:.2f} and {r['miss'][1]:.2f} units off their grips, the rifle drawn in "
+           f"{r['draw']:.1f}, the joints within reach (most: shoulder twist {worst[0]:.0f}, forearm {worst[1]:.0f}, palm "
+           f"{worst[2]:.0f}, thumb {worst[3]:.0f}; elbow at least {min(j[1] for j in r['joints'].values()):.0f}), {into} of {len(rifle_edges)} of its edge points in the head")
+
 print("low-poly bodies, heads, clothing, faces, facial hair and hair:", "all checks passed" if not failed else f"{len(failed)} FAILED")
 sys.exit(1 if failed else 0)
