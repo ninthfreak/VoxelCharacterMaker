@@ -5915,6 +5915,27 @@ one-picture projection, its per-cell jitter.
   washing out the block.
 - **Not chased**: pictures stretched on slopes (the projection lays them from the main side, as the game does).
 
+## 4zzzzz. Objects in the world, step 1: the Objects tab (owner, 2026-12)
+
+The owner: "I need a new class of item. I need objects in the world that aren't held by people, but aren't blocks
+either. They'll take up a space of at least 1 but often multiple blocks, can often be interacted with, and will have
+the ability to animate in different ways. Examples are vehicles, major appliances, anti-aircraft guns, land-line
+telephones." Four steps were offered (the tab; moving pieces; spots; keyed clips); the owner: "Keyed clips too".
+Step 1 is built as SPEC.md 7.10 and section 8 say. Calls made on the way, for the owner to overturn:
+
+- **The name "objects"**, on the tab, in the file and in the export folder.
+- **Colors are palettes, as on held items**: an object is nobody's, so it carries its own roles and palettes.
+- **A part out of the space is said, not refused**, and is exported: a mirror or a gun barrel may stand out.
+- **A `.json` beside each `.glb`** holds what glTF has no place for: the size in blocks and every palette. The
+  `.glb` is colored in the first palette, its surfaces named for the roles, so the game can recolor by role.
+- **Godot's own glTF writer** (GLTFDocument); read back, the shape's turn and volume match what was built.
+- **No stock-object menu**: the two starters, New and Duplicate. Blocks have fourteen stock shapes; objects are
+  each their own.
+- **Pictures in the list are fit to the shape, not the space**, so a phone in a 1 m cell is not a speck; the view
+  is framed on the parts the same way.
+- **Weak spots, not chased**: the black telephone is dark against the dark view; a palette list is in name order,
+  so the car's first palette, the one its picture and `.glb` use, is "blue", not "red".
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

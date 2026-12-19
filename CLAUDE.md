@@ -124,6 +124,10 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   character shape, so it has no Python twin. Materials (a flat color or a PNG, and how the game lays it on) are
   kept in the game file and exported into the game's `materials/` (`core/block_material.gd`); the Blocks tab tries
   them on with a copy of the game's projection (`editor/block_look.gd`), which must follow the game's shader.
+- **Objects** (owner, 2026-12; SPEC.md section 7.10): things in the world that are not blocks (a phone, a car), each
+  parts with color roles and palettes in a space 1 to 8 blocks each way, made on the Objects tab and exported as
+  `objects/<id>.glb` and `.json` (`core/object_glb.gd`). An object is a `GarmentItem` of slot `object`; no Python
+  twin. Moving pieces, spots and keyed clips are the next three steps.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

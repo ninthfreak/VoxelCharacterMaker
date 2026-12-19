@@ -1366,10 +1366,33 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
 - **Tried on in the editor, never kept on a block**: the Blocks tab's **Show on** draws the block and its
   neighbors in a material with a copy of the game's own projection (`editor/block_look.gd`: one picture laid
   from the side the face looks most toward, repeats starting at cell corners). It is a look only, not an edit.
-- **Exported together**: File > Export blocks and materials writes the shapes into the chosen folder's `shapes/`
+- **Exported together**: File > Export blocks and objects writes the shapes into the chosen folder's `shapes/`
   and the materials into its `materials/`: `materials.json` and a PNG for each, named for its id. Every PNG is
   the same size (the game's `texture_resolution`): the largest texture's, rounded to a power of two, at least 16;
   a smaller one is scaled up keeping its pixels square; a flat color is written as a plain square of it.
+
+### 7.10 Objects (owner, 2026-12)
+
+The owner: "I need objects in the world that aren't held by people, but aren't blocks either. They'll take up a
+space of at least 1 but often multiple blocks, can often be interacted with, and will have the ability to animate
+in different ways. Examples are vehicles, major appliances, anti-aircraft guns, land-line telephones." Built in four
+steps (owner chose all four): **1. the Objects tab** (built), 2. moving pieces (groups of parts on a pivot: hinge,
+slide or spin, with limits), 3. spots (use spots and seats), 4. keyed clips (a timeline; clips go into the `.glb`).
+
+- **An object is parts and colors** (`core/object_shape.gd`): the held items' parts (7.5), color roles and
+  palettes, as a held item has them (an object is not the person's, so it carries its own colors). Kept as a
+  `GarmentItem` of slot `object`, in the file under `objects`, as `{id: {"name", "parts", "roles", "palettes",
+  "size"}}`. Game file version 34; an older file is given the two starters, a telephone and a car.
+- **A size in blocks**, `[across, deep, tall]`, each 1 to 8 (one click each). The space is x from -12·across to
+  12·across, y from -12·deep to 12·deep, z from 0 to 24·tall: the origin is the middle of the floor, and the
+  front faces -y (-z in Godot), as a figure's does. A part outside the space is said, not refused: a car's mirror
+  may stand out of its cells.
+- **Exported for the game** (`core/object_glb.gd`): with the blocks and materials, into the chosen folder's
+  `objects/`: `<id>.glb` (id with hyphens; one mesh, a surface for each color role used, in role order, its
+  material named for the role and colored from the first palette) and `<id>.json` beside it, with the name, size,
+  roles and every palette by color name and value, for the game to recolor. Written with Godot's own glTF writer.
+  Only an object with no parts is not written.
+- **No Python twin**: an object is not a character.
 
 ---
 
@@ -1457,14 +1480,20 @@ Features (roughly in priority order):
   block see-through in the four cells beside it, to see how it meets them. Above the list: **Add a stock shape**
   (Ctrl+L, PrismCraft's Shape Library) makes a new block from one of the fourteen, and **Turn left (Q)**, **Turn
   right (E)** and **Upside down** turn the whole block. New makes a block of one box filling the cell. A part
-  outside the cell is said in a line above the list. File > **Export blocks and materials** writes every block
-  and material into the game's folder (7.9). The **Materials** page lists the materials (New, Duplicate, Delete),
+  outside the cell is said in a line above the list. File > **Export blocks and objects** writes every block,
+  material and object into the game's folder (7.9, 7.10). The **Materials** page lists the materials (New, Duplicate, Delete),
   and for the chosen one its name, a color button, **Bring in PNG...**, and how the game lays it on, each a row
   of buttons. **Show on** (under the turn buttons) tries the block on in a material, or Bare.
   The bar's Body, Head and Pose are grayed out ("A block has no body, head or pose."), and a part's color role
   too. Left out of PrismCraft's: its view cube and axis overlay (this editor's view buttons, 1 to 6, and the
   chosen part's axes do it), its mirror buttons (a part has the Mirror box), its lighting preview (Show on does
   that), and its right-drag to turn the view (a drag on empty space turns it here, on every tab).
+- **Objects are made on the Objects tab** (`editor/workspaces/objects_workspace.gd`; 7.10), as held items are on
+  the Items tab: the same parts, handles, keys, color roles and palettes (Drawing and Colors pages). The Object
+  page has the name and three rows of buttons, **Across**, **Deep** and **Tall**, 1 to 8, each one click and one
+  undo; the space is drawn as lines, the block edges fainter. The list shows a small picture of each in its first
+  palette, with its size and parts. New makes a 1 by 1 by 1 object of one box. A part out of the space is said in
+  a line above the list. The bar's Body, Head and Pose are grayed out ("An object has no body, head or pose.").
 - **Animation clips are brought in on the Animations tab** (`editor/workspaces/animations_workspace.gd`; owner,
   2026-12; `docs/NOTES.md` 4zzzzu). They are not made there: a clip comes from a motion file, or is one of the six
   keyed in code.

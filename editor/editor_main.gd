@@ -40,7 +40,8 @@ const EXPORT_BODY_TIP := "The body shown, at its scale, bare and standing at res
 const EXPORT_HEAD_TIP := "The head shown, at its scale, bare, as an STL file to 3D print at 1:12, in millimeters. " \
 	+ "A file of its own, with a hole underneath for the body's peg."
 const EXPORT_BLOCKS_TIP := "Into the game's folder: every block as a .glb file of its own in shapes/ (slab-quarter.glb), " \
-	+ "and every material in materials/ (materials.json and a picture each). Files of the same name are replaced."
+	+ "every material in materials/ (materials.json and a picture each), and every object in objects/ (a .glb and a " \
+	+ ".json each). Files of the same name are replaced."
 ## Printing a child is not made: its neck is too thin for the peg, and its head is drawn smaller than its file.
 const EXPORT_CHILD_UNUSED := "Not for a child: printing a child is not made yet. Switch Child off to print a body or head."
 
@@ -67,6 +68,7 @@ var preview: PreviewWorkspace = null
 var archetypes: ArchetypesWorkspace = null
 var animations: AnimationsWorkspace = null
 var blocks: BlocksWorkspace = null
+var objects: ObjectsWorkspace = null
 var misc: MiscWorkspace = null
 ## The Animations tab's body file (the rest pose for motion files that hold none) and the folder a motion file was
 ## last brought in from: remembered from one session to the next, with the editor's own state.
@@ -279,7 +281,7 @@ func _build_ui() -> void:
 	file_popup.add_item("Export head for printing...", FileMenu.EXPORT_HEAD)
 	file_popup.set_item_tooltip(file_popup.get_item_index(FileMenu.EXPORT_HEAD), EXPORT_HEAD_TIP)
 	# The blocks, for the game: a .glb file each (BlockGlb).
-	file_popup.add_item("Export blocks and materials...", FileMenu.EXPORT_BLOCKS)
+	file_popup.add_item("Export blocks and objects...", FileMenu.EXPORT_BLOCKS)
 	file_popup.set_item_tooltip(file_popup.get_item_index(FileMenu.EXPORT_BLOCKS), EXPORT_BLOCKS_TIP)
 	file_popup.add_separator()
 	file_popup.add_item("Quit", FileMenu.QUIT)
@@ -354,8 +356,9 @@ func _build_ui() -> void:
 	archetypes = ArchetypesWorkspace.new()
 	animations = AnimationsWorkspace.new()
 	blocks = BlocksWorkspace.new()
+	objects = ObjectsWorkspace.new()
 	misc = MiscWorkspace.new()
-	workspaces = [clothes, items, preview, archetypes, animations, blocks, misc]
+	workspaces = [clothes, items, preview, archetypes, animations, blocks, objects, misc]
 	for ws in workspaces:
 		var w: Workspace = ws
 		w.name = w.title()
@@ -419,7 +422,7 @@ func _build_dialogs() -> void:
 	_blocks_dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
 	_blocks_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	_blocks_dialog.use_native_dialog = true
-	_blocks_dialog.title = "Export blocks and materials: choose the game's folder"
+	_blocks_dialog.title = "Export blocks and objects: choose the game's folder"
 	_blocks_dialog.dir_selected.connect(func(folder: String) -> void: export_blocks(folder))
 	add_child(_blocks_dialog)
 
@@ -849,22 +852,26 @@ func export_for_printing(what: String, path: String) -> bool:
 	return true
 
 
-## Into the game's folder (File > Export blocks and materials): every block as a .glb file of its own in `shapes/`,
-## and every material in `materials/` (BlockMaterial.export_all), as the game's renderer plan lays them out. A block
-## that breaks the game's rules for a block file is left out, and the message says which and why. Returns
-## {"blocks": BlockGlb.export_all's, "materials": BlockMaterial.export_all's}, each {"written", "refused"}.
+## Into the game's folder (File > Export blocks and objects): every block as a .glb file of its own in `shapes/`, every
+## material in `materials/` (BlockMaterial.export_all), as the game's renderer plan lays them out, and every object as
+## a .glb and a .json in `objects/` (ObjectGlb). A block that breaks the game's rules for a block file is left out, and
+## the message says which and why. Returns {"blocks": BlockGlb.export_all's, "materials": BlockMaterial.export_all's,
+## "objects": ObjectGlb.export_all's}, each {"written", "refused"}.
 func export_blocks(folder: String) -> Dictionary:
 	_export_dir = folder
 	var blocks_done := BlockGlb.export_all(game_file, folder.path_join("shapes"))
 	var materials_done := BlockMaterial.export_all(game_file, folder)
-	var refused: Array = (blocks_done["refused"] as Array) + (materials_done["refused"] as Array)
-	var said := "Wrote %d blocks into shapes/ and %d materials into materials/" % [
-		(blocks_done["written"] as Array).size(), game_file.materials.size() - (materials_done["refused"] as Array).size()]
+	var objects_done := ObjectGlb.export_all(game_file, folder.path_join(ObjectGlb.FOLDER))
+	var refused: Array = (blocks_done["refused"] as Array) + (materials_done["refused"] as Array) \
+		+ (objects_done["refused"] as Array)
+	var said := "Wrote %d blocks into shapes/, %d materials into materials/ and %d objects into objects/" % [
+		(blocks_done["written"] as Array).size(), game_file.materials.size() - (materials_done["refused"] as Array).size(),
+		(objects_done["written"] as Array).size()]
 	if refused.is_empty():
 		set_status_hint(said)
 	else:
 		_message("%s. Left out %d:\n%s" % [said, refused.size(), "\n".join(PackedStringArray(refused))])
-	return {"blocks": blocks_done, "materials": materials_done}
+	return {"blocks": blocks_done, "materials": materials_done, "objects": objects_done}
 
 
 ## Quit, after asking about anything unsaved. File > Quit and the window's

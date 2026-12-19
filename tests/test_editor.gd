@@ -46,17 +46,17 @@ static func cleanup() -> void:
 
 
 static func run(t: TestReport, ed: CharacterEditor) -> void:
-	t.group("editor: seven separate tabs")
+	t.group("editor: eight separate tabs")
 	var titles: Array[String] = []
 	for ws in ed.workspaces:
 		titles.append((ws as Workspace).title())
-	t.check_equal(titles, ["Clothes", "Items", "Character", "Archetypes", "Animations", "Blocks", "Misc"] as Array[String],
-		"the tabs are Clothes, Items, Character, Archetypes, Animations, Blocks, Misc")
+	t.check_equal(titles, ["Clothes", "Items", "Character", "Archetypes", "Animations", "Blocks", "Objects", "Misc"] as Array[String],
+		"the tabs are Clothes, Items, Character, Archetypes, Animations, Blocks, Objects, Misc")
 	t.check(not ed.get_tree().auto_accept_quit, "closing the window is routed through the editor, not accepted outright")
 	for ws2 in ed.workspaces:
 		var w: Workspace = ws2
 		ed.show_tab(w.title())
-		if w == ed.items or w == ed.blocks:
+		if w == ed.items or w == ed.blocks or w == ed.objects:
 			t.check(w.view.showing_item, "%s shows the item alone, with no figure" % w.title())
 			continue
 		var f := w.view.lowpoly_rig.figure
@@ -425,11 +425,11 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 	for w in ed.workspaces:
 		titles.append((w as Workspace).title())
 	ed.show_tab("Hair")                                  # a tab an older session was left on
-	t.check(titles == (["Clothes", "Items", "Character", "Archetypes", "Animations", "Blocks", "Misc"] as Array[String]) and ed._current() == ed.preview
+	t.check(titles == (["Clothes", "Items", "Character", "Archetypes", "Animations", "Blocks", "Objects", "Misc"] as Array[String]) and ed._current() == ed.preview
 		and ed.find_children("*", "EyeSetPanel", true, false).is_empty() and ed.game_file.feature_ids("facial_hair").is_empty()
 		and not GarmentItem.FEATURE_SLOTS.has("hair") and not GarmentItem.FEATURE_SLOTS.has("facial_hair")
 		and not SpecialItem.types().has("facial_hair") and not SpecialItem.types().has("hair"),
-		"seven tabs, none of them for hair: no hair items, no facial hair items, no eye sets to make (hair and a beard "
+		"eight tabs, none of them for hair: no hair items, no facial hair items, no eye sets to make (hair and a beard "
 		+ "are a character's own values); a session left on the old Hair tab opens on Character", ", ".join(titles))
 	var shapes := _panel(ed.clothes, ShapesPanel) as ShapesPanel
 	t.check(not shapes.kinds.has("ponytail") and not shapes.kinds.has("bun"),
@@ -3394,17 +3394,18 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 		ed.show_tab((ws as Workspace).title())
 		if ed._who_pick.disabled:
 			disabled_on.append((ws as Workspace).title())
-		elif (ws as Workspace) != ed.items and (ws as Workspace) != ed.blocks:
+		elif (ws as Workspace) != ed.items and (ws as Workspace) != ed.blocks and (ws as Workspace) != ed.objects:
 			var skin := false
 			for poly in (ws as Workspace).view.lowpoly_rig.figure.polygons:
 				if String(poly["by"]).is_empty() and not bool(poly["hidden"]) and String(poly["piece"]) != LowpolyAssembler.FACE_PIECE:
 					skin = skin or (poly["color"] as Color).is_equal_approx(GameColors.skin_tones(farmer.skin_tone)[1])
 			t.check(skin and (ws as Workspace).view.lowpoly_rig.figure.body_id == "male_heavy",
 				"%s shows the current character (its body, its skin)" % (ws as Workspace).title())
-	t.check(disabled_on == (["Items", "Archetypes", "Blocks"] as Array[String])
+	t.check(disabled_on == (["Items", "Archetypes", "Blocks", "Objects"] as Array[String])
 		and ed._who_pick.get_item_text(ed._who_pick.selected) == "Farmer",
 		"the selector is grayed out on the Items tab, where an item is shown on its own, and on the Archetypes tab, "
-		+ "where the people are rolled, and on the Blocks tab, and nowhere else; it still says who is current", str(disabled_on))
+		+ "where the people are rolled, and on the Blocks and Objects tabs, and nowhere else; it still says who is "
+		+ "current", str(disabled_on))
 
 	# On the tabs that make parts, another body is a try-on: it changes nothing of the character.
 	ed.show_tab("Clothes")

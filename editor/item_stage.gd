@@ -42,6 +42,9 @@ extends Node3D
 ## the grid, and the same block stands see-through in the four cells beside it, to show how it meets its neighbors.
 ## A block has no hand, grip or hang point.
 ##
+## An OBJECT (object_blocks; the Objects tab, ObjectShape) stands in its space, a box of whole blocks drawn as lines,
+## each block's edges marked on the floor and up its sides, with no hand and no neighbors.
+##
 ## The stage changes the item itself while a drag goes on (`edited`: the panels follow) and says when the drag is
 ## over (`edit_finished`: one undo step for whoever owns the game file).
 
@@ -86,6 +89,8 @@ var also: Array = []
 var mode: int = Mode.PARTS
 ## The item is a block (BlockShape): drawn in its cell, with its neighbors, and without a hand.
 var block_cell := false
+## The item is an object (ObjectShape): its size in blocks, across, deep and tall, drawn round it. Zero: not one.
+var object_blocks := Vector3i.ZERO
 ## A block shown under a material (the Blocks tab's Show on; BlockLook): drawn with `block_look`, and the neighbors
 ## with `block_look_beside`. Null: bare, as any item.
 var block_look: Material = null
@@ -393,14 +398,17 @@ func redraw() -> void:
 	_add_mesh(verts, normals, shades, indices, block_look if block_cell and block_look != null else body_material)
 	_add_lines(edges, _material(Color.WHITE, 9))
 
-	if block_cell:
-		_floor = 0.0                                     # a block's cell has its floor at 0, whatever is in it
+	var is_object := object_blocks != Vector3i.ZERO
+	if block_cell or is_object:
+		_floor = 0.0                                     # a block's cell, an object's space: the floor at 0
 	elif not _dragging:
 		_floor = floorf(lo.z + 1e-6)
 	var grid := PackedVector3Array()
 	var middle := PackedVector3Array()
 	var y := _floor * FigureAxes.UNIT - 0.0005
 	var span := GRID * 3 if block_cell else GRID       # a block's grid reaches under its neighbors
+	if is_object:                                        # an object's reaches a block past its space
+		span = int(BlockShape.HALF * maxi(object_blocks.x, object_blocks.y) + BlockShape.CELL)
 	var reach := span * FigureAxes.UNIT
 	for i in range(-span, span + 1):
 		var at := i * FigureAxes.UNIT
@@ -417,6 +425,11 @@ func redraw() -> void:
 		var round_it := BlockShape.CELL
 		lo = lo.min(Vector3(-round_it, -round_it, 0.0))
 		hi = hi.max(Vector3(round_it, round_it, BlockShape.CELL))
+	elif is_object:
+		var room := _draw_space()
+		if lo.x > hi.x:                                  # framed on its parts, the space's lines round them (a
+			lo = room[0]                                 # telephone is a speck in its block); on its space if empty
+			hi = room[1]
 	elif item != null and hat:
 		if mode != Mode.FIT:
 			_draw_see_through(head)
@@ -497,6 +510,46 @@ func _add_label(text: String, at: Vector3, color: Color) -> void:
 	label.outline_size = 6
 	label.modulate = color
 	_scene.add_child(label)                              # _layout gives it its size on the screen
+
+
+## An object's space as a box of lines: its outline bright, each block's edges fainter, on the floor and up its sides.
+## Returns its lowest and highest corners.
+func _draw_space() -> Array:
+	var c := BlockShape.CELL
+	var n := object_blocks
+	var lo := Vector3(-BlockShape.HALF * n.x, -BlockShape.HALF * n.y, 0.0)
+	var hi := Vector3(BlockShape.HALF * n.x, BlockShape.HALF * n.y, c * n.z)
+	var outline := PackedVector3Array()
+	var inner := PackedVector3Array()
+	var line := func(a: Vector3, b: Vector3, bright: bool) -> void:
+		var target := outline if bright else inner
+		target.push_back(to_view(a))
+		target.push_back(to_view(b))
+	for i in n.x + 1:                                    # across: on the floor, up the front and the back
+		var x := lo.x + c * i
+		var edge := i == 0 or i == n.x
+		line.call(Vector3(x, lo.y, 0.0), Vector3(x, hi.y, 0.0), edge)
+		line.call(Vector3(x, lo.y, 0.0), Vector3(x, lo.y, hi.z), edge)
+		line.call(Vector3(x, hi.y, 0.0), Vector3(x, hi.y, hi.z), edge)
+		if edge:
+			line.call(Vector3(x, lo.y, hi.z), Vector3(x, hi.y, hi.z), true)
+	for j in n.y + 1:                                    # deep: on the floor, up the sides
+		var y := lo.y + c * j
+		var edge := j == 0 or j == n.y
+		line.call(Vector3(lo.x, y, 0.0), Vector3(hi.x, y, 0.0), edge)
+		line.call(Vector3(lo.x, y, 0.0), Vector3(lo.x, y, hi.z), edge)
+		line.call(Vector3(hi.x, y, 0.0), Vector3(hi.x, y, hi.z), edge)
+		if edge:
+			line.call(Vector3(lo.x, y, hi.z), Vector3(hi.x, y, hi.z), true)
+	for k in range(1, n.z + 1):                          # tall: a ring at each block's top
+		var z := c * k
+		var edge := k == n.z
+		for pair in [[Vector3(lo.x, lo.y, z), Vector3(hi.x, lo.y, z)], [Vector3(hi.x, lo.y, z), Vector3(hi.x, hi.y, z)],
+				[Vector3(hi.x, hi.y, z), Vector3(lo.x, hi.y, z)], [Vector3(lo.x, hi.y, z), Vector3(lo.x, lo.y, z)]]:
+			line.call(pair[0], pair[1], edge)
+	_add_lines(inner, _material(Color8(96, 104, 124), 1, false))
+	_add_lines(outline, _material(Color8(150, 160, 184), 1, false))
+	return [lo, hi]
 
 
 ## A block's cell as a box of lines, and the block again, see-through, in the four cells beside it.
