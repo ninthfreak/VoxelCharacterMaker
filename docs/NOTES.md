@@ -5987,6 +5987,34 @@ owner said "Yea". Built as SPEC.md 7.10 and section 8 say. Calls made on the way
   page, so a spot on a moving piece is seen moving only in the game. The Sitting pose is the only one: on a low car
   seat a real person's legs go out in front.
 
+## 4zzzzzzzz. Objects, step 4: keyed clips (owner, 2026-12)
+
+Planned to the owner before building (a Clips page; a clip a name, a length and a loop, with keys for the pieces,
+steady between them; a timeline; a piece dragged in the view keys it; Play; an animation each in the `.glb`), and
+the owner said "Build step 4". Built as SPEC.md 7.10 and section 8 say. Checked first: Godot's own glTF writer does
+write an object's animations, and its reader reads them back. Calls made on the way:
+
+- **Steady between keys (linear), one way**: no easing curves. A key is the piece's own value, what Try shows.
+- **Written out 30 frames a second**: Godot turns the short way between two keys, so a wheel keyed 0 to 360 would
+  not turn; every frame is a key in the `.glb`. A `.glb` has no loop: the `.json` says it, and the game sets it.
+- **Only the pieces a clip keys are moved by it**: a piece with no keys in a clip has no track, so a door left open
+  by one clip stays open through another. The `.json` lists the pieces each clip moves.
+- **A piece's first key after the start keys it at rest at the start too**, so a door keyed open at one second
+  opens over that second. Delete key takes either out.
+- **The piece keyed is the chosen one if the dragged part moves with it**: the car's steering hinges have no parts,
+  so a click on the steering's row and a drag of its wheel keys the steering. Choosing a steering row chooses its
+  wheel's parts in the view.
+- **Turns go in 15-degree steps, slides in quarter units**, as everywhere in the view; a hinge or a slide keyed past
+  its ends stops at them. A turn is seen about the piece's axis through its pivot where it is now (a wheel's axis
+  turns with its steering); from end on, the view says to turn the view.
+- **The car's starters changed from the plan**: the plan named "Open driver door" and the telephone's "Pick up",
+  but the starter car has no door piece and the telephone's handset is not a piece. They are Turn left (the
+  steering) and Dial instead.
+- **Weak spots, not chased**: people at seats are not shown on the Clips page (a seat on a moving piece is seen
+  moving only in the game); the "hinge (up)" label at the chosen piece's axis can sit inside the car's body; the
+  timeline has no zoom (a 60-second clip's tenths are a pixel apart); Play in the editor goes as fast as frames
+  come, so a slow machine plays it in real time but jerkily.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

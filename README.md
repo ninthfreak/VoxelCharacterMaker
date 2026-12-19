@@ -50,9 +50,10 @@ against the Python corner by corner.
 | Editor: eight tabs (Clothes, Items, Character, Archetypes, Animations, Blocks, Objects, Misc); smooth shading by default, flat to choose | done |
 | Blocks for the game's world: a shape in a 1 m cell made of a few parts, on the Blocks tab; the fourteen stock shapes from PrismCraft; each exported as the `.glb` file the game reads. A block is a bare shape: the game puts a material on it where it places it | done (`core/block_shape.gd`, `core/block_glb.gd`; `docs/NOTES.md` 4zzzzx) |
 | Materials for the blocks: a flat color or a PNG texture, with how the game lays it on (repeat, across blocks or with the block, solid/cutout/see-through, variation, collides); tried on a block with the game's projection (Show on); exported with the shapes in the game's layout (File > Export blocks and objects) | done (`core/block_material.gd`, `editor/block_look.gd`; `docs/NOTES.md` 4zzzzy) |
-| Objects in the world (a phone, a car): parts, color roles and palettes in a space 1 to 8 blocks each way, on the Objects tab; each exported as a `.glb` with a `.json` of its size and palettes | step 1 of 4 done (`core/object_shape.gd`, `core/object_glb.gd`; `docs/NOTES.md` 4zzzzz) |
-| Moving pieces on an object: some of its parts that hinge, slide or spin about a pivot, between ends, sitting on the body or on another piece (a car's wheel spins on its steering hinge); made and tried on the Objects tab's Pieces page; a node each in the `.glb`, how it moves in the `.json` | step 2 of 4 done (`editor/pieces_panel.gd`; `docs/NOTES.md` 4zzzzzz) |
-| Spots on an object: where a person stands to use it or sits on it, each with a facing, on the body or on a piece; made on the Objects tab's Spots page with a person at each (every body sits with its thighs on the seat); an empty node each in the `.glb`; `GameCharacter.sit_on` and `stand_at` put a character there. Keyed clips are still to come | step 3 of 4 done (`editor/spots_panel.gd`, `ObjectShape.seat_point`; `docs/NOTES.md` 4zzzzzzz) |
+| Objects in the world (a phone, a car): parts, color roles and palettes in a space 1 to 8 blocks each way, on the Objects tab; each exported as a `.glb` with a `.json` of its size and palettes | done (`core/object_shape.gd`, `core/object_glb.gd`; `docs/NOTES.md` 4zzzzz) |
+| Moving pieces on an object: some of its parts that hinge, slide or spin about a pivot, between ends, sitting on the body or on another piece (a car's wheel spins on its steering hinge); made and tried on the Objects tab's Pieces page; a node each in the `.glb`, how it moves in the `.json` | done (`editor/pieces_panel.gd`; `docs/NOTES.md` 4zzzzzz) |
+| Spots on an object: where a person stands to use it or sits on it, each with a facing, on the body or on a piece; made on the Objects tab's Spots page with a person at each (every body sits with its thighs on the seat); an empty node each in the `.glb`; `GameCharacter.sit_on` and `stand_at` put a character there | done (`editor/spots_panel.gd`, `ObjectShape.seat_point`; `docs/NOTES.md` 4zzzzzzz) |
+| Keyed clips on an object (a car's Drive, a telephone's Dial): a length, a loop, keys for its pieces; made on the Objects tab's Clips page with a timeline, a piece dragged in the view to key it; an animation each in the `.glb` | done (`core/object_clips.gd`, `editor/clips_panel.gd`, `editor/clip_timeline.gd`; `docs/NOTES.md` 4zzzzzzzz) |
 | Archetypes: a kind of person (soldier, farmer) that rolls a character from a number; made on the Archetypes tab | done (`core/archetype.gd`) |
 | Animation clips from motion files: a Mixamo motion file (COLLADA, `.dae`) is brought in on the Animations tab, fitted to the figure's parts and kept as a clip file the game plays by name | done (`editor/motion/`, `runtime/motion_clips.gd`; `docs/NOTES.md` 4zzzzu) |
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
@@ -204,7 +205,10 @@ items.)
   stand to use it or sit on it: **New spot**, **Stand** or **Seat**, drag its
   diamond, and drag the square on its arrow to turn it. A person stands or
   sits at each, and the object is drawn see-through so the people in it show.
-  Keyed clips are still to come.
+  The **Clips** page makes clips the game plays: **New clip**, click the
+  timeline to put the playhead at a time, and drag a part of a piece in the
+  view: that is a key for it there. Drag a key's diamond to move it in time,
+  drag the orange end to change the length; **Play** runs it in the view.
 - **Misc** -- things with simple editing of their own, chosen in a bar at its
   left: gas mask palettes, and face mask textures, each drawn in a paint
   program and brought in as a PNG of 128 by 120 pixels (Export blank PNG

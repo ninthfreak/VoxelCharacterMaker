@@ -1377,7 +1377,7 @@ The owner: "I need objects in the world that aren't held by people, but aren't b
 space of at least 1 but often multiple blocks, can often be interacted with, and will have the ability to animate
 in different ways. Examples are vehicles, major appliances, anti-aircraft guns, land-line telephones." Built in four
 steps (owner chose all four): **1. the Objects tab** (built), **2. moving pieces** (built), **3. spots** (built:
-where people stand to use it and sit on it), 4. keyed clips (a timeline; clips go into the `.glb`).
+where people stand to use it and sit on it), **4. keyed clips** (built: a timeline; clips go into the `.glb`).
 
 - **An object is parts and colors** (`core/object_shape.gd`): the held items' parts (7.5), color roles and
   palettes, as a held item has them (an object is not the person's, so it carries its own colors). Kept as a
@@ -1409,8 +1409,18 @@ where people stand to use it and sit on it), 4. keyed clips (a timeline; clips g
   file as the object's `"spots"`, `[{"name", "kind", "on", "place", "facing"}]` (version 36). A spot's name is a
   node's name too: no piece or other spot has it, and none is `shape`. The starter car's cabin is tall (a seated
   person's head is big: about 1.45 m from seat to the top of the head on the masculine heavy body).
-- **Exported for the game** (`core/object_glb.gd`): with the blocks and materials, into the chosen folder's
-  `objects/`: `<id>.glb` (id with hyphens) and `<id>.json` beside it. In the `.glb` the body is a mesh, `shape`,
+- **Keyed clips** (step 4; `core/object_clips.gd`): a clip is a name the game plays it by, a **length** in seconds
+  (0.1 to 60), whether it **loops**, and **keys** for some of the object's pieces, each a time and the piece's value
+  (degrees for a hinge or a spin, units for a slide: what Try shows). Between two keys a piece moves at a steady
+  speed (one way: no easing curves); before its first key and after its last it holds; a piece with no keys in a
+  clip is not moved by it. A hinge or a slide plays between its ends; a spin's keys go round as far as they say
+  (360 is a whole turn; ten turns either way at most). Keys, the playhead and a length go by the tenth of a second.
+  A piece's first key after the start also keys it at rest at the start (a door keyed open at one second opens over
+  that second). Kept in the file as the object's `"clips"`, `[{"name", "length", "loop", "keys": {piece name:
+  [[time, value], ...]}}]` (version 37); a renamed piece's keys follow it, a deleted piece's go. A clip's name is
+  unique in the object and loses what a piece's does and `, [ ]`. Starters: the car's **Drive** (each wheel a turn a
+  second, looping) and **Turn left** (the front wheels steered 30 degrees left and back); the telephone's **Dial**.
+- **Exported for the game** (`core/object_glb.gd`): with the blocks and materials, into the chosen folder's  `objects/`: `<id>.glb` (id with hyphens) and `<id>.json` beside it. In the `.glb` the body is a mesh, `shape`,
   and each piece a node named for it, at its pivot, holding its own parts as a mesh and the pieces that sit on it;
   at rest a node is only moved, never turned, so the game turns or slides it about its own place. Each spot is an
   empty node named for it, under the node of what it moves with, at its place and turned to face its way (its -z,
@@ -1418,7 +1428,13 @@ where people stand to use it and sit on it), 4. keyed clips (a timeline; clips g
   surface for each color role it uses, and every mesh shares one material a role, named for it and colored from
   the first palette. The `.json` has the name, size, roles, every palette by color name and value (for the game to
   recolor), each piece: what it sits on, its node's path, its pivot, how it moves, its axis (Godot's axes) and
-  a hinge's or a slide's ends; and each spot: its kind, what it moves with, its node's path, its place and facing. Written with Godot's own glTF writer. Only an object with no parts is not written.
+  a hinge's or a slide's ends; and each spot: its kind, what it moves with, its node's path, its place and facing.
+  Each clip is an animation in the `.glb`, named for it, a turn track for each hinge or spin it keys and a place
+  track for each slide, on the pieces' nodes, written out 30 frames a second (Godot turns the short way between two
+  keys, so a wheel keyed a whole turn would not move otherwise); the `.json` lists each clip's name, length, whether
+  it loops (a `.glb` cannot say; the game sets it on the animation) and the pieces it moves. Godot's importer puts
+  the animations on an AnimationPlayer: `play("Drive")`. Written with Godot's own glTF writer. Only an object with
+  no parts is not written.
 - **No Python twin**: an object is not a character.
 
 ---
@@ -1537,6 +1553,18 @@ Features (roughly in priority order):
   spot** (or Delete) takes the chosen one away. For the chosen spot: its name, **Kind** (Stand, Seat), **Moves
   with** (the body or a piece), and its place's and facing's numbers for fine work. With no spot, what is a spot's
   is grayed out, saying why.
+  The **Clips** page lists the clips; **New clip** (grayed out on an object with no moving pieces, saying why) makes
+  one of 2 seconds with no keys; **Delete clip**. For the chosen clip: its name, **Play** (in the view, from the
+  playhead; Stop), the time, **Loops**, and the **timeline**: a ruler of seconds, a row for each piece under what it
+  sits on, each key a diamond, the playhead a sky-blue line, the end an orange bar with a square. A click or a drag
+  on the ruler or a row moves the playhead (a row chooses its piece); a key taken hold of chooses its piece and
+  puts the playhead on it, dragged it moves in time; the end dragged makes the clip longer or shorter (the timeline
+  shows a little past it). In the view the pieces stand where the clip has them at the playhead, and **a part
+  dragged keys its piece there**: a hinge or a spin turns about its axis (in 15-degree steps; from end on, it does
+  not turn, and the view says to turn the view), a slide slides along it. The piece keyed is the chosen one if the
+  part moves with it (the car's steering has no parts: its wheel is dragged), else the part's own. **Delete key**
+  (or Delete) takes out the chosen piece's key at the playhead; the length's number is for fine work. Another page
+  stops a clip playing and puts every piece back at rest.
 - **Animation clips are brought in on the Animations tab** (`editor/workspaces/animations_workspace.gd`; owner,
   2026-12; `docs/NOTES.md` 4zzzzu). They are not made there: a clip comes from a motion file, or is one of the six
   keyed in code.

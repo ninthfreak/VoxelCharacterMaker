@@ -15,8 +15,12 @@ extends ItemsWorkspace
 ## drag, with a person at it (the character the other tabs show, on the body tried on), the chosen one's facing an
 ## arrow to drag round; the object is drawn see-through, so the people in it show.
 ##
-## Not yet (owner, 2026-12; built in steps): keyed clips. File > Export blocks and objects writes each object as a .glb
-## and a .json into the game's objects/ folder (ObjectGlb).
+## On the Clips page it is given keyed clips (ClipsPanel; ObjectClips): a timeline with a row for each piece and a
+## playhead; a part of a piece dragged in the view moves the piece, and that is a key for it at the playhead. Play runs
+## the clip in the view.
+##
+## File > Export blocks and objects writes each object as a .glb and a .json into the game's objects/ folder
+## (ObjectGlb).
 
 const HINT_OBJECT := "Drag a part: move.   Pull a square: size.   Drag the ring: turn.   Shift+click: choose more." \
 	+ "   Drag empty space: turn the view."
@@ -27,6 +31,8 @@ const HINT_PIECES := "Click a part: choose it and its piece.   Shift+click: choo
 	+ "the pivot.   Drag anywhere else: turn the view."
 const HINT_SPOTS := "Drag a diamond: move the spot.   Drag the square at its arrow: turn it.   Drag anywhere else: " \
 	+ "turn the view."
+const HINT_CLIPS := "Drag a part of a piece: key it at the playhead.   Delete: its key there.   Drag anywhere " \
+	+ "else: turn the view."
 const OUTSIDE_NOTE := "Part %s stands out of the object's space."
 
 var _object: ObjectPanel = null
@@ -40,6 +46,11 @@ var _person_key := ""
 ## The piece chosen on the Pieces page ("": the body), and how far it is being tried (degrees, or units for a slide).
 var piece_name := ""
 var try_value := 0.0
+## The clip chosen on the Clips page ("": none), the playhead's time in it (seconds), and whether it is playing.
+var clip_name := ""
+var clip_time := 0.0
+var playing := false
+var _clips: ClipsPanel = null
 
 
 func title() -> String:
@@ -58,6 +69,9 @@ func _build() -> void:
 		piece_name = ""
 		try_value = 0.0
 		spot_name = _first_spot()
+		clip_name = _first_clip()
+		clip_time = 0.0
+		stop()
 		rebuild())
 	var stage := view.item_stage
 	stage.selection_changed.connect(func(index: int, others: Array) -> void: select_part(index, others))
@@ -86,6 +100,8 @@ func _build() -> void:
 	add_panel(ColorPanel.new(), held, page("Colors"))
 	_pieces = add_panel(PiecesPanel.new(), held, page("Pieces")) as PiecesPanel
 	_spots = add_panel(SpotsPanel.new(), held, page("Spots")) as SpotsPanel
+	_clips = add_panel(ClipsPanel.new(), held, page("Clips")) as ClipsPanel
+	set_process(false)
 	_note = Label.new()
 	_note.add_theme_color_override("font_color", Color8(240, 200, 120))
 	top.add_child(_note)
@@ -117,13 +133,91 @@ func _first_spot() -> String:
 	return String(it.spots[0]["name"]) if it != null and not it.spots.is_empty() else ""
 
 
-## Delete: on the Spots page the chosen spot, elsewhere the chosen parts.
+## Delete: on the Spots page the chosen spot, on the Clips page the chosen piece's key at the playhead, elsewhere
+## the chosen parts.
 func delete_chosen() -> void:
 	if section() == "Spots":
 		if _spots != null:
 			_spots.delete_spot()
 		return
+	if section() == "Clips":
+		if _clips != null:
+			_clips.delete_key()
+		return
 	super.delete_chosen()
+
+
+## The clip chosen on the Clips page, edited in place; {} for none.
+func chosen_clip() -> Dictionary:
+	var it := held.item()
+	var i := ObjectClips.clip_index(it, clip_name) if it != null else -1
+	return it.clips[i] if i >= 0 else {}
+
+
+func choose_clip(name: String) -> void:
+	stop()
+	clip_name = name
+	clip_time = 0.0
+	_refresh_panels()
+	rebuild()
+
+
+func _first_clip() -> String:
+	var it := held.item() if held != null else null
+	return String(it.clips[0]["name"]) if it != null and not it.clips.is_empty() else ""
+
+
+## Put the playhead at a time (on the clip's grid, within it): the view shows the pieces there.
+func set_clip_time(t: float) -> void:
+	var clip := chosen_clip()
+	var length := float(clip.get("length", 0.0))
+	clip_time = clampf(snappedf(snappedf(t, ObjectClips.TIME_STEP), 0.001), 0.0, length)
+	if _clips != null:
+		_clips.show_time()
+	rebuild()
+
+
+## Play the chosen clip in the view from the playhead (from the start if the playhead is at its end).
+func play() -> void:
+	var clip := chosen_clip()
+	if clip.is_empty():
+		return
+	if clip_time >= float(clip["length"]) - 0.0001:
+		clip_time = 0.0
+	playing = true
+	set_process(true)
+	if _clips != null:
+		_clips.refresh()
+
+
+func stop() -> void:
+	if not playing:
+		return
+	playing = false
+	set_process(false)
+	clip_time = clampf(snappedf(clip_time, ObjectClips.TIME_STEP), 0.0, float(chosen_clip().get("length", 0.0)))
+	if _clips != null:
+		_clips.refresh()
+	rebuild()
+
+
+func _process(delta: float) -> void:
+	var clip := chosen_clip()
+	if not playing or clip.is_empty() or not is_visible_in_tree() or section() != "Clips":
+		stop()
+		return
+	var length := float(clip["length"])
+	clip_time += delta
+	if clip_time >= length:
+		if bool(clip["loop"]):
+			clip_time = fposmod(clip_time, length)
+		else:
+			clip_time = length
+			stop()
+			return
+	if _clips != null:
+		_clips.show_time()
+	rebuild()
 
 
 ## Choose a piece in the list ("": the body). Its parts are chosen with it, if it has any; it is at rest.
@@ -132,6 +226,10 @@ func choose_piece(name: String) -> void:
 	try_value = 0.0
 	var it := held.item()
 	var parts := ObjectShape.parts_of(it, name) if it != null and not name.is_empty() else []
+	if parts.is_empty() and section() == "Clips" and it != null and not name.is_empty():
+		for entry in ObjectShape.piece_tree(it):         # a steering hinge has no parts: its wheel's show what it moves
+			if ObjectShape.is_under(it, String(entry[0]), name):
+				parts.append_array(ObjectShape.parts_of(it, String(entry[0])))
 	if not parts.is_empty():
 		part = int(parts[0])
 		also = parts.slice(1)
@@ -158,8 +256,10 @@ func rest() -> void:
 ## A part chosen in the view: on the Pieces page, a plain click chooses its piece too (Shift+click leaves it).
 func select_part(index: int, others: Array = []) -> void:
 	var it := held.item()
-	if section() == "Pieces" and others.is_empty() and it != null and index >= 0 and index < it.parts.size():
+	if section() in ["Pieces", "Clips"] and others.is_empty() and it != null and index >= 0 and index < it.parts.size():
 		var name := ObjectShape.piece_of_part(it.parts[index])
+		if section() == "Clips" and not piece_name.is_empty() and ObjectShape.is_under(it, name, piece_name):
+			name = piece_name                            # a part of a piece on the chosen one: that one stays chosen
 		if name != piece_name:
 			piece_name = name
 			try_value = 0.0
@@ -172,11 +272,18 @@ func _refresh_panels() -> void:
 		_pieces.refresh()
 	if _spots != null:
 		_spots.refresh()
+	if _clips != null:
+		_clips.refresh()
 
 
-## Another page: every piece back at rest.
+## Another page: every piece back at rest, and a clip playing stopped.
 func _on_section() -> void:
 	try_value = 0.0
+	if playing:
+		playing = false
+		set_process(false)
+		if _clips != null:
+			_clips.refresh()
 	if _pieces != null:
 		_pieces.refresh()
 	rebuild()
@@ -206,7 +313,11 @@ func _show_what_applies() -> void:
 	for tool in _tools:
 		tool.disabled = false
 	var pieces := stage_mode() != ItemStage.Mode.PARTS
-	_hint.text = HINT_SPOTS if stage_mode() == ItemStage.Mode.SPOTS else (HINT_PIECES if pieces else HINT_OBJECT)
+	match stage_mode():
+		ItemStage.Mode.SPOTS: _hint.text = HINT_SPOTS
+		ItemStage.Mode.CLIP: _hint.text = HINT_CLIPS
+		ItemStage.Mode.PIVOT: _hint.text = HINT_PIECES
+		_: _hint.text = HINT_OBJECT
 	var outside := ObjectShape.parts_outside(it) if it != null else []
 	var names: Array[String] = []
 	for i in outside:
@@ -233,6 +344,7 @@ func stage_mode() -> int:
 	match section():
 		"Pieces": return ItemStage.Mode.PIVOT
 		"Spots": return ItemStage.Mode.SPOTS
+		"Clips": return ItemStage.Mode.CLIP
 	return ItemStage.Mode.PARTS
 
 
@@ -260,14 +372,21 @@ func rebuild() -> void:
 		stage.piece = {}
 		stage.part_moves = {}
 		stage.spot = -1
+		stage.clip = {}
 		_shown_id = ""
 		view.show_item(null, {}, -1, ItemStage.Mode.PARTS)
 		_show_status()
 		return
 	var size := ObjectShape.clean_size(it.blocks_size)
 	stage.object_blocks = Vector3i(size[0], size[1], size[2])
-	var piece := chosen_piece() if stage_mode() == ItemStage.Mode.PIVOT else {}
+	var keying := stage_mode() == ItemStage.Mode.CLIP
+	var piece := chosen_piece() if stage_mode() == ItemStage.Mode.PIVOT or keying else {}
 	var values := {piece_name: try_value} if not piece.is_empty() and try_value != 0.0 else {}
+	var clip := chosen_clip() if keying else {}
+	if keying:
+		values = ObjectClips.values_at(it, clip, clip_time) if not clip.is_empty() else {}
+	stage.clip = clip
+	stage.clip_time = clip_time
 	stage.piece = piece
 	stage.pivot_at = ObjectShape.moved(it, piece_name, values) * ObjectShape.pivot_of(piece) if not piece.is_empty() \
 		else Vector3.ZERO
@@ -310,6 +429,8 @@ func _show_status() -> void:
 		"" if it.pieces.size() == 1 else "s"]
 	if not it.spots.is_empty():
 		pieces += ", %d spot%s" % [it.spots.size(), "" if it.spots.size() == 1 else "s"]
+	if not it.clips.is_empty():
+		pieces += ", %d clip%s" % [it.clips.size(), "" if it.clips.size() == 1 else "s"]
 	editor.show_status_line(self, "%s (%s.glb)   |   %d by %d by %d blocks   |   %d part%s%s, %d triangles%s" % [it.name,
 		ObjectGlb.base_name(it.id), size[0], size[1], size[2], it.parts.size(), "" if it.parts.size() == 1 else "s",
 		pieces, ObjectShape.triangle_count(it), what], "")
@@ -334,4 +455,8 @@ func refresh() -> void:
 		try_value = 0.0
 	if it != null and ObjectShape.spot_index(it, spot_name) < 0:
 		spot_name = _first_spot()                        # undone, or deleted: the first there is
+	if it != null and ObjectClips.clip_index(it, clip_name) < 0:
+		clip_name = _first_clip()
+		clip_time = 0.0
+	clip_time = clampf(clip_time, 0.0, float(chosen_clip().get("length", 0.0)) if it != null else 0.0)
 	refresh_bar()

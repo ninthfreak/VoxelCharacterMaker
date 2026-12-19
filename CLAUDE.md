@@ -130,7 +130,9 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   twin. Its moving pieces (hinge, slide, spin about one of its three axes, nested) are made on the Pieces page and
   exported as nodes at their pivots. Its spots (stand or seat, a facing) are made on the Spots page, exported as
   empty nodes, and used by `GameCharacter.sit_on` and `stand_at`; every body sits on a seat by one rule
-  (`ObjectShape.seat_point`). Keyed clips are the next step.
+  (`ObjectShape.seat_point`). Its keyed clips (keys over time for its pieces, steady between them) are made on the
+  Clips page, a piece dragged in the view keying it at the playhead, and exported as animations in the `.glb`
+  (`core/object_clips.gd`). All four steps are built.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

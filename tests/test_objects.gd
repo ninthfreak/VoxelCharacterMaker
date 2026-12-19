@@ -360,6 +360,7 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(rows.item_count == 3 and picture != null, "and it is in the list")
 	_pieces_tab(t, ed)
 	_spots_tab(t, ed)
+	_clips_tab(t, ed)
 	ed.show_tab("Items")
 	t.check(ed.items.view.item_stage.object_blocks == Vector3i.ZERO, "the Items tab still shows items without a space")
 
@@ -472,3 +473,131 @@ static func _spots_tab(t: TestReport, ed: CharacterEditor) -> void:
 	ed.undo()
 	tab.show_section("Object")
 	t.check(stage.people_count() == 0 and stage.mode == ItemStage.Mode.PARTS, "on another page nobody stands there")
+
+
+## The Clips page, driven as a person drives it: a clip chosen, the playhead moved, a piece keyed by dragging it in
+## the view, the key deleted, a clip made, played, its end dragged.
+static func _clips_tab(t: TestReport, ed: CharacterEditor) -> void:
+	var tab := ed.objects
+	var stage := tab.view.item_stage
+	var panel := tab._clips
+	var line := panel._timeline
+	tab.held.select("car")
+	tab.show_section("Clips")
+	t.check(stage.mode == ItemStage.Mode.CLIP and panel._list.item_count == 2 and tab.clip_name == "Drive"
+		and panel._list.is_selected(0) and panel._loop.button_pressed and tab.clip_time == 0.0
+		and line._rows.size() == 6 and not panel._new.disabled,
+		"the Clips page: the car's two clips, Drive chosen (it loops), a timeline row for each of its six pieces")
+	panel._list.item_selected.emit(1)
+	t.check(tab.clip_name == "Turn left" and not panel._loop.button_pressed and panel._length.value == 2.0,
+		"Turn left chosen: it plays once, 2 seconds")
+	tab.set_clip_time(1.04)
+	t.check(tab.clip_time == 1.0 and stage.part_moves.size() == 2 and panel._time.text == "1.0 s of 2.0 s",
+		"the playhead at a second (on the tenth): the front wheels are steered in the view", panel._time.text)
+	panel.choose_piece("Front left steering")
+	tab.set_clip_time(0.5)
+	var steps: int = ed.history._at
+	t.check(tab.piece_name == "Front left steering" and tab.chosen().size() == 1
+		and ObjectShape.piece_of_part(tab.held.item().parts[tab.part]) == "Front left wheel"
+		and not panel._delete_key.disabled,
+		"a row chosen: its piece (a steering hinge has no parts: its wheel's are chosen); it has a key at half a second")
+	panel.delete_key()
+	var clip := tab.chosen_clip()
+	t.check(ObjectClips.key_at(clip, "Front left steering", 0.5) < 0 and ed.history._at == steps + 1
+		and panel._delete_key.disabled and panel._delete_key.tooltip_text == ClipsPanel.KEY_NONE,
+		"Delete key takes it out: one undo step; Delete key is grayed out there now, saying why")
+	ed.undo()
+	t.check(ObjectClips.key_at(tab.chosen_clip(), "Front left steering", 0.5) >= 0, "undo puts it back")
+
+	# a new clip, keyed by dragging the front left wheel round its steering in the view
+	(panel._new as Button).pressed.emit()
+	t.check(tab.clip_name == "Clip" and (tab.chosen_clip()["keys"] as Dictionary).is_empty()
+		and panel._list.item_count == 3, "New clip: 2 seconds, no keys")
+	tab.set_clip_time(1.0)
+	panel.choose_piece("Front left steering")
+	var it := tab.held.item()
+	var view := tab.view
+	view.camera.moved_by_user = true
+	view.camera.transform = Transform3D(Basis.looking_at(Vector3(0, -1, 0.0001).normalized(), Vector3(0, 0, -1)),
+		Vector3(0, 6, 0))                                # from straight above: up is turned about, seen whole
+	var cam := view.camera
+	var press := cam.unproject_position(ItemStage.to_view(Vector3(23.0, -33.0, 7.0)))
+	var c := Vector3(20.0, -28.0, 7.0)
+	var to := cam.unproject_position(ItemStage.to_view(c + (Vector3(23.0, -33.0, 7.0) - c).rotated(Vector3(0, 0, 1),
+		deg_to_rad(30.0))))
+	var hit := stage._hit(press)
+	t.check(int(hit.get("grab", 0)) == ItemStage.Grab.PART and ObjectShape.piece_of_part(it.parts[int(hit["part"])])
+		== "Front left wheel", "from above, the front left wheel is under the pointer", str(hit))
+	_mouse(stage, press, true)
+	for k in range(1, 7):
+		_move(stage, press.lerp(to, k / 6.0))
+	_mouse(stage, to, false)
+	var keys: Dictionary = tab.chosen_clip()["keys"]
+	t.check(keys.get("Front left steering") == [[0.0, 0.0], [1.0, 30.0]] and keys.size() == 1
+		and ed.history._at == steps + 2,
+		"its wheel dragged a twelfth of a turn round: the steering is keyed at 30 degrees at the playhead, and at "
+		+ "rest at the start; one undo step", str(keys))
+
+	# played: the clip runs in the view to its end, and stops there
+	tab.set_clip_time(0.0)
+	tab.play()
+	tab._process(0.5)
+	t.check(tab.playing and is_equal_approx(tab.clip_time, 0.5) and panel._play.text == "Stop"
+		and stage.part_moves.size() == 1, "Play runs it: half a second in, the wheel is turning")
+	tab._process(2.0)
+	t.check(not tab.playing and tab.clip_time == 2.0 and panel._play.text == "Play", "it stops at its end")
+	panel.set_loop(true)
+	tab.play()
+	tab._process(2.5)
+	t.check(tab.playing and is_equal_approx(tab.clip_time, 0.5), "a clip that loops starts again")
+	tab.show_section("Object")
+	t.check(not tab.playing and stage.part_moves.is_empty() and stage.mode == ItemStage.Mode.PARTS,
+		"another page: it stops, and every piece is at rest")
+	tab.show_section("Clips")
+
+	# the end dragged on the timeline: longer
+	var end := Vector2(line.x_of(2.0), ClipTimeline.RULER_H * 0.5)
+	var later := Vector2(line.x_of(2.4), end.y)
+	_gui(line, end, true)
+	_gui_move(line, later)
+	_gui(line, later, false)
+	t.check(float(tab.chosen_clip()["length"]) == 2.4 and panel._length.value == 2.4,
+		"its end dragged on the timeline: 2.4 seconds", str(tab.chosen_clip()["length"]))
+	(panel._delete as Button).pressed.emit()
+	t.check(it.clips.size() == 2 and tab.clip_name == "Turn left", "Delete clip takes it away")
+	for _k in 5:                                         # the clip deleted, its end, its loop, its key, itself
+		ed.undo()
+	t.check(tab.held.item().clips.size() == 2 and tab.clip_name == "Turn left",
+		"undone, the car has its two clips again; the one chosen stays chosen", tab.clip_name)
+	view.camera.moved_by_user = false
+	tab.show_section("Object")
+
+
+static func _mouse(stage: ItemStage, at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = at
+	stage.handle_input(e)
+
+
+static func _move(stage: ItemStage, at: Vector2) -> void:
+	var m := InputEventMouseMotion.new()
+	m.position = at
+	m.button_mask = MOUSE_BUTTON_MASK_LEFT
+	stage.handle_input(m)
+
+
+static func _gui(c: Control, at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = down
+	e.position = at
+	c._gui_input(e)
+
+
+static func _gui_move(c: Control, at: Vector2) -> void:
+	var m := InputEventMouseMotion.new()
+	m.position = at
+	m.button_mask = MOUSE_BUTTON_MASK_LEFT
+	c._gui_input(m)

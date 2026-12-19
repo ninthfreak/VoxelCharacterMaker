@@ -44,6 +44,12 @@ extends Node3D
 ##
 ## An OBJECT (object_blocks; the Objects tab, ObjectShape) stands in its space, a box of whole blocks drawn as lines,
 ## each block's edges marked on the floor and up its sides, with no hand and no neighbors.
+##   PIVOT   (its Pieces page) a click on a part chooses it; the chosen piece's pivot is a diamond to drag.
+##   SPOTS   (its Spots page) each spot a diamond to drag, a person at it; the chosen one's facing an arrow.
+##   CLIP    (its Clips page) the pieces where the clip has them at the playhead (clip_time); a part of a piece
+##           dragged turns the piece about its axis (a hinge, a spin) or slides it along it, and that is a key for it
+##           at the playhead (ObjectClips). The piece keyed is the chosen one if the part moves with it (a car's
+##           steering, by its wheel), else the part's own. A turn is seen about its axis: from end on, it does nothing.
 ##
 ## The stage changes the item itself while a drag goes on (`edited`: the panels follow) and says when the drag is
 ## over (`edit_finished`: one undo step for whoever owns the game file).
@@ -58,8 +64,8 @@ signal rest_requested
 ## A spot's diamond was taken hold of (Mode.SPOTS): it is the chosen spot now.
 signal spot_chosen(index: int)
 
-enum Mode { PARTS, GRIP, HANG, FIT, PIVOT, SPOTS }
-enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND, PIVOT, SPOT, FACING }
+enum Mode { PARTS, GRIP, HANG, FIT, PIVOT, SPOTS, CLIP }
+enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND, PIVOT, SPOT, FACING, KEY }
 
 const GRID := 12                    ## the grid reaches this many units each way from the middle
 const SNAP := 0.25
@@ -110,6 +116,10 @@ var part_moves: Dictionary = {}
 var spot := -1
 ## Who stands and sits at the spots (the character as the other tabs show it, dressed): null, nobody.
 var person: LowpolyFigure = null
+## The object's clip being keyed (Mode.CLIP; ObjectClips), edited in place, and the time keyed at (the playhead): a
+## part of a piece dragged moves the piece, and that is a key for it there. {}: no clip.
+var clip: Dictionary = {}
+var clip_time := 0.0
 ## A block shown under a material (the Blocks tab's Show on; BlockLook): drawn with `block_look`, and the neighbors
 ## with `block_look_beside`. Null: bare, as any item.
 var block_look: Material = null
@@ -399,7 +409,7 @@ func redraw() -> void:
 			hi = hi.max(p)
 		_polys.append([own, int(q["part"]), bool(q["mirrored"]), float(q["turn"])])
 		_add_polygon(verts, normals, shades, indices, corners, q["color"])
-		if (mode == Mode.PARTS or mode == Mode.PIVOT) and (int(q["part"]) == selected or also.has(int(q["part"]))):
+		if mode in [Mode.PARTS, Mode.PIVOT, Mode.CLIP] and (int(q["part"]) == selected or also.has(int(q["part"]))):
 			for k in corners.size():
 				edges.push_back(corners[k])
 				edges.push_back(corners[(k + 1) % corners.size()])
@@ -910,6 +920,16 @@ func _layout() -> void:
 		_quad(hot if _is(over, Grab.PIVOT) else white, at, HANDLE_PX * px, right, up, true)
 		letter = _letter(letter, "pivot", at - up * 24.0 * px, Color.WHITE)
 		_knobs.append({"grab": Grab.PIVOT, "view": at})
+	elif mode == Mode.CLIP and not piece.is_empty():
+		# the chosen piece's axis through its pivot, where it is now: what a drag turns it about, or slides it along
+		var at := to_view(pivot_at)
+		var px := _per_pixel(at)
+		var moved_way := ObjectShape.moved(item, String(piece["name"]), ObjectClips.values_at(item, clip, clip_time)) \
+			.basis * ObjectShape.axis_way(piece)
+		var reach := (to_view(moved_way.normalized()) / FigureAxes.UNIT) * GUIDE_PX * px
+		guides.append_array(PackedVector3Array([at - reach, at + reach]))
+		letter = _letter(letter, "%s (%s)" % [String(piece["motion"]), String(piece["axis"])],
+			at + reach + reach.normalized() * 14.0 * px, GameColors.UI_SKY)
 	elif mode == Mode.SPOTS:
 		# a diamond on each spot, its name under it; the chosen one's facing an arrow with a square at its end
 		for i in item.spots.size():
@@ -961,7 +981,7 @@ func _layout() -> void:
 
 	# the part under the pointer, outlined before it is clicked (not one already chosen: it has its edges)
 	var outline := PackedVector3Array()
-	if (mode == Mode.PARTS or mode == Mode.PIVOT) and _press.is_empty() and _is(_hover, Grab.PART) \
+	if mode in [Mode.PARTS, Mode.PIVOT, Mode.CLIP] and _press.is_empty() and _is(_hover, Grab.PART) \
 			and not chosen().has(int(_hover["part"])):
 		for entry in _polys:
 			if int(entry[1]) != int(_hover["part"]):
@@ -1150,7 +1170,19 @@ func handle_input(event: InputEvent) -> bool:
 			var hit := _hit(mb.position)
 			if _is(hit, Grab.NONE):
 				return false                               # empty space: the camera turns (with Shift, slides)
-			if mode == Mode.PIVOT and _is(hit, Grab.PART):
+			if mode == Mode.CLIP and _is(hit, Grab.PART):
+				# the chosen piece is keyed if the part moves with it (a steering hinge has no parts of its own: its
+				# wheel's are dragged), else the part's own piece
+				var name := ObjectShape.piece_of_part(item.parts[int(hit["part"])])
+				var mine := String(piece.get("name", ""))
+				if not mine.is_empty() and ObjectShape.is_under(item, name, mine):
+					name = mine
+				_choose(int(hit["part"]), [])
+				if name.is_empty() or clip.is_empty():
+					return false                           # the body does not move: the press turns the view
+				hit["grab"] = Grab.KEY
+				hit["piece"] = name
+			elif mode == Mode.PIVOT and _is(hit, Grab.PART):
 				# on the Pieces page a part is only chosen: the press goes on to the camera, so a drag turns the view
 				if mb.shift_pressed:
 					_toggle(int(hit["part"]))
@@ -1256,6 +1288,21 @@ func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
 			_press["band"] = item.band
 			_press["grabbed"] = hit.get("at", band_mark())
 			_press["t0"] = _along(from, _press["grabbed"], Vector3(0, 0, 1))
+		Grab.KEY:
+			var name := String(hit["piece"])
+			var p3: Dictionary = item.pieces[ObjectShape.piece_index(item, name)]
+			var values := ObjectClips.values_at(item, clip, clip_time)
+			var under := ObjectShape.moved(item, String(p3["on"]), values)   # what it sits on, as it is now
+			_press["keys_from"] = (clip["keys"] as Dictionary).duplicate(true)
+			_press["center"] = under * ObjectShape.pivot_of(p3)
+			_press["way"] = (under.basis * ObjectShape.axis_way(p3)).normalized()
+			_press["v0"] = float(values.get(name, 0.0))
+			_press["slide"] = String(p3["motion"]) == ObjectShape.SLIDE
+			if bool(_press["slide"]):
+				_press["t0"] = _along(from, _press["center"], _press["way"])
+			else:
+				_press["last"] = _angle_about(from, _press["center"], _press["way"])
+				_press["turned"] = 0.0
 	_layout()
 
 
@@ -1289,6 +1336,21 @@ func _angle(at: Vector2, center: Vector3, axis: int) -> float:
 		return NAN
 	var d: Vector3 = (on as Vector3) - center
 	return rad_to_deg(atan2(d[(axis + 2) % 3], d[(axis + 1) % 3]))
+
+
+## The pointer's angle about a way through a point (item space; a unit way), in degrees, the right-hand way about it;
+## NAN where the view looks across it (a turn about it is not seen from there).
+func _angle_about(at: Vector2, center: Vector3, way: Vector3) -> float:
+	var ray := _ray(at)
+	var o: Vector3 = ray[0]
+	var d: Vector3 = ray[1]
+	var den := d.dot(way)
+	if absf(den) < 0.08:
+		return NAN
+	var on := o + d * ((center - o).dot(way) / den)
+	var u := way.cross(Vector3(0, 0, 1) if absf(way.z) < 0.9 else Vector3(1, 0, 0)).normalized()
+	var v := way.cross(u)
+	return rad_to_deg(atan2((on - center).dot(v), (on - center).dot(u)))
 
 
 ## How far the pointer has gone from where it took hold, in the plane across `axis`, in whole steps: [x, y, z] (0
@@ -1403,6 +1465,39 @@ func _drag_to(at: Vector2, shift: bool = false) -> void:
 				return
 			_change(item.second_grip, "position", _moved(start["position"], by3))
 			readout = "other hand   " + _place_text(item.second_grip["position"], axis)
+		Grab.KEY:
+			var name := String(_press["piece"])
+			var p3: Dictionary = item.pieces[ObjectShape.piece_index(item, name)]
+			var value := 0.0
+			if bool(_press["slide"]):
+				var t3 := _along(at, _press["center"], _press["way"])
+				if is_nan(t3) or is_nan(float(_press["t0"])):
+					readout = "%s slides %s: turn the view to see it" % [name, String(p3["axis"])]
+					_layout()
+					return
+				value = ObjectClips.clamp_value(p3, _clean(float(_press["v0"]) + t3 - float(_press["t0"]), SNAP))
+			else:
+				var a := _angle_about(at, _press["center"], _press["way"])
+				if is_nan(a) or is_nan(float(_press["last"])):
+					_press["last"] = a
+					readout = "%s turns about %s: turn the view to see it" % [name, String(p3["axis"])]
+					_layout()
+					return
+				_press["turned"] = float(_press["turned"]) + wrapf(a - float(_press["last"]), -180.0, 180.0)
+				_press["last"] = a
+				value = ObjectClips.clamp_value(p3, snappedf(float(_press["v0"]) + float(_press["turned"]), TURN_SNAP))
+			var keys: Dictionary = clip["keys"]
+			var first := not (_press["keys_from"] as Dictionary).has(name)
+			clip["keys"] = (_press["keys_from"] as Dictionary).duplicate(true)
+			if first and clip_time > 0.0:                # a piece's first key after the start: it starts from rest
+				ObjectClips.set_key(clip, name, 0.0, ObjectClips.clamp_value(p3, 0.0))
+			ObjectClips.set_key(clip, name, clip_time, value)
+			if clip["keys"] != keys:
+				_changed = true
+			part_moves = ObjectShape.part_moves(item, ObjectClips.values_at(item, clip, clip_time))
+			pivot_at = ObjectShape.moved(item, name, ObjectClips.values_at(item, clip, clip_time)) \
+				* ObjectShape.pivot_of(p3)
+			readout = "%s   %s at %s s" % [name, PiecesPanel.amount(p3, value), _number(clip_time)]
 		Grab.BAND:
 			# up and down only, along a line through where it was taken hold of: a view from above moves nothing
 			var t2 := _along(at, _press["grabbed"], Vector3(0, 0, 1))
@@ -1462,6 +1557,7 @@ func _label_for(grab: int) -> String:
 		Grab.PIVOT: return "Move the pivot of %s" % String(piece.get("name", ""))
 		Grab.SPOT: return "Move spot %s" % String(item.spots[spot]["name"])
 		Grab.FACING: return "Turn spot %s" % String(item.spots[spot]["name"])
+		Grab.KEY: return "Key %s" % String(_press.get("piece", ""))
 	return "Edit"
 
 
@@ -1506,6 +1602,7 @@ func _differs() -> bool:
 		Grab.BAND: return item.band != float(_press["band"])
 		Grab.PIVOT: return piece["pivot"] != _press["pivot_from"]
 		Grab.SPOT, Grab.FACING: return spot < item.spots.size() and item.spots[spot] != _press["spot_from"]
+		Grab.KEY: return clip.get("keys") != _press["keys_from"]
 	return false
 
 
@@ -1538,6 +1635,9 @@ func cancel() -> void:
 		Grab.SPOT, Grab.FACING:
 			if spot < item.spots.size():
 				item.spots[spot] = (_press["spot_from"] as Dictionary).duplicate(true)
+		Grab.KEY:
+			clip["keys"] = (_press["keys_from"] as Dictionary).duplicate(true)
+			part_moves = ObjectShape.part_moves(item, ObjectClips.values_at(item, clip, clip_time))
 	var was_changed := _changed
 	_press = {}
 	_dragging = false
@@ -1554,8 +1654,8 @@ func _key(key: InputEventKey) -> bool:
 	if key.keycode == KEY_ESCAPE and not _press.is_empty():
 		cancel()
 		return true
-	if mode == Mode.SPOTS and _press.is_empty() and key.keycode in [KEY_DELETE, KEY_BACKSPACE]:
-		if not key.echo and spot >= 0:
+	if (mode == Mode.SPOTS or mode == Mode.CLIP) and _press.is_empty() and key.keycode in [KEY_DELETE, KEY_BACKSPACE]:
+		if not key.echo and (spot >= 0 or mode == Mode.CLIP):
 			delete_requested.emit()                          # the chosen spot
 		return true
 	if mode != Mode.PARTS or _part() == null or not _press.is_empty():
