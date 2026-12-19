@@ -6070,6 +6070,22 @@ The owner said "Build step 2". Built as SPEC.md 7.11 says. Calls:
 - **Weak spot, not chased**: at full speed on a long sign, a few clacks overlap, and the sum can be loud; the game's
   mixer or the sign's `sound_volume_db` is the place to set it.
 
+### Then: step 3, the Try page (owner, 2026-12)
+
+The owner said "Build step 3". Built as SPEC.md 7.11 says ("In the editor", "Export"). Calls:
+
+- **A click on a slot puts the icon at once**, and the sign sweeps to it; there is no Run button. A click while the
+  carriage runs is the queued update the spec asks for (the newest waits), so trying that needs nothing more.
+- **What is tried is not saved** (length, layout, slots): it is a sign to look at, not a game's. What the game uses
+  (pixels, speed, colors, sound) is saved and exported; the rest of the settings (acceleration, turnaround, flip
+  time, jitter, park side, merge limit, volume, bus) stay the runtime's and are written to the file as they are.
+- **Contrast in lightness alone** (Oklab L) is said under the colors, as the spec puts readability third: under 30%
+  apart is called hard to read. The default pair is 57% apart.
+- **The view shows the sign through `PreviewView.show_thing`**: the view holds a node of the tab's and takes it out
+  (not freeing it) when anything else is shown, so the sign keeps its state between pages. A sign on a tab put away
+  stops processing, so a sweep is not heard from another tab.
+- **Not built**: a PNG brought in as the sign's content, to try the owner's real 32 by 32 icons; asked.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

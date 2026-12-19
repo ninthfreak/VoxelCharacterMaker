@@ -1442,8 +1442,8 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
 A sign block of two-color flip pixels, set by a carriage that slides on a track behind the face. The owner gave a
 build spec (2026-12-19); its priorities, in order: **the sweep** (column by column, never all at once), the sound,
 **readability** (brightness contrast, safe for color blindness), and **persistence** (a sign that is not updating
-does nothing and costs nothing). Built in three steps: **1. the sweep** (built), **2. sound** (built), **3. a Try page in
-the editor** (settings in the game file, export).
+does nothing and costs nothing). Built in three steps: **1. the sweep**, **2. sound**, **3. a Try page in the
+editor** (settings in the game file, export); all three are built.
 
 - **A runtime piece the game copies in**, as it copies GameCharacter: `runtime/sweep_sign.gd` (SweepSign),
   `runtime/sweep_icons.gd` (SweepIcons) and `runtime/sweep_pixels.gdshader`. Placing blocks in the game's world,
@@ -1508,6 +1508,21 @@ the editor** (settings in the game file, export).
   (left mirrors everything), `max_merge` 16, and the two colors **by name** from the game's 64: `color_a` "warm
   gray 1" and `color_b` "flame 5" (about 9 to 1 in brightness, so it reads with no color vision at all);
   `sound` on, `sound_volume_db` -6, `sound_bus` "Master".
+- **In the editor** (step 3): the Misc tab's **Sweep board** page shows a sign in the view in place of the
+  character (the bar above it grayed, saying why). **Try it** (not saved): its length (a click on 1 to 16), small or
+  large icons, the icon to put (Arrow, Circle, Cross, A, B, Blank) and Clear; a click on a slot of the sign in the
+  view puts the icon there and the carriage sweeps it in (the pointer says which slot and what a click does; a
+  drag turns the view, to see the back). **In the game** (saved in the game file, `GameFile.sweep_board`, file
+  version 38; one undo step each): pixels a block (16, 24, 32), speed (slow 20, usual 40, fast 60 columns a
+  second), color A and color B (a square of each beside its name; a click opens the chart of the 64), and sound on
+  or off. Under the colors, how far apart they are in lightness alone: under 30% is said to be hard to read, on
+  the page and in the status line. A change of color, speed or sound shows on the sign at once, keeping what it
+  shows; a change of length or pixels makes it again, and it sweeps its icons in. The other settings stay the
+  runtime's.
+- **Export**: File > Export blocks and objects writes `sweep_board.json` beside `shapes/`, `materials/` and
+  `objects/`: every setting of `SweepSign.DEFAULTS`, the game file's over them, the colors by name with their
+  values beside them (`color_a_value`, "#rrggbb"), and `version`. The game makes a sign with
+  `SweepSign.make(blocks, settings)`.
 - **No Python twin**: a sign is not a character.
 
 ---
@@ -1569,9 +1584,9 @@ Features (roughly in priority order):
   - **A set of things to switch on and off is boxes to tick** (an archetype's rule, a piece's palettes), not
     buttons that stay down: a button that is down and one that is not differ by a shade.
   - **The Misc tab is for things with simple editing needs of their own** (owner, 2026-12: "a main tab at the top,
-    but then offer the misc edit items on a bar on the left"): Gas mask palettes, Face mask textures. The bar takes
-    the place of the pages' tabs. It changes nothing of a character: the view shows the current character in what is
-    being edited. The bar takes room the other tabs' views have, so here the scale stands a row down, beside Head,
+    but then offer the misc edit items on a bar on the left"): Gas mask palettes, Face mask textures, Sweep board. The
+    bar takes the place of the pages' tabs. It changes nothing of a character: the view shows the current character
+    in what is being edited (the Sweep board page shows a sign instead, 7.11). The bar takes room the other tabs' views have, so here the scale stands a row down, beside Head,
     Pose and Shading: with it in the body's row the column ran off the window's edge.
   - **A face mask texture is drawn in a paint program, not in the editor** (owner, 2026-12: "The system for
     drawing on masks doesn't really work. I doubt we'll have a large number of different styles. Maybe simple

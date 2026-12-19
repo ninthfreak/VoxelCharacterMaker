@@ -122,6 +122,9 @@ extends RefCounted
 ##      or seat), "on", "place", "facing"}]. Nothing to change in an older file.
 ##  37  An object's "clips" (owner, 2026-12: keyed clips; ObjectClips): [{"name", "length" (seconds), "loop", "keys":
 ##      {piece name: [[time, value], ...]}}]. Nothing to change in an older file.
+##  38  "sweep_board" (owner, 2026-12: the sweep board's settings, tried on the Misc tab; SweepSign): {"pixels_per_block"
+##      (16, 24 or 32), "carriage_speed" (columns a second), "color_a", "color_b" (color names), "sound"}. An older
+##      file has SweepSign's defaults.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -129,7 +132,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 37                 ## 37: object clips (36: spots; 35: moving pieces; 34: objects; 33: materials; ...)
+const VERSION := 38                 ## 38: sweep board (37: object clips; 36: spots; 35: moving pieces; 34: objects; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -175,6 +178,10 @@ var clips: Dictionary = {}
 ## The block materials (BlockMaterial), made on the Blocks tab: id -> BlockMaterial. The game puts one on a block where
 ## it places it.
 var materials: Dictionary = {}
+
+## The sweep board's settings (SweepSign; owner, 2026-12), tried on the Misc tab: what of SweepSign.DEFAULTS is the
+## game's choice (SWEEP_KEYS), the colors by name. Exported as sweep_board.json (export_sweep).
+var sweep_board: Dictionary = clean_sweep({})
 
 ## The pictures of the materials that are textures: key (BlockMaterial.key_of) -> the PNG's bytes. Not in the JSON:
 ## each is a file in the .chargame. Kept whole through Ctrl+Z (a picture is only ever added under a new key, and the
@@ -1060,6 +1067,7 @@ func to_json() -> Dictionary:
 		"archetypes": archetypes_out,
 		"gas_mask_palettes": gas_out,
 		"mask_textures": textures_out,
+		"sweep_board": clean_sweep(sweep_board),
 	}
 
 
@@ -1217,8 +1225,65 @@ static func from_json(data: Dictionary) -> GameFile:
 	else:
 		w._add_starter_materials()
 
+	if data.get("sweep_board") is Dictionary:                   # version 38; an older file has the defaults
+		w.sweep_board = clean_sweep(data["sweep_board"])
+
 	w.dirty = false
 	return w
+
+
+# ----------------------------------------------------------------------------------------------- the sweep board --
+
+## The sweep board's settings a game file keeps; the rest of SweepSign.DEFAULTS are the runtime's.
+const SWEEP_KEYS: Array[String] = ["pixels_per_block", "carriage_speed", "color_a", "color_b", "sound"]
+## The sizes of a block's face, in pixels, and the carriage's speeds (columns a second), offered.
+const SWEEP_PIXELS: Array[int] = [16, 24, 32]
+const SWEEP_SPEEDS := {"Slow": 20.0, "Usual": 40.0, "Fast": 60.0}
+## The file export_sweep writes.
+const SWEEP_FILE := "sweep_board.json"
+
+
+## The sweep board's settings made sound: every key of SWEEP_KEYS, each as SweepSign.DEFAULTS has it where `raw`'s
+## is missing or no good (a size not offered, a color not among the 64).
+static func clean_sweep(raw: Dictionary) -> Dictionary:
+	var out := {}
+	for key in SWEEP_KEYS:
+		out[key] = SweepSign.DEFAULTS[key]
+	var px := int(raw.get("pixels_per_block", 0))
+	if px in SWEEP_PIXELS:
+		out["pixels_per_block"] = px
+	var speed := float(raw.get("carriage_speed", 0.0))
+	if speed >= 5.0 and speed <= 200.0:
+		out["carriage_speed"] = speed
+	for key in ["color_a", "color_b"]:
+		if GameColors.has(String(raw.get(key, ""))):
+			out[key] = String(raw[key])
+	if raw.get("sound") is bool:
+		out["sound"] = raw["sound"]
+	return out
+
+
+## The sweep board's settings as the game reads them: into `<folder>/sweep_board.json`, SweepSign's settings (the
+## game file's over the defaults; a sign takes them as SweepSign.make(blocks, settings)), with the two colors' values
+## beside their names ("color_a_value", "#rrggbb"). The file's path, or "" if it could not be written.
+func export_sweep(folder: String) -> String:
+	var out := {}
+	for key in SweepSign.DEFAULTS:
+		out[key] = SweepSign.DEFAULTS[key]
+	var mine := clean_sweep(sweep_board)
+	for key in mine:
+		out[key] = mine[key]
+	for key in ["color_a", "color_b"]:
+		out[key + "_value"] = "#" + GameColors.color(String(out[key])).to_html(false)
+	out["version"] = SweepSign.VERSION
+	DirAccess.make_dir_recursive_absolute(folder)
+	var target := folder.path_join(SWEEP_FILE)
+	var file := FileAccess.open(target, FileAccess.WRITE)
+	if file == null:
+		return ""
+	file.store_string(JSON.stringify(out, "\t", true) + "\n")
+	file.close()
+	return target
 
 
 static var _last_error := ""

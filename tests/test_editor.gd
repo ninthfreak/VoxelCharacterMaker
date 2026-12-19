@@ -72,6 +72,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_glasses(t, ed)
 	_masks(t, ed)
 	_misc(t, ed)
+	_misc_sweep(t, ed)
 	_clothes(t, ed)
 	_paint(t, ed)
 	_shape_colors(t, ed)
@@ -726,7 +727,7 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 	misc.show_misc(MiscWorkspace.GAS)
 	var villager := ed.game_file.character("villager")
 	var buttons: Array = misc._bar_buttons.values()
-	t.check(buttons.size() == 2 and (misc._bar_buttons[MiscWorkspace.GAS] as Button).button_pressed
+	t.check(buttons.size() == 3 and (misc._bar_buttons[MiscWorkspace.GAS] as Button).button_pressed
 		and (misc._bar_buttons[MiscWorkspace.GAS] as Button).text.begins_with("▶") and not misc._tabs.tabs_visible
 		and misc._table.rows.size() == 4,
 		"a bar at the left: Gas mask palettes (marked by an arrow as well as pressed) and Face mask textures; the page shows "
@@ -864,6 +865,117 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 	for i in ed.preview._mask_texture_pick.item_count:
 		offered.append(ed.preview._mask_texture_pick.get_item_text(i))
 	t.check(offered.has("oni"), "the Character tab offers the texture read", ", ".join(offered))
+
+
+## The Misc tab's Sweep board page: the view shows a sign; a click on a slot puts the icon chosen there; the sign's
+## length and layout are tried, not saved; its settings in the game are saved in the game file, one undo step each, and
+## exported as sweep_board.json.
+static func _misc_sweep(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: the Misc tab's sweep board")
+	ed.show_tab("Misc")
+	var misc := ed.misc
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.SWEEP])
+	var sign := misc.sweep_sign
+	t.check(misc.showing == MiscWorkspace.SWEEP and misc._tabs.current_tab == 2 and sign != null
+		and misc.view.thing == sign and sign.is_inside_tree() and not misc.view.lowpoly_rig.visible
+		and not misc._bar_used and not misc._type_slide.editable and misc._type_slide.tooltip_text == MiscWorkspace.SWEEP_BAR_UNUSED,
+		"Sweep board, clicked in the bar: the view shows a sign, not the figure; the body and figure bar are grayed, saying why")
+	t.check(sign.blocks == 2 and sign.ppb == 32 and misc._sweep_blocks[1].button_pressed and misc._sweep_layout[0].button_pressed
+		and misc._sweep_brush[0].button_pressed and misc._sweep_pixels[2].button_pressed and misc._sweep_speed[1].button_pressed
+		and misc._sweep_colors["color_a"].text == "warm gray 1" and misc._sweep_colors["color_b"].text == "flame 5"
+		and misc._sweep_colors["color_b"].icon != null and misc._sweep_sound.button_pressed,
+		"it starts two blocks long, small icons, Arrow to put; 32 pixels, usual speed, the two colors each a square beside its name")
+	_lay_out(misc)
+	var reach := true
+	for b in misc._sweep_blocks + misc._sweep_pixels + misc._sweep_speed:
+		reach = reach and TestArchetypeEditor._reachable(ed, b)
+	t.check(reach and TestArchetypeEditor._reachable(ed, misc._sweep_sound), "at the app's own window size every control of the page is in the window")
+
+	TestArchetypeEditor._click(ed, misc._sweep_brush[1])
+	t.check(misc.brush == "circle", "Circle clicked: it is what a click on the sign puts")
+	# a ray from in front of the face, at the pixel (40, 24): the bottom row of small icons, the third along
+	var at := Vector3(sign.column_x(40.5), sign.row_y(24.0), SweepSign.FACE_Z - 2.0)
+	misc.view.thing_hovered.emit(at, Vector3(0, 0, 1))
+	var said: String = misc.view.get("_readout").text
+	misc.view.thing_clicked.emit(at, Vector3(0, 0, 1))
+	t.check(said == "Slot 7: blank. Click: put Circle" and misc.slots == (["", "", "", "", "", "", "circle"] as Array[String])
+		and sign.is_busy() and sign.target == SweepIcons.compose(misc.slots, SweepIcons.SMALL, 2, 32),
+		"over a slot the pointer says which and what a click does; clicked, the circle is put there and the carriage sets out", said)
+	var heard := [0]
+	var count := func(_f: Vector3, _a: Vector3) -> void: heard[0] += 1
+	misc.view.thing_clicked.connect(count)
+	var mouse := func(kind: String, where: Vector2) -> void:
+		var e: InputEvent
+		if kind == "move":
+			e = InputEventMouseMotion.new()
+			(e as InputEventMouseMotion).button_mask = MOUSE_BUTTON_MASK_LEFT
+		else:
+			e = InputEventMouseButton.new()
+			(e as InputEventMouseButton).button_index = MOUSE_BUTTON_LEFT
+			(e as InputEventMouseButton).pressed = kind == "press"
+		(e as InputEventMouse).position = where
+		misc.view._on_container_input(e)
+	mouse.call("press", Vector2(300, 300))
+	mouse.call("release", Vector2(300, 300))
+	mouse.call("press", Vector2(300, 300))
+	mouse.call("move", Vector2(340, 310))
+	mouse.call("release", Vector2(340, 310))
+	misc.view.thing_clicked.disconnect(count)
+	t.check(heard[0] == 1, "in the view a press let go where it was is a click; a press that moves turns the view", str(heard[0]))
+	var last_edit := ed.history.undo_label()
+
+	TestArchetypeEditor._click(ed, misc._sweep_blocks[3])
+	t.check(sign.blocks == 4 and misc.view.thing_bounds.size.x == 4.0 and misc.slots.size() == 7 and sign.is_busy()
+		and ed.history.undo_label() == last_edit,
+		"4 clicked: the sign is four blocks long and sweeps its icons in again; tried, not saved (nothing to undo)")
+	TestArchetypeEditor._click(ed, misc._sweep_layout[1])
+	t.check(misc.try_layout == SweepIcons.LARGE and misc.slots.is_empty(), "Large clicked: one icon a block; the slots start empty")
+	misc.put_icon(3)
+	TestSweepSign._finish(sign)
+	t.check(sign.shown == SweepIcons.compose(["", "", "", "circle"], SweepIcons.LARGE, 4, 32), "a large circle, written in the fourth block")
+
+	var shown := sign.shown.duplicate()
+	TestArchetypeEditor._click(ed, misc._sweep_speed[2])
+	t.check(ed.game_file.sweep_board.carriage_speed == 60.0 and sign.settings.carriage_speed == 60.0 and sign.shown == shown
+		and not sign.is_busy() and ed.history.undo_label() == "Set sweep board speed to fast" and ed.game_file.dirty,
+		"Fast clicked: saved in the game file, one undo step; the sign runs at 60 columns a second, showing what it showed",
+		ed.history.undo_label())
+	TestArchetypeEditor._click(ed, misc._sweep_colors["color_b"])
+	t.check(ed.color_chart.visible, "Color B clicked: the chart of the game's colors opens")
+	ed.color_chart.choose("blue 5")
+	misc.refresh()
+	t.check(ed.game_file.sweep_board.color_b == "blue 5" and misc._sweep_colors["color_b"].text == "blue 5"
+		and sign.settings.color_b == "blue 5" and sign.shown == shown and misc._sweep_contrast.text.contains("easy"),
+		"blue 5 chosen: saved by name; the sign shows it at once; far enough from color A in lightness to read",
+		misc._sweep_contrast.text)
+	misc.set_sweep("color_b", "warm gray 2")
+	t.check(misc._sweep_contrast.text.contains("hard"), "warm gray 2 on warm gray 1: said to be hard to read",
+		misc._sweep_contrast.text)
+	ed.undo()
+	t.check(ed.game_file.sweep_board.color_b == "blue 5" and sign.settings.color_b == "blue 5"
+		and misc._sweep_colors["color_b"].text == "blue 5", "Ctrl+Z: color B is blue 5 again, on the sign too")
+	TestArchetypeEditor._click(ed, misc._sweep_pixels[0])
+	TestArchetypeEditor._click(ed, misc._sweep_sound)
+	t.check(sign.ppb == 16 and sign.width == 64 and sign.is_busy() and ed.game_file.sweep_board.pixels_per_block == 16
+		and not ed.game_file.sweep_board.sound and sign.sound() == null,
+		"16 pixels clicked: the sign is made again at 16 and sweeps its icons in; Sound unticked: it makes none")
+
+	var folder := ProjectSettings.globalize_path("user://test_sweep_export")
+	var done := ed.export_blocks(folder)
+	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(GameFile.SWEEP_FILE)))
+	t.check(String(done.get("sweep", "")).ends_with(GameFile.SWEEP_FILE) and read is Dictionary
+		and int(read.pixels_per_block) == 16 and float(read.carriage_speed) == 60.0 and read.color_b == "blue 5"
+		and read.color_b_value == "#" + GameColors.color("blue 5").to_html(false) and read.sound == false
+		and float(read.carriage_accel) == SweepSign.DEFAULTS.carriage_accel and ed.status_hint().contains("sweep board"),
+		"File > Export blocks and objects writes sweep_board.json: the settings a sign is made with, colors by name and value",
+		ed.status_hint())
+
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.GAS])
+	t.check(misc.view.thing == null and sign.get_parent() == null and misc.view.lowpoly_rig.visible and misc._bar_used
+		and misc.view.lowpoly_rig.figure != null, "Gas mask palettes again: the figure is back, the bar in use; the sign kept aside")
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.SWEEP])
+	t.check(misc.view.thing == sign and sign.ppb == 16 and misc.try_blocks == 4, "and the sign again, as it was left")
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.GAS])
 
 
 static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:

@@ -23,6 +23,8 @@ static func run(t: TestReport) -> void:
 	_park_left(t)
 	_default(t)
 	_sounds(t)
+	_pointing(t)
+	_game_file(t)
 
 
 ## Advance in frames until the sign is still (its flips done too); the seconds it took.
@@ -336,3 +338,59 @@ static func _sounds(t: TestReport) -> void:
 	_finish(mute)
 	t.check(mute.sound() == null and mute.shown == content, "sound: off, the sign works the same")
 	mute.free()
+
+
+## Which pixel a point of the face is (a click on the sign), and which icon slot holds a pixel.
+static func _pointing(t: TestReport) -> void:
+	t.group("sweep board: a pixel and a slot from a point")
+	var s := SweepSign.make(3, P24)
+	var ok := true
+	for p in [Vector2i(0, 0), Vector2i(5, 11), Vector2i(71, 23), Vector2i(30, 12)]:
+		var at := Vector3(s.column_x(p.x + 0.5), s.row_y(p.y), SweepSign.FACE_Z)
+		ok = ok and s.pixel_at(at) == p
+	var front := Vector3(s.column_x(30.5), s.row_y(12.0), SweepSign.FACE_Z - 3.0)
+	t.check(ok and s.pixel_at(Vector3(0.6, 0.5, SweepSign.FACE_Z)) == Vector2i(-1, -1)
+		and s.pixel_at(Vector3(0.0, 0.99, SweepSign.FACE_Z)) == Vector2i(-1, -1)
+		and s.pixel_on_ray(front, Vector3(0, 0, 1)) == Vector2i(30, 12)
+		and s.pixel_on_ray(front + Vector3(0, 0, 6), Vector3(0, 0, -1)) == Vector2i(-1, -1),
+		"the middle of a pixel is that pixel; off the face is none; a ray from the front meets it, one from behind does not")
+	s.position = Vector3(5, 0, 2)
+	t.check(s.pixel_on_ray(front + s.position, Vector3(0, 0, 1)) == Vector2i(30, 12), "a sign placed elsewhere: the same pixel")
+	s.free()
+	t.check(SweepIcons.slot_at(Vector2i(0, 0), SweepIcons.SMALL, 3, 24) == 0
+		and SweepIcons.slot_at(Vector2i(12, 0), SweepIcons.SMALL, 3, 24) == 1
+		and SweepIcons.slot_at(Vector2i(71, 11), SweepIcons.SMALL, 3, 24) == 5
+		and SweepIcons.slot_at(Vector2i(0, 12), SweepIcons.SMALL, 3, 24) == 6
+		and SweepIcons.slot_at(Vector2i(71, 23), SweepIcons.SMALL, 3, 24) == 11
+		and SweepIcons.slot_at(Vector2i(50, 20), SweepIcons.LARGE, 3, 24) == 2
+		and SweepIcons.slot_at(Vector2i(-1, -1), SweepIcons.SMALL, 3, 24) == -1
+		and SweepIcons.slots(SweepIcons.SMALL, 3) == 12 and SweepIcons.slots(SweepIcons.LARGE, 3) == 3,
+		"small slots run along the top row and then the bottom; large ones a block each; as compose lays them out")
+
+
+## The settings a game file keeps: round trip, cleaned, defaults for an older file, and the export.
+static func _game_file(t: TestReport) -> void:
+	t.group("sweep board: settings in the game file")
+	var g := GameFile.create_default()
+	t.check(g.sweep_board == {"pixels_per_block": 32, "carriage_speed": 40.0, "color_a": "warm gray 1", "color_b": "flame 5",
+		"sound": true}, "a new game file has the runtime's defaults", str(g.sweep_board))
+	g.sweep_board = {"pixels_per_block": 24, "carriage_speed": 20.0, "color_a": "blue 1", "color_b": "blue 5", "sound": false}
+	var back := GameFile.from_json(JSON.parse_string(JSON.stringify(g.to_json())))
+	t.check(back.sweep_board == g.sweep_board, "saved and read back the same", str(back.sweep_board))
+	var old := g.to_json()
+	old.erase("sweep_board")
+	old["version"] = 37
+	t.check(GameFile.from_json(old).sweep_board == GameFile.clean_sweep({}), "a file from before version 38: the defaults")
+	t.check(GameFile.clean_sweep({"pixels_per_block": 20, "carriage_speed": 9999, "color_a": "#ff0000", "color_b": "teal 2",
+		"sound": "yes", "max_merge": 3}) == {"pixels_per_block": 32, "carriage_speed": 40.0, "color_a": "warm gray 1",
+		"color_b": "teal 2", "sound": true},
+		"a size not offered, a speed out of reach, a color that is not a name of the 64, a key not kept: each the default")
+	var folder := ProjectSettings.globalize_path("user://test_sweep_file")
+	var path := g.export_sweep(folder)
+	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var made := SweepSign.make(2, read) if read is Dictionary else null
+	t.check(made != null and made.ppb == 24 and made.settings.color_b == "blue 5" and made.settings.carriage_speed == 20.0
+		and made.sound() == null and read.color_a_value == "#" + GameColors.color("blue 1").to_html(false),
+		"sweep_board.json makes the sign the game file says (SweepSign.make(blocks, settings))")
+	if made != null:
+		made.free()

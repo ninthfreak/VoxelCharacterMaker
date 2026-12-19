@@ -571,6 +571,26 @@ func row_y(r: float) -> float:
 	return 1.0 - (1.0 - FACE_HEIGHT) / 2.0 - (r + 0.5) * pitch
 
 
+## The pixel (column, row) at a point of the face, in the sign's own space; (-1, -1) off the face.
+func pixel_at(point: Vector3) -> Vector2i:
+	var c := floori((0.5 - point.x) * ppb)
+	var r := floori(((1.0 - (1.0 - FACE_HEIGHT) / 2.0) - point.y) / (FACE_HEIGHT / ppb))
+	if c < 0 or c >= width or r < 0 or r >= ppb:
+		return Vector2i(-1, -1)
+	return Vector2i(c, r)
+
+
+## The pixel a ray meets on the face, the ray in the sign's parent's space (a pointer's, from the camera); (-1, -1)
+## if it misses or comes from behind the face.
+func pixel_on_ray(from: Vector3, along: Vector3) -> Vector2i:
+	var into := transform.affine_inverse()
+	var o := into * from
+	var d := into.basis * along
+	if d.z <= 0.000001 or o.z > FACE_Z:
+		return Vector2i(-1, -1)
+	return pixel_at(o + d * ((FACE_Z - o.z) / d.z))
+
+
 func _build() -> void:
 	for child in get_children():
 		remove_child(child)

@@ -15,13 +15,19 @@ extends Workspace
 ##                        PNG writes it out to change, Export blank PNG writes the canvas to start from ("an export
 ##                        for blank mask to give a proper canvas"); Plain and Hockey are built in. The stand
 ##                        shows the chosen one on the mask, as the game draws it (LowpolyRig's picture)
+##   Sweep board          the sweep board (SweepSign; owner, 2026-12): the view shows a sign instead of the character,
+##                        to try (its length in blocks, icons small or large, an icon put in a slot by clicking it on
+##                        the sign; none of it saved), and how it is in the game, saved in the game file
+##                        (GameFile.sweep_board) and exported as sweep_board.json: pixels a block, speed, its two
+##                        colors and its sound
 ##
 ## The pages are the column's pages, without their tabs: the bar chooses between them.
 
 const GAS := "Gas mask palettes"
 const TEXTURES := "Face mask textures"
+const SWEEP := "Sweep board"
 ## What the bar offers, in order.
-const PAGES: Array[String] = [GAS, TEXTURES]
+const PAGES: Array[String] = [GAS, TEXTURES, SWEEP]
 
 ## The page shown.
 var showing := GAS
@@ -67,9 +73,20 @@ func _build() -> void:
 	move_child(wrap, 0)
 	_tabs.tabs_visible = false
 	view.fit_mode = PreviewView.Fit.HEAD
+	view.thing_clicked.connect(func(from: Vector3, along: Vector3) -> void:
+		if showing == SWEEP:
+			put_icon(_sweep_slot_on(from, along)))
+	view.thing_hovered.connect(func(from: Vector3, along: Vector3) -> void:
+		if showing == SWEEP:
+			_on_sweep_hover(from, along))
 	_scale_down_a_row()
 	_build_gas()
 	_build_textures()
+	_build_sweep()
+	# A sign left in the middle of an update on a tab put away goes quiet until it is shown again.
+	visibility_changed.connect(func() -> void:
+		if sweep_sign != null:
+			sweep_sign.process_mode = Node.PROCESS_MODE_INHERIT if is_visible_in_tree() else Node.PROCESS_MODE_DISABLED)
 	_show_page(showing)
 
 
@@ -116,7 +133,8 @@ func _make_bar() -> Control:
 		button.button_group = group
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.tooltip_text = {GAS: "The gas mask's palettes: a color for each of its parts.",
-			TEXTURES: "The full-face mask's textures, each brought in from a PNG."}[name]
+			TEXTURES: "The full-face mask's textures, each brought in from a PNG.",
+			SWEEP: "The sweep board: try it, and set how it is in the game."}[name]
 		button.pressed.connect(func() -> void: show_misc(name))
 		side.add_child(button)
 		_bar_buttons[name] = button
@@ -517,9 +535,300 @@ func refresh() -> void:
 	_guard += 1
 	if showing == GAS:
 		_refresh_gas()
-	else:
+	elif showing == TEXTURES:
 		_refresh_textures()
+	else:
+		_refresh_sweep()
 	_guard -= 1
+
+
+# -------------------------------------------------------------- sweep board --
+
+const SWEEP_TIP := ("Click a slot on the sign to put the icon chosen in Put there; the carriage sweeps it in. Small "
+	+ "icons are two rows of two a block, numbered along the top row and then the bottom; large ones are one a "
+	+ "block. Drag to turn the view and see the mechanism at the back.")
+const SWEEP_BAR_UNUSED := "Not used for the sweep board: it has no body, head or pose."
+## The icons offered in Put, and their names ("" puts nothing: a blank slot).
+const BRUSHES: Array[String] = ["arrow", "circle", "cross", "A", "B", ""]
+const BRUSH_NAMES: Array[String] = ["Arrow", "Circle", "Cross", "A", "B", "Blank"]
+## Two colors this much apart in lightness (Oklab L, 0 to 1) or less are said to be hard to read.
+const SWEEP_CONTRAST := 0.3
+
+## What is tried on the sign (not saved): its length in blocks, the icons' layout, the icon a click puts, and the
+## icon in each slot ("" for none), in SweepIcons' order. The slots are kept when the sign is made shorter.
+var try_blocks := 2
+var try_layout := SweepIcons.SMALL
+var brush := "arrow"
+var slots: Array[String] = []
+## The sign shown: made on the first visit, and kept.
+var sweep_sign: SweepSign = null
+
+var _sweep_blocks: Array[Button] = []
+var _sweep_layout: Array[Button] = []
+var _sweep_brush: Array[Button] = []
+var _sweep_pixels: Array[Button] = []
+var _sweep_speed: Array[Button] = []
+var _sweep_colors := {}
+var _sweep_sound: CheckBox = null
+var _sweep_contrast: Label = null
+
+
+func _build_sweep() -> void:
+	var head := page_head(SWEEP)
+	heading(head, "Sweep board")
+	var job := note(head, "Click a slot on the sign to put the icon chosen in Put.")
+	job.tooltip_text = SWEEP_TIP
+	job.mouse_filter = Control.MOUSE_FILTER_STOP
+	var body := page(SWEEP)
+	_subheading(body, "Try it (not saved)")
+	var counts: Array = []
+	for n in range(1, int(SweepSign.DEFAULTS.max_merge) + 1):
+		counts.append(str(n))
+	_sweep_blocks = _choices(body, "Blocks", counts, "How many blocks are joined into the sign tried.",
+		func(i: int) -> void: set_try_blocks(i + 1))
+	_sweep_layout = _choices(body, "Icons", ["Small", "Large"], "Small: two rows of two icons a block. Large: one "
+		+ "icon a block.", func(i: int) -> void: set_try_layout([SweepIcons.SMALL, SweepIcons.LARGE][i]))
+	_sweep_brush = _choices(body, "Put", BRUSH_NAMES, "What a click on a slot of the sign puts there. The icons are "
+		+ "placeholders.", func(i: int) -> void: brush = BRUSHES[i])
+	_button_row(body, [["Clear", clear_sign, "Empty every slot: the sign sweeps to blank."]])
+
+	_subheading(body, "In the game")
+	note(body, "Saved in the game file; File > Export blocks and objects writes it.").tooltip_text = (
+		"Written as sweep_board.json beside shapes/, materials/ and objects/: the settings a sign is made with.")
+	var px: Array = []
+	for n in GameFile.SWEEP_PIXELS:
+		px.append(str(n))
+	_sweep_pixels = _choices(body, "Pixels a block", px, "A block's face is this many pixels square.",
+		func(i: int) -> void: set_sweep("pixels_per_block", GameFile.SWEEP_PIXELS[i]))
+	var per_second := PackedStringArray()
+	for v in GameFile.SWEEP_SPEEDS.values():
+		per_second.append(str(int(v)))
+	_sweep_speed = _choices(body, "Speed", GameFile.SWEEP_SPEEDS.keys(), "How fast the carriage runs: %s columns a second."
+		% " / ".join(per_second),
+		func(i: int) -> void: set_sweep("carriage_speed", GameFile.SWEEP_SPEEDS.values()[i]))
+	for key in ["color_a", "color_b"]:
+		var button := Button.new()
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.tooltip_text = ("The color of a pixel at rest: the sign's blank face." if key == "color_a"
+			else "The color of a pixel set: the icons.")
+		var which: String = key
+		button.pressed.connect(func() -> void:
+			editor.pick_color(button, String(editor.game_file.sweep_board[which]),
+				func(name: String) -> void: set_sweep(which, name), [],
+				"Sweep board color %s" % ("A" if which == "color_a" else "B"), column))
+		row(body, "Color A" if key == "color_a" else "Color B", button)
+		_sweep_colors[key] = button
+	_sweep_contrast = note(body, "")
+	_sweep_sound = CheckBox.new()
+	_sweep_sound.text = "Sound"
+	_sweep_sound.tooltip_text = "The carriage's motor and ticks, and the pixels' clacks."
+	_sweep_sound.toggled.connect(func(on: bool) -> void:
+		if _guard == 0:
+			set_sweep("sound", on))
+	body.add_child(_sweep_sound)
+
+
+func _subheading(parent: Container, text: String) -> void:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_color_override("font_color", GRAY)
+	parent.add_child(label)
+
+
+## A row of buttons, one of them pressed: a setting with a few values, each a click.
+func _choices(parent: Container, text: String, labels: Array, tip: String, on_pick: Callable) -> Array[Button]:
+	var flow := HFlowContainer.new()
+	var group := ButtonGroup.new()
+	var out: Array[Button] = []
+	for i in labels.size():
+		var b := Button.new()
+		b.text = String(labels[i])
+		b.toggle_mode = true
+		b.button_group = group
+		b.tooltip_text = tip
+		var index := i
+		b.pressed.connect(func() -> void:
+			if _guard == 0:
+				on_pick.call(index))
+		flow.add_child(b)
+		out.append(b)
+	row(parent, text, flow)
+	return out
+
+
+static func _press(buttons: Array[Button], index: int) -> void:
+	for i in buttons.size():
+		buttons[i].set_pressed_no_signal(i == index)
+
+
+func _refresh_sweep() -> void:
+	var w := editor.game_file
+	var set := w.sweep_board
+	_press(_sweep_blocks, try_blocks - 1)
+	_press(_sweep_layout, 0 if try_layout == SweepIcons.SMALL else 1)
+	_press(_sweep_brush, BRUSHES.find(brush))
+	_press(_sweep_pixels, GameFile.SWEEP_PIXELS.find(int(set.pixels_per_block)))
+	_press(_sweep_speed, GameFile.SWEEP_SPEEDS.values().find(float(set.carriage_speed)))
+	for key in _sweep_colors:
+		var button: Button = _sweep_colors[key]
+		button.icon = EditorPanel.swatch(GameColors.color(String(set[key])))
+		button.text = String(set[key])
+	_sweep_sound.set_pressed_no_signal(bool(set.sound))
+	var apart := absf(GameColors._oklab(GameColors.color(String(set.color_a))).x
+		- GameColors._oklab(GameColors.color(String(set.color_b))).x)
+	_sweep_contrast.text = ("Lightness %d%% apart: easy to read." if apart > SWEEP_CONTRAST
+		else "Lightness only %d%% apart: hard to read.") % roundi(apart * 100.0)
+	_sweep_contrast.tooltip_text = ("How far apart the two colors are in lightness alone, so that the sign reads "
+		+ "for every eye, color blind or not. Under %d%% is hard to read." % roundi(SWEEP_CONTRAST * 100.0))
+	_sweep_contrast.mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+## The sign as the game file and the tries say: made the first time; made again (blank, then swept to the slots)
+## when its length or pixels change; otherwise it keeps what it shows, and an update going on goes on.
+func _sweep_ready() -> void:
+	var want := editor.game_file.sweep_board
+	if sweep_sign == null:
+		sweep_sign = SweepSign.make(try_blocks, want)
+		sweep_sign.carriage_started.connect(_show_sweep_status)
+		sweep_sign.carriage_stopped.connect(_show_sweep_status)
+		sweep_sign.turned_around.connect(_show_sweep_status)
+		sweep_sign.set_icons(slots, try_layout)
+		return
+	var same := true
+	for key in want:
+		same = same and sweep_sign.settings[key] == want[key]
+	if same and sweep_sign.blocks == try_blocks:
+		return
+	if sweep_sign.blocks == try_blocks and sweep_sign.ppb == int(want.pixels_per_block):
+		var was := sweep_sign.to_dict()                  # colors, speed or sound: what it shows stays
+		sweep_sign.configure(want, try_blocks)
+		sweep_sign.from_dict(was)
+		return
+	sweep_sign.configure(want, try_blocks)
+	sweep_sign.set_icons(slots, try_layout)
+
+
+## The sign's box, to frame it.
+func sweep_bounds() -> AABB:
+	return AABB(Vector3(0.5 - try_blocks, 0.0, -0.5), Vector3(try_blocks, 1.0, 1.0))
+
+
+func rebuild() -> void:
+	if showing != SWEEP:
+		if not _bar_used:
+			set_bar_used(true)
+		super.rebuild()
+		return
+	if editor == null or editor.game_file == null:
+		return
+	if not is_visible_in_tree():
+		_stale = true
+		return
+	_stale = false
+	if _bar_used:
+		set_bar_used(false, SWEEP_BAR_UNUSED)
+	var blocks_were := sweep_sign.blocks if sweep_sign != null else -1
+	_sweep_ready()
+	view.show_thing(sweep_sign, sweep_bounds(), blocks_were != try_blocks)
+	if blocks_were != try_blocks:
+		view.show_thing_hover("")                      # the slot under the pointer is another now
+	_show_sweep_status()
+
+
+## The sign is held out of the view while another page shows: freed with the tab.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and sweep_sign != null and is_instance_valid(sweep_sign) \
+			and sweep_sign.get_parent() == null:
+		sweep_sign.free()
+
+
+func _show_sweep_status() -> void:
+	if sweep_sign == null or showing != SWEEP:
+		return
+	var used := slots.filter(func(id: String) -> bool: return not id.is_empty()).size()
+	var text := "Sweep board: %d block%s, %d by %d pixels   |   %d of %d slots used   |   carriage %s" % [
+		sweep_sign.blocks, "" if sweep_sign.blocks == 1 else "s", sweep_sign.width, sweep_sign.ppb, used,
+		SweepIcons.slots(try_layout, try_blocks), {"idle": "parked", "blank": "blanking", "turn": "turning",
+		"write": "writing"}[sweep_sign.phase_name()]]
+	var warning := "" if not _sweep_contrast.text.contains("hard") else _sweep_contrast.text
+	editor.show_status_line(self, text, warning)
+
+
+func set_try_blocks(n: int) -> void:
+	try_blocks = clampi(n, 1, int(SweepSign.DEFAULTS.max_merge))
+	refresh()
+	rebuild()
+
+
+func set_try_layout(layout: String) -> void:
+	if layout == try_layout:
+		return
+	try_layout = layout
+	slots.clear()                                       # a small icon's slot is no large one's
+	refresh()
+	if sweep_sign != null:
+		sweep_sign.set_icons(slots, try_layout)
+	rebuild()
+
+
+## Put the icon chosen in Put in a slot, and send the sign there.
+func put_icon(slot: int) -> void:
+	if slot < 0 or slot >= SweepIcons.slots(try_layout, try_blocks):
+		return
+	while slots.size() <= slot:
+		slots.append("")
+	slots[slot] = brush
+	while not slots.is_empty() and slots[-1].is_empty():
+		slots.pop_back()
+	if sweep_sign != null:
+		sweep_sign.set_icons(slots, try_layout)
+	_show_sweep_status()
+
+
+func clear_sign() -> void:
+	slots.clear()
+	if sweep_sign != null:
+		sweep_sign.clear()
+	_show_sweep_status()
+
+
+## A setting of the sign in the game (GameFile.sweep_board): one undo step.
+func set_sweep(key: String, value: Variant) -> void:
+	var w := editor.game_file
+	var now := GameFile.clean_sweep(w.sweep_board)
+	if now.get(key) == value:
+		return
+	now[key] = value
+	w.sweep_board = GameFile.clean_sweep(now)
+	var said: String = {"pixels_per_block": "pixels a block", "carriage_speed": "speed", "color_a": "color A",
+		"color_b": "color B", "sound": "sound"}[key]
+	var shown := str(value)
+	if key == "sound":
+		shown = "on" if value else "off"
+	elif key == "carriage_speed":
+		shown = String(GameFile.SWEEP_SPEEDS.find_key(value)).to_lower()
+	editor.commit("Set sweep board %s to %s" % [said, shown], self)
+	refresh()
+
+
+## The slot under the pointer, and what a click there would do.
+func _sweep_slot_on(from: Vector3, along: Vector3) -> int:
+	if sweep_sign == null:
+		return -1
+	return SweepIcons.slot_at(sweep_sign.pixel_on_ray(from, along), try_layout, try_blocks, sweep_sign.ppb)
+
+
+func _on_sweep_hover(from: Vector3, along: Vector3) -> void:
+	var slot := _sweep_slot_on(from, along)
+	if slot < 0:
+		view.show_thing_hover("")
+		return
+	var there := slots[slot] if slot < slots.size() else ""
+	var name_there := BRUSH_NAMES[BRUSHES.find(there)] if there in BRUSHES else there
+	var name_put := BRUSH_NAMES[BRUSHES.find(brush)]
+	view.show_thing_hover("Slot %d: %s. Click: %s" % [slot + 1, name_there.to_lower() if there.is_empty()
+		else name_there, "nothing changes" if there == brush else ("put " + name_put if not brush.is_empty()
+		else "blank it")])
 
 
 func on_character_changed() -> void:
@@ -551,6 +860,8 @@ func make_request() -> CharacterRequest:
 
 
 func status_extra() -> String:
+	if showing == SWEEP:
+		return ""
 	if showing == GAS:
 		return ", in the gas mask palette \"%s\"" % marked_palette
 	var paint: Dictionary = editor.game_file.mask_textures.get(texture, {})

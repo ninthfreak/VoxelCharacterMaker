@@ -70,6 +70,21 @@ static func bitmap(id: String, size: int) -> PackedByteArray:
 	return out
 
 
+## How many icons a sign holds in a layout.
+static func slots(layout: String, blocks: int) -> int:
+	return blocks * 4 if layout == SMALL else blocks
+
+
+## The slot a pixel of the sign is in (column, row), in a layout; -1 off the sign.
+static func slot_at(pixel: Vector2i, layout: String, blocks: int, ppb: int) -> int:
+	if pixel.x < 0 or pixel.y < 0 or pixel.x >= blocks * ppb or pixel.y >= ppb:
+		return -1
+	if layout != SMALL:
+		return pixel.x / ppb
+	var size := ppb / 2
+	return (pixel.y / size) * (blocks * 2) + pixel.x / size
+
+
 ## A whole sign's bitmap (blocks * ppb wide, ppb tall) of icons in a layout; slots past the list are blank.
 static func compose(ids: Array, layout: String, blocks: int, ppb: int) -> PackedByteArray:
 	var width := blocks * ppb
