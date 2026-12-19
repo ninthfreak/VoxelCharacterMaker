@@ -139,7 +139,10 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   is the game's. The flips are worked out in the shader, and a still sign does no work. No Python twin. Sound:
   `runtime/sweep_sound.gd`, placeholder sounds in `assets/sweep/` made by `tools/sweep_sounds.py`. Tried on the Misc
   tab's Sweep board page; its settings in the game are in the game file (`GameFile.sweep_board`) and exported as
-  `sweep_board.json`. All three steps are built.
+  `sweep_board.json`. All three steps are built. Its icons are a roster brought in as PNGs on that page, named
+  after their files (a name never changes: the game's code asks for it), kept in the game file
+  (`GameFile.sweep_icons`) and exported as `sweep_icons.json`; the game loads it once (`SweepIcons.load_roster`)
+  and calls `set_icon(slot, name)`.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

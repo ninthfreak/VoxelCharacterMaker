@@ -881,7 +881,7 @@ static func _misc_sweep(t: TestReport, ed: CharacterEditor) -> void:
 		and not misc._bar_used and not misc._type_slide.editable and misc._type_slide.tooltip_text == MiscWorkspace.SWEEP_BAR_UNUSED,
 		"Sweep board, clicked in the bar: the view shows a sign, not the figure; the body and figure bar are grayed, saying why")
 	t.check(sign.blocks == 2 and sign.ppb == 32 and misc._sweep_blocks[1].button_pressed and misc._sweep_layout[0].button_pressed
-		and misc._sweep_brush[0].button_pressed and misc._sweep_pixels[2].button_pressed and misc._sweep_speed[1].button_pressed
+		and (misc._icon_tiles["arrow"] as Button).button_pressed and misc._sweep_pixels[2].button_pressed and misc._sweep_speed[1].button_pressed
 		and misc._sweep_colors["color_a"].text == "warm gray 1" and misc._sweep_colors["color_b"].text == "flame 5"
 		and misc._sweep_colors["color_b"].icon != null and misc._sweep_sound.button_pressed,
 		"it starts two blocks long, small icons, Arrow to put; 32 pixels, usual speed, the two colors each a square beside its name")
@@ -891,14 +891,18 @@ static func _misc_sweep(t: TestReport, ed: CharacterEditor) -> void:
 		reach = reach and TestArchetypeEditor._reachable(ed, b)
 	t.check(reach and TestArchetypeEditor._reachable(ed, misc._sweep_sound), "at the app's own window size every control of the page is in the window")
 
-	TestArchetypeEditor._click(ed, misc._sweep_brush[1])
-	t.check(misc.brush == "circle", "Circle clicked: it is what a click on the sign puts")
+	t.check(misc._icon_tiles.size() == 6 and misc._icon_heading.text == "Icons (5)"
+		and (misc._icon_tiles[""] as Button).text == "Blank" and (misc._icon_tiles["circle"] as Button).icon != null,
+		"the roster is a grid of tiles, each the icon in the sign's colors over its name: Blank and the five starters")
+	TestArchetypeEditor._click(ed, misc._icon_tiles["circle"])
+	t.check(misc.brush == "circle" and (misc._icon_tiles["circle"] as Button).button_pressed,
+		"circle clicked: it is what a click on the sign puts")
 	# a ray from in front of the face, at the pixel (40, 24): the bottom row of small icons, the third along
 	var at := Vector3(sign.column_x(40.5), sign.row_y(24.0), SweepSign.FACE_Z - 2.0)
 	misc.view.thing_hovered.emit(at, Vector3(0, 0, 1))
 	var said: String = misc.view.get("_readout").text
 	misc.view.thing_clicked.emit(at, Vector3(0, 0, 1))
-	t.check(said == "Slot 7: blank. Click: put Circle" and misc.slots == (["", "", "", "", "", "", "circle"] as Array[String])
+	t.check(said == "Slot 7: blank. Click: put circle" and misc.slots == (["", "", "", "", "", "", "circle"] as Array[String])
 		and sign.is_busy() and sign.target == SweepIcons.compose(misc.slots, SweepIcons.SMALL, 2, 32),
 		"over a slot the pointer says which and what a click does; clicked, the circle is put there and the carriage sets out", said)
 	var heard := [0]
@@ -960,13 +964,72 @@ static func _misc_sweep(t: TestReport, ed: CharacterEditor) -> void:
 		and not ed.game_file.sweep_board.sound and sign.sound() == null,
 		"16 pixels clicked: the sign is made again at 16 and sweeps its icons in; Sound unticked: it makes none")
 
+	# icons from PNGs: two new, one bad, then one replaced
+	var png_dir := ProjectSettings.globalize_path("user://test_sweep_pngs")
+	DirAccess.make_dir_recursive_absolute(png_dir)
+	var fire := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	fire.fill(Color(0, 0, 0, 0))
+	fire.fill_rect(Rect2i(8, 4, 16, 24), Color.BLACK)
+	fire.save_png(png_dir.path_join("Fire Hazard.png"))
+	var stop := Image.create(16, 16, false, Image.FORMAT_RGB8)
+	stop.fill(Color.WHITE)
+	stop.fill_rect(Rect2i(2, 2, 12, 12), Color.BLACK)
+	stop.save_png(png_dir.path_join("stop.png"))
+	Image.create(20, 10, false, Image.FORMAT_RGB8).save_png(png_dir.path_join("wide.png"))
+	TestArchetypeEditor._click(ed, misc._icon_buttons["import"])
+	t.check(misc._icons_open.visible and misc._icons_open.file_mode == FileDialog.FILE_MODE_OPEN_FILES,
+		"Import PNGs…, pressed: it asks for files, one or many")
+	misc._icons_open.hide()
+	misc.slots.clear()
+	misc.put_icon(0)                                   # circle in slot 1, to see it follow a replace below
+	var imported := misc.import_icons(PackedStringArray([png_dir.path_join("Fire Hazard.png"), png_dir.path_join("stop.png"),
+		png_dir.path_join("wide.png")]))
+	var message: String = ed.get("_message_dialog").dialog_text
+	ed.get("_message_dialog").hide()
+	t.check(imported == 2 and ed.game_file.sweep_icons.has("fire_hazard") and ed.game_file.sweep_icons["stop"]["size"] == 16
+		and misc._icon_tiles.size() == 8 and misc.brush == "stop" and ed.history.undo_label() == "Import 2 sweep board icons"
+		and message.contains("Added fire_hazard, stop") and message.contains("wide.png") and message.contains("square")
+		and SweepIcons.roster.has("fire_hazard"),
+		"two PNGs read as icons named after their files, one undo step; one not square left out, saying why", message)
+	misc.put_icon(1)
+	TestSweepSign._finish(sign)
+	t.check(sign.shown == SweepIcons.compose(["circle", "stop"], misc.try_layout, sign.blocks, sign.ppb),
+		"stop put on the sign, from the roster")
+	var ring := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	ring.fill(Color(0, 0, 0, 0))
+	ring.fill_rect(Rect2i(0, 0, 32, 3), Color.BLACK)
+	ring.save_png(png_dir.path_join("circle.png"))
+	misc.import_icons(PackedStringArray([png_dir.path_join("circle.png")]))
+	TestSweepSign._finish(sign)
+	t.check(ed.status_hint() == "Replaced circle." and misc._icon_tiles.size() == 8
+		and sign.shown == SweepIcons.compose(["circle", "stop"], misc.try_layout, sign.blocks, sign.ppb)
+		and sign.shown[0] == 1, "a PNG of a name there already replaces that icon; the sign sweeps the new one in",
+		ed.status_hint())
+	ed.undo()
+	misc.refresh()
+	misc.rebuild()
+	t.check(ed.game_file.sweep_icons["circle"]["bits"] == SweepIcons.starters()["circle"]["bits"]
+		and SweepIcons.roster["circle"]["bits"] == SweepIcons.starters()["circle"]["bits"],
+		"Ctrl+Z: the circle as it was, on the sign too")
+	TestArchetypeEditor._click(ed, misc._icon_tiles["stop"])
+	var stop_path := png_dir.path_join("stop_out.png")
+	t.check(misc.export_icon(stop_path) and SweepIcons.icon_from_image(Image.load_from_file(stop_path))["icon"]["bits"]
+		== ed.game_file.sweep_icons["stop"]["bits"], "Export PNG: the chosen icon written, reading back the same")
+	TestArchetypeEditor._click(ed, misc._icon_buttons["delete"])
+	t.check(not ed.game_file.sweep_icons.has("stop") and misc.brush == "" and misc.slots == (["circle"] as Array[String])
+		and (misc._icon_buttons["delete"] as Button).disabled and (misc._icon_tiles[""] as Button).button_pressed
+		and ed.history.undo_label() == "Delete sweep board icon stop",
+		"Delete: stop is gone, and from the slot it was tried in; Blank is chosen, and Delete grayed for it")
+
 	var folder := ProjectSettings.globalize_path("user://test_sweep_export")
 	var done := ed.export_blocks(folder)
 	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(GameFile.SWEEP_FILE)))
 	t.check(String(done.get("sweep", "")).ends_with(GameFile.SWEEP_FILE) and read is Dictionary
 		and int(read.pixels_per_block) == 16 and float(read.carriage_speed) == 60.0 and read.color_b == "blue 5"
 		and read.color_b_value == "#" + GameColors.color("blue 5").to_html(false) and read.sound == false
-		and float(read.carriage_accel) == SweepSign.DEFAULTS.carriage_accel and ed.status_hint().contains("sweep board"),
+		and float(read.carriage_accel) == SweepSign.DEFAULTS.carriage_accel and ed.status_hint().contains("sweep board")
+		and String(done.get("icons", "")).ends_with(SweepIcons.ROSTER_FILE)
+		and SweepIcons.roster_from_json(JSON.parse_string(FileAccess.get_file_as_string(done["icons"]))).has("fire_hazard"),
 		"File > Export blocks and objects writes sweep_board.json: the settings a sign is made with, colors by name and value",
 		ed.status_hint())
 

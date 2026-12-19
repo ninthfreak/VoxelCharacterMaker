@@ -125,6 +125,9 @@ extends RefCounted
 ##  38  "sweep_board" (owner, 2026-12: the sweep board's settings, tried on the Misc tab; SweepSign): {"pixels_per_block"
 ##      (16, 24 or 32), "carriage_speed" (columns a second), "color_a", "color_b" (color names), "sound"}. An older
 ##      file has SweepSign's defaults.
+##  39  "sweep_icons" (owner, 2026-12: "a roster of possible icons, dozens, maybe a couple hundred"; SweepIcons): {id:
+##      {"size" (pixels square), "bits" (base64, eight pixels a byte)}}, each made from a PNG. An older file has the
+##      starters (SweepIcons.STARTERS).
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -132,7 +135,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 38                 ## 38: sweep board (37: object clips; 36: spots; 35: moving pieces; 34: objects; ...)
+const VERSION := 39                 ## 39: sweep icons (38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -182,6 +185,9 @@ var materials: Dictionary = {}
 ## The sweep board's settings (SweepSign; owner, 2026-12), tried on the Misc tab: what of SweepSign.DEFAULTS is the
 ## game's choice (SWEEP_KEYS), the colors by name. Exported as sweep_board.json (export_sweep).
 var sweep_board: Dictionary = clean_sweep({})
+## The sweep board's icons, made on the Misc tab from PNGs: id -> {"size", "bits"} (SweepIcons.roster's form). Exported
+## as sweep_icons.json, which the game loads (SweepIcons.load_roster).
+var sweep_icons: Dictionary = {}
 
 ## The pictures of the materials that are textures: key (BlockMaterial.key_of) -> the PNG's bytes. Not in the JSON:
 ## each is a file in the .chargame. Kept whole through Ctrl+Z (a picture is only ever added under a new key, and the
@@ -209,6 +215,7 @@ static func create_default() -> GameFile:
 	w._add_starter_blocks()
 	w._add_starter_materials()
 	w._add_starter_objects()
+	w.sweep_icons = SweepIcons.starters()
 	w.dirty = false
 	return w
 
@@ -1068,6 +1075,7 @@ func to_json() -> Dictionary:
 		"gas_mask_palettes": gas_out,
 		"mask_textures": textures_out,
 		"sweep_board": clean_sweep(sweep_board),
+		"sweep_icons": SweepIcons.roster_to_json(sweep_icons)["icons"],
 	}
 
 
@@ -1227,6 +1235,10 @@ static func from_json(data: Dictionary) -> GameFile:
 
 	if data.get("sweep_board") is Dictionary:                   # version 38; an older file has the defaults
 		w.sweep_board = clean_sweep(data["sweep_board"])
+	if data.get("sweep_icons") is Dictionary:                   # version 39; an older file has the starters
+		w.sweep_icons = SweepIcons.roster_from_json({"icons": data["sweep_icons"]})
+	else:
+		w.sweep_icons = SweepIcons.starters()
 
 	w.dirty = false
 	return w
@@ -1260,6 +1272,28 @@ static func clean_sweep(raw: Dictionary) -> Dictionary:
 			out[key] = String(raw[key])
 	if raw.get("sound") is bool:
 		out["sound"] = raw["sound"]
+	return out
+
+
+## The sweep board's icons as the game loads them (SweepIcons.load_roster): into `<folder>/sweep_icons.json`. The
+## file's path, or "" if it could not be written.
+func export_sweep_icons(folder: String) -> String:
+	DirAccess.make_dir_recursive_absolute(folder)
+	var target := folder.path_join(SweepIcons.ROSTER_FILE)
+	var file := FileAccess.open(target, FileAccess.WRITE)
+	if file == null:
+		return ""
+	file.store_string(JSON.stringify(SweepIcons.roster_to_json(sweep_icons), "\t", true) + "\n")
+	file.close()
+	return target
+
+
+## The ids of the sweep board's icons, in order.
+func sweep_icon_ids() -> Array[String]:
+	var out: Array[String] = []
+	for id in sweep_icons:
+		out.append(String(id))
+	out.sort()
 	return out
 
 

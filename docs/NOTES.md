@@ -6086,6 +6086,27 @@ The owner said "Build step 3". Built as SPEC.md 7.11 says ("In the editor", "Exp
   stops processing, so a sweep is not heard from another tab.
 - **Not built**: a PNG brought in as the sign's content, to try the owner's real 32 by 32 icons; asked.
 
+### Then: the icon roster (owner, 2026-12)
+
+The owner: "Yes to PNG import. These signs in game will have a roster of possible icons, dozens, maybe a couple
+hundred, and they need to be able to switch between them all by an external command." Built as SPEC.md 7.11 says
+("The icon roster", "Icons", "Export"). Calls:
+
+- **An icon is named after its PNG, and the name is the key**: the game's code says `set_icon(2, "fire_hazard")`,
+  so a name never changes; a PNG of the same name brought in again replaces the drawing, not the name. There is no
+  rename, as there is none for clips.
+- **Which pixels are lit**: with any see-through pixel, the solid ones; with none, the dark ones. So a drawing on
+  a see-through ground and a black-on-white scan both work without a setting. Color in the PNG is not kept: a
+  pixel is lit or not.
+- **Any square size from 4 to 64**, scaled pixel for pixel to the slot, nearest-neighbor: no setting for it. Drawn
+  at the slot's size it is exact; at another size, lines can thicken or drop out. The editor does not warn.
+- **The sign remembers icons, not only pixels**, so the game can ask what a sign shows, a save keeps names (a
+  drawing changed later shows the new drawing), and join and split keep each block's icons.
+- **The five placeholders are starters**, kept in the roster like any other (and deletable); outside a roster
+  (`load_roster` not called) a sign still draws them, so a game file without icons shows something.
+- **Weak spot, not chased**: with a couple hundred icons the grid is long (about 6 a row at the app's size, 30
+  to 35 rows); there is no search, sorting or grouping. To add when the list is real.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

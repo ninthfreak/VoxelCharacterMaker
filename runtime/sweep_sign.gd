@@ -8,7 +8,9 @@ extends Node3D
 ##   SweepSign.make(3)              a sign three blocks long, with the default settings (or make(3, {...}))
 ##   set_content(bitmap)            what the sign should show: blocks * ppb wide, ppb tall, a row after another from
 ##                                  the top; 0 (or false) is color A, 1 (or true) color B
-##   set_icons(["arrow", "A"], SweepIcons.SMALL)   the same, from icons (two rows of two a block, or one a block)
+##   set_icons(["arrow", "A"], SweepIcons.SMALL)   the same, from icons by id (two rows of two a block, or one a
+##                                  block; SweepIcons.load_roster first loads the game's icons)
+##   set_icon(3, "fire")            one slot's icon, the others as they were asked for (a command switching one)
 ##   clear()                        the same, all color A
 ##   join(right)                    take in the sign that touches this one's right end (the caller frees it)
 ##   split_at(block)                the block was broken: this sign keeps the blocks left of it and the sign of the
@@ -100,6 +102,10 @@ var carriage := 0.0
 var speed := 0.0
 ## The column the blank sweep runs to, and the time left in the turnaround.
 var frontier := -1
+## The icons last asked for, a slot each ("" blank), and their layout; icon_layout is "" when the content was given as
+## pixels (set_content), not icons. Saved; kept, each in its block, when signs join or split.
+var icons: Array[String] = []
+var icon_layout := ""
 var pause_left := 0.0
 
 ## The sign's own clock, which runs only while it is busy (the shader's "clock").
@@ -153,6 +159,8 @@ func configure(with: Dictionary = {}, block_count: int = -1) -> void:
 	shown = _blank()
 	target = _blank()
 	pending = PackedByteArray()
+	icons = []
+	icon_layout = ""
 	phase = Phase.IDLE
 	carriage = _park()
 	speed = 0.0
@@ -198,6 +206,14 @@ func phase_name() -> String:
 ## What the sign should show (see the top). A bitmap of the wrong size is refused (false).
 func set_content(bitmap) -> bool:
 	var grid := _grid_of(bitmap)
+	if grid.size() == width * ppb:
+		icons = []
+		icon_layout = ""
+	return _aim(grid)
+
+
+## Head for this grid: now, or after the update under way.
+func _aim(grid: PackedByteArray) -> bool:
 	if grid.size() != width * ppb:
 		push_error("SweepSign: content is %d pixels, the sign has %d (%d by %d)" % [grid.size(), width * ppb,
 			width, ppb])
@@ -211,11 +227,74 @@ func set_content(bitmap) -> bool:
 
 
 func set_icons(ids: Array, layout: String = SweepIcons.SMALL) -> bool:
-	return set_content(SweepIcons.compose(ids, layout, blocks, ppb))
+	var lay := SweepIcons.LARGE if layout == SweepIcons.LARGE else SweepIcons.SMALL
+	var kept: Array[String] = []
+	for i in mini(ids.size(), SweepIcons.slots(lay, blocks)):
+		kept.append(String(ids[i]))
+	while not kept.is_empty() and kept[-1].is_empty():
+		kept.pop_back()
+	icons = kept
+	icon_layout = lay
+	return _aim(SweepIcons.compose(icons, lay, blocks, ppb))
+
+
+## One slot's icon ("" blanks it); the other slots keep the icons last asked for. In another layout than those (or
+## after pixels were given), the others are blank. False for a slot the sign does not have.
+func set_icon(slot: int, id: String, layout: String = "") -> bool:
+	var lay := layout if not layout.is_empty() else (icon_layout if not icon_layout.is_empty() else SweepIcons.SMALL)
+	if slot < 0 or slot >= SweepIcons.slots(lay, blocks):
+		return false
+	var ids: Array[String] = []
+	if lay == icon_layout:
+		ids.assign(icons)
+	while ids.size() <= slot:
+		ids.append("")
+	ids[slot] = id
+	return set_icons(ids, lay)
+
+
+## The icon last asked for in a slot ("" for none).
+func icon_at(slot: int) -> String:
+	return icons[slot] if slot >= 0 and slot < icons.size() else ""
 
 
 func clear() -> bool:
 	return set_content(_blank())
+
+
+## The icons asked for, block by block: four a block in the small layout (top left, top right, bottom left, bottom
+## right), one in the large; [] when the content was not icons.
+func _icons_by_block() -> Array:
+	var out := []
+	if icon_layout.is_empty():
+		return out
+	for b in blocks:
+		if icon_layout == SweepIcons.SMALL:
+			out.append([icon_at(2 * b), icon_at(2 * b + 1), icon_at(2 * blocks + 2 * b), icon_at(2 * blocks + 2 * b + 1)])
+		else:
+			out.append([icon_at(b)])
+	return out
+
+
+## The icons from block by block (as _icons_by_block gives them), for a sign as long as the list, in `layout`.
+func _icons_from_blocks(per_block: Array, layout: String) -> void:
+	icon_layout = layout if not per_block.is_empty() else ""
+	var ids: Array[String] = []
+	var n := per_block.size()
+	ids.resize(SweepIcons.slots(layout, n) if not per_block.is_empty() else 0)
+	ids.fill("")
+	for b in n:
+		var mine: Array = per_block[b]
+		if layout == SweepIcons.SMALL:
+			ids[2 * b] = mine[0]
+			ids[2 * b + 1] = mine[1]
+			ids[2 * n + 2 * b] = mine[2]
+			ids[2 * n + 2 * b + 1] = mine[3]
+		else:
+			ids[b] = mine[0]
+	while not ids.is_empty() and ids[-1].is_empty():
+		ids.pop_back()
+	icons = ids
 
 
 func _grid_of(bitmap) -> PackedByteArray:
@@ -404,9 +483,14 @@ func join(right: SweepSign) -> bool:
 	var new_width := width + right.width
 	var next_shown := _side_by_side(shown, width, right.shown, right.width)
 	var next_target := _side_by_side(mine_next, width, theirs_next, right.width)
+	# The icons asked for, each staying in its block; if the two were not both icons in one layout, there are none.
+	var same := icon_layout == right.icon_layout and not icon_layout.is_empty()
+	var per: Array = _icons_by_block() + right._icons_by_block() if same else []
+	var layout := icon_layout
 	_resize(blocks + right.blocks)
 	assert(width == new_width)
 	_settle(next_shown, next_target)
+	_icons_from_blocks(per, layout)
 	return true
 
 
@@ -419,12 +503,15 @@ func split_at(block: int) -> SweepSign:
 		return null
 	var next := _newest()
 	var old_width := width
+	var per := _icons_by_block()
+	var layout := icon_layout
 	var right: SweepSign = null
 	if block + 1 < blocks:
 		right = SweepSign.new()
 		right.configure(settings, blocks - block - 1)
 		right._settle(_cut(shown, old_width, (block + 1) * ppb, old_width),
 			_cut(next, old_width, (block + 1) * ppb, old_width))
+		right._icons_from_blocks(per.slice(block + 1), layout)
 		right.transform = transform * Transform3D(Basis(), Vector3(-(block + 1), 0, 0))
 	if block == 0:
 		# The left end went: what is left is the right part, so this sign becomes it.
@@ -434,6 +521,7 @@ func split_at(block: int) -> SweepSign:
 			var keep_pending := right.pending
 			_resize(right.blocks)
 			_settle(keep_shown, keep_pending if not keep_pending.is_empty() else keep_target)
+			_icons_from_blocks(per.slice(1), layout)
 			transform = right.transform
 			right.free()
 		return null
@@ -441,6 +529,7 @@ func split_at(block: int) -> SweepSign:
 	var left_next := _cut(next, old_width, 0, block * ppb)
 	_resize(block)
 	_settle(left_shown, left_next)
+	_icons_from_blocks(per.slice(0, block), layout)
 	return right
 
 
@@ -463,7 +552,7 @@ func _settle(now: PackedByteArray, next: PackedByteArray) -> void:
 	_awake = false
 	set_process(false)
 	_build()
-	set_content(next)
+	_aim(next)
 
 
 func _side_by_side(a: PackedByteArray, wa: int, b: PackedByteArray, wb: int) -> PackedByteArray:
@@ -495,7 +584,7 @@ func to_dict() -> Dictionary:
 		"version": VERSION, "blocks": blocks, "pixels_per_block": ppb,
 		"shown": _pack(shown), "target": _pack(target), "pending": _pack(pending) if not pending.is_empty() else "",
 		"phase": PHASE_NAMES[phase], "carriage": carriage, "speed": speed, "frontier": frontier,
-		"pause_left": pause_left,
+		"pause_left": pause_left, "icons": Array(icons), "icon_layout": icon_layout,
 	}
 
 
@@ -517,6 +606,13 @@ func from_dict(d: Dictionary) -> bool:
 	speed = maxf(0.0, float(d.get("speed", 0.0)))
 	frontier = clampi(int(d.get("frontier", -1)), -1, width - 1)
 	pause_left = maxf(0.0, float(d.get("pause_left", 0.0)))
+	icon_layout = String(d.get("icon_layout", ""))
+	if not icon_layout in [SweepIcons.SMALL, SweepIcons.LARGE]:
+		icon_layout = ""
+	icons = []
+	if not icon_layout.is_empty() and d.get("icons") is Array:
+		for id in (d["icons"] as Array).slice(0, SweepIcons.slots(icon_layout, blocks)):
+			icons.append(String(id))
 	if phase != Phase.IDLE and frontier < 0:
 		phase = Phase.IDLE
 	if phase == Phase.IDLE:
@@ -537,26 +633,11 @@ func from_dict(d: Dictionary) -> bool:
 
 ## A grid as bits, eight pixels a byte, in base64.
 static func _pack(grid: PackedByteArray) -> String:
-	var bytes := PackedByteArray()
-	bytes.resize((grid.size() + 7) / 8)
-	bytes.fill(0)
-	for i in grid.size():
-		if grid[i]:
-			bytes[i / 8] |= 1 << (i % 8)
-	return Marshalls.raw_to_base64(bytes)
+	return SweepIcons.pack_bits(grid)
 
 
 static func _unpack(text: String, count: int) -> PackedByteArray:
-	if text.is_empty():
-		return PackedByteArray()
-	var bytes := Marshalls.base64_to_raw(text)
-	if bytes.size() != (count + 7) / 8:
-		return PackedByteArray()
-	var out := PackedByteArray()
-	out.resize(count)
-	for i in count:
-		out[i] = (bytes[i / 8] >> (i % 8)) & 1
-	return out
+	return SweepIcons.unpack_bits(text, count)
 
 
 # ---------------------------------------------------------------------------------------------------- the look

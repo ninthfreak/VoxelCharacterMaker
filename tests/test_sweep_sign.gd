@@ -13,6 +13,7 @@ const P24 := {"pixels_per_block": 24}
 
 
 static func run(t: TestReport) -> void:
+	SweepIcons.roster = {}                    # the placeholders, whatever was loaded before
 	_full_update(t)
 	_partial_update(t)
 	_queued(t)
@@ -25,6 +26,9 @@ static func run(t: TestReport) -> void:
 	_sounds(t)
 	_pointing(t)
 	_game_file(t)
+	_roster(t)
+	_set_icon(t)
+	SweepIcons.roster = {}
 
 
 ## Advance in frames until the sign is still (its flips done too); the seconds it took.
@@ -394,3 +398,102 @@ static func _game_file(t: TestReport) -> void:
 		"sweep_board.json makes the sign the game file says (SweepSign.make(blocks, settings))")
 	if made != null:
 		made.free()
+
+
+## The icon roster: from PNGs (solid or dark pixels lit), scaled to a slot of another size, saved in the game file,
+## exported and loaded by the game.
+static func _roster(t: TestReport) -> void:
+	t.group("sweep board: the icon roster")
+	SweepIcons.roster = {}
+	var starters := SweepIcons.starters()
+	t.check(starters.keys() == ["arrow", "circle", "cross", "letter_a", "letter_b"]
+		and starters["arrow"]["bits"] == SweepIcons.bitmap("arrow", 32) and starters["letter_a"]["bits"] == SweepIcons.bitmap("A", 32),
+		"the starters are the five placeholders, drawn at 32")
+	var clear := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	clear.fill(Color(1, 1, 1, 0))
+	clear.set_pixel(3, 2, Color(1, 1, 1, 1))                    # white, but solid: lit
+	clear.set_pixel(15, 15, Color(0, 0, 0, 0.2))                # dark, but nearly see-through: not
+	var got := SweepIcons.icon_from_image(clear)
+	var solid := Image.create(16, 16, false, Image.FORMAT_RGB8)
+	solid.fill(Color.WHITE)
+	solid.set_pixel(3, 2, Color(0.2, 0.2, 0.2))
+	var got2 := SweepIcons.icon_from_image(solid)
+	var lit_at := func(icon: Dictionary) -> Array:
+		var out := []
+		for i in (icon["bits"] as PackedByteArray).size():
+			if icon["bits"][i]:
+				out.append(i)
+		return out
+	t.check(got.has("icon") and got["icon"]["size"] == 16 and lit_at.call(got["icon"]) == [2 * 16 + 3]
+		and got2.has("icon") and lit_at.call(got2["icon"]) == [2 * 16 + 3],
+		"a PNG with see-through pixels is lit where solid; one with none, where dark")
+	var back := SweepIcons.icon_from_image(SweepIcons.icon_to_image(starters["cross"]))
+	t.check(back.has("icon") and back["icon"]["bits"] == starters["cross"]["bits"], "an icon written as a PNG reads back the same")
+	t.check(SweepIcons.icon_from_image(Image.create(16, 12, false, Image.FORMAT_RGBA8)).get("why", "").contains("square")
+		and SweepIcons.icon_from_image(Image.create(80, 80, false, Image.FORMAT_RGBA8)).get("why", "").contains("4 to 64"),
+		"a picture that is not square, or too big, is refused, saying why")
+	var big := PackedByteArray([1, 0, 0, 1])                          # 2 by 2 to 4 by 4: each pixel a 2 by 2
+	t.check(SweepIcons.scaled(big, 2, 4) == PackedByteArray([1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 1])
+		and SweepIcons.scaled(SweepIcons.scaled(big, 2, 4), 4, 2) == big, "scaled pixel for pixel, up and down")
+
+	SweepIcons.roster = {"fire": got["icon"]}
+	var small := SweepIcons.compose(["fire"], SweepIcons.SMALL, 1, 32)
+	var large := SweepIcons.compose(["fire"], SweepIcons.LARGE, 1, 32)
+	t.check(small[2 * 32 + 3] == 1 and small[2 * 32 + 2] == 0 and large[4 * 32 + 6] == 1 and large[5 * 32 + 7] == 1
+		and large[4 * 32 + 5] == 0 and SweepIcons.compose(["arrow"], SweepIcons.LARGE, 1, 32) == SweepIcons.bitmap("arrow", 32),
+		"an icon of the roster drawn in its own size in a small slot, twice as big in a large one; an id not in it, a placeholder")
+
+	var g := GameFile.create_default()
+	g.sweep_icons["fire"] = got["icon"]
+	var again := GameFile.from_json(JSON.parse_string(JSON.stringify(g.to_json())))
+	var old := g.to_json()
+	old.erase("sweep_icons")
+	old["version"] = 38
+	t.check(again.sweep_icons.size() == 6 and again.sweep_icons["fire"]["bits"] == got["icon"]["bits"]
+		and again.sweep_icon_ids()[3] == "fire" and GameFile.from_json(old).sweep_icons.keys() == starters.keys(),
+		"saved in the game file and read back; a file from before version 39 has the starters")
+	var path := g.export_sweep_icons(ProjectSettings.globalize_path("user://test_sweep_icons"))
+	SweepIcons.roster = {}
+	t.check(SweepIcons.load_roster(path) == 6 and SweepIcons.roster["fire"]["bits"] == got["icon"]["bits"]
+		and SweepIcons.roster["letter_b"]["size"] == 32 and SweepIcons.load_roster("user://no_such_file.json") == -1,
+		"sweep_icons.json, loaded by the game: the six icons")
+	SweepIcons.roster = {}
+
+
+## One slot switched by a command; the icons asked for, kept through saving, joining and splitting.
+static func _set_icon(t: TestReport) -> void:
+	t.group("sweep board: one icon switched")
+	var s := SweepSign.make(2, P24)
+	s.set_icon(5, "circle")
+	s.set_icon(0, "arrow")
+	_finish(s)
+	t.check(s.icons == (["arrow", "", "", "", "", "circle"] as Array[String]) and s.icon_layout == SweepIcons.SMALL
+		and s.shown == SweepIcons.compose(s.icons, SweepIcons.SMALL, 2, 24) and s.icon_at(5) == "circle"
+		and not s.set_icon(8, "cross"), "set_icon puts one icon and keeps the others; a slot the sign does not have is refused")
+	s.set_icon(1, "cross", SweepIcons.LARGE)
+	t.check(s.icons == (["", "cross"] as Array[String]) and s.icon_layout == SweepIcons.LARGE,
+		"in another layout the other slots are blank")
+	s.set_content(s._blank())
+	t.check(s.icon_layout == "" and s.icons.is_empty(), "pixels given: no icons are remembered")
+	s.set_icons(["arrow", "circle", "cross", "A", "B", "", "", "A"])
+	var saved := s.to_dict()
+	var loaded := SweepSign.make(2, P24)
+	loaded.from_dict(saved)
+	t.check(loaded.icons == s.icons and loaded.icon_layout == SweepIcons.SMALL, "saved and loaded, it remembers its icons")
+	loaded.free()
+	# joined: each icon stays in its block, though the small slots are numbered across the whole sign
+	var right := SweepSign.make(1, P24)
+	right.set_icons(["B", "", "", "cross"])
+	t.check(s.join(right) and s.icons == (["arrow", "circle", "cross", "A", "B", "", "B", "", "", "A", "", "cross"] as Array[String])
+		and s._newest() == SweepIcons.compose(s.icons, SweepIcons.SMALL, 3, 24),
+		"joined: each icon stays in its block (the small slots renumbered across the longer sign)", str(s.icons))
+	right.free()
+	var cut := s.split_at(1)
+	t.check(cut != null and s.icons == (["arrow", "circle", "B"] as Array[String])
+		and cut.icons == (["B", "", "", "cross"] as Array[String])
+		and s._newest() == SweepIcons.compose(s.icons, SweepIcons.SMALL, 1, 24)
+		and cut._newest() == SweepIcons.compose(cut.icons, SweepIcons.SMALL, 1, 24),
+		"split: each part keeps the icons of its blocks", "%s / %s" % [s.icons, cut.icons if cut else []])
+	if cut != null:
+		cut.free()
+	s.free()

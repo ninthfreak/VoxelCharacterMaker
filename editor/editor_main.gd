@@ -41,7 +41,8 @@ const EXPORT_HEAD_TIP := "The head shown, at its scale, bare, as an STL file to 
 	+ "A file of its own, with a hole underneath for the body's peg."
 const EXPORT_BLOCKS_TIP := "Into the game's folder: every block as a .glb file of its own in shapes/ (slab-quarter.glb), " \
 	+ "every material in materials/ (materials.json and a picture each), every object in objects/ (a .glb and a " \
-	+ ".json each), and the sweep board's settings (sweep_board.json). Files of the same name are replaced."
+	+ ".json each), and the sweep board's settings and icons (sweep_board.json, sweep_icons.json). Files of the same " \
+	+ "name are replaced."
 ## Printing a child is not made: its neck is too thin for the peg, and its head is drawn smaller than its file.
 const EXPORT_CHILD_UNUSED := "Not for a child: printing a child is not made yet. Switch Child off to print a body or head."
 
@@ -864,18 +865,21 @@ func export_blocks(folder: String) -> Dictionary:
 	var materials_done := BlockMaterial.export_all(game_file, folder)
 	var objects_done := ObjectGlb.export_all(game_file, folder.path_join(ObjectGlb.FOLDER))
 	var sweep := game_file.export_sweep(folder)
+	var icons := game_file.export_sweep_icons(folder)
 	var refused: Array = (blocks_done["refused"] as Array) + (materials_done["refused"] as Array) \
 		+ (objects_done["refused"] as Array)
 	if sweep.is_empty():
 		refused.append("%s: could not be written" % GameFile.SWEEP_FILE)
-	var said := "Wrote %d blocks into shapes/, %d materials into materials/, %d objects into objects/ and the sweep board" % [
+	if icons.is_empty():
+		refused.append("%s: could not be written" % SweepIcons.ROSTER_FILE)
+	var said := "Wrote %d blocks into shapes/, %d materials into materials/, %d objects into objects/ and the sweep board with %d icons" % [
 		(blocks_done["written"] as Array).size(), game_file.materials.size() - (materials_done["refused"] as Array).size(),
-		(objects_done["written"] as Array).size()]
+		(objects_done["written"] as Array).size(), game_file.sweep_icons.size()]
 	if refused.is_empty():
 		set_status_hint(said)
 	else:
 		_message("%s. Left out %d:\n%s" % [said, refused.size(), "\n".join(PackedStringArray(refused))])
-	return {"blocks": blocks_done, "materials": materials_done, "objects": objects_done, "sweep": sweep}
+	return {"blocks": blocks_done, "materials": materials_done, "objects": objects_done, "sweep": sweep, "icons": icons}
 
 
 ## Quit, after asking about anything unsaved. File > Quit and the window's

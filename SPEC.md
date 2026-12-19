@@ -1443,7 +1443,7 @@ A sign block of two-color flip pixels, set by a carriage that slides on a track 
 build spec (2026-12-19); its priorities, in order: **the sweep** (column by column, never all at once), the sound,
 **readability** (brightness contrast, safe for color blindness), and **persistence** (a sign that is not updating
 does nothing and costs nothing). Built in three steps: **1. the sweep**, **2. sound**, **3. a Try page in the
-editor** (settings in the game file, export); all three are built.
+editor** (settings in the game file, export), then **an icon roster** from PNGs; all are built.
 
 - **A runtime piece the game copies in**, as it copies GameCharacter: `runtime/sweep_sign.gd` (SweepSign),
   `runtime/sweep_icons.gd` (SweepIcons) and `runtime/sweep_pixels.gdshader`. Placing blocks in the game's world,
@@ -1483,11 +1483,23 @@ editor** (settings in the game file, export); all three are built.
   sign's own clock, and the state it turns to), so there is no node a pixel, and nothing is done a frame for a
   pixel. The sign's clock runs only while it is busy; when it is still, it stops processing.
 - **Calls**: `set_content(bitmap)` (blocks·ppb wide, ppb tall, a row after another from the top; 0 or false is A,
-  1 or true is B), `set_icons(ids, layout)`, `clear()`. Each sets only the target. Icons are placeholders (an
-  arrow, a ring, a cross, the letters A and B) drawn at any size; the layouts are **small** (two rows of two a
-  block, each half a block square, numbered along the top row across the whole sign, then the bottom row) and
-  **large** (one a block). The sign says `carriage_started`, `carriage_stopped`, `turned_around` and
-  `column_passed(column, flipped, pins)`.
+  1 or true is B), `set_icons(ids, layout)`, `set_icon(slot, id)` (one slot; the rest stay), `clear()`. Each sets
+  only the target. The layouts are **small** (two rows of two a block, each half a block square, numbered along
+  the top row across the whole sign, then the bottom row) and **large** (one a block). A sign given icons
+  remembers them (`icons`, `icon_layout`, `icon_at(slot)`): they go with it when it is saved, and through a join
+  (when both parts have the same layout) and a split, each part keeping its own blocks' icons. The sign says
+  `carriage_started`, `carriage_stopped`, `turned_around` and `column_passed(column, flipped, pins)`.
+- **The icon roster** (owner, 2026-12: "dozens, maybe a couple hundred, and they need to be able to switch between
+  them all by an external command"): the game's icons, each with a name that never changes, drawn as PNGs and
+  kept in the game file (`GameFile.sweep_icons`, file version 39; a new game and an older file start with the
+  five placeholders, an arrow, a ring, a cross and the letters A and B). The game loads the exported roster once
+  (`SweepIcons.load_roster(path)`) and then any sign takes any icon by name: `set_icon(slot, "fire_hazard")` or
+  `set_icons([...])`. A name the roster lacks shows blank, unless it is one of the placeholders. **A PNG** is
+  read so: square, 4 to 64 pixels; if any pixel is see-through, the solid pixels are lit (color B), otherwise the
+  dark ones are (lightness under half). An icon drawn at another size than its slot is scaled pixel for pixel
+  (nearest), so a 16-pixel icon in a 16-pixel slot is exact and in a 32-pixel slot doubled; draw them at the
+  slot's size (16 small or 32 large, on a 32-pixel board). Its name is the file's, lowercase, other characters
+  turned to `_` ("Fire Hazard.png" is `fire_hazard`).
 - **Sound** (step 2; `runtime/sweep_sound.gd`, made by each sign unless its `sound` setting is off): the motor's
   hum runs while the carriage moves, its pitch (0.7 to 1.2) and loudness following the carriage's speed, and stops
   in the turnaround; a clunk when the carriage starts and when it stops; a heavier thunk at the turnaround; a
@@ -1510,19 +1522,25 @@ editor** (settings in the game file, export); all three are built.
   `sound` on, `sound_volume_db` -6, `sound_bus` "Master".
 - **In the editor** (step 3): the Misc tab's **Sweep board** page shows a sign in the view in place of the
   character (the bar above it grayed, saying why). **Try it** (not saved): its length (a click on 1 to 16), small or
-  large icons, the icon to put (Arrow, Circle, Cross, A, B, Blank) and Clear; a click on a slot of the sign in the
-  view puts the icon there and the carriage sweeps it in (the pointer says which slot and what a click does; a
-  drag turns the view, to see the back). **In the game** (saved in the game file, `GameFile.sweep_board`, file
+  large icons and Clear; a click on a slot of the sign in the view puts the chosen icon there (see Icons, below)
+  and the carriage sweeps it in (the pointer says which slot and what a click does; a drag turns the view, to see
+  the back). **In the game** (saved in the game file, `GameFile.sweep_board`, file
   version 38; one undo step each): pixels a block (16, 24, 32), speed (slow 20, usual 40, fast 60 columns a
   second), color A and color B (a square of each beside its name; a click opens the chart of the 64), and sound on
   or off. Under the colors, how far apart they are in lightness alone: under 30% is said to be hard to read, on
   the page and in the status line. A change of color, speed or sound shows on the sign at once, keeping what it
   shows; a change of length or pixels makes it again, and it sweeps its icons in. The other settings stay the
-  runtime's.
+  runtime's. **Icons**: the roster as a grid of tiles, each the icon in the sign's colors over its name (cut names
+  end in "…"; the whole name on hover), Blank first; a click on a tile makes it the icon to put. **Import PNGs…**
+  takes many files at once, one undo step, a PNG of a name already there replacing that icon, and says which files
+  it left out and why; **Export PNG…** writes the chosen icon (black on see-through); **Delete** takes it out of
+  the roster and off the sign. No drawing in the editor, no groups and no search (not asked for yet).
 - **Export**: File > Export blocks and objects writes `sweep_board.json` beside `shapes/`, `materials/` and
   `objects/`: every setting of `SweepSign.DEFAULTS`, the game file's over them, the colors by name with their
   values beside them (`color_a_value`, "#rrggbb"), and `version`. The game makes a sign with
-  `SweepSign.make(blocks, settings)`.
+  `SweepSign.make(blocks, settings)`. It also writes `sweep_icons.json`, the roster: `{"version": 1, "icons":
+  {name: {"size": n, "bits": base64}}}` (a row after another from the top, a bit a pixel, the first pixel the
+  highest bit), for `SweepIcons.load_roster`.
 - **No Python twin**: a sign is not a character.
 
 ---
