@@ -19,21 +19,27 @@ extends Workspace
 ## on the head)". A hat is worn, not held, so its Grip and Hang pages are grayed out; its own page is Fit, where the
 ## view shows it on a stand-in head and a drag sets how low it sits. A held item's Fit page is grayed out in turn.
 ##
-## Show: the item alone, in a character's right or left hand, or hanging at one of its carry spots, in any pose; a
-## hat alone or on the character's head. What does not apply to the item chosen is grayed out in the menu, and the
-## choice made is kept: a hat shown in a hand is shown on the head, and a held item shown on the head in the right
-## hand.
+## Show: the item alone, in a character's right or left hand, aimed (an item held in both hands), or hanging at one
+## of its carry spots, in any pose; a hat alone or on the character's head. What does not apply to the item chosen is
+## grayed out in the menu, and the choice made is kept: a hat shown in a hand is shown on the head, a held item shown
+## on the head in the right hand, and an item held in one hand shown aimed in that hand.
 
 const SHOW_ITEM := "item"
 const SHOW_RIGHT := "R"
 const SHOW_LEFT := "L"
 ## The carry spots are shown by their own names (HeldItemShape.SPOTS: "hip_L", "hip_R", "back").
 const SHOW_HEAD := "head"
-const SHOWS: Array[String] = [SHOW_ITEM, SHOW_RIGHT, SHOW_LEFT, "hip_L", "hip_R", "back", SHOW_HEAD]
+## Aimed (HeldItemShape.aimed; GameCharacter.aim), held in the right or left hand: an item held in both hands only.
+const SHOW_AIM_RIGHT := "aim_R"
+const SHOW_AIM_LEFT := "aim_L"
+const SHOWS: Array[String] = [SHOW_ITEM, SHOW_RIGHT, SHOW_LEFT, SHOW_AIM_RIGHT, SHOW_AIM_LEFT, "hip_L", "hip_R", "back",
+	SHOW_HEAD]
 const SHOW_LABELS: Array[String] = ["The item alone (edit it here)", "In the right hand", "In the left hand",
-	"At the left hip", "At the right hip", "On the back", "On the head"]
+	"Aimed, in the right hand", "Aimed, in the left hand", "At the left hip", "At the right hip", "On the back",
+	"On the head"]
 const HAT_ONLY := "A held item is held or carried, not worn on the head: set its Category to Hat to make it a hat."
 const HELD_ONLY := "A hat is worn on the head, not held or carried: Show it on the head."
+const AIM_ONLY := "Only an item held in both hands is aimed: tick Held in both hands on the Grip page."
 const HINT_PARTS := "Drag a part: move.   Pull a square: size (Shift keeps its shape).   Drag the ring: turn.   " \
 	+ "Shift+click: choose more.   Drag empty space: turn the view."
 const HINT_GRIP := "Drag the hand: move the grip.   Drag the ring: turn it.   Drag the other hand's diamond: move " \
@@ -153,7 +159,7 @@ func _build_toolbar() -> void:
 		button.text = TOOL_NAMES[kind]
 		button.icon = kind_icon(kind)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.tooltip_text = "Add a %s on top of the item" % HeldItemShape.kind_label(kind).to_lower()
+		button.tooltip_text = add_tip(kind)
 		button.pressed.connect(add_part.bind(kind))
 		side.add_child(button)
 		_tools.append(button)
@@ -163,7 +169,7 @@ func _build_toolbar() -> void:
 	for axis in 3:
 		var button := Button.new()
 		button.text = ItemStage.AXES[axis]
-		button.tooltip_text = CENTER_TIPS[axis]
+		button.tooltip_text = center_tips()[axis]
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(center_part.bind(axis))
 		axes.add_child(button)
@@ -181,6 +187,25 @@ func _build_toolbar() -> void:
 	_keys.add_theme_color_override("font_color", Color8(160, 168, 184))
 	said.add_child(_keys)
 	view.add_row(said)
+
+
+## A tool's tip: what pressing it adds, and where.
+func add_tip(kind: String) -> String:
+	return "Add a %s on top of the item" % HeldItemShape.kind_label(kind).to_lower()
+
+
+func center_tips() -> Array[String]:
+	return CENTER_TIPS
+
+
+## Where "Center it on" puts a part along an axis (0 x, 1 y, 2 z): the item's middle, 0.
+func center_value(_axis: int) -> float:
+	return 0.0
+
+
+## The page a part's numbers are on (the Blocks tab calls it Block).
+func main_page() -> String:
+	return "Item"
 
 
 func _tool_title(text: String) -> Label:
@@ -265,10 +290,13 @@ func _show_what_applies() -> void:
 	set_page_used("Grip", not hat, NO_GRIP)
 	set_page_used("Hang", not hat, NO_HANG)
 	set_page_used("Fit", hat, NO_FIT)
+	var it := held.item()
+	var two := it != null and HeldItemShape.two_handed(it)
 	for i in SHOWS.size():
 		var off := SHOWS[i] != SHOW_ITEM and (hat != (SHOWS[i] == SHOW_HEAD))
-		_show_pick.set_item_disabled(i, off)
-		_show_pick.set_item_tooltip(i, "" if not off else (HELD_ONLY if hat else HAT_ONLY))
+		var no_aim := not hat and not two and SHOWS[i] in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT]
+		_show_pick.set_item_disabled(i, off or no_aim)
+		_show_pick.set_item_tooltip(i, AIM_ONLY if no_aim else ("" if not off else (HELD_ONLY if hat else HAT_ONLY)))
 	select_value(_show_pick, shown())
 	var alone := shown() == SHOW_ITEM
 	set_bar_used(not alone, BAR_UNUSED)
@@ -294,15 +322,17 @@ func shown() -> String:
 		return SHOW_ITEM
 	if is_hat():
 		return SHOW_HEAD
+	if show_mode in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT] and not HeldItemShape.two_handed(held.item()):
+		return SHOW_RIGHT if show_mode == SHOW_AIM_RIGHT else SHOW_LEFT
 	return SHOW_RIGHT if show_mode == SHOW_HEAD else show_mode
 
 
-## A new or opened wardrobe: its first item made here.
+## A new or opened game file: its first item made here.
 func start_fresh() -> void:
-	var ids := editor.wardrobe.item_ids_made_on(GarmentItem.HELD)
+	var ids := editor.game_file.item_ids_made_on(GarmentItem.HELD)
 	held.select(ids[0] if not ids.is_empty() else "")
 	part = 0
-	_stand_in_body = ""                                  # the stand-in's eyes are the new wardrobe's
+	_stand_in_body = ""                                  # the stand-in's eyes are the new game file's
 
 
 ## Whether the view edits the grip (the Grip sub-tab is showing), the hang point (Hang) or a hat's band (Fit) rather
@@ -320,12 +350,15 @@ func select_part(index: int, others: Array = []) -> void:
 	part = index
 	also = others.duplicate()
 	also.erase(index)
-	_parts.refresh()
-	_drawing.refresh()
-	_grip.refresh()
-	_hang.refresh()
-	_fit.refresh()
+	_refresh_panels()
 	rebuild()
+
+
+## The panels that show the chosen part (a tab without a Grip, Hang or Fit page has none of those).
+func _refresh_panels() -> void:
+	for panel in [_parts, _drawing, _grip, _hang, _fit]:
+		if panel != null:
+			(panel as EditorPanel).refresh()
 
 
 ## Every part chosen, the one with the handles first; only parts the item has.
@@ -369,6 +402,18 @@ func add_part(kind: String) -> void:
 			return
 		it.parts.clear()
 	var fresh := HeldItemShape.new_part(kind, it.roles[0] if not it.roles.is_empty() else GarmentItem.DEFAULT_ROLE)
+	_place_new(fresh, it)
+	it.parts.append(fresh)
+	part = it.parts.size() - 1
+	also = []
+	show_section("Drawing" if kind in HeldItemShape.DRAWN else main_page())      # a drawn part: its shape is drawn next
+	editor.commit("Add %s" % HeldItemShape.kind_name(kind).to_lower(), self)
+	edited.emit(self)
+	view.fit_view()                                    # the new part is on top: bring it into the view
+
+
+## Where a new part goes: on top of the item.
+func _place_new(fresh: Dictionary, it: GarmentItem) -> void:
 	var top := -INF
 	for q in HeldItemShape.polygons(it, {}):
 		var flat: PackedFloat64Array = q["pts"]
@@ -376,13 +421,6 @@ func add_part(kind: String) -> void:
 			top = maxf(top, flat[3 * k + 2])
 	if top > -INF:
 		fresh["position"] = [0.0, 0.0, ceilf((top + 0.5 * float(fresh["size"][2])) / ItemStage.SNAP - 1e-6) * ItemStage.SNAP]
-	it.parts.append(fresh)
-	part = it.parts.size() - 1
-	also = []
-	show_section("Drawing" if kind in HeldItemShape.DRAWN else "Item")      # a drawn part: its shape is drawn next
-	editor.commit("Add %s" % HeldItemShape.kind_name(kind).to_lower(), self)
-	edited.emit(self)
-	view.fit_view()                                    # the new part is on top: bring it into the view
 
 
 ## Put the chosen part on the item's middle along one axis (0 x, 1 y, 2 z): that place becomes 0.
@@ -391,10 +429,10 @@ func center_part(axis: int) -> void:
 	if shown() != SHOW_ITEM or it == null or part < 0 or part >= it.parts.size():
 		return
 	var p: Dictionary = it.parts[part]
-	if float(p["position"][axis]) == 0.0:
+	if float(p["position"][axis]) == center_value(axis):
 		return
 	var place: Array = (p["position"] as Array).duplicate()
-	place[axis] = 0.0
+	place[axis] = center_value(axis)
 	p["position"] = place
 	editor.commit("Center part %d on %s" % [part + 1, ItemStage.AXES[axis]], self)
 	edited.emit(self)
@@ -469,11 +507,7 @@ func handle_shortcut(key: InputEventKey) -> bool:
 
 ## A part is being dragged in the view: the numbers follow (no undo step until it is let go).
 func _on_dragging() -> void:
-	_parts.refresh()
-	_drawing.refresh()
-	_grip.refresh()
-	_hang.refresh()
-	_fit.refresh()
+	_refresh_panels()
 	_show_status()
 
 
@@ -498,12 +532,15 @@ func make_request() -> CharacterRequest:
 	if showing == SHOW_HEAD:
 		var worn: Array = []
 		for entry in request.worn:
-			var other := editor.wardrobe.item(String((entry as Dictionary).get("item", "")))
+			var other := editor.game_file.item(String((entry as Dictionary).get("item", "")))
 			if other != null and other.id != it.id and not other.is_parts_hat():
 				worn.append(entry)
 		worn.append({"item": it.id, "palette": held.palette})
 		request.worn = worn
 		return request
+	if showing in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT]:                  # aimed: held in both hands, in this one
+		request.aiming = true
+		showing = SHOW_RIGHT if showing == SHOW_AIM_RIGHT else SHOW_LEFT
 	var field := "side" if showing in [SHOW_RIGHT, SHOW_LEFT] else "spot"
 	var kept: Array = []
 	var both := field == "side" and HeldItemShape.two_handed(it)
@@ -536,7 +573,7 @@ func rebuild() -> void:
 	var mode := stage_mode()
 	var it := held.item()
 	if it != null and it.is_parts_hat() and _stand_in_body != body_id:
-		stage.stand_in = ItemStage.stand_in_of(editor.library, body_id, editor.wardrobe)    # the head a hat is made on
+		stage.stand_in = ItemStage.stand_in_of(editor.library, body_id, editor.game_file)    # the head a hat is made on
 		_stand_in_body = body_id
 	if it == null:
 		_shown_id = ""
@@ -587,11 +624,13 @@ func status_extra() -> String:
 		return "   |   %s on %s head" % [what, whose]
 	if showing in HeldItemShape.SPOTS:
 		return "   |   %s at %s %s" % [what, whose, HeldItemShape.spot_label(showing).to_lower()]
+	if showing in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT]:
+		return "   |   %s aimed, in %s %s hand" % [what, whose, "right" if showing == SHOW_AIM_RIGHT else "left"]
 	return "   |   %s in %s %s hand" % [what, whose, "right" if showing == SHOW_RIGHT else "left"]
 
 
 func refresh() -> void:
-	if editor.wardrobe == null:
+	if editor.game_file == null:
 		return
 	held.validate()
 	var it := held.item()

@@ -27,7 +27,7 @@
 5. The files in assets/lowpoly/ (and the OBJ copies in lowpoly/bodies/ and lowpoly/heads/) are what a rebuild gives,
    and so is tests/lowpoly_expected.json, which the Godot tests hold the game's posed figures to. They are generated,
    not hand-edited.
-6. Clothing, with the game's own starter wardrobe and test poses (written out by dump_wardrobe.gd, so this part
+6. Clothing, with the game's own starter game file and test poses (written out by dump_game.gd, so this part
    needs Godot: GODOT=/path/to/godot, or the two files already in lowpoly/_work/; without either it is skipped):
    the special shapes' settings and defaults are the game's; every starter outfit dresses all eight bodies; hanging cloth
    hangs to its hem when standing, and in every test pose nothing of the figure comes through it; straps lie on the
@@ -230,11 +230,11 @@ from outfit_checks import THROUGH, SIT_THROUGH, CLIPS_LOOSE, CLIP_THROUGH, chest
 
 print("== clothing ==")
 if not game.available():
-    print("  skipped: needs the game's wardrobe and poses (set GODOT=/path/to/godot)")
+    print("  skipped: needs the game's game file and poses (set GODOT=/path/to/godot)")
 else:
     have_godot = bool(os.environ.get("GODOT") or shutil.which("godot"))
     tables = game.tables(fresh=have_godot)                           # fresh from the game whenever Godot is here
-    w = ld.Wardrobe(game.wardrobe_path())
+    w = ld.GameFile(game.game_path())
     for kind, ours in sp.DEFAULTS.items():
         theirs = {e["name"]: e["default"] for e in tables["specials"][kind]}
         expect(ours == theirs, f"{kind}: the same settings and defaults as the game's")
@@ -245,7 +245,7 @@ else:
     poses = {name: ps.from_game(v["parts"]) for name, v in tables["poses"].items()}
     import expected                                                  # what the Godot side is checked against
     on_disk = json.load(open(expected.OUT)) if os.path.exists(expected.OUT) else {}
-    fresh = json.loads(json.dumps(expected.data(tables, ld.Wardrobe(game.wardrobe_path()))))
+    fresh = json.loads(json.dumps(expected.data(tables, ld.GameFile(game.game_path()))))
     expect(all(on_disk.get(k) == fresh[k] for k in ("cases", "dressed", "faces", "animations", "standing", "tolerance")),
            f"tests/lowpoly_expected.json ({len(fresh['cases'])} posed figures, {len(fresh['dressed'])} dressed, {len(fresh['faces'])} faces, for the Godot tests) "
            f"is what a rebuild gives (run: python3 lowpoly/expected.py)")
@@ -613,7 +613,7 @@ else:
     fig = expected.figure_from_files("male_average", "round")
     cut, tie = expected.hair_of(tables, "Bob with bangs")
     bare = [q for q in ld.dress(fig, w, [], skin="tan", age="elderly").polys if q.get("role") == "age"]
-    own = ld.Wardrobe(game.wardrobe_path())       # a wardrobe of its own: making a beard keeps it in the wardrobe, and the facial hair check below wants none
+    own = ld.GameFile(game.game_path())       # a game file of its own: making a beard keeps it in the game file, and the facial hair check below wants none
     dressed_up = ld.dress(fig, own, [], skin="tan", age="elderly", features=own.hair(cut, tie) + own.beard({part: "short" for part in ("mustache", "sideburns", "goatee", "cheeks")}))
     under = [q for q in dressed_up.polys if q.get("role") == "age"]
     skin_color = tuple(tables["skin"]["tan"]["mid"])
@@ -649,10 +649,14 @@ else:
     shown = []; shares_bad = 0; patch_lost = 0.0; hair_wrong = []; peek = []; folded = (9.0, "", "")
     hair_mid = lambda name: tuple(tables["hair"][name]["mid"])
     shape_wrong = []; stands_out = {sk.MASCULINE: [99.0, 0.0], sk.FEMININE: [99.0, 0.0]}
+    in_briefs = []                                          # a key body with underpants: only a child has them
     for sex, build_name in lb.BODIES:
         body_id = f"{sex}_{build_name}"
         fig = expected.figure_from_files(body_id, "round")
         fr = sk.frame(fig)
+        if sk.briefs(fig) or any(tuple(q["rgb"]) != tuple(tables["skin"]["tan"]["mid"]) for q in ld.dress(fig, w, [], skin="tan").polys
+                                 if q["piece"] == "skin"):
+            in_briefs.append(body_id)
         if fr["tip"] is None:
             wrong_chest.append(body_id)
         marks_of = lambda **kw: [q for q in ld.dress(fig, w, kw.pop("worn", []), skin="tan", **kw).polys if q["piece"] == sk.PIECE]
@@ -763,6 +767,11 @@ else:
            and {k: plain(v) for k, v in theirs.get("fem", {}).items()} == {k: plain(v) for k, v in sk.FEM.items()},
            f"the game's shapes at the front (LowpolySkin: {', '.join(sk.GENITALS)}) are the ones made here: the same sizes, and the same "
            f"share of bare skin asked for ({sk.BARE})")
+    expect(theirs.get("briefs") == list(sk.BRIEFS) and theirs.get("briefs_color") == sk.BRIEFS_COLOR and sk.BRIEFS_COLOR in w.colors
+           and set(sk.BRIEFS) <= set(lb.all_region_keys()) and not in_briefs,
+           f"a child's underpants (skin.py) are the game's (LowpolySkin): the regions {', '.join(sk.BRIEFS)}, in the game's {sk.BRIEFS_COLOR}; "
+           f"none of the {len(lb.BODIES)} key bodies has them: bare, all of its skin is the skin's color"
+           + "".join(f" ({x})" for x in in_briefs) + " (the child's own checks: python3 lowpoly/check_child.py)")
     expect(not shape_wrong and stands_out[sk.MASCULINE][0] > 2.0 * stands_out[sk.FEMININE][1],
            f"the shape at the front, on every key body: the masculine one is 66 triangles and the feminine one 52, each its own mirror image, "
            f"on the pelvis alone, below the top of the hips, in the skin's color (the line in the belly button's); there on a bare body and "
@@ -989,7 +998,7 @@ else:
            and list(front.TIE_KINDS) == options("tie", "kind") and most_of("front", "lapels") == len(front.LAPEL_WIDTH) - 1
            and most_of("front", "cutaway") == len(front.CUTAWAY) - 1,
            "an open front's depths, lapels and cutaway, the collars and the ties: the game's options")
-    suit_w = ld.Wardrobe(game.wardrobe_path())
+    suit_w = ld.GameFile(game.game_path())
     suit_w.items.update(expected.test_items(suit_w))
     SUITS = {"suit": suit_w.outfit("suit"), "white tie": suit_w.outfit("white tie"),
              "open collar, plain front": [("test_collar_open", "white"), ("test_front_plain", "charcoal"), ("trousers", "charcoal")],
@@ -1200,7 +1209,7 @@ else:
             and theirs["fronts"] == list(hp.FRONTS) and theirs["backs"] == list(hp.BACKS) and theirs["hangs"] == list(hp.HANGS)
             and theirs["on_top"] == list(hp.ON_TOP) and theirs["draw_order"] == hp.DRAW_ORDER and theirs["own_shapes"] == hp.OWN
             and theirs["owner"] == hp.item(short_cut)[0] and "hair" not in tables["specials"]
-            and all(slot != "hair" for slot, _ in json.load(open(sys.modules["game"].wardrobe_path()))["features"].items()))
+            and all(slot != "hair" for slot, _ in json.load(open(sys.modules["game"].game_path()))["features"].items()))
     expect(same, f"the game's hair is a character's own: a cut of four areas ({', '.join(hp.AREAS)}), each none or one of {', '.join(hp.LENGTHS)}; "
                  f"a front ({', '.join(hp.FRONTS)}), a back ({', '.join(hp.BACKS)}), something on top ({', '.join(hp.ON_TOP)}); "
                  "it is no item and no shape, and a ponytail and a bun are built as here")
@@ -1339,6 +1348,54 @@ else:
         (a, _, notes_a), (s, dz, notes_s) = made["average"], made["short"]
         same = len(a) == len(s) and all(p["rgb"] == q["rgb"] and np.allclose(p["pts"] + np.array([0.0, 0.0, dz]), q["pts"], atol=1e-9) for p, q in zip(a, s))
         expect(same and not notes_a and not notes_s and dz < 0, f"{sex} short: the head, the eyes and mouth, and a full beard are the average's, {-dz:.2f} lower ({len(s)} polygons)")
+
+# ---- aimed (held.aimed): a rifle with a pistol grip on every key body, both hands on it, within a person's reach, and
+# hardly into the head (an edge point of the rifle in four hundred at most; the feminine average grazes it)
+print("== aimed ==")
+import held as hi
+aim_rifle = expected.AIM_ITEMS["test_aim_rifle"]
+
+
+def edge_points(polys, step=0.25):
+    out = []
+    for P in polys:
+        P = np.asarray(P, float)
+        for i in range(len(P)):
+            a_, b_ = P[i], P[(i + 1) % len(P)]
+            n = max(1, int(np.linalg.norm(b_ - a_) / step))
+            out += [a_ + (b_ - a_) * k / n for k in range(n)]
+    return np.array(out)
+
+
+def inside_mesh(tris, p, d=np.array([1.0, 0.123, 0.0371])):
+    v0, v1, v2 = tris[:, 0], tris[:, 1], tris[:, 2]
+    e1, e2 = v1 - v0, v2 - v0
+    h = np.cross(d, e2); a_ = np.einsum("ij,ij->i", e1, h)
+    ok = np.abs(a_) > 1e-12
+    f = np.where(ok, 1.0 / np.where(ok, a_, 1.0), 0.0)
+    s_ = p - v0; u = f * np.einsum("ij,ij->i", s_, h)
+    qv = np.cross(s_, e1); v = f * (qv @ d); t_ = f * np.einsum("ij,ij->i", e2, qv)
+    return int((ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t_ > 1e-9)).sum()) % 2 == 1
+
+
+rifle_edges = edge_points([pts for pts, _, _ in hi.polygons(aim_rifle)])
+for body_id in key_ids:
+    fig = expected.figure_from_files(body_id, "round")
+    r = hi.aimed(fig, aim_rifle, "R")
+    tris = np.array([(q["pts"][0], q["pts"][i], q["pts"][i + 1]) for q in fig["polys"] if q["piece"] == "head"
+                     for i in range(1, len(q["pts"]) - 1)])
+    T = ps.transforms(ps.from_game(r["pose"]), fig["pivots"], fig.get("head_scale", 1.0))
+    (Ap, tp), (Ah, th) = T["pelvis"], T["head"]
+    A, t = r["item"]
+    into = sum(inside_mesh(tris, np.linalg.solve(Ah, Ap @ (A @ q + t) + tp - th)) for q in rifle_edges)
+    # The rule's limits (80, 15, 85, 60, 25) are costs, not walls: a stretched arm leans on them by a degree or two.
+    within = all(abs(j[0]) <= 82.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0 and abs(j[4]) <= 27.0
+                 for j in r["joints"].values())
+    worst = [max(abs(j[i]) for j in r["joints"].values()) for i in (0, 2, 3, 4)]
+    expect(r["miss"][0] <= 0.3 and r["miss"][1] <= 0.25 and within and into <= len(rifle_edges) // 400,
+           f"{body_id}: aimed, the palms {r['miss'][0]:.2f} and {r['miss'][1]:.2f} units off their grips, the rifle drawn in "
+           f"{r['draw']:.1f}, the joints within reach (most: shoulder twist {worst[0]:.0f}, forearm {worst[1]:.0f}, palm "
+           f"{worst[2]:.0f}, thumb {worst[3]:.0f}; elbow at least {min(j[1] for j in r['joints'].values()):.0f}), {into} of {len(rifle_edges)} of its edge points in the head")
 
 print("low-poly bodies, heads, clothing, faces, facial hair and hair:", "all checks passed" if not failed else f"{len(failed)} FAILED")
 sys.exit(1 if failed else 0)

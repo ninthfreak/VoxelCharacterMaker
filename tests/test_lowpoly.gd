@@ -29,28 +29,28 @@ static func run(t: TestReport) -> void:
 	_against_python(t, library)
 
 	t.group("low-poly: clothing, as lowpoly/ dresses a figure")
-	var wardrobe := Wardrobe.create_default()
-	_dressed_against_python(t, library, wardrobe)
-	_dressing_rules(t, library, wardrobe)
-	_ears_and_a_cap(t, library, wardrobe)
-	_layer_rules(t, library, wardrobe)
-	_cloth_in_the_rig(t, library, wardrobe)
-	_tail_in_the_rig(t, library, wardrobe)
-	_hard_drawn_flat(t, library, wardrobe)
+	var game_file := GameFile.create_default()
+	_dressed_against_python(t, library, game_file)
+	_dressing_rules(t, library, game_file)
+	_ears_and_a_cap(t, library, game_file)
+	_layer_rules(t, library, game_file)
+	_cloth_in_the_rig(t, library, game_file)
+	_tail_in_the_rig(t, library, game_file)
+	_hard_drawn_flat(t, library, game_file)
 
 	t.group("low-poly: the hood, and the shapes of their own")
-	_hood_rules(t, library, wardrobe)
-	_own_shapes(t, library, wardrobe)
+	_hood_rules(t, library, game_file)
+	_own_shapes(t, library, game_file)
 
 	t.group("low-poly: faces and facial hair, as lowpoly/ draws them")
-	_faces_against_python(t, library, wardrobe)
-	_face_rules(t, library, wardrobe)
-	_eye_sizes(t, library, wardrobe)
-	_ears(t, library, wardrobe)
+	_faces_against_python(t, library, game_file)
+	_face_rules(t, library, game_file)
+	_eye_sizes(t, library, game_file)
+	_ears(t, library, game_file)
 
 	t.group("low-poly: skin marks, as lowpoly/ lays them")
-	_marks_against_python(t, library, wardrobe)
-	_mark_rules(t, library, wardrobe)
+	_marks_against_python(t, library, game_file)
+	_mark_rules(t, library, game_file)
 
 
 static func _layout(t: TestReport, library: LowpolyLibrary) -> void:
@@ -295,13 +295,13 @@ static func _against_python(t: TestReport, library: LowpolyLibrary, path: String
 ## Every dressed figure in tests/lowpoly_expected.json, polygon by polygon: the same polygons in the same order, each
 ## with its corners where lowpoly/dress.py puts them, in its color, made by the same worn item (straps among them);
 ## then its hanging cloth in each pose it was laid in, as lowpoly/hang.py lays it.
-static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe, path: String = EXPECTED_PATH) -> void:
+static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, game_file: GameFile, path: String = EXPECTED_PATH) -> void:
 	var expected := JsonIO.read_dict(path)
 	var cases: Array = expected.get("dressed", [])
 	if not t.check(not cases.is_empty(), "%s has dressed figures" % path.trim_prefix("res://"), "run: python3 lowpoly/expected.py"):
 		return
 	var tolerance := float(expected.get("tolerance", 0.001))
-	var w := Wardrobe.from_json(wardrobe.to_json())
+	var w := GameFile.from_json(game_file.to_json())
 	for c in cases:
 		var case_: Dictionary = c
 		var items: Dictionary = case_.get("items", {})
@@ -312,7 +312,7 @@ static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, ward
 		req.body_id = String(case_["body"])
 		req.head_shape = String(case_["head"])
 		req.ears = String(case_.get("ears", ""))
-		req.wardrobe = w
+		req.game_file = w
 		for pair in case_["worn"]:
 			req.worn.append({"item": String(pair[0]), "palette": String(pair[1])})
 		for pair in case_["features"]:
@@ -398,12 +398,12 @@ static func _vec64(a: Array) -> PackedFloat64Array:
 
 
 ## The rules themselves, on one figure: what the cross-check above cannot say by itself.
-static func _dressing_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+static func _dressing_rules(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
 	var req := CharacterRequest.new()
 	req.body_id = "female_average"
 	req.head_shape = "round"
-	req.wardrobe = wardrobe
-	req.worn = wardrobe.outfit("traveling")
+	req.game_file = game_file
+	req.worn = game_file.outfit("traveling")
 	var f := LowpolyAssembler.assemble(library, req)
 	var ears_bare := true
 	var floor_ok := true
@@ -440,9 +440,9 @@ static func _dressing_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wa
 	var old := GarmentItem.from_json("old_badge", {"name": "Old badge", "category": "accessory", "draw_order": 80,
 		"roles": ["cloth"], "palettes": {"default": {"cloth": "blue 1"}}, "coverage": {},
 		"specials": [{"type": "shape", "params": {"anchor": "hip", "wrap": true, "mirror": true, "cells": [[0, 0, 0, "cloth"]]}}]})
-	var with_old := Wardrobe.from_json(wardrobe.to_json())
+	var with_old := GameFile.from_json(game_file.to_json())
 	with_old.add_item(old)
-	req.wardrobe = with_old
+	req.game_file = with_old
 	req.worn = [{"item": "old_badge", "palette": "default"}]
 	var g := LowpolyAssembler.assemble(library, req)
 	var noted := false
@@ -474,10 +474,10 @@ static func _dressing_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wa
 ## smaller and stand inside it. Read off the figure: below where hair on the sides ends above the ear, none of the cap
 ## in front of the plane of the ear's front face, none of it under 31, and its lower front corner, from the skin out to
 ## its full thickness, 1 mm inside both. (Hair is cut along the same lines: TestHair.)
-static func _ears_and_a_cap(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+static func _ears_and_a_cap(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
 	const CX := 12.0
 	const CLEAR := 0.025
-	var w := Wardrobe.from_json(wardrobe.to_json())
+	var w := GameFile.from_json(game_file.to_json())
 	for bulk in [1, 2, 3]:
 		var cap := GarmentItem.create("check_cap_%d" % bulk, "Cap", "hat")
 		cap.palettes = {"default": {"cloth": "brown 5"}}
@@ -564,10 +564,10 @@ static func _ears_and_a_cap(t: TestReport, library: LowpolyLibrary, wardrobe: Wa
 ## Hair swings in the game: a ponytail's corners below the tie follow two bones of its own, which hang from the head,
 ## and so does what of shoulder-length or long hair follows the chest, on two that hang from the chest. Godot's spring
 ## (SpringBoneSimulator3D) swings them. How it swings is seen in a clip, not tested.
-static func _tail_in_the_rig(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+static func _tail_in_the_rig(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
 	var req := CharacterRequest.new()
 	req.body_id = "female_average"
-	req.wardrobe = wardrobe
+	req.game_file = game_file
 	req.hair = HairSettings.style_values("Ponytail")
 	var f := LowpolyAssembler.assemble(library, req)
 	var follows := {}
@@ -632,12 +632,12 @@ static func _tail_in_the_rig(t: TestReport, library: LowpolyLibrary, wardrobe: W
 	bob_rig.free()
 
 
-static func _cloth_in_the_rig(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+static func _cloth_in_the_rig(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
 	var req := CharacterRequest.new()
 	req.body_id = "female_average"
 	req.head_shape = "round"
-	req.wardrobe = wardrobe
-	req.worn = wardrobe.outfit("dress")
+	req.game_file = game_file
+	req.worn = game_file.outfit("dress")
 	var f := LowpolyAssembler.assemble(library, req)
 	t.check(f.cloths.size() == 1 and (f.cloths[0] as LowpolyCloth).by == "skirt",
 		"the dress's skirt is hanging cloth on the figure, not part of its skin")
@@ -690,7 +690,7 @@ static func _cloth_in_the_rig(t: TestReport, library: LowpolyLibrary, wardrobe: 
 	# smooth: however slowly a pose changes, no point of the cloth jumps (laid afresh for every pose, it did: by up to
 	# 9 units between poses a fortieth apart)
 	for outfit in ["dress", "traveling", "robe"]:
-		req.worn = wardrobe.outfit(outfit)
+		req.worn = game_file.outfit(outfit)
 		var g := LowpolyAssembler.assemble(library, req)
 		for target in [Poses.MID_STRIDE, Poses.SITTING]:
 			var a := Poses.get_pose(Poses.REST)
@@ -704,19 +704,19 @@ static func _cloth_in_the_rig(t: TestReport, library: LowpolyLibrary, wardrobe: 
 				prev = cur
 			t.check(largest < 0.5, "'%s', standing to %s in forty steps: no point of the cloth moves more than 0.5 in a step"
 				% [outfit, Poses.display_name(target)], "most: %.2f" % largest)
-	req.worn = wardrobe.outfit("dress")
+	req.worn = game_file.outfit("dress")
 	# settings of the wrong type, as a hand-edited file might have them: read as lowpoly/specials.py reads them
-	var odd := Wardrobe.from_json(wardrobe.to_json())
+	var odd := GameFile.from_json(game_file.to_json())
 	var skirt := odd.item("skirt")
 	skirt.specials[0]["params"] = {"length": 3, "waistband": "false", "flare": null, "slant": "2", "panels": "two"}
-	req.wardrobe = odd
+	req.game_file = odd
 	req.worn = [{"item": "skirt", "palette": "default"}]
 	var built := LowpolyAssembler.assemble(library, req)
 	t.check(built.cloths.size() == 1 and built.warnings.is_empty(),
 		"a skirt whose settings are of the wrong type still builds (a number for the length, text for a switch)",
 		", ".join(built.warnings))
-	req.wardrobe = wardrobe
-	req.worn = wardrobe.outfit("everyday")
+	req.game_file = game_file
+	req.worn = game_file.outfit("everyday")
 	var plain := LowpolyRig.new()
 	plain.build(LowpolyAssembler.assemble(library, req))
 	t.check(plain.laid_cloth.is_empty() and (plain.cloth_instance == null or not plain.cloth_instance.visible),
@@ -727,8 +727,8 @@ static func _cloth_in_the_rig(t: TestReport, library: LowpolyLibrary, wardrobe: 
 ## Every corner of a figure's hanging cloth in a pose, flat.
 ## A hard item (armor, a boot) is drawn flat on the smooth figure: each of its polygons one normal, its own, and left
 ## out of its neighbors' shared normals (lowpoly/dress.py rule 7, picture.py). Its hanging cloth too.
-static func _hard_drawn_flat(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
-	var w := Wardrobe.from_json(wardrobe.to_json())
+static func _hard_drawn_flat(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
+	var w := GameFile.from_json(game_file.to_json())
 	var skirt := GarmentItem.from_json("hard_skirt", w.item("skirt").to_json())
 	skirt.edge_style = GarmentItem.EdgeStyle.HARD
 	w.add_item(skirt)
@@ -817,19 +817,19 @@ static func _polygons_of(f: LowpolyFigure, pieces: Array, all_but_face: bool = f
 
 ## Every face in tests/lowpoly_expected.json: the head's polygons (cut and claimed by facial hair, some lifted, with
 ## their hems) and the face's (eyes, lids, brows, mouth), polygon by polygon, in lowpoly/dress.py's order.
-static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+static func _faces_against_python(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
 	var expected := JsonIO.read_dict(EXPECTED_PATH)
 	var cases: Array = expected.get("faces", [])
 	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has faces", "run: python3 lowpoly/expected.py"):
 		return
 	var tolerance := float(expected.get("tolerance", 0.001))
-	var w := Wardrobe.from_json(wardrobe.to_json())
+	var w := GameFile.from_json(game_file.to_json())
 	for c in cases:
 		var case_: Dictionary = c
 		var req := CharacterRequest.new()
 		req.body_id = String(case_["body"])
 		req.head_shape = String(case_["head"])
-		req.wardrobe = w
+		req.game_file = w
 		req.skin_tone = String(case_["skin"])
 		req.eye_set_id = String(case_["eye_set"])
 		req.eye_palette = String(case_["eye_palette"])
@@ -879,19 +879,19 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, wardro
 
 ## Every figure's skin marks in tests/lowpoly_expected.json (lowpoly/skin.py): the marks' polygons in dress.py's
 ## order, each with its corners, its color, the part of the skin under it and the parts each corner follows.
-static func _marks_against_python(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+static func _marks_against_python(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
 	var expected := JsonIO.read_dict(EXPECTED_PATH)
 	var cases: Array = expected.get("marks", [])
 	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has skin marks", "run: python3 lowpoly/expected.py"):
 		return
 	var tolerance := float(expected.get("tolerance", 0.001))
-	var w := Wardrobe.from_json(wardrobe.to_json())
+	var w := GameFile.from_json(game_file.to_json())
 	for c in cases:
 		var case_: Dictionary = c
 		var req := CharacterRequest.new()
 		req.body_id = String(case_["body"])
 		req.head_shape = String(case_["head"])
-		req.wardrobe = w
+		req.game_file = w
 		req.skin_tone = String(case_["skin"])
 		req.hair_color = String(case_["hair"])
 		req.muscle = String(case_["muscle"])
@@ -941,11 +941,11 @@ static func _marks_against_python(t: TestReport, library: LowpolyLibrary, wardro
 
 
 ## The rules of the shape at the front (LowpolySkin.shape), on a few figures.
-static func _shape_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+static func _shape_rules(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
 	var req := CharacterRequest.new()
 	req.body_id = "male_heavy"
 	req.head_shape = "round"
-	req.wardrobe = wardrobe
+	req.game_file = game_file
 	var none := _polygons_of(LowpolyAssembler.assemble(library, req), [LowpolySkin.PIECE]).size()
 	var counts := {}
 	var welded := true
@@ -974,7 +974,7 @@ static func _shape_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardr
 		+ "line darker), every corner following the pelvis alone, and its polygons sharing their corners (so it is shaded round)",
 		"%s polygons" % [counts])
 	req.genitals = LowpolySkin.MASCULINE
-	var same_dress := LowpolyAssembler.dress_key(req) == LowpolyAssembler.dress_key(CharacterRequest.make("male_heavy", "round", wardrobe))
+	var same_dress := LowpolyAssembler.dress_key(req) == LowpolyAssembler.dress_key(CharacterRequest.make("male_heavy", "round", game_file))
 	req.worn = [{"item": "trousers", "palette": "default"}]
 	var trousers := _polygons_of(LowpolyAssembler.assemble(library, req), [LowpolySkin.PIECE])
 	var low := INF
@@ -1014,18 +1014,18 @@ static func _shape_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardr
 	who.body_child = true
 	t.check(starts and above == LowpolySkin.MASCULINE and middle == LowpolySkin.FEMININE and own == LowpolySkin.MASCULINE
 		and no == LowpolySkin.NO_SHAPE and other == LowpolySkin.FEMININE and who.genitals_kind() == LowpolySkin.NO_SHAPE
-		and who.make_request(wardrobe).genitals == LowpolySkin.NO_SHAPE,
+		and who.make_request(game_file).genitals == LowpolySkin.NO_SHAPE,
 		"a character starts with the same as its body type: masculine above the middle, feminine at it and below; its own "
 		+ "choice stands whatever the body type; a child has none",
 		"starts %s; at 51 %s, at 50 %s; chosen %s, none %s, a word that is no choice %s" % [who.genitals, above, middle, own, no, other])
 
 
 ## The rules of skin marks themselves, on a few figures.
-static func _mark_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+static func _mark_rules(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
 	var req := CharacterRequest.new()
 	req.body_id = "male_average"
 	req.head_shape = "round"
-	req.wardrobe = wardrobe
+	req.game_file = game_file
 	var plain := LowpolyAssembler.assemble(library, req)
 	var colors := {}
 	var shares_ok := true
@@ -1059,7 +1059,7 @@ static func _mark_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 			back += 1
 	var plain_count := _polygons_of(plain, [LowpolySkin.PIECE]).size()
 	t.check(front > plain_count and back > 0 and LowpolyAssembler.dress_key(req) == LowpolyAssembler.dress_key(CharacterRequest.make(
-		"male_average", "round", wardrobe)),
+		"male_average", "round", game_file)),
 		"muscle lines add lines on the front and on the back (spine, shoulder blades); the figure is not dressed again for them",
 		"%d on the front, %d on the back; %d without" % [front, back, plain_count])
 	req.age_lines = "elderly"
@@ -1080,7 +1080,7 @@ static func _mark_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 		"%d polygons" % _polygons_of(covered, [LowpolySkin.PIECE]).size())
 	t.check(LowpolySkin.clean("bulging") == LowpolySkin.NONE and LowpolySkin.words("slight") == "Slight",
 		"a muscle value that is neither none nor slight is none")
-	_shape_rules(t, library, wardrobe)
+	_shape_rules(t, library, game_file)
 	# a click on a mark picks the skin under it
 	var rig := LowpolyRig.new()
 	rig.build(plain)
@@ -1097,7 +1097,7 @@ static func _mark_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 ## each way, about it too; a pointed one, the usual ear below its point (seven corners). A character's head has the kind
 ## it asks for and only that one (any other: the usual), with the rest of the head as it is; the figure has them; a pair
 ## of glasses rests on the top of whichever it has, and a gas mask's upper strap goes over it where it meets the head.
-static func _ears(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+static func _ears(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
 	t.group("low-poly: the ears")
 	const KINDS := ["usual", "small", "large", "pointed"]
 	const CORNERS := {"usual": 8, "small": 8, "large": 8, "pointed": 7}     # round its front, and round its back
@@ -1165,7 +1165,7 @@ static func _ears(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) ->
 	var req := CharacterRequest.new()
 	req.body_id = "male_average"
 	req.head_shape = "boxy"
-	req.wardrobe = wardrobe
+	req.game_file = game_file
 	req.glasses = GlassesSettings.clean({"style": "round", "thickness": "thick", "lenses": "clear"})
 	var figures := {}
 	for kind in kinds:
@@ -1224,12 +1224,12 @@ static func _ears(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) ->
 ## A character's eye size (LowpolyFace.size_of): each eye grows or shrinks about one point, the middle of its box, which
 ## is the same at every size and half way up the flat part of the face; a brow that would reach past the top of the
 ## flat of the face comes down to stay on it, moved straight down; glasses and masks stay as they are.
-static func _eye_sizes(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+static func _eye_sizes(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
 	var req := CharacterRequest.new()
 	req.body_id = "female_average"
 	req.head_shape = "diamond"
-	req.wardrobe = wardrobe
-	req.eye_set_id = wardrobe.first_eye_set_id()
+	req.game_file = game_file
+	req.eye_set_id = game_file.first_eye_set_id()
 	req.lids = "wide_open"
 	req.glasses = GlassesSettings.clean({"style": "round"})
 	var head := library.head(req.head_shape)
@@ -1305,12 +1305,12 @@ static func _eye_sizes(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrob
 
 
 ## What the cross-check cannot say by itself: the face follows the request, and the mouth gives way to a mustache.
-static func _face_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+static func _face_rules(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
 	var req := CharacterRequest.new()
 	req.body_id = "male_average"
 	req.head_shape = "round"
-	req.wardrobe = wardrobe
-	req.eye_set_id = wardrobe.first_eye_set_id()
+	req.game_file = game_file
+	req.eye_set_id = game_file.first_eye_set_id()
 	var roles := {}
 	for p in _polygons_of(LowpolyAssembler.assemble(library, req), [LowpolyAssembler.FACE_PIECE]):
 		roles[String(p["role"])] = int(roles.get(String(p["role"]), 0)) + 1
@@ -1432,27 +1432,27 @@ static func _face_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 	req.facial = {}
 
 	# An eye erased in the grid: that eye is left out, the figure stays its own size.
-	var erased := Wardrobe.from_json(wardrobe.to_json())
+	var erased := GameFile.from_json(game_file.to_json())
 	var eyes := erased.eye_set(erased.first_eye_set_id())
 	for cell in eyes.eye_cells(EyeSet.EYE_RIGHT).keys():
 		eyes.set_cell(EyeSet.EYE_RIGHT, (cell as Vector2i).x, (cell as Vector2i).y, EyeSet.ROLE_SKIN)
-	req.wardrobe = erased
+	req.game_file = erased
 	req.features = []
 	req.eye_set_id = eyes.id
 	var one_eye := LowpolyAssembler.assemble(library, req)
 	t.check(one_eye.bounds().size.length() < 60.0 and not _polygons_of(one_eye, [LowpolyAssembler.FACE_PIECE]).is_empty(),
 		"an eye with nothing drawn is left out; the other eye and the face are drawn, the figure keeps its size",
 		"bounds %s" % one_eye.bounds())
-	req.wardrobe = Wardrobe.new()
+	req.game_file = GameFile.new()
 	var no_set := LowpolyAssembler.assemble(library, req)
 	var said := false
 	for warning in no_set.warnings:
 		said = said or warning.contains("no eye set")
-	t.check(said, "a wardrobe with no eye set: the figure says its face has no eyes")
+	t.check(said, "a game file with no eye set: the figure says its face has no eyes")
 
 
 ## An item wearing one special shape with these settings.
-static func _one_shape(w: Wardrobe, id: String, type: String, settings: Dictionary, roles: Dictionary) -> String:
+static func _one_shape(w: GameFile, id: String, type: String, settings: Dictionary, roles: Dictionary) -> String:
 	var it := GarmentItem.create(id, id, "accessory")
 	it.palettes = {"default": {}}
 	for role in roles.keys():
@@ -1466,7 +1466,7 @@ static func _one_shape(w: Wardrobe, id: String, type: String, settings: Dictiona
 
 
 ## A garment of regions and nothing else, in a layer: these bands (both sides, front and back), one color, one bulk.
-static func _plain(w: Wardrobe, id: String, layer: String, category: String, color: String, bulk: int, bands: Array) -> void:
+static func _plain(w: GameFile, id: String, layer: String, category: String, color: String, bulk: int, bands: Array) -> void:
 	var it := GarmentItem.create(id, id, category)
 	it.layer = layer
 	it.palettes = {"default": {"cloth": color}}
@@ -1490,9 +1490,9 @@ static func _shows(f: LowpolyFigure, band: String) -> String:
 
 ## Clothing layers (GarmentItem.LAYERS): the highest layer shows, whatever the thickness and the order worn; the
 ## surface stands at the thickest thing worn there; underclothes are skin-tight; hair is under all clothing.
-static func _layer_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
+static func _layer_rules(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
 	t.group("low-poly: clothing layers")
-	var w := Wardrobe.from_json(wardrobe.to_json())
+	var w := GameFile.from_json(game_file.to_json())
 	var torso := ["collar", "upper_chest", "lower_chest", "belly", "waist"]
 	var arms := ["shoulder", "upper_arm", "elbow", "forearm", "wrist"]
 	_plain(w, "under", "under", "top", "cool gray 4", 2, torso + arms + ["hips"])
@@ -1563,10 +1563,10 @@ static func _layer_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardr
 		and GarmentItem.create("c", "C", "top").layer == "clothes" and w.item("cloak").layer == "outer"
 		and w.item("tunic").layer == "clothes",
 		"a new belt or accessory starts over everything, something for the back as outerwear, the rest as clothes")
-	var back := Wardrobe.from_json(JSON.parse_string(JsonIO.to_text(w.to_json())))
+	var back := GameFile.from_json(JSON.parse_string(JsonIO.to_text(w.to_json())))
 	t.check(back.item("plate").layer == "armor" and back.item("under").layer == "under"
 		and not GarmentItem.create_feature("charm", "Charm", "face_accessory").to_json().has("layer"),
-		"the layer is kept in the wardrobe file, for clothing (a face accessory has none)")
+		"the layer is kept in the game file, for clothing (a face accessory has none)")
 	var old: Dictionary = w.item("plate").to_json()
 	old.erase("layer")
 	var odd := old.duplicate(true)
@@ -1588,7 +1588,7 @@ static func _unmarked(f: LowpolyFigure) -> PackedFloat64Array:
 	return f.points64
 
 
-static func _figure_with(library: LowpolyLibrary, w: Wardrobe, body: String, head: String, worn: Array, style: String = "") -> LowpolyFigure:
+static func _figure_with(library: LowpolyLibrary, w: GameFile, body: String, head: String, worn: Array, style: String = "") -> LowpolyFigure:
 	var req := CharacterRequest.make(body, head, w)
 	for id in worn:
 		req.worn.append({"item": String(id), "palette": "default"})
@@ -1604,8 +1604,8 @@ static func _of(f: LowpolyFigure, piece: String) -> Array:
 	return out
 
 
-static func _hood_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
-	var w := Wardrobe.from_json(wardrobe.to_json())
+static func _hood_rules(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
+	var w := GameFile.from_json(game_file.to_json())
 	var colors := {"cloth": "olive 2", "lining": "brown 2"}
 	_one_shape(w, "hood_up", "hood", {"raised": true}, colors)
 	_one_shape(w, "hood_lined", "hood", {"raised": true, "lined": true, "depth": 3, "opening": 3}, colors)
@@ -1702,8 +1702,8 @@ static func _hood_rules(t: TestReport, library: LowpolyLibrary, wardrobe: Wardro
 	t.check(last_tail >= 0 and first_hood > last_tail, "a raised hood is made after a ponytail's tail, so that it stands clear of it")
 
 
-static func _own_shapes(t: TestReport, library: LowpolyLibrary, wardrobe: Wardrobe) -> void:
-	var w := Wardrobe.from_json(wardrobe.to_json())
+static func _own_shapes(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
+	var w := GameFile.from_json(game_file.to_json())
 	var color := {"hair": "olive 1", "tie": "brown 2", "horn": "cool gray 4", "plate": "cool gray 2"}
 	for type in SpecialItem.OWN_SHAPES:
 		var roles := {}

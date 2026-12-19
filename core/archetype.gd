@@ -7,7 +7,7 @@ extends RefCounted
 ## CharacterDef, built and shown as any other, and the same number always gives the same person. The game keeps one
 ## number for each background character, not the character.
 ##
-## Archetypes are kept in the wardrobe file (version 27; Wardrobe.archetypes, Wardrobe.roll), and the game builds a
+## Archetypes are kept in the game file (version 27; GameFile.archetypes, GameFile.roll), and the game builds a
 ## person from one (GameCharacter.setup_rolled). They are made on the editor's Archetypes tab.
 ##
 ## Groups. An archetype can stand under another (`parent`): it takes everything from the group above and says only
@@ -33,12 +33,13 @@ extends RefCounted
 ## every one of which must hold for the person so far; it only looks back, at what was rolled before. Then one of:
 ##     "is": {aspect: what it can be}       the aspect is one of these instead, whatever any group says
 ##                                          (a senior's hair is gray or white)
-##     "aspect": name, "not": [choices]     these choices of the aspect are never chosen, or with "times": 0.1,
-##                                          a tenth as often (a buzz cut, rare on a feminine body)
+##     "aspect": name, "not": [choices]     these choices of the aspect are never chosen, or with "times" less
+##                                          often (RULE_TIMES: 0.1, a tenth as often, is rare; a buzz cut, rare on
+##                                          a feminine body)
 ##     "aspect": name, "only": [choices]    the same for every choice but these (no facial hair but none)
 ##     "items": [ids]                       the same for every kit choice with one of these items (no skirt on a
 ##                                          masculine body; no sword at the hip with one in the hand)
-## Never and rare leave a group's own list as it is and only thin it, so a rule said once at the top holds for every
+## Never and the less often ones leave a group's own list as it is and only thin it, so a rule said once at the top holds for every
 ## group under it. The rules of the groups above come first; of two "is" rules that hold, the later is the one.
 ## (Not a check after the roll: that can only throw a person away and roll again, which cannot say "rare" and shifts
 ## everything else the roll decided.)
@@ -59,6 +60,14 @@ const NUMBERS: Array[String] = ["body_type", "body_build", "scale", "eye_size"]
 const SWITCHES: Array[String] = ["body_child", "body_short", "long_lashes"]
 const HAIR := "hair"
 const FACIAL_HAIR := "facial_hair"
+## How often the choices a rule names still happen, by the editor's word for it: rare a tenth as often, uncommon a
+## third, less common two thirds (owner, 2026-12, of never and rare: "I'd like to add both "less common" and
+## "uncommon" to that list"; and "2/3 and 1/3 are better than 1/2 and 1/4"). Never is no "times" at all. A file
+## may hold any number: one written short (0.33) is read as its step, and the editor shows any other as the nearest.
+const RULE_TIMES := {"rare": 0.1, "uncommon": 1.0 / 3.0, "less": 2.0 / 3.0}
+const RULE_TIMES_NEAR := 0.01        ## a "times" this near a step is that step
+## What a child never has (owner, 2026-12; LowpolyAssembler): the roll leaves these as a new character has them.
+const CHILD_HAS_NO: Array[String] = ["age_lines", FACIAL_HAIR]
 ## Genitals (LowpolySkin; the shape at the front of the bare body). A choice is a kind (masculine, feminine, none)
 ## or one of two that are settled as the person is rolled, from the body type rolled before: "body", the same as
 ## the body type, and "other", the kind the body type does not have. A rolled person holds a kind, never one of
@@ -79,7 +88,7 @@ const PLACES := {"right_hand": ["right_hand_id", "right_hand_palette"], "left_ha
 	"left_hip": ["left_hip_id", "left_hip_palette"], "right_hip": ["right_hip_id", "right_hip_palette"],
 	"back": ["back_id", "back_palette"]}
 
-## The starter wardrobe's: everyone, with the rules for what goes together, and a villager under it in the starter
+## The starter game file's: everyone, with the rules for what goes together, and a villager under it in the starter
 ## clothes. Examples of what an archetype holds, and something for the game to roll from the first run. How common
 ## a choice is, is one of the editor's five steps (HowCommon: 1 rare, 2 less, 4 usual, 8 more, 16 most); a file
 ## may hold any number, and the editor shows the nearest step.
@@ -114,8 +123,6 @@ const STARTERS := {
 			{"when": {"age_lines": ["senior", "elderly"]}, "is": {"hair_color": [["gray", 4], ["white", 4], ["dark brown", 1]]}},
 			{"when": {"age_lines": ["elderly"], "body_type": {"from": 60}}, "is": {
 				"hair": [["Balding", 4], ["Bald", 1], ["Short back and sides", 2]]}},
-			{"when": {"body_child": true}, "is": {"age_lines": [["none", 4]], "glasses": [["none", 4]]}},
-			{"when": {"body_child": true}, "aspect": "facial_hair", "only": [{}]},
 		],
 	},
 	"villager": {
@@ -247,7 +254,7 @@ func same_as(other: Archetype) -> bool:
 	return other != null and to_json() == other.to_json()
 
 
-## An item was deleted from the wardrobe: no piece and no rule names it any more. A choice that was only that item
+## An item was deleted from the game file: no piece and no rule names it any more. A choice that was only that item
 ## is nothing now.
 func drop_item(item_id: String) -> void:
 	for slot in kit:
@@ -377,8 +384,8 @@ static func cleaned_rule(raw: Variant) -> Dictionary:
 
 
 ## A person of this kind: a character of its own (id `group id`_`number`, named as the group it landed in), not
-## added to the wardrobe. The same number gives the same person. Null if there is no such group.
-static func roll(all: Dictionary, group_id: String, number: int, wardrobe: Wardrobe) -> CharacterDef:
+## added to the game file. The same number gives the same person. Null if there is no such group.
+static func roll(all: Dictionary, group_id: String, number: int, game_file: GameFile) -> CharacterDef:
 	var leaf := landed(all, group_id, number)
 	if leaf == null:
 		return null
@@ -402,6 +409,8 @@ static func roll(all: Dictionary, group_id: String, number: int, wardrobe: Wardr
 			only = a.palettes
 	var c := CharacterDef.create("%s_%d" % [leaf.id, number], leaf.name)
 	for aspect in ASPECTS:
+		if c.body_child and CHILD_HAS_NO.has(aspect):
+			continue                                         # a child has none, whatever a group or a rule says
 		var spec: Variant = says.get(aspect)
 		for rule in rule_list:
 			var instead: Dictionary = (rule as Dictionary).get("is", {})
@@ -420,7 +429,7 @@ static func roll(all: Dictionary, group_id: String, number: int, wardrobe: Wardr
 		if not pieces is Array:
 			continue
 		for piece in (pieces as Array):
-			var item := wardrobe.item(String((piece as Dictionary)["item"])) if wardrobe != null else null
+			var item := game_file.item(String((piece as Dictionary)["item"])) if game_file != null else null
 			if item == null:
 				continue
 			var palette := _palette(item, (piece as Dictionary).get("palettes", []), only, rng)
@@ -429,7 +438,7 @@ static func roll(all: Dictionary, group_id: String, number: int, wardrobe: Wardr
 			else:
 				c.set(String(PLACES[place][0]), item.id)
 				c.set(String(PLACES[place][1]), palette)
-	if wardrobe != null and HeldItemShape.two_handed(wardrobe.item(c.right_hand_id)):
+	if game_file != null and HeldItemShape.two_handed(game_file.item(c.right_hand_id)):
 		c.left_hand_id = ""                                # what takes both hands leaves the other with nothing
 		c.left_hand_palette = ""
 	return c.duplicate_as(c.id, c.name)                  # as a file's character is read: every number within its ends
@@ -660,7 +669,7 @@ static func _clean_rule(raw: Variant) -> Dictionary:
 		if not instead.is_empty():
 			out["is"] = instead
 			return out
-	var times: Variant = JsonIO.normalize_numbers(maxf(_number((raw as Dictionary).get("times"), 0.0), 0.0))
+	var times: Variant = JsonIO.normalize_numbers(rule_times(maxf(_number((raw as Dictionary).get("times"), 0.0), 0.0)))
 	if (raw as Dictionary).get("items") is Array:
 		var items := _words(raw["items"])
 		if not items.is_empty():
@@ -684,6 +693,26 @@ static func _clean_rule(raw: Variant) -> Dictionary:
 						out["times"] = times
 					return out
 	return {}
+
+
+## A rule's "times" as it is kept: the step's own value where it is one of RULE_TIMES written short (0.33 for a
+## third), anything else as it is.
+static func rule_times(times: float) -> float:
+	for word in RULE_TIMES:
+		if absf(times - float(RULE_TIMES[word])) < RULE_TIMES_NEAR:
+			return float(RULE_TIMES[word])
+	return times
+
+
+## The editor's word for a rule's "times": "never" for none, or the nearest of RULE_TIMES.
+static func rule_times_word(times: float) -> String:
+	if times <= 0.0:
+		return "never"
+	var best := ""
+	for word in RULE_TIMES:
+		if best.is_empty() or absf(times - float(RULE_TIMES[word])) < absf(times - float(RULE_TIMES[best])):
+			best = word
+	return best
 
 
 ## A slot with a name, a place and its choices, or {}.

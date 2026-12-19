@@ -34,16 +34,17 @@ func _build() -> void:
 
 
 func refresh() -> void:
-	if selection == null or editor.wardrobe == null:
+	if selection == null or editor.game_file == null:
 		return
 	selection.validate()
 	begin_guard()
 	_ids.clear()
 	_list.clear()
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var is_held := selection.slot == GarmentItem.HELD
+	var is_block := selection.slot == GarmentItem.BLOCK
 	var is_clothes := selection.slot == GarmentItem.CLOTHES
-	if not is_clothes and not is_held:
+	if not is_clothes and not is_held and not is_block:
 		_ids.append(NONE_ID)
 		_list.add_item("(none)")
 	var ids: Array = w.item_ids_made_on(selection.slot)
@@ -68,15 +69,17 @@ func refresh() -> void:
 			text = "    %s   (%s)" % [it.name, it.category]
 		elif is_held:
 			text += "   (%s, %d part%s)" % [it.category, it.parts.size(), "" if it.parts.size() == 1 else "s"]
-		_list.add_item(text)
+		elif is_block:
+			text += "   (%s.glb, %d part%s)" % [it.id.replace("_", "-"), it.parts.size(), "" if it.parts.size() == 1 else "s"]
+		_list.add_item(text, BlockThumb.of(it) if is_block else null)
 	var at2 := _ids.find(selection.item_id) if not (is_clothes and selection.item_id.is_empty()) else -1
 	if at2 >= 0:
 		_list.select(at2)
 		_list.ensure_current_is_visible()
 	if rows > 0:
 		_list.auto_height = false
-		var line := _list.get_theme_font("font").get_height(_list.get_theme_font_size("font_size")) \
-			+ _list.get_theme_constant("v_separation") + 2.0
+		var line := maxf(_list.get_theme_font("font").get_height(_list.get_theme_font_size("font_size")),
+			BlockThumb.SIDE if is_block else 0.0) + _list.get_theme_constant("v_separation") + 2.0
 		_list.custom_minimum_size = Vector2(0, clampi(_list.item_count, 3, rows) * line + 10.0)
 	end_guard()
 
@@ -84,10 +87,12 @@ func refresh() -> void:
 # ------------------------------------------------------------------ actions --
 
 func _on_new() -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var label := "New item"
 	if selection.slot == GarmentItem.HELD:
 		label = "New held item"
+	elif selection.slot == GarmentItem.BLOCK:
+		label = BlockShape.free_name(w)
 	elif selection.slot != GarmentItem.CLOTHES:
 		label = "New %s" % GarmentItem.slot_label(selection.slot).to_lower()
 	var id := w.unique_item_id(label)
@@ -96,6 +101,10 @@ func _on_new() -> void:
 		it = GarmentItem.create(id, label, "top")
 	elif selection.slot == GarmentItem.HELD:
 		it = GarmentItem.create_held(id, label)
+	elif selection.slot == GarmentItem.BLOCK:
+		it = BlockShape.make(id, label, [HeldItemShape.new_part("box", GarmentItem.DEFAULT_ROLE)])
+		it.parts[0]["position"] = [0.0, 0.0, BlockShape.HALF]                # a new block starts as a cube
+		it.parts[0]["size"] = [BlockShape.CELL, BlockShape.CELL, BlockShape.CELL]
 	else:
 		it = GarmentItem.create_feature(id, label, selection.slot)
 		it.roles = ["hair"]
@@ -110,7 +119,7 @@ func _on_duplicate() -> void:
 	var it := item()
 	if it == null:
 		return
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var id := w.unique_item_id(it.name + " copy")
 	w.add_item(it.duplicate_as(id, it.name + " copy"))
 	selection.select(id)
@@ -123,7 +132,7 @@ func _on_delete() -> void:
 	if it == null:
 		return
 	var label := it.name
-	editor.wardrobe.remove_item(it.id)                   # (it comes off every character that wore it)
+	editor.game_file.remove_item(it.id)                   # (it comes off every character that wore it)
 	selection.select(NONE_ID)
 	commit("Delete %s" % label)
 	refresh()

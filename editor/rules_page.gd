@@ -11,9 +11,9 @@ extends VBoxContainer
 ##   Then   Facial hair   is only   [None]
 ##
 ## "When" is one condition or several, all of which must hold: a range of a number, some of an aspect's choices,
-## or what a hand holds. "Then" is one thing: choices of an aspect that are never, or rare (a tenth as often), or
-## the only ones; what the aspect is instead (choices with how common each is); or items of the kit that are never
-## or rare.
+## or what a hand holds. "Then" is one thing: choices of an aspect that are never, or less often (rare, a tenth as
+## often; uncommon, a third; less common, two thirds: Archetype.RULE_TIMES), or the only ones; what the aspect is
+## instead (choices with how common each is); or items of the kit that are never or less often.
 ##
 ## The rules of the groups above hold for this one too: they stand grayed out, each saying whose it is (a rule is
 ## changed and removed where it is said). A rule can see only what is rolled before the thing it is about
@@ -22,9 +22,13 @@ extends VBoxContainer
 ## The boxes are made again at every change; what a test needs of them is in `rules`.
 
 const KIT_ITEMS := "kit items"       ## what a rule is about, when it is not an aspect
-const KINDS: Array[String] = ["never", "rare", "only", "instead"]
-const KIND_WORDS: Array[String] = ["is never", "is rare", "is only", "is instead"]
-const RARE := 0.1
+const KINDS: Array[String] = ["never", "rare", "uncommon", "less", "only", "instead"]
+const KIND_WORDS: Array[String] = ["is never", "is rare", "is uncommon", "is less common", "is only", "is instead"]
+## The kinds that leave the list as it is and thin it: never, and the less often ones (Archetype.RULE_TIMES).
+const THINS: Array[String] = ["never", "rare", "uncommon", "less"]
+const KIND_TIP := "Never: these cannot happen. Rare: a tenth as often. Uncommon: a third as often. Less common: two thirds " \
+	+ "as often. Only: nothing else can happen. Instead: what it is, with how common each is."
+const KIT_CANNOT := "Items of the kit are never, rare, uncommon or less common."
 ## What a hand or a carry spot holds, as a condition: the character's field, its words, the kit's place for it.
 const HELD := {"right_hand_id": ["Right hand holds", "right_hand"], "left_hand_id": ["Left hand holds", "left_hand"],
 	"left_hip_id": ["Left hip carries", "left_hip"], "right_hip_id": ["Right hip carries", "right_hip"],
@@ -62,8 +66,8 @@ func _group() -> Archetype:
 	return workspace.archetype()
 
 
-func _wardrobe() -> Wardrobe:
-	return workspace.editor.wardrobe
+func _game_file() -> GameFile:
+	return workspace.editor.game_file
 
 
 # ------------------------------------------------------------ the model ---
@@ -74,7 +78,15 @@ static func kind_of(rule: Dictionary) -> String:
 		return "instead"
 	if rule.has("only"):
 		return "only"
-	return "rare" if float(rule.get("times", 0.0)) > 0.0 else "never"
+	return Archetype.rule_times_word(float(rule.get("times", 0.0)))
+
+
+## How often, put on a rule: a thinning kind's "times", and none for never (or for a kind that does not thin).
+static func _set_times(rule: Dictionary, kind: String) -> void:
+	if Archetype.RULE_TIMES.has(kind):
+		rule["times"] = Archetype.RULE_TIMES[kind]
+	else:
+		rule.erase("times")
 
 
 ## The aspects that can be asked about: the ones that are one value of the character (hair and facial hair are
@@ -96,7 +108,7 @@ func _condition_words(key: String) -> String:
 ## The items the group's kit puts in a place (all of them, for ""), by id, in the order they are met.
 func _kit_items(place: String = "") -> Array[String]:
 	var out: Array[String] = []
-	for entry in Archetype.kit_said(_wardrobe().archetypes, _group()):
+	for entry in Archetype.kit_said(_game_file().archetypes, _group()):
 		var slot: Dictionary = (entry as Array)[0]
 		if not place.is_empty() and String(slot["at"]) != place:
 			continue
@@ -116,8 +128,8 @@ func _choices(key: String, also: Array = []) -> Array:
 			if id is String and not ids.has(id):
 				ids.append(String(id))
 		for id in ids:
-			var item := _wardrobe().item(id)
-			out.append({"value": id, "label": item.name if item != null else "%s (not in the wardrobe)" % id})
+			var item := _game_file().item(id)
+			out.append({"value": id, "label": item.name if item != null else "%s (not in the game file)" % id})
 		return out
 	var spec: Array = []
 	for value in also:
@@ -179,7 +191,7 @@ func show_rules() -> void:
 	headings.clear()
 	if a != null:
 		var last: Archetype = null
-		for entry in Archetype.rules_said(_wardrobe().archetypes, a):
+		for entry in Archetype.rules_said(_game_file().archetypes, a):
 			var rule: Dictionary = (entry as Array)[0]
 			var by: Archetype = (entry as Array)[1]
 			var index := a.rules.find(rule) if by == a else -1
@@ -376,13 +388,12 @@ func _rule_box(rule: Dictionary, index: int, by: Archetype, aspect: String) -> C
 		if Archetype.NUMBERS.has(target) and KINDS[k] != "instead":
 			cannot = "A number has no single choices to rule out: say what it is instead."
 		elif target == KIT_ITEMS and (KINDS[k] == "only" or KINDS[k] == "instead"):
-			cannot = "Items of the kit are never, or rare."
+			cannot = KIT_CANNOT
 		if not cannot.is_empty():
 			does.set_item_disabled(k, true)
 			does.set_item_tooltip(k, cannot)
 	does.disabled = not own
-	does.tooltip_text = ("Never: these cannot happen. Rare: a tenth as often. Only: nothing else can happen. "
-		+ "Instead: what it is, with how common each is.") if own else why
+	does.tooltip_text = KIND_TIP if own else why
 	does.item_selected.connect(func(at: int) -> void: _set_kind(index, aspect, KINDS[at]))
 	then.add_child(does)
 	var gap := Control.new()
@@ -429,7 +440,7 @@ func _rule_box(rule: Dictionary, index: int, by: Archetype, aspect: String) -> C
 		var named: Array = rule.get("items", rule.get("only", rule.get("not", [])))
 		var choices := _choices(target, named)
 		shown["chips"] = _chips(flow, choices, named, own, why,
-			"Ticked: %s." % ("the only ones that can happen" if kind == "only" else ("rare" if kind == "rare" else "never")),
+			"Ticked: %s." % ("the only ones that can happen" if kind == "only" else KIND_WORDS[KINDS.find(kind)].trim_prefix("is ")),
 			func(value: Variant, on: bool) -> void: _toggle_named(index, value, on))
 		for choice in choices:
 			(shown["values"] as Array).append(choice["value"])
@@ -580,15 +591,13 @@ func _set_target(index: int, aspect: String, target: String) -> void:
 		rule.erase(key)
 	if target == KIT_ITEMS:
 		rule["items"] = [_kit_items()[0]]
-		if kind == "rare":
-			rule["times"] = RARE
+		_set_times(rule, kind)
 	elif kind == "instead" or Archetype.NUMBERS.has(target):
 		rule["is"] = {target: _first_spec(target)}
 	else:
 		rule["aspect"] = target
 		rule["only" if kind == "only" else "not"] = [_choices(target)[0]["value"]]
-		if kind == "rare":
-			rule["times"] = RARE
+		_set_times(rule, kind)
 	_changed("about %s" % ("the kit's items" if target == KIT_ITEMS else workspace.label_of(target).to_lower()))
 
 
@@ -599,17 +608,11 @@ func _set_kind(index: int, aspect: String, kind: String) -> void:
 		return
 	var was := kind_of(rule)
 	if rule.has("items"):
-		if kind == "rare":
-			rule["times"] = RARE
-		else:
-			rule.erase("times")
+		_set_times(rule, kind)
 		_changed(KIND_WORDS[KINDS.find(kind)])
 		return
-	if was in ["never", "rare"] and kind in ["never", "rare"]:
-		if kind == "rare":                               # the same ones named: never, or a tenth as often
-			rule["times"] = RARE
-		else:
-			rule.erase("times")
+	if THINS.has(was) and THINS.has(kind):               # the same ones named: never, or less often
+		_set_times(rule, kind)
 		_changed(KIND_WORDS[KINDS.find(kind)])
 		return
 	var target := aspect if was == "instead" else String(rule.get("aspect", ""))
@@ -636,8 +639,7 @@ func _set_kind(index: int, aspect: String, kind: String) -> void:
 		var cannot := _others(choices, can)
 		rule["aspect"] = target
 		rule["not"] = cannot if not cannot.is_empty() else [choices[choices.size() - 1]["value"]]
-		if kind == "rare":
-			rule["times"] = RARE
+		_set_times(rule, kind)
 	_changed(KIND_WORDS[KINDS.find(kind)])
 
 

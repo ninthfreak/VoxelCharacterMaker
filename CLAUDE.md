@@ -21,7 +21,7 @@ than silently changing course.
   comments and commit messages. The owner is American and says so plainly ("I also very much support Webster's
   improvements like dropping extra u's"). The British spellings this project was full of ("colour", "armour",
   "grey", "centre") came from an early Claude session and were copied ever since; they were never the owner's. They
-  were converted in 2026-12 (docs/NOTES.md 4zu); wardrobe files written before then still open.
+  were converted in 2026-12 (docs/NOTES.md 4zu); game files written before then still open.
 - **Words for color** (owner, 2026-12). The game's **colors** are one fixed list of 64 (Resurrect 64;
   `core/game_colors.gd`), each with a name ("blue 1"); nothing adds one, removes one or mixes one, and a file never
   holds a color's value. A **palette** is one of an item's sets of colors: a color for each of its **color roles**.
@@ -102,14 +102,32 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   game are background characters.
 - A character is defined one of two ways (SPEC.md section 7.8): a saved character (`CharacterDef`), one person; or
   an archetype (`core/archetype.gd`), a kind of person, which rolls a character from a number, the same number the
-  same person. Both are in the wardrobe file. The roll makes no shape, so it has no Python twin. Archetypes are made
+  same person. Both are in the game file. The roll makes no shape, so it has no Python twin. Archetypes are made
   on the editor's Archetypes tab; how common a choice is, is one of five steps to click (rare, less, usual, more,
-  most: 1, 2, 4, 8, 16 in the file), never a number to type. An archetype's id is made from its first name and
-  never changes after: everybody's roll hangs on it. Claude's connection to the editor writes only what the tab
-  can show (`editor/mcp/mcp_archetypes.gd`): what is added to archetypes is added to the tab and to it together.
+  most: 1, 2, 4, 8, 16 in the file), never a number to type. A rule that makes choices come up less often says
+  never, rare, uncommon or less common (not at all, a tenth, a third, two thirds as often:
+  `Archetype.RULE_TIMES`). An archetype's id is made from its first name and never changes after: everybody's
+  roll hangs on it. Claude's connection to the editor writes only what the tab can show
+  (`editor/mcp/mcp_archetypes.gd`): what is added to archetypes is added to the tab and to it together.
 - A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole
   figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
-- `lowpoly/` reads the game's wardrobe, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
+- An animation clip is one of two kinds, played the same way by name: keyed in code (`runtime/animations.gd`, the
+  six; Python samples these and `check.py` tries clothes in them) or a file in the game file's `animations/`, made
+  from a motion file on the editor's Animations tab (`runtime/motion_clips.gd`; the fit is `editor/motion/`;
+  SPEC.md section 9). The fit makes no shape, so it has no Python twin. A clip's id is its file's name and never
+  changes after: the game's code asks for it. The starter clips are in `assets/lowpoly/animations/`; a new game
+  starts with them.
+- **Blocks** (owner, 2026-12; SPEC.md section 7.9): the game's world is made of blocks, each a shape of a few parts
+  in a 1 m cell, made on the Blocks tab and exported as a `.glb` file each under PrismCraft's contract
+  (`core/block_glb.gd`, whose validator is PrismCraft's, copied as it was). A block is a bare shape: shape and
+  material are apart, and the game puts the material on. A block is a `GarmentItem` of slot `block`; it makes no
+  character shape, so it has no Python twin. Materials (a flat color or a PNG, and how the game lays it on) are
+  kept in the game file and exported into the game's `materials/` (`core/block_material.gd`); the Blocks tab tries
+  them on with a copy of the game's projection (`editor/block_look.gd`), which must follow the game's shader.
+- **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
+  written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
+  the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.
+- `lowpoly/` reads the game's game file, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
   do not copy those tables into Python.
 - Before showing any generated mesh, run its geometry check and look at every part of it at full size.
 - Tests run headless (`tests/run.sh`, or `godot --headless --path . --script res://tests/run_tests.gd`); every

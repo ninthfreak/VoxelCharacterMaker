@@ -4,7 +4,7 @@ extends RefCounted
 ## Claude in the editor (McpService, McpTools; SPEC.md section 8): every tool, through the editor the tests run, and
 ## the connection the bridge (tools/mcp_bridge.py) uses. tests/test_mcp_bridge.py checks the bridge itself.
 
-const SAVE_PATH := "user://test_mcp_wardrobe.json"
+const SAVE_PATH := "user://test_mcp_game_file.chargame"
 
 
 static func _call(ed: CharacterEditor, tool: String, args: Dictionary = {}) -> Dictionary:
@@ -42,7 +42,7 @@ static func _tool_list(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("Claude in the editor: the tools and the connection")
 	var spec := McpTools.spec()
 	var names := McpTools.tool_names()
-	t.check_equal(names, ["reference", "list_wardrobe", "get_character", "set_character", "get_item", "set_item",
+	t.check_equal(names, ["reference", "list_game", "get_character", "set_character", "get_item", "set_item",
 		"get_archetype", "set_archetype", "roll_archetype", "keep_rolled", "delete", "look", "undo", "save"] as Array[String],
 		"tools.json lists the fourteen tools, the one list the bridge reads too")
 	var described := true
@@ -92,13 +92,13 @@ static func _reference(t: TestReport, ed: CharacterEditor) -> void:
 	t.check((parts.get("kinds", {}) as Dictionary).size() == HeldItemShape.KINDS.size() and parts.has("holding"),
 		"parts: every kind of part, and how an item is held")
 	t.check(bool(_call(ed, "reference", {"topic": "weather"})["isError"]), "a topic that is not there is said to be")
-	var listing := _json(_call(ed, "list_wardrobe"))
+	var listing := _json(_call(ed, "list_game"))
 	var ids: Array = []
 	for c in (listing.get("characters", []) as Array):
 		ids.append(String((c as Dictionary)["id"]))
-	t.check(ids == Array(ed.wardrobe.character_ids()) and (listing.get("outfits", {}) as Dictionary).has("suit")
+	t.check(ids == Array(ed.game_file.character_ids()) and (listing.get("outfits", {}) as Dictionary).has("suit")
 		and String(listing.get("current_character", "")) == ed.character_id,
-		"list_wardrobe: the characters, clothes, outfits and the current character")
+		"list_game: the characters, clothes, outfits and the current character")
 
 
 static func _characters(t: TestReport, ed: CharacterEditor) -> void:
@@ -109,7 +109,7 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(bool(_call(ed, "get_character", {"id": "nobody"})["isError"]), "a character that is not there is said to be")
 
 	var at := ed.history._at
-	var before := ed.wardrobe.to_text()
+	var before := ed.game_file.to_text()
 	var bad := _call(ed, "set_character", {"id": "farmer", "values": {"head_shape": "banana", "beard_tip": 9,
 		"glasses_frame": "#ff0000", "wings": true, "age_lines": "ancient", "muscle": "bulging", "genitals": "both",
 		"worn": [{"item": "jetpack"}]}})
@@ -118,12 +118,12 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 		and said.contains("wings") and said.contains("age_lines") and said.contains("muscle") and said.contains("genitals")
 		and said.contains("jetpack"),
 		"every problem is said at once", said)
-	t.check(ed.history._at == at and ed.wardrobe.to_text() == before, "and nothing changed")
+	t.check(ed.history._at == at and ed.game_file.to_text() == before, "and nothing changed")
 
 	ed.show_tab("Clothes")
 	var changed := _call(ed, "set_character", {"id": "farmer", "values": {"beard_hang": 3.0, "beard_tip": 4,
 		"hair_color": "light brown", "cheeks": "long", "age_lines": "senior", "muscle": "slight", "genitals": "none"}})
-	var farmer := ed.wardrobe.character("farmer")
+	var farmer := ed.game_file.character("farmer")
 	t.check(not bool(changed["isError"]) and farmer.beard_hang == 3 and farmer.beard_tip == FacialHairSettings.SPREADING
 		and farmer.hair_color == "light brown" and farmer.cheeks == "long" and farmer.age_lines == "senior"
 		and farmer.muscle == "slight" and farmer.genitals == "none",
@@ -136,16 +136,16 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 		and _text(changed).contains("No warnings"),
 		"it says how the character is now drawn, and any warnings", _text(changed))
 	var undone := _call(ed, "undo")
-	t.check(_text(undone).begins_with("Undid: " + McpTools.LABEL) and ed.wardrobe.to_text() == before,
+	t.check(_text(undone).begins_with("Undid: " + McpTools.LABEL) and ed.game_file.to_text() == before,
 		"undo takes it back, saying what it took back", _text(undone))
 
 	var made := _call(ed, "set_character", {"values": {"name": "Karl", "body_build": 100, "head_shape": "boxy",
 		"cheeks": "long", "mustache": "long", "mustache_shape": "walrus", "beard_hang": 2, "beard_tip": 4,
 		"hair_style": HairSettings.style_names()[0], "hair_color": "gray", "outfit": "suit"}})
 	var karl_id := ed.character_id
-	var karl := ed.wardrobe.character(karl_id)
+	var karl := ed.game_file.character(karl_id)
 	t.check(not bool(made["isError"]) and karl != null and karl.name == "Karl" and karl.body_build == 100
-		and karl.worn == ed.wardrobe.outfit("suit") and karl.hair_chosen() == HairSettings.chosen(
+		and karl.worn == ed.game_file.outfit("suit") and karl.hair_chosen() == HairSettings.chosen(
 		HairSettings.style_values(HairSettings.style_names()[0])) and _text(made).contains("id '%s'" % karl_id),
 		"a new character, with a stock hair style and a saved outfit as shortcuts; it says its id", _text(made))
 	var both := _call(ed, "set_character", {"id": karl_id, "values": {"outfit": "suit", "worn": []}})
@@ -170,7 +170,7 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	var at := ed.history._at
 	var made := _call(ed, "set_item", {"kind": "clothing", "item": vest})
 	var vest_id := ed.clothes.clothes.item_id
-	var it := ed.wardrobe.item(vest_id)
+	var it := ed.game_file.item(vest_id)
 	t.check(not bool(made["isError"]) and it != null and it.name == "Vest" and it.layer == "outer" and it.coverage.size() == 6
 		and int((it.coverage["belly.L.F"] as Dictionary)["bulk"]) == 1, "set_item makes a clothing item", _text(made))
 	t.check(ed.history._at == at + 1 and ed.current_tab_title() == "Clothes" and _text(made).contains("id '%s'" % vest_id),
@@ -179,7 +179,7 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(JSON.stringify((again["item"] as Dictionary)["coverage"], "", true) == JSON.stringify(JSON.parse_string(
 		JSON.stringify(vest["coverage"])), "", true), "read back, it is what was sent")
 
-	var before := ed.wardrobe.to_text()
+	var before := ed.game_file.to_text()
 	var wrong := vest.duplicate(true)
 	wrong["category"] = "cape"
 	wrong["coverage"] = {"upper_chest.R.F": {"role": "cloth", "bulk": 1}, "tail.L": {"role": "cloth", "bulk": 1},
@@ -191,7 +191,7 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	for word in ["category", "upper_chest.R.F", "tail.L", "lining", "bulk", "chartreuse", "to_moon", "sparkle"]:
 		if not said.contains(word):
 			t.check(false, "a wrong clothing item: the problem with %s is said" % word, said)
-	t.check(bool(bad["isError"]) and ed.wardrobe.to_text() == before,
+	t.check(bool(bad["isError"]) and ed.game_file.to_text() == before,
 		"a wrong clothing item: every problem is said, and nothing changed")
 	var kind := _call(ed, "set_item", {"id": vest_id, "kind": "held", "item": {"name": "Vest", "category": "tool",
 		"palettes": {"default": {"cloth": "brown 2"}}, "parts": [{"kind": "box"}]}})
@@ -207,7 +207,7 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 		"grip": {"position": [0, 0, 0], "rotation": [0, 0, 0]}}
 	var held := _call(ed, "set_item", {"kind": "held", "item": sword})
 	var sword_id := ed.items.held.item_id
-	var s := ed.wardrobe.item(sword_id)
+	var s := ed.game_file.item(sword_id)
 	t.check(not bool(held["isError"]) and s != null and s.is_held() and s.parts.size() == 3
 		and ed.current_tab_title() == "Items", "set_item makes a held item of parts, shown on the Items tab", _text(held))
 	var holds := _call(ed, "set_character", {"id": "farmer", "values": {"right_hand_id": sword_id}})
@@ -237,17 +237,17 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(_text(_call(ed, "reference", {"topic": "parts"})).contains("hat starts at z 0"),
 		"the reference says a hat is made from its band up")
 	var bowler := _call(ed, "set_item", {"kind": "hat", "item": hat})
-	var hat_it := ed.wardrobe.item(ed.items.held.item_id)
+	var hat_it := ed.game_file.item(ed.items.held.item_id)
 	t.check(not bool(bowler["isError"]) and hat_it != null and hat_it.is_parts_hat() and hat_it.category == "hat"
 		and is_equal_approx(hat_it.band, 38.0), "set_item makes a hat of parts", _text(bowler))
 
 	at = ed.history._at
 	var gone := _call(ed, "delete", {"what": "item", "id": sword_id})
-	t.check(not bool(gone["isError"]) and ed.wardrobe.item(sword_id) == null
-		and ed.wardrobe.character("farmer").right_hand_id.is_empty() and ed.history._at == at + 1,
+	t.check(not bool(gone["isError"]) and ed.game_file.item(sword_id) == null
+		and ed.game_file.character("farmer").right_hand_id.is_empty() and ed.history._at == at + 1,
 		"delete takes an item away, off every character, as one undo step")
 	_call(ed, "undo")
-	t.check(ed.wardrobe.item(sword_id) != null and ed.wardrobe.character("farmer").right_hand_id == sword_id,
+	t.check(ed.game_file.item(sword_id) != null and ed.game_file.character("farmer").right_hand_id == sword_id,
 		"and undo brings it back, in the hand again")
 	t.check(bool(_call(ed, "delete", {"what": "character", "id": "nobody"})["isError"]), "deleting what is not there is said")
 
@@ -279,12 +279,12 @@ static func _look_undo_save(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(bool(_call(ed, "undo")["isError"]) == false and _text(_call(ed, "undo")).contains("nothing to undo"),
 		"undo with nothing to undo says so")
 	var nowhere := _call(ed, "save")
-	t.check(bool(nowhere["isError"]) and _text(nowhere).contains("path"), "a wardrobe never saved needs a path")
-	t.check(bool(_call(ed, "save", {"path": "my_wardrobe.json"})["isError"]), "a path must be a full path")
+	t.check(bool(nowhere["isError"]) and _text(nowhere).contains("path"), "a game file never saved needs a path")
+	t.check(bool(_call(ed, "save", {"path": "my_game.json"})["isError"]), "a path must be a full path")
 	_call(ed, "set_character", {"id": "farmer", "values": {"mouth": "smile"}})
 	var saved := _call(ed, "save", {"path": SAVE_PATH})
-	var back := Wardrobe.load_from(SAVE_PATH)
-	t.check(not bool(saved["isError"]) and ed.wardrobe.path == SAVE_PATH and not ed.wardrobe.dirty and back != null
+	var back := GameFile.load_from(SAVE_PATH)
+	t.check(not bool(saved["isError"]) and ed.game_file.path == SAVE_PATH and not ed.game_file.dirty and back != null
 		and back.character("farmer").mouth == "smile", "save writes the file, as File > Save does", _text(saved))
 
 
@@ -303,15 +303,15 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 		and (topic.get("rule_forms", {}) as Dictionary).has("instead") and (topic.get("values", {}) as Dictionary).has("kit"),
 		"the reference's topic 'archetypes': the aspects in the order they are rolled, the tab's five steps of how common, "
 		+ "the kit's places, the rules' forms")
-	var listed: Array = _json(_call(ed, "list_wardrobe")).get("archetypes", [])
+	var listed: Array = _json(_call(ed, "list_game")).get("archetypes", [])
 	t.check(listed.size() == 2 and String(listed[0]["id"]) == "people" and String(listed[1]["id"]) == "villager"
-		and String(listed[1]["under"]) == "people", "list_wardrobe has the archetypes as a tree reads", str(listed))
+		and String(listed[1]["under"]) == "people", "list_game has the archetypes as a tree reads", str(listed))
 	var villager := _json(_call(ed, "get_archetype", {"id": "villager"}))
 	var above: Dictionary = villager.get("from_above", {})
 	t.check(JSON.stringify(villager.get("values")) == JSON.stringify(JSON.parse_string(JSON.stringify(
-			ed.wardrobe.archetype("villager").to_json())))
+			ed.game_file.archetype("villager").to_json())))
 		and String(((above.get("people", {}) as Dictionary).get("skin_tone", {}) as Dictionary).get("by", "")) == "people"
-		and (above.get("rules", []) as Array).size() == ed.wardrobe.archetype("people").rules.size()
+		and (above.get("rules", []) as Array).size() == ed.game_file.archetype("people").rules.size()
 		and not (above.get("people", {}) as Dictionary).has("facial_hair"),
 		"get_archetype: what the group says as the file keeps it, and what it takes from above, each with whose it is")
 	var none := _call(ed, "get_archetype", {"id": "pirate"})
@@ -319,8 +319,8 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 
 	# The example file's Soldier, deleted and made again through the tools alone.
 	ed.cancel_pending()
-	ed._replace_wardrobe(Wardrobe.load_from("res://tools/archetype_examples/soldiers_and_farmers.vxwardrobe.json"), "Test start")
-	var w := ed.wardrobe
+	ed._replace_game(GameFile.load_from("res://tools/archetype_examples/soldiers_and_farmers.chargame"), "Test start")
+	var w := ed.game_file
 	var was := {}
 	var rolled := {}
 	for id in ["soldier", "soldier_north", "soldier_south"]:
@@ -379,7 +379,7 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 		"only the values given change; an aspect given as null comes from the group above again; the undo step names "
 		+ "what changed", ed.history.undo_label())
 	_call(ed, "undo")
-	w = ed.wardrobe
+	w = ed.game_file
 	t.check(w.archetype("soldier_north").people.has("skin_tone") and is_equal_approx(w.archetype("soldier_north").common, 1.0),
 		"undo takes it back")
 
@@ -407,7 +407,7 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 			"'from' must be a whole number from -2 to 2", "'wings' is no aspect", "only 'body_type', 'body_build', 'scale', 'eye_size' can be a range",
 			"must give 'glasses' itself", "0 is in the list twice", "'tunic' is no held item", "right hand takes one item, not 2",
 			"two slots of this name", "not \"pocket\"", "with at least one choice", "tunic has no palette \"nope\"",
-			"'spear' is no clothing item or hat", "no item in the wardrobe has a palette \"nope\"",
+			"'spear' is no clothing item or hat", "no item in the game file has a palette \"nope\"",
 			"skin_tone is rolled before glasses", "not 'hair' (hair and facial hair are several values)",
 			"rule 3: 'when' is", "'times' goes with 'not' or 'items'", "rule 4, when body_type: a range",
 			"the kit is rolled after ears", "'dragon' is no item", "'times' is 0.1 (rare)", "age_lines cannot be \"ancient\"",
@@ -416,12 +416,25 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 			missed.append(phrase)
 	t.check(bool(wrong["isError"]) and said.begins_with("Nothing was changed") and missed.is_empty(),
 		"a call with thirty things wrong: every one is said, in words that say what it can be", "not said: %s" % str(missed))
-	t.check(JSON.stringify(ed.wardrobe.to_json()) == file_before and ed.history._entries.size() == steps_now,
-		"and nothing was changed: the wardrobe is as it was, with no undo step")
+	t.check(JSON.stringify(ed.game_file.to_json()) == file_before and ed.history._entries.size() == steps_now,
+		"and nothing was changed: the game file is as it was, with no undo step")
 	t.check(bool(_call(ed, "set_archetype", {"values": {"common": 4.0}})["isError"])
 		and bool(_call(ed, "set_archetype", {"id": "pirate", "values": {"name": "Pirate"}})["isError"])
 		and bool(_call(ed, "set_archetype", {"values": "soldier"})["isError"]),
 		"a new one needs a name; an id that is not there is said; values must be an object")
+	var thirds := _call(ed, "set_archetype", {"values": {"name": "Thirds", "parent": "people", "rules": [
+		{"when": {"body_type": {"from": 60.0}}, "aspect": "ears", "not": ["small"], "times": 0.33},
+		{"when": {"body_type": {"to": 40.0}}, "aspect": "ears", "not": ["large"], "times": 0.67}]}})
+	var thirds_now := ed.game_file.archetype("thirds")
+	var forms := _text(_call(ed, "reference", {"topic": "archetypes"}))
+	t.check(not bool(thirds["isError"]) and thirds_now != null and thirds_now.rules.size() == 2
+		and thirds_now.rules[0]["times"] == Archetype.RULE_TIMES["uncommon"] and thirds_now.rules[1]["times"] == Archetype.RULE_TIMES["less"]
+		and RulesPage.kind_of(thirds_now.rules[0]) == "uncommon" and RulesPage.kind_of(thirds_now.rules[1]) == "less"
+		and forms.contains("uncommon") and forms.contains("less_common") and forms.contains("two thirds as often"),
+		"a rule can be uncommon (times 0.33) or less common (0.67): kept as a third and two thirds, as the Rules page shows them; the reference says both",
+		_text(thirds).left(300))
+	_call(ed, "delete", {"what": "archetype", "id": "thirds"})
+	steps_now = ed.history._entries.size()            # the two steps above: made, and deleted again
 
 	# Rolling: people in words, and a count.
 	var eight := _text(_call(ed, "roll_archetype", {"id": "soldier"}))
@@ -432,7 +445,7 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 	var north_count := 0
 	var spears := 0
 	for n in range(101, 501):
-		var who := ed.wardrobe.roll("soldier", n)
+		var who := ed.game_file.roll("soldier", n)
 		north_count += 1 if who.name == "Northern soldier" else 0
 		spears += 1 if who.right_hand_id == "spear" else 0
 	t.check(many.contains("numbers 101 to 500") and many.contains("Northern soldier %d (" % north_count)
@@ -447,7 +460,7 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 	# Genitals: nobody says, so the count shows the rule; 'body' and 'other' are choices, and a rule asks for a kind.
 	var shape_fem := 0
 	for n in range(101, 501):
-		shape_fem += 1 if ed.wardrobe.roll("soldier", n).genitals == "feminine" else 0
+		shape_fem += 1 if ed.game_file.roll("soldier", n).genitals == "feminine" else 0
 	t.check(many.contains("genitals") and many.contains("feminine %d (" % shape_fem),
 		"the count has what genitals came out as, a kind for each person", "%d feminine" % shape_fem)
 	var shape_steps := ed.history._entries.size()
@@ -459,13 +472,13 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 		"a word genitals cannot be is said, with those they can; so is a rule asking for 'body': a rolled person holds a kind",
 		_text(shape_rule))
 	var shape_mixed := _call(ed, "set_archetype", {"id": "soldier", "values": {"people": {"genitals": [["body", 16.0], ["other", 1.0], ["none", 1.0]]}}})
-	t.check(not bool(shape_mixed["isError"]) and ed.wardrobe.archetype("soldier").people.get("genitals") == [["body", 16], ["other", 1], ["none", 1]]
+	t.check(not bool(shape_mixed["isError"]) and ed.game_file.archetype("soldier").people.get("genitals") == [["body", 16], ["other", 1], ["none", 1]]
 		and (ed.archetypes.rows["genitals"] as ChoiceRow).tick.button_pressed == (ed.archetypes.archetype_id == "soldier"),
 		"a list with 'body', 'other' and a kind is taken, and the tab shows it", _text(shape_mixed).left(200))
 	ed.undo()
 
 	# Keeping one, and looking.
-	var rolled_five := ed.wardrobe.roll("soldier", 5)
+	var rolled_five := ed.game_file.roll("soldier", 5)
 	var kept := _call(ed, "keep_rolled", {"id": "soldier", "number": 5.0})
 	var kept_who := ed.current_character()
 	var as_rolled := rolled_five.to_json()
@@ -474,7 +487,7 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 	as_kept.erase("name")
 	t.check(not bool(kept["isError"]) and kept_who != null and kept_who.name == "%s 5" % rolled_five.name
 		and JSON.stringify(as_kept) == JSON.stringify(as_rolled) and ed.current_tab_title() == "Character"
-		and ed.wardrobe.character(kept_who.id) == kept_who and ed.history.undo_label().begins_with("Claude: keep"),
+		and ed.game_file.character(kept_who.id) == kept_who and ed.history.undo_label().begins_with("Claude: keep"),
 		"keep_rolled: that person, as rolled, is a saved character and the current one, on the Character tab", _text(kept))
 	t.check(bool(_call(ed, "keep_rolled", {"id": "soldier"})["isError"]), "keep_rolled needs a number")
 	var job := ed.mcp.tools.call_tool("look", {"archetype": "farmer", "number": 9.0, "view": "three_quarter"})
@@ -506,7 +519,7 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 		"a close-up of a row, an archetype with a character, no such archetype: said")
 	var deleted := _call(ed, "delete", {"what": "item", "id": "spear"})
 	var holds_spear := false
-	for slot in ed.wardrobe.archetype("soldier").kit:
+	for slot in ed.game_file.archetype("soldier").kit:
 		holds_spear = holds_spear or JSON.stringify(slot).contains("spear")
 	t.check(not bool(deleted["isError"]) and not holds_spear and _text(deleted).contains("archetype's kit"),
 		"an item deleted is out of every archetype's kit, and the answer says so")
@@ -527,7 +540,7 @@ static func _socket(t: TestReport, ed: CharacterEditor) -> void:
 		ed.mcp.poll()
 		if client.get_status() == StreamPeerTCP.STATUS_CONNECTED and not sent:
 			var two := JSON.stringify({"id": 7, "tool": "get_character", "arguments": {"id": "farmer"}}) + "\n" \
-				+ JSON.stringify({"id": "eight", "tool": "list_wardrobe", "arguments": {}}) + "\nnot json\n"
+				+ JSON.stringify({"id": "eight", "tool": "list_game", "arguments": {}}) + "\nnot json\n"
 			client.put_data(two.to_utf8_buffer())
 			sent = true
 		var n := client.get_available_bytes() if client.get_status() == StreamPeerTCP.STATUS_CONNECTED else 0

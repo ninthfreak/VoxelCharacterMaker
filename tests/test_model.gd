@@ -2,20 +2,20 @@
 class_name TestModel
 extends RefCounted
 
-## The wardrobe's model: eye sets, features, the region table, special shapes' settings, the file's versions, and
-## what the starter wardrobe promises (a dress is an outfit, the toga's top leaves a shoulder bare, overalls are one
+## The game file's model: eye sets, features, the region table, special shapes' settings, the file's versions, and
+## what the starter game file promises (a dress is an outfit, the toga's top leaves a shoulder bare, overalls are one
 ## color). The figure built from them is checked in test_lowpoly.gd.
 
 
 static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_eye_sets(t, library)
-	_wardrobe_v2(t)
+	_game_file_v2(t)
 	_regions(t, library)
 	_special_settings(t)
 	_starter_outfits(t, library)
 
 
-static func _figure(library: LowpolyLibrary, w: Wardrobe, body: String, worn: Array, eye_set: String = "",
+static func _figure(library: LowpolyLibrary, w: GameFile, body: String, worn: Array, eye_set: String = "",
 		palette: String = "") -> LowpolyFigure:
 	var req := CharacterRequest.make(body, "round", w)
 	req.worn = worn
@@ -57,8 +57,8 @@ static func _eye_sets(t: TestReport, library: LowpolyLibrary) -> void:
 		"an eye set round-trips")
 
 	t.group("model: an eye palette can give the iris a color of its own")
-	var w := Wardrobe.create_default()
-	t.check(w.eye_set("standard") != null, "the default wardrobe has the standard set")
+	var w := GameFile.create_default()
+	t.check(w.eye_set("standard") != null, "the default game file has the standard set")
 	var set_: EyeSet = w.eye_set("standard")
 	set_.add_palette("blue")
 	set_.set_color_name("blue", EyeSet.ROLE_IRIS, "blue 3")
@@ -69,24 +69,24 @@ static func _eye_sets(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(blue, "the irises take the palette's color, one of the game's")
 
 
-# ---------------------------------------------------------- wardrobe v2 ----
+# ---------------------------------------------------------- game file v2 ----
 
-static func _wardrobe_v2(t: TestReport) -> void:
-	t.group("model: the wardrobe file keeps features and eye sets apart")
-	var w := Wardrobe.create_default()
+static func _game_file_v2(t: TestReport) -> void:
+	t.group("model: the game file keeps features and eye sets apart")
+	var w := GameFile.create_default()
 	var json := w.to_json()
-	t.check_equal(int(json["version"]), Wardrobe.VERSION, "written as the current version")
+	t.check_equal(int(json["version"]), GameFile.VERSION, "written as the current version")
 	t.check((json["features"] as Dictionary).has("face_accessory"), "face accessories have their own section")
 	t.check(((json["features"] as Dictionary)["face_accessory"] as Dictionary).is_empty(),
-		"empty in the starter wardrobe: a beard is two values on the character since version 21")
+		"empty in the starter game file: a beard is two values on the character since version 21")
 	t.check(not (json["items"] as Dictionary).has("long_beard"), "and no long beard among the clothes")
 	t.check(not (json["features"] as Dictionary).has("hair") and not (json["features"] as Dictionary).has("facial_hair"),
 		"hair and facial hair have none: they are a character's own values, not items")
 	t.check((json["eye_sets"] as Dictionary).has("standard"), "eye sets have their own")
 	var once := w.to_text()
-	t.check(Wardrobe.from_json(JSON.parse_string(once)).to_text() == once,
-		"a wardrobe with features and eye sets round-trips")
-	var with_charm := Wardrobe.from_json(JSON.parse_string(once))
+	t.check(GameFile.from_json(JSON.parse_string(once)).to_text() == once,
+		"a game file with features and eye sets round-trips")
+	var with_charm := GameFile.from_json(JSON.parse_string(once))
 	var charm := GarmentItem.create_feature("charm", "Charm", "face_accessory")
 	charm.roles = ["trim"]
 	charm.palettes = {"default": {"trim": "brown 5"}}
@@ -98,7 +98,7 @@ static func _wardrobe_v2(t: TestReport) -> void:
 
 	t.group("model: version 1 files still load")
 	var v1 := {
-		"format": Wardrobe.FORMAT, "version": 1,
+		"format": GameFile.FORMAT, "version": 1,
 		# as such a file spelled it: its own color list under "palette", an item's sets of colors as "colourways"
 		"palette": {"ink": "#262a3a"},
 		"items": {
@@ -111,7 +111,7 @@ static func _wardrobe_v2(t: TestReport) -> void:
 		},
 		"outfits": {"plain": [{"item": "old_hair", "colourway": "default"}, {"item": "old_skirt", "colourway": "default"}]},
 	}
-	var migrated := Wardrobe.from_json(v1)
+	var migrated := GameFile.from_json(v1)
 	if t.check(migrated != null, "a version 1 file loads"):
 		t.check(migrated.item("old_hair") == null and migrated.outfits["plain"] == [{"item": "old_skirt", "palette": "default"}],
 			"its hair item is left out, and so is an outfit's entry for it: hair is a character's own values now")
@@ -161,9 +161,9 @@ static func _special_settings(t: TestReport) -> void:
 		all_built = all_built and SpecialItem.is_built(type)
 	t.check(all_built and not SpecialItem.types().has("shape") and not SpecialItem.is_built("shape"),
 		"the figure builds every type an item can be given; the old drawn shape is not among them")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var cloak := w.item("cloak")
-	var again := Wardrobe.from_json(JSON.parse_string(w.to_text()))
+	var again := GameFile.from_json(JSON.parse_string(w.to_text()))
 	t.check(cloak != null and cloak.special_types().has("hood")
 		and JSON.stringify(again.item("cloak").to_json()) == JSON.stringify(cloak.to_json()),
 		"the cloak's hood keeps its settings in the file")
@@ -179,7 +179,7 @@ static func _special_settings(t: TestReport) -> void:
 			{"type": "shape", "params": {"anchor": "hip", "wrap": true, "mirror": true, "cells": [[0, 0, 0, "hair"]]}}]}
 	var read := GarmentItem.from_json("old", old)
 	t.check_equal(read.special_types(), ["ponytail", "long_beard", "shape"] as Array[String],
-		"one at the nape becomes a ponytail, one under the chin a long beard (which the wardrobe then turns into the "
+		"one at the nape becomes a ponytail, one under the chin a long beard (which the game file then turns into the "
 		+ "character's beard); any other is kept as it was")
 	t.check(JSON.stringify(read.special_params(0)) == JSON.stringify(SpecialItem.default_params("ponytail"))
 		and not (read.special_params(2)["cells"] as Array).is_empty(),
@@ -194,7 +194,7 @@ static func _special_settings(t: TestReport) -> void:
 	t.check(int(SpecialItem.with_defaults("skirt", {"length": "to_ankle"})["flare"]) == 1, "a setting not saved is its default")
 
 
-## A wardrobe file from before version 6: its own color list, "colourways", British spelling. It opens with every
+## A game file from before version 6: its own color list, "colourways", British spelling. It opens with every
 ## color it used as one of the game's 64, and is written back as version 6.
 static func _old_colors(t: TestReport) -> void:
 	t.group("model: a file from before the fixed colors opens with its colors converted")
@@ -202,7 +202,7 @@ static func _old_colors(t: TestReport) -> void:
 	eyes.erase("palettes")
 	eyes["colourways"] = {"default": {"white": "eye_white", "pupil": "eye_dark", "line": "lid"}}
 	var v5 := {
-		"format": Wardrobe.FORMAT, "version": 5,
+		"format": GameFile.FORMAT, "version": 5,
 		"palette": {"ink": "#262a3a", "rust": "#a65430", "ochre": "#ff0000", "mine": "#3a68aa", "hair_grey": "#a0a0a4",
 			"eye_white": "#fafaf8", "eye_dark": "#14141a", "lid": "#462618"},
 		"items": {"coat": {"name": "Coat", "category": "top", "layer": "armour", "roles": ["cloth", "trim"],
@@ -223,7 +223,7 @@ static func _old_colors(t: TestReport) -> void:
 			"facial_id": "beard", "brow_hair": "hair_grey", "worn": [{"item": "coat", "colourway": "red"}]}},
 	}
 	var kept := JSON.stringify(v5)
-	var w := Wardrobe.from_json(v5)
+	var w := GameFile.from_json(v5)
 	if not t.check(w != null, "a version 5 file loads"):
 		return
 	var coat := w.item("coat")
@@ -255,19 +255,19 @@ static func _old_colors(t: TestReport) -> void:
 		"a saved character keeps its brows' color (converted: hair_grey, as it was spelled, is cool gray 3), its skin "
 		+ "tone and what it wears")
 	var text := w.to_text()
-	t.check(int(w.to_json()["version"]) == Wardrobe.VERSION and not text.contains("colourway") and not text.contains("colorway")
+	t.check(int(w.to_json()["version"]) == GameFile.VERSION and not text.contains("colourway") and not text.contains("colorway")
 		and not text.contains("armour") and not text.contains("moustache") and not w.to_json().has("palette"),
-		"saved again it is a version %d file, with none of the old words" % Wardrobe.VERSION)
-	t.check(Wardrobe.from_json(JSON.parse_string(text)).to_text() == text, "which round-trips")
+		"saved again it is a version %d file, with none of the old words" % GameFile.VERSION)
+	t.check(GameFile.from_json(JSON.parse_string(text)).to_text() == text, "which round-trips")
 	t.check(JSON.stringify(v5) == kept, "reading the old file changed nothing in what was read")
 
 	# for a few days the keys were American and the colors still the file's own
-	var between := {"format": Wardrobe.FORMAT, "version": 5, "palette": {"moss": "#607046"},
+	var between := {"format": GameFile.FORMAT, "version": 5, "palette": {"moss": "#607046"},
 		"items": {"hat": {"name": "Hat", "category": "hat", "roles": ["cloth"], "colorways": {"default": {"cloth": "moss"}},
 			"coverage": {}}},
 		"outfits": {"out": [{"item": "hat", "colorway": "default"}]},
 		"characters": {"al": {"name": "Al", "right_hand_colorway": "x", "worn": [{"item": "hat", "colorway": "default"}]}}}
-	var w2 := Wardrobe.from_json(between)
+	var w2 := GameFile.from_json(between)
 	t.check(w2 != null and w2.item("hat").palettes == {"default": {"cloth": "olive 2"}}
 		and w2.outfit("out") == [{"item": "hat", "palette": "default"}] and w2.character("al").right_hand_palette == "x",
 		"a file with colorways (the spelling between) opens the same way")
@@ -276,7 +276,7 @@ static func _old_colors(t: TestReport) -> void:
 # -------------------------------------------------------- starter outfits ----
 
 static func _starter_outfits(t: TestReport, library: LowpolyLibrary) -> void:
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	t.group("model: a dress is an outfit, not an item")
 	t.check(w.item("dress") == null, "there is no one-piece dress item")
 	for outfit in ["dress", "toga", "robe"]:
@@ -301,7 +301,7 @@ static func _starter_outfits(t: TestReport, library: LowpolyLibrary) -> void:
 
 	t.group("model: overalls are an outfit of three pieces in one color")
 	t.check(w.outfit_names().has("overalls") and w.outfit_names().has("shirt and suspenders"),
-		"the starter wardrobe has both outfits", ", ".join(w.outfit_names()))
+		"the starter game file has both outfits", ", ".join(w.outfit_names()))
 	var denim := GameColors.color("blue 3")
 	for id in library.body_ids():
 		var o := _figure(library, w, id, w.outfit("overalls"))

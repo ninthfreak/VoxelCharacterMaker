@@ -11,11 +11,11 @@ extends SceneTree
 ##   xvfb-run -a godot --path . \
 ##       --script res://tools/screenshot_editor.gd -- --out docs/renders --tab Preview
 ##
-##   --open PATH       open this wardrobe file first
-##   --tab NAME        the tab to bring forward (Clothes, Items, Character, Misc)
+##   --open PATH       open this game file first
+##   --tab NAME        the tab to bring forward (Clothes, Items, Character, Archetypes, Animations, Misc)
 ##   --section NAME    a page within it (Item, Regions, Shapes, Colors; Who, Face & hair, Clothes, Held...)
 ##   --name NAME       the file name, without .png
-##   --select ID       select a wardrobe item (in its own section)
+##   --select ID       select a game file item (in its own section)
 ##   --part N          on the Items tab, choose part N (from 0)
 ##   --character ID    make this saved character the current one (the selector in the top row)
 ##   --scroll PIXELS   scroll the page showing down
@@ -103,8 +103,8 @@ func _process(_delta: float) -> bool:
 		var ws: Object = _editor.call("_current")
 		if not _select.is_empty():
 			# Select an item in whichever selection holds its section.
-			var wardrobe: Object = _editor.get("wardrobe")
-			var it: Object = wardrobe.call("item", _select)
+			var game_file: Object = _editor.get("game_file")
+			var it: Object = game_file.call("item", _select)
 			if it != null:
 				var slot := String(it.call("made_on"))      # held items and hats made of parts: the Items tab's
 				var target: Object = null
@@ -128,7 +128,7 @@ func _process(_delta: float) -> bool:
 			var preview: Object = _editor.get("preview")
 			for key in _preview.keys():
 				if String(key) == "outfit":
-					preview.set("worn", (_editor.get("wardrobe") as Object).call("outfit", _preview[key]))
+					preview.set("worn", (_editor.get("game_file") as Object).call("outfit", _preview[key]))
 				elif String(key) == "style":
 					preview.call("_choose_hair_style", String(_preview[key]))
 				elif preview.call("who") != null and String(key) in (preview.call("who") as Object):

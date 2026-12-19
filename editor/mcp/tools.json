@@ -1,7 +1,7 @@
 {
   "server": {"name": "character-maker", "title": "Character Maker", "version": "1"},
   "port": 47391,
-  "instructions": "Character Maker makes the low-poly characters of a JRPG, and the clothes, held items and hats they wear, in the editor the person has open. Every change you make shows in the editor's window at once and is one step of its undo (Ctrl+Z there, or the undo tool). Nothing is written to the file until save, and only when the person wants it saved.\n\nHow to work: call reference for the topic you need before making anything (characters, colors, clothes, parts, archetypes), and list_wardrobe to see what there is. Change one thing at a time and look at the result: the picture is how you know it worked. Colors are always names from the game's fixed list of 64 (reference topic colors), never hex values; a person's skin, hair and eyes have natural colors of their own as well. A character is values, not parts: hair, facial hair, glasses and masks are values on the character, not items. Only clothes, held items and hats are made as items.\n\nArchetypes: a saved character is one person; an archetype is a kind of person the game makes many of (a soldier, a farmer), a recipe that rolls a character from a number, the same number always the same person. Read reference topic archetypes and an archetype there is (get_archetype) before making one. A group under another takes everything from it and says only what differs. How common a choice is, is one of five steps: 1 rare, 2 less, 4 usual, 8 more, 16 most. After a change, look at the archetype for a picture of its people (8, 16 or 24 of them), and count with roll_archetype: whether something is rare cannot be judged from a picture.\n\nUnits and axes for items: 24 units to a meter; x across (+x is the figure's left, the viewer's right from the front), y depth with the front at -y, z up.",
+  "instructions": "Character Maker makes the low-poly characters of a JRPG, and the clothes, held items and hats they wear, in the editor the person has open. Every change you make shows in the editor's window at once and is one step of its undo (Ctrl+Z there, or the undo tool). Nothing is written to the file until save, and only when the person wants it saved.\n\nHow to work: call reference for the topic you need before making anything (characters, colors, clothes, parts, archetypes), and list_game to see what there is. Change one thing at a time and look at the result: the picture is how you know it worked. Colors are always names from the game's fixed list of 64 (reference topic colors), never hex values; a person's skin, hair and eyes have natural colors of their own as well. A character is values, not parts: hair, facial hair, glasses and masks are values on the character, not items. Only clothes, held items and hats are made as items.\n\nArchetypes: a saved character is one person; an archetype is a kind of person the game makes many of (a soldier, a farmer), a recipe that rolls a character from a number, the same number always the same person. Read reference topic archetypes and an archetype there is (get_archetype) before making one. A group under another takes everything from it and says only what differs. How common a choice is, is one of five steps: 1 rare, 2 less, 4 usual, 8 more, 16 most. After a change, look at the archetype for a picture of its people (8, 16 or 24 of them), and count with roll_archetype: whether something is rare cannot be judged from a picture.\n\nUnits and axes for items: 24 units to a meter; x across (+x is the figure's left, the viewer's right from the front), y depth with the front at -y, z up.",
   "tools": [
     {
       "name": "reference",
@@ -16,9 +16,9 @@
       }
     },
     {
-      "name": "list_wardrobe",
-      "title": "What the wardrobe has",
-      "description": "Everything in the open wardrobe by id and name: the characters, the archetypes (as a tree reads: each with the group it stands under and how common it is there), the clothing items (with category, layer and palettes), the hats, the held items, the face accessories, the saved outfits (each a list of worn items), the eye sets, the gas mask palettes and the mask textures. Also the file it is in, whether there are unsaved changes, which character is current and which tab is showing.",
+      "name": "list_game",
+      "title": "What the game file has",
+      "description": "Everything in the open game file by id and name: the characters, the archetypes (as a tree reads: each with the group it stands under and how common it is there), the clothing items (with category, layer and palettes), the hats, the held items, the face accessories, the saved outfits (each a list of worn items), the eye sets, the gas mask palettes and the mask textures. Also the file it is in, whether there are unsaved changes, which character is current and which tab is showing.",
       "inputSchema": {"type": "object", "properties": {}}
     },
     {
@@ -28,7 +28,7 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "id": {"type": "string", "description": "The character's id (list_wardrobe)."}
+          "id": {"type": "string", "description": "The character's id (list_game)."}
         }
       }
     },
@@ -52,7 +52,7 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "id": {"type": "string", "description": "The item's id (list_wardrobe)."}
+          "id": {"type": "string", "description": "The item's id (list_game)."}
         },
         "required": ["id"]
       }
@@ -78,7 +78,7 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "id": {"type": "string", "description": "The archetype's id (list_wardrobe)."}
+          "id": {"type": "string", "description": "The archetype's id (list_game)."}
         },
         "required": ["id"]
       }
@@ -103,7 +103,7 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "id": {"type": "string", "description": "The archetype's id (list_wardrobe)."},
+          "id": {"type": "string", "description": "The archetype's id (list_game)."},
           "number": {"type": "integer", "description": "The first person's number (1 if left out)."},
           "count": {"type": "integer", "description": "How many to roll: 1 to 500 (8 if left out)."}
         },
@@ -117,7 +117,7 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "id": {"type": "string", "description": "The archetype's id (list_wardrobe)."},
+          "id": {"type": "string", "description": "The archetype's id (list_game)."},
           "number": {"type": "integer", "description": "Which of its people: the number above them in the picture."}
         },
         "required": ["id", "number"]
@@ -155,17 +155,17 @@
     {
       "name": "undo",
       "title": "Undo",
-      "description": "Undo the last change to the wardrobe, whoever made it (the same as Ctrl+Z in the editor). Says what was undone.",
+      "description": "Undo the last change to the game file, whoever made it (the same as Ctrl+Z in the editor). Says what was undone.",
       "inputSchema": {"type": "object", "properties": {}}
     },
     {
       "name": "save",
-      "title": "Save the wardrobe",
-      "description": "Write the wardrobe to its file. Only when the person asks for it to be saved. A wardrobe that has never been saved needs a path: a full path to a file ending in .json.",
+      "title": "Save the game file",
+      "description": "Write the game file to its file. Only when the person asks for it to be saved. A game file that has never been saved needs a path: a full path; .chargame is added if it has another ending.",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "path": {"type": "string", "description": "Where to save it, for a wardrobe with no file yet (or to save it somewhere else)."}
+          "path": {"type": "string", "description": "Where to save it, for a game file with no file yet (or to save it somewhere else)."}
         }
       }
     }

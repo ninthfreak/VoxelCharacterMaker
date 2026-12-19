@@ -19,7 +19,7 @@ extends Control
 ## assets/lowpoly/; they are not edited here.
 ##
 ## This shell owns what the tabs share and nothing else: the low-poly library,
-## the one wardrobe file, undo, the unsaved-changes prompt, files, and the
+## the one game file, undo, the unsaved-changes prompt, files, and the
 ## status line. Each tab owns its own preview and its own idea of what to show.
 ## Every preview goes through the same LowpolyAssembler the game uses.
 ##
@@ -39,10 +39,12 @@ const EXPORT_BODY_TIP := "The body shown, at its scale, bare and standing at res
 	+ "Without its head: a peg stands up from the neck."
 const EXPORT_HEAD_TIP := "The head shown, at its scale, bare, as an STL file to 3D print at 1:12, in millimeters. " \
 	+ "A file of its own, with a hole underneath for the body's peg."
+const EXPORT_BLOCKS_TIP := "Into the game's folder: every block as a .glb file of its own in shapes/ (slab-quarter.glb), " \
+	+ "and every material in materials/ (materials.json and a picture each). Files of the same name are replaced."
 ## Printing a child is not made: its neck is too thin for the peg, and its head is drawn smaller than its file.
 const EXPORT_CHILD_UNUSED := "Not for a child: printing a child is not made yet. Switch Child off to print a body or head."
 
-signal wardrobe_replaced
+signal game_replaced
 
 ## Where the last file is remembered. A variable so the tests can point it
 ## elsewhere before the editor starts, rather than overwrite a user's state.
@@ -56,17 +58,23 @@ var mcp: McpService = null
 
 ## The bodies, heads and region table (assets/lowpoly/).
 var library: LowpolyLibrary = null
-var wardrobe: Wardrobe = null
+var game_file: GameFile = null
 var history := EditHistory.new()
 
 var clothes: ClothesWorkspace = null
 var items: ItemsWorkspace = null
 var preview: PreviewWorkspace = null
 var archetypes: ArchetypesWorkspace = null
+var animations: AnimationsWorkspace = null
+var blocks: BlocksWorkspace = null
 var misc: MiscWorkspace = null
+## The Animations tab's body file (the rest pose for motion files that hold none) and the folder a motion file was
+## last brought in from: remembered from one session to the next, with the editor's own state.
+var motion_body := ""
+var motion_dir := ""
 var workspaces: Array = []
 ## The current character: whose look every view shows (owner, 2026-12: "a selector for current character that's
-## always visible and always in the same place"). One of the wardrobe's saved characters, or "" when it has none.
+## always visible and always in the same place"). One of the game file's saved characters, or "" when it has none.
 ## It is CHANGED only on the Character tab; the other tabs make parts, and show them on it.
 var character_id: String = ""
 ## The body and head on the stand: what the tabs that make parts (Clothes, Items) show. They are the current
@@ -140,7 +148,7 @@ var _try_head := ""
 const NO_TRY := 99                   ## no scale is being tried on
 var _try_scale := NO_TRY
 var _plain_scale := 0
-var _plain_body := "male_average"    ## the figure shown when the wardrobe has no character
+var _plain_body := "male_average"    ## the figure shown when the game file has no character
 var _kept_build := 50
 var _kept_body := "male_average"
 var _plain_head := "round"
@@ -171,6 +179,8 @@ var _open_dialog: FileDialog = null
 var _save_dialog: FileDialog = null
 ## Where a file to print is saved, and which one it is: "body" or "head".
 var _export_dialog: FileDialog = null
+## The folder the blocks are exported to (File > Export blocks).
+var _blocks_dialog: FileDialog = null
 var _exporting := ""
 var _export_dir := ""
 var _unsaved_dialog: ConfirmationDialog = null
@@ -179,7 +189,7 @@ var _pending_after_prompt: Callable = Callable()
 ## Which document the open unsaved-changes prompt is about.
 var _prompt_doc := ""
 
-enum FileMenu { NEW, OPEN, SAVE, SAVE_AS, REOPEN_LAST, QUIT, EXPORT_BODY, EXPORT_HEAD }
+enum FileMenu { NEW, OPEN, SAVE, SAVE_AS, REOPEN_LAST, QUIT, EXPORT_BODY, EXPORT_HEAD, EXPORT_BLOCKS }
 enum EditMenu { UNDO, REDO }
 
 
@@ -203,14 +213,17 @@ func _ready() -> void:
 	# The model is loaded BEFORE any control exists: tabs refresh themselves as
 	# they are set up, and must find nothing half-built.
 	var state := _load_state()
-	var last_path := String(state.get("wardrobe_path", ""))
+	var last_path := String(state.get("game_path", state.get("wardrobe_path", "")))   # (the older name)
 	if not last_path.is_empty() and FileAccess.file_exists(last_path):
-		wardrobe = Wardrobe.load_from(last_path)
-	if wardrobe == null:
-		wardrobe = Wardrobe.create_default()
+		game_file = GameFile.load_from(last_path)
+	if game_file == null:
+		game_file = GameFile.create_default()
+	MotionClips.use(game_file)                       # the Animations tab's clips are the game's own
 	_ensure_eye_set()
-	history.reset(wardrobe.to_json())
+	history.reset(game_file.to_json())
 	character_id = String(state.get("character", ""))
+	motion_body = String(state.get("motion_body", ""))
+	motion_dir = String(state.get("motion_dir", ""))
 	_validate_character()
 	_to_own_body()
 
@@ -220,6 +233,7 @@ func _ready() -> void:
 	add_child(mcp)
 	history.changed.connect(_refresh_edit_menu)
 	_refresh_edit_menu()
+	_watch_game()
 	_refresh_title()
 	var last_tab := String(state.get("tab", ""))
 	if not last_tab.is_empty():
@@ -227,13 +241,13 @@ func _ready() -> void:
 	_current().on_shown()
 
 
-## A wardrobe always offers at least the standard eyes as an eye set, so the
+## A game file always offers at least the standard eyes as an eye set, so the
 ## face has something to draw. Not a change the user made, so it
 ## does not mark the file dirty.
 func _ensure_eye_set() -> void:
-	if wardrobe.eye_sets.is_empty():
+	if game_file.eye_sets.is_empty():
 		var standard := EyeSet.standard()
-		wardrobe.eye_sets[standard.id] = standard
+		game_file.eye_sets[standard.id] = standard
 
 
 # ----------------------------------------------------------------------- UI --
@@ -251,8 +265,8 @@ func _build_ui() -> void:
 	var file_popup := _menu_file.get_popup()
 	# Each with its key beside it (the menu takes the key, after a text box has had its chance at it: Ctrl+Z in a
 	# name box undoes the typing).
-	file_popup.add_item("New wardrobe", FileMenu.NEW, KEY_MASK_CMD_OR_CTRL | KEY_N)
-	file_popup.add_item("Open...", FileMenu.OPEN, KEY_MASK_CMD_OR_CTRL | KEY_O)
+	file_popup.add_item("New game", FileMenu.NEW, KEY_MASK_CMD_OR_CTRL | KEY_N)
+	file_popup.add_item("Open game...", FileMenu.OPEN, KEY_MASK_CMD_OR_CTRL | KEY_O)
 	file_popup.add_separator()
 	file_popup.add_item("Save", FileMenu.SAVE, KEY_MASK_CMD_OR_CTRL | KEY_S)
 	file_popup.add_item("Save as...", FileMenu.SAVE_AS, KEY_MASK_CMD_OR_CTRL | KEY_MASK_SHIFT | KEY_S)
@@ -264,6 +278,9 @@ func _build_ui() -> void:
 	file_popup.set_item_tooltip(file_popup.get_item_index(FileMenu.EXPORT_BODY), EXPORT_BODY_TIP)
 	file_popup.add_item("Export head for printing...", FileMenu.EXPORT_HEAD)
 	file_popup.set_item_tooltip(file_popup.get_item_index(FileMenu.EXPORT_HEAD), EXPORT_HEAD_TIP)
+	# The blocks, for the game: a .glb file each (BlockGlb).
+	file_popup.add_item("Export blocks and materials...", FileMenu.EXPORT_BLOCKS)
+	file_popup.set_item_tooltip(file_popup.get_item_index(FileMenu.EXPORT_BLOCKS), EXPORT_BLOCKS_TIP)
 	file_popup.add_separator()
 	file_popup.add_item("Quit", FileMenu.QUIT)
 	file_popup.id_pressed.connect(_on_file_menu)
@@ -335,8 +352,10 @@ func _build_ui() -> void:
 	items = ItemsWorkspace.new()
 	preview = PreviewWorkspace.new()
 	archetypes = ArchetypesWorkspace.new()
+	animations = AnimationsWorkspace.new()
+	blocks = BlocksWorkspace.new()
 	misc = MiscWorkspace.new()
-	workspaces = [clothes, items, preview, archetypes, misc]
+	workspaces = [clothes, items, preview, archetypes, animations, blocks, misc]
 	for ws in workspaces:
 		var w: Workspace = ws
 		w.name = w.title()
@@ -355,8 +374,9 @@ func _build_dialogs() -> void:
 	_open_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	_open_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	_open_dialog.use_native_dialog = true
-	_open_dialog.title = "Open wardrobe"
-	_open_dialog.add_filter("*.json", "Wardrobe file")
+	_open_dialog.title = "Open game"
+	_open_dialog.add_filter("*.%s" % GameFile.EXTENSION, "Game file")
+	_open_dialog.add_filter("*.json", "Older game file (wardrobe)")
 	_open_dialog.file_selected.connect(_do_open)
 	add_child(_open_dialog)
 
@@ -364,8 +384,8 @@ func _build_dialogs() -> void:
 	_save_dialog.file_mode = FileDialog.FILE_MODE_SAVE_FILE
 	_save_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	_save_dialog.use_native_dialog = true
-	_save_dialog.title = "Save wardrobe as"
-	_save_dialog.add_filter("*.json", "Wardrobe file")
+	_save_dialog.title = "Save game as"
+	_save_dialog.add_filter("*.%s" % GameFile.EXTENSION, "Game file")
 	_save_dialog.file_selected.connect(_do_save_as)
 	# A canceled save must drop whatever was waiting on it, or a later save
 	# would carry it out -- quitting, say, long after the user changed their mind.
@@ -395,6 +415,14 @@ func _build_dialogs() -> void:
 	_export_dialog.file_selected.connect(func(path: String) -> void: export_for_printing(_exporting, path))
 	add_child(_export_dialog)
 
+	_blocks_dialog = FileDialog.new()
+	_blocks_dialog.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+	_blocks_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_blocks_dialog.use_native_dialog = true
+	_blocks_dialog.title = "Export blocks and materials: choose the game's folder"
+	_blocks_dialog.dir_selected.connect(func(folder: String) -> void: export_blocks(folder))
+	add_child(_blocks_dialog)
+
 
 func _current() -> Workspace:
 	if _tabs == null or _tabs.current_tab < 0:
@@ -420,9 +448,9 @@ func current_tab_title() -> String:
 
 # ------------------------------------------------------- the current character --
 
-## The character every view shows, or null when the wardrobe has none.
+## The character every view shows, or null when the game file has none.
 func current_character() -> CharacterDef:
-	return wardrobe.character(character_id) if wardrobe != null and not character_id.is_empty() else null
+	return game_file.character(character_id) if game_file != null and not character_id.is_empty() else null
 
 
 ## Pick whose look the views show. Its own body and head go on the stand (a body tried on a part is forgotten).
@@ -443,7 +471,7 @@ func select_character(id: String) -> void:
 ## putting the part it is making on it. With no character, a plain figure.
 func character_request() -> CharacterRequest:
 	var who := current_character()
-	var request := who.make_request(wardrobe) if who != null else CharacterRequest.make(body_id, head_shape, wardrobe)
+	var request := who.make_request(game_file) if who != null else CharacterRequest.make(body_id, head_shape, game_file)
 	request.body_id = body_id
 	request.head_shape = head_shape
 	request.scale = scale_step
@@ -452,10 +480,10 @@ func character_request() -> CharacterRequest:
 
 ## A character that is no longer there (deleted, or undone away) gives way to the first one.
 func _validate_character() -> void:
-	if wardrobe == null:
+	if game_file == null:
 		character_id = ""
-	elif wardrobe.character(character_id) == null:
-		var ids := wardrobe.character_ids()
+	elif game_file.character(character_id) == null:
+		var ids := game_file.character_ids()
 		character_id = ids[0] if not ids.is_empty() else ""
 
 
@@ -475,17 +503,17 @@ func trying_on() -> bool:
 ## The current character as it is, on its own body and head (the Character tab). With no character, a plain figure.
 func own_request() -> CharacterRequest:
 	var who := current_character()
-	return who.make_request(wardrobe) if who != null else CharacterRequest.make(body_id, head_shape, wardrobe)
+	return who.make_request(game_file) if who != null else CharacterRequest.make(body_id, head_shape, game_file)
 
 
 ## The selector says who is current, and is grayed out where the tab showing shows no character.
 func refresh_character_pick() -> void:
-	if _who_pick == null or wardrobe == null:
+	if _who_pick == null or game_file == null:
 		return
-	_who_ids = wardrobe.character_ids()
+	_who_ids = game_file.character_ids()
 	_who_pick.clear()
 	for id in _who_ids:
-		_who_pick.add_item(wardrobe.character(id).name)
+		_who_pick.add_item(game_file.character(id).name)
 	if _who_ids.is_empty():
 		_who_pick.add_item("(none yet)")
 	var at := _who_ids.find(character_id)
@@ -501,15 +529,15 @@ func refresh_character_pick() -> void:
 
 # -------------------------------------------------------------- documents --
 
-## Panels call this after changing the wardrobe: undo entry, dirty flag, and a
+## Panels call this after changing the game file: undo entry, dirty flag, and a
 ## refreshed preview in the tab that made the change. The other tabs catch up
 ## when they are next shown.
 func commit(label: String, from: Workspace = null, merge: bool = false) -> void:
-	if wardrobe == null:
+	if game_file == null:
 		return
-	wardrobe.mark_dirty()
-	if not history.commit(label, wardrobe.to_json(), merge):
-		note_edit(DOC_WARDROBE)
+	game_file.mark_dirty()
+	if not history.commit(label, game_file.to_json(), merge):
+		note_edit(DOC_GAME_FILE)
 	var was := character_id
 	_validate_character()
 	if character_id != was:                          # the edit removed the current character: another is, for every tab
@@ -573,22 +601,28 @@ func status_hint() -> String:
 	return _hint.text if _hint != null else ""
 
 
+## The title says "edited" as soon as the game file changes, a clip put in it too (MotionClips.write).
+func _watch_game() -> void:
+	if game_file != null and not game_file.changed.is_connected(_refresh_title):
+		game_file.changed.connect(_refresh_title)
+
+
 func _refresh_title() -> void:
 	if _title == null:
 		return
 	_title.text = "%s%s" % [
-		wardrobe.display_path() if wardrobe != null else "(no wardrobe)",
-		" - edited" if wardrobe != null and wardrobe.dirty else ""]
+		game_file.display_path() if game_file != null else "(no game file)",
+		" - edited" if game_file != null and game_file.dirty else ""]
 
 
 # ------------------------------------------------------------------- undo ----
 #
-# One document is edited: the wardrobe (clothes, features, eye sets), with its
+# One document is edited: the game file (clothes, features, eye sets), with its
 # snapshot history. The timeline records the edits in order, so the Edit menu
 # names exactly what Ctrl+Z will reverse. (It once also held a body or head
 # open in the voxel Bodies tab, and can hold another document again.)
 
-const DOC_WARDROBE := "wardrobe"
+const DOC_GAME_FILE := "game_file"
 
 var _timeline: Array[String] = []
 var _timeline_at := -1  ## index of the most recent edit still applied
@@ -690,22 +724,27 @@ func redo() -> bool:
 
 
 func _apply_snapshot(doc: String, snapshot: Dictionary) -> void:
-	if snapshot.is_empty() or doc != DOC_WARDROBE:
+	if snapshot.is_empty() or doc != DOC_GAME_FILE:
 		return
-	var restored := Wardrobe.from_json(snapshot)
+	var restored := GameFile.from_json(snapshot)
 	if restored == null:
 		return
-	restored.path = wardrobe.path
+	restored.path = game_file.path
+	restored.clips = game_file.clips                 # clips are not undone (MotionClips.write)
+	restored.textures = game_file.textures           # every picture brought in stays; the materials name theirs
+	restored.on_disk = game_file.on_disk
 	restored.dirty = true
-	wardrobe = restored
-	_announce_wardrobe()
+	game_file = restored
+	_announce_game()
 
 
-## Everything that shows the wardrobe has to look again.
-func _announce_wardrobe() -> void:
+## Everything that shows the game file has to look again.
+func _announce_game() -> void:
+	MotionClips.use(game_file)
+	_watch_game()
 	_validate_character()                            # the character may be one that is no longer there
 	refresh_character_pick()
-	wardrobe_replaced.emit()
+	game_replaced.emit()
 	var ws := _current()
 	if ws != null:
 		ws.on_shown()
@@ -719,7 +758,7 @@ func _on_file_menu(id: int) -> void:
 	match id:
 		FileMenu.NEW:
 			var start_new := func() -> void:
-				_replace_wardrobe(Wardrobe.create_default(), "New wardrobe")
+				_replace_game(GameFile.create_default(), "New game")
 			guard_unsaved(start_new)
 		FileMenu.OPEN:
 			var show_open := func() -> void: _open_dialog.popup_centered_ratio(0.6)
@@ -727,11 +766,11 @@ func _on_file_menu(id: int) -> void:
 		FileMenu.SAVE:
 			_save_current()
 		FileMenu.SAVE_AS:
-			_save_dialog.current_file = wardrobe.path.get_file() if not wardrobe.path.is_empty() \
-				else "wardrobe.%s" % Wardrobe.DEFAULT_EXTENSION
+			_save_dialog.current_file = game_file.path.get_file() if not game_file.path.is_empty() \
+				else "new game.%s" % GameFile.EXTENSION
 			_save_dialog.popup_centered_ratio(0.6)
 		FileMenu.REOPEN_LAST:
-			var last := String(_load_state().get("wardrobe_path", ""))
+			var last := String(_load_state().get("game_path", ""))
 			if last.is_empty():
 				_message("No previous file to reopen.")
 				return
@@ -750,11 +789,17 @@ func _on_file_menu(id: int) -> void:
 			_export_dialog.title = "Export the body for printing" if _exporting == "body" else "Export the head for printing"
 			_export_dialog.current_file = PrintExport.body_file_name(body, int(shown[2])) if _exporting == "body" \
 				else PrintExport.head_file_name(head, int(shown[2]))
-			if _export_dir.is_empty() and wardrobe != null and not wardrobe.path.is_empty():
-				_export_dir = wardrobe.path.get_base_dir()
+			if _export_dir.is_empty() and game_file != null and not game_file.path.is_empty():
+				_export_dir = game_file.path.get_base_dir()
 			if not _export_dir.is_empty():
 				_export_dialog.current_dir = _export_dir
 			_export_dialog.popup_centered_ratio(0.6)
+		FileMenu.EXPORT_BLOCKS:
+			if _export_dir.is_empty() and game_file != null and not game_file.path.is_empty():
+				_export_dir = game_file.path.get_base_dir()
+			if not _export_dir.is_empty():
+				_blocks_dialog.current_dir = _export_dir
+			_blocks_dialog.popup_centered_ratio(0.6)
 
 
 ## The File menu as it opens: printing is grayed out for a child (not made), and says why.
@@ -804,6 +849,24 @@ func export_for_printing(what: String, path: String) -> bool:
 	return true
 
 
+## Into the game's folder (File > Export blocks and materials): every block as a .glb file of its own in `shapes/`,
+## and every material in `materials/` (BlockMaterial.export_all), as the game's renderer plan lays them out. A block
+## that breaks the game's rules for a block file is left out, and the message says which and why. Returns
+## {"blocks": BlockGlb.export_all's, "materials": BlockMaterial.export_all's}, each {"written", "refused"}.
+func export_blocks(folder: String) -> Dictionary:
+	_export_dir = folder
+	var blocks_done := BlockGlb.export_all(game_file, folder.path_join("shapes"))
+	var materials_done := BlockMaterial.export_all(game_file, folder)
+	var refused: Array = (blocks_done["refused"] as Array) + (materials_done["refused"] as Array)
+	var said := "Wrote %d blocks into shapes/ and %d materials into materials/" % [
+		(blocks_done["written"] as Array).size(), game_file.materials.size() - (materials_done["refused"] as Array).size()]
+	if refused.is_empty():
+		set_status_hint(said)
+	else:
+		_message("%s. Left out %d:\n%s" % [said, refused.size(), "\n".join(PackedStringArray(refused))])
+	return {"blocks": blocks_done, "materials": materials_done}
+
+
 ## Quit, after asking about anything unsaved. File > Quit and the window's
 ## close button both come here.
 func _quit_when_safe() -> void:
@@ -814,65 +877,60 @@ func _quit_when_safe() -> void:
 	guard_unsaved(quit_now)
 
 
-func _replace_wardrobe(new_wardrobe: Wardrobe, label: String) -> void:
-	wardrobe = new_wardrobe
+func _replace_game(new_game: GameFile, label: String) -> void:
+	game_file = new_game
 	_ensure_eye_set()
-	history.reset(wardrobe.to_json(), label)
-	forget_edits(DOC_WARDROBE)
+	history.reset(game_file.to_json(), label)
+	forget_edits(DOC_GAME_FILE)
 	character_id = ""                                # another file: its first character, on its own body
 	_validate_character()
 	_to_own_body()
 	for ws in workspaces:
 		(ws as Workspace).start_fresh()
-	_announce_wardrobe()
+	_announce_game()
 
 
 func _save_current() -> void:
-	if wardrobe == null:
+	if game_file == null:
 		return
-	if wardrobe.path.is_empty():
+	if game_file.path.is_empty():
 		_on_file_menu(FileMenu.SAVE_AS)
 		return
-	var err := wardrobe.save_to()
+	var err := game_file.save_to()
 	if err.is_empty():
-		_after_wardrobe_saved()
+		_after_game_saved()
 	else:
 		cancel_pending()
 		_message("Could not save: %s" % err)
 
 
-## Save the wardrobe to its file, or to `path` (".json" added if it has no such ending), as File > Save does. Returns
-## "" or what went wrong. (Claude saves through this: McpTools.)
-func save_wardrobe(path: String = "") -> String:
-	if wardrobe == null:
-		return "there is no wardrobe"
+## Save the game file to its file, or to `path` (".chargame" added if it has no such ending), as File > Save does.
+## Returns "" or what went wrong. (Claude saves through this: McpTools.)
+func save_game(path: String = "") -> String:
+	if game_file == null:
+		return "there is no game file"
 	var target := path
-	if not target.is_empty() and not target.ends_with(".json"):
-		target += ".json"
-	if target.is_empty() and wardrobe.path.is_empty():
+	if target.is_empty() and game_file.path.is_empty():
 		return "it has never been saved, so it needs a path"
-	var err := wardrobe.save_to(target)
+	var err := game_file.save_to(target)
 	if err.is_empty():
-		_after_wardrobe_saved()
+		_after_game_saved()
 	return err
 
 
 func _do_save_as(path: String) -> void:
-	var target := path
-	if not target.ends_with(".json"):
-		target += ".json"
-	var err := wardrobe.save_to(target)
+	var err := game_file.save_to(path)
 	if err.is_empty():
-		_after_wardrobe_saved()
+		_after_game_saved()
 	else:
 		cancel_pending()
 		_message("Could not save: %s" % err)
 
 
-func _after_wardrobe_saved() -> void:
+func _after_game_saved() -> void:
 	_save_state()
 	_refresh_title()
-	set_status_hint("Saved %s" % wardrobe.display_path())
+	set_status_hint("Saved %s" % game_file.display_path())
 	# If this save was the "Save first" answer to a prompt, carry on with what
 	# the prompt was guarding. A file dialog answers later than the prompt
 	# does, so this is the only place that can.
@@ -880,25 +938,27 @@ func _after_wardrobe_saved() -> void:
 
 
 func _do_open(path: String) -> void:
-	var loaded := Wardrobe.load_from(path)
+	var loaded := GameFile.load_from(path)
 	if loaded == null:
-		_message("Could not open %s.\n%s" % [path.get_file(), JsonIO.last_error()])
+		_message("Could not open %s.\n%s" % [path.get_file(), GameFile.last_error()])
 		return
-	loaded.path = path
-	_replace_wardrobe(loaded, "Opened %s" % path.get_file())
+	_replace_game(loaded, "Opened %s" % path.get_file())
 	_save_state()
-	set_status_hint("Opened %s" % wardrobe.display_path())
+	if loaded.path != path:                          # an older file: saved as a .chargame beside it
+		set_status_hint("An older file: Save writes %s beside it, with the starter clips" % loaded.path.get_file())
+	else:
+		set_status_hint("Opened %s" % game_file.display_path())
 
 
 # ----------------------------------------------------------- unsaved guard --
 
 ## Run `action` once it is safe to lose what it would discard: with unsaved
-## changes to the wardrobe, the user is asked first. Every way out of the
+## changes to the game file, the user is asked first. Every way out of the
 ## prompt either resumes the action or drops it.
 func guard_unsaved(action: Callable) -> void:
-	if wardrobe != null and wardrobe.dirty:
+	if game_file != null and game_file.dirty:
 		_pending_after_prompt = action
-		_prompt(DOC_WARDROBE, "%s has unsaved changes." % wardrobe.display_path())
+		_prompt(DOC_GAME_FILE, "%s has unsaved changes." % game_file.display_path())
 		return
 	action.call()
 
@@ -990,8 +1050,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				if tab != null and tab.handle_shortcut(key):
 					accept_event()
 		return
-	# Number keys pick the camera views of whichever tab is showing.
+	# A tab's own keys (the Blocks tab's Q and E), then the number keys, which pick the camera views of whichever tab
+	# is showing.
 	var ws := _current()
+	if ws != null and ws.handle_key(key):
+		accept_event()
+		return
 	if ws != null and ws.view.handle_key(event):
 		accept_event()
 
@@ -1000,10 +1064,21 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _save_state() -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("editor", "wardrobe_path", wardrobe.path if wardrobe != null else "")
+	cfg.set_value("editor", "game_path", game_file.on_disk if game_file != null else "")
 	cfg.set_value("editor", "tab", current_tab_title())
 	cfg.set_value("editor", "character", character_id)
+	cfg.set_value("editor", "motion_body", motion_body)
+	cfg.set_value("editor", "motion_dir", motion_dir)
 	cfg.save(state_path)
+
+
+## The Animations tab's body file and the folder motion files come from, kept for the next session.
+func remember_motion(body: String, dir: String) -> void:
+	if body == motion_body and dir == motion_dir:
+		return
+	motion_body = body
+	motion_dir = dir
+	_save_state()
 
 
 func _load_state() -> Dictionary:

@@ -61,7 +61,7 @@ func _run() -> void:
 	for ws in ed.workspaces:
 		(ws as Workspace).view.lowpoly_rig.rebuilt.connect(_count)
 	var library := ed.library
-	var w := ed.wardrobe
+	var w := ed.game_file
 
 	print("\nbuilding a figure (LowpolyAssembler.assemble), no editor:")
 	var cases := {
@@ -115,7 +115,7 @@ func _run() -> void:
 	rig.free()
 
 	print("\nan edit's bookkeeping:")
-	_time("the wardrobe as JSON (taken on every edit, for undo)", func() -> void: w.to_json())
+	_time("the game file as JSON (taken on every edit, for undo)", func() -> void: w.to_json())
 	_time("the undo history's commit (JSON taken and kept)", func() -> void: ed.history.commit("bench", w.to_json()))
 
 	print("\nthe editor:")

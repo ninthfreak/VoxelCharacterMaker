@@ -5,7 +5,7 @@ the bodies and heads, and the Python that makes, dresses, poses and checks them.
 five phases (owner's go-ahead, 2026-11; `docs/NOTES.md` 4t to 4y), all done: the game reads the bodies, heads and
 region table from `assets/lowpoly/`, dresses them in clothing made of regions, straps, skirts and capes,
 grows hair and facial hair on them and draws their faces (`core/lowpoly/`), and draws them bending, with their hanging
-cloth following cloth bones (`runtime/lowpoly_rig.gd`). The editor's five tabs (Clothes, Items, Character, Archetypes, Misc)
+cloth following cloth bones (`runtime/lowpoly_rig.gd`). The editor's six tabs (Clothes, Items, Character, Archetypes, Animations, Misc)
 show them, and a click on the figure picks a region; the Items tab makes held items (`held.py`). The voxel system was removed in phase 5.
 
 Godot ignores this folder (`.gdignore`), so nothing here is imported into the project.
@@ -78,12 +78,21 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
   none; the game's value can also say "the same as the body type", which is what a character starts with. Real
   polygons in the skin's color, placed from the body, following the pelvis alone, and there only while the skin at
   the middle of the hips is bare: anything worn over the hips leaves none. Never on a child. For the game to blur.
+- **A child's underpants** (owner, 2026-12: "brief style underpants as a permanent part of the child skin"; `skin.py`
+  `BRIEFS`, `dress.py`): the four regions of the child's hips are drawn in the game's white wherever they are bare.
+  The child's own skin in another color, not an item and not a mark: rounded and bending as the body does, at no cost
+  in triangles; trousers and a skirt cover them. Nobody else has them. Checked by `check_child.py`, when asked.
+- **A child never has facial hair** (owner, 2026-12: "This combination should never work"; `dress.py`
+  `CHILD_HAS_NO`): on the child's body the facial hair and the hanging beard asked for are left out.
+- **A child never has age lines** (owner, 2026-12: "no age lines on a child"; `dress.py`): on the child's body
+  the age asked for is taken as none, on the face and on the body.
 - **A full-face mask is the character's own values** (owner, 2026-12): a texture and a color (`mask.py`). Two flat
   plates at the face's angle, 0.6 in front of it, eye holes; hockey paints black dots on it (no holes). Cut into
-  straight-sided strips so that Python and the game make the same corners. A painted texture (made on the editor's
-  Misc tab, kept in the wardrobe) is a grid of 0.5 squares over the plates; each row's run of one color on one plate
-  is a rectangle, cut to the strips where it is not wholly on the front (`paint_flat`), its own colors over the
-  mask's.
+  straight-sided strips so that Python and the game make the same corners. A painted texture (brought into the editor's
+  Misc tab as a PNG, kept in the game file) is a picture of 128 by 120 pixels laid over the plates. It makes no shape:
+  the game draws it on the plates' front pieces and their edge, each corner saying where in the picture it is
+  (`picture_places`, which the expected file holds Godot to). The sheets here do not draw it: a painted mask is its own
+  color on them.
 - **A gas mask is the same values with style "gas"** (owner, 2026-12): the full face's plates with a round eyepiece
   each (rim and tinted glass), their edge sealed back to the face, a snout and a huge ribbed can, two straps painted
   round the head (`mask.py` gas_pieces). The seal and the straps find the head by level rays (`_cast`): here on the
@@ -97,24 +106,24 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 |---|---|
 | Clay bodies (the smooth forms the bodies are cut from) | feminine average (approved), masculine average (first pass, "decent"), androgynous average (2026-12; its shape approved as a mock-up); slim, heavy and short of each, made from the averages: a first pass for the owner to judge (`renders/bodies_builds_clay.png`) |
 | Bodies cut on the clothing regions | all twelve: slim, average, heavy and short, each of the three body types (`renders/bodies_builds.png`). 492 polygons (962 triangles) each without a head, and the same corners and polygons on all twelve: each is the feminine average with its corners moved |
-| The child (owner, 2026-12): one body, slightly before puberty, androgynous; the character's scale makes one younger | built in Python (`clay.CHILD`, `body.py` `CHILD`, `body_child.json`): the thin androgynous adult's proportions, 0.72 as tall below the neck (the neck itself full height), narrower, shoulders a little broader for straps, a plain chest and a flat seat; any head at 90%, drawn smaller with all that follows it (`pose.transforms` `head_scale`). Its own polygons; not a key body, not mixed. Checked only when asked (`check_child.py`). In the game and the editor: a Child switch on the character (wardrobe file version 26; body type, build and Short kept under it and grayed out), the head at 90% in the rig (`LowpolyPose.transforms`, `LowpolyRig`); not printed (`docs/NOTES.md` 4zzzzd) |
+| The child (owner, 2026-12): one body, slightly before puberty, androgynous; the character's scale makes one younger | built in Python (`clay.CHILD`, `body.py` `CHILD`, `body_child.json`): the thin androgynous adult's proportions, 0.72 as tall below the neck (the neck itself full height), narrower, shoulders a little broader for straps, a plain chest and a flat seat; any head at 90%, drawn smaller with all that follows it (`pose.transforms` `head_scale`). Its own polygons; not a key body, not mixed. Checked only when asked (`check_child.py`). In the game and the editor: a Child switch on the character (game file version 26; body type, build and Short kept under it and grayed out), the head at 90% in the rig (`LowpolyPose.transforms`, `LowpolyRig`); not printed (`docs/NOTES.md` 4zzzzd) |
 | Bodies in between the twelve (owner, 2026-12: two sliders and a switch) | done, in Python (`body.py` `mix`, `body_data`) and the game (`LowpolyLibrary.body_at`), which agree bit for bit: a body type (feminine 0, androgynous 50, masculine 100), a build (slim 0, average 50, heavy 100) and short or not; the twelve are the key bodies (`renders/bodies_between.png`) |
 | A character's scale (owner, 2026-12): the whole figure 4% bigger or smaller a step, -2 to 2 | done in the game only: the rig draws the figure at that size, and nothing is built differently, so Python has no twin of it (it does not read saved characters) |
 | Region map on the bodies (32 a side, the same bands as the voxel bodies) | done, checked. At the voxel bodies' heights on every body but the short ones, which have the same bands lower |
 | Joints: one bending skin over the same 11 parts, and the ankle and the wrist (15 parts) | done: every corner's shares and every pivot are in the body files; posed in Python. The feet turn at the ankle (owner, 2026-12): docs/NOTES.md 4zzq; the hands at the wrist (2026-12): 4zzzl |
-| Ordinary garments from the wardrobe file (regions, roles, bulk, mirror, layering) | built in Python, on all twelve bodies; they bend with the body |
+| Ordinary garments from the game file (regions, roles, bulk, mirror, layering) | built in Python, on all twelve bodies; they bend with the body |
 | Clothing layers (underclothes, clothes, outerwear, armor, over everything) | built in Python (`dress.py`, rule 6) and in the game, checked polygon for polygon; the highest layer shows, at the thickness of the thickest thing worn there |
 | Special shapes: straps, skirt, cape | built, with every setting the voxel ones have; all seven starter outfits dress all twelve bodies, in every test pose (`renders/special_shapes.png`, `renders/special_shapes_moving.png`, `renders/bodies_builds.png`) |
-| Facial hair: four areas of the face, each none, stubble, short, medium or long | built, on every head; colors follow the hair and the skin as in the game (`renders/facial_hair.png`). The parts and the length are the game's own settings now (wardrobe file and editor); its three facial hair items were converted to them |
+| Facial hair: four areas of the face, each none, stubble, short, medium or long | built, on every head; colors follow the hair and the skin as in the game (`renders/facial_hair.png`). The parts and the length are the game's own settings now (game file and editor); its three facial hair items were converted to them |
 | Special shapes: hood, and the shapes of their own (ponytail, bun, horns, pauldrons) | built, in Python and the game, checked against each other (`renders/hood.png`, `renders/shape_types.png`). The old drawn shape is kept in a file but not drawn |
 | A beard that hangs: how far (none, 1 to 5) and its tip (blunt to pointed, or spreading), the character's own; from the whole jaw with hair on the cheeks, else from the chin | built, in Python (`drawn.beard`) and the game, checked polygon for polygon (`renders/beards_hanging.png`). One piece with the facial hair it grows from since 2026-12 (`docs/NOTES.md` 4zzzt); spreading, Karl Marx's, since 2026-12 (4zzzu). It replaced the long beard item |
 | Hats made of parts (owner, 2026-12): made on the Items tab as a held item is, worn on the head, fitted to each head and the hair under it at its band height | built, in Python (`hat.py`) and the game (`LowpolyHat`), checked corner for corner; eight sample hats (`sample_hats.py`, `renders/hats.png`; SPEC 7.6, `docs/NOTES.md` 4zzzq). Hats made of regions are as they were |
 | A ring (owner, 2026-12): a part of a hat or held item drawn 3 to 24 times round the middle, each copy turned with it; mirrored, halfway round and mirrored back; on a hat on the opening's oval | built (`held.py` `ring_copies`, `HeldItemShape.ring_copies`), checked corner for corner; the sample crown and laurel wreath are rings (SPEC 7.6, `docs/NOTES.md` 4zzzzc) |
-| A suit (owner, 2026-12): an open front (a V to a button, lapels that roll, the fronts parted below it), a shirt's collar, a necktie or a bow tie, and tails | built, in Python (`front.py`, cut into the torso's front polygons) and the game (`LowpolyFront`), checked corner for corner; a suit is an outfit of ordinary items, and the starter wardrobe has a dress shirt, two ties, a waistcoat, a suit jacket, a tailcoat and the outfits "suit" and "white tie" (`renders/suits.png`; SPEC 7.7, `docs/NOTES.md` 4zzzr). A cut adds about a third to the figure's polygons |
+| A suit (owner, 2026-12): an open front (a V to a button, lapels that roll, the fronts parted below it), a shirt's collar, a necktie or a bow tie, and tails | built, in Python (`front.py`, cut into the torso's front polygons) and the game (`LowpolyFront`), checked corner for corner; a suit is an outfit of ordinary items, and the starter game file has a dress shirt, two ties, a waistcoat, a suit jacket, a tailcoat and the outfits "suit" and "white tie" (`renders/suits.png`; SPEC 7.7, `docs/NOTES.md` 4zzzr). A cut adds about a third to the figure's polygons |
 | Hair: a cut (four areas of the scalp, each none, stubble, buzz, short, medium or long), a front, a back, something on top | built, on every head, in Python (`hair.py`) and the game (`LowpolyHair`), checked polygon for polygon; the character's own values, with 13 stock styles that are named sets of them (`renders/hair.png`). There is no hair item |
 | Edge style (soft / hard) | built (owner, 2026-12): a hard item is drawn flat, every polygon one shade with crisp edges, on the smooth figure, and left out of its neighbors' smooth shades (`dress.py` rule 7 marks its polygons and cloth `hard`; `pose.py` puts them in a group of their own; `picture.py` and the game's rig give them their own normals). Shaped and bent as a soft one. The boots and the sample helmet are hard (`renders/hard.png`; `docs/NOTES.md` 4zzzx) |
 | Heads | all five (round, boxy, diamond, strong, heart) as rounded forms, bolder since 2026-12 and each about the round head's volume, the face's lower outer corners cut: 128 polygons each on a character (104, and 12 an octagon ear, 11 a pointed one; the file has every kind of ear, 198), same layout; any head goes on any body (`renders/head_shapes.png`; `docs/NOTES.md` 4zzzk) |
-| Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the wardrobe's eye sets and their palettes, the game's twelve lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
+| Faces: eyes, lids, lashes, eyebrows, skin tones | built: oval eyes from the game file's eye sets and their palettes, the game's twelve lid states, lids from the skin tone, a thin lash line, eyebrows from the hair, all six skin tones (`renders/faces.png`) |
 | A character's ears (owner, 2026-12): usual, small, large or pointed | built: an upright thin octagon, 2.4, 1.8 or 3.12 tall, or the usual one drawn up into a point, on every head (`heads.py`, `renders/ears.png`; `docs/NOTES.md` 4zzzg, 4zzzh); glasses rest on it (on a pointed one, on the edge under the point) and a gas mask's straps go round it |
 | A character's eye size (owner, 2026-12): a step smaller or larger, 10% a step | built: `faces.size_of`, the eye grown about its own middle, a brow that would leave the flat of the face brought down onto it; glasses and masks unchanged (`renders/eye_sizes.png`; `docs/NOTES.md` 4zzze) |
 | A character's long eyelashes (owner, 2026-12): a yes or no | built: `faces.LONG_LASH`, `FLICKS`, the line 1.25 times as thick and three flicks at its outer end, following the lid; nothing of an eye past the side of the flat face (`renders/lashes.png`; `docs/NOTES.md` 4zzzi) |
@@ -123,7 +132,7 @@ Godot ignores this folder (`.gdignore`), so nothing here is imported into the pr
 | Genitals (owner, 2026-12): the character's own choice, masculine, feminine or none | built: `skin.py` `shape`, two lathed shapes or a mound with a line, placed from the hips band and the body's own skin, on the pelvis alone, shown only where the skin at the middle of the hips is bare; 66 or 52 triangles (`renders/skin_marks.png` row 6; `docs/NOTES.md` 4zzzzk) |
 | Colors | the game's fixed 64 (Resurrect 64, by Kerrie Lake), read from the game by name; skin, hair color and eye color belong to the character: each a natural one (six skin tones, twelve hair colors, six eye colors, with values of their own) or any of the 64, with the lid, brow, stubble and mouth colors worked out by the game for each (`renders/colors.png`: every color with its name, the natural colors, the starter outfits) |
 | The mouth | a first pass: a short line, straight or curved, or a small open oval (four: neutral, smile, frown, open). New here; the voxel faces have none. The game's table of them is `core/mouths.gd`, next to the lid states; which mouth goes with which lid state is open |
-| Held items: parts placed, turned and sized; held at the palm, riding the hand (which turns at the wrist), the hand closed into a fist; held in both hands by a second grip (`both_hands`: the other arm reaches, the main arm gives); carried at a hip or on the back from a hang point | built in Python (`held.py`) and in the game (`core/held_item_shape.gd`), checked corner for corner; the editor's Items tab makes them |
+| Held items: parts placed, turned and sized; held at the palm, riding the hand (which turns at the wrist), the hand closed into a fist; held in both hands by a second grip (`both_hands`: the other arm reaches, the main arm gives); aimed (`aimed`: standing sideways, the gun under the cheek); carried at a hip or on the back from a hang point | built in Python (`held.py`) and in the game (`core/held_item_shape.gd`), checked corner for corner; the editor's Items tab makes them |
 | Building polygons in Godot (assembler, editor, runtime) | done (all five phases): bodies and heads bending on a skeleton; clothing and hair made of regions (`LowpolyAssembler`); faces and facial hair (`LowpolyFace`, `LowpolyFacialHair`); straps, skirts and capes (`LowpolyShapes`), skirts and capes laid standing and following cloth bones (`LowpolyCloth`, `LowpolyPose`); all of it in full precision; the editor's tabs, flat or smooth shading, picking regions on polygons, a mouth picker. Godot's posed corners, dressed polygons, faces and laid cloth are checked against the Python's. The voxel code is gone |
 
 ## How a body is made
@@ -253,7 +262,7 @@ made on the head's own points, follow it; no eye at any size reaches it (`check.
 
 What is shown is the voxel faces' own, and comes from the game each time (`game.py`), not from a copy here:
 
-- **An eye set** is the open eye, drawn once for each eye in the eye box's cells, in the wardrobe file. What is
+- **An eye set** is the open eye, drawn once for each eye in the eye box's cells, in the game file. What is
   taken from the drawing is how much of the box it fills and where its iris sits.
 - **Eye color** is the character's own (a natural one, or one of the 64): the eye set's iris takes it. The pupil in
   the middle of the iris is black in every eye.
@@ -313,7 +322,7 @@ whole face lies at one small height off the head. A pair of eyes with their brow
 triangles); a mouth is 2 to 6.
 
 **Facial hair** (`facial_hair.py`) is four areas of the face, each with a length of its own or none (owner's design).
-The areas that have the same length are cut and claimed together, shortest length first (`Wardrobe.beard` in
+The areas that have the same length are cut and claimed together, shortest length first (`GameFile.beard` in
 `dress.py`, `LowpolyFacialHair.whiskers` in the game):
 
 - **mustache**: above the mouth, in one of four shapes (`MUSTACHES`; the character's `mustache_shape`): full (the
@@ -393,7 +402,7 @@ where the mustache is. Its color is the character's hair color, bald or not.
 
 In the game these are four values of a saved character (`mustache`, `sideburns`, `goatee`, `cheeks`, and the
 mustache's `mustache_shape`; the names and lengths are in `core/specials/facial_hair_settings.gd`), and there is no
-facial hair item. Here, `Wardrobe.beard({area: length}, shape)` in `dress.py` turns a character's values into features made on the spot, one for
+facial hair item. Here, `GameFile.beard({area: length}, shape)` in `dress.py` turns a character's values into features made on the spot, one for
 each length worn, so that `dress()` treats them as it treats everything else; each is named as the game names the
 same group, so the two are compared polygon by polygon.
 
@@ -423,8 +432,8 @@ covers the crown or a raised hood, and hair that hangs under a raised hood. The 
 for polygon, with every front but swept bangs; `check.py` holds it to that.
 
 A stock style is a named set of these values and nothing more (the game's `HairSettings.STYLES`: thirteen, from Bald
-to Bun). Here, `Wardrobe.hair(values, tie)` in `dress.py` turns a character's values into features made on the spot,
-as `Wardrobe.beard` does, and the two builds are compared polygon by polygon (`expected.py`: every hair that hangs or
+to Bun). Here, `GameFile.hair(values, tie)` in `dress.py` turns a character's values into features made on the spot,
+as `GameFile.beard` does, and the two builds are compared polygon by polygon (`expected.py`: every hair that hangs or
 is tied under each outfit, and a length of its own on every area with each kind of bangs).
 
 The head files give their corners to four decimals and their rings in full. Hair and facial hair are cut along the
@@ -466,7 +475,7 @@ rule grown up: four sides and a knee each, and smooth.
 | `clay.py` | the clay bodies and the smooth-shape maths; draws a clay body |
 | `rings.py` | cutting a clay into rings; also the first two cuts ("A" and "B") that the look was approved from |
 | `body.py` | the bodies: regions, parts, joints; writes `bodies/*.json` and `*.obj` |
-| `dress.py` | a whole character from the wardrobe file: body, skin tone, eyes, mouth, features (hair, facial hair) and garments (see the note below). Every polygon it makes says which worn item made it |
+| `dress.py` | a whole character from the game file: body, skin tone, eyes, mouth, features (hair, facial hair) and garments (see the note below). Every polygon it makes says which worn item made it |
 | `specials.py` | the special shapes: straps, skirt, cape, with the voxel generators' settings; the hood and the shapes of their own are in the next two files |
 | `hood.py` | the hood, raised or lowered |
 | `drawn.py` | the shapes of their own (ponytail, bun, horns, pauldrons): a loft of oval sections from each type's settings; and the character's beard that hangs, from the jaw or the chin |
@@ -488,17 +497,17 @@ rule grown up: four sides and a knee each, and smooth.
 | `check.py` | checks the band table, the geometry, the regions, the files, the clothing in every test pose, the faces against the game's own cells, and the facial hair and the hair on every head |
 | `outfit_checks.py` | what `check.py` holds every starter outfit to on a body, in every test pose, kept apart so that `check_child.py` holds the child to the same |
 | `check_child.py` | the child's own checks: its body and files, the head drawn at 90%, every starter outfit in every test pose, the walk and run. Run only when asked (owner, 2026-12); `check.py` leaves the child out |
-| `game.py` | fetches what is taken from the game: the starter wardrobe, the test poses, the special shapes' settings, the eyes and lid states, the skin, brow and stubble colors |
-| `dump_wardrobe.gd` | run by `game.py` in Godot: writes those as JSON into `_work/` |
+| `game.py` | fetches what is taken from the game: the starter game file, the test poses, the special shapes' settings, the eyes and lid states, the skin, brow and stubble colors |
+| `dump_game.gd` | run by `game.py` in Godot: writes those as JSON into `_work/` |
 | `../assets/lowpoly/` | what the game reads (Godot ignores this folder, so the files live there). The twelve body files (`body_<sex>_<build>.json`) and the child's (`body_child.json`, with its `head_scale`): corners and their shares, polygons with region and part, pivots, the band table and each band's heights on that body, how far the head is raised. The five head files: corners, polygons with their region, the eye box and its angle, the seven sections that define the shape. Generated; do not hand-edit |
 | `bodies/`, `heads/` | the same bodies and heads as OBJ files, to look at in any 3D viewer. Generated |
-| `expected.py` | writes `tests/lowpoly_expected.json`: where every corner of a figure must be in each test pose, every polygon of some dressed figures and their hanging cloth in several poses, some faces with facial hair, four test held items in a hand, items held in both hands, fists on every body, and items carried at every spot, which the Godot tests hold the game to |
+| `expected.py` | writes `tests/lowpoly_expected.json`: where every corner of a figure must be in each test pose, every polygon of some dressed figures and their hanging cloth in several poses, some faces with facial hair, four test held items in a hand, items held in both hands, items aimed, fists on every body, and items carried at every spot, which the Godot tests hold the game to |
 | `renders/` | the sheets each decision was made from. `faces_first_port.png` is the eyes as first ported, in cells with straight or square edges, which the owner turned down for rounded ovals |
 
 `dress.py`, `specials.py`, `hang.py`, `faces.py`, `age.py`, `facial_hair.py` and `hair.py` hold the clothing, face and hair rules for polygons in
 Python. The game builds the same rules in GDScript (`core/lowpoly/`), and these files are where a rule is tried first
 and the cross-check the game is held to (`expected.py`): a change to a rule is made in both. Nothing here copies the
-game's tables: the wardrobe, the poses, the special shapes' settings, the eyes, the lid states, the mouths and the
+game's tables: the game file, the poses, the special shapes' settings, the eyes, the lid states, the mouths and the
 colors the game works out are read from the game each time, and a check holds the defaults equal.
 
 ## Running it
@@ -526,7 +535,7 @@ GODOT=/path/to/godot python3 lowpoly/sheets.py all
 ```
 
 `check.py` also runs as part of `tests/run.sh` when numpy is installed. Its clothing and face checks, and every sheet
-with clothes or eyes on it, ask Godot for the game's wardrobe and tables: set `GODOT=/path/to/godot` (or have `godot`
+with clothes or eyes on it, ask Godot for the game's game file and tables: set `GODOT=/path/to/godot` (or have `godot`
 on PATH). Without Godot, `check.py` skips the clothing and the faces and says so. With it, the check takes about
 fourteen minutes on four cores (2026-12): clothes are tried on the twelve key bodies only, four at a time, and they
 hold the extremes of both values. Run it after a change to a body's shape or to a clothing rule.
@@ -627,7 +636,7 @@ All of these are the owner's to settle. Recommendations are recommendations.
    - "vertically centered" was taken as: the middle of the eye at the middle of the flat part of the face. Higher
      than that, the eyebrows run out of room under the hairline;
    - the eye's outline is an ellipse (`ROUND`; a larger number makes it fuller toward the corners of its box);
-   - the lash line's color is the eye set's "line" color, which the wardrobe already has (a dark brown), not the
+   - the lash line's color is the eye set's "line" color, which the game file already has (a dark brown), not the
      hair's. Its thickness is `LASH`, and `LASH_FLARE` makes it thicker toward the outer corner;
    - how the eyebrow moves: how far it rises and comes down (`BROW_MOVE`) and how much of the lid's tilt it takes
      (`BROW_TILT`) are numbers chosen by eye. Its shape is `BROW_THICK`, `BROW_ARCH`, `BROW_REACH`;
@@ -697,7 +706,7 @@ All of these are the owner's to settle. Recommendations are recommendations.
      a fast turn passes into the back for a few frames (`docs/NOTES.md` 4zzzzb).
 
 Known weak spots of the clothing built so far: hands hang close to the hips, so a skirt with much flare meets them;
-a bulky boot touches a shin-length hem and pushes it out a little; the wardrobe's shirt and trousers leave the waist
+a bulky boot touches a shin-length hem and pushes it out a little; the game file's shirt and trousers leave the waist
 row bare between them (the voxel figure has the same strip of skin). Where three different amounts of bulk meet at one
 corner (hair, a grown-out beard and bare skin at the top of a sideburn; two beards of different lengths), the three
 hems there leave a small open triangle between them: each hem steps between two of the three, and nothing closes the
@@ -714,6 +723,14 @@ the side.
 12. **The ears: decided** (owner, 2026-12). Usual, small and large octagons and a pointed ear are built
     (`docs/NOTES.md` 4zzzg, 4zzzh). Hair has priority: an ear that stands out further than a hairdo shows through it
     (owner: "hair gets priority and ears can partially stick through").
+
+13. **How animation clips are made: decided** (owner, 2026-12, of three of the game's old motion files fitted to
+    our figure: "Yes, it looks fine"). Motion files are brought in on the editor's Animations tab, fitted to the
+    seventeen parts and kept as clip files the game plays by name (`docs/NOTES.md` 4zzzzt, 4zzzzu; SPEC.md 8 and
+    9). The six clips keyed in `runtime/animations.gd` stay, and are still the only ones Python samples and
+    `check.py` tries clothes in. An Animations page where a figure is posed by hand at key moments is not built.
+    The first clips are the game's 22 old motion files, fitted (`assets/lowpoly/animations/`; `docs/NOTES.md`
+    4zzzzu, "The first clips").
 
 Known weak spots of the bending skin, at this polygon count: a sharp bend loses a little volume on the inside of the
 joint, and the inner thigh stretches flat on a very high step. The shoulder is a ball with a shrug (4zzzy): the

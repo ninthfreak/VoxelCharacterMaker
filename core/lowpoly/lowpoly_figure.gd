@@ -38,21 +38,26 @@ var hang := PackedFloat64Array()
 ##  "crown", "base" or "ear"; "" elsewhere), hard: bool (made by a hard item: drawn flat, LowpolyAssembler._mark_hard;
 ##  absent on the face)}; a hem also has hem: true. The face's polygons are piece "face",
 ##  with role (white, iris, pupil, line, lid, brow or mouth) and unlit: true for those drawn in their own color.
+##  A full-face mask's front pieces under a painted texture also have uv: PackedVector2Array, where in the picture
+##  each corner is (LowpolyMask.picture_at); they are drawn in their color with `mask_picture` over it.
 var polygons: Array = []
+## the painted texture on the figure's full-face mask (MaskPaint), {} with none
+var mask_picture: Dictionary = {}
 ## part -> {"parent": String, "pivot": Vector3, "pivot64": PackedFloat64Array}, every part after its parent
 ## (LowpolyLibrary.PARTS)
 var parts: Dictionary = {}
 ## hanging cloth (skirts, capes): laid afresh for every pose (LowpolyCloth.lay_all), in draw order
 var cloths: Array = []
 ## the arms' angles while an item is held in both hands (HeldItemShape.both_hands), part -> Vector3 degrees as poses
-## write them: both upper arms, forearms and hands. They replace the pose's for those parts in every pose
-## (LowpolyRig.apply_pose_values); {} when nothing is held in both hands.
+## write them: both upper arms, forearms and hands; aimed (HeldItemShape.aimed), the pelvis, the chest and the head too. They
+## replace the pose's for those parts in every pose (LowpolyRig.apply_pose_values); {} when nothing is held in both
+## hands.
 var held_pose: Dictionary = {}
 var warnings: Array[String] = []
 
 
-## A bare body with a head on it, with the ears of one kind ("": the usual), in one color. Returns null if the
-## body or the head is not in the library.
+## A bare body with a head on it, with the ears of one kind ("": the usual), in one color: but a child's hips,
+## which are its underpants (LowpolySkin.briefs). Returns null if the body or the head is not in the library.
 static func make(library: LowpolyLibrary, p_body_id: String, p_head_shape: String, skin: Color,
 		p_ears: String = "") -> LowpolyFigure:
 	var body := library.body(p_body_id)
@@ -69,9 +74,12 @@ static func make(library: LowpolyLibrary, p_body_id: String, p_head_shape: Strin
 	f.points64.append_array(body.points64)
 	for w in body.shares:
 		f.weights.append((w as Dictionary).duplicate())
+	var under := LowpolySkin.briefs(body)
+	var white := GameColors.color(LowpolySkin.BRIEFS_COLOR)
 	for p in body.polygons:
 		var poly: Dictionary = p
-		f.polygons.append({"corners": poly["corners"], "color": skin, "region": poly["region"],
+		var mine := white if (under.has(String(poly["region"])) and String(poly["piece"]) == "skin") else skin
+		f.polygons.append({"corners": poly["corners"], "color": mine, "region": poly["region"],
 			"part": poly["part"], "piece": poly["piece"], "hidden": poly["hidden"], "by": "", "at": ""})
 	# The head library's heads stand at the average body's heights; a short body's neck is lower.
 	var first := f.points.size()
@@ -125,6 +133,7 @@ func copy() -> LowpolyFigure:
 	c.points64 = points64.duplicate()
 	c.weights = weights.duplicate()
 	c.polygons = polygons.duplicate()
+	c.mask_picture = mask_picture
 	c.parts = parts
 	c.cloths = cloths.duplicate()
 	c.tail = tail.duplicate()

@@ -2,12 +2,12 @@
 class_name GameCharacter
 extends Node3D
 
-## A character in the game: a saved one built by its id from a wardrobe (CharacterDef), or a person of an archetype
+## A character in the game: a saved one built by its id from a game file (CharacterDef), or a person of an archetype
 ## rolled from a number (Archetype), through the same assembler the editor uses, and shown by a LowpolyRig under
 ## this node. The node's origin is at the figure's feet.
 ##
-##   setup(wardrobe, "farmer")        build a character (or set wardrobe_path and character_id, and add it to a tree)
-##   setup_rolled(wardrobe, "villager", 7)   build villager number 7: the same number is the same person, so the
+##   setup(game file, "farmer")        build a character (or set game_path and character_id, and add it to a tree)
+##   setup_rolled(game file, "villager", 7)   build villager number 7: the same number is the same person, so the
 ##                                    game keeps the number, not the character (or set archetype_id and number)
 ##   set_expression("angry", "frown") eyelids and mouth; the clothes are not dressed again
 ##   set_pose("mid_stride")           a pose from runtime/poses.gd (stops any animation); the cloth follows its bones
@@ -15,30 +15,35 @@ extends Node3D
 ##   cycle_distance("run")            how far one cycle of a clip that travels carries this character, in meters:
 ##                                    play it at animator.speed = meters per second * length / that, and the foot on
 ##                                    the ground keeps pace with the node
-##   wear_outfit("traveling")        other clothes for this character, here only: the wardrobe is not changed
+##   wear_outfit("traveling")        other clothes for this character, here only: the game file is not changed
 ##   hold("short_sword", "R")          a held item in the right hand ("L" the left); the clothes are not dressed again
 ##   release("R")                      empty that hand
+##   aim(true)                         aim what is held in both hands (a rifle) at what is straight ahead of where
+##                                    the character stands; aim(false) carries it again
 ##
-## The low-poly library (the bodies and heads) is read once and shared by every GameCharacter; so is a wardrobe read
+## The low-poly library (the bodies and heads) is read once and shared by every GameCharacter; so is a game file read
 ## from a file.
 
 signal built
 
-## The wardrobe file the character is in; "" = the starter wardrobe (Wardrobe.create_default()).
-@export var wardrobe_path: String = ""
-## The saved character's id in that wardrobe.
+## The game file the character is in, a .chargame; "" = the starter game file (GameFile.create_default()). Its
+## animation clips are the ones played (MotionClips.use; one game file to a game).
+@export var game_path: String = ""
+## The saved character's id in that game file.
 @export var character_id: String = ""
-## With no character_id: an archetype's id in that wardrobe, and which of its people this is.
+## With no character_id: an archetype's id in that game file, and which of its people this is.
 @export var archetype_id: String = ""
 @export var number: int = 0
 @export var pose: String = Poses.REST
 ## An animation to play from the start ("" = none: hold the pose).
 @export var animation: String = ""
 
-var wardrobe: Wardrobe = null
+var game_file: GameFile = null
 ## The character as built: a copy of the saved one (or the rolled one), so what the game changes here (wear_outfit)
 ## stays here.
 var definition: CharacterDef = null
+## Whether an item held in both hands is aimed (aim).
+var aiming := false
 var lids: String = EyeLids.DEFAULT
 var mouth: String = Mouths.DEFAULT
 var figure: LowpolyFigure = null
@@ -51,7 +56,7 @@ var _distances: Dictionary = {}
 var _distances_of: LowpolyFigure = null
 
 static var _library: LowpolyLibrary = null
-static var _wardrobes: Dictionary = {}
+static var _game_files: Dictionary = {}
 
 
 ## The bodies and heads, read once for every character.
@@ -65,33 +70,34 @@ static func library() -> LowpolyLibrary:
 	return _library
 
 
-## A wardrobe by its file, read once ("" = the starter wardrobe). Null if the file cannot be read.
-static func load_wardrobe(path: String) -> Wardrobe:
-	if not _wardrobes.has(path):
-		var w := Wardrobe.create_default() if path.is_empty() else Wardrobe.load_from(path)
+## A game file by its file, read once ("" = the starter game file). Null if the file cannot be read.
+static func load_game(path: String) -> GameFile:
+	if not _game_files.has(path):
+		var w := GameFile.create_default() if path.is_empty() else GameFile.load_from(path)
 		if w == null:
-			push_error("cannot read the wardrobe %s" % path)
+			push_error("cannot read the game file %s" % path)
 			return null
-		_wardrobes[path] = w
-	return _wardrobes[path]
+		_game_files[path] = w
+	return _game_files[path]
 
 
 func _ready() -> void:
 	if definition == null and not character_id.is_empty():
-		setup(load_wardrobe(wardrobe_path), character_id)
+		setup(load_game(game_path), character_id)
 	elif definition == null and not archetype_id.is_empty():
-		setup_rolled(load_wardrobe(wardrobe_path), archetype_id, number)
+		setup_rolled(load_game(game_path), archetype_id, number)
 
 
-## Build a saved character. Returns false, and builds nothing, if the wardrobe or the character is missing or its
+## Build a saved character. Returns false, and builds nothing, if the game file or the character is missing or its
 ## body or head is not in the library.
-func setup(p_wardrobe: Wardrobe, p_character_id: String) -> bool:
-	wardrobe = p_wardrobe
+func setup(p_game_file: GameFile, p_character_id: String) -> bool:
+	game_file = p_game_file
+	MotionClips.use(game_file)                       # its animation clips are the ones played
 	character_id = p_character_id
 	archetype_id = ""
-	var who := wardrobe.character(character_id) if wardrobe != null else null
+	var who := game_file.character(character_id) if game_file != null else null
 	if who == null:
-		push_error("no character '%s' in the wardrobe" % character_id)
+		push_error("no character '%s' in the game file" % character_id)
 		return false
 	definition = who.duplicate_as(who.id, who.name)
 	lids = definition.lids
@@ -99,16 +105,17 @@ func setup(p_wardrobe: Wardrobe, p_character_id: String) -> bool:
 	return _dress()
 
 
-## Build a person of an archetype: the one of this number, the same each time (Wardrobe.roll). Returns false, and
-## builds nothing, if the wardrobe or the archetype is missing.
-func setup_rolled(p_wardrobe: Wardrobe, p_archetype_id: String, p_number: int) -> bool:
-	wardrobe = p_wardrobe
+## Build a person of an archetype: the one of this number, the same each time (GameFile.roll). Returns false, and
+## builds nothing, if the game file or the archetype is missing.
+func setup_rolled(p_game_file: GameFile, p_archetype_id: String, p_number: int) -> bool:
+	game_file = p_game_file
+	MotionClips.use(game_file)
 	character_id = ""
 	archetype_id = p_archetype_id
 	number = p_number
-	var who := wardrobe.roll(archetype_id, number) if wardrobe != null else null
+	var who := game_file.roll(archetype_id, number) if game_file != null else null
 	if who == null:
-		push_error("no archetype '%s' in the wardrobe" % archetype_id)
+		push_error("no archetype '%s' in the game file" % archetype_id)
 		return false
 	definition = who
 	lids = definition.lids
@@ -154,6 +161,16 @@ func cycle_distance(clip_name: String) -> float:
 	return float(_distances[clip_name])
 
 
+## Which way a cycle carries it: Vector2(to its left, forward), meters. A keyed clip goes straight ahead; a clip
+## from a motion file may be a sidestep (Animations.cycle_travel).
+func cycle_travel(clip_name: String) -> Vector2:
+	var f: LowpolyFigure = rig.figure if rig != null else null
+	if f == null:
+		return Vector2.ZERO
+	var v := Animations.cycle_travel(clip_name, f)
+	return Vector2(v[0], v[1])
+
+
 ## Stop the animation; the figure keeps the pose it has.
 func stop() -> void:
 	animation = ""
@@ -164,17 +181,40 @@ func stop() -> void:
 ## A held item in a hand ("R" the right, "L" the left), in a palette ("" = its first), for this character here.
 ## Whatever that hand held is put down; an item with a second grip is held in both hands, so whatever the other hand
 ## held is put down too, as is an item held in both hands when one of them takes something else. Returns false, and
-## changes nothing, if the wardrobe has no such held item.
+## changes nothing, if the game file has no such held item.
 func hold(item_id: String, side: String = RegionMap.SIDE_RIGHT, palette: String = "") -> bool:
-	var it := wardrobe.item(item_id) if wardrobe != null else null
+	var it := game_file.item(item_id) if game_file != null else null
 	if definition == null or it == null or not it.is_held() or not (side in [RegionMap.SIDE_LEFT, RegionMap.SIDE_RIGHT]):
 		push_error("no held item '%s' to hold in the %s hand" % [item_id, side])
 		return false
 	var other := HeldItemShape.other_side(side)
-	if HeldItemShape.two_handed(it) or HeldItemShape.two_handed(wardrobe.item(held_in(other))):
+	if HeldItemShape.two_handed(it) or HeldItemShape.two_handed(game_file.item(held_in(other))):
 		_put(other, "", "")
 	_set_hand(side, item_id, palette)
 	return true
+
+
+## Aim what this character holds in both hands, or carry it again (false): HeldItemShape.aimed. The figure turns
+## its hips sideways and its head back, so that the item points straight ahead of where the node faces (-y in the
+## figure's axes), level; the arms hold it through every pose, as they carry it. The first aim with an item on a body
+## takes a moment (about a second) and is kept. Holding nothing in both hands it does nothing but remember it, for the
+## next item held so. Returns whether an item is aimed now.
+func aim(on: bool = true) -> bool:
+	if aiming != on:
+		aiming = on
+		if definition != null and not _dressed.is_empty():
+			_show(_request())
+	return aiming and is_aiming()
+
+
+## Whether an item held in both hands is aimed now.
+func is_aiming() -> bool:
+	if not aiming or definition == null or game_file == null:
+		return false
+	for side in [RegionMap.SIDE_RIGHT, RegionMap.SIDE_LEFT]:
+		if HeldItemShape.two_handed(game_file.item(held_in(side))):
+			return true
+	return false
 
 
 ## Empty a hand ("R" or "L").
@@ -206,10 +246,10 @@ func _put(side: String, item_id: String, palette: String) -> void:
 
 
 ## Hang a held item at a carry spot ("hip_L", "hip_R" or "back": HeldItemShape.SPOTS), in a palette ("" = its first),
-## for this character here. Whatever hung there is taken off. Returns false, and changes nothing, if the wardrobe has
+## for this character here. Whatever hung there is taken off. Returns false, and changes nothing, if the game file has
 ## no such held item.
 func carry(item_id: String, spot: String, palette: String = "") -> bool:
-	var it := wardrobe.item(item_id) if wardrobe != null else null
+	var it := game_file.item(item_id) if game_file != null else null
 	if definition == null or it == null or not it.is_held() or not (spot in HeldItemShape.SPOTS):
 		push_error("no held item '%s' to carry at '%s'" % [item_id, spot])
 		return false
@@ -251,24 +291,25 @@ func wear(worn: Array) -> bool:
 
 
 func wear_outfit(outfit_name: String) -> bool:
-	if wardrobe == null or not wardrobe.outfit_names().has(outfit_name):
-		push_error("no outfit '%s' in the wardrobe" % outfit_name)
+	if game_file == null or not game_file.outfit_names().has(outfit_name):
+		push_error("no outfit '%s' in the game file" % outfit_name)
 		return false
-	return wear(wardrobe.outfit(outfit_name))
+	return wear(game_file.outfit(outfit_name))
 
 
-## Build again from the saved character, or the archetype and the number, as the wardrobe has it now (after the
-## wardrobe was changed).
+## Build again from the saved character, or the archetype and the number, as the game file has it now (after the
+## game file was changed).
 func reload() -> bool:
 	if character_id.is_empty() and not archetype_id.is_empty():
-		return setup_rolled(wardrobe, archetype_id, number)
-	return setup(wardrobe, character_id)
+		return setup_rolled(game_file, archetype_id, number)
+	return setup(game_file, character_id)
 
 
 func _request() -> CharacterRequest:
-	var request := definition.make_request(wardrobe)
+	var request := definition.make_request(game_file)
 	request.lids = lids
 	request.mouth = mouth
+	request.aiming = aiming
 	return request
 
 

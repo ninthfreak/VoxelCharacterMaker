@@ -3,7 +3,7 @@ class_name EditorPanel
 extends VBoxContainer
 
 ## Base for the panels inside a workspace. Each one gets the editor (for the
-## wardrobe document, undo and messages), the workspace it sits in (for the
+## game file document, undo and messages), the workspace it sits in (for the
 ## preview), and an item selection when it edits an item.
 ##
 ## The small helpers below exist so every panel looks and reads the same way:
@@ -31,7 +31,7 @@ func setup(p_editor: CharacterEditor, p_workspace: Workspace,
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_build()
 	if editor != null:
-		editor.wardrobe_replaced.connect(refresh)
+		editor.game_replaced.connect(refresh)
 	if selection != null:
 		selection.changed.connect(refresh)
 	if workspace != null:
@@ -46,7 +46,7 @@ func item() -> GarmentItem:
 	return selection.item() if selection != null else null
 
 
-## Record a wardrobe edit and show it: undo entry, dirty flag, preview.
+## Record a game file edit and show it: undo entry, dirty flag, preview.
 ## `merge`: this edit continues the last one with the same label (EditHistory.commit).
 func commit(label: String, merge: bool = false) -> void:
 	editor.commit(label, workspace, merge)
@@ -64,8 +64,8 @@ func refresh() -> void:
 	pass
 
 
-func wardrobe() -> Wardrobe:
-	return editor.wardrobe if editor != null else null
+func game_file() -> GameFile:
+	return editor.game_file if editor != null else null
 
 
 # ------------------------------------------------------------------ helpers --

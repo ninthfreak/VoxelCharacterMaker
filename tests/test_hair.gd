@@ -101,8 +101,8 @@ static func _values(t: TestReport) -> void:
 
 
 static func _in_the_file(t: TestReport) -> void:
-	t.group("hair: on a saved character, in the wardrobe file")
-	var w := Wardrobe.create_default()
+	t.group("hair: on a saved character, in the game file")
+	var w := GameFile.create_default()
 	var styles := {}
 	for id in w.character_ids():
 		styles[w.character(id).name] = HairSettings.style_of(w.character(id).hair_chosen())
@@ -161,7 +161,7 @@ static func _in_the_file(t: TestReport) -> void:
 		one["hair_palette"] = "dark" if id == "dark_tail" else ("missing" if id == "drawn_one" else "default")
 		one["brow_hair"] = ""
 		one["hair_color"] = "black"
-	var old := Wardrobe.from_json(data)
+	var old := GameFile.from_json(data)
 	if not t.check(old != null, "a version 13 file (hair styles as items) opens"):
 		return
 	t.check(old.item("short_crop") == null and old.item("ponytail") == null and old.item("top_knot") == null
@@ -184,15 +184,15 @@ static func _in_the_file(t: TestReport) -> void:
 		"hair colored as stubble is stubble; an item that covered nothing is bald; the old drawn shape at the nape is a "
 		+ "ponytail, and a palette the item lacks is its first")
 	var again := old.to_json()
-	t.check(int(again["version"]) == Wardrobe.VERSION and not (again["features"] as Dictionary).has("hair")
+	t.check(int(again["version"]) == GameFile.VERSION and not (again["features"] as Dictionary).has("hair")
 		and not (again["characters"]["farmer"] as Dictionary).has("hair_id")
 		and String(again["characters"]["farmer"]["cut_top"]) == "medium"
-		and Wardrobe.from_json(JSON.parse_string(JSON.stringify(again))).to_json() == again,
+		and GameFile.from_json(JSON.parse_string(JSON.stringify(again))).to_json() == again,
 		"saved again it is a current file: no hair items, each character's hair as its values; and it round-trips")
 
 
 ## A figure with this hair (the values as chosen), wearing these items.
-static func _figure(library: LowpolyLibrary, w: Wardrobe, body: String, head: String, hair: Dictionary, worn: Array = []) -> LowpolyFigure:
+static func _figure(library: LowpolyLibrary, w: GameFile, body: String, head: String, hair: Dictionary, worn: Array = []) -> LowpolyFigure:
 	var req := CharacterRequest.make(body, head, w)
 	req.hair = HairSettings.clean(hair)
 	for id in worn:
@@ -233,7 +233,7 @@ static func _span(f: LowpolyFigure, polys: Array) -> Array:
 
 static func _on_the_figure(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("hair: on the figure")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var built := 0
 	var worst := ""
 	var slowest := 0
@@ -384,7 +384,7 @@ static func _on_the_figure(t: TestReport, library: LowpolyLibrary) -> void:
 
 static func _with_what_is_worn(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("hair: with what is worn")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var up := w.item("cloak").duplicate_as("hood_up", "Hood up")
 	for sp in up.specials:
 		if String((sp as Dictionary)["type"]) == "hood":

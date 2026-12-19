@@ -14,7 +14,7 @@ on all body types"): nothing here asks whether a chest is a bust or flat, or wha
   age           the character's age lines (age.py) reach the body: a senior has a crease across the belly and a line
                 over each knee; an elderly figure a second crease, below the belly button, and a second line over
                 each knee. Middle-aged shows on the face alone
-  a child       the belly button, and nothing else
+  a child       the belly button, and nothing else; and its underpants (below)
 
 Pulled back twice (owner, 2026-12). After the first pictures: slight had lines across and down the belly and a line
 in to each hip ("they don't scale to different body types well and I don't want a lot of special rules so get rid of
@@ -78,6 +78,15 @@ reaches here is the kind, one of GENITALS.
   * Never on a child.
 
 The pieces of a shape are a figure's polygons like the marks (piece "mark"), after them.
+
+A CHILD'S UNDERPANTS (owner, 2026-12: "we can go ahead and add brief style underpants as a permanent part of the
+child skin"). Not a mark and not a shape: the child's own skin, in another color. The four regions of its hips
+(BRIEFS: front and back, left and right; from the hips' top down to the fold of each leg, lower in the middle than at
+the sides, which is the cut of a brief) are drawn in the game's white (BRIEFS_COLOR) wherever they are bare, where
+anyone else's are drawn in the skin's color (briefs; dress.py). So they are the body's own polygons, rounded and bending
+as the body does, at no cost in triangles. They are not an item: nothing wears them, nothing takes them off, no
+character or archetype holds a value for them, and trousers or a skirt cover them as they cover skin. Nobody but a
+child has them.
 """
 import numpy as np
 import body as lb, age as ag, faces as fc
@@ -129,6 +138,9 @@ FEM = dict(rows=((10.95, 1.25, 0.0), (10.62, 1.10, 0.26), (10.28, 0.85, 0.36), (
            round=0.25,            # how far from the middle toward the rim the corner between them stands back
            end=(9.55, 9.6, 0.25), # the point that closes the bottom: its height; behind the middle's line at this height, by this much
            inside=(10.3, 1.0))    # a point inside the body, for telling which way a polygon faces: its height, behind the middle's line
+# A child's underpants: these regions of its skin, in this one of the game's colors (see the header)
+BRIEFS = ("hips.L.F", "hips.R.F", "hips.L.B", "hips.R.B")
+BRIEFS_COLOR = "white"
 
 
 def clean(muscle):
@@ -139,6 +151,16 @@ def clean(muscle):
 def clean_genitals(kind):
     """One of GENITALS; anything else is none."""
     return kind if kind in GENITALS else NO_SHAPE
+
+
+def is_child(body):
+    """Whether this is the child's body: as body.build makes it (body.CHILD), or as its file names it (body.CHILD_ID)."""
+    return (body.get("sex"), body.get("build")) in (lb.CHILD, (lb.CHILD_ID, lb.CHILD_ID))
+
+
+def briefs(body):
+    """The regions of this body's skin that are its underpants: BRIEFS on a child, none on anyone else."""
+    return BRIEFS if is_child(body) else ()
 
 
 def color(skin_rgb, shade):
@@ -176,7 +198,7 @@ def frame(body):
         tip = (tip[0] - CX, tip[1], tip[2])
     xs = [float(v[0]) - CX for q in polys if q["piece"] == "skin" and q["band"] == "knee" and q.get("side") == "L" for v in q["pts"]]
     return dict(bands=bands, widths=widths, tip=tip, knee=(0.5 * (min(xs) + max(xs)), 0.5 * (max(xs) - min(xs))),
-                child=(body.get("sex"), body.get("build")) == lb.CHILD)
+                child=is_child(body))
 
 
 def _band(z, names):

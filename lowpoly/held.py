@@ -436,11 +436,13 @@ def fist(figure, side):
 # An item with a SECOND GRIP (a rifle, a broom) is held in both hands (owner, 2026-12: option A of the mock-ups, with
 # hands that turn at the wrist; docs/NOTES.md 4zzzm, 4zzzn). The arm of the hand it is held in (the main arm) starts
 # from a STANCE, its forearm across the body in front, and the item sits in that hand by its grip as a one-handed item
-# does. Both hands turn at the wrist, at most HAND_TURN, to lie along the line from the grip to the second grip; the
+# does. The main hand turns at the wrist, at most HAND_TURN, to lie along the line from the grip to the second grip; the
 # main hand's turn does not turn the item, which is placed turned back by as much about the palm. The other arm reaches
-# for the second grip: its shoulder (forward, sideways, twist) and elbow are solved so that its palm, the hand turned,
-# is at the second grip, with as little turn at the wrist as will do, the arm kept clear of the torso (a rounded box
-# for each band: TORSO), each angle within reach. The solve is a damped least-squares search from each of
+# for the second grip: its shoulder (forward, sideways, twist), elbow and forearm's twist about its length are solved
+# so that its palm is at the second grip with the fist along the item; its wrist only bends, toward or away from the
+# thumb, and never twists (the forearm takes the twist, as a person's does: owner, 2026-12, on wrists "twisted into
+# painful looking angles"), the arm kept clear of the torso (a rounded box for each band: TORSO), each joint within a
+# person's reach (SHOULDER_TWIST, FOREARM_TWIST, WRIST_BEND). The solve is a damped least-squares search from each of
 # REACH_SEEDS, with the other hand's thumb toward the second grip and away from it; the closest is kept. Then the main
 # arm gives: from there, both arms are solved together, the main arm's shoulder (forward, sideways) and elbow free to
 # move from the stance at a cost (GIVE a degree), within what an arm can do, kept clear of the torso itself. On a short or heavy body the second
@@ -453,11 +455,14 @@ def fist(figure, side):
 HAND_TURN = 60.0                                            # degrees a hand may turn at the wrist
 # The main arm's stance, held in the right hand: (fwd, side, turn) of the upper arm and of the forearm. Held in the left
 # hand, its mirror image (the turns the other way). The other arm's starting points for the search: (fwd, side, turn) of
-# its upper arm and its elbow's bend, the left arm's (the right's turn the other way).
+# its upper arm, its elbow's bend and its forearm's twist, the left arm's (the right's turns the other way).
 STANCE = {"upper_arm": (10.0, 12.0, 0.0), "forearm": (70.0, 0.0, 60.0)}
-REACH_SEEDS = ((20.0, 10.0, 0.0, 60.0), (40.0, 20.0, 20.0, 50.0), (10.0, 0.0, -20.0, 90.0), (50.0, 5.0, 40.0, 30.0),
-               (30.0, 30.0, -30.0, 70.0))
+REACH_SEEDS = ((20.0, 10.0, 0.0, 60.0, 0.0), (40.0, 20.0, 20.0, 50.0, 0.0), (10.0, 0.0, -20.0, 90.0, 0.0),
+               (50.0, 5.0, 40.0, 30.0, 0.0), (30.0, 30.0, -30.0, 70.0, 0.0))
 REACH_STEPS = 200
+SHOULDER_TWIST = 80.0                                       # degrees the other arm's shoulder may twist
+FOREARM_TWIST = 85.0                                        # and its forearm, about its length
+WRIST_BEND = 25.0                                           # and its wrist bend toward or away from the thumb
 TORSO = ("collar", "upper_chest", "lower_chest", "belly", "waist", "hips")
 ARM_CLEAR = 1.0                                             # units the other arm keeps from the torso's boxes
 GIVE = 0.3                                                  # what a degree of the main arm's give costs (the search's terms)
@@ -520,12 +525,12 @@ def torso_depth(boxes, p, margin):
 
 
 def _arm(pivots, side, upper, fore):
-    """(A, t) of an arm's upper arm and forearm, standing (the chest unturned), each turned (fwd, side, turn); the
-    shoulder joint riding on its clavicle (pose.shrug_offset)."""
+    """(A, t) of an arm's upper arm and forearm, standing (the chest unturned), each turned (fwd, side, turn), or the
+    forearm by a turn given whole; the shoulder joint riding on its clavicle (pose.shrug_offset)."""
     out = []
     A, t = np.eye(3), np.zeros(3)
-    for part, R in (("upper_arm_" + side, _limb_turn("upper_arm_" + side, *upper)),
-                    ("forearm_" + side, _limb_turn("forearm_" + side, *fore))):
+    R_fo = fore if isinstance(fore, np.ndarray) else _limb_turn("forearm_" + side, *fore)
+    for part, R in (("upper_arm_" + side, _limb_turn("upper_arm_" + side, *upper)), ("forearm_" + side, R_fo)):
         piv = np.asarray(pivots[part], float)
         t = A @ (piv - R @ piv) + t
         if part.startswith("upper_arm_"):
@@ -540,6 +545,26 @@ def _limb_turn(part, fwd, side, turn):
     return _rz(turn) @ _rx(-fwd) @ _ry((-1.0 if part.endswith("_L") else 1.0) * side)
 
 
+def _spin(axis, deg):
+    """The turn by deg degrees about a direction."""
+    k = np.asarray(axis, float) / np.linalg.norm(axis)
+    K = np.array([[0.0, -k[2], k[1]], [k[2], 0.0, -k[0]], [-k[1], k[0], 0.0]])
+    a = np.radians(deg)
+    return np.eye(3) + np.sin(a) * K + (1.0 - np.cos(a)) * K @ K
+
+
+def twist_about(R, axis):
+    """How far (degrees) a turn twists about a direction: the turn less its swing (the least turn taking the direction
+    where R takes it), as a joint feels it."""
+    k = np.asarray(axis, float) / np.linalg.norm(axis)
+    a2 = R @ k
+    c = np.cross(k, a2); n = float(np.linalg.norm(c))
+    S = _spin(c, float(np.degrees(np.arctan2(n, k @ a2)))) if n > 1e-12 else np.eye(3)
+    p = np.cross(k, np.array([0.3, 0.5, 0.8])); p = p / np.linalg.norm(p)
+    q = S.T @ R @ p
+    return float(np.degrees(np.arctan2(np.cross(p, q) @ k, p @ q)))
+
+
 def both_hands(figure, item, side="R"):
     """How a figure holds an item with a second grip, held in the `side` hand: a dict of
         pose   {part: (x, y, z)}: the held pose, the angles of both upper arms, forearms and hands as the game writes
@@ -547,7 +572,7 @@ def both_hands(figure, item, side="R"):
         turn   the main hand's turn at the wrist (standing), by which the item is placed turned back (held_both);
         miss   how far (units) the other palm is from the second grip;
         thumb  1 if the other hand's thumb points toward the second grip, -1 if away;
-        wrists the two hands' turns at the wrist, in degrees (main, other);
+        wrists the main hand's turn at the wrist and the other's bend there, in degrees (main, other);
         give   how far the main arm gave from the stance, in degrees: (forward, sideways) at the shoulder, and the
                elbow's bend."""
     pivots = figure["pivots"]
@@ -565,7 +590,15 @@ def both_hands(figure, item, side="R"):
     s_in = s_in + W @ (p_main - hp) + hp - p_main          # the second grip follows the turned palm
     boxes = torso_boxes(figure)
     p_other = palm(figure, other)
-    ahead = hand_frame(other)[:, 2]
+    H = hand_frame(other)
+    hpo = np.asarray(pivots["hand_" + other], float)
+    elbow_at = np.asarray(pivots["forearm_" + other], float)
+    up_axis = elbow_at - np.asarray(pivots["upper_arm_" + other], float)
+    fore_axis = hpo - elbow_at
+
+    def other_fore(q):
+        """The other forearm's turn: twisted about its own length (q[4]), then bent at the elbow (q[3])."""
+        return _rx(-q[3]) @ _spin(fore_axis, flip * q[4])
 
     def main(give):
         """The main arm given (fwd, side of the upper arm, bend of the elbow) from the stance; and the second grip."""
@@ -576,12 +609,17 @@ def both_hands(figure, item, side="R"):
         return up, fo, arm, A_f @ s_in + t_f, A_f @ d_in
 
     def reach(q, toward, d):
-        arm = _arm(pivots, other, (q[0], q[1], flip * q[2]), (q[3], 0.0, 0.0))
+        """The other arm at q: its turns; the hand's turn at the wrist, only ever bent toward or away from the thumb
+        (bend, degrees), never twisted; how far (degrees) the fist is still turned off the item's line (off, which the
+        forearm's twist must take); and where the palm is."""
+        arm = _arm(pivots, other, (q[0], q[1], flip * q[2]), other_fore(q))
         A_fo, t_fo = arm[1]
-        Wo, ang = capped_turn(ahead, A_fo.T @ (toward * d), HAND_TURN)
-        hpo = np.asarray(pivots["hand_" + other], float)
+        e = H.T @ (A_fo.T @ (toward * d))                  # the item's line in the hand's frame
+        bend = float(np.degrees(np.arctan2(e[0], e[2])))
+        off = float(np.degrees(np.arcsin(np.clip(e[1], -1.0, 1.0))))
+        Wo = H @ _ry(bend) @ H.T
         at = A_fo @ (Wo @ (p_other - hpo) + hpo) + t_fo
-        return arm, Wo, ang, at
+        return arm, Wo, bend, off, at
 
     def clear(arm, s_, margin):
         """How far into the torso an arm's elbow, mid-forearm and wrist are (with margin): the search's terms."""
@@ -597,18 +635,21 @@ def both_hands(figure, item, side="R"):
                 0.3 * max(0.0, -60.0 - fwd) + 0.3 * max(0.0, fwd - 150.0)]        # the shoulder's swing
 
     def residual(q, toward, g2, d):
-        arm, Wo, ang, at = reach(q, toward, d)
+        arm, Wo, bend, off, at = reach(q, toward, d)
         r = list(20.0 * (at - g2))
-        r.append(0.06 * min(ang, HAND_TURN))
-        r.append(0.6 * max(0.0, ang - HAND_TURN))
+        r.append(1.0 * off)                                                       # the fist on the item's line
+        r.append(0.06 * bend)                                                     # a wrist near straight
+        r.append(0.6 * max(0.0, abs(bend) - WRIST_BEND))
+        r.append(0.02 * q[4])                                                     # a forearm little twisted
+        r.append(0.6 * max(0.0, abs(q[4]) - FOREARM_TWIST))
         r += within(q[0], q[1], q[3])
-        r.append(0.3 * max(0.0, abs(q[2]) - 110.0))                               # and the shoulder's twist
+        r.append(0.6 * max(0.0, abs(twist_about(arm[0][0], up_axis)) - SHOULDER_TWIST))
         return r + clear(arm, other, ARM_CLEAR)
 
     def given(x, toward):
-        """The search's terms with the main arm given too: x is the other arm's four angles, then the three gives."""
-        up, fo, arm, g2, d = main(x[4:])
-        return np.array(residual(x[:4], toward, g2, d) + [GIVE * v for v in x[4:]] + within(up[0], up[1], fo[0])
+        """The search's terms with the main arm given too: x is the other arm's five angles, then the three gives."""
+        up, fo, arm, g2, d = main(x[5:])
+        return np.array(residual(x[:5], toward, g2, d) + [GIVE * v for v in x[5:]] + within(up[0], up[1], fo[0])
                         + clear(arm, side, 0.0))
 
     def search(f, x, toward):
@@ -639,17 +680,17 @@ def both_hands(figure, item, side="R"):
                 best = (cost, q, toward)
     _, q, toward = best
     _, x = search(given, np.concatenate([q, np.zeros(3)]), toward)
-    q, give = x[:4], x[4:]
+    q, give = x[:5], x[5:]
     up, fo, _, g2, d = main(give)
-    arm, Wo, turn_other, at = reach(q, toward, d)
+    arm, Wo, bend, _, at = reach(q, toward, d)
     pose = {"upper_arm_" + side: limb_angles("upper_arm_" + side, *up),
             "forearm_" + side: limb_angles("forearm_" + side, *fo),
             "hand_" + side: hand_angles(W),
             "upper_arm_" + other: limb_angles("upper_arm_" + other, q[0], q[1], flip * q[2]),
-            "forearm_" + other: limb_angles("forearm_" + other, q[3], 0.0, 0.0),
+            "forearm_" + other: hand_angles(other_fore(q)),
             "hand_" + other: hand_angles(Wo)}
     return {"pose": pose, "turn": W, "miss": float(np.linalg.norm(at - g2)), "thumb": toward,
-            "wrists": (min(turn_main, HAND_TURN), min(turn_other, HAND_TURN)), "give": tuple(float(v) for v in give)}
+            "wrists": (min(turn_main, HAND_TURN), abs(bend)), "give": tuple(float(v) for v in give)}
 
 
 def solve4(M, v):
@@ -676,6 +717,232 @@ def held_both(figure, item, side, turn):
     for pts, i, role in held(figure, item, side):
         out.append((np.array([turn.T @ (p - at) + at for p in pts]), i, role))
     return out
+
+
+# ---------------------------------------------------------------------------------------------------- aimed ---
+# Aiming an item held in both hands: a rifle (owner, 2026-12, after the mock-ups: "Pursue this aim"; NOTES 4zzzzv).
+# The figure stands AIM_TURN degrees sideways to the target, the main side back (its pelvis turned, so that the target
+# is straight ahead of where the figure stood); its head turns back to the target, bowed and tilted a little toward the
+# main side. The item points at the target, level, its underside (+x) down; its TOP (the item's highest point, taken
+# above the grip) goes low under the main side's cheek, by the jaw (AIM_AT, measured from the bare head). Both arms
+# are found within a person's reach, each with the forearm twisting and the wrist bending toward the palm or the thumb,
+# never twisting: the main hand holds the grip as the item's grip says (a pistol grip aims well; an item held along
+# the fist, as a sword is, cannot be aimed), the other palm goes on the item at its second grip or up to AIM_SLIDE in
+# front of or behind it, the fist along the item. Where the main arm falls short (a short body), the item is drawn in:
+# first down, up to AIM_DROP under the jaw, then back along its line. Below the jaw nothing of the head is in the way.
+AIM_TURN = 75.0                 # degrees the figure stands sideways to the target
+AIM_HEAD = (10.0, 8.0)          # degrees the head is bowed and tilted toward the main side
+AIM_AT = (0.5, 0.18, 0.045)      # the top: this share of the jaw's half width out from its middle, toward the main
+                                # side; of the head's depth back from its front; of its height up from its bottom
+AIM_JAW = 0.3                   # the jaw: the head's corners in this share of its height, from the bottom up
+AIM_DROP = 2.0                  # units the item comes down, at most, before it comes back
+AIM_DRAW = 4.0                  # what a unit of drawing in costs (the search's terms)
+AIM_SLIDE = 3.0                 # units the other hand may sit in front of or behind the second grip
+AIM_ELBOW = 15.0                # degrees an aiming arm's elbow is bent at least
+WRIST_PALM = 60.0               # degrees a wrist bends toward the palm or the back of the hand, at most
+AIM_SEEDS = ((60.0, 20.0, 0.0, 90.0, 0.0, 0.0, 0.0), (80.0, 40.0, 30.0, 110.0, 40.0, 20.0, 0.0),
+             (40.0, 10.0, -30.0, 70.0, -40.0, -20.0, 0.0), (90.0, 10.0, 0.0, 60.0, 60.0, 0.0, 0.0),
+             (70.0, 30.0, 20.0, 120.0, -60.0, 30.0, 0.0))
+AIM_DRAW_SEEDS = (0.0, 6.0)     # and how far the item is drawn in, to start from
+AIM_OTHER_SEEDS = ((60.0, -10.0, 0.0, 60.0, 0.0, 0.0, 0.0), (80.0, 10.0, -30.0, 40.0, -40.0, 0.0, 0.0),
+                   (40.0, 20.0, 30.0, 90.0, 40.0, 0.0, 0.0), (90.0, 0.0, 0.0, 20.0, 0.0, 20.0, 0.0))
+
+
+def rotation_degrees(R):
+    """A turn as an axis times its angle in degrees (the least turn's)."""
+    ang = float(np.arccos(np.clip((np.trace(R) - 1.0) / 2.0, -1.0, 1.0)))
+    if ang < 1e-9:
+        return np.zeros(3)
+    v = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0], R[1, 0] - R[0, 1]])
+    n = float(np.linalg.norm(v))
+    if n < 1e-9:                                          # half a turn: the axis from the turn's diagonal
+        k = int(np.argmax(np.diag(R)))
+        v = R[:, k] + np.eye(3)[:, k]
+        n = float(np.linalg.norm(v))
+    return float(np.degrees(ang)) * v / n
+
+
+def head_box(figure):
+    """The bare head's corners, standing: (lowest, highest) corner of the box round them, and the same for the jaw."""
+    pts = np.array([p for q in figure["polys"] if q["part"] == "head" and q.get("piece", "head") == "head" and not q.get("by")
+                    for p in q["pts"]], float)
+    lo, hi = pts.min(axis=0), pts.max(axis=0)
+    jaw = pts[pts[:, 2] <= lo[2] + AIM_JAW * (hi[2] - lo[2])]
+    return lo, hi, jaw.min(axis=0), jaw.max(axis=0)
+
+
+def head_depth(T_head, box, p, margin):
+    """How far a point is inside the head (a rounded box round the bare head, grown by margin): > 0 inside. T_head: the
+    head's turn (without its scale), where its rest frame's origin goes, and its scale."""
+    R, t, hs = T_head
+    lo, hi = box
+    q = (R.T @ (p - t)) / hs
+    c = 0.5 * (lo + hi); h = 0.5 * (hi - lo) + margin
+    r = sum((abs(q[i] - c[i]) / h[i]) ** TORSO_ROUND for i in range(3))
+    return (1.0 - r ** (1.0 / TORSO_ROUND)) * float(h.min())
+
+
+def item_top(item):
+    """The item's top above its grip (in the item's space): as high as any of its corners (the least x), at the grip's
+    depth and place along it."""
+    g = np.asarray(item["grip"]["position"], float)
+    return np.array([min(float(np.asarray(p, float)[:, 0].min()) for p, _, _ in polygons(item)), g[1], g[2]])
+
+
+def aimed(figure, item, side="R"):
+    """How a figure aims an item with a second grip, held in the `side` hand: a dict of
+        pose    {part: (x, y, z)}: the pelvis, the chest (held still), the head and both arms (upper arms, forearms, hands) as the game writes
+                them;
+        miss    how far (units) each palm is from where it holds the item: (main: from where the item should be;
+                other: from the item as the main hand holds it);
+        off     how far (degrees) the item points off the target, as the main hand holds it;
+        draw    how far (units) the item was drawn in from its place under the cheek, for a short arm;
+        slide   where the other hand is along the item from the second grip (units, + toward the item's top end);
+        thumb   1 if the other hand's thumb points along the item toward its top end, -1 if back;
+        joints  each arm's joints {"M"/"O": (shoulder twist, elbow bend, forearm twist, wrist toward the palm, wrist
+                toward the thumb)}, degrees;
+        item    (A, t) taking the item's points to the figure, standing with its pelvis unturned, as the main hand
+                holds it (turn it by the pose's pelvis to see it as posed; the item rides the main hand, held())."""
+    pivots = figure["pivots"]
+    other = other_side(side)
+    flip = 1.0 if side == "R" else -1.0
+    hs = figure.get("head_scale", 1.0)
+    # The head, turned to the target, and the item, pointing at it.
+    bow, tilt = AIM_HEAD
+    head = (-bow, flip * AIM_TURN, -flip * tilt)                      # as the game writes it (x, y, z)
+    R_h = _rz(head[1]) @ _rx(bow) @ _ry(head[2])
+    piv_h = np.asarray(pivots["head"], float)
+    T_head = (R_h, piv_h - hs * (R_h @ piv_h), hs)
+    a = np.radians(AIM_TURN)
+    d = np.array([flip * np.sin(a), -np.cos(a), 0.0])
+    x = np.array([0.0, 0.0, -1.0])
+    A_it = np.column_stack([x, flip * np.cross(d, x), d])
+    lo, hi, jlo, jhi = head_box(figure)
+    at = np.array([0.5 * (jlo[0] + jhi[0]) - flip * AIM_AT[0] * 0.5 * (jhi[0] - jlo[0]),
+                   lo[1] + AIM_AT[1] * (hi[1] - lo[1]), lo[2] + AIM_AT[2] * (hi[2] - lo[2])])
+    place = hs * (R_h @ at) + T_head[1]
+    top = item_top(item)
+    grip = np.asarray(item["grip"]["position"], float)
+    second = np.asarray(item["second_grip"]["position"], float)
+
+    def item_at(k):
+        """(A, t) of the item drawn in by k: down first, then back along its line."""
+        p = place - np.array([0.0, 0.0, min(max(k, 0.0), AIM_DROP)]) - d * max(k - AIM_DROP, 0.0)
+        return A_it, p - A_it @ top
+
+    boxes = torso_boxes(figure)
+    hbox = (lo, hi)
+    palms = {s: palm(figure, s) for s in "LR"}
+
+    def arm_of(s, q):
+        """An arm at q = (fwd, side, turn of the shoulder, elbow bend, forearm twist, wrist toward the palm, toward
+        the thumb): its upper arm and forearm (A, t), the hand's turn at the wrist, the forearm's turn."""
+        f = flip                                                   # a left main arm is the right's mirror image
+        el = np.asarray(pivots["forearm_" + s], float)
+        fore_axis = np.asarray(pivots["hand_" + s], float) - el
+        R_fo = _rx(-q[3]) @ _spin(fore_axis, f * q[4])
+        H = hand_frame(s)
+        W = H @ _ry(q[6]) @ _rz(q[5]) @ H.T
+        return _arm(pivots, s, (q[0], q[1], f * q[2]), R_fo), W, R_fo
+
+    def hand_at(s, arm, W):
+        """Where the palm is and the hand's turn, standing."""
+        A_fo, t_fo = arm[1]
+        hp = np.asarray(pivots["hand_" + s], float)
+        return A_fo @ (W @ (palms[s] - hp) + hp) + t_fo, A_fo @ W
+
+    def limits(s, q, arm):
+        up_axis = np.asarray(pivots["forearm_" + s], float) - np.asarray(pivots["upper_arm_" + s], float)
+        tw = twist_about(_limb_turn("upper_arm_" + s, q[0], q[1], flip * q[2]), up_axis)
+        r = [0.6 * max(0.0, AIM_ELBOW - q[3]), 0.6 * max(0.0, q[3] - 140.0),
+             0.3 * max(0.0, -15.0 - q[1]) + 0.3 * max(0.0, q[1] - 100.0),
+             0.3 * max(0.0, -60.0 - q[0]) + 0.3 * max(0.0, q[0] - 150.0),
+             0.6 * max(0.0, abs(tw) - SHOULDER_TWIST), 0.6 * max(0.0, abs(q[4]) - FOREARM_TWIST),
+             0.6 * max(0.0, abs(q[5]) - WRIST_PALM), 0.6 * max(0.0, abs(q[6]) - WRIST_BEND),
+             0.02 * tw, 0.02 * q[4], 0.04 * q[5], 0.04 * q[6]]
+        (A_u, t_u), (A_fo, t_fo) = arm
+        elbow = A_u @ np.asarray(pivots["forearm_" + s], float) + t_u
+        wrist = A_fo @ np.asarray(pivots["hand_" + s], float) + t_fo
+        for p in (elbow, 0.5 * (elbow + wrist), wrist):
+            r.append(3.0 * max(0.0, torso_depth(boxes, p, 0.3)))
+            r.append(3.0 * max(0.0, head_depth(T_head, hbox, p, 0.3)))
+        return r
+
+    A_h, _ = in_hand(item, palms[side], side)
+
+    def main(x):
+        """The main arm's terms: x is its seven angles, then how far the item is drawn in."""
+        arm, W, _ = arm_of(side, x[:7])
+        p, R = hand_at(side, arm, W)
+        A, t = item_at(x[7])
+        r = list(60.0 * (p - (A @ grip + t))) + list(1.5 * rotation_degrees(A.T @ R @ A_h))
+        return np.array(r + limits(side, x[:7], arm) + [AIM_DRAW * x[7], 5.0 * max(0.0, -x[7])])
+
+    def search(f, x):
+        lam = 1e-2
+        r = f(x)
+        cost = float(r @ r)
+        for _ in range(REACH_STEPS):
+            J = np.zeros((len(r), len(x)))
+            for k in range(len(x)):
+                dx = np.zeros(len(x)); dx[k] = 1e-3
+                J[:, k] = (f(x + dx) - r) / 1e-3
+            step = solve4(J.T @ J + lam * np.eye(len(x)), -(J.T @ r))
+            r_try = f(x + step)
+            if float(r_try @ r_try) < cost:
+                x = x + step; r = r_try; cost = float(r @ r); lam *= 0.5
+            else:
+                lam *= 4.0
+            if np.linalg.norm(step) < 1e-6:
+                break
+        return cost, x
+
+    best = None
+    for k in AIM_DRAW_SEEDS:
+        for seed in AIM_SEEDS:
+            cost, xm = search(main, np.array(seed + (k,), float))
+            if best is None or cost < best[0] - 1e-9:
+                best = (cost, xm)
+    xm = best[1]
+    arm, W, _ = arm_of(side, xm[:7])                              # the item as the main hand holds it
+    p, R = hand_at(side, arm, W)
+    A = R @ A_h
+    t = p - A @ grip
+    A_want, t_want = item_at(xm[7])
+    off = float(np.degrees(np.arccos(np.clip(A[:, 2] @ A_want[:, 2], -1.0, 1.0))))
+    line = A @ np.array([0.0, 0.0, 1.0])
+
+    def reach(x, toward):
+        """The other arm's terms: x is its seven angles, then where its palm is along the item from the second grip."""
+        arm, W, _ = arm_of(other, x[:7])
+        p, R = hand_at(other, arm, W)
+        goal = A @ (second + np.array([0.0, 0.0, x[7]])) + t
+        r = list(20.0 * (p - goal)) + list(10.0 * (R @ hand_frame(other)[:, 2] - toward * line))
+        r += [0.3 * x[7], 5.0 * max(0.0, abs(x[7]) - AIM_SLIDE)]
+        return np.array(r + limits(other, x[:7], arm))
+
+    best = None
+    for toward in (1.0, -1.0):
+        for seed in AIM_OTHER_SEEDS:
+            cost, xo = search(lambda x_: reach(x_, toward), np.array(seed + (0.0,), float))
+            if best is None or cost < best[0] - 1e-9:
+                best = (cost, xo, toward)
+    _, xo, toward = best
+    pose = {"pelvis": (0.0, -flip * AIM_TURN, 0.0), "chest": (0.0, 0.0, 0.0), "head": head}   # the chest held still
+    miss, joints = [], {}
+    for key, s, x_ in (("M", side, xm), ("O", other, xo)):
+        arm, W, R_fo = arm_of(s, x_[:7])
+        pose["upper_arm_" + s] = limb_angles("upper_arm_" + s, x_[0], x_[1], flip * x_[2])
+        pose["forearm_" + s] = hand_angles(R_fo)
+        pose["hand_" + s] = hand_angles(W)
+        p, R = hand_at(s, arm, W)
+        want = A_want @ grip + t_want if key == "M" else A @ (second + np.array([0.0, 0.0, x_[7]])) + t
+        miss.append(float(np.linalg.norm(p - want)))
+        up_axis = np.asarray(pivots["forearm_" + s], float) - np.asarray(pivots["upper_arm_" + s], float)
+        tw = twist_about(_limb_turn("upper_arm_" + s, x_[0], x_[1], flip * x_[2]), up_axis)
+        joints[key] = (tw, float(x_[3]), float(x_[4]), float(x_[5]), float(x_[6]))
+    return {"pose": pose, "miss": tuple(miss), "off": off, "draw": float(max(xm[7], 0.0)), "slide": float(xo[7]),
+            "thumb": toward, "joints": joints, "item": (A, t)}
 
 
 # ------------------------------------------------------------------------------------------- carried items ---

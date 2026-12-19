@@ -20,6 +20,8 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_fist(t, library)
 	_both_hands_against_python(t, library)
 	_holding_both(t, library)
+	_aimed_against_python(t, library)
+	_aiming(t, library)
 	_carried_against_python(t, library)
 	_carrying(t, library)
 	_characters(t)
@@ -230,9 +232,9 @@ static func _turns(t: TestReport) -> void:
 
 
 static func _file(t: TestReport) -> void:
-	t.group("held items: in the wardrobe file")
-	var w := Wardrobe.create_default()
-	t.check(w.held_ids().is_empty(), "the starter wardrobe has no held items (the owner makes them)")
+	t.group("held items: in the game file")
+	var w := GameFile.create_default()
+	t.check(w.held_ids().is_empty(), "the starter game file has no held items (the owner makes them)")
 	var item := GarmentItem.create_held("short_sword", "Short sword")
 	item.parts.append(HeldItemShape.new_part("outline", "detail"))
 	item.parts.append(HeldItemShape.new_part("spin", "main"))
@@ -240,10 +242,10 @@ static func _file(t: TestReport) -> void:
 	item.second_grip = {"position": [0.0, 0.0, -4.0], "rotation": [0.0, 0.0, 0.0]}
 	w.add_item(item)
 	var data := w.to_json()
-	t.check(int(data["version"]) == Wardrobe.VERSION and (data["held_items"] as Dictionary).has("short_sword")
+	t.check(int(data["version"]) == GameFile.VERSION and (data["held_items"] as Dictionary).has("short_sword")
 		and not (data["items"] as Dictionary).has("short_sword"),
 		"a held item is kept in its own section, not among the clothes or features")
-	var back := Wardrobe.from_json(JSON.parse_string(JsonIO.to_text(data)))
+	var back := GameFile.from_json(JSON.parse_string(JsonIO.to_text(data)))
 	t.check(back != null and back.item("short_sword") != null and back.item("short_sword").is_held()
 		and back.held_ids() == ["short_sword"], "and read back as a held item")
 	t.check(back != null and JsonIO.to_text(back.to_json()) == JsonIO.to_text(data), "save, load, save: the same file")
@@ -260,7 +262,7 @@ static func _file(t: TestReport) -> void:
 	var old := w.to_json()
 	old["version"] = 3
 	old.erase("held_items")
-	t.check(Wardrobe.from_json(old) != null and Wardrobe.from_json(old).held_ids().is_empty(),
+	t.check(GameFile.from_json(old) != null and GameFile.from_json(old).held_ids().is_empty(),
 		"a version 3 file (before held items) still opens")
 	item.rename_role("main", "blade")
 	t.check(String(item.parts[0]["role"]) == "blade" and String(item.parts[2]["role"]) == "blade",
@@ -285,7 +287,7 @@ static func _sword() -> GarmentItem:
 
 static func _holding(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("held items: held in a hand")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var sword := _sword()
 	w.add_item(sword)
 	var req := w.character("villager").make_request(w)
@@ -393,7 +395,7 @@ static func _holding(t: TestReport, library: LowpolyLibrary) -> void:
 
 static func _characters(t: TestReport) -> void:
 	t.group("held items: saved characters and the game")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var sword := _sword()
 	w.add_item(sword)
 	var who := w.character("villager")
@@ -414,7 +416,7 @@ static func _characters(t: TestReport) -> void:
 	t.check(who.right_hand_id.is_empty() and who.make_request(w).held.is_empty(),
 		"deleting the item empties the hand")
 
-	var w2 := Wardrobe.create_default()
+	var w2 := GameFile.create_default()
 	w2.add_item(_sword())
 	var game := GameCharacter.new()
 	game.setup(w2, "villager")
@@ -554,7 +556,7 @@ static func _holding_both(t: TestReport, library: LowpolyLibrary) -> void:
 			rifle_case = c
 	if not t.check(not rifle_case.is_empty(), "the expected file's test rifle", "run: python3 lowpoly/expected.py"):
 		return
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var rifle := GarmentItem.from_json("test_rifle", rifle_case["item"], GarmentItem.HELD)
 	w.add_item(rifle)
 	var sword := _sword()
@@ -647,6 +649,95 @@ static func _holding_both(t: TestReport, library: LowpolyLibrary) -> void:
 	game.free()
 
 
+static func _aimed_against_python(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("aimed: as lowpoly/held.py aims")
+	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var cases: Array = expected.get("aimed", [])
+	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has aimed items", "run: python3 lowpoly/expected.py"):
+		return
+	var slowest := 0
+	for c in cases:
+		var case_: Dictionary = c
+		var side := String(case_["side"])
+		var item := GarmentItem.from_json(String(case_["id"]), case_["item"], GarmentItem.HELD)
+		var f := LowpolyFigure.make(library, String(case_["body"]), String(case_["head"]), GameColors.SKIN_MID)
+		var began := Time.get_ticks_msec()
+		var aim := HeldItemShape.aimed(f, item, side)
+		slowest = maxi(slowest, Time.get_ticks_msec() - began)
+		var angle_off := 0.0
+		var where := ""
+		var want_pose: Dictionary = case_["pose"]
+		var pose: Dictionary = aim["pose"]
+		if pose.size() != want_pose.size():
+			angle_off = INF
+			where = "parts %s, expected %s" % [pose.keys(), want_pose.keys()]
+		for part in want_pose:
+			var want := Vector3(want_pose[part][0], want_pose[part][1], want_pose[part][2])
+			var got: Vector3 = pose.get(part, Vector3(INF, INF, INF))
+			var off := maxf(absf(got.x - want.x), maxf(absf(got.y - want.y), absf(got.z - want.z)))
+			if off > angle_off:
+				angle_off = off
+				where = "%s: %s, expected %s" % [part, got, want]
+		var placed: Array = aim["item"]
+		var at_off := Vec64.norm(Vec64.sub(placed[1], Vec64.v(case_["item_at"][0], case_["item_at"][1], case_["item_at"][2])))
+		var miss_off := maxf(absf(float(aim["miss"][0]) - float(case_["miss"][0])), absf(float(aim["miss"][1]) - float(case_["miss"][1])))
+		t.check(angle_off <= 0.01 and at_off <= 1e-3 and miss_off <= 1e-3 and absf(float(aim["draw"]) - float(case_["draw"])) <= 1e-3 and absf(float(aim["off"]) - float(case_["off"])) <= 0.01
+			and float(aim["thumb"]) == float(case_["thumb"]),
+			"%s in the %s hand of the %s: the pelvis, head and arms within 0.01 degrees, the item where it is put (drawn in %.2f units), the palms %.2f and %.2f units off their grips" % [
+			item.name, "left" if side == "L" else "right", case_["body"], float(case_["draw"]), float(case_["miss"][0]),
+			float(case_["miss"][1])],
+			"angles off by %f (%s), item by %f, miss by %f, draw %f (expected %f), thumb %s" % [angle_off, where, at_off,
+			miss_off, float(aim["draw"]), float(case_["draw"]), aim["thumb"]])
+	t.check(slowest < 5000, "each is worked out in under 5 seconds (the slowest: %d ms); the same again is kept" % slowest)
+
+
+static func _aiming(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("aimed: a character aiming a rifle")
+	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var cases: Array = expected.get("aimed", [])
+	if not t.check(not cases.is_empty(), "the expected file's aimed rifle", "run: python3 lowpoly/expected.py"):
+		return
+	var w := GameFile.create_default()
+	var rifle := GarmentItem.from_json("test_aim_rifle", (cases[0] as Dictionary)["item"], GarmentItem.HELD)
+	w.add_item(rifle)
+	var req := w.character("villager").make_request(w)
+	req.held = [{"item": rifle.id, "palette": "", "side": "R"}]
+	req.aiming = true
+	var f := LowpolyAssembler.assemble(library, req)
+	var parts := ["pelvis", "chest", "head", "upper_arm_L", "upper_arm_R", "forearm_L", "forearm_R", "hand_L", "hand_R"]
+	parts.sort()
+	var have: Array = f.held_pose.keys()
+	have.sort()
+	t.check(have == parts, "the figure keeps the aimed pose: the pelvis, the chest, the head, both arms and both hands", "%s" % [have])
+	var aim := HeldItemShape.aimed(f, rifle, "R")
+	var rig := LowpolyRig.new()
+	rig.build(f, Poses.get_pose(Poses.MID_STRIDE))
+	var m := rig.skinning()
+	var placed := HeldItemShape.in_hand(rifle, HeldItemShape.palm(f, "R"), "R")
+	var posed := func(part: String, p: PackedFloat64Array) -> Vector3:
+		return FigureAxes.godot_to_point((m[part] as Transform3D) * FigureAxes.point_to_godot(Vec64.to_vector3(p)))
+	var s2: Array = rifle.second_grip["position"]
+	var second := Vec64.add(Vec64.apply(placed[0], Vec64.v(s2[0], s2[1], s2[2] + float(aim["slide"]))), placed[1])
+	var gap: float = posed.call("hand_R", second).distance_to(posed.call("hand_L", HeldItemShape.palm(f, "L")))
+	var muzzle: Vector3 = posed.call("hand_R", Vec64.add(Vec64.apply(placed[0], Vec64.v(0.0, 0.0, 10.0)), placed[1])) \
+		- posed.call("hand_R", Vec64.add(Vec64.apply(placed[0], Vec64.v(0.0, 0.0, 0.0)), placed[1]))
+	var ahead := muzzle.normalized()
+	t.check(absf(gap - float(aim["miss"][1])) < 0.01 and ahead.y < -0.999,
+		"mid-stride, the rifle points straight ahead of where the figure stands, level (%s), the left palm %.2f units from where it holds the rifle" % [
+		ahead.snapped(Vector3.ONE * 0.001), gap], "gap %f, miss %f, ahead %s" % [gap, float(aim["miss"][1]), ahead])
+	rig.free()
+
+	var game := GameCharacter.new()
+	game.setup(w, "villager")
+	var nothing := not game.aim(true) and game.figure.held_pose.is_empty()
+	game.hold(rifle.id, "R")
+	var aimed := game.is_aiming() and game.figure.held_pose.has("pelvis")
+	game.aim(false)
+	t.check(nothing and aimed and not game.figure.held_pose.has("pelvis") and game.figure.held_pose.has("upper_arm_L"),
+		"in the game, aim(true) with nothing in both hands aims nothing; the rifle taken up is aimed; aim(false) carries it again")
+	game.free()
+
+
 ## The fist's polygons in a figure, as [the block's and the thumb's (flat point lists), the lid's].
 static func _fist_pieces(f: LowpolyFigure) -> Array:
 	var out: Array = []
@@ -661,7 +752,7 @@ static func _fist_pieces(f: LowpolyFigure) -> Array:
 
 static func _fist(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("held items: the hand that holds one is a fist")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var sword := _sword()
 	w.add_item(sword)
 	var req := w.character("villager").make_request(w)
@@ -838,7 +929,7 @@ static func _carried_pieces(f: LowpolyFigure, spot: String) -> Array:
 
 static func _carrying(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("held items: carried at a hip or on the back")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var sword := _sword()
 	sword.hang = {"position": [0.0, 0.0, 2.25], "rotation": [180.0, 0.0, 0.0]}
 	w.add_item(sword)
@@ -957,18 +1048,18 @@ static func _carrying(t: TestReport, library: LowpolyLibrary) -> void:
 	w.remove_item(sword.id)
 	t.check(who.right_hip_id.is_empty() and who.make_request(w).carried.is_empty(), "deleting the item empties the spot")
 
-	var w2 := Wardrobe.create_default()
+	var w2 := GameFile.create_default()
 	var s2 := _sword()
 	s2.hang = {"position": [0.0, 0.5, 2.0], "rotation": [180.0, 0.0, 10.0]}
 	w2.add_item(s2)
 	w2.character("villager").back_id = s2.id
-	var again := Wardrobe.from_json(w2.to_json())
+	var again := GameFile.from_json(w2.to_json())
 	t.check(again != null and again.item(s2.id).hang == s2.hang and again.character("villager").back_id == s2.id,
-		"the hang point and what is carried are kept in the wardrobe file")
+		"the hang point and what is carried are kept in the game file")
 	var older := w2.to_json()
 	older["version"] = 9
 	(older["held_items"][s2.id] as Dictionary).erase("hang")
-	var old_w := Wardrobe.from_json(older)
+	var old_w := GameFile.from_json(older)
 	t.check(old_w != null and old_w.item(s2.id).hang.is_empty(), "a version 9 file opens: its items hang from their grips")
 
 	var game := GameCharacter.new()

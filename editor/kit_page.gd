@@ -85,8 +85,8 @@ func _group() -> Archetype:
 	return workspace.archetype()
 
 
-func _wardrobe() -> Wardrobe:
-	return workspace.editor.wardrobe
+func _game_file() -> GameFile:
+	return workspace.editor.game_file
 
 
 ## The group's own slot of a name, or {}.
@@ -100,8 +100,8 @@ func _own(slot_name: String) -> Dictionary:
 
 
 func _item_name(id: String) -> String:
-	var item := _wardrobe().item(id)
-	return item.name if item != null else "%s (not in the wardrobe)" % id
+	var item := _game_file().item(id)
+	return item.name if item != null else "%s (not in the game file)" % id
 
 
 # --------------------------------------------------------------- showing ---
@@ -110,7 +110,7 @@ func _item_name(id: String) -> String:
 func show_kit() -> void:
 	var a := _group()
 	var none := a == null
-	var all: Dictionary = _wardrobe().archetypes
+	var all: Dictionary = _game_file().archetypes
 	var said: Array = Archetype.kit_said(all, a) if not none else []
 	var above: Array = Archetype.kit_said(all, all.get(a.parent)) if not none and all.has(a.parent) else []
 	var above_names: Array[String] = []
@@ -123,7 +123,7 @@ func show_kit() -> void:
 	for entry in said:
 		for choice in (((entry as Array)[0] as Dictionary)["choices"] as Array):
 			for piece in ((choice as Array)[0] as Array):
-				var item := _wardrobe().item(String((piece as Dictionary)["item"]))
+				var item := _game_file().item(String((piece as Dictionary)["item"]))
 				if item != null:
 					for p in item.palette_names():
 						if not names.has(p):
@@ -254,9 +254,9 @@ func _slot_box(slot: Dictionary, own: bool, by: Archetype, also_above: bool) -> 
 		add.flat = true
 		var there := not _items_for(held).is_empty()
 		add.disabled = not own or not there
-		add.tooltip_text = why if not own else ("An item of the wardrobe, as one more thing in this choice." if there
-			else ("The wardrobe has no held items. They are made on the Items tab." if held
-			else "The wardrobe has no clothes. They are made on the Clothes tab."))
+		add.tooltip_text = why if not own else ("An item of the game file, as one more thing in this choice." if there
+			else ("The game file has no held items. They are made on the Items tab." if held
+			else "The game file has no clothes. They are made on the Clothes tab."))
 		add.pressed.connect(func() -> void: _ask_item(slot_name, i, held, add))
 		flow.add_child(add)
 		line.add_child(flow)
@@ -280,9 +280,9 @@ func _open(menu: PopupMenu, under: Control) -> void:
 	menu.popup()
 
 
-## The wardrobe's items that go in a slot: clothes where it is worn, held items where it is held or carried.
+## The game file's items that go in a slot: clothes where it is worn, held items where it is held or carried.
 func _items_for(held: bool) -> Array[String]:
-	return _wardrobe().item_ids_by_draw_order(GarmentItem.HELD if held else GarmentItem.CLOTHES)
+	return _game_file().item_ids_by_draw_order(GarmentItem.HELD if held else GarmentItem.CLOTHES)
 
 
 # --------------------------------------------------------------- changing ---
@@ -295,7 +295,7 @@ func _on_palette(palette: String, on: bool) -> void:
 	var a := _group()
 	if a == null:
 		return
-	var list: Array = (Archetype.palettes_said(_wardrobe().archetypes, a)[0] as Array).duplicate()
+	var list: Array = (Archetype.palettes_said(_game_file().archetypes, a)[0] as Array).duplicate()
 	if on and not list.has(palette):
 		list.append(palette)
 	elif not on:
@@ -309,7 +309,7 @@ func _on_add_slot() -> void:
 	if a == null:
 		return
 	var taken: Array[String] = []
-	for entry in Archetype.kit_said(_wardrobe().archetypes, a):
+	for entry in Archetype.kit_said(_game_file().archetypes, a):
 		taken.append(String(((entry as Array)[0] as Dictionary)["slot"]))
 	var slot_name := NEW_SLOT
 	var n := 2
@@ -424,7 +424,7 @@ func _fill_piece_menu() -> void:
 	piece_menu.clear()
 	if piece.is_empty():
 		return
-	var item := _wardrobe().item(String(piece["item"]))
+	var item := _game_file().item(String(piece["item"]))
 	var only: Array = piece.get("palettes", [])
 	piece_menu.add_radio_check_item("Any palette", ANY)
 	piece_menu.set_item_checked(0, only.is_empty())
@@ -464,7 +464,7 @@ func _on_piece_menu(id: int) -> void:
 		piece_menu.hide()
 		_changed("slot %s: %s taken out" % [String(_asked[0]), said])
 		return
-	var item := _wardrobe().item(String(piece["item"]))
+	var item := _game_file().item(String(piece["item"]))
 	var names: Array[String] = item.palette_names() if item != null else ([] as Array[String])
 	var only: Array = (piece.get("palettes", []) as Array).duplicate()
 	if id == ANY:

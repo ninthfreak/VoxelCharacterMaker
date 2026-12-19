@@ -40,7 +40,7 @@ func _build() -> void:
 	_both.text = "Held in both hands"
 	_both.toggled.connect(_on_both)
 	_both.tooltip_text = "A second grip, where the other hand goes. The hand the item is held in holds it across the " \
-		+ "body: turn the grip so the item lies across, and try it on (Show: In the right hand) to see the other arm reach."
+		+ "body: turn the grip so the item lies across, and try it on (Show: In the right hand) to see the other arm reach, or Aimed to see it aimed."
 	two.add_child(_both)
 	_second = triple(two, "Other hand", ["x ", "y ", "z "], -96.0, 96.0, PartsPanel.STEP, PartsPanel.ARROW, "",
 		func(values: Array) -> void: _set_second(values))

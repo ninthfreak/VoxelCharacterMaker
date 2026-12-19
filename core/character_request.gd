@@ -2,7 +2,7 @@
 class_name CharacterRequest
 extends RefCounted
 
-## What a character is made of: a body, a head, a skin tone, the wardrobe, the clothes worn, its hair and facial
+## What a character is made of: a body, a head, a skin tone, the game file, the clothes worn, its hair and facial
 ## hair, a face accessory, what it holds, the eyes and their lid state, and a mouth. LowpolyAssembler builds the figure from
 ## it; every editor tab makes one.
 ##
@@ -15,7 +15,7 @@ var head_shape: String = "round"
 var ears: String = ""
 ## How big the whole character is: a step from -2 to 2, 0 as the files are (LowpolyAssembler.scale_of).
 var scale: int = 0
-var wardrobe: Wardrobe = null
+var game_file: GameFile = null
 ## Clothing: Array of {"item": id, "palette": name}
 var worn: Array = []
 ## Features filling slots -- a face accessory: the same shape as `worn`. Kept apart because they come from a
@@ -45,11 +45,14 @@ var mask: Dictionary = {}
 ## right hand). Drawn with the face, after everything worn (LowpolyAssembler.face_on), so a change of what is held
 ## does not dress the figure again.
 var held: Array = []
+## An item held in both hands is aimed (HeldItemShape.aimed), not carried across the body: the game's
+## GameCharacter.aim. Not kept with a character: it is what the character is doing.
+var aiming := false
 ## Carried items, hanging at a spot on the body: Array of {"item": id, "palette": name, "spot": "hip_L", "hip_R" or
 ## "back"} (HeldItemShape.SPOTS). Held items, hung by their hang point; drawn with them.
 var carried: Array = []
-## The eye set to draw, by id in the wardrobe, and its palette. With none (or one the wardrobe does not have) the
-## wardrobe's first eye set is drawn.
+## The eye set to draw, by id in the game file, and its palette. With none (or one the game file does not have) the
+## game file's first eye set is drawn.
 var eye_set_id: String = ""
 var eye_palette: String = ""
 ## The lid state over the eyes, by name (EyeLids.STATES). EyeLids.OFF draws the eye as drawn: no lids, no brow.
@@ -82,11 +85,11 @@ var genitals: String = LowpolySkin.NO_SHAPE
 var solo_item: String = ""
 
 
-static func make(p_body: String, p_head: String, p_wardrobe: Wardrobe = null) -> CharacterRequest:
+static func make(p_body: String, p_head: String, p_game_file: GameFile = null) -> CharacterRequest:
 	var r := CharacterRequest.new()
 	r.body_id = p_body
 	r.head_shape = p_head
-	r.wardrobe = p_wardrobe
+	r.game_file = p_game_file
 	return r
 
 
@@ -105,7 +108,7 @@ static func hair_tones(req: CharacterRequest) -> Array[Color]:
 
 ## An item role's tones, resolving color references against the request.
 static func role_tones(req: CharacterRequest, item_id: String, palette: String, role: String) -> Array[Color]:
-	var it := req.wardrobe.item(item_id)
+	var it := req.game_file.item(item_id)
 	var key := it.color_name_for(palette, role) if it != null else ""
 	match key:
 		GameColors.REF_HAIR:
@@ -114,4 +117,4 @@ static func role_tones(req: CharacterRequest, item_id: String, palette: String, 
 			return GameColors.skin_like_tones(GameColors.stubble_color(req.skin_tone, hair_tones(req)[1]))
 		GameColors.REF_EYE:
 			return GameColors.garment_tones(GameColors.eye_color(req.eye_color))
-	return req.wardrobe.tones_for(item_id, palette, role)
+	return req.game_file.tones_for(item_id, palette, role)

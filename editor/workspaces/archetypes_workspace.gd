@@ -39,7 +39,7 @@ const NEW_UNDER_NAME := "New group"
 
 ## The aspects, in the order they are rolled (Archetype.ASPECTS): [aspect, page, its name, what it is].
 const ROWS := [
-	["body_child", BODY, "Child", "Whether a person is a child."],
+	["body_child", BODY, "Child", "Whether a person is a child. A child gets no facial hair and no age lines."],
 	["body_short", BODY, "Short", "Whether a person has the short body."],
 	["body_type", BODY, "Body type", "From feminine (0) to masculine (100)."],
 	["body_build", BODY, "Build", "From slim (0) to heavy (100)."],
@@ -185,7 +185,7 @@ func _build() -> void:
 		_buttons[String(spec[0])] = button
 	_id_note = Label.new()
 	_id_note.add_theme_color_override("font_color", GRAY)
-	_id_note.tooltip_text = "What the game calls this archetype: GameCharacter.setup_rolled(wardrobe, this, a number). " \
+	_id_note.tooltip_text = "What the game calls this archetype: GameCharacter.setup_rolled(game file, this, a number). " \
 		+ "It is made from the first name given, and stays when the name changes."
 	_id_note.mouse_filter = Control.MOUSE_FILTER_PASS
 	line.add_child(_id_note)
@@ -238,7 +238,7 @@ func _build() -> void:
 # -------------------------------------------------------------- the model ---
 
 func archetype() -> Archetype:
-	return editor.wardrobe.archetype(archetype_id) if editor != null and editor.wardrobe != null else null
+	return editor.game_file.archetype(archetype_id) if editor != null and editor.game_file != null else null
 
 
 func label_of(aspect: String) -> String:
@@ -375,7 +375,7 @@ static func _from_ranges(ranges: Array) -> Array:
 ## is the archetype's own, where it comes from in words].
 func _shown_for(aspect: String) -> Array:
 	var a := archetype()
-	var found: Array = Archetype.said(editor.wardrobe.archetypes, a, aspect)
+	var found: Array = Archetype.said(editor.game_file.archetypes, a, aspect)
 	var by: Archetype = found[1]
 	var spec: Variant = found[0]
 	var why := "as %s says." % by.name if by != null else "everybody has what a new character has."
@@ -511,7 +511,7 @@ func show_archetype(id: String) -> void:
 
 
 func _on_new(under: bool) -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var parent := archetype_id if under and archetype() != null else ""
 	var name := NEW_UNDER_NAME if not parent.is_empty() else NEW_NAME
 	var made := Archetype.create(w.unique_archetype_id(name), name, parent)
@@ -528,7 +528,7 @@ func _on_copy() -> void:
 	var a := archetype()
 	if a == null:
 		return
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var name := a.name + " copy"
 	var made := a.duplicate_as(w.unique_archetype_id(name), name)
 	w.add_archetype(made)
@@ -542,7 +542,7 @@ func _on_delete() -> void:
 	var a := archetype()
 	if a == null:
 		return
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var parent := a.parent
 	w.remove_archetype(a.id)
 	archetype_id = parent
@@ -569,7 +569,7 @@ func _apply_name(text: String) -> void:
 	var old := a.name
 	a.name = name
 	if _is_placeholder(a.id):
-		archetype_id = editor.wardrobe.reid_archetype(a.id, editor.wardrobe.unique_archetype_id(name))
+		archetype_id = editor.game_file.reid_archetype(a.id, editor.game_file.unique_archetype_id(name))
 	editor.commit("Rename archetype %s to %s" % [old, name], self)
 	refresh()
 
@@ -608,7 +608,7 @@ func _show_from(number: int) -> void:
 func _keep_chosen() -> void:
 	if chosen < 0 or chosen >= people.size():
 		return
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var name := "%s %d" % [people[chosen].name, first_number + chosen]
 	var id := w.unique_character_id(name)
 	w.add_character(people[chosen].duplicate_as(id, name))
@@ -618,25 +618,25 @@ func _keep_chosen() -> void:
 
 
 func mark_stale() -> void:
-	_figures.clear()                                     # the wardrobe changed elsewhere: its clothes may have
+	_figures.clear()                                     # the game file changed elsewhere: its clothes may have
 	super()
 
 
 func make_request() -> CharacterRequest:
 	if chosen >= 0 and chosen < people.size():
-		return people[chosen].make_request(editor.wardrobe)
-	return people[0].make_request(editor.wardrobe) if not people.is_empty() else editor.own_request()
+		return people[chosen].make_request(editor.game_file)
+	return people[0].make_request(editor.game_file) if not people.is_empty() else editor.own_request()
 
 
 ## Roll the people and show them. Somebody who comes out as they were is not built again.
 func rebuild() -> void:
-	if editor == null or editor.library == null or editor.wardrobe == null:
+	if editor == null or editor.library == null or editor.game_file == null:
 		return
 	if not is_visible_in_tree():
 		_stale = true
 		return
 	_stale = false
-	var w := editor.wardrobe
+	var w := editor.game_file
 	people.clear()
 	var figures: Array = []
 	var numbers: Array = []
@@ -718,9 +718,9 @@ func describe(who: CharacterDef, number: int) -> String:
 # ------------------------------------------------------------- refreshing ---
 
 func refresh() -> void:
-	if editor == null or editor.wardrobe == null or _tree == null:
+	if editor == null or editor.game_file == null or _tree == null:
 		return
-	var w := editor.wardrobe
+	var w := editor.game_file
 	if w.archetype(archetype_id) == null:
 		var ids := w.archetype_ids()
 		archetype_id = ids[0] if not ids.is_empty() else ""
@@ -777,7 +777,7 @@ func changed(label: String) -> void:
 
 
 func _fill_tree(under: TreeItem, parent: String) -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var level: Array[Archetype] = Archetype.under(w.archetypes, parent)
 	level.sort_custom(func(a: Archetype, b: Archetype) -> bool: return a.name.naturalnocasecmp_to(b.name) < 0)
 	for kind in level:

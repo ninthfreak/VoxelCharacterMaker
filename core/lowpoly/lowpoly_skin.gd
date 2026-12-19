@@ -15,7 +15,7 @@ extends RefCounted
 ## something to blur, to make the visual humor work"; the blur is the game's, nothing here draws it); a character's
 ## muscle lines (MUSCLE: none or slight) add the collarbones and a short line down the middle of the chest, with the
 ## spine and shoulder blades on the back; a senior's or an elderly character's age lines (LowpolyAge) reach the
-## belly and the knees; a child has the belly button alone. A mark is a flat shape (a strip that
+## belly and the knees; a child has the belly button alone, and its underpants (below). A mark is a flat shape (a strip that
 ## tapers, or a small disc) worked out in a view of the body from the front or the back and laid on the body's bare
 ## skin as it is drawn, each piece in its triangle's plane, LIFT toward the viewer: where a garment has claimed the
 ## skin there is no mark. It is placed from the body's own bands, widths and chest patches (frame), and each corner
@@ -36,6 +36,14 @@ extends RefCounted
 ## (depth), every corner on the pelvis alone, their corners shared so that the rig shades them round. Shown only
 ## where a disc of skin at the middle (ROOT) is bare, BARE of it at least: anything worn over the hips has that
 ## skin, and the shape is not there. Never on a child. An archetype rolls it (Archetype.GENITALS_UNSAID).
+##
+## A CHILD'S UNDERPANTS (owner, 2026-12: "we can go ahead and add brief style underpants as a permanent part of the
+## child skin"). Not a mark and not a shape: the child's own skin, in another color. The four regions of its hips
+## (BRIEFS; from the hips' top down to the fold of each leg, lower in the middle than at the sides, which is the cut
+## of a brief) are the game's white (BRIEFS_COLOR) from the start (LowpolyFigure.make), where anyone else's are the
+## skin's color: the body's own polygons, rounded and bending as the body does, at no cost in triangles. They are not
+## an item: nothing wears them, nothing takes them off, no character or archetype holds a value for them, and
+## trousers or a skirt cover them as they cover skin. Nobody but a child has them.
 
 const NONE := "none"
 const SLIGHT := "slight"
@@ -96,6 +104,9 @@ const MASC := {"top": 10.9, "sides": 6, "round": [0.30, 1.30, 0.988, 0.65, 0.676
 const FEM := {"rows": [[10.95, 1.25, 0.0], [10.62, 1.10, 0.26], [10.28, 0.85, 0.36], [9.96, 0.50, 0.32], [9.72, 0.16, 0.12]],
 	"line": [0.075, 0.07], "sink": 0.10, "reach": 0.6, "base": [10.95, 10.2], "round": 0.25, "end": [9.55, 9.6, 0.25],
 	"inside": [10.3, 1.0]}
+## A child's underpants: these regions of its skin, in this one of the game's colors (see the top).
+const BRIEFS: Array[String] = ["hips.L.F", "hips.R.F", "hips.L.B", "hips.R.B"]
+const BRIEFS_COLOR := "white"
 const CX := 12.0
 const CY := 12.0
 
@@ -138,6 +149,13 @@ static func genitals_words(choice: String) -> String:
 
 
 ## A mark's color: the skin's, darker, rounded as Python rounds (half to even).
+## The regions of this body's skin that are its underpants: BRIEFS on a child, none on anyone else.
+static func briefs(body: LowpolyLibrary.Body) -> Array[String]:
+	if body != null and body.child:
+		return BRIEFS
+	return []
+
+
 static func color(skin: Color, shade: String) -> Color:
 	var k: Array = SHADES[shade]
 	return Color8(LowpolyFace._round_even(skin.r8 * float(k[0])), LowpolyFace._round_even(skin.g8 * float(k[1])),

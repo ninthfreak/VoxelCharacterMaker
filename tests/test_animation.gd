@@ -141,7 +141,7 @@ static func _standing(t: TestReport, library: LowpolyLibrary) -> void:
 			"%.5f m off at most" % off)
 
 	# a rig standing as its pose says: the deepest moment of the landing lowers it, and its feet are then on the ground
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var fig := LowpolyAssembler.assemble(library, w.character("villager").make_request(w))
 	var rig := LowpolyRig.new()
 	rig.build(fig)
@@ -244,7 +244,7 @@ static func _ankle(t: TestReport, library: LowpolyLibrary) -> void:
 
 static func _animator(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("animation: playing a clip on a figure")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var req := w.character("villager").make_request(w)
 	var f := LowpolyAssembler.assemble(library, req)
 	var rig := LowpolyRig.new()
@@ -253,8 +253,10 @@ static func _animator(t: TestReport, library: LowpolyLibrary) -> void:
 	a.play(Animations.WALK, 0.2)
 	t.check(_close(rig.current_pose(), {}, 0.0) < 1e-6, "a clip starts from the pose the figure had (the crossfade's start)")
 	a.advance(0.1)
-	var half := Poses.blend({}, Animations.sample(Animations.WALK, 0.1), 0.5)
+	var half := MotionClips.blend({}, Animations.sample(Animations.WALK, 0.1), 0.5)
 	t.check(_close(rig.current_pose(), half, 0.0) < 1e-4, "half way through the crossfade, half way to the clip")
+	t.check(_close(half, Poses.blend({}, Animations.sample(Animations.WALK, 0.1), 0.5), 0.0) < 0.5,
+		"turning the short way, which for a walk's small angles is within half a degree of half of each angle")
 	a.advance(0.3)
 	t.check(_close(rig.current_pose(), Animations.sample(Animations.WALK, 0.4), 0.0) < 1e-6,
 		"after it, the clip itself")

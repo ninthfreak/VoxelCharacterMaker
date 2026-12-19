@@ -1,0 +1,276 @@
+@tool
+class_name MaterialsPanel
+extends EditorPanel
+
+## The Blocks tab's Materials page: the game's block materials (BlockMaterial), each a flat color or a texture, and
+## how the game lays it on. Choosing one in the list shows the block under it (the same as Show on, above the view);
+## everything here is clicked, and each change is one step for Ctrl+Z.
+
+const NEW_TIP := "A new material, a flat color to start (choose its color or bring in a texture below)"
+const NAME_TIP := "Its name in the game, and its picture's (stone.png): lowercase letters, digits and hyphens. " \
+	+ "The game's saved maps keep this name, so rename a material before maps use it."
+const COLOR_TIP := "Make it a flat color: one of the game's 64"
+const TEXTURE_TIP := "Make it a texture: a square PNG that tiles (32 by 32 pixel art, or bigger). Keep it low in " \
+	+ "contrast, with no light or shadow drawn in: the game lights it."
+const REPEAT_TIP := "How many meters one repeat of the picture covers (a block is 1 m)"
+const LAID_TIP := "Across blocks: the picture runs on from block to block, a wall reads as one wall. With the block: " \
+	+ "each block has the picture laid on it, and it turns with the block (a cross, a diamond)."
+const KIND_TIP := "Solid; Cutout (where the picture is see-through there is a hole: leaves, a grate); See-through " \
+	+ "(glass, water: as see-through as the picture)"
+const VARIATION_TIP := "Each block a little lighter or darker than the next, so the repeat shows less"
+const COLLIDES_TIP := "Off for water and the like: things pass through it"
+const NONE_CHOSEN := "Choose a material in the list."
+
+var blocks: BlocksWorkspace = null
+var _list: ItemList = null
+var _duplicate: Button = null
+var _delete: Button = null
+var _name: LineEdit = null
+var _color: Button = null
+var _texture: Button = null
+var _now: Label = null
+var _repeat: Array[Button] = []
+var _laid: Array[Button] = []
+var _kind: Array[Button] = []
+var _variation: Array[Button] = []
+var _collides: CheckBox = null
+var _png_open: FileDialog = null
+var _ids: Array[String] = []
+
+
+func _build() -> void:
+	blocks = workspace as BlocksWorkspace
+	_list = make_list(self)
+	_list.item_selected.connect(func(index: int) -> void:
+		if not is_guarded() and index >= 0 and index < _ids.size():
+			blocks.show_material(_ids[index]))
+	var row := button_row(self, [{"text": "New", "action": add_material},
+		{"text": "Duplicate", "action": duplicate_material}, {"text": "Delete", "action": delete_material}])
+	(row.get_child(0) as Button).tooltip_text = NEW_TIP
+	_duplicate = row.get_child(1) as Button
+	_delete = row.get_child(2) as Button
+
+	var look := section("Material")
+	_name = labeled(look, "Name", LineEdit.new()) as LineEdit
+	_name.tooltip_text = NAME_TIP
+	_name.text_submitted.connect(func(text: String) -> void: rename(text))
+	_name.focus_exited.connect(func() -> void:
+		if not is_guarded():
+			rename(_name.text))
+	_color = labeled(look, "Color", Button.new()) as Button
+	_color.tooltip_text = COLOR_TIP
+	_color.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_color.pressed.connect(func() -> void:
+		var m := chosen()
+		if m != null:
+			editor.pick_color(_color, m.color, func(name: String) -> void: set_color(name), [], "Material color"))
+	_texture = labeled(look, "Texture", Button.new()) as Button
+	_texture.text = "Bring in PNG..."
+	_texture.tooltip_text = TEXTURE_TIP
+	_texture.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_texture.pressed.connect(func() -> void: _png_open.popup_centered_ratio(0.6))
+	_now = hint(look, "")
+
+	var lay := section("How the game lays it on")
+	var sizes: Array = []
+	for s in BlockMaterial.SIZES:
+		sizes.append("%d m" % s)
+	_repeat = _choices(lay, "Repeat", sizes, REPEAT_TIP, func(i: int) -> void:
+		_change("Repeat", func(m: BlockMaterial) -> void: m.world_size = BlockMaterial.SIZES[i]))
+	_laid = _choices(lay, "Laid on", ["Across blocks", "With the block"], LAID_TIP, func(i: int) -> void:
+		_change("Laid on", func(m: BlockMaterial) -> void: m.by_block = i == 1))
+	var kinds: Array = []
+	for k in BlockMaterial.KINDS:
+		kinds.append(BlockMaterial.KIND_LABELS[k])
+	_kind = _choices(lay, "Kind", kinds, KIND_TIP, func(i: int) -> void:
+		_change("Kind", func(m: BlockMaterial) -> void: m.kind = BlockMaterial.KINDS[i]))
+	_variation = _choices(lay, "Variation", BlockMaterial.VARIATION_LABELS, VARIATION_TIP, func(i: int) -> void:
+		_change("Variation", func(m: BlockMaterial) -> void: m.variation = BlockMaterial.VARIATIONS[i]))
+	_collides = CheckBox.new()
+	_collides.text = "Collides"
+	_collides.tooltip_text = COLLIDES_TIP
+	_collides.toggled.connect(func(on: bool) -> void:
+		if not is_guarded():
+			_change("Collides", func(m: BlockMaterial) -> void: m.collides = on))
+	lay.add_child(_collides)
+
+	_png_open = FileDialog.new()
+	_png_open.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	_png_open.access = FileDialog.ACCESS_FILESYSTEM
+	_png_open.use_native_dialog = true
+	_png_open.title = "Bring in a texture (a square PNG)"
+	_png_open.add_filter("*.png", "PNG picture")
+	_png_open.file_selected.connect(func(path: String) -> void:
+		var why := bring_in(path)
+		if not why.is_empty():
+			editor._message("Could not use %s: %s." % [path.get_file(), why]))
+	workspace.add_child(_png_open)                       # on the tab, not in the page that scrolls
+
+
+## A row of buttons, one of them pressed: a setting with a few values, each a click.
+func _choices(parent: Container, text: String, labels: Array, tip: String, on_pick: Callable) -> Array[Button]:
+	var flow := HFlowContainer.new()
+	var group := ButtonGroup.new()
+	var out: Array[Button] = []
+	for i in labels.size():
+		var b := Button.new()
+		b.text = String(labels[i])
+		b.toggle_mode = true
+		b.button_group = group
+		b.tooltip_text = tip
+		var index := i
+		b.pressed.connect(func() -> void:
+			if not is_guarded():
+				on_pick.call(index))
+		flow.add_child(b)
+		out.append(b)
+	labeled(parent, text, flow)
+	return out
+
+
+## An edit here: recorded (one undo step), and this page shows it too (a panel's own edits are not sent back to it).
+func commit(label: String, merge: bool = false) -> void:
+	super.commit(label, merge)
+	refresh()
+
+
+func chosen() -> BlockMaterial:
+	return game_file().material(blocks.shown_material) if game_file() != null and blocks != null else null
+
+
+func _change(label: String, edit: Callable) -> void:
+	var m := chosen()
+	if m == null:
+		return
+	edit.call(m)
+	commit("%s of %s" % [label, m.id])
+
+
+func add_material() -> void:
+	var w := game_file()
+	var m := BlockMaterial.make(w.unique_material_id("material"), GameColors.DEFAULT)
+	w.materials[m.id] = m
+	blocks.shown_material = m.id
+	commit("New material %s" % m.id)
+
+
+func duplicate_material() -> void:
+	var m := chosen()
+	if m == null:
+		return
+	var copy := m.duplicate_as(game_file().unique_material_id(m.id))
+	game_file().materials[copy.id] = copy
+	blocks.shown_material = copy.id
+	commit("Duplicate %s" % m.id)
+
+
+func delete_material() -> void:
+	var m := chosen()
+	if m == null:
+		return
+	game_file().materials.erase(m.id)
+	blocks.shown_material = ""
+	commit("Delete %s" % m.id)
+
+
+## Rename the material chosen. A name taken, or with nothing usable in it, is not used: the box shows the name again.
+func rename(text: String) -> void:
+	var m := chosen()
+	if m == null:
+		return
+	var clean := BlockMaterial.clean_id(text)
+	if clean.is_empty() or clean == m.id or game_file().materials.has(clean):
+		refresh()
+		return
+	var old := m.id
+	game_file().materials.erase(old)
+	m.id = clean
+	game_file().materials[clean] = m
+	blocks.shown_material = clean
+	commit("Rename %s to %s" % [old, clean])
+
+
+func set_color(name: String) -> void:
+	var m := chosen()
+	if m == null or not GameColors.has(name):
+		return
+	m.color = name
+	m.texture = ""
+	commit("Color of %s" % m.id)
+
+
+## Make the material chosen a texture of a PNG on disk. Returns "" or what is wrong.
+func bring_in(path: String) -> String:
+	var m := chosen()
+	if m == null:
+		return NONE_CHOSEN
+	var png := FileAccess.get_file_as_bytes(path)
+	var img := Image.new()
+	if png.is_empty() or img.load_png_from_buffer(png) != OK:
+		return "it is not a PNG this can read"
+	var why := BlockMaterial.why_not_texture(img)
+	if not why.is_empty():
+		return why
+	var key := BlockMaterial.key_of(png)
+	game_file().textures[key] = png
+	m.texture = key
+	m.color = ""
+	commit("Texture of %s" % m.id)
+	return ""
+
+
+func refresh() -> void:
+	var w := game_file()
+	if w == null or blocks == null:
+		return
+	begin_guard()
+	_ids = w.material_ids()
+	_list.clear()
+	for id in _ids:
+		var m: BlockMaterial = w.materials[id]
+		var icon: Texture2D = null
+		var what := ""
+		if m.is_texture():
+			var img := m.image(w)
+			if img != null:
+				what = "texture, %d px" % img.get_width()
+				img.resize(18, 18, Image.INTERPOLATE_NEAREST)
+				icon = ImageTexture.create_from_image(img)
+			else:
+				what = "texture missing"
+		else:
+			icon = swatch(GameColors.color(m.color)) if GameColors.has(m.color) else null
+			what = m.color
+		_list.add_item("%s   (%s)" % [id, what], icon)
+		if id == blocks.shown_material:
+			_list.select(_list.item_count - 1)
+	var m := chosen()
+	if m == null:
+		_list.deselect_all()
+	var none := m == null
+	for c in [_duplicate, _delete, _color, _texture] + _repeat + _laid + _kind + _variation:
+		(c as Button).disabled = none
+	_collides.disabled = none
+	_name.editable = not none
+	_name.text = m.id if m != null else ""
+	_name.tooltip_text = NONE_CHOSEN if none else NAME_TIP
+	if none:
+		_color.icon = null
+		_color.text = "(none)"
+		_now.text = NONE_CHOSEN
+	elif m.is_texture():
+		_color.icon = null
+		_color.text = "Choose a color instead..."
+		var img := m.image(w)
+		_now.text = "Now a texture, %d by %d pixels." % [img.get_width(), img.get_height()] if img != null \
+			else "Now a texture, but its picture is missing."
+	else:
+		show_color(_color, m.color)
+		_now.text = "Now a flat color."
+	if m != null:
+		_repeat[BlockMaterial.SIZES.find(m.world_size)].button_pressed = true
+		_laid[1 if m.by_block else 0].button_pressed = true
+		_kind[BlockMaterial.KINDS.find(m.kind)].button_pressed = true
+		_variation[BlockMaterial.VARIATIONS.find(m.variation)].button_pressed = true
+		_collides.button_pressed = m.collides
+	end_guard()

@@ -27,6 +27,9 @@ against the Python corner by corner.
 | A character's long eyelashes: the lash line a little thicker, with three short flicks at its outer end | done (`LowpolyFace.LONG_LASH`, `FLICKS`; Python twin `lowpoly/faces.py`) |
 | A character's age lines: none, middle-aged, senior or elderly; a few lines in the skin's own color made darker, covered by hair and beards | done (`LowpolyAge`; Python twin `lowpoly/age.py`) |
 | Skin marks on the body's bare skin: a belly button and nipples on everyone, with a patch of pubic hair (the character's hair color) and a dot at the back for the game to blur (never on a child); a character's muscle lines (none or slight: collarbones, the middle of the chest, spine and shoulder blades); a senior's or elderly character's age lines on the belly and the knees. One skin for every body type. Flat shapes on the skin, covered by clothes. And genitals, the character's own choice (the same as the body type, masculine, feminine or none): a simple shape at the front of the bare body for the game to blur, gone under anything worn over the hips, never on a child; an archetype rolls the body type's 19 times in 20 | done (`LowpolySkin`; Python twin `lowpoly/skin.py`) |
+| A child is always in underpants: its bare hips are drawn white, as part of its skin (not an item, no control); trousers and a skirt cover them | done (`LowpolySkin.BRIEFS`, `LowpolyFigure.make`; Python twin `lowpoly/skin.py`, `dress.py`) |
+| A child never has facial hair: none is built on the child's body whatever is asked for; the character's values are kept, and grayed out in the editor | done (`LowpolyAssembler.dress`; Python twin `lowpoly/dress.py` `CHILD_HAS_NO`) |
+| A child never has age lines: none is drawn on the child's face or body whatever is asked for; the character's choice is kept, and grayed out in the editor | done (`LowpolyAssembler.face_on`; Python twin `lowpoly/dress.py`) |
 | A character's ears: usual, small or large (an upright thin octagon on each side) or pointed; glasses rest on them and a gas mask's straps go round them | done (every head file has every kind; `LowpolyLibrary.head(shape, ears)`; Python twin `lowpoly/heads.py`) |
 | One skin that bends at its joints; the test poses | done (`runtime/lowpoly_rig.gd`) |
 | The shoulder shrugs as an arm rises, and what lies on the shoulders follows it | done (`docs/NOTES.md` 4zzzy) |
@@ -42,10 +45,13 @@ against the Python corner by corner.
 | Glasses: round or square, thin or thick, lenses none, clear, tinted or solid, frame and lens colors, on the character | done |
 | Masks: a full face (flat, plain or hockey) or a First World War gas mask, a color, on the character | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
-| One-file wardrobe (v27: saved characters, archetypes, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
+| One game file per game, a `.chargame` (a ZIP of `game.json` and the game's clips; v31: saved characters, archetypes, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
-| Editor: five tabs (Clothes, Items, Character, Archetypes, Misc); smooth shading by default, flat to choose | done |
+| Editor: seven tabs (Clothes, Items, Character, Archetypes, Animations, Blocks, Misc); smooth shading by default, flat to choose | done |
+| Blocks for the game's world: a shape in a 1 m cell made of a few parts, on the Blocks tab; the fourteen stock shapes from PrismCraft; each exported as the `.glb` file the game reads. A block is a bare shape: the game puts a material on it where it places it | done (`core/block_shape.gd`, `core/block_glb.gd`; `docs/NOTES.md` 4zzzzx) |
+| Materials for the blocks: a flat color or a PNG texture, with how the game lays it on (repeat, across blocks or with the block, solid/cutout/see-through, variation, collides); tried on a block with the game's projection (Show on); exported with the shapes in the game's layout (File > Export blocks and materials) | done (`core/block_material.gd`, `editor/block_look.gd`; `docs/NOTES.md` 4zzzzy) |
 | Archetypes: a kind of person (soldier, farmer) that rolls a character from a number; made on the Archetypes tab | done (`core/archetype.gd`) |
+| Animation clips from motion files: a Mixamo motion file (COLLADA, `.dae`) is brought in on the Animations tab, fitted to the figure's parts and kept as a clip file the game plays by name | done (`editor/motion/`, `runtime/motion_clips.gd`; `docs/NOTES.md` 4zzzzu) |
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
 | Hood (raised or lowered) | done |
 | Shapes of their own: long beard, ponytail, bun, horns, pauldrons (replacing the voxel drawn shape) | done |
@@ -65,12 +71,12 @@ Godot 4.7 or newer.
 godot --path .
 ```
 
-The editor is the project's main scene. It has five tabs:
+The editor is the project's main scene. It has seven tabs:
 
 In the top row, beside File and Edit, is the **Character** selector: whose
 look every view shows. It is there on every tab, and grayed out on the Items
-tab while an item is shown on its own and on the Archetypes tab, where the
-people are rolled. A character is made and changed on the Character tab
+tab while an item is shown on its own, on the Archetypes tab, where the
+people are rolled, and on the Blocks tab. A character is made and changed on the Character tab
 only; the other tabs make parts and show them on it.
 
 Above every view is one bar for the figure shown: **Body, Head, Pose,
@@ -155,18 +161,47 @@ items.)
   Less, Usual, More or Most, each twice the one before; body type and build
   are ranges, dragged by their two handles), *Kit* (slots such as Clothes,
   Hat, Right hand; each a list of choices, a choice being nothing or one or
-  more items from the wardrobe, each with its palettes ticked) and *Rules*
+  more items from the game_file, each with its palettes ticked) and *Rules*
   (what goes with what: "When body type is 0 to 50, facial hair is never full
-  beard").
+  beard"; a rule says never, rare, uncommon, less common, only, or what it
+  is instead: rare is a tenth as often, uncommon a third, less common two
+  thirds).
+- **Animations** -- the clips the game plays by name. The six built-in ones
+  (idle, walk, run, jump, fall, land) are keyed in code and only watched here.
+  **Bring in motion files...** takes one or more Mixamo motion files (COLLADA,
+  `.dae`), fits each to the figure and adds it to the list; click a clip to
+  watch it on the current character. A clip brought in has a **Name**, a
+  **Loops** box, a **Facing** (as its file has it, or turned so the hips face
+  ahead) and **Remove**. Under them: how long it is and how far a cycle
+  carries the figure. Motion files with no body in them (Mixamo's "without
+  skin") need the **Body file** they were made for, chosen once and
+  remembered. The clips are in the game file and saved with File > Save;
+  Ctrl+Z does not bring a removed clip back (Remove asks first). The Character tab's Animation menu
+  lists them too.
+- **Blocks** -- the game's blocks, each a shape in a 1 m cell made of a few
+  parts, as held items are made on the Items tab (the same parts, handles and
+  keys); the list shows a small picture of each. The block stands in its cell, with the same block see-through in the
+  cells beside it. **Add a stock shape** (Ctrl+L) makes a new block from one
+  of the fourteen stock shapes (PrismCraft's); **Turn left (Q)**, **Turn right
+  (E)** and **Upside down** turn the whole block. A block has no colors: the
+  game puts a material on it where it places it. The **Materials** page
+  makes those: a flat color or a PNG texture, and how the game lays it on.
+  **Show on** tries the block on in one. File > **Export blocks and
+  materials** writes each block as the `.glb` file the game reads
+  (`shapes/slab-quarter.glb`; one with a part outside its cell is left out,
+  saying which) and the materials as `materials/materials.json` and a PNG
+  each.
 - **Misc** -- things with simple editing of their own, chosen in a bar at its
-  left: gas mask palettes, and face mask textures painted on a grid.
+  left: gas mask palettes, and face mask textures, each drawn in a paint
+  program and brought in as a PNG of 128 by 120 pixels (Export blank PNG
+  writes the canvas to start from).
 
 **Colors.** The game has one fixed list of 64 colors: Resurrect 64, by Kerrie
 Lake. Each has a name, a run and a number counted from the dark end ("blue 1"
 is the darkest blue), and the editor always shows a color as a square of it
 beside its name. Nothing adds a color or mixes one. An item's **palettes**
 choose from the list: a palette is one color for each of the item's color
-roles, and whatever wears the item wears it in one of its palettes. A wardrobe
+roles, and whatever wears the item wears it in one of its palettes. A game file
 file from before this (it had colors of its own) still opens: each of its
 colors becomes the nearest of the 64. What belongs to a person, skin, hair
 and eyes, has natural colors of its own outside the 64.
@@ -238,7 +273,7 @@ editors are open, the second cannot listen and says so there.
 tests/run.sh
 ```
 
-runs the Godot checks (`tests/run_tests.gd`: the coordinate lock, the wardrobe,
+runs the Godot checks (`tests/run_tests.gd`: the coordinate lock, the game file,
 the model, the low-poly figure against the Python, the editor) and, where
 Python 3 with numpy is installed, the low-poly Python checks
 (`lowpoly/check.py`), and the bridge Claude Desktop starts
@@ -289,8 +324,8 @@ skirt`, `--view back`, `--set body_id=female_short` (or a body in between:
 `--name FILE`. Drop `xvfb-run -a` on a machine with a display.
 
 To look at a crowd rolled from an archetype (`core/archetype.gd`; archetypes
-are kept in the wardrobe file and made on the Archetypes tab) as a picture.
-The starter wardrobe has a `villager`:
+are kept in the game file and made on the Archetypes tab) as a picture.
+The starter game file has a `villager`:
 
 ```bash
 xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --group villager
@@ -301,7 +336,7 @@ farmer are in `tools/archetype_examples/`, with `--group soldier`,
 `soldier_north`, `soldier_south` or `farmer`:
 
 ```bash
-xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --wardrobe tools/archetype_examples/soldiers_and_farmers.vxwardrobe.json --group soldier
+xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --game tools/archetype_examples/soldiers_and_farmers.chargame --group soldier
 ```
 
 The project renders with Forward+, which needs Vulkan. On a machine with no
@@ -321,18 +356,21 @@ godot --headless --path . --script res://tools/bench_editor.gd
 ## Layout
 
 ```
-core/            the wardrobe model, eye sets and lid states, mouths, the game's 64
-                 colors (game_colors.gd), reading older wardrobe files,
+core/            the game_file model, eye sets and lid states, mouths, the game's 64
+                 colors (game_colors.gd), reading older game files,
                  region map, the character request, the axes
 core/lowpoly/    the low-poly figure: library, assembler, face, hair, facial
                  hair, special shapes, hanging cloth, posing in full precision
 core/specials/   special shapes' settings (and hair's and facial hair's)
-runtime/         the rig the game uses, the test poses, a demo scene
+runtime/         the rig the game uses, the test poses, the animation clips
+                 (keyed in code, and read from files), a demo scene
 editor/          the in-engine editor, which calls the same core
-editor/workspaces/   its five tabs
+editor/workspaces/   its seven tabs
+editor/motion/   reading a motion file and fitting it to the figure's parts
 tests/           headless checks
 tools/           editor screenshots, and timings of the editor's actions
-assets/lowpoly/  generated bodies, heads and the region table
+assets/lowpoly/  generated bodies, heads and the region table; in animations/,
+                 the clips brought in on the Animations tab
 lowpoly/         the Python that makes and checks all of it
 docs/            build notes and review renders
 reference/       earlier prototypes, for feature ideas only

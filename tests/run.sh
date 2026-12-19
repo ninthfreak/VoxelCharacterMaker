@@ -41,7 +41,7 @@ fi
 
 # The low-poly bodies, heads and clothing (lowpoly/) are rebuilt and checked too, where numpy is installed to build
 # them. Without it this step is skipped, not failed. It runs after the import above because its clothing checks
-# ask Godot for the game's starter wardrobe and test poses, which needs the script cache.
+# ask Godot for the game's starter game file and test poses, which needs the script cache.
 if command -v python3 >/dev/null 2>&1 && python3 -c "import numpy" >/dev/null 2>&1; then
   echo "== checking the low-poly bodies, heads and clothing =="
   GODOT="$GODOT_BIN" python3 lowpoly/check.py

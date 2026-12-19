@@ -28,8 +28,8 @@
   python3 lowpoly/sheets.py all
 
 Sheets are written to lowpoly/renders/. The clay is drawn by ray marching (about 40 s a view), so those pictures are
-kept in lowpoly/_work/ and reused. Anything dressed needs the game's starter wardrobe and test poses (game.py); if
-they are not in lowpoly/_work/ they are written first with dump_wardrobe.gd, which needs Godot
+kept in lowpoly/_work/ and reused. Anything dressed needs the game's starter game file and test poses (game.py); if
+they are not in lowpoly/_work/ they are written first with dump_game.gd, which needs Godot
 (GODOT=/path/to/godot, or `godot` on PATH).
 """
 import copy, os, sys, time
@@ -169,7 +169,7 @@ def sheet_builds():
 
 def sheet_bodies():
     """The twelve low-poly bodies: bare, their regions, dressed, posed, and as characters."""
-    w = ld.Wardrobe(wardrobe_path()); shown = _shown(w); tables = game.tables()
+    w = ld.GameFile(game_path()); shown = _shown(w); tables = game.tables()
     poses = {name: ps.from_game(v["parts"]) for name, v in tables["poses"].items()}
     full = dict(scale=13.0, width=26.0, z_range=(-0.5, 43.0))
     order = ["slim", "average", "heavy", "short"]
@@ -239,7 +239,7 @@ def sheet_between():
     """Bodies in between the key bodies (body.py "bodies in between"): the two values a body is chosen by, as a grid of
     five steps each way; the short ones; and some of them dressed. From the files, as the game mixes them."""
     import expected
-    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    w = ld.GameFile(game_path()); tables = game.tables()
     poses = {name: ps.from_game(v["parts"]) for name, v in tables["poses"].items()}
     full = dict(scale=13.0, width=26.0, z_range=(-0.5, 43.0))
     steps = (0, 25, 50, 75, 100)
@@ -286,7 +286,7 @@ def sheet_body_steps():
     """Every place of the editor's two body sliders (owner, 2026-12: steps of 10, Workspace.STEP), bare and at about
     game size: how much one step changes. From the files, as the game mixes them."""
     import expected
-    w = ld.Wardrobe(wardrobe_path())
+    w = ld.GameFile(game_path())
     steps = list(range(0, 101, 10))
     big = dict(scale=10.0, width=24.0, z_range=(-0.5, 43.0)); small = dict(scale=5.0, width=24.0, z_range=(-0.5, 43.0))
     body = lambda t, b=50, short=False: expected.figure_from_files(lb.body_id_at(t, b, short), "round")
@@ -357,8 +357,8 @@ def region_paint():
     return paint
 
 
-def wardrobe_path():
-    return game.wardrobe_path()
+def game_path():
+    return game.game_path()
 
 
 SHORT = "Short back and sides"       # the game's plain short cut (HairSettings.START_STYLE)
@@ -382,7 +382,7 @@ def open_eyes(w, bend=None):
 
 
 def with_settings(w, item_id, **settings):
-    """A copy of a wardrobe item with some of its special shape's settings changed. Returns the copy's id."""
+    """A copy of a game file item with some of its special shape's settings changed. Returns the copy's id."""
     item = copy.deepcopy(w.items[item_id])
     item["specials"][0]["params"].update(settings)
     new = item_id + " " + " ".join(f"{k}={v}" for k, v in sorted(settings.items()))
@@ -465,7 +465,7 @@ def labeled(tile, scale, z_range, margin=150):
 
 def sheet_regions():
     S = 13.0; ZR = (-0.5, 43.0)
-    w = ld.Wardrobe(wardrobe_path())
+    w = ld.GameFile(game_path())
     bodies = {}
     for sex in ("female", "male"):
         b = lb.build(sex); ok, text = lb.check(b)
@@ -504,7 +504,7 @@ def sheet_regions():
 
 def sheet_joints(sex="female"):
     S = 13.0; frame = dict(scale=S, width=38.0, z_range=(-0.5, 45.5))
-    w = ld.Wardrobe(wardrobe_path())
+    w = ld.GameFile(game_path())
     b = lb.build(sex); ok, text = lb.check(b)
     assert ok, text
     # the robe top's own colors are near-black, which hides its folds on this background: show it in teal and bone
@@ -524,7 +524,7 @@ def sheet_joints(sex="female"):
     plan = [("1. Walking, bare", "walk", "bare", [("side", 90, 12), ("turned", 35, 15)],
              f"left: every part a rigid piece with rounded ends ({added['bare'][0] + added['bare'][1]} polygons). Right: one skin that bends ({added['bare'][0]} polygons)."),
             ("2. Walking, dressed", "walk", "dressed", [("side", 90, 12), ("turned", 35, 15)],
-             "robe top (shown in teal), trousers and boots from the wardrobe file. As rigid pieces every garment piece needs its own rounded ends too."),
+             "robe top (shown in teal), trousers and boots from the game file. As rigid pieces every garment piece needs its own rounded ends too."),
             ("3. A big move, bare", "big", "bare", [("front", 0, 12), ("side", 90, 12)],
              "a high step, one arm reaching forward with the elbow bent, the other out to the side, the chest leaning and turned, the head turned"),
             ("4. A big move, dressed", "big", "dressed", [("front", 0, 12), ("side", 90, 12)], "the same pose in the same clothes")]
@@ -549,7 +549,7 @@ FACE_BENDS = [("one flat face", 0.0), ("each eye on its own flat patch, turned 1
 
 def sheet_heads():
     """The heads as rounded forms, with the face treated two ways, beside the first rebuild they replace."""
-    w = ld.Wardrobe(wardrobe_path())
+    w = ld.GameFile(game_path())
     frame = dict(scale=22.0, width=22.0, z_range=(24.5, 43.5))
     small = dict(scale=16.0, width=22.0, z_range=(24.5, 43.5))
     made = {}
@@ -600,7 +600,7 @@ def sheet_head_shapes():
     """The five head shapes as they are since 2026-12 (bolder, each about the round head's volume, the face's lower
     corners cut), bald from every side, with hair, and with everything that lies on the face."""
     import glasses as gl, mask as mk, expected as ex
-    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    w = ld.GameFile(game_path()); tables = game.tables()
     w.items.update(ex.test_items(w))                             # a raised hood (the test items' test_hood_up)
     shapes = list(hd.NAMES); bodies = {}; files = {}; notes = set()
 
@@ -679,7 +679,7 @@ def called_out(tile, scale, z_top, notes, margin=380):
 
 def sheet_faces():
     """The face on the low-poly heads: eyes with lashes and lids, eyebrows, the mouth, facial hair."""
-    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    w = ld.GameFile(game_path()); tables = game.tables()
     big = dict(scale=20.0, width=22.0, z_range=(24.5, 43.5)); mid = dict(scale=18.0, width=22.0, z_range=(24.5, 43.5))
     bodies = {}; notes = set()
 
@@ -748,7 +748,7 @@ def sheet_eye_sizes():
     """A character's eye size (owner, 2026-12): a step smaller or larger than the usual, about each eye's own middle.
     Glasses and masks stay as they are."""
     import glasses as gl, mask as mk
-    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    w = ld.GameFile(game_path()); tables = game.tables()
     steps = list(range(fc.EYE_STEPS[0], fc.EYE_STEPS[1] + 1))
     names = {-1: "smaller (90%)", 0: "usual", 1: "larger (110%)"}
     bodies = {}; heads = {}; notes = set()
@@ -805,7 +805,7 @@ def sheet_lashes():
     """A character's long lashes (owner, 2026-12): the lash line a little thicker, with three short flicks at its outer
     end. Eye sizes, glasses and masks as they are."""
     import glasses as gl, mask as mk
-    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    w = ld.GameFile(game_path()); tables = game.tables()
     bodies = {}; heads = {}; notes = set()
 
     def tile(long, yaw, pitch, frame, head="round", sex="female", build="average", worn=(), extra=None, step=0, lids=None, cut=SHORT, **who):
@@ -870,7 +870,7 @@ def sheet_hard():
     """Hard items (owner, 2026-12; dress.py rule 7): drawn flat, every polygon one shade with crisp edges, on the
     smoothly shaded figure; soft and hard side by side, in smooth pictures as the game draws."""
     import expected
-    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    w = ld.GameFile(game_path()); tables = game.tables()
     poses = {name: ps.from_game(v["parts"]) for name, v in tables["poses"].items()}
     extra = expected.test_items(w)
     for k in ("test_plate", "test_pauldrons", "test_front_two"):              # hard in the cross-check; soft twins here
@@ -897,7 +897,7 @@ def sheet_hard():
              "Everything else on the figure is as it was",
              band([tile(b, a, 30, 8, chest) for a in (armor_soft, armor_hard)] + [tile(b, a, 150, 8, chest) for a in (armor_soft, armor_hard)],
                   pair + [n + ", back" for n in pair], gap_after=(1,)))]
-    rows.append(("2. The boots (hard in the starter wardrobe)", "",
+    rows.append(("2. The boots (hard in the starter game file)", "",
                  band([tile(bf, soft([bt, "trousers", "tunic"]), 35, 15, feet) for bt in ("boots_soft", "boots")], pair)))
     rows.append(("3. Any item can be hard: a tunic, a skirt's hanging cloth", "",
                  band([tile(bf, soft(["boots", "trousers", t]), 30, 8, chest) for t in ("tunic", "tunic_hard")]
@@ -917,7 +917,7 @@ def sheet_shrug():
     quarter of it. Without it (pose.SHRUG at 0) and with it, bare and in what lies on the shoulders: straps, a cloak
     with its hood lowered, pauldrons, a suit, hair that hangs down the back."""
     import expected
-    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    w = ld.GameFile(game_path()); tables = game.tables()
     poses = {name: ps.from_game(v["parts"]) for name, v in tables["poses"].items()}
     extra = expected.test_items(w)
     w.items["test_pauldrons"] = extra["test_pauldrons"]
@@ -957,7 +957,7 @@ def sheet_ages():
     """A character's age lines (owner, 2026-12; age.py): none, middle-aged, senior, elderly. On every head and skin tone,
     turned, under hair and beards, with glasses, expressions and eye sizes, and at game size."""
     import age as ag, glasses as gl
-    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    w = ld.GameFile(game_path()); tables = game.tables()
     bodies = {}; heads = {}; notes = set()
 
     def tile(age, yaw, pitch, frame, head="round", sex="female", build="average", worn=(), cut=SHORT, step=0, lids=None,
@@ -1025,7 +1025,7 @@ def sheet_skin():
     lines on the body; and the shape at the front (genitals), the character's own choice. On four key bodies, from
     behind, under clothes, in poses and at game size. Each figure has the shape of its body type, as a new character
     has, unless a tile says otherwise."""
-    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    w = ld.GameFile(game_path()); tables = game.tables()
     bodies = {}; notes = set()
 
     def tile(sex, build, yaw, frame, pitch=4, worn=(), pose=None, hair="brown", **who):
@@ -1099,7 +1099,7 @@ def sheet_ears():
     """A character's ears (owner, 2026-12): a thin upright plate on each side, usual (an octagon 2.4 tall), small (1.8),
     large (the usual 1.3 times as big) or pointed (the usual below a point)."""
     import glasses as gl, mask as mk, expected as ex
-    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    w = ld.GameFile(game_path()); tables = game.tables()
     w.items.update(ex.test_items(w))                             # a raised hood (the test items' test_hood_up)
     kinds = list(hd.EAR_KINDS); bodies = {}; heads = {}; notes = set()
 
@@ -1168,7 +1168,7 @@ def sheet_ears():
 
 def sheet_beards():
     """Facial hair on the low-poly heads: four areas of the face, each with a length of its own, or none."""
-    w = ld.Wardrobe(wardrobe_path()); tables = game.tables()
+    w = ld.GameFile(game_path()); tables = game.tables()
     mid = dict(scale=18.0, width=22.0, z_range=(23.5, 43.5))
     bodies = {}; notes = set()
 
@@ -1236,7 +1236,7 @@ def sheet_beards():
 
 def sheet_mustaches():
     """The mustache's four shapes (facial_hair.MUSTACHES): full, toothbrush, pencil, walrus."""
-    w = ld.Wardrobe(wardrobe_path())
+    w = ld.GameFile(game_path())
     near = dict(scale=26.0, width=14.0, z_range=(26.5, 36.5)); mid = dict(scale=18.0, width=22.0, z_range=(23.5, 43.5))
     bodies = {}; notes = set()
 
@@ -1281,7 +1281,7 @@ def sheet_hanging():
     """The beard that hangs: two values on the character (drawn.beard), how far it hangs (1 to 5) and its tip (blunt
     to pointed, or spreading). With hair on the cheeks it grows from the whole jaw; otherwise from the chin. One piece
     with the facial hair it grows from. Light hair colors only: a dark beard hides its shape (owner, 2026-12)."""
-    w = ld.Wardrobe(wardrobe_path()); shown = _shown(w)
+    w = ld.GameFile(game_path()); shown = _shown(w)
     mid = dict(scale=15.0, width=24.0, z_range=(11.0, 44.0)); bodies = {}; notes = set()
     full_beard = fh.values(fh.PARTS, "medium")
 
@@ -1353,7 +1353,7 @@ def sheet_hanging():
 def sheet_hats():
     """Hats made of parts (hat.py): made on the Items tab of the parts held items are made of, worn on the head, and
     stretched across to fit each head and the hair under it at the band's height."""
-    w = ld.Wardrobe(wardrobe_path()); sample_hats.add_to(w)
+    w = ld.GameFile(game_path()); sample_hats.add_to(w)
     names = {k: v["name"] for k, v in sample_hats.HATS.items()}
     mid = dict(scale=11.0, width=26.0, z_range=(22.0, 60.0)); bodies = {}; notes = set()
 
@@ -1405,7 +1405,7 @@ def sheet_hats():
 def sheet_suits():
     """A suit (front.py): an open front with rolled lapels and its fronts parted below the button, a shirt's collar, a
     tie, and tails parted as far as the front; their settings, close up; on every kind of body."""
-    w = ld.Wardrobe(wardrobe_path()); bodies = {}; notes = set()
+    w = ld.GameFile(game_path()); bodies = {}; notes = set()
     whole = dict(scale=9.0, width=24.0, z_range=(-0.5, 46.0)); close = dict(scale=17.0, width=14.0, z_range=(9.5, 27.0))
     suit = w.outfit("suit"); white_tie = w.outfit("white tie")
 
@@ -1480,7 +1480,7 @@ def _shown(w):
 def sheet_hair():
     """Hair: the character's own values (hair.py). A cut of four areas, a front, a back, something on top; the game's
     stock styles; on every head; with what is worn."""
-    w = ld.Wardrobe(wardrobe_path()); tables = game.tables(); shown = _shown(w)
+    w = ld.GameFile(game_path()); tables = game.tables(); shown = _shown(w)
     styles = [(st["name"], st["chosen"]) for st in tables["hair_parts"]["styles"]]
     mid = dict(scale=18.0, width=22.0, z_range=(22.5, 45.5)); tall = dict(scale=13.0, width=24.0, z_range=(7.0, 45.5))
     bodies = {}; notes = set()
@@ -1547,7 +1547,7 @@ def sheet_hair():
 
 
 def sheet_shapes():
-    w = ld.Wardrobe(wardrobe_path()); shown = _shown(w)
+    w = ld.GameFile(game_path()); shown = _shown(w)
     bodies = {sex: lb.build(sex) for sex in ("female", "male")}
     full = dict(scale=13.0, width=24.0, z_range=(-0.5, 43.0))
     legs = dict(scale=15.0, width=22.0, z_range=(-0.5, 19.0))
@@ -1613,7 +1613,7 @@ def sheet_shapes():
 
 def sheet_hood():
     """The hood, raised and lowered, on every head and build, with its settings, in the game's poses."""
-    w = ld.Wardrobe(wardrobe_path()); shown = _shown(w)
+    w = ld.GameFile(game_path()); shown = _shown(w)
     poses = {name: ps.from_game(v["parts"]) for name, v in game.tables()["poses"].items()}
     base = shown["traveling"][:3]
 
@@ -1670,7 +1670,7 @@ def sheet_hood():
                  "lined: the inside and the edge take the lining color. The hood stands clear of the hair under it, a ponytail's tail too (it bulges). The head part turns with the head, the cowl with the chest; a raised arm goes through the cowl.",
                  band(tl, ["lined: front", "lined: turned", "over a ponytail: behind", "over a beard", "mid-stride", "reaching", "arms raised"], gap_after=(1, 3))))
     tl = tiles(cloak(raised=False), "female", "average", "round", five)
-    rows.append(("5. Lowered hood: the cloak as the wardrobe has it (hood down)",
+    rows.append(("5. Lowered hood: the cloak as the game file has it (hood down)",
                  "a cowl closed round the neck, and the empty hood lying on the upper back over it, its opening turned up.",
                  band(tl, names)))
     tl = tiles(cloak(raised=False, lined=True), "male", "average", "boxy", [(145, 12), (180, 8)])
@@ -1688,7 +1688,7 @@ def sheet_hood():
 def sheet_types():
     """The shapes of their own: each type's settings, one at a time from one end to the other, on several builds and
     in the game's poses."""
-    w = ld.Wardrobe(wardrobe_path())
+    w = ld.GameFile(game_path())
     poses = {name: ps.from_game(v["parts"]) for name, v in game.tables()["poses"].items()}
     clothes = [("boots", "default"), ("trousers", "default"), ("tunic", "rust")]
     colors = {"hair": "@hair", "tie": "brown 2", "horn": "cool gray 4", "plate": "cool gray 2"}
@@ -1767,7 +1767,7 @@ def sheet_types():
 
 
 def sheet_moving():
-    w = ld.Wardrobe(wardrobe_path()); shown = _shown(w)
+    w = ld.GameFile(game_path()); shown = _shown(w)
     poses = {name: ps.from_game(v["parts"]) for name, v in game.tables()["poses"].items()}
     bodies = {sex: lb.build(sex) for sex in ("female", "male")}
     frame = dict(scale=13.0, width=30.0, z_range=(-0.5, 43.0))
@@ -1823,7 +1823,7 @@ def swatches(rows, cell=(176, 104), left=150, numbered=True):
 
 def sheet_colors():
     """The game's 64 colors by name, the six skin tones beside them, and the starter outfits in them."""
-    tables = game.tables(); w = ld.Wardrobe(wardrobe_path())
+    tables = game.tables(); w = ld.GameFile(game_path())
     colors = tables["colors"]
     runs = []                                    # the list's runs, in its order: a name is a run and a number
     for name in tables["color_order"]:

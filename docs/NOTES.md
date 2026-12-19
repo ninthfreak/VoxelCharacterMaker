@@ -5143,6 +5143,778 @@ should be that genitals follow body type 95% of the time. The male part should p
 - The feminine one is low by design ("slightly raised", a third of a unit): from the front it reads mostly by its
   line, and from the side barely at all.
 
+## 4zzzzl. A child's underpants (owner, 2026-12: "add brief style underpants as a permanent part of the child skin")
+
+The owner, when the docket named the one test against the child body (4zzzzk: no shape on a child): ""The one
+child-body test" Yes, and we can go ahead and add brief style underpants as a permanent part of the child skin."
+**Read as**: the test stays (it guards that rule); if that reading is wrong, it is one check to take out of
+`tests/test_lowpoly.gd`.
+
+**What was built.** SPEC.md section 0, "Skin marks".
+- The four regions of the child's hips (`hips.L.F`, `hips.R.F`, `hips.L.B`, `hips.R.B`: `skin.BRIEFS`,
+  `LowpolySkin.BRIEFS`) are drawn in the game's white (`BRIEFS_COLOR`) wherever they are bare. In Python where a bare
+  polygon gets its color (`dress.py`); in Godot where a figure starts as bare skin (`LowpolyFigure.make`), which
+  whatever is worn then covers.
+- **The child's own skin, not an item and not a mark.** No item in the wardrobe, no value on a character or an
+  archetype, no control in the editor, no field in Claude's connection: "permanent". The Child box's tooltip and
+  Claude's description of a child say "always in underpants". A click on them in the editor is a click on skin, and
+  the Who page says "Wearing: nothing". They cost no triangles and are rounded and bend as the body does.
+- **Why not a mark** (the way the belly button is drawn): a mark is flat, lit by its own triangle and laid only
+  where the skin faces the view, so white ones would be faceted and would stop at the sides of the body.
+- **The cut is the body's own.** The hips' regions run from the top of the hips (10.44 on the child) down to the
+  fold of each leg, 7.25 in the middle at the front and 8.28 at the sides: a brief's shape with no cutting. A
+  higher leg was mocked up by cutting the front's outer polygons on a diagonal; the edge came out stepped, like a
+  tab, and it was dropped. A smooth high cut would mean cutting polygons and making corners, as an open front does
+  (`front.py`): not worth it at this size.
+- Covered as skin is: trousers, a skirt and a robe's skirt claim the hips; a shirt alone leaves them showing,
+  with a strip of bare belly above when the shirt is short.
+- `skin.is_child` now knows the child both as `body.build` makes it and as its file names it. Before, a child read
+  from its file was not known as one by name, and had no nipples, patch, dot or shape only because it has no dome
+  patch on its chest. Nothing drawn changed.
+
+**Checked** (the child's own checks, this work being about children).
+- `python3 lowpoly/check_child.py`: bare, the 84 polygons of its hips are white and the rest of its skin the skin's
+  color, as built and as read from its file; there under a shirt; none under trousers or a skirt; its marks are
+  the belly button alone whatever is asked for.
+- `tests/lowpoly_child_expected.json` has one more dressed case, the bare child, and the others' bare hips are
+  white in it; Godot matches polygon for polygon (`tests/run_child_tests.gd`, with the same checks on the game's
+  figure and on the Character tab's view).
+- `python3 lowpoly/check.py`: the game's regions and color are the ones here, and none of the twelve key bodies has
+  them: bare, all of a grown body's skin is the skin's color.
+- Pictures at full size: close from five sides; the whole child bare in four skin tones, sitting, mid stride and
+  arms raised; under a shirt, trousers, a skirt, the dress and the everyday clothes; at game size
+  (`build/skin/underpants_*.png`).
+
+**Weak spots.**
+- One color, white, for every child. A child whose skin is the game's white (one of the 64 as a skin) would not
+  show them.
+- From a turned view the lower edge steps down just behind the side seam, where the seat's region reaches lower
+  than the front's. It is the body's own edge; not seen at game size.
+- No waistband, seam or fly: one flat color.
+
+## 4zzzzm. A child never has facial hair (owner, 2026-12: "you gave a child a full beard. This combination should never work")
+
+The owner, on a picture made while checking the underpants in the editor (4zzzzl): "In the example pic, for some
+reason, you gave a child a full beard. This combination should never work." The picture was the saved Farmer, who
+has a full beard, switched to Child; nothing stopped the beard. The starter archetypes had a rule that kept facial
+hair off a rolled child, but a saved character had nothing.
+
+**What was built.** SPEC.md section 0, "A child never has facial hair".
+- *The rule, in one place*: `LowpolyAssembler.dress` builds no facial hair (the four areas, stubble too) and no
+  hanging beard on the child's body, whatever the request says. Python the same (`dress.py` `CHILD_HAS_NO`). Put
+  where the figure is assembled, not where a character makes its request, because the editor's other tabs try a
+  part on a child by changing the body of a request already made.
+- *The character keeps its values* (`CharacterDef.make_request` asks for none while a child; `facial()` still gives
+  the kept ones). `resolved()` so has none for a child: a child with a beard kept under it looks like one with none.
+- *The editor*: the Character tab's facial hair menus (the four areas, All four, Mustache shape, Beard hangs to,
+  Beard tip) are grayed out for a child where they stand, show the kept values and say "A child has no facial
+  hair. The values are kept."; the Who page adds "(a child has none)"; the Child box's tooltip says "never with
+  facial hair". They gray out the moment Child is switched, and come back with it off.
+- *Archetypes*: the roll skips facial hair for a child (`Archetype.roll`), so a rolled child holds none with no
+  rule. Each aspect has its own dice, so nobody else's roll changed. The starter People group's rule for it was
+  taken out (it would do nothing); a file that still has that rule is read as before and the rule is harmless.
+- *Claude's connection*: the description of `body_child` says it. No new field.
+
+**Checked** (the child's own checks).
+- `python3 lowpoly/check_child.py`: asked for a full beard that hangs, the child is polygon for polygon as with
+  none asked for, as built and from its file; the same asked of a grown body makes polygons.
+- `tests/lowpoly_child_expected.json`: one more dressed case, the child in the everyday clothes asked for a full
+  beard that hangs; Godot matches it.
+- `tests/test_child.gd`: the request on the child's body builds none; a character made a child asks for none and
+  keeps its values; Child off brings the beard back; `looks_like`; 60 rolled from an archetype whose people all
+  have a full beard and no rule: the children hold none; in the editor, with the pointer, the menus gray out, keep
+  the values and say why, and come back.
+
+**Not done, and not asked for.** Age lines and glasses on a child were still allowed for a saved character (the
+starter archetypes kept them off rolled children by a rule). The owner was asked about age lines: 4zzzzn.
+
+## 4zzzzn. A child never has age lines (owner, 2026-12: "Yes, no age lines on a child")
+
+Asked whether age lines should never show on a child, as facial hair now never does (4zzzzm), the owner: "Yes, no
+age lines on a child. I imagine I'd ever want to include them for a specific plot device, and if I decide to do so
+there's nothing stopping me from doing that." Read as: a hard rule now; a child with age lines would only ever be
+for a particular plot device, and the rule can be changed the day that comes. Nothing is built for that day.
+
+**What was built.** SPEC.md section 0, "Age lines" (its last point). The same shape as 4zzzzm.
+- *The rule, in one place*: `LowpolyAssembler.face_on` takes a child's age as none, for the lines on the face
+  (`LowpolyAge.add`) and for the marks on the body (`LowpolySkin.add`, which already gave a child the belly button
+  alone). Python the same (`dress.py`: on a child `age` is none). Where the figure is assembled, so a part tried on
+  a child from another tab follows it.
+- *The character keeps its choice* (`CharacterDef.make_request` asks for none while a child); `resolved()` has
+  none for a child, so a child with age lines kept under it looks like one with none.
+- *The editor*: the Character tab's Age lines menu is grayed out for a child where it stands, shows the kept
+  choice and says "A child has no age lines. The choice is kept." (with the muscle lines' and the genitals' menus:
+  `_gray_muscle`); the Who page adds "(a child has none)"; the Child box's tooltip says "never with facial hair or
+  age lines".
+- *Archetypes*: the roll skips age lines for a child, as it skips facial hair (`Archetype.CHILD_HAS_NO`). A child
+  so rolls as having none, and the rules that ask about age (gray hair for a senior) do not hold for it. The
+  starter People group's rule for a child now keeps glasses off only; its age-lines half would do nothing. Each
+  aspect has its own dice, so nobody else's roll changed. The Archetypes tab's Child row says "A child gets no
+  facial hair and no age lines."
+- *Claude's connection*: the descriptions of `body_child` and of the archetypes' age lines and facial hair say it.
+  No new field.
+
+**Checked** (the child's own checks; the twelve key bodies were not run again, since the rule acts on a child
+alone and the grown bodies' expected file came out unchanged).
+- `python3 lowpoly/check_child.py`: asked for an elderly face, the child is polygon for polygon as with none asked
+  for, as built and from its file; the same asked of a grown body draws lines.
+- `tests/test_child.gd`: the request on the child's body draws none; a character made a child asks for none and
+  keeps its choice; Child off brings the lines back; `looks_like`; 60 rolled from an archetype whose people are
+  all elderly and no rule: the children hold none; in the editor, with the pointer, the menu grays out, keeps the
+  choice and says why, and comes back.
+
+**Not done, and not asked for.** Glasses on a child were still allowed for a saved character; the starter
+archetypes kept them off rolled children by a rule. That rule is gone: 4zzzzo.
+
+## 4zzzzo. Glasses are not kept off a child (owner, 2026-12: "never exclude")
+
+The owner asked why glasses were excluded from children by rule. There was no reason. The starter People group's
+rule for a child was written when archetypes were made (2026-12-12, 4zzzzf) to keep "age or beard" off a
+rolled child, and glasses were put in the same rule with nothing said about why; the owner had not asked for it,
+and glasses fit the child's head (`build/skin/child_glasses_editor.png` at the time). The owner: "I don't know why
+we'd excluded glasses from children. Maybe a very slightly lower instance of them, but never exclude."
+
+**What was changed.** The rule is out of the starters (`Archetype.STARTERS`), so the starter People group has no
+rule about a child left: facial hair and age lines are off a child by the roll itself (4zzzzm, 4zzzzn). Out of the
+example file too (`tools/archetype_examples/soldiers_and_farmers.vxwardrobe.json`), with its rule that kept facial
+hair off a child, which did nothing any more; its rule that keeps tools and weapons out of a child's hands stays.
+A wardrobe file saved before this holds its own copy of the rule: it is deleted on the Archetypes tab's Rules page.
+
+**Checked.** `tests/test_child.gd`: from a group whose people all wear round glasses, the children wear them too;
+of 400 children rolled under the starter Villager 40 wear glasses and of 400 grown villagers 51, both about the
+group's own 1 in 9 (none 16, round 1, square 1; each group has its own dice); no starter rule names glasses for a
+child.
+
+**"Very slightly lower" is not built.** The owner's "maybe". Two things in the way, said to the owner:
+- A rule can only say never, rare (a tenth as often), only, or "this instead" (`RulesPage.RARE` is the one value
+  the tab shows, and Claude's connection writes only what the tab shows). A tenth is not "very slightly".
+- "This instead" could give children their own odds, but how common a choice is has five steps, and the starters'
+  glasses are already at the lowest against the highest (1 and 1 against 16). There is no step below.
+At 1 in 9, a slightly lower rate would hardly be seen in a crowd in any case: of six children, fewer than one
+wears glasses on average either way. What it would take, if wanted: one more kind of rule, "is less common" (half as often), on the Rules
+page and in Claude's connection.
+
+**For next time.** A starter rule that leaves something out of the game's people is the owner's to ask for. This
+one was added without being asked for and without a reason written down.
+
+## 4zzzzp. A rule can say "uncommon" and "less common" (owner, 2026-12: "I'd like to add both ... to that list")
+
+From 4zzzzo: a rule could make choices never happen, or rare (a tenth as often), and nothing between rare and no
+change. The owner, quoting that: "I'd like to add both "less common" and "uncommon" to that list." Half and a
+quarter were proposed and being built when the owner said: "I think 2/3 and 1/3 are better than 1/2 and 1/4."
+
+**What was built.** SPEC.md 7.8, "Rules".
+- *The steps, in one place*: `Archetype.RULE_TIMES`: rare 0.1, uncommon a third, less common two thirds. The roll
+  already took any `times` (`_thinned` multiplies by it), so nobody's roll changed and no file version did.
+- *Thirds in a file*: a third does not end in decimals, so a `times` within 0.01 of a step is read as the step
+  itself (`Archetype.rule_times`): 0.33 and 0.333333333333333 are both a third, and a file read and written again
+  holds the same. Any other number is kept as it is, and the Rules page shows it as the nearest step
+  (`rule_times_word`).
+- *The Rules page*: the menu after what a rule is about reads is never / is rare / is uncommon / is less common /
+  is only / is instead, in the order of how often. Going between the four that thin keeps the choices ticked.
+  For the kit's items, only and instead stay grayed out where they stand, saying why. The page's own value for
+  rare (`RulesPage.RARE`) is gone: one table for the roll, the page and the connection.
+- *Claude's connection*: `times` is 0.1, 0.33 or 0.67 (kept as the thirds), or left out; anything else is refused
+  and said. The reference's rule forms name uncommon and less_common.
+
+**Checked.** `tests/test_archetype.gd`: one of three equal choices named by a rule comes up 1 in 21, 1 in 7 and 1 in
+4 (rare, uncommon, less common) against 1 in 3 with no rule, of 1200 rolled each (46, 164 and 268 against 380:
+the four counts share one set of dice, which ran a little low); thirds written short are read
+as the steps and stay so through a file. `tests/test_archetype_editor.gd`: each step picked from the menu with
+the pointer, for an aspect and for the kit's items, one undo step each. `tests/test_mcp.gd`: a rule with 0.33 and
+one with 0.67 are taken and shown by the Rules page as uncommon and less common. The Rules page was looked at with
+the menu open.
+
+**Weak spots.**
+- "Rare" and "less" are also two of the five steps of how common a choice is (1 and 2 against the usual 4), where
+  they mean something else: a quarter and a half as common as usual. The rule's words are "is rare" and "is less
+  common"; nobody has been confused by it yet.
+- No starter rule uses the new steps, by the owner's choice. Asked whether the starters should make glasses less
+  common on a child (4zzzzo), the owner: "No, not needed." Glasses on a child are as common as on anyone.
+
+## 4zzzzq. Face mask textures come in as PNG pictures; the grain is still open (owner, 2026-12)
+
+The owner: "The system for drawing on masks doesn't really work. I doubt we'll have a large number of different
+styles. Maybe simple texture uploads from PNG files? I'm open to suggestions." Three ways were offered: a PNG read
+into the same 32 by 30 grid; a real picture mapped onto the mask, finer than squares; no tool at all, a built-in
+list. The owner chose the first ("Yes, build the PNG import and export. There should be an export for blank mask to
+give a proper canvas to create a mask texture from").
+
+**Built.** `MaskPaint.to_image`, `canvas` and `from_image`: a texture as a picture of 32 by 30 pixels, a pixel a
+square. The canvas has the mask's squares see-through and everything off the mask (outside it, and over the eye
+holes) in one dark blue (`MaskPaint.SURROUND`); reading a picture, what is off the mask is ignored whatever is
+there, a pixel more see-through than half is a bare square, and any other is painted in the nearest of the game's
+colors (`GameColors.nearest`), so the wardrobe file still names colors. More than nine colors: the most used are
+kept and the rest take the nearest kept; it says so, as it does when a color was not one of the game's. A picture
+of another size is not read, and it says why. The Misc tab's page: Export blank PNG, Import PNG (named after the
+file, numbered if the name is taken), then for the chosen texture Replace from PNG (it keeps its name, so whoever
+wears it still does), Export PNG, Rename, Delete; its colors are shown, a square of each beside its name. The grid
+to paint on (`MaskPaintGrid`), the brushes, Mirror, New and Copy went, and with them `MaskPaint.change_color` and
+`remove_color`. Nothing of how a texture is kept or drawn changed, so the Python needed nothing.
+
+**Found on the way, fixed.** At the app's own window size (1600 by 900) the Misc tab's column ran off the right
+edge: its bar at the left (190) and the body's row (which had grown with Child and the scale) left the column about
+350 of its 500. Most of the painting grid was out of reach, and the gas mask palettes showed two of their six
+parts. On this tab the scale now stands a row down (`MiscWorkspace._scale_down_a_row`), and the column is whole.
+The palette table still wants more than the column has and scrolls sideways: a weak spot, not chased.
+
+**Then, while it was being built, the owner saw the blank canvas:** "The sample blank mask I'm seeing looks to be
+about the same grid as the hand-drawing version. This would mean it would have the exact same problems and
+limitations I'm trying to address." So the limit that matters is the grain, 2 cm squares, not the way a texture is
+made. The offer had said the look would be the same as today's; that was not enough to make it plain. Lesson: when
+what is wrong with something has not been said, ask what is wrong before offering ways to fix it.
+
+**What a finer grain takes** (read, not built). The paint is polygons: each row's run of one color is a rectangle,
+and Skull alone takes the Elder past the 1000-polygon warning, so a finer grid of squares is not a way. A real
+picture is: the plates' own front pieces (`LowpolyMask.strips`), copied a little in front of the plates, each
+corner given its place in the picture (worked out from where it is on its plate), drawn by the rig as its own mesh
+with the picture on it, the way the glass of a lens is its own mesh (`LowpolyRig._make_mesh(true)`). The rim and
+the eye holes are then cut by the polygons, exactly, and a texture costs a few dozen polygons however much is
+drawn. The page, the dialogs, the canvas and the reading of a PNG stay as built; the grid's size becomes a
+number. The Python half makes the same pieces, and its sheets would show the mask's own color only.
+
+## 4zzzzr. A finer face mask texture: a real picture on the mask (owner, 2026-12)
+
+The owner, after the canvas of 4zzzzq: "One thing I'd like to be able to do, is have a border around the mask
+itself, and around the eye holes. Without higher resolution, this is impossible." Taken as the go-ahead for the
+finer texture, with a border as something it must be able to do.
+
+**Built.** A texture is 128 by 120 pixels (`MaskPaint.GRAIN` 4: four pixels to a side of an old 2 cm square, so a
+pixel is about 5 mm), up to 52 colors. It is kept as `{"colors", "runs"}`: a row is its runs of one color, a count
+(left out when 1) and a symbol, `.` bare, `A` the first color (`62.4A62.`); about a tenth the text of a string of
+128 characters a row, and `clean` keeps a row that is already right as it is, since the wardrobe is written out on
+every edit for undo. A texture from before (`rows`, 30 strings of 32) is read as the same drawing, each square 4 by
+4 pixels, cut to the mask; the wardrobe file is version 30.
+
+It is drawn, not built. The mask's polygons are the same with or without a texture; the front pieces and the
+pieces of the plates' edge get `uv`, where in the picture each corner is (`LowpolyMask.picture_places`), the figure
+holds the texture (`LowpolyFigure.mask_picture`), and the rig draws those polygons as a mesh of their own
+(`LowpolyRig.picture_instance`) with a shader that lays the picture's pixel over the polygon's own color and lights
+it as the rest. Close up a pixel is one flat color with hard edges; far off, the mix of the pixels under one of
+the screen's (mipmaps), so a thin line does not flicker as the figure moves. As built squares a texture added a
+polygon or more for every run of a color; as a picture it adds none, whatever is drawn.
+
+**The canvas reaches the edge.** A pixel is the mask's if any of it touches the front (`MaskPaint.on_mask`, worked
+out from the plates' own strips), not only if its middle does: so a drawing can always be taken right to the rim,
+and the polygons cut it there, smooth.
+
+**The plates' edge.** Turned, the thickness of the plate showed in the mask's color outside a drawn border, a pale
+line round a dark one. The edge's pieces now take their color from the picture just inside the front's edge beside
+them (`EDGE_IN`, three quarters of a pixel), so whatever is painted along the edge goes over it.
+
+**What a border needs, found by trying.** Two pixels (about 1 cm) or more. One pixel breaks up along the rim: the
+mask's edge runs through the outermost pixels, so a line one pixel wide is partly cut away. At game size (the
+figure about 200 pixels tall) a 1 cm border reads as a thin dark outline and 2 cm as a bold one.
+
+**Shown to the owner** (`build/masks/mask_finer_on_the_mask.png`, `mask_border_widths.png`): the same drawing with
+a 1 cm border drawn at 128, drawn at 256, and with a border made exactly over a drawing at 128. At game size the
+three are the same. Close up, at 128 the border's inner edge steps in 5 mm pixels; at 256 the steps are hard to
+see; made, it is exact and even. **Put off by the owner** (2026-12: "Mask designs might be a bigger thing that I
+should think about later"), so not waiting on an answer: 128 or 256, and whether the editor should make a border
+(a color and a width) as well. A made border would not need polygons: one picture of how far each place is from
+the nearest edge, read by the same shader, gives an exact border at any width, and the plates' edge with it.
+
+**The Python half.** `mask.py` lost `paint_runs`, `paint_flat` and their clipping, and has `picture_places`; the
+expected file holds Godot to it for every full-face case. The review sheets show a painted mask in its own color.
+
+**Weak spots, not chased.** The picture's texture is made again when a texture changes; sixteen are kept
+(`LowpolyRig.PICTURES_KEPT`). The far-off mix of pixels is made from the colors as they are (sRGB), not in linear
+light: a hair darker than exact where two colors meet, under a pixel at game size.
+
+## 4zzzzs. What the game gets from this, and where it is thin (a read, 2026-12; nothing built)
+
+The owner: "Let's think about the core foundation that this is supposed to provide to a game to use. Where are we
+lacking?" What follows is a read with measurements, not decisions.
+
+**Measured** (the starter wardrobe, a debug build in a container; an exported game on a desk machine will be
+faster, by how much is not measured). Building a character: 150 to 180 ms (dressing 136, the face 18, the meshes
+and skeleton 18), in one call on the main thread; 20 people of an archetype 147 ms each, about 3 seconds in all.
+A change of expression: 26 to 33 ms, and it makes the meshes and the skeleton again (`LowpolyRig.build`), so
+swinging hair starts over and anything hung on a bone is gone. One frame of a walk: 0.47 ms a character
+(`apply_pose_values` 0.39 of it, in GDScript: full-precision transforms, 30 bones set one by one); 20 walking,
+9.4 ms of a 16.7 ms frame. A character is 800 to 940 polygons, 1 to 4 skinned meshes, 30 bones.
+
+**Thin, by what a game asks of a character:**
+- *Acting.* Six clips (idle, walk, run, jump, land, fall), each a table of angles in `runtime/animations.gd`.
+  Nothing for talking, gestures, sitting, battle or handling things. No page makes or adjusts a clip by hand. The
+  player runs one clip with a crossfade: no two clips mixed, no clip on the arms over a walk, no moments in a clip
+  the game can hear (a footstep, the frame a blow lands). The fork under it: keep these clips, or hold them as
+  Godot's own animations (its editor, mixing, layers and events), with the shrug, the cloth bones and the ground
+  rule done after it each frame.
+- *Faces in motion.* Twelve lid states and four mouths, set whole. Nothing blinks, talks or looks at a place, and
+  a change costs what is measured above.
+- *Many at once.* The build and frame costs above; nothing is built off the main thread, kept between people who
+  dress alike, saved, skipped when out of sight or drawn simpler far off.
+- *In a scene.* The rig's shader is unshaded with a fixed light on the camera ("a preview light, not the game's"):
+  no light or shadow from the world reaches a character. Unsettled, and a matter of look.
+- *Being there.* No collision shape; nothing tells the game a character's height, where its head top, eyes or
+  hands are, or gives a place to hang something that lasts through a rebuild. SPEC section 9's only words on
+  collision are from the voxel runtime (as are its last four bullets).
+- *Changing a character in play.* `wear` replaces everything worn; nothing puts on or takes off one thing, or
+  says what is worn. What the game changed (worn, held, carried, expression) is on the node only: nothing hands
+  it over to be saved and given back.
+- *Reaching the game.* Not a gap (owner, 2026-12: "The game is already it's own project", "I don't need a handoff
+  for that feature"). The game is `ninthfreak/ActionAdventureVoxel`; it copies `core/`, `runtime/` and
+  `assets/lowpoly/` in with a tool of its own and treats them as read-only. Leave the handoff alone.
+- *Only people.* One skeleton, human bodies. Whether creatures are this system's job is not said anywhere.
+- Known already: one fist for everything held; no page makes a face accessory; the Elder in a full-face mask is
+  over the 1000-polygon warning.
+
+**Where the line is** (owner, 2026-12, on a test room that was offered here, one character walked with the keys
+among thirty villagers: "that test room is a better fit for the game, not the editor"; agreed, and the offer is
+withdrawn). A room to walk in is the game's: its camera, its light, its speeds, its collision body. What this
+project owes the game is what a character can do, what the game can ask of it, and what that costs; those are
+checked here with tests and timings, and need no room. What only a real scene shows (the look under the world's
+light, how many is too many on the owner's machine) waits for the game. Do not offer a test room here again.
+
+**What the game does with characters today** (read from its project, 2026-12; nothing was changed there). It calls
+itself a voxel action RPG: moving, jumping, first and third person, in real time; no combat and nobody but the
+player yet. The player is one `GameCharacter`, "traveler" from the starter wardrobe. Its plan says it "does not
+author or store character animations": they come from here. It plays the six clips and nothing else. The body it
+had before (a Mixamo one) came with 22 motion files, gone since the player became one of ours: walking, running,
+jumping up, falling idle, falling to roll, hard landing, run to stop, left and right turn, crouched sneaking left
+and right, cover sneak left and right, stand to cover and cover to stand (two each), and five idles. It walks at
+6 m/s and runs at 12 (its own values, the owner's to set); a walk cycle here carries a full-size body 0.85 m in a
+second and a run cycle about 1.4 m in 0.7 s, so the walk plays at about 7 times its own pace and the run at 6.
+Its capsule, its camera and its light are its own; it notes that characters do not take the world's light yet.
+
+**Animations, as the next thing the editor gives** (a read; the way of making them is the owner's choice). The gap
+is how a clip is made more than how many there are: a clip is a table of angles in code, written by Claude and
+judged from stills, and the game's list will keep growing. Three ways: Claude keeps writing them; an Animations
+page where a figure is posed by hand at key moments; or motion files (as the game had) fitted to the seventeen
+parts. The last two both want clips kept as data in a file, not in code.
+
+## 4zzzzt. Motion files fitted to our seventeen parts (a trial, 2026-12; nothing built)
+
+*Built since: 4zzzzu. Where the two differ, 4zzzzu is how it is.*
+
+Owner: "Yes, try the three motion files." Three of the motion files the game's old body used (walking, running,
+crouched sneaking left: Mixamo, COLLADA, 30 frames a second; taken from the game's history, the commit before its
+`87c6484`) were fitted to our figure by scratch scripts and played on the starter traveler, farmer and elder. No
+product code changed, and neither the motion files nor the scripts are in this repository. The owner was sent
+videos (front and side, our keyed walk and run beside the fitted ones, and at about game size).
+
+**What it showed**
+
+- **Recorded motion suits these bodies.** The walk, the run and the sneak all read as what they are on the traveler
+  and on the heavy farmer; the big head and short limbs do not break them. They are softer and more real than the
+  keyed clips (bent knees, a rolling weight, the chest turning against the hips); the keyed ones are snappier.
+  Which suits the game is the owner's taste.
+- **One fit serves every body.** The walk fitted on the traveler and played on the farmer carries it 0.75 m a
+  cycle; fitted on the farmer, 0.73 (the short elder: 0.52 and 0.48), with the same slide. A clip is fitted once,
+  not once a body.
+- **How far a cycle carries the figure** (traveler; a foot counts while the file has it planted): fitted walk 0.72 m
+  in 1.03 s (the file's own body: 0.78; our keyed walk: 0.85 m in 1.0 s); fitted run 1.20 m in 0.7 s (file 1.41;
+  keyed 1.38); sneak 0.37 m to its left and 0.24 m forward in 1.27 s (file 0.53 and 0.21). The farmer: the same
+  within 2 cm. The short elder: 0.48, 0.79, 0.20. So a motion file's stride is no longer than a keyed one's: the
+  gap to the game's speeds (it walks at 6 m/s and runs at 12, its own values) is not closed by motion files.
+- **The planted foot slides 4 to 6 cm in a step** (walk 4.9, run 3.8, sneak 5.9, most 9.5): about 5 pixels at game
+  size. Only turns are carried over, and our legs and feet are not the file's, so the foot is not pinned.
+
+**How the fit works** (enough to build it again)
+
+- The file gives every joint a matrix under its parent for every frame. Its scene holds frame 0, not a rest pose:
+  the rest pose is in the old body's skin (the inverse bind matrices), where the arms hang and the feet stand on a
+  raised heel.
+- For a joint, the world turn from rest is D = A(frame) x A(rest) transposed. Into our space (the file faces +z
+  with its left at +x; ours faces -z): S x D x S with S = diag(-1, 1, -1). The mean turn of the hips about the
+  upright is taken out first, so a clip recorded facing any way faces ahead (the sneak was recorded 158 degrees
+  round).
+- Our limbs do not point quite where the file's do at rest. Each limb's turn is followed by the shortest turn that
+  takes the file's resting limb direction onto ours (the hand takes its forearm's). Pelvis, chest and head need none.
+- Ours from theirs: pelvis from Hips, chest from Spine2, head from Head (so the lower spine and the neck are in
+  them), upper arm, forearm, hand, thigh, shin and foot from Arm, ForeArm, Hand, UpLeg, Leg and Foot. The file's
+  shoulder joint and its fingers are dropped. A part's own turn is its parent's world turn, transposed, times its
+  own; written as our three angles.
+- The file's travel is dropped: the figure is stood on the ground by the game's own rule (`ground` 1 in every key),
+  with a lift only where both of the file's feet are in the air (the run).
+- **Feet need a rule of their own.** The file's foot is short, stands on a raised heel and rolls 70 to 80 degrees
+  over its toes; ours is long and flat with no toe joint, and copying the tilt drives the toe under the ground. So:
+  a foot is planted while the file has it at the ground and still (within 2 cm, slower than 0.35 m/s: a toe that
+  skims the ground is not planted); a planted foot is tilted only as far as keeps its toe on the ground (its heel,
+  where the file lifts the toe); a foot in the air takes the file's tilt scaled by the two feet's lengths (0.58)
+  and never below the ground; the foot keeps its heading and loses its roll.
+
+**What a real version would need** (none of it started)
+
+1. **Clips kept as data in a file**, not as tables in `runtime/animations.gd`, which the game then copies. An
+   Animations page would need the same.
+2. **Turns kept another way for these clips.** Three angles are weak exactly where recorded motion goes: at a
+   right-angle knee or elbow the three run together, and two of the three fitted clips wind a whole turn where the
+   loop closes (the run's forearm, the sneak's shin), which the smooth blend between keys would spin through. The
+   trial sidestepped it (a key for every frame, applied as it is). A real version keeps a clip's turns as
+   quaternions, or keeps a key a frame and never blends between them.
+3. **Reading the file in Godot.** The trial read COLLADA in Python. Godot reads glTF and FBX while a program runs;
+   COLLADA only through its own editor's importer (believed, not tried).
+4. **The fit in GDScript**, behind a small page: bring in a file, see it on a character, name it, say whether it
+   loops. It makes no shape, so it needs no Python twin; the keyed clips stay as they are.
+5. **How far a cycle carries the figure, kept with the clip.** `Animations.cycle_distance` counts only keys that
+   name a foot, and a fitted key does not.
+6. Only if the slide shows: pin the planted foot with a leg solve (the arm has one, for two-handed holds).
+
+**Weak spots seen, not fixed**
+
+- The elder's robe skirt holds in the fitted walk and breaks in the fitted run (the hem dips under the ground and
+  folds across the legs) and in the sneak (it opens between the legs). Skirts were made for the keyed clips' range;
+  a high knee under a forward lean and a wide crouch are outside it.
+- In the run the chest turns far against the hips, so the cloak and its hood swing round with it.
+- A hand is one part: the file's fingers are dropped and the hands stay open.
+- No blend from one fitted clip into another was tried, and no clip that does not loop (a jump, a landing, a turn).
+- A video loops after about four seconds; a clip of another length in the same video skips once there. That is
+  the video, not the clip.
+
+## 4zzzzu. Motion files are brought in on an Animations tab (owner, 2026-12)
+
+Owner, of the trial's videos (4zzzzt), asked whether the motion suits the characters well enough to build the
+import for real: "Yes, it looks fine." Built in three parts.
+
+**1. A clip can be a file** (`runtime/motion_clips.gd`). The game plays a clip by its name whether it is keyed in
+`runtime/animations.gd` (the six, unchanged) or a file in `assets/lowpoly/animations/`; `RigAnimator` blends from
+one into the other. A file is a clip: `walking.json`, the id being the file's name, made when it is brought in and
+never changed after (the game's code asks for it; the name shown in the editor is inside and can change). It
+holds:
+
+    {"format": 1, "label": "Walking", "from": "walking.dae", "loop": true, "travels": true, "turned": 0, "rate": 30,
+     "parts": ["pelvis", "chest", ...],
+     "turns": [[x, y, z, w,  x, y, z, w, ...], ...],      a line a key, a quaternion a part
+     "ground": [[share, foot, lift], ...]}                a line a key
+
+- **Turns are quaternions, a key for every moment recorded.** The trial showed why: three angles run together at
+  a right-angle knee, and two of three clips wound a whole turn where the loop closes. Between two keys a turn goes
+  the short way round.
+- **A turn is the part's own, under its parent, in Godot's space**: the same thing a pose's three angles say.
+- **`ground`** is the keyed clips' own rule: the figure is stood on the foot named (-1 left, 1 right, 0 the lower
+  one), `lift` units above the ground in a flight. So `Animations.cycle_distance` and the new `cycle_travel` (how
+  far, and which way: a sidestep goes sideways) answer for a file's clip as they do for a keyed one.
+- A file cannot take a keyed clip's name. A file with a newer `format`, or with parts the figure has not, is not
+  read. Sizes: 5 to 65 KB a clip.
+
+**2. The fit** (`editor/motion/collada_motion.gd` reads the file; `editor/motion/motion_fit.gd` fits it). As the
+trial (4zzzzt, "How the fit works"), in GDScript, with these differences:
+
+- **Godot does read COLLADA, but only through its editor's importer**, so the file is read here with `XMLParser`:
+  the joints, each one's matrix for every frame, and the skin's inverse bind matrices. The mesh is skipped (a
+  body's file of several megabytes reads in a blink). Reading a file takes about 6 ms and fitting it 5.
+- **The file's facing is kept.** The trial turned every clip so that its hips, on average, faced ahead. Most of
+  the game's old files hold a stance: the hips 39 to 43 degrees round, the head ahead. Turned "hips ahead", the
+  head looks 43 degrees aside. So a clip faces as its file does, says how far its hips are from ahead, and can be
+  turned afterwards (`MotionClips.turned`, the tab's Facing: only the pelvis' turn changes, everything else being
+  under it). The sneak is the case for turning: its body faces 158 degrees round, and it travels to its own left.
+- **Any units.** Every length is scaled by our pelvis height over the file's hips height at rest, so a file in
+  centimeters and one in meters fit the same.
+- **A foot is planted within 4 cm of the ground** (the trial: 2 cm), and slower than 0.35 m/s. The sneak's still
+  feet stand 2.0 to 2.5 cm up, and at 2 cm fourteen of its frames had no foot planted.
+- **The ground is where the file's rest pose stands**, or up to 3 cm under it where a foot that is still goes lower
+  (the trial: as low as any foot goes). A toe that dips in passing does not lower it, nor a foot lying on its
+  side after a roll (6 cm under, in the fall into a roll: the figure then stood 6 cm in the air at the end); and
+  feet that hang still in the air do not raise it (the falling idle's hang 9 cm up, and were taken for planted).
+- **A loop is found**: the last frame is the first again, every joint within 20 degrees. The repeat is dropped. The
+  first frame of a loop takes its foot's speed from across the loop's end. (Of the 22 files, the loops' ends are 0
+  to 5 degrees apart, three cycles cut a little short 11 to 15, and everything else 69 or more.)
+- **Neither foot planted: in the air, or rolling.** The figure is held as high as its lower sole is in the file;
+  and never lower than keeps all of it out of the ground, so in a roll it rests on its back and its head (the
+  game stands a figure by a foot: that foot is held that much higher). It is not lifted in a moment: the keys
+  before and after rise to it and come down from it, at 2.5 m/s at most. The fall into a roll had its head and
+  shoulders under the ground; it now rolls on it.
+- **The fit is made once, on one body** (androgynous average, round head, bare), for every body.
+
+**3. The Animations tab** (`editor/workspaces/animations_workspace.gd`; SPEC.md section 8 says what is on it).
+
+- **The body file.** The game's old motion files hold no rest pose: their scene is the first frame. The rest pose
+  is in the old body's file (its skin). So the tab asks once for "the body these motions were made for" and
+  remembers it, with the folder the files came from, in the editor's state. A motion file with its own skin needs
+  none. Mixamo's own words for the two are "with skin" and "without skin".
+- **Names.** A clip is named after its file. One named as a built-in clip gets a number in its id and its name
+  ("idle_2", "Idle 2"), so that the Character tab's Animation menu does not list two Idles. So does one whose id
+  another file's clip has: the game's old files have "idle.dae" beside "idle (2).dae", and the second brought in
+  replaced the first until this was tried. A file brought in again still gets the id it got before.
+- **Clips are files, written at once**: not in the wardrobe, not under Ctrl+Z. Remove asks first.
+- The Character tab's Animation menu lists the files' clips after the six.
+
+**What the game's old files give.** All 22 of them (`bodies/animations/` in the game's history, the commit before
+its `87c6484`) are read and fitted, with `fem.dae` there as the body file. On the bare reference body ("the file"
+is the file's own body):
+
+| file | keys | length | loops | its hips face | a cycle carries it |
+|---|---|---|---|---|---|
+| walking | 31 | 1.03 s | yes | ahead | 0.77 m forward (the file: 0.78) |
+| running | 21 | 0.70 s | yes | ahead | 1.32 m forward (the file: 1.41); a flight of 0.9 units |
+| crouched sneaking left | 38 | 1.27 s | yes | 158 degrees to its right | 0.57 m to its right, 0.08 back; hips ahead: 0.50 m to its left, 0.29 forward |
+| crouched sneaking right | 32 | 1.07 s | yes | 162 degrees to its left | 0.54 m to its left (the file: 0.51) |
+| left cover sneak | 34 | 1.13 s | yes | 168 degrees to its right | 0.60 m to its right (the file: 0.57) |
+| right cover sneak | 33 | 1.10 s | yes | 168 degrees to its left | 0.61 m to its left (the file: 0.55) |
+| idle, idle (2) to (5) | 68 to 300 | 2.27 to 10 s | yes | 39 to 51 degrees to its right; (4) and (5): 175 and 155 | |
+| left turn, right turn | 31, 26 | 1.03, 0.87 s | yes | 43 degrees to its right | (the files turn on the spot and end as they began) |
+| falling idle | 20 | 0.67 s | yes | 43 degrees to its right | in the air, 2.2 units up |
+| jumping up | 8 | 0.23 s | no | 39 degrees to its right | a flight of 2.2 units at its end |
+| hard landing | 61 | 2.00 s | no | ahead | a flight of 2.2 units at its start |
+| falling to roll | 55 | 1.80 s | no | 51 degrees to its right | held up to 12 units up in the roll (the file goes 1.30 m forward) |
+| run to stop | 23 | 0.73 s | no | 20 degrees to its right | (the file goes 0.36 m forward) |
+| cover to stand, and (2) | 40, 42 | 1.30, 1.37 s | no | 76, 81 degrees to its right | |
+| stand to cover, and (2) | 27, 29 | 0.87, 0.93 s | no | 107, 116 degrees to its right | |
+
+Reading a file takes about 6 ms; fitting it 3 to 30, and a roll about 100 (it is posed corner by corner to keep it
+out of the ground).
+
+Against the trial's Python, on the traveler, before the changes above: every part but the feet within 0.001
+degrees, the feet within 0.01 (walk) and 0.4 (run: the scaling), the planted flags the same.
+
+**Checks.** `tests/test_motion.gd` (a clip as a file: written, read back, sampled, blended, played by name, the
+travel), `tests/test_motion_fit.gd` (the reader and the fit, on a made-up body with Mixamo's joint names marching
+on the spot, `tests/motion_fixture.gd`: the limbs point where the file's do, a standing foot is planted and flat,
+centimeters and meters fit the same, a file with no rest pose is refused and says why, a fall hangs in the air, a
+tumble never goes under the ground and is not lifted in a moment) and `tests/test_animations_tab.gd` (the tab,
+with real mouse clicks). The fit's checks were tried against a broken fit (the limb correction turned round, the
+planted speed a hundred times too high, the ground's bound, the lift and its ramp each taken out): each failed
+as it should. No motion file of Mixamo's is in the repository: the tests make their own.
+
+**The first clips** (owner, 2026-12: "Sure", asked whether the 22 fitted clips should be kept here). All 22 were
+brought in on the tab, as they came, into `assets/lowpoly/animations/` (about 0.7 MB). Their ids are the tab's own:
+`idle.dae` came after `idle (2).dae` to `idle (5).dae` and is `idle_6` ("Idle 6"), since `idle` is a built-in clip.
+The clips come from Mixamo's motions; whether Adobe's terms allow the fitted data in a public repository is not
+settled here (Claude could not settle it). The motion files themselves are still not in the repository.
+
+**Weak spots, not fixed**
+
+- **The planted foot still slides 4 to 6 cm in a step** (4zzzzt): only turns are carried over.
+- **Skirts** break in the fitted run and open in the sneak (4zzzzt); `check.py` tries clothes in the six keyed
+  clips only, so nothing holds cloth to a file's clip.
+- **Planted is a guess** from three numbers (4 cm, 0.35 m/s, and a ground no more than 3 cm under the rest pose).
+  It takes the file's body to move over the ground as Mixamo writes it. **A file downloaded "in place"** (its
+  travel taken out) has no foot that is ever still, so no key names a foot: it plays, standing on whichever foot is
+  lower, but the clip does not know how far a cycle carries it. Not tried: none of the game's files is one.
+- **The hands and the head go into the ground in a deep crouch.** In the hard landing the file's body puts its
+  hands on the ground and bows its small head near it, both feet planted. On ours the right hand goes 14 cm
+  under, the left 10, and the head, twice the size, 7, for about a second (measured on the bare reference body;
+  a picture of it was sent to the owner). A figure with a foot planted is not lifted: its feet would leave the
+  ground instead. The real cure is to bend the arms until the hands rest on the ground (the two-handed hold has
+  such a solve); not built. Of the other 21 files, none goes more than 1.5 cm under but one key of a cover to
+  stand (5 cm).
+- **In a roll the cloak goes under the ground**, and a foot for a moment: the figure is kept out of the ground as
+  the bare reference body, not as each character is dressed.
+- **A clip that plays once does not say how far it goes** (run to stop: 0.36 m in the file; fall into a roll:
+  1.30 m). `cycle_travel` answers for loops only; the game moves the node by its own numbers.
+- **A jump's rise is not carried over**: the file's travel is dropped, upward too. A flight is only as high as the
+  lower foot is above the ground in the file.
+- Two files whose names have no letter or digit in them ("---.dae") are both "clip", "clip_2": named, not lost.
+- **Hands are one part**: fingers are dropped, the hands stay open.
+- **No FBX**, no glTF. Mixamo writes COLLADA; another tool's joint names would need a table of their own
+  (`MotionFit.JOINT`).
+- **No trimming**, no cutting a long file into clips, no changing a pose. A clip is its file.
+- **Not under Ctrl+Z**, and nothing through Claude's connection to the editor (no tool lists, brings in or removes
+  a clip).
+- **The tab's page does not scroll**: it needs about 570 pixels of height; the list takes what is left and scrolls
+  on its own.
+- The jump's last frame leans the chest 56 degrees forward. That is the file (55.6), not the fit.
+
+## 4zzzzv. Aiming a rifle and a pistol: mock-ups, then built (owner, 2026-12)
+
+The owner expects rifles and pistols in the game and asked, of an aimed hold with the chest facing the target, "what
+if they stand sideways and turn their head?" Mocked up on the feminine average and the masculine short (scratch
+solver: both arms, both wrists, the head and the chest found together; the rifle is the two-handed mock-up's, 24
+units long; sheets `build/aim_feminine_average.png`, `build/aim_masculine_short.png`).
+
+**The first round was wrong.** The owner: "In nearly every sample picture you showed me, the wrists and/or elbows are
+twisted into painful looking angles." Measured, they were: wrists bent 80 to 140 degrees, twisted 40 to 70 at the
+wrist itself (a wrist cannot twist; the forearm does), shoulders twisted 90 to 145. The solver gave the wrist one
+light "60 degrees any way" allowance, and pointing the gun won. Its conclusion (sideways works) leaned on those
+wrists. Solved again with a human arm's limits (wrist bent 60 to the palm or the back, 25 to either side, not
+twisted; forearm twisted 85 either way; shoulder 80; elbow bent at least 15), each joint measured from the posed
+parts (rest: arms hanging, palms to the body, thumbs forward; that rest is an assumption):
+
+- **The reach.** Shoulder to palm is 11.8 units (about 49 cm). Pointed straight ahead the rifle's fore-end is 18.9
+  units from the left shoulder, out of reach (as SPEC 7.5 says); 11.6 at 45 degrees sideways, 8.7 at 60, 5.0 at 80.
+  Standing sideways is still needed.
+- **A straight rifle grip cannot be shouldered** with human wrists: the butt stays 20 cm in front of the shoulder and
+  the right wrist still bends 40 to the side. The arms are short, so the forearm lies along the rifle, and a grip
+  straight through the fist needs a wrist bent 40 to 90 degrees.
+- **An angled grip (turned 90 degrees, like a pistol grip) nearly does it**: standing 45 degrees sideways, pointed
+  within 2 degrees, the left hand on the fore-end, the head on the target; the butt 7 to 9 cm off the shoulder and the
+  right wrist bent 63 to 67 toward the palm (past the 60 used here, within a real wrist's 70 to 80). It reads as a
+  rifle held at chest height, not at the cheek. The masculine short leans and hunches.
+- **The gun is never at the eye**: the eye is 42 to 60 cm above the gun's line on every pose (the head is big, the
+  neck short).
+- **Pistol in one hand**, held out at shoulder height: within every limit on both bodies, 5 to 9 degrees off.
+- **Pistol in two hands**: within every limit on both bodies, 9 degrees off, the left hand on the right.
+
+**Three rifle aims posed by hand** (owner: "Yes, mock up those three rifle aims"; a mock-up, nothing built). The body,
+the head and the rifle's place were set by hand, for the look; only the arms were solved, to reach it within a
+person's reach (the carry fix's arm: the forearm twists, the wrist only bends). The rifle got a pistol grip, hanging
+under the stock, which the right hand holds; the left hand takes the nearest place on the fore-end it can reach.
+Sheets: `build/aim3_feminine_average.png`, `build/aim3_masculine_short.png` (not kept).
+- **Feminine average, standing 45 to 50 degrees sideways**: all three are within every limit, both hands on the
+  rifle. Chest height (the stock against the chest under the shoulder), hip (the stock against the right side; it
+  had to come up to just above the hip before the hands reached, so it reads close to the chest aim) and the cheated
+  shoulder (the stock in the shoulder, the head turned and leaning in, the gun 45 cm below the eye).
+- **Masculine short**: with the same places the hands came up 4 to 12 cm short. It reaches only standing 65 degrees
+  sideways with the rifle slid 12 cm back along its line, and then the stock goes into the body and pokes out behind
+  (seen in the chest aim). A 1 m rifle is too long for his arms; a shorter gun, or a rifle that scales with the
+  body, would be the honest fix.
+- **No hip aim** (owner: "Shooting from the hip with a rifle is just as bad of an idea as shooting from the hip with a
+  pistol, if not worse"). It is out.
+- **No chest-height aim either** (owner: "None of those aiming stances get very close to a real stance. No chest
+  height aiming."). Of the three, none is accepted; the cheated shoulder is not one either. What keeps a real stance
+  out of reach is the eye: 45 to 60 cm above the stock's line in the shoulder, where a real cheek on the stock puts
+  it a few centimeters above. A real stance would need the gun brought up to the eye (the stock off the shoulder,
+  against the cheek), not yet tried.
+- **Gun at the eye** (owner: "Mock up eye aim"; sheet `build/aim4_gun_at_eye.png`, not kept). The rear sight just
+  in front of the right eye (5 cm off the eye's line), the head bowed 15 and tilted 15 onto the gun, standing 75
+  degrees sideways. It reads as aiming, and on the feminine average every joint is within reach, but only with two
+  cheats: the right hand holds the gun at the very back, under the cheek, where a real rifle has its stock (the
+  pistol grip moved 4 units back; with the grip where a rifle has it the hand falls 2 to 3 units short, the head in
+  its way), and the stock behind it runs into the head, hidden. The masculine short's right hand is still 10 cm
+  short. Tried and dropped on the way: the gun beside the head, the stock past the cheek (the head had to be wrung
+  face up and sideways to reach); a stockless rifle held out further (the hand falls further short).
+- **Not through the head** (owner: "The gun going through the head isn't good... The gun position itself looks like
+  it might be alright, it's at least shoulder height. Can we try with a less aggressive head lean?"; subtle or niche
+  clipping is acceptable, this was neither). Tried next (sheet `build/aim5_under_cheek.png`, not kept): the head
+  bowed 10 and tilted 8, the gun at mouth height, tucked under the right cheek. Below the cheeks the head is cut back
+  (the chin is narrower), so there the stock runs back to the shoulder clear of the face: 2 of about 2000 points along
+  the rifle's edges touch the head, a graze. The eye is 26 cm above the sights' line (45 in the cheated shoulder).
+  The feminine average is within every joint limit with the pistol grip 8 cm further back than a rifle has it (half
+  the last cheat). The masculine short's right hand is still 6 to 17 cm short in every stance tried.
+- **Being built** (owner: "Pursue this aim"). The rule is in Python (`held.aimed`; the Godot twin waits on the owner's
+  look at the pictures, `build/aim6_rule.png`). The figure's pelvis turns 75 degrees, so the target stays straight
+  ahead of where it stood; the head turns back, bowed 10 and tilted 8. The item points at the target, level; its top
+  above the grip goes under the main side's jaw, placed from the bare head's box (not the eyes, which the body files
+  do not have). Each arm: shoulder, elbow, forearm twist, and a wrist that only bends; the main hand holds the grip
+  as the item's grip says, the other palm goes on the item within 3 units of the second grip. Where the main arm is
+  short, the item is drawn in: down to 2 units under the jaw first, then back along its line (below the jaw nothing
+  of the head is in the way: 2 units down, slid back up to 6, no point of the rifle went inside the head on either
+  body). On the
+  feminine average it is not drawn in (both hands on, 2 points of about 1900 grazing the head, as in the mock-up);
+  the masculine short draws it in 24 cm, and it sits at the top of the chest, eye 33 cm above it. Both take about
+  2 to 3 seconds in Python. The test rifle's pistol grip is 8 cm back of a real rifle's (the mock-up's); where an
+  item's grip is, is its author's.
+- **Built** (owner: "Build the Godot twin"; SPEC 7.5 "Aimed"). `HeldItemShape.aimed` matches the Python to 0.01
+  degrees; the game asks with `GameCharacter.aim(true)`. Changed on the way: the head box leaves out the neck's top
+  (22 polygons the head part carries), so the chin is its bottom and the top's height share went from 0.1 to 0.045
+  (the same place); the other hand is put on the item as the main hand holds it, not where it should be (they were 3
+  to 4 degrees apart, and in a walk the other palm came 0.4 units off), and the main hand's grip and turn weigh more
+  (60 and 1.5), so it now points within 0.5 degrees. On the twelve key bodies: the palms within 0.03 units, no rifle
+  edge point inside the head, drawn in 0 to 6 units. Weak spots, not chased: the limits are costs, so a stretched
+  arm leans past them by up to 2 degrees (the shoulder twist 81.6 on the feminine slim, the wrist 26.9); the stock
+  runs into the shoulder area on some bodies; the test rifle's grip is 8 cm back.
+- **Tried in the editor** (owner: "Add aim switch"): Show on the Items tab has "Aimed, in the right hand" and
+  "Aimed, in the left hand", grayed out (saying why) unless the item is held in both hands. Weak spot: an aim is
+  worked out the first time for each body, about 0.75 seconds in the editor (the carry across the body, 0.3), so
+  dragging a body slider while aimed stutters at each step; kept per body after that.
+
+**The game's two-handed hold has the same fault** (measured, `held.both_hands`, the rifle and the broom on the twelve
+key bodies): the other hand twists 21 to 56 degrees at the wrist on every body, its shoulder twists past 80 on five
+(the masculine short 145 to 154). The main arm is within reach everywhere: its stance twists the forearm (60), the
+other arm never twists its forearm, so its turn lands in the wrist.
+
+**Fixed** (owner: "Yes, fix the carry hold"; SPEC 7.5, `held.both_hands`, `HeldItemShape.both_hands`). The other
+arm gets a fifth angle, its forearm's twist about its own length, and its wrist only bends toward or away from the
+thumb (what is left of the fist's turn off the item's line is a cost the forearm's twist must take). The search keeps
+the wrist bend within 25, the forearm twist within 85 and the shoulder's twist, now measured as a joint feels it,
+within 80. On the twelve key bodies, rifle and broom: the left wrist twists 0 to 4 degrees (was 21 to 56), the left
+shoulder at most 81 (was up to 154), and the left hand is within 0.25 units of its grip on every body (the
+masculine short closest, 0.24 with the rifle; 0.23 before). The feminine average looks almost the same; on the
+masculine short the other arm is now nearly straight and the top hand rides up near the chin, where before the
+forearm lay across the chest with the upper arm wrung round. Pictures: `build/carry_fix_*.png` (not kept).
+Weak spots, not chased: the masculine short's left elbow is bent only 10 to 11 degrees, a straight arm, under the
+mock-up's 15 bar but not a painful one; the 2 to 4 degrees of wrist twist left is the hand's own line standing a
+little off the line from elbow to wrist, not a turn the rule makes; the shoulder's limit is a cost, so it can sit a
+degree past 80.
+
+## 4zzzzw. One game file per game, a `.chargame` (owner, 2026-12)
+
+The owner: "I want per-game saving. This editor is enough to be the source of assets for multiple games, so saving
+needs to be per game. And the name shouldn't be wardrobe, that's just too narrow." They took the recommendations
+(call it the game file, File > New game / Open game, the old files still open, the clips go with the game), except a
+folder per game: "a game's asset save is a zip or 7z file ... It should have it's own extension though". ZIP was
+recommended over 7z (Godot reads and writes ZIP itself, `ZIPReader`/`ZIPPacker`, and nothing for 7z; measured: a
+700 KB game written in 34 ms and read in 3 ms, 228 KB on disk); the owner: "zip is fine then. Lightest compression."
+
+Built:
+- **The rename.** `Wardrobe` is `GameFile` (`core/game_file.gd`), `wardrobe_path` is `game_path`, the MCP tool
+  `list_wardrobe` is `list_game`, and so on through code, tests and docs. The entries above keep the old word: they
+  are history.
+- **The file** (version 31): a ZIP ending in `.chargame`, `game.json` and `animations/<id>.json`, written with
+  ZIPPacker's lightest compression to `<file>.part` and then put in place, so a failed save leaves the old file.
+  `"format": "chargame"`; an older `voxel_wardrobe` JSON opens with the starter clips, and Save writes the
+  `.chargame` beside it (the old file is left).
+- **The name is the file's name.** No name inside the file (made while building, the simpler of the two: one way to
+  name a game, nothing to disagree with; the owner, asked after: "File name is fine"). The title bar shows it.
+- **Clips go with the game.** `MotionClips` reads the clips of the game file in use (`MotionClips.use`;
+  `GameCharacter.setup` and the editor call it). A clip brought in, renamed or removed is now unsaved until
+  File > Save (before, it was written at once); Ctrl+Z still does not undo clips.
+- The crowd example is `tools/archetype_examples/soldiers_and_farmers.chargame` (no clips), and the crowd tool's
+  option is `--game`. Python reads only the starter game's JSON dump (`lowpoly/dump_game.gd`), so nothing in
+  `lowpoly/` reads a ZIP.
+
+## 4zzzzx. Blocks made of parts, the Blocks tab (owner, 2026-12)
+
+The owner: "The game is going to be block based still, but those blocks are no longer going to be made out of
+voxels. The blocks will be made out of primitives, with something similar to the item editor. The block editor will
+be integrated into this project, under it's own tab of course. You can take a ton from my PrismCraft experiment ...
+the basic blocks it has are going to be the starting blocks for this addition. Blocks will then have either flat
+colors or textures applied, but there are things to work out there. Editor conventions in PrismCraft that aren't
+specific to voxels should be reproduced." Asked whether a block holds its colors or the game puts them on at
+placement (as the game's renderer plan, `docs/voxel-renderer-rework.md` in the game, has it): "Shape and material
+apart". Step 1, shapes only, is built (SPEC.md 7.9, section 8); step 2, materials, is 4zzzzy.
+
+- **A block is a `GarmentItem` of slot `block`** (made while building): the Items tab's list, parts, handles,
+  copy and paste and undo work on it unchanged, and `BlocksWorkspace` extends `ItemsWorkspace` with a few hooks
+  (`add_tip`, `center_tips`, `center_value`, `main_page`, `_place_new`). The debt: a block is not clothing, and
+  `GarmentItem` carries fields a block never uses (roles, palettes, grip). Worth a class of its own if blocks
+  grow fields of their own (materials might).
+- **Off PrismCraft's numbers** (an outline's points are on a 16-step grid; PrismCraft's on 32): the diagonal wall
+  is 1/4 thick (PrismCraft's 7/32; volume 0.4375 against 0.3896), the octagons are regular (0.8284 and 0.2071
+  against 0.8418 and 0.2012), the pipe bend is 1/16 thick. Compared with PrismCraft's own export of the fourteen:
+  every other volume and middle within 0.002.
+- **Parts that touch or overlap leave faces inside the block** (the stairs' four boxes, the cross's three). The
+  contract allows it and the game will not see them, but they are triangles drawn for nothing. Weak spot, not
+  chased; a merge of parts would be work for little.
+- **Godot's glTF reader flips the winding**: a file read back in Godot gives a negative volume, for PrismCraft's
+  files and ours alike. Ours are checked by PrismCraft's validator on the bytes, which reads them as written.
+- **Left out of PrismCraft's editor**: the view cube and the axis overlay (this editor's view buttons, 1 to 6,
+  and the chosen part's axes do the same: one way to do each thing), Mirror X and Z (a part's Mirror box), the
+  lighting preview (with materials), and right-drag to turn the view (a drag on empty space turns it here, as on
+  every tab). Kept: the Shape Library as Add a stock shape (Ctrl+L), Q and E to turn, upside down, hyphenated
+  file names, the export contract and validator.
+- **The view** frames the block with half of each neighbor round it; the neighbors are drawn fainter than a
+  hat's head is, as they are only there to see how the block meets them.
+- **Not built**: a block bigger than its cell (the export refuses it).
+- **Block pictures** (owner, 2026-12: "Block thumbnails"): each block in the list and each stock shape in the
+  menu has a 32-pixel picture, drawn in code face by face from the back (`BlockThumb`), not rendered, so it is the
+  same in a test with no screen; all fourteen take about 40 ms, and a picture is kept until the block changes. Seen
+  from one side only: the diagonal wall, along the line of sight, is drawn thin. Faces are put in order by their
+  middles, which can draw a face of one part over another's where parts overlap; not seen at 32 pixels.
+
+## 4zzzzy. Materials for the blocks (owner, 2026-12)
+
+Asked whether the editor makes final blocks (a shape with its material) or shapes and materials apart: "Path 1"
+("Materials are built into the editor so we can test and see how it looks, but it ultimately it defines shapes and
+materials as separate things. In the game we place shapes and then apply the material to them."). Asked whether
+the game's folder or the editor keeps them: "Editor owns them". Built as SPEC.md 7.9 and section 8 say, to the
+game's renderer plan (`docs/voxel-renderer-rework.md` in ActionAdventureVoxel): its `materials.json` fields, its
+one-picture projection, its per-cell jitter.
+
+- **For the game: the plan's projection lays pictures upside down on walls.** Its `project_dominant` as written
+  gives a wall's picture with its top at the bottom (the plan itself says "If bricks render upside down, negate
+  the p.y term"). The preview negates it on the x and z sides, and a test picture (an arrow and an F) then reads
+  the right way up, unmirrored, on all four walls. The top shows the picture turned half round, not mirrored.
+  The game should make the same change, or the preview and the game will disagree.
+- **Repeats start at cell corners**, as in the game (its cells run 0 to 1; the editor's cell is -0.5 to 0.5
+  across): the preview shifts by half a cell. A 2 m picture splits at a cell edge, not mid-block.
+- **Textures are kept by the MD5 of their PNG**, outside `game.json`, in the ZIP's `textures/`; undo snapshots
+  stay small and a texture brought in twice is kept once. A texture no material names is not saved.
+- **A material's id is its name**: renaming it after the game has placed blocks in it loses those (the game's
+  placements name it). Not guarded; the owner knows when the game uses one.
+- **Export**: a flat color is written as a plain PNG, so the game has one kind of material. Every PNG is scaled to
+  the largest texture's size (nearest power of two, at least 16) keeping pixels square. PNGs left in the folder
+  from a material since removed are not deleted. A texture must be square and at most 1024 a side.
+- **The preview's light is not the game's** (a plain light from one side, so faces read apart); the game's cel
+  light will look different. Filtering is nearest, as pixel art wants. Not chased.
+- **Variation snaps to three steps** (0, 0.15, 0.3); the game's field takes any value from 0 to 1, and a value
+  between is read as the nearest step.
+- **Neighbors in the material are drawn at 0.3**, enough to see the picture run on from cell to cell without
+  washing out the block.
+- **Not chased**: pictures stretched on slopes (the projection lays them from the main side, as the game does).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
@@ -5187,3 +5959,13 @@ Carried from `SPEC.md` section 13, plus what building raised:
    game. Don't worry about this unless I bring it up again").
 9. **The ears: decided** (4zzzg, 4zzzh): usual, small and large octagons and a pointed ear, built. Hair has
    priority: an ear that stands out further than a hairdo shows through it, and nothing is done about it.
+10. **The wardrobe file as one file: put off** (since then it is one `.chargame` per game: 4zzzzw) (owner, 2026-12: "The wardrobe file seems like it might be a bit
+    monolithic for my tastes"; "I have a general gut aversion to over-grouping"; and of splitting it: "let's not do
+    that right now"). Nothing was built. What was read: the file has nine sections. Five only share a file (clothes,
+    held items, eye sets, gas mask palettes, mask textures: none names another); outfits, characters and archetypes
+    name those by id and palette. The split that was offered: a project as a folder with a file for each kind, read
+    into the one `Wardrobe` in memory as now, so that delete, rename and undo stay whole (the reading and writing
+    are `Wardrobe.load_from` and `save_to`; about 2.5 hours). Its weak spot: a file copied between projects saved by
+    different versions, since an upgrade crosses sections. Do not offer it again unasked. Found on the way, not
+    touched: no tab makes a face accessory (`features` in the file), so the Character tab's Face accessory menu is
+    always grayed out.

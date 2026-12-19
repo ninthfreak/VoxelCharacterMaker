@@ -19,7 +19,7 @@ Layers: three more dressed cases wear plain test garments in each layer (undercl
 everything), put on in an order that is not the layers', and a skirt as outerwear worn before a plain one.
 
 Dressed (phases 2 and 4: ordinary clothing, straps, skirts and capes): the starter outfits on the feminine average
-with short hair (between them every kind of item the starter wardrobe has), the everyday outfit and the dress on
+with short hair (between them every kind of item the starter game file has), the everyday outfit and the dress on
 the masculine short, the overalls on the masculine heavy, bald; and test items for the settings the starter ones do not
 use (two panels, every opening on either side, slant, flare, knee length, no waistband or hem trim, narrow and wide
 capes, wide straps) on the other builds. Corners to a thousandth. Each case lists every polygon dress.py makes, in its
@@ -46,7 +46,7 @@ order: corners, color, the part of the skin under it, and the parts each corner 
 
 Held (held.py): four test items between them using every kind of part, every way a drawing can go (a point, a notch,
 a straight run, a spin that misses the middle), mirrored and turned parts and turned grips, each held on a bare body in
-one hand or the other. Each lists the item as the wardrobe file keeps it, and every polygon held.py makes, in its
+one hand or the other. Each lists the item as the game file keeps it, and every polygon held.py makes, in its
 order: corners to a ten-thousandth, the part that made it and its role.
 
 Carried (held.carried): the test items hanging at each carry spot (both hips, the back) on bare bodies with the round
@@ -55,15 +55,19 @@ head, hung by their own hang point (a sword's, turned over and a little round) o
 Glasses (glasses.py): every head, raised as a body raises it, each round or square, thin or thick, with every kind of
 lens: every polygon in order, corners to a ten-thousandth, and whether it is the frame or a lens.
 
-Masks (mask.py): the full-face mask, plain, hockey (its dots) and painted (the starter wardrobe's Skull and War paint,
-and an uneven test texture), and the gas mask (on the bare head), on every head
+Masks (mask.py): the full-face mask, plain and hockey (its dots), and the gas mask (on the bare head), on every head
 raised as a body raises it: every polygon in order, corners to a ten-thousandth, and its role (the mask, a dot, a gas
-mask's rim, glass, can, band or strap).
+mask's rim, glass, can, band or strap); and for the full-face mask where in a painted texture's picture each corner
+is (the front pieces and the plates' edge; nothing for the rest).
 
 Held in both hands (held.both_hands): a rifle across the body, the rifle upright and a broom, in either hand, on four
 bodies: the held pose (both arms' and hands' angles as the game writes them, to a ten-thousandth of a degree), the main
 hand's turn at the wrist, how far the other palm is from the second grip, and the item's polygons, placed turned back by
 the main hand's turn (held.held_both), corners to a ten-thousandth.
+
+Aimed (held.aimed): a rifle with a pistol grip on three bodies, in either hand: the aimed pose (the pelvis, the head and
+both arms as the game writes them, to a ten-thousandth of a degree), how far each palm is from where it holds the item,
+how far the item was drawn in, where the other hand is along it, and where the item is.
 
 Fists (held.fist): the right hand of eleven bodies closed (two of them in between the key bodies), and two left hands, on bare bodies with the round head: the hand's
 polygons hidden (their numbers in the figure) and the fist's polygons in order, corners to a ten-thousandth, with
@@ -255,13 +259,13 @@ def plain(layer, category, color, bulk, bands):
                 mirror=True, roles=["cloth"], palettes={"default": {"cloth": color}}, coverage=cov, specials=[])
 
 
-def test_items(wardrobe):
-    """Items for the settings the starter wardrobe does not use, made from its own skirt, cloak and suspenders; and
+def test_items(game_file):
+    """Items for the settings the starter game file does not use, made from its own skirt, cloak and suspenders; and
     plain garments in each layer."""
     import copy
 
     def like(item_id, kind, **params):
-        it = copy.deepcopy(wardrobe.items[item_id])
+        it = copy.deepcopy(game_file.items[item_id])
         it["specials"] = [dict(type=kind, params={**next(sp for sp in it["specials"] if sp["type"] == kind)["params"], **params})]
         it["name"] = "test: " + ", ".join(f"{k} {v}" for k, v in params.items())
         return it
@@ -299,7 +303,7 @@ def test_items(wardrobe):
         "test_plate": {**plain("armor", "top", "cool gray 2", 1, ("upper_chest", "lower_chest", "belly", "waist", "shoulder")), "edge_style": "hard"},
         "test_belt": plain("over", "belt", "brown 2", 0, ("waist",)),
         "test_cap": plain("clothes", "hat", "brown 5", 0, ("crown", "mid_head")),
-        "test_skirt_outer": {**copy.deepcopy(wardrobe.items["skirt"]), "layer": "outer", "name": "test: a skirt as outerwear"},
+        "test_skirt_outer": {**copy.deepcopy(game_file.items["skirt"]), "layer": "outer", "name": "test: a skirt as outerwear"},
         # a suit's settings the starter suit does not use (front.py)
         "test_collar_open": like("dress_shirt", "collar", style="open"),
         "test_collar_band": like("dress_shirt", "collar", style="band"),
@@ -356,13 +360,13 @@ def hair_of(tables, style):
     return {key: values.get(key, "none") for key in hp["keys"]}, tie
 
 
-def dressed(tables, wardrobe, which=None):
+def dressed(tables, game_file, which=None):
     """Every case in DRESSED (or `which`), dressed as lowpoly/dress.py dresses it, with its cloth laid in its poses."""
     import pose as ps
     poses = {name: v["parts"] for name, v in tables["poses"].items()}
     poses["twist"] = TWIST
-    extra = test_items(wardrobe)
-    wardrobe.items.update(extra)
+    extra = test_items(game_file)
+    game_file.items.update(extra)
     rgb = lambda c: "#%02x%02x%02x" % tuple(int(x) for x in c)
     out = []
     for case in DRESSED if which is None else which:
@@ -374,9 +378,9 @@ def dressed(tables, wardrobe, which=None):
         ears = case[8] if len(case) > 8 else hd.EAR_KIND                # the kind of ear
         hang, tip = case[9] if len(case) > 9 else (0, drawn.DEFAULT_TIP)   # a beard that hangs
         cut, tie = hair_of(tables, style)
-        worn = wardrobe.outfit(outfit) if isinstance(outfit, str) else outfit
+        worn = game_file.outfit(outfit) if isinstance(outfit, str) else outfit
         body = figure_from_files(body_id, head_name, ears)
-        look = ld.dress(body, wardrobe, worn, features=wardrobe.hair(cut, tie) + features + wardrobe.beard(facial, hang=hang, tip=tip), hair=hair,
+        look = ld.dress(body, game_file, worn, features=game_file.hair(cut, tie) + features + game_file.beard(facial, hang=hang, tip=tip), hair=hair,
                         masked=bool(mask))
         polys = [{"points": [[round(float(x), 3) for x in v] for v in q["pts"]], "color": rgb(q["rgb"]), "by": q["by"] or "",
                   "hard": bool(q["hard"])} for q in look.polys]
@@ -447,7 +451,7 @@ FACES = [("female_average", "round", "light", "gray", "neutral", "neutral", "Bob
          ("female_average", "heart", "medium", "amber", "skeptical", "smile", "Long, parted", "auburn", {}, 1, False, fh.SHAPES[0], "elderly")]
 
 
-def faces(tables, wardrobe):
+def faces(tables, game_file):
     out = []
     for body_id, head_name, skin, eye_color, lids, mouth, style, hair_color, facial, *more in FACES:
         step = more[0] if more else 0                                 # the character's eye size: -1, 0 or 1
@@ -455,8 +459,8 @@ def faces(tables, wardrobe):
         shape = more[2] if len(more) > 2 else fh.SHAPES[0]              # the mustache's shape
         age = more[3] if len(more) > 3 else "none"                      # age lines
         cut, tie = hair_of(tables, style)
-        features = wardrobe.hair(cut, tie) + wardrobe.beard(facial, shape)
-        look = ld.dress(figure_from_files(body_id, head_name), wardrobe, [], skin=skin, features=features, hair=hair_color,
+        features = game_file.hair(cut, tie) + game_file.beard(facial, shape)
+        look = ld.dress(figure_from_files(body_id, head_name), game_file, [], skin=skin, features=features, hair=hair_color,
                         eyes=dict(eye_set="standard", palette="default", color=eye_color, lids=lids, size=fc.size_of(step),
                                   long_lashes=long), mouth=mouth, age=age,
                         special_shapes=("facial_hair", "hair"))
@@ -486,13 +490,13 @@ MARKS = [("male_heavy", "round", [], "slight", "none", "tan", "brown", "masculin
          ("androgynous_slim", "heart", [("shirt", "default")], "none", "none", "medium", "dark brown", "feminine")]
 
 
-def marks(tables, wardrobe):
+def marks(tables, game_file):
     """Every case in MARKS: the figure's skin marks as lowpoly/skin.py lays them, and the shape at its front after them, in its order: corners to a
     ten-thousandth, the color, the part of the skin under it, and the parts each corner follows (to a millionth)."""
     import skin as sk
     out = []
     for body_id, head_name, worn, muscle, age, skin, hair, genitals in MARKS:
-        look = ld.dress(figure_from_files(body_id, head_name), wardrobe, worn, skin=skin, hair=hair, muscle=muscle, age=age, genitals=genitals)
+        look = ld.dress(figure_from_files(body_id, head_name), game_file, worn, skin=skin, hair=hair, muscle=muscle, age=age, genitals=genitals)
         polys = [{"points": [[round(float(x), 4) for x in v] for v in q["pts"]], "color": "#%02x%02x%02x" % tuple(int(c) for c in q["rgb"]),
                   "part": q["part"], "shares": [{part: round(float(share), 6) for part, share in s.items()} for s in q["shares"]]}
                  for q in look.polys if q["piece"] == sk.PIECE]
@@ -615,6 +619,30 @@ def both_hands_cases():
     return out
 
 
+# Aimed (held.aimed): a rifle with a pistol grip (the test rifle's parts and one more under the stock), held by it.
+AIM_ITEMS = {
+    "test_aim_rifle": _item("Test rifle, aimed", _RIFLE + [_part("box", "main", (2.6, 0.9, 1.1), (1.6, 0, -4.6), (0, -14, 0))],
+                            grip=((1.7, 0, -4.65), (0, -76, 0)), second=(0.2, 0, 3.4)),
+}
+# (body, the hand it is held in, item): on bare bodies with the round head
+AIM = [("female_average", "R", "test_aim_rifle"), ("male_short", "R", "test_aim_rifle"),
+       ("female_average", "L", "test_aim_rifle"), ("male_heavy", "R", "test_aim_rifle")]
+
+
+def aim_cases():
+    out = []
+    for body_id, side, item_id in AIM:
+        item = AIM_ITEMS[item_id]
+        r = hi.aimed(figure_from_files(body_id, "round"), item, side)
+        A, t = r["item"]
+        out.append({"body": body_id, "head": "round", "side": side, "id": item_id, "item": item,
+                    "pose": {k: [round(float(x), 4) for x in v] for k, v in r["pose"].items()},
+                    "miss": [round(m, 4) for m in r["miss"]], "off": round(r["off"], 4), "draw": round(r["draw"], 4), "slide": round(r["slide"], 4),
+                    "thumb": r["thumb"], "item_turn": [round(float(x), 6) for x in np.asarray(A).flatten()],
+                    "item_at": [round(float(x), 4) for x in t]})
+    return out
+
+
 def held_cases():
     out = []
     for body_id, side, item_id in HELD:
@@ -656,35 +684,28 @@ MASKS = [("round", "female_average", {"style": "full_face", "texture": "plain"})
          ("boxy", "female_heavy", {"style": "full_face", "texture": "plain"}),
          ("strong", "male_slim", {"style": "full_face", "texture": "hockey"}),
          ("diamond", "female_short", {"style": "full_face", "texture": "plain"}),
-         ("round", "male_average", {"style": "full_face", "texture": "Skull"}),
-         ("strong", "female_short", {"style": "full_face", "texture": "War paint"}),
-         ("heart", "female_slim", {"style": "full_face", "texture": "uneven"}),
+         ("round", "male_average", {"style": "full_face", "texture": "plain"}),
+         ("heart", "female_slim", {"style": "full_face", "texture": "hockey"}),
          ("round", "female_average", {"style": "gas"}), ("strong", "male_short", {"style": "gas"}),
          ("heart", "female_heavy", {"style": "gas"}), ("boxy", "male_average", {"style": "gas"}, "small"),
          ("heart", "male_slim", {"style": "gas"}, "large"), ("round", "female_average", {"style": "gas"}, "pointed")]
 
 
-def uneven_texture():
-    """A painted texture that is not the same on both sides: diagonal lines over both plates, the edges and the eye
-    holes, and a block on one side only."""
-    rows = ["".join("1" if (c + r) % 5 == 0 else ("2" if c > 20 and 10 < r < 14 else ".") for c in range(mk.PAINT_COLUMNS))
-            for r in range(mk.PAINT_ROWS)]
-    return {"colors": ["red 2", "blue 3"], "rows": rows}
-
-
 def mask_cases(tables):
-    with open(game.wardrobe_path()) as fh:
-        textures = dict(json.load(fh).get("mask_textures", {}), uneven=uneven_texture())
+    """A full-face mask's polygons also have "places": where in a painted texture's picture each corner is
+    (mk.picture_places), [] for a piece no picture is drawn on."""
     out = []
     for head_name, body_id, settings, *kind in MASKS:
         ears = kind[0] if kind else hd.EAR_KIND
-        if settings.get("texture", "plain") not in mk.TEXTURES:
-            settings = dict(settings, paint=textures[settings["texture"]])
         head = hd.with_ears(load(hd.head_path(head_name)), ears)
         raise_ = lb.body_data(body_id)["head_raise"]
         made = mk.pieces(head, tables["eyes"]["box"], fc.EYE_SIZE, settings, raise_)
-        out.append({"head": head_name, "ears": ears, "body": body_id, "raise": raise_, "settings": settings,
-                    "polygons": [{"points": [[round(float(x), 4) for x in v] for v in pts], "role": role} for pts, role in made]})
+        polys = [{"points": [[round(float(x), 4) for x in v] for v in pts], "role": role} for pts, role in made]
+        if settings["style"] == "full_face":
+            for poly, (pts, role) in zip(polys, made):
+                poly["places"] = [[round(float(u), 5), round(float(v), 5)] for u, v in
+                                  (mk.picture_places(head, tables["eyes"]["box"], fc.EYE_SIZE, pts, raise_) if role == "mask" else [])]
+        out.append({"head": head_name, "ears": ears, "body": body_id, "raise": raise_, "settings": settings, "polygons": polys})
     return out
 
 
@@ -723,17 +744,20 @@ def fist_cases():
 
 # The child (body.CHILD; --child only): its head made at full size and drawn at 90%, and what follows it. A ponytail,
 # long hair over a dress, straps on the overalls, a robe's hanging cloth, a hat made of parts, the suit, a raised hood
-# over a ponytail.
+# over a ponytail; bare, in its underpants; and asked for a beard, with none.
 CHILD_DRESSED = [("child", "round", "everyday", "Ponytail", "blond"),
                  ("child", "diamond", "dress", "Long, parted", "black"),
                  ("child", "heart", "overalls", SHORT, "auburn"),
                  ("child", "boxy", "robe", "Bob with bangs", "brown"),
                  ("child", "round", [("shirt", "default"), ("sample_top_hat", "default")], SHORT, "brown"),
                  ("child", "strong", "suit", "Fade", "black"),
-                 ("child", "round", [("tunic", "default"), ("test_hood_up", "default")], "Ponytail", "red")]
+                 ("child", "round", [("tunic", "default"), ("test_hood_up", "default")], "Ponytail", "red"),
+                 ("child", "round", [], SHORT, "brown"),                 # bare: its underpants (skin.BRIEFS)
+                 # asked for a full beard that hangs: a child has none (dress.CHILD_HAS_NO)
+                 ("child", "boxy", "everyday", SHORT, "black", fh.values(fh.PARTS, "medium"), [], {}, hd.EAR_KIND, (3, 2))]
 
 
-def child_data(tables, wardrobe):
+def child_data(tables, game_file):
     """The child's expected file: its bare figure in every test pose, and the dressed cases above."""
     poses = {name: v["parts"] for name, v in tables["poses"].items()}
     data_ = lb.body_data("child"); head = load(hd.head_path("round"))
@@ -742,31 +766,31 @@ def child_data(tables, wardrobe):
                     "Regenerate rather than hand-edit.",
             "cases": [{"body": "child", "head": "round", "pose": name, "points": posed(data_, head, poses[name])}
                       for name in sorted(poses)],
-            "dressed": dressed(tables, wardrobe, CHILD_DRESSED)}
+            "dressed": dressed(tables, game_file, CHILD_DRESSED)}
 
 
-def data(tables, wardrobe=None):
+def data(tables, game_file=None):
     d = {"format": "lowpoly_expected", "version": 3, "tolerance": TOLERANCE,
             "note": "Generated by lowpoly/expected.py from assets/lowpoly/ and the game's test poses; regenerate rather "
                     "than hand-edit. Each case: the body file's corners, then the head file's (raised onto the neck), "
                     "posed; x across, y depth, z up.",
-            "cases": cases(tables), "animations": animations(tables), "standing": standing(tables), "held": held_cases(), "both_hands": both_hands_cases(), "fists": fist_cases(), "carried": carried_cases(), "glasses": glasses_cases(tables), "masks": mask_cases(tables)}
-    if wardrobe is not None:
-        d["dressed"] = dressed(tables, wardrobe)
-        d["faces"] = faces(tables, wardrobe)
-        d["marks"] = marks(tables, wardrobe)
+            "cases": cases(tables), "animations": animations(tables), "standing": standing(tables), "held": held_cases(), "both_hands": both_hands_cases(), "aimed": aim_cases(), "fists": fist_cases(), "carried": carried_cases(), "glasses": glasses_cases(tables), "masks": mask_cases(tables)}
+    if game_file is not None:
+        d["dressed"] = dressed(tables, game_file)
+        d["faces"] = faces(tables, game_file)
+        d["marks"] = marks(tables, game_file)
     return d
 
 
 if __name__ == "__main__":
     if "--child" in sys.argv:
-        d = child_data(game.tables(), ld.Wardrobe(game.wardrobe_path()))
+        d = child_data(game.tables(), ld.GameFile(game.game_path()))
         with open(CHILD_OUT, "w") as fh:
             json.dump(d, fh, separators=(",", ":"))
         print(f"{os.path.relpath(CHILD_OUT)}: the child, {len(d['cases'])} posed, {len(d['dressed'])} dressed")
         sys.exit(0)
-    d = data(game.tables(), ld.Wardrobe(game.wardrobe_path()))
+    d = data(game.tables(), ld.GameFile(game.game_path()))
     with open(OUT, "w") as fh:
         json.dump(d, fh, separators=(",", ":"))
     print(f"{os.path.relpath(OUT)}: {len(d['cases'])} posed figures, {len(d['dressed'])} dressed, {len(d['faces'])} faces, "
-          f"{len(d['marks'])} figures' skin marks, {len(d['animations'])} animations sampled, {len(d['held'])} held items, {len(d['both_hands'])} held in both hands, {len(d['fists'])} fists, {len(d['carried'])} carried, {len(d['glasses'])} pairs of glasses, {len(d['masks'])} masks")
+          f"{len(d['marks'])} figures' skin marks, {len(d['animations'])} animations sampled, {len(d['held'])} held items, {len(d['both_hands'])} held in both hands, {len(d['aimed'])} aimed, {len(d['fists'])} fists, {len(d['carried'])} carried, {len(d['glasses'])} pairs of glasses, {len(d['masks'])} masks")

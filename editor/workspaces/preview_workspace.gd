@@ -4,7 +4,7 @@ extends Workspace
 
 ## The Character tab (it was called Preview): where a character is made and changed. The other tabs make parts;
 ## here they are put together into someone -- a body, a head, a skin tone, eyes, eyelids, hair, facial hair,
-## clothes, held items -- who is kept in the wardrobe file (CharacterDef) for the game to build by name.
+## clothes, held items -- who is kept in the game file (CharacterDef) for the game to build by name.
 ## Everything that is a character's own choice is chosen here and nowhere else: its hair is seven values (a length
 ## for each of four areas of the scalp, a front, a back, something on top) and its facial hair four (a length for each
 ## area of the face), not items made on another tab.
@@ -108,7 +108,7 @@ var worn: Array:
 	set(value):
 		if who() != null:
 			who().worn = value.duplicate(true)
-## The current character's id ("" = the wardrobe has none).
+## The current character's id ("" = the game file has none).
 var character_id: String:
 	get: return editor.character_id if editor != null else ""
 	set(value):
@@ -187,7 +187,7 @@ func title() -> String:
 	return "Character"
 
 
-## The current character (null when the wardrobe has none).
+## The current character (null when the game file has none).
 func who() -> CharacterDef:
 	return editor.current_character() if editor != null else null
 
@@ -203,12 +203,18 @@ func _put(field: String, value: String) -> void:
 		c.set(field, value)
 
 
+## What the Animation menu calls each clip, after "(none)".
+static func _animation_labels() -> Array:
+	var out: Array = ["(none)"]
+	for clip in Animations.all_names():
+		out.append(Animations.display_name(clip))
+	return out
+
+
 func _build() -> void:
-	var anim_labels: Array = ["(none)"]
-	for clip in Animations.names():
-		anim_labels.append(Animations.display_name(clip))
-	_anim_pick = bar_picker("Animation", [""] + Animations.names(), anim_labels,
+	_anim_pick = bar_picker("Animation", [""] + Animations.all_names(), _animation_labels(),
 		func(value: String) -> void: _play(value))
+	_anim_pick.tooltip_text = "Play a clip on the character: the six built in, then the ones brought in on the Animations tab."
 
 	add_panel(CharacterPanel.new(), null, page_head("Who"))
 	heading(page("Who"), "What it is made of")
@@ -265,8 +271,7 @@ func _build() -> void:
 	_ears_pick.tooltip_text = "The usual ears, small or large ones, or pointed. Glasses rest on them and a mask's straps go around them."
 	_age_pick = picker(face, "Age lines", LowpolyAge.AGES, LowpolyAge.AGES.map(func(v: String) -> String: return LowpolyAge.words(v)),
 		func(value: String) -> void: _choose("age_lines", value))
-	_age_pick.tooltip_text = "Lines on the forehead, around the eyes and beside the mouth, more for each age, in the skin's own color " \
-		+ "made darker. Hair and beards cover them. Senior and elderly: on the belly and knees too, where they are bare."
+	_age_pick.tooltip_text = AGE_TIP
 
 	heading(face, "Hair")
 	_hair_color_pick = picker(face, "Hair color", [], [],
@@ -313,15 +318,14 @@ func _build() -> void:
 				func(value: String) -> void: _choose("mustache_shape", value))
 	_beard_all = picker(face, "All four", [MIXED] + FacialHairSettings.CHOICES, ["(each its own)"] + lengths,
 		func(value: String) -> void: _choose_all_facial(value))
-	_beard_all.tooltip_text = "Every area at once: a full beard, or clean-shaven."
+	_beard_all.tooltip_text = BEARD_ALL_TIP
 	# A beard that hangs below the chin: from the whole jaw with hair on the cheeks, otherwise from the chin.
 	var hangs: Array = []
 	for h in FacialHairSettings.HANG_MAX + 1:
 		hangs.append(str(h))
 	_beard_hang_pick = picker(face, "Beard hangs to", hangs, FacialHairSettings.HANG_WORDS,
 		func(value: String) -> void: _choose_beard("beard_hang", int(value)))
-	_beard_hang_pick.tooltip_text = "A beard that hangs below the chin. With hair on the cheeks it grows from the " \
-		+ "whole jaw; otherwise from the chin."
+	_beard_hang_pick.tooltip_text = BEARD_HANG_TIP
 	var tips: Array = []                                 # the broadest end first: spreading, then blunt to pointed
 	var tip_words: Array = []
 	for k in FacialHairSettings.TIP_ORDER:
@@ -468,17 +472,65 @@ func body_values_chosen(body_type: int, body_build: int, short: bool, child: boo
 	editor.body_id = c.body_id                           # its own now: nothing else is being tried on in its place
 	_gray_body()
 	_gray_muscle()
+	_refresh_facial(c, c.resolved(editor.game_file))
 	if not _body_dragging and _body_of(c) != was:
 		editor.commit("Set body of %s" % c.name, self)
 	_refresh_summary()
 	rebuild()
 
 
-## The muscle lines' menu and the genitals': the character's own choices, kept while it is a child and grayed out
-## then, saying why.
+## The facial hair's menus, as the character is drawn. A child has no facial hair (owner, 2026-12): every one of
+## them is grayed out where it stands and says why, showing the character's own values, which are kept (`shown`,
+## the character as drawn, has none for a child).
+func _refresh_facial(c: CharacterDef, shown: CharacterDef) -> void:
+	var is_child := c != null and c.body_child
+	var whiskers: Dictionary = c.facial() if is_child else shown.facial()
+	var one_length := String(whiskers.get(FacialHairSettings.PARTS[0], FacialHairSettings.NONE))
+	for area in FacialHairSettings.PARTS:
+		var length := String(whiskers.get(area, FacialHairSettings.NONE))
+		select_value(_beard_picks[area], length)
+		(_beard_picks[area] as OptionButton).disabled = c == null or is_child
+		(_beard_picks[area] as OptionButton).tooltip_text = BEARD_CHILD if is_child else String(BEARD_TIPS[area])
+		if length != one_length:
+			one_length = MIXED
+	select_value(_beard_all, one_length)
+	_beard_all.disabled = c == null or is_child
+	_beard_all.tooltip_text = BEARD_CHILD if is_child else BEARD_ALL_TIP
+	# the character's own shape, kept while it has no mustache (and shown grayed out then)
+	select_value(_mustache_shape_pick, FacialHairSettings.clean_shape(c.mustache_shape) if c != null else FacialHairSettings.DEFAULT_SHAPE)
+	var no_mustache := not whiskers.has("mustache")
+	_mustache_shape_pick.disabled = c == null or no_mustache or is_child
+	_mustache_shape_pick.tooltip_text = BEARD_CHILD if is_child else "No mustache: give it a length first." if no_mustache \
+		else MUSTACHE_SHAPE_TIP
+	select_value(_beard_hang_pick, str(c.beard_hang if c != null else 0))
+	_beard_hang_pick.disabled = c == null or is_child
+	_beard_hang_pick.tooltip_text = BEARD_CHILD if is_child else BEARD_HANG_TIP
+	# the character's own tip, kept while no beard hangs (and shown grayed out then)
+	select_value(_beard_tip_pick, str(clampi(c.beard_tip, 0, FacialHairSettings.TIP_MAX) if c != null else FacialHairSettings.DEFAULT_TIP))
+	var hangs := c != null and c.beard_hang > 0
+	var cheeks := whiskers.has("cheeks")
+	_beard_tip_pick.disabled = not hangs or is_child
+	# spreading needs hair on the cheeks: grayed out where it stands without, and kept if chosen
+	var spreading := FacialHairSettings.TIP_ORDER.find(FacialHairSettings.SPREADING)
+	_beard_tip_pick.set_item_disabled(spreading, not cheeks)
+	_beard_tip_pick.set_item_tooltip(spreading, SPREADING_TIP if cheeks else SPREADING_NEEDS)
+	if is_child:
+		_beard_tip_pick.tooltip_text = BEARD_CHILD
+	elif not hangs:
+		_beard_tip_pick.tooltip_text = "No beard hangs: choose how far it hangs first."
+	elif c.beard_tip == FacialHairSettings.SPREADING and not cheeks:
+		_beard_tip_pick.tooltip_text = SPREADING_NEEDS
+	else:
+		_beard_tip_pick.tooltip_text = "How its end is: spreading goes out to a broad end; blunt to pointed narrow."
+
+
+## The age lines' menu, the muscle lines' and the genitals': the character's own choices, kept while it is a child
+## and grayed out then, saying why.
 func _gray_muscle() -> void:
 	var c := who()
 	var is_child := c != null and c.body_child
+	_age_pick.disabled = c == null or is_child
+	_age_pick.tooltip_text = AGE_CHILD if is_child else AGE_TIP
 	_muscle_pick.disabled = c == null or is_child
 	_muscle_pick.tooltip_text = MUSCLE_CHILD if is_child else MUSCLE_TIP
 	_genitals_pick.disabled = c == null or is_child
@@ -542,10 +594,16 @@ func _play(clip: String) -> void:
 
 
 const MIXED := "#mixed"
+const AGE_TIP := "Lines on the forehead, around the eyes and beside the mouth, more for each age, in the skin's own color " \
+	+ "made darker. Hair and beards cover them. Senior and elderly: on the belly and knees too, where they are bare."
+const AGE_CHILD := "A child has no age lines. The choice is kept."
 const MUSCLE_TIP := "A few lines on the bare skin: collarbones, the middle of the chest, the back. Clothes cover them."
 const MUSCLE_CHILD := "A child has no muscle lines. The choice is kept."
 const GENITALS_TIP := "A simple shape on the bare body, for the game to blur. Anything worn over the hips covers it."
 const GENITALS_CHILD := "A child has none. The choice is kept."
+const BEARD_CHILD := "A child has no facial hair. The values are kept."
+const BEARD_ALL_TIP := "Every area at once: a full beard, or clean-shaven."
+const BEARD_HANG_TIP := "A beard that hangs below the chin. With hair on the cheeks it grows from the whole jaw; otherwise from the chin."
 const MUSTACHE_SHAPE_TIP := "Full: the usual. Toothbrush: a short block under the nose. Pencil: a thin line. " \
 	+ "Walrus: wide and low, over the mouth."
 const SPREADING_TIP := "Goes out in straight lines from the cheeks to a broad end."
@@ -573,7 +631,7 @@ func _choose_hair_style(style: String) -> void:
 ## that another overrides (the sides under hair that hangs) shows what is built, and what was chosen is kept.
 func _refresh_hair(c: CharacterDef, shown: CharacterDef) -> void:
 	var chosen := c.hair_chosen() if c != null else HairSettings.chosen({})
-	var masked := c != null and not c.mask_settings(editor.wardrobe).is_empty()
+	var masked := c != null and not c.mask_settings(editor.game_file).is_empty()
 	var style := HairSettings.style_of(chosen)
 	select_value(_hair_style_pick, style if not style.is_empty() else MIXED)
 	_hair_style_pick.disabled = c == null
@@ -715,9 +773,9 @@ func _choose_long_lashes(on: bool) -> void:
 ## Put a saved outfit on the character.
 func wear_outfit(name: String) -> void:
 	var c := who()
-	if c == null or not editor.wardrobe.outfit_names().has(name):
+	if c == null or not editor.game_file.outfit_names().has(name):
 		return
-	c.worn = editor.wardrobe.outfit(name)
+	c.worn = editor.game_file.outfit(name)
 	last_outfit = name
 	editor.commit("Dress %s in %s" % [c.name, name], self)
 	refresh()
@@ -733,12 +791,18 @@ func make_request() -> CharacterRequest:
 
 
 func refresh() -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	if w == null or _lid_pick == null:
 		return
 	var c := who()
 	_guard += 1
 	refresh_bar()
+	if not animation.is_empty() and Animations.clip(animation).is_empty():
+		animation = ""                           # the clip playing was removed on the Animations tab
+		if _animator != null:
+			_animator.stop()
+		view.set_pose(pose)
+	refill(_anim_pick, [""] + Animations.all_names(), _animation_labels(), animation)
 	select_value(_anim_pick, animation)
 	var skin_icons: Array = []
 	for tone in GameColors.SKIN_TONE_NAMES:
@@ -790,37 +854,7 @@ func refresh() -> void:
 	_fill_palettes(_eye_palette_pick, w.eye_set(shown.eye_set_id), shown.eye_palette)
 
 	_refresh_hair(c, shown)
-	var one_length := String(shown.get(FacialHairSettings.PARTS[0]))
-	for area in FacialHairSettings.PARTS:
-		select_value(_beard_picks[area], String(shown.get(area)))
-		(_beard_picks[area] as OptionButton).disabled = c == null
-		if String(shown.get(area)) != one_length:
-			one_length = MIXED
-	select_value(_beard_all, one_length)
-	_beard_all.disabled = c == null
-	# the character's own shape, kept while it has no mustache (and shown grayed out then)
-	select_value(_mustache_shape_pick, FacialHairSettings.clean_shape(c.mustache_shape) if c != null else FacialHairSettings.DEFAULT_SHAPE)
-	var no_mustache := shown.mustache == FacialHairSettings.NONE
-	_mustache_shape_pick.disabled = c == null or no_mustache
-	_mustache_shape_pick.tooltip_text = "No mustache: give it a length first." if no_mustache \
-		else MUSTACHE_SHAPE_TIP
-	select_value(_beard_hang_pick, str(c.beard_hang if c != null else 0))
-	_beard_hang_pick.disabled = c == null
-	# the character's own tip, kept while no beard hangs (and shown grayed out then)
-	select_value(_beard_tip_pick, str(clampi(c.beard_tip, 0, FacialHairSettings.TIP_MAX) if c != null else FacialHairSettings.DEFAULT_TIP))
-	var hangs := c != null and c.beard_hang > 0
-	var cheeks := String(shown.get("cheeks")) != FacialHairSettings.NONE
-	_beard_tip_pick.disabled = not hangs
-	# spreading needs hair on the cheeks: grayed out where it stands without, and kept if chosen
-	var spreading := FacialHairSettings.TIP_ORDER.find(FacialHairSettings.SPREADING)
-	_beard_tip_pick.set_item_disabled(spreading, not cheeks)
-	_beard_tip_pick.set_item_tooltip(spreading, SPREADING_TIP if cheeks else SPREADING_NEEDS)
-	if not hangs:
-		_beard_tip_pick.tooltip_text = "No beard hangs: choose how far it hangs first."
-	elif c.beard_tip == FacialHairSettings.SPREADING and not cheeks:
-		_beard_tip_pick.tooltip_text = SPREADING_NEEDS
-	else:
-		_beard_tip_pick.tooltip_text = "How its end is: spreading goes out to a broad end; blunt to pointed narrow."
+	_refresh_facial(c, shown)
 	_fill_slot(_accessory_pick, "face_accessory", shown.accessory_id, "(none)")
 	_fill_palettes(_accessory_palette_pick, w.item(shown.accessory_id), shown.accessory_palette)
 	_fill_slot(_right_pick, GarmentItem.HELD, shown.right_hand_id, "(nothing)")
@@ -839,7 +873,7 @@ func refresh() -> void:
 	_gray_muscle()
 	var no_accessories := w.feature_ids("face_accessory").is_empty() and shown.accessory_id.is_empty()
 	_accessory_pick.disabled = _accessory_pick.disabled or no_accessories
-	_accessory_pick.tooltip_text = "This wardrobe has no face accessories." if no_accessories else ""
+	_accessory_pick.tooltip_text = "This game file has no face accessories." if no_accessories else ""
 
 	_show_outfit()
 	_rebuild_clothes_rows()
@@ -849,7 +883,7 @@ func refresh() -> void:
 
 ## The mask's menus, as the glasses'.
 func _refresh_mask(c: CharacterDef, shown: CharacterDef) -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var none := shown.mask == MaskSettings.NONE
 	select_value(_mask_pick, shown.mask)
 	var textures: Array = []
@@ -947,9 +981,9 @@ func _choose_color(field: String, option: OptionButton, value: String, title: St
 func _fill_slot(option: OptionButton, slot: String, current: String, none_label: String) -> void:
 	var values: Array = [""]
 	var labels: Array = [none_label]
-	for id in editor.wardrobe.feature_ids(slot):
+	for id in editor.game_file.feature_ids(slot):
 		values.append(id)
-		labels.append(editor.wardrobe.item(id).name)
+		labels.append(editor.game_file.item(id).name)
 	refill(option, values, labels, current if current in values else "")
 
 
@@ -967,8 +1001,8 @@ func _fill_palettes(option: OptionButton, of: Variant, current: String) -> void:
 ## The saved outfit that is exactly what is worn now ("" if none is: a mix of the wearer's own).
 func outfit_worn() -> String:
 	var now := _as_set(_live_worn())
-	for name in editor.wardrobe.outfit_names():
-		var saved := _as_set(editor.wardrobe.outfit(name))
+	for name in editor.game_file.outfit_names():
+		var saved := _as_set(editor.game_file.outfit(name))
 		if not saved.is_empty() and saved == now:
 			return name
 	return ""
@@ -977,7 +1011,7 @@ func outfit_worn() -> String:
 func _as_set(list: Array) -> Dictionary:
 	var out := {}
 	for entry in list:
-		var it := editor.wardrobe.item(String((entry as Dictionary)["item"]))
+		var it := editor.game_file.item(String((entry as Dictionary)["item"]))
 		if it != null and not it.is_feature():
 			var wanted := String((entry as Dictionary)["palette"])
 			out[it.id] = wanted if it.has_palette(wanted) else it.first_palette()
@@ -987,7 +1021,7 @@ func _as_set(list: Array) -> Dictionary:
 ## The Outfit menu says which outfit is on: it used to go back to "(choose an outfit to wear)" as soon as one was
 ## chosen, so nothing said what was worn.
 func _show_outfit() -> void:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var on := outfit_worn()
 	if not on.is_empty():
 		last_outfit = on
@@ -1012,7 +1046,7 @@ func _rebuild_clothes_rows() -> void:
 	for child in _clothes_rows.get_children():
 		_clothes_rows.remove_child(child)
 		child.queue_free()
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var c := who()
 	var ids: Array = w.clothing_ids()
 	ids.sort_custom(func(a: String, b: String) -> bool:   # the outermost layer first; in a layer by kind, then by name
@@ -1023,7 +1057,7 @@ func _rebuild_clothes_rows() -> void:
 		return x.name.naturalnocasecmp_to(y.name) < 0)
 	var layer := ""
 	for id in ids:
-		var it := editor.wardrobe.item(id)
+		var it := editor.game_file.item(id)
 		if it.layer != layer:
 			layer = it.layer
 			var title := Label.new()
@@ -1081,7 +1115,7 @@ func _worn_index(item_id: String) -> int:
 
 func _live_worn() -> Array:
 	var c := who()
-	return c.live_worn(editor.wardrobe) if c != null else []
+	return c.live_worn(editor.game_file) if c != null else []
 
 
 func _refresh_summary() -> void:
@@ -1091,7 +1125,7 @@ func _refresh_summary() -> void:
 
 ## How a character is drawn, in words, a line for each thing (the Who page shows it; Claude is told it, McpTools).
 func summary_text(c: CharacterDef) -> String:
-	var w := editor.wardrobe
+	var w := editor.game_file
 	var shown := c.resolved(w)
 	var eyes := w.eye_set(shown.eye_set_id)
 	var lines: Array[String] = []
@@ -1108,7 +1142,7 @@ func summary_text(c: CharacterDef) -> String:
 	lines.append("Eyelashes: %s" % ("Long" if c.long_lashes else "Usual"))
 	var head := editor.library.head(c.head_shape, c.ears)
 	lines.append("Ears: %s" % LowpolyLibrary.ear_words(head.ears if head != null else c.ears))
-	lines.append("Age lines: %s" % LowpolyAge.words(c.age_lines))
+	lines.append("Age lines: %s" % (LowpolyAge.words(c.age_lines) + (" (a child has none)" if c.body_child and LowpolyAge.clean(c.age_lines) != LowpolyAge.NONE else "")))
 	lines.append("Muscle lines: %s" % (LowpolySkin.words(c.muscle) + (" (a child has none)" if c.body_child and LowpolySkin.clean(c.muscle) != LowpolySkin.NONE else "")))
 	var as_body := LowpolySkin.clean_choice(c.genitals) == LowpolySkin.AS_BODY
 	lines.append("Genitals: %s%s" % [LowpolySkin.genitals_words(c.genitals), " (a child has none)" if c.body_child
@@ -1116,8 +1150,9 @@ func summary_text(c: CharacterDef) -> String:
 	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))
 	lines.append("Hair: %s, %s" % [c.hair_color, HairSettings.describe(c.hair_chosen())])
 	var hanging := FacialHairSettings.describe_hang(c.facial(), c.beard_hang, c.beard_tip)
-	lines.append("Facial hair: %s%s" % [FacialHairSettings.describe(c.facial(), c.mustache_shape),
-		"" if hanging.is_empty() else ("; " + hanging)])
+	lines.append("Facial hair: %s%s%s" % [FacialHairSettings.describe(c.facial(), c.mustache_shape),
+		"" if hanging.is_empty() else ("; " + hanging),
+		" (a child has none)" if c.body_child and not (c.facial().is_empty() and hanging.is_empty()) else ""])
 	lines.append("Glasses: %s%s" % [GlassesSettings.describe(c.glasses_settings()),
 		" (under the mask)" if not c.mask_settings().is_empty() and not c.glasses_settings().is_empty() else ""])
 	lines.append("Mask: %s" % MaskSettings.describe(c.mask_settings(w), shown.mask_palette))

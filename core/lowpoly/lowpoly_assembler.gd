@@ -4,7 +4,7 @@ extends RefCounted
 
 ## A low-poly character, dressed: the garment rules of SPEC.md section 7.3, for polygons, then its face.
 ##
-## It takes a CharacterRequest (body, head, skin tone, the wardrobe, the clothes worn, the features, the eye set and
+## It takes a CharacterRequest (body, head, skin tone, the game file, the clothes worn, the features, the eye set and
 ## lid state, and a mouth); every editor tab and the game build one. Body ids are LowpolyLibrary's: slim, average,
 ## heavy and short, for each sex.
 ##
@@ -82,7 +82,7 @@ const AFTER_ALL := 5 * 1000
 static func dress_key(req: CharacterRequest) -> String:
 	var parts: Array = [req.body_id, req.head_shape, req.ears, req.skin_tone, req.hair_color, req.solo_item, req.worn, req.features,
 		FacialHairSettings.clean(req.facial), req.mustache_shape, req.beard_hang, req.beard_tip, _hair_of(req), req.hair_tie]
-	var w := req.wardrobe
+	var w := req.game_file
 	if w != null:
 		parts.append(w.get_instance_id())
 		for entry in req.worn + req.features:
@@ -110,9 +110,12 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	var head := library.head(req.head_shape, req.ears)
 	var skin: Color = GameColors.skin_tones(req.skin_tone)[1]
 	var raise := library.body(req.body_id).head_raise
-	_draw_face(f, head, raise, req, skin, dressed[1])
+	# a child has no age lines, on its face or its body, whatever is asked for (owner, 2026-12: "no age lines on a
+	# child"; dress.py)
+	var age := LowpolyAge.NONE if library.body(req.body_id).child else req.age_lines
+	_draw_face(f, head, raise, req, skin, dressed[1], age)
 	# the marks on the body's bare skin, as dressed (here, with the face: a change of them dresses nothing again)
-	LowpolySkin.add(f, faced, library.body(req.body_id), library.region_map(), req.muscle, req.age_lines, skin,
+	LowpolySkin.add(f, faced, library.body(req.body_id), library.region_map(), req.muscle, age, skin,
 		CharacterRequest.hair_tones(req)[1], req.genitals)
 	if MaskSettings.clean(req.mask).is_empty():
 		LowpolyGlasses.add(f, head, raise, req.glasses)              # a full-face mask is worn over them: not drawn
@@ -125,15 +128,17 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 ## Held items, each at the palm of its hand and riding that hand (HeldItemShape), the hand closed round it into a
 ## fist (HeldItemShape.close_hand); then carried items, each hanging at its spot on the body (HeldItemShape.add_carried).
 ## An item with a second grip is held in both hands (HeldItemShape.both_hands): both close, and the arms take the held
-## pose (LowpolyFigure.held_pose); the figure's warnings say if the other hand falls short of the second grip.
+## pose (LowpolyFigure.held_pose); the figure's warnings say if the other hand falls short of the second grip. Aimed
+## (CharacterRequest.aiming) it is held as HeldItemShape.aimed says instead: the item unturned in the main hand, the
+## held pose the aimed pose (the pelvis, the chest and the head too), a warning if either hand falls short of its grip.
 ## One item per hand and per spot: a second for the same one is left out, and the figure's warnings say so.
 static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
-	if req.wardrobe == null:
+	if req.game_file == null:
 		return
 	var sides := {}
 	for entry in req.held:
 		var e: Dictionary = entry
-		var it := req.wardrobe.item(String(e.get("item", "")))
+		var it := req.game_file.item(String(e.get("item", "")))
 		var side := String(e.get("side", RegionMap.SIDE_RIGHT))
 		if it == null or not it.is_held() or not (side in [RegionMap.SIDE_LEFT, RegionMap.SIDE_RIGHT]):
 			continue
@@ -151,6 +156,18 @@ static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 			HeldItemShape.add_to_figure(f, it, colors, side)
 			continue
 		sides[other] = it.name
+		if req.aiming:
+			var aim := HeldItemShape.aimed(f, it, side)
+			HeldItemShape.close_hand(f, side)
+			HeldItemShape.close_hand(f, other)
+			HeldItemShape.add_to_figure(f, it, colors, side)
+			f.held_pose = aim["pose"]
+			for k in 2:
+				if float(aim["miss"][k]) > HeldItemShape.SHORT_OF_GRIP:
+					var s := side if k == 0 else other
+					f.warnings.append("%s: aimed, the %s hand falls %.1f units short of its grip" % [it.name,
+						"left" if s == RegionMap.SIDE_LEFT else "right", float(aim["miss"][k])])
+			continue
 		var hold := HeldItemShape.both_hands(f, it, side)
 		HeldItemShape.close_hand(f, side)
 		HeldItemShape.close_hand(f, other)
@@ -162,7 +179,7 @@ static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 	var spots := {}
 	for entry in req.carried:
 		var e: Dictionary = entry
-		var it := req.wardrobe.item(String(e.get("item", "")))
+		var it := req.game_file.item(String(e.get("item", "")))
 		var spot := String(e.get("spot", ""))
 		if it == null or not it.is_held() or not (spot in HeldItemShape.SPOTS):
 			continue
@@ -195,7 +212,9 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 	var head := library.head(req.head_shape, req.ears)
 	var raise := body.head_raise
 	var f := base
-	var whiskers := LowpolyFacialHair.whiskers(req)       # the character's own: no item is behind it
+	# the character's own: no item is behind it. A child has none, whatever is asked for (owner, 2026-12, of a child
+	# with a full beard: "This combination should never work"): here, so that no way of making a request gets round it
+	var whiskers: Array = [] if body.child else LowpolyFacialHair.whiskers(req)
 	var hair := _hair_of(req)                             # its own too: the values as built
 	var grown := LowpolyHair.claims_head(hair)
 	if not whiskers.is_empty() or grown:
@@ -203,8 +222,8 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 	var shapes: Array = []
 	var hats: Array = []                                  # hats made of parts: [item, colors], as worn
 	var cuts: Array = []                                  # what is cut into the front of the torso (LowpolyFront)
-	var layers: Array = _layers(req, base.warnings, shapes, hats, cuts, LowpolyFront.width(body)) if req.wardrobe != null else []
-	if req.beard_hang > 0:                                # the character's own too: a beard that hangs, built after every
+	var layers: Array = _layers(req, base.warnings, shapes, hats, cuts, LowpolyFront.width(body)) if req.game_file != null else []
+	if req.beard_hang > 0 and not body.child:             # the character's own too: a beard that hangs, built after every
 		# other shape that lies on the figure (all stack below AFTER_ALL), so that it lies over what is at the neck, a
 		# lowered hood's collar too; a raised hood still comes after it and stands clear of it
 		shapes.append([false, AFTER_ALL, shapes.size(), BEARD, "beard",
@@ -239,10 +258,10 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 ## its hanging cloth `hard`; LowpolyRig gives them their own normals. They bend at the joints as anything else does.
 static func _mark_hard(f: LowpolyFigure, req: CharacterRequest) -> void:
 	var hard := {}
-	if req.wardrobe != null:
+	if req.game_file != null:
 		for entry in req.worn:
 			var id := String((entry as Dictionary).get("item", ""))
-			var it := req.wardrobe.item(id)
+			var it := req.game_file.item(id)
 			if it != null and it.edge_style == GarmentItem.EdgeStyle.HARD:
 				hard[id] = true
 	for p in f.polygons:
@@ -266,9 +285,9 @@ static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Arra
 	for index in all.size():
 		var e: Dictionary = all[index]
 		var id := String(e.get("item", ""))
-		var it := req.wardrobe.item(id)
+		var it := req.game_file.item(id)
 		if it == null:
-			warnings.append("%s: not in the wardrobe" % id)
+			warnings.append("%s: not in the game file" % id)
 			continue
 		# soloing an item hides the other clothes; hair and facial hair stay
 		if index < features_from and not req.solo_item.is_empty() and it.id != req.solo_item:
@@ -738,26 +757,26 @@ static func _add_shapes(f: LowpolyFigure, body: LowpolyLibrary.Body, head: Lowpo
 
 # ---------------------------------------------------------------------------------------------- the face ---
 
-## The eyes with their lids and brows (when the wardrobe has an eye set: the one asked for, or its first) and the
+## The eyes with their lids and brows (when the game file has an eye set: the one asked for, or its first) and the
 ## mouth, as their own polygons on the head's flat patches: piece "face", following the head. An eye the eye set has
 ## not drawn at all is left out.
 static func _draw_face(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float, req: CharacterRequest,
-		skin: Color, whiskers: Array) -> void:
+		skin: Color, whiskers: Array, age: String) -> void:
 	var count := f.polygons.size()             # the figure as dressed: its head's bare skin takes the age lines
 	var face: Array = []
-	if req.wardrobe != null:
-		var eyes := req.wardrobe.eye_set(req.eye_set_id)
+	if req.game_file != null:
+		var eyes := req.game_file.eye_set(req.eye_set_id)
 		if eyes == null and not req.eye_set_id.is_empty():
-			f.warnings.append("eye set '%s': not in the wardrobe; the first one is drawn" % req.eye_set_id)
-		if eyes == null and not req.wardrobe.first_eye_set_id().is_empty():
-			eyes = req.wardrobe.eye_set(req.wardrobe.first_eye_set_id())
+			f.warnings.append("eye set '%s': not in the game file; the first one is drawn" % req.eye_set_id)
+		if eyes == null and not req.game_file.first_eye_set_id().is_empty():
+			eyes = req.game_file.eye_set(req.game_file.first_eye_set_id())
 		if eyes == null:
-			f.warnings.append("the wardrobe has no eye set: the face has no eyes")
+			f.warnings.append("the game file has no eye set: the face has no eyes")
 		else:
 			var palette := req.eye_palette if eyes.palettes.has(req.eye_palette) else eyes.first_palette()
 			var colors := {}
 			for role in EyeSet.ROLES:
-				colors[role] = req.wardrobe.eye_role_color(eyes.id, palette, role, req.eye_color)
+				colors[role] = req.game_file.eye_role_color(eyes.id, palette, role, req.eye_color)
 				var key := eyes.color_name_for(palette, role)
 				if key != GameColors.REF_EYE and not GameColors.has(key):
 					f.warnings.append("eye set '%s': its %s color %s is not one of the game's colors, so it shows magenta" % [
@@ -780,4 +799,4 @@ static func _draw_face(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float
 			corners.push_back(f.add_point(Vec64.v(pts[3 * i], pts[3 * i + 1], pts[3 * i + 2] + raise), {"head": 1.0}))
 		f.polygons.append({"corners": corners, "color": q["color"], "region": "", "part": "head",
 			"piece": FACE_PIECE, "hidden": false, "by": "", "at": "", "unlit": q["unlit"], "role": q["role"]})
-	LowpolyAge.add(f, count, head, req.age_lines, LowpolyFace.size_of(req.eye_size), raise, skin)
+	LowpolyAge.add(f, count, head, age, LowpolyFace.size_of(req.eye_size), raise, skin)

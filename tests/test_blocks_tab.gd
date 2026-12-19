@@ -1,0 +1,235 @@
+@tool
+class_name TestBlocksTab
+extends RefCounted
+
+## The Blocks tab, driven as a person drives it: the stock shapes menu, the turn buttons and keys, a part dragged with
+## the mouse, New, undo, and File > Export blocks.
+
+const OUT := "user://test_blocks_tab"
+
+
+static func _middle(it: GarmentItem) -> Vector3:
+	var sum := Vector3.ZERO
+	var n := 0
+	for poly in BlockShape.faces(it):
+		for p in (poly as Dictionary)["pts"]:
+			sum += p
+			n += 1
+	return sum / maxf(n, 1)
+
+
+static func _key(ed: CharacterEditor, code: Key, ctrl := false) -> void:
+	var k := InputEventKey.new()
+	k.keycode = code
+	k.ctrl_pressed = ctrl
+	k.pressed = true
+	ed._unhandled_key_input(k)
+
+
+static func run(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: Blocks -- shapes made of parts, in a cell")
+	TestEditor._fresh(ed)
+	ed.show_tab("Blocks")
+	var tab := ed.blocks
+	var stage := tab.view.item_stage
+	var ids := ed.game_file.item_ids_made_on(GarmentItem.BLOCK)
+	t.check(ids.size() == 14 and tab.held.item() != null and tab.held.item().id == ids[0],
+		"a new game file has the fourteen stock blocks, and the first is shown")
+	t.check(stage.block_cell and not ed.items.view.item_stage.block_cell and stage.hand.is_empty(),
+		"the block is shown in its cell (the Items tab's view is not), with no hand")
+	t.check(tab._parts._role.disabled and tab._parts._role.tooltip_text == PartsPanel.NO_ROLE,
+		"a part's color role is grayed out, and says why: the material colors a block")
+	t.check(ed.items.held.item() == null or not ed.items.held.item().is_block(),
+		"the Items tab does not list blocks")
+
+	# the stock shapes menu (Ctrl+L opens it)
+	var steps: int = ed.history._entries.size()
+	var stairs := BlockShape.STARTERS.find("stairs_4") + 1
+	tab._stock.select(stairs)
+	tab._stock.item_selected.emit(stairs)
+	var made := tab.held.item()
+	t.check(made != null and made.id != "stairs_4" and made.name == "Stairs 2" and made.is_block()
+		and made.parts.size() == BlockShape.starter("stairs_4").parts.size() and ed.history._entries.size() == steps + 1
+		and tab._stock.selected == 0,
+		"Stairs from the stock menu makes a new block, Stairs 2 (the stock one is already there): one undo step",
+		"%s %s" % [made.id if made else "-", made.name if made else "-"])
+
+	# each block's picture, in the list and in the stock menu
+	var rows: ItemList = tab._list._list
+	var all_drawn := rows.item_count == ids.size() + 1
+	for i in rows.item_count:
+		all_drawn = all_drawn and rows.get_item_icon(i) != null
+	var menu_drawn := true
+	for i in range(1, tab._stock.item_count):
+		menu_drawn = menu_drawn and tab._stock.get_item_icon(i) != null
+	var cube := BlockThumb.draw(BlockShape.starter("cube"))
+	var slab := BlockThumb.draw(BlockShape.starter("slab_quarter"))
+	var corner := cube.get_pixel(0, 0).a == 0.0 and cube.get_pixel(BlockThumb.SIDE - 1, BlockThumb.SIDE - 1).a == 0.0
+	var middle := cube.get_pixel(BlockThumb.SIDE / 2, BlockThumb.SIDE / 2).a == 1.0
+	t.check(all_drawn and menu_drawn and corner and middle and cube.get_data() != slab.get_data()
+		and BlockThumb.of(BlockShape.starter("cube")) == BlockThumb.of(BlockShape.starter("cube")),
+		"every block in the list, and every stock shape in the menu, has its picture: the block in the middle, "
+		+ "see-through round it, a cube and a slab drawn apart, and an unchanged block not drawn again")
+	var row_of := func() -> Texture2D:
+		return rows.get_item_icon(tab._list._ids.find(tab.held.item_id))
+
+	# turning: the buttons, then Q and E
+	var before := _middle(made)
+	var pictured: Texture2D = row_of.call()
+	tab._turns[0].pressed.emit()
+	made = tab.held.item()
+	var left := _middle(made)
+	t.check(row_of.call() != null and row_of.call() != pictured
+		and (row_of.call() as Texture2D).get_image().get_data() != pictured.get_image().get_data(),
+		"the block's picture in the list is drawn again when it turns")
+	t.check(left.is_equal_approx(Vector3(before.z, before.y, -before.x)) and ed.history._entries.size() == steps + 2,
+		"Turn left turns it a quarter turn to the left, seen from above: one undo step", "%s -> %s" % [before, left])
+	_key(ed, KEY_E)
+	made = tab.held.item()
+	t.check(_middle(made).is_equal_approx(before) and ed.history._entries.size() == steps + 3,
+		"E turns it back to the right")
+	_key(ed, KEY_Q)
+	ed.undo()
+	made = tab.held.item()
+	t.check(_middle(made).is_equal_approx(before), "Q turns it again, and undo takes the turn back")
+	tab._turns[2].pressed.emit()
+	made = tab.held.item()
+	var low := BlockShape.faces(made)
+	t.check(_middle(made).is_equal_approx(Vector3(before.x, 1.0 - before.y, -before.z)),
+		"Upside down turns it over end to end, front to back: the steps hang from the ceiling", str(_middle(made)))
+	t.check(BlockGlb.validate_bytes(BlockGlb.bytes_of(made))["ok"] and not low.is_empty(),
+		"turned and upside down, it still makes a good block file")
+
+	# a part dragged out of the cell with the mouse
+	var camera := tab.view.camera
+	camera.set_view("front")
+	tab.view.fit_view()
+	stage.redraw()
+	var on := func(p: Vector3) -> Vector2:
+		return camera.unproject_position(ItemStage.to_view(p))
+	tab.select_part(0)
+	stage.redraw()
+	var p0: Array = made.parts[0]["position"]
+	var at := Vector3(float(p0[0]), -BlockShape.HALF, float(p0[2]))
+	var grab: Dictionary = stage._hit(on.call(at))
+	t.check(int(grab["grab"]) == ItemStage.Grab.PART, "the pointer on part 1 from the front is on it")
+	steps = ed.history._entries.size()
+	TestEditor._drag(stage, on.call(at), on.call(at + Vector3(0.0, 0.0, 30.0)))
+	made = tab.held.item()
+	t.check(ed.history._entries.size() == steps + 1 and BlockShape.parts_outside(made) == [0]
+		and tab._note.text == BlocksWorkspace.OUTSIDE_NOTE % "1",
+		"dragged up out of the cell, the part is outside it, and a note says so", tab._note.text)
+	var refused := BlockGlb.export(made, ProjectSettings.globalize_path(OUT))
+	t.check(refused.contains("outside"), "and it is not exported", refused)
+	ed.undo()
+	t.check(tab._note.text == "" and BlockShape.parts_outside(tab.held.item()).is_empty(),
+		"undo puts it back inside, and the note goes")
+
+	# New: a cube
+	tab._list._on_new()
+	var fresh := tab.held.item()
+	t.check(fresh != null and fresh.is_block() and fresh.parts.size() == 1 and is_equal_approx(BlockShape.volume(fresh), 1.0),
+		"New makes a block of one box filling the cell")
+
+	_materials(t, ed)
+
+	# File > Export blocks and materials
+	var folder := ProjectSettings.globalize_path(OUT)
+	var done := ed.export_blocks(folder)
+	var count := ed.game_file.item_ids_made_on(GarmentItem.BLOCK).size()
+	var shapes: Dictionary = done["blocks"]
+	var mats: Dictionary = done["materials"]
+	t.check((shapes["written"] as Array).size() == count and (shapes["refused"] as Array).is_empty()
+		and FileAccess.file_exists(folder.path_join("shapes/slab-quarter.glb"))
+		and (mats["refused"] as Array).is_empty()
+		and FileAccess.file_exists(folder.path_join("materials/materials.json"))
+		and FileAccess.file_exists(folder.path_join("materials/stone.png")),
+		"Export writes every block as a .glb file of its own in shapes/, and the materials in materials/, as the "
+		+ "game lays them out", str(shapes["refused"]) + str(mats["refused"]))
+	for sub in ["shapes", "materials"]:
+		for f in DirAccess.get_files_at(folder.path_join(sub)):
+			DirAccess.remove_absolute(folder.path_join(sub).path_join(f))
+		DirAccess.remove_absolute(folder.path_join(sub))
+	DirAccess.remove_absolute(folder)
+	ed.show_tab("Items")
+	t.check(ed.items.view.item_stage.block_cell == false, "the Items tab still shows items without a cell")
+
+
+static func _materials(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: Blocks -- materials, tried on the block")
+	var tab := ed.blocks
+	var stage := tab.view.item_stage
+	var page := tab._materials
+	tab.held.select("cube")
+	tab.show_material("")
+	t.check(stage.block_look == null and tab._show_on.get_item_text(tab._show_on.selected) == BlocksWorkspace.BARE
+		and page._color.disabled and page._now.text == MaterialsPanel.NONE_CHOSEN,
+		"bare at first: Show on says Bare, and the Materials page's settings are grayed out until one is chosen")
+
+	# Show on, above the view
+	var steps: int = ed.history._entries.size()
+	var at := -1
+	for i in tab._show_on.item_count:
+		if String(tab._show_on.get_item_metadata(i)) == "grass":
+			at = i
+	tab._show_on.select(at)
+	tab._show_on.item_selected.emit(at)
+	t.check(tab.shown_material == "grass" and stage.block_look is ShaderMaterial and stage.block_look_beside != null
+		and page._list.is_selected(page._ids.find("grass")) and not page._color.disabled,
+		"Show on grass draws the block and its neighbors under it, and the Materials page shows grass")
+	t.check(ed.history._entries.size() == steps, "showing a material is no edit")
+
+	# New, a color, a repeat: each one undo step
+	page.add_material()
+	var made := tab.shown_material
+	t.check(made == "material" and ed.game_file.material(made) != null and ed.history._entries.size() == steps + 1
+		and page._name.text == "material",
+		"New makes a material, shown and chosen: one undo step")
+	page.set_color("blue 3")
+	page._repeat[2].pressed.emit()
+	page._kind[1].pressed.emit()
+	var m := ed.game_file.material(made)
+	t.check(m.color == "blue 3" and m.world_size == 4 and m.kind == "cutout"
+		and ed.history._entries.size() == steps + 4 and page._color.text == "blue 3",
+		"a color chosen, 4 m clicked, Cutout clicked: as said, a step each", "%s %d %s" % [m.color, m.world_size, m.kind])
+	page.rename("Blue Tile")
+	t.check(tab.shown_material == "blue-tile" and ed.game_file.material("blue-tile") != null
+		and ed.game_file.material("material") == null,
+		"renamed, its name is made one the game can use")
+
+	# a texture brought in
+	var png_path := ProjectSettings.globalize_path("user://test_blocks_tab_texture.png")
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	img.fill(GameColors.color("olive 3"))
+	img.save_png(png_path)
+	var odd := ProjectSettings.globalize_path("user://test_blocks_tab_odd.png")
+	Image.create(32, 8, false, Image.FORMAT_RGBA8).save_png(odd)
+	var refused := page.bring_in(odd)
+	t.check(refused.contains("square") and not ed.game_file.material("blue-tile").is_texture(),
+		"a PNG that is not square is refused, and says why", refused)
+	var err := page.bring_in(png_path)
+	m = ed.game_file.material("blue-tile")
+	t.check(err.is_empty() and m.is_texture() and ed.game_file.textures.has(m.texture)
+		and page._now.text.contains("32 by 32") and stage.block_look != null,
+		"a square PNG makes it a texture, and the block is shown under it", err)
+	ed.undo()
+	m = ed.game_file.material("blue-tile")
+	t.check(m != null and not m.is_texture() and m.color == "blue 3", "undo takes the texture back to the color")
+	ed.redo()
+	t.check(ed.game_file.material("blue-tile").is_texture() and ed.game_file.textures.has(ed.game_file.material("blue-tile").texture),
+		"and redo brings it back, its picture still there")
+
+	# Delete
+	page.delete_material()
+	t.check(ed.game_file.material("blue-tile") == null and tab.shown_material == "" and stage.block_look == null,
+		"Delete removes it, and the block is shown bare")
+	ed.show_tab("Items")
+	ed.show_tab("Blocks")
+	tab.show_material("stone")
+	ed.show_tab("Items")
+	ed.show_tab("Blocks")
+	t.check(tab.shown_material == "stone" and stage.block_look != null, "the material shown is still shown after a "
+		+ "visit to another tab")
+	tab.show_material("")
+	for f in [png_path, odd]:
+		DirAccess.remove_absolute(f)

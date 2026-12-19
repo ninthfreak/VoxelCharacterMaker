@@ -21,7 +21,7 @@ extends RefCounted
 ##
 ## The long beard was a type too, worn as a face accessory, until 2026-12: a beard is the character's own now (two
 ## values, CharacterDef.beard_hang and beard_tip), and an older file's long beard becomes them as it is read
-## (Wardrobe.from_json).
+## (GameFile.from_json).
 
 const OPENINGS: Array[String] = ["none", "wrap", "front"]
 const SIDES: Array[String] = ["left", "right"]

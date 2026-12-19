@@ -14,8 +14,8 @@ extends RefCounted
 ## is left out).
 const STEPS := {"rare": 1, "less": 2, "usual": 4, "more": 8, "most": 16}
 const STEP_WORDS := "1 (rare), 2 (less), 4 (usual), 8 (more) or 16 (most)"
-## A rule's "times" for rare (RulesPage.RARE): the one value the tab shows.
-const RARE := 0.1
+## A rule's "times", as Claude gives it: the tab's three steps (Archetype.RULE_TIMES), written short.
+const TIMES_WORDS := "0.1 (rare), 0.33 (uncommon) or 0.67 (less common)"
 const ROLL_MAX := 500                ## people rolled for a count, at most
 const SAID_MAX := 16                 ## people said one by one, at most
 const VALUE_KEYS: Array[String] = ["name", "parent", "common", "people", "kit", "rules", "palettes"]
@@ -31,8 +31,8 @@ static func make(p_tools: McpTools) -> McpArchetypes:
 	return out
 
 
-func _w() -> Wardrobe:
-	return editor.wardrobe
+func _w() -> GameFile:
+	return editor.game_file
 
 
 ## JSON with a line for each entry down to `deep` levels and each entry below that on its one line: an archetype's
@@ -123,6 +123,8 @@ func reference_topic() -> Dictionary:
 					+ "the body type, 'other' the kind the body type has not; a rolled person holds a kind (masculine, " \
 					+ "feminine or none), and that is what a rule's 'when' asks. An archetype that does not say has " \
 					+ "[[\"body\", 19], [\"other\", 1]]: 19 in 20 the same as the body type. A child has none."
+		if Archetype.CHILD_HAS_NO.has(aspect):               # the roll gives a child none of these
+			entry["is"] = String(entry["is"]) + " A child gets none, whatever is said."
 		aspects.append(entry)
 	var places: Array = [Archetype.WORN]
 	places.append_array(Archetype.PLACES.keys())
@@ -165,25 +167,28 @@ func reference_topic() -> Dictionary:
 		"rule_forms": {
 			"never": "{\"when\": ..., \"aspect\": name, \"not\": [choices]}: these choices are never chosen",
 			"rare": "the same with \"times\": 0.1: a tenth as often",
+			"uncommon": "the same with \"times\": 0.33: a third as often",
+			"less_common": "the same with \"times\": 0.67: two thirds as often",
 			"only": "{\"when\": ..., \"aspect\": name, \"only\": [choices]}: no choice but these",
 			"instead": "{\"when\": ..., \"is\": {aspect: what it can be}}: the aspect is this instead, whatever any group says",
 			"kit_items": "{\"when\": ..., \"items\": [item ids]}: no kit choice with one of these items (with "
-				+ "\"times\": 0.1, a tenth as often)",
+				+ "\"times\": 0.1, 0.33 or 0.67, that much as often)",
 		},
 		"notes": [
-			"Read an archetype there is before making one (list_wardrobe, get_archetype): it is the best example.",
-			"Never and rare thin a group's own list, so a rule said once at the top holds for every group under it.",
+			"Read an archetype there is before making one (list_game, get_archetype): it is the best example.",
+			"Never, rare, uncommon and less common thin a group's own list, so a rule said once at the top holds for "
+				+ "every group under it.",
 			"Each aspect and each slot is rolled on its own: a hat added to a kit changes nobody's face.",
 			"After a change, look (archetype) for a picture of them (8, 16 or 24), and roll_archetype to count how "
 				+ "often each thing comes up: 'rare' cannot be judged from a picture.",
-			"Items in a kit are ids of the wardrobe's items: clothes and hats for 'worn', held items elsewhere. Make "
+			"Items in a kit are ids of the game file's items: clothes and hats for 'worn', held items elsewhere. Make "
 				+ "an item first if the kit needs one.",
 		]}))
 
 
 # ---------------------------------------------------------------- reading ---
 
-## The archetypes for list_wardrobe, as a tree reads.
+## The archetypes for list_game, as a tree reads.
 func listed() -> Array:
 	var out: Array = []
 	for id in _w().archetype_ids():
@@ -388,7 +393,7 @@ func _check_kit(kit: Variant, out: Array[String]) -> void:
 				var it := w.item(item_id)
 				var worn: bool = String(place) == Archetype.WORN
 				if it == null or (worn and not w.clothing_ids().has(item_id)) or (not worn and not w.held_ids().has(item_id)):
-					out.append("%s: '%s' is no %s (list_wardrobe has them)." % [at, item_id,
+					out.append("%s: '%s' is no %s (list_game has them)." % [at, item_id,
 						"clothing item or hat" if worn else "held item"])
 					continue
 				if (piece as Dictionary).has("palettes"):
@@ -413,7 +418,7 @@ func _check_palettes(palettes: Variant, out: Array[String]) -> void:
 			known[String(name)] = true
 	for palette in (palettes as Array):
 		if not (palette is String) or not known.has(String(palette)):
-			out.append("palettes: no item in the wardrobe has a palette %s." % JSON.stringify(palette))
+			out.append("palettes: no item in the game file has a palette %s." % JSON.stringify(palette))
 
 
 func _check_rules(rules: Variant, fields: Dictionary, out: Array[String]) -> void:
@@ -455,7 +460,7 @@ func _check_rules(rules: Variant, fields: Dictionary, out: Array[String]) -> voi
 			else:
 				for item_id in (rule["items"] as Array):
 					if not (item_id is String) or w.item(String(item_id)) == null:
-						out.append("%s: '%s' is no item (list_wardrobe has them)." % [where, item_id])
+						out.append("%s: '%s' is no item (list_game has them)." % [where, item_id])
 			if rule.has("aspect"):
 				out.append("%s: with 'items' there is no 'aspect'." % where)
 		else:
@@ -475,9 +480,10 @@ func _check_rules(rules: Variant, fields: Dictionary, out: Array[String]) -> voi
 					for choice in (rule[kind] as Array):
 						_check_choice(String(aspect), choice, fields, "%s, %s" % [where, kind], out)
 			if kind == "only" and rule.has("times"):
-				out.append("%s: 'times' goes with 'not' or 'items' (rare), not with 'only'." % where)
-		if rule.has("times") and not (McpTools._is_number(rule["times"]) and is_equal_approx(float(rule["times"]), RARE)):
-			out.append("%s: 'times' is %s (rare), or left out (never); not %s." % [where, str(RARE), JSON.stringify(rule["times"])])
+				out.append("%s: 'times' goes with 'not' or 'items' (rare, uncommon, less common), not with 'only'." % where)
+		if rule.has("times") and not (McpTools._is_number(rule["times"])
+				and Archetype.RULE_TIMES.values().has(Archetype.rule_times(float(rule["times"])))):
+			out.append("%s: 'times' is %s, or left out (never); not %s." % [where, TIMES_WORDS, JSON.stringify(rule["times"])])
 		# when: what it asks, and whether it can see it
 		var when: Variant = rule.get("when")
 		if not (when is Dictionary) or (when as Dictionary).is_empty():
@@ -500,7 +506,7 @@ func _check_rules(rules: Variant, fields: Dictionary, out: Array[String]) -> voi
 				else:
 					for item_id in (want as Array):
 						if not (item_id is String) or not w.held_ids().has(String(item_id)):
-							out.append("%s: '%s' is no held item (list_wardrobe has them)." % [at, item_id])
+							out.append("%s: '%s' is no held item (list_game has them)." % [at, item_id])
 				continue
 			for aspect in about:
 				if Archetype.ASPECTS.find(k) >= Archetype.ASPECTS.find(aspect):

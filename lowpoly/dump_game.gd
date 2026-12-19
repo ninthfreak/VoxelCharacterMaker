@@ -1,6 +1,6 @@
 extends SceneTree
 # Writes what lowpoly/ needs from the game, so that nothing there is a second copy of it:
-#   --out <file>     the starter wardrobe, as its normal JSON file (items, features, eye sets, outfits)
+#   --out <file>     the starter game file, as its normal JSON file (items, features, eye sets, outfits)
 #   --tables <file>  the test poses (runtime/poses.gd), the animation clips (runtime/animations.gd); every special shape's settings with their defaults; the eyes
 #                    (the eye box, the lid states, and every eye set's cells with each lid state applied); and the
 #                    game's colors (GameColors: the 64, by name, in order) and the colors the game works out: each
@@ -9,7 +9,7 @@ extends SceneTree
 #                    the stubble it gives; each eye color (the natural ones, and every one of the 64); the mouths; the ages (age lines);
 #                    facial hair and hair (the values, the stock styles, and the numbers they are built from)
 #
-#   godot --headless --path . --script lowpoly/dump_wardrobe.gd -- --out lowpoly/_work/starter_wardrobe.json \
+#   godot --headless --path . --script lowpoly/dump_game.gd -- --out lowpoly/_work/starter_game.json \
 #         --tables lowpoly/_work/game_tables.json
 
 func _init() -> void:
@@ -21,7 +21,7 @@ func _init() -> void:
 			out = args[i + 1]
 		if args[i] == "--tables" and i + 1 < args.size():
 			tables = args[i + 1]
-	var w := Wardrobe.create_default()       # the standard eye set among it
+	var w := GameFile.create_default()       # the standard eye set among it
 	if out != "":
 		_write(out, w.to_json())
 	if tables != "":
@@ -68,6 +68,7 @@ func _init() -> void:
 				"hair_patch": LowpolySkin.HAIR_PATCH, "back_dot": LowpolySkin.BACK_DOT,
 				"genitals": LowpolySkin.GENITALS, "root": LowpolySkin.ROOT, "bare": LowpolySkin.BARE,
 				"masc": LowpolySkin.MASC, "fem": LowpolySkin.FEM, "pelvis": LowpolySkin.PELVIS,
+				"briefs": LowpolySkin.BRIEFS, "briefs_color": LowpolySkin.BRIEFS_COLOR,
 				"piece": LowpolySkin.PIECE, "role": LowpolySkin.ROLE},
 			"facial_hair": {"areas": FacialHairSettings.PARTS, "lengths": FacialHairSettings.LENGTHS,
 				"steps": LowpolyFacialHair.STEPS, "draw_order": LowpolyFacialHair.DRAW_ORDER,
@@ -102,7 +103,7 @@ func _hair_parts() -> Dictionary:
 
 ## The eye box, the lid states, and every eye set's cells with each state applied (EyeLids.apply): the game's own
 ## lid rule, cell by cell, which lowpoly/check.py holds the low-poly eyes to.
-func _eyes(w: Wardrobe) -> Dictionary:
+func _eyes(w: GameFile) -> Dictionary:
 	var states := {}
 	for state in EyeLids.names():
 		states[state] = [EyeLids.eye_state(state, EyeSet.EYE_LEFT), EyeLids.eye_state(state, EyeSet.EYE_RIGHT)]

@@ -27,9 +27,9 @@ static func make(p_editor: CharacterEditor, p_slot: String) -> ItemSelection:
 
 
 func item() -> GarmentItem:
-	if editor == null or editor.wardrobe == null or item_id.is_empty():
+	if editor == null or editor.game_file == null or item_id.is_empty():
 		return null
-	var it := editor.wardrobe.item(item_id)
+	var it := editor.game_file.item(item_id)
 	# A selection never points across sections: an id that is now made on another
 	# tab (after an undo, say) is no selection at all. A hat made of parts is
 	# clothing made on the Items tab (GarmentItem.made_on).
@@ -39,7 +39,7 @@ func item() -> GarmentItem:
 
 
 func select(p_item_id: String) -> void:
-	var it := editor.wardrobe.item(p_item_id) if editor != null and editor.wardrobe != null \
+	var it := editor.game_file.item(p_item_id) if editor != null and editor.game_file != null \
 		and not p_item_id.is_empty() else null
 	var next_palette := palette
 	if it == null:

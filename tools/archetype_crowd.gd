@@ -6,9 +6,9 @@ extends SceneTree
 ##
 ##   xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- --group villager
 ##   xvfb-run -a godot --path . --script res://tools/archetype_crowd.gd -- \
-##       --wardrobe tools/archetype_examples/soldiers_and_farmers.vxwardrobe.json --group soldier
+##       --game tools/archetype_examples/soldiers_and_farmers.chargame --group soldier
 ##
-##   --wardrobe PATH     the wardrobe file the archetypes are in ("" = the starter wardrobe)
+##   --game PATH         the game file (.chargame) the archetypes are in ("" = the starter game file)
 ##   --group ID          the archetype to roll
 ##   --count N           how many people (12)
 ##   --rows N            in how many rows (2)
@@ -23,7 +23,7 @@ const BACKGROUND := Color8(58, 64, 78)
 const SPACING := 0.95                              ## meters between people
 const SHOWN_HEIGHT := 2.5                          ## meters of height the picture shows
 
-var _wardrobe_path := ""
+var _game_path := ""
 var _group := ""
 var _count := 12
 var _rows := 2
@@ -40,7 +40,7 @@ func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	for i in range(0, args.size() - 1):
 		match String(args[i]):
-			"--wardrobe": _wardrobe_path = String(args[i + 1])
+			"--game": _game_path = String(args[i + 1])
 			"--group": _group = String(args[i + 1])
 			"--count": _count = int(args[i + 1])
 			"--rows": _rows = maxi(1, int(args[i + 1]))
@@ -49,11 +49,11 @@ func _initialize() -> void:
 			"--out": _out = String(args[i + 1])
 			"--name": _name = String(args[i + 1])
 			"--tall": _tall = int(args[i + 1])
-	var wardrobe := GameCharacter.load_wardrobe(_wardrobe_path)
-	if wardrobe == null:
+	var game_file := GameCharacter.load_game(_game_path)
+	if game_file == null:
 		quit(1)
 		return
-	var all := wardrobe.archetypes
+	var all := game_file.archetypes
 	if not all.has(_group):
 		push_error("no archetype '%s'" % _group)
 		quit(1)
@@ -90,7 +90,7 @@ func _initialize() -> void:
 		node.position = camera.basis.x * (column - 0.5 * (across - 1)) * SPACING \
 			- camera.basis.y * SHOWN_HEIGHT * (row - 0.5 * (_rows - 1)) + camera.basis.y * (0.12 if _words_shown else 0.0)
 		_view.add_child(node)
-		if not node.setup_rolled(wardrobe, _group, number):
+		if not node.setup_rolled(game_file, _group, number):
 			push_error("could not build %s number %d" % [_group, number])
 			continue
 		var who := node.definition

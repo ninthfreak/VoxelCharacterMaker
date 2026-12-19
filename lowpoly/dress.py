@@ -1,6 +1,6 @@
-"""Garments from the project's wardrobe file onto a region-tagged low-poly body.
+"""Garments from the project's game file onto a region-tagged low-poly body.
 
-It reads the project's own wardrobe JSON (items with coverage = {region key: {role, bulk}}, mirror flag, draw
+It reads the project's own game file JSON (items with coverage = {region key: {role, bulk}}, mirror flag, draw
 order, palettes, special shapes, outfits) and applies the parametric rules of SPEC 7.3 to polygons instead of voxels:
 
   1  bulk 0 recolors the body's own polygons; bulk N lifts them N units off the body
@@ -36,6 +36,7 @@ import specials, facial_hair, symmetry, drawn, hat, front
 import hair as hair_parts
 
 SKIN = (236, 178, 134)        # the project's default skin tone ("light", mid shade)
+CHILD_HAS_NO = ("facial_hair", "beard")     # the features a child's figure is never built with, whatever is asked for
 BULK_UNIT = 0.48              # how far one step of bulk stands off the body, in voxels: 2 cm (owner, 2026-12; it was one voxel, 4.2 cm, puffy on sleeves)
 
 
@@ -53,10 +54,10 @@ def hex_rgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
-class Wardrobe:
+class GameFile:
     def __init__(self, path):
         d = json.load(open(path))
-        assert d["format"] == "voxel_wardrobe"
+        assert d["format"] in ("voxel_wardrobe", "chargame")
         import game                                                # the game's 64 colors, by name: its list, not a copy
         self.colors = {k: tuple(v) for k, v in game.tables()["colors"].items()}
         self.items = d["items"]; self.outfits = d["outfits"]
@@ -385,23 +386,27 @@ def pose_heights(body):
     return 0.5 * (pv["thigh_L"][2] + pv["thigh_R"][2]), 0.5 * (pv["shin_L"][2] + pv["shin_R"][2])
 
 
-def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, brow=None, mouth=None, special_shapes=True,
+def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, brow=None, mouth=None, special_shapes=True,
           hair=None, masked=False, age="none", muscle="none", genitals="none"):
     """A figure, dressed. Returns a Look.
-    worn      [(item id, palette)] from the wardrobe's items
-    features  [(feature id, palette)] from its features: hair, facial hair (Wardrobe.facial_hair makes any)
+    worn      [(item id, palette)] from the game file's items
+    features  [(feature id, palette)] from its features: hair, facial hair (GameFile.facial_hair makes any)
+              On a child, facial hair and a beard that hangs are left out (owner, 2026-12, of a child with a full
+              beard: "This combination should never work"; CHILD_HAS_NO, LowpolyAssembler)
     hair      the character's hair color, by name: one of the game's natural hair colors or one of its 64 (the game's
               default if None). The hair worn, a beard, stubble and the brows come from it, whatever the style, and
               a bald figure has one too
     skin      a color, or the name of a skin: one of the game's six tones or one of its 64 colors (lids, stubble and
               the mouth need the name)
+              A child's hips are drawn as its underpants, in white, wherever they are bare (skin.py)
     eyes      None for a blank face, or what faces.eyes takes: eye_set, palette, color (the character's eye color, by
               name), lids, size ({} for the standard eye, neutral, in the game's default eye color)
     brow      a brow color, instead of the one the hair gives
     mouth     None for no mouth, or the name of one of faces.MOUTHS
     age       the character's age lines (age.py): one of age.AGES ("none" for none). Laid on the head's bare skin, after
               everything worn is on it (hair and a beard leave no skin for them); a senior's and an elderly figure's
-              reach the body's bare skin too (skin.py)
+              reach the body's bare skin too (skin.py). A child has none, whatever is asked for (owner, 2026-12:
+              "no age lines on a child"; LowpolyAssembler)
     muscle    the character's muscle lines (skin.py): one of skin.MUSCLE ("none" for none). Every figure has a belly
               button and nipples on its bare skin besides, but one painted for the region map
     genitals  the shape at the character's front (skin.py): one of skin.GENITALS ("none" for none). There only where
@@ -413,6 +418,10 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
               "straps", ...): what the game's low-poly figure builds so far, a phase at a time (lowpoly/expected.py)"""
     notes = []
     tables = []
+    import skin as skin_marks
+    if skin_marks.is_child(body):                                    # a child has no facial hair, whatever is asked for
+        features = [(i, pal) for i, pal in features if game_file.features[i][0] not in CHILD_HAS_NO]
+        age = "none"                                                 # nor age lines, on its face or its body
 
     def game_tables():                                               # only fetched when a face or a skin tone needs them
         if not tables:
@@ -426,7 +435,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     # the character's hair (hair.py), and whether there is hair on the sides of the head (the sideburns then run up into it)
     cut = None
     for i, _ in features:
-        for sp in wardrobe.features[i][1].get("specials", []):
+        for sp in game_file.features[i][1].get("specials", []):
             if sp["type"] == "hair": cut = hair_parts.clean(sp.get("params", {}), masked)
     wears_hair = cut is not None and cut["cut_sides"] != hair_parts.NONE
 
@@ -439,7 +448,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         if name == "@stubble":
             t = game_tables()
             return tuple(t["hair"][hair or t["default_hair"]]["stubble"][tone or t["default_skin"]])
-        return wardrobe.colors[name]
+        return game_file.colors[name]
 
     polys = list(body["polys"])
     layers = []; shapes = []; whiskers = []; scalp = None            # scalp: (the hair's colors, its id), when hair is worn
@@ -448,10 +457,10 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     cuts = []                                                        # what is cut into the front of the torso (front.py)
     known = set(lb.all_region_keys())
     # (the item, its id, its palette, its layer's number: -1 for a feature, which is under all clothing)
-    wearing = [(wardrobe.items[i], i, pal, LAYERS.index(wardrobe.items[i].get("layer", "clothes"))) for i, pal in worn] \
-        + [(wardrobe.features[i][1], i, pal, FEATURE_RANK) for i, pal in features]
+    wearing = [(game_file.items[i], i, pal, LAYERS.index(game_file.items[i].get("layer", "clothes"))) for i, pal in worn] \
+        + [(game_file.features[i][1], i, pal, FEATURE_RANK) for i, pal in features]
     for it, item_id, pal, rank in wearing:
-        colors = {role: color_of(name) for role, name in it["palettes"][pal].items() if name.startswith("@") or name in wardrobe.colors}
+        colors = {role: color_of(name) for role, name in it["palettes"][pal].items() if name.startswith("@") or name in game_file.colors}
         cov = resolve(it)
         if it.get("made_of_parts", False): hats.append((it, item_id, colors))
         fronts = []
@@ -604,10 +613,13 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         out.append(dict(pts=np.asarray(pts, float), rgb=rgb, src=src, shares=shares_of(r, src), part=r["part"], piece=r["piece"],
                         band=r["band"], key=r.get("key"), hidden=r["hidden"], by=by, hem=hem, at=r.get("at")))
 
+    under = set(skin_marks.briefs(body))                             # a child's underpants: its own skin, in white
+    white = color_of(skin_marks.BRIEFS_COLOR) if under else None
     for i, r in enumerate(polys):
         w = win[i]
         if w is None:
-            put(r, r["pts"], paint.get(r["key"], skin) if (paint and not r["hidden"]) else skin, r["pts"]); continue
+            mine = white if (r.get("key") in under and r["piece"] == "skin") else skin
+            put(r, r["pts"], paint.get(r["key"], skin) if (paint and not r["hidden"]) else mine, r["pts"]); continue
         bulk, _, rgb, by = w[:4]
         if bulk == 0:
             put(r, r["pts"], rgb, r["pts"], by); continue
@@ -687,7 +699,7 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
     faced = len(out)
     if eyes is not None or mouth is not None:                        # the face: under hair and hats, which stand in front of it
         import faces
-        face = faces.eyes(game_tables(), wardrobe, skin=tone, hair=hair, brow=brow, **eyes) if eyes is not None else []
+        face = faces.eyes(game_tables(), game_file, skin=tone, hair=hair, brow=brow, **eyes) if eyes is not None else []
         hiding = [shape for parts, length, shape, _, _, _ in whiskers if "mustache" in parts and length != "stubble"]
         hides = bool(hiding) and head is not None
         if mouth is not None: face += faces.lower_face(game_tables(), mouth, skin=tone, cover=facial_hair.cover(hiding[0]) if hides else ())
@@ -701,7 +713,6 @@ def dress(body, wardrobe, worn, skin=SKIN, paint=None, features=(), eyes=None, b
         for pts, rgb in age_lines.lines(out[:faced], age, skin, game_tables()["eyes"]["box"], size, head_dz):
             out.append(dict(pts=pts, rgb=rgb, src=None, shares=[{"head": 1.0}] * len(pts), part="head", piece="face",
                             band=None, hidden=False, unlit=False, role="age", by=None))
-    import skin as skin_marks
     if not paint:                                                    # the marks on the body's bare skin, bending with it
         for pts, follows, rgb, part in skin_marks.on_body(out[:faced], body, skin, color_of("@hair"), muscle, age, genitals):
             out.append(dict(pts=pts, rgb=rgb, src=None, shares=follows, part=part, piece=skin_marks.PIECE,

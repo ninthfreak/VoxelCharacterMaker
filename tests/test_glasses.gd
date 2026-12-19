@@ -233,16 +233,16 @@ static func _settings(t: TestReport) -> void:
 	var back := CharacterDef.from_json("test", c.to_json())
 	t.check(back.same_as(c) and back.glasses_settings()["style"] == "round" and back.glasses_frame == "flame 5",
 		"kept in the file")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	w.characters["test"] = c
 	var data := w.to_json()
-	t.check(int(data["version"]) == Wardrobe.VERSION and Wardrobe.VERSION >= 11, "the wardrobe file is version 11 or later")
+	t.check(int(data["version"]) == GameFile.VERSION and GameFile.VERSION >= 11, "the game file is version 11 or later")
 	var older := w.to_json()
 	older["version"] = 10
 	for id in (older["characters"] as Dictionary):
 		for field in ["glasses", "glasses_thickness", "glasses_lenses", "glasses_frame", "glasses_lens"]:
 			(older["characters"][id] as Dictionary).erase(field)
-	var old_w := Wardrobe.from_json(older)
+	var old_w := GameFile.from_json(older)
 	t.check(old_w != null and old_w.character("test").glasses == "none", "a version 10 file opens: no one has glasses")
 	t.check(GlassesSettings.describe(c.glasses_settings()) == "round, thick, clear lenses, flame 5 frame",
 		"said in words", GlassesSettings.describe(c.glasses_settings()))
@@ -250,7 +250,7 @@ static func _settings(t: TestReport) -> void:
 
 static func _on_a_character(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("glasses: on a character")
-	var w := Wardrobe.create_default()
+	var w := GameFile.create_default()
 	var who := w.character("villager")
 	who.glasses = "round"
 	var req := who.make_request(w)
