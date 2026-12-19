@@ -86,6 +86,10 @@ var also: Array = []
 var mode: int = Mode.PARTS
 ## The item is a block (BlockShape): drawn in its cell, with its neighbors, and without a hand.
 var block_cell := false
+## A block shown under a material (the Blocks tab's Show on; BlockLook): drawn with `block_look`, and the neighbors
+## with `block_look_beside`. Null: bare, as any item.
+var block_look: Material = null
+var block_look_beside: Material = null
 ## The forearm and hand that hold the item, in the hand's own frame (the palm at 0; HeldItemShape.RIGHT_HAND undone):
 ## Array of [corners (PackedVector3Array), whether it is of the hand itself (not the forearm above it)]. hand_of()
 ## makes it. With parts being edited only the hand is shown, for size; with the grip being edited, the forearm too,
@@ -386,7 +390,7 @@ func redraw() -> void:
 				for q in (h[0] as PackedVector3Array):
 					corners.push_back(to_view(q))
 				_add_polygon(verts, normals, shades, indices, corners, h[1])
-	_add_mesh(verts, normals, shades, indices, body_material)
+	_add_mesh(verts, normals, shades, indices, block_look if block_cell and block_look != null else body_material)
 	_add_lines(edges, _material(Color.WHITE, 9))
 
 	if block_cell:
@@ -517,6 +521,18 @@ func _draw_cell() -> void:
 			for p in (q[0] as PackedVector3Array):
 				moved.push_back(p + shift)
 			beside.append([moved, Color8(150, 156, 170)])
+	if block_look_beside != null:                        # under a material: to see it run on across the cells
+		var verts := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var shades := PackedColorArray()
+		var indices := PackedInt32Array()
+		for b in beside:
+			var at := PackedVector3Array()
+			for p in (b[0] as PackedVector3Array):
+				at.push_back(to_view(p))
+			_add_polygon(verts, normals, shades, indices, at, Color.WHITE)
+		_add_mesh(verts, normals, shades, indices, block_look_beside)
+		return
 	_draw_see_through(beside, 0.16)                      # fainter than a hat's head: they are only company
 
 

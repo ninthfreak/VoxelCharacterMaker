@@ -48,7 +48,8 @@ against the Python corner by corner.
 | One game file per game, a `.chargame` (a ZIP of `game.json` and the game's clips; v31: saved characters, archetypes, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
 | Editor: seven tabs (Clothes, Items, Character, Archetypes, Animations, Blocks, Misc); smooth shading by default, flat to choose | done |
-| Blocks for the game's world: a shape in a 1 m cell made of a few parts, on the Blocks tab; the fourteen stock shapes from PrismCraft; each exported as the `.glb` file the game reads (File > Export blocks). A block is a bare shape: its material is the game's, where it places it | done (`core/block_shape.gd`, `core/block_glb.gd`; `docs/NOTES.md` 4zzzzx); materials not started |
+| Blocks for the game's world: a shape in a 1 m cell made of a few parts, on the Blocks tab; the fourteen stock shapes from PrismCraft; each exported as the `.glb` file the game reads. A block is a bare shape: the game puts a material on it where it places it | done (`core/block_shape.gd`, `core/block_glb.gd`; `docs/NOTES.md` 4zzzzx) |
+| Materials for the blocks: a flat color or a PNG texture, with how the game lays it on (repeat, across blocks or with the block, solid/cutout/see-through, variation, collides); tried on a block with the game's projection (Show on); exported with the shapes in the game's layout (File > Export blocks and materials) | done (`core/block_material.gd`, `editor/block_look.gd`; `docs/NOTES.md` 4zzzzy) |
 | Archetypes: a kind of person (soldier, farmer) that rolls a character from a number; made on the Archetypes tab | done (`core/archetype.gd`) |
 | Animation clips from motion files: a Mixamo motion file (COLLADA, `.dae`) is brought in on the Animations tab, fitted to the figure's parts and kept as a clip file the game plays by name | done (`editor/motion/`, `runtime/motion_clips.gd`; `docs/NOTES.md` 4zzzzu) |
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
@@ -183,9 +184,13 @@ items.)
   cells beside it. **Add a stock shape** (Ctrl+L) makes a new block from one
   of the fourteen stock shapes (PrismCraft's); **Turn left (Q)**, **Turn right
   (E)** and **Upside down** turn the whole block. A block has no colors: the
-  game puts a material on it where it places it. File > **Export blocks**
-  writes each block as the `.glb` file the game reads (`slab-quarter.glb`),
-  and leaves out one with a part outside its cell, saying which.
+  game puts a material on it where it places it. The **Materials** page
+  makes those: a flat color or a PNG texture, and how the game lays it on.
+  **Show on** tries the block on in one. File > **Export blocks and
+  materials** writes each block as the `.glb` file the game reads
+  (`shapes/slab-quarter.glb`; one with a part outside its cell is left out,
+  saying which) and the materials as `materials/materials.json` and a PNG
+  each.
 - **Misc** -- things with simple editing of their own, chosen in a bar at its
   left: gas mask palettes, and face mask textures, each drawn in a paint
   program and brought in as a PNG of 128 by 120 pixels (Export blank PNG

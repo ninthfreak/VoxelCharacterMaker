@@ -29,6 +29,7 @@ static func run(t: TestReport) -> void:
 	_export(t)
 	_turning(t)
 	_in_the_game_file(t)
+	_materials(t)
 
 
 ## A block's volume and the middle of its solid, from its faces (Godot's axes).
@@ -183,3 +184,99 @@ static func _in_the_game_file(t: TestReport) -> void:
 	var report := BlockGlb.export_all(game, OUT.path_join("all"))
 	t.check((report["written"] as Array).size() == 14 and (report["refused"] as Array).is_empty(),
 		"Export blocks writes every block of the game file", str(report["refused"]))
+
+
+## A square PNG of `side` pixels: a color, with a mark at its top-left pixel.
+static func _png(side: int, fill: String) -> PackedByteArray:
+	var img := Image.create(side, side, false, Image.FORMAT_RGBA8)
+	img.fill(GameColors.color(fill))
+	img.set_pixel(0, 0, GameColors.color("white"))
+	return img.save_png_to_buffer()
+
+
+static func _materials(t: TestReport) -> void:
+	t.group("blocks: materials, apart from the shapes")
+	var game := GameFile.create_default()
+	t.check(game.material_ids() == (["grass", "sand", "stone", "wood"] as Array[String])
+		and not game.material("stone").is_texture() and GameColors.has(game.material("stone").color),
+		"a new game has four flat-color materials to try blocks on", str(game.material_ids()))
+	var data := game.to_json()
+	t.check(data.get("materials") is Dictionary and (data["materials"]["stone"] as Dictionary).keys() \
+		== ["world_size", "uv_mode", "pass", "variation", "collides", "color"],
+		"the file keeps them under \"materials\": the game's settings and a color", str(data["materials"]["stone"]))
+	t.check_equal(BlockMaterial.clean_id(" Red Brick_2! "), "red-brick-2", "a name is made usable by the game")
+	t.check(game.unique_material_id("Stone") == "stone-2" and game.unique_material_id("") == "material",
+		"a new name never takes one that is used")
+	var tall := Image.create(32, 16, false, Image.FORMAT_RGBA8)
+	t.check(BlockMaterial.why_not_texture(tall).contains("square") \
+		and BlockMaterial.why_not_texture(Image.create(32, 32, false, Image.FORMAT_RGBA8)).is_empty(),
+		"a texture is square; any square size is taken")
+
+	# a texture, kept in the ZIP once, and only while a material names it
+	var png := _png(32, "blue 3")
+	var key := BlockMaterial.key_of(png)
+	game.textures[key] = png
+	game.textures["unused"] = _png(8, "red 2")
+	var brick := BlockMaterial.make("brick", "")
+	brick.texture = key
+	brick.world_size = 2
+	brick.by_block = true
+	brick.kind = "cutout"
+	brick.variation = 0.3
+	brick.collides = false
+	game.materials["brick"] = brick
+	var path := OUT.path_join("materials.chargame")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	var err := game.save_to(path)
+	var zip := ZIPReader.new()
+	zip.open(path)
+	var in_zip := zip.get_files()
+	zip.close()
+	t.check(err.is_empty() and in_zip.has(GameFile.TEXTURES_IN + key + ".png")
+		and not in_zip.has(GameFile.TEXTURES_IN + "unused.png"),
+		"a texture's picture is in the .chargame, and one no material names is left out", str(in_zip))
+	var back := GameFile.load_from(path)
+	var b := back.material("brick") if back != null else null
+	t.check(b != null and b.texture == key and back.textures.get(key) == png and b.world_size == 2 and b.by_block
+		and b.kind == "cutout" and is_equal_approx(b.variation, 0.3) and not b.collides,
+		"read back, the material and its picture are as they were")
+	var older := game.to_json()
+	older.erase("materials")
+	older["version"] = 32
+	var old := GameFile.from_json(older)
+	t.check(old != null and old.material_ids().size() == 4, "an older file (before version 33) opens with the starters")
+
+	# into the game's materials/ folder, as its renderer plan reads it
+	var folder := ProjectSettings.globalize_path(OUT.path_join("game"))
+	var report := BlockMaterial.export_all(game, folder)
+	var json: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("materials/materials.json")))
+	var listed: Dictionary = {}
+	if json is Dictionary:
+		for entry in (json as Dictionary).get("materials", []):
+			listed[String(entry["name"])] = entry
+	var brick_out := Image.load_from_file(folder.path_join("materials/brick.png"))
+	var stone_out := Image.load_from_file(folder.path_join("materials/stone.png"))
+	t.check((report["refused"] as Array).is_empty() and (report["written"] as Array).size() == 6
+		and json is Dictionary and int(json["texture_resolution"]) == 32 and listed.size() == 5,
+		"Export writes materials.json and a picture each, all of the largest texture's size",
+		str(report))
+	t.check(listed.has("brick") and float(listed["brick"]["world_size"]) == 2.0
+		and listed["brick"]["uv_mode"] == "object" and listed["brick"]["pass"] == "cutout"
+		and not bool(listed["brick"]["collides"]) and listed["stone"]["uv_mode"] == "world"
+		and listed["stone"]["pass"] == "opaque",
+		"each entry has the game's fields: name, world_size, uv_mode, pass, variation, collides")
+	t.check(brick_out != null and brick_out.get_width() == 32 and brick_out.get_pixel(0, 0).is_equal_approx(Color.WHITE)
+		and stone_out != null and stone_out.get_width() == 32
+		and stone_out.get_pixel(5, 5).is_equal_approx(GameColors.color(game.material("stone").color)),
+		"a texture is written as it is, a flat color as a plain square of it")
+	game.textures[key] = _png(16, "blue 3")                       # a smaller texture beside a bigger one
+	var big := BlockMaterial.make("big", "")
+	var big_png := _png(64, "green 2")
+	big.texture = BlockMaterial.key_of(big_png)
+	game.textures[big.texture] = big_png
+	game.materials["big"] = big
+	BlockMaterial.export_all(game, folder)
+	var scaled := Image.load_from_file(folder.path_join("materials/brick.png"))
+	t.check(scaled != null and scaled.get_width() == 64 and scaled.get_pixel(3, 3).is_equal_approx(Color.WHITE)
+		and not scaled.get_pixel(4, 4).is_equal_approx(Color.WHITE),
+		"a smaller texture is scaled up pixel for pixel to the largest's size (its 1-pixel mark is 4 by 4 at 4 times)")

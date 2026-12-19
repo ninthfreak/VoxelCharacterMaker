@@ -110,6 +110,9 @@ extends RefCounted
 ##      it opens with the starter clips (STARTER_CLIPS), and is saved as a .chargame beside it.
 ##  32  "blocks" (owner, 2026-12: the game's blocks are made of parts, on a Blocks tab; BlockShape): {id: {"name",
 ##      "parts"}}, a shape each and no colors. An older file opens with the starter blocks (BlockShape.STARTERS).
+##  33  "materials" (owner, 2026-12: shape and material apart, and the editor owns the materials; BlockMaterial):
+##      {id: {"color" or "texture", "world_size", "uv_mode", "pass", "variation", "collides"}}. A texture's picture
+##      is a PNG in the .chargame, "textures/<key>.png". An older file opens with the starter materials.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -117,11 +120,13 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 32                 ## 32: blocks (31: a .chargame, with its clips; 30: finer mask textures...)
+const VERSION := 33                 ## 33: block materials (32: blocks; 31: a .chargame, with its clips; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
 const CLIPS_IN := "animations/"
+## The folder of a .chargame that holds the block materials' pictures (GameFile.textures).
+const TEXTURES_IN := "textures/"
 ## The clips a new game starts with, and an older file opens with (they were the editor's own until version 31).
 const STARTER_CLIPS := "res://assets/lowpoly/animations"
 ## ZIPPacker's lightest compression (owner, 2026-12: "Lightest compression"): a third of the size for milliseconds.
@@ -158,6 +163,15 @@ var mask_textures: Dictionary = {}
 ## own in the .chargame. Not undone by Ctrl+Z (MotionClips.write and remove change it at once and mark it unsaved).
 var clips: Dictionary = {}
 
+## The block materials (BlockMaterial), made on the Blocks tab: id -> BlockMaterial. The game puts one on a block where
+## it places it.
+var materials: Dictionary = {}
+
+## The pictures of the materials that are textures: key (BlockMaterial.key_of) -> the PNG's bytes. Not in the JSON:
+## each is a file in the .chargame. Kept whole through Ctrl+Z (a picture is only ever added under a new key, and the
+## materials name theirs), and only those a material names are saved.
+var textures: Dictionary = {}
+
 ## Where it is saved to (a .chargame); and the file it was last read from or saved to, which for an older file opened
 ## and not yet saved is that file (the editor reopens it).
 var path: String = ""
@@ -177,8 +191,39 @@ static func create_default() -> GameFile:
 	w.archetypes = Archetype.all_from_json(Archetype.STARTERS)
 	w.clips = starter_clips()
 	w._add_starter_blocks()
+	w._add_starter_materials()
 	w.dirty = false
 	return w
+
+
+func _add_starter_materials() -> void:
+	for m in BlockMaterial.starters():
+		materials[m.id] = m
+
+
+func material_ids() -> Array[String]:
+	var out: Array[String] = []
+	for id in materials.keys():
+		out.append(String(id))
+	out.sort()
+	return out
+
+
+func material(material_id: String) -> BlockMaterial:
+	return materials.get(material_id) as BlockMaterial
+
+
+## A free material id from a name ("stone", "stone-2", ...).
+func unique_material_id(base: String) -> String:
+	var clean := BlockMaterial.clean_id(base)
+	if clean.is_empty():
+		clean = "material"
+	if not materials.has(clean):
+		return clean
+	var n := 2
+	while materials.has("%s-%d" % [clean, n]):
+		n += 1
+	return "%s-%d" % [clean, n]
 
 
 ## The starter blocks (BlockShape.STARTERS): PrismCraft's fourteen shapes, made of parts. (An id an older file's item
@@ -976,6 +1021,10 @@ func to_json() -> Dictionary:
 	for name in mask_textures.keys():
 		textures_out[String(name)] = MaskPaint.clean(mask_textures[name])
 
+	var materials_out := {}
+	for material_id in materials.keys():
+		materials_out[String(material_id)] = (materials[material_id] as BlockMaterial).to_json()
+
 	return {
 		"format": FORMAT,
 		"version": VERSION,
@@ -983,6 +1032,7 @@ func to_json() -> Dictionary:
 		"features": features_out,
 		"held_items": held_out,
 		"blocks": blocks_out,
+		"materials": materials_out,
 		"eye_sets": eyes_out,
 		"outfits": outfits_out,
 		"characters": characters_out,
@@ -1130,6 +1180,14 @@ static func from_json(data: Dictionary) -> GameFile:
 	else:
 		w._add_starter_blocks()
 
+	if data.get("materials") is Dictionary:                     # version 33; an older file has the starters
+		for material_id in (data["materials"] as Dictionary).keys():
+			if data["materials"][material_id] is Dictionary:
+				w.materials[String(material_id)] = BlockMaterial.from_json(String(material_id),
+					data["materials"][material_id])
+	else:
+		w._add_starter_materials()
+
 	w.dirty = false
 	return w
 
@@ -1179,6 +1237,8 @@ static func load_from(p_path: String) -> GameFile:
 	for name in zip.get_files():
 		if name.begins_with(CLIPS_IN) and name.ends_with(".json"):
 			w.clips[name.trim_prefix(CLIPS_IN).get_basename()] = zip.read_file(name).get_string_from_utf8()
+		elif name.begins_with(TEXTURES_IN) and name.ends_with(".png"):
+			w.textures[name.trim_prefix(TEXTURES_IN).get_basename()] = zip.read_file(name)
 	zip.close()
 	w.path = p_path
 	w.on_disk = p_path
@@ -1214,6 +1274,10 @@ func save_to(p_path: String = "") -> String:
 	ids.sort()
 	for id in ids:
 		_add(zip, CLIPS_IN + String(id) + ".json", String(clips[id]))
+	for key in used_textures():
+		zip.start_file(TEXTURES_IN + key + ".png")
+		zip.write_file(textures[key])
+		zip.close_file()
 	if zip.close() != OK:
 		return "could not finish writing %s" % part
 	if FileAccess.file_exists(target):
@@ -1226,6 +1290,17 @@ func save_to(p_path: String = "") -> String:
 	dirty = false
 	changed.emit()
 	return ""
+
+
+## The keys of the pictures the materials name (those that are here), sorted: what a save keeps.
+func used_textures() -> Array[String]:
+	var out: Array[String] = []
+	for m in materials.values():
+		var key := (m as BlockMaterial).texture
+		if not key.is_empty() and textures.has(key) and not out.has(key):
+			out.append(key)
+	out.sort()
+	return out
 
 
 static func _add(zip: ZIPPacker, name: String, text: String) -> void:

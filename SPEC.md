@@ -1332,8 +1332,8 @@ The owner: "The game is going to be block based still, but those blocks are no l
 The blocks will be made out of primitives, with something similar to the item editor." The starting blocks are the
 fourteen of PrismCraft, the owner's block tool before this, whose conventions that are not about voxels are kept.
 
-- **A block is a shape, and nothing else.** "Shape and material apart" (owner): the game puts a material (a flat
-  color or a texture: not worked out yet) on a block where it places it, so a block has no colors and no roles.
+- **A block is a shape, and nothing else.** "Shape and material apart" (owner): the game puts a material on a
+  block where it places it, so a block has no colors and no roles.
 - **Made of parts** (`core/block_shape.gd`): the held items' parts (7.5: box, wedge, cylinder, cone, sphere, drawn
   outline, side view), in a cell 24 units each way (1 m), x and y from -12 to 12, z from 0 to 24. A block is kept as
   a `GarmentItem` of slot `block`, with the items (so the Items tab's parts, handles, copy and paste and undo work on
@@ -1351,6 +1351,25 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   most 500 triangles. A block with a part outside its cell, or that breaks the contract, is not written, and says
   why.
 - **No Python twin**: a block is not a character, and the rules are the parts' own (`HeldItemShape`), already shared.
+- **Materials are the editor's too** (owner, 2026-12: "Materials are built into the editor so we can test and see
+  how it looks, but it ultimately it defines shapes and materials as separate things. In the game we place shapes
+  and then apply the material to them."; and, asked where they live: "Editor owns them"). A material
+  (`core/block_material.gd`) is a flat color (one of the 64, by name) or a square PNG texture, with how the game
+  lays it on, each one click: **Repeat** 1, 2, 4, 8 or 16 m; **Laid on** across blocks (the picture runs on from
+  cell to cell) or with the block (it turns with it); **Kind** solid, cutout or see-through; **Variation** none,
+  a little or more (0, 0.15, 0.3: each cell a little lighter or darker); **Collides**. These are the fields of
+  the game's `materials.json` (its renderer plan): `world_size`, `uv_mode` world or object, `pass`, `variation`,
+  `collides`. In the game file under `materials`, as `{id: {...}}`, with `color` or `texture` (the MD5 of the
+  PNG; the PNG itself is in the ZIP's `textures/`, only those a material names). Game file version 33; a new
+  game, or an older file, is given four flat ones: stone, grass, wood, sand. A material's id is its name, which
+  the game's placed blocks name: renaming one after the game uses it loses those.
+- **Tried on in the editor, never kept on a block**: the Blocks tab's **Show on** draws the block and its
+  neighbors in a material with a copy of the game's own projection (`editor/block_look.gd`: one picture laid
+  from the side the face looks most toward, repeats starting at cell corners). It is a look only, not an edit.
+- **Exported together**: File > Export blocks and materials writes the shapes into the chosen folder's `shapes/`
+  and the materials into its `materials/`: `materials.json` and a PNG for each, named for its id. Every PNG is
+  the same size (the game's `texture_resolution`): the largest texture's, rounded to a power of two, at least 16;
+  a smaller one is scaled up keeping its pixels square; a flat color is written as a plain square of it.
 
 ---
 
@@ -1436,11 +1455,14 @@ Features (roughly in priority order):
   block see-through in the four cells beside it, to see how it meets them. Above the list: **Add a stock shape**
   (Ctrl+L, PrismCraft's Shape Library) makes a new block from one of the fourteen, and **Turn left (Q)**, **Turn
   right (E)** and **Upside down** turn the whole block. New makes a block of one box filling the cell. A part
-  outside the cell is said in a line above the list. File > **Export blocks** writes every block into a folder.
+  outside the cell is said in a line above the list. File > **Export blocks and materials** writes every block
+  and material into the game's folder (7.9). The **Materials** page lists the materials (New, Duplicate, Delete),
+  and for the chosen one its name, a color button, **Bring in PNG...**, and how the game lays it on, each a row
+  of buttons. **Show on** (under the turn buttons) tries the block on in a material, or Bare.
   The bar's Body, Head and Pose are grayed out ("A block has no body, head or pose."), and a part's color role
   too. Left out of PrismCraft's: its view cube and axis overlay (this editor's view buttons, 1 to 6, and the
-  chosen part's axes do it), its mirror buttons (a part has the Mirror box), its lighting preview (with materials,
-  later), and its right-drag to turn the view (a drag on empty space turns it here, on every tab).
+  chosen part's axes do it), its mirror buttons (a part has the Mirror box), its lighting preview (Show on does
+  that), and its right-drag to turn the view (a drag on empty space turns it here, on every tab).
 - **Animation clips are brought in on the Animations tab** (`editor/workspaces/animations_workspace.gd`; owner,
   2026-12; `docs/NOTES.md` 4zzzzu). They are not made there: a clip comes from a motion file, or is one of the six
   keyed in code.

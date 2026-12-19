@@ -5854,7 +5854,7 @@ the basic blocks it has are going to be the starting blocks for this addition. B
 colors or textures applied, but there are things to work out there. Editor conventions in PrismCraft that aren't
 specific to voxels should be reproduced." Asked whether a block holds its colors or the game puts them on at
 placement (as the game's renderer plan, `docs/voxel-renderer-rework.md` in the game, has it): "Shape and material
-apart". Step 1, shapes only, is built (SPEC.md 7.9, section 8); step 2, materials, is not started.
+apart". Step 1, shapes only, is built (SPEC.md 7.9, section 8); step 2, materials, is 4zzzzy.
 
 - **A block is a `GarmentItem` of slot `block`** (made while building): the Items tab's list, parts, handles,
   copy and paste and undo work on it unchanged, and `BlocksWorkspace` extends `ItemsWorkspace` with a few hooks
@@ -5877,8 +5877,38 @@ apart". Step 1, shapes only, is built (SPEC.md 7.9, section 8); step 2, material
   file names, the export contract and validator.
 - **The view** frames the block with half of each neighbor round it; the neighbors are drawn fainter than a
   hat's head is, as they are only there to see how the block meets them.
-- **Not built**: a block's thumbnail in the list; materials (flat colors, textures); a block bigger than its
-  cell (the export refuses it).
+- **Not built**: a block's thumbnail in the list; a block bigger than its cell (the export refuses it).
+
+## 4zzzzy. Materials for the blocks (owner, 2026-12)
+
+Asked whether the editor makes final blocks (a shape with its material) or shapes and materials apart: "Path 1"
+("Materials are built into the editor so we can test and see how it looks, but it ultimately it defines shapes and
+materials as separate things. In the game we place shapes and then apply the material to them."). Asked whether
+the game's folder or the editor keeps them: "Editor owns them". Built as SPEC.md 7.9 and section 8 say, to the
+game's renderer plan (`docs/voxel-renderer-rework.md` in ActionAdventureVoxel): its `materials.json` fields, its
+one-picture projection, its per-cell jitter.
+
+- **For the game: the plan's projection lays pictures upside down on walls.** Its `project_dominant` as written
+  gives a wall's picture with its top at the bottom (the plan itself says "If bricks render upside down, negate
+  the p.y term"). The preview negates it on the x and z sides, and a test picture (an arrow and an F) then reads
+  the right way up, unmirrored, on all four walls. The top shows the picture turned half round, not mirrored.
+  The game should make the same change, or the preview and the game will disagree.
+- **Repeats start at cell corners**, as in the game (its cells run 0 to 1; the editor's cell is -0.5 to 0.5
+  across): the preview shifts by half a cell. A 2 m picture splits at a cell edge, not mid-block.
+- **Textures are kept by the MD5 of their PNG**, outside `game.json`, in the ZIP's `textures/`; undo snapshots
+  stay small and a texture brought in twice is kept once. A texture no material names is not saved.
+- **A material's id is its name**: renaming it after the game has placed blocks in it loses those (the game's
+  placements name it). Not guarded; the owner knows when the game uses one.
+- **Export**: a flat color is written as a plain PNG, so the game has one kind of material. Every PNG is scaled to
+  the largest texture's size (nearest power of two, at least 16) keeping pixels square. PNGs left in the folder
+  from a material since removed are not deleted. A texture must be square and at most 1024 a side.
+- **The preview's light is not the game's** (a plain light from one side, so faces read apart); the game's cel
+  light will look different. Filtering is nearest, as pixel art wants. Not chased.
+- **Variation snaps to three steps** (0, 0.15, 0.3); the game's field takes any value from 0 to 1, and a value
+  between is read as the nearest step.
+- **Neighbors in the material are drawn at 0.3**, enough to see the picture run on from cell to cell without
+  washing out the block.
+- **Not chased**: pictures stretched on slopes (the projection lays them from the main side, as the game does).
 
 ## 5. Still open, for the owner
 

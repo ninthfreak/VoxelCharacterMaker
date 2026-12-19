@@ -108,15 +108,105 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(fresh != null and fresh.is_block() and fresh.parts.size() == 1 and is_equal_approx(BlockShape.volume(fresh), 1.0),
 		"New makes a block of one box filling the cell")
 
-	# File > Export blocks
+	_materials(t, ed)
+
+	# File > Export blocks and materials
 	var folder := ProjectSettings.globalize_path(OUT)
 	var done := ed.export_blocks(folder)
 	var count := ed.game_file.item_ids_made_on(GarmentItem.BLOCK).size()
-	t.check((done["written"] as Array).size() == count and (done["refused"] as Array).is_empty()
-		and FileAccess.file_exists(folder.path_join("slab-quarter.glb")),
-		"Export blocks writes every block as a .glb file of its own", str(done["refused"]))
-	for f in DirAccess.get_files_at(folder):
-		DirAccess.remove_absolute(folder.path_join(f))
+	var shapes: Dictionary = done["blocks"]
+	var mats: Dictionary = done["materials"]
+	t.check((shapes["written"] as Array).size() == count and (shapes["refused"] as Array).is_empty()
+		and FileAccess.file_exists(folder.path_join("shapes/slab-quarter.glb"))
+		and (mats["refused"] as Array).is_empty()
+		and FileAccess.file_exists(folder.path_join("materials/materials.json"))
+		and FileAccess.file_exists(folder.path_join("materials/stone.png")),
+		"Export writes every block as a .glb file of its own in shapes/, and the materials in materials/, as the "
+		+ "game lays them out", str(shapes["refused"]) + str(mats["refused"]))
+	for sub in ["shapes", "materials"]:
+		for f in DirAccess.get_files_at(folder.path_join(sub)):
+			DirAccess.remove_absolute(folder.path_join(sub).path_join(f))
+		DirAccess.remove_absolute(folder.path_join(sub))
 	DirAccess.remove_absolute(folder)
 	ed.show_tab("Items")
 	t.check(ed.items.view.item_stage.block_cell == false, "the Items tab still shows items without a cell")
+
+
+static func _materials(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: Blocks -- materials, tried on the block")
+	var tab := ed.blocks
+	var stage := tab.view.item_stage
+	var page := tab._materials
+	tab.held.select("cube")
+	tab.show_material("")
+	t.check(stage.block_look == null and tab._show_on.get_item_text(tab._show_on.selected) == BlocksWorkspace.BARE
+		and page._color.disabled and page._now.text == MaterialsPanel.NONE_CHOSEN,
+		"bare at first: Show on says Bare, and the Materials page's settings are grayed out until one is chosen")
+
+	# Show on, above the view
+	var steps: int = ed.history._entries.size()
+	var at := -1
+	for i in tab._show_on.item_count:
+		if String(tab._show_on.get_item_metadata(i)) == "grass":
+			at = i
+	tab._show_on.select(at)
+	tab._show_on.item_selected.emit(at)
+	t.check(tab.shown_material == "grass" and stage.block_look is ShaderMaterial and stage.block_look_beside != null
+		and page._list.is_selected(page._ids.find("grass")) and not page._color.disabled,
+		"Show on grass draws the block and its neighbors under it, and the Materials page shows grass")
+	t.check(ed.history._entries.size() == steps, "showing a material is no edit")
+
+	# New, a color, a repeat: each one undo step
+	page.add_material()
+	var made := tab.shown_material
+	t.check(made == "material" and ed.game_file.material(made) != null and ed.history._entries.size() == steps + 1
+		and page._name.text == "material",
+		"New makes a material, shown and chosen: one undo step")
+	page.set_color("blue 3")
+	page._repeat[2].pressed.emit()
+	page._kind[1].pressed.emit()
+	var m := ed.game_file.material(made)
+	t.check(m.color == "blue 3" and m.world_size == 4 and m.kind == "cutout"
+		and ed.history._entries.size() == steps + 4 and page._color.text == "blue 3",
+		"a color chosen, 4 m clicked, Cutout clicked: as said, a step each", "%s %d %s" % [m.color, m.world_size, m.kind])
+	page.rename("Blue Tile")
+	t.check(tab.shown_material == "blue-tile" and ed.game_file.material("blue-tile") != null
+		and ed.game_file.material("material") == null,
+		"renamed, its name is made one the game can use")
+
+	# a texture brought in
+	var png_path := ProjectSettings.globalize_path("user://test_blocks_tab_texture.png")
+	var img := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	img.fill(GameColors.color("olive 3"))
+	img.save_png(png_path)
+	var odd := ProjectSettings.globalize_path("user://test_blocks_tab_odd.png")
+	Image.create(32, 8, false, Image.FORMAT_RGBA8).save_png(odd)
+	var refused := page.bring_in(odd)
+	t.check(refused.contains("square") and not ed.game_file.material("blue-tile").is_texture(),
+		"a PNG that is not square is refused, and says why", refused)
+	var err := page.bring_in(png_path)
+	m = ed.game_file.material("blue-tile")
+	t.check(err.is_empty() and m.is_texture() and ed.game_file.textures.has(m.texture)
+		and page._now.text.contains("32 by 32") and stage.block_look != null,
+		"a square PNG makes it a texture, and the block is shown under it", err)
+	ed.undo()
+	m = ed.game_file.material("blue-tile")
+	t.check(m != null and not m.is_texture() and m.color == "blue 3", "undo takes the texture back to the color")
+	ed.redo()
+	t.check(ed.game_file.material("blue-tile").is_texture() and ed.game_file.textures.has(ed.game_file.material("blue-tile").texture),
+		"and redo brings it back, its picture still there")
+
+	# Delete
+	page.delete_material()
+	t.check(ed.game_file.material("blue-tile") == null and tab.shown_material == "" and stage.block_look == null,
+		"Delete removes it, and the block is shown bare")
+	ed.show_tab("Items")
+	ed.show_tab("Blocks")
+	tab.show_material("stone")
+	ed.show_tab("Items")
+	ed.show_tab("Blocks")
+	t.check(tab.shown_material == "stone" and stage.block_look != null, "the material shown is still shown after a "
+		+ "visit to another tab")
+	tab.show_material("")
+	for f in [png_path, odd]:
+		DirAccess.remove_absolute(f)

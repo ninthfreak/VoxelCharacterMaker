@@ -121,7 +121,9 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   in a 1 m cell, made on the Blocks tab and exported as a `.glb` file each under PrismCraft's contract
   (`core/block_glb.gd`, whose validator is PrismCraft's, copied as it was). A block is a bare shape: shape and
   material are apart, and the game puts the material on. A block is a `GarmentItem` of slot `block`; it makes no
-  character shape, so it has no Python twin.
+  character shape, so it has no Python twin. Materials (a flat color or a PNG, and how the game lays it on) are
+  kept in the game file and exported into the game's `materials/` (`core/block_material.gd`); the Blocks tab tries
+  them on with a copy of the game's projection (`editor/block_look.gd`), which must follow the game's shader.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.
