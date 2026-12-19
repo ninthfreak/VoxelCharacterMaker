@@ -43,8 +43,9 @@ func refresh() -> void:
 	var w := editor.game_file
 	var is_held := selection.slot == GarmentItem.HELD
 	var is_block := selection.slot == GarmentItem.BLOCK
+	var is_object := selection.slot == GarmentItem.OBJECT
 	var is_clothes := selection.slot == GarmentItem.CLOTHES
-	if not is_clothes and not is_held and not is_block:
+	if not is_clothes and not is_held and not is_block and not is_object:
 		_ids.append(NONE_ID)
 		_list.add_item("(none)")
 	var ids: Array = w.item_ids_made_on(selection.slot)
@@ -71,7 +72,11 @@ func refresh() -> void:
 			text += "   (%s, %d part%s)" % [it.category, it.parts.size(), "" if it.parts.size() == 1 else "s"]
 		elif is_block:
 			text += "   (%s.glb, %d part%s)" % [it.id.replace("_", "-"), it.parts.size(), "" if it.parts.size() == 1 else "s"]
-		_list.add_item(text, BlockThumb.of(it) if is_block else null)
+		elif is_object:
+			var size := ObjectShape.clean_size(it.blocks_size)
+			text += "   (%d by %d by %d blocks, %d part%s)" % [size[0], size[1], size[2], it.parts.size(),
+				"" if it.parts.size() == 1 else "s"]
+		_list.add_item(text, BlockThumb.of(it) if is_block or is_object else null)
 	var at2 := _ids.find(selection.item_id) if not (is_clothes and selection.item_id.is_empty()) else -1
 	if at2 >= 0:
 		_list.select(at2)
@@ -79,7 +84,7 @@ func refresh() -> void:
 	if rows > 0:
 		_list.auto_height = false
 		var line := maxf(_list.get_theme_font("font").get_height(_list.get_theme_font_size("font_size")),
-			BlockThumb.SIDE if is_block else 0.0) + _list.get_theme_constant("v_separation") + 2.0
+			BlockThumb.SIDE if is_block or is_object else 0.0) + _list.get_theme_constant("v_separation") + 2.0
 		_list.custom_minimum_size = Vector2(0, clampi(_list.item_count, 3, rows) * line + 10.0)
 	end_guard()
 
@@ -93,6 +98,8 @@ func _on_new() -> void:
 		label = "New held item"
 	elif selection.slot == GarmentItem.BLOCK:
 		label = BlockShape.free_name(w)
+	elif selection.slot == GarmentItem.OBJECT:
+		label = ObjectShape.free_name(w)
 	elif selection.slot != GarmentItem.CLOTHES:
 		label = "New %s" % GarmentItem.slot_label(selection.slot).to_lower()
 	var id := w.unique_item_id(label)
@@ -105,6 +112,8 @@ func _on_new() -> void:
 		it = BlockShape.make(id, label, [HeldItemShape.new_part("box", GarmentItem.DEFAULT_ROLE)])
 		it.parts[0]["position"] = [0.0, 0.0, BlockShape.HALF]                # a new block starts as a cube
 		it.parts[0]["size"] = [BlockShape.CELL, BlockShape.CELL, BlockShape.CELL]
+	elif selection.slot == GarmentItem.OBJECT:
+		it = ObjectShape.make(id, label)
 	else:
 		it = GarmentItem.create_feature(id, label, selection.slot)
 		it.roles = ["hair"]

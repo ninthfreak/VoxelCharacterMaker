@@ -1,0 +1,400 @@
+@tool
+class_name TestObjects
+extends RefCounted
+
+## Objects in the world (ObjectShape; SPEC.md section 7.10): what one is, how it is kept in the game file, how it is
+## written for the game (ObjectGlb); and the Objects tab, driven as a person drives it.
+
+const OUT := "user://test_objects"
+
+
+static func run(t: TestReport) -> void:
+	t.group("objects: things in the world, neither blocks nor held")
+	var game := GameFile.create_default()
+	var ids := game.item_ids_made_on(GarmentItem.OBJECT)
+	ids.sort()
+	t.check_equal(ids, ["car", "telephone"] as Array[String], "a new game has the starter objects, a car and a telephone")
+	var car := game.item("car")
+	t.check(car.is_object() and not car.is_feature() and not car.is_block() and not car.is_held()
+		and car.blocks_size == [2, 4, 2] and car.palettes.size() == 2 and ObjectShape.parts_outside(car).is_empty(),
+		"the car is an object (not a feature, a block or held), 2 blocks across, 4 deep and 2 tall, in two palettes, "
+		+ "inside its space")
+	t.check(ObjectShape.clean_size([0, 9, 2.6]) == [1, 8, 2] and ObjectShape.clean_size("x") == [1, 1, 1],
+		"a size is three whole numbers from 1 to 8")
+
+	# kept in the game file
+	var data := game.to_json()
+	t.check((data["objects"] as Dictionary).has("car") and not (data["held_items"] as Dictionary).has("car")
+		and (data["objects"]["car"] as Dictionary)["size"] == [2, 4, 2] and int(data["version"]) >= 34,
+		"kept under objects, with its size in blocks: version 34")
+	car.blocks_size = [3, 4, 2]
+	car.name = "Wide car"
+	var back := GameFile.from_json(game.to_json())
+	var car2 := back.item("car") if back != null else null
+	t.check(car2 != null and car2.is_object() and car2.blocks_size == [3, 4, 2] and car2.name == "Wide car"
+		and car2.parts.size() == car.parts.size() and car2.palettes == car.palettes,
+		"a changed object reads back as it was")
+	var older := game.to_json()
+	older.erase("objects")
+	older["version"] = 33
+	var old := GameFile.from_json(older)
+	t.check(old != null and old.item_ids_made_on(GarmentItem.OBJECT).size() == 2,
+		"an older file (before version 34) opens with the starter objects")
+
+	_pieces(t)
+	_spots(t)
+
+	# a part standing out of its space is said, not refused
+	var phone := ObjectShape.starter("telephone")
+	(phone.parts[0] as Dictionary)["position"] = [0.0, 0.0, 30.0]
+	t.check(ObjectShape.parts_outside(phone) == [0] and ObjectGlb.export(phone, ProjectSettings.globalize_path(OUT))
+		.is_empty(), "a part out of the object's space is said (part 1), and the object still exports")
+
+	# written for the game: a .glb and a .json
+	var folder := ProjectSettings.globalize_path(OUT.path_join("objects"))
+	var report := ObjectGlb.export_all(game, folder)
+	t.check((report["written"] as Array).size() == 2 and (report["refused"] as Array).is_empty()
+		and FileAccess.file_exists(folder.path_join("car.glb")) and FileAccess.file_exists(folder.path_join("car.json")),
+		"Export writes each object as a .glb and a .json, named for its id", str(report["refused"]))
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	var read := doc.append_from_file(folder.path_join("car.glb"), state)
+	var scene := doc.generate_scene(state) if read == OK else null
+	var shapes := scene.find_children("*", "MeshInstance3D", true, false) if scene != null else []
+	var names: Array = []
+	var box := AABB()
+	for shape in shapes:                                 # at rest each piece's node is only moved: its place adds up
+		var mesh := (shape as MeshInstance3D).mesh
+		var at := Vector3.ZERO
+		var node: Node = shape
+		while node != null and node != scene:
+			at += (node as Node3D).position
+			node = node.get_parent()
+		box = mesh.get_aabb() if names.is_empty() else box.merge(AABB(mesh.get_aabb().position + at, mesh.get_aabb().size))
+		if names.is_empty():
+			box.position += at
+		for s in mesh.get_surface_count():
+			if not names.has(mesh.surface_get_material(s).resource_name):
+				names.append(mesh.surface_get_material(s).resource_name)
+	t.check(shapes.size() == 5 and names == ["paint", "glass", "tire"]
+		and box.position.x >= -1.5 - 1e-3 and box.end.x <= 1.5 + 1e-3 and box.position.y >= -1e-3
+		and box.position.z >= -2.0 - 1e-3 and box.end.z <= 2.0 + 1e-3 and box.end.y <= 2.0,
+		"read back by Godot's glTF reader: a shape for the body and one for each wheel, a surface for each color role "
+		+ "named for it, in meters, inside its space (3 across, 4 deep, 2 tall, standing on 0)", "%s %s" % [names, box])
+	var steer: Node3D = scene.get_node_or_null("Front left steering") if scene != null else null
+	var wheel: Node3D = scene.get_node_or_null("Front left steering/Front left wheel") if scene != null else null
+	var tire: MeshInstance3D = wheel.find_children("*", "MeshInstance3D", false, false)[0] if wheel != null else null
+	t.check(steer != null and wheel != null and tire != null and steer.position.is_equal_approx(Vector3(-20, 7, -28)
+		/ 24.0) and wheel.position == Vector3.ZERO and tire.mesh.get_aabb().get_center().length() < 1e-3
+		and steer.basis == Basis.IDENTITY, "each piece is a node at its pivot (the front left wheel's steering at the "
+		+ "wheel's middle, the wheel on it), its parts around its node, not turned at rest")
+	var driver: Node3D = scene.get_node_or_null("Driver") if scene != null else null
+	var door: Node3D = scene.get_node_or_null("Driver door") if scene != null else null
+	t.check(driver != null and door != null and driver.get_child_count() == 0
+		and driver.position.is_equal_approx(Vector3(-9, 9, 4) / 24.0) and driver.basis.is_equal_approx(Basis.IDENTITY)
+		and (door.basis * Vector3(0, 0, -1)).is_equal_approx(Vector3(1, 0, 0)),
+		"each spot is an empty node at its place, its -z the way a person there faces (the driver's door faces the "
+		+ "car's right, Godot's +x, toward the car)", "%s %s" % [driver.transform if driver else null,
+		door.transform if door else null])
+	if scene != null:
+		scene.free()
+	var facts: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("car.json")))
+	t.check(facts is Dictionary and (facts as Dictionary)["size"] == {"across": 3.0, "deep": 4.0, "tall": 2.0}
+		and (facts as Dictionary)["roles"] == ["paint", "glass", "tire"]
+		and (facts as Dictionary)["palettes"]["red"]["paint"] == {"color": "red 2", "value": "#b33831"},
+		"the .json says its size in blocks, its roles in order, and each palette's colors by name and value",
+		str(facts))
+	var said: Array = (facts as Dictionary).get("pieces", []) if facts is Dictionary else []
+	var front: Dictionary = said[2] if said.size() == 6 else {}
+	var front_wheel: Dictionary = said[3] if said.size() == 6 else {}
+	t.check(said.size() == 6 and front.get("name") == "Front left steering" and front.get("motion") == "hinge"
+		and front.get("axis") == [0.0, 1.0, 0.0] and front.get("low") == -30.0 and front.get("high") == 30.0
+		and front.get("units") == "degrees" and front_wheel.get("path") == "Front left steering/Front left wheel"
+		and front_wheel.get("axis") == [-1.0, 0.0, 0.0] and not front_wheel.has("low"),
+		"and each piece: what it sits on, its node's path, its pivot, how it moves, its axis in Godot's, a hinge's ends",
+		str(said.slice(2, 4)))
+	var spots: Array = (facts as Dictionary).get("spots", []) if facts is Dictionary else []
+	t.check(spots.size() == 3 and spots[0] == {"name": "Driver", "kind": "seat", "on": "", "path": "Driver",
+		"place": [-0.375, 0.375, 0.166667], "facing": 0.0} and spots[2]["kind"] == "stand"
+		and spots[2]["facing"] == 270.0, "and each spot: its kind, what it sits on, its node's path, its place in "
+		+ "Godot's axes and meters, its facing in degrees", str(spots))
+	_clean(ProjectSettings.globalize_path(OUT))
+
+
+## Spots: where a person stands to use an object or sits on it; how a body sits on a seat.
+static func _spots(t: TestReport) -> void:
+	var car := ObjectShape.starter("car")
+	t.check(car.spots.size() == 3 and car.spots[0]["name"] == "Driver" and car.spots[0]["kind"] == ObjectShape.SEAT
+		and car.spots[2]["kind"] == ObjectShape.STAND and ObjectShape.starter("telephone").spots.size() == 1,
+		"the car has a driver's and a passenger's seat and a spot at the driver's door; the telephone a caller's spot")
+	var back := GarmentItem.from_json("car", car.to_json(), GarmentItem.OBJECT)
+	t.check(back.spots == car.spots and back.to_json() == car.to_json(), "spots read back as they were")
+	var odd := ObjectShape.clean_spot({"name": "x:y", "kind": "lie", "place": [1, "a"], "facing": -90})
+	t.check(odd == {"name": "xy", "kind": "stand", "on": "", "place": [1.0, 0.0, 0.0], "facing": 270.0}
+		and ObjectShape.wrap_facing(720.0) == 0.0 and ObjectShape.clean_spot({})["name"] == "Spot",
+		"a spot read from a file is set right: a name fit for a node, a stand spot if the kind is unknown, a facing "
+		+ "from 0 up to 360", str(odd))
+	var messy := ObjectShape.starter("car")
+	messy.spots.append(ObjectShape.clean_spot({"name": "Front left wheel", "on": "Front left steering"}))
+	messy.spots.append(ObjectShape.clean_spot({"name": "shape", "on": "nowhere"}))
+	ObjectShape.tidy(messy)
+	t.check(messy.spots[3]["name"] == "Front left wheel 2" and messy.spots[3]["on"] == "Front left steering"
+		and messy.spots[4]["name"] == "shape 2" and messy.spots[4]["on"] == ""
+		and ObjectShape.free_spot_name(messy, "Driver") == "Driver 2"
+		and ObjectShape.free_piece_name(messy, "Driver") == "Driver 2",
+		"a spot's name is no piece's and not the meshes' (shape), and it sits on the body or a piece there is",
+		str(messy.spots.slice(3)))
+	var on_wheel := ObjectShape.clean_spot({"name": "Rider", "on": "Front left steering", "place": [20.0, -28.0, 20.0]})
+	var frame := ObjectShape.spot_frame(car, on_wheel, {"Front left steering": 90.0})
+	t.check(frame.origin.is_equal_approx(Vector3(20, -28, 20)) and (frame.basis * Vector3(0, -1, 0))
+		.is_equal_approx(Vector3(1, 0, 0)) and ObjectShape.facing_way(car.spots[2]).is_equal_approx(Vector3(-1, 0, 0)),
+		"a spot on a piece turns with it (on the steering, turned 90 degrees, it faces the car's left); facing 270 is "
+		+ "the car's right", str(frame))
+
+	# a body sits with its thighs on the seat: a big body's seat is higher from its feet than a small one's
+	var game := GameFile.create_default()
+	var seats: Array = []
+	for body in [[100, 100, false], [0, 0, true]]:
+		var who := game.character("farmer")
+		who.body_type = int(body[0])
+		who.body_build = int(body[1])
+		who.body_short = bool(body[2])
+		var person := GameCharacter.new()
+		person.setup(game, "farmer")
+		var seat := Node3D.new()
+		seat.position = Vector3(1, 2, 3)
+		seat.rotation_degrees = Vector3(0, 90, 0)
+		seat.add_child(Node3D.new())
+		person.sit_on(seat)
+		var point := ObjectShape.seat_point(person.rig.figure)
+		seats.append(point)
+		var on_it := seat.transform * person.transform * point
+		t.check(person.get_parent() == seat and person.pose == Poses.SITTING and on_it.is_equal_approx(seat.position)
+			and point.y > 0.1 and absf(point.x) < 1e-6, "sit_on puts the %s under the seat's node, sitting, its seat "
+			% person.rig.figure.body_id + "on the spot", "%s %s" % [point, on_it])
+		person.stand_at(seat)
+		t.check(person.get_parent() == seat and person.pose == Poses.REST and person.transform == Transform3D.IDENTITY,
+			"stand_at puts it there standing, its feet on the spot")
+		seat.free()
+	t.check(seats.size() == 2 and (seats[0] as Vector3).y > (seats[1] as Vector3).y + 0.05,
+		"the big body's thighs are higher from its feet than the short one's: each sits on the same seat", str(seats))
+
+
+## Moving pieces: what they are, how they are kept, and how they move.
+static func _pieces(t: TestReport) -> void:
+	var car := ObjectShape.starter("car")
+	var tree := ObjectShape.piece_tree(car)
+	t.check(tree.size() == 6 and tree[2] == ["Front left steering", 0] and tree[3] == ["Front left wheel", 1]
+		and ObjectShape.parts_of(car, "Front left wheel").size() == 1 and ObjectShape.parts_of(car, "").size() == 3,
+		"the car has six pieces: four wheels that spin, the front two on steering hinges; its body is the rest", str(tree))
+	var phone := ObjectShape.starter("telephone")
+	t.check(phone.pieces.size() == 1 and String(phone.pieces[0]["motion"]) == ObjectShape.SPIN
+		and ObjectShape.parts_of(phone, "Dial") == [1], "the telephone's dial spins")
+	var back := GarmentItem.from_json("car", car.to_json(), GarmentItem.OBJECT)
+	t.check(back.pieces == car.pieces and back.to_json() == car.to_json()
+		and ObjectShape.piece_of_part(back.parts[4]) == "Front left wheel",
+		"pieces and the piece each part is in read back as they were")
+	var odd := ObjectShape.clean_piece({"name": "a/b.c", "motion": "wobble", "axis": "sideways", "low": 40, "high": -10})
+	t.check(odd["name"] == "abc" and odd["motion"] == ObjectShape.HINGE and odd["axis"] == "up" and odd["low"] == -10.0
+		and odd["high"] == 40.0, "a piece read from a file is set right: its name fit for a node, a hinge about up if "
+		+ "the file said neither, its ends in order", str(odd))
+	var messy := ObjectShape.make("x", "X")
+	messy.pieces = [ObjectShape.clean_piece({"name": "A", "on": "B"}), ObjectShape.clean_piece({"name": "B", "on": "A"}),
+		ObjectShape.clean_piece({"name": "A", "on": "nowhere"})]
+	messy.parts[0]["piece"] = "gone"
+	ObjectShape.tidy(messy)
+	var said := messy.pieces.map(func(p: Dictionary) -> Array: return [p["name"], p["on"]])
+	t.check(said == [["A", ""], ["B", "A"], ["A 2", ""]] and not (messy.parts[0] as Dictionary).has("piece"),
+		"tidied: names made unique, no ring of pieces on each other, nothing on a piece it lacks", str(said))
+
+	# how they move
+	var pivot := ObjectShape.pivot_of(car.pieces[ObjectShape.piece_index(car, "Front left steering")])
+	var steered := ObjectShape.moved(car, "Front left wheel", {"Front left steering": 90.0})
+	var spun := ObjectShape.moved(car, "Front left wheel", {"Front left wheel": 90.0})
+	t.check((steered * pivot).is_equal_approx(pivot) and (steered * (pivot + Vector3(0, -1, 0))).is_equal_approx(pivot
+		+ Vector3(1, 0, 0)), "steered a quarter turn, the front wheel turns with its steering about up, at its pivot")
+	t.check((spun * (pivot + Vector3(0, 0, 1))).is_equal_approx(pivot + Vector3(0, -1, 0)),
+		"spun a quarter turn, it turns about across: its top comes to the front")
+	var slide := ObjectShape.clean_piece({"name": "Drawer", "motion": "slide", "axis": "deep"})
+	var desk := ObjectShape.make("desk", "Desk")
+	desk.pieces = [slide]
+	t.check(slide["low"] == 0.0 and slide["high"] == 12.0 and ObjectShape.moved(desk, "Drawer", {"Drawer": -6.0})
+		* Vector3(1, 2, 3) == Vector3(1, -4, 3) and ObjectShape.try_reach(desk, slide) == [-24.0, 24.0],
+		"a slide moves along its axis (a new one 0 to half a meter), and is tried as far as the object reaches")
+	t.check(ObjectShape.part_moves(car, {"Front left steering": 30.0}).keys() == [4]
+		and ObjectShape.part_moves(car, {}).is_empty(), "only the parts on what moves are moved")
+
+
+static func _clean(folder: String) -> void:
+	for sub in DirAccess.get_directories_at(folder):
+		_clean(folder.path_join(sub))
+	for f in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(f))
+	DirAccess.remove_absolute(folder)
+
+
+static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: Objects -- things in the world, made of parts, in a space of blocks")
+	TestEditor._fresh(ed)
+	ed.show_tab("Objects")
+	var tab := ed.objects
+	var stage := tab.view.item_stage
+	var rows: ItemList = tab._list._list
+	t.check(rows.item_count == 2 and rows.get_item_icon(0) != null and rows.get_item_text(0).contains("2 by 4 by 2 blocks")
+		and tab.held.item() != null and tab.held.item().id == "car",
+		"the list has the starter objects, each with its picture and its size, and the first is shown",
+		rows.get_item_text(0) if rows.item_count > 0 else "")
+	t.check(stage.object_blocks == Vector3i(2, 4, 2) and not stage.block_cell and stage.hand.is_empty()
+		and ed._who_pick.disabled,
+		"the car stands in its space of 2 by 4 by 2 blocks, with no hand and no character")
+	t.check(not tab._parts._role.disabled and tab._object._rows[1][3].button_pressed,
+		"a part has a color role, and the Object page's Deep row has 4 pressed")
+
+	# its size, a click a way
+	var steps: int = ed.history._entries.size()
+	var picture := rows.get_item_icon(0)
+	(tab._object._rows[2][2] as Button).pressed.emit()
+	t.check(tab.held.item().blocks_size == [2, 4, 3] and stage.object_blocks == Vector3i(2, 4, 3)
+		and ed.history._entries.size() == steps + 1 and tab._object._now.text == "2 m across, 4 m deep, 3 m tall.",
+		"Tall 3 makes it 3 blocks tall, drawn so: one undo step")
+	ed.undo()
+	t.check(tab.held.item().blocks_size == [2, 4, 2] and tab._object._rows[2][1].button_pressed,
+		"undo takes it back, and the row says so")
+
+	# a part out of its space is said
+	tab.held.select("telephone")
+	var phone := tab.held.item()
+	(phone.parts[0] as Dictionary)["position"] = [0.0, 0.0, 30.0]
+	ed.commit("Move a part", tab)
+	tab.edited.emit(tab)
+	t.check(tab._note.text == ObjectsWorkspace.OUTSIDE_NOTE % "1", "a part out of the object's space is said above "
+		+ "the view", tab._note.text)
+	ed.undo()
+	t.check(tab._note.text == "", "and undo puts it back")
+
+	# colors are the object's: a palette, as a held item's
+	var red := phone.palettes.has("red")
+	tab.held.set_palette("red")
+	t.check(red and is_equal_approx((stage.colors["body"] as Color).r, ed.game_file.tones_for("telephone", "red",
+		"body")[1].r), "the view shows the palette chosen (the red telephone)")
+
+	# New
+	tab._list._on_new()
+	var fresh := tab.held.item()
+	t.check(fresh != null and fresh.is_object() and fresh.blocks_size == [1, 1, 1] and fresh.parts.size() == 1
+		and fresh.roles.size() == 2, "New makes an object of one box, 1 block each way, in two roles")
+	t.check(rows.item_count == 3 and picture != null, "and it is in the list")
+	_pieces_tab(t, ed)
+	_spots_tab(t, ed)
+	ed.show_tab("Items")
+	t.check(ed.items.view.item_stage.object_blocks == Vector3i.ZERO, "the Items tab still shows items without a space")
+
+
+## The Pieces page, as a person uses it: the list, a piece chosen, tried, an end set; a piece made, changed, deleted.
+static func _pieces_tab(t: TestReport, ed: CharacterEditor) -> void:
+	var tab := ed.objects
+	var stage := tab.view.item_stage
+	var panel := tab._pieces
+	tab.held.select("car")
+	tab.show_section("Pieces")
+	t.check(stage.mode == ItemStage.Mode.PIVOT and panel._list.item_count == 7
+		and panel._list.get_item_text(0).begins_with("Body") and panel._list.is_selected(0) and tab.piece_name == ""
+		and not panel._name.editable and panel._motions[0].disabled and panel._low.disabled
+		and panel._low.tooltip_text == PiecesPanel.BODY_ONLY and not panel._new.disabled,
+		"the Pieces page: the body and the car's six pieces; with the body chosen, a piece's controls are grayed out, "
+		+ "saying why")
+	var steps: int = ed.history._entries.size()
+	panel._list.item_selected.emit(3)                    # Front left steering
+	t.check(tab.piece_name == "Front left steering" and stage.piece.get("name") == "Front left steering"
+		and panel._name.text == "Front left steering" and panel._motions[0].button_pressed and panel._axes[2].button_pressed
+		and panel._ends.text == "Ends: -30° to 30°, at rest 0.",
+		"a piece chosen in the list: its name, a hinge about up, its ends",
+		panel._ends.text)
+	panel._try.value = 30.0
+	t.check(tab.try_value == 30.0 and stage.part_moves.has(4) and stage.part_moves.size() == 1
+		and panel._try_label.text == "30°" and ed.history._entries.size() == steps,
+		"Try turns it, and the wheel on it, in the view: nothing is saved")
+	panel._try.value = -20.0
+	(panel._low as Button).pressed.emit()
+	var piece := tab.chosen_piece()
+	t.check(float(piece["low"]) == -20.0 and float(piece["high"]) == 30.0 and ed.history._entries.size() == steps + 1
+		and tab.try_value == -20.0, "Low end here sets its low end where it is tried: one undo step")
+	tab.show_section("Object")
+	t.check(tab.try_value == 0.0 and stage.part_moves.is_empty() and stage.mode == ItemStage.Mode.PARTS,
+		"on another page every piece is back at rest")
+	ed.undo()
+	t.check(float(tab.held.item().pieces[2]["low"]) == -30.0, "undo puts the end back")
+
+	# a new piece: the telephone's handset, made to slide
+	tab.held.select("telephone")
+	tab.show_section("Pieces")
+	tab.select_part(2)
+	(panel._new as Button).pressed.emit()
+	var phone := tab.held.item()
+	var made := tab.chosen_piece()
+	t.check(phone.pieces.size() == 2 and tab.piece_name == "Piece" and ObjectShape.piece_of_part(phone.parts[2]) == "Piece"
+		and made.get("on") == "" and made.get("pivot") == [0.0, 1.5, 3.25],
+		"New piece makes a piece of the chosen part, on the body, its pivot in the part's middle", str(made))
+	(panel._motions[1] as Button).pressed.emit()
+	(panel._axes[2] as Button).pressed.emit()
+	t.check(String(tab.chosen_piece()["motion"]) == ObjectShape.SLIDE and String(tab.chosen_piece()["axis"]) == "up"
+		and panel._ends.text == "Ends: 0 m to 0.5 m, at rest 0." and panel._try.max_value == 24.0,
+		"Slide and Up: it slides up, half a meter at most, tried as far as the object is tall", panel._ends.text)
+	panel.rename("Handset")
+	t.check(tab.piece_name == "Handset" and ObjectShape.piece_of_part(phone.parts[2]) == "Handset",
+		"renamed, its part follows")
+	panel.rename("Dial")
+	t.check(tab.piece_name == "Handset", "a name another piece has is not taken")
+	(panel._delete as Button).pressed.emit()
+	t.check(phone.pieces.size() == 1 and not (phone.parts[2] as Dictionary).has("piece") and tab.piece_name == "",
+		"Delete piece puts its part back on the body")
+	tab.show_section("Object")
+
+
+## The Spots page, driven as a person drives it.
+static func _spots_tab(t: TestReport, ed: CharacterEditor) -> void:
+	var tab := ed.objects
+	var stage := tab.view.item_stage
+	var panel := tab._spots
+	tab.held.select("car")
+	tab.show_section("Spots")
+	t.check(stage.mode == ItemStage.Mode.SPOTS and panel._list.item_count == 3 and tab.spot_name == "Driver"
+		and panel._list.is_selected(0) and panel._kinds[1].button_pressed and stage.spot == 0
+		and stage.people_count() == 3 and stage.person != null,
+		"the Spots page: the car's three spots, the driver's seat chosen, a person at each")
+	var seat := ObjectShape.seat_point(stage.person)
+	var driver := stage.person_frame(0)
+	t.check((driver * seat).is_equal_approx(ItemStage.to_view(Vector3(9, 4, 9)))
+		and stage.person_frame(2).origin.is_equal_approx(ItemStage.to_view(Vector3(32, 4, 0))),
+		"the driver sits with the seat of the body tried on on the seat; the one at the door stands on its spot")
+	var steps: int = ed.history._entries.size()
+	panel._list.item_selected.emit(2)
+	(panel._kinds[1] as Button).pressed.emit()
+	t.check(tab.chosen_spot()["kind"] == ObjectShape.SEAT and ed.history._entries.size() == steps + 1
+		and panel._list.get_item_text(2).contains("seat"), "Seat makes the door's spot a seat: one undo step")
+	ed.undo()
+	t.check(String(tab.held.item().spots[2]["kind"]) == ObjectShape.STAND, "undo makes it a stand spot again")
+	(panel._delete as Button).pressed.emit()
+	t.check(tab.held.item().spots.size() == 2 and tab.spot_name == "Passenger", "Delete spot takes it away")
+	ed.undo()
+
+	tab.held.select("telephone")
+	tab.show_section("Spots")
+	var phone := tab.held.item()
+	phone.spots.clear()
+	tab.refresh()
+	tab._refresh_panels()
+	t.check(tab.spot_name == "" and panel._delete.disabled and not panel._name.editable
+		and panel._name.tooltip_text == SpotsPanel.NONE, "with no spots, a spot's controls are grayed out, saying why")
+	panel.new_spot()
+	t.check(phone.spots.size() == 1 and tab.spot_name == "Spot" and tab.chosen_spot()["place"] == [0.0, -24.0, 0.0]
+		and float(tab.chosen_spot()["facing"]) == 180.0 and panel._name.editable,
+		"New spot: a stand spot half a meter in front, facing the telephone", str(tab.chosen_spot()))
+	panel.rename("Dial")
+	t.check(tab.spot_name == "Spot", "a name a piece has is not taken")
+	panel.rename("Caller")
+	t.check(tab.spot_name == "Caller" and phone.spots[0]["name"] == "Caller", "renamed")
+	ed.undo()
+	ed.undo()
+	tab.show_section("Object")
+	t.check(stage.people_count() == 0 and stage.mode == ItemStage.Mode.PARTS, "on another page nobody stands there")

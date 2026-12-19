@@ -47,9 +47,12 @@ against the Python corner by corner.
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
 | One game file per game, a `.chargame` (a ZIP of `game.json` and the game's clips; v31: saved characters, archetypes, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
-| Editor: seven tabs (Clothes, Items, Character, Archetypes, Animations, Blocks, Misc); smooth shading by default, flat to choose | done |
+| Editor: eight tabs (Clothes, Items, Character, Archetypes, Animations, Blocks, Objects, Misc); smooth shading by default, flat to choose | done |
 | Blocks for the game's world: a shape in a 1 m cell made of a few parts, on the Blocks tab; the fourteen stock shapes from PrismCraft; each exported as the `.glb` file the game reads. A block is a bare shape: the game puts a material on it where it places it | done (`core/block_shape.gd`, `core/block_glb.gd`; `docs/NOTES.md` 4zzzzx) |
-| Materials for the blocks: a flat color or a PNG texture, with how the game lays it on (repeat, across blocks or with the block, solid/cutout/see-through, variation, collides); tried on a block with the game's projection (Show on); exported with the shapes in the game's layout (File > Export blocks and materials) | done (`core/block_material.gd`, `editor/block_look.gd`; `docs/NOTES.md` 4zzzzy) |
+| Materials for the blocks: a flat color or a PNG texture, with how the game lays it on (repeat, across blocks or with the block, solid/cutout/see-through, variation, collides); tried on a block with the game's projection (Show on); exported with the shapes in the game's layout (File > Export blocks and objects) | done (`core/block_material.gd`, `editor/block_look.gd`; `docs/NOTES.md` 4zzzzy) |
+| Objects in the world (a phone, a car): parts, color roles and palettes in a space 1 to 8 blocks each way, on the Objects tab; each exported as a `.glb` with a `.json` of its size and palettes | step 1 of 4 done (`core/object_shape.gd`, `core/object_glb.gd`; `docs/NOTES.md` 4zzzzz) |
+| Moving pieces on an object: some of its parts that hinge, slide or spin about a pivot, between ends, sitting on the body or on another piece (a car's wheel spins on its steering hinge); made and tried on the Objects tab's Pieces page; a node each in the `.glb`, how it moves in the `.json` | step 2 of 4 done (`editor/pieces_panel.gd`; `docs/NOTES.md` 4zzzzzz) |
+| Spots on an object: where a person stands to use it or sits on it, each with a facing, on the body or on a piece; made on the Objects tab's Spots page with a person at each (every body sits with its thighs on the seat); an empty node each in the `.glb`; `GameCharacter.sit_on` and `stand_at` put a character there. Keyed clips are still to come | step 3 of 4 done (`editor/spots_panel.gd`, `ObjectShape.seat_point`; `docs/NOTES.md` 4zzzzzzz) |
 | Archetypes: a kind of person (soldier, farmer) that rolls a character from a number; made on the Archetypes tab | done (`core/archetype.gd`) |
 | Animation clips from motion files: a Mixamo motion file (COLLADA, `.dae`) is brought in on the Animations tab, fitted to the figure's parts and kept as a clip file the game plays by name | done (`editor/motion/`, `runtime/motion_clips.gd`; `docs/NOTES.md` 4zzzzu) |
 | Editor: a garment is painted on the figure (click a part to cover it, again to bare it) | done |
@@ -187,10 +190,21 @@ items.)
   game puts a material on it where it places it. The **Materials** page
   makes those: a flat color or a PNG texture, and how the game lays it on.
   **Show on** tries the block on in one. File > **Export blocks and
-  materials** writes each block as the `.glb` file the game reads
+  objects** writes each block as the `.glb` file the game reads
   (`shapes/slab-quarter.glb`; one with a part outside its cell is left out,
   saying which) and the materials as `materials/materials.json` and a PNG
-  each.
+  each, and each object as `objects/car.glb` with `objects/car.json`.
+- **Objects** -- things in the world that are not blocks: a phone, a car.
+  Made of parts with color roles and palettes, as held items are, in a space
+  of 1 to 8 blocks each way (**Across**, **Deep**, **Tall**: one click each),
+  drawn as lines. The **Pieces** page makes moving pieces: Shift+click parts,
+  **New piece**, then a click each for how it moves (Hinge, Slide, Spin) and
+  its axis; drag its pivot, a diamond in the view; drag **Try** to see it
+  move, and set its ends there. The **Spots** page makes the places people
+  stand to use it or sit on it: **New spot**, **Stand** or **Seat**, drag its
+  diamond, and drag the square on its arrow to turn it. A person stands or
+  sits at each, and the object is drawn see-through so the people in it show.
+  Keyed clips are still to come.
 - **Misc** -- things with simple editing of their own, chosen in a bar at its
   left: gas mask palettes, and face mask textures, each drawn in a paint
   program and brought in as a PNG of 128 by 120 pixels (Export blank PNG

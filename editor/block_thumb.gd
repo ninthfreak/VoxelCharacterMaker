@@ -1,7 +1,7 @@
 class_name BlockThumb
 extends RefCounted
 
-## A small picture of a block, for the block list and the stock shapes menu: the block from the front, a little to
+## A small picture of a block or an object, for their lists and the stock shapes menu: the block from the front, a little to
 ## the left and above (as the 3/4 view, looking down more, so that tops show), in plain grays, the top lightest. Drawn
 ## in code, face by face from the back (BlockShape.faces), not rendered: it is the same in a test with no screen, and
 ## every block is drawn to the same scale, so a slab looks as thin beside a cube as it is.
@@ -20,7 +20,7 @@ static var _cache := {}
 
 ## The block's picture, from the cache when its parts are unchanged.
 static func of(it: GarmentItem) -> Texture2D:
-	var key := JSON.stringify(BlockShape.to_json(it))
+	var key := JSON.stringify(it.to_json() if it.is_object() else BlockShape.to_json(it))
 	if not _cache.has(key):
 		if _cache.size() > 256:
 			_cache.clear()
@@ -28,7 +28,38 @@ static func of(it: GarmentItem) -> Texture2D:
 	return _cache[key]
 
 
-## The picture itself: SIDE by SIDE, see-through where the block is not.
+## The colors an object is drawn in: its first palette's, by role (a role without one is gray).
+static func colors_of(it: GarmentItem) -> Dictionary:
+	var out := {}
+	var palette: Dictionary = it.palettes.get(it.first_palette(), {})
+	for role in it.roles:
+		var name := String(palette.get(role, ""))
+		out[role] = GameColors.color(name) if GameColors.has(name) else Color8(150, 150, 150)
+	return out
+
+
+## Its faces in Godot's axes and meters, each with its color: a block's gray (a block has none), an object's its
+## first palette's.
+static func _faces(it: GarmentItem) -> Array:
+	var out: Array = []
+	for q in HeldItemShape.polygons(it, colors_of(it) if it.is_object() else {}):
+		var flat: PackedFloat64Array = q["pts"]
+		var pts := PackedVector3Array()
+		for k in flat.size() / 3:
+			pts.append(BlockShape.godot_point(flat, 3 * k))
+		var normal := Vector3.ZERO                        # Newell's, as BlockShape.faces
+		for k in pts.size():
+			var a := pts[k]
+			var b := pts[(k + 1) % pts.size()]
+			normal += Vector3((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y))
+		if normal.length() < 1e-9:
+			continue
+		out.append({"pts": pts, "normal": normal.normalized(), "color": q["color"] if it.is_object() else null})
+	return out
+
+
+## The picture itself: SIDE by SIDE, see-through where the shape is not. A block is drawn to its cell's scale, all
+## alike; an object to fill the picture (a telephone is a speck in its block), its size said beside it.
 static func draw(it: GarmentItem) -> Image:
 	var yaw := deg_to_rad(_YAW)
 	var pitch := deg_to_rad(_PITCH)
@@ -36,11 +67,21 @@ static func draw(it: GarmentItem) -> Image:
 	var right := Vector3.UP.cross(eye).normalized()
 	var up := eye.cross(right)
 	var light := Vector3(-0.6, 1.0, -0.05).normalized()      # the top lightest, the left side next
-	var middle := Vector3(0.0, 0.5, 0.0)
-	var reach := 0.0                                     # the whole cell fits, whatever the block fills of it
-	for x in [-0.5, 0.5]:
-		for y in [0.0, 1.0]:
-			for z in [-0.5, 0.5]:
+	var faces := _faces(it)
+	var lo := Vector3(-0.5, 0.0, -0.5)                   # a block: its whole cell, whatever the shape fills of it
+	var hi := Vector3(0.5, 1.0, 0.5)
+	if it.is_object() and not faces.is_empty():          # an object: the shape itself (its size is said beside it)
+		lo = Vector3.INF
+		hi = -Vector3.INF
+		for f in faces:
+			for p in (f["pts"] as PackedVector3Array):
+				lo = lo.min(p)
+				hi = hi.max(p)
+	var middle := (lo + hi) * 0.5
+	var reach := 1e-6
+	for x in [lo.x, hi.x]:
+		for y in [lo.y, hi.y]:
+			for z in [lo.z, hi.z]:
 				var d: Vector3 = Vector3(x, y, z) - middle
 				reach = maxf(reach, maxf(absf(d.dot(right)), absf(d.dot(up))))
 	var fine := SIDE * _FINE
@@ -50,7 +91,7 @@ static func draw(it: GarmentItem) -> Image:
 		return Vector2(fine * 0.5 + d.dot(right) * scale, fine * 0.5 - d.dot(up) * scale)
 
 	var shown: Array = []
-	for f in BlockShape.faces(it):
+	for f in faces:
 		var normal: Vector3 = f["normal"]
 		if normal.dot(eye) <= 1e-6:
 			continue                                     # facing away
@@ -61,7 +102,9 @@ static func draw(it: GarmentItem) -> Image:
 			at += p
 			drawn.append(flat.call(p))
 		var shade := clampf(0.5 + 0.5 * normal.dot(light), 0.0, 1.0)
-		shown.append({"depth": (at / pts.size()).dot(eye), "pts": drawn, "color": _DARK.lerp(_LIGHT, shade)})
+		var color: Color = _DARK.lerp(_LIGHT, shade) if f["color"] == null \
+			else (f["color"] as Color).darkened(0.55 * (1.0 - shade))
+		shown.append({"depth": (at / pts.size()).dot(eye), "pts": drawn, "color": color})
 	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["depth"] < b["depth"])
 
 	var samples := PackedColorArray()

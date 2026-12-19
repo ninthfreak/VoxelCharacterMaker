@@ -5915,6 +5915,78 @@ one-picture projection, its per-cell jitter.
   washing out the block.
 - **Not chased**: pictures stretched on slopes (the projection lays them from the main side, as the game does).
 
+## 4zzzzz. Objects in the world, step 1: the Objects tab (owner, 2026-12)
+
+The owner: "I need a new class of item. I need objects in the world that aren't held by people, but aren't blocks
+either. They'll take up a space of at least 1 but often multiple blocks, can often be interacted with, and will have
+the ability to animate in different ways. Examples are vehicles, major appliances, anti-aircraft guns, land-line
+telephones." Four steps were offered (the tab; moving pieces; spots; keyed clips); the owner: "Keyed clips too".
+Step 1 is built as SPEC.md 7.10 and section 8 say. Calls made on the way, for the owner to overturn:
+
+- **The name "objects"**, on the tab, in the file and in the export folder.
+- **Colors are palettes, as on held items**: an object is nobody's, so it carries its own roles and palettes.
+- **A part out of the space is said, not refused**, and is exported: a mirror or a gun barrel may stand out.
+- **A `.json` beside each `.glb`** holds what glTF has no place for: the size in blocks and every palette. The
+  `.glb` is colored in the first palette, its surfaces named for the roles, so the game can recolor by role.
+- **Godot's own glTF writer** (GLTFDocument); read back, the shape's turn and volume match what was built.
+- **No stock-object menu**: the two starters, New and Duplicate. Blocks have fourteen stock shapes; objects are
+  each their own.
+- **Pictures in the list are fit to the shape, not the space**, so a phone in a 1 m cell is not a speck; the view
+  is framed on the parts the same way.
+- **Weak spots, not chased**: the black telephone is dark against the dark view; a palette list is in name order,
+  so the car's first palette, the one its picture and `.glb` use, is "blue", not "red".
+
+## 4zzzzzz. Objects, step 2: moving pieces (owner, 2026-12)
+
+Planned to the owner before building (a Pieces page; hinge, slide, spin; nested; a Try slider; a node a piece in the
+`.glb`), and the owner said "Build step 2". Built as SPEC.md 7.10 and section 8 say. Calls made on the way:
+
+- **Only the object's three axes**, as planned. A piece is never turned at rest, so a tilted axis cannot be made by
+  nesting either. The telephone's dial, tilted in step 1, now lies flat so that it spins (the wedge under it is
+  gone): the first thing this limit cost.
+- **Ends are set by trying**: drag Try, then Low end here or High end here. Not by dragging the piece in the view.
+- **Try is a look**: not saved, not undone, and back at rest on leaving the page or on taking hold of the pivot, so
+  the pivot and the parts are only ever edited where they are at rest.
+- **On the Pieces page a click on a part only chooses it** (and its piece); a drag from a part turns the view.
+  Parts are moved on the Object page.
+- **One material a role, shared by every mesh**: the glTF reader renamed a second "tire" to "tire2"; shared, the
+  game has one material to recolor for each role.
+- **A piece's name is its node's name**: renaming one after the game uses it breaks the game's code that asks for
+  it (as a material's id). Not guarded.
+- **New piece takes the parts chosen in the view and sits on the piece chosen in the list**: to put a wheel on a
+  steering hinge, make the steering of the tire, then click the tire again (its piece, the steering, is chosen)
+  and make the wheel. Its pivot starts in the parts' middle.
+- **Weak spots, not chased**: the view is not framed again while a piece is tried (a slid roof can leave the
+  frame); a spin's Try shows a half turn each way; the glTF reader names each piece's mesh `shape2`, `shape3`
+  (its own renaming; the game finds a piece by its node).
+
+## 4zzzzzzz. Objects, step 3: spots (owner, 2026-12)
+
+Planned to the owner before building (a Spots page; stand and seat spots with a name, a place, a facing, on the body
+or a piece; a person at each; the object see-through; a node each in the `.glb`; `sit_on` and `stand_at`), and the
+owner said "Yea". Built as SPEC.md 7.10 and section 8 say. Calls made on the way:
+
+- **One rule for sitting**: a seat spot is where the hips sit, on the seat; each body is put with its seat point
+  (`ObjectShape.seat_point`: the hips' middle, across and deep, at the underside of its thighs in the Sitting pose)
+  on the spot. Tried on the masculine heavy and the feminine slim short: both have their thighs on the car's seat.
+  The seat point is worked out from the figure as dressed, so trousers count; a long skirt hanging below the thighs
+  does not lift the body (it is not a thigh's).
+- **The starter car's cabin was made taller** (its glass from 14 to 23 units, the roof at 44.5 instead of 35.5) and
+  its seats put at 9 units: these figures have big heads and short legs, so seated they are about 1.45 m from seat to
+  the top of the head (the masculine heavy), nearly as tall as standing, and heads stood out of the old roof.
+- **A facing turns about up only**, in 15-degree steps when dragged; the number box takes any whole degree.
+- **A dragged spot moves across the view, as a part or a pivot does**, and never below the object's floor (z 0).
+- **New spot is a stand spot**, half a meter in front of the object's space on its floor, facing it; Seat is a click.
+- **The person at the spots is the character the other tabs show** (the one chosen, on the body tried on, dressed),
+  drawn by the game's own rig; the object is drawn at a third solid on the Spots page.
+- **A spot's name is a node's name**, as a piece's is: no piece or spot shares it (a file that has one is given
+  "Driver 2"), and none is "shape", the meshes' name (a piece named "shape" could clash before; now none can).
+- **Weak spots, not chased**: the view is not framed again for a new spot (one in front of the car can stand half
+  out of the frame); in some views the chosen spot's "facing" label lands on another spot's name; the status line
+  still says which part is chosen on the Spots page; nobody is shown at a spot while a piece is tried on the Pieces
+  page, so a spot on a moving piece is seen moving only in the game. The Sitting pose is the only one: on a low car
+  seat a real person's legs go out in front.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

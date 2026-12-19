@@ -42,6 +42,9 @@ extends Node3D
 ## the grid, and the same block stands see-through in the four cells beside it, to show how it meets its neighbors.
 ## A block has no hand, grip or hang point.
 ##
+## An OBJECT (object_blocks; the Objects tab, ObjectShape) stands in its space, a box of whole blocks drawn as lines,
+## each block's edges marked on the floor and up its sides, with no hand and no neighbors.
+##
 ## The stage changes the item itself while a drag goes on (`edited`: the panels follow) and says when the drag is
 ## over (`edit_finished`: one undo step for whoever owns the game file).
 
@@ -50,9 +53,13 @@ signal selection_changed(part: int, also: Array)
 signal edited
 signal edit_finished(label: String, merge: bool)
 signal delete_requested
+## The pivot is taken hold of while a piece is being tried: the workspace puts every piece back at rest first.
+signal rest_requested
+## A spot's diamond was taken hold of (Mode.SPOTS): it is the chosen spot now.
+signal spot_chosen(index: int)
 
-enum Mode { PARTS, GRIP, HANG, FIT }
-enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND }
+enum Mode { PARTS, GRIP, HANG, FIT, PIVOT, SPOTS }
+enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND, PIVOT, SPOT, FACING }
 
 const GRID := 12                    ## the grid reaches this many units each way from the middle
 const SNAP := 0.25
@@ -70,6 +77,8 @@ const ARROW_AHEAD := 4.0            ## the grip's arrows, in units
 const ARROW_UP := 2.5
 const BODY_WIDE := 7.0              ## the see-through body behind a hanging item, in units
 const BODY_TALL := 12.0
+const FACING_REACH := 16.0          ## a spot's facing arrow, in units
+const SEE_THROUGH := 0.35           ## how solid an object is drawn on the Spots page, to see the people in it
 const TEXT_SCALE := 1.3              ## a label's letters: this many screen pixels to a pixel of its font size
 const AXES: Array[String] = ["x", "y", "z"]
 const SIZES: Array[String] = ["w", "d", "h"]
@@ -86,6 +95,21 @@ var also: Array = []
 var mode: int = Mode.PARTS
 ## The item is a block (BlockShape): drawn in its cell, with its neighbors, and without a hand.
 var block_cell := false
+## The item is an object (ObjectShape): its size in blocks, across, deep and tall, drawn round it. Zero: not one.
+var object_blocks := Vector3i.ZERO
+## An object's piece whose pivot is dragged (Mode.PIVOT; ObjectShape): the piece itself, edited in place. {}: none
+## (the body is chosen, or no object).
+var piece: Dictionary = {}
+## Where the piece's pivot is drawn, and its axis: it moves with what it sits on while being tried (item space).
+var pivot_at := Vector3.ZERO
+## Each part's move while pieces are tried (part number -> Transform3D, item space; ObjectShape.part_moves): drawn
+## moved, and chosen where it is drawn. {}: everything at rest.
+var part_moves: Dictionary = {}
+## The object's spot chosen (Mode.SPOTS; ObjectShape): its number in item.spots, -1 for none. Each spot has a diamond
+## to drag and a person at it, standing or sitting; the chosen one an arrow too, its facing, to drag round.
+var spot := -1
+## Who stands and sits at the spots (the character as the other tabs show it, dressed): null, nobody.
+var person: LowpolyFigure = null
 ## A block shown under a material (the Blocks tab's Show on; BlockLook): drawn with `block_look`, and the neighbors
 ## with `block_look_beside`. Null: bare, as any item.
 var block_look: Material = null
@@ -124,6 +148,9 @@ var _hover_edges := 0               ## how many edges of the part under the poin
 var _seen_zoom := 0.0
 var _seen := Transform3D()
 var _seen_size := Vector2.ZERO
+var _people: Node3D = null          ## a node for each person at a spot, holding its rig: kept from one redraw to the next
+var _people_of: LowpolyFigure = null
+var _seat := Vector3.ZERO           ## where `person` has its seat (ObjectShape.seat_point)
 
 static var _materials := {}
 
@@ -134,6 +161,8 @@ func _init() -> void:
 	_gizmo = MeshInstance3D.new()
 	_gizmo.mesh = ImmediateMesh.new()
 	add_child(_gizmo)
+	_people = Node3D.new()
+	add_child(_people)
 	for i in 10:
 		var label := Label3D.new()
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -357,17 +386,20 @@ func redraw() -> void:
 		var flat: PackedFloat64Array = q["pts"]
 		var own := PackedVector3Array()
 		var corners := PackedVector3Array()
+		var move: Variant = part_moves.get(int(q["part"]))
 		for k in flat.size() / 3:
 			var p := Vector3(flat[3 * k], flat[3 * k + 1], flat[3 * k + 2])
 			if hat and mode == Mode.FIT:
 				p = fitted(p)
+			if move != null:
+				p = (move as Transform3D) * p
 			own.push_back(p)
 			corners.push_back(to_view(p))
 			lo = lo.min(p)
 			hi = hi.max(p)
 		_polys.append([own, int(q["part"]), bool(q["mirrored"]), float(q["turn"])])
 		_add_polygon(verts, normals, shades, indices, corners, q["color"])
-		if mode == Mode.PARTS and (int(q["part"]) == selected or also.has(int(q["part"]))):
+		if (mode == Mode.PARTS or mode == Mode.PIVOT) and (int(q["part"]) == selected or also.has(int(q["part"]))):
 			for k in corners.size():
 				edges.push_back(corners[k])
 				edges.push_back(corners[(k + 1) % corners.size()])
@@ -390,17 +422,31 @@ func redraw() -> void:
 				for q in (h[0] as PackedVector3Array):
 					corners.push_back(to_view(q))
 				_add_polygon(verts, normals, shades, indices, corners, h[1])
-	_add_mesh(verts, normals, shades, indices, block_look if block_cell and block_look != null else body_material)
+	if mode == Mode.SPOTS:
+		for k in shades.size():
+			shades[k].a = SEE_THROUGH
+		_add_mesh(verts, normals, shades, indices, _see_through_material())
+	else:
+		_add_mesh(verts, normals, shades, indices, block_look if block_cell and block_look != null else body_material)
 	_add_lines(edges, _material(Color.WHITE, 9))
+	_place_people()
+	if mode == Mode.SPOTS and item != null:              # framed with the people at its spots
+		for s in item.spots:
+			var at := ObjectShape.place_of(s)
+			lo = lo.min(at)
+			hi = hi.max(at + Vector3(0, 0, 44.0 if String(s["kind"]) == ObjectShape.STAND else 36.0))
 
-	if block_cell:
-		_floor = 0.0                                     # a block's cell has its floor at 0, whatever is in it
+	var is_object := object_blocks != Vector3i.ZERO
+	if block_cell or is_object:
+		_floor = 0.0                                     # a block's cell, an object's space: the floor at 0
 	elif not _dragging:
 		_floor = floorf(lo.z + 1e-6)
 	var grid := PackedVector3Array()
 	var middle := PackedVector3Array()
 	var y := _floor * FigureAxes.UNIT - 0.0005
 	var span := GRID * 3 if block_cell else GRID       # a block's grid reaches under its neighbors
+	if is_object:                                        # an object's reaches a block past its space
+		span = int(BlockShape.HALF * maxi(object_blocks.x, object_blocks.y) + BlockShape.CELL)
 	var reach := span * FigureAxes.UNIT
 	for i in range(-span, span + 1):
 		var at := i * FigureAxes.UNIT
@@ -417,6 +463,11 @@ func redraw() -> void:
 		var round_it := BlockShape.CELL
 		lo = lo.min(Vector3(-round_it, -round_it, 0.0))
 		hi = hi.max(Vector3(round_it, round_it, BlockShape.CELL))
+	elif is_object:
+		var room := _draw_space()
+		if lo.x > hi.x:                                  # framed on its parts, the space's lines round them (a
+			lo = room[0]                                 # telephone is a speck in its block); on its space if empty
+			hi = room[1]
 	elif item != null and hat:
 		if mode != Mode.FIT:
 			_draw_see_through(head)
@@ -497,6 +548,46 @@ func _add_label(text: String, at: Vector3, color: Color) -> void:
 	label.outline_size = 6
 	label.modulate = color
 	_scene.add_child(label)                              # _layout gives it its size on the screen
+
+
+## An object's space as a box of lines: its outline bright, each block's edges fainter, on the floor and up its sides.
+## Returns its lowest and highest corners.
+func _draw_space() -> Array:
+	var c := BlockShape.CELL
+	var n := object_blocks
+	var lo := Vector3(-BlockShape.HALF * n.x, -BlockShape.HALF * n.y, 0.0)
+	var hi := Vector3(BlockShape.HALF * n.x, BlockShape.HALF * n.y, c * n.z)
+	var outline := PackedVector3Array()
+	var inner := PackedVector3Array()
+	var line := func(a: Vector3, b: Vector3, bright: bool) -> void:
+		var target := outline if bright else inner
+		target.push_back(to_view(a))
+		target.push_back(to_view(b))
+	for i in n.x + 1:                                    # across: on the floor, up the front and the back
+		var x := lo.x + c * i
+		var edge := i == 0 or i == n.x
+		line.call(Vector3(x, lo.y, 0.0), Vector3(x, hi.y, 0.0), edge)
+		line.call(Vector3(x, lo.y, 0.0), Vector3(x, lo.y, hi.z), edge)
+		line.call(Vector3(x, hi.y, 0.0), Vector3(x, hi.y, hi.z), edge)
+		if edge:
+			line.call(Vector3(x, lo.y, hi.z), Vector3(x, hi.y, hi.z), true)
+	for j in n.y + 1:                                    # deep: on the floor, up the sides
+		var y := lo.y + c * j
+		var edge := j == 0 or j == n.y
+		line.call(Vector3(lo.x, y, 0.0), Vector3(hi.x, y, 0.0), edge)
+		line.call(Vector3(lo.x, y, 0.0), Vector3(lo.x, y, hi.z), edge)
+		line.call(Vector3(hi.x, y, 0.0), Vector3(hi.x, y, hi.z), edge)
+		if edge:
+			line.call(Vector3(lo.x, y, hi.z), Vector3(hi.x, y, hi.z), true)
+	for k in range(1, n.z + 1):                          # tall: a ring at each block's top
+		var z := c * k
+		var edge := k == n.z
+		for pair in [[Vector3(lo.x, lo.y, z), Vector3(hi.x, lo.y, z)], [Vector3(hi.x, lo.y, z), Vector3(hi.x, hi.y, z)],
+				[Vector3(hi.x, hi.y, z), Vector3(lo.x, hi.y, z)], [Vector3(lo.x, hi.y, z), Vector3(lo.x, lo.y, z)]]:
+			line.call(pair[0], pair[1], edge)
+	_add_lines(inner, _material(Color8(96, 104, 124), 1, false))
+	_add_lines(outline, _material(Color8(150, 160, 184), 1, false))
+	return [lo, hi]
 
 
 ## A block's cell as a box of lines, and the block again, see-through, in the four cells beside it.
@@ -750,6 +841,7 @@ func _layout() -> void:
 	var white := PackedVector3Array()
 	var hot := PackedVector3Array()
 	var orange := PackedVector3Array()
+	var gray := PackedVector3Array()
 	var guides := PackedVector3Array()
 	var letter := 0
 	var axis := int(_press["axis"]) if _press.has("axis") else facing()
@@ -805,6 +897,40 @@ func _layout() -> void:
 		_band(dark, at, radius, 3.5 * px, axis)
 		_band(hot if _is(over, Grab.TURN) else orange, at, radius, 2.0 * px, axis)
 		letter = _letter(letter, "turn", at + (right - up) * 0.7071 * (radius + 22.0 * px), GameColors.UI_ORANGE)
+	elif mode == Mode.PIVOT and not piece.is_empty():
+		# the pivot, a diamond to drag, with a line through it along the piece's axis
+		var at := to_view(pivot_at)
+		var px := _per_pixel(at)
+		var way := ObjectShape.axis_way(piece)
+		var reach := (to_view(way) / FigureAxes.UNIT) * GUIDE_PX * px
+		guides.append_array(PackedVector3Array([at - reach, at + reach]))
+		letter = _letter(letter, "%s (%s)" % [String(piece["motion"]), String(piece["axis"])],
+			at + reach + reach.normalized() * 14.0 * px, GameColors.UI_SKY)
+		_quad(dark, at, 1.3 * HANDLE_PX * px, right, up, true)
+		_quad(hot if _is(over, Grab.PIVOT) else white, at, HANDLE_PX * px, right, up, true)
+		letter = _letter(letter, "pivot", at - up * 24.0 * px, Color.WHITE)
+		_knobs.append({"grab": Grab.PIVOT, "view": at})
+	elif mode == Mode.SPOTS:
+		# a diamond on each spot, its name under it; the chosen one's facing an arrow with a square at its end
+		for i in item.spots.size():
+			var s: Dictionary = item.spots[i]
+			var at := to_view(ObjectShape.place_of(s))
+			var px := _per_pixel(at)
+			var mine := i == spot
+			if mine:
+				var tip := to_view(facing_tip(s))
+				var tpx := _per_pixel(tip)
+				guides.append_array(PackedVector3Array([at, tip]))
+				_quad(dark, tip, 1.3 * HANDLE_PX * tpx, right, up, false)
+				_quad(hot if _is(over, Grab.FACING) else orange, tip, HANDLE_PX * tpx, right, up, false)
+				letter = _letter(letter, "facing", tip + (tip - at).normalized() * 30.0 * tpx, GameColors.UI_ORANGE)
+				_knobs.append({"grab": Grab.FACING, "view": tip, "spot": i})
+			var here := _is(over, Grab.SPOT) and int(over.get("spot", -1)) == i
+			var size := HANDLE_PX * px * (1.0 if mine else 0.8)
+			_quad(dark, at, 1.3 * size, right, up, true)
+			_quad(hot if here else (white if mine else gray), at, size, right, up, true)
+			letter = _letter(letter, String(s["name"]), at - up * 24.0 * px, Color.WHITE if mine else Color8(190, 196, 210))
+			_knobs.append({"grab": Grab.SPOT, "view": at, "spot": i})
 	elif mode == Mode.FIT and not _fit.is_empty():
 		var at := to_view(band_mark())
 		var px := _per_pixel(at)
@@ -835,7 +961,8 @@ func _layout() -> void:
 
 	# the part under the pointer, outlined before it is clicked (not one already chosen: it has its edges)
 	var outline := PackedVector3Array()
-	if mode == Mode.PARTS and _press.is_empty() and _is(_hover, Grab.PART) and not chosen().has(int(_hover["part"])):
+	if (mode == Mode.PARTS or mode == Mode.PIVOT) and _press.is_empty() and _is(_hover, Grab.PART) \
+			and not chosen().has(int(_hover["part"])):
 		for entry in _polys:
 			if int(entry[1]) != int(_hover["part"]):
 				continue
@@ -848,6 +975,7 @@ func _layout() -> void:
 	_surface(mesh, Mesh.PRIMITIVE_LINES, guides, _material(GameColors.UI_SKY, 9))
 	_surface(mesh, Mesh.PRIMITIVE_TRIANGLES, dark, _material(Color8(16, 18, 26), 10))
 	_surface(mesh, Mesh.PRIMITIVE_TRIANGLES, white, _material(Color.WHITE, 11))
+	_surface(mesh, Mesh.PRIMITIVE_TRIANGLES, gray, _material(Color8(150, 158, 176), 11))
 	_surface(mesh, Mesh.PRIMITIVE_TRIANGLES, orange, _material(GameColors.UI_ORANGE, 11))
 	_surface(mesh, Mesh.PRIMITIVE_TRIANGLES, hot, _material(GameColors.UI_YELLOW, 11))
 
@@ -981,7 +1109,7 @@ func _hit(at: Vector2) -> Dictionary:
 		return {"grab": Grab.NONE}
 	for knob in _knobs:
 		if _screen(knob["view"]).distance_to(at) <= NEAR_PX * 1.2:
-			return {"grab": int(knob["grab"])}
+			return {"grab": int(knob["grab"]), "spot": int(knob.get("spot", -1))}
 	var nearest := NEAR_PX
 	var handle := {}
 	for h in _handles:
@@ -998,7 +1126,7 @@ func _hit(at: Vector2) -> Dictionary:
 			return {"grab": Grab.NONE}
 		var on_hat := _under(at, _polys)
 		return {"grab": Grab.BAND, "at": on_hat[1]} if not on_hat.is_empty() else {"grab": Grab.NONE}
-	if mode == Mode.HANG:
+	if mode == Mode.HANG or mode == Mode.SPOTS:
 		return {"grab": Grab.NONE}
 	if mode == Mode.GRIP:
 		var on_hand := _under(at, _hand_polys)
@@ -1022,6 +1150,13 @@ func handle_input(event: InputEvent) -> bool:
 			var hit := _hit(mb.position)
 			if _is(hit, Grab.NONE):
 				return false                               # empty space: the camera turns (with Shift, slides)
+			if mode == Mode.PIVOT and _is(hit, Grab.PART):
+				# on the Pieces page a part is only chosen: the press goes on to the camera, so a drag turns the view
+				if mb.shift_pressed:
+					_toggle(int(hit["part"]))
+				else:
+					_choose(int(hit["part"]), [])
+				return false
 			_begin(hit, mb.position, mb.shift_pressed)
 			return true
 		if _press.is_empty():
@@ -1048,7 +1183,7 @@ func _point_at(hit: Dictionary) -> void:
 	match int(hit["grab"]):
 		Grab.NONE: cursor = Control.CURSOR_ARROW
 		Grab.PART: cursor = Control.CURSOR_MOVE if chosen().has(int(hit["part"])) else Control.CURSOR_POINTING_HAND
-		Grab.GRIP, Grab.SECOND: cursor = Control.CURSOR_MOVE
+		Grab.GRIP, Grab.SECOND, Grab.PIVOT, Grab.SPOT: cursor = Control.CURSOR_MOVE
 		Grab.BAND: cursor = Control.CURSOR_VSIZE
 		_: cursor = Control.CURSOR_DRAG
 	var slim := hit.duplicate()
@@ -1059,6 +1194,8 @@ func _point_at(hit: Dictionary) -> void:
 
 
 func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
+	if _is(hit, Grab.PIVOT) and not part_moves.is_empty():
+		rest_requested.emit()                            # the pivot is moved where it is at rest
 	_press = hit.duplicate()
 	_press["from"] = from
 	_press["axis"] = facing()
@@ -1075,7 +1212,7 @@ func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
 				_press["alone"] = p                      # let go without a drag: this one alone stays chosen
 			# a drag moves everything chosen (a part just let go with Shift is not, and does not move)
 			var starts := {}
-			if chosen().has(p):
+			if chosen().has(p) and mode == Mode.PARTS:    # on the Pieces page a click chooses: nothing is moved
 				for i in chosen():
 					starts[i] = (item.parts[i] as Dictionary).duplicate(true)
 			_press["starts"] = starts
@@ -1102,6 +1239,19 @@ func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
 		Grab.SECOND:
 			_press["start"] = item.second_grip.duplicate(true)
 			_press["grabbed"] = _vec(item.second_grip["position"])
+		Grab.PIVOT:
+			_press["pivot_from"] = (piece["pivot"] as Array).duplicate()
+			_press["grabbed"] = ObjectShape.pivot_of(piece)
+		Grab.SPOT, Grab.FACING:
+			var i := int(hit["spot"])
+			if i != spot:
+				spot = i
+				var press := _press                          # whoever listens shows the item again: the press goes on
+				spot_chosen.emit(i)
+				_press = press
+			var s: Dictionary = item.spots[spot]
+			_press["spot_from"] = s.duplicate(true)
+			_press["grabbed"] = ObjectShape.place_of(s)
 		Grab.BAND:
 			_press["band"] = item.band
 			_press["grabbed"] = hit.get("at", band_mark())
@@ -1223,6 +1373,30 @@ func _drag_to(at: Vector2, shift: bool = false) -> void:
 				return
 			_change(point(), "position", _moved(start["position"], by2))
 			readout = ("grip   " if mode == Mode.GRIP else "hang point   ") + _place_text(point()["position"], axis)
+		Grab.PIVOT:
+			var by4: Variant = _steps(at, _press["grabbed"], axis)
+			if by4 == null:
+				return
+			_change(piece, "pivot", _moved(_press["pivot_from"], by4))
+			pivot_at = ObjectShape.pivot_of(piece)
+			readout = "pivot   " + _place_text(piece["pivot"], axis)
+		Grab.SPOT:
+			var by5: Variant = _steps(at, _press["grabbed"], axis)
+			if by5 == null:
+				return
+			var place := _moved(_press["spot_from"]["place"], by5)
+			place[2] = maxf(0.0, float(place[2]))            # never under the object's floor
+			_change(item.spots[spot], "place", place)
+			readout = String(item.spots[spot]["name"]) + "   " + _place_text(item.spots[spot]["place"], axis)
+		Grab.FACING:
+			# round the spot, flat on the floor: the pointer's angle about up, in steps (a view from the side turns
+			# nothing)
+			var angle2 := _angle(at, _press["grabbed"], 2)
+			if is_nan(angle2):
+				return
+			var facing := ObjectShape.wrap_facing(snappedf(angle2 + 90.0, ObjectShape.FACING_STEP))
+			_change(item.spots[spot], "facing", facing)
+			readout = "%s faces %s" % [String(item.spots[spot]["name"]), facing_words(facing)]
 		Grab.SECOND:
 			var by3: Variant = _steps(at, _press["grabbed"], axis)
 			if by3 == null:
@@ -1256,6 +1430,13 @@ static func _number(v: float) -> String:
 	return str(snappedf(v, 0.01))
 
 
+## A facing in words: its degrees, and the object's way it is nearest (0 is the object's front).
+static func facing_words(deg: float) -> String:
+	const WAYS: Array[String] = ["the front", "the front left", "the left", "the back left", "the back",
+		"the back right", "the right", "the front right"]
+	return "%d°, toward %s" % [roundi(deg), WAYS[roundi(ObjectShape.wrap_facing(deg) / 45.0) % 8]]
+
+
 ## A hat's band height in words, for the view and the status line.
 static func band_words(band: float) -> String:
 	return "band height %s (42 is the top of the head)" % _number(band)
@@ -1278,6 +1459,9 @@ func _label_for(grab: int) -> String:
 		Grab.GRIP_TURN: return "Turn grip" if mode == Mode.GRIP else "Turn hang"
 		Grab.SECOND: return "Move second grip"
 		Grab.BAND: return "Set band height"
+		Grab.PIVOT: return "Move the pivot of %s" % String(piece.get("name", ""))
+		Grab.SPOT: return "Move spot %s" % String(item.spots[spot]["name"])
+		Grab.FACING: return "Turn spot %s" % String(item.spots[spot]["name"])
 	return "Edit"
 
 
@@ -1320,6 +1504,8 @@ func _differs() -> bool:
 		Grab.GRIP, Grab.GRIP_TURN: return point() != _press["start"]
 		Grab.SECOND: return item.second_grip != _press["start"]
 		Grab.BAND: return item.band != float(_press["band"])
+		Grab.PIVOT: return piece["pivot"] != _press["pivot_from"]
+		Grab.SPOT, Grab.FACING: return spot < item.spots.size() and item.spots[spot] != _press["spot_from"]
 	return false
 
 
@@ -1346,6 +1532,12 @@ func cancel() -> void:
 			item.second_grip = start.duplicate(true)
 		Grab.BAND:
 			item.band = float(_press["band"])
+		Grab.PIVOT:
+			piece["pivot"] = (_press["pivot_from"] as Array).duplicate()
+			pivot_at = ObjectShape.pivot_of(piece)
+		Grab.SPOT, Grab.FACING:
+			if spot < item.spots.size():
+				item.spots[spot] = (_press["spot_from"] as Dictionary).duplicate(true)
 	var was_changed := _changed
 	_press = {}
 	_dragging = false
@@ -1361,6 +1553,10 @@ func _key(key: InputEventKey) -> bool:
 		return false
 	if key.keycode == KEY_ESCAPE and not _press.is_empty():
 		cancel()
+		return true
+	if mode == Mode.SPOTS and _press.is_empty() and key.keycode in [KEY_DELETE, KEY_BACKSPACE]:
+		if not key.echo and spot >= 0:
+			delete_requested.emit()                          # the chosen spot
 		return true
 	if mode != Mode.PARTS or _part() == null or not _press.is_empty():
 		# an arrow key is used up all the same, or it would walk the keyboard's focus out of the view
@@ -1397,3 +1593,62 @@ func nudge(across: int, upward: int) -> bool:
 	edited.emit()
 	edit_finished.emit("Nudge part %d" % (selected + 1) if also.is_empty() else "Nudge %d parts" % chosen().size(), true)
 	return true
+
+
+# ----------------------------------------------------------------------------------------------- spots ---
+
+## The object drawn see-through on the Spots page, lit, in its colors: the people in a car show.
+static func _see_through_material() -> StandardMaterial3D:
+	var key := "see through"
+	if not _materials.has(key):
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true            # the shades are sRGB colors (as albedo_color is): right in either renderer
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_materials[key] = m
+	return _materials[key]
+
+
+## A person at each spot, on the Spots page: standing on a stand spot, sitting on a seat (as GameCharacter.stand_at and
+## sit_on put them), facing its way. Their rigs are kept while the figure and the number of spots stay.
+func _place_people() -> void:
+	var count := item.spots.size() if mode == Mode.SPOTS and item != null and person != null else 0
+	if person != _people_of or _people.get_child_count() != count:
+		for child in _people.get_children():
+			_people.remove_child(child)
+			child.queue_free()
+		_people_of = person
+		_seat = ObjectShape.seat_point(person) if person != null else Vector3.ZERO
+		for i in count:
+			var holder := Node3D.new()
+			var rig := LowpolyRig.new()
+			holder.add_child(rig)
+			_people.add_child(holder)
+			rig.build(person)
+	for i in count:
+		var s: Dictionary = item.spots[i]
+		var holder := _people.get_child(i) as Node3D
+		var rig := holder.get_child(0) as LowpolyRig
+		var seat := String(s["kind"]) == ObjectShape.SEAT
+		var pose := Poses.SITTING if seat else Poses.REST
+		if String(rig.get_meta("pose", "")) != pose:
+			rig.apply_pose(pose)
+			rig.set_meta("pose", pose)
+		var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(float(s["facing"]))), to_view(ObjectShape.place_of(s)))
+		holder.transform = frame * Transform3D(Basis.IDENTITY, -_seat if seat else Vector3.ZERO)
+
+
+## The end of a spot's facing arrow, item space.
+static func facing_tip(s: Dictionary) -> Vector3:
+	return ObjectShape.place_of(s) + ObjectShape.facing_way(s) * FACING_REACH
+
+
+## How many people stand or sit at the spots (for the tests).
+func people_count() -> int:
+	return _people.get_child_count()
+
+
+## Where the person at a spot is (Godot space, the view's), for the tests: its node's transform.
+func person_frame(i: int) -> Transform3D:
+	return (_people.get_child(i) as Node3D).transform if i >= 0 and i < _people.get_child_count() else Transform3D()

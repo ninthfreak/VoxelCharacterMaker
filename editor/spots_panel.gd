@@ -1,0 +1,209 @@
+@tool
+class_name SpotsPanel
+extends EditorPanel
+
+## An object's spots (ObjectShape; SPEC.md section 7.10), on the Objects tab's Spots page: where a person stands to use
+## it, or sits on it. A list of them; New spot and Delete spot; and the chosen spot's name, kind (Stand or Seat), what
+## it moves with (the body, or a piece: a gunner's seat turns with the gun), its place and its facing.
+##
+## Made by hand: each spot is a diamond in the view, dragged, and a person stands or sits at it (the character the other
+## tabs show); the chosen spot's facing is an arrow, its square dragged round. The numbers are for fine work.
+##
+## Nothing comes and goes: with no spot chosen, what is a spot's is grayed out, saying why.
+
+const NONE := "No spot yet. Press New spot."
+const NEW_TIP := "A spot to stand at, in front of the object, facing it: drag it where it belongs."
+const KIND_TIP := "Stand: a person stands here to use it (feet on the spot). Seat: a person sits here (hips on the spot)."
+const WITH_TIP := "A spot on a piece moves with it: a gunner's seat turns with the gun."
+const FACING_TIP := "Which way a person there faces: 0 is the object's front, 90 its left. Drag the arrow in the view."
+
+var _list: ItemList = null
+var _delete: Button = null
+var _name: LineEdit = null
+var _kinds: Array[Button] = []
+var _with: OptionButton = null
+var _place: Array[SpinBox] = []
+var _facing: SpinBox = null
+var _details: Array[Control] = []       ## what is a spot's: grayed out with none chosen
+
+
+func tab() -> ObjectsWorkspace:
+	return workspace as ObjectsWorkspace
+
+
+func _build() -> void:
+	var box := section("Spots")
+	_list = make_list(box)                               # a handful of spots: every row, so the page scrolls as one
+	_list.item_selected.connect(func(index: int) -> void:
+		if not is_guarded():
+			var it := item()
+			tab().choose_spot(String(it.spots[index]["name"]) if it != null and index < it.spots.size() else ""))
+	var buttons := button_row(box, [
+		{"text": "New spot", "action": func() -> void: new_spot()},
+		{"text": "Delete spot", "action": func() -> void: delete_spot()},
+	])
+	(buttons.get_child(0) as Button).tooltip_text = NEW_TIP
+	_delete = buttons.get_child(1) as Button
+
+	_name = labeled(box, "Name", LineEdit.new()) as LineEdit
+	_name.text_submitted.connect(func(text: String) -> void: rename(text))
+	_name.focus_exited.connect(func() -> void: rename(_name.text))
+	var flow := HFlowContainer.new()
+	var group := ButtonGroup.new()
+	for i in ObjectShape.SPOT_KINDS.size():
+		var b := Button.new()
+		b.text = ObjectShape.SPOT_KIND_LABELS[i]
+		b.toggle_mode = true
+		b.button_group = group
+		var kind := ObjectShape.SPOT_KINDS[i]
+		b.pressed.connect(func() -> void:
+			if not is_guarded():
+				set_kind(kind))
+		flow.add_child(b)
+		_kinds.append(b)
+	labeled(box, "Kind", flow)
+	_with = labeled(box, "Moves with", OptionButton.new()) as OptionButton
+	_with.item_selected.connect(func(_i: int) -> void:
+		if not is_guarded():
+			set_with(option_value(_with)))
+	_place = triple(box, "Place", ["x ", "y ", "z "], -240.0, 240.0, 0.001, 0.25, "", func(values: Array) -> void:
+		var spot := tab().chosen_spot()
+		if spot.is_empty() or spot["place"] == values:
+			return
+		spot["place"] = values
+		commit("Move spot %s" % String(spot["name"]), true))
+	_facing = SpinBox.new()
+	_facing.min_value = 0.0
+	_facing.max_value = 359.0
+	_facing.step = 1.0
+	_facing.custom_arrow_step = ObjectShape.FACING_STEP
+	_facing.suffix = "°"
+	_facing.select_all_on_focus = true
+	_facing.value_changed.connect(func(value: float) -> void:
+		var spot := tab().chosen_spot()
+		if is_guarded() or spot.is_empty() or float(spot["facing"]) == value:
+			return
+		spot["facing"] = ObjectShape.wrap_facing(value)
+		commit("Turn spot %s" % String(spot["name"]), true))
+	labeled(box, "Facing", _facing)
+	_details = [_name, _with, _facing] as Array[Control]
+	for b in _kinds:
+		_details.append(b)
+	for s in _place:
+		_details.append(s)
+
+
+# ------------------------------------------------------------------------------------------------- edits ---
+
+## A new spot to stand at, half a meter in front of the object's space on its floor, facing it.
+func new_spot() -> void:
+	var it := item()
+	if it == null:
+		return
+	var name := ObjectShape.free_spot_name(it)
+	var front: float = (ObjectShape.space(it)[0] as Vector3).y - 12.0
+	it.spots.append(ObjectShape.clean_spot({"name": name, "kind": ObjectShape.STAND, "place": [0.0, front, 0.0],
+		"facing": 180.0}))
+	tab().spot_name = name
+	commit("Make spot %s" % name)
+	refresh()
+
+
+func delete_spot() -> void:
+	var it := item()
+	var i := ObjectShape.spot_index(it, tab().spot_name) if it != null else -1
+	if i < 0:
+		return
+	var name := tab().spot_name
+	it.spots.remove_at(i)
+	tab().spot_name = String(it.spots[mini(i, it.spots.size() - 1)]["name"]) if not it.spots.is_empty() else ""
+	commit("Delete spot %s" % name)
+	refresh()
+
+
+## Rename the chosen spot. A name another spot or a piece has is not taken (each is a node's name in the game).
+func rename(text: String) -> void:
+	if is_guarded():
+		return
+	var it := item()
+	var spot := tab().chosen_spot()
+	if it == null or spot.is_empty():
+		return
+	var name := ObjectShape.clean_name(text, ObjectShape.SPOT_NAME)
+	var old := String(spot["name"])
+	if name == old:
+		return
+	if ObjectShape.spot_index(it, name) >= 0 or ObjectShape.piece_index(it, name) >= 0 or name == ObjectShape.SHAPE_NAME:
+		editor.set_status_hint("Something else is called %s: each spot needs a name of its own." % name)
+		refresh()
+		return
+	spot["name"] = name
+	tab().spot_name = name
+	editor.commit("Rename spot %s to %s" % [old, name], workspace)
+	workspace.edited.emit.call_deferred(self)            # the list later: a click on another row is not moved
+
+
+func set_kind(kind: String) -> void:
+	var spot := tab().chosen_spot()
+	if spot.is_empty() or String(spot["kind"]) == kind:
+		return
+	spot["kind"] = kind
+	commit("Make %s a %s spot" % [String(spot["name"]), ObjectShape.SPOT_KIND_LABELS[ObjectShape.SPOT_KINDS.find(kind)]
+		.to_lower()])
+	refresh()
+
+
+func set_with(on: String) -> void:
+	var spot := tab().chosen_spot()
+	if spot.is_empty() or String(spot["on"]) == on:
+		return
+	spot["on"] = on
+	commit("Put %s on %s" % [String(spot["name"]), "the body" if on.is_empty() else on])
+	refresh()
+
+
+# ------------------------------------------------------------------------------------------------ showing ---
+
+func refresh() -> void:
+	var it := item()
+	if it == null or editor.game_file == null or workspace == null:
+		visible = false
+		return
+	visible = true
+	begin_guard()
+	_list.clear()
+	for s in it.spots:
+		var on := String(s["on"])
+		_list.add_item("%s   -   %s%s" % [String(s["name"]), String(s["kind"]), "" if on.is_empty() else ", on " + on])
+	var i := ObjectShape.spot_index(it, tab().spot_name)
+	if i >= 0:
+		_list.select(i)
+	var spot := tab().chosen_spot()
+	var has := not spot.is_empty()
+	_delete.disabled = not has
+	_delete.tooltip_text = "" if has else NONE
+	for c in _details:
+		if c is BaseButton:
+			(c as BaseButton).disabled = not has
+		else:
+			c.set("editable", has)
+		c.tooltip_text = NONE if not has else ""
+	for b in _kinds:
+		b.tooltip_text = KIND_TIP if has else NONE
+	_with.tooltip_text = WITH_TIP if has else NONE
+	_facing.tooltip_text = FACING_TIP if has else NONE
+	if not _name.has_focus():
+		_name.text = String(spot["name"]) if has else ""
+	for k in _kinds.size():
+		_kinds[k].set_pressed_no_signal(has and String(spot["kind"]) == ObjectShape.SPOT_KINDS[k])
+	_with.clear()
+	_with.add_item("The body", 0)
+	_with.set_item_metadata(0, "")
+	for entry in ObjectShape.piece_tree(it):
+		_with.add_item(String(entry[0]), _with.item_count)
+		_with.set_item_metadata(_with.item_count - 1, String(entry[0]))
+	Workspace.select_value(_with, String(spot["on"]) if has else "")
+	for k in 3:
+		_place[k].value = float(spot["place"][k]) if has else 0.0
+	_facing.value = float(spot["facing"]) if has else 0.0
+	end_guard()

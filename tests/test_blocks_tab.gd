@@ -133,7 +133,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 
 	_materials(t, ed)
 
-	# File > Export blocks and materials
+	# File > Export blocks and objects
 	var folder := ProjectSettings.globalize_path(OUT)
 	var done := ed.export_blocks(folder)
 	var count := ed.game_file.item_ids_made_on(GarmentItem.BLOCK).size()
@@ -146,7 +146,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 		and FileAccess.file_exists(folder.path_join("materials/stone.png")),
 		"Export writes every block as a .glb file of its own in shapes/, and the materials in materials/, as the "
 		+ "game lays them out", str(shapes["refused"]) + str(mats["refused"]))
-	for sub in ["shapes", "materials"]:
+	for sub in ["shapes", "materials", ObjectGlb.FOLDER]:
 		for f in DirAccess.get_files_at(folder.path_join(sub)):
 			DirAccess.remove_absolute(folder.path_join(sub).path_join(f))
 		DirAccess.remove_absolute(folder.path_join(sub))

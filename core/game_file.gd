@@ -113,6 +113,13 @@ extends RefCounted
 ##  33  "materials" (owner, 2026-12: shape and material apart, and the editor owns the materials; BlockMaterial):
 ##      {id: {"color" or "texture", "world_size", "uv_mode", "pass", "variation", "collides"}}. A texture's picture
 ##      is a PNG in the .chargame, "textures/<key>.png". An older file opens with the starter materials.
+##  34  "objects" (owner, 2026-12: things in the world that are neither blocks nor held; ObjectShape): {id: an item's
+##      fields as a held item's ("name", "roles", "palettes", "parts") and "size", in blocks: [across, deep, tall]}.
+##      An older file opens with the starter objects.
+##  35  An object's "pieces" (owner, 2026-12: moving pieces): [{"name", "on", "pivot", "motion", "axis", "low",
+##      "high"}], and a part's "piece", the name of the piece it moves with. Nothing to change in an older file.
+##  36  An object's "spots" (owner, 2026-12: where a person stands to use it or sits on it): [{"name", "kind" (stand
+##      or seat), "on", "place", "facing"}]. Nothing to change in an older file.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -120,7 +127,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 33                 ## 33: block materials (32: blocks; 31: a .chargame, with its clips; ...)
+const VERSION := 36                 ## 36: spots (35: moving pieces; 34: objects; 33: block materials; 32: blocks; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -192,8 +199,16 @@ static func create_default() -> GameFile:
 	w.clips = starter_clips()
 	w._add_starter_blocks()
 	w._add_starter_materials()
+	w._add_starter_objects()
 	w.dirty = false
 	return w
+
+
+## The starter objects (ObjectShape.STARTERS). (An id an older file's item already has keeps that item.)
+func _add_starter_objects() -> void:
+	for it in ObjectShape.starters():
+		if not items.has(it.id):
+			items[it.id] = it
 
 
 func _add_starter_materials() -> void:
@@ -978,6 +993,7 @@ func to_json() -> Dictionary:
 	var clothes_out := {}
 	var held_out := {}
 	var blocks_out := {}
+	var objects_out := {}
 	var features_out := {}
 	for slot in GarmentItem.FEATURE_SLOTS:
 		features_out[slot] = {}
@@ -985,6 +1001,8 @@ func to_json() -> Dictionary:
 		var it: GarmentItem = items[item_id]
 		if it.is_block():
 			blocks_out[String(item_id)] = BlockShape.to_json(it)
+		elif it.is_object():
+			objects_out[String(item_id)] = it.to_json()
 		elif it.is_held():
 			held_out[String(item_id)] = it.to_json()
 		elif it.is_feature():
@@ -1032,6 +1050,7 @@ func to_json() -> Dictionary:
 		"features": features_out,
 		"held_items": held_out,
 		"blocks": blocks_out,
+		"objects": objects_out,
 		"materials": materials_out,
 		"eye_sets": eyes_out,
 		"outfits": outfits_out,
@@ -1179,6 +1198,14 @@ static func from_json(data: Dictionary) -> GameFile:
 				w.items[String(block_id)] = BlockShape.from_json(String(block_id), data["blocks"][block_id])
 	else:
 		w._add_starter_blocks()
+
+	if data.get("objects") is Dictionary:                       # version 34; an older file has the starters
+		for object_id in (data["objects"] as Dictionary).keys():
+			if data["objects"][object_id] is Dictionary and not w.items.has(String(object_id)):
+				w.items[String(object_id)] = GarmentItem.from_json(String(object_id), data["objects"][object_id],
+					GarmentItem.OBJECT)
+	else:
+		w._add_starter_objects()
 
 	if data.get("materials") is Dictionary:                     # version 33; an older file has the starters
 		for material_id in (data["materials"] as Dictionary).keys():
