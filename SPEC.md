@@ -1543,6 +1543,61 @@ editor** (settings in the game file, export), then **an icon roster** from PNGs;
   highest bit), for `SweepIcons.load_roster`.
 - **No Python twin**: a sign is not a character.
 
+### 7.12 The static sign (owner, 2026-12)
+
+A painted board sign, placed like a block (owner: "a static sign. It'll work just like a static version of the sweep
+sign, where if you put them together they form a big sign. No mechanism on back of course. It'll use the same icons,
+but not so pixelated, so higher resolution textures"). Two looks, **stenciled** (precise, as if sprayed through a
+stencil) and **hand painted**, and the paint's color chosen, not drawn ("the textures will just be an instruction of
+where to draw but color will be an option"). The icons are drawn in another session; this is the capability. Built
+in three steps: the sign, the icons in the game file with the export, and a page on the Misc tab; all are built.
+
+- **A runtime piece the game copies in**, as the sweep board: `runtime/static_sign.gd` (StaticSign),
+  `runtime/sign_icons.gd` (SignIcons), `runtime/sign_paint.gdshader`, and `runtime/sweep_icons.gd` for the slots.
+  Placing, joining and splitting in the world are the game's (`join`, `split_at`).
+- **One block is a whole sign**, the same outline as the sweep board's face so the two line up: a board 0.9 of the
+  block tall at the block's front (Godot -z, the face at z -0.44), a frame band above and below and a cap at each
+  end standing to the block's front, and two battens across the back. The face is all slots; the board's back and
+  the frame are warm grays (`BACKING_COLOR`, `FRAME_COLOR`). The origin and the way further blocks go are the
+  sweep board's.
+- **Slots** are the sweep board's: small (two rows of two a block, numbered along the top row across the whole
+  sign, then the bottom) or large (one a block). An icon is drawn square in the middle of its slot (a large slot is
+  1 by 0.9 m, so 0.9 m square); the ground shows round it.
+- **Colors** by name from the game's 64: the sign's **ground** (default cool gray 4) and **paint** (warm gray 1);
+  each slot may have a paint of its own. One shader a slot mixes the ground and the paint by the drawing's alpha;
+  nothing is done a frame.
+- **Calls**: `set_icons(ids, layout, colors)` (a color a slot, "" for the sign's), `set_icon(slot, id, color)`,
+  `set_look(look)`, `set_colors(ground, paint)`, `clear()`, `icon_at`, `color_at`, `paint_of`, `slot_on_ray`.
+  A name not in the roster shows blank.
+- **Joining**: up to `max_merge` (16) blocks, never upward; the joined sign is one board in the left one's ground,
+  paint and look; each block keeps its icons and their colors if the other sign is in the same layout, and is blank
+  if not. **Splitting** gives each part its blocks' icons. **Saving**: `to_dict()` / `from_dict()` (blocks, layout,
+  icons, colors, ground, paint, look).
+- **Icons**: the same names as the sweep board's, drawn finer. **Two drawings an icon** (owner's choice), one a
+  look; an icon drawn only one way shows that drawing in either look. A drawing is a PNG, black where paint goes, its
+  alpha how much: square, 16 to 1024 pixels, **256 asked for**. A PNG brought in with see-through pixels paints where
+  it is solid, as solid as it is (soft edges kept); one with none paints where it is dark; its colors are not kept.
+  Named after its file, as the sweep board's ("Fire Hazard.png" is `fire_hazard`). The starters are an arrow, a ring
+  and a cross, 128 pixels, drawn both ways (the stencil ring keeps two bridges; the painted ones waver and streak).
+- **In the game file** (version 40): `sign_board` ({ground, paint, look}) and `sign_icons` ({id: {look: key}}), each
+  drawing a PNG in the .chargame, `sign_drawings/<key>.png`, kept through Ctrl+Z as the material pictures are.
+- **In the editor**: the Misc tab's **Static sign** page shows a sign in the view (the bar above it grayed, saying
+  why). **Try it** (not saved): its length (1 to 16), small or large icons, the paint a click puts (the sign's, or a
+  color of its own: a square of it beside its name, a click opens the chart; Sign's goes back) and Clear; a click on
+  a slot puts the chosen icon there in that paint (the pointer says which slot, what is there and what a click
+  does). **In the game** (saved, one undo step each): the look (Stencil, Painted), the ground and the paint, and how
+  far apart the two are in lightness (under 30% is said to be hard to read). **Icons**: a tile each, its drawing for
+  the sign's look in the sign's colors over its name (the whole name and which drawings it has on hover), Blank
+  first; **Import stencil PNGs…** and **Import painted PNGs…** (many at once, one undo step; a PNG of a name there
+  gives that icon its drawing for that look, and says which files it left out and why), **Export PNG…** (the chosen
+  icon's drawing for the sign's look) and **Delete** (both drawings, and off the sign). No search or groups.
+- **Export**: File > Export blocks and objects writes `sign_board.json` (StaticSign's settings, the game file's over
+  them, the colors' values beside their names, `version`), `sign_icons.json` (`{"version": 1, "icons": {id: [the
+  looks it has]}}`) and the drawings, `sign_icons/<look>/<id>.png`; a folder of drawings is emptied of PNGs first, so
+  an icon deleted goes from the game too. The game loads the index once (`SignIcons.load_roster(path)`; only the list
+  is read), and a drawing the first time a sign shows it (as the texture Godot imported, under res://).
+- **No Python twin**: a sign is not a character.
+
 ---
 
 ## 8. Editor (in Godot)
@@ -1602,9 +1657,10 @@ Features (roughly in priority order):
   - **A set of things to switch on and off is boxes to tick** (an archetype's rule, a piece's palettes), not
     buttons that stay down: a button that is down and one that is not differ by a shade.
   - **The Misc tab is for things with simple editing needs of their own** (owner, 2026-12: "a main tab at the top,
-    but then offer the misc edit items on a bar on the left"): Gas mask palettes, Face mask textures, Sweep board. The
+    but then offer the misc edit items on a bar on the left"): Gas mask palettes, Face mask textures, Sweep board,
+    Static sign. The
     bar takes the place of the pages' tabs. It changes nothing of a character: the view shows the current character
-    in what is being edited (the Sweep board page shows a sign instead, 7.11). The bar takes room the other tabs' views have, so here the scale stands a row down, beside Head,
+    in what is being edited (the Sweep board and Static sign pages show a sign instead, 7.11 and 7.12). The bar takes room the other tabs' views have, so here the scale stands a row down, beside Head,
     Pose and Shading: with it in the body's row the column ran off the window's edge.
   - **A face mask texture is drawn in a paint program, not in the editor** (owner, 2026-12: "The system for
     drawing on masks doesn't really work. I doubt we'll have a large number of different styles. Maybe simple

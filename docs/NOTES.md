@@ -6108,6 +6108,36 @@ hundred, and they need to be able to switch between them all by an external comm
 - **Weak spot, not chased**: with a couple hundred icons the grid is long (about 6 a row at the app's size, 30
   to 35 rows); there is no search, sorting or grouping. To add when the list is real.
 
+## 4zzzzzzzzzz. The static sign (owner, 2026-12)
+
+The owner: "We need another object, a static sign. It'll work just like a static version of the sweep sign, where if
+you put them together they form a big sign. No mechanism on back of course. It'll use the same icons, but not so
+pixelated, so higher resolution textures. Ideally there will be two variants, a precise version that would have come
+from a stencil, and hand painted. Don't worry about creating the icon sets, that's being done in another Claude
+session, I just need the capability built in. Along with color picking, because the textures will just be an
+instruction of where to draw but color will be an option." Asked how the two looks are made, they chose **two
+drawings an icon** (over one drawing the sign roughens). Built as SPEC.md 7.12 says, in three steps. Calls:
+
+- **Its own drawings, the sweep board's names.** The sweep board keeps its pixel icons, drawn for 32 pixels; the
+  static sign's are separate files of the same names, so neither is a shrunk or blown-up copy of the other. Nothing
+  warns when a name is in one list and not the other (not asked for).
+- **A drawing says where paint goes; color is the sign's.** A ground for the sign and a paint for each slot, by name
+  from the 64. One paint a drawing: a two-color icon (a yellow diamond with a black mark) would be two drawings in
+  two slots, or a change to the file format. Raised with the owner; not built.
+- **The look is the sign's**, not a slot's, so a joined sign is all stenciled or all painted. The joined sign takes
+  the left one's ground, paint and look; a part in another layout joins blank.
+- **Drawings in the .chargame as PNGs**, by the hash of their bytes, as the materials' pictures (`textures/`): JSON
+  would be a third bigger and a couple hundred icons at 256 pixels, two each, are a few MB as PNGs. Kept through
+  Ctrl+Z the same way.
+- **The game loads drawings when a sign shows them**: 200 icons, two looks, 256 pixels each, all at once would be
+  some 50 MB of textures. Under res:// a drawing is loaded as the texture Godot imported (an exported game has no raw
+  PNG).
+- **The page is its own file** (`editor/workspaces/sign_page.gd`); the Misc tab's file was past a thousand lines.
+- **The bar's reason now follows the page**: a bar already grayed kept its first reason (the sweep board's) on the
+  Static sign page; `PreviewView.set_groups_used` now writes the new one.
+- **Weak spot, not chased**: the starters are drawn in code at 128 pixels, there to show something until the real
+  icons come; the walk-through's test drawings are not in the game.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

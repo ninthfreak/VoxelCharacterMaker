@@ -20,14 +20,19 @@ extends Workspace
 ##                        the sign; none of it saved), and how it is in the game, saved in the game file
 ##                        (GameFile.sweep_board) and exported as sweep_board.json: pixels a block, speed, its two
 ##                        colors and its sound
+##   Static sign          the static sign (StaticSign; owner, 2026-12): a sign to try, how it is in the game, and its
+##                        icons' drawings brought in from PNGs, two a icon (SignPage, in a file of its own)
 ##
 ## The pages are the column's pages, without their tabs: the bar chooses between them.
 
 const GAS := "Gas mask palettes"
 const TEXTURES := "Face mask textures"
 const SWEEP := "Sweep board"
+const SIGN := "Static sign"
 ## What the bar offers, in order.
-const PAGES: Array[String] = [GAS, TEXTURES, SWEEP]
+const PAGES: Array[String] = [GAS, TEXTURES, SWEEP, SIGN]
+## The pages that show a sign in the view, not the character.
+const SIGN_PAGES: Array[String] = [SWEEP, SIGN]
 
 ## The page shown.
 var showing := GAS
@@ -52,6 +57,8 @@ var _png_doing := ""
 ## The folder last read from or written to (the game file's own until then).
 var _png_dir := ""
 var _guard := 0
+## The Static sign page.
+var sign_page: SignPage = null
 
 
 func title() -> String:
@@ -75,14 +82,20 @@ func _build() -> void:
 	view.fit_mode = PreviewView.Fit.HEAD
 	view.thing_clicked.connect(func(from: Vector3, along: Vector3) -> void:
 		if showing == SWEEP:
-			put_icon(_sweep_slot_on(from, along)))
+			put_icon(_sweep_slot_on(from, along))
+		elif showing == SIGN:
+			sign_page.put_icon(sign_page.slot_on(from, along)))
 	view.thing_hovered.connect(func(from: Vector3, along: Vector3) -> void:
 		if showing == SWEEP:
-			_on_sweep_hover(from, along))
+			_on_sweep_hover(from, along)
+		elif showing == SIGN:
+			sign_page.on_hover(from, along))
 	_scale_down_a_row()
 	_build_gas()
 	_build_textures()
 	_build_sweep()
+	sign_page = SignPage.new(self)
+	sign_page.build()
 	# A sign left in the middle of an update on a tab put away goes quiet until it is shown again.
 	visibility_changed.connect(func() -> void:
 		if sweep_sign != null:
@@ -134,7 +147,8 @@ func _make_bar() -> Control:
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.tooltip_text = {GAS: "The gas mask's palettes: a color for each of its parts.",
 			TEXTURES: "The full-face mask's textures, each brought in from a PNG.",
-			SWEEP: "The sweep board: try it, and set how it is in the game."}[name]
+			SWEEP: "The sweep board: try it, and set how it is in the game.",
+			SIGN: "The static sign: try it, set how it is in the game, and bring in its icons' drawings."}[name]
 		button.pressed.connect(func() -> void: show_misc(name))
 		side.add_child(button)
 		_bar_buttons[name] = button
@@ -537,8 +551,10 @@ func refresh() -> void:
 		_refresh_gas()
 	elif showing == TEXTURES:
 		_refresh_textures()
-	else:
+	elif showing == SWEEP:
 		_refresh_sweep()
+	else:
+		sign_page.refresh()
 	_guard -= 1
 
 
@@ -921,7 +937,7 @@ func sweep_bounds() -> AABB:
 
 
 func rebuild() -> void:
-	if showing != SWEEP:
+	if not showing in SIGN_PAGES:
 		if not _bar_used:
 			set_bar_used(true)
 		super.rebuild()
@@ -932,8 +948,10 @@ func rebuild() -> void:
 		_stale = true
 		return
 	_stale = false
-	if _bar_used:
-		set_bar_used(false, SWEEP_BAR_UNUSED)
+	set_bar_used(false, SWEEP_BAR_UNUSED if showing == SWEEP else SignPage.BAR_UNUSED)    # says which sign
+	if showing == SIGN:
+		sign_page.rebuild()
+		return
 	var blocks_were := sweep_sign.blocks if sweep_sign != null else -1
 	_sweep_ready()
 	view.show_thing(sweep_sign, sweep_bounds(), blocks_were != try_blocks)
@@ -944,9 +962,12 @@ func rebuild() -> void:
 
 ## The sign is held out of the view while another page shows: freed with the tab.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and sweep_sign != null and is_instance_valid(sweep_sign) \
-			and sweep_sign.get_parent() == null:
+	if what != NOTIFICATION_PREDELETE:
+		return
+	if sweep_sign != null and is_instance_valid(sweep_sign) and sweep_sign.get_parent() == null:
 		sweep_sign.free()
+	if sign_page != null:
+		sign_page.free_sign()
 
 
 func _show_sweep_status() -> void:
@@ -1064,7 +1085,7 @@ func make_request() -> CharacterRequest:
 
 
 func status_extra() -> String:
-	if showing == SWEEP:
+	if showing in SIGN_PAGES:
 		return ""
 	if showing == GAS:
 		return ", in the gas mask palette \"%s\"" % marked_palette

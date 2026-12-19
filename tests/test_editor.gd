@@ -73,6 +73,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_masks(t, ed)
 	_misc(t, ed)
 	_misc_sweep(t, ed)
+	_misc_sign(t, ed)
 	_clothes(t, ed)
 	_paint(t, ed)
 	_shape_colors(t, ed)
@@ -727,7 +728,7 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 	misc.show_misc(MiscWorkspace.GAS)
 	var villager := ed.game_file.character("villager")
 	var buttons: Array = misc._bar_buttons.values()
-	t.check(buttons.size() == 3 and (misc._bar_buttons[MiscWorkspace.GAS] as Button).button_pressed
+	t.check(buttons.size() == 4 and (misc._bar_buttons[MiscWorkspace.GAS] as Button).button_pressed
 		and (misc._bar_buttons[MiscWorkspace.GAS] as Button).text.begins_with("▶") and not misc._tabs.tabs_visible
 		and misc._table.rows.size() == 4,
 		"a bar at the left: Gas mask palettes (marked by an arrow as well as pressed) and Face mask textures; the page shows "
@@ -1038,6 +1039,117 @@ static func _misc_sweep(t: TestReport, ed: CharacterEditor) -> void:
 		and misc.view.lowpoly_rig.figure != null, "Gas mask palettes again: the figure is back, the bar in use; the sign kept aside")
 	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.SWEEP])
 	t.check(misc.view.thing == sign and sign.ppb == 16 and misc.try_blocks == 4, "and the sign again, as it was left")
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.GAS])
+
+
+static func _misc_sign(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: the Misc tab's static sign")
+	ed.show_tab("Misc")
+	var misc := ed.misc
+	var pg := misc.sign_page
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.SIGN])
+	var sign := pg.sign
+	t.check(misc.showing == MiscWorkspace.SIGN and misc._tabs.current_tab == 3 and sign != null
+		and misc.view.thing == sign and sign.is_inside_tree() and not misc.view.lowpoly_rig.visible
+		and not misc._type_slide.editable and misc._type_slide.tooltip_text == SignPage.BAR_UNUSED,
+		"Static sign, clicked in the bar: the view shows a sign; the figure bar is grayed, saying why")
+	t.check(sign.blocks == 2 and pg._blocks[1].button_pressed and pg._layout[0].button_pressed and pg._look[0].button_pressed
+		and (pg._tiles["arrow"] as Button).button_pressed and pg._colors["ground"].text == "cool gray 4"
+		and pg._colors["paint"].text == "warm gray 1" and pg._colors["brush"].text == "the sign's (warm gray 1)"
+		and pg._brush_own.disabled and pg._heading.text == "Icons (3)" and pg._contrast.text.contains("easy"),
+		"two blocks, small icons, stenciled, Arrow to put in the sign's paint; the ground and paint each a square beside "
+		+ "its name; the three starters", pg._colors["brush"].text)
+	_lay_out(misc)
+	var reach := true
+	for b in pg._blocks + pg._look:
+		reach = reach and TestArchetypeEditor._reachable(ed, b)
+	t.check(reach and TestArchetypeEditor._reachable(ed, pg._colors["paint"]),
+		"at the app's own window size the page's controls are in the window")
+
+	TestArchetypeEditor._click(ed, pg._tiles["circle"])
+	TestArchetypeEditor._click(ed, pg._colors["brush"])
+	t.check(ed.color_chart.visible, "Paint put clicked: the chart of the game's colors opens")
+	ed.color_chart.choose("red 2")
+	var at := Vector3(0.5 - 1.25, 0.3, StaticSign.FACE_Z - 2.0)           # bottom row, the third small slot along
+	misc.view.thing_hovered.emit(at, Vector3(0, 0, 1))
+	var said: String = misc.view.get("_readout").text
+	misc.view.thing_clicked.emit(at, Vector3(0, 0, 1))
+	t.check(said == "Slot 7: blank. Click: put circle in red 2" and pg.slots.size() == 7 and pg.slots[6] == "circle"
+		and sign.icon_at(6) == "circle" and sign.paint_of(6) == "red 2" and not pg._brush_own.disabled,
+		"circle in red 2 chosen; over a slot the pointer says what a click does; clicked, it is painted there", said)
+	TestArchetypeEditor._click(ed, pg._brush_own)
+	pg.put_icon(0)
+	t.check(sign.icon_at(0) == "circle" and sign.color_at(0) == "" and pg._colors["brush"].text.begins_with("the sign's"),
+		"Sign's clicked: the next is put in the sign's paint")
+	var last_edit := ed.history.undo_label()
+	TestArchetypeEditor._click(ed, pg._blocks[2])
+	t.check(sign.blocks == 3 and sign.icon_at(0) == "circle" and ed.history.undo_label() == last_edit,
+		"3 clicked: three blocks, the icons kept; tried, not saved")
+
+	var texture_before: Texture2D = (sign.get_node("Slot0") as MeshInstance3D).material_override.get_shader_parameter("drawing")
+	TestArchetypeEditor._click(ed, pg._look[1])
+	var texture_after: Texture2D = (sign.get_node("Slot0") as MeshInstance3D).material_override.get_shader_parameter("drawing")
+	t.check(ed.game_file.sign_board.look == SignIcons.PAINTED and sign.look() == SignIcons.PAINTED
+		and texture_after != texture_before and ed.history.undo_label() == "Set static sign look to painted",
+		"Painted clicked: saved, one undo step; the sign shows the painted drawings")
+	pg.set_sign("paint", "warm gray 2")
+	pg.set_sign("ground", "warm gray 1")
+	t.check(sign.paint_of(0) == "warm gray 2" and pg._contrast.text.contains("hard"),
+		"warm gray 2 on warm gray 1: the sign shows it, and it is said to be hard to read", pg._contrast.text)
+	ed.undo()
+	ed.undo()
+	misc.refresh()
+	misc.rebuild()
+	t.check(ed.game_file.sign_board.paint == "warm gray 1" and sign.settings.ground == "cool gray 4",
+		"Ctrl+Z twice: the colors as they were, on the sign too")
+
+	var png_dir := ProjectSettings.globalize_path("user://test_sign_pngs")
+	DirAccess.make_dir_recursive_absolute(png_dir)
+	var fire := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+	fire.fill(Color(0, 0, 0, 0))
+	fire.fill_rect(Rect2i(64, 32, 128, 192), Color.RED)
+	fire.save_png(png_dir.path_join("Fire Hazard.png"))
+	Image.create(300, 200, false, Image.FORMAT_RGB8).save_png(png_dir.path_join("wide.png"))
+	TestArchetypeEditor._click(ed, pg._buttons["painted"])
+	t.check(pg._open.visible and pg._open.file_mode == FileDialog.FILE_MODE_OPEN_FILES and pg._importing == SignIcons.PAINTED,
+		"Import painted PNGs…, pressed: it asks for files, one or many")
+	pg._open.hide()
+	var read := pg.import_drawings(PackedStringArray([png_dir.path_join("Fire Hazard.png"), png_dir.path_join("wide.png")]),
+		SignIcons.PAINTED)
+	var message: String = ed.get("_message_dialog").dialog_text
+	ed.get("_message_dialog").hide()
+	t.check(read == 1 and ed.game_file.sign_icons["fire_hazard"].keys() == [SignIcons.PAINTED] and pg.brush == "fire_hazard"
+		and pg._tiles.size() == 5 and ed.history.undo_label() == "Import painted drawing of sign icon fire_hazard"
+		and message.contains("wide.png") and message.contains("square") and SignIcons.roster.has("fire_hazard"),
+		"a PNG read as fire_hazard's painted drawing, one undo step; one not square left out, saying why", message)
+	pg.import_drawings(PackedStringArray([png_dir.path_join("Fire Hazard.png")]), SignIcons.STENCIL)
+	t.check(ed.game_file.sign_icons["fire_hazard"].size() == 2 and ed.status_hint().contains("Added stencil"),
+		"the same PNG as its stencil drawing: fire_hazard has both", ed.status_hint())
+	pg.put_icon(1)
+	t.check(sign.icon_at(1) == "fire_hazard"
+		and (sign.get_node("Slot1") as MeshInstance3D).material_override.get_shader_parameter("has_drawing") == true,
+		"fire_hazard put on the sign")
+	ed.undo()
+	misc.refresh()
+	misc.rebuild()
+	t.check(ed.game_file.sign_icons["fire_hazard"].keys() == [SignIcons.PAINTED],
+		"Ctrl+Z: the stencil drawing is gone again")
+	var out := png_dir.path_join("fire_out.png")
+	t.check(pg.export_drawing(out) and Image.load_from_file(out).get_width() == 256, "Export PNG: the drawing written")
+	TestArchetypeEditor._click(ed, pg._buttons["delete"])
+	t.check(not ed.game_file.sign_icons.has("fire_hazard") and pg.brush == "" and not pg.slots.has("fire_hazard")
+		and (pg._buttons["delete"] as Button).disabled and ed.history.undo_label() == "Delete sign icon fire_hazard",
+		"Delete: gone, and from the slot it was tried in; Delete grayed for Blank")
+
+	var folder := ProjectSettings.globalize_path("user://test_sign_export")
+	var done := ed.export_blocks(folder)
+	t.check((done.get("sign", []) as Array).size() == 2 + 6 and ed.status_hint().contains("static sign with 3"),
+		"File > Export blocks and objects writes the static sign: settings, index and drawings", ed.status_hint())
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.SWEEP])
+	t.check(misc.view.thing == misc.sweep_sign and misc._type_slide.tooltip_text == MiscWorkspace.SWEEP_BAR_UNUSED,
+		"Sweep board again: its sign, the bar saying so", "%s %s" % [misc.view.thing, misc._type_slide.tooltip_text])
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.SIGN])
+	t.check(misc.view.thing == sign and pg.try_blocks == 3, "and the static sign again, as it was left")
 	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.GAS])
 
 

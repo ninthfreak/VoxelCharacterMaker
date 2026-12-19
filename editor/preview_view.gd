@@ -726,10 +726,11 @@ func set_groups_used(groups: Array, used: bool, why: String = "") -> void:
 				(node as CanvasItem).modulate = Color.WHITE if used else UNUSED     # its name grays with it
 				continue
 			var control := node as Control
-			if not used and not control.has_meta("own_tip"):
-				control.set_meta("own_tip", control.tooltip_text)
-				control.tooltip_text = why
-			elif used and control.has_meta("own_tip"):
+			if not used:
+				if not control.has_meta("own_tip"):
+					control.set_meta("own_tip", control.tooltip_text)
+				control.tooltip_text = why                     # already grayed for another reason: this one now
+			elif control.has_meta("own_tip"):
 				control.tooltip_text = String(control.get_meta("own_tip"))
 				control.remove_meta("own_tip")
 			if button != null:
