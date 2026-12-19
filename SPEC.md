@@ -1376,8 +1376,8 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
 The owner: "I need objects in the world that aren't held by people, but aren't blocks either. They'll take up a
 space of at least 1 but often multiple blocks, can often be interacted with, and will have the ability to animate
 in different ways. Examples are vehicles, major appliances, anti-aircraft guns, land-line telephones." Built in four
-steps (owner chose all four): **1. the Objects tab** (built), **2. moving pieces** (built), 3. spots (use spots and
-seats), 4. keyed clips (a timeline; clips go into the `.glb`).
+steps (owner chose all four): **1. the Objects tab** (built), **2. moving pieces** (built), **3. spots** (built:
+where people stand to use it and sit on it), 4. keyed clips (a timeline; clips go into the `.glb`).
 
 - **An object is parts and colors** (`core/object_shape.gd`): the held items' parts (7.5), color roles and
   palettes, as a held item has them (an object is not the person's, so it carries its own colors). Kept as a
@@ -1396,14 +1396,29 @@ seats), 4. keyed clips (a timeline; clips go into the `.glb`).
   file as the object's `"pieces"`, `[{"name", "on", "pivot", "motion", "axis", "low", "high"}]`, and a part's
   `"piece"` (version 35). A piece's name is its node's name in the game: it is unique in the object, and loses `.
   : @ / \ " %`. A turn goes the right-hand way about the axis.
+- **Spots** (step 3): where a person **stands** to use the object (the floor in front of a telephone, a car's
+  door) or **sits** on it (a **seat**: the driver's), each with a name the game asks for it by, a place, and a
+  **facing**, a turn about up only (0 faces the object's front, 90 its left, in degrees). A spot moves with the body
+  or with a piece (a gunner's seat turns with the gun). A stand spot's place is where the feet stand; a seat's is on
+  the seat, where the hips sit: **every body sits on a seat the same way**, with its seat point on the spot
+  (`ObjectShape.seat_point`: its hips' middle, across and deep, at the height of the underside of its thighs in the
+  Sitting pose, from the figure as dressed and at its scale), so a short body and a tall one both have their thighs
+  on the seat. One sitting pose, Sitting (knees bent square, shins straight down); a low seat that wants the legs
+  out in front would need another. In the game, `GameCharacter.sit_on(spot node)` and `stand_at(spot node)` put a
+  character under the spot's node (so it moves with the object), facing its way, sitting or at rest. Kept in the
+  file as the object's `"spots"`, `[{"name", "kind", "on", "place", "facing"}]` (version 36). A spot's name is a
+  node's name too: no piece or other spot has it, and none is `shape`. The starter car's cabin is tall (a seated
+  person's head is big: about 1.45 m from seat to the top of the head on the masculine heavy body).
 - **Exported for the game** (`core/object_glb.gd`): with the blocks and materials, into the chosen folder's
   `objects/`: `<id>.glb` (id with hyphens) and `<id>.json` beside it. In the `.glb` the body is a mesh, `shape`,
   and each piece a node named for it, at its pivot, holding its own parts as a mesh and the pieces that sit on it;
-  at rest a node is only moved, never turned, so the game turns or slides it about its own place. Each mesh has a
+  at rest a node is only moved, never turned, so the game turns or slides it about its own place. Each spot is an
+  empty node named for it, under the node of what it moves with, at its place and turned to face its way (its -z,
+  as a character's front). Each mesh has a
   surface for each color role it uses, and every mesh shares one material a role, named for it and colored from
   the first palette. The `.json` has the name, size, roles, every palette by color name and value (for the game to
-  recolor), and each piece: what it sits on, its node's path, its pivot, how it moves, its axis (Godot's axes) and
-  a hinge's or a slide's ends. Written with Godot's own glTF writer. Only an object with no parts is not written.
+  recolor), each piece: what it sits on, its node's path, its pivot, how it moves, its axis (Godot's axes) and
+  a hinge's or a slide's ends; and each spot: its kind, what it moves with, its node's path, its place and facing. Written with Godot's own glTF writer. Only an object with no parts is not written.
 - **No Python twin**: an object is not a character.
 
 ---
@@ -1515,6 +1530,13 @@ Features (roughly in priority order):
   hold of); **Low end here** and **High end here**, which set an end where it is tried; and the pivot's numbers for
   fine work. The pivot is a diamond in the view, dragged, with a line along the axis. With the body chosen, what
   is a piece's is grayed out, saying why; a spin's ends too.
+  The **Spots** page lists the spots. Each is a diamond in the view, dragged (never below the floor), with a person
+  at it, standing or sitting: the character the other tabs show, on the body tried on. The chosen spot's facing is
+  an arrow, its square dragged round in 15-degree steps. The object is drawn see-through on this page, so the
+  people in a car show. **New spot** puts a stand spot half a meter in front of the object, facing it; **Delete
+  spot** (or Delete) takes the chosen one away. For the chosen spot: its name, **Kind** (Stand, Seat), **Moves
+  with** (the body or a piece), and its place's and facing's numbers for fine work. With no spot, what is a spot's
+  is grayed out, saying why.
 - **Animation clips are brought in on the Animations tab** (`editor/workspaces/animations_workspace.gd`; owner,
   2026-12; `docs/NOTES.md` 4zzzzu). They are not made there: a clip comes from a motion file, or is one of the six
   keyed in code.

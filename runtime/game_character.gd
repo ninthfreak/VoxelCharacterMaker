@@ -20,6 +20,10 @@ extends Node3D
 ##   release("R")                      empty that hand
 ##   aim(true)                         aim what is held in both hands (a rifle) at what is straight ahead of where
 ##                                    the character stands; aim(false) carries it again
+##   sit_on(spot)                     sit on an object's seat: the character is put under the spot's node (the
+##                                    .glb's; ObjectGlb), so it moves with the object, facing the spot's way, in the
+##                                    Sitting pose, its thighs on the seat whatever its size (ObjectShape.seat_point)
+##   stand_at(spot)                   stand at an object's spot the same way, its feet on the spot, at rest
 ##
 ## The low-poly library (the bodies and heads) is read once and shared by every GameCharacter; so is a game file read
 ## from a file.
@@ -138,6 +142,30 @@ func set_pose(p_pose: String) -> void:
 		animator.stop()
 	if rig != null and rig.figure != null:
 		rig.apply_pose(pose)
+
+
+## Sit on a seat of an object (a spot's node in its .glb): put under it, facing its way, in the Sitting pose, with
+## its seat (ObjectShape.seat_point) on the spot. The game takes it off by putting it somewhere else.
+func sit_on(spot: Node3D) -> void:
+	_put_under(spot)
+	set_pose(Poses.SITTING)
+	transform = Transform3D(Basis.IDENTITY, -ObjectShape.seat_point(rig.figure if rig != null else null))
+
+
+## Stand at a spot of an object: put under it, facing its way, its feet on it, at rest.
+func stand_at(spot: Node3D) -> void:
+	_put_under(spot)
+	set_pose(Poses.REST)
+	transform = Transform3D.IDENTITY
+
+
+func _put_under(spot: Node3D) -> void:
+	if get_parent() == spot:
+		return
+	if get_parent() != null:
+		reparent(spot, false)
+	else:
+		spot.add_child(self)
 
 
 ## Play an animation (Animations), blending in from the pose the figure has over `crossfade` seconds.

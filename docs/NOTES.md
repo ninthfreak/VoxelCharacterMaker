@@ -5960,6 +5960,33 @@ Planned to the owner before building (a Pieces page; hinge, slide, spin; nested;
   frame); a spin's Try shows a half turn each way; the glTF reader names each piece's mesh `shape2`, `shape3`
   (its own renaming; the game finds a piece by its node).
 
+## 4zzzzzzz. Objects, step 3: spots (owner, 2026-12)
+
+Planned to the owner before building (a Spots page; stand and seat spots with a name, a place, a facing, on the body
+or a piece; a person at each; the object see-through; a node each in the `.glb`; `sit_on` and `stand_at`), and the
+owner said "Yea". Built as SPEC.md 7.10 and section 8 say. Calls made on the way:
+
+- **One rule for sitting**: a seat spot is where the hips sit, on the seat; each body is put with its seat point
+  (`ObjectShape.seat_point`: the hips' middle, across and deep, at the underside of its thighs in the Sitting pose)
+  on the spot. Tried on the masculine heavy and the feminine slim short: both have their thighs on the car's seat.
+  The seat point is worked out from the figure as dressed, so trousers count; a long skirt hanging below the thighs
+  does not lift the body (it is not a thigh's).
+- **The starter car's cabin was made taller** (its glass from 14 to 23 units, the roof at 44.5 instead of 35.5) and
+  its seats put at 9 units: these figures have big heads and short legs, so seated they are about 1.45 m from seat to
+  the top of the head (the masculine heavy), nearly as tall as standing, and heads stood out of the old roof.
+- **A facing turns about up only**, in 15-degree steps when dragged; the number box takes any whole degree.
+- **A dragged spot moves across the view, as a part or a pivot does**, and never below the object's floor (z 0).
+- **New spot is a stand spot**, half a meter in front of the object's space on its floor, facing it; Seat is a click.
+- **The person at the spots is the character the other tabs show** (the one chosen, on the body tried on, dressed),
+  drawn by the game's own rig; the object is drawn at a third solid on the Spots page.
+- **A spot's name is a node's name**, as a piece's is: no piece or spot shares it (a file that has one is given
+  "Driver 2"), and none is "shape", the meshes' name (a piece named "shape" could clash before; now none can).
+- **Weak spots, not chased**: the view is not framed again for a new spot (one in front of the car can stand half
+  out of the frame); in some views the chosen spot's "facing" label lands on another spot's name; the status line
+  still says which part is chosen on the Spots page; nobody is shown at a spot while a piece is tried on the Pieces
+  page, so a spot on a moving piece is seen moving only in the game. The Sitting pose is the only one: on a low car
+  seat a real person's legs go out in front.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

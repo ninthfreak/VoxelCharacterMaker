@@ -7,10 +7,12 @@ extends RefCounted
 ##
 ##   - `<name>.glb`: its shape, in Godot's axes and meters (x across, y up, front at -z; the origin the middle of its
 ##     floor), flat-shaded: a surface for each color role it uses, with a material named for the role, in the first
-##     palette's color. Its moving pieces are nodes, each at its pivot, nested as they sit on each other (scene_of).
+##     palette's color. Its moving pieces are nodes, each at its pivot, nested as they sit on each other, and its
+##     spots empty nodes, each at its place, facing its way, under what it sits on (scene_of).
 ##     Written by Godot's own glTF writer.
 ##   - `<name>.json`: what a .glb does not say: its name, its size in blocks, its roles in order, every palette (each
-##     role's color by name and by value: the game recolors the role's material), and how each piece moves.
+##     role's color by name and by value: the game recolors the role's material), how each piece moves, and each
+##     spot's kind (stand or seat).
 ##
 ## Unlike a block's, an object's file is not under PrismCraft's contract: it has colors and moving pieces. Nothing is refused for a part outside its space (ObjectShape.parts_outside says it, on the tab).
 
@@ -27,6 +29,8 @@ static func base_name(id: String) -> String:
 ## piece), and a Node3D for each piece that sits on the body, named for it, at its pivot; each of those holds its own
 ## parts as a "shape" (vertices from its pivot) and a Node3D for each piece that sits on it, and so on. At rest a
 ## piece's node is only moved, never turned: the game turns or slides it about its own place (facts_of says how).
+## Each spot is a Node3D named for it, under the node of what it sits on, at its place and turned about up to face its
+## way: its -z is where a person there faces, as a character's front is (GameCharacter.sit_on and stand_at).
 static func scene_of(it: GarmentItem) -> Node3D:
 	var colors := BlockThumb.colors_of(it)
 	var polys := HeldItemShape.polygons(it, colors)
@@ -42,6 +46,16 @@ static func scene_of(it: GarmentItem) -> Node3D:
 	if body != null:
 		root.add_child(body)
 	_add_pieces(it, polys, materials, root, "", Vector3.ZERO)
+	var paths := piece_paths(it)
+	for spot in it.spots:
+		var on := String(spot["on"])
+		var parent: Node3D = root if on.is_empty() else root.get_node(NodePath(String(paths[on])))
+		var at := Vector3.ZERO if on.is_empty() else ObjectShape.pivot_of(it.pieces[ObjectShape.piece_index(it, on)])
+		var node := Node3D.new()
+		node.name = String(spot["name"])
+		node.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(spot["facing"]))),
+			to_godot(ObjectShape.place_of(spot) - at))
+		parent.add_child(node)
 	_own(root, root)
 	return root
 
@@ -135,12 +149,11 @@ static func _shape_of(it: GarmentItem, polys: Array, materials: Dictionary, piec
 ## and, for a hinge or a slide, its ends (degrees, or meters) about its place at rest, 0.
 static func pieces_of(it: GarmentItem) -> Array:
 	var out: Array = []
-	var paths := {"": ""}
+	var paths := piece_paths(it)
 	for entry in ObjectShape.piece_tree(it):
 		var name := String(entry[0])
 		var piece: Dictionary = it.pieces[ObjectShape.piece_index(it, name)]
 		var on := String(piece["on"])
-		paths[name] = name if on.is_empty() else String(paths[on]) + "/" + name
 		var pivot := to_godot(ObjectShape.pivot_of(piece))
 		var way := to_godot(ObjectShape.axis_way(piece)) / FigureAxes.UNIT
 		var facts := {"name": name, "on": on, "path": paths[name], "pivot": [_r(pivot.x), _r(pivot.y), _r(pivot.z)],
@@ -155,6 +168,32 @@ static func pieces_of(it: GarmentItem) -> Array:
 				facts["high"] = _r(float(piece["high"]) * FigureAxes.UNIT)
 				facts["units"] = "meters"
 		out.append(facts)
+	return out
+
+
+## Each piece's node's path from the object's own node: name -> path ("" the object's own node, "").
+static func piece_paths(it: GarmentItem) -> Dictionary:
+	var paths := {"": ""}
+	for entry in ObjectShape.piece_tree(it):
+		var name := String(entry[0])
+		var on := String(it.pieces[ObjectShape.piece_index(it, name)]["on"])
+		paths[name] = name if on.is_empty() else String(paths[on]) + "/" + name
+	return paths
+
+
+## What the .json says of each spot: its name, kind (stand or seat), what it sits on ("" the body), its node's path,
+## its place (Godot's axes, meters, from the object's origin, at rest) and its facing (degrees about Godot's up, the
+## right-hand way, from the object's front, -z).
+static func spots_of(it: GarmentItem) -> Array:
+	var out: Array = []
+	var paths := piece_paths(it)
+	for spot in it.spots:
+		var on := String(spot["on"])
+		var name := String(spot["name"])
+		var place := to_godot(ObjectShape.place_of(spot))
+		out.append({"name": name, "kind": String(spot["kind"]), "on": on,
+			"path": name if on.is_empty() else String(paths[on]) + "/" + name,
+			"place": [_r(place.x), _r(place.y), _r(place.z)], "facing": _r(float(spot["facing"]))})
 	return out
 
 
@@ -178,7 +217,8 @@ static func facts_of(it: GarmentItem) -> Dictionary:
 		palettes[String(palette)] = out
 	return {"generator": GENERATOR, "id": it.id, "name": it.name,
 		"size": {"across": size[0], "deep": size[1], "tall": size[2]},
-		"roles": Array(it.roles), "first_palette": it.first_palette(), "palettes": palettes, "pieces": pieces_of(it)}
+		"roles": Array(it.roles), "first_palette": it.first_palette(), "palettes": palettes, "pieces": pieces_of(it),
+		"spots": spots_of(it)}
 
 
 ## Write an object's two files into a folder. Returns "" or what went wrong.

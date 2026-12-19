@@ -20,6 +20,12 @@ extends RefCounted
 ## up. A piece sits on the body (the parts in no piece, which never move) or on another piece, and moves with it: a
 ## car's front wheel spins on a steering hinge. As built, every piece is at rest, at 0; a hinge's ends are in degrees,
 ## a slide's in the figure's units. The game moves them: ObjectGlb writes each piece as a node at its pivot.
+##
+## Spots (owner, 2026-12): where a person stands to use the object (STAND: the floor in front of a telephone, a car's
+## door) or sits on it (SEAT: a car's driver), each with a name the game asks for it by, a place, and a facing, a turn
+## about up only (0: facing the object's front, -y; 90: its left, +x). A stand spot's place is where the feet stand; a
+## seat's is on the seat, where the hips sit (seat_point: every body sits on it, whatever its size). A spot sits on the
+## body or on a piece, and moves with it: a gunner's seat turns with the gun.
 
 const MAX_BLOCKS := 8                   ## the most blocks an object takes each way
 const OUTSIDE_BY := 0.01                ## how far past its space a corner may be before a part is said to reach out
@@ -39,6 +45,15 @@ const HINGE_REACH := 180.0                      ## a hinge's ends are within thi
 const PIECE_NAME := "Piece"
 ## What a piece's name may not hold (it is a node's name in the game, and Godot will not have these in one).
 const NOT_IN_NAME: Array[String] = [".", ":", "@", "/", "\\", "\"", "%"]
+## The name of every mesh in the exported scene: no piece or spot is given it (ObjectGlb.SHAPE).
+const SHAPE_NAME := "shape"
+
+const STAND := "stand"
+const SEAT := "seat"
+const SPOT_KINDS: Array[String] = [STAND, SEAT]
+const SPOT_KIND_LABELS: Array[String] = ["Stand", "Seat"]
+const SPOT_NAME := "Spot"
+const FACING_STEP := 15.0                       ## a facing dragged in the view goes by this many degrees
 
 ## The starter objects: id -> name. A new game starts with these, to start from and to see what an object is.
 const STARTERS: Array[String] = ["telephone", "car"]
@@ -104,14 +119,15 @@ static func starter(id: String) -> GarmentItem:
 				_part("box", "body", [3.0, 1.6, 2.8], [1.6, 2.2, 1.4])]
 			it.parts[1]["piece"] = "Dial"   # the dial spins (it lies flat: a piece turns about one of three axes)
 			it.pieces = [_piece("Dial", "", [0.0, -1.4, 2.75], SPIN, "up")]
+			it.spots = [_spot("Caller", STAND, "", [0.0, -20.0, 0.0], 180.0)]      # in front of it, facing it
 		"car":                          # a small car, 2 blocks across, 4 long and 2 tall, its front at -y
 			it.blocks_size = [2, 4, 2]
 			it.roles = ["paint", "glass", "tire"]
 			it.palettes = {"red": {"paint": "red 2", "glass": "blue 5", "tire": "warm gray 1"},
 				"blue": {"paint": "blue 3", "glass": "blue 5", "tire": "warm gray 1"}}
 			it.parts = [_part("box", "paint", [0.0, 0.0, 14.0], [40.0, 88.0, 14.0]),
-				_part("box", "glass", [0.0, 6.0, 28.0], [36.0, 40.0, 14.0]),
-				_part("box", "paint", [0.0, 6.0, 35.5], [37.0, 41.0, 1.0])]
+				_part("box", "glass", [0.0, 6.0, 32.5], [36.0, 40.0, 23.0]),     # tall: a seated person's head is big
+				_part("box", "paint", [0.0, 6.0, 44.5], [37.0, 41.0, 1.0])]
 			# each wheel spins about the car's across; a front wheel spins on a steering hinge, which turns it about
 			# up, 30 degrees each way
 			for y in [-28.0, 28.0]:
@@ -129,6 +145,10 @@ static func starter(id: String) -> GarmentItem:
 						steer["high"] = 30.0
 						it.pieces.append(steer)
 					it.pieces.append(_piece(wheel, on, [x, y, 7.0], SPIN, "across"))
+			# the driver on the car's left (+x), the passenger beside, and where the driver stands to get in
+			it.spots = [_spot("Driver", SEAT, "", [9.0, 4.0, 9.0], 0.0),
+				_spot("Passenger", SEAT, "", [-9.0, 4.0, 9.0], 0.0),
+				_spot("Driver door", STAND, "", [32.0, 4.0, 0.0], 270.0)]
 	return it
 
 
@@ -144,6 +164,10 @@ static func _part(kind: String, role: String, position: Array, size: Array, rota
 
 static func _piece(name: String, on: String, pivot: Array, motion: String, axis: String) -> Dictionary:
 	return clean_piece({"name": name, "on": on, "pivot": pivot, "motion": motion, "axis": axis})
+
+
+static func _spot(name: String, kind: String, on: String, place: Array, facing: float) -> Dictionary:
+	return clean_spot({"name": name, "kind": kind, "on": on, "place": place, "facing": facing})
 
 
 ## The object's space in the figure's units: [lowest corner, highest corner].
@@ -211,12 +235,12 @@ static func _number(v: Variant, fallback: float) -> float:
 
 
 ## A name a piece may have: what Godot will not have in a node's name taken out, the ends trimmed; "Piece" for none.
-static func clean_name(raw: String) -> String:
+static func clean_name(raw: String, none: String = PIECE_NAME) -> String:
 	var out := raw
 	for c in NOT_IN_NAME:
 		out = out.replace(c, "")
 	out = out.strip_edges()
-	return out if not out.is_empty() else PIECE_NAME
+	return out if not out.is_empty() else none
 
 
 ## The number of the piece of this name (-1: none; "" is the body, never a piece).
@@ -276,19 +300,19 @@ static func is_under(it: GarmentItem, name: String, above: String) -> bool:
 	return false
 
 
-## Set an object's pieces right, whatever a file held: names unique (a second "Door" is "Door 2"), each on the body
-## or on a piece it has (never on itself, nor on one that sits on it), and each part in a piece it has or in none.
+## Set an object's pieces and spots right, whatever a file held: names unique among both (a second "Door" is
+## "Door 2"; none is "shape", the meshes' name), each piece on the body or on a piece it has (never on itself, nor on
+## one that sits on it), each part in a piece it has or in none, and each spot on the body or on a piece it has.
 static func tidy(it: GarmentItem) -> void:
 	var seen := {}
+	var taken := {SHAPE_NAME: true}
 	for piece in it.pieces:
-		var base := clean_name(String(piece["name"]))
-		var name := base
-		var n := 2
-		while seen.has(name):
-			name = "%s %d" % [base, n]
-			n += 1
-		piece["name"] = name
-		seen[name] = true
+		piece["name"] = _unique(clean_name(String(piece["name"])), taken)
+		seen[piece["name"]] = true
+	for spot in it.spots:
+		spot["name"] = _unique(clean_name(String(spot["name"]), SPOT_NAME), taken)
+		if not seen.has(String(spot["on"])):
+			spot["on"] = ""
 	for piece in it.pieces:
 		var on := String(piece["on"])
 		if not seen.has(on) or on == String(piece["name"]):
@@ -307,12 +331,23 @@ static func tidy(it: GarmentItem) -> void:
 			(part as Dictionary).erase("piece")
 
 
-## A free name for a new piece ("Piece", "Piece 2", ...), or base's.
+## base, or "base 2", "base 3" ... if that is taken; the name is then taken.
+static func _unique(base: String, taken: Dictionary) -> String:
+	var name := base
+	var n := 2
+	while taken.has(name):
+		name = "%s %d" % [base, n]
+		n += 1
+	taken[name] = true
+	return name
+
+
+## A free name for a new piece ("Piece", "Piece 2", ...), or base's: one no piece and no spot has.
 static func free_piece_name(it: GarmentItem, base: String = PIECE_NAME) -> String:
 	var first := clean_name(base)
 	var name := first
 	var n := 2
-	while piece_index(it, name) >= 0:
+	while piece_index(it, name) >= 0 or spot_index(it, name) >= 0 or name == SHAPE_NAME:
 		name = "%s %d" % [first, n]
 		n += 1
 	return name
@@ -381,3 +416,88 @@ static func part_moves(it: GarmentItem, values: Dictionary) -> Dictionary:
 		if not (by_piece[name] as Transform3D).is_equal_approx(Transform3D.IDENTITY):
 			out[i] = by_piece[name]
 	return out
+
+
+# ---------------------------------------------------------------------------------------------------- spots ---
+
+## A spot as the file keeps it, whatever was read: every field there, of its type; the facing from 0 up to 360.
+static func clean_spot(raw: Dictionary) -> Dictionary:
+	var kind := String(raw.get("kind", STAND))
+	if not (kind in SPOT_KINDS):
+		kind = STAND
+	return {"name": clean_name(String(raw.get("name", SPOT_NAME)), SPOT_NAME), "kind": kind,
+		"on": String(raw.get("on", "")), "place": _three(raw.get("place", [])),
+		"facing": wrap_facing(_number(raw.get("facing"), 0.0))}
+
+
+static func _three(raw: Variant) -> Array:
+	var out: Array = []
+	for i in 3:
+		out.append(_number((raw as Array)[i] if raw is Array and i < (raw as Array).size() else 0.0, 0.0))
+	return out
+
+
+## A facing in degrees from 0 up to 360.
+static func wrap_facing(deg: float) -> float:
+	var out := fposmod(deg, 360.0)
+	return 0.0 if is_equal_approx(out, 360.0) else out
+
+
+## The number of the spot of this name (-1: none).
+static func spot_index(it: GarmentItem, name: String) -> int:
+	for i in it.spots.size():
+		if String(it.spots[i]["name"]) == name:
+			return i
+	return -1
+
+
+## A free name for a new spot ("Spot", "Spot 2", ...), or base's: one no spot and no piece has.
+static func free_spot_name(it: GarmentItem, base: String = SPOT_NAME) -> String:
+	var first := clean_name(base, SPOT_NAME)
+	var name := first
+	var n := 2
+	while spot_index(it, name) >= 0 or piece_index(it, name) >= 0 or name == SHAPE_NAME:
+		name = "%s %d" % [first, n]
+		n += 1
+	return name
+
+
+static func place_of(spot: Dictionary) -> Vector3:
+	return Vector3(float(spot["place"][0]), float(spot["place"][1]), float(spot["place"][2]))
+
+
+## The way a spot faces, in the figure's units: its facing turned from the front (-y), the right-hand way about up.
+static func facing_way(spot: Dictionary) -> Vector3:
+	var a := deg_to_rad(float(spot["facing"]))
+	return Vector3(sin(a), -cos(a), 0.0)
+
+
+## Where a spot is, and which way it faces, with its pieces at these values (ObjectShape.moved): a frame in the
+## figure's units whose -y is the spot's facing (as a figure's front is), its origin the place.
+static func spot_frame(it: GarmentItem, spot: Dictionary, values: Dictionary = {}) -> Transform3D:
+	var own := Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(float(spot["facing"]))), place_of(spot))
+	return moved(it, String(spot["on"]), values) * own
+
+
+## Where a figure sitting on a seat has its seat, in its own space (Godot's axes and meters, from its feet, at its
+## scale): its hips' middle, across and deep, at the height of the underside of its thighs in the Sitting pose. A
+## character sits on a seat spot with this point on the spot's place (GameCharacter.sit_on), so every body, short or
+## tall, slim or heavy, has its thighs on the seat. Worked out from the figure as dressed: trousers count.
+static func seat_point(figure: LowpolyFigure) -> Vector3:
+	if figure == null:
+		return Vector3.ZERO
+	var t := LowpolyPose.transforms(Poses.get_pose(Poses.SITTING), figure.parts, figure.head_scale)
+	var low := INF
+	var seen := {}
+	for poly in figure.polygons:
+		if not String(poly["part"]).begins_with("thigh_"):
+			continue
+		for k in (poly["corners"] as PackedInt32Array):
+			if seen.has(k):
+				continue
+			seen[k] = true
+			low = minf(low, LowpolyPose.bend(t, figure.point64(k), figure.weights[k])[2])
+	var hip := LowpolyPose.hip_point(figure.parts)
+	if low == INF:
+		low = hip[2]
+	return FigureAxes.point_to_godot(Vector3(hip[0], hip[1], low)) * figure.scale

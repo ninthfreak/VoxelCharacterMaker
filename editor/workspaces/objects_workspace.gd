@@ -11,8 +11,12 @@ extends ItemsWorkspace
 ## piece's pivot is a diamond to drag, and Try moves the piece in the view (only to see it; it is not saved, and every
 ## piece is back at rest on leaving the page, or as soon as the pivot is taken hold of).
 ##
-## Not yet (owner, 2026-12; built in steps): the spots where people use it or sit in it, and keyed clips. File >
-## Export blocks and objects writes each object as a .glb and a .json into the game's objects/ folder (ObjectGlb).
+## On the Spots page it is given spots, where a person stands to use it or sits on it (SpotsPanel): each a diamond to
+## drag, with a person at it (the character the other tabs show, on the body tried on), the chosen one's facing an
+## arrow to drag round; the object is drawn see-through, so the people in it show.
+##
+## Not yet (owner, 2026-12; built in steps): keyed clips. File > Export blocks and objects writes each object as a .glb
+## and a .json into the game's objects/ folder (ObjectGlb).
 
 const HINT_OBJECT := "Drag a part: move.   Pull a square: size.   Drag the ring: turn.   Shift+click: choose more." \
 	+ "   Drag empty space: turn the view."
@@ -21,11 +25,18 @@ const OBJECT_CENTER_TIPS: Array[String] = ["Put the chosen part on the object's 
 	"Put the chosen part on the floor's height (z 0)"]
 const HINT_PIECES := "Click a part: choose it and its piece.   Shift+click: choose more.   Drag the diamond: move " \
 	+ "the pivot.   Drag anywhere else: turn the view."
+const HINT_SPOTS := "Drag a diamond: move the spot.   Drag the square at its arrow: turn it.   Drag anywhere else: " \
+	+ "turn the view."
 const OUTSIDE_NOTE := "Part %s stands out of the object's space."
 
 var _object: ObjectPanel = null
 var _note: Label = null
 var _pieces: PiecesPanel = null
+var _spots: SpotsPanel = null
+## The spot chosen on the Spots page ("": none).
+var spot_name := ""
+var _person_figure: LowpolyFigure = null
+var _person_key := ""
 ## The piece chosen on the Pieces page ("": the body), and how far it is being tried (degrees, or units for a slide).
 var piece_name := ""
 var try_value := 0.0
@@ -46,6 +57,7 @@ func _build() -> void:
 		also = []
 		piece_name = ""
 		try_value = 0.0
+		spot_name = _first_spot()
 		rebuild())
 	var stage := view.item_stage
 	stage.selection_changed.connect(func(index: int, others: Array) -> void: select_part(index, others))
@@ -55,6 +67,11 @@ func _build() -> void:
 		edited.emit(self))
 	stage.delete_requested.connect(delete_chosen)
 	stage.rest_requested.connect(rest)
+	stage.spot_chosen.connect(func(index: int) -> void:
+		var it := held.item()
+		if it != null and index >= 0 and index < it.spots.size():
+			spot_name = String(it.spots[index]["name"])
+			_refresh_panels())
 	_build_toolbar()
 	_hint.text = HINT_OBJECT
 	_keys.text = HINT_KEYS
@@ -68,6 +85,7 @@ func _build() -> void:
 	_drawing = add_panel(DrawingPanel.new(), held, page("Drawing")) as DrawingPanel
 	add_panel(ColorPanel.new(), held, page("Colors"))
 	_pieces = add_panel(PiecesPanel.new(), held, page("Pieces")) as PiecesPanel
+	_spots = add_panel(SpotsPanel.new(), held, page("Spots")) as SpotsPanel
 	_note = Label.new()
 	_note.add_theme_color_override("font_color", Color8(240, 200, 120))
 	top.add_child(_note)
@@ -79,6 +97,33 @@ func chosen_piece() -> Dictionary:
 	var it := held.item()
 	var i := ObjectShape.piece_index(it, piece_name) if it != null else -1
 	return it.pieces[i] if i >= 0 else {}
+
+
+## The spot chosen on the Spots page, edited in place; {} for none.
+func chosen_spot() -> Dictionary:
+	var it := held.item()
+	var i := ObjectShape.spot_index(it, spot_name) if it != null else -1
+	return it.spots[i] if i >= 0 else {}
+
+
+func choose_spot(name: String) -> void:
+	spot_name = name
+	_refresh_panels()
+	rebuild()
+
+
+func _first_spot() -> String:
+	var it := held.item() if held != null else null
+	return String(it.spots[0]["name"]) if it != null and not it.spots.is_empty() else ""
+
+
+## Delete: on the Spots page the chosen spot, elsewhere the chosen parts.
+func delete_chosen() -> void:
+	if section() == "Spots":
+		if _spots != null:
+			_spots.delete_spot()
+		return
+	super.delete_chosen()
 
 
 ## Choose a piece in the list ("": the body). Its parts are chosen with it, if it has any; it is at rest.
@@ -125,6 +170,8 @@ func _refresh_panels() -> void:
 	super._refresh_panels()
 	if _pieces != null:
 		_pieces.refresh()
+	if _spots != null:
+		_spots.refresh()
 
 
 ## Another page: every piece back at rest.
@@ -158,14 +205,14 @@ func _show_what_applies() -> void:
 	set_bar_used(false, "An object has no body, head or pose.")
 	for tool in _tools:
 		tool.disabled = false
-	var pieces := stage_mode() == ItemStage.Mode.PIVOT
-	_hint.text = HINT_PIECES if pieces else HINT_OBJECT
+	var pieces := stage_mode() != ItemStage.Mode.PARTS
+	_hint.text = HINT_SPOTS if stage_mode() == ItemStage.Mode.SPOTS else (HINT_PIECES if pieces else HINT_OBJECT)
 	var outside := ObjectShape.parts_outside(it) if it != null else []
 	var names: Array[String] = []
 	for i in outside:
 		names.append(str(int(i) + 1))
 	_note.text = OUTSIDE_NOTE % ", ".join(names) if not outside.is_empty() else ""
-	_keys.modulate = Color(1, 1, 1, 0.4) if pieces else Color.WHITE     # the keys move parts: not on this page
+	_keys.modulate = Color(1, 1, 1, 0.4) if pieces else Color.WHITE     # the keys move parts: not on these pages
 
 
 func is_hat() -> bool:
@@ -183,7 +230,10 @@ func start_fresh() -> void:
 
 
 func stage_mode() -> int:
-	return ItemStage.Mode.PIVOT if section() == "Pieces" else ItemStage.Mode.PARTS
+	match section():
+		"Pieces": return ItemStage.Mode.PIVOT
+		"Spots": return ItemStage.Mode.SPOTS
+	return ItemStage.Mode.PARTS
 
 
 func uses_character() -> bool:
@@ -209,6 +259,7 @@ func rebuild() -> void:
 		stage.object_blocks = Vector3i.ONE
 		stage.piece = {}
 		stage.part_moves = {}
+		stage.spot = -1
 		_shown_id = ""
 		view.show_item(null, {}, -1, ItemStage.Mode.PARTS)
 		_show_status()
@@ -221,12 +272,26 @@ func rebuild() -> void:
 	stage.pivot_at = ObjectShape.moved(it, piece_name, values) * ObjectShape.pivot_of(piece) if not piece.is_empty() \
 		else Vector3.ZERO
 	stage.part_moves = ObjectShape.part_moves(it, values)
+	stage.spot = ObjectShape.spot_index(it, spot_name)
+	stage.person = _person() if stage_mode() == ItemStage.Mode.SPOTS else null
 	var colors := {}
 	for role in it.roles:
 		colors[role] = editor.game_file.tones_for(it.id, held.palette, role)[1]
 	view.show_item(it, colors, part, stage_mode(), it.id != _shown_id, also)
 	_shown_id = it.id
 	_show_status()
+
+
+## The character the other tabs show, on the body tried on, dressed, to stand and sit at the spots; kept while what it
+## is dressed from stays.
+func _person() -> LowpolyFigure:
+	var request := editor.character_request()
+	var key := LowpolyAssembler.dress_key(request) + "|" + request.lids + "|" + request.mouth
+	if key != _person_key or _person_figure == null:
+		var dressed := LowpolyAssembler.dress(editor.library, request)
+		_person_figure = null if dressed.is_empty() else LowpolyAssembler.face_on(editor.library, dressed, request)
+		_person_key = key
+	return _person_figure
 
 
 func _show_status() -> void:
@@ -243,6 +308,8 @@ func _show_status() -> void:
 			_num(p["size"][2]), "" if also.is_empty() else ", and %d more" % also.size()]
 	var pieces := "" if it.pieces.is_empty() else ", %d moving piece%s" % [it.pieces.size(),
 		"" if it.pieces.size() == 1 else "s"]
+	if not it.spots.is_empty():
+		pieces += ", %d spot%s" % [it.spots.size(), "" if it.spots.size() == 1 else "s"]
 	editor.show_status_line(self, "%s (%s.glb)   |   %d by %d by %d blocks   |   %d part%s%s, %d triangles%s" % [it.name,
 		ObjectGlb.base_name(it.id), size[0], size[1], size[2], it.parts.size(), "" if it.parts.size() == 1 else "s",
 		pieces, ObjectShape.triangle_count(it), what], "")
@@ -265,4 +332,6 @@ func refresh() -> void:
 	if it == null or (not piece_name.is_empty() and ObjectShape.piece_index(it, piece_name) < 0):
 		piece_name = ""                                  # undone, or renamed back: the body
 		try_value = 0.0
+	if it != null and ObjectShape.spot_index(it, spot_name) < 0:
+		spot_name = _first_spot()                        # undone, or deleted: the first there is
 	refresh_bar()

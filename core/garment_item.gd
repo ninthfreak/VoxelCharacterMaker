@@ -131,6 +131,9 @@ var blocks_size: Array = [1, 1, 1]
 ## An object's moving pieces (ObjectShape.clean_piece: name, on, pivot, motion, axis, low, high); a part says which it
 ## is in by its "piece" (none: the object's body, which does not move).
 var pieces: Array = []
+## An object's spots, where a person stands to use it or sits on it (ObjectShape.clean_spot: name, kind, on, place,
+## facing).
+var spots: Array = []
 
 
 static func create(p_id: String, p_name: String, p_category: String = "other") -> GarmentItem:
@@ -562,6 +565,10 @@ func to_json() -> Dictionary:
 		for piece in pieces:
 			list2.append(ObjectShape.clean_piece(piece))
 		out["pieces"] = list2
+		var list3: Array = []
+		for spot in spots:
+			list3.append(ObjectShape.clean_spot(spot))
+		out["spots"] = list3
 	if is_parts_hat():
 		out["made_of_parts"] = true
 		out["band"] = band
@@ -661,6 +668,11 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 			for raw in raw_pieces:
 				if raw is Dictionary:
 					item.pieces.append(ObjectShape.clean_piece(raw))
+		var raw_spots: Variant = data.get("spots", [])                            # version 36
+		if raw_spots is Array:
+			for raw in raw_spots:
+				if raw is Dictionary:
+					item.spots.append(ObjectShape.clean_spot(raw))
 		ObjectShape.tidy(item)
 	if p_slot == HELD:
 		item.grip = HeldItemShape.clean_grip(data.get("grip", {}), true)
