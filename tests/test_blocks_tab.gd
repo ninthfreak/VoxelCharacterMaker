@@ -54,11 +54,34 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 		"Stairs from the stock menu makes a new block, Stairs 2 (the stock one is already there): one undo step",
 		"%s %s" % [made.id if made else "-", made.name if made else "-"])
 
+	# each block's picture, in the list and in the stock menu
+	var rows: ItemList = tab._list._list
+	var all_drawn := rows.item_count == ids.size() + 1
+	for i in rows.item_count:
+		all_drawn = all_drawn and rows.get_item_icon(i) != null
+	var menu_drawn := true
+	for i in range(1, tab._stock.item_count):
+		menu_drawn = menu_drawn and tab._stock.get_item_icon(i) != null
+	var cube := BlockThumb.draw(BlockShape.starter("cube"))
+	var slab := BlockThumb.draw(BlockShape.starter("slab_quarter"))
+	var corner := cube.get_pixel(0, 0).a == 0.0 and cube.get_pixel(BlockThumb.SIDE - 1, BlockThumb.SIDE - 1).a == 0.0
+	var middle := cube.get_pixel(BlockThumb.SIDE / 2, BlockThumb.SIDE / 2).a == 1.0
+	t.check(all_drawn and menu_drawn and corner and middle and cube.get_data() != slab.get_data()
+		and BlockThumb.of(BlockShape.starter("cube")) == BlockThumb.of(BlockShape.starter("cube")),
+		"every block in the list, and every stock shape in the menu, has its picture: the block in the middle, "
+		+ "see-through round it, a cube and a slab drawn apart, and an unchanged block not drawn again")
+	var row_of := func() -> Texture2D:
+		return rows.get_item_icon(tab._list._ids.find(tab.held.item_id))
+
 	# turning: the buttons, then Q and E
 	var before := _middle(made)
+	var pictured: Texture2D = row_of.call()
 	tab._turns[0].pressed.emit()
 	made = tab.held.item()
 	var left := _middle(made)
+	t.check(row_of.call() != null and row_of.call() != pictured
+		and (row_of.call() as Texture2D).get_image().get_data() != pictured.get_image().get_data(),
+		"the block's picture in the list is drawn again when it turns")
 	t.check(left.is_equal_approx(Vector3(before.z, before.y, -before.x)) and ed.history._entries.size() == steps + 2,
 		"Turn left turns it a quarter turn to the left, seen from above: one undo step", "%s -> %s" % [before, left])
 	_key(ed, KEY_E)

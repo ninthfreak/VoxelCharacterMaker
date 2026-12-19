@@ -180,7 +180,7 @@ items.)
   lists them too.
 - **Blocks** -- the game's blocks, each a shape in a 1 m cell made of a few
   parts, as held items are made on the Items tab (the same parts, handles and
-  keys). The block stands in its cell, with the same block see-through in the
+  keys); the list shows a small picture of each. The block stands in its cell, with the same block see-through in the
   cells beside it. **Add a stock shape** (Ctrl+L) makes a new block from one
   of the fourteen stock shapes (PrismCraft's); **Turn left (Q)**, **Turn right
   (E)** and **Upside down** turn the whole block. A block has no colors: the

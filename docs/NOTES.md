@@ -5877,7 +5877,12 @@ apart". Step 1, shapes only, is built (SPEC.md 7.9, section 8); step 2, material
   file names, the export contract and validator.
 - **The view** frames the block with half of each neighbor round it; the neighbors are drawn fainter than a
   hat's head is, as they are only there to see how the block meets them.
-- **Not built**: a block's thumbnail in the list; a block bigger than its cell (the export refuses it).
+- **Not built**: a block bigger than its cell (the export refuses it).
+- **Block pictures** (owner, 2026-12: "Block thumbnails"): each block in the list and each stock shape in the
+  menu has a 32-pixel picture, drawn in code face by face from the back (`BlockThumb`), not rendered, so it is the
+  same in a test with no screen; all fourteen take about 40 ms, and a picture is kept until the block changes. Seen
+  from one side only: the diagonal wall, along the line of sight, is drawn thin. Faces are put in order by their
+  middles, which can draw a face of one part over another's where parts overlap; not seen at 32 pixels.
 
 ## 4zzzzy. Materials for the blocks (owner, 2026-12)
 

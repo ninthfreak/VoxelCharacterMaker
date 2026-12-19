@@ -1451,7 +1451,9 @@ Features (roughly in priority order):
     also be something the editor makes (a color and a width) and not only something drawn (docs/NOTES.md
     4zzzzr). Not waiting on an answer.
 - **Blocks are made on the Blocks tab** (`editor/workspaces/blocks_workspace.gd`; 7.9), as held items are on the
-  Items tab: the same parts, handles, numbers and keys. The block stands in its cell (drawn as lines), with the same
+  Items tab: the same parts, handles, numbers and keys. Each block in the list, and each stock shape in its menu,
+  has a small picture of it (`editor/block_thumb.gd`: from the 3/4 side, in grays, all to one scale; drawn again
+  when the block changes). The block stands in its cell (drawn as lines), with the same
   block see-through in the four cells beside it, to see how it meets them. Above the list: **Add a stock shape**
   (Ctrl+L, PrismCraft's Shape Library) makes a new block from one of the fourteen, and **Turn left (Q)**, **Turn
   right (E)** and **Upside down** turn the whole block. New makes a block of one box filling the cell. A part

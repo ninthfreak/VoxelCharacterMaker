@@ -78,7 +78,7 @@ func _build() -> void:
 	_stock.add_item("Add a stock shape...", 0)
 	for i in BlockShape.STARTERS.size():
 		var id := BlockShape.STARTERS[i]
-		_stock.add_item(String(BlockShape.STARTER_NAMES[id]), i + 1)
+		_stock.add_icon_item(BlockThumb.of(BlockShape.starter(id)), String(BlockShape.STARTER_NAMES[id]), i + 1)
 		_stock.set_item_metadata(i + 1, id)
 	_stock.item_selected.connect(func(index: int) -> void:
 		if index > 0:

@@ -71,15 +71,15 @@ func refresh() -> void:
 			text += "   (%s, %d part%s)" % [it.category, it.parts.size(), "" if it.parts.size() == 1 else "s"]
 		elif is_block:
 			text += "   (%s.glb, %d part%s)" % [it.id.replace("_", "-"), it.parts.size(), "" if it.parts.size() == 1 else "s"]
-		_list.add_item(text)
+		_list.add_item(text, BlockThumb.of(it) if is_block else null)
 	var at2 := _ids.find(selection.item_id) if not (is_clothes and selection.item_id.is_empty()) else -1
 	if at2 >= 0:
 		_list.select(at2)
 		_list.ensure_current_is_visible()
 	if rows > 0:
 		_list.auto_height = false
-		var line := _list.get_theme_font("font").get_height(_list.get_theme_font_size("font_size")) \
-			+ _list.get_theme_constant("v_separation") + 2.0
+		var line := maxf(_list.get_theme_font("font").get_height(_list.get_theme_font_size("font_size")),
+			BlockThumb.SIDE if is_block else 0.0) + _list.get_theme_constant("v_separation") + 2.0
 		_list.custom_minimum_size = Vector2(0, clampi(_list.item_count, 3, rows) * line + 10.0)
 	end_guard()
 
