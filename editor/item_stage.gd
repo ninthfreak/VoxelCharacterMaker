@@ -53,9 +53,11 @@ signal selection_changed(part: int, also: Array)
 signal edited
 signal edit_finished(label: String, merge: bool)
 signal delete_requested
+## The pivot is taken hold of while a piece is being tried: the workspace puts every piece back at rest first.
+signal rest_requested
 
-enum Mode { PARTS, GRIP, HANG, FIT }
-enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND }
+enum Mode { PARTS, GRIP, HANG, FIT, PIVOT }
+enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND, PIVOT }
 
 const GRID := 12                    ## the grid reaches this many units each way from the middle
 const SNAP := 0.25
@@ -91,6 +93,14 @@ var mode: int = Mode.PARTS
 var block_cell := false
 ## The item is an object (ObjectShape): its size in blocks, across, deep and tall, drawn round it. Zero: not one.
 var object_blocks := Vector3i.ZERO
+## An object's piece whose pivot is dragged (Mode.PIVOT; ObjectShape): the piece itself, edited in place. {}: none
+## (the body is chosen, or no object).
+var piece: Dictionary = {}
+## Where the piece's pivot is drawn, and its axis: it moves with what it sits on while being tried (item space).
+var pivot_at := Vector3.ZERO
+## Each part's move while pieces are tried (part number -> Transform3D, item space; ObjectShape.part_moves): drawn
+## moved, and chosen where it is drawn. {}: everything at rest.
+var part_moves: Dictionary = {}
 ## A block shown under a material (the Blocks tab's Show on; BlockLook): drawn with `block_look`, and the neighbors
 ## with `block_look_beside`. Null: bare, as any item.
 var block_look: Material = null
@@ -362,17 +372,20 @@ func redraw() -> void:
 		var flat: PackedFloat64Array = q["pts"]
 		var own := PackedVector3Array()
 		var corners := PackedVector3Array()
+		var move: Variant = part_moves.get(int(q["part"]))
 		for k in flat.size() / 3:
 			var p := Vector3(flat[3 * k], flat[3 * k + 1], flat[3 * k + 2])
 			if hat and mode == Mode.FIT:
 				p = fitted(p)
+			if move != null:
+				p = (move as Transform3D) * p
 			own.push_back(p)
 			corners.push_back(to_view(p))
 			lo = lo.min(p)
 			hi = hi.max(p)
 		_polys.append([own, int(q["part"]), bool(q["mirrored"]), float(q["turn"])])
 		_add_polygon(verts, normals, shades, indices, corners, q["color"])
-		if mode == Mode.PARTS and (int(q["part"]) == selected or also.has(int(q["part"]))):
+		if (mode == Mode.PARTS or mode == Mode.PIVOT) and (int(q["part"]) == selected or also.has(int(q["part"]))):
 			for k in corners.size():
 				edges.push_back(corners[k])
 				edges.push_back(corners[(k + 1) % corners.size()])
@@ -858,6 +871,19 @@ func _layout() -> void:
 		_band(dark, at, radius, 3.5 * px, axis)
 		_band(hot if _is(over, Grab.TURN) else orange, at, radius, 2.0 * px, axis)
 		letter = _letter(letter, "turn", at + (right - up) * 0.7071 * (radius + 22.0 * px), GameColors.UI_ORANGE)
+	elif mode == Mode.PIVOT and not piece.is_empty():
+		# the pivot, a diamond to drag, with a line through it along the piece's axis
+		var at := to_view(pivot_at)
+		var px := _per_pixel(at)
+		var way := ObjectShape.axis_way(piece)
+		var reach := (to_view(way) / FigureAxes.UNIT) * GUIDE_PX * px
+		guides.append_array(PackedVector3Array([at - reach, at + reach]))
+		letter = _letter(letter, "%s (%s)" % [String(piece["motion"]), String(piece["axis"])],
+			at + reach + reach.normalized() * 14.0 * px, GameColors.UI_SKY)
+		_quad(dark, at, 1.3 * HANDLE_PX * px, right, up, true)
+		_quad(hot if _is(over, Grab.PIVOT) else white, at, HANDLE_PX * px, right, up, true)
+		letter = _letter(letter, "pivot", at - up * 24.0 * px, Color.WHITE)
+		_knobs.append({"grab": Grab.PIVOT, "view": at})
 	elif mode == Mode.FIT and not _fit.is_empty():
 		var at := to_view(band_mark())
 		var px := _per_pixel(at)
@@ -888,7 +914,8 @@ func _layout() -> void:
 
 	# the part under the pointer, outlined before it is clicked (not one already chosen: it has its edges)
 	var outline := PackedVector3Array()
-	if mode == Mode.PARTS and _press.is_empty() and _is(_hover, Grab.PART) and not chosen().has(int(_hover["part"])):
+	if (mode == Mode.PARTS or mode == Mode.PIVOT) and _press.is_empty() and _is(_hover, Grab.PART) \
+			and not chosen().has(int(_hover["part"])):
 		for entry in _polys:
 			if int(entry[1]) != int(_hover["part"]):
 				continue
@@ -1075,6 +1102,13 @@ func handle_input(event: InputEvent) -> bool:
 			var hit := _hit(mb.position)
 			if _is(hit, Grab.NONE):
 				return false                               # empty space: the camera turns (with Shift, slides)
+			if mode == Mode.PIVOT and _is(hit, Grab.PART):
+				# on the Pieces page a part is only chosen: the press goes on to the camera, so a drag turns the view
+				if mb.shift_pressed:
+					_toggle(int(hit["part"]))
+				else:
+					_choose(int(hit["part"]), [])
+				return false
 			_begin(hit, mb.position, mb.shift_pressed)
 			return true
 		if _press.is_empty():
@@ -1101,7 +1135,7 @@ func _point_at(hit: Dictionary) -> void:
 	match int(hit["grab"]):
 		Grab.NONE: cursor = Control.CURSOR_ARROW
 		Grab.PART: cursor = Control.CURSOR_MOVE if chosen().has(int(hit["part"])) else Control.CURSOR_POINTING_HAND
-		Grab.GRIP, Grab.SECOND: cursor = Control.CURSOR_MOVE
+		Grab.GRIP, Grab.SECOND, Grab.PIVOT: cursor = Control.CURSOR_MOVE
 		Grab.BAND: cursor = Control.CURSOR_VSIZE
 		_: cursor = Control.CURSOR_DRAG
 	var slim := hit.duplicate()
@@ -1112,6 +1146,8 @@ func _point_at(hit: Dictionary) -> void:
 
 
 func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
+	if _is(hit, Grab.PIVOT) and not part_moves.is_empty():
+		rest_requested.emit()                            # the pivot is moved where it is at rest
 	_press = hit.duplicate()
 	_press["from"] = from
 	_press["axis"] = facing()
@@ -1128,7 +1164,7 @@ func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
 				_press["alone"] = p                      # let go without a drag: this one alone stays chosen
 			# a drag moves everything chosen (a part just let go with Shift is not, and does not move)
 			var starts := {}
-			if chosen().has(p):
+			if chosen().has(p) and mode == Mode.PARTS:    # on the Pieces page a click chooses: nothing is moved
 				for i in chosen():
 					starts[i] = (item.parts[i] as Dictionary).duplicate(true)
 			_press["starts"] = starts
@@ -1155,6 +1191,9 @@ func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
 		Grab.SECOND:
 			_press["start"] = item.second_grip.duplicate(true)
 			_press["grabbed"] = _vec(item.second_grip["position"])
+		Grab.PIVOT:
+			_press["pivot_from"] = (piece["pivot"] as Array).duplicate()
+			_press["grabbed"] = ObjectShape.pivot_of(piece)
 		Grab.BAND:
 			_press["band"] = item.band
 			_press["grabbed"] = hit.get("at", band_mark())
@@ -1276,6 +1315,13 @@ func _drag_to(at: Vector2, shift: bool = false) -> void:
 				return
 			_change(point(), "position", _moved(start["position"], by2))
 			readout = ("grip   " if mode == Mode.GRIP else "hang point   ") + _place_text(point()["position"], axis)
+		Grab.PIVOT:
+			var by4: Variant = _steps(at, _press["grabbed"], axis)
+			if by4 == null:
+				return
+			_change(piece, "pivot", _moved(_press["pivot_from"], by4))
+			pivot_at = ObjectShape.pivot_of(piece)
+			readout = "pivot   " + _place_text(piece["pivot"], axis)
 		Grab.SECOND:
 			var by3: Variant = _steps(at, _press["grabbed"], axis)
 			if by3 == null:
@@ -1331,6 +1377,7 @@ func _label_for(grab: int) -> String:
 		Grab.GRIP_TURN: return "Turn grip" if mode == Mode.GRIP else "Turn hang"
 		Grab.SECOND: return "Move second grip"
 		Grab.BAND: return "Set band height"
+		Grab.PIVOT: return "Move the pivot of %s" % String(piece.get("name", ""))
 	return "Edit"
 
 
@@ -1373,6 +1420,7 @@ func _differs() -> bool:
 		Grab.GRIP, Grab.GRIP_TURN: return point() != _press["start"]
 		Grab.SECOND: return item.second_grip != _press["start"]
 		Grab.BAND: return item.band != float(_press["band"])
+		Grab.PIVOT: return piece["pivot"] != _press["pivot_from"]
 	return false
 
 
@@ -1399,6 +1447,9 @@ func cancel() -> void:
 			item.second_grip = start.duplicate(true)
 		Grab.BAND:
 			item.band = float(_press["band"])
+		Grab.PIVOT:
+			piece["pivot"] = (_press["pivot_from"] as Array).duplicate()
+			pivot_at = ObjectShape.pivot_of(piece)
 	var was_changed := _changed
 	_press = {}
 	_dragging = false

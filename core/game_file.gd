@@ -116,6 +116,8 @@ extends RefCounted
 ##  34  "objects" (owner, 2026-12: things in the world that are neither blocks nor held; ObjectShape): {id: an item's
 ##      fields as a held item's ("name", "roles", "palettes", "parts") and "size", in blocks: [across, deep, tall]}.
 ##      An older file opens with the starter objects.
+##  35  An object's "pieces" (owner, 2026-12: moving pieces): [{"name", "on", "pivot", "motion", "axis", "low",
+##      "high"}], and a part's "piece", the name of the piece it moves with. Nothing to change in an older file.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -123,7 +125,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 34                 ## 34: objects (33: block materials; 32: blocks; 31: a .chargame; ...)
+const VERSION := 35                 ## 35: moving pieces (34: objects; 33: block materials; 32: blocks; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"

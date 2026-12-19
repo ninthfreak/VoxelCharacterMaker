@@ -128,6 +128,9 @@ var band: float = LowpolyHat.BAND
 var hang: Dictionary = {}
 ## An object's size in blocks, [across, deep, tall] (ObjectShape.MAX_BLOCKS at most each way): the space it takes.
 var blocks_size: Array = [1, 1, 1]
+## An object's moving pieces (ObjectShape.clean_piece: name, on, pivot, motion, axis, low, high); a part says which it
+## is in by its "piece" (none: the object's body, which does not move).
+var pieces: Array = []
 
 
 static func create(p_id: String, p_name: String, p_category: String = "other") -> GarmentItem:
@@ -548,10 +551,17 @@ func to_json() -> Dictionary:
 	if slot == HELD or slot == OBJECT or is_parts_hat():
 		var list: Array = []
 		for part in parts:
-			list.append(HeldItemShape.clean_part(part, roles[0] if not roles.is_empty() else DEFAULT_ROLE))
+			var clean := HeldItemShape.clean_part(part, roles[0] if not roles.is_empty() else DEFAULT_ROLE)
+			if slot == OBJECT and not String((part as Dictionary).get("piece", "")).is_empty():
+				clean["piece"] = String(part["piece"])
+			list.append(clean)
 		out["parts"] = list
 	if slot == OBJECT:
 		out["size"] = ObjectShape.clean_size(blocks_size)
+		var list2: Array = []
+		for piece in pieces:
+			list2.append(ObjectShape.clean_piece(piece))
+		out["pieces"] = list2
 	if is_parts_hat():
 		out["made_of_parts"] = true
 		out["band"] = band
@@ -642,6 +652,16 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 			for raw in raw_parts:
 				if raw is Dictionary:
 					item.parts.append(HeldItemShape.clean_part(raw, item.roles[0]))
+					var piece: Variant = raw.get("piece", "")
+					if p_slot == OBJECT and piece is String and not String(piece).is_empty():
+						item.parts[-1]["piece"] = String(piece)
+	if p_slot == OBJECT:                                                             # version 35
+		var raw_pieces: Variant = data.get("pieces", [])
+		if raw_pieces is Array:
+			for raw in raw_pieces:
+				if raw is Dictionary:
+					item.pieces.append(ObjectShape.clean_piece(raw))
+		ObjectShape.tidy(item)
 	if p_slot == HELD:
 		item.grip = HeldItemShape.clean_grip(data.get("grip", {}), true)
 		item.second_grip = HeldItemShape.clean_grip(data.get("second_grip", {}), false)

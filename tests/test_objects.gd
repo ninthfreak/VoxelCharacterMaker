@@ -25,7 +25,7 @@ static func run(t: TestReport) -> void:
 	# kept in the game file
 	var data := game.to_json()
 	t.check((data["objects"] as Dictionary).has("car") and not (data["held_items"] as Dictionary).has("car")
-		and (data["objects"]["car"] as Dictionary)["size"] == [2, 4, 2] and int(data["version"]) == 34,
+		and (data["objects"]["car"] as Dictionary)["size"] == [2, 4, 2] and int(data["version"]) >= 34,
 		"kept under objects, with its size in blocks: version 34")
 	car.blocks_size = [3, 4, 2]
 	car.name = "Wide car"
@@ -40,6 +40,8 @@ static func run(t: TestReport) -> void:
 	var old := GameFile.from_json(older)
 	t.check(old != null and old.item_ids_made_on(GarmentItem.OBJECT).size() == 2,
 		"an older file (before version 34) opens with the starter objects")
+
+	_pieces(t)
 
 	# a part standing out of its space is said, not refused
 	var phone := ObjectShape.starter("telephone")
@@ -60,16 +62,31 @@ static func run(t: TestReport) -> void:
 	var shapes := scene.find_children("*", "MeshInstance3D", true, false) if scene != null else []
 	var names: Array = []
 	var box := AABB()
-	if shapes.size() == 1:
-		var mesh := (shapes[0] as MeshInstance3D).mesh
-		box = mesh.get_aabb()
+	for shape in shapes:                                 # at rest each piece's node is only moved: its place adds up
+		var mesh := (shape as MeshInstance3D).mesh
+		var at := Vector3.ZERO
+		var node: Node = shape
+		while node != null and node != scene:
+			at += (node as Node3D).position
+			node = node.get_parent()
+		box = mesh.get_aabb() if names.is_empty() else box.merge(AABB(mesh.get_aabb().position + at, mesh.get_aabb().size))
+		if names.is_empty():
+			box.position += at
 		for s in mesh.get_surface_count():
-			names.append(mesh.surface_get_material(s).resource_name)
-	t.check(shapes.size() == 1 and names == ["paint", "glass", "tire"]
+			if not names.has(mesh.surface_get_material(s).resource_name):
+				names.append(mesh.surface_get_material(s).resource_name)
+	t.check(shapes.size() == 5 and names == ["paint", "glass", "tire"]
 		and box.position.x >= -1.5 - 1e-3 and box.end.x <= 1.5 + 1e-3 and box.position.y >= -1e-3
 		and box.position.z >= -2.0 - 1e-3 and box.end.z <= 2.0 + 1e-3 and box.end.y <= 2.0,
-		"read back by Godot's glTF reader: one shape, a surface for each color role named for it, in meters, inside "
-		+ "its space (3 across, 4 deep, 2 tall, standing on 0)", "%s %s" % [names, box])
+		"read back by Godot's glTF reader: a shape for the body and one for each wheel, a surface for each color role "
+		+ "named for it, in meters, inside its space (3 across, 4 deep, 2 tall, standing on 0)", "%s %s" % [names, box])
+	var steer: Node3D = scene.get_node_or_null("Front left steering") if scene != null else null
+	var wheel: Node3D = scene.get_node_or_null("Front left steering/Front left wheel") if scene != null else null
+	var tire: MeshInstance3D = wheel.find_children("*", "MeshInstance3D", false, false)[0] if wheel != null else null
+	t.check(steer != null and wheel != null and tire != null and steer.position.is_equal_approx(Vector3(-20, 7, -28)
+		/ 24.0) and wheel.position == Vector3.ZERO and tire.mesh.get_aabb().get_center().length() < 1e-3
+		and steer.basis == Basis.IDENTITY, "each piece is a node at its pivot (the front left wheel's steering at the "
+		+ "wheel's middle, the wheel on it), its parts around its node, not turned at rest")
 	if scene != null:
 		scene.free()
 	var facts: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("car.json")))
@@ -78,7 +95,61 @@ static func run(t: TestReport) -> void:
 		and (facts as Dictionary)["palettes"]["red"]["paint"] == {"color": "red 2", "value": "#b33831"},
 		"the .json says its size in blocks, its roles in order, and each palette's colors by name and value",
 		str(facts))
+	var said: Array = (facts as Dictionary).get("pieces", []) if facts is Dictionary else []
+	var front: Dictionary = said[2] if said.size() == 6 else {}
+	var front_wheel: Dictionary = said[3] if said.size() == 6 else {}
+	t.check(said.size() == 6 and front.get("name") == "Front left steering" and front.get("motion") == "hinge"
+		and front.get("axis") == [0.0, 1.0, 0.0] and front.get("low") == -30.0 and front.get("high") == 30.0
+		and front.get("units") == "degrees" and front_wheel.get("path") == "Front left steering/Front left wheel"
+		and front_wheel.get("axis") == [-1.0, 0.0, 0.0] and not front_wheel.has("low"),
+		"and each piece: what it sits on, its node's path, its pivot, how it moves, its axis in Godot's, a hinge's ends",
+		str(said.slice(2, 4)))
 	_clean(ProjectSettings.globalize_path(OUT))
+
+
+## Moving pieces: what they are, how they are kept, and how they move.
+static func _pieces(t: TestReport) -> void:
+	var car := ObjectShape.starter("car")
+	var tree := ObjectShape.piece_tree(car)
+	t.check(tree.size() == 6 and tree[2] == ["Front left steering", 0] and tree[3] == ["Front left wheel", 1]
+		and ObjectShape.parts_of(car, "Front left wheel").size() == 1 and ObjectShape.parts_of(car, "").size() == 3,
+		"the car has six pieces: four wheels that spin, the front two on steering hinges; its body is the rest", str(tree))
+	var phone := ObjectShape.starter("telephone")
+	t.check(phone.pieces.size() == 1 and String(phone.pieces[0]["motion"]) == ObjectShape.SPIN
+		and ObjectShape.parts_of(phone, "Dial") == [1], "the telephone's dial spins")
+	var back := GarmentItem.from_json("car", car.to_json(), GarmentItem.OBJECT)
+	t.check(back.pieces == car.pieces and back.to_json() == car.to_json()
+		and ObjectShape.piece_of_part(back.parts[4]) == "Front left wheel",
+		"pieces and the piece each part is in read back as they were")
+	var odd := ObjectShape.clean_piece({"name": "a/b.c", "motion": "wobble", "axis": "sideways", "low": 40, "high": -10})
+	t.check(odd["name"] == "abc" and odd["motion"] == ObjectShape.HINGE and odd["axis"] == "up" and odd["low"] == -10.0
+		and odd["high"] == 40.0, "a piece read from a file is set right: its name fit for a node, a hinge about up if "
+		+ "the file said neither, its ends in order", str(odd))
+	var messy := ObjectShape.make("x", "X")
+	messy.pieces = [ObjectShape.clean_piece({"name": "A", "on": "B"}), ObjectShape.clean_piece({"name": "B", "on": "A"}),
+		ObjectShape.clean_piece({"name": "A", "on": "nowhere"})]
+	messy.parts[0]["piece"] = "gone"
+	ObjectShape.tidy(messy)
+	var said := messy.pieces.map(func(p: Dictionary) -> Array: return [p["name"], p["on"]])
+	t.check(said == [["A", ""], ["B", "A"], ["A 2", ""]] and not (messy.parts[0] as Dictionary).has("piece"),
+		"tidied: names made unique, no ring of pieces on each other, nothing on a piece it lacks", str(said))
+
+	# how they move
+	var pivot := ObjectShape.pivot_of(car.pieces[ObjectShape.piece_index(car, "Front left steering")])
+	var steered := ObjectShape.moved(car, "Front left wheel", {"Front left steering": 90.0})
+	var spun := ObjectShape.moved(car, "Front left wheel", {"Front left wheel": 90.0})
+	t.check((steered * pivot).is_equal_approx(pivot) and (steered * (pivot + Vector3(0, -1, 0))).is_equal_approx(pivot
+		+ Vector3(1, 0, 0)), "steered a quarter turn, the front wheel turns with its steering about up, at its pivot")
+	t.check((spun * (pivot + Vector3(0, 0, 1))).is_equal_approx(pivot + Vector3(0, -1, 0)),
+		"spun a quarter turn, it turns about across: its top comes to the front")
+	var slide := ObjectShape.clean_piece({"name": "Drawer", "motion": "slide", "axis": "deep"})
+	var desk := ObjectShape.make("desk", "Desk")
+	desk.pieces = [slide]
+	t.check(slide["low"] == 0.0 and slide["high"] == 12.0 and ObjectShape.moved(desk, "Drawer", {"Drawer": -6.0})
+		* Vector3(1, 2, 3) == Vector3(1, -4, 3) and ObjectShape.try_reach(desk, slide) == [-24.0, 24.0],
+		"a slide moves along its axis (a new one 0 to half a meter), and is tried as far as the object reaches")
+	t.check(ObjectShape.part_moves(car, {"Front left steering": 30.0}).keys() == [4]
+		and ObjectShape.part_moves(car, {}).is_empty(), "only the parts on what moves are moved")
 
 
 static func _clean(folder: String) -> void:
@@ -140,5 +211,67 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(fresh != null and fresh.is_object() and fresh.blocks_size == [1, 1, 1] and fresh.parts.size() == 1
 		and fresh.roles.size() == 2, "New makes an object of one box, 1 block each way, in two roles")
 	t.check(rows.item_count == 3 and picture != null, "and it is in the list")
+	_pieces_tab(t, ed)
 	ed.show_tab("Items")
 	t.check(ed.items.view.item_stage.object_blocks == Vector3i.ZERO, "the Items tab still shows items without a space")
+
+
+## The Pieces page, as a person uses it: the list, a piece chosen, tried, an end set; a piece made, changed, deleted.
+static func _pieces_tab(t: TestReport, ed: CharacterEditor) -> void:
+	var tab := ed.objects
+	var stage := tab.view.item_stage
+	var panel := tab._pieces
+	tab.held.select("car")
+	tab.show_section("Pieces")
+	t.check(stage.mode == ItemStage.Mode.PIVOT and panel._list.item_count == 7
+		and panel._list.get_item_text(0).begins_with("Body") and panel._list.is_selected(0) and tab.piece_name == ""
+		and not panel._name.editable and panel._motions[0].disabled and panel._low.disabled
+		and panel._low.tooltip_text == PiecesPanel.BODY_ONLY and not panel._new.disabled,
+		"the Pieces page: the body and the car's six pieces; with the body chosen, a piece's controls are grayed out, "
+		+ "saying why")
+	var steps: int = ed.history._entries.size()
+	panel._list.item_selected.emit(3)                    # Front left steering
+	t.check(tab.piece_name == "Front left steering" and stage.piece.get("name") == "Front left steering"
+		and panel._name.text == "Front left steering" and panel._motions[0].button_pressed and panel._axes[2].button_pressed
+		and panel._ends.text == "Ends: -30° to 30°, at rest 0.",
+		"a piece chosen in the list: its name, a hinge about up, its ends",
+		panel._ends.text)
+	panel._try.value = 30.0
+	t.check(tab.try_value == 30.0 and stage.part_moves.has(4) and stage.part_moves.size() == 1
+		and panel._try_label.text == "30°" and ed.history._entries.size() == steps,
+		"Try turns it, and the wheel on it, in the view: nothing is saved")
+	panel._try.value = -20.0
+	(panel._low as Button).pressed.emit()
+	var piece := tab.chosen_piece()
+	t.check(float(piece["low"]) == -20.0 and float(piece["high"]) == 30.0 and ed.history._entries.size() == steps + 1
+		and tab.try_value == -20.0, "Low end here sets its low end where it is tried: one undo step")
+	tab.show_section("Object")
+	t.check(tab.try_value == 0.0 and stage.part_moves.is_empty() and stage.mode == ItemStage.Mode.PARTS,
+		"on another page every piece is back at rest")
+	ed.undo()
+	t.check(float(tab.held.item().pieces[2]["low"]) == -30.0, "undo puts the end back")
+
+	# a new piece: the telephone's handset, made to slide
+	tab.held.select("telephone")
+	tab.show_section("Pieces")
+	tab.select_part(2)
+	(panel._new as Button).pressed.emit()
+	var phone := tab.held.item()
+	var made := tab.chosen_piece()
+	t.check(phone.pieces.size() == 2 and tab.piece_name == "Piece" and ObjectShape.piece_of_part(phone.parts[2]) == "Piece"
+		and made.get("on") == "" and made.get("pivot") == [0.0, 1.5, 3.25],
+		"New piece makes a piece of the chosen part, on the body, its pivot in the part's middle", str(made))
+	(panel._motions[1] as Button).pressed.emit()
+	(panel._axes[2] as Button).pressed.emit()
+	t.check(String(tab.chosen_piece()["motion"]) == ObjectShape.SLIDE and String(tab.chosen_piece()["axis"]) == "up"
+		and panel._ends.text == "Ends: 0 m to 0.5 m, at rest 0." and panel._try.max_value == 24.0,
+		"Slide and Up: it slides up, half a meter at most, tried as far as the object is tall", panel._ends.text)
+	panel.rename("Handset")
+	t.check(tab.piece_name == "Handset" and ObjectShape.piece_of_part(phone.parts[2]) == "Handset",
+		"renamed, its part follows")
+	panel.rename("Dial")
+	t.check(tab.piece_name == "Handset", "a name another piece has is not taken")
+	(panel._delete as Button).pressed.emit()
+	t.check(phone.pieces.size() == 1 and not (phone.parts[2] as Dictionary).has("piece") and tab.piece_name == "",
+		"Delete piece puts its part back on the body")
+	tab.show_section("Object")

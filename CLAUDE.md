@@ -127,7 +127,8 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
 - **Objects** (owner, 2026-12; SPEC.md section 7.10): things in the world that are not blocks (a phone, a car), each
   parts with color roles and palettes in a space 1 to 8 blocks each way, made on the Objects tab and exported as
   `objects/<id>.glb` and `.json` (`core/object_glb.gd`). An object is a `GarmentItem` of slot `object`; no Python
-  twin. Moving pieces, spots and keyed clips are the next three steps.
+  twin. Its moving pieces (hinge, slide, spin about one of its three axes, nested) are made on the Pieces page and
+  exported as nodes at their pivots. Spots and keyed clips are the next two steps.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

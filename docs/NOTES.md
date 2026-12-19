@@ -5936,6 +5936,30 @@ Step 1 is built as SPEC.md 7.10 and section 8 say. Calls made on the way, for th
 - **Weak spots, not chased**: the black telephone is dark against the dark view; a palette list is in name order,
   so the car's first palette, the one its picture and `.glb` use, is "blue", not "red".
 
+## 4zzzzzz. Objects, step 2: moving pieces (owner, 2026-12)
+
+Planned to the owner before building (a Pieces page; hinge, slide, spin; nested; a Try slider; a node a piece in the
+`.glb`), and the owner said "Build step 2". Built as SPEC.md 7.10 and section 8 say. Calls made on the way:
+
+- **Only the object's three axes**, as planned. A piece is never turned at rest, so a tilted axis cannot be made by
+  nesting either. The telephone's dial, tilted in step 1, now lies flat so that it spins (the wedge under it is
+  gone): the first thing this limit cost.
+- **Ends are set by trying**: drag Try, then Low end here or High end here. Not by dragging the piece in the view.
+- **Try is a look**: not saved, not undone, and back at rest on leaving the page or on taking hold of the pivot, so
+  the pivot and the parts are only ever edited where they are at rest.
+- **On the Pieces page a click on a part only chooses it** (and its piece); a drag from a part turns the view.
+  Parts are moved on the Object page.
+- **One material a role, shared by every mesh**: the glTF reader renamed a second "tire" to "tire2"; shared, the
+  game has one material to recolor for each role.
+- **A piece's name is its node's name**: renaming one after the game uses it breaks the game's code that asks for
+  it (as a material's id). Not guarded.
+- **New piece takes the parts chosen in the view and sits on the piece chosen in the list**: to put a wheel on a
+  steering hinge, make the steering of the tire, then click the tire again (its piece, the steering, is chosen)
+  and make the wheel. Its pivot starts in the parts' middle.
+- **Weak spots, not chased**: the view is not framed again while a piece is tried (a slid roof can leave the
+  frame); a spin's Try shows a half turn each way; the glTF reader names each piece's mesh `shape2`, `shape3`
+  (its own renaming; the game finds a piece by its node).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

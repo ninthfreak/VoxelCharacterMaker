@@ -7,13 +7,12 @@ extends RefCounted
 ##
 ##   - `<name>.glb`: its shape, in Godot's axes and meters (x across, y up, front at -z; the origin the middle of its
 ##     floor), flat-shaded: a surface for each color role it uses, with a material named for the role, in the first
-##     palette's color. Written by Godot's own glTF writer, which will carry moving pieces and clips when objects have
-##     them.
-##   - `<name>.json`: what a .glb does not say: its name, its size in blocks, its roles in order, and every palette,
-##     each role's color by name and by value (the game recolors the role's material).
+##     palette's color. Its moving pieces are nodes, each at its pivot, nested as they sit on each other (scene_of).
+##     Written by Godot's own glTF writer.
+##   - `<name>.json`: what a .glb does not say: its name, its size in blocks, its roles in order, every palette (each
+##     role's color by name and by value: the game recolors the role's material), and how each piece moves.
 ##
-## Unlike a block's, an object's file is not under PrismCraft's contract: it has colors, and it will have moving
-## pieces. Nothing is refused for a part outside its space (ObjectShape.parts_outside says it, on the tab).
+## Unlike a block's, an object's file is not under PrismCraft's contract: it has colors and moving pieces. Nothing is refused for a part outside its space (ObjectShape.parts_outside says it, on the tab).
 
 const FOLDER := "objects"
 const GENERATOR := "VoxelCharacterMaker objects"
@@ -24,18 +23,72 @@ static func base_name(id: String) -> String:
 	return id.replace("_", "-")
 
 
-## The object as a scene: a Node3D named for its id, holding one MeshInstance3D, "shape".
+## The object as a scene: a Node3D named for its id, holding its body as a MeshInstance3D, "shape" (the parts in no
+## piece), and a Node3D for each piece that sits on the body, named for it, at its pivot; each of those holds its own
+## parts as a "shape" (vertices from its pivot) and a Node3D for each piece that sits on it, and so on. At rest a
+## piece's node is only moved, never turned: the game turns or slides it about its own place (facts_of says how).
 static func scene_of(it: GarmentItem) -> Node3D:
 	var colors := BlockThumb.colors_of(it)
+	var polys := HeldItemShape.polygons(it, colors)
+	var materials := {}                                  # one material a role, shared by every piece: one to recolor
+	for role in it.roles:
+		var material := StandardMaterial3D.new()
+		material.resource_name = role
+		material.albedo_color = colors.get(role, Color.GRAY)
+		materials[role] = material
+	var root := Node3D.new()
+	root.name = base_name(it.id)
+	var body := _shape_of(it, polys, materials, "", Vector3.ZERO)
+	if body != null:
+		root.add_child(body)
+	_add_pieces(it, polys, materials, root, "", Vector3.ZERO)
+	_own(root, root)
+	return root
+
+
+static func _own(node: Node, root: Node) -> void:
+	for child in node.get_children():
+		child.owner = root
+		_own(child, root)
+
+
+static func _add_pieces(it: GarmentItem, polys: Array, materials: Dictionary, parent: Node3D, on: String,
+		at: Vector3) -> void:
+	for name in ObjectShape.pieces_on(it, on):
+		var piece: Dictionary = it.pieces[ObjectShape.piece_index(it, name)]
+		var pivot := ObjectShape.pivot_of(piece)
+		var node := Node3D.new()
+		node.name = name
+		node.position = to_godot(pivot - at)
+		parent.add_child(node)
+		var shape := _shape_of(it, polys, materials, name, pivot)
+		if shape != null:
+			node.add_child(shape)
+		_add_pieces(it, polys, materials, node, name, pivot)
+
+
+## A way or a place in the figure's units as Godot has it, in meters (BlockShape.godot_point).
+static func to_godot(v: Vector3) -> Vector3:
+	return Vector3(-v.x, v.z, v.y) * FigureAxes.UNIT
+
+
+## A piece's parts ("": the body's) as one MeshInstance3D, "shape", from its pivot: a surface for each color role, in
+## the roles' own order, with the role's material (materials: role -> it). Null if it has none.
+static func _shape_of(it: GarmentItem, polys: Array, materials: Dictionary, piece: String, pivot: Vector3) \
+		-> MeshInstance3D:
+	var from := to_godot(pivot)
 	var by_role := {}                                    # role -> [verts, normals, indices]
-	for q in HeldItemShape.polygons(it, colors):
-		var role := String((it.parts[int(q["part"])] as Dictionary).get("role", ""))
+	for q in polys:
+		var part: Dictionary = it.parts[int(q["part"])]
+		if ObjectShape.piece_of_part(part) != piece:
+			continue
+		var role := String(part.get("role", ""))
 		if not by_role.has(role):
 			by_role[role] = [PackedVector3Array(), PackedVector3Array(), PackedInt32Array()]
 		var flat: PackedFloat64Array = q["pts"]
 		var corners := PackedVector3Array()
 		for k in flat.size() / 3:
-			corners.append(BlockShape.godot_point(flat, 3 * k))
+			corners.append(BlockShape.godot_point(flat, 3 * k) - from)
 		var normal := Vector3.ZERO                        # Newell's, as BlockShape.faces
 		for k in corners.size():
 			var a := corners[k]
@@ -55,8 +108,10 @@ static func scene_of(it: GarmentItem) -> Node3D:
 		for i in range(1, corners.size() - 1):           # Godot's front is clockwise: laid the other way round
 			indices.append_array(PackedInt32Array([base, base + i + 1, base + i]))
 		by_role[role] = [verts, normals, indices]
+	if by_role.is_empty():
+		return null
 	var mesh := ArrayMesh.new()
-	for role in it.roles:                                # in the roles' own order
+	for role in it.roles:
 		if not by_role.has(role):
 			continue
 		var lists: Array = by_role[role]
@@ -66,19 +121,47 @@ static func scene_of(it: GarmentItem) -> Node3D:
 		arrays[Mesh.ARRAY_NORMAL] = lists[1]
 		arrays[Mesh.ARRAY_INDEX] = lists[2]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		var material := StandardMaterial3D.new()
-		material.resource_name = role
-		material.albedo_color = colors.get(role, Color.GRAY)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, material)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, materials[role])
 		mesh.surface_set_name(mesh.get_surface_count() - 1, role)
-	var root := Node3D.new()
-	root.name = base_name(it.id)
 	var shape := MeshInstance3D.new()
 	shape.name = "shape"
 	shape.mesh = mesh
-	root.add_child(shape)
-	shape.owner = root
-	return root
+	return shape
+
+
+## What the .json says of each piece, each after what it sits on: its name, what it sits on ("" the body), its node's
+## path from the object's own node, its pivot (Godot's axes, meters, from the object's origin), how it moves, the
+## axis it moves about or along (Godot's axes; a turn goes the right-hand way about it, as Basis(axis, angle) does),
+## and, for a hinge or a slide, its ends (degrees, or meters) about its place at rest, 0.
+static func pieces_of(it: GarmentItem) -> Array:
+	var out: Array = []
+	var paths := {"": ""}
+	for entry in ObjectShape.piece_tree(it):
+		var name := String(entry[0])
+		var piece: Dictionary = it.pieces[ObjectShape.piece_index(it, name)]
+		var on := String(piece["on"])
+		paths[name] = name if on.is_empty() else String(paths[on]) + "/" + name
+		var pivot := to_godot(ObjectShape.pivot_of(piece))
+		var way := to_godot(ObjectShape.axis_way(piece)) / FigureAxes.UNIT
+		var facts := {"name": name, "on": on, "path": paths[name], "pivot": [_r(pivot.x), _r(pivot.y), _r(pivot.z)],
+			"motion": String(piece["motion"]), "axis": [_r(way.x), _r(way.y), _r(way.z)]}
+		match String(piece["motion"]):
+			ObjectShape.HINGE:
+				facts["low"] = _r(float(piece["low"]))
+				facts["high"] = _r(float(piece["high"]))
+				facts["units"] = "degrees"
+			ObjectShape.SLIDE:
+				facts["low"] = _r(float(piece["low"]) * FigureAxes.UNIT)
+				facts["high"] = _r(float(piece["high"]) * FigureAxes.UNIT)
+				facts["units"] = "meters"
+		out.append(facts)
+	return out
+
+
+## A number kept to six places (no float dust, such as -0.0 or 0.30000000000000004, in the file).
+static func _r(v: float) -> float:
+	var out := snappedf(v, 0.000001)
+	return 0.0 if out == 0.0 else out
 
 
 ## What the .json beside the .glb says.
@@ -95,7 +178,7 @@ static func facts_of(it: GarmentItem) -> Dictionary:
 		palettes[String(palette)] = out
 	return {"generator": GENERATOR, "id": it.id, "name": it.name,
 		"size": {"across": size[0], "deep": size[1], "tall": size[2]},
-		"roles": Array(it.roles), "first_palette": it.first_palette(), "palettes": palettes}
+		"roles": Array(it.roles), "first_palette": it.first_palette(), "palettes": palettes, "pieces": pieces_of(it)}
 
 
 ## Write an object's two files into a folder. Returns "" or what went wrong.

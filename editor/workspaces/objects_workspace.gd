@@ -7,19 +7,28 @@ extends ItemsWorkspace
 ## parts, handles, numbers, keys and colors (roles and palettes: a red car and a blue car are one object). It stands
 ## in its space, a box of whole blocks drawn round it, set on the Object page: across, deep and tall, a click each.
 ##
-## Not yet (owner, 2026-12; built in steps): moving pieces, the spots where people use it or sit in it, and keyed
-## clips. File > Export blocks and objects writes each object as a .glb and a .json into the game's objects/ folder
-## (ObjectGlb).
+## On the Pieces page it is given moving pieces (PiecesPanel): a click on a part chooses it and its piece, the
+## piece's pivot is a diamond to drag, and Try moves the piece in the view (only to see it; it is not saved, and every
+## piece is back at rest on leaving the page, or as soon as the pivot is taken hold of).
+##
+## Not yet (owner, 2026-12; built in steps): the spots where people use it or sit in it, and keyed clips. File >
+## Export blocks and objects writes each object as a .glb and a .json into the game's objects/ folder (ObjectGlb).
 
 const HINT_OBJECT := "Drag a part: move.   Pull a square: size.   Drag the ring: turn.   Shift+click: choose more." \
 	+ "   Drag empty space: turn the view."
 const OBJECT_CENTER_TIPS: Array[String] = ["Put the chosen part on the object's middle, across (x 0)",
 	"Put the chosen part on the object's middle, front to back (y 0)",
 	"Put the chosen part on the floor's height (z 0)"]
+const HINT_PIECES := "Click a part: choose it and its piece.   Shift+click: choose more.   Drag the diamond: move " \
+	+ "the pivot.   Drag anywhere else: turn the view."
 const OUTSIDE_NOTE := "Part %s stands out of the object's space."
 
 var _object: ObjectPanel = null
 var _note: Label = null
+var _pieces: PiecesPanel = null
+## The piece chosen on the Pieces page ("": the body), and how far it is being tried (degrees, or units for a slide).
+var piece_name := ""
+var try_value := 0.0
 
 
 func title() -> String:
@@ -35,6 +44,8 @@ func _build() -> void:
 	held.changed.connect(func() -> void:
 		part = 0
 		also = []
+		piece_name = ""
+		try_value = 0.0
 		rebuild())
 	var stage := view.item_stage
 	stage.selection_changed.connect(func(index: int, others: Array) -> void: select_part(index, others))
@@ -43,6 +54,7 @@ func _build() -> void:
 		editor.commit(label, self, merge)
 		edited.emit(self))
 	stage.delete_requested.connect(delete_chosen)
+	stage.rest_requested.connect(rest)
 	_build_toolbar()
 	_hint.text = HINT_OBJECT
 	_keys.text = HINT_KEYS
@@ -55,10 +67,72 @@ func _build() -> void:
 	_parts = add_panel(PartsPanel.new(), held, page("Object")) as PartsPanel
 	_drawing = add_panel(DrawingPanel.new(), held, page("Drawing")) as DrawingPanel
 	add_panel(ColorPanel.new(), held, page("Colors"))
+	_pieces = add_panel(PiecesPanel.new(), held, page("Pieces")) as PiecesPanel
 	_note = Label.new()
 	_note.add_theme_color_override("font_color", Color8(240, 200, 120))
 	top.add_child(_note)
 	start_fresh()
+
+
+## The piece chosen on the Pieces page, edited in place; {} for the body.
+func chosen_piece() -> Dictionary:
+	var it := held.item()
+	var i := ObjectShape.piece_index(it, piece_name) if it != null else -1
+	return it.pieces[i] if i >= 0 else {}
+
+
+## Choose a piece in the list ("": the body). Its parts are chosen with it, if it has any; it is at rest.
+func choose_piece(name: String) -> void:
+	piece_name = name
+	try_value = 0.0
+	var it := held.item()
+	var parts := ObjectShape.parts_of(it, name) if it != null and not name.is_empty() else []
+	if not parts.is_empty():
+		part = int(parts[0])
+		also = parts.slice(1)
+	_refresh_panels()
+	rebuild()
+
+
+## Move the chosen piece this far, to see it: only the view changes.
+func try_piece(value: float) -> void:
+	try_value = value
+	rebuild()
+
+
+## Every piece back at rest.
+func rest() -> void:
+	if try_value == 0.0:
+		return
+	try_value = 0.0
+	if _pieces != null:
+		_pieces.refresh()
+	rebuild()
+
+
+## A part chosen in the view: on the Pieces page, a plain click chooses its piece too (Shift+click leaves it).
+func select_part(index: int, others: Array = []) -> void:
+	var it := held.item()
+	if section() == "Pieces" and others.is_empty() and it != null and index >= 0 and index < it.parts.size():
+		var name := ObjectShape.piece_of_part(it.parts[index])
+		if name != piece_name:
+			piece_name = name
+			try_value = 0.0
+	super.select_part(index, others)
+
+
+func _refresh_panels() -> void:
+	super._refresh_panels()
+	if _pieces != null:
+		_pieces.refresh()
+
+
+## Another page: every piece back at rest.
+func _on_section() -> void:
+	try_value = 0.0
+	if _pieces != null:
+		_pieces.refresh()
+	rebuild()
 
 
 func add_tip(kind: String) -> String:
@@ -84,12 +158,14 @@ func _show_what_applies() -> void:
 	set_bar_used(false, "An object has no body, head or pose.")
 	for tool in _tools:
 		tool.disabled = false
+	var pieces := stage_mode() == ItemStage.Mode.PIVOT
+	_hint.text = HINT_PIECES if pieces else HINT_OBJECT
 	var outside := ObjectShape.parts_outside(it) if it != null else []
 	var names: Array[String] = []
 	for i in outside:
 		names.append(str(int(i) + 1))
 	_note.text = OUTSIDE_NOTE % ", ".join(names) if not outside.is_empty() else ""
-	_keys.modulate = Color.WHITE
+	_keys.modulate = Color(1, 1, 1, 0.4) if pieces else Color.WHITE     # the keys move parts: not on this page
 
 
 func is_hat() -> bool:
@@ -107,7 +183,7 @@ func start_fresh() -> void:
 
 
 func stage_mode() -> int:
-	return ItemStage.Mode.PARTS
+	return ItemStage.Mode.PIVOT if section() == "Pieces" else ItemStage.Mode.PARTS
 
 
 func uses_character() -> bool:
@@ -131,16 +207,24 @@ func rebuild() -> void:
 	var it := held.item()
 	if it == null:
 		stage.object_blocks = Vector3i.ONE
+		stage.piece = {}
+		stage.part_moves = {}
 		_shown_id = ""
 		view.show_item(null, {}, -1, ItemStage.Mode.PARTS)
 		_show_status()
 		return
 	var size := ObjectShape.clean_size(it.blocks_size)
 	stage.object_blocks = Vector3i(size[0], size[1], size[2])
+	var piece := chosen_piece() if stage_mode() == ItemStage.Mode.PIVOT else {}
+	var values := {piece_name: try_value} if not piece.is_empty() and try_value != 0.0 else {}
+	stage.piece = piece
+	stage.pivot_at = ObjectShape.moved(it, piece_name, values) * ObjectShape.pivot_of(piece) if not piece.is_empty() \
+		else Vector3.ZERO
+	stage.part_moves = ObjectShape.part_moves(it, values)
 	var colors := {}
 	for role in it.roles:
 		colors[role] = editor.game_file.tones_for(it.id, held.palette, role)[1]
-	view.show_item(it, colors, part, ItemStage.Mode.PARTS, it.id != _shown_id, also)
+	view.show_item(it, colors, part, stage_mode(), it.id != _shown_id, also)
 	_shown_id = it.id
 	_show_status()
 
@@ -157,9 +241,11 @@ func _show_status() -> void:
 		what = "   |   part %d chosen: %s, %s wide, %s deep, %s tall%s" % [part + 1,
 			HeldItemShape.kind_name(String(p["kind"])).to_lower(), _num(p["size"][0]), _num(p["size"][1]),
 			_num(p["size"][2]), "" if also.is_empty() else ", and %d more" % also.size()]
-	editor.show_status_line(self, "%s (%s.glb)   |   %d by %d by %d blocks   |   %d part%s, %d triangles%s" % [it.name,
+	var pieces := "" if it.pieces.is_empty() else ", %d moving piece%s" % [it.pieces.size(),
+		"" if it.pieces.size() == 1 else "s"]
+	editor.show_status_line(self, "%s (%s.glb)   |   %d by %d by %d blocks   |   %d part%s%s, %d triangles%s" % [it.name,
 		ObjectGlb.base_name(it.id), size[0], size[1], size[2], it.parts.size(), "" if it.parts.size() == 1 else "s",
-		ObjectShape.triangle_count(it), what], "")
+		pieces, ObjectShape.triangle_count(it), what], "")
 
 
 func status_extra() -> String:
@@ -176,4 +262,7 @@ func refresh() -> void:
 	elif part < 0 or part >= it.parts.size():
 		part = 0 if not it.parts.is_empty() else -1
 	also = chosen().slice(1)
+	if it == null or (not piece_name.is_empty() and ObjectShape.piece_index(it, piece_name) < 0):
+		piece_name = ""                                  # undone, or renamed back: the body
+		try_value = 0.0
 	refresh_bar()

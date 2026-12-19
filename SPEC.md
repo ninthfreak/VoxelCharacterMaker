@@ -1376,8 +1376,8 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
 The owner: "I need objects in the world that aren't held by people, but aren't blocks either. They'll take up a
 space of at least 1 but often multiple blocks, can often be interacted with, and will have the ability to animate
 in different ways. Examples are vehicles, major appliances, anti-aircraft guns, land-line telephones." Built in four
-steps (owner chose all four): **1. the Objects tab** (built), 2. moving pieces (groups of parts on a pivot: hinge,
-slide or spin, with limits), 3. spots (use spots and seats), 4. keyed clips (a timeline; clips go into the `.glb`).
+steps (owner chose all four): **1. the Objects tab** (built), **2. moving pieces** (built), 3. spots (use spots and
+seats), 4. keyed clips (a timeline; clips go into the `.glb`).
 
 - **An object is parts and colors** (`core/object_shape.gd`): the held items' parts (7.5), color roles and
   palettes, as a held item has them (an object is not the person's, so it carries its own colors). Kept as a
@@ -1387,11 +1387,23 @@ slide or spin, with limits), 3. spots (use spots and seats), 4. keyed clips (a t
   12·across, y from -12·deep to 12·deep, z from 0 to 24·tall: the origin is the middle of the floor, and the
   front faces -y (-z in Godot), as a figure's does. A part outside the space is said, not refused: a car's mirror
   may stand out of its cells.
+- **Moving pieces** (step 2): a piece is some of the object's parts that move together, one way: a **hinge**
+  turns about its pivot between two ends (a door, a barrel), a **slide** moves along its axis between two ends (a
+  drawer), a **spin** turns all the way round (a wheel, a dial). The axis is one of the object's three: across,
+  deep or up (a tilted axis is not had; a piece is never turned at rest). A piece sits on the body (the parts in no
+  piece, which never move) or on another piece, and moves with it: the car's front wheels spin on steering hinges.
+  As built, a piece is at rest, 0; a hinge's ends are degrees, a slide's units (meters in the `.json`). Kept in the
+  file as the object's `"pieces"`, `[{"name", "on", "pivot", "motion", "axis", "low", "high"}]`, and a part's
+  `"piece"` (version 35). A piece's name is its node's name in the game: it is unique in the object, and loses `.
+  : @ / \ " %`. A turn goes the right-hand way about the axis.
 - **Exported for the game** (`core/object_glb.gd`): with the blocks and materials, into the chosen folder's
-  `objects/`: `<id>.glb` (id with hyphens; one mesh, a surface for each color role used, in role order, its
-  material named for the role and colored from the first palette) and `<id>.json` beside it, with the name, size,
-  roles and every palette by color name and value, for the game to recolor. Written with Godot's own glTF writer.
-  Only an object with no parts is not written.
+  `objects/`: `<id>.glb` (id with hyphens) and `<id>.json` beside it. In the `.glb` the body is a mesh, `shape`,
+  and each piece a node named for it, at its pivot, holding its own parts as a mesh and the pieces that sit on it;
+  at rest a node is only moved, never turned, so the game turns or slides it about its own place. Each mesh has a
+  surface for each color role it uses, and every mesh shares one material a role, named for it and colored from
+  the first palette. The `.json` has the name, size, roles, every palette by color name and value (for the game to
+  recolor), and each piece: what it sits on, its node's path, its pivot, how it moves, its axis (Godot's axes) and
+  a hinge's or a slide's ends. Written with Godot's own glTF writer. Only an object with no parts is not written.
 - **No Python twin**: an object is not a character.
 
 ---
@@ -1494,6 +1506,15 @@ Features (roughly in priority order):
   undo; the space is drawn as lines, the block edges fainter. The list shows a small picture of each in its first
   palette, with its size and parts. New makes a 1 by 1 by 1 object of one box. A part out of the space is said in
   a line above the list. The bar's Body, Head and Pose are grayed out ("An object has no body, head or pose.").
+  The **Pieces** page lists the body and the pieces, each under what it sits on. A click on a part in the view
+  chooses it and its piece (Shift+click chooses more, a drag turns the view); **New piece** makes a piece of the
+  chosen parts on the piece chosen in the list, its pivot in their middle; **Put chosen parts in it**; **Delete
+  piece** gives its parts and pieces to what it sat on. For the chosen piece: its name, **Sits on**, **Moves**
+  (Hinge, Slide, Spin) and **Axis** (Across, Deep, Up), a click each; **Try**, a slider that moves it in the view
+  (a look only, not saved; every piece is back at rest on leaving the page, or as soon as the pivot is taken
+  hold of); **Low end here** and **High end here**, which set an end where it is tried; and the pivot's numbers for
+  fine work. The pivot is a diamond in the view, dragged, with a line along the axis. With the body chosen, what
+  is a piece's is grayed out, saying why; a spin's ends too.
 - **Animation clips are brought in on the Animations tab** (`editor/workspaces/animations_workspace.gd`; owner,
   2026-12; `docs/NOTES.md` 4zzzzu). They are not made there: a clip comes from a motion file, or is one of the six
   keyed in code.
