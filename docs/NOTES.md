@@ -6097,7 +6097,8 @@ hundred, and they need to be able to switch between them all by an external comm
   rename, as there is none for clips.
 - **Which pixels are lit**: with any see-through pixel, the solid ones; with none, the dark ones. So a drawing on
   a see-through ground and a black-on-white scan both work without a setting. Color in the PNG is not kept: a
-  pixel is lit or not.
+  pixel is lit or not. The owner draws on a see-through ground (owner, 2026-12); a pixel at least half solid is
+  lit, so soft edges split there.
 - **Any square size from 4 to 64**, scaled pixel for pixel to the slot, nearest-neighbor: no setting for it. Drawn
   at the slot's size it is exact; at another size, lines can thicken or drop out. The editor does not warn.
 - **The sign remembers icons, not only pixels**, so the game can ask what a sign shows, a save keeps names (a
