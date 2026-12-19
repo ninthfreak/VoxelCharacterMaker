@@ -26,6 +26,8 @@ extends RefCounted
 ## about up only (0: facing the object's front, -y; 90: its left, +x). A stand spot's place is where the feet stand; a
 ## seat's is on the seat, where the hips sit (seat_point: every body sits on it, whatever its size). A spot sits on the
 ## body or on a piece, and moves with it: a gunner's seat turns with the gun.
+##
+## Keyed clips (owner, 2026-12): its pieces moved over time, played by name (ObjectClips).
 
 const MAX_BLOCKS := 8                   ## the most blocks an object takes each way
 const OUTSIDE_BY := 0.01                ## how far past its space a corner may be before a part is said to reach out
@@ -120,6 +122,9 @@ static func starter(id: String) -> GarmentItem:
 			it.parts[1]["piece"] = "Dial"   # the dial spins (it lies flat: a piece turns about one of three axes)
 			it.pieces = [_piece("Dial", "", [0.0, -1.4, 2.75], SPIN, "up")]
 			it.spots = [_spot("Caller", STAND, "", [0.0, -20.0, 0.0], 180.0)]      # in front of it, facing it
+			# a number dialed: the dial turned clockwise, seen from above (the left-hand way about up), and back
+			it.clips = [ObjectClips.clean_clip({"name": "Dial", "length": 1.5,
+				"keys": {"Dial": [[0.0, 0.0], [0.5, -270.0], [1.5, 0.0]]}})]
 		"car":                          # a small car, 2 blocks across, 4 long and 2 tall, its front at -y
 			it.blocks_size = [2, 4, 2]
 			it.roles = ["paint", "glass", "tire"]
@@ -149,6 +154,17 @@ static func starter(id: String) -> GarmentItem:
 			it.spots = [_spot("Driver", SEAT, "", [9.0, 4.0, 9.0], 0.0),
 				_spot("Passenger", SEAT, "", [-9.0, 4.0, 9.0], 0.0),
 				_spot("Driver door", STAND, "", [32.0, 4.0, 0.0], 270.0)]
+			# driving forward: each wheel a whole turn a second, its top going to the front (-y), the right-hand way
+			# about across; turning left: the front wheels steered to the car's left (+x), held, and back
+			var drive := {}
+			var steer := {}
+			for piece in it.pieces:
+				if String(piece["motion"]) == SPIN:
+					drive[piece["name"]] = [[0.0, 0.0], [1.0, 360.0]]
+				else:
+					steer[piece["name"]] = [[0.0, 0.0], [0.5, 30.0], [1.5, 30.0], [2.0, 0.0]]
+			it.clips = [ObjectClips.clean_clip({"name": "Drive", "length": 1.0, "loop": true, "keys": drive}),
+				ObjectClips.clean_clip({"name": "Turn left", "length": 2.0, "keys": steer})]
 	return it
 
 
@@ -329,6 +345,7 @@ static func tidy(it: GarmentItem) -> void:
 	for part in it.parts:
 		if (part as Dictionary).has("piece") and not seen.has(String(part["piece"])):
 			(part as Dictionary).erase("piece")
+	ObjectClips.tidy(it)
 
 
 ## base, or "base 2", "base 3" ... if that is taken; the name is then taken.

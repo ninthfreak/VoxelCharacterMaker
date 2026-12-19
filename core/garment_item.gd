@@ -134,6 +134,8 @@ var pieces: Array = []
 ## An object's spots, where a person stands to use it or sits on it (ObjectShape.clean_spot: name, kind, on, place,
 ## facing).
 var spots: Array = []
+## An object's keyed clips (ObjectClips.clean_clip: name, length, loop, keys for its pieces).
+var clips: Array = []
 
 
 static func create(p_id: String, p_name: String, p_category: String = "other") -> GarmentItem:
@@ -569,6 +571,10 @@ func to_json() -> Dictionary:
 		for spot in spots:
 			list3.append(ObjectShape.clean_spot(spot))
 		out["spots"] = list3
+		var list4: Array = []
+		for clip in clips:
+			list4.append(ObjectClips.clean_clip(clip))
+		out["clips"] = list4
 	if is_parts_hat():
 		out["made_of_parts"] = true
 		out["band"] = band
@@ -673,6 +679,11 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 			for raw in raw_spots:
 				if raw is Dictionary:
 					item.spots.append(ObjectShape.clean_spot(raw))
+		var raw_clips: Variant = data.get("clips", [])                            # version 37
+		if raw_clips is Array:
+			for raw in raw_clips:
+				if raw is Dictionary:
+					item.clips.append(ObjectClips.clean_clip(raw))
 		ObjectShape.tidy(item)
 	if p_slot == HELD:
 		item.grip = HeldItemShape.clean_grip(data.get("grip", {}), true)

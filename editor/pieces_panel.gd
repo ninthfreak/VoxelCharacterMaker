@@ -205,6 +205,7 @@ func delete_piece() -> void:
 		if String(piece["on"]) == name:
 			piece["on"] = on
 	it.pieces.remove_at(i)
+	ObjectClips.drop_piece(it, name)
 	tab().piece_name = on
 	tab().try_value = 0.0
 	commit("Delete piece %s" % name)
@@ -228,6 +229,7 @@ func rename(text: String) -> void:
 		refresh()
 		return
 	piece["name"] = name
+	ObjectClips.rename_piece(it, old, name)
 	for p in it.parts:
 		if ObjectShape.piece_of_part(p) == old:
 			p["piece"] = name

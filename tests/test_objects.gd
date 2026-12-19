@@ -43,6 +43,7 @@ static func run(t: TestReport) -> void:
 
 	_pieces(t)
 	_spots(t)
+	_clips(t)
 
 	# a part standing out of its space is said, not refused
 	var phone := ObjectShape.starter("telephone")
@@ -96,6 +97,22 @@ static func run(t: TestReport) -> void:
 		"each spot is an empty node at its place, its -z the way a person there faces (the driver's door faces the "
 		+ "car's right, Godot's +x, toward the car)", "%s %s" % [driver.transform if driver else null,
 		door.transform if door else null])
+	var player: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false).front() \
+		if scene != null and not scene.find_children("*", "AnimationPlayer", true, false).is_empty() else null
+	var turn: Animation = player.get_animation("Turn left") if player != null and player.has_animation("Turn left") \
+		else null
+	var steer_track := turn.find_track(NodePath("Front left steering"), Animation.TYPE_ROTATION_3D) if turn else -1
+	t.check(player != null and player.get_animation_list().size() == 2 and turn != null and turn.length == 2.0
+		and turn.get_track_count() == 2 and steer_track >= 0 and Basis(turn.rotation_track_interpolate(steer_track,
+		1.0)).is_equal_approx(Basis(Vector3.UP, deg_to_rad(30.0))), "each clip is an animation of its name: Turn left "
+		+ "turns the front wheels' steering nodes, 30 degrees about up (toward the car's left) after half a second",
+		str(player.get_animation_list() if player else []))
+	var drive: Animation = player.get_animation("Drive") if player != null and player.has_animation("Drive") else null
+	var wheel_track := drive.find_track(NodePath("Back left wheel"), Animation.TYPE_ROTATION_3D) if drive else -1
+	t.check(drive != null and drive.get_track_count() == 4 and wheel_track >= 0
+		and Basis(drive.rotation_track_interpolate(wheel_track, 0.5)).is_equal_approx(Basis(Vector3(-1, 0, 0), PI))
+		and Basis(drive.rotation_track_interpolate(wheel_track, 0.75)).is_equal_approx(Basis(Vector3(-1, 0, 0),
+		1.5 * PI)), "Drive turns each wheel all the way round, the long way as keyed (written out frame by frame)")
 	if scene != null:
 		scene.free()
 	var facts: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("car.json")))
@@ -118,7 +135,64 @@ static func run(t: TestReport) -> void:
 		"place": [-0.375, 0.375, 0.166667], "facing": 0.0} and spots[2]["kind"] == "stand"
 		and spots[2]["facing"] == 270.0, "and each spot: its kind, what it sits on, its node's path, its place in "
 		+ "Godot's axes and meters, its facing in degrees", str(spots))
+	var clips: Array = (facts as Dictionary).get("clips", []) if facts is Dictionary else []
+	t.check(clips.size() == 2 and clips[0]["name"] == "Drive" and clips[0]["loop"] == true and clips[0]["length"] == 1.0
+		and (clips[0]["pieces"] as Array).size() == 4 and clips[1]["loop"] == false
+		and clips[1]["pieces"] == ["Front right steering", "Front left steering"],
+		"and each clip: its length, whether it loops (a .glb does not say), the pieces it moves", str(clips))
 	_clean(ProjectSettings.globalize_path(OUT))
+
+
+## Keyed clips: an object's pieces moved over time.
+static func _clips(t: TestReport) -> void:
+	var car := ObjectShape.starter("car")
+	var phone := ObjectShape.starter("telephone")
+	t.check(car.clips.size() == 2 and car.clips[0]["name"] == "Drive" and bool(car.clips[0]["loop"])
+		and (car.clips[0]["keys"] as Dictionary).size() == 4 and car.clips[1]["name"] == "Turn left"
+		and phone.clips.size() == 1 and phone.clips[0]["name"] == "Dial",
+		"the car has Drive (its wheels, looping) and Turn left; the telephone Dial")
+	var back := GarmentItem.from_json("car", car.to_json(), GarmentItem.OBJECT)
+	t.check(back.clips == car.clips and back.to_json() == car.to_json(), "clips read back as they were")
+	var odd := ObjectClips.clean_clip({"name": "a/b,c", "length": 99, "loop": 1, "keys": {"Dial": [[0.04, 5],
+		[0.5, "x"], [80, 1], [-1, 2], "z", [0.0, 7]], "None": "q"}})
+	t.check(odd == {"name": "abc", "length": 60.0, "loop": true, "keys": {"Dial": [[0.0, 7.0], [0.5, 0.0]]}}
+		and ObjectClips.clean_clip({})["length"] == ObjectClips.NEW_LENGTH,
+		"a clip read from a file is set right: a name fit for an animation, the length within 60 seconds, keys on "
+		+ "the tenth of a second, in order, one at a time, none past the end", str(odd))
+	var turn: Dictionary = car.clips[1]
+	t.check(is_equal_approx(ObjectClips.keyed_value(turn, "Front left steering", 0.25), 15.0)
+		and ObjectClips.keyed_value(turn, "Front left steering", 1.0) == 30.0
+		and ObjectClips.keyed_value(turn, "Front left steering", 9.0) == 0.0
+		and ObjectClips.keyed_value(turn, "Back left wheel", 1.0) == 0.0,
+		"a piece's value between two keys goes at a steady speed; it holds after its last; one not keyed stays at rest")
+	var steer: Dictionary = car.pieces[ObjectShape.piece_index(car, "Front left steering")]
+	ObjectClips.set_key(turn, "Front left steering", 1.04, 80.0)
+	t.check(ObjectClips.values_at(car, turn, 1.0)["Front left steering"] == float(steer["high"])
+		and (turn["keys"]["Front left steering"] as Array).size() == 5,
+		"a key set at a time between its keys is added (on the tenth of a second); a hinge plays between its ends")
+	ObjectClips.set_key(turn, "Front left steering", 1.0, 20.0)
+	t.check((turn["keys"]["Front left steering"] as Array).size() == 5
+		and ObjectClips.keyed_value(turn, "Front left steering", 1.0) == 20.0, "a key set where one is sets that one")
+	t.check(ObjectClips.move_key(turn, "Front left steering", 1.5, 0.5) == 0.5
+		and (turn["keys"]["Front left steering"] as Array).size() == 4
+		and ObjectClips.remove_key(turn, "Front left steering", 0.5)
+		and ObjectClips.key_at(turn, "Front left steering", 0.5) < 0,
+		"a key moved onto another replaces it; a key taken out is gone")
+	ObjectClips.set_length(turn, 1.2)
+	t.check(turn["length"] == 1.2 and ObjectClips.key_times(turn) == [0.0, 0.5, 1.0], "a shorter clip loses the keys past its end",
+		str(ObjectClips.key_times(turn)))
+	ObjectClips.rename_piece(car, "Back left wheel", "Wheel")
+	t.check((car.clips[0]["keys"] as Dictionary).has("Wheel") and not (car.clips[0]["keys"] as Dictionary).has(
+		"Back left wheel"), "a piece renamed: its keys follow")
+	ObjectClips.drop_piece(car, "Wheel")
+	t.check((car.clips[0]["keys"] as Dictionary).size() == 3, "a piece deleted: its keys go")
+	var two := ObjectShape.starter("telephone")
+	two.clips.append(ObjectClips.clean_clip({"name": "Dial", "keys": {"Gone": [[0.0, 1.0]]}}))
+	ObjectShape.tidy(two)
+	t.check(two.clips[1]["name"] == "Dial 2" and (two.clips[1]["keys"] as Dictionary).is_empty()
+		and ObjectClips.free_name(two) == "Clip", "names are made unique; keys for a piece it has not go")
+	var frames := ObjectClips.frame_times(phone.clips[0])
+	t.check(frames.size() == 46 and frames[-1] == 1.5, "a clip is written out 30 frames a second, its end too")
 
 
 ## Spots: where a person stands to use an object or sits on it; how a body sits on a seat.

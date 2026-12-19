@@ -120,6 +120,8 @@ extends RefCounted
 ##      "high"}], and a part's "piece", the name of the piece it moves with. Nothing to change in an older file.
 ##  36  An object's "spots" (owner, 2026-12: where a person stands to use it or sits on it): [{"name", "kind" (stand
 ##      or seat), "on", "place", "facing"}]. Nothing to change in an older file.
+##  37  An object's "clips" (owner, 2026-12: keyed clips; ObjectClips): [{"name", "length" (seconds), "loop", "keys":
+##      {piece name: [[time, value], ...]}}]. Nothing to change in an older file.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -127,7 +129,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 36                 ## 36: spots (35: moving pieces; 34: objects; 33: block materials; 32: blocks; ...)
+const VERSION := 37                 ## 37: object clips (36: spots; 35: moving pieces; 34: objects; 33: materials; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
