@@ -15,6 +15,8 @@ to Godot's.
   head's rings in full precision and its face (two flat patches where the eyes, brows and mouth are drawn).
 - `lowpoly/regions.json`: the region table (SPEC.md 3.4): every band, its rows, its part family, and whether it is a
   one-row trim band.
+- `sweep/*.wav`: the sweep board's placeholder sounds (SPEC.md 7.11), made by `tools/sweep_sounds.py`; the drive
+  loop loops through its `.import` file. Regenerate rather than hand-edit.
 - `lowpoly/animations/{id}.json`: animation clips brought in from motion files on the editor's Animations tab, a
   file a clip (SPEC.md 9; `runtime/motion_clips.gd` says what is in one). These are the only files here that Python
   does not generate: the editor writes them, and they are not hand-edited either. The folder is not there until a

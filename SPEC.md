@@ -1442,7 +1442,7 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
 A sign block of two-color flip pixels, set by a carriage that slides on a track behind the face. The owner gave a
 build spec (2026-12-19); its priorities, in order: **the sweep** (column by column, never all at once), the sound,
 **readability** (brightness contrast, safe for color blindness), and **persistence** (a sign that is not updating
-does nothing and costs nothing). Built in three steps: **1. the sweep** (built), **2. sound**, **3. a Try page in
+does nothing and costs nothing). Built in three steps: **1. the sweep** (built), **2. sound** (built), **3. a Try page in
 the editor** (settings in the game file, export).
 
 - **A runtime piece the game copies in**, as it copies GameCharacter: `runtime/sweep_sign.gd` (SweepSign),
@@ -1486,15 +1486,28 @@ the editor** (settings in the game file, export).
   1 or true is B), `set_icons(ids, layout)`, `clear()`. Each sets only the target. Icons are placeholders (an
   arrow, a ring, a cross, the letters A and B) drawn at any size; the layouts are **small** (two rows of two a
   block, each half a block square, numbered along the top row across the whole sign, then the bottom row) and
-  **large** (one a block). For sound (step 2) the sign says `carriage_started`, `carriage_stopped`,
-  `turned_around` and `column_passed(column, flipped, pins)`.
+  **large** (one a block). The sign says `carriage_started`, `carriage_stopped`, `turned_around` and
+  `column_passed(column, flipped, pins)`.
+- **Sound** (step 2; `runtime/sweep_sound.gd`, made by each sign unless its `sound` setting is off): the motor's
+  hum runs while the carriage moves, its pitch (0.7 to 1.2) and loudness following the carriage's speed, and stops
+  in the turnaround; a clunk when the carriage starts and when it stops; a heavier thunk at the turnaround; a
+  solenoid tick for each write column the pins fire on (louder for more pins); one clack for each column whose dots
+  flip, when they land (a flip's time after the carriage passes, plus up to the row jitter), louder for more dots,
+  a fuller sound for six or more, each a little higher or lower (0.85 to 1.15). Nothing plays when the sign is
+  still, and the sign stays awake until its last clack. The motor plays at the motor, the rest at the carriage, as
+  3D sounds. The seven sounds are placeholders made from sine waves and noise by `tools/sweep_sounds.py` into
+  `assets/sweep/` (the drive loops through its import); better ones can replace the files under the same names,
+  and the game copies the folder in with the scripts. `sound_volume_db` (-6) and `sound_bus` ("Master") are
+  settings. The sound node can keep a log of what it plays, for tests and for hearing an update outside Godot
+  (`tools/sweep_sounds.py --mix`).
 - **Saving**: `to_dict()` holds the pixels shown, the target and what waits (each as bits in base64), the phase,
   the carriage's place and speed, the turn column and the turnaround left; `from_dict()` on a sign of the same
   settings puts it back and it goes on from there. Flips under way when saved are finished at once on loading.
 - **Settings** (`SweepSign.DEFAULTS`): `pixels_per_block` 32, `carriage_speed` 40 columns a second,
   `carriage_accel` 120, `turnaround_pause` 0.25 s, `flip_time` 0.08 s, `row_jitter` 0.006 s, `park_side` right
   (left mirrors everything), `max_merge` 16, and the two colors **by name** from the game's 64: `color_a` "warm
-  gray 1" and `color_b` "flame 5" (about 9 to 1 in brightness, so it reads with no color vision at all).
+  gray 1" and `color_b` "flame 5" (about 9 to 1 in brightness, so it reads with no color vision at all);
+  `sound` on, `sound_volume_db` -6, `sound_bus` "Master".
 - **No Python twin**: a sign is not a character.
 
 ---

@@ -6054,6 +6054,22 @@ coils that kick, drag chain, rivets). Calls:
 - **Weak spots, not chased**: the screw has no supports between its ends (a 16-block sign's screw is 16 m long);
   the chain's links overlap a little in its turn.
 
+### Then: step 2, sound (owner, 2026-12)
+
+The owner said "Build step 2". Built as SPEC.md 7.11 says. Calls:
+
+- **Made from sine waves and noise in Python** (`tools/sweep_sounds.py`), as placeholders. I cannot hear them here:
+  confidence is high that each sound comes at the right moment and at the right loudness against the others, low
+  that they sound good. The previews (the sweep videos with the mix laid under them) were made from the sound
+  node's own log by the same script, so they show the timing the game will have.
+- **One clack a column, not one a dot**: a column's dots land within a few milliseconds of each other, and one
+  sound for them (fuller for six or more, louder for more) keeps a 16-block sign to 40 sounds a second at most.
+- **The clack is at the landing**, a flip's time after the carriage passes, not when the pins fire: the tick is the
+  pins, the clack the dots.
+- **The motor is quiet in the turnaround** and plays at half loudness under the clacks; the whole sign at -6 dB.
+- **Weak spot, not chased**: at full speed on a long sign, a few clacks overlap, and the sum can be loud; the game's
+  mixer or the sign's `sound_volume_db` is the place to set it.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

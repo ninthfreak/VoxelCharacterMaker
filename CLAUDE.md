@@ -136,8 +136,9 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
 - **The sweep board** (owner, 2026-12; SPEC.md section 7.11): a sign block of flip pixels, set column by column by a
   carriage behind the face; blocks side by side join into one sign. A runtime piece the game copies in
   (`runtime/sweep_sign.gd`, `sweep_icons.gd`, `sweep_pixels.gdshader`); placing, joining and splitting in the world
-  is the game's. The flips are worked out in the shader, and a still sign does no work. No Python twin. Step 1 (the
-  sweep) is built; sound and an editor Try page are not.
+  is the game's. The flips are worked out in the shader, and a still sign does no work. No Python twin. Steps 1 (the
+  sweep) and 2 (sound: `runtime/sweep_sound.gd`, placeholder sounds in `assets/sweep/` made by
+  `tools/sweep_sounds.py`) are built; an editor Try page is not.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

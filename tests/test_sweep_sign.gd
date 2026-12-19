@@ -22,6 +22,7 @@ static func run(t: TestReport) -> void:
 	_still(t)
 	_park_left(t)
 	_default(t)
+	_sounds(t)
 
 
 ## Advance in frames until the sign is still (its flips done too); the seconds it took.
@@ -284,3 +285,54 @@ static func _default(t: TestReport) -> void:
 	t.check(s.shown == content and took > 2.2 and took < 3.0, "default: a full update of a 32-pixel block",
 		"%.2f s" % took)
 	s.free()
+
+
+## The sounds, from the sign's sound log: a clunk to start and stop, a thunk at the turn, a tick a column the pins
+## fire on and a clack a column whose dots flip, as they land; the motor follows the carriage's speed; silence after.
+static func _sounds(t: TestReport) -> void:
+	var s := SweepSign.make(1, P24)
+	var snd := s.sound()
+	t.check(snd != null, "sound: a sign makes its sounds")
+	if snd == null:
+		s.free()
+		return
+	snd.keep_log = true
+	var content := _columns(s, [])
+	for r in 24:
+		content[r * 24] = 1                      # column 0: all 24 dots
+	content[3 * 24 + 5] = 1                      # column 5: one dot
+	s.set_content(content)
+	_finish(s)
+	var log := snd.log
+	var named := func(id): return log.filter(func(e): return e[1] == id)
+	t.check_equal([named.call("start").size(), named.call("turn").size(), named.call("stop").size()], [1, 1, 1],
+		"sound: a clunk to start, a thunk at the turn, a clunk to stop")
+	t.check_equal(named.call("tick").size(), 2, "sound: a tick for each of the two columns the pins fire on")
+	var many: Array = named.call("clack_many")
+	var few: Array = named.call("clack_few")
+	t.check(many.size() == 1 and few.size() == 1 and many[0][2] > few[0][2],
+		"sound: the column of 24 dots clacks fuller and louder than the column of one", str([many, few]))
+	var ticks: Array = named.call("tick")
+	t.check(many.size() == 1 and absf(many[0][0] - ticks[0][0] - 0.08) <= 0.006 + 1e-6,
+		"sound: the dots clack as they land, a flip's time after the pins fire")
+	var start: float = named.call("start")[0][0]
+	var turn: float = named.call("turn")[0][0]
+	var stop: float = named.call("stop")[0][0]
+	t.check(start < turn and turn < ticks[0][0] and ticks[1][0] < stop, "sound: in order")
+	var drive: Array = named.call("drive_loop")
+	var pitches := drive.map(func(e): return e[3])
+	t.check(drive.size() > 20 and pitches.min() < 0.8 and is_equal_approx(pitches.max(), 1.2),
+		"sound: the motor runs while the carriage moves, its pitch rising to full speed", str([pitches.min(),
+		pitches.max()]))
+	var during_turn := drive.filter(func(e): return e[0] > turn + 0.05 and e[0] < turn + 0.2)
+	t.check(during_turn.is_empty(), "sound: the motor is quiet in the turnaround")
+	var heard := log.size()
+	for i in 60:
+		s.advance(FRAME)
+	t.check(log.size() == heard and snd.is_quiet() and not s.is_processing(), "sound: a still sign makes no sound")
+	s.free()
+	var mute := SweepSign.make(1, {"pixels_per_block": 24, "sound": false})
+	mute.set_content(content)
+	_finish(mute)
+	t.check(mute.sound() == null and mute.shown == content, "sound: off, the sign works the same")
+	mute.free()

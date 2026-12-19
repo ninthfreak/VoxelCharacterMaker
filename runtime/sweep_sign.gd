@@ -40,6 +40,9 @@ const DEFAULTS := {
 	"max_merge": 16,            # blocks in one sign at most
 	"color_a": "warm gray 1",   # names of the game's colors (GameColors)
 	"color_b": "flame 5",
+	"sound": true,              # the sign makes its sounds (SweepSound)
+	"sound_volume_db": -6.0,
+	"sound_bus": "Master",
 }
 const VERSION := 1
 
@@ -120,6 +123,7 @@ var _plungers: Array = []
 var _chain: MultiMesh
 var _drawn_d := NAN
 var _drawn_speed := 0.0
+var _sound: SweepSound
 
 
 static func make(block_count: int = 1, with: Dictionary = {}) -> SweepSign:
@@ -265,13 +269,17 @@ func _process(delta: float) -> void:
 
 ## Move the sign on by dt seconds (the game's frame calls this; so do tests, with any dt).
 func advance(dt: float) -> void:
+	var before := clock
 	var left := maxf(dt, 0.0)
 	while left > 0.0:
 		var step := minf(left, STEP)
 		_step(step)
 		left -= step
 	_show()
-	if _awake and phase == Phase.IDLE and clock >= _flips_end and clock >= _pins_until:
+	if _sound:
+		_sound.frame(before, maxf(dt, 0.0))
+	if _awake and phase == Phase.IDLE and clock >= _flips_end and clock >= _pins_until \
+			and (not _sound or _sound.is_quiet()):
 		_rest()
 
 
@@ -601,6 +609,11 @@ func _build() -> void:
 	_build_frame()
 	_build_drive()
 	_build_carriage(tile)
+	_sound = null
+	if bool(settings.sound):
+		_sound = SweepSound.new()
+		add_child(_sound)
+		_sound.attach(self)
 	_show()
 
 
@@ -645,6 +658,21 @@ func _show() -> void:
 	var fraction := clampf(speed / maxf(float(settings.carriage_speed), 0.001), 0.0, 1.0)
 	_needle.rotation.z = deg_to_rad(120.0 - 240.0 * fraction)
 	_lay_chain(d)
+
+
+## The sign's sounds (null when its "sound" setting is off).
+func sound() -> SweepSound:
+	return _sound
+
+
+## Where the carriage is drawn across the sign (Godot x).
+func carriage_x() -> float:
+	return _px(_carriage_d())
+
+
+## Where the motor is, at the park end.
+func motor_at() -> Vector3:
+	return Vector3(_px(GEAR_D + 0.08), SCREW_Y - GEAR_R - GEAR_R / GEAR_RATIO, SCREW_Z)
 
 
 ## Where the carriage is drawn, as a distance in meters from the park end. Its travel is drawn a little short of the
