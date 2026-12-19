@@ -18,6 +18,7 @@ static func run(t: TestReport) -> void:
 	_saving(t)
 	_drawings(t)
 	_pointing(t)
+	_game_file(t)
 	SignIcons.use(before)
 
 
@@ -188,3 +189,56 @@ static func _pointing(t: TestReport) -> void:
 	s.set_icons([], SweepIcons.LARGE)
 	t.check(s.slot_on_ray(Vector3(3 - 1.25, 0.2, -5), Vector3(0, 0, 1)) == 1, "large: the block's slot")
 	s.free()
+
+
+static func _game_file(t: TestReport) -> void:
+	var g := GameFile.create_default()
+	t.check(g.sign_icon_ids() == (["arrow", "circle", "cross"] as Array[String])
+		and g.sign_roster()["circle"].has(SignIcons.PAINTED), "a new game has the starters, drawn both ways")
+	t.check(g.sign_board == {"ground": "cool gray 4", "paint": "warm gray 1", "look": SignIcons.STENCIL},
+		"and the default settings", str(g.sign_board))
+	var png: PackedByteArray = SignIcons.drawing_from_image(Image.create(32, 32, false, Image.FORMAT_L8))["png"]
+	g.set_sign_drawing("fire_hazard", SignIcons.PAINTED, png)
+	g.sign_board = GameFile.clean_sign({"ground": "white", "paint": "not a color", "look": SignIcons.PAINTED})
+	t.check(g.sign_board.paint == "warm gray 1" and g.sign_board.look == SignIcons.PAINTED,
+		"a setting that is no good is the default's")
+	var folder := ProjectSettings.globalize_path("user://test_static_sign")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var file := folder.path_join("signs.chargame")
+	t.check(g.save_to(file).is_empty(), "a game with sign icons saves")
+	var back := GameFile.load_from(file)
+	t.check(back != null and back.sign_icons == g.sign_icons and back.sign_board == g.sign_board
+		and back.sign_roster()["fire_hazard"][SignIcons.PAINTED] == png, "and opens with its drawings")
+	var zip := ZIPReader.new()
+	zip.open(file)
+	var drawn := Array(zip.get_files()).filter(func(n): return String(n).begins_with(GameFile.SIGN_DRAWINGS_IN) and String(n).ends_with(".png"))
+	zip.close()
+	t.check(drawn.size() == 7, "a PNG a drawing in the .chargame", str(drawn.size()))
+	var old := g.to_json()
+	old.erase("sign_board")
+	old.erase("sign_icons")
+	var older := GameFile.from_json(old)
+	t.check(older.sign_icon_ids().size() == 3 and older.sign_board.look == SignIcons.STENCIL,
+		"an older file has the starters and the defaults")
+	# Export, and the game's load.
+	var out := folder.path_join("export")
+	var written := g.export_sign(out)
+	t.check(written.size() == 2 + 7 and FileAccess.file_exists(out.path_join("sign_icons/painted/fire_hazard.png"))
+		and not FileAccess.file_exists(out.path_join("sign_icons/stencil/fire_hazard.png")),
+		"export writes the settings, the index and a PNG a drawing, by look and name", str(written.size()))
+	var settings := JSON.parse_string(FileAccess.get_file_as_string(out.path_join(GameFile.SIGN_FILE))) as Dictionary
+	t.check(settings.ground == "white" and settings.ground_value == "#ffffff" and int(settings.max_merge) == 16,
+		"sign_board.json: the settings, the colors' values beside their names", str(settings))
+	var keep := SignIcons.roster
+	t.check(SignIcons.load_roster(out.path_join(SignIcons.INDEX_FILE)) == 4, "the game loads the index")
+	t.check(SignIcons.roster["fire_hazard"].keys() == [SignIcons.PAINTED]
+		and SignIcons.texture("fire_hazard", SignIcons.STENCIL) != null, "and a drawing when a sign shows it")
+	var s := StaticSign.make(1)
+	s.set_icon(0, "fire_hazard", "red 2")
+	t.check(_material(s, 0).get_shader_parameter("has_drawing") == true, "a sign shows a loaded icon by name")
+	s.free()
+	g.sign_icons.erase("fire_hazard")
+	g.export_sign(out)
+	t.check(not FileAccess.file_exists(out.path_join("sign_icons/painted/fire_hazard.png")),
+		"an icon deleted is gone from the next export")
+	SignIcons.use(keep)

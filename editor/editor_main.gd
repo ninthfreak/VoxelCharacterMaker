@@ -41,8 +41,8 @@ const EXPORT_HEAD_TIP := "The head shown, at its scale, bare, as an STL file to 
 	+ "A file of its own, with a hole underneath for the body's peg."
 const EXPORT_BLOCKS_TIP := "Into the game's folder: every block as a .glb file of its own in shapes/ (slab-quarter.glb), " \
 	+ "every material in materials/ (materials.json and a picture each), every object in objects/ (a .glb and a " \
-	+ ".json each), and the sweep board's settings and icons (sweep_board.json, sweep_icons.json). Files of the same " \
-	+ "name are replaced."
+	+ ".json each), the sweep board's settings and icons (sweep_board.json, sweep_icons.json), and the static sign's " \
+	+ "(sign_board.json, sign_icons.json and its drawings in sign_icons/). Files of the same name are replaced."
 ## Printing a child is not made: its neck is too thin for the peg, and its head is drawn smaller than its file.
 const EXPORT_CHILD_UNUSED := "Not for a child: printing a child is not made yet. Switch Child off to print a body or head."
 
@@ -736,6 +736,7 @@ func _apply_snapshot(doc: String, snapshot: Dictionary) -> void:
 	restored.path = game_file.path
 	restored.clips = game_file.clips                 # clips are not undone (MotionClips.write)
 	restored.textures = game_file.textures           # every picture brought in stays; the materials name theirs
+	restored.sign_drawings = game_file.sign_drawings # the same for the static sign's drawings
 	restored.on_disk = game_file.on_disk
 	restored.dirty = true
 	game_file = restored
@@ -856,7 +857,7 @@ func export_for_printing(what: String, path: String) -> bool:
 ## Into the game's folder (File > Export blocks and objects): every block as a .glb file of its own in `shapes/`, every
 ## material in `materials/` (BlockMaterial.export_all), as the game's renderer plan lays them out, and every object as
 ## a .glb and a .json in `objects/` (ObjectGlb), and the sweep board's settings as `sweep_board.json`
-## (GameFile.export_sweep). A block that breaks the game's rules for a block file is left out, and the message says
+## (GameFile.export_sweep) with its icons, and the static sign (GameFile.export_sign). A block that breaks the game's rules for a block file is left out, and the message says
 ## which and why. Returns {"blocks": BlockGlb.export_all's, "materials": BlockMaterial.export_all's, "objects":
 ## ObjectGlb.export_all's}, each {"written", "refused"}, and "sweep": the settings file's path ("" if not written).
 func export_blocks(folder: String) -> Dictionary:
@@ -866,20 +867,25 @@ func export_blocks(folder: String) -> Dictionary:
 	var objects_done := ObjectGlb.export_all(game_file, folder.path_join(ObjectGlb.FOLDER))
 	var sweep := game_file.export_sweep(folder)
 	var icons := game_file.export_sweep_icons(folder)
+	var sign := game_file.export_sign(folder)
 	var refused: Array = (blocks_done["refused"] as Array) + (materials_done["refused"] as Array) \
 		+ (objects_done["refused"] as Array)
 	if sweep.is_empty():
 		refused.append("%s: could not be written" % GameFile.SWEEP_FILE)
 	if icons.is_empty():
 		refused.append("%s: could not be written" % SweepIcons.ROSTER_FILE)
-	var said := "Wrote %d blocks into shapes/, %d materials into materials/, %d objects into objects/ and the sweep board with %d icons" % [
+	if sign.is_empty():
+		refused.append("%s and its drawings: could not be written" % GameFile.SIGN_FILE)
+	var said := ("Wrote %d blocks into shapes/, %d materials into materials/, %d objects into objects/, the sweep " \
+		+ "board with %d icons and the static sign with %d") % [
 		(blocks_done["written"] as Array).size(), game_file.materials.size() - (materials_done["refused"] as Array).size(),
-		(objects_done["written"] as Array).size(), game_file.sweep_icons.size()]
+		(objects_done["written"] as Array).size(), game_file.sweep_icons.size(), game_file.sign_icons.size()]
 	if refused.is_empty():
 		set_status_hint(said)
 	else:
 		_message("%s. Left out %d:\n%s" % [said, refused.size(), "\n".join(PackedStringArray(refused))])
-	return {"blocks": blocks_done, "materials": materials_done, "objects": objects_done, "sweep": sweep, "icons": icons}
+	return {"blocks": blocks_done, "materials": materials_done, "objects": objects_done, "sweep": sweep, "icons": icons,
+		"sign": sign}
 
 
 ## Quit, after asking about anything unsaved. File > Quit and the window's

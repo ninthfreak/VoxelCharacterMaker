@@ -128,6 +128,9 @@ extends RefCounted
 ##  39  "sweep_icons" (owner, 2026-12: "a roster of possible icons, dozens, maybe a couple hundred"; SweepIcons): {id:
 ##      {"size" (pixels square), "bits" (base64, eight pixels a byte)}}, each made from a PNG. An older file has the
 ##      starters (SweepIcons.STARTERS).
+##  40  "sign_board" (owner, 2026-12: the static sign; StaticSign): {"ground", "paint" (color names), "look" (stencil or
+##      painted)}; and "sign_icons", the static sign's icons: {id: {look: key}}, a drawing a look, each a PNG in the
+##      .chargame, "sign_drawings/<key>.png" (SignIcons). An older file has the defaults and the starters.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -135,13 +138,15 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 39                 ## 39: sweep icons (38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 40                 ## 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
 const CLIPS_IN := "animations/"
 ## The folder of a .chargame that holds the block materials' pictures (GameFile.textures).
 const TEXTURES_IN := "textures/"
+## The folder of a .chargame that holds the static sign's drawings (GameFile.sign_drawings).
+const SIGN_DRAWINGS_IN := "sign_drawings/"
 ## The clips a new game starts with, and an older file opens with (they were the editor's own until version 31).
 const STARTER_CLIPS := "res://assets/lowpoly/animations"
 ## ZIPPacker's lightest compression (owner, 2026-12: "Lightest compression"): a third of the size for milliseconds.
@@ -189,6 +194,16 @@ var sweep_board: Dictionary = clean_sweep({})
 ## as sweep_icons.json, which the game loads (SweepIcons.load_roster).
 var sweep_icons: Dictionary = {}
 
+## The static sign's settings (StaticSign; owner, 2026-12), tried on the Misc tab: its ground and paint colors by name
+## and its look. Exported as sign_board.json (export_sign).
+var sign_board: Dictionary = clean_sign({})
+## The static sign's icons, made on the Misc tab from PNGs: id -> {look: key of its drawing in sign_drawings}, a
+## drawing for each look it has (SignIcons.LOOKS). Exported, with the drawings, for SignIcons.load_roster.
+var sign_icons: Dictionary = {}
+## The static sign's drawings: key (BlockMaterial.key_of) -> the PNG's bytes. Not in the JSON: each is a file in the
+## .chargame. Kept whole through Ctrl+Z, as the materials' pictures are; only those an icon names are saved.
+var sign_drawings: Dictionary = {}
+
 ## The pictures of the materials that are textures: key (BlockMaterial.key_of) -> the PNG's bytes. Not in the JSON:
 ## each is a file in the .chargame. Kept whole through Ctrl+Z (a picture is only ever added under a new key, and the
 ## materials name theirs), and only those a material names are saved.
@@ -216,8 +231,18 @@ static func create_default() -> GameFile:
 	w._add_starter_materials()
 	w._add_starter_objects()
 	w.sweep_icons = SweepIcons.starters()
+	w._add_starter_sign_icons()
 	w.dirty = false
 	return w
+
+
+## The static sign's starters (SignIcons.starters), each drawn both ways.
+func _add_starter_sign_icons() -> void:
+	sign_icons = {}
+	var st := SignIcons.starters()
+	for id in st:
+		for look in st[id]:
+			set_sign_drawing(String(id), String(look), st[id][look])
 
 
 ## The starter objects (ObjectShape.STARTERS). (An id an older file's item already has keeps that item.)
@@ -1076,7 +1101,22 @@ func to_json() -> Dictionary:
 		"mask_textures": textures_out,
 		"sweep_board": clean_sweep(sweep_board),
 		"sweep_icons": SweepIcons.roster_to_json(sweep_icons)["icons"],
+		"sign_board": clean_sign(sign_board),
+		"sign_icons": _sign_icons_out(),
 	}
+
+
+func _sign_icons_out() -> Dictionary:
+	var out := {}
+	var ids := sign_icons.keys()
+	ids.sort()
+	for id in ids:
+		var looks := {}
+		for look in SignIcons.LOOKS:
+			if (sign_icons[id] as Dictionary).has(look):
+				looks[look] = String(sign_icons[id][look])
+		out[id] = looks
+	return out
 
 
 ## A character of a file from before version 14 wore a hair item: values stand for it (HairSettings.from_old_item),
@@ -1239,6 +1279,21 @@ static func from_json(data: Dictionary) -> GameFile:
 		w.sweep_icons = SweepIcons.roster_from_json({"icons": data["sweep_icons"]})
 	else:
 		w.sweep_icons = SweepIcons.starters()
+	if data.get("sign_board") is Dictionary:                    # version 40; an older file has the defaults
+		w.sign_board = clean_sign(data["sign_board"])
+	if data.get("sign_icons") is Dictionary:                    # version 40; an older file has the starters
+		for id in data["sign_icons"]:
+			var looks: Variant = data["sign_icons"][id]
+			if not SignIcons.valid_id(String(id)) or not looks is Dictionary:
+				continue
+			var entry := {}
+			for look in SignIcons.LOOKS:
+				if looks.get(look) is String and not String(looks[look]).is_empty():
+					entry[look] = String(looks[look])
+			if not entry.is_empty():
+				w.sign_icons[String(id)] = entry
+	else:
+		w._add_starter_sign_icons()
 
 	w.dirty = false
 	return w
@@ -1320,6 +1375,103 @@ func export_sweep(folder: String) -> String:
 	return target
 
 
+## The static sign's settings the game file holds, and the looks offered.
+const SIGN_KEYS: Array[String] = ["ground", "paint", "look"]
+## The files export_sign writes (beside them, the drawings: sign_icons/<look>/<id>.png).
+const SIGN_FILE := "sign_board.json"
+
+
+## The static sign's settings made sound: every key of SIGN_KEYS, each as StaticSign.DEFAULTS has it where `raw`'s is
+## missing or no good.
+static func clean_sign(raw: Dictionary) -> Dictionary:
+	var out := {}
+	for key in SIGN_KEYS:
+		out[key] = StaticSign.DEFAULTS[key]
+	for key in ["ground", "paint"]:
+		if GameColors.has(String(raw.get(key, ""))):
+			out[key] = String(raw[key])
+	if String(raw.get("look", "")) in SignIcons.LOOKS:
+		out["look"] = String(raw["look"])
+	return out
+
+
+## Keep a drawing (its PNG's bytes) as an icon's drawing for a look.
+func set_sign_drawing(id: String, look: String, png: PackedByteArray) -> void:
+	var key := BlockMaterial.key_of(png)
+	sign_drawings[key] = png
+	var entry: Dictionary = sign_icons.get(id, {})
+	entry[look] = key
+	sign_icons[id] = entry
+
+
+## The static sign's icons as SignIcons takes them: id -> {look: the drawing's PNG bytes}, those that are here.
+func sign_roster() -> Dictionary:
+	var out := {}
+	for id in sign_icons:
+		var entry := {}
+		for look in sign_icons[id]:
+			var key := String(sign_icons[id][look])
+			if sign_drawings.has(key):
+				entry[look] = sign_drawings[key]
+		if not entry.is_empty():
+			out[id] = entry
+	return out
+
+
+## The ids of the static sign's icons, in order.
+func sign_icon_ids() -> Array[String]:
+	var out: Array[String] = []
+	for id in sign_icons:
+		out.append(String(id))
+	out.sort()
+	return out
+
+
+## The static sign as the game reads it, into `folder`: sign_board.json (StaticSign's settings, the game file's over
+## the defaults, the colors' values beside their names), sign_icons.json (each id and the looks it has) and the
+## drawings, sign_icons/<look>/<id>.png. Each folder of drawings is emptied of PNGs first, so an icon deleted in the
+## editor goes from the game too. The paths written, or [] if something could not be written.
+func export_sign(folder: String) -> Array[String]:
+	var written: Array[String] = []
+	var settings := {}
+	for key in StaticSign.DEFAULTS:
+		settings[key] = StaticSign.DEFAULTS[key]
+	var mine := clean_sign(sign_board)
+	for key in mine:
+		settings[key] = mine[key]
+	for key in ["ground", "paint"]:
+		settings[key + "_value"] = "#" + GameColors.color(String(settings[key])).to_html(false)
+	settings["version"] = StaticSign.VERSION
+	DirAccess.make_dir_recursive_absolute(folder)
+	var roster := sign_roster()
+	var files := {SIGN_FILE: settings, SignIcons.INDEX_FILE: SignIcons.index_of(roster)}
+	for name in files:
+		var target := folder.path_join(name)
+		var file := FileAccess.open(target, FileAccess.WRITE)
+		if file == null:
+			return []
+		file.store_string(JSON.stringify(files[name], "\t", true) + "\n")
+		file.close()
+		written.append(target)
+	for look in SignIcons.LOOKS:
+		var dir := folder.path_join(SignIcons.FOLDER).path_join(look)
+		DirAccess.make_dir_recursive_absolute(dir)
+		for old in DirAccess.get_files_at(dir):
+			if old.ends_with(".png"):
+				DirAccess.remove_absolute(dir.path_join(old))
+		for id in roster:
+			if not (roster[id] as Dictionary).has(look):
+				continue
+			var target := dir.path_join(String(id) + ".png")
+			var file := FileAccess.open(target, FileAccess.WRITE)
+			if file == null:
+				return []
+			file.store_buffer(roster[id][look])
+			file.close()
+			written.append(target)
+	return written
+
+
 static var _last_error := ""
 
 
@@ -1367,6 +1519,8 @@ static func load_from(p_path: String) -> GameFile:
 			w.clips[name.trim_prefix(CLIPS_IN).get_basename()] = zip.read_file(name).get_string_from_utf8()
 		elif name.begins_with(TEXTURES_IN) and name.ends_with(".png"):
 			w.textures[name.trim_prefix(TEXTURES_IN).get_basename()] = zip.read_file(name)
+		elif name.begins_with(SIGN_DRAWINGS_IN) and name.ends_with(".png"):
+			w.sign_drawings[name.trim_prefix(SIGN_DRAWINGS_IN).get_basename()] = zip.read_file(name)
 	zip.close()
 	w.path = p_path
 	w.on_disk = p_path
@@ -1406,6 +1560,10 @@ func save_to(p_path: String = "") -> String:
 		zip.start_file(TEXTURES_IN + key + ".png")
 		zip.write_file(textures[key])
 		zip.close_file()
+	for key in used_sign_drawings():
+		zip.start_file(SIGN_DRAWINGS_IN + key + ".png")
+		zip.write_file(sign_drawings[key])
+		zip.close_file()
 	if zip.close() != OK:
 		return "could not finish writing %s" % part
 	if FileAccess.file_exists(target):
@@ -1427,6 +1585,18 @@ func used_textures() -> Array[String]:
 		var key := (m as BlockMaterial).texture
 		if not key.is_empty() and textures.has(key) and not out.has(key):
 			out.append(key)
+	out.sort()
+	return out
+
+
+## The keys of the drawings the static sign's icons name (those that are here), sorted: what a save keeps.
+func used_sign_drawings() -> Array[String]:
+	var out: Array[String] = []
+	for entry in sign_icons.values():
+		for look in entry:
+			var key := String(entry[look])
+			if sign_drawings.has(key) and not out.has(key):
+				out.append(key)
 	out.sort()
 	return out
 
