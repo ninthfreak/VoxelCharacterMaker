@@ -1,0 +1,270 @@
+@tool
+class_name TestSweepSign
+extends RefCounted
+
+## The sweep board (SweepSign, SweepIcons; SPEC.md section 7.11): it updates column by column, blanking from the park
+## side to the first column that differs and writing back; content set mid-update waits; it works at 16, 24 and 32
+## pixels a block; a sign saved mid-update goes on after loading; signs join and split; a still sign does nothing.
+
+const FRAME := 1.0 / 60.0
+
+
+static func run(t: TestReport) -> void:
+	_full_update(t)
+	_partial_update(t)
+	_queued(t)
+	_sizes(t)
+	_saved_mid_sweep(t)
+	_join_and_split(t)
+	_still(t)
+	_park_left(t)
+
+
+## Advance in frames until the sign is still (its flips done too); the seconds it took.
+static func _finish(s: SweepSign, most: float = 30.0) -> float:
+	var took := 0.0
+	while (s.is_busy() or s.is_processing()) and took < most:
+		s.advance(FRAME)
+		took += FRAME
+	return took
+
+
+## Listen to a sign: [kind, column, flipped, pins] a line, in order.
+static func _listen(s: SweepSign) -> Array:
+	var heard := []
+	s.carriage_started.connect(func(): heard.append(["start", -1, 0, 0]))
+	s.carriage_stopped.connect(func(): heard.append(["stop", -1, 0, 0]))
+	s.turned_around.connect(func(): heard.append(["turn", -1, 0, 0]))
+	s.column_passed.connect(func(c, f, p): heard.append(["column", c, f, p]))
+	return heard
+
+
+static func _kinds(heard: Array, kind: String) -> Array:
+	return heard.filter(func(e): return e[0] == kind)
+
+
+## A bitmap with these columns all set (B).
+static func _columns(s: SweepSign, cols: Array) -> PackedByteArray:
+	var g := PackedByteArray()
+	g.resize(s.width * s.ppb)
+	g.fill(0)
+	for r in s.ppb:
+		for c in cols:
+			g[r * s.width + c] = 1
+	return g
+
+
+static func _full_update(t: TestReport) -> void:
+	var s := SweepSign.make(1)
+	var heard := _listen(s)
+	var content := SweepIcons.compose(["arrow", "circle", "cross", "A"], SweepIcons.SMALL, 1, 24)
+	content[0] = 1                              # the top-left pixel, so the sweep runs the whole way
+	t.check(s.set_content(content), "sweep: content of the right size is taken")
+	t.check(s.is_busy() and s.phase_name() == "blank" and s.is_processing(), "sweep: setting content starts it")
+	var took := _finish(s)
+	t.check(s.shown == content, "sweep: the face shows the content after one update")
+	t.check_equal([_kinds(heard, "start").size(), _kinds(heard, "turn").size(), _kinds(heard, "stop").size()],
+		[1, 1, 1], "sweep: started, turned and stopped once")
+	var cols := _kinds(heard, "column").map(func(e): return e[1])
+	var down := []
+	var up := []
+	for c in range(23, -1, -1):
+		down.append(c)
+	for c in 24:
+		up.append(c)
+	t.check_equal(cols, down + up, "sweep: blanked right to left, written left to right, a column at a time")
+	# Two sweeps of 24 columns (0.93 s each at 40 columns a second, 120 to speed up and slow down), the turnaround
+	# and the last flips: about 2.2 s, never all at once.
+	t.check(took > 2.0 and took < 2.5, "sweep: a full update takes about 2.2 s", "%.2f s" % took)
+	var write := _kinds(heard, "column").slice(24)
+	var ok := true
+	for e in write:
+		var pins := 0
+		for r in 24:
+			pins += content[r * 24 + e[1]]
+		ok = ok and e[3] == pins and e[2] == pins
+	t.check(ok, "sweep: on the write sweep the pins fire for the B rows, and only those flip")
+	t.check(not s.is_processing() and s.clock == 0.0, "sweep: still after, its clock back to 0")
+	s.free()
+
+
+static func _partial_update(t: TestReport) -> void:
+	var s := SweepSign.make(1)
+	var first := _columns(s, [3, 12, 20])
+	s.set_content(first)
+	_finish(s)
+	var heard := _listen(s)
+	var second := first.duplicate()
+	second[5 * 24 + 18] = 1                     # one pixel more, in column 18
+	s.set_content(second)
+	t.check_equal(s.frontier, 18, "partial: the leftmost column that differs is 18")
+	var took := _finish(s)
+	var cols := _kinds(heard, "column").map(func(e): return e[1])
+	t.check_equal(cols, [23, 22, 21, 20, 19, 18, 18, 19, 20, 21, 22, 23],
+		"partial: the carriage runs from the park side to column 18 and back, no farther")
+	t.check(s.shown == second, "partial: the face shows the new content")
+	t.check(took < 1.2, "partial: quicker than a full update", "%.2f s" % took)
+	var blanked := _kinds(heard, "column").slice(0, 6).map(func(e): return e[2])
+	t.check_equal(blanked, [0, 0, 0, 24, 0, 0], "partial: the blank sweep flips only the B pixels (column 20's)")
+	s.free()
+
+
+static func _queued(t: TestReport) -> void:
+	var s := SweepSign.make(1)
+	var heard := _listen(s)
+	var a := _columns(s, [0])
+	var b := _columns(s, [2])
+	var c := _columns(s, [10])
+	s.set_content(a)
+	for i in 20:
+		s.advance(FRAME)
+	s.set_content(b)
+	s.set_content(c)
+	t.check(s.target == a and s.pending == c, "queued: mid-update the target holds and only the newest waits")
+	_finish(s)
+	t.check(s.shown == c, "queued: the newest content is shown in the end")
+	t.check_equal(_kinds(heard, "start").size(), 2, "queued: one more update after the first, not one for each")
+	var second := _kinds(heard, "column").slice(48).map(func(e): return e[1])
+	t.check_equal(second[second.size() / 2 - 1], 0,
+		"queued: the second update runs to column 0, where the first content differs from the newest")
+	s.free()
+
+
+static func _sizes(t: TestReport) -> void:
+	for ppb in [16, 24, 32]:
+		for size in [ppb / 2, ppb]:
+			var blank := []
+			for id in SweepIcons.IDS:
+				var bits := SweepIcons.bitmap(id, size)
+				var count := 0
+				for v in bits:
+					count += v
+				if count == 0:
+					blank.append(id)
+			t.check(blank.is_empty(), "sizes: every icon draws at %d pixels" % size, str(blank))
+		var s := SweepSign.make(2, {"pixels_per_block": ppb})
+		t.check_equal([s.width, s.height()], [2 * ppb, ppb], "sizes: two blocks of %d make %d by %d" % [ppb,
+			2 * ppb, ppb])
+		var ids := ["arrow", "circle", "cross", "A", "B", "arrow", "circle", "cross"]
+		s.set_icons(ids, SweepIcons.SMALL)
+		_finish(s)
+		t.check(s.shown == SweepIcons.compose(ids, SweepIcons.SMALL, 2, ppb), "sizes: %d small icons at %d" % [
+			ids.size(), ppb])
+		s.set_icons(["A", "B"], SweepIcons.LARGE)
+		_finish(s)
+		t.check(s.shown == SweepIcons.compose(["A", "B"], SweepIcons.LARGE, 2, ppb), "sizes: two large at %d" % ppb)
+		s.clear()
+		_finish(s)
+		t.check(s.shown.count(1) == 0, "sizes: clear at %d" % ppb)
+		s.free()
+
+
+static func _saved_mid_sweep(t: TestReport) -> void:
+	var phases := []
+	for stop in [0.4, 2.2, 3.0]:                 # on the blank sweep, in the turnaround, on the write sweep
+		var s := SweepSign.make(3)
+		s.set_icons(["arrow", "A", "B"], SweepIcons.LARGE)
+		_finish(s)
+		var next := SweepIcons.compose(["circle", "cross", "arrow", "A", "B", "circle"], SweepIcons.SMALL, 3, 24)
+		s.set_content(next)
+		var steps := roundi(stop / FRAME)
+		for i in steps:
+			s.advance(FRAME)
+		phases.append(s.phase_name())
+		s.set_content(_columns(s, [40]))         # and content waiting
+		var text := JSON.stringify(s.to_dict())
+		var back := SweepSign.make(3)
+		var ok := back.from_dict(JSON.parse_string(text))
+		t.check(ok and back.phase == s.phase and is_equal_approx(back.carriage, s.carriage) and back.shown == s.shown,
+			"saved: a sign saved at %.1f s (%s) loads as it was" % [stop, s.phase_name()])
+		_finish(s)
+		_finish(back)
+		t.check(back.shown == s.shown and back.shown == _columns(s, [40]),
+			"saved: it goes on to the same end, the waiting content too")
+		s.free()
+		back.free()
+	t.check_equal(phases, ["blank", "turn", "write"], "saved: saved on each part of an update")
+	var other := SweepSign.make(2)
+	var three := SweepSign.make(3)
+	t.check(other.from_dict(three.to_dict()) and other.blocks == 3, "saved: a sign's length comes from its save")
+	other.free()
+	three.free()
+	var wrong := SweepSign.make(1, {"pixels_per_block": 16})
+	var usual := SweepSign.make(1)
+	t.check(not wrong.from_dict(usual.to_dict()), "saved: a save of another pixel count is refused")
+	wrong.free()
+	usual.free()
+
+
+static func _join_and_split(t: TestReport) -> void:
+	var a := SweepSign.make(1)
+	var b := SweepSign.make(1)
+	var c := SweepSign.make(1)
+	a.set_icons(["A"], SweepIcons.LARGE)
+	b.set_icons(["B"], SweepIcons.LARGE)
+	_finish(a)
+	_finish(b)
+	c.set_icons(["arrow"], SweepIcons.LARGE)    # c is mid-update when it joins
+	c.advance(0.3)
+	var heard := _listen(a)
+	t.check(a.join(b) and a.join(c), "join: three blocks side by side join")
+	b.free()
+	c.free()
+	t.check_equal([a.blocks, a.width], [3, 72], "join: one sign, 72 columns")
+	_finish(a)
+	t.check(a.shown == SweepIcons.compose(["A", "B", "arrow"], SweepIcons.LARGE, 3, 24),
+		"join: each part keeps what it shows and goes on to its newest content")
+	t.check_equal(_kinds(heard, "start").size(), 1, "join: one carriage")
+	var wide := SweepSign.make(16)
+	var one := SweepSign.make(1)
+	t.check(not wide.join(one), "join: not beyond 16 blocks")
+	var small := SweepSign.make(1, {"pixels_per_block": 16})
+	t.check(not one.join(small), "join: not with another pixel count")
+	wide.free()
+	small.free()
+	one.free()
+	# Break the middle block: the left one stays, the right one is a new sign a meter on, each with its pixels.
+	a.set_icons(["B", "A", "circle"], SweepIcons.LARGE)
+	a.advance(0.5)
+	var right := a.split_at(1)
+	t.check(right != null and a.blocks == 1 and right.blocks == 1, "split: two signs of one block")
+	t.check(right != null and right.position.is_equal_approx(Vector3(-2, 0, 0)), "split: the right one where it was")
+	_finish(a)
+	if right:
+		_finish(right)
+		t.check(right.shown == SweepIcons.compose(["circle"], SweepIcons.LARGE, 1, 24),
+			"split: the right one goes on to its share of the content")
+		right.free()
+	t.check(a.shown == SweepIcons.compose(["B"], SweepIcons.LARGE, 1, 24), "split: so does the left one")
+	# Break the left end of two: this sign becomes the right one.
+	var d := SweepSign.make(2)
+	d.set_icons(["A", "B"], SweepIcons.LARGE)
+	_finish(d)
+	t.check(d.split_at(0) == null and d.blocks == 1 and d.position.is_equal_approx(Vector3(-1, 0, 0))
+		and d.shown == SweepIcons.compose(["B"], SweepIcons.LARGE, 1, 24),
+		"split: breaking the left end leaves the right block, where it was")
+	d.free()
+	a.free()
+
+
+static func _still(t: TestReport) -> void:
+	var s := SweepSign.make(2)
+	s.set_icons(["A"], SweepIcons.LARGE)
+	_finish(s)
+	var heard := _listen(s)
+	t.check(not s.is_processing() and not s.is_busy(), "still: a sign that is done does not run each frame")
+	s.set_icons(["A"], SweepIcons.LARGE)
+	t.check(not s.is_busy() and heard.is_empty(), "still: content it already shows does not start the carriage")
+	s.free()
+
+
+static func _park_left(t: TestReport) -> void:
+	var s := SweepSign.make(1, {"park_side": "left"})
+	var heard := _listen(s)
+	t.check_equal(s.carriage, 0.0, "park left: parked at the left end")
+	s.set_content(_columns(s, [3, 20]))
+	_finish(s)
+	var cols := _kinds(heard, "column").map(func(e): return e[1])
+	t.check(s.shown == _columns(s, [3, 20]) and cols.slice(0, 3) == [0, 1, 2] and cols[cols.size() - 1] == 0,
+		"park left: the mirror: blank left to right to column 20, write back", str(cols))
+	s.free()

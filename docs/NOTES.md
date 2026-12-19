@@ -6015,6 +6015,29 @@ write an object's animations, and its reader reads them back. Calls made on the 
   timeline has no zoom (a 60-second clip's tenths are a pixel apart); Play in the editor goes as fast as frames
   come, so a slow machine plays it in real time but jerkily.
 
+## 4zzzzzzzzz. The sweep board, step 1: the sweep (owner, 2026-12)
+
+The owner gave a build spec for a sign block of flip pixels (2026-12-19). Planned in three steps (the sweep; sound;
+an editor Try page), and the owner said "Build step 1". Built as SPEC.md 7.11 says, as a runtime piece the game
+copies in. Calls made on the way:
+
+- **Every update is the partial one**: the spec's full update is the partial one when the first column differs, so
+  there is one rule.
+- **On joining, the carriage starts parked** (the right end), where it would be after an update; the spec said it
+  is spawned at the left end. One carriage either way.
+- **A split mid-update**: each part keeps what it shows and runs its own update to its share of the newest content.
+- **A board behind the tiles**: with none, the carriage and the rails showed between the tiles from the front, and
+  the tiles' backs (color B) filled the back view. The pins poke through it at the column being written.
+- **Square tiles in cells a little wider than tall** (a column is 1/ppb m, a row 0.9/ppb m, to leave a frame band
+  in the block): the gaps between columns are wider than between rows. Not seen at game size.
+- **The small icons are numbered along the top row across the whole sign**, then the bottom row, not block by
+  block.
+- **Colors by name**: "warm gray 1" and "flame 5", about 9 to 1 in brightness; in grayscale the icons read as
+  clearly as in color.
+- **Weak spots, not chased**: flips under way when a sign is saved finish at once on loading; a join or a split
+  shows the parts' pixels at once (a flip under way finishes at once); the cross icon at 12 pixels has bulges
+  where its strokes cross; the carriage of a 16-block sign at its top speed takes about 9.9 s a sweep.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

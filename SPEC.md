@@ -1437,6 +1437,56 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   no parts is not written.
 - **No Python twin**: an object is not a character.
 
+### 7.11 The sweep board (owner, 2026-12)
+
+A sign block of two-color flip pixels, set by a carriage that slides on a track behind the face. The owner gave a
+build spec (2026-12-19); its priorities, in order: **the sweep** (column by column, never all at once), the sound,
+**readability** (brightness contrast, safe for color blindness), and **persistence** (a sign that is not updating
+does nothing and costs nothing). Built in three steps: **1. the sweep** (built), **2. sound**, **3. a Try page in
+the editor** (settings in the game file, export).
+
+- **A runtime piece the game copies in**, as it copies GameCharacter: `runtime/sweep_sign.gd` (SweepSign),
+  `runtime/sweep_icons.gd` (SweepIcons) and `runtime/sweep_pixels.gdshader`. Placing blocks in the game's world,
+  joining them as they are placed and splitting them as one is broken, is the game's: it calls `join` and
+  `split_at`. The game's world keeps a block's id and turn a cell; a sign needs a node a sign beside that.
+- **One block is a whole sign**: a face of `pixels_per_block` square (24; 16 and 32 work too), a track, a carriage
+  with a pin a row, and a frame (a band above and below, a cap at each end hiding the track's ends); a board behind
+  the tiles hides the carriage from the front, and it shows from the back and the edges. The origin is the middle of
+  the floor of the first block (the viewer's left), the face at the block's front (Godot -z), further blocks toward
+  -x, a meter each. The face is 0.9 of the block's height, so a column is 1/ppb m wide and a row 0.9/ppb m tall;
+  the tiles are square, so the gaps between columns are a little wider than between rows.
+- **Joining**: blocks side by side with the same facing and height join into one sign with one carriage, up to
+  `max_merge` (16) blocks; never upward. `join(right)` takes in the sign at this one's right end (each part keeps
+  what it shows; the joined sign's carriage is parked and runs to each part's newest content). `split_at(block)`:
+  the sign keeps the blocks left of the broken one and returns a new sign for those right of it, placed where they
+  were; each keeps what it shows and goes on to its share of the newest content.
+- **An update** (a column is acted on when the carriage's center crosses the column's center): a **blank sweep**
+  from the park side (the right) to the leftmost column that differs, each column's B pixels going to A; a
+  **turnaround** (`turnaround_pause`); a **write sweep** back to the park side, the pins firing for the rows that
+  should be B and those going to B. Every update is this partial one: when the first column differs, it is the
+  full one. Content set while the carriage runs waits, the newest only, and is written after by another update.
+  The carriage speeds up and slows down (`carriage_accel`) to its top speed (`carriage_speed`) and stops exactly
+  at the turn and the park.
+- **A flip** is a half turn of the tile about its upright axis over `flip_time`, each pixel starting up to
+  `row_jitter` late, at random; a pixel already right does not move. A tile is a thin box, color A on its front and
+  B on its back; the shader turns it, from when its flip starts (the MultiMesh's custom data: the start on the
+  sign's own clock, and the state it turns to), so there is no node a pixel, and nothing is done a frame for a
+  pixel. The sign's clock runs only while it is busy; when it is still, it stops processing.
+- **Calls**: `set_content(bitmap)` (blocks·ppb wide, ppb tall, a row after another from the top; 0 or false is A,
+  1 or true is B), `set_icons(ids, layout)`, `clear()`. Each sets only the target. Icons are placeholders (an
+  arrow, a ring, a cross, the letters A and B) drawn at any size; the layouts are **small** (two rows of two a
+  block, each half a block square, numbered along the top row across the whole sign, then the bottom row) and
+  **large** (one a block). For sound (step 2) the sign says `carriage_started`, `carriage_stopped`,
+  `turned_around` and `column_passed(column, flipped, pins)`.
+- **Saving**: `to_dict()` holds the pixels shown, the target and what waits (each as bits in base64), the phase,
+  the carriage's place and speed, the turn column and the turnaround left; `from_dict()` on a sign of the same
+  settings puts it back and it goes on from there. Flips under way when saved are finished at once on loading.
+- **Settings** (`SweepSign.DEFAULTS`): `pixels_per_block` 24, `carriage_speed` 40 columns a second,
+  `carriage_accel` 120, `turnaround_pause` 0.25 s, `flip_time` 0.08 s, `row_jitter` 0.006 s, `park_side` right
+  (left mirrors everything), `max_merge` 16, and the two colors **by name** from the game's 64: `color_a` "warm
+  gray 1" and `color_b` "flame 5" (about 9 to 1 in brightness, so it reads with no color vision at all).
+- **No Python twin**: a sign is not a character.
+
 ---
 
 ## 8. Editor (in Godot)
