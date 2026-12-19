@@ -7,6 +7,9 @@ extends RefCounted
 ## pixels a block; a sign saved mid-update goes on after loading; signs join and split; a still sign does nothing.
 
 const FRAME := 1.0 / 60.0
+## The rules do not depend on the size, so most checks use 24 pixels a block, whose columns the numbers below count;
+## the default is 32 (owner, 2026-12), tried in _sizes and _default.
+const P24 := {"pixels_per_block": 24}
 
 
 static func run(t: TestReport) -> void:
@@ -18,6 +21,7 @@ static func run(t: TestReport) -> void:
 	_join_and_split(t)
 	_still(t)
 	_park_left(t)
+	_default(t)
 
 
 ## Advance in frames until the sign is still (its flips done too); the seconds it took.
@@ -55,7 +59,7 @@ static func _columns(s: SweepSign, cols: Array) -> PackedByteArray:
 
 
 static func _full_update(t: TestReport) -> void:
-	var s := SweepSign.make(1)
+	var s := SweepSign.make(1, P24)
 	var heard := _listen(s)
 	var content := SweepIcons.compose(["arrow", "circle", "cross", "A"], SweepIcons.SMALL, 1, 24)
 	content[0] = 1                              # the top-left pixel, so the sweep runs the whole way
@@ -89,7 +93,7 @@ static func _full_update(t: TestReport) -> void:
 
 
 static func _partial_update(t: TestReport) -> void:
-	var s := SweepSign.make(1)
+	var s := SweepSign.make(1, P24)
 	var first := _columns(s, [3, 12, 20])
 	s.set_content(first)
 	_finish(s)
@@ -110,7 +114,7 @@ static func _partial_update(t: TestReport) -> void:
 
 
 static func _queued(t: TestReport) -> void:
-	var s := SweepSign.make(1)
+	var s := SweepSign.make(1, P24)
 	var heard := _listen(s)
 	var a := _columns(s, [0])
 	var b := _columns(s, [2])
@@ -162,7 +166,7 @@ static func _sizes(t: TestReport) -> void:
 static func _saved_mid_sweep(t: TestReport) -> void:
 	var phases := []
 	for stop in [0.4, 2.2, 3.0]:                 # on the blank sweep, in the turnaround, on the write sweep
-		var s := SweepSign.make(3)
+		var s := SweepSign.make(3, P24)
 		s.set_icons(["arrow", "A", "B"], SweepIcons.LARGE)
 		_finish(s)
 		var next := SweepIcons.compose(["circle", "cross", "arrow", "A", "B", "circle"], SweepIcons.SMALL, 3, 24)
@@ -173,7 +177,7 @@ static func _saved_mid_sweep(t: TestReport) -> void:
 		phases.append(s.phase_name())
 		s.set_content(_columns(s, [40]))         # and content waiting
 		var text := JSON.stringify(s.to_dict())
-		var back := SweepSign.make(3)
+		var back := SweepSign.make(3, P24)
 		var ok := back.from_dict(JSON.parse_string(text))
 		t.check(ok and back.phase == s.phase and is_equal_approx(back.carriage, s.carriage) and back.shown == s.shown,
 			"saved: a sign saved at %.1f s (%s) loads as it was" % [stop, s.phase_name()])
@@ -184,22 +188,22 @@ static func _saved_mid_sweep(t: TestReport) -> void:
 		s.free()
 		back.free()
 	t.check_equal(phases, ["blank", "turn", "write"], "saved: saved on each part of an update")
-	var other := SweepSign.make(2)
-	var three := SweepSign.make(3)
+	var other := SweepSign.make(2, P24)
+	var three := SweepSign.make(3, P24)
 	t.check(other.from_dict(three.to_dict()) and other.blocks == 3, "saved: a sign's length comes from its save")
 	other.free()
 	three.free()
 	var wrong := SweepSign.make(1, {"pixels_per_block": 16})
-	var usual := SweepSign.make(1)
+	var usual := SweepSign.make(1, P24)
 	t.check(not wrong.from_dict(usual.to_dict()), "saved: a save of another pixel count is refused")
 	wrong.free()
 	usual.free()
 
 
 static func _join_and_split(t: TestReport) -> void:
-	var a := SweepSign.make(1)
-	var b := SweepSign.make(1)
-	var c := SweepSign.make(1)
+	var a := SweepSign.make(1, P24)
+	var b := SweepSign.make(1, P24)
+	var c := SweepSign.make(1, P24)
 	a.set_icons(["A"], SweepIcons.LARGE)
 	b.set_icons(["B"], SweepIcons.LARGE)
 	_finish(a)
@@ -215,8 +219,8 @@ static func _join_and_split(t: TestReport) -> void:
 	t.check(a.shown == SweepIcons.compose(["A", "B", "arrow"], SweepIcons.LARGE, 3, 24),
 		"join: each part keeps what it shows and goes on to its newest content")
 	t.check_equal(_kinds(heard, "start").size(), 1, "join: one carriage")
-	var wide := SweepSign.make(16)
-	var one := SweepSign.make(1)
+	var wide := SweepSign.make(16, P24)
+	var one := SweepSign.make(1, P24)
 	t.check(not wide.join(one), "join: not beyond 16 blocks")
 	var small := SweepSign.make(1, {"pixels_per_block": 16})
 	t.check(not one.join(small), "join: not with another pixel count")
@@ -237,7 +241,7 @@ static func _join_and_split(t: TestReport) -> void:
 		right.free()
 	t.check(a.shown == SweepIcons.compose(["B"], SweepIcons.LARGE, 1, 24), "split: so does the left one")
 	# Break the left end of two: this sign becomes the right one.
-	var d := SweepSign.make(2)
+	var d := SweepSign.make(2, P24)
 	d.set_icons(["A", "B"], SweepIcons.LARGE)
 	_finish(d)
 	t.check(d.split_at(0) == null and d.blocks == 1 and d.position.is_equal_approx(Vector3(-1, 0, 0))
@@ -248,7 +252,7 @@ static func _join_and_split(t: TestReport) -> void:
 
 
 static func _still(t: TestReport) -> void:
-	var s := SweepSign.make(2)
+	var s := SweepSign.make(2, P24)
 	s.set_icons(["A"], SweepIcons.LARGE)
 	_finish(s)
 	var heard := _listen(s)
@@ -259,7 +263,7 @@ static func _still(t: TestReport) -> void:
 
 
 static func _park_left(t: TestReport) -> void:
-	var s := SweepSign.make(1, {"park_side": "left"})
+	var s := SweepSign.make(1, {"park_side": "left", "pixels_per_block": 24})
 	var heard := _listen(s)
 	t.check_equal(s.carriage, 0.0, "park left: parked at the left end")
 	s.set_content(_columns(s, [3, 20]))
@@ -267,4 +271,16 @@ static func _park_left(t: TestReport) -> void:
 	var cols := _kinds(heard, "column").map(func(e): return e[1])
 	t.check(s.shown == _columns(s, [3, 20]) and cols.slice(0, 3) == [0, 1, 2] and cols[cols.size() - 1] == 0,
 		"park left: the mirror: blank left to right to column 20, write back", str(cols))
+	s.free()
+
+
+static func _default(t: TestReport) -> void:
+	var s := SweepSign.make(1)
+	t.check_equal([s.ppb, s.width], [32, 32], "default: 32 pixels a block")
+	var content := SweepIcons.compose(["A"], SweepIcons.LARGE, 1, 32)
+	content[0] = 1
+	s.set_content(content)
+	var took := _finish(s)
+	t.check(s.shown == content and took > 2.2 and took < 3.0, "default: a full update of a 32-pixel block",
+		"%.2f s" % took)
 	s.free()

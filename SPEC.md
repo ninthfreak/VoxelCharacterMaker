@@ -1449,9 +1449,19 @@ the editor** (settings in the game file, export).
   `runtime/sweep_icons.gd` (SweepIcons) and `runtime/sweep_pixels.gdshader`. Placing blocks in the game's world,
   joining them as they are placed and splitting them as one is broken, is the game's: it calls `join` and
   `split_at`. The game's world keeps a block's id and turn a cell; a sign needs a node a sign beside that.
-- **One block is a whole sign**: a face of `pixels_per_block` square (24; 16 and 32 work too), a track, a carriage
-  with a pin a row, and a frame (a band above and below, a cap at each end hiding the track's ends); a board behind
-  the tiles hides the carriage from the front, and it shows from the back and the edges. The origin is the middle of
+- **One block is a whole sign**: a face of `pixels_per_block` square (32, the owner's icons since 2026-12; 16 and
+  24 work too), a track, a carriage with a pin a row, and a frame (a band above and below, a cap at each end hiding
+  the track's ends); a board behind the tiles hides the carriage from the front, and it shows from the back and the
+  edges.
+- **The mechanism at the back** (owner: "a bit more convoluted complexity to it, but not too much, just enough for
+  an impression. Think diesel punk"), drawn only: a lead screw along the top, turning as the carriage moves (a turn
+  each 0.4 m), its nut on an arm of the carriage, in a bearing at each end; a brass gear on it at the park end,
+  driven by a small gear on a finned motor below; a speed gauge on the motor whose needle follows the carriage's
+  speed; rollers above and below each rail; a bank of eight copper solenoid coils on the carriage whose plungers
+  kick when their rows' pins fire; a drag chain carrying the carriage's cable, fixed at the far end, lying in a
+  tray and folding back to the carriage; rivets and seam straps on the frame. The carriage is drawn no nearer an
+  end than 6.4 cm, inside the end caps, so where it is drawn and the column it acts on differ by up to two columns
+  at the ends (behind the board). Colors by name (`FRAME_COLOR` and the rest in `sweep_sign.gd`). The origin is the middle of
   the floor of the first block (the viewer's left), the face at the block's front (Godot -z), further blocks toward
   -x, a meter each. The face is 0.9 of the block's height, so a column is 1/ppb m wide and a row 0.9/ppb m tall;
   the tiles are square, so the gaps between columns are a little wider than between rows.
@@ -1481,7 +1491,7 @@ the editor** (settings in the game file, export).
 - **Saving**: `to_dict()` holds the pixels shown, the target and what waits (each as bits in base64), the phase,
   the carriage's place and speed, the turn column and the turnaround left; `from_dict()` on a sign of the same
   settings puts it back and it goes on from there. Flips under way when saved are finished at once on loading.
-- **Settings** (`SweepSign.DEFAULTS`): `pixels_per_block` 24, `carriage_speed` 40 columns a second,
+- **Settings** (`SweepSign.DEFAULTS`): `pixels_per_block` 32, `carriage_speed` 40 columns a second,
   `carriage_accel` 120, `turnaround_pause` 0.25 s, `flip_time` 0.08 s, `row_jitter` 0.006 s, `park_side` right
   (left mirrors everything), `max_merge` 16, and the two colors **by name** from the game's 64: `color_a` "warm
   gray 1" and `color_b` "flame 5" (about 9 to 1 in brightness, so it reads with no color vision at all).

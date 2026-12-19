@@ -30,7 +30,7 @@ signal turned_around
 signal column_passed(column: int, flipped: int, pins: int)
 
 const DEFAULTS := {
-	"pixels_per_block": 24,
+	"pixels_per_block": 32,
 	"carriage_speed": 40.0,     # columns a second
 	"carriage_accel": 120.0,    # columns a second a second
 	"turnaround_pause": 0.25,   # seconds
@@ -53,12 +53,37 @@ const FACE_Z := -0.44
 const STEP := 1.0 / 120.0          # advance() moves in steps no longer than this
 const PIN_TIME := 0.05             # how long the pins stay out after a write
 
+## The mechanism at the back (Godot meters; z grows toward the back). It is drawn only: nothing in it changes what
+## the sign does.
+const COILS := 8                   # solenoid coils on the carriage, each firing a share of the rows
+const PLUNGER_Z := -0.19
+const COIL_TOP := 0.66            # the coils stand between the rails, below the motor
+const COIL_BOTTOM := 0.16
+const CARRIAGE_END := 0.064        # the carriage's center is drawn no nearer an end than this
+const SCREW_Y := 0.84
+const SCREW_Z := -0.15
+const SCREW_LEAD := 0.4            # meters the carriage moves a turn of the screw
+const GEAR_R := 0.055
+const GEAR_RATIO := 2.2            # the motor turns this many times a turn of the screw
+const GEAR_D := 0.025              # the gears' face, from the park end
+const ROLLER_R := 0.015
+const CHAIN_Y := 0.0325            # the lower run's middle
+const CHAIN_R := 0.04              # the radius of the chain's turn
+const CHAIN_Z := -0.155
+const CHAIN_LINK := 0.04
+const CHAIN_ANCHOR := 0.05
+const FRAME_COLOR := "warm gray 2"
+const IRON_COLOR := "sage 2"
+const DARK_IRON_COLOR := "sage 1"
+const BRASS_COLOR := "warm gray 5"
+const COPPER_COLOR := "brown 3"
+
 const SHADER := preload("res://runtime/sweep_pixels.gdshader")
 
 var settings: Dictionary = DEFAULTS.duplicate()
 var blocks := 1
-var ppb := 24
-var width := 24
+var ppb := 32
+var width := 32
 
 ## The pixels as they are (a flip already started counts as done), the content the carriage is bringing them to,
 ## and content set while it runs (empty: none).
@@ -87,6 +112,14 @@ var _material: ShaderMaterial
 var _carriage_node: Node3D
 var _pins: MultiMesh
 var _frame: Node3D
+var _screw: Node3D
+var _motor_shaft: Node3D
+var _needle: Node3D
+var _rollers: Array = []
+var _plungers: Array = []
+var _chain: MultiMesh
+var _drawn_d := NAN
+var _drawn_speed := 0.0
 
 
 static func make(block_count: int = 1, with: Dictionary = {}) -> SweepSign:
@@ -563,9 +596,10 @@ func _build() -> void:
 	add_child(face)
 	# A board behind the tiles, clear of their turning: it hides the carriage from the front and shows it at the back.
 	var board_z := FACE_Z + maxf(0.03, tile * 0.6)
-	add_child(_box("Board", Vector3(blocks - 0.02, FACE_HEIGHT, 0.01), Vector3(0.5 - blocks / 2.0, 0.5,
+	add_child(_box("Board", Vector3(blocks, FACE_HEIGHT, 0.01), Vector3(0.5 - blocks / 2.0, 0.5,
 		board_z + 0.005), a.darkened(0.4)))
 	_build_frame()
+	_build_drive()
 	_build_carriage(tile)
 	_show()
 
@@ -578,55 +612,266 @@ func _set_all_tiles() -> void:
 		_tiles.set_instance_custom_data(i, Color(-10.0, shown[i], 0.0, 0.0))
 
 
-## Each frame: the shader's clock, the carriage's place and the pins.
+## Each frame: the shader's clock, the carriage and the pins, and the drive that moves with the carriage.
 func _show() -> void:
 	if _material:
 		_material.set_shader_parameter("clock", clock)
-	if _carriage_node:
-		_carriage_node.position.x = column_x(carriage)
-	if _pins:
-		var out := clock < _pins_until
-		for r in ppb:
-			var z := 0.0
-			if out and r < _pins_out.size() and _pins_out[r] == 1:
-				z = -0.025
-			_pins.set_instance_transform(r, Transform3D(Basis(), Vector3(0, row_y(r), FACE_Z + 0.07 + z)))
+	if not _carriage_node:
+		return
+	var d := _carriage_d()
+	_carriage_node.position.x = _px(d)
+	var out := clock < _pins_until
+	var kicked := []
+	kicked.resize(COILS)
+	kicked.fill(false)
+	for r in ppb:
+		var z := 0.0
+		if out and r < _pins_out.size() and _pins_out[r] == 1:
+			z = -0.025
+			kicked[r * COILS / ppb] = true
+		_pins.set_instance_transform(r, Transform3D(Basis(), Vector3(0, row_y(r), FACE_Z + 0.07 + z)))
+	for g in _plungers.size():
+		_plungers[g].position.z = PLUNGER_Z + (0.012 if kicked[g] else 0.0)
+	if is_equal_approx(d, _drawn_d) and is_equal_approx(speed, _drawn_speed):
+		return
+	_drawn_d = d
+	_drawn_speed = speed
+	var way := 1.0 if _park_right() else -1.0
+	var turn := d / SCREW_LEAD * TAU * way
+	_screw.rotation.x = turn
+	_motor_shaft.rotation.x = -turn * GEAR_RATIO
+	for roller in _rollers:
+		roller.rotation.z = -d / ROLLER_R * way
+	var fraction := clampf(speed / maxf(float(settings.carriage_speed), 0.001), 0.0, 1.0)
+	_needle.rotation.z = deg_to_rad(120.0 - 240.0 * fraction)
+	_lay_chain(d)
 
 
-## The frame (a band above and below the face, and a cap at each end hiding the track's ends) and the track.
+## Where the carriage is drawn, as a distance in meters from the park end. Its travel is drawn a little short of the
+## ends, so the carriage stays inside the frame's end caps; the column it acts on is at most two columns away there,
+## behind the board.
+func _carriage_d() -> float:
+	var from_park := float(width) - carriage if _park_right() else carriage
+	return CARRIAGE_END + from_park / float(width) * (float(blocks) - 2.0 * CARRIAGE_END)
+
+
+## A Godot x for a distance from the park end into the sign.
+func _px(d: float) -> float:
+	return 0.5 - float(blocks) + d if _park_right() else 0.5 - d
+
+
+## The drag chain: fixed at the far end, its lower run lying in the tray, a half turn, its upper run back to the
+## carriage. Its length stays the same; the turn moves half as far as the carriage.
+func _lay_chain(d_c: float) -> void:
+	var d_a := float(blocks) - CHAIN_ANCHOR
+	var travel := float(blocks) - 2.0 * CHAIN_ANCHOR
+	var d_b := (d_a + d_c - travel) / 2.0
+	var lower := d_a - d_b
+	var bend := PI * CHAIN_R
+	var upper := d_c - d_b
+	var total := lower + bend + upper
+	var way := 1.0 if _park_right() else -1.0
+	for i in _chain.instance_count:
+		var u := (i + 0.5) * CHAIN_LINK
+		var d := d_c
+		var y := CHAIN_Y + 2.0 * CHAIN_R
+		var slope := Vector2(1, 0)                # the way along the chain, as (d, y)
+		if u <= lower:
+			d = d_a - u
+			y = CHAIN_Y
+			slope = Vector2(-1, 0)
+		elif u <= lower + bend:
+			var a := (u - lower) / CHAIN_R         # 0 at the bottom of the turn, PI at its top
+			d = d_b - sin(a) * CHAIN_R
+			y = CHAIN_Y + CHAIN_R - cos(a) * CHAIN_R
+			slope = Vector2(-cos(a), sin(a))
+		elif u <= total:
+			d = d_b + (u - lower - bend)
+		var basis := Basis(Vector3(0, 0, 1), atan2(slope.y, slope.x * way))
+		_chain.set_instance_transform(i, Transform3D(basis, Vector3(_px(d), y, CHAIN_Z)))
+
+
+## The frame: a band above and below the face, riveted, with a strap at each block's seam; a cap at each end hiding
+## the track's ends; the two rails; and the tray the drag chain lies in.
 func _build_frame() -> void:
 	_frame = Node3D.new()
 	_frame.name = "Frame"
 	add_child(_frame)
-	var dark := GameColors.color("warm gray 2")
-	var metal := GameColors.color("cool gray 2")
+	var dark := GameColors.color(FRAME_COLOR)
+	var iron := GameColors.color(IRON_COLOR)
+	var brass := GameColors.color(BRASS_COLOR)
 	var band := (1.0 - FACE_HEIGHT) / 2.0
 	var long := float(blocks)
 	var mid_x := 0.5 - long / 2.0
 	var depth := 0.3
 	var mid_z := -0.5 + depth / 2.0
+	var back := -0.5 + depth
 	_frame.add_child(_box("Top", Vector3(long, band, depth), Vector3(mid_x, 1.0 - band / 2.0, mid_z), dark))
 	_frame.add_child(_box("Bottom", Vector3(long, band, depth), Vector3(mid_x, band / 2.0, mid_z), dark))
 	var cap := 0.04
 	for end in 2:
 		var x := 0.5 - cap / 2.0 if end == 0 else 0.5 - long + cap / 2.0
-		_frame.add_child(_box("Cap%d" % end, Vector3(cap, FACE_HEIGHT, depth - 0.07),
-			Vector3(x, 0.5, mid_z + 0.035), dark))
+		_frame.add_child(_box("Cap%d" % end, Vector3(cap, FACE_HEIGHT, 0.21), Vector3(x, 0.5, -0.325), dark))
 	for y in [band + 0.04, 1.0 - band - 0.04]:
-		_frame.add_child(_box("Rail", Vector3(long, 0.025, 0.025), Vector3(mid_x, y, -0.27), metal))
+		_frame.add_child(_box("Rail", Vector3(long, 0.025, 0.025), Vector3(mid_x, y, -0.27), iron))
+	# A strap over each seam and at each end, on the back of both bands.
+	for i in blocks + 1:
+		var x := clampf(0.5 - i, 0.5 - long + 0.03, 0.47)
+		for y in [band / 2.0, 1.0 - band / 2.0]:
+			_frame.add_child(_box("Strap", Vector3(0.06, band + 0.01, 0.01), Vector3(x, y, back + 0.005), iron))
+	# Rivets along the back of both bands, an eighth of a meter apart.
+	var rivets := MultiMesh.new()
+	rivets.transform_format = MultiMesh.TRANSFORM_3D
+	var head := BoxMesh.new()
+	head.size = Vector3(0.012, 0.012, 0.008)
+	rivets.mesh = head
+	var every := 8 * blocks
+	rivets.instance_count = every * 2
+	for i in every:
+		for k in 2:
+			var y := band / 2.0 if k == 0 else 1.0 - band / 2.0
+			rivets.set_instance_transform(i * 2 + k, Transform3D(Basis(), Vector3(0.5 - (i + 0.5) / 8.0, y,
+				back + 0.012)))
+	var rivet_node := MultiMeshInstance3D.new()
+	rivet_node.name = "Rivets"
+	rivet_node.multimesh = rivets
+	rivet_node.material_override = _flat(brass)
+	_frame.add_child(rivet_node)
+	# The chain's tray: a floor and a lip, along the bottom behind the carriage.
+	_frame.add_child(_box("Tray", Vector3(long - 0.02, 0.01, 0.06), Vector3(mid_x, 0.005, CHAIN_Z), iron))
+	_frame.add_child(_box("Lip", Vector3(long - 0.02, 0.03, 0.008), Vector3(mid_x, 0.02, CHAIN_Z + 0.03), iron))
 
 
-## The carriage: an upright bar on the rails, with a pin a row on its face side.
+## The drive: a lead screw along the top that the carriage's nut rides, held in a bearing at each end, turned through
+## a pair of gears by a finned motor at the park end; a speed gauge beside it; and the drag chain carrying the
+## carriage's cable.
+func _build_drive() -> void:
+	var drive := Node3D.new()
+	drive.name = "Drive"
+	add_child(drive)
+	var iron := GameColors.color(IRON_COLOR)
+	var dark_iron := GameColors.color(DARK_IRON_COLOR)
+	var brass := GameColors.color(BRASS_COLOR)
+	var long := float(blocks)
+	var mid_x := 0.5 - long / 2.0
+	_screw = Node3D.new()
+	_screw.name = "Screw"
+	_screw.position = Vector3(mid_x, SCREW_Y, SCREW_Z)
+	drive.add_child(_screw)
+	var length := long - 0.02
+	_screw.add_child(_cyl("Shaft", 0.012, length, 6, Vector3.ZERO, Vector3(0, 0, 90), iron))
+	# Thread: a collar every 5 cm, tilted, so the screw is seen to turn.
+	var thread := MultiMesh.new()
+	thread.transform_format = MultiMesh.TRANSFORM_3D
+	var collar := CylinderMesh.new()
+	collar.top_radius = 0.02
+	collar.bottom_radius = 0.02
+	collar.height = 0.006
+	collar.radial_segments = 6
+	collar.rings = 1
+	thread.mesh = collar
+	thread.instance_count = int(length / 0.05)
+	var tilt := Basis(Vector3(0, 1, 0), deg_to_rad(20)) * Basis(Vector3(0, 0, 1), PI / 2.0)
+	for i in thread.instance_count:
+		thread.set_instance_transform(i, Transform3D(tilt, Vector3(-length / 2.0 + (i + 0.5) * 0.05, 0, 0)))
+	var thread_node := MultiMeshInstance3D.new()
+	thread_node.name = "Thread"
+	thread_node.multimesh = thread
+	thread_node.material_override = _flat(iron)
+	_screw.add_child(thread_node)
+	var big := _gear(GEAR_R, 14, 0.015, brass)
+	big.position = Vector3(_px(GEAR_D) - mid_x, 0, 0)
+	_screw.add_child(big)
+	for d in [0.012, long - 0.012]:
+		drive.add_child(_box("Bearing", Vector3(0.024, 0.18, 0.08), Vector3(_px(d), SCREW_Y + 0.07, -0.16),
+			dark_iron))
+	# The motor below the big gear, its small gear on the same face.
+	var motor_y := SCREW_Y - GEAR_R - GEAR_R / GEAR_RATIO
+	_motor_shaft = Node3D.new()
+	_motor_shaft.name = "MotorShaft"
+	_motor_shaft.position = Vector3(_px(GEAR_D), motor_y, SCREW_Z)
+	drive.add_child(_motor_shaft)
+	_motor_shaft.add_child(_gear(GEAR_R / GEAR_RATIO, 7, 0.015, brass))
+	var way := 1.0 if _park_right() else -1.0
+	var body_d := GEAR_D + 0.08
+	drive.add_child(_cyl("Motor", 0.04, 0.12, 8, Vector3(_px(body_d), motor_y, SCREW_Z), Vector3(0, 0, 90),
+		dark_iron))
+	for k in 4:
+		drive.add_child(_cyl("Fin", 0.048, 0.008, 8, Vector3(_px(body_d - 0.045 + k * 0.03), motor_y, SCREW_Z),
+			Vector3(0, 0, 90), iron))
+	drive.add_child(_box("MotorFoot", Vector3(0.1, 0.03, 0.07), Vector3(_px(body_d), motor_y - 0.05, SCREW_Z),
+		dark_iron))
+	# The speed gauge, on a bracket at the motor's far end, facing the back.
+	var gauge_at := Vector3(_px(body_d + 0.095), motor_y, -0.12)
+	drive.add_child(_box("GaugeArm", Vector3(0.04, 0.02, 0.02), Vector3(_px(body_d + 0.07), motor_y, SCREW_Z),
+		dark_iron))
+	drive.add_child(_box("GaugePlate", Vector3(0.08, 0.08, 0.05), gauge_at + Vector3(0, 0, -0.02), dark_iron))
+	drive.add_child(_cyl("GaugeRim", 0.036, 0.012, 10, gauge_at + Vector3(0, 0, 0.008), Vector3(90, 0, 0), brass))
+	drive.add_child(_cyl("GaugeFace", 0.03, 0.006, 10, gauge_at + Vector3(0, 0, 0.013), Vector3(90, 0, 0),
+		GameColors.color("cool gray 4")))
+	_needle = Node3D.new()
+	_needle.name = "Needle"
+	_needle.position = gauge_at + Vector3(0, 0, 0.018)
+	drive.add_child(_needle)
+	_needle.add_child(_box("Hand", Vector3(0.004, 0.026, 0.003), Vector3(0, 0.011, 0), GameColors.color("warm gray 1")))
+	# The drag chain.
+	_chain = MultiMesh.new()
+	_chain.transform_format = MultiMesh.TRANSFORM_3D
+	var link := BoxMesh.new()
+	link.size = Vector3(CHAIN_LINK * 0.85, 0.022, 0.03)
+	_chain.mesh = link
+	_chain.instance_count = int(ceil((long - 2.0 * CHAIN_ANCHOR + PI * CHAIN_R) / CHAIN_LINK))
+	var chain_node := MultiMeshInstance3D.new()
+	chain_node.name = "Chain"
+	chain_node.multimesh = _chain
+	chain_node.material_override = _flat(dark_iron)
+	drive.add_child(chain_node)
+	drive.add_child(_box("ChainAnchor", Vector3(0.04, 0.04, 0.05), Vector3(_px(long - CHAIN_ANCHOR + 0.01), CHAIN_Y,
+		CHAIN_Z), iron))
+	_drawn_d = NAN
+
+
+## The carriage: an upright bar on the rails with rollers above and below each rail, a pin a row on its face side, a
+## bank of solenoid coils on its back whose plungers kick when their pins fire, an arm up to the nut on the screw,
+## and a bracket down to the drag chain.
 func _build_carriage(tile: float) -> void:
 	_carriage_node = Node3D.new()
 	_carriage_node.name = "Carriage"
 	add_child(_carriage_node)
-	var metal := GameColors.color("cool gray 3")
-	var bar_w := 1.4 / ppb
-	_carriage_node.add_child(_box("Bar", Vector3(bar_w, FACE_HEIGHT, 0.05), Vector3(0, 0.5, -0.32), metal))
+	var steel := GameColors.color("cool gray 3")
+	var iron := GameColors.color(IRON_COLOR)
+	var dark_iron := GameColors.color(DARK_IRON_COLOR)
+	var brass := GameColors.color(BRASS_COLOR)
+	var copper := GameColors.color(COPPER_COLOR)
+	var bar_w := 0.044
+	_carriage_node.add_child(_box("Bar", Vector3(bar_w, FACE_HEIGHT, 0.05), Vector3(0, 0.5, -0.32), steel))
+	_rollers = []
 	for y in [(1.0 - FACE_HEIGHT) / 2.0 + 0.04, 1.0 - (1.0 - FACE_HEIGHT) / 2.0 - 0.04]:
-		_carriage_node.add_child(_box("Shoe", Vector3(bar_w * 1.6, 0.05, 0.05), Vector3(0, y, -0.27),
-			GameColors.color("cool gray 2")))
+		for side in [-1.0, 1.0]:
+			var roller := _cyl("Roller", ROLLER_R, 0.012, 8, Vector3(0, y + side * (0.0125 + ROLLER_R), -0.27),
+				Vector3(90, 0, 0), dark_iron)
+			roller.add_child(_box("Spoke", Vector3(0.024, 0.004, 0.004), Vector3(0, 0.007, 0), brass))
+			_carriage_node.add_child(roller)
+			_rollers.append(roller)
+	_plungers = []
+	_carriage_node.add_child(_box("CoilPlate", Vector3(0.03, COIL_TOP - COIL_BOTTOM + 0.04, 0.04),
+		Vector3(0, (COIL_TOP + COIL_BOTTOM) / 2.0, -0.275), iron))
+	var pitch := (COIL_TOP - COIL_BOTTOM) / COILS
+	for g in COILS:
+		var y := COIL_TOP - (g + 0.5) * pitch
+		_carriage_node.add_child(_cyl("Coil", 0.022, 0.05, 8, Vector3(0, y, -0.23), Vector3(90, 0, 0), copper))
+		_carriage_node.add_child(_cyl("CoilEnd", 0.025, 0.006, 8, Vector3(0, y, -0.204), Vector3(90, 0, 0), iron))
+		var plunger := _cyl("Plunger", 0.009, 0.03, 6, Vector3(0, y, PLUNGER_Z), Vector3(90, 0, 0), brass)
+		_carriage_node.add_child(plunger)
+		_plungers.append(plunger)
+	# The arm up to the nut, and the nut around the screw.
+	_carriage_node.add_child(_box("Arm", Vector3(0.03, 0.03, SCREW_Z + 0.295), Vector3(0, SCREW_Y,
+		(SCREW_Z - 0.295) / 2.0), iron))
+	_carriage_node.add_child(_box("Nut", Vector3(0.035, 0.05, 0.05), Vector3(0, SCREW_Y, SCREW_Z), brass))
+	# The bracket down to the chain's end.
+	var chain_top := CHAIN_Y + 2.0 * CHAIN_R
+	_carriage_node.add_child(_box("Bracket", Vector3(0.03, 0.02, CHAIN_Z + 0.26), Vector3(0, chain_top,
+		(CHAIN_Z - 0.26) / 2.0), iron))
 	_pins = MultiMesh.new()
 	_pins.transform_format = MultiMesh.TRANSFORM_3D
 	var pin := BoxMesh.new()
@@ -638,6 +883,49 @@ func _build_carriage(tile: float) -> void:
 	pins.multimesh = _pins
 	pins.material_override = _flat(GameColors.color("cool gray 4"))
 	_carriage_node.add_child(pins)
+
+
+## A gear turning about its own x axis: a disc and its teeth.
+func _gear(radius: float, teeth: int, thick: float, color: Color) -> Node3D:
+	var gear := Node3D.new()
+	gear.name = "Gear"
+	gear.add_child(_cyl("Disc", radius, thick, teeth, Vector3.ZERO, Vector3(0, 0, 90), color))
+	var teeth_mm := MultiMesh.new()
+	teeth_mm.transform_format = MultiMesh.TRANSFORM_3D
+	var tooth := BoxMesh.new()
+	tooth.size = Vector3(thick, radius * 0.3, TAU * radius / teeth * 0.5)
+	teeth_mm.mesh = tooth
+	teeth_mm.instance_count = teeth
+	for i in teeth:
+		var a := TAU * i / teeth
+		teeth_mm.set_instance_transform(i, Transform3D(Basis(Vector3(1, 0, 0), a),
+			Vector3(0, cos(a), sin(a)) * radius * 1.05))
+	var node := MultiMeshInstance3D.new()
+	node.name = "Teeth"
+	node.multimesh = teeth_mm
+	node.material_override = _flat(color)
+	gear.add_child(node)
+	gear.add_child(_box("Hub", Vector3(thick * 1.6, radius * 0.35, radius * 0.35), Vector3.ZERO,
+		GameColors.color(DARK_IRON_COLOR)))
+	return gear
+
+
+## A low-poly cylinder (its axis up, then turned by degrees about x, y and z).
+func _cyl(label: String, radius: float, height: float, sides: int, at: Vector3, degrees: Vector3,
+		color: Color) -> MeshInstance3D:
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	mesh.radial_segments = sides
+	mesh.rings = 1
+	var node := MeshInstance3D.new()
+	node.name = label
+	node.mesh = mesh
+	node.position = at
+	node.rotation_degrees = degrees
+	node.material_override = _flat(color)
+	return node
 
 
 func _box(label: String, size: Vector3, at: Vector3, color: Color) -> MeshInstance3D:

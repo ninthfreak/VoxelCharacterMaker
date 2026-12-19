@@ -6038,6 +6038,22 @@ copies in. Calls made on the way:
   shows the parts' pixels at once (a flip under way finishes at once); the cross icon at 12 pixels has bulges
   where its strokes cross; the carriage of a 16-block sign at its top speed takes about 9.9 s a sweep.
 
+### Then: 32 pixels and the diesel-punk back (owner, 2026-12)
+
+The owner: "My iconography work has already shifted this to a 32x32 board. The mechanism in back needs to have a bit
+more convoluted complexity to it, but not too much, just enough for an impression. Think diesel punk." The default
+went to 32 pixels a block; the back got the mechanism SPEC.md 7.11 lists (screw, gears and motor, gauge, rollers,
+coils that kick, drag chain, rivets). Calls:
+
+- **Everything that moves, moves from the carriage's place and speed**, so a sign does nothing more when still and
+  the mechanism needs no saving.
+- **The carriage is drawn short of the ends** (6.4 cm in), so it no longer pokes through the end caps when parked.
+- **Colors**: oxidized iron "sage 1" and "sage 2" (a dark green-gray), brass "warm gray 5", copper "brown 3", the
+  frame "warm gray 2". A look call; each is one name in `sweep_sign.gd`.
+- **The sign tests use 24 pixels** (their column numbers count 24); one more checks a full update at 32.
+- **Weak spots, not chased**: the screw has no supports between its ends (a 16-block sign's screw is 16 m long);
+  the chain's links overlap a little in its turn.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
