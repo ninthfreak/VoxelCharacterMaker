@@ -39,8 +39,12 @@ extends RefCounted
 ##   variation   0 or more: a number that nudges the angles by a degree or two (0: none); the same number, the same
 ##               nudge
 
-const SIZE := 256                       ## the picture, square
+const SIZE := 256                       ## the picture, square: a block's worth (a larger one is this a block)
 const INNER := 512                      ## the painting is drawn at twice its size, then halved
+## The shapes a portrait is painted in, blocks across by blocks up (PortraitBoard: placed blocks joined): one block,
+## two tall, two by two. Every portrait kept is painted in all three.
+const SHAPES: Array[String] = ["1x1", "1x2", "2x2"]
+const SHAPE_LABELS := {"1x1": "One block", "1x2": "Two tall", "2x2": "Two by two"}
 ## How wide the frame is painted, in the picture's pixels: the picture panel's raised edge is as wide
 ## (BlockShape "picture_panel": 3/32 of a block).
 const BORDER := 24
@@ -453,21 +457,47 @@ static func can_paint() -> bool:
 	return DisplayServer.get_name() != "headless"
 
 
+## Blocks across and up of a shape ("1x2": 1 across, 2 up); an unknown one is one block.
+static func blocks_of(shape: String) -> Vector2i:
+	match shape:
+		"1x2": return Vector2i(1, 2)
+		"2x2": return Vector2i(2, 2)
+	return Vector2i(1, 1)
+
+
 ## Paint a portrait: the person (who: who_character or who_rolled) from this game file, in these values (clean() is
-## applied). Returns the SIZE by SIZE picture, or null when nobody can be built or nothing can be drawn here
-## (can_paint). It takes a few frames: await it.
-static func paint(game: GameFile, who: Dictionary, raw_values: Dictionary) -> Image:
+## applied), in a shape (SHAPES). Returns the picture, SIZE pixels a block (256 square; 256 by 512 two tall; 512
+## square two by two), or null when nobody can be built or nothing can be drawn here (can_paint). It takes a few
+## frames: await it.
+##
+## A larger shape is the same painting on a larger canvas: two by two is one block's framing at twice the pixels (the
+## brush the same size on the wall, so finer for the person); two tall keeps one block's width of the person and
+## shows twice as far down (at half length, the whole figure). The frame is the same width on the wall (BORDER a
+## block's worth), round the whole picture.
+static func paint(game: GameFile, who: Dictionary, raw_values: Dictionary, shape: String = "1x1") -> Image:
 	var values := clean(raw_values)
 	if not why_not(game, who).is_empty() or not can_paint():
 		return null
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null:
 		return null
-	var figure: Image = await _figure(tree, game, who, values)
+	var blocks := blocks_of(shape)
+	var figure: Image = await _figure(tree, game, who, values, blocks)
 	if figure == null:
 		return null
 	var painted: Image = await _paint(tree, figure, values)
-	return framed(painted, String(values["frame"]), GameColors.color(String(values["frame_color"])))
+	return framed(painted, String(values["frame"]), GameColors.color(String(values["frame_color"])), blocks * SIZE)
+
+
+## paint() in every shape: shape -> picture (none if it could not be painted).
+static func paint_all(game: GameFile, who: Dictionary, values: Dictionary) -> Dictionary:
+	var out := {}
+	for shape in SHAPES:
+		var img: Image = await paint(game, who, values, shape)
+		if img == null:
+			return {}
+		out[shape] = img
+	return out
 
 
 ## paint(), as a texture.
@@ -477,9 +507,10 @@ static func paint_texture(game: GameFile, who: Dictionary, values: Dictionary) -
 
 
 ## The figure alone, on nothing, INNER square, framed by its own joints.
-static func _figure(tree: SceneTree, game: GameFile, who: Dictionary, values: Dictionary) -> Image:
+static func _figure(tree: SceneTree, game: GameFile, who: Dictionary, values: Dictionary,
+		blocks: Vector2i = Vector2i.ONE) -> Image:
 	var v := SubViewport.new()
-	v.size = Vector2i(INNER, INNER)
+	v.size = blocks * INNER
 	v.own_world_3d = true
 	v.transparent_bg = true
 	v.msaa_3d = Viewport.MSAA_4X
@@ -531,11 +562,18 @@ static func _figure(tree: SceneTree, game: GameFile, who: Dictionary, values: Di
 	var pelvis := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis"))).origin
 	var head_rest := (sk.global_transform * sk.get_bone_global_rest(sk.find_bone("head"))).origin
 	var mesh_top := head_rest.y
+	var mesh_bottom := pelvis.y
 	for n in c.rig.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
-		mesh_top = maxf(mesh_top, (mi.global_transform * mi.get_aabb()).end.y)
+		var box := mi.global_transform * mi.get_aabb()
+		mesh_top = maxf(mesh_top, box.end.y)
+		mesh_bottom = minf(mesh_bottom, box.position.y)
 	var top := head.y + (mesh_top - head_rest.y) + 0.06
 	var bottom := head.y - (head.y - pelvis.y) * float(FRAMING_REACH[String(values["framing"])])
+	if blocks.y > blocks.x:
+		# taller than wide: the same width, further down, but no further than the feet (the whole figure then, a
+		# little narrower)
+		bottom = maxf(top - (top - bottom) * float(blocks.y) / float(blocks.x), mesh_bottom - 0.04)
 	var cam := Camera3D.new()
 	cam.fov = 18
 	v.add_child(cam)
@@ -550,15 +588,15 @@ static func _figure(tree: SceneTree, game: GameFile, who: Dictionary, values: Di
 	return img
 
 
-## The painted pass over the figure and its background, INNER square.
+## The painted pass over the figure and its background, the figure's size.
 static func _paint(tree: SceneTree, fig: Image, values: Dictionary) -> Image:
 	var v := SubViewport.new()
-	v.size = Vector2i(INNER, INNER)
+	v.size = fig.get_size()
 	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	tree.root.add_child(v)
 	var rect := TextureRect.new()
 	rect.texture = ImageTexture.create_from_image(fig)
-	rect.size = Vector2(INNER, INNER)
+	rect.size = Vector2(fig.get_size())
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
 	var bg := GameColors.color(String(values["background_color"]))
@@ -586,28 +624,31 @@ static func _paint(tree: SceneTree, fig: Image, values: Dictionary) -> Image:
 	return img
 
 
-## The painting (any size) brought down to fit inside the frame, and the frame painted round it: SIZE square. The
-## frame is BORDER pixels wide (none: the painting fills the picture); its top and left catch the light, its bottom
-## and right are in shade, and it throws a thin shadow on the painting.
-static func framed(painted: Image, style: String, color: Color) -> Image:
+## The painting (any size) brought down to fit inside the frame, and the frame painted round it: `size` (SIZE square
+## by default). The frame is BORDER pixels wide (none: the painting fills the picture); its top and left catch the
+## light, its bottom and right are in shade, and it throws a thin shadow on the painting.
+static func framed(painted: Image, style: String, color: Color, size: Vector2i = Vector2i(SIZE, SIZE)) -> Image:
 	var border := 0 if style == "none" else BORDER
-	var inner := SIZE - 2 * border
+	var inner := size - Vector2i(2, 2) * border
 	var pic := painted.duplicate() as Image
 	pic.convert(Image.FORMAT_RGBA8)
-	pic.resize(inner, inner, Image.INTERPOLATE_LANCZOS)
-	var out := Image.create(SIZE, SIZE, false, Image.FORMAT_RGBA8)
+	pic.resize(inner.x, inner.y, Image.INTERPOLATE_LANCZOS)
+	var out := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	out.fill(Color.BLACK)
-	out.blit_rect(pic, Rect2i(0, 0, inner, inner), Vector2i(border, border))
-	var last := SIZE - 1
-	for y in SIZE:
-		for x in SIZE:
-			var d := mini(mini(x, y), mini(last - x, last - y))
+	out.blit_rect(pic, Rect2i(Vector2i.ZERO, inner), Vector2i(border, border))
+	var last_x := size.x - 1
+	var last_y := size.y - 1
+	for y in size.y:
+		for x in size.x:
+			var d := mini(mini(x, y), mini(last_x - x, last_y - y))
 			if d >= border:
 				continue
 			var t := float(d) / float(border)
-			var on_top_left := (y <= x and y <= last - x) or (x < y and x <= last - y)
+			# which side's molding: the nearest edge (top and left catch the light; a corner's diagonal goes to the
+			# top, or to the left against the bottom)
+			var on_top_left := y == d or (x == d and x < y)
 			var c := color * (1.18 if on_top_left else 0.72) * (0.85 + 0.3 * sin(t * PI))
-			var across_top := y < border or y > last - border
+			var across_top := y < border or y > last_y - border
 			var along := float(x if across_top else y)
 			if style == "wood":
 				var across := float(y if across_top else x)

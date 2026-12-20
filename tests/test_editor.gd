@@ -1252,6 +1252,18 @@ static func _portrait_page(t: TestReport, ed: CharacterEditor) -> void:
 	img.fill(Color(0.4, 0.3, 0.6))
 	pg.set_picture(img)
 	t.check(not pg._keep.disabled and pg._keep.text == "Keep as portrait", "a picture painted: Keep as portrait can be pressed")
+	_into_view(ws, pg._shapes[1])
+	TestArchetypeEditor._click(ed, pg._shapes[1])
+	t.check(pg.shape == "1x2" and pg._shapes[1].button_pressed and pg._big.custom_minimum_size == Vector2(256, 512)
+		and pg._big.texture == null and pg._status.text == PortraitPage.HEADLESS,
+		"Shape: Two tall, clicked: the view is two tall, waiting for its picture", str(pg._big.custom_minimum_size))
+	var tall := Image.create(Portrait.SIZE, Portrait.SIZE * 2, false, Image.FORMAT_RGBA8)
+	tall.fill(Color(0.6, 0.3, 0.4))
+	pg.set_picture(tall, "", "1x2")
+	t.check(pg._big.texture != null and pg._big.texture.get_height() == Portrait.SIZE * 2
+		and pg._small.texture.get_height() == Portrait.SIZE and pg._big_word.text.begins_with("Two tall"),
+		"its picture shown, beside one block's")
+	_into_view(ws, pg._keep)
 	TestArchetypeEditor._click(ed, pg._name)
 	TestArchetypeEditor._type(ed, "Test Sitter")
 	TestArchetypeEditor._click(ed, pg._keep)
@@ -1261,6 +1273,9 @@ static func _portrait_page(t: TestReport, ed: CharacterEditor) -> void:
 		and ed.history.undo_label() == "Keep portrait '%s'" % id,
 		"Keep as portrait: the portrait, its picture as a material, the picture panel among the blocks; one undo step",
 		str(ed.game_file.portrait_ids()))
+	var kept_pictures: Dictionary = ed.game_file.portrait_roster().get(id, {})
+	t.check(kept_pictures.has("1x1") and kept_pictures.has("1x2") and not kept_pictures.has("2x2"),
+		"the shapes painted are kept with it (here no graphics, so two by two is not painted)", str(kept_pictures.keys()))
 	t.check(ed.current_tab_title() == "Blocks" and ed.blocks.held.item_id == BlockShape.PICTURE_PANEL
 		and ed.blocks.shown_material == id, "and the Blocks tab shows the picture panel with the portrait on it")
 	ed.show_tab("Character")

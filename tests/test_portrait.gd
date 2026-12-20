@@ -22,6 +22,8 @@ static func run(t: TestReport) -> void:
 	_arms(t)
 	_game_file(t)
 	_export(t)
+	_board(t)
+	_board_pictures(t)
 
 
 static func _values(t: TestReport) -> void:
@@ -161,6 +163,26 @@ static func _game_file(t: TestReport) -> void:
 	t.check(read != null and read.portraits == gf.portraits and read.material(id) != null
 		and read.textures.get(read.material(id).texture) == png, "and opens again, the picture with it")
 	DirAccess.remove_absolute(path)
+	var tall := Image.create(Portrait.SIZE, Portrait.SIZE * 2, false, Image.FORMAT_RGBA8)
+	tall.fill(Color.from_string("#3e3546", Color.RED))
+	var four := Image.create(Portrait.SIZE * 2, Portrait.SIZE * 2, false, Image.FORMAT_RGBA8)
+	four.fill(Color.from_string("#4d9be6", Color.RED))
+	var larger := {"1x2": tall.save_png_to_buffer(), "2x2": four.save_png_to_buffer()}
+	gf.keep_portrait(id, "", {"archetype": "soldier", "number": 12}, values, png, larger)
+	var pictures: Dictionary = gf.portrait_roster().get(id, {})
+	t.check(pictures.get("1x1") == png and pictures.get("1x2") == larger["1x2"] and pictures.get("2x2") == larger["2x2"],
+		"a portrait keeps all three shapes' pictures (one block's is its material's)", str(pictures.keys()))
+	t.check(gf.used_textures().has(gf.portraits[id]["pictures"]["2x2"]), "and a save keeps the larger pictures")
+	t.check(gf.save_to(path).is_empty() and GameFile.load_from(path) != null
+		and GameFile.load_from(path).portrait_roster().get(id, {}) == pictures, "they save and open again")
+	DirAccess.remove_absolute(path)
+	var v42 := gf.to_json()
+	for one in v42["portraits"]:
+		(v42["portraits"][one] as Dictionary).erase("pictures")
+	v42["version"] = 42
+	var from42 := GameFile.from_json(v42)
+	t.check(from42 != null and from42.portraits[id]["pictures"] == {} and from42.portraits[id]["pose"] == gf.portraits[id]["pose"],
+		"a version 42 file opens: its portraits have one block's picture only")
 	var old := gf.to_json()
 	old.erase("portraits")
 	old["version"] = 41
@@ -229,9 +251,130 @@ static func _export(t: TestReport) -> void:
 		and float(entry.get("world_size", 0)) == 1.0, "and the portrait's picture as a material, laid on by the block",
 		str(entry))
 	t.check(mats["refused"].is_empty(), "nothing refused", str(mats["refused"]))
+	var big := Image.create(Portrait.SIZE, Portrait.SIZE * 2, false, Image.FORMAT_RGBA8)
+	big.fill(Color(0.5, 0.3, 0.2))
+	gf.keep_portrait(id, "", {"character": "farmer"}, Portrait.defaults(), img.save_png_to_buffer(),
+		{"1x2": big.save_png_to_buffer()})
+	DirAccess.make_dir_recursive_absolute(folder.path_join("portraits/gone"))
+	var written := gf.export_portraits(folder)
+	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(PortraitBoard.INDEX_FILE)))
+	t.check(written.size() == 3 and index is Dictionary and index["portraits"] == {id: ["1x1", "1x2"]}
+		and not DirAccess.dir_exists_absolute(folder.path_join("portraits/gone")),
+		"the export writes portraits.json and each shape's picture, and takes away what is gone", str(written))
+	t.check(PortraitBoard.load_roster(folder.path_join(PortraitBoard.INDEX_FILE)) == 1
+		and PortraitBoard.texture(id, "1x2") != null and PortraitBoard.texture(id, "1x2").get_height() == Portrait.SIZE * 2,
+		"and the game loads them: two tall shows its own picture")
+	PortraitBoard.use({})
+	for name in DirAccess.get_files_at(folder.path_join("portraits").path_join(id)):
+		DirAccess.remove_absolute(folder.path_join("portraits").path_join(id).path_join(name))
+	DirAccess.remove_absolute(folder.path_join("portraits").path_join(id))
+	DirAccess.remove_absolute(folder.path_join("portraits"))
 	for name in DirAccess.get_files_at(folder.path_join("materials")):
 		DirAccess.remove_absolute(folder.path_join("materials").path_join(name))
 	for name in DirAccess.get_files_at(folder):
 		DirAccess.remove_absolute(folder.path_join(name))
 	DirAccess.remove_absolute(folder.path_join("materials"))
 	DirAccess.remove_absolute(folder)
+
+
+static func _board(t: TestReport) -> void:
+	var one := PortraitBoard.make("officer")
+	t.check(one.shape == "1x1" and one.cells() == [Vector2i(0, 0)], "a board starts as one block")
+	var top := PortraitBoard.make("other")
+	t.check(not one.join_right(top), "one block beside one block does not join")
+	t.check(one.join_above(top) and one.shape == "1x2" and one.portrait == "officer",
+		"one block with one above it is two tall, with the lower one's portrait")
+	var spare := PortraitBoard.make("x")
+	var spare_col := PortraitBoard.make("x", "1x2")
+	t.check(not one.join_above(spare), "nothing joins above two tall")
+	var col := PortraitBoard.make("x", "1x2")
+	t.check(one.join_right(col) and one.shape == "2x2" and one.portrait == "officer" and one.cells().size() == 4,
+		"two tall beside two tall is two by two, with the left one's portrait")
+	t.check(not one.join_right(spare_col) and not one.join_above(spare), "nothing joins two by two")
+	for other in [top, col, spare, spare_col]:
+		other.free()
+	var wall := Node3D.new()
+	wall.add_child(one)
+	one.position = Vector3(3, 1, 0)
+	var left := one.split_at(Vector2i(0, 1))
+	t.check(one.shape == "1x2" and one.position.is_equal_approx(Vector3(2, 1, 0)) and left.size() == 1
+		and left[0].shape == "1x1" and left[0].position.is_equal_approx(Vector3(3, 1, 0)) and left[0].get_parent() == wall
+		and left[0].portrait == "officer",
+		"two by two broken at the top left: the right column stays two tall, the bottom left a block of its own",
+		str([one.position, left[0].position if not left.is_empty() else null]))
+	var rest := one.split_at(Vector2i(0, 0))
+	t.check(rest.is_empty() and one.shape == "1x1" and one.position.is_equal_approx(Vector3(2, 2, 0)),
+		"two tall broken at the bottom: the top block is left", str(one.position))
+	t.check(one.split_at(Vector2i(0, 0)).is_empty() and one.shape == "1x1", "breaking a single block leaves it for the caller")
+	var made := PortraitBoard.make("officer", "2x2")
+	var saved := made.to_dict()
+	made.free()
+	var back := PortraitBoard.new()
+	var odd := PortraitBoard.new()
+	t.check(back.from_dict(saved) and back.shape == "2x2" and back.portrait == "officer"
+		and not odd.from_dict({"shape": "3x3"}), "a board saves and comes back; a shape not made is refused")
+	wall.free()
+	back.free()
+	odd.free()
+	# The look: the picture panel's round the whole outline.
+	var big := PortraitBoard.make("officer", "2x2")
+	var mesh := (big.get_child(0) as MeshInstance3D).mesh
+	var box := mesh.get_aabb()
+	t.check(box.position.is_equal_approx(Vector3(-1.5, 0, 0.5 - BlockShape.PICTURE_BOARD - BlockShape.PICTURE_RAISE))
+		and box.size.is_equal_approx(Vector3(2, 2, BlockShape.PICTURE_BOARD + BlockShape.PICTURE_RAISE)),
+		"two by two covers its four cells' backs, as deep as the picture panel", str(box))
+	var arrays := mesh.surface_get_arrays(0)
+	var pts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var front := 0.5 - BlockShape.PICTURE_BOARD - BlockShape.PICTURE_RAISE
+	var edge_ok := true
+	var laid := true
+	for k in pts.size():
+		laid = laid and uvs[k].is_equal_approx(Vector2((0.5 - pts[k].x) / 2.0, 1.0 - pts[k].y / 2.0))
+		if normals[k].z < -0.99 and is_equal_approx(pts[k].z, front):
+			var from_edge := minf(minf(uvs[k].x, 1.0 - uvs[k].x), minf(uvs[k].y, 1.0 - uvs[k].y))
+			edge_ok = edge_ok and (from_edge < 1e-4 or absf(from_edge - BlockShape.PICTURE_EDGE / 2.0) < 1e-4)
+	t.check(laid and edge_ok, "the picture is laid on from the front over the whole board; the raised edge takes the "
+		+ "painted frame's band (%d pixels a block)" % Portrait.BORDER)
+	var tris := 0
+	for k in range(0, pts.size(), 3):
+		if (pts[k + 1] - pts[k]).cross(pts[k + 2] - pts[k]).dot(normals[k]) < 0.0:
+			tris += 1
+	t.check(tris == pts.size() / 3, "every face faces out (clockwise, as Godot draws)", "%d of %d" % [tris, pts.size() / 3])
+	big.free()
+	var single := PortraitBoard.make("officer")
+	var one_box := (single.get_child(0) as MeshInstance3D).mesh.get_aabb()
+	var panel := BlockShape.starter(BlockShape.PICTURE_PANEL)
+	var lo := Vector3(INF, INF, INF)
+	var hi := -lo
+	for f in BlockShape.faces(panel):
+		for p in f["pts"]:
+			lo = lo.min(p)
+			hi = hi.max(p)
+	t.check(one_box.position.is_equal_approx(lo) and one_box.end.is_equal_approx(hi),
+		"one block's board takes the picture panel block's place exactly", str([one_box, lo, hi]))
+	single.free()
+
+
+static func _board_pictures(t: TestReport) -> void:
+	var sq := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	sq.fill(Color.WHITE)
+	PortraitBoard.use({"a": {"1x1": sq.save_png_to_buffer()}, "b": {"1x1": sq.save_png_to_buffer(),
+		"2x2": sq.save_png_to_buffer()}})
+	t.check(PortraitBoard.shape_for("b", "2x2") == "2x2" and PortraitBoard.shape_for("b", "1x2") == "2x2"
+		and PortraitBoard.shape_for("a", "1x2") == "1x1" and PortraitBoard.shape_for("nobody", "1x1") == "",
+		"a shape a portrait was not painted in shows the nearest it was")
+	var tall := PortraitBoard.make("a", "1x2")
+	var m := (tall.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D
+	t.check(m.albedo_texture != null and is_equal_approx(m.uv1_scale.x, 0.5) and is_equal_approx(m.uv1_offset.x, 0.25)
+		and is_equal_approx(m.uv1_scale.y, 1.0), "cut to fit: a square picture on two tall shows its middle half across",
+		str([m.uv1_scale, m.uv1_offset]))
+	tall.set_portrait("nobody")
+	m = (tall.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D
+	t.check(m.albedo_texture == null and m.albedo_color.is_equal_approx(GameColors.color(PortraitBoard.MISSING_COLOR)),
+		"a portrait not in the roster is a plain board")
+	t.check(PortraitBoard.index_of(PortraitBoard.roster) == {"version": PortraitBoard.VERSION,
+		"portraits": {"a": ["1x1"], "b": ["1x1", "2x2"]}}, "the index lists each portrait's shapes")
+	tall.free()
+	PortraitBoard.use({})

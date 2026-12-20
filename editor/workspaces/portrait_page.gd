@@ -12,9 +12,11 @@ extends RefCounted
 ##   the values    framing, turn, head, eyes, hands and what is held, seated, the expression, light, frame,
 ##                 background, variation: each a click (Portrait's values)
 ##
-## Every change paints the picture again (a second or two). Keep as portrait puts it in the game file
-## (GameFile.keep_portrait: the picture as a material of the portrait's id, and the picture panel among the blocks if
-## it was not), and shows it on the Blocks tab, on the picture panel. A portrait kept is a picture: it is not painted
+## Every change paints the picture again (a second or two), in one block's shape and the shape shown (Shape: one
+## block, two tall, two by two; a board of placed portraits joined, PortraitBoard). Keep as portrait paints the shapes
+## not painted yet and puts all three in the game file (GameFile.keep_portrait: one block's picture as a material of
+## the portrait's id, and the picture panel among the blocks if it was not), and shows it on the Blocks tab, on the
+## picture panel. A portrait kept is a picture: it is not painted
 ## again when its person changes later; open it here and keep it again.
 ##
 ## It lives in its own file to keep the Character tab's short.
@@ -45,6 +47,10 @@ var open_id := NEW
 ## The picture painted last, and what it was painted from (_key); null until one is.
 var picture: Image = null
 var painted_key := ""
+## The shape the view shows (Portrait.SHAPES), and the larger shapes' pictures: shape -> [what it was painted from,
+## the picture].
+var shape := "1x1"
+var larger := {}
 ## The picture shown in the view: made once, held by the view while the page shows.
 var shown: Control = null
 
@@ -54,6 +60,8 @@ var _guard := 0
 var _status: Label = null
 var _big: TextureRect = null
 var _small: TextureRect = null
+var _big_word: Label = null
+var _small_word: Label = null
 var _kept: OptionButton = null
 var _name: LineEdit = null
 var _keep: Button = null
@@ -63,6 +71,7 @@ var _archetype: OptionButton = null
 var _number: SpinBox = null
 var _stock: Array[Button] = []
 var _choices := {}                   ## value key -> its buttons
+var _shapes: Array[Button] = []
 var _item: OptionButton = null
 var _seated: CheckBox = null
 var _lids: OptionButton = null
@@ -79,8 +88,9 @@ func build() -> void:
 	var head := ws.page_head(NAME)
 	ws.heading(head, "Portrait")
 	var job := ws.note(head, "Choose the values, then Keep as portrait.")
-	job.tooltip_text = ("The picture is painted again at every change. Keep as portrait puts it in the game file as a "
-		+ "material of its own, on the picture panel block, and shows it on the Blocks tab.")
+	job.tooltip_text = ("The picture is painted again at every change. Keep as portrait paints it in all three shapes "
+		+ "and puts it in the game file: one block's as a material of its own, on the picture panel block, shown on the "
+		+ "Blocks tab, and the larger ones for placed portraits joined into one.")
 	job.mouse_filter = Control.MOUSE_FILTER_STOP
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 6)
@@ -136,6 +146,9 @@ func build() -> void:
 		func(i: int) -> void: use_stock(Portrait.STOCK_ORDER[i]))
 	_choice(body, "Framing", "framing", Portrait.FRAMINGS, _labels(Portrait.FRAMINGS, Portrait.FRAMING_LABELS),
 		"How much of the person the picture holds.")
+	_shapes = _row(body, "Shape", _labels(Portrait.SHAPES, Portrait.SHAPE_LABELS),
+		"Each portrait is kept in all three shapes: placed portraits join into one, two tall or two by two. "
+		+ "This is the one shown.", func(i: int) -> void: show_shape(Portrait.SHAPES[i]))
 	_choice(body, "Turn", "turn", TURNS, TURN_LABELS,
 		"Which way the body faces, as seen: %d degrees a step." % int(Portrait.TURN_STEP))
 	_choice(body, "Head turn", "head_turn", HEAD_TURNS, HEAD_TURN_LABELS,
@@ -203,7 +216,9 @@ func _make_shown() -> Control:
 	across.add_theme_constant_override("separation", 16)
 	stack.add_child(across)
 	_big = _picture_box(2, across)
+	_big_word = _big.get_parent().get_child(0)
 	_small = _picture_box(1, across)
+	_small_word = _small.get_parent().get_child(0)
 	return back
 
 
@@ -337,20 +352,58 @@ func changed() -> void:
 	repaint()
 
 
-## Keep the picture as a portrait, then show it on the Blocks tab.
+## Keep the picture as a portrait, then show it on the Blocks tab. The shapes not painted yet are painted first (a
+## few seconds), from the values as they were when it was pressed.
 func keep() -> void:
 	if not why_no_keep().is_empty():
 		return
 	var w := ws.editor.game_file
-	var id := w.keep_portrait(open_id, _name.text.strip_edges(), who(), values, picture.save_png_to_buffer())
-	open_id = id
-	ws.editor.commit("Keep portrait '%s'" % id, ws)
+	var key := _key()
+	var keep_who := who()
+	var keep_values := values.duplicate()
+	var name := _name.text.strip_edges()
+	var id := open_id
+	var bigger := {}
+	_painting = true
+	for s in Portrait.SHAPES:
+		if s == "1x1":
+			continue
+		var img := picture_of(s)
+		if img == null and Portrait.can_paint():
+			refresh()
+			_status.text = "Painting it %s..." % String(Portrait.SHAPE_LABELS[s]).to_lower()
+			img = await Portrait.paint(w, keep_who, keep_values, s)
+			if img != null:
+				larger[s] = [key, img]
+		if img != null:
+			bigger[s] = img.save_png_to_buffer()
+	_painting = false
+	if w != ws.editor.game_file:
+		return                                            # another file was opened meanwhile
+	open_id = w.keep_portrait(id, name, keep_who, keep_values, picture.save_png_to_buffer(), bigger)
+	ws.editor.commit("Keep portrait '%s'" % open_id, ws)
 	refresh()
 	var blocks := ws.editor.blocks
 	if blocks != null:
 		ws.editor.show_tab(blocks.title())
 		blocks.held.select(BlockShape.PICTURE_PANEL)
-		blocks.show_material(id)
+		blocks.show_material(open_id)
+
+
+## Show another shape (painted if it is not yet).
+func show_shape(to: String) -> void:
+	shape = to if to in Portrait.SHAPES else "1x1"
+	_show()
+	changed()
+
+
+## The picture of this shape painted from the values as they are now, or null.
+func picture_of(in_shape: String) -> Image:
+	var key := _key()
+	if in_shape == "1x1":
+		return picture if picture != null and painted_key == key else null
+	var had: Array = larger.get(in_shape, [])
+	return had[1] if not had.is_empty() and had[0] == key else null
 
 
 func delete() -> void:
@@ -389,15 +442,19 @@ func _key() -> String:
 	return JSON.stringify([w_who, values, person])
 
 
-## Paint the picture again, if what it is painted from changed and the page shows. A change made while it paints
-## paints once more after.
+## Paint the picture again, if what it is painted from changed and the page shows: one block's (Keep needs it) and the
+## shape shown. A change made while it paints paints once more after.
 func repaint() -> void:
 	if ws.section() != NAME or not ws.is_visible_in_tree():
 		return
 	if _painting:
 		_again = true
 		return
-	if painted_key == _key() and picture != null:
+	var todo: Array[String] = []
+	for s in ["1x1", shape]:
+		if picture_of(s) == null and not todo.has(s):
+			todo.append(s)
+	if todo.is_empty():
 		return
 	if not Portrait.why_not(ws.editor.game_file, who()).is_empty() or not Portrait.can_paint():
 		refresh()
@@ -405,25 +462,46 @@ func repaint() -> void:
 	_painting = true
 	refresh()
 	var key := _key()
-	var img: Image = await Portrait.paint(ws.editor.game_file, who(), values)
+	for s in todo:
+		var img: Image = await Portrait.paint(ws.editor.game_file, who(), values, s)
+		if img != null:
+			set_picture(img, key, s)
+		if key != _key():
+			break
 	_painting = false
-	if img != null:
-		set_picture(img, key)
-	if _again or painted_key != _key():
+	if _again or key != _key():
 		_again = false
 		repaint()
 	else:
 		refresh()
 
 
-## Show a painted picture, as painted from `key` (tests hand it one, as a painter would).
-func set_picture(img: Image, key: String = "") -> void:
-	picture = img
-	painted_key = key if not key.is_empty() else _key()
-	var tex := ImageTexture.create_from_image(img)
-	_big.texture = tex
-	_small.texture = tex
+## Show a painted picture of a shape, as painted from `key` (tests hand it one, as a painter would).
+func set_picture(img: Image, key: String = "", in_shape: String = "1x1") -> void:
+	var from := key if not key.is_empty() else _key()
+	if in_shape == "1x1":
+		picture = img
+		painted_key = from
+	else:
+		larger[in_shape] = [from, img]
+	_show()
 	refresh()
+
+
+## The view: the shape shown 512 pixels tall (one block at twice its size), and one block's picture at its own size.
+func _show() -> void:
+	if _big == null:
+		return
+	var blocks := Portrait.blocks_of(shape)
+	var tall := Portrait.SIZE * 2
+	_big.custom_minimum_size = Vector2(tall * blocks.x / blocks.y, tall)
+	var img := picture_of(shape)
+	if img == null and shape == "1x1" and picture != null:
+		img = picture                                     # the last one painted, until the next is
+	_big.texture = ImageTexture.create_from_image(img) if img != null else null
+	_small.texture = ImageTexture.create_from_image(picture) if picture != null else null
+	_big_word.text = "2 times" if shape == "1x1" else "%s, its own size" % Portrait.SHAPE_LABELS[shape]
+	_small_word.text = "One block, its own size (%d)" % Portrait.SIZE
 
 
 ## The page shows (true) or does not: the view shows the picture in place of the figure.
@@ -489,6 +567,7 @@ func refresh() -> void:
 		if same:
 			stock_at = i
 	_press(_stock, stock_at)
+	_press(_shapes, Portrait.SHAPES.find(shape))
 	for key in _choices:
 		var buttons: Array = _choices[key]
 		var keys: Array = buttons.front().get_meta("keys")
@@ -544,7 +623,7 @@ func _say() -> void:
 		_status.text = HEADLESS
 	elif _painting:
 		_status.text = "Painting %s..." % Portrait.who_said(w_who)
-	elif picture != null and painted_key == _key():
+	elif picture_of("1x1") != null and picture_of(shape) != null:
 		var said := Portrait.who_said(w_who)
 		_status.text = "%s%s, painted." % [said.left(1).to_upper(), said.substr(1)]
 	else:

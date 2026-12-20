@@ -6,7 +6,8 @@ extends SceneTree
 ##
 ## (tests/run.sh runs it where xvfb-run is found; drop xvfb-run on a machine with a display.) It paints the brief's
 ## three examples and the first again with variations 1 and 2, and checks: each is Portrait.SIZE square; the same
-## inputs give the same pixels; a variation changes the picture, but little; the frame is painted at the edge. With
+## inputs give the same pixels; a variation changes the picture, but little; the frame is painted at the edge; the
+## two larger shapes are their sizes, framed round the whole. With
 ## --out it writes the pictures there.
 
 var _failed := 0
@@ -103,6 +104,28 @@ func _initialize() -> void:
 		var corner := base.get_pixel(2, Portrait.SIZE / 2)
 		var gilt := GameColors.color("brown 5")
 		_check(absf(corner.r - gilt.r) < 0.35 and absf(corner.b - gilt.b) < 0.35, "the frame is painted at the edge")
+	# The larger shapes, for placed portraits joined (PortraitBoard): SIZE a block, the frame round the whole picture
+	# as wide as one block's.
+	var olive := GameColors.color("olive 1")
+	var gov: Array = examples()[1]
+	for shape in ["1x2", "2x2"]:
+		var img: Image = await Portrait.paint(gov[1], gov[2], gov[3], shape)
+		var want := Portrait.blocks_of(shape) * Portrait.SIZE
+		_check(img != null and img.get_size() == want, "%s: painted %d by %d" % [shape, want.x, want.y],
+			str(img.get_size() if img != null else null))
+		if img == null:
+			continue
+		if not out_dir.is_empty():
+			img.save_png(out_dir.path_join("ex2_governor_%s.png" % shape))
+		var edges := [Vector2i(2, want.y / 2), Vector2i(want.x - 3, want.y / 2), Vector2i(want.x / 2, 2),
+			Vector2i(want.x / 2, want.y - 3)]
+		var framed := true
+		for at in edges:
+			var c := img.get_pixelv(at)
+			framed = framed and absf(c.r - olive.r) < 0.35 and absf(c.g - olive.g) < 0.35 and absf(c.b - olive.b) < 0.35
+		var inside := img.get_pixel(Portrait.BORDER + 4, want.y / 2)
+		_check(framed and absf(inside.b - olive.b) + absf(inside.r - olive.r) > 0.1,
+			"%s: the frame round the whole picture, %d pixels wide" % [shape, Portrait.BORDER])
 	_finish()
 
 

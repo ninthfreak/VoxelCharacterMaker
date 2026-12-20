@@ -280,7 +280,7 @@ static func _look_undo_save(t: TestReport, ed: CharacterEditor) -> void:
 	var asked: Dictionary = sitter.get("picture", {})
 	t.check(asked.get("portrait", false) and asked["who"] == Portrait.who_rolled("soldier", 12)
 		and asked["values"]["hands"] == "hip" and asked["values"]["light"] == "right" and asked["values"]["frame"] == "gilt"
-		and asked["keep"] == "Officer" and String(sitter["caption"]).contains("kept"),
+		and asked["keep"] == "Officer" and asked["shape"] == "1x1" and String(sitter["caption"]).contains("all three shapes"),
 		"portrait: a soldier by number, from Commander with values over it, to keep: what to paint, checked",
 		String(sitter.get("caption", _text(sitter))))
 	var bad := _call(ed, "portrait", {"character": "elder", "values": {"turn": 3, "frame": "chrome", "mood": "grim",
@@ -288,6 +288,10 @@ static func _look_undo_save(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(bool(bad["isError"]) and _text(bad).contains("turn") and _text(bad).contains("frame:")
 		and _text(bad).contains("'mood' is not") and _text(bad).contains("frame_color"),
 		"a value out of range, a frame not there, a name not a value, a color not one of the 64: each is said", _text(bad))
+	var tall: Dictionary = ed.mcp.tools.call_tool("portrait", {"shape": "1x2"}).get("picture", {})
+	var odd := _call(ed, "portrait", {"shape": "3x1"})
+	t.check(tall.get("shape") == "1x2" and bool(odd["isError"]) and _text(odd).contains("shape must be one of"),
+		"a shape to show: two tall asked for; one not made is said", _text(odd))
 	t.check(bool(_call(ed, "portrait", {"character": "nobody"})["isError"])
 		and bool(_call(ed, "portrait", {"id": "no_such_portrait"})["isError"]), "nobody to paint, or no such portrait: said")
 	var no_screen := _call(ed, "portrait", {})

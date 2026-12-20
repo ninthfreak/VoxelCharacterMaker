@@ -135,6 +135,9 @@ extends RefCounted
 ##  42  "portraits" (owner, 2026-12: painted portraits hung as blocks; Portrait): {id: {"who": {"character": id} or
 ##      {"archetype": id, "number": n}, "pose": the portrait's values by name (Portrait.clean)}}. Each is shown by the
 ##      block material of the same id, its picture a texture (painted when it was kept). An older file has none.
+##  43  A portrait's "pictures": its larger shapes' pictures (PortraitBoard), {"1x2": key, "2x2": key}, each a PNG in
+##      the .chargame's textures/ as the materials' are. A portrait kept before has none until it is kept again:
+##      a larger board shows its one block's picture, cut to fit.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -142,7 +145,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 42                 ## 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 43                 ## 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -303,10 +306,12 @@ func portrait_ids() -> Array[String]:
 
 ## Keep a portrait: who and its values, and its picture (a PNG, Portrait.SIZE square) as the block material of the
 ## same id, laid on by the block a meter a repeat (so one picture covers a picture panel's front), solid, with no
-## jitter. `id` "" makes a new one from the name (a material's id: unique_material_id); a portrait kept again keeps
-## its id and its material's other settings. The picture panel is added to the blocks if the game file has none.
-## Returns the portrait's id.
-func keep_portrait(id: String, name: String, who: Dictionary, values: Dictionary, png: PackedByteArray) -> String:
+## jitter; and its larger shapes' pictures (`larger`: shape -> PNG, for a PortraitBoard joined of several). `id` ""
+## makes a new one from the name (a material's id: unique_material_id); a portrait kept again keeps its id and its
+## material's other settings. The picture panel is added to the blocks if the game file has none. Returns the
+## portrait's id.
+func keep_portrait(id: String, name: String, who: Dictionary, values: Dictionary, png: PackedByteArray,
+		larger: Dictionary = {}) -> String:
 	if id.is_empty() or not portraits.has(id):
 		id = unique_material_id(name if not name.strip_edges().is_empty() else "portrait")
 	var key := BlockMaterial.key_of(png)
@@ -320,11 +325,34 @@ func keep_portrait(id: String, name: String, who: Dictionary, values: Dictionary
 		materials[id] = m
 	m.color = ""
 	m.texture = key
-	portraits[id] = {"who": Portrait.clean_who(who), "pose": Portrait.clean(values)}
+	var pictures := {}
+	for shape in Portrait.SHAPES:
+		if shape != "1x1" and larger.get(shape) is PackedByteArray and not (larger[shape] as PackedByteArray).is_empty():
+			var k := BlockMaterial.key_of(larger[shape])
+			textures[k] = larger[shape]
+			pictures[shape] = k
+	portraits[id] = {"who": Portrait.clean_who(who), "pose": Portrait.clean(values), "pictures": pictures}
 	if item(BlockShape.PICTURE_PANEL) == null:
 		add_item(BlockShape.starter(BlockShape.PICTURE_PANEL))
 	mark_dirty()
 	return id
+
+
+## Every portrait's pictures, as PortraitBoard.use takes them: id -> {shape: PNG}, the one block's from its material.
+func portrait_roster() -> Dictionary:
+	var out := {}
+	for id in portraits:
+		var entry := {}
+		var m := material(String(id))
+		if m != null and textures.has(m.texture):
+			entry["1x1"] = textures[m.texture]
+		var pictures: Dictionary = (portraits[id] as Dictionary).get("pictures", {})
+		for shape in pictures:
+			if textures.has(String(pictures[shape])):
+				entry[String(shape)] = textures[pictures[shape]]
+		if not entry.is_empty():
+			out[String(id)] = entry
+	return out
 
 
 ## Take a portrait away, and its material with it.
@@ -1163,7 +1191,18 @@ func _portraits_out() -> Dictionary:
 	var out := {}
 	for id in portraits:
 		var entry: Dictionary = portraits[id]
-		out[String(id)] = {"who": Portrait.clean_who(entry.get("who", {})), "pose": Portrait.clean(entry.get("pose", {}))}
+		out[String(id)] = {"who": Portrait.clean_who(entry.get("who", {})), "pose": Portrait.clean(entry.get("pose", {})),
+			"pictures": _clean_pictures(entry.get("pictures", {}))}
+	return out
+
+
+## A portrait's larger pictures: shape -> texture key, the shapes it may have only.
+static func _clean_pictures(raw: Variant) -> Dictionary:
+	var out := {}
+	if raw is Dictionary:
+		for shape in Portrait.SHAPES:
+			if shape != "1x1" and raw.get(shape) is String and not String(raw[shape]).is_empty():
+				out[shape] = String(raw[shape])
 	return out
 
 
@@ -1362,7 +1401,8 @@ static func from_json(data: Dictionary) -> GameFile:
 				var who := Portrait.clean_who(raw["who"])
 				if not who.is_empty():
 					var pose: Variant = (raw as Dictionary).get("pose", {})
-					w.portraits[String(id)] = {"who": who, "pose": Portrait.clean(pose if pose is Dictionary else {})}
+					w.portraits[String(id)] = {"who": who, "pose": Portrait.clean(pose if pose is Dictionary else {}),
+						"pictures": _clean_pictures((raw as Dictionary).get("pictures", {}))}    # 43
 
 	w.dirty = false
 	return w
@@ -1541,6 +1581,41 @@ func export_sign(folder: String) -> Array[String]:
 	return written
 
 
+## The portraits as the game reads them (PortraitBoard.load_roster), into `folder`: portraits.json (each id and the
+## shapes it has) and portraits/<id>/<shape>.png. The folder is emptied of portraits first, so one deleted in the
+## editor goes from the game too. (Each one-block picture is also its material's, in materials/.) The paths written,
+## or [] if something could not be written.
+func export_portraits(folder: String) -> Array[String]:
+	var written: Array[String] = []
+	var roster := portrait_roster()
+	DirAccess.make_dir_recursive_absolute(folder)
+	var index := folder.path_join(PortraitBoard.INDEX_FILE)
+	var file := FileAccess.open(index, FileAccess.WRITE)
+	if file == null:
+		return []
+	file.store_string(JSON.stringify(PortraitBoard.index_of(roster), "\t", true) + "\n")
+	file.close()
+	written.append(index)
+	var dir := folder.path_join(PortraitBoard.FOLDER)
+	DirAccess.make_dir_recursive_absolute(dir)
+	for old in DirAccess.get_directories_at(dir):
+		for png in DirAccess.get_files_at(dir.path_join(old)):
+			if png.ends_with(".png"):
+				DirAccess.remove_absolute(dir.path_join(old).path_join(png))
+		DirAccess.remove_absolute(dir.path_join(old))
+	for id in roster:
+		DirAccess.make_dir_recursive_absolute(dir.path_join(String(id)))
+		for shape in roster[id]:
+			var target := dir.path_join(String(id)).path_join(String(shape) + ".png")
+			var out := FileAccess.open(target, FileAccess.WRITE)
+			if out == null:
+				return []
+			out.store_buffer(roster[id][shape])
+			out.close()
+			written.append(target)
+	return written
+
+
 static var _last_error := ""
 
 
@@ -1650,10 +1725,14 @@ func save_to(p_path: String = "") -> String:
 ## The keys of the pictures the materials name (those that are here), sorted: what a save keeps.
 func used_textures() -> Array[String]:
 	var out: Array[String] = []
+	var keys: Array = []
 	for m in materials.values():
-		var key := (m as BlockMaterial).texture
-		if not key.is_empty() and textures.has(key) and not out.has(key):
-			out.append(key)
+		keys.append((m as BlockMaterial).texture)
+	for entry in portraits.values():
+		keys.append_array(((entry as Dictionary).get("pictures", {}) as Dictionary).values())
+	for key in keys:
+		if not String(key).is_empty() and textures.has(key) and not out.has(String(key)):
+			out.append(String(key))
 	out.sort()
 	return out
 

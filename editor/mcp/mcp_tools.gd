@@ -926,16 +926,20 @@ func _portrait(args: Dictionary) -> Dictionary:
 	var keep: Variant = args.get("keep", "")
 	if not (keep is String):
 		wrong.append("keep must be a name: the portrait is kept under it.")
+	var shape := String(args.get("shape", "1x1"))
+	if not shape in Portrait.SHAPES:
+		wrong.append("shape must be one of %s." % _quote(Portrait.SHAPES))
 	var id := String(args.get("id", ""))
 	if not id.is_empty() and not w.portraits.has(id):
 		wrong.append("There is no portrait '%s'. The portraits are: %s." % [id, _quote(w.portrait_ids())])
 	if not wrong.is_empty():
 		return problems(wrong)
 	var keeping := not id.is_empty() or not String(keep).strip_edges().is_empty()
-	var caption := "a portrait of %s%s" % [Portrait.who_said(who),
-		(", kept as a picture panel's material" if keeping else ", not kept (give keep to keep it)")]
+	var caption := "a portrait of %s, %s%s" % [Portrait.who_said(who), String(Portrait.SHAPE_LABELS[shape]).to_lower(),
+		(", kept in all three shapes, as a picture panel's material and the boards'" if keeping
+			else ", not kept (give keep to keep it)")]
 	return {"picture": {"portrait": true, "who": who, "values": Portrait.clean(values), "keep": String(keep),
-		"id": id}, "caption": caption}
+		"id": id, "shape": shape}, "caption": caption}
 
 
 static func _portrait_choices(key: String) -> String:
@@ -963,9 +967,19 @@ func paint_portrait(job: Dictionary) -> Image:
 	var w := editor.game_file
 	var who: Dictionary = job["who"]
 	var values: Dictionary = job["values"]
-	var img: Image = await Portrait.paint(w, who, values)
-	if img == null:
-		return null
+	var shape := String(job.get("shape", "1x1"))
+	var keep := String(job["keep"]).strip_edges()
+	var id := String(job["id"])
+	var keeping := not id.is_empty() or not keep.is_empty()
+	# Keeping paints all three shapes; else one block's (the page needs it) and the shape asked for.
+	var pictures := {}
+	for s in Portrait.SHAPES:
+		if keeping or s == "1x1" or s == shape:
+			var one: Image = await Portrait.paint(w, who, values, s)
+			if one == null:
+				return null
+			pictures[s] = one
+	var img: Image = pictures[shape]
 	var page := editor.preview.portrait
 	page.who_kind = "rolled" if who.has("archetype") else "character"
 	if who.has("archetype"):
@@ -975,11 +989,15 @@ func paint_portrait(job: Dictionary) -> Image:
 		editor.select_character(String(who["character"]))
 	page.values = values.duplicate()
 	page.open_id = PortraitPage.NEW
-	page.set_picture(img)
-	var keep := String(job["keep"]).strip_edges()
-	var id := String(job["id"])
-	if not id.is_empty() or not keep.is_empty():
-		var kept := w.keep_portrait(id, keep, who, values, img.save_png_to_buffer())
+	page.shape = shape
+	for s in pictures:
+		page.set_picture(pictures[s], "", s)
+	if keeping:
+		var larger := {}
+		for s in pictures:
+			if s != "1x1":
+				larger[s] = (pictures[s] as Image).save_png_to_buffer()
+		var kept := w.keep_portrait(id, keep, who, values, (pictures["1x1"] as Image).save_png_to_buffer(), larger)
 		page.open_id = kept
 		editor.commit(LABEL + "keep portrait '%s'" % kept, editor.preview)
 		editor.show_tab(editor.blocks.title())
