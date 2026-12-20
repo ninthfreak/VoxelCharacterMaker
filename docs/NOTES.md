@@ -6281,8 +6281,16 @@ speed); every finding was checked before it was fixed. Python geometry and the c
   read `Image.load_from_file("res://materials/...")` and make mipmaps); not checked here: in an exported game the
   PNG itself is not there unless the game's export includes it, only Godot's import of it.
 - The sweep sound shares one player a sound, so overlapping clacks change each other's pitch.
-- A wrong-typed section (a list where a table belongs) still makes the whole file fail to open, with a script
-  error; reading each section defensively is medium work across `from_json`.
+- ~~A wrong-typed section (a list where a table belongs) still makes the whole file fail to open~~: fixed next
+  (owner: "Fix file sections next"). `GameFile.from_json` reads each section through `_table` / `_has_table`: one of
+  the wrong kind is left out by name ("outfits"), an empty table standing for it, and a section whose absence means
+  the starters (blocks, objects, materials, the masks, the signs' icons) gets them. An entry of the wrong kind
+  (an item that is a string, an outfit that is a number) is left out by name too ("items/tunic"); an outfit's
+  entry that is no table is passed by, the rest of the outfit kept. A check makes each of the file's sections a
+  list in turn: every one opens, named. The editor had only logged what was left out (since the review round):
+  now it says so in a message when the file opens, by name, and that saving writes the file without it (a picture
+  in the walk-through). Not done: a wrong kind deep inside an entry (an item's parts as a string) can still stop
+  the file with a script error; and an older file's upgrade (`GameFileUpgrade`) reads its sections as it did.
 - Export leaves files of deleted blocks, objects and materials in the game's folders (deleting files there is the
   owner's call).
 - Speed: undo snapshots are deep copies (48 ms and about 8 MB each on a big file); the Archetypes tab builds every

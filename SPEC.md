@@ -912,7 +912,9 @@ fine"): there is no name inside the file to disagree with it. File > New game st
 (`assets/lowpoly/animations/`); File > Open game opens one.
 
 **A save never leaves less than was there** (review, 2026-12). An entry that cannot be read (a hand-edited file, a
-wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is an id that
+wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is a whole section
+of the wrong kind (a list where a table belongs), and a section whose absence means the starters gets them; the
+editor names what was left out when the file opens, as a save writes the file without it. So is an id that
 cannot be a file's name (`GameFile.safe_id`: no slashes, no ".."), as exports write files under ids. A save writes
 beside the file first and moves the old one aside until the new one is in place; a game that could not be written
 out whole is not saved at all. Pictures in the file are stored as they are, not squeezed again.

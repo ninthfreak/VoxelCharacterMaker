@@ -163,6 +163,7 @@ var shading: String = "smooth"      ## smooth by default for the time being (own
 var _tabs: TabContainer = null
 var _title: Label = null
 var _status: Label = null
+const LEFT_OUT_SHOWN := 12                       ## names listed when a file opens with some left out
 var _warning: Label = null
 ## Messages from the last action ("Saved ..."). Kept apart from _warning, which
 ## the tabs' rebuilds own: sharing one label meant every rebuild wiped the
@@ -243,6 +244,7 @@ func _ready() -> void:
 	if not last_tab.is_empty():
 		show_tab(last_tab)
 	_current().on_shown()
+	_say_left_out.call_deferred(game_file)
 
 
 ## A game file always offers at least the standard eyes as an eye set, so the
@@ -972,6 +974,18 @@ func _do_open(path: String) -> void:
 		set_status_hint("An older file: Save writes %s beside it, with the starter clips" % loaded.path.get_file())
 	else:
 		set_status_hint("Opened %s" % game_file.display_path())
+	_say_left_out(loaded)
+
+
+## What a file held that could not be read (a hand-edited file) is left out, and a save writes the file without it:
+## the person is told on opening, by name, not only in the log.
+func _say_left_out(opened: GameFile) -> void:
+	if opened == null or opened.left_out.is_empty():
+		return
+	var names := opened.left_out.slice(0, LEFT_OUT_SHOWN)
+	var more := opened.left_out.size() - names.size()
+	_message("Part of %s could not be read, so it was left out:\n\n%s%s\n\nSaving writes the file without it."
+		% [opened.display_path(), "\n".join(names), "\nand %d more" % more if more > 0 else ""])
 
 
 # ----------------------------------------------------------- unsaved guard --
