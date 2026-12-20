@@ -6264,8 +6264,12 @@ speed); every finding was checked before it was fixed. Python geometry and the c
   costs nothing, and the four bones of a corner are picked without a sort. The rig's part of a blink went from 16
   to about 10.5 ms; the whole blink (traveler) from about 34 to about 28. The rest is the assembler's `face_on`,
   and 11 ms of that is the skin marks, worked out again on every face change though they do not change with the
-  face (they are added after the face's polygons, so keeping them means keeping their place in the figure's lists
-  to match the Python's order; not done).
+  face. ~~Not done~~: done next (owner: "Cache skin marks first"). Where the marks lie (`LowpolySkin.placed`) hangs
+  on the dressing alone; it is worked out once a dressing and kept in it (`dress()`'s third slot, keyed by the
+  body, muscle, age and genitals), and each face only adds and colors them again (`LowpolySkin.put`), in the same
+  place in the figure's lists. The same figure to the byte (points, weights, polygons) on the four starters and a
+  bare body, through a blink and a change of muscle. `face_on`: 12 to 17 ms down to about 4.5 (a bare body 47 to
+  15); the whole blink (traveler) from about 27 to 14.5 ms, the farmer 22 to 12.
 - ~~Signs and boards free every child on a join or split, the game's own too (a collider)~~: fixed next (owner:
   "Next review item"). The sweep board, the static sign and the portrait board each draw into one child, `Parts`,
   and a build frees only that; a collider the game adds stays through a setting, a join and a split (a check for

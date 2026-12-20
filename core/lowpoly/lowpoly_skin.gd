@@ -747,10 +747,26 @@ static func laid(f: LowpolyFigure, count: int, body: LowpolyLibrary.Body, region
 ## muscle: one of MUSCLE; age: one of LowpolyAge.AGES; genitals: one of GENITALS.
 static func add(f: LowpolyFigure, count: int, body: LowpolyLibrary.Body, regions: RegionMap, muscle: String, age: String,
 		skin: Color, hair: Color, genitals: String = NO_SHAPE) -> void:
+	put(f, placed(f, count, body, regions, muscle, age, genitals), skin, hair, age)
+
+
+## Where add() lays the marks, without their colors: [laid(), the shape at the front ([] if it is not there)]. It
+## depends only on the figure's first `count` polygons, so a figure dressed once can keep it for every face drawn on
+## it (LowpolyAssembler.face_on).
+static func placed(f: LowpolyFigure, count: int, body: LowpolyLibrary.Body, regions: RegionMap, muscle: String,
+		age: String, genitals: String = NO_SHAPE) -> Array:
 	if body == null or regions == null:
-		return
+		return [[], []]
+	var made := shape(body, regions, genitals)
+	if not made.is_empty() and bare_at_root(f, count, body, regions) < BARE:
+		made = []
+	return [laid(f, count, body, regions, muscle, LowpolyAge.clean(age)), made]
+
+
+## The marks placed() found, added to the figure in their colors.
+static func put(f: LowpolyFigure, where: Array, skin: Color, hair: Color, age: String) -> void:
 	age = LowpolyAge.clean(age)
-	for made in laid(f, count, body, regions, muscle, age):
+	for made in where[0]:
 		var shade := String(made[1])
 		var rgb := LowpolyAge.color(skin, age) if shade == "age" else hair if shade == "hair" else color(skin, shade)
 		for piece in made[0]:
@@ -761,8 +777,8 @@ static func add(f: LowpolyFigure, count: int, body: LowpolyLibrary.Body, regions
 				corners.push_back(f.add_point(Vec64.v(p[3 * i], p[3 * i + 1], p[3 * i + 2]), follows[i]))
 			f.polygons.append({"corners": corners, "color": rgb, "region": "", "part": String(piece[2]),
 				"piece": PIECE, "hidden": false, "by": "", "at": "", "unlit": false, "role": ROLE})
-	var made := shape(body, regions, genitals)
-	if made.is_empty() or bare_at_root(f, count, body, regions) < BARE:
+	var made: Array = where[1]
+	if made.is_empty():
 		return
 	var colors := {"skin": skin, "cleft": color(skin, "navel")}
 	var known := {}                     # a corner of the shape -> its number: its polygons share it, and so its shading

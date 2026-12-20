@@ -791,6 +791,16 @@ static func _game(t: TestReport) -> void:
 	who.set_expression("angry", "frown")
 	t.check(is_same(who._dressed[0], dressed_before) and who.lids == "angry" and who.mouth == "frown",
 		"a new expression faces it again without dressing it again")
+	var kept: Dictionary = who._dressed[2]
+	var placed: Variant = kept.values()[0] if kept.size() == 1 else null
+	who.set_expression("blink", "frown")
+	var fresh_req := w.character("farmer").make_request(w)
+	fresh_req.lids = "blink"
+	fresh_req.mouth = "frown"
+	var fresh := LowpolyAssembler.assemble(GameCharacter.library(), fresh_req)
+	t.check(kept.size() == 1 and is_same(kept.values()[0], placed) and who.figure.points64 == fresh.points64
+		and who.figure.polygons == fresh.polygons and who.figure.weights == fresh.weights,
+		"a blink lays the skin marks where the dressing keeps them, the same figure as one built afresh")
 
 	who.set_pose(Poses.MID_STRIDE)
 	t.check(who.rig.current_pose() == Poses.get_pose(Poses.MID_STRIDE), "a pose turns its bones")
