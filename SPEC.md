@@ -1639,7 +1639,7 @@ with just a hint of C? C is far too wobbly", then "Build with 15 percent").
   width of the painted frame), with the picture as a PNG material of its own, laid by the block a meter a repeat,
   so the picture covers its front and the frame lies on the raised edge. The picture panel is in the stock shapes'
   menu, and added to a game file the first time a portrait is kept.
-- **In the game file** (version 42): `portraits` ({id: {who, pose}}), each with its material of the same id. A kept
+- **In the game file** (version 42): `portraits` ({id: {who, pose, pictures}}), each with its material of the same id. A kept
   portrait is a picture: it is not painted again when its person changes later; open it and keep it again.
 - **In the editor**: the Character tab's **Portrait** page. The view shows the picture, at twice its size and at its
   own, in place of the figure (the bar above it grayed, saying why); every change paints it again (a second or
@@ -1647,10 +1647,31 @@ with just a hint of C? C is far too wobbly", then "Build with 15 percent").
   each value a click (colors a square beside the name, a click opens the chart). **Keep as portrait** (with a name;
   the material's id is made from it) puts it in the game file, one undo step, and shows it on the Blocks tab on the
   picture panel; a kept one opens from the menu beside it, to **Keep changes** or **Delete**.
-- **Claude's connection**: the `portrait` tool paints one, values checked, and keeps it when given a name.
+- **Claude's connection**: the `portrait` tool paints one, values checked, and keeps it when given a name; `shape`
+  chooses the shape shown.
+- **Joined portraits** (owner: "Similar to the sign, I'd like a 1x2 (tall orientation) and 2x2 placements of these to
+  work as a single unit, creating one giant portrait"). Three shapes: **one block**, **two tall**, **two by two**.
+  - **Each is a painting of its own**, 256 pixels a block (256 by 512; 512 square), the frame round the whole picture
+    as wide on the wall as one block's. Two by two is one block's framing at twice the pixels. Two tall keeps one
+    block's width of the person and shows twice as far down, no further than the feet: these figures are short, so
+    two tall is a full length portrait at every framing. Every portrait kept is painted in all three.
+  - **In the game: `PortraitBoard`** (`runtime/portrait_board.gd`), a node the game places as it places a block,
+    joined and split by the game as the static sign is. One block with one above it joins into two tall; two of
+    those side by side join into two by two; nothing else joins. The joined board shows the lower one's portrait
+    (or the one at the viewer's left), as the sign keeps its left one's settings. Broken, what is left stays joined
+    where the rules allow (from two by two: the other column, two tall, and a single block); the pieces keep the
+    portrait. Its look is the picture panel's round the whole outline (the board and raised edge, 6.25 cm deep at
+    the back of the cell), so one block's board looks the same as the block. `to_dict` / `from_dict` for saving.
+  - **The pictures**: `PortraitBoard.load_roster("portraits.json")` in the game, `PortraitBoard.use(...)` in the
+    editor. A shape a portrait has no picture for (one kept before version 43) shows the nearest it has, cut to fit.
+  - **Game file version 43**: a portrait's `pictures` ({"1x2": key, "2x2": key}, PNGs in textures/); one block's
+    stays its material.
+  - **The page**: a **Shape** row chooses the shape shown (painted when chosen); Keep as portrait paints the shapes
+    not painted yet (a few seconds), then keeps all three.
 - **Export**: File > Export blocks and objects writes the picture panel with the shapes and each portrait with the
-  materials. Every material's PNG is written at the largest texture's size, so a game file with portraits writes
-  all its materials at 256 at least.
+  materials, and `portraits.json` with `portraits/<id>/<shape>.png` for the boards. Every material's PNG is written
+  at the largest texture's size, so a game file with portraits writes all its materials at 256 at least (the larger
+  pictures are not materials and do not count).
 - **No Python twin**: a portrait makes no shape.
 
 ---

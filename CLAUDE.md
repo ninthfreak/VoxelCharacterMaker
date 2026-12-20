@@ -154,7 +154,9 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   renderer, a runtime piece the editor calls (`runtime/portrait.gd`, `portrait_paint.gdshader`); its arm poses are
   one rule for every body (`Portrait.pose_of`). Made on the Character tab's Portrait page; kept in the game file
   (`GameFile.portraits`). Painting needs a renderer: its pixel checks run under xvfb (`tests/test_portrait_paint.gd`,
-  from `tests/run.sh`). No Python twin.
+  from `tests/run.sh`). No Python twin. Each is painted in three shapes (one block, two tall, two by two); placed
+  portraits join into one larger board in the game (`runtime/portrait_board.gd`, `PortraitBoard`; joined and split
+  by the game, as the static sign is), its pictures exported as `portraits.json` and `portraits/<id>/<shape>.png`.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

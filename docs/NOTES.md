@@ -6169,10 +6169,28 @@ says, in four steps. Calls and weak spots:
 - **Export size**: every material PNG is written at the largest texture's size, so with a portrait every
   material, flat colors included, is written at 256 at least.
 - **Wood looked red** in the Resurrect browns; the default frame color is olive 1.
-- **Owner's additions, asked for while this was built, not yet planned**: 1 by 2 (tall) and 2 by 2 placements that
-  join into one large portrait, and a "haunted" value (0 still; 1 the eyes follow the player; 2 the eyes, the head
-  and the body shift a little to look). A plain block material can do neither, so these want a runtime piece like
-  the static sign.
+- **Owner's additions, asked for while this was built**: 1 by 2 (tall) and 2 by 2 placements that join into one
+  large portrait (built: below), and a "haunted" value (0 still; 1 the eyes follow the player; 2 the eyes, the head
+  and the body shift a little to look). Haunted is not built: proposed as frames painted ahead (eyes at a few
+  places; for 2, a few small shifts of head and body), a mock-up of haunted 2 first.
+
+**Joined portraits** (SPEC.md 7.13), built after:
+
+- **Each shape is painted on its own**, not one block's picture stretched: the person stays sharp on a large board.
+- **Two tall at every framing is full length** (my call): twice as far down reaches the feet on these short figures,
+  so the framing hardly matters there. The bottom is held at the feet, so nobody floats. A heavy body's hand on the
+  hip can touch the side of the canvas at two tall; it reads as a portrait cropped close.
+- **Joining** follows the sign's: the lower or left board's portrait wins, the caller frees the other. A wide 2 by 1
+  is not a shape (not asked for); one block beside one block does not join.
+- **Splitting two by two** leaves the other column two tall and a single block, both with the portrait.
+- **Older portraits** (version 42) have one block's picture; a larger board shows it cut to fit (the middle across,
+  the top down) until the portrait is kept again on the page.
+- **Keep takes longer**: the shapes not painted yet are painted when Keep is pressed (about two seconds each).
+- **Not chased**: the brush is the same size in pixels on every shape, so two by two looks finer than one block
+  (the same brush on the wall would be coarser on a big board; nobody asked); the sides of the raised edge take
+  the picture's edge pixels, as the block's do.
+- **The shot in a walk-through lags**: an editor screenshot read in `_process` can be some frames old under xvfb; a
+  shot after a wait, with nothing clicked in the same frame, shows what is on screen. Not the editor's fault.
 
 ## 5. Still open, for the owner
 
