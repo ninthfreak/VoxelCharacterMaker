@@ -1674,6 +1674,8 @@ with just a hint of C? C is far too wobbly", then "Build with 15 percent").
     the back of the cell), so one block's board looks the same as the block. `to_dict` / `from_dict` for saving.
   - **The pictures**: `PortraitBoard.load_roster("portraits.json")` in the game, `PortraitBoard.use(...)` in the
     editor. A shape a portrait has no picture for (one kept before version 43) shows the nearest it has, cut to fit.
+    A picture under `res://` is the texture Godot imported, which has no mipmaps unless the game's import says so;
+    the board (and `SignIcons`, for the static sign's drawings) makes them, so neither shimmers from afar.
   - **Game file version 43**: a portrait's `pictures` ({"1x2": key, "2x2": key}, PNGs in textures/); one block's
     stays its material.
   - **The page**: a **Shape** row chooses the shape shown (painted when chosen); Keep as portrait paints the shapes

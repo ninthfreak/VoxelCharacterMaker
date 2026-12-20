@@ -25,6 +25,7 @@ static func run(t: TestReport) -> void:
 	_board(t)
 	_board_pictures(t)
 	_game_children(t)
+	_mipmaps(t)
 	_haunted(t)
 
 
@@ -531,3 +532,14 @@ static func _game_children(t: TestReport) -> void:
 	for o in others:
 		o.free()
 	a.free()
+
+
+## A picture under res:// is the texture Godot imported, without mipmaps by default; the board makes them, so it
+## does not shimmer from afar. Any imported PNG of this project's serves (its import says no mipmaps).
+static func _mipmaps(t: TestReport) -> void:
+	var path := "res://docs/renders/editor_bodies.png"
+	var imported := load(path) as Texture2D
+	var made := PortraitBoard._texture_from(path)
+	t.check(imported != null and not imported.get_image().has_mipmaps() and made != null
+		and made.get_image().has_mipmaps() and not (load(path) as Texture2D).get_image().has_mipmaps(),
+		"an imported picture without mipmaps is shown with them (the imported one left as it was)")

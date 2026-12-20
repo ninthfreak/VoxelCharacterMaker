@@ -6271,8 +6271,15 @@ speed); every finding was checked before it was fixed. Python geometry and the c
   and a build frees only that; a collider the game adds stays through a setting, a join and a split (a check for
   each). The node can still move and change length on a split (the left end broken), so a collider fitted to it is
   the game's to fit again.
-- Pictures in an exported game have no mipmaps unless the game's import says so; the editor makes them. A line in
-  the copy-in notes, or `.import` files written with the export.
+- ~~Pictures in an exported game have no mipmaps unless the game's import says so~~: fixed next (owner: "Fix
+  mipmaps next"). Portraits and the static sign's drawings under `res://` came back as Godot's imported texture,
+  and Godot imports a PNG without mipmaps by default (`mipmaps/generate=false`), so they had none in an exported
+  game or a game run from the Godot editor; read from bytes (the editor) they did. `PortraitBoard` and
+  `SignIcons` now make mipmaps for an imported picture that has none, on a copy (a test with an imported PNG of
+  this project's). Writing `.import` files with the export was the other way: left, as it ties the export to
+  Godot's import format and overrides the game's settings. Materials are the game's to load (its renderer notes
+  read `Image.load_from_file("res://materials/...")` and make mipmaps); not checked here: in an exported game the
+  PNG itself is not there unless the game's export includes it, only Godot's import of it.
 - The sweep sound shares one player a sound, so overlapping clacks change each other's pitch.
 - A wrong-typed section (a list where a table belongs) still makes the whole file fail to open, with a script
   error; reading each section defensively is medium work across `from_json`.

@@ -120,9 +120,16 @@ static func _texture_from(source: Variant) -> Texture2D:
 	elif source is String:
 		var path := String(source)
 		if path.begins_with("res://") and ResourceLoader.exists(path):
-			# In an exported game a PNG under res:// is there only as the texture Godot imported.
-			return load(path) as Texture2D
-		image = Image.load_from_file(path)
+			# In an exported game a PNG under res:// is there only as the texture Godot imported, and Godot imports
+			# a picture without mipmaps unless the game's import says otherwise: they are made here, so a picture
+			# seen from afar does not shimmer.
+			var imported := load(path) as Texture2D
+			image = imported.get_image() if imported else null
+			if image == null or image.has_mipmaps() or (image.is_compressed() and image.decompress() != OK):
+				return imported
+			image = image.duplicate()       # not the imported texture's own
+		else:
+			image = Image.load_from_file(path)
 		if image == null:
 			return null
 	else:
