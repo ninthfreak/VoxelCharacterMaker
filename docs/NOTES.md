@@ -6269,6 +6269,20 @@ speed); every finding was checked before it was fixed. Python geometry and the c
   sign is about 100 nodes with their own materials; Keep frames all 14 pictures of a shape in GDScript (2.7 s).
 - To check: whether a `.json` in an exported game is still text (`json/keep_as_text` is this project's setting).
 
+**The checks themselves**:
+- *Fixed*: `check.py` compared only 6 of the 16 sections of `tests/lowpoly_expected.json` with a rebuild (held,
+  both hands, aimed, fists, carried, glasses, masks and marks went unchecked). It compares all of them now; all 17
+  keys matched when this was turned on.
+- *Added*: the Godot run prints its eight slowest groups at the end (`TestReport.slowest`). The first run: the
+  archetype groups in the editor lead (30, 18 and 16 s of a 282 s run), then the print checks (13 and 12 s); the
+  Archetypes tab building every person again after any edit elsewhere is likely much of the first three.
+- *Not done, measured*: of `check.py`'s roughly 25 minutes, most goes to pure-Python corner loops run again and
+  again (`pose._bent`, a sum per corner), bodies rebuilt from clay about 60 times (`body.build`, a pure function
+  that could be cached), the skin-marks loop dressing the same look several times a body, facial hair and beards
+  run on one core, and the expected file rebuilt whole (82 s) to compare it. Together perhaps 8 to 12 minutes off.
+  In the Godot run the print checks are the biggest core suite (31 s; `PrintExport.check` keys its edges by arrays),
+  and the 11 MB expected file is read 15 times (about 4.5 s).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

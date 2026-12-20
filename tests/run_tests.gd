@@ -127,6 +127,9 @@ func _finish() -> void:
 		for error in _errors.seen:
 			_report.check(false, error)
 	var elapsed := Time.get_ticks_msec() - _started
+	print("\nSlowest groups:")
+	for line in _report.slowest():
+		print("  %s" % line)
 	print("\n%s" % "".lpad(60, "-"))
 	print("%s in %d ms" % [_report.summary(), elapsed])
 
