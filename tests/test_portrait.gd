@@ -25,6 +25,7 @@ static func run(t: TestReport) -> void:
 	_board(t)
 	_board_pictures(t)
 	_game_children(t)
+	_mipmaps(t)
 	_haunted(t)
 
 
@@ -260,12 +261,12 @@ static func _export(t: TestReport) -> void:
 	big.fill(Color(0.5, 0.3, 0.2))
 	gf.keep_portrait(id, "", {"character": "farmer"}, Portrait.defaults(), img.save_png_to_buffer(),
 		{"1x2": big.save_png_to_buffer()})
-	DirAccess.make_dir_recursive_absolute(folder.path_join("portraits/gone"))
+	DirAccess.make_dir_recursive_absolute(folder.path_join("portraits/the_games"))
 	var written := gf.export_portraits(folder)
 	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(PortraitBoard.INDEX_FILE)))
 	t.check(written.size() == 3 and index is Dictionary and index["portraits"] == {id: ["1x1", "1x2"]}
-		and not DirAccess.dir_exists_absolute(folder.path_join("portraits/gone")),
-		"the export writes portraits.json and each shape's picture, and takes away what is gone", str(written))
+		and DirAccess.dir_exists_absolute(folder.path_join("portraits/the_games")),
+		"the export writes portraits.json and each shape's picture, and leaves what it did not write", str(written))
 	t.check(PortraitBoard.load_roster(folder.path_join(PortraitBoard.INDEX_FILE)) == 1
 		and PortraitBoard.texture(id, "1x2") != null and PortraitBoard.texture(id, "1x2").get_height() == Portrait.SIZE * 2,
 		"and the game loads them: two tall shows its own picture")
@@ -531,3 +532,14 @@ static func _game_children(t: TestReport) -> void:
 	for o in others:
 		o.free()
 	a.free()
+
+
+## A picture under res:// is the texture Godot imported, without mipmaps by default; the board makes them, so it
+## does not shimmer from afar. Any imported PNG of this project's serves (its import says no mipmaps).
+static func _mipmaps(t: TestReport) -> void:
+	var path := "res://docs/renders/editor_bodies.png"
+	var imported := load(path) as Texture2D
+	var made := PortraitBoard._texture_from(path)
+	t.check(imported != null and not imported.get_image().has_mipmaps() and made != null
+		and made.get_image().has_mipmaps() and not (load(path) as Texture2D).get_image().has_mipmaps(),
+		"an imported picture without mipmaps is shown with them (the imported one left as it was)")

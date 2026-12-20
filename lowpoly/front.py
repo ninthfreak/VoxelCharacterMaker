@@ -27,6 +27,7 @@ its own, a corner made at the base of the neck turned its sliver over). core/low
 cuts, checked corner for corner (expected.py).
 """
 import numpy as np
+import vec
 import body as lb
 
 CX = lb.CX
@@ -232,14 +233,14 @@ def _merge(polys):
     """Join neighboring pieces cut from the same polygon that carry the same marks, wherever the two together are still
     convex, as facial_hair._merge does on the head: a cut only needs to stay where what is on its two sides differs."""
     key = lambda v: tuple(np.round(v, 5))
-    newell = lambda p: sum(np.cross(p[i], p[(i + 1) % len(p)]) for i in range(len(p)))
+    newell = lambda p: sum(vec.cross(p[i], p[(i + 1) % len(p)]) for i in range(len(p)))
     area = lambda p: 0.5 * float(np.linalg.norm(newell(p)))
 
     def convex(p):
         n = newell(p); ln = np.linalg.norm(n)
         if len(p) < 3 or ln < 1e-12: return False
         n = n / ln
-        return all(np.cross(p[i] - p[i - 1], p[(i + 1) % len(p)] - p[i]) @ n > 0 for i in range(len(p)))
+        return all(vec.cross(p[i] - p[i - 1], p[(i + 1) % len(p)] - p[i]) @ n > 0 for i in range(len(p)))
 
     import facial_hair
     groups = {}; out = []

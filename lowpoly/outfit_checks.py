@@ -1,6 +1,7 @@
 """What check.py holds every starter outfit to on a body (section 6), apart, so that the child's own checks
 (check_child.py, run only when asked) hold the child to the same."""
 import numpy as np
+import vec
 import body as lb, dress as ld, pose as ps, specials as sp, hang
 
 THROUGH = 0.15      # how far a corner of the figure may come through hanging cloth: 0.15 units is 6 mm, at a hem's edge
@@ -38,7 +39,7 @@ def outfits(b, who, w, poses, clip_frames):
         for q in look.polys:
             if not q.get("hem"):
                 parent = q; continue
-            n = sum(np.cross(q["pts"][i], q["pts"][(i + 1) % len(q["pts"])]) for i in range(len(q["pts"])))
+            n = sum(vec.cross(q["pts"][i], q["pts"][(i + 1) % len(q["pts"])]) for i in range(len(q["pts"])))
             if np.linalg.norm(n) < 1e-9: continue
             hems += 1; inward += int(n @ (q["pts"].mean(axis=0) - parent["pts"].mean(axis=0)) <= 0)
         expect(inward == 0, f"{said}: all {hems} hems face out over their step, away from the garment they edge")
@@ -75,7 +76,7 @@ def outfits(b, who, w, poses, clip_frames):
             for q in straps:
                 p = q["pts"]; n = np.zeros(3)
                 for i in range(len(p)):
-                    n += np.cross(p[i], p[(i + 1) % len(p)])
+                    n += vec.cross(p[i], p[(i + 1) % len(p)])
                 center = p.mean(axis=0); sides.add(bool(center[0] > lb.CX))
                 probe = np.array([center] + [center + 0.8 * (v - center) for v in p])
                 rise = max(rise, float(sp._above(probe, hang.unit(n), tris).max()))

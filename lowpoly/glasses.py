@@ -14,6 +14,7 @@ The rim's corners are shared round it, so smooth shading rounds it; the bridge a
 is closed, its faces outward. The game's LowpolyGlasses builds the same corners (tests/test_lowpoly.gd).
 """
 import numpy as np
+import vec
 import symmetry
 
 STYLES = ("none", "round", "square")
@@ -55,7 +56,7 @@ def _ear_top(head, V, cx, s, near, far):
 def _outward(points, faces):
     """Faces of a closed piece turned outward (its volume, from its own middle, positive)."""
     m = sum(points) / len(points)
-    vol = sum((points[f[0]] - m) @ np.cross(points[f[i]] - m, points[f[i + 1]] - m) for f in faces for i in range(1, len(f) - 1))
+    vol = sum((points[f[0]] - m) @ vec.cross(points[f[i]] - m, points[f[i + 1]] - m) for f in faces for i in range(1, len(f) - 1))
     return [f[::-1] for f in faces] if vol < 0 else faces
 
 
@@ -67,8 +68,8 @@ def _superellipse(t, a, b, p):
 def _bar(p, q, w, d):
     """A bar from p to q, w tall (up), d deep: (points, faces)."""
     along = (q - p) / np.linalg.norm(q - p)
-    s = np.cross(along, _v(0, 0, 1)); s = s / np.linalg.norm(s) * 0.5 * d
-    t = np.cross(s, along); t = t / np.linalg.norm(t) * 0.5 * w
+    s = vec.cross(along, _v(0, 0, 1)); s = s / np.linalg.norm(s) * 0.5 * d
+    t = vec.cross(s, along); t = t / np.linalg.norm(t) * 0.5 * w
     pts = [p - s - t, p + s - t, p + s + t, p - s + t, q - s - t, q + s - t, q + s + t, q - s + t]
     faces = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]
     return pts, _outward(pts, faces)
@@ -122,7 +123,7 @@ def pieces(head, box, eye_size, settings, raise_=0.0):
         out += [(np.array([pts[j] for j in f]), "frame") for f in _outward(pts, faces)]
         if lenses != "none":
             lens = np.array(rings[0][:]) - n * 0.5 * rim
-            normal = sum(np.cross(lens[i], lens[(i + 1) % len(lens)]) for i in range(len(lens)))
+            normal = sum(vec.cross(lens[i], lens[(i + 1) % len(lens)]) for i in range(len(lens)))
             out.append((lens if normal @ n > 0 else lens[::-1].copy(), "lens"))
         attach.append((c, u, v, a, b))
     (cr, ur, vr, ar, br), (cl, ul, vl, al, bl) = attach

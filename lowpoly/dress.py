@@ -30,6 +30,7 @@ cross-check and the place new rules are tried first.
 """
 import json
 import numpy as np
+import vec
 import body as lb
 import pose as ps
 import specials, facial_hair, symmetry, drawn, hat, front
@@ -122,7 +123,7 @@ def resolve(item):
 def _normal(p):
     n = np.zeros(3)
     for i in range(len(p)):
-        n += np.cross(p[i], p[(i + 1) % len(p)])
+        n += vec.cross(p[i], p[(i + 1) % len(p)])
     return n
 
 
@@ -313,7 +314,7 @@ class Shrug:
 
     @staticmethod
     def _normals(a, b, c):
-        n = np.cross(b - a, c - a); size = np.linalg.norm(n, axis=1)
+        n = vec.cross(b - a, c - a); size = np.linalg.norm(n, axis=1)
         ok = size > 1e-9
         n[ok] /= size[ok][:, None]; n[~ok] = 0.0
         return n

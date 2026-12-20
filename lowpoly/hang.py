@@ -24,6 +24,7 @@ face to clear it. (Measuring every corner along the column's own facing instead 
 the faces between columns: tried first, and they did.)
 """
 import numpy as np
+import vec
 import symmetry
 
 CLEAR = 0.14            # each corner of the figure is taken to be this much further out and up, so cloth clears it
@@ -258,7 +259,7 @@ def lay(cloth, T, P, Z0):
             pts = np.array(pts)
             n = np.zeros(3)
             for i in range(len(pts)):
-                n += np.cross(pts[i], pts[(i + 1) % len(pts)])
+                n += vec.cross(pts[i], pts[(i + 1) % len(pts)])
             if np.linalg.norm(n) < 1e-9: continue
             if n @ facing < 0: pts = pts[::-1].copy()
             # A four-sided piece that is not flat is drawn as two triangles, split from its first corner to its third.
@@ -343,7 +344,7 @@ def bind(cloth, T, P, Z0, hip_z, knee_z):
             pts = points[ids]
             n = np.zeros(3)
             for i in range(len(pts)):
-                n += np.cross(pts[i], pts[(i + 1) % len(pts)])
+                n += vec.cross(pts[i], pts[(i + 1) % len(pts)])
             if np.linalg.norm(n) < 1e-9: continue
             if n @ facing < 0: ids = ids[::-1]; pts = points[ids]
             if len(ids) == 4 and (0.5 * (pts[1] + pts[3]) - 0.5 * (pts[0] + pts[2])) @ facing > 1e-9:
@@ -382,10 +383,10 @@ def through(polys, P, axis=None, facing=None):
             d = d / far
         else:
             origin = p; d = -unit(facing); far = 0.0
-        h = np.cross(d, e2); det = np.einsum("ij,ij->i", e1, h)
+        h = vec.cross(d, e2); det = np.einsum("ij,ij->i", e1, h)
         ok = np.abs(det) > 1e-12; inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
         s = origin - a; u = np.einsum("ij,ij->i", s, h) * inv
-        q = np.cross(s, e1); v = (q @ d) * inv
+        q = vec.cross(s, e1); v = (q @ d) * inv
         t = np.einsum("ij,ij->i", e2, q) * inv
         hit = ok & (u >= 0) & (v >= 0) & (u + v <= 1.0) & (t > 1e-6)
         if hit.any(): worst = max(worst, (far - float(t[hit].min())) if facing is None else float(t[hit].min()))

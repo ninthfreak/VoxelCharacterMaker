@@ -27,6 +27,7 @@ at the back), peak (0 a round dome over the crown, 3 a point drawn up and back) 
 down over the shoulders; for a lowered hood, its collar).
 """
 import numpy as np
+import vec
 import body as lb
 import heads
 
@@ -92,7 +93,7 @@ def _inside_quad(x, quad, n):
     """Whether x, seen along n, falls inside the polygon."""
     for i in range(len(quad)):
         a, b = quad[i], quad[(i + 1) % len(quad)]
-        if np.cross(b - a, x - a) @ n < -1e-9: return False
+        if vec.cross(b - a, x - a) @ n < -1e-9: return False
     return True
 
 
@@ -161,7 +162,7 @@ class _Shell:
         V = np.asarray(self.V); n = np.zeros_like(V); fn = []
         for f in self.faces:
             pts = V[list(f)]; c = np.zeros(3)
-            for i in range(len(pts)): c += np.cross(pts[i], pts[(i + 1) % len(pts)])
+            for i in range(len(pts)): c += vec.cross(pts[i], pts[(i + 1) % len(pts)])
             fn.append(c)
             for i in f: n[i] += c
         return np.array([_unit(v) for v in n]), [_unit(c) for c in fn]
@@ -218,7 +219,7 @@ class _Shell:
             for (a, na), (b, nb) in zip(run[:-1], run[1:]):
                 if a == b: continue
                 q = [V[a], V[b], V_in[b], V_in[a]]; sh = [self.follows[i] for i in (a, b, b, a)]
-                n = np.cross(V[b] - V[a], V_in[a] - V[a])
+                n = vec.cross(V[b] - V[a], V_in[a] - V[a])
                 if n @ ((V[a] + V[b]) - (V[na] + V[nb])) < 0: q = q[::-1]; sh = sh[::-1]   # facing away from the shell
                 put(q, inside, sh)
         return polys
@@ -357,7 +358,7 @@ def lowered(fit, p, colors, name="hood"):
             t = np.pi + (-1.0 + 2.0 * j / POUCH_COLUMNS) * spread
             rim.append(np.array([CX, CY, zw - 0.2]) + (m.body(t, zw) + 0.25) * _direction(t))
         pts = np.array([V[grid[0][k]], V[grid[0][k + 1]], rim[1], rim[0]]); n = np.zeros(3)
-        for i in range(4): n += np.cross(pts[i], pts[(i + 1) % 4])
+        for i in range(4): n += vec.cross(pts[i], pts[(i + 1) % 4])
         if n[2] < 0: pts = pts[::-1]
         polys.append(dict(pts=pts, rgb=inside, shares=[{"chest": 1.0}] * 4, part="chest"))
     return polys, []

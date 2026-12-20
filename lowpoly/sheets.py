@@ -34,6 +34,7 @@ they are not in lowpoly/_work/ they are written first with dump_game.gd, which n
 """
 import copy, os, sys, time
 import numpy as np
+import vec
 from PIL import Image, ImageDraw, ImageFont
 import json
 import clay, rings as ring_tools, body as lb, dress as ld, picture as mr, pose as ps, heads as hd, faces as fc, facial_hair as fh, game
@@ -321,8 +322,8 @@ def first_cut(sex, spec):
         bow = deep = far = 0; edges = {}
         for p in polys:
             if len(p) == 4:
-                n1 = np.cross(p[1] - p[0], p[2] - p[0]); n2 = np.cross(p[2] - p[0], p[3] - p[0])
-                m1 = np.cross(p[1] - p[0], p[3] - p[0]); m2 = np.cross(p[2] - p[1], p[3] - p[1])
+                n1 = vec.cross(p[1] - p[0], p[2] - p[0]); n2 = vec.cross(p[2] - p[0], p[3] - p[0])
+                m1 = vec.cross(p[1] - p[0], p[3] - p[0]); m2 = vec.cross(p[2] - p[1], p[3] - p[1])
                 bow += bool(n1 @ n2 < 0 or m1 @ m2 < 0)
             d = sdfs[name](p.mean(axis=0)[None, :])[0]
             deep += bool(d < -0.8); far += bool(d > 0.3)
@@ -629,7 +630,7 @@ def sheet_head_shapes():
         for r in hd.build(head):
             if r["at"][0] == "ear": continue
             p = r["pts"] - np.array([hd.CX, hd.CY, 34.0])
-            v += sum(np.dot(p[0], np.cross(p[k], p[k + 1])) for k in range(1, len(p) - 1)) / 6.0
+            v += sum(np.dot(p[0], vec.cross(p[k], p[k + 1])) for k in range(1, len(p) - 1)) / 6.0
         return abs(v)
     base = size("round")
     named = [f"{h} ({100 * size(h) / base:.0f}%)" for h in shapes]

@@ -11,6 +11,7 @@ Usage: python3 lowpoly/clay.py OUT_PNG [female|male] [--torso]
 """
 import sys, time
 import numpy as np
+import vec
 
 # ------------------------------------------------------------------ distance functions (smooth shapes) ---
 
@@ -419,7 +420,7 @@ def render(sdf, yaw_deg=0.0, pitch_deg=0.0, scale=14, width=24.0 + 6.0, z_range=
     # camera axes in body coordinates
     fwd = np.array([-np.sin(yaw) * np.cos(pitch), np.cos(yaw) * np.cos(pitch), -np.sin(pitch)])
     right = np.array([np.cos(yaw), np.sin(yaw), 0.0])
-    up = np.cross(right, fwd); up /= np.linalg.norm(up)
+    up = vec.cross(right, fwd); up /= np.linalg.norm(up)
     if up[2] < 0: up = -up
     W = int(width * scale); H = int((z_range[1] - z_range[0]) * scale)
     us = (np.arange(W) + 0.5) / scale - width / 2.0

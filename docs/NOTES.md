@@ -6271,15 +6271,42 @@ speed); every finding was checked before it was fixed. Python geometry and the c
   and a build frees only that; a collider the game adds stays through a setting, a join and a split (a check for
   each). The node can still move and change length on a split (the left end broken), so a collider fitted to it is
   the game's to fit again.
-- Pictures in an exported game have no mipmaps unless the game's import says so; the editor makes them. A line in
-  the copy-in notes, or `.import` files written with the export.
+- ~~Pictures in an exported game have no mipmaps unless the game's import says so~~: fixed next (owner: "Fix
+  mipmaps next"). Portraits and the static sign's drawings under `res://` came back as Godot's imported texture,
+  and Godot imports a PNG without mipmaps by default (`mipmaps/generate=false`), so they had none in an exported
+  game or a game run from the Godot editor; read from bytes (the editor) they did. `PortraitBoard` and
+  `SignIcons` now make mipmaps for an imported picture that has none, on a copy (a test with an imported PNG of
+  this project's). Writing `.import` files with the export was the other way: left, as it ties the export to
+  Godot's import format and overrides the game's settings. Materials are the game's to load (its renderer notes
+  read `Image.load_from_file("res://materials/...")` and make mipmaps); not checked here: in an exported game the
+  PNG itself is not there unless the game's export includes it, only Godot's import of it.
 - The sweep sound shares one player a sound, so overlapping clacks change each other's pitch.
-- A wrong-typed section (a list where a table belongs) still makes the whole file fail to open, with a script
-  error; reading each section defensively is medium work across `from_json`.
-- Export leaves files of deleted blocks, objects and materials in the game's folders (deleting files there is the
-  owner's call).
-- Speed: undo snapshots are deep copies (48 ms and about 8 MB each on a big file); the Archetypes tab builds every
-  person again after any edit elsewhere (1.25 s); a playing object clip rebuilds the view every frame; each sweep
+- ~~A wrong-typed section (a list where a table belongs) still makes the whole file fail to open~~: fixed next
+  (owner: "Fix file sections next"). `GameFile.from_json` reads each section through `_table` / `_has_table`: one of
+  the wrong kind is left out by name ("outfits"), an empty table standing for it, and a section whose absence means
+  the starters (blocks, objects, materials, the masks, the signs' icons) gets them. An entry of the wrong kind
+  (an item that is a string, an outfit that is a number) is left out by name too ("items/tunic"); an outfit's
+  entry that is no table is passed by, the rest of the outfit kept. A check makes each of the file's sections a
+  list in turn: every one opens, named. The editor had only logged what was left out (since the review round):
+  now it says so in a message when the file opens, by name, and that saving writes the file without it (a picture
+  in the walk-through). Not done: a wrong kind deep inside an entry (an item's parts as a string) can still stop
+  the file with a script error; and an older file's upgrade (`GameFileUpgrade`) reads its sections as it did.
+- ~~Export leaves files of deleted blocks, objects and materials in the game's folders~~: fixed next (owner:
+  "Clean up exports next"). Each export folder keeps a hidden list of what the editor wrote there (`.exported`,
+  `ExportLedger`), and the next export takes away only listed files of things no longer in the game file. The
+  sign's drawings and the portraits had emptied their whole folders of PNGs (a picture the game put there too):
+  they use the list now. Not taken away: a file the game put there, the file of something still in the game file
+  that was refused this time (the game keeps the last good one), anything outside the folder (a list edited by
+  hand). The first export into a folder exported before the list existed takes nothing away; files left from
+  before are the owner's to clear once. Godot leaves a hidden file out of its project (checked: a scratch project's import lists `seen.json` beside it, not `.exported`).
+- ~~The Archetypes tab builds every person again after any edit elsewhere~~: fixed next (owner: "Speed up
+  Archetypes tab"). Its figures were keyed by the person and all thrown away when the game file changed anywhere.
+  Now each is keyed by what it is made from (`_person_key`: every value of its request and, as they are now, the
+  items it wears, holds and carries and its eye set), and kept through an edit elsewhere and an undo. An edit
+  elsewhere, measured with the tab shown: 8 people 1,144 ms to 86 ms, 24 people 3,606 ms to 163 ms. A check that
+  a block renamed keeps everyone and an item some wear renamed builds those again, and only those. The test run
+  went from 279 s to 252 s (Claude's archetype group 30.8 to 19.5 s, the crowd in rows 18.2 to 11.1 s).
+- Speed: undo snapshots are deep copies (48 ms and about 8 MB each on a big file); a playing object clip rebuilds the view every frame; each sweep
   sign is about 100 nodes with their own materials; Keep frames all 14 pictures of a shape in GDScript (2.7 s).
 - To check: whether a `.json` in an exported game is still text (`json/keep_as_text` is this project's setting).
 
@@ -6290,12 +6317,17 @@ speed); every finding was checked before it was fixed. Python geometry and the c
 - *Added*: the Godot run prints its eight slowest groups at the end (`TestReport.slowest`). The first run: the
   archetype groups in the editor lead (30, 18 and 16 s of a 282 s run), then the print checks (13 and 12 s); the
   Archetypes tab building every person again after any edit elsewhere is likely much of the first three.
-- *Not done, measured*: of `check.py`'s roughly 25 minutes, most goes to pure-Python corner loops run again and
-  again (`pose._bent`, a sum per corner), bodies rebuilt from clay about 60 times (`body.build`, a pure function
-  that could be cached), the skin-marks loop dressing the same look several times a body, facial hair and beards
-  run on one core, and the expected file rebuilt whole (82 s) to compare it. Together perhaps 8 to 12 minutes off.
-  In the Godot run the print checks are the biggest core suite (31 s; `PrintExport.check` keys its edges by arrays),
-  and the 11 MB expected file is read 15 times (about 4.5 s).
+- ~~`check.py` is slow~~: sped up (owner: "Speed up check.py"), from 811 s to 247 s on this container's four
+  cores, its output the same line for line. A body is cut from its clay once a run and copied after (`body.py`
+  `_unturned`; it was cut about 60 times, 4 s each), and the twelve key bodies are cut side by side at the start
+  (`cut_side_by_side`). `np.cross` on two 3-vectors, called close to a million times, goes through `vec.cross`,
+  the same products in the same order (the same to the last bit on 200,000 random pairs) without numpy's handling
+  of any axis: the expected file's rebuild went from about 55 s to 31 s, and it is now built while the bodies are
+  dressed side by side. Facial hair (131 s to 39 s: its cuts and dressing per head, its hanging beards per body),
+  the skin marks in every pose and the aimed rifle run side by side too, merged in the order they ran before.
+  Left: the faces section (27 s, many small checks on one core), the skin marks' dressing (about 30 s), and
+  `pose._bent`, a sum per corner in Python. In the Godot run the print checks are the biggest core suite (31 s;
+  `PrintExport.check` keys its edges by arrays), and the 11 MB expected file is read 15 times (about 4.5 s).
 
 ## 5. Still open, for the owner
 

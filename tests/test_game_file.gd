@@ -39,6 +39,7 @@ static func run(t: TestReport) -> void:
 		t.check(text_on_disk == first, "the game.json in the file on disk matches the first write")
 	DirAccess.remove_absolute(TEMP_PATH)
 	_save_safety(t)
+	_wrong_kinds(t)
 	_one_file_a_game(t)
 
 	# The default game file is the easy case: every field in it is one that
@@ -334,3 +335,44 @@ static func _save_safety(t: TestReport) -> void:
 		"an old JSON beside a game file of its name is saved as another", old.path if old != null else "")
 	for gone in [json, taken]:
 		DirAccess.remove_absolute(gone)
+
+
+## A hand-edited file with a section of the wrong kind (a list where a table belongs) opens, that section left out
+## by name; so does one with an entry of the wrong kind. Before, the whole file failed with a script error.
+static func _wrong_kinds(t: TestReport) -> void:
+	t.group("game file: a section of the wrong kind")
+	var base := GameFile.create_default().to_json()
+	var sections: Array = []
+	var opened: Array = []
+	var named: Array = []
+	for key in base.keys():
+		if not base[key] is Dictionary:
+			continue
+		sections.append(key)
+		var data: Dictionary = base.duplicate(true)
+		data[key] = [1, 2]
+		var w := GameFile.from_json(data)
+		if w != null and not w.to_text().is_empty():
+			opened.append(key)
+		if w != null and w.left_out.has(String(key)) \
+			and (key == "characters" or w.characters.size() == GameFile.create_default().characters.size()):
+			named.append(key)
+	t.check(sections.size() >= 15 and opened == sections, "a file opens with any one section a list",
+		"%s of %s" % [opened, sections])
+	t.check(named == sections, "the section is left out by name, the others kept", str(named))
+	var odd := base.duplicate(true)
+	var item_id := String((odd["items"] as Dictionary).keys()[0])
+	var character_id := String((odd["characters"] as Dictionary).keys()[0])
+	var outfit_id := String((odd["outfits"] as Dictionary).keys()[0])
+	odd["items"][item_id] = [1]
+	odd["characters"][character_id] = "x"
+	odd["outfits"][outfit_id] = 5
+	odd["features"] = {"face_accessory": [3]}
+	var w2 := GameFile.from_json(odd)
+	t.check(w2 != null and not w2.items.has(item_id) and not w2.characters.has(character_id)
+		and not w2.outfits.has(outfit_id) and w2.left_out.has("items/" + item_id)
+		and w2.left_out.has("characters/" + character_id) and w2.left_out.has("outfits/" + outfit_id)
+		and w2.left_out.has("features/face_accessory"),
+		"an entry of the wrong kind is left out by name, the rest of its section kept",
+		str(w2.left_out) if w2 else "did not open")
+

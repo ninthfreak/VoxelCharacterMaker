@@ -89,6 +89,7 @@ character or archetype holds a value for them, and trousers or a skirt cover the
 child has them.
 """
 import numpy as np
+import vec
 import body as lb, age as ag, faces as fc
 
 CX, CY = lb.CX, lb.CY
@@ -322,7 +323,7 @@ def _seen(tris, across, way):
     out = []
     for (a, b, c), shares, part in tris:
         given = ((a, b, c), shares)
-        n = np.cross(b - a, c - a)
+        n = vec.cross(b - a, c - a)
         ln = np.linalg.norm(n)
         if ln < 1e-12 or -(n @ way) < FACING * ln:
             continue
@@ -371,7 +372,7 @@ def _laid(piece, seen, across, way):
     o = np.array([CX, CY, 0.0]); up = np.array([0.0, 0.0, 1.0])
     xs = [p[0] for p in piece]; zs = [p[1] for p in piece]
     lo_x, hi_x, lo_z, hi_z = min(xs), max(xs), min(zs), max(zs)
-    mirrored = np.cross(across, up) @ way > 0                         # anticlockwise in the view faces away from it
+    mirrored = vec.cross(across, up) @ way > 0                         # anticlockwise in the view faces away from it
     out = []
     for flat, (x0, x1, z0, z1), a, n, shares, apart, part, given in seen:
         if x0 > hi_x + 1e-9 or x1 < lo_x - 1e-9 or z0 > hi_z + 1e-9 or z1 < lo_z - 1e-9:
@@ -435,7 +436,7 @@ def depth(tris, x, z):
 def _outward(pts, inside):
     """A polygon turned to face away from a point inside its shape."""
     p = np.asarray(pts, float)
-    n = np.cross(p[1] - p[0], p[2] - p[0])
+    n = vec.cross(p[1] - p[0], p[2] - p[0])
     return p if n @ (p.mean(axis=0) - inside) > 0.0 else p[::-1].copy()
 
 

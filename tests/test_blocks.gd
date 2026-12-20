@@ -30,6 +30,7 @@ static func run(t: TestReport) -> void:
 	_turning(t)
 	_in_the_game_file(t)
 	_materials(t)
+	_cleanup(t)
 
 
 ## A block's volume and the middle of its solid, from its faces (Godot's axes).
@@ -280,3 +281,98 @@ static func _materials(t: TestReport) -> void:
 	t.check(scaled != null and scaled.get_width() == 64 and scaled.get_pixel(3, 3).is_equal_approx(Color.WHITE)
 		and not scaled.get_pixel(4, 4).is_equal_approx(Color.WHITE),
 		"a smaller texture is scaled up pixel for pixel to the largest's size (its 1-pixel mark is 4 by 4 at 4 times)")
+
+
+## An export takes away the files of what was deleted in the editor (a block, an object, a material, a sign's icon, a
+## portrait), and nothing else: not a file the game put beside them, and not the file of something still in the game
+## file that could not be exported this time (ExportLedger).
+static func _cleanup(t: TestReport) -> void:
+	t.group("export: what was deleted goes from the game's folders")
+	var folder := OS.get_user_data_dir().path_join("test_export_cleanup")
+	_wipe(folder)
+	var gf := GameFile.create_default()
+	var img := Image.create(Portrait.SIZE, Portrait.SIZE, false, Image.FORMAT_RGBA8)
+	var portrait := gf.keep_portrait("", "Gone soon", {"character": "farmer"}, Portrait.defaults(), img.save_png_to_buffer())
+	var export_all := func() -> void:
+		BlockGlb.export_all(gf, folder.path_join("shapes"))
+		ObjectGlb.export_all(gf, folder.path_join(ObjectGlb.FOLDER))
+		BlockMaterial.export_all(gf, folder)
+		gf.export_sign(folder)
+		gf.export_portraits(folder)
+	export_all.call()
+	var blocks := gf.item_ids_made_on(GarmentItem.BLOCK)
+	var block := String(blocks[0])
+	var broken := String(blocks[1])
+	var object := String(gf.item_ids_made_on(GarmentItem.OBJECT)[0])
+	var material := ""
+	for id in gf.material_ids():
+		if id != portrait:
+			material = id
+			break
+	var icon := ""
+	for id in gf.sign_icons:
+		if (gf.sign_icons[id] as Dictionary).has(SignIcons.STENCIL):
+			icon = String(id)
+			break
+	var files := {
+		"block": "shapes/" + BlockGlb.file_name(block),
+		"object": "%s/%s.glb" % [ObjectGlb.FOLDER, ObjectGlb.base_name(object)],
+		"object facts": "%s/%s.json" % [ObjectGlb.FOLDER, ObjectGlb.base_name(object)],
+		"material": "materials/%s.png" % material,
+		"icon": "%s/%s/%s.png" % [SignIcons.FOLDER, SignIcons.STENCIL, icon],
+		"portrait": "%s/%s/1x1.png" % [PortraitBoard.FOLDER, portrait],
+	}
+	var there: Array = []
+	for k in files:
+		if FileAccess.file_exists(folder.path_join(files[k])):
+			there.append(k)
+	t.check(there.size() == files.size() and not icon.is_empty() and not material.is_empty(),
+		"the first export writes each", str(there))
+	var games := ["shapes/the_games.glb", ObjectGlb.FOLDER + "/the_games.json", "materials/the_games.png",
+		SignIcons.FOLDER + "/" + SignIcons.STENCIL + "/the_games.png", PortraitBoard.FOLDER + "/the_games/1x1.png"]
+	for name in games:
+		DirAccess.make_dir_recursive_absolute(folder.path_join(name).get_base_dir())
+		var f := FileAccess.open(folder.path_join(name), FileAccess.WRITE)
+		f.store_string("the game's own")
+		f.close()
+	gf.items.erase(block)
+	gf.items.erase(object)
+	gf.materials.erase(material)
+	gf.sign_icons.erase(icon)
+	gf.remove_portrait(portrait)
+	gf.item(broken).parts = []                  # still in the game file, but refused this time
+	export_all.call()
+	var left: Array = []
+	for k in files:
+		if FileAccess.file_exists(folder.path_join(files[k])):
+			left.append(k)
+	t.check(left.is_empty() and not DirAccess.dir_exists_absolute(folder.path_join(PortraitBoard.FOLDER).path_join(portrait)),
+		"the next export takes away the files of each thing deleted", str(left))
+	var kept: Array = []
+	for name in games:
+		if FileAccess.file_exists(folder.path_join(name)):
+			kept.append(name)
+	t.check(kept.size() == games.size() and FileAccess.file_exists(folder.path_join("shapes/" + BlockGlb.file_name(broken))),
+		"and nothing else: the game's own files stay, and so does the file of a block that could not be exported now",
+		str(kept))
+	var odd := folder.path_join("shapes").path_join(ExportLedger.FILE)
+	var f2 := FileAccess.open(odd, FileAccess.WRITE)
+	f2.store_string(JSON.stringify(["../materials/the_games.png"]))
+	f2.close()
+	BlockGlb.export_all(gf, folder.path_join("shapes"))
+	t.check(FileAccess.file_exists(folder.path_join("materials/the_games.png")),
+		"a list edited by hand takes nothing away outside its folder")
+	_wipe(folder)
+
+
+static func _wipe(folder: String) -> void:
+	if not DirAccess.dir_exists_absolute(folder):
+		return
+	for d in DirAccess.get_directories_at(folder):
+		_wipe(folder.path_join(d))
+	var dir := DirAccess.open(folder)
+	dir.include_hidden = true
+	for f in dir.get_files():
+		DirAccess.remove_absolute(folder.path_join(f))
+	DirAccess.remove_absolute(folder)
+

@@ -912,7 +912,9 @@ fine"): there is no name inside the file to disagree with it. File > New game st
 (`assets/lowpoly/animations/`); File > Open game opens one.
 
 **A save never leaves less than was there** (review, 2026-12). An entry that cannot be read (a hand-edited file, a
-wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is an id that
+wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is a whole section
+of the wrong kind (a list where a table belongs), and a section whose absence means the starters gets them; the
+editor names what was left out when the file opens, as a save writes the file without it. So is an id that
 cannot be a file's name (`GameFile.safe_id`: no slashes, no ".."), as exports write files under ids. A save writes
 beside the file first and moves the old one aside until the new one is in place; a game that could not be written
 out whole is not saved at all. Pictures in the file are stored as they are, not squeezed again.
@@ -1376,6 +1378,12 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   and the materials into its `materials/`: `materials.json` and a PNG for each, named for its id. Every PNG is
   the same size (the game's `texture_resolution`): the largest texture's, rounded to a power of two, at least 16;
   a smaller one is scaled up keeping its pixels square; a flat color is written as a plain square of it.
+- **What was deleted goes from the game** (owner, 2026-12: "Clean up exports next"). Each folder an export writes
+  into (`shapes/`, `objects/`, `materials/`, `sign_icons/`, `portraits/`) keeps a hidden list of the files it wrote
+  there, `.exported` (`ExportLedger`). The next export takes away the listed files of a block, object, material,
+  icon or portrait no longer in the game file, and nothing else: a file the game put there is never on the list,
+  and the file of something still in the game file that could not be exported this time stays. A folder exported
+  before the list existed has none, so its first export after takes nothing away.
 
 ### 7.10 Objects (owner, 2026-12)
 
@@ -1609,8 +1617,8 @@ in three steps: the sign, the icons in the game file with the export, and a page
   drawings, and off the sign). No search or groups.
 - **Export**: File > Export blocks and objects writes `sign_board.json` (StaticSign's settings, the game file's over
   them, the colors' values beside their names, `version`), `sign_icons.json` (`{"version": 1, "icons": {id: [the
-  looks it has]}}`) and the drawings, `sign_icons/<look>/<id>.png`; a folder of drawings is emptied of PNGs first, so
-  an icon deleted goes from the game too. The game loads the index once (`SignIcons.load_roster(path)`; only the list
+  looks it has]}}`) and the drawings, `sign_icons/<look>/<id>.png`; an icon deleted goes from the game too, and only
+  what an export wrote is taken away (section 7.9, "What was deleted goes from the game"). The game loads the index once (`SignIcons.load_roster(path)`; only the list
   is read), and a drawing the first time a sign shows it (as the texture Godot imported, under res://).
 - **No Python twin**: a sign is not a character.
 
@@ -1674,6 +1682,8 @@ with just a hint of C? C is far too wobbly", then "Build with 15 percent").
     the back of the cell), so one block's board looks the same as the block. `to_dict` / `from_dict` for saving.
   - **The pictures**: `PortraitBoard.load_roster("portraits.json")` in the game, `PortraitBoard.use(...)` in the
     editor. A shape a portrait has no picture for (one kept before version 43) shows the nearest it has, cut to fit.
+    A picture under `res://` is the texture Godot imported, which has no mipmaps unless the game's import says so;
+    the board (and `SignIcons`, for the static sign's drawings) makes them, so neither shimmers from afar.
   - **Game file version 43**: a portrait's `pictures` ({"1x2": key, "2x2": key}, PNGs in textures/); one block's
     stays its material.
   - **The page**: a **Shape** row chooses the shape shown (painted when chosen); Keep as portrait paints the shapes

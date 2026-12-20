@@ -1317,9 +1317,12 @@ static func from_json(data: Dictionary) -> GameFile:
 		data = GameFileUpgrade.to_current(data)
 
 	var w := GameFile.new()
+	var bad: Array[String] = []                          ## what is of the wrong kind (a hand-edited file): left out
 	var dropped := {}                                    ## hair items of an older file: hair is no item now (version 14)
-	var raw_items: Dictionary = data.get("items", {})
+	var raw_items := _table(data, "items", bad)
 	for item_id in raw_items.keys():
+		if not _entry(raw_items, item_id, "items", bad):
+			continue
 		var raw: Dictionary = raw_items[item_id]
 		# Version 1 kept hair among the clothes: those are left out, and so are an outfit's entries for them.
 		if version < 2 and String(raw.get("category", "")) == "hair":
@@ -1327,7 +1330,7 @@ static func from_json(data: Dictionary) -> GameFile:
 			continue
 		w.items[String(item_id)] = GarmentItem.from_json(String(item_id), raw, GarmentItem.CLOTHES)
 
-	var raw_features: Dictionary = data.get("features", {})
+	var raw_features := _table(data, "features", bad)
 	var old_hair := {}                                   ## before version 14: hair item id -> the item, as it was read
 	if raw_features.get("hair") is Dictionary:
 		for hair_id in (raw_features["hair"] as Dictionary).keys():
@@ -1337,16 +1340,16 @@ static func from_json(data: Dictionary) -> GameFile:
 	for slot_name in raw_features.keys():
 		if not GarmentItem.FEATURE_SLOTS.has(String(slot_name)):
 			continue                                     # facial hair items (before version 9), hair items (before 14)
-		var section: Dictionary = raw_features[slot_name]
+		var section := _table(raw_features, slot_name, bad, "features/")
 		for item_id2 in section.keys():
-			w.items[String(item_id2)] = GarmentItem.from_json(
+			if _entry(section, item_id2, "features/" + String(slot_name), bad):
+				w.items[String(item_id2)] = GarmentItem.from_json(
 				String(item_id2), section[item_id2], String(slot_name))
 
-	var raw_held: Variant = data.get("held_items", {})          # version 4
-	if raw_held is Dictionary:
-		for item_id3 in (raw_held as Dictionary).keys():
-			if raw_held[item_id3] is Dictionary:
-				w.items[String(item_id3)] = GarmentItem.from_json(String(item_id3), raw_held[item_id3], GarmentItem.HELD)
+	var raw_held := _table(data, "held_items", bad)              # version 4
+	for item_id3 in raw_held.keys():
+		if _entry(raw_held, item_id3, "held_items", bad):
+			w.items[String(item_id3)] = GarmentItem.from_json(String(item_id3), raw_held[item_id3], GarmentItem.HELD)
 
 	# Before version 21 a long beard was a face accessory: it is the character's own now (beard_hang, beard_tip).
 	var old_beards := {}                                 ## a long beard item's id -> its settings
@@ -1363,14 +1366,20 @@ static func from_json(data: Dictionary) -> GameFile:
 			if old_beards.has(item_id4):
 				w.items.erase(item_id4)
 
-	var raw_eyes: Dictionary = data.get("eye_sets", {})
+	var raw_eyes := _table(data, "eye_sets", bad)
 	for set_id in raw_eyes.keys():
-		w.eye_sets[String(set_id)] = EyeSet.from_json(String(set_id), raw_eyes[set_id])
+		if _entry(raw_eyes, set_id, "eye_sets", bad):
+			w.eye_sets[String(set_id)] = EyeSet.from_json(String(set_id), raw_eyes[set_id])
 
-	var raw_outfits: Dictionary = data.get("outfits", {})
+	var raw_outfits := _table(data, "outfits", bad)
 	for name in raw_outfits.keys():
+		if not raw_outfits[name] is Array:
+			bad.append("outfits/%s" % name)
+			continue
 		var worn: Array = []
 		for entry in (raw_outfits[name] as Array):
+			if not entry is Dictionary:
+				continue                                 # what is no item worn: the rest of the outfit stays
 			var e: Dictionary = entry
 			if dropped.has(String(e.get("item", ""))):
 				continue
@@ -1380,28 +1389,32 @@ static func from_json(data: Dictionary) -> GameFile:
 			})
 		w.outfits[String(name)] = worn
 
-	var raw_characters: Variant = data.get("characters", {})       # version 3
-	if raw_characters is Dictionary:
-		for character_id in (raw_characters as Dictionary).keys():
-			var raw_one: Variant = raw_characters[character_id]
-			if raw_one is Dictionary:
-				var c := CharacterDef.from_json(String(character_id), raw_one)
-				var wore := String((raw_one as Dictionary).get("hair_id", ""))
-				if version < 14 and old_hair.has(wore):
-					_from_old_hair(c, old_hair[wore], String((raw_one as Dictionary).get("hair_palette", "")), version)
-				if old_beards.has(c.accessory_id):
-					var p: Dictionary = old_beards[c.accessory_id]
-					c.beard_hang = clampi(LowpolyShapes._whole(p.get("length", 3), 3), 1, FacialHairSettings.HANG_MAX)
-					c.beard_tip = clampi(LowpolyShapes._whole(p.get("point", 2), 2), 0, FacialHairSettings.TIP_MAX)
-					c.accessory_id = ""
-					c.accessory_palette = ""
-				w.characters[String(character_id)] = c
+	var raw_characters := _table(data, "characters", bad)          # version 3
+	for character_id in raw_characters.keys():
+		var raw_one: Variant = raw_characters[character_id]
+		if _entry(raw_characters, character_id, "characters", bad):
+			var c := CharacterDef.from_json(String(character_id), raw_one)
+			var wore := String((raw_one as Dictionary).get("hair_id", ""))
+			if version < 14 and old_hair.has(wore):
+				_from_old_hair(c, old_hair[wore], String((raw_one as Dictionary).get("hair_palette", "")), version)
+			if old_beards.has(c.accessory_id):
+				var p: Dictionary = old_beards[c.accessory_id]
+				c.beard_hang = clampi(LowpolyShapes._whole(p.get("length", 3), 3), 1, FacialHairSettings.HANG_MAX)
+				c.beard_tip = clampi(LowpolyShapes._whole(p.get("point", 2), 2), 0, FacialHairSettings.TIP_MAX)
+				c.accessory_id = ""
+				c.accessory_palette = ""
+			w.characters[String(character_id)] = c
 
-	if data.get("archetypes") is Dictionary:                    # version 27
-		w.archetypes = Archetype.all_from_json(data["archetypes"])
+	var raw_archetypes := _table(data, "archetypes", bad)        # version 27
+	for archetype_id in raw_archetypes.keys():
+		if not raw_archetypes[archetype_id] is Dictionary:      # all_from_json passes it by
+			bad.append("archetypes/%s" % archetype_id)
+	w.archetypes = Archetype.all_from_json(raw_archetypes)
 
-	# Version 13. An older file has neither: it opens with the starters.
-	if data.get("gas_mask_palettes") is Dictionary and data.get("mask_textures") is Dictionary:
+	# Version 13. An older file has neither: it opens with the starters (as one with either of the wrong kind does).
+	var has_palettes := _has_table(data, "gas_mask_palettes", bad)
+	var has_textures := _has_table(data, "mask_textures", bad)
+	if has_palettes and has_textures:
 		for name in (data["gas_mask_palettes"] as Dictionary).keys():
 			w.gas_palettes[String(name)] = MaskSettings.clean_palette(data["gas_mask_palettes"][name])
 		for name in (data["mask_textures"] as Dictionary).keys():
@@ -1410,41 +1423,42 @@ static func from_json(data: Dictionary) -> GameFile:
 	else:
 		w._add_starter_masks()
 
-	if data.get("blocks") is Dictionary:                        # version 32; an older file has the starters
+	# An older file has none of the sections below; a section of the wrong kind is left out, as if it were older.
+	if _has_table(data, "blocks", bad):                       # version 32; an older file has the starters
 		for block_id in (data["blocks"] as Dictionary).keys():
-			if data["blocks"][block_id] is Dictionary and not w.items.has(String(block_id)):
+			if _entry(data["blocks"], block_id, "blocks", bad) and not w.items.has(String(block_id)):
 				w.items[String(block_id)] = BlockShape.from_json(String(block_id), data["blocks"][block_id])
 	else:
 		w._add_starter_blocks()
 
-	if data.get("objects") is Dictionary:                       # version 34; an older file has the starters
+	if _has_table(data, "objects", bad):                      # version 34; an older file has the starters
 		for object_id in (data["objects"] as Dictionary).keys():
-			if data["objects"][object_id] is Dictionary and not w.items.has(String(object_id)):
+			if _entry(data["objects"], object_id, "objects", bad) and not w.items.has(String(object_id)):
 				w.items[String(object_id)] = GarmentItem.from_json(String(object_id), data["objects"][object_id],
 					GarmentItem.OBJECT)
 	else:
 		w._add_starter_objects()
 
-	if data.get("materials") is Dictionary:                     # version 33; an older file has the starters
+	if _has_table(data, "materials", bad):                    # version 33; an older file has the starters
 		for material_id in (data["materials"] as Dictionary).keys():
-			if data["materials"][material_id] is Dictionary:
+			if _entry(data["materials"], material_id, "materials", bad):
 				w.materials[String(material_id)] = BlockMaterial.from_json(String(material_id),
 					data["materials"][material_id])
 	else:
 		w._add_starter_materials()
 
-	if data.get("sweep_board") is Dictionary:                   # version 38; an older file has the defaults
+	if _has_table(data, "sweep_board", bad):                  # version 38; an older file has the defaults
 		w.sweep_board = clean_sweep(data["sweep_board"])
-	if data.get("sweep_icons") is Dictionary:                   # version 39; an older file has the starters
+	if _has_table(data, "sweep_icons", bad):                  # version 39; an older file has the starters
 		w.sweep_icons = SweepIcons.roster_from_json({"icons": data["sweep_icons"]})
 	else:
 		w.sweep_icons = SweepIcons.starters()
-	if data.get("sign_board") is Dictionary:                    # version 40; an older file has the defaults
+	if _has_table(data, "sign_board", bad):                   # version 40; an older file has the defaults
 		w.sign_board = clean_sign(data["sign_board"])
-	if data.get("sign_icons") is Dictionary:                    # version 40; an older file has the starters
+	if _has_table(data, "sign_icons", bad):                   # version 40; an older file has the starters
 		for id in data["sign_icons"]:
 			var looks: Variant = data["sign_icons"][id]
-			if not SignIcons.valid_id(String(id)) or not looks is Dictionary:
+			if not SignIcons.valid_id(String(id)) or not _entry(data["sign_icons"], id, "sign_icons", bad):
 				continue
 			var entry := {}
 			for look in SignIcons.LOOKS:
@@ -1454,10 +1468,10 @@ static func from_json(data: Dictionary) -> GameFile:
 				w.sign_icons[String(id)] = entry
 	else:
 		w._add_starter_sign_icons()
-	if data.get("portraits") is Dictionary:                     # version 42; an older file has none
+	if _has_table(data, "portraits", bad):                    # version 42; an older file has none
 		for id in data["portraits"]:
 			var raw: Variant = data["portraits"][id]
-			if raw is Dictionary and (raw as Dictionary).get("who") is Dictionary:
+			if _entry(data["portraits"], id, "portraits", bad) and (raw as Dictionary).get("who") is Dictionary:
 				var who := Portrait.clean_who(raw["who"])
 				if not who.is_empty():
 					var pose: Variant = (raw as Dictionary).get("pose", {})
@@ -1465,9 +1479,33 @@ static func from_json(data: Dictionary) -> GameFile:
 						"pictures": _clean_pictures((raw as Dictionary).get("pictures", {})),    # 43
 						"eyes": _clean_eyes((raw as Dictionary).get("eyes", {}))}                 # 44
 
-	w.left_out = _drop_unread(w)
+	w.left_out = bad + _drop_unread(w)
+	if not bad.is_empty():
+		push_warning("left out, as they were not what they should be: %s" % ", ".join(bad))
 	w.dirty = false
 	return w
+
+
+## A section of the file, a table: one of another kind (a list where a table belongs, in a hand-edited file) is left
+## out by name (`bad` gets "<prefix><key>") and an empty table stands for it, as for a section not there.
+static func _table(data: Dictionary, key: Variant, bad: Array[String], prefix := "") -> Dictionary:
+	return data[key] if _has_table(data, key, bad, prefix) else {}
+
+
+## Whether the file has this section as a table; one of another kind is left out by name, as above.
+static func _has_table(data: Dictionary, key: Variant, bad: Array[String], prefix := "") -> bool:
+	var found: Variant = data.get(key)
+	if found != null and not found is Dictionary:
+		bad.append(prefix + String(key))
+	return found is Dictionary
+
+
+## Whether a section's entry is a table, as every entry is; one of another kind is left out, by name.
+static func _entry(section: Dictionary, id: Variant, section_name: String, bad: Array[String]) -> bool:
+	if section[id] is Dictionary:
+		return true
+	bad.append("%s/%s" % [section_name, id])
+	return false
 
 
 ## Take out the entries a loader could not make (a value of the wrong kind in a hand-edited file leaves null): a save
@@ -1628,8 +1666,8 @@ func sign_icon_ids() -> Array[String]:
 
 ## The static sign as the game reads it, into `folder`: sign_board.json (StaticSign's settings, the game file's over
 ## the defaults, the colors' values beside their names), sign_icons.json (each id and the looks it has) and the
-## drawings, sign_icons/<look>/<id>.png. Each folder of drawings is emptied of PNGs first, so an icon deleted in the
-## editor goes from the game too. The paths written, or [] if something could not be written.
+## drawings, sign_icons/<look>/<id>.png. The drawing of an icon deleted in the editor goes from the game too, and only
+## what an export wrote is taken away (ExportLedger). The paths written, or [] if something could not be written.
 func export_sign(folder: String) -> Array[String]:
 	var written: Array[String] = []
 	var settings := {}
@@ -1652,12 +1690,11 @@ func export_sign(folder: String) -> Array[String]:
 		file.store_string(JSON.stringify(files[name], "\t", true) + "\n")
 		file.close()
 		written.append(target)
+	var drawings := folder.path_join(SignIcons.FOLDER)
+	var drawn: Array[String] = []
 	for look in SignIcons.LOOKS:
-		var dir := folder.path_join(SignIcons.FOLDER).path_join(look)
+		var dir := drawings.path_join(look)
 		DirAccess.make_dir_recursive_absolute(dir)
-		for old in DirAccess.get_files_at(dir):
-			if old.ends_with(".png"):
-				DirAccess.remove_absolute(dir.path_join(old))
 		for id in roster:
 			if not (roster[id] as Dictionary).has(look):
 				continue
@@ -1668,13 +1705,15 @@ func export_sign(folder: String) -> Array[String]:
 			file.store_buffer(roster[id][look])
 			file.close()
 			written.append(target)
+			drawn.append(look.path_join(String(id) + ".png"))
+	ExportLedger.prune(drawings, drawn, drawn)
 	return written
 
 
 ## The portraits as the game reads them (PortraitBoard.load_roster), into `folder`: portraits.json (each id and the
 ## shapes it has, and where its eyes are for a haunted board) and portraits/<id>/<shape>.png, with <shape>_eyes.png
-## beside each that has eyes. The folder is emptied of portraits first, so one deleted in the
-## editor goes from the game too. (Each one-block picture is also its material's, in materials/.) The paths written,
+## beside each that has eyes. A portrait deleted in the editor goes from the game too, and only what an export wrote
+## is taken away (ExportLedger). (Each one-block picture is also its material's, in materials/.) The paths written,
 ## or [] if something could not be written.
 func export_portraits(folder: String) -> Array[String]:
 	var written: Array[String] = []
@@ -1690,11 +1729,7 @@ func export_portraits(folder: String) -> Array[String]:
 	written.append(index)
 	var dir := folder.path_join(PortraitBoard.FOLDER)
 	DirAccess.make_dir_recursive_absolute(dir)
-	for old in DirAccess.get_directories_at(dir):
-		for png in DirAccess.get_files_at(dir.path_join(old)):
-			if png.ends_with(".png"):
-				DirAccess.remove_absolute(dir.path_join(old).path_join(png))
-		DirAccess.remove_absolute(dir.path_join(old))
+	var mine: Array[String] = []
 	for id in roster:
 		DirAccess.make_dir_recursive_absolute(dir.path_join(String(id)))
 		for shape in roster[id]:
@@ -1705,6 +1740,7 @@ func export_portraits(folder: String) -> Array[String]:
 			out.store_buffer(roster[id][shape])
 			out.close()
 			written.append(target)
+			mine.append(String(id).path_join(String(shape) + ".png"))
 		for shape in eyes.get(id, {}):
 			var target := dir.path_join(String(id)).path_join(String(shape) + PortraitBoard.EYES_SUFFIX + ".png")
 			var out := FileAccess.open(target, FileAccess.WRITE)
@@ -1713,6 +1749,8 @@ func export_portraits(folder: String) -> Array[String]:
 			out.store_buffer(eyes[id][shape]["strip"])
 			out.close()
 			written.append(target)
+			mine.append(String(id).path_join(String(shape) + PortraitBoard.EYES_SUFFIX + ".png"))
+	ExportLedger.prune(dir, mine, mine)
 	return written
 
 

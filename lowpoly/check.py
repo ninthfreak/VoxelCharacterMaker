@@ -60,6 +60,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import vec
 import body as lb, pose as ps, heads as hd, dress as ld, specials as sp, hang, game, outfit_checks
 
 failed = []
@@ -78,6 +79,9 @@ expect(on_disk == json.loads(json.dumps(lb.regions_data())),
 import clay
 layout_of = lambda data: ([(p["v"], p["region"], p["part"], p["piece"], p["hidden"], p.get("patch")) for p in data["polygons"]], data["shares"])
 averages = {}
+import multiprocessing
+with multiprocessing.Pool(4) as pool:                              # the key bodies cut from their clay side by side
+    lb.cut_side_by_side(pool)
 for sex, build_name in lb.BODIES:
     print(f"== {sex} {build_name} ==")
     b = lb.build(sex, build_name)
@@ -173,8 +177,8 @@ def worst_of(body_id):
         p = r["pts"]
         if r["piece"] == "head": continue
         if len(p) == 4:
-            n1 = np.cross(p[1] - p[0], p[2] - p[0]); n2 = np.cross(p[2] - p[0], p[3] - p[0])
-            m1 = np.cross(p[1] - p[0], p[3] - p[0]); m2 = np.cross(p[2] - p[1], p[3] - p[1])
+            n1 = vec.cross(p[1] - p[0], p[2] - p[0]); n2 = vec.cross(p[2] - p[0], p[3] - p[0])
+            m1 = vec.cross(p[1] - p[0], p[3] - p[0]); m2 = vec.cross(p[2] - p[1], p[3] - p[1])
             bow += bool(n1 @ n2 < 0 or m1 @ m2 < 0)
             bent = max(bent, abs(float((p[3] - p[0]) @ (n1 / (np.linalg.norm(n1) + 1e-12)))))
         short = min([short] + [float(np.linalg.norm(p[i] - p[(i + 1) % len(p)])) for i in range(len(p))])
@@ -243,12 +247,6 @@ else:
     expect(list(sp.SKIRT_LENGTH) == options("skirt", "length") and list(sp.CAPE_LENGTH) == options("cape", "length")
            and list(sp.CAPE_WIDTH) == options("cape", "width"), "skirt and cape lengths and widths: the game's options")
     poses = {name: ps.from_game(v["parts"]) for name, v in tables["poses"].items()}
-    import expected                                                  # what the Godot side is checked against
-    on_disk = json.load(open(expected.OUT)) if os.path.exists(expected.OUT) else {}
-    fresh = json.loads(json.dumps(expected.data(tables, ld.GameFile(game.game_path()))))
-    expect(all(on_disk.get(k) == fresh[k] for k in fresh),                # every section (it compared 6 of 16 until 2026-12)
-           f"tests/lowpoly_expected.json ({len(fresh['cases'])} posed figures, {len(fresh['dressed'])} dressed, {len(fresh['faces'])} faces, for the Godot tests) "
-           f"is what a rebuild gives (run: python3 lowpoly/expected.py)")
     clips = tables["animations"]                                    # every clip, every eighth of its length (one that
     clip_frames = [(f"{name} {k}/8", ps.from_game(ps.sample(c, k / 8 * c["length"])))  # stops: its end too)
                    for name, c in sorted(clips.items()) for k in range(8 if c["loop"] else 9)]
@@ -275,7 +273,14 @@ else:
 
     import multiprocessing
     with multiprocessing.Pool(4) as pool:                          # the bodies side by side: a quarter of the time
-        for results in pool.map(dressed, list(lb.BODIES) + dressed_between):
+        dressing = pool.map_async(dressed, list(lb.BODIES) + dressed_between)
+        import expected                                              # what the Godot side is checked against, built here meanwhile
+        on_disk = json.load(open(expected.OUT)) if os.path.exists(expected.OUT) else {}
+        fresh = json.loads(json.dumps(expected.data(tables, ld.GameFile(game.game_path()))))
+        expect(all(on_disk.get(k) == fresh[k] for k in fresh),            # every section (it compared 6 of 16 until 2026-12)
+               f"tests/lowpoly_expected.json ({len(fresh['cases'])} posed figures, {len(fresh['dressed'])} dressed, {len(fresh['faces'])} faces, for the Godot tests) "
+               f"is what a rebuild gives (run: python3 lowpoly/expected.py)")
+        for results in dressing.get():
             for ok, what in results: expect(ok, what)
         if "--wide" in sys.argv:
             # Sitting is the measure nearest its limit, and it does not go straight from one key body to the next
@@ -557,10 +562,10 @@ else:
     def hits(tris, o, d):
         """How far along the ray o + t d each triangle is met (inf where it is not)."""
         A = tris[:, 0]; e1 = tris[:, 1] - A; e2 = tris[:, 2] - A
-        pv = np.cross(d, e2); det = np.einsum("ij,ij->i", e1, pv)
+        pv = vec.cross(d, e2); det = np.einsum("ij,ij->i", e1, pv)
         ok = np.abs(det) > 1e-12; inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
         sv = o - A; u = np.einsum("ij,ij->i", sv, pv) * inv
-        qv = np.cross(sv, e1); v = (qv @ d) * inv; t = np.einsum("ij,ij->i", e2, qv) * inv
+        qv = vec.cross(sv, e1); v = (qv @ d) * inv; t = np.einsum("ij,ij->i", e2, qv) * inv
         good = ok & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9) & (t > 0)
         return np.where(good, t, np.inf)
 
@@ -650,6 +655,26 @@ else:
     hair_mid = lambda name: tuple(tables["hair"][name]["mid"])
     shape_wrong = []; stands_out = {sk.MASCULINE: [99.0, 0.0], sk.FEMININE: [99.0, 0.0]}
     in_briefs = []                                          # a key body with underpants: only a child has them
+
+    def off(pts, tri):
+        n = vec.cross(tri[1] - tri[0], tri[2] - tri[0]); n /= np.linalg.norm(n)
+        return (pts - tri[0]) @ n
+
+    def lowest_in_poses(body_id, fig, every, in_fold):
+        """On one body, in every pose: how far the lowest corner of a mark stands off the triangle of skin it lies on, and
+        where, for the marks in the fold of the hips (in_fold: their places in every) and the rest: (folded, sunk)."""
+        sunk = (9.0, "", ""); folded = (9.0, "", "")
+        for pose_name, pose in mark_poses.items():
+            Tm = ps.posed_transforms(fig, pose)
+            for i, (pts, follows, (tri, tri_shares)) in enumerate(every):
+                low = float(off(ps._bent({"pts": pts, "shares": follows}, Tm), ps._bent({"pts": tri, "shares": tri_shares}, Tm)).min())
+                if i in in_fold:
+                    if low < folded[0]: folded = (low, body_id, pose_name)
+                elif low < sunk[0]: sunk = (low, body_id, pose_name)
+        return folded, sunk
+
+    mark_pool = multiprocessing.Pool(4)                     # every body's marks in every pose, side by side
+    in_poses = []
     for sex, build_name in lb.BODIES:
         body_id = f"{sex}_{build_name}"
         fig = expected.figure_from_files(body_id, "round")
@@ -700,19 +725,10 @@ else:
             uneven.append(body_id)
         shares_bad += sum(len(f) > sk.MOST_PARTS or abs(sum(f.values()) - 1.0) > 1e-9 for _, follows, _ in every for f in follows)
         # each piece against the triangle of skin it lies on: how far in front of it at rest, and in every pose
-        def off(pts, tri):
-            n = np.cross(tri[1] - tri[0], tri[2] - tri[0]); n /= np.linalg.norm(n)
-            return (pts - tri[0]) @ n
         for pts, _, (tri, _) in every:
             d = off(pts, tri)
             stands = [min(stands[0], float(d.min())), max(stands[1], float(d.max()))]
-        for pose_name, pose in mark_poses.items():
-            Tm = ps.posed_transforms(fig, pose)
-            for pts, follows, (tri, tri_shares) in every:
-                low = float(off(ps._bent({"pts": pts, "shares": follows}, Tm), ps._bent({"pts": tri, "shares": tri_shares}, Tm)).min())
-                if id(pts) in in_fold:
-                    if low < folded[0]: folded = (low, body_id, pose_name)
-                elif low < sunk[0]: sunk = (low, body_id, pose_name)
+        in_poses.append(mark_pool.apply_async(lowest_in_poses, (body_id, fig, every, {i for i, (pts, _, _) in enumerate(every) if id(pts) in in_fold})))
         # the shape at the front (genitals): each kind's own, mirrored, on the pelvis alone, there on a bare body and
         # under a top, gone under anything over the hips
         for kind, tris_want in ((sk.MASCULINE, 66), (sk.FEMININE, 52)):
@@ -735,6 +751,11 @@ else:
         covered = marks_of(worn=[("bodice", "default"), ("trousers", "default")], muscle="slight", age="elderly")
         strapped = marks_of(worn=[("trousers", "default"), ("suspenders", "default")], muscle="slight")
         shown.append((body_id, len(covered), tri_count(strapped), tri_count(marks_of(muscle="slight"))))
+    for job in in_poses:                                    # in the bodies' order, the first lowest kept as before
+        (f_low, *f_at), (s_low, *s_at) = job.get()
+        if f_low < folded[0]: folded = (f_low, *f_at)
+        if s_low < sunk[0]: sunk = (s_low, *s_at)
+    mark_pool.close(); mark_pool.join()
     same = [m[:2] + m[3:] for m in sk.marks(sk.frame(expected.figure_from_files("male_heavy", "round")), "slight", "elderly")] \
         == [m[:2] + m[3:] for m in sk.marks(sk.frame(expected.figure_from_files("female_heavy", "round")), "slight", "elderly")]
     expect(not wrong_chest and same and not hasattr(sk, "DOME"),
@@ -795,10 +816,11 @@ else:
            f"standing out as far here as there, and the mustache one of {len(fh.SHAPES)} shapes ({', '.join(fh.SHAPES)}) drawn the same; "
            "it is no item, and a group of areas is named the same")
     heads_on = {n: lb.build("male", head=n) for n in hd.NAMES}
-    area3 = lambda p: 0.5 * float(np.linalg.norm(sum(np.cross(p[i], p[(i + 1) % len(p)]) for i in range(len(p)))))
+    area3 = lambda p: 0.5 * float(np.linalg.norm(sum(vec.cross(p[i], p[(i + 1) % len(p)]) for i in range(len(p)))))
     combos = [c for k in range(1, len(fh.PARTS) + 1) for c in itertools.combinations(fh.PARTS, k)]
-    sound = True; added = []
-    for n in hd.NAMES:
+    def combos_on(n):
+        """Every way of putting the parts together, cut into one head, bald and with hair: (closed, polygons added)."""
+        sound = True; added = []
         mine = [r for r in heads_on[n]["polys"] if r["piece"] == "head"]
         before = sum(area3(r["pts"]) for r in mine)
         for hair in (False, True):
@@ -814,8 +836,7 @@ else:
                 after = sum(area3(r["pts"]) for r in cut)                # not exact: some of the head's polygons are not flat
                 sound &= all(v == 2 for v in edges.values()) and abs(after - before) < 0.001 * before
                 added.append(len(cut) - len(mine))
-    expect(sound, f"all {len(combos)} ways of putting the parts together, with each mustache shape, cut into all five heads, bald and with hair, leave the head one closed surface "
-                  f"(every edge shared by two polygons); they add {min(added)} to {max(added)} polygons to the head")
+        return sound, added
 
     # The eyes at every size. The larger one's bottom was reached by the top edge of the cheeks (fh.CHEEK_LINE) by 0.020
     # until the line was lowered for the beard (2026-12); now nothing reaches it either, and that is held.
@@ -845,10 +866,12 @@ else:
         "sideburns": lambda x, z: abs(x) >= hd.FACE_HALF_WIDTH and z >= fh.SIDEBURN_FOOT - 1e-6,
         "cheeks": lambda x, z: z <= fh.SIDEBURN_FOOT + 1e-6 and (abs(x) >= fh.MOUTH_ROOM - 1e-6 or z <= hd.BELT[0] + 1e-6),
     }
-    placed = True; even = True; colored = True; flush = True; grown = True; quiet = True
     styles = {st["name"]: st for st in tables["hair_parts"]["styles"]}
     short_cut = styles[tables["hair_parts"]["start_style"]]["chosen"]   # the game's plain short cut: hair on the sides, all one color
-    for n in hd.NAMES:
+
+    def faced(n):
+        """Facial hair dressed on one head, bald and with hair, at every length and mustache shape."""
+        placed = True; even = True; colored = True; flush = True; grown = True; quiet = True; larger_reach = {}
         for hair, color in ((False, "auburn"), (True, "black"), (True, "teal 3")):     # bald, or a short cut; a natural color, or one of the 64
             crop = w.hair(short_cut) if hair else []
             top = hd.BELT[1] if hair else fh.ABOVE_EAR                  # the sideburns end at the hair, or just above the ear
@@ -879,28 +902,7 @@ else:
                     if len(parts) == 1:
                         deep = max([reach_into([(float(v[0]), float(v[2])) for v in q["src"]], large_shapes) for q in on_flat] + [0.0])
                         if deep > 0.0: larger_reach[parts[0]] = max(larger_reach.get(parts[0], 0.0), deep)
-    expect(quiet and even and colored, "facial hair on all five heads, bald and with hair, at every length, and each mustache shape: the same on both sides, in the colors the game works out "
-                                        "from hair and skin (stubble for stubble, the hair's color otherwise), with the brows still following the hair")
-    expect(placed, "each part covers only its own area, no higher than the hair (or the top of the ear, bald), and nothing on the flat of the face reaches the eyes "
-                   "in any lid state, at the usual eye size or the smaller")
-    expect(not larger_reach, "at the larger eye size nothing reaches the eyes either: the cheeks' top edge is below the bottom of the eye "
-           "(it touched it by 0.020 until the cheek line was lowered)"
-           + "".join(f"; {part} reaches {deep:.3f}" for part, deep in sorted(larger_reach.items())))
-    expect(flush and grown, f"stubble and short lie flush with the face; medium and long stand out by exactly {fh.LENGTHS['medium']:g} and {fh.LENGTHS['long']:g} steps of bulk")
-
-    symmetric = True; clash = 0; under = 0; whole = True
-    for shape in fh.SHAPES:
-        cover = [[(lb.CX + u, z) for u, z in c] for c in fh.cover(shape)]
-        mids = sorted((round(float(np.mean([x for x, _ in c])) - lb.CX, 6), round(float(np.mean([z for _, z in c])), 6)) for c in cover)
-        symmetric &= mids == sorted((-u, z) for u, z in mids)
-        clash += sum(overlap(c, flat2(e)) > 1e-9 for e in all_eyes() for c in cover)
-        for m in fc.MOUTHS:
-            hidden = fc.lower_face(tables, m, cover=fh.cover(shape))
-            under += sum(overlap(flat2(q), c) > 1e-9 for q in hidden for c in cover)
-            whole &= len(fc.lower_face(tables, m)) == len(fc.mouth_shape(m))
-    expect(symmetric and clash == 0 and under == 0 and whole,
-           "each mustache shape is the same on both sides and clear of the eyes in every lid state, at every eye size; "
-           "once it is more than stubble the mouth is cut where it hangs over it, and under stubble the mouth is whole")
+        return placed, even, colored, flush, grown, quiet, larger_reach
 
     # ---- a beard that hangs (drawn.beard; owner, 2026-12): two values on the character, from the whole jaw with hair
     # on the cheeks, else from the chin. On every key body, at every hang, at both ends of the tip and spreading: one
@@ -916,7 +918,7 @@ else:
         for q in polys:
             k = [key(v) for v in q["pts"]]
             for i in range(len(k)): edges[(k[i], k[(i + 1) % len(k)])] = edges.get((k[i], k[(i + 1) % len(k)]), 0) + 1
-            for i in range(1, len(q["pts"]) - 1): volume += float(np.dot(q["pts"][0], np.cross(q["pts"][i], q["pts"][i + 1])))
+            for i in range(1, len(q["pts"]) - 1): volume += float(np.dot(q["pts"][0], vec.cross(q["pts"][i], q["pts"][i + 1])))
         return bool(polys) and volume > 0.0 and all(c == 1 and edges.get((e[1], e[0]), 0) == 1 for e, c in edges.items())
 
     def inside(polys, pts, d=np.array([0.0917, -1.0, 0.0533])):
@@ -927,17 +929,19 @@ else:
         pts = pts[np.all((pts >= lo) & (pts <= hi), axis=1)]
         count = np.zeros(len(pts), int)
         for a, b, c in tris:
-            e1, e2 = b - a, c - a; h = np.cross(d, e2); det = float(np.dot(e1, h))
+            e1, e2 = b - a, c - a; h = vec.cross(d, e2); det = float(np.dot(e1, h))
             if abs(det) < 1e-12: continue
-            s_ = pts - a; u = (s_ @ h) / det; qv = np.cross(s_, e1); v = (qv @ d) / det; t = (qv @ e2) / det
+            s_ = pts - a; u = (s_ @ h) / det; qv = vec.cross(s_, e1); v = (qv @ d) / det; t = (qv @ e2) / det
             count += ((u >= 0) & (v >= 0) & (u + v <= 1) & (t > 1e-9)).astype(int)
         return pts[count % 2 == 1]
 
-    fits = []; real = sp.BUILT["beard"]
-    sp.BUILT["beard"] = lambda fit, params, colors, name="beard": (fits.append(fit), real(fit, params, colors, name))[1]
-    shut = mirrored = True; sunk = []; made = 0; others = 0; open_others = []; tapers = []; spreads = []
-    try:
-        for sex, build in lb.BODIES:
+    def beards_on(key):
+        """The hanging beards on one key body (and on two of them, every other shape of its own)."""
+        sex, build = key
+        fits = []; real = sp.BUILT["beard"]
+        sp.BUILT["beard"] = lambda fit, params, colors, name="beard": (fits.append(fit), real(fit, params, colors, name))[1]
+        shut = mirrored = True; sunk = []; made = 0; others = 0; open_others = []; tapers = []; spreads = []
+        try:
             b = lb.build(sex, build)
             for facial in (fh.values(fh.PARTS, "medium"), {"goatee": "short"}):
                 jaw = fh.grows_from_jaw(facial)
@@ -969,8 +973,45 @@ else:
                                 params = dict(zip(sp.DEFAULTS[kind], combo)); others += 1
                                 made_, _ = dr.build(fit, kind, params, {"hair": (1, 1, 1), "tie": (2, 2, 2), "horn": (3, 3, 3), "plate": (4, 4, 4)})
                                 if not closed_out(made_): open_others.append(f"{kind} {params}")
-    finally:
-        sp.BUILT["beard"] = real
+        finally:
+            sp.BUILT["beard"] = real
+        return shut, mirrored, sunk, made, others, open_others, tapers, spreads
+
+    with multiprocessing.Pool(4) as pool:                          # the heads and the key bodies side by side
+        jobs = [pool.map_async(combos_on, hd.NAMES), pool.map_async(faced, hd.NAMES), pool.map_async(beards_on, list(lb.BODIES))]
+        cut_on, faced_on, beards = [j.get() for j in jobs]
+    sound = all(r[0] for r in cut_on); added = [k for r in cut_on for k in r[1]]
+    expect(sound, f"all {len(combos)} ways of putting the parts together, with each mustache shape, cut into all five heads, bald and with hair, leave the head one closed surface "
+                  f"(every edge shared by two polygons); they add {min(added)} to {max(added)} polygons to the head")
+    placed, even, colored, flush, grown, quiet = (all(r[i] for r in faced_on) for i in range(6))
+    for r in faced_on:
+        for part, deep in r[6].items(): larger_reach[part] = max(larger_reach.get(part, 0.0), deep)
+    expect(quiet and even and colored, "facial hair on all five heads, bald and with hair, at every length, and each mustache shape: the same on both sides, in the colors the game works out "
+                                        "from hair and skin (stubble for stubble, the hair's color otherwise), with the brows still following the hair")
+    expect(placed, "each part covers only its own area, no higher than the hair (or the top of the ear, bald), and nothing on the flat of the face reaches the eyes "
+                   "in any lid state, at the usual eye size or the smaller")
+    expect(not larger_reach, "at the larger eye size nothing reaches the eyes either: the cheeks' top edge is below the bottom of the eye "
+           "(it touched it by 0.020 until the cheek line was lowered)"
+           + "".join(f"; {part} reaches {deep:.3f}" for part, deep in sorted(larger_reach.items())))
+    expect(flush and grown, f"stubble and short lie flush with the face; medium and long stand out by exactly {fh.LENGTHS['medium']:g} and {fh.LENGTHS['long']:g} steps of bulk")
+
+    symmetric = True; clash = 0; under = 0; whole = True
+    for shape in fh.SHAPES:
+        cover = [[(lb.CX + u, z) for u, z in c] for c in fh.cover(shape)]
+        mids = sorted((round(float(np.mean([x for x, _ in c])) - lb.CX, 6), round(float(np.mean([z for _, z in c])), 6)) for c in cover)
+        symmetric &= mids == sorted((-u, z) for u, z in mids)
+        clash += sum(overlap(c, flat2(e)) > 1e-9 for e in all_eyes() for c in cover)
+        for m in fc.MOUTHS:
+            hidden = fc.lower_face(tables, m, cover=fh.cover(shape))
+            under += sum(overlap(flat2(q), c) > 1e-9 for q in hidden for c in cover)
+            whole &= len(fc.lower_face(tables, m)) == len(fc.mouth_shape(m))
+    expect(symmetric and clash == 0 and under == 0 and whole,
+           "each mustache shape is the same on both sides and clear of the eyes in every lid state, at every eye size; "
+           "once it is more than stubble the mouth is cut where it hangs over it, and under stubble the mouth is whole")
+
+    shut, mirrored = (all(r[i] for r in beards) for i in range(2))
+    sunk, open_others, tapers, spreads = ([x for r in beards for x in r[i]] for i in (2, 5, 6, 7))
+    made, others = (sum(r[i] for r in beards) for i in (3, 4))
     expect(shut and mirrored, f"a beard that hangs, from the jaw and from the chin, on every key body, at every hang, blunt, pointed and "
                               f"spreading ({made} beards; spreading from the chin is drawn blunt): one closed surface facing out, the same on both sides")
     expect(not sunk, "the jaw beard has nothing of the figure under it inside it (skin, a shirt, overalls' bib; the head, the neck and the "
@@ -1370,16 +1411,19 @@ def edge_points(polys, step=0.25):
 def inside_mesh(tris, p, d=np.array([1.0, 0.123, 0.0371])):
     v0, v1, v2 = tris[:, 0], tris[:, 1], tris[:, 2]
     e1, e2 = v1 - v0, v2 - v0
-    h = np.cross(d, e2); a_ = np.einsum("ij,ij->i", e1, h)
+    h = vec.cross(d, e2); a_ = np.einsum("ij,ij->i", e1, h)
     ok = np.abs(a_) > 1e-12
     f = np.where(ok, 1.0 / np.where(ok, a_, 1.0), 0.0)
     s_ = p - v0; u = f * np.einsum("ij,ij->i", s_, h)
-    qv = np.cross(s_, e1); v = f * (qv @ d); t_ = f * np.einsum("ij,ij->i", e2, qv)
+    qv = vec.cross(s_, e1); v = f * (qv @ d); t_ = f * np.einsum("ij,ij->i", e2, qv)
     return int((ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t_ > 1e-9)).sum()) % 2 == 1
 
 
 rifle_edges = edge_points([pts for pts, _, _ in hi.polygons(aim_rifle)])
-for body_id in key_ids:
+
+
+def aim_on(body_id):
+    """One body aiming the test rifle: (ok, what)."""
     fig = expected.figure_from_files(body_id, "round")
     r = hi.aimed(fig, aim_rifle, "R")
     tris = np.array([(q["pts"][0], q["pts"][i], q["pts"][i + 1]) for q in fig["polys"] if q["piece"] == "head"
@@ -1392,10 +1436,14 @@ for body_id in key_ids:
     within = all(abs(j[0]) <= 82.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0 and abs(j[4]) <= 27.0
                  for j in r["joints"].values())
     worst = [max(abs(j[i]) for j in r["joints"].values()) for i in (0, 2, 3, 4)]
-    expect(r["miss"][0] <= 0.3 and r["miss"][1] <= 0.25 and within and into <= len(rifle_edges) // 400,
+    return (r["miss"][0] <= 0.3 and r["miss"][1] <= 0.25 and within and into <= len(rifle_edges) // 400,
            f"{body_id}: aimed, the palms {r['miss'][0]:.2f} and {r['miss'][1]:.2f} units off their grips, the rifle drawn in "
            f"{r['draw']:.1f}, the joints within reach (most: shoulder twist {worst[0]:.0f}, forearm {worst[1]:.0f}, palm "
            f"{worst[2]:.0f}, thumb {worst[3]:.0f}; elbow at least {min(j[1] for j in r['joints'].values()):.0f}), {into} of {len(rifle_edges)} of its edge points in the head")
+
+
+with multiprocessing.Pool(4) as pool:                              # the bodies side by side
+    for ok, what in pool.map(aim_on, key_ids): expect(ok, what)
 
 print("low-poly bodies, heads, clothing, faces, facial hair and hair:", "all checks passed" if not failed else f"{len(failed)} FAILED")
 sys.exit(1 if failed else 0)

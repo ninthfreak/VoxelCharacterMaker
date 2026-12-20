@@ -32,6 +32,7 @@ The pictures here do not draw it: a painted mask is its own color on the review 
 import math
 
 import numpy as np
+import vec
 import symmetry
 
 STYLES = ("none", "full_face", "gas")
@@ -200,11 +201,11 @@ def pieces(head, eye_box, eye_size, settings, raise_=0.0, surface=None):
     flat = strips(outline, holes)
     for piece in flat:
         front = [place(p, THICK) for p in piece]
-        n = sum(np.cross(front[i], front[(i + 1) % len(front)]) for i in range(len(front)))
+        n = sum(vec.cross(front[i], front[(i + 1) % len(front)]) for i in range(len(front)))
         left.append(front if n @ out_n > 0 else front[::-1])
     for piece in flat:
         back = [place(p, 0.0) for p in piece]
-        n = sum(np.cross(back[i], back[(i + 1) % len(back)]) for i in range(len(back)))
+        n = sum(vec.cross(back[i], back[(i + 1) % len(back)]) for i in range(len(back)))
         left.append(back if n @ out_n < 0 else back[::-1])
     for ring in [outline] + holes:
         for i in range(len(ring)):
@@ -214,13 +215,13 @@ def pieces(head, eye_box, eye_size, settings, raise_=0.0, surface=None):
             quad = [place(a, THICK), place(b, THICK), place(b, 0.0), place(a, 0.0)]
             d = b - a
             outward = place(0.5 * (a + b) + np.array([d[1], -d[0]]) * 1e-3, 0.5 * THICK) - place(0.5 * (a + b), 0.5 * THICK)
-            n = sum(np.cross(quad[i], quad[(i + 1) % 4]) for i in range(4))
+            n = sum(vec.cross(quad[i], quad[(i + 1) % 4]) for i in range(4))
             left.append(quad if n @ outward > 0 else quad[::-1])
     left = [(poly, "mask") for poly in left]
     if settings.get("texture", "plain") == "hockey":
         for dot in dots():
             front = [place(p, THICK + DOT_LIFT) for p in dot]
-            n = sum(np.cross(front[i], front[(i + 1) % len(front)]) for i in range(len(front)))
+            n = sum(vec.cross(front[i], front[(i + 1) % len(front)]) for i in range(len(front)))
             left.append((front if n @ out_n > 0 else front[::-1], "dot"))
     mirror = lambda p: np.array([2 * cx - p[0], p[1], p[2]])
     right = [([mirror(p) for p in poly][::-1], role) for poly, role in left]
@@ -332,7 +333,7 @@ def _cast(tris, o, d):
 def _newell(poly):
     n = np.zeros(3)
     for i in range(len(poly)):
-        n = n + np.cross(poly[i], poly[(i + 1) % len(poly)])
+        n = n + vec.cross(poly[i], poly[(i + 1) % len(poly)])
     return n
 
 
@@ -431,8 +432,8 @@ def _can(base):
     """The snout and the can from `base` on the plates' front: rings round the can's axis, each band between two of them
     facing out from it (a flat step facing along it), the end and its boss."""
     direction = _unit(np.array(CAN_DIR, float))
-    side = _unit(np.cross(direction, np.array([0.0, 0.0, 1.0])))
-    up = _unit(np.cross(side, direction))
+    side = _unit(vec.cross(direction, np.array([0.0, 0.0, 1.0])))
+    up = _unit(vec.cross(side, direction))
 
     def ring(along, r):
         c = base + direction * along

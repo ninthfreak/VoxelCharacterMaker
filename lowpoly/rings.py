@@ -13,6 +13,7 @@ alone, which the look was approved from. The bodies the clothing system uses are
 Units are the clay's (24 to the meter). x across (mirror plane x = 12), y depth (front is -y), z up.
 """
 import numpy as np
+import vec
 import clay
 
 CX, CY = 12.0, 12.0
@@ -160,7 +161,7 @@ def normal(poly):
     n = np.zeros(3)
     for i in range(len(poly)):
         a, b = poly[i], poly[(i + 1) % len(poly)]
-        n += np.cross(a, b)
+        n += vec.cross(a, b)
     ln = np.linalg.norm(n)
     return n / ln if ln > 1e-12 else np.array([0.0, 0.0, 1.0])
 

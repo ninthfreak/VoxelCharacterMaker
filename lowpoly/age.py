@@ -26,6 +26,7 @@ The lines under the eyes and the crow's feet are placed from the eye's middle an
 (SHADES), lit as the skin is, like the mouth. core/lowpoly/lowpoly_age.gd holds the same rule.
 """
 import numpy as np
+import vec
 import body as lb, heads as hd, faces as fc
 
 CX, CY = lb.CX, lb.CY
@@ -140,7 +141,7 @@ def _seen(tris, across, way):
     o = np.array([CX, CY, 0.0])
     out = []
     for a, b, c in tris:
-        n = np.cross(b - a, c - a)
+        n = vec.cross(b - a, c - a)
         ln = np.linalg.norm(n)
         if ln < 1e-12 or -(n @ way) < FACING * ln:
             continue
@@ -205,7 +206,7 @@ def _laid(piece, seen, across, way):
     o = np.array([CX, CY, 0.0]); up = np.array([0.0, 0.0, 1.0])
     xs = [p[0] for p in piece]; zs = [p[1] for p in piece]
     lo_x, hi_x, lo_z, hi_z = min(xs), max(xs), min(zs), max(zs)
-    mirrored = np.cross(across, up) @ way > 0                         # anticlockwise in the view faces away from it
+    mirrored = vec.cross(across, up) @ way > 0                         # anticlockwise in the view faces away from it
     out = []
     for flat, (x0, x1, z0, z1), a, n in seen:
         if x0 > hi_x + 1e-9 or x1 < lo_x - 1e-9 or z0 > hi_z + 1e-9 or z1 < lo_z - 1e-9:

@@ -7,6 +7,7 @@ bottom edge, its opening made RW across and RD front to back (half of each: hat.
 view) are on the 16 x 16 grid, whole numbers only, as the editor draws them.
 """
 import numpy as np
+import vec
 
 import held
 from hat import RW, RD
@@ -40,7 +41,7 @@ def orient(long_dir, face_dir):
     """The turn that points a part's height (z) along long_dir and its front (-y) as near face_dir as it can."""
     z = np.asarray(long_dir, float); z /= np.linalg.norm(z)
     yv = -np.asarray(face_dir, float); yv = yv - (yv @ z) * z; yv /= np.linalg.norm(yv)
-    R = np.column_stack([np.cross(yv, z), yv, z])
+    R = np.column_stack([vec.cross(yv, z), yv, z])
     e = _euler(R)
     assert np.allclose(held.turn(e), R, atol=1e-4), (R, held.turn(e))
     return e
