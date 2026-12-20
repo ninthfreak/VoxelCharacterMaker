@@ -1623,8 +1623,9 @@ with just a hint of C? C is far too wobbly", then "Build with 15 percent").
   same inputs give the same pixels on one machine; another graphics card can differ in the last shade.
 - **The values**, each a few choices: framing (head and shoulders, bust, half length); turn (-2 to 2, 15 degrees a
   step, + toward the viewer's right); head turn (-1 to 1, 15 degrees, the same way) and tilt (-1 to 1, 8 degrees,
-  + toward the viewer's left shoulder); eyes (where the head points, or at the viewer: the irises shift by the turn,
-  `CharacterRequest.look`); hands (at sides, right hand on chest, folded, left hand on hip, holding an item before
+  + toward the viewer's left shoulder); eyes (where the head points, or at the viewer: the irises shift back against
+  the turn, `CharacterRequest.look`, + toward the viewer's right; until 2026-12 they shifted the wrong way, and eyes
+  "at the viewer" looked away); hands (at sides, right hand on chest, folded, left hand on hip, holding an item before
   the chest); seated (the Sitting pose's legs); the expression (lids and mouth, the character's own by default);
   light (left or right); frame (none, plain wood, carved gilt) and background (plain, soft gradient, draped cloth),
   each in one of the 64 colors; variation (a number that nudges the angles a degree or two: the same number, the
@@ -1668,8 +1669,24 @@ with just a hint of C? C is far too wobbly", then "Build with 15 percent").
     stays its material.
   - **The page**: a **Shape** row chooses the shape shown (painted when chosen); Keep as portrait paints the shapes
     not painted yet (a few seconds), then keeps all three.
+- **Haunted** (owner: "I'd also like a "haunted" variable on this object. At 0, it's a normal static portrait. At 1,
+  the eyes follow the player"; then, of 2, the head and body moving too: "Maybe "haunted" 2 is too much. Just do the
+  eyes, haunted 1"). A board's `haunted` is 0 (still, the default) or 1; `follow(node)` names who the eyes follow
+  (the player, or the camera). Saved in `to_dict`.
+  - **Painted ahead**: Keep paints each shape's eyes again at 13 places (`Portrait.EYE_LOOKS`, -1.5 to 1.5 eye rows a
+    quarter row apart, about 5 degrees), the same figure in the same framing, and keeps only the patch round the eyes
+    (about 75 by 35 pixels on one block's picture), the 13 side by side (`Portrait.paint_haunted`).
+  - **Each frame** a following board turns where the node is into an eye turn by the same rule the still eyes use
+    (`Portrait.look_toward`: a row for every 22 degrees between the face's turn and the node, seen from the eyes, as
+    far as eyes turn) and shows the nearest place, fading to the next halfway between (a slow fade showed two
+    irises). Side to side only: the eye rule moves the irises across, not up and down. Someone behind the board is
+    looked at as if straight ahead. A board that is still, or follows nobody, does nothing each frame.
+  - **One shader** draws every board, haunted or not (in `portrait_board.gd`, so the game still copies one file).
+  - **Game file version 44**: a portrait's `eyes` ({shape: {key, rect, face}}). A portrait kept before has none, and
+    its board stays still when haunted until it is kept again.
 - **Export**: File > Export blocks and objects writes the picture panel with the shapes and each portrait with the
-  materials, and `portraits.json` with `portraits/<id>/<shape>.png` for the boards. Every material's PNG is written
+  materials, and `portraits.json` with `portraits/<id>/<shape>.png` for the boards (and `<shape>_eyes.png`, with
+  where they lie in the index's `eyes`). Every material's PNG is written
   at the largest texture's size, so a game file with portraits writes all its materials at 256 at least (the larger
   pictures are not materials and do not count).
 - **No Python twin**: a portrait makes no shape.

@@ -14,7 +14,8 @@ extends RefCounted
 ##
 ## Every change paints the picture again (a second or two), in one block's shape and the shape shown (Shape: one
 ## block, two tall, two by two; a board of placed portraits joined, PortraitBoard). Keep as portrait paints the shapes
-## not painted yet and puts all three in the game file (GameFile.keep_portrait: one block's picture as a material of
+## not painted yet, and each shape's eyes at every look for a haunted board (Portrait.paint_haunted: the eyes follow the
+## player), and puts all three in the game file (GameFile.keep_portrait: one block's picture as a material of
 ## the portrait's id, and the picture panel among the blocks if it was not), and shows it on the Blocks tab, on the
 ## picture panel. A portrait kept is a picture: it is not painted
 ## again when its person changes later; open it here and keep it again.
@@ -364,23 +365,25 @@ func keep() -> void:
 	var name := _name.text.strip_edges()
 	var id := open_id
 	var bigger := {}
+	var eyes := {}
 	_painting = true
 	for s in Portrait.SHAPES:
-		if s == "1x1":
-			continue
 		var img := picture_of(s)
-		if img == null and Portrait.can_paint():
+		if Portrait.can_paint():                           # each shape again, with its eyes at every look (haunted)
 			refresh()
-			_status.text = "Painting it %s..." % String(Portrait.SHAPE_LABELS[s]).to_lower()
-			img = await Portrait.paint(w, keep_who, keep_values, s)
-			if img != null:
-				larger[s] = [key, img]
-		if img != null:
+			_status.text = "Painting it %s, and its eyes..." % String(Portrait.SHAPE_LABELS[s]).to_lower()
+			var h: Dictionary = await Portrait.paint_haunted(w, keep_who, keep_values, s)
+			if not h.is_empty():
+				if img == null and s != "1x1":
+					img = h["picture"]
+					larger[s] = [key, img]
+				eyes[s] = {"png": (h["eyes"] as Image).save_png_to_buffer(), "rect": h["rect"], "face": h["face"]}
+		if img != null and s != "1x1":
 			bigger[s] = img.save_png_to_buffer()
 	_painting = false
 	if w != ws.editor.game_file:
 		return                                            # another file was opened meanwhile
-	open_id = w.keep_portrait(id, name, keep_who, keep_values, picture.save_png_to_buffer(), bigger)
+	open_id = w.keep_portrait(id, name, keep_who, keep_values, picture.save_png_to_buffer(), bigger, eyes)
 	ws.editor.commit("Keep portrait '%s'" % open_id, ws)
 	refresh()
 	var blocks := ws.editor.blocks

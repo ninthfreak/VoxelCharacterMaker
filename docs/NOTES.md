@@ -6171,8 +6171,8 @@ says, in four steps. Calls and weak spots:
 - **Wood looked red** in the Resurrect browns; the default frame color is olive 1.
 - **Owner's additions, asked for while this was built**: 1 by 2 (tall) and 2 by 2 placements that join into one
   large portrait (built: below), and a "haunted" value (0 still; 1 the eyes follow the player; 2 the eyes, the head
-  and the body shift a little to look). Haunted is not built: proposed as frames painted ahead (eyes at a few
-  places; for 2, a few small shifts of head and body), a mock-up of haunted 2 first.
+  and the body shift a little to look). Haunted 1 is built (below); haunted 2 was dropped by the owner after its
+  mock-up was begun ("Maybe "haunted" 2 is too much. Just do the eyes, haunted 1").
 
 **Joined portraits** (SPEC.md 7.13), built after:
 
@@ -6191,6 +6191,32 @@ says, in four steps. Calls and weak spots:
   the picture's edge pixels, as the block's do.
 - **The shot in a walk-through lags**: an editor screenshot read in `_process` can be some frames old under xvfb; a
   shot after a wait, with nothing clicked in the same frame, shows what is on screen. Not the editor's fault.
+
+**Haunted portraits** (SPEC.md 7.13), built after:
+
+- **Painted ahead, not drawn live**: the game has no figure to turn, only pictures, so each shape's eyes are painted
+  at 13 places when the portrait is kept, and only the patch round the eyes is kept (the rest of each frame is the
+  same pixels: the paint is deterministic). Found by comparing the frames; the patch is grown 3 pixels and faded
+  into the picture over those, so it does not show where the picture is drawn small.
+- **The still eyes were backwards** (found here): `eye_look` turned the irises the same way as the face, so eyes
+  "at the viewer" looked about 30 degrees away from them (on Commander, toward the viewer's left). Found when a
+  board's eyes looked away from the marker they followed. The sign is fixed in one place (`Portrait.look_toward`),
+  which both the still eyes and the board use. Portraits kept before keep their pictures as painted.
+- **Thirteen places, not seven** (my call): at seven the eyes stepped about 11 degrees at a time and the fade
+  between two showed two irises close up. At thirteen (about 5 degrees) with a short fade halfway between, the
+  ghost shows only in the one frame of a fade, close to the board. Weak spot, not chased: a moving close-up shows a
+  faint double iris for a frame now and then; at game size it does not show.
+- **Keep takes longer**: every shape is painted 14 times (the picture and 13 eyes). Under the software renderer in
+  this container: about 10 seconds one block, 35 two by two; on a graphics card it should be a small part of that
+  (not measured here). The paint pass is nearly all of it.
+- **Side to side only**: the eye rule moves the irises across (`CharacterRequest.look`); up and down was not built.
+  Someone above or below is looked at as if level; someone behind the board as if straight ahead.
+- **Where the eyes look from**: the middle of the patch on the board's face; the angle is to the side of the board's
+  straight out, against the face's turn in the picture. The picture's own camera was 18 degrees wide, so this is
+  near enough; not chased.
+- **One shader for every board** (in `portrait_board.gd` as a string, so the game copies one file still): the still
+  board drew with a StandardMaterial3D before; the shader is its look (roughness 0.85) with the eyes added, so a
+  board does not change when it is made haunted.
 
 ## 5. Still open, for the owner
 

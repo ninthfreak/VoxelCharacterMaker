@@ -971,10 +971,18 @@ func paint_portrait(job: Dictionary) -> Image:
 	var keep := String(job["keep"]).strip_edges()
 	var id := String(job["id"])
 	var keeping := not id.is_empty() or not keep.is_empty()
-	# Keeping paints all three shapes; else one block's (the page needs it) and the shape asked for.
+	# Keeping paints all three shapes, with the eyes for a haunted board; else one block's (the page needs it) and the
+	# shape asked for.
 	var pictures := {}
+	var eyes := {}
 	for s in Portrait.SHAPES:
-		if keeping or s == "1x1" or s == shape:
+		if keeping:
+			var h: Dictionary = await Portrait.paint_haunted(w, who, values, s)
+			if h.is_empty():
+				return null
+			pictures[s] = h["picture"]
+			eyes[s] = {"png": (h["eyes"] as Image).save_png_to_buffer(), "rect": h["rect"], "face": h["face"]}
+		elif s == "1x1" or s == shape:
 			var one: Image = await Portrait.paint(w, who, values, s)
 			if one == null:
 				return null
@@ -997,7 +1005,8 @@ func paint_portrait(job: Dictionary) -> Image:
 		for s in pictures:
 			if s != "1x1":
 				larger[s] = (pictures[s] as Image).save_png_to_buffer()
-		var kept := w.keep_portrait(id, keep, who, values, (pictures["1x1"] as Image).save_png_to_buffer(), larger)
+		var kept := w.keep_portrait(id, keep, who, values, (pictures["1x1"] as Image).save_png_to_buffer(), larger,
+			eyes)
 		page.open_id = kept
 		editor.commit(LABEL + "keep portrait '%s'" % kept, editor.preview)
 		editor.show_tab(editor.blocks.title())
