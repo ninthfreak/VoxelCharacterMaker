@@ -157,8 +157,12 @@ static func can_draw() -> bool:
 
 func _draw(peer: StreamPeerTCP, id: Variant, job: Dictionary) -> void:
 	var pic: Dictionary = job["picture"]
-	var ws: Workspace = pic["workspace"]
-	var image: Image = await ws.view.picture(String(pic["view"]), bool(pic["close_up"]), PICTURE_PX)
+	var image: Image = null
+	if pic.has("portrait"):
+		image = await tools.paint_portrait(pic)
+	else:
+		var ws: Workspace = pic["workspace"]
+		image = await ws.view.picture(String(pic["view"]), bool(pic["close_up"]), PICTURE_PX)
 	var result: Dictionary
 	if image == null or image.is_empty():
 		result = McpTools.answer("No picture could be drawn. It shows %s" % String(job["caption"]), true)
