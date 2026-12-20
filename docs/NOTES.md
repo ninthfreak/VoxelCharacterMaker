@@ -6128,6 +6128,11 @@ drawings an icon** (over one drawing the sign roughens). Built as SPEC.md 7.12 s
   ground of its own is a plain panel, kept (a sign of colored panels). A third color inside a drawing (a black mark
   in a yellow diamond on a gray board) would be a change to the file format; not built.
 - **The lightness warning is on the sign's two colors only**, not on each slot's own (not chased).
+- **A third look, crudely painted** (owner, 2026-12: "another tier: stencil, hand painted, and now crudely painted.
+  All you need to do is make sure it's supported by the sign object, don't even bother making samples, I'm already
+  making the final."). `SignIcons.CRUDE`; no crude starters. An icon without a drawing for the look shows its
+  nearest (`SignIcons.NEAREST`: crude and painted each other first). Game file version 41, so an older build refuses
+  a file with crude drawings instead of dropping them on save.
 - **A hang seen once**: one full test run (2026-12) stopped in "archetypes tab: a kit made by hand", after the
   static sign's tests and in code they do not touch; the run after it passed whole. Not chased; if it comes back, look
   at what that test types into (keys go where the focus is).

@@ -1113,6 +1113,14 @@ static func _misc_sign(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.game_file.sign_board.look == SignIcons.PAINTED and sign.look() == SignIcons.PAINTED
 		and texture_after != texture_before and ed.history.undo_label() == "Set static sign look to painted",
 		"Painted clicked: saved, one undo step; the sign shows the painted drawings")
+	TestArchetypeEditor._click(ed, pg._look[2])
+	t.check(ed.game_file.sign_board.look == SignIcons.CRUDE and sign.look() == SignIcons.CRUDE
+		and ed.history.undo_label() == "Set static sign look to crude"
+		and (sign.get_node("Slot0") as MeshInstance3D).material_override.get_shader_parameter("drawing") == texture_after,
+		"Crude clicked: saved; an icon with no crude drawing shows its painted one")
+	ed.undo()
+	misc.refresh()
+	misc.rebuild()
 	pg.set_sign("paint", "warm gray 2")
 	pg.set_sign("ground", "warm gray 1")
 	t.check(sign.paint_of(0) == "warm gray 2" and pg._contrast.text.contains("hard"),
@@ -1134,6 +1142,11 @@ static func _misc_sign(t: TestReport, ed: CharacterEditor) -> void:
 	TestArchetypeEditor._click(ed, pg._buttons["painted"])
 	t.check(pg._open.visible and pg._open.file_mode == FileDialog.FILE_MODE_OPEN_FILES and pg._importing == SignIcons.PAINTED,
 		"Import painted PNGs…, pressed: it asks for files, one or many")
+	pg._open.hide()
+	TestArchetypeEditor._click(ed, pg._buttons["crude"])
+	t.check(pg._open.visible and pg._importing == SignIcons.CRUDE, "Import crude PNGs…, pressed: it asks for crude ones")
+	pg._open.hide()
+	TestArchetypeEditor._click(ed, pg._buttons["painted"])
 	pg._open.hide()
 	var read := pg.import_drawings(PackedStringArray([png_dir.path_join("Fire Hazard.png"), png_dir.path_join("wide.png")]),
 		SignIcons.PAINTED)

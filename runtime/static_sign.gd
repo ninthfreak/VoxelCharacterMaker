@@ -7,7 +7,7 @@ extends Node3D
 ## in the same slots, in two colors: the paint where the drawing is (the foreground) and the ground round it (the
 ## background), the sign's, or each slot's own (owner, 2026-12: "Two colors need to be defined, the negative space and
 ## the positive space. Background and foreground."). It is
-## stenciled or hand painted (its look): each icon is drawn for each look. A game copies this file, sign_icons.gd,
+## stenciled, hand painted or crudely painted (its look): each icon is drawn for each look. A game copies this file, sign_icons.gd,
 ## sign_paint.gdshader and sweep_icons.gd (for the slots) in.
 ##
 ##   StaticSign.make(3)             a sign three blocks long, with the default settings (or make(3, {...}))
@@ -15,7 +15,7 @@ extends Node3D
 ##                                  paint of each and its ground by name ("" or none: the sign's)
 ##   set_icon(3, "fire_hazard", "red 2", "flame 5")   one slot's icon, paint and ground, the others as they were
 ##                                  (a slot with no icon and a ground of its own is a plain panel of that color)
-##   set_look(SignIcons.PAINTED)    stenciled or hand painted
+##   set_look(SignIcons.CRUDE)      stenciled, hand painted or crudely painted (STENCIL, PAINTED, CRUDE)
 ##   set_colors("white", "blue 1")  the ground and the paint the slots without their own take
 ##   clear()                        no icons
 ##   join(right) / split_at(block)  as the sweep board's: the joined sign is one board, with this one's ground, paint

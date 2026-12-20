@@ -6,9 +6,10 @@ extends RefCounted
 ## 2026-12: "It'll use the same icons, but not so pixelated, so higher resolution textures").
 ##
 ## A drawing only says where paint goes; its color is the sign's choice (owner: "the textures will just be an
-## instruction of where to draw but color will be an option"). Each icon has up to two drawings, one for each look:
-## STENCIL, precise, as if sprayed through a stencil, and PAINTED, by hand (the owner chose two drawings an icon). A
-## sign of one look shows an icon's drawing for that look, or its other one if it has only one.
+## instruction of where to draw but color will be an option"). Each icon has up to three drawings, one for each look:
+## STENCIL, precise, as if sprayed through a stencil; PAINTED, by hand; CRUDE, crudely painted (the owner chose a
+## drawing for each look, and added the third later). A sign of one look shows an icon's drawing for that look, or
+## the nearest one it has (NEAREST).
 ##
 ## A drawing is kept as a PNG, black where paint goes, its alpha how much (0 none, 255 full): what Export PNG writes
 ## and what the game loads. It is square, MIN_SIZE to MAX_SIZE pixels (256 is the size asked for); a sign draws it
@@ -19,7 +20,12 @@ extends RefCounted
 
 const STENCIL := "stencil"
 const PAINTED := "painted"
-const LOOKS: Array[String] = [STENCIL, PAINTED]
+const CRUDE := "crude"
+const LOOKS: Array[String] = [STENCIL, PAINTED, CRUDE]
+## For each look, the others nearest first: the drawing a sign of that look shows when an icon has none for it.
+const NEAREST := {STENCIL: [PAINTED, CRUDE], PAINTED: [CRUDE, STENCIL], CRUDE: [PAINTED, STENCIL]}
+## How the editor and its messages say each look.
+const SAID := {STENCIL: "stenciled", PAINTED: "hand painted", CRUDE: "crudely painted"}
 const INDEX_FILE := "sign_icons.json"
 const FOLDER := "sign_icons"
 const VERSION := 1
@@ -78,12 +84,12 @@ static func index_of(icons: Dictionary) -> Dictionary:
 	return {"version": VERSION, "icons": out}
 
 
-## The look an icon shows on a sign of this look: its own drawing for it, else its other one ("" for no icon).
+## The look an icon shows on a sign of this look: its own drawing for it, else the nearest it has ("" for no icon).
 static func look_for(id: String, look: String) -> String:
 	var entry: Dictionary = roster.get(id, {})
 	if entry.has(look):
 		return look
-	for other in LOOKS:
+	for other in NEAREST.get(look, LOOKS):
 		if entry.has(other):
 			return other
 	return ""
@@ -175,7 +181,7 @@ static func size_of(png: PackedByteArray) -> int:
 	return image.get_width() if image.load_png_from_buffer(png) == OK else 0
 
 
-## The roster a new game starts with: an arrow, a ring and a cross, each drawn both ways. Made once a run.
+## The roster a new game starts with: an arrow, a ring and a cross, each drawn stenciled and hand painted (no crude: a crude sign shows the painted one). Made once a run.
 static func starters() -> Dictionary:
 	if _starters.is_empty():
 		for id in STARTER_IDS:

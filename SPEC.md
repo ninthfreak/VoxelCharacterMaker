@@ -1547,8 +1547,8 @@ editor** (settings in the game file, export), then **an icon roster** from PNGs;
 
 A painted board sign, placed like a block (owner: "a static sign. It'll work just like a static version of the sweep
 sign, where if you put them together they form a big sign. No mechanism on back of course. It'll use the same icons,
-but not so pixelated, so higher resolution textures"). Two looks, **stenciled** (precise, as if sprayed through a
-stencil) and **hand painted**, and the paint's color chosen, not drawn ("the textures will just be an instruction of
+but not so pixelated, so higher resolution textures"). Three looks, **stenciled** (precise, as if sprayed through a
+stencil), **hand painted** and **crudely painted** (the third added by the owner later), and the paint's color chosen, not drawn ("the textures will just be an instruction of
 where to draw but color will be an option"). The icons are drawn in another session; this is the capability. Built
 in three steps: the sign, the icons in the game file with the export, and a page on the Misc tab; all are built.
 
@@ -1576,24 +1576,28 @@ in three steps: the sign, the icons in the game file with the export, and a page
   paint and look; each block keeps its icons and their colors if the other sign is in the same layout, and is blank
   if not. **Splitting** gives each part its blocks' icons and colors. **Saving**: `to_dict()` / `from_dict()` (blocks,
   layout, icons, colors, grounds, ground, paint, look; a sign saved before grounds loads with none of its own).
-- **Icons**: the same names as the sweep board's, drawn finer. **Two drawings an icon** (owner's choice), one a
-  look; an icon drawn only one way shows that drawing in either look. A drawing is a PNG, black where paint goes, its
+- **Icons**: the same names as the sweep board's, drawn finer. **A drawing a look** (owner's choice: two, and
+  then a third, "stencil, hand painted, and now crudely painted"); an icon with no drawing for a sign's look shows its
+  nearest (`SignIcons.NEAREST`: crude and hand painted fall back to each other first, then to the stencil; the stencil
+  to hand painted, then crude). A drawing is a PNG, black where paint goes, its
   alpha how much: square, 16 to 1024 pixels, **256 asked for**. A PNG brought in with see-through pixels paints where
   it is solid, as solid as it is (soft edges kept); one with none paints where it is dark; its colors are not kept.
   Named after its file, as the sweep board's ("Fire Hazard.png" is `fire_hazard`). The starters are an arrow, a ring
-  and a cross, 128 pixels, drawn both ways (the stencil ring keeps two bridges; the painted ones waver and streak).
-- **In the game file** (version 40): `sign_board` ({ground, paint, look}) and `sign_icons` ({id: {look: key}}), each
+  and a cross, 128 pixels, stenciled and hand painted (the stencil ring keeps two bridges; the painted ones waver
+  and streak); none is drawn crude, so a crude sign shows them hand painted. The real icons are drawn elsewhere.
+- **In the game file** (version 40; 41 for the crude look, which an older build would have dropped): `sign_board` ({ground, paint, look}) and `sign_icons` ({id: {look: key}}), each
   drawing a PNG in the .chargame, `sign_drawings/<key>.png`, kept through Ctrl+Z as the material pictures are.
 - **In the editor**: the Misc tab's **Static sign** page shows a sign in the view (the bar above it grayed, saying
   why). **Try it** (not saved): its length (1 to 16), small or large icons, the paint and the ground a click puts
   (each the sign's, or a color of its own: a square of it beside its name, a click opens the chart; Sign's goes back)
   and Clear; a click on a slot puts the chosen icon there in those colors, Blank with a ground of its own a plain
-  panel (the pointer says which slot, what is there and what a click does). **In the game** (saved, one undo step each): the look (Stencil, Painted), the ground and the paint, and how
-  far apart the two are in lightness (under 30% is said to be hard to read). **Icons**: a tile each, its drawing for
+  panel (the pointer says which slot, what is there and what a click does). **In the game** (saved, one undo step
+  each): the look (Stencil, Painted, Crude), the ground and the paint, and how far apart the two are in lightness (under 30% is said to be hard to read). **Icons**: a tile each, its drawing for
   the sign's look in the sign's colors over its name (the whole name and which drawings it has on hover), Blank
-  first; **Import stencil PNGs…** and **Import painted PNGs…** (many at once, one undo step; a PNG of a name there
-  gives that icon its drawing for that look, and says which files it left out and why), **Export PNG…** (the chosen
-  icon's drawing for the sign's look) and **Delete** (both drawings, and off the sign). No search or groups.
+  first; **Import stencil PNGs…**, **Import painted PNGs…** and **Import crude PNGs…** (many at once, one undo step;
+  a PNG of a name there gives that icon its drawing for that look, and says which files it left out and why), and on
+  the row under them **Export PNG…** (the chosen icon's drawing for the sign's look) and **Delete** (all its
+  drawings, and off the sign). No search or groups.
 - **Export**: File > Export blocks and objects writes `sign_board.json` (StaticSign's settings, the game file's over
   them, the colors' values beside their names, `version`), `sign_icons.json` (`{"version": 1, "icons": {id: [the
   looks it has]}}`) and the drawings, `sign_icons/<look>/<id>.png`; a folder of drawings is emptied of PNGs first, so

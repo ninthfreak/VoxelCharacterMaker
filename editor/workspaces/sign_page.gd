@@ -19,8 +19,8 @@ extends RefCounted
 const TIP := ("Click an icon in Icons below, then a slot on the sign. Small icons are two rows of two a block, numbered "
 	+ "along the top row and then the bottom; large ones are one a block. Drag to turn the view.")
 const ICONS_TIP := ("Each icon is named after its PNG (Fire Hazard.png is fire_hazard): the game asks for it by that "
-	+ "name, as for the sweep board's icons, so it never changes. Each has a drawing for each look, stencil and painted, "
-	+ "brought in from PNGs: square, %d to %d pixels (256 is the size asked for). With see-through pixels, paint goes "
+	+ "name, as for the sweep board's icons, so it never changes. Each has a drawing for each look, stencil, painted "
+	+ "and crude, brought in from PNGs: square, %d to %d pixels (256 is the size asked for). With see-through pixels, paint goes "
 	+ "where it is solid; with none, where it is dark. Its colors are not kept: the sign's colors are used.") % [
 	SignIcons.MIN_SIZE, SignIcons.MAX_SIZE]
 const BAR_UNUSED := "Not used for the static sign: it has no body, head or pose."
@@ -52,7 +52,7 @@ var _brush_own: Button = null        ## back to the sign's paint
 var _ground_own: Button = null       ## back to the sign's ground
 var _contrast: Label = null
 var _heading: Label = null
-var _buttons := {}                   ## "stencil", "painted", "export", "delete"
+var _buttons := {}                   ## "stencil", "painted", "crude", "export", "delete"
 var _grid: HFlowContainer = null
 var _tiles := {}                     ## id ("" for Blank) -> its tile
 var _grid_key := ""
@@ -93,8 +93,9 @@ func build() -> void:
 	ws._subheading(body, "In the game")
 	ws.note(body, "Saved in the game file; File > Export blocks and objects writes it.").tooltip_text = (
 		"Written as sign_board.json beside shapes/, materials/ and objects/: the settings a sign is made with.")
-	_look = ws._choices(body, "Look", ["Stencil", "Painted"], "Stencil: precise, as if sprayed through a stencil. "
-		+ "Painted: by hand. Each icon is drawn for each.", func(i: int) -> void: set_sign("look", SignIcons.LOOKS[i]))
+	_look = ws._choices(body, "Look", ["Stencil", "Painted", "Crude"], "Stencil: precise, as if sprayed through a "
+		+ "stencil. Painted: by hand. Crude: crudely painted. Each icon is drawn for each; one without a drawing for "
+		+ "the look shows its nearest.", func(i: int) -> void: set_sign("look", SignIcons.LOOKS[i]))
 	ws.row(body, "Ground", _color_button("The color round the icons (the background), in a slot without its own.",
 		"ground", "Static sign ground"))
 	ws.row(body, "Paint", _color_button("The icons' color (the foreground), in a slot without its own.", "paint",
@@ -110,17 +111,22 @@ func build() -> void:
 	var said := ws.note(body, "Saved in the game file and exported with sign_icons.json.")
 	said.tooltip_text = ICONS_TIP
 	said.mouse_filter = Control.MOUSE_FILTER_STOP
-	var buttons := ws._button_row(body, [
+	var imports := ws._button_row(body, [
 		["Import stencil PNGs…", func() -> void: _ask(SignIcons.STENCIL), "Add stencil drawings from PNGs, one or "
 			+ "many: each named after its file. An icon of that name gets it as its stencil drawing."],
 		["Import painted PNGs…", func() -> void: _ask(SignIcons.PAINTED), "Add hand-painted drawings from PNGs, one or "
 			+ "many: each named after its file. An icon of that name gets it as its painted drawing."],
+		["Import crude PNGs…", func() -> void: _ask(SignIcons.CRUDE), "Add crudely painted drawings from PNGs, one or "
+			+ "many: each named after its file. An icon of that name gets it as its crude drawing."]])
+	var buttons := ws._button_row(body, [
 		["Export PNG…", func() -> void: _ask(""), "Write the chosen icon's drawing for the sign's look as a PNG, to "
 			+ "change it in a paint program and import it again."],
-		["Delete", delete_icon, "Delete the chosen icon, both drawings. The game's code may ask for it by name: check "
-			+ "before."]])
-	for k in 4:
-		_buttons[["stencil", "painted", "export", "delete"][k]] = buttons.get_child(k)
+		["Delete", delete_icon, "Delete the chosen icon, all its drawings. The game's code may ask for it by name: "
+			+ "check before."]])
+	for k in 3:
+		_buttons[SignIcons.LOOKS[k]] = imports.get_child(k)
+	_buttons["export"] = buttons.get_child(0)
+	_buttons["delete"] = buttons.get_child(1)
 	_grid = HFlowContainer.new()
 	_grid.add_theme_constant_override("h_separation", 4)
 	_grid.add_theme_constant_override("v_separation", 4)
@@ -258,9 +264,9 @@ func _tile_tip(id: String) -> String:
 	for look in SignIcons.LOOKS:
 		if looks.has(look):
 			has.append(look)
-	var tip := "%s: drawn %s. Click, then a slot on the sign." % [id, " and ".join(has)]
-	if has.size() == 1:
-		tip += " A sign of the other look shows its %s drawing." % has[0]
+	var tip := "%s: drawn %s. Click, then a slot on the sign." % [id, ", ".join(has)]
+	if has.size() < SignIcons.LOOKS.size():
+		tip += " A sign of another look shows its nearest drawing."
 	return tip
 
 
@@ -372,7 +378,7 @@ func export_drawing(path: String) -> bool:
 	return true
 
 
-## Delete the chosen icon (both drawings); a slot tried with it is emptied.
+## Delete the chosen icon (all its drawings); a slot tried with it is emptied.
 func delete_icon() -> void:
 	var w := ws.editor.game_file
 	if not w.sign_icons.has(brush):
@@ -448,7 +454,7 @@ func show_status() -> void:
 	var used := slots.filter(func(id: String) -> bool: return not id.is_empty()).size()
 	var text := "Static sign: %d block%s   |   %d of %d slots used   |   %s" % [sign.blocks,
 		"" if sign.blocks == 1 else "s", used, SweepIcons.slots(try_layout, try_blocks),
-		"stenciled" if sign.look() == SignIcons.STENCIL else "hand painted"]
+		SignIcons.SAID.get(sign.look(), sign.look())]
 	var warning := "" if not _contrast.text.contains("hard") else _contrast.text
 	ws.editor.show_status_line(ws, text, warning)
 

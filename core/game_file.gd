@@ -138,7 +138,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 40                 ## 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 41                 ## 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -236,7 +236,7 @@ static func create_default() -> GameFile:
 	return w
 
 
-## The static sign's starters (SignIcons.starters), each drawn both ways.
+## The static sign's starters (SignIcons.starters), each drawn stenciled and hand painted.
 func _add_starter_sign_icons() -> void:
 	sign_icons = {}
 	var st := SignIcons.starters()

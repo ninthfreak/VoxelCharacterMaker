@@ -31,9 +31,11 @@ static func _starters(t: TestReport) -> void:
 	t.check(st.keys() == ["arrow", "circle", "cross"], "the starters are an arrow, a ring and a cross", str(st.keys()))
 	var both := true
 	for id in st:
-		for look in SignIcons.LOOKS:
+		both = both and (st[id] as Dictionary).keys() == [SignIcons.STENCIL, SignIcons.PAINTED]
+		for look in st[id]:
 			both = both and SignIcons.size_of(st[id][look]) == SignIcons.STARTER_SIZE
-	t.check(both, "each starter is drawn both ways, %d pixels square" % SignIcons.STARTER_SIZE)
+	t.check(both, "each starter is drawn stenciled and hand painted (no crude), %d pixels square"
+		% SignIcons.STARTER_SIZE)
 	t.check(st["circle"][SignIcons.STENCIL] != st["circle"][SignIcons.PAINTED], "the two drawings differ")
 	t.check(SignIcons.texture("circle", SignIcons.STENCIL) == SignIcons.texture("circle", SignIcons.STENCIL),
 		"a drawing is made into a texture once")
@@ -104,7 +106,22 @@ static func _colors_and_looks(t: TestReport) -> void:
 	SignIcons.use(only)
 	t.check(SignIcons.look_for("lone", SignIcons.PAINTED) == SignIcons.STENCIL
 		and SignIcons.texture("lone", SignIcons.PAINTED) != null, "an icon drawn one way shows in either look")
+	# The third look, crudely painted (owner, 2026-12): an icon without a crude drawing shows its painted one, and one
+	# with only a crude drawing shows it in the others.
+	t.check(SignIcons.look_for("lone", SignIcons.CRUDE) == SignIcons.STENCIL, "an icon drawn only stenciled shows so "
+		+ "on a crude sign")
+	SignIcons.use({"rough": {SignIcons.CRUDE: SignIcons.starters()["cross"][SignIcons.PAINTED]},
+		"both": {SignIcons.STENCIL: SignIcons.starters()["cross"][SignIcons.STENCIL],
+			SignIcons.CRUDE: SignIcons.starters()["cross"][SignIcons.PAINTED]}})
+	t.check(SignIcons.look_for("rough", SignIcons.STENCIL) == SignIcons.CRUDE
+		and SignIcons.look_for("both", SignIcons.PAINTED) == SignIcons.CRUDE
+		and SignIcons.look_for("both", SignIcons.STENCIL) == SignIcons.STENCIL, "painted falls back to crude first")
 	SignIcons.use(keep)
+	t.check(SignIcons.look_for("arrow", SignIcons.CRUDE) == SignIcons.PAINTED, "crude falls back to painted first")
+	s.set_look(SignIcons.CRUDE)
+	t.check(s.look() == SignIcons.CRUDE and _material(s, 0).get_shader_parameter("drawing")
+		== SignIcons.texture("arrow", SignIcons.PAINTED), "a crude sign shows a starter's painted drawing")
+	s.set_look(SignIcons.PAINTED)
 	s.set_look("glossy")
 	t.check(s.look() == SignIcons.PAINTED, "a look that is not one is refused")
 	s.free()
@@ -220,6 +237,7 @@ static func _game_file(t: TestReport) -> void:
 		"and the default settings", str(g.sign_board))
 	var png: PackedByteArray = SignIcons.drawing_from_image(Image.create(32, 32, false, Image.FORMAT_L8))["png"]
 	g.set_sign_drawing("fire_hazard", SignIcons.PAINTED, png)
+	g.set_sign_drawing("fire_hazard", SignIcons.CRUDE, png)
 	g.sign_board = GameFile.clean_sign({"ground": "white", "paint": "not a color", "look": SignIcons.PAINTED})
 	t.check(g.sign_board.paint == "warm gray 1" and g.sign_board.look == SignIcons.PAINTED,
 		"a setting that is no good is the default's")
@@ -229,12 +247,13 @@ static func _game_file(t: TestReport) -> void:
 	t.check(g.save_to(file).is_empty(), "a game with sign icons saves")
 	var back := GameFile.load_from(file)
 	t.check(back != null and back.sign_icons == g.sign_icons and back.sign_board == g.sign_board
-		and back.sign_roster()["fire_hazard"][SignIcons.PAINTED] == png, "and opens with its drawings")
+		and back.sign_roster()["fire_hazard"][SignIcons.PAINTED] == png
+		and back.sign_roster()["fire_hazard"][SignIcons.CRUDE] == png, "and opens with its drawings, crude too")
 	var zip := ZIPReader.new()
 	zip.open(file)
 	var drawn := Array(zip.get_files()).filter(func(n): return String(n).begins_with(GameFile.SIGN_DRAWINGS_IN) and String(n).ends_with(".png"))
 	zip.close()
-	t.check(drawn.size() == 7, "a PNG a drawing in the .chargame", str(drawn.size()))
+	t.check(drawn.size() == 7, "a PNG a drawing in the .chargame (the same picture twice is kept once)", str(drawn.size()))
 	var old := g.to_json()
 	old.erase("sign_board")
 	old.erase("sign_icons")
@@ -244,7 +263,8 @@ static func _game_file(t: TestReport) -> void:
 	# Export, and the game's load.
 	var out := folder.path_join("export")
 	var written := g.export_sign(out)
-	t.check(written.size() == 2 + 7 and FileAccess.file_exists(out.path_join("sign_icons/painted/fire_hazard.png"))
+	t.check(written.size() == 2 + 8 and FileAccess.file_exists(out.path_join("sign_icons/painted/fire_hazard.png"))
+		and FileAccess.file_exists(out.path_join("sign_icons/crude/fire_hazard.png"))
 		and not FileAccess.file_exists(out.path_join("sign_icons/stencil/fire_hazard.png")),
 		"export writes the settings, the index and a PNG a drawing, by look and name", str(written.size()))
 	var settings := JSON.parse_string(FileAccess.get_file_as_string(out.path_join(GameFile.SIGN_FILE))) as Dictionary
@@ -252,8 +272,9 @@ static func _game_file(t: TestReport) -> void:
 		"sign_board.json: the settings, the colors' values beside their names", str(settings))
 	var keep := SignIcons.roster
 	t.check(SignIcons.load_roster(out.path_join(SignIcons.INDEX_FILE)) == 4, "the game loads the index")
-	t.check(SignIcons.roster["fire_hazard"].keys() == [SignIcons.PAINTED]
-		and SignIcons.texture("fire_hazard", SignIcons.STENCIL) != null, "and a drawing when a sign shows it")
+	t.check(SignIcons.roster["fire_hazard"].keys() == [SignIcons.PAINTED, SignIcons.CRUDE]
+		and SignIcons.texture("fire_hazard", SignIcons.STENCIL) != null
+		and SignIcons.look_for("fire_hazard", SignIcons.CRUDE) == SignIcons.CRUDE, "and a drawing when a sign shows it")
 	var s := StaticSign.make(1)
 	s.set_icon(0, "fire_hazard", "red 2")
 	t.check(_material(s, 0).get_shader_parameter("has_drawing") == true, "a sign shows a loaded icon by name")
