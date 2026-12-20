@@ -41,7 +41,8 @@ signal built
 @export var archetype_id: String = ""
 @export var number: int = 0
 @export var pose: String = Poses.REST
-## An animation to play from the start ("" = none: hold the pose).
+## An animation to play from the start ("" = none: hold the pose). Cleared when it stops: stop(), set_pose, or the
+## end of a clip that does not loop.
 @export var animation: String = ""
 
 var game_file: GameFile = null
@@ -54,14 +55,16 @@ var lids: String = EyeLids.DEFAULT
 var mouth: String = Mouths.DEFAULT
 ## Where the eyes look beyond what the lids say (CharacterRequest.look).
 var look := 0.0
+## Whether the game set the expression (set_expression): setup then keeps it, rather than the definition's.
+var _expression_set := false
 var figure: LowpolyFigure = null
 var rig: LowpolyRig = null
 var animator: RigAnimator = null
 
 var _dressed: Array = []
-## cycle_distance's answers for the figure they were worked out on
+## cycle_distance's answers for the dressing they were worked out on (_dressed: the legs, the scale)
 var _distances: Dictionary = {}
-var _distances_of: LowpolyFigure = null
+var _distances_of: Array = []
 
 static var _library: LowpolyLibrary = null
 static var _game_files: Dictionary = {}
@@ -99,40 +102,47 @@ func _ready() -> void:
 ## Build a saved character. Returns false, and builds nothing, if the game file or the character is missing or its
 ## body or head is not in the library.
 func setup(p_game_file: GameFile, p_character_id: String) -> bool:
+	var who := p_game_file.character(p_character_id) if p_game_file != null else null
+	if who == null:                                  # nothing changed: the clips and the figure stay as they were
+		push_error("no character '%s' in the game file" % p_character_id)
+		return false
 	game_file = p_game_file
 	MotionClips.use(game_file)                       # its animation clips are the ones played
 	character_id = p_character_id
 	archetype_id = ""
-	var who := game_file.character(character_id) if game_file != null else null
-	if who == null:
-		push_error("no character '%s' in the game file" % character_id)
-		return false
 	definition = who.duplicate_as(who.id, who.name)
-	lids = definition.lids
-	mouth = definition.mouth
+	_take_expression()
 	return _dress()
 
 
 ## Build a person of an archetype: the one of this number, the same each time (GameFile.roll). Returns false, and
 ## builds nothing, if the game file or the archetype is missing.
 func setup_rolled(p_game_file: GameFile, p_archetype_id: String, p_number: int) -> bool:
+	var who := p_game_file.roll(p_archetype_id, p_number) if p_game_file != null else null
+	if who == null:
+		push_error("no archetype '%s' in the game file" % p_archetype_id)
+		return false
 	game_file = p_game_file
 	MotionClips.use(game_file)
 	character_id = ""
 	archetype_id = p_archetype_id
 	number = p_number
-	var who := game_file.roll(archetype_id, number) if game_file != null else null
-	if who == null:
-		push_error("no archetype '%s' in the game file" % archetype_id)
-		return false
 	definition = who
-	lids = definition.lids
-	mouth = definition.mouth
+	_take_expression()
 	return _dress()
 
 
-## Eyelids (EyeLids) and mouth (Mouths). The figure is faced again; its clothes are not dressed again.
+## The definition's eyelids and mouth, unless the game set its own (set_expression, before setup too).
+func _take_expression() -> void:
+	if not _expression_set:
+		lids = definition.lids
+		mouth = definition.mouth
+
+
+## Eyelids (EyeLids) and mouth (Mouths). The figure is faced again; its clothes are not dressed again. Kept when the
+## character is set up again (reload).
 func set_expression(p_lids: String, p_mouth: String = "") -> void:
+	_expression_set = true
 	lids = p_lids
 	if not p_mouth.is_empty():
 		mouth = p_mouth
@@ -150,6 +160,7 @@ func set_look(rows: float) -> void:
 
 func set_pose(p_pose: String) -> void:
 	pose = p_pose
+	animation = ""
 	if animator != null:
 		animator.stop()
 	if rig != null and rig.figure != null:
@@ -193,11 +204,11 @@ func cycle_distance(clip_name: String) -> float:
 	var f: LowpolyFigure = rig.figure if rig != null else null
 	if f == null:
 		return 0.0
-	if f != _distances_of:
+	if not is_same(_dressed, _distances_of):          # a new face keeps the legs: worked out again only when dressed
 		_distances = {}
-		_distances_of = f
+		_distances_of = _dressed
 	if not _distances.has(clip_name):
-		_distances[clip_name] = Animations.cycle_distance(clip_name, f)
+		_distances[clip_name] = Animations.cycle_distance(clip_name, f) * f.scale   # the rig draws it f.scale big
 	return float(_distances[clip_name])
 
 
@@ -208,7 +219,7 @@ func cycle_travel(clip_name: String) -> Vector2:
 	if f == null:
 		return Vector2.ZERO
 	var v := Animations.cycle_travel(clip_name, f)
-	return Vector2(v[0], v[1])
+	return Vector2(v[0], v[1]) * f.scale
 
 
 ## Stop the animation; the figure keeps the pose it has.
@@ -376,9 +387,16 @@ func _show(request: CharacterRequest) -> bool:
 		add_child(rig)
 		animator = RigAnimator.make(rig)
 		add_child(animator)
+		animator.finished.connect(_on_finished)
 	var playing := animator.playing
-	rig.build(figure, rig.current_pose() if playing else Poses.get_pose(pose))
+	# built again in the pose it had (stopped, or at a clip's end, it keeps it), the first time in its named pose
+	rig.build(figure, rig.raw_pose() if rig.figure != null else Poses.get_pose(pose))
 	if not playing and not animation.is_empty():
 		animator.play(animation, 0.0)
 	built.emit()
 	return true
+
+
+func _on_finished(clip_name: String) -> void:
+	if clip_name == animation:
+		animation = ""                                # it holds its last pose, and is not played again

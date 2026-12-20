@@ -60,6 +60,9 @@ func advance(delta: float) -> void:
 	time += delta * speed
 	_fade_left = maxf(0.0, _fade_left - delta)
 	var c := Animations.clip(clip_name)
+	if c.is_empty():                               # its clip is gone (another game file's clips are in use)
+		playing = false
+		return
 	if not bool(c["loop"]) and time >= float(c["length"]):
 		time = float(c["length"])
 		_apply()

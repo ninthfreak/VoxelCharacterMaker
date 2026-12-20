@@ -97,6 +97,10 @@ static func _full_update(t: TestReport) -> void:
 	t.check(ok, "sweep: on the write sweep the pins fire for the B rows, and only those flip")
 	t.check(not s.is_processing() and s.clock == 0.0, "sweep: still after, its clock back to 0")
 	s.free()
+	var idle := SweepSign.make(1)
+	(Engine.get_main_loop() as SceneTree).root.add_child(idle)
+	t.check(not idle.is_processing(), "sweep: a sign placed and not updated does nothing each frame")
+	idle.free()
 
 
 static func _partial_update(t: TestReport) -> void:

@@ -20,6 +20,7 @@ const KIND_TIP := "Solid; Cutout (where the picture is see-through there is a ho
 const VARIATION_TIP := "Each block a little lighter or darker than the next, so the repeat shows less"
 const COLLIDES_TIP := "Off for water and the like: things pass through it"
 const NONE_CHOSEN := "Choose a material in the list."
+const PORTRAIT_TIP := "A portrait's picture: change or delete it on the Character tab's Portrait page"
 
 var blocks: BlocksWorkspace = null
 var _list: ItemList = null
@@ -36,6 +37,7 @@ var _variation: Array[Button] = []
 var _collides: CheckBox = null
 var _png_open: FileDialog = null
 var _ids: Array[String] = []
+var _tips := {}                                   # each button's own tooltip, given back after a portrait's
 
 
 func _build() -> void:
@@ -105,6 +107,8 @@ func _build() -> void:
 		if not why.is_empty():
 			editor._message("Could not use %s: %s." % [path.get_file(), why]))
 	workspace.add_child(_png_open)                       # on the tab, not in the page that scrolls
+	for c in [_delete, _color, _texture] + _repeat + _laid + _kind + _variation:
+		_tips[c] = (c as Button).tooltip_text
 
 
 ## A row of buttons, one of them pressed: a setting with a few values, each a click.
@@ -134,12 +138,18 @@ func commit(label: String, merge: bool = false) -> void:
 	refresh()
 
 
+## The material chosen, unless it is a portrait's picture (the Portrait page changes those): null then.
+func _changeable() -> BlockMaterial:
+	var m := chosen()
+	return null if m == null or game_file().portraits.has(m.id) else m
+
+
 func chosen() -> BlockMaterial:
 	return game_file().material(blocks.shown_material) if game_file() != null and blocks != null else null
 
 
 func _change(label: String, edit: Callable) -> void:
-	var m := chosen()
+	var m := _changeable()
 	if m == null:
 		return
 	edit.call(m)
@@ -165,7 +175,7 @@ func duplicate_material() -> void:
 
 
 func delete_material() -> void:
-	var m := chosen()
+	var m := _changeable()
 	if m == null:
 		return
 	game_file().materials.erase(m.id)
@@ -175,7 +185,7 @@ func delete_material() -> void:
 
 ## Rename the material chosen. A name taken, or with nothing usable in it, is not used: the box shows the name again.
 func rename(text: String) -> void:
-	var m := chosen()
+	var m := _changeable()
 	if m == null:
 		return
 	var clean := BlockMaterial.clean_id(text)
@@ -191,7 +201,7 @@ func rename(text: String) -> void:
 
 
 func set_color(name: String) -> void:
-	var m := chosen()
+	var m := _changeable()
 	if m == null or not GameColors.has(name):
 		return
 	m.color = name
@@ -201,7 +211,7 @@ func set_color(name: String) -> void:
 
 ## Make the material chosen a texture of a PNG on disk. Returns "" or what is wrong.
 func bring_in(path: String) -> String:
-	var m := chosen()
+	var m := _changeable()
 	if m == null:
 		return NONE_CHOSEN
 	var png := FileAccess.get_file_as_bytes(path)
@@ -267,6 +277,19 @@ func refresh() -> void:
 	else:
 		show_color(_color, m.color)
 		_now.text = "Now a flat color."
+	if m != null and w.portraits.has(m.id):           # a portrait's picture is the Portrait page's to change
+		for c in [_delete, _color, _texture] + _repeat + _laid + _kind + _variation:
+			(c as Button).disabled = true
+			(c as Button).tooltip_text = PORTRAIT_TIP
+		_collides.disabled = true
+		_collides.tooltip_text = PORTRAIT_TIP
+		_name.editable = false
+		_name.tooltip_text = PORTRAIT_TIP
+		_now.text = "A portrait's picture: changed or deleted on the Character tab's Portrait page."
+	else:
+		for c in [_delete, _color, _texture] + _repeat + _laid + _kind + _variation:
+			(c as Button).tooltip_text = _tips.get(c, "")
+		_collides.tooltip_text = COLLIDES_TIP
 	if m != null:
 		_repeat[BlockMaterial.SIZES.find(m.world_size)].button_pressed = true
 		_laid[1 if m.by_block else 0].button_pressed = true

@@ -144,6 +144,10 @@ func _init() -> void:
 	set_process(false)
 
 
+func _ready() -> void:
+	set_process(_awake)                          # Godot starts it for any node with a _process: a still sign does no work
+
+
 ## New settings (merged with the defaults) and a length in blocks; the face starts blank and the carriage parked.
 func configure(with: Dictionary = {}, block_count: int = -1) -> void:
 	settings = DEFAULTS.duplicate()

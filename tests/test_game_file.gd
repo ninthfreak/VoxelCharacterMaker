@@ -38,6 +38,7 @@ static func run(t: TestReport) -> void:
 			zip.close()
 		t.check(text_on_disk == first, "the game.json in the file on disk matches the first write")
 	DirAccess.remove_absolute(TEMP_PATH)
+	_save_safety(t)
 	_one_file_a_game(t)
 
 	# The default game file is the easy case: every field in it is one that
@@ -293,3 +294,43 @@ static func _one_file_a_game(t: TestReport) -> void:
 	t.check(GameFile.load_from(junk) == null and GameFile.last_error() != "", "a file that is not a ZIP is refused, saying why",
 		GameFile.last_error())
 	DirAccess.remove_absolute(junk)
+
+
+## A save never leaves less than it had (the review of 2026-12): an entry that cannot be read is left out, with its
+## name, and the rest saved; the old file is set aside until the new one is in; an old JSON beside a game file of the
+## same name does not take its place.
+static func _save_safety(t: TestReport) -> void:
+	t.group("game file: a save keeps what it can")
+	# An entry that could not be read is null (its script error says why); here one is made so by hand.
+	var w := GameFile.create_default()
+	var bad := String(w.items.keys()[0])
+	w.items[bad] = null
+	var dropped := GameFile._drop_unread(w)
+	t.check(not w.items.has(bad) and dropped == ["items/" + bad] and not w.items.values().has(null),
+		"an entry that cannot be read is left out, by name", str(dropped))
+	var odd := GameFile.create_default().to_json()
+	var odd_items: Dictionary = odd["blocks"]
+	odd_items["../outside"] = odd_items["cube"]
+	var safe := GameFile.from_json(odd)
+	t.check(safe != null and not safe.items.has("../outside") and safe.left_out.has("items/../outside")
+		and GameFile.safe_id("stone") and not GameFile.safe_id("a/b") and not GameFile.safe_id(".."),
+		"an id that is not a file's name is left out: an export writes nothing outside the game's folder")
+	var path := "user://test_save_safety.chargame"
+	GameFile.create_default().save_to(path)
+	var err := w.save_to(path)
+	var back := GameFile.load_from(path)
+	t.check(err.is_empty() and back != null and back.items.size() == w.items.size()
+		and not FileAccess.file_exists(path + ".old") and not FileAccess.file_exists(path + ".part"),
+		"the rest is saved whole, and nothing is left beside it", err)
+	DirAccess.remove_absolute(path)
+	var json := "user://test_save_safety.json"
+	var taken := "user://test_save_safety.chargame"
+	GameFile.create_default().save_to(taken)
+	var f := FileAccess.open(json, FileAccess.WRITE)
+	f.store_string(GameFile.create_default().to_text())
+	f.close()
+	var old := GameFile.load_from(json)
+	t.check(old != null and old.path == "user://test_save_safety 2.chargame",
+		"an old JSON beside a game file of its name is saved as another", old.path if old != null else "")
+	for gone in [json, taken]:
+		DirAccess.remove_absolute(gone)

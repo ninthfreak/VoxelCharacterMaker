@@ -750,10 +750,7 @@ func _announce_game() -> void:
 	_watch_game()
 	_validate_character()                            # the character may be one that is no longer there
 	refresh_character_pick()
-	game_replaced.emit()
-	var ws := _current()
-	if ws != null:
-		ws.on_shown()
+	game_replaced.emit()                             # every tab is stale: the one shown catches up now, once
 	_refresh_title()
 
 

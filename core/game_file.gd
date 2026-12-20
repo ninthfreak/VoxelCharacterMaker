@@ -224,6 +224,8 @@ var portraits: Dictionary = {}
 ## each is a file in the .chargame. Kept whole through Ctrl+Z (a picture is only ever added under a new key, and the
 ## materials name theirs), and only those a material names are saved.
 var textures: Dictionary = {}
+## What could not be read when it was opened, and was left out ("items/door"): the editor says so.
+var left_out: Array[String] = []
 
 ## Where it is saved to (a .chargame); and the file it was last read from or saved to, which for an older file opened
 ## and not yet saved is that file (the editor reopens it).
@@ -1463,8 +1465,37 @@ static func from_json(data: Dictionary) -> GameFile:
 						"pictures": _clean_pictures((raw as Dictionary).get("pictures", {})),    # 43
 						"eyes": _clean_eyes((raw as Dictionary).get("eyes", {}))}                 # 44
 
+	w.left_out = _drop_unread(w)
 	w.dirty = false
 	return w
+
+
+## Take out the entries a loader could not make (a value of the wrong kind in a hand-edited file leaves null): a save
+## would stop at them and write nothing (it refuses: save_to). Returns their names, "items/door", for the person.
+static func _drop_unread(w: GameFile) -> Array[String]:
+	var out: Array[String] = []
+	for section in ["items", "eye_sets", "characters", "archetypes", "materials"]:
+		var d: Dictionary = w.get(section)
+		for id in d.keys():
+			if d[id] == null:
+				d.erase(id)
+				out.append("%s/%s" % [section, id])
+	# What is written out under its id as a file's name must be one: the editor never makes another, a hand-edited
+	# file might ("../x" would write outside the game's folder).
+	for section in ["items", "materials", "sweep_icons", "sign_icons", "portraits", "clips"]:
+		var d: Dictionary = w.get(section)
+		for id in d.keys():
+			if not safe_id(String(id)):
+				d.erase(id)
+				out.append("%s/%s" % [section, id])
+	if not out.is_empty():
+		push_warning("left out, as they could not be read: %s" % ", ".join(out))
+	return out
+
+
+## Whether an id can be a file's name in the game's folder: no slashes, no "..", not hidden.
+static func safe_id(id: String) -> bool:
+	return not id.is_empty() and id.is_valid_filename() and not id.contains("..") and not id.begins_with(".")
 
 
 # ----------------------------------------------------------------------------------------------- the sweep board --
@@ -1708,7 +1739,7 @@ static func load_from(p_path: String) -> GameFile:
 			_last_error = "not a game file"
 			return null
 		old.clips = starter_clips()
-		old.path = as_chargame(p_path)
+		old.path = _free_path(as_chargame(p_path))     # never over a .chargame already made from it
 		old.on_disk = p_path
 		old.dirty = true
 		return old
@@ -1725,11 +1756,20 @@ static func load_from(p_path: String) -> GameFile:
 	var w := GameFile.from_json(parsed)
 	if w == null:
 		zip.close()
-		_last_error = "its %s is not a game file this version reads" % GAME_JSON
+		var version: Variant = (parsed as Dictionary).get("version", 0)
+		if (version is int or version is float) and int(version) > VERSION:
+			_last_error = "it was saved by a newer editor (game file version %d; this one reads up to %d)" \
+				% [int(version), VERSION]
+		else:
+			_last_error = "its %s is not a game file this version reads" % GAME_JSON
 		return null
 	for name in zip.get_files():
 		if name.begins_with(CLIPS_IN) and name.ends_with(".json"):
-			w.clips[name.trim_prefix(CLIPS_IN).get_basename()] = zip.read_file(name).get_string_from_utf8()
+			var clip := name.trim_prefix(CLIPS_IN).get_basename()
+			if safe_id(clip):
+				w.clips[clip] = zip.read_file(name).get_string_from_utf8()
+			else:
+				w.left_out.append("clips/" + clip)
 		elif name.begins_with(TEXTURES_IN) and name.ends_with(".png"):
 			w.textures[name.trim_prefix(TEXTURES_IN).get_basename()] = zip.read_file(name)
 		elif name.begins_with(SIGN_DRAWINGS_IN) and name.ends_with(".png"):
@@ -1739,6 +1779,16 @@ static func load_from(p_path: String) -> GameFile:
 	w.on_disk = p_path
 	w.dirty = false
 	return w
+
+
+## This path, or with " 2", " 3"... before its ending if a file is there already.
+static func _free_path(p_path: String) -> String:
+	var out := p_path
+	var n := 2
+	while FileAccess.file_exists(out):
+		out = "%s %d.%s" % [p_path.get_basename(), n, p_path.get_extension()]
+		n += 1
+	return out
 
 
 ## An older file's path as a .chargame beside it: "heroes.vxwardrobe.json" is "heroes.chargame".
@@ -1759,16 +1809,20 @@ func save_to(p_path: String = "") -> String:
 		return "no path to save to"
 	if not target.ends_with("." + EXTENSION):
 		target += "." + EXTENSION
+	var data := to_json()
+	if String(data.get("format", "")) != FORMAT or not data.has("items"):
+		return "the game could not be written out whole, so nothing was saved (the file on disk is as it was)"
 	var part := target + ".part"
 	var zip := ZIPPacker.new()
 	zip.compression_level = COMPRESSION
 	if zip.open(part) != OK:
 		return "could not write %s" % part
-	_add(zip, GAME_JSON, to_text())
+	_add(zip, GAME_JSON, JsonIO.to_text(data))
 	var ids := clips.keys()
 	ids.sort()
 	for id in ids:
 		_add(zip, CLIPS_IN + String(id) + ".json", String(clips[id]))
+	zip.compression_level = ZIPPacker.COMPRESSION_NONE   # a PNG is deflated already: again only costs time
 	for key in used_textures():
 		zip.start_file(TEXTURES_IN + key + ".png")
 		zip.write_file(textures[key])
@@ -1778,12 +1832,24 @@ func save_to(p_path: String = "") -> String:
 		zip.write_file(sign_drawings[key])
 		zip.close_file()
 	if zip.close() != OK:
+		DirAccess.remove_absolute(part)
 		return "could not finish writing %s" % part
-	if FileAccess.file_exists(target):
-		DirAccess.remove_absolute(target)
+	# the last save moved aside, not deleted, until the new one is in its place
+	var aside := target + ".old"
+	var had := FileAccess.file_exists(target)
+	if had:
+		DirAccess.remove_absolute(aside)
+		if DirAccess.rename_absolute(target, aside) != OK:
+			DirAccess.remove_absolute(part)
+			return "could not replace %s" % target.get_file()
 	var err := DirAccess.rename_absolute(part, target)
 	if err != OK:
+		if had:
+			DirAccess.rename_absolute(aside, target)
+		DirAccess.remove_absolute(part)
 		return "could not put %s in place (error %d)" % [target.get_file(), err]
+	if had:
+		DirAccess.remove_absolute(aside)
 	path = target
 	on_disk = target
 	dirty = false

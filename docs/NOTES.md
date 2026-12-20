@@ -6218,6 +6218,57 @@ says, in four steps. Calls and weak spots:
   board drew with a StandardMaterial3D before; the shader is its look (roughness 0.85) with the eyes added, so a
   board does not change when it is made haunted.
 
+## 4zzzzzzzzzzzz. A review round: bugs, oversights, speed (owner, 2026-12)
+
+The owner asked for "a good round looking for bugs, oversights, and opportunities to optimize". Five reviewers read
+one area each (the game's runtime pieces, the character at run time, the game file, the editor's state, the tests'
+speed); every finding was checked before it was fixed. Python geometry and the child were not looked at.
+
+**Fixed** (each has a check in the suite now):
+- *Saving*: a game file with an entry that could not be read (a hand-edited file, a wrong type) saved over the file
+  on disk with almost nothing in it. Now an entry that cannot be read is left out by name (`GameFile.left_out`, a
+  warning) and the rest is saved; a save that could not write the game out whole writes nothing. A save moves the
+  old file aside (`.old`) until the new one is in place, and puts it back on a failure. An old JSON opened beside a
+  `.chargame` of its name is saved as "name 2.chargame", not over it. A file from a newer editor says so.
+- *Saving speed*: pictures stored in the file (PNGs) are stored, not squeezed again: a big file saved in 0.24 s, not
+  2.55 s.
+- *Ids*: an id that cannot be a file's name ("../x", "a/b") is left out on opening (`GameFile.safe_id`), so an
+  export never writes outside the game's folder. The editor never makes one.
+- *The character at run time* (`GameCharacter`): a new face or expression no longer started a clip again, lost a
+  stopped clip's pose, or dropped the cached walk distance; `set_pose` stops the clip and says so (`animation` is
+  ""), and so does a clip that ends; an expression set before `setup` is kept; a failed `setup` leaves the game's
+  clips as they were; `cycle_distance` follows the character's scale.
+- *Signs and boards*: an idle sweep board did work every frame (Godot starts `_process` at ready); now a sign does
+  nothing until it is updated. A haunted board whose player is out of the scene for a while waits, rather than
+  logging an error each frame, and sets its look only when it changes. `PortraitBoard.split_at` no longer adds the
+  new piece to the parent itself: the caller does, as for both signs.
+- *Editor*: marking a palette kept resetting the chosen part (and on Objects the piece, spot, clip and playhead).
+  An edit by Claude left the shown tab's controls stale; an undo refreshed every tab and the shown one twice (about
+  120 ms; now the shown one once, the rest when next shown). Keep on the Portrait page, or by Claude, while an undo
+  or another file replaced the game: Claude's portrait went into the old game; the page's was dropped without a
+  word and left Keep grayed. Both now keep nothing and say so. The Portrait page could show an archetype other than
+  the one it paints (after one was deleted or renamed). The Animations tab's message line came and went.
+- *Claude's connection*: blocks and objects were called clothing (`get_item` said so), and `set_item`, `delete` and
+  `look` would act on them. They are "block" and "object" now, read but not changed or shown.
+- *Materials page*: a portrait's picture is a material, and the page could rename, delete or recolor it, breaking
+  the portrait. Those controls are grayed out for it, saying the Portrait page changes it.
+
+**Not fixed, for the owner** (ranked in the report to the owner, 2026-12-20):
+- A face, blink or hand change rebuilds the whole rig at run time (about 30 ms): the hair spring snaps back and
+  anything the game attached to a bone is freed. The fix (re-skin the meshes, keep the skeleton) is medium work.
+- Signs and boards free every child on a join or split, the game's own too (a collider): build into one child.
+- Pictures in an exported game have no mipmaps unless the game's import says so; the editor makes them. A line in
+  the copy-in notes, or `.import` files written with the export.
+- The sweep sound shares one player a sound, so overlapping clacks change each other's pitch.
+- A wrong-typed section (a list where a table belongs) still makes the whole file fail to open, with a script
+  error; reading each section defensively is medium work across `from_json`.
+- Export leaves files of deleted blocks, objects and materials in the game's folders (deleting files there is the
+  owner's call).
+- Speed: undo snapshots are deep copies (48 ms and about 8 MB each on a big file); the Archetypes tab builds every
+  person again after any edit elsewhere (1.25 s); a playing object clip rebuilds the view every frame; each sweep
+  sign is about 100 nodes with their own materials; Keep frames all 14 pictures of a shape in GDScript (2.7 s).
+- To check: whether a `.json` in an exported game is still text (`json/keep_as_text` is this project's setting).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

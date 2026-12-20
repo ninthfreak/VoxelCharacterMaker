@@ -381,16 +381,27 @@ func keep() -> void:
 		if img != null and s != "1x1":
 			bigger[s] = img.save_png_to_buffer()
 	_painting = false
-	if w != ws.editor.game_file:
-		return                                            # another file was opened meanwhile
+	if w != ws.editor.game_file:                         # undone, or another file opened, while it painted
+		refresh()
+		_status.text = "Not kept: the game file changed while it was painted (an undo, or another file). Keep again."
+		_paint_again()
+		return
 	open_id = w.keep_portrait(id, name, keep_who, keep_values, picture.save_png_to_buffer(), bigger, eyes)
 	ws.editor.commit("Keep portrait '%s'" % open_id, ws)
 	refresh()
+	_paint_again()
 	var blocks := ws.editor.blocks
 	if blocks != null:
 		ws.editor.show_tab(blocks.title())
 		blocks.held.select(BlockShape.PICTURE_PANEL)
 		blocks.show_material(open_id)
+
+
+# A change asked for a picture while Keep painted: paint it now.
+func _paint_again() -> void:
+	if _again:
+		_again = false
+		repaint()
 
 
 ## Show another shape (painted if it is not yet).
@@ -526,6 +537,9 @@ func refresh() -> void:
 	var w := ws.editor.game_file
 	if not open_id.is_empty() and not w.portraits.has(open_id):
 		open_id = NEW                                    # undone, or deleted
+	var kinds := w.archetype_ids()
+	if not archetype_id in kinds:                        # deleted, undone or renamed: the menu shows what is painted
+		archetype_id = kinds[0] if not kinds.is_empty() else ""
 	_guard += 1
 	var ids := w.portrait_ids()
 	Workspace.refill(_kept, [NEW] + ids, ["(new portrait)"] + ids, open_id)

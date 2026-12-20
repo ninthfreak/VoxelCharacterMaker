@@ -16,7 +16,7 @@ extends Node3D
 ##                                  the static sign keeps its left one's settings. The caller frees the other.
 ##   split_at(cell)                 the block in this cell (Vector2i: across, up) was broken; what is left stays
 ##                                  joined where the rules allow (from two by two: the other column, two tall, and a
-##                                  single block). Returns the new boards; this one becomes one of the pieces.
+##                                  single block). Returns the new boards, for the caller to add; this one becomes one of the pieces.
 ##   to_dict() / from_dict(d)       what the game saves
 ##   haunted = 1; follow(player)    the eyes follow the player (0, the default, still): owner, 2026-12, "At 1, the eyes
 ##                                  follow the player". The editor painted the eyes at Portrait.EYE_LOOKS from the
@@ -98,6 +98,7 @@ var haunted := 0:
 		_paint()
 var _face: MeshInstance3D
 var _target: Node3D
+var _look := -1.0                             # the frame last shown, so a still player costs nothing
 var _eye := {}                                 # the shown picture's eyes: "rect" (Rect2i), "face", "size" (Vector2i)
 
 
@@ -173,7 +174,12 @@ func _process(_delta: float) -> void:
 	if _eye.is_empty() or not is_instance_valid(_target):
 		set_process(false)                       # Godot starts it for any node with a _process: nothing to do
 		return
-	_material().set_shader_parameter("look", look_at_point(_target.global_position))
+	if not _target.is_inside_tree() or not is_inside_tree():
+		return                                   # the player is out of the scene for now: the eyes stay as they are
+	var look := look_at_point(_target.global_position)
+	if look != _look:
+		_look = look
+		_material().set_shader_parameter("look", look)
 
 
 # ---------------------------------------------------------------------------------------------------- joining
@@ -199,8 +205,8 @@ func join_right(right: PortraitBoard) -> bool:
 
 ## The block in this cell was broken. Two tall leaves one block (this board, moved up if the bottom went); two by two
 ## leaves the other column two tall (this board, moved across if its first column went) and the other block of the
-## broken column alone (a new board, returned, placed where it was under this one's parent). Breaking a single block
-## leaves this board as it is: the caller frees it. The pieces keep the portrait.
+## broken column alone (a new board, returned, placed where it was under this one's parent; the caller adds it there, as
+## for the signs). Breaking a single block leaves this board as it is: the caller frees it. The pieces keep the portrait.
 func split_at(cell: Vector2i) -> Array[PortraitBoard]:
 	var out: Array[PortraitBoard] = []
 	if not cell in cells() or shape == "1x1":
@@ -215,8 +221,6 @@ func split_at(cell: Vector2i) -> Array[PortraitBoard]:
 	lone.haunted = haunted
 	lone.follow(_target)
 	lone.transform = was * Transform3D(Basis(), cell_offset(Vector2i(cell.x, 1 - cell.y)))
-	if get_parent():
-		get_parent().add_child(lone)
 	shape = "1x2"
 	transform = was * Transform3D(Basis(), cell_offset(Vector2i(1 - cell.x, 0)))
 	_build()
@@ -443,8 +447,9 @@ func _paint() -> void:
 	m.set_shader_parameter("haunted", not _eye.is_empty())
 	_face.material_override = m
 	if not _eye.is_empty():
-		m.set_shader_parameter("look", look_at_point(_target.global_position) if is_instance_valid(_target) \
-			and is_inside_tree() else (Portrait.EYE_LOOKS.size() - 1) / 2.0)
+		_look = look_at_point(_target.global_position) if is_instance_valid(_target) and _target.is_inside_tree() \
+			and is_inside_tree() else (Portrait.EYE_LOOKS.size() - 1) / 2.0
+		m.set_shader_parameter("look", _look)
 	set_process(not _eye.is_empty() and is_instance_valid(_target))
 
 

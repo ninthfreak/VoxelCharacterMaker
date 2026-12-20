@@ -348,7 +348,10 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 
 	# colors are the object's: a palette, as a held item's
 	var red := phone.palettes.has("red")
+	tab.select_part(phone.parts.size() - 1)
 	tab.held.set_palette("red")
+	t.check(tab.part == phone.parts.size() - 1 and phone.parts.size() > 1,
+		"marking a palette keeps the part chosen", str(tab.part))
 	t.check(red and is_equal_approx((stage.colors["body"] as Color).r, ed.game_file.tones_for("telephone", "red",
 		"body")[1].r), "the view shows the palette chosen (the red telephone)")
 

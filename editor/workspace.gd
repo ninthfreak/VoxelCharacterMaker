@@ -116,9 +116,7 @@ func setup(p_editor: CharacterEditor) -> void:
 	_tabs.tab_changed.connect(func(_index: int) -> void:
 		section_changed.emit(section())
 		_on_section())
-	editor.game_replaced.connect(func() -> void:
-		refresh()
-		mark_stale())
+	editor.game_replaced.connect(mark_stale)     # a hidden tab catches up when it is next shown, the shown one now
 	# A tab that could not rebuild because it was not showing catches up as soon as it is: whatever order the
 	# window tells things in, a tab brought forward never shows what it had before, or nothing.
 	visibility_changed.connect(func() -> void:
@@ -645,7 +643,7 @@ func mark_stale() -> void:
 	_panels_stale = true
 	_dressed = []                        # the game file changed elsewhere: dress afresh (the key would say so too)
 	if is_visible_in_tree():
-		rebuild()
+		on_shown()                       # the controls as well as the view: Claude's edits land on the tab shown
 
 
 ## The shell calls this when the tab is brought forward.

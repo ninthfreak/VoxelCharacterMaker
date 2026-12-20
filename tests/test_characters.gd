@@ -11,6 +11,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_hair_and_eyes(t, library)
 	_file(t)
 	_game(t)
+	_game_states(t)
 
 
 ## A face accessory for the checks: the game file has none of its own since the long beard became the character's
@@ -805,3 +806,47 @@ static func _game(t: TestReport) -> void:
 	var missing := GameCharacter.new()
 	t.check(not missing.setup(w, "nobody") and missing.figure == null, "an id the game file does not have builds nothing")
 	missing.free()
+
+
+## What a character at run time keeps through a change of face, pose or clip (the review of 2026-12).
+static func _game_states(t: TestReport) -> void:
+	t.group("characters: a character at run time keeps its clip, pose and face")
+	var w := GameFile.create_default()
+	var root := Node3D.new()
+	var who := GameCharacter.new()
+	root.add_child(who)
+	who.set_expression("angry", "frown")
+	t.check(who.setup(w, "farmer") and who.lids == "angry" and who.mouth == "frown",
+		"an expression set before setup is kept")
+	who.play("walk", 0.0)
+	who.animator.advance(0.3)
+	who.set_pose(Poses.SITTING)
+	t.check(who.animation == "" and not who.animator.playing, "a pose stops the clip, and says so")
+	who.set_expression("closed")
+	t.check(not who.animator.playing, "a new face does not start the clip again")
+	who.play("walk", 0.0)
+	who.animator.advance(0.3)
+	who.stop()
+	var held := who.rig.current_pose()
+	who.set_expression("open")
+	t.check(held == who.rig.current_pose(), "a stopped clip's pose is kept through a new face")
+	var clips := MotionClips.names()
+	var other := GameCharacter.new()
+	root.add_child(other)
+	t.check(not other.setup(null, "nobody") and (clips.is_empty() or not Animations.clip(clips[0]).is_empty()),
+		"a failed setup leaves the game's clips as they were")
+	var at := func(step: int) -> float:
+		var c := w.character("farmer")
+		c.scale = step
+		var one := GameCharacter.new()
+		root.add_child(one)
+		one.setup(w, "farmer")
+		var d: float = one.cycle_distance("walk")
+		one.free()
+		return d
+	var small: float = at.call(-2)
+	var usual: float = at.call(0)
+	var big: float = at.call(2)
+	t.check(small < usual and usual < big and is_equal_approx(big / usual, LowpolyAssembler.scale_of(2)),
+		"a bigger character's step is longer by its scale", str([small, usual, big]))
+	root.free()

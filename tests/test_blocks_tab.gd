@@ -132,6 +132,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 		"New makes a block of one box filling the cell")
 
 	_materials(t, ed)
+	_portrait_material(t, ed)
 
 	# File > Export blocks and objects
 	var folder := ProjectSettings.globalize_path(OUT)
@@ -233,3 +234,26 @@ static func _materials(t: TestReport, ed: CharacterEditor) -> void:
 	tab.show_material("")
 	for f in [png_path, odd]:
 		DirAccess.remove_absolute(f)
+
+
+## A portrait's picture is a material, and only the Portrait page changes it (the review of 2026-12).
+static func _portrait_material(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: Blocks -- a portrait's material is the Portrait page's")
+	var tab := ed.blocks
+	var page := tab._materials
+	var png := Image.create(Portrait.SIZE, Portrait.SIZE, false, Image.FORMAT_RGBA8).save_png_to_buffer()
+	var id := ed.game_file.keep_portrait("", "Review portrait", {"character": "farmer"}, Portrait.clean({}), png)
+	ed.commit("Keep portrait", null)
+	tab.held.select(BlockShape.PICTURE_PANEL)
+	tab.show_material(id)
+	var steps: int = ed.history._entries.size()
+	t.check(page.chosen() != null and page.chosen().id == id and page._delete.disabled and page._color.disabled
+		and page._texture.disabled and not page._name.editable and page._delete.tooltip_text == MaterialsPanel.PORTRAIT_TIP,
+		"chosen, its settings are grayed out, saying where it is changed")
+	page.delete_material()
+	page.rename("something-else")
+	t.check(ed.game_file.materials.has(id) and ed.history._entries.size() == steps, "and nothing here changes it")
+	tab.show_material("stone")
+	t.check(not page._delete.disabled and page._delete.tooltip_text != MaterialsPanel.PORTRAIT_TIP,
+		"another material's are not")
+	ed.undo()

@@ -64,6 +64,10 @@ func main_page() -> String:
 func _build() -> void:
 	held = ItemSelection.make(editor, GarmentItem.OBJECT)
 	held.changed.connect(func() -> void:
+		if held.item_id == _reset_for:           # only its palette: the part (and piece, spot, clip) stay chosen
+			rebuild()
+			return
+		_reset_for = held.item_id
 		part = 0
 		also = []
 		piece_name = ""

@@ -122,6 +122,8 @@ var _material: ShaderMaterial = null
 ## the same, drawn from both sides: for hanging cloth, whose inside shows (lowpoly/picture.py draws it so too)
 var _cloth_material: ShaderMaterial = null
 var _pose: Dictionary = {}
+## the pose as it was given, before with_held: what a rebuild starts from (a grip let go does not stay on the arms)
+var _raw_pose: Dictionary = {}
 ## how far the current pose lowers the figure, in the asset files' units (LowpolyPose.drop)
 var _drop := 0.0
 ## the bare feet at rest (LowpolyPose.feet), for standing on the ground
@@ -268,7 +270,7 @@ func material() -> ShaderMaterial:
 ## Replace the whole figure, in this pose (part -> degrees), or in the pose it had.
 func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 	if pose != null:
-		_pose = (pose as Dictionary).duplicate()
+		_raw_pose = (pose as Dictionary).duplicate()
 	figure = p_figure
 	_clear()
 	scale = Vector3.ONE * (figure.scale if figure != null else 1.0)
@@ -325,7 +327,7 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 		add_child(glass_instance)
 		glass_instance.skin = skin
 		glass_instance.skeleton = NodePath("../Skeleton")
-	apply_pose_values(_pose)
+	apply_pose_values(_raw_pose)
 	rebuilt.emit()
 
 
@@ -404,6 +406,7 @@ func apply_pose(pose_name: String) -> void:
 ## Apply explicit Euler angles in degrees: part name -> Vector3. The cloth bones turn with the legs. While the figure
 ## holds an item in both hands, its held pose replaces the pose's angles for both arms and hands (with_held).
 func apply_pose_values(pose: Dictionary) -> void:
+	_raw_pose = pose
 	_pose = with_held(pose)
 	_laid_stale = true
 	_posed = PackedVector3Array()
@@ -503,6 +506,11 @@ func _make_cloth_mesh() -> ArrayMesh:
 
 func current_pose() -> Dictionary:
 	return _pose.duplicate()
+
+
+## The pose as it was given (apply_pose_values), without the held pose over it.
+func raw_pose() -> Dictionary:
+	return _raw_pose.duplicate()
 
 
 ## A pose with the figure's held pose over it (LowpolyFigure.held_pose): the arms that hold an item in both hands

@@ -111,7 +111,17 @@ static func _is_color(value: Variant, refs: bool = false) -> bool:
 	return value is String and (GameColors.has(String(value)) or (refs and GameColors.COLOR_REFERENCES.has(String(value))))
 
 
+## Blocks and objects are made on their own tabs; Claude's connection reads them (get_item) but does not change or
+## show them, as it writes only what its tools can show.
+const NOT_MINE := ["block", "object"]
+const NOT_MINE_SAID := "blocks and objects are made on their own tabs, not through this connection."
+
+
 func _kind_of(it: GarmentItem) -> String:
+	if it.is_block():
+		return "block"
+	if it.is_object():
+		return "object"
 	if it.is_parts_hat():
 		return "hat"
 	if it.is_held():
@@ -810,6 +820,8 @@ func _set_item(args: Dictionary) -> Dictionary:
 	var wrong: Array[String] = []
 	if not id.is_empty() and before == null:
 		wrong.append("There is no item '%s' (leave out id to make a new one)." % id)
+	elif before != null and _kind_of(before) in NOT_MINE:
+		wrong.append("'%s' is %s: %s" % [id, "a block" if before.is_block() else "an object", NOT_MINE_SAID])
 	elif before != null and _kind_of(before) != kind:
 		wrong.append("'%s' is a %s item, not %s: make a new one instead (leave out id)." % [id, _kind_of(before), kind])
 	if before == null and not (data.get("name", null) is String):
@@ -865,6 +877,8 @@ func _delete(args: Dictionary) -> Dictionary:
 			var it := w.item(id)
 			if it == null:
 				return answer("There is no item '%s'." % id, true)
+			if _kind_of(it) in NOT_MINE:
+				return answer("'%s' is %s: %s" % [id, "a block" if it.is_block() else "an object", NOT_MINE_SAID], true)
 			w.remove_item(id)
 			editor.commit(LABEL + "delete %s" % it.name)
 			editor.set_status_hint("Claude deleted %s" % it.name)
@@ -987,6 +1001,10 @@ func paint_portrait(job: Dictionary) -> Image:
 			if one == null:
 				return null
 			pictures[s] = one
+	if w != editor.game_file:                    # undone, or another file opened, while it painted: keep nothing
+		job["refused"] = ("The game file changed while the portrait was painted (an undo, or another file opened), "
+			+ "so nothing was kept or shown. Ask again.")
+		return null
 	var img: Image = pictures[shape]
 	var page := editor.preview.portrait
 	page.who_kind = "rolled" if who.has("archetype") else "character"
@@ -1043,7 +1061,7 @@ func _look(args: Dictionary) -> Dictionary:
 	if not who_id.is_empty() and w.character(who_id) == null:
 		return answer("There is no character '%s'." % who_id, true)
 	var it := w.item(item_id) if not item_id.is_empty() else null
-	if not item_id.is_empty() and (it == null or _kind_of(it) == "face_accessory"):
+	if not item_id.is_empty() and (it == null or _kind_of(it) == "face_accessory" or _kind_of(it) in NOT_MINE):
 		return answer("There is no clothing item, hat or held item '%s'." % item_id, true)
 	if not who_id.is_empty() and who_id != editor.character_id:
 		editor.select_character(who_id)

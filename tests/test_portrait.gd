@@ -301,6 +301,9 @@ static func _board(t: TestReport) -> void:
 	wall.add_child(one)
 	one.position = Vector3(3, 1, 0)
 	var left := one.split_at(Vector2i(0, 1))
+	t.check(left.size() == 1 and left[0].get_parent() == null, "the broken off piece is the caller's to add, as a sign's")
+	if left.size() == 1:
+		wall.add_child(left[0])
 	t.check(one.shape == "1x2" and one.position.is_equal_approx(Vector3(2, 1, 0)) and left.size() == 1
 		and left[0].shape == "1x1" and left[0].position.is_equal_approx(Vector3(3, 1, 0)) and left[0].get_parent() == wall
 		and left[0].portrait == "officer",
@@ -466,6 +469,10 @@ static func _haunted(t: TestReport) -> void:
 	var eye := b.eye_point()
 	t.check(is_equal_approx(eye.x, 0.5 - 102.0 / 256) and is_equal_approx(eye.y, 1.0 - 71.5 / 256)
 		and eye.z < 0.5, "the eyes' middle on the board, on the picture's front", str(eye))
+	holder.remove_child(player)
+	b._process(0.0)
+	t.check(b.is_processing(), "the player out of the scene for now: the eyes stay as they are, still following")
+	holder.add_child(player)
 	var mid := (looks.size() - 1) / 2.0
 	var ahead := b.look_at_point(b.transform * (eye + Vector3(0, 0, -3)))
 	var left := b.look_at_point(b.transform * (eye + Vector3(6, 0, -3)))          # the viewer's left: +x

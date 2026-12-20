@@ -911,6 +911,12 @@ game's name is its file's name ("Action Adventure.chargame" is the game Action A
 fine"): there is no name inside the file to disagree with it. File > New game starts one with the starter items, characters and the starter clips
 (`assets/lowpoly/animations/`); File > Open game opens one.
 
+**A save never leaves less than was there** (review, 2026-12). An entry that cannot be read (a hand-edited file, a
+wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is an id that
+cannot be a file's name (`GameFile.safe_id`: no slashes, no ".."), as exports write files under ids. A save writes
+beside the file first and moves the old one aside until the new one is in place; a game that could not be written
+out whole is not saved at all. Pictures in the file are stored as they are, not squeezed again.
+
 Everything else lives in that **one game file** (`game.json`): every item with its color roles and palettes, saved
 outfits, eye sets, **saved characters** (version 3), **held items** (version 4, section 7.5) and each garment's
 **layer** (version 5, section 7.2). Bodies, heads and
