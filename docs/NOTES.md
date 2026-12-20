@@ -6121,9 +6121,16 @@ drawings an icon** (over one drawing the sign roughens). Built as SPEC.md 7.12 s
 - **Its own drawings, the sweep board's names.** The sweep board keeps its pixel icons, drawn for 32 pixels; the
   static sign's are separate files of the same names, so neither is a shrunk or blown-up copy of the other. Nothing
   warns when a name is in one list and not the other (not asked for).
-- **A drawing says where paint goes; color is the sign's.** A ground for the sign and a paint for each slot, by name
-  from the 64. One paint a drawing: a two-color icon (a yellow diamond with a black mark) would be two drawings in
-  two slots, or a change to the file format. Raised with the owner; not built.
+- **A drawing says where paint goes; the colors are chosen.** Two colors a slot, by name from the 64: the paint
+  (foreground) and the ground (background). Built first with the ground for the whole sign and a paint a slot;
+  asked whether some icons need two colors, the owner: "Two colors need to be defined, the negative space and the
+  positive space. Background and foreground", and chose a ground for each slot too. A slot with no icon and a
+  ground of its own is a plain panel, kept (a sign of colored panels). A third color inside a drawing (a black mark
+  in a yellow diamond on a gray board) would be a change to the file format; not built.
+- **The lightness warning is on the sign's two colors only**, not on each slot's own (not chased).
+- **A hang seen once**: one full test run (2026-12) stopped in "archetypes tab: a kit made by hand", after the
+  static sign's tests and in code they do not touch; the run after it passed whole. Not chased; if it comes back, look
+  at what that test types into (keys go where the focus is).
 - **The look is the sign's**, not a slot's, so a joined sign is all stenciled or all painted. The joined sign takes
   the left one's ground, paint and look; a part in another layout joins blank.
 - **Drawings in the .chargame as PNGs**, by the hash of their bytes, as the materials' pictures (`textures/`): JSON

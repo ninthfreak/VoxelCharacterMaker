@@ -145,8 +145,8 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   and calls `set_icon(slot, name)`.
 - **The static sign** (owner, 2026-12; SPEC.md section 7.12): a painted board sign, joined and split as the sweep
   board, with no mechanism, in its slots. It shows the same icon names drawn finer, two drawings an icon (stenciled
-  and hand painted; the sign's look picks), each only where paint goes: the colors (a ground for the sign, a paint
-  a slot) are chosen by name. A runtime piece (`runtime/static_sign.gd`, `sign_icons.gd`, `sign_paint.gdshader`); no
+  and hand painted; the sign's look picks), each only where paint goes: two colors chosen by name, the paint
+  (foreground) and the ground (background), the sign's or a slot's own. A runtime piece (`runtime/static_sign.gd`, `sign_icons.gd`, `sign_paint.gdshader`); no
   Python twin. Its drawings are PNGs brought in on the Misc tab's Static sign page and kept in the .chargame
   (`sign_drawings/`); exported as `sign_board.json`, `sign_icons.json` and `sign_icons/<look>/<id>.png`.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),

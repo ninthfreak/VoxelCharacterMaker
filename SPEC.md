@@ -1563,16 +1563,19 @@ in three steps: the sign, the icons in the game file with the export, and a page
 - **Slots** are the sweep board's: small (two rows of two a block, numbered along the top row across the whole
   sign, then the bottom) or large (one a block). An icon is drawn square in the middle of its slot (a large slot is
   1 by 0.9 m, so 0.9 m square); the ground shows round it.
-- **Colors** by name from the game's 64: the sign's **ground** (default cool gray 4) and **paint** (warm gray 1);
-  each slot may have a paint of its own. One shader a slot mixes the ground and the paint by the drawing's alpha;
-  nothing is done a frame.
-- **Calls**: `set_icons(ids, layout, colors)` (a color a slot, "" for the sign's), `set_icon(slot, id, color)`,
-  `set_look(look)`, `set_colors(ground, paint)`, `clear()`, `icon_at`, `color_at`, `paint_of`, `slot_on_ray`.
+- **Colors** by name from the game's 64, two to a slot (owner: "Two colors need to be defined, the negative space and
+  the positive space. Background and foreground."): the **paint** where the drawing is and the **ground** round it.
+  The sign has one of each (default warm gray 1 on cool gray 4), and each slot may have its own paint, its own
+  ground, or both; a slot with no icon and a ground of its own is a plain panel of that color, filling its slot. One
+  shader a slot mixes the two by the drawing's alpha; nothing is done a frame.
+- **Calls**: `set_icons(ids, layout, paints, grounds)` (a color a slot, "" for the sign's), `set_icon(slot, id,
+  paint, ground)`, `set_look(look)`, `set_colors(ground, paint)`, `clear()`, `icon_at`, `color_at` and `paint_of`
+  (a slot's own paint, and the one it shows), `ground_at` and `ground_of`, `slot_on_ray`.
   A name not in the roster shows blank.
 - **Joining**: up to `max_merge` (16) blocks, never upward; the joined sign is one board in the left one's ground,
   paint and look; each block keeps its icons and their colors if the other sign is in the same layout, and is blank
-  if not. **Splitting** gives each part its blocks' icons. **Saving**: `to_dict()` / `from_dict()` (blocks, layout,
-  icons, colors, ground, paint, look).
+  if not. **Splitting** gives each part its blocks' icons and colors. **Saving**: `to_dict()` / `from_dict()` (blocks,
+  layout, icons, colors, grounds, ground, paint, look; a sign saved before grounds loads with none of its own).
 - **Icons**: the same names as the sweep board's, drawn finer. **Two drawings an icon** (owner's choice), one a
   look; an icon drawn only one way shows that drawing in either look. A drawing is a PNG, black where paint goes, its
   alpha how much: square, 16 to 1024 pixels, **256 asked for**. A PNG brought in with see-through pixels paints where
@@ -1582,10 +1585,10 @@ in three steps: the sign, the icons in the game file with the export, and a page
 - **In the game file** (version 40): `sign_board` ({ground, paint, look}) and `sign_icons` ({id: {look: key}}), each
   drawing a PNG in the .chargame, `sign_drawings/<key>.png`, kept through Ctrl+Z as the material pictures are.
 - **In the editor**: the Misc tab's **Static sign** page shows a sign in the view (the bar above it grayed, saying
-  why). **Try it** (not saved): its length (1 to 16), small or large icons, the paint a click puts (the sign's, or a
-  color of its own: a square of it beside its name, a click opens the chart; Sign's goes back) and Clear; a click on
-  a slot puts the chosen icon there in that paint (the pointer says which slot, what is there and what a click
-  does). **In the game** (saved, one undo step each): the look (Stencil, Painted), the ground and the paint, and how
+  why). **Try it** (not saved): its length (1 to 16), small or large icons, the paint and the ground a click puts
+  (each the sign's, or a color of its own: a square of it beside its name, a click opens the chart; Sign's goes back)
+  and Clear; a click on a slot puts the chosen icon there in those colors, Blank with a ground of its own a plain
+  panel (the pointer says which slot, what is there and what a click does). **In the game** (saved, one undo step each): the look (Stencil, Painted), the ground and the paint, and how
   far apart the two are in lightness (under 30% is said to be hard to read). **Icons**: a tile each, its drawing for
   the sign's look in the sign's colors over its name (the whole name and which drawings it has on hover), Blank
   first; **Import stencil PNGs…** and **Import painted PNGs…** (many at once, one undo step; a PNG of a name there

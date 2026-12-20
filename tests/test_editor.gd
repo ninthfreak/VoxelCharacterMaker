@@ -1056,14 +1056,16 @@ static func _misc_sign(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(sign.blocks == 2 and pg._blocks[1].button_pressed and pg._layout[0].button_pressed and pg._look[0].button_pressed
 		and (pg._tiles["arrow"] as Button).button_pressed and pg._colors["ground"].text == "cool gray 4"
 		and pg._colors["paint"].text == "warm gray 1" and pg._colors["brush"].text == "the sign's (warm gray 1)"
-		and pg._brush_own.disabled and pg._heading.text == "Icons (3)" and pg._contrast.text.contains("easy"),
+		and pg._brush_own.disabled and pg._colors["brush_ground"].text == "the sign's (cool gray 4)"
+		and pg._ground_own.disabled and pg._heading.text == "Icons (3)" and pg._contrast.text.contains("easy"),
 		"two blocks, small icons, stenciled, Arrow to put in the sign's paint; the ground and paint each a square beside "
 		+ "its name; the three starters", pg._colors["brush"].text)
 	_lay_out(misc)
 	var reach := true
 	for b in pg._blocks + pg._look:
 		reach = reach and TestArchetypeEditor._reachable(ed, b)
-	t.check(reach and TestArchetypeEditor._reachable(ed, pg._colors["paint"]),
+	t.check(reach and TestArchetypeEditor._reachable(ed, pg._colors["paint"])
+		and TestArchetypeEditor._reachable(ed, pg._colors["brush_ground"]),
 		"at the app's own window size the page's controls are in the window")
 
 	TestArchetypeEditor._click(ed, pg._tiles["circle"])
@@ -1074,13 +1076,32 @@ static func _misc_sign(t: TestReport, ed: CharacterEditor) -> void:
 	misc.view.thing_hovered.emit(at, Vector3(0, 0, 1))
 	var said: String = misc.view.get("_readout").text
 	misc.view.thing_clicked.emit(at, Vector3(0, 0, 1))
-	t.check(said == "Slot 7: blank. Click: put circle in red 2" and pg.slots.size() == 7 and pg.slots[6] == "circle"
+	t.check(said == "Slot 7: blank on cool gray 4. Click: put circle in red 2 on cool gray 4" and pg.slots.size() == 7 and pg.slots[6] == "circle"
 		and sign.icon_at(6) == "circle" and sign.paint_of(6) == "red 2" and not pg._brush_own.disabled,
 		"circle in red 2 chosen; over a slot the pointer says what a click does; clicked, it is painted there", said)
 	TestArchetypeEditor._click(ed, pg._brush_own)
 	pg.put_icon(0)
 	t.check(sign.icon_at(0) == "circle" and sign.color_at(0) == "" and pg._colors["brush"].text.begins_with("the sign's"),
 		"Sign's clicked: the next is put in the sign's paint")
+	TestArchetypeEditor._click(ed, pg._colors["brush_ground"])
+	ed.color_chart.choose("flame 5")
+	pg.put_icon(1)
+	t.check(sign.icon_at(1) == "circle" and sign.ground_of(1) == "flame 5" and sign.ground_of(0) == "cool gray 4"
+		and pg._colors["brush_ground"].text == "flame 5" and not pg._ground_own.disabled,
+		"Ground put, flame 5 chosen: the next slot is put on a ground of its own (the background)")
+	TestArchetypeEditor._click(ed, pg._tiles[""])
+	pg.put_icon(3)
+	misc.view.thing_hovered.emit(Vector3(0.5 - 1.75, 0.7, StaticSign.FACE_Z - 2.0), Vector3(0, 0, 1))
+	said = misc.view.get("_readout").text
+	t.check(sign.icon_at(3) == "" and sign.ground_of(3) == "flame 5" and pg.slots.size() == 7
+		and said == "Slot 4: blank on flame 5. Click: nothing changes", "Blank with a ground of its own: a plain "
+		+ "panel of that color", said)
+	pg.put_icon(3)
+	TestArchetypeEditor._click(ed, pg._ground_own)
+	pg.put_icon(3)
+	t.check(sign.ground_of(3) == "cool gray 4" and pg._ground_own.disabled
+		and pg._colors["brush_ground"].text.begins_with("the sign's"), "Sign's clicked: the sign's ground again")
+	TestArchetypeEditor._click(ed, pg._tiles["circle"])
 	var last_edit := ed.history.undo_label()
 	TestArchetypeEditor._click(ed, pg._blocks[2])
 	t.check(sign.blocks == 3 and sign.icon_at(0) == "circle" and ed.history.undo_label() == last_edit,

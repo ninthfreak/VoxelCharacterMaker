@@ -5,8 +5,9 @@ extends RefCounted
 ## The Misc tab's Static sign page (StaticSign; owner, 2026-12; SPEC.md section 7.12): the view shows a sign in place of
 ## the character.
 ##
-##   Try it (not saved)   its length in blocks, small or large icons, the paint a click puts (the sign's, or a color of
-##                        its own) and Clear; a click on a slot of the sign puts the chosen icon there
+##   Try it (not saved)   its length in blocks, small or large icons, the paint and the ground a click puts (the
+##                        sign's, or a color of its own) and Clear; a click on a slot of the sign puts the chosen icon
+##                        there
 ##   In the game          saved in the game file (GameFile.sign_board), exported as sign_board.json: the look (stencil
 ##                        or painted), the ground color and the paint color
 ##   Icons                the icons (GameFile.sign_icons) as tiles, each its drawing for the sign's look in the sign's
@@ -30,22 +31,25 @@ const CONTRAST := 0.3
 
 var ws: MiscWorkspace
 
-## What is tried on the sign (not saved): its length, the layout, the icon and paint a click puts ("" for none, and for
-## the sign's paint), and each slot's icon and color.
+## What is tried on the sign (not saved): its length, the layout, the icon, paint and ground a click puts ("" for
+## none, and for the sign's colors), and each slot's icon and colors.
 var try_blocks := 2
 var try_layout := SweepIcons.SMALL
 var brush := "arrow"
 var brush_color := ""
+var brush_ground := ""
 var slots: Array[String] = []
 var slot_colors: Array[String] = []
+var slot_grounds: Array[String] = []
 ## The sign shown: made on the first visit, and kept.
 var sign: StaticSign = null
 
 var _blocks: Array[Button] = []
 var _layout: Array[Button] = []
 var _look: Array[Button] = []
-var _colors := {}                    ## "ground", "paint", "brush" -> its button
+var _colors := {}                    ## "ground", "paint", "brush", "brush_ground" -> its button
 var _brush_own: Button = null        ## back to the sign's paint
+var _ground_own: Button = null       ## back to the sign's ground
 var _contrast: Label = null
 var _heading: Label = null
 var _buttons := {}                   ## "stencil", "painted", "export", "delete"
@@ -78,15 +82,12 @@ func build() -> void:
 		func(i: int) -> void: set_try_blocks(i + 1))
 	_layout = ws._choices(body, "Icons", ["Small", "Large"], "Small: two rows of two icons a block. Large: one icon "
 		+ "a block.", func(i: int) -> void: set_try_layout([SweepIcons.SMALL, SweepIcons.LARGE][i]))
-	var paint_line := HBoxContainer.new()
-	var brush_button := _color_button("The paint a click puts with the icon: the sign's paint, or a color of its own "
-		+ "(the game can give any slot its own).", "brush", "Paint put")
-	paint_line.add_child(brush_button)
-	_brush_own = Button.new()
-	_brush_own.text = "Sign's"
-	_brush_own.pressed.connect(func() -> void: set_brush_color(""))
-	paint_line.add_child(_brush_own)
-	ws.row(body, "Paint put", paint_line)
+	_brush_own = _brush_row(body, "Paint put", "brush", "The paint a click puts, where the icon is drawn (the "
+		+ "foreground): the sign's paint, or a color of its own (the game can give any slot its own).",
+		func() -> void: set_brush_color(""))
+	_ground_own = _brush_row(body, "Ground put", "brush_ground", "The ground a click puts, round the icon (the "
+		+ "background): the sign's ground, or a color of its own (the game can give any slot its own). With Blank "
+		+ "chosen, a click makes a plain panel of it.", func() -> void: set_brush_ground(""))
 	ws._button_row(body, [["Clear", clear_sign, "Empty every slot."]])
 
 	ws._subheading(body, "In the game")
@@ -94,8 +95,10 @@ func build() -> void:
 		"Written as sign_board.json beside shapes/, materials/ and objects/: the settings a sign is made with.")
 	_look = ws._choices(body, "Look", ["Stencil", "Painted"], "Stencil: precise, as if sprayed through a stencil. "
 		+ "Painted: by hand. Each icon is drawn for each.", func(i: int) -> void: set_sign("look", SignIcons.LOOKS[i]))
-	ws.row(body, "Ground", _color_button("The board's color, behind the icons.", "ground", "Static sign ground"))
-	ws.row(body, "Paint", _color_button("The icons' color, in a slot without its own.", "paint", "Static sign paint"))
+	ws.row(body, "Ground", _color_button("The color round the icons (the background), in a slot without its own.",
+		"ground", "Static sign ground"))
+	ws.row(body, "Paint", _color_button("The icons' color (the foreground), in a slot without its own.", "paint",
+		"Static sign paint"))
 	_contrast = ws.note(body, "")
 	_contrast.tooltip_text = ("How far apart the ground and the paint are in lightness alone, so that the sign reads "
 		+ "for every eye, color blind or not. Under %d%% is hard to read." % roundi(CONTRAST * 100.0))
@@ -139,24 +142,43 @@ func build() -> void:
 	ws.add_child(_save)
 
 
+## A color a click puts, with Sign's beside it to go back to the sign's; Sign's is returned.
+func _brush_row(body: Control, label: String, key: String, tip: String, back: Callable) -> Button:
+	var line := HBoxContainer.new()
+	line.add_child(_color_button(tip, key, label))
+	var own := Button.new()
+	own.text = "Sign's"
+	own.pressed.connect(back)
+	line.add_child(own)
+	ws.row(body, label, line)
+	return own
+
+
 func _color_button(tip: String, key: String, title: String) -> Button:
 	var button := Button.new()
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.tooltip_text = tip
 	button.pressed.connect(func() -> void:
-		var now := _brush_shown() if key == "brush" else String(ws.editor.game_file.sign_board[key])
+		var now := _shown(key)
 		ws.editor.pick_color(button, now, func(name: String) -> void:
 			if key == "brush":
 				set_brush_color(name)
+			elif key == "brush_ground":
+				set_brush_ground(name)
 			else:
 				set_sign(key, name), [], title, ws.column))
 	_colors[key] = button
 	return button
 
 
-## The paint a click puts, by name: its own, or the sign's.
-func _brush_shown() -> String:
-	return brush_color if not brush_color.is_empty() else String(ws.editor.game_file.sign_board.paint)
+## The color a button shows, by name: a setting of the sign, or what a click puts (its own, or the sign's).
+func _shown(key: String) -> String:
+	var board := ws.editor.game_file.sign_board
+	if key == "brush":
+		return brush_color if not brush_color.is_empty() else String(board.paint)
+	if key == "brush_ground":
+		return brush_ground if not brush_ground.is_empty() else String(board.ground)
+	return String(board[key])
 
 
 func refresh() -> void:
@@ -167,12 +189,16 @@ func refresh() -> void:
 	MiscWorkspace._press(_look, SignIcons.LOOKS.find(String(board.look)))
 	for key in _colors:
 		var button: Button = _colors[key]
-		var name := _brush_shown() if key == "brush" else String(board[key])
+		var name := _shown(key)
+		var signs: bool = (key == "brush" and brush_color.is_empty()) or (key == "brush_ground" and brush_ground.is_empty())
 		button.icon = EditorPanel.swatch(GameColors.color(name))
-		button.text = ("the sign's (%s)" % name) if key == "brush" and brush_color.is_empty() else name
+		button.text = ("the sign's (%s)" % name) if signs else name
 	_brush_own.disabled = brush_color.is_empty()
 	_brush_own.tooltip_text = ("A click puts the sign's paint already." if brush_color.is_empty()
 		else "Put the sign's paint, not a color of the slot's own.")
+	_ground_own.disabled = brush_ground.is_empty()
+	_ground_own.tooltip_text = ("A click puts the sign's ground already." if brush_ground.is_empty()
+		else "Put the sign's ground, not a color of the slot's own.")
 	var apart := absf(GameColors._oklab(GameColors.color(String(board.ground))).x
 		- GameColors._oklab(GameColors.color(String(board.paint))).x)
 	_contrast.text = ("Lightness %d%% apart: easy to read." if apart > CONTRAST
@@ -283,6 +309,12 @@ func set_brush_color(name: String) -> void:
 	ws.refresh()
 
 
+## The ground a click puts: a color's name, or "" for the sign's.
+func set_brush_ground(name: String) -> void:
+	brush_ground = name if GameColors.has(name) else ""
+	ws.refresh()
+
+
 ## Read PNGs as drawings for a look, each given to the icon named after its file (a new icon, or one there). One undo
 ## step for them all. Says what was read, and what was not and why. How many were read.
 func import_drawings(paths: PackedStringArray, look: String) -> int:
@@ -356,7 +388,7 @@ func delete_icon() -> void:
 	ws.editor.commit("Delete sign icon %s" % old, ws)
 	ws.refresh()
 	if sign != null:
-		sign.set_icons(slots, try_layout, slot_colors)
+		sign.set_icons(slots, try_layout, slot_colors, slot_grounds)
 
 
 func _ask(look: String) -> void:
@@ -386,11 +418,11 @@ func ready() -> void:
 	_use_roster()
 	if sign == null:
 		sign = StaticSign.make(try_blocks, board)
-		sign.set_icons(slots, try_layout, slot_colors)
+		sign.set_icons(slots, try_layout, slot_colors, slot_grounds)
 		return
 	if sign.blocks != try_blocks:
 		sign.configure(board, try_blocks)
-		sign.set_icons(slots, try_layout, slot_colors)
+		sign.set_icons(slots, try_layout, slot_colors, slot_grounds)
 		return
 	sign.set_look(String(board.look))
 	if sign.settings.ground != board.ground or sign.settings.paint != board.paint:
@@ -433,36 +465,41 @@ func set_try_layout(layout: String) -> void:
 	try_layout = layout
 	slots.clear()                                       # a small icon's slot is no large one's
 	slot_colors.clear()
+	slot_grounds.clear()
 	if sign != null:
-		sign.set_icons(slots, try_layout, slot_colors)
+		sign.set_icons(slots, try_layout, slot_colors, slot_grounds)
 	ws.refresh()
 	ws.rebuild()
 
 
-## Put the chosen icon and paint in a slot.
+## Put the chosen icon, paint and ground in a slot (Blank with a ground of its own: a plain panel).
 func put_icon(slot: int) -> void:
 	if slot < 0 or slot >= SweepIcons.slots(try_layout, try_blocks):
 		return
 	while slots.size() <= slot:
 		slots.append("")
 		slot_colors.append("")
+		slot_grounds.append("")
 	slots[slot] = brush
 	slot_colors[slot] = brush_color if not brush.is_empty() else ""
+	slot_grounds[slot] = brush_ground
 	_trim()
 	if sign != null:
-		sign.set_icons(slots, try_layout, slot_colors)
+		sign.set_icons(slots, try_layout, slot_colors, slot_grounds)
 	show_status()
 
 
 func _trim() -> void:
-	while not slots.is_empty() and slots[-1].is_empty():
+	while not slots.is_empty() and slots[-1].is_empty() and slot_grounds[-1].is_empty():
 		slots.pop_back()
 		slot_colors.pop_back()
+		slot_grounds.pop_back()
 
 
 func clear_sign() -> void:
 	slots.clear()
 	slot_colors.clear()
+	slot_grounds.clear()
 	if sign != null:
 		sign.clear()
 	show_status()
@@ -491,10 +528,12 @@ func on_hover(from: Vector3, along: Vector3) -> void:
 		ws.view.show_thing_hover("")
 		return
 	var there := slots[slot] if slot < slots.size() else ""
-	var there_paint := sign.paint_of(slot)
-	var now := "blank" if there.is_empty() else "%s in %s" % [there, there_paint]
-	var put := "blank it" if brush.is_empty() else "put %s in %s" % [brush, _brush_shown()]
-	var same := there == brush and (brush.is_empty() or sign.color_at(slot) == brush_color)
+	var now := ("blank" if there.is_empty() else "%s in %s" % [there, sign.paint_of(slot)]) + (
+		" on %s" % sign.ground_of(slot))
+	var put := ("blank it" if brush.is_empty() else "put %s in %s" % [brush, _shown("brush")]) + (
+		" on %s" % _shown("brush_ground"))
+	var same := (there == brush and (brush.is_empty() or sign.color_at(slot) == brush_color)
+		and sign.ground_at(slot) == brush_ground)
 	ws.view.show_thing_hover("Slot %d: %s. Click: %s" % [slot + 1, now, "nothing changes" if same else put])
 
 

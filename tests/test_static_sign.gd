@@ -77,6 +77,22 @@ static func _colors_and_looks(t: TestReport) -> void:
 	t.check(s.paint_of(1) == "warm gray 1" and s.paint_of(0) == "red 2"
 		and _material(s, 1).get_shader_parameter("ground") == GameColors.color("cool gray 4"),
 		"new sign colors reach the slots without their own")
+	# Each slot's own background (owner: "Two colors need to be defined ... Background and foreground").
+	s.set_icon(1, "cross", "", "flame 5")
+	t.check(s.ground_of(1) == "flame 5" and s.ground_of(0) == "cool gray 4" and s.paint_of(1) == "warm gray 1"
+		and _material(s, 1).get_shader_parameter("ground") == GameColors.color("flame 5")
+		and _material(s, 0).get_shader_parameter("ground") == GameColors.color("cool gray 4"),
+		"a slot's own ground, else the sign's")
+	s.set_icon(3, "", "", "blue 1")
+	t.check(s.icons.size() == 4 and s.ground_of(3) == "blue 1"
+		and _material(s, 3).get_shader_parameter("has_drawing") == false
+		and _material(s, 3).get_shader_parameter("ground") == GameColors.color("blue 1"),
+		"a blank slot with a ground of its own is a plain panel, kept", str(s.icons))
+	s.set_icon(3, "")
+	t.check(s.icons.size() == 2, "blank in the sign's ground, it is trimmed", str(s.icons))
+	s.set_icons([], SweepIcons.SMALL, [], ["", "", "red 2"])
+	t.check(s.ground_of(2) == "red 2" and s.icons.size() == 3, "set_icons takes grounds past the icons")
+	s.set_icons(["arrow", "cross"])
 	var stencil: Texture2D = _material(s, 0).get_shader_parameter("drawing")
 	s.set_look(SignIcons.PAINTED)
 	var painted: Texture2D = _material(s, 0).get_shader_parameter("drawing")
@@ -98,14 +114,16 @@ static func _join_and_split(t: TestReport) -> void:
 	var a := StaticSign.make(1, {"ground": "white"})
 	a.set_icons(["arrow", "cross", "circle", ""], SweepIcons.SMALL, ["red 2"])
 	var b := StaticSign.make(2, {"ground": "blue 1"})
-	b.set_icons(["circle", "", "", "", "", "arrow", "", "cross"], SweepIcons.SMALL, ["", "", "", "", "", "blue 2"])
+	b.set_icons(["circle", "", "", "", "", "arrow", "", "cross"], SweepIcons.SMALL, ["", "", "", "", "", "blue 2"],
+		["", "", "", "", "", "", "", "flame 5"])
 	t.check(a.join(b), "two signs side by side join")
 	b.free()
 	# Small slots of three blocks: top row 0..5, bottom row 6..11. a's were 0, 1 (top) and 2 (bottom left); b's top
 	# 0..3 and bottom 4..7.
 	t.check(a.blocks == 3 and a.icon_at(0) == "arrow" and a.icon_at(1) == "cross" and a.icon_at(6) == "circle"
 		and a.icon_at(2) == "circle" and a.icon_at(9) == "arrow" and a.icon_at(11) == "cross"
-		and a.color_at(0) == "red 2" and a.color_at(9) == "blue 2", "each block keeps its icons and colors", str(a.icons))
+		and a.color_at(0) == "red 2" and a.color_at(9) == "blue 2" and a.ground_at(11) == "flame 5"
+		and a.ground_of(9) == "white", "each block keeps its icons and colors", str(a.icons))
 	t.check(a.settings.ground == "white" and a.get_node_or_null("Slot11") != null,
 		"the joined sign is one board in the left one's ground")
 	var c := StaticSign.make(15)
@@ -116,7 +134,7 @@ static func _join_and_split(t: TestReport) -> void:
 		"broken at the middle, the left keeps its block", str(a.icons))
 	# The broken block held the arrow; the right part is the last block, with its cross bottom right.
 	t.check(right != null and right.blocks == 1 and right.icons == (["", "", "", "cross"] as Array[String])
-		and is_equal_approx(right.position.x, -2.0),
+		and right.ground_at(3) == "flame 5" and is_equal_approx(right.position.x, -2.0),
 		"the right part is a sign of its own where it was", str(right.icons if right else []))
 	right.free()
 	var d := StaticSign.make(1)
@@ -140,16 +158,19 @@ static func _join_and_split(t: TestReport) -> void:
 
 static func _saving(t: TestReport) -> void:
 	var s := StaticSign.make(2, {"look": SignIcons.PAINTED})
-	s.set_icons(["arrow", "cross"], SweepIcons.LARGE, ["", "red 2"])
+	s.set_icons(["arrow", "cross"], SweepIcons.LARGE, ["", "red 2"], ["flame 5"])
 	s.set_colors("white", "blue 1")
 	var saved := JSON.parse_string(JSON.stringify(s.to_dict())) as Dictionary
 	var back := StaticSign.make(1)
 	t.check(back.from_dict(saved), "a saved sign loads")
 	t.check(back.blocks == 2 and back.layout == SweepIcons.LARGE and back.icons == s.icons and back.colors == s.colors
+		and back.grounds == s.grounds and back.ground_of(0) == "flame 5"
 		and back.look() == SignIcons.PAINTED and back.settings.ground == "white" and back.settings.paint == "blue 1",
 		"as it was", str(back.to_dict()))
 	t.check(back.get_node_or_null("Slot1") != null and back.get_node_or_null("Slot2") == null, "drawn at its length")
 	t.check(not back.from_dict({"blocks": 40}), "a sign longer than max_merge is refused")
+	t.check(back.from_dict({"blocks": 1, "icons": ["arrow"]}) and back.ground_of(0) == "white"
+		and back.grounds == (["" ] as Array[String]), "a sign saved before grounds loads", str(back.grounds))
 	s.free()
 	back.free()
 

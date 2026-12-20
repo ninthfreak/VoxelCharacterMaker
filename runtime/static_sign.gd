@@ -4,16 +4,19 @@ extends Node3D
 ## A static sign: a painted board, placed like a block, and blocks of it side by side join into one sign (owner,
 ## 2026-12: "a static version of the sweep sign, where if you put them together they form a big sign"; SPEC.md
 ## section 7.12). It has no mechanism. It shows the sweep board's icons by the same names, drawn finer (SignIcons),
-## in the same slots, the paint in a color chosen for each slot on a ground color for the whole sign. It is
+## in the same slots, in two colors: the paint where the drawing is (the foreground) and the ground round it (the
+## background), the sign's, or each slot's own (owner, 2026-12: "Two colors need to be defined, the negative space and
+## the positive space. Background and foreground."). It is
 ## stenciled or hand painted (its look): each icon is drawn for each look. A game copies this file, sign_icons.gd,
 ## sign_paint.gdshader and sweep_icons.gd (for the slots) in.
 ##
 ##   StaticSign.make(3)             a sign three blocks long, with the default settings (or make(3, {...}))
-##   set_icons(["arrow", "cross"], SweepIcons.SMALL, ["", "red 2"])   icons by id in a layout, and the paint color
-##                                  of each by name ("" or none: the sign's paint color)
-##   set_icon(3, "fire_hazard", "red 2")   one slot's icon and color, the others as they were
+##   set_icons(["arrow", "cross"], SweepIcons.SMALL, ["", "red 2"], ["blue 1"])   icons by id in a layout, the
+##                                  paint of each and its ground by name ("" or none: the sign's)
+##   set_icon(3, "fire_hazard", "red 2", "flame 5")   one slot's icon, paint and ground, the others as they were
+##                                  (a slot with no icon and a ground of its own is a plain panel of that color)
 ##   set_look(SignIcons.PAINTED)    stenciled or hand painted
-##   set_colors("white", "blue 1")  the ground and the paint color slots without their own take
+##   set_colors("white", "blue 1")  the ground and the paint the slots without their own take
 ##   clear()                        no icons
 ##   join(right) / split_at(block)  as the sweep board's: the joined sign is one board, with this one's ground, paint
 ##                                  and look
@@ -44,7 +47,8 @@ var settings: Dictionary = DEFAULTS.duplicate()
 var blocks := 1
 var layout: String = SweepIcons.SMALL
 var icons: Array[String] = []
-var colors: Array[String] = []
+var colors: Array[String] = []          # each slot's own paint ("" for the sign's)
+var grounds: Array[String] = []         # each slot's own ground ("" for the sign's)
 
 var _slots: Array[MeshInstance3D] = []
 
@@ -74,6 +78,7 @@ func configure(with: Dictionary = {}, block_count: int = -1) -> void:
 	layout = SweepIcons.SMALL
 	icons = []
 	colors = []
+	grounds = []
 	_build()
 
 
@@ -83,20 +88,23 @@ func look() -> String:
 
 # ---------------------------------------------------------------------------------------------------- the calls
 
-## Icons by id in a layout (two rows of two a block, or one a block), and each one's paint color by name ("" for the
-## sign's). Slots past the list are blank.
-func set_icons(ids: Array, in_layout: String = SweepIcons.SMALL, paint: Array = []) -> void:
+## Icons by id in a layout (two rows of two a block, or one a block), and each one's paint and ground by name ("" for
+## the sign's). Slots past the list are blank, in the sign's colors.
+func set_icons(ids: Array, in_layout: String = SweepIcons.SMALL, paint: Array = [], ground: Array = []) -> void:
 	var lay := SweepIcons.LARGE if in_layout == SweepIcons.LARGE else SweepIcons.SMALL
-	var n := mini(ids.size(), SweepIcons.slots(lay, blocks))
+	var n := mini(maxi(ids.size(), ground.size()), SweepIcons.slots(lay, blocks))
 	var kept_ids: Array[String] = []
 	var kept_colors: Array[String] = []
+	var kept_grounds: Array[String] = []
 	for i in n:
-		kept_ids.append(String(ids[i]))
+		kept_ids.append(String(ids[i]) if i < ids.size() else "")
 		kept_colors.append(String(paint[i]) if i < paint.size() and GameColors.has(String(paint[i])) else "")
+		kept_grounds.append(String(ground[i]) if i < ground.size() and GameColors.has(String(ground[i])) else "")
 	var rebuild := lay != layout
 	layout = lay
 	icons = kept_ids
 	colors = kept_colors
+	grounds = kept_grounds
 	_trim()
 	if rebuild:
 		_build()
@@ -104,23 +112,27 @@ func set_icons(ids: Array, in_layout: String = SweepIcons.SMALL, paint: Array = 
 		_paint_all()
 
 
-## One slot's icon ("" blanks it) and color ("" for the sign's); the other slots keep theirs. In another layout than
-## the sign's, the others are blank. False for a slot the sign does not have.
-func set_icon(slot: int, id: String, color: String = "", in_layout: String = "") -> bool:
+## One slot's icon ("" blanks it), paint and ground ("" for the sign's); the other slots keep theirs. In another
+## layout than the sign's, the others are blank. False for a slot the sign does not have.
+func set_icon(slot: int, id: String, color: String = "", ground: String = "", in_layout: String = "") -> bool:
 	var lay := in_layout if not in_layout.is_empty() else layout
 	if slot < 0 or slot >= SweepIcons.slots(lay, blocks):
 		return false
 	var ids: Array = []
 	var paint: Array = []
+	var under: Array = []
 	if lay == layout:
 		ids = Array(icons)
 		paint = Array(colors)
+		under = Array(grounds)
 	while ids.size() <= slot:
 		ids.append("")
 		paint.append("")
+		under.append("")
 	ids[slot] = id
 	paint[slot] = color
-	set_icons(ids, lay, paint)
+	under[slot] = ground
+	set_icons(ids, lay, paint, under)
 	return true
 
 
@@ -137,6 +149,17 @@ func color_at(slot: int) -> String:
 func paint_of(slot: int) -> String:
 	var own := color_at(slot)
 	return own if not own.is_empty() else String(settings.paint)
+
+
+## A slot's own ground ("" when it takes the sign's).
+func ground_at(slot: int) -> String:
+	return grounds[slot] if slot >= 0 and slot < grounds.size() else ""
+
+
+## The color round a slot's drawing, by name.
+func ground_of(slot: int) -> String:
+	var own := ground_at(slot)
+	return own if not own.is_empty() else String(settings.ground)
 
 
 func set_look(to: String) -> void:
@@ -160,15 +183,16 @@ func clear() -> void:
 
 
 func _trim() -> void:
-	while not icons.is_empty() and icons[-1].is_empty():
+	while not icons.is_empty() and icons[-1].is_empty() and grounds[-1].is_empty():
 		icons.pop_back()
 		colors.pop_back()
+		grounds.pop_back()
 
 
 # ---------------------------------------------------------------------------------------------------- join and split
 
 ## Take in the sign that touches this one's right end; the caller frees it. The joined sign is one board in this
-## one's ground, paint and look; the other's icons keep their blocks and colors if it is in the same layout, and are
+## one's ground, paint and look; the other's slots keep their blocks, icons and colors if it is in the same layout, and are
 ## left off if not. False if the two would be longer than max_merge.
 func join(right: StaticSign) -> bool:
 	if right == null or right == self:
@@ -217,7 +241,7 @@ func split_at(block: int) -> StaticSign:
 	return right
 
 
-## The slots block by block: [ids, colors] a block, four a block in the small layout (top left, top right, bottom
+## The slots block by block: [ids, paints, grounds] a block, four a block in the small layout (top left, top right, bottom
 ## left, bottom right), one in the large.
 func _by_block() -> Array:
 	var out := []
@@ -225,10 +249,12 @@ func _by_block() -> Array:
 		var which := _block_slots(b, blocks)
 		var ids := []
 		var paint := []
+		var under := []
 		for s in which:
 			ids.append(icon_at(s))
 			paint.append(color_at(s))
-		out.append([ids, paint])
+			under.append(ground_at(s))
+		out.append([ids, paint, under])
 	return out
 
 
@@ -237,7 +263,7 @@ func _empty_block() -> Array:
 	var ids := []
 	ids.resize(n)
 	ids.fill("")
-	return [ids, ids.duplicate()]
+	return [ids, ids.duplicate(), ids.duplicate()]
 
 
 func _from_blocks(per: Array) -> void:
@@ -245,15 +271,19 @@ func _from_blocks(per: Array) -> void:
 	var count := SweepIcons.slots(layout, n)
 	icons = []
 	colors = []
+	grounds = []
 	icons.resize(count)
 	colors.resize(count)
+	grounds.resize(count)
 	icons.fill("")
 	colors.fill("")
+	grounds.fill("")
 	for b in n:
 		var which := _block_slots(b, n)
 		for k in which.size():
 			icons[which[k]] = String(per[b][0][k])
 			colors[which[k]] = String(per[b][1][k])
+			grounds[which[k]] = String(per[b][2][k])
 	_trim()
 
 
@@ -269,6 +299,7 @@ func _block_slots(b: int, count: int) -> Array:
 func to_dict() -> Dictionary:
 	return {
 		"version": VERSION, "blocks": blocks, "layout": layout, "icons": Array(icons), "colors": Array(colors),
+		"grounds": Array(grounds),
 		"ground": settings.ground, "paint": settings.paint, "look": settings.look,
 	}
 
@@ -287,8 +318,10 @@ func from_dict(d: Dictionary) -> bool:
 		settings.look = String(d.look)
 	var ids: Array = d.get("icons", []) if d.get("icons") is Array else []
 	var paint: Array = d.get("colors", []) if d.get("colors") is Array else []
+	var under: Array = d.get("grounds", []) if d.get("grounds") is Array else []
 	layout = ""     # so set_icons builds the sign afresh, at its new length
-	set_icons(ids, SweepIcons.LARGE if String(d.get("layout", "")) == SweepIcons.LARGE else SweepIcons.SMALL, paint)
+	set_icons(ids, SweepIcons.LARGE if String(d.get("layout", "")) == SweepIcons.LARGE else SweepIcons.SMALL, paint,
+		under)
 	return true
 
 
@@ -336,7 +369,6 @@ func _build() -> void:
 	_slots = []
 	var long := float(blocks)
 	var mid_x := 0.5 - long / 2.0
-	var ground := GameColors.color(String(settings.ground))
 	var frame := GameColors.color(FRAME_COLOR)
 	var front := -0.5
 	# The board, its face just behind the slots (which cover it all).
@@ -365,7 +397,6 @@ func _build() -> void:
 		node.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(rect.get_center().x, rect.get_center().y, FACE_Z))
 		var material := ShaderMaterial.new()
 		material.shader = SHADER
-		material.set_shader_parameter("ground", ground)
 		var side := minf(rect.size.x, rect.size.y)
 		material.set_shader_parameter("square", Vector2(side / rect.size.x, side / rect.size.y))
 		node.material_override = material
@@ -374,7 +405,7 @@ func _build() -> void:
 	_paint_all()
 
 
-## Each slot's drawing and paint.
+## Each slot's drawing, paint and ground.
 func _paint_all() -> void:
 	for slot in _slots.size():
 		var material := _slots[slot].material_override as ShaderMaterial
@@ -382,6 +413,7 @@ func _paint_all() -> void:
 		material.set_shader_parameter("has_drawing", tex != null)
 		material.set_shader_parameter("drawing", tex)
 		material.set_shader_parameter("paint", GameColors.color(paint_of(slot)))
+		material.set_shader_parameter("ground", GameColors.color(ground_of(slot)))
 
 
 ## Show the drawings again (after the roster changed).
