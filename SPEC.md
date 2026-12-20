@@ -1339,7 +1339,7 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   a `GarmentItem` of slot `block`, with the items (so the Items tab's parts, handles, copy and paste and undo work on
   it); in the file under `blocks`, as `{id: {"name", "parts"}}`. Game file version 32; an older file is given the
   fourteen.
-- **The fourteen** (PrismCraft's ids): cube, ramp, gable, diagwall, diamond, chamfered, cross, panel, slab_quarter,
+- **The fourteen** (PrismCraft's ids; the stock shapes' menu has one more, the picture panel, 7.13): cube, ramp, gable, diagwall, diamond, chamfered, cross, panel, slab_quarter,
   slab_half, stairs_4, pipe_quarter, octagon_full, octagon_half. Three are a little off PrismCraft's, as a drawn
   outline's points are on a 16-step grid: the diagonal wall is 1/4 thick (7/32 there), the octagons are regular, and
   the pipe bend is 1/16 thick.
@@ -1605,6 +1605,54 @@ in three steps: the sign, the icons in the game file with the export, and a page
   is read), and a drawing the first time a sign shows it (as the texture Godot imported, under res://).
 - **No Python twin**: a sign is not a character.
 
+### 7.13 Portraits (owner, 2026-12)
+
+A painted portrait of any character the game can build, hung in the world as a block's picture (owner: "a mechanism
+for character portraits in-game"). The look was chosen from mock-ups: **B with a 15% fray** (owner: "Can we try B
+with just a hint of C? C is far too wobbly", then "Build with 15 percent").
+
+- **Who**: a saved character by id, or a person of an archetype by number (the person that number rolls, as
+  everywhere). Nothing about the person is chosen again: the figure is the real one, built by `GameCharacter`.
+- **The renderer is one piece of runtime code**, `runtime/portrait.gd` (Portrait), which the editor calls too:
+  `await Portrait.paint(game_file, who, values)` gives a 256 by 256 picture (null with no renderer: `--headless`).
+  The figure is drawn in a window of its own off screen, framed by its own joints, then painted in
+  `runtime/portrait_paint.gdshader`: smoothed in patches as paint lies (a Kuwahara filter), colors pulled toward the
+  pigments a painter of this world has (all of the 64 but the cadmium reds, oranges and yellows, vermilion, and the
+  hot pinks, purples, teals and greens: `NOT_PIGMENTS`; a bright red comes out brick), the outline loosened by the
+  brush (`FRAY` 0.15), on a canvas's grain. Drawn at twice the size and halved; the frame is painted round it. The
+  same inputs give the same pixels on one machine; another graphics card can differ in the last shade.
+- **The values**, each a few choices: framing (head and shoulders, bust, half length); turn (-2 to 2, 15 degrees a
+  step, + toward the viewer's right); head turn (-1 to 1, 15 degrees, the same way) and tilt (-1 to 1, 8 degrees,
+  + toward the viewer's left shoulder); eyes (where the head points, or at the viewer: the irises shift by the turn,
+  `CharacterRequest.look`); hands (at sides, right hand on chest, folded, left hand on hip, holding an item before
+  the chest); seated (the Sitting pose's legs); the expression (lids and mouth, the character's own by default);
+  light (left or right); frame (none, plain wood, carved gilt) and background (plain, soft gradient, draped cloth),
+  each in one of the 64 colors; variation (a number that nudges the angles a degree or two: the same number, the
+  same nudge; 0 none). Stock poses **Formal**, **Seated**, **Commander** set a few of them; all stay editable.
+- **The hands are seen at a bust and half length** (the brief had them at half length alone, but its own Formal is a
+  bust with a hand on the chest). At head and shoulders the value is kept and changes nothing; the editor grays it.
+- **One arm rule for every body** (`Portrait.pose_of`): each hand's place is worked out from the posed body (the
+  chest's front, the hip's side), and the arm reaches it in two bones, the elbow toward a pole, then a few small
+  steps closer. Checked on the slim and heavy body of each body type, never the child: every hand within 2 units
+  of its place (the heavy bodies' short arms miss by up to 1 to 2 units on the chest; nothing shows).
+- **A portrait is a block**: the **picture panel**, a stock shape (a back board and a raised edge 3/32 m wide, the
+  width of the painted frame), with the picture as a PNG material of its own, laid by the block a meter a repeat,
+  so the picture covers its front and the frame lies on the raised edge. The picture panel is in the stock shapes'
+  menu, and added to a game file the first time a portrait is kept.
+- **In the game file** (version 42): `portraits` ({id: {who, pose}}), each with its material of the same id. A kept
+  portrait is a picture: it is not painted again when its person changes later; open it and keep it again.
+- **In the editor**: the Character tab's **Portrait** page. The view shows the picture, at twice its size and at its
+  own, in place of the figure (the bar above it grayed, saying why); every change paints it again (a second or
+  two). Who (this character, or a rolled person: an archetype and a number), Start from (the stock poses), then
+  each value a click (colors a square beside the name, a click opens the chart). **Keep as portrait** (with a name;
+  the material's id is made from it) puts it in the game file, one undo step, and shows it on the Blocks tab on the
+  picture panel; a kept one opens from the menu beside it, to **Keep changes** or **Delete**.
+- **Claude's connection**: the `portrait` tool paints one, values checked, and keeps it when given a name.
+- **Export**: File > Export blocks and objects writes the picture panel with the shapes and each portrait with the
+  materials. Every material's PNG is written at the largest texture's size, so a game file with portraits writes
+  all its materials at 256 at least.
+- **No Python twin**: a portrait makes no shape.
+
 ---
 
 ## 8. Editor (in Godot)
@@ -1659,7 +1707,7 @@ Features (roughly in priority order):
   - **One name for one thing**: Color role (it was "role"), Thickness (it was "bulk"; the file still says bulk),
     Palette (it was "colourway"), Character (the tab that was Preview).
   - Pages: Clothes: Item, Regions, Shapes, Colors, under the list of items. Items: Item, Drawing, Grip, Hang,
-    Colors. Character: Who, Face & hair, Clothes, Held. Archetypes: Body, Face & hair, Kit, Rules, under the
+    Colors. Character: Who, Face & hair, Clothes, Held, Portrait. Archetypes: Body, Face & hair, Kit, Rules, under the
     tree of groups (7.8).
   - **A set of things to switch on and off is boxes to tick** (an archetype's rule, a piece's palettes), not
     buttons that stay down: a button that is down and one that is not differ by a shade.
@@ -1852,7 +1900,8 @@ Features (roughly in priority order):
     counterclockwise. *(Until 2026-12 every item was drawn inside-out, on the belief that the view's axes are a
     mirror image of the item's; a single part looks much the same either way, which is why it went unseen.)*
 - **Characters** (Character tab): its Who page has the current character's name, New, Duplicate, Delete, and what
-  it is made of; Face & hair, Clothes and Held choose what it has. All undoable.
+  it is made of; Face & hair, Clothes and Held choose what it has. All undoable. Its Portrait page paints the
+  character, or a rolled person, as a portrait (7.13).
 - **Outfits** are on the Character tab's Clothes page: the Outfit menu puts one on the character and says which is
   on; what is worn can be kept as a new outfit, and the outfit last worn or saved updated or deleted.
 - **Colors pages** (Clothes, Items): the item's **palettes as a
@@ -1946,7 +1995,7 @@ concerned about security for it right now, so let the connections be simple."; d
   what clothes and parts are made of), `list_game`, `get_character`, `set_character` (any values; no id makes
   one; `hair_style` and `outfit` are shortcuts that set several), `get_item`, `set_item` (clothing, a hat or a held
   item, as the game file has it), `get_archetype`, `set_archetype`, `roll_archetype`, `keep_rolled` (7.8;
-  `McpArchetypes`, `editor/mcp/mcp_archetypes.gd`), `delete`, `look` (a picture), `undo`, `save`.
+  `McpArchetypes`, `editor/mcp/mcp_archetypes.gd`), `delete`, `look` (a picture), `portrait` (7.13), `undo`, `save`.
 - **It works the editor, as a person does.** Every change is one step of the editor's undo, labeled "Claude: ...";
   the editor shows it at once (its tab, the item or character selected) and says so in its status line. Nothing is
   written to the file but by `save`.
@@ -1957,6 +2006,9 @@ concerned about security for it right now, so let the connections be simple."; d
 - **`look`** draws the character, the item as its tab shows it, or the people of an archetype, from a view (front, three quarters, its left or
   right, the back, above; or the head close up), 640 pixels square, from a camera of its own in the same world as
   the tab's view, so the person's own view is left as it is. With no screen (the tests) it says it cannot draw.
+- **`portrait`** paints a portrait (7.13) of a character or a rolled person, as the Portrait page does: a stock pose
+  under values, each checked; the picture is the answer, and the page shows it. Given `keep` (a name) or `id` (a
+  kept portrait) it is kept, one undo step, and shown on the picture panel on the Blocks tab.
 - **Archetypes** (7.8). `list_game` has them as a tree (each with the group it stands under); the reference
   has a topic for them (the aspects in the order rolled, what a choice of each can be, the kit's places, a rule's
   forms). `get_archetype` gives one group's own values and, apart, what it takes from the groups above and from

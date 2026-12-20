@@ -149,6 +149,12 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   (foreground) and the ground (background), the sign's or a slot's own. A runtime piece (`runtime/static_sign.gd`, `sign_icons.gd`, `sign_paint.gdshader`); no
   Python twin. Its drawings are PNGs brought in on the Misc tab's Static sign page and kept in the .chargame
   (`sign_drawings/`); exported as `sign_board.json`, `sign_icons.json` and `sign_icons/<look>/<id>.png`.
+- **Portraits** (owner, 2026-12; SPEC.md section 7.13): a painted portrait of a saved character or a rolled person,
+  one 256 pixel picture, kept as a block: the picture panel stock shape with the picture as its own material. One
+  renderer, a runtime piece the editor calls (`runtime/portrait.gd`, `portrait_paint.gdshader`); its arm poses are
+  one rule for every body (`Portrait.pose_of`). Made on the Character tab's Portrait page; kept in the game file
+  (`GameFile.portraits`). Painting needs a renderer: its pixel checks run under xvfb (`tests/test_portrait_paint.gd`,
+  from `tests/run.sh`). No Python twin.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

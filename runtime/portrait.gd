@@ -22,9 +22,9 @@ extends RefCounted
 ##
 ## The values (a Dictionary, as clean() makes it; the game file keeps them by name):
 ##   framing     head (head and shoulders), bust, half (half length)
-##   turn        -2 to 2: the body turned that many steps of TURN_STEP degrees (+ toward the viewer's left)
+##   turn        -2 to 2: the body turned that many steps of TURN_STEP degrees (+ toward the viewer's right)
 ##   head_turn   -1 to 1: the head turned a step more (or back), HEAD_TURN degrees
-##   head_tilt   -1 to 1: the head tipped toward a shoulder, HEAD_TILT degrees (+ toward the viewer's right)
+##   head_tilt   -1 to 1: the head tipped toward a shoulder, HEAD_TILT degrees (+ toward the viewer's left)
 ##   eyes        head (where the head points) or viewer
 ##   hands       sides, chest (the right hand on the chest), folded, hip (the left hand on the hip), holding (the
 ##               right hand holds `item` before the chest). The hands are not seen at head and shoulders, where the
@@ -196,7 +196,7 @@ static func nudges(variation: int) -> Dictionary:
 	return out
 
 
-## How far the whole figure is turned about its upright, in degrees (Godot's y; + toward the viewer's left).
+## How far the whole figure is turned about its upright, in degrees (Godot's y; + toward the viewer's right).
 static func body_turn(values: Dictionary) -> float:
 	return TURN_STEP * int(values["turn"]) + float(nudges(int(values["variation"]))["body"])
 

@@ -25,11 +25,11 @@ const VIEW_UNUSED := "Not used for the portrait: the view shows the picture."
 const NEW := ""
 const HEADLESS := "Cannot paint here: the editor runs without graphics."
 ## The turns, as the buttons stand from left to right: facing the viewer's left, then front, then right.
-const TURNS: Array[int] = [2, 1, 0, -1, -2]
+const TURNS: Array[int] = [-2, -1, 0, 1, 2]
 const TURN_LABELS: Array[String] = ["Left 2", "Left 1", "Front", "Right 1", "Right 2"]
-const HEAD_TURNS: Array[int] = [1, 0, -1]
+const HEAD_TURNS: Array[int] = [-1, 0, 1]
 const HEAD_TURN_LABELS: Array[String] = ["Left", "With body", "Right"]
-const TILTS: Array[int] = [-1, 0, 1]
+const TILTS: Array[int] = [1, 0, -1]
 const TILT_LABELS: Array[String] = ["To left", "Level", "To right"]
 const LIGHT_LABELS := {"left": "From the left", "right": "From the right"}
 
@@ -78,7 +78,7 @@ func _init(workspace: PreviewWorkspace) -> void:
 func build() -> void:
 	var head := ws.page_head(NAME)
 	ws.heading(head, "Portrait")
-	var job := ws.note(head, "Choose the values below, then Keep as portrait: a picture panel block.")
+	var job := ws.note(head, "Choose the values, then Keep as portrait.")
 	job.tooltip_text = ("The picture is painted again at every change. Keep as portrait puts it in the game file as a "
 		+ "material of its own, on the picture panel block, and shows it on the Blocks tab.")
 	job.mouse_filter = Control.MOUSE_FILTER_STOP

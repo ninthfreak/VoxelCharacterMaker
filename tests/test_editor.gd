@@ -1207,7 +1207,8 @@ static func _portrait_page(t: TestReport, ed: CharacterEditor) -> void:
 		and ws._type_slide.tooltip_text == PortraitPage.BAR_UNUSED,
 		"Portrait, clicked: the view shows the picture in place of the figure; the bar is grayed, saying why")
 	t.check(pg.who() == Portrait.who_character(ed.character_id) and pg._who[0].button_pressed
-		and pg._choices["framing"][1].button_pressed and pg._choices["turn"][1].button_pressed
+		and pg._choices["framing"][1].button_pressed and pg._choices["turn"][3].button_pressed
+		and pg._choices["turn"][3].text == "Right 1"
 		and pg._colors["frame_color"].text == "olive 1" and pg._keep.disabled
 		and pg._status.text == PortraitPage.HEADLESS and pg._keep.tooltip_text == PortraitPage.HEADLESS,
 		"this character, the defaults; with no graphics Keep is grayed, saying why", pg._status.text)
@@ -3564,7 +3565,7 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 			names.append(w._tabs.get_tab_title(i))
 		return ", ".join(names)
 	t.check(pages.call(ed.clothes) == "Item, Regions, Shapes, Colors"
-		and pages.call(ed.preview) == "Who, Face & hair, Clothes, Held"
+		and pages.call(ed.preview) == "Who, Face & hair, Clothes, Held, Portrait"
 		and pages.call(ed.items) == "Item, Drawing, Grip, Hang, Fit, Colors",
 		"the pages of each tab", "%s / %s / %s" % [pages.call(ed.clothes), pages.call(ed.preview), pages.call(ed.items)])
 	t.check(ed.clothes._list.get_parent() == ed.clothes.top and not ed.clothes._list._list.auto_height,

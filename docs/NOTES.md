@@ -6150,6 +6150,30 @@ drawings an icon** (over one drawing the sign roughens). Built as SPEC.md 7.12 s
 - **Weak spot, not chased**: the starters are drawn in code at 128 pixels, there to show something until the real
   icons come; the walk-through's test drawings are not in the game.
 
+## 4zzzzzzzzzzz. Portraits (owner, 2026-12)
+
+The owner asked for portraits of any character, hung in the world as a block, painted, with a few pose values and
+stock poses, and approved look B (Kuwahara patches, a pigment pull) with 15% of look C's fray. Built as SPEC.md 7.13
+says, in four steps. Calls and weak spots:
+
+- **Hands at a bust too**, not only at half length: the brief's own Formal is a bust with a hand on the chest.
+- **The eyes at the viewer** needed a value on the request (`CharacterRequest.look`, an iris shift in eye rows),
+  added to the Python's `faces.eyes` as well; 0 everywhere else, so the expected file is unchanged.
+- **The turn's sign**: + turns toward the viewer's right, and the head's tilt + toward the viewer's left shoulder;
+  first written down the other way and found on the six-body sheet. The page's buttons say Left and Right as seen.
+- **Weak spot, not chased**: on the heavy bodies a hand on the chest misses its place by up to 1 to 2 units (short
+  arms on a broad chest); at 256 pixels it reads as on the chest.
+- **Weak spot**: the same inputs give the same pixels on one machine; another graphics card may differ in the last
+  shade. The tests hold to one machine.
+- **A kept portrait is a picture**: changing its person later does not paint it again (asked for no such link).
+- **Export size**: every material PNG is written at the largest texture's size, so with a portrait every
+  material, flat colors included, is written at 256 at least.
+- **Wood looked red** in the Resurrect browns; the default frame color is olive 1.
+- **Owner's additions, asked for while this was built, not yet planned**: 1 by 2 (tall) and 2 by 2 placements that
+  join into one large portrait, and a "haunted" value (0 still; 1 the eyes follow the player; 2 the eyes, the head
+  and the body shift a little to look). A plain block material can do neither, so these want a runtime piece like
+  the static sign.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
