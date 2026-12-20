@@ -6266,7 +6266,11 @@ speed); every finding was checked before it was fixed. Python geometry and the c
   and 11 ms of that is the skin marks, worked out again on every face change though they do not change with the
   face (they are added after the face's polygons, so keeping them means keeping their place in the figure's lists
   to match the Python's order; not done).
-- Signs and boards free every child on a join or split, the game's own too (a collider): build into one child.
+- ~~Signs and boards free every child on a join or split, the game's own too (a collider)~~: fixed next (owner:
+  "Next review item"). The sweep board, the static sign and the portrait board each draw into one child, `Parts`,
+  and a build frees only that; a collider the game adds stays through a setting, a join and a split (a check for
+  each). The node can still move and change length on a split (the left end broken), so a collider fitted to it is
+  the game's to fit again.
 - Pictures in an exported game have no mipmaps unless the game's import says so; the editor makes them. A line in
   the copy-in notes, or `.import` files written with the export.
 - The sweep sound shares one player a sound, so overlapping clacks change each other's pitch.

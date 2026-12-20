@@ -21,6 +21,7 @@ static func run(t: TestReport) -> void:
 	_saved_mid_sweep(t)
 	_join_and_split(t)
 	_still(t)
+	_game_children(t)
 	_park_left(t)
 	_default(t)
 	_sounds(t)
@@ -501,3 +502,25 @@ static func _set_icon(t: TestReport) -> void:
 	if cut != null:
 		cut.free()
 	s.free()
+
+
+## What the game hangs on the sign (a collider) stays through a new setting, a join and a split; the sign's own
+## parts are all in one child, made again each time.
+static func _game_children(t: TestReport) -> void:
+	var a := SweepSign.make(1, P24)
+	var b := SweepSign.make(2, P24)
+	var collider := StaticBody3D.new()
+	collider.name = "Collider"
+	a.add_child(collider)
+	var joined := a.join(b)
+	b.free()
+	a.configure({"color_b": "blue 1"})
+	var right := a.split_at(1)
+	t.check(joined and right != null and is_instance_valid(collider) and collider.get_parent() == a,
+		"the game's own child stays through a join, a setting and a split")
+	t.check(right != null and a.get_child_count() == 2 and a.get_node_or_null("Parts/Face") != null
+		and right.get_child_count() == 1,
+		"the sign draws into one child", str(a.get_children()))
+	if right:
+		right.free()
+	a.free()

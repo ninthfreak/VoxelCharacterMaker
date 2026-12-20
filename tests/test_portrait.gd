@@ -24,6 +24,7 @@ static func run(t: TestReport) -> void:
 	_export(t)
 	_board(t)
 	_board_pictures(t)
+	_game_children(t)
 	_haunted(t)
 
 
@@ -325,7 +326,7 @@ static func _board(t: TestReport) -> void:
 	odd.free()
 	# The look: the picture panel's round the whole outline.
 	var big := PortraitBoard.make("officer", "2x2")
-	var mesh := (big.get_child(0) as MeshInstance3D).mesh
+	var mesh := (big.get_node("Parts/Picture") as MeshInstance3D).mesh
 	var box := mesh.get_aabb()
 	t.check(box.position.is_equal_approx(Vector3(-1.5, 0, 0.5 - BlockShape.PICTURE_BOARD - BlockShape.PICTURE_RAISE))
 		and box.size.is_equal_approx(Vector3(2, 2, BlockShape.PICTURE_BOARD + BlockShape.PICTURE_RAISE)),
@@ -351,7 +352,7 @@ static func _board(t: TestReport) -> void:
 	t.check(tris == pts.size() / 3, "every face faces out (clockwise, as Godot draws)", "%d of %d" % [tris, pts.size() / 3])
 	big.free()
 	var single := PortraitBoard.make("officer")
-	var one_box := (single.get_child(0) as MeshInstance3D).mesh.get_aabb()
+	var one_box := (single.get_node("Parts/Picture") as MeshInstance3D).mesh.get_aabb()
 	var panel := BlockShape.starter(BlockShape.PICTURE_PANEL)
 	var lo := Vector3(INF, INF, INF)
 	var hi := -lo
@@ -373,14 +374,14 @@ static func _board_pictures(t: TestReport) -> void:
 		and PortraitBoard.shape_for("a", "1x2") == "1x1" and PortraitBoard.shape_for("nobody", "1x1") == "",
 		"a shape a portrait was not painted in shows the nearest it was")
 	var tall := PortraitBoard.make("a", "1x2")
-	var m := (tall.get_child(0) as MeshInstance3D).material_override as ShaderMaterial
+	var m := (tall.get_node("Parts/Picture") as MeshInstance3D).material_override as ShaderMaterial
 	var scale: Vector2 = m.get_shader_parameter("uv_scale")
 	var offset: Vector2 = m.get_shader_parameter("uv_offset")
 	t.check(m.get_shader_parameter("has_picture") and m.get_shader_parameter("picture") != null
 		and is_equal_approx(scale.x, 0.5) and is_equal_approx(offset.x, 0.25) and is_equal_approx(scale.y, 1.0),
 		"cut to fit: a square picture on two tall shows its middle half across", str([scale, offset]))
 	tall.set_portrait("nobody")
-	m = (tall.get_child(0) as MeshInstance3D).material_override as ShaderMaterial
+	m = (tall.get_node("Parts/Picture") as MeshInstance3D).material_override as ShaderMaterial
 	var missing: Variant = m.get_shader_parameter("missing")
 	t.check(not m.get_shader_parameter("has_picture") and missing is Color
 		and (missing as Color).is_equal_approx(GameColors.color(PortraitBoard.MISSING_COLOR)),
@@ -453,14 +454,14 @@ static func _haunted(t: TestReport) -> void:
 	var b := PortraitBoard.make(id)
 	holder.add_child(b)
 	b.position = Vector3(3, 1, 2)
-	var m := (b.get_child(0) as MeshInstance3D).material_override as ShaderMaterial
+	var m := (b.get_node("Parts/Picture") as MeshInstance3D).material_override as ShaderMaterial
 	t.check(b.haunted == 0 and not m.get_shader_parameter("haunted") and not b.is_processing(),
 		"a board is still unless it is made haunted, and does nothing each frame")
 	var player := Node3D.new()
 	holder.add_child(player)
 	b.haunted = 1
 	b.follow(player)
-	m = (b.get_child(0) as MeshInstance3D).material_override as ShaderMaterial
+	m = (b.get_node("Parts/Picture") as MeshInstance3D).material_override as ShaderMaterial
 	var rect: Vector4 = m.get_shader_parameter("eye_rect")
 	t.check(m.get_shader_parameter("haunted") and b.is_processing() and m.get_shader_parameter("eyes") != null
 		and rect.is_equal_approx(Vector4(100.0 / 256, 70.0 / 256, 4.0 / 256, 3.0 / 256))
@@ -490,7 +491,7 @@ static func _haunted(t: TestReport) -> void:
 		and again.from_dict({"shape": "1x1"}) and again.haunted == 0, "a board saves whether it is haunted", str(saved))
 	again.free()
 	b.haunted = 0
-	t.check(not ((b.get_child(0) as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("haunted")
+	t.check(not ((b.get_node("Parts/Picture") as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("haunted")
 		and not b.is_processing(), "made still again, it stops following")
 	b.haunted = 5
 	t.check(b.haunted == 1, "a haunted level out of range is brought in")
@@ -509,3 +510,24 @@ static func _haunted(t: TestReport) -> void:
 		"a portrait with no eyes painted stays still, haunted or not")
 	holder.free()
 	PortraitBoard.use({})
+
+
+## What the game hangs on the board (a collider) stays through joins and a split; the board's own parts are all in
+## one child, made again each time.
+static func _game_children(t: TestReport) -> void:
+	PortraitBoard.use({})
+	var a := PortraitBoard.make("officer")
+	var collider := StaticBody3D.new()
+	collider.name = "Collider"
+	a.add_child(collider)
+	var top := PortraitBoard.make("officer")
+	var joined := a.join_above(top)
+	top.free()
+	var others := a.split_at(Vector2i(0, 1))
+	t.check(is_instance_valid(collider) and collider.get_parent() == a and joined and a.shape == "1x1",
+		"the game's own child stays through a join and a split")
+	t.check(a.get_child_count() == 2 and a.get_node_or_null("Parts/Picture") != null,
+		"the board draws into one child", str(a.get_children()))
+	for o in others:
+		o.free()
+	a.free()

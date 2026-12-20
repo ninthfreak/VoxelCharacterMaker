@@ -179,7 +179,7 @@ func _haunted(ex: Array, base: Image, out_dir: String) -> void:
 		for i in 3:
 			await RenderingServer.frame_post_draw
 		shots.append(v.get_texture().get_image())
-	var look: float = ((b.get_child(0) as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("look")
+	var look: float = ((b.get_node("Parts/Picture") as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("look")
 	_check(is_equal_approx(look, b.look_at_point(someone.global_position)) and look > n / 2,
 		"haunted: each frame the board turns the eyes toward whoever it follows", str(look))
 	var a: Image = shots[0]

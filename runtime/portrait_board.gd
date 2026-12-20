@@ -31,8 +31,13 @@ extends Node3D
 ## The node's origin is at the middle of the floor of its bottom block at the viewer's left; the board is at the
 ## cell's back (Godot +z), its face toward -z; further blocks go toward -x (the viewer's right, as the static sign's)
 ## and up, a block a meter.
+##
+## Everything it draws is in one child node, Parts, and a build (a join, a split, a new setting) makes only that
+## again: what the game adds to the node (a collider, a light) stays. The node can move or change length on a join
+## or a split, so fitting such a thing to it is the game's.
 
 const VERSION := 1
+const PARTS := "Parts"                  ## the one child it draws into
 const INDEX_FILE := "portraits.json"
 const FOLDER := "portraits"                    ## beside the index: portraits/<id>/<shape>.png
 const EDGE := BlockShape.PICTURE_EDGE
@@ -97,6 +102,7 @@ var haunted := 0:
 		haunted = clampi(level, 0, HAUNTED_LEVELS - 1)
 		_paint()
 var _face: MeshInstance3D
+var _parts: Node3D                         # everything it draws, in one child: a build frees only this
 var _target: Node3D
 var _look := -1.0                             # the frame last shown, so a still player costs nothing
 var _eye := {}                                 # the shown picture's eyes: "rect" (Rect2i), "face", "size" (Vector2i)
@@ -383,9 +389,13 @@ static func _texture_from(source: Variant) -> Texture2D:
 # ---------------------------------------------------------------------------------------------------- the look
 
 func _build() -> void:
-	for child in get_children():
-		remove_child(child)
-		child.free()
+	# Only its own parts: what the game hung on the node (a collider) stays.
+	if _parts:
+		remove_child(_parts)
+		_parts.free()
+	_parts = Node3D.new()
+	_parts.name = PARTS
+	add_child(_parts)
 	var s := size()
 	var left := 0.5                    # the viewer's left edge (Godot +x)
 	var right := 0.5 - float(s.x)
@@ -402,7 +412,7 @@ func _build() -> void:
 	_face = MeshInstance3D.new()
 	_face.name = "Picture"
 	_face.mesh = st.commit()
-	add_child(_face)
+	_parts.add_child(_face)
 	_paint()
 
 

@@ -25,6 +25,10 @@ extends Node3D
 ## A change shows at once; a sign does nothing each frame. The node's origin is at the middle of the floor of the
 ## sign's first block, the one at the viewer's left; the face is at the block's front (Godot -z), as the sweep
 ## board's, and further blocks go toward -x, a block a meter.
+##
+## Everything it draws is in one child node, Parts, and a build (a join, a split, a new setting) makes only that
+## again: what the game adds to the node (a collider, a light) stays. The node can move or change length on a join
+## or a split, so fitting such a thing to it is the game's.
 
 const DEFAULTS := {
 	"ground": "cool gray 4",
@@ -33,6 +37,7 @@ const DEFAULTS := {
 	"max_merge": 16,
 }
 const VERSION := 1
+const PARTS := "Parts"                  ## the one child it draws into
 const FACE_HEIGHT := 0.9                 # as the sweep board's, so the two line up side by side
 const FACE_Z := -0.44
 const BOARD := 0.03                      # the board's thickness, behind the face
@@ -44,6 +49,7 @@ const BACKING_COLOR := "warm gray 3"     # the board's back and edges; its face 
 const SHADER := preload("res://runtime/sign_paint.gdshader")
 
 var settings: Dictionary = DEFAULTS.duplicate()
+var _parts: Node3D                         # everything it draws, in one child: a build frees only this
 var blocks := 1
 var layout: String = SweepIcons.SMALL
 var icons: Array[String] = []
@@ -363,29 +369,33 @@ func slot_on_ray(from: Vector3, along: Vector3) -> int:
 # ---------------------------------------------------------------------------------------------------- the look
 
 func _build() -> void:
-	for child in get_children():
-		remove_child(child)
-		child.free()
+	# Only its own parts: what the game hung on the node (a collider) stays.
+	if _parts:
+		remove_child(_parts)
+		_parts.free()
+	_parts = Node3D.new()
+	_parts.name = PARTS
+	add_child(_parts)
 	_slots = []
 	var long := float(blocks)
 	var mid_x := 0.5 - long / 2.0
 	var frame := GameColors.color(FRAME_COLOR)
 	var front := -0.5
 	# The board, its face just behind the slots (which cover it all).
-	add_child(_box("Board", Vector3(long, FACE_HEIGHT, BOARD), Vector3(mid_x, 0.5, FACE_Z + BOARD / 2.0 + 0.001),
+	_parts.add_child(_box("Board", Vector3(long, FACE_HEIGHT, BOARD), Vector3(mid_x, 0.5, FACE_Z + BOARD / 2.0 + 0.001),
 		GameColors.color(BACKING_COLOR)))
 	# The frame: a band above and below and a cap at each end, standing proud of the face to the block's front.
 	var depth := FRAME_DEPTH
 	var mid_z := front + depth / 2.0
-	add_child(_box("Top", Vector3(long, BAND, depth), Vector3(mid_x, 1.0 - BAND / 2.0, mid_z), frame))
-	add_child(_box("Bottom", Vector3(long, BAND, depth), Vector3(mid_x, BAND / 2.0, mid_z), frame))
+	_parts.add_child(_box("Top", Vector3(long, BAND, depth), Vector3(mid_x, 1.0 - BAND / 2.0, mid_z), frame))
+	_parts.add_child(_box("Bottom", Vector3(long, BAND, depth), Vector3(mid_x, BAND / 2.0, mid_z), frame))
 	for end in 2:
 		var x := 0.5 - CAP / 2.0 if end == 0 else 0.5 - long + CAP / 2.0
-		add_child(_box("Cap%d" % end, Vector3(CAP, FACE_HEIGHT, depth), Vector3(x, 0.5, mid_z), frame))
+		_parts.add_child(_box("Cap%d" % end, Vector3(CAP, FACE_HEIGHT, depth), Vector3(x, 0.5, mid_z), frame))
 	# Two battens across the back, holding the boards together.
 	var back := FACE_Z + BOARD + 0.001
 	for y in [0.27, 0.73]:
-		add_child(_box("Batten", Vector3(long - 2.0 * CAP, 0.07, 0.025), Vector3(mid_x, y, back + 0.0125), frame))
+		_parts.add_child(_box("Batten", Vector3(long - 2.0 * CAP, 0.07, 0.025), Vector3(mid_x, y, back + 0.0125), frame))
 	for slot in SweepIcons.slots(layout, blocks):
 		var rect := slot_rect(slot)
 		var quad := QuadMesh.new()
@@ -400,7 +410,7 @@ func _build() -> void:
 		var side := minf(rect.size.x, rect.size.y)
 		material.set_shader_parameter("square", Vector2(side / rect.size.x, side / rect.size.y))
 		node.material_override = material
-		add_child(node)
+		_parts.add_child(node)
 		_slots.append(node)
 	_paint_all()
 

@@ -16,6 +16,7 @@ static func run(t: TestReport) -> void:
 	_colors_and_looks(t)
 	_join_and_split(t)
 	_saving(t)
+	_game_children(t)
 	_drawings(t)
 	_pointing(t)
 	_game_file(t)
@@ -23,7 +24,7 @@ static func run(t: TestReport) -> void:
 
 
 static func _material(s: StaticSign, slot: int) -> ShaderMaterial:
-	return (s.get_node("Slot%d" % slot) as MeshInstance3D).material_override as ShaderMaterial
+	return (s.get_node("Parts/Slot%d" % slot) as MeshInstance3D).material_override as ShaderMaterial
 
 
 static func _starters(t: TestReport) -> void:
@@ -43,7 +44,7 @@ static func _starters(t: TestReport) -> void:
 
 static func _slots(t: TestReport) -> void:
 	var s := StaticSign.make(2)
-	t.check(s.get_node_or_null("Slot7") != null and s.get_node_or_null("Slot8") == null,
+	t.check(s.get_node_or_null("Parts/Slot7") != null and s.get_node_or_null("Parts/Slot8") == null,
 		"two blocks of small icons are eight slots")
 	s.set_icons(["arrow", "", "cross"])
 	t.check(s.icons == (["arrow", "", "cross"] as Array[String]), "icons are kept by name", str(s.icons))
@@ -57,8 +58,8 @@ static func _slots(t: TestReport) -> void:
 	t.check(_material(s, 0).get_shader_parameter("has_drawing") == false, "a name not in the roster shows blank")
 	t.check(not s.set_icon(8, "arrow"), "a slot the sign does not have is refused")
 	s.set_icons(["arrow", "cross"], SweepIcons.LARGE)
-	t.check(s.layout == SweepIcons.LARGE and s.get_node_or_null("Slot1") != null
-		and s.get_node_or_null("Slot2") == null, "large: one slot a block")
+	t.check(s.layout == SweepIcons.LARGE and s.get_node_or_null("Parts/Slot1") != null
+		and s.get_node_or_null("Parts/Slot2") == null, "large: one slot a block")
 	var big := s.slot_rect(0)
 	t.check(is_equal_approx(big.size.x, 1.0) and is_equal_approx(big.size.y, StaticSign.FACE_HEIGHT)
 		and is_equal_approx(big.get_center().x, 0.0) and is_equal_approx(s.slot_rect(1).get_center().x, -1.0),
@@ -141,7 +142,7 @@ static func _join_and_split(t: TestReport) -> void:
 		and a.icon_at(2) == "circle" and a.icon_at(9) == "arrow" and a.icon_at(11) == "cross"
 		and a.color_at(0) == "red 2" and a.color_at(9) == "blue 2" and a.ground_at(11) == "flame 5"
 		and a.ground_of(9) == "white", "each block keeps its icons and colors", str(a.icons))
-	t.check(a.settings.ground == "white" and a.get_node_or_null("Slot11") != null,
+	t.check(a.settings.ground == "white" and a.get_node_or_null("Parts/Slot11") != null,
 		"the joined sign is one board in the left one's ground")
 	var c := StaticSign.make(15)
 	t.check(not a.join(c), "no longer than max_merge (16 blocks)")
@@ -184,7 +185,7 @@ static func _saving(t: TestReport) -> void:
 		and back.grounds == s.grounds and back.ground_of(0) == "flame 5"
 		and back.look() == SignIcons.PAINTED and back.settings.ground == "white" and back.settings.paint == "blue 1",
 		"as it was", str(back.to_dict()))
-	t.check(back.get_node_or_null("Slot1") != null and back.get_node_or_null("Slot2") == null, "drawn at its length")
+	t.check(back.get_node_or_null("Parts/Slot1") != null and back.get_node_or_null("Parts/Slot2") == null, "drawn at its length")
 	t.check(not back.from_dict({"blocks": 40}), "a sign longer than max_merge is refused")
 	t.check(back.from_dict({"blocks": 1, "icons": ["arrow"]}) and back.ground_of(0) == "white"
 		and back.grounds == (["" ] as Array[String]), "a sign saved before grounds loads", str(back.grounds))
@@ -284,3 +285,25 @@ static func _game_file(t: TestReport) -> void:
 	t.check(not FileAccess.file_exists(out.path_join("sign_icons/painted/fire_hazard.png")),
 		"an icon deleted is gone from the next export")
 	SignIcons.use(keep)
+
+
+## What the game hangs on the sign (a collider) stays through a new look, a join and a split; the sign's own parts
+## are all in one child, made again each time.
+static func _game_children(t: TestReport) -> void:
+	var a := StaticSign.make(1)
+	var b := StaticSign.make(2)
+	var collider := StaticBody3D.new()
+	collider.name = "Collider"
+	a.add_child(collider)
+	var joined := a.join(b)
+	b.free()
+	a.set_look(SignIcons.CRUDE)
+	var right := a.split_at(1)
+	t.check(joined and right != null and is_instance_valid(collider) and collider.get_parent() == a,
+		"the game's own child stays through a join, a look and a split")
+	t.check(right != null and a.get_child_count() == 2 and a.get_node_or_null("Parts/Slot1") != null
+		and right.get_child_count() == 1,
+		"the sign draws into one child", str(a.get_children()))
+	if right:
+		right.free()
+	a.free()

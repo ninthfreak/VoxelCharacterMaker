@@ -1454,7 +1454,10 @@ editor** (settings in the game file, export), then **an icon roster** from PNGs;
 - **A runtime piece the game copies in**, as it copies GameCharacter: `runtime/sweep_sign.gd` (SweepSign),
   `runtime/sweep_icons.gd` (SweepIcons) and `runtime/sweep_pixels.gdshader`. Placing blocks in the game's world,
   joining them as they are placed and splitting them as one is broken, is the game's: it calls `join` and
-  `split_at`. The game's world keeps a block's id and turn a cell; a sign needs a node a sign beside that.
+  `split_at`. The game's world keeps a block's id and turn a cell; a sign needs a node a sign beside that. What the
+  sign draws is all in one child node (`Parts`), made again on a join, a split or a new setting; what the game hangs
+  on the node (a collider) stays, and fitting it to the sign's new length is the game's. The static sign and the
+  portrait board do the same.
 - **One block is a whole sign**: a face of `pixels_per_block` square (32, the owner's icons since 2026-12; 16 and
   24 work too), a track, a carriage with a pin a row, and a frame (a band above and below, a cap at each end hiding
   the track's ends); a board behind the tiles hides the carriage from the front, and it shows from the back and the

@@ -1108,16 +1108,16 @@ static func _misc_sign(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(sign.blocks == 3 and sign.icon_at(0) == "circle" and ed.history.undo_label() == last_edit,
 		"3 clicked: three blocks, the icons kept; tried, not saved")
 
-	var texture_before: Texture2D = (sign.get_node("Slot0") as MeshInstance3D).material_override.get_shader_parameter("drawing")
+	var texture_before: Texture2D = (sign.get_node("Parts/Slot0") as MeshInstance3D).material_override.get_shader_parameter("drawing")
 	TestArchetypeEditor._click(ed, pg._look[1])
-	var texture_after: Texture2D = (sign.get_node("Slot0") as MeshInstance3D).material_override.get_shader_parameter("drawing")
+	var texture_after: Texture2D = (sign.get_node("Parts/Slot0") as MeshInstance3D).material_override.get_shader_parameter("drawing")
 	t.check(ed.game_file.sign_board.look == SignIcons.PAINTED and sign.look() == SignIcons.PAINTED
 		and texture_after != texture_before and ed.history.undo_label() == "Set static sign look to painted",
 		"Painted clicked: saved, one undo step; the sign shows the painted drawings")
 	TestArchetypeEditor._click(ed, pg._look[2])
 	t.check(ed.game_file.sign_board.look == SignIcons.CRUDE and sign.look() == SignIcons.CRUDE
 		and ed.history.undo_label() == "Set static sign look to crude"
-		and (sign.get_node("Slot0") as MeshInstance3D).material_override.get_shader_parameter("drawing") == texture_after,
+		and (sign.get_node("Parts/Slot0") as MeshInstance3D).material_override.get_shader_parameter("drawing") == texture_after,
 		"Crude clicked: saved; an icon with no crude drawing shows its painted one")
 	ed.undo()
 	misc.refresh()
@@ -1162,7 +1162,7 @@ static func _misc_sign(t: TestReport, ed: CharacterEditor) -> void:
 		"the same PNG as its stencil drawing: fire_hazard has both", ed.status_hint())
 	pg.put_icon(1)
 	t.check(sign.icon_at(1) == "fire_hazard"
-		and (sign.get_node("Slot1") as MeshInstance3D).material_override.get_shader_parameter("has_drawing") == true,
+		and (sign.get_node("Parts/Slot1") as MeshInstance3D).material_override.get_shader_parameter("has_drawing") == true,
 		"fire_hazard put on the sign")
 	ed.undo()
 	misc.refresh()
