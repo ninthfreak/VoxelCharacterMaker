@@ -43,8 +43,8 @@ static func _tool_list(t: TestReport, ed: CharacterEditor) -> void:
 	var spec := McpTools.spec()
 	var names := McpTools.tool_names()
 	t.check_equal(names, ["reference", "list_game", "get_character", "set_character", "get_item", "set_item",
-		"get_archetype", "set_archetype", "roll_archetype", "keep_rolled", "delete", "look", "undo", "save"] as Array[String],
-		"tools.json lists the fourteen tools, the one list the bridge reads too")
+		"get_archetype", "set_archetype", "roll_archetype", "keep_rolled", "delete", "look", "portrait", "undo", "save"] as Array[String],
+		"tools.json lists the fifteen tools, the one list the bridge reads too")
 	var described := true
 	for entry in (spec["tools"] as Array):
 		var e: Dictionary = entry
@@ -274,6 +274,29 @@ static func _look_undo_save(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(bool(headless["isError"]) and _text(headless).contains("without a screen") and not McpService.can_draw(),
 		"without a screen (as the tests run) it says no picture can be drawn, and what it would show", _text(headless))
 	t.check(bool(_call(ed, "look", {"view": "inside"})["isError"]), "a view that is not there is said")
+	ed._replace_game(GameFile.load_from("res://tools/archetype_examples/soldiers_and_farmers.chargame"), "Test start")
+	var sitter := ed.mcp.tools.call_tool("portrait", {"archetype": "soldier", "number": 12.0, "start_from": "Commander",
+		"values": {"light": "right", "frame": "gilt", "background_color": "purple 2"}, "keep": "Officer"})
+	var asked: Dictionary = sitter.get("picture", {})
+	t.check(asked.get("portrait", false) and asked["who"] == Portrait.who_rolled("soldier", 12)
+		and asked["values"]["hands"] == "hip" and asked["values"]["light"] == "right" and asked["values"]["frame"] == "gilt"
+		and asked["keep"] == "Officer" and asked["shape"] == "1x1" and String(sitter["caption"]).contains("all three shapes"),
+		"portrait: a soldier by number, from Commander with values over it, to keep: what to paint, checked",
+		String(sitter.get("caption", _text(sitter))))
+	var bad := _call(ed, "portrait", {"character": "elder", "values": {"turn": 3, "frame": "chrome", "mood": "grim",
+		"frame_color": "#ff0000"}})
+	t.check(bool(bad["isError"]) and _text(bad).contains("turn") and _text(bad).contains("frame:")
+		and _text(bad).contains("'mood' is not") and _text(bad).contains("frame_color"),
+		"a value out of range, a frame not there, a name not a value, a color not one of the 64: each is said", _text(bad))
+	var tall: Dictionary = ed.mcp.tools.call_tool("portrait", {"shape": "1x2"}).get("picture", {})
+	var odd := _call(ed, "portrait", {"shape": "3x1"})
+	t.check(tall.get("shape") == "1x2" and bool(odd["isError"]) and _text(odd).contains("shape must be one of"),
+		"a shape to show: two tall asked for; one not made is said", _text(odd))
+	t.check(bool(_call(ed, "portrait", {"character": "nobody"})["isError"])
+		and bool(_call(ed, "portrait", {"id": "no_such_portrait"})["isError"]), "nobody to paint, or no such portrait: said")
+	var no_screen := _call(ed, "portrait", {})
+	t.check(bool(no_screen["isError"]) and _text(no_screen).contains("without a screen") and ed.game_file.portraits.is_empty(),
+		"without a screen it says nothing can be painted, and keeps nothing", _text(no_screen))
 
 	TestEditor._fresh(ed)
 	t.check(bool(_call(ed, "undo")["isError"]) == false and _text(_call(ed, "undo")).contains("nothing to undo"),

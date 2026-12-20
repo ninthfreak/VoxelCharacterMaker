@@ -15,7 +15,7 @@ extends Workspace
 ## changes lost when another character was picked.) The fields below ARE the current character's: they read from
 ## it and write to it.
 ##
-## Four pages:
+## Five pages:
 ##
 ##   Who            its name; New, Duplicate, Delete; what it is made of
 ##   Face & hair    skin, eyelids, mouth, brows, eyes, hair (a stock style, or each of its values: HairSettings),
@@ -24,9 +24,12 @@ extends Workspace
 ##                  full face or gas mask; the full face's texture and color; the gas mask's palette)
 ##   Clothes        an outfit, and each item on or off, by layer; saving what is worn as an outfit
 ##   Held           what is in each hand, and what hangs at each carry spot (the hips, the back)
+##   Portrait       a painted portrait of the character, or of a rolled person, kept as a picture panel block's
+##                  material (PortraitPage; the view shows the picture while it shows)
 ##
 ## The pose, the animation and the shading are how it is looked at, not who it is: they are not kept.
 
+var portrait: PortraitPage = null
 var lids: String:
 	get: return _of("lids", EyeLids.DEFAULT)
 	set(value): _put("lids", value)
@@ -399,6 +402,19 @@ func _build() -> void:
 		_spot_palette_picks[id_field] = picker(held, "Palette", [], [], func(value: String) -> void:
 			_choose(palette_field, value))
 	note(held, "Held items are made on the Items tab.")
+
+	portrait = PortraitPage.new(self)
+	portrait.build()
+
+
+## The Portrait page: the view shows its picture while it shows.
+func _on_section() -> void:
+	portrait.showing(section() == PortraitPage.NAME)
+
+
+func on_character_changed() -> void:
+	if portrait != null and section() == PortraitPage.NAME:
+		portrait.changed()
 
 
 ## This tab shows the character as it is: its own body and head, whatever is being tried on elsewhere.
@@ -879,6 +895,9 @@ func refresh() -> void:
 	_rebuild_clothes_rows()
 	_guard -= 1
 	_refresh_summary()
+	if portrait != null:
+		portrait.refresh()
+		portrait.repaint()                           # (only while its page shows)
 
 
 ## The mask's menus, as the glasses'.

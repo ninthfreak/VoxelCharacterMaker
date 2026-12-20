@@ -23,6 +23,10 @@ signal region_clicked(region: String)
 signal region_hovered(region: String)
 ## One of a crowd was clicked (show_crowd): its place in the row, or -1 for a click beside them all.
 signal person_clicked(index: int)
+## A thing shown on its own (show_thing) was clicked: the ray under the pointer, in the scene's space. And the pointer
+## moved over the view with no button down (the workspace says what a click would do with show_thing_hover).
+signal thing_clicked(from: Vector3, along: Vector3)
+signal thing_hovered(from: Vector3, along: Vector3)
 
 ## What "Fit" frames: the whole figure, or just the head.
 enum Fit { FIGURE, HEAD }
@@ -62,8 +66,14 @@ var _ground: MeshInstance3D = null
 ## The item shown on its own (show_item); hidden while a figure is shown.
 var item_stage: ItemStage = null
 var showing_item := false
+## Something shown on its own that is neither a figure nor an item (show_thing: the Misc tab's sweep board), and the
+## box framed on it. The workspace owns it: the view only holds it while it is shown.
+var thing: Node3D = null
+var thing_bounds := AABB()
 var _readout: Label = null
 var _side: VBoxContainer = null     ## at the left of the view: a tab's tools (the Items tab's parts to add)
+## A picture shown in place of the 3D view (show_picture: the Character tab's Portrait page), or null.
+var _picture: Control = null
 var _press_at := Vector2.INF        ## where the left button went down (INF: it is up)
 var _dragged := false
 var _hover := ""                    ## the region under the pointer
@@ -192,7 +202,8 @@ func set_painting(on: bool) -> void:
 
 ## Show a figure.
 func show_lowpoly(figure: LowpolyFigure, flat: bool) -> void:
-	var was_item := showing_item
+	var was_item := showing_item or thing != null
+	_drop_thing()
 	showing_item = false
 	item_stage.visible = false
 	lowpoly_rig.visible = true
@@ -245,6 +256,7 @@ func set_pose(name: String) -> void:
 ## row at the top. Rows stand on steps, each higher and further back than the one in front, so that nobody hides
 ## anybody; and the view is flat (OrbitCamera.always_flat), so that every row is seen from the same angle.
 func show_crowd(figures: Array, flat: bool, numbers: Array = [], across: int = 0) -> void:
+	_drop_thing()
 	showing_item = false
 	item_stage.visible = false
 	lowpoly_rig.visible = true
@@ -413,6 +425,9 @@ func fit_view() -> void:
 		return
 	var pane := _container.size
 	var aspect := 1.0 if pane.y <= 0.0 else pane.x / pane.y
+	if thing != null:
+		camera.frame(thing_bounds, aspect, thing_bounds.size.z * 0.5)       # a sign is long and thin: no deeper than it is
+		return
 	if showing_item:
 		camera.frame(item_stage.bounds, aspect)
 		return
@@ -457,7 +472,9 @@ func picture(view_name: String, close_up: bool, px: int) -> Image:
 	_shot.size = Vector2i(px * 2, px * (1 + 2 * crowd_rows) / 4) if row else Vector2i(px, px)
 	_shot_camera.always_flat = row and crowd_rows > 1
 	var bounds := AABB()
-	if showing_item:
+	if thing != null:
+		bounds = thing_bounds
+	elif showing_item:
 		bounds = item_stage.bounds
 	elif crowd.size() > 1 and not close_up:
 		bounds = _crowd_bounds()
@@ -482,7 +499,11 @@ func picture(view_name: String, close_up: bool, px: int) -> Image:
 # ----------------------------------------------------------------- input ---
 
 func _on_container_input(event: InputEvent) -> void:
-	if showing_item:
+	if thing != null:
+		if _thing_input(event):
+			_container.accept_event()
+			return
+	elif showing_item:
 		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
 			_container.grab_focus()                  # so that Delete and the arrow keys come here, not to a text box
 		var used := item_stage.handle_input(event)
@@ -538,6 +559,44 @@ func _paint_input(event: InputEvent) -> bool:
 	return false
 
 
+## A thing shown on its own: a press that does not move is a click (thing_clicked); one that moves turns the view as
+## ever. The pointer moving with no button down is reported (thing_hovered). Whether the camera should NOT see it.
+func _thing_input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return false
+		if mb.pressed:
+			_press_at = mb.position
+			_dragged = false
+			return false
+		var clicked := _press_at != Vector2.INF and not _dragged
+		_press_at = Vector2.INF
+		if clicked:
+			thing_clicked.emit(camera.project_ray_origin(mb.position), camera.project_ray_normal(mb.position))
+			thing_hovered.emit(camera.project_ray_origin(mb.position), camera.project_ray_normal(mb.position))
+			_place_readout(mb.position)
+		return false
+	if event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if _press_at != Vector2.INF:
+			if not _dragged and mm.position.distance_to(_press_at) > DRAG_PX:
+				_dragged = true
+				show_thing_hover("")
+			return not _dragged
+		if mm.button_mask == 0:
+			thing_hovered.emit(camera.project_ray_origin(mm.position), camera.project_ray_normal(mm.position))
+			_place_readout(mm.position)
+	return false
+
+
+## What a click on the thing under the pointer would do, said by the pointer ("" says nothing).
+func show_thing_hover(text: String) -> void:
+	_readout.text = text
+	_readout.visible = not text.is_empty()
+	_container.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not text.is_empty() else Control.CURSOR_ARROW
+
+
 ## The region of the polygon under a point of the view, in whatever pose the figure is in ("" for none).
 func region_at(screen_position: Vector2) -> String:
 	if lowpoly_rig == null or lowpoly_rig.figure == null:
@@ -589,6 +648,7 @@ func _place_readout(pointer: Vector2) -> void:
 ## way the camera looks.
 func show_item(item: GarmentItem, colors: Dictionary, selected: int, mode: int, refit: bool = false,
 		also: Array = []) -> void:
+	_drop_thing()
 	var first := not showing_item
 	showing_item = true
 	lowpoly_rig.visible = false
@@ -603,10 +663,60 @@ func show_item(item: GarmentItem, colors: Dictionary, selected: int, mode: int, 
 		fit_view()
 
 
+## Show something on its own that is neither a figure nor an item (the Misc tab's sweep board), framed on `bounds`
+## (in its own space; it stands at the scene's origin). The workspace keeps it: showing anything else takes it out of
+## the view without freeing it. `refit`: frame it afresh (it changed size).
+func show_thing(node: Node3D, bounds: AABB, refit: bool = false) -> void:
+	var first := thing != node
+	if thing != null and thing != node:
+		_drop_thing()
+	showing_item = false
+	item_stage.visible = false
+	lowpoly_rig.visible = false
+	_ground.visible = false
+	_container.focus_mode = Control.FOCUS_NONE
+	camera.allow_flat = true
+	thing = node
+	thing_bounds = bounds
+	if node.get_parent() != _viewport:
+		if node.get_parent() != null:
+			node.get_parent().remove_child(node)
+		_viewport.add_child(node)
+	if first:
+		fit_view()                                # a figure's view, moved by hand, says nothing of where a sign is
+	elif refit:
+		fit_view()
+
+
+func _drop_thing() -> void:
+	if thing == null:
+		return
+	if thing.get_parent() == _viewport:
+		_viewport.remove_child(thing)
+	thing = null
+	show_thing_hover("")
+
+
 ## A row between the bar and the view, for what a tab has to say about its view (the Items tab's mouse and keys).
 func add_row(row: Control) -> void:
 	add_child(row)
 	move_child(row, _side.get_parent().get_index())
+
+
+## Show `picture` where the 3D view is (null: the 3D view again). The view's buttons are grayed while it shows, saying
+## `why`. The workspace owns the picture: the view only holds it while it is shown.
+func show_picture(picture: Control, why: String = "") -> void:
+	if picture == _picture:
+		return
+	if _picture != null and _picture.get_parent() != null:
+		_picture.get_parent().remove_child(_picture)
+	_picture = picture
+	if picture != null:
+		picture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_container.get_parent().add_child(picture)
+	_container.visible = picture == null
+	set_groups_used([_buttons], picture == null, why)
 
 
 ## Tools at the left of the view, one under the other (the Items tab's parts to add).
@@ -634,10 +744,11 @@ func set_groups_used(groups: Array, used: bool, why: String = "") -> void:
 				(node as CanvasItem).modulate = Color.WHITE if used else UNUSED     # its name grays with it
 				continue
 			var control := node as Control
-			if not used and not control.has_meta("own_tip"):
-				control.set_meta("own_tip", control.tooltip_text)
-				control.tooltip_text = why
-			elif used and control.has_meta("own_tip"):
+			if not used:
+				if not control.has_meta("own_tip"):
+					control.set_meta("own_tip", control.tooltip_text)
+				control.tooltip_text = why                     # already grayed for another reason: this one now
+			elif control.has_meta("own_tip"):
 				control.tooltip_text = String(control.get_meta("own_tip"))
 				control.remove_meta("own_tip")
 			if button != null:

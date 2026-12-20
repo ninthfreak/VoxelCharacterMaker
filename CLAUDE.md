@@ -130,7 +130,33 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   twin. Its moving pieces (hinge, slide, spin about one of its three axes, nested) are made on the Pieces page and
   exported as nodes at their pivots. Its spots (stand or seat, a facing) are made on the Spots page, exported as
   empty nodes, and used by `GameCharacter.sit_on` and `stand_at`; every body sits on a seat by one rule
-  (`ObjectShape.seat_point`). Keyed clips are the next step.
+  (`ObjectShape.seat_point`). Its keyed clips (keys over time for its pieces, steady between them) are made on the
+  Clips page, a piece dragged in the view keying it at the playhead, and exported as animations in the `.glb`
+  (`core/object_clips.gd`). All four steps are built.
+- **The sweep board** (owner, 2026-12; SPEC.md section 7.11): a sign block of flip pixels, set column by column by a
+  carriage behind the face; blocks side by side join into one sign. A runtime piece the game copies in
+  (`runtime/sweep_sign.gd`, `sweep_icons.gd`, `sweep_pixels.gdshader`); placing, joining and splitting in the world
+  is the game's. The flips are worked out in the shader, and a still sign does no work. No Python twin. Sound:
+  `runtime/sweep_sound.gd`, placeholder sounds in `assets/sweep/` made by `tools/sweep_sounds.py`. Tried on the Misc
+  tab's Sweep board page; its settings in the game are in the game file (`GameFile.sweep_board`) and exported as
+  `sweep_board.json`. All three steps are built. Its icons are a roster brought in as PNGs on that page, named
+  after their files (a name never changes: the game's code asks for it), kept in the game file
+  (`GameFile.sweep_icons`) and exported as `sweep_icons.json`; the game loads it once (`SweepIcons.load_roster`)
+  and calls `set_icon(slot, name)`.
+- **The static sign** (owner, 2026-12; SPEC.md section 7.12): a painted board sign, joined and split as the sweep
+  board, with no mechanism, in its slots. It shows the same icon names drawn finer, a drawing an icon for each of
+  three looks (stenciled, hand painted, crudely painted; the sign's look picks), each only where paint goes: two colors chosen by name, the paint
+  (foreground) and the ground (background), the sign's or a slot's own. A runtime piece (`runtime/static_sign.gd`, `sign_icons.gd`, `sign_paint.gdshader`); no
+  Python twin. Its drawings are PNGs brought in on the Misc tab's Static sign page and kept in the .chargame
+  (`sign_drawings/`); exported as `sign_board.json`, `sign_icons.json` and `sign_icons/<look>/<id>.png`.
+- **Portraits** (owner, 2026-12; SPEC.md section 7.13): a painted portrait of a saved character or a rolled person,
+  one 256 pixel picture, kept as a block: the picture panel stock shape with the picture as its own material. One
+  renderer, a runtime piece the editor calls (`runtime/portrait.gd`, `portrait_paint.gdshader`); its arm poses are
+  one rule for every body (`Portrait.pose_of`). Made on the Character tab's Portrait page; kept in the game file
+  (`GameFile.portraits`). Painting needs a renderer: its pixel checks run under xvfb (`tests/test_portrait_paint.gd`,
+  from `tests/run.sh`). No Python twin. Each is painted in three shapes (one block, two tall, two by two); placed
+  portraits join into one larger board in the game (`runtime/portrait_board.gd`, `PortraitBoard`; joined and split
+  by the game, as the static sign is), its pictures exported as `portraits.json` and `portraits/<id>/<shape>.png`.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

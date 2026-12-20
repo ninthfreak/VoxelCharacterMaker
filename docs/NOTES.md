@@ -5987,6 +5987,211 @@ owner said "Yea". Built as SPEC.md 7.10 and section 8 say. Calls made on the way
   page, so a spot on a moving piece is seen moving only in the game. The Sitting pose is the only one: on a low car
   seat a real person's legs go out in front.
 
+## 4zzzzzzzz. Objects, step 4: keyed clips (owner, 2026-12)
+
+Planned to the owner before building (a Clips page; a clip a name, a length and a loop, with keys for the pieces,
+steady between them; a timeline; a piece dragged in the view keys it; Play; an animation each in the `.glb`), and
+the owner said "Build step 4". Built as SPEC.md 7.10 and section 8 say. Checked first: Godot's own glTF writer does
+write an object's animations, and its reader reads them back. Calls made on the way:
+
+- **Steady between keys (linear), one way**: no easing curves. A key is the piece's own value, what Try shows.
+- **Written out 30 frames a second**: Godot turns the short way between two keys, so a wheel keyed 0 to 360 would
+  not turn; every frame is a key in the `.glb`. A `.glb` has no loop: the `.json` says it, and the game sets it.
+- **Only the pieces a clip keys are moved by it**: a piece with no keys in a clip has no track, so a door left open
+  by one clip stays open through another. The `.json` lists the pieces each clip moves.
+- **A piece's first key after the start keys it at rest at the start too**, so a door keyed open at one second
+  opens over that second. Delete key takes either out.
+- **The piece keyed is the chosen one if the dragged part moves with it**: the car's steering hinges have no parts,
+  so a click on the steering's row and a drag of its wheel keys the steering. Choosing a steering row chooses its
+  wheel's parts in the view.
+- **Turns go in 15-degree steps, slides in quarter units**, as everywhere in the view; a hinge or a slide keyed past
+  its ends stops at them. A turn is seen about the piece's axis through its pivot where it is now (a wheel's axis
+  turns with its steering); from end on, the view says to turn the view.
+- **The car's starters changed from the plan**: the plan named "Open driver door" and the telephone's "Pick up",
+  but the starter car has no door piece and the telephone's handset is not a piece. They are Turn left (the
+  steering) and Dial instead.
+- **Weak spots, not chased**: people at seats are not shown on the Clips page (a seat on a moving piece is seen
+  moving only in the game); the "hinge (up)" label at the chosen piece's axis can sit inside the car's body; the
+  timeline has no zoom (a 60-second clip's tenths are a pixel apart); Play in the editor goes as fast as frames
+  come, so a slow machine plays it in real time but jerkily.
+
+## 4zzzzzzzzz. The sweep board, step 1: the sweep (owner, 2026-12)
+
+The owner gave a build spec for a sign block of flip pixels (2026-12-19). Planned in three steps (the sweep; sound;
+an editor Try page), and the owner said "Build step 1". Built as SPEC.md 7.11 says, as a runtime piece the game
+copies in. Calls made on the way:
+
+- **Every update is the partial one**: the spec's full update is the partial one when the first column differs, so
+  there is one rule.
+- **On joining, the carriage starts parked** (the right end), where it would be after an update; the spec said it
+  is spawned at the left end. One carriage either way.
+- **A split mid-update**: each part keeps what it shows and runs its own update to its share of the newest content.
+- **A board behind the tiles**: with none, the carriage and the rails showed between the tiles from the front, and
+  the tiles' backs (color B) filled the back view. The pins poke through it at the column being written.
+- **Square tiles in cells a little wider than tall** (a column is 1/ppb m, a row 0.9/ppb m, to leave a frame band
+  in the block): the gaps between columns are wider than between rows. Not seen at game size.
+- **The small icons are numbered along the top row across the whole sign**, then the bottom row, not block by
+  block.
+- **Colors by name**: "warm gray 1" and "flame 5", about 9 to 1 in brightness; in grayscale the icons read as
+  clearly as in color.
+- **Weak spots, not chased**: flips under way when a sign is saved finish at once on loading; a join or a split
+  shows the parts' pixels at once (a flip under way finishes at once); the cross icon at 12 pixels has bulges
+  where its strokes cross; the carriage of a 16-block sign at its top speed takes about 9.9 s a sweep.
+
+### Then: 32 pixels and the diesel-punk back (owner, 2026-12)
+
+The owner: "My iconography work has already shifted this to a 32x32 board. The mechanism in back needs to have a bit
+more convoluted complexity to it, but not too much, just enough for an impression. Think diesel punk." The default
+went to 32 pixels a block; the back got the mechanism SPEC.md 7.11 lists (screw, gears and motor, gauge, rollers,
+coils that kick, drag chain, rivets). Calls:
+
+- **Everything that moves, moves from the carriage's place and speed**, so a sign does nothing more when still and
+  the mechanism needs no saving.
+- **The carriage is drawn short of the ends** (6.4 cm in), so it no longer pokes through the end caps when parked.
+- **Colors**: oxidized iron "sage 1" and "sage 2" (a dark green-gray), brass "warm gray 5", copper "brown 3", the
+  frame "warm gray 2". A look call; each is one name in `sweep_sign.gd`.
+- **The sign tests use 24 pixels** (their column numbers count 24); one more checks a full update at 32.
+- **Weak spots, not chased**: the screw has no supports between its ends (a 16-block sign's screw is 16 m long);
+  the chain's links overlap a little in its turn.
+
+### Then: step 2, sound (owner, 2026-12)
+
+The owner said "Build step 2". Built as SPEC.md 7.11 says. Calls:
+
+- **Made from sine waves and noise in Python** (`tools/sweep_sounds.py`), as placeholders. I cannot hear them here:
+  confidence is high that each sound comes at the right moment and at the right loudness against the others, low
+  that they sound good. The previews (the sweep videos with the mix laid under them) were made from the sound
+  node's own log by the same script, so they show the timing the game will have.
+- **One clack a column, not one a dot**: a column's dots land within a few milliseconds of each other, and one
+  sound for them (fuller for six or more, louder for more) keeps a 16-block sign to 40 sounds a second at most.
+- **The clack is at the landing**, a flip's time after the carriage passes, not when the pins fire: the tick is the
+  pins, the clack the dots.
+- **The motor is quiet in the turnaround** and plays at half loudness under the clacks; the whole sign at -6 dB.
+- **Weak spot, not chased**: at full speed on a long sign, a few clacks overlap, and the sum can be loud; the game's
+  mixer or the sign's `sound_volume_db` is the place to set it.
+
+### Then: step 3, the Try page (owner, 2026-12)
+
+The owner said "Build step 3". Built as SPEC.md 7.11 says ("In the editor", "Export"). Calls:
+
+- **A click on a slot puts the icon at once**, and the sign sweeps to it; there is no Run button. A click while the
+  carriage runs is the queued update the spec asks for (the newest waits), so trying that needs nothing more.
+- **What is tried is not saved** (length, layout, slots): it is a sign to look at, not a game's. What the game uses
+  (pixels, speed, colors, sound) is saved and exported; the rest of the settings (acceleration, turnaround, flip
+  time, jitter, park side, merge limit, volume, bus) stay the runtime's and are written to the file as they are.
+- **Contrast in lightness alone** (Oklab L) is said under the colors, as the spec puts readability third: under 30%
+  apart is called hard to read. The default pair is 57% apart.
+- **The view shows the sign through `PreviewView.show_thing`**: the view holds a node of the tab's and takes it out
+  (not freeing it) when anything else is shown, so the sign keeps its state between pages. A sign on a tab put away
+  stops processing, so a sweep is not heard from another tab.
+- **Not built**: a PNG brought in as the sign's content, to try the owner's real 32 by 32 icons; asked.
+
+### Then: the icon roster (owner, 2026-12)
+
+The owner: "Yes to PNG import. These signs in game will have a roster of possible icons, dozens, maybe a couple
+hundred, and they need to be able to switch between them all by an external command." Built as SPEC.md 7.11 says
+("The icon roster", "Icons", "Export"). Calls:
+
+- **An icon is named after its PNG, and the name is the key**: the game's code says `set_icon(2, "fire_hazard")`,
+  so a name never changes; a PNG of the same name brought in again replaces the drawing, not the name. There is no
+  rename, as there is none for clips.
+- **Which pixels are lit**: with any see-through pixel, the solid ones; with none, the dark ones. So a drawing on
+  a see-through ground and a black-on-white scan both work without a setting. Color in the PNG is not kept: a
+  pixel is lit or not. The owner draws on a see-through ground (owner, 2026-12); a pixel at least half solid is
+  lit, so soft edges split there.
+- **Any square size from 4 to 64**, scaled pixel for pixel to the slot, nearest-neighbor: no setting for it. Drawn
+  at the slot's size it is exact; at another size, lines can thicken or drop out. The editor does not warn.
+- **The sign remembers icons, not only pixels**, so the game can ask what a sign shows, a save keeps names (a
+  drawing changed later shows the new drawing), and join and split keep each block's icons.
+- **The five placeholders are starters**, kept in the roster like any other (and deletable); outside a roster
+  (`load_roster` not called) a sign still draws them, so a game file without icons shows something.
+- **Weak spot, not chased**: with a couple hundred icons the grid is long (about 6 a row at the app's size, 30
+  to 35 rows); there is no search, sorting or grouping. To add when the list is real.
+
+## 4zzzzzzzzzz. The static sign (owner, 2026-12)
+
+The owner: "We need another object, a static sign. It'll work just like a static version of the sweep sign, where if
+you put them together they form a big sign. No mechanism on back of course. It'll use the same icons, but not so
+pixelated, so higher resolution textures. Ideally there will be two variants, a precise version that would have come
+from a stencil, and hand painted. Don't worry about creating the icon sets, that's being done in another Claude
+session, I just need the capability built in. Along with color picking, because the textures will just be an
+instruction of where to draw but color will be an option." Asked how the two looks are made, they chose **two
+drawings an icon** (over one drawing the sign roughens). Built as SPEC.md 7.12 says, in three steps. Calls:
+
+- **Its own drawings, the sweep board's names.** The sweep board keeps its pixel icons, drawn for 32 pixels; the
+  static sign's are separate files of the same names, so neither is a shrunk or blown-up copy of the other. Nothing
+  warns when a name is in one list and not the other (not asked for).
+- **A drawing says where paint goes; the colors are chosen.** Two colors a slot, by name from the 64: the paint
+  (foreground) and the ground (background). Built first with the ground for the whole sign and a paint a slot;
+  asked whether some icons need two colors, the owner: "Two colors need to be defined, the negative space and the
+  positive space. Background and foreground", and chose a ground for each slot too. A slot with no icon and a
+  ground of its own is a plain panel, kept (a sign of colored panels). A third color inside a drawing (a black mark
+  in a yellow diamond on a gray board) would be a change to the file format; not built.
+- **The lightness warning is on the sign's two colors only**, not on each slot's own (not chased).
+- **A third look, crudely painted** (owner, 2026-12: "another tier: stencil, hand painted, and now crudely painted.
+  All you need to do is make sure it's supported by the sign object, don't even bother making samples, I'm already
+  making the final."). `SignIcons.CRUDE`; no crude starters. An icon without a drawing for the look shows its
+  nearest (`SignIcons.NEAREST`: crude and painted each other first). Game file version 41, so an older build refuses
+  a file with crude drawings instead of dropping them on save.
+- **A hang seen once**: one full test run (2026-12) stopped in "archetypes tab: a kit made by hand", after the
+  static sign's tests and in code they do not touch; the run after it passed whole. Not chased; if it comes back, look
+  at what that test types into (keys go where the focus is).
+- **The look is the sign's**, not a slot's, so a joined sign is all stenciled or all painted. The joined sign takes
+  the left one's ground, paint and look; a part in another layout joins blank.
+- **Drawings in the .chargame as PNGs**, by the hash of their bytes, as the materials' pictures (`textures/`): JSON
+  would be a third bigger and a couple hundred icons at 256 pixels, two each, are a few MB as PNGs. Kept through
+  Ctrl+Z the same way.
+- **The game loads drawings when a sign shows them**: 200 icons, two looks, 256 pixels each, all at once would be
+  some 50 MB of textures. Under res:// a drawing is loaded as the texture Godot imported (an exported game has no raw
+  PNG).
+- **The page is its own file** (`editor/workspaces/sign_page.gd`); the Misc tab's file was past a thousand lines.
+- **The bar's reason now follows the page**: a bar already grayed kept its first reason (the sweep board's) on the
+  Static sign page; `PreviewView.set_groups_used` now writes the new one.
+- **Weak spot, not chased**: the starters are drawn in code at 128 pixels, there to show something until the real
+  icons come; the walk-through's test drawings are not in the game.
+
+## 4zzzzzzzzzzz. Portraits (owner, 2026-12)
+
+The owner asked for portraits of any character, hung in the world as a block, painted, with a few pose values and
+stock poses, and approved look B (Kuwahara patches, a pigment pull) with 15% of look C's fray. Built as SPEC.md 7.13
+says, in four steps. Calls and weak spots:
+
+- **Hands at a bust too**, not only at half length: the brief's own Formal is a bust with a hand on the chest.
+- **The eyes at the viewer** needed a value on the request (`CharacterRequest.look`, an iris shift in eye rows),
+  added to the Python's `faces.eyes` as well; 0 everywhere else, so the expected file is unchanged.
+- **The turn's sign**: + turns toward the viewer's right, and the head's tilt + toward the viewer's left shoulder;
+  first written down the other way and found on the six-body sheet. The page's buttons say Left and Right as seen.
+- **Weak spot, not chased**: on the heavy bodies a hand on the chest misses its place by up to 1 to 2 units (short
+  arms on a broad chest); at 256 pixels it reads as on the chest.
+- **Weak spot**: the same inputs give the same pixels on one machine; another graphics card may differ in the last
+  shade. The tests hold to one machine.
+- **A kept portrait is a picture**: changing its person later does not paint it again (asked for no such link).
+- **Export size**: every material PNG is written at the largest texture's size, so with a portrait every
+  material, flat colors included, is written at 256 at least.
+- **Wood looked red** in the Resurrect browns; the default frame color is olive 1.
+- **Owner's additions, asked for while this was built**: 1 by 2 (tall) and 2 by 2 placements that join into one
+  large portrait (built: below), and a "haunted" value (0 still; 1 the eyes follow the player; 2 the eyes, the head
+  and the body shift a little to look). Haunted is not built: proposed as frames painted ahead (eyes at a few
+  places; for 2, a few small shifts of head and body), a mock-up of haunted 2 first.
+
+**Joined portraits** (SPEC.md 7.13), built after:
+
+- **Each shape is painted on its own**, not one block's picture stretched: the person stays sharp on a large board.
+- **Two tall at every framing is full length** (my call): twice as far down reaches the feet on these short figures,
+  so the framing hardly matters there. The bottom is held at the feet, so nobody floats. A heavy body's hand on the
+  hip can touch the side of the canvas at two tall; it reads as a portrait cropped close.
+- **Joining** follows the sign's: the lower or left board's portrait wins, the caller frees the other. A wide 2 by 1
+  is not a shape (not asked for); one block beside one block does not join.
+- **Splitting two by two** leaves the other column two tall and a single block, both with the portrait.
+- **Older portraits** (version 42) have one block's picture; a larger board shows it cut to fit (the middle across,
+  the top down) until the portrait is kept again on the page.
+- **Keep takes longer**: the shapes not painted yet are painted when Keep is pressed (about two seconds each).
+- **Not chased**: the brush is the same size in pixels on every shape, so two by two looks finer than one block
+  (the same brush on the wall would be coarser on a big board; nobody asked); the sides of the raised edge take
+  the picture's edge pixels, as the block's do.
+- **The shot in a walk-through lags**: an editor screenshot read in `_process` can be some frames old under xvfb; a
+  shot after a wait, with nothing clicked in the same frame, shows what is on screen. Not the editor's fault.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

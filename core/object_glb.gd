@@ -8,16 +8,18 @@ extends RefCounted
 ##   - `<name>.glb`: its shape, in Godot's axes and meters (x across, y up, front at -z; the origin the middle of its
 ##     floor), flat-shaded: a surface for each color role it uses, with a material named for the role, in the first
 ##     palette's color. Its moving pieces are nodes, each at its pivot, nested as they sit on each other, and its
-##     spots empty nodes, each at its place, facing its way, under what it sits on (scene_of).
+##     spots empty nodes, each at its place, facing its way, under what it sits on (scene_of). Its clips are its
+##     animations, each named for its clip, moving the pieces' nodes (ObjectClips.animation_of).
 ##     Written by Godot's own glTF writer.
 ##   - `<name>.json`: what a .glb does not say: its name, its size in blocks, its roles in order, every palette (each
-##     role's color by name and by value: the game recolors the role's material), how each piece moves, and each
-##     spot's kind (stand or seat).
+##     role's color by name and by value: the game recolors the role's material), how each piece moves, each spot's
+##     kind (stand or seat), and each clip's length, whether it loops (a .glb does not say) and the pieces it moves.
 ##
 ## Unlike a block's, an object's file is not under PrismCraft's contract: it has colors and moving pieces. Nothing is refused for a part outside its space (ObjectShape.parts_outside says it, on the tab).
 
 const FOLDER := "objects"
 const GENERATOR := "VoxelCharacterMaker objects"
+const PLAYER := "AnimationPlayer"     ## the node an object's clips are on, in the scene that is written
 
 
 ## The file name the game asks for, without its ending: the id with hyphens for underscores.
@@ -56,6 +58,14 @@ static func scene_of(it: GarmentItem) -> Node3D:
 		node.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(spot["facing"]))),
 			to_godot(ObjectShape.place_of(spot) - at))
 		parent.add_child(node)
+	if not it.clips.is_empty():                        # its clips, played on the pieces' nodes (ObjectClips)
+		var player := AnimationPlayer.new()
+		player.name = PLAYER
+		var library := AnimationLibrary.new()
+		for clip in it.clips:
+			library.add_animation(StringName(String(clip["name"])), ObjectClips.animation_of(it, clip))
+		player.add_animation_library(&"", library)
+		root.add_child(player)
 	_own(root, root)
 	return root
 
@@ -218,7 +228,7 @@ static func facts_of(it: GarmentItem) -> Dictionary:
 	return {"generator": GENERATOR, "id": it.id, "name": it.name,
 		"size": {"across": size[0], "deep": size[1], "tall": size[2]},
 		"roles": Array(it.roles), "first_palette": it.first_palette(), "palettes": palettes, "pieces": pieces_of(it),
-		"spots": spots_of(it)}
+		"spots": spots_of(it), "clips": ObjectClips.facts_of(it)}
 
 
 ## Write an object's two files into a folder. Returns "" or what went wrong.

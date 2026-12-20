@@ -360,13 +360,14 @@ def place(pieces, eye, box, bend=None, lift=LIFT, size=None):
 
 
 def eyes(tables, game_file, eye_set="standard", palette="default", lids=None, skin=None, hair=None, brow=None, color=None,
-         bend=None, size=None, long_lashes=False):
+         bend=None, size=None, long_lashes=False, look=0.0):
     """Both eyes with their brows on a head: [dict(pts, rgb, role, unlit)].
     lids: a lid state's name (the game's default if None), or "" for the eye wide open with no brow.
     skin: a skin's name. hair: the character's hair color, by name, which the brow follows (the game's default if
     None). brow: a color to use for the brow instead. color: the character's eye color, by name (the game's default
     if None): a role of the eye set that follows the eye color takes it. long_lashes: the character's long lashes
-    (LONG_LASH, FLICKS)."""
+    (LONG_LASH, FLICKS). look: the iris moved that many rows more toward the screen's right than the lid state has it
+    (the game's CharacterRequest.look: a portrait's eyes turned to the viewer)."""
     t = tables["eyes"]; box = t["box"]; w, h = int(box["w"]), int(box["h"])
     lids = t["default"] if lids is None else lids
     skin = tables["default_skin"] if skin is None else skin
@@ -381,7 +382,8 @@ def eyes(tables, game_file, eye_set="standard", palette="default", lids=None, sk
     out = []
     for i, eye in enumerate(EYES):
         if not drawing_of(es, eye): continue                        # nothing drawn for this eye (erased in the game's grid)
-        state = t["states"][lids][i] if lids else [0, 0, 0, 0, 0]
+        state = list(t["states"][lids][i] if lids else [0, 0, 0, 0, 0])
+        if look: state[2] = state[2] + look
         pieces = drawn(shape_of(drawing_of(es, eye)), state, eye, w, h, long_lashes)
         if lids != "": pieces = with_brow(pieces, brow_of(state, w, h))
         for pts, role in place(pieces, eye, box, bend, size=size):

@@ -79,6 +79,7 @@ func call_tool(name: String, args: Dictionary) -> Dictionary:
 		"keep_rolled": return archetypes.keep_rolled(args)
 		"delete": return _delete(args)
 		"look": return _look(args)
+		"portrait": return _portrait(args)
 		"undo": return _undo()
 		"save": return _save(args)
 	return answer("There is no tool '%s'. The tools are: %s." % [name, ", ".join(tool_names())], true)
@@ -373,6 +374,7 @@ func _list_game() -> Dictionary:
 		"characters": characters, "archetypes": archetypes.listed(),
 		"clothing": clothing, "hats": hats, "held_items": held, "face_accessories": features,
 		"outfits": outfits, "eye_sets": eyes, "gas_mask_palettes": w.gas_palette_names(), "mask_textures": w.mask_texture_names(),
+		"portraits": w.portrait_ids(),
 	}))
 
 
@@ -876,6 +878,137 @@ func _delete(args: Dictionary) -> Dictionary:
 # --------------------------------------------------------- looking, undo, save --
 
 ## What to draw: {"picture": {"workspace", "view", "close_up"}, "caption"}, or an answer saying why not.
+# ------------------------------------------------------------- portraits --
+
+## A portrait, as the Character tab's Portrait page paints it (Portrait): what to paint, checked; the service paints it
+## (paint_portrait), which takes a second or two.
+func _portrait(args: Dictionary) -> Dictionary:
+	var w := editor.game_file
+	var wrong: Array[String] = []
+	var who := {}
+	var character := String(args.get("character", ""))
+	var kind := String(args.get("archetype", ""))
+	if not character.is_empty() and not kind.is_empty():
+		wrong.append("Give character or archetype, not both.")
+	elif not kind.is_empty():
+		var number: Variant = _int_of(args.get("number", null))
+		if number == null or int(number) < 0:
+			wrong.append("number must be a whole number, 0 or more: which of the archetype's people.")
+		else:
+			who = Portrait.who_rolled(kind, int(number))
+	else:
+		who = Portrait.who_character(character if not character.is_empty() else editor.character_id)
+	if not who.is_empty():
+		var why := Portrait.why_not(w, who)
+		if not why.is_empty():
+			wrong.append("Nothing to paint: %s." % why)
+	var start := String(args.get("start_from", ""))
+	if not start.is_empty() and not Portrait.STOCK.has(start):
+		wrong.append("start_from must be one of %s." % _quote(Portrait.STOCK_ORDER))
+	var given: Variant = args.get("values", {})
+	if not (given is Dictionary):
+		wrong.append("values must be an object: {value name: value}.")
+		given = {}
+	var values := Portrait.stock(start) if not start.is_empty() else Portrait.defaults()
+	for key in given:
+		var v: Variant = given[key]
+		if not Portrait.DEFAULTS.has(key):
+			wrong.append("'%s' is not a portrait value. They are: %s." % [key, _quote(Portrait.DEFAULTS.keys())])
+			continue
+		if Portrait.DEFAULTS[key] is int:
+			v = _int_of(v)
+		var tried := values.duplicate()
+		tried[key] = v
+		if v == null or Portrait.clean(tried)[key] != v:
+			wrong.append("%s: %s is not one of its values (%s)." % [key, JSON.stringify(given[key]), _portrait_choices(key)])
+			continue
+		values[key] = v
+	var keep: Variant = args.get("keep", "")
+	if not (keep is String):
+		wrong.append("keep must be a name: the portrait is kept under it.")
+	var shape := String(args.get("shape", "1x1"))
+	if not shape in Portrait.SHAPES:
+		wrong.append("shape must be one of %s." % _quote(Portrait.SHAPES))
+	var id := String(args.get("id", ""))
+	if not id.is_empty() and not w.portraits.has(id):
+		wrong.append("There is no portrait '%s'. The portraits are: %s." % [id, _quote(w.portrait_ids())])
+	if not wrong.is_empty():
+		return problems(wrong)
+	var keeping := not id.is_empty() or not String(keep).strip_edges().is_empty()
+	var caption := "a portrait of %s, %s%s" % [Portrait.who_said(who), String(Portrait.SHAPE_LABELS[shape]).to_lower(),
+		(", kept in all three shapes, as a picture panel's material and the boards'" if keeping
+			else ", not kept (give keep to keep it)")]
+	return {"picture": {"portrait": true, "who": who, "values": Portrait.clean(values), "keep": String(keep),
+		"id": id, "shape": shape}, "caption": caption}
+
+
+static func _portrait_choices(key: String) -> String:
+	match key:
+		"framing": return _quote(Portrait.FRAMINGS)
+		"eyes": return _quote(Portrait.EYES)
+		"hands": return _quote(Portrait.HANDS)
+		"light": return _quote(Portrait.LIGHTS)
+		"frame": return _quote(Portrait.FRAMES)
+		"background": return _quote(Portrait.BACKGROUNDS)
+		"turn": return "-2 to 2"
+		"head_turn", "head_tilt": return "-1 to 1"
+		"variation": return "0 or more"
+		"seated": return "true or false"
+		"lids": return "'' or " + _quote(EyeLids.names())
+		"mouth": return "'' or " + _quote(Mouths.names())
+		"frame_color", "background_color": return "one of the game's 64 colors, by name"
+		"item": return "'' or a held item's id"
+	return ""
+
+
+## Paint what _portrait asked for; keep it if asked (one undo step), and show it in the editor as the page would.
+## Returns the picture, or null.
+func paint_portrait(job: Dictionary) -> Image:
+	var w := editor.game_file
+	var who: Dictionary = job["who"]
+	var values: Dictionary = job["values"]
+	var shape := String(job.get("shape", "1x1"))
+	var keep := String(job["keep"]).strip_edges()
+	var id := String(job["id"])
+	var keeping := not id.is_empty() or not keep.is_empty()
+	# Keeping paints all three shapes; else one block's (the page needs it) and the shape asked for.
+	var pictures := {}
+	for s in Portrait.SHAPES:
+		if keeping or s == "1x1" or s == shape:
+			var one: Image = await Portrait.paint(w, who, values, s)
+			if one == null:
+				return null
+			pictures[s] = one
+	var img: Image = pictures[shape]
+	var page := editor.preview.portrait
+	page.who_kind = "rolled" if who.has("archetype") else "character"
+	if who.has("archetype"):
+		page.archetype_id = String(who["archetype"])
+		page.number = int(who["number"])
+	elif String(who["character"]) != editor.character_id:
+		editor.select_character(String(who["character"]))
+	page.values = values.duplicate()
+	page.open_id = PortraitPage.NEW
+	page.shape = shape
+	for s in pictures:
+		page.set_picture(pictures[s], "", s)
+	if keeping:
+		var larger := {}
+		for s in pictures:
+			if s != "1x1":
+				larger[s] = (pictures[s] as Image).save_png_to_buffer()
+		var kept := w.keep_portrait(id, keep, who, values, (pictures["1x1"] as Image).save_png_to_buffer(), larger)
+		page.open_id = kept
+		editor.commit(LABEL + "keep portrait '%s'" % kept, editor.preview)
+		editor.show_tab(editor.blocks.title())
+		editor.blocks.held.select(BlockShape.PICTURE_PANEL)
+		editor.blocks.show_material(kept)
+	else:
+		editor.show_tab("Character")
+		editor.preview.show_section(PortraitPage.NAME)
+	return img
+
+
 func _look(args: Dictionary) -> Dictionary:
 	var w := editor.game_file
 	var view := String(args.get("view", "front"))

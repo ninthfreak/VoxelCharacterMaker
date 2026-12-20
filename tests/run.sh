@@ -71,4 +71,21 @@ if grep -q "SCRIPT ERROR" "$LOG"; then
   STATUS=1
 fi
 rm -f "$LOG"
+
+# The portraits' painting needs a renderer, which a headless run has none of: it runs on its own under xvfb-run where
+# that is installed (with the software Vulkan driver in a container: README, "Looking at it"), and is skipped otherwise.
+if command -v xvfb-run >/dev/null 2>&1; then
+  echo
+  echo "== portrait painting (under xvfb-run) =="
+  PLOG="$(mktemp)"
+  set +e
+  xvfb-run -a "$GODOT_BIN" --path . --script res://tests/test_portrait_paint.gd >"$PLOG" 2>&1
+  PSTATUS=$?
+  set -e
+  grep -E "^   (ok|FAIL)|passed|SCRIPT ERROR" "$PLOG" || true
+  if [ "$PSTATUS" != "0" ] || grep -q "SCRIPT ERROR" "$PLOG"; then STATUS=1; fi
+  rm -f "$PLOG"
+else
+  echo "== portrait painting: skipped (xvfb-run not found) =="
+fi
 exit "$STATUS"

@@ -72,6 +72,9 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_glasses(t, ed)
 	_masks(t, ed)
 	_misc(t, ed)
+	_misc_sweep(t, ed)
+	_misc_sign(t, ed)
+	_portrait_page(t, ed)
 	_clothes(t, ed)
 	_paint(t, ed)
 	_shape_colors(t, ed)
@@ -726,7 +729,7 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 	misc.show_misc(MiscWorkspace.GAS)
 	var villager := ed.game_file.character("villager")
 	var buttons: Array = misc._bar_buttons.values()
-	t.check(buttons.size() == 2 and (misc._bar_buttons[MiscWorkspace.GAS] as Button).button_pressed
+	t.check(buttons.size() == 4 and (misc._bar_buttons[MiscWorkspace.GAS] as Button).button_pressed
 		and (misc._bar_buttons[MiscWorkspace.GAS] as Button).text.begins_with("▶") and not misc._tabs.tabs_visible
 		and misc._table.rows.size() == 4,
 		"a bar at the left: Gas mask palettes (marked by an arrow as well as pressed) and Face mask textures; the page shows "
@@ -864,6 +867,438 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 	for i in ed.preview._mask_texture_pick.item_count:
 		offered.append(ed.preview._mask_texture_pick.get_item_text(i))
 	t.check(offered.has("oni"), "the Character tab offers the texture read", ", ".join(offered))
+
+
+## The Misc tab's Sweep board page: the view shows a sign; a click on a slot puts the icon chosen there; the sign's
+## length and layout are tried, not saved; its settings in the game are saved in the game file, one undo step each, and
+## exported as sweep_board.json.
+static func _misc_sweep(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: the Misc tab's sweep board")
+	ed.show_tab("Misc")
+	var misc := ed.misc
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.SWEEP])
+	var sign := misc.sweep_sign
+	t.check(misc.showing == MiscWorkspace.SWEEP and misc._tabs.current_tab == 2 and sign != null
+		and misc.view.thing == sign and sign.is_inside_tree() and not misc.view.lowpoly_rig.visible
+		and not misc._bar_used and not misc._type_slide.editable and misc._type_slide.tooltip_text == MiscWorkspace.SWEEP_BAR_UNUSED,
+		"Sweep board, clicked in the bar: the view shows a sign, not the figure; the body and figure bar are grayed, saying why")
+	t.check(sign.blocks == 2 and sign.ppb == 32 and misc._sweep_blocks[1].button_pressed and misc._sweep_layout[0].button_pressed
+		and (misc._icon_tiles["arrow"] as Button).button_pressed and misc._sweep_pixels[2].button_pressed and misc._sweep_speed[1].button_pressed
+		and misc._sweep_colors["color_a"].text == "warm gray 1" and misc._sweep_colors["color_b"].text == "flame 5"
+		and misc._sweep_colors["color_b"].icon != null and misc._sweep_sound.button_pressed,
+		"it starts two blocks long, small icons, Arrow to put; 32 pixels, usual speed, the two colors each a square beside its name")
+	_lay_out(misc)
+	var reach := true
+	for b in misc._sweep_blocks + misc._sweep_pixels + misc._sweep_speed:
+		reach = reach and TestArchetypeEditor._reachable(ed, b)
+	t.check(reach and TestArchetypeEditor._reachable(ed, misc._sweep_sound), "at the app's own window size every control of the page is in the window")
+
+	t.check(misc._icon_tiles.size() == 6 and misc._icon_heading.text == "Icons (5)"
+		and (misc._icon_tiles[""] as Button).text == "Blank" and (misc._icon_tiles["circle"] as Button).icon != null,
+		"the roster is a grid of tiles, each the icon in the sign's colors over its name: Blank and the five starters")
+	TestArchetypeEditor._click(ed, misc._icon_tiles["circle"])
+	t.check(misc.brush == "circle" and (misc._icon_tiles["circle"] as Button).button_pressed,
+		"circle clicked: it is what a click on the sign puts")
+	# a ray from in front of the face, at the pixel (40, 24): the bottom row of small icons, the third along
+	var at := Vector3(sign.column_x(40.5), sign.row_y(24.0), SweepSign.FACE_Z - 2.0)
+	misc.view.thing_hovered.emit(at, Vector3(0, 0, 1))
+	var said: String = misc.view.get("_readout").text
+	misc.view.thing_clicked.emit(at, Vector3(0, 0, 1))
+	t.check(said == "Slot 7: blank. Click: put circle" and misc.slots == (["", "", "", "", "", "", "circle"] as Array[String])
+		and sign.is_busy() and sign.target == SweepIcons.compose(misc.slots, SweepIcons.SMALL, 2, 32),
+		"over a slot the pointer says which and what a click does; clicked, the circle is put there and the carriage sets out", said)
+	var heard := [0]
+	var count := func(_f: Vector3, _a: Vector3) -> void: heard[0] += 1
+	misc.view.thing_clicked.connect(count)
+	var mouse := func(kind: String, where: Vector2) -> void:
+		var e: InputEvent
+		if kind == "move":
+			e = InputEventMouseMotion.new()
+			(e as InputEventMouseMotion).button_mask = MOUSE_BUTTON_MASK_LEFT
+		else:
+			e = InputEventMouseButton.new()
+			(e as InputEventMouseButton).button_index = MOUSE_BUTTON_LEFT
+			(e as InputEventMouseButton).pressed = kind == "press"
+		(e as InputEventMouse).position = where
+		misc.view._on_container_input(e)
+	mouse.call("press", Vector2(300, 300))
+	mouse.call("release", Vector2(300, 300))
+	mouse.call("press", Vector2(300, 300))
+	mouse.call("move", Vector2(340, 310))
+	mouse.call("release", Vector2(340, 310))
+	misc.view.thing_clicked.disconnect(count)
+	t.check(heard[0] == 1, "in the view a press let go where it was is a click; a press that moves turns the view", str(heard[0]))
+	var last_edit := ed.history.undo_label()
+
+	TestArchetypeEditor._click(ed, misc._sweep_blocks[3])
+	t.check(sign.blocks == 4 and misc.view.thing_bounds.size.x == 4.0 and misc.slots.size() == 7 and sign.is_busy()
+		and ed.history.undo_label() == last_edit,
+		"4 clicked: the sign is four blocks long and sweeps its icons in again; tried, not saved (nothing to undo)")
+	TestArchetypeEditor._click(ed, misc._sweep_layout[1])
+	t.check(misc.try_layout == SweepIcons.LARGE and misc.slots.is_empty(), "Large clicked: one icon a block; the slots start empty")
+	misc.put_icon(3)
+	TestSweepSign._finish(sign)
+	t.check(sign.shown == SweepIcons.compose(["", "", "", "circle"], SweepIcons.LARGE, 4, 32), "a large circle, written in the fourth block")
+
+	var shown := sign.shown.duplicate()
+	TestArchetypeEditor._click(ed, misc._sweep_speed[2])
+	t.check(ed.game_file.sweep_board.carriage_speed == 60.0 and sign.settings.carriage_speed == 60.0 and sign.shown == shown
+		and not sign.is_busy() and ed.history.undo_label() == "Set sweep board speed to fast" and ed.game_file.dirty,
+		"Fast clicked: saved in the game file, one undo step; the sign runs at 60 columns a second, showing what it showed",
+		ed.history.undo_label())
+	TestArchetypeEditor._click(ed, misc._sweep_colors["color_b"])
+	t.check(ed.color_chart.visible, "Color B clicked: the chart of the game's colors opens")
+	ed.color_chart.choose("blue 5")
+	misc.refresh()
+	t.check(ed.game_file.sweep_board.color_b == "blue 5" and misc._sweep_colors["color_b"].text == "blue 5"
+		and sign.settings.color_b == "blue 5" and sign.shown == shown and misc._sweep_contrast.text.contains("easy"),
+		"blue 5 chosen: saved by name; the sign shows it at once; far enough from color A in lightness to read",
+		misc._sweep_contrast.text)
+	misc.set_sweep("color_b", "warm gray 2")
+	t.check(misc._sweep_contrast.text.contains("hard"), "warm gray 2 on warm gray 1: said to be hard to read",
+		misc._sweep_contrast.text)
+	ed.undo()
+	t.check(ed.game_file.sweep_board.color_b == "blue 5" and sign.settings.color_b == "blue 5"
+		and misc._sweep_colors["color_b"].text == "blue 5", "Ctrl+Z: color B is blue 5 again, on the sign too")
+	TestArchetypeEditor._click(ed, misc._sweep_pixels[0])
+	TestArchetypeEditor._click(ed, misc._sweep_sound)
+	t.check(sign.ppb == 16 and sign.width == 64 and sign.is_busy() and ed.game_file.sweep_board.pixels_per_block == 16
+		and not ed.game_file.sweep_board.sound and sign.sound() == null,
+		"16 pixels clicked: the sign is made again at 16 and sweeps its icons in; Sound unticked: it makes none")
+
+	# icons from PNGs: two new, one bad, then one replaced
+	var png_dir := ProjectSettings.globalize_path("user://test_sweep_pngs")
+	DirAccess.make_dir_recursive_absolute(png_dir)
+	var fire := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	fire.fill(Color(0, 0, 0, 0))
+	fire.fill_rect(Rect2i(8, 4, 16, 24), Color.BLACK)
+	fire.save_png(png_dir.path_join("Fire Hazard.png"))
+	var stop := Image.create(16, 16, false, Image.FORMAT_RGB8)
+	stop.fill(Color.WHITE)
+	stop.fill_rect(Rect2i(2, 2, 12, 12), Color.BLACK)
+	stop.save_png(png_dir.path_join("stop.png"))
+	Image.create(20, 10, false, Image.FORMAT_RGB8).save_png(png_dir.path_join("wide.png"))
+	TestArchetypeEditor._click(ed, misc._icon_buttons["import"])
+	t.check(misc._icons_open.visible and misc._icons_open.file_mode == FileDialog.FILE_MODE_OPEN_FILES,
+		"Import PNGs…, pressed: it asks for files, one or many")
+	misc._icons_open.hide()
+	misc.slots.clear()
+	misc.put_icon(0)                                   # circle in slot 1, to see it follow a replace below
+	var imported := misc.import_icons(PackedStringArray([png_dir.path_join("Fire Hazard.png"), png_dir.path_join("stop.png"),
+		png_dir.path_join("wide.png")]))
+	var message: String = ed.get("_message_dialog").dialog_text
+	ed.get("_message_dialog").hide()
+	t.check(imported == 2 and ed.game_file.sweep_icons.has("fire_hazard") and ed.game_file.sweep_icons["stop"]["size"] == 16
+		and misc._icon_tiles.size() == 8 and misc.brush == "stop" and ed.history.undo_label() == "Import 2 sweep board icons"
+		and message.contains("Added fire_hazard, stop") and message.contains("wide.png") and message.contains("square")
+		and SweepIcons.roster.has("fire_hazard"),
+		"two PNGs read as icons named after their files, one undo step; one not square left out, saying why", message)
+	misc.put_icon(1)
+	TestSweepSign._finish(sign)
+	t.check(sign.shown == SweepIcons.compose(["circle", "stop"], misc.try_layout, sign.blocks, sign.ppb),
+		"stop put on the sign, from the roster")
+	var ring := Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	ring.fill(Color(0, 0, 0, 0))
+	ring.fill_rect(Rect2i(0, 0, 32, 3), Color.BLACK)
+	ring.save_png(png_dir.path_join("circle.png"))
+	misc.import_icons(PackedStringArray([png_dir.path_join("circle.png")]))
+	TestSweepSign._finish(sign)
+	t.check(ed.status_hint() == "Replaced circle." and misc._icon_tiles.size() == 8
+		and sign.shown == SweepIcons.compose(["circle", "stop"], misc.try_layout, sign.blocks, sign.ppb)
+		and sign.shown[0] == 1, "a PNG of a name there already replaces that icon; the sign sweeps the new one in",
+		ed.status_hint())
+	ed.undo()
+	misc.refresh()
+	misc.rebuild()
+	t.check(ed.game_file.sweep_icons["circle"]["bits"] == SweepIcons.starters()["circle"]["bits"]
+		and SweepIcons.roster["circle"]["bits"] == SweepIcons.starters()["circle"]["bits"],
+		"Ctrl+Z: the circle as it was, on the sign too")
+	TestArchetypeEditor._click(ed, misc._icon_tiles["stop"])
+	var stop_path := png_dir.path_join("stop_out.png")
+	t.check(misc.export_icon(stop_path) and SweepIcons.icon_from_image(Image.load_from_file(stop_path))["icon"]["bits"]
+		== ed.game_file.sweep_icons["stop"]["bits"], "Export PNG: the chosen icon written, reading back the same")
+	TestArchetypeEditor._click(ed, misc._icon_buttons["delete"])
+	t.check(not ed.game_file.sweep_icons.has("stop") and misc.brush == "" and misc.slots == (["circle"] as Array[String])
+		and (misc._icon_buttons["delete"] as Button).disabled and (misc._icon_tiles[""] as Button).button_pressed
+		and ed.history.undo_label() == "Delete sweep board icon stop",
+		"Delete: stop is gone, and from the slot it was tried in; Blank is chosen, and Delete grayed for it")
+
+	var folder := ProjectSettings.globalize_path("user://test_sweep_export")
+	var done := ed.export_blocks(folder)
+	var read: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(GameFile.SWEEP_FILE)))
+	t.check(String(done.get("sweep", "")).ends_with(GameFile.SWEEP_FILE) and read is Dictionary
+		and int(read.pixels_per_block) == 16 and float(read.carriage_speed) == 60.0 and read.color_b == "blue 5"
+		and read.color_b_value == "#" + GameColors.color("blue 5").to_html(false) and read.sound == false
+		and float(read.carriage_accel) == SweepSign.DEFAULTS.carriage_accel and ed.status_hint().contains("sweep board")
+		and String(done.get("icons", "")).ends_with(SweepIcons.ROSTER_FILE)
+		and SweepIcons.roster_from_json(JSON.parse_string(FileAccess.get_file_as_string(done["icons"]))).has("fire_hazard"),
+		"File > Export blocks and objects writes sweep_board.json: the settings a sign is made with, colors by name and value",
+		ed.status_hint())
+
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.GAS])
+	t.check(misc.view.thing == null and sign.get_parent() == null and misc.view.lowpoly_rig.visible and misc._bar_used
+		and misc.view.lowpoly_rig.figure != null, "Gas mask palettes again: the figure is back, the bar in use; the sign kept aside")
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.SWEEP])
+	t.check(misc.view.thing == sign and sign.ppb == 16 and misc.try_blocks == 4, "and the sign again, as it was left")
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.GAS])
+
+
+static func _misc_sign(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: the Misc tab's static sign")
+	ed.show_tab("Misc")
+	var misc := ed.misc
+	var pg := misc.sign_page
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.SIGN])
+	var sign := pg.sign
+	t.check(misc.showing == MiscWorkspace.SIGN and misc._tabs.current_tab == 3 and sign != null
+		and misc.view.thing == sign and sign.is_inside_tree() and not misc.view.lowpoly_rig.visible
+		and not misc._type_slide.editable and misc._type_slide.tooltip_text == SignPage.BAR_UNUSED,
+		"Static sign, clicked in the bar: the view shows a sign; the figure bar is grayed, saying why")
+	t.check(sign.blocks == 2 and pg._blocks[1].button_pressed and pg._layout[0].button_pressed and pg._look[0].button_pressed
+		and (pg._tiles["arrow"] as Button).button_pressed and pg._colors["ground"].text == "cool gray 4"
+		and pg._colors["paint"].text == "warm gray 1" and pg._colors["brush"].text == "the sign's (warm gray 1)"
+		and pg._brush_own.disabled and pg._colors["brush_ground"].text == "the sign's (cool gray 4)"
+		and pg._ground_own.disabled and pg._heading.text == "Icons (3)" and pg._contrast.text.contains("easy"),
+		"two blocks, small icons, stenciled, Arrow to put in the sign's paint; the ground and paint each a square beside "
+		+ "its name; the three starters", pg._colors["brush"].text)
+	_lay_out(misc)
+	var reach := true
+	for b in pg._blocks + pg._look:
+		reach = reach and TestArchetypeEditor._reachable(ed, b)
+	t.check(reach and TestArchetypeEditor._reachable(ed, pg._colors["paint"])
+		and TestArchetypeEditor._reachable(ed, pg._colors["brush_ground"]),
+		"at the app's own window size the page's controls are in the window")
+
+	TestArchetypeEditor._click(ed, pg._tiles["circle"])
+	TestArchetypeEditor._click(ed, pg._colors["brush"])
+	t.check(ed.color_chart.visible, "Paint put clicked: the chart of the game's colors opens")
+	ed.color_chart.choose("red 2")
+	var at := Vector3(0.5 - 1.25, 0.3, StaticSign.FACE_Z - 2.0)           # bottom row, the third small slot along
+	misc.view.thing_hovered.emit(at, Vector3(0, 0, 1))
+	var said: String = misc.view.get("_readout").text
+	misc.view.thing_clicked.emit(at, Vector3(0, 0, 1))
+	t.check(said == "Slot 7: blank on cool gray 4. Click: put circle in red 2 on cool gray 4" and pg.slots.size() == 7 and pg.slots[6] == "circle"
+		and sign.icon_at(6) == "circle" and sign.paint_of(6) == "red 2" and not pg._brush_own.disabled,
+		"circle in red 2 chosen; over a slot the pointer says what a click does; clicked, it is painted there", said)
+	TestArchetypeEditor._click(ed, pg._brush_own)
+	pg.put_icon(0)
+	t.check(sign.icon_at(0) == "circle" and sign.color_at(0) == "" and pg._colors["brush"].text.begins_with("the sign's"),
+		"Sign's clicked: the next is put in the sign's paint")
+	TestArchetypeEditor._click(ed, pg._colors["brush_ground"])
+	ed.color_chart.choose("flame 5")
+	pg.put_icon(1)
+	t.check(sign.icon_at(1) == "circle" and sign.ground_of(1) == "flame 5" and sign.ground_of(0) == "cool gray 4"
+		and pg._colors["brush_ground"].text == "flame 5" and not pg._ground_own.disabled,
+		"Ground put, flame 5 chosen: the next slot is put on a ground of its own (the background)")
+	TestArchetypeEditor._click(ed, pg._tiles[""])
+	pg.put_icon(3)
+	misc.view.thing_hovered.emit(Vector3(0.5 - 1.75, 0.7, StaticSign.FACE_Z - 2.0), Vector3(0, 0, 1))
+	said = misc.view.get("_readout").text
+	t.check(sign.icon_at(3) == "" and sign.ground_of(3) == "flame 5" and pg.slots.size() == 7
+		and said == "Slot 4: blank on flame 5. Click: nothing changes", "Blank with a ground of its own: a plain "
+		+ "panel of that color", said)
+	pg.put_icon(3)
+	TestArchetypeEditor._click(ed, pg._ground_own)
+	pg.put_icon(3)
+	t.check(sign.ground_of(3) == "cool gray 4" and pg._ground_own.disabled
+		and pg._colors["brush_ground"].text.begins_with("the sign's"), "Sign's clicked: the sign's ground again")
+	TestArchetypeEditor._click(ed, pg._tiles["circle"])
+	var last_edit := ed.history.undo_label()
+	TestArchetypeEditor._click(ed, pg._blocks[2])
+	t.check(sign.blocks == 3 and sign.icon_at(0) == "circle" and ed.history.undo_label() == last_edit,
+		"3 clicked: three blocks, the icons kept; tried, not saved")
+
+	var texture_before: Texture2D = (sign.get_node("Slot0") as MeshInstance3D).material_override.get_shader_parameter("drawing")
+	TestArchetypeEditor._click(ed, pg._look[1])
+	var texture_after: Texture2D = (sign.get_node("Slot0") as MeshInstance3D).material_override.get_shader_parameter("drawing")
+	t.check(ed.game_file.sign_board.look == SignIcons.PAINTED and sign.look() == SignIcons.PAINTED
+		and texture_after != texture_before and ed.history.undo_label() == "Set static sign look to painted",
+		"Painted clicked: saved, one undo step; the sign shows the painted drawings")
+	TestArchetypeEditor._click(ed, pg._look[2])
+	t.check(ed.game_file.sign_board.look == SignIcons.CRUDE and sign.look() == SignIcons.CRUDE
+		and ed.history.undo_label() == "Set static sign look to crude"
+		and (sign.get_node("Slot0") as MeshInstance3D).material_override.get_shader_parameter("drawing") == texture_after,
+		"Crude clicked: saved; an icon with no crude drawing shows its painted one")
+	ed.undo()
+	misc.refresh()
+	misc.rebuild()
+	pg.set_sign("paint", "warm gray 2")
+	pg.set_sign("ground", "warm gray 1")
+	t.check(sign.paint_of(0) == "warm gray 2" and pg._contrast.text.contains("hard"),
+		"warm gray 2 on warm gray 1: the sign shows it, and it is said to be hard to read", pg._contrast.text)
+	ed.undo()
+	ed.undo()
+	misc.refresh()
+	misc.rebuild()
+	t.check(ed.game_file.sign_board.paint == "warm gray 1" and sign.settings.ground == "cool gray 4",
+		"Ctrl+Z twice: the colors as they were, on the sign too")
+
+	var png_dir := ProjectSettings.globalize_path("user://test_sign_pngs")
+	DirAccess.make_dir_recursive_absolute(png_dir)
+	var fire := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+	fire.fill(Color(0, 0, 0, 0))
+	fire.fill_rect(Rect2i(64, 32, 128, 192), Color.RED)
+	fire.save_png(png_dir.path_join("Fire Hazard.png"))
+	Image.create(300, 200, false, Image.FORMAT_RGB8).save_png(png_dir.path_join("wide.png"))
+	TestArchetypeEditor._click(ed, pg._buttons["painted"])
+	t.check(pg._open.visible and pg._open.file_mode == FileDialog.FILE_MODE_OPEN_FILES and pg._importing == SignIcons.PAINTED,
+		"Import painted PNGs…, pressed: it asks for files, one or many")
+	pg._open.hide()
+	TestArchetypeEditor._click(ed, pg._buttons["crude"])
+	t.check(pg._open.visible and pg._importing == SignIcons.CRUDE, "Import crude PNGs…, pressed: it asks for crude ones")
+	pg._open.hide()
+	TestArchetypeEditor._click(ed, pg._buttons["painted"])
+	pg._open.hide()
+	var read := pg.import_drawings(PackedStringArray([png_dir.path_join("Fire Hazard.png"), png_dir.path_join("wide.png")]),
+		SignIcons.PAINTED)
+	var message: String = ed.get("_message_dialog").dialog_text
+	ed.get("_message_dialog").hide()
+	t.check(read == 1 and ed.game_file.sign_icons["fire_hazard"].keys() == [SignIcons.PAINTED] and pg.brush == "fire_hazard"
+		and pg._tiles.size() == 5 and ed.history.undo_label() == "Import painted drawing of sign icon fire_hazard"
+		and message.contains("wide.png") and message.contains("square") and SignIcons.roster.has("fire_hazard"),
+		"a PNG read as fire_hazard's painted drawing, one undo step; one not square left out, saying why", message)
+	pg.import_drawings(PackedStringArray([png_dir.path_join("Fire Hazard.png")]), SignIcons.STENCIL)
+	t.check(ed.game_file.sign_icons["fire_hazard"].size() == 2 and ed.status_hint().contains("Added stencil"),
+		"the same PNG as its stencil drawing: fire_hazard has both", ed.status_hint())
+	pg.put_icon(1)
+	t.check(sign.icon_at(1) == "fire_hazard"
+		and (sign.get_node("Slot1") as MeshInstance3D).material_override.get_shader_parameter("has_drawing") == true,
+		"fire_hazard put on the sign")
+	ed.undo()
+	misc.refresh()
+	misc.rebuild()
+	t.check(ed.game_file.sign_icons["fire_hazard"].keys() == [SignIcons.PAINTED],
+		"Ctrl+Z: the stencil drawing is gone again")
+	var out := png_dir.path_join("fire_out.png")
+	t.check(pg.export_drawing(out) and Image.load_from_file(out).get_width() == 256, "Export PNG: the drawing written")
+	TestArchetypeEditor._click(ed, pg._buttons["delete"])
+	t.check(not ed.game_file.sign_icons.has("fire_hazard") and pg.brush == "" and not pg.slots.has("fire_hazard")
+		and (pg._buttons["delete"] as Button).disabled and ed.history.undo_label() == "Delete sign icon fire_hazard",
+		"Delete: gone, and from the slot it was tried in; Delete grayed for Blank")
+
+	var folder := ProjectSettings.globalize_path("user://test_sign_export")
+	var done := ed.export_blocks(folder)
+	t.check((done.get("sign", []) as Array).size() == 2 + 6 and ed.status_hint().contains("static sign with 3"),
+		"File > Export blocks and objects writes the static sign: settings, index and drawings", ed.status_hint())
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.SWEEP])
+	t.check(misc.view.thing == misc.sweep_sign and misc._type_slide.tooltip_text == MiscWorkspace.SWEEP_BAR_UNUSED,
+		"Sweep board again: its sign, the bar saying so", "%s %s" % [misc.view.thing, misc._type_slide.tooltip_text])
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.SIGN])
+	t.check(misc.view.thing == sign and pg.try_blocks == 3, "and the static sign again, as it was left")
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.GAS])
+
+
+## The Character tab's Portrait page: the view shows the picture, the values are clicks, the hands gray at head and
+## shoulders, a rolled person needs an archetype, and Keep as portrait makes the material and shows it on the Blocks
+## tab. (No graphics here: the picture is handed in, as a painter would hand it.)
+static func _portrait_page(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: the Character tab's Portrait page")
+	ed.show_tab("Character")
+	var ws := ed.preview
+	var pg := ws.portrait
+	_lay_out(ed)
+	var at := _page_tab(ws, PortraitPage.NAME)
+	TestArchetypeEditor._mouse(ed, at, "move")
+	TestArchetypeEditor._mouse(ed, at, "press")
+	TestArchetypeEditor._mouse(ed, at, "release")
+	_lay_out(ed)
+	t.check(ws.section() == PortraitPage.NAME and pg.shown.is_visible_in_tree()
+		and not ws.view._container.visible and not ws._type_slide.editable
+		and ws._type_slide.tooltip_text == PortraitPage.BAR_UNUSED,
+		"Portrait, clicked: the view shows the picture in place of the figure; the bar is grayed, saying why")
+	t.check(pg.who() == Portrait.who_character(ed.character_id) and pg._who[0].button_pressed
+		and pg._choices["framing"][1].button_pressed and pg._choices["turn"][3].button_pressed
+		and pg._choices["turn"][3].text == "Right 1"
+		and pg._colors["frame_color"].text == "olive 1" and pg._keep.disabled
+		and pg._status.text == PortraitPage.HEADLESS and pg._keep.tooltip_text == PortraitPage.HEADLESS,
+		"this character, the defaults; with no graphics Keep is grayed, saying why", pg._status.text)
+	var reach := true
+	for b in pg._stock + pg._who + [pg._keep, pg._name, pg._kept]:
+		reach = reach and TestArchetypeEditor._reachable(ed, b)
+	_into_view(ws, pg._variation)
+	reach = reach and TestArchetypeEditor._reachable(ed, pg._variation) and TestArchetypeEditor._reachable(ed, pg._keep)
+	t.check(reach, "at the app's own window size Keep and who stay put; the values scroll, the last of them in reach")
+	_into_view(ws, pg._stock[1])
+
+	TestArchetypeEditor._click(ed, pg._stock[1])
+	t.check(pg.values.framing == "half" and pg.values.seated and pg.values.hands == "folded" and pg._seated.button_pressed
+		and pg._stock[1].button_pressed and pg._choices["hands"][2].button_pressed,
+		"Seated, clicked: half length, seated, hands folded, and the buttons say so")
+	TestArchetypeEditor._click(ed, pg._choices["framing"][0])
+	t.check(pg.values.framing == "head" and (pg._choices["hands"][0] as Button).disabled and pg._item.disabled
+		and pg._choices["hands"][2].button_pressed and not pg._stock[1].button_pressed,
+		"Head & shoulders: the hands are grayed where they stand (kept, unseen), and no stock pose is lit")
+	TestArchetypeEditor._click(ed, pg._choices["framing"][2])
+	TestArchetypeEditor._click(ed, pg._choices["hands"][4])
+	t.check(pg.values.hands == "holding" and not pg._item.disabled, "Holding: what is held can be chosen")
+	_into_view(ws, pg._choices["light"][1])
+	TestArchetypeEditor._click(ed, pg._choices["light"][1])
+	TestArchetypeEditor._click(ed, pg._choices["frame"][0])
+	t.check(pg.values.light == "right" and pg.values.frame == "none" and (pg._colors["frame_color"] as Button).disabled,
+		"light from the right; no frame grays the frame's color")
+	TestArchetypeEditor._click(ed, pg._choices["frame"][2])
+	_into_view(ws, pg._colors["background_color"])
+	TestArchetypeEditor._click(ed, pg._colors["background_color"])
+	t.check(ed.color_chart.visible, "the background's color, clicked: the chart of the game's colors opens")
+	ed.color_chart.choose("purple 2")
+	t.check(pg.values.background_color == "purple 2" and pg._colors["background_color"].text == "purple 2",
+		"a color chosen in the chart is the background's")
+
+	var none := ed.game_file.archetype_ids().is_empty()
+	t.check(none == pg._who[1].disabled, "Rolled person is grayed only when the game file has no archetypes")
+
+	# The picture, handed in; then kept.
+	var img := Image.create(Portrait.SIZE, Portrait.SIZE, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.4, 0.3, 0.6))
+	pg.set_picture(img)
+	t.check(not pg._keep.disabled and pg._keep.text == "Keep as portrait", "a picture painted: Keep as portrait can be pressed")
+	_into_view(ws, pg._shapes[1])
+	TestArchetypeEditor._click(ed, pg._shapes[1])
+	t.check(pg.shape == "1x2" and pg._shapes[1].button_pressed and pg._big.custom_minimum_size == Vector2(256, 512)
+		and pg._big.texture == null and pg._status.text == PortraitPage.HEADLESS,
+		"Shape: Two tall, clicked: the view is two tall, waiting for its picture", str(pg._big.custom_minimum_size))
+	var tall := Image.create(Portrait.SIZE, Portrait.SIZE * 2, false, Image.FORMAT_RGBA8)
+	tall.fill(Color(0.6, 0.3, 0.4))
+	pg.set_picture(tall, "", "1x2")
+	t.check(pg._big.texture != null and pg._big.texture.get_height() == Portrait.SIZE * 2
+		and pg._small.texture.get_height() == Portrait.SIZE and pg._big_word.text.begins_with("Two tall"),
+		"its picture shown, beside one block's")
+	_into_view(ws, pg._keep)
+	TestArchetypeEditor._click(ed, pg._name)
+	TestArchetypeEditor._type(ed, "Test Sitter")
+	TestArchetypeEditor._click(ed, pg._keep)
+	var id := "test-sitter"
+	t.check(ed.game_file.portraits.has(id) and ed.game_file.material(id) != null
+		and ed.game_file.material(id).is_texture() and ed.game_file.item(BlockShape.PICTURE_PANEL) != null
+		and ed.history.undo_label() == "Keep portrait '%s'" % id,
+		"Keep as portrait: the portrait, its picture as a material, the picture panel among the blocks; one undo step",
+		str(ed.game_file.portrait_ids()))
+	var kept_pictures: Dictionary = ed.game_file.portrait_roster().get(id, {})
+	t.check(kept_pictures.has("1x1") and kept_pictures.has("1x2") and not kept_pictures.has("2x2"),
+		"the shapes painted are kept with it (here no graphics, so two by two is not painted)", str(kept_pictures.keys()))
+	t.check(ed.current_tab_title() == "Blocks" and ed.blocks.held.item_id == BlockShape.PICTURE_PANEL
+		and ed.blocks.shown_material == id, "and the Blocks tab shows the picture panel with the portrait on it")
+	ed.show_tab("Character")
+	_lay_out(ed)
+	t.check(ws.section() == PortraitPage.NAME and pg.open_id == id and pg._keep.text == "Keep changes"
+		and not pg._name.editable and Workspace.option_value(pg._kept) == id and not pg._delete.disabled,
+		"back on the page: the portrait is open, to keep its changes; its name stays")
+	ed.undo()
+	t.check(not ed.game_file.portraits.has(id) and ed.game_file.material(id) == null,
+		"Ctrl+Z takes the portrait and its material away")
+	pg.refresh()
+	t.check(pg.open_id == PortraitPage.NEW and pg._keep.text == "Keep as portrait",
+		"and the page is back to a new portrait")
+	TestArchetypeEditor._click(ed, ws._tabs.get_tab_bar(), Vector2(0.05, 0.5))     # Who
+	_lay_out(ed)
+	t.check(ws.section() == "Who" and ws.view._container.visible and ws._type_slide.editable,
+		"another page: the figure is back in the view, the bar in use again", ws.section())
+
+
+## Scroll a page so that a control is in sight, as the wheel would.
+static func _into_view(ws: Workspace, control: Control) -> void:
+	ws.scroller().ensure_control_visible(control)
+	_lay_out(ws.editor)
 
 
 static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
@@ -3145,7 +3580,7 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 			names.append(w._tabs.get_tab_title(i))
 		return ", ".join(names)
 	t.check(pages.call(ed.clothes) == "Item, Regions, Shapes, Colors"
-		and pages.call(ed.preview) == "Who, Face & hair, Clothes, Held"
+		and pages.call(ed.preview) == "Who, Face & hair, Clothes, Held, Portrait"
 		and pages.call(ed.items) == "Item, Drawing, Grip, Hang, Fit, Colors",
 		"the pages of each tab", "%s / %s / %s" % [pages.call(ed.clothes), pages.call(ed.preview), pages.call(ed.items)])
 	t.check(ed.clothes._list.get_parent() == ed.clothes.top and not ed.clothes._list._list.auto_height,

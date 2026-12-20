@@ -59,6 +59,10 @@ var eye_palette: String = ""
 var lids: String = EyeLids.DEFAULT
 ## The mouth, by name (Mouths.STATES); Mouths.OFF for none.
 var mouth: String = Mouths.DEFAULT
+## Where the eyes look beyond what the lid state says: the iris moved this many of the eye's rows toward the screen's
+## right (negative: its left), both eyes alike. 0 for a character in the game; a portrait (Portrait) turns the eyes to
+## the viewer with it.
+var look := 0.0
 ## The character's skin: one of the six tones (GameColors.SKIN_TONE_NAMES), or the name of any of the game's colors.
 var skin_tone: String = GameColors.DEFAULT_SKIN
 ## The brow color. Transparent (the default) means "follow the hair": the hair color one shade darker.

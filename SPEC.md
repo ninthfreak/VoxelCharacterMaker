@@ -1339,7 +1339,7 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   a `GarmentItem` of slot `block`, with the items (so the Items tab's parts, handles, copy and paste and undo work on
   it); in the file under `blocks`, as `{id: {"name", "parts"}}`. Game file version 32; an older file is given the
   fourteen.
-- **The fourteen** (PrismCraft's ids): cube, ramp, gable, diagwall, diamond, chamfered, cross, panel, slab_quarter,
+- **The fourteen** (PrismCraft's ids; the stock shapes' menu has one more, the picture panel, 7.13): cube, ramp, gable, diagwall, diamond, chamfered, cross, panel, slab_quarter,
   slab_half, stairs_4, pipe_quarter, octagon_full, octagon_half. Three are a little off PrismCraft's, as a drawn
   outline's points are on a 16-step grid: the diagonal wall is 1/4 thick (7/32 there), the octagons are regular, and
   the pipe bend is 1/16 thick.
@@ -1377,7 +1377,7 @@ The owner: "I need objects in the world that aren't held by people, but aren't b
 space of at least 1 but often multiple blocks, can often be interacted with, and will have the ability to animate
 in different ways. Examples are vehicles, major appliances, anti-aircraft guns, land-line telephones." Built in four
 steps (owner chose all four): **1. the Objects tab** (built), **2. moving pieces** (built), **3. spots** (built:
-where people stand to use it and sit on it), 4. keyed clips (a timeline; clips go into the `.glb`).
+where people stand to use it and sit on it), **4. keyed clips** (built: a timeline; clips go into the `.glb`).
 
 - **An object is parts and colors** (`core/object_shape.gd`): the held items' parts (7.5), color roles and
   palettes, as a held item has them (an object is not the person's, so it carries its own colors). Kept as a
@@ -1409,8 +1409,18 @@ where people stand to use it and sit on it), 4. keyed clips (a timeline; clips g
   file as the object's `"spots"`, `[{"name", "kind", "on", "place", "facing"}]` (version 36). A spot's name is a
   node's name too: no piece or other spot has it, and none is `shape`. The starter car's cabin is tall (a seated
   person's head is big: about 1.45 m from seat to the top of the head on the masculine heavy body).
-- **Exported for the game** (`core/object_glb.gd`): with the blocks and materials, into the chosen folder's
-  `objects/`: `<id>.glb` (id with hyphens) and `<id>.json` beside it. In the `.glb` the body is a mesh, `shape`,
+- **Keyed clips** (step 4; `core/object_clips.gd`): a clip is a name the game plays it by, a **length** in seconds
+  (0.1 to 60), whether it **loops**, and **keys** for some of the object's pieces, each a time and the piece's value
+  (degrees for a hinge or a spin, units for a slide: what Try shows). Between two keys a piece moves at a steady
+  speed (one way: no easing curves); before its first key and after its last it holds; a piece with no keys in a
+  clip is not moved by it. A hinge or a slide plays between its ends; a spin's keys go round as far as they say
+  (360 is a whole turn; ten turns either way at most). Keys, the playhead and a length go by the tenth of a second.
+  A piece's first key after the start also keys it at rest at the start (a door keyed open at one second opens over
+  that second). Kept in the file as the object's `"clips"`, `[{"name", "length", "loop", "keys": {piece name:
+  [[time, value], ...]}}]` (version 37); a renamed piece's keys follow it, a deleted piece's go. A clip's name is
+  unique in the object and loses what a piece's does and `, [ ]`. Starters: the car's **Drive** (each wheel a turn a
+  second, looping) and **Turn left** (the front wheels steered 30 degrees left and back); the telephone's **Dial**.
+- **Exported for the game** (`core/object_glb.gd`): with the blocks and materials, into the chosen folder's  `objects/`: `<id>.glb` (id with hyphens) and `<id>.json` beside it. In the `.glb` the body is a mesh, `shape`,
   and each piece a node named for it, at its pivot, holding its own parts as a mesh and the pieces that sit on it;
   at rest a node is only moved, never turned, so the game turns or slides it about its own place. Each spot is an
   empty node named for it, under the node of what it moves with, at its place and turned to face its way (its -z,
@@ -1418,8 +1428,251 @@ where people stand to use it and sit on it), 4. keyed clips (a timeline; clips g
   surface for each color role it uses, and every mesh shares one material a role, named for it and colored from
   the first palette. The `.json` has the name, size, roles, every palette by color name and value (for the game to
   recolor), each piece: what it sits on, its node's path, its pivot, how it moves, its axis (Godot's axes) and
-  a hinge's or a slide's ends; and each spot: its kind, what it moves with, its node's path, its place and facing. Written with Godot's own glTF writer. Only an object with no parts is not written.
+  a hinge's or a slide's ends; and each spot: its kind, what it moves with, its node's path, its place and facing.
+  Each clip is an animation in the `.glb`, named for it, a turn track for each hinge or spin it keys and a place
+  track for each slide, on the pieces' nodes, written out 30 frames a second (Godot turns the short way between two
+  keys, so a wheel keyed a whole turn would not move otherwise); the `.json` lists each clip's name, length, whether
+  it loops (a `.glb` cannot say; the game sets it on the animation) and the pieces it moves. Godot's importer puts
+  the animations on an AnimationPlayer: `play("Drive")`. Written with Godot's own glTF writer. Only an object with
+  no parts is not written.
 - **No Python twin**: an object is not a character.
+
+### 7.11 The sweep board (owner, 2026-12)
+
+A sign block of two-color flip pixels, set by a carriage that slides on a track behind the face. The owner gave a
+build spec (2026-12-19); its priorities, in order: **the sweep** (column by column, never all at once), the sound,
+**readability** (brightness contrast, safe for color blindness), and **persistence** (a sign that is not updating
+does nothing and costs nothing). Built in three steps: **1. the sweep**, **2. sound**, **3. a Try page in the
+editor** (settings in the game file, export), then **an icon roster** from PNGs; all are built.
+
+- **A runtime piece the game copies in**, as it copies GameCharacter: `runtime/sweep_sign.gd` (SweepSign),
+  `runtime/sweep_icons.gd` (SweepIcons) and `runtime/sweep_pixels.gdshader`. Placing blocks in the game's world,
+  joining them as they are placed and splitting them as one is broken, is the game's: it calls `join` and
+  `split_at`. The game's world keeps a block's id and turn a cell; a sign needs a node a sign beside that.
+- **One block is a whole sign**: a face of `pixels_per_block` square (32, the owner's icons since 2026-12; 16 and
+  24 work too), a track, a carriage with a pin a row, and a frame (a band above and below, a cap at each end hiding
+  the track's ends); a board behind the tiles hides the carriage from the front, and it shows from the back and the
+  edges.
+- **The mechanism at the back** (owner: "a bit more convoluted complexity to it, but not too much, just enough for
+  an impression. Think diesel punk"), drawn only: a lead screw along the top, turning as the carriage moves (a turn
+  each 0.4 m), its nut on an arm of the carriage, in a bearing at each end; a brass gear on it at the park end,
+  driven by a small gear on a finned motor below; a speed gauge on the motor whose needle follows the carriage's
+  speed; rollers above and below each rail; a bank of eight copper solenoid coils on the carriage whose plungers
+  kick when their rows' pins fire; a drag chain carrying the carriage's cable, fixed at the far end, lying in a
+  tray and folding back to the carriage; rivets and seam straps on the frame. The carriage is drawn no nearer an
+  end than 6.4 cm, inside the end caps, so where it is drawn and the column it acts on differ by up to two columns
+  at the ends (behind the board). Colors by name (`FRAME_COLOR` and the rest in `sweep_sign.gd`). The origin is the middle of
+  the floor of the first block (the viewer's left), the face at the block's front (Godot -z), further blocks toward
+  -x, a meter each. The face is 0.9 of the block's height, so a column is 1/ppb m wide and a row 0.9/ppb m tall;
+  the tiles are square, so the gaps between columns are a little wider than between rows.
+- **Joining**: blocks side by side with the same facing and height join into one sign with one carriage, up to
+  `max_merge` (16) blocks; never upward. `join(right)` takes in the sign at this one's right end (each part keeps
+  what it shows; the joined sign's carriage is parked and runs to each part's newest content). `split_at(block)`:
+  the sign keeps the blocks left of the broken one and returns a new sign for those right of it, placed where they
+  were; each keeps what it shows and goes on to its share of the newest content.
+- **An update** (a column is acted on when the carriage's center crosses the column's center): a **blank sweep**
+  from the park side (the right) to the leftmost column that differs, each column's B pixels going to A; a
+  **turnaround** (`turnaround_pause`); a **write sweep** back to the park side, the pins firing for the rows that
+  should be B and those going to B. Every update is this partial one: when the first column differs, it is the
+  full one. Content set while the carriage runs waits, the newest only, and is written after by another update.
+  The carriage speeds up and slows down (`carriage_accel`) to its top speed (`carriage_speed`) and stops exactly
+  at the turn and the park.
+- **A flip** is a half turn of the tile about its upright axis over `flip_time`, each pixel starting up to
+  `row_jitter` late, at random; a pixel already right does not move. A tile is a thin box, color A on its front and
+  B on its back; the shader turns it, from when its flip starts (the MultiMesh's custom data: the start on the
+  sign's own clock, and the state it turns to), so there is no node a pixel, and nothing is done a frame for a
+  pixel. The sign's clock runs only while it is busy; when it is still, it stops processing.
+- **Calls**: `set_content(bitmap)` (blocks·ppb wide, ppb tall, a row after another from the top; 0 or false is A,
+  1 or true is B), `set_icons(ids, layout)`, `set_icon(slot, id)` (one slot; the rest stay), `clear()`. Each sets
+  only the target. The layouts are **small** (two rows of two a block, each half a block square, numbered along
+  the top row across the whole sign, then the bottom row) and **large** (one a block). A sign given icons
+  remembers them (`icons`, `icon_layout`, `icon_at(slot)`): they go with it when it is saved, and through a join
+  (when both parts have the same layout) and a split, each part keeping its own blocks' icons. The sign says
+  `carriage_started`, `carriage_stopped`, `turned_around` and `column_passed(column, flipped, pins)`.
+- **The icon roster** (owner, 2026-12: "dozens, maybe a couple hundred, and they need to be able to switch between
+  them all by an external command"): the game's icons, each with a name that never changes, drawn as PNGs and
+  kept in the game file (`GameFile.sweep_icons`, file version 39; a new game and an older file start with the
+  five placeholders, an arrow, a ring, a cross and the letters A and B). The game loads the exported roster once
+  (`SweepIcons.load_roster(path)`) and then any sign takes any icon by name: `set_icon(slot, "fire_hazard")` or
+  `set_icons([...])`. A name the roster lacks shows blank, unless it is one of the placeholders. **A PNG** is
+  read so: square, 4 to 64 pixels; if any pixel is see-through, the solid pixels are lit (color B), otherwise the
+  dark ones are (lightness under half). An icon drawn at another size than its slot is scaled pixel for pixel
+  (nearest), so a 16-pixel icon in a 16-pixel slot is exact and in a 32-pixel slot doubled; draw them at the
+  slot's size (16 small or 32 large, on a 32-pixel board). Its name is the file's, lowercase, other characters
+  turned to `_` ("Fire Hazard.png" is `fire_hazard`).
+- **Sound** (step 2; `runtime/sweep_sound.gd`, made by each sign unless its `sound` setting is off): the motor's
+  hum runs while the carriage moves, its pitch (0.7 to 1.2) and loudness following the carriage's speed, and stops
+  in the turnaround; a clunk when the carriage starts and when it stops; a heavier thunk at the turnaround; a
+  solenoid tick for each write column the pins fire on (louder for more pins); one clack for each column whose dots
+  flip, when they land (a flip's time after the carriage passes, plus up to the row jitter), louder for more dots,
+  a fuller sound for six or more, each a little higher or lower (0.85 to 1.15). Nothing plays when the sign is
+  still, and the sign stays awake until its last clack. The motor plays at the motor, the rest at the carriage, as
+  3D sounds. The seven sounds are placeholders made from sine waves and noise by `tools/sweep_sounds.py` into
+  `assets/sweep/` (the drive loops through its import); better ones can replace the files under the same names,
+  and the game copies the folder in with the scripts. `sound_volume_db` (-6) and `sound_bus` ("Master") are
+  settings. The sound node can keep a log of what it plays, for tests and for hearing an update outside Godot
+  (`tools/sweep_sounds.py --mix`).
+- **Saving**: `to_dict()` holds the pixels shown, the target and what waits (each as bits in base64), the phase,
+  the carriage's place and speed, the turn column and the turnaround left; `from_dict()` on a sign of the same
+  settings puts it back and it goes on from there. Flips under way when saved are finished at once on loading.
+- **Settings** (`SweepSign.DEFAULTS`): `pixels_per_block` 32, `carriage_speed` 40 columns a second,
+  `carriage_accel` 120, `turnaround_pause` 0.25 s, `flip_time` 0.08 s, `row_jitter` 0.006 s, `park_side` right
+  (left mirrors everything), `max_merge` 16, and the two colors **by name** from the game's 64: `color_a` "warm
+  gray 1" and `color_b` "flame 5" (about 9 to 1 in brightness, so it reads with no color vision at all);
+  `sound` on, `sound_volume_db` -6, `sound_bus` "Master".
+- **In the editor** (step 3): the Misc tab's **Sweep board** page shows a sign in the view in place of the
+  character (the bar above it grayed, saying why). **Try it** (not saved): its length (a click on 1 to 16), small or
+  large icons and Clear; a click on a slot of the sign in the view puts the chosen icon there (see Icons, below)
+  and the carriage sweeps it in (the pointer says which slot and what a click does; a drag turns the view, to see
+  the back). **In the game** (saved in the game file, `GameFile.sweep_board`, file
+  version 38; one undo step each): pixels a block (16, 24, 32), speed (slow 20, usual 40, fast 60 columns a
+  second), color A and color B (a square of each beside its name; a click opens the chart of the 64), and sound on
+  or off. Under the colors, how far apart they are in lightness alone: under 30% is said to be hard to read, on
+  the page and in the status line. A change of color, speed or sound shows on the sign at once, keeping what it
+  shows; a change of length or pixels makes it again, and it sweeps its icons in. The other settings stay the
+  runtime's. **Icons**: the roster as a grid of tiles, each the icon in the sign's colors over its name (cut names
+  end in "…"; the whole name on hover), Blank first; a click on a tile makes it the icon to put. **Import PNGs…**
+  takes many files at once, one undo step, a PNG of a name already there replacing that icon, and says which files
+  it left out and why; **Export PNG…** writes the chosen icon (black on see-through); **Delete** takes it out of
+  the roster and off the sign. No drawing in the editor, no groups and no search (not asked for yet).
+- **Export**: File > Export blocks and objects writes `sweep_board.json` beside `shapes/`, `materials/` and
+  `objects/`: every setting of `SweepSign.DEFAULTS`, the game file's over them, the colors by name with their
+  values beside them (`color_a_value`, "#rrggbb"), and `version`. The game makes a sign with
+  `SweepSign.make(blocks, settings)`. It also writes `sweep_icons.json`, the roster: `{"version": 1, "icons":
+  {name: {"size": n, "bits": base64}}}` (a row after another from the top, a bit a pixel, the first pixel the
+  highest bit), for `SweepIcons.load_roster`.
+- **No Python twin**: a sign is not a character.
+
+### 7.12 The static sign (owner, 2026-12)
+
+A painted board sign, placed like a block (owner: "a static sign. It'll work just like a static version of the sweep
+sign, where if you put them together they form a big sign. No mechanism on back of course. It'll use the same icons,
+but not so pixelated, so higher resolution textures"). Three looks, **stenciled** (precise, as if sprayed through a
+stencil), **hand painted** and **crudely painted** (the third added by the owner later), and the paint's color chosen, not drawn ("the textures will just be an instruction of
+where to draw but color will be an option"). The icons are drawn in another session; this is the capability. Built
+in three steps: the sign, the icons in the game file with the export, and a page on the Misc tab; all are built.
+
+- **A runtime piece the game copies in**, as the sweep board: `runtime/static_sign.gd` (StaticSign),
+  `runtime/sign_icons.gd` (SignIcons), `runtime/sign_paint.gdshader`, and `runtime/sweep_icons.gd` for the slots.
+  Placing, joining and splitting in the world are the game's (`join`, `split_at`).
+- **One block is a whole sign**, the same outline as the sweep board's face so the two line up: a board 0.9 of the
+  block tall at the block's front (Godot -z, the face at z -0.44), a frame band above and below and a cap at each
+  end standing to the block's front, and two battens across the back. The face is all slots; the board's back and
+  the frame are warm grays (`BACKING_COLOR`, `FRAME_COLOR`). The origin and the way further blocks go are the
+  sweep board's.
+- **Slots** are the sweep board's: small (two rows of two a block, numbered along the top row across the whole
+  sign, then the bottom) or large (one a block). An icon is drawn square in the middle of its slot (a large slot is
+  1 by 0.9 m, so 0.9 m square); the ground shows round it.
+- **Colors** by name from the game's 64, two to a slot (owner: "Two colors need to be defined, the negative space and
+  the positive space. Background and foreground."): the **paint** where the drawing is and the **ground** round it.
+  The sign has one of each (default warm gray 1 on cool gray 4), and each slot may have its own paint, its own
+  ground, or both; a slot with no icon and a ground of its own is a plain panel of that color, filling its slot. One
+  shader a slot mixes the two by the drawing's alpha; nothing is done a frame.
+- **Calls**: `set_icons(ids, layout, paints, grounds)` (a color a slot, "" for the sign's), `set_icon(slot, id,
+  paint, ground)`, `set_look(look)`, `set_colors(ground, paint)`, `clear()`, `icon_at`, `color_at` and `paint_of`
+  (a slot's own paint, and the one it shows), `ground_at` and `ground_of`, `slot_on_ray`.
+  A name not in the roster shows blank.
+- **Joining**: up to `max_merge` (16) blocks, never upward; the joined sign is one board in the left one's ground,
+  paint and look; each block keeps its icons and their colors if the other sign is in the same layout, and is blank
+  if not. **Splitting** gives each part its blocks' icons and colors. **Saving**: `to_dict()` / `from_dict()` (blocks,
+  layout, icons, colors, grounds, ground, paint, look; a sign saved before grounds loads with none of its own).
+- **Icons**: the same names as the sweep board's, drawn finer. **A drawing a look** (owner's choice: two, and
+  then a third, "stencil, hand painted, and now crudely painted"); an icon with no drawing for a sign's look shows its
+  nearest (`SignIcons.NEAREST`: crude and hand painted fall back to each other first, then to the stencil; the stencil
+  to hand painted, then crude). A drawing is a PNG, black where paint goes, its
+  alpha how much: square, 16 to 1024 pixels, **256 asked for**. A PNG brought in with see-through pixels paints where
+  it is solid, as solid as it is (soft edges kept); one with none paints where it is dark; its colors are not kept.
+  Named after its file, as the sweep board's ("Fire Hazard.png" is `fire_hazard`). The starters are an arrow, a ring
+  and a cross, 128 pixels, stenciled and hand painted (the stencil ring keeps two bridges; the painted ones waver
+  and streak); none is drawn crude, so a crude sign shows them hand painted. The real icons are drawn elsewhere.
+- **In the game file** (version 40; 41 for the crude look, which an older build would have dropped): `sign_board` ({ground, paint, look}) and `sign_icons` ({id: {look: key}}), each
+  drawing a PNG in the .chargame, `sign_drawings/<key>.png`, kept through Ctrl+Z as the material pictures are.
+- **In the editor**: the Misc tab's **Static sign** page shows a sign in the view (the bar above it grayed, saying
+  why). **Try it** (not saved): its length (1 to 16), small or large icons, the paint and the ground a click puts
+  (each the sign's, or a color of its own: a square of it beside its name, a click opens the chart; Sign's goes back)
+  and Clear; a click on a slot puts the chosen icon there in those colors, Blank with a ground of its own a plain
+  panel (the pointer says which slot, what is there and what a click does). **In the game** (saved, one undo step
+  each): the look (Stencil, Painted, Crude), the ground and the paint, and how far apart the two are in lightness (under 30% is said to be hard to read). **Icons**: a tile each, its drawing for
+  the sign's look in the sign's colors over its name (the whole name and which drawings it has on hover), Blank
+  first; **Import stencil PNGs…**, **Import painted PNGs…** and **Import crude PNGs…** (many at once, one undo step;
+  a PNG of a name there gives that icon its drawing for that look, and says which files it left out and why), and on
+  the row under them **Export PNG…** (the chosen icon's drawing for the sign's look) and **Delete** (all its
+  drawings, and off the sign). No search or groups.
+- **Export**: File > Export blocks and objects writes `sign_board.json` (StaticSign's settings, the game file's over
+  them, the colors' values beside their names, `version`), `sign_icons.json` (`{"version": 1, "icons": {id: [the
+  looks it has]}}`) and the drawings, `sign_icons/<look>/<id>.png`; a folder of drawings is emptied of PNGs first, so
+  an icon deleted goes from the game too. The game loads the index once (`SignIcons.load_roster(path)`; only the list
+  is read), and a drawing the first time a sign shows it (as the texture Godot imported, under res://).
+- **No Python twin**: a sign is not a character.
+
+### 7.13 Portraits (owner, 2026-12)
+
+A painted portrait of any character the game can build, hung in the world as a block's picture (owner: "a mechanism
+for character portraits in-game"). The look was chosen from mock-ups: **B with a 15% fray** (owner: "Can we try B
+with just a hint of C? C is far too wobbly", then "Build with 15 percent").
+
+- **Who**: a saved character by id, or a person of an archetype by number (the person that number rolls, as
+  everywhere). Nothing about the person is chosen again: the figure is the real one, built by `GameCharacter`.
+- **The renderer is one piece of runtime code**, `runtime/portrait.gd` (Portrait), which the editor calls too:
+  `await Portrait.paint(game_file, who, values)` gives a 256 by 256 picture (null with no renderer: `--headless`).
+  The figure is drawn in a window of its own off screen, framed by its own joints, then painted in
+  `runtime/portrait_paint.gdshader`: smoothed in patches as paint lies (a Kuwahara filter), colors pulled toward the
+  pigments a painter of this world has (all of the 64 but the cadmium reds, oranges and yellows, vermilion, and the
+  hot pinks, purples, teals and greens: `NOT_PIGMENTS`; a bright red comes out brick), the outline loosened by the
+  brush (`FRAY` 0.15), on a canvas's grain. Drawn at twice the size and halved; the frame is painted round it. The
+  same inputs give the same pixels on one machine; another graphics card can differ in the last shade.
+- **The values**, each a few choices: framing (head and shoulders, bust, half length); turn (-2 to 2, 15 degrees a
+  step, + toward the viewer's right); head turn (-1 to 1, 15 degrees, the same way) and tilt (-1 to 1, 8 degrees,
+  + toward the viewer's left shoulder); eyes (where the head points, or at the viewer: the irises shift by the turn,
+  `CharacterRequest.look`); hands (at sides, right hand on chest, folded, left hand on hip, holding an item before
+  the chest); seated (the Sitting pose's legs); the expression (lids and mouth, the character's own by default);
+  light (left or right); frame (none, plain wood, carved gilt) and background (plain, soft gradient, draped cloth),
+  each in one of the 64 colors; variation (a number that nudges the angles a degree or two: the same number, the
+  same nudge; 0 none). Stock poses **Formal**, **Seated**, **Commander** set a few of them; all stay editable.
+- **The hands are seen at a bust and half length** (the brief had them at half length alone, but its own Formal is a
+  bust with a hand on the chest). At head and shoulders the value is kept and changes nothing; the editor grays it.
+- **One arm rule for every body** (`Portrait.pose_of`): each hand's place is worked out from the posed body (the
+  chest's front, the hip's side), and the arm reaches it in two bones, the elbow toward a pole, then a few small
+  steps closer. Checked on the slim and heavy body of each body type, never the child: every hand within 2 units
+  of its place (the heavy bodies' short arms miss by up to 1 to 2 units on the chest; nothing shows).
+- **A portrait is a block**: the **picture panel**, a stock shape (a back board and a raised edge 3/32 m wide, the
+  width of the painted frame), with the picture as a PNG material of its own, laid by the block a meter a repeat,
+  so the picture covers its front and the frame lies on the raised edge. The picture panel is in the stock shapes'
+  menu, and added to a game file the first time a portrait is kept.
+- **In the game file** (version 42): `portraits` ({id: {who, pose, pictures}}), each with its material of the same id. A kept
+  portrait is a picture: it is not painted again when its person changes later; open it and keep it again.
+- **In the editor**: the Character tab's **Portrait** page. The view shows the picture, at twice its size and at its
+  own, in place of the figure (the bar above it grayed, saying why); every change paints it again (a second or
+  two). Who (this character, or a rolled person: an archetype and a number), Start from (the stock poses), then
+  each value a click (colors a square beside the name, a click opens the chart). **Keep as portrait** (with a name;
+  the material's id is made from it) puts it in the game file, one undo step, and shows it on the Blocks tab on the
+  picture panel; a kept one opens from the menu beside it, to **Keep changes** or **Delete**.
+- **Claude's connection**: the `portrait` tool paints one, values checked, and keeps it when given a name; `shape`
+  chooses the shape shown.
+- **Joined portraits** (owner: "Similar to the sign, I'd like a 1x2 (tall orientation) and 2x2 placements of these to
+  work as a single unit, creating one giant portrait"). Three shapes: **one block**, **two tall**, **two by two**.
+  - **Each is a painting of its own**, 256 pixels a block (256 by 512; 512 square), the frame round the whole picture
+    as wide on the wall as one block's. Two by two is one block's framing at twice the pixels. Two tall keeps one
+    block's width of the person and shows twice as far down, no further than the feet: these figures are short, so
+    two tall is a full length portrait at every framing. Every portrait kept is painted in all three.
+  - **In the game: `PortraitBoard`** (`runtime/portrait_board.gd`), a node the game places as it places a block,
+    joined and split by the game as the static sign is. One block with one above it joins into two tall; two of
+    those side by side join into two by two; nothing else joins. The joined board shows the lower one's portrait
+    (or the one at the viewer's left), as the sign keeps its left one's settings. Broken, what is left stays joined
+    where the rules allow (from two by two: the other column, two tall, and a single block); the pieces keep the
+    portrait. Its look is the picture panel's round the whole outline (the board and raised edge, 6.25 cm deep at
+    the back of the cell), so one block's board looks the same as the block. `to_dict` / `from_dict` for saving.
+  - **The pictures**: `PortraitBoard.load_roster("portraits.json")` in the game, `PortraitBoard.use(...)` in the
+    editor. A shape a portrait has no picture for (one kept before version 43) shows the nearest it has, cut to fit.
+  - **Game file version 43**: a portrait's `pictures` ({"1x2": key, "2x2": key}, PNGs in textures/); one block's
+    stays its material.
+  - **The page**: a **Shape** row chooses the shape shown (painted when chosen); Keep as portrait paints the shapes
+    not painted yet (a few seconds), then keeps all three.
+- **Export**: File > Export blocks and objects writes the picture panel with the shapes and each portrait with the
+  materials, and `portraits.json` with `portraits/<id>/<shape>.png` for the boards. Every material's PNG is written
+  at the largest texture's size, so a game file with portraits writes all its materials at 256 at least (the larger
+  pictures are not materials and do not count).
+- **No Python twin**: a portrait makes no shape.
 
 ---
 
@@ -1475,14 +1728,15 @@ Features (roughly in priority order):
   - **One name for one thing**: Color role (it was "role"), Thickness (it was "bulk"; the file still says bulk),
     Palette (it was "colourway"), Character (the tab that was Preview).
   - Pages: Clothes: Item, Regions, Shapes, Colors, under the list of items. Items: Item, Drawing, Grip, Hang,
-    Colors. Character: Who, Face & hair, Clothes, Held. Archetypes: Body, Face & hair, Kit, Rules, under the
+    Colors. Character: Who, Face & hair, Clothes, Held, Portrait. Archetypes: Body, Face & hair, Kit, Rules, under the
     tree of groups (7.8).
   - **A set of things to switch on and off is boxes to tick** (an archetype's rule, a piece's palettes), not
     buttons that stay down: a button that is down and one that is not differ by a shade.
   - **The Misc tab is for things with simple editing needs of their own** (owner, 2026-12: "a main tab at the top,
-    but then offer the misc edit items on a bar on the left"): Gas mask palettes, Face mask textures. The bar takes
-    the place of the pages' tabs. It changes nothing of a character: the view shows the current character in what is
-    being edited. The bar takes room the other tabs' views have, so here the scale stands a row down, beside Head,
+    but then offer the misc edit items on a bar on the left"): Gas mask palettes, Face mask textures, Sweep board,
+    Static sign. The
+    bar takes the place of the pages' tabs. It changes nothing of a character: the view shows the current character
+    in what is being edited (the Sweep board and Static sign pages show a sign instead, 7.11 and 7.12). The bar takes room the other tabs' views have, so here the scale stands a row down, beside Head,
     Pose and Shading: with it in the body's row the column ran off the window's edge.
   - **A face mask texture is drawn in a paint program, not in the editor** (owner, 2026-12: "The system for
     drawing on masks doesn't really work. I doubt we'll have a large number of different styles. Maybe simple
@@ -1537,6 +1791,18 @@ Features (roughly in priority order):
   spot** (or Delete) takes the chosen one away. For the chosen spot: its name, **Kind** (Stand, Seat), **Moves
   with** (the body or a piece), and its place's and facing's numbers for fine work. With no spot, what is a spot's
   is grayed out, saying why.
+  The **Clips** page lists the clips; **New clip** (grayed out on an object with no moving pieces, saying why) makes
+  one of 2 seconds with no keys; **Delete clip**. For the chosen clip: its name, **Play** (in the view, from the
+  playhead; Stop), the time, **Loops**, and the **timeline**: a ruler of seconds, a row for each piece under what it
+  sits on, each key a diamond, the playhead a sky-blue line, the end an orange bar with a square. A click or a drag
+  on the ruler or a row moves the playhead (a row chooses its piece); a key taken hold of chooses its piece and
+  puts the playhead on it, dragged it moves in time; the end dragged makes the clip longer or shorter (the timeline
+  shows a little past it). In the view the pieces stand where the clip has them at the playhead, and **a part
+  dragged keys its piece there**: a hinge or a spin turns about its axis (in 15-degree steps; from end on, it does
+  not turn, and the view says to turn the view), a slide slides along it. The piece keyed is the chosen one if the
+  part moves with it (the car's steering has no parts: its wheel is dragged), else the part's own. **Delete key**
+  (or Delete) takes out the chosen piece's key at the playhead; the length's number is for fine work. Another page
+  stops a clip playing and puts every piece back at rest.
 - **Animation clips are brought in on the Animations tab** (`editor/workspaces/animations_workspace.gd`; owner,
   2026-12; `docs/NOTES.md` 4zzzzu). They are not made there: a clip comes from a motion file, or is one of the six
   keyed in code.
@@ -1655,7 +1921,8 @@ Features (roughly in priority order):
     counterclockwise. *(Until 2026-12 every item was drawn inside-out, on the belief that the view's axes are a
     mirror image of the item's; a single part looks much the same either way, which is why it went unseen.)*
 - **Characters** (Character tab): its Who page has the current character's name, New, Duplicate, Delete, and what
-  it is made of; Face & hair, Clothes and Held choose what it has. All undoable.
+  it is made of; Face & hair, Clothes and Held choose what it has. All undoable. Its Portrait page paints the
+  character, or a rolled person, as a portrait (7.13).
 - **Outfits** are on the Character tab's Clothes page: the Outfit menu puts one on the character and says which is
   on; what is worn can be kept as a new outfit, and the outfit last worn or saved updated or deleted.
 - **Colors pages** (Clothes, Items): the item's **palettes as a
@@ -1749,7 +2016,7 @@ concerned about security for it right now, so let the connections be simple."; d
   what clothes and parts are made of), `list_game`, `get_character`, `set_character` (any values; no id makes
   one; `hair_style` and `outfit` are shortcuts that set several), `get_item`, `set_item` (clothing, a hat or a held
   item, as the game file has it), `get_archetype`, `set_archetype`, `roll_archetype`, `keep_rolled` (7.8;
-  `McpArchetypes`, `editor/mcp/mcp_archetypes.gd`), `delete`, `look` (a picture), `undo`, `save`.
+  `McpArchetypes`, `editor/mcp/mcp_archetypes.gd`), `delete`, `look` (a picture), `portrait` (7.13), `undo`, `save`.
 - **It works the editor, as a person does.** Every change is one step of the editor's undo, labeled "Claude: ...";
   the editor shows it at once (its tab, the item or character selected) and says so in its status line. Nothing is
   written to the file but by `save`.
@@ -1760,6 +2027,9 @@ concerned about security for it right now, so let the connections be simple."; d
 - **`look`** draws the character, the item as its tab shows it, or the people of an archetype, from a view (front, three quarters, its left or
   right, the back, above; or the head close up), 640 pixels square, from a camera of its own in the same world as
   the tab's view, so the person's own view is left as it is. With no screen (the tests) it says it cannot draw.
+- **`portrait`** paints a portrait (7.13) of a character or a rolled person, as the Portrait page does: a stock pose
+  under values, each checked; the picture is the answer, and the page shows it. Given `keep` (a name) or `id` (a
+  kept portrait) it is kept, one undo step, and shown on the picture panel on the Blocks tab.
 - **Archetypes** (7.8). `list_game` has them as a tree (each with the group it stands under); the reference
   has a topic for them (the aspects in the order rolled, what a choice of each can be, the kit's places, a rule's
   forms). `get_archetype` gives one group's own values and, apart, what it takes from the groups above and from

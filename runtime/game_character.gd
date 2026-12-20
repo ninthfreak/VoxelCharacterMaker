@@ -10,6 +10,8 @@ extends Node3D
 ##   setup_rolled(game file, "villager", 7)   build villager number 7: the same number is the same person, so the
 ##                                    game keeps the number, not the character (or set archetype_id and number)
 ##   set_expression("angry", "frown") eyelids and mouth; the clothes are not dressed again
+##   set_look(-1.0)                   the eyes turned that many of their rows toward the screen's left (+ its right)
+##                                    beyond what the lids say; a portrait looks at the viewer with it (Portrait)
 ##   set_pose("mid_stride")           a pose from runtime/poses.gd (stops any animation); the cloth follows its bones
 ##   play("walk")                     an animation from runtime/animations.gd, blended in from the pose it has
 ##   cycle_distance("run")            how far one cycle of a clip that travels carries this character, in meters:
@@ -50,6 +52,8 @@ var definition: CharacterDef = null
 var aiming := false
 var lids: String = EyeLids.DEFAULT
 var mouth: String = Mouths.DEFAULT
+## Where the eyes look beyond what the lids say (CharacterRequest.look).
+var look := 0.0
 var figure: LowpolyFigure = null
 var rig: LowpolyRig = null
 var animator: RigAnimator = null
@@ -132,6 +136,14 @@ func set_expression(p_lids: String, p_mouth: String = "") -> void:
 	lids = p_lids
 	if not p_mouth.is_empty():
 		mouth = p_mouth
+	if not _dressed.is_empty():
+		_show(_request())
+
+
+## The eyes turned `rows` of the eye's rows toward the screen's right (negative: its left) beyond what the lids say;
+## 0 puts them back. The figure is faced again; its clothes are not dressed again.
+func set_look(rows: float) -> void:
+	look = rows
 	if not _dressed.is_empty():
 		_show(_request())
 
@@ -337,6 +349,7 @@ func _request() -> CharacterRequest:
 	var request := definition.make_request(game_file)
 	request.lids = lids
 	request.mouth = mouth
+	request.look = look
 	request.aiming = aiming
 	return request
 

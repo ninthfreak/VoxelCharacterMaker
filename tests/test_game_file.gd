@@ -265,8 +265,11 @@ static func _one_file_a_game(t: TestReport) -> void:
 	names.sort()
 	if opened:
 		zip.close()
-	t.check(err == "" and g.path == path and names == ["animations/wave.json", "game.json"],
-		"saved, .chargame added to a path without it: a ZIP of game.json and animations/<id>.json", "%s %s" % [err, names])
+	var drawings := names.filter(func(n: String) -> bool: return n.begins_with(GameFile.SIGN_DRAWINGS_IN))
+	names = names.filter(func(n: String) -> bool: return not n.begins_with(GameFile.SIGN_DRAWINGS_IN))
+	t.check(err == "" and g.path == path and names == ["animations/wave.json", "game.json"] and drawings.size() == 6,
+		"saved, .chargame added to a path without it: a ZIP of game.json, animations/<id>.json and the static " \
+		+ "sign's six starter drawings", "%s %s %d" % [err, names, drawings.size()])
 	var back := GameFile.load_from(path)
 	t.check(back != null and back.clips.keys() == ["wave"] and back.clips["wave"] == g.clips["wave"] and not back.dirty
 		and back.to_text() == g.to_text() and back.display_path() == "test_one_game",

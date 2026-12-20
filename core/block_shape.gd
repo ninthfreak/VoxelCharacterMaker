@@ -31,7 +31,20 @@ const STARTERS: Array[String] = ["cube", "ramp", "gable", "diagwall", "diamond",
 const STARTER_NAMES := {"cube": "Cube", "ramp": "Ramp", "gable": "Gable", "diagwall": "Diagonal wall",
 	"diamond": "Diamond", "chamfered": "Chamfered", "cross": "Cross", "panel": "Panel", "slab_quarter": "Quarter slab",
 	"slab_half": "Half slab", "stairs_4": "Stairs", "pipe_quarter": "Pipe bend", "octagon_full": "Octagon",
-	"octagon_half": "Thin octagon"}
+	"octagon_half": "Thin octagon", "picture_panel": "Picture panel"}
+## A stock shape beyond PrismCraft's (owner, 2026-12): the picture panel a portrait hangs on (Portrait;
+## GameFile.keep_portrait), a thin board at the back of its cell (its front, -z, faces the room) with a raised edge as
+## wide as the frame painted into a portrait. A portrait's material is laid on by the block, a meter a repeat, so the
+## whole picture covers the front, and the painted frame falls on the raised edge. Not a starter: a game gets it when
+## the first portrait is kept, or from the Blocks tab's stock shapes.
+const PICTURE_PANEL := "picture_panel"
+## The picture panel's raised edge, a share of the block: Portrait.BORDER of its SIZE.
+const PICTURE_EDGE := 3.0 / 32.0
+const PICTURE_BOARD := 1.0 / 32.0          ## how thick the board is
+const PICTURE_RAISE := 1.0 / 32.0          ## how far the edge stands out of it
+## Every stock shape the Blocks tab offers: the starters, then the picture panel.
+const STOCK: Array[String] = ["cube", "ramp", "gable", "diagwall", "diamond", "chamfered", "cross", "panel",
+	"slab_quarter", "slab_half", "stairs_4", "pipe_quarter", "octagon_full", "octagon_half", "picture_panel"]
 
 
 ## A block of these parts.
@@ -92,6 +105,13 @@ static func starter(id: String) -> GarmentItem:
 	match id:
 		"cube": parts = [_box(-0.5, 0.5, 0.0, 1.0, -0.5, 0.5)]
 		"panel": parts = [_box(-0.5, 0.5, 0.0, 1.0 / 32.0, -0.5, 0.5)]
+		"picture_panel":
+			var e := PICTURE_EDGE
+			var back := 0.5 - PICTURE_BOARD
+			var front := back - PICTURE_RAISE
+			parts = [_box(-0.5, 0.5, 0.0, 1.0, back, 0.5),
+				_box(-0.5, 0.5, 1.0 - e, 1.0, front, back), _box(-0.5, 0.5, 0.0, e, front, back),
+				_box(-0.5, -0.5 + e, e, 1.0 - e, front, back), _box(0.5 - e, 0.5, e, 1.0 - e, front, back)]
 		"slab_quarter": parts = [_box(-0.5, 0.5, 0.0, 0.25, -0.5, 0.5)]
 		"slab_half": parts = [_box(-0.5, 0.5, 0.0, 0.5, -0.5, 0.5)]
 		"stairs_4":
