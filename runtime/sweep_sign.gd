@@ -1082,11 +1082,18 @@ func _box(label: String, size: Vector3, at: Vector3, color: Color) -> MeshInstan
 	return node
 
 
-func _flat(color: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = 0.8
-	return m
+## A plain material of one color, one for each color and shared by every part and every sign (they are never changed
+## after: a sign is built again instead), so a sign's hundred-odd parts use the few materials of its few colors.
+static var _flats := {}
+
+
+static func _flat(color: Color) -> StandardMaterial3D:
+	if not _flats.has(color):
+		var m := StandardMaterial3D.new()
+		m.albedo_color = color
+		m.roughness = 0.8
+		_flats[color] = m
+	return _flats[color]
 
 
 ## A tile: a thin box, its front (-z) face marked 0 (color A), its back marked 1 (color B), its edges 0.5, in the red

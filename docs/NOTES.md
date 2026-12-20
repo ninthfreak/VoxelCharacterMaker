@@ -6306,8 +6306,20 @@ speed); every finding was checked before it was fixed. Python geometry and the c
   elsewhere, measured with the tab shown: 8 people 1,144 ms to 86 ms, 24 people 3,606 ms to 163 ms. A check that
   a block renamed keeps everyone and an item some wear renamed builds those again, and only those. The test run
   went from 279 s to 252 s (Claude's archetype group 30.8 to 19.5 s, the crowd in rows 18.2 to 11.1 s).
-- Speed: undo snapshots are deep copies (48 ms and about 8 MB each on a big file); a playing object clip rebuilds the view every frame; each sweep
-  sign is about 100 nodes with their own materials; Keep frames all 14 pictures of a shape in GDScript (2.7 s).
+- ~~Smaller speed items~~ (owner: "Do item 8"), each measured before and after:
+  - *Undo*: each step was a deep copy of the game file (about 10.7 MB and 13 ms a step on a file padded to 30 times
+    the starters; 200 steps kept). A step is now kept packed (`var_to_bytes`, then zstd): 21 ms, and 0.013 MB on
+    that file (a real file's text varies more; expect well under a tenth of the copy). An undo unpacks it: 35 ms
+    in place of 19.
+  - *A playing object clip* rebuilt the whole view each frame (7.2 ms); it now moves the parts and the pivot only
+    (`ObjectsWorkspace._show_frame`, 2.9 ms), and rebuilds when anything else changed. The same moves as a rebuild
+    at 40 times on the car's Drive clip.
+  - *The sweep sign* made a material for every flat part (76 a sign); they are shared by color now (10). Its 94
+    nodes are left: merging them into fewer meshes is a redesign for a small gain.
+  - *Keep on a portrait* drew the frame's molding pixel by pixel for each of the 14 pictures of each shape. The
+    frame does not depend on the painting: it is drawn once and kept (`Portrait._frame`, the last six), and only
+    its band is visited. A picture's framing: 10 to 26 ms down to about 2 to 11 (most of what is left is the
+    engine's resize); the same bytes on 126 pictures. The rest of Keep is rendering, not chased.
 - To check: whether a `.json` in an exported game is still text (`json/keep_as_text` is this project's setting).
 
 **The checks themselves**:
@@ -6326,8 +6338,10 @@ speed); every finding was checked before it was fixed. Python geometry and the c
   dressed side by side. Facial hair (131 s to 39 s: its cuts and dressing per head, its hanging beards per body),
   the skin marks in every pose and the aimed rifle run side by side too, merged in the order they ran before.
   Left: the faces section (27 s, many small checks on one core), the skin marks' dressing (about 30 s), and
-  `pose._bent`, a sum per corner in Python. In the Godot run the print checks are the biggest core suite (31 s;
-  `PrintExport.check` keys its edges by arrays), and the 11 MB expected file is read 15 times (about 4.5 s).
+  `pose._bent`, a sum per corner in Python. In the Godot run the 11 MB expected file was read 15 times (260 ms each): it is read once and
+  shared, made read-only (`TestReport.expected_file`). `PrintExport.check` numbered its corners and keys edges by
+  one number now (32 solids: 191 ms to 66 ms, the same report); the print checks' real cost is the engine's CSG
+  on 462 bodies at two scales (about 10 ms a body), not chased.
 
 ## 5. Still open, for the owner
 

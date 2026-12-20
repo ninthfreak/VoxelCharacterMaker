@@ -25,7 +25,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 
 static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("masks: as lowpoly/mask.py makes them")
-	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var expected := TestReport.expected_file(EXPECTED_PATH)
 	var cases: Array = expected.get("masks", [])
 	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has masks", "run: python3 lowpoly/expected.py"):
 		return

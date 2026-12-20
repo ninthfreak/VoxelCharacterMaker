@@ -4,10 +4,12 @@ extends RefCounted
 
 ## Undo/redo for every edit (SPEC.md section 8), by snapshot.
 ##
-## The documents being edited here are small -- a game file is a few kilobytes
-## of JSON, a body is a few thousand cells -- so a snapshot per edit costs
-## almost nothing and cannot drift out of sync with the model the way a command
-## stack can. Every edit path therefore goes through one call:
+## A snapshot per edit cannot drift out of sync with the model the way a command
+## stack can. Each is kept packed (var_to_bytes, then zstd): a game file of a few
+## hundred things is about 10 MB as a Dictionary in memory and a few hundred KB
+## packed, and 200 steps of the first would hold gigabytes. Packing costs a few
+## milliseconds more an edit than a deep copy did, and an undo about 15 ms more.
+## Every edit path goes through one call:
 ##
 ##   history.commit("Set bulk on upper chest", game_file.to_json())
 ##
@@ -24,11 +26,21 @@ signal changed
 
 class Entry extends RefCounted:
 	var label: String
-	var data: Dictionary
+	var packed: PackedByteArray                      # the snapshot, var_to_bytes and then zstd
+	var size: int                                    # its var_to_bytes length, to unpack it
 
 	func _init(p_label: String, p_data: Dictionary) -> void:
 		label = p_label
-		data = p_data
+		pack(p_data)
+
+	func pack(data: Dictionary) -> void:
+		var bytes := var_to_bytes(data)
+		size = bytes.size()
+		packed = bytes.compress(FileAccess.COMPRESSION_ZSTD)
+
+	func data() -> Dictionary:
+		var back: Variant = bytes_to_var(packed.decompress(size, FileAccess.COMPRESSION_ZSTD))
+		return back if back is Dictionary else {}
 
 ## Array of Entry. Untyped on purpose: a typed array of an inner class is
 ## fragile in GDScript.
@@ -40,7 +52,7 @@ var _at: int = -1
 func reset(data: Dictionary, label: String = "Opened") -> void:
 	_entries.clear()
 	_at = -1
-	_entries.append(Entry.new(label, data.duplicate(true)))
+	_entries.append(Entry.new(label, data))
 	_at = 0
 	changed.emit()
 
@@ -50,13 +62,13 @@ func reset(data: Dictionary, label: String = "Opened") -> void:
 ## it did.
 func commit(label: String, data: Dictionary, merge: bool = false) -> bool:
 	if merge and _at >= 1 and _at == _entries.size() - 1 and (_entries[_at] as Entry).label == label:
-		(_entries[_at] as Entry).data = data.duplicate(true)
+		(_entries[_at] as Entry).pack(data)
 		changed.emit()
 		return true
 	# Drop anything that was undone: a new edit replaces that future.
 	while _entries.size() > _at + 1:
 		_entries.remove_at(_entries.size() - 1)
-	_entries.append(Entry.new(label, data.duplicate(true)))
+	_entries.append(Entry.new(label, data))
 	if _entries.size() > MAX_ENTRIES:
 		_entries.remove_at(0)
 	_at = _entries.size() - 1
@@ -97,7 +109,7 @@ func current() -> Dictionary:
 
 
 func _snapshot_at(index: int) -> Dictionary:
-	return (_entries[index] as Entry).data.duplicate(true)
+	return (_entries[index] as Entry).data()
 
 
 func is_empty() -> bool:

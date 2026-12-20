@@ -257,7 +257,7 @@ static func _rig(t: TestReport, library: LowpolyLibrary) -> void:
 ## path: the expected file (the child's has its own, tests/run_child_tests.gd); what is said of it is said of the
 ## twelve key bodies' unless `what` says otherwise.
 static func _against_python(t: TestReport, library: LowpolyLibrary, path: String = EXPECTED_PATH, what: String = "") -> void:
-	var expected := JsonIO.read_dict(path)
+	var expected := TestReport.expected_file(path)
 	if not t.check(String(expected.get("format", "")) == "lowpoly_expected", "%s reads" % path.trim_prefix("res://"),
 			"run: python3 lowpoly/expected.py"):
 		return
@@ -296,7 +296,7 @@ static func _against_python(t: TestReport, library: LowpolyLibrary, path: String
 ## with its corners where lowpoly/dress.py puts them, in its color, made by the same worn item (straps among them);
 ## then its hanging cloth in each pose it was laid in, as lowpoly/hang.py lays it.
 static func _dressed_against_python(t: TestReport, library: LowpolyLibrary, game_file: GameFile, path: String = EXPECTED_PATH) -> void:
-	var expected := JsonIO.read_dict(path)
+	var expected := TestReport.expected_file(path)
 	var cases: Array = expected.get("dressed", [])
 	if not t.check(not cases.is_empty(), "%s has dressed figures" % path.trim_prefix("res://"), "run: python3 lowpoly/expected.py"):
 		return
@@ -818,7 +818,7 @@ static func _polygons_of(f: LowpolyFigure, pieces: Array, all_but_face: bool = f
 ## Every face in tests/lowpoly_expected.json: the head's polygons (cut and claimed by facial hair, some lifted, with
 ## their hems) and the face's (eyes, lids, brows, mouth), polygon by polygon, in lowpoly/dress.py's order.
 static func _faces_against_python(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
-	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var expected := TestReport.expected_file(EXPECTED_PATH)
 	var cases: Array = expected.get("faces", [])
 	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has faces", "run: python3 lowpoly/expected.py"):
 		return
@@ -880,7 +880,7 @@ static func _faces_against_python(t: TestReport, library: LowpolyLibrary, game_f
 ## Every figure's skin marks in tests/lowpoly_expected.json (lowpoly/skin.py): the marks' polygons in dress.py's
 ## order, each with its corners, its color, the part of the skin under it and the parts each corner follows.
 static func _marks_against_python(t: TestReport, library: LowpolyLibrary, game_file: GameFile) -> void:
-	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var expected := TestReport.expected_file(EXPECTED_PATH)
 	var cases: Array = expected.get("marks", [])
 	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has skin marks", "run: python3 lowpoly/expected.py"):
 		return

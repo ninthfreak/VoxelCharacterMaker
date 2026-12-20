@@ -16,6 +16,28 @@ var _group := ""
 var _group_started := 0
 ## How long each group took, in ms (the time to the next group), to find the slow ones.
 var times := {}
+## The files read by expected_file, by path.
+static var _expected_files := {}
+
+
+## A JSON file the checks compare against (tests/lowpoly_expected.json is 11 MB and takes a quarter of a second to
+## read), read once a run and shared. It is made read-only all the way down, so a check that changed it would stop
+## with an error rather than change it for the next.
+static func expected_file(path: String) -> Dictionary:
+	if not _expected_files.has(path):
+		var data := JsonIO.read_dict(path)
+		_read_only(data)
+		_expected_files[path] = data
+	return _expected_files[path]
+
+
+static func _read_only(value: Variant) -> void:
+	if value is Dictionary:
+		for v in value.values(): _read_only(v)
+		(value as Dictionary).make_read_only()
+	elif value is Array:
+		for v in value: _read_only(v)
+		(value as Array).make_read_only()
 
 
 func group(name: String) -> void:

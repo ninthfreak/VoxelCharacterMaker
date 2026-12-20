@@ -720,16 +720,31 @@ static func framed(painted: Image, style: String, color: Color, size: Vector2i =
 	var pic := painted.duplicate() as Image
 	pic.convert(Image.FORMAT_RGBA8)
 	pic.resize(inner.x, inner.y, Image.INTERPOLATE_LANCZOS)
+	var out := _frame(style, color, size).duplicate() as Image
+	out.blit_rect(pic, Rect2i(Vector2i.ZERO, inner), Vector2i(border, border))
+	return out
+
+
+## The frame alone, black inside, kept for the last few styles, colors and sizes asked for: the frame does not
+## depend on the painting, and Keep frames 14 pictures of each shape.
+static var _frames := {}
+static func _frame(style: String, color: Color, size: Vector2i) -> Image:
+	var key := [style, color, size]
+	if _frames.has(key):
+		return _frames[key]
+	if _frames.size() >= 6:
+		_frames.clear()
+	var border := 0 if style == "none" else BORDER
 	var out := Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 	out.fill(Color.BLACK)
-	out.blit_rect(pic, Rect2i(Vector2i.ZERO, inner), Vector2i(border, border))
 	var last_x := size.x - 1
 	var last_y := size.y - 1
 	for y in size.y:
-		for x in size.x:
+		# only the molding is drawn: whole rows within the border, and the border's width at each side of the rest
+		var xs: Array = range(size.x) if y < border or y > last_y - border \
+				else range(border) + range(size.x - border, size.x)
+		for x: int in xs:
 			var d := mini(mini(x, y), mini(last_x - x, last_y - y))
-			if d >= border:
-				continue
 			var t := float(d) / float(border)
 			# which side's molding: the nearest edge (top and left catch the light; a corner's diagonal goes to the
 			# top, or to the left against the bottom)
@@ -751,4 +766,5 @@ static func framed(painted: Image, style: String, color: Color, size: Vector2i =
 			if d == border - 1:
 				c *= 0.55
 			out.set_pixel(x, y, Color(clampf(c.r, 0, 1), clampf(c.g, 0, 1), clampf(c.b, 0, 1)))
+	_frames[key] = out
 	return out
