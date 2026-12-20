@@ -72,6 +72,8 @@ var thing: Node3D = null
 var thing_bounds := AABB()
 var _readout: Label = null
 var _side: VBoxContainer = null     ## at the left of the view: a tab's tools (the Items tab's parts to add)
+## A picture shown in place of the 3D view (show_picture: the Character tab's Portrait page), or null.
+var _picture: Control = null
 var _press_at := Vector2.INF        ## where the left button went down (INF: it is up)
 var _dragged := false
 var _hover := ""                    ## the region under the pointer
@@ -699,6 +701,22 @@ func _drop_thing() -> void:
 func add_row(row: Control) -> void:
 	add_child(row)
 	move_child(row, _side.get_parent().get_index())
+
+
+## Show `picture` where the 3D view is (null: the 3D view again). The view's buttons are grayed while it shows, saying
+## `why`. The workspace owns the picture: the view only holds it while it is shown.
+func show_picture(picture: Control, why: String = "") -> void:
+	if picture == _picture:
+		return
+	if _picture != null and _picture.get_parent() != null:
+		_picture.get_parent().remove_child(_picture)
+	_picture = picture
+	if picture != null:
+		picture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_container.get_parent().add_child(picture)
+	_container.visible = picture == null
+	set_groups_used([_buttons], picture == null, why)
 
 
 ## Tools at the left of the view, one under the other (the Items tab's parts to add).

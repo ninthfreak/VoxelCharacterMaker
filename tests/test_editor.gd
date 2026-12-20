@@ -74,6 +74,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_misc(t, ed)
 	_misc_sweep(t, ed)
 	_misc_sign(t, ed)
+	_portrait_page(t, ed)
 	_clothes(t, ed)
 	_paint(t, ed)
 	_shape_colors(t, ed)
@@ -1185,6 +1186,103 @@ static func _misc_sign(t: TestReport, ed: CharacterEditor) -> void:
 	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.SIGN])
 	t.check(misc.view.thing == sign and pg.try_blocks == 3, "and the static sign again, as it was left")
 	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.GAS])
+
+
+## The Character tab's Portrait page: the view shows the picture, the values are clicks, the hands gray at head and
+## shoulders, a rolled person needs an archetype, and Keep as portrait makes the material and shows it on the Blocks
+## tab. (No graphics here: the picture is handed in, as a painter would hand it.)
+static func _portrait_page(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: the Character tab's Portrait page")
+	ed.show_tab("Character")
+	var ws := ed.preview
+	var pg := ws.portrait
+	_lay_out(ed)
+	var at := _page_tab(ws, PortraitPage.NAME)
+	TestArchetypeEditor._mouse(ed, at, "move")
+	TestArchetypeEditor._mouse(ed, at, "press")
+	TestArchetypeEditor._mouse(ed, at, "release")
+	_lay_out(ed)
+	t.check(ws.section() == PortraitPage.NAME and pg.shown.is_visible_in_tree()
+		and not ws.view._container.visible and not ws._type_slide.editable
+		and ws._type_slide.tooltip_text == PortraitPage.BAR_UNUSED,
+		"Portrait, clicked: the view shows the picture in place of the figure; the bar is grayed, saying why")
+	t.check(pg.who() == Portrait.who_character(ed.character_id) and pg._who[0].button_pressed
+		and pg._choices["framing"][1].button_pressed and pg._choices["turn"][1].button_pressed
+		and pg._colors["frame_color"].text == "olive 1" and pg._keep.disabled
+		and pg._status.text == PortraitPage.HEADLESS and pg._keep.tooltip_text == PortraitPage.HEADLESS,
+		"this character, the defaults; with no graphics Keep is grayed, saying why", pg._status.text)
+	var reach := true
+	for b in pg._stock + pg._who + [pg._keep, pg._name, pg._kept]:
+		reach = reach and TestArchetypeEditor._reachable(ed, b)
+	_into_view(ws, pg._variation)
+	reach = reach and TestArchetypeEditor._reachable(ed, pg._variation) and TestArchetypeEditor._reachable(ed, pg._keep)
+	t.check(reach, "at the app's own window size Keep and who stay put; the values scroll, the last of them in reach")
+	_into_view(ws, pg._stock[1])
+
+	TestArchetypeEditor._click(ed, pg._stock[1])
+	t.check(pg.values.framing == "half" and pg.values.seated and pg.values.hands == "folded" and pg._seated.button_pressed
+		and pg._stock[1].button_pressed and pg._choices["hands"][2].button_pressed,
+		"Seated, clicked: half length, seated, hands folded, and the buttons say so")
+	TestArchetypeEditor._click(ed, pg._choices["framing"][0])
+	t.check(pg.values.framing == "head" and (pg._choices["hands"][0] as Button).disabled and pg._item.disabled
+		and pg._choices["hands"][2].button_pressed and not pg._stock[1].button_pressed,
+		"Head & shoulders: the hands are grayed where they stand (kept, unseen), and no stock pose is lit")
+	TestArchetypeEditor._click(ed, pg._choices["framing"][2])
+	TestArchetypeEditor._click(ed, pg._choices["hands"][4])
+	t.check(pg.values.hands == "holding" and not pg._item.disabled, "Holding: what is held can be chosen")
+	_into_view(ws, pg._choices["light"][1])
+	TestArchetypeEditor._click(ed, pg._choices["light"][1])
+	TestArchetypeEditor._click(ed, pg._choices["frame"][0])
+	t.check(pg.values.light == "right" and pg.values.frame == "none" and (pg._colors["frame_color"] as Button).disabled,
+		"light from the right; no frame grays the frame's color")
+	TestArchetypeEditor._click(ed, pg._choices["frame"][2])
+	_into_view(ws, pg._colors["background_color"])
+	TestArchetypeEditor._click(ed, pg._colors["background_color"])
+	t.check(ed.color_chart.visible, "the background's color, clicked: the chart of the game's colors opens")
+	ed.color_chart.choose("purple 2")
+	t.check(pg.values.background_color == "purple 2" and pg._colors["background_color"].text == "purple 2",
+		"a color chosen in the chart is the background's")
+
+	var none := ed.game_file.archetype_ids().is_empty()
+	t.check(none == pg._who[1].disabled, "Rolled person is grayed only when the game file has no archetypes")
+
+	# The picture, handed in; then kept.
+	var img := Image.create(Portrait.SIZE, Portrait.SIZE, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.4, 0.3, 0.6))
+	pg.set_picture(img)
+	t.check(not pg._keep.disabled and pg._keep.text == "Keep as portrait", "a picture painted: Keep as portrait can be pressed")
+	TestArchetypeEditor._click(ed, pg._name)
+	TestArchetypeEditor._type(ed, "Test Sitter")
+	TestArchetypeEditor._click(ed, pg._keep)
+	var id := "test-sitter"
+	t.check(ed.game_file.portraits.has(id) and ed.game_file.material(id) != null
+		and ed.game_file.material(id).is_texture() and ed.game_file.item(BlockShape.PICTURE_PANEL) != null
+		and ed.history.undo_label() == "Keep portrait '%s'" % id,
+		"Keep as portrait: the portrait, its picture as a material, the picture panel among the blocks; one undo step",
+		str(ed.game_file.portrait_ids()))
+	t.check(ed.current_tab_title() == "Blocks" and ed.blocks.held.item_id == BlockShape.PICTURE_PANEL
+		and ed.blocks.shown_material == id, "and the Blocks tab shows the picture panel with the portrait on it")
+	ed.show_tab("Character")
+	_lay_out(ed)
+	t.check(ws.section() == PortraitPage.NAME and pg.open_id == id and pg._keep.text == "Keep changes"
+		and not pg._name.editable and Workspace.option_value(pg._kept) == id and not pg._delete.disabled,
+		"back on the page: the portrait is open, to keep its changes; its name stays")
+	ed.undo()
+	t.check(not ed.game_file.portraits.has(id) and ed.game_file.material(id) == null,
+		"Ctrl+Z takes the portrait and its material away")
+	pg.refresh()
+	t.check(pg.open_id == PortraitPage.NEW and pg._keep.text == "Keep as portrait",
+		"and the page is back to a new portrait")
+	TestArchetypeEditor._click(ed, ws._tabs.get_tab_bar(), Vector2(0.05, 0.5))     # Who
+	_lay_out(ed)
+	t.check(ws.section() == "Who" and ws.view._container.visible and ws._type_slide.editable,
+		"another page: the figure is back in the view, the bar in use again", ws.section())
+
+
+## Scroll a page so that a control is in sight, as the wheel would.
+static func _into_view(ws: Workspace, control: Control) -> void:
+	ws.scroller().ensure_control_visible(control)
+	_lay_out(ws.editor)
 
 
 static func _facial_hair(t: TestReport, ed: CharacterEditor) -> void:
