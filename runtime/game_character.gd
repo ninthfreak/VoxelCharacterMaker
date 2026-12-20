@@ -27,6 +27,10 @@ extends Node3D
 ##                                    Sitting pose, its thighs on the seat whatever its size (ObjectShape.seat_point)
 ##   stand_at(spot)                   stand at an object's spot the same way, its feet on the spot, at rest
 ##
+## A new face, something else in a hand or other clothes keep the rig's skeleton (LowpolyRig.build): what the game
+## hangs on a bone (a BoneAttachment3D under rig.skeleton) stays on it, and the hair swings on. Another body or size
+## makes a skeleton of its own, and what hung on the old one goes with it.
+##
 ## The low-poly library (the bodies and heads) is read once and shared by every GameCharacter; so is a game file read
 ## from a file.
 

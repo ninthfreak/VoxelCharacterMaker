@@ -129,6 +129,7 @@ var _drop := 0.0
 ## the bare feet at rest (LowpolyPose.feet), for standing on the ground
 var _feet: Dictionary = {}
 var _bone: Dictionary = {}          ## part or cloth bone -> bone index
+var _key: Array = []                ## what the skeleton was made from (_skeleton_key)
 var _laid: Array = []
 var _laid_stale := true
 ## The figure's corners as posed, in Godot space: worked out when first asked for, and again after the figure or the
@@ -267,12 +268,19 @@ func material() -> ShaderMaterial:
 	return _material
 
 
-## Replace the whole figure, in this pose (part -> degrees), or in the pose it had.
+## Replace the whole figure, in this pose (part -> degrees), or in the pose it had. A figure whose bones stand where
+## the last one's did (a new face, a blink, something else in a hand, other clothes on the same body) keeps the
+## skeleton: what the game hung on a bone stays on it, the hair swings on, and only the meshes are made again.
 func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 	if pose != null:
 		_raw_pose = (pose as Dictionary).duplicate()
 	figure = p_figure
+	var key := _skeleton_key()
+	if skeleton != null and figure != null and key == _key:
+		_reskin()
+		return
 	_clear()
+	_key = key
 	scale = Vector3.ONE * (figure.scale if figure != null else 1.0)
 	if figure == null:
 		return
@@ -329,6 +337,64 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 		glass_instance.skeleton = NodePath("../Skeleton")
 	apply_pose_values(_raw_pose)
 	rebuilt.emit()
+
+
+## What the skeleton is made from: each bone's parent and rest, the figure's scale and its head's, and the hair's
+## chains. The same for two figures, the skeleton of one serves the other.
+func _skeleton_key() -> Array:
+	if figure == null:
+		return []
+	var out: Array = [figure.scale, figure.head_scale, swing, figure.tail, figure.hang]
+	for part in _bones():
+		out.append([part, _parent(part), _rest_local(part)])
+	return out
+
+
+## The meshes made again on the skeleton there is (build, when the bones stand where they did): the body, and the
+## cloth, picture and glass where the figure has them.
+func _reskin() -> void:
+	if _highlight != null:
+		_highlight.free()
+	_highlight = null
+	highlighted = []
+	highlight_polygons = 0
+	_posed = PackedVector3Array()
+	_laid = []
+	_laid_stale = true
+	_feet = LowpolyPose.feet(figure)
+	var skin := mesh_instance.skin
+	mesh_instance.mesh = _make_mesh()
+	var cloth: ArrayMesh = null
+	if not figure.cloths.is_empty():
+		LowpolyCloth.bind_all(figure)
+		cloth = _make_cloth_mesh()
+	cloth_instance = _swap(cloth_instance, "Cloth", cloth, _cloth_material, skin)
+	var pictured := _make_mesh(PICTURED)
+	var with_picture := pictured.get_surface_count() > 0 and not figure.mask_picture.is_empty()
+	picture_instance = _swap(picture_instance, "Picture", pictured if with_picture else null,
+		_picture_material(figure.mask_picture) if with_picture else null, skin)
+	var glass := _make_mesh(GLASS)
+	glass_instance = _swap(glass_instance, "Glass", glass if glass.get_surface_count() > 0 else null,
+		_glass_material(), skin)
+	apply_pose_values(_raw_pose)
+	rebuilt.emit()
+
+
+## A mesh node on the skeleton showing `mesh` (made if there is none), or none (freed) if `mesh` is null.
+func _swap(node: MeshInstance3D, node_name: String, mesh: ArrayMesh, mat: Material, skin: Skin) -> MeshInstance3D:
+	if mesh == null:
+		if node != null:
+			node.free()
+		return null
+	if node == null:
+		node = MeshInstance3D.new()
+		node.name = node_name
+		add_child(node)
+		node.skin = skin
+		node.skeleton = NodePath("../Skeleton")
+	node.mesh = mesh
+	node.material_override = mat
+	return node
 
 
 ## The skeleton's bones: the seventeen parts, the cloth bones, then a ponytail's two and long hair's two (there without
@@ -394,6 +460,7 @@ func _clear() -> void:
 	_laid = []
 	_laid_stale = true
 	_bone.clear()
+	_key = []
 
 
 # ---------------------------------------------------------------------- posing ---
@@ -797,13 +864,27 @@ const PICTURED := 2
 func _make_mesh(kind: int = SOLID) -> ArrayMesh:
 	var see_through := kind == GLASS
 	var with_picture := figure != null and not figure.mask_picture.is_empty()
+	var drawn: Array[int] = []                       # the polygons this mesh draws, found first: often none (glass)
+	for i in figure.polygons.size():
+		var p: Dictionary = figure.polygons[i]
+		if not bool(p["hidden"]) and p.has("see_through") == see_through \
+				and (with_picture and p.has("uv")) == (kind == PICTURED):
+			drawn.append(i)
+	if drawn.is_empty():
+		return ArrayMesh.new()
+	var newell := PackedVector3Array()              # each polygon's, worked out once for both uses
+	newell.resize(figure.polygons.size())
 	var sums := PackedVector3Array()
 	sums.resize(figure.points.size())
-	for p in figure.polygons:
-		if bool(p["hidden"]) or p.has("see_through") or bool(p.get("hard", false)):
+	for i in figure.polygons.size():
+		var p: Dictionary = figure.polygons[i]
+		if bool(p["hidden"]):
 			continue
 		var corners: PackedInt32Array = p["corners"]
 		var n := _newell(corners)
+		newell[i] = n
+		if p.has("see_through") or bool(p.get("hard", false)):
+			continue
 		for k in corners:
 			sums[k] += n
 	var verts := PackedVector3Array()
@@ -813,12 +894,11 @@ func _make_mesh(kind: int = SOLID) -> ArrayMesh:
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
 	var indices := PackedInt32Array()
-	for p in figure.polygons:
-		if bool(p["hidden"]) or p.has("see_through") != see_through or (with_picture and p.has("uv")) != (kind == PICTURED):
-			continue
+	for i in drawn:
+		var p: Dictionary = figure.polygons[i]
 		var corners: PackedInt32Array = p["corners"]
 		var base := verts.size()
-		var own := FigureAxes.direction_to_godot(_newell(corners)).normalized()
+		var own := FigureAxes.direction_to_godot(newell[i]).normalized()
 		var flat := flat_shading or bool(p.get("hard", false))
 		var color: Color = p["color"]
 		color.a = float(p["see_through"]) if see_through else (0.0 if bool(p.get("unlit", false)) else 1.0)
@@ -830,10 +910,8 @@ func _make_mesh(kind: int = SOLID) -> ArrayMesh:
 		if kind == PICTURED:
 			uvs.append_array(p["uv"])
 		# A fan from the first corner, each triangle reversed: Godot's front faces are clockwise.
-		for i in range(1, corners.size() - 1):
-			indices.append_array(PackedInt32Array([base, base + i + 1, base + i]))
-	if verts.is_empty():
-		return ArrayMesh.new()
+		for c in range(1, corners.size() - 1):
+			indices.append_array(PackedInt32Array([base, base + c + 1, base + c]))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
@@ -859,17 +937,24 @@ func _newell(corners: PackedInt32Array) -> Vector3:
 
 ## Four bones and four weights for a corner, the heaviest first; the body files give at most four.
 func _push_weights(bones: PackedInt32Array, weights: PackedFloat32Array, w: Dictionary) -> void:
-	var entries: Array = []
-	for part in w.keys():
-		entries.append([float(w[part]), String(part)])
-	entries.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
-	for i in 4:
-		if i < entries.size():
-			bones.push_back(_bone[entries[i][1]])
-			weights.push_back(entries[i][0])
-		else:
-			bones.push_back(0)
-			weights.push_back(0.0)
+	var b := PackedInt32Array([0, 0, 0, 0])
+	var v := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	var n := 0
+	for part in w:                                   # sorted by insertion, heaviest first; ties keep the file's order
+		var share := float(w[part])
+		var at := n
+		while at > 0 and v[at - 1] < share:
+			at -= 1
+		if at >= 4:
+			continue
+		for j in range(mini(n, 3), at, -1):
+			b[j] = b[j - 1]
+			v[j] = v[j - 1]
+		b[at] = _bone[part]
+		v[at] = share
+		n = mini(n + 1, 4)
+	bones.append_array(b)
+	weights.append_array(v)
 
 
 ## How many pieces of hanging cloth the figure has.

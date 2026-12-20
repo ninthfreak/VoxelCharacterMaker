@@ -6254,8 +6254,18 @@ speed); every finding was checked before it was fixed. Python geometry and the c
   the portrait. Those controls are grayed out for it, saying the Portrait page changes it.
 
 **Not fixed, for the owner** (ranked in the report to the owner, 2026-12-20):
-- A face, blink or hand change rebuilds the whole rig at run time (about 30 ms): the hair spring snaps back and
-  anything the game attached to a bone is freed. The fix (re-skin the meshes, keep the skeleton) is medium work.
+- ~~A face, blink or hand change rebuilds the whole rig~~: fixed next (owner: "Fix rig rebuild"). The rig keeps
+  its skeleton, and its hair spring, whenever the new figure's bones stand where the old one's did
+  (`LowpolyRig._skeleton_key`: every bone's parent and rest, the scale, the head's scale, the hair chains): a face,
+  a blink, a hand, other clothes on the same body. Only the meshes are made again, on the same nodes; a cloth,
+  picture or glass mesh is made or freed as the figure has one. What a rig built afresh draws is checked to be the
+  same (vertices, colors, bones, weights, posed corners). Another body or size still builds a new skeleton.
+  The meshes are cheaper too: a polygon's normal is worked out once, a glass or picture mesh with nothing in it
+  costs nothing, and the four bones of a corner are picked without a sort. The rig's part of a blink went from 16
+  to about 10.5 ms; the whole blink (traveler) from about 34 to about 28. The rest is the assembler's `face_on`,
+  and 11 ms of that is the skin marks, worked out again on every face change though they do not change with the
+  face (they are added after the face's polygons, so keeping them means keeping their place in the figure's lists
+  to match the Python's order; not done).
 - Signs and boards free every child on a join or split, the game's own too (a collider): build into one child.
 - Pictures in an exported game have no mipmaps unless the game's import says so; the editor makes them. A line in
   the copy-in notes, or `.import` files written with the export.
