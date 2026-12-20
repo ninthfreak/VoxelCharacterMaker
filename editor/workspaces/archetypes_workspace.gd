@@ -104,7 +104,7 @@ var _size: OptionButton = null
 var _back: Button = null
 var _shown: Label = null
 var _keep: Button = null
-var _figures := {}                   ## a rolled person, as its file would say it -> the figure built from it
+var _figures := {}                   ## what a rolled person's figure is made from (_person_key) -> the figure
 var _guard := 0
 var _in_tree := false                ## a click on the tree is being answered
 
@@ -618,7 +618,8 @@ func _keep_chosen() -> void:
 
 
 func mark_stale() -> void:
-	_figures.clear()                                     # the game file changed elsewhere: its clothes may have
+	# The game file changed elsewhere. The figures are kept: each one's key holds the things in the game file it is
+	# made from as they are now, so only a person whose clothes, held items or eyes changed is built again.
 	super()
 
 
@@ -646,11 +647,10 @@ func rebuild() -> void:
 		for i in crowd_size:
 			var who := w.roll(archetype_id, first_number + i)
 			people.append(who)
-			var said := who.to_json()
-			said.erase("name")
-			var key := JSON.stringify(said)
+			var request := who.make_request(w)
+			var key := _person_key(request)
 			if not _figures.has(key):
-				_figures[key] = LowpolyAssembler.assemble(editor.library, who.make_request(w))
+				_figures[key] = LowpolyAssembler.assemble(editor.library, request)
 			used[key] = _figures[key]
 			var figure: LowpolyFigure = _figures[key]
 			figures.append(figure)
@@ -667,6 +667,25 @@ func rebuild() -> void:
 	view.crowd_chosen = chosen
 	_refresh_view_tools()
 	_say_status(warnings)
+
+
+## What a person's figure is made from, as text: every value of its request, and the things in the game file the
+## request names as they are now (the items worn, held and carried, and the eye set), as LowpolyAssembler.dress_key
+## does for dressing. The same key, the same figure; an edit elsewhere that touches none of it builds nobody again.
+static func _person_key(request: CharacterRequest) -> String:
+	var parts: Array = []
+	for p in request.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and String(p["name"]) != "game_file":
+			parts.append(request.get(String(p["name"])))
+	var w := request.game_file                               # its contents, not which one: an undo builds nobody again
+	for entry in request.worn + request.features + request.held + request.carried:
+		var it := w.item(String((entry as Dictionary).get("item", "")))
+		parts.append(it.to_json() if it != null else null)
+	var eyes := w.eye_set(request.eye_set_id)
+	if eyes == null and not w.first_eye_set_id().is_empty():
+		eyes = w.eye_set(w.first_eye_set_id())               # as the face is drawn (LowpolyAssembler)
+	parts.append(eyes.to_json() if eyes != null else null)
+	return var_to_str(parts)
 
 
 func _refresh_view_tools() -> void:

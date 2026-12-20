@@ -6299,8 +6299,14 @@ speed); every finding was checked before it was fixed. Python geometry and the c
   that was refused this time (the game keeps the last good one), anything outside the folder (a list edited by
   hand). The first export into a folder exported before the list existed takes nothing away; files left from
   before are the owner's to clear once. Godot leaves a hidden file out of its project (checked: a scratch project's import lists `seen.json` beside it, not `.exported`).
-- Speed: undo snapshots are deep copies (48 ms and about 8 MB each on a big file); the Archetypes tab builds every
-  person again after any edit elsewhere (1.25 s); a playing object clip rebuilds the view every frame; each sweep
+- ~~The Archetypes tab builds every person again after any edit elsewhere~~: fixed next (owner: "Speed up
+  Archetypes tab"). Its figures were keyed by the person and all thrown away when the game file changed anywhere.
+  Now each is keyed by what it is made from (`_person_key`: every value of its request and, as they are now, the
+  items it wears, holds and carries and its eye set), and kept through an edit elsewhere and an undo. An edit
+  elsewhere, measured with the tab shown: 8 people 1,144 ms to 86 ms, 24 people 3,606 ms to 163 ms. A check that
+  a block renamed keeps everyone and an item some wear renamed builds those again, and only those. The test run
+  went from 279 s to 252 s (Claude's archetype group 30.8 to 19.5 s, the crowd in rows 18.2 to 11.1 s).
+- Speed: undo snapshots are deep copies (48 ms and about 8 MB each on a big file); a playing object clip rebuilds the view every frame; each sweep
   sign is about 100 nodes with their own materials; Keep frames all 14 pictures of a shape in GDScript (2.7 s).
 - To check: whether a `.json` in an exported game is still text (`json/keep_as_text` is this project's setting).
 

@@ -17,6 +17,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_groups(t, ed)                                          # goes on from what _by_hand made
 	_keeping(t, ed)
 	_more_people(t, ed)
+	_kept_figures(t, ed)
 	_nothing_there(t, ed)
 	_kit(t, ed)
 	_rules(t, ed)
@@ -998,3 +999,44 @@ static func _rules(t: TestReport, ed: CharacterEditor) -> void:
 	ed.undo()
 	t.check(ed.game_file.archetype("soldier").rules.size() == 2, "and Ctrl+Z brings it back")
 	ed.show_tab("Clothes")
+
+
+## An edit elsewhere builds again only the people it touches: an item nobody wears changed, nobody; an item some wear
+## changed, those (review, 2026-12: the whole crowd was built again after any edit, 1.1 s for eight).
+static func _kept_figures(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("archetypes tab: an edit elsewhere builds only whom it touches")
+	TestEditor._fresh(ed)
+	ed.show_tab("Archetypes")
+	var ws := ed.archetypes
+	var w := ed.game_file
+	_click_group(ed, ws, "villager")
+	var before: Array = []
+	for rig in ws.view.crowd:
+		before.append(rig.figure)
+	var block := String(w.item_ids_made_on(GarmentItem.BLOCK)[0])
+	w.item(block).name = "Renamed elsewhere"
+	var started := Time.get_ticks_msec()
+	ws.mark_stale()
+	var took := Time.get_ticks_msec() - started
+	var kept := 0
+	for i in ws.view.crowd.size():
+		kept += 1 if ws.view.crowd[i].figure == before[i] else 0
+	t.check(kept == before.size() and before.size() == ws.crowd_size and took < 500,
+		"a block renamed: everybody's figure is kept", "%d of %d kept, %d ms" % [kept, before.size(), took])
+	var worn := String((ws.people[0].make_request(w).worn[0] as Dictionary)["item"])
+	var wearing: Array = []
+	for i in ws.people.size():
+		for entry in ws.people[i].make_request(w).worn:
+			if String((entry as Dictionary)["item"]) == worn:
+				wearing.append(i)
+	w.item(worn).name = "Renamed too"
+	ws.mark_stale()
+	var built_again: Array = []
+	for i in ws.view.crowd.size():
+		if ws.view.crowd[i].figure != before[i]:
+			built_again.append(i)
+	var fresh := LowpolyAssembler.assemble(ed.library, ws.people[0].make_request(w))
+	t.check(built_again == wearing and wearing.size() < ws.people.size()
+		and ws.view.crowd[0].figure.polygons.size() == fresh.polygons.size(),
+		"an item some wear renamed: those are built again, and only those", "%s, wearing %s" % [built_again, wearing])
+
