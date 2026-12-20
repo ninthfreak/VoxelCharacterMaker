@@ -1666,8 +1666,8 @@ func sign_icon_ids() -> Array[String]:
 
 ## The static sign as the game reads it, into `folder`: sign_board.json (StaticSign's settings, the game file's over
 ## the defaults, the colors' values beside their names), sign_icons.json (each id and the looks it has) and the
-## drawings, sign_icons/<look>/<id>.png. Each folder of drawings is emptied of PNGs first, so an icon deleted in the
-## editor goes from the game too. The paths written, or [] if something could not be written.
+## drawings, sign_icons/<look>/<id>.png. The drawing of an icon deleted in the editor goes from the game too, and only
+## what an export wrote is taken away (ExportLedger). The paths written, or [] if something could not be written.
 func export_sign(folder: String) -> Array[String]:
 	var written: Array[String] = []
 	var settings := {}
@@ -1690,12 +1690,11 @@ func export_sign(folder: String) -> Array[String]:
 		file.store_string(JSON.stringify(files[name], "\t", true) + "\n")
 		file.close()
 		written.append(target)
+	var drawings := folder.path_join(SignIcons.FOLDER)
+	var drawn: Array[String] = []
 	for look in SignIcons.LOOKS:
-		var dir := folder.path_join(SignIcons.FOLDER).path_join(look)
+		var dir := drawings.path_join(look)
 		DirAccess.make_dir_recursive_absolute(dir)
-		for old in DirAccess.get_files_at(dir):
-			if old.ends_with(".png"):
-				DirAccess.remove_absolute(dir.path_join(old))
 		for id in roster:
 			if not (roster[id] as Dictionary).has(look):
 				continue
@@ -1706,13 +1705,15 @@ func export_sign(folder: String) -> Array[String]:
 			file.store_buffer(roster[id][look])
 			file.close()
 			written.append(target)
+			drawn.append(look.path_join(String(id) + ".png"))
+	ExportLedger.prune(drawings, drawn, drawn)
 	return written
 
 
 ## The portraits as the game reads them (PortraitBoard.load_roster), into `folder`: portraits.json (each id and the
 ## shapes it has, and where its eyes are for a haunted board) and portraits/<id>/<shape>.png, with <shape>_eyes.png
-## beside each that has eyes. The folder is emptied of portraits first, so one deleted in the
-## editor goes from the game too. (Each one-block picture is also its material's, in materials/.) The paths written,
+## beside each that has eyes. A portrait deleted in the editor goes from the game too, and only what an export wrote
+## is taken away (ExportLedger). (Each one-block picture is also its material's, in materials/.) The paths written,
 ## or [] if something could not be written.
 func export_portraits(folder: String) -> Array[String]:
 	var written: Array[String] = []
@@ -1728,11 +1729,7 @@ func export_portraits(folder: String) -> Array[String]:
 	written.append(index)
 	var dir := folder.path_join(PortraitBoard.FOLDER)
 	DirAccess.make_dir_recursive_absolute(dir)
-	for old in DirAccess.get_directories_at(dir):
-		for png in DirAccess.get_files_at(dir.path_join(old)):
-			if png.ends_with(".png"):
-				DirAccess.remove_absolute(dir.path_join(old).path_join(png))
-		DirAccess.remove_absolute(dir.path_join(old))
+	var mine: Array[String] = []
 	for id in roster:
 		DirAccess.make_dir_recursive_absolute(dir.path_join(String(id)))
 		for shape in roster[id]:
@@ -1743,6 +1740,7 @@ func export_portraits(folder: String) -> Array[String]:
 			out.store_buffer(roster[id][shape])
 			out.close()
 			written.append(target)
+			mine.append(String(id).path_join(String(shape) + ".png"))
 		for shape in eyes.get(id, {}):
 			var target := dir.path_join(String(id)).path_join(String(shape) + PortraitBoard.EYES_SUFFIX + ".png")
 			var out := FileAccess.open(target, FileAccess.WRITE)
@@ -1751,6 +1749,8 @@ func export_portraits(folder: String) -> Array[String]:
 			out.store_buffer(eyes[id][shape]["strip"])
 			out.close()
 			written.append(target)
+			mine.append(String(id).path_join(String(shape) + PortraitBoard.EYES_SUFFIX + ".png"))
+	ExportLedger.prune(dir, mine, mine)
 	return written
 
 

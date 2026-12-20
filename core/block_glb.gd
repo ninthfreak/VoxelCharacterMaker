@@ -127,18 +127,21 @@ static func export(it: GarmentItem, folder: String) -> String:
 	return ""
 
 
-## Write every block of a game file into a folder. Returns {written: [file names], refused: [what was wrong]}.
+## Write every block of a game file into a folder, and take away the files of blocks no longer in it that an export
+## wrote (ExportLedger). Returns {written: [file names], refused: [what was wrong], removed: [file names]}.
 static func export_all(game: GameFile, folder: String) -> Dictionary:
 	var written: Array[String] = []
 	var refused: Array[String] = []
+	var keep: Array[String] = []
 	DirAccess.make_dir_recursive_absolute(folder)
 	for id in game.item_ids_made_on(GarmentItem.BLOCK):
+		keep.append(file_name(id))
 		var err := export(game.item(id), folder)
 		if err.is_empty():
 			written.append(file_name(id))
 		else:
 			refused.append(err)
-	return {"written": written, "refused": refused}
+	return {"written": written, "refused": refused, "removed": ExportLedger.prune(folder, keep, written)}
 
 
 # ------------------------------------------------------------------------------- the contract's checks ---

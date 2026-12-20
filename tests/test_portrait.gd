@@ -261,12 +261,12 @@ static func _export(t: TestReport) -> void:
 	big.fill(Color(0.5, 0.3, 0.2))
 	gf.keep_portrait(id, "", {"character": "farmer"}, Portrait.defaults(), img.save_png_to_buffer(),
 		{"1x2": big.save_png_to_buffer()})
-	DirAccess.make_dir_recursive_absolute(folder.path_join("portraits/gone"))
+	DirAccess.make_dir_recursive_absolute(folder.path_join("portraits/the_games"))
 	var written := gf.export_portraits(folder)
 	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(PortraitBoard.INDEX_FILE)))
 	t.check(written.size() == 3 and index is Dictionary and index["portraits"] == {id: ["1x1", "1x2"]}
-		and not DirAccess.dir_exists_absolute(folder.path_join("portraits/gone")),
-		"the export writes portraits.json and each shape's picture, and takes away what is gone", str(written))
+		and DirAccess.dir_exists_absolute(folder.path_join("portraits/the_games")),
+		"the export writes portraits.json and each shape's picture, and leaves what it did not write", str(written))
 	t.check(PortraitBoard.load_roster(folder.path_join(PortraitBoard.INDEX_FILE)) == 1
 		and PortraitBoard.texture(id, "1x2") != null and PortraitBoard.texture(id, "1x2").get_height() == Portrait.SIZE * 2,
 		"and the game loads them: two tall shows its own picture")

@@ -6291,8 +6291,14 @@ speed); every finding was checked before it was fixed. Python geometry and the c
   now it says so in a message when the file opens, by name, and that saving writes the file without it (a picture
   in the walk-through). Not done: a wrong kind deep inside an entry (an item's parts as a string) can still stop
   the file with a script error; and an older file's upgrade (`GameFileUpgrade`) reads its sections as it did.
-- Export leaves files of deleted blocks, objects and materials in the game's folders (deleting files there is the
-  owner's call).
+- ~~Export leaves files of deleted blocks, objects and materials in the game's folders~~: fixed next (owner:
+  "Clean up exports next"). Each export folder keeps a hidden list of what the editor wrote there (`.exported`,
+  `ExportLedger`), and the next export takes away only listed files of things no longer in the game file. The
+  sign's drawings and the portraits had emptied their whole folders of PNGs (a picture the game put there too):
+  they use the list now. Not taken away: a file the game put there, the file of something still in the game file
+  that was refused this time (the game keeps the last good one), anything outside the folder (a list edited by
+  hand). The first export into a folder exported before the list existed takes nothing away; files left from
+  before are the owner's to clear once. Godot leaves a hidden file out of its project (checked: a scratch project's import lists `seen.json` beside it, not `.exported`).
 - Speed: undo snapshots are deep copies (48 ms and about 8 MB each on a big file); the Archetypes tab builds every
   person again after any edit elsewhere (1.25 s); a playing object clip rebuilds the view every frame; each sweep
   sign is about 100 nodes with their own materials; Keep frames all 14 pictures of a shape in GDScript (2.7 s).

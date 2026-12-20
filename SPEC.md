@@ -1378,6 +1378,12 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   and the materials into its `materials/`: `materials.json` and a PNG for each, named for its id. Every PNG is
   the same size (the game's `texture_resolution`): the largest texture's, rounded to a power of two, at least 16;
   a smaller one is scaled up keeping its pixels square; a flat color is written as a plain square of it.
+- **What was deleted goes from the game** (owner, 2026-12: "Clean up exports next"). Each folder an export writes
+  into (`shapes/`, `objects/`, `materials/`, `sign_icons/`, `portraits/`) keeps a hidden list of the files it wrote
+  there, `.exported` (`ExportLedger`). The next export takes away the listed files of a block, object, material,
+  icon or portrait no longer in the game file, and nothing else: a file the game put there is never on the list,
+  and the file of something still in the game file that could not be exported this time stays. A folder exported
+  before the list existed has none, so its first export after takes nothing away.
 
 ### 7.10 Objects (owner, 2026-12)
 
@@ -1611,8 +1617,8 @@ in three steps: the sign, the icons in the game file with the export, and a page
   drawings, and off the sign). No search or groups.
 - **Export**: File > Export blocks and objects writes `sign_board.json` (StaticSign's settings, the game file's over
   them, the colors' values beside their names, `version`), `sign_icons.json` (`{"version": 1, "icons": {id: [the
-  looks it has]}}`) and the drawings, `sign_icons/<look>/<id>.png`; a folder of drawings is emptied of PNGs first, so
-  an icon deleted goes from the game too. The game loads the index once (`SignIcons.load_roster(path)`; only the list
+  looks it has]}}`) and the drawings, `sign_icons/<look>/<id>.png`; an icon deleted goes from the game too, and only
+  what an export wrote is taken away (section 7.9, "What was deleted goes from the game"). The game loads the index once (`SignIcons.load_roster(path)`; only the list
   is read), and a drawing the first time a sign shows it (as the texture Godot imported, under res://).
 - **No Python twin**: a sign is not a character.
 

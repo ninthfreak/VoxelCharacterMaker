@@ -144,7 +144,8 @@ static func why_not_texture(img: Image) -> String:
 
 ## Every material of a game file into `<folder>/materials/`: materials.json and a PNG each, all one size (the largest
 ## texture's, rounded up to a power of two; a smaller texture is scaled up pixel for pixel, so pixel art stays
-## sharp). Returns {"written": [file names], "refused": [what was wrong]}.
+## sharp). The picture of a material no longer in the game file that an export wrote is taken away (ExportLedger).
+## Returns {"written": [file names], "refused": [what was wrong], "removed": [file names]}.
 static func export_all(game: GameFile, folder: String) -> Dictionary:
 	var written: Array[String] = []
 	var refused: Array[String] = []
@@ -157,7 +158,10 @@ static func export_all(game: GameFile, folder: String) -> Dictionary:
 		if img != null and (game.materials[id] as BlockMaterial).is_texture():
 			side = maxi(side, nearest_po2(img.get_width()))
 	var listed: Array = []
+	var keep: Array[String] = []
+	var pictures: Array[String] = []
 	for id in ids:
+		keep.append(id + ".png")
 		var m: BlockMaterial = game.materials[id]
 		var img := m.image(game, side)
 		if img == null:
@@ -170,6 +174,7 @@ static func export_all(game: GameFile, folder: String) -> Dictionary:
 			refused.append("%s: could not write its picture (%s)" % [id, error_string(err)])
 			continue
 		written.append(id + ".png")
+		pictures.append(id + ".png")
 		listed.append({"name": id, "world_size": float(m.world_size), "uv_mode": "object" if m.by_block else "world",
 			"pass": m.kind, "variation": m.variation, "collides": m.collides})
 	var file := FileAccess.open(into.path_join("materials.json"), FileAccess.WRITE)
@@ -179,4 +184,4 @@ static func export_all(game: GameFile, folder: String) -> Dictionary:
 		file.store_string(JSON.stringify({"texture_resolution": side, "materials": listed}, "  ") + "\n")
 		file.close()
 		written.append("materials.json")
-	return {"written": written, "refused": refused}
+	return {"written": written, "refused": refused, "removed": ExportLedger.prune(into, keep, pictures)}
