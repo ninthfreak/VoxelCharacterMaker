@@ -911,6 +911,12 @@ game's name is its file's name ("Action Adventure.chargame" is the game Action A
 fine"): there is no name inside the file to disagree with it. File > New game starts one with the starter items, characters and the starter clips
 (`assets/lowpoly/animations/`); File > Open game opens one.
 
+**A save never leaves less than was there** (review, 2026-12). An entry that cannot be read (a hand-edited file, a
+wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is an id that
+cannot be a file's name (`GameFile.safe_id`: no slashes, no ".."), as exports write files under ids. A save writes
+beside the file first and moves the old one aside until the new one is in place; a game that could not be written
+out whole is not saved at all. Pictures in the file are stored as they are, not squeezed again.
+
 Everything else lives in that **one game file** (`game.json`): every item with its color roles and palettes, saved
 outfits, eye sets, **saved characters** (version 3), **held items** (version 4, section 7.5) and each garment's
 **layer** (version 5, section 7.2). Bodies, heads and
@@ -1448,7 +1454,10 @@ editor** (settings in the game file, export), then **an icon roster** from PNGs;
 - **A runtime piece the game copies in**, as it copies GameCharacter: `runtime/sweep_sign.gd` (SweepSign),
   `runtime/sweep_icons.gd` (SweepIcons) and `runtime/sweep_pixels.gdshader`. Placing blocks in the game's world,
   joining them as they are placed and splitting them as one is broken, is the game's: it calls `join` and
-  `split_at`. The game's world keeps a block's id and turn a cell; a sign needs a node a sign beside that.
+  `split_at`. The game's world keeps a block's id and turn a cell; a sign needs a node a sign beside that. What the
+  sign draws is all in one child node (`Parts`), made again on a join, a split or a new setting; what the game hangs
+  on the node (a collider) stays, and fitting it to the sign's new length is the game's. The static sign and the
+  portrait board do the same.
 - **One block is a whole sign**: a face of `pixels_per_block` square (32, the owner's icons since 2026-12; 16 and
   24 work too), a track, a carriage with a pin a row, and a frame (a band above and below, a cap at each end hiding
   the track's ends); a board behind the tiles hides the carriage from the front, and it shows from the back and the
@@ -1623,8 +1632,9 @@ with just a hint of C? C is far too wobbly", then "Build with 15 percent").
   same inputs give the same pixels on one machine; another graphics card can differ in the last shade.
 - **The values**, each a few choices: framing (head and shoulders, bust, half length); turn (-2 to 2, 15 degrees a
   step, + toward the viewer's right); head turn (-1 to 1, 15 degrees, the same way) and tilt (-1 to 1, 8 degrees,
-  + toward the viewer's left shoulder); eyes (where the head points, or at the viewer: the irises shift by the turn,
-  `CharacterRequest.look`); hands (at sides, right hand on chest, folded, left hand on hip, holding an item before
+  + toward the viewer's left shoulder); eyes (where the head points, or at the viewer: the irises shift back against
+  the turn, `CharacterRequest.look`, + toward the viewer's right; until 2026-12 they shifted the wrong way, and eyes
+  "at the viewer" looked away); hands (at sides, right hand on chest, folded, left hand on hip, holding an item before
   the chest); seated (the Sitting pose's legs); the expression (lids and mouth, the character's own by default);
   light (left or right); frame (none, plain wood, carved gilt) and background (plain, soft gradient, draped cloth),
   each in one of the 64 colors; variation (a number that nudges the angles a degree or two: the same number, the
@@ -1668,8 +1678,24 @@ with just a hint of C? C is far too wobbly", then "Build with 15 percent").
     stays its material.
   - **The page**: a **Shape** row chooses the shape shown (painted when chosen); Keep as portrait paints the shapes
     not painted yet (a few seconds), then keeps all three.
+- **Haunted** (owner: "I'd also like a "haunted" variable on this object. At 0, it's a normal static portrait. At 1,
+  the eyes follow the player"; then, of 2, the head and body moving too: "Maybe "haunted" 2 is too much. Just do the
+  eyes, haunted 1"). A board's `haunted` is 0 (still, the default) or 1; `follow(node)` names who the eyes follow
+  (the player, or the camera). Saved in `to_dict`.
+  - **Painted ahead**: Keep paints each shape's eyes again at 13 places (`Portrait.EYE_LOOKS`, -1.5 to 1.5 eye rows a
+    quarter row apart, about 5 degrees), the same figure in the same framing, and keeps only the patch round the eyes
+    (about 75 by 35 pixels on one block's picture), the 13 side by side (`Portrait.paint_haunted`).
+  - **Each frame** a following board turns where the node is into an eye turn by the same rule the still eyes use
+    (`Portrait.look_toward`: a row for every 22 degrees between the face's turn and the node, seen from the eyes, as
+    far as eyes turn) and shows the nearest place, fading to the next halfway between (a slow fade showed two
+    irises). Side to side only: the eye rule moves the irises across, not up and down. Someone behind the board is
+    looked at as if straight ahead. A board that is still, or follows nobody, does nothing each frame.
+  - **One shader** draws every board, haunted or not (in `portrait_board.gd`, so the game still copies one file).
+  - **Game file version 44**: a portrait's `eyes` ({shape: {key, rect, face}}). A portrait kept before has none, and
+    its board stays still when haunted until it is kept again.
 - **Export**: File > Export blocks and objects writes the picture panel with the shapes and each portrait with the
-  materials, and `portraits.json` with `portraits/<id>/<shape>.png` for the boards. Every material's PNG is written
+  materials, and `portraits.json` with `portraits/<id>/<shape>.png` for the boards (and `<shape>_eyes.png`, with
+  where they lie in the index's `eyes`). Every material's PNG is written
   at the largest texture's size, so a game file with portraits writes all its materials at 256 at least (the larger
   pictures are not materials and do not count).
 - **No Python twin**: a portrait makes no shape.

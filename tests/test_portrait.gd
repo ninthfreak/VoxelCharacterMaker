@@ -24,6 +24,8 @@ static func run(t: TestReport) -> void:
 	_export(t)
 	_board(t)
 	_board_pictures(t)
+	_game_children(t)
+	_haunted(t)
 
 
 static func _values(t: TestReport) -> void:
@@ -52,6 +54,9 @@ static func _values(t: TestReport) -> void:
 	t.check(Portrait.eye_look(formal) == 0.0 and Portrait.eye_look(commander) != 0.0
 		and signf(Portrait.eye_look(commander)) == -signf(Portrait.eye_look(Portrait.clean({"eyes": "viewer", "turn": 1}))),
 		"the eyes turn only to look at the viewer, back against the way the body turns")
+	t.check(Portrait.face_turn(commander) < 0.0 and Portrait.eye_look(commander) > 0.0,
+		"Commander's face is turned toward the viewer's left, so its eyes turn back toward the right (they looked the "
+		+ "other way until 2026-12)", str([Portrait.face_turn(commander), Portrait.eye_look(commander)]))
 	t.check_equal(Portrait.who_said({"archetype": "soldier", "number": 12}), "soldier number 12", "who, in words")
 	var gf := GameFile.create_default()
 	t.check(not Portrait.why_not(gf, {"character": "farmer"}).is_empty() or gf.character("farmer") != null,
@@ -297,6 +302,9 @@ static func _board(t: TestReport) -> void:
 	wall.add_child(one)
 	one.position = Vector3(3, 1, 0)
 	var left := one.split_at(Vector2i(0, 1))
+	t.check(left.size() == 1 and left[0].get_parent() == null, "the broken off piece is the caller's to add, as a sign's")
+	if left.size() == 1:
+		wall.add_child(left[0])
 	t.check(one.shape == "1x2" and one.position.is_equal_approx(Vector3(2, 1, 0)) and left.size() == 1
 		and left[0].shape == "1x1" and left[0].position.is_equal_approx(Vector3(3, 1, 0)) and left[0].get_parent() == wall
 		and left[0].portrait == "officer",
@@ -318,7 +326,7 @@ static func _board(t: TestReport) -> void:
 	odd.free()
 	# The look: the picture panel's round the whole outline.
 	var big := PortraitBoard.make("officer", "2x2")
-	var mesh := (big.get_child(0) as MeshInstance3D).mesh
+	var mesh := (big.get_node("Parts/Picture") as MeshInstance3D).mesh
 	var box := mesh.get_aabb()
 	t.check(box.position.is_equal_approx(Vector3(-1.5, 0, 0.5 - BlockShape.PICTURE_BOARD - BlockShape.PICTURE_RAISE))
 		and box.size.is_equal_approx(Vector3(2, 2, BlockShape.PICTURE_BOARD + BlockShape.PICTURE_RAISE)),
@@ -344,7 +352,7 @@ static func _board(t: TestReport) -> void:
 	t.check(tris == pts.size() / 3, "every face faces out (clockwise, as Godot draws)", "%d of %d" % [tris, pts.size() / 3])
 	big.free()
 	var single := PortraitBoard.make("officer")
-	var one_box := (single.get_child(0) as MeshInstance3D).mesh.get_aabb()
+	var one_box := (single.get_node("Parts/Picture") as MeshInstance3D).mesh.get_aabb()
 	var panel := BlockShape.starter(BlockShape.PICTURE_PANEL)
 	var lo := Vector3(INF, INF, INF)
 	var hi := -lo
@@ -366,15 +374,160 @@ static func _board_pictures(t: TestReport) -> void:
 		and PortraitBoard.shape_for("a", "1x2") == "1x1" and PortraitBoard.shape_for("nobody", "1x1") == "",
 		"a shape a portrait was not painted in shows the nearest it was")
 	var tall := PortraitBoard.make("a", "1x2")
-	var m := (tall.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D
-	t.check(m.albedo_texture != null and is_equal_approx(m.uv1_scale.x, 0.5) and is_equal_approx(m.uv1_offset.x, 0.25)
-		and is_equal_approx(m.uv1_scale.y, 1.0), "cut to fit: a square picture on two tall shows its middle half across",
-		str([m.uv1_scale, m.uv1_offset]))
+	var m := (tall.get_node("Parts/Picture") as MeshInstance3D).material_override as ShaderMaterial
+	var scale: Vector2 = m.get_shader_parameter("uv_scale")
+	var offset: Vector2 = m.get_shader_parameter("uv_offset")
+	t.check(m.get_shader_parameter("has_picture") and m.get_shader_parameter("picture") != null
+		and is_equal_approx(scale.x, 0.5) and is_equal_approx(offset.x, 0.25) and is_equal_approx(scale.y, 1.0),
+		"cut to fit: a square picture on two tall shows its middle half across", str([scale, offset]))
 	tall.set_portrait("nobody")
-	m = (tall.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D
-	t.check(m.albedo_texture == null and m.albedo_color.is_equal_approx(GameColors.color(PortraitBoard.MISSING_COLOR)),
+	m = (tall.get_node("Parts/Picture") as MeshInstance3D).material_override as ShaderMaterial
+	var missing: Variant = m.get_shader_parameter("missing")
+	t.check(not m.get_shader_parameter("has_picture") and missing is Color
+		and (missing as Color).is_equal_approx(GameColors.color(PortraitBoard.MISSING_COLOR)),
 		"a portrait not in the roster is a plain board")
 	t.check(PortraitBoard.index_of(PortraitBoard.roster) == {"version": PortraitBoard.VERSION,
-		"portraits": {"a": ["1x1"], "b": ["1x1", "2x2"]}}, "the index lists each portrait's shapes")
+		"portraits": {"a": ["1x1"], "b": ["1x1", "2x2"]}, "eyes": {}}, "the index lists each portrait's shapes")
 	tall.free()
 	PortraitBoard.use({})
+
+
+## Haunted (owner, 2026-12: "At 1, the eyes follow the player"): the rule for where the eyes look, the eyes in the game
+## file and the export, and the board's following. The eyes painted are in tests/test_portrait_paint.gd.
+static func _haunted(t: TestReport) -> void:
+	var looks := Portrait.EYE_LOOKS
+	t.check(looks.size() == 13 and looks[0] == -1.5 and looks[12] == 1.5 and looks[6] == 0.0,
+		"the eyes are painted at thirteen places, a quarter row apart, from the viewer's left to the right")
+	t.check(Portrait.look_toward(0.0, 22.0) == 1.0 and Portrait.look_toward(0.0, -11.0) == -0.5
+		and Portrait.look_toward(15.0, 15.0) == 0.0 and Portrait.look_toward(-15.0, 90.0) == 1.5,
+		"the eyes turn a row for every 22 degrees between the face and what they look at, as far as eyes turn")
+	# the game file: kept, saved, opened, used
+	var gf := GameFile.create_default()
+	var pic := Image.create(Portrait.SIZE, Portrait.SIZE, false, Image.FORMAT_RGBA8)
+	pic.fill(Color.WHITE)
+	var strip := Image.create(4 * looks.size(), 3, false, Image.FORMAT_RGBA8)
+	strip.fill(Color.BLACK)
+	var png := strip.save_png_to_buffer()
+	var eyes := {"1x1": {"png": png, "rect": Rect2i(100, 70, 4, 3), "face": -15.0},
+		"2x2": {"png": png, "rect": Rect2i(10, 0, 0, 3), "face": 0.0}}
+	var id := gf.keep_portrait("", "haunt", {"character": "farmer"}, Portrait.stock("Commander"),
+		pic.save_png_to_buffer(), {}, eyes)
+	var kept: Dictionary = gf.portrait_eyes().get(id, {})
+	t.check(kept.keys() == ["1x1"] and kept["1x1"]["rect"] == Rect2i(100, 70, 4, 3) and kept["1x1"]["face"] == -15.0
+		and kept["1x1"]["strip"] == png, "kept: the eyes of each shape, an empty patch left out", str(kept.keys()))
+	t.check(gf.used_textures().has(BlockMaterial.key_of(png)), "the eyes' picture is one a save keeps")
+	var path := OS.get_user_data_dir().path_join("test_haunted.chargame")
+	var read := GameFile.load_from(path) if gf.save_to(path).is_empty() else null
+	t.check(read != null and read.portrait_eyes() == gf.portrait_eyes() and int(gf.to_json()["version"]) >= 44,
+		"saved and opened again, the eyes are the same (version 44)")
+	DirAccess.remove_absolute(path)
+	var data: Dictionary = gf.to_json()
+	(data["portraits"][id] as Dictionary).erase("eyes")
+	data["version"] = 43
+	var old := GameFile.from_json(data)
+	t.check(old != null and old.portrait_eyes().is_empty() and old.portraits.has(id),
+		"a portrait kept before version 44 opens, with no eyes")
+	data = gf.to_json()
+	data["portraits"][id]["eyes"] = {"1x1": {"key": "k", "rect": [1, 2, "x", 4]}, "1x2": {"key": "k", "rect": [1, 2, 3, 4]},
+		"9x9": {"key": "k", "rect": [1, 2, 3, 4]}}
+	var odd := GameFile.from_json(data)
+	t.check(odd != null and (odd.portraits[id]["eyes"] as Dictionary).keys() == ["1x2"],
+		"eyes with a broken place or no such shape are left out", str(odd.portraits[id]["eyes"]))
+	# the export, and the game loading it
+	var folder := "user://test_haunted_export"
+	var written := gf.export_portraits(folder)
+	var index: Variant = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(PortraitBoard.INDEX_FILE)))
+	var eyes_png := folder.path_join(PortraitBoard.FOLDER).path_join(id).path_join("1x1" + PortraitBoard.EYES_SUFFIX + ".png")
+	t.check(written.has(eyes_png) and FileAccess.file_exists(eyes_png) and index is Dictionary
+		and JSON.stringify(index["eyes"]) == JSON.stringify({id: {"1x1": {"rect": [100.0, 70.0, 4.0, 3.0], "face": -15.0}}}),
+		"exported: each shape's eyes beside its picture, and where they are in the index", str(index))
+	t.check(PortraitBoard.load_roster(folder.path_join(PortraitBoard.INDEX_FILE)) == 1
+		and PortraitBoard.eyes_for(id, "1x1").get("rect") == Rect2i(100, 70, 4, 3)
+		and PortraitBoard.eyes_for(id, "1x1").get("texture") is Texture2D
+		and PortraitBoard.eyes_for(id, "1x2").get("rect") == Rect2i(100, 70, 4, 3),
+		"the game loads the eyes; a shape painted without its own shows the nearest picture's eyes with it")
+	for f in written:
+		DirAccess.remove_absolute(f)
+	# the board
+	PortraitBoard.use(gf.portrait_roster(), gf.portrait_eyes())
+	var holder := Node3D.new()                        # not in the tree: the board's own place stands for its global one
+	var b := PortraitBoard.make(id)
+	holder.add_child(b)
+	b.position = Vector3(3, 1, 2)
+	var m := (b.get_node("Parts/Picture") as MeshInstance3D).material_override as ShaderMaterial
+	t.check(b.haunted == 0 and not m.get_shader_parameter("haunted") and not b.is_processing(),
+		"a board is still unless it is made haunted, and does nothing each frame")
+	var player := Node3D.new()
+	holder.add_child(player)
+	b.haunted = 1
+	b.follow(player)
+	m = (b.get_node("Parts/Picture") as MeshInstance3D).material_override as ShaderMaterial
+	var rect: Vector4 = m.get_shader_parameter("eye_rect")
+	t.check(m.get_shader_parameter("haunted") and b.is_processing() and m.get_shader_parameter("eyes") != null
+		and rect.is_equal_approx(Vector4(100.0 / 256, 70.0 / 256, 4.0 / 256, 3.0 / 256))
+		and m.get_shader_parameter("frames") == float(looks.size()),
+		"haunted and following someone: the eyes on, where they are in the picture", str(rect))
+	var eye := b.eye_point()
+	t.check(is_equal_approx(eye.x, 0.5 - 102.0 / 256) and is_equal_approx(eye.y, 1.0 - 71.5 / 256)
+		and eye.z < 0.5, "the eyes' middle on the board, on the picture's front", str(eye))
+	holder.remove_child(player)
+	b._process(0.0)
+	t.check(b.is_processing(), "the player out of the scene for now: the eyes stay as they are, still following")
+	holder.add_child(player)
+	var mid := (looks.size() - 1) / 2.0
+	var ahead := b.look_at_point(b.transform * (eye + Vector3(0, 0, -3)))
+	var left := b.look_at_point(b.transform * (eye + Vector3(6, 0, -3)))          # the viewer's left: +x
+	var right := b.look_at_point(b.transform * (eye + Vector3(-6, 0, -3)))
+	var behind := b.look_at_point(b.transform * (eye + Vector3(-3, 0, 2)))
+	t.check(ahead > mid and is_equal_approx(ahead, mid + 15.0 / 22.0 / 0.25) and left == 0.0
+		and right == looks.size() - 1.0 and is_equal_approx(behind, ahead),
+		"the eyes look toward whoever is in front: the viewer's left to the left, the right to the right; and from "
+		+ "behind, straight out", str([ahead, left, right, behind]))
+	var high := b.look_at_point(b.transform * (eye + Vector3(0, 5, -3)))
+	t.check(is_equal_approx(high, ahead), "side to side only: someone above or below is looked at as if level")
+	var saved := b.to_dict()
+	var again := PortraitBoard.new()
+	t.check(saved["haunted"] == 1 and again.from_dict(saved) and again.haunted == 1
+		and again.from_dict({"shape": "1x1"}) and again.haunted == 0, "a board saves whether it is haunted", str(saved))
+	again.free()
+	b.haunted = 0
+	t.check(not ((b.get_node("Parts/Picture") as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("haunted")
+		and not b.is_processing(), "made still again, it stops following")
+	b.haunted = 5
+	t.check(b.haunted == 1, "a haunted level out of range is brought in")
+	var col := PortraitBoard.make(id, "2x2")
+	holder.add_child(col)
+	col.haunted = 1
+	col.follow(player)
+	var pieces := col.split_at(Vector2i(0, 0))
+	t.check(pieces.size() == 1 and pieces[0].haunted == 1 and pieces[0].is_processing() and col.haunted == 1,
+		"broken, the pieces are haunted still and follow the same player")
+	var plain := PortraitBoard.make("nobody")
+	holder.add_child(plain)
+	plain.haunted = 1
+	plain.follow(player)
+	t.check(not plain.is_processing() and plain.look_at_point(Vector3.ZERO) == mid,
+		"a portrait with no eyes painted stays still, haunted or not")
+	holder.free()
+	PortraitBoard.use({})
+
+
+## What the game hangs on the board (a collider) stays through joins and a split; the board's own parts are all in
+## one child, made again each time.
+static func _game_children(t: TestReport) -> void:
+	PortraitBoard.use({})
+	var a := PortraitBoard.make("officer")
+	var collider := StaticBody3D.new()
+	collider.name = "Collider"
+	a.add_child(collider)
+	var top := PortraitBoard.make("officer")
+	var joined := a.join_above(top)
+	top.free()
+	var others := a.split_at(Vector2i(0, 1))
+	t.check(is_instance_valid(collider) and collider.get_parent() == a and joined and a.shape == "1x1",
+		"the game's own child stays through a join and a split")
+	t.check(a.get_child_count() == 2 and a.get_node_or_null("Parts/Picture") != null,
+		"the board draws into one child", str(a.get_children()))
+	for o in others:
+		o.free()
+	a.free()

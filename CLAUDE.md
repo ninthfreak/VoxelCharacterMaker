@@ -157,6 +157,8 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   from `tests/run.sh`). No Python twin. Each is painted in three shapes (one block, two tall, two by two); placed
   portraits join into one larger board in the game (`runtime/portrait_board.gd`, `PortraitBoard`; joined and split
   by the game, as the static sign is), its pictures exported as `portraits.json` and `portraits/<id>/<shape>.png`.
+  A board can be haunted (`haunted` 1, `follow(node)`): the eyes, painted ahead at 13 places when kept
+  (`Portrait.paint_haunted`), follow the player side to side; the head and body do not move (haunted 2 was dropped).
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

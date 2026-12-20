@@ -246,7 +246,7 @@ else:
     import expected                                                  # what the Godot side is checked against
     on_disk = json.load(open(expected.OUT)) if os.path.exists(expected.OUT) else {}
     fresh = json.loads(json.dumps(expected.data(tables, ld.GameFile(game.game_path()))))
-    expect(all(on_disk.get(k) == fresh[k] for k in ("cases", "dressed", "faces", "animations", "standing", "tolerance")),
+    expect(all(on_disk.get(k) == fresh[k] for k in fresh),                # every section (it compared 6 of 16 until 2026-12)
            f"tests/lowpoly_expected.json ({len(fresh['cases'])} posed figures, {len(fresh['dressed'])} dressed, {len(fresh['faces'])} faces, for the Godot tests) "
            f"is what a rebuild gives (run: python3 lowpoly/expected.py)")
     clips = tables["animations"]                                    # every clip, every eighth of its length (one that

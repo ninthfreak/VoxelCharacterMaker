@@ -11,6 +11,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_hair_and_eyes(t, library)
 	_file(t)
 	_game(t)
+	_game_states(t)
 
 
 ## A face accessory for the checks: the game file has none of its own since the long beard became the character's
@@ -805,3 +806,73 @@ static func _game(t: TestReport) -> void:
 	var missing := GameCharacter.new()
 	t.check(not missing.setup(w, "nobody") and missing.figure == null, "an id the game file does not have builds nothing")
 	missing.free()
+
+
+## What a character at run time keeps through a change of face, pose or clip (the review of 2026-12).
+static func _game_states(t: TestReport) -> void:
+	t.group("characters: a character at run time keeps its clip, pose and face")
+	var w := GameFile.create_default()
+	var root := Node3D.new()
+	var who := GameCharacter.new()
+	root.add_child(who)
+	who.set_expression("angry", "frown")
+	t.check(who.setup(w, "farmer") and who.lids == "angry" and who.mouth == "frown",
+		"an expression set before setup is kept")
+	who.play("walk", 0.0)
+	who.animator.advance(0.3)
+	who.set_pose(Poses.SITTING)
+	t.check(who.animation == "" and not who.animator.playing, "a pose stops the clip, and says so")
+	who.set_expression("closed")
+	t.check(not who.animator.playing, "a new face does not start the clip again")
+	who.play("walk", 0.0)
+	who.animator.advance(0.3)
+	who.stop()
+	var held := who.rig.current_pose()
+	who.set_expression("open")
+	t.check(held == who.rig.current_pose(), "a stopped clip's pose is kept through a new face")
+	# a new face keeps the skeleton: what the game hung on a bone stays, and the hair swings on (the review, 2026-12)
+	var swinging := GameCharacter.new()
+	root.add_child(swinging)
+	swinging.setup(w, "traveler")
+	var bones := swinging.rig.skeleton
+	var spring := swinging.rig.hair_spring
+	var hung := BoneAttachment3D.new()
+	hung.bone_name = "hand_R"
+	bones.add_child(hung)
+	swinging.set_expression("closed")
+	t.check(is_same(bones, swinging.rig.skeleton) and is_instance_valid(hung) and spring != null
+		and is_same(spring, swinging.rig.hair_spring), "a blink keeps the skeleton, what hangs on it, and the hair's swing")
+	var fresh := LowpolyRig.new()
+	root.add_child(fresh)
+	fresh.build(swinging.rig.figure, swinging.rig.raw_pose())
+	var arrays := func(r: LowpolyRig) -> Array:
+		return r.mesh_instance.mesh.surface_get_arrays(0)
+	t.check(arrays.call(fresh) == arrays.call(swinging.rig) and fresh.posed_points() == swinging.rig.posed_points(),
+		"and draws what a rig built afresh would")
+	swinging.wear_outfit("everyday")
+	t.check(is_same(bones, swinging.rig.skeleton) and is_instance_valid(hung), "so do other clothes on the same body")
+	w.character("traveler").scale = 2
+	swinging.reload()
+	w.character("traveler").scale = 0
+	t.check(not is_same(bones, swinging.rig.skeleton) and swinging.rig.skeleton != null,
+		"another size is a skeleton of its own")
+	var clips := MotionClips.names()
+	var other := GameCharacter.new()
+	root.add_child(other)
+	t.check(not other.setup(null, "nobody") and (clips.is_empty() or not Animations.clip(clips[0]).is_empty()),
+		"a failed setup leaves the game's clips as they were")
+	var at := func(step: int) -> float:
+		var c := w.character("farmer")
+		c.scale = step
+		var one := GameCharacter.new()
+		root.add_child(one)
+		one.setup(w, "farmer")
+		var d: float = one.cycle_distance("walk")
+		one.free()
+		return d
+	var small: float = at.call(-2)
+	var usual: float = at.call(0)
+	var big: float = at.call(2)
+	t.check(small < usual and usual < big and is_equal_approx(big / usual, LowpolyAssembler.scale_of(2)),
+		"a bigger character's step is longer by its scale", str([small, usual, big]))
+	root.free()

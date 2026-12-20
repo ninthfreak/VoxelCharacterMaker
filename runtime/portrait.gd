@@ -48,6 +48,15 @@ const SHAPE_LABELS := {"1x1": "One block", "1x2": "Two tall", "2x2": "Two by two
 ## How wide the frame is painted, in the picture's pixels: the picture panel's raised edge is as wide
 ## (BlockShape "picture_panel": 3/32 of a block).
 const BORDER := 24
+## The eyes' places painted for a board that is haunted (PortraitBoard.haunted: the eyes follow the player), as
+## CharacterRequest.look turns them, in eye rows: from looking the farthest toward the viewer's left to the farthest
+## toward the right, a quarter row (about 5 degrees) apart. A board shows the nearest, fading quickly to the next
+## halfway between (a slow fade showed two irises).
+const EYE_LOOKS: Array[float] = [-1.5, -1.25, -1.0, -0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5]
+## Degrees of turn an eye row stands for (eye_look).
+const EYE_ROW := 22.0
+## The pixels round the eyes' differences kept with them.
+const EYE_MARGIN := 3
 ## How far the brush loosens the figure's outline (owner, 2026-12, of the looks tried: "B with just a hint of C";
 ## 0.15 chosen).
 const FRAY := 0.15
@@ -230,12 +239,23 @@ static func pose_of(fig: LowpolyFigure, values: Dictionary) -> Dictionary:
 
 
 ## How far the eyes are turned (CharacterRequest.look) for these values: none, unless they look at the viewer, when
-## they are turned back against the head's turn, a row for every 22 degrees, a row and a half at most.
+## they are turned back against the head's turn, a row for every EYE_ROW degrees, a row and a half at most.
 static func eye_look(values: Dictionary) -> float:
 	if String(values["eyes"]) != "viewer":
 		return 0.0
-	var turned := body_turn(values) + HEAD_TURN * int(values["head_turn"])
-	return clampf(turned / 22.0, -1.5, 1.5)
+	return look_toward(face_turn(values), 0.0)
+
+
+## How far the face is turned, as seen (degrees, + toward the viewer's right): the body's turn and the head's.
+static func face_turn(values: Dictionary) -> float:
+	return body_turn(values) + HEAD_TURN * int(values["head_turn"])
+
+
+## The eyes' turn (CharacterRequest.look, + toward the viewer's right) for a face turned `face` degrees to look toward
+## something `toward` degrees off the picture's straight ahead (both + toward the viewer's right), as far as eyes turn
+## (EYE_LOOKS' ends). (Until 2026-12 the sign was the other way, and eyes "at the viewer" looked away from them.)
+static func look_toward(face: float, toward: float) -> float:
+	return clampf((toward - face) / EYE_ROW, EYE_LOOKS[0], EYE_LOOKS[EYE_LOOKS.size() - 1])
 
 
 # A place on the figure: x the character's left, y its back (the front at -y), z up, in the asset files' units (24 a
@@ -482,11 +502,71 @@ static func paint(game: GameFile, who: Dictionary, raw_values: Dictionary, shape
 	if tree == null:
 		return null
 	var blocks := blocks_of(shape)
-	var figure: Image = await _figure(tree, game, who, values, blocks)
-	if figure == null:
+	var figures: Array = await _figure(tree, game, who, values, blocks)
+	if figures.is_empty():
 		return null
-	var painted: Image = await _paint(tree, figure, values)
+	var painted: Image = await _paint(tree, figures[0], values)
 	return framed(painted, String(values["frame"]), GameColors.color(String(values["frame_color"])), blocks * SIZE)
+
+
+## paint(), and the eyes painted at each of EYE_LOOKS for a haunted board, from the same figure in the same framing:
+## {"picture": as paint's, "eyes": the patch of the picture round the eyes at each look, side by side (EYE_LOOKS'
+## order), "rect": where the patch lies in the picture (Rect2i), "face": face_turn}; {} where paint gives null. Only
+## the patch is kept, as only the eyes change (about 75 by 35 pixels on one block's picture).
+static func paint_haunted(game: GameFile, who: Dictionary, raw_values: Dictionary, shape: String = "1x1") -> Dictionary:
+	var values := clean(raw_values)
+	if not why_not(game, who).is_empty() or not can_paint():
+		return {}
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return {}
+	var blocks := blocks_of(shape)
+	var figures: Array = await _figure(tree, game, who, values, blocks, EYE_LOOKS)
+	if figures.size() != EYE_LOOKS.size() + 1:
+		return {}
+	var color := GameColors.color(String(values["frame_color"]))
+	var pictures: Array[Image] = []
+	for fig in figures:
+		var painted: Image = await _paint(tree, fig, values)
+		pictures.append(framed(painted, String(values["frame"]), color, blocks * SIZE))
+	var picture := pictures[0]
+	var rect := Rect2i()
+	for k in range(1, pictures.size()):
+		var changed := _changed(picture, pictures[k])
+		if changed.has_area():
+			rect = changed if not rect.has_area() else rect.merge(changed)
+	if not rect.has_area():
+		rect = Rect2i(0, 0, 1, 1)                        # no eyes to be seen
+	rect = rect.grow(EYE_MARGIN).intersection(Rect2i(Vector2i.ZERO, picture.get_size()))
+	var strip := Image.create(rect.size.x * EYE_LOOKS.size(), rect.size.y, false, Image.FORMAT_RGBA8)
+	for k in EYE_LOOKS.size():
+		strip.blit_rect(pictures[k + 1], rect, Vector2i(rect.size.x * k, 0))
+	return {"picture": picture, "eyes": strip, "rect": rect, "face": face_turn(values)}
+
+
+## The smallest rectangle holding every pixel where two pictures of a size differ. Rows that are the same are passed
+## over whole (only the eyes' rows differ).
+static func _changed(a: Image, b: Image) -> Rect2i:
+	var lo := Vector2i(a.get_width(), a.get_height())
+	var hi := Vector2i(-1, -1)
+	var da := a.get_data()
+	var db := b.get_data()
+	var row := a.get_width() * 4
+	for y in a.get_height():
+		var at := y * row
+		if da.slice(at, at + row) == db.slice(at, at + row):
+			continue
+		var x := 0
+		while da[at + x * 4] == db[at + x * 4] and da[at + x * 4 + 1] == db[at + x * 4 + 1] \
+				and da[at + x * 4 + 2] == db[at + x * 4 + 2] and da[at + x * 4 + 3] == db[at + x * 4 + 3]:
+			x += 1
+		var last := a.get_width() - 1
+		while da[at + last * 4] == db[at + last * 4] and da[at + last * 4 + 1] == db[at + last * 4 + 1] \
+				and da[at + last * 4 + 2] == db[at + last * 4 + 2] and da[at + last * 4 + 3] == db[at + last * 4 + 3]:
+			last -= 1
+		lo = Vector2i(mini(lo.x, x), mini(lo.y, y))
+		hi = Vector2i(maxi(hi.x, last), maxi(hi.y, y))
+	return Rect2i(lo, hi - lo + Vector2i.ONE) if hi.x >= 0 else Rect2i()
 
 
 ## paint() in every shape: shape -> picture (none if it could not be painted).
@@ -506,9 +586,10 @@ static func paint_texture(game: GameFile, who: Dictionary, values: Dictionary) -
 	return ImageTexture.create_from_image(img) if img != null else null
 
 
-## The figure alone, on nothing, INNER square, framed by its own joints.
+## The figure alone, on nothing, INNER a block, framed by its own joints: [the figure], and with `looks` the figure
+## again with its eyes turned each of those ways (CharacterRequest.look), in the same framing; [] if nobody is built.
 static func _figure(tree: SceneTree, game: GameFile, who: Dictionary, values: Dictionary,
-		blocks: Vector2i = Vector2i.ONE) -> Image:
+		blocks: Vector2i = Vector2i.ONE, looks: Array = []) -> Array:
 	var v := SubViewport.new()
 	v.size = blocks * INNER
 	v.own_world_3d = true
@@ -542,7 +623,7 @@ static func _figure(tree: SceneTree, game: GameFile, who: Dictionary, values: Di
 		else c.setup_rolled(game, String(who["archetype"]), int(who.get("number", 0)))
 	if not built:
 		v.queue_free()
-		return null
+		return []
 	var holds := ""
 	if String(values["hands"]) == "holding" and hands_shown(values):
 		holds = String(values["item"]) if not String(values["item"]).is_empty() else c.held_in(RegionMap.SIDE_RIGHT)
@@ -583,9 +664,15 @@ static func _figure(tree: SceneTree, game: GameFile, who: Dictionary, values: Di
 	cam.look_at_from_position(mid + Vector3(0, 0.05, -dist), mid, Vector3.UP)
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
-	var img := v.get_texture().get_image()
+	var out: Array[Image] = [v.get_texture().get_image()]
+	for look in looks:
+		c.set_look(float(look))                           # dressed again: the pose put back on it
+		c.rig.apply_pose_values(pose_of(c.rig.figure, values))
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		out.append(v.get_texture().get_image())
 	v.queue_free()
-	return img
+	return out
 
 
 ## The painted pass over the figure and its background, the figure's size.

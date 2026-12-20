@@ -25,6 +25,10 @@ extends Node3D
 ## The node's origin is at the middle of the floor of the sign's first block, the one at the viewer's left; the
 ## face is at the block's front (Godot -z), and further blocks go toward -x, a block a meter. Nothing is an object a
 ## pixel: the face is one MultiMesh, and a pixel's flip is worked out in the shader from when it starts.
+##
+## Everything it draws is in one child node, Parts, and a build (a join, a split, a new setting) makes only that
+## again: what the game adds to the node (a collider, a light) stays. The node can move or change length on a join
+## or a split, so fitting such a thing to it is the game's.
 
 signal carriage_started
 signal carriage_stopped
@@ -47,6 +51,7 @@ const DEFAULTS := {
 	"sound_bus": "Master",
 }
 const VERSION := 1
+const PARTS := "Parts"                  ## the one child it draws into
 
 enum Phase { IDLE, BLANK, TURN, WRITE }
 const PHASE_NAMES := ["idle", "blank", "turn", "write"]
@@ -121,6 +126,7 @@ var _material: ShaderMaterial
 var _carriage_node: Node3D
 var _pins: MultiMesh
 var _frame: Node3D
+var _parts: Node3D                         # everything it draws, in one child: a build frees only this
 var _screw: Node3D
 var _motor_shaft: Node3D
 var _needle: Node3D
@@ -142,6 +148,10 @@ func _init() -> void:
 	name = "SweepSign"
 	_rng.seed = 1
 	set_process(false)
+
+
+func _ready() -> void:
+	set_process(_awake)                          # Godot starts it for any node with a _process: a still sign does no work
 
 
 ## New settings (merged with the defaults) and a length in blocks; the face starts blank and the carriage parked.
@@ -673,9 +683,13 @@ func pixel_on_ray(from: Vector3, along: Vector3) -> Vector2i:
 
 
 func _build() -> void:
-	for child in get_children():
-		remove_child(child)
-		child.free()
+	# Only its own parts: what the game hung on the node (a collider) stays.
+	if _parts:
+		remove_child(_parts)
+		_parts.free()
+	_parts = Node3D.new()
+	_parts.name = PARTS
+	add_child(_parts)
 	var col_pitch := 1.0 / ppb
 	var row_pitch := FACE_HEIGHT / ppb
 	var tile := minf(col_pitch, row_pitch) * TILE_FILL
@@ -702,10 +716,10 @@ func _build() -> void:
 	face.name = "Face"
 	face.multimesh = _tiles
 	face.material_override = _material
-	add_child(face)
+	_parts.add_child(face)
 	# A board behind the tiles, clear of their turning: it hides the carriage from the front and shows it at the back.
 	var board_z := FACE_Z + maxf(0.03, tile * 0.6)
-	add_child(_box("Board", Vector3(blocks, FACE_HEIGHT, 0.01), Vector3(0.5 - blocks / 2.0, 0.5,
+	_parts.add_child(_box("Board", Vector3(blocks, FACE_HEIGHT, 0.01), Vector3(0.5 - blocks / 2.0, 0.5,
 		board_z + 0.005), a.darkened(0.4)))
 	_build_frame()
 	_build_drive()
@@ -713,7 +727,7 @@ func _build() -> void:
 	_sound = null
 	if bool(settings.sound):
 		_sound = SweepSound.new()
-		add_child(_sound)
+		_parts.add_child(_sound)
 		_sound.attach(self)
 	_show()
 
@@ -825,7 +839,7 @@ func _lay_chain(d_c: float) -> void:
 func _build_frame() -> void:
 	_frame = Node3D.new()
 	_frame.name = "Frame"
-	add_child(_frame)
+	_parts.add_child(_frame)
 	var dark := GameColors.color(FRAME_COLOR)
 	var iron := GameColors.color(IRON_COLOR)
 	var brass := GameColors.color(BRASS_COLOR)
@@ -877,7 +891,7 @@ func _build_frame() -> void:
 func _build_drive() -> void:
 	var drive := Node3D.new()
 	drive.name = "Drive"
-	add_child(drive)
+	_parts.add_child(drive)
 	var iron := GameColors.color(IRON_COLOR)
 	var dark_iron := GameColors.color(DARK_IRON_COLOR)
 	var brass := GameColors.color(BRASS_COLOR)
@@ -966,7 +980,7 @@ func _build_drive() -> void:
 func _build_carriage(tile: float) -> void:
 	_carriage_node = Node3D.new()
 	_carriage_node.name = "Carriage"
-	add_child(_carriage_node)
+	_parts.add_child(_carriage_node)
 	var steel := GameColors.color("cool gray 3")
 	var iron := GameColors.color(IRON_COLOR)
 	var dark_iron := GameColors.color(DARK_IRON_COLOR)

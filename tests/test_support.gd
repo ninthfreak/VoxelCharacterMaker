@@ -13,11 +13,33 @@ var passed := 0
 var failed := 0
 var failures: Array[String] = []
 var _group := ""
+var _group_started := 0
+## How long each group took, in ms (the time to the next group), to find the slow ones.
+var times := {}
 
 
 func group(name: String) -> void:
+	_end_group()
 	_group = name
+	_group_started = Time.get_ticks_msec()
 	print("\n-- %s" % name)
+
+
+func _end_group() -> void:
+	if not _group.is_empty():
+		times[_group] = int(times.get(_group, 0)) + Time.get_ticks_msec() - _group_started
+
+
+## The slowest groups, slowest first: "12.3 s  name" lines.
+func slowest(count: int = 8) -> Array[String]:
+	_end_group()
+	_group_started = Time.get_ticks_msec()
+	var names := times.keys()
+	names.sort_custom(func(a: String, b: String) -> bool: return int(times[a]) > int(times[b]))
+	var out: Array[String] = []
+	for n in names.slice(0, count):
+		out.append("%5.1f s  %s" % [int(times[n]) / 1000.0, n])
+	return out
 
 
 func check(ok: bool, label: String, detail: String = "") -> bool:

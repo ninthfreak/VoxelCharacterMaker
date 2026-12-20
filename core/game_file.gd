@@ -138,6 +138,10 @@ extends RefCounted
 ##  43  A portrait's "pictures": its larger shapes' pictures (PortraitBoard), {"1x2": key, "2x2": key}, each a PNG in
 ##      the .chargame's textures/ as the materials' are. A portrait kept before has none until it is kept again:
 ##      a larger board shows its one block's picture, cut to fit.
+##  44  A portrait's "eyes": for a board that is haunted (PortraitBoard.haunted, the eyes follow the player), the eyes
+##      painted at each of Portrait.EYE_LOOKS, a shape each: {shape: {"key": a PNG in textures/, the patches side by
+##      side; "rect": [x, y, w, h], where the patch lies in that shape's picture; "face": the face's turn in degrees}}.
+##      A portrait kept before has none until it is kept again, and its eyes stay still.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -145,7 +149,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 43                 ## 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 44                 ## 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -220,6 +224,8 @@ var portraits: Dictionary = {}
 ## each is a file in the .chargame. Kept whole through Ctrl+Z (a picture is only ever added under a new key, and the
 ## materials name theirs), and only those a material names are saved.
 var textures: Dictionary = {}
+## What could not be read when it was opened, and was left out ("items/door"): the editor says so.
+var left_out: Array[String] = []
 
 ## Where it is saved to (a .chargame); and the file it was last read from or saved to, which for an older file opened
 ## and not yet saved is that file (the editor reopens it).
@@ -306,12 +312,14 @@ func portrait_ids() -> Array[String]:
 
 ## Keep a portrait: who and its values, and its picture (a PNG, Portrait.SIZE square) as the block material of the
 ## same id, laid on by the block a meter a repeat (so one picture covers a picture panel's front), solid, with no
-## jitter; and its larger shapes' pictures (`larger`: shape -> PNG, for a PortraitBoard joined of several). `id` ""
+## jitter; its larger shapes' pictures (`larger`: shape -> PNG, for a PortraitBoard joined of several); and its eyes
+## for a haunted board (`eyes`: shape -> {"png": the patches (Portrait.paint_haunted's "eyes"), "rect": Rect2i,
+## "face": degrees}). `id` ""
 ## makes a new one from the name (a material's id: unique_material_id); a portrait kept again keeps its id and its
 ## material's other settings. The picture panel is added to the blocks if the game file has none. Returns the
 ## portrait's id.
 func keep_portrait(id: String, name: String, who: Dictionary, values: Dictionary, png: PackedByteArray,
-		larger: Dictionary = {}) -> String:
+		larger: Dictionary = {}, eyes: Dictionary = {}) -> String:
 	if id.is_empty() or not portraits.has(id):
 		id = unique_material_id(name if not name.strip_edges().is_empty() else "portrait")
 	var key := BlockMaterial.key_of(png)
@@ -331,7 +339,18 @@ func keep_portrait(id: String, name: String, who: Dictionary, values: Dictionary
 			var k := BlockMaterial.key_of(larger[shape])
 			textures[k] = larger[shape]
 			pictures[shape] = k
-	portraits[id] = {"who": Portrait.clean_who(who), "pose": Portrait.clean(values), "pictures": pictures}
+	var kept_eyes := {}
+	for shape in Portrait.SHAPES:
+		var e: Variant = eyes.get(shape)
+		if e is Dictionary and e.get("png") is PackedByteArray and not (e["png"] as PackedByteArray).is_empty() \
+				and e.get("rect") is Rect2i:
+			var k := BlockMaterial.key_of(e["png"])
+			textures[k] = e["png"]
+			var r: Rect2i = e["rect"]
+			kept_eyes[shape] = {"key": k, "rect": [r.position.x, r.position.y, r.size.x, r.size.y],
+				"face": float(e.get("face", 0.0))}
+	portraits[id] = {"who": Portrait.clean_who(who), "pose": Portrait.clean(values), "pictures": pictures,
+		"eyes": _clean_eyes(kept_eyes)}
 	if item(BlockShape.PICTURE_PANEL) == null:
 		add_item(BlockShape.starter(BlockShape.PICTURE_PANEL))
 	mark_dirty()
@@ -350,6 +369,24 @@ func portrait_roster() -> Dictionary:
 		for shape in pictures:
 			if textures.has(String(pictures[shape])):
 				entry[String(shape)] = textures[pictures[shape]]
+		if not entry.is_empty():
+			out[String(id)] = entry
+	return out
+
+
+## Every portrait's eyes for a haunted board, as PortraitBoard.use takes them: id -> {shape: {"strip": PNG, "rect":
+## Rect2i, "face": degrees}}; a portrait kept before version 44 has none.
+func portrait_eyes() -> Dictionary:
+	var out := {}
+	for id in portraits:
+		var entry := {}
+		var eyes: Dictionary = (portraits[id] as Dictionary).get("eyes", {})
+		for shape in eyes:
+			var e: Dictionary = eyes[shape]
+			if textures.has(String(e["key"])):
+				var r: Array = e["rect"]
+				entry[String(shape)] = {"strip": textures[e["key"]], "rect": Rect2i(r[0], r[1], r[2], r[3]),
+					"face": float(e["face"])}
 		if not entry.is_empty():
 			out[String(id)] = entry
 	return out
@@ -1192,7 +1229,7 @@ func _portraits_out() -> Dictionary:
 	for id in portraits:
 		var entry: Dictionary = portraits[id]
 		out[String(id)] = {"who": Portrait.clean_who(entry.get("who", {})), "pose": Portrait.clean(entry.get("pose", {})),
-			"pictures": _clean_pictures(entry.get("pictures", {}))}
+			"pictures": _clean_pictures(entry.get("pictures", {})), "eyes": _clean_eyes(entry.get("eyes", {}))}
 	return out
 
 
@@ -1203,6 +1240,29 @@ static func _clean_pictures(raw: Variant) -> Dictionary:
 		for shape in Portrait.SHAPES:
 			if shape != "1x1" and raw.get(shape) is String and not String(raw[shape]).is_empty():
 				out[shape] = String(raw[shape])
+	return out
+
+
+## A portrait's eyes: shape -> {"key", "rect": [x, y, w, h] (whole, w and h above 0), "face"}, the whole ones only.
+static func _clean_eyes(raw: Variant) -> Dictionary:
+	var out := {}
+	if not raw is Dictionary:
+		return out
+	for shape in Portrait.SHAPES:
+		var e: Variant = raw.get(shape)
+		if not e is Dictionary or not e.get("key") is String or String(e["key"]).is_empty():
+			continue
+		var r: Variant = e.get("rect")
+		if not r is Array or (r as Array).size() != 4:
+			continue
+		var ok := true
+		for n in r:
+			ok = ok and (n is int or n is float)
+		if not ok or int(r[2]) <= 0 or int(r[3]) <= 0:
+			continue
+		var face: Variant = e.get("face", 0.0)
+		out[shape] = {"key": String(e["key"]), "rect": [int(r[0]), int(r[1]), int(r[2]), int(r[3])],
+			"face": float(face) if face is int or face is float else 0.0}
 	return out
 
 
@@ -1402,10 +1462,40 @@ static func from_json(data: Dictionary) -> GameFile:
 				if not who.is_empty():
 					var pose: Variant = (raw as Dictionary).get("pose", {})
 					w.portraits[String(id)] = {"who": who, "pose": Portrait.clean(pose if pose is Dictionary else {}),
-						"pictures": _clean_pictures((raw as Dictionary).get("pictures", {}))}    # 43
+						"pictures": _clean_pictures((raw as Dictionary).get("pictures", {})),    # 43
+						"eyes": _clean_eyes((raw as Dictionary).get("eyes", {}))}                 # 44
 
+	w.left_out = _drop_unread(w)
 	w.dirty = false
 	return w
+
+
+## Take out the entries a loader could not make (a value of the wrong kind in a hand-edited file leaves null): a save
+## would stop at them and write nothing (it refuses: save_to). Returns their names, "items/door", for the person.
+static func _drop_unread(w: GameFile) -> Array[String]:
+	var out: Array[String] = []
+	for section in ["items", "eye_sets", "characters", "archetypes", "materials"]:
+		var d: Dictionary = w.get(section)
+		for id in d.keys():
+			if d[id] == null:
+				d.erase(id)
+				out.append("%s/%s" % [section, id])
+	# What is written out under its id as a file's name must be one: the editor never makes another, a hand-edited
+	# file might ("../x" would write outside the game's folder).
+	for section in ["items", "materials", "sweep_icons", "sign_icons", "portraits", "clips"]:
+		var d: Dictionary = w.get(section)
+		for id in d.keys():
+			if not safe_id(String(id)):
+				d.erase(id)
+				out.append("%s/%s" % [section, id])
+	if not out.is_empty():
+		push_warning("left out, as they could not be read: %s" % ", ".join(out))
+	return out
+
+
+## Whether an id can be a file's name in the game's folder: no slashes, no "..", not hidden.
+static func safe_id(id: String) -> bool:
+	return not id.is_empty() and id.is_valid_filename() and not id.contains("..") and not id.begins_with(".")
 
 
 # ----------------------------------------------------------------------------------------------- the sweep board --
@@ -1582,18 +1672,20 @@ func export_sign(folder: String) -> Array[String]:
 
 
 ## The portraits as the game reads them (PortraitBoard.load_roster), into `folder`: portraits.json (each id and the
-## shapes it has) and portraits/<id>/<shape>.png. The folder is emptied of portraits first, so one deleted in the
+## shapes it has, and where its eyes are for a haunted board) and portraits/<id>/<shape>.png, with <shape>_eyes.png
+## beside each that has eyes. The folder is emptied of portraits first, so one deleted in the
 ## editor goes from the game too. (Each one-block picture is also its material's, in materials/.) The paths written,
 ## or [] if something could not be written.
 func export_portraits(folder: String) -> Array[String]:
 	var written: Array[String] = []
 	var roster := portrait_roster()
+	var eyes := portrait_eyes()
 	DirAccess.make_dir_recursive_absolute(folder)
 	var index := folder.path_join(PortraitBoard.INDEX_FILE)
 	var file := FileAccess.open(index, FileAccess.WRITE)
 	if file == null:
 		return []
-	file.store_string(JSON.stringify(PortraitBoard.index_of(roster), "\t", true) + "\n")
+	file.store_string(JSON.stringify(PortraitBoard.index_of(roster, eyes), "\t", true) + "\n")
 	file.close()
 	written.append(index)
 	var dir := folder.path_join(PortraitBoard.FOLDER)
@@ -1611,6 +1703,14 @@ func export_portraits(folder: String) -> Array[String]:
 			if out == null:
 				return []
 			out.store_buffer(roster[id][shape])
+			out.close()
+			written.append(target)
+		for shape in eyes.get(id, {}):
+			var target := dir.path_join(String(id)).path_join(String(shape) + PortraitBoard.EYES_SUFFIX + ".png")
+			var out := FileAccess.open(target, FileAccess.WRITE)
+			if out == null:
+				return []
+			out.store_buffer(eyes[id][shape]["strip"])
 			out.close()
 			written.append(target)
 	return written
@@ -1639,7 +1739,7 @@ static func load_from(p_path: String) -> GameFile:
 			_last_error = "not a game file"
 			return null
 		old.clips = starter_clips()
-		old.path = as_chargame(p_path)
+		old.path = _free_path(as_chargame(p_path))     # never over a .chargame already made from it
 		old.on_disk = p_path
 		old.dirty = true
 		return old
@@ -1656,11 +1756,20 @@ static func load_from(p_path: String) -> GameFile:
 	var w := GameFile.from_json(parsed)
 	if w == null:
 		zip.close()
-		_last_error = "its %s is not a game file this version reads" % GAME_JSON
+		var version: Variant = (parsed as Dictionary).get("version", 0)
+		if (version is int or version is float) and int(version) > VERSION:
+			_last_error = "it was saved by a newer editor (game file version %d; this one reads up to %d)" \
+				% [int(version), VERSION]
+		else:
+			_last_error = "its %s is not a game file this version reads" % GAME_JSON
 		return null
 	for name in zip.get_files():
 		if name.begins_with(CLIPS_IN) and name.ends_with(".json"):
-			w.clips[name.trim_prefix(CLIPS_IN).get_basename()] = zip.read_file(name).get_string_from_utf8()
+			var clip := name.trim_prefix(CLIPS_IN).get_basename()
+			if safe_id(clip):
+				w.clips[clip] = zip.read_file(name).get_string_from_utf8()
+			else:
+				w.left_out.append("clips/" + clip)
 		elif name.begins_with(TEXTURES_IN) and name.ends_with(".png"):
 			w.textures[name.trim_prefix(TEXTURES_IN).get_basename()] = zip.read_file(name)
 		elif name.begins_with(SIGN_DRAWINGS_IN) and name.ends_with(".png"):
@@ -1670,6 +1779,16 @@ static func load_from(p_path: String) -> GameFile:
 	w.on_disk = p_path
 	w.dirty = false
 	return w
+
+
+## This path, or with " 2", " 3"... before its ending if a file is there already.
+static func _free_path(p_path: String) -> String:
+	var out := p_path
+	var n := 2
+	while FileAccess.file_exists(out):
+		out = "%s %d.%s" % [p_path.get_basename(), n, p_path.get_extension()]
+		n += 1
+	return out
 
 
 ## An older file's path as a .chargame beside it: "heroes.vxwardrobe.json" is "heroes.chargame".
@@ -1690,16 +1809,20 @@ func save_to(p_path: String = "") -> String:
 		return "no path to save to"
 	if not target.ends_with("." + EXTENSION):
 		target += "." + EXTENSION
+	var data := to_json()
+	if String(data.get("format", "")) != FORMAT or not data.has("items"):
+		return "the game could not be written out whole, so nothing was saved (the file on disk is as it was)"
 	var part := target + ".part"
 	var zip := ZIPPacker.new()
 	zip.compression_level = COMPRESSION
 	if zip.open(part) != OK:
 		return "could not write %s" % part
-	_add(zip, GAME_JSON, to_text())
+	_add(zip, GAME_JSON, JsonIO.to_text(data))
 	var ids := clips.keys()
 	ids.sort()
 	for id in ids:
 		_add(zip, CLIPS_IN + String(id) + ".json", String(clips[id]))
+	zip.compression_level = ZIPPacker.COMPRESSION_NONE   # a PNG is deflated already: again only costs time
 	for key in used_textures():
 		zip.start_file(TEXTURES_IN + key + ".png")
 		zip.write_file(textures[key])
@@ -1709,12 +1832,24 @@ func save_to(p_path: String = "") -> String:
 		zip.write_file(sign_drawings[key])
 		zip.close_file()
 	if zip.close() != OK:
+		DirAccess.remove_absolute(part)
 		return "could not finish writing %s" % part
-	if FileAccess.file_exists(target):
-		DirAccess.remove_absolute(target)
+	# the last save moved aside, not deleted, until the new one is in its place
+	var aside := target + ".old"
+	var had := FileAccess.file_exists(target)
+	if had:
+		DirAccess.remove_absolute(aside)
+		if DirAccess.rename_absolute(target, aside) != OK:
+			DirAccess.remove_absolute(part)
+			return "could not replace %s" % target.get_file()
 	var err := DirAccess.rename_absolute(part, target)
 	if err != OK:
+		if had:
+			DirAccess.rename_absolute(aside, target)
+		DirAccess.remove_absolute(part)
 		return "could not put %s in place (error %d)" % [target.get_file(), err]
+	if had:
+		DirAccess.remove_absolute(aside)
 	path = target
 	on_disk = target
 	dirty = false
@@ -1730,6 +1865,8 @@ func used_textures() -> Array[String]:
 		keys.append((m as BlockMaterial).texture)
 	for entry in portraits.values():
 		keys.append_array(((entry as Dictionary).get("pictures", {}) as Dictionary).values())
+		for e in ((entry as Dictionary).get("eyes", {}) as Dictionary).values():
+			keys.append((e as Dictionary)["key"])
 	for key in keys:
 		if not String(key).is_empty() and textures.has(key) and not out.has(String(key)):
 			out.append(String(key))

@@ -7,8 +7,9 @@ extends SceneTree
 ## (tests/run.sh runs it where xvfb-run is found; drop xvfb-run on a machine with a display.) It paints the brief's
 ## three examples and the first again with variations 1 and 2, and checks: each is Portrait.SIZE square; the same
 ## inputs give the same pixels; a variation changes the picture, but little; the frame is painted at the edge; the
-## two larger shapes are their sizes, framed round the whole. With
-## --out it writes the pictures there.
+## two larger shapes are their sizes, framed round the whole; the eyes for a haunted board (Portrait.paint_haunted) are
+## a small patch, the irises moving from the viewer's left to the right along it, and a board shows them following
+## someone. With --out it writes the pictures there.
 
 var _failed := 0
 var _passed := 0
@@ -126,7 +127,83 @@ func _initialize() -> void:
 		var inside := img.get_pixel(Portrait.BORDER + 4, want.y / 2)
 		_check(framed and absf(inside.b - olive.b) + absf(inside.r - olive.r) > 0.1,
 			"%s: the frame round the whole picture, %d pixels wide" % [shape, Portrait.BORDER])
+	await _haunted(first, base, out_dir)
 	_finish()
+
+
+## The eyes for a haunted board, and a board following someone.
+func _haunted(ex: Array, base: Image, out_dir: String) -> void:
+	var h: Dictionary = await Portrait.paint_haunted(ex[1], ex[2], ex[3])
+	var n := Portrait.EYE_LOOKS.size()
+	_check(not h.is_empty() and base != null and (h["picture"] as Image).get_data() == base.get_data(),
+		"haunted: the picture is the one paint() gives")
+	if h.is_empty():
+		return
+	var rect: Rect2i = h["rect"]
+	var strip: Image = h["eyes"]
+	_check(Rect2i(0, 0, Portrait.SIZE, Portrait.SIZE).encloses(rect) and rect.size.x * rect.size.y < Portrait.SIZE * Portrait.SIZE / 12
+		and strip.get_size() == Vector2i(rect.size.x * n, rect.size.y),
+		"haunted: only a small patch round the eyes is kept, one for each of %d looks side by side" % n, str(rect))
+	if not out_dir.is_empty():
+		strip.save_png(out_dir.path_join("ex1_baron_eyes.png"))
+	var at := []
+	for k in [0, n / 2, n - 1]:
+		at.append(_dark_middle(strip.get_region(Rect2i(rect.size.x * k, 0, rect.size.x, rect.size.y))))
+	_check(at[0] < at[1] - 1.0 and at[1] < at[2] - 1.0,
+		"haunted: the irises move from the viewer's left to the right along the looks", str(at))
+	# a board, a camera in front of it, and someone it follows on either side
+	PortraitBoard.use({"p": {"1x1": base.save_png_to_buffer()}},
+		{"p": {"1x1": {"strip": strip.save_png_to_buffer(), "rect": rect, "face": h["face"]}}})
+	var v := SubViewport.new()
+	v.size = Vector2i(256, 256)
+	v.own_world_3d = true
+	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(v)
+	var light := DirectionalLight3D.new()
+	v.add_child(light)
+	light.look_at_from_position(Vector3(0, 1, -2), Vector3(0, 0.5, 0), Vector3.UP)
+	var b := PortraitBoard.make("p")
+	v.add_child(b)
+	var cam := Camera3D.new()
+	v.add_child(cam)
+	cam.current = true
+	cam.fov = 40
+	cam.look_at_from_position(Vector3(0, 0.5, -1.6), Vector3(0, 0.5, 0.5), Vector3.UP)
+	var someone := Node3D.new()
+	v.add_child(someone)
+	var shots := []
+	for x in [4.0, -4.0]:
+		someone.position = Vector3(x, 1.5, -3)
+		b.haunted = 1
+		b.follow(someone)
+		for i in 3:
+			await RenderingServer.frame_post_draw
+		shots.append(v.get_texture().get_image())
+	var look: float = ((b.get_node("Parts/Picture") as MeshInstance3D).material_override as ShaderMaterial).get_shader_parameter("look")
+	_check(is_equal_approx(look, b.look_at_point(someone.global_position)) and look > n / 2,
+		"haunted: each frame the board turns the eyes toward whoever it follows", str(look))
+	var a: Image = shots[0]
+	var c: Image = shots[1]
+	var changed := Portrait._changed(a, c)
+	_check(changed.has_area() and changed.size.x * changed.size.y < a.get_width() * a.get_height() / 20,
+		"haunted: the board looks different with someone at its left and at its right, in its eyes only", str(changed))
+	if not out_dir.is_empty():
+		a.save_png(out_dir.path_join("haunted_left.png"))
+		c.save_png(out_dir.path_join("haunted_right.png"))
+	v.queue_free()
+	PortraitBoard.use({})
+
+
+## Across a picture, the middle of its dark pixels (the irises and pupils, and the brows that do not move).
+static func _dark_middle(img: Image) -> float:
+	var sum := 0.0
+	var count := 0
+	for y in img.get_height():
+		for x in img.get_width():
+			if img.get_pixel(x, y).get_luminance() < 0.3:
+				sum += x
+				count += 1
+	return sum / count if count > 0 else -1.0
 
 
 static func _difference(a: Image, b: Image) -> float:

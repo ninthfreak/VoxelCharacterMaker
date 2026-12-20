@@ -89,7 +89,6 @@ func _build() -> void:
 	_bring.pressed.connect(_ask_files)
 	head.add_child(_bring)
 	_said = note(head, "")
-	_said.visible = false
 	_list = ItemList.new()
 	_list.custom_minimum_size = Vector2(0, 150)
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -407,7 +406,7 @@ func remove_chosen() -> void:
 
 func _say(text: String) -> void:
 	_said.text = text
-	_said.visible = not text.is_empty()
+	# always shown, empty or not: nothing comes and goes
 	editor.set_status_hint(text)
 
 

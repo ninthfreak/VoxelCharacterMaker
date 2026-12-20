@@ -6171,8 +6171,8 @@ says, in four steps. Calls and weak spots:
 - **Wood looked red** in the Resurrect browns; the default frame color is olive 1.
 - **Owner's additions, asked for while this was built**: 1 by 2 (tall) and 2 by 2 placements that join into one
   large portrait (built: below), and a "haunted" value (0 still; 1 the eyes follow the player; 2 the eyes, the head
-  and the body shift a little to look). Haunted is not built: proposed as frames painted ahead (eyes at a few
-  places; for 2, a few small shifts of head and body), a mock-up of haunted 2 first.
+  and the body shift a little to look). Haunted 1 is built (below); haunted 2 was dropped by the owner after its
+  mock-up was begun ("Maybe "haunted" 2 is too much. Just do the eyes, haunted 1").
 
 **Joined portraits** (SPEC.md 7.13), built after:
 
@@ -6191,6 +6191,111 @@ says, in four steps. Calls and weak spots:
   the picture's edge pixels, as the block's do.
 - **The shot in a walk-through lags**: an editor screenshot read in `_process` can be some frames old under xvfb; a
   shot after a wait, with nothing clicked in the same frame, shows what is on screen. Not the editor's fault.
+
+**Haunted portraits** (SPEC.md 7.13), built after:
+
+- **Painted ahead, not drawn live**: the game has no figure to turn, only pictures, so each shape's eyes are painted
+  at 13 places when the portrait is kept, and only the patch round the eyes is kept (the rest of each frame is the
+  same pixels: the paint is deterministic). Found by comparing the frames; the patch is grown 3 pixels and faded
+  into the picture over those, so it does not show where the picture is drawn small.
+- **The still eyes were backwards** (found here): `eye_look` turned the irises the same way as the face, so eyes
+  "at the viewer" looked about 30 degrees away from them (on Commander, toward the viewer's left). Found when a
+  board's eyes looked away from the marker they followed. The sign is fixed in one place (`Portrait.look_toward`),
+  which both the still eyes and the board use. Portraits kept before keep their pictures as painted.
+- **Thirteen places, not seven** (my call): at seven the eyes stepped about 11 degrees at a time and the fade
+  between two showed two irises close up. At thirteen (about 5 degrees) with a short fade halfway between, the
+  ghost shows only in the one frame of a fade, close to the board. Weak spot, not chased: a moving close-up shows a
+  faint double iris for a frame now and then; at game size it does not show.
+- **Keep takes longer**: every shape is painted 14 times (the picture and 13 eyes). Under the software renderer in
+  this container: about 10 seconds one block, 35 two by two; on a graphics card it should be a small part of that
+  (not measured here). The paint pass is nearly all of it.
+- **Side to side only**: the eye rule moves the irises across (`CharacterRequest.look`); up and down was not built.
+  Someone above or below is looked at as if level; someone behind the board as if straight ahead.
+- **Where the eyes look from**: the middle of the patch on the board's face; the angle is to the side of the board's
+  straight out, against the face's turn in the picture. The picture's own camera was 18 degrees wide, so this is
+  near enough; not chased.
+- **One shader for every board** (in `portrait_board.gd` as a string, so the game copies one file still): the still
+  board drew with a StandardMaterial3D before; the shader is its look (roughness 0.85) with the eyes added, so a
+  board does not change when it is made haunted.
+
+## 4zzzzzzzzzzzz. A review round: bugs, oversights, speed (owner, 2026-12)
+
+The owner asked for "a good round looking for bugs, oversights, and opportunities to optimize". Five reviewers read
+one area each (the game's runtime pieces, the character at run time, the game file, the editor's state, the tests'
+speed); every finding was checked before it was fixed. Python geometry and the child were not looked at.
+
+**Fixed** (each has a check in the suite now):
+- *Saving*: a game file with an entry that could not be read (a hand-edited file, a wrong type) saved over the file
+  on disk with almost nothing in it. Now an entry that cannot be read is left out by name (`GameFile.left_out`, a
+  warning) and the rest is saved; a save that could not write the game out whole writes nothing. A save moves the
+  old file aside (`.old`) until the new one is in place, and puts it back on a failure. An old JSON opened beside a
+  `.chargame` of its name is saved as "name 2.chargame", not over it. A file from a newer editor says so.
+- *Saving speed*: pictures stored in the file (PNGs) are stored, not squeezed again: a big file saved in 0.24 s, not
+  2.55 s.
+- *Ids*: an id that cannot be a file's name ("../x", "a/b") is left out on opening (`GameFile.safe_id`), so an
+  export never writes outside the game's folder. The editor never makes one.
+- *The character at run time* (`GameCharacter`): a new face or expression no longer started a clip again, lost a
+  stopped clip's pose, or dropped the cached walk distance; `set_pose` stops the clip and says so (`animation` is
+  ""), and so does a clip that ends; an expression set before `setup` is kept; a failed `setup` leaves the game's
+  clips as they were; `cycle_distance` follows the character's scale.
+- *Signs and boards*: an idle sweep board did work every frame (Godot starts `_process` at ready); now a sign does
+  nothing until it is updated. A haunted board whose player is out of the scene for a while waits, rather than
+  logging an error each frame, and sets its look only when it changes. `PortraitBoard.split_at` no longer adds the
+  new piece to the parent itself: the caller does, as for both signs.
+- *Editor*: marking a palette kept resetting the chosen part (and on Objects the piece, spot, clip and playhead).
+  An edit by Claude left the shown tab's controls stale; an undo refreshed every tab and the shown one twice (about
+  120 ms; now the shown one once, the rest when next shown). Keep on the Portrait page, or by Claude, while an undo
+  or another file replaced the game: Claude's portrait went into the old game; the page's was dropped without a
+  word and left Keep grayed. Both now keep nothing and say so. The Portrait page could show an archetype other than
+  the one it paints (after one was deleted or renamed). The Animations tab's message line came and went.
+- *Claude's connection*: blocks and objects were called clothing (`get_item` said so), and `set_item`, `delete` and
+  `look` would act on them. They are "block" and "object" now, read but not changed or shown.
+- *Materials page*: a portrait's picture is a material, and the page could rename, delete or recolor it, breaking
+  the portrait. Those controls are grayed out for it, saying the Portrait page changes it.
+
+**Not fixed, for the owner** (ranked in the report to the owner, 2026-12-20):
+- ~~A face, blink or hand change rebuilds the whole rig~~: fixed next (owner: "Fix rig rebuild"). The rig keeps
+  its skeleton, and its hair spring, whenever the new figure's bones stand where the old one's did
+  (`LowpolyRig._skeleton_key`: every bone's parent and rest, the scale, the head's scale, the hair chains): a face,
+  a blink, a hand, other clothes on the same body. Only the meshes are made again, on the same nodes; a cloth,
+  picture or glass mesh is made or freed as the figure has one. What a rig built afresh draws is checked to be the
+  same (vertices, colors, bones, weights, posed corners). Another body or size still builds a new skeleton.
+  The meshes are cheaper too: a polygon's normal is worked out once, a glass or picture mesh with nothing in it
+  costs nothing, and the four bones of a corner are picked without a sort. The rig's part of a blink went from 16
+  to about 10.5 ms; the whole blink (traveler) from about 34 to about 28. The rest is the assembler's `face_on`,
+  and 11 ms of that is the skin marks, worked out again on every face change though they do not change with the
+  face (they are added after the face's polygons, so keeping them means keeping their place in the figure's lists
+  to match the Python's order; not done).
+- ~~Signs and boards free every child on a join or split, the game's own too (a collider)~~: fixed next (owner:
+  "Next review item"). The sweep board, the static sign and the portrait board each draw into one child, `Parts`,
+  and a build frees only that; a collider the game adds stays through a setting, a join and a split (a check for
+  each). The node can still move and change length on a split (the left end broken), so a collider fitted to it is
+  the game's to fit again.
+- Pictures in an exported game have no mipmaps unless the game's import says so; the editor makes them. A line in
+  the copy-in notes, or `.import` files written with the export.
+- The sweep sound shares one player a sound, so overlapping clacks change each other's pitch.
+- A wrong-typed section (a list where a table belongs) still makes the whole file fail to open, with a script
+  error; reading each section defensively is medium work across `from_json`.
+- Export leaves files of deleted blocks, objects and materials in the game's folders (deleting files there is the
+  owner's call).
+- Speed: undo snapshots are deep copies (48 ms and about 8 MB each on a big file); the Archetypes tab builds every
+  person again after any edit elsewhere (1.25 s); a playing object clip rebuilds the view every frame; each sweep
+  sign is about 100 nodes with their own materials; Keep frames all 14 pictures of a shape in GDScript (2.7 s).
+- To check: whether a `.json` in an exported game is still text (`json/keep_as_text` is this project's setting).
+
+**The checks themselves**:
+- *Fixed*: `check.py` compared only 6 of the 16 sections of `tests/lowpoly_expected.json` with a rebuild (held,
+  both hands, aimed, fists, carried, glasses, masks and marks went unchecked). It compares all of them now; all 17
+  keys matched when this was turned on.
+- *Added*: the Godot run prints its eight slowest groups at the end (`TestReport.slowest`). The first run: the
+  archetype groups in the editor lead (30, 18 and 16 s of a 282 s run), then the print checks (13 and 12 s); the
+  Archetypes tab building every person again after any edit elsewhere is likely much of the first three.
+- *Not done, measured*: of `check.py`'s roughly 25 minutes, most goes to pure-Python corner loops run again and
+  again (`pose._bent`, a sum per corner), bodies rebuilt from clay about 60 times (`body.build`, a pure function
+  that could be cached), the skin-marks loop dressing the same look several times a body, facial hair and beards
+  run on one core, and the expected file rebuilt whole (82 s) to compare it. Together perhaps 8 to 12 minutes off.
+  In the Godot run the print checks are the biggest core suite (31 s; `PrintExport.check` keys its edges by arrays),
+  and the 11 MB expected file is read 15 times (about 4.5 s).
 
 ## 5. Still open, for the owner
 

@@ -250,6 +250,24 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.game_file.item(sword_id) != null and ed.game_file.character("farmer").right_hand_id == sword_id,
 		"and undo brings it back, in the hand again")
 	t.check(bool(_call(ed, "delete", {"what": "character", "id": "nobody"})["isError"]), "deleting what is not there is said")
+	# blocks and objects are their own tabs': read, not changed or shown (the review of 2026-12)
+	var car := _call(ed, "get_item", {"id": "car"})
+	t.check(not bool(car["isError"]) and String(_json(car).get("kind", "")) == "object"
+		and String(_json(_call(ed, "get_item", {"id": "cube"})).get("kind", "")) == "block",
+		"get_item says an object or a block is one", _text(car))
+	var clothing := {"name": "Car", "kind": "clothing", "roles": ["body"], "palettes": {"default": {"body": "blue 1"}}}
+	t.check(bool(_call(ed, "set_item", {"id": "car", "kind": "clothing", "item": clothing})["isError"])
+		and bool(_call(ed, "delete", {"what": "item", "id": "car"})["isError"])
+		and bool(_call(ed, "look", {"item": "car"})["isError"]) and ed.game_file.item("car").is_object(),
+		"and set_item, delete and look leave it alone, saying why")
+	ed.show_tab("Clothes")
+	ed.clothes.clothes.select("tunic")
+	var long_tunic: Dictionary = _json(_call(ed, "get_item", {"id": "tunic"})).get("item", {})
+	long_tunic["name"] = "Long tunic"
+	var renamed := _call(ed, "set_item", {"id": "tunic", "kind": "clothing", "item": long_tunic})
+	t.check(not bool(renamed["isError"]) and not ed.clothes._panels_stale and ed.current_tab_title() == "Clothes",
+		"an edit by Claude refreshes the controls of the tab shown, too", _text(renamed))
+	_call(ed, "undo")
 
 
 static func _look_undo_save(t: TestReport, ed: CharacterEditor) -> void:
