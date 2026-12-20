@@ -25,6 +25,7 @@ Three places where a region follows the body rather than a level line:
 """
 import json, os, sys
 import numpy as np
+import vec
 import clay, rings as ring_tools
 
 CX, CY = ring_tools.CX, ring_tools.CY
@@ -582,9 +583,32 @@ def _turned_of(polys):
     return frozenset(i for i, r in enumerate(polys) if r.get("patch") and len(r["pts"]) == 4 and (lambda a, b: b < a)(*_cuts(r["pts"], r["piece"])))
 
 
+_UNTURNED = {}
+
+
 def _unturned(sex, build):
-    """The body's polygons, wound outward, before turned_patch_polygons(). Sets ring_tools up for this body."""
+    """The body's polygons, wound outward, before turned_patch_polygons(). Sets ring_tools up for this body. Cutting
+    them from the clay takes seconds, and a run of check.py builds each body many times, so each is cut once and
+    every caller gets its own copy (the polygons' corners are changed in place further on)."""
     spec = SPECS[(sex, build)]
+    if (sex, build) not in _UNTURNED:
+        _UNTURNED[(sex, build)] = _cut_from_clay((sex, build))
+    ring_tools.use(spec["model"], spec["heights"])
+    bands, polys, info = _UNTURNED[(sex, build)]
+    return spec, dict(bands), [dict(r, pts=r["pts"].copy()) for r in polys], dict(info)
+
+
+def cut_side_by_side(pool, keys=None):
+    """Cut the bodies (all the key bodies if not given) from their clay in a multiprocessing pool, ahead of the first
+    build, which would otherwise cut all of them one after another (turned_patch_polygons)."""
+    keys = [k for k in (keys or BODIES) if k not in _UNTURNED]
+    for key, cut in zip(keys, pool.map(_cut_from_clay, keys)):
+        _UNTURNED[key] = cut
+
+
+def _cut_from_clay(key):
+    """(bands, polygons, info) of one body (sex, build), cut from its clay. Sets ring_tools up for it."""
+    spec = SPECS[key]
     bands = bands_of(spec["heights"])
     ring_tools.use(spec["model"], spec["heights"])
     skin, info = build_skin(spec, bands)
@@ -601,7 +625,7 @@ def _unturned(sex, build):
         v = votes.get((r.get("patch"), r["side"]))                   # turned alike, so they go by most of theirs: a big flat one
         if not (2 * sum(v) >= len(v) if v else outward(r)):          # can have its middle so far inside the clay that the clay's
             r["pts"] = r["pts"][::-1].copy()                         # answer is wrong (a flatter chest, 4zzu)
-    return spec, bands, polys, info
+    return bands, polys, info
 
 
 def _final(sex, build_name):
@@ -654,8 +678,8 @@ def check(body, clay=True):
         for r in mine:
             p = r["pts"]
             if len(p) == 4:
-                n1 = np.cross(p[1] - p[0], p[2] - p[0]); n2 = np.cross(p[2] - p[0], p[3] - p[0])
-                m1 = np.cross(p[1] - p[0], p[3] - p[0]); m2 = np.cross(p[2] - p[1], p[3] - p[1])
+                n1 = vec.cross(p[1] - p[0], p[2] - p[0]); n2 = vec.cross(p[2] - p[0], p[3] - p[0])
+                m1 = vec.cross(p[1] - p[0], p[3] - p[0]); m2 = vec.cross(p[2] - p[1], p[3] - p[1])
                 bow += bool(n1 @ n2 < 0 or m1 @ m2 < 0)
             if clay and piece in SDF:                                # the head is checked by heads.check
                 d = SDF[piece](p.mean(axis=0)[None, :])[0]

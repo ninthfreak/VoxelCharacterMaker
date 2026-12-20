@@ -13,6 +13,7 @@ body and stands clear of whatever is worn under it.
   cape     hanging cloth, fixed along the shoulder line at the back.
 """
 import numpy as np
+import vec
 import body as lb
 import hang
 
@@ -261,11 +262,11 @@ def _above(points, direction, tris, limit=3.0):
     out = np.zeros(len(points))
     if len(tris) == 0: return out
     a = tris[:, 0]; e1 = tris[:, 1] - a; e2 = tris[:, 2] - a
-    h = np.cross(direction, e2); det = np.einsum("ij,ij->i", e1, h)
+    h = vec.cross(direction, e2); det = np.einsum("ij,ij->i", e1, h)
     ok = np.abs(det) > 1e-12; inv = np.where(ok, 1.0 / np.where(ok, det, 1.0), 0.0)
     for i, p in enumerate(points):
         s = p - a; u = np.einsum("ij,ij->i", s, h) * inv
-        q = np.cross(s, e1); v = (q @ direction) * inv
+        q = vec.cross(s, e1); v = (q @ direction) * inv
         far = np.einsum("ij,ij->i", e2, q) * inv
         hit = ok & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1.0 + 1e-9) & (far > 1e-6) & (far < limit)
         if hit.any(): out[i] = far[hit].max()
@@ -278,11 +279,11 @@ def _through(face, tris, limit=1.0):
     the most is at a corner of the face (under the surface), a corner of the surface (over the face), or where an
     edge of the surface crosses an edge of the face."""
     a, b, c = (np.asarray(x, float) for x in face)
-    n = np.cross(b - a, c - a); size = np.linalg.norm(n)
+    n = vec.cross(b - a, c - a); size = np.linalg.norm(n)
     if size < 1e-12 or len(tris) == 0: return 0.0
     n = n / size
     most = float(_above(np.array([a, b, c]), n, tris, limit=limit).max())
-    e1 = (b - a) / np.linalg.norm(b - a); e2 = np.cross(n, e1)
+    e1 = (b - a) / np.linalg.norm(b - a); e2 = vec.cross(n, e1)
     flat = lambda X: np.stack([(X - a) @ e1, (X - a) @ e2], axis=-1)
     fa, fb, fc = flat(a), flat(b), flat(c)
     corners = tris.reshape(-1, 3)
@@ -365,13 +366,13 @@ def straps(fit, params, colors, name="straps"):
             bend = 0.0
             for e in range(3):
                 a, q, b = stations[keep[-1]][e], stations[i][e], stations[i + 1][e]
-                ab = b - a; bend = max(bend, np.linalg.norm(np.cross(ab, q - a)) / max(np.linalg.norm(ab), 1e-9))
+                ab = b - a; bend = max(bend, np.linalg.norm(vec.cross(ab, q - a)) / max(np.linalg.norm(ab), 1e-9))
             if bend > STRAP_STRAIGHT or i == top_at or stations[i][3] != stations[keep[-1]][3]: keep.append(i)
         keep.append(count - 1)
         ups = []
         for j, i in enumerate(keep):
             along = stations[keep[min(j + 1, len(keep) - 1)]][1] - stations[keep[max(j - 1, 0)]][1]
-            up = np.cross(along, stations[i][2] - stations[i][0])
+            up = vec.cross(along, stations[i][2] - stations[i][0])
             if up @ (stations[i][1] - inside) < 0: up = -up
             ups.append(hang.unit(up))                                # square to the strap, away from the chest
         # how far the strap must stand off so that nothing under it comes through: look, across every stretch of it,
@@ -396,7 +397,7 @@ def straps(fit, params, colors, name="straps"):
             for j in range(len(keep) - 1):
                 if all(t is None for t in takes[j] + takes[j + 1]): continue     # a stretch the shrug does not move
                 A, B = moved[j], moved[j + 1]
-                n = np.cross(B[1] - A[1], (A[2] - A[0]) + (B[2] - B[0]))
+                n = vec.cross(B[1] - A[1], (A[2] - A[0]) + (B[2] - B[0]))
                 if n @ (ups[j] + ups[j + 1]) < 0: n = -n
                 n = hang.unit(n)
                 # its faces as they are drawn: two where it folds over a corner, else one across
@@ -408,7 +409,7 @@ def straps(fit, params, colors, name="straps"):
                     lo, hi = np.min(f, axis=0) - 1.0, np.max(f, axis=0) + 1.0  # only the skin near it can come through it
                     near = shrugged[np.all(shrugged.max(axis=1) >= lo, axis=1) & np.all(shrugged.min(axis=1) <= hi, axis=1)]
                     for tri in ((f[0], f[1], f[2]), (f[0], f[2], f[3]), (f[0], f[1], f[3]), (f[1], f[2], f[3])):   # cut either way
-                        if (np.cross(tri[1] - tri[0], tri[2] - tri[0]) @ n) < 0: tri = tri[::-1]
+                        if (vec.cross(tri[1] - tri[0], tri[2] - tri[0]) @ n) < 0: tri = tri[::-1]
                         rise = max(rise, _through(tri, near))
                 if rise <= 0.0: continue
                 for jj in (j, j + 1):
@@ -427,7 +428,7 @@ def straps(fit, params, colors, name="straps"):
         def put(pts, sh, facing):
             pts = np.array(pts); n = np.zeros(3)
             for i in range(len(pts)):
-                n += np.cross(pts[i], pts[(i + 1) % len(pts)])
+                n += vec.cross(pts[i], pts[(i + 1) % len(pts)])
             if n @ facing < 0: pts = pts[::-1].copy(); sh = sh[::-1]
             polys.append(dict(pts=pts, rgb=colors["strap"], shares=sh))
 

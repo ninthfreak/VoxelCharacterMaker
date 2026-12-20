@@ -26,6 +26,7 @@ garment rules of dress.py recolor them, or lift them and give them their edges, 
 follows every head's own shape.
 """
 import numpy as np
+import vec
 import body as lb, heads as hd
 
 CX = lb.CX
@@ -163,7 +164,7 @@ def _tidy(p):
         for i in range(len(p)):
             a, b, c = p[i - 1], p[i], p[(i + 1) % len(p)]
             ab, bc = np.linalg.norm(b - a), np.linalg.norm(c - b)
-            if ab < 1e-9 or np.linalg.norm(np.cross(b - a, c - b)) <= 1e-9 * max(ab * bc, 1e-12):
+            if ab < 1e-9 or np.linalg.norm(vec.cross(b - a, c - b)) <= 1e-9 * max(ab * bc, 1e-12):
                 del p[i]; changed = True; break
     return p
 
@@ -173,14 +174,14 @@ def _merge(polys):
     together are still convex: a cut only needs to stay where the claims on its two sides differ. Corners on a straight
     run are dropped; conform() puts back those that a neighbor needs."""
     key = lambda v: tuple(np.round(v, 5))
-    newell = lambda p: sum(np.cross(p[i], p[(i + 1) % len(p)]) for i in range(len(p)))
+    newell = lambda p: sum(vec.cross(p[i], p[(i + 1) % len(p)]) for i in range(len(p)))
     area = lambda p: 0.5 * float(np.linalg.norm(newell(p)))
 
     def convex(p):
         n = newell(p); ln = np.linalg.norm(n)
         if len(p) < 3 or ln < 1e-12: return False
         n = n / ln
-        return all(np.cross(p[i] - p[i - 1], p[(i + 1) % len(p)] - p[i]) @ n > 0 for i in range(len(p)))
+        return all(vec.cross(p[i] - p[i - 1], p[(i + 1) % len(p)] - p[i]) @ n > 0 for i in range(len(p)))
 
     groups = {}; out = []
     for r in polys:
@@ -256,12 +257,12 @@ def areas(head, hair, shape=SHAPES[0]):
     def facet_normal(band, j, s):
         k = j if s > 0 else (n - j) % n; k1 = (j + 1) if s > 0 else (n - j - 1) % n
         a, b, c, d = rg[band][k], rg[band][k1], rg[band + 1][k1], rg[band + 1][k]
-        m = np.cross(c - a, d - b); m = m / np.linalg.norm(m)
+        m = vec.cross(c - a, d - b); m = m / np.linalg.norm(m)
         return m if m @ (0.5 * (a + c) - np.array([CX, lb.CY, 0.5 * (a[2] + c[2])])) > 0 else -m
 
     def line(p, q, normal, toward):
         """The plane through the line from p to q, square to a surface of this normal, pointing toward a point."""
-        m = np.cross(q - p, normal)
+        m = vec.cross(q - p, normal)
         return p, (m if m @ (toward - p) > 0 else -m)
 
     ring = lambda band, j, s: (lambda r: r["piece"] == "head" and r.get("at") == ("ring", band, j if s > 0 else n - 1 - j))

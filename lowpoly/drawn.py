@@ -31,6 +31,7 @@ at the shoulder, so a pauldron following it alone turns under the armpit when th
 The game builds the same types (core/lowpoly/lowpoly_drawn.gd), checked against this corner by corner (expected.py).
 """
 import numpy as np
+import vec
 import body as lb
 import heads
 import hood as hd
@@ -383,7 +384,7 @@ def outward(polys):
     volume = 0.0
     for q in polys:
         p = q["pts"]
-        for i in range(1, len(p) - 1): volume += float(np.dot(p[0], np.cross(p[i], p[i + 1])))
+        for i in range(1, len(p) - 1): volume += float(np.dot(p[0], vec.cross(p[i], p[i + 1])))
     if volume < 0.0:
         for q in polys:
             q["pts"] = q["pts"][::-1].copy(); q["shares"] = q["shares"][::-1]
@@ -477,7 +478,7 @@ def loft(sections, frame, colors, follows, width_axis="a", sign=1.0):
     n = len(cs); rings = []
     for i in range(n):
         T = _unit(cs[min(i + 1, n - 1)] - cs[max(i - 1, 0)])
-        Xs = _unit(across - (across @ T) * T); Ys = np.cross(T, Xs)
+        Xs = _unit(across - (across @ T) * T); Ys = vec.cross(T, Xs)
         w, t = 0.5 * sections[i]["w"], 0.5 * sections[i]["t"]
         if w <= 1e-9 and t <= 1e-9:
             rings.append([cs[i]])

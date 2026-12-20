@@ -32,6 +32,7 @@ iris, pupil and lash line are drawn in their own color, untouched by the light (
 mouth are lit like the skin they are part of.
 """
 import numpy as np
+import vec
 import body as lb, heads as hd
 
 CX = lb.CX
@@ -321,7 +322,7 @@ def _on_face(polys, bend, lift):
         pts = np.array([[x, hd.face_y(x, bend) - lift, z] for x, z in poly])
         n = np.zeros(3)
         for i in range(len(pts)):
-            n += np.cross(pts[i], pts[(i + 1) % len(pts)])
+            n += vec.cross(pts[i], pts[(i + 1) % len(pts)])
         out.append(pts[::-1].copy() if n[1] > 0 else pts)
     return out
 

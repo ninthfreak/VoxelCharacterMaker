@@ -26,6 +26,7 @@ the clay plays for the bodies.
 """
 import json, os, sys
 import numpy as np
+import vec
 import body as lb
 
 CX, CY = lb.CX, lb.CY
@@ -185,7 +186,7 @@ def rings(name, bend=None):
 
 def _newell(p):
     """A polygon's normal, as long as twice its area: what dress.py sums at a corner."""
-    return sum(np.cross(p[k], p[(k + 1) % len(p)]) for k in range(len(p)))
+    return sum(vec.cross(p[k], p[(k + 1) % len(p)]) for k in range(len(p)))
 
 
 def lift_way(polys, v):
@@ -206,7 +207,7 @@ def ear_planes(name, polys, bend=None):
     rg = rings(name, bend); s = HALF // 2
     corner, above = rg[RING_Z.index(31.0)][s], rg[RING_Z.index(37.0)][s]
     way = lift_way(polys, corner)
-    front = np.cross(above - corner, way); front = front / np.linalg.norm(front)
+    front = vec.cross(above - corner, way); front = front / np.linalg.norm(front)
     front = -front if front[1] > 0 else front
     return corner + EAR_CLEAR * front, front, 31.0 - EAR_CLEAR, way
 
@@ -345,8 +346,8 @@ def check(name, polys=None, bend=None):
     for r in polys:
         p = r["pts"]
         if len(p) == 4:
-            n1 = np.cross(p[1] - p[0], p[2] - p[0]); n2 = np.cross(p[2] - p[0], p[3] - p[0])
-            m1 = np.cross(p[1] - p[0], p[3] - p[0]); m2 = np.cross(p[2] - p[1], p[3] - p[1])
+            n1 = vec.cross(p[1] - p[0], p[2] - p[0]); n2 = vec.cross(p[2] - p[0], p[3] - p[0])
+            m1 = vec.cross(p[1] - p[0], p[3] - p[0]); m2 = vec.cross(p[2] - p[1], p[3] - p[1])
             bow += bool(n1 @ n2 < 0 or m1 @ m2 < 0)
     # every edge on exactly two polygons, in the head with each kind of ear, as a character has it (the kinds share
     # corners: the pointed ear is the usual one below its point)

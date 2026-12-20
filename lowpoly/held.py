@@ -29,6 +29,7 @@ The game builds the same shapes and holds them the same way (core/held_item_shap
 corner (tests/test_lowpoly.gd, from tests/lowpoly_expected.json). The editor's Items tab makes items.
 """
 import numpy as np
+import vec
 
 from body import share_key
 import pose as ps
@@ -199,7 +200,7 @@ def _extrude(outline, sx, sy, sz):
 
 
 def _outward(polys):
-    volume = sum(float(np.dot(p[0], np.cross(p[i], p[i + 1]))) for p in polys for i in range(1, len(p) - 1))
+    volume = sum(float(np.dot(p[0], vec.cross(p[i], p[i + 1]))) for p in polys for i in range(1, len(p) - 1))
     if volume < 0.0:
         for p in polys:
             p.reverse()
@@ -343,7 +344,7 @@ def _loft(rings):
     for i in range(m - 1):
         polys += [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for j in range(n)]
     polys.append([(m - 1) * n + j for j in range(n)])
-    volume = sum(points[q[0]] @ np.cross(points[q[i]], points[q[i + 1]]) for q in polys for i in range(1, len(q) - 1))
+    volume = sum(points[q[0]] @ vec.cross(points[q[i]], points[q[i + 1]]) for q in polys for i in range(1, len(q) - 1))
     if volume < 0:
         polys = [q[::-1] for q in polys]
     return points, polys
@@ -385,7 +386,7 @@ def ring_order(points):
     their angle round their middle (y toward z), and turned round if that faces up."""
     mid = sum(np.asarray(p, float) / len(points) for p in points)
     order = sorted(range(len(points)), key=lambda j: np.arctan2(points[j][2] - mid[2], points[j][1] - mid[1]))
-    n = sum(np.cross(points[order[i]], points[order[(i + 1) % len(order)]]) for i in range(len(order)))
+    n = sum(vec.cross(points[order[i]], points[order[(i + 1) % len(order)]]) for i in range(len(order)))
     return order[::-1] if n[0] < 0 else order
 
 
@@ -477,7 +478,7 @@ def capped_turn(a, b, limit):
     """The turn taking direction a toward direction b, by at most `limit` degrees; and the angle between them."""
     a = np.asarray(a, float) / np.linalg.norm(a); b = np.asarray(b, float) / np.linalg.norm(b)
     ang = float(np.degrees(np.arccos(np.clip(a @ b, -1.0, 1.0))))
-    v = np.cross(a, b); n = float(np.linalg.norm(v))
+    v = vec.cross(a, b); n = float(np.linalg.norm(v))
     if n < 1e-12 or ang < 1e-9:
         return np.eye(3), ang
     k = v / n
@@ -558,11 +559,11 @@ def twist_about(R, axis):
     where R takes it), as a joint feels it."""
     k = np.asarray(axis, float) / np.linalg.norm(axis)
     a2 = R @ k
-    c = np.cross(k, a2); n = float(np.linalg.norm(c))
+    c = vec.cross(k, a2); n = float(np.linalg.norm(c))
     S = _spin(c, float(np.degrees(np.arctan2(n, k @ a2)))) if n > 1e-12 else np.eye(3)
-    p = np.cross(k, np.array([0.3, 0.5, 0.8])); p = p / np.linalg.norm(p)
+    p = vec.cross(k, np.array([0.3, 0.5, 0.8])); p = p / np.linalg.norm(p)
     q = S.T @ R @ p
-    return float(np.degrees(np.arctan2(np.cross(p, q) @ k, p @ q)))
+    return float(np.degrees(np.arctan2(vec.cross(p, q) @ k, p @ q)))
 
 
 def both_hands(figure, item, side="R"):
@@ -816,7 +817,7 @@ def aimed(figure, item, side="R"):
     a = np.radians(AIM_TURN)
     d = np.array([flip * np.sin(a), -np.cos(a), 0.0])
     x = np.array([0.0, 0.0, -1.0])
-    A_it = np.column_stack([x, flip * np.cross(d, x), d])
+    A_it = np.column_stack([x, flip * vec.cross(d, x), d])
     lo, hi, jlo, jhi = head_box(figure)
     at = np.array([0.5 * (jlo[0] + jhi[0]) - flip * AIM_AT[0] * 0.5 * (jhi[0] - jlo[0]),
                    lo[1] + AIM_AT[1] * (hi[1] - lo[1]), lo[2] + AIM_AT[2] * (hi[2] - lo[2])])

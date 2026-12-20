@@ -6317,12 +6317,17 @@ speed); every finding was checked before it was fixed. Python geometry and the c
 - *Added*: the Godot run prints its eight slowest groups at the end (`TestReport.slowest`). The first run: the
   archetype groups in the editor lead (30, 18 and 16 s of a 282 s run), then the print checks (13 and 12 s); the
   Archetypes tab building every person again after any edit elsewhere is likely much of the first three.
-- *Not done, measured*: of `check.py`'s roughly 25 minutes, most goes to pure-Python corner loops run again and
-  again (`pose._bent`, a sum per corner), bodies rebuilt from clay about 60 times (`body.build`, a pure function
-  that could be cached), the skin-marks loop dressing the same look several times a body, facial hair and beards
-  run on one core, and the expected file rebuilt whole (82 s) to compare it. Together perhaps 8 to 12 minutes off.
-  In the Godot run the print checks are the biggest core suite (31 s; `PrintExport.check` keys its edges by arrays),
-  and the 11 MB expected file is read 15 times (about 4.5 s).
+- ~~`check.py` is slow~~: sped up (owner: "Speed up check.py"), from 811 s to 247 s on this container's four
+  cores, its output the same line for line. A body is cut from its clay once a run and copied after (`body.py`
+  `_unturned`; it was cut about 60 times, 4 s each), and the twelve key bodies are cut side by side at the start
+  (`cut_side_by_side`). `np.cross` on two 3-vectors, called close to a million times, goes through `vec.cross`,
+  the same products in the same order (the same to the last bit on 200,000 random pairs) without numpy's handling
+  of any axis: the expected file's rebuild went from about 55 s to 31 s, and it is now built while the bodies are
+  dressed side by side. Facial hair (131 s to 39 s: its cuts and dressing per head, its hanging beards per body),
+  the skin marks in every pose and the aimed rifle run side by side too, merged in the order they ran before.
+  Left: the faces section (27 s, many small checks on one core), the skin marks' dressing (about 30 s), and
+  `pose._bent`, a sum per corner in Python. In the Godot run the print checks are the biggest core suite (31 s;
+  `PrintExport.check` keys its edges by arrays), and the 11 MB expected file is read 15 times (about 4.5 s).
 
 ## 5. Still open, for the owner
 

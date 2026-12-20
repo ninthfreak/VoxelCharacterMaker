@@ -28,6 +28,7 @@ An area is given flat: across in columns round the head from the front center (0
 center (7), and up in the head's own heights. On the figure's right the same, mirrored.
 """
 import numpy as np
+import vec
 import body as lb, heads as hd, facial_hair as fh
 
 CX, CY = lb.CX, lb.CY
@@ -172,7 +173,7 @@ class Scalp:
     def facet_normal(self, i, j, s):
         a, b = self.rg[i][self.k(j, s)], self.rg[i][self.k(j + 1, s)]
         d, c = self.rg[i + 1][self.k(j, s)], self.rg[i + 1][self.k(j + 1, s)]
-        m = np.cross(c - a, d - b); m = m / np.linalg.norm(m)
+        m = vec.cross(c - a, d - b); m = m / np.linalg.norm(m)
         return m if m @ (0.5 * (a + c) - np.array([CX, CY, 0.5 * (a[2] + c[2])])) > 0 else -m
 
     def ring_point(self, i, u):
@@ -187,7 +188,7 @@ class Scalp:
             acc = {}
             for r in hd.build(self._head):
                 if r["at"][0] == "ear": continue
-                p = r["pts"]; n = sum(np.cross(p[i], p[(i + 1) % len(p)]) for i in range(len(p)))
+                p = r["pts"]; n = sum(vec.cross(p[i], p[(i + 1) % len(p)]) for i in range(len(p)))
                 for v in p:
                     key = tuple(np.round(v, 4)); acc[key] = acc.get(key, np.zeros(3)) + n
 
@@ -241,7 +242,7 @@ def slabs(values):
 
 def _line(p, q, normal, toward):
     """The plane through the line from p to q, square to a surface of this normal, pointing toward a point."""
-    m = np.cross(q - p, normal)
+    m = vec.cross(q - p, normal)
     return p, (m if m @ (toward - p) > 0 else -m)
 
 
@@ -294,7 +295,7 @@ def on_head(polys, values, colors, head, who=None, dz=0.0):
 def _put(out, pts, shares, rgb, outward):
     """A polygon wound to face the way `outward` points; nothing if it has no area."""
     pts = np.array(pts, float); n = np.zeros(3)
-    for i in range(len(pts)): n += np.cross(pts[i], pts[(i + 1) % len(pts)])
+    for i in range(len(pts)): n += vec.cross(pts[i], pts[(i + 1) % len(pts)])
     if np.linalg.norm(n) < 1e-9: return
     shares = list(shares)
     if n @ outward < 0: pts = pts[::-1].copy(); shares = shares[::-1]

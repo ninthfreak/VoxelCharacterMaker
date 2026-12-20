@@ -6,6 +6,7 @@ mode "smooth":  shade blended across the polygons from corner to corner, the way
 mode "lines":   flat shade with every polygon's edges drawn
 """
 import numpy as np
+import vec
 from PIL import Image
 
 BG = (28, 31, 40)
@@ -14,7 +15,7 @@ BG = (28, 31, 40)
 def _normal(poly):
     n = np.zeros(3)
     for i in range(len(poly)):
-        n += np.cross(poly[i], poly[(i + 1) % len(poly)])
+        n += vec.cross(poly[i], poly[(i + 1) % len(poly)])
     ln = np.linalg.norm(n)
     return n / ln if ln > 1e-12 else np.array([0.0, 0.0, 1.0])
 
@@ -31,7 +32,7 @@ def prepare(parts):
         for p, n in zip(polys, ns):
             area = 0.0
             for i in range(1, len(p) - 1):
-                area += 0.5 * np.linalg.norm(np.cross(p[i] - p[0], p[i + 1] - p[0]))
+                area += 0.5 * np.linalg.norm(vec.cross(p[i] - p[0], p[i + 1] - p[0]))
             for v in p:
                 acc[key(v)] = acc.get(key(v), np.zeros(3)) + n * area
         for p, n in zip(polys, ns):
@@ -69,7 +70,7 @@ def render(prep, yaw_deg=0.0, pitch_deg=0.0, scale=15.0, width=26.0, z_range=(-0
     yaw, pitch = np.radians(yaw_deg), np.radians(pitch_deg)
     fwd = np.array([-np.sin(yaw) * np.cos(pitch), np.cos(yaw) * np.cos(pitch), -np.sin(pitch)])
     right = np.array([np.cos(yaw), np.sin(yaw), 0.0])
-    up = np.cross(right, fwd); up /= np.linalg.norm(up)
+    up = vec.cross(right, fwd); up /= np.linalg.norm(up)
     if up[2] < 0: up = -up
     W = int(width * px); H = int((z_range[1] - z_range[0]) * px)
     center = np.array([center_x, center_y, (z_range[0] + z_range[1]) / 2.0])
