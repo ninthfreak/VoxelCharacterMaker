@@ -79,9 +79,10 @@ const UNLIT_ROLES: Array[String] = ["white", "iris", "pupil", "line"]
 ## Both eyes with their brows: [{pts (x, y, z of each corner), color, role, unlit}], in the head library's heights.
 ## eyes: the eye set; colors: its palette's color for each of its roles (white, iris, line) and the pupil's;
 ## lids: a lid state (EyeLids), or EyeLids.OFF for the eye as drawn with no brow. size: the eye box against the
-## game's (size_of a character's eye size). long_lashes: the character's long lashes (LONG_LASH, FLICKS).
+## game's (size_of a character's eye size). long_lashes: the character's long lashes (LONG_LASH, FLICKS). look: the
+## iris moved that many rows more toward the screen's right than the lid state has it (CharacterRequest.look).
 static func eyes(head: LowpolyLibrary.Head, eye_set: EyeSet, colors: Dictionary, lids: String, lid: Color,
-		brow: Color, size: float = EYE_SIZE, long_lashes: bool = false) -> Array:
+		brow: Color, size: float = EYE_SIZE, long_lashes: bool = false, look: float = 0.0) -> Array:
 	var w := float(EyeSet.BOX_W)
 	var h := float(EyeSet.BOX_H)
 	var role_color := colors.duplicate()
@@ -92,6 +93,8 @@ static func eyes(head: LowpolyLibrary.Head, eye_set: EyeSet, colors: Dictionary,
 		if eye_set.eye_cells(eye).is_empty():
 			continue                         # nothing drawn for this eye: nothing to show (an eye erased in the grid)
 		var state: Array = [0, 0, 0, 0, 0] if lids == EyeLids.OFF else EyeLids.eye_state(lids, eye)
+		if look != 0.0:
+			state[EyeLids.LOOK_DX] = float(state[EyeLids.LOOK_DX]) + look
 		var pieces := drawn(shape_of(eye_set.eye_cells(eye)), state, eye, w, h, long_lashes)
 		if lids != EyeLids.OFF:
 			pieces = with_brow(pieces, brow_of(state, w, h))

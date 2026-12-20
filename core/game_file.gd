@@ -131,6 +131,10 @@ extends RefCounted
 ##  40  "sign_board" (owner, 2026-12: the static sign; StaticSign): {"ground", "paint" (color names), "look" (stencil or
 ##      painted)}; and "sign_icons", the static sign's icons: {id: {look: key}}, a drawing a look, each a PNG in the
 ##      .chargame, "sign_drawings/<key>.png" (SignIcons). An older file has the defaults and the starters.
+##  41  A static sign icon's third look, "crude" (crudely painted). Nothing to change in an older file.
+##  42  "portraits" (owner, 2026-12: painted portraits hung as blocks; Portrait): {id: {"who": {"character": id} or
+##      {"archetype": id, "number": n}, "pose": the portrait's values by name (Portrait.clean)}}. Each is shown by the
+##      block material of the same id, its picture a texture (painted when it was kept). An older file has none.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -138,7 +142,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 41                 ## 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 42                 ## 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -203,6 +207,11 @@ var sign_icons: Dictionary = {}
 ## The static sign's drawings: key (BlockMaterial.key_of) -> the PNG's bytes. Not in the JSON: each is a file in the
 ## .chargame. Kept whole through Ctrl+Z, as the materials' pictures are; only those an icon names are saved.
 var sign_drawings: Dictionary = {}
+
+## The portraits (Portrait), made on the Character tab's Portrait page: id -> {"who": {...}, "pose": {...}}
+## (Portrait.clean_who, Portrait.clean). Each hangs in the world as the block material of the same id (its picture,
+## painted when it was kept, is a texture) on the picture panel (BlockShape.PICTURE_PANEL).
+var portraits: Dictionary = {}
 
 ## The pictures of the materials that are textures: key (BlockMaterial.key_of) -> the PNG's bytes. Not in the JSON:
 ## each is a file in the .chargame. Kept whole through Ctrl+Z (a picture is only ever added under a new key, and the
@@ -280,6 +289,49 @@ func unique_material_id(base: String) -> String:
 	while materials.has("%s-%d" % [clean, n]):
 		n += 1
 	return "%s-%d" % [clean, n]
+
+
+# ---------------------------------------------------------------------------------------------- portraits ---
+
+func portrait_ids() -> Array[String]:
+	var out: Array[String] = []
+	for id in portraits.keys():
+		out.append(String(id))
+	out.sort()
+	return out
+
+
+## Keep a portrait: who and its values, and its picture (a PNG, Portrait.SIZE square) as the block material of the
+## same id, laid on by the block a meter a repeat (so one picture covers a picture panel's front), solid, with no
+## jitter. `id` "" makes a new one from the name (a material's id: unique_material_id); a portrait kept again keeps
+## its id and its material's other settings. The picture panel is added to the blocks if the game file has none.
+## Returns the portrait's id.
+func keep_portrait(id: String, name: String, who: Dictionary, values: Dictionary, png: PackedByteArray) -> String:
+	if id.is_empty() or not portraits.has(id):
+		id = unique_material_id(name if not name.strip_edges().is_empty() else "portrait")
+	var key := BlockMaterial.key_of(png)
+	textures[key] = png
+	var m := material(id)
+	if m == null:
+		m = BlockMaterial.make(id, "")
+		m.by_block = true
+		m.world_size = 1
+		m.variation = 0.0
+		materials[id] = m
+	m.color = ""
+	m.texture = key
+	portraits[id] = {"who": Portrait.clean_who(who), "pose": Portrait.clean(values)}
+	if item(BlockShape.PICTURE_PANEL) == null:
+		add_item(BlockShape.starter(BlockShape.PICTURE_PANEL))
+	mark_dirty()
+	return id
+
+
+## Take a portrait away, and its material with it.
+func remove_portrait(id: String) -> void:
+	portraits.erase(id)
+	materials.erase(id)
+	mark_dirty()
 
 
 ## The starter blocks (BlockShape.STARTERS): PrismCraft's fourteen shapes, made of parts. (An id an older file's item
@@ -1103,7 +1155,16 @@ func to_json() -> Dictionary:
 		"sweep_icons": SweepIcons.roster_to_json(sweep_icons)["icons"],
 		"sign_board": clean_sign(sign_board),
 		"sign_icons": _sign_icons_out(),
+		"portraits": _portraits_out(),
 	}
+
+
+func _portraits_out() -> Dictionary:
+	var out := {}
+	for id in portraits:
+		var entry: Dictionary = portraits[id]
+		out[String(id)] = {"who": Portrait.clean_who(entry.get("who", {})), "pose": Portrait.clean(entry.get("pose", {}))}
+	return out
 
 
 func _sign_icons_out() -> Dictionary:
@@ -1294,6 +1355,14 @@ static func from_json(data: Dictionary) -> GameFile:
 				w.sign_icons[String(id)] = entry
 	else:
 		w._add_starter_sign_icons()
+	if data.get("portraits") is Dictionary:                     # version 42; an older file has none
+		for id in data["portraits"]:
+			var raw: Variant = data["portraits"][id]
+			if raw is Dictionary and (raw as Dictionary).get("who") is Dictionary:
+				var who := Portrait.clean_who(raw["who"])
+				if not who.is_empty():
+					var pose: Variant = (raw as Dictionary).get("pose", {})
+					w.portraits[String(id)] = {"who": who, "pose": Portrait.clean(pose if pose is Dictionary else {})}
 
 	w.dirty = false
 	return w

@@ -61,6 +61,7 @@ func _initialize() -> void:
 	TestObjects.run(_report)
 	TestSweepSign.run(_report)
 	TestStaticSign.run(_report)
+	TestPortrait.run(_report)
 	TestModel.run(_report, _library)
 	TestLowpoly.run(_report)
 	TestCharacters.run(_report, _library)

@@ -26,8 +26,8 @@ const HINT_BLOCK_KEYS := "Q / E: turn the block   |   Arrow keys: move a quarter
 const BLOCK_CENTER_TIPS: Array[String] = ["Put the chosen part on the block's middle, across (x 0)",
 	"Put the chosen part on the block's middle, front to back (y 0)",
 	"Put the chosen part at the block's middle height (z 12)"]
-const STOCK_TIP := "Add a new block made from one of the stock shapes (PrismCraft's fourteen), to change as you " \
-	+ "like. Ctrl+L."
+const STOCK_TIP := "Add a new block made from one of the stock shapes (PrismCraft's fourteen, and the picture " \
+	+ "panel a portrait hangs on), to change as you like. Ctrl+L."
 const TURN_LEFT_TIP := "Turn the whole block a quarter turn to the left, seen from above (Q)"
 const TURN_RIGHT_TIP := "Turn the whole block a quarter turn to the right, seen from above (E)"
 const OVER_TIP := "Turn the whole block upside down"
@@ -76,8 +76,8 @@ func _build() -> void:
 	_stock = OptionButton.new()
 	_stock.tooltip_text = STOCK_TIP
 	_stock.add_item("Add a stock shape...", 0)
-	for i in BlockShape.STARTERS.size():
-		var id := BlockShape.STARTERS[i]
+	for i in BlockShape.STOCK.size():
+		var id := BlockShape.STOCK[i]
 		_stock.add_icon_item(BlockThumb.of(BlockShape.starter(id)), String(BlockShape.STARTER_NAMES[id]), i + 1)
 		_stock.set_item_metadata(i + 1, id)
 	_stock.item_selected.connect(func(index: int) -> void:

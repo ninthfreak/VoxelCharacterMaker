@@ -783,7 +783,7 @@ static func _draw_face(f: LowpolyFigure, head: LowpolyLibrary.Head, raise: float
 						eyes.id, role, "is not set" if key.is_empty() else "'%s'" % key])
 			colors[LowpolyFace.ROLE_PUPIL] = GameColors.PUPIL
 			face = LowpolyFace.eyes(head, eyes, colors, req.lids, GameColors.lid_color(req.skin_tone),
-				CharacterRequest.brow_color_of(req), LowpolyFace.size_of(req.eye_size), req.long_lashes)
+				CharacterRequest.brow_color_of(req), LowpolyFace.size_of(req.eye_size), req.long_lashes, req.look)
 	if Mouths.has_state(req.mouth):
 		var hides := false
 		var shape := FacialHairSettings.DEFAULT_SHAPE
