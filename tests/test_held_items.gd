@@ -175,7 +175,7 @@ static func _shapes(t: TestReport) -> void:
 ## where lowpoly/held.py puts it.
 static func _against_python(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("held items: as lowpoly/held.py makes and holds them")
-	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var expected := TestReport.expected_file(EXPECTED_PATH)
 	var cases: Array = expected.get("held", [])
 	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has held items", "run: python3 lowpoly/expected.py"):
 		return
@@ -438,7 +438,7 @@ static func _characters(t: TestReport) -> void:
 ## polygons in the same order, each corner where lowpoly/held.py's fist() puts it.
 static func _fists_against_python(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("held items: a fist, as lowpoly/held.py makes it")
-	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var expected := TestReport.expected_file(EXPECTED_PATH)
 	var cases: Array = expected.get("fists", [])
 	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has fists", "run: python3 lowpoly/expected.py"):
 		return
@@ -490,7 +490,7 @@ static func _fists_against_python(t: TestReport, library: LowpolyLibrary) -> voi
 
 static func _both_hands_against_python(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("held in both hands: as lowpoly/held.py holds them")
-	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var expected := TestReport.expected_file(EXPECTED_PATH)
 	var cases: Array = expected.get("both_hands", [])
 	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has items held in both hands",
 			"run: python3 lowpoly/expected.py"):
@@ -549,7 +549,7 @@ static func _both_hands_against_python(t: TestReport, library: LowpolyLibrary) -
 
 static func _holding_both(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("held in both hands: a character holding a rifle")
-	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var expected := TestReport.expected_file(EXPECTED_PATH)
 	var rifle_case: Dictionary = {}
 	for c in expected.get("both_hands", []):
 		if String(c["id"]) == "test_rifle":
@@ -651,7 +651,7 @@ static func _holding_both(t: TestReport, library: LowpolyLibrary) -> void:
 
 static func _aimed_against_python(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("aimed: as lowpoly/held.py aims")
-	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var expected := TestReport.expected_file(EXPECTED_PATH)
 	var cases: Array = expected.get("aimed", [])
 	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has aimed items", "run: python3 lowpoly/expected.py"):
 		return
@@ -693,7 +693,7 @@ static func _aimed_against_python(t: TestReport, library: LowpolyLibrary) -> voi
 
 static func _aiming(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("aimed: a character aiming a rifle")
-	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var expected := TestReport.expected_file(EXPECTED_PATH)
 	var cases: Array = expected.get("aimed", [])
 	if not t.check(not cases.is_empty(), "the expected file's aimed rifle", "run: python3 lowpoly/expected.py"):
 		return
@@ -878,7 +878,7 @@ static func _fist(t: TestReport, library: LowpolyLibrary) -> void:
 ## where lowpoly/held.py's carried() puts it.
 static func _carried_against_python(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("held items: carried at a hip or on the back, as lowpoly/held.py hangs them")
-	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var expected := TestReport.expected_file(EXPECTED_PATH)
 	var cases: Array = expected.get("carried", [])
 	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has carried items", "run: python3 lowpoly/expected.py"):
 		return

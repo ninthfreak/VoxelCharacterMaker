@@ -97,7 +97,7 @@ static func _hair_of(req: CharacterRequest) -> Dictionary:
 	return HairSettings.clean(req.hair, not MaskSettings.clean(req.mask).is_empty())
 
 
-## The face drawn on a dressed figure ([figure, whiskers], from dress()), the marks on its bare skin (LowpolySkin), its glasses and
+## The face drawn on a dressed figure (as dress() makes it), the marks on its bare skin (LowpolySkin), its glasses and
 ## mask, and what it holds: on a copy of it, unless
 ## `copy` is false, so that the editor can keep a dressed figure and draw another face, or another held item, on it
 ## when only those change.
@@ -114,9 +114,15 @@ static func face_on(library: LowpolyLibrary, dressed: Array, req: CharacterReque
 	# child"; dress.py)
 	var age := LowpolyAge.NONE if library.body(req.body_id).child else req.age_lines
 	_draw_face(f, head, raise, req, skin, dressed[1], age)
-	# the marks on the body's bare skin, as dressed (here, with the face: a change of them dresses nothing again)
-	LowpolySkin.add(f, faced, library.body(req.body_id), library.region_map(), req.muscle, age, skin,
-		CharacterRequest.hair_tones(req)[1], req.genitals)
+	# the marks on the body's bare skin, as dressed (here, with the face: a change of them dresses nothing again).
+	# Where they lie hangs on the dressing alone, so it is worked out once a dressing and kept in it (dressed[2]):
+	# a blink or another face only colors and adds them again
+	var body := library.body(req.body_id)
+	var kept: Dictionary = dressed[2] if dressed.size() > 2 else {}
+	var key := "%s %s %s %s %d" % [req.body_id, req.muscle, LowpolyAge.clean(age), req.genitals, faced]
+	if not kept.has(key):
+		kept[key] = LowpolySkin.placed(f, faced, body, library.region_map(), req.muscle, age, req.genitals)
+	LowpolySkin.put(f, kept[key], skin, CharacterRequest.hair_tones(req)[1], age)
 	if MaskSettings.clean(req.mask).is_empty():
 		LowpolyGlasses.add(f, head, raise, req.glasses)              # a full-face mask is worn over them: not drawn
 	LowpolyMask.add(f, head, raise, req.mask)
@@ -201,8 +207,8 @@ static func _item_colors(req: CharacterRequest, it: GarmentItem, palette: String
 	return colors
 
 
-## Everything but the face: [the dressed figure, its facial hair (what the face needs to know of it)], or [] if the
-## library has no such body or head.
+## Everything but the face: [the dressed figure, its facial hair (what the face needs to know of it), what face_on
+## keeps of it (where the skin marks lie)], or [] if the library has no such body or head.
 static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 	var skin: Color = GameColors.skin_tones(req.skin_tone)[1]
 	var base := LowpolyFigure.make(library, req.body_id, req.head_shape, skin, req.ears)
@@ -250,7 +256,7 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 		MirrorCuts.figure(f, shaped)
 		LowpolyShapes.follow_clavicles(f, shaped, body)   # the shapes follow the shoulder shrug
 	_mark_hard(f, req)
-	return [f, whiskers]
+	return [f, whiskers, {}]            # {}: what face_on works out once a dressing
 
 
 ## A hard item (armor, a boot: GarmentItem.EdgeStyle.HARD) is drawn flat, every polygon one shade with crisp edges,

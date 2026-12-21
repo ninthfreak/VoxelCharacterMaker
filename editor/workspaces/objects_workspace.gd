@@ -221,7 +221,23 @@ func _process(delta: float) -> void:
 			return
 	if _clips != null:
 		_clips.show_time()
-	rebuild()
+	_show_frame()
+
+
+## A clip playing: only what the playhead moves, the pieces and the chosen piece's pivot, as rebuild has them (the
+## rest of the tab, its status line counting the object's triangles among it, does not change while it plays).
+func _show_frame() -> void:
+	var it := held.item()
+	var stage := view.item_stage
+	if it == null or _stale or stage.mode != ItemStage.Mode.CLIP or stage.item != it:
+		rebuild()
+		return
+	var values := ObjectClips.values_at(it, stage.clip, clip_time) if not stage.clip.is_empty() else {}
+	stage.clip_time = clip_time
+	stage.pivot_at = ObjectShape.moved(it, piece_name, values) * ObjectShape.pivot_of(stage.piece) \
+		if not stage.piece.is_empty() else Vector3.ZERO
+	stage.part_moves = ObjectShape.part_moves(it, values)
+	stage.redraw()
 
 
 ## Choose a piece in the list ("": the body). Its parts are chosen with it, if it has any; it is at rest.

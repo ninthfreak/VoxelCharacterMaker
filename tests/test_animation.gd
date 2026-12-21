@@ -31,7 +31,7 @@ static func _close(a: Dictionary, b: Dictionary, tolerance: float) -> float:
 
 static func _samples(t: TestReport) -> void:
 	t.group("animation: the clips sample as lowpoly/pose.py samples them")
-	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var expected := TestReport.expected_file(EXPECTED_PATH)
 	var all: Dictionary = expected.get("animations", {})
 	if not t.check(all.size() == Animations.names().size(), "tests/lowpoly_expected.json has every clip sampled",
 			"run: python3 lowpoly/expected.py"):
@@ -106,7 +106,7 @@ static func _clips(t: TestReport) -> void:
 ## expected file's "standing": three bodies, one of them in between the key bodies); and a rig standing as its pose says.
 static func _standing(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("animation: standing on the ground, and how far a cycle goes")
-	var expected := JsonIO.read_dict(EXPECTED_PATH)
+	var expected := TestReport.expected_file(EXPECTED_PATH)
 	var all: Dictionary = expected.get("standing", {})
 	if not t.check(all.size() == 3, "tests/lowpoly_expected.json has the clips standing on three bodies",
 			"run: python3 lowpoly/expected.py"):

@@ -162,28 +162,53 @@ static func write_stl(path: String, tris: PackedVector3Array, title: String) -> 
 ## triangle's edge the other way: 0 for a closed solid), "pieces" (1: nothing floats), "volume" (mm3, positive when
 ## it is wound outward), "low" and "high" (corners of its box, mm)}.
 static func check(tris: PackedVector3Array) -> Dictionary:
-	var edges := {}
-	var parent := {}
+	var number := {}                                   # each corner (_key) and its number
+	var corner := PackedInt32Array()
+	corner.resize(tris.size())
 	var volume := 0.0
 	var low := Vector3.INF
 	var high := -Vector3.INF
+	for k in tris.size():
+		var key := _key(tris[k])
+		var n: int = number.get(key, -1)
+		if n < 0:
+			n = number.size()
+			number[key] = n
+		corner[k] = n
+		low = low.min(tris[k])
+		high = high.max(tris[k])
 	for k in range(0, tris.size(), 3):
-		var t: Array[Vector3] = [_key(tris[k]), _key(tris[k + 1]), _key(tris[k + 2])]
-		for i in 3:
-			var e := [t[i], t[(i + 1) % 3]]
-			edges[e] = int(edges.get(e, 0)) + 1
-			_join(parent, t[i], t[(i + 1) % 3])
-			low = low.min(tris[k + i])
-			high = high.max(tris[k + i])
 		volume += tris[k].dot(tris[k + 1].cross(tris[k + 2])) / 6.0
+	var count := number.size()
+	var parent := PackedInt32Array()                  # the corners joined by edges, as a forest (each points nearer its root)
+	parent.resize(count)
+	for i in count:
+		parent[i] = i
+	var edges := {}                                    # an edge a to b, as a * count + b: how many triangles have it
+	for k in range(0, tris.size(), 3):
+		for i in 3:
+			var a := corner[k + i]
+			var b := corner[k + (i + 1) % 3]
+			var e := a * count + b
+			edges[e] = int(edges.get(e, 0)) + 1
+			while parent[a] != a:
+				parent[a] = parent[parent[a]]
+				a = parent[a]
+			while parent[b] != b:
+				parent[b] = parent[parent[b]]
+				b = parent[b]
+			if a != b:
+				parent[a] = b
 	var open := 0
-	for e in edges.keys():
-		if e[0] != e[1] and (int(edges[e]) != 1 or int(edges.get([e[1], e[0]], 0)) != 1):
+	for e: int in edges.keys():
+		var a := e / count
+		var b := e % count
+		if a != b and (int(edges[e]) != 1 or int(edges.get(b * count + a, 0)) != 1):
 			open += 1
-	var roots := {}
-	for p in parent.keys():
-		roots[_find(parent, p)] = true
-	return {"triangles": tris.size() / 3, "open_edges": open, "pieces": roots.size(), "volume": volume,
+	var pieces := 0
+	for i in count:
+		pieces += int(parent[i] == i)
+	return {"triangles": tris.size() / 3, "open_edges": open, "pieces": pieces, "volume": volume,
 		"low": low, "high": high}
 
 
@@ -192,28 +217,6 @@ static func check(tris: PackedVector3Array) -> Dictionary:
 ## 0.00005 mm apart, and rounding made them one.)
 static func _key(p: Vector3) -> Vector3:
 	return p
-
-
-static func _find(parent: Dictionary, p: Vector3) -> Vector3:
-	var root := p
-	while parent.get(root, root) != root:
-		root = parent[root]
-	while parent.get(p, p) != root:                   # every step on the way now points at the root
-		var next: Vector3 = parent[p]
-		parent[p] = root
-		p = next
-	return root
-
-
-static func _join(parent: Dictionary, a: Vector3, b: Vector3) -> void:
-	if not parent.has(a):
-		parent[a] = a
-	if not parent.has(b):
-		parent[b] = b
-	var ra := _find(parent, a)
-	var rb := _find(parent, b)
-	if ra != rb:
-		parent[ra] = rb
 
 
 # ------------------------------------------------------------------------------------------------- parts ---
