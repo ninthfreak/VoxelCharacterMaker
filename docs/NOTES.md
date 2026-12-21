@@ -6284,7 +6284,9 @@ speed); every finding was checked before it was fixed. Python geometry and the c
   Godot's import format and overrides the game's settings. Materials are the game's to load (its renderer notes
   read `Image.load_from_file("res://materials/...")` and make mipmaps); not checked here: in an exported game the
   PNG itself is not there unless the game's export includes it, only Godot's import of it.
-- The sweep sound shares one player a sound, so overlapping clacks change each other's pitch.
+- The sweep sound shares one player a sound, so overlapping clacks change each other's pitch. Left (owner,
+  2026-12: "your sounds don't really work, so there's still a lot of sound design to do"): to settle with the real
+  sounds (a few players a sound, each keeping its own pitch and loudness, is the likely fix).
 - ~~A wrong-typed section (a list where a table belongs) still makes the whole file fail to open~~: fixed next
   (owner: "Fix file sections next"). `GameFile.from_json` reads each section through `_table` / `_has_table`: one of
   the wrong kind is left out by name ("outfits"), an empty table standing for it, and a section whose absence means
