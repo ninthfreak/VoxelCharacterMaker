@@ -6326,7 +6326,13 @@ speed); every finding was checked before it was fixed. Python geometry and the c
     frame does not depend on the painting: it is drawn once and kept (`Portrait._frame`, the last six), and only
     its band is visited. A picture's framing: 10 to 26 ms down to about 2 to 11 (most of what is left is the
     engine's resize); the same bytes on 126 pictures. The rest of Keep is rendering, not chased.
-- To check: whether a `.json` in an exported game is still text (`json/keep_as_text` is this project's setting).
+- ~~To check: whether a `.json` in an exported game is still text~~: checked (owner: "Do the JSON check"). It is.
+  A scratch project with `sweep_icons.json` and Godot 4.7.2's defaults (text resources made binary on export),
+  exported as a pack (`--export-pack`, which needs no export templates) and run from it: the file is in the pack as
+  written, with or without `*.json` in the export's include filter, and `FileAccess.get_file_as_string` reads it
+  back and `JSON.parse_string` parses it: the conversion to binary leaves it alone.
+  The `json/keep_as_text` importer default in `project.godot` named a setting Godot 4.7.2 does not have
+  (the engine has no such string) and did nothing: taken out.
 
 **The checks themselves**:
 - *Fixed*: `check.py` compared only 6 of the 16 sections of `tests/lowpoly_expected.json` with a rebuild (held,

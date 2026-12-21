@@ -35,12 +35,6 @@ folder_colors={
 "res://tests/": "yellow"
 }
 
-[importer_defaults]
-
-json={
-"json/keep_as_text": true
-}
-
 [rendering]
 
 renderer/rendering_method="forward_plus"
