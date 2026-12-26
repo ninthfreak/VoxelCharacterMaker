@@ -43,8 +43,8 @@ expect(ok and patches == {"seat"}, f"the child's body is clean and on its clay; 
 path = lb.body_path(*lb.CHILD)
 disk = json.load(open(path)) if os.path.exists(path) else {}
 expect(disk == json.loads(json.dumps(lb.to_data(b))), f"{os.path.relpath(path, HERE)} is what a rebuild gives (run: python3 lowpoly/body.py)")
-expect(disk.get("head_scale") == lb.CHILD_HEAD and lb.body_data(lb.CHILD_ID) is lb.body_data(lb.CHILD_ID),
-       f"the file says the head is drawn at {lb.CHILD_HEAD:.0%}; the game reads it by the name '{lb.CHILD_ID}'")
+expect(disk.get("head_scale") == round(lb.HEAD_SIZE * lb.CHILD_HEAD, 6) and lb.body_data(lb.CHILD_ID) is lb.body_data(lb.CHILD_ID),
+       f"the file says the head is drawn at {lb.HEAD_SIZE * lb.CHILD_HEAD:.0%}; the game reads it by the name '{lb.CHILD_ID}'")
 
 print("== the head's size ==")
 w = ld.GameFile(game.game_path()) if game.available() else None
@@ -53,7 +53,7 @@ if w is None:
 else:
     tables = game.tables()
     styles = {st["name"]: st for st in tables["hair_parts"]["styles"]}
-    piv = np.array(b["pivots"]["head"], float); s = lb.CHILD_HEAD
+    piv = np.array(b["pivots"]["head"], float); s = b["head_scale"]
     HEADISH = {"head"} | set(ps.TAIL_BONES) | set(ps.HANG_BONES)
     for style in ("Ponytail", "Long, parted"):
         look = ld.dress(b, w, [], skin="tan", features=w.hair(styles[style]["chosen"]), hair="black")

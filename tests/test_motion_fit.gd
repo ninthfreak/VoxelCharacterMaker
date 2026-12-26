@@ -73,7 +73,7 @@ static func _ground(figure: LowpolyFigure) -> float:
 static func _under_ground(figure: LowpolyFigure, clip: Dictionary, key: int) -> float:
 	var pose := MotionClips.sample(clip, key / float(clip["rate"]))
 	var the_feet := LowpolyPose.feet(figure)
-	var t := LowpolyPose.stand(LowpolyPose.transforms(pose, figure.parts), pose, the_feet)
+	var t := LowpolyPose.stand(LowpolyPose.transforms(pose, figure.parts, figure.head_scale), pose, the_feet)
 	var low := INF
 	for k in figure.weights.size():
 		low = minf(low, LowpolyPose.bend(t, figure.point64(k), figure.weights[k])[2])

@@ -19,7 +19,8 @@ red/green color blind, dyslexic and has ADHD — see *Accessibility* under the e
 look as far as it would go, here and in earlier attempts of their own, and it kept ending short of the goal. Decided:
 
 - **Style:** low-poly figures at about the level of detail of Final Fantasy VII, without that game's variety of
-  character models.
+  character models. That game is one reference, not the reference (owner, 2026-12: "FF7 is *A* reference, not
+  *THE* reference").
 - **Bodies:** the same conventions (masculine and feminine, three builds each), **plus a "short" body for each**, to
   use for dwarfs; **and a third body type, androgynous** (owner, 2026-12: "for variety reasons"; "it should be a
   third body type"), with the same four builds. Twelve bodies, and any body in between them (below).
@@ -303,6 +304,13 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
   - **strong**: a smaller crown over a wide, heavy jaw;
   - **heart**: round's crown and brow, narrowing hard from the cheeks to a pointed chin brought forward (narrowing
     the bottom, not widening the top: "it currently just reads as 'big forehead'").
+- **Every head is drawn at 90%** (owner, 2026-12: "I think I'd like to scale all the heads to 90% of their current
+  size"; "Go for the 90%"). A figure was about 2.6 heads tall and is about 2.8 (a short one 2.25, now about 2.4).
+  The heads are still made at full size, as above; each body's file says how big its head is drawn
+  (`head_scale`, 0.9; the child's 0.81, 90% of an adult's), and the head and all that follows it (hair, hats,
+  glasses, masks, the ponytail and long hair) are drawn that much smaller about the head's pivot, as the child's
+  head was before. The top of the neck follows the head as far as its corners do (body file version 7;
+  `docs/NOTES.md` 4zzzzzzzzzzzzz).
 - **The face's lower outer corners are cut** (owner, 2026-12: "another pair of triangle facets to the head, in the
   outside lower corners of the face ... perfectly symmetrical and placed in the most logical place"). On every head a
   triangle facet runs from the face's side at the bottom of the ear (31) down to the face's bottom (29), where it is
@@ -573,10 +581,11 @@ placed in a crib. The child is made from the thin androgynous adult, its proport
 the existing heads, scaled, with nothing else changed. Wearing the adults' clothes would be a plus, worth some cost
 but not a lot; the owner expects them to fit if the body is built right. Nothing is ever tested on the child
 unless the work is about children or the owner asks (CLAUDE.md).
-What the owner chose from the mock-ups: the head at 90% ("90% head seems about right"), and a body de-sexualized
+What the owner chose from the mock-ups: the head at 90% ("90% head seems about right"; since every adult's head
+is drawn at 90% too, the child's is 81% of its file, 90% of an adult's), and a body de-sexualized
 "as much as possible": a flat, even front (no dome patch on the chest, plain rows as on the back) and a flatter
 seat (half as deep). The head and everything on it are made at full size and drawn at 90% about the head's pivot
-(the body file's `head_scale`; the rig scales the head's bone), so hair, hats, glasses and masks follow with no
+(the body file's `head_scale`, 0.81 since the adults' heads are drawn at 90%; the rig scales the head's bone), so hair, hats, glasses and masks follow with no
 rules of their own. Its neck keeps its full height and its shoulders are 15% broader than the rest would give, so
 that a strap (suspenders, overalls) has room beside the neck. The child has its own polygons, not the key bodies',
 and is not mixed with them. Built in
@@ -2023,15 +2032,18 @@ Features (roughly in priority order):
   - **The body:** the body the tab shows (any the sliders reach, short or not, at its scale), bare, standing at
     rest whatever pose is shown, its arms and feet merged with it into one closed solid. The neck is cut level where the head's flat
     underside meets it, and a peg 5 mm across stands 8 mm up from the cut, its top chamfered.
+  - **Both as the game draws them** (2026-12): the head at its size (90%, "Every head is drawn at 90%" in section
+    0), and the top of the neck drawn with it, so a head sits on a neck as wide as the game's.
   - **The head:** the head the tab shows, at the character's scale, bare (no hair; the face is color only and is not in it), merged with its
     ears (the character's own kind on the Character tab, the usual on the stand; a file name says "small_ears", "pointed_ears"), upright on its flat underside, with a hole up into it for the peg: 0.15 mm wider all round (0.2 on the
     first print), 0.5 mm deeper, its mouth chamfered, ending in a cone so it needs no supports.
   - The peg and the hole are at the same place under the head on every body, so any head fits any body: across at
-    the middle, in depth half a unit behind it, which leaves at least 2.47 mm of neck round the peg on every body.
-    **The peg and the hole are the same size at every scale**, so any head fits any body at any scale too; at 92%
-    the thinnest neck leaves 1.99 mm round the peg.
-  - **1:12, in millimeters**: an average body is 146 mm tall with its head at 100%, a short one 125 mm; at 108%,
-    158 mm and 135 mm. Any other size is the slicer's scaling. A file name says a scale that is not 0
+    the middle, in depth half a unit behind it, which leaves at least 2.12 mm of neck round the peg on every body
+    (2.47 before the heads were drawn at 90%, the neck's top with them). **The peg and the hole are the same size
+    at every scale**, so any head fits any body at any scale too; at 92% the thinnest neck leaves 1.65 mm round the
+    peg (1.99 before), about four lines of a 0.4 mm nozzle.
+  - **1:12, in millimeters**: an average body with its head on is 140 mm tall, a short one 119 mm; at 108%, 151 mm
+    and 129 mm (146 and 125 at 100% before the heads were drawn at 90%). Any other size is the slicer's scaling. A file name says a scale that is not 0
     (`body_masculine_heavy_scale-1_1-12.stl`, `head_diamond_scale+2_1-12.stl`). Axes as the asset files (section 2): it faces -y, z up, standing at 0.
   - Before writing, the editor checks the solid is closed, one piece and wound outward, and writes nothing if not.
   - Not built: poses, clothing, hair, color (STL has none). *(The voxel plan was .vox, STL with an edge-contact fix,

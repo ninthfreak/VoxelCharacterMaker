@@ -16,7 +16,7 @@ extends Node3D
 ## (The figure's feet stay on the ground and its parts keep their shape in every pose, since the scale is the same
 ## on every axis.)
 ##
-## The child's head (LowpolyFigure.head_scale, 0.9) is drawn smaller by its bone's scale, about its pivot; a
+## The head (LowpolyFigure.head_scale: 0.9, the child's 0.81) is drawn smaller by its bone's scale, about its pivot; a
 ## ponytail's bones are the head's children and follow. Long hair's bones follow the chest, so they are scaled too,
 ## about the head's pivot (_hair_origin): hair made at full size hangs at the head's size. LowpolyPose.transforms
 ## does the same in full precision.
@@ -810,7 +810,7 @@ func _rest_local(part: String) -> Transform3D:
 
 
 ## How big a bone draws what follows it, under its parent: the head and long hair's first bone at the figure's
-## head_scale (the child's), all else 1. A ponytail's bones and long hair's second follow theirs.
+## head_scale (0.9; the child's 0.81), all else 1. A ponytail's bones and long hair's second follow theirs.
 func _size(bone: String) -> float:
 	return figure.head_scale if bone == "head" or bone == "hang_top" else 1.0
 

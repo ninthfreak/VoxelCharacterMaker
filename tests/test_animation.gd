@@ -226,7 +226,7 @@ static func _ankle(t: TestReport, library: LowpolyLibrary) -> void:
 	for k in f.points.size():
 		var follows := (f.weights[k] as Dictionary).has("foot_L")
 		if not follows:
-			still = still and pts[k].distance_to(f.points[k]) < 1e-5
+			still = still and pts[k].distance_to(f.drawn_at_rest(k)) < 1e-5
 		elif toe < 0 or f.points[k].y < f.points[toe].y:
 			toe = k
 	t.check(still, "turning the left foot moves nothing that does not follow it (the shin above the ankle, the other foot)")
