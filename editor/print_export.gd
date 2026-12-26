@@ -19,8 +19,8 @@ extends RefCounted
 ##
 ## A character's scale (LowpolyAssembler.scale_of: 92% to 108%) makes the body and the head that much bigger or
 ## smaller, as the game draws it; the peg and the hole stay as they are, so any head still fits any body, at any
-## scale. At 92% the thinnest neck (the feminine slim's) leaves 1.65 mm round the peg (docs/NOTES.md); it was 1.99 mm
-## before the heads, and the neck's top with them, were drawn at 90%.
+## scale. At 92% the thinnest neck (the feminine slim's) leaves 1.90 mm round the peg (docs/NOTES.md): the heads, and
+## the neck's top with them, drawn at 90% took it from 1.99 to 1.65 mm, and the peg went from 5 to 4.5 mm across.
 ##
 ## The axes are the asset files' (SPEC.md section 2): x across (the figure's left is +x), y depth (it faces -y),
 ## z up; x = 0 and y = 0 at the figure's middle, the body's feet and the head's underside at z = 0.
@@ -40,9 +40,9 @@ const NECK_TOP := 26.0
 const HEAD_PIVOT := Vector2(12.0, 12.4)
 ## Where the peg stands, in depth (units; across it is at the middle). Of the places tried, the one that leaves the
 ## most wall round the peg on every body the sliders reach: at least 2.47 mm, on the feminine slim (docs/NOTES.md);
-## 2.12 mm since the neck's top is drawn with the head at 90% (not tried again).
+## 2.37 mm since the neck's top is drawn with the head at 90% and the peg is 4.5 mm across (the place not tried again).
 const PEG_Y := 12.5
-const PEG_RADIUS := 2.5             ## mm
+const PEG_RADIUS := 2.25            ## mm: 4.5 across (5 until 2026-12: the owner chose more wall once the heads were drawn at 90%)
 const PEG_HEIGHT := 8.0             ## mm, above the neck
 const PEG_CHAMFER := 0.5            ## mm, round the peg's top
 ## The gap round the peg in its hole (mm): the hole is this much wider all round. 0.2 for the first print; the owner

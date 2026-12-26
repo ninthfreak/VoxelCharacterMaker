@@ -6381,8 +6381,9 @@ heads are bad for the look, then "Go for the 90%. And for the record, FF7 is *A*
   head sits on a neck as wide as the game's. A body with its head on is 140 mm tall, a short one 119 (146 and
   125 before). The peg and hole are as they were. The least neck round the peg is 2.12 mm at 100% (was 2.47) and
   **1.65 mm at 92%** (was 1.99), both on the feminine slim: about four lines of a 0.4 mm nozzle. The test's floor
-  went from 1.9 to 1.6 mm. If it prints weak, the peg could go from 5 mm across to 4.5, which gives 0.25 mm more
-  wall all round. *Weak spot:* under the heart head the heavy neck stands out about 0.35 mm each side at 1:12
+  went from 1.9 to 1.6 mm. Asked whether to keep the 5 mm peg or thin it to 4.5, the owner: "Thin peg to 4.5 mm".
+  With it the least neck is **2.37 mm at 100% and 1.90 mm at 92%**, and the test's floor is 1.85 mm. The hole is
+  4.8 mm across (0.15 mm wider all round, as before); the peg's place was not tried again. *Weak spot:* under the heart head the heavy neck stands out about 0.35 mm each side at 1:12
   (0.07 before).
 - Checks: `check.py` on the twelve key bodies passes (its rest check now expects the head drawn at its size);
   the Godot suite passes, five tests that assumed a full-size head now expecting the drawn one; the child's

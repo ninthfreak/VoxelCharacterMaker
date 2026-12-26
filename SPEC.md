@@ -2031,17 +2031,17 @@ Features (roughly in priority order):
   each a native save dialog and an STL file (`editor/print_export.gd`).
   - **The body:** the body the tab shows (any the sliders reach, short or not, at its scale), bare, standing at
     rest whatever pose is shown, its arms and feet merged with it into one closed solid. The neck is cut level where the head's flat
-    underside meets it, and a peg 5 mm across stands 8 mm up from the cut, its top chamfered.
+    underside meets it, and a peg 4.5 mm across stands 8 mm up from the cut, its top chamfered (5 mm until the heads
+    were drawn at 90%: the owner chose the thinner peg for more neck round it, 2026-12).
   - **Both as the game draws them** (2026-12): the head at its size (90%, "Every head is drawn at 90%" in section
     0), and the top of the neck drawn with it, so a head sits on a neck as wide as the game's.
   - **The head:** the head the tab shows, at the character's scale, bare (no hair; the face is color only and is not in it), merged with its
     ears (the character's own kind on the Character tab, the usual on the stand; a file name says "small_ears", "pointed_ears"), upright on its flat underside, with a hole up into it for the peg: 0.15 mm wider all round (0.2 on the
     first print), 0.5 mm deeper, its mouth chamfered, ending in a cone so it needs no supports.
   - The peg and the hole are at the same place under the head on every body, so any head fits any body: across at
-    the middle, in depth half a unit behind it, which leaves at least 2.12 mm of neck round the peg on every body
-    (2.47 before the heads were drawn at 90%, the neck's top with them). **The peg and the hole are the same size
-    at every scale**, so any head fits any body at any scale too; at 92% the thinnest neck leaves 1.65 mm round the
-    peg (1.99 before), about four lines of a 0.4 mm nozzle.
+    the middle, in depth half a unit behind it, which leaves at least 2.37 mm of neck round the peg on every body. **The peg and the hole are the same size
+    at every scale**, so any head fits any body at any scale too; at 92% the thinnest neck leaves 1.90 mm round the
+    peg.
   - **1:12, in millimeters**: an average body with its head on is 140 mm tall, a short one 119 mm; at 108%, 151 mm
     and 129 mm (146 and 125 at 100% before the heads were drawn at 90%). Any other size is the slicer's scaling. A file name says a scale that is not 0
     (`body_masculine_heavy_scale-1_1-12.stl`, `head_diamond_scale+2_1-12.stl`). Axes as the asset files (section 2): it faces -y, z up, standing at 0.

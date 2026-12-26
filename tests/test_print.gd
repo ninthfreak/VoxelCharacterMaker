@@ -8,9 +8,9 @@ extends RefCounted
 
 const FILE_PATH := "user://test_print.stl"
 ## The least neck round the peg, on any body at any scale (mm): a wall this thick prints as several lines of a 0.4 mm
-## nozzle. It was 2.0 until the scale: at 92% the feminine slim leaves 1.99 (2.47 at 100%); 1.9 until the heads were
-## drawn at 90% (2026-12), the neck's top with them: 1.65 there now (about four lines).
-const WALL := 1.6
+## nozzle. It was 2.0 until the scale: at 92% the feminine slim leaves 1.99 (2.47 at 100%). The heads drawn at 90%
+## (2026-12), the neck's top with them, left 1.65 there with a 5 mm peg; the peg is 4.5 mm since, which leaves 1.90.
+const WALL := 1.85
 
 
 static func run(t: TestReport, library: LowpolyLibrary) -> void:
