@@ -2106,6 +2106,13 @@ concerned about security for it right now, so let the connections be simple."; d
 
 ## 9. Runtime
 
+**What the game copies stands on its own** (2026-12). The game copies `core/` and `runtime/` (and the assets they
+read), never `editor/`, so nothing in those two names an editor class or loads from `editor/`: code shared by both
+lives in `core/` and the editor calls it there. A single call from `core/object_glb.gd` into the editor's
+`BlockThumb` once stopped the game's player from compiling. Two checks hold it: `TestLayers` in the Godot suite names
+any such use, and `tests/run.sh` copies the two folders into an empty project and compiles every script there
+(`tests/game_copy_compiles.gd`).
+
 *The game now draws one skinned mesh that bends at its joints, plus its hanging cloth as a second skinned mesh on the
 same skeleton, which has nine cloth bones besides the seventeen parts (`runtime/lowpoly_rig.gd`; section 0). The voxel runtime below was removed in phase 5.*
 
