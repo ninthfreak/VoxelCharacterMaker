@@ -57,6 +57,7 @@ func _initialize() -> void:
 	# Ordered so a foundational failure is reported before what it would break.
 	TestAxes.run(_report, _library)
 	TestGameFile.run(_report)
+	TestLayers.run(_report)
 	TestBlocks.run(_report)
 	TestObjects.run(_report)
 	TestSweepSign.run(_report)

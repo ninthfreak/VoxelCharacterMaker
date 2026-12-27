@@ -165,5 +165,7 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
 - `lowpoly/` reads the game's game file, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
   do not copy those tables into Python.
 - Before showing any generated mesh, run its geometry check and look at every part of it at full size.
+- `core/` and `runtime/` are what the game copies: they never name an editor class or load from `editor/` (SPEC.md
+  section 9; `TestLayers`, and `tests/run.sh` compiles the two folders on their own).
 - Tests run headless (`tests/run.sh`, or `godot --headless --path . --script res://tests/run_tests.gd`); every
   check that can be automated should be.

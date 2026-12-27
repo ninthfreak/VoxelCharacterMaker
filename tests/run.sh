@@ -72,6 +72,22 @@ if grep -q "SCRIPT ERROR" "$LOG"; then
 fi
 rm -f "$LOG"
 
+# What the game copies (core/ and runtime/) must compile on its own, without editor/: copied into an empty project,
+# imported, and every script loaded (tests/game_copy_compiles.gd).
+echo
+echo "== the game's copy compiles on its own =="
+COPY="$(mktemp -d)"
+cp -r core runtime "$COPY"/
+cp tests/game_copy_compiles.gd "$COPY"/
+printf 'config_version=5\n\n[application]\nconfig/name="game copy"\n' > "$COPY/project.godot"
+set +e
+"$GODOT_BIN" --headless --path "$COPY" --import >/dev/null 2>&1
+"$GODOT_BIN" --headless --path "$COPY" --script res://game_copy_compiles.gd 2>&1 | grep -E "compile|Parse Error|not declared"
+CSTATUS=${PIPESTATUS[0]}
+set -e
+if [ "$CSTATUS" != "0" ]; then STATUS=1; fi
+rm -rf "$COPY"
+
 # The portraits' painting needs a renderer, which a headless run has none of: it runs on its own under xvfb-run where
 # that is installed (with the software Vulkan driver in a container: README, "Looking at it"), and is skipped otherwise.
 if command -v xvfb-run >/dev/null 2>&1; then

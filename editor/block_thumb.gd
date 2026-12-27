@@ -28,21 +28,11 @@ static func of(it: GarmentItem) -> Texture2D:
 	return _cache[key]
 
 
-## The colors an object is drawn in: its first palette's, by role (a role without one is gray).
-static func colors_of(it: GarmentItem) -> Dictionary:
-	var out := {}
-	var palette: Dictionary = it.palettes.get(it.first_palette(), {})
-	for role in it.roles:
-		var name := String(palette.get(role, ""))
-		out[role] = GameColors.color(name) if GameColors.has(name) else Color8(150, 150, 150)
-	return out
-
-
 ## Its faces in Godot's axes and meters, each with its color: a block's gray (a block has none), an object's its
 ## first palette's.
 static func _faces(it: GarmentItem) -> Array:
 	var out: Array = []
-	for q in HeldItemShape.polygons(it, colors_of(it) if it.is_object() else {}):
+	for q in HeldItemShape.polygons(it, ObjectGlb.colors_of(it) if it.is_object() else {}):
 		var flat: PackedFloat64Array = q["pts"]
 		var pts := PackedVector3Array()
 		for k in flat.size() / 3:

@@ -6389,6 +6389,23 @@ heads are bad for the look, then "Go for the 90%. And for the record, FF7 is *A*
   the Godot suite passes, five tests that assumed a full-size head now expecting the drawn one; the child's
   checks were not run (CLAUDE.md).
 
+## 4zzzzzzzzzzzzzz. The game's copy did not compile (reported from the game, 2026-12)
+
+The game's own Claude session found that its copy of `core/` stopped compiling: `core/object_glb.gd` called
+`BlockThumb.colors_of`, and `BlockThumb` is in `editor/`, which the game does not copy. It came in with objects,
+step 1 (3340ee0). One failed script fails every script that leans on it, the game's player among them. The
+session reported it rather than fix it in the game (CLAUDE.md there says to fix it here).
+
+- `colors_of` (an object's first palette's colors, by role) moved to `ObjectGlb`, in `core/`; `BlockThumb` calls
+  it there. The same lines, nothing else changed.
+- Two checks, so it does not come back. `TestLayers` (the Godot suite) reads every class name in `editor/` and fails
+  if any is used in the code (not the comments) of `core/` or `runtime/`, or if they load from `editor/`.
+  `tests/run.sh` copies `core/` and `runtime/` alone into an empty project, imports it and loads every script
+  (`tests/game_copy_compiles.gd`): 60 scripts, all compile. Both were tried with the old call put back, and both
+  failed on it.
+- Comments in `core/` still name editor classes in places (`HowCommon` in `core/archetype.gd`); they do not compile,
+  so they are left.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
