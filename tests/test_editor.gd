@@ -3512,7 +3512,7 @@ static func _print_export(t: TestReport, ed: CharacterEditor) -> void:
 	var offered := ed._export_dialog.current_file
 	ed._export_dialog.hide()
 	t.check(offered == "body_type30_build85_scale+2_1-12.stl" and ed.export_for_printing("body", path)
-		and ed.status_hint().begins_with("Wrote test_print_body.stl: 1:12, 106 mm tall"),
+		and ed.status_hint().begins_with("Wrote test_print_body.stl: 1:12, 105 mm tall"),
 		"at scale +2 the body is 8% bigger (its peg as it is), and the file says the scale", "%s / %s" % [offered, ed.status_hint()])
 	ed.show_tab("Clothes")
 	ed.clothes.body_values_chosen(100, 100, false)

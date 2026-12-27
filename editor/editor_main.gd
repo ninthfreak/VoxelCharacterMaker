@@ -836,7 +836,7 @@ func export_for_printing(what: String, path: String) -> bool:
 	var head := library.head(String(shown[1]), String(shown[3]))
 	var step := int(shown[2])
 	var size := LowpolyAssembler.scale_of(step)
-	var tris := PrintExport.body_solid(body, size) if what == "body" else PrintExport.head_solid(head, size)
+	var tris := PrintExport.body_solid(body, size) if what == "body" else PrintExport.head_solid(head, size, body.head_scale)
 	var made := PrintExport.check(tris)
 	if tris.is_empty() or int(made["open_edges"]) != 0 or int(made["pieces"]) != 1 or float(made["volume"]) <= 0.0:
 		_message("Could not make one closed solid of the %s, so nothing was written. (%d open edges, %d pieces)" \

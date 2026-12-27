@@ -14,9 +14,13 @@ extends RefCounted
 ##   peg (FIT), a little deeper, chamfered at its mouth, and ending in a cone so it prints with no supports inside.
 ## The peg and the hole are at the same place under the head on every body, so any head fits any body.
 ##
+## Both are as the game draws them: the head at its size (LowpolyLibrary.Body.head_scale, 90%) about the head's
+## pivot, and the top of the neck with it, as much as each corner of it follows the head.
+##
 ## A character's scale (LowpolyAssembler.scale_of: 92% to 108%) makes the body and the head that much bigger or
 ## smaller, as the game draws it; the peg and the hole stay as they are, so any head still fits any body, at any
-## scale. At 92% the thinnest neck (the feminine slim's) leaves 1.99 mm round the peg (2.47 at 100%; docs/NOTES.md).
+## scale. At 92% the thinnest neck (the feminine slim's) leaves 1.90 mm round the peg (docs/NOTES.md): the heads, and
+## the neck's top with them, drawn at 90% took it from 1.99 to 1.65 mm, and the peg went from 5 to 4.5 mm across.
 ##
 ## The axes are the asset files' (SPEC.md section 2): x across (the figure's left is +x), y depth (it faces -y),
 ## z up; x = 0 and y = 0 at the figure's middle, the body's feet and the head's underside at z = 0.
@@ -31,10 +35,14 @@ const MM := 1000.0 / FigureAxes.UNITS_PER_METER / SCALE
 ## The heads' flat underside, in a body's units: the height of the top of the neck on every body but a short one,
 ## which has its head lower by its head_raise.
 const NECK_TOP := 26.0
+## Where a head is drawn smaller about (head_solid), across and in depth: the head's pivot in every body file. In
+## height the head is drawn smaller about its underside, which stays at 0.
+const HEAD_PIVOT := Vector2(12.0, 12.4)
 ## Where the peg stands, in depth (units; across it is at the middle). Of the places tried, the one that leaves the
-## most wall round the peg on every body the sliders reach: at least 2.47 mm, on the feminine slim (docs/NOTES.md).
+## most wall round the peg on every body the sliders reach: at least 2.47 mm, on the feminine slim (docs/NOTES.md);
+## 2.37 mm since the neck's top is drawn with the head at 90% and the peg is 4.5 mm across (the place not tried again).
 const PEG_Y := 12.5
-const PEG_RADIUS := 2.5             ## mm
+const PEG_RADIUS := 2.25            ## mm: 4.5 across (5 until 2026-12: the owner chose more wall once the heads were drawn at 90%)
 const PEG_HEIGHT := 8.0             ## mm, above the neck
 const PEG_CHAMFER := 0.5            ## mm, round the peg's top
 ## The gap round the peg in its hole (mm): the hole is this much wider all round. 0.2 for the first print; the owner
@@ -52,12 +60,13 @@ const _SUBTRACT := CSGShape3D.OPERATION_SUBTRACTION
 ## The body as one solid, peg and all: triangles, three points each, in mm, wound outward (counter-clockwise seen
 ## from outside). `size`: the character's scale (1.0 as made). Empty if the merge gave nothing.
 static func body_solid(body: LowpolyLibrary.Body, size: float = 1.0) -> PackedVector3Array:
+	var drawn := drawn_body(body)
 	var shells := {}                                   # the skin, the arms, the feet: each a closed shell
 	for poly in body.polygons:
 		var piece := String(poly["piece"])
 		if not shells.has(piece):
 			shells[piece] = PackedVector3Array()
-		_fan(shells[piece], body.points64, poly["corners"], MM * size)
+		_fan(shells[piece], drawn, poly["corners"], MM * size)
 	var ops: Array = []
 	for piece in shells.keys():
 		ops.append([_UNION, shells[piece]])
@@ -68,14 +77,18 @@ static func body_solid(body: LowpolyLibrary.Body, size: float = 1.0) -> PackedVe
 
 
 ## The head as one solid, ears and all, with the hole for the peg: triangles in mm, wound outward, upright, its
-## underside at height 0. `size`: the character's scale (1.0 as made); the hole is the same at any.
-static func head_solid(head: LowpolyLibrary.Head, size: float = 1.0) -> PackedVector3Array:
+## underside at height 0. `size`: the character's scale (1.0 as made); `head_scale`: how big the head is drawn (the
+## body's, LowpolyLibrary.Body.head_scale), about HEAD_PIVOT and its underside. The hole is the same at any.
+static func head_solid(head: LowpolyLibrary.Head, size: float = 1.0, head_scale: float = 1.0) -> PackedVector3Array:
+	var drawn := PackedFloat64Array()
+	drawn.resize(head.points64.size())
+	for k in head.points64.size() / 3:
+		drawn[3 * k] = HEAD_PIVOT.x + (head.points64[3 * k] - HEAD_PIVOT.x) * head_scale
+		drawn[3 * k + 1] = HEAD_PIVOT.y + (head.points64[3 * k + 1] - HEAD_PIVOT.y) * head_scale
+		drawn[3 * k + 2] = (head.points64[3 * k + 2] - NECK_TOP) * head_scale
 	var ops: Array = []
-	for shell in _shells(head.points64, head.polygons, MM * size):   # the head, and each ear, pushed into its side
-		var moved := PackedVector3Array()
-		for p in shell:
-			moved.append(p - Vector3(0.0, 0.0, NECK_TOP * MM * size))
-		ops.append([_UNION, moved])
+	for shell in _shells(drawn, head.polygons, MM * size):           # the head, and each ear, pushed into its side
+		ops.append([_UNION, shell])
 	ops.append([_SUBTRACT, hole()])
 	return _merge(ops)
 
@@ -83,7 +96,24 @@ static func head_solid(head: LowpolyLibrary.Head, size: float = 1.0) -> PackedVe
 ## The height of the cut at the top of the body's neck, in mm: where the head's underside is on this body, at this
 ## scale.
 static func neck_cut(body: LowpolyLibrary.Body, size: float = 1.0) -> float:
-	return (NECK_TOP + body.head_raise) * MM * size
+	var pivot := float(body.parts["head"]["pivot64"][2])
+	return (pivot + (NECK_TOP + body.head_raise - pivot) * body.head_scale) * MM * size
+
+
+## The body's corners where the game draws them at rest (as LowpolyFigure.drawn_at_rest): each corner's share that
+## follows the head drawn at the head's size about its pivot; in the files' units.
+static func drawn_body(body: LowpolyLibrary.Body) -> PackedFloat64Array:
+	if body.head_scale == 1.0:
+		return body.points64
+	var hp: PackedFloat64Array = body.parts["head"]["pivot64"]
+	var out := body.points64.duplicate()
+	for k in body.points64.size() / 3:
+		var share := float((body.shares[k] as Dictionary).get("head", 0.0))
+		if share == 0.0:
+			continue
+		for a in 3:
+			out[3 * k + a] += share * (hp[a] + (body.points64[3 * k + a] - hp[a]) * body.head_scale - body.points64[3 * k + a])
+	return out
 
 
 ## The peg, standing up from the cut at `cut` (mm), from a millimeter under it. The corners of its sides are at

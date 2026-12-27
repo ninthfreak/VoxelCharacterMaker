@@ -17,8 +17,8 @@ var ears := ""
 ## how much bigger than its files it is drawn: the character's scale (LowpolyAssembler.scale_of). Every corner,
 ## pivot and length here stays as the files have it; the rig draws the whole figure this much bigger, evenly.
 var scale := 1.0
-## how big the head is drawn, about its pivot: the body's (LowpolyLibrary.Body.head_scale; 0.9 on the child, 1
-## otherwise). The head and all that follows it are made here at full size; the rig and LowpolyPose draw them smaller.
+## how big the head is drawn, about its pivot: the body's (LowpolyLibrary.Body.head_scale; 0.9, and 0.81 on the
+## child). The head and all that follows it are made here at full size; the rig and LowpolyPose draw them smaller.
 var head_scale := 1.0
 ## every corner, in the asset files' units
 var points := PackedVector3Array()

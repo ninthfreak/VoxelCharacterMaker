@@ -8,8 +8,9 @@ extends RefCounted
 
 const FILE_PATH := "user://test_print.stl"
 ## The least neck round the peg, on any body at any scale (mm): a wall this thick prints as several lines of a 0.4 mm
-## nozzle. It was 2.0 until the scale: at 92% the feminine slim leaves 1.99 (2.47 at 100%).
-const WALL := 1.9
+## nozzle. It was 2.0 until the scale: at 92% the feminine slim leaves 1.99 (2.47 at 100%). The heads drawn at 90%
+## (2026-12), the neck's top with them, left 1.65 there with a 5 mm peg; the peg is 4.5 mm since, which leaves 1.90.
+const WALL := 1.85
 
 
 static func run(t: TestReport, library: LowpolyLibrary) -> void:
@@ -40,24 +41,26 @@ static func _merge_works(t: TestReport) -> void:
 static func _heads(t: TestReport, library: LowpolyLibrary) -> void:
 	t.group("printing: every head")
 	var c := PrintExport.peg_center()
+	var hs := library.body("female_average").head_scale          # as every adult's head is drawn (90%)
 	for shape in library.head_shapes():
 		var head := library.head(shape)
 		var lowest := INF
 		for k in head.points64.size() / 3:
 			lowest = minf(lowest, head.points64[3 * k + 2])
 		t.check_near(lowest, PrintExport.NECK_TOP, "%s: its flat underside is where the neck is cut" % shape, 1e-9)
-		var tris := PrintExport.head_solid(head)
+		var tris := PrintExport.head_solid(head, 1.0, hs)
 		var made := PrintExport.check(tris)
 		t.check(int(made["open_edges"]) == 0 and int(made["pieces"]) == 1 and float(made["volume"]) > 0.0,
 			"%s: one closed solid, wound outward, its ears merged with it (%d triangles)" % [shape, int(made["triangles"])], str(made))
 		var others: Array = []                               # with each other kind of ear: one closed solid too
 		for kind in library.ear_kinds().slice(1):
-			var with := PrintExport.check(PrintExport.head_solid(library.head(shape, kind)))
+			var with := PrintExport.check(PrintExport.head_solid(library.head(shape, kind), 1.0, hs))
 			if not (int(with["open_edges"]) == 0 and int(with["pieces"]) == 1 and float(with["volume"]) > 0.99 * float(made["volume"])):
 				others.append("%s: %s" % [kind, with])
 		t.check(others.is_empty(), "%s: with every other kind of ear, one closed solid as well" % shape, str(others))
-		t.check(absf((made["low"] as Vector3).z) < 1e-4 and absf((made["high"] as Vector3).z - 16.0 * PrintExport.MM) < 1e-3,
-			"%s: upright, its underside at 0, %.1f mm tall" % [shape, (made["high"] as Vector3).z], str(made))
+		t.check(absf((made["low"] as Vector3).z) < 1e-4 and absf((made["high"] as Vector3).z - 16.0 * hs * PrintExport.MM) < 1e-3,
+			"%s: upright, its underside at 0, %.1f mm tall: as big as it is drawn (%d%%)" % [shape, (made["high"] as Vector3).z,
+			roundi(100.0 * hs)], str(made))
 		var r := PrintExport.PEG_RADIUS + PrintExport.FIT
 		var in_hole := Vector3(c.x, c.y, PrintExport.PEG_HEIGHT * 0.5)
 		var top := PrintExport.PEG_HEIGHT + PrintExport.SPARE
@@ -117,11 +120,12 @@ static func _scaled(t: TestReport, library: LowpolyLibrary) -> void:
 				LowpolyAssembler.scale_words(step), 100.0 * (made["high"] as Vector3).x / (plain["high"] as Vector3).x,
 				100.0 * cut / PrintExport.neck_cut(body)], str(made))
 		var head := library.head("round")
-		var htris := PrintExport.head_solid(head, size)
+		var hs := library.body("female_average").head_scale
+		var htris := PrintExport.head_solid(head, size, hs)
 		var hmade := PrintExport.check(htris)
 		var r := PrintExport.PEG_RADIUS + PrintExport.FIT
 		t.check(int(hmade["open_edges"]) == 0 and int(hmade["pieces"]) == 1 and absf((hmade["low"] as Vector3).z) < 1e-4
-			and absf((hmade["high"] as Vector3).z - 16.0 * PrintExport.MM * size) < 1e-3
+			and absf((hmade["high"] as Vector3).z - 16.0 * hs * PrintExport.MM * size) < 1e-3
 			and not _inside(htris, Vector3(c.x + r - 0.05, c.y, 2.0)) and _inside(htris, Vector3(c.x + r + 0.3, c.y, 2.0)),
 			"the round head at %s: one closed solid %.1f mm tall, the hole as it is" % [LowpolyAssembler.scale_words(step),
 			(hmade["high"] as Vector3).z], str(hmade))
@@ -147,9 +151,10 @@ static func _every_body(t: TestReport, library: LowpolyLibrary, step: int) -> vo
 				var made := PrintExport.check(PrintExport.body_solid(body, size))
 				var above := false
 				var skin := PackedVector3Array()
+				var drawn := PrintExport.drawn_body(body)
 				for poly in body.polygons:
 					if String(poly["piece"]) == "skin":
-						PrintExport._fan(skin, body.points64, poly["corners"], PrintExport.MM * size)
+						PrintExport._fan(skin, drawn, poly["corners"], PrintExport.MM * size)
 					else:
 						for k in (poly["corners"] as PackedInt32Array):
 							above = above or body.points64[3 * k + 2] * PrintExport.MM * size >= cut

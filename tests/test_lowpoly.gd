@@ -219,8 +219,8 @@ static func _rig(t: TestReport, library: LowpolyLibrary) -> void:
 	var still := rig.posed_points({})
 	var moved := 0.0
 	for k in still.size():
-		moved = maxf(moved, still[k].distance_to(f.points[k]))
-	t.check(moved < 1e-4, "standing still, every corner is where the files put it", "moved %f" % moved)
+		moved = maxf(moved, still[k].distance_to(f.drawn_at_rest(k)))
+	t.check(moved < 1e-4, "standing still, every corner is where the files put it (the head drawn at its size)", "moved %f" % moved)
 
 	# The skeleton must turn the bones as the rig works them out, or what is drawn and what is picked would differ.
 	rig.apply_pose(Poses.SITTING)
@@ -616,7 +616,9 @@ static func _tail_in_the_rig(t: TestReport, library: LowpolyLibrary, game_file: 
 		long_rig.build(g)
 		var s := long_rig.hair_spring
 		var still := true
-		var chest := long_rig.skinning()["chest"] as Transform3D
+		var hs := g.head_scale                       # in the chest's place, at the head's size about its pivot
+		var hp := FigureAxes.pivot_to_godot(Vec64.to_vector3((g.parts["head"] as Dictionary)["pivot64"]))
+		var chest := (long_rig.skinning()["chest"] as Transform3D) * Transform3D(Basis.from_scale(Vector3.ONE * hs), hp * (1.0 - hs))
 		for bone in LowpolyHair.HANG_BONES:
 			still = still and (long_rig.skinning()[bone] as Transform3D).is_equal_approx(chest)
 		t.check(g.hang.size() == 9 and on.has("hang_top") and on.has("hang_mid") and not chest_in_hair

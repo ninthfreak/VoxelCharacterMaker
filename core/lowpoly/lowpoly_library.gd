@@ -25,7 +25,11 @@ extends RefCounted
 ##
 ## **The child** (owner, 2026-12; SPEC.md section 0, "Children") is one more body, by the name "child", in its own file
 ## (body_child.json). It is not a key body and is not mixed with them: it has its own polygons. Its head is any head,
-## drawn at head_scale (90%) about the head's pivot (LowpolyPose.transforms, LowpolyRig).
+## drawn smaller still (81%: 90% of an adult's).
+##
+## **Every head is drawn smaller than it is made** (owner, 2026-12: 90%): each body's file says how much (head_scale),
+## and the head and all that follows it are drawn that much smaller about the head's pivot (LowpolyPose.transforms,
+## LowpolyRig).
 ##
 ## This class is the only place that knows the low-poly file names.
 
@@ -89,7 +93,7 @@ class Body extends RefCounted:
 	var heights64: Dictionary = {}
 	## how far the head from the head library is moved to sit on this body's neck (0 but on a short body)
 	var head_raise := 0.0
-	## how big the head is drawn, about its pivot: 1 but on the child (its file's head_scale)
+	## how big the head is drawn, about its pivot (its file's head_scale): 0.9, and 0.81 on the child
 	var head_scale := 1.0
 	## the child's body (LowpolyLibrary.CHILD)
 	var child := false
@@ -385,6 +389,7 @@ func _mix(body_type: int, body_build: int, short: bool) -> Body:
 		b.heights64[band] = h
 	b.head_raise = _mix_numbers(func(k: Body) -> PackedFloat64Array: return PackedFloat64Array([k.head_raise]),
 		body_type, body_build, short)[0]
+	b.head_scale = base.head_scale                     # the same in every key body
 	return b
 
 

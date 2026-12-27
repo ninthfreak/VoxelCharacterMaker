@@ -66,6 +66,13 @@ import body as lb, pose as ps, heads as hd, dress as ld, specials as sp, hang, g
 failed = []
 
 
+def as_drawn(b, q):
+    """A bare polygon's corners where the figure draws them standing still: each corner's share that follows the
+    head drawn at the head's size about its pivot (pose.transforms; LowpolyFigure.drawn_at_rest)."""
+    hs = b.get("head_scale", 1.0); hp = np.array(b["pivots"]["head"], float)
+    return np.array([p + w.get("head", 0.0) * (hp + (p - hp) * hs - p) for p, w in zip(q["pts"], q["shares"])])
+
+
 def expect(ok, what):
     print(("  ok    " if ok else "  FAIL  ") + what)
     if not ok: failed.append(what)
@@ -123,7 +130,8 @@ for sex, build_name in lb.BODIES:
     bare = [dict(pts=r["pts"], rgb=(0, 0, 0), part=r["part"], piece=r["piece"],
                  shares=[b["shares"][lb.share_key(r["piece"], v)] for v in r["pts"]]) for r in b["polys"]]
     still = ps.posed_bend(b, bare, ps.REST)
-    expect(all(np.allclose(p, q["pts"]) for (p, _), q in zip(still, bare)), "standing still, the bending skin is the body as built")
+    expect(all(np.allclose(p, as_drawn(b, q)) for (p, _), q in zip(still, bare)),
+           "standing still, the bending skin is the body as built (the head and the neck as far as it follows it at the head's size)")
     moved = ps.posed_bend(b, bare, ps.BIG)
     whole = all(np.isfinite(p).all() for p, _ in moved)
     stretch = max(float(np.linalg.norm(p[i] - p[(i + 1) % len(p)])) for p, _ in moved for i in range(len(p)))
@@ -207,7 +215,7 @@ for body_id in between:
                  shares=[b["shares"].get(lb.share_key(r["piece"], v), {r["part"]: 1.0}) for v in r["pts"]]) for r in b["polys"]]
     still = ps.posed_bend(b, bare, ps.REST); moved = ps.posed_bend(b, bare, ps.BIG)
     stretch = max(float(np.linalg.norm(p[i] - p[(i + 1) % len(p)])) for p, _ in moved for i in range(len(p)))
-    expect(ok and seam <= 0.5 and all(np.allclose(p, q["pts"]) for (p, _), q in zip(still, bare)) and all(np.isfinite(p).all() for p, _ in moved)
+    expect(ok and seam <= 0.5 and all(np.allclose(p, as_drawn(b, q)) for (p, _), q in zip(still, bare)) and all(np.isfinite(p).all() for p, _ in moved)
            and stretch < 9.0,
            f"{body_id}: geometry and regions as a key body's (no twisted polygon, no open edge, all its regions, every polygon in its band); the side seam "
            f"within half a unit of each ring's center ({seam:.2f}); standing still it is the body as mixed; in a big move no corner flies off ({stretch:.1f})")
@@ -1432,8 +1440,9 @@ def aim_on(body_id):
     (Ap, tp), (Ah, th) = T["pelvis"], T["head"]
     A, t = r["item"]
     into = sum(inside_mesh(tris, np.linalg.solve(Ah, Ap @ (A @ q + t) + tp - th)) for q in rifle_edges)
-    # The rule's limits (80, 15, 85, 60, 25) are costs, not walls: a stretched arm leans on them by a degree or two.
-    within = all(abs(j[0]) <= 82.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0 and abs(j[4]) <= 27.0
+    # The rule's limits (80, 15, 85, 60, 25) are costs, not walls: a stretched arm leans on them by a degree or two, and
+    # by up to four on a slim body since the heads were drawn at 90% (2026-12: the eye, and the sight, lower).
+    within = all(abs(j[0]) <= 85.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0 and abs(j[4]) <= 29.0
                  for j in r["joints"].values())
     worst = [max(abs(j[i]) for j in r["joints"].values()) for i in (0, 2, 3, 4)]
     return (r["miss"][0] <= 0.3 and r["miss"][1] <= 0.25 and within and into <= len(rifle_edges) // 400,
