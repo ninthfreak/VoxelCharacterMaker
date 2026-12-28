@@ -6426,6 +6426,24 @@ session reported it rather than fix it in the game (CLAUDE.md there says to fix 
 - **The list** is in columns (two at the editor's starting window size), picture and name, so the page's buttons
   stay in sight when there are many materials.
 
+## 4zzzzzzzzzzzzzzzz. The starter textures drawn (owner, 2026-12)
+
+`tools/starter_textures.py` draws the old set's 28 anew: 128 pixels a meter for the old 32, 4 m before a repeat for
+the old 1 m, real sizes, the old colors. The owner's words are in SPEC.md 7.9. What came before: the 64 colors
+("These are worse"), then 32 pixel ones ("small and uniform like bricks").
+
+- **Real sizes used**: brick 7.7 by 22 cm with its joint (13 rows a meter, so a block's top lands on a joint);
+  concrete block 40 by 20; cut stone in 25 cm courses; board 14 cm wide, 1 to 3 m long; roof slate 20 cm showing;
+  steel plate 2 by 1 m; corrugation 8 cm; cobble 8 to 25 cm; gravel 2 to 5; leaves 5 to 9.
+- **No light painted in**, but for corrugated steel, whose waves are only seen as light and dark bands (the same
+  from both sides, so no light's direction).
+- **Weak spots**: steel-rusted, stone-block and the ores still show their repeat over 12 m if looked for. Copper's
+  flecks are oranger than the old ones, which could not be told from the rock.
+- **For when they go in the editor**: `editor/block_look.gd` samples with `filter_nearest_mipmap` where the game's
+  plan has `filter_linear_mipmap`; with nearest, far brick rows come out uneven. The blocks' own shade (Variation)
+  shows as squares on snow and sand: start those at none. All 28 are 6.3 MB, which every game file that starts with
+  them would carry.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

@@ -1383,7 +1383,8 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
 - **No starter art yet** (owner, 2026-12: "We need some starter textures for the game"). The old voxel blocks'
   32x32 art was put in as starters, then taken out the same day: "I didn't want to reuse the old textures, even
   temporarily. They were part of the old voxel look." New ones are being drawn, starting from the old ones ("start
-  with the old textures, but make better versions of them"; "Higher pixel density, less repetition"). Not in yet.
+  with the old textures, but make better versions of them"; "Higher pixel density, less repetition"): 28 of them in `assets/materials/`, drawn by
+  `tools/starter_textures.py`, 512 pixels over 4 m (128 a meter; Repeat 4 m). Not in the editor yet.
 - **Real-world scale** (owner, 2026-12: "Things like bricks should be drawn to real brick scale. There is a little
   wiggle room for making things viewable, but we should start with real-world scale."). A block is 1 m and an average
   person 1.75 m. So a brick with its joint is about 7.5 cm tall and 22 cm long, a board about 14 cm wide, a
