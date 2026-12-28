@@ -6406,6 +6406,49 @@ session reported it rather than fix it in the game (CLAUDE.md there says to fix 
 - Comments in `core/` still name editor classes in places (`HowCommon` in `core/archetype.gd`); they do not compile,
   so they are left.
 
+## 4zzzzzzzzzzzzzzz. Textures replaced by name; the old art taken back out (owner, 2026-12)
+
+"We need some starter textures for the game, and an easy way to replace them in the editor."
+
+- **The old art, in and out.** The game's old voxel blocks hold 32x32 art as colored squares, and the game's renderer
+  plan says they "can stand in". 28 were pulled out of the cube GLBs and made every new game's starters (4ef1678).
+  The owner, the same day: "I didn't want to reuse the old textures, even temporarily. They were part of the old
+  voxel look." Taken out: the PNGs, the tool that pulled them out (`tools/old_block_art.py`, in 4ef1678 if ever
+  wanted to read other old files), and the Add starter textures button. A new game is back to the four flat
+  starters. The starter textures themselves are still to be made; the owner has not said how.
+- **What stays: by name.** Import PNGs... on the Materials page, or PNG files dropped on that page: the file's name,
+  cleaned as a typed name is (`BlockMaterial.clean_id`: `Stone.png` is stone), replaces that material's picture
+  (its settings kept), or adds a material of that name. One undo step. A portrait's material is refused (its page
+  owns it). Dropped on any other page or tab, nothing comes in and the status line says where to drop them (the
+  window's `files_dropped`; a drop from a real file manager was not tried, the container has none). Export PNGs...
+  writes every material's picture to a folder as `<id>.png` (a flat color as a plain 32 by 32 square), to edit and
+  bring back the same way.
+- **The list** is in columns (two at the editor's starting window size), picture and name, so the page's buttons
+  stay in sight when there are many materials.
+
+## 4zzzzzzzzzzzzzzzz. The starter textures drawn (owner, 2026-12)
+
+`tools/starter_textures.py` draws the old set's 28 anew: 128 pixels a meter for the old 32, 4 m before a repeat for
+the old 1 m, real sizes, the old colors. The owner's words are in SPEC.md 7.9. What came before: the 64 colors
+("These are worse"), then 32 pixel ones ("small and uniform like bricks").
+
+- **Real sizes used**: brick 7.7 by 22 cm with its joint (13 rows a meter, so a block's top lands on a joint);
+  concrete block 40 by 20; cut stone in 25 cm courses; board 14 cm wide, 1 to 3 m long; roof slate 20 cm showing;
+  steel plate 2 by 1 m; corrugation 8 cm; cobble 8 to 25 cm; gravel 2 to 5; leaves 5 to 9.
+- **No light painted in**, but for corrugated steel, whose waves are only seen as light and dark bands (the same
+  from both sides, so no light's direction).
+- **Weak spots**: steel-rusted, stone-block and the ores still show their repeat over 12 m if looked for. Copper's
+  flecks are oranger than the old ones, which could not be told from the rock.
+- **In the editor** (owner, 2026-12: "Start with all 28"): SPEC.md 7.9. Each starter also names a flat color near its
+  picture's, for a copy of `core/` without `assets/`. The pictures are read once (133 ms the first new game file, 13 ms
+  after). Water's picture is 73% solid. The view smooths a texture now (`filter_linear_mipmap`, as the game's plan):
+  with nearest, far brick rows came out uneven; small pixel art brought in looks soft in the view, as it will there.
+- **Found on the walk-through**: the Blocks tab was 31 pixels wider than the window at its usual size ("Upside down" was
+  cut off; the stock menu was as wide as its longest shape's name); and the material list went from two columns to
+  three and back as materials came and went, moving the buttons under it. It is two columns always.
+- **Weak spot**: with 28 materials the list is 14 rows, and Repeat, Laid on and Kind are a scroll down at the usual
+  window size.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

@@ -268,10 +268,14 @@ static func _one_file_a_game(t: TestReport) -> void:
 	if opened:
 		zip.close()
 	var drawings := names.filter(func(n: String) -> bool: return n.begins_with(GameFile.SIGN_DRAWINGS_IN))
-	names = names.filter(func(n: String) -> bool: return not n.begins_with(GameFile.SIGN_DRAWINGS_IN))
-	t.check(err == "" and g.path == path and names == ["animations/wave.json", "game.json"] and drawings.size() == 6,
-		"saved, .chargame added to a path without it: a ZIP of game.json, animations/<id>.json and the static " \
-		+ "sign's six starter drawings", "%s %s %d" % [err, names, drawings.size()])
+	var pictures := names.filter(func(n: String) -> bool: return n.begins_with(GameFile.TEXTURES_IN))
+	names = names.filter(func(n: String) -> bool:
+		return not n.begins_with(GameFile.SIGN_DRAWINGS_IN) and not n.begins_with(GameFile.TEXTURES_IN))
+	t.check(err == "" and g.path == path and names == ["animations/wave.json", "game.json"] and drawings.size() == 6
+		and pictures.size() == BlockMaterial.STARTERS.size(),
+		"saved, .chargame added to a path without it: a ZIP of game.json, animations/<id>.json, the static " \
+		+ "sign's six starter drawings and the starter materials' pictures",
+		"%s %s %d %d" % [err, names, drawings.size(), pictures.size()])
 	var back := GameFile.load_from(path)
 	t.check(back != null and back.clips.keys() == ["wave"] and back.clips["wave"] == g.clips["wave"] and not back.dirty
 		and back.to_text() == g.to_text() and back.display_path() == "test_one_game",

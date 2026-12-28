@@ -17,7 +17,7 @@ const CODE := """
 shader_type spatial;
 render_mode unshaded, cull_back%s;
 
-uniform sampler2D albedo : filter_nearest_mipmap, repeat_enable;
+uniform sampler2D albedo : filter_linear_mipmap, repeat_enable;
 uniform float uv_scale = 1.0;
 uniform float uv_object = 0.0;
 uniform float variation = 0.0;

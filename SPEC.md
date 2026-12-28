@@ -1378,10 +1378,30 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   the game's `materials.json` (its renderer plan): `world_size`, `uv_mode` world or object, `pass`, `variation`,
   `collides`. In the game file under `materials`, as `{id: {...}}`, with `color` or `texture` (the MD5 of the
   PNG; the PNG itself is in the ZIP's `textures/`, only those a material names). Game file version 33; a new
-  game, or an older file, is given four flat ones: stone, grass, wood, sand. A material's id is its name, which
+  game, or an older file with no materials, is given the 28 starters (below). A material's id is its name, which
   the game's placed blocks name: renaming one after the game uses it loses those.
+- **28 starter textures** (owner, 2026-12: "We need some starter textures for the game"; "Start with all 28"),
+  in every new game file (6.3 MB of it). The old voxel blocks'
+  32x32 art was put in as starters, then taken out the same day: "I didn't want to reuse the old textures, even
+  temporarily. They were part of the old voxel look." The new ones start from the old ones ("start
+  with the old textures, but make better versions of them"; "Higher pixel density, less repetition"): in
+  `assets/materials/`, drawn by `tools/starter_textures.py`, 512 pixels over 4 m (128 a meter; Repeat 4 m). Leaves are
+  cutout; water is see-through and things pass through it; snow, sand and water have no variation, which shows as
+  squares on them. **Add starter textures** on the Materials page puts the ones a game file lacks in it; the four
+  flat colors a game had before (stone, grass, wood, sand) get their textures if they were never changed, and
+  nothing the owner made or changed is touched. A copy of `core/` without the pictures gets a flat color for each.
+- **Real-world scale** (owner, 2026-12: "Things like bricks should be drawn to real brick scale. There is a little
+  wiggle room for making things viewable, but we should start with real-world scale."). A block is 1 m and an average
+  person 1.75 m. So a brick with its joint is about 7.5 cm tall and 22 cm long, a board about 14 cm wide, a
+  cobble 8 to 25 cm. The wiggle room is for thin things: a joint, a gap or a nail is at least a pixel.
+- **Replaced by file name**: **Import PNGs...** on the Materials page, or PNG files dropped on that page, bring
+  pictures in by their file's name (`Stone.png` is stone): a material of that name has its picture replaced (its
+  settings kept), any other name is added as a material. One undo step for all of them; a file that is not a
+  square PNG of at most 1024 is left out and said why. **Export PNGs...** writes every material's picture into a
+  chosen folder as `<id>.png`, to change in a paint program and bring back the same way (a flat color as a plain
+  32 by 32 square). Edit those, not the game's `materials/`, which the next export writes over.
 - **Tried on in the editor, never kept on a block**: the Blocks tab's **Show on** draws the block and its
-  neighbors in a material with a copy of the game's own projection (`editor/block_look.gd`: one picture laid
+  neighbors in a material with a copy of the game's own projection (`editor/block_look.gd`: smoothed as the game smooths it; one picture laid
   from the side the face looks most toward, repeats starting at cell corners). It is a look only, not an edit.
 - **Exported together**: File > Export blocks and objects writes the shapes into the chosen folder's `shapes/`
   and the materials into its `materials/`: `materials.json` and a PNG for each, named for its id. Every PNG is
@@ -1808,8 +1828,9 @@ Features (roughly in priority order):
   right (E)** and **Upside down** turn the whole block. New makes a block of one box filling the cell. A part
   outside the cell is said in a line above the list. File > **Export blocks and objects** writes every block,
   material and object into the game's folder (7.9, 7.10). The **Materials** page lists the materials (New, Duplicate, Delete),
-  and for the chosen one its name, a color button, **Bring in PNG...**, and how the game lays it on, each a row
-  of buttons. **Show on** (under the turn buttons) tries the block on in a material, or Bare.
+  in three columns, its picture beside each name (New, Duplicate, Delete; **Import PNGs...**, **Export PNGs...**;
+  PNG files dropped there), and for the chosen one its name, a color button,
+  **Import PNG...**, and how the game lays it on, each a row of buttons. **Show on** (under the turn buttons) tries the block on in a material, or Bare.
   The bar's Body, Head and Pose are grayed out ("A block has no body, head or pose."), and a part's color role
   too. Left out of PrismCraft's: its view cube and axis overlay (this editor's view buttons, 1 to 6, and the
   chosen part's axes do it), its mirror buttons (a part has the Mirror box), its lighting preview (Show on does

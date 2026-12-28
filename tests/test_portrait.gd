@@ -252,9 +252,11 @@ static func _export(t: TestReport) -> void:
 	for one in listed.get("materials", []):
 		if String(one["name"]) == id:
 			entry = one
-	t.check(shown != null and shown.get_width() == Portrait.SIZE and shown.get_pixel(10, 10).is_equal_approx(Color.WHITE)
-		and int(listed["texture_resolution"]) == Portrait.SIZE and entry.get("uv_mode") == "object"
-		and float(entry.get("world_size", 0)) == 1.0, "and the portrait's picture as a material, laid on by the block",
+	var side := int(listed["texture_resolution"])              # the game takes one size: the starters', twice a portrait's
+	var times := side / Portrait.SIZE
+	t.check(shown != null and side == 512 and shown.get_width() == side
+		and shown.get_pixel(10 * times, 10 * times).is_equal_approx(Color.WHITE) and entry.get("uv_mode") == "object"
+		and float(entry.get("world_size", 0)) == 1.0, "and the portrait's picture as a material, laid on by the block, at the one size of all",
 		str(entry))
 	t.check(mats["refused"].is_empty(), "nothing refused", str(mats["refused"]))
 	var big := Image.create(Portrait.SIZE, Portrait.SIZE * 2, false, Image.FORMAT_RGBA8)
