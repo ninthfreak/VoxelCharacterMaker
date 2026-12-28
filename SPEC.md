@@ -1382,7 +1382,12 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   the game's placed blocks name: renaming one after the game uses it loses those.
 - **No starter art yet** (owner, 2026-12: "We need some starter textures for the game"). The old voxel blocks'
   32x32 art was put in as starters, then taken out the same day: "I didn't want to reuse the old textures, even
-  temporarily. They were part of the old voxel look." Which starter textures to make, and by whom, is open.
+  temporarily. They were part of the old voxel look." New ones are being drawn, starting from the old ones ("start
+  with the old textures, but make better versions of them"; "Higher pixel density, less repetition"). Not in yet.
+- **Real-world scale** (owner, 2026-12: "Things like bricks should be drawn to real brick scale. There is a little
+  wiggle room for making things viewable, but we should start with real-world scale."). A block is 1 m and an average
+  person 1.75 m. So a brick with its joint is about 7.5 cm tall and 22 cm long, a board about 14 cm wide, a
+  cobble 8 to 25 cm. The wiggle room is for thin things: a joint, a gap or a nail is at least a pixel.
 - **Replaced by file name**: **Import PNGs...** on the Materials page, or PNG files dropped on that page, bring
   pictures in by their file's name (`Stone.png` is stone): a material of that name has its picture replaced (its
   settings kept), any other name is added as a material. One undo step for all of them; a file that is not a
