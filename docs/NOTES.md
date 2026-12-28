@@ -6471,6 +6471,34 @@ for. But apparently we're not using the animation system, which is 75 times chea
   running file's go to 65 mm on a short body, 41 before. A tenth of a second; not visible at game size.
 - **A crossfade is never longer than a clip that plays once** (Godot ends such a clip on time, part blended or not).
 
+## 4zzzzzzzzzzzzzzzzzz. Audit: what else Godot has that is not used (owner, 2026-12)
+The owner: "Once this conversion is done, we need to audit what other native features aren't being used." `core/`,
+`runtime/` and the busy parts of `editor/` were searched for hand-made versions of Godot's features, and measured where
+there is a cost (this container, headless). Not read line by line; the game's own project was not looked at. Nothing
+here is changed yet: which to do is the owner's.
+
+| What | Now | Godot's way | Where it counts |
+|---|---|---|---|
+| A new face (blink, mouth, look): the figure is made again | 20 to 23 ms | swapping to a mesh made earlier: 0.002 ms | in play, every blink |
+| A character built from its shapes, in one go on the main thread | 211 to 226 ms | loading one kept as a Godot scene file: 1.5 ms (184 KB); or building on another thread (`WorkerThreadPool`) | in play, everybody who comes into the world |
+| Light on characters: worked out in our shader, fixed to the camera | unshaded: no lamp, sun or shadow of the game's falls on them | Godot's lights and materials | how characters look in the game |
+| Something else in a hand: the figure is made again | about as a new face (not measured on its own) | the item as its own mesh on a `BoneAttachment3D` | in play, drawing or putting away |
+| Characters out of sight go on moving | about 0.02 ms each | `VisibleOnScreenEnabler3D` | large crowds only |
+| A click on a figure, worked out by script (`LowpolyRig.pick`) | 1.6 ms | `TriangleMesh.intersect_ray`: 0.003 ms | editor only |
+| An object's clip played on the Clips page by script | not measured | `AnimationPlayer` (the export has it already) | editor only |
+
+Looked at, and hand-made for a reason:
+- the sweep board's carriage (0.06 ms a frame for two blocks, only while the sign changes; its flips are in the shader):
+  each column's moment depends on the picture, so an animation would be made for every change;
+- a haunted portrait's eyes (too small to measure);
+- the shape rules in `Vec64` (they match the Python, on purpose; they are why building is slow);
+- undo by snapshots, where Godot has `UndoRedo`: a snapshot cannot drift from the model;
+- reading and fitting motion files, where Godot has its own importer and retargeting: the rules for feet have no
+  counterpart there (not tried side by side);
+- the 3D print file (STL): Godot does not write one.
+Already Godot's: skinning, swinging hair, glTF export, ZIP game files, the sign's many pixels (`MultiMesh`), sounds in
+space, and now the clips.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed
