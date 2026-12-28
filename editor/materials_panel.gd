@@ -5,6 +5,12 @@ extends EditorPanel
 ## The Blocks tab's Materials page: the game's block materials (BlockMaterial), each a flat color or a texture, and
 ## how the game lays it on. Choosing one in the list shows the block under it (the same as Show on, above the view);
 ## everything here is clicked, and each change is one step for Ctrl+Z.
+##
+## Pictures by file name (owner, 2026-12: "an easy way to replace them in the editor"): Import PNGs..., or PNG files
+## dropped on the page, each named for a material (stone.png) replace its picture, and any other name adds a
+## material of it; Export PNGs... writes every material's picture to a folder as <name>.png, to change in a paint
+## program and bring back the same way. Add starter textures puts in the starters a game file lacks
+## (BlockMaterial.add_starters).
 
 const NEW_TIP := "A new material, a flat color to start (choose its color or bring in a texture below)"
 const NAME_TIP := "Its name in the game, and its picture's (stone.png): lowercase letters, digits and hyphens. " \
@@ -20,6 +26,17 @@ const KIND_TIP := "Solid; Cutout (where the picture is see-through there is a ho
 const VARIATION_TIP := "Each block a little lighter or darker than the next, so the repeat shows less"
 const COLLIDES_TIP := "Off for water and the like: things pass through it"
 const NONE_CHOSEN := "Choose a material in the list."
+const IMPORT_TIP := "Bring in PNGs by name: stone.png replaces the picture of stone, and a name no material has " \
+	+ "adds a material. You can also drop PNG files on this page."
+const EXPORT_TIP := "Write every material's picture to a folder as <name>.png (a flat color as a plain 32 by 32 " \
+	+ "square), to change in a paint program and import again"
+const STARTERS_TIP := "Put in the starter textures this game does not have yet (and give the old flat stone, " \
+	+ "grass, wood and sand their textures). Nothing you made is changed."
+const STARTERS_DONE := "Every starter texture is in this game already"
+const DROP_NOTE := "Or drop PNG files here: named for a material, they replace its picture."
+const DROP_ELSEWHERE := "To bring in textures, drop the PNG files on the Blocks tab's Materials page."
+## The size a flat color is written at by Export PNGs: the starters' size, ready to paint over.
+const PLAIN_SIDE := 32
 const PORTRAIT_TIP := "A portrait's picture: change or delete it on the Character tab's Portrait page"
 
 var blocks: BlocksWorkspace = null
@@ -36,6 +53,9 @@ var _kind: Array[Button] = []
 var _variation: Array[Button] = []
 var _collides: CheckBox = null
 var _png_open: FileDialog = null
+var _pngs_open: FileDialog = null
+var _pngs_save: FileDialog = null
+var _starters: Button = null
 var _ids: Array[String] = []
 var _tips := {}                                   # each button's own tooltip, given back after a portrait's
 
@@ -43,6 +63,8 @@ var _tips := {}                                   # each button's own tooltip, g
 func _build() -> void:
 	blocks = workspace as BlocksWorkspace
 	_list = make_list(self)
+	_list.max_columns = 3                                # 28 starters: three columns keep the page's job in sight
+	_list.same_column_width = true
 	_list.item_selected.connect(func(index: int) -> void:
 		if not is_guarded() and index >= 0 and index < _ids.size():
 			blocks.show_material(_ids[index]))
@@ -51,6 +73,13 @@ func _build() -> void:
 	(row.get_child(0) as Button).tooltip_text = NEW_TIP
 	_duplicate = row.get_child(1) as Button
 	_delete = row.get_child(2) as Button
+	var files := button_row(self, [{"text": "Import PNGs…", "action": func() -> void: _pngs_open.popup_centered_ratio(0.6)},
+		{"text": "Export PNGs…", "action": func() -> void: _pngs_save.popup_centered_ratio(0.6)},
+		{"text": "Add starter textures", "action": func() -> void: add_starters()}])
+	(files.get_child(0) as Button).tooltip_text = IMPORT_TIP
+	(files.get_child(1) as Button).tooltip_text = EXPORT_TIP
+	_starters = files.get_child(2) as Button
+	hint(self, DROP_NOTE)
 
 	var look := section("Material")
 	_name = labeled(look, "Name", LineEdit.new()) as LineEdit
@@ -67,7 +96,7 @@ func _build() -> void:
 		if m != null:
 			editor.pick_color(_color, m.color, func(name: String) -> void: set_color(name), [], "Material color"))
 	_texture = labeled(look, "Texture", Button.new()) as Button
-	_texture.text = "Bring in PNG..."
+	_texture.text = "Import PNG…"
 	_texture.tooltip_text = TEXTURE_TIP
 	_texture.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_texture.pressed.connect(func() -> void: _png_open.popup_centered_ratio(0.6))
@@ -107,6 +136,23 @@ func _build() -> void:
 		if not why.is_empty():
 			editor._message("Could not use %s: %s." % [path.get_file(), why]))
 	workspace.add_child(_png_open)                       # on the tab, not in the page that scrolls
+	_pngs_open = FileDialog.new()
+	_pngs_open.file_mode = FileDialog.FILE_MODE_OPEN_FILES
+	_pngs_open.access = FileDialog.ACCESS_FILESYSTEM
+	_pngs_open.use_native_dialog = true
+	_pngs_open.title = "Import textures (PNGs named for their materials)"
+	_pngs_open.add_filter("*.png", "PNG picture")
+	_pngs_open.files_selected.connect(func(paths: PackedStringArray) -> void: _report(import_pngs(paths)))
+	workspace.add_child(_pngs_open)
+	_pngs_save = FileDialog.new()
+	_pngs_save.file_mode = FileDialog.FILE_MODE_OPEN_DIR
+	_pngs_save.access = FileDialog.ACCESS_FILESYSTEM
+	_pngs_save.use_native_dialog = true
+	_pngs_save.title = "Export every material's picture to a folder"
+	_pngs_save.dir_selected.connect(func(folder: String) -> void: _report(export_pngs(folder)))
+	workspace.add_child(_pngs_save)
+	if is_inside_tree():
+		_listen_for_drops()
 	for c in [_delete, _color, _texture] + _repeat + _laid + _kind + _variation:
 		_tips[c] = (c as Button).tooltip_text
 
@@ -130,6 +176,123 @@ func _choices(parent: Container, text: String, labels: Array, tip: String, on_pi
 		out.append(b)
 	labeled(parent, text, flow)
 	return out
+
+
+func _enter_tree() -> void:
+	_listen_for_drops()
+
+
+## Files dropped on the window: PNGs brought in by name when this page shows, else a note where to drop them.
+func _listen_for_drops() -> void:
+	var window := get_window()
+	if window != null and not window.files_dropped.is_connected(_on_files_dropped):
+		window.files_dropped.connect(_on_files_dropped)
+
+
+func _on_files_dropped(paths: PackedStringArray) -> void:
+	var pngs := PackedStringArray()
+	for p in paths:
+		if p.get_extension().to_lower() == "png":
+			pngs.append(p)
+	if pngs.is_empty() or game_file() == null:
+		return
+	if not is_visible_in_tree():
+		editor.set_status_hint(DROP_ELSEWHERE)
+		return
+	_report(import_pngs(pngs))
+
+
+## Each PNG by its file's name (BlockMaterial.clean_id): a material of that name has its picture replaced, any other
+## name is added as a material. One step for Ctrl+Z. Returns {"added", "replaced", "refused"} (refused: "file: why").
+func import_pngs(paths: PackedStringArray) -> Dictionary:
+	var w := game_file()
+	var added: Array[String] = []
+	var replaced: Array[String] = []
+	var refused: Array[String] = []
+	var last := ""
+	for path in paths:
+		var id := BlockMaterial.clean_id(path.get_file().get_basename())
+		var png := FileAccess.get_file_as_bytes(path)
+		var img := Image.new()
+		var why := ""
+		if id.is_empty():
+			why = "its name has no letters or digits to name a material by"
+		elif w.portraits.has(id):
+			why = "that is a portrait's picture (change it on the Character tab's Portrait page)"
+		elif png.is_empty() or img.load_png_from_buffer(png) != OK:
+			why = "it is not a PNG this can read"
+		else:
+			why = BlockMaterial.why_not_texture(img)
+		if not why.is_empty():
+			refused.append("%s: %s" % [path.get_file(), why])
+			continue
+		var key := BlockMaterial.key_of(png)
+		w.textures[key] = png
+		var m := w.material(id)
+		if m == null:
+			m = BlockMaterial.make(id, "")
+			w.materials[id] = m
+			if not id in added:
+				added.append(id)
+		elif not id in added and not id in replaced:
+			replaced.append(id)
+		m.texture = key
+		m.color = ""
+		last = id
+	var count := added.size() + replaced.size()
+	if count > 0:
+		blocks.shown_material = last
+		commit(("Import texture %s" % blocks.shown_material) if count == 1 else ("Import %d textures" % count))
+	return {"added": added, "replaced": replaced, "refused": refused}
+
+
+## Every material's picture (not portraits': the Portrait page's) into `folder` as <name>.png: a texture as it was
+## brought in, a flat color as a plain PLAIN_SIDE square of it. Returns {"written", "refused"}.
+func export_pngs(folder: String) -> Dictionary:
+	var w := game_file()
+	var written: Array[String] = []
+	var refused: Array[String] = []
+	for id in w.material_ids():
+		if w.portraits.has(id):
+			continue
+		var m := w.material(id)
+		var png: PackedByteArray = w.textures.get(m.texture, PackedByteArray()) if m.is_texture() \
+			else m.image(w, PLAIN_SIDE).save_png_to_buffer()
+		var file := id + ".png"
+		var out := FileAccess.open(folder.path_join(file), FileAccess.WRITE)
+		if png.is_empty() or out == null:
+			refused.append("%s: %s" % [file, "its picture is missing" if png.is_empty() else "could not be written"])
+			continue
+		out.store_buffer(png)
+		out.close()
+		written.append(file)
+	return {"written": written, "refused": refused, "folder": folder}
+
+
+## Put in the starter textures this game lacks (BlockMaterial.add_starters), as one step. Returns their ids.
+func add_starters() -> Array[String]:
+	var put := BlockMaterial.add_starters(game_file())
+	if not put.is_empty():
+		commit("Add %d starter textures" % put.size())
+	editor.set_status_hint(("Added %d starter textures." % put.size()) if not put.is_empty() else STARTERS_DONE + ".")
+	return put
+
+
+## Say what an import or export did: on the status line, or in a message when something was left out.
+func _report(done: Dictionary) -> void:
+	var said := PackedStringArray()
+	if done.has("written"):
+		said.append("Wrote %d pictures to %s" % [(done["written"] as Array).size(), String(done.get("folder", ""))])
+	if not (done.get("added", []) as Array).is_empty():
+		said.append("Added %s" % ", ".join(done["added"]))
+	if not (done.get("replaced", []) as Array).is_empty():
+		said.append("Replaced %s" % ", ".join(done["replaced"]))
+	var refused: Array = done.get("refused", [])
+	if refused.is_empty():
+		editor.set_status_hint(". ".join(said) + ".")
+	else:
+		editor._message("%sLeft out %d:\n%s" % [(". ".join(said) + ".\n") if not said.is_empty() else "",
+			refused.size(), "\n".join(refused)])
 
 
 ## An edit here: recorded (one undo step), and this page shows it too (a panel's own edits are not sent back to it).
@@ -239,24 +402,27 @@ func refresh() -> void:
 	for id in _ids:
 		var m: BlockMaterial = w.materials[id]
 		var icon: Texture2D = null
-		var what := ""
+		var text := id                                   # a texture is its picture beside its name
 		if m.is_texture():
 			var img := m.image(w)
 			if img != null:
-				what = "texture, %d px" % img.get_width()
 				img.resize(18, 18, Image.INTERPOLATE_NEAREST)
 				icon = ImageTexture.create_from_image(img)
 			else:
-				what = "texture missing"
+				text = "%s (picture missing)" % id
 		else:
 			icon = swatch(GameColors.color(m.color)) if GameColors.has(m.color) else null
-			what = m.color
-		_list.add_item("%s   (%s)" % [id, what], icon)
+			text = "%s (%s)" % [id, m.color]
+		_list.add_item(text, icon)
+		_list.set_item_tooltip(_list.item_count - 1, text)
 		if id == blocks.shown_material:
 			_list.select(_list.item_count - 1)
 	var m := chosen()
 	if m == null:
 		_list.deselect_all()
+	var missing := BlockMaterial.missing_starters(w)
+	_starters.disabled = missing.is_empty()
+	_starters.tooltip_text = STARTERS_DONE if missing.is_empty() else STARTERS_TIP + " (%d to add)" % missing.size()
 	var none := m == null
 	for c in [_duplicate, _delete, _color, _texture] + _repeat + _laid + _kind + _variation:
 		(c as Button).disabled = none

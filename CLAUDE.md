@@ -123,7 +123,9 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   material are apart, and the game puts the material on. A block is a `GarmentItem` of slot `block`; it makes no
   character shape, so it has no Python twin. Materials (a flat color or a PNG, and how the game lays it on) are
   kept in the game file and exported into the game's `materials/` (`core/block_material.gd`); the Blocks tab tries
-  them on with a copy of the game's projection (`editor/block_look.gd`), which must follow the game's shader.
+  them on with a copy of the game's projection (`editor/block_look.gd`), which must follow the game's shader. A new
+  game starts with 28 starter textures (`assets/materials/`, the game's old block art, `BlockMaterial.STARTERS`);
+  PNGs are replaced by file name on the Materials page (Import PNGs, or dropped there).
 - **Objects** (owner, 2026-12; SPEC.md section 7.10): things in the world that are not blocks (a phone, a car), each
   parts with color roles and palettes in a space 1 to 8 blocks each way, made on the Objects tab and exported as
   `objects/<id>.glb` and `.json` (`core/object_glb.gd`). An object is a `GarmentItem` of slot `object`; no Python

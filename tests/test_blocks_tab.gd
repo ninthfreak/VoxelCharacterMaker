@@ -220,7 +220,78 @@ static func _materials(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.game_file.material("blue-tile").is_texture() and ed.game_file.textures.has(ed.game_file.material("blue-tile").texture),
 		"and redo brings it back, its picture still there")
 
+	# PNGs by name: one replaces stone's picture, one is new, one is refused; one undo step for all
+	var dir := ProjectSettings.globalize_path("user://test_blocks_tab_pngs")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var stone_png := dir.path_join("Stone.png")
+	var moss_png := dir.path_join("moss.png")
+	var long_png := dir.path_join("long.png")
+	img.save_png(stone_png)
+	var moss := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	moss.fill(GameColors.color("green 2"))
+	moss.save_png(moss_png)
+	Image.create(32, 8, false, Image.FORMAT_RGBA8).save_png(long_png)
+	var stone_was: String = ed.game_file.material("stone").texture
+	steps = ed.history._entries.size()
+	var done := page.import_pngs(PackedStringArray([stone_png, moss_png, long_png]))
+	var stone_now: String = ed.game_file.material("stone").texture
+	t.check(done["replaced"] == ["stone"] and done["added"] == ["moss"] and (done["refused"] as Array).size() == 1
+		and String(done["refused"][0]).contains("square") and stone_now != stone_was
+		and ed.game_file.material("moss").is_texture() and ed.history._entries.size() == steps + 1
+		and tab.shown_material == "moss",
+		"Import PNGs: Stone.png replaces stone's picture, moss.png adds a material, a long one is refused and says why; "
+		+ "one undo step", str(done))
+	ed.undo()
+	t.check(ed.game_file.material("stone").texture == stone_was and ed.game_file.material("moss") == null,
+		"Ctrl+Z puts stone's picture back and takes moss away")
+	ed.redo()
+	var out_dir := dir.path_join("out")
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var wrote := page.export_pngs(out_dir)
+	var back_png := Image.load_from_file(out_dir.path_join("stone.png"))
+	t.check((wrote["written"] as Array).size() == ed.game_file.materials.size() - ed.game_file.portraits.size()
+		and (wrote["refused"] as Array).is_empty() and back_png != null
+		and back_png.get_pixel(3, 3).is_equal_approx(GameColors.color("olive 3"))
+		and FileAccess.file_exists(out_dir.path_join("moss.png")),
+		"Export PNGs writes every material's picture as <name>.png, ready to change and import again", str(wrote))
+
+	# dropped on the window: brought in by name on this page, a note on any other
+	tab.show_section("Materials")
+	var dropped := dir.path_join("drop-test.png")
+	img.save_png(dropped)
+	ed.get_window().files_dropped.emit(PackedStringArray([dropped, dir.path_join("notes.txt")]))
+	t.check(ed.game_file.material("drop-test") != null and ed.game_file.material("drop-test").is_texture(),
+		"PNG files dropped on the Materials page are brought in by name (other files are let be)")
+	ed.undo()
+	tab.show_section("Block")
+	ed.get_window().files_dropped.emit(PackedStringArray([dropped]))
+	t.check(ed.game_file.material("drop-test") == null and ed._hint.text == MaterialsPanel.DROP_ELSEWHERE,
+		"dropped on another page, nothing is brought in, and the status line says where to drop them", ed._hint.text)
+	tab.show_section("Materials")
+
+	# Add starter textures: grayed out with all of them in; on a game with the old flat four, it puts them in
+	t.check(page._starters.disabled == BlockMaterial.missing_starters(ed.game_file).is_empty(),
+		"Add starter textures is grayed out exactly when every starter is in")
+	for id in ["grass", "sand", "wood"]:
+		ed.game_file.materials[id] = BlockMaterial.make(id, String(BlockMaterial.FORMER_STARTERS[id]))
+	ed.game_file.materials.erase("ice")
+	page.refresh()
+	t.check(not page._starters.disabled, "with the old flat sand and no ice, it can be clicked")
+	page._starters.pressed.emit()
+	t.check(ed.game_file.material("ice") != null and ed.game_file.material("sand").is_texture()
+		and ed.game_file.material("stone").texture == stone_now and page._starters.disabled
+		and ed.history.undo_label() == "Add 4 starter textures",
+		"clicked: ice and the old flat ones' textures go in (the stone brought in is kept), one undo step, and it "
+		+ "grays out", ed.history.undo_label())
+	for f in [stone_png, moss_png, long_png, dropped]:
+		DirAccess.remove_absolute(f)
+	for f in DirAccess.get_files_at(out_dir):
+		DirAccess.remove_absolute(out_dir.path_join(f))
+	DirAccess.remove_absolute(out_dir)
+	DirAccess.remove_absolute(dir)
+
 	# Delete
+	tab.show_material("blue-tile")
 	page.delete_material()
 	t.check(ed.game_file.material("blue-tile") == null and tab.shown_material == "" and stage.block_look == null,
 		"Delete removes it, and the block is shown bare")
