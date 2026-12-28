@@ -91,6 +91,7 @@ var picture_instance: MeshInstance3D = null
 ## precision when asked (picking, checks), not for drawing
 var laid_cloth: Array:
 	get:
+		_read()
 		if _laid_stale:
 			_laid = []
 			if figure != null:
@@ -121,11 +122,24 @@ const HANG_GRAVITY := 0.4
 var _material: ShaderMaterial = null
 ## the same, drawn from both sides: for hanging cloth, whose inside shows (lowpoly/picture.py draws it so too)
 var _cloth_material: ShaderMaterial = null
-var _pose: Dictionary = {}
+## What moves the bones now, while a clip plays (RigAnimator): the pose is then read back from them, only when somebody
+## asks. Null: the pose is what apply_pose_values was given.
+var driver: RigAnimator = null
+var _read_at: Array = []            ## the clip and the moment the bones were last read back at (_read)
+var _pose: Dictionary = {}:
+	get:
+		_read()
+		return _pose
 ## the pose as it was given, before with_held: what a rebuild starts from (a grip let go does not stay on the arms)
-var _raw_pose: Dictionary = {}
+var _raw_pose: Dictionary = {}:
+	get:
+		_read()
+		return _raw_pose
 ## how far the current pose lowers the figure, in the asset files' units (LowpolyPose.drop)
-var _drop := 0.0
+var _drop := 0.0:
+	get:
+		_read()
+		return _drop
 ## the bare feet at rest (LowpolyPose.feet), for standing on the ground
 var _feet: Dictionary = {}
 var _bone: Dictionary = {}          ## part or cloth bone -> bone index
@@ -271,13 +285,20 @@ func material() -> ShaderMaterial:
 ## Replace the whole figure, in this pose (part -> degrees), or in the pose it had. A figure whose bones stand where
 ## the last one's did (a new face, a blink, something else in a hand, other clothes on the same body) keeps the
 ## skeleton: what the game hung on a bone stays on it, the hair swings on, and only the meshes are made again.
+## While a clip plays, `pose` is left aside: the clip goes on (RigAnimator).
 func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
-	if pose != null:
+	if driver != null:
+		_read()                                      # where the old figure is, before it is gone
+	elif pose != null:
 		_raw_pose = (pose as Dictionary).duplicate()
+	var stood := [figure.held_pose, _feet] if figure != null else []
 	figure = p_figure
 	var key := _skeleton_key()
 	if skeleton != null and figure != null and key == _key:
 		_reskin()
+		if pose != null or stood != [figure.held_pose, _feet]:
+			_pose_again()
+		rebuilt.emit()
 		return
 	_clear()
 	_key = key
@@ -335,8 +356,18 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 		add_child(glass_instance)
 		glass_instance.skin = skin
 		glass_instance.skeleton = NodePath("../Skeleton")
-	apply_pose_values(_raw_pose)
+	_pose_again()
 	rebuilt.emit()
+
+
+## The figure in the pose it had, on a new skeleton or with something else in its hands or on its feet. (Where a clip
+## plays, the clip then turns the bones again: RigAnimator, on `rebuilt`.)
+func _pose_again() -> void:
+	var by := driver
+	driver = null
+	apply_pose_values(_raw_pose)
+	driver = by
+	_read_at = []
 
 
 ## What the skeleton is made from: each bone's parent and rest, the figure's scale and its head's, and the hair's
@@ -376,8 +407,6 @@ func _reskin() -> void:
 	var glass := _make_mesh(GLASS)
 	glass_instance = _swap(glass_instance, "Glass", glass if glass.get_surface_count() > 0 else null,
 		_glass_material(), skin)
-	apply_pose_values(_raw_pose)
-	rebuilt.emit()
 
 
 ## A mesh node on the skeleton showing `mesh` (made if there is none), or none (freed) if `mesh` is null.
@@ -446,6 +475,9 @@ func _point(points: PackedFloat64Array, i: int) -> Vector3:
 
 func _clear() -> void:
 	for child in get_children():
+		if child is AnimationPlayer:                 # a clip's player stays (RigAnimator): the new bones have the same names
+			(child as AnimationPlayer).clear_caches()
+			continue
 		remove_child(child)
 		child.free()
 	skeleton = null
@@ -498,6 +530,67 @@ func apply_pose_values(pose: Dictionary) -> void:
 		skeleton.set_bone_pose_position(i, _hair_origin(bone))
 		skeleton.set_bone_pose_rotation(i, Quaternion.IDENTITY)
 		skeleton.set_bone_pose_scale(i, Vector3.ONE * _size(bone))
+
+
+## While a clip plays: the pose the bones have now (as posed: with what is held, and through a crossfade), read back when
+## somebody asks for it. Nothing is read, and no script runs, otherwise.
+func _read() -> void:
+	if driver == null or skeleton == null or figure == null:
+		return
+	driver._begin_if_waiting()
+	var at := [driver.clip_name, driver.time]
+	if at == _read_at:
+		return
+	_read_at = at
+	var sampled := driver.sampled()
+	var pose := {}
+	for part in LowpolyLibrary.PARTS:
+		if not part.begins_with("clavicle_"):        # a clavicle goes with its arm
+			pose[part] = MotionClips.angles(skeleton.get_bone_pose_rotation(_bone[part]))
+	# how it stands is the clip's; part way through a crossfade it is neither clip's: then just where the hips are
+	_drop = (rest_origin("pelvis").y - skeleton.get_bone_pose_position(_bone["pelvis"]).y) / FigureAxes.UNIT
+	pose[LowpolyPose.GROUND] = sampled.get(LowpolyPose.GROUND, Vector3.ZERO)
+	if absf(LowpolyPose.drop(LowpolyPose.transforms(pose, figure.parts, figure.head_scale), pose, _feet) - _drop) > 0.1:
+		pose[LowpolyPose.GROUND] = Vector3(0.0, 0.0, -_drop)
+	var raw := pose.duplicate()
+	for part in figure.held_pose:
+		raw[part] = sampled.get(part, Vector3.ZERO)
+	_pose = pose
+	_raw_pose = raw
+	_laid_stale = true
+	_posed = PackedVector3Array()
+
+
+## A clip plays from now (RigAnimator).
+func drive(by: RigAnimator) -> void:
+	driver = by
+	_read_at = []
+
+
+## A clip stopped or ended: the figure keeps the pose it has, as one it was given.
+func settle() -> void:
+	_read()
+	driver = null
+	_read_at = []
+
+
+## What a clip worked out for this figure hangs on (ClipBaker): its skeleton, its soles and what it holds.
+func clip_key() -> Array:
+	return [_key, _feet, figure.held_pose if figure != null else {}]
+
+
+## A part's joint from its parent's, at rest, in Godot space (the pelvis's: from the rig's origin).
+func rest_origin(part: String) -> Vector3:
+	return _rest_local(part).origin
+
+
+## The corners of a foot at rest, in Godot space (LowpolyPose.feet).
+func sole_corners(foot: String) -> PackedVector3Array:
+	var flat: PackedFloat64Array = _feet.get(foot, PackedFloat64Array())
+	var out := PackedVector3Array()
+	for i in flat.size() / 3:
+		out.push_back(FigureAxes.point_to_godot(Vec64.to_vector3(Vec64.at(flat, i))))
+	return out
 
 
 ## A turn in the asset files' axes (x across, y depth, z up) as Godot's: M r M^T, M taking (x, y, z) to (-x, z, y).
@@ -673,6 +766,7 @@ func pick(origin: Vector3, direction: Vector3) -> int:
 
 ## Every corner of the figure in its pose, in Godot space (kept until the figure or the pose changes).
 func posed_godot() -> PackedVector3Array:
+	_read()
 	if _posed.is_empty() and figure != null:
 		for v in posed_points():
 			_posed.push_back(FigureAxes.point_to_godot(v))
@@ -686,7 +780,9 @@ func highlight(regions: Array, color: Color = GameColors.UI_YELLOW) -> void:
 	highlight_polygons = 0
 	if _highlight != null:
 		_highlight.mesh = null
-	if regions.is_empty() or figure == null:
+	if driver != null:                               # a figure on the move: it would be left where it was drawn
+		highlighted = []
+	if regions.is_empty() or figure == null or driver != null:
 		return
 	var at := posed_godot()
 	var fill := PackedVector3Array()

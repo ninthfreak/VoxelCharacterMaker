@@ -14,6 +14,8 @@ extends Node3D
 ##                                    beyond what the lids say; a portrait looks at the viewer with it (Portrait)
 ##   set_pose("mid_stride")           a pose from runtime/poses.gd (stops any animation); the cloth follows its bones
 ##   play("walk")                     an animation from runtime/animations.gd, blended in from the pose it has
+##                                    (Godot's own AnimationPlayer plays it: animator.player)
+##   prepare_clips(["walk", "run"])   while a level loads: clips made ready, so that nobody waits for one later
 ##   cycle_distance("run")            how far one cycle of a clip that travels carries this character, in meters:
 ##                                    play it at animator.speed = meters per second * length / that, and the foot on
 ##                                    the ground keeps pace with the node
@@ -193,6 +195,13 @@ func _put_under(spot: Node3D) -> void:
 		reparent(spot, false)
 	else:
 		spot.add_child(self)
+
+
+## Work clips out ahead (ClipBaker): the first character to play a clip waits about 30 ms for it (a container's
+## processor), the others about 2. While a level loads, once the game file is open: prepare_clips(["walk", "run"]), or
+## every clip with no list, about a second for a new game's 28.
+static func prepare_clips(ids: Array = []) -> void:
+	ClipBaker.prepare(ids if not ids.is_empty() else Animations.all_names())
 
 
 ## Play an animation (Animations), blending in from the pose the figure has over `crossfade` seconds.
@@ -394,7 +403,7 @@ func _show(request: CharacterRequest) -> bool:
 		animator.finished.connect(_on_finished)
 	var playing := animator.playing
 	# built again in the pose it had (stopped, or at a clip's end, it keeps it), the first time in its named pose
-	rig.build(figure, rig.raw_pose() if rig.figure != null else Poses.get_pose(pose))
+	rig.build(figure, null if rig.figure != null else Poses.get_pose(pose))
 	if not playing and not animation.is_empty():
 		animator.play(animation, 0.0)
 	built.emit()

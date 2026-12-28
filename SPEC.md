@@ -2139,8 +2139,10 @@ same skeleton, which has nine cloth bones besides the seventeen parts (`runtime/
 
 **Animation** (`runtime/animations.gd`): clips of a few key poses, evenly spaced over a length, looping or not; every
 angle moves on a smooth curve through the keys (uniform Catmull-Rom). A clip is a walk on the spot: the game moves the
-node. `RigAnimator` plays one on a rig, blending in from the pose the figure had, and turns only bones each frame
-(cloth follows its bones). The clips, as first passes, are the game's six: idle (breathing), walk (one second, two
+node. **Godot's own `AnimationPlayer` plays them** (owner, 2026-12; section 9.1): `ClipBaker` works a clip out ahead as
+a Godot `Animation` of the skeleton's bones, with the shoulder shrug, the cloth bones and standing on the ground
+already in its keys, and no script runs while a character moves. `RigAnimator` is the way in: play, stop, speed, time,
+finished; its `player` is the `AnimationPlayer`. The clips, as first passes, are the game's six: idle (breathing), walk (one second, two
 steps), run (0.7 s), jump and land (0.4 s each, played once, holding their last pose) and fall (0.8 s, in the air).
 Every key says how the figure stands (`"ground"`: on the ground, the whole figure lowered until the foot it stands on
 is at the node's origin; or in the air, hanging from its hips). The feet turn at the ankle in every clip but idle and
@@ -2181,6 +2183,18 @@ from a game file, through the same assembler as the editor, and shows it with a 
 - *Optional later:* re-voxelize rotated parts each frame to keep everything snapped to the world grid (the Voxel Doom
   look). A rendering choice; it does not change the data.
 - Collision: a simple capsule/box (~0.6 × 1.75 m), independent of pose; arms and hair may poke through walls.
+
+### 9.1 Native Godot first (owner, 2026-12)
+What Godot has built in is used. A hand-made version of something Godot does needs a measurement of both, the owner's
+agreement, and a line saying why where it is made. What runs each frame weighs most: a cost there is paid for every
+character, every frame.
+- Found the hard way: the clips were played by a script of ours at 0.6 to 1.0 ms a character a frame; Godot's player
+  does it for 0.003 to 0.008 ms, 84 to 115 times less for walks and runs (docs/NOTES.md 4zzzzzzzzzzzzzzzzz).
+- `tests/test_native.gd` holds it: the scripts in `core/` and `runtime/` that run each frame are a list, with why, and
+  a new one fails until it is put there; no script runs while a clip plays; playing one costs a small part of working
+  its pose out; and Godot's bones are within 5 mm of the rules' in every clip.
+- The first time a clip plays in a session it is worked out, about 30 ms, and about 2 ms more for each further
+  character: `GameCharacter.prepare_clips` does the first part while a level loads.
 
 ## 10. Assets in this package
 

@@ -1562,7 +1562,7 @@ Left for the owner to judge:
 - **First clips, as test material:** idle (3 s: the chest leans back a little and settles, the arms ease out and in)
   and walk (1 s, two steps: contact and passing, then the same mirrored; each arm with the opposite leg; the chest turns
   against the hips, the head back to face ahead). The owner's list of clips is still to come.
-- **The animator** (`RigAnimator`): plays a clip on a LowpolyRig; changing clips blends from the pose the figure had
+- **The animator** (`RigAnimator`; since 2026-12 Godot's own player does this: 4zzzzzzzzzzzzzzzzz): plays a clip on a LowpolyRig; changing clips blends from the pose the figure had
   (0.2 s by default); turns only bones each frame (the cloth follows its bones), so it costs the same with cloth as
   without. Kept beside the rig, not under it (a rig's children are replaced on every rebuild).
 - **Where:** `GameCharacter.play()` / `stop()` (an `animation` export plays from the start; a new expression does not
@@ -6448,6 +6448,28 @@ the old 1 m, real sizes, the old colors. The owner's words are in SPEC.md 7.9. W
   three and back as materials came and went, moving the buttons under it. It is two columns always.
 - **Weak spot**: with 28 materials the list is 14 rows, and Repeat, Laid on and Kind are a scroll down at the usual
   window size.
+
+## 4zzzzzzzzzzzzzzzzz. The clips played by Godot itself (owner, 2026-12)
+The owner: "I thought native Godot functions were already being used as often as possible, that was something I asked
+for. But apparently we're not using the animation system, which is 75 times cheaper. Why wasn't this caught?" and then
+"I don't want this kind of slip to happen again."
+- **How it slipped.** The player was hand-made on the first day of clips. Its cost was measured twice (0.47 ms a
+  character a frame in 4zzzzs; 23 ms a frame for 50 characters in the review round) and the second number was left out
+  of what the owner was told. CLAUDE.md ("Native Godot first"), SPEC 9.1 and `tests/test_native.gd` are the answer.
+- **What it is now.** `ClipBaker` makes a clip a Godot `Animation`: a turn for each of 17 parts and 9 cloth bones, and a
+  place for the hips and both arm joints. Turns are the same for every body and worked out once a clip; places are the
+  body's. A figure holding something in both hands has those parts held still in its own copy.
+- **Keys** start at 30 a second and are halved where a bone bends sharply (a skirt's front changes legs in a moment):
+  evenly spaced, 60 a second still left 22 mm. As built, the worst of the 28 clips on the traveler and the elder is
+  1.8 mm.
+- **Cost** (this container, headless, 50 characters): walk 0.006 ms a character a frame, run 0.007, idle 0.003, a
+  file's walk 0.008; before, 0.68, 0.76, 1.04 and 0.64. Changing clips 0.01 ms. First play of a clip 28 ms (median; the
+  longest 58), each further character about 2 ms.
+- **What the pose is now** (`current_pose`, `posed_points`, picking) is read back from the bones, only when asked for.
+- **Crossfades are Godot's**: even, not eased, and both clips go on moving. The hips are blended as places, so in the
+  middle of one a sole can go up to 28 mm under the floor (walk to run; landing to idle) where the rule kept it on; the
+  running file's go to 65 mm on a short body, 41 before. A tenth of a second; not visible at game size.
+- **A crossfade is never longer than a clip that plays once** (Godot ends such a clip on time, part blended or not).
 
 ## 5. Still open, for the owner
 
