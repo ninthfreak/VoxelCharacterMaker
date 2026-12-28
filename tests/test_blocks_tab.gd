@@ -242,8 +242,8 @@ static func _materials(t: TestReport, ed: CharacterEditor) -> void:
 		"Import PNGs: Stone.png replaces stone's picture, moss.png adds a material, a long one is refused and says why; "
 		+ "one undo step", str(done))
 	ed.undo()
-	t.check(ed.game_file.material("stone").texture == stone_was and ed.game_file.material("stone").color == "cool gray 3" and ed.game_file.material("moss") == null,
-		"Ctrl+Z puts stone back to its flat color and takes moss away")
+	t.check(ed.game_file.material("stone").texture == stone_was and ed.game_file.material("moss") == null,
+		"Ctrl+Z puts stone's picture back and takes moss away")
 	ed.redo()
 	var out_dir := dir.path_join("out")
 	DirAccess.make_dir_recursive_absolute(out_dir)
@@ -268,6 +268,19 @@ static func _materials(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.game_file.material("drop-test") == null and ed._hint.text == MaterialsPanel.DROP_ELSEWHERE,
 		"dropped on another page, nothing is brought in, and the status line says where to drop them", ed._hint.text)
 	tab.show_section("Materials")
+
+	# Add starter textures: grayed out with all of them in; else it puts in what is missing
+	t.check(page._starters.disabled and page._starters.tooltip_text == MaterialsPanel.STARTERS_DONE,
+		"Add starter textures is grayed out while every starter is in, and says so")
+	ed.game_file.materials["sand"] = BlockMaterial.make("sand", String(BlockMaterial.FORMER_STARTERS["sand"]))
+	ed.game_file.materials.erase("ice")
+	page.refresh()
+	t.check(not page._starters.disabled, "with the old flat sand and no ice, it can be clicked")
+	page._starters.pressed.emit()
+	t.check(ed.game_file.material("ice") != null and ed.game_file.material("sand").is_texture()
+		and ed.game_file.material("stone").texture == stone_now and page._starters.disabled
+		and ed.history.undo_label() == "Add 2 starter textures",
+		"clicked: ice and sand's texture go in, the stone brought in is kept, one undo step", ed.history.undo_label())
 
 	for f in [stone_png, moss_png, long_png, dropped]:
 		DirAccess.remove_absolute(f)

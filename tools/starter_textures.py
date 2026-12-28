@@ -434,7 +434,7 @@ def water():                                                 # a slow web of lig
     for g, wide, k in ((13, 7.0, .34), (23, 4.5, .24)):
         _, _, e = cells(rng, g, g, bx, by, reach=2); on = np.clip(.5 + fbm(rng, 8, 2, x=x, y=y) * 1.5, 0, 1)
         img += (np.exp(-(e / wide) ** 2) * on * k)[..., None] * (hx('54779a') - img)
-    return down(img, 2), 24
+    return np.dstack([down(img, 2), np.full((N, N), 185.0)]), 24             # 73%: the bottom shows through
 
 def wood():                                                  # one smooth face of wood: long grain, a knot here and there
     rng = np.random.default_rng(60); x, y = grid(2)

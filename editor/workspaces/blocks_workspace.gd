@@ -79,6 +79,7 @@ func _build() -> void:
 	row.add_theme_constant_override("separation", 6)
 	_stock = OptionButton.new()
 	_stock.tooltip_text = STOCK_TIP
+	_stock.fit_to_longest_item = false                   # else the row is wider than the column at the usual window
 	_stock.add_item("Add a stock shape...", 0)
 	for i in BlockShape.STOCK.size():
 		var id := BlockShape.STOCK[i]

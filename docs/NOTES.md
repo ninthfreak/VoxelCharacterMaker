@@ -6439,10 +6439,15 @@ the old 1 m, real sizes, the old colors. The owner's words are in SPEC.md 7.9. W
   from both sides, so no light's direction).
 - **Weak spots**: steel-rusted, stone-block and the ores still show their repeat over 12 m if looked for. Copper's
   flecks are oranger than the old ones, which could not be told from the rock.
-- **For when they go in the editor**: `editor/block_look.gd` samples with `filter_nearest_mipmap` where the game's
-  plan has `filter_linear_mipmap`; with nearest, far brick rows come out uneven. The blocks' own shade (Variation)
-  shows as squares on snow and sand: start those at none. All 28 are 6.3 MB, which every game file that starts with
-  them would carry.
+- **In the editor** (owner, 2026-12: "Start with all 28"): SPEC.md 7.9. Each starter also names a flat color near its
+  picture's, for a copy of `core/` without `assets/`. The pictures are read once (133 ms the first new game file, 13 ms
+  after). Water's picture is 73% solid. The view smooths a texture now (`filter_linear_mipmap`, as the game's plan):
+  with nearest, far brick rows came out uneven; small pixel art brought in looks soft in the view, as it will there.
+- **Found on the walk-through**: the Blocks tab was 31 pixels wider than the window at its usual size ("Upside down" was
+  cut off; the stock menu was as wide as its longest shape's name); and the material list went from two columns to
+  three and back as materials came and went, moving the buttons under it. It is two columns always.
+- **Weak spot**: with 28 materials the list is 14 rows, and Repeat, Laid on and Kind are a scroll down at the usual
+  window size.
 
 ## 5. Still open, for the owner
 

@@ -9,14 +9,15 @@ extends EditorPanel
 ## Pictures by file name (owner, 2026-12: "an easy way to replace them in the editor"): Import PNGs..., or PNG files
 ## dropped on the page, each named for a material (stone.png) replace its picture, and any other name adds a
 ## material of it; Export PNGs... writes every material's picture to a folder as <name>.png, to change in a paint
-## program and bring back the same way.
+## program and bring back the same way. Add starter textures puts in the starters a game file lacks
+## (BlockMaterial.add_starters).
 
 const NEW_TIP := "A new material, a flat color to start (choose its color or bring in a texture below)"
 const NAME_TIP := "Its name in the game, and its picture's (stone.png): lowercase letters, digits and hyphens. " \
 	+ "The game's saved maps keep this name, so rename a material before maps use it."
 const COLOR_TIP := "Make it a flat color: one of the game's 64"
-const TEXTURE_TIP := "Make it a texture: a square PNG that tiles (32 by 32 pixel art, or bigger). Keep it low in " \
-	+ "contrast, with no light or shadow drawn in: the game lights it."
+const TEXTURE_TIP := "Make it a texture: a square PNG that tiles (the starters are 512 by 512 over 4 m). Keep it low " \
+	+ "in contrast, with no light or shadow drawn in: the game lights it."
 const REPEAT_TIP := "How many meters one repeat of the picture covers (a block is 1 m)"
 const LAID_TIP := "Across blocks: the picture runs on from block to block, a wall reads as one wall. With the block: " \
 	+ "each block has the picture laid on it, and it turns with the block (a cross, a diamond)."
@@ -29,10 +30,12 @@ const IMPORT_TIP := "Bring in PNGs by name: stone.png replaces the picture of st
 	+ "adds a material. You can also drop PNG files on this page."
 const EXPORT_TIP := "Write every material's picture to a folder as <name>.png (a flat color as a plain 32 by 32 " \
 	+ "square), to change in a paint program and import again"
-const DROP_NOTE := "Or drop PNG files here: named for a material, they replace its picture."
+const DROP_NOTE := "Or drop PNGs here: each replaces the one of its name."
 const DROP_ELSEWHERE := "To bring in textures, drop the PNG files on the Blocks tab's Materials page."
-## The size a flat color is written at by Export PNGs: the starters' size, ready to paint over.
+## The size a flat color is written at by Export PNGs.
 const PLAIN_SIDE := 32
+const STARTERS_TIP := "Put in the starter textures this game does not have. Nothing you made or changed is touched."
+const STARTERS_DONE := "Every starter texture is in this game already"
 const PORTRAIT_TIP := "A portrait's picture: change or delete it on the Character tab's Portrait page"
 
 var blocks: BlocksWorkspace = null
@@ -51,14 +54,16 @@ var _collides: CheckBox = null
 var _png_open: FileDialog = null
 var _pngs_open: FileDialog = null
 var _pngs_save: FileDialog = null
+var _starters: Button = null
 var _ids: Array[String] = []
+var _seen := {}                                   # a texture's key -> {"icon", "side"}: each picture is read once
 var _tips := {}                                   # each button's own tooltip, given back after a portrait's
 
 
 func _build() -> void:
 	blocks = workspace as BlocksWorkspace
 	_list = make_list(self)
-	_list.max_columns = 3                                # many materials: columns keep the page's job in sight
+	_list.max_columns = 2                                # many materials: two columns, as three do not always fit
 	_list.same_column_width = true
 	_list.item_selected.connect(func(index: int) -> void:
 		if not is_guarded() and index >= 0 and index < _ids.size():
@@ -69,9 +74,11 @@ func _build() -> void:
 	_duplicate = row.get_child(1) as Button
 	_delete = row.get_child(2) as Button
 	var files := button_row(self, [{"text": "Import PNGs…", "action": func() -> void: _pngs_open.popup_centered_ratio(0.6)},
-		{"text": "Export PNGs…", "action": func() -> void: _pngs_save.popup_centered_ratio(0.6)}])
+		{"text": "Export PNGs…", "action": func() -> void: _pngs_save.popup_centered_ratio(0.6)},
+		{"text": "Add starter textures", "action": func() -> void: add_starters()}])
 	(files.get_child(0) as Button).tooltip_text = IMPORT_TIP
 	(files.get_child(1) as Button).tooltip_text = EXPORT_TIP
+	_starters = files.get_child(2) as Button
 	hint(self, DROP_NOTE)
 
 	var look := section("Material")
@@ -262,6 +269,29 @@ func export_pngs(folder: String) -> Dictionary:
 	return {"written": written, "refused": refused, "folder": folder}
 
 
+## Put in the starter textures this game lacks (BlockMaterial.add_starters), as one step. Returns their ids.
+func add_starters() -> Array[String]:
+	var put := BlockMaterial.add_starters(game_file())
+	if not put.is_empty():
+		commit("Add %d starter textures" % put.size())
+		editor.set_status_hint("Added %d starter textures." % put.size())
+	return put
+
+
+## A texture's {"icon", "side"} (its picture small, for the list; its size in pixels), or {} if its picture is missing.
+func _picture(m: BlockMaterial) -> Dictionary:
+	if not game_file().textures.has(m.texture):
+		return {}
+	if not _seen.has(m.texture):
+		var img := m.image(game_file())
+		if img == null:
+			return {}
+		var side := img.get_width()
+		img.resize(18, 18, Image.INTERPOLATE_LANCZOS if side > 64 else Image.INTERPOLATE_NEAREST)
+		_seen[m.texture] = {"icon": ImageTexture.create_from_image(img), "side": side}
+	return _seen[m.texture]
+
+
 ## Say what an import or export did: on the status line, or in a message when something was left out.
 func _report(done: Dictionary) -> void:
 	var said := PackedStringArray()
@@ -388,11 +418,8 @@ func refresh() -> void:
 		var icon: Texture2D = null
 		var text := id                                   # a texture is its picture beside its name
 		if m.is_texture():
-			var img := m.image(w)
-			if img != null:
-				img.resize(18, 18, Image.INTERPOLATE_NEAREST)
-				icon = ImageTexture.create_from_image(img)
-			else:
+			icon = _picture(m).get("icon") as Texture2D
+			if icon == null:
 				text = "%s (picture missing)" % id
 		else:
 			icon = swatch(GameColors.color(m.color)) if GameColors.has(m.color) else null
@@ -401,6 +428,9 @@ func refresh() -> void:
 		_list.set_item_tooltip(_list.item_count - 1, text)
 		if id == blocks.shown_material:
 			_list.select(_list.item_count - 1)
+	var missing := BlockMaterial.missing_starters(w)
+	_starters.disabled = missing.is_empty()
+	_starters.tooltip_text = STARTERS_DONE if missing.is_empty() else STARTERS_TIP + " (%d to add)" % missing.size()
 	var m := chosen()
 	if m == null:
 		_list.deselect_all()
@@ -418,8 +448,8 @@ func refresh() -> void:
 	elif m.is_texture():
 		_color.icon = null
 		_color.text = "Choose a color instead..."
-		var img := m.image(w)
-		_now.text = "Now a texture, %d by %d pixels." % [img.get_width(), img.get_height()] if img != null \
+		var side := int(_picture(m).get("side", 0))
+		_now.text = "Now a texture, %d by %d pixels." % [side, side] if side > 0 \
 			else "Now a texture, but its picture is missing."
 	else:
 		show_color(_color, m.color)

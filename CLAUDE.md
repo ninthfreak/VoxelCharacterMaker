@@ -125,8 +125,9 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   kept in the game file and exported into the game's `materials/` (`core/block_material.gd`); the Blocks tab tries
   them on with a copy of the game's projection (`editor/block_look.gd`), which must follow the game's shader. PNGs
   are brought in by file name on the Materials page (Import PNGs, or dropped there). Do not reuse the old voxel
-  blocks' art, even as a stand-in (owner, 2026-12: "They were part of the old voxel look"). New textures start from
-  the old ones and are made better: "Higher pixel density, less repetition." They are drawn at **real-world scale**
+  blocks' art, even as a stand-in (owner, 2026-12: "They were part of the old voxel look"). Every new game starts
+  with 28 textures (`BlockMaterial.STARTERS`, drawn by `tools/starter_textures.py`). New textures start from the
+  old ones and are made better: "Higher pixel density, less repetition." They are drawn at **real-world scale**
   (a block is 1 m, an average person 1.75 m): "Things like bricks should be drawn to real brick scale. There is a
   little wiggle room for making things viewable, but we should start with real-world scale." No light, shadow or
   bevel is painted in: the game's shader lights them.
