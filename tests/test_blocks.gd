@@ -198,46 +198,9 @@ static func _png(side: int, fill: String) -> PackedByteArray:
 static func _materials(t: TestReport) -> void:
 	t.group("blocks: materials, apart from the shapes")
 	var game := GameFile.create_default()
-	var textured := 0
-	var sizes := {}
-	for id in game.material_ids():
-		var img := game.material(id).image(game)
-		if game.material(id).is_texture() and img != null:
-			textured += 1
-			sizes[img.get_width()] = true
-	t.check(game.material_ids().size() == BlockMaterial.STARTERS.size() and BlockMaterial.STARTERS.size() == 28
-		and textured == 28 and sizes.keys() == [32] and game.material("brick-gray") != null
-		and game.material("brick-grey") == null,
-		"a new game has the 28 starter textures, each 32 by 32 (brick-gray spelled so)", str(game.material_ids()))
-	var fresh_out := ProjectSettings.globalize_path(OUT.path_join("starters"))
-	var fresh := BlockMaterial.export_all(game, fresh_out)
-	var fresh_json: Variant = JSON.parse_string(FileAccess.get_file_as_string(fresh_out.path_join("materials/materials.json")))
-	var leaves_out := Image.load_from_file(fresh_out.path_join("materials/leaves.png"))
-	t.check((fresh["refused"] as Array).is_empty() and fresh_json is Dictionary
-		and int(fresh_json["texture_resolution"]) == 32 and (fresh_json["materials"] as Array).size() == 28
-		and leaves_out != null and leaves_out.get_width() == 32 and leaves_out.detect_alpha() != Image.ALPHA_NONE,
-		"a new game exports its 28 starters into materials/, at 32 pixels, the leaves' holes kept", str(fresh))
-	var water := game.material("water")
-	var leaves := game.material("leaves")
-	t.check(water.kind == "transparent" and not water.collides and leaves.kind == "cutout" and leaves.collides
-		and leaves.image(game).get_pixel(0, 0).a in [0.0, 1.0] and game.material("stone").kind == "opaque",
-		"water is see-through and things pass through it; leaves are cut out; the rest solid")
-	var flat := GameFile.create_default()                   # from here, the four flat ones a game had before
-	flat.materials = {}
-	for id in BlockMaterial.FORMER_STARTERS:
-		flat.materials[id] = BlockMaterial.make(id, String(BlockMaterial.FORMER_STARTERS[id]))
-	var put := BlockMaterial.add_starters(flat)
-	t.check(put.size() == 28 and flat.material("stone").is_texture() and flat.materials.size() == 28
-		and BlockMaterial.missing_starters(flat).is_empty() and BlockMaterial.add_starters(flat).is_empty(),
-		"Add starter textures: a game with the old four flat ones gets all 28, those four given their textures; again, nothing", str(put))
-	var mine := GameFile.create_default()
-	mine.materials = {"stone": BlockMaterial.make("stone", "red 2")}
-	BlockMaterial.add_starters(mine)
-	t.check(not mine.material("stone").is_texture() and mine.material("stone").color == "red 2" and mine.materials.size() == 28,
-		"a stone the owner changed is kept as it is; the others are added")
-	game.materials = {}
-	for id in BlockMaterial.FORMER_STARTERS:
-		game.materials[id] = BlockMaterial.make(id, String(BlockMaterial.FORMER_STARTERS[id]))
+	t.check(game.material_ids() == (["grass", "sand", "stone", "wood"] as Array[String])
+		and not game.material("stone").is_texture() and GameColors.has(game.material("stone").color),
+		"a new game has four flat-color materials to try blocks on", str(game.material_ids()))
 	var data := game.to_json()
 	t.check(data.get("materials") is Dictionary and (data["materials"]["stone"] as Dictionary).keys() \
 		== ["world_size", "uv_mode", "pass", "variation", "collides", "color"],
@@ -282,7 +245,7 @@ static func _materials(t: TestReport) -> void:
 	older.erase("materials")
 	older["version"] = 32
 	var old := GameFile.from_json(older)
-	t.check(old != null and old.material_ids().size() == 28, "an older file (before version 33) opens with the starters")
+	t.check(old != null and old.material_ids().size() == 4, "an older file (before version 33) opens with the starters")
 
 	# into the game's materials/ folder, as its renderer plan reads it
 	var folder := ProjectSettings.globalize_path(OUT.path_join("game"))

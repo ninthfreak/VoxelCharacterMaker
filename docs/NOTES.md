@@ -6406,31 +6406,25 @@ session reported it rather than fix it in the game (CLAUDE.md there says to fix 
 - Comments in `core/` still name editor classes in places (`HowCommon` in `core/archetype.gd`); they do not compile,
   so they are left.
 
-## 4zzzzzzzzzzzzzzz. Starter textures, replaced by name (owner, 2026-12)
+## 4zzzzzzzzzzzzzzz. Textures replaced by name; the old art taken back out (owner, 2026-12)
 
 "We need some starter textures for the game, and an easy way to replace them in the editor."
 
-- **Where they come from.** The game's old voxel blocks (`blocks/<material>.<shape>.glb`) are colored squares, one a
-  texel of a 32x32 picture, merged into larger quads; every face of a cube holds the same picture, turned.
-  `tools/old_block_art.py` reads each cube GLB from the game's git (Pillow writes the PNGs), fills a 32x32 grid by the
-  triangles that cover each texel center, and keeps the front face, upright. Centroid sampling missed texels in the
-  merged quads; filling by triangle does not. 28 of the 30 materials: birch and oak are trunk shapes only (an
-  octagon's slanted faces are not on the texel grid), so left out. Leaves have 758 of 1024 texels; the rest are
-  see-through, as in the game.
-- **Settings.** 1 m repeat (the old blocks drew 32 texels a meter); leaves cutout; water see-through, not solid,
-  no variation; the rest solid, a little variation (a new material's). `brick-grey` became `brick-gray` (American
-  spelling); the game's own old maps still say `brick-grey`, so a game moving to the new renderer maps the one name.
-  Each starter has a flat color near its picture's average (`GameColors.nearest`), used if its PNG cannot be read:
-  `core/` copied into the game without `assets/materials/` still makes a game file, of flat colors.
-- **Old game files** are not changed on opening: **Add starter textures** does it, once, when asked. A former flat
-  starter (stone, grass, wood, sand) is given its texture only if still the color it started as, so an edited one
-  is kept. A new game file now holds 116 KB of pictures.
-- **By name.** The file's name is cleaned as a typed name is (`BlockMaterial.clean_id`: `Stone.png` -> stone). A
-  portrait's material is refused (its page owns it). Dropping files: the editor window's `files_dropped`; on the
-  Materials page they are brought in, on any other page or tab the status line says where to drop them. Not tried:
-  a real drop from a desktop file manager (the container has none); the signal is the one Godot sends.
-- **The list** is in three columns (two at the editor's starting window size), picture and name only, so the page's
-  buttons stay in sight with 28 materials.
+- **The old art, in and out.** The game's old voxel blocks hold 32x32 art as colored squares, and the game's renderer
+  plan says they "can stand in". 28 were pulled out of the cube GLBs and made every new game's starters (4ef1678).
+  The owner, the same day: "I didn't want to reuse the old textures, even temporarily. They were part of the old
+  voxel look." Taken out: the PNGs, the tool that pulled them out (`tools/old_block_art.py`, in 4ef1678 if ever
+  wanted to read other old files), and the Add starter textures button. A new game is back to the four flat
+  starters. The starter textures themselves are still to be made; the owner has not said how.
+- **What stays: by name.** Import PNGs... on the Materials page, or PNG files dropped on that page: the file's name,
+  cleaned as a typed name is (`BlockMaterial.clean_id`: `Stone.png` is stone), replaces that material's picture
+  (its settings kept), or adds a material of that name. One undo step. A portrait's material is refused (its page
+  owns it). Dropped on any other page or tab, nothing comes in and the status line says where to drop them (the
+  window's `files_dropped`; a drop from a real file manager was not tried, the container has none). Export PNGs...
+  writes every material's picture to a folder as `<id>.png` (a flat color as a plain 32 by 32 square), to edit and
+  bring back the same way.
+- **The list** is in columns (two at the editor's starting window size), picture and name, so the page's buttons
+  stay in sight when there are many materials.
 
 ## 5. Still open, for the owner
 

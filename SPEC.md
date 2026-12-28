@@ -1377,18 +1377,12 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   a little or more (0, 0.15, 0.3: each cell a little lighter or darker); **Collides**. These are the fields of
   the game's `materials.json` (its renderer plan): `world_size`, `uv_mode` world or object, `pass`, `variation`,
   `collides`. In the game file under `materials`, as `{id: {...}}`, with `color` or `texture` (the MD5 of the
-  PNG; the PNG itself is in the ZIP's `textures/`, only those a material names). Game file version 33. A material's
-  id is its name, which the game's placed blocks name: renaming one after the game uses it loses those.
-- **Starter textures** (owner, 2026-12: "We need some starter textures for the game, and an easy way to replace
-  them in the editor"): a new game, or an older file without materials, is given 28 textured materials, the 32x32
-  art of the game's old voxel blocks (its renderer plan: "the old 32x32 ones can stand in"), pulled out of their
-  `blocks/<material>.cube.glb` files by `tools/old_block_art.py` into `assets/materials/<id>.png`
-  (`BlockMaterial.STARTERS`). Each repeats every 1 m; leaves are cutout (their holes kept), water see-through and
-  not solid; the rest solid. Birch and oak are not among them: they had no cube, only trunk shapes. `brick-grey`
-  is spelled `brick-gray` here; the game's old maps name it the old way. A game file from before (the four flat
-  starters, stone, grass, wood and sand) is not changed when it opens: the Materials page's **Add starter
-  textures** puts in those it lacks, and gives the four flat ones their textures if they are still the color they
-  started as; it is grayed out once all are in.
+  PNG; the PNG itself is in the ZIP's `textures/`, only those a material names). Game file version 33; a new
+  game, or an older file, is given four flat ones: stone, grass, wood, sand. A material's id is its name, which
+  the game's placed blocks name: renaming one after the game uses it loses those.
+- **No starter art yet** (owner, 2026-12: "We need some starter textures for the game"). The old voxel blocks'
+  32x32 art was put in as starters, then taken out the same day: "I didn't want to reuse the old textures, even
+  temporarily. They were part of the old voxel look." Which starter textures to make, and by whom, is open.
 - **Replaced by file name**: **Import PNGs...** on the Materials page, or PNG files dropped on that page, bring
   pictures in by their file's name (`Stone.png` is stone): a material of that name has its picture replaced (its
   settings kept), any other name is added as a material. One undo step for all of them; a file that is not a
@@ -1823,8 +1817,8 @@ Features (roughly in priority order):
   right (E)** and **Upside down** turn the whole block. New makes a block of one box filling the cell. A part
   outside the cell is said in a line above the list. File > **Export blocks and objects** writes every block,
   material and object into the game's folder (7.9, 7.10). The **Materials** page lists the materials (New, Duplicate, Delete),
-  in three columns, its picture beside each name (New, Duplicate, Delete; **Import PNGs...**, **Export PNGs...**,
-  **Add starter textures**; PNG files dropped there), and for the chosen one its name, a color button,
+  in three columns, its picture beside each name (New, Duplicate, Delete; **Import PNGs...**, **Export PNGs...**;
+  PNG files dropped there), and for the chosen one its name, a color button,
   **Import PNG...**, and how the game lays it on, each a row of buttons. **Show on** (under the turn buttons) tries the block on in a material, or Bare.
   The bar's Body, Head and Pose are grayed out ("A block has no body, head or pose."), and a part's color role
   too. Left out of PrismCraft's: its view cube and axis overlay (this editor's view buttons, 1 to 6, and the

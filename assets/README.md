@@ -17,10 +17,6 @@ to Godot's.
   one-row trim band.
 - `sweep/*.wav`: the sweep board's placeholder sounds (SPEC.md 7.11), made by `tools/sweep_sounds.py`; the drive
   loop loops through its `.import` file. Regenerate rather than hand-edit.
-- `materials/{id}.png`: the 28 starter textures of the block materials (SPEC.md 7.9; `BlockMaterial.STARTERS`), the
-  32x32 art of the game's old voxel blocks, pulled out once by `tools/old_block_art.py`. Unlike the rest, these are
-  a starting point to edit and replace (on the Materials page, by file name). A new game file takes a copy of each.
-  `.gdignore` keeps Godot from importing them: they are read as bytes.
 - `lowpoly/animations/{id}.json`: animation clips brought in from motion files on the editor's Animations tab, a
   file a clip (SPEC.md 9; `runtime/motion_clips.gd` says what is in one). These are the only files here that Python
   does not generate: the editor writes them, and they are not hand-edited either. The folder is not there until a

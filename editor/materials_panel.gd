@@ -9,8 +9,7 @@ extends EditorPanel
 ## Pictures by file name (owner, 2026-12: "an easy way to replace them in the editor"): Import PNGs..., or PNG files
 ## dropped on the page, each named for a material (stone.png) replace its picture, and any other name adds a
 ## material of it; Export PNGs... writes every material's picture to a folder as <name>.png, to change in a paint
-## program and bring back the same way. Add starter textures puts in the starters a game file lacks
-## (BlockMaterial.add_starters).
+## program and bring back the same way.
 
 const NEW_TIP := "A new material, a flat color to start (choose its color or bring in a texture below)"
 const NAME_TIP := "Its name in the game, and its picture's (stone.png): lowercase letters, digits and hyphens. " \
@@ -30,9 +29,6 @@ const IMPORT_TIP := "Bring in PNGs by name: stone.png replaces the picture of st
 	+ "adds a material. You can also drop PNG files on this page."
 const EXPORT_TIP := "Write every material's picture to a folder as <name>.png (a flat color as a plain 32 by 32 " \
 	+ "square), to change in a paint program and import again"
-const STARTERS_TIP := "Put in the starter textures this game does not have yet (and give the old flat stone, " \
-	+ "grass, wood and sand their textures). Nothing you made is changed."
-const STARTERS_DONE := "Every starter texture is in this game already"
 const DROP_NOTE := "Or drop PNG files here: named for a material, they replace its picture."
 const DROP_ELSEWHERE := "To bring in textures, drop the PNG files on the Blocks tab's Materials page."
 ## The size a flat color is written at by Export PNGs: the starters' size, ready to paint over.
@@ -55,7 +51,6 @@ var _collides: CheckBox = null
 var _png_open: FileDialog = null
 var _pngs_open: FileDialog = null
 var _pngs_save: FileDialog = null
-var _starters: Button = null
 var _ids: Array[String] = []
 var _tips := {}                                   # each button's own tooltip, given back after a portrait's
 
@@ -63,7 +58,7 @@ var _tips := {}                                   # each button's own tooltip, g
 func _build() -> void:
 	blocks = workspace as BlocksWorkspace
 	_list = make_list(self)
-	_list.max_columns = 3                                # 28 starters: three columns keep the page's job in sight
+	_list.max_columns = 3                                # many materials: columns keep the page's job in sight
 	_list.same_column_width = true
 	_list.item_selected.connect(func(index: int) -> void:
 		if not is_guarded() and index >= 0 and index < _ids.size():
@@ -74,11 +69,9 @@ func _build() -> void:
 	_duplicate = row.get_child(1) as Button
 	_delete = row.get_child(2) as Button
 	var files := button_row(self, [{"text": "Import PNGs…", "action": func() -> void: _pngs_open.popup_centered_ratio(0.6)},
-		{"text": "Export PNGs…", "action": func() -> void: _pngs_save.popup_centered_ratio(0.6)},
-		{"text": "Add starter textures", "action": func() -> void: add_starters()}])
+		{"text": "Export PNGs…", "action": func() -> void: _pngs_save.popup_centered_ratio(0.6)}])
 	(files.get_child(0) as Button).tooltip_text = IMPORT_TIP
 	(files.get_child(1) as Button).tooltip_text = EXPORT_TIP
-	_starters = files.get_child(2) as Button
 	hint(self, DROP_NOTE)
 
 	var look := section("Material")
@@ -269,15 +262,6 @@ func export_pngs(folder: String) -> Dictionary:
 	return {"written": written, "refused": refused, "folder": folder}
 
 
-## Put in the starter textures this game lacks (BlockMaterial.add_starters), as one step. Returns their ids.
-func add_starters() -> Array[String]:
-	var put := BlockMaterial.add_starters(game_file())
-	if not put.is_empty():
-		commit("Add %d starter textures" % put.size())
-	editor.set_status_hint(("Added %d starter textures." % put.size()) if not put.is_empty() else STARTERS_DONE + ".")
-	return put
-
-
 ## Say what an import or export did: on the status line, or in a message when something was left out.
 func _report(done: Dictionary) -> void:
 	var said := PackedStringArray()
@@ -420,9 +404,6 @@ func refresh() -> void:
 	var m := chosen()
 	if m == null:
 		_list.deselect_all()
-	var missing := BlockMaterial.missing_starters(w)
-	_starters.disabled = missing.is_empty()
-	_starters.tooltip_text = STARTERS_DONE if missing.is_empty() else STARTERS_TIP + " (%d to add)" % missing.size()
 	var none := m == null
 	for c in [_duplicate, _delete, _color, _texture] + _repeat + _laid + _kind + _variation:
 		(c as Button).disabled = none
