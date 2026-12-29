@@ -153,8 +153,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   with 28 textures (`BlockMaterial.STARTERS`, drawn by `tools/starter_textures.py`). New textures start from the
   old ones and are made better: "Higher pixel density, less repetition." They are drawn at **real-world scale**
   (a block is 1 m, an average person 1.75 m): "Things like bricks should be drawn to real brick scale. There is a
-  little wiggle room for making things viewable, but we should start with real-world scale." No light, shadow or
-  bevel is painted in: the game's shader lights them.
+  little wiggle room for making things viewable, but we should start with real-world scale." The scale is **128 pixels
+  to a meter** (512 by 512 over 4 m; 1 pixel is 8 mm). `docs/TEXTURES.md` has it all, with the size of each thing
+  drawn: read it before drawing one. No light, shadow or bevel is painted in: the game's shader lights them.
 - **Objects** (owner, 2026-12; SPEC.md section 7.10): things in the world that are not blocks (a phone, a car), each
   parts with color roles and palettes in a space 1 to 8 blocks each way, made on the Objects tab and exported as
   `objects/<id>.glb` and `.json` (`core/object_glb.gd`). An object is a `GarmentItem` of slot `object`; no Python

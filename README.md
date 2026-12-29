@@ -204,7 +204,8 @@ items.)
   To bring textures in, drop PNG files on the Materials page or use
   **Import PNGs...**: `stone.png` replaces stone's picture, and a new name
   adds a material. **Export PNGs...** writes them
-  all out as `<name>.png` to change in a paint program.
+  all out as `<name>.png` to change in a paint program. How big to draw
+  things: `docs/TEXTURES.md` (128 pixels to a meter, at their real size).
   **Show on** tries the block on in one. File > **Export blocks and
   objects** writes each block as the `.glb` file the game reads
   (`shapes/slab-quarter.glb`; one with a part outside its cell is left out,
