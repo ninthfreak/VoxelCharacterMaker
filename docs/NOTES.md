@@ -6607,10 +6607,12 @@ a block properly.
 - **Shape in the shade** (owner, of the two side by side: "Add shape in shade"): out of the sun a figure was flat patches
   of color. Its shade now has 60 percent of the studio's shading in it (`SHAPE`), which goes with the camera; the sunny
   side and the eyes have none. Lamps have none either: a figure's far side from a lamp, with no sun, is black.
-- **Found, not changed: in the studio's light the inside of cloth is lit as its outside.** Godot turns the normal over on
-  the back of a two-sided polygon, and `SHADER_CODE` turns it over again. The same gray sheet toward the camera is 166
-  from its front and 68 from its back; it should be 166 both ways. So the inside of a cape or skirt is too dark in the
-  editor and in portraits. In the world's light it is right (121 both ways, out of the sun).
+- **Fixed: the inside of a cape or skirt was too dark in the editor and in portraits** (owner: "Fix cape insides"). Godot
+  turns the normal over on the back of a two-sided polygon, and `SHADER_CODE` turned it over again. A gray sheet toward
+  the camera was 166 from its front and 68 from its back; now 166 both ways, in both renderers, as `lowpoly/picture.py`
+  always had it. Portraits kept before keep the old shade until they are made again. `tests/test_portrait_paint.gd`
+  holds it. Weak spot: in mid-stride a small dark notch shows at the top of the elder's robe's slit, inside; a few pixels at
+  game size.
 - **Weak spots:** the soft shadow of a fringe on the forehead is grainy close up; it cannot be seen at the game's
   distance. In Compatibility a lens in the sun is a little paler. The cost on a graphics card is not measured: there is
   none here.

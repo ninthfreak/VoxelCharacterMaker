@@ -10,6 +10,9 @@ extends SceneTree
 ## two larger shapes are their sizes, framed round the whole; the eyes for a haunted board (Portrait.paint_haunted) are
 ## a small patch, the irises moving from the viewer's left to the right along it, and a board shows them following
 ## someone. With --out it writes the pictures there.
+##
+## And one check of the figures' own shaders that also needs a renderer: cloth is as light from its inside as from its
+## outside, when each faces the camera (_cloth_sides).
 
 var _failed := 0
 var _passed := 0
@@ -128,6 +131,7 @@ func _initialize() -> void:
 		_check(framed and absf(inside.b - olive.b) + absf(inside.r - olive.r) > 0.1,
 			"%s: the frame round the whole picture, %d pixels wide" % [shape, Portrait.BORDER])
 	await _haunted(first, base, out_dir)
+	await _cloth_sides()
 	_finish()
 
 
@@ -214,6 +218,44 @@ static func _difference(a: Image, b: Image) -> float:
 			var q := b.get_pixel(x, y)
 			sum += (absf(p.r - q.r) + absf(p.g - q.g) + absf(p.b - q.b)) / 3.0
 	return sum / float((a.get_width() / 2) * (a.get_height() / 2))
+
+
+## A gray sheet in the cloth's material, seen from its front and then from its back, by the studio's light and by a sun.
+func _cloth_sides() -> void:
+	var view := SubViewport.new()
+	view.size = Vector2i(32, 32)
+	view.own_world_3d = true
+	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(view)
+	var camera := Camera3D.new()
+	camera.position = Vector3(0, 0, 4)
+	view.add_child(camera)
+	var sun := DirectionalLight3D.new()
+	view.add_child(sun)
+	sun.look_at_from_position(Vector3(1, 2, 2), Vector3.ZERO)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	var gray := Color8(200, 200, 200)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-9, 9, 0), Vector3(9, 9, 0), Vector3(-9, -9, 0), Vector3(9, -9, 0)])
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	arrays[Mesh.ARRAY_COLOR] = PackedColorArray([gray, gray, gray, gray])
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 2, 1, 3])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var sheet := MeshInstance3D.new()
+	sheet.mesh = mesh
+	view.add_child(sheet)
+	for lit: bool in [false, true]:
+		sheet.material_override = LowpolyRig._make_material("cull_disabled", lit)
+		var seen: Array[int] = []
+		for side in 2:
+			sheet.rotation.y = PI * side
+			for i in 4:
+				await process_frame
+			seen.append(view.get_texture().get_image().get_pixel(16, 16).r8)
+		_check(absi(seen[0] - seen[1]) <= 1 and seen[0] > 90, "the inside of cloth is as light as its outside, in %s light"
+			% ("the world's" if lit else "the studio's"), "%d and %d" % [seen[0], seen[1]])
+	view.queue_free()
 
 
 func _finish() -> void:
