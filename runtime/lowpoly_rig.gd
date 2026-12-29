@@ -850,7 +850,7 @@ func _read() -> void:
 	if driver == null or skeleton == null or _figure == null:
 		return
 	driver._begin_if_waiting()
-	var at := driver.moment()
+	var at := driver.place()
 	if at == _read_at:
 		return
 	_read_at = at
@@ -872,6 +872,12 @@ func _read() -> void:
 	_raw_pose = raw
 	_laid_stale = true
 	_posed = PackedVector3Array()
+
+
+## Godot calls this as it plays past a clip's moment (ClipBaker's call tracks); who plays the clip says who hears it.
+func on_moment(what: String, clip: String) -> void:
+	if driver != null:
+		driver.on_moment(what, clip)
 
 
 ## A clip plays from now (RigAnimator).

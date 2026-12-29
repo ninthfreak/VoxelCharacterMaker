@@ -18,9 +18,10 @@ extends SceneTree
 ## Exit status is 0 when everything passed, 1 otherwise, so CI can use it. A script error anywhere in the run counts
 ## as a failure: it stops the function it happens in, so the checks after it would otherwise go unrun unnoticed.
 ##
-## The core suites run straight away. The editor suite needs the scene tree running -- a node added during
-## _initialize does not get its _ready until the tree starts -- so it runs after the first few frames: the editor is
-## made, each of its tabs is shown for a frame (so that every one is laid out), and then the checks run.
+## The core suites run straight away, but for what needs the scene running (TestNative.run_live). The editor
+## suite does too -- a node added during _initialize does not get its _ready until the tree starts -- so it runs after
+## the first few frames: the editor is made, each of its tabs is shown for a frame (so that every one is laid out), and
+## then the checks run.
 
 var _report := TestReport.new()
 var _library := LowpolyLibrary.new()
@@ -84,6 +85,7 @@ func _initialize() -> void:
 func _process(_delta: float) -> bool:
 	_frame += 1
 	if _frame == 1:
+		TestNative.run_live(_report)
 		var compiled := (TestEditor as Script).get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "make")
 		if not compiled:                                    # it did not compile: say so and stop, rather than loop
 			_report.group("editor")

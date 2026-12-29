@@ -124,8 +124,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
 - A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole
   figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
 - Clips are played by Godot's `AnimationTree` (`RigAnimator.tree`), one of them on some of the body over another if
-  asked (`play_over`), from animations `runtime/clip_baker.gd` works
-  out ahead. A rule about how a figure moves goes in `LowpolyPose`, and the baker puts it in the keys: never a script
+  asked (`play_over`), from animations `runtime/clip_baker.gd` works out ahead. What the game hears of a clip
+  (`GameCharacter.moment`: footsteps, a named moment) is Godot's call tracks, put in by the baker. A rule about how a figure moves goes in `LowpolyPose`, and the baker puts it in the keys: never a script
   each frame.
 - In the game a character takes the world's light; in the editor and in portraits, an even studio light
   (`LowpolyRig.world_light`, set by `GameCharacter`). A new kind of mesh or material on a figure needs both shaders.

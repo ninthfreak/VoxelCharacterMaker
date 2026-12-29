@@ -6634,8 +6634,24 @@ own that can keep a clip to some of the bones (a OneShot with a filter). The cli
   for a moment; between a walk and a run under half a degree.
 - **Weak spots:** a clip's own hand will not meet a gun's grip exactly. An over-clip that turns the chest far carries
   the arm it does not move along with it.
-- Not built: moments in a clip the game hears of (step 2), and choosing on the Animations tab what a clip moves
-  (step 3; `play_over` takes it from the clip's `"moves"` already, else the upper body).
+- Not built: choosing on the Animations tab what a clip moves (step 3; `play_over` takes it from the clip's `"moves"`
+  already, else the upper body).
+
+**Moments (step 2).** Cost: 0.0045 ms a character a frame without the call track, 0.0047 with; 0.6 ms a clip a figure to
+work the footsteps out, once.
+- **Two rules for a step**, because "it was up and is down" fails in a walk: the heavy body's swinging foot is 0 to 12 mm
+  off the ground, and any foot skims it for up to 0.13 s before it lands. How far ahead the foot is, is the same on
+  every body. Which rule: both feet swing at least half a leg's length (walks and sneaks two thirds or more; `idle_3`
+  and `left_turn`, which are marked as clips that travel, a third or less).
+- **What a trial of the tree showed:** a jump to a place in a clip plays the moments it passes (kept quiet: `_deaf`); a
+  filter that lets some bones through stops an over-clip's calls unless their path is let through too, and the same
+  path would stop the walk's, so an over-clip calls the same node by another path (`HEARS_OVER`).
+- **Weak spots:** where a clip only shuffles its feet, the two bodies may differ by a step (`idle_3` has one on the
+  average body, none on the heavy; a roll's steps come in another order). `land` has no step: it begins on the ground, and
+  the game knows when it plays it.
+- **Godot with its tools in makes these calls only inside a running scene** (`is_inside_tree`, in `AnimationMixer`), so
+  their checks run after the scene has started (`TestNative.run_live`).
+- Named moments cannot be placed in the editor yet (step 3).
 
 ## 5. Still open, for the owner
 

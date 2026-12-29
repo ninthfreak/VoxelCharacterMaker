@@ -20,7 +20,9 @@ extends RefCounted
 ##   {"format": 1, "label": "Walking", "from": "walking.dae", "loop": true, "travels": true, "turned": 0, "rate": 30,
 ##    "parts": ["pelvis", ...],
 ##    "turns": [[x, y, z, w,  x, y, z, w, ...], ...],      one row for each key, four numbers for each part
-##    "ground": [[share, foot, lift], ...]}                one for each key (LowpolyPose, "on the ground")
+##    "ground": [[share, foot, lift], ...],                one for each key (LowpolyPose, "on the ground")
+##    "moments": [[0.4, "hit"], ...]}                      if it has any: seconds in, and the name the game hears
+##                                                        (RigAnimator.moment; footsteps are worked out, not listed)
 ## A turn is a part's own, under its parent, in Godot space: what Basis.from_euler gives for a pose's angles. A part
 ## the file does not name is not turned. "turned" is how far the whole clip has been turned about the upright from
 ## how its motion file had it (degrees, + to the figure's left; turned()).
@@ -154,6 +156,14 @@ static func from_data(data: Dictionary) -> Dictionary:
 	var out := make(String(data.get("label", "")), parts, turns, ground, loop, bool(data.get("travels", false)), rate,
 		String(data.get("from", "")))
 	out["turned"] = float(data.get("turned", 0.0))
+	var moments: Array = []
+	for m in data.get("moments", []):
+		if not (m is Array and m.size() == 2 and (m[0] is float or m[0] is int) and m[1] is String and not m[1].is_empty()):
+			_last_error = "a moment is not a time and a name"
+			return {}
+		moments.append([float(m[0]), String(m[1])])
+	if not moments.is_empty():
+		out["moments"] = moments
 	return out
 
 
@@ -227,8 +237,14 @@ static func to_text(c: Dictionary) -> String:
 		" \"ground\": [",
 		",\n".join(stands),
 		" ]",
-		"}",
 	]
+	var moments: PackedStringArray = []
+	for m: Array in c.get("moments", []):
+		moments.append("[%s, %s]" % [_number(float(m[0]), 3), JSON.stringify(String(m[1]))])
+	if not moments.is_empty():
+		lines[-1] += ","
+		lines.append(" \"moments\": [%s]" % ", ".join(moments))
+	lines.append("}")
 	return "\n".join(lines) + "\n"
 
 

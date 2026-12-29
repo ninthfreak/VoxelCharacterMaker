@@ -26,6 +26,10 @@ extends Node
 signal finished(clip_name: String)
 ## A clip played over the other came to its end (not sent for one that was stopped, or that another took over from).
 signal over_finished(clip_name: String)
+## A moment in a clip that plays: a foot coming down ("foot_L", "foot_R": worked out from the feet, ClipBaker), or one the
+## clip has by name ("hit"). Godot calls it as it plays past it; sent at the frame's end, so that whoever hears it can
+## play another clip. Through a crossfade the footsteps are those of the clip that shows most, and only its own.
+signal moment(what: String, clip_name: String)
 
 ## The name, in the tree's library, of the pose a crossfade starts from, and what the names of the clips played over
 ## others start with. Not a clip's: an id has no such letters.
@@ -67,6 +71,9 @@ var _layer := "a"
 ## what the library was made for (LowpolyRig.clip_key) and each clip in it: its name there -> the clip it was made from
 var _made_for: Array = []
 var _made := {}
+## moments played past and not sent yet; and none are heard while the clip is moved to a place in it (_seek)
+var _heard: Array = []
+var _deaf := false
 
 
 static func make(p_rig: LowpolyRig) -> RigAnimator:
@@ -79,6 +86,7 @@ static func make(p_rig: LowpolyRig) -> RigAnimator:
 	a.tree.active = false
 	a.tree.add_animation_library("", AnimationLibrary.new())
 	a.tree.tree_root = _layout()
+	a.tree.callback_mode_method = AnimationMixer.ANIMATION_CALLBACK_MODE_METHOD_IMMEDIATE
 	a.tree.animation_finished.connect(func(_which: StringName) -> void: a._look_for_ends())
 	p_rig.add_child(a.tree)
 	return a
@@ -102,6 +110,7 @@ static func _layout() -> AnimationNodeBlendTree:
 	for layer in ["a", "b"]:
 		var shot := AnimationNodeOneShot.new()
 		shot.filter_enabled = true
+		shot.set_filter_path(ClipBaker.HEARS_OVER, true)     # its own moments are heard, and the other's still are
 		t.add_node("shot_" + layer, shot)
 		t.connect_node("shot_" + layer, 0, under)
 		t.connect_node("shot_" + layer, 1, "seek_over_" + layer)
@@ -177,6 +186,7 @@ func advance(delta: float) -> void:
 		tree.advance(delta)
 		if blending and float(tree.get("parameters/now/prev_xfading")) <= 0.0:
 			_end_blend()
+		_tell()
 		_look_for_ends()
 
 
@@ -246,7 +256,7 @@ func sampled() -> Dictionary:
 
 
 ## Where the bones are read back at (LowpolyRig._read): the same twice, and nothing has moved between.
-func moment() -> Array:
+func place() -> Array:
 	var out := [clip_name, time, tree.get("parameters/now/prev_xfading")]
 	for layer in ["a", "b"]:
 		if _shows(layer):
@@ -288,7 +298,9 @@ func _begin() -> void:
 	tree.set("parameters/speed/scale", speed)
 	_on = true
 	_under = {}
+	_deaf = _start != 0.0                            # it goes on from there: its start is not played
 	tree.advance(0.0)
+	_deaf = false
 	rig.drive(self)
 	if _start != 0.0:
 		_seek(_slot, _within(_start))
@@ -321,7 +333,9 @@ func _play_over(p_clip: String, parts: Array, crossfade: float, from: float) -> 
 	over = p_clip
 	over_parts = parts
 	tree.active = true
+	_deaf = from > 0.0
 	tree.advance(0.0)
+	_deaf = false
 	rig.drive(self)
 	if from > 0.0:
 		_seek("over_" + _layer, from)
@@ -345,7 +359,33 @@ func _over_shows() -> bool:
 
 func _seek(slot: String, seconds: float) -> void:
 	tree.set("parameters/seek_%s/seek_request" % slot, seconds)
+	_deaf = true
 	tree.advance(0.0)
+	_deaf = false
+
+
+## Godot plays past a clip's moment (LowpolyRig.on_moment).
+func on_moment(what: String, clip: String) -> void:
+	if _deaf:
+		return
+	if clip != over:
+		var shows := clip_name
+		if what in ClipBaker.FOOTSTEPS.values():
+			var fade: AnimationNodeTransition = (tree.tree_root as AnimationNodeBlendTree).get_node("now")
+			if float(tree.get("parameters/now/prev_xfading")) > 0.5 * fade.xfade_time and fade.xfade_time > 0.0:
+				shows = _node("b" if _slot == "a" else "a").animation
+		if clip != shows:
+			return
+	if _heard.is_empty():
+		_tell.call_deferred()
+	_heard.append([what, clip])
+
+
+func _tell() -> void:
+	var heard := _heard
+	_heard = []
+	for m: Array in heard:
+		moment.emit(m[0], m[1])
 
 
 func _within(seconds: float) -> float:

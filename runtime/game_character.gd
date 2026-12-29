@@ -22,6 +22,7 @@ extends Node3D
 ##                                    (Godot's own AnimationTree plays it: animator.tree)
 ##   play_over("wave")                an animation on the upper body only, over the one that plays or a pose; or on one
 ##                                    arm: play_over("reload", "left arm"). play_over("recoil") kicks as a gun goes off
+##   moment.connect(on_moment)        hears "foot_L" and "foot_R" as the feet come down, and the moments a clip names
 ##   prepare_clips(["walk", "run"])   while a level loads: clips made ready, so that nobody waits for one later
 ##   cycle_distance("run")            how far one cycle of a clip that travels carries this character, in meters:
 ##                                    play it at animator.speed = meters per second * length / that, and the foot on
@@ -44,6 +45,9 @@ extends Node3D
 ## from a file.
 
 signal built
+## A moment in a clip this character plays: "foot_L" or "foot_R" as a foot comes down (worked out for every clip), or one
+## the clip has by name ("hit"). For a sound, dust, a shot (RigAnimator.moment).
+signal moment(what: String, clip_name: String)
 
 ## The game file the character is in, a .chargame; "" = the starter game file (GameFile.create_default()). Its
 ## animation clips are the ones played (MotionClips.use; one game file to a game).
@@ -717,6 +721,7 @@ func _make_rig() -> void:
 	animator = RigAnimator.make(rig)
 	add_child(animator)
 	animator.finished.connect(_on_finished)
+	animator.moment.connect(moment.emit)
 	_blinker = Timer.new()
 	_blinker.name = "Blink"
 	_blinker.one_shot = true

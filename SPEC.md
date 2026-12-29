@@ -2153,6 +2153,14 @@ a reload plays on the other arm and the gun stays where it was. `play_over("reco
 the chest and the head, whatever they are doing, on which the arms ride, so both hands stay on the gun. It is keyed in
 code and not one of the six. A script of ours runs for none of it.
 
+**Moments in a clip** (owner, 2026-12): `GameCharacter.moment(what, clip_name)` is sent as a clip is played past one: for
+a sound, dust, a hit, a shot. `"foot_L"` and `"foot_R"` are a foot coming down, worked out for every clip and body from
+the feet themselves (`ClipBaker._footsteps`): in a walk, run or sneak, the foot as far ahead as it goes, and down; in any
+other, a foot that was up and is put down. The rest a clip has by name, in its file (`"moments": [[0.4, "hit"]]`; any name
+the game's code wants). They are Godot's own call tracks in the clip, so nothing runs to wait for them. A clip played
+over another has its own named moments heard, not its feet; the walk under it still steps. Through a crossfade the steps
+are those of the clip that shows most. Nothing is heard for a clip moved to a place in it, or for a figure built again.
+
 The clips, as first passes, are the game's six: idle (breathing), walk (one second, two
 steps), run (0.7 s), jump and land (0.4 s each, played once, holding their last pose) and fall (0.8 s, in the air).
 Every key says how the figure stands (`"ground"`: on the ground, the whole figure lowered until the foot it stands on

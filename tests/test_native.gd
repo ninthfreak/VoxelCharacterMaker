@@ -33,6 +33,20 @@ static func run(t: TestReport) -> void:
 	_blinks_alone(t)
 
 
+## What needs the scene running: outside it, a Godot with its tools in makes no calls from an animation.
+static func run_live(t: TestReport) -> void:
+	var game := GameFile.create_default()
+	MotionClips.use(game)
+	_held_rifle(game)
+	_moments(t, game)
+
+
+static func _held_rifle(game: GameFile) -> void:
+	for c in (TestReport.expected_file("res://tests/lowpoly_expected.json").get("both_hands", []) as Array):
+		if String(c["id"]) == "test_rifle":
+			game.add_item(GarmentItem.from_json("test_rifle", c["item"], GarmentItem.HELD))
+
+
 static func _each_frame(t: TestReport) -> void:
 	t.group("native first: what runs each frame")
 	var runs := RegEx.create_from_string(RUNS)
@@ -98,9 +112,7 @@ static func _matches(t: TestReport, game: GameFile) -> void:
 
 static func _held(t: TestReport, game: GameFile) -> void:
 	var item := "test_rifle"
-	for c in (TestReport.expected_file("res://tests/lowpoly_expected.json").get("both_hands", []) as Array):
-		if String(c["id"]) == item:
-			game.add_item(GarmentItem.from_json(item, c["item"], GarmentItem.HELD))
+	_held_rifle(game)
 	for aimed in [false, true]:
 		var pair := _pair(game, "farmer")
 		var who: GameCharacter = pair[0]
@@ -119,6 +131,96 @@ static func _held(t: TestReport, game: GameFile) -> void:
 		_over_held(t, who)
 		who.free()
 		pair[1].free()
+
+
+## The moments a clip is played past (RigAnimator.moment): each once, at its time, and none that was not played.
+static func _moments(t: TestReport, game: GameFile) -> void:
+	t.group("native first: moments in a clip")
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var cases := {"walk": [0.0, 0.5], "run": [0.69, 0.34], "walking": [0.23, 0.73], "running": [0.26, 0.60]}
+	for id in ["traveler", "farmer"]:
+		var who := GameCharacter.new()
+		root.add_child(who)
+		who.setup(game, id)
+		var worst := 0.0
+		var wrong: Array = []
+		for clip in Animations.all_names():
+			var steps := _calls_of(who.animator.animation(clip))
+			var feet := steps.map(func(m: Array) -> String: return m[1])
+			if clip in cases and steps.size() == 2:
+				for m: Array in steps:
+					var off := absf(m[0] - float(cases[clip][0 if m[1] == "foot_L" else 1]))
+					worst = maxf(worst, minf(off, float(Animations.clip(clip)["length"]) - off))
+			if (clip in cases or clip.contains("sneak")) and not (feet.size() == 2 and "foot_L" in feet and "foot_R" in feet) \
+					or clip in ["idle", "idle_2", "idle_4", "idle_5", "idle_6", "fall", "falling_idle"] and not feet.is_empty():
+				wrong.append("%s %s" % [clip, steps])
+		t.check(wrong.is_empty() and worst < 0.035, "the %s: every walk, run and sneak has one step a foot, where it lands; an idle none" % id,
+			"%s, %.3f s off" % [", ".join(wrong), worst])
+		who.free()
+	# a clip with moments of its own, kept in the game file and read again
+	var made := (Animations.clip("left_turn") as Dictionary).duplicate()
+	made["moments"] = [[0.0, "first"], [0.5, "hit"], [made["length"], "last"]]
+	made["loop"] = false
+	MotionClips.write("strike", made)
+	var read := Animations.clip("strike")
+	t.check(read.get("moments", []).size() == 3 and read["moments"][1] == [0.5, "hit"]
+		and not Animations.clip("left_turn").has("moments"), "a clip's own moments are kept in its file")
+	t.check(MotionClips.from_data(JSON.parse_string(MotionClips.to_text(made).replace("\"hit\"", "3"))).is_empty(),
+		"a moment with no name is not read")
+	var who := GameCharacter.new()
+	who.blinks = false
+	root.add_child(who)
+	who.setup(game, "traveler")
+	var heard: Array = []
+	who.moment.connect(func(what: String, clip: String) -> void: heard.append(clip + " " + what))
+	var run := func(frames: int) -> Array:
+		heard.clear()
+		for i in frames:
+			who.animator.advance(1.0 / 60.0)
+		return heard.duplicate()
+	who.play(Animations.WALK, 0.0)
+	who.animator.advance(0.1)
+	var two: Array = run.call(120)
+	t.check(two == ["walk foot_R", "walk foot_L", "walk foot_R", "walk foot_L"], "two seconds of a walk: four steps, in turn", str(two))
+	who.play_over("strike", RigAnimator.LEFT_ARM)
+	var both: Array = run.call(90)
+	t.check(both.filter(func(m: String) -> bool: return m.begins_with("walk")) == ["walk foot_R", "walk foot_L", "walk foot_R"]
+		and both.filter(func(m: String) -> bool: return m.begins_with("strike")) == ["strike first", "strike hit", "strike last"],
+		"with a clip on the arm: the walk's steps, and all of that clip's own moments, but not its feet", str(both))
+	who.animator.time = 0.2
+	heard.clear()
+	who.animator.time = 0.7
+	who.set_expression("blink", "")
+	who.set_expression("", "")
+	who.hold("test_rifle")
+	who.aim(true)
+	who.animator.advance(0.0)
+	t.check(heard.is_empty() and absf(who.animator.time - 0.7) < 1e-3,
+		"moved to a place in the clip, blinking, something else in its hands: nothing is heard that was not played", str(heard))
+	who.release("R")
+	who.play(Animations.IDLE, 0.0)
+	who.animator.advance(0.1)
+	who.play(Animations.WALK, 0.2)
+	var begun: Array = run.call(20)
+	t.check(begun.is_empty(), "a walk begun from standing does not begin with a step", str(begun))
+	who.animator.time = 0.42
+	who.play(Animations.RUN, 0.2)
+	var across: Array = run.call(30)
+	t.check(across == ["walk foot_R", "run foot_R"], "through a crossfade, the steps of the clip that shows most", str(across))
+	who.play("strike", 0.2)
+	var alone: Array = run.call(70).filter(func(m: String) -> bool: return not m.contains("foot"))
+	t.check(alone == ["strike first", "strike hit", "strike last"], "a clip's own moments are all heard, blending in too", str(alone))
+	who.free()
+	MotionClips.remove("strike")
+
+
+static func _calls_of(a: Animation) -> Array:
+	var out: Array = []
+	for track in a.get_track_count():
+		if a.track_get_type(track) == Animation.TYPE_METHOD:
+			for k in a.track_get_key_count(track):
+				out.append([a.track_get_key_time(track, k), a.method_track_get_params(track, k)[0]])
+	return out
 
 
 ## Bones of one figure against another's: the farthest turn apart, degrees.
