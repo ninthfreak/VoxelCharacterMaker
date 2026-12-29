@@ -2,7 +2,7 @@
 class_name ClipBaker
 extends RefCounted
 
-## Animation clips (Animations: keyed in code, or a file's) worked out ahead as Godot Animations, for an AnimationPlayer
+## Animation clips (Animations: keyed in code, or a file's) worked out ahead as Godot Animations, for an AnimationTree
 ## to play on a LowpolyRig's skeleton (owner, 2026-12: "we need to use the native animation system"). Playing one is
 ## then all Godot's own code: no script runs while a character moves (RigAnimator).
 ##
@@ -43,6 +43,26 @@ static func bake(rig: LowpolyRig, id: String) -> Animation:
 	_positions(out, "pelvis", at, _hips(rig, made))
 	for part in ARMS:
 		_positions(out, part, at, _shoulder(rig, part, made["clavicles"][part.right(1)]))
+	return out
+
+
+## A clip to play over another on the upper body (RigAnimator.play_over), whose hips stay the other's: the turn of its own
+## hips goes to its chest. Nothing is held in it: it moves the arms itself.
+static func bake_over(rig: LowpolyRig, id: String) -> Animation:
+	var c := Animations.clip(id)
+	if c.is_empty() or rig == null or rig.body_figure() == null:
+		return null
+	var made := _turns(id, c, {})
+	var out: Animation = (made["animation"] as Animation).duplicate()
+	var at: Array = made["at"]
+	for part in ARMS:
+		_positions(out, part, at, _shoulder(rig, part, made["clavicles"][part.right(1)]))
+	var chest := out.find_track(NodePath("%s:chest" % SKELETON), Animation.TYPE_ROTATION_3D)
+	var turns: Array = []
+	for k in at.size():
+		turns.append((made["legs"]["pelvis"][k] as Quaternion) * out.rotation_track_interpolate(chest, at[k]))
+	out.remove_track(chest)
+	_rotations(out, "chest", at, turns)
 	return out
 
 

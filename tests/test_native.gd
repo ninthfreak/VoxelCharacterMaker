@@ -27,6 +27,7 @@ static func run(t: TestReport) -> void:
 	MotionClips.use(game)
 	_matches(t, game)
 	_held(t, game)
+	_over(t, game)
 	_costs(t, game)
 	_blinks(t, game)
 	_blinks_alone(t)
@@ -115,8 +116,128 @@ static func _held(t: TestReport, game: GameFile) -> void:
 			worst = maxf(worst, _apart(who, pair[1], clip, 24))
 		t.check(not who.figure.held_pose.is_empty() and worst < NEAR,
 			"and what the arms hold they hold through a walk and a run", "%.1f mm" % (worst * 1000.0))
+		_over_held(t, who)
 		who.free()
 		pair[1].free()
+
+
+## Bones of one figure against another's: the farthest turn apart, degrees.
+static func _turned(who: LowpolyRig, by: LowpolyRig, parts: Array) -> float:
+	var worst := 0.0
+	for part in parts:
+		var b := who.skeleton.find_bone(part)
+		worst = maxf(worst, rad_to_deg(who.skeleton.get_bone_pose_rotation(b).angle_to(by.skeleton.get_bone_pose_rotation(b))))
+	return worst
+
+
+## A clip on some of the body over another (RigAnimator.play_over): what it moves is all its own, the rest all the
+## other's; it ends by itself; and a kick is added to what is there.
+static func _over(t: TestReport, game: GameFile) -> void:
+	t.group("native first: a clip on the arms over a walk")
+	var pair := _pair(game, "traveler")
+	var who: GameCharacter = pair[0]
+	var alone: GameCharacter = GameCharacter.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(alone)
+	alone.setup(game, "traveler")
+	var upper: Array = RigAnimator.MOVES[RigAnimator.UPPER]
+	var arm: Array = RigAnimator.MOVES[RigAnimator.LEFT_ARM]
+	var bones: Array = []
+	for b in who.rig.skeleton.get_bone_count():
+		bones.append(who.rig.skeleton.get_bone_name(b))
+	for c: GameCharacter in [who, alone]:
+		c.play(Animations.WALK, 0.0)
+		c.animator.advance(0.3)
+	var ended: Array = []
+	who.animator.over_finished.connect(func(id: String) -> void: ended.append(id))
+	t.check(who.play_over(Animations.LAND, RigAnimator.LEFT_ARM) and who.animator.over == Animations.LAND
+		and _turned(who.rig, alone.rig, bones) < 0.1, "it starts from the walk, and nothing jumps")
+	for c: GameCharacter in [who, alone]:
+		for i in 12:
+			c.animator.advance(1.0 / 60.0)
+	pair[1].apply_pose_values(Animations.sample(Animations.LAND, 0.2))
+	var rest := bones.filter(func(b: String) -> bool: return not arm.has(b))
+	t.check(_turned(who.rig, pair[1], arm) < 0.5 and _turned(who.rig, alone.rig, arm) > 5.0
+		and _turned(who.rig, alone.rig, rest) < 0.1,
+		"blended in, the left arm is all the arm clip's, and every other bone, the skirt's too, the walk's",
+		"%.2f and %.2f degrees" % [_turned(who.rig, pair[1], arm), _turned(who.rig, alone.rig, rest)])
+	for c: GameCharacter in [who, alone]:
+		for i in 18:
+			c.animator.advance(1.0 / 60.0)
+	t.check(ended == [Animations.LAND] and who.animator.over.is_empty() and who.animator.playing
+		and _turned(who.rig, alone.rig, bones) < 0.1, "it ends by itself, says so, and the walk has the arm again")
+	# a kick, on the chest only, the arms riding on it
+	who.play_over(Animations.RECOIL)
+	for c: GameCharacter in [who, alone]:
+		c.animator.advance(0.05)
+		c.animator.advance(1e-5)
+	var kick := _turned(who.rig, alone.rig, ["chest"])
+	t.check(absf(kick - 6.0) < 0.7 and _turned(who.rig, alone.rig, bones.filter(func(b: String) -> bool:
+		return not (b in ["chest", "head"]))) < 0.1, "a gun going off is a kick added to the walk's chest, and no arm moves on it",
+		"%.2f degrees" % kick)
+	who.stop_over(0.0)
+	# one after another, the first not over: it blends from the one to the other
+	who.play_over(Animations.FALL, RigAnimator.UPPER)
+	who.animator.advance(0.2)
+	who.play_over(Animations.JUMP, RigAnimator.UPPER)
+	for i in 14:
+		who.animator.advance(1.0 / 60.0)
+	pair[1].apply_pose_values(Animations.sample(Animations.JUMP, 14.0 / 60.0))
+	t.check(_turned(who.rig, pair[1], upper.filter(func(b: String) -> bool: return b != "chest")) < 0.5
+		and ended == [Animations.LAND], "a second takes over from the first")
+	who.stop_over()
+	who.animator.advance(0.3)
+	# over a pose: it blends out to the pose, and then nothing runs
+	who.set_pose(Poses.SITTING)
+	var sat := who.rig.current_pose()
+	t.check(who.play_over(Animations.LAND) and not who.animator.playing, "it plays over a pose too")
+	for i in 30:
+		who.animator.advance(1.0 / 60.0)
+	t.check(not who.animator.tree.active and TestMotion._pose_apart(who.rig.current_pose(), sat) < 0.1,
+		"and leaves the figure in it, with nothing left running", "%.2f" % TestMotion._pose_apart(who.rig.current_pose(), sat))
+	# over a pose, a walk begun under it: the arm goes on, and at its end the walk has it
+	who.play_over(Animations.FALL, RigAnimator.LEFT_ARM)
+	who.animator.advance(0.2)
+	who.play(Animations.WALK, 0.1)
+	t.check(who.animator.over == Animations.FALL, "a walk begun under it leaves it playing")
+	who.animator.advance(0.2)
+	pair[1].apply_pose_values(Animations.sample(Animations.FALL, 0.4))
+	var was := _turned(who.rig, pair[1], arm)
+	# changed under it (something else in its hands): both go on from where they were
+	who.set_expression("blink", "")
+	game.add_item(TestHeldItems._sword())
+	who.hold("test_sword", "R")
+	t.check(was < 3.0 and who.animator.over == Animations.FALL and _turned(who.rig, pair[1], arm) < 3.0
+		and who.animator.playing, "a blink and a sword in the other hand change nothing in it", "%.2f, %.2f" % [was, _turned(who.rig, pair[1], arm)])
+	who.stop_over(0.0)
+	who.animator.advance(0.1)
+	who.animator.advance(0.1)
+	pair[1].build(who.figure)
+	pair[1].apply_pose_values(Animations.sample(Animations.WALK, who.animator.time))
+	t.check(_turned(who.rig, pair[1], arm) < 0.5, "stopped, the walk has the arm")
+	pair[0].free()
+	pair[1].free()
+	alone.free()
+
+
+## A pole in both hands: an arm the clip moves lets go, the other goes on holding, and the hold comes back.
+static func _over_held(t: TestReport, who: GameCharacter) -> void:
+	var held: Dictionary = who.figure.held_pose
+	who.play(Animations.WALK, 0.0)
+	who.animator.advance(0.1)
+	who.play_over(Animations.FALL, RigAnimator.LEFT_ARM)
+	who.animator.advance(0.2)
+	who.animator.advance(0.0)
+	var pose := who.rig.current_pose()
+	t.check(_close(pose, held, "upper_arm_R") < 0.5 and _close(pose, Animations.sample(Animations.FALL, 0.2), "upper_arm_L") < 0.5,
+		"over a two-handed hold, the arm the clip moves lets go and the other holds on")
+	who.stop_over(0.1)
+	who.animator.advance(0.2)
+	who.animator.advance(0.1)
+	t.check(_close(who.rig.current_pose(), held, "upper_arm_L") < 0.5, "and the hold comes back")
+
+
+static func _close(a: Dictionary, b: Dictionary, part: String) -> float:
+	return rad_to_deg(MotionClips.turn(a.get(part, Vector3.ZERO)).angle_to(MotionClips.turn(b.get(part, Vector3.ZERO))))
 
 
 static func _costs(t: TestReport, game: GameFile) -> void:
@@ -127,7 +248,7 @@ static func _costs(t: TestReport, game: GameFile) -> void:
 	who.play(Animations.WALK, 0.0)
 	who.animator.advance(0.1)
 	who.rig.drive(who.animator)
-	who.animator.player.advance(0.1)
+	who.animator.tree.advance(0.1)
 	t.check(who.rig._read_at.is_empty() and not who.animator.has_method("_process"),
 		"no script of ours runs while a clip plays: the pose is read back only when asked for")
 	var godot: Array = []
@@ -135,7 +256,7 @@ static func _costs(t: TestReport, game: GameFile) -> void:
 	for k in 40:
 		var from := Time.get_ticks_usec()
 		for i in 50:
-			who.animator.player.advance(1.0 / 60.0)
+			who.animator.tree.advance(1.0 / 60.0)
 		godot.append((Time.get_ticks_usec() - from) / 50.0)
 		from = Time.get_ticks_usec()
 		by_rule.apply_pose_values(Animations.sample(Animations.WALK, k / 40.0))

@@ -123,7 +123,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (`editor/mcp/mcp_archetypes.gd`): what is added to archetypes is added to the tab and to it together.
 - A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole
   figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
-- Clips are played by Godot's `AnimationPlayer` (`RigAnimator.player`), from animations `runtime/clip_baker.gd` works
+- Clips are played by Godot's `AnimationTree` (`RigAnimator.tree`), one of them on some of the body over another if
+  asked (`play_over`), from animations `runtime/clip_baker.gd` works
   out ahead. A rule about how a figure moves goes in `LowpolyPose`, and the baker puts it in the keys: never a script
   each frame.
 - In the game a character takes the world's light; in the editor and in portraits, an even studio light

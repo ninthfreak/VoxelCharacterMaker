@@ -2139,10 +2139,21 @@ same skeleton, which has nine cloth bones besides the seventeen parts (`runtime/
 
 **Animation** (`runtime/animations.gd`): clips of a few key poses, evenly spaced over a length, looping or not; every
 angle moves on a smooth curve through the keys (uniform Catmull-Rom). A clip is a walk on the spot: the game moves the
-node. **Godot's own `AnimationPlayer` plays them** (owner, 2026-12; section 9.1): `ClipBaker` works a clip out ahead as
+node. **Godot's own `AnimationTree` plays them** (owner, 2026-12; section 9.1): `ClipBaker` works a clip out ahead as
 a Godot `Animation` of the skeleton's bones, with the shoulder shrug, the cloth bones and standing on the ground
 already in its keys, and no script runs while a character moves. `RigAnimator` is the way in: play, stop, speed, time,
-finished; its `player` is the `AnimationPlayer`. The clips, as first passes, are the game's six: idle (breathing), walk (one second, two
+finished; its `tree` is the `AnimationTree`.
+
+**A clip over another** (owner, 2026-12: arm clips over a walk): `GameCharacter.play_over("wave")` plays a clip on some
+of the body only, over a walk, a run or a pose: the upper body (chest, head and arms), the left arm or the right arm
+(`RigAnimator.MOVES`). The hips and legs are always the other's. It blends in and out (0.15 s), ends by itself
+(`animator.over_finished`) or at `stop_over`, and one at a time: a second takes over from the first. The turn of its own
+hips goes to its chest. An item in both hands stays in its main hand; an arm the clip moves lets go of it meanwhile, so
+a reload plays on the other arm and the gun stays where it was. `play_over("recoil")` is a gun going off: a kick added to
+the chest and the head, whatever they are doing, on which the arms ride, so both hands stay on the gun. It is keyed in
+code and not one of the six. A script of ours runs for none of it.
+
+The clips, as first passes, are the game's six: idle (breathing), walk (one second, two
 steps), run (0.7 s), jump and land (0.4 s each, played once, holding their last pose) and fall (0.8 s, in the air).
 Every key says how the figure stands (`"ground"`: on the ground, the whole figure lowered until the foot it stands on
 is at the node's origin; or in the air, hanging from its hips). The feet turn at the ankle in every clip but idle and

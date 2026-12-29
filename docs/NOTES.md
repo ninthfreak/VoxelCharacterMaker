@@ -6617,6 +6617,26 @@ a block properly.
   distance. In Compatibility a lens in the sun is a little paler. The cost on a graphics card is not measured: there is
   none here.
 
+## 4zzzzzzzzzzzzzzzzzzzzzzz. Arm clips over a walk (owner, 2026-12)
+"Plan arm clips", "Build step 1." `RigAnimator` moved from an `AnimationPlayer` to an `AnimationTree`, the one of Godot's
+own that can keep a clip to some of the bones (a OneShot with a filter). The clips and what bakes them are as they were.
+
+- **Cost**, a character a frame, measured in turn on 24 (a container's processor, busy): the player 0.0062 ms, the tree
+  with nothing over the clip 0.0072, with a clip on the arms 0.0082. Making a tree: 0.22 ms a character, once. A figure
+  that stands still costs nothing (the tree is off).
+- **Two layers**, so that a second over-clip blends from the first.
+- **What the tree does that the player did not**, each handled in `RigAnimator` and held by a test:
+  - it blends only from what it has played: before a character's first clip the tree is run once on the pose;
+  - it draws the last of a blend a frame after its time: a figure that comes to rest then is stepped past it (`_end_blend`);
+  - `advance(0)` does not draw again.
+- **The kick adds** (`MIX_MODE_ADD`), which needs the tree's `deterministic` on, its default: off, Godot halves it.
+  With it on, half way through a crossfade between far poses (fall to land) a limb is up to 7 degrees off the short way
+  for a moment; between a walk and a run under half a degree.
+- **Weak spots:** a clip's own hand will not meet a gun's grip exactly. An over-clip that turns the chest far carries
+  the arm it does not move along with it.
+- Not built: moments in a clip the game hears of (step 2), and choosing on the Animations tab what a clip moves
+  (step 3; `play_over` takes it from the clip's `"moves"` already, else the upper body).
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

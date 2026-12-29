@@ -784,8 +784,8 @@ func _point(points: PackedFloat64Array, i: int) -> Vector3:
 
 func _clear() -> void:
 	for child in get_children():
-		if child is AnimationPlayer:                 # a clip's player stays (RigAnimator): the new bones have the same names
-			(child as AnimationPlayer).clear_caches()
+		if child is AnimationMixer:                  # what plays clips stays (RigAnimator): the new bones have the same names
+			(child as AnimationMixer).clear_caches()
 			continue
 		remove_child(child)
 		child.free()
@@ -850,7 +850,7 @@ func _read() -> void:
 	if driver == null or skeleton == null or _figure == null:
 		return
 	driver._begin_if_waiting()
-	var at := [driver.clip_name, driver.time]
+	var at := driver.moment()
 	if at == _read_at:
 		return
 	_read_at = at
@@ -865,8 +865,9 @@ func _read() -> void:
 	if absf(LowpolyPose.drop(LowpolyPose.transforms(pose, _figure.parts, _figure.head_scale), pose, _feet) - _drop) > 0.1:
 		pose[LowpolyPose.GROUND] = Vector3(0.0, 0.0, -_drop)
 	var raw := pose.duplicate()
-	for part in _figure.held_pose:
-		raw[part] = sampled.get(part, Vector3.ZERO)
+	for part in _figure.held_pose.keys() + driver.over_parts:
+		if not part.begins_with("clavicle_"):
+			raw[part] = sampled.get(part, Vector3.ZERO)
 	_pose = pose
 	_raw_pose = raw
 	_laid_stale = true
