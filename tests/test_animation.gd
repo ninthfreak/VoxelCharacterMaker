@@ -29,6 +29,12 @@ static func _close(a: Dictionary, b: Dictionary, tolerance: float) -> float:
 	return worst
 
 
+## Whether two poses are within a degree of each other, part by part, standing the same way: what Godot plays is keys
+## of the clip, and steady between them (ClipBaker; TestNative holds the bones to 5 mm).
+static func _same(a: Dictionary, b: Dictionary) -> bool:
+	return TestMotion._pose_apart(a, b) < 1.0
+
+
 static func _samples(t: TestReport) -> void:
 	t.group("animation: the clips sample as lowpoly/pose.py samples them")
 	var expected := TestReport.expected_file(EXPECTED_PATH)
@@ -253,19 +259,20 @@ static func _animator(t: TestReport, library: LowpolyLibrary) -> void:
 	a.play(Animations.WALK, 0.2)
 	t.check(_close(rig.current_pose(), {}, 0.0) < 1e-6, "a clip starts from the pose the figure had (the crossfade's start)")
 	a.advance(0.1)
+	a.advance(0.0)                                   # Godot moves a crossfade on after the frame it is drawn in
 	var half := MotionClips.blend({}, Animations.sample(Animations.WALK, 0.1), 0.5)
-	t.check(_close(rig.current_pose(), half, 0.0) < 1e-4, "half way through the crossfade, half way to the clip")
+	t.check(_same(_angles(rig.current_pose()), _angles(half)), "half way through the crossfade, half way to the clip")
 	t.check(_close(half, Poses.blend({}, Animations.sample(Animations.WALK, 0.1), 0.5), 0.0) < 0.5,
 		"turning the short way, which for a walk's small angles is within half a degree of half of each angle")
 	a.advance(0.3)
-	t.check(_close(rig.current_pose(), Animations.sample(Animations.WALK, 0.4), 0.0) < 1e-6,
+	t.check(_same(rig.current_pose(), Animations.sample(Animations.WALK, 0.4)),
 		"after it, the clip itself")
 	a.advance(1.0)
-	t.check(a.playing and _close(rig.current_pose(), Animations.sample(Animations.WALK, 1.4), 0.0) < 1e-6,
+	t.check(a.playing and _same(rig.current_pose(), Animations.sample(Animations.WALK, 1.4)),
 		"and on round its loop")
 	a.stop()
 	a.advance(0.5)
-	t.check(not a.playing and _close(rig.current_pose(), Animations.sample(Animations.WALK, 1.4), 0.0) < 1e-6,
+	t.check(not a.playing and _same(rig.current_pose(), Animations.sample(Animations.WALK, 1.4)),
 		"stopped, the figure keeps its pose")
 	var ended: Array = []
 	a.finished.connect(func(n: String) -> void: ended.append(n))
@@ -274,17 +281,16 @@ static func _animator(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(a.playing and ended.is_empty(), "landing plays")
 	a.advance(0.2)
 	var last: Dictionary = (Animations.clip(Animations.LAND)["keys"] as Array)[-1]
-	t.check(not a.playing and ended == [Animations.LAND] and _close(rig.current_pose(), last, 0.0) < 1e-6,
+	t.check(not a.playing and ended == [Animations.LAND] and _close(rig.current_pose(), last, 0.0) < 1e-3,
 		"once over, it says so and holds its last pose")
 	a.play(Animations.JUMP, 0.6)                     # a crossfade longer than the clip
-	for i in 5:
-		a.advance(0.1)
+	a.advance(0.5 * float(Animations.clip(Animations.JUMP)["length"]))
 	var mid := rig.current_pose()
-	a.advance(0.2)
+	a.advance(0.5 * float(Animations.clip(Animations.JUMP)["length"]) + 0.01)
 	var jumped: Dictionary = (Animations.clip(Animations.JUMP)["keys"] as Array)[-1]
-	t.check(_close(mid, jumped, 0.0) > 1.0 and not a.playing and _close(rig.current_pose(), jumped, 0.0) < 1e-6
+	t.check(_close(mid, jumped, 0.0) > 1.0 and not a.playing and _close(rig.current_pose(), jumped, 0.0) < 1e-3
 		and ended == [Animations.LAND, Animations.JUMP],
-		"a crossfade longer than the clip still runs out: the jump ends in its own last pose, not part way from the last")
+		"a crossfade longer than the clip ends with it: the jump ends in its own last pose, not part way from the last")
 	# the skirt walking: sixty frames a step, no point of the cloth jumps, and none goes far from the last frame
 	var prev := PackedFloat64Array()
 	var largest := 0.0
@@ -310,11 +316,11 @@ static func _animator(t: TestReport, library: LowpolyLibrary) -> void:
 	who.setup(w, "traveler")
 	who.play(Animations.WALK, 0.0)
 	who.animator.advance(0.35)
-	t.check(_close(who.rig.current_pose(), Animations.sample(Animations.WALK, 0.35), 0.0) < 1e-6,
+	t.check(_same(who.rig.current_pose(), Animations.sample(Animations.WALK, 0.35)),
 		"the traveler walks: its rig takes the clip's pose")
 	who.set_expression("angry", "frown")
 	who.animator.advance(0.1)
-	t.check(who.animator.playing and _close(who.rig.current_pose(), Animations.sample(Animations.WALK, 0.45), 0.0) < 1e-6,
+	t.check(who.animator.playing and _same(who.rig.current_pose(), Animations.sample(Animations.WALK, 0.45)),
 		"a new expression (the figure faced again) does not stop the walk")
 	who.set_pose(Poses.SITTING)
 	t.check(not who.animator.playing and _close(who.rig.current_pose(), Poses.get_pose(Poses.SITTING), 0.0) < 1e-6,

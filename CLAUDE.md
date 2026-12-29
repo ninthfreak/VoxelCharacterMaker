@@ -73,6 +73,18 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   the GDScript twin is built.
 - **No waiting.** Anything over two minutes runs in the background. Scratch Godot scripts run under `timeout 120`.
 
+## Native Godot first (owner, 2026-12)
+The owner asked for Godot's own functions wherever there is one, and a hand-made clip player went unseen for weeks at a
+hundred times the cost: "I don't want this kind of slip to happen again."
+- **Before writing code that does a general job** (animation, blending, collision, sound, layout, files, threads,
+  undo, lights), look for Godot's own, in the documentation of the version in use, and use it.
+- **Hand-made needs a reason**: measure both, tell the owner the two numbers, get their agreement, and write why where
+  the code is. The one standing case is the shape rules in `core/lowpoly/` (`Vec64`), which match the Python.
+- **Anything that runs each frame** is measured per character or per thing, and the plan to the owner says the cost
+  beside Godot's. `tests/test_native.gd` lists every script that does; do not add to its list without their agreement.
+- **Every finding of a review reaches the owner**, with its number, a subagent's too. Never leave one out because it
+  looks costly to fix or was ranked low; a cost measured along the way is reported the day it is measured.
+
 ## Conventions
 - Engine: current stable Godot 4.x, GDScript. The character assembly code (body + head + face + worn items -> a
   dressed figure: `core/lowpoly/lowpoly_assembler.gd`) exists exactly once and is shared by the game and the editor.
@@ -111,6 +123,9 @@ again and again on many bodies (the shoulder shrug: 70 of its 120 minutes on a s
   (`editor/mcp/mcp_archetypes.gd`): what is added to archetypes is added to the tab and to it together.
 - A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole
   figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
+- Clips are played by Godot's `AnimationPlayer` (`RigAnimator.player`), from animations `runtime/clip_baker.gd` works
+  out ahead. A rule about how a figure moves goes in `LowpolyPose`, and the baker puts it in the keys: never a script
+  each frame.
 - An animation clip is one of two kinds, played the same way by name: keyed in code (`runtime/animations.gd`, the
   six; Python samples these and `check.py` tries clothes in them) or a file in the game file's `animations/`, made
   from a motion file on the editor's Animations tab (`runtime/motion_clips.gd`; the fit is `editor/motion/`;

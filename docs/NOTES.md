@@ -1562,7 +1562,7 @@ Left for the owner to judge:
 - **First clips, as test material:** idle (3 s: the chest leans back a little and settles, the arms ease out and in)
   and walk (1 s, two steps: contact and passing, then the same mirrored; each arm with the opposite leg; the chest turns
   against the hips, the head back to face ahead). The owner's list of clips is still to come.
-- **The animator** (`RigAnimator`): plays a clip on a LowpolyRig; changing clips blends from the pose the figure had
+- **The animator** (`RigAnimator`; since 2026-12 Godot's own player does this: 4zzzzzzzzzzzzzzzzz): plays a clip on a LowpolyRig; changing clips blends from the pose the figure had
   (0.2 s by default); turns only bones each frame (the cloth follows its bones), so it costs the same with cloth as
   without. Kept beside the rig, not under it (a rig's children are replaced on every rebuild).
 - **Where:** `GameCharacter.play()` / `stop()` (an `animation` export plays from the start; a new expression does not
@@ -6448,6 +6448,76 @@ the old 1 m, real sizes, the old colors. The owner's words are in SPEC.md 7.9. W
   three and back as materials came and went, moving the buttons under it. It is two columns always.
 - **Weak spot**: with 28 materials the list is 14 rows, and Repeat, Laid on and Kind are a scroll down at the usual
   window size.
+
+## 4zzzzzzzzzzzzzzzzz. The clips played by Godot itself (owner, 2026-12)
+The owner: "I thought native Godot functions were already being used as often as possible, that was something I asked
+for. But apparently we're not using the animation system, which is 75 times cheaper. Why wasn't this caught?" and then
+"I don't want this kind of slip to happen again."
+- **How it slipped.** The player was hand-made on the first day of clips. Its cost was measured twice (0.47 ms a
+  character a frame in 4zzzzs; 23 ms a frame for 50 characters in the review round) and the second number was left out
+  of what the owner was told. CLAUDE.md ("Native Godot first"), SPEC 9.1 and `tests/test_native.gd` are the answer.
+- **What it is now.** `ClipBaker` makes a clip a Godot `Animation`: a turn for each of 17 parts and 9 cloth bones, and a
+  place for the hips and both arm joints. Turns are the same for every body and worked out once a clip; places are the
+  body's. A figure holding something in both hands has those parts held still in its own copy.
+- **Keys** start at 30 a second and are halved where a bone bends sharply (a skirt's front changes legs in a moment):
+  evenly spaced, 60 a second still left 22 mm. As built, the worst of the 28 clips on the traveler and the elder is
+  1.8 mm.
+- **Cost** (this container, headless, 50 characters): walk 0.006 ms a character a frame, run 0.007, idle 0.003, a
+  file's walk 0.008; before, 0.68, 0.76, 1.04 and 0.64. Changing clips 0.01 ms. First play of a clip 28 ms (median; the
+  longest 58), each further character about 2 ms.
+- **What the pose is now** (`current_pose`, `posed_points`, picking) is read back from the bones, only when asked for.
+- **Crossfades are Godot's**: even, not eased, and both clips go on moving. The hips are blended as places, so in the
+  middle of one a sole can go up to 28 mm under the floor (walk to run; landing to idle) where the rule kept it on; the
+  running file's go to 65 mm on a short body, 41 before. A tenth of a second; not visible at game size.
+- **A crossfade is never longer than a clip that plays once** (Godot ends such a clip on time, part blended or not).
+
+## 4zzzzzzzzzzzzzzzzzz. Audit: what else Godot has that is not used (owner, 2026-12)
+The owner: "Once this conversion is done, we need to audit what other native features aren't being used." `core/`,
+`runtime/` and the busy parts of `editor/` were searched for hand-made versions of Godot's features, and measured where
+there is a cost (this container, headless). Not read line by line; the game's own project was not looked at. Which
+to do is the owner's; the first is done (below, 4zzzzzzzzzzzzzzzzzzz).
+
+| What | Now | Godot's way | Where it counts |
+|---|---|---|---|
+| A new face (blink, mouth, look): the figure is made again | 20 to 23 ms; **done**, now 0.006 ms | swapping to a mesh made earlier: 0.002 ms | in play, every blink |
+| A character built from its shapes, in one go on the main thread | 211 to 226 ms | loading one kept as a Godot scene file: 1.5 ms (184 KB); or building on another thread (`WorkerThreadPool`) | in play, everybody who comes into the world |
+| Light on characters: worked out in our shader, fixed to the camera | unshaded: no lamp, sun or shadow of the game's falls on them | Godot's lights and materials | how characters look in the game |
+| Something else in a hand: the figure is made again | about as a new face (not measured on its own) | the item as its own mesh on a `BoneAttachment3D` | in play, drawing or putting away |
+| Characters out of sight go on moving | about 0.02 ms each | `VisibleOnScreenEnabler3D` | large crowds only |
+| A click on a figure, worked out by script (`LowpolyRig.pick`) | 1.6 ms | `TriangleMesh.intersect_ray`: 0.003 ms | editor only |
+| An object's clip played on the Clips page by script | not measured | `AnimationPlayer` (the export has it already) | editor only |
+
+Looked at, and hand-made for a reason:
+- the sweep board's carriage (0.06 ms a frame for two blocks, only while the sign changes; its flips are in the shader):
+  each column's moment depends on the picture, so an animation would be made for every change;
+- a haunted portrait's eyes (too small to measure);
+- the shape rules in `Vec64` (they match the Python, on purpose; they are why building is slow);
+- undo by snapshots, where Godot has `UndoRedo`: a snapshot cannot drift from the model;
+- reading and fitting motion files, where Godot has its own importer and retargeting: the rules for feet have no
+  counterpart there (not tried side by side);
+- the 3D print file (STL): Godot does not write one.
+Already Godot's: skinning, swinging hair, glTF export, ZIP game files, the sign's many pixels (`MultiMesh`), sounds in
+space, and now the clips.
+
+## 4zzzzzzzzzzzzzzzzzzz. A blink swaps a mesh (owner, 2026-12)
+"Fix blinking next." The face (eyes, lids, brows, mouth) is a mesh of its own beside the body's. It shares no corner
+with anything else on any figure looked at, so taking it out changes no normal: 16 figures (four people in four poses
+and faces; round glasses, a gas mask, a beard) drawn before and after are the same picture, pixel for pixel.
+
+| | Before | Now |
+|---|---|---|
+| A face it has had before | 20 to 23 ms | 0.006 ms |
+| A face it has not had yet | 20 to 23 ms | 2 to 13 ms, or made ahead (`prepare_faces`) |
+
+- **What it costs:** one more thing for the graphics card to draw per character (its shadow is off: the head's is the
+  same). Building a character is as before.
+- `GameCharacter.figure` and `LowpolyRig.figure` are made when asked for after a new face (about 10 ms). Code that runs in
+  play asks `LowpolyRig.body_figure()`, which has the old face and everything else right.
+- `built` is still sent after a new face; the rig's `rebuilt` is not (its bones and body are as they were).
+- **Weak spots:** faces are kept for each character, not shared between people who look alike. Eyes that follow something
+  smoothly ask for a new face at every step, and each is made: turn them in a few steps. An eyelid name that does not
+  exist shows wide-open eyes and says nothing (`EyeLids.eye_state`; it was so before): the closed eye is "blink".
+- Nothing blinks by itself: the game calls it.
 
 ## 5. Still open, for the owner
 

@@ -762,7 +762,7 @@ static func _hard_drawn_flat(t: TestReport, library: LowpolyLibrary, game_file: 
 	var soft_spread := 0.0
 	var at := 0
 	for p in f.polygons:
-		if bool(p["hidden"]) or p.has("see_through"):
+		if bool(p["hidden"]) or p.has("see_through") or LowpolyRig._is_face(p):     # the face is a mesh of its own
 			continue
 		var c: PackedInt32Array = p["corners"]
 		if bool(p.get("hard", false)):
@@ -1334,11 +1334,13 @@ static func _face_rules(t: TestReport, library: LowpolyLibrary, game_file: GameF
 	t.check(unlit_ok, "white, iris, pupil and lash line are drawn unlit; lid, brow and mouth are lit like the skin")
 	var rig := LowpolyRig.new()
 	rig.build(LowpolyAssembler.assemble(library, req))
-	var arrays := rig.mesh_instance.mesh.surface_get_arrays(0)
-	var dark := 0
-	for color in (arrays[Mesh.ARRAY_COLOR] as PackedColorArray):
-		dark += 1 if color.a < 0.5 else 0
-	t.check(dark > 0, "the rig marks the unlit polygons for its shader (%d corners)" % dark)
+	var dark := func(node: MeshInstance3D) -> int:
+		var out := 0
+		for color in (node.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR] as PackedColorArray):
+			out += 1 if color.a < 0.5 else 0
+		return out
+	t.check(dark.call(rig.face_instance) > 0 and dark.call(rig.mesh_instance) == 0,
+		"the rig marks the unlit polygons for its shader (%d corners), all in the face's own mesh" % dark.call(rig.face_instance))
 	rig.free()
 
 	# Lid states the owner named: tipsy (level, half closed), devious (both slanted), skeptical (both narrowed and
