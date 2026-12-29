@@ -2245,6 +2245,16 @@ character, every frame.
     body has never held: working that out takes about 0.2 s, and aiming it about 1.1 s, once for each body and item.
   - `hold_later` and `aim_later` do that on another thread and show it when it is ready. `prepare_holds(ids)` does it
     ahead: call it when somebody is given a rifle, and the first shot does not wait.
+- **One thing put on or taken off** (owner, 2026-12: "Build put on, take off"), for that character there: the saved
+  character and the game file are not changed. `put_on(id, palette)`, `take_off(id)`, `is_wearing(id)`;
+  `set_mask(style, kind, color)` and `set_glasses(style, values)`, "none" to take them off, as those are the
+  character's values and no items. The clip, what is held, the face and what the game hung on a bone go on as they were.
+  - **Nothing is taken off for it**: a shirt under a tunic stays on, and the game takes it off if it wants to. (One top
+    a layer was looked at: it would part the white tie's dress shirt and waistcoat.) But a hat made of parts takes the
+    place of another.
+  - Each has a `_later` that never waits: the main thread's share is 4 to 8 ms, and it shows about 0.1 to 0.2 s
+    later. On the spot, clothes take 90 to 180 ms, a mask or glasses 20 to 45, a gas mask about 100 (a container's
+    processor). Several asked for one after another show together, as they are at the end.
 - **Characters blink by themselves** (owner, 2026-12: "Add automatic blinking"): the eyes shut for 0.12 seconds every 2
   to 6, at random, each character in its own time. A Godot `Timer` waits (0.00002 ms a frame); no script runs in
   between. On for every `GameCharacter`; `blinks = false` turns it off for one (portraits have it off). The expression

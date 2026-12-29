@@ -5452,7 +5452,7 @@ swinging hair starts over and anything hung on a bone is gone. One frame of a wa
   hands are, or gives a place to hang something that lasts through a rebuild. SPEC section 9's only words on
   collision are from the voxel runtime (as are its last four bullets).
 - *Changing a character in play.* `wear` replaces everything worn; nothing puts on or takes off one thing, or
-  says what is worn. What the game changed (worn, held, carried, expression) is on the node only: nothing hands
+  says what is worn (since built: `put_on`, `take_off`, SPEC.md 9.1). What the game changed (worn, held, carried, expression) is on the node only: nothing hands
   it over to be saved and given back.
 - *Reaching the game.* Not a gap (owner, 2026-12: "The game is already it's own project", "I don't need a handoff
   for that feature"). The game is `ninthfreak/ActionAdventureVoxel`; it copies `core/`, `runtime/` and
@@ -6662,6 +6662,20 @@ work the footsteps out, once.
   there; over a walk, the walk goes the same way along with it.
 - **Weak spots:** where two moments are close, the first one's name is not written (click it to read it). None of the
   starter clips is an arm's gesture, so over a walk there is little to see until one is brought in.
+
+## 4zzzzzzzzzzzzzzzzzzzzzzzz. Put on, take off (owner, 2026-12)
+"Plan put on, take off", "Build put on, take off". `GameCharacter.put_on`, `take_off`, `is_wearing`, `set_mask`,
+`set_glasses`, and a `_later` of each that changes something (SPEC.md 9.1). `tests/test_put_on.gd`: on the feminine
+average and the heavy masculine body, walking with a pole in both hands, each thing on and off is the very figure dressed
+so from the start, with the walk where it was.
+
+- **Cost** (a container's processor): the cloak 150 to 175 ms on, every other thing 85 to 98; later, 0.3 ms to ask and 3 to
+  7.5 to show, the most for boots, whose soles have the walk baked again. A mask 19 to 37 ms, a gas mask 85 to 105 (its
+  shape is made each time), glasses 18 to 47.
+- **The faces kept for a dressing** (`_faces`) now go by the mask and the glasses too: a mask can change with no dressing.
+- **Weak spot**: things swap at once, with no motion of the hands. A clip of an arm (`play_over`) with a named moment, and
+  the change on that moment, would cover it.
+- What a character wears that way is on the node only: saving it is not built.
 
 ## 5. Still open, for the owner
 

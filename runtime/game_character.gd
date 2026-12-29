@@ -28,6 +28,10 @@ extends Node3D
 ##                                    play it at animator.speed = meters per second * length / that, and the foot on
 ##                                    the ground keeps pace with the node
 ##   wear_outfit("traveling")        other clothes for this character, here only: the game file is not changed
+##   put_on("cloak", "rust")          one more thing worn, in a palette; take_off("cloak") takes it off again; both here
+##                                    only. The rest stays on, and what it is doing goes on. put_on_later and
+##                                    take_off_later do it without a wait
+##   set_mask("gas"), set_glasses("round")   a mask or glasses put on, or "none"
 ##   hold("short_sword", "R")          a held item in the right hand ("L" the left); the clothes are not dressed again
 ##   release("R")                      empty that hand
 ##   aim(true)                         aim what is held in both hands (a rifle) at what is straight ahead of where
@@ -625,6 +629,137 @@ func wear_outfit_later(outfit_name: String) -> bool:
 	return wear_later(game_file.outfit(outfit_name))
 
 
+## Put on one more thing, over or under what this character wears by its layer, for this character here: an item of
+## clothing by its id, in a palette ("" = its first). What it already wears only changes palette. Nothing is taken off for
+## it, a shirt under a tunic stays (the game takes it off if it wants to), but for a hat made of parts, which takes the
+## place of another. The clip, what is held and the face go on as they were.
+## Returns false, and changes nothing, if the game file has no such thing to wear. It takes 90 to
+## 180 ms (a container's processor); put_on_later 4 to 8 on this thread.
+func put_on(item_id: String, palette: String = "") -> bool:
+	return _put_on(item_id, palette, false)
+
+
+## put_on without the wait (setup_later): it is on a moment later, when `built` is sent.
+func put_on_later(item_id: String, palette: String = "") -> bool:
+	return _put_on(item_id, palette, true)
+
+
+## Take one thing off by its id. Returns whether this character wore it.
+func take_off(item_id: String) -> bool:
+	return _take_off(item_id, false)
+
+
+func take_off_later(item_id: String) -> bool:
+	return _take_off(item_id, true)
+
+
+## Whether this character wears an item of clothing. One put on later counts from when it was asked for.
+func is_wearing(item_id: String) -> bool:
+	return definition != null and definition.worn.any(func(e: Dictionary) -> bool: return String(e.get("item", "")) == item_id)
+
+
+func _put_on(item_id: String, palette: String, later: bool) -> bool:
+	var it := game_file.item(item_id) if game_file != null else null
+	if definition == null or it == null or it.slot != GarmentItem.CLOTHES:
+		push_error("no '%s' to wear" % item_id)
+		return false
+	var entry := {"item": item_id, "palette": palette if it.has_palette(palette) else it.first_palette()}
+	var worn: Array = []
+	for e: Dictionary in definition.worn:
+		var other := game_file.item(String(e.get("item", "")))
+		if other == it:
+			worn.append(entry)
+		elif not (it.is_parts_hat() and other != null and other.is_parts_hat()):
+			worn.append(e)
+	if not worn.has(entry):
+		worn.append(entry)
+	var changed := worn != definition.worn
+	definition.worn = worn
+	return _worn_changed(changed, later)
+
+
+func _take_off(item_id: String, later: bool) -> bool:
+	if not is_wearing(item_id):
+		return false
+	definition.worn = definition.worn.filter(func(e: Dictionary) -> bool: return String(e.get("item", "")) != item_id)
+	return _worn_changed(true, later)
+
+
+## Dressed again if anything changed; now, it is also dressed if what was asked for later is still on its way.
+func _worn_changed(changed: bool, later: bool) -> bool:
+	if later:
+		return not changed or _dress_later(waiting and _somebody_else)
+	return (not changed and not waiting) or _dress()
+
+
+## A mask, for this character here: "full_face", "gas", or "none" to take it off (MaskSettings.STYLES). `kind` is a
+## full-face mask's texture ("plain", "hockey" or one of the game file's) or a gas mask's palette, `color` a full-face
+## mask's color; "" keeps what this character has. Returns false, and changes nothing, if there is no such mask. What it
+## wears is not dressed again, but for hair with bangs or spikes: there are none under a mask. It takes 20 to 35 ms, a gas
+## mask about 100; set_mask_later does not wait.
+func set_mask(style: String, kind: String = "", color: String = "") -> bool:
+	return _set_mask(style, kind, color, false)
+
+
+## set_mask without the wait (setup_later).
+func set_mask_later(style: String, kind: String = "", color: String = "") -> bool:
+	return _set_mask(style, kind, color, true)
+
+
+func _set_mask(style: String, kind: String, color: String, later: bool) -> bool:
+	if definition == null or not (style in MaskSettings.STYLES) or not (color.is_empty() or GameColors.has(color)) \
+			or not (kind.is_empty() or (game_file.gas_palettes.has(kind) if style == MaskSettings.GAS
+				else kind in MaskSettings.BUILT_IN_TEXTURES or game_file.mask_textures.has(kind))):
+		push_error("no mask '%s' '%s' '%s'" % [style, kind, color])
+		return false
+	var was := _request()
+	definition.mask = style
+	if not kind.is_empty():
+		definition.set("mask_palette" if style == MaskSettings.GAS else "mask_texture", kind)
+	if not color.is_empty():
+		definition.mask_color = color
+	return _over_face_changed(was, later)
+
+
+## Glasses, for this character here: "round", "square", or "none" to take them off (GlassesSettings.STYLES). `values` are
+## any of "thickness", "lenses", "frame" and "lens" (the colors by name); what is not named stays as this character has it.
+## Returns false, and changes nothing, if there are none such. It takes 20 to 45 ms. Under a mask they
+## do not show.
+func set_glasses(style: String, values: Dictionary = {}) -> bool:
+	return _set_glasses(style, values, false)
+
+
+## set_glasses without the wait (setup_later).
+func set_glasses_later(style: String, values: Dictionary = {}) -> bool:
+	return _set_glasses(style, values, true)
+
+
+func _set_glasses(style: String, values: Dictionary, later: bool) -> bool:
+	var right := style in GlassesSettings.STYLES
+	for k: String in values:
+		var v := String(values[k])
+		right = right and ((k == "thickness" and v in GlassesSettings.THICKNESSES)
+			or (k == "lenses" and v in GlassesSettings.LENSES) or (k in ["frame", "lens"] and GameColors.has(v)))
+	if definition == null or not right:
+		push_error("no glasses '%s' %s" % [style, values])
+		return false
+	var was := _request()
+	definition.glasses = style
+	for k: String in values:
+		definition.set("glasses_" + k, String(values[k]))
+	return _over_face_changed(was, later)
+
+
+## A mask or glasses changed. They are put on with the face, so what it wears stays dressed, unless its hair is another
+## under a mask.
+func _over_face_changed(was: CharacterRequest, later: bool) -> bool:
+	var now := _request()
+	var same := was.mask == now.mask and was.glasses == now.glasses
+	if later or same or waiting or was.hair != now.hair or not _can_change():
+		return _worn_changed(not same, later)
+	return _show(now)
+
+
 ## Build again from the saved character, or the archetype and the number, as the game file has it now (after the
 ## game file was changed).
 func reload() -> bool:
@@ -689,7 +824,8 @@ func take_built(job: FigureBuilder.Job) -> void:
 		return
 	var changed := CharacterRequest.differences(job.request, _request())
 	if changed.any(func(n: String) -> bool: return not n in ["lids", "mouth", "look"]):
-		if not changed.all(func(n: String) -> bool: return n in ["lids", "mouth", "look", "held", "carried", "aiming"]):
+		if not changed.all(func(n: String) -> bool: return n in ["lids", "mouth", "look", "held", "carried", "aiming",
+				"mask", "glasses"]):
 			job.dressed = []
 		FigureBuilder.add(job)
 		return
@@ -738,7 +874,7 @@ func _show(request: CharacterRequest, job: FigureBuilder.Job = null) -> bool:
 		push_warning("%s: %s" % [definition.id, warning])
 	_make_rig()
 	_shown_held = [request.held, request.carried, request.aiming]
-	var face_of := [_dressed, LowpolyAssembler.face_key(request)]
+	var face_of := [_dressed, [LowpolyAssembler.face_key(request), request.mask, request.glasses]]
 	if _faces_of.is_empty() or not is_same(face_of[0], _faces_of[0]) or face_of[1] != _faces_of[1]:
 		_faces = {}
 		_faces_of = face_of
