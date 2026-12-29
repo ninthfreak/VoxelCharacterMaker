@@ -6763,3 +6763,57 @@ Carried from `SPEC.md` section 13, plus what building raised:
     different versions, since an upgrade crosses sections. Do not offer it again unasked. Found on the way, not
     touched: no tab makes a face accessory (`features` in the file), so the Character tab's Face accessory menu is
     always grayed out.
+
+## 4zzzzzzzzzzzzzzzzzzzzzzzzzz. A second review round: what it found (owner, 2026-12)
+
+The owner: "Do a check for bugs and oversights with existing work." Read and tried: everything made since the first round
+(`cccde96..31f40f4`). Two reviewers who had not written it, and rough handling of characters in play. Each finding
+below was run again before it was written down. **None is fixed yet**: the owner picks. Times are a container's.
+
+What the game copies:
+1. Clothes put on can free what the game hung on a bone, if the hair is long or shoulder length: `_skeleton_key`
+   (`lowpoly_rig.gd`) holds the hair's hanging points, which bulky clothes move, so the skeleton is made again. Long hair:
+   tunic, suspenders, robe top, cloak, suit jacket, tailcoat; shoulder length: cloak.
+2. `built` is sent after every face and hold too: a handler of it that calls `set_expression` or `hold` calls itself
+   until the stack overflows (681 deep).
+3. `setup_later`, `play("walk")`, then `sit_on`, `set_pose` or `stop` before they are there: they walk all the same
+   (`RigAnimator.stop` leaves `_waiting`).
+4. A clip played again while the old one blends out sends a moment twice ("hit" at 0.5 s, played again at 0.4 s):
+   `on_moment` goes by the clip's name, the same for both. `play_over` too.
+5. A moment at 0 s is not heard when the clip starts from a pose: a character's first clip, one after a clip that ended,
+   and `play_over` over a pose.
+6. `prepare_holds` is lost without a word when it is asked twice before the figure is there (the last one counts), or the
+   clothes change while it waits its turn: the first aim then stalls the game 0.7 to 1.1 s.
+7. `cycle_travel` takes 38 ms at every call; `cycle_distance` is kept, it is not.
+8. Another person built on a node that sits keeps the old body's seat height: 2 to 16 cm off.
+9. In both hands, sitting: the item goes through the thighs, and through a skirt; sneaking, through the legs. The carry
+   was tried in a walk only. Aimed while sitting, the whole body turns sideways on the seat.
+10. Over the shoulder, an item made lying along x or y is held crosswise at the chest: `over_place` takes z for the way it
+   is long. `low_place` finds it.
+
+The editor:
+11. Loops off, then undone, on a clip that travels: `travels` stays false, so `cycle_distance` is 0 and a footstep
+   moves; the file is saved so (`MotionClips.with_settings`).
+12. A name undone comes back when the box is left, and can go to another clip: Enter ends typing but the box keeps the
+   focus, and `refresh` goes by `has_focus()`. Seen for clips and held items; the same line is in the archetype, object,
+   object clip, spot, piece and character panels (read, not run).
+13. A motion file brought in again loses Loops and Facing; SPEC section 8 says it keeps what was set.
+14. A clip changed and then removed: Ctrl+Z names that change in the menu and undoes the edit before it.
+15. A moment dragged past another, undone: the other one is chosen, and Delete takes that.
+16. A click on a moment, nothing moved, marks the game edited (and writes the clip, 70 ms).
+17. Delete does nothing just after a moment is named: Enter gives the keyboard to nobody.
+18. Two PNGs whose names come to one id ("oak plank", "oak_plank"): the last wins, the first is not mentioned.
+19. Files dropped on the Materials page that are not PNGs are passed over without a word.
+
+Small:
+20. Somebody else asked for in the middle of a blink: the one shown keeps their eyes shut till the other is there.
+21. At speed 0 or less a clip that plays once never ends, and nothing says so.
+22. `play` of a clip there is not is remembered in `animation`: its error is logged again at every dressing. An item too
+   short for the shoulder warns at every change too.
+23. SPEC section 8 says in one place that a clip's rename is undone and in the next that it is not. It is.
+
+**Sound**: 264 characters after random clothes, holds, aims, masks, faces and swaps, many of them later on another thread,
+each the same as one built afresh; making and freeing characters leaks nothing; quitting while one is worked out;
+clips, their moments and settings through save and open; odd items and grips (no search fails); the game itself, with this
+code copied in, starts and runs 400 frames without an error.
+**Not looked at**: Python geometry, the child, how light falls (read only), speed beyond what is above.
