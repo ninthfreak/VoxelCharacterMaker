@@ -1104,6 +1104,9 @@ may be **mirrored** (drawn again across the item's middle). Every part is a clos
 and nothing is cut away (no holes: a hole would be a gap between parts). Turns are degrees forward (about x), then
 sideways (about y), then round (about z).
 
+**Real-world size** (owner, 2026-12: "We have a decided scale in this game, and rifles have real world average
+sizes."). An item is made as long as the real thing: 24 units are 1 m, so a full-size rifle (about 1.1 m) is 26 units.
+
 **Holding.** The item's **grip** is where the hand closes, with a turn for how the item sits in it; a two-handed item
 also has a **second grip**, where the other hand goes (see "Held in both hands" below).
 Unturned, an item made standing up and facing the front is held as a sword is, in the right hand with the arm hanging:

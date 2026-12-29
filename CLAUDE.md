@@ -96,6 +96,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   need the software Vulkan driver (README, "Looking at it").
 - Asset files use the axes in SPEC.md §2 (x across, y depth with front at -y, z up, 24 units per meter); convert to
   Godot space only through `FigureAxes` (`core/figure_axes.gd`).
+- **Things people hold are made at real-world size** (owner, 2026-12: "We have a decided scale in this game, and rifles
+  have real world average sizes"): 24 units are 1 m, so a 1.1 m rifle is 26 units. A stand-in made for a test or a
+  picture too: look the real length up first.
 - The rules are made in Python first (`lowpoly/`) and built the same way in GDScript (`core/lowpoly/`), in full
   precision (`Vec64`); `tests/test_lowpoly.gd` holds Godot to the Python's corners through
   `tests/lowpoly_expected.json`. A change to a rule is made in both, and the expected file regenerated.
