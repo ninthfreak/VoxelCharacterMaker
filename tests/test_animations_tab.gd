@@ -39,6 +39,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_as_met(t, ed)
 	_bringing_in(t, ed)
 	_changing(t, ed)
+	_moments(t, ed)
 	_removing(t, ed)
 	cleanup(ed)
 
@@ -131,7 +132,8 @@ static func _as_met(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(TestMotion._pose_apart(before, ws.view.lowpoly_rig.current_pose()) > 0.5, "the figure moves as the clip plays")
 	var reach := true
 	var out_of_reach := ""
-	for control in [ws._bring, ws._list, ws._id_box, ws._name, ws._loop_box, ws._facing_pick, ws._remove, ws._body_button]:
+	for control in [ws._bring, ws._list, ws._id_box, ws._name, ws._loop_box, ws._facing_pick, ws._moves_pick,
+			ws._remove, ws._body_button, ws._play_button, ws._watch_pick, ws._moment_name, ws._delete_moment, ws._timeline]:
 		if not _reachable(ed, control):
 			reach = false
 			out_of_reach = str(control)
@@ -280,6 +282,120 @@ static func _changing(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(_click_row(ed, ws, "March left") and ws.playing() and ws._animator.clip_name == "march_left",
 		"and a click on the clip plays it again")
 	TestArchetypeEditor._choose(ed, ws._pose_pick, Poses.REST)
+
+
+## Where a time is on the timeline: on the ruler (row -1), the moments' row (0) or the feet's (1).
+static func _on_line(ws: AnimationsWorkspace, seconds: float, row: int) -> Vector2:
+	var line := ws._timeline
+	return line.get_global_rect().position + Vector2(line.x_of(seconds), MomentTimeline.row_y(row) if row >= 0 else 10.0)
+
+
+static func _drag(ed: CharacterEditor, ws: AnimationsWorkspace, from: float, to: float) -> void:
+	TestEditor._window_mouse(ed, _on_line(ws, from, 0), "move")
+	TestEditor._window_mouse(ed, _on_line(ws, from, 0), "press")
+	TestEditor._window_mouse(ed, _on_line(ws, lerpf(from, to, 0.5), 0), "drag")
+	TestEditor._window_mouse(ed, _on_line(ws, to, 0), "drag")
+	TestEditor._window_mouse(ed, _on_line(ws, to, 0), "release")
+
+
+static func _press_at(ed: CharacterEditor, at: Vector2) -> void:
+	for kind in ["move", "press", "release"]:
+		TestEditor._window_mouse(ed, at, kind)
+
+
+static func _moments(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("animations tab: a clip's moments and what it moves")
+	var ws := ed.animations
+	_click_row(ed, ws, "Walk")
+	TestEditor._lay_out(ws)
+	var feet := ws.steps.map(func(m: Array) -> String: return m[1])
+	_press_at(ed, _on_line(ws, 0.3, 0))
+	t.check(feet.size() == 2 and "foot_L" in feet and "foot_R" in feet and ws.moments.is_empty() and ws._moves_pick.disabled
+		and not ws._moment_name.editable and ws._delete_moment.disabled and ws._delete_moment.tooltip_text == ws.why_no_moments(),
+		"a built-in walk shows its two steps; it takes no moment, and says why", str(ws.steps))
+	t.check(_click_row(ed, ws, "Parade") and ws.playing() and ws._play_button.text == "Pause", "a clip chosen plays")
+	TestEditor._lay_out(ws)
+	_press_at(ed, _on_line(ws, 0.3, 0))
+	var made := ws.moments.duplicate(true)
+	TestArchetypeEditor._type(ed, "hit")
+	TestArchetypeEditor._key(ed, KEY_ENTER)
+	t.check(made == [[0.3, "moment"]] and Animations.clip("march")["moments"] == [[0.3, "hit"]] and not ws.playing()
+		and ws._play_button.text == "Play" and is_equal_approx(ws._animator.time, 0.3) and _clip_text("march").contains("\"moments\": [[0.3, \"hit\"]]"),
+		"a click on the moments' row makes one, and what is typed is its name; the figure stands as it does then",
+		"%s, then %s" % [made, Animations.clip("march").get("moments")])
+	_drag(ed, ws, 0.3, 0.5)
+	t.check(Animations.clip("march")["moments"] == [[0.5, "hit"]] and is_equal_approx(ws._animator.time, 0.5) and ws.picked == 0
+		and ws._moment_time.text == "at 0.50 s", "dragged, it moves, and the figure with it", str(ws.moments))
+	_press_at(ed, _on_line(ws, 0.1, 0))
+	TestArchetypeEditor._type(ed, "foot_L")
+	TestArchetypeEditor._key(ed, KEY_ENTER)
+	t.check(Animations.clip("march")["moments"] == [[0.1, "moment"], [0.5, "hit"]], "a footstep's name is not taken",
+		str(ws.moments))
+	_press_at(ed, _on_line(ws, 0.1, 0))
+	TestArchetypeEditor._key(ed, KEY_DELETE)
+	t.check(Animations.clip("march")["moments"] == [[0.5, "hit"]] and ws.picked == -1 and not ws._confirm.visible,
+		"clicked and Delete: it is gone, and the clip is not asked about", str(ws.moments))
+	ed.undo()
+	ed.undo()
+	ed.undo()
+	var before: Array = Animations.clip("march").get("moments", [])
+	ed.undo()
+	ed.undo()
+	var none: Array = Animations.clip("march").get("moments", [])
+	for i in 5:
+		ed.redo()
+	t.check(before == [[0.3, "hit"]] and none.is_empty() and Animations.clip("march")["moments"] == [[0.5, "hit"]] and ws.moments == [[0.5, "hit"]],
+		"Undo takes back each step, and Redo puts it there again", "%s, %s, %s" % [before, none, ws.moments])
+	_press_at(ed, _on_line(ws, 0.2, -1))
+	t.check(ws.moments.size() == 1 and is_equal_approx(ws._animator.time, 0.2) and not ws.playing(),
+		"a click on the ruler stops the clip there")
+	ed.show_tab("Character")
+	_open_tab(ed, "Animations")
+	t.check(not ws.playing() and is_equal_approx(ws._animator.time, 0.2) and is_equal_approx(ws.at, 0.2), "and it still is after a visit to another tab")
+	# over a walk
+	t.check(TestArchetypeEditor._choose(ed, ws._moves_pick, RigAnimator.LEFT_ARM) and Animations.clip("march")["moves"] == RigAnimator.LEFT_ARM
+		and _clip_text("march").contains("\"moves\": \"left arm\"") and ws.over_walk and Workspace.option_value(ws._watch_pick) == "walk"
+		and ws._animator.clip_name == "walk" and ws._animator.over == "march" and ws._animator.over_parts == RigAnimator.MOVES[RigAnimator.LEFT_ARM]
+		and ed._status.text.contains("over a walk"),
+		"set to move the left arm, it is kept in the clip, and seen on the left arm over a walk", ed._status.text)
+	ws._animator.advance(0.4)
+	ws._process(0.0)
+	t.check(absf(ws.at - 0.4) < 0.01, "the playhead goes along with it", "%.3f" % ws.at)
+	_press_at(ed, _on_line(ws, 0.5, 1))
+	t.check(not ws.playing() and absf(ws._animator.over_time - 0.5) < 0.01 and absf(ws._animator.time - 0.5) < 0.01,
+		"and stops where it is put", "%.3f" % ws._animator.over_time)
+	_click(ed, ws._play_button)
+	t.check(ws.playing() and ws._animator.over == "march", "Play plays it over the walk")
+	ed.undo()
+	t.check(not Animations.clip("march").has("moves") and Workspace.option_value(ws._moves_pick) == RigAnimator.UPPER
+		and ws._animator.over_parts == RigAnimator.MOVES[RigAnimator.UPPER], "undone, it moves the upper body")
+	ed.redo()
+	t.check(TestArchetypeEditor._choose(ed, ws._watch_pick, "alone") and ws._animator.clip_name == "march" and ws._animator.over.is_empty(),
+		"by itself, it moves the whole figure")
+	ws.bring_in(PackedStringArray([ProjectSettings.globalize_path(WORK) + "/march.dae"]))
+	var again := Animations.clip("march")
+	t.check(again["moments"] == [[0.5, "hit"]] and again["moves"] == RigAnimator.LEFT_ARM, "its motion file brought in again leaves both as set")
+	# the game: saved, opened, and heard
+	var path := WORK + "/clips.chargame"
+	var saved := GameFile.from_json(ed.game_file.to_json())
+	saved.clips = ed.game_file.clips.duplicate()
+	var err := saved.save_to(path)
+	var game := GameFile.load_from(path)
+	var who := GameCharacter.new()
+	ed.get_tree().root.add_child(who)
+	who.setup(game, "farmer")
+	var heard: Array = []
+	who.moment.connect(func(what: String, clip: String) -> void: heard.append(clip + " " + what))
+	who.play(Animations.WALK, 0.0)
+	who.play_over("march")
+	var arm: bool = who.animator.over_parts == RigAnimator.MOVES[RigAnimator.LEFT_ARM]
+	for i in 36:
+		who.animator.advance(1.0 / 60.0)
+	t.check(err.is_empty() and arm and heard.count("march hit") == 1, "saved and opened by the game: a character hears it once, the clip on its left arm",
+		"%s %s" % [err, heard])
+	who.free()
+	MotionClips.use(ed.game_file)
+	DirAccess.remove_absolute(path)
 
 
 static func _removing(t: TestReport, ed: CharacterEditor) -> void:

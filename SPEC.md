@@ -1880,11 +1880,18 @@ Features (roughly in priority order):
     again replaces its clip and keeps its name. A file named as a built-in clip, or as another file's clip is
     ("idle.dae" beside "idle (2).dae"), gets a number ("idle_2", "Idle 2").
     A file that cannot be fitted is left out, and the line under the button says which and why.
-  - **A clip has four things to set**: its Name (what the editor shows; the id, shown beside "The game plays it
+  - **A clip has five things to set**: its Name (what the editor shows; the id, shown beside "The game plays it
     as", does not change), Loops (found from whether the file ends where it starts; a box to tick if that guess is
     wrong), Facing ("As its file has it" or "Hips ahead": many motion files hold a stance, the hips turned and the
-    head ahead, and some travel sideways, so the file's facing is kept unless the owner says otherwise), and
-    Remove, which asks first.
+    head ahead, and some travel sideways, so the file's facing is kept unless the owner says otherwise),
+    Over another (what it moves when the game plays it over another clip: the upper body, the left arm or the right arm;
+    choosing one shows it over a walk), and its moments (below). Undo reaches each of these. Remove asks first: a clip
+    brought in or removed is not undone.
+  - **Under the view: Play or Pause, Watch (by itself, or over a walk), and the clip's timeline** (owner, 2026-12). A click
+    on the Moments row makes a moment there and its name is typed at once; dragged, it moves, and the figure stands as it
+    does then; Delete takes it out. The Feet row shows when each foot comes down, which is worked out and not edited. A
+    click on the ruler stops the clip there. Times are to the hundredth of a second. A built-in clip shows its steps and
+    takes no moments. A motion file brought in again keeps what was set.
   - **A line says what the clip is**: its keys, its length, its file, where its hips face if not ahead, and how far
     and which way a cycle carries an average body (a short body's own legs carry it less: the game asks each
     character, `GameCharacter.cycle_distance`).

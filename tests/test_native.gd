@@ -145,7 +145,7 @@ static func _moments(t: TestReport, game: GameFile) -> void:
 		var worst := 0.0
 		var wrong: Array = []
 		for clip in Animations.all_names():
-			var steps := _calls_of(who.animator.animation(clip))
+			var steps := ClipBaker.moments_of(who.animator.animation(clip))
 			var feet := steps.map(func(m: Array) -> String: return m[1])
 			if clip in cases and steps.size() == 2:
 				for m: Array in steps:
@@ -171,6 +171,14 @@ static func _moments(t: TestReport, game: GameFile) -> void:
 	who.blinks = false
 	root.add_child(who)
 	who.setup(game, "traveler")
+	var crowded := (Animations.clip("walking") as Dictionary).duplicate()
+	var foot: Array = ClipBaker.moments_of(ClipBaker.bake(who.rig, "walking"))[0]
+	crowded["moments"] = [[foot[0], "hit"], [foot[0], "shout"], [crowded["length"], "last"], [crowded["length"], "end"]]
+	MotionClips.write("crowded", crowded)
+	var all := ClipBaker.moments_of(ClipBaker.bake(who.rig, "crowded"))
+	t.check(all.size() == 6 and all.all(func(m: Array) -> bool: return m[0] <= crowded["length"]),
+		"moments at one time are all in the clip, a foot's too", str(all))
+	MotionClips.remove("crowded")
 	var heard: Array = []
 	who.moment.connect(func(what: String, clip: String) -> void: heard.append(clip + " " + what))
 	var run := func(frames: int) -> Array:
@@ -212,15 +220,6 @@ static func _moments(t: TestReport, game: GameFile) -> void:
 	t.check(alone == ["strike first", "strike hit", "strike last"], "a clip's own moments are all heard, blending in too", str(alone))
 	who.free()
 	MotionClips.remove("strike")
-
-
-static func _calls_of(a: Animation) -> Array:
-	var out: Array = []
-	for track in a.get_track_count():
-		if a.track_get_type(track) == Animation.TYPE_METHOD:
-			for k in a.track_get_key_count(track):
-				out.append([a.track_get_key_time(track, k), a.method_track_get_params(track, k)[0]])
-	return out
 
 
 ## Bones of one figure against another's: the farthest turn apart, degrees.

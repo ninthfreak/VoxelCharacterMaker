@@ -405,11 +405,26 @@ static func _positions(into: Animation, bone: String, at: Array, places: Array) 
 		into.position_track_insert_key(track, at[k], places[k])
 
 
-## A clip's moments, each a call of LowpolyRig.on_moment(name, clip).
+## A clip's moments, each a call of LowpolyRig.on_moment(name, clip). A track holds one call at a time, and a hit can come
+## with a foot: the second goes a thousandth of a second beside the first.
 static func _calls(into: Animation, to: NodePath, clip: String, moments: Array) -> void:
 	if moments.is_empty():
 		return
 	var track := into.add_track(Animation.TYPE_METHOD)
 	into.track_set_path(track, to)
 	for m: Array in moments:
-		into.track_insert_key(track, clampf(float(m[0]), 0.0, into.length), {"method": &"on_moment", "args": [String(m[1]), clip]})
+		var at := clampf(float(m[0]), 0.0, into.length)
+		var beside := 0.001 if at < 0.5 * into.length else -0.001
+		while into.track_find_key(track, at, Animation.FIND_MODE_APPROX) >= 0:
+			at += beside
+		into.track_insert_key(track, at, {"method": &"on_moment", "args": [String(m[1]), clip]})
+
+
+## What a clip worked out says as it plays: [[seconds, name], ...], its footsteps and its own.
+static func moments_of(a: Animation) -> Array:
+	var out: Array = []
+	for track in (a.get_track_count() if a != null else 0):
+		if a.track_get_type(track) == Animation.TYPE_METHOD:
+			for k in a.track_get_key_count(track):
+				out.append([a.track_get_key_time(track, k), a.method_track_get_params(track, k)[0]])
+	return out

@@ -57,6 +57,8 @@ var playing: bool: get = is_playing
 ## the clip playing over it ("" for none), and the parts it moves
 var over := ""
 var over_parts: Array = []
+## seconds into it (0 with none)
+var over_time: float: get = get_over_time
 
 var _fade := 0.0
 ## play() was called and Godot has not been told yet (_begin): at the frame's end, or when somebody looks
@@ -242,6 +244,10 @@ func get_time() -> float:
 	if _waiting or not _on:
 		return _start
 	return float(tree.get("parameters/%s/current_position" % _slot))
+
+
+func get_over_time() -> float:
+	return float(tree.get("parameters/over_%s/current_position" % _layer)) if not over.is_empty() else 0.0
 
 
 func set_time(value: float) -> void:

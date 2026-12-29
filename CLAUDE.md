@@ -125,8 +125,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
 - Clips are played by Godot's `AnimationTree` (`RigAnimator.tree`), one of them on some of the body over another if
   asked (`play_over`), from animations `runtime/clip_baker.gd` works out ahead. What the game hears of a clip
-  (`GameCharacter.moment`: footsteps, a named moment) is Godot's call tracks, put in by the baker. A rule about how a figure moves goes in `LowpolyPose`, and the baker puts it in the keys: never a script
-  each frame.
+  (`GameCharacter.moment`: footsteps, a named moment) is Godot's call tracks, put in by the baker; named moments, and what a clip moves over another, are set on the
+  Animations tab. What a person can set of a clip goes in `MotionClips.settings`, which undo goes by. A rule about how a
+  figure moves goes in `LowpolyPose`, and the baker puts it in the keys: never a script each frame.
 - In the game a character takes the world's light; in the editor and in portraits, an even studio light
   (`LowpolyRig.world_light`, set by `GameCharacter`). A new kind of mesh or material on a figure needs both shaders.
 - Characters can be built on another thread (`runtime/figure_builder.gd`, `GameCharacter.setup_later`). So nothing that

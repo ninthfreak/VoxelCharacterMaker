@@ -6634,8 +6634,6 @@ own that can keep a clip to some of the bones (a OneShot with a filter). The cli
   for a moment; between a walk and a run under half a degree.
 - **Weak spots:** a clip's own hand will not meet a gun's grip exactly. An over-clip that turns the chest far carries
   the arm it does not move along with it.
-- Not built: choosing on the Animations tab what a clip moves (step 3; `play_over` takes it from the clip's `"moves"`
-  already, else the upper body).
 
 **Moments (step 2).** Cost: 0.0045 ms a character a frame without the call track, 0.0047 with; 0.6 ms a clip a figure to
 work the footsteps out, once.
@@ -6651,7 +6649,19 @@ work the footsteps out, once.
   the game knows when it plays it.
 - **Godot with its tools in makes these calls only inside a running scene** (`is_inside_tree`, in `AnimationMixer`), so
   their checks run after the scene has started (`TestNative.run_live`).
-- Named moments cannot be placed in the editor yet (step 3).
+
+**On the Animations tab (step 3).** `editor/moment_timeline.gd`, and the row over it in `animations_workspace.gd`.
+- **The timeline is under the view, not in the column**: the figure stands as it does at the time under the pointer, so
+  the two are looked at together; and the list of clips keeps its room.
+- **Undo for clips.** It did not reach them before. A clip's file is up to 170 KB, too big to keep whole for every edit, so
+  an edit keeps what is set of the clip before and after (`MotionClips.settings`: name, loop, facing, what it moves,
+  moments), and undo sets back only what that edit changed. Bringing in and removing are still not undone.
+- **A track of calls holds one call at a time**: a second at the same time took the first one's place, so a hit on a
+  footstep would have silenced one of them. The second now goes a thousandth of a second beside (`ClipBaker._calls`).
+- **To stop a clip at a time**, the tab has Godot's tree moved by hand (`callback_mode_process`), and plays the clip up to
+  there; over a walk, the walk goes the same way along with it.
+- **Weak spots:** where two moments are close, the first one's name is not written (click it to read it). None of the
+  starter clips is an arm's gesture, so over a walk there is little to see until one is brought in.
 
 ## 5. Still open, for the owner
 
