@@ -6832,3 +6832,24 @@ code copied in, starts and runs 400 frames without an error.
 6. Every call of `prepare_holds` is kept, and it is wanted as long as the body is the same one, whatever it wears.
 7. `cycle_travel` is kept as `cycle_distance` was, both from the one answer: 38 ms once, then 0.01.
 8. The spot it sat on is remembered, and each figure built is put on it by its own seat, unless the game has moved it.
+
+## 4zzzzzzzzzzzzzzzzzzzzzzzzzzz. Longer strides (owner, 2026-12)
+
+The owner, who wrote the rule and approved the look from a video: at the recorded length the walk and run look right only at 1
+and 2.5 m/s, too slow to play; longer strides let the character go faster without the legs going round faster.
+`MotionClips.strided` (a clip's optional `"stride"`, 1 to 1.8), the Animations tab's Strides menu, and 1.6 on the starter
+walking and running. SPEC.md section 8.
+
+- On the traveler, meters a cycle: walking 0.77 to 1.13, running 1.31 to 1.90, in the same 1.03 and 0.70 s. At their own
+  pace that is 1.09 and 2.71 m/s. The walk's right foot comes down one key later (0.77 s, was 0.73).
+- In memory `turns` and `ground` are the stretched ones, so everything that plays or measures a clip needs to know
+  nothing of strides; `recorded` holds what the file has. A stride is always worked out from `recorded`.
+- A clip read and written again may differ from its file in the fifth decimal of a turn (the turn is made one whole turn
+  long as it is read). It was so before.
+- A motion file brought in again keeps the stride. (Loops and Facing are still lost: finding 13 of the second review.)
+- A game file saved before has its own copies of the starter clips, without the stride: it is set there on the tab.
+
+Weak spots, known to the owner and left:
+- The landing foot dips up to 2.5 cm into the floor for a frame or two (about 1 cm before).
+- Short bodies' legs still go round about half as fast again as the others'.
+- Past about 6 m/s the run's legs are too quick again.

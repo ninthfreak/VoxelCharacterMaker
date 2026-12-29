@@ -137,7 +137,7 @@ static func _held(t: TestReport, game: GameFile) -> void:
 static func _moments(t: TestReport, game: GameFile) -> void:
 	t.group("native first: moments in a clip")
 	var root := (Engine.get_main_loop() as SceneTree).root
-	var cases := {"walk": [0.0, 0.5], "run": [0.69, 0.34], "walking": [0.23, 0.73], "running": [0.26, 0.60]}
+	var cases := {"walk": [0.0, 0.5], "run": [0.69, 0.34], "walking": [0.23, 0.77], "running": [0.26, 0.60]}
 	for id in ["traveler", "farmer"]:
 		var who := GameCharacter.new()
 		root.add_child(who)
