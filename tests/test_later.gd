@@ -333,7 +333,7 @@ static func _holds(t: TestReport) -> void:
 
 	t.group("held items: how both hands hold them, worked out on another thread")
 	var told := [0]
-	one.built.connect(func() -> void: told[0] += 1)
+	one.held.connect(func() -> void: told[0] += 1)
 	var shin: float = 11.0                           # an item nobody has held yet
 	(game.item(pole).second_grip["position"] as Array)[2] = shin
 	t.check(one.hold_later(pole) and one.waiting and one.held_in("R") == pole and one.figure.held_pose.is_empty() and told[0] == 0,

@@ -2236,7 +2236,8 @@ character, every frame.
 - **Characters are built on another thread** (owner, 2026-12: "Build in background"), by Godot's `WorkerThreadPool`
   (`runtime/figure_builder.gd`). `GameCharacter.setup_later`, `setup_rolled_later`, `wear_later` and `wear_outfit_later`
   do what `setup` and its like do, without the wait: the person, or the new clothes, are there about a fifth of a second
-  later (`built` is sent; `waiting` till then). Till then the node shows what it showed. What the game asks of a
+  later (`built` is sent, as for any figure built or dressed, and never for a new face or something in a hand;
+  `waiting` till then). Till then the node shows what it showed. What the game asks of a
   character meanwhile is done once it is there. Two are worked out at once at most, the rest wait their turn, one is
   shown a frame. The main thread's share is 3 to 5 ms a person, where it was about 200. `setup` still builds on the spot;
   `FigureBuilder.finish()` waits for everybody, for a loading screen.
@@ -2248,7 +2249,8 @@ character, every frame.
   of their own, so taking, dropping, carrying or aiming something builds nothing else again (`LowpolyRig.show_held`).
   - `hold`, `release`, `carry`, `aim` and `shoulder` act on the spot, in 1 to 10 ms, but the first time for a body: an
     item in both hands then takes about 0.03 s more, one over the shoulder 0.015 s, aiming one about 1.1 s.
-  - `hold_later`, `shoulder_later` and `aim_later` do that on another thread and show it when it is ready.
+  - `hold_later`, `shoulder_later` and `aim_later` do that on another thread and show it when it is ready
+    (`held` is sent).
     `prepare_holds(ids)` does it ahead: call it when somebody is given a rifle, and the first shot does not wait.
 - **One thing put on or taken off** (owner, 2026-12: "Build put on, take off"), for that character there: the saved
   character and the game file are not changed. `put_on(id, palette)`, `take_off(id)`, `is_wearing(id)`;

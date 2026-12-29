@@ -6768,7 +6768,8 @@ Carried from `SPEC.md` section 13, plus what building raised:
 
 The owner: "Do a check for bugs and oversights with existing work." Read and tried: everything made since the first round
 (`cccde96..31f40f4`). Two reviewers who had not written it, and rough handling of characters in play. Each finding
-below was run again before it was written down. **None is fixed yet**: the owner picks. Times are a container's.
+below was run again before it was written down. **1 to 8 are fixed** (owner: "Fix 1 to 8"; how is at the end); the rest
+wait for the owner. Times are a container's.
 
 What the game copies:
 1. Clothes put on can free what the game hung on a bone, if the hair is long or shoulder length: `_skeleton_key`
@@ -6817,3 +6818,17 @@ each the same as one built afresh; making and freeing characters leaks nothing; 
 clips, their moments and settings through save and open; odd items and grips (no search fails); the game itself, with this
 code copied in, starts and runs 400 frames without an error.
 **Not looked at**: Python geometry, the child, how light falls (read only), speed beyond what is above.
+
+**How 1 to 8 were fixed** (`tests/test_rough.gd`: 18 of its checks fail on the code before):
+1. The hair's bones are out of the skeleton's key. Where only they differ they are moved on the skeleton there is, their
+   binds with them, and the hair gets a spring of its own (`LowpolyRig._rehang`): the hair starts to swing anew.
+2. `built` is sent for a figure that was built or dressed, or got a mask or glasses, and no more for a face or a hand. A
+   new signal, `held`, is sent when what `hold_later`, `aim_later` or `shoulder_later` asked for is in the hands. Neither
+   is sent from inside its own handler, so one that dresses the character does not call itself.
+3. `RigAnimator.stop` calls off a clip that has not begun.
+4. A clip played again blends from the pose the figure has, as from a stopped one, not from the clip still moving: one of
+   it plays. Over another clip, the one that blends out is filtered off (Godot's own filter), so it tells of nothing.
+5. A moment at 0 is put a thousandth of a second in (`ClipBaker._calls`).
+6. Every call of `prepare_holds` is kept, and it is wanted as long as the body is the same one, whatever it wears.
+7. `cycle_travel` is kept as `cycle_distance` was, both from the one answer: 38 ms once, then 0.01.
+8. The spot it sat on is remembered, and each figure built is put on it by its own seat, unless the game has moved it.
