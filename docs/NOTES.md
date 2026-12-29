@@ -6518,8 +6518,8 @@ and faces; round glasses, a gas mask, a beard) drawn before and after are the sa
   smoothly ask for a new face at every step, and each is made: turn them in a few steps. An eyelid name that does not
   exist shows wide-open eyes and says nothing (`EyeLids.eye_state`; it was so before): the closed eye is "blink".
 - **Blinking by itself** (owner: "Add automatic blinking"), built after it: a Godot `Timer` for each character, 2 to 6
-  seconds at random between blinks, 0.12 seconds shut (`GameCharacter.BLINK_EVERY`, `BLINK_SHUT`: my numbers, to be
-  tuned by eye). Measured: 4,000 waiting timers add 0.08 ms to a frame. The shut face is made at a character's first
+  seconds at random between blinks, 0.12 seconds shut (`GameCharacter.BLINK_EVERY`, `BLINK_SHUT`; the owner, shown a
+  video: "Timing looks right"). Measured: 4,000 waiting timers add 0.08 ms to a frame. The shut face is made at a character's first
   blink after it is dressed, or with a new mouth (about 2 ms, once). Built again in the middle of a blink (something
   else in a hand), its eyes open a moment early. There is no half-shut step between open and shut.
 
