@@ -2223,6 +2223,14 @@ character, every frame.
   between. On for every `GameCharacter`; `blinks = false` turns it off for one (portraits have it off). The expression
   the game set, `figure` and `built` know nothing of a blink; a mouth can move during one; eyes that are shut already
   stay shut. The editor's own views do not blink: the eyes are looked at and edited there.
+- **Characters take the world's light** (owner, 2026-12, of three looks: "Build A, smooth"): the game's sun, lamps and
+  shadows, blended smoothly over the figure, on the body, clothes, hands, held items, masks and lenses
+  (`LowpolyRig.LIT_CODE`; Godot's own lights and shadows, no script). Out of the sun a color goes to the shade the
+  game's blocks have, cool and 65 percent as bright.
+  - `world_light = false` on a `GameCharacter` gives the editor's even studio light, the same wherever it stands. The
+    editor and the portraits keep that light, so a color there is always seen the same way.
+  - A scene needs a light: with none, characters are black, as the game's blocks are. The environment's ambient light is
+    left out of both; the sun's shade stands in for it.
 
 ## 10. Assets in this package
 

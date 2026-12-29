@@ -5446,7 +5446,8 @@ swinging hair starts over and anything hung on a bone is gone. One frame of a wa
 - *Many at once.* The build and frame costs above; nothing is built off the main thread, kept between people who
   dress alike, saved, skipped when out of sight or drawn simpler far off.
 - *In a scene.* The rig's shader is unshaded with a fixed light on the camera ("a preview light, not the game's"):
-  no light or shadow from the world reaches a character. Unsettled, and a matter of look.
+  no light or shadow from the world reaches a character. Unsettled, and a matter of look. (Settled since:
+  4zzzzzzzzzzzzzzzzzzzzzz.)
 - *Being there.* No collision shape; nothing tells the game a character's height, where its head top, eyes or
   hands are, or gives a place to hang something that lasts through a rebuild. SPEC section 9's only words on
   collision are from the voxel runtime (as are its last four bullets).
@@ -6481,7 +6482,7 @@ to do is the owner's; three are done (the sections below).
 |---|---|---|---|
 | A new face (blink, mouth, look): the figure is made again | 20 to 23 ms; **done**, now 0.006 ms | swapping to a mesh made earlier: 0.002 ms | in play, every blink |
 | A character built from its shapes, in one go on the main thread | 211 to 226 ms; **done**: 3 to 5 on the main thread | loading one kept as a Godot scene file: 1.5 ms (184 KB); or building on another thread (`WorkerThreadPool`) | in play, everybody who comes into the world |
-| Light on characters: worked out in our shader, fixed to the camera | unshaded: no lamp, sun or shadow of the game's falls on them | Godot's lights and materials | how characters look in the game |
+| Light on characters: worked out in our shader, fixed to the camera | unshaded: no lamp, sun or shadow of the game's fell on them; **done** (4zzzzzzzzzzzzzzzzzzzzzz) | Godot's lights and materials | how characters look in the game |
 | Something else in a hand: the figure is made again | 23 to 37 ms; **done**: 1 to 10 | the item as its own mesh on a `BoneAttachment3D` | in play, drawing or putting away |
 | Characters out of sight go on moving | about 0.02 ms each | `VisibleOnScreenEnabler3D` | large crowds only |
 | A click on a figure, worked out by script (`LowpolyRig.pick`) | 1.6 ms | `TriangleMesh.intersect_ray`: 0.003 ms | editor only |
@@ -6585,6 +6586,28 @@ could not tell the looks apart.
 `ALBEDO`, which Godot does again after it, so a block shows darker than its picture (0.5 comes out 0.25 in linear
 light; tried). It also leaves out the light's color and strength, and keeps only the last light, so a lamp cannot light
 a block properly.
+
+## 4zzzzzzzzzzzzzzzzzzzzzz. Characters in the world's light (owner, 2026-12)
+"Build A, smooth." Every material of a figure has a second shader for Godot's lights (`LowpolyRig.LIT_CODE`,
+`LIT_GLASS`), chosen by `world_light`: on for `GameCharacter`, off for the editor's rig and for portraits.
+
+- **Checked by numbers:** a color with a white sun of strength 1 head on it is shown as given (200, 120, 60), and out of
+  the sun as (127, 81, 48), in Forward+ and in Compatibility (47 there for the last).
+- **The studio's light is as it was:** 18 pictures of game characters with `world_light` off match the commit before, pixel for
+  pixel.
+- **Tried in a scratch copy of the game** with this `core/`, `runtime/` and `assets/` put in: it runs. Its
+  `scripts/player.gd` calls `load_wardrobe`, which is `load_game` now; that was the only change it needed.
+- The mock-up's warm tint for the lit side is left out: the game's sun is warm itself (1, 0.95, 0.86) and the two
+  together turned the eyes yellow. The game's sun has a strength of 1.2; its blocks leave strength and color out, so a
+  character in the sun is a little brighter than the blocks beside it.
+- **In the game's scene, not ours to change: its sun shines up from under the ground.** The sun's rotation in
+  `scenes/main.tscn` is written with rows and columns swapped (its light comes from y -0.66), so everything in the town
+  is in shade and no shadow falls on the ground. Swapped back (y 0.77), there is sun and shadow. Moving the game's own
+  sun slider sets it right too, until the next start.
+- **Weak spots:** out of the sun a figure's shape goes flat (pictured beside a version with a little of the studio's
+  shading in the shade). The soft shadow of a fringe on the forehead is grainy close up; it cannot be seen at the game's
+  distance. In Compatibility a lens in the sun is a little paler. The cost on a graphics card is not measured: there is
+  none here.
 
 ## 5. Still open, for the owner
 

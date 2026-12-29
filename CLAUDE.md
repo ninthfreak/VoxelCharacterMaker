@@ -126,6 +126,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
 - Clips are played by Godot's `AnimationPlayer` (`RigAnimator.player`), from animations `runtime/clip_baker.gd` works
   out ahead. A rule about how a figure moves goes in `LowpolyPose`, and the baker puts it in the keys: never a script
   each frame.
+- In the game a character takes the world's light; in the editor and in portraits, an even studio light
+  (`LowpolyRig.world_light`, set by `GameCharacter`). A new kind of mesh or material on a figure needs both shaders.
 - Characters can be built on another thread (`runtime/figure_builder.gd`, `GameCharacter.setup_later`). So nothing that
   builds a figure (`core/lowpoly/`, `HeldItemShape`, what they call) may keep something for next time in a static or
   shared variable without a lock, or touch a node; `tests/test_later.gd` holds the two ways to the same people.

@@ -6,6 +6,7 @@ extends RefCounted
 
 static func run(t: TestReport) -> void:
 	_same(t)
+	_light(t)
 	_meanwhile(t)
 	_unwanted(t)
 	_holds(t)
@@ -83,6 +84,48 @@ static func _same(t: TestReport) -> void:
 	var before := [nobody.character_id, nobody.definition]
 	t.check(not nobody.wear_later([]) and before == ["", null] and not nobody.waiting, "clothes for nobody are not waited for")
 	nobody.free()
+
+
+## The world's light on everything a character is drawn with, however it was built; the studio's in the editor's rig.
+static func _light(t: TestReport) -> void:
+	t.group("the world's light on characters")
+	var game := GameFile.create_default()
+	game.character("villager").glasses = "round"
+	game.character("elder").mask = "full_face"
+	game.character("elder").mask_texture = "hockey"
+	var pole := _pole(game)
+	for id in ["traveler", "villager", "elder"]:
+		var who := _somebody()
+		who.setup(game, id)
+		who.hold(pole)
+		var lit := _lights(who)
+		who.set_expression("blink")
+		who.release(RegionMap.SIDE_RIGHT)
+		who.hold(pole)
+		var after := _lights(who)
+		who.world_light = false
+		var studio := _lights(who)
+		who.world_light = true
+		var back := _lights(who)
+		t.check(lit.size() >= 4 and not lit.has(false) and not after.has(false) and not back.has(false) and not studio.has(true),
+			"%s: the world's light on every mesh, after a change of face and of what is held too; off and on again at any time" % id,
+			"%s %s %s %s" % [lit, after, studio, back])
+		who.free()
+	var rig := LowpolyRig.new()
+	t.check(not rig.world_light and rig.material().shader.code.contains("unshaded"),
+		"a rig on its own (the editor's) keeps the studio's light")
+	rig.free()
+
+
+## Of each mesh of a character: is it in the world's light?
+static func _lights(who: GameCharacter) -> Array:
+	var out: Array = []
+	for node: Node in who.rig.find_children("*", "MeshInstance3D", true, false):
+		if node.is_queued_for_deletion():
+			continue
+		var m := (node as MeshInstance3D).material_override as ShaderMaterial
+		out.append(m != null and m.shader.code.contains("void light()"))
+	return out
 
 
 static func _meanwhile(t: TestReport) -> void:

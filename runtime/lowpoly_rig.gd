@@ -37,8 +37,11 @@ extends Node3D
 ## Shading: smooth (shade blended across the polygons from corner to corner, the way 1990s 3D games lit their
 ## models; the polygons show in the outline) or flat (every polygon one shade). Smooth is the default for the time
 ## being (owner, 2026-12, after seeing flat, smooth and five between side by side: "it's hard to not pick G"); flat
-## stays to choose. The light is the review sheets' even studio light, fixed to the camera, so
-## the editor shows a figure as lowpoly/sheets.py draws it; it is a preview light, not the game's.
+## stays to choose.
+##
+## Light: two kinds (world_light). The editor's and a portrait's is the review sheets' even studio light, fixed to the
+## camera, so that a figure is shown there as lowpoly/sheets.py draws it. In the game a character takes the world's
+## light, Godot's own lights and shadows (LIT_CODE; owner, 2026-12: "Build A, smooth").
 
 signal rebuilt
 
@@ -66,6 +69,46 @@ void fragment() {
 		light = 1.0;
 	}
 	ALBEDO = shown(clamp(PICTURE_COLOR * light, vec3(0.0), vec3(1.0)));
+}
+"""
+
+## In the world's light (world_light): Godot's lights and the shadows cast on the figure, blended smoothly over the
+## polygons. A sun (a DirectionalLight3D) takes a color from its shade, cool and SHADE as bright, to its light: the
+## shade the game's blocks have (its cel_blocks shaders, which go from it to the light in bands), so that a figure stands
+## in the picture they make. The sun's own color is the only warmth (the blocks have it written in their shader). A lamp
+## (OmniLight3D, SpotLight3D) adds its own light, fading with distance. With no light in the scene figures are black: the
+## environment's ambient light is left out, as it is for the blocks. The eyes (a vertex color with no alpha) are not shaded by which way they face, but go dim and are
+## tinted with the light, so they do not glow at night.
+## LIGHT_COLOR has the light's strength in it, times PI; what light() gives is multiplied by ALBEDO afterwards.
+const LIT_CODE := """
+shader_type spatial;
+render_mode specular_disabled, ambient_light_disabled, CULL_MODE;
+PICTURE_UNIFORM
+varying flat float shaded;
+SRGB_TO_LINEAR
+
+void vertex() {
+	shaded = COLOR.a;
+}
+
+void fragment() {
+	ALBEDO = shown(PICTURE_COLOR);
+}
+LIT_BY
+"""
+const LIT_BY := """
+const vec3 SHADE_TINT = vec3(0.57, 0.67, 1.0);
+const float SHADE = 0.65;
+
+void light() {
+	float facing = shaded < 0.5 ? 1.0 : clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	vec3 got = LIGHT_COLOR / PI;
+	if (LIGHT_IS_DIRECTIONAL) {
+		got *= mix(SHADE_TINT * SHADE, vec3(1.0), facing * smoothstep(0.25, 0.75, ATTENUATION));
+	} else {
+		got *= facing * ATTENUATION;
+	}
+	DIFFUSE_LIGHT += got;
 }
 """
 
@@ -211,45 +254,107 @@ void fragment() {
 """
 
 
+## The lens in the world's light: what is behind it has its light already; the lens's own color takes the light on it.
+## In full light it is what GLASS_SHADER draws.
+const LIT_GLASS := """
+shader_type spatial;
+render_mode specular_disabled, ambient_light_disabled, shadows_disabled, cull_disabled, depth_draw_never, blend_mix;
+uniform sampler2D behind : hint_screen_texture, filter_nearest;
+varying flat float shaded;
+SRGB_TO_LINEAR
+
+vec3 as_srgb(vec3 c) {
+	return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - vec3(0.055), c * 12.92, lessThan(c, vec3(0.0031308)));
+}
+
+void vertex() {
+	shaded = 0.0;
+}
+
+void fragment() {
+	vec3 back = texture(behind, SCREEN_UV).rgb;
+	if (!OUTPUT_IS_SRGB) {
+		back = as_srgb(clamp(back, vec3(0.0), vec3(1.0)));
+	}
+	vec3 through = to_linear(back * (1.0 - COLOR.a));
+	vec3 own = max(to_linear(mix(back, COLOR.rgb, COLOR.a)) - through, vec3(0.0));
+	EMISSION = OUTPUT_IS_SRGB ? as_srgb(through) : through;
+	ALBEDO = OUTPUT_IS_SRGB ? as_srgb(own) : own;
+	ALPHA = 1.0;
+}
+LIT_BY
+"""
+
+
 ## The game's colors are sRGB values, as a color picker and lowpoly/picture.py give them. The project renders with
 ## Forward+ (owner, 2026-12), which lights in linear light and turns the picture into sRGB at the end, so a color is
 ## turned into linear light before it is drawn; the Compatibility renderer draws in sRGB and takes it as it is
 ## (OUTPUT_IS_SRGB: Godot itself falls back to it where there is no Vulkan). Either way the screen shows the color
 ## given. (StandardMaterial3D does the same for its vertex colors with vertex_color_is_srgb, and for albedo_color.)
 const SRGB_TO_LINEAR := """
+vec3 to_linear(vec3 c) {
+	return mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
+}
+
 vec3 shown(vec3 c) {
 	if (OUTPUT_IS_SRGB) {
 		return c;
 	}
-	return mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
+	return to_linear(c);
 }
 """
 
 
-static func _glass_material() -> ShaderMaterial:
-	if not _shared.has("glass"):
-		var shader := Shader.new()
-		shader.code = GLASS_SHADER.replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR)
-		var m := ShaderMaterial.new()
-		m.shader = shader
-		_shared["glass"] = m
-	return _shared["glass"]
+## The world's light falls on the figure (Godot's lights and shadows), or the studio's, the same wherever it stands. Off
+## for the editor and for portraits; GameCharacter turns it on.
+var world_light := false:
+	set(on):
+		if on == world_light:
+			return
+		world_light = on
+		_material = _make_material("cull_back", on)
+		_cloth_material = _make_material("cull_disabled", on)
+		for node: MeshInstance3D in [mesh_instance, hands_instance, face_instance]:
+			if node != null:
+				node.material_override = _material
+		for on_bone in hung_items:
+			(on_bone.get_child(0) as MeshInstance3D).material_override = _material
+		if cloth_instance != null:
+			cloth_instance.material_override = _cloth_material
+		if picture_instance != null:
+			picture_instance.material_override = _picture_material(_figure.mask_picture, on)
+		if glass_instance != null:
+			glass_instance.material_override = _glass_material(on)
 
 
-## One of each, shared by every rig: the shader has no settings of its own, so each figure shown need not compile
-## its own copy.
+## One of each shader, shared by every rig: none has settings of its own but the picture's.
 static var _shared := {}
 
 
-static func _make_material(cull: String) -> ShaderMaterial:
-	if not _shared.has(cull):
+static func _shader(kind: String, code: String, lit: bool) -> Shader:
+	var key := "%s %s" % [kind, lit]
+	if not _shared.has(key):
 		var shader := Shader.new()
-		shader.code = SHADER_CODE.replace("CULL_MODE", cull).replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR) \
-			.replace("PICTURE_UNIFORM", "").replace("PICTURE_COLOR", "COLOR.rgb")
+		shader.code = code.replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR).replace("LIT_BY", LIT_BY)
+		_shared[key] = shader
+	return _shared[key]
+
+
+static func _shared_material(shader: Shader) -> ShaderMaterial:
+	if not _shared.has(shader):
 		var m := ShaderMaterial.new()
 		m.shader = shader
-		_shared[cull] = m
-	return _shared[cull]
+		_shared[shader] = m
+	return _shared[shader]
+
+
+static func _glass_material(lit: bool = false) -> ShaderMaterial:
+	return _shared_material(_shader("glass", LIT_GLASS if lit else GLASS_SHADER, lit))
+
+
+static func _make_material(cull: String, lit: bool = false) -> ShaderMaterial:
+	return _shared_material(_shader(cull, (LIT_CODE if lit else SHADER_CODE).replace("CULL_MODE", cull)
+		.replace("PICTURE_UNIFORM", "").replace("PICTURE_COLOR", "COLOR.rgb"), lit))
 
 
 ## The pictures drawn on figures, as textures: one for each painted texture in use, shared by every rig that shows it
@@ -275,14 +380,10 @@ static func picture_texture(paint: Dictionary) -> ImageTexture:
 
 
 ## A material that draws `paint` on its polygons: the shader is shared, the material holds the picture.
-static func _picture_material(paint: Dictionary) -> ShaderMaterial:
-	if not _shared.has("picture"):
-		var shader := Shader.new()
-		shader.code = SHADER_CODE.replace("CULL_MODE", "cull_back").replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR) \
-			.replace("PICTURE_UNIFORM", PICTURE_UNIFORM).replace("PICTURE_COLOR", PICTURE_COLOR)
-		_shared["picture"] = shader
+static func _picture_material(paint: Dictionary, lit: bool = false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = _shared["picture"]
+	m.shader = _shader("picture", (LIT_CODE if lit else SHADER_CODE).replace("CULL_MODE", "cull_back")
+		.replace("PICTURE_UNIFORM", PICTURE_UNIFORM).replace("PICTURE_COLOR", PICTURE_COLOR), lit)
 	m.set_shader_parameter("picture", picture_texture(paint))
 	return m
 
@@ -377,7 +478,7 @@ func _build(p_figure: LowpolyFigure, pose: Variant) -> void:
 		picture_instance = MeshInstance3D.new()
 		picture_instance.name = "Picture"
 		picture_instance.mesh = pictured
-		picture_instance.material_override = _picture_material(_figure.mask_picture)
+		picture_instance.material_override = _picture_material(_figure.mask_picture, world_light)
 		add_child(picture_instance)
 		picture_instance.skin = skin
 		picture_instance.skeleton = NodePath("../Skeleton")
@@ -386,7 +487,7 @@ func _build(p_figure: LowpolyFigure, pose: Variant) -> void:
 		glass_instance = MeshInstance3D.new()
 		glass_instance.name = "Glass"
 		glass_instance.mesh = glass
-		glass_instance.material_override = _glass_material()
+		glass_instance.material_override = _glass_material(world_light)
 		add_child(glass_instance)
 		glass_instance.skin = skin
 		glass_instance.skeleton = NodePath("../Skeleton")
@@ -593,10 +694,10 @@ func _reskin() -> void:
 	var pictured := _make_mesh(PICTURED)
 	var with_picture := pictured.get_surface_count() > 0 and not _figure.mask_picture.is_empty()
 	picture_instance = _swap(picture_instance, "Picture", pictured if with_picture else null,
-		_picture_material(_figure.mask_picture) if with_picture else null, skin)
+		_picture_material(_figure.mask_picture, world_light) if with_picture else null, skin)
 	var glass := _make_mesh(GLASS)
 	glass_instance = _swap(glass_instance, "Glass", glass if glass.get_surface_count() > 0 else null,
-		_glass_material(), skin)
+		_glass_material(world_light), skin)
 	_put_hands(_make_mesh(HANDS))
 	_put_items(_figure.hung)
 	_put_face(_make_mesh(FACE))

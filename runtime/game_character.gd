@@ -58,6 +58,13 @@ signal built
 ## Blinks by itself: its eyes shut for a moment every few seconds, each character in its own time. Its expression (lids),
 ## `figure` and `built` know nothing of it. Eyes that are shut already stay shut.
 @export var blinks := true: set = set_blinks
+## The world's light falls on it, and the shadows of what stands about (LowpolyRig.world_light). Off, it is lit the same
+## everywhere, as in the editor.
+@export var world_light := true:
+	set(on):
+		world_light = on
+		if rig != null:
+			rig.world_light = on
 const BLINK_EVERY := Vector2(2.0, 6.0)               ## seconds from one to the next, at random between these
 const BLINK_SHUT := 0.12                             ## seconds the eyes stay shut
 const SHUT := "blink"                                ## the eyelids that are shut (EyeLids)
@@ -689,6 +696,7 @@ func _make_rig() -> void:
 		return
 	rig = LowpolyRig.new()
 	rig.name = "Figure"
+	rig.world_light = world_light
 	add_child(rig)
 	animator = RigAnimator.make(rig)
 	add_child(animator)
