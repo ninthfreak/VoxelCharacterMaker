@@ -10,7 +10,8 @@ extends Node3D
 ##   setup_rolled(game file, "villager", 7)   build villager number 7: the same number is the same person, so the
 ##                                    game keeps the number, not the character (or set archetype_id and number)
 ##   set_expression("angry", "frown") eyelids and mouth; the clothes are not dressed again
-##   prepare_faces(["blink"])         a blink made ready, so that the first one waits for nothing
+##   prepare_faces(["blink"])         a face made ready, so that the first time waits for nothing
+##   blinks = false                   no more blinking by itself (it does, every 2 to 6 seconds)
 ##   set_look(-1.0)                   the eyes turned that many of their rows toward the screen's left (+ its right)
 ##                                    beyond what the lids say; a portrait looks at the viewer with it (Portrait)
 ##   set_pose("mid_stride")           a pose from runtime/poses.gd (stops any animation); the cloth follows its bones
@@ -51,6 +52,12 @@ signal built
 ## An animation to play from the start ("" = none: hold the pose). Cleared when it stops: stop(), set_pose, or the
 ## end of a clip that does not loop.
 @export var animation: String = ""
+## Blinks by itself: its eyes shut for a moment every few seconds, each character in its own time. Its expression (lids),
+## `figure` and `built` know nothing of it. Eyes that are shut already stay shut.
+@export var blinks := true: set = set_blinks
+const BLINK_EVERY := Vector2(2.0, 6.0)               ## seconds from one to the next, at random between these
+const BLINK_SHUT := 0.12                             ## seconds the eyes stay shut
+const SHUT := "blink"                                ## the eyelids that are shut (EyeLids)
 
 var game_file: GameFile = null
 ## The character as built: a copy of the saved one (or the rolled one), so what the game changes here (wear_outfit)
@@ -70,6 +77,11 @@ var figure: LowpolyFigure:
 		return rig.figure if rig != null else null
 var rig: LowpolyRig = null
 var animator: RigAnimator = null
+## Godot's Timer, which waits for the next blink, then for its end: no script runs in between.
+var _blinker: Timer = null
+var _shut := false                                   # in the middle of a blink
+## its own numbers: a game that seeds Godot's randf gets the same ones with characters about or without
+static var _chance := RandomNumberGenerator.new()
 
 var _dressed: Array = []
 ## The faces made so far for this dressing, each a small mesh: "lids|mouth|look|flat" -> ArrayMesh. A face shown again is
@@ -177,13 +189,41 @@ func prepare_faces(some_lids: Array, some_mouths: Array = []) -> void:
 func _show_face() -> void:
 	if _dressed.is_empty() or rig == null or rig.body_figure() == null:
 		return
-	rig.show_face(_face(lids, mouth, look), func() -> LowpolyFigure:
+	rig.show_face(_face_now(), func() -> LowpolyFigure:
 		return LowpolyAssembler.face_on(library(), _dressed, _request()))
 	built.emit()
 
 
+## The face to show: the expression, or in the middle of a blink the same mouth under shut eyes (where they look does
+## not show then).
+func _face_now() -> ArrayMesh:
+	return _face(SHUT, mouth, 0.0) if _shut else _face(lids, mouth, look)
+
+
+func set_blinks(on: bool) -> void:
+	blinks = on
+	if _blinker != null:
+		_blinker.paused = not on
+		if _shut and not on:
+			_blink()
+
+
+## The timer ran out: shut the eyes, or open them again and wait for the next time.
+func _blink() -> void:
+	_shut = not _shut and lids != SHUT and rig.face_instance != null
+	if rig.face_instance != null:
+		rig.show_face(_face_now())
+	_wait()
+
+
+func _wait() -> void:
+	_blinker.wait_time = BLINK_SHUT if _shut else _chance.randf_range(BLINK_EVERY.x, BLINK_EVERY.y)
+	if _blinker.is_inside_tree():                    # else it starts when it comes into one (autostart)
+		_blinker.start()
+
+
 func _face(p_lids: String, p_mouth: String, p_look: float) -> ArrayMesh:
-	var key := "%s|%s|%s|%s" % [p_lids, p_mouth, p_look, rig.flat_shading]
+	var key := _face_name(p_lids, p_mouth, p_look)
 	if not _faces.has(key):
 		var request := _request()
 		request.lids = p_lids
@@ -193,6 +233,10 @@ func _face(p_lids: String, p_mouth: String, p_look: float) -> ArrayMesh:
 			_faces.clear()
 		_faces[key] = rig.face_mesh(LowpolyAssembler.face_alone(library(), _dressed, request))
 	return _faces[key]
+
+
+func _face_name(p_lids: String, p_mouth: String, p_look: float) -> String:
+	return "%s|%s|%s|%s" % [p_lids, p_mouth, p_look, rig.flat_shading]
 
 
 ## The eyes turned `rows` of the eye's rows toward the screen's right (negative: its left) beyond what the lids say;
@@ -439,6 +483,13 @@ func _show(request: CharacterRequest) -> bool:
 		animator = RigAnimator.make(rig)
 		add_child(animator)
 		animator.finished.connect(_on_finished)
+		_blinker = Timer.new()
+		_blinker.name = "Blink"
+		_blinker.one_shot = true
+		_blinker.autostart = true
+		_blinker.paused = not blinks
+		_blinker.timeout.connect(_blink)
+		_shut = true                                  # not drawn yet: its first wait is set below
 	var face_of := [_dressed, LowpolyAssembler.face_key(request)]
 	if _faces_of.is_empty() or not is_same(face_of[0], _faces_of[0]) or face_of[1] != _faces_of[1]:
 		_faces = {}
@@ -446,6 +497,13 @@ func _show(request: CharacterRequest) -> bool:
 	var playing := animator.playing
 	# built again in the pose it had (stopped, or at a clip's end, it keeps it), the first time in its named pose
 	rig.build(made, null if rig.body_figure() != null else Poses.get_pose(pose))
+	if rig.face_instance != null:                    # this face too is kept: a blink comes back to it
+		_faces[_face_name(lids, mouth, look)] = rig.face_instance.mesh
+	if _shut:                                        # built in the middle of a blink: its eyes are open again
+		_shut = false
+		_wait()
+	if _blinker.get_parent() == null:
+		add_child(_blinker)
 	if not playing and not animation.is_empty():
 		animator.play(animation, 0.0)
 	built.emit()

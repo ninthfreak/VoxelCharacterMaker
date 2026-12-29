@@ -2201,6 +2201,11 @@ character, every frame.
   A face it has not had yet is made first, 2 to 13 ms: `GameCharacter.prepare_faces(["blink"])` does that while a level
   loads. Up to 64 faces are kept for each character, until its clothes change. The whole figure with the new face is made
   only if something asks for `figure`; `LowpolyRig.body_figure()` is everything but the face, at no cost.
+- **Characters blink by themselves** (owner, 2026-12: "Add automatic blinking"): the eyes shut for 0.12 seconds every 2
+  to 6, at random, each character in its own time. A Godot `Timer` waits (0.00002 ms a frame); no script runs in
+  between. On for every `GameCharacter`; `blinks = false` turns it off for one (portraits have it off). The expression
+  the game set, `figure` and `built` know nothing of a blink; a mouth can move during one; eyes that are shut already
+  stay shut. The editor's own views do not blink: the eyes are looked at and edited there.
 
 ## 10. Assets in this package
 
@@ -2269,5 +2274,5 @@ The two that still apply as written: the coordinate test from §2, and the game 
 - **Layers, left out on purpose** (owner agreed, 2026-12): a center-front strip in the region map, without which an
   open jacket or a V-neck cannot show the layer underneath down the middle; and slots (at most one item per layer
   and body part), which the editor does not enforce.
-- Exact animation set and how faces change during animation (blink timing, talking).
+- Exact animation set and how faces change during animation (talking; blinking is settled: section 9.1).
 - Authoring canvas size (32 recommended) and whether the 24-wide reference box matters for gameplay.
