@@ -17,6 +17,8 @@ than silently changing course.
 - They are red/green color blind, dyslexic and have ADHD: no red-vs-green-only signals in UI or debug views, short
   clear labels, readable text, summaries before detail.
 - Show visual results (screenshots/renders) for anything that changes how characters look.
+- **Pull requests are the owner's** (owner, 2026-12: "I never have you do the PRs"). Commit and push to the branch, say it
+  is pushed, and do not offer to open one.
 - **American spelling, everywhere**: color, gray, armor, center, and so on, in the editor's text, the docs, code,
   comments and commit messages. The owner is American and says so plainly ("I also very much support Webster's
   improvements like dropping extra u's"). The British spellings this project was full of ("colour", "armour",
