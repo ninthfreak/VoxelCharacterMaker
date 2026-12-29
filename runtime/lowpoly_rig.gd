@@ -56,9 +56,8 @@ STUDIO
 // The mesh's normals already say flat or smooth (LowpolyRig._make_mesh); they bend with the skin.
 void fragment() {
 	// hanging cloth is seen from both sides (the inside of a skirt, a cape from in front): its inside is lit as the
-	// side it is
-	vec3 n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
-	float light = studio(n, VIEW_MATRIX);
+	// side it is, for Godot turns NORMAL over there itself (cull_disabled)
+	float light = studio(normalize(NORMAL), VIEW_MATRIX);
 	// A vertex color with no alpha marks a polygon drawn in its own color, untouched by the light: the eye's
 	// white, iris, pupil and lash line, in their own colors. Nothing here writes ALPHA, so all of it is opaque.
 	if (COLOR.a < 0.5) {
