@@ -1008,6 +1008,15 @@ static func _misc_sweep(t: TestReport, ed: CharacterEditor) -> void:
 		and sign.shown[0] == 1, "a PNG of a name there already replaces that icon; the sign sweeps the new one in",
 		ed.status_hint())
 	ed.undo()
+	ring.save_png(png_dir.path_join("fire-hazard.png"))
+	var bits: Variant = ed.game_file.sweep_icons["fire_hazard"]["bits"]
+	var both := misc.import_icons(PackedStringArray([png_dir.path_join("Fire Hazard.png"), png_dir.path_join("fire-hazard.png")]))
+	message = ed.get("_message_dialog").dialog_text
+	ed.get("_message_dialog").hide()
+	t.check(both == 1 and ed.game_file.sweep_icons["fire_hazard"]["bits"] == bits and message.contains("fire-hazard.png: its name comes to fire_hazard"),
+		"two PNGs whose names come to one: the first is taken, the other left out and said why", message)
+	ed.undo()
+	DirAccess.remove_absolute(png_dir.path_join("fire-hazard.png"))
 	misc.refresh()
 	misc.rebuild()
 	t.check(ed.game_file.sweep_icons["circle"]["bits"] == SweepIcons.starters()["circle"]["bits"]
@@ -1160,6 +1169,15 @@ static func _misc_sign(t: TestReport, ed: CharacterEditor) -> void:
 	pg.import_drawings(PackedStringArray([png_dir.path_join("Fire Hazard.png")]), SignIcons.STENCIL)
 	t.check(ed.game_file.sign_icons["fire_hazard"].size() == 2 and ed.status_hint().contains("Added stencil"),
 		"the same PNG as its stencil drawing: fire_hazard has both", ed.status_hint())
+	fire.save_png(png_dir.path_join("fire-hazard.png"))
+	read = pg.import_drawings(PackedStringArray([png_dir.path_join("Fire Hazard.png"), png_dir.path_join("fire-hazard.png")]),
+		SignIcons.STENCIL)
+	message = ed.get("_message_dialog").dialog_text
+	ed.get("_message_dialog").hide()
+	t.check(read == 1 and message.contains("fire-hazard.png: its name comes to fire_hazard"),
+		"two PNGs whose names come to one: the first is taken, the other left out and said why", message)
+	ed.undo()
+	DirAccess.remove_absolute(png_dir.path_join("fire-hazard.png"))
 	pg.put_icon(1)
 	t.check(sign.icon_at(1) == "fire_hazard"
 		and (sign.get_node("Parts/Slot1") as MeshInstance3D).material_override.get_shader_parameter("has_drawing") == true,

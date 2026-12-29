@@ -220,6 +220,9 @@ func rename(text: String) -> void:
 	var piece := tab().chosen_piece()
 	if it == null or piece.is_empty():
 		return
+	if text.strip_edges().is_empty():
+		refresh()                                        # nothing typed: its name stays
+		return
 	var name := ObjectShape.clean_name(text)
 	var old := String(piece["name"])
 	if name == old:
@@ -309,6 +312,7 @@ func refresh() -> void:
 		visible = false
 		return
 	visible = true
+	tab().settle_names()
 	begin_guard()
 	var rows := _rows()
 	_list.clear()
@@ -342,7 +346,7 @@ func refresh() -> void:
 		c.tooltip_text = BODY_ONLY if not is_piece else ""
 	_on.tooltip_text = SITS_TIP if is_piece else BODY_ONLY
 	_try.tooltip_text = TRY_TIP if is_piece else BODY_ONLY
-	if not _name.has_focus():
+	if not _name.is_editing():
 		_name.text = String(piece["name"]) if is_piece else ""
 	_on.clear()
 	_on.add_item("The body", 0)

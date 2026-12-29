@@ -109,7 +109,7 @@ func refresh() -> void:
 	_none.visible = it == null
 	_details.visible = it != null
 	if it != null:
-		if not _name.has_focus():
+		if not _name.is_editing():
 			_name.text = it.name
 		_category.get_parent().visible = not it.is_feature() or it.is_held()
 		if it.made_on() == GarmentItem.HELD:

@@ -6768,8 +6768,8 @@ Carried from `SPEC.md` section 13, plus what building raised:
 
 The owner: "Do a check for bugs and oversights with existing work." Read and tried: everything made since the first round
 (`cccde96..31f40f4`). Two reviewers who had not written it, and rough handling of characters in play. Each finding
-below was run again before it was written down. **1 to 8 are fixed** (owner: "Fix 1 to 8"; how is at the end); the rest
-wait for the owner. Times are a container's.
+below was run again before it was written down. **1 to 8 are fixed** (owner: "Fix 1 to 8"), and
+**11 to 19 and 23** ("Fix 11 to 19"); how is at the end. 9, 10 and 20 to 22 wait for the owner. Times are a container's.
 
 What the game copies:
 1. Clothes put on can free what the game hung on a bone, if the hair is long or shoulder length: `_skeleton_key`
@@ -6833,6 +6833,24 @@ code copied in, starts and runs 400 frames without an error.
 7. `cycle_travel` is kept as `cycle_distance` was, both from the one answer: 38 ms once, then 0.01.
 8. The spot it sat on is remembered, and each figure built is put on it by its own seat, unless the game has moved it.
 
+**How 11 to 19 were fixed** (`tests/test_names.gd`, and in the Animations, Blocks and Misc tabs' tests; 24 checks fail on the
+code before):
+- 11. Whether a clip travels is among its settings, which undo goes by. A clip saved wrong before is put right by clicking Loops off
+  and on.
+- 12. It was so in all eight panels. They go by `is_editing()`, true only while a name is typed. Undo from the menu takes what
+  is being typed as the newest edit, and takes that back.
+- 13. Loops and Facing are kept; hips ahead is worked out anew from the new file.
+- 14. A removed clip's edits go from the undo order with it (`CharacterEditor.forget_clip`, `EditHistory.forget`).
+- 15. After undo the moment chosen is looked for, not its number.
+- 16. A clip set as it was is not written; a click on a moment only chooses it.
+- 17. Enter gives the keyboard to the timeline.
+- 18. The first file is taken, the other left out and named. The same on the Sweep board and Static sign pages.
+- 19. They are named as left out.
+- 23. SPEC section 8 says once what undo reaches.
+- **Found while testing 12**: on the Objects tab, a piece's, spot's or clip's name undone left another one chosen. With 12 alone fixed the
+  box was empty too, and leaving it named the spot "Spot". The one renamed stays chosen (`ObjectsWorkspace.settle_names`, asked for
+  before the pages show anything), and a box left empty keeps the name, as elsewhere.
+
 ## 4zzzzzzzzzzzzzzzzzzzzzzzzzzz. Longer strides (owner, 2026-12)
 
 The owner, who wrote the rule and approved the look from a video: at the recorded length the walk and run look right only at 1
@@ -6846,7 +6864,7 @@ walking and running. SPEC.md section 8.
   nothing of strides; `recorded` holds what the file has. A stride is always worked out from `recorded`.
 - A clip read and written again may differ from its file in the fifth decimal of a turn (the turn is made one whole turn
   long as it is read). It was so before.
-- A motion file brought in again keeps the stride. (Loops and Facing are still lost: finding 13 of the second review.)
+- A motion file brought in again keeps the stride.
 - A game file saved before has its own copies of the starter clips, without the stride: it is set there on the tab.
 
 Weak spots, known to the owner and left:

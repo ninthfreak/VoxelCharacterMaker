@@ -1402,7 +1402,7 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
 - **Replaced by file name**: **Import PNGs...** on the Materials page, or PNG files dropped on that page, bring
   pictures in by their file's name (`Stone.png` is stone): a material of that name has its picture replaced (its
   settings kept), any other name is added as a material. One undo step for all of them; a file that is not a
-  square PNG of at most 1024 is left out and said why. **Export PNGs...** writes every material's picture into a
+  square PNG of at most 1024, or whose name comes to the same as another's with it, is left out and said why. **Export PNGs...** writes every material's picture into a
   chosen folder as `<id>.png`, to change in a paint program and bring back the same way (a flat color as a plain
   32 by 32 square). Edit those, not the game's `materials/`, which the next export writes over.
 - **Tried on in the editor, never kept on a block**: the Blocks tab's **Show on** draws the block and its
@@ -1905,16 +1905,18 @@ Features (roughly in priority order):
     on the Moments row makes a moment there and its name is typed at once; dragged, it moves, and the figure stands as it
     does then; Delete takes it out. The Feet row shows when each foot comes down, which is worked out and not edited. A
     click on the ruler stops the clip there. Times are to the hundredth of a second. A built-in clip shows its steps and
-    takes no moments. A motion file brought in again keeps what was set.
+    takes no moments. A motion file brought in again keeps all that was set of its
+    clip: hips ahead is worked out anew from the new file.
   - **A line says what the clip is**: its keys, its length, its file, where its hips face if not ahead, and how far
     and which way a cycle carries an average body (a short body's own legs carry it less: the game asks each
     character, `GameCharacter.cycle_distance`).
   - **The body file.** A motion file downloaded "without skin" holds no rest pose, and the fit needs one: the tab
     asks once for the file of the body the motions were made for, and remembers it (with the editor's state, as
     it remembers the folder the files came from). A motion file with its own body in it needs none.
-  - **Clips are the game file's** (version 31; section 7.1): a clip brought in, renamed or removed is saved with
-    File > Save, like everything else, and the title shows the file unsaved till then. Ctrl+Z does not undo
-    them (their texts are large to keep copies of for undo), so Remove asks first.
+  - **Clips are the game file's** (version 31; section 7.1): a clip brought in, changed or removed is saved with
+    File > Save, like everything else, and the title shows the file unsaved till then. Ctrl+Z undoes what is set of a
+    clip, its name too, but not bringing one in or removing it (their texts are large to keep copies of for undo), so
+    Remove asks first. What was set of a clip that is removed goes from the undo steps with it.
   - **File type: COLLADA (`.dae`), as Mixamo writes it** (joints named `mixamorig_...`). FBX is not read. A clip
     cannot be trimmed or changed pose by pose here.
 - **One current character, chosen in a selector that is always in sight** (owner, 2026-12: "a selector for current

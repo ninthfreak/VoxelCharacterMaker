@@ -229,7 +229,7 @@ func _build_timeline() -> void:
 	_moment_name = LineEdit.new()
 	_moment_name.custom_minimum_size = Vector2(170, 0)
 	_moment_name.placeholder_text = "(none chosen)"
-	_moment_name.text_submitted.connect(func(_text: String) -> void: _moment_name.release_focus())
+	_moment_name.text_submitted.connect(func(_text: String) -> void: _timeline.grab_focus())      # Delete is its moment's now
 	_moment_name.focus_exited.connect(_name_moment)
 	line.add_child(_moment_name)
 	_moment_time = _word("")
@@ -296,7 +296,7 @@ func _refresh_chosen() -> void:
 	var file := bool(c.get("file", false))
 	_guard += 1
 	_id_box.text = chosen
-	if not _name.has_focus():
+	if not _name.is_editing():
 		_name.text = Animations.display_name(chosen) if not chosen.is_empty() else ""
 	_name.editable = file
 	_name.tooltip_text = NAME_TIP if file else BUILT_IN
@@ -532,7 +532,7 @@ func _find_steps() -> void:
 func _show_moment() -> void:
 	var has := picked >= 0 and picked < moments.size()
 	var why := "" if has else (why_no_moments() if not why_no_moments().is_empty() else NO_MOMENT)
-	if not _moment_name.has_focus() or not has:
+	if not _moment_name.is_editing() or not has:
 		_moment_name.text = String(moments[picked][1]) if has else ""
 	_moment_name.editable = has
 	_moment_name.tooltip_text = MOMENT_TIP if has else why
@@ -626,9 +626,12 @@ func _settled(c: Dictionary) -> Dictionary:
 	return out
 
 
-## Put the chosen clip changed in the game file, as one step to undo. Says why if it could not be.
+## Put the chosen clip changed in the game file, as one step to undo; nothing is written if it is set as it was. Says why
+## if it could not be.
 func _change(label: String, c: Dictionary) -> void:
 	var was := MotionClips.settings(Animations.clip(chosen))
+	if MotionClips.settings(c) == was:
+		return
 	var err := MotionClips.write(chosen, c)
 	if not err.is_empty():
 		_say("Could not write the clip: %s" % err)
@@ -643,19 +646,24 @@ func _store(label: String, c: Dictionary) -> void:
 	_play()
 
 
-## Undo or redo set something of a clip: it is the one shown.
+## Undo or redo set something of a clip: it is the one shown. The moment chosen stays chosen, wherever it went.
 func clip_put_back(id: String) -> void:
 	if id != chosen:
 		picked = -1
 	chosen = id
 	if not is_visible_in_tree():
+		picked = -1
 		mark_stale()
 		return
-	var had := moments.size()
+	var had := moments
+	var hold: Array = had[picked] if picked >= 0 else []
 	refresh()
-	if moments.size() != had:                        # another moment may have its number now
-		picked = -1
-		_show_moment()
+	picked = moments.find(hold)
+	if picked < 0 and not hold.is_empty() and moments.size() == had.size():      # it was moved or named: the one not there before
+		for i in moments.size():
+			if not moments[i] in had:
+				picked = i
+	_show_moment()
 	if picked >= 0:
 		pick_moment(picked)
 	elif not _paused:
@@ -688,13 +696,19 @@ func _set_facing(value: String) -> void:
 	if _guard > 0 or not _is_file(chosen):
 		return
 	var c := Animations.clip(chosen)
-	var by := -MotionClips.facing(c) if value == "ahead" else -float(c.get("turned", 0.0))
-	var out := MotionClips.turned(c, by)
+	var out := _hips_ahead(c)
 	if value != "ahead":
+		out = MotionClips.turned(c, -float(c.get("turned", 0.0)))
 		out["turned"] = 0.0
-	elif is_zero_approx(float(out["turned"])):
-		out["turned"] = 0.001                    # already facing ahead: the choice is still made
 	_store("Turn %s" % String(c["label"]), out)
+
+
+## The clip turned so that its hips face ahead.
+static func _hips_ahead(c: Dictionary) -> Dictionary:
+	var out := MotionClips.turned(c, -MotionClips.facing(c))
+	if is_zero_approx(float(out["turned"])):
+		out["turned"] = 0.001                    # already facing ahead: the choice is still made
+	return out
 
 
 ## How long its strides are, beside those recorded (MotionClips.strided).
@@ -730,10 +744,12 @@ func remove_chosen() -> void:
 		return
 	var place := _ids.find(chosen)
 	var was := Animations.display_name(chosen)
-	var err := MotionClips.remove(chosen)
+	var gone := chosen
+	var err := MotionClips.remove(gone)
 	if not err.is_empty():
 		_say("Could not remove the clip: %s" % err)
 		return
+	editor.forget_clip(gone)
 	_ids.remove_at(place)
 	picked = -1
 	chosen = _ids[mini(place, _ids.size() - 1)] if not _ids.is_empty() else ""
@@ -865,12 +881,17 @@ func bring_in(paths: PackedStringArray) -> int:
 		if got.is_empty():
 			failed.append("%s: %s" % [path.get_file(), MotionFit.last_error])
 			continue
-		var c := _settled(MotionClips.strided(got["clip"], float(was.get("stride", 1.0))))
+		var c: Dictionary = got["clip"]
 		if not was.is_empty():                       # what was set of it by hand stays, as its name does
 			var kept := MotionClips.settings(was)
+			c["loop"] = kept["loop"]
+			c["length"] = MotionClips.length_of((c["turns"] as Array).size(), bool(c["loop"]), float(c["rate"]))
+			if not is_zero_approx(kept["turned"]):
+				c = _hips_ahead(c)
+			c = MotionClips.strided(c, kept["stride"])
 			c["moves"] = kept["moves"]
 			c["moments"] = kept["moments"].map(func(m: Array) -> Array: return [minf(m[0], float(c["length"])), m[1]])
-		var err := MotionClips.write(id, c)
+		var err := MotionClips.write(id, _settled(c))
 		if not err.is_empty():
 			failed.append("%s: %s" % [path.get_file(), err])
 			continue

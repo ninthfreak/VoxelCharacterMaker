@@ -814,6 +814,7 @@ func import_icons(paths: PackedStringArray) -> int:
 	var added: Array[String] = []
 	var replaced: Array[String] = []
 	var refused: Array[String] = []
+	var took := {}                                   # id -> the file it was taken from
 	for path in paths:
 		if not path.is_empty():
 			_icon_dir = path.get_base_dir()
@@ -823,6 +824,10 @@ func import_icons(paths: PackedStringArray) -> int:
 			refused.append("%s: %s" % [path.get_file(), got.get("why", "it could not be read")])
 			continue
 		var id := SweepIcons.id_from(path.get_file())
+		if took.has(id):
+			refused.append("%s: its name comes to %s, as %s's does: rename one" % [path.get_file(), id, took[id]])
+			continue
+		took[id] = path.get_file()
 		(replaced if w.sweep_icons.has(id) else added).append(id)
 		w.sweep_icons[id] = got["icon"]
 	var read := added.size() + replaced.size()

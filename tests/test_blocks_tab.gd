@@ -260,8 +260,27 @@ static func _materials(t: TestReport, ed: CharacterEditor) -> void:
 	var dropped := dir.path_join("drop-test.png")
 	img.save_png(dropped)
 	ed.get_window().files_dropped.emit(PackedStringArray([dropped, dir.path_join("notes.txt")]))
-	t.check(ed.game_file.material("drop-test") != null and ed.game_file.material("drop-test").is_texture(),
-		"PNG files dropped on the Materials page are brought in by name (other files are let be)")
+	var said: String = ed._message_dialog.dialog_text
+	ed._message_dialog.hide()
+	t.check(ed.game_file.material("drop-test") != null and ed.game_file.material("drop-test").is_texture()
+		and said.contains("Added drop-test") and said.contains("notes.txt: it is not a PNG"),
+		"PNG files dropped on the Materials page are brought in by name; another file is left out, and named", said)
+	ed.undo()
+	steps = ed.history._entries.size()
+	ed.get_window().files_dropped.emit(PackedStringArray([dir.path_join("photo.jpg")]))
+	said = ed._message_dialog.dialog_text
+	t.check(ed._message_dialog.visible and said.contains("photo.jpg: it is not a PNG") and ed.history._entries.size() == steps,
+		"so it is when no PNG is among them", said)
+	ed._message_dialog.hide()
+	var plank_a := dir.path_join("fir plank.png")
+	var plank_b := dir.path_join("fir_plank.png")
+	img.save_png(plank_a)
+	moss.save_png(plank_b)
+	done = page.import_pngs(PackedStringArray([plank_a, plank_b]))
+	var plank := BlockMaterial.clean_id("fir plank")
+	t.check(done["added"] == [plank] and (done["replaced"] as Array).is_empty() and String(done["refused"][0]).begins_with("fir_plank.png: ")
+		and String(done["refused"][0]).contains("fir plank.png") and ed.game_file.material(plank).texture == stone_now,
+		"two PNGs whose names come to one: the first is taken, the other left out and said why", str(done))
 	ed.undo()
 	tab.show_section("Block")
 	ed.get_window().files_dropped.emit(PackedStringArray([dropped]))
@@ -282,7 +301,7 @@ static func _materials(t: TestReport, ed: CharacterEditor) -> void:
 		and ed.history.undo_label() == "Add 2 starter textures",
 		"clicked: ice and sand's texture go in, the stone brought in is kept, one undo step", ed.history.undo_label())
 
-	for f in [stone_png, moss_png, long_png, dropped]:
+	for f in [stone_png, moss_png, long_png, dropped, plank_a, plank_b]:
 		DirAccess.remove_absolute(f)
 	for f in DirAccess.get_files_at(out_dir):
 		DirAccess.remove_absolute(out_dir.path_join(f))

@@ -43,7 +43,7 @@ func refresh() -> void:
 		return
 	begin_guard()
 	var c := _who()
-	if not _name.has_focus():
+	if not _name.is_editing():
 		_name.text = c.name if c != null else ""
 	_name.editable = c != null
 	_duplicate.disabled = c == null

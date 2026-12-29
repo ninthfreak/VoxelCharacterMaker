@@ -276,9 +276,10 @@ static func to_text(c: Dictionary) -> String:
 	return "\n".join(lines) + "\n"
 
 
-## What a person sets of a clip (the Animations tab), and a clip with it set so again: what undo goes by.
+## What a person sets of a clip (the Animations tab), with whether it then travels, and a clip with it set so again:
+## what undo goes by.
 static func settings(c: Dictionary) -> Dictionary:
-	return {"label": String(c["label"]), "loop": bool(c["loop"]), "turned": float(c.get("turned", 0.0)),
+	return {"label": String(c["label"]), "loop": bool(c["loop"]), "travels": bool(c["travels"]), "turned": float(c.get("turned", 0.0)),
 		"moves": String(c.get("moves", RigAnimator.UPPER)), "moments": (c.get("moments", []) as Array).duplicate(true),
 		"stride": float(c.get("stride", 1.0))}
 

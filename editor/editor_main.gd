@@ -676,6 +676,25 @@ func commit_clip(label: String, id: String, was: Dictionary, now: Dictionary) ->
 	note_edit(DOC_CLIPS)
 
 
+## A clip is removed: its edits can no longer be undone, so they are taken out of the order, and the menu names the edit
+## before them.
+func forget_clip(id: String) -> void:
+	var gone := clip_history.forget(func(edit: Dictionary) -> bool: return String(edit.get("id", "")) == id)
+	var place := 1                                   # of a clip's edit, beside the last one still applied (0)
+	for i in range(_timeline.size()):
+		if i > _timeline_at and _timeline[i] == DOC_CLIPS:
+			if place in gone:
+				_timeline[i] = ""
+			place += 1
+	place = 0
+	for i in range(_timeline_at, -1, -1):
+		if _timeline[i] == DOC_CLIPS:
+			if place in gone:
+				_timeline[i] = ""
+			place -= 1
+	forget_edits("")
+
+
 ## Set of a clip what an edit changed, to how it was (`side` "was") or was made ("now"). False if there is no such clip
 ## any more.
 func _apply_clip_edit(edit: Dictionary, side: String) -> bool:
@@ -724,6 +743,9 @@ func _refresh_edit_menu() -> void:
 
 
 func _on_edit_menu(id: int) -> void:
+	var typing := get_viewport().gui_get_focus_owner() as LineEdit
+	if typing != null and typing.is_editing():
+		typing.release_focus()                       # what is being typed is taken first: it is the newest edit
 	if id == EditMenu.REDO:
 		redo()
 	else:

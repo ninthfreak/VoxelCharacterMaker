@@ -182,7 +182,8 @@ func _enter_tree() -> void:
 	_listen_for_drops()
 
 
-## Files dropped on the window: PNGs brought in by name when this page shows, else a note where to drop them.
+## Files dropped on the window: PNGs brought in by name when this page shows (and any other file named as left out),
+## else a note where to drop them.
 func _listen_for_drops() -> void:
 	var window := get_window()
 	if window != null and not window.files_dropped.is_connected(_on_files_dropped):
@@ -190,35 +191,36 @@ func _listen_for_drops() -> void:
 
 
 func _on_files_dropped(paths: PackedStringArray) -> void:
-	var pngs := PackedStringArray()
-	for p in paths:
-		if p.get_extension().to_lower() == "png":
-			pngs.append(p)
-	if pngs.is_empty() or game_file() == null:
+	if paths.is_empty() or game_file() == null:
 		return
 	if not is_visible_in_tree():
 		editor.set_status_hint(DROP_ELSEWHERE)
 		return
-	_report(import_pngs(pngs))
+	_report(import_pngs(paths))
 
 
 ## Each PNG by its file's name (BlockMaterial.clean_id): a material of that name has its picture replaced, any other
-## name is added as a material. One step for Ctrl+Z. Returns {"added", "replaced", "refused"} (refused: "file: why").
+## name is added as a material. Of two whose names come to one id, the first is taken. One step for Ctrl+Z. Returns {"added", "replaced", "refused"} (refused: "file: why").
 func import_pngs(paths: PackedStringArray) -> Dictionary:
 	var w := game_file()
 	var added: Array[String] = []
 	var replaced: Array[String] = []
 	var refused: Array[String] = []
 	var last := ""
+	var took := {}                                   # id -> the file it was taken from
 	for path in paths:
 		var id := BlockMaterial.clean_id(path.get_file().get_basename())
 		var png := FileAccess.get_file_as_bytes(path)
 		var img := Image.new()
 		var why := ""
-		if id.is_empty():
+		if path.get_extension().to_lower() != "png":
+			why = "it is not a PNG"
+		elif id.is_empty():
 			why = "its name has no letters or digits to name a material by"
 		elif w.portraits.has(id):
 			why = "that is a portrait's picture (change it on the Character tab's Portrait page)"
+		elif took.has(id):
+			why = "its name comes to %s, as %s's does: rename one" % [id, took[id]]
 		elif png.is_empty() or img.load_png_from_buffer(png) != OK:
 			why = "it is not a PNG this can read"
 		else:
@@ -226,15 +228,15 @@ func import_pngs(paths: PackedStringArray) -> Dictionary:
 		if not why.is_empty():
 			refused.append("%s: %s" % [path.get_file(), why])
 			continue
+		took[id] = path.get_file()
 		var key := BlockMaterial.key_of(png)
 		w.textures[key] = png
 		var m := w.material(id)
 		if m == null:
 			m = BlockMaterial.make(id, "")
 			w.materials[id] = m
-			if not id in added:
-				added.append(id)
-		elif not id in added and not id in replaced:
+			added.append(id)
+		else:
 			replaced.append(id)
 		m.texture = key
 		m.color = ""

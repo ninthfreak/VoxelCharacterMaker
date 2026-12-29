@@ -81,7 +81,7 @@ func refresh() -> void:
 	begin_guard()
 	var it := item()
 	_name.editable = it != null
-	if not _name.has_focus():
+	if not _name.is_editing():
 		_name.text = it.name if it != null else ""
 	var size := ObjectShape.clean_size(it.blocks_size) if it != null else [1, 1, 1]
 	for axis in 3:
