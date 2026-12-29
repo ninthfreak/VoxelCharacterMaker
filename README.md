@@ -60,6 +60,8 @@ against the Python corner by corner.
 | Archetypes: a kind of person (soldier, farmer) that rolls a character from a number; made on the Archetypes tab | done (`core/archetype.gd`) |
 | Clips played by Godot's own `AnimationPlayer`: worked out ahead as Godot animations, no script while a character moves | done (`runtime/clip_baker.gd`, `runtime/rig_animator.gd`; `SPEC.md` 9.1) |
 | Characters built on another thread while the game goes on: 3 to 5 ms of the main thread a person, where it was about 200 | done (`GameCharacter.setup_later`, `runtime/figure_builder.gd`; `SPEC.md` 9.1) |
+| Held and carried items hung on their bones, one mesh for everybody with the same one; the hands a mesh of their own: about 3 ms to take something, where it was about 28 | done (`GameCharacter.hold`, `hold_later`, `aim_later`, `prepare_holds`; `SPEC.md` 9.1) |
+| Characters take the game's light: sun, shade, shadows and lamps; the editor and portraits keep the studio light | done (`GameCharacter.world_light`; `SPEC.md` 9.1) |
 | Characters blink by themselves, each in its own time; `blinks = false` turns it off for one | done (`GameCharacter.blinks`; `SPEC.md` 9.1) |
 | A blink, a mouth or a look swaps the face's own small mesh; the body, clothes and clip are not touched | done (`GameCharacter.set_expression`, `prepare_faces`; `SPEC.md` 9.1) |
 | Animation clips from motion files: a Mixamo motion file (COLLADA, `.dae`) is brought in on the Animations tab, fitted to the figure's parts and kept as a clip file the game plays by name | done (`editor/motion/`, `runtime/motion_clips.gd`; `docs/NOTES.md` 4zzzzu) |

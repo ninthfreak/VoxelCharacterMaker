@@ -37,8 +37,11 @@ extends Node3D
 ## Shading: smooth (shade blended across the polygons from corner to corner, the way 1990s 3D games lit their
 ## models; the polygons show in the outline) or flat (every polygon one shade). Smooth is the default for the time
 ## being (owner, 2026-12, after seeing flat, smooth and five between side by side: "it's hard to not pick G"); flat
-## stays to choose. The light is the review sheets' even studio light, fixed to the camera, so
-## the editor shows a figure as lowpoly/sheets.py draws it; it is a preview light, not the game's.
+## stays to choose.
+##
+## Light: two kinds (world_light). The editor's and a portrait's is the review sheets' even studio light, fixed to the
+## camera, so that a figure is shown there as lowpoly/sheets.py draws it. In the game a character takes the world's
+## light, Godot's own lights and shadows (LIT_CODE; owner, 2026-12: "Build A, smooth").
 
 signal rebuilt
 
@@ -48,24 +51,77 @@ render_mode unshaded, CULL_MODE;
 PICTURE_UNIFORM
 // Vertex colors are the game's colors as they are, lit as the review sheets light them, and shown as they are.
 SRGB_TO_LINEAR
+STUDIO
 
 // The mesh's normals already say flat or smooth (LowpolyRig._make_mesh); they bend with the skin.
 void fragment() {
 	// hanging cloth is seen from both sides (the inside of a skirt, a cape from in front): its inside is lit as the
 	// side it is
 	vec3 n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
-	// lowpoly/picture.py: a key light from the upper left, a soft fill from the right, a little from above
-	vec3 key = normalize(vec3(-0.45, 0.55, 0.7));
-	vec3 fill = normalize(vec3(0.6, 0.1, 0.75));
-	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	float light = 0.34 + 0.52 * clamp(dot(n, key), 0.0, 1.0) + 0.16 * clamp(dot(n, fill), 0.0, 1.0)
-		+ 0.06 * clamp(dot(n, up), 0.0, 1.0);
+	float light = studio(n, VIEW_MATRIX);
 	// A vertex color with no alpha marks a polygon drawn in its own color, untouched by the light: the eye's
 	// white, iris, pupil and lash line, in their own colors. Nothing here writes ALPHA, so all of it is opaque.
 	if (COLOR.a < 0.5) {
 		light = 1.0;
 	}
 	ALBEDO = shown(clamp(PICTURE_COLOR * light, vec3(0.0), vec3(1.0)));
+}
+"""
+
+## The studio's light on a side that faces `n` (as the camera sees it), 0 to 1. lowpoly/picture.py: a key light from the
+## upper left, a soft fill from the right, a little from above.
+const STUDIO := """
+float studio(vec3 n, mat4 view) {
+	vec3 key = normalize(vec3(-0.45, 0.55, 0.7));
+	vec3 fill = normalize(vec3(0.6, 0.1, 0.75));
+	vec3 up = normalize((view * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	return 0.34 + 0.52 * clamp(dot(n, key), 0.0, 1.0) + 0.16 * clamp(dot(n, fill), 0.0, 1.0)
+		+ 0.06 * clamp(dot(n, up), 0.0, 1.0);
+}
+"""
+
+## In the world's light (world_light): Godot's lights and the shadows cast on the figure, blended smoothly over the
+## polygons. A sun (a DirectionalLight3D) takes a color from its shade, cool and SHADE as bright, to its light: the
+## shade the game's blocks have (its cel_blocks shaders, which go from it to the light in bands), so that a figure stands
+## in the picture they make. The shade has a little of the studio's light in it (STUDIO, SHAPE of it: owner, 2026-12:
+## "Add shape in shade"), or a figure out of the sun would be flat patches of color. The sun's own color is the only warmth (the blocks have it written in their shader). A lamp
+## (OmniLight3D, SpotLight3D) adds its own light, fading with distance. With no light in the scene figures are black: the
+## environment's ambient light is left out, as it is for the blocks. The eyes (a vertex color with no alpha) are not shaded by which way they face, but go dim and are
+## tinted with the light, so they do not glow at night.
+## LIGHT_COLOR has the light's strength in it, times PI; what light() gives is multiplied by ALBEDO afterwards.
+const LIT_CODE := """
+shader_type spatial;
+render_mode specular_disabled, ambient_light_disabled, CULL_MODE;
+PICTURE_UNIFORM
+varying flat float shaded;
+varying float shape;
+SRGB_TO_LINEAR
+STUDIO
+const float SHAPE = 0.6;
+
+void vertex() {
+	shaded = COLOR.a;
+}
+
+void fragment() {
+	ALBEDO = shown(PICTURE_COLOR);
+	shape = shaded < 0.5 ? 1.0 : mix(1.0, studio(normalize(NORMAL), VIEW_MATRIX), SHAPE);
+}
+LIT_BY
+"""
+const LIT_BY := """
+const vec3 SHADE_TINT = vec3(0.57, 0.67, 1.0);
+const float SHADE = 0.65;
+
+void light() {
+	float facing = shaded < 0.5 ? 1.0 : clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	vec3 got = LIGHT_COLOR / PI;
+	if (LIGHT_IS_DIRECTIONAL) {
+		got *= mix(SHADE_TINT * SHADE * shape, vec3(1.0), facing * smoothstep(0.25, 0.75, ATTENUATION));
+	} else {
+		got *= facing * ATTENUATION;
+	}
+	DIFFUSE_LIGHT += got;
 }
 """
 
@@ -101,6 +157,11 @@ var cloth_instance: MeshInstance3D = null
 var glass_instance: MeshInstance3D = null
 ## The eyes, lids, brows and mouth, as a mesh of their own: another face is another mesh here (show_face). Null with none.
 var face_instance: MeshInstance3D = null
+## The hands, open or closed, as a mesh of their own: a hand closes on something without the body being made again.
+var hands_instance: MeshInstance3D = null
+## What is held and carried: Godot's BoneAttachment3D on the bone it rides, with the item's mesh under it, one mesh for
+## everybody who holds that item in those colors (_item_mesh).
+var hung_items: Array[BoneAttachment3D] = []
 ## the polygons a picture is drawn on (a painted full-face mask's front; null when the figure has none): skinned like
 ## the body, in a material of its own that holds the picture
 var picture_instance: MeshInstance3D = null
@@ -206,45 +267,110 @@ void fragment() {
 """
 
 
+## The lens in the world's light: what is behind it has its light already; the lens's own color takes the light on it.
+## In full light it is what GLASS_SHADER draws.
+const LIT_GLASS := """
+shader_type spatial;
+render_mode specular_disabled, ambient_light_disabled, shadows_disabled, cull_disabled, depth_draw_never, blend_mix;
+uniform sampler2D behind : hint_screen_texture, filter_nearest;
+varying flat float shaded;
+varying float shape;
+SRGB_TO_LINEAR
+
+vec3 as_srgb(vec3 c) {
+	return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - vec3(0.055), c * 12.92, lessThan(c, vec3(0.0031308)));
+}
+
+void vertex() {
+	shaded = 0.0;
+}
+
+void fragment() {
+	shape = 1.0;
+	vec3 back = texture(behind, SCREEN_UV).rgb;
+	if (!OUTPUT_IS_SRGB) {
+		back = as_srgb(clamp(back, vec3(0.0), vec3(1.0)));
+	}
+	vec3 through = to_linear(back * (1.0 - COLOR.a));
+	vec3 own = max(to_linear(mix(back, COLOR.rgb, COLOR.a)) - through, vec3(0.0));
+	EMISSION = OUTPUT_IS_SRGB ? as_srgb(through) : through;
+	ALBEDO = OUTPUT_IS_SRGB ? as_srgb(own) : own;
+	ALPHA = 1.0;
+}
+LIT_BY
+"""
+
+
 ## The game's colors are sRGB values, as a color picker and lowpoly/picture.py give them. The project renders with
 ## Forward+ (owner, 2026-12), which lights in linear light and turns the picture into sRGB at the end, so a color is
 ## turned into linear light before it is drawn; the Compatibility renderer draws in sRGB and takes it as it is
 ## (OUTPUT_IS_SRGB: Godot itself falls back to it where there is no Vulkan). Either way the screen shows the color
 ## given. (StandardMaterial3D does the same for its vertex colors with vertex_color_is_srgb, and for albedo_color.)
 const SRGB_TO_LINEAR := """
+vec3 to_linear(vec3 c) {
+	return mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
+}
+
 vec3 shown(vec3 c) {
 	if (OUTPUT_IS_SRGB) {
 		return c;
 	}
-	return mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
+	return to_linear(c);
 }
 """
 
 
-static func _glass_material() -> ShaderMaterial:
-	if not _shared.has("glass"):
-		var shader := Shader.new()
-		shader.code = GLASS_SHADER.replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR)
-		var m := ShaderMaterial.new()
-		m.shader = shader
-		_shared["glass"] = m
-	return _shared["glass"]
+## The world's light falls on the figure (Godot's lights and shadows), or the studio's, the same wherever it stands. Off
+## for the editor and for portraits; GameCharacter turns it on.
+var world_light := false:
+	set(on):
+		if on == world_light:
+			return
+		world_light = on
+		_material = _make_material("cull_back", on)
+		_cloth_material = _make_material("cull_disabled", on)
+		for node: MeshInstance3D in [mesh_instance, hands_instance, face_instance]:
+			if node != null:
+				node.material_override = _material
+		for on_bone in hung_items:
+			(on_bone.get_child(0) as MeshInstance3D).material_override = _material
+		if cloth_instance != null:
+			cloth_instance.material_override = _cloth_material
+		if picture_instance != null:
+			picture_instance.material_override = _picture_material(_figure.mask_picture, on)
+		if glass_instance != null:
+			glass_instance.material_override = _glass_material(on)
 
 
-## One of each, shared by every rig: the shader has no settings of its own, so each figure shown need not compile
-## its own copy.
+## One of each shader, shared by every rig: none has settings of its own but the picture's.
 static var _shared := {}
 
 
-static func _make_material(cull: String) -> ShaderMaterial:
-	if not _shared.has(cull):
+static func _shader(kind: String, code: String, lit: bool) -> Shader:
+	var key := "%s %s" % [kind, lit]
+	if not _shared.has(key):
 		var shader := Shader.new()
-		shader.code = SHADER_CODE.replace("CULL_MODE", cull).replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR) \
-			.replace("PICTURE_UNIFORM", "").replace("PICTURE_COLOR", "COLOR.rgb")
+		shader.code = code.replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR).replace("LIT_BY", LIT_BY)\
+			.replace("STUDIO", STUDIO)
+		_shared[key] = shader
+	return _shared[key]
+
+
+static func _shared_material(shader: Shader) -> ShaderMaterial:
+	if not _shared.has(shader):
 		var m := ShaderMaterial.new()
 		m.shader = shader
-		_shared[cull] = m
-	return _shared[cull]
+		_shared[shader] = m
+	return _shared[shader]
+
+
+static func _glass_material(lit: bool = false) -> ShaderMaterial:
+	return _shared_material(_shader("glass", LIT_GLASS if lit else GLASS_SHADER, lit))
+
+
+static func _make_material(cull: String, lit: bool = false) -> ShaderMaterial:
+	return _shared_material(_shader(cull, (LIT_CODE if lit else SHADER_CODE).replace("CULL_MODE", cull)
+		.replace("PICTURE_UNIFORM", "").replace("PICTURE_COLOR", "COLOR.rgb"), lit))
 
 
 ## The pictures drawn on figures, as textures: one for each painted texture in use, shared by every rig that shows it
@@ -270,14 +396,10 @@ static func picture_texture(paint: Dictionary) -> ImageTexture:
 
 
 ## A material that draws `paint` on its polygons: the shader is shared, the material holds the picture.
-static func _picture_material(paint: Dictionary) -> ShaderMaterial:
-	if not _shared.has("picture"):
-		var shader := Shader.new()
-		shader.code = SHADER_CODE.replace("CULL_MODE", "cull_back").replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR) \
-			.replace("PICTURE_UNIFORM", PICTURE_UNIFORM).replace("PICTURE_COLOR", PICTURE_COLOR)
-		_shared["picture"] = shader
+static func _picture_material(paint: Dictionary, lit: bool = false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = _shared["picture"]
+	m.shader = _shader("picture", (LIT_CODE if lit else SHADER_CODE).replace("CULL_MODE", "cull_back")
+		.replace("PICTURE_UNIFORM", PICTURE_UNIFORM).replace("PICTURE_COLOR", PICTURE_COLOR), lit)
 	m.set_shader_parameter("picture", picture_texture(paint))
 	return m
 
@@ -293,6 +415,8 @@ func set_flat_shading(on: bool) -> void:
 			cloth_instance.mesh = _make_cloth_mesh()
 		if picture_instance != null:
 			picture_instance.mesh = _make_mesh(PICTURED)
+		if hands_instance != null:
+			hands_instance.mesh = _make_mesh(HANDS)
 		if face_instance != null:
 			face_instance.mesh = _make_mesh(FACE)
 
@@ -370,7 +494,7 @@ func _build(p_figure: LowpolyFigure, pose: Variant) -> void:
 		picture_instance = MeshInstance3D.new()
 		picture_instance.name = "Picture"
 		picture_instance.mesh = pictured
-		picture_instance.material_override = _picture_material(_figure.mask_picture)
+		picture_instance.material_override = _picture_material(_figure.mask_picture, world_light)
 		add_child(picture_instance)
 		picture_instance.skin = skin
 		picture_instance.skeleton = NodePath("../Skeleton")
@@ -379,10 +503,12 @@ func _build(p_figure: LowpolyFigure, pose: Variant) -> void:
 		glass_instance = MeshInstance3D.new()
 		glass_instance.name = "Glass"
 		glass_instance.mesh = glass
-		glass_instance.material_override = _glass_material()
+		glass_instance.material_override = _glass_material(world_light)
 		add_child(glass_instance)
 		glass_instance.skin = skin
 		glass_instance.skeleton = NodePath("../Skeleton")
+	_put_hands(_make_mesh(HANDS))
+	_put_items(_figure.hung)
 	_put_face(_make_mesh(FACE))
 	_given = {}
 	_pose_again()
@@ -403,6 +529,129 @@ func show_face(mesh: ArrayMesh, later: Callable = Callable()) -> void:
 ## The mesh of a face alone (LowpolyAssembler.face_alone), to show on this rig. To be kept and shown again.
 func face_mesh(face: LowpolyFigure) -> ArrayMesh:
 	return _mesh_of(_arrays_of(face, FACE, flat_shading))
+
+
+## Something else in the hands or hung on the body (LowpolyAssembler.held_alone), with the hands' mesh for it
+## (hands_mesh); `later` as for show_face. The body, the cloth and the face are not touched. The clip goes on, and is
+## worked out again only where the arms now hold something otherwise.
+func show_held(held: LowpolyFigure, hands: ArrayMesh, later: Callable) -> void:
+	if driver != null:
+		_read()                                      # where the arms are, before they let go
+	if not highlighted.is_empty():
+		highlight([])
+	var stood := _figure.held_pose
+	_figure.held_pose = held.held_pose
+	_put_hands(hands)
+	_put_items(held.hung)
+	_face_later = later
+	_posed = PackedVector3Array()
+	if stood != held.held_pose:
+		_pose_again()
+		rebuilt.emit()
+
+
+## The mesh of a figure's hands alone. To be kept and shown again (show_held).
+func hands_mesh(of: LowpolyFigure) -> ArrayMesh:
+	return _mesh_of(_arrays_of(of, HANDS, flat_shading))
+
+
+func _put_hands(mesh: ArrayMesh) -> void:
+	hands_instance = _swap(hands_instance, "Hands", mesh if mesh.get_surface_count() > 0 else null, _material,
+		mesh_instance.skin)
+
+
+func _put_items(hung: Array) -> void:
+	for node in hung_items:
+		node.free()
+	hung_items = []
+	for h: Dictionary in hung:
+		var on := BoneAttachment3D.new()
+		on.name = "Held_%d" % hung_items.size()
+		skeleton.add_child(on)
+		on.bone_name = String(h["part"])
+		var shown := MeshInstance3D.new()
+		shown.name = "Item"
+		shown.mesh = _item_mesh(h)
+		shown.material_override = _material
+		shown.transform = _rest_global(String(h["part"])).affine_inverse() * _stands(h)
+		on.add_child(shown)
+		hung_items.append(on)
+
+
+## Where an item stands on the figure at rest, as Godot moves the item's mesh there. (The mirror a left hand holds an
+## item by is in the mesh: _item_arrays.)
+static func _stands(h: Dictionary) -> Transform3D:
+	var turned: PackedFloat64Array = h["turn"]
+	if bool(h["mirrored"]):
+		turned = Vec64.matmul(turned, PackedFloat64Array([-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]))
+	var basis := godot_basis(turned)
+	return Transform3D(basis, FigureAxes.point_to_godot(Vec64.to_vector3(h["at"])) - basis * FigureAxes.point_to_godot(Vector3.ZERO))
+
+
+## The meshes of held items: [its parts, its colors, mirrored] -> {"arrays", "mesh"}. Under a lock: figures are built on
+## more than one thread (FigureBuilder), where the arrays are worked out; the mesh is made when it is first shown.
+static var _items := {}
+static var _items_lock := Mutex.new()
+const ITEMS_KEPT := 128
+
+
+static func _item_made(h: Dictionary) -> Dictionary:
+	var item: GarmentItem = h["item"]
+	var key := [item.parts, h["colors"], h["mirrored"]]
+	_items_lock.lock()
+	var made: Dictionary = _items.get(key, {})
+	_items_lock.unlock()
+	if made.is_empty():
+		made = {"arrays": _item_arrays(item, h["colors"], h["mirrored"])}
+		_items_lock.lock()
+		if _items.size() >= ITEMS_KEPT:              # one being drawn in the editor is another at every step
+			_items.clear()
+		_items[key.duplicate(true)] = made
+		_items_lock.unlock()
+	return made
+
+
+static func _item_mesh(h: Dictionary) -> ArrayMesh:
+	var made := _item_made(h)
+	if not made.has("mesh"):
+		made["mesh"] = _mesh_of(made["arrays"])
+	return made["mesh"]
+
+
+## An item's polygons as it is made, each with its own corners and one shade (an item has no soft edges), turned over
+## across its middle for the hand and hip that hold it mirrored.
+static func _item_arrays(item: GarmentItem, colors: Dictionary, mirrored: bool) -> Array:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var shades := PackedColorArray()
+	var indices := PackedInt32Array()
+	for q in HeldItemShape.polygons(item, colors):
+		var flat: PackedFloat64Array = q["pts"]
+		var n := flat.size() / 3
+		var points := PackedVector3Array()
+		for k in n:
+			var p := Vec64.to_vector3(Vec64.at(flat, n - 1 - k if mirrored else k))
+			points.push_back(Vector3(-p.x, p.y, p.z) if mirrored else p)
+		var out := Vector3.ZERO
+		for k in n:
+			out += points[k].cross(points[(k + 1) % n])
+		out = FigureAxes.direction_to_godot(out).normalized()
+		var base := verts.size()
+		for p in points:
+			verts.push_back(FigureAxes.point_to_godot(p))
+			normals.push_back(out)
+			shades.push_back(q["color"])
+		for c in range(1, n - 1):
+			indices.append_array(PackedInt32Array([base, base + c + 1, base + c]))
+	if verts.is_empty():
+		return []
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = shades
+	arrays[Mesh.ARRAY_INDEX] = indices
+	return arrays
 
 
 func _put_face(mesh: ArrayMesh) -> void:
@@ -461,10 +710,12 @@ func _reskin() -> void:
 	var pictured := _make_mesh(PICTURED)
 	var with_picture := pictured.get_surface_count() > 0 and not _figure.mask_picture.is_empty()
 	picture_instance = _swap(picture_instance, "Picture", pictured if with_picture else null,
-		_picture_material(_figure.mask_picture) if with_picture else null, skin)
+		_picture_material(_figure.mask_picture, world_light) if with_picture else null, skin)
 	var glass := _make_mesh(GLASS)
 	glass_instance = _swap(glass_instance, "Glass", glass if glass.get_surface_count() > 0 else null,
-		_glass_material(), skin)
+		_glass_material(world_light), skin)
+	_put_hands(_make_mesh(HANDS))
+	_put_items(_figure.hung)
 	_put_face(_make_mesh(FACE))
 
 
@@ -542,6 +793,8 @@ func _clear() -> void:
 	skeleton = null
 	mesh_instance = null
 	face_instance = null
+	hands_instance = null
+	hung_items = []                                  # freed with the skeleton they hung on
 	cloth_instance = null
 	glass_instance = null
 	picture_instance = null
@@ -1013,13 +1266,29 @@ func _shift(part: String, pose: Dictionary) -> Vector3:
 ## What a hard item made (hard: true) has its own normals in either: it is drawn flat on the smooth figure, and it
 ## is left out of its neighbors' sums, so its crisp shades do not spread onto them (lowpoly/picture.py likewise).
 ## `kind`: GLASS only the see-through polygons (a lens), their color's alpha how much of it shows; PICTURED only those
-## a picture is drawn on (`uv`: where in it each corner is), when the figure has the picture; FACE only the face's; else
-## all the others.
+## a picture is drawn on (`uv`: where in it each corner is), when the figure has the picture; FACE only the face's; HANDS
+## only what rides the hands, fists too; else all the others. What is held or carried is in none (_put_items).
 ## (With none of them, a mesh with no surface.)
 const SOLID := 0
 const GLASS := 1
 const PICTURED := 2
 const FACE := 3
+const HANDS := 4
+const HAND_PARTS: Array[String] = ["hand_L", "hand_R"]
+
+
+## Which mesh a polygon is drawn in; -1 for a held or carried item's.
+static func _kind_of(p: Dictionary, with_picture: bool) -> int:
+	if p.has("see_through"):
+		return GLASS
+	if with_picture and p.has("uv"):
+		return PICTURED
+	var piece := String(p.get("piece", ""))
+	if piece == HeldItemShape.PIECE or piece == HeldItemShape.CARRY_PIECE:
+		return -1
+	if String(p["part"]) in HAND_PARTS:
+		return HANDS
+	return FACE if _is_face(p) else SOLID
 
 
 ## Whether a polygon is in the face's mesh: the eyes, lids, brows and mouth, which share no corner with anything else.
@@ -1036,8 +1305,10 @@ func _make_mesh(kind: int = SOLID) -> ArrayMesh:
 ## (FigureBuilder): {kind or "cloth": a surface's arrays, [] for none, "flat"}. Its cloth is bound too. For build().
 static func meshes_of(of: LowpolyFigure, flat: bool) -> Dictionary:
 	var out := {"flat": flat}
-	for kind in [SOLID, GLASS, PICTURED, FACE]:
+	for kind in [SOLID, GLASS, PICTURED, FACE, HANDS]:
 		out[kind] = _arrays_of(of, kind, flat)
+	for h in of.hung:
+		_item_made(h)
 	if not of.cloths.is_empty():
 		LowpolyCloth.bind_all(of)
 	out["cloth"] = _cloth_arrays_of(of, flat) if not of.cloths.is_empty() else []
@@ -1064,11 +1335,16 @@ static func _arrays_of(of: LowpolyFigure, kind: int, flat_shaded: bool) -> Array
 	var drawn: Array[int] = []                       # the polygons this mesh draws, found first: often none (glass)
 	for i in of.polygons.size():
 		var p: Dictionary = of.polygons[i]
-		if not bool(p["hidden"]) and p.has("see_through") == see_through \
-				and (with_picture and p.has("uv")) == (kind == PICTURED) and _is_face(p) == (kind == FACE):
+		if not bool(p["hidden"]) and _kind_of(p, with_picture) == kind:
 			drawn.append(i)
 	if drawn.is_empty():
 		return []
+	var shared := PackedByteArray()                  # the corners the hands use: only their polygons matter for them
+	if kind == HANDS:
+		shared.resize(of.points.size())
+		for i in drawn:
+			for k in of.polygons[i]["corners"]:
+				shared[k] = 1
 	var numbers := _bone_numbers()
 	var newell := PackedVector3Array()              # each polygon's, worked out once for both uses
 	newell.resize(of.polygons.size())
@@ -1076,9 +1352,17 @@ static func _arrays_of(of: LowpolyFigure, kind: int, flat_shaded: bool) -> Array
 	sums.resize(of.points.size())
 	for i in (drawn if kind == FACE else range(of.polygons.size())):
 		var p: Dictionary = of.polygons[i]
-		if bool(p["hidden"]):
+		# a hand hidden by its fist still counts: the wrist is shaded alike over both, so closing a hand changes no
+		# other mesh
+		if bool(p["hidden"]) and not p.has("closed"):
 			continue
 		var corners: PackedInt32Array = p["corners"]
+		if kind == HANDS:
+			var near := false
+			for k in corners:
+				near = near or shared[k] == 1
+			if not near:
+				continue
 		var n := _newell(of, corners)
 		newell[i] = n
 		if p.has("see_through") or bool(p.get("hard", false)):

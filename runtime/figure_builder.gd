@@ -18,6 +18,9 @@ class Job:
 	var dressed: Array = []                          ## LowpolyAssembler.dress; given already, it is only faced
 	var figure: LowpolyFigure = null
 	var meshes: Dictionary = {}                      ## LowpolyRig.meshes_of
+	## Instead of a figure: how a body as dressed holds these in both hands, [[item, side, aimed], ...], worked out so that
+	## HeldItemShape has them kept (GameCharacter.hold_later, aim_later, prepare_holds)
+	var holds: Array = []
 	var task := -1
 	var landed := false
 
@@ -93,6 +96,15 @@ static func _start() -> void:
 # On another thread: it touches nothing but the job, and reads the library and the game file.
 static func _work(job: Job) -> void:
 	var library := GameCharacter.library()
+	for h in job.holds:
+		var f: LowpolyFigure = job.dressed[0]
+		if bool(h[2]):
+			HeldItemShape.aimed(f, h[0], h[1])
+		else:
+			HeldItemShape.both_hands(f, h[0], h[1])
+	if not job.holds.is_empty():
+		_land.call_deferred(job)
+		return
 	if job.dressed.is_empty():
 		job.dressed = LowpolyAssembler.dress(library, job.request)
 	if not job.dressed.is_empty():
@@ -130,5 +142,8 @@ static func _hand_over() -> bool:
 	var job: Job = _finished.pop_front()
 	if not job.wanted():
 		return false
-	job.who.take_built(job)
+	if job.holds.is_empty():
+		job.who.take_built(job)
+	else:
+		job.who.take_holds(job)
 	return true
