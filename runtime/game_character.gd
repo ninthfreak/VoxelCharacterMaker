@@ -100,6 +100,11 @@ var _dressed: Array = []
 var _faces: Dictionary = {}
 var _faces_of: Array = []
 const FACES_KEPT := 64
+## The hands' meshes made so far for this dressing: which are closed, flat or smooth -> ArrayMesh.
+var _hands: Dictionary = {}
+var _hands_of: Array = []
+var _shown_held: Array = [[], [], false]             # what the figure shown holds, carries, aims (_shown_request)
+var _prepare: Array = []                             # prepare_holds, asked before there was a figure
 ## cycle_distance's answers for the dressing they were worked out on (_dressed: the legs, the scale)
 var _distances: Dictionary = {}
 var _distances_of: Array = []
@@ -228,7 +233,7 @@ func _show_face() -> void:
 	if not _can_change():
 		return
 	rig.show_face(_face_now(), func() -> LowpolyFigure:
-		return LowpolyAssembler.face_on(library(), _dressed, _request()))
+		return LowpolyAssembler.face_on(library(), _dressed, _shown_request()))
 	built.emit()
 
 
@@ -366,8 +371,25 @@ func stop() -> void:
 ## A held item in a hand ("R" the right, "L" the left), in a palette ("" = its first), for this character here.
 ## Whatever that hand held is put down; an item with a second grip is held in both hands, so whatever the other hand
 ## held is put down too, as is an item held in both hands when one of them takes something else. Returns false, and
-## changes nothing, if the game file has no such held item.
+## changes nothing, if the game file has no such held item. The body is not built again: it takes a few thousandths of a
+## second, but for an item with a second grip that this body has never held, about 0.2 s once (hold_later, prepare_holds).
 func hold(item_id: String, side: String = RegionMap.SIDE_RIGHT, palette: String = "") -> bool:
+	if not _take(item_id, side, palette):
+		return false
+	_held_changed()
+	return true
+
+
+## hold, without ever a wait: where the hold has to be worked out first, that is done on another thread (FigureBuilder)
+## and the item is there a moment later, when `built` is sent.
+func hold_later(item_id: String, side: String = RegionMap.SIDE_RIGHT, palette: String = "") -> bool:
+	if not _take(item_id, side, palette):
+		return false
+	_change_later()
+	return true
+
+
+func _take(item_id: String, side: String, palette: String) -> bool:
 	var it := game_file.item(item_id) if game_file != null else null
 	if definition == null or it == null or not it.is_held() or not (side in [RegionMap.SIDE_LEFT, RegionMap.SIDE_RIGHT]):
 		push_error("no held item '%s' to hold in the %s hand" % [item_id, side])
@@ -375,21 +397,52 @@ func hold(item_id: String, side: String = RegionMap.SIDE_RIGHT, palette: String 
 	var other := HeldItemShape.other_side(side)
 	if HeldItemShape.two_handed(it) or HeldItemShape.two_handed(game_file.item(held_in(other))):
 		_put(other, "", "")
-	_set_hand(side, item_id, palette)
+	_put(side, item_id, palette)
 	return true
 
 
 ## Aim what this character holds in both hands, or carry it again (false): HeldItemShape.aimed. The figure turns
 ## its hips sideways and its head back, so that the item points straight ahead of where the node faces (-y in the
 ## figure's axes), level; the arms hold it through every pose, as they carry it. The first aim with an item on a body
-## takes a moment (about a second) and is kept. Holding nothing in both hands it does nothing but remember it, for the
-## next item held so. Returns whether an item is aimed now.
+## takes a moment (about a second) and is kept: prepare_holds does it ahead, aim_later without a wait. Holding nothing
+## in both hands it does nothing but remember it, for the next item held so. Returns whether an item is aimed now.
 func aim(on: bool = true) -> bool:
 	if aiming != on:
 		aiming = on
-		if definition != null and _can_change():
-			_show(_request())
-	return aiming and is_aiming()
+		_held_changed()
+	return is_aiming()
+
+
+## aim, without ever a wait (hold_later): the first aim with an item on a body is there about a second later, unless
+## prepare_holds did it ahead; every other at once.
+func aim_later(on: bool = true) -> void:
+	if aiming != on:
+		aiming = on
+		_change_later()
+
+
+## Work out ahead, on another thread, how this body holds these items (ids; none given: what it holds now) in both hands,
+## carried and aimed, so that hold and aim are at once from then on. When somebody is given a rifle, say. An item held in
+## one hand needs none of it.
+func prepare_holds(item_ids: Array = [], side: String = RegionMap.SIDE_RIGHT) -> void:
+	if not _can_change():
+		_prepare = [item_ids, side]                  # once there is a figure
+		return
+	var wanted: Array = []                           # [item, side]
+	for id: String in item_ids:
+		wanted.append([game_file.item(id), side])
+	if item_ids.is_empty():
+		for s in [RegionMap.SIDE_RIGHT, RegionMap.SIDE_LEFT]:
+			wanted.append([game_file.item(held_in(s)), s])
+	var job := FigureBuilder.Job.new()
+	for w in wanted:
+		if w[0] != null and HeldItemShape.two_handed(w[0]):
+			job.holds.append_array([[w[0], w[1], false], [w[0], w[1], true]])
+	if job.holds.is_empty():
+		return
+	job.who = self
+	job.dressed = _dressed
+	FigureBuilder.add(job)
 
 
 ## Whether an item held in both hands is aimed now.
@@ -405,7 +458,8 @@ func is_aiming() -> bool:
 ## Empty a hand ("R" or "L").
 func release(side: String = RegionMap.SIDE_RIGHT) -> void:
 	if definition != null:
-		_set_hand(side, "", "")
+		_put(side, "", "")
+		_held_changed()
 
 
 ## What a hand holds: the item's id, or "".
@@ -415,10 +469,58 @@ func held_in(side: String) -> String:
 	return definition.left_hand_id if side == RegionMap.SIDE_LEFT else definition.right_hand_id
 
 
-func _set_hand(side: String, item_id: String, palette: String) -> void:
-	_put(side, item_id, palette)
-	if _can_change():
-		_show(_request())
+## Something else in the hands or on the belt, or aimed: only the hands' small mesh and the items' own nodes change.
+func _held_changed() -> void:
+	if definition == null or not _can_change():
+		return
+	if waiting and not _job.holds.is_empty():        # hold_later's: what it was for is here
+		_job = null
+	var request := _request()
+	_shown_held = [request.held, request.carried, request.aiming]
+	var held := LowpolyAssembler.held_alone(_dressed, request)
+	for warning in held.warnings:
+		push_warning("%s: %s" % [definition.id, warning])
+	if not is_same(_hands_of, _dressed):
+		_hands = {}
+		_hands_of = _dressed
+	var key := _hands_name(held)
+	if not _hands.has(key):
+		_hands[key] = rig.hands_mesh(held)
+	rig.show_held(held, _hands[key], func() -> LowpolyFigure:
+		return LowpolyAssembler.face_on(library(), _dressed, _shown_request()))
+	built.emit()
+
+
+func _hands_name(of: LowpolyFigure) -> String:
+	return "%s|%s|%s" % [of.fists.has(RegionMap.SIDE_LEFT), of.fists.has(RegionMap.SIDE_RIGHT), rig.flat_shading]
+
+
+func _change_later() -> void:
+	if definition == null or not _can_change() or (waiting and _job.holds.is_empty()):
+		return                                       # whoever is on the way will have it
+	var job := FigureBuilder.Job.new()
+	for side in [RegionMap.SIDE_RIGHT, RegionMap.SIDE_LEFT]:
+		var it := game_file.item(held_in(side))
+		if it != null and HeldItemShape.two_handed(it) and not HeldItemShape.is_solved(_dressed[0], it, side, aiming):
+			job.holds.append([it, side, aiming])
+	if job.holds.is_empty():
+		_held_changed()
+		return
+	job.who = self
+	job.dressed = _dressed
+	_job = job
+	_somebody_else = false
+	FigureBuilder.add(job)
+
+
+## How something is held is worked out (FigureBuilder). What the hands hold may have changed again meanwhile.
+func take_holds(job: FigureBuilder.Job) -> void:
+	if _job == job:
+		_job = null
+		_change_later()
+	elif waiting and not _job.holds.is_empty() and _job.holds.all(func(h: Array) -> bool:
+			return HeldItemShape.is_solved(_dressed[0], h[0], h[1], h[2])):
+		_held_changed()                              # prepare_holds came to it first
 
 
 func _put(side: String, item_id: String, palette: String) -> void:
@@ -463,8 +565,7 @@ func _set_spot(spot: String, item_id: String, palette: String) -> void:
 		if String(s[2]) == spot:
 			definition.set(s[0], item_id)
 			definition.set(s[1], palette)
-	if _can_change():
-		_show(_request())
+	_held_changed()
 
 
 ## Other clothes, for this character here: Array of {"item": id, "palette": name}.
@@ -514,6 +615,15 @@ func _request() -> CharacterRequest:
 	return request
 
 
+## The request for the figure as it is shown: what is held may still be on its way (hold_later).
+func _shown_request() -> CharacterRequest:
+	var request := _request()
+	request.held = _shown_held[0]
+	request.carried = _shown_held[1]
+	request.aiming = _shown_held[2]
+	return request
+
+
 func _dress() -> bool:
 	var lib := library()
 	if lib == null:
@@ -540,7 +650,7 @@ func _dress_later(somebody_else: bool) -> bool:
 
 ## Whether a figure being built is still the one wanted (FigureBuilder).
 func is_waiting_for(job: FigureBuilder.Job) -> bool:
-	return _job == job
+	return _job == job or (not job.holds.is_empty() and is_same(job.dressed, _dressed))      # prepare_holds: this body yet
 
 
 ## The figure is there (FigureBuilder). If the game changed something about the character meanwhile it is worked out once
@@ -598,6 +708,7 @@ func _show(request: CharacterRequest, job: FigureBuilder.Job = null) -> bool:
 	for warning in made.warnings:
 		push_warning("%s: %s" % [definition.id, warning])
 	_make_rig()
+	_shown_held = [request.held, request.carried, request.aiming]
 	var face_of := [_dressed, LowpolyAssembler.face_key(request)]
 	if _faces_of.is_empty() or not is_same(face_of[0], _faces_of[0]) or face_of[1] != _faces_of[1]:
 		_faces = {}
@@ -608,6 +719,8 @@ func _show(request: CharacterRequest, job: FigureBuilder.Job = null) -> bool:
 		job.meshes if job != null else {})
 	if rig.face_instance != null:                    # this face too is kept: a blink comes back to it
 		_faces[_face_name(lids, mouth, look)] = rig.face_instance.mesh
+	_hands = {_hands_name(made): rig.hands_instance.mesh} if rig.hands_instance != null else {}
+	_hands_of = _dressed
 	if _shut:                                        # built in the middle of a blink: its eyes are open again
 		_shut = false
 		_wait()
@@ -616,6 +729,10 @@ func _show(request: CharacterRequest, job: FigureBuilder.Job = null) -> bool:
 	if is_instance_valid(_seat) and get_parent() == _seat and pose == Poses.SITTING:      # it still sits there
 		transform = Transform3D(Basis.IDENTITY, -ObjectShape.seat_point(rig.body_figure()))
 	_seat = null
+	if not _prepare.is_empty():
+		var ahead := _prepare
+		_prepare = []
+		prepare_holds.callv(ahead)
 	built.emit()
 	return true
 

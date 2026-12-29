@@ -2211,6 +2211,13 @@ character, every frame.
   - While people are being built the game must not change the game file's items (it only reads them).
   - The first of all reads the library of bodies on the main thread, about 100 ms: call `GameCharacter.library()` while a
     level loads.
+- **What is held hangs on the hand** (owner, 2026-12: "Do held items and lights"): each item is a mesh of its own on
+  Godot's `BoneAttachment3D`, one mesh for everybody who holds that item in those colors, and the hands are a small mesh
+  of their own, so taking, dropping, carrying or aiming something builds nothing else again (`LowpolyRig.show_held`).
+  - `hold`, `release`, `carry` and `aim` act on the spot, in 1 to 10 ms, but for an item held in both hands that this
+    body has never held: working that out takes about 0.2 s, and aiming it about 1.1 s, once for each body and item.
+  - `hold_later` and `aim_later` do that on another thread and show it when it is ready. `prepare_holds(ids)` does it
+    ahead: call it when somebody is given a rifle, and the first shot does not wait.
 - **Characters blink by themselves** (owner, 2026-12: "Add automatic blinking"): the eyes shut for 0.12 seconds every 2
   to 6, at random, each character in its own time. A Godot `Timer` waits (0.00002 ms a frame); no script runs in
   between. On for every `GameCharacter`; `blinks = false` turns it off for one (portraits have it off). The expression

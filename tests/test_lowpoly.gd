@@ -209,10 +209,10 @@ static func _rig(t: TestReport, library: LowpolyLibrary) -> void:
 		var p := rig.skeleton.get_bone_parent(i)
 		parents_ok = parents_ok and (p == -1 if parent.is_empty() else rig.skeleton.get_bone_name(p) == parent)
 	t.check(parents_ok, "each bone hangs from its part's parent (SPEC 3.1)")
-	var mesh := rig.mesh_instance.mesh as ArrayMesh
-	var arrays := mesh.surface_get_arrays(0)
-	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
-	t.check_equal(indices.size() / 3, f.triangles(), "the mesh draws every visible polygon, as %d triangles" % f.triangles())
+	var drawn_triangles := 0                             # the hands are a mesh of their own
+	for node: MeshInstance3D in [rig.mesh_instance, rig.hands_instance]:
+		drawn_triangles += (node.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+	t.check_equal(drawn_triangles, f.triangles(), "the meshes draw every visible polygon, as %d triangles" % f.triangles())
 	t.check(rig.mesh_instance.skin != null and rig.mesh_instance.skin.get_bind_count() == LowpolyLibrary.PARTS.size() + LowpolyPose.CLOTH_BONES.size()
 		+ LowpolyDrawn.TAIL_BONES.size() + LowpolyHair.HANG_BONES.size(),
 		"the mesh is skinned to all thirty bones (seventeen parts, nine cloth bones, two for a ponytail, two for long hair)")
@@ -238,7 +238,7 @@ static func _rig(t: TestReport, library: LowpolyLibrary) -> void:
 		var most := 0.0
 		var at := 0
 		for p in f.polygons:
-			if bool(p["hidden"]):
+			if bool(p["hidden"]) or LowpolyRig._kind_of(p, false) != LowpolyRig.SOLID:
 				continue
 			var n := (p["corners"] as PackedInt32Array).size()
 			for i in range(1, n):
@@ -762,7 +762,7 @@ static func _hard_drawn_flat(t: TestReport, library: LowpolyLibrary, game_file: 
 	var soft_spread := 0.0
 	var at := 0
 	for p in f.polygons:
-		if bool(p["hidden"]) or p.has("see_through") or LowpolyRig._is_face(p):     # the face is a mesh of its own
+		if bool(p["hidden"]) or LowpolyRig._kind_of(p, false) != LowpolyRig.SOLID:     # the face and hands have their own
 			continue
 		var c: PackedInt32Array = p["corners"]
 		if bool(p.get("hard", false)):

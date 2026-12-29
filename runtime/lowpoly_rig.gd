@@ -101,6 +101,11 @@ var cloth_instance: MeshInstance3D = null
 var glass_instance: MeshInstance3D = null
 ## The eyes, lids, brows and mouth, as a mesh of their own: another face is another mesh here (show_face). Null with none.
 var face_instance: MeshInstance3D = null
+## The hands, open or closed, as a mesh of their own: a hand closes on something without the body being made again.
+var hands_instance: MeshInstance3D = null
+## What is held and carried: Godot's BoneAttachment3D on the bone it rides, with the item's mesh under it, one mesh for
+## everybody who holds that item in those colors (_item_mesh).
+var hung_items: Array[BoneAttachment3D] = []
 ## the polygons a picture is drawn on (a painted full-face mask's front; null when the figure has none): skinned like
 ## the body, in a material of its own that holds the picture
 var picture_instance: MeshInstance3D = null
@@ -293,6 +298,8 @@ func set_flat_shading(on: bool) -> void:
 			cloth_instance.mesh = _make_cloth_mesh()
 		if picture_instance != null:
 			picture_instance.mesh = _make_mesh(PICTURED)
+		if hands_instance != null:
+			hands_instance.mesh = _make_mesh(HANDS)
 		if face_instance != null:
 			face_instance.mesh = _make_mesh(FACE)
 
@@ -383,6 +390,8 @@ func _build(p_figure: LowpolyFigure, pose: Variant) -> void:
 		add_child(glass_instance)
 		glass_instance.skin = skin
 		glass_instance.skeleton = NodePath("../Skeleton")
+	_put_hands(_make_mesh(HANDS))
+	_put_items(_figure.hung)
 	_put_face(_make_mesh(FACE))
 	_given = {}
 	_pose_again()
@@ -403,6 +412,129 @@ func show_face(mesh: ArrayMesh, later: Callable = Callable()) -> void:
 ## The mesh of a face alone (LowpolyAssembler.face_alone), to show on this rig. To be kept and shown again.
 func face_mesh(face: LowpolyFigure) -> ArrayMesh:
 	return _mesh_of(_arrays_of(face, FACE, flat_shading))
+
+
+## Something else in the hands or hung on the body (LowpolyAssembler.held_alone), with the hands' mesh for it
+## (hands_mesh); `later` as for show_face. The body, the cloth and the face are not touched. The clip goes on, and is
+## worked out again only where the arms now hold something otherwise.
+func show_held(held: LowpolyFigure, hands: ArrayMesh, later: Callable) -> void:
+	if driver != null:
+		_read()                                      # where the arms are, before they let go
+	if not highlighted.is_empty():
+		highlight([])
+	var stood := _figure.held_pose
+	_figure.held_pose = held.held_pose
+	_put_hands(hands)
+	_put_items(held.hung)
+	_face_later = later
+	_posed = PackedVector3Array()
+	if stood != held.held_pose:
+		_pose_again()
+		rebuilt.emit()
+
+
+## The mesh of a figure's hands alone. To be kept and shown again (show_held).
+func hands_mesh(of: LowpolyFigure) -> ArrayMesh:
+	return _mesh_of(_arrays_of(of, HANDS, flat_shading))
+
+
+func _put_hands(mesh: ArrayMesh) -> void:
+	hands_instance = _swap(hands_instance, "Hands", mesh if mesh.get_surface_count() > 0 else null, _material,
+		mesh_instance.skin)
+
+
+func _put_items(hung: Array) -> void:
+	for node in hung_items:
+		node.free()
+	hung_items = []
+	for h: Dictionary in hung:
+		var on := BoneAttachment3D.new()
+		on.name = "Held_%d" % hung_items.size()
+		skeleton.add_child(on)
+		on.bone_name = String(h["part"])
+		var shown := MeshInstance3D.new()
+		shown.name = "Item"
+		shown.mesh = _item_mesh(h)
+		shown.material_override = _material
+		shown.transform = _rest_global(String(h["part"])).affine_inverse() * _stands(h)
+		on.add_child(shown)
+		hung_items.append(on)
+
+
+## Where an item stands on the figure at rest, as Godot moves the item's mesh there. (The mirror a left hand holds an
+## item by is in the mesh: _item_arrays.)
+static func _stands(h: Dictionary) -> Transform3D:
+	var turned: PackedFloat64Array = h["turn"]
+	if bool(h["mirrored"]):
+		turned = Vec64.matmul(turned, PackedFloat64Array([-1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]))
+	var basis := godot_basis(turned)
+	return Transform3D(basis, FigureAxes.point_to_godot(Vec64.to_vector3(h["at"])) - basis * FigureAxes.point_to_godot(Vector3.ZERO))
+
+
+## The meshes of held items: [its parts, its colors, mirrored] -> {"arrays", "mesh"}. Under a lock: figures are built on
+## more than one thread (FigureBuilder), where the arrays are worked out; the mesh is made when it is first shown.
+static var _items := {}
+static var _items_lock := Mutex.new()
+const ITEMS_KEPT := 128
+
+
+static func _item_made(h: Dictionary) -> Dictionary:
+	var item: GarmentItem = h["item"]
+	var key := [item.parts, h["colors"], h["mirrored"]]
+	_items_lock.lock()
+	var made: Dictionary = _items.get(key, {})
+	_items_lock.unlock()
+	if made.is_empty():
+		made = {"arrays": _item_arrays(item, h["colors"], h["mirrored"])}
+		_items_lock.lock()
+		if _items.size() >= ITEMS_KEPT:              # one being drawn in the editor is another at every step
+			_items.clear()
+		_items[key.duplicate(true)] = made
+		_items_lock.unlock()
+	return made
+
+
+static func _item_mesh(h: Dictionary) -> ArrayMesh:
+	var made := _item_made(h)
+	if not made.has("mesh"):
+		made["mesh"] = _mesh_of(made["arrays"])
+	return made["mesh"]
+
+
+## An item's polygons as it is made, each with its own corners and one shade (an item has no soft edges), turned over
+## across its middle for the hand and hip that hold it mirrored.
+static func _item_arrays(item: GarmentItem, colors: Dictionary, mirrored: bool) -> Array:
+	var verts := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var shades := PackedColorArray()
+	var indices := PackedInt32Array()
+	for q in HeldItemShape.polygons(item, colors):
+		var flat: PackedFloat64Array = q["pts"]
+		var n := flat.size() / 3
+		var points := PackedVector3Array()
+		for k in n:
+			var p := Vec64.to_vector3(Vec64.at(flat, n - 1 - k if mirrored else k))
+			points.push_back(Vector3(-p.x, p.y, p.z) if mirrored else p)
+		var out := Vector3.ZERO
+		for k in n:
+			out += points[k].cross(points[(k + 1) % n])
+		out = FigureAxes.direction_to_godot(out).normalized()
+		var base := verts.size()
+		for p in points:
+			verts.push_back(FigureAxes.point_to_godot(p))
+			normals.push_back(out)
+			shades.push_back(q["color"])
+		for c in range(1, n - 1):
+			indices.append_array(PackedInt32Array([base, base + c + 1, base + c]))
+	if verts.is_empty():
+		return []
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = shades
+	arrays[Mesh.ARRAY_INDEX] = indices
+	return arrays
 
 
 func _put_face(mesh: ArrayMesh) -> void:
@@ -465,6 +597,8 @@ func _reskin() -> void:
 	var glass := _make_mesh(GLASS)
 	glass_instance = _swap(glass_instance, "Glass", glass if glass.get_surface_count() > 0 else null,
 		_glass_material(), skin)
+	_put_hands(_make_mesh(HANDS))
+	_put_items(_figure.hung)
 	_put_face(_make_mesh(FACE))
 
 
@@ -542,6 +676,8 @@ func _clear() -> void:
 	skeleton = null
 	mesh_instance = null
 	face_instance = null
+	hands_instance = null
+	hung_items = []                                  # freed with the skeleton they hung on
 	cloth_instance = null
 	glass_instance = null
 	picture_instance = null
@@ -1013,13 +1149,29 @@ func _shift(part: String, pose: Dictionary) -> Vector3:
 ## What a hard item made (hard: true) has its own normals in either: it is drawn flat on the smooth figure, and it
 ## is left out of its neighbors' sums, so its crisp shades do not spread onto them (lowpoly/picture.py likewise).
 ## `kind`: GLASS only the see-through polygons (a lens), their color's alpha how much of it shows; PICTURED only those
-## a picture is drawn on (`uv`: where in it each corner is), when the figure has the picture; FACE only the face's; else
-## all the others.
+## a picture is drawn on (`uv`: where in it each corner is), when the figure has the picture; FACE only the face's; HANDS
+## only what rides the hands, fists too; else all the others. What is held or carried is in none (_put_items).
 ## (With none of them, a mesh with no surface.)
 const SOLID := 0
 const GLASS := 1
 const PICTURED := 2
 const FACE := 3
+const HANDS := 4
+const HAND_PARTS: Array[String] = ["hand_L", "hand_R"]
+
+
+## Which mesh a polygon is drawn in; -1 for a held or carried item's.
+static func _kind_of(p: Dictionary, with_picture: bool) -> int:
+	if p.has("see_through"):
+		return GLASS
+	if with_picture and p.has("uv"):
+		return PICTURED
+	var piece := String(p.get("piece", ""))
+	if piece == HeldItemShape.PIECE or piece == HeldItemShape.CARRY_PIECE:
+		return -1
+	if String(p["part"]) in HAND_PARTS:
+		return HANDS
+	return FACE if _is_face(p) else SOLID
 
 
 ## Whether a polygon is in the face's mesh: the eyes, lids, brows and mouth, which share no corner with anything else.
@@ -1036,8 +1188,10 @@ func _make_mesh(kind: int = SOLID) -> ArrayMesh:
 ## (FigureBuilder): {kind or "cloth": a surface's arrays, [] for none, "flat"}. Its cloth is bound too. For build().
 static func meshes_of(of: LowpolyFigure, flat: bool) -> Dictionary:
 	var out := {"flat": flat}
-	for kind in [SOLID, GLASS, PICTURED, FACE]:
+	for kind in [SOLID, GLASS, PICTURED, FACE, HANDS]:
 		out[kind] = _arrays_of(of, kind, flat)
+	for h in of.hung:
+		_item_made(h)
 	if not of.cloths.is_empty():
 		LowpolyCloth.bind_all(of)
 	out["cloth"] = _cloth_arrays_of(of, flat) if not of.cloths.is_empty() else []
@@ -1064,11 +1218,16 @@ static func _arrays_of(of: LowpolyFigure, kind: int, flat_shaded: bool) -> Array
 	var drawn: Array[int] = []                       # the polygons this mesh draws, found first: often none (glass)
 	for i in of.polygons.size():
 		var p: Dictionary = of.polygons[i]
-		if not bool(p["hidden"]) and p.has("see_through") == see_through \
-				and (with_picture and p.has("uv")) == (kind == PICTURED) and _is_face(p) == (kind == FACE):
+		if not bool(p["hidden"]) and _kind_of(p, with_picture) == kind:
 			drawn.append(i)
 	if drawn.is_empty():
 		return []
+	var shared := PackedByteArray()                  # the corners the hands use: only their polygons matter for them
+	if kind == HANDS:
+		shared.resize(of.points.size())
+		for i in drawn:
+			for k in of.polygons[i]["corners"]:
+				shared[k] = 1
 	var numbers := _bone_numbers()
 	var newell := PackedVector3Array()              # each polygon's, worked out once for both uses
 	newell.resize(of.polygons.size())
@@ -1076,9 +1235,17 @@ static func _arrays_of(of: LowpolyFigure, kind: int, flat_shaded: bool) -> Array
 	sums.resize(of.points.size())
 	for i in (drawn if kind == FACE else range(of.polygons.size())):
 		var p: Dictionary = of.polygons[i]
-		if bool(p["hidden"]):
+		# a hand hidden by its fist still counts: the wrist is shaded alike over both, so closing a hand changes no
+		# other mesh
+		if bool(p["hidden"]) and not p.has("closed"):
 			continue
 		var corners: PackedInt32Array = p["corners"]
+		if kind == HANDS:
+			var near := false
+			for k in corners:
+				near = near or shared[k] == 1
+			if not near:
+				continue
 		var n := _newell(of, corners)
 		newell[i] = n
 		if p.has("see_through") or bool(p.get("hard", false)):

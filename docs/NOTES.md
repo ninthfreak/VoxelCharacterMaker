@@ -6475,14 +6475,14 @@ for. But apparently we're not using the animation system, which is 75 times chea
 The owner: "Once this conversion is done, we need to audit what other native features aren't being used." `core/`,
 `runtime/` and the busy parts of `editor/` were searched for hand-made versions of Godot's features, and measured where
 there is a cost (this container, headless). Not read line by line; the game's own project was not looked at. Which
-to do is the owner's; the first two are done (the two sections below).
+to do is the owner's; three are done (the sections below).
 
 | What | Now | Godot's way | Where it counts |
 |---|---|---|---|
 | A new face (blink, mouth, look): the figure is made again | 20 to 23 ms; **done**, now 0.006 ms | swapping to a mesh made earlier: 0.002 ms | in play, every blink |
 | A character built from its shapes, in one go on the main thread | 211 to 226 ms; **done**: 3 to 5 on the main thread | loading one kept as a Godot scene file: 1.5 ms (184 KB); or building on another thread (`WorkerThreadPool`) | in play, everybody who comes into the world |
 | Light on characters: worked out in our shader, fixed to the camera | unshaded: no lamp, sun or shadow of the game's falls on them | Godot's lights and materials | how characters look in the game |
-| Something else in a hand: the figure is made again | about as a new face (not measured on its own) | the item as its own mesh on a `BoneAttachment3D` | in play, drawing or putting away |
+| Something else in a hand: the figure is made again | 23 to 37 ms; **done**: 1 to 10 | the item as its own mesh on a `BoneAttachment3D` | in play, drawing or putting away |
 | Characters out of sight go on moving | about 0.02 ms each | `VisibleOnScreenEnabler3D` | large crowds only |
 | A click on a figure, worked out by script (`LowpolyRig.pick`) | 1.6 ms | `TriangleMesh.intersect_ray`: 0.003 ms | editor only |
 | An object's clip played on the Clips page by script | not measured | `AnimationPlayer` (the export has it already) | editor only |
@@ -6547,8 +6547,44 @@ arriving while six walk:
 - Locks: `LowpolyLibrary` (bodies in between, heads with their ears) and `HeldItemShape` (holds and aims). Eight at once
   with nothing kept yet come out as one by one.
 - **Weak spots:** a person changed again and again within a fifth of a second is worked out again each time and comes when
-  it stops. Something else in a hand is still built on the spot (20 to 40 ms), as is a mask's painted picture the first
-  time it is shown. Not tried on a graphics card, nor in the game.
+  it stops. A mask's painted picture is still made on the spot the first time it is shown. Not tried on a graphics card, nor in the game.
+
+## 4zzzzzzzzzzzzzzzzzzzzz. Held items hung on the hand; light on characters mocked up (owner, 2026-12)
+"Do held items and lights." Measured in this container, the traveler and the villager walking:
+
+| | Before | After |
+|---|---|---|
+| Take a sword, the first anybody holds | 27 to 29 ms | 6 to 8 |
+| Take a sword again | 26 to 28 | 3 |
+| Put it away | 23 | 1 |
+| A pole in both hands, this body having held it | 32 to 34 | 9 |
+| Aim, this body having aimed it | 34 | 10 |
+| Hang something on the back | 35 to 37 | 11 |
+| A pole in both hands, the first time on a body | 200 to 210 | 191 to 197; with `hold_later` or `prepare_holds` as above |
+| Aim, the first time on a body | 1037 to 1106 | 1087 to 1144; the same |
+
+- **The first aim stopped the game for about 1.1 s**, for every body and item, and the audit missed it. Asked for with
+  `hold_later` and `aim_later` in one frame, the worst frame is now 19 ms and the item is up after 1.3 s; after
+  `prepare_holds`, at once.
+- Most of the old cost was the body's mesh (12 ms), made again though only a hand had changed. The hands are now a mesh
+  of their own (`LowpolyRig.HANDS`): one more thing to draw a character, and one an item. 24 people walking cost
+  0.22 to 0.24 ms a frame with a sword each or without: no difference that can be told.
+- **Shading:** the wrist is now shaded as over an open hand when the hand is a fist too, so that closing one changes no
+  other mesh. In 18 pictures (700 x 900) at most 45 pixels differ by more than 12 of 255; none with nothing held.
+- **Found by a test:** `figure`, asked for while a hold was being worked out, worked it out on the spot. It is now the
+  figure as shown (`GameCharacter._shown_request`).
+
+**Light: pictures only, the look is the owner's.** Three looks in a stand-in scene, by day with one person in shade and
+at night by a lamp: A smooth light; B the blocks' three bands; C today's shading, dimmed and tinted by the world. Weak
+in A and B: with no light on somebody, their shape goes flat. Weak in C: shadows from the light lie over shading that
+comes from the camera, patchy at the hairline and under the chin. The game made its earlier character flat because
+bands and self-shadows flickered on a moving head (its commit `b1ff69b`); a measure of flicker over the walking video
+could not tell the looks apart.
+
+**In the game's own block shader** (`cel_blocks*.gdshader`, `cel.gdshader`; not ours to change): `light()` multiplies by
+`ALBEDO`, which Godot does again after it, so a block shows darker than its picture (0.5 comes out 0.25 in linear
+light; tried). It also leaves out the light's color and strength, and keeps only the last light, so a lamp cannot light
+a block properly.
 
 ## 5. Still open, for the owner
 
