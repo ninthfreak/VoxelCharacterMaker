@@ -287,7 +287,8 @@ static func _blinks_alone(t: TestReport) -> void:
 	still.setup(game, "elder")
 	root.add_child(early)
 	root.add_child(still)
-	t.check(early._blinker.autostart and early._blinker.get_parent() == early and not early._blinker.paused and still._blinker.paused,
+	t.check((early._blinker.autostart or early._blinker.time_left > 0.0) and   # Godot clears it once started
+		early._blinker.get_parent() == early and not early._blinker.paused and still._blinker.paused,
 		"built before it is in the tree, it blinks once it is there; one told not to does not")
 	var waits: Array = []
 	for i in 20:
