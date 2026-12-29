@@ -380,9 +380,12 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 
 
 ## Another face on the figure there is: its mesh (face_mesh), and what makes the whole figure with that face, called
-## when somebody asks for `figure`. Nothing else is touched: not the bones, the clip or the other meshes.
-func show_face(mesh: ArrayMesh, later: Callable) -> void:
+## when somebody asks for `figure`. Nothing else is touched: not the bones, the clip or the other meshes. With no `later`
+## (a passing blink) `figure` stays the one with the face it had.
+func show_face(mesh: ArrayMesh, later: Callable = Callable()) -> void:
 	_put_face(mesh)
+	if not later.is_valid():
+		return
 	_face_later = later
 	_posed = PackedVector3Array()                    # its corners are not the last face's
 

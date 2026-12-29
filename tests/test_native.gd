@@ -29,6 +29,7 @@ static func run(t: TestReport) -> void:
 	_held(t, game)
 	_costs(t, game)
 	_blinks(t, game)
+	_blinks_alone(t)
 
 
 static func _each_frame(t: TestReport) -> void:
@@ -173,9 +174,9 @@ static func _blinks(t: TestReport, game: GameFile) -> void:
 		who.play(Animations.RUN, 0.1)
 		who.animator.advance(0.2)
 		who.cycle_distance(Animations.RUN)
-		t.check(made == 2 and who._faces.size() == made and is_same(body, who.rig.mesh_instance.mesh)
+		t.check(made == 3 and who._faces.size() == made and is_same(body, who.rig.mesh_instance.mesh)
 			and who.rig._face_later.is_valid() and absf(at - 0.3) < 1e-4,
-			"the %s blinks while walking: a face made ahead, the body's mesh as it was, the clip going on, no figure made" % id)
+			"the %s shuts its eyes while walking: a face made ahead, the body's mesh as it was, the clip going on, no figure made" % id)
 		# asked for, the whole figure is the one made afresh, and the meshes draw it
 		var fresh := LowpolyRig.new()
 		root.add_child(fresh)
@@ -224,3 +225,82 @@ static func _blinks(t: TestReport, game: GameFile) -> void:
 	t.check(make[3] / maxf(swap[20], 0.5) > 200.0, "a blink costs next to nothing beside making the figure again",
 		"%.0f against %.0f microseconds" % [swap[20], make[3]])
 	who.free()
+
+
+## Blinking by itself. The timer is Godot's: here its end is called for, so that nothing has to be waited for.
+static func _blinks_alone(t: TestReport) -> void:
+	t.group("native first: characters blink by themselves")
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var game := GameFile.create_default()
+	for id in ["traveler", "elder"]:
+		var who := GameCharacter.new()
+		root.add_child(who)
+		who.setup(game, id)
+		who.play(Animations.WALK, 0.0)
+		who.animator.advance(0.3)
+		var timer := who._blinker
+		var waits := timer.wait_time
+		var open := who.rig.face_instance.mesh
+		var figure := who.figure
+		var told := [0]
+		who.built.connect(func() -> void: told[0] += 1)
+		timer.timeout.emit()
+		var shut := who.rig.face_instance.mesh
+		var brief := timer.wait_time
+		t.check(waits >= GameCharacter.BLINK_EVERY.x and waits <= GameCharacter.BLINK_EVERY.y and shut != open
+			and absf(brief - GameCharacter.BLINK_SHUT) < 0.01 and who.lids == who.definition.lids and is_same(who.figure, figure)
+			and told[0] == 0, "the %s: a Godot timer shuts the eyes for a moment; the expression and the figure do not know" % id,
+			"waits %.2f, shut %.2f, told %d" % [waits, brief, told[0]])
+		timer.timeout.emit()
+		t.check(is_same(who.rig.face_instance.mesh, open) and timer.wait_time >= GameCharacter.BLINK_EVERY.x
+			and absf(who.animator.time - 0.3) < 1e-4,
+			"and opens them to the very face there was, no face made for it, the walk going on")
+		# another expression in the middle of a blink: the mouth moves at once, the eyes when they open
+		timer.timeout.emit()
+		who.set_expression("angry", "open")
+		who.set_look(1.0)
+		t.check(is_same(who.rig.face_instance.mesh, who._face("blink", "open", 0.0))
+			and _drawn(who.rig.face_instance) == who.rig.face_mesh(LowpolyAssembler.face_alone(GameCharacter.library(), who._dressed,
+				_with(who, "blink"))).surface_get_arrays(0),
+			"a new expression in the middle of a blink: the mouth moves, the eyes stay shut")
+		timer.timeout.emit()
+		t.check(is_same(who.rig.face_instance.mesh, who._face("angry", "open", 1.0)), "and open into the new expression")
+		# built again in the middle of a blink
+		timer.timeout.emit()
+		who.wear_outfit("everyday")
+		t.check(not who._shut and is_same(who.rig.face_instance.mesh, who._face("angry", "open", 1.0))
+			and timer.wait_time >= GameCharacter.BLINK_EVERY.x, "other clothes in the middle of a blink: the eyes open, the next blink waits its time")
+		who.set_expression("blink")
+		timer.timeout.emit()
+		t.check(not who._shut and is_same(who.rig.face_instance.mesh, who._face("blink", "open", 1.0)), "asleep, the eyes stay shut")
+		who.set_expression("neutral")
+		timer.timeout.emit()
+		who.blinks = false
+		t.check(is_same(who.rig.face_instance.mesh, who._face("neutral", "open", 1.0)) and timer.paused,
+			"told not to blink, the eyes open and the timer rests")
+		who.free()
+	# set up before it is in the tree, and told not to blink before it is built
+	var early := GameCharacter.new()
+	early.setup(game, "traveler")
+	var still := GameCharacter.new()
+	still.blinks = false
+	still.setup(game, "elder")
+	root.add_child(early)
+	root.add_child(still)
+	t.check((early._blinker.autostart or early._blinker.time_left > 0.0) and   # Godot clears it once started
+		early._blinker.get_parent() == early and not early._blinker.paused and still._blinker.paused,
+		"built before it is in the tree, it blinks once it is there; one told not to does not")
+	var waits: Array = []
+	for i in 20:
+		early._wait()
+		waits.append(early._blinker.wait_time)
+	t.check(waits.max() - waits.min() > 1.0, "no two waits are alike, so a crowd does not blink together",
+		"%.2f to %.2f seconds" % [waits.min(), waits.max()])
+	early.free()
+	still.free()
+
+
+static func _with(who: GameCharacter, lids: String) -> CharacterRequest:
+	var out := who._request()
+	out.lids = lids
+	return out
