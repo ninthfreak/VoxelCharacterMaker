@@ -6475,12 +6475,12 @@ for. But apparently we're not using the animation system, which is 75 times chea
 The owner: "Once this conversion is done, we need to audit what other native features aren't being used." `core/`,
 `runtime/` and the busy parts of `editor/` were searched for hand-made versions of Godot's features, and measured where
 there is a cost (this container, headless). Not read line by line; the game's own project was not looked at. Which
-to do is the owner's; the first is done (below, 4zzzzzzzzzzzzzzzzzzz).
+to do is the owner's; the first two are done (the two sections below).
 
 | What | Now | Godot's way | Where it counts |
 |---|---|---|---|
 | A new face (blink, mouth, look): the figure is made again | 20 to 23 ms; **done**, now 0.006 ms | swapping to a mesh made earlier: 0.002 ms | in play, every blink |
-| A character built from its shapes, in one go on the main thread | 211 to 226 ms | loading one kept as a Godot scene file: 1.5 ms (184 KB); or building on another thread (`WorkerThreadPool`) | in play, everybody who comes into the world |
+| A character built from its shapes, in one go on the main thread | 211 to 226 ms; **done**: 3 to 5 on the main thread | loading one kept as a Godot scene file: 1.5 ms (184 KB); or building on another thread (`WorkerThreadPool`) | in play, everybody who comes into the world |
 | Light on characters: worked out in our shader, fixed to the camera | unshaded: no lamp, sun or shadow of the game's falls on them | Godot's lights and materials | how characters look in the game |
 | Something else in a hand: the figure is made again | about as a new face (not measured on its own) | the item as its own mesh on a `BoneAttachment3D` | in play, drawing or putting away |
 | Characters out of sight go on moving | about 0.02 ms each | `VisibleOnScreenEnabler3D` | large crowds only |
@@ -6522,6 +6522,33 @@ and faces; round glasses, a gas mask, a beard) drawn before and after are the sa
   video: "Timing looks right"). Measured: 4,000 waiting timers add 0.08 ms to a frame. The shut face is made at a character's first
   blink after it is dressed, or with a new mouth (about 2 ms, once). Built again in the middle of a blink (something
   else in a hand), its eyes open a moment early. There is no half-shut step between open and shut.
+
+## 4zzzzzzzzzzzzzzzzzzzz. Characters built on another thread (owner, 2026-12)
+"Plan faster building", then "Build in background". Measured in this container, people of the starter archetype
+arriving while six walk:
+
+| | On the spot (`setup`) | On another thread (`setup_later`) |
+|---|---|---|
+| Worst frame | 243 ms | 7.5 ms |
+| Frames of more than 3 ms | one a person, 95 to 243 ms | one a person, most 4 to 5 ms |
+| Each person, start to end | 188 ms | 126 ms with two at once |
+
+- A person's 200 ms, about: shapes that hang or stand off the body 63, clothes 23, hair on the head 23, the marks on the
+  skin 14, the face 8, the meshes and cloth 25 to 60, the rest small. None of it got faster; it moved.
+- What stays on the main thread: the nodes and bones, handing Godot the finished meshes, and the first clip (about 2 and
+  1.3 ms by themselves). Asking is 0.7 ms a person, an archetype's roll included, so 24 asked for in one frame are 17 ms:
+  spread them.
+- With a renderer (in software, in this container) taking one person in is 3.1 ms in the middle, and 7 to 10 ms for one or
+  two of 24. Why those was not looked into: the renderer shares the processor with the work here.
+- **Priority:** at low priority Godot gives such work one thread on a machine with four, so it is asked for at high, two
+  at most (one on a machine with two processors).
+- **Found by trying it:** quitting while a figure was being worked out crashed Godot. A small node under the tree's root
+  waits for the ones under way (up to a fifth of a second) and drops the rest; 18 quits at six different moments were clean.
+- Locks: `LowpolyLibrary` (bodies in between, heads with their ears) and `HeldItemShape` (holds and aims). Eight at once
+  with nothing kept yet come out as one by one.
+- **Weak spots:** a person changed again and again within a fifth of a second is worked out again each time and comes when
+  it stops. Something else in a hand is still built on the spot (20 to 40 ms), as is a mask's painted picture the first
+  time it is shown. Not tried on a graphics card, nor in the game.
 
 ## 5. Still open, for the owner
 

@@ -126,6 +126,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
 - Clips are played by Godot's `AnimationPlayer` (`RigAnimator.player`), from animations `runtime/clip_baker.gd` works
   out ahead. A rule about how a figure moves goes in `LowpolyPose`, and the baker puts it in the keys: never a script
   each frame.
+- Characters can be built on another thread (`runtime/figure_builder.gd`, `GameCharacter.setup_later`). So nothing that
+  builds a figure (`core/lowpoly/`, `HeldItemShape`, what they call) may keep something for next time in a static or
+  shared variable without a lock, or touch a node; `tests/test_later.gd` holds the two ways to the same people.
 - An animation clip is one of two kinds, played the same way by name: keyed in code (`runtime/animations.gd`, the
   six; Python samples these and `check.py` tries clothes in them) or a file in the game file's `animations/`, made
   from a motion file on the editor's Animations tab (`runtime/motion_clips.gd`; the fit is `editor/motion/`;
