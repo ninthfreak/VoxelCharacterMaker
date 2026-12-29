@@ -6592,7 +6592,7 @@ a block properly.
 `LIT_GLASS`), chosen by `world_light`: on for `GameCharacter`, off for the editor's rig and for portraits.
 
 - **Checked by numbers:** a color with a white sun of strength 1 head on it is shown as given (200, 120, 60), and out of
-  the sun as (127, 81, 48), in Forward+ and in Compatibility (47 there for the last).
+  the sun as (127, 81, 48) before the shape in the shade, in Forward+ and in Compatibility (47 there for the last).
 - **The studio's light is as it was:** 18 pictures of game characters with `world_light` off match the commit before, pixel for
   pixel.
 - **Tried in a scratch copy of the game** with this `core/`, `runtime/` and `assets/` put in: it runs. Its
@@ -6604,8 +6604,14 @@ a block properly.
   `scenes/main.tscn` is written with rows and columns swapped (its light comes from y -0.66), so everything in the town
   is in shade and no shadow falls on the ground. Swapped back (y 0.77), there is sun and shadow. Moving the game's own
   sun slider sets it right too, until the next start.
-- **Weak spots:** out of the sun a figure's shape goes flat (pictured beside a version with a little of the studio's
-  shading in the shade). The soft shadow of a fringe on the forehead is grainy close up; it cannot be seen at the game's
+- **Shape in the shade** (owner, of the two side by side: "Add shape in shade"): out of the sun a figure was flat patches
+  of color. Its shade now has 60 percent of the studio's shading in it (`SHAPE`), which goes with the camera; the sunny
+  side and the eyes have none. Lamps have none either: a figure's far side from a lamp, with no sun, is black.
+- **Found, not changed: in the studio's light the inside of cloth is lit as its outside.** Godot turns the normal over on
+  the back of a two-sided polygon, and `SHADER_CODE` turns it over again. The same gray sheet toward the camera is 166
+  from its front and 68 from its back; it should be 166 both ways. So the inside of a cape or skirt is too dark in the
+  editor and in portraits. In the world's light it is right (121 both ways, out of the sun).
+- **Weak spots:** the soft shadow of a fringe on the forehead is grainy close up; it cannot be seen at the game's
   distance. In Compatibility a lens in the sun is a little paler. The cost on a graphics card is not measured: there is
   none here.
 

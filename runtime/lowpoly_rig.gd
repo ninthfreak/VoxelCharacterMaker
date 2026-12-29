@@ -51,18 +51,14 @@ render_mode unshaded, CULL_MODE;
 PICTURE_UNIFORM
 // Vertex colors are the game's colors as they are, lit as the review sheets light them, and shown as they are.
 SRGB_TO_LINEAR
+STUDIO
 
 // The mesh's normals already say flat or smooth (LowpolyRig._make_mesh); they bend with the skin.
 void fragment() {
 	// hanging cloth is seen from both sides (the inside of a skirt, a cape from in front): its inside is lit as the
 	// side it is
 	vec3 n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
-	// lowpoly/picture.py: a key light from the upper left, a soft fill from the right, a little from above
-	vec3 key = normalize(vec3(-0.45, 0.55, 0.7));
-	vec3 fill = normalize(vec3(0.6, 0.1, 0.75));
-	vec3 up = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-	float light = 0.34 + 0.52 * clamp(dot(n, key), 0.0, 1.0) + 0.16 * clamp(dot(n, fill), 0.0, 1.0)
-		+ 0.06 * clamp(dot(n, up), 0.0, 1.0);
+	float light = studio(n, VIEW_MATRIX);
 	// A vertex color with no alpha marks a polygon drawn in its own color, untouched by the light: the eye's
 	// white, iris, pupil and lash line, in their own colors. Nothing here writes ALPHA, so all of it is opaque.
 	if (COLOR.a < 0.5) {
@@ -72,10 +68,23 @@ void fragment() {
 }
 """
 
+## The studio's light on a side that faces `n` (as the camera sees it), 0 to 1. lowpoly/picture.py: a key light from the
+## upper left, a soft fill from the right, a little from above.
+const STUDIO := """
+float studio(vec3 n, mat4 view) {
+	vec3 key = normalize(vec3(-0.45, 0.55, 0.7));
+	vec3 fill = normalize(vec3(0.6, 0.1, 0.75));
+	vec3 up = normalize((view * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+	return 0.34 + 0.52 * clamp(dot(n, key), 0.0, 1.0) + 0.16 * clamp(dot(n, fill), 0.0, 1.0)
+		+ 0.06 * clamp(dot(n, up), 0.0, 1.0);
+}
+"""
+
 ## In the world's light (world_light): Godot's lights and the shadows cast on the figure, blended smoothly over the
 ## polygons. A sun (a DirectionalLight3D) takes a color from its shade, cool and SHADE as bright, to its light: the
 ## shade the game's blocks have (its cel_blocks shaders, which go from it to the light in bands), so that a figure stands
-## in the picture they make. The sun's own color is the only warmth (the blocks have it written in their shader). A lamp
+## in the picture they make. The shade has a little of the studio's light in it (STUDIO, SHAPE of it: owner, 2026-12:
+## "Add shape in shade"), or a figure out of the sun would be flat patches of color. The sun's own color is the only warmth (the blocks have it written in their shader). A lamp
 ## (OmniLight3D, SpotLight3D) adds its own light, fading with distance. With no light in the scene figures are black: the
 ## environment's ambient light is left out, as it is for the blocks. The eyes (a vertex color with no alpha) are not shaded by which way they face, but go dim and are
 ## tinted with the light, so they do not glow at night.
@@ -85,7 +94,10 @@ shader_type spatial;
 render_mode specular_disabled, ambient_light_disabled, CULL_MODE;
 PICTURE_UNIFORM
 varying flat float shaded;
+varying float shape;
 SRGB_TO_LINEAR
+STUDIO
+const float SHAPE = 0.6;
 
 void vertex() {
 	shaded = COLOR.a;
@@ -93,6 +105,7 @@ void vertex() {
 
 void fragment() {
 	ALBEDO = shown(PICTURE_COLOR);
+	shape = shaded < 0.5 ? 1.0 : mix(1.0, studio(normalize(NORMAL), VIEW_MATRIX), SHAPE);
 }
 LIT_BY
 """
@@ -104,7 +117,7 @@ void light() {
 	float facing = shaded < 0.5 ? 1.0 : clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
 	vec3 got = LIGHT_COLOR / PI;
 	if (LIGHT_IS_DIRECTIONAL) {
-		got *= mix(SHADE_TINT * SHADE, vec3(1.0), facing * smoothstep(0.25, 0.75, ATTENUATION));
+		got *= mix(SHADE_TINT * SHADE * shape, vec3(1.0), facing * smoothstep(0.25, 0.75, ATTENUATION));
 	} else {
 		got *= facing * ATTENUATION;
 	}
@@ -261,6 +274,7 @@ shader_type spatial;
 render_mode specular_disabled, ambient_light_disabled, shadows_disabled, cull_disabled, depth_draw_never, blend_mix;
 uniform sampler2D behind : hint_screen_texture, filter_nearest;
 varying flat float shaded;
+varying float shape;
 SRGB_TO_LINEAR
 
 vec3 as_srgb(vec3 c) {
@@ -272,6 +286,7 @@ void vertex() {
 }
 
 void fragment() {
+	shape = 1.0;
 	vec3 back = texture(behind, SCREEN_UV).rgb;
 	if (!OUTPUT_IS_SRGB) {
 		back = as_srgb(clamp(back, vec3(0.0), vec3(1.0)));
@@ -335,7 +350,8 @@ static func _shader(kind: String, code: String, lit: bool) -> Shader:
 	var key := "%s %s" % [kind, lit]
 	if not _shared.has(key):
 		var shader := Shader.new()
-		shader.code = code.replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR).replace("LIT_BY", LIT_BY)
+		shader.code = code.replace("SRGB_TO_LINEAR", SRGB_TO_LINEAR).replace("LIT_BY", LIT_BY)\
+			.replace("STUDIO", STUDIO)
 		_shared[key] = shader
 	return _shared[key]
 

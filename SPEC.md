@@ -2226,7 +2226,8 @@ character, every frame.
 - **Characters take the world's light** (owner, 2026-12, of three looks: "Build A, smooth"): the game's sun, lamps and
   shadows, blended smoothly over the figure, on the body, clothes, hands, held items, masks and lenses
   (`LowpolyRig.LIT_CODE`; Godot's own lights and shadows, no script). Out of the sun a color goes to the shade the
-  game's blocks have, cool and 65 percent as bright.
+  game's blocks have, cool and 65 percent as bright, with a little of the studio's light in it so that a figure keeps
+  its shape there (owner, 2026-12: "Add shape in shade").
   - `world_light = false` on a `GameCharacter` gives the editor's even studio light, the same wherever it stands. The
     editor and the portraits keep that light, so a color there is always seen the same way.
   - A scene needs a light: with none, characters are black, as the game's blocks are. The environment's ambient light is
