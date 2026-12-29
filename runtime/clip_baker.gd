@@ -34,9 +34,9 @@ static var _shared := {}
 ## A clip as an Animation for this figure on this rig. Null if there is no such clip.
 static func bake(rig: LowpolyRig, id: String) -> Animation:
 	var c := Animations.clip(id)
-	if c.is_empty() or rig == null or rig.figure == null:
+	if c.is_empty() or rig == null or rig.body_figure() == null:
 		return null
-	var made := _turns(id, c, rig.figure.held_pose)
+	var made := _turns(id, c, rig.body_figure().held_pose)
 	var out: Animation = (made["animation"] as Animation).duplicate()
 	var stands: Array = made["stands"]
 	var at: Array = made["at"]

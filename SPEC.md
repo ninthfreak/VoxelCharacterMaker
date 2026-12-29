@@ -2171,7 +2171,7 @@ body. The fit makes no shape, so it has no Python twin, and `lowpoly/` does not 
 
 **`GameCharacter`** (`runtime/game_character.gd`) is the node the game uses: it builds a saved character by its id
 from a game file, through the same assembler as the editor, and shows it with a LowpolyRig. It changes the expression
-(eyelids, mouth) without dressing the figure again, a pose, an animation (`play`), the clothes worn, or what it holds
+(eyelids, mouth, where the eyes look) by swapping the face's own small mesh and nothing else (section 9.1), a pose, an animation (`play`), the clothes worn, or what it holds
 (`hold`, `release`; for that node only: the game file is not changed), and whether an item held in both hands is aimed
 (`aim(true)`, `aim(false)`; section 7.5). The library of bodies and heads, and a game file read from a file, are read once and shared.
 `runtime/character_demo.tscn` stands the saved characters in a row, walking on the spot.
@@ -2195,6 +2195,12 @@ character, every frame.
   its pose out; and Godot's bones are within 5 mm of the rules' in every clip.
 - The first time a clip plays in a session it is worked out, about 30 ms, and about 2 ms more for each further
   character: `GameCharacter.prepare_clips` does the first part while a level loads.
+- **A blink swaps a mesh** (owner, 2026-12: "Fix blinking next"). The eyes, lids, brows and mouth are a mesh of their
+  own on the skeleton (`LowpolyRig.face_instance`; the age lines stay with the head). A face the character has had
+  before is one mesh put in place of another: 0.006 ms, where the whole figure used to be made again (20 to 23 ms).
+  A face it has not had yet is made first, 2 to 13 ms: `GameCharacter.prepare_faces(["blink"])` does that while a level
+  loads. Up to 64 faces are kept for each character, until its clothes change. The whole figure with the new face is made
+  only if something asks for `figure`; `LowpolyRig.body_figure()` is everything but the face, at no cost.
 
 ## 10. Assets in this package
 

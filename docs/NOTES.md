@@ -6474,12 +6474,12 @@ for. But apparently we're not using the animation system, which is 75 times chea
 ## 4zzzzzzzzzzzzzzzzzz. Audit: what else Godot has that is not used (owner, 2026-12)
 The owner: "Once this conversion is done, we need to audit what other native features aren't being used." `core/`,
 `runtime/` and the busy parts of `editor/` were searched for hand-made versions of Godot's features, and measured where
-there is a cost (this container, headless). Not read line by line; the game's own project was not looked at. Nothing
-here is changed yet: which to do is the owner's.
+there is a cost (this container, headless). Not read line by line; the game's own project was not looked at. Which
+to do is the owner's; the first is done (below, 4zzzzzzzzzzzzzzzzzzz).
 
 | What | Now | Godot's way | Where it counts |
 |---|---|---|---|
-| A new face (blink, mouth, look): the figure is made again | 20 to 23 ms | swapping to a mesh made earlier: 0.002 ms | in play, every blink |
+| A new face (blink, mouth, look): the figure is made again | 20 to 23 ms; **done**, now 0.006 ms | swapping to a mesh made earlier: 0.002 ms | in play, every blink |
 | A character built from its shapes, in one go on the main thread | 211 to 226 ms | loading one kept as a Godot scene file: 1.5 ms (184 KB); or building on another thread (`WorkerThreadPool`) | in play, everybody who comes into the world |
 | Light on characters: worked out in our shader, fixed to the camera | unshaded: no lamp, sun or shadow of the game's falls on them | Godot's lights and materials | how characters look in the game |
 | Something else in a hand: the figure is made again | about as a new face (not measured on its own) | the item as its own mesh on a `BoneAttachment3D` | in play, drawing or putting away |
@@ -6498,6 +6498,26 @@ Looked at, and hand-made for a reason:
 - the 3D print file (STL): Godot does not write one.
 Already Godot's: skinning, swinging hair, glTF export, ZIP game files, the sign's many pixels (`MultiMesh`), sounds in
 space, and now the clips.
+
+## 4zzzzzzzzzzzzzzzzzzz. A blink swaps a mesh (owner, 2026-12)
+"Fix blinking next." The face (eyes, lids, brows, mouth) is a mesh of its own beside the body's. It shares no corner
+with anything else on any figure looked at, so taking it out changes no normal: 16 figures (four people in four poses
+and faces; round glasses, a gas mask, a beard) drawn before and after are the same picture, pixel for pixel.
+
+| | Before | Now |
+|---|---|---|
+| A face it has had before | 20 to 23 ms | 0.006 ms |
+| A face it has not had yet | 20 to 23 ms | 2 to 13 ms, or made ahead (`prepare_faces`) |
+
+- **What it costs:** one more thing for the graphics card to draw per character (its shadow is off: the head's is the
+  same). Building a character is as before.
+- `GameCharacter.figure` and `LowpolyRig.figure` are made when asked for after a new face (about 10 ms). Code that runs in
+  play asks `LowpolyRig.body_figure()`, which has the old face and everything else right.
+- `built` is still sent after a new face; the rig's `rebuilt` is not (its bones and body are as they were).
+- **Weak spots:** faces are kept for each character, not shared between people who look alike. Eyes that follow something
+  smoothly ask for a new face at every step, and each is made: turn them in a few steps. An eyelid name that does not
+  exist shows wide-open eyes and says nothing (`EyeLids.eye_state`; it was so before): the closed eye is "blink".
+- Nothing blinks by itself: the game calls it.
 
 ## 5. Still open, for the owner
 

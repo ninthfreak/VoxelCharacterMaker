@@ -84,7 +84,7 @@ func advance(delta: float) -> void:
 ## A clip as Godot's Animation for this figure, worked out if it has not played yet; null if there is none, or no figure.
 func animation(p_clip: String) -> Animation:
 	var c := Animations.clip(p_clip)
-	if c.is_empty() or rig == null or rig.figure == null:
+	if c.is_empty() or rig == null or rig.body_figure() == null:
 		return null
 	_keep_for(rig.clip_key())
 	var library := player.get_animation_library("")
@@ -131,7 +131,7 @@ func sampled() -> Dictionary:
 
 ## Tell Godot's player what play() asked for, if it has not been told.
 func _begin_if_waiting() -> void:
-	if _waiting and is_instance_valid(rig) and rig.figure != null:
+	if _waiting and is_instance_valid(rig) and rig.body_figure() != null:
 		_begin()
 
 
@@ -185,7 +185,7 @@ func _keep_for(key: Array) -> void:
 ## The figure was built again. The same legs, soles and hold (a blink): the player goes on as it was. Otherwise the clip
 ## goes on from where it was, on the new ones.
 func _on_rebuilt() -> void:
-	if rig.figure == null or _waiting or not player.is_playing():
+	if rig.body_figure() == null or _waiting or not player.is_playing():
 		return
 	if rig.clip_key() == _made_for:
 		player.advance(0.0)
