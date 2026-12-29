@@ -39,6 +39,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_as_met(t, ed)
 	_bringing_in(t, ed)
 	_changing(t, ed)
+	_strides(t, ed)
 	_moments(t, ed)
 	_removing(t, ed)
 	cleanup(ed)
@@ -282,6 +283,48 @@ static func _changing(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(_click_row(ed, ws, "March left") and ws.playing() and ws._animator.clip_name == "march_left",
 		"and a click on the clip plays it again")
 	TestArchetypeEditor._choose(ed, ws._pose_pick, Poses.REST)
+
+
+static func _strides(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("animations tab: how long a clip's strides are")
+	var ws := ed.animations
+	var folder := ProjectSettings.globalize_path(WORK)
+	var pick := ws._stride_pick
+	t.check(_click_row(ed, ws, "Walk") and pick.disabled and pick.tooltip_text == AnimationsWorkspace.BUILT_IN
+		and Workspace.option_value(pick) == "1.0", "a built-in clip's are as they are, and the menu says why")
+	t.check(_click_row(ed, ws, "Parade") and pick.disabled and pick.tooltip_text == AnimationsWorkspace.NO_STRIDES,
+		"so are those of a clip that goes nowhere", pick.tooltip_text)
+	ed.game_file.clips["stroll"] = FileAccess.get_file_as_string("res://assets/lowpoly/animations/walking.json")
+	MotionClips.read_again()
+	ws.refresh()
+	TestEditor._lay_out(ws)
+	t.check(_click_row(ed, ws, "Walking") and ws.chosen == "stroll" and not pick.disabled and pick.text == "60% longer"
+		and ws._about.text.contains("1.1"), "the starter walk's are 60% longer", ws._about.text)
+	var recorded: Array = JSON.parse_string(_clip_text("stroll"))["turns"]
+	var before := Animations.clip("stroll")
+	var chose := TestArchetypeEditor._choose(ed, pick, "1.0")
+	t.check(chose and not Animations.clip("stroll").has("stride") and not _clip_text("stroll").contains("stride")
+		and ws._about.text.contains("0.7") and ws.playing(), "As recorded: its file says nothing of strides", ws._about.text)
+	chose = TestArchetypeEditor._choose(ed, pick, "1.2")
+	t.check(chose and Animations.clip("stroll")["stride"] == 1.2
+		and TestMotion.numbers_apart(JSON.parse_string(_clip_text("stroll"))["turns"], recorded) < 1.5e-5,
+		"20% longer: the file keeps the turns as recorded")
+	TestArchetypeEditor._key(ed, KEY_Z, true)
+	t.check(not Animations.clip("stroll").has("stride") and pick.text == "As recorded", "Ctrl+Z: as recorded", pick.text)
+	TestArchetypeEditor._key(ed, KEY_Z, true)
+	t.check(TestMotionFit._clips_apart(Animations.clip("stroll"), before) < 0.01 and pick.text == "60% longer", "and once more: 60% longer", pick.text)
+	ed.redo()
+	t.check(pick.text == "As recorded" and not Animations.clip("stroll").has("stride"), "redone")
+	# a motion file brought in again; the march goes nowhere, so its strides are set here in its file
+	MotionClips.write("march", MotionClips.strided(Animations.clip("march"), 1.4))
+	ws.bring_in(PackedStringArray([folder + "/march.dae"]))
+	var again := Animations.clip("march")
+	t.check(ws._said.text.contains("again") and float(again.get("stride", 1.0)) == 1.4 and again["turns"] != again["recorded"][0]
+		and pick.text == "40% longer" and pick.disabled, "a motion file brought in again keeps its clip's strides", ws._said.text)
+	MotionClips.write("march", MotionClips.strided(again, 1.0))
+	MotionClips.remove("stroll")
+	ws.refresh()
+	TestEditor._lay_out(ws)
 
 
 ## Where a time is on the timeline: on the ruler (row -1), the moments' row (0) or the feet's (1).

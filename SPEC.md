@@ -1885,13 +1885,22 @@ Features (roughly in priority order):
     again replaces its clip and keeps its name. A file named as a built-in clip, or as another file's clip is
     ("idle.dae" beside "idle (2).dae"), gets a number ("idle_2", "Idle 2").
     A file that cannot be fitted is left out, and the line under the button says which and why.
-  - **A clip has five things to set**: its Name (what the editor shows; the id, shown beside "The game plays it
+  - **A clip has six things to set**: its Name (what the editor shows; the id, shown beside "The game plays it
     as", does not change), Loops (found from whether the file ends where it starts; a box to tick if that guess is
     wrong), Facing ("As its file has it" or "Hips ahead": many motion files hold a stance, the hips turned and the
     head ahead, and some travel sideways, so the file's facing is kept unless the owner says otherwise),
+    Strides (below),
     Over another (what it moves when the game plays it over another clip: the upper body, the left arm or the right arm;
     choosing one shows it over a walk), and its moments (below). Undo reaches each of these. Remove asks first: a clip
     brought in or removed is not undone.
+  - **Strides** (owner, 2026-12, who approved the look from a video): As recorded, or 20, 40, 60 or 80% longer. The legs are
+    short, so at the recorded length a walk and a run looked right only at 1 and 2.5 m/s, too slow to play; longer strides
+    carry the figure further in the same time. The thighs swing that much further, the arms by half as much more, a
+    run leaves the ground higher, and each foot keeps its tilt to the ground (`MotionClips.strided`). The clip's file keeps
+    the turns as recorded and says the stride (`"stride": 1.6`, up to 1.8; nothing for as recorded), so it can always be
+    set back. Grayed out, with the reason, for a built-in clip and for one that does not travel. The starter walking
+    and running have 60% longer strides: the traveler goes 1.13 m a cycle walking (0.77 as recorded) and 1.90
+    running (1.31).
   - **Under the view: Play or Pause, Watch (by itself, or over a walk), and the clip's timeline** (owner, 2026-12). A click
     on the Moments row makes a moment there and its name is typed at once; dragged, it moves, and the figure stands as it
     does then; Delete takes it out. The Feet row shows when each foot comes down, which is worked out and not edited. A
@@ -2236,7 +2245,8 @@ character, every frame.
 - **Characters are built on another thread** (owner, 2026-12: "Build in background"), by Godot's `WorkerThreadPool`
   (`runtime/figure_builder.gd`). `GameCharacter.setup_later`, `setup_rolled_later`, `wear_later` and `wear_outfit_later`
   do what `setup` and its like do, without the wait: the person, or the new clothes, are there about a fifth of a second
-  later (`built` is sent; `waiting` till then). Till then the node shows what it showed. What the game asks of a
+  later (`built` is sent, as for any figure built or dressed, and never for a new face or something in a hand;
+  `waiting` till then). Till then the node shows what it showed. What the game asks of a
   character meanwhile is done once it is there. Two are worked out at once at most, the rest wait their turn, one is
   shown a frame. The main thread's share is 3 to 5 ms a person, where it was about 200. `setup` still builds on the spot;
   `FigureBuilder.finish()` waits for everybody, for a loading screen.
@@ -2248,7 +2258,8 @@ character, every frame.
   of their own, so taking, dropping, carrying or aiming something builds nothing else again (`LowpolyRig.show_held`).
   - `hold`, `release`, `carry`, `aim` and `shoulder` act on the spot, in 1 to 10 ms, but the first time for a body: an
     item in both hands then takes about 0.03 s more, one over the shoulder 0.015 s, aiming one about 1.1 s.
-  - `hold_later`, `shoulder_later` and `aim_later` do that on another thread and show it when it is ready.
+  - `hold_later`, `shoulder_later` and `aim_later` do that on another thread and show it when it is ready
+    (`held` is sent).
     `prepare_holds(ids)` does it ahead: call it when somebody is given a rifle, and the first shot does not wait.
 - **One thing put on or taken off** (owner, 2026-12: "Build put on, take off"), for that character there: the saved
   character and the game file are not changed. `put_on(id, palette)`, `take_off(id)`, `is_wearing(id)`;

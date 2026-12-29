@@ -86,6 +86,8 @@ static func _start() -> void:
 		if not job.wanted():
 			continue
 		job.request = job.who._request()
+		if not job.holds.is_empty():                 # the clothes may be others by now
+			job.dressed = job.who._dressed
 		job.flat = job.who.rig.flat_shading
 		job.landed = false
 		GameColors.names()                           # its list is made before anybody else reads it

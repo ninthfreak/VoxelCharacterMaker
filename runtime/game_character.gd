@@ -34,6 +34,7 @@ extends Node3D
 ##   set_mask("gas"), set_glasses("round")   a mask or glasses put on, or "none"
 ##   hold("short_sword", "R")          a held item in the right hand ("L" the left); the clothes are not dressed again
 ##   release("R")                      empty that hand
+##   hold_later, aim_later, shoulder_later   without a wait: `held` is sent when it is in the hands
 ##   aim(true)                         aim what is held in both hands (a rifle) at what is straight ahead of where
 ##                                    the character stands; aim(false) carries it again
 ##   sit_on(spot)                     sit on an object's seat: the character is put under the spot's node (the
@@ -48,7 +49,11 @@ extends Node3D
 ## The low-poly library (the bodies and heads) is read once and shared by every GameCharacter; so is a game file read
 ## from a file.
 
+## A figure is there: built, dressed, or with a mask or glasses on or off, at once or by a _later call. Not for a new face,
+## nor for something in a hand. What a handler does to this character at once (hold, put_on) is not told of again.
 signal built
+## What was asked for with hold_later, aim_later or shoulder_later is in the hands.
+signal held
 ## A moment in a clip this character plays: "foot_L" or "foot_R" as a foot comes down (worked out for every clip), or one
 ## the clip has by name ("hit"). For a sound, dust, a shot (RigAnimator.moment).
 signal moment(what: String, clip_name: String)
@@ -111,7 +116,10 @@ var waiting: bool:
 		return _job != null
 var _job: FigureBuilder.Job = null
 var _somebody_else := false                          # _job is another person than the one shown
-var _seat: Node3D = null                             # sat down on it before there was a figure to seat
+var _seat: Node3D = null                             # the spot it was sat on, and where that put it
+var _seat_at := Transform3D.IDENTITY
+var _held_later := false                             # `held` is to be sent
+var _telling: Array[StringName] = []                 # signals being sent (_tell)
 
 var _dressed: Array = []
 ## The faces made so far for this dressing, each a small mesh: "lids|mouth|look|flat" -> ArrayMesh. A face shown again is
@@ -123,10 +131,10 @@ const FACES_KEPT := 64
 var _hands: Dictionary = {}
 var _hands_of: Array = []
 var _shown_held: Array = [[], [], false]             # what the figure shown holds, carries, aims (_shown_request)
-var _prepare: Array = []                             # prepare_holds, asked before there was a figure
-## cycle_distance's answers for the dressing they were worked out on (_dressed: the legs, the scale)
-var _distances: Dictionary = {}
-var _distances_of: Array = []
+var _prepare: Array = []                             # prepare_holds' calls, asked before there was a figure
+## Animations.cycle_travel's answers for the dressing they were worked out on (_dressed: the legs)
+var _travels: Dictionary = {}
+var _travels_of: Array = []
 
 static var _library: LowpolyLibrary = null
 static var _game_files: Dictionary = {}
@@ -253,7 +261,6 @@ func _show_face() -> void:
 		return
 	rig.show_face(_face_now(), func() -> LowpolyFigure:
 		return LowpolyAssembler.face_on(library(), _dressed, _shown_request()))
-	built.emit()
 
 
 ## The face to show: the expression, or in the middle of a blink the same mouth under shut eyes (where they look does
@@ -322,14 +329,21 @@ func set_pose(p_pose: String) -> void:
 func sit_on(spot: Node3D) -> void:
 	_put_under(spot)
 	set_pose(Poses.SITTING)
-	_seat = spot if rig == null or rig.body_figure() == null else null
+	_seat = spot
+	_be_seated()
+
+
+## Its seat on the spot. Again for each figure it is built as while it sits there (_show): another body sits otherwise.
+func _be_seated() -> void:
 	transform = Transform3D(Basis.IDENTITY, -ObjectShape.seat_point(rig.body_figure() if rig != null else null))
+	_seat_at = transform
 
 
 ## Stand at a spot of an object: put under it, facing its way, its feet on it, at rest.
 func stand_at(spot: Node3D) -> void:
 	_put_under(spot)
 	set_pose(Poses.REST)
+	_seat = null
 	transform = Transform3D.IDENTITY
 
 
@@ -376,21 +390,26 @@ func cycle_distance(clip_name: String) -> float:
 	var f: LowpolyFigure = rig.body_figure() if rig != null else null
 	if f == null:
 		return 0.0
-	if not is_same(_dressed, _distances_of):          # a new face keeps the legs: worked out again only when dressed
-		_distances = {}
-		_distances_of = _dressed
-	if not _distances.has(clip_name):
-		_distances[clip_name] = Animations.cycle_distance(clip_name, f) * f.scale   # the rig draws it f.scale big
-	return float(_distances[clip_name])
+	return Animations.distance_of(Animations.clip(clip_name), _travel_of(clip_name, f)) * f.scale   # the rig draws it f.scale big
+
+
+## Animations.cycle_travel, kept: about 40 ms (a container's processor) the first time.
+func _travel_of(clip_name: String, f: LowpolyFigure) -> PackedFloat64Array:
+	if not is_same(_dressed, _travels_of):            # a new face keeps the legs: worked out again only when dressed
+		_travels = {}
+		_travels_of = _dressed
+	if not _travels.has(clip_name):
+		_travels[clip_name] = Animations.cycle_travel(clip_name, f)
+	return _travels[clip_name]
 
 
 ## Which way a cycle carries it: Vector2(to its left, forward), meters. A keyed clip goes straight ahead; a clip
-## from a motion file may be a sidestep (Animations.cycle_travel).
+## from a motion file may be a sidestep (Animations.cycle_travel). Worked out once per figure, as cycle_distance.
 func cycle_travel(clip_name: String) -> Vector2:
 	var f: LowpolyFigure = rig.body_figure() if rig != null else null
 	if f == null:
 		return Vector2.ZERO
-	var v := Animations.cycle_travel(clip_name, f)
+	var v := _travel_of(clip_name, f)
 	return Vector2(v[0], v[1]) * f.scale
 
 
@@ -414,7 +433,7 @@ func hold(item_id: String, side: String = RegionMap.SIDE_RIGHT, palette: String 
 
 
 ## hold, without ever a wait: where the hold has to be worked out first, that is done on another thread (FigureBuilder)
-## and the item is there a moment later, when `built` is sent.
+## and the item is there a moment later, when `held` is sent.
 func hold_later(item_id: String, side: String = RegionMap.SIDE_RIGHT, palette: String = "") -> bool:
 	if not _take(item_id, side, palette):
 		return false
@@ -498,7 +517,8 @@ func aim_later(on: bool = true) -> void:
 ## somebody is given a rifle, say.
 func prepare_holds(item_ids: Array = [], side: String = RegionMap.SIDE_RIGHT) -> void:
 	if not _can_change():
-		_prepare = [item_ids, side]                  # once there is a figure
+		if not _prepare.has([item_ids, side]):
+			_prepare.append([item_ids, side])        # once there is a figure
 		return
 	var wanted: Array = []                           # [item, side]
 	for id: String in item_ids:
@@ -558,7 +578,23 @@ func _held_changed() -> void:
 		_hands[key] = rig.hands_mesh(held)
 	rig.show_held(held, _hands[key], func() -> LowpolyFigure:
 		return LowpolyAssembler.face_on(library(), _dressed, _shown_request()))
-	built.emit()
+	_tell_held()
+
+
+## What was asked for with hold_later and its like is there, by itself or on a figure built since.
+func _tell_held() -> void:
+	if _held_later:
+		_held_later = false
+		_tell(held)
+
+
+## A signal sent, but not from inside its own sending: a handler that changes this character would call itself for ever.
+func _tell(what: Signal) -> void:
+	if what.get_name() in _telling:
+		return
+	_telling.append(what.get_name())
+	what.emit()
+	_telling.erase(what.get_name())
 
 
 func _hands_name(of: LowpolyFigure) -> String:
@@ -566,6 +602,7 @@ func _hands_name(of: LowpolyFigure) -> String:
 
 
 func _change_later() -> void:
+	_held_later = true
 	if definition == null or not _can_change() or (waiting and _job.holds.is_empty()):
 		return                                       # whoever is on the way will have it
 	var job := FigureBuilder.Job.new()
@@ -854,7 +891,10 @@ func _dress_later(somebody_else: bool) -> bool:
 
 ## Whether a figure being built is still the one wanted (FigureBuilder).
 func is_waiting_for(job: FigureBuilder.Job) -> bool:
-	return _job == job or (not job.holds.is_empty() and is_same(job.dressed, _dressed))      # prepare_holds: this body yet
+	if _job == job:
+		return true
+	return not job.holds.is_empty() and not _dressed.is_empty() \
+		and (job.dressed[0] as LowpolyFigure).body_id == (_dressed[0] as LowpolyFigure).body_id      # prepare_holds: this body yet, in any clothes
 
 
 ## The figure is there (FigureBuilder). If the game changed something about the character meanwhile it is worked out once
@@ -880,13 +920,7 @@ func take_built(job: FigureBuilder.Job) -> void:
 	if changed.is_empty():
 		_show(job.request, job)
 		return
-	set_block_signals(true)                          # `built` once, with the face it has now
-	_show(job.request, job)
-	set_block_signals(false)
-	lids = now[0]
-	mouth = now[1]
-	look = now[2]
-	_show_face()
+	_show(job.request, job, now)
 
 
 func _make_rig() -> void:
@@ -910,7 +944,8 @@ func _make_rig() -> void:
 	add_child(_blinker)
 
 
-func _show(request: CharacterRequest, job: FigureBuilder.Job = null) -> bool:
+## Show the figure of a request, made ahead or not; `face`: the lids, mouth and look it has by now, if others.
+func _show(request: CharacterRequest, job: FigureBuilder.Job = null, face: Array = []) -> bool:
 	var made := job.figure if job != null else LowpolyAssembler.face_on(library(), _dressed, request)
 	for warning in made.warnings:
 		push_warning("%s: %s" % [definition.id, warning])
@@ -933,14 +968,19 @@ func _show(request: CharacterRequest, job: FigureBuilder.Job = null) -> bool:
 		_wait()
 	if not playing and not animation.is_empty():
 		animator.play(animation, 0.0)
-	if is_instance_valid(_seat) and get_parent() == _seat and pose == Poses.SITTING:      # it still sits there
-		transform = Transform3D(Basis.IDENTITY, -ObjectShape.seat_point(rig.body_figure()))
-	_seat = null
-	if not _prepare.is_empty():
-		var ahead := _prepare
-		_prepare = []
-		prepare_holds.callv(ahead)
-	built.emit()
+	if is_instance_valid(_seat) and get_parent() == _seat and pose == Poses.SITTING and transform == _seat_at:
+		_be_seated()                                 # it still sits there, and the game has not moved it
+	var ahead := _prepare
+	_prepare = []
+	for call: Array in ahead:
+		prepare_holds.callv(call)
+	if not face.is_empty():
+		lids = face[0]
+		mouth = face[1]
+		look = face[2]
+		_show_face()
+	_tell(built)
+	_tell_held()
 	return true
 
 

@@ -69,12 +69,13 @@ static func _type(ed: CharacterEditor, text: String) -> void:
 		ed.get_viewport().push_input(up)
 
 
-static func _key(ed: CharacterEditor, code: Key) -> void:
+static func _key(ed: CharacterEditor, code: Key, ctrl: bool = false) -> void:
 	for pressed in [true, false]:
 		var key := InputEventKey.new()
 		key.keycode = code
 		key.physical_keycode = code
 		key.pressed = pressed
+		key.ctrl_pressed = ctrl
 		ed.get_viewport().push_input(key)
 
 

@@ -6763,3 +6763,93 @@ Carried from `SPEC.md` section 13, plus what building raised:
     different versions, since an upgrade crosses sections. Do not offer it again unasked. Found on the way, not
     touched: no tab makes a face accessory (`features` in the file), so the Character tab's Face accessory menu is
     always grayed out.
+
+## 4zzzzzzzzzzzzzzzzzzzzzzzzzz. A second review round: what it found (owner, 2026-12)
+
+The owner: "Do a check for bugs and oversights with existing work." Read and tried: everything made since the first round
+(`cccde96..31f40f4`). Two reviewers who had not written it, and rough handling of characters in play. Each finding
+below was run again before it was written down. **1 to 8 are fixed** (owner: "Fix 1 to 8"; how is at the end); the rest
+wait for the owner. Times are a container's.
+
+What the game copies:
+1. Clothes put on can free what the game hung on a bone, if the hair is long or shoulder length: `_skeleton_key`
+   (`lowpoly_rig.gd`) holds the hair's hanging points, which bulky clothes move, so the skeleton is made again. Long hair:
+   tunic, suspenders, robe top, cloak, suit jacket, tailcoat; shoulder length: cloak.
+2. `built` is sent after every face and hold too: a handler of it that calls `set_expression` or `hold` calls itself
+   until the stack overflows (681 deep).
+3. `setup_later`, `play("walk")`, then `sit_on`, `set_pose` or `stop` before they are there: they walk all the same
+   (`RigAnimator.stop` leaves `_waiting`).
+4. A clip played again while the old one blends out sends a moment twice ("hit" at 0.5 s, played again at 0.4 s):
+   `on_moment` goes by the clip's name, the same for both. `play_over` too.
+5. A moment at 0 s is not heard when the clip starts from a pose: a character's first clip, one after a clip that ended,
+   and `play_over` over a pose.
+6. `prepare_holds` is lost without a word when it is asked twice before the figure is there (the last one counts), or the
+   clothes change while it waits its turn: the first aim then stalls the game 0.7 to 1.1 s.
+7. `cycle_travel` takes 38 ms at every call; `cycle_distance` is kept, it is not.
+8. Another person built on a node that sits keeps the old body's seat height: 2 to 16 cm off.
+9. In both hands, sitting: the item goes through the thighs, and through a skirt; sneaking, through the legs. The carry
+   was tried in a walk only. Aimed while sitting, the whole body turns sideways on the seat.
+10. Over the shoulder, an item made lying along x or y is held crosswise at the chest: `over_place` takes z for the way it
+   is long. `low_place` finds it.
+
+The editor:
+11. Loops off, then undone, on a clip that travels: `travels` stays false, so `cycle_distance` is 0 and a footstep
+   moves; the file is saved so (`MotionClips.with_settings`).
+12. A name undone comes back when the box is left, and can go to another clip: Enter ends typing but the box keeps the
+   focus, and `refresh` goes by `has_focus()`. Seen for clips and held items; the same line is in the archetype, object,
+   object clip, spot, piece and character panels (read, not run).
+13. A motion file brought in again loses Loops and Facing; SPEC section 8 says it keeps what was set.
+14. A clip changed and then removed: Ctrl+Z names that change in the menu and undoes the edit before it.
+15. A moment dragged past another, undone: the other one is chosen, and Delete takes that.
+16. A click on a moment, nothing moved, marks the game edited (and writes the clip, 70 ms).
+17. Delete does nothing just after a moment is named: Enter gives the keyboard to nobody.
+18. Two PNGs whose names come to one id ("oak plank", "oak_plank"): the last wins, the first is not mentioned.
+19. Files dropped on the Materials page that are not PNGs are passed over without a word.
+
+Small:
+20. Somebody else asked for in the middle of a blink: the one shown keeps their eyes shut till the other is there.
+21. At speed 0 or less a clip that plays once never ends, and nothing says so.
+22. `play` of a clip there is not is remembered in `animation`: its error is logged again at every dressing. An item too
+   short for the shoulder warns at every change too.
+23. SPEC section 8 says in one place that a clip's rename is undone and in the next that it is not. It is.
+
+**Sound**: 264 characters after random clothes, holds, aims, masks, faces and swaps, many of them later on another thread,
+each the same as one built afresh; making and freeing characters leaks nothing; quitting while one is worked out;
+clips, their moments and settings through save and open; odd items and grips (no search fails); the game itself, with this
+code copied in, starts and runs 400 frames without an error.
+**Not looked at**: Python geometry, the child, how light falls (read only), speed beyond what is above.
+
+**How 1 to 8 were fixed** (`tests/test_rough.gd`: 18 of its checks fail on the code before):
+1. The hair's bones are out of the skeleton's key. Where only they differ they are moved on the skeleton there is, their
+   binds with them, and the hair gets a spring of its own (`LowpolyRig._rehang`): the hair starts to swing anew.
+2. `built` is sent for a figure that was built or dressed, or got a mask or glasses, and no more for a face or a hand. A
+   new signal, `held`, is sent when what `hold_later`, `aim_later` or `shoulder_later` asked for is in the hands. Neither
+   is sent from inside its own handler, so one that dresses the character does not call itself.
+3. `RigAnimator.stop` calls off a clip that has not begun.
+4. A clip played again blends from the pose the figure has, as from a stopped one, not from the clip still moving: one of
+   it plays. Over another clip, the one that blends out is filtered off (Godot's own filter), so it tells of nothing.
+5. A moment at 0 is put a thousandth of a second in (`ClipBaker._calls`).
+6. Every call of `prepare_holds` is kept, and it is wanted as long as the body is the same one, whatever it wears.
+7. `cycle_travel` is kept as `cycle_distance` was, both from the one answer: 38 ms once, then 0.01.
+8. The spot it sat on is remembered, and each figure built is put on it by its own seat, unless the game has moved it.
+
+## 4zzzzzzzzzzzzzzzzzzzzzzzzzzz. Longer strides (owner, 2026-12)
+
+The owner, who wrote the rule and approved the look from a video: at the recorded length the walk and run look right only at 1
+and 2.5 m/s, too slow to play; longer strides let the character go faster without the legs going round faster.
+`MotionClips.strided` (a clip's optional `"stride"`, 1 to 1.8), the Animations tab's Strides menu, and 1.6 on the starter
+walking and running. SPEC.md section 8.
+
+- On the traveler, meters a cycle: walking 0.77 to 1.13, running 1.31 to 1.90, in the same 1.03 and 0.70 s. At their own
+  pace that is 1.09 and 2.71 m/s. The walk's right foot comes down one key later (0.77 s, was 0.73).
+- In memory `turns` and `ground` are the stretched ones, so everything that plays or measures a clip needs to know
+  nothing of strides; `recorded` holds what the file has. A stride is always worked out from `recorded`.
+- A clip read and written again may differ from its file in the fifth decimal of a turn (the turn is made one whole turn
+  long as it is read). It was so before.
+- A motion file brought in again keeps the stride. (Loops and Facing are still lost: finding 13 of the second review.)
+- A game file saved before has its own copies of the starter clips, without the stride: it is set there on the tab.
+
+Weak spots, known to the owner and left:
+- The landing foot dips up to 2.5 cm into the floor for a frame or two (about 1 cm before).
+- Short bodies' legs still go round about half as fast again as the others'.
+- Past about 6 m/s the run's legs are too quick again.

@@ -10,6 +10,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_cleanup()                                       # what a run that was stopped left behind
 	_turns(t)
 	_files(t)
+	_strides(t)
 	_playing(t, library)
 	_cleanup()
 
@@ -175,6 +176,9 @@ static func _files(t: TestReport) -> void:
 		"a key that does not say how it stands": func(d: Dictionary) -> void: (d["ground"] as Array).pop_back(),
 		"no keys": func(d: Dictionary) -> void: d["turns"] = []; d["ground"] = [],
 		"a turn of no length": func(d: Dictionary) -> void: d["turns"][0] = [0, 0, 0, 0, 0, 0, 0, 1],
+		"strides shorter than recorded": func(d: Dictionary) -> void: d["stride"] = 0.9,
+		"strides more than 1.8 times as long": func(d: Dictionary) -> void: d["stride"] = 1.81,
+		"a stride that is no number": func(d: Dictionary) -> void: d["stride"] = "long",
 	}
 	t.check(not MotionClips.from_data(good).is_empty(), "the made-up clip's own text is a clip")
 	for what in bad.keys():
@@ -206,6 +210,57 @@ static func _files(t: TestReport) -> void:
 				broken.append("%s (not an id)" % file)
 	t.check(broken.is_empty(), "every file in assets/lowpoly/animations is a clip (%d of them)" % MotionClips.names().size(),
 		", ".join(broken))
+
+
+## A clip with longer strides (MotionClips.strided): the starter walk and run, which have them.
+static func _strides(t: TestReport) -> void:
+	t.group("motion clips: longer strides")
+	var who := TestLater._somebody()
+	who.setup(GameFile.create_default(), "traveler")
+	var figure := who.rig.body_figure()
+	var carries := {"walking": [0.77, 1.13], "running": [1.31, 1.90]}
+	for id: String in carries:
+		var c := MotionClips.clip(id)
+		var plain := MotionClips.strided(c, 1.0)
+		var on_file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/lowpoly/animations/%s.json" % id))
+		var kept: Dictionary = JSON.parse_string(MotionClips.to_text(c))
+		t.check(numbers_apart(kept["turns"], on_file["turns"]) < 1.5e-5 and kept["ground"] == on_file["ground"] and kept["stride"] == 1.6
+			and plain["turns"] == c["recorded"][0] and plain["turns"] != c["turns"],
+			"%s: its file keeps the turns as recorded, and says its strides are 1.6 times as long" % id)
+		var goes := [Animations.cycle_travel(plain, figure)[1], Animations.cycle_travel(c, figure)[1]]
+		t.check(absf(goes[0] - carries[id][0]) < 0.01 and absf(goes[1] - carries[id][1]) < 0.01 and c["length"] == plain["length"],
+			"it carries the figure further in the same time", "%.3f m, %.3f as recorded" % [goes[1], goes[0]])
+		t.check(not plain.has("stride") and not plain.has("recorded") and not MotionClips.to_text(plain).contains("stride"),
+			"as recorded there is nothing to say")
+		# one stride after another is the same as that one at once, and put back it is the recording
+		var again := MotionClips.strided(MotionClips.strided(c, 1.2), 1.6)
+		var undone := MotionClips.with_settings(plain, MotionClips.settings(c))
+		t.check(again == c and MotionClips.with_settings(c, {"stride": 1.0}) == plain and undone["turns"] == c["turns"]
+			and MotionClips.to_text(undone) == MotionClips.to_text(c), "set, set again and put back: nothing is lost")
+		# turned round and stretched, or stretched and turned round
+		var one := MotionClips.turned(c, 40.0)
+		var other := MotionClips.strided(MotionClips.turned(plain, 40.0), 1.6)
+		t.check(TestMotionFit._clips_apart(one, other) < 0.05
+			and MotionClips.to_text(one) == MotionClips.to_text(other), "turned round, the recorded keys are too")
+		var foot: int = (c["parts"] as Array).find("foot_L")
+		var most := 0.0
+		for k in (c["turns"] as Array).size():
+			most = maxf(most, _apart(_foot_turn(c["turns"][k], c["parts"], foot), _foot_turn(plain["turns"][k], c["parts"], foot)))
+		t.check(most < 0.05, "each foot keeps its tilt under the hips", "%.3f degrees off at most" % most)
+	who.free()
+
+
+## How far apart the numbers of two clips' files are, at most (a turn read and written again may differ in its last place).
+static func numbers_apart(a: Array, b: Array) -> float:
+	var most := INF if a.size() != b.size() else 0.0
+	for k in mini(a.size(), b.size()):
+		for i in (a[k] as Array).size():
+			most = maxf(most, absf(float(a[k][i]) - float(b[k][i])))
+	return most
+
+
+static func _foot_turn(key: Array, parts: Array, foot: int) -> Quaternion:
+	return (key[parts.find("thigh_L")] as Quaternion) * (key[parts.find("shin_L")] as Quaternion) * (key[foot] as Quaternion)
 
 
 static func _playing(t: TestReport, library: LowpolyLibrary) -> void:

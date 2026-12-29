@@ -16,7 +16,7 @@ extends Workspace
 ##
 ## What can be changed of a brought-in clip, each put in the game file at once (unsaved until File > Save): its name;
 ## whether it loops; which way it faces (as its file has it, or turned so that the hips face ahead: a sneak along a
-## wall is recorded with the body turned right round); what it moves when the game plays it over another clip (the upper
+## wall is recorded with the body turned right round); how long its strides are; what it moves when the game plays it over another clip (the upper
 ## body or one arm); its moments; and it can be removed. Undo reaches all of these but bringing in and removing, so
 ## removing one asks first.
 ##
@@ -36,6 +36,9 @@ const LOOP_TIP := "On: the clip runs from its end back into its start, over and 
 	+ "and holds its last moment (a jump)."
 const FACING_TIP := "As its file has it: the clip faces as the motion file does; a stance may have the hips turned " \
 	+ "and the head ahead.\nHips ahead: the whole clip is turned so that the hips, on average, face ahead."
+const STRIDES_TIP := "How long its strides are, beside those of its motion file. Longer ones carry the figure faster over the " \
+	+ "ground,\nwithout the legs going round faster: the clip takes as long as before."
+const NO_STRIDES := "This clip does not carry the figure over the ground, so it has no strides to lengthen."
 const BODY_TIP := "A motion file downloaded without its body has no rest pose: the fit needs the body it was made " \
 	+ "for,\na .dae file with the body (the skin) in it. Chosen once and remembered. Mixamo: the character " \
 	+ "downloaded \"with skin\"."
@@ -70,6 +73,7 @@ var _id_box: LineEdit = null
 var _name: LineEdit = null
 var _loop_box: CheckBox = null
 var _facing_pick: OptionButton = null
+var _stride_pick: OptionButton = null
 var _about: Label = null
 var _remove: Button = null
 var _bring: Button = null
@@ -146,6 +150,10 @@ func _build() -> void:
 	row(body, "Loops", _loop_box)
 	_facing_pick = picker(body, "Facing", ["file", "ahead"], ["As its file has it", "Hips ahead"],
 		func(value: String) -> void: _set_facing(value))
+	_stride_pick = picker(body, "Strides", MotionClips.STRIDES.map(func(s: float) -> String: return str(s)),
+		MotionClips.STRIDES.map(func(s: float) -> String:
+			return "As recorded" if s == 1.0 else "%d%% longer" % roundi((s - 1.0) * 100.0)),
+		func(value: String) -> void: _set_stride(value.to_float()))
 	_moves_pick = picker(body, "Over another", RigAnimator.MOVES.keys(),
 		["Moves the upper body", "Moves the left arm", "Moves the right arm"], func(value: String) -> void: _set_moves(value))
 	_about = Label.new()
@@ -298,6 +306,13 @@ func _refresh_chosen() -> void:
 	select_value(_facing_pick, "file" if is_zero_approx(float(c.get("turned", 0.0))) else "ahead")
 	_facing_pick.disabled = not file
 	_facing_pick.tooltip_text = FACING_TIP if file else BUILT_IN
+	var stride := float(c.get("stride", 1.0))        # a file made by hand may have one between two of the menu's
+	var nearest := MotionClips.STRIDES.duplicate()
+	nearest.sort_custom(func(a: float, b: float) -> bool: return absf(a - stride) < absf(b - stride))
+	select_value(_stride_pick, str(nearest[0]))
+	var travels := bool(c.get("travels", false))
+	_stride_pick.disabled = not (file and travels)
+	_stride_pick.tooltip_text = BUILT_IN if not file else (STRIDES_TIP if travels else NO_STRIDES)
 	_remove.disabled = not file
 	_remove.tooltip_text = "Remove this clip: it is taken out of the game file, and the game can no longer play it. The motion " \
 		+ "file it came from is not touched." if file else BUILT_IN
@@ -682,6 +697,14 @@ func _set_facing(value: String) -> void:
 	_store("Turn %s" % String(c["label"]), out)
 
 
+## How long its strides are, beside those recorded (MotionClips.strided).
+func _set_stride(stride: float) -> void:
+	if _guard > 0 or not _is_file(chosen):
+		return
+	var c := Animations.clip(chosen)
+	_store("Set the strides of %s" % String(c["label"]), MotionClips.strided(c, stride))
+
+
 ## What the clip moves over another; it is then watched so.
 func _set_moves(value: String) -> void:
 	if _guard > 0 or not _is_file(chosen):
@@ -842,7 +865,7 @@ func bring_in(paths: PackedStringArray) -> int:
 		if got.is_empty():
 			failed.append("%s: %s" % [path.get_file(), MotionFit.last_error])
 			continue
-		var c := _settled(got["clip"])
+		var c := _settled(MotionClips.strided(got["clip"], float(was.get("stride", 1.0))))
 		if not was.is_empty():                       # what was set of it by hand stays, as its name does
 			var kept := MotionClips.settings(was)
 			c["moves"] = kept["moves"]
