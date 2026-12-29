@@ -96,6 +96,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   need the software Vulkan driver (README, "Looking at it").
 - Asset files use the axes in SPEC.md §2 (x across, y depth with front at -y, z up, 24 units per meter); convert to
   Godot space only through `FigureAxes` (`core/figure_axes.gd`).
+- **Things people hold are made at real-world size** (owner, 2026-12: "We have a decided scale in this game, and rifles
+  have real world average sizes"): 24 units are 1 m, so a 1.1 m rifle is 26 units. A stand-in made for a test or a
+  picture too: look the real length up first.
 - The rules are made in Python first (`lowpoly/`) and built the same way in GDScript (`core/lowpoly/`), in full
   precision (`Vec64`); `tests/test_lowpoly.gd` holds Godot to the Python's corners through
   `tests/lowpoly_expected.json`. A change to a rule is made in both, and the expected file regenerated.
@@ -141,6 +144,11 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   SPEC.md section 9). The fit makes no shape, so it has no Python twin. A clip's id is its file's name and never
   changes after: the game's code asks for it. The starter clips are in `assets/lowpoly/animations/`; a new game
   starts with them.
+- **How things are carried** (owner, 2026-12; SPEC.md section 7.5): an item with a second grip hangs level across the
+  thighs in both hands, as in a dead lift; any held item can go over the shoulder in one hand
+  (`GameCharacter.shoulder`), never only rifles. Each is one rule for every item and every body
+  (`HeldItemShape.both_hands`, `over_shoulder`): the item is placed first, then the arms are found. An item is not turned
+  by hand to suit a carry.
 - **Blocks** (owner, 2026-12; SPEC.md section 7.9): the game's world is made of blocks, each a shape of a few parts
   in a 1 m cell, made on the Blocks tab and exported as a `.glb` file each under PrismCraft's contract
   (`core/block_glb.gd`, whose validator is PrismCraft's, copied as it was). A block is a bare shape: shape and

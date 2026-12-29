@@ -19,7 +19,7 @@ extends Workspace
 ## on the head)". A hat is worn, not held, so its Grip and Hang pages are grayed out; its own page is Fit, where the
 ## view shows it on a stand-in head and a drag sets how low it sits. A held item's Fit page is grayed out in turn.
 ##
-## Show: the item alone, in a character's right or left hand, aimed (an item held in both hands), or hanging at one
+## Show: the item alone, in a character's right or left hand, over that shoulder, aimed (an item held in both hands), or hanging at one
 ## of its carry spots, in any pose; a hat alone or on the character's head. What does not apply to the item chosen is
 ## grayed out in the menu, and the choice made is kept: a hat shown in a hand is shown on the head, a held item shown
 ## on the head in the right hand, and an item held in one hand shown aimed in that hand.
@@ -32,11 +32,17 @@ const SHOW_HEAD := "head"
 ## Aimed (HeldItemShape.aimed; GameCharacter.aim), held in the right or left hand: an item held in both hands only.
 const SHOW_AIM_RIGHT := "aim_R"
 const SHOW_AIM_LEFT := "aim_L"
-const SHOWS: Array[String] = [SHOW_ITEM, SHOW_RIGHT, SHOW_LEFT, SHOW_AIM_RIGHT, SHOW_AIM_LEFT, "hip_L", "hip_R", "back",
-	SHOW_HEAD]
+## Over the right or left shoulder, in that hand (HeldItemShape.over_shoulder; GameCharacter.shoulder): any held item.
+const SHOW_OVER_RIGHT := "over_R"
+const SHOW_OVER_LEFT := "over_L"
+## The hand each of these is in.
+const HANDS := {SHOW_RIGHT: SHOW_RIGHT, SHOW_LEFT: SHOW_LEFT, SHOW_AIM_RIGHT: SHOW_RIGHT, SHOW_AIM_LEFT: SHOW_LEFT,
+	SHOW_OVER_RIGHT: SHOW_RIGHT, SHOW_OVER_LEFT: SHOW_LEFT}
+const SHOWS: Array[String] = [SHOW_ITEM, SHOW_RIGHT, SHOW_LEFT, SHOW_OVER_RIGHT, SHOW_OVER_LEFT, SHOW_AIM_RIGHT,
+	SHOW_AIM_LEFT, "hip_L", "hip_R", "back", SHOW_HEAD]
 const SHOW_LABELS: Array[String] = ["The item alone (edit it here)", "In the right hand", "In the left hand",
-	"Aimed, in the right hand", "Aimed, in the left hand", "At the left hip", "At the right hip", "On the back",
-	"On the head"]
+	"Over the right shoulder", "Over the left shoulder", "Aimed, in the right hand", "Aimed, in the left hand",
+	"At the left hip", "At the right hip", "On the back", "On the head"]
 const HAT_ONLY := "A held item is held or carried, not worn on the head: set its Category to Hat to make it a hat."
 const HELD_ONLY := "A hat is worn on the head, not held or carried: Show it on the head."
 const AIM_ONLY := "Only an item held in both hands is aimed: tick Held in both hands on the Grip page."
@@ -330,7 +336,7 @@ func shown() -> String:
 	if is_hat():
 		return SHOW_HEAD
 	if show_mode in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT] and not HeldItemShape.two_handed(held.item()):
-		return SHOW_RIGHT if show_mode == SHOW_AIM_RIGHT else SHOW_LEFT
+		return HANDS[show_mode]
 	return SHOW_RIGHT if show_mode == SHOW_HEAD else show_mode
 
 
@@ -547,14 +553,15 @@ func make_request() -> CharacterRequest:
 		return request
 	if showing in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT]:                  # aimed: held in both hands, in this one
 		request.aiming = true
-		showing = SHOW_RIGHT if showing == SHOW_AIM_RIGHT else SHOW_LEFT
+	var over := showing in [SHOW_OVER_RIGHT, SHOW_OVER_LEFT]
+	showing = HANDS.get(showing, showing)
 	var field := "side" if showing in [SHOW_RIGHT, SHOW_LEFT] else "spot"
 	var kept: Array = []
 	var both := field == "side" and HeldItemShape.two_handed(it)
 	for entry in (request.held if field == "side" else request.carried):
 		if String((entry as Dictionary)[field]) != showing and not both:
 			kept.append(entry)
-	kept.append({"item": it.id, "palette": held.palette, field: showing})
+	kept.append({"item": it.id, "palette": held.palette, field: showing, "over": over})
 	if field == "side":
 		request.held = kept
 	else:
@@ -631,6 +638,8 @@ func status_extra() -> String:
 		return "   |   %s on %s head" % [what, whose]
 	if showing in HeldItemShape.SPOTS:
 		return "   |   %s at %s %s" % [what, whose, HeldItemShape.spot_label(showing).to_lower()]
+	if showing in [SHOW_OVER_RIGHT, SHOW_OVER_LEFT]:
+		return "   |   %s over %s %s shoulder" % [what, whose, "right" if showing == SHOW_OVER_RIGHT else "left"]
 	if showing in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT]:
 		return "   |   %s aimed, in %s %s hand" % [what, whose, "right" if showing == SHOW_AIM_RIGHT else "left"]
 	return "   |   %s in %s %s hand" % [what, whose, "right" if showing == SHOW_RIGHT else "left"]

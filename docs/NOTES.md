@@ -4085,7 +4085,7 @@ stuck out past the face like a blade. The owner chose B.
 - **Next:** the two-handed hold itself (the main arm's stance, the other arm reaching the second grip, both hands
   turned), which uses this.
 
-## 4zzzm. Items held in both hands (owner, 2026-12: "For items, I need to be able to have 2-handed items. First three things that come to mind are a rifle, an archery bow, and a broom. How should we approach handling the existing item methodology?"; after the mock-ups of option A on the feminine average, "Yes, build it with the turning fists")
+## 4zzzm. Items held in both hands (replaced: 4zzzzzzzzzzzzzzzzzzzzzzzzz) (owner, 2026-12: "For items, I need to be able to have 2-handed items. First three things that come to mind are a rifle, an archery bow, and a broom. How should we approach handling the existing item methodology?"; after the mock-ups of option A on the feminine average, "Yes, build it with the turning fists")
 
 - **The rule** (SPEC 7.5, "Held in both hands"): an item with a second grip is held in both hands. The main arm takes
   a fixed stance (upper arm forward 10, out 12; elbow 70; forearm twisted 60), both hands turn at the wrist (at most
@@ -5452,7 +5452,7 @@ swinging hair starts over and anything hung on a bone is gone. One frame of a wa
   hands are, or gives a place to hang something that lasts through a rebuild. SPEC section 9's only words on
   collision are from the voxel runtime (as are its last four bullets).
 - *Changing a character in play.* `wear` replaces everything worn; nothing puts on or takes off one thing, or
-  says what is worn. What the game changed (worn, held, carried, expression) is on the node only: nothing hands
+  says what is worn (since built: `put_on`, `take_off`, SPEC.md 9.1). What the game changed (worn, held, carried, expression) is on the node only: nothing hands
   it over to be saved and given back.
 - *Reaching the game.* Not a gap (owner, 2026-12: "The game is already it's own project", "I don't need a handoff
   for that feature"). The game is `ninthfreak/ActionAdventureVoxel`; it copies `core/`, `runtime/` and
@@ -6662,6 +6662,52 @@ work the footsteps out, once.
   there; over a walk, the walk goes the same way along with it.
 - **Weak spots:** where two moments are close, the first one's name is not written (click it to read it). None of the
   starter clips is an arm's gesture, so over a walk there is little to see until one is brought in.
+
+## 4zzzzzzzzzzzzzzzzzzzzzzzz. Put on, take off (owner, 2026-12)
+"Plan put on, take off", "Build put on, take off". `GameCharacter.put_on`, `take_off`, `is_wearing`, `set_mask`,
+`set_glasses`, and a `_later` of each that changes something (SPEC.md 9.1). `tests/test_put_on.gd`: on the feminine
+average and the heavy masculine body, walking with a pole in both hands, each thing on and off is the very figure dressed
+so from the start, with the walk where it was.
+
+- **Cost** (a container's processor): the cloak 150 to 175 ms on, every other thing 85 to 98; later, 0.3 ms to ask and 3 to
+  7.5 to show, the most for boots, whose soles have the walk baked again. A mask 19 to 37 ms, a gas mask 85 to 105 (its
+  shape is made each time), glasses 18 to 47.
+- **The faces kept for a dressing** (`_faces`) now go by the mask and the glasses too: a mask can change with no dressing.
+- **Weak spot**: things swap at once, with no motion of the hands. A clip of an arm (`play_over`) with a named moment, and
+  the change on that moment, would cover it.
+- What a character wears that way is on the node only: saving it is not built.
+
+
+## 4zzzzzzzzzzzzzzzzzzzzzzzzz. Two carries: in both hands and over the shoulder (owner, 2026-12)
+
+"That two handed carry of the rifle is messed up." Then: "I'd like a generic two handed carry that's dead-lift style ...
+I'd also like a one handed rifle carry that's over the shoulder, marching style", and it "isn't going to be exclusive to
+rifles, either."
+- **What was wrong with the old one** (4zzzm): the item went where the turn of its grip sent it, and nothing kept it off
+  the face or the body; each item had to be turned by hand to lie right. Now the item is put in its place first and the
+  arms are found for it (SPEC 7.5). The old rule (a fixed stance, the other arm reaching, the main arm giving) is gone
+  from both languages.
+- **The test rifle was too small**: 84 cm. Things held are made at real size now (SPEC 7.5): the test rifle is 1.1 m (an
+  M1 rifle is 1.107 m), the test broom 1.4 m.
+- **A fault found on the way**: arms were kept clear of the torso only on a bare body. Once a figure is dressed the body
+  under its clothes is not there to measure, so on everybody in the game the old carry and the aim ran with no torso
+  at all; the tests used bare bodies. The torso is now measured as the figure is made (`LowpolyFigure.torso`).
+- **Cost**: the old carry took 100 to 200 ms the first time on a body; these take 20 to 40 (both hands) and 12 to 16 (over
+  the shoulder). Over the shoulder the hand goes to the same place whatever the item is, so a body is worked out once for
+  all items.
+- **Checked**: Godot against the Python on five bodies, both hands; `check.py` on the twelve through a walk; pictures of
+  the four starter characters, dressed.
+
+**Weak spots**
+- Over the shoulder, a pole cuts into the side of a bob, and will into long hair, a raised hood or a wide hat: it passes
+  close by a bare head (the feminine average by 0.4 units), no more. On the two slim bodies, whose shoulders are narrower than a head, it
+  passes further out than the shoulder (`OVER_OUT`).
+- In both hands a broom (1.4 m) or a rifle (1.1 m) does not fit a 1 m doorway without going into its sides.
+- The item goes from one carry to the other at once, with no movement of the hands.
+- Grips less than about 4 units apart: on the short bodies a palm is up to 0.3 to 0.5 units off (the hands are nearly
+  touching).
+- Clothes in front are allowed for at the hips (a robe, an apron), but a skirt that swings forward in a big step can
+  still reach the item.
 
 ## 5. Still open, for the owner
 

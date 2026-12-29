@@ -3074,7 +3074,27 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 		"%s, %s (%d ms)" % [aim_fig.held_pose.keys(), tab.status_extra(), aim_ms])
 	print("    (the first aim took %d ms)" % aim_ms)
 	_pick(tab._show_pick, ItemsWorkspace.SHOW_RIGHT)
-	t.check(not tab.view.lowpoly_rig.figure.held_pose.has("pelvis"), "back to In the right hand: carried across the body again")
+	t.check(not tab.view.lowpoly_rig.figure.held_pose.has("pelvis"), "back to In the right hand: carried in both hands again")
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_OVER_LEFT)
+	var over_fig := tab.view.lowpoly_rig.figure
+	t.check(tab.shown() == ItemsWorkspace.SHOW_OVER_LEFT and over_fig.held_pose.size() == 3 and over_fig.held_pose.has("hand_L")
+		and tab.status_extra().contains("left shoulder"),
+		"Show: Over the left shoulder -- the character carries it there, in the one hand",
+		"%s, %s" % [over_fig.held_pose.keys(), tab.status_extra()])
+	steps = ed.history._entries.size()
+	var place_before: PackedFloat64Array = over_fig.hung[0]["turn"]
+	_lay_out(tab)
+	var end_at := grip._bottom_back.get_global_rect().get_center()
+	t.check(tab.scroller().get_global_rect().has_point(end_at), "Bottom end goes back is in sight too, with no scrolling", "at %s" % end_at)
+	_window_mouse(ed, end_at, "move")
+	_window_mouse(ed, end_at, "press")
+	_window_mouse(ed, end_at, "release")
+	t.check(it.shoulder_end == "bottom" and ed.history._entries.size() == steps + 1
+		and tab.view.lowpoly_rig.figure.hung[0]["turn"] != place_before,
+		"a click on it: the item turns end for end over the shoulder, as one undo step", "%s, %s" % [it.shoulder_end, ed.history.undo_label()])
+	ed.undo()
+	it = ed.game_file.item(it.id)
+	t.check(it.shoulder_end == "top" and not grip._bottom_back.button_pressed, "and Ctrl+Z turns it back")
 	tab._show_pick.select(0)
 	tab._show_pick.item_selected.emit(0)
 	stage.redraw()

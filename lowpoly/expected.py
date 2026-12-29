@@ -60,10 +60,11 @@ raised as a body raises it: every polygon in order, corners to a ten-thousandth,
 mask's rim, glass, can, band or strap); and for the full-face mask where in a painted texture's picture each corner
 is (the front pieces and the plates' edge; nothing for the rest).
 
-Held in both hands (held.both_hands): a rifle across the body, the rifle upright and a broom, in either hand, on four
-bodies: the held pose (both arms' and hands' angles as the game writes them, to a ten-thousandth of a degree), the main
-hand's turn at the wrist, how far the other palm is from the second grip, and the item's polygons, placed turned back by
-the main hand's turn (held.held_both), corners to a ten-thousandth.
+Carried in both hands (held.both_hands): a rifle and a broom; over the shoulder (held.over_shoulder): the same and a
+sword; in either hand, on five bodies: the held pose (the arms' and hands' angles as the game writes them, to a
+ten-thousandth of a degree), the arm's joints, how far a palm is from where it holds the item, how far the item goes on
+past the shoulder, and the item's polygons as they stand at rest to ride the hand (held.held_at), corners to a
+ten-thousandth.
 
 Aimed (held.aimed): a rifle with a pistol grip on three bodies, in either hand: the aimed pose (the pelvis, the head and
 both arms as the game writes them, to a ten-thousandth of a degree), how far each palm is from where it holds the item,
@@ -579,51 +580,49 @@ HELD = [("female_average", "R", "test_sword"), ("female_average", "L", "test_axe
         ("male_heavy", "L", "test_shield"), ("male_short", "L", "test_sword"), ("mix_70_15", "R", "test_sword")]
 
 
-# Held in both hands (held.both_hands): a rifle lying across the body, the same rifle upright, a broom.
-_RIFLE = [
-    _part("outline", "main", (3.2, 1.0, 7.0), (0.9, 0, -7.0), points=[[0, 0], [16, 0], [16, 3], [7, 16], [3, 16], [0, 12]]),
-    _part("box", "main", (1.3, 1.0, 3.4), (0.35, 0, -2.0)),
-    _part("box", "detail", (1.4, 1.1, 3.0), (-0.2, 0, -1.0)),
-    _part("box", "main", (1.1, 1.0, 7.0), (0.1, 0, 3.6)),
-    _part("cylinder", "detail", (0.6, 0.6, 9.5), (-0.55, 0, 5.0), sides=6),
-    _part("box", "detail", (0.5, 0.4, 0.5), (-1.0, 0, 9.0)),
-    _part("outline", "detail", (1.0, 0.4, 1.4), (1.2, 0, -1.6), points=[[0, 16], [16, 16], [16, 4], [8, 0], [0, 4]])]
-BOTH_ITEMS = {
-    "test_rifle": _item("Test rifle", _RIFLE, grip=((0.4, 0, -2.4), (13, -68, -11)), second=(0.2, 0, 3.4)),
-    "test_rifle_upright": _item("Test rifle, upright", _RIFLE, grip=((0.4, 0, -2.4), (-3, -13, 48)), second=(0.2, 0, 3.4)),
-    "test_broom": _item("Test broom", [
-        _part("cylinder", "main", (0.7, 0.7, 24.0), (0, 0, 5.0), sides=6),
-        _part("cylinder", "detail", (1.3, 1.3, 1.0), (0, 0, -7.2), sides=6),
-        _part("spin", "detail", (4.2, 2.4, 6.5), (0, 0, -10.6), sides=8, points=[[4, 16], [9, 12], [14, 5], [16, 0], [0, 0]])],
-        grip=((0, 0, 2.0), (-4, -5, 57)), second=(0, 0, 9.5)),
-}
-# (body, the hand it is held in, item): on bare bodies with the round head
-BOTH = [("female_average", "R", "test_rifle"), ("female_average", "R", "test_rifle_upright"), ("female_average", "R", "test_broom"),
-        ("female_average", "L", "test_rifle"), ("male_heavy", "R", "test_broom"), ("female_short", "L", "test_rifle_upright"),
-        ("mix_30_85", "R", "test_rifle")]
+# Carried and aimed: a rifle with a pistol grip, 1.1 m, held by it, and a broom, 1.4 m, made standing on its bristles.
+RIFLE = _item("Test rifle", [
+    _part("outline", "main", (3.2, 1.05, 7.4), (0.9, 0, -7.15), points=[[0, 0], [16, 0], [16, 3], [7, 16], [3, 16], [0, 12]]),
+    _part("box", "main", (1.3, 1.05, 4.0), (0.35, 0, -2.0)),
+    _part("box", "detail", (1.4, 1.15, 4.6), (-0.2, 0, -0.6)),
+    _part("box", "main", (1.25, 1.15, 10.5), (0.1, 0, 5.4)),
+    _part("cylinder", "detail", (0.7, 0.7, 14.0), (-0.5, 0, 8.55), sides=6),
+    _part("box", "detail", (0.5, 0.4, 0.6), (-1.0, 0, 14.6)),
+    _part("outline", "detail", (1.0, 0.4, 1.6), (1.2, 0, -0.9), points=[[0, 16], [16, 16], [16, 4], [8, 0], [0, 4]]),
+    _part("box", "main", (2.6, 0.95, 1.2), (1.6, 0, -2.6), (0, -14, 0))],
+    grip=((1.7, 0, -2.65), (0, -76, 0)), second=(0.2, 0, 6.2))
+BROOM = _item("Test broom", [
+    _part("cylinder", "main", (0.9, 0.9, 26.7), (0, 0, 6.35), sides=6),
+    _part("cylinder", "detail", (1.5, 1.5, 1.0), (0, 0, -7.2), sides=6),
+    _part("spin", "detail", (6.0, 2.4, 6.5), (0, 0, -10.6), sides=8, points=[[4, 16], [9, 12], [14, 5], [16, 0], [0, 0]])],
+    grip=((0, 0, 2.0), (0, 0, 0)), second=(0, 0, 11.0))
+BROOM["shoulder_end"] = "bottom"
+CARRY_ITEMS = {"test_rifle": RIFLE, "test_broom": BROOM, "test_sword": HELD_ITEMS["test_sword"]}
+
+# In both hands (held.both_hands): (body, the hand it is held in, item), on bare bodies with the round head
+BOTH = [("female_average", "R", "test_rifle"), ("female_average", "L", "test_broom"), ("male_heavy", "R", "test_broom"),
+        ("male_short", "L", "test_rifle"), ("female_slim", "R", "test_rifle"), ("mix_30_85", "R", "test_rifle")]
+# Over the shoulder (held.over_shoulder): as BOTH
+OVER = [("female_average", "R", "test_rifle"), ("female_average", "L", "test_broom"), ("male_heavy", "R", "test_sword"),
+        ("male_short", "L", "test_sword"), ("female_slim", "R", "test_broom"), ("mix_30_85", "L", "test_rifle")]
 
 
-def both_hands_cases():
+def carry_cases(rows, how):
     out = []
-    for body_id, side, item_id in BOTH:
-        item = BOTH_ITEMS[item_id]
-        figure = figure_from_files(body_id, "round")
-        r = hi.both_hands(figure, item, side)
-        made = hi.held_both(figure, item, side, r["turn"])
+    for body_id, side, item_id in rows:
+        item = CARRY_ITEMS[item_id]
+        r = how(figure_from_files(body_id, "round"), item, side)
         out.append({"body": body_id, "head": "round", "side": side, "id": item_id, "item": item,
                     "pose": {k: [round(float(x), 4) for x in v] for k, v in r["pose"].items()},
-                    "turn": [round(float(x), 6) for x in np.asarray(r["turn"]).flatten()],
-                    "miss": round(r["miss"], 4), "thumb": r["thumb"],
+                    "miss": round(r["miss"], 4), "past": round(r.get("past", 0.0), 4),
+                    "joints": [round(float(v), 4) for v in r["joints"]],
                     "polygons": [{"points": [[round(float(x), 4) for x in v] for v in pts], "part": i, "role": role}
-                                 for pts, i, role in made]})
+                                 for pts, i, role in hi.held_at(item, side, r["place"])]})
     return out
 
 
-# Aimed (held.aimed): a rifle with a pistol grip (the test rifle's parts and one more under the stock), held by it.
-AIM_ITEMS = {
-    "test_aim_rifle": _item("Test rifle, aimed", _RIFLE + [_part("box", "main", (2.6, 0.9, 1.1), (1.6, 0, -4.6), (0, -14, 0))],
-                            grip=((1.7, 0, -4.65), (0, -76, 0)), second=(0.2, 0, 3.4)),
-}
+# Aimed (held.aimed): the rifle, held by its pistol grip.
+AIM_ITEMS = {"test_aim_rifle": RIFLE}
 # (body, the hand it is held in, item): on bare bodies with the round head
 AIM = [("female_average", "R", "test_aim_rifle"), ("male_short", "R", "test_aim_rifle"),
        ("female_average", "L", "test_aim_rifle"), ("male_heavy", "R", "test_aim_rifle")]
@@ -774,7 +773,7 @@ def data(tables, game_file=None):
             "note": "Generated by lowpoly/expected.py from assets/lowpoly/ and the game's test poses; regenerate rather "
                     "than hand-edit. Each case: the body file's corners, then the head file's (raised onto the neck), "
                     "posed; x across, y depth, z up.",
-            "cases": cases(tables), "animations": animations(tables), "standing": standing(tables), "held": held_cases(), "both_hands": both_hands_cases(), "aimed": aim_cases(), "fists": fist_cases(), "carried": carried_cases(), "glasses": glasses_cases(tables), "masks": mask_cases(tables)}
+            "cases": cases(tables), "animations": animations(tables), "standing": standing(tables), "held": held_cases(), "both_hands": carry_cases(BOTH, hi.both_hands), "over_shoulder": carry_cases(OVER, hi.over_shoulder), "aimed": aim_cases(), "fists": fist_cases(), "carried": carried_cases(), "glasses": glasses_cases(tables), "masks": mask_cases(tables)}
     if game_file is not None:
         d["dressed"] = dressed(tables, game_file)
         d["faces"] = faces(tables, game_file)
@@ -793,4 +792,4 @@ if __name__ == "__main__":
     with open(OUT, "w") as fh:
         json.dump(d, fh, separators=(",", ":"))
     print(f"{os.path.relpath(OUT)}: {len(d['cases'])} posed figures, {len(d['dressed'])} dressed, {len(d['faces'])} faces, "
-          f"{len(d['marks'])} figures' skin marks, {len(d['animations'])} animations sampled, {len(d['held'])} held items, {len(d['both_hands'])} held in both hands, {len(d['aimed'])} aimed, {len(d['fists'])} fists, {len(d['carried'])} carried, {len(d['glasses'])} pairs of glasses, {len(d['masks'])} masks")
+          f"{len(d['marks'])} figures' skin marks, {len(d['animations'])} animations sampled, {len(d['held'])} held items, {len(d['both_hands'])} carried in both hands, {len(d['over_shoulder'])} over the shoulder, {len(d['aimed'])} aimed, {len(d['fists'])} fists, {len(d['carried'])} carried, {len(d['glasses'])} pairs of glasses, {len(d['masks'])} masks")

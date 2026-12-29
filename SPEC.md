@@ -1104,6 +1104,9 @@ may be **mirrored** (drawn again across the item's middle). Every part is a clos
 and nothing is cut away (no holes: a hole would be a gap between parts). Turns are degrees forward (about x), then
 sideways (about y), then round (about z).
 
+**Real-world size** (owner, 2026-12: "We have a decided scale in this game, and rifles have real world average
+sizes."). An item is made as long as the real thing: 24 units are 1 m, so a full-size rifle (about 1.1 m) is 26 units.
+
 **Holding.** The item's **grip** is where the hand closes, with a turn for how the item sits in it; a two-handed item
 also has a **second grip**, where the other hand goes (see "Held in both hands" below).
 Unturned, an item made standing up and facing the front is held as a sword is, in the right hand with the arm hanging:
@@ -1119,47 +1122,48 @@ top ring of corners does, so a fist turned at the wrist bends there as an open h
 changing what is held does not dress the figure again. A saved character keeps one item per hand;
 the game's `GameCharacter.hold(item, hand)` and `release(hand)` change it for that character only.
 
-**Held in both hands** (owner, 2026-12: "For items, I need to be able to have 2-handed items. First three things that
-come to mind are a rifle, an archery bow, and a broom"; after the mock-ups, option A, "build it with the turning
-fists"; NOTES 4zzzm). An item with a second grip is held in both hands; one without is held in one (a bow is held in
-one hand). The item is held in a hand as before (the main hand), and:
-- **The main arm starts from a stance**: upper arm forward 10 and out 12, elbow bent 70, forearm twisted 60 (the
-  right arm's; the left's is its mirror image), so its forearm lies across in front of the body. The item sits in
-  that hand by its grip, so the grip's turn decides where the item points: an author turns it to lie across the body.
-- **The main hand turns at the wrist** (at most 60 degrees) to lie along the line from the grip to the second grip.
-  Its turn does not turn the item: the item is placed turned back by as much about the palm. (The stance's forearm
-  twist lines the hand up, so its wrist only bends.)
-- **The other arm reaches for the second grip**: its shoulder (forward, out, twist), its elbow and its forearm's
-  twist about its own length are found so that its palm is at the second grip with the fist along the item. **Its
-  wrist only bends, toward or away from the thumb; it never twists** (owner, 2026-12: "the wrists and/or elbows are
-  twisted into painful looking angles"; NOTES 4zzzzv): the forearm takes the twist, as a person's does. Each joint is
-  kept within a person's reach: the wrist bent at most 25 degrees, the forearm twisted at most 85, the shoulder
-  twisted at most 80 (a twist measured as a joint feels it: the turn less its swing), the elbow 5 to 140, out -15 to
-  100, forward -60 to 150; and the arm is kept clear of the torso (a rounded box round each torso band, grown by 1
-  unit). It is a damped least-squares search from five starting arms, with the thumb toward the second grip and away
-  from it; the closest wins.
-- **The main arm gives** (the extremes check, 2026-12; NOTES 4zzzn): from there both arms are solved together, the
-  main arm's shoulder (forward, out) and elbow free to move from the stance at a cost, within the same reach, clear of
-  the torso itself. On a short or heavy body the second grip is past the reach of a straight arm (a rifle across the
-  body: up to 3.4 units short on the masculine short), and the main arm draws the item in as far as it must; where
-  the other hand reaches anyway it moves a few degrees at most. It is done on every body, so that a body slider moves
-  the arms smoothly.
-- **It is worked out once, standing, from the body and the item alone**, and the arms hold it in every pose: the
-  figure keeps the six angles (both upper arms, forearms and hands) as its held pose, which replaces the pose's own
-  for those parts (`LowpolyFigure.held_pose`, `LowpolyRig.with_held`). The legs, chest and head still walk, run and
-  sit; the arms do not swing.
-- **Within reach**: the item must lie across the body. On every key body a rifle across the body or upright and a
-  broom are held within 0.2 units (most within 0.05; the masculine short is the farthest off). A rifle pointed
-  straight ahead is out of reach, and so is a second grip much more than 16 units from the grip. When the other palm
-  is more than 0.25 units from the second grip the figure warns (`HeldItemShape.SHORT_OF_GRIP`).
+**Held in both hands** (owner, 2026-12: "I'd like a generic two handed carry that's dead-lift style, which will be used
+for lots of two handed items including rifles, brooms, etc."; NOTES 4zzzzzzzzzzzzzzzzzzzzzzzzz). An item with a second
+grip is held in both hands; one without is held in one (a bow is held in one hand).
+- **As a bar at the top of a dead lift**: both arms hang, the elbows bent about 13 degrees; the item lies level across
+  the front of the thighs, 1 unit clear of what is worn there, the middle between its grips in front of the figure's
+  middle, its underside down, its top end toward the other hand. Both fists close over it, thumbs toward each other.
+- **The hands go on the line along the item through the second grip**: a rifle's pistol grip hangs under the stock, so
+  the hand goes round the stock above it. How the grip is turned does not matter: that is for aiming and for an item
+  held in one hand.
+- An item wider than a doorway sticks out of it on both sides: a broom is 1.4 m across, a rifle 1.1 m.
 - **One item per hand still**: an item held in both takes both hands, and whatever comes second for either is left
   out, with a warning. In the game, holding a two-handed item puts down what the other hand held, and the other hand
   taking something puts it down.
-- `lowpoly/held.py` `both_hands` and `held_both`; `HeldItemShape.both_hands`, checked against them to 0.01 degrees.
-  A solve takes about 0.1 seconds in the game and is kept for the same body and item.
+
+**Over the shoulder** (owner, 2026-12: "a one handed rifle carry that's over the shoulder, marching style", which
+"isn't going to be exclusive to rifles, either"). **Any held item**, in either hand, over that shoulder:
+`GameCharacter.shoulder(true, "R")`, and `false` to carry it as it is made to be again. Not kept with a character: it is
+what the character is doing. Aiming comes first: an aimed item is over the shoulder again when it is no longer aimed.
+- **In the one hand**: in front, the forearm about level, the item going up 45 degrees and back over the shoulder, and 25
+  outward, to pass beside the head (which is wider than the shoulders): on a slim body a little further out than the
+  shoulder. The other arm is free: it swings with the walk
+  and plays clips. It takes no other item from a two-handed one, which comes back into both hands.
+- **Where the hand is**: 2.2 units from the item's end; at the grip, if that is nearer the end (a sword is held by its
+  hilt); further in on a long one (0.3 of its length less 8: a 1.9 m spear about 6 units).
+- **Which end goes back** is the item's: its top (a rifle, a sword, the usual), or its bottom (a broom, made standing on its
+  bristles). `shoulder_end` in the file, "Bottom end goes back" on the Grip page.
+- An item too short to rest on the shoulder is held so all the same, and the figure warns.
+
+**Both carries**: the item is put in its place first, from the body and what is worn, and the arm is then found that
+holds it there: a damped least-squares search over the shoulder (forward, out, twist), the elbow, the forearm's twist and
+the wrist's two bends. **The wrist only bends and never twists** (owner, 2026-12: "the wrists and/or elbows are twisted
+into painful looking angles"; NOTES 4zzzzv), and each joint is kept within a person's reach: the wrist bent at most 25
+degrees toward or away from the thumb, the forearm twisted at most 85, the shoulder at most 80; the arm is kept clear of
+the torso. It is worked out once, standing, and the arms hold it in every pose: the figure keeps the angles of the arms
+that hold as its held pose, which replaces the pose's own (`LowpolyFigure.held_pose`). A palm more than 0.25 units from
+where it holds the item makes the figure warn (`HeldItemShape.SHORT_OF_GRIP`).
+- `lowpoly/held.py` `both_hands`, `over_shoulder`; the same in `HeldItemShape`, checked against them to 0.01 degrees;
+  `check.py` carries a rifle, a broom and a sword on the twelve key bodies through a walk. The first time on a body
+  takes 0.02 to 0.04 seconds in both hands and 0.015 over the shoulder, and is kept.
 
 **Aimed** (owner, 2026-12: "Pursue this aim", after mock-ups; NOTES 4zzzzv). An item held in both hands can be aimed
-instead of carried across the body (`GameCharacter.aim(true)`; not kept with a character, it is what the character is
+instead of carried (`GameCharacter.aim(true)`; not kept with a character, it is what the character is
 doing). No hip aim and no chest-height aim (owner: neither is a real stance); the gun at the eye cannot be done with
 these heads without the gun going through the head. What is built is the gun under the cheek:
 - **The figure stands 75 degrees sideways**, the main side back: its pelvis turns, so the target stays straight ahead
@@ -1956,8 +1960,9 @@ Features (roughly in priority order):
     the hand to move the grip, the ring to turn it. A switch, "Held in both hands", gives the item a second grip (6 up
     the item from the grip) or takes it away (section 7.5); the second grip is a diamond marked "other hand", joined
     to the grip by a line: drag it to move it. Its number boxes are for fine work, grayed out while the item is held
-    in one hand. Show: In the right hand tries it on, and puts down what either hand held; Show: Aimed, in the right
-    (or left) hand tries it aimed (section 7.5, "Aimed"). The two Aimed choices are grayed out, saying why, for an
+    in one hand. A second switch, "Bottom end goes back", is for the item over the shoulder. Show: In the right hand
+    tries it on, and puts down what either hand held; Show: Over the right (or left) shoulder, for any held item; Show:
+    Aimed, in the right (or left) hand tries it aimed (section 7.5). The two Aimed choices are grayed out, saying why, for an
     item held in one hand and for a hat; an item held in one hand that was shown aimed is shown in that hand. An aim
     is worked out the first time for each body (about 0.75 seconds in the editor), so a body slider dragged while it
     is aimed stops for that long at each step.
@@ -1978,8 +1983,8 @@ Features (roughly in priority order):
     panel, in sight without scrolling (click to add a point, drag to move one, right-click to remove one); adding a
     drawn part goes there.
   - A new item starts in two light colors (bone and rust), to be seen against the dark view.
-  - Show: the item alone (where it is edited), or held in a character's right or left hand, or aimed in either (an
-    item held in both hands), in any pose. The Character
+  - Show: the item alone (where it is edited), or held in a character's right or left hand, over either shoulder, or aimed in
+    either (an item held in both hands), in any pose. The Character
     tab chooses what each hand holds.
   - **Hats made of parts are made here too** (section 7.6): the Category menu's last entry, "Hat (worn on the head)",
     makes the item a hat, and a held kind makes a hat a held item again, its parts and colors kept. A hat is worn, not
@@ -2199,8 +2204,8 @@ body. The fit makes no shape, so it has no Python twin, and `lowpoly/` does not 
 **`GameCharacter`** (`runtime/game_character.gd`) is the node the game uses: it builds a saved character by its id
 from a game file, through the same assembler as the editor, and shows it with a LowpolyRig. It changes the expression
 (eyelids, mouth, where the eyes look) by swapping the face's own small mesh and nothing else (section 9.1), a pose, an animation (`play`), the clothes worn, or what it holds
-(`hold`, `release`; for that node only: the game file is not changed), and whether an item held in both hands is aimed
-(`aim(true)`, `aim(false)`; section 7.5). The library of bodies and heads, and a game file read from a file, are read once and shared.
+(`hold`, `release`; for that node only: the game file is not changed), whether an item held in both hands is aimed
+(`aim(true)`, `aim(false)`) and whether what a hand holds is over the shoulder (`shoulder(true, "R")`; section 7.5). The library of bodies and heads, and a game file read from a file, are read once and shared.
 `runtime/character_demo.tscn` stands the saved characters in a row, walking on the spot.
 
 - Each part is a mesh under a Node3D at its pivot, parented per §3.1; animation rotates the pivots (AnimationPlayer).
@@ -2241,10 +2246,20 @@ character, every frame.
 - **What is held hangs on the hand** (owner, 2026-12: "Do held items and lights"): each item is a mesh of its own on
   Godot's `BoneAttachment3D`, one mesh for everybody who holds that item in those colors, and the hands are a small mesh
   of their own, so taking, dropping, carrying or aiming something builds nothing else again (`LowpolyRig.show_held`).
-  - `hold`, `release`, `carry` and `aim` act on the spot, in 1 to 10 ms, but for an item held in both hands that this
-    body has never held: working that out takes about 0.2 s, and aiming it about 1.1 s, once for each body and item.
-  - `hold_later` and `aim_later` do that on another thread and show it when it is ready. `prepare_holds(ids)` does it
-    ahead: call it when somebody is given a rifle, and the first shot does not wait.
+  - `hold`, `release`, `carry`, `aim` and `shoulder` act on the spot, in 1 to 10 ms, but the first time for a body: an
+    item in both hands then takes about 0.03 s more, one over the shoulder 0.015 s, aiming one about 1.1 s.
+  - `hold_later`, `shoulder_later` and `aim_later` do that on another thread and show it when it is ready.
+    `prepare_holds(ids)` does it ahead: call it when somebody is given a rifle, and the first shot does not wait.
+- **One thing put on or taken off** (owner, 2026-12: "Build put on, take off"), for that character there: the saved
+  character and the game file are not changed. `put_on(id, palette)`, `take_off(id)`, `is_wearing(id)`;
+  `set_mask(style, kind, color)` and `set_glasses(style, values)`, "none" to take them off, as those are the
+  character's values and no items. The clip, what is held, the face and what the game hung on a bone go on as they were.
+  - **Nothing is taken off for it**: a shirt under a tunic stays on, and the game takes it off if it wants to. (One top
+    a layer was looked at: it would part the white tie's dress shirt and waistcoat.) But a hat made of parts takes the
+    place of another.
+  - Each has a `_later` that never waits: the main thread's share is 4 to 8 ms, and it shows about 0.1 to 0.2 s
+    later. On the spot, clothes take 90 to 180 ms, a mask or glasses 20 to 45, a gas mask about 100 (a container's
+    processor). Several asked for one after another show together, as they are at the end.
 - **Characters blink by themselves** (owner, 2026-12: "Add automatic blinking"): the eyes shut for 0.12 seconds every 2
   to 6, at random, each character in its own time. A Godot `Timer` waits (0.00002 ms a frame); no script runs in
   between. On for every `GameCharacter`; `blinks = false` turns it off for one (portraits have it off). The expression

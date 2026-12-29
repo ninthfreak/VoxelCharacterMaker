@@ -233,8 +233,9 @@ static func _kept_by_all(t: TestReport) -> void:
 		who.right_hand_id = two
 		var q := who.make_request(game)
 		q.aiming = i >= 4
+		q.held[0]["over"] = i % 4 == 1                 # one of the bodies over the shoulder
 		requests.append(q)
-	HeldItemShape._both_cache.clear()
+	HeldItemShape._reach_cache.clear()
 	HeldItemShape._aim_cache.clear()
 	var library := LowpolyLibrary.new()
 	library.load_all()
@@ -245,7 +246,7 @@ static func _kept_by_all(t: TestReport) -> void:
 		tasks.append(WorkerThreadPool.add_task(func() -> void: out[i] = LowpolyAssembler.assemble(library, requests[i]), true))
 	for id in tasks:
 		WorkerThreadPool.wait_for_task_completion(id)
-	HeldItemShape._both_cache.clear()
+	HeldItemShape._reach_cache.clear()
 	HeldItemShape._aim_cache.clear()
 	var fresh := LowpolyLibrary.new()
 	fresh.load_all()
@@ -348,8 +349,8 @@ static func _holds(t: TestReport) -> void:
 	t.check(not two.waiting and two.held_in("R") == knife.id, "prepare_holds changes nothing that shows")
 	FigureBuilder.finish()
 	var it := game.item(pole)
-	t.check(HeldItemShape.is_solved(two._dressed[0], it, "R", false) and HeldItemShape.is_solved(two._dressed[0], it, "R", true),
-		"and both ways of holding it are there")
+	t.check(HeldItemShape.is_solved(two._dressed[0], it, "R", "both") and HeldItemShape.is_solved(two._dressed[0], it, "R", "aimed")
+		and HeldItemShape.is_solved(two._dressed[0], it, "R", "over"), "and all three ways of holding it are there")
 	(it.second_grip["position"] as Array)[2] = shin + 1.0
 	two.hold_later(pole)
 	two.hold(knife.id)

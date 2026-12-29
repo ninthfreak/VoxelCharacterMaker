@@ -28,6 +28,10 @@ extends Node3D
 ##                                    play it at animator.speed = meters per second * length / that, and the foot on
 ##                                    the ground keeps pace with the node
 ##   wear_outfit("traveling")        other clothes for this character, here only: the game file is not changed
+##   put_on("cloak", "rust")          one more thing worn, in a palette; take_off("cloak") takes it off again; both here
+##                                    only. The rest stays on, and what it is doing goes on. put_on_later and
+##                                    take_off_later do it without a wait
+##   set_mask("gas"), set_glasses("round")   a mask or glasses put on, or "none"
 ##   hold("short_sword", "R")          a held item in the right hand ("L" the left); the clothes are not dressed again
 ##   release("R")                      empty that hand
 ##   aim(true)                         aim what is held in both hands (a rifle) at what is straight ahead of where
@@ -81,6 +85,8 @@ var game_file: GameFile = null
 var definition: CharacterDef = null
 ## Whether an item held in both hands is aimed (aim).
 var aiming := false
+## The hands ("R", "L") whose item is carried over the shoulder (shoulder).
+var shouldering: Array[String] = []
 var lids: String = EyeLids.DEFAULT
 var mouth: String = Mouths.DEFAULT
 ## Where the eyes look beyond what the lids say (CharacterRequest.look).
@@ -399,7 +405,7 @@ func stop() -> void:
 ## Whatever that hand held is put down; an item with a second grip is held in both hands, so whatever the other hand
 ## held is put down too, as is an item held in both hands when one of them takes something else. Returns false, and
 ## changes nothing, if the game file has no such held item. The body is not built again: it takes a few thousandths of a
-## second, but for an item with a second grip that this body has never held, about 0.2 s once (hold_later, prepare_holds).
+## second, but for a way of holding that is new to this body (in both hands, over the shoulder), about 0.03 s more once (hold_later, prepare_holds).
 func hold(item_id: String, side: String = RegionMap.SIDE_RIGHT, palette: String = "") -> bool:
 	if not _take(item_id, side, palette):
 		return false
@@ -428,6 +434,45 @@ func _take(item_id: String, side: String, palette: String) -> bool:
 	return true
 
 
+## Carry what a hand holds ("R" the right, "L" the left) over that shoulder, as on a march, or as it is made to be held
+## again (false): HeldItemShape.over_shoulder. Any held item, an item held in both hands too: it is in that one hand then,
+## and the other arm is free to swing and to play a clip (it takes nothing else: the item comes back into both). Aimed, an
+## item is not over the shoulder until it is no longer aimed. The first time on a body takes a moment, whatever the item
+## is (hold). With nothing in that hand it is remembered, for what the hand holds next. Returns whether that hand's item
+## is over the shoulder now.
+func shoulder(on: bool = true, side: String = RegionMap.SIDE_RIGHT) -> bool:
+	if _set_shouldering(on, side):
+		_held_changed()
+	return is_shouldering(side)
+
+
+## shoulder, without ever a wait (hold_later).
+func shoulder_later(on: bool = true, side: String = RegionMap.SIDE_RIGHT) -> void:
+	if _set_shouldering(on, side):
+		_change_later()
+
+
+func _set_shouldering(on: bool, side: String) -> bool:
+	if not side in [RegionMap.SIDE_LEFT, RegionMap.SIDE_RIGHT] or shouldering.has(side) == on:
+		return false
+	if on:
+		shouldering.append(side)
+	else:
+		shouldering.erase(side)
+	return true
+
+
+## Whether what a hand holds is over the shoulder now.
+func is_shouldering(side: String = RegionMap.SIDE_RIGHT) -> bool:
+	return _way_held(side) == HeldItemShape.OVER_SHOULDER
+
+
+## How what a hand holds is held (HeldItemShape.way_of); "" with nothing in it.
+func _way_held(side: String) -> String:
+	var it := game_file.item(held_in(side)) if game_file != null else null
+	return HeldItemShape.way_of(it, aiming, shouldering.has(side)) if it != null else ""
+
+
 ## Aim what this character holds in both hands, or carry it again (false): HeldItemShape.aimed. The figure turns
 ## its hips sideways and its head back, so that the item points straight ahead of where the node faces (-y in the
 ## figure's axes), level; the arms hold it through every pose, as they carry it. The first aim with an item on a body
@@ -448,9 +493,9 @@ func aim_later(on: bool = true) -> void:
 		_change_later()
 
 
-## Work out ahead, on another thread, how this body holds these items (ids; none given: what it holds now) in both hands,
-## carried and aimed, so that hold and aim are at once from then on. When somebody is given a rifle, say. An item held in
-## one hand needs none of it.
+## Work out ahead, on another thread, how this body holds these items (ids; none given: what it holds now): in both hands
+## and aimed, an item held in both, and over the shoulder, so that hold, aim and shoulder are at once from then on. When
+## somebody is given a rifle, say.
 func prepare_holds(item_ids: Array = [], side: String = RegionMap.SIDE_RIGHT) -> void:
 	if not _can_change():
 		_prepare = [item_ids, side]                  # once there is a figure
@@ -463,8 +508,11 @@ func prepare_holds(item_ids: Array = [], side: String = RegionMap.SIDE_RIGHT) ->
 			wanted.append([game_file.item(held_in(s)), s])
 	var job := FigureBuilder.Job.new()
 	for w in wanted:
-		if w[0] != null and HeldItemShape.two_handed(w[0]):
-			job.holds.append_array([[w[0], w[1], false], [w[0], w[1], true]])
+		if w[0] == null:
+			continue
+		for way in [HeldItemShape.way_of(w[0], false, false), HeldItemShape.way_of(w[0], true, false), HeldItemShape.OVER_SHOULDER]:
+			if not HeldItemShape.is_solved(_dressed[0], w[0], w[1], way):
+				job.holds.append([w[0], w[1], way])
 	if job.holds.is_empty():
 		return
 	job.who = self
@@ -474,12 +522,7 @@ func prepare_holds(item_ids: Array = [], side: String = RegionMap.SIDE_RIGHT) ->
 
 ## Whether an item held in both hands is aimed now.
 func is_aiming() -> bool:
-	if not aiming or definition == null or game_file == null:
-		return false
-	for side in [RegionMap.SIDE_RIGHT, RegionMap.SIDE_LEFT]:
-		if HeldItemShape.two_handed(game_file.item(held_in(side))):
-			return true
-	return false
+	return HeldItemShape.AIMED in [_way_held(RegionMap.SIDE_RIGHT), _way_held(RegionMap.SIDE_LEFT)]
 
 
 ## Empty a hand ("R" or "L").
@@ -496,7 +539,7 @@ func held_in(side: String) -> String:
 	return definition.left_hand_id if side == RegionMap.SIDE_LEFT else definition.right_hand_id
 
 
-## Something else in the hands or on the belt, or aimed: only the hands' small mesh and the items' own nodes change.
+## Something else in the hands or on the belt, or held another way: only the hands' small mesh and the items' own nodes change.
 func _held_changed() -> void:
 	if definition == null or not _can_change():
 		return
@@ -528,8 +571,8 @@ func _change_later() -> void:
 	var job := FigureBuilder.Job.new()
 	for side in [RegionMap.SIDE_RIGHT, RegionMap.SIDE_LEFT]:
 		var it := game_file.item(held_in(side))
-		if it != null and HeldItemShape.two_handed(it) and not HeldItemShape.is_solved(_dressed[0], it, side, aiming):
-			job.holds.append([it, side, aiming])
+		if it != null and not HeldItemShape.is_solved(_dressed[0], it, side, _way_held(side)):
+			job.holds.append([it, side, _way_held(side)])
 	if job.holds.is_empty():
 		_held_changed()
 		return
@@ -625,6 +668,137 @@ func wear_outfit_later(outfit_name: String) -> bool:
 	return wear_later(game_file.outfit(outfit_name))
 
 
+## Put on one more thing, over or under what this character wears by its layer, for this character here: an item of
+## clothing by its id, in a palette ("" = its first). What it already wears only changes palette. Nothing is taken off for
+## it, a shirt under a tunic stays (the game takes it off if it wants to), but for a hat made of parts, which takes the
+## place of another. The clip, what is held and the face go on as they were.
+## Returns false, and changes nothing, if the game file has no such thing to wear. It takes 90 to
+## 180 ms (a container's processor); put_on_later 4 to 8 on this thread.
+func put_on(item_id: String, palette: String = "") -> bool:
+	return _put_on(item_id, palette, false)
+
+
+## put_on without the wait (setup_later): it is on a moment later, when `built` is sent.
+func put_on_later(item_id: String, palette: String = "") -> bool:
+	return _put_on(item_id, palette, true)
+
+
+## Take one thing off by its id. Returns whether this character wore it.
+func take_off(item_id: String) -> bool:
+	return _take_off(item_id, false)
+
+
+func take_off_later(item_id: String) -> bool:
+	return _take_off(item_id, true)
+
+
+## Whether this character wears an item of clothing. One put on later counts from when it was asked for.
+func is_wearing(item_id: String) -> bool:
+	return definition != null and definition.worn.any(func(e: Dictionary) -> bool: return String(e.get("item", "")) == item_id)
+
+
+func _put_on(item_id: String, palette: String, later: bool) -> bool:
+	var it := game_file.item(item_id) if game_file != null else null
+	if definition == null or it == null or it.slot != GarmentItem.CLOTHES:
+		push_error("no '%s' to wear" % item_id)
+		return false
+	var entry := {"item": item_id, "palette": palette if it.has_palette(palette) else it.first_palette()}
+	var worn: Array = []
+	for e: Dictionary in definition.worn:
+		var other := game_file.item(String(e.get("item", "")))
+		if other == it:
+			worn.append(entry)
+		elif not (it.is_parts_hat() and other != null and other.is_parts_hat()):
+			worn.append(e)
+	if not worn.has(entry):
+		worn.append(entry)
+	var changed := worn != definition.worn
+	definition.worn = worn
+	return _worn_changed(changed, later)
+
+
+func _take_off(item_id: String, later: bool) -> bool:
+	if not is_wearing(item_id):
+		return false
+	definition.worn = definition.worn.filter(func(e: Dictionary) -> bool: return String(e.get("item", "")) != item_id)
+	return _worn_changed(true, later)
+
+
+## Dressed again if anything changed; now, it is also dressed if what was asked for later is still on its way.
+func _worn_changed(changed: bool, later: bool) -> bool:
+	if later:
+		return not changed or _dress_later(waiting and _somebody_else)
+	return (not changed and not waiting) or _dress()
+
+
+## A mask, for this character here: "full_face", "gas", or "none" to take it off (MaskSettings.STYLES). `kind` is a
+## full-face mask's texture ("plain", "hockey" or one of the game file's) or a gas mask's palette, `color` a full-face
+## mask's color; "" keeps what this character has. Returns false, and changes nothing, if there is no such mask. What it
+## wears is not dressed again, but for hair with bangs or spikes: there are none under a mask. It takes 20 to 35 ms, a gas
+## mask about 100; set_mask_later does not wait.
+func set_mask(style: String, kind: String = "", color: String = "") -> bool:
+	return _set_mask(style, kind, color, false)
+
+
+## set_mask without the wait (setup_later).
+func set_mask_later(style: String, kind: String = "", color: String = "") -> bool:
+	return _set_mask(style, kind, color, true)
+
+
+func _set_mask(style: String, kind: String, color: String, later: bool) -> bool:
+	if definition == null or not (style in MaskSettings.STYLES) or not (color.is_empty() or GameColors.has(color)) \
+			or not (kind.is_empty() or (game_file.gas_palettes.has(kind) if style == MaskSettings.GAS
+				else kind in MaskSettings.BUILT_IN_TEXTURES or game_file.mask_textures.has(kind))):
+		push_error("no mask '%s' '%s' '%s'" % [style, kind, color])
+		return false
+	var was := _request()
+	definition.mask = style
+	if not kind.is_empty():
+		definition.set("mask_palette" if style == MaskSettings.GAS else "mask_texture", kind)
+	if not color.is_empty():
+		definition.mask_color = color
+	return _over_face_changed(was, later)
+
+
+## Glasses, for this character here: "round", "square", or "none" to take them off (GlassesSettings.STYLES). `values` are
+## any of "thickness", "lenses", "frame" and "lens" (the colors by name); what is not named stays as this character has it.
+## Returns false, and changes nothing, if there are none such. It takes 20 to 45 ms. Under a mask they
+## do not show.
+func set_glasses(style: String, values: Dictionary = {}) -> bool:
+	return _set_glasses(style, values, false)
+
+
+## set_glasses without the wait (setup_later).
+func set_glasses_later(style: String, values: Dictionary = {}) -> bool:
+	return _set_glasses(style, values, true)
+
+
+func _set_glasses(style: String, values: Dictionary, later: bool) -> bool:
+	var right := style in GlassesSettings.STYLES
+	for k: String in values:
+		var v := String(values[k])
+		right = right and ((k == "thickness" and v in GlassesSettings.THICKNESSES)
+			or (k == "lenses" and v in GlassesSettings.LENSES) or (k in ["frame", "lens"] and GameColors.has(v)))
+	if definition == null or not right:
+		push_error("no glasses '%s' %s" % [style, values])
+		return false
+	var was := _request()
+	definition.glasses = style
+	for k: String in values:
+		definition.set("glasses_" + k, String(values[k]))
+	return _over_face_changed(was, later)
+
+
+## A mask or glasses changed. They are put on with the face, so what it wears stays dressed, unless its hair is another
+## under a mask.
+func _over_face_changed(was: CharacterRequest, later: bool) -> bool:
+	var now := _request()
+	var same := was.mask == now.mask and was.glasses == now.glasses
+	if later or same or waiting or was.hair != now.hair or not _can_change():
+		return _worn_changed(not same, later)
+	return _show(now)
+
+
 ## Build again from the saved character, or the archetype and the number, as the game file has it now (after the
 ## game file was changed).
 func reload() -> bool:
@@ -639,6 +813,9 @@ func _request() -> CharacterRequest:
 	request.mouth = mouth
 	request.look = look
 	request.aiming = aiming
+	for h in request.held:
+		if shouldering.has(String(h["side"])):
+			h["over"] = true
 	return request
 
 
@@ -689,7 +866,8 @@ func take_built(job: FigureBuilder.Job) -> void:
 		return
 	var changed := CharacterRequest.differences(job.request, _request())
 	if changed.any(func(n: String) -> bool: return not n in ["lids", "mouth", "look"]):
-		if not changed.all(func(n: String) -> bool: return n in ["lids", "mouth", "look", "held", "carried", "aiming"]):
+		if not changed.all(func(n: String) -> bool: return n in ["lids", "mouth", "look", "held", "carried", "aiming",
+				"mask", "glasses"]):
 			job.dressed = []
 		FigureBuilder.add(job)
 		return
@@ -738,7 +916,7 @@ func _show(request: CharacterRequest, job: FigureBuilder.Job = null) -> bool:
 		push_warning("%s: %s" % [definition.id, warning])
 	_make_rig()
 	_shown_held = [request.held, request.carried, request.aiming]
-	var face_of := [_dressed, LowpolyAssembler.face_key(request)]
+	var face_of := [_dressed, [LowpolyAssembler.face_key(request), request.mask, request.glasses]]
 	if _faces_of.is_empty() or not is_same(face_of[0], _faces_of[0]) or face_of[1] != _faces_of[1]:
 		_faces = {}
 		_faces_of = face_of

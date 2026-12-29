@@ -18,8 +18,9 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_holding(t, library)
 	_fists_against_python(t, library)
 	_fist(t, library)
-	_both_hands_against_python(t, library)
+	_carries_against_python(t, library)
 	_holding_both(t, library)
+	_over_shoulder(t, library)
 	_aimed_against_python(t, library)
 	_aiming(t, library)
 	_carried_against_python(t, library)
@@ -488,63 +489,61 @@ static func _fists_against_python(t: TestReport, library: LowpolyLibrary) -> voi
 			"hidden %s, expected %s; off by %f at %s" % [hidden, want_hidden, worst, where])
 
 
-static func _both_hands_against_python(t: TestReport, library: LowpolyLibrary) -> void:
-	t.group("held in both hands: as lowpoly/held.py holds them")
+static func _carries_against_python(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("carried in both hands and over the shoulder: as lowpoly/held.py")
 	var expected := TestReport.expected_file(EXPECTED_PATH)
-	var cases: Array = expected.get("both_hands", [])
-	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has items held in both hands",
-			"run: python3 lowpoly/expected.py"):
-		return
 	var tolerance := float(expected.get("tolerance", 0.001))
 	var slowest := 0
-	for c in cases:
-		var case_: Dictionary = c
-		var side := String(case_["side"])
-		var item := GarmentItem.from_json(String(case_["id"]), case_["item"], GarmentItem.HELD)
-		var f := LowpolyFigure.make(library, String(case_["body"]), String(case_["head"]), GameColors.SKIN_MID)
-		var began := Time.get_ticks_msec()
-		var hold := HeldItemShape.both_hands(f, item, side)
-		slowest = maxi(slowest, Time.get_ticks_msec() - began)
-		var angle_off := 0.0
-		var where := ""
-		var want_pose: Dictionary = case_["pose"]
-		var pose: Dictionary = hold["pose"]
-		if pose.size() != want_pose.size():
-			angle_off = INF
-			where = "parts %s, expected %s" % [pose.keys(), want_pose.keys()]
-		for part in want_pose:
-			var want := Vector3(want_pose[part][0], want_pose[part][1], want_pose[part][2])
-			var got: Vector3 = pose.get(part, Vector3(INF, INF, INF))
-			var off := maxf(absf(got.x - want.x), maxf(absf(got.y - want.y), absf(got.z - want.z)))
-			if off > angle_off:
-				angle_off = off
-				where = "%s: %s, expected %s" % [part, got, want]
-		var turn_off := 0.0
-		var turn: PackedFloat64Array = hold["turn"]
-		for i in 9:
-			turn_off = maxf(turn_off, absf(turn[i] - float(case_["turn"][i])))
-		var miss_off := absf(float(hold["miss"]) - float(case_["miss"]))
-		var first := f.polygons.size()
-		HeldItemShape.add_to_figure(f, item, {}, side, turn)
-		var want: Array = case_["polygons"]
-		var worst := 0.0
-		if f.polygons.size() - first != want.size():
-			worst = INF
-		else:
-			for i in want.size():
+	for kind in ["both_hands", "over_shoulder"]:
+		var cases: Array = expected.get(kind, [])
+		if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has items carried: %s" % kind,
+				"run: python3 lowpoly/expected.py"):
+			return
+		for c in cases:
+			var case_: Dictionary = c
+			var side := String(case_["side"])
+			var item := GarmentItem.from_json(String(case_["id"]), case_["item"], GarmentItem.HELD)
+			var f := LowpolyFigure.make(library, String(case_["body"]), String(case_["head"]), GameColors.SKIN_MID)
+			var began := Time.get_ticks_msec()
+			var hold := HeldItemShape.both_hands(f, item, side) if kind == "both_hands" \
+				else HeldItemShape.over_shoulder(f, item, side)
+			slowest = maxi(slowest, Time.get_ticks_msec() - began)
+			var angle_off := 0.0
+			var where := ""
+			var want_pose: Dictionary = case_["pose"]
+			var pose: Dictionary = hold["pose"]
+			if pose.size() != want_pose.size():
+				angle_off = INF
+				where = "parts %s, expected %s" % [pose.keys(), want_pose.keys()]
+			for part in want_pose:
+				var want := Vector3(want_pose[part][0], want_pose[part][1], want_pose[part][2])
+				var got: Vector3 = pose.get(part, Vector3(INF, INF, INF))
+				var off := maxf(absf(got.x - want.x), maxf(absf(got.y - want.y), absf(got.z - want.z)))
+				if off > angle_off:
+					angle_off = off
+					where = "%s: %s, expected %s" % [part, got, want]
+			var joints_off := 0.0
+			for k in 5:
+				joints_off = maxf(joints_off, absf(float(hold["joints"][k]) - float(case_["joints"][k])))
+			var miss_off := maxf(absf(float(hold["miss"]) - float(case_["miss"])),
+				absf(float(hold.get("past", 0.0)) - float(case_["past"])))
+			var first := f.polygons.size()
+			HeldItemShape.add_to_figure(f, item, {}, side, hold["place"])
+			var want: Array = case_["polygons"]
+			var worst := 0.0 if f.polygons.size() - first == want.size() else INF
+			for i in (want.size() if worst == 0.0 else 0):
 				var corners: PackedInt32Array = f.polygons[first + i]["corners"]
 				var pts: Array = want[i]["points"]
-				for k in mini(pts.size(), corners.size()):
-					worst = maxf(worst, Vec64.norm(Vec64.sub(f.point64(corners[k]), Vec64.v(pts[k][0], pts[k][1], pts[k][2]))))
 				if corners.size() != pts.size():
 					worst = INF
-		t.check(angle_off <= 0.01 and turn_off <= 1e-5 and miss_off <= 1e-3 and worst <= tolerance
-			and float(hold["thumb"]) == float(case_["thumb"]),
-			"%s in the %s hand of the %s: the arms and hands within 0.01 degrees, the other palm %.2f units off its grip, every corner within %s units" % [
-			item.name, "left" if side == "L" else "right", case_["body"], float(case_["miss"]), tolerance],
-			"angles off by %f (%s), turn by %f, miss by %f, corners by %f, thumb %s" % [angle_off, where, turn_off,
-			miss_off, worst, hold["thumb"]])
-	t.check(slowest < 3000, "each is worked out in under 3 seconds (the slowest: %d ms); the same again is kept" % slowest)
+				for k in mini(pts.size(), corners.size()):
+					worst = maxf(worst, Vec64.norm(Vec64.sub(f.point64(corners[k]), Vec64.v(pts[k][0], pts[k][1], pts[k][2]))))
+			t.check(angle_off <= 0.01 and joints_off <= 0.01 and miss_off <= 1e-3 and worst <= tolerance,
+				"%s, %s, %s hand, the %s: the arms within 0.01 degrees, every corner of it within %s units" % [
+				item.name, kind.replace("_", " "), "left" if side == "L" else "right", case_["body"], tolerance],
+				"angles off by %f (%s), joints by %f, palm or past by %f, corners by %f" % [angle_off, where, joints_off,
+				miss_off, worst])
+	t.check(slowest < 1500, "each is worked out in under 1.5 seconds (the slowest: %d ms); the same again is kept" % slowest)
 
 
 static func _holding_both(t: TestReport, library: LowpolyLibrary) -> void:
@@ -589,13 +588,10 @@ static func _holding_both(t: TestReport, library: LowpolyLibrary) -> void:
 	var hold := HeldItemShape.both_hands(f, rifle, "R")
 	var warned := false
 	for line in f.warnings:
-		warned = warned or "short of the second grip" in line
+		warned = warned or "short of its grip" in line
 	t.check(warned == (float(hold["miss"]) > HeldItemShape.SHORT_OF_GRIP),
-		"it warns only when the other hand falls short of the second grip (by %.2f units here)" % float(hold["miss"]),
+		"it warns only when the other hand falls short of its grip (by %.2f units here)" % float(hold["miss"]),
 		"%s" % [f.warnings])
-	var give: Array = hold["give"]
-	t.check(give.size() == 3 and absf(float(give[1])) < 15.0,
-		"on the villager the main arm gives only a little from its stance (%.1f degrees sideways)" % float(give[1]))
 	var pike := GarmentItem.from_json("test_pike", rifle_case["item"], GarmentItem.HELD)
 	pike.second_grip = {"position": [0.0, 0.0, 40.0], "rotation": [0.0, 0.0, 0.0]}
 	w.add_item(pike)
@@ -603,7 +599,7 @@ static func _holding_both(t: TestReport, library: LowpolyLibrary) -> void:
 	var far := LowpolyAssembler.assemble(library, req)
 	warned = false
 	for line in far.warnings:
-		warned = warned or "short of the second grip" in line
+		warned = warned or "short of its grip" in line
 	var far_hold := HeldItemShape.both_hands(far, pike, "R")
 	t.check(warned and float(far_hold["miss"]) > HeldItemShape.SHORT_OF_GRIP,
 		"a second grip past any arm's reach (40 up the item) is not reached, and the figure says so",
@@ -612,11 +608,9 @@ static func _holding_both(t: TestReport, library: LowpolyLibrary) -> void:
 	var rig := LowpolyRig.new()
 	rig.build(f, Poses.get_pose(Poses.MID_STRIDE))
 	var m := rig.skinning()
-	var placed := HeldItemShape.in_hand(rifle, HeldItemShape.palm(f, "R"), "R")
+	var placed: Array = hold["place"]
 	var g: Array = rifle.second_grip["position"]
 	var grip := Vec64.add(Vec64.apply(placed[0], Vec64.v(g[0], g[1], g[2])), placed[1])
-	var at_r := HeldItemShape.palm(f, "R")
-	grip = Vec64.add(Vec64.apply(Vec64.transpose(hold["turn"]), Vec64.sub(grip, at_r)), at_r)
 	var posed_grip := FigureAxes.godot_to_point((m["hand_R"] as Transform3D) * FigureAxes.point_to_godot(Vec64.to_vector3(grip)))
 	var posed_palm := FigureAxes.godot_to_point((m["hand_L"] as Transform3D)
 		* FigureAxes.point_to_godot(Vec64.to_vector3(HeldItemShape.palm(f, "L"))))
@@ -647,6 +641,75 @@ static func _holding_both(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(both and game.held_in("L") == sword.id and game.held_in("R").is_empty() and game.figure.held_pose.is_empty(),
 		"in the game, holding the rifle puts down what the other hand held, and the other hand taking something puts the rifle down")
 	game.free()
+
+
+## Over the shoulder: any item, one switch in the game.
+static func _over_shoulder(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("over the shoulder: a rifle, a broom, a sword")
+	var w := GameFile.create_default()
+	var items := {}
+	for c in TestReport.expected_file(EXPECTED_PATH).get("over_shoulder", []):
+		var id := String(c["id"])
+		if not items.has(id):
+			items[id] = GarmentItem.from_json(id, c["item"], GarmentItem.HELD)
+			w.add_item(items[id])
+	if not t.check(items.size() == 3, "the expected file's three items", "run: python3 lowpoly/expected.py"):
+		return
+	var rifle: GarmentItem = items["test_rifle"]
+	var broom: GarmentItem = items["test_broom"]
+	var sword: GarmentItem = items["test_sword"]
+	t.check(broom.shoulder_end == "bottom" and broom.to_json().get("shoulder_end") == "bottom"
+		and rifle.shoulder_end == "top" and not rifle.to_json().has("shoulder_end"),
+		"a broom's bottom end goes back over the shoulder, and the file says so; a rifle's top end does, and it need not")
+	var game := GameCharacter.new()
+	game.setup(w, "villager")
+	var early := game.shoulder()
+	game.hold(rifle.id)
+	var over := game.is_shouldering() and game.figure.held_pose.keys().all(func(p: String) -> bool: return p.ends_with("_R"))
+	t.check(not early and over and game.figure.held_pose.size() == 3 and game.figure.fists == ["R"],
+		"shoulder() with nothing in the hand is remembered: the rifle taken up goes over the shoulder, in one hand, the other arm free",
+		"%s, fists %s" % [game.figure.held_pose.keys(), game.figure.fists])
+	var aimed := game.aim() and not game.is_shouldering() and game.figure.held_pose.has("pelvis")
+	game.aim(false)
+	t.check(aimed and game.is_shouldering(), "aimed it is not over the shoulder, and no longer aimed it is again")
+	game.shoulder(false)
+	t.check(not game.is_shouldering() and game.figure.held_pose.size() == 6, "shoulder(false): in both hands again")
+	game.hold(sword.id, "L")
+	var plain := game.figure.held_pose.is_empty()
+	t.check(plain and game.shoulder(true, "L") and game.figure.held_pose.size() == 3 and game.figure.held_pose.has("hand_L"),
+		"an item held in one hand goes over the shoulder too, the left hand's over the left")
+	game.free()
+
+	# where the far end is, for each: behind the shoulder and above it
+	for it: GarmentItem in [rifle, broom, sword]:
+		var req := w.character("villager").make_request(w)
+		req.held = [{"item": it.id, "palette": "", "side": "R", "over": true}]
+		var f := LowpolyAssembler.assemble(library, req)
+		var rig := LowpolyRig.new()
+		rig.build(f, {})
+		var m := rig.skinning()
+		var place: Array = HeldItemShape.over_shoulder(f, it, "R")["place"]
+		var far := INF if it.shoulder_end == "bottom" else -INF
+		for q in HeldItemShape.polygons(it, {}):
+			for k in (q["pts"] as PackedFloat64Array).size() / 3:
+				far = minf(far, q["pts"][3 * k + 2]) if it.shoulder_end == "bottom" else maxf(far, q["pts"][3 * k + 2])
+		var end := FigureAxes.godot_to_point((m["hand_R"] as Transform3D)
+			* FigureAxes.point_to_godot(Vec64.to_vector3(Vec64.add(Vec64.apply(place[0], Vec64.v(0.0, 0.0, far)), place[1]))))
+		var shoulder: PackedFloat64Array = f.parts["upper_arm_R"]["pivot64"]
+		t.check(end.y > shoulder[1] + 2.0 and end.z > shoulder[2] + 2.0 and end.x < shoulder[0] and f.warnings.is_empty(),
+			"%s: its %s end is behind the shoulder, above it and further out" % [it.name, it.shoulder_end], "%s, %s" % [end, f.warnings])
+		rig.free()
+	var elder := w.character("elder").make_request(w)
+	t.check(LowpolyAssembler.assemble(library, elder).torso
+		== LowpolyFigure.make(library, elder.body_id, elder.head_shape, Color.WHITE).torso and elder.worn.size() > 0,
+		"dressed, a figure still knows its torso, which arms that hold keep clear of")
+	var stub := GarmentItem.from_json("stub", {"name": "Stub", "slot": "held", "parts": [HeldItemShape.new_part("box", "main")],
+		"grip": {"position": [0, 0, 0], "rotation": [0, 0, 0]}}, GarmentItem.HELD)
+	w.add_item(stub)
+	var req := w.character("villager").make_request(w)
+	req.held = [{"item": stub.id, "palette": "", "side": "R", "over": true}]
+	t.check(LowpolyAssembler.assemble(library, req).warnings.any(func(x: String) -> bool: return "too short to rest" in x),
+		"something too short to rest on the shoulder: the figure says so")
 
 
 static func _aimed_against_python(t: TestReport, library: LowpolyLibrary) -> void:

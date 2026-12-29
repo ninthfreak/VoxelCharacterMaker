@@ -10,6 +10,8 @@ extends EditorPanel
 ## Held in both hands: a switch gives the item a second grip, where the other hand goes (HeldItemShape.both_hands), or
 ## takes it away. The view marks it with a diamond to drag ("other hand"); its numbers are here for fine work, grayed
 ## out while the item is held in one hand.
+##
+## Over the shoulder (HeldItemShape.over_shoulder; any held item): which of its ends goes back.
 
 ## Where a new second grip goes: this far up the item from the grip (along its height, z), in units.
 const SECOND_UP := 6.0
@@ -18,6 +20,7 @@ var _place: Array[SpinBox] = []
 var _turn: Array[SpinBox] = []
 var _both: CheckBox = null
 var _second: Array[SpinBox] = []
+var _bottom_back: CheckBox = null
 
 
 func items_tab() -> ItemsWorkspace:
@@ -39,12 +42,20 @@ func _build() -> void:
 	_both = EditorPanel.clear_box(CheckBox.new())
 	_both.text = "Held in both hands"
 	_both.toggled.connect(_on_both)
-	_both.tooltip_text = "A second grip, where the other hand goes. The hand the item is held in holds it across the " \
-		+ "body: turn the grip so the item lies across, and try it on (Show: In the right hand) to see the other arm reach, or Aimed to see it aimed."
+	_both.tooltip_text = "A second grip, where the other hand goes. Carried, it hangs level across the thighs, both arms " \
+		+ "down. To see it, set Show to: In the right hand, or Aimed."
 	two.add_child(_both)
 	_second = triple(two, "Other hand", ["x ", "y ", "z "], -96.0, 96.0, PartsPanel.STEP, PartsPanel.ARROW, "",
 		func(values: Array) -> void: _set_second(values))
 	hint(two, "Drag the diamond marked \"other hand\" in the view.")
+
+	var over := section("Over the shoulder")
+	_bottom_back = EditorPanel.clear_box(CheckBox.new())
+	_bottom_back.text = "Bottom end goes back"
+	_bottom_back.toggled.connect(_on_bottom_back)
+	_bottom_back.tooltip_text = "Off: its top end goes back over the shoulder, as a rifle's barrel does. On: its bottom " \
+		+ "end does, as a broom's bristles do. To see it, set Show to: Over the right shoulder."
+	over.add_child(_bottom_back)
 
 
 func _set_grip(field: String, values: Array, label: String) -> void:
@@ -66,6 +77,15 @@ func _on_both(on: bool) -> void:
 		it.second_grip = {}
 	commit("Held in both hands" if on else "Held in one hand")
 	refresh()
+
+
+func _on_bottom_back(on: bool) -> void:
+	var it := item()
+	var end := GarmentItem.SHOULDER_BOTTOM if on else GarmentItem.SHOULDER_TOP
+	if it == null or is_guarded() or it.shoulder_end == end:
+		return
+	it.shoulder_end = end
+	commit("%s end over the shoulder" % ("Bottom" if on else "Top"))
 
 
 func _set_second(values: Array) -> void:
@@ -94,6 +114,7 @@ func refresh() -> void:
 	begin_guard()
 	var both := not it.second_grip.is_empty()
 	_both.button_pressed = both
+	_bottom_back.button_pressed = it.shoulder_end == GarmentItem.SHOULDER_BOTTOM
 	for i in 3:
 		_place[i].value = float(it.grip["position"][i])
 		_turn[i].value = float(it.grip["rotation"][i])
