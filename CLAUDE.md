@@ -144,6 +144,11 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   SPEC.md section 9). The fit makes no shape, so it has no Python twin. A clip's id is its file's name and never
   changes after: the game's code asks for it. The starter clips are in `assets/lowpoly/animations/`; a new game
   starts with them.
+- **How things are carried** (owner, 2026-12; SPEC.md section 7.5): an item with a second grip hangs level across the
+  thighs in both hands, as in a dead lift; any held item can go over the shoulder in one hand
+  (`GameCharacter.shoulder`), never only rifles. Each is one rule for every item and every body
+  (`HeldItemShape.both_hands`, `over_shoulder`): the item is placed first, then the arms are found. An item is not turned
+  by hand to suit a carry.
 - **Blocks** (owner, 2026-12; SPEC.md section 7.9): the game's world is made of blocks, each a shape of a few parts
   in a 1 m cell, made on the Blocks tab and exported as a `.glb` file each under PrismCraft's contract
   (`core/block_glb.gd`, whose validator is PrismCraft's, copied as it was). A block is a bare shape: shape and

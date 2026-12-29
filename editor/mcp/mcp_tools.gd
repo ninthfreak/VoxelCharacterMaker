@@ -320,6 +320,8 @@ func _parts_reference() -> Dictionary:
 			"parts": "A list of parts, drawn in order. Parts overlap; nothing is cut away.",
 			"grip": "{\"position\": [x, y, z], \"rotation\": [x, y, z]}: where the hand closes, and how the item turns in it.",
 			"second_grip": "Optional, for an item held in both hands: {\"position\": [x, y, z]}, where the other hand goes.",
+			"shoulder_end": "Which end goes back when it is carried over the shoulder: \"top\" (the usual: a rifle, a sword) or "
+				+ "\"bottom\" (a broom, made standing on its bristles).",
 			"hang": "Optional: {\"position\", \"rotation\"}, where it hangs from when carried at a hip or on the back.",
 			"roles, palettes, name": "As for clothes.",
 		},
@@ -611,7 +613,7 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 	match kind:
 		"clothing": allowed.append_array(["category", "layer", "draw_order", "coverage", "specials"])
 		"hat": allowed.append_array(["layer", "draw_order", "parts", "band", "category", "made_of_parts"])
-		"held": allowed.append_array(["category", "draw_order", "parts", "grip", "second_grip", "hang"])
+		"held": allowed.append_array(["category", "draw_order", "parts", "grip", "second_grip", "shoulder_end", "hang"])
 	for key in data.keys():
 		if not (String(key) in allowed):
 			out.append("'%s' is not a field of a %s item. Its fields: %s." % [key, kind, ", ".join(allowed)])
@@ -687,6 +689,8 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 			for key in ["grip", "second_grip", "hang"]:
 				if data.has(key):
 					_check_grip(data[key], key, out)
+			if data.has("shoulder_end") and not data["shoulder_end"] in [GarmentItem.SHOULDER_TOP, GarmentItem.SHOULDER_BOTTOM]:
+				out.append("shoulder_end must be \"top\" or \"bottom\".")
 	return out
 
 

@@ -85,6 +85,8 @@ var game_file: GameFile = null
 var definition: CharacterDef = null
 ## Whether an item held in both hands is aimed (aim).
 var aiming := false
+## The hands ("R", "L") whose item is carried over the shoulder (shoulder).
+var shouldering: Array[String] = []
 var lids: String = EyeLids.DEFAULT
 var mouth: String = Mouths.DEFAULT
 ## Where the eyes look beyond what the lids say (CharacterRequest.look).
@@ -403,7 +405,7 @@ func stop() -> void:
 ## Whatever that hand held is put down; an item with a second grip is held in both hands, so whatever the other hand
 ## held is put down too, as is an item held in both hands when one of them takes something else. Returns false, and
 ## changes nothing, if the game file has no such held item. The body is not built again: it takes a few thousandths of a
-## second, but for an item with a second grip that this body has never held, about 0.2 s once (hold_later, prepare_holds).
+## second, but for a way of holding that is new to this body (in both hands, over the shoulder), about 0.03 s more once (hold_later, prepare_holds).
 func hold(item_id: String, side: String = RegionMap.SIDE_RIGHT, palette: String = "") -> bool:
 	if not _take(item_id, side, palette):
 		return false
@@ -432,6 +434,45 @@ func _take(item_id: String, side: String, palette: String) -> bool:
 	return true
 
 
+## Carry what a hand holds ("R" the right, "L" the left) over that shoulder, as on a march, or as it is made to be held
+## again (false): HeldItemShape.over_shoulder. Any held item, an item held in both hands too: it is in that one hand then,
+## and the other arm is free to swing and to play a clip (it takes nothing else: the item comes back into both). Aimed, an
+## item is not over the shoulder until it is no longer aimed. The first time on a body takes a moment, whatever the item
+## is (hold). With nothing in that hand it is remembered, for what the hand holds next. Returns whether that hand's item
+## is over the shoulder now.
+func shoulder(on: bool = true, side: String = RegionMap.SIDE_RIGHT) -> bool:
+	if _set_shouldering(on, side):
+		_held_changed()
+	return is_shouldering(side)
+
+
+## shoulder, without ever a wait (hold_later).
+func shoulder_later(on: bool = true, side: String = RegionMap.SIDE_RIGHT) -> void:
+	if _set_shouldering(on, side):
+		_change_later()
+
+
+func _set_shouldering(on: bool, side: String) -> bool:
+	if not side in [RegionMap.SIDE_LEFT, RegionMap.SIDE_RIGHT] or shouldering.has(side) == on:
+		return false
+	if on:
+		shouldering.append(side)
+	else:
+		shouldering.erase(side)
+	return true
+
+
+## Whether what a hand holds is over the shoulder now.
+func is_shouldering(side: String = RegionMap.SIDE_RIGHT) -> bool:
+	return _way_held(side) == HeldItemShape.OVER_SHOULDER
+
+
+## How what a hand holds is held (HeldItemShape.way_of); "" with nothing in it.
+func _way_held(side: String) -> String:
+	var it := game_file.item(held_in(side)) if game_file != null else null
+	return HeldItemShape.way_of(it, aiming, shouldering.has(side)) if it != null else ""
+
+
 ## Aim what this character holds in both hands, or carry it again (false): HeldItemShape.aimed. The figure turns
 ## its hips sideways and its head back, so that the item points straight ahead of where the node faces (-y in the
 ## figure's axes), level; the arms hold it through every pose, as they carry it. The first aim with an item on a body
@@ -452,9 +493,9 @@ func aim_later(on: bool = true) -> void:
 		_change_later()
 
 
-## Work out ahead, on another thread, how this body holds these items (ids; none given: what it holds now) in both hands,
-## carried and aimed, so that hold and aim are at once from then on. When somebody is given a rifle, say. An item held in
-## one hand needs none of it.
+## Work out ahead, on another thread, how this body holds these items (ids; none given: what it holds now): in both hands
+## and aimed, an item held in both, and over the shoulder, so that hold, aim and shoulder are at once from then on. When
+## somebody is given a rifle, say.
 func prepare_holds(item_ids: Array = [], side: String = RegionMap.SIDE_RIGHT) -> void:
 	if not _can_change():
 		_prepare = [item_ids, side]                  # once there is a figure
@@ -467,8 +508,11 @@ func prepare_holds(item_ids: Array = [], side: String = RegionMap.SIDE_RIGHT) ->
 			wanted.append([game_file.item(held_in(s)), s])
 	var job := FigureBuilder.Job.new()
 	for w in wanted:
-		if w[0] != null and HeldItemShape.two_handed(w[0]):
-			job.holds.append_array([[w[0], w[1], false], [w[0], w[1], true]])
+		if w[0] == null:
+			continue
+		for way in [HeldItemShape.way_of(w[0], false, false), HeldItemShape.way_of(w[0], true, false), HeldItemShape.OVER_SHOULDER]:
+			if not HeldItemShape.is_solved(_dressed[0], w[0], w[1], way):
+				job.holds.append([w[0], w[1], way])
 	if job.holds.is_empty():
 		return
 	job.who = self
@@ -478,12 +522,7 @@ func prepare_holds(item_ids: Array = [], side: String = RegionMap.SIDE_RIGHT) ->
 
 ## Whether an item held in both hands is aimed now.
 func is_aiming() -> bool:
-	if not aiming or definition == null or game_file == null:
-		return false
-	for side in [RegionMap.SIDE_RIGHT, RegionMap.SIDE_LEFT]:
-		if HeldItemShape.two_handed(game_file.item(held_in(side))):
-			return true
-	return false
+	return HeldItemShape.AIMED in [_way_held(RegionMap.SIDE_RIGHT), _way_held(RegionMap.SIDE_LEFT)]
 
 
 ## Empty a hand ("R" or "L").
@@ -500,7 +539,7 @@ func held_in(side: String) -> String:
 	return definition.left_hand_id if side == RegionMap.SIDE_LEFT else definition.right_hand_id
 
 
-## Something else in the hands or on the belt, or aimed: only the hands' small mesh and the items' own nodes change.
+## Something else in the hands or on the belt, or held another way: only the hands' small mesh and the items' own nodes change.
 func _held_changed() -> void:
 	if definition == null or not _can_change():
 		return
@@ -532,8 +571,8 @@ func _change_later() -> void:
 	var job := FigureBuilder.Job.new()
 	for side in [RegionMap.SIDE_RIGHT, RegionMap.SIDE_LEFT]:
 		var it := game_file.item(held_in(side))
-		if it != null and HeldItemShape.two_handed(it) and not HeldItemShape.is_solved(_dressed[0], it, side, aiming):
-			job.holds.append([it, side, aiming])
+		if it != null and not HeldItemShape.is_solved(_dressed[0], it, side, _way_held(side)):
+			job.holds.append([it, side, _way_held(side)])
 	if job.holds.is_empty():
 		_held_changed()
 		return
@@ -774,6 +813,9 @@ func _request() -> CharacterRequest:
 	request.mouth = mouth
 	request.look = look
 	request.aiming = aiming
+	for h in request.held:
+		if shouldering.has(String(h["side"])):
+			h["over"] = true
 	return request
 
 
