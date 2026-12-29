@@ -19,7 +19,10 @@ extends Node3D
 ##                                    beyond what the lids say; a portrait looks at the viewer with it (Portrait)
 ##   set_pose("mid_stride")           a pose from runtime/poses.gd (stops any animation); the cloth follows its bones
 ##   play("walk")                     an animation from runtime/animations.gd, blended in from the pose it has
-##                                    (Godot's own AnimationPlayer plays it: animator.player)
+##                                    (Godot's own AnimationTree plays it: animator.tree)
+##   play_over("wave")                an animation on the upper body only, over the one that plays or a pose; or on one
+##                                    arm: play_over("reload", "left arm"). play_over("recoil") kicks as a gun goes off
+##   moment.connect(on_moment)        hears "foot_L" and "foot_R" as the feet come down, and the moments a clip names
 ##   prepare_clips(["walk", "run"])   while a level loads: clips made ready, so that nobody waits for one later
 ##   cycle_distance("run")            how far one cycle of a clip that travels carries this character, in meters:
 ##                                    play it at animator.speed = meters per second * length / that, and the foot on
@@ -42,6 +45,9 @@ extends Node3D
 ## from a file.
 
 signal built
+## A moment in a clip this character plays: "foot_L" or "foot_R" as a foot comes down (worked out for every clip), or one
+## the clip has by name ("hit"). For a sound, dust, a shot (RigAnimator.moment).
+signal moment(what: String, clip_name: String)
 
 ## The game file the character is in, a .chargame; "" = the starter game file (GameFile.create_default()). Its
 ## animation clips are the ones played (MotionClips.use; one game file to a game).
@@ -334,7 +340,7 @@ func _put_under(spot: Node3D) -> void:
 ## processor), the others about 2. While a level loads, once the game file is open: prepare_clips(["walk", "run"]), or
 ## every clip with no list, about a second for a new game's 28.
 static func prepare_clips(ids: Array = []) -> void:
-	ClipBaker.prepare(ids if not ids.is_empty() else Animations.all_names())
+	ClipBaker.prepare(ids if not ids.is_empty() else Animations.all_names() + [Animations.RECOIL])
 
 
 ## Play an animation (Animations), blending in from the pose the figure has over `crossfade` seconds.
@@ -342,6 +348,20 @@ func play(clip_name: String, crossfade: float = 0.2) -> void:
 	animation = clip_name
 	if animator != null:
 		animator.play(clip_name, crossfade)
+
+
+## Play an animation on some of the body only, over whatever it is doing (a walk, a pose, sitting), blending in and out:
+## `moves` is RigAnimator.UPPER (the usual), LEFT_ARM or RIGHT_ARM. It ends by itself (animator.over_finished); one that
+## loops goes on until stop_over. What is held in both hands stays in its main hand, and an arm the animation moves lets
+## go of it meanwhile. False if there is no such animation, or this character is not there yet (setup_later).
+func play_over(clip_name: String, moves: String = "", crossfade: float = 0.15) -> bool:
+	return animator != null and animator.play_over(clip_name, moves, crossfade)
+
+
+## End it before its time.
+func stop_over(crossfade: float = 0.15) -> void:
+	if animator != null:
+		animator.stop_over(crossfade)
 
 
 ## How far one cycle of a clip that travels (walk, run) carries this character, in meters; 0 for a clip that does not
@@ -701,6 +721,7 @@ func _make_rig() -> void:
 	animator = RigAnimator.make(rig)
 	add_child(animator)
 	animator.finished.connect(_on_finished)
+	animator.moment.connect(moment.emit)
 	_blinker = Timer.new()
 	_blinker.name = "Blink"
 	_blinker.one_shot = true

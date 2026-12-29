@@ -6617,6 +6617,52 @@ a block properly.
   distance. In Compatibility a lens in the sun is a little paler. The cost on a graphics card is not measured: there is
   none here.
 
+## 4zzzzzzzzzzzzzzzzzzzzzzz. Arm clips over a walk (owner, 2026-12)
+"Plan arm clips", "Build step 1." `RigAnimator` moved from an `AnimationPlayer` to an `AnimationTree`, the one of Godot's
+own that can keep a clip to some of the bones (a OneShot with a filter). The clips and what bakes them are as they were.
+
+- **Cost**, a character a frame, measured in turn on 24 (a container's processor, busy): the player 0.0062 ms, the tree
+  with nothing over the clip 0.0072, with a clip on the arms 0.0082. Making a tree: 0.22 ms a character, once. A figure
+  that stands still costs nothing (the tree is off).
+- **Two layers**, so that a second over-clip blends from the first.
+- **What the tree does that the player did not**, each handled in `RigAnimator` and held by a test:
+  - it blends only from what it has played: before a character's first clip the tree is run once on the pose;
+  - it draws the last of a blend a frame after its time: a figure that comes to rest then is stepped past it (`_end_blend`);
+  - `advance(0)` does not draw again.
+- **The kick adds** (`MIX_MODE_ADD`), which needs the tree's `deterministic` on, its default: off, Godot halves it.
+  With it on, half way through a crossfade between far poses (fall to land) a limb is up to 7 degrees off the short way
+  for a moment; between a walk and a run under half a degree.
+- **Weak spots:** a clip's own hand will not meet a gun's grip exactly. An over-clip that turns the chest far carries
+  the arm it does not move along with it.
+
+**Moments (step 2).** Cost: 0.0045 ms a character a frame without the call track, 0.0047 with; 0.6 ms a clip a figure to
+work the footsteps out, once.
+- **Two rules for a step**, because "it was up and is down" fails in a walk: the heavy body's swinging foot is 0 to 12 mm
+  off the ground, and any foot skims it for up to 0.13 s before it lands. How far ahead the foot is, is the same on
+  every body. Which rule: both feet swing at least half a leg's length (walks and sneaks two thirds or more; `idle_3`
+  and `left_turn`, which are marked as clips that travel, a third or less).
+- **What a trial of the tree showed:** a jump to a place in a clip plays the moments it passes (kept quiet: `_deaf`); a
+  filter that lets some bones through stops an over-clip's calls unless their path is let through too, and the same
+  path would stop the walk's, so an over-clip calls the same node by another path (`HEARS_OVER`).
+- **Weak spots:** where a clip only shuffles its feet, the two bodies may differ by a step (`idle_3` has one on the
+  average body, none on the heavy; a roll's steps come in another order). `land` has no step: it begins on the ground, and
+  the game knows when it plays it.
+- **Godot with its tools in makes these calls only inside a running scene** (`is_inside_tree`, in `AnimationMixer`), so
+  their checks run after the scene has started (`TestNative.run_live`).
+
+**On the Animations tab (step 3).** `editor/moment_timeline.gd`, and the row over it in `animations_workspace.gd`.
+- **The timeline is under the view, not in the column**: the figure stands as it does at the time under the pointer, so
+  the two are looked at together; and the list of clips keeps its room.
+- **Undo for clips.** It did not reach them before. A clip's file is up to 170 KB, too big to keep whole for every edit, so
+  an edit keeps what is set of the clip before and after (`MotionClips.settings`: name, loop, facing, what it moves,
+  moments), and undo sets back only what that edit changed. Bringing in and removing are still not undone.
+- **A track of calls holds one call at a time**: a second at the same time took the first one's place, so a hit on a
+  footstep would have silenced one of them. The second now goes a thousandth of a second beside (`ClipBaker._calls`).
+- **To stop a clip at a time**, the tab has Godot's tree moved by hand (`callback_mode_process`), and plays the clip up to
+  there; over a walk, the walk goes the same way along with it.
+- **Weak spots:** where two moments are close, the first one's name is not written (click it to read it). None of the
+  starter clips is an arm's gesture, so over a walk there is little to see until one is brought in.
+
 ## 5. Still open, for the owner
 
 Since the move to low-poly (4i), the open questions for that work are listed

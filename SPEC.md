@@ -1880,11 +1880,18 @@ Features (roughly in priority order):
     again replaces its clip and keeps its name. A file named as a built-in clip, or as another file's clip is
     ("idle.dae" beside "idle (2).dae"), gets a number ("idle_2", "Idle 2").
     A file that cannot be fitted is left out, and the line under the button says which and why.
-  - **A clip has four things to set**: its Name (what the editor shows; the id, shown beside "The game plays it
+  - **A clip has five things to set**: its Name (what the editor shows; the id, shown beside "The game plays it
     as", does not change), Loops (found from whether the file ends where it starts; a box to tick if that guess is
     wrong), Facing ("As its file has it" or "Hips ahead": many motion files hold a stance, the hips turned and the
-    head ahead, and some travel sideways, so the file's facing is kept unless the owner says otherwise), and
-    Remove, which asks first.
+    head ahead, and some travel sideways, so the file's facing is kept unless the owner says otherwise),
+    Over another (what it moves when the game plays it over another clip: the upper body, the left arm or the right arm;
+    choosing one shows it over a walk), and its moments (below). Undo reaches each of these. Remove asks first: a clip
+    brought in or removed is not undone.
+  - **Under the view: Play or Pause, Watch (by itself, or over a walk), and the clip's timeline** (owner, 2026-12). A click
+    on the Moments row makes a moment there and its name is typed at once; dragged, it moves, and the figure stands as it
+    does then; Delete takes it out. The Feet row shows when each foot comes down, which is worked out and not edited. A
+    click on the ruler stops the clip there. Times are to the hundredth of a second. A built-in clip shows its steps and
+    takes no moments. A motion file brought in again keeps what was set.
   - **A line says what the clip is**: its keys, its length, its file, where its hips face if not ahead, and how far
     and which way a cycle carries an average body (a short body's own legs carry it less: the game asks each
     character, `GameCharacter.cycle_distance`).
@@ -2139,10 +2146,29 @@ same skeleton, which has nine cloth bones besides the seventeen parts (`runtime/
 
 **Animation** (`runtime/animations.gd`): clips of a few key poses, evenly spaced over a length, looping or not; every
 angle moves on a smooth curve through the keys (uniform Catmull-Rom). A clip is a walk on the spot: the game moves the
-node. **Godot's own `AnimationPlayer` plays them** (owner, 2026-12; section 9.1): `ClipBaker` works a clip out ahead as
+node. **Godot's own `AnimationTree` plays them** (owner, 2026-12; section 9.1): `ClipBaker` works a clip out ahead as
 a Godot `Animation` of the skeleton's bones, with the shoulder shrug, the cloth bones and standing on the ground
 already in its keys, and no script runs while a character moves. `RigAnimator` is the way in: play, stop, speed, time,
-finished; its `player` is the `AnimationPlayer`. The clips, as first passes, are the game's six: idle (breathing), walk (one second, two
+finished; its `tree` is the `AnimationTree`.
+
+**A clip over another** (owner, 2026-12: arm clips over a walk): `GameCharacter.play_over("wave")` plays a clip on some
+of the body only, over a walk, a run or a pose: the upper body (chest, head and arms), the left arm or the right arm
+(`RigAnimator.MOVES`). The hips and legs are always the other's. It blends in and out (0.15 s), ends by itself
+(`animator.over_finished`) or at `stop_over`, and one at a time: a second takes over from the first. The turn of its own
+hips goes to its chest. An item in both hands stays in its main hand; an arm the clip moves lets go of it meanwhile, so
+a reload plays on the other arm and the gun stays where it was. `play_over("recoil")` is a gun going off: a kick added to
+the chest and the head, whatever they are doing, on which the arms ride, so both hands stay on the gun. It is keyed in
+code and not one of the six. A script of ours runs for none of it.
+
+**Moments in a clip** (owner, 2026-12): `GameCharacter.moment(what, clip_name)` is sent as a clip is played past one: for
+a sound, dust, a hit, a shot. `"foot_L"` and `"foot_R"` are a foot coming down, worked out for every clip and body from
+the feet themselves (`ClipBaker._footsteps`): in a walk, run or sneak, the foot as far ahead as it goes, and down; in any
+other, a foot that was up and is put down. The rest a clip has by name, in its file (`"moments": [[0.4, "hit"]]`; any name
+the game's code wants). They are Godot's own call tracks in the clip, so nothing runs to wait for them. A clip played
+over another has its own named moments heard, not its feet; the walk under it still steps. Through a crossfade the steps
+are those of the clip that shows most. Nothing is heard for a clip moved to a place in it, or for a figure built again.
+
+The clips, as first passes, are the game's six: idle (breathing), walk (one second, two
 steps), run (0.7 s), jump and land (0.4 s each, played once, holding their last pose) and fall (0.8 s, in the air).
 Every key says how the figure stands (`"ground"`: on the ground, the whole figure lowered until the foot it stands on
 is at the node's origin; or in the air, hanging from its hips). The feet turn at the ankle in every clip but idle and

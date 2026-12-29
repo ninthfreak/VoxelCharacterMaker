@@ -17,6 +17,8 @@ than silently changing course.
 - They are red/green color blind, dyslexic and have ADHD: no red-vs-green-only signals in UI or debug views, short
   clear labels, readable text, summaries before detail.
 - Show visual results (screenshots/renders) for anything that changes how characters look.
+- **Pull requests are the owner's** (owner, 2026-12: "I never have you do the PRs"). Commit and push to the branch, say it
+  is pushed, and do not offer to open one.
 - **American spelling, everywhere**: color, gray, armor, center, and so on, in the editor's text, the docs, code,
   comments and commit messages. The owner is American and says so plainly ("I also very much support Webster's
   improvements like dropping extra u's"). The British spellings this project was full of ("colour", "armour",
@@ -123,9 +125,11 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (`editor/mcp/mcp_archetypes.gd`): what is added to archetypes is added to the tab and to it together.
 - A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole
   figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
-- Clips are played by Godot's `AnimationPlayer` (`RigAnimator.player`), from animations `runtime/clip_baker.gd` works
-  out ahead. A rule about how a figure moves goes in `LowpolyPose`, and the baker puts it in the keys: never a script
-  each frame.
+- Clips are played by Godot's `AnimationTree` (`RigAnimator.tree`), one of them on some of the body over another if
+  asked (`play_over`), from animations `runtime/clip_baker.gd` works out ahead. What the game hears of a clip
+  (`GameCharacter.moment`: footsteps, a named moment) is Godot's call tracks, put in by the baker; named moments, and what a clip moves over another, are set on the
+  Animations tab. What a person can set of a clip goes in `MotionClips.settings`, which undo goes by. A rule about how a
+  figure moves goes in `LowpolyPose`, and the baker puts it in the keys: never a script each frame.
 - In the game a character takes the world's light; in the editor and in portraits, an even studio light
   (`LowpolyRig.world_light`, set by `GameCharacter`). A new kind of mesh or material on a figure needs both shaders.
 - Characters can be built on another thread (`runtime/figure_builder.gd`, `GameCharacter.setup_later`). So nothing that

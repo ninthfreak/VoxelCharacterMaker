@@ -63,6 +63,7 @@ var mcp: McpService = null
 var library: LowpolyLibrary = null
 var game_file: GameFile = null
 var history := EditHistory.new()
+var clip_history := EditHistory.new()  ## what is set of the animation clips (commit_clip)
 
 var clothes: ClothesWorkspace = null
 var items: ItemsWorkspace = null
@@ -226,6 +227,7 @@ func _ready() -> void:
 	MotionClips.use(game_file)                       # the Animations tab's clips are the game's own
 	_ensure_eye_set()
 	history.reset(game_file.to_json())
+	clip_history.reset({})
 	character_id = String(state.get("character", ""))
 	motion_body = String(state.get("motion_body", ""))
 	motion_dir = String(state.get("motion_dir", ""))
@@ -237,6 +239,7 @@ func _ready() -> void:
 	mcp = McpService.make(self, mcp_port)
 	add_child(mcp)
 	history.changed.connect(_refresh_edit_menu)
+	clip_history.changed.connect(_refresh_edit_menu)
 	_refresh_edit_menu()
 	_watch_game()
 	_refresh_title()
@@ -624,12 +627,15 @@ func _refresh_title() -> void:
 
 # ------------------------------------------------------------------- undo ----
 #
-# One document is edited: the game file (clothes, features, eye sets), with its
-# snapshot history. The timeline records the edits in order, so the Edit menu
-# names exactly what Ctrl+Z will reverse. (It once also held a body or head
-# open in the voxel Bodies tab, and can hold another document again.)
+# Two documents are edited: the game file (clothes, features, eye sets), with its
+# snapshot history, and what is set of the animation clips. A clip is far too big
+# to keep whole for every edit: an edit of one keeps its settings before and after
+# (MotionClips.settings), so a clip brought in or removed is not undone. The
+# timeline records the edits in order, so the Edit menu names exactly what Ctrl+Z
+# will reverse.
 
 const DOC_GAME_FILE := "game_file"
+const DOC_CLIPS := "clips"
 
 var _timeline: Array[String] = []
 var _timeline_at := -1  ## index of the most recent edit still applied
@@ -658,8 +664,32 @@ func forget_edits(doc: String) -> void:
 	_refresh_edit_menu()
 
 
-func _history_for(_doc: String) -> EditHistory:
-	return history
+func _history_for(doc: String) -> EditHistory:
+	return clip_history if doc == DOC_CLIPS else history
+
+
+## The Animations tab calls this after changing what is set of a clip: `was` and `now` are its MotionClips.settings.
+func commit_clip(label: String, id: String, was: Dictionary, now: Dictionary) -> void:
+	if was == now:
+		return
+	clip_history.commit(label, {"id": id, "was": was, "now": now})
+	note_edit(DOC_CLIPS)
+
+
+## Set of a clip what an edit changed, to how it was (`side` "was") or was made ("now"). False if there is no such clip
+## any more.
+func _apply_clip_edit(edit: Dictionary, side: String) -> bool:
+	var c := MotionClips.clip(String(edit.get("id", "")))
+	if c.is_empty():
+		return false
+	var back := {}
+	for key: String in edit[side]:
+		if edit["was"][key] != edit["now"][key]:
+			back[key] = edit[side][key]
+	MotionClips.write(String(edit["id"]), MotionClips.with_settings(c, back))
+	animations.clip_put_back(String(edit["id"]))
+	mark_others_stale(animations)
+	return true
 
 
 func next_undo_doc() -> String:
@@ -710,7 +740,13 @@ func undo() -> bool:
 			_timeline_at -= 1
 			continue
 		_timeline_at -= 1
-		_apply_snapshot(doc, h.undo())
+		if doc == DOC_CLIPS:
+			var edit := h.current()
+			h.undo()
+			if not _apply_clip_edit(edit, "was"):    # its clip has been removed: the edit before it, then
+				continue
+		else:
+			_apply_snapshot(doc, h.undo())
 		_refresh_edit_menu()
 		return true
 	_refresh_edit_menu()
@@ -725,7 +761,10 @@ func redo() -> bool:
 	if h == null or not h.can_redo():
 		return false
 	_timeline_at += 1
-	_apply_snapshot(doc, h.redo())
+	if doc == DOC_CLIPS:
+		_apply_clip_edit(h.redo(), "now")
+	else:
+		_apply_snapshot(doc, h.redo())
 	_refresh_edit_menu()
 	return true
 
@@ -908,6 +947,8 @@ func _replace_game(new_game: GameFile, label: String) -> void:
 	_ensure_eye_set()
 	history.reset(game_file.to_json(), label)
 	forget_edits(DOC_GAME_FILE)
+	clip_history.reset({})
+	forget_edits(DOC_CLIPS)
 	character_id = ""                                # another file: its first character, on its own body
 	_validate_character()
 	_to_own_body()

@@ -703,6 +703,11 @@ func add_row(row: Control) -> void:
 	move_child(row, _side.get_parent().get_index())
 
 
+## A row under the view (the Animations tab's timeline).
+func add_below(row: Control) -> void:
+	add_child(row)
+
+
 ## Show `picture` where the 3D view is (null: the 3D view again). The view's buttons are grayed while it shows, saying
 ## `why`. The workspace owns the picture: the view only holds it while it is shown.
 func show_picture(picture: Control, why: String = "") -> void:

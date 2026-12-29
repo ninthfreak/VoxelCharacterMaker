@@ -16,8 +16,12 @@ extends Workspace
 ##
 ## What can be changed of a brought-in clip, each put in the game file at once (unsaved until File > Save): its name;
 ## whether it loops; which way it faces (as its file has it, or turned so that the hips face ahead: a sneak along a
-## wall is recorded with the body turned right round); and it can be removed. Undo does not reach the clips, so
+## wall is recorded with the body turned right round); what it moves when the game plays it over another clip (the upper
+## body or one arm); its moments; and it can be removed. Undo reaches all of these but bringing in and removing, so
 ## removing one asks first.
+##
+## Under the view: Play and Pause; whether the clip is watched by itself or over a walk, as GameCharacter.play_over plays
+## it; and its timeline (MomentTimeline), where its moments are placed by hand and its footsteps are seen.
 
 const PAGE := "Clips"
 const NOTE := "The game plays these by name. Click one to watch it."
@@ -36,11 +40,29 @@ const BODY_TIP := "A motion file downloaded without its body has no rest pose: t
 	+ "for,\na .dae file with the body (the skin) in it. Chosen once and remembered. Mixamo: the character " \
 	+ "downloaded \"with skin\"."
 const NO_BODY := "(none chosen yet)"
+const PLAY_TIP := "Play the clip from its start, or stop it where it is."
+const WATCH_TIP := "By itself: the whole clip.\nOver a walk: as the game plays it over another clip, on the part of the body set beside " \
+	+ "\"Over another\"."
+const MOVES_TIP := "What this clip moves when the game plays it over another clip (a wave over a walk). The hips and legs are " \
+	+ "always the other clip's.\nPlayed by itself, a clip moves everything."
+const MOMENT_TIP := "What the game hears at this moment (GameCharacter.moment): any name its code goes by. Two moments may share one."
+const NO_MOMENT := "No moment is chosen: click one on the timeline, or click an empty place there to add one."
+const NEW_MOMENT := "moment"
+## the walk a clip is watched over
+const UNDER := Animations.WALK
 ## a clip that does not loop plays again after this long (seconds)
 const AGAIN_AFTER := 0.8
 
 ## The clip chosen in the list: the one playing.
 var chosen := ""
+## Whether it is watched over a walk.
+var over_walk := false
+## Its own moments ([seconds, name], in order), and which is chosen (-1: none); when its feet come down on the figure
+## shown; and where the playhead is, in seconds.
+var moments: Array = []
+var picked := -1
+var steps: Array = []
+var at := 0.0
 
 var _list: ItemList = null
 var _ids: Array[String] = []
@@ -59,6 +81,16 @@ var _body_open: FileDialog = null
 var _confirm: ConfirmationDialog = null
 var _animator: RigAnimator = null
 var _again: Timer = null
+var _paused := false
+## a pose chosen in the bar is what is seen, not the clip
+var _posed := false
+var _play_button: Button = null
+var _watch_pick: OptionButton = null
+var _moves_pick: OptionButton = null
+var _timeline: MomentTimeline = null
+var _moment_name: LineEdit = null
+var _moment_time: Label = null
+var _delete_moment: Button = null
 ## motion files waiting for the body file to be chosen
 var _waiting: PackedStringArray = []
 ## the body file read, and its rest pose
@@ -114,6 +146,8 @@ func _build() -> void:
 	row(body, "Loops", _loop_box)
 	_facing_pick = picker(body, "Facing", ["file", "ahead"], ["As its file has it", "Hips ahead"],
 		func(value: String) -> void: _set_facing(value))
+	_moves_pick = picker(body, "Over another", RigAnimator.MOVES.keys(),
+		["Moves the upper body", "Moves the left arm", "Moves the right arm"], func(value: String) -> void: _set_moves(value))
 	_about = Label.new()
 	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(_about)
@@ -155,9 +189,59 @@ func _build() -> void:
 	_again = Timer.new()
 	_again.one_shot = true
 	_again.timeout.connect(func() -> void:
-		if _animator != null and is_visible_in_tree() and not chosen.is_empty() and not _animator.playing:
-			_animator.play(chosen, 0.0))
+		if _animator != null and is_visible_in_tree() and not chosen.is_empty() and not _paused:
+			if over_walk:
+				_animator.play_over(chosen)
+			elif not _animator.playing:
+				_animator.play(chosen, 0.0))
 	add_child(_again)
+	_build_timeline()
+
+
+func _build_timeline() -> void:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 8)
+	_play_button = Button.new()
+	_play_button.custom_minimum_size = Vector2(72, 0)
+	_play_button.tooltip_text = PLAY_TIP
+	_play_button.pressed.connect(func() -> void:
+		if playing():
+			show_at(at)
+		else:
+			_play())
+	line.add_child(_play_button)
+	line.add_child(_word("Watch"))
+	_watch_pick = _bar_option(["alone", "walk"], ["By itself", "Over a walk"], func(value: String) -> void: watch(value == "walk"))
+	_watch_pick.tooltip_text = WATCH_TIP
+	line.add_child(_watch_pick)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(gap)
+	line.add_child(_word("Moment"))
+	_moment_name = LineEdit.new()
+	_moment_name.custom_minimum_size = Vector2(170, 0)
+	_moment_name.placeholder_text = "(none chosen)"
+	_moment_name.text_submitted.connect(func(_text: String) -> void: _moment_name.release_focus())
+	_moment_name.focus_exited.connect(_name_moment)
+	line.add_child(_moment_name)
+	_moment_time = _word("")
+	_moment_time.custom_minimum_size = Vector2(66, 0)
+	line.add_child(_moment_time)
+	_delete_moment = Button.new()
+	_delete_moment.text = "Delete moment"
+	_delete_moment.pressed.connect(delete_moment)
+	line.add_child(_delete_moment)
+	view.add_below(line)
+	_timeline = MomentTimeline.new()
+	_timeline.tab = self
+	view.add_below(_timeline)
+	view.lowpoly_rig.rebuilt.connect(func() -> void: _find_steps.call_deferred())
+
+
+func _word(text: String) -> Label:
+	var label := Label.new()
+	label.text = text
+	return label
 
 
 func _file_dialog(mode: FileDialog.FileMode, text: String) -> FileDialog:
@@ -184,8 +268,8 @@ func refresh() -> void:
 	_ids = Animations.all_names()
 	_list.clear()
 	for id in _ids:
-		var at := _list.add_item(Animations.display_name(id) + ("" if _is_file(id) else "   (built in)"))
-		_list.set_item_tooltip(at, "The game plays it as: %s" % id)
+		var place := _list.add_item(Animations.display_name(id) + ("" if _is_file(id) else "   (built in)"))
+		_list.set_item_tooltip(place, "The game plays it as: %s" % id)
 	if not chosen in _ids:
 		var files := Animations.file_names()
 		chosen = files[0] if not files.is_empty() else (_ids[0] if not _ids.is_empty() else "")
@@ -217,7 +301,14 @@ func _refresh_chosen() -> void:
 	_remove.disabled = not file
 	_remove.tooltip_text = "Remove this clip: it is taken out of the game file, and the game can no longer play it. The motion " \
 		+ "file it came from is not touched." if file else BUILT_IN
+	select_value(_moves_pick, String(c.get("moves", RigAnimator.UPPER)))
+	_moves_pick.disabled = not file
+	_moves_pick.tooltip_text = MOVES_TIP if file else BUILT_IN
 	_about.text = about(chosen)
+	moments = (c.get("moments", []) as Array).duplicate(true)
+	picked = mini(picked, moments.size() - 1)
+	_find_steps()
+	_show_moment()
 	_guard -= 1
 
 
@@ -248,12 +339,14 @@ func _on_row(index: int) -> void:
 	if _guard > 0 or index < 0 or index >= _ids.size():
 		return
 	_rename()                                    # a name being typed is the clip's that was chosen
+	_name_moment()
 	choose(_ids[index])
 
 
 ## Choose a clip: its controls show it, and it plays.
 func choose(id: String) -> void:
 	chosen = id
+	picked = -1
 	_guard += 1
 	var index := _ids.find(id)
 	if index >= 0 and not _list.is_selected(index):
@@ -269,21 +362,88 @@ func choose(id: String) -> void:
 func _play() -> void:
 	if _animator == null:
 		_animator = RigAnimator.make(view.lowpoly_rig)
-		_animator.finished.connect(func(_clip: String) -> void: _again.start(AGAIN_AFTER))
+		_animator.finished.connect(func(_clip: String) -> void: _ended())
+		_animator.over_finished.connect(func(_clip: String) -> void: _ended())
+		_animator.moment.connect(func(what: String, clip: String) -> void:
+			if clip == chosen and not _paused:
+				_timeline.heard(what))
 		add_child(_animator)
 	_again.stop()
+	_posed = false
+	_run(true)
 	if chosen.is_empty() or Animations.clip(chosen).is_empty():
 		_animator.stop()
 		view.set_pose(pose)
+	elif over_walk:
+		if _animator.clip_name != UNDER or not _animator.playing:
+			_animator.play(UNDER)
+		_animator.play_over(chosen)
 	else:
+		_animator.stop_over()
 		_animator.play(chosen)
+	_say_playing()
+
+
+## Godot moves the figure on by itself (the clip plays), or it stands where show_at puts it.
+func _run(on: bool) -> void:
+	_paused = not on
+	_animator.tree.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE if on \
+		else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	set_process(on)
+
+
+func _ended() -> void:
+	if not _paused:
+		at = length()
+		_again.start(AGAIN_AFTER)
+
+
+func _say_playing() -> void:
+	_play_button.text = "Pause" if playing() else "Play"
+	_timeline.queue_redraw()
 	if view.lowpoly_rig.figure != null:
 		editor.show_status_line(self, lowpoly_status_text(view.lowpoly_rig.figure), "")
 
 
+## The playhead goes along with the clip.
+func _process(_delta: float) -> void:
+	if _animator == null or not is_visible_in_tree():
+		return
+	if _again.is_stopped() and playing():
+		at = _animator.over_time if over_walk else _animator.time
+	_timeline.queue_redraw()
+
+
 ## Whether the chosen clip is playing (a pose chosen in the bar stops it).
 func playing() -> bool:
-	return _animator != null and (_animator.playing or not _again.is_stopped())
+	return _animator != null and not _paused and (_animator.playing or not _again.is_stopped())
+
+
+## Stop the clip with the figure as it is this many seconds in.
+func show_at(seconds: float) -> void:
+	if _animator == null or chosen.is_empty():
+		return
+	at = clampf(seconds, 0.0, last_time())
+	_again.stop()
+	_posed = false
+	_run(false)
+	_animator.stop()
+	if over_walk:
+		_animator.play(UNDER, 0.0)
+		_animator.play_over(chosen, "", 0.0)
+		_animator.advance(minf(at, length() - 0.001))
+	else:
+		_animator.play(chosen, 0.0)
+		_animator.time = at
+		_animator.advance(0.0)
+	_say_playing()
+
+
+## Watch the clip over a walk, or by itself.
+func watch(over: bool) -> void:
+	over_walk = over
+	select_value(_watch_pick, "walk" if over else "alone")
+	_play()
 
 
 ## A pose chosen in the bar stops the clip; a click on a clip plays it again.
@@ -291,16 +451,29 @@ func pose_chosen() -> void:
 	if _animator != null:
 		_animator.stop()
 		_again.stop()
+		_run(false)
+	_posed = true
 	view.set_pose(pose)
-	if view.lowpoly_rig.figure != null:
-		editor.show_status_line(self, lowpoly_status_text(view.lowpoly_rig.figure), "")
+	_say_playing()
 
 
 func on_shown() -> void:
 	MotionClips.read_again()                     # a clip's file may have been put there by hand
 	super.on_shown()
-	if not chosen.is_empty() and not playing():
+	if chosen.is_empty() or _posed:
+		return
+	if _paused:                                  # stopped at a moment: it still is
+		show_at(at)
+	elif not playing():
 		_play()
+
+
+func start_fresh() -> void:
+	picked = -1
+	at = 0.0
+	_posed = false
+	if _animator != null:
+		_run(true)
 
 
 func make_request() -> CharacterRequest:
@@ -310,7 +483,115 @@ func make_request() -> CharacterRequest:
 func status_extra() -> String:
 	if chosen.is_empty() or _animator == null:
 		return ""
-	return "   |   %s (%s)" % [Animations.display_name(chosen), "playing" if playing() else "stopped"]
+	return "   |   %s%s (%s)" % [Animations.display_name(chosen), " over a walk" if over_walk else "",
+		"playing" if playing() else "stopped"]
+
+
+# ----------------------------------------------------------------- moments ---
+
+## The chosen clip's length, and the last time in it a moment can be at (a loop's end is its start).
+func length() -> float:
+	return float(Animations.clip(chosen).get("length", 0.0))
+
+
+func last_time() -> float:
+	return maxf(0.0, length() - (MomentTimeline.STEP if bool(Animations.clip(chosen).get("loop", false)) else 0.0))
+
+
+## Why the chosen clip can be given no moments; "" if it can.
+func why_no_moments() -> String:
+	return "" if _is_file(chosen) else "A built-in clip has no moments of its own but its steps."
+
+
+## When the feet come down in the chosen clip, on the figure shown.
+func _find_steps() -> void:
+	steps = []
+	if _animator != null and view.lowpoly_rig.figure != null and not Animations.clip(chosen).is_empty():
+		for m in ClipBaker.moments_of(_animator.animation(chosen)):
+			if m[1] in ClipBaker.FOOTSTEPS.values():
+				steps.append(m)
+	_timeline.queue_redraw()
+
+
+## The chosen moment's name, time and Delete; grayed out, saying why, with none chosen.
+func _show_moment() -> void:
+	var has := picked >= 0 and picked < moments.size()
+	var why := "" if has else (why_no_moments() if not why_no_moments().is_empty() else NO_MOMENT)
+	if not _moment_name.has_focus() or not has:
+		_moment_name.text = String(moments[picked][1]) if has else ""
+	_moment_name.editable = has
+	_moment_name.tooltip_text = MOMENT_TIP if has else why
+	_moment_time.text = "at %.2f s" % float(moments[picked][0]) if has else ""
+	_delete_moment.disabled = not has
+	_delete_moment.tooltip_text = "Take out the chosen moment (Delete)." if has else why
+	_timeline.queue_redraw()
+
+
+## Choose a moment (-1: none): the figure stands as it does then.
+func pick_moment(index: int) -> void:
+	picked = index
+	_show_moment()
+	if index >= 0:
+		show_at(float(moments[index][0]))
+
+
+## A moment made on the timeline: it is in the clip once the button is let go (moment_let_go).
+func new_moment(seconds: float) -> void:
+	moments.append([seconds, NEW_MOMENT])
+	pick_moment(moments.size() - 1)
+
+
+func move_moment(seconds: float) -> void:
+	if picked >= 0:
+		moments[picked][0] = seconds
+		pick_moment(picked)
+
+
+## Let go of on the timeline: a new moment is named next.
+func moment_let_go(is_new: bool) -> void:
+	if picked < 0:
+		return
+	_keep_moments("Add a moment" if is_new else "Move the moment %s" % String(moments[picked][1]))
+	if is_new:
+		_moment_name.grab_focus()
+		_moment_name.select_all()
+
+
+func _name_moment() -> void:
+	if _guard > 0 or picked < 0 or picked >= moments.size():
+		return
+	var text := _moment_name.text.strip_edges()
+	var was := String(moments[picked][1])
+	if text in ClipBaker.FOOTSTEPS.values():
+		editor.set_status_hint("%s is a footstep's name, and those are found by themselves: another name." % text)
+		text = ""
+	if text.is_empty() or text == was:
+		_show_moment.call_deferred()
+		return
+	moments[picked][1] = text
+	_keep_moments("Name the moment %s" % text)
+
+
+func delete_moment() -> void:
+	if picked < 0 or picked >= moments.size():
+		return
+	var was := String(moments[picked][1])
+	moments.remove_at(picked)
+	picked = -1
+	_keep_moments("Delete the moment %s" % was)
+
+
+## The moments as they now are, in order, put in the clip.
+func _keep_moments(label: String) -> void:
+	var hold: Array = moments[picked] if picked >= 0 else []
+	moments.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in moments.size():
+		if is_same(moments[i], hold):
+			picked = i
+	var out := Animations.clip(chosen).duplicate()
+	out["moments"] = moments.duplicate(true)
+	_change(label, out)
+	_refresh_chosen()
 
 
 # ------------------------------------------------------------ changing a clip ---
@@ -330,13 +611,40 @@ func _settled(c: Dictionary) -> Dictionary:
 	return out
 
 
-## Write the chosen clip changed, and show it. Says why if it could not be written.
-func _store(c: Dictionary) -> void:
-	var err := MotionClips.write(chosen, _settled(c))
+## Put the chosen clip changed in the game file, as one step to undo. Says why if it could not be.
+func _change(label: String, c: Dictionary) -> void:
+	var was := MotionClips.settings(Animations.clip(chosen))
+	var err := MotionClips.write(chosen, c)
 	if not err.is_empty():
 		_say("Could not write the clip: %s" % err)
+		return
+	editor.commit_clip(label, chosen, was, MotionClips.settings(Animations.clip(chosen)))
+
+
+## The same, and show it.
+func _store(label: String, c: Dictionary) -> void:
+	_change(label, _settled(c))
 	refresh()
 	_play()
+
+
+## Undo or redo set something of a clip: it is the one shown.
+func clip_put_back(id: String) -> void:
+	if id != chosen:
+		picked = -1
+	chosen = id
+	if not is_visible_in_tree():
+		mark_stale()
+		return
+	var had := moments.size()
+	refresh()
+	if moments.size() != had:                        # another moment may have its number now
+		picked = -1
+		_show_moment()
+	if picked >= 0:
+		pick_moment(picked)
+	elif not _paused:
+		_play()
 
 
 func _rename() -> void:
@@ -348,10 +656,7 @@ func _rename() -> void:
 		return
 	var out := c.duplicate()
 	out["label"] = text
-	var at := chosen
-	var err := MotionClips.write(at, out)
-	if not err.is_empty():
-		_say("Could not write the clip: %s" % err)
+	_change("Name the clip %s" % text, out)
 	refresh()
 
 
@@ -361,7 +666,7 @@ func _set_loop(on: bool) -> void:
 	var c := Animations.clip(chosen).duplicate()
 	c["loop"] = on
 	c["length"] = MotionClips.length_of((c["turns"] as Array).size(), on, float(c["rate"]))
-	_store(c)
+	_store("Make %s %s" % [String(c["label"]), "loop" if on else "play once"], c)
 
 
 func _set_facing(value: String) -> void:
@@ -374,7 +679,18 @@ func _set_facing(value: String) -> void:
 		out["turned"] = 0.0
 	elif is_zero_approx(float(out["turned"])):
 		out["turned"] = 0.001                    # already facing ahead: the choice is still made
-	_store(out)
+	_store("Turn %s" % String(c["label"]), out)
+
+
+## What the clip moves over another; it is then watched so.
+func _set_moves(value: String) -> void:
+	if _guard > 0 or not _is_file(chosen):
+		return
+	var out := Animations.clip(chosen).duplicate()
+	out["moves"] = value
+	_change("Have %s move the %s" % [String(out["label"]), value], out)
+	refresh()
+	watch(true)
 
 
 func _ask_remove() -> void:
@@ -389,14 +705,15 @@ func _ask_remove() -> void:
 func remove_chosen() -> void:
 	if not _is_file(chosen):
 		return
-	var at := _ids.find(chosen)
+	var place := _ids.find(chosen)
 	var was := Animations.display_name(chosen)
 	var err := MotionClips.remove(chosen)
 	if not err.is_empty():
 		_say("Could not remove the clip: %s" % err)
 		return
-	_ids.remove_at(at)
-	chosen = _ids[mini(at, _ids.size() - 1)] if not _ids.is_empty() else ""
+	_ids.remove_at(place)
+	picked = -1
+	chosen = _ids[mini(place, _ids.size() - 1)] if not _ids.is_empty() else ""
 	refresh()
 	_play()
 	_say("Removed the clip \"%s\"." % was)
@@ -525,7 +842,12 @@ func bring_in(paths: PackedStringArray) -> int:
 		if got.is_empty():
 			failed.append("%s: %s" % [path.get_file(), MotionFit.last_error])
 			continue
-		var err := MotionClips.write(id, _settled(got["clip"]))
+		var c := _settled(got["clip"])
+		if not was.is_empty():                       # what was set of it by hand stays, as its name does
+			var kept := MotionClips.settings(was)
+			c["moves"] = kept["moves"]
+			c["moments"] = kept["moments"].map(func(m: Array) -> Array: return [minf(m[0], float(c["length"])), m[1]])
+		var err := MotionClips.write(id, c)
 		if not err.is_empty():
 			failed.append("%s: %s" % [path.get_file(), err])
 			continue
@@ -543,6 +865,7 @@ func bring_in(paths: PackedStringArray) -> int:
 		text += (" " if not text.is_empty() else "") + "Not brought in: %s." % "; ".join(failed)
 	if not done.is_empty():
 		chosen = done[-1]
+		picked = -1
 	refresh()
 	if not done.is_empty():
 		_play()
