@@ -1392,8 +1392,9 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   nothing the owner made or changed is touched. A copy of `core/` without the pictures gets a flat color for each.
 - **Real-world scale** (owner, 2026-12: "Things like bricks should be drawn to real brick scale. There is a little
   wiggle room for making things viewable, but we should start with real-world scale."). A block is 1 m and an average
-  person 1.75 m. So a brick with its joint is about 7.5 cm tall and 22 cm long, a board about 14 cm wide, a
-  cobble 8 to 25 cm. The wiggle room is for thin things: a joint, a gap or a nail is at least a pixel.
+  person 1.75 m. So a brick with its joint is 7.7 cm tall and 22 cm long, a board about 14 cm wide, a
+  cobble 8 to 25 cm. The wiggle room is for thin things: a joint, a gap or a nail is at least a pixel. **128 pixels to
+  a meter**: `docs/TEXTURES.md` has the whole scale, what each starter's things measure, and the other pictures'.
 - **Replaced by file name**: **Import PNGs...** on the Materials page, or PNG files dropped on that page, bring
   pictures in by their file's name (`Stone.png` is stone): a material of that name has its picture replaced (its
   settings kept), any other name is added as a material. One undo step for all of them; a file that is not a
