@@ -7,6 +7,9 @@ extends Node3D
 ## this node. The node's origin is at the figure's feet.
 ##
 ##   setup(game file, "farmer")        build a character (or set game_path and character_id, and add it to a tree)
+##   setup_later(game file, "farmer") the same, worked out on another thread while the game goes on (about a fifth of a
+##                                    second): `built` is sent when they are there, `waiting` is true till then.
+##                                    setup_rolled_later, wear_later and wear_outfit_later are the same for theirs
 ##   setup_rolled(game file, "villager", 7)   build villager number 7: the same number is the same person, so the
 ##                                    game keeps the number, not the character (or set archetype_id and number)
 ##   set_expression("angry", "frown") eyelids and mouth; the clothes are not dressed again
@@ -83,6 +86,14 @@ var _shut := false                                   # in the middle of a blink
 ## its own numbers: a game that seeds Godot's randf gets the same ones with characters about or without
 static var _chance := RandomNumberGenerator.new()
 
+## Being worked out on another thread (setup_later, wear_later): `built` is sent when it is there.
+var waiting: bool:
+	get:
+		return _job != null
+var _job: FigureBuilder.Job = null
+var _somebody_else := false                          # _job is another person than the one shown
+var _seat: Node3D = null                             # sat down on it before there was a figure to seat
+
 var _dressed: Array = []
 ## The faces made so far for this dressing, each a small mesh: "lids|mouth|look|flat" -> ArrayMesh. A face shown again is
 ## Godot swapping one mesh for another. For the face as LowpolyAssembler.face_key says (_faces_of).
@@ -129,34 +140,56 @@ func _ready() -> void:
 ## Build a saved character. Returns false, and builds nothing, if the game file or the character is missing or its
 ## body or head is not in the library.
 func setup(p_game_file: GameFile, p_character_id: String) -> bool:
-	var who := p_game_file.character(p_character_id) if p_game_file != null else null
-	if who == null:                                  # nothing changed: the clips and the figure stay as they were
-		push_error("no character '%s' in the game file" % p_character_id)
-		return false
-	game_file = p_game_file
-	MotionClips.use(game_file)                       # its animation clips are the ones played
-	character_id = p_character_id
-	archetype_id = ""
-	definition = who.duplicate_as(who.id, who.name)
-	_take_expression()
-	return _dress()
+	return _be_saved(p_game_file, p_character_id) and _dress()
 
 
 ## Build a person of an archetype: the one of this number, the same each time (GameFile.roll). Returns false, and
 ## builds nothing, if the game file or the archetype is missing.
 func setup_rolled(p_game_file: GameFile, p_archetype_id: String, p_number: int) -> bool:
+	return _be_rolled(p_game_file, p_archetype_id, p_number) and _dress()
+
+
+## setup, without the wait: the figure is worked out on another thread (FigureBuilder) and is there a few frames later,
+## when `built` is sent; until then this node shows whoever it showed before, or nobody. What the game asks of it
+## meanwhile (play, set_pose, sit_on, set_expression, hold) it does once it is there. Returns false as setup does. The
+## first of all waits for the library: call GameCharacter.library() while a level loads.
+func setup_later(p_game_file: GameFile, p_character_id: String) -> bool:
+	return _be_saved(p_game_file, p_character_id) and _dress_later(true)
+
+
+## setup_rolled, without the wait (setup_later).
+func setup_rolled_later(p_game_file: GameFile, p_archetype_id: String, p_number: int) -> bool:
+	return _be_rolled(p_game_file, p_archetype_id, p_number) and _dress_later(true)
+
+
+func _be_saved(p_game_file: GameFile, p_character_id: String) -> bool:
+	var who := p_game_file.character(p_character_id) if p_game_file != null else null
+	if who == null:                                  # nothing changed: the clips and the figure stay as they were
+		push_error("no character '%s' in the game file" % p_character_id)
+		return false
+	_be(p_game_file, who.duplicate_as(who.id, who.name))
+	character_id = p_character_id
+	archetype_id = ""
+	return true
+
+
+func _be_rolled(p_game_file: GameFile, p_archetype_id: String, p_number: int) -> bool:
 	var who := p_game_file.roll(p_archetype_id, p_number) if p_game_file != null else null
 	if who == null:
 		push_error("no archetype '%s' in the game file" % p_archetype_id)
 		return false
-	game_file = p_game_file
-	MotionClips.use(game_file)
+	_be(p_game_file, who)
 	character_id = ""
 	archetype_id = p_archetype_id
 	number = p_number
+	return true
+
+
+func _be(p_game_file: GameFile, who: CharacterDef) -> void:
+	game_file = p_game_file
+	MotionClips.use(game_file)                       # its animation clips are the ones played
 	definition = who
 	_take_expression()
-	return _dress()
 
 
 ## The definition's eyelids and mouth, unless the game set its own (set_expression, before setup too).
@@ -179,15 +212,20 @@ func set_expression(p_lids: String, p_mouth: String = "") -> void:
 ## Faces made ahead, so that a blink never waits for one: each of these eyelids with each of these mouths (none given:
 ## the mouth it has now). After setup, and again after other clothes.
 func prepare_faces(some_lids: Array, some_mouths: Array = []) -> void:
-	if _dressed.is_empty():
+	if not _can_change():
 		return
 	for m: String in (some_mouths if not some_mouths.is_empty() else [mouth]):
 		for l: String in some_lids:
 			_face(l, m, look)
 
 
+## Whether there is a figure to change, and it is this person's: with another on the way, that one will have the change.
+func _can_change() -> bool:
+	return not _dressed.is_empty() and rig != null and rig.body_figure() != null and not (waiting and _somebody_else)
+
+
 func _show_face() -> void:
-	if _dressed.is_empty() or rig == null or rig.body_figure() == null:
+	if not _can_change():
 		return
 	rig.show_face(_face_now(), func() -> LowpolyFigure:
 		return LowpolyAssembler.face_on(library(), _dressed, _request()))
@@ -210,8 +248,8 @@ func set_blinks(on: bool) -> void:
 
 ## The timer ran out: shut the eyes, or open them again and wait for the next time.
 func _blink() -> void:
-	_shut = not _shut and lids != SHUT and rig.face_instance != null
-	if rig.face_instance != null:
+	_shut = not _shut and lids != SHUT and rig.face_instance != null and _can_change()
+	if rig.face_instance != null and _can_change():
 		rig.show_face(_face_now())
 	_wait()
 
@@ -260,6 +298,7 @@ func set_pose(p_pose: String) -> void:
 func sit_on(spot: Node3D) -> void:
 	_put_under(spot)
 	set_pose(Poses.SITTING)
+	_seat = spot if rig == null or rig.body_figure() == null else null
 	transform = Transform3D(Basis.IDENTITY, -ObjectShape.seat_point(rig.body_figure() if rig != null else null))
 
 
@@ -348,7 +387,7 @@ func hold(item_id: String, side: String = RegionMap.SIDE_RIGHT, palette: String 
 func aim(on: bool = true) -> bool:
 	if aiming != on:
 		aiming = on
-		if definition != null and not _dressed.is_empty():
+		if definition != null and _can_change():
 			_show(_request())
 	return aiming and is_aiming()
 
@@ -378,7 +417,7 @@ func held_in(side: String) -> String:
 
 func _set_hand(side: String, item_id: String, palette: String) -> void:
 	_put(side, item_id, palette)
-	if not _dressed.is_empty():
+	if _can_change():
 		_show(_request())
 
 
@@ -424,7 +463,7 @@ func _set_spot(spot: String, item_id: String, palette: String) -> void:
 		if String(s[2]) == spot:
 			definition.set(s[0], item_id)
 			definition.set(s[1], palette)
-	if not _dressed.is_empty():
+	if _can_change():
 		_show(_request())
 
 
@@ -441,6 +480,21 @@ func wear_outfit(outfit_name: String) -> bool:
 		push_error("no outfit '%s' in the game file" % outfit_name)
 		return false
 	return wear(game_file.outfit(outfit_name))
+
+
+## Other clothes without the wait (setup_later): the ones it has stay on until the new ones are there.
+func wear_later(worn: Array) -> bool:
+	if definition == null:
+		return false
+	definition.worn = worn.duplicate(true)
+	return _dress_later(waiting and _somebody_else)
+
+
+func wear_outfit_later(outfit_name: String) -> bool:
+	if game_file == null or not game_file.outfit_names().has(outfit_name):
+		push_error("no outfit '%s' in the game file" % outfit_name)
+		return false
+	return wear_later(game_file.outfit(outfit_name))
 
 
 ## Build again from the saved character, or the archetype and the number, as the game file has it now (after the
@@ -464,6 +518,7 @@ func _dress() -> bool:
 	var lib := library()
 	if lib == null:
 		return false
+	_job = null                                      # whatever was on the way is not wanted now
 	var request := _request()
 	_dressed = LowpolyAssembler.dress(lib, request)
 	if _dressed.is_empty():
@@ -472,40 +527,95 @@ func _dress() -> bool:
 	return _show(request)
 
 
-func _show(request: CharacterRequest) -> bool:
-	var made := LowpolyAssembler.face_on(library(), _dressed, request)
+func _dress_later(somebody_else: bool) -> bool:
+	if library() == null:                            # read here, once: the other threads only look at it
+		return false
+	_make_rig()                                      # its animator is there to be asked, and listened to
+	_job = FigureBuilder.Job.new()
+	_job.who = self
+	_somebody_else = somebody_else
+	FigureBuilder.add(_job)
+	return true
+
+
+## Whether a figure being built is still the one wanted (FigureBuilder).
+func is_waiting_for(job: FigureBuilder.Job) -> bool:
+	return _job == job
+
+
+## The figure is there (FigureBuilder). If the game changed something about the character meanwhile it is worked out once
+## more, all but its dressing where only what it holds changed; another face is only shown.
+func take_built(job: FigureBuilder.Job) -> void:
+	if job.dressed.is_empty():
+		_job = null
+		push_error("%s: no low-poly body '%s' or head '%s'" % [definition.id, job.request.body_id, job.request.head_shape])
+		return
+	var changed := CharacterRequest.differences(job.request, _request())
+	if changed.any(func(n: String) -> bool: return not n in ["lids", "mouth", "look"]):
+		if not changed.all(func(n: String) -> bool: return n in ["lids", "mouth", "look", "held", "carried", "aiming"]):
+			job.dressed = []
+		FigureBuilder.add(job)
+		return
+	_job = null
+	_dressed = job.dressed
+	var now := [lids, mouth, look]
+	lids = job.request.lids
+	mouth = job.request.mouth
+	look = job.request.look
+	if changed.is_empty():
+		_show(job.request, job)
+		return
+	set_block_signals(true)                          # `built` once, with the face it has now
+	_show(job.request, job)
+	set_block_signals(false)
+	lids = now[0]
+	mouth = now[1]
+	look = now[2]
+	_show_face()
+
+
+func _make_rig() -> void:
+	if rig != null:
+		return
+	rig = LowpolyRig.new()
+	rig.name = "Figure"
+	add_child(rig)
+	animator = RigAnimator.make(rig)
+	add_child(animator)
+	animator.finished.connect(_on_finished)
+	_blinker = Timer.new()
+	_blinker.name = "Blink"
+	_blinker.one_shot = true
+	_blinker.autostart = true
+	_blinker.paused = not blinks
+	_blinker.timeout.connect(_blink)
+	_wait()
+	add_child(_blinker)
+
+
+func _show(request: CharacterRequest, job: FigureBuilder.Job = null) -> bool:
+	var made := job.figure if job != null else LowpolyAssembler.face_on(library(), _dressed, request)
 	for warning in made.warnings:
 		push_warning("%s: %s" % [definition.id, warning])
-	if rig == null:
-		rig = LowpolyRig.new()
-		rig.name = "Figure"
-		add_child(rig)
-		animator = RigAnimator.make(rig)
-		add_child(animator)
-		animator.finished.connect(_on_finished)
-		_blinker = Timer.new()
-		_blinker.name = "Blink"
-		_blinker.one_shot = true
-		_blinker.autostart = true
-		_blinker.paused = not blinks
-		_blinker.timeout.connect(_blink)
-		_shut = true                                  # not drawn yet: its first wait is set below
+	_make_rig()
 	var face_of := [_dressed, LowpolyAssembler.face_key(request)]
 	if _faces_of.is_empty() or not is_same(face_of[0], _faces_of[0]) or face_of[1] != _faces_of[1]:
 		_faces = {}
 		_faces_of = face_of
 	var playing := animator.playing
 	# built again in the pose it had (stopped, or at a clip's end, it keeps it), the first time in its named pose
-	rig.build(made, null if rig.body_figure() != null else Poses.get_pose(pose))
+	rig.build(made, null if rig.body_figure() != null else Poses.get_pose(pose),
+		job.meshes if job != null else {})
 	if rig.face_instance != null:                    # this face too is kept: a blink comes back to it
 		_faces[_face_name(lids, mouth, look)] = rig.face_instance.mesh
 	if _shut:                                        # built in the middle of a blink: its eyes are open again
 		_shut = false
 		_wait()
-	if _blinker.get_parent() == null:
-		add_child(_blinker)
 	if not playing and not animation.is_empty():
 		animator.play(animation, 0.0)
+	if is_instance_valid(_seat) and get_parent() == _seat and pose == Poses.SITTING:      # it still sits there
+		transform = Transform3D(Basis.IDENTITY, -ObjectShape.seat_point(rig.body_figure()))
+	_seat = null
 	built.emit()
 	return true
 

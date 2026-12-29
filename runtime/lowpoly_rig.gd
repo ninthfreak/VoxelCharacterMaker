@@ -92,6 +92,7 @@ var figure: LowpolyFigure = null:
 ## the figure as it was last made: all but its face is as it is now (body_figure)
 var _figure: LowpolyFigure = null
 var _face_later := Callable()
+var _given: Dictionary = {}         ## the meshes build() was given, while it builds
 var skeleton: Skeleton3D = null
 var mesh_instance: MeshInstance3D = null
 ## the hanging cloth (null when the figure has none): skinned like the body
@@ -304,7 +305,14 @@ func material() -> ShaderMaterial:
 ## the last one's did (a new face, a blink, something else in a hand, other clothes on the same body) keeps the
 ## skeleton: what the game hung on a bone stays on it, the hair swings on, and only the meshes are made again.
 ## While a clip plays, `pose` is left aside: the clip goes on (RigAnimator).
-func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
+## `given`: the figure's meshes worked out already (meshes_of); {} works them out here.
+func build(p_figure: LowpolyFigure, pose: Variant = null, given: Dictionary = {}) -> void:
+	_given = given if bool(given.get("flat", not flat_shading)) == flat_shading else {}
+	_build(p_figure, pose)
+	_given = {}
+
+
+func _build(p_figure: LowpolyFigure, pose: Variant) -> void:
 	if driver != null:
 		_read()                                      # where the old figure is, before it is gone
 	elif pose != null:
@@ -316,6 +324,7 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 		_reskin()
 		if pose != null or stood != [_figure.held_pose, _feet]:
 			_pose_again()
+		_given = {}
 		rebuilt.emit()
 		return
 	_clear()
@@ -375,6 +384,7 @@ func build(p_figure: LowpolyFigure, pose: Variant = null) -> void:
 		glass_instance.skin = skin
 		glass_instance.skeleton = NodePath("../Skeleton")
 	_put_face(_make_mesh(FACE))
+	_given = {}
 	_pose_again()
 	rebuilt.emit()
 
@@ -392,7 +402,7 @@ func show_face(mesh: ArrayMesh, later: Callable = Callable()) -> void:
 
 ## The mesh of a face alone (LowpolyAssembler.face_alone), to show on this rig. To be kept and shown again.
 func face_mesh(face: LowpolyFigure) -> ArrayMesh:
-	return _make_mesh(FACE, face)
+	return _mesh_of(_arrays_of(face, FACE, flat_shading))
 
 
 func _put_face(mesh: ArrayMesh) -> void:
@@ -477,7 +487,7 @@ func _swap(node: MeshInstance3D, node_name: String, mesh: ArrayMesh, mat: Materi
 
 ## The skeleton's bones: the seventeen parts, the cloth bones, then a ponytail's two and long hair's two (there without
 ## such hair too).
-func _bones() -> Array[String]:
+static func _bones() -> Array[String]:
 	var out: Array[String] = []
 	out.append_array(LowpolyLibrary.PARTS)
 	out.append_array(LowpolyPose.CLOTH_BONES)
@@ -656,8 +666,13 @@ static func godot_basis(r: PackedFloat64Array) -> Basis:
 ## its own color and (flat shading, or a hard item's cloth) its own normal; smooth shading shares a normal wherever
 ## pieces of soft cloth meet.
 func _make_cloth_mesh() -> ArrayMesh:
+	return _mesh_of(_given["cloth"] if not _given.is_empty() else _cloth_arrays_of(_figure, flat_shading))
+
+
+static func _cloth_arrays_of(of: LowpolyFigure, flat_shaded: bool) -> Array:
+	var numbers := _bone_numbers()
 	var pieces: Array = []               # [corners (flat, standing), shares per corner, color]
-	for c in _figure.cloths:
+	for c in of.cloths:
 		var cloth: LowpolyCloth = c
 		var points: PackedFloat64Array = cloth.bound["points"]
 		var shares: Array = cloth.bound["shares"]
@@ -694,11 +709,11 @@ func _make_cloth_mesh() -> ArrayMesh:
 		var count := pts.size() / 3
 		for i in count:
 			var key := Vector3i(roundi(pts[3 * i] * 1e4), roundi(pts[3 * i + 1] * 1e4), roundi(pts[3 * i + 2] * 1e4))
-			var n: PackedFloat64Array = own[j] if flat_shading or bool(pieces[j][3]) else sums[key]
+			var n: PackedFloat64Array = own[j] if flat_shaded or bool(pieces[j][3]) else sums[key]
 			verts.push_back(FigureAxes.point_to_godot(Vec64.to_vector3(Vec64.at(pts, i))))
 			normals.push_back(FigureAxes.direction_to_godot(Vec64.to_vector3(n)).normalized())
 			colors.push_back(pieces[j][2])
-			_push_weights(bones, weights, pieces[j][1][i])
+			_push_weights(bones, weights, pieces[j][1][i], numbers)
 		for i in range(1, count - 1):                       # Godot's front faces are clockwise: each fan triangle reversed
 			indices.append_array(PackedInt32Array([base, base + i + 1, base + i]))
 	var arrays := []
@@ -709,9 +724,7 @@ func _make_cloth_mesh() -> ArrayMesh:
 	arrays[Mesh.ARRAY_BONES] = bones
 	arrays[Mesh.ARRAY_WEIGHTS] = weights
 	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	return arrays
 
 
 func current_pose() -> Dictionary:
@@ -1015,9 +1028,37 @@ static func _is_face(p: Dictionary) -> bool:
 	return String(p.get("piece", "")) == LowpolyAssembler.FACE_PIECE and String(p.get("role", "")) != LowpolyAge.ROLE
 
 
-func _make_mesh(kind: int = SOLID, of: LowpolyFigure = null) -> ArrayMesh:
-	if of == null:
-		of = _figure
+func _make_mesh(kind: int = SOLID) -> ArrayMesh:
+	return _mesh_of(_given[kind] if not _given.is_empty() else _arrays_of(_figure, kind, flat_shading))
+
+
+## Everything about a figure's meshes that takes time, worked out with no rig and no node, so that another thread can
+## (FigureBuilder): {kind or "cloth": a surface's arrays, [] for none, "flat"}. Its cloth is bound too. For build().
+static func meshes_of(of: LowpolyFigure, flat: bool) -> Dictionary:
+	var out := {"flat": flat}
+	for kind in [SOLID, GLASS, PICTURED, FACE]:
+		out[kind] = _arrays_of(of, kind, flat)
+	if not of.cloths.is_empty():
+		LowpolyCloth.bind_all(of)
+	out["cloth"] = _cloth_arrays_of(of, flat) if not of.cloths.is_empty() else []
+	return out
+
+
+static func _mesh_of(arrays: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	if not arrays.is_empty():
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+static func _bone_numbers() -> Dictionary:
+	var out := {}
+	for part in _bones():
+		out[part] = out.size()                       # as build() adds them to the skeleton
+	return out
+
+
+static func _arrays_of(of: LowpolyFigure, kind: int, flat_shaded: bool) -> Array:
 	var see_through := kind == GLASS
 	var with_picture := not of.mask_picture.is_empty()
 	var drawn: Array[int] = []                       # the polygons this mesh draws, found first: often none (glass)
@@ -1027,7 +1068,8 @@ func _make_mesh(kind: int = SOLID, of: LowpolyFigure = null) -> ArrayMesh:
 				and (with_picture and p.has("uv")) == (kind == PICTURED) and _is_face(p) == (kind == FACE):
 			drawn.append(i)
 	if drawn.is_empty():
-		return ArrayMesh.new()
+		return []
+	var numbers := _bone_numbers()
 	var newell := PackedVector3Array()              # each polygon's, worked out once for both uses
 	newell.resize(of.polygons.size())
 	var sums := PackedVector3Array()
@@ -1055,14 +1097,14 @@ func _make_mesh(kind: int = SOLID, of: LowpolyFigure = null) -> ArrayMesh:
 		var corners: PackedInt32Array = p["corners"]
 		var base := verts.size()
 		var own := FigureAxes.direction_to_godot(newell[i]).normalized()
-		var flat := flat_shading or bool(p.get("hard", false))
+		var flat := flat_shaded or bool(p.get("hard", false))
 		var color: Color = p["color"]
 		color.a = float(p["see_through"]) if see_through else (0.0 if bool(p.get("unlit", false)) else 1.0)
 		for k in corners:
 			verts.push_back(FigureAxes.point_to_godot(of.points[k]))
 			normals.push_back(own if flat else FigureAxes.direction_to_godot(sums[k]).normalized())
 			colors.push_back(color)
-			_push_weights(bones, weights, of.weights[k])
+			_push_weights(bones, weights, of.weights[k], numbers)
 		if kind == PICTURED:
 			uvs.append_array(p["uv"])
 		# A fan from the first corner, each triangle reversed: Godot's front faces are clockwise.
@@ -1078,13 +1120,11 @@ func _make_mesh(kind: int = SOLID, of: LowpolyFigure = null) -> ArrayMesh:
 	arrays[Mesh.ARRAY_BONES] = bones
 	arrays[Mesh.ARRAY_WEIGHTS] = weights
 	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	return arrays
 
 
 ## A polygon's normal, as long as twice its area (asset space): the sum of the cross products round it.
-func _newell(of: LowpolyFigure, corners: PackedInt32Array) -> Vector3:
+static func _newell(of: LowpolyFigure, corners: PackedInt32Array) -> Vector3:
 	var n := Vector3.ZERO
 	for i in corners.size():
 		n += of.points[corners[i]].cross(of.points[corners[(i + 1) % corners.size()]])
@@ -1092,7 +1132,7 @@ func _newell(of: LowpolyFigure, corners: PackedInt32Array) -> Vector3:
 
 
 ## Four bones and four weights for a corner, the heaviest first; the body files give at most four.
-func _push_weights(bones: PackedInt32Array, weights: PackedFloat32Array, w: Dictionary) -> void:
+static func _push_weights(bones: PackedInt32Array, weights: PackedFloat32Array, w: Dictionary, numbers: Dictionary) -> void:
 	var b := PackedInt32Array([0, 0, 0, 0])
 	var v := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
 	var n := 0
@@ -1106,7 +1146,7 @@ func _push_weights(bones: PackedInt32Array, weights: PackedFloat32Array, w: Dict
 		for j in range(mini(n, 3), at, -1):
 			b[j] = b[j - 1]
 			v[j] = v[j - 1]
-		b[at] = _bone[part]
+		b[at] = numbers[part]
 		v[at] = share
 		n = mini(n + 1, 4)
 	bones.append_array(b)

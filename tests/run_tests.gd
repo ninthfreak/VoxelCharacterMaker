@@ -71,6 +71,7 @@ func _initialize() -> void:
 	TestAnimation.run(_report, _library)
 	TestMotion.run(_report, _library)
 	TestNative.run(_report)
+	TestLater.run(_report)
 	TestMotionFit.run(_report, _library)
 	TestHeldItems.run(_report, _library)
 	TestHats.run(_report, _library)

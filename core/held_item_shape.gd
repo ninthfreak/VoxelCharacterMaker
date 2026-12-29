@@ -534,6 +534,21 @@ const TORSO_ROUND := 3.0         ## a box's rounding: |dx/a|^n + |dy/b|^n = 1
 
 ## Solves already made, by body (its palms) and item: the solve depends on nothing else, and takes a moment.
 static var _both_cache := {}
+## Over both kinds of solves kept: figures are built on more than one thread (FigureBuilder).
+static var _lock := Mutex.new()
+
+
+static func _kept(solves: Dictionary, key: String) -> Dictionary:
+	_lock.lock()
+	var out: Dictionary = (solves[key] as Dictionary).duplicate(true) if solves.has(key) else {}
+	_lock.unlock()
+	return out
+
+
+static func _keep(solves: Dictionary, key: String, solved: Dictionary) -> void:
+	_lock.lock()
+	solves[key] = solved.duplicate(true)
+	_lock.unlock()
 
 
 ## True when an item is held in both hands.
@@ -559,8 +574,9 @@ static func both_hands(figure: LowpolyFigure, item: GarmentItem, side: String) -
 	var p_other := palm(figure, other)
 	var key := "%s|%s|%s|%s|%s|%s|%s" % [figure.body_id, side, p_main, p_other, item.grip["position"],
 		item.grip["rotation"], item.second_grip.get("position", [])]
-	if _both_cache.has(key):
-		return (_both_cache[key] as Dictionary).duplicate(true)
+	var kept := _kept(_both_cache, key)
+	if not kept.is_empty():
+		return kept
 	var flip := 1.0 if side == RegionMap.SIDE_RIGHT else -1.0
 	var placed := in_hand(item, p_main, side)
 	var g_in := _in_place(item.grip["position"], placed)            # the grips, in the main forearm's frame
@@ -613,7 +629,7 @@ static func both_hands(figure: LowpolyFigure, item: GarmentItem, side: String) -
 		"turn": w, "miss": Vec64.norm(Vec64.sub(got[4], held[3])), "thumb": best_toward,
 		"wrists": [minf(float(w_main[1]), HAND_TURN), absf(float(got[2]))],
 		"give": [give[0], give[1], give[2]]}
-	_both_cache[key] = out.duplicate(true)
+	_keep(_both_cache, key, out)
 	return out
 
 
@@ -984,8 +1000,9 @@ static func aimed(figure: LowpolyFigure, item: GarmentItem, side: String) -> Dic
 	var palms := {"L": palm(figure, "L"), "R": palm(figure, "R")}
 	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [figure.body_id, side, palms["L"], palms["R"], box, figure.head_scale,
 		item.grip["position"], item.grip["rotation"], item.second_grip.get("position", []), item_top(item)]
-	if _aim_cache.has(key):
-		return (_aim_cache[key] as Dictionary).duplicate(true)
+	var kept := _kept(_aim_cache, key)
+	if not kept.is_empty():
+		return kept
 	var hs := figure.head_scale
 	var head := Vector3(-AIM_BOW, flip * AIM_TURN, -flip * AIM_TILT)            # as poses write it
 	var r_h := Vec64.matmul(Vec64.rz(head.y), Vec64.matmul(Vec64.rx(AIM_BOW), Vec64.ry(head.z)))
@@ -1061,7 +1078,7 @@ static func aimed(figure: LowpolyFigure, item: GarmentItem, side: String) -> Dic
 		joints[which[0]] = [_shoulder_twist(ctx, s, q), q[3], q[4], q[5], q[6]]
 	var out := {"pose": pose, "miss": miss, "off": off, "draw": maxf(xm[7], 0.0), "slide": xo[7], "thumb": best_toward,
 		"joints": joints, "item": placed}
-	_aim_cache[key] = out.duplicate(true)
+	_keep(_aim_cache, key, out)
 	return out
 
 

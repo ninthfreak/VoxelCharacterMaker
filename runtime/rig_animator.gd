@@ -185,7 +185,10 @@ func _keep_for(key: Array) -> void:
 ## The figure was built again. The same legs, soles and hold (a blink): the player goes on as it was. Otherwise the clip
 ## goes on from where it was, on the new ones.
 func _on_rebuilt() -> void:
-	if rig.body_figure() == null or _waiting or not player.is_playing():
+	if _waiting:                                     # asked to play before there was a figure
+		_begin_if_waiting.call_deferred()
+		return
+	if rig.body_figure() == null or not player.is_playing():
 		return
 	if rig.clip_key() == _made_for:
 		player.advance(0.0)

@@ -2201,6 +2201,16 @@ character, every frame.
   A face it has not had yet is made first, 2 to 13 ms: `GameCharacter.prepare_faces(["blink"])` does that while a level
   loads. Up to 64 faces are kept for each character, until its clothes change. The whole figure with the new face is made
   only if something asks for `figure`; `LowpolyRig.body_figure()` is everything but the face, at no cost.
+- **Characters are built on another thread** (owner, 2026-12: "Build in background"), by Godot's `WorkerThreadPool`
+  (`runtime/figure_builder.gd`). `GameCharacter.setup_later`, `setup_rolled_later`, `wear_later` and `wear_outfit_later`
+  do what `setup` and its like do, without the wait: the person, or the new clothes, are there about a fifth of a second
+  later (`built` is sent; `waiting` till then). Till then the node shows what it showed. What the game asks of a
+  character meanwhile is done once it is there. Two are worked out at once at most, the rest wait their turn, one is
+  shown a frame. The main thread's share is 3 to 5 ms a person, where it was about 200. `setup` still builds on the spot;
+  `FigureBuilder.finish()` waits for everybody, for a loading screen.
+  - While people are being built the game must not change the game file's items (it only reads them).
+  - The first of all reads the library of bodies on the main thread, about 100 ms: call `GameCharacter.library()` while a
+    level loads.
 - **Characters blink by themselves** (owner, 2026-12: "Add automatic blinking"): the eyes shut for 0.12 seconds every 2
   to 6, at random, each character in its own time. A Godot `Timer` waits (0.00002 ms a frame); no script runs in
   between. On for every `GameCharacter`; `blinks = false` turns it off for one (portraits have it off). The expression
