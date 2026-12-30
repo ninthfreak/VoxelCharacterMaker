@@ -6377,6 +6377,18 @@ heads are bad for the look, then "Go for the 90%. And for the record, FF7 is *A*
 - **The aimed rifle:** the eye, and so the sight, are lower, and the slim bodies' arms lean 1 to 4 degrees harder
   on the rule's soft limits (shoulder twist 84 on the feminine slim, thumb 28; the limits 80 and 25). It looks the
   same in the pictures; `check.py`'s leeway went from 82 and 27 to 85 and 29. The rule was not retuned.
+- **A better aim with the smaller head** (owner: "We might be able to do aim better since shrinking the head to 90%.";
+  a mock-up, 2026-12, nothing built; sheet `build/aim_beside_cheek.png`, not kept). The rifle goes *beside* the cheek
+  instead of under the jaw, never lowered, only drawn back; the head bowed 14 and tilted 16 (`AIM_HEAD`). With
+  `AIM_AT` (1.05, 0.18, 0.4) and `AIM_DROP` 0 the eye is 5 cm above the sights and 18 cm to the side of them
+  (under the jaw: 22 above on the feminine average, 30 on the masculine heavy, 52 on the masculine short). The nine
+  bodies that are not short have both hands on, 3.4 degrees past a soft limit at most, 3 to 11 of 1990 edge points
+  grazing the cheek. At a 100% head (tried at 1.0, 0.18, 0.45) the other hand falls short: 0.3 units on the feminine
+  average, 0.5 on the masculine heavy, 3.4 on the masculine short. The short bodies' other hand still falls 1.6 to 1.8 short at 90%; at mouth height,
+  (0.95, 0.18, 0.2), all three reach, the eye 16 cm above. Weak spots: the stock cuts into a bob; the main forearm
+  cuts into the stock. **Seated** it does not reach with the waist turned 45: turned 60, at mouth height, the
+  feminine average and the masculine heavy reach, the masculine short is 1.7 short. Hats, helmets and other items
+  not tried.
 - **Printing** (`editor/print_export.gd`): the head is printed at its drawn size (16 tall becomes 14.4) about its
   pivot across and its underside in height, and the body's neck top as the game draws it (`drawn_body`), so a
   head sits on a neck as wide as the game's. A body with its head on is 140 mm tall, a short one 119 (146 and
