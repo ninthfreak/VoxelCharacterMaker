@@ -26,12 +26,16 @@ const VARIATIONS: Array[float] = [0.0, 0.15, 0.3]
 const VARIATION_LABELS: Array[String] = ["None", "A little", "More"]
 ## The smallest picture the export writes (a game of flat colors alone).
 const MIN_RESOLUTION := 16
-## The game's starting materials (owner, 2026-12: "We need some starter textures for the game"; "Start with all 28"),
+## The game's starting materials (owner, 2026-12: "We need some starter textures for the game"; "Start with all 28";
+## then eight for the game's own dry red world and its plastic houses, "We'll do large guns after we add some materials"),
 ## drawn by tools/starter_textures.py: a PNG each in STARTER_FOLDER, named for its id, 512 pixels over 4 m. Each has a
 ## flat color too, near its picture's, used where its PNG is not there (a copy of core/ without the editor's assets).
-## Settings not named are a new material's; snow, sand and water have no variation, which shows as squares on them.
+## Settings not named are a new material's; snow, the sands, salt, water, fiberglass and glass have no variation,
+## which shows as squares on them.
 const STARTERS: Array[Dictionary] = [
 	{"id": "asphalt", "color": "sage 1"},
+	{"id": "bitumen", "color": "olive 1"},
+	{"id": "black-plastic-panel", "color": "sage 1"},
 	{"id": "brick", "color": "red 1"},
 	{"id": "brick-gray", "color": "warm gray 3"},
 	{"id": "brick-yellow", "color": "warm gray 5"},
@@ -39,12 +43,17 @@ const STARTERS: Array[Dictionary] = [
 	{"id": "concrete", "color": "cool gray 3"},
 	{"id": "concrete-block", "color": "cool gray 2"},
 	{"id": "dirt", "color": "olive 1"},
+	{"id": "fiberglass", "color": "cool gray 4", "variation": 0.0},
 	{"id": "grass", "color": "olive 2"},
 	{"id": "gravel", "color": "warm gray 5"},
 	{"id": "ice", "color": "cool gray 3"},
 	{"id": "leaves", "color": "olive 2", "kind": "cutout"},
 	{"id": "mud", "color": "olive 1"},
 	{"id": "oak-plank", "color": "olive 1"},
+	{"id": "red-dirt", "color": "brown 2"},
+	{"id": "red-rock", "color": "brown 1"},
+	{"id": "red-sand", "color": "brown 3", "variation": 0.0},
+	{"id": "salt-crust", "color": "cool gray 4", "variation": 0.0},
 	{"id": "sand", "color": "warm gray 5", "variation": 0.0},
 	{"id": "slate", "color": "warm gray 3"},
 	{"id": "snow", "color": "cool gray 4", "variation": 0.0},
@@ -58,6 +67,7 @@ const STARTERS: Array[Dictionary] = [
 	{"id": "stone-flecked-gold", "color": "warm gray 3"},
 	{"id": "stone-flecked-iron", "color": "sage 2"},
 	{"id": "water", "color": "blue 2", "kind": "transparent", "collides": false, "variation": 0.0},
+	{"id": "window-glass", "color": "blue 5", "kind": "transparent", "variation": 0.0},
 	{"id": "wood", "color": "warm gray 4"},
 ]
 const STARTER_FOLDER := "res://assets/materials"

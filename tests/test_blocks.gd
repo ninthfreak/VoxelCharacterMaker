@@ -205,8 +205,8 @@ static func _materials(t: TestReport) -> void:
 		if img == null or img.get_width() != 512 or not BlockMaterial.why_not_texture(img).is_empty() \
 				or m.world_size != 4 or not GameColors.has(String(entry["color"])):
 			wrong.append(String(entry["id"]))
-	t.check(BlockMaterial.STARTERS.size() == 28 and game.materials.size() == 28 and wrong.is_empty(),
-		"a new game has the 28 starter textures, each 512 by 512 over 4 m", str(wrong))
+	t.check(BlockMaterial.STARTERS.size() == 36 and game.materials.size() == 36 and wrong.is_empty(),
+		"a new game has the 36 starter textures, each 512 by 512 over 4 m", str(wrong))
 	var water := game.material("water")
 	var leaves := game.material("leaves")
 	t.check(water.kind == "transparent" and not water.collides and leaves.kind == "cutout" and leaves.collides
@@ -214,13 +214,16 @@ static func _materials(t: TestReport) -> void:
 		and leaves.image(game).detect_alpha() == Image.ALPHA_BIT and game.material("stone").kind == "opaque"
 		and game.material("snow").variation == 0.0 and game.material("stone").variation == 0.15,
 		"water is see-through and things pass through it; leaves are cut out; snow has no variation")
+	var glass := game.material("window-glass")
+	t.check(glass.kind == "transparent" and glass.collides and glass.image(game).get_pixel(0, 0).a < 0.5,
+		"window glass is see-through and solid")
 	var fresh_out := ProjectSettings.globalize_path(OUT.path_join("starters"))
 	var fresh := BlockMaterial.export_all(game, fresh_out)
 	var fresh_json: Variant = JSON.parse_string(
 		FileAccess.get_file_as_string(fresh_out.path_join("materials/materials.json")))
 	t.check((fresh["refused"] as Array).is_empty() and fresh_json is Dictionary
-		and int(fresh_json["texture_resolution"]) == 512 and (fresh_json["materials"] as Array).size() == 28,
-		"a new game exports its 28 starters into materials/", str(fresh["refused"]))
+		and int(fresh_json["texture_resolution"]) == 512 and (fresh_json["materials"] as Array).size() == 36,
+		"a new game exports its 36 starters into materials/", str(fresh["refused"]))
 	for f in DirAccess.get_files_at(fresh_out.path_join("materials")):
 		DirAccess.remove_absolute(fresh_out.path_join("materials").path_join(f))
 	DirAccess.remove_absolute(fresh_out.path_join("materials"))
@@ -234,7 +237,7 @@ static func _materials(t: TestReport) -> void:
 	older_game.material("wood").world_size = 2
 	older_game.material("sand").color = "red 2"
 	var put := BlockMaterial.add_starters(older_game)
-	t.check(put.size() == 26 and older_game.material("stone").is_texture() and older_game.materials.size() == 28
+	t.check(put.size() == 34 and older_game.material("stone").is_texture() and older_game.materials.size() == 36
 		and older_game.material("wood").color == "brown 2" and older_game.material("sand").color == "red 2"
 		and BlockMaterial.add_starters(older_game).is_empty(),
 		"Add starter textures: the missing ones and the flat ones as they came; any the owner changed are kept; "
@@ -283,7 +286,7 @@ static func _materials(t: TestReport) -> void:
 	older.erase("materials")
 	older["version"] = 32
 	var old := GameFile.from_json(older)
-	t.check(old != null and old.material_ids().size() == 28, "an older file (before version 33) opens with the starters")
+	t.check(old != null and old.material_ids().size() == 36, "an older file (before version 33) opens with the starters")
 
 	# into the game's materials/ folder, as its renderer plan reads it
 	var folder := ProjectSettings.globalize_path(OUT.path_join("game"))

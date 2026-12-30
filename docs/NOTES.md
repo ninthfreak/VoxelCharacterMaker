@@ -6482,7 +6482,7 @@ the old 1 m, real sizes, the old colors. The owner's words are in SPEC.md 7.9. W
 - **Found on the walk-through**: the Blocks tab was 31 pixels wider than the window at its usual size ("Upside down" was
   cut off; the stock menu was as wide as its longest shape's name); and the material list went from two columns to
   three and back as materials came and went, moving the buttons under it. It is two columns always.
-- **Weak spot**: with 28 materials the list is 14 rows, and Repeat, Laid on and Kind are a scroll down at the usual
+- **Weak spot**: with 36 materials the list is 18 rows, and Repeat, Laid on and Kind are a scroll down at the usual
   window size.
 
 ## 4zzzzzzzzzzzzzzzzz. The clips played by Godot itself (owner, 2026-12)
@@ -7147,3 +7147,13 @@ heavy one, two steps up in size, in the open doorway.
   chair's oak is plain beside the textured table, on purpose.
 - **Weak spot: the browns.** The 64 colors have few, and most are red: oak is warm gray 5, walnut olive 1.
 - Someone standing in the doorway when it shuts is the game's to see to.
+
+## Eight more materials (2026-12)
+Red dirt, red sand, red rock, salt crust, black plastic panel, fiberglass, bitumen, window glass (SPEC.md 7.9; sizes in
+`docs/TEXTURES.md`). Tried in a scene laid as the game lays them, with people for scale: a shack, a house, a cliff, dunes, a salt flat.
+- First tries thrown out: rock in two even colors (it read as painted stripes), glass with pale blobs, and dark plastic with
+  scuffs scattered evenly (it read as litter).
+- See-through and solid needed no new code: Kind and Collides were already apart, here and in the game.
+- **Weak spot: red rock on its top face** shows the same beds as on a cliff's side: one picture a material.
+- **Weak spot: red rock seen from far off** repeats every 4 m, as the other pictures do. Its larger dark patches show it first.
+- **Weak spot, in the game**: while the player is under water, its shader fades every see-through material, glass too.

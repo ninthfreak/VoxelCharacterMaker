@@ -1456,18 +1456,23 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   the game's `materials.json` (its renderer plan): `world_size`, `uv_mode` world or object, `pass`, `variation`,
   `collides`. In the game file under `materials`, as `{id: {...}}`, with `color` or `texture` (the MD5 of the
   PNG; the PNG itself is in the ZIP's `textures/`, only those a material names). Game file version 33; a new
-  game, or an older file with no materials, is given the 28 starters (below). A material's id is its name, which
+  game, or an older file with no materials, is given the 36 starters (below). A material's id is its name, which
   the game's placed blocks name: renaming one after the game uses it loses those.
-- **28 starter textures** (owner, 2026-12: "We need some starter textures for the game"; "Start with all 28"),
-  in every new game file (6.3 MB of it). The old voxel blocks'
+- **36 starter textures** (owner, 2026-12: "We need some starter textures for the game"; "Start with all 28"; then
+  eight more, below), in every new game file (8.1 MB of it). The old voxel blocks'
   32x32 art was put in as starters, then taken out the same day: "I didn't want to reuse the old textures, even
   temporarily. They were part of the old voxel look." The new ones start from the old ones ("start
   with the old textures, but make better versions of them"; "Higher pixel density, less repetition"): in
   `assets/materials/`, drawn by `tools/starter_textures.py`, 512 pixels over 4 m (128 a meter; Repeat 4 m). Leaves are
   cutout; water is see-through and things pass through it; snow, sand and water have no variation, which shows as
-  squares on them. **Add starter textures** on the Materials page puts the ones a game file lacks in it; the four
+  squares on them (nor have red sand, salt crust, fiberglass and window glass). **Add starter textures** on the Materials page puts the ones a game file lacks in it; the four
   flat colors a game had before (stone, grass, wood, sand) get their textures if they were never changed, and
   nothing the owner made or changed is touched. A copy of `core/` without the pictures gets a flat color for each.
+- **Eight for the owner's first setting** (owner, 2026-12), each with its use: red dirt (the main ground, in place of
+  grass), red sand (dunes, dry riverbeds), red rock (under the ground, cliffs, caves), salt crust (salt flats, brine
+  shores), black plastic panel (poor homes, sheds), fiberglass (middle-class homes; "One pale, plain version to
+  start"), bitumen (flat roofs, soil binding, pipe wrap), window glass (windows; "Must be see-through and solid":
+  Kind see-through, with Collides on). Which ground the world is made of is the game's own choice.
 - **Real-world scale** (owner, 2026-12: "Things like bricks should be drawn to real brick scale. There is a little
   wiggle room for making things viewable, but we should start with real-world scale."). A block is 1 m and an average
   person 1.75 m. So a brick with its joint is 7.7 cm tall and 22 cm long, a board about 14 cm wide, a

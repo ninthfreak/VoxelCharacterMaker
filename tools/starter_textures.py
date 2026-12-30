@@ -448,6 +448,115 @@ def wood():                                                  # one smooth face o
     img = img * (1 - knot[..., None] * .5) + hx('5f4433') * knot[..., None] * .5
     return down(img, 2), 24
 
+def red_dirt():                                              # dry, wind-packed ground: crumbs, small stones, hardpan showing
+    rng = np.random.default_rng(71); x, y = grid(2)
+    big = fbm(rng, 9, 5, .62, x, y); w1, d1, e1 = cells(rng, 120, 120, x, y); w2, _, _ = cells(rng, 250, 250, x, y)
+    pack = share(fbm(rng, 7, 4, .55, x, y))                  # the higher, the more it is swept smooth
+    t = big * .3 + ((rng.random(14400) - .5)[w1] * .6 + (rng.random(62500) - .5)[w2] * .55) * (1.1 - .6 * pack)
+    img = ramp(share(t), ['764431', '7d4a34', '844f38', '8a543c', '905a40', '976146', '9f694d'])
+    bx, by = x + fbm(rng, 24, 3, x=x, y=y) * 7, y + fbm(rng, 24, 3, x=x, y=y) * 7
+    _, _, e = cells(rng, 22, 22, bx, by, reach=2)            # dried cracks, plates about 18 cm, only where it is hard
+    img[(e < .75) & (pack > .74)] = hx('6b3b29')
+    for g, cut, size in ((60, .86, 2.0), (26, .9, 4.2)):     # stones 2 to 8 cm
+        w, d, _ = cells(rng, g, g, x + noise(rng, 90, 90, x, y) * 1.1, y + noise(rng, 90, 90, x, y) * 1.1)
+        k = rng.random(g * g); on = d < np.where(k > cut, size * (.45 + 5 * (k - cut)), 0)[w]
+        img[on] = np.array([hx(c) for c in ['a87a62', '96664f', '7c5445']])[rng.integers(0, 3, g * g)[w]][on]
+    return down(img, 2), 26
+
+def red_sand():                                              # as sand: ripples about 10 cm apart, stronger, for dunes
+    rng = np.random.default_rng(72); x, y = grid(2)
+    by = y + fbm(rng, 5, 3, x=x, y=y) * 34
+    rip = np.sin(by * 2 * np.pi * 38 / N + .5 * np.sin(by * 4 * np.pi * 38 / N)) * np.clip(.75 + fbm(rng, 8, 2, x=x, y=y) * .9, 0, 1)
+    w, _, _ = cells(rng, 256, 256, x, y)
+    t = .5 + .17 * rip + .5 * (rng.random(65536)[w] - .5) + .16 * noise(rng, 170, 170, x, y) + .2 * fbm(rng, 12, 3, x=x, y=y)
+    img = ramp(t, ['ab7049', 'b27750', 'ba7f57', 'c2885f', 'ca9169'])
+    w, d, _ = cells(rng, 120, 120, x, y); k = rng.random(14400); img[(k > .975)[w] & (d < .7)] = hx('935d3e')
+    return down(img, 2), 20
+
+def red_rock():                                              # beds of 10 to 40 cm, broken by upright joints
+    rng = np.random.default_rng(73); x, y = grid(2)
+    v = y + fbm(rng, 5, 5, .55, x, y) * 44; v = v % N
+    cuts = np.cumsum(rng.uniform(13, 50, 40)); cuts = cuts[cuts < N - 12]; cuts = np.r_[0, cuts]; bed = np.searchsorted(cuts, v, 'right') - 1
+    n = len(cuts); order = []
+    for _ in range(n): order.append(max(rng.permutation(6), key=lambda i: min(abs(i - q) for q in order[-1:] + [9 - 2 * i]) if order else 0))
+    ends = np.r_[cuts[1:], N]; near = np.minimum(v - cuts[bed], ends[bed] - v)
+    ox = rng.uniform(0, N, n)[bed]                           # each bed breaks at places of its own, 40 to 90 cm apart
+    cols = rng.integers(5, 10, n)[bed]; u = (x + ox + fbm(rng, 30, 3, x=x, y=y) * 9) % N; W = N / cols
+    jit = rng.uniform(-.3, .3, (n, 12)); c = np.floor(u / W).astype(int) % cols
+    side = np.abs(u - (c + .5 + jit[bed, c]) * W); joint = side < .8
+    left = u > (c + .5 + jit[bed, c]) * W; face = rng.uniform(-1, 1, (n, 13))[bed, (c + left) % cols]
+    w1, _, _ = cells(rng, 80, 150, x, y); w2, _, _ = cells(rng, 220, 220, x, y)
+    t = .47 + .034 * (np.array(order)[bed] - 2.5) + .13 * face + .2 * (rng.random(12000)[w1] - .5) + .24 * (rng.random(48400)[w2] - .5) + .34 * fbm(rng, 13, 4, .6, x, y) + .1 * noise(rng, 6, 90, x, v)
+    img = ramp(t, ['4b2a25', '552f29', '5f362d', '693d32', '734538', '7d4e3f'])
+    open_ = share(fbm(rng, 11, 3, x=x, y=y))
+    img[(near < .5 + open_ * .9) & (open_ > .5)] = hx('452722'); img[joint & (open_ > .4) & (near > .5)] = hx('452722')
+    return down(img, 2), 26
+
+def salt_crust():                                            # plates 40 to 80 cm across, the salt pushed up in a rim between them
+    rng = np.random.default_rng(74); x, y = grid(3)
+    bx = x + fbm(rng, 12, 4, x=x, y=y) * 16; by = y + fbm(rng, 12, 4, x=x, y=y) * 16
+    who, _, e = cells(rng, 7, 7, bx, by, .38, reach=2); shade = rng.uniform(-1, 1, 49)[who]
+    w, d, _ = cells(rng, 200, 200, x, y); g = rng.random(40000)[w]
+    t = .5 + .09 * shade + .28 * fbm(rng, 14, 5, .65, x, y) + .26 * (g - .5) + .16 * noise(rng, 230, 230, x, y)
+    img = ramp(t, ['c6bdb6', 'cec6bf', 'd5cec8', 'dbd5d0', 'e0dbd7'])                          # a little of the red dust in it
+    rag = fbm(rng, 60, 3, x=x, y=y) * 2.2; high = np.clip(.75 + fbm(rng, 9, 2, x=x, y=y) * .8, 0, 1)
+    dirt_ = np.exp(-((e - 9) / 5.5) ** 2) * .32 * high; img += dirt_[..., None] * (hx('b5a59b') - img)      # dust gathered at the rim's foot
+    rim = (e + rag < 5.2 * high); img[rim] = ramp(share(g + noise(rng, 90, 90, x, y) * .6), ['ddd9d5', 'e6e3e0', 'efedeb'])[rim]
+    img[(g > .985) & (d < .8)] = hx('f1f0ee')
+    return down(img, 3), 24
+
+def black_plastic_panel():                                   # extruded sheets 1 m wide, 2 m tall, ribs 25 cm apart, strips over the joints
+    rng = np.random.default_rng(75); s = 4; x, y = grid(s); c = (x // 128).astype(int); r = (y // 256).astype(int)
+    lx, ly = x % 128, y % 256; p = r * 4 + c
+    shade = rng.permutation(np.linspace(-1, 1, 8))[p]; ox = rng.uniform(0, N, 8)[p]             # each melted and cast again: no two one black
+    pull = .5 * noise(rng, 90, 3, x + ox, y) + .5 * noise(rng, 34, 2, x + ox, y)               # streaks the way it was pulled
+    t = .4 + .19 * shade + .34 * pull + .2 * fbm(rng, 10, 4, .6, x, y) + .07 * noise(rng, 200, 200, x, y)
+    img = ramp(t, ['1c1d20', '212226', '27282c', '2d2e33', '35363b', '3f4045'])
+    hub = rng.uniform(0, N, (16, 2))
+    for _ in range(150):                                     # scuffs, gone gray, several where something rubbed
+        (px, py), a, L = hub[rng.integers(16)] + rng.normal(0, 11, 2), rng.normal(.2, .22), rng.uniform(3, 15)
+        dx, dy = wrap(x - px), wrap(y - py); u, q = dx * np.cos(a) + dy * np.sin(a), -dx * np.sin(a) + dy * np.cos(a)
+        img[(np.abs(u) < L / 2) & (np.abs(q) < .42)] = hx('393a3f')
+    rib = np.abs((lx + 16) % 32 - 16)                         # a groove each side of a flat rib 2 cm wide
+    m = (rib > 1.0) & (rib < 1.9); img[m] = hx('151618'); m = rib <= 1.0; img[m] = img[m] * .6 + hx('4a4b50') * .4
+    edge = np.minimum(lx, 128 - lx); m = edge < 4.0; img[m] = img[m] * .45 + hx('3d3e43') * .55; img[(edge >= 4.0) & (edge < 4.9)] = hx('131416')
+    top = np.minimum(ly, 256 - ly); img[(top < 1.0)] = hx('101113')
+    screw = np.hypot(edge, np.abs((y % 64) - 32)); img[screw < 1.7] = hx('17181a'); img[screw < 1.1] = hx('6a6b70')
+    return down(img, s), 24
+
+def fiberglass():                                            # a molded shell: smooth and pale, chopped strands just showing, a seam every 2 m
+    rng = np.random.default_rng(76); s = 3; x, y = grid(s)
+    t = .5 + .3 * fbm(rng, 6, 4, .5, x, y) + .1 * noise(rng, 110, 110, x, y); lay = np.zeros_like(x); n = N * s; k = 5 * s + 2
+    for _ in range(9000):                                    # strands about 5 cm, lying every way
+        px, py = rng.uniform(0, n, 2).astype(int); a = rng.uniform(0, np.pi); L = rng.uniform(2, 4.4) * s
+        gy, gx = np.mgrid[-k:k, -k:k]; u, q = gx * np.cos(a) + gy * np.sin(a), -gx * np.sin(a) + gy * np.cos(a)
+        g = np.ix_(np.arange(py - k, py + k) % n, np.arange(px - k, px + k) % n); at = lay[g]; at[(np.abs(u) < L) & (np.abs(q) < 1.1)] += rng.choice([-1, 1]); lay[g] = at
+    t = t + .085 * np.clip(lay, -2, 2)
+    img = ramp(t, ['c3c1b6', 'c9c7bc', 'cecdc2', 'd3d2c8', 'd8d7ce'])
+    seam = np.minimum(np.minimum(x % 256, 256 - x % 256), np.minimum(y % 256, 256 - y % 256))
+    img[seam < .7] = hx('a5a398')
+    return down(img, s), 16
+
+def bitumen():                                               # rolled on in strips 1 m wide, tar pressed out along each lap
+    rng = np.random.default_rng(77); s = 3; x, y = grid(s); r = (y // 128).astype(int); ly = y % 128
+    shade = np.array([.5, -.6, .1, -.2])[r]; ox = rng.uniform(0, N, 4)[r]
+    bx, by = x + fbm(rng, 7, 3, x=x, y=y) * 30, y + fbm(rng, 7, 3, x=x, y=y) * 30
+    t = .47 + .05 * shade + .34 * fbm(rng, 9, 4, .6, bx + ox, by) + .15 * noise(rng, 5, 60, bx, by) + .1 * noise(rng, 220, 220, x, y)
+    img = ramp(t, ['29221f', '2f2724', '352d29', '3b322e', '433a35', '4d433d'])
+    dust = share(fbm(rng, 6, 4, x=x, y=y)); d = np.clip((dust - .72) / .28, 0, 1) * .3; img += d[..., None] * (hx('6a5146') - img)       # red dust, dried on
+    w, dd, _ = cells(rng, 95, 95, x, y); k = rng.random(9025); img[dd < np.where(k > .985, .6 + (k - .985) * 60, 0)[w]] = hx('221b19')     # blisters burst
+    run = 2.6 + fbm(rng, 13, 4, x=x, y=y * 0 + r * 128) * 9 + noise(rng, 70, 4, x, y * 0 + r * 128 + 3) * 2                              # its lower edge, uneven
+    img[ly < run] = hx('1a1514'); img[(ly < .7)] = hx('3d342f')
+    return down(img, s), 24
+
+def window_glass():                                          # nearly clear, the tint of the windows' (blue 5); dust and wiped streaks
+    rng = np.random.default_rng(78); x, y = grid(2)
+    a = 78 + 9 * fbm(rng, 7, 3, x=x, y=y); u, v = x + y, y - x
+    wipe = share(noise(rng, 2, 24, u, v) + .5 * noise(rng, 3, 60, u, v)); a = a + 9 * np.clip((wipe - .6) / .4, 0, 1)
+    w, d, _ = cells(rng, 60, 60, x, y); k = rng.random(3600); a[d < np.where(k > .96, .5 + (k - .96) * 14, 0)[w]] = 125
+    img = ramp(.5 + .4 * fbm(rng, 5, 2, x=x, y=y), ['8fcdf8', '99d2fa', 'a6d8f9'])
+    return np.dstack([down(img, 2), a.reshape(N, 2, N, 2).mean((1, 3)).round()]), 12
+
 GRAY = dict(seed=61, tones=('6b696b', '706e70', '73716b', '7a7774', '807a79', '847d7b'), mortar=('474a47', '4a4d4a', '50534f'))
 YELLOW = dict(seed=62, tones=('8a7a55', '948862', '9c8a63', 'a18c63', 'a79266', 'ad9a6b'), mortar=('5a5952', '625a53', '675e56'))
 # name: how it is drawn, and the average color it is brought to (the old picture's; none: the colors are as drawn)
@@ -463,6 +572,8 @@ ALL = {
     'stone-flecked-gold': (lambda: ore(57, ('4a4a4e', '4b5053', '50515a', '54545c', '585760', '5a5963', '5f5e67'), '424349', ('8f8250', '9c8d57', '7b755a'), .05, 3.0), ''),
     'stone-flecked-iron': (lambda: ore(58, ('484a4a', '4a5051', '4f5250', '535552', '575756', '5a595a', '5f5e5d'), '403f42', ('7b5f5a', '7b6563', '6d504b'), .08, 4.4), ''),
     'water': (water, '3d597a'), 'wood': (wood, '836448'),
+    'red-dirt': (red_dirt, '8a543c'), 'red-sand': (red_sand, 'ba8059'), 'red-rock': (red_rock, '643a30'), 'salt-crust': (salt_crust, ''),
+    'black-plastic-panel': (black_plastic_panel, ''), 'fiberglass': (fiberglass, 'd2cfc5'), 'bitumen': (bitumen, ''), 'window-glass': (window_glass, ''),
 }
 
 def make(job):
