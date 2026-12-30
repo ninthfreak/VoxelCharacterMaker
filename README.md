@@ -57,6 +57,7 @@ against the Python corner by corner.
 | The sweep board: a sign block of flip pixels (32 a block) set column by column by a carriage behind the face, a diesel-punk mechanism at the back (screw, gears, motor, gauge, drag chain); blocks join into one sign and split; full, partial and queued updates; an icon roster brought in as PNGs and switched by name (`set_icon`); saved mid-update; tried on the Misc tab, its settings and icons in the game file and exported | built (`runtime/sweep_sign.gd`, `runtime/sweep_icons.gd`, `runtime/sweep_pixels.gdshader`, `runtime/sweep_sound.gd`; placeholder sounds in `assets/sweep/` from `tools/sweep_sounds.py`; SPEC.md 7.11; `docs/NOTES.md` 4zzzzzzzzz; the Misc tab's Sweep board page; `sweep_board.json` and `sweep_icons.json` from File > Export blocks and objects) |
 | The static sign: a painted board sign joined and split like the sweep board, no mechanism; the same icon names drawn finer, a stenciled, a hand-painted and a crudely painted drawing each; a paint and a ground color chosen by name (the sign's, or a slot's own); tried on the Misc tab, its settings and drawings in the game file and exported | built (`runtime/static_sign.gd`, `runtime/sign_icons.gd`, `runtime/sign_paint.gdshader`; SPEC.md 7.12; `docs/NOTES.md` 4zzzzzzzzzz; the Misc tab's Static sign page, `editor/workspaces/sign_page.gd`; `sign_board.json`, `sign_icons.json` and `sign_icons/` from File > Export blocks and objects) |
 | Tables: a 75 cm table block that joins its neighbors into one table, a leg at each outside corner (4 on any rectangle); a material each for top, frame and legs; tried on the Misc tab, its materials in the game file and exported | built (`runtime/block_table.gd`; SPEC.md 7.14; the Misc tab's Table page, `editor/workspaces/table_page.gd`; `table.json` from File > Export blocks and objects) |
+| Lights: any held item or object can give light (all around or a beam, a color, a reach, a flicker), with parts that glow or are see-through; a held item can be placed in the world (standing, on a wall, hanging) and held up in front; a torch, a kerosene lamp and a mantle torch to start with | built (`core/light_settings.gd`, `core/placed_item.gd`, `runtime/item_light.gd`; SPEC.md 7.15; the Items and Objects tabs' Light page; `placed/` from File > Export blocks and objects) |
 | Portraits: a painted portrait of a saved character or a rolled person, in a pose a few values set (framing, turn, head, eyes, hands, seated, expression, light, frame, background, variation; stock Formal, Seated, Commander), one 256 pixel picture kept as a picture panel block's material, and painted two tall and two by two for placed portraits joined into one (`runtime/portrait_board.gd`); a board can be haunted, its eyes following the player (painted ahead at 13 places) | built (`runtime/portrait.gd`, `runtime/portrait_paint.gdshader`; SPEC.md 7.13; `docs/NOTES.md` 4zzzzzzzzzzz; the Character tab's Portrait page, `editor/workspaces/portrait_page.gd`; Claude's `portrait` tool; exported with the blocks and materials) |
 | Archetypes: a kind of person (soldier, farmer) that rolls a character from a number; made on the Archetypes tab | done (`core/archetype.gd`) |
 | A clip on the upper body or one arm over a walk, a run or a pose (`play_over`), and a gun's kick | done (`runtime/rig_animator.gd`; `SPEC.md` section 9) |
@@ -146,6 +147,11 @@ items.)
   sub-tab, drag the diamond to say where it hangs from at a hip or on the back
   ("Turn it over" hangs a sword blade down). See the item alone, in a
   character's right or left hand, or hanging at its left hip, right hip or back.
+  On the *Light* sub-tab it is given a light (all around or a beam, its color,
+  reach, brightness and flicker): drag the diamond to say where it comes from,
+  over a floor it lights. The Grip sub-tab also says whether it is held up in
+  front and how the game can place it; **Show** has it standing on the floor, on
+  a wall or hanging from the ceiling.
 - **Character** (it was called Preview) -- where a character is made and
   changed, from what the other tabs make; posed or animated (idle, walk).
   What is chosen here is the character's at once, and Ctrl+Z undoes it.
@@ -213,7 +219,8 @@ items.)
   objects** writes each block as the `.glb` file the game reads
   (`shapes/slab-quarter.glb`; one with a part outside its cell is left out,
   saying which) and the materials as `materials/materials.json` and a PNG
-  each, and each object as `objects/car.glb` with `objects/car.json`.
+  each, each object as `objects/car.glb` with `objects/car.json`, and each
+  held item that can be placed as `placed/torch-wall.glb` with `placed/torch.json`.
 - **Objects** -- things in the world that are not blocks: a phone, a car.
   Made of parts with color roles and palettes, as held items are, in a space
   of 1 to 8 blocks each way (**Across**, **Deep**, **Tall**: one click each),
