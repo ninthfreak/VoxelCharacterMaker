@@ -6863,6 +6863,15 @@ code before):
   up again.
 - Left: an item about as long as it is wide, made lying, may be taken as long the other way.
 
+**9, mocked up, waiting for the owner's pick** (nothing built; the feminine average in a skirt and the masculine heavy, a rifle and
+a broom). Sitting: A across the lap, B across the chest, C upright on the floor beside the knee in one hand, D over the shoulder
+(works today). Sneaking: B or D. Aiming seated: the waist turns 75 or 45 degrees, and the hips and legs stay.
+- The lap has to be measured on the posed figure with its skirt: a skirt is hanging cloth (`LowpolyCloth.posed`), not among the
+  figure's polygons. Without it the item sinks into the skirt.
+- A: the heavy body's arms are nearly straight with a broom, its palms 0.34 units short, the broom by the knees.
+- B: a broom's bristles reach down beside the seat, to a little under the floor. A bench wider than the person would be in the way.
+- Every other palm is within 0.01 units of its place, each joint within the reach the carries keep to.
+
 ## 4zzzzzzzzzzzzzzzzzzzzzzzzzzz. Longer strides (owner, 2026-12)
 
 The owner, who wrote the rule and approved the look from a video: at the recorded length the walk and run look right only at 1
