@@ -7007,3 +7007,17 @@ light has none. Not measured on a real card. So shadows are off unless the game 
 
 **Polygons**: the three have 326 to 472 each with every fitting, so a dressed character of 900 holding one passes the
 editor's warning at 1000.
+
+## Guns, step 1: a mock-up of the standard pistol and rifle (2026-12)
+
+For the owner's game setting (its gun board), not for the editor's starter items: `tools/guns/guns.py` holds them as
+held items, `tools/guns/pictures.gd` takes the pictures. **Not decided**: which pistol, and the look.
+- **Pistol**: the board's 45 mm bore and 125 mm stroke need a tube of about 29 cm, for the piston and its plunger are one
+  behind the other; the board says about 20. **A** has the 29 cm tube, 57 mm across, 42 cm in all; **B** a 20 cm tube, 70 mm
+  across, 38 cm in all. 455 polygons each.
+- **Rifle**: 115 cm (the board gives no length), the cylinder in a stock 9 cm thick, 373 polygons. Aimed, 0% of its edge points
+  are in the head on the masculine heavy and 0.4% on the feminine short, where it is drawn in 1.15 units (the check
+  allows the test rifle 1.0): a shorter stock would help, but the tube in it needs about 34 cm.
+- **Weak spots**: over the shoulder, the hand is at the thickest of the stock, which comes through the fingers. With the arm
+  down, pistol A goes about 3 cm into the floor on a short body.
+- The pistol is shown pointed by the torch's rule (`raised`), the item turned to suit: a stand-in for aiming.
