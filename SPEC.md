@@ -1557,6 +1557,17 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   it loops (a `.glb` cannot say; the game sets it on the animation) and the pieces it moves. Godot's importer puts
   the animations on an AnimationPlayer: `play("Drive")`. Written with Godot's own glTF writer. Only an object with
   no parts is not written.
+- **Open and closed** (`runtime/openable.gd`, `Openable`; owner, 2026-12): any object with a clip named **Open** that ends
+  open can be opened and closed in the game: a door, a fridge, a hatch. `Openable.set_open(door, true)` plays it forward,
+  `false` backward, from wherever it is; a third argument does it at once, for a saved game being loaded; `is_open(door)`
+  says which it is (or is on its way to), and is what the game saves; `toggle(door)`. Godot's own `AnimationPlayer`, the one
+  in the `.glb`, does the moving and says when it is done. The game's: who may open it, saving it, and what blocks the way (a
+  collider under the piece's node moves with it).
+- **Starter furniture** (owner, 2026-12): a **chair** (its seat 45 cm high, to suit the 75 cm table), a **door**, a **window**
+  of one pane and one of **four panes**, in three palettes that match, oak, walnut and white. The door is 1 block across and 2
+  tall. Shut, it is at the front of its block; it opens back into its own space, so it needs none of its neighbors', and leaves
+  86 cm to walk through. The windows are a block each, do not open, and are the same from both sides. In every new game; an
+  older one brings them in from `examples/Furniture.chargame` (made by `tools/furniture/make_game.gd`).
 - **A light** can be on an object, and move with one of its pieces (section 7.15).
 - **No Python twin**: an object is not a character.
 

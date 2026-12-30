@@ -13,7 +13,8 @@ static func run(t: TestReport) -> void:
 	var game := GameFile.create_default()
 	var ids := game.item_ids_made_on(GarmentItem.OBJECT)
 	ids.sort()
-	t.check_equal(ids, ["car", "telephone"] as Array[String], "a new game has the starter objects, a car and a telephone")
+	t.check_equal(ids, ["car", "chair", "door", "telephone", "window", "window_four_pane"] as Array[String],
+		"a new game has the starter objects: a car, a telephone, a chair, a door and two windows")
 	var car := game.item("car")
 	t.check(car.is_object() and not car.is_feature() and not car.is_block() and not car.is_held()
 		and car.blocks_size == [2, 4, 2] and car.palettes.size() == 2 and ObjectShape.parts_outside(car).is_empty(),
@@ -38,12 +39,14 @@ static func run(t: TestReport) -> void:
 	older.erase("objects")
 	older["version"] = 33
 	var old := GameFile.from_json(older)
-	t.check(old != null and old.item_ids_made_on(GarmentItem.OBJECT).size() == 2,
+	t.check(old != null and old.item_ids_made_on(GarmentItem.OBJECT).size() == ObjectShape.STARTERS.size(),
 		"an older file (before version 34) opens with the starter objects")
 
 	_pieces(t)
 	_spots(t)
 	_clips(t)
+	_furniture(t)
+	_open(t)
 
 	# a part standing out of its space is said, not refused
 	var phone := ObjectShape.starter("telephone")
@@ -54,7 +57,7 @@ static func run(t: TestReport) -> void:
 	# written for the game: a .glb and a .json
 	var folder := ProjectSettings.globalize_path(OUT.path_join("objects"))
 	var report := ObjectGlb.export_all(game, folder)
-	t.check((report["written"] as Array).size() == 2 and (report["refused"] as Array).is_empty()
+	t.check((report["written"] as Array).size() == ObjectShape.STARTERS.size() and (report["refused"] as Array).is_empty()
 		and FileAccess.file_exists(folder.path_join("car.glb")) and FileAccess.file_exists(folder.path_join("car.json")),
 		"Export writes each object as a .glb and a .json, named for its id", str(report["refused"]))
 	var doc := GLTFDocument.new()
@@ -141,6 +144,74 @@ static func run(t: TestReport) -> void:
 		and clips[1]["pieces"] == ["Front right steering", "Front left steering"],
 		"and each clip: its length, whether it loops (a .glb does not say), the pieces it moves", str(clips))
 	_clean(ProjectSettings.globalize_path(OUT))
+
+
+## The starter furniture: a chair, a door and two windows.
+static func _furniture(t: TestReport) -> void:
+	var inside := true
+	for id in ["chair", "door", "window", "window_four_pane"]:
+		var it := ObjectShape.starter(id)
+		inside = inside and ObjectShape.parts_outside(it).is_empty() and it.palettes.keys() == ObjectShape.WOODS.keys()
+	t.check(inside, "the furniture is inside its space, each in the same three woods")
+	var chair := ObjectShape.starter("chair")
+	t.check(chair.spots.size() == 1 and chair.spots[0]["kind"] == ObjectShape.SEAT
+		and is_equal_approx(float(chair.spots[0]["place"][2]), 0.45 * 24.0), "the chair's seat is 45 cm high, to suit the table")
+	for id in ["window", "window_four_pane"]:
+		t.check(LightSettings.finish_of(ObjectShape.starter(id), "glass") == LightSettings.GLASS, "the glass of %s is see-through" % id)
+	var door := ObjectShape.starter("door")
+	var out: Array[String] = []
+	for step in 10:
+		var turned := ObjectShape.moved(door, "Door", {"Door": 10.0 * step})
+		for q in HeldItemShape.polygons(door, {}):
+			if ObjectShape.piece_of_part(door.parts[int(q["part"])]) != "Door":
+				continue
+			var flat: PackedFloat64Array = q["pts"]
+			for k in range(0, flat.size(), 3):
+				var p := turned * Vector3(flat[k], flat[k + 1], flat[k + 2])
+				if absf(p.x) > 12.01 or absf(p.y) > 12.01 or p.z < -0.01 or p.z > 48.01:
+					out.append("%d degrees: %s" % [10 * step, p])
+	t.check(door.blocks_size == [1, 1, 2] and out.is_empty(), "the door is 1 block by 2, and stays in them as it opens", str(out.slice(0, 3)))
+
+
+## Open and closed (Openable), on the door as the game loads it.
+static func _open(t: TestReport) -> void:
+	var folder := ProjectSettings.globalize_path(OUT.path_join("door"))
+	var err := ObjectGlb.export(ObjectShape.starter("door"), folder)
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	var door: Node = doc.generate_scene(state) if doc.append_from_file(folder.path_join("door.glb"), state) == OK else null
+	if door == null:
+		t.check(false, "the door is written and read back", err)
+		return
+	var root := (Engine.get_main_loop() as SceneTree).root
+	root.add_child(door)
+	var leaf := door.find_child("Door", true, false) as Node3D
+	var player := Openable.player_of(door)
+	t.check(player != null and not Openable.is_open(door) and is_zero_approx(leaf.rotation_degrees.y), "a door starts shut")
+	t.check(Openable.set_open(door) and Openable.is_open(door), "told to open, it says it is open")
+	player.advance(0.3)
+	var half := leaf.rotation_degrees.y
+	Openable.toggle(door)
+	player.advance(0.1)
+	var back := leaf.rotation_degrees.y
+	t.check(half > 40.0 and half < 50.0 and back < half - 10.0 and back > 20.0 and not Openable.is_open(door),
+		"told to shut half way, it turns back from where it is", "%.1f, then %.1f" % [half, back])
+	player.advance(1.0)
+	t.check(is_zero_approx(leaf.rotation_degrees.y), "and shuts", str(leaf.rotation_degrees.y))
+	Openable.set_open(door, true, true)
+	t.check(absf(leaf.rotation_degrees.y - 90.0) < 0.1 and not player.is_playing(), "at once: it is open, with no swing (a saved game)",
+		str(leaf.rotation_degrees.y))
+	Openable.set_open(door, true)
+	player.advance(0.1)
+	t.check(absf(leaf.rotation_degrees.y - 90.0) < 0.1, "told to open when it is open, it stays")
+	Openable.set_open(door, false)
+	player.advance(1.0)
+	t.check(is_zero_approx(leaf.rotation_degrees.y), "and it shuts from there", str(leaf.rotation_degrees.y))
+	door.free()
+	var chair := ObjectGlb.scene_of(ObjectShape.starter("chair"))
+	t.check(not Openable.set_open(chair) and not Openable.is_open(chair), "a chair does not open")
+	chair.free()
+	_clean(folder)
 
 
 ## Keyed clips: an object's pieces moved over time.
@@ -314,7 +385,7 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	var tab := ed.objects
 	var stage := tab.view.item_stage
 	var rows: ItemList = tab._list._list
-	t.check(rows.item_count == 2 and rows.get_item_icon(0) != null and rows.get_item_text(0).contains("2 by 4 by 2 blocks")
+	t.check(rows.item_count == ObjectShape.STARTERS.size() and rows.get_item_icon(0) != null and rows.get_item_text(0).contains("2 by 4 by 2 blocks")
 		and tab.held.item() != null and tab.held.item().id == "car",
 		"the list has the starter objects, each with its picture and its size, and the first is shown",
 		rows.get_item_text(0) if rows.item_count > 0 else "")
@@ -360,7 +431,7 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	var fresh := tab.held.item()
 	t.check(fresh != null and fresh.is_object() and fresh.blocks_size == [1, 1, 1] and fresh.parts.size() == 1
 		and fresh.roles.size() == 2, "New makes an object of one box, 1 block each way, in two roles")
-	t.check(rows.item_count == 3 and picture != null, "and it is in the list")
+	t.check(rows.item_count == ObjectShape.STARTERS.size() + 1 and picture != null, "and it is in the list")
 	_pieces_tab(t, ed)
 	_spots_tab(t, ed)
 	_clips_tab(t, ed)

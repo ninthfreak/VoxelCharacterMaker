@@ -7039,7 +7039,7 @@ they live in this one game's file and the editor stays generic). Lengths in cm, 
 | Shotgun | 95 | 380 | short fat barrel, ribbed fore-end |
 | Long-range rifle | 135 | 714 | the second cylinder, telescope, bipod |
 | BAR | 120 | 658 | the second cylinder, bipod, stick, diamond cap |
-| Raider bundle gun | 67 | 650 | four cylinders, hopper, rust |
+| Raider bundle gun | 67 | 808 | four salvaged units, plates, lidded hopper, rust |
 
 The board gives no lengths for the long guns: they are ours. So is the fuel cap's place.
 
@@ -7062,7 +7062,7 @@ The board gives no lengths for the long guns: they are ours. So is the fuel cap'
   no gun drawn in more than 0.25 (1 cm), at most 1.2% of a gun's edge points in the head. Two leave the test's limits: the
   raider gun on the masculine short body, whose other hand is 0.61 units (2.5 cm) from its place, its elbow all but
   straight; and every long gun on the feminine slim, the main shoulder twisted 83 degrees (the check's limit is 82).
-- **Weak spots**: the raider gun over the shoulder has its hopper by the cheek, and in a bob on a short body. With a pistol,
+- **Weak spots**: the raider gun over the shoulder has its hopper by the cheek, and in the head on a short body. With a pistol,
   arm down, as step 1. Long hair hides some of any gun over the shoulder.
   At game size (a figure 200 pixels tall) the two standard rifles look the same, and only its brown grip tells Grandpa's
   pistol from the standard one.
@@ -7132,3 +7132,17 @@ boxes of `EditorPanel.box_mark`. Pictures are `BlockThumb`'s, a held item's 96 w
 - Clothes have no picture: they would need a body built for each.
 - Found on the way: **Duplicate on the Blocks tab made a block with no shape** (`GarmentItem.to_json` left a block's parts
   out, as the game file writes blocks by `BlockShape.to_json`). It has them now.
+
+## The raider gun again, and a chair, a door and two windows (2026-12)
+The owner: "I just noticed that the raider gun looks terrible." It was four plain tubes in a clump. Now: four finned salvaged units
+clamped round one short barrel by two plates, a welded manifold, a distributor with its leads, tape, a bent-bar stock, and a
+tin hopper leaning out to the right, ahead of the chin. The first one showed balls in an open top; the owner: "it would have a lid to
+prevent them from falling out", so it is shut, with a hinge and a latch. Its grips and muzzle did not move. 808 polygons (650 before).
+- **Weak spot: over the shoulder on a short body**, the hopper goes into the side of the head. Aimed and carried it is clear.
+
+The furniture (SPEC.md 7.10) was tried on the masculine heavy and feminine short bodies: sitting at the table on the chair, and the
+heavy one, two steps up in size, in the open doorway.
+- The door's leaf goes no farther than its own block at any 10 degrees from shut to open (a test holds it to that).
+- **Weak spot: flat colors beside a textured table.** Objects have colors, not materials: the chair's oak is plain.
+- **Weak spot: the browns.** The 64 colors have few, and most are red: oak is warm gray 5, walnut olive 1.
+- Someone standing in the doorway when it shuts is the game's to see to.
