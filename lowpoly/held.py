@@ -265,9 +265,12 @@ def ring_copies(made, part, oval=1.0):
 
 def polygons(item, oval=1.0):
     """Every polygon of an item in its own space: [(corners, part number, role)]: each part's, a ring's copies after
-    it, and a mirrored part's mirror image of them all after those. oval: ring_copies (a hat's is RW / RD)."""
+    it, and a mirrored part's mirror image of them all after those. oval: ring_copies (a hat's is RW / RD). In a hand: a
+    part there only where the item is placed in the world ("when", without "held": a torch's bracket) is not in it."""
     out = []
     for i, part in enumerate(item["parts"]):
+        if "held" not in (part.get("when") or ["held"]):
+            continue
         made = [pts for copy in ring_copies(part_polygons(part), part, oval) for pts in copy]
         out += [(pts, i, part["role"]) for pts in made]
         if part.get("mirror", False):
@@ -798,6 +801,41 @@ def over_shoulder(figure, item, side="R"):
     return {"pose": _arm_pose(figure, side, q), "place": _rides(figure, side, q, A, at),
             "miss": float(np.linalg.norm(hold_arm(figure, side, q)[3] - goal)), "joints": hold_joints(figure, side, q),
             "past": past}
+
+
+# ------------------------------------------------------------------------------------------------ held up ---
+# RAISED UP (raised_up), an item held in one hand that says so ("raised": a torch, a flashlight; owner, 2026-12): in
+# front and to the side, the forearm about level, the item upright as it is made and its front ahead, whichever way it
+# lies in the fist. The hand is a little under the shoulder, as far ahead as the arm goes with the elbow bent, and far
+# enough out that a flame over it passes beside the head, which is wider than the shoulders.
+UP_REACH = 0.9              # shoulder to palm, as a share of the arm's full length
+UP_LOW = 0.21               # the palm this share of it below the shoulder
+UP_OUT = 0.37               # and this share out from it
+UP_MIDDLE = 10.6            # and at least this far (units) from the figure's middle
+UP_START = (38.0, 20.0, 0.0, 50.0, 0.0, 0.0, 0.0)
+
+
+def raised_place(figure, item, side):
+    """Where an item held up is: (A, the hand's point of the item, where that is, the way the thumb goes)."""
+    piv = figure["pivots"]
+    sh, el = (np.asarray(piv[part], float) for part in ("upper_arm_R", "forearm_R"))
+    full = float(np.linalg.norm(el - sh) + np.linalg.norm(palm(figure, "R") - el))
+    middle = 0.5 * (sh[0] + float(piv["upper_arm_L"][0]))
+    x = min(sh[0] - UP_OUT * full, middle - UP_MIDDLE)
+    ahead = np.sqrt(max(1.0, (UP_REACH * full) ** 2 - (sh[0] - x) ** 2 - (UP_LOW * full) ** 2))
+    goal = np.array([x, sh[1] - ahead, sh[2] - UP_LOW * full])
+    A = np.eye(3)
+    if side == "L":
+        A, goal = MIRROR, np.array([2.0 * middle - x, goal[1], goal[2]])
+    return A, np.asarray(item["grip"]["position"], float), goal, np.array([0.0, 0.0, 1.0])
+
+
+def raised_up(figure, item, side="R"):
+    """How a figure holds an item up in front, in its `side` hand: as over_shoulder, but "past"."""
+    A, at, goal, way = raised_place(figure, item, side)
+    q = reach_for(figure, side, goal, way, UP_START, HOLD_ELBOW[1], HOLD_CLEAR[1])
+    return {"pose": _arm_pose(figure, side, q), "place": _rides(figure, side, q, A, at),
+            "miss": float(np.linalg.norm(hold_arm(figure, side, q)[3] - goal)), "joints": hold_joints(figure, side, q)}
 
 
 # ---------------------------------------------------------------------------------- seated, and sneaking ---

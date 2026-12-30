@@ -236,7 +236,8 @@ static func _turns(t: TestReport) -> void:
 static func _file(t: TestReport) -> void:
 	t.group("held items: in the game file")
 	var w := GameFile.create_default()
-	t.check(w.held_ids().is_empty(), "the starter game file has no held items (the owner makes them)")
+	t.check(w.held_ids().size() == 3 and StarterLights.IDS.all(func(id: String) -> bool: return w.held_ids().has(id)),
+		"the starter game file has the three lights and no other held item (the owner makes them)", str(w.held_ids()))
 	var item := GarmentItem.create_held("short_sword", "Short sword")
 	item.parts.append(HeldItemShape.new_part("outline", "detail"))
 	item.parts.append(HeldItemShape.new_part("spin", "main"))
@@ -249,7 +250,7 @@ static func _file(t: TestReport) -> void:
 		"a held item is kept in its own section, not among the clothes or features")
 	var back := GameFile.from_json(JSON.parse_string(JsonIO.to_text(data)))
 	t.check(back != null and back.item("short_sword") != null and back.item("short_sword").is_held()
-		and back.held_ids() == ["short_sword"], "and read back as a held item")
+		and back.held_ids().size() == 4, "and read back as a held item")
 	t.check(back != null and JsonIO.to_text(back.to_json()) == JsonIO.to_text(data), "save, load, save: the same file")
 	var raw := {"kind": "nonsense", "size": [-1, 0.0, 999], "sides": 99, "points": [[-5, 40], [3, 3]], "mirror": "yes"}
 	var clean := HeldItemShape.clean_part(raw, "main")
@@ -264,8 +265,8 @@ static func _file(t: TestReport) -> void:
 	var old := w.to_json()
 	old["version"] = 3
 	old.erase("held_items")
-	t.check(GameFile.from_json(old) != null and GameFile.from_json(old).held_ids().is_empty(),
-		"a version 3 file (before held items) still opens")
+	t.check(GameFile.from_json(old) != null and GameFile.from_json(old).held_ids().size() == 3,
+		"a version 3 file (before held items) still opens, and has the three starter lights")
 	item.rename_role("main", "blade")
 	t.check(String(item.parts[0]["role"]) == "blade" and String(item.parts[2]["role"]) == "blade",
 		"renaming a role renames it on the parts")
@@ -495,7 +496,7 @@ static func _carries_against_python(t: TestReport, library: LowpolyLibrary) -> v
 	var expected := TestReport.expected_file(EXPECTED_PATH)
 	var tolerance := float(expected.get("tolerance", 0.001))
 	var slowest := 0
-	for kind in ["both_hands", "over_shoulder", "seated"]:
+	for kind in ["both_hands", "over_shoulder", "raised", "seated"]:
 		var cases: Array = expected.get(kind, [])
 		if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has items carried: %s" % kind,
 				"run: python3 lowpoly/expected.py"):
@@ -510,7 +511,8 @@ static func _carries_against_python(t: TestReport, library: LowpolyLibrary) -> v
 				for worn in case_["worn"]:
 					req.worn.append({"item": worn[0], "palette": worn[1]})
 				f = LowpolyAssembler.dress(library, req)[0]
-			var how: String = {"both_hands": HeldItemShape.BOTH_HANDS, "over_shoulder": HeldItemShape.OVER_SHOULDER}.get(kind, case_.get("how", ""))
+			var how: String = {"both_hands": HeldItemShape.BOTH_HANDS, "over_shoulder": HeldItemShape.OVER_SHOULDER,
+				"raised": HeldItemShape.RAISED}.get(kind, case_.get("how", ""))
 			var began := Time.get_ticks_msec()
 			var hold := HeldItemShape.held_in(f, item, side, how)
 			slowest = maxi(slowest, Time.get_ticks_msec() - began)

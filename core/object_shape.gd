@@ -345,6 +345,8 @@ static func tidy(it: GarmentItem) -> void:
 	for part in it.parts:
 		if (part as Dictionary).has("piece") and not seen.has(String(part["piece"])):
 			(part as Dictionary).erase("piece")
+	if not it.light.is_empty() and not seen.has(String(it.light["on"])):
+		it.light["on"] = ""
 	ObjectClips.tidy(it)
 
 

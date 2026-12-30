@@ -146,6 +146,11 @@ extends RefCounted
 ##      on its bristles); not there for its top. Nothing to change in an older file.
 ##  46  "table" (owner, 2026-12: tables that join; BlockTable): {"top", "frame", "legs"}, each a material's id: what
 ##      a new table in the game is made of. An older file has the usual ones.
+##  47  Items that give light and that are placed (owner, 2026-12: "some new property about light emission"; LightSettings,
+##      PlacedItem). A held item or an object may have a "light" ({"kind", "place", "color", "reach", "bright", "flicker",
+##      "spread", "on"}) and "finishes" ({role: "glows" or "glass"}); a held item "placed" (["stand", "wall", "hang"]) and
+##      "raised" (true: held up in front), and its part "when": the places it is there (["wall"]: a torch's bracket).
+##      An older file opens with the three starter lights (StarterLights), but for one whose id it already has.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -153,7 +158,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 46                 ## 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 47                 ## 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -255,6 +260,7 @@ static func create_default() -> GameFile:
 	w._add_starter_blocks()
 	w._add_starter_materials()
 	w._add_starter_objects()
+	w._add_starter_lights()
 	w.sweep_icons = SweepIcons.starters()
 	w._add_starter_sign_icons()
 	w.dirty = false
@@ -273,6 +279,13 @@ func _add_starter_sign_icons() -> void:
 ## The starter objects (ObjectShape.STARTERS). (An id an older file's item already has keeps that item.)
 func _add_starter_objects() -> void:
 	for it in ObjectShape.starters():
+		if not items.has(it.id):
+			items[it.id] = it
+
+
+## The three lights (StarterLights). (An id an older file's item already has keeps that item.)
+func _add_starter_lights() -> void:
+	for it in StarterLights.items():
 		if not items.has(it.id):
 			items[it.id] = it
 
@@ -1488,6 +1501,9 @@ static func from_json(data: Dictionary) -> GameFile:
 					w.portraits[String(id)] = {"who": who, "pose": Portrait.clean(pose if pose is Dictionary else {}),
 						"pictures": _clean_pictures((raw as Dictionary).get("pictures", {})),    # 43
 						"eyes": _clean_eyes((raw as Dictionary).get("eyes", {}))}                 # 44
+
+	if version < 47:
+		w._add_starter_lights()
 
 	w.left_out = bad + _drop_unread(w)
 	if not bad.is_empty():

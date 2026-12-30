@@ -43,6 +43,32 @@ const MIN_SIDES := 3
 const MAX_SIDES := 24
 const PIECE := "held"
 
+## Where a held item can be, and which of its parts are there (a part's "when": a list of these; without one, always): in a
+## hand (or hung on the body), and placed in the world, as the item allows (GarmentItem.placed; PlacedItem): standing on
+## something flat, on a wall, hanging from above. A torch has a foot when it stands and a bracket on a wall.
+const HELD := "held"
+const STAND := "stand"
+const WALL := "wall"
+const HANG := "hang"
+const PLACES: Array[String] = [HELD, STAND, WALL, HANG]
+const PLACE_LABELS: Array[String] = ["Held", "Standing", "On a wall", "Hanging"]
+const EVERY := ""                ## polygons: every part, wherever it belongs
+
+
+## Whether a part is there where the item is (EVERY: any part is).
+static func shows(part: Dictionary, place: String) -> bool:
+	return place == EVERY or not part.has("when") or (part["when"] as Array).has(place)
+
+
+## A part's places as the file keeps them: some of PLACES in their order, or [] for all of them.
+static func clean_when(raw: Variant) -> Array:
+	var out: Array = []
+	if raw is Array:
+		for place in PLACES:
+			if (raw as Array).has(place):
+				out.append(place)
+	return [] if out.size() == PLACES.size() else out
+
 
 static func kind_label(kind: String) -> String:
 	match kind:
@@ -103,6 +129,9 @@ static func clean_part(raw: Dictionary, fallback_role: String) -> Dictionary:
 	base["sides"] = clampi(int(sides) if (sides is int or sides is float) else 8, MIN_SIDES, MAX_SIDES)
 	base["mirror"] = bool(raw.get("mirror", false)) if raw.get("mirror", false) is bool else false
 	base["ring"] = ring_of(raw)
+	var when := clean_when(raw.get("when"))
+	if not when.is_empty():
+		base["when"] = when
 	if kind in DRAWN:
 		var points: Array = []
 		var raw_points: Variant = raw.get("points", base["points"])
@@ -407,10 +436,13 @@ static func ring_copies(made: Array, part: Dictionary, oval: float = 1.0) -> Arr
 ## Every polygon of a held item, in its own space: [{pts (flat), color, part (its number), mirrored, turn}]: each
 ## part's, a ring's copies after it (turn: how far round, in degrees), and a mirrored part's mirror image of them all
 ## after those. colors: role -> Color (a role it lacks is gray). oval: ring_copies (a hat's is LowpolyHat.RW / RD).
-static func polygons(item: GarmentItem, colors: Dictionary, oval: float = 1.0) -> Array:
+## place: only the parts that are there where the item is (shows); in a hand, if nothing is said.
+static func polygons(item: GarmentItem, colors: Dictionary, oval: float = 1.0, place: String = HELD) -> Array:
 	var out: Array = []
 	for i in item.parts.size():
 		var part: Dictionary = item.parts[i]
+		if not shows(part, place):
+			continue
 		var color: Color = colors.get(String(part.get("role", "")), Color8(128, 128, 128))
 		var copies := ring_copies(part_polygons(part), part, oval)
 		for copy in copies:
@@ -480,7 +512,7 @@ static func add_to_figure(figure: LowpolyFigure, item: GarmentItem, colors: Dict
 	var placed := in_hand(item, palm(figure, side), side) if place.is_empty() else place
 	var mirrored := side == RegionMap.SIDE_LEFT
 	var part := "hand_" + side
-	_hang(figure, item, colors, part, placed[0], placed[1], mirrored)
+	_hang(figure, item, colors, part, placed[0], placed[1], mirrored, side)
 	if figure.hung_only:
 		return
 	for q in polygons(item, colors):
@@ -496,8 +528,9 @@ static func add_to_figure(figure: LowpolyFigure, item: GarmentItem, colors: Dict
 
 ## Note where an item stands on the figure at rest, for the rig to hang its mesh there (LowpolyFigure.hung).
 static func _hang(figure: LowpolyFigure, item: GarmentItem, colors: Dictionary, part: String, turned: PackedFloat64Array,
-		at: PackedFloat64Array, mirrored: bool) -> void:
-	figure.hung.append({"item": item, "colors": colors, "part": part, "turn": turned, "at": at, "mirrored": mirrored})
+		at: PackedFloat64Array, mirrored: bool, where: String) -> void:
+	figure.hung.append({"item": item, "colors": colors, "part": part, "turn": turned, "at": at, "mirrored": mirrored,
+		"where": where})
 
 
 # ------------------------------------------------------------------------------------- arms that hold ---
@@ -534,7 +567,7 @@ static func _aim_key(figure: LowpolyFigure, item: GarmentItem, side: String, sit
 
 ## The ways a figure holds an item: in one hand, as it is made to be held; in both hands (both_hands); aimed (aimed); over
 ## the shoulder (over_shoulder); aimed as it sits; on the lap (on_lap); across the chest as it sits, or sneaking
-## (across_chest); standing on the floor beside it (upright). Which it is: way_of.
+## (across_chest); standing on the floor beside it (upright); in one hand, up in front (raised_up). Which it is: way_of.
 const ONE_HAND := "one"
 const BOTH_HANDS := "both"
 const AIMED := "aimed"
@@ -544,6 +577,7 @@ const LAP := "lap"
 const CHEST := "chest"
 const SNEAKING := "sneaking"
 const UPRIGHT := "upright"
+const RAISED := "raised"
 ## The ways that close both hands round it.
 const IN_BOTH: Array[String] = [BOTH_HANDS, AIMED, AIMED_SEATED, LAP, CHEST, SNEAKING]
 ## How a seated figure can hold an item with a second grip (GameCharacter.seated_hold); the first by itself.
@@ -557,7 +591,7 @@ const HIGH := "high"
 
 
 ## How an item is held: aimed, if it is an item held in both hands and the figure is aiming; else over the shoulder, if
-## asked for, but not while something is carried high; else in both hands or in one, as the item is made. In both hands a
+## asked for, but not while something is carried high; else in both hands or in one, down or up in front, as the item is made. In both hands a
 ## seated figure holds it as `seat` says (SEATED_HOLDS).
 static func way_of(item: GarmentItem, aiming: bool, over: bool, stance: String = STANDING, seat: String = LAP) -> String:
 	if aiming and two_handed(item):
@@ -565,7 +599,7 @@ static func way_of(item: GarmentItem, aiming: bool, over: bool, stance: String =
 	if over and stance != HIGH:
 		return OVER_SHOULDER
 	if not two_handed(item):
-		return ONE_HAND
+		return RAISED if item.raised else ONE_HAND
 	match stance:
 		SEATED:
 			return seat if seat in SEATED_HOLDS else LAP
@@ -595,6 +629,7 @@ static func is_solved(figure: LowpolyFigure, item: GarmentItem, side: String, wa
 static func _place_of(figure: LowpolyFigure, item: GarmentItem, side: String, way: String) -> Dictionary:
 	match way:
 		OVER_SHOULDER: return over_place(figure, item, side)
+		RAISED: return raised_place(figure, item, side)
 		LAP: return lap_place(figure, item, side)
 		CHEST: return chest_place(figure, item, side, true)
 		SNEAKING: return chest_place(figure, item, side, false)
@@ -608,6 +643,7 @@ static func held_in(figure: LowpolyFigure, item: GarmentItem, side: String, way:
 		AIMED: return aimed(figure, item, side)
 		AIMED_SEATED: return aimed(figure, item, side, true)
 		OVER_SHOULDER: return over_shoulder(figure, item, side)
+		RAISED: return raised_up(figure, item, side)
 		BOTH_HANDS: return both_hands(figure, item, side)
 		LAP: return on_lap(figure, item, side)
 		CHEST: return across_chest(figure, item, side, true)
@@ -686,6 +722,7 @@ const OVER_SHARE := 0.3          ## of this share of its length
 const HOLDS := {
 	BOTH_HANDS: {"elbow": 4.0, "clear": 0.6, "start": [10.0, 5.0, 40.0, 10.0, 30.0, 0.0, 0.0]},
 	OVER_SHOULDER: {"elbow": 20.0, "clear": 0.3, "start": [10.0, 5.0, 0.0, 95.0, 0.0, 0.0, 0.0]},
+	RAISED: {"elbow": 20.0, "clear": 0.3, "start": [38.0, 20.0, 0.0, 50.0, 0.0, 0.0, 0.0]},
 	LAP: {"elbow": 4.0, "clear": 0.6, "start": [30.0, 15.0, 0.0, 90.0, 0.0, 0.0, 0.0]},
 	CHEST: {"elbow": 4.0, "clear": 0.6, "start": [30.0, 15.0, 0.0, 90.0, 0.0, 0.0, 0.0]},
 	SNEAKING: {"elbow": 4.0, "clear": 0.6, "start": [30.0, 15.0, 0.0, 90.0, 0.0, 0.0, 0.0]},
@@ -731,6 +768,11 @@ static func over_shoulder(figure: LowpolyFigure, item: GarmentItem, side: String
 	var out := _in_one(figure, side, place, OVER_SHOULDER)
 	out["past"] = place["past"]
 	return out
+
+
+## Held up in front in the `side` hand (GarmentItem.raised): as over_shoulder, but "past".
+static func raised_up(figure: LowpolyFigure, item: GarmentItem, side: String) -> Dictionary:
+	return _in_one(figure, side, raised_place(figure, item, side), RAISED)
 
 
 static func _in_one(figure: LowpolyFigure, side: String, place: Dictionary, way: String) -> Dictionary:
@@ -822,6 +864,34 @@ static func low_place(figure: LowpolyFigure, item: GarmentItem, side: String) ->
 		return {"turn": Vec64.matmul(PackedFloat64Array(MIRROR), a), "at": at, "goal": Vec64.v(2.0 * middle - x, y, z),
 			"way": Vec64.v(-1.0, 0.0, 0.0), "gap": gap}
 	return {"turn": a, "at": at, "goal": Vec64.v(x, y, z), "way": Vec64.v(1.0, 0.0, 0.0), "gap": gap}
+
+
+## Held up in front (owner, 2026-12: a torch, a flashlight): in front and to the side, the forearm about level, the item
+## upright as it is made and its front ahead, whichever way it lies in the fist. The hand is a little under the shoulder,
+## as far ahead as the arm goes with the elbow bent, and far enough out that a flame over it passes beside the head, which
+## is wider than the shoulders. As lowpoly/held.py UP_*.
+const UP_REACH := 0.9            ## shoulder to palm, as a share of the arm's full length
+const UP_LOW := 0.21             ## the palm this share of it below the shoulder
+const UP_OUT := 0.37             ## and this share out from it
+const UP_MIDDLE := 10.6          ## and at least this far (units) from the figure's middle
+
+
+## Where an item held up is: as low_place, "way" the way the thumb goes, up.
+static func raised_place(figure: LowpolyFigure, item: GarmentItem, side: String) -> Dictionary:
+	var sh: PackedFloat64Array = figure.parts["upper_arm_R"]["pivot64"]
+	var el: PackedFloat64Array = figure.parts["forearm_R"]["pivot64"]
+	var full := Vec64.norm(Vec64.sub(el, sh)) + Vec64.norm(Vec64.sub(palm(figure, RegionMap.SIDE_RIGHT), el))
+	var middle: float = 0.5 * (sh[0] + figure.parts["upper_arm_L"]["pivot64"][0])
+	var x := minf(sh[0] - UP_OUT * full, middle - UP_MIDDLE)
+	var out := sh[0] - x
+	var ahead := sqrt(maxf(1.0, UP_REACH * full * (UP_REACH * full) - out * out - UP_LOW * full * (UP_LOW * full)))
+	var g: Array = item.grip["position"]
+	var a := PackedFloat64Array([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0])
+	if side == RegionMap.SIDE_LEFT:
+		a = PackedFloat64Array(MIRROR)
+		x = 2.0 * middle - x
+	return {"turn": a, "at": Vec64.v(float(g[0]), float(g[1]), float(g[2])),
+		"goal": Vec64.v(x, sh[1] - ahead, sh[2] - UP_LOW * full), "way": Vec64.v(0.0, 0.0, 1.0)}
 
 
 ## Where an item goes over the shoulder: as low_place, "way" the way it goes back, and "past" (over_shoulder).
@@ -2061,7 +2131,7 @@ static func add_carried(figure: LowpolyFigure, item: GarmentItem, colors: Dictio
 	var placed := at_spot(figure, item, spot)
 	var mirrored := spot == SPOT_RIGHT_HIP
 	var part := spot_part(spot)
-	_hang(figure, item, colors, part, placed[0], placed[1], mirrored)
+	_hang(figure, item, colors, part, placed[0], placed[1], mirrored, spot)
 	if figure.hung_only:
 		return
 	for q in polygons(item, colors):

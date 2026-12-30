@@ -239,6 +239,11 @@ func rename(text: String) -> void:
 	for other in it.pieces:
 		if String(other["on"]) == old:
 			other["on"] = name
+	for spot in it.spots:
+		if String(spot["on"]) == old:
+			spot["on"] = name
+	if String(it.light.get("on", "")) == old:
+		it.light["on"] = name
 	tab().piece_name = name
 	editor.commit("Rename piece %s to %s" % [old, name], workspace)
 	workspace.edited.emit.call_deferred(self)            # the list later: a click on another row is not moved
