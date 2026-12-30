@@ -1440,14 +1440,18 @@ def aim_on(body_id):
     (Ap, tp), (Ah, th) = T["pelvis"], T["head"]
     A, t = r["item"]
     into = sum(inside_mesh(tris, np.linalg.solve(Ah, Ap @ (A @ q + t) + tp - th)) for q in rifle_edges)
-    # The rule's limits (80, 15, 85, 60, 25) are costs, not walls: a stretched arm leans on them by a degree or two, and
-    # by up to four on a slim body since the heads were drawn at 90% (2026-12: the eye, and the sight, lower).
-    within = all(abs(j[0]) <= 85.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0 and abs(j[4]) <= 29.0
+    # The butt in the pocket of the shoulder: no further from it than a short arm draws it in, straight back.
+    butt = float(np.linalg.norm(A @ hi.item_butt(aim_rifle) + t - hi.pocket(fig, "R")))
+    # The rule's limits (80, 15, 85, 60, 25) are costs, not walls: a stretched arm leans on them by a degree or two.
+    within = all(abs(j[0]) <= 82.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0 and abs(j[4]) <= 27.0
                  for j in r["joints"].values())
+    # The stock grazes the jaw: under 1.5% of its edge points; 6% on a short body, whose head is as big and is
+    # nearer: the chin rests on it, which is what it looks like (the most is 122 of 2406, the feminine short).
+    grazes = len(rifle_edges) // (17 if "short" in body_id else 66)
     worst = [max(abs(j[i]) for j in r["joints"].values()) for i in (0, 2, 3, 4)]
-    return (r["miss"][0] <= 0.3 and r["miss"][1] <= 0.25 and within and into <= len(rifle_edges) // 400,
-           f"{body_id}: aimed, the palms {r['miss'][0]:.2f} and {r['miss'][1]:.2f} units off their grips, the rifle drawn in "
-           f"{r['draw']:.1f}, the joints within reach (most: shoulder twist {worst[0]:.0f}, forearm {worst[1]:.0f}, palm "
+    return (r["miss"][0] <= 0.3 and r["miss"][1] <= 0.25 and within and into <= grazes and r["draw"] <= 1.0 and butt <= r["draw"] + 0.1,
+           f"{body_id}: aimed, the palms {r['miss'][0]:.2f} and {r['miss'][1]:.2f} units off their grips, its butt {butt:.1f} units from the shoulder's "
+           f"pocket, the joints within reach (most: shoulder twist {worst[0]:.0f}, forearm {worst[1]:.0f}, palm "
            f"{worst[2]:.0f}, thumb {worst[3]:.0f}; elbow at least {min(j[1] for j in r['joints'].values()):.0f}), {into} of {len(rifle_edges)} of its edge points in the head")
 
 
@@ -1544,8 +1548,8 @@ def seated_on(body_id):
                             f"{into} of {len(at)} edge points in the body" + (f", {under} under the skirt" if cloth else "")))
         if not worn:
             r = hi.aimed(fig, aim_rifle, "R", True)
-            out.append((max(r["miss"]) <= 0.3 and all(abs(j[0]) <= 85.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0
-                                                      and abs(j[4]) <= 29.0 for j in r["joints"].values()),
+            out.append((max(r["miss"]) <= 0.3 and all(abs(j[0]) <= 82.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0
+                                                      and abs(j[4]) <= 27.0 for j in r["joints"].values()),
                         f"{body_id}: aimed seated, the palms {r['miss'][0]:.2f} and {r['miss'][1]:.2f} units off, the rifle drawn in {r['draw']:.1f}"))
     return out
 

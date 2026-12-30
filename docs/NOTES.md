@@ -6401,7 +6401,16 @@ heads are bad for the look, then "Go for the 90%. And for the record, FF7 is *A*
   are too short for the rifle): then the same, with 84 to 100 points in the jaw. The androgynous short not tried.
   **Seated** the same pose reaches with the waist turned 55 (45 today; at 45 the masculine heavy and short fall
   0.6 and 2.2 units short). Weak spots: the rifle goes up to 1.9 units into the feminine chests (2.4 on the short); the stock touches a bob.
-  Open: an item with no stock, or one that reaches far behind its grip (the broom, 12 units and more).
+  **Built** (owner: "Build shoulder aim"; `held.aimed`, `HeldItemShape.aimed`; SPEC 7.5). As in the mock-up, but for
+  two things: the body turns 58, not 55, and a short arm draws the butt straight back into the shoulder by itself (at
+  55, or drawn back along the rifle's line, the masculine short's other hand fell 0.2 to 0.8 units short). On the
+  twelve: the palms within 0.02 units, no joint more than 1.7 degrees past its limit (it was 4), the short bodies' butts
+  drawn in 0.7 to 0.9 units, 0 to 22 of the test rifle's 2406 edge points in the head, 94 to 122 on the short ones (the chin rests on the stock; `check.py` allows a short body 6%). Where the butt goes is measured
+  as a figure is made (`LowpolyFigure.pockets`, about 1.3 ms). An item held along the fist (the broom, a sword) still
+  cannot be aimed: its wrist is turned some 110 degrees, as it was under the cheek.
+  Looked at: three hats (a fedora, a peaked cap, a horned helmet) clear the rifle; the left hand mirrors the right; the
+  rifle with its stock taken off is held out as if it had one. Weak spots, left: the rifle presses into a bust, a bob
+  haircut hangs into the stock, and seen from the front a fedora's brim or a cap's peak covers part of the eyes.
 - **Printing** (`editor/print_export.gd`): the head is printed at its drawn size (16 tall becomes 14.4) about its
   pivot across and its underside in height, and the body's neck top as the game draws it (`drawn_body`), so a
   head sits on a neck as wide as the game's. A body with its head on is 140 mm tall, a short one 119 (146 and

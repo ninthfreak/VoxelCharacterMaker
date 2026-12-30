@@ -1163,7 +1163,7 @@ come up, so an item held in both hands follows what the character does, by itsel
 - **Sneaking**: across the chest, whatever was asked for. Nothing is over a shoulder then; it goes back up afterward. A clip
   says that things are carried high in it (`"high": true` in its file; "In both hands" on the Animations tab, section 8); the
   four starter sneaks do. A clip that ends, or is stopped, keeps its hold until something else begins.
-- **Aimed as it sits**: the waist turns 45 degrees, the hips and legs stay on the seat.
+- **Aimed as it sits**: the waist turns 58 degrees, as far as the body does standing; the hips and legs stay on the seat.
 - **It never waits**: a hold that is new to a body is worked out on another thread, and the item is held as before for the
   moment (`prepare_holds` has them ready). The hold changes at once then; the arms do not move from one to the other.
 - The lap is measured on the figure in the Sitting pose, with its clothes and hanging cloth, once a dressing. An item held in
@@ -1185,28 +1185,30 @@ where it holds the item makes the figure warn (`HeldItemShape.SHORT_OF_GRIP`).
 
 **Aimed** (owner, 2026-12: "Pursue this aim", after mock-ups; NOTES 4zzzzv). An item held in both hands can be aimed
 instead of carried (`GameCharacter.aim(true)`; not kept with a character, it is what the character is
-doing). No hip aim and no chest-height aim (owner: neither is a real stance); the gun at the eye cannot be done with
-these heads without the gun going through the head. What is built is the gun under the cheek:
-- **The figure stands 75 degrees sideways**, the main side back: its pelvis turns, so the target stays straight ahead
-  of where it stood (the game need not turn the node). The head turns back to the target, bowed 10 and tilted 8 toward
-  the main side.
-- **The item points at the target, level**, its underside down. Its **top** (its highest point, above the grip) goes
-  low under the main side's cheek: half the jaw's half width out from its middle, 0.18 of the head's depth back from
-  its front, 0.045 of its height up from the chin (the bare head's box, not the neck). Below the jaw the head is cut
-  back, so the stock runs to the shoulder clear of the face.
+doing). No hip aim and no chest-height aim (owner: neither is a real stance). It was the gun under the cheek; since the
+heads are drawn at 90% the stock goes where a rifle's does (owner, 2026-12: "the stock of a rifle is supposed to be up
+against the shoulder, kind of in the armpit"):
+- **The stock in the shoulder.** The item's back end, its **butt**, goes in the pocket of the main side's shoulder: 0.6
+  units in from the joint toward the body's middle, at the joint's height, 0.3 behind the bare body's front there. An
+  item whose back end is less than 7 units or more than 9.5 behind its grip is held as if it were that far: a longer
+  one goes on past the shoulder, one with no stock is held out.
+- **The figure stands 58 degrees sideways**, the main side back: its pelvis turns, so the target stays straight ahead
+  of where it stood (the game need not turn the node). **The item points at the target, level**, its underside down.
+- **The head comes down to the stock**: turned back to the target, bowed 18 and tilted 22 toward the main side. The eye
+  is 14 to 17 cm above the sights. The stock grazes the jaw, more on a short body.
 - **Both arms within a person's reach**, each with the forearm twisting and the wrist only bending (60 toward the palm
   or its back, 25 toward the thumb or away), the shoulder twisted at most 80, the elbow bent at least 15, the arm clear
   of the torso and the head. The main hand holds the grip as the item's grip says (a pistol grip aims well; an item
   held along the fist, as a sword is, cannot be aimed). The other palm goes on the item, as the main hand holds it, at
   its second grip or up to 3 units in front or behind, the fist along the item.
-- **Short arms draw it in**: first down, up to 2 units under the jaw, then back along its line (the masculine short
-  draws a rifle in about 6 units). The item as held points within half a degree of the target.
+- **Short arms draw it in**: the butt goes straight back into the shoulder (0.7 to 0.9 units, 3 to 4 cm, on the three short
+  bodies). The item as held points within half a degree of the target.
 - **Worked out once, standing**, from the body and the item alone, and kept; the pose holds the pelvis, the chest (still:
   a walk's chest turns 8 degrees, and the arms ride it), the head and both arms (`LowpolyFigure.held_pose`). The legs
   still walk; walking while aiming, and aiming up or down, are not
   built.
 - `lowpoly/held.py` `aimed`; `HeldItemShape.aimed`, checked against it to 0.01 degrees; `check.py` aims a test rifle on
-  the twelve key bodies (palms on, joints within reach, at most 1 in 400 of its edge points inside the head). About
+  the twelve key bodies (palms on, the butt in the pocket, joints within reach, at most 1.5% of its edge points inside the head, 6% on a short body, whose chin rests on it). About
   2 to 3 seconds a solve in Python, a few in the game, the first time.
 
 **Carrying** (owner, 2026-12; NOTES 4zzf). A held item can also hang at one of three **carry spots**: the left hip, the
