@@ -423,7 +423,7 @@ func remove_portrait(id: String) -> void:
 	mark_dirty()
 
 
-## The starter blocks (BlockShape.STARTERS): PrismCraft's fourteen shapes, made of parts. (An id an older file's item
+## The starter blocks (BlockShape.STARTERS), made of parts. (An id an older file's item
 ## already has keeps that item: blocks and items share their ids.)
 func _add_starter_blocks() -> void:
 	for block in BlockShape.starters():

@@ -1433,11 +1433,15 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   outline, side view), in a cell 24 units each way (1 m), x and y from -12 to 12, z from 0 to 24. A block is kept as
   a `GarmentItem` of slot `block`, with the items (so the Items tab's parts, handles, copy and paste and undo work on
   it); in the file under `blocks`, as `{id: {"name", "parts"}}`. Game file version 32; an older file is given the
-  fourteen.
-- **The fourteen** (PrismCraft's ids; the stock shapes' menu has one more, the picture panel, 7.13): cube, ramp, gable, diagwall, diamond, chamfered, cross, panel, slab_quarter,
+  starters.
+- **PrismCraft's fourteen** (its ids): cube, ramp, gable, diagwall, diamond, chamfered, cross, panel, slab_quarter,
   slab_half, stairs_4, pipe_quarter, octagon_full, octagon_half. Three are a little off PrismCraft's, as a drawn
   outline's points are on a 16-step grid: the diagonal wall is 1/4 thick (7/32 there), the octagons are regular, and
   the pipe bend is 1/16 thick.
+- **Our own three** (owner, 2026-12): **ramp_low** and **ramp_high**, the lower and upper halves of a ramp half as steep as
+  `ramp`, for roads, caves and mines (it rises toward +x as `ramp` does: 0 to half a block, then half to a whole one); and
+  **post**, a square post a quarter of a block wide, in the middle, for mine supports, porches and raised houses. The stock
+  shapes' menu has all seventeen and the picture panel (7.13); an older game adds the three from there.
 - **Turned as a whole**: a quarter turn left or right, seen from above, and upside down (`BlockShape.turn_quarter`,
   `turn_upside_down`). The game turns a placed block itself; these are for making a block from another.
 - **Exported for the game** (`core/block_glb.gd`): each block a `.glb` file named for its id with hyphens
@@ -1580,6 +1584,17 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   tall. Shut, it is at the front of its block; it opens back into its own space, so it needs none of its neighbors', and leaves
   86 cm to walk through. The windows are a block each, do not open, and are the same from both sides. In every new game; an
   older one brings them in from `examples/Furniture.chargame` (made by `tools/furniture/make_game.gd`).
+- **Starter works** (owner, 2026-12: "Objects, not blocks but occupy block space"; `core/starter_works.gd`), at real sizes, in
+  every new game and in `examples/Works.chargame` for an older one:
+  - **Ladder**: 1 block, 50 cm wide, 17 cm out from the wall behind it. Rungs 25 cm apart, the same into the next one up. A
+    stand spot, "Climb". Climbing is the game's.
+  - **Fuel drum**: the 200 liter one, 58 cm across and 88 tall. Five palettes: blue, green, red, tar black, violet.
+  - **Pipe, pipe corner, pipe valve**: 1 block each, 33 cm wide, flanges 50 cm, resting on the floor. Every end is the same
+    flange in the middle of its block's side, so any two side by side join. The game turns an object about up only, so they run
+    level: there is no upright pipe or upward bend. The valve's wheel turns twice round to open (clip "Open": `Openable`), with
+    a stand spot, "Operator".
+  - **Pump jack**: 3 blocks across, 7 deep, 6 tall; a small one, with its well and engine. Its clip "Pump" goes round in 6
+    seconds, a stroke of 1.2 m. The well's outlet is a pipe's end, in the middle of the front.
 - **A light** can be on an object, and move with one of its pieces (section 7.15).
 - **No Python twin**: an object is not a character.
 
@@ -1992,7 +2007,7 @@ Features (roughly in priority order):
   has a small picture of it (`editor/block_thumb.gd`: from the 3/4 side, in grays, all to one scale; drawn again
   when the block changes). The block stands in its cell (drawn as lines), with the same
   block see-through in the four cells beside it, to see how it meets them. Above the list: **Add a stock shape**
-  (Ctrl+L, PrismCraft's Shape Library) makes a new block from one of the fourteen, and **Turn left (Q)**, **Turn
+  (Ctrl+L, PrismCraft's Shape Library) makes a new block from one of them, and **Turn left (Q)**, **Turn
   right (E)** and **Upside down** turn the whole block. New makes a block of one box filling the cell. A part
   outside the cell is said in a line above the list. File > **Export blocks and objects** writes every block,
   material and object into the game's folder (7.9, 7.10). The **Materials** page lists the materials (New, Duplicate, Delete),

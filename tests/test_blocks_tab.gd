@@ -33,8 +33,8 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	var tab := ed.blocks
 	var stage := tab.view.item_stage
 	var ids := ed.game_file.item_ids_made_on(GarmentItem.BLOCK)
-	t.check(ids.size() == 14 and tab.held.item() != null and tab.held.item().id == ids[0],
-		"a new game file has the fourteen stock blocks, and the first is shown")
+	t.check(ids.size() == BlockShape.STARTERS.size() and tab.held.item() != null and tab.held.item().id == ids[0],
+		"a new game file has the starter blocks, and the first is shown")
 	t.check(stage.block_cell and not ed.items.view.item_stage.block_cell and stage.hand.is_empty(),
 		"the block is shown in its cell (the Items tab's view is not), with no hand")
 	t.check(tab._parts._role.disabled and tab._parts._role.tooltip_text == PartsPanel.NO_ROLE,

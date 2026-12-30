@@ -60,7 +60,8 @@ const SPOT_NAME := "Spot"
 const FACING_STEP := 15.0                       ## a facing dragged in the view goes by this many degrees
 
 ## The starter objects: id -> name. A new game starts with these, to start from and to see what an object is.
-const STARTERS: Array[String] = ["telephone", "car", "chair", "door", "window", "window_four_pane"]
+const STARTERS: Array[String] = ["telephone", "car", "chair", "door", "window", "window_four_pane", "ladder", "fuel_drum",
+	"pipe", "pipe_corner", "pipe_valve", "pump_jack"]
 const STARTER_NAMES := {"telephone": "Telephone", "car": "Car", "chair": "Chair", "door": "Door", "window": "Window",
 	"window_four_pane": "Window, four panes"}
 ## The palettes the starter furniture shares, so that a room of it can match: the wood of each. Oak is first by name too, so
@@ -114,7 +115,10 @@ static func starters() -> Array[GarmentItem]:
 
 
 static func starter(id: String) -> GarmentItem:
-	var it := make(id, String(STARTER_NAMES.get(id, id)))
+	var it := make(id, String(STARTER_NAMES.get(id, StarterWorks.NAMES.get(id, id))))
+	if id in StarterWorks.IDS:
+		StarterWorks.build(it)
+		return it
 	match id:
 		"telephone":                    # a desk telephone with a dial, about 25 cm across, on the floor of its block
 			it.roles = ["body", "dial"]

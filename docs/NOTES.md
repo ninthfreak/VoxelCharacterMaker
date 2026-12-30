@@ -7170,3 +7170,18 @@ scene with people: three houses, a landing field, a walkway seen from above, fro
 - **Weak spot, in the game**: only the material named "water" clears when the player is under it. Brine stays murky.
 - The Materials page has its buttons above the list now: with 43 materials, Import PNGs and Add starter textures were off the
   bottom of the window. The settings of the chosen material are still a scroll down.
+
+## Three shapes, and a ladder, a drum, pipes and a pump jack (2026-12)
+The gentle ramp in two halves and the square post (SPEC.md 7.9); the objects (7.10, `core/starter_works.gd`). Tried in a yard with
+people: a road up a 1 m hill, a roof on posts, a ladder on a wall, five drums, a well piped off through a valve.
+- **The pipes rest on the floor.** First they ran through the middle of the block, and hung in the air.
+- **The pump jack's clip is worked out, not keyed by hand**: the crank's turn gives the beam, the arms and the rod, 20 keys a turn.
+  Pieces go steadily between keys, so the arms' end is up to 0.8 cm off the crank's pin between two keys; under a pixel.
+- The rod's cable comes off the horse head always at the beam's height, which is what a real head's curve is for. The still top
+  of the cable is on the body, and the rod's piece carries the rest behind it.
+- The black palettes are named "tar black" so that another comes first: an object is shown in its first by name, and black pipes
+  could hardly be seen in the editor's dark view.
+- **Weak spot: no upright pipe.** The game turns an object about up only. A bend up and an upright pipe would be two more objects.
+- **Weak spot: the pipe corner's bend** is five straight lengths; close up, small corners stand out where they meet.
+- **Weak spot: cool gray 1 and 2 look pink or violet** on metal. Steel is cool gray 3 with warm gray 2.
+- Someone under the pump jack's weights when it runs is the game's to see to.

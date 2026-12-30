@@ -13,8 +13,9 @@ static func run(t: TestReport) -> void:
 	var game := GameFile.create_default()
 	var ids := game.item_ids_made_on(GarmentItem.OBJECT)
 	ids.sort()
-	t.check_equal(ids, ["car", "chair", "door", "telephone", "window", "window_four_pane"] as Array[String],
-		"a new game has the starter objects: a car, a telephone, a chair, a door and two windows")
+	t.check_equal(ids, ["car", "chair", "door", "fuel_drum", "ladder", "pipe", "pipe_corner",
+		"pipe_valve", "pump_jack", "telephone", "window", "window_four_pane"] as Array[String],
+		"a new game has the starter objects: the car, the telephone, the furniture and the works")
 	var car := game.item("car")
 	t.check(car.is_object() and not car.is_feature() and not car.is_block() and not car.is_held()
 		and car.blocks_size == [2, 4, 2] and car.palettes.size() == 2 and ObjectShape.parts_outside(car).is_empty(),
@@ -46,6 +47,7 @@ static func run(t: TestReport) -> void:
 	_spots(t)
 	_clips(t)
 	_furniture(t)
+	_works(t)
 	_open(t)
 
 	# a part standing out of its space is said, not refused
@@ -171,6 +173,71 @@ static func _furniture(t: TestReport) -> void:
 				if absf(p.x) > 12.01 or absf(p.y) > 12.01 or p.z < -0.01 or p.z > 48.01:
 					out.append("%d degrees: %s" % [10 * step, p])
 	t.check(door.blocks_size == [1, 1, 2] and out.is_empty(), "the door is 1 block by 2, and stays in them as it opens", str(out.slice(0, 3)))
+
+
+## The ladder, drum, pipes and pump jack (StarterWorks): they meet at their blocks' sides, and the pump jack holds together.
+static func _works(t: TestReport) -> void:
+	var out: Array[String] = []
+	for id in StarterWorks.IDS:
+		if not ObjectShape.parts_outside(ObjectShape.starter(id)).is_empty():
+			out.append(id)
+	t.check(out.is_empty(), "the ladder, the drum, the pipes and the pump jack are inside their spaces", str(out))
+
+	# a pipe's end: its flange's corners on a side of its space, about the middle of a block, the same for every one
+	var ends := {}
+	for want: Array in [["pipe", "y", -12.0, 0.0], ["pipe", "y", 12.0, 0.0], ["pipe_corner", "y", -12.0, 0.0],
+			["pipe_corner", "x", 12.0, 0.0], ["pipe_valve", "y", -12.0, 0.0], ["pipe_valve", "y", 12.0, 0.0],
+			["pump_jack", "y", -84.0, 0.0]]:
+		var lo := Vector2(INF, INF)
+		var hi := -lo
+		for q in HeldItemShape.polygons(ObjectShape.starter(want[0]), {}):
+			var flat: PackedFloat64Array = q["pts"]
+			for k in range(0, flat.size(), 3):
+				var on := flat[k + 1] if want[1] == "y" else flat[k]
+				if absf(on - float(want[2])) < 0.002:
+					var p := Vector2(flat[k] if want[1] == "y" else flat[k + 1], flat[k + 2])
+					lo = lo.min(p)
+					hi = hi.max(p)
+		ends["%s %s %d" % [want[0], want[1], want[2]]] = [lo.snappedf(0.01), hi.snappedf(0.01)]
+	var same := ends.values().all(func(e: Array) -> bool: return e == [Vector2(-6, 0), Vector2(6, 12)])
+	t.check(same, "every pipe's end, and the well's, is the same flange in the middle of its block's side, on the floor: any two join",
+		str(ends))
+
+	# the ladder's rungs go on at the same step into the ladder above
+	var ladder := ObjectShape.starter("ladder")
+	var rungs: Array = ladder.parts.filter(func(p: Dictionary) -> bool: return p["role"] == "rungs").map(
+		func(p: Dictionary) -> float: return p["position"][2])
+	rungs.append(rungs[0] + 24.0)
+	var steps := range(1, rungs.size()).map(func(i: int) -> float: return rungs[i] - rungs[i - 1])
+	t.check(steps.min() == 6.0 and steps.max() == 6.0, "a ladder's rungs are 25 cm apart, the same from one block to the next", str(steps))
+
+	# round the whole stroke: the arms' lower end stays on the crank's pin, the rod goes up as far as the horse head's
+	# face does, and nothing moving goes under the floor or out of the space
+	var jack := ObjectShape.starter("pump_jack")
+	var clip: Dictionary = jack.clips[0]
+	var at := deg_to_rad(rad_to_deg(asin(StarterWorks.CRANK / (2.0 * StarterWorks.ARM))))
+	var pin := Vector3(0, StarterWorks.CRANK_AT[0] + StarterWorks.CRANK * cos(at), StarterWorks.CRANK_AT[1] + StarterWorks.CRANK * sin(at))
+	var apart := 0.0
+	var slack := 0.0
+	var space := AABB(Vector3(-36, -84, 0), Vector3(72, 168, 144))
+	var strays := 0
+	for f in 97:
+		var v := ObjectClips.values_at(jack, clip, StarterWorks.STROKE_TIME * f / 96.0)
+		apart = maxf(apart, (ObjectShape.moved(jack, "Crank", v) * pin).distance_to(ObjectShape.moved(jack, "Arms", v) * pin))
+		slack = maxf(slack, absf(float(v["Rod"]) + StarterWorks.BEAM_FRONT * deg_to_rad(float(v["Beam"]))))
+		if f % 12 == 0:
+			for q in HeldItemShape.polygons(jack, {}):
+				var move := ObjectShape.moved(jack, ObjectShape.piece_of_part(jack.parts[int(q["part"])]), v)
+				var flat: PackedFloat64Array = q["pts"]
+				for k in range(0, flat.size(), 3):
+					if not space.grow(0.01).has_point(move * Vector3(flat[k], flat[k + 1], flat[k + 2])):
+						strays += 1
+	t.check(clip["loop"] and apart < 0.25 and slack < 0.02 and strays == 0,
+		"the pump jack's clip Pump goes round, its joints within a centimeter all the way, inside its space",
+		"arms %.3f from the crank's pin, rod %.3f, %d corners out" % [apart, slack, strays])
+	var valve := ObjectShape.starter("pipe_valve")
+	t.check(ObjectClips.clip_index(valve, Openable.OPEN) == 0 and valve.pieces[0]["motion"] == ObjectShape.SPIN,
+		"the valve opens as a door does (Openable), its wheel turning")
 
 
 ## Open and closed (Openable), on the door as the game loads it.
