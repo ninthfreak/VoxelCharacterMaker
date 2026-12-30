@@ -1557,6 +1557,7 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   it loops (a `.glb` cannot say; the game sets it on the animation) and the pieces it moves. Godot's importer puts
   the animations on an AnimationPlayer: `play("Drive")`. Written with Godot's own glTF writer. Only an object with
   no parts is not written.
+- **Flat colors only** (owner, 2026-12): an object's color roles are colors of the 64, never a block's textures.
 - **Open and closed** (`runtime/openable.gd`, `Openable`; owner, 2026-12): any object with a clip named **Open** that ends
   open can be opened and closed in the game: a door, a fridge, a hatch. `Openable.set_open(door, true)` plays it forward,
   `false` backward, from wherever it is; a third argument does it at once, for a saved game being loaded; `is_open(door)`

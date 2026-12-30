@@ -7143,6 +7143,7 @@ prevent them from falling out", so it is shut, with a hinge and a latch. Its gri
 The furniture (SPEC.md 7.10) was tried on the masculine heavy and feminine short bodies: sitting at the table on the chair, and the
 heavy one, two steps up in size, in the open doorway.
 - The door's leaf goes no farther than its own block at any 10 degrees from shut to open (a test holds it to that).
-- **Weak spot: flat colors beside a textured table.** Objects have colors, not materials: the chair's oak is plain.
+- **Objects keep flat colors** (owner: "Keep flat colors"), asked whether they should be able to use the table's textures. So the
+  chair's oak is plain beside the textured table, on purpose.
 - **Weak spot: the browns.** The 64 colors have few, and most are red: oak is warm gray 5, walnut olive 1.
 - Someone standing in the doorway when it shuts is the game's to see to.
