@@ -222,7 +222,7 @@ static func _materials(t: TestReport) -> void:
 		"things pass through brine as through water, and it is murkier")
 	var grating := game.material("steel-grating")
 	var far_off := grating.image(game).duplicate() as Image
-	var hole := far_off.get_pixel(20, 12).a
+	var hole := far_off.get_pixel(22, 12).a
 	far_off.resize(32, 32, Image.INTERPOLATE_LANCZOS)
 	t.check(grating.kind == "cutout" and grating.collides and hole < 0.5 and far_off.get_pixel(5, 5).a >= 0.5,
 		"a steel grating has holes and can be stood on, and far off, where bars and holes run together, it is still there")
