@@ -1505,5 +1505,19 @@ with multiprocessing.Pool(4) as pool:
     for rows in pool.map(carry_on, key_ids):
         for ok, what in rows: expect(ok, what)
 
+for body_id in ("female_average", "male_heavy"):                    # made lying, whichever way: over the shoulder the same
+    fig = expected.figure_from_files(body_id, "round")
+    apart = {}
+    for item_id in ("test_rifle", "test_broom", "test_sword"):
+        stood = expected.CARRY_ITEMS[item_id]
+        was = [p for p, _, _ in hi.held_at(stood, "R", hi.over_shoulder(fig, stood, "R")["place"])]
+        for way in ("x", "-x", "y", "-y"):
+            item = expected.lying(stood, way)
+            now = [p for p, _, _ in hi.held_at(item, "R", hi.over_shoulder(fig, item, "R")["place"])]
+            apart[f"{item_id[5:]} {way}"] = max(float(np.abs(a - b).max()) for a, b in zip(was, now, strict=True))
+    worst = max(apart, key=apart.get)
+    expect(apart[worst] < 1e-3, f"{body_id}: a rifle, a broom and a sword made lying, each of four ways, go over the shoulder as "
+                                f"made standing: at most {apart[worst]:.6f} units apart ({worst})")
+
 print("low-poly bodies, heads, clothing, faces, facial hair and hair:", "all checks passed" if not failed else f"{len(failed)} FAILED")
 sys.exit(1 if failed else 0)

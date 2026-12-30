@@ -123,7 +123,8 @@ var made_of_parts := false
 ## every head; LowpolyHat.BAND_LOW to BAND_HIGH).
 var band: float = LowpolyHat.BAND
 ## Which end of a held item goes back over the shoulder when it is carried there (HeldItemShape.over_shoulder): its top,
-## as a rifle's barrel does, or its bottom, as a broom's bristles do, made standing on them.
+## as a rifle's barrel does, or its bottom, as a broom's bristles do, made standing on them. Made lying down, which end is
+## its top: HeldItemShape.long_way.
 const SHOULDER_TOP := "top"
 const SHOULDER_BOTTOM := "bottom"
 var shoulder_end: String = SHOULDER_TOP

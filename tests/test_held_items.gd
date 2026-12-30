@@ -653,7 +653,7 @@ static func _over_shoulder(t: TestReport, library: LowpolyLibrary) -> void:
 		if not items.has(id):
 			items[id] = GarmentItem.from_json(id, c["item"], GarmentItem.HELD)
 			w.add_item(items[id])
-	if not t.check(items.size() == 3, "the expected file's three items", "run: python3 lowpoly/expected.py"):
+	if not t.check(items.size() == 6, "the expected file's three items, made standing and lying", "run: python3 lowpoly/expected.py"):
 		return
 	var rifle: GarmentItem = items["test_rifle"]
 	var broom: GarmentItem = items["test_broom"]
@@ -699,6 +699,22 @@ static func _over_shoulder(t: TestReport, library: LowpolyLibrary) -> void:
 		t.check(end.y > shoulder[1] + 2.0 and end.z > shoulder[2] + 2.0 and end.x < shoulder[0] and f.warnings.is_empty(),
 			"%s: its %s end is behind the shoulder, above it and further out" % [it.name, it.shoulder_end], "%s, %s" % [end, f.warnings])
 		rig.free()
+	var bare := LowpolyFigure.make(library, "female_average", "round", GameColors.SKIN_MID)
+	var worst := 0.0
+	for id in ["test_rifle", "test_broom", "test_sword"]:
+		var on := []
+		for it: GarmentItem in [items[id], items[id + "_lying"]]:
+			var place: Array = HeldItemShape.over_shoulder(bare, it, "R")["place"]
+			var points := PackedFloat64Array()
+			for q in HeldItemShape.polygons(it, {}):
+				for k in (q["pts"] as PackedFloat64Array).size() / 3:
+					points.append_array(Vec64.add(Vec64.apply(place[0], Vec64.at(q["pts"], k)), place[1]))
+			on.append(points)
+		for k in on[0].size():
+			worst = maxf(worst, absf(on[0][k] - on[1][k]))
+	t.check(worst < 1e-3 and HeldItemShape.long_way(items["test_rifle_lying"]) == [1, -1.0] and HeldItemShape.long_way(sword) == [2, 1.0]
+		and HeldItemShape.long_way(items["test_broom_lying"]) == [0, 1.0] and HeldItemShape.long_way(items["test_sword_lying"]) == [0, -1.0],
+		"made lying down, whichever way, each goes over the shoulder as it does made standing", "%.6f units apart" % worst)
 	var elder := w.character("elder").make_request(w)
 	t.check(LowpolyAssembler.assemble(library, elder).torso
 		== LowpolyFigure.make(library, elder.body_id, elder.head_shape, Color.WHITE).torso and elder.worn.size() > 0,

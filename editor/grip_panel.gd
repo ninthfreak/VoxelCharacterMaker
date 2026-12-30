@@ -54,7 +54,8 @@ func _build() -> void:
 	_bottom_back.text = "Bottom end goes back"
 	_bottom_back.toggled.connect(_on_bottom_back)
 	_bottom_back.tooltip_text = "Off: its top end goes back over the shoulder, as a rifle's barrel does. On: its bottom " \
-		+ "end does, as a broom's bristles do. To see it, set Show to: Over the right shoulder."
+		+ "end does, as a broom's bristles do. Made lying down, its top is the end away from the main grip. To see it, set " \
+		+ "Show to: Over the right shoulder."
 	over.add_child(_bottom_back)
 
 
@@ -72,7 +73,10 @@ func _on_both(on: bool) -> void:
 		return
 	if on:
 		var g: Array = it.grip["position"]
-		it.second_grip = {"position": [float(g[0]), float(g[1]), float(g[2]) + SECOND_UP], "rotation": [0.0, 0.0, 0.0]}
+		var second := [float(g[0]), float(g[1]), float(g[2])]
+		var long := HeldItemShape.long_way(it)       # up the item, made lying too
+		second[long[0]] += SECOND_UP * float(long[1])
+		it.second_grip = {"position": second, "rotation": [0.0, 0.0, 0.0]}
 	else:
 		it.second_grip = {}
 	commit("Held in both hands" if on else "Held in one hand")

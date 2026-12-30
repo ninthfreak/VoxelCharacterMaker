@@ -6769,7 +6769,7 @@ Carried from `SPEC.md` section 13, plus what building raised:
 The owner: "Do a check for bugs and oversights with existing work." Read and tried: everything made since the first round
 (`cccde96..31f40f4`). Two reviewers who had not written it, and rough handling of characters in play. Each finding
 below was run again before it was written down. **1 to 8 are fixed** (owner: "Fix 1 to 8"), and
-**11 to 19 and 23** ("Fix 11 to 19"); how is at the end. 9, 10 and 20 to 22 wait for the owner. Times are a container's.
+**11 to 19 and 23** ("Fix 11 to 19"), then **10 and 20 to 22**; how is at the end. 9 waits for the owner. Times are a container's.
 
 What the game copies:
 1. Clothes put on can free what the game hung on a bone, if the hair is long or shoulder length: `_skeleton_key`
@@ -6850,6 +6850,18 @@ code before):
 - **Found while testing 12**: on the Objects tab, a piece's, spot's or clip's name undone left another one chosen. With 12 alone fixed the
   box was empty too, and leaving it named the spot "Spot". The one renamed stays chosen (`ObjectsWorkspace.settle_names`, asked for
   before the pages show anything), and a box left empty keeps the name, as elsewhere.
+
+**How 10 and 20 to 22 were fixed** (`tests/test_rough.gd`, `tests/test_held_items.gd`, `check.py`):
+- 10. `long_way` finds which way an item is long and which end is its top; `over_place` goes by it. A rifle, a broom and a
+  sword made lying, each of four ways, sit as made standing (0.000000 units apart on two bodies); items made standing did
+  not move. "Held in both hands" on the Grip page puts the second grip along a lying item too, not above it.
+- 20. The one still shown opens their eyes with the face they had before the blink.
+- 21. 0 is a pause. Under 0 a clip goes backward: one that plays once starts at its end and `finished` is sent at its start. Godot's
+  AnimationTree sends nothing for an end reached backward, so the baker puts a call at the start of each such clip. The crossfade
+  going into a backward clip was cut to nothing, and is its own length now.
+- 22. `play` of a clip there is not leaves what was playing. A figure's warning is logged once for a person, until they are set
+  up again.
+- Left: an item about as long as it is wide, made lying, may be taken as long the other way.
 
 ## 4zzzzzzzzzzzzzzzzzzzzzzzzzzz. Longer strides (owner, 2026-12)
 

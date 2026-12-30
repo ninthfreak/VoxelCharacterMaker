@@ -3133,6 +3133,18 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	ed.undo()
 	it = ed.game_file.item(it.id)
 	t.check(it.second_grip.is_empty() and it.grip["position"] == [0.0, 0.0, -1.0], "two more: held in one hand, as before")
+	var parts: Array = it.parts.duplicate(true)       # the same made lying down, its long side toward the front
+	it.parts = [HeldItemShape.new_part("box", "main")]
+	it.parts[0]["size"] = [1.0, 20.0, 1.0]
+	it.parts[0]["position"] = [0.0, -6.0, -1.0]
+	grip._on_both(true)
+	t.check(it.second_grip["position"] == [0.0, -6.0, -1.0], "an item made lying down gets its second grip along it, not above it",
+		str(it.second_grip))
+	it.second_grip = {}
+	it.parts = parts
+	grip.refresh()
+	ed.undo()
+	it = tab.held.item()
 
 	# the hang point
 	tab.show_section("Hang")

@@ -616,7 +616,8 @@ static func other_side(side: String) -> String:
 ## Over a shoulder (over_shoulder), any item, in one hand: the hand in front, near the item's one end, the forearm about
 ## level; from it the item goes up and back over the shoulder, and outward, to pass beside the head (which is wider than
 ## the shoulders). Its top end goes back, or its bottom end, if the item says so (GarmentItem.shoulder_end: a broom,
-## made standing on its bristles). The other arm is free.
+## made standing on its bristles). An item may be made standing or lying: which way it is long, and which of its ends is
+## then its top, is long_way. The other arm is free.
 ##
 ## In both the item is put in its place first, from the body, and the arm is then found that holds it there, each joint
 ## within a person's reach; the item rides the hand. Worked out standing; the arms hold it in every pose
@@ -676,15 +677,45 @@ static func over_shoulder(figure: LowpolyFigure, item: GarmentItem, side: String
 	return out
 
 
+## The way (0, 1, 2: x, y, z) an item with a second grip is long: the grips are furthest apart.
+static func grips_way(item: GarmentItem) -> int:
+	var g: Array = item.grip["position"]
+	var s: Array = item.second_grip["position"]
+	var k := 0
+	for i in [1, 2]:
+		if absf(float(s[i]) - float(g[i])) >= absf(float(s[k]) - float(g[k])):
+			k = i
+	return k
+
+
+## The way an item is long, and on it which way its top is (1 or -1): [0, 1 or 2, sign]. Along its two grips; with one, the
+## way it reaches furthest (up, if it is as long up). Made standing, its top is up; made lying, it is the end the second
+## grip is toward, or else the end further from the grip: a sword's point.
+static func long_way(item: GarmentItem) -> Array:
+	var g: Array = item.grip["position"]
+	if not item.second_grip.is_empty():
+		var way := grips_way(item)
+		return [way, 1.0 if way == 2 or float(item.second_grip["position"][way]) >= float(g[way]) else -1.0]
+	var lo := [INF, INF, INF]
+	var hi := [-INF, -INF, -INF]
+	for q in polygons(item, {}):
+		var flat: PackedFloat64Array = q["pts"]
+		for i in flat.size():
+			lo[i % 3] = minf(lo[i % 3], flat[i])
+			hi[i % 3] = maxf(hi[i % 3], flat[i])
+	var k := 2
+	for i in 2:
+		if hi[i] - lo[i] > hi[k] - lo[k] + 1e-6:
+			k = i
+	return [k, 1.0 if k == 2 or hi[k] - float(g[k]) >= float(g[k]) - lo[k] - 1e-6 else -1.0]
+
+
 ## Where an item held in both hands hangs: {"turn": its turn on the figure; "at": the main hand's point of the item;
 ## "goal": where that is; "way": which way the item's line goes from the main hand to the other; "gap": how far}.
 static func low_place(figure: LowpolyFigure, item: GarmentItem, side: String) -> Dictionary:
 	var g: Array = item.grip["position"]
 	var s: Array = item.second_grip["position"]
-	var k := 0                                                   # the way it is long: the grips are furthest apart
-	for i in [1, 2]:
-		if absf(float(s[i]) - float(g[i])) >= absf(float(s[k]) - float(g[k])):
-			k = i
+	var k := grips_way(item)
 	var at := Vec64.v(float(s[0]), float(s[1]), float(s[2]))
 	at[k] = float(g[k])
 	var along := Vec64.v(0.0, 0.0, 0.0)
@@ -726,14 +757,17 @@ static func low_place(figure: LowpolyFigure, item: GarmentItem, side: String) ->
 ## Where an item goes over the shoulder: as low_place, "way" the way it goes back, and "past" (over_shoulder).
 static func over_place(figure: LowpolyFigure, item: GarmentItem, side: String) -> Dictionary:
 	var line: Array = (item.grip if item.second_grip.is_empty() else item.second_grip)["position"]
-	var g := float(item.grip["position"][2])
-	var lo := INF
+	var long := long_way(item)
+	var way: int = long[0]
+	var up: float = long[1]
+	var g := up * float(item.grip["position"][way])
+	var lo := INF                                                # along it, its top the greatest
 	var hi := -INF
 	for q in polygons(item, {}):
 		var flat: PackedFloat64Array = q["pts"]
 		for k in flat.size() / 3:
-			lo = minf(lo, flat[3 * k + 2])
-			hi = maxf(hi, flat[3 * k + 2])
+			lo = minf(lo, up * flat[3 * k + way])
+			hi = maxf(hi, up * flat[3 * k + way])
 	if lo > hi:                                                  # an item with no parts yet
 		lo = g
 		hi = g
@@ -742,7 +776,8 @@ static func over_place(figure: LowpolyFigure, item: GarmentItem, side: String) -
 	var h := maxf(OVER_END, OVER_SHARE * (hi - lo) - OVER_PAST)
 	if from_grip > 0.0:
 		h = minf(h, from_grip)                                   # a sword's is by its end: not past it, onto the blade
-	var at := Vec64.v(float(line[0]), float(line[1]), hi - h if turned else lo + h)
+	var at := Vec64.v(float(line[0]), float(line[1]), float(line[2]))
+	at[way] = up * (hi - h if turned else lo + h)
 	var e := deg_to_rad(OVER_PITCH)
 	var w := deg_to_rad(OVER_YAW)
 	var d := Vec64.v(-cos(e) * sin(w), cos(e) * cos(w), sin(e))
@@ -750,7 +785,10 @@ static func over_place(figure: LowpolyFigure, item: GarmentItem, side: String) -
 	x = Vec64.sub(x, Vec64.mul(d, Vec64.dot(x, d)))
 	x = Vec64.div(x, Vec64.norm(x))
 	var z := Vec64.neg(d) if turned else d
-	var a := _columns(x, Vec64.cross(z, x), z)
+	var along := Vec64.v(0.0, 0.0, 0.0)
+	along[way] = up
+	var down := Vec64.v(1.0, 0.0, 0.0) if way == 2 else Vec64.v(0.0, 0.0, -1.0)
+	var a := Vec64.matmul(_columns(x, Vec64.cross(z, x), z), Vec64.transpose(_columns(down, Vec64.cross(along, down), along)))
 	var sh: PackedFloat64Array = figure.parts["upper_arm_R"]["pivot64"]
 	var top := -INF
 	for poly in figure.polygons:

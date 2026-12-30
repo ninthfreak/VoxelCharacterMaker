@@ -107,6 +107,7 @@ var animator: RigAnimator = null
 ## Godot's Timer, which waits for the next blink, then for its end: no script runs in between.
 var _blinker: Timer = null
 var _shut := false                                   # in the middle of a blink
+var _open: ArrayMesh = null                          # the face it came from
 ## its own numbers: a game that seeds Godot's randf gets the same ones with characters about or without
 static var _chance := RandomNumberGenerator.new()
 
@@ -120,6 +121,7 @@ var _seat: Node3D = null                             # the spot it was sat on, a
 var _seat_at := Transform3D.IDENTITY
 var _held_later := false                             # `held` is to be sent
 var _telling: Array[StringName] = []                 # signals being sent (_tell)
+var _warned := {}                                  # what its figures have warned of already (_warn)
 
 var _dressed: Array = []
 ## The faces made so far for this dressing, each a small mesh: "lids|mouth|look|flat" -> ArrayMesh. A face shown again is
@@ -221,6 +223,7 @@ func _be(p_game_file: GameFile, who: CharacterDef) -> void:
 	game_file = p_game_file
 	MotionClips.use(game_file)                       # its animation clips are the ones played
 	definition = who
+	_warned = {}
 	_take_expression()
 
 
@@ -279,9 +282,15 @@ func set_blinks(on: bool) -> void:
 
 ## The timer ran out: shut the eyes, or open them again and wait for the next time.
 func _blink() -> void:
+	var was := _shut
 	_shut = not _shut and lids != SHUT and rig.face_instance != null and _can_change()
-	if rig.face_instance != null and _can_change():
-		rig.show_face(_face_now())
+	if rig.face_instance != null:
+		if _shut:
+			_open = rig.face_instance.mesh
+		if _can_change():
+			rig.show_face(_face_now())
+		elif was:                                    # somebody else is on the way: the one still shown opens their eyes
+			rig.show_face(_open)
 	_wait()
 
 
@@ -363,11 +372,11 @@ static func prepare_clips(ids: Array = []) -> void:
 	ClipBaker.prepare(ids if not ids.is_empty() else Animations.all_names() + [Animations.RECOIL])
 
 
-## Play an animation (Animations), blending in from the pose the figure has over `crossfade` seconds.
+## Play an animation (Animations), blending in from the pose the figure has over `crossfade` seconds. One there is not
+## changes nothing, but for an error in the log.
 func play(clip_name: String, crossfade: float = 0.2) -> void:
-	animation = clip_name
-	if animator != null:
-		animator.play(clip_name, crossfade)
+	if animator == null or animator.play(clip_name, crossfade):      # (before setup nobody knows which there are)
+		animation = clip_name
 
 
 ## Play an animation on some of the body only, over whatever it is doing (a walk, a pose, sitting), blending in and out:
@@ -568,8 +577,7 @@ func _held_changed() -> void:
 	var request := _request()
 	_shown_held = [request.held, request.carried, request.aiming]
 	var held := LowpolyAssembler.held_alone(_dressed, request)
-	for warning in held.warnings:
-		push_warning("%s: %s" % [definition.id, warning])
+	_warn(held)
 	if not is_same(_hands_of, _dressed):
 		_hands = {}
 		_hands_of = _dressed
@@ -579,6 +587,14 @@ func _held_changed() -> void:
 	rig.show_held(held, _hands[key], func() -> LowpolyFigure:
 		return LowpolyAssembler.face_on(library(), _dressed, _shown_request()))
 	_tell_held()
+
+
+## What a figure warns of, each thing once for this person, not at every change of clothes or hands.
+func _warn(of: LowpolyFigure) -> void:
+	for warning: String in of.warnings:
+		if not _warned.has(warning):
+			_warned[warning] = true
+			push_warning("%s: %s" % [definition.id, warning])
 
 
 ## What was asked for with hold_later and its like is there, by itself or on a figure built since.
@@ -947,8 +963,7 @@ func _make_rig() -> void:
 ## Show the figure of a request, made ahead or not; `face`: the lids, mouth and look it has by now, if others.
 func _show(request: CharacterRequest, job: FigureBuilder.Job = null, face: Array = []) -> bool:
 	var made := job.figure if job != null else LowpolyAssembler.face_on(library(), _dressed, request)
-	for warning in made.warnings:
-		push_warning("%s: %s" % [definition.id, warning])
+	_warn(made)
 	_make_rig()
 	_shown_held = [request.held, request.carried, request.aiming]
 	var face_of := [_dressed, [LowpolyAssembler.face_key(request), request.mask, request.glasses]]
@@ -966,8 +981,8 @@ func _show(request: CharacterRequest, job: FigureBuilder.Job = null, face: Array
 	if _shut:                                        # built in the middle of a blink: its eyes are open again
 		_shut = false
 		_wait()
-	if not playing and not animation.is_empty():
-		animator.play(animation, 0.0)
+	if not playing and not animation.is_empty() and not animator.play(animation, 0.0):
+		animation = ""                                # there is none: said once, not at every change of clothes
 	if is_instance_valid(_seat) and get_parent() == _seat and pose == Poses.SITTING and transform == _seat_at:
 		_be_seated()                                 # it still sits there, and the game has not moved it
 	var ahead := _prepare

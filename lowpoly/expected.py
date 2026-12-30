@@ -599,12 +599,37 @@ BROOM = _item("Test broom", [
 BROOM["shoulder_end"] = "bottom"
 CARRY_ITEMS = {"test_rifle": RIFLE, "test_broom": BROOM, "test_sword": HELD_ITEMS["test_sword"]}
 
+
+def lying(item, way):
+    """An item made standing, made lying instead: its top toward `way` ("x", "-x", "y" or "-y"), its underside down."""
+    top = {"x": (1, 0, 0), "-x": (-1, 0, 0), "y": (0, 1, 0), "-y": (0, -1, 0)}[way]
+    down = np.array([0.0, 0.0, -1.0])
+    R = np.column_stack([down, np.cross(np.array(top, float), down), top])
+    def turned(at):
+        M = R @ hi.turn(at["rotation"])                           # back to its three angles: z, then y, then x
+        y = np.degrees(np.arcsin(np.clip(-M[2, 0], -1.0, 1.0)))
+        if abs(M[2, 0]) < 1.0 - 1e-9:
+            x, z = np.degrees(np.arctan2(M[2, 1], M[2, 2])), np.degrees(np.arctan2(M[1, 0], M[0, 0]))
+        else:
+            x, z = 0.0, np.degrees(np.arctan2(-M[0, 1], M[1, 1]))
+        return {**at, "position": [round(float(v), 9) + 0.0 for v in R @ np.array(at["position"], float)],
+                "rotation": [round(float(v), 9) + 0.0 for v in (x, y, z)]}
+    out = {**item, "parts": [turned(p) for p in item["parts"]], "grip": turned(item["grip"])}
+    if "second_grip" in item:
+        out["second_grip"] = turned(item["second_grip"])
+    return out
+
+
+CARRY_ITEMS.update({"test_rifle_lying": lying(RIFLE, "-y"), "test_broom_lying": lying(BROOM, "x"),
+                    "test_sword_lying": lying(HELD_ITEMS["test_sword"], "-x")})
+
 # In both hands (held.both_hands): (body, the hand it is held in, item), on bare bodies with the round head
 BOTH = [("female_average", "R", "test_rifle"), ("female_average", "L", "test_broom"), ("male_heavy", "R", "test_broom"),
         ("male_short", "L", "test_rifle"), ("female_slim", "R", "test_rifle"), ("mix_30_85", "R", "test_rifle")]
 # Over the shoulder (held.over_shoulder): as BOTH
 OVER = [("female_average", "R", "test_rifle"), ("female_average", "L", "test_broom"), ("male_heavy", "R", "test_sword"),
-        ("male_short", "L", "test_sword"), ("female_slim", "R", "test_broom"), ("mix_30_85", "L", "test_rifle")]
+        ("male_short", "L", "test_sword"), ("female_slim", "R", "test_broom"), ("mix_30_85", "L", "test_rifle"),
+        ("female_average", "R", "test_rifle_lying"), ("male_heavy", "L", "test_broom_lying"), ("male_heavy", "R", "test_sword_lying")]
 
 
 def carry_cases(rows, how):

@@ -1148,6 +1148,9 @@ what the character is doing. Aiming comes first: an aimed item is over the shoul
   hilt); further in on a long one (0.3 of its length less 8: a 1.9 m spear about 6 units).
 - **Which end goes back** is the item's: its top (a rifle, a sword, the usual), or its bottom (a broom, made standing on its
   bristles). `shoulder_end` in the file, "Bottom end goes back" on the Grip page.
+- **Made standing or lying, it is carried the same.** The way it is long is the way its two grips are furthest apart, or with
+  one grip the way it reaches furthest. Made lying, its top is the end the second grip is toward, or with one grip the end
+  further from it (a sword's point); its underside is down (`long_way`).
 - An item too short to rest on the shoulder is held so all the same, and the figure warns.
 
 **Both carries**: the item is put in its place first, from the body and what is worn, and the arm is then found that
@@ -2196,6 +2199,9 @@ times their pace. `lowpoly/pose.py` samples clips the same way; `tests/lowpoly_e
 drops and distances the game is checked against, and `lowpoly/check.py` holds the cloth to 0.15 units in eight frames
 of the walk, idle and fall, and to 1.25 in the run, jump and land, on every body and outfit, and the feet to a quarter
 unit under the ground (docs/NOTES.md 4zzp, 4zzq).
+At speed 0 a clip stands still and does not end. Under 0 it goes backward (a walk back); one that plays once goes from its end
+to its start and has ended there (`finished`), told by a call the baker puts at its start, since Godot says nothing of an
+end reached backward. `play` of a clip there is not logs an error and changes nothing.
 
 **Clips from motion files** (owner, 2026-12, after a trial on three of the game's old motion files: "Yes, it looks
 fine"; `docs/NOTES.md` 4zzzzt, 4zzzzu). A clip can be a file as well as a table in code, and the game plays either by

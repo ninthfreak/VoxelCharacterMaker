@@ -560,7 +560,8 @@ def solve4(M, v):
 # OVER A SHOULDER (over_shoulder), any item, in one hand: the hand in front, near the item's one end, the forearm about
 # level; from it the item goes up and back over the shoulder, and outward, to pass beside the head (which is wider than
 # the shoulders). Its top end goes back, or its bottom end, if the item says so ("shoulder_end": "bottom": a broom,
-# made standing on its bristles). The other hand is free.
+# made standing on its bristles). An item may be made standing or lying: which way it is long, and which of its ends is
+# then its top, is long_way. The other hand is free.
 #
 # In both the item is put in its place first, from the body, and the arm is then found that holds it there, each joint
 # within a person's reach; the item rides the hand. Worked out standing; the arms hold it in every pose.
@@ -673,12 +674,35 @@ def front_of(figure):
                for p in q["pts"] if z + LOW_BAND[0] <= p[2] <= z + LOW_BAND[1])
 
 
+def grips_way(item):
+    """The way (0, 1, 2: x, y, z) an item with a second grip is long: the grips are furthest apart."""
+    g = np.asarray(item["grip"]["position"], float); s = np.asarray(item["second_grip"]["position"], float)
+    return max(range(3), key=lambda i: (abs(s[i] - g[i]), i))
+
+
+def long_way(item):
+    """The way an item is long, and on it which way its top is (1 or -1): (0, 1 or 2, sign). Along its two grips; with
+    one, the way it reaches furthest (up, if it is as long up). Made standing, its top is up; made lying, it is the end
+    the second grip is toward, or else the end further from the grip: a sword's point."""
+    g = np.asarray(item["grip"]["position"], float)
+    P = np.array([p for pts, _, _ in polygons(item) for p in pts] or [g], float)
+    lo, hi = P.min(0), P.max(0)
+    if item.get("second_grip"):
+        k = grips_way(item)
+        return k, 1.0 if k == 2 or float(item["second_grip"]["position"][k]) >= g[k] else -1.0
+    k = 2
+    for i in (0, 1):
+        if hi[i] - lo[i] > hi[k] - lo[k] + 1e-6:
+            k = i
+    return k, 1.0 if k == 2 or hi[k] - g[k] >= g[k] - lo[k] - 1e-6 else -1.0
+
+
 def low_place(figure, item, side):
     """Where an item held in both hands hangs: (A, the main hand's point of the item, where that is, which way the item's
     line goes from the main hand to the other, how far)."""
     piv = figure["pivots"]
     g = np.asarray(item["grip"]["position"], float); s = np.asarray(item["second_grip"]["position"], float)
-    k = max(range(3), key=lambda i: (abs(s[i] - g[i]), i))       # the way it is long: the grips are furthest apart
+    k = grips_way(item)
     at = s.copy(); at[k] = g[k]
     along = np.zeros(3); along[k] = 1.0 if s[k] >= g[k] else -1.0
     down = np.array([1.0, 0.0, 0.0]) if k == 2 else np.array([0.0, 0.0, -1.0])
@@ -730,20 +754,23 @@ def over_place(figure, item, side):
     how far it goes on past the shoulder)."""
     piv = figure["pivots"]
     line = np.asarray((item.get("second_grip") or item["grip"])["position"], float)
-    g = float(item["grip"]["position"][2])
-    zs = [float(p[2]) for pts, _, _ in polygons(item) for p in pts]
+    k, up = long_way(item)
+    g = up * float(item["grip"]["position"][k])
+    zs = [up * float(p[k]) for pts, _, _ in polygons(item) for p in pts]      # along it, its top the greatest
     lo, hi = min(zs), max(zs)
     turned = item.get("shoulder_end") == "bottom"
     from_grip = hi - g if turned else g - lo                     # how far the grip is from the end in front
     h = max(OVER_END, OVER_SHARE * (hi - lo) - OVER_PAST)
     if from_grip > 0.0:
         h = min(h, from_grip)                                    # a sword's is by its end: not past it, onto the blade
-    at = np.array([line[0], line[1], hi - h if turned else lo + h])
+    at = line.copy(); at[k] = up * (hi - h if turned else lo + h)
     e, w = np.radians(OVER_PITCH), np.radians(OVER_YAW)
     d = np.array([-np.cos(e) * np.sin(w), np.cos(e) * np.cos(w), np.sin(e)])
     x = np.array([0.0, 0.0, -1.0]); x = x - (x @ d) * d; x = x / np.linalg.norm(x)     # its underside down
     z = -d if turned else d
-    A = np.column_stack([x, vec.cross(z, x), z])
+    along = np.zeros(3); along[k] = up
+    down = np.array([1.0, 0.0, 0.0]) if k == 2 else np.array([0.0, 0.0, -1.0])
+    A = np.column_stack([x, vec.cross(z, x), z]) @ np.column_stack([down, vec.cross(along, down), along]).T
     sh = np.asarray(piv["upper_arm_R"], float)
     top = max(float(p[2]) for q in figure["polys"] if q["part"] == "upper_arm_R" for p in q["pts"])
     middle = 0.5 * (sh[0] + float(piv["upper_arm_L"][0]))
