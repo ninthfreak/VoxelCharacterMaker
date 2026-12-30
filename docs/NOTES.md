@@ -7011,7 +7011,8 @@ editor's warning at 1000.
 ## Guns, step 1: a mock-up of the standard pistol and rifle (2026-12)
 
 For the owner's game setting (its gun board), not for the editor's starter items: `tools/guns/guns.py` holds them as
-held items, `tools/guns/pictures.gd` takes the pictures. **Not decided**: which pistol, and the look.
+held items, `tools/guns/pictures.gd` takes the pictures. The pistol is **A** (owner, 2026-12: "Pistol A long"); B is gone
+from the script. The board still says a 20 cm tube.
 - **Pistol**: the board's 45 mm bore and 125 mm stroke need a tube of about 29 cm, for the piston and its plunger are one
   behind the other; the board says about 20. **A** has the 29 cm tube, 57 mm across, 42 cm in all; **B** a 20 cm tube, 70 mm
   across, 38 cm in all. 455 polygons each.

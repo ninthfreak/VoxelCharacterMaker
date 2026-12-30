@@ -48,20 +48,19 @@ func go() -> void:
 	cam = Camera3D.new(); vp.add_child(cam); cam.position = Vector3(0,0,5)
 	if "g" in only:
 		scene(1800, 1350); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 1.08; cam.position.y = -0.06
-		words("A. Pistol, 29 cm tube", Vector3(-0.41, 0.44, 0), 0.0006); words("B. Pistol, 20 cm tube", Vector3(0.3, 0.44, 0), 0.0006); words("Rifle", Vector3(-0.56, 0.0, 0), 0.0006)
-		gun("pistol_long", Vector3(-0.24, 0.33, 0)); gun("pistol_short", Vector3(0.40, 0.33, 0)); ruler(-0.6, 0.12, 40); ruler(0.08, 0.12, 40)
-		gun("rifle", Vector3(0.19, -0.08, 0)); ruler(-0.6, -0.225, 120); gun("rifle", Vector3(0.2, -0.36, 0), Vector3(22, 32, 0)); await shot("guns")
+		words("Pistol", Vector3(-0.56, 0.44, 0), 0.0006); words("Rifle", Vector3(-0.56, 0.0, 0), 0.0006)
+		gun("standard_pistol", Vector3(-0.24, 0.33, 0)); gun("standard_pistol", Vector3(0.40, 0.33, 0), Vector3(22, 40, 0)); ruler(-0.6, 0.12, 50)
+		gun("standard_rifle", Vector3(0.19, -0.08, 0)); ruler(-0.6, -0.225, 120); gun("standard_rifle", Vector3(0.2, -0.36, 0), Vector3(22, 32, 0)); await shot("guns")
 	if "b" in only:                                             # the other side, bigger, for a look at every part
 		scene(1800, 1500); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 0.95
-		gun("pistol_long", Vector3(-0.25, 0.3, 0), Vector3(20, 145, 0)); gun("pistol_short", Vector3(0.3, 0.3, 0), Vector3(20, 145, 0))
-		gun("pistol_long", Vector3(-0.2, 0.05, 0), Vector3(-35, 30, 0)); gun("pistol_short", Vector3(0.4, 0.05, 0), Vector3(-35, 30, 0))
-		gun("rifle", Vector3(-0.2, -0.17, 0), Vector3(20, 150, 0)); gun("rifle", Vector3(0.2, -0.36, 0), Vector3(-30, 25, 0)); await shot("guns_back")
-	for set in [["r", "rifle", [["rifle","two",192,"Carried"],["rifle","over",215,"Over the shoulder"],["rifle","aim",268,"Aimed"],["rifle","aim",205,"Aimed"]]], ["p", "pistol", [["pistol_long","one",240,"A, arm down"],["pistol_long_up","one",268,"A, pointed"],["pistol_short_up","one",268,"B, pointed"],["pistol_long_up","one",205,"A, pointed"]]]]:
+		gun("standard_pistol", Vector3(-0.25, 0.3, 0), Vector3(20, 145, 0)); gun("standard_pistol", Vector3(0.4, 0.3, 0), Vector3(-35, 30, 0))
+		gun("standard_rifle", Vector3(-0.2, -0.05, 0), Vector3(20, 150, 0)); gun("standard_rifle", Vector3(0.2, -0.33, 0), Vector3(-30, 25, 0)); await shot("guns_back")
+	for set in [["r", "rifle", [["standard_rifle","two",192,"Carried"],["standard_rifle","over",215,"Over the shoulder"],["standard_rifle","aim",268,"Aimed"],["standard_rifle","aim",205,"Aimed"]]], ["p", "pistol", [["standard_pistol","one",240,"Arm down"],["standard_pistol_up","one",268,"Pointed"],["standard_pistol_up","one",205,"Pointed"]]]]:
 		if not set[0] in only: continue
 		for b in [["male_heavy", "farmer"], ["female_short", "villager"]]:
 			if a.size() > 3 and a[3] != b[0]: continue
 			scene(2200, 960); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 2.0; cam.position = Vector3(0, 0.84, 5)
-			for i in 4:
+			for i in set[2].size():
 				var x: float = -1.65 + 1.1 * i; words(set[2][i][3], Vector3(x, -0.09, 0), 0.0014)
 				person(b[1], b[0], set[2][i][0], Vector3(x, 0, 0), set[2][i][2], set[2][i][1])
 			await shot(set[1] + "_" + b[0])

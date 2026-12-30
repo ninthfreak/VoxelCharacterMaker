@@ -1,5 +1,5 @@
-"""The guns of the owner's game setting, as held items: today a mock-up of the standard pistol (two tubes to choose from)
-and the standard rifle (docs/NOTES.md, the last section). They are one game's, not the editor's, so no starter items.
+"""The guns of the owner's game setting, as held items: today the standard pistol (its 29 cm tube the owner's choice)
+and the standard rifle, both mock-ups (docs/NOTES.md, the last section). They are one game's, not the editor's, so no starter items.
 
     python3 tools/guns/guns.py OUT.json     writes the items, and says how big each is and whether every part is closed
 
@@ -89,7 +89,7 @@ def raised(it):
         return {**at, "position": [round(float(v), 6) for v in T @ np.array(at["position"])], "rotation": [round(float(v), 6) for v in (x, y, z)]}
     return {**it, "parts": [turned(p) for p in it["parts"]], "grip": turned(it["grip"]), "raised": True}
 
-GUNS = {"pistol_long": pistol("Standard pistol, 29 cm tube", 6.96, 57, 3.0), "pistol_short": pistol("Standard pistol, 20 cm tube", 4.8, 70, 1.9), "rifle": rifle()}
+GUNS = {"standard_pistol": pistol("Standard pistol", 6.96, 57, 3.0), "standard_rifle": rifle()}
 if __name__ == "__main__":
     import held as hi
     out = dict(GUNS); out.update({k + "_up": raised(v) for k, v in GUNS.items() if "pistol" in k})
