@@ -6389,6 +6389,19 @@ heads are bad for the look, then "Go for the 90%. And for the record, FF7 is *A*
   cuts into the stock. **Seated** it does not reach with the waist turned 45: turned 60, at mouth height, the
   feminine average and the masculine heavy reach, the masculine short is 1.7 short. Hats, helmets and other items
   not tried.
+- **The stock in the shoulder** (owner, on the aim beside the cheek: "the stock of a rifle is supposed to be up
+  against the shoulder, kind of in the armpit"; a mock-up, 2026-12, nothing built; sheets `build/aim_shoulder.png`,
+  `build/aim_shoulder_seated.png`, not kept). Beside the cheek the butt hung 7 units in front of the shoulder joint
+  and 4 above it on the feminine average. Turned round: the *butt* is placed first (the middle of the item's back
+  end 0.6 units in from the shoulder joint toward the chest's middle, at the joint's height, 0.3 behind the bare
+  chest's front there), the item level at the target from there, the body turned 55, the head bowed 18 and tilted 22
+  down to the stock. The nine bodies that are not short: both hands on, every joint within 0.3 degrees of its limit,
+  the rifle 0.2 degrees off at most, 0 to 14 of 1990 edge points in the head, the eye 16 to 17 cm above the sights
+  and at most 9 to the side. The masculine and feminine short need the butt 1.6 behind the chest's front (their arms
+  are too short for the rifle): then the same, with 84 to 100 points in the jaw. The androgynous short not tried.
+  **Seated** the same pose reaches with the waist turned 55 (45 today; at 45 the masculine heavy and short fall
+  0.6 and 2.2 units short). Weak spots: the rifle goes up to 1.9 units into the feminine chests (2.4 on the short); the stock touches a bob.
+  Open: an item with no stock, or one that reaches far behind its grip (the broom, 12 units and more).
 - **Printing** (`editor/print_export.gd`): the head is printed at its drawn size (16 tall becomes 14.4) about its
   pivot across and its underside in height, and the body's neck top as the game draws it (`drawn_body`), so a
   head sits on a neck as wide as the game's. A body with its head on is 140 mm tall, a short one 119 (146 and
