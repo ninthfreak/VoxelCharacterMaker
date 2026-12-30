@@ -6998,3 +6998,12 @@ color and `ATTENUATION`, for any light that is not the sun.
 **Weak spots**: a lamp hangs stiff when its holder walks. A torch held up goes with the chest, so it bobs a little with
 a walk. A hat or a piece of clothing gives no light. Renaming an object's piece left its spots on the old name: found and
 put right on the way.
+
+**Cost**, 16 torches in one small room, 960 by 540, on a software renderer with no graphics card, so only the ratios
+mean anything: a light adds about 1.2 ms a frame (12 to 32 ms for 16), one with shadows about 5.9 (12 to 107), five times
+as much. On the processor's side 0.02 and 0.13 ms each. The flicker is about 2 microseconds a torch a frame; a steady
+light has none. Not measured on a real card. So shadows are off unless the game asks (`light_up`'s third argument,
+`GameCharacter.light_shadows`), and are best kept for the few lights nearest the player.
+
+**Polygons**: the three have 326 to 472 each with every fitting, so a dressed character of 900 holding one passes the
+editor's warning at 1000.
