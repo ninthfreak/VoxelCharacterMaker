@@ -920,6 +920,14 @@ game's name is its file's name ("Action Adventure.chargame" is the game Action A
 fine"): there is no name inside the file to disagree with it. File > New game starts one with the starter items, characters and the starter clips
 (`assets/lowpoly/animations/`); File > Open game opens one.
 
+**File > Bring in items** (owner, 2026-12: "Build copy items") copies items out of another game file into this one: held
+items, hats, clothes, objects and blocks, each with a box to tick (`editor/bring_in_dialog.gd`). The other file is only
+read. Nothing here is replaced: an item whose id is taken comes in under a new one, and one whose name is taken as "Name 2";
+an id that is free is kept. One that is here already, the same in everything, is grayed out and says so. It is one step to
+undo. An item is whole in itself, so nothing comes along with it; a block's material is not part of the block. Characters,
+archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the ten guns, made
+by `tools/guns/make_game.gd` from `tools/guns/guns.py`; made again after a change there, not edited by hand.
+
 **A save never leaves less than was there** (review, 2026-12). An entry that cannot be read (a hand-edited file, a
 wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is a whole section
 of the wrong kind (a list where a table belongs), and a section whose absence means the starters gets them; the

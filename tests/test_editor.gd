@@ -94,6 +94,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_unsaved_guard(t, ed)
 	_hint(t, ed)
 	_print_export(t, ed)
+	_bring_in(t, ed)
 
 
 ## A new starter game file. Its first character (Elder) is the current one; the stand is put on the average body
@@ -2838,6 +2839,77 @@ static func _muzzle_by_hand(t: TestReport, ed: CharacterEditor, tab: ItemsWorksp
 
 static func _knobs_of(stage: ItemStage, grab: int) -> Array:
 	return stage._knobs.filter(func(k: Dictionary) -> bool: return int(k["grab"]) == grab)
+
+
+## File > Bring in items: another game's items listed, ticked, copied, and taken back.
+static func _bring_in(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: File > Bring in items")
+	_fresh(ed)
+	ed.show_tab("Clothes")
+	var menu := ed._menu_file.get_popup()
+	t.check(menu.get_item_index(CharacterEditor.FileMenu.BRING_IN) >= 0, "it is in the File menu")
+	var mine := ed.game_file
+	var before := mine.items.keys()
+	var list := ed.bring_in_list
+	ed.open_to_bring_in(ProjectSettings.globalize_path("res://examples/Guns.chargame"))
+	t.check(list.visible and list.title == "Bring in items from Guns" and list._rows.size() == 10 and list.get_ok_button().disabled,
+		"the ten guns are listed, none ticked, and the button grayed out", "%d" % list._rows.size())
+	t.check(list.from.held_ids().all(func(id: String) -> bool: return list.from.item(id).points.has("muzzle")), "each has its muzzle")
+	var section: TreeItem = (list._rows["bar"] as TreeItem).get_parent()
+	_tick(list, section, true)
+	t.check(list.ticked().size() == 10 and list.ok_button_text == "Bring in 10 items", "the section's box ticks all of it")
+	_tick(list, list._rows["bar"], false)
+	t.check(list.ticked().size() == 9 and section.is_indeterminate(0) and not list.get_ok_button().disabled, "one unticked: the section's box says some")
+	list.confirmed.emit()
+	list.hide()
+	t.check(ed.game_file.held_ids().size() == 9 and ed.game_file.item("bar") == null and ed.game_file.item("shotgun") != null
+		and ed.history.undo_label() == "Bring in 9 items" and ed.current_tab_title() == "Items" and ed.items.held.item() != null,
+		"the nine are here, by the ids they had, as one undo step, the first shown on its tab", str(ed.game_file.held_ids()))
+	ed.open_to_bring_in(ProjectSettings.globalize_path("res://examples/Guns.chargame"))
+	t.check(list._rows.keys() == ["bar"] and list._tree.get_root().get_child(0).get_child(0) == list._rows["bar"]
+		and list._tree.get_root().get_child(0).get_child(1).get_text(0).contains(BringInDialog.HERE_ALREADY),
+		"again: the nine are grayed out, as here already, under the one that is not")
+	list.hide()
+	ed.undo()
+	t.check(ed.game_file.items.keys() == before, "Ctrl+Z takes the nine back")
+
+	# one of each kind that is not as it is here: a copy beside, nothing of this game's touched
+	var other := GameFile.create_default()
+	var ids: Array[String] = []
+	for maker: String in [GarmentItem.HELD, GarmentItem.CLOTHES, GarmentItem.OBJECT, GarmentItem.BLOCK]:
+		var id := other.item_ids_made_on(maker)[0]
+		ids.append(id)
+		var it := other.item(id)
+		if it.parts.is_empty():
+			it.palettes["another"] = (it.palettes[it.first_palette()] as Dictionary).duplicate()
+		else:
+			it.parts[0]["position"][2] += 1.0
+	var into := GameFile.create_default()
+	var was := {}
+	for id in into.items:
+		was[id] = JSON.stringify(into.item(id).to_json())
+	list.show_items(other, into, "other")
+	t.check(list._rows.keys() == ids, "of a game with the same starters, only what is different can be ticked", str(list._rows.keys()))
+	var new_ids := BringInDialog.bring_in(other, into, ids)
+	var copies := true
+	for i in ids.size():
+		var copy := into.item(new_ids[i])
+		copies = copies and new_ids[i] == ids[i] + "_2" and copy.name == other.item(ids[i]).name + " 2" and copy.slot == other.item(ids[i]).slot
+		var plain := copy.to_json()
+		plain["name"] = other.item(ids[i]).name
+		copies = copies and plain == other.item(ids[i]).to_json()
+	copies = copies and into.item(new_ids[3]).parts.size() == other.item(ids[3]).parts.size() and into.item(new_ids[3]).parts.size() > 0
+	t.check(copies, "each comes in as a copy with a 2, the same in everything else", str(new_ids))
+	t.check(was.keys().all(func(id: String) -> bool: return JSON.stringify(into.item(id).to_json()) == was[id]), "and nothing that was here is changed")
+	ed.open_to_bring_in("/nowhere/none.chargame")
+	t.check(not list.visible and ed._message_dialog.visible, "a file that cannot be read: a message, and no list")
+	ed._message_dialog.hide()
+
+
+## Tick or untick a row of the Bring in list, as a click on its box does.
+static func _tick(list: BringInDialog, row: TreeItem, on: bool) -> void:
+	row.set_checked(0, on)
+	list._on_row(row)
 
 
 ## The pointer moved, a button held (a drag) or not (`held` false: it only points).

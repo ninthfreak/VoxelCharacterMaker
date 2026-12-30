@@ -576,7 +576,7 @@ func to_json() -> Dictionary:
 				"params": JsonIO.normalize_numbers(e.get("params", {})),
 			})
 		out["specials"] = list
-	if slot == HELD or slot == OBJECT or is_parts_hat():
+	if slot == HELD or slot == OBJECT or slot == BLOCK or is_parts_hat():   # (the game file writes a block by BlockShape)
 		var list: Array = []
 		for part in parts:
 			var clean := HeldItemShape.clean_part(part, roles[0] if not roles.is_empty() else DEFAULT_ROLE)
@@ -698,7 +698,7 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 			LowpolyHat.BAND_LOW, LowpolyHat.BAND_HIGH)
 	if p_slot == OBJECT:
 		item.blocks_size = ObjectShape.clean_size(data.get("size", [1, 1, 1]))
-	if p_slot == HELD or p_slot == OBJECT or item.made_of_parts:
+	if p_slot == HELD or p_slot == OBJECT or p_slot == BLOCK or item.made_of_parts:
 		item.parts.clear()
 		var raw_parts: Variant = data.get("parts", [])
 		if raw_parts is Array:

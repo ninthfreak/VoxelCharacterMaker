@@ -219,6 +219,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.
+  File > Bring in items copies items from another game's file and never replaces one that is here. The ten guns are in
+  `examples/Guns.chargame`: after a change to `tools/guns/guns.py`, make it again (`tools/guns/make_game.gd`).
 - `lowpoly/` reads the game's game file, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
   do not copy those tables into Python.
 - Before showing any generated mesh, run its geometry check and look at every part of it at full size.

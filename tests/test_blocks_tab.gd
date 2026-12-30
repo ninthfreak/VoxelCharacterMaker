@@ -130,6 +130,11 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	var fresh := tab.held.item()
 	t.check(fresh != null and fresh.is_block() and fresh.parts.size() == 1 and is_equal_approx(BlockShape.volume(fresh), 1.0),
 		"New makes a block of one box filling the cell")
+	tab._list._on_duplicate()
+	var twin := tab.held.item()
+	t.check(twin != null and twin.id != fresh.id and twin.parts.size() == 1 and is_equal_approx(BlockShape.volume(twin), 1.0),
+		"Duplicate makes another of the same shape")
+	ed.undo()
 
 	_materials(t, ed)
 	_portrait_material(t, ed)

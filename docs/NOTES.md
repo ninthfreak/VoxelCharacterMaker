@@ -7123,3 +7123,12 @@ the smoke out of the pistols' and the raider gun's two sides, and down from unde
 - **Weak spot: a long gun aimed**, the smoke comes out just above the forearm and goes down onto it.
 - The long-range rifle and the BAR have a second cylinder ahead of the hand. Their one exhaust is the stock's.
 - Not on objects (the mounted guns to come), nor in a placed item's `.glb`.
+
+## Guns, step 3: bring in items (2026-12)
+"Build copy items" (SPEC.md 7.1). The list is Godot's own `Tree`; its unticked box is dark on dark in the theme, so it has the
+boxes of `EditorPanel.box_mark`. Pictures are `BlockThumb`'s, a held item's 96 wide: a rifle standing up was a sliver.
+- **Weak spot: a picture takes 15 to 35 ms** to draw the first time, so a file with 200 held items would take 3 to 7 seconds to
+  list. The ten guns take about a third of a second.
+- Clothes have no picture: they would need a body built for each.
+- Found on the way: **Duplicate on the Blocks tab made a block with no shape** (`GarmentItem.to_json` left a block's parts
+  out, as the game file writes blocks by `BlockShape.to_json`). It has them now.
