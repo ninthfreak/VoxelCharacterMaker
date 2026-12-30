@@ -228,8 +228,12 @@ static func _woods(it: GarmentItem, role: String, others: Dictionary) -> void:
 
 ## A box from one corner to the other: its two ends across, deep and up.
 static func _box(role: String, x: Array, y: Array, z: Array) -> Dictionary:
-	return _part("box", role, [(x[0] + x[1]) / 2.0, (y[0] + y[1]) / 2.0, (z[0] + z[1]) / 2.0],
-		[x[1] - x[0], y[1] - y[0], z[1] - z[0]])
+	var place := []
+	var size := []
+	for ends: Array in [x, y, z]:                        # rounded: 1.4 and not 1.3999999, which a file does not give back
+		place.append(roundf(500.0 * (ends[0] + ends[1])) / 1000.0)
+		size.append(roundf(1000.0 * (ends[1] - ends[0])) / 1000.0)
+	return _part("box", role, place, size)
 
 
 static func _part(kind: String, role: String, position: Array, size: Array, rotation: Array = [0.0, 0.0, 0.0],
