@@ -327,6 +327,9 @@ func _parts_reference() -> Dictionary:
 			"raised": "true: held up in front, upright, in one hand: a torch, a flashlight. Left out or false: the arm hangs.",
 			"aims": "true: a pistol: carried with the elbow bent, and aimed in one hand, the arm out straight. Made lying down, its muzzle up the z axis "
 				+ "and its underside toward +x. Held in both hands it can be aimed without this.",
+			"points": ("Optional, a gun's: {\"muzzle\": {\"place\": [x, y, z], \"way\"}, \"exhaust\": the same and \"both\"}: where a "
+				+ "shot leaves it and where its smoke does. way: the way out, one of %s. both: true for a second exhaust across the grip.") \
+				% JSON.stringify(ItemPoints.WAYS),
 			"placed": "Optional: the ways the game can place it in the world, any of %s. How it stands is one rule for every item." \
 				% JSON.stringify(PlacedItem.WAYS),
 			"light": ("Optional: the light it gives, {\"kind\": \"around\" or \"beam\" (out of its front, -y), \"place\": [x, y, z], "
@@ -633,7 +636,7 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 		"clothing": allowed.append_array(["category", "layer", "draw_order", "coverage", "specials"])
 		"hat": allowed.append_array(["layer", "draw_order", "parts", "band", "category", "made_of_parts"])
 		"held": allowed.append_array(["category", "draw_order", "parts", "grip", "second_grip", "shoulder_end", "hang",
-			"raised", "aims", "placed", "light", "finishes"])
+			"raised", "aims", "points", "placed", "light", "finishes"])
 	for key in data.keys():
 		if not (String(key) in allowed):
 			out.append("'%s' is not a field of a %s item. Its fields: %s." % [key, kind, ", ".join(allowed)])
@@ -715,6 +718,8 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 				out.append("raised must be true or false.")
 			if data.has("aims") and not (data["aims"] is bool):
 				out.append("aims must be true or false.")
+			if data.has("points"):
+				_check_points(data["points"], out)
 			if data.has("placed"):
 				_check_list(data["placed"], PlacedItem.WAYS, "placed", out)
 			if data.has("light"):
@@ -722,6 +727,27 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 			if data.has("finishes"):
 				_check_finishes(data["finishes"], roles, out)
 	return out
+
+
+## A gun's muzzle and exhaust (ItemPoints).
+func _check_points(value: Variant, out: Array[String]) -> void:
+	if not (value is Dictionary):
+		out.append("points must be {\"muzzle\": {...}, \"exhaust\": {...}}, or left out.")
+		return
+	for kind in (value as Dictionary).keys():
+		var p: Variant = value[kind]
+		var what := "points.%s" % kind
+		if not (String(kind) in ItemPoints.KINDS) or not (p is Dictionary):
+			out.append("%s: a point is \"muzzle\" or \"exhaust\", each {\"place\", \"way\"}." % what)
+			continue
+		for key in (p as Dictionary).keys():
+			if not (String(key) in (["place", "way", "both"] if kind == ItemPoints.EXHAUST else ["place", "way"])):
+				out.append("%s: '%s' is not one of its fields." % [what, key])
+		_check_numbers(p.get("place"), 3, what + ".place", out)
+		if not (p.get("way") is String and String(p["way"]) in ItemPoints.WAYS):
+			out.append("%s.way must be one of %s." % [what, _quote(ItemPoints.WAYS)])
+		if p.has("both") and not (p["both"] is bool):
+			out.append("%s.both must be true or false." % what)
 
 
 ## A list of names, each one of `of` and there once.

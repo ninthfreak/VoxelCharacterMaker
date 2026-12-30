@@ -208,6 +208,17 @@ def bundle():
 GUNS = {"standard_pistol": pistol(), "small_pistol": small_pistol(), "grandpas_pistol": pistol(True),
         "standard_rifle": rifle(), "standard_rifle_side_lever": rifle("side"), "grandpas_rifle": old_rifle(), "shotgun": shotgun(),
         "long_range_rifle": long_range(), "bar": bar(), "raider_bundle_gun": bundle()}
+# Where a shot leaves each and where its smoke does: (x, z) at the barrel's end; the exhaust's place, way and "both sides".
+UNDER = lambda x, z=-6.7: ((x, 0, z), "+x", False)                 # down, from the vents under the stock
+SIDES = lambda x, y, z: ((x, y, z), "+y", True)                    # the pistols' slots, both sides
+POINTS = {"standard_pistol": ((-1.02, 8.6), SIDES(0.15, 0.7, 3.25)), "small_pistol": ((-0.75, 5.62), SIDES(0.1, 0.56, 2.6)),
+          "grandpas_pistol": ((-1.02, 8.6), SIDES(0.15, 0.7, 3.25)), "standard_rifle": ((-0.5, 18.85), UNDER(1.72)),
+          "standard_rifle_side_lever": ((-0.5, 18.85), UNDER(1.72)), "grandpas_rifle": ((-0.5, 18.0), UNDER(1.47, -6.3)),
+          "shotgun": ((-0.5, 14.0), UNDER(1.72)), "long_range_rifle": ((-0.5, 23.6), UNDER(1.63)), "bar": ((-0.5, 20.0), UNDER(1.66)),
+          "raider_bundle_gun": ((0, 8.4), SIDES(0.86, 1.29, 3.1))}
+for k, ((x, z), (at, way, both)) in POINTS.items():
+    GUNS[k]["points"] = {"muzzle": {"place": [float(x), 0.0, float(z)], "way": "+z"},
+                         "exhaust": {"place": [float(v) for v in at], "way": way, **({"both": True} if both else {})}}
 for it in GUNS.values():
     if "second_grip" not in it: it["aims"] = True                  # a pistol: aimed in the one hand
 if __name__ == "__main__":

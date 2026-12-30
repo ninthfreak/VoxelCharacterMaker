@@ -21,6 +21,8 @@ extends Node3D
 ##   GRIP    the forearm and hand that will hold the item are shown at its grip: drag the hand (or the diamond at the
 ##           grip) to move the grip, the ring to turn it. An item held in both hands has a second diamond, "other
 ##           hand", at its second grip, joined to the grip by a line (the hands lie along it): drag it to move it.
+##           A gun's "muzzle" and "exhaust" (ItemPoints) are diamonds too, each with an arrow the way it goes out: drag
+##           the square at its end, and it turns to the nearest of the item's six ways.
 ##   HANG    where the item hangs from when it is carried at a hip or on the back (GarmentItem.hang): drag the diamond
 ##           to move it, the ring to turn the item about it. Two arrows say which way will be up and which way out
 ##           from the body, and a see-through panel stands where the body will be. An item with no hang point of its
@@ -74,7 +76,7 @@ signal rest_requested
 signal spot_chosen(index: int)
 
 enum Mode { PARTS, GRIP, HANG, FIT, PIVOT, SPOTS, CLIP, LIGHT, PLACED }
-enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND, PIVOT, SPOT, FACING, KEY, LIGHT }
+enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND, PIVOT, SPOT, FACING, KEY, LIGHT, POINT, POINT_WAY }
 
 const GRID := 12                    ## the grid reaches this many units each way from the middle
 const SNAP := 0.25
@@ -83,6 +85,7 @@ const PLACES := 0.001               ## what a place or a size is kept to (the pa
 const HANDLE_PX := 10.0             ## half a square handle, in pixels
 const HANDLE_OUT_PX := 20.0         ## how far off the part's side a handle sits
 const RING_PX := 78.0               ## the turning ring's radius
+const POINT_PX := 52.0               ## how long a muzzle's arrow is
 const GUIDE_PX := 112.0             ## how far the two guide lines reach from the part's middle
 const NEAR_PX := 13.0               ## how close to a handle counts as on it
 const RING_NEAR_PX := 6.0
@@ -201,6 +204,11 @@ func _init() -> void:
 ## Item space (x across, y depth with the front at -y, z up, in units) to the view's, and back.
 static func to_view(p: Vector3) -> Vector3:
 	return Vector3(-p.x, p.z, p.y) * FigureAxes.UNIT
+
+
+## One of the item's ways, as the view has it.
+static func _out_of(way: Vector3) -> Vector3:
+	return (to_view(way) - to_view(Vector3.ZERO)).normalized()
 
 
 ## A move in item space as the view has it (ObjectGlb.to_godot_move: the same axes and units).
@@ -1045,6 +1053,24 @@ func _layout() -> void:
 			_quad(hot if _is(over, Grab.SECOND) else white, at2, HANDLE_PX * px2, right, up, true)
 			letter = _letter(letter, "other hand", at2 - up * 24.0 * px2, Color.WHITE)
 			_knobs.push_front({"grab": Grab.SECOND, "view": at2})
+		if mode == Mode.GRIP:
+			for i in ItemPoints.KINDS.size():
+				var there := ItemPoints.all_of(item, ItemPoints.KINDS[i])
+				for n in there.size():
+					var at3 := to_view(there[n][0])
+					var px3 := _per_pixel(at3)
+					var out := at3 + _out_of(there[n][1]) * POINT_PX * px3
+					guides.append_array(PackedVector3Array([at3, out]))
+					if n > 0:                                    # the other side's: it follows the first
+						_quad(gray, at3, 0.6 * HANDLE_PX * px3, right, up, true)
+						continue
+					_quad(dark, out, 1.0 * HANDLE_PX * px3, right, up, false)
+					_quad(hot if _is(over, Grab.POINT_WAY) and int(over["spot"]) == i else orange, out, 0.75 * HANDLE_PX * px3, right, up, false)
+					_quad(dark, at3, 1.3 * HANDLE_PX * px3, right, up, true)
+					_quad(hot if _is(over, Grab.POINT) and int(over["spot"]) == i else white, at3, HANDLE_PX * px3, right, up, true)
+					letter = _letter(letter, ItemPoints.KINDS[i], at3 - up * 24.0 * px3, Color.WHITE)
+					_knobs.push_front({"grab": Grab.POINT_WAY, "view": out, "spot": i})
+					_knobs.push_front({"grab": Grab.POINT, "view": at3, "spot": i})
 
 	# the part under the pointer, outlined before it is clicked (not one already chosen: it has its edges)
 	var outline := PackedVector3Array()
@@ -1282,7 +1308,7 @@ func _point_at(hit: Dictionary) -> void:
 	match int(hit["grab"]):
 		Grab.NONE: cursor = Control.CURSOR_ARROW
 		Grab.PART: cursor = Control.CURSOR_MOVE if chosen().has(int(hit["part"])) else Control.CURSOR_POINTING_HAND
-		Grab.GRIP, Grab.SECOND, Grab.PIVOT, Grab.SPOT, Grab.LIGHT: cursor = Control.CURSOR_MOVE
+		Grab.GRIP, Grab.SECOND, Grab.PIVOT, Grab.SPOT, Grab.LIGHT, Grab.POINT: cursor = Control.CURSOR_MOVE
 		Grab.BAND: cursor = Control.CURSOR_VSIZE
 		_: cursor = Control.CURSOR_DRAG
 	var slim := hit.duplicate()
@@ -1338,6 +1364,10 @@ func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
 		Grab.SECOND:
 			_press["start"] = item.second_grip.duplicate(true)
 			_press["grabbed"] = _vec(item.second_grip["position"])
+		Grab.POINT, Grab.POINT_WAY:
+			_press["kind"] = ItemPoints.KINDS[int(hit["spot"])]
+			_press["start"] = (item.points[_press["kind"]] as Dictionary).duplicate(true)
+			_press["grabbed"] = ItemPoints.place_of(_press["start"])
 		Grab.LIGHT:
 			_press["start"] = item.light.duplicate(true)
 			_press["grabbed"] = LightSettings.place_of(item.light)
@@ -1541,6 +1571,28 @@ func _drag_to(at: Vector2, shift: bool = false) -> void:
 				return
 			_change(item.second_grip, "position", _moved(start["position"], by3))
 			readout = "other hand   " + _place_text(item.second_grip["position"], axis)
+		Grab.POINT:
+			var by7: Variant = _steps(at, _press["grabbed"], axis)
+			if by7 == null:
+				return
+			var point_at: Dictionary = item.points[_press["kind"]]
+			_change(point_at, "place", _moved(start["place"], by7))
+			readout = "%s   %s" % [_press["kind"], _place_text(point_at["place"], axis)]
+		Grab.POINT_WAY:
+			# the item's way that looks nearest to where the pointer is from the point (one seen end on looks no way)
+			var from := to_view(_press["grabbed"])
+			var toward := at - _screen(from)
+			var best := ""
+			var most := 0.0
+			for way in ItemPoints.WAYS:
+				var seen := _screen(from + _out_of(ItemPoints.step(way)) * POINT_PX * _per_pixel(from)) - _screen(from)
+				if seen.length() > 0.3 * POINT_PX and toward.length() > HANDLE_PX and toward.normalized().dot(seen.normalized()) > most:
+					most = toward.normalized().dot(seen.normalized())
+					best = way
+			if best.is_empty():
+				return
+			_change(item.points[_press["kind"]], "way", best)
+			readout = "%s: out along %s" % [_press["kind"], best]
 		Grab.KEY:
 			var name := String(_press["piece"])
 			var p3: Dictionary = item.pieces[ObjectShape.piece_index(item, name)]
@@ -1629,6 +1681,8 @@ func _label_for(grab: int) -> String:
 		Grab.GRIP: return "Move grip" if mode == Mode.GRIP else "Move hang point"
 		Grab.GRIP_TURN: return "Turn grip" if mode == Mode.GRIP else "Turn hang"
 		Grab.SECOND: return "Move second grip"
+		Grab.POINT: return "Move %s" % _press.get("kind", "point")
+		Grab.POINT_WAY: return "Turn %s" % _press.get("kind", "point")
 		Grab.LIGHT: return "Move light"
 		Grab.BAND: return "Set band height"
 		Grab.PIVOT: return "Move the pivot of %s" % String(piece.get("name", ""))
@@ -1644,6 +1698,7 @@ func _end() -> void:
 	if not changed and bool(_press.get("was_none", false)):
 		item.hang = {}                                   # a click on the hang point: it still has none of its own
 	var alone := int(_press.get("alone", -1)) if not _dragging else -1
+	var label := _label_for(grab) if changed else ""
 	_press = {}
 	_dragging = false
 	_changed = false
@@ -1652,7 +1707,7 @@ func _end() -> void:
 		_choose(alone, [])                               # a plain click on one of several: that one alone
 	redraw()
 	if changed:
-		edit_finished.emit(_label_for(grab), false)
+		edit_finished.emit(label, false)
 
 
 ## The point a drag starts on, made the item's own first if it is the hang point and the item had none (put back to
@@ -1676,6 +1731,7 @@ func _differs() -> bool:
 		Grab.SIZE, Grab.TURN: return _part() != _press["start"]
 		Grab.GRIP, Grab.GRIP_TURN: return point() != _press["start"]
 		Grab.SECOND: return item.second_grip != _press["start"]
+		Grab.POINT, Grab.POINT_WAY: return item.points.get(_press["kind"]) != _press["start"]
 		Grab.LIGHT: return item.light != _press["start"]
 		Grab.BAND: return item.band != float(_press["band"])
 		Grab.PIVOT: return piece["pivot"] != _press["pivot_from"]
@@ -1705,6 +1761,8 @@ func cancel() -> void:
 				item.grip = start.duplicate(true)
 		Grab.SECOND:
 			item.second_grip = start.duplicate(true)
+		Grab.POINT, Grab.POINT_WAY:
+			item.points[_press["kind"]] = start.duplicate(true)
 		Grab.LIGHT:
 			item.light = start.duplicate(true)
 		Grab.BAND:

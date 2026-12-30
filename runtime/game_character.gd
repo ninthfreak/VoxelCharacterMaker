@@ -661,6 +661,15 @@ func gives_light(where: String = RegionMap.SIDE_RIGHT) -> bool:
 	return it != null and not it.light.is_empty() and rig != null and rig.is_lit(where)
 
 
+## Where a shot leaves what a hand ("R", "L") or a carry spot holds, or its smoke does (ItemPoints.MUZZLE, EXHAUST), now:
+## a Marker3D each, facing out (its -Z), its global_transform the place in the world; none if the item has no such
+## point. An exhaust can be two. Ask when the shot is fired, and put the flash there in the world: a marker goes when the
+## item is held another way. What was taken up or aimed this frame is in its place from the next.
+##   for at in who.points_of(ItemPoints.MUZZLE): flash(at.global_transform)
+func points_of(kind: String, where: String = RegionMap.SIDE_RIGHT) -> Array[Marker3D]:
+	return rig.points_of(kind, where) if rig != null else ([] as Array[Marker3D])
+
+
 ## What a hand holds: the item's id, or "".
 func held_in(side: String) -> String:
 	if definition == null:

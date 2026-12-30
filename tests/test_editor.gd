@@ -2793,6 +2793,53 @@ static func _mouse(stage: ItemStage, at: Vector2, pressed: bool, shift: bool = f
 	return stage.handle_input(ev)
 
 
+## A gun's muzzle and exhaust on the Grip page: the switches clicked, the diamond and the way out dragged, and undone.
+static func _muzzle_by_hand(t: TestReport, ed: CharacterEditor, tab: ItemsWorkspace, grip: GripPanel, on: Callable) -> GarmentItem:
+	var stage := tab.view.item_stage
+	var it := tab.held.item()
+	_lay_out(tab)
+	t.check(not grip._points[0].button_pressed and not grip._point_at[0][0].editable and grip._both_sides.disabled,
+		"no muzzle, no exhaust: their numbers and Exhaust out both sides are there, grayed out")
+	tab.scroller().ensure_control_visible(grip._points[0])
+	var at := grip._points[0].get_global_rect().get_center()
+	_window_mouse(ed, at, "move")
+	_window_mouse(ed, at, "press")
+	_window_mouse(ed, at, "release")
+	var start: Dictionary = (it.points.get("muzzle", {}) as Dictionary).duplicate(true)
+	t.check(start == ItemPoints.start(it, "muzzle") and start["way"] == "+z" and ed.history.undo_label() == "Add the muzzle"
+		and _knobs_of(stage, ItemStage.Grab.POINT).size() == 1, "a click on Muzzle: one at the item's top end, facing out, with a diamond", str(it.points))
+	var from := ItemPoints.place_of(start)
+	_drag(stage, on.call(from), on.call(from + Vector3(1.0, 0.0, 2.0)))
+	t.check(it.points["muzzle"]["place"] == [start["place"][0] + 1.0, start["place"][1], start["place"][2] + 2.0]
+		and ed.history.undo_label() == "Move muzzle" and is_equal_approx(grip._point_at[0][2].value, start["place"][2] + 2.0),
+		"its diamond dragged: it is there, as one undo step, and its numbers follow", "%s from %s, %s" % [it.points, start, ed.history.undo_label()])
+	from = ItemPoints.place_of(it.points["muzzle"])
+	var knob: Vector2 = stage._screen(_knobs_of(stage, ItemStage.Grab.POINT_WAY)[0]["view"])
+	_drag(stage, knob, on.call(from + Vector3(8.0, 0.0, 1.0)))
+	t.check(it.points["muzzle"]["way"] == "+x" and ItemPoints.place_of(it.points["muzzle"]) == from
+		and ed.history.undo_label() == "Turn muzzle", "its square dragged to the side: it faces that way, and stays where it is", str(it.points))
+	knob = stage._screen(_knobs_of(stage, ItemStage.Grab.POINT_WAY)[0]["view"])
+	_mouse(stage, knob, true)
+	_mouse_to(stage, on.call(from + Vector3(0.0, 0.0, -8.0)))
+	var during := String(it.points["muzzle"]["way"])
+	stage.cancel()
+	t.check(during == "-z" and it.points["muzzle"]["way"] == "+x", "a drag given up: it faces as it did")
+	grip.set_point("exhaust", true)
+	grip._on_both_sides(true)
+	t.check(bool(it.points["exhaust"].get("both", false)) and not grip._both_sides.disabled and _knobs_of(stage, ItemStage.Grab.POINT).size() == 2,
+		"an exhaust, out both sides: one diamond to drag, the other side follows", str(it.points))
+	for i in 5:
+		ed.undo()
+	it = tab.held.item()
+	t.check(it.points.is_empty() and not grip._points[0].button_pressed and _knobs_of(stage, ItemStage.Grab.POINT).is_empty(),
+		"Ctrl+Z five times: no points, as before", str(it.points))
+	return it
+
+
+static func _knobs_of(stage: ItemStage, grab: int) -> Array:
+	return stage._knobs.filter(func(k: Dictionary) -> bool: return int(k["grab"]) == grab)
+
+
 ## The pointer moved, a button held (a drag) or not (`held` false: it only points).
 static func _mouse_to(stage: ItemStage, at: Vector2, shift: bool = false, held: bool = true) -> bool:
 	var ev := InputEventMouseMotion.new()
@@ -3229,6 +3276,7 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	ed.undo()
 	it = ed.game_file.item(it.id)
 	t.check(not it.aims and not grip._aims.button_pressed, "and Ctrl+Z takes the aiming back")
+	it = _muzzle_by_hand(t, ed, tab, grip, on)
 	it.parts = [HeldItemShape.new_part("box", "main")]            # made lying down, its long side toward the front
 	it.parts[0]["size"] = [1.0, 20.0, 1.0]
 	it.parts[0]["position"] = [0.0, -6.0, -1.0]

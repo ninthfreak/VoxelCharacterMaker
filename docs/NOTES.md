@@ -7113,3 +7113,13 @@ the short feminine and heavy masculine bodies, in the walk, the run and the Sitt
 the twelve bodies it is at least 40 cm off the floor standing and walking, 36 running and 26 sitting, and in no body.
 - **Weak spot: a wide skirt or coat** can touch the pistol: it was measured on bare bodies.
 - **Weak spot: with a pistol in each hand, one aimed**, the other points where the body faces, 60 degrees off the target.
+
+## Guns, step 3: muzzle and exhaust points (2026-12)
+"Build muzzle points" (SPEC.md 7.5). The ten guns have theirs in `tools/guns/guns.py` (`POINTS`): the muzzle at the barrel's end;
+the smoke out of the pistols' and the raider gun's two sides, and down from under the long guns' stock.
+- Aimed, the muzzle's marker is within 0.03 degrees of the target, in either hand.
+- Asked for in the same frame as `aim()`, a marker is still where the gun was: the bones move at the frame's end. From the next
+  frame it is right.
+- **Weak spot: a long gun aimed**, the smoke comes out just above the forearm and goes down onto it.
+- The long-range rifle and the BAR have a second cylinder ahead of the hand. Their one exhaust is the stock's.
+- Not on objects (the mounted guns to come), nor in a placed item's `.glb`.

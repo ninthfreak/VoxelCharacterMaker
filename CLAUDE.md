@@ -155,6 +155,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (`HeldItemShape.aimed`, the stock in the shoulder), a pistol in one (`HeldItemShape.pointed`, the gun's shoulder toward the
   target), for an item that says it `aims`, which the Grip page's "Aimed in one hand" sets. Not aimed, it is carried
   with the elbow bent (`HeldItemShape.at_ready`).
+- **Muzzle and exhaust** (SPEC.md section 7.5): a held item's points the game asks for (`core/item_points.gd`,
+  `GameCharacter.points_of`), each a `Marker3D` on the item; dragged on the Grip page. The flash and the smoke are the game's.
 - **Blocks** (owner, 2026-12; SPEC.md section 7.9): the game's world is made of blocks, each a shape of a few parts
   in a 1 m cell, made on the Blocks tab and exported as a `.glb` file each under PrismCraft's contract
   (`core/block_glb.gd`, whose validator is PrismCraft's, copied as it was). A block is a bare shape: shape and
