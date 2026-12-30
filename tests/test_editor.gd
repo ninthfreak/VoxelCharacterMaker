@@ -74,6 +74,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_misc(t, ed)
 	_misc_sweep(t, ed)
 	_misc_sign(t, ed)
+	_misc_table(t, ed)
 	_portrait_page(t, ed)
 	_clothes(t, ed)
 	_paint(t, ed)
@@ -729,7 +730,7 @@ static func _misc(t: TestReport, ed: CharacterEditor) -> void:
 	misc.show_misc(MiscWorkspace.GAS)
 	var villager := ed.game_file.character("villager")
 	var buttons: Array = misc._bar_buttons.values()
-	t.check(buttons.size() == 4 and (misc._bar_buttons[MiscWorkspace.GAS] as Button).button_pressed
+	t.check(buttons.size() == MiscWorkspace.PAGES.size() and (misc._bar_buttons[MiscWorkspace.GAS] as Button).button_pressed
 		and (misc._bar_buttons[MiscWorkspace.GAS] as Button).text.begins_with("▶") and not misc._tabs.tabs_visible
 		and misc._table.rows.size() == 4,
 		"a bar at the left: Gas mask palettes (marked by an arrow as well as pressed) and Face mask textures; the page shows "
@@ -1050,6 +1051,87 @@ static func _misc_sweep(t: TestReport, ed: CharacterEditor) -> void:
 	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.SWEEP])
 	t.check(misc.view.thing == sign and sign.ppb == 16 and misc.try_blocks == 4, "and the sign again, as it was left")
 	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.GAS])
+
+
+static func _misc_table(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: the Misc tab's table")
+	ed.show_tab("Misc")
+	var misc := ed.misc
+	var pg := misc.table_page
+	var looked := Vector2(misc.view.camera.yaw, misc.view.camera.pitch)
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.TABLE])
+	t.check(misc.showing == MiscWorkspace.TABLE and misc.view.thing == pg.stand and pg.stand.is_inside_tree()
+		and pg.tables.size() == 1 and pg.tables[0].cells == [Vector2i(2, 2)] and not misc._type_slide.editable
+		and misc._type_slide.tooltip_text == TablePage.BAR_UNUSED,
+		"Table, clicked in the bar: a floor with one table on it; the figure bar is grayed, saying why")
+	_lay_out(misc)
+	var reach := true
+	for piece in pg._menus:
+		reach = reach and TestArchetypeEditor._reachable(ed, pg._menus[piece])
+	t.check(reach and pg._menus["top"].text == "oak-plank" and pg._menus["legs"].text == "wood"
+		and pg._menus["top"].item_count == ed.game_file.materials.size() - ed.game_file.portraits.size(),
+		"its three materials are in the window, each menu every material of the game but the portraits' pictures")
+
+	var point := func(cell: Vector2i, height: float, what: String) -> String:
+		var from := pg.stand.position + Vector3(cell.x, height + 5.0, cell.y)
+		misc.view.thing_hovered.emit(from, Vector3.DOWN)
+		var said: String = misc.view.get("_readout").text
+		if what == "click":
+			misc.view.thing_clicked.emit(from, Vector3.DOWN)
+		return said
+	var last_edit := ed.history.undo_label()
+	var said: String = point.call(Vector2i(3, 2), 0.0, "click")
+	point.call(Vector2i(3, 3), 0.0, "click")
+	t.check(said == "Click: put a table here" and pg.tables.size() == 1 and pg.tables[0].cells.size() == 3
+		and pg.tables[0].corners().size() == 5 and ed.history.undo_label() == last_edit,
+		"two blocks beside it clicked: one table of three blocks, an L on 5 legs; tried, not saved", said)
+	said = point.call(Vector2i(3, 2), BlockTable.HEIGHT, "click")
+	t.check(said == "Click: take this block away" and pg.tables.size() == 2 and pg.tables[0].corners().size() == 4
+		and pg.tables[1].corners().size() == 4, "the middle one clicked: it is gone, and two tables are left", said)
+	t.check(pg.cell_on(Vector3(9, 5, 9), Vector3.DOWN) == Vector2i(-1, -1)
+		and pg.cell_on(Vector3(0, 1, 0), Vector3.UP) == Vector2i(-1, -1), "off the floor, or looking up: no block")
+	point.call(Vector2i(2, 2), BlockTable.HEIGHT, "click")
+	point.call(Vector2i(3, 3), BlockTable.HEIGHT, "click")
+	t.check(pg.tables.is_empty(), "every table taken away: an empty floor")
+	TestArchetypeEditor._click(ed, _button_named(misc, "One table"))
+	t.check(pg.tables.size() == 1, "One table clicked: one table again")
+
+	var menu: OptionButton = pg._menus["legs"]
+	for i in menu.item_count:
+		if menu.get_item_metadata(i) == "steel":
+			menu.select(i)
+			menu.item_selected.emit(i)
+			break
+	t.check(ed.game_file.table["legs"] == "steel" and pg.tables[0].materials["legs"] == "steel"
+		and ed.history.undo_label() == "Set table legs to steel", "steel legs: saved, one undo step, shown")
+	ed.show_tab("Blocks")
+	ed.blocks.show_material("steel")
+	ed.blocks._materials.rename("Bright Steel")
+	ed.show_tab("Misc")
+	misc.refresh()
+	misc.rebuild()
+	t.check(ed.game_file.table["legs"] == "bright-steel" and pg._menus["legs"].text == "bright-steel"
+		and pg.tables[0].materials["legs"] == "bright-steel", "the material renamed on the Blocks tab: the table follows")
+	ed.game_file.materials.erase("bright-steel")
+	misc.refresh()
+	t.check(pg._menus["legs"].text == "bright-steel (missing)" and pg._note.text.contains("bright-steel"),
+		"a material no longer there is said to be missing", pg._note.text)
+	ed.undo()
+	ed.undo()
+	misc.refresh()
+	misc.rebuild()
+	t.check(ed.game_file.table["legs"] == "wood" and pg.tables[0].materials["legs"] == "wood",
+		"Ctrl+Z twice: wooden legs again, on the table too", str(ed.game_file.table))
+	TestArchetypeEditor._click(ed, misc._bar_buttons[MiscWorkspace.GAS])
+	t.check(misc.view.lowpoly_rig.visible and Vector2(misc.view.camera.yaw, misc.view.camera.pitch) == looked,
+		"another page: the character again, looked at from where it was")
+
+
+static func _button_named(under: Node, text: String) -> Button:
+	for b in under.find_children("*", "Button", true, false):
+		if (b as Button).text == text:
+			return b
+	return null
 
 
 static func _misc_sign(t: TestReport, ed: CharacterEditor) -> void:

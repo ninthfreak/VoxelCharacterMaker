@@ -201,6 +201,10 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   by the game, as the static sign is), its pictures exported as `portraits.json` and `portraits/<id>/<shape>.png`.
   A board can be haunted (`haunted` 1, `follow(node)`): the eyes, painted ahead at 13 places when kept
   (`Portrait.paint_haunted`), follow the player side to side; the head and body do not move (haunted 2 was dropped).
+- **Tables** (owner, 2026-12; SPEC.md section 7.14): a block that is furniture, joined and split as the static sign is.
+  A leg at each outside corner (4 on any rectangle), 75 cm high for 45 cm seats, a material each for top, frame and
+  legs; only tables of the same three join. A runtime piece (`runtime/block_table.gd`, `BlockTable`); no Python twin.
+  Tried on the Misc tab's Table page; its materials are in the game file (`GameFile.table`), exported as `table.json`.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

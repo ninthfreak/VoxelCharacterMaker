@@ -6962,3 +6962,14 @@ want to be able to apply multiple materials to it." Pictures only, nothing built
 - **Sizes tried**: the top 4 cm thick, 2 cm in from the cell's edge where nothing is joined; legs 7 cm; frame 9 cm.
 - **Height is open.** People here sit 14 to 19 cm off the floor with their feet flat, so a real 75 cm table comes to
   the chest. Tried: 75 cm with a real 45 cm seat (feet hang), and 55 cm with low seats.
+
+**Built** (owner: "Build height B", so 75 cm with 45 cm seats). `runtime/block_table.gd`, the Misc tab's Table page,
+`table.json`; SPEC.md 7.14.
+
+- **The page looks down at 60 degrees.** At 34 and at 52 a table hid the middle of the block of floor behind it, so a
+  click meant for the floor took the table in front away. The block under the pointer is lit, too.
+- **Weak spots**: two tables beside each other that are not joined show the same boards. A material's setting for
+  varying its picture from block to block is not used on a table. Hands at rest go a little into the top's edge
+  when a person sits close.
+- **For the game**: its block shader lays pictures by world position; a table needs them laid by UV, or a table
+  turned or a leg shows them across the grain.

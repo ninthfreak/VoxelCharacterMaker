@@ -75,6 +75,7 @@ void fragment() {
 
 static var _shaders := {}
 static var _textures := {}
+static var _small := {}
 
 
 ## The material to draw a block with, or its neighbors (`fade` below 1: see-through, so the block itself shows
@@ -117,3 +118,23 @@ static func _texture(m: BlockMaterial, game: GameFile) -> Texture2D:
 		img.generate_mipmaps()
 		_textures[key] = ImageTexture.create_from_image(img)
 	return _textures[key]
+
+
+## The material's picture as a texture, for a thing drawn by Godot's own material (BlockTable). Null if it has none.
+static func texture_of(m: BlockMaterial, game: GameFile) -> Texture2D:
+	return _texture(m, game)
+
+
+## A texture's picture small, for a list: {"icon", "side": the picture's pixels across}, or {} if it is missing. Made
+## once for each picture.
+static func small(m: BlockMaterial, game: GameFile) -> Dictionary:
+	if not game.textures.has(m.texture):
+		return {}
+	if not _small.has(m.texture):
+		var img := m.image(game)
+		if img == null:
+			return {}
+		var side := img.get_width()
+		img.resize(18, 18, Image.INTERPOLATE_LANCZOS if side > 64 else Image.INTERPOLATE_NEAREST)
+		_small[m.texture] = {"icon": ImageTexture.create_from_image(img), "side": side}
+	return _small[m.texture]

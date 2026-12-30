@@ -56,7 +56,6 @@ var _pngs_open: FileDialog = null
 var _pngs_save: FileDialog = null
 var _starters: Button = null
 var _ids: Array[String] = []
-var _seen := {}                                   # a texture's key -> {"icon", "side"}: each picture is read once
 var _tips := {}                                   # each button's own tooltip, given back after a portrait's
 
 
@@ -282,16 +281,7 @@ func add_starters() -> Array[String]:
 
 ## A texture's {"icon", "side"} (its picture small, for the list; its size in pixels), or {} if its picture is missing.
 func _picture(m: BlockMaterial) -> Dictionary:
-	if not game_file().textures.has(m.texture):
-		return {}
-	if not _seen.has(m.texture):
-		var img := m.image(game_file())
-		if img == null:
-			return {}
-		var side := img.get_width()
-		img.resize(18, 18, Image.INTERPOLATE_LANCZOS if side > 64 else Image.INTERPOLATE_NEAREST)
-		_seen[m.texture] = {"icon": ImageTexture.create_from_image(img), "side": side}
-	return _seen[m.texture]
+	return BlockLook.small(m, game_file())
 
 
 ## Say what an import or export did: on the status line, or in a message when something was left out.
@@ -375,6 +365,9 @@ func rename(text: String) -> void:
 	game_file().materials.erase(old)
 	m.id = clean
 	game_file().materials[clean] = m
+	for piece in game_file().table:                              # a table made of it follows
+		if game_file().table[piece] == old:
+			game_file().table[piece] = clean
 	blocks.shown_material = clean
 	commit("Rename %s to %s" % [old, clean])
 

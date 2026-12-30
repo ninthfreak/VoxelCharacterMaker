@@ -1767,6 +1767,31 @@ with just a hint of C? C is far too wobbly", then "Build with 15 percent").
   pictures are not materials and do not count).
 - **No Python twin**: a portrait makes no shape.
 
+### 7.14 Tables
+
+Blocks that are furniture, not building material (owner, 2026-12: "We need some blocks that are objects rather than
+building materials. I'd like to start with a table. The table would need functionality to put multiple tables
+together, but maintain 4 legs as long as the shape is square. I'd want to be able to apply multiple materials to it").
+
+- **A runtime piece the game copies in**: `runtime/block_table.gd` (`BlockTable`), as the signs are. The game calls
+  `join`, `split_at`, `to_dict` and `from_dict`; placing tables, and deciding when they join, is the game's. It does
+  no work each frame.
+- **Legs**: one at each outside corner of the joined shape. Any rectangle has 4, an L 5, a T or a U 6. A hole in the
+  middle has none.
+- **Size** (owner, 2026-12: "Build height B"): a real 75 cm high, for seats 45 cm high. People here are short in the
+  leg, so their feet hang. Top 4 cm thick, 2 cm in from the block's edge where nothing is joined; frame 9 cm; legs 7 cm.
+- **Three materials**: top, frame and legs, each any material of the game file. Only tables of the same three join.
+- **The picture is laid by the mesh's UVs**, in meters, and not by world position as a building block's is: boards run
+  along the longer side, and the grain runs up a leg and along the frame.
+- **In the game's own light**: set `BlockTable.look` to a function that gives a material for a name. Without it a
+  table uses Godot's `StandardMaterial3D`, from the exported `materials/materials.json` (`load_materials`). A shader of
+  the game's own must lay the picture by UV for a table.
+- **In the editor**: the Misc tab's **Table** page. Click the floor to put a table, click a table to take that block
+  away, and choose the three materials. The tables tried are not saved; the materials are (`GameFile.table`, file
+  version 46). A material renamed on the Blocks tab is renamed here too.
+- **Export**: File > Export blocks and objects writes `table.json`, the three names.
+- **No Python twin**: a table is no part of a character.
+
 ---
 
 ## 8. Editor (in Godot)
@@ -1827,9 +1852,9 @@ Features (roughly in priority order):
     buttons that stay down: a button that is down and one that is not differ by a shade.
   - **The Misc tab is for things with simple editing needs of their own** (owner, 2026-12: "a main tab at the top,
     but then offer the misc edit items on a bar on the left"): Gas mask palettes, Face mask textures, Sweep board,
-    Static sign. The
+    Static sign, Table. The
     bar takes the place of the pages' tabs. It changes nothing of a character: the view shows the current character
-    in what is being edited (the Sweep board and Static sign pages show a sign instead, 7.11 and 7.12). The bar takes room the other tabs' views have, so here the scale stands a row down, beside Head,
+    in what is being edited (the Sweep board and Static sign pages show a sign instead, 7.11 and 7.12, and the Table page tables, 7.14). The bar takes room the other tabs' views have, so here the scale stands a row down, beside Head,
     Pose and Shading: with it in the body's row the column ran off the window's edge.
   - **A face mask texture is drawn in a paint program, not in the editor** (owner, 2026-12: "The system for
     drawing on masks doesn't really work. I doubt we'll have a large number of different styles. Maybe simple
