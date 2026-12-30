@@ -1,5 +1,5 @@
-"""The guns of the owner's game setting, as held items: today the standard pistol (its 29 cm tube the owner's choice)
-and the standard rifle, both mock-ups (docs/NOTES.md, the last section). They are one game's, not the editor's, so no starter items.
+"""The guns of the owner's game setting, as held items: today the handheld ones (docs/NOTES.md, the last
+section). They are one game's, not the editor's, so no starter items.
 
     python3 tools/guns/guns.py OUT.json     writes the items, and says how big each is and whether every part is closed
 
@@ -20,21 +20,36 @@ def across(role, d, x, y0, y1, z, sides=8):
 FINS = [[12, 0], [12, 1]] + [q for k in (1, 5, 9, 13) for q in ([16, k], [16, k + 1], [12, k + 1], [12, min(k + 4, 16)])]
 FINS = [q for i, q in enumerate(FINS) if i == 0 or q != FINS[i - 1]]
 LOOP = [[0, 0], [16, 0], [16, 16], [0, 16], [0, 14], [13, 14], [13, 2], [0, 2]]                 # a guard: open at the top (x least)
-PAL = {"plastic": "sage 1", "iron": "cool gray 3", "steel": "sage 2", "slots": "warm gray 1", "fuel cap": "blue 5"}
-def item(name, parts, grip, second=None):
-    out = {"name": name, "category": "weapon", "roles": list(PAL), "palettes": {"default": dict(PAL)}, "parts": parts,
+# A round cap is Standard fuel, a diamond is Spec (the owner's world board: never by color alone).
+STANDARD = {"plastic": "sage 1", "iron": "cool gray 3", "steel": "sage 2", "slots": "warm gray 1", "standard cap": "blue 5"}
+SPEC = {"plastic": "sage 1", "iron": "cool gray 3", "steel": "sage 2", "slots": "warm gray 1", "spec cap": "purple 2"}
+OLD = {"plastic": "brown 1", "iron": "cool gray 3", "steel": "sage 2", "slots": "warm gray 1", "standard cap": "blue 5", "rubber": "brown 3"}
+RAIDER = {"plastic": "sage 1", "iron": "cool gray 3", "steel": "sage 2", "slots": "warm gray 1", "spec cap": "purple 2",
+          "rust": "brown 2", "tin": "olive 2"}
+def ring(part, n):
+    return {**part, "ring": n}
+def item(name, pal, parts, grip, second=None):
+    out = {"name": name, "category": "weapon", "roles": list(pal), "palettes": {"default": dict(pal)}, "parts": parts,
            "grip": {"position": [float(v) for v in grip[0]], "rotation": [float(v) for v in grip[1]]}}
     if second: out["second_grip"] = {"position": [float(v) for v in second], "rotation": [0.0, 0.0, 0.0]}
     return out
+def cap(kind, x, y0, y1, z, d=0.95):
+    """A fuel cap on a side: round for Standard, a diamond for Spec."""
+    if kind == "standard": return across("standard cap", d, x, y0, y1, z, 10)
+    return P("box", "spec cap", (0.8 * d, y1 - y0, 0.8 * d), (x, (y0 + y1) / 2, z), (0, 45, 0))
+def grip_and_cap(x, z, length=2.9, wide=0.92, deep=1.2, lean=15):
+    """A pistol's grip, its top at x, and the fuel cap in its end."""
+    c, k = np.cos(np.radians(lean)), np.sin(np.radians(lean)); mid = x + length / 2 * c
+    e = length / 2 + 0.08
+    return [P("box", "plastic", (length, wide, deep), (mid, 0, z), (0, lean, 0)),
+            P("cylinder", "standard cap", (wide + 0.08, wide + 0.08, 0.3), (mid + e * c, 0, z - e * k), (0, 90 + lean, 0), 10)]
 
-def pistol(name, tube, across_mm, stroke):
-    """tube: its length in units; across_mm: over the plain tube; stroke in units."""
-    d = across_mm / 1000 * 24; fin = d + 0.12; r = fin / 2; b = -(r + 0.28)                       # b: the barrel's line
-    s = stroke; m = s + 1.0                                                                       # the fins end at s, the bounce chamber at m
-    m = min(m, tube - 1.1)
-    end = max(s + 5.6, tube + 1.4)
-    thin = d * 0.8
-    p = [rod("iron", fin, 0, 0, 0, s - 0.2, 8, FINS), rod("iron", d, 0, 0, s - 0.25, m), rod("iron", thin, 0, 0, m - 0.05, tube),
+def pistol(old=False):
+    """The standard pistol (0.2 L: 45 mm bore, 125 mm stroke, so a tube of 29 cm, the owner's choice), or Grandpa's."""
+    tube, d, s = 6.96, 1.37, 3.0                                   # the fins end at s, the bounce chamber at s + 1
+    fin = d + 0.12; r = fin / 2; b = -(r + 0.28); m = s + 1.0; end = s + 5.6; thin = d * 0.8       # b: the barrel's line
+    fins = [[12, 0], [12, 2], [16, 2], [16, 4], [12, 4], [12, 9], [16, 9], [16, 11], [12, 11], [12, 16]] if old else FINS
+    p = [rod("iron", fin, 0, 0, 0, s - 0.2, 8, fins), rod("iron", d, 0, 0, s - 0.25, m), rod("iron", thin, 0, 0, m - 0.05, tube),
          rod("plastic", d, 0, 0, -0.4, 0.02, 8, [[11, 0], [16, 6], [16, 16]]),
          P("cylinder", "steel", (0.34, 0.34, 0.5), (-0.3, 0, -0.5), (0, 0, 0), 6),                # the spark boss
          span("box", "slots", (-0.12, 0.42), (-d / 2 - 0.02, d / 2 + 0.02), (s - 0.02, s + 0.2)),  # exhaust slots, both sides
@@ -47,36 +62,152 @@ def pistol(name, tube, across_mm, stroke):
          span("box", "plastic", (b - 0.28, b + 0.5), (1.0, 1.24), (s + 0.05, s + 0.85)),          # its thumb pad
          span("box", "slots", (b - 0.62, b - 0.38), (-0.22, 0.22), (s - 0.2, s + 0.0)), span("box", "slots", (b - 0.62, b - 0.25), (-0.07, 0.07), (end - 0.3, end - 0.05))]
     g = r + 0.05
-    p += [span("box", "steel", (g, g + 0.24), (-0.24, 0.24), (1.95, tube - 0.35)),                # the long underlever, its hinge and toggle
-          span("box", "steel", (thin / 2 - 0.1, g + 0.3), (-0.32, 0.32), (tube - 0.75, tube - 0.25)),
-          span("box", "iron", (thin / 2 - 0.1, g + 0.05), (-0.18, 0.18), (tube - 1.7, tube - 1.15)),
-          span("outline", "steel", (g, g + 1.15), (-0.17, 0.17), (0.35, 2.1), points=LOOP),
+    if old:                                                       # a plain lever down its right side, a carburetor and its bulb, a vent
+        p += [across("steel", 0.6, 0.2, -1.0, -0.5, tube - 0.7), P("box", "steel", (0.26, 0.18, 6.6), (0.3, -0.92, tube - 3.8)),
+              across("plastic", 0.5, 0.3, -1.45, -0.8, 0.05, 6),
+              span("box", "steel", (-0.35, 0.35), (0.55, 1.05), (0.75, 1.55)), P("cylinder", "steel", (0.62, 0.62, 0.5), (0, 0.85, 0.55), (0, 0, 0), 6),
+              P("sphere", "rubber", (0.72, 0.72, 0.72), (0.1, 1.2, 1.5), (0, 0, 0), 6),
+              span("box", "steel", (-r - 0.42, -r + 0.2), (-0.09, 0.09), (0.3, 0.48)), span("box", "steel", (-r - 0.5, -r - 0.34), (-0.36, 0.36), (0.28, 0.5))]
+    else:                                                         # the long underlever, its hinge and toggle
+        p += [span("box", "steel", (g, g + 0.24), (-0.24, 0.24), (1.95, tube - 0.35)),
+              span("box", "steel", (thin / 2 - 0.1, g + 0.3), (-0.32, 0.32), (tube - 0.75, tube - 0.25)),
+              span("box", "iron", (thin / 2 - 0.1, g + 0.05), (-0.18, 0.18), (tube - 1.7, tube - 1.15))]
+    p += [span("outline", "steel", (g, g + 1.15), (-0.17, 0.17), (0.35, 2.1), points=LOOP),
           P("box", "slots", (0.85, 0.16, 0.24), (g + 0.38, 0, 1.0), (0, -18, 0)),
-          span("outline", "plastic", (-0.45, g + 0.35), (-0.42, 0.42), (-1.15, 1.9), points=[[0, 0], [8, 0], [16, 3], [16, 16], [12, 16], [12, 7], [0, 7]]),
-          P("box", "plastic", (2.9, 0.92, 1.2), (g + 1.3, 0, -0.62), (0, 15, 0)),
-          P("cylinder", "fuel cap", (1.0, 1.0, 0.3), (g + 1.3 + 1.53 * np.cos(np.radians(15)), 0, -0.62 - 1.53 * np.sin(np.radians(15))), (0, 105, 0), 10)]
-    return item(name, p, ((g + 1.25, 0, -0.6), (0, -75, 0)))
+          span("outline", "plastic", (-0.45, g + 0.35), (-0.42, 0.42), (-1.15, 1.9), points=[[0, 0], [8, 0], [16, 3], [16, 16], [12, 16], [12, 7], [0, 7]])]
+    p += grip_and_cap(g - 0.1, -0.62)
+    return item("Grandpa's pistol" if old else "Standard pistol", OLD if old else STANDARD, p, ((g + 1.25, 0, -0.6), (0, -75, 0)))
 
-def rifle():
-    ax = 0.4; bore = -0.5
-    shroud = [[13, 0], [16, 1], [16, 7], [11, 10], [11, 16]]
-    p = [rod("plastic", 2.2, ax, 0, -8.55, -0.45, 8, shroud), rod("slots", 1.9, ax, 0, -8.8, -8.5, 8)]
-    p += [span("box", "iron", (0.9, 1.72), (-0.55, 0.55), (z, z + 0.2)) for z in (-7.7, -7.2, -6.7, -6.2, -5.7)]      # fins under the shroud
-    for y in (-1.06, 0.98):                                                                       # vents in its sides
-        p += [span("box", "slots", (0.1, 0.8), (y, y + 0.08), (z, z + 0.26)) for z in (-7.5, -6.8, -6.1)]
+def small_pistol():
+    """The holdout: 0.1 L, 36 mm bore and 98 mm stroke, so a tube of 23 cm; the grip under it and nothing past its ends."""
+    tube, d, s = 5.5, 1.1, 2.35
+    r = d / 2; b = -(r + 0.2)
+    p = [rod("iron", d, 0, 0, 0, s, 8, [q for q in FINS if q[1] < 13] + [[12, 16]]), rod("iron", d - 0.06, 0, 0, s - 0.05, s + 0.8),
+         rod("iron", d * 0.78, 0, 0, s + 0.75, tube), rod("plastic", d, 0, 0, -0.25, 0.05, 8, [[12, 0], [16, 8], [16, 16]]),
+         span("box", "slots", (-0.1, 0.32), (-r - 0.01, r + 0.01), (s + 0.12, s + 0.36)),
+         span("box", "iron", (b - 0.32, -r + 0.15), (-0.34, 0.34), (s - 0.2, s + 0.75)), rod("iron", 0.48, b, 0, s + 0.7, tube + 0.12, 8),
+         rod("iron", 0.46, b + 0.1, 0.5, s + 0.7, s + 2.5, 6), rod("plastic", 0.56, b + 0.1, 0.5, s + 2.45, s + 2.7, 6),
+         span("box", "steel", (b - 0.1, b + 0.28), (-0.5, 0.85), (s + 0.1, s + 0.45)), span("box", "plastic", (b - 0.2, b + 0.38), (0.8, 1.0), (s, s + 0.6)),
+         span("box", "slots", (b - 0.45, b - 0.3), (-0.16, 0.16), (s - 0.15, s)), span("box", "slots", (b - 0.42, b - 0.2), (-0.06, 0.06), (tube - 0.15, tube + 0.05)),
+         span("box", "steel", (r + 0.02, r + 0.2), (-0.2, 0.2), (3.0, tube - 0.4)), span("box", "steel", (0.3, r + 0.24), (-0.26, 0.26), (tube - 0.75, tube - 0.35)),
+         span("outline", "steel", (r, r + 0.95), (-0.15, 0.15), (1.7, 3.15), points=LOOP), P("box", "slots", (0.7, 0.14, 0.2), (r + 0.34, 0, 2.3), (0, -18, 0)),
+         span("box", "plastic", (r - 0.15, r + 0.25), (-0.36, 0.36), (0.15, 2.0))]
+    p += grip_and_cap(r + 0.05, 0.75, 2.3, 0.8, 1.05, 12)
+    return item("Small pistol", STANDARD, p, ((r + 1.15, 0, 0.75), (0, -78, 0)))
+
+G = -1.45                                                          # where a long gun's grip is
+def long_gun(name, pal, fuel="standard", muzzle=18.85, barrel=0.8, tip=0.6, stock=2.2, lever="under", tube=(0.58, 11.25), hold=5.4, bare=False):
+    """What the long guns share: the cylinder in the stock (0.75 L: 80 mm bore, 150 mm stroke, a tube of some 34 cm), the
+    receiver, the grip and the barrel. lever: "under" (it feeds the balls too) or "side". tube: how thick and how far the
+    tube of balls under the barrel goes, or None. bare: the fins not under a shroud."""
+    ax, bore = 0.4, -0.5; f = stock / 2.2
+    p = [rod("slots", 1.9 * f, ax, 0, -8.8, -8.5, 8)]
+    if bare:
+        p += [rod("iron", stock * 0.97, ax, 0, -8.0, -4.6, 8, FINS), rod("plastic", stock, ax, 0, -8.55, -7.95, 8),
+              rod("plastic", 1.95 * f, ax, 0, -4.65, -0.45, 8, [[16, 0], [16, 1], [12, 5], [12, 16]])]
+    else:
+        p += [rod("plastic", stock, ax, 0, -8.55, -0.45, 8, [[13, 0], [16, 1], [16, 7], [11, 10], [11, 16]])]
+        p += [span("box", "iron", (0.9, ax + 1.32 * f), (-0.55, 0.55), (z, z + 0.2)) for z in (-7.7, -7.2, -6.7, -6.2, -5.7)]
+        for y in (-1.06 * f, 1.06 * f - 0.08):                                                    # vents in its sides
+            p += [span("box", "slots", (0.1, 0.8), (y, y + 0.08), (z, z + 0.26)) for z in (-7.5, -6.8, -6.1)]
     p += [span("box", "iron", (-1.0, 1.05), (-0.55, 0.55), (-0.5, 3.0)),                          # the receiver
           span("box", "steel", (-0.72, -0.2), (-0.72, 0.72), (1.1, 1.75)),                        # the carrier's housing
-          rod("iron", 0.8, bore, 0, 2.9, 18.8, 8, [[16, 0], [16, 4], [12, 6], [12, 16]]), rod("iron", 0.74, bore, 0, 18.4, 18.85, 8),
-          rod("iron", 0.58, 0.16, 0, 2.9, 11.0, 8), rod("plastic", 0.72, 0.16, 0, 10.8, 11.25, 8),
-          span("box", "steel", (-0.7, 0.35), (-0.42, 0.42), (9.9, 10.2)),                         # the band
-          span("outline", "plastic", (-0.35, 0.85), (-0.56, 0.56), (2.95, 8.9), points=[[0, 0], [16, 0], [16, 12], [11, 16], [0, 16]]),
-          P("box", "plastic", (2.8, 0.95, 1.25), (2.15, 0, -0.55), (0, 14, 0)),
-          span("outline", "steel", (0.95, 2.1), (-0.17, 0.17), (0.2, 2.6), points=LOOP),           # the lever: its guard, then its finger loop
-          P("outline", "steel", (2.1, 0.34, 1.5), (2.75, 0, 0.95), (0, 14, 0), points=LOOP),
-          P("box", "slots", (0.85, 0.16, 0.24), (1.4, 0, 1.0), (0, -18, 0)),
-          across("fuel cap", 0.95, 0.25, 0.5, 0.72, 0.35, 10),
-          span("box", "slots", (-1.35, -0.95), (-0.25, 0.25), (2.4, 2.65)), span("box", "slots", (-1.2, -0.75), (-0.08, 0.08), (18.2, 18.6))]
-    return item("Standard rifle", p, ((2.2, 0, -0.55), (0, -76, 0)), (0.25, 0, 6.2))
+          rod("iron", barrel, bore, 0, 2.9, muzzle, 8, [[16, 0], [16, 4], [round(16 * tip / barrel), 6], [round(16 * tip / barrel), 16]]),
+          P("box", "plastic", (2.6, 0.95, 1.2), (2.3, 0, G), (0, 14, 0)), P("box", "slots", (0.85, 0.16, 0.24), (1.4, 0, 0.1), (0, -18, 0)),
+          span("outline", "steel", (0.95, 2.1), (-0.17, 0.17), (-0.7, 1.7), points=LOOP), cap(fuel, 0.25, 0.5, 0.72, 0.35)]
+    if lever == "under":                                                                          # its finger loop
+        p += [P("outline", "steel", (2.1, 0.34, 1.5), (2.75, 0, 0.05), (0, 14, 0), points=LOOP)]
+    else:                                                                                         # folded along the stock, on the right
+        p += [across("steel", 0.75, 0.0, -0.85, -0.5, 1.9), P("box", "steel", (0.34, 0.16, 8.2), (0.05, -0.98, -2.1), (-4.5, 0, 0)),
+              across("plastic", 0.55, 0.05, -1.95, -1.1, -6.0, 6)]
+    if tube:
+        p += [rod("iron", tube[0], 0.16, 0, 2.9, tube[1] - 0.3, 8), rod("plastic", tube[0] + 0.14, 0.16, 0, tube[1] - 0.45, tube[1], 8),
+              span("box", "steel", (-0.7, 0.35), (-0.42, 0.42), (tube[1] - 1.35, tube[1] - 1.05))]
+    return p, ((2.35, 0, G), (0, -76, 0)), (0.25, 0, hold)
+
+def sights(muzzle, tip, bead=False):
+    front = span("box", "slots", (-0.95 - tip / 2, -0.4), (-0.08, 0.08), (muzzle - 0.65, muzzle - 0.25))
+    if bead: return [P("sphere", "slots", (0.24, 0.24, 0.24), (-0.55 - tip / 2, 0, muzzle - 0.4), (0, 0, 0), 6)]
+    return [front, span("box", "slots", (-1.35, -0.95), (-0.25, 0.25), (2.4, 2.65))]
+FOREND = [[0, 0], [16, 0], [16, 12], [11, 16], [0, 16]]
+
+def rifle(lever="under"):
+    p, g, s = long_gun("", STANDARD, lever=lever)
+    p += [span("outline", "plastic", (-0.35, 0.85), (-0.56, 0.56), (2.95, 8.9), points=FOREND)] + sights(18.85, 0.6)
+    return item("Standard rifle" if lever == "under" else "Standard rifle, side lever", STANDARD, p, g, s)
+
+def old_rifle():
+    """Grandpa's: the classic lever only, the fins bare, a carburetor with its bulb, a vent on the stock."""
+    p, g, s = long_gun("", OLD, bare=True, muzzle=18.0)
+    p += [span("outline", "plastic", (-0.35, 0.8), (-0.56, 0.56), (2.95, 7.4), points=[[0, 0], [16, 0], [16, 16], [0, 16]])] + sights(18.0, 0.6)
+    p += [span("box", "steel", (-0.85, -0.05), (0.5, 1.05), (-0.45, 0.6)), P("cylinder", "steel", (0.7, 0.7, 0.6), (-0.45, 0.85, -0.7), (0, 0, 0), 6),
+          P("sphere", "rubber", (0.8, 0.8, 0.8), (-0.45, 1.25, 0.35), (0, 0, 0), 6),
+          span("box", "steel", (-0.95, -0.4), (-0.1, 0.1), (-4.0, -3.8)), span("box", "steel", (-1.05, -0.88), (-0.42, 0.42), (-4.02, -3.78))]
+    return item("Grandpa's rifle", OLD, p, g, s)
+
+def shotgun():
+    """The rifle's power unit and lever, a short fat barrel (20 mm smooth) and 5 or 6 balls under it."""
+    p, g, s = long_gun("", STANDARD, muzzle=14.0, barrel=1.0, tip=0.94, tube=(0.78, 9.6))
+    p += [span("box", "plastic", (-0.3, 0.8), (-0.62, 0.62), (3.6, 7.4))] + [span("box", "slots", (0.0, 0.88), (-0.68, 0.68), (z, z + 0.25)) for z in (4.1, 4.9, 5.7, 6.5)]
+    return item("Shotgun", STANDARD, p + sights(14.0, 0.94, True), g, s)
+
+def twin(p, d, end):
+    """The other cylinder of an opposed twin: under the barrel, its narrow end at the breech, its fins ahead."""
+    x = 0.85; mid = end - 3.4
+    return p + [rod("plastic", 1.35, x, 0, 2.9, mid - 0.6, 8), rod("iron", d - 0.12, x, 0, mid - 0.7, mid + 0.05, 8), rod("iron", d, x, 0, mid, end, 8, FINS),
+                rod("plastic", d, x, 0, end - 0.05, end + 0.35, 8, [[16, 0], [16, 8], [11, 16]]),
+                span("box", "slots", (x - 0.25, x + 0.3), (-d / 2 + 0.04, d / 2 - 0.04), (mid - 0.5, mid - 0.25)),
+                span("box", "steel", (-0.55, x - d / 2 + 0.25), (-0.3, 0.3), (end - 0.9, end - 0.6))]
+def bipod(muzzle, x=0.1):
+    return [span("box", "steel", (-0.85, x + 0.15), (-0.5, 0.5), (muzzle - 2.5, muzzle - 2.1))] + \
+           [span("box", "steel", (x - 0.14, x + 0.12), (y - 0.13, y + 0.13), (muzzle - 8.6, muzzle - 2.2)) for y in (-0.36, 0.36)] + \
+           [span("box", "steel", (x - 0.22, x + 0.3), (y - 0.2, y + 0.2), (muzzle - 8.8, muzzle - 8.5)) for y in (-0.36, 0.36)]
+
+def long_range():
+    """An opposed twin of 0.45 L each, a long heavy barrel, a telescope; pills in a tube at the barrel's left."""
+    end = 23.6
+    p, g, _ = long_gun("", STANDARD, muzzle=end, barrel=0.95, tip=0.8, stock=2.05, lever="side", tube=None)
+    p = twin(p, 1.95, 10.0) + bipod(end)
+    p += [rod("iron", 0.46, -0.45, 0.68, 2.9, 12.6, 6), rod("plastic", 0.58, -0.45, 0.68, 12.5, 12.9, 6), span("box", "steel", (-0.75, -0.15), (-0.1, 0.95), (11.2, 11.45)),
+          rod("slots", 1.05, -1.85, 0, 2.0, 8.4, 8, [[14, 0], [14, 3], [10, 5], [10, 11], [16, 13], [16, 16]]), rod("standard cap", 0.86, -1.85, 0, 8.35, 8.45, 8),
+          span("box", "steel", (-1.75, -0.9), (-0.22, 0.22), (2.5, 2.9)), span("box", "steel", (-1.75, -0.8), (-0.22, 0.22), (5.6, 6.0)),
+          span("box", "slots", (-2.45, -1.9), (-0.2, 0.2), (4.6, 5.0))]
+    return item("Long-range rifle", STANDARD, p, g, (0.6, 0, 4.6))
+
+def bar(stick="side"):
+    """The Bounce Automatic Rifle: an opposed twin of 0.375 L each; 25 balls of 17 mm in a stick 43 cm long, which goes
+    "side" (lying along the barrel's left), "top" (up from the breech) or "out" (out of the left side)."""
+    end = 20.0; n = 10.4
+    p, g, _ = long_gun("", SPEC, "spec", muzzle=end, barrel=0.95, tip=0.8, stock=2.0, lever="side", tube=None)
+    p = twin(p, 1.85, 9.4) + bipod(end) + sights(end, 0.8)
+    p += [across("plastic", 0.9, 0.55, -1.0, -0.5, -0.05, 8), across("steel", 0.45, 0.55, -1.15, -0.95, -0.05, 6)]        # water-methanol
+    if stick == "side":
+        p += [rod("iron", 0.62, -0.5, 0.85, 1.75, 1.75 + n, 6), rod("plastic", 0.78, -0.5, 0.85, 1.6 + n, 1.95 + n, 6), rod("plastic", 0.78, -0.5, 0.85, 1.5, 2.1, 6)]
+    else:
+        lean = 20.0; a = np.radians(lean); up = np.array([-np.cos(a), 0, np.sin(a)]) if stick == "top" else np.array([0, np.cos(a), np.sin(a)])
+        at = np.array([-0.8, 0, 1.4]) if stick == "top" else np.array([-0.45, 0.5, 1.4])
+        rot = (0, lean - 90, 0) if stick == "top" else (lean - 90, 0, 0)
+        for role, d, u, v in (("iron", 0.62, 0, n), ("plastic", 0.78, n - 0.2, n + 0.15), ("plastic", 0.85, 0, 0.6)):
+            c = at + up * (u + v) / 2; p += [P("cylinder", role, (d, d, v - u), c, rot, 6)]
+    return item({"side": "BAR", "top": "BAR, stick on top", "out": "BAR, stick out to the side"}[stick], SPEC, p, g, (0.6, 0, 4.6))
+
+def bundle():
+    """The raiders' SMG: four salvaged small-pistol units round one stubby barrel, their narrow ends at a welded manifold
+    behind; a spark distributor at the back, a hopper of balls on top, scrap for a stock."""
+    a = 0.86                                                       # each unit this far down and across from the barrel's line
+    unit = lambda part: ring(part, 4)
+    p = [unit(rod("iron", 0.86, a, a, 0.9, 3.4, 6)), unit(rod("iron", 1.12, a, a, 3.3, 6.4, 6, [[12, 0], [12, 3], [16, 3], [16, 6], [12, 6], [12, 10], [16, 10], [16, 13], [12, 13], [12, 16]])), rod("iron", 0.8, 0, 0, 0.5, 8.4, 8),
+         span("box", "rust", (-1.35, 1.35), (-1.35, 1.35), (0.2, 1.0)), rod("rust", 2.9, 0, 0, 2.3, 2.6, 8), rod("rust", 3.1, 0, 0, 5.0, 5.3, 8),
+         rod("plastic", 1.7, 0, 0, -0.9, 0.25, 8), unit(P("box", "slots", (0.18, 0.18, 1.5), (0.75, 0.75, -0.35), (20, -20, 0))), rod("steel", 0.6, 0, 0, -1.3, -0.85, 6),
+         P("cylinder", "tin", (0.62, 0.62, 5.0), (-2.05, 0, 2.7), (0, -28, 0), 6),                 # its chute, down and back to the breech:
+         P("spin", "tin", (2.7, 2.7, 2.3), (-4.0, 0, 5.2), (0, -90, 0), 6, [[5, 0], [5, 3], [16, 11], [16, 16]]),    # ahead of the face
+         *[P("sphere", "slots", (0.6, 0.6, 0.6), (-5.1, y, z), (0, 0, 0), 5) for y, z in ((0.45, 5.4), (-0.45, 4.9), (-0.2, 5.9))],
+         P("box", "plastic", (2.6, 0.9, 1.15), (2.5, 0, -0.65), (0, 14, 0)), span("outline", "steel", (1.2, 2.3), (-0.17, 0.17), (0.0, 1.8), points=LOOP),
+         P("box", "slots", (0.85, 0.16, 0.24), (1.6, 0, 0.75), (0, -18, 0)),
+         rod("rust", 0.42, -1.0, 0, -7.4, 0.3, 6), P("box", "rust", (2.6, 0.7, 0.4), (-0.9, 0, -7.5)),                       # the stock
+         rod("plastic", 0.8, 2.1, 0, 1.85, 5.4, 6), span("box", "rust", (1.2, 2.2), (-0.2, 0.2), (2.3, 2.65)), span("box", "rust", (1.2, 2.2), (-0.2, 0.2), (5.0, 5.35)),
+         cap("spec", 0.0, 1.3, 1.6, 0.6, 1.0)]
+    return item("Raider bundle gun", RAIDER, p, ((2.55, 0, -0.65), (0, -76, 0)), (2.1, 0, 3.3))
 
 def raised(it):
     """The same, lying as the raised hold wants it (its muzzle ahead): only for the picture of a pistol pointed."""
@@ -89,7 +220,9 @@ def raised(it):
         return {**at, "position": [round(float(v), 6) for v in T @ np.array(at["position"])], "rotation": [round(float(v), 6) for v in (x, y, z)]}
     return {**it, "parts": [turned(p) for p in it["parts"]], "grip": turned(it["grip"]), "raised": True}
 
-GUNS = {"standard_pistol": pistol("Standard pistol", 6.96, 57, 3.0), "standard_rifle": rifle()}
+GUNS = {"standard_pistol": pistol(), "small_pistol": small_pistol(), "grandpas_pistol": pistol(True),
+        "standard_rifle": rifle(), "standard_rifle_side_lever": rifle("side"), "grandpas_rifle": old_rifle(), "shotgun": shotgun(),
+        "long_range_rifle": long_range(), "bar": bar(), "bar_top": bar("top"), "bar_out": bar("out"), "raider_bundle_gun": bundle()}
 if __name__ == "__main__":
     import held as hi
     out = dict(GUNS); out.update({k + "_up": raised(v) for k, v in GUNS.items() if "pistol" in k})

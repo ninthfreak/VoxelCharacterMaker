@@ -1145,7 +1145,9 @@ what the character is doing. Aiming comes first: an aimed item is over the shoul
   shoulder. The other arm is free: it swings with the walk
   and plays clips. It takes no other item from a two-handed one, which comes back into both hands.
 - **Where the hand is**: 2.2 units from the item's end; at the grip, if that is nearer the end (a sword is held by its
-  hilt); further in on a long one (0.3 of its length less 8: a 1.9 m spear about 6 units).
+  hilt); further in on a long one (0.3 of its length less 8: a 1.9 m spear about 6 units). Where the item is too thick
+  there to close a hand round (over 2 units both ways, 8 cm), it goes on in to the first place that is not, no further than the
+  grip: a gun with its cylinder in the stock is held where the stock narrows.
 - **Which end goes back** is the item's: its top (a rifle, a sword, the usual), or its bottom (a broom, made standing on its
   bristles). `shoulder_end` in the file, "Bottom end goes back" on the Grip page.
 - **Made standing or lying, it is carried the same.** The way it is long is the way its two grips are furthest apart, or with

@@ -661,7 +661,7 @@ static func _over_shoulder(t: TestReport, library: LowpolyLibrary) -> void:
 		if not items.has(id):
 			items[id] = GarmentItem.from_json(id, c["item"], GarmentItem.HELD)
 			w.add_item(items[id])
-	if not t.check(items.size() == 6, "the expected file's three items, made standing and lying", "run: python3 lowpoly/expected.py"):
+	if not t.check(items.size() == 7, "the expected file's three items, made standing and lying, and one with a fat stock", "run: python3 lowpoly/expected.py"):
 		return
 	var rifle: GarmentItem = items["test_rifle"]
 	var broom: GarmentItem = items["test_broom"]
@@ -723,6 +723,10 @@ static func _over_shoulder(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(worst < 1e-3 and HeldItemShape.long_way(items["test_rifle_lying"]) == [1, -1.0] and HeldItemShape.long_way(sword) == [2, 1.0]
 		and HeldItemShape.long_way(items["test_broom_lying"]) == [0, 1.0] and HeldItemShape.long_way(items["test_sword_lying"]) == [0, -1.0],
 		"made lying down, whichever way, each goes over the shoulder as it does made standing", "%.6f units apart" % worst)
+	var fat: GarmentItem = items["test_fat_stock"]
+	var at := [fat, rifle].map(func(it: GarmentItem) -> float: return HeldItemShape.over_place(bare, it, "R")["at"][2])
+	t.check(at[0] > -5.0 and at[0] < -1.45 and at[1] < -8.0,
+		"over the shoulder, a stock too thick to close a hand round is held where it narrows, a plain one near its end", "%s" % at)
 	var elder := w.character("elder").make_request(w)
 	t.check(LowpolyAssembler.assemble(library, elder).torso
 		== LowpolyFigure.make(library, elder.body_id, elder.head_shape, Color.WHITE).torso and elder.worn.size() > 0,

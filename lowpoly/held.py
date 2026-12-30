@@ -588,6 +588,9 @@ HOLD_ELBOW = (4.0, 20.0)    # degrees the elbow is bent at least: hanging, and o
 HOLD_CLEAR = (0.6, 0.3)     # units the arm keeps from the torso
 # Where the search for the arm starts (hold_arm's q): others end at the same arm, on every body.
 LOW_START = (10.0, 5.0, 40.0, 10.0, 30.0, 0.0, 0.0)
+OVER_THICK = 2.0            # what is thicker both ways than this, a fist does not close round: the hand goes on in along the
+OVER_FIST = 1.2             # item, to the first place this far each way of which is thinner (none, and it stays by the end)
+OVER_STEP = 0.25
 OVER_START = (10.0, 5.0, 0.0, 95.0, 0.0, 0.0, 0.0)
 MIRROR = np.diag([-1.0, 1.0, 1.0])
 
@@ -759,6 +762,30 @@ def both_hands(figure, item, side="R"):
             "joints": hold_joints(figure, side, q)}
 
 
+def thin_from(item, k, up, end, into, h, most):
+    """Where a hand that would hold an item h in from its end can close round it: h, or the first place further in, up to
+    `most`, that is thin enough (a gun with its cylinder in the stock is not, near its end)."""
+    edges = [(np.asarray(pts[i], float), np.asarray(pts[(i + 1) % len(pts)], float)) for pts, _, _ in polygons(item) for i in range(len(pts))]
+    others = [i for i in range(3) if i != k]
+    for n in range(int((most - h) / OVER_STEP + 1e-9) + 1 if most > h else 1):
+        mid = up * (end + into * (h + n * OVER_STEP))
+        a, b = mid - OVER_FIST, mid + OVER_FIST
+        lo, hi = [np.inf, np.inf], [-np.inf, -np.inf]
+        for p, q in edges:
+            u, w = (p, q) if p[k] <= q[k] else (q, p)
+            if w[k] < a or u[k] > b:
+                continue
+            long = w[k] - u[k]
+            for z in (max(a, float(u[k])), min(b, float(w[k]))):  # the piece of the edge under the hand
+                t = (z - u[k]) / long if long > 1e-9 else 0.0
+                for j, i in enumerate(others):
+                    for v in ((u[i] + (w[i] - u[i]) * t,) if long > 1e-9 else (u[i], w[i])):
+                        lo[j], hi[j] = min(lo[j], float(v)), max(hi[j], float(v))
+        if min(hi[0] - lo[0], hi[1] - lo[1]) <= OVER_THICK:
+            return h + n * OVER_STEP
+    return h
+
+
 def over_place(figure, item, side):
     """Where an item goes over the shoulder: (A, the hand's point of the item, where that is, the way it goes back,
     how far it goes on past the shoulder)."""
@@ -773,7 +800,9 @@ def over_place(figure, item, side):
     h = max(OVER_END, OVER_SHARE * (hi - lo) - OVER_PAST)
     if from_grip > 0.0:
         h = min(h, from_grip)                                    # a sword's is by its end: not past it, onto the blade
-    at = line.copy(); at[k] = up * (hi - h if turned else lo + h)
+    end, into = (hi, -1.0) if turned else (lo, 1.0)
+    h = thin_from(item, k, up, end, into, h, from_grip if from_grip > 0.0 else 0.5 * (hi - lo))
+    at = line.copy(); at[k] = up * (end + into * h)
     e, w = np.radians(OVER_PITCH), np.radians(OVER_YAW)
     d = np.array([-np.cos(e) * np.sin(w), np.cos(e) * np.cos(w), np.sin(e)])
     x = np.array([0.0, 0.0, -1.0]); x = x - (x @ d) * d; x = x / np.linalg.norm(x)     # its underside down

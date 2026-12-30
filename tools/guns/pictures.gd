@@ -1,8 +1,12 @@
 ## Pictures of the guns (guns.py), beside a ruler and in people's hands.
-##   xvfb-run -a godot --path . --script res://tools/guns/pictures.gd -- OUT_FOLDER WHAT ITEMS.json [BODY]
-## WHAT: any of g (beside a ruler), b (every side), r (the rifle in the hands), p (the pistols in the hands).
+##   xvfb-run -a godot --path . --script res://tools/guns/pictures.gd -- OUT_FOLDER WHAT ITEMS.json [BODY GUNS]
+## WHAT: g, b or u (every gun, from the left, the right, below), s BODY (every gun about game size), or h BODY GUN,GUN (in the hands).
 extends SceneTree
 var vp: SubViewport; var cam: Camera3D; var held: Node3D; var g: GameFile; var out := ""; var items: Dictionary
+const ALL := [["small_pistol", "Small pistol", -0.95, 1.12], ["standard_pistol", "Standard pistol", -0.1, 1.12], ["grandpas_pistol", "Grandpa's pistol", 0.8, 1.12],
+	["standard_rifle", "Standard rifle", -0.55, 0.74], ["standard_rifle_side_lever", "Rifle, side lever", 0.85, 0.74],
+	["grandpas_rifle", "Grandpa's rifle", -0.55, 0.34], ["shotgun", "Shotgun", 0.85, 0.34],
+	["long_range_rifle", "Long-range rifle", -0.4, -0.12], ["bar", "BAR", 0.95, -0.12], ["raider_bundle_gun", "Raider bundle gun", 0.2, -0.68]]
 func _initialize() -> void: go.call_deferred()
 func box(at: Vector3, size: Vector3, hex: String) -> void:
 	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; m.mesh = b; held.add_child(m); m.position = at
@@ -46,22 +50,35 @@ func go() -> void:
 	var we := WorldEnvironment.new(); var env := Environment.new(); we.environment = env; env.background_mode = Environment.BG_COLOR; env.background_color = Color8(186,194,206); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color.WHITE; env.ambient_light_energy = 0.55; vp.add_child(we)
 	var sun := DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-42,-28,0); sun.light_energy = 1.0; vp.add_child(sun)
 	cam = Camera3D.new(); vp.add_child(cam); cam.position = Vector3(0,0,5)
-	if "g" in only:
-		scene(1800, 1350); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 1.08; cam.position.y = -0.06
-		words("Pistol", Vector3(-0.56, 0.44, 0), 0.0006); words("Rifle", Vector3(-0.56, 0.0, 0), 0.0006)
-		gun("standard_pistol", Vector3(-0.24, 0.33, 0)); gun("standard_pistol", Vector3(0.40, 0.33, 0), Vector3(22, 40, 0)); ruler(-0.6, 0.12, 50)
-		gun("standard_rifle", Vector3(0.19, -0.08, 0)); ruler(-0.6, -0.225, 120); gun("standard_rifle", Vector3(0.2, -0.36, 0), Vector3(22, 32, 0)); await shot("guns")
-	if "b" in only:                                             # the other side, bigger, for a look at every part
-		scene(1800, 1500); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 0.95
-		gun("standard_pistol", Vector3(-0.25, 0.3, 0), Vector3(20, 145, 0)); gun("standard_pistol", Vector3(0.4, 0.3, 0), Vector3(-35, 30, 0))
-		gun("standard_rifle", Vector3(-0.2, -0.05, 0), Vector3(20, 150, 0)); gun("standard_rifle", Vector3(0.2, -0.33, 0), Vector3(-30, 25, 0)); await shot("guns_back")
-	for set in [["r", "rifle", [["standard_rifle","two",192,"Carried"],["standard_rifle","over",215,"Over the shoulder"],["standard_rifle","aim",268,"Aimed"],["standard_rifle","aim",205,"Aimed"]]], ["p", "pistol", [["standard_pistol","one",240,"Arm down"],["standard_pistol_up","one",268,"Pointed"],["standard_pistol_up","one",205,"Pointed"]]]]:
-		if not set[0] in only: continue
-		for b in [["male_heavy", "farmer"], ["female_short", "villager"]]:
-			if a.size() > 3 and a[3] != b[0]: continue
-			scene(2200, 960); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 2.0; cam.position = Vector3(0, 0.84, 5)
-			for i in set[2].size():
-				var x: float = -1.65 + 1.1 * i; words(set[2][i][3], Vector3(x, -0.09, 0), 0.0014)
-				person(b[1], b[0], set[2][i][0], Vector3(x, 0, 0), set[2][i][2], set[2][i][1])
-			await shot(set[1] + "_" + b[0])
+	# Side on, from the left; from the right and above; from the left and below.
+	for v in [["g", "guns", Vector3.ZERO], ["b", "guns_right", Vector3(22, 150, 0)], ["u", "guns_under", Vector3(-30, 28, 0)]]:
+		if not v[0] in only: continue
+		scene(2200, 2000); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 2.64
+		for r in ALL:
+			gun(r[0], Vector3(r[2], r[3], 0), v[2])
+			if r[0] == "raider_bundle_gun": words(r[1], Vector3(-0.45, r[3], 0), 0.0012); continue
+			words(r[1], Vector3(r[2] - 0.12, r[3] + (0.13 if r[0] != "long_range_rifle" else 0.17), 0), 0.0012)
+		if v[0] == "g": ruler(-1.35, -1.22, 120); ruler(0.1, -1.22, 100)
+		await shot(v[1])
+	# In the hands: WHAT "h", then BODY and the guns' names: a row a gun, each hold side by side.
+	if "h" in only:
+		var guns := a[4].split(","); var who: String = "farmer" if a[3].begins_with("male") else "villager"
+		scene(2200, 960 * guns.size()); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 2.0 * guns.size(); cam.position = Vector3(0, 0.84 - 1.0 * (guns.size() - 1), 5)
+		for r in guns.size():
+			var holds: Array = [["","one",240,"Arm down"],["_up","one",268,"Pointed"],["_up","one",205,"Pointed"]] if "pistol" in guns[r] else [["","two",192,"Carried"],["","over",215,"Over the shoulder"],["","aim",268,"Aimed"],["","aim",205,"Aimed"]]
+			for i in holds.size():
+				var x := -1.65 + 1.1 * i; words(holds[i][3], Vector3(x, -0.09 - 2.0 * r, 0), 0.0014)
+				person(who, a[3], guns[r] + holds[i][0], Vector3(x, -2.0 * r, 0), holds[i][2], holds[i][1])
+			words(items[guns[r]]["name"], Vector3(0, 1.72 - 2.0 * r, 0), 0.0018)
+		await shot("hands_%s_%s" % [a[3], guns[0]])
+	# About game size: a person some 200 pixels tall, every gun carried and aimed (a pistol: arm down and pointed).
+	if "s" in only:
+		scene(1800, 560); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 560.0 / 118.0; cam.position = Vector3(0, -0.28, 5)
+		for i in ALL.size():
+			var id: String = ALL[i][0]; var x := -6.1 + 3.05 * (i % 5); var y := -2.3 * (i / 5)
+			var short := "pistol" in id
+			person("farmer" if a[3].begins_with("male") else "villager", a[3], id, Vector3(x - 0.75, y, 0), 240 if short else 192, "one" if short else "two")
+			person("farmer" if a[3].begins_with("male") else "villager", a[3], id + ("_up" if short else ""), Vector3(x + 0.55, y, 0), 268, "one" if short else "aim")
+			words(ALL[i][1], Vector3(x, y - 0.14, 0), 0.0032)
+		await shot("game_size_" + a[3])
 	quit()

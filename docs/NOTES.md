@@ -7019,6 +7019,49 @@ from the script. The board still says a 20 cm tube.
 - **Rifle**: 115 cm (the board gives no length), the cylinder in a stock 9 cm thick, 373 polygons. Aimed, 0% of its edge points
   are in the head on the masculine heavy and 0.4% on the feminine short, where it is drawn in 1.15 units (the check
   allows the test rifle 1.0): a shorter stock would help, but the tube in it needs about 34 cm.
-- **Weak spots**: over the shoulder, the hand is at the thickest of the stock, which comes through the fingers. With the arm
-  down, pistol A goes about 3 cm into the floor on a short body.
+- **Weak spots**: over the shoulder, the hand is at the thickest of the stock, which comes through the fingers (put right in
+  step 2). With the arm down, pistol A goes about 3 cm into the floor on a short body.
 - The pistol is shown pointed by the torch's rule (`raised`), the item turned to suit: a stand-in for aiming.
+
+## Guns, step 2: the handheld set (2026-12)
+
+Ten guns in `tools/guns/guns.py`, still not in any game file (step 3 of the plan: copying items between game files, so that
+they live in this one game's file and the editor stays generic). Lengths in cm, then polygons:
+
+| Gun | Long | Polygons | Told apart by |
+|---|---|---|---|
+| Small pistol | 24.5 | 376 | nothing past its ends, short grip |
+| Standard pistol | 42 | 455 | the 29 cm tube, underlever |
+| Grandpa's pistol | 42 | 481 | old-Bakelite brown furniture, primer bulb, vent, a lever on its right side |
+| Standard rifle | 115 | 349 | the under lever |
+| Standard rifle, side lever | 115 | 377 | the lever folded along the stock's right |
+| Grandpa's rifle | 112 | 508 | bare fins on the stock, brown furniture, bulb, vent |
+| Shotgun | 95 | 380 | short fat barrel, ribbed fore-end |
+| Long-range rifle | 135 | 714 | the second cylinder, telescope, bipod |
+| BAR | 120 | 658 | the second cylinder, bipod, stick, diamond cap |
+| Raider bundle gun | 67 | 650 | four cylinders, hopper, rust |
+
+The board gives no lengths for the long guns: they are ours. So is the fuel cap's place.
+
+- **The other cylinder of an opposed twin** is under the barrel, its narrow end at the breech: the one in the stock and it
+  meet at the receiver, as the board has them.
+- **The BAR's stick**: the board does not say where it goes. Three were made: lying along the barrel's left; up from the
+  breech; out of the left side. Up, it goes through the face aimed and over the shoulder. Out to the side, it meets the legs
+  in the two-handed carry, which lifts the gun to the chest and leaves the other hand 12 cm short of its place. Along the
+  barrel is clear in every hold.
+- **The raider gun's stock** is at the top of the bundle. At the bottom, 14% of the gun's edge points were in the head
+  aimed, for the aim puts the butt at the shoulder and the bundle above it was in the jaw; now 0.1%. Its hopper is on a
+  chute, ahead of the face.
+- **Over the shoulder, a thick end** (a rule for every item, both languages): the hand goes in to where the item is
+  under 2 units thick (SPEC.md 7.5). The nine old cases of the expected file did not move; a tenth and eleventh have a fat stock.
+- **On the twelve bodies**, each long gun carried, over the shoulder and aimed, each pistol pointed and over the shoulder:
+  aimed, palms within 0.22 units,
+  no gun drawn in more than 0.25 (1 cm), at most 1.2% of a gun's edge points in the head. Two leave the test's limits: the
+  raider gun on the masculine short body, whose other hand is 0.61 units (2.5 cm) from its place, its elbow all but
+  straight; and every long gun on the feminine slim, the main shoulder twisted 83 degrees (the check's limit is 82).
+- **Weak spots**: the raider gun over the shoulder has its hopper by the cheek, and in a bob on a short body. With a pistol,
+  arm down, as step 1. Long hair hides some of any gun over the shoulder.
+  At game size (a figure 200 pixels tall) the two standard rifles look the same, and only its brown grip tells Grandpa's
+  pistol from the standard one.
+- **Pictures that die with "Illegal instruction"** in a container: the software driver's shader cache was made on another
+  processor. Run with `MESA_SHADER_CACHE_DIR` set to an empty folder.

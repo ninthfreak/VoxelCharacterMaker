@@ -717,6 +717,9 @@ const OVER_HAND := 1.8           ## units the hand is above the hanging elbow
 const OVER_END := 2.2            ## units from the item's end to the hand
 const OVER_PAST := 8.0           ## a long item is held further in: the hand is within this many units
 const OVER_SHARE := 0.3          ## of this share of its length
+const OVER_THICK := 2.0          ## what is thicker both ways than this, a fist does not close round: the hand goes on in along
+const OVER_FIST := 1.2           ## the item, to the first place this far each way of which is thinner (none: it stays by the end)
+const OVER_STEP := 0.25
 ## By way of holding: degrees the elbow is bent at least, units the arm keeps from the torso, and where the search for the
 ## arm starts (_aim_arm's q): others end at the same arm, on every body.
 const HOLDS := {
@@ -894,6 +897,44 @@ static func raised_place(figure: LowpolyFigure, item: GarmentItem, side: String)
 		"goal": Vec64.v(x, sh[1] - ahead, sh[2] - UP_LOW * full), "way": Vec64.v(0.0, 0.0, 1.0)}
 
 
+## Where a hand that would hold an item h in from its end can close round it: h, or the first place further in, up to
+## `most`, that is thin enough (a gun with its cylinder in the stock is not, near its end).
+static func _thin_from(item: GarmentItem, way: int, up: float, end: float, into: float, h: float, most: float) -> float:
+	var shapes: Array = polygons(item, {})
+	var others: Array[int] = [(way + 1) % 3, (way + 2) % 3]
+	for n in (int((most - h) / OVER_STEP + 1e-9) + 1 if most > h else 1):
+		var mid := up * (end + into * (h + n * OVER_STEP))
+		var a := mid - OVER_FIST
+		var b := mid + OVER_FIST
+		var lo: Array[float] = [INF, INF]
+		var hi: Array[float] = [-INF, -INF]
+		for q in shapes:
+			var flat: PackedFloat64Array = q["pts"]
+			var count := flat.size() / 3
+			for c in count:
+				var u := 3 * c
+				var w := 3 * ((c + 1) % count)
+				if flat[u + way] > flat[w + way]:
+					var was := u
+					u = w
+					w = was
+				if flat[w + way] < a or flat[u + way] > b:
+					continue
+				var long := flat[w + way] - flat[u + way]
+				for j in 2:                                      # the piece of the edge under the hand
+					var from := flat[u + others[j]]
+					var to := flat[w + others[j]]
+					if long > 1e-9:
+						var slope := (to - from) / long
+						to = from + slope * (minf(b, flat[w + way]) - flat[u + way])
+						from += slope * (maxf(a, flat[u + way]) - flat[u + way])
+					lo[j] = minf(lo[j], minf(from, to))
+					hi[j] = maxf(hi[j], maxf(from, to))
+		if minf(hi[0] - lo[0], hi[1] - lo[1]) <= OVER_THICK:
+			return h + n * OVER_STEP
+	return h
+
+
 ## Where an item goes over the shoulder: as low_place, "way" the way it goes back, and "past" (over_shoulder).
 static func over_place(figure: LowpolyFigure, item: GarmentItem, side: String) -> Dictionary:
 	var line: Array = (item.grip if item.second_grip.is_empty() else item.second_grip)["position"]
@@ -917,7 +958,10 @@ static func over_place(figure: LowpolyFigure, item: GarmentItem, side: String) -
 	if from_grip > 0.0:
 		h = minf(h, from_grip)                                   # a sword's is by its end: not past it, onto the blade
 	var at := Vec64.v(float(line[0]), float(line[1]), float(line[2]))
-	at[way] = up * (hi - h if turned else lo + h)
+	var end := hi if turned else lo
+	var into := -1.0 if turned else 1.0
+	h = _thin_from(item, way, up, end, into, h, from_grip if from_grip > 0.0 else 0.5 * (hi - lo))
+	at[way] = up * (end + into * h)
 	var e := deg_to_rad(OVER_PITCH)
 	var w := deg_to_rad(OVER_YAW)
 	var d := Vec64.v(-cos(e) * sin(w), cos(e) * cos(w), sin(e))

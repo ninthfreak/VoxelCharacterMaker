@@ -600,7 +600,13 @@ BROOM = _item("Test broom", [
     _part("spin", "detail", (6.0, 2.4, 6.5), (0, 0, -10.6), sides=8, points=[[4, 16], [9, 12], [14, 5], [16, 0], [0, 0]])],
     grip=((0, 0, 2.0), (0, 0, 0)), second=(0, 0, 11.0))
 BROOM["shoulder_end"] = "bottom"
-CARRY_ITEMS = {"test_rifle": RIFLE, "test_broom": BROOM, "test_sword": HELD_ITEMS["test_sword"]}
+# A long gun with its cylinder in the stock, too thick at its end to close a hand round
+FAT_STOCK = _item("Test fat stock", [
+    _part("spin", "main", (2.2, 2.2, 8.1), (0.4, 0, -4.5), points=[[13, 0], [16, 1], [16, 7], [11, 10], [11, 16]]),
+    _part("box", "main", (2.0, 1.1, 3.5), (0, 0, 1.25)), _part("cylinder", "detail", (0.8, 0.8, 15.0), (-0.5, 0, 10.5)),
+    _part("box", "detail", (2.6, 0.95, 1.2), (2.3, 0, -1.45), (0, 14, 0))],
+    grip=((2.35, 0, -1.45), (0, -76, 0)), second=(0.25, 0, 5.4))
+CARRY_ITEMS = {"test_fat_stock": FAT_STOCK, "test_rifle": RIFLE, "test_broom": BROOM, "test_sword": HELD_ITEMS["test_sword"]}
 
 
 def lying(item, way):
@@ -632,6 +638,7 @@ BOTH = [("female_average", "R", "test_rifle"), ("female_average", "L", "test_bro
 # Over the shoulder (held.over_shoulder): as BOTH
 OVER = [("female_average", "R", "test_rifle"), ("female_average", "L", "test_broom"), ("male_heavy", "R", "test_sword"),
         ("male_short", "L", "test_sword"), ("female_slim", "R", "test_broom"), ("mix_30_85", "L", "test_rifle"),
+        ("female_average", "R", "test_fat_stock"), ("male_short", "L", "test_fat_stock"),
         ("female_average", "R", "test_rifle_lying"), ("male_heavy", "L", "test_broom_lying"), ("male_heavy", "R", "test_sword_lying")]
 
 
