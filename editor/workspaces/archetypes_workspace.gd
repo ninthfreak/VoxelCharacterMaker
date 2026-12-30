@@ -637,6 +637,7 @@ func rebuild() -> void:
 		_stale = true
 		return
 	_stale = false
+	_stance = stance()
 	var w := editor.game_file
 	people.clear()
 	var figures: Array = []
@@ -648,6 +649,8 @@ func rebuild() -> void:
 			var who := w.roll(archetype_id, first_number + i)
 			people.append(who)
 			var request := who.make_request(w)
+			if not request.held.is_empty():          # nobody else is built again for another pose
+				request.stance = _stance
 			var key := _person_key(request)
 			if not _figures.has(key):
 				_figures[key] = LowpolyAssembler.assemble(editor.library, request)

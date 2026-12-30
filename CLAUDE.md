@@ -148,7 +148,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   thighs in both hands, as in a dead lift; any held item can go over the shoulder in one hand
   (`GameCharacter.shoulder`), never only rifles. Each is one rule for every item and every body
   (`HeldItemShape.both_hands`, `over_shoulder`): the item is placed first, then the arms are found. An item is not turned
-  by hand to suit a carry.
+  by hand to suit a carry. Sitting and sneaking change the hold by themselves (`HeldItemShape.way_of`): on the lap (or
+  across the chest or upright, `GameCharacter.set_seated_hold`), and across the chest in a clip marked "high" on the
+  Animations tab, where nothing is over a shoulder (owner: not "a plausible way to hold something big while sneaking").
 - **Blocks** (owner, 2026-12; SPEC.md section 7.9): the game's world is made of blocks, each a shape of a few parts
   in a 1 m cell, made on the Blocks tab and exported as a `.glb` file each under PrismCraft's contract
   (`core/block_glb.gd`, whose validator is PrismCraft's, copied as it was). A block is a bare shape: shape and

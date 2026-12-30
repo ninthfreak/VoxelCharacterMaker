@@ -60,6 +60,9 @@ var torso: Array = []
 ## too, for picking, printing and checks, but not when only what is held was worked out (hung_only).
 var hung: Array = []
 var hung_only := false
+## What is worked out once a dressing and kept with it, the same in every copy: how the figure sits (HeldItemShape.seated).
+## Read and written under HeldItemShape's lock.
+var kept: Dictionary = {}
 ## the hands closed into fists (HeldItemShape.close_hand): "L", "R"
 var fists: Array[String] = []
 var warnings: Array[String] = []
@@ -151,6 +154,7 @@ func copy() -> LowpolyFigure:
 	c.held_pose = held_pose.duplicate()
 	c.torso = torso
 	c.hung = hung.duplicate()
+	c.kept = kept
 	c.fists = fists.duplicate()
 	c.warnings = warnings.duplicate()
 	return c

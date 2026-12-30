@@ -40,6 +40,9 @@ age, on a short body, under bangs, stubble and a mustache: age.py). Each lists t
 dress.py's order: corners, color, the item that made it, and whether it is drawn in its own color, unlit (the eye's
 white, iris, pupil and lashes).
 
+Seated and sneaking (held.py): a rifle and a broom, made standing and lying, on the lap, across the chest and upright, bare
+and in a skirt, in either hand; and the rifle aimed standing and seated.
+
 Marks (skin.py): the skin marks of seven figures, bare and dressed, with and without muscle lines, at each age that
 draws any, on each body type, a short body and one in between. Each lists the marks' polygons in dress.py's
 order: corners, color, the part of the skin under it, and the parts each corner follows.
@@ -635,31 +638,74 @@ OVER = [("female_average", "R", "test_rifle"), ("female_average", "L", "test_bro
 def carry_cases(rows, how):
     out = []
     for body_id, side, item_id in rows:
+        out.append(carried_as(how(figure_from_files(body_id, "round"), CARRY_ITEMS[item_id], side), body_id, side, item_id))
+    return out
+
+
+def carried_as(r, body_id, side, item_id):
+    item = CARRY_ITEMS[item_id]
+    return {"body": body_id, "head": "round", "side": side, "id": item_id, "item": item,
+            "pose": {k: [round(float(x), 4) for x in v] for k, v in r["pose"].items()},
+            "miss": round(r["miss"], 4), "past": round(r.get("past", 0.0), 4),
+            "joints": [round(float(v), 4) for v in r["joints"]],
+            "polygons": [{"points": [[round(float(x), 4) for x in v] for v in pts], "part": i, "role": role}
+                         for pts, i, role in hi.held_at(item, side, r["place"])]}
+
+
+# Seated, and sneaking (held.on_lap, across_chest, upright): (the hold, body, the hand it is held in, item, what is worn),
+# the skirt and the dress for the lap under them
+SEATED = [("lap", "female_average", "R", "test_rifle", []), ("lap", "male_heavy", "L", "test_broom", []),
+          ("lap", "male_short", "R", "test_broom_lying", []), ("lap", "female_slim", "R", "test_rifle_lying", [["skirt", "default"]]),
+          ("chest", "female_average", "R", "test_rifle", []), ("chest", "male_heavy", "L", "test_broom_lying", []),
+          ("chest", "female_heavy", "R", "test_broom", [["skirt", "default"]]),
+          ("sneaking", "female_average", "R", "test_broom", []), ("sneaking", "male_heavy", "L", "test_rifle", []),
+          ("sneaking", "male_short", "R", "test_rifle_lying", []),
+          ("upright", "female_average", "R", "test_rifle", []), ("upright", "male_short", "L", "test_broom", []),
+          ("upright", "male_heavy", "R", "test_broom_lying", [["skirt", "default"]])]
+
+
+def dressed_figure(body_id, worn, game_file):
+    """A figure as held.py asks for one that wears something."""
+    import dress as ld
+    bare = figure_from_files(body_id, "round")
+    if not worn:
+        return bare
+    look = ld.dress(figure_from_files(body_id, "round"), game_file, [tuple(w) for w in worn])
+    return {**bare, "bare": bare, "polys": look.polys, "cloths": look.cloths}
+
+
+def seated_hold(how, figure, item, side, tables):
+    import pose as ps
+    sitting = ps.from_game(tables["poses"]["sitting"]["parts"])
+    if how == "sneaking":
+        return hi.across_chest(figure, item, side)
+    return {"lap": hi.on_lap, "chest": hi.across_chest, "upright": hi.upright}[how](figure, item, side, sitting)
+
+
+def seated_cases(tables, game_file):
+    out = []
+    for how, body_id, side, item_id, worn in SEATED:
         item = CARRY_ITEMS[item_id]
-        r = how(figure_from_files(body_id, "round"), item, side)
-        out.append({"body": body_id, "head": "round", "side": side, "id": item_id, "item": item,
-                    "pose": {k: [round(float(x), 4) for x in v] for k, v in r["pose"].items()},
-                    "miss": round(r["miss"], 4), "past": round(r.get("past", 0.0), 4),
-                    "joints": [round(float(v), 4) for v in r["joints"]],
-                    "polygons": [{"points": [[round(float(x), 4) for x in v] for v in pts], "part": i, "role": role}
-                                 for pts, i, role in hi.held_at(item, side, r["place"])]})
+        r = seated_hold(how, dressed_figure(body_id, worn, game_file), item, side, tables)
+        out.append({"how": how, "worn": worn, **carried_as(r, body_id, side, item_id)})
     return out
 
 
 # Aimed (held.aimed): the rifle, held by its pistol grip.
 AIM_ITEMS = {"test_aim_rifle": RIFLE}
-# (body, the hand it is held in, item): on bare bodies with the round head
-AIM = [("female_average", "R", "test_aim_rifle"), ("male_short", "R", "test_aim_rifle"),
-       ("female_average", "L", "test_aim_rifle"), ("male_heavy", "R", "test_aim_rifle")]
+# (body, the hand it is held in, item, whether it sits): on bare bodies with the round head
+AIM = [("female_average", "R", "test_aim_rifle", False), ("male_short", "R", "test_aim_rifle", False),
+       ("female_average", "L", "test_aim_rifle", False), ("male_heavy", "R", "test_aim_rifle", False),
+       ("female_average", "R", "test_aim_rifle", True), ("male_heavy", "L", "test_aim_rifle", True)]
 
 
 def aim_cases():
     out = []
-    for body_id, side, item_id in AIM:
+    for body_id, side, item_id, sits in AIM:
         item = AIM_ITEMS[item_id]
-        r = hi.aimed(figure_from_files(body_id, "round"), item, side)
+        r = hi.aimed(figure_from_files(body_id, "round"), item, side, sits)
         A, t = r["item"]
-        out.append({"body": body_id, "head": "round", "side": side, "id": item_id, "item": item,
+        out.append({"body": body_id, "head": "round", "seated": sits, "side": side, "id": item_id, "item": item,
                     "pose": {k: [round(float(x), 4) for x in v] for k, v in r["pose"].items()},
                     "miss": [round(m, 4) for m in r["miss"]], "off": round(r["off"], 4), "draw": round(r["draw"], 4), "slide": round(r["slide"], 4),
                     "thumb": r["thumb"], "item_turn": [round(float(x), 6) for x in np.asarray(A).flatten()],
@@ -798,7 +844,7 @@ def data(tables, game_file=None):
             "note": "Generated by lowpoly/expected.py from assets/lowpoly/ and the game's test poses; regenerate rather "
                     "than hand-edit. Each case: the body file's corners, then the head file's (raised onto the neck), "
                     "posed; x across, y depth, z up.",
-            "cases": cases(tables), "animations": animations(tables), "standing": standing(tables), "held": held_cases(), "both_hands": carry_cases(BOTH, hi.both_hands), "over_shoulder": carry_cases(OVER, hi.over_shoulder), "aimed": aim_cases(), "fists": fist_cases(), "carried": carried_cases(), "glasses": glasses_cases(tables), "masks": mask_cases(tables)}
+            "cases": cases(tables), "animations": animations(tables), "standing": standing(tables), "held": held_cases(), "both_hands": carry_cases(BOTH, hi.both_hands), "over_shoulder": carry_cases(OVER, hi.over_shoulder), "seated": seated_cases(tables, game_file), "aimed": aim_cases(), "fists": fist_cases(), "carried": carried_cases(), "glasses": glasses_cases(tables), "masks": mask_cases(tables)}
     if game_file is not None:
         d["dressed"] = dressed(tables, game_file)
         d["faces"] = faces(tables, game_file)
@@ -817,4 +863,4 @@ if __name__ == "__main__":
     with open(OUT, "w") as fh:
         json.dump(d, fh, separators=(",", ":"))
     print(f"{os.path.relpath(OUT)}: {len(d['cases'])} posed figures, {len(d['dressed'])} dressed, {len(d['faces'])} faces, "
-          f"{len(d['marks'])} figures' skin marks, {len(d['animations'])} animations sampled, {len(d['held'])} held items, {len(d['both_hands'])} carried in both hands, {len(d['over_shoulder'])} over the shoulder, {len(d['aimed'])} aimed, {len(d['fists'])} fists, {len(d['carried'])} carried, {len(d['glasses'])} pairs of glasses, {len(d['masks'])} masks")
+          f"{len(d['marks'])} figures' skin marks, {len(d['animations'])} animations sampled, {len(d['held'])} held items, {len(d['both_hands'])} carried in both hands, {len(d['over_shoulder'])} over the shoulder, {len(d['seated'])} seated or sneaking, {len(d['aimed'])} aimed, {len(d['fists'])} fists, {len(d['carried'])} carried, {len(d['glasses'])} pairs of glasses, {len(d['masks'])} masks")

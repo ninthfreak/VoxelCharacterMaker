@@ -43,6 +43,7 @@ var _spots: SpotsPanel = null
 ## The spot chosen on the Spots page ("": none).
 var spot_name := ""
 var _person_figure: LowpolyFigure = null
+var _sitter: LowpolyFigure = null                    # the same, holding what it holds as it does when it sits
 var _person_key := ""
 ## The piece chosen on the Pieces page ("": the body), and how far it is being tried (degrees, or units for a slide).
 var piece_name := ""
@@ -414,6 +415,7 @@ func rebuild() -> void:
 	stage.part_moves = ObjectShape.part_moves(it, values)
 	stage.spot = ObjectShape.spot_index(it, spot_name)
 	stage.person = _person() if stage_mode() == ItemStage.Mode.SPOTS else null
+	stage.sitter = _sitter if stage.person != null else null
 	var colors := {}
 	for role in it.roles:
 		colors[role] = editor.game_file.tones_for(it.id, held.palette, role)[1]
@@ -430,6 +432,10 @@ func _person() -> LowpolyFigure:
 	if key != _person_key or _person_figure == null:
 		var dressed := LowpolyAssembler.dress(editor.library, request)
 		_person_figure = null if dressed.is_empty() else LowpolyAssembler.face_on(editor.library, dressed, request)
+		_sitter = _person_figure
+		if _person_figure != null and not request.held.is_empty():
+			request.stance = HeldItemShape.SEATED
+			_sitter = LowpolyAssembler.face_on(editor.library, dressed, request)
 		_person_key = key
 	return _person_figure
 

@@ -6863,7 +6863,7 @@ code before):
   up again.
 - Left: an item about as long as it is wide, made lying, may be taken as long the other way.
 
-**9, mocked up, waiting for the owner's pick** (nothing built; the feminine average in a skirt and the masculine heavy, a rifle and
+**9, mocked up** (the feminine average in a skirt and the masculine heavy, a rifle and
 a broom). Sitting: A across the lap, B across the chest, C upright on the floor beside the knee in one hand, D over the shoulder
 (works today). Sneaking: B or D. Aiming seated: the waist turns 75 or 45 degrees, and the hips and legs stay.
 - The lap has to be measured on the posed figure with its skirt: a skirt is hanging cloth (`LowpolyCloth.posed`), not among the
@@ -6871,6 +6871,28 @@ a broom). Sitting: A across the lap, B across the chest, C upright on the floor 
 - A: the heavy body's arms are nearly straight with a broom, its palms 0.34 units short, the broom by the knees.
 - B: a broom's bristles reach down beside the seat, to a little under the floor. A bench wider than the person would be in the way.
 - Every other palm is within 0.01 units of its place, each joint within the reach the carries keep to.
+
+**9, built** (owner: "They all look good, except omit Sneaking D because it doesn't seem like a plausible way to hold something
+big while sneaking"). SPEC.md 7.5, "Sitting and sneaking". Aimed as it sits is the 45 degree turn.
+- On the twelve key bodies, bare and in a skirt, a rifle and a broom: 180 checks. Palms within 0.2 units, joints within reach,
+  at most 1 edge point in 50 inside the body.
+- Short bodies needed care: their arms fell up to 3 units short of the lap, and the rifle across the chest, lifted clear of the
+  lap, came up into the face. The arms' reach now bounds each place, and across the chest the middle between the hands is never
+  above the shoulders.
+- The skin marks are left out of the measuring: a mark 0.02 units thick turned an arm 6 degrees in Python and not in Godot.
+- Milliseconds in Godot (a container's processor), the first time and again: lap 13 and 6, chest 30 and 8, sneaking 30 and 5,
+  upright 25 and 6, aimed seated 1180 and 3 (standing 960 and 3). The seated figure is measured once a dressing, 12.
+- Editor: a figure in the Sitting pose, in a clip and on an object's seat holds its things so, on every tab. No control for
+  across the chest or upright: they are the game's to ask for.
+
+Weak spots, left:
+- Across the chest, seated, in a skirt: the rifle's grip grazes the skirt on some bodies (at most 1 edge point in 90).
+- The arms go from one hold to the next at once, with no movement between.
+- The first aim as it sits comes about a second after it is asked for, as the first standing (`prepare_holds` while it sits).
+- A clip that is itself a sitting clip (none yet) holds things as standing or, set High, across the chest; not on the lap.
+- Short and heavy bodies aim with the rifle at the top of the chest, not under the cheek, sitting as standing (4zzzzv).
+- A game file saved before has its own copies of the starter clips, not marked High: it is set there on the tab, on the four sneaks.
+- A bench wider than the person: a long item held low goes over its ends, or into its armrests.
 
 ## 4zzzzzzzzzzzzzzzzzzzzzzzzzzz. Longer strides (owner, 2026-12)
 

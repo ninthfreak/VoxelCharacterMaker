@@ -63,6 +63,7 @@ against the Python corner by corner.
 | Clips played by Godot's own `AnimationTree`: worked out ahead as Godot animations, no script while a character moves | done (`runtime/clip_baker.gd`, `runtime/rig_animator.gd`; `SPEC.md` 9.1) |
 | Characters built on another thread while the game goes on: 3 to 5 ms of the main thread a person, where it was about 200 | done (`GameCharacter.setup_later`, `runtime/figure_builder.gd`; `SPEC.md` 9.1) |
 | Held and carried items hung on their bones, one mesh for everybody with the same one; the hands a mesh of their own: about 3 ms to take something, where it was about 28 | done (`GameCharacter.hold`, `hold_later`, `aim_later`, `prepare_holds`; `SPEC.md` 9.1) |
+| What is held in both hands follows what the character does: low across the thighs, on the lap when it sits (or across the chest, or upright), across the chest when it sneaks; aimed as it sits, the waist turns | done (`GameCharacter.set_seated_hold`; the Animations tab's "In both hands"; `SPEC.md` 7.5) |
 | One thing put on or taken off in play, a mask and glasses too, while the walk goes on: 4 to 8 ms of the main thread | done (`GameCharacter.put_on_later`, `take_off_later`, `set_mask_later`, `set_glasses_later`; `SPEC.md` 9.1) |
 | Characters take the game's light: sun, shade, shadows and lamps; the editor and portraits keep the studio light | done (`GameCharacter.world_light`; `SPEC.md` 9.1) |
 | Characters blink by themselves, each in its own time; `blinks = false` turns it off for one | done (`GameCharacter.blinks`; `SPEC.md` 9.1) |

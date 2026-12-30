@@ -40,6 +40,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_bringing_in(t, ed)
 	_changing(t, ed)
 	_strides(t, ed)
+	_in_both_hands(t, ed)
 	_undone(t, ed)
 	_moments(t, ed)
 	_removing(t, ed)
@@ -134,7 +135,7 @@ static func _as_met(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(TestMotion._pose_apart(before, ws.view.lowpoly_rig.current_pose()) > 0.5, "the figure moves as the clip plays")
 	var reach := true
 	var out_of_reach := ""
-	for control in [ws._bring, ws._list, ws._id_box, ws._name, ws._loop_box, ws._facing_pick, ws._moves_pick,
+	for control in [ws._bring, ws._list, ws._id_box, ws._name, ws._loop_box, ws._facing_pick, ws._moves_pick, ws._hands_pick,
 			ws._remove, ws._body_button, ws._play_button, ws._watch_pick, ws._moment_name, ws._delete_moment, ws._timeline]:
 		if not _reachable(ed, control):
 			reach = false
@@ -326,6 +327,51 @@ static func _strides(t: TestReport, ed: CharacterEditor) -> void:
 	MotionClips.remove("stroll")
 	ws.refresh()
 	TestEditor._lay_out(ws)
+
+
+static func _in_both_hands(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("animations tab: how things are carried in a clip")
+	var ws := ed.animations
+	var pick := ws._hands_pick
+	var who := ed.current_character()
+	var had := [who.right_hand_id, who.left_hand_id]
+	var c: Dictionary = TestReport.expected_file("res://tests/lowpoly_expected.json")["both_hands"][0]
+	ed.game_file.add_item(GarmentItem.from_json("carried_here", c["item"], GarmentItem.HELD))
+	who.right_hand_id = "carried_here"
+	who.left_hand_id = ""
+	ws.mark_stale()
+	var pose := func() -> Dictionary: return ws.view.lowpoly_rig.figure.held_pose
+	t.check(_click_row(ed, ws, "Walk") and pick.disabled and pick.tooltip_text == AnimationsWorkspace.BUILT_IN
+		and Workspace.option_value(pick) == "low", "a built-in clip's cannot be set, and the menu says why")
+	var low: Dictionary = pose.call()
+	_click_row(ed, ws, "Parade")
+	t.check(not pick.disabled and pose.call() == low and low.size() == 6, "low, unless it is set")
+	t.check(TestArchetypeEditor._choose(ed, pick, "high") and Animations.clip("march").get("high", false)
+		and _clip_text("march").contains("\"high\": true") and pose.call() != low and ws.playing(),
+		"High: kept in the clip, and the figure shown carries its rifle so", "%s" % [pose.call().keys()])
+	var high: Dictionary = pose.call()
+	_click_row(ed, ws, "Walk")
+	var walking: Dictionary = pose.call()
+	_click_row(ed, ws, "Parade")
+	t.check(walking == low and pose.call() == high, "another clip: low again; and back: high")
+	TestArchetypeEditor._key(ed, KEY_Z, true)
+	t.check(Workspace.option_value(pick) == "low" and pose.call() == low and not _clip_text("march").contains("\"high\""), "Ctrl+Z: low")
+	TestArchetypeEditor._choose(ed, pick, "high")
+	ws.bring_in(PackedStringArray([ProjectSettings.globalize_path(WORK) + "/march.dae"]))
+	t.check(Animations.clip("march").get("high", false), "its motion file brought in again keeps it")
+	TestArchetypeEditor._choose(ed, pick, "low")
+	TestArchetypeEditor._choose(ed, ws._pose_pick, Poses.SITTING)
+	var lap: Dictionary = pose.call()
+	t.check(lap != low and lap.size() == 6, "the Sitting pose chosen above: on the lap")
+	ed.show_tab("Character")
+	t.check(ed._current().view.lowpoly_rig.figure.held_pose == lap, "on the Character tab too")
+	TestArchetypeEditor._choose(ed, ed._current()._pose_pick, Poses.REST)
+	t.check(ed._current().view.lowpoly_rig.figure.held_pose == low, "and at rest, across the thighs")
+	_open_tab(ed, "Animations")
+	who.right_hand_id = had[0]
+	who.left_hand_id = had[1]
+	ed.game_file.items.erase("carried_here")
+	ws.mark_stale()
 
 
 ## Where a time is on the timeline: on the ruler (row -1), the moments' row (0) or the feet's (1).

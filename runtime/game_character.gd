@@ -37,6 +37,10 @@ extends Node3D
 ##   hold_later, aim_later, shoulder_later   without a wait: `held` is sent when it is in the hands
 ##   aim(true)                         aim what is held in both hands (a rifle) at what is straight ahead of where
 ##                                    the character stands; aim(false) carries it again
+##   set_seated_hold("upright")       how it holds what is held in both hands when it sits: "lap" (by itself), "chest" or
+##                                    "upright" (standing on the floor, in one hand)
+##   An item held in both hands follows what the character does by itself: low across the thighs, on the lap when it sits,
+##   across the chest in a clip that carries things high (sneaking; the Animations tab), where nothing is over a shoulder
 ##   sit_on(spot)                     sit on an object's seat: the character is put under the spot's node (the
 ##                                    .glb's; ObjectGlb), so it moves with the object, facing the spot's way, in the
 ##                                    Sitting pose, its thighs on the seat whatever its size (ObjectShape.seat_point)
@@ -52,7 +56,7 @@ extends Node3D
 ## A figure is there: built, dressed, or with a mask or glasses on or off, at once or by a _later call. Not for a new face,
 ## nor for something in a hand. What a handler does to this character at once (hold, put_on) is not told of again.
 signal built
-## What was asked for with hold_later, aim_later or shoulder_later is in the hands.
+## What was asked for with hold_later, aim_later, shoulder_later or set_seated_hold is in the hands.
 signal held
 ## A moment in a clip this character plays: "foot_L" or "foot_R" as a foot comes down (worked out for every clip), or one
 ## the clip has by name ("hit"). For a sound, dust, a shot (RigAnimator.moment).
@@ -92,6 +96,10 @@ var definition: CharacterDef = null
 var aiming := false
 ## The hands ("R", "L") whose item is carried over the shoulder (shoulder).
 var shouldering: Array[String] = []
+## How it holds what is held in both hands when it sits (set_seated_hold): one of HeldItemShape.SEATED_HOLDS.
+var seated_hold: String = HeldItemShape.LAP
+## The clip whose end it stands in, or was stopped in; "" while one plays or it is in a pose.
+var _ended_in := ""
 var lids: String = EyeLids.DEFAULT
 var mouth: String = Mouths.DEFAULT
 ## Where the eyes look beyond what the lids say (CharacterRequest.look).
@@ -132,7 +140,7 @@ const FACES_KEPT := 64
 ## The hands' meshes made so far for this dressing: which are closed, flat or smooth -> ArrayMesh.
 var _hands: Dictionary = {}
 var _hands_of: Array = []
-var _shown_held: Array = [[], [], false]             # what the figure shown holds, carries, aims (_shown_request)
+var _shown_held: Array = [[], [], false, HeldItemShape.STANDING, HeldItemShape.LAP]             # what the figure shown holds, carries, aims (_shown_request)
 var _prepare: Array = []                             # prepare_holds' calls, asked before there was a figure
 ## Animations.cycle_travel's answers for the dressing they were worked out on (_dressed: the legs)
 var _travels: Dictionary = {}
@@ -327,10 +335,12 @@ func set_look(rows: float) -> void:
 func set_pose(p_pose: String) -> void:
 	pose = p_pose
 	animation = ""
+	_ended_in = ""
 	if animator != null:
 		animator.stop()
 	if rig != null and rig.body_figure() != null:
 		rig.apply_pose(pose)
+	_hold_as_it_stands()
 
 
 ## Sit on a seat of an object (a spot's node in its .glb): put under it, facing its way, in the Sitting pose, with
@@ -377,6 +387,8 @@ static func prepare_clips(ids: Array = []) -> void:
 func play(clip_name: String, crossfade: float = 0.2) -> void:
 	if animator == null or animator.play(clip_name, crossfade):      # (before setup nobody knows which there are)
 		animation = clip_name
+		_ended_in = ""
+		_hold_as_it_stands()
 
 
 ## Play an animation on some of the body only, over whatever it is doing (a walk, a pose, sitting), blending in and out:
@@ -424,6 +436,8 @@ func cycle_travel(clip_name: String) -> Vector2:
 
 ## Stop the animation; the figure keeps the pose it has.
 func stop() -> void:
+	if not animation.is_empty():
+		_ended_in = animation
 	animation = ""
 	if animator != null:
 		animator.stop()
@@ -498,14 +512,49 @@ func is_shouldering(side: String = RegionMap.SIDE_RIGHT) -> bool:
 ## How what a hand holds is held (HeldItemShape.way_of); "" with nothing in it.
 func _way_held(side: String) -> String:
 	var it := game_file.item(held_in(side)) if game_file != null else null
-	return HeldItemShape.way_of(it, aiming, shouldering.has(side)) if it != null else ""
+	return HeldItemShape.way_of(it, aiming, shouldering.has(side), _stance(), seated_hold) if it != null else ""
+
+
+## What it is doing, as far as holding goes (CharacterRequest.stance): the clip that plays, or that it stands in the end
+## of, says; else its pose.
+func _stance() -> String:
+	return Animations.stance_of(animation if not animation.is_empty() else _ended_in, pose)
+
+
+## It sits, stands or plays another clip: what it holds is held as that has it. Never a wait: a hold that is new to this
+## body is worked out on another thread, and the item is held as before meanwhile (prepare_holds does it ahead).
+func _hold_as_it_stands() -> void:
+	if definition == null or _shown_held[3] == _stance():
+		return
+	var was := _shown_request().stance
+	for side in [RegionMap.SIDE_RIGHT, RegionMap.SIDE_LEFT]:
+		var it := game_file.item(held_in(side)) if game_file != null else null
+		if it != null and _way_held(side) != HeldItemShape.way_of(it, aiming, shouldering.has(side), was, seated_hold):
+			_work_out_holds()
+			return
+	_shown_held[3] = _stance()
+
+
+## How it holds what is held in both hands when it sits: on its lap ("lap", as it does by itself), across its chest
+## ("chest"), or standing on the floor beside it in the one hand ("upright"). Without a wait, as hold_later. It is
+## remembered while it stands. False, and nothing changed, for another word.
+func set_seated_hold(how: String) -> bool:
+	if not how in HeldItemShape.SEATED_HOLDS:
+		push_error("no way of holding seated '%s'" % how)
+		return false
+	if seated_hold != how:
+		seated_hold = how
+		if _stance() == HeldItemShape.SEATED:
+			_change_later()
+	return true
 
 
 ## Aim what this character holds in both hands, or carry it again (false): HeldItemShape.aimed. The figure turns
 ## its hips sideways and its head back, so that the item points straight ahead of where the node faces (-y in the
 ## figure's axes), level; the arms hold it through every pose, as they carry it. The first aim with an item on a body
 ## takes a moment (about a second) and is kept: prepare_holds does it ahead, aim_later without a wait. Holding nothing
-## in both hands it does nothing but remember it, for the next item held so. Returns whether an item is aimed now.
+## in both hands it does nothing but remember it, for the next item held so. Seated, the waist turns instead of the hips.
+## Returns whether an item is aimed now.
 func aim(on: bool = true) -> bool:
 	if aiming != on:
 		aiming = on
@@ -521,9 +570,10 @@ func aim_later(on: bool = true) -> void:
 		_change_later()
 
 
-## Work out ahead, on another thread, how this body holds these items (ids; none given: what it holds now): in both hands
-## and aimed, an item held in both, and over the shoulder, so that hold, aim and shoulder are at once from then on. When
-## somebody is given a rifle, say.
+## Work out ahead, on another thread, how this body holds these items (ids; none given: what it holds now): in both hands,
+## aimed, sneaking and sitting, an item held in both, and over the shoulder, so that hold, aim and shoulder are at once from
+## then on, and sitting down with it. When somebody is given a rifle, say. (Aimed as it sits, about a second's work: only
+## while it sits.)
 func prepare_holds(item_ids: Array = [], side: String = RegionMap.SIDE_RIGHT) -> void:
 	if not _can_change():
 		if not _prepare.has([item_ids, side]):
@@ -539,7 +589,13 @@ func prepare_holds(item_ids: Array = [], side: String = RegionMap.SIDE_RIGHT) ->
 	for w in wanted:
 		if w[0] == null:
 			continue
-		for way in [HeldItemShape.way_of(w[0], false, false), HeldItemShape.way_of(w[0], true, false), HeldItemShape.OVER_SHOULDER]:
+		var ways := [HeldItemShape.OVER_SHOULDER]
+		for stance in [HeldItemShape.STANDING, HeldItemShape.HIGH, HeldItemShape.SEATED]:
+			for aims in ([false, true] if stance in [HeldItemShape.STANDING, _stance()] else [false]):
+				var one := HeldItemShape.way_of(w[0], aims, false, stance, seated_hold)
+				if not one in ways:
+					ways.append(one)
+		for way in ways:
 			if not HeldItemShape.is_solved(_dressed[0], w[0], w[1], way):
 				job.holds.append([w[0], w[1], way])
 	if job.holds.is_empty():
@@ -551,7 +607,8 @@ func prepare_holds(item_ids: Array = [], side: String = RegionMap.SIDE_RIGHT) ->
 
 ## Whether an item held in both hands is aimed now.
 func is_aiming() -> bool:
-	return HeldItemShape.AIMED in [_way_held(RegionMap.SIDE_RIGHT), _way_held(RegionMap.SIDE_LEFT)]
+	return [_way_held(RegionMap.SIDE_RIGHT), _way_held(RegionMap.SIDE_LEFT)].any(func(way: String) -> bool:
+		return way in [HeldItemShape.AIMED, HeldItemShape.AIMED_SEATED])
 
 
 ## Empty a hand ("R" or "L").
@@ -575,7 +632,7 @@ func _held_changed() -> void:
 	if waiting and not _job.holds.is_empty():        # hold_later's: what it was for is here
 		_job = null
 	var request := _request()
-	_shown_held = [request.held, request.carried, request.aiming]
+	_shown_held = [request.held, request.carried, request.aiming, request.stance, request.seated_hold]
 	var held := LowpolyAssembler.held_alone(_dressed, request)
 	_warn(held)
 	if not is_same(_hands_of, _dressed):
@@ -619,6 +676,10 @@ func _hands_name(of: LowpolyFigure) -> String:
 
 func _change_later() -> void:
 	_held_later = true
+	_work_out_holds()
+
+
+func _work_out_holds() -> void:
 	if definition == null or not _can_change() or (waiting and _job.holds.is_empty()):
 		return                                       # whoever is on the way will have it
 	var job := FigureBuilder.Job.new()
@@ -640,7 +701,7 @@ func _change_later() -> void:
 func take_holds(job: FigureBuilder.Job) -> void:
 	if _job == job:
 		_job = null
-		_change_later()
+		_work_out_holds()
 	elif waiting and not _job.holds.is_empty() and _job.holds.all(func(h: Array) -> bool:
 			return HeldItemShape.is_solved(_dressed[0], h[0], h[1], h[2])):
 		_held_changed()                              # prepare_holds came to it first
@@ -866,6 +927,8 @@ func _request() -> CharacterRequest:
 	request.mouth = mouth
 	request.look = look
 	request.aiming = aiming
+	request.stance = _stance()
+	request.seated_hold = seated_hold
 	for h in request.held:
 		if shouldering.has(String(h["side"])):
 			h["over"] = true
@@ -878,6 +941,8 @@ func _shown_request() -> CharacterRequest:
 	request.held = _shown_held[0]
 	request.carried = _shown_held[1]
 	request.aiming = _shown_held[2]
+	request.stance = _shown_held[3]
+	request.seated_hold = _shown_held[4]
 	return request
 
 
@@ -923,7 +988,7 @@ func take_built(job: FigureBuilder.Job) -> void:
 	var changed := CharacterRequest.differences(job.request, _request())
 	if changed.any(func(n: String) -> bool: return not n in ["lids", "mouth", "look"]):
 		if not changed.all(func(n: String) -> bool: return n in ["lids", "mouth", "look", "held", "carried", "aiming",
-				"mask", "glasses"]):
+				"stance", "seated_hold", "mask", "glasses"]):
 			job.dressed = []
 		FigureBuilder.add(job)
 		return
@@ -965,7 +1030,7 @@ func _show(request: CharacterRequest, job: FigureBuilder.Job = null, face: Array
 	var made := job.figure if job != null else LowpolyAssembler.face_on(library(), _dressed, request)
 	_warn(made)
 	_make_rig()
-	_shown_held = [request.held, request.carried, request.aiming]
+	_shown_held = [request.held, request.carried, request.aiming, request.stance, request.seated_hold]
 	var face_of := [_dressed, [LowpolyAssembler.face_key(request), request.mask, request.glasses]]
 	if _faces_of.is_empty() or not is_same(face_of[0], _faces_of[0]) or face_of[1] != _faces_of[1]:
 		_faces = {}
@@ -1002,3 +1067,4 @@ func _show(request: CharacterRequest, job: FigureBuilder.Job = null, face: Array
 func _on_finished(clip_name: String) -> void:
 	if clip_name == animation:
 		animation = ""                                # it holds its last pose, and is not played again
+		_ended_in = clip_name

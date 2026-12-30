@@ -116,6 +116,7 @@ var part_moves: Dictionary = {}
 var spot := -1
 ## Who stands and sits at the spots (the character as the other tabs show it, dressed): null, nobody.
 var person: LowpolyFigure = null
+var sitter: LowpolyFigure = null    ## the same person, on a seat
 ## The object's clip being keyed (Mode.CLIP; ObjectClips), edited in place, and the time keyed at (the playhead): a
 ## part of a piece dragged moves the piece, and that is a key for it there. {}: no clip.
 var clip: Dictionary = {}
@@ -1725,7 +1726,6 @@ func _place_people() -> void:
 			var rig := LowpolyRig.new()
 			holder.add_child(rig)
 			_people.add_child(holder)
-			rig.build(person)
 	for i in count:
 		var s: Dictionary = item.spots[i]
 		var holder := _people.get_child(i) as Node3D
@@ -1733,6 +1733,7 @@ func _place_people() -> void:
 		var seat := String(s["kind"]) == ObjectShape.SEAT
 		var pose := Poses.SITTING if seat else Poses.REST
 		if String(rig.get_meta("pose", "")) != pose:
+			rig.build(sitter if seat and sitter != null else person)
 			rig.apply_pose(pose)
 			rig.set_meta("pose", pose)
 		var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(float(s["facing"]))), to_view(ObjectShape.place_of(s)))

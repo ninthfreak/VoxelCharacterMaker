@@ -1153,12 +1153,30 @@ what the character is doing. Aiming comes first: an aimed item is over the shoul
   further from it (a sword's point); its underside is down (`long_way`).
 - An item too short to rest on the shoulder is held so all the same, and the figure warns.
 
-**Both carries**: the item is put in its place first, from the body and what is worn, and the arm is then found that
+**Sitting and sneaking** (owner, 2026-12, of the mock-ups: "They all look good, except omit Sneaking D because it doesn't
+seem like a plausible way to hold something big while sneaking"). What hangs across the thighs goes through them when they
+come up, so an item held in both hands follows what the character does, by itself (`HeldItemShape.way_of`):
+- **Sitting** (the Sitting pose, `sit_on`), one of three ways: **on the lap**, level, as low as the thighs and what is worn
+  on them let it lie, unless the game asks for another (`GameCharacter.set_seated_hold("chest")`, `"upright"`, `"lap"`);
+  **across the chest**, going up 40 degrees to the other side, close in front, clear of the lap; or **upright**, standing on
+  the floor beside the leg in the one hand, the other arm free. Over the shoulder is as it is standing.
+- **Sneaking**: across the chest, whatever was asked for. Nothing is over a shoulder then; it goes back up afterward. A clip
+  says that things are carried high in it (`"high": true` in its file; "In both hands" on the Animations tab, section 8); the
+  four starter sneaks do. A clip that ends, or is stopped, keeps its hold until something else begins.
+- **Aimed as it sits**: the waist turns 45 degrees, the hips and legs stay on the seat.
+- **It never waits**: a hold that is new to a body is worked out on another thread, and the item is held as before for the
+  moment (`prepare_holds` has them ready). The hold changes at once then; the arms do not move from one to the other.
+- The lap is measured on the figure in the Sitting pose, with its clothes and hanging cloth, once a dressing. An item held in
+  one hand is held the same whatever the character does. None of this is kept with a character.
+- `lowpoly/held.py` `on_lap`, `across_chest`, `upright`; `check.py` tries a rifle and a broom each way on the twelve key
+  bodies, bare and in a skirt.
+
+**All the carries**: the item is put in its place first, from the body and what is worn, and the arm is then found that
 holds it there: a damped least-squares search over the shoulder (forward, out, twist), the elbow, the forearm's twist and
 the wrist's two bends. **The wrist only bends and never twists** (owner, 2026-12: "the wrists and/or elbows are twisted
 into painful looking angles"; NOTES 4zzzzv), and each joint is kept within a person's reach: the wrist bent at most 25
 degrees toward or away from the thumb, the forearm twisted at most 85, the shoulder at most 80; the arm is kept clear of
-the torso. It is worked out once, standing, and the arms hold it in every pose: the figure keeps the angles of the arms
+the torso. It is worked out once, and the arms hold it in every pose the hold is for: the figure keeps the angles of the arms
 that hold as its held pose, which replaces the pose's own (`LowpolyFigure.held_pose`). A palm more than 0.25 units from
 where it holds the item makes the figure warn (`HeldItemShape.SHORT_OF_GRIP`).
 - `lowpoly/held.py` `both_hands`, `over_shoulder`; the same in `HeldItemShape`, checked against them to 0.01 degrees;
@@ -1888,13 +1906,14 @@ Features (roughly in priority order):
     again replaces its clip and keeps its name. A file named as a built-in clip, or as another file's clip is
     ("idle.dae" beside "idle (2).dae"), gets a number ("idle_2", "Idle 2").
     A file that cannot be fitted is left out, and the line under the button says which and why.
-  - **A clip has six things to set**: its Name (what the editor shows; the id, shown beside "The game plays it
+  - **A clip has seven things to set**: its Name (what the editor shows; the id, shown beside "The game plays it
     as", does not change), Loops (found from whether the file ends where it starts; a box to tick if that guess is
     wrong), Facing ("As its file has it" or "Hips ahead": many motion files hold a stance, the hips turned and the
     head ahead, and some travel sideways, so the file's facing is kept unless the owner says otherwise),
     Strides (below),
     Over another (what it moves when the game plays it over another clip: the upper body, the left arm or the right arm;
-    choosing one shows it over a walk), and its moments (below). Undo reaches each of these. Remove asks first: a clip
+    choosing one shows it over a walk), In both hands (what is held in both is carried low, across the thighs, or high,
+    across the chest, while it plays: section 7.5; the figure shown does so with what it holds), and its moments (below). Undo reaches each of these. Remove asks first: a clip
     brought in or removed is not undone.
   - **Strides** (owner, 2026-12, who approved the look from a video): As recorded, or 20, 40, 60 or 80% longer. The legs are
     short, so at the recorded length a walk and a run looked right only at 1 and 2.5 m/s, too slow to play; longer strides
@@ -2222,7 +2241,7 @@ body. The fit makes no shape, so it has no Python twin, and `lowpoly/` does not 
 from a game file, through the same assembler as the editor, and shows it with a LowpolyRig. It changes the expression
 (eyelids, mouth, where the eyes look) by swapping the face's own small mesh and nothing else (section 9.1), a pose, an animation (`play`), the clothes worn, or what it holds
 (`hold`, `release`; for that node only: the game file is not changed), whether an item held in both hands is aimed
-(`aim(true)`, `aim(false)`) and whether what a hand holds is over the shoulder (`shoulder(true, "R")`; section 7.5). The library of bodies and heads, and a game file read from a file, are read once and shared.
+(`aim(true)`, `aim(false)`) and whether what a hand holds is over the shoulder (`shoulder(true, "R")`), and how it holds things sitting (`set_seated_hold("upright")`; section 7.5). The library of bodies and heads, and a game file read from a file, are read once and shared.
 `runtime/character_demo.tscn` stands the saved characters in a row, walking on the spot.
 
 - Each part is a mesh under a Node3D at its pivot, parented per §3.1; animation rotates the pivots (AnimationPlayer).

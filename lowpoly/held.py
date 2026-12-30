@@ -33,6 +33,7 @@ import vec
 
 from body import share_key
 import pose as ps
+import hang
 
 KINDS = ("box", "wedge", "cylinder", "cone", "sphere", "outline", "spin")
 RINGS = (1, 3, 4, 5, 6, 8, 10, 12, 16, 24)   # how many copies a part may have round the middle: 1 is not a ring
@@ -275,8 +276,9 @@ def polygons(item, oval=1.0):
 
 
 def palm(figure, side):
-    """The middle of the box round a figure's hand band on one side ("L" or "R"), standing."""
-    pts = np.array([p for q in figure["polys"] if q["band"] == "hand" and q["side"] == side for p in q["pts"]])
+    """The middle of the box round a figure's hand band on one side ("L" or "R"), standing. (A dressed figure's bare one is
+    in figure["bare"].)"""
+    pts = np.array([p for q in figure.get("bare", figure)["polys"] if q["band"] == "hand" and q["side"] == side for p in q["pts"]])
     return 0.5 * (pts.min(axis=0) + pts.max(axis=0))
 
 
@@ -467,7 +469,7 @@ def torso_boxes(figure):
     (not what it wears)."""
     out = []
     for band in TORSO:
-        pts = np.array([p for q in figure["polys"] if q["band"] == band and q["part"] != "head" and not q.get("by")
+        pts = np.array([p for q in figure.get("bare", figure)["polys"] if q["band"] == band and q["part"] != "head" and not q.get("by")
                         for p in q["pts"]], float)
         if len(pts) == 0:
             continue
@@ -564,7 +566,8 @@ def solve4(M, v):
 # then its top, is long_way. The other hand is free.
 #
 # In both the item is put in its place first, from the body, and the arm is then found that holds it there, each joint
-# within a person's reach; the item rides the hand. Worked out standing; the arms hold it in every pose.
+# within a person's reach; the item rides the hand. Worked out standing; the arms hold it in every pose but a seat's and
+# a clip's that says so: seated and sneaking, an item held in both hands is held as below ("seated, and sneaking").
 LOW_REACH = 0.99            # a hanging arm is this share of its full length, shoulder to palm: the elbow a little bent
 LOW_CLEAR = 1.0             # units between the figure's front and the item
 LOW_WIDTH = 7.0             # the item is kept clear where it is this near the figure's middle
@@ -601,7 +604,7 @@ def hold_arm(figure, side, q):
     return arm, W, R_fo, A @ (W @ (palm(figure, side) - hp) + hp) + t, A @ W
 
 
-def reach_for(figure, side, goal, line, start, elbow, clear):
+def reach_for(figure, side, goal, line, start, elbow=HOLD_ELBOW[0], clear=HOLD_CLEAR[0]):
     """The arm (hold_arm's q) whose palm is at goal with the thumb along line, within a person's reach."""
     piv = figure["pivots"]
     f = 1.0 if side == "R" else -1.0
@@ -697,6 +700,13 @@ def long_way(item):
     return k, 1.0 if k == 2 or hi[k] - g[k] >= g[k] - lo[k] - 1e-6 else -1.0
 
 
+def _reaches(figure, a, b):
+    """How far the right palm goes from its shoulder one way, the arm near straight, when it is a and b away the others."""
+    sh, el = (np.asarray(figure["pivots"][part], float) for part in ("upper_arm_R", "forearm_R"))
+    full = float(np.linalg.norm(el - sh) + np.linalg.norm(palm(figure, "R") - el))
+    return float(np.sqrt(max(1.0, (LOW_REACH * full) ** 2 - a ** 2 - b ** 2)))
+
+
 def low_place(figure, item, side):
     """Where an item held in both hands hangs: (A, the main hand's point of the item, where that is, which way the item's
     line goes from the main hand to the other, how far)."""
@@ -723,13 +733,10 @@ def low_place(figure, item, side):
                 back = max(back, float(p[1]))
     sh = np.asarray(piv["upper_arm_R"], float)
     middle = 0.5 * (sh[0] + float(piv["upper_arm_L"][0]))
-    full = float(np.linalg.norm(np.asarray(piv["forearm_R"], float) - sh)
-                 + np.linalg.norm(palm(figure, "R") - np.asarray(piv["forearm_R"], float)))
     x, y = middle - 0.5 * gap, front_of(figure) - LOW_CLEAR - max(back, 0.0)
-    z = sh[2] - np.sqrt(max(1.0, (LOW_REACH * full) ** 2 - (sh[0] - x) ** 2 - (sh[1] - y) ** 2))
-    goal, way = np.array([x, y, z]), np.array([1.0, 0.0, 0.0])
+    goal, way = np.array([x, y, sh[2] - _reaches(figure, sh[0] - x, sh[1] - y)]), np.array([1.0, 0.0, 0.0])
     if side == "L":
-        A, way, goal = MIRROR @ A, -way, np.array([2.0 * middle - x, y, z])
+        A, way, goal = MIRROR @ A, -way, np.array([2.0 * middle - x, y, goal[2]])
     return A, at, goal, way, gap
 
 
@@ -741,7 +748,7 @@ def both_hands(figure, item, side="R"):
         miss    how far (units) the other palm is from where it holds the item;
         joints  each arm's joints (hold_joints), the same for both but for the sides."""
     A, at, goal, way, gap = low_place(figure, item, side)
-    q = reach_for(figure, side, goal, way, LOW_START, HOLD_ELBOW[0], HOLD_CLEAR[0])
+    q = reach_for(figure, side, goal, way, LOW_START)
     other = other_side(side)                                     # the other arm is its mirror image
     main_at = hold_arm(figure, side, q)[3]
     return {"pose": {**_arm_pose(figure, side, q), **_arm_pose(figure, other, q)}, "place": _rides(figure, side, q, A, at),
@@ -793,6 +800,212 @@ def over_shoulder(figure, item, side="R"):
             "past": past}
 
 
+# ---------------------------------------------------------------------------------- seated, and sneaking ---
+# An item held in both hands hangs across the thighs, so sitting (or crouching) the thighs come up through it. Sitting it
+# is held in one of three ways, all approved by the owner (2026-12, "They all look good"):
+#
+#   ON THE LAP (on_lap): level across the thighs, as low as they and what is worn on them let it lie, or as short arms
+#   reach; both fists over it with the thumbs toward each other, the arms mirror images. What a character does by itself.
+#   ACROSS THE CHEST (across_chest): slanting up to the other side, close in front of the body, clear of the lap; both
+#   thumbs toward its upper end.
+#   UPRIGHT (upright): standing on the floor beside the leg, in the one hand; the other arm is free.
+#
+# Sneaking it is held across the chest too, never over the shoulder (owner: that "doesn't seem like a plausible way to
+# hold something big while sneaking").
+#
+# The lap is measured on the figure as it sits (the Sitting pose), with what it wears and any hanging cloth. The arms
+# hang from the chest, so every place is worked out as the chest sees it: a point p of the seated figure is at
+# A^-1 (p - t) of the chest's (A, t).
+LAP_AHEAD = 3.2             # units it lies in front of the belly
+LAP_NEAR = 0.6              # units in front of and behind it that count as the lap under it
+LAP_CLEAR = 0.2             # and it is this far over that, each point of it over what is right under it: what is no
+LAP_STRIPS = 1              # further along it than this many slices
+LAP_BELOW = 1.0             # the lap is lower than this far over the elbow
+CHEST_PITCH = 40.0          # degrees it goes up to the other side
+CHEST_AHEAD = 1.3           # units in front of the body
+CHEST_LOW = 1.2             # the middle between the hands, this far below the middle of the hanging upper arm
+UPRIGHT_AHEAD = 6.5         # units in front of the belly, or as far as a short arm reaches
+UPRIGHT_NEAR = 3.0          # the leg it stands beside: what is this near in front and behind
+UPRIGHT_IN = 1.0            # units out from that
+UPRIGHT_HAND = 2.0          # the hand this far above the elbow
+UPRIGHT_ENDS = (4.0, 2.0)   # and at least this far from its bottom end and its top end
+SLICES = 2.0                # edges are measured this many times a unit
+# Where the searches start: the arm the least costly of six starts gives, on every key body, bare and in a skirt.
+LAP_START = (30.0, 15.0, 0.0, 90.0, 0.0, 0.0, 0.0)
+CHEST_START = LAP_START
+UPRIGHT_START = (20.0, 10.0, 30.0, 60.0, 30.0, 0.0, 0.0)
+FREE = ("upper_arm_", "forearm_", "hand_", "head")
+
+
+def seated(figure, sitting):
+    """The figure in the Sitting pose (pose.from_game's), its arms and head left out: (its points as the chest sees them,
+    the same points where they are, the chest's (A, t)). The points are the corners, and where the edges cross upright
+    slices a part of a unit apart. A figure as dressed has its hanging cloth in figure["cloths"] (dress.Look.cloths)."""
+    T = ps.with_cloth_bones(ps.transforms(sitting, figure["pivots"], figure.get("head_scale", 1.0)), figure["pivots"])
+    A, t = T["chest"]
+    made = []
+    for q in figure["polys"]:
+        if q["part"].startswith(FREE) or q["piece"] == "mark":           # the skin marks lie on it
+            continue
+        shares = q.get("shares") or [figure["shares"].get(share_key(q["piece"], p), {q["part"]: 1.0}) for p in q["pts"]]
+        made.append(np.array([sum(w * (T[b][0] @ np.asarray(p, float) + T[b][1]) for b, w in sh.items())
+                              for p, sh in zip(q["pts"], shares)]))
+    for cloth in figure.get("cloths", ()):
+        made += [np.asarray(pts, float) for pts, _ in hang.posed(cloth.bound, T)]
+    seen, at = [], []
+    for P in made:
+        C = (P - t) @ A                                          # A^T (p - t)
+        for i in range(len(P)):
+            a, b, p, q = C[i], C[(i + 1) % len(P)], P[i], P[(i + 1) % len(P)]
+            seen.append(a); at.append(p)
+            if abs(b[1] - a[1]) > 1e-6:
+                for k in range(int(np.ceil(min(a[1], b[1]) * SLICES)), int(np.floor(max(a[1], b[1]) * SLICES)) + 1):
+                    w = (k / SLICES - a[1]) / (b[1] - a[1])
+                    seen.append(a + (b - a) * w); at.append(p + (q - p) * w)
+    return np.array(seen), np.array(at), (A, t)
+
+
+def _front_at(figure, z0, z1):
+    """The body's front (the least y) between two heights, dressed as it is."""
+    return min(float(p[1]) for q in figure["polys"] if q["part"] in ("chest", "pelvis") and q["piece"] != "mark"
+               for p in q["pts"] if z0 <= p[2] <= z1)
+
+
+def _belly(figure):
+    el = float(figure["pivots"]["forearm_R"][2])
+    return min(front_of(figure), _front_at(figure, el - 5.0, el))
+
+
+def _turned(k, up, x, d):
+    """An item's turn: the way it is long (k, up: long_way), its top's way, goes along d, its underside toward x."""
+    along = np.zeros(3); along[k] = up
+    down = np.array([1.0, 0.0, 0.0]) if k == 2 else np.array([0.0, 0.0, -1.0])
+    x = x - (x @ d) * d; x = x / np.linalg.norm(x)
+    return np.column_stack([x, vec.cross(d, x), d]) @ np.column_stack([down, vec.cross(along, down), along]).T
+
+
+def _between(item):
+    """(The way the grips are apart: 0, 1 or 2, and 1 or -1 from the main one to the other; the main hand's point, on the
+    line along the item through the second grip; how far apart)."""
+    g = np.asarray(item["grip"]["position"], float); s = np.asarray(item["second_grip"]["position"], float)
+    k = grips_way(item)
+    at = s.copy(); at[k] = g[k]
+    return k, 1.0 if s[k] >= g[k] else -1.0, at, float(abs(s[k] - g[k]))
+
+
+def _over_lap(figure, item, A, at, goal, sitting):
+    """How high the hand's point of an item goes for every point of the item to be LAP_CLEAR over the lap right under it."""
+    seen, _, _ = seated(figure, sitting)
+    near = (np.abs(seen[:, 1] - goal[1]) < LAP_NEAR) & (seen[:, 2] < float(figure["pivots"]["forearm_R"][2]) + LAP_BELOW)
+    strip = lambda x: int(np.floor(x * SLICES + 0.25))           # (a quarter: the figure's middle is not on an edge)
+    top = {}
+    for p in seen[near]:
+        k = strip(p[0])
+        top[k] = max(top.get(k, -np.inf), float(p[2]))
+    out = -np.inf
+    for pts, _, _ in polygons(item):
+        P = [A @ (np.asarray(p, float) - at) for p in pts]
+        for a, b in zip(P, P[1:] + P[:1]):
+            n = max(1, int(np.ceil(np.linalg.norm(b - a) * SLICES - 1e-6)))
+            for i in range(n):
+                q = a + (b - a) * (i / n)
+                k = strip(goal[0] + q[0])
+                out = max([out] + [top[m] - float(q[2]) + LAP_CLEAR for m in range(k - LAP_STRIPS, k + LAP_STRIPS + 1) if m in top])
+    return out
+
+
+def _for_side(figure, side, A, at, goal, way, gap):
+    """A place worked out for the right hand, as low_place gives one: for the left its mirror image."""
+    if side == "L":
+        middle = 0.5 * (float(figure["pivots"]["upper_arm_R"][0]) + float(figure["pivots"]["upper_arm_L"][0]))
+        A, way, goal = MIRROR @ A, MIRROR @ way, np.array([2.0 * middle - goal[0], goal[1], goal[2]])
+    return A, at, goal, way, gap
+
+
+def lap_place(figure, item, side, sitting):
+    """Where an item lies on the lap: as low_place."""
+    piv = figure["pivots"]
+    k, along, at, gap = _between(item)
+    d = np.array([1.0, 0.0, 0.0])
+    A = _turned(k, along, np.array([0.0, 0.0, -1.0]), d)
+    sh = np.asarray(piv["upper_arm_R"], float)
+    x = 0.5 * (sh[0] + float(piv["upper_arm_L"][0])) - 0.5 * gap
+    y = _belly(figure) - LAP_AHEAD
+    goal = np.array([x, y, sh[2] - _reaches(figure, sh[0] - x, sh[1] - y)])
+    goal[2] = max(goal[2], _over_lap(figure, item, A, at, goal, sitting))
+    return _for_side(figure, side, A, at, goal, d, gap)
+
+
+def chest_place(figure, item, side, sitting=None):
+    """Where an item goes across the chest: as low_place. sitting: the Sitting pose, to be clear of the lap."""
+    piv = figure["pivots"]
+    k, along, at, gap = _between(item)
+    el, sh = float(piv["forearm_R"][2]), np.asarray(piv["upper_arm_R"], float)
+    up = np.radians(CHEST_PITCH)
+    d = np.array([np.cos(up), 0.0, np.sin(up)])
+    A = _turned(k, along, np.array([0.0, 0.0, -1.0]), d)
+    y = min(_front_at(figure, el - 1.0, sh[2]), _belly(figure)) - CHEST_AHEAD
+    middle = 0.5 * (sh[0] + float(piv["upper_arm_L"][0]))
+    goal = np.array([middle - 0.5 * gap * d[0], y, 0.5 * (sh[2] + el) - CHEST_LOW - 0.5 * gap * d[2]])
+    if sitting is not None:
+        top = sh[2] - 0.5 * gap * d[2]                           # its middle no higher than the shoulders: the face is there
+        goal[2] = max(goal[2], min(top, _over_lap(figure, item, A, at, goal, sitting)))
+    return _for_side(figure, side, A, at, goal, d, gap)
+
+
+def upright_place(figure, item, side, sitting):
+    """Where an item stands on the floor beside the leg: as low_place, "how far" being nothing."""
+    k, up = long_way(item)
+    at = np.asarray(item["second_grip"]["position"], float).copy()
+    zs = [up * float(p[k]) for pts, _, _ in polygons(item) for p in pts]
+    lo, hi = min(zs), max(zs)
+    y = _belly(figure) - UPRIGHT_AHEAD
+    seen, there, (A, t) = seated(figure, sitting)
+    floor = float(there[:, 2].min())
+    out = float(there[np.abs(seen[:, 1] - y) < UPRIGHT_NEAR][:, 0].min()) - UPRIGHT_IN
+    hand = float(figure["pivots"]["forearm_R"][2]) + UPRIGHT_HAND - floor
+    hand = max(UPRIGHT_ENDS[0], min(hand, hi - lo - UPRIGHT_ENDS[1]))
+    at[k] = up * (lo + hand)
+    d = A.T @ np.array([0.0, 0.0, 1.0])
+    goal = A.T @ (np.array([out, y, floor + hand]) - t)
+    sh = np.asarray(figure["pivots"]["upper_arm_R"], float)      # nearer, for a short arm
+    goal[1] = max(goal[1], sh[1] - _reaches(figure, sh[0] - goal[0], sh[2] - goal[2]))
+    return _for_side(figure, side, _turned(k, up, np.array([0.0, 1.0, 0.0]), d), at, goal, d, 0.0)
+
+
+def _held_in(figure, side, placed, q, q_other):
+    A, at, goal, way, gap = placed
+    other = other_side(side)
+    main_at = hold_arm(figure, side, q)[3]
+    return {"pose": {**_arm_pose(figure, side, q), **_arm_pose(figure, other, q_other)}, "place": _rides(figure, side, q, A, at),
+            "miss": float(np.linalg.norm(hold_arm(figure, other, q_other)[3] - (main_at + way * gap))),
+            "joints": hold_joints(figure, side, q), "other": hold_joints(figure, other, q_other)}
+
+
+def on_lap(figure, item, side, sitting):
+    """How a seated figure holds an item with a second grip on its lap: as both_hands, and "other", the other arm's joints."""
+    placed = lap_place(figure, item, side, sitting)
+    q = reach_for(figure, side, placed[2], placed[3], LAP_START)
+    return _held_in(figure, side, placed, q, q)                  # the other arm is its mirror image
+
+
+def across_chest(figure, item, side, sitting=None):
+    """How a figure holds an item with a second grip across its chest: as on_lap. sitting: the Sitting pose, if it sits."""
+    placed = chest_place(figure, item, side, sitting)
+    _, _, goal, way, gap = placed
+    q = reach_for(figure, side, goal, way, CHEST_START)
+    q_other = reach_for(figure, other_side(side), goal + way * gap, way, CHEST_START)
+    return _held_in(figure, side, placed, q, q_other)
+
+
+def upright(figure, item, side, sitting):
+    """How a seated figure holds an item standing on the floor, in the `side` hand: as over_shoulder, but "past"."""
+    A, at, goal, way, _ = upright_place(figure, item, side, sitting)
+    q = reach_for(figure, side, goal, way, UPRIGHT_START)
+    return {"pose": _arm_pose(figure, side, q), "place": _rides(figure, side, q, A, at),
+            "miss": float(np.linalg.norm(hold_arm(figure, side, q)[3] - goal)), "joints": hold_joints(figure, side, q)}
+
+
 def held_at(item, side, place):
     """The item placed (A, t) on the figure at rest, to ride the hand: [(corners, part number, role)], as held()."""
     A, t = place
@@ -815,6 +1028,7 @@ def held_at(item, side, place):
 # front of or behind it, the fist along the item. Where the main arm falls short (a short body), the item is drawn in:
 # first down, up to AIM_DROP under the jaw, then back along its line. Below the jaw nothing of the head is in the way.
 AIM_TURN = 75.0                 # degrees the figure stands sideways to the target
+AIM_TURN_SEATED = 45.0          # and the chest is turned, seated: the waist turns it, the hips stay on the seat
 AIM_HEAD = (10.0, 8.0)          # degrees the head is bowed and tilted toward the main side
 AIM_AT = (0.5, 0.18, 0.045)      # the top: this share of the jaw's half width out from its middle, toward the main
                                 # side; of the head's depth back from its front; of its height up from its bottom
@@ -872,8 +1086,8 @@ def item_top(item):
     return np.array([min(float(np.asarray(p, float)[:, 0].min()) for p, _, _ in polygons(item)), g[1], g[2]])
 
 
-def aimed(figure, item, side="R"):
-    """How a figure aims an item with a second grip, held in the `side` hand: a dict of
+def aimed(figure, item, side="R", sits=False):
+    """How a figure aims an item with a second grip, held in the `side` hand (sits: seated, below): a dict of
         pose    {part: (x, y, z)}: the pelvis, the chest (held still), the head and both arms (upper arms, forearms, hands) as the game writes
                 them;
         miss    how far (units) each palm is from where it holds the item: (main: from where the item should be;
@@ -892,11 +1106,12 @@ def aimed(figure, item, side="R"):
     hs = figure.get("head_scale", 1.0)
     # The head, turned to the target, and the item, pointing at it.
     bow, tilt = AIM_HEAD
-    head = (-bow, flip * AIM_TURN, -flip * tilt)                      # as the game writes it (x, y, z)
+    turned = AIM_TURN_SEATED if sits else AIM_TURN
+    head = (-bow, flip * turned, -flip * tilt)                      # as the game writes it (x, y, z)
     R_h = _rz(head[1]) @ _rx(bow) @ _ry(head[2])
     piv_h = np.asarray(pivots["head"], float)
     T_head = (R_h, piv_h - hs * (R_h @ piv_h), hs)
-    a = np.radians(AIM_TURN)
+    a = np.radians(turned)
     d = np.array([flip * np.sin(a), -np.cos(a), 0.0])
     x = np.array([0.0, 0.0, -1.0])
     A_it = np.column_stack([x, flip * vec.cross(d, x), d])
@@ -992,7 +1207,8 @@ def aimed(figure, item, side="R"):
             if best is None or cost < best[0] - 1e-9:
                 best = (cost, xo, toward)
     _, xo, toward = best
-    pose = {"pelvis": (0.0, -flip * AIM_TURN, 0.0), "chest": (0.0, 0.0, 0.0), "head": head}   # the chest held still
+    way = (0.0, -flip * turned, 0.0)                               # the hips' turn, the chest held still; seated, the chest's
+    pose = {"chest": way, "head": head} if sits else {"pelvis": way, "chest": (0.0, 0.0, 0.0), "head": head}
     miss, joints = [], {}
     for key, s, x_ in (("M", side, xm), ("O", other, xo)):
         arm, W, R_fo = arm_of(s, x_[:7])

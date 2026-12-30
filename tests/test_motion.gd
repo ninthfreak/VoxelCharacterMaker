@@ -11,6 +11,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_turns(t)
 	_files(t)
 	_strides(t)
+	_high(t)
 	_playing(t, library)
 	_cleanup()
 
@@ -210,6 +211,23 @@ static func _files(t: TestReport) -> void:
 				broken.append("%s (not an id)" % file)
 	t.check(broken.is_empty(), "every file in assets/lowpoly/animations is a clip (%d of them)" % MotionClips.names().size(),
 		", ".join(broken))
+
+
+## Clips that carry things high: the four starter sneaks.
+static func _high(t: TestReport) -> void:
+	t.group("motion clips: what is held in both hands carried high")
+	var high := Animations.all_names().filter(func(id: String) -> bool: return bool(Animations.clip(id).get("high", false)))
+	high.sort()
+	t.check(high == ["crouched_sneaking_left", "crouched_sneaking_right", "left_cover_sneak", "right_cover_sneak"],
+		"the starters': the sneaks, and no other", "%s" % [high])
+	var c := Animations.clip("left_cover_sneak")
+	var low := MotionClips.with_settings(c, {"high": false})
+	t.check(MotionClips.settings(c)["high"] and not MotionClips.settings(low)["high"] and MotionClips.to_text(c).contains("\"high\": true")
+		and not MotionClips.to_text(low).contains("\"high\"")
+		and bool(MotionClips.from_data(JSON.parse_string(MotionClips.to_text(c))).get("high", false)),
+		"it is a setting of the clip, kept in its file, and there only when it is on")
+	t.check(Animations.stance_of("left_cover_sneak", Poses.SITTING) == HeldItemShape.HIGH and Animations.stance_of("walk", Poses.SITTING) == ""
+		and Animations.stance_of("", Poses.SITTING) == HeldItemShape.SEATED, "a clip says how things are held; without one, the pose does")
 
 
 ## A clip with longer strides (MotionClips.strided): the starter walk and run, which have them.

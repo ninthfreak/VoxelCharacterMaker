@@ -17,7 +17,7 @@ extends Workspace
 ## What can be changed of a brought-in clip, each put in the game file at once (unsaved until File > Save): its name;
 ## whether it loops; which way it faces (as its file has it, or turned so that the hips face ahead: a sneak along a
 ## wall is recorded with the body turned right round); how long its strides are; what it moves when the game plays it over another clip (the upper
-## body or one arm); its moments; and it can be removed. Undo reaches all of these but bringing in and removing, so
+## body or one arm); how what is held in both hands is carried while it plays; its moments; and it can be removed. Undo reaches all of these but bringing in and removing, so
 ## removing one asks first.
 ##
 ## Under the view: Play and Pause; whether the clip is watched by itself or over a walk, as GameCharacter.play_over plays
@@ -49,6 +49,8 @@ const WATCH_TIP := "By itself: the whole clip.\nOver a walk: as the game plays i
 const MOVES_TIP := "What this clip moves when the game plays it over another clip (a wave over a walk). The hips and legs are " \
 	+ "always the other clip's.\nPlayed by itself, a clip moves everything."
 const MOMENT_TIP := "What the game hears at this moment (GameCharacter.moment): any name its code goes by. Two moments may share one."
+const HANDS_TIP := "How a rifle, a broom or anything else held in both hands is carried while this clip plays.\nHigh: for sneaking " \
+	+ "and crouching, where the thighs come up through what hangs low. Nothing is over a shoulder then either."
 const NO_MOMENT := "No moment is chosen: click one on the timeline, or click an empty place there to add one."
 const NEW_MOMENT := "moment"
 ## the walk a clip is watched over
@@ -91,6 +93,7 @@ var _posed := false
 var _play_button: Button = null
 var _watch_pick: OptionButton = null
 var _moves_pick: OptionButton = null
+var _hands_pick: OptionButton = null
 var _timeline: MomentTimeline = null
 var _moment_name: LineEdit = null
 var _moment_time: Label = null
@@ -156,6 +159,8 @@ func _build() -> void:
 		func(value: String) -> void: _set_stride(value.to_float()))
 	_moves_pick = picker(body, "Over another", RigAnimator.MOVES.keys(),
 		["Moves the upper body", "Moves the left arm", "Moves the right arm"], func(value: String) -> void: _set_moves(value))
+	_hands_pick = picker(body, "In both hands", ["low", "high"], ["Low, across the thighs", "High, across the chest"],
+		func(value: String) -> void: _set_high(value == "high"))
 	_about = Label.new()
 	_about.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(_about)
@@ -319,6 +324,9 @@ func _refresh_chosen() -> void:
 	select_value(_moves_pick, String(c.get("moves", RigAnimator.UPPER)))
 	_moves_pick.disabled = not file
 	_moves_pick.tooltip_text = MOVES_TIP if file else BUILT_IN
+	select_value(_hands_pick, "high" if bool(c.get("high", false)) else "low")
+	_hands_pick.disabled = not file
+	_hands_pick.tooltip_text = HANDS_TIP if file else BUILT_IN
 	_about.text = about(chosen)
 	moments = (c.get("moments", []) as Array).duplicate(true)
 	picked = mini(picked, moments.size() - 1)
@@ -385,6 +393,7 @@ func _play() -> void:
 		add_child(_animator)
 	_again.stop()
 	_posed = false
+	follow_stance()
 	_run(true)
 	if chosen.is_empty() or Animations.clip(chosen).is_empty():
 		_animator.stop()
@@ -441,6 +450,7 @@ func show_at(seconds: float) -> void:
 	at = clampf(seconds, 0.0, last_time())
 	_again.stop()
 	_posed = false
+	follow_stance()
 	_run(false)
 	_animator.stop()
 	if over_walk:
@@ -469,7 +479,12 @@ func pose_chosen() -> void:
 		_run(false)
 	_posed = true
 	view.set_pose(pose)
+	follow_stance()
 	_say_playing()
+
+
+func clip_shown() -> String:
+	return "" if _posed else (UNDER if over_walk else chosen)
 
 
 func on_shown() -> void:
@@ -730,6 +745,15 @@ func _set_moves(value: String) -> void:
 	watch(true)
 
 
+## Whether what is held in both hands is carried high while it plays.
+func _set_high(high: bool) -> void:
+	if _guard > 0 or not _is_file(chosen):
+		return
+	var out := Animations.clip(chosen).duplicate()
+	out["high"] = high
+	_store("Carry things %s in %s" % ["high" if high else "low", String(out["label"])], out)
+
+
 func _ask_remove() -> void:
 	if not _is_file(chosen):
 		return
@@ -890,6 +914,7 @@ func bring_in(paths: PackedStringArray) -> int:
 				c = _hips_ahead(c)
 			c = MotionClips.strided(c, kept["stride"])
 			c["moves"] = kept["moves"]
+			c["high"] = kept["high"]
 			c["moments"] = kept["moments"].map(func(m: Array) -> Array: return [minf(m[0], float(c["length"])), m[1]])
 		var err := MotionClips.write(id, _settled(c))
 		if not err.is_empty():

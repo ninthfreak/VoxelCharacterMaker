@@ -1505,6 +1505,71 @@ with multiprocessing.Pool(4) as pool:
     for rows in pool.map(carry_on, key_ids):
         for ok, what in rows: expect(ok, what)
 
+# ---- seated, and sneaking (held.on_lap, across_chest, upright): a rifle and a broom on every key body, bare and in a skirt,
+# in the Sitting pose, or standing for what sneaking holds: out of the legs, the body and the head, and hardly (one edge
+# point in ninety at most) into the skirt
+def seated_on(body_id):
+    out = []
+    w = ld.GameFile(game.game_path())
+    for worn in ([], [["skirt", "default"]]):
+        fig = expected.dressed_figure(body_id, worn, w)
+        for how in ("lap", "chest", "upright", "sneaking"):
+            pose = {} if how == "sneaking" else tables["poses"]["sitting"]["parts"]
+            if how == "sneaking" and worn: continue
+            for item_id in ("test_rifle", "test_broom"):
+                item = expected.CARRY_ITEMS[item_id]
+                r = expected.seated_hold(how, fig, item, "R", tables)
+                T = ps.with_cloth_bones(ps.transforms(ps.from_game({**pose, **r["pose"]}), fig["pivots"], fig.get("head_scale", 1.0)), fig["pivots"])
+                A, t = T["hand_R"]
+                at = edge_points([p for p, _, _ in hi.held_at(item, "R", r["place"])], 0.5) @ A.T + t
+                bare = fig.get("bare", fig)
+                into = 0
+                for part in ("thigh_L", "thigh_R", "shin_L", "shin_R", "pelvis", "chest", "head"):
+                    Ap, tp = T[part]
+                    m = np.array([(q["pts"][0], q["pts"][i], q["pts"][i + 1]) for q in bare["polys"] if q["part"] == part
+                                  for i in range(1, len(q["pts"]) - 1)])
+                    own = (at - tp) @ np.linalg.inv(Ap).T
+                    into += sum(inside_mesh(m, q) for q in own[np.all((own > m.min((0, 1))) & (own < m.max((0, 1))), axis=1)])
+                cloth = [pts for c in fig.get("cloths", ()) for pts, _ in ps.hang.posed(c.bound, T)]
+                under = 0
+                if cloth and how != "upright":                   # over the lap: no cloth over an edge point of it near the hands
+                    m = np.array([(p[0], p[i], p[i + 1]) for p in cloth for i in range(1, len(p) - 1)])
+                    hands = np.array([T["hand_" + s][0] @ hi.palm(fig, s) + T["hand_" + s][1] for s in "LR"])
+                    near = at[(at[:, 0] > hands[:, 0].min() - 2.0) & (at[:, 0] < hands[:, 0].max() + 2.0)]
+                    under = sum(over_mesh(m, q) for q in near)
+                j = [r["joints"]] + ([r["other"]] if "other" in r else [])
+                within = all(abs(v[0]) <= 82 and v[1] >= 3.5 and abs(v[2]) <= 87 and abs(v[3]) <= 62 and abs(v[4]) <= 26 for v in j)
+                out.append((r["miss"] <= 0.2 and within and into <= len(at) // 50 and under <= len(at) // 90,
+                            f"{body_id}{', in a skirt' if worn else ''}: {item_id[5:]} {SEATED_AS[how]}: a palm at most {r['miss']:.2f} units off, "
+                            f"{into} of {len(at)} edge points in the body" + (f", {under} under the skirt" if cloth else "")))
+        if not worn:
+            r = hi.aimed(fig, aim_rifle, "R", True)
+            out.append((max(r["miss"]) <= 0.3 and all(abs(j[0]) <= 85.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0
+                                                      and abs(j[4]) <= 29.0 for j in r["joints"].values()),
+                        f"{body_id}: aimed seated, the palms {r['miss'][0]:.2f} and {r['miss'][1]:.2f} units off, the rifle drawn in {r['draw']:.1f}"))
+    return out
+
+
+SEATED_AS = {"lap": "on the lap", "chest": "across the chest, seated", "upright": "upright, seated", "sneaking": "across the chest, sneaking"}
+
+
+def over_mesh(tris, p):
+    """Whether a triangle is right over the point p, within three units."""
+    a, b, c = tris[:, 0] - p, tris[:, 1] - p, tris[:, 2] - p
+    cross = lambda u, v: u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
+    x, y, z = cross(b, c), cross(c, a), cross(a, b)
+    total = x + y + z
+    ok = np.abs(total) > 1e-9
+    inside = ok & (((x >= 0) & (y >= 0) & (z >= 0)) | ((x <= 0) & (y <= 0) & (z <= 0)))
+    up = np.where(ok, (x * a[:, 2] + y * b[:, 2] + z * c[:, 2]) / np.where(ok, total, 1.0), -1.0)
+    return bool((inside & (up > 0.02) & (up < 3.0)).any())
+
+
+print("== seated, and sneaking ==")
+with multiprocessing.Pool(4) as pool:
+    for rows in pool.map(seated_on, key_ids):
+        for ok, what in rows: expect(ok, what)
+
 for body_id in ("female_average", "male_heavy"):                    # made lying, whichever way: over the shoulder the same
     fig = expected.figure_from_files(body_id, "round")
     apart = {}
