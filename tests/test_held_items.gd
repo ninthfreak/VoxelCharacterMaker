@@ -498,7 +498,7 @@ static func _carries_against_python(t: TestReport, library: LowpolyLibrary) -> v
 	var expected := TestReport.expected_file(EXPECTED_PATH)
 	var tolerance := float(expected.get("tolerance", 0.001))
 	var slowest := 0
-	for kind in ["both_hands", "over_shoulder", "raised", "seated"]:
+	for kind in ["both_hands", "over_shoulder", "raised", "raised_aiming", "seated"]:
 		var cases: Array = expected.get(kind, [])
 		if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has items carried: %s" % kind,
 				"run: python3 lowpoly/expected.py"):
@@ -550,7 +550,7 @@ static func _carries_against_python(t: TestReport, library: LowpolyLibrary) -> v
 					worst = maxf(worst, Vec64.norm(Vec64.sub(f.point64(corners[k]), Vec64.v(pts[k][0], pts[k][1], pts[k][2]))))
 			t.check(angle_off <= 0.01 and joints_off <= 0.01 and miss_off <= 1e-3 and worst <= tolerance,
 				"%s, %s, %s hand, the %s: the arms within 0.01 degrees, every corner of it within %s units" % [
-				item.name, kind.replace("_", " ") if kind != "seated" else how, "left" if side == "L" else "right", case_["body"], tolerance],
+				item.name, kind.replace("_", " ") if not case_.has("how") else how.replace("_", " "), "left" if side == "L" else "right", case_["body"], tolerance],
 				"angles off by %f (%s), joints by %f, palm or past by %f, corners by %f" % [angle_off, where, joints_off,
 				miss_off, worst])
 	t.check(slowest < 1500, "each is worked out in under 1.5 seconds (the slowest: %d ms); the same again is kept" % slowest)
@@ -932,6 +932,47 @@ static func _pointing(t: TestReport, library: LowpolyLibrary) -> void:
 			"%s, with one in each hand: the first points straight ahead, level (%s); the other hangs" % [stance[1], ahead.snapped(Vector3.ONE * 0.001)],
 			"%s" % [f.held_pose.keys()])
 		rig.free()
+	_light_and_aim(t, library, w, pistol)
+
+
+## A light held up in the other hand follows the aim, whichever hand aims; aimed no more, it is as it was.
+static func _light_and_aim(t: TestReport, library: LowpolyLibrary, w: GameFile, pistol: GarmentItem) -> void:
+	for how: Array in [["R", "L", "", Poses.REST], ["L", "R", "", Poses.MID_STRIDE], ["R", "L", HeldItemShape.SEATED, Poses.SITTING]]:
+		var req := w.character("villager").make_request(w)
+		req.held = [{"item": pistol.id, "palette": "", "side": how[0]}, {"item": "mantle_torch", "palette": "", "side": how[1]}]
+		if how[0] == "L":
+			req.held.reverse()
+		req.aiming = true
+		req.stance = how[2]
+		var f := LowpolyAssembler.assemble(library, req)
+		var rig := LowpolyRig.new()
+		rig.build(f, Poses.get_pose(how[3]))
+		var turned: bool = how[2] == HeldItemShape.SEATED
+		var hold := HeldItemShape.raised_up(f, w.item("mantle_torch"), how[1],
+			HeldItemShape.POINT_TURN_SEATED if turned else HeldItemShape.POINT_TURN)
+		var hand: Transform3D = rig.skinning()["hand_" + how[1]]
+		var at := func(y: float) -> Vector3:
+			return FigureAxes.godot_to_point(hand * FigureAxes.point_to_godot(Vec64.to_vector3(
+				Vec64.add(Vec64.apply(hold["place"][0], Vec64.v(0.0, y, 0.0)), hold["place"][1]))))
+		var ahead: Vector3 = ((at.call(-10.0) as Vector3) - (at.call(0.0) as Vector3)).normalized()
+		var arm := "upper_arm_" + String(how[1])
+		t.check(ahead.y < -0.999 and f.warnings.is_empty() and f.held_pose.get(arm) == hold["pose"][arm],
+			"%s, a pistol in the %s hand: the torch in the other points at the target" % [how[3], how[0]], "%s, %s" % [ahead, f.warnings])
+		rig.free()
+	var game := GameCharacter.new()
+	game.setup(w, "villager")
+	game.hold("mantle_torch", "L")
+	game.hold(pistol.id, "R")
+	var before: Vector3 = game.figure.held_pose["upper_arm_L"]
+	game.prepare_holds()
+	FigureBuilder.finish()
+	var ready := HeldItemShape.is_solved(game._dressed[0], w.item("mantle_torch"), "L", HeldItemShape.RAISED_AIMING)
+	game.aim()
+	var aimed: Vector3 = game.figure.held_pose["upper_arm_L"]
+	game.aim(false)
+	t.check(ready and aimed != before and game.figure.held_pose["upper_arm_L"] == before,
+		"aim() brings the light round with the pistol, worked out ahead by prepare_holds; aim(false) puts it back")
+	game.free()
 
 
 static func _aiming(t: TestReport, library: LowpolyLibrary) -> void:

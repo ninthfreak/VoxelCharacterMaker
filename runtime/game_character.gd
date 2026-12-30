@@ -521,8 +521,23 @@ func is_shouldering(side: String = RegionMap.SIDE_RIGHT) -> bool:
 
 ## How what a hand holds is held (HeldItemShape.way_of); "" with nothing in it.
 func _way_held(side: String) -> String:
-	var it := game_file.item(held_in(side)) if game_file != null else null
-	return HeldItemShape.way_of(it, aiming, shouldering.has(side), _stance(), seated_hold) if it != null else ""
+	return String(_ways_held(_stance()).get(side, ""))
+
+
+## How what each hand holds is held, doing this (HeldItemShape.ways_of): {side: way}.
+func _ways_held(stance: String) -> Dictionary:
+	var sides: Array[String] = []
+	var held: Array = []
+	for hand in CharacterDef.HANDS:
+		var it := game_file.item(held_in(hand[2])) if game_file != null else null
+		if it != null:
+			sides.append(hand[2])
+			held.append([it, shouldering.has(hand[2])])
+	var ways := HeldItemShape.ways_of(held, aiming, stance, seated_hold)
+	var out := {}
+	for i in sides.size():
+		out[sides[i]] = ways[i]
+	return out
 
 
 ## What it is doing, as far as holding goes (CharacterRequest.stance): the clip that plays, or that it stands in the end
@@ -536,12 +551,9 @@ func _stance() -> String:
 func _hold_as_it_stands() -> void:
 	if definition == null or _shown_held[3] == _stance():
 		return
-	var was := _shown_request().stance
-	for side in [RegionMap.SIDE_RIGHT, RegionMap.SIDE_LEFT]:
-		var it := game_file.item(held_in(side)) if game_file != null else null
-		if it != null and _way_held(side) != HeldItemShape.way_of(it, aiming, shouldering.has(side), was, seated_hold):
-			_work_out_holds()
-			return
+	if _ways_held(_stance()) != _ways_held(_shown_request().stance):
+		_work_out_holds()
+		return
 	_shown_held[3] = _stance()
 
 
@@ -560,7 +572,8 @@ func set_seated_hold(how: String) -> bool:
 
 
 ## Aim what this character holds, or carry it again (false): a rifle in both hands (HeldItemShape.aimed), a pistol in the
-## one, the other arm free (HeldItemShape.pointed; an item that says it is aimed so, GarmentItem.aims). The figure turns
+## one, the other arm free (HeldItemShape.pointed; an item that says it is aimed so, GarmentItem.aims); a torch or a lamp
+## held up in the other follows the aim. The figure turns
 ## its hips sideways and its head back, so that the item points straight ahead of where the node faces (-y in the
 ## figure's axes), level; the arms hold it through every pose, as they carry it. The first aim with an item on a body
 ## takes a moment (about a second) and is kept: prepare_holds does it ahead, aim_later without a wait. Holding nothing
@@ -604,6 +617,8 @@ func prepare_holds(item_ids: Array = [], side: String = RegionMap.SIDE_RIGHT) ->
 		for stance in [HeldItemShape.STANDING, HeldItemShape.HIGH, HeldItemShape.SEATED]:
 			for aims in ([false, true] if stance in [HeldItemShape.STANDING, _stance()] else [false]):
 				var one := HeldItemShape.way_of(w[0], aims, false, stance, seated_hold)
+				if one == HeldItemShape.RAISED and aims:        # and while the other hand aims
+					one = HeldItemShape.RAISED_AIMING if stance == HeldItemShape.STANDING else HeldItemShape.RAISED_AIMING_SEATED
 				if not one in ways:
 					ways.append(one)
 		for way in ways:

@@ -1540,6 +1540,45 @@ with multiprocessing.Pool(4) as pool:
     for rows in pool.map(carry_on, key_ids):
         for ok, what in rows: expect(ok, what)
 
+# ---- held up while the other hand aims a pistol (held.raised_up, turned): on every key body, through a walk and seated: its
+# front on the target, clear of the head, the body and the arm that aims
+def light_and_aim_on(body_id):
+    fig = expected.figure_from_files(body_id, "round")
+    out = []
+    parts = ("head", "chest", "pelvis", "thigh_L", "thigh_R", "upper_arm_R", "forearm_R", "hand_R")
+    meshes = {part: np.array([(q["pts"][0], q["pts"][i], q["pts"][i + 1]) for q in fig["polys"] if q["part"] == part
+                              for i in range(1, len(q["pts"]) - 1)]) for part in parts}
+    for sits in (False, True):
+        aim = hi.pointed(fig, expected.PISTOL, "R", sits)
+        clips = [tables["poses"]["sitting"]["parts"]] if sits else [ps.sample(walk, i / 4.0 * walk["length"]) for i in range(4)]
+        for item_id in ("torch", "mantle_torch"):
+            item = expected.CARRY_ITEMS[item_id]
+            r = hi.raised_up(fig, item, "L", hi.POINT_TURN_SEATED if sits else hi.POINT_TURN)
+            edges = edge_points([p for p, _, _ in hi.held_at(item, "L", r["place"])], 0.5)
+            most, off = 0, 0.0
+            for clip in clips:
+                T = ps.transforms(ps.from_game({**clip, **aim["pose"], **r["pose"]}), fig["pivots"], fig.get("head_scale", 1.0))
+                A, t = T["hand_L"]
+                front = A @ r["place"][0] @ np.array([0.0, -1.0, 0.0])
+                off = max(off, float(np.degrees(np.arccos(np.clip(-front[1], -1.0, 1.0)))))
+                at, into = edges @ A.T + t, 0
+                for part, m in meshes.items():
+                    Ap, tp = T[part]
+                    own = (at - tp) @ np.linalg.inv(Ap).T
+                    into += sum(inside_mesh(m, q) for q in own[np.all((own > m.min((0, 1))) & (own < m.max((0, 1))), axis=1)])
+                most = max(most, into)
+            j = r["joints"]
+            within = abs(j[0]) <= 82 and j[1] >= 13 and abs(j[2]) <= 87 and abs(j[3]) <= 62 and abs(j[4]) <= 26
+            out.append((r["miss"] <= 0.05 and within and most == 0 and off <= 0.1,
+                        f"{body_id}: {item_id} held up while a pistol is aimed{', seated' if sits else ''}: {off:.2f} degrees off the target, the palm "
+                        f"{r['miss']:.2f} units off, shoulder twisted {j[0]:.0f}, elbow bent {j[1]:.0f}; at most {most} of {len(edges)} edge points in the body, the head or the other arm"))
+    return out
+
+
+with multiprocessing.Pool(4) as pool:
+    for rows in pool.map(light_and_aim_on, key_ids):
+        for ok, what in rows: expect(ok, what)
+
 # ---- seated, and sneaking (held.on_lap, across_chest, upright): a rifle and a broom on every key body, bare and in a skirt,
 # in the Sitting pose, or standing for what sneaking holds: out of the legs, the body and the head, and hardly (one edge
 # point in ninety at most) into the skirt

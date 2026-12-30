@@ -1230,7 +1230,11 @@ call, `GameCharacter.aim(true)`:
 **Held up in front** (owner, 2026-12, for the torch and the mantle torch; section 7.15). An item held in one hand can be
 marked `raised`: the palm goes nine tenths of the arm's reach ahead, about a fifth of the arm below the shoulder and a
 third of it out to the side, the elbow bent some 47 degrees, and the item stands upright as it is made, its front ahead.
-It stays up while the legs walk, sit or sneak. Over the shoulder comes before it, and so does aiming. The other arm goes
+It stays up while the legs walk, sit or sneak. Over the shoulder comes before it, and so does aiming.
+While the other hand aims (owner, 2026-12: "Torch follows aim") the body is turned from the target, so the light's front is
+turned back onto it and the arm swings half the body's turn toward it (`UP_FOLLOW`): a torch and a lamp too, not only a beam.
+All the way, a flame is in the hair and the aiming arm hides the light. Nothing asks for it: `HeldItemShape.ways_of` says how
+all that a figure holds is held together. The other arm goes
 on with the clip. One rule for every item and body (`HeldItemShape.raised_up`, `lowpoly/held.py` `raised_up`, checked
 against each other; `check.py` tries it on the twelve). A lantern needs none of it: it hangs from a straight arm.
 

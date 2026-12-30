@@ -7095,6 +7095,8 @@ and line set, the arms found. The pistol comes up to just under the jaw's height
   and 0.2 units (0.8 cm) from its place, no edge point in the head, every joint within its limit (the wrist leans on its 25
   by 1 degree at most). The first time takes under 0.2 seconds in the game.
 - Seated the waist turns 30 degrees, not 60.
-- **Weak spot: a torch in the other hand points where the body faces**, 60 degrees off the target: held up in front is a rule
-  about the body, and the body is turned (30 seated).
+- **A torch in the other hand** pointed where the body faces, 60 degrees off the target. Fixed after ("Torch follows aim"):
+  the light's front is on the target, and its arm swings toward it. Tried on the heavy masculine and short feminine bodies
+  with the arm left where it was (it sticks out behind), halfway (built), and all the way (the flame is in the hair, and the
+  aiming arm hides the light).
 - **Weak spot: walking**, the legs stride the way the hips face, 60 degrees off the target, as with a rifle (58).
