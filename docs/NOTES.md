@@ -7068,3 +7068,24 @@ The board gives no lengths for the long guns: they are ours. So is the fuel cap'
   pistol from the standard one.
 - **Pictures that die with "Illegal instruction"** in a container: the software driver's shader cache was made on another
   processor. Run with `MESA_SHADER_CACHE_DIR` set to an empty folder.
+
+## Guns, step 3: pistol aims, a mock-up (2026-12)
+Four ways, on the masculine heavy and the feminine short, the standard and the small pistol, standing (sheets
+`build/pistol/`, not kept). Nothing is built: a scratch solver, the arm limits of the rifle's aim, the pistol's height
+and line set, the arms found. The pistol comes up to just under the jaw's height, the head bowed 8 onto it.
+
+| Way | Off target | Eye above the sights | Other hand from its place |
+|---|---|---|---|
+| A: one hand, the gun's shoulder 60 degrees toward the target | 0.03 degrees | 14 to 16 cm | |
+| B: one hand, facing the target | 0.03 | 14 to 15 cm, and 15 to 21 cm to the side | |
+| C: two hands, facing | 0.4 | 17 to 18 cm | 0; short body 2.3 cm |
+| D: two hands, turned 25 the rifle's way | 0.3 | 20 to 21 cm | 0 |
+
+- No joint is past its limit by more than 1 degree. Near it: C bends the main wrist 59 to 61 toward the palm (limit 60),
+  D twists the main shoulder 77 (limit 80), A and B bend the wrist 20 to 25 (limit 25).
+- **One hand sideways is not the rifle's stance.** Turned the rifle's way (the gun's shoulder back) the forearm folds across
+  the chest and the gun sits by the cheek. The gun's shoulder goes toward the target.
+- **Higher is out of reach or in the head**: with the sights near the eye's height (tried in each way) the shoulder twists
+  or the gun swings 25 to 40 cm out to the side, or, in both hands turned, up to 28% of the gun's edge points are in the head.
+- **In both hands right in front of the right eye, facing**: the other hand is 5 to 8 cm short. C's gun is at the body's
+  middle instead.
