@@ -6408,6 +6408,7 @@ heads are bad for the look, then "Go for the 90%. And for the record, FF7 is *A*
   drawn in 0.7 to 0.9 units, 0 to 22 of the test rifle's 2406 edge points in the head, 94 to 122 on the short ones (the chin rests on the stock; `check.py` allows a short body 6%). Where the butt goes is measured
   as a figure is made (`LowpolyFigure.pockets`, about 1.3 ms). An item held along the fist (the broom, a sword) still
   cannot be aimed: its wrist is turned some 110 degrees, as it was under the cheek.
+  The first aim on a new body takes 1.3 to 2.4 seconds in the container (about 1 before), then under 7 ms, as it is kept.
   Looked at: three hats (a fedora, a peaked cap, a horned helmet) clear the rifle; the left hand mirrors the right; the
   rifle with its stock taken off is held out as if it had one. Weak spots, left: the rifle presses into a bust, a bob
   haircut hangs into the stock, and seen from the front a fedora's brim or a cap's peak covers part of the eyes.

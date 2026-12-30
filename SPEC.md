@@ -1999,7 +1999,7 @@ Features (roughly in priority order):
     tries it on, and puts down what either hand held; Show: Over the right (or left) shoulder, for any held item; Show:
     Aimed, in the right (or left) hand tries it aimed (section 7.5). The two Aimed choices are grayed out, saying why, for an
     item held in one hand and for a hat; an item held in one hand that was shown aimed is shown in that hand. An aim
-    is worked out the first time for each body (about 0.75 seconds in the editor), so a body slider dragged while it
+    is worked out the first time for each body (1.3 seconds or more, by the machine), so a body slider dragged while it
     is aimed stops for that long at each step.
   - Everything goes in steps of a quarter unit and 15 degrees; nothing finer is offered by hand. A move steps
     from where the part is (not to the grid), so its sides stay on the lines they were on. What a drag is doing is
