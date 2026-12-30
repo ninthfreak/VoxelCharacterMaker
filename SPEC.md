@@ -1256,6 +1256,18 @@ taken into account: a long robe can swallow an item at the hip. A saved characte
 `GameCharacter.carry(item, spot)` and `uncarry(spot)` change it (`HeldItemShape.add_carried`, `lowpoly/held.py`
 `carried`).
 
+**Muzzle and exhaust** (owner, 2026-12: "Build muzzle points"; `core/item_points.gd`, `ItemPoints`). Where a shot leaves a gun
+and where its smoke does, for the game to ask.
+- An item has a muzzle, an exhaust, both or neither: a place in its own units, and a way out along one of its three axes. An
+  exhaust can be out both sides: a second one across the grip from the first, facing the other way.
+- In the file: `"points": {"muzzle": {"place", "way"}, "exhaust": {"place", "way", "both"}}`, `way` one of `+x` to `-z`.
+- In the game: `who.points_of(ItemPoints.MUZZLE)`, or `EXHAUST`, for a hand (`"R"`, `"L"`) or a carry spot. Each is Godot's own
+  `Marker3D` on the item, facing out (-Z), so it is right in every hold, clip and hand, with no work each frame. It is an empty
+  list for an item with none. Ask at the shot: the markers are made again when the item is held another way, and what was
+  taken up or aimed this frame is in its place from the next.
+- The flash, the smoke and what is hit are the game's.
+- No shape is made, so there is no Python twin.
+
 ### 7.6 Hats made of parts (owner, 2026-12)
 
 The owner: "hats need an expansion ... along with better headwear, in a way that matches current conventions"; after
@@ -2099,6 +2111,8 @@ Features (roughly in priority order):
     item with neither switch and for a hat; an item that was shown aimed and cannot be is shown in that hand. An aim
     is worked out the first time for each body (1.3 seconds or more, by the machine), so a body slider dragged while it
     is aimed stops for that long at each step.
+    "Muzzle" and "Exhaust" give a gun those points: each is a diamond to drag, with a square on a short line, the way out;
+    the square dragged round turns it to the nearest of the item's six ways.
   - **Light sub-tab** (section 7.15; on the Objects tab too): whether it gives light, all around or a beam, its color,
     reach, brightness, flicker and a beam's width. The view has a dark floor with a line every meter, lit by that light
     alone; the light is a diamond to drag, and a beam's edges are lines. With no light, the rest is grayed out.

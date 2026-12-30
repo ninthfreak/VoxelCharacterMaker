@@ -943,6 +943,56 @@ static func _pointing(t: TestReport, library: LowpolyLibrary) -> void:
 			"%s" % [f.held_pose.keys()])
 		rig.free()
 	_light_and_aim(t, library, w, pistol)
+	_muzzle(t, library, w, pistol)
+
+
+## A gun's muzzle and exhaust: in the file, and as markers where the gun is, in either hand.
+static func _muzzle(t: TestReport, library: LowpolyLibrary, w: GameFile, pistol: GarmentItem) -> void:
+	t.group("a gun's muzzle and exhaust, for the game to ask")
+	var read := ItemPoints.clean({"muzzle": {"place": [1, 2, 3], "way": "up"}, "exhaust": {"place": [0.5, 1.0, 2.0], "way": "+y", "both": true},
+		"other": {}, "both": true})
+	t.check(read == {"muzzle": {"place": [1.0, 2.0, 3.0], "way": "+z"}, "exhaust": {"place": [0.5, 1.0, 2.0], "way": "+y", "both": true}},
+		"what is read is only the two, whole", str(read))
+	var gun := pistol.duplicate_as("gun", "Gun")
+	t.check(not gun.to_json().has("points"), "an item without them has nothing of them in the file")
+	gun.points = {"muzzle": {"place": [0.0, 0.0, 8.0], "way": "+z"}, "exhaust": {"place": [0.5, 1.0, 3.0], "way": "+y", "both": true}}
+	w.add_item(gun)
+	t.check(GarmentItem.from_json("gun", gun.to_json(), GarmentItem.HELD).points == gun.points, "and one with them keeps them")
+	for side: String in ["R", "L"]:
+		var req := w.character("villager").make_request(w)
+		req.held = [{"item": gun.id, "palette": "", "side": side}]
+		req.aiming = true
+		var f := LowpolyAssembler.assemble(library, req)
+		var rig := LowpolyRig.new()
+		rig.build(f, Poses.get_pose(Poses.REST))
+		var hand: Transform3D = rig.skinning()["hand_" + side]
+		var placed := HeldItemShape.in_hand(gun, HeldItemShape.palm(f, side), side)
+		var at := func(x: float, y: float, z: float) -> Vector3:
+			return hand * FigureAxes.point_to_godot(Vec64.to_vector3(Vec64.add(Vec64.apply(placed[0], Vec64.v(x, y, z)), placed[1])))
+		var bone: Transform3D = rig.skinning()["hand_" + side] * rig._rest_global("hand_" + side)
+		var where := func(m: Marker3D) -> Transform3D: return bone * (m.get_parent() as Node3D).transform * m.transform
+		var muzzle := rig.points_of(ItemPoints.MUZZLE, side)
+		var smoke := rig.points_of(ItemPoints.EXHAUST, side)
+		if not t.check(muzzle.size() == 1 and smoke.size() == 2 and rig.points_of(ItemPoints.MUZZLE, "L" if side == "R" else "R").is_empty(),
+				"in the %s hand: a muzzle and an exhaust on each side; none in the other hand" % side):
+			rig.free()
+			continue
+		var m: Transform3D = where.call(muzzle[0])
+		var s: Transform3D = where.call(smoke[0])
+		var s2: Transform3D = where.call(smoke[1])
+		t.check(m.origin.distance_to(at.call(0.0, 0.0, 8.0)) < 1e-4 and -m.basis.z.dot(Vector3.FORWARD) > 0.999,
+			"aimed, the muzzle is at the gun's end and faces the target", "%s, %s" % [m, at.call(0.0, 0.0, 8.0)])
+		t.check(s.origin.distance_to(at.call(0.5, 1.0, 3.0)) < 1e-4 and s2.origin.distance_to(at.call(0.5, -1.0, 3.0)) < 1e-4
+			and s.basis.z.dot(s2.basis.z) < -0.999, "the smoke goes out of both sides, one across the grip from the other", "%s, %s" % [s, s2])
+		rig.free()
+	var game := GameCharacter.new()
+	game.setup(w, "villager")
+	game.hold(gun.id, "R")
+	t.check(game.points_of(ItemPoints.MUZZLE).size() == 1 and game.points_of(ItemPoints.EXHAUST).size() == 2 and game.points_of(ItemPoints.MUZZLE, "L").is_empty(),
+		"GameCharacter.points_of gives them")
+	game.release("R")
+	t.check(game.points_of(ItemPoints.MUZZLE).is_empty(), "and none once it is put down")
+	game.free()
 
 
 ## A light held up in the other hand follows the aim, whichever hand aims; aimed no more, it is as it was.

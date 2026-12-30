@@ -210,6 +210,16 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	var s := ed.game_file.item(sword_id)
 	t.check(not bool(held["isError"]) and s != null and s.is_held() and s.parts.size() == 3
 		and ed.current_tab_title() == "Items", "set_item makes a held item of parts, shown on the Items tab", _text(held))
+	var gun := sword.duplicate(true)
+	gun["points"] = {"muzzle": {"place": [0, 0, 6], "way": "up"}, "barrel": {}, "exhaust": {"place": [0, 1], "way": "+y", "both": true}}
+	var bad_gun := _call(ed, "set_item", {"id": sword_id, "kind": "held", "item": gun})
+	said = _text(bad_gun)
+	t.check(bool(bad_gun["isError"]) and said.contains("points.muzzle.way") and said.contains("points.barrel") and said.contains("points.exhaust.place"),
+		"a wrong muzzle or exhaust: each problem, by name", said)
+	gun["points"] = {"muzzle": {"place": [0, 0, 6], "way": "+z"}}
+	var good_gun := _call(ed, "set_item", {"id": sword_id, "kind": "held", "item": gun})
+	t.check(not bool(good_gun["isError"]) and ed.game_file.item(sword_id).points == {"muzzle": {"place": [0.0, 0.0, 6.0], "way": "+z"}},
+		"and a right one is there", _text(good_gun))
 	var holds := _call(ed, "set_character", {"id": "farmer", "values": {"right_hand_id": sword_id}})
 	t.check(not bool(holds["isError"]) and _text(holds).contains("Right hand: Short sword"), "and a character can hold it",
 		_text(holds))
