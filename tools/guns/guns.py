@@ -98,7 +98,7 @@ def small_pistol():
 G = -1.45                                                          # where a long gun's grip is
 def long_gun(name, pal, fuel="standard", muzzle=18.85, barrel=0.8, tip=0.6, stock=2.2, lever="under", tube=(0.58, 11.25), hold=5.4, bare=False):
     """What the long guns share: the cylinder in the stock (0.75 L: 80 mm bore, 150 mm stroke, a tube of some 34 cm), the
-    receiver, the grip and the barrel. lever: "under" (it feeds the balls too) or "side". tube: how thick and how far the
+    receiver, the grip and the barrel. lever: "under" (it feeds the balls too), "side" (at rest along the stock) or "ahead" (at rest along the barrel). tube: how thick and how far the
     tube of balls under the barrel goes, or None. bare: the fins not under a shroud."""
     ax, bore = 0.4, -0.5; f = stock / 2.2
     p = [rod("slots", 1.9 * f, ax, 0, -8.8, -8.5, 8)]
@@ -117,6 +117,9 @@ def long_gun(name, pal, fuel="standard", muzzle=18.85, barrel=0.8, tip=0.6, stoc
           span("outline", "steel", (0.95, 2.1), (-0.17, 0.17), (-0.7, 1.7), points=LOOP), cap(fuel, 0.25, 0.5, 0.72, 0.35)]
     if lever == "under":                                                                          # its finger loop
         p += [P("outline", "steel", (2.1, 0.34, 1.5), (2.75, 0, 0.05), (0, 14, 0), points=LOOP)]
+    elif lever == "ahead":                                                                        # along the barrel, on the right
+        p += [across("steel", 0.75, -0.5, -0.85, -0.5, 1.9), span("box", "steel", (-0.67, -0.33), (-0.9, -0.74), (1.9, 10.2)),
+              across("plastic", 0.55, -0.5, -1.65, -0.8, 9.9, 6)]
     else:                                                                                         # folded along the stock, on the right
         p += [across("steel", 0.75, 0.0, -0.85, -0.5, 1.9), P("box", "steel", (0.34, 0.16, 8.2), (0.05, -0.98, -2.1), (-4.5, 0, 0)),
               across("plastic", 0.55, 0.05, -1.95, -1.1, -6.0, 6)]
@@ -178,7 +181,7 @@ def bar(stick="side"):
     """The Bounce Automatic Rifle: an opposed twin of 0.375 L each; 25 balls of 17 mm in a stick 43 cm long, which goes
     "side" (lying along the barrel's left), "top" (up from the breech) or "out" (out of the left side)."""
     end = 20.0; n = 10.4
-    p, g, _ = long_gun("", SPEC, "spec", muzzle=end, barrel=0.95, tip=0.8, stock=2.0, lever="side", tube=None)
+    p, g, _ = long_gun("", SPEC, "spec", muzzle=end, barrel=0.95, tip=0.8, stock=2.1, lever="ahead", tube=None)
     p = twin(p, 1.85, 9.4) + bipod(end) + sights(end, 0.8)
     p += [across("plastic", 0.9, 0.55, -1.0, -0.5, -0.05, 8), across("steel", 0.45, 0.55, -1.15, -0.95, -0.05, 6)]        # water-methanol
     if stick == "side":

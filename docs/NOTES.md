@@ -7049,6 +7049,8 @@ The board gives no lengths for the long guns: they are ours. So is the fuel cap'
   breech; out of the left side. Up, it goes through the face aimed and over the shoulder. Out to the side, it meets the legs
   in the two-handed carry, which lifts the gun to the chest and leaves the other hand 12 cm short of its place. Along the
   barrel is clear in every hold.
+- **The BAR's cocking lever** lies along the barrel's right at rest (owner, 2026-12). The rifle's and the long-range rifle's side
+  lever folds along the stock, as the board has it.
 - **The raider gun's stock** is at the top of the bundle. At the bottom, 14% of the gun's edge points were in the head
   aimed, for the aim puts the butt at the shoulder and the bundle above it was in the jaw; now 0.1%. Its hopper is on a
   chute, ahead of the face.
