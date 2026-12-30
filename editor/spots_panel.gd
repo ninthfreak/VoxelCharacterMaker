@@ -136,7 +136,7 @@ func rename(text: String) -> void:
 	var old := String(spot["name"])
 	if name == old:
 		return
-	if ObjectShape.spot_index(it, name) >= 0 or ObjectShape.piece_index(it, name) >= 0 or name == ObjectShape.SHAPE_NAME:
+	if ObjectShape.spot_index(it, name) >= 0 or ObjectShape.piece_index(it, name) >= 0 or name in ObjectShape.TAKEN:
 		editor.set_status_hint("Something else is called %s: each spot needs a name of its own." % name)
 		refresh()
 		return

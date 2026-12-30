@@ -84,6 +84,24 @@ static func place_of(light: Dictionary) -> Vector3:
 	return Vector3(float(p[0]), float(p[1]), float(p[2]))
 
 
+## The middle of what glows on an item, or of all of it: where a new light comes from.
+static func middle_of(it: GarmentItem) -> Vector3:
+	var lo := [Vector3(INF, INF, INF), Vector3(INF, INF, INF)]
+	var hi := [-lo[0], -lo[1]]
+	for q in HeldItemShape.polygons(it, {}):
+		var flat: PackedFloat64Array = q["pts"]
+		var glows := finish_of(it, String(it.parts[int(q["part"])]["role"])) == GLOWS
+		for k in range(0, flat.size(), 3):
+			var p := Vector3(flat[k], flat[k + 1], flat[k + 2])
+			for i in ([0, 1] if glows else [1]):
+				lo[i] = (lo[i] as Vector3).min(p)
+				hi[i] = (hi[i] as Vector3).max(p)
+	for i in 2:
+		if (lo[i] as Vector3).x <= (hi[i] as Vector3).x:
+			return (0.5 * ((lo[i] as Vector3) + (hi[i] as Vector3))).snapped(Vector3.ONE * 0.25)
+	return Vector3.ZERO
+
+
 static func color_of(light: Dictionary) -> Color:
 	return GameColors.color(String(light["color"]))
 

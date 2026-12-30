@@ -51,6 +51,15 @@ extends Node3D
 ##           at the playhead (ObjectClips). The piece keyed is the chosen one if the part moves with it (a car's
 ##           steering, by its wheel), else the part's own. A turn is seen about its axis: from end on, it does nothing.
 ##
+## LIGHT (the Items and Objects tabs' Light page): where the light comes from is a diamond to drag; a beam's edges are lines
+## for as far as it goes. Under the item is a dark floor, lit by that light alone (LightRoom).
+##
+## PLACED (placed_way; PlacedItem): the item as the game places it, on that dark floor, on a wall or under a ceiling, to be
+## seen and not changed.
+##
+## A part that is not there in the hand (a torch's bracket; HeldItemShape.shows) is drawn see-through while the parts are
+## edited, solid when it is chosen, and only there.
+##
 ## The stage changes the item itself while a drag goes on (`edited`: the panels follow) and says when the drag is
 ## over (`edit_finished`: one undo step for whoever owns the game file).
 
@@ -64,8 +73,8 @@ signal rest_requested
 ## A spot's diamond was taken hold of (Mode.SPOTS): it is the chosen spot now.
 signal spot_chosen(index: int)
 
-enum Mode { PARTS, GRIP, HANG, FIT, PIVOT, SPOTS, CLIP }
-enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND, PIVOT, SPOT, FACING, KEY }
+enum Mode { PARTS, GRIP, HANG, FIT, PIVOT, SPOTS, CLIP, LIGHT, PLACED }
+enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND, PIVOT, SPOT, FACING, KEY, LIGHT }
 
 const GRID := 12                    ## the grid reaches this many units each way from the middle
 const SNAP := 0.25
@@ -99,6 +108,8 @@ var selected: int = -1
 ## The other parts chosen along with `selected` (Shift+click): moved, nudged, deleted and copied with it.
 var also: Array = []
 var mode: int = Mode.PARTS
+## The way the item is placed (PlacedItem.WAYS), in Mode.PLACED.
+var placed_way := ""
 ## The item is a block (BlockShape): drawn in its cell, with its neighbors, and without a hand.
 var block_cell := false
 ## The item is an object (ObjectShape): its size in blocks, across, deep and tall, drawn round it. Zero: not one.
@@ -190,6 +201,11 @@ func _init() -> void:
 ## Item space (x across, y depth with the front at -y, z up, in units) to the view's, and back.
 static func to_view(p: Vector3) -> Vector3:
 	return Vector3(-p.x, p.z, p.y) * FigureAxes.UNIT
+
+
+## A move in item space as the view has it (ObjectGlb.to_godot_move: the same axes and units).
+static func to_view_move(move: Transform3D) -> Transform3D:
+	return ObjectGlb.to_godot_move(move)
 
 
 static func to_item(v: Vector3) -> Vector3:
@@ -393,7 +409,15 @@ func redraw() -> void:
 	_fit = fit_at(item.band) if item != null and _on_head() else []
 	var hat := not _fit.is_empty()
 	var oval := LowpolyHat.RW / LowpolyHat.RD if item != null and item.is_parts_hat() else 1.0   # a hat's rings
-	for q in (HeldItemShape.polygons(item, colors, oval) if item != null else []):
+	var placed := mode == Mode.PLACED and item != null
+	var polygons: Array = []
+	if placed:
+		polygons = PlacedItem.polygons(item, colors, placed_way)
+	elif item != null:                                   # its parts edited, a bracket too; else as it is in the hand
+		polygons = HeldItemShape.polygons(item, colors, oval, HeldItemShape.EVERY if mode == Mode.PARTS else HeldItemShape.HELD)
+	var glass := [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
+	var faint: Array = []                                # the parts not there in the hand: [corners, color]
+	for q in polygons:
 		var flat: PackedFloat64Array = q["pts"]
 		var own := PackedVector3Array()
 		var corners := PackedVector3Array()
@@ -409,7 +433,18 @@ func redraw() -> void:
 			lo = lo.min(p)
 			hi = hi.max(p)
 		_polys.append([own, int(q["part"]), bool(q["mirrored"]), float(q["turn"])])
-		_add_polygon(verts, normals, shades, indices, corners, q["color"])
+		var color: Color = q["color"]
+		var finish := LightSettings.finish_of(item, String(item.parts[int(q["part"])]["role"]))
+		if mode == Mode.PARTS and not HeldItemShape.shows(item.parts[int(q["part"])], HeldItemShape.HELD) \
+				and int(q["part"]) != selected and not also.has(int(q["part"])):
+			faint.append([own, color])
+		elif finish == LightSettings.GLASS:
+			color.a = LightSettings.GLASS_ALPHA
+			_add_polygon(glass[0], glass[1], glass[2], glass[3], corners, color)
+		else:
+			if finish == LightSettings.GLOWS:
+				color.a = 0.0                            # drawn as it is, unshaded (LowpolyRig's shader)
+			_add_polygon(verts, normals, shades, indices, corners, color)
 		if mode in [Mode.PARTS, Mode.PIVOT, Mode.CLIP] and (int(q["part"]) == selected or also.has(int(q["part"]))):
 			for k in corners.size():
 				edges.push_back(corners[k])
@@ -439,6 +474,9 @@ func redraw() -> void:
 		_add_mesh(verts, normals, shades, indices, _see_through_material())
 	else:
 		_add_mesh(verts, normals, shades, indices, block_look if block_cell and block_look != null else body_material)
+	_add_mesh(glass[0], glass[1], glass[2], glass[3], LowpolyRig._glass_material())
+	if not faint.is_empty():
+		_draw_see_through(faint)
 	_add_lines(edges, _material(Color.WHITE, 9))
 	_place_people()
 	if mode == Mode.SPOTS and item != null:              # framed with the people at its spots
@@ -447,6 +485,10 @@ func redraw() -> void:
 			lo = lo.min(at)
 			hi = hi.max(at + Vector3(0, 0, 44.0 if String(s["kind"]) == ObjectShape.STAND else 36.0))
 
+	if mode == Mode.LIGHT or placed:                     # room round it for the light to fall on
+		var wide := 6.0 if mode == Mode.LIGHT else 12.0
+		lo = lo.min(Vector3(-wide, -wide, lo.z))
+		hi = hi.max(Vector3(wide, wide if placed_way != HeldItemShape.WALL or not placed else hi.y, hi.z))
 	var is_object := object_blocks != Vector3i.ZERO
 	if block_cell or is_object:
 		_floor = 0.0                                     # a block's cell, an object's space: the floor at 0
@@ -464,8 +506,17 @@ func redraw() -> void:
 		var target := middle if i == 0 else grid
 		target.append_array(PackedVector3Array([Vector3(at, y, -reach), Vector3(at, y, reach), Vector3(-reach, y, at),
 			Vector3(reach, y, at)]))
-	_add_lines(grid, _material(Color8(70, 78, 96), 0, false))
-	_add_lines(middle, _material(Color8(128, 138, 160), 0, false))
+	if placed or mode == Mode.LIGHT:                     # a dark floor, wall or ceiling in place of the grid
+		var frame := to_view_move(Transform3D(Basis.IDENTITY, LightSettings.place_of(item.light))) if item != null and not item.light.is_empty() \
+			else Transform3D.IDENTITY
+		if placed and not item.light.is_empty():
+			frame = to_view_move((PlacedItem.moves(item, placed_way)[0] as Transform3D)
+				* Transform3D(Basis.IDENTITY, LightSettings.place_of(item.light)))
+		if item != null:
+			_scene.add_child(LightRoom.make(item, placed_way if placed else HeldItemShape.STAND, 0.0 if placed else y, frame))
+	else:
+		_add_lines(grid, _material(Color8(70, 78, 96), 0, false))
+		_add_lines(middle, _material(Color8(128, 138, 160), 0, false))
 	_add_label("front", Vector3(0, y, -(span + 1.5) * FigureAxes.UNIT), Color8(160, 168, 184))
 
 	if block_cell:
@@ -479,6 +530,8 @@ func redraw() -> void:
 		if lo.x > hi.x:                                  # framed on its parts, the space's lines round them (a
 			lo = room[0]                                 # telephone is a speck in its block); on its space if empty
 			hi = room[1]
+	elif item != null and (placed or mode == Mode.LIGHT):
+		pass                                             # no hand: its light and what it lights
 	elif item != null and hat:
 		if mode != Mode.FIT:
 			_draw_see_through(head)
@@ -952,6 +1005,19 @@ func _layout() -> void:
 			_quad(hot if here else (white if mine else gray), at, size, right, up, true)
 			letter = _letter(letter, String(s["name"]), at - up * 24.0 * px, Color.WHITE if mine else Color8(190, 196, 210))
 			_knobs.append({"grab": Grab.SPOT, "view": at, "spot": i})
+	elif mode == Mode.LIGHT and not item.light.is_empty():
+		var from := LightSettings.place_of(item.light)
+		var at := to_view(from)
+		var px := _per_pixel(at)
+		if String(item.light["kind"]) == LightSettings.BEAM:         # its edges, as far as it goes
+			var reach := float(item.light["reach"]) / FigureAxes.UNIT
+			var wide := reach * tan(deg_to_rad(float(item.light["spread"])))
+			for edge in [Vector3(wide, 0, 0), Vector3(-wide, 0, 0), Vector3(0, 0, wide), Vector3(0, 0, -wide)]:
+				guides.append_array(PackedVector3Array([at, to_view(from + Vector3(0, -reach, 0) + edge)]))
+		_quad(dark, at, 1.3 * HANDLE_PX * px, right, up, true)
+		_quad(hot if _is(over, Grab.LIGHT) else white, at, HANDLE_PX * px, right, up, true)
+		letter = _letter(letter, "light", at - up * 24.0 * px, Color.WHITE)
+		_knobs.append({"grab": Grab.LIGHT, "view": at})
 	elif mode == Mode.FIT and not _fit.is_empty():
 		var at := to_view(band_mark())
 		var px := _per_pixel(at)
@@ -1147,7 +1213,7 @@ func _hit(at: Vector2) -> Dictionary:
 			return {"grab": Grab.NONE}
 		var on_hat := _under(at, _polys)
 		return {"grab": Grab.BAND, "at": on_hat[1]} if not on_hat.is_empty() else {"grab": Grab.NONE}
-	if mode == Mode.HANG or mode == Mode.SPOTS:
+	if mode in [Mode.HANG, Mode.SPOTS, Mode.LIGHT, Mode.PLACED]:
 		return {"grab": Grab.NONE}
 	if mode == Mode.GRIP:
 		var on_hand := _under(at, _hand_polys)
@@ -1216,7 +1282,7 @@ func _point_at(hit: Dictionary) -> void:
 	match int(hit["grab"]):
 		Grab.NONE: cursor = Control.CURSOR_ARROW
 		Grab.PART: cursor = Control.CURSOR_MOVE if chosen().has(int(hit["part"])) else Control.CURSOR_POINTING_HAND
-		Grab.GRIP, Grab.SECOND, Grab.PIVOT, Grab.SPOT: cursor = Control.CURSOR_MOVE
+		Grab.GRIP, Grab.SECOND, Grab.PIVOT, Grab.SPOT, Grab.LIGHT: cursor = Control.CURSOR_MOVE
 		Grab.BAND: cursor = Control.CURSOR_VSIZE
 		_: cursor = Control.CURSOR_DRAG
 	var slim := hit.duplicate()
@@ -1272,6 +1338,9 @@ func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
 		Grab.SECOND:
 			_press["start"] = item.second_grip.duplicate(true)
 			_press["grabbed"] = _vec(item.second_grip["position"])
+		Grab.LIGHT:
+			_press["start"] = item.light.duplicate(true)
+			_press["grabbed"] = LightSettings.place_of(item.light)
 		Grab.PIVOT:
 			_press["pivot_from"] = (piece["pivot"] as Array).duplicate()
 			_press["grabbed"] = ObjectShape.pivot_of(piece)
@@ -1436,6 +1505,12 @@ func _drag_to(at: Vector2, shift: bool = false) -> void:
 				return
 			_change(point(), "position", _moved(start["position"], by2))
 			readout = ("grip   " if mode == Mode.GRIP else "hang point   ") + _place_text(point()["position"], axis)
+		Grab.LIGHT:
+			var by6: Variant = _steps(at, _press["grabbed"], axis)
+			if by6 == null:
+				return
+			_change(item.light, "place", _moved(start["place"], by6))
+			readout = "light   " + _place_text(item.light["place"], axis)
 		Grab.PIVOT:
 			var by4: Variant = _steps(at, _press["grabbed"], axis)
 			if by4 == null:
@@ -1554,6 +1629,7 @@ func _label_for(grab: int) -> String:
 		Grab.GRIP: return "Move grip" if mode == Mode.GRIP else "Move hang point"
 		Grab.GRIP_TURN: return "Turn grip" if mode == Mode.GRIP else "Turn hang"
 		Grab.SECOND: return "Move second grip"
+		Grab.LIGHT: return "Move light"
 		Grab.BAND: return "Set band height"
 		Grab.PIVOT: return "Move the pivot of %s" % String(piece.get("name", ""))
 		Grab.SPOT: return "Move spot %s" % String(item.spots[spot]["name"])
@@ -1600,6 +1676,7 @@ func _differs() -> bool:
 		Grab.SIZE, Grab.TURN: return _part() != _press["start"]
 		Grab.GRIP, Grab.GRIP_TURN: return point() != _press["start"]
 		Grab.SECOND: return item.second_grip != _press["start"]
+		Grab.LIGHT: return item.light != _press["start"]
 		Grab.BAND: return item.band != float(_press["band"])
 		Grab.PIVOT: return piece["pivot"] != _press["pivot_from"]
 		Grab.SPOT, Grab.FACING: return spot < item.spots.size() and item.spots[spot] != _press["spot_from"]
@@ -1628,6 +1705,8 @@ func cancel() -> void:
 				item.grip = start.duplicate(true)
 		Grab.SECOND:
 			item.second_grip = start.duplicate(true)
+		Grab.LIGHT:
+			item.light = start.duplicate(true)
 		Grab.BAND:
 			item.band = float(_press["band"])
 		Grab.PIVOT:

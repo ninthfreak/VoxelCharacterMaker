@@ -66,6 +66,9 @@ var _ground: MeshInstance3D = null
 ## The item shown on its own (show_item); hidden while a figure is shown.
 var item_stage: ItemStage = null
 var showing_item := false
+## How the camera was tipped before what hangs was shown from below; NAN when it is not.
+var _pitch_before := NAN
+const FROM_BELOW := 14.0
 ## Something shown on its own that is neither a figure nor an item (show_thing: the Misc tab's sweep board), and the
 ## box framed on it. The workspace owns it: the view only holds it while it is shown.
 var thing: Node3D = null
@@ -657,6 +660,11 @@ func show_item(item: GarmentItem, colors: Dictionary, selected: int, mode: int, 
 	_container.focus_mode = Control.FOCUS_CLICK
 	camera.allow_flat = true                     # straight-on views of an item are flat, to line parts up by eye
 	item_stage.show_item(item, colors, selected, mode, also)
+	var hanging := mode == ItemStage.Mode.PLACED and item_stage.placed_way == HeldItemShape.HANG
+	if hanging != is_finite(_pitch_before):              # what hangs is seen from below, its ceiling behind it
+		var was := camera.pitch
+		camera.look_from(camera.yaw, FROM_BELOW if hanging else _pitch_before)
+		_pitch_before = was if hanging else NAN
 	if first:
 		fit_if_untouched()
 	elif refit:

@@ -19,6 +19,8 @@ extends ItemsWorkspace
 ## playhead; a part of a piece dragged in the view moves the piece, and that is a key for it at the playhead. Play runs
 ## the clip in the view.
 ##
+## On the Light page it is given a light (LightPanel), a diamond to drag, over a dark floor it lights.
+##
 ## File > Export blocks and objects writes each object as a .glb and a .json into the game's objects/ folder
 ## (ObjectGlb).
 
@@ -104,6 +106,7 @@ func _build() -> void:
 	_parts = add_panel(PartsPanel.new(), held, page("Object")) as PartsPanel
 	_drawing = add_panel(DrawingPanel.new(), held, page("Drawing")) as DrawingPanel
 	add_panel(ColorPanel.new(), held, page("Colors"))
+	_light = add_panel(LightPanel.new(), held, page("Light")) as LightPanel
 	_pieces = add_panel(PiecesPanel.new(), held, page("Pieces")) as PiecesPanel
 	_spots = add_panel(SpotsPanel.new(), held, page("Spots")) as SpotsPanel
 	_clips = add_panel(ClipsPanel.new(), held, page("Clips")) as ClipsPanel
@@ -338,6 +341,7 @@ func _show_what_applies() -> void:
 	match stage_mode():
 		ItemStage.Mode.SPOTS: _hint.text = HINT_SPOTS
 		ItemStage.Mode.CLIP: _hint.text = HINT_CLIPS
+		ItemStage.Mode.LIGHT: _hint.text = HINT_LIGHT
 		ItemStage.Mode.PIVOT: _hint.text = HINT_PIECES
 		_: _hint.text = HINT_OBJECT
 	var outside := ObjectShape.parts_outside(it) if it != null else []
@@ -367,6 +371,7 @@ func stage_mode() -> int:
 		"Pieces": return ItemStage.Mode.PIVOT
 		"Spots": return ItemStage.Mode.SPOTS
 		"Clips": return ItemStage.Mode.CLIP
+		"Light": return ItemStage.Mode.LIGHT
 	return ItemStage.Mode.PARTS
 
 

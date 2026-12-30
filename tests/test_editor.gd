@@ -102,7 +102,10 @@ static func _fresh(ed: CharacterEditor) -> void:
 	ed.cancel_pending()
 	ed.pose = Poses.REST
 	ed.shading = "smooth"
-	ed._replace_game(GameFile.create_default(), "Test start")
+	var game := GameFile.create_default()
+	for id in StarterLights.IDS:                         # no held items to start with: the checks make their own
+		game.remove_item(id)
+	ed._replace_game(game, "Test start")
 	ed.body_id = "male_average"
 	ed.head_shape = "round"
 	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM

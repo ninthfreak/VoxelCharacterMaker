@@ -19,7 +19,9 @@ extends Workspace
 ## on the head)". A hat is worn, not held, so its Grip and Hang pages are grayed out; its own page is Fit, where the
 ## view shows it on a stand-in head and a drag sets how low it sits. A held item's Fit page is grayed out in turn.
 ##
-## Show: the item alone, in a character's right or left hand, over that shoulder, aimed (an item held in both hands), or hanging at one
+## On the Light sub-tab it is given a light (LightPanel): a diamond to drag, over a dark floor it lights.
+##
+## Show: the item alone, as the game places it (on the floor, on a wall, hanging: PlacedItem), in a character's right or left hand, over that shoulder, aimed (an item held in both hands), or hanging at one
 ## of its carry spots, in any pose; a hat alone or on the character's head. What does not apply to the item chosen is
 ## grayed out in the menu, and the choice made is kept: a hat shown in a hand is shown on the head, a held item shown
 ## on the head in the right hand, and an item held in one hand shown aimed in that hand.
@@ -29,6 +31,11 @@ const SHOW_RIGHT := "R"
 const SHOW_LEFT := "L"
 ## The carry spots are shown by their own names (HeldItemShape.SPOTS: "hip_L", "hip_R", "back").
 const SHOW_HEAD := "head"
+## Placed in the world (PlacedItem), as the ways the item can be placed say.
+const SHOW_STAND := "placed_stand"
+const SHOW_WALL := "placed_wall"
+const SHOW_HANG := "placed_hang"
+const PLACED := {SHOW_STAND: HeldItemShape.STAND, SHOW_WALL: HeldItemShape.WALL, SHOW_HANG: HeldItemShape.HANG}
 ## Aimed (HeldItemShape.aimed; GameCharacter.aim), held in the right or left hand: an item held in both hands only.
 const SHOW_AIM_RIGHT := "aim_R"
 const SHOW_AIM_LEFT := "aim_L"
@@ -38,9 +45,10 @@ const SHOW_OVER_LEFT := "over_L"
 ## The hand each of these is in.
 const HANDS := {SHOW_RIGHT: SHOW_RIGHT, SHOW_LEFT: SHOW_LEFT, SHOW_AIM_RIGHT: SHOW_RIGHT, SHOW_AIM_LEFT: SHOW_LEFT,
 	SHOW_OVER_RIGHT: SHOW_RIGHT, SHOW_OVER_LEFT: SHOW_LEFT}
-const SHOWS: Array[String] = [SHOW_ITEM, SHOW_RIGHT, SHOW_LEFT, SHOW_OVER_RIGHT, SHOW_OVER_LEFT, SHOW_AIM_RIGHT,
+const SHOWS: Array[String] = [SHOW_ITEM, SHOW_STAND, SHOW_WALL, SHOW_HANG, SHOW_RIGHT, SHOW_LEFT, SHOW_OVER_RIGHT, SHOW_OVER_LEFT, SHOW_AIM_RIGHT,
 	SHOW_AIM_LEFT, "hip_L", "hip_R", "back", SHOW_HEAD]
-const SHOW_LABELS: Array[String] = ["The item alone (edit it here)", "In the right hand", "In the left hand",
+const SHOW_LABELS: Array[String] = ["The item alone (edit it here)", "Standing on the floor",
+	"On a wall", "Hanging from the ceiling", "In the right hand", "In the left hand",
 	"Over the right shoulder", "Over the left shoulder", "Aimed, in the right hand", "Aimed, in the left hand",
 	"At the left hip", "At the right hip", "On the back", "On the head"]
 const HAT_ONLY := "A held item is held or carried, not worn on the head: set its Category to Hat to make it a hat."
@@ -54,6 +62,10 @@ const HINT_HANG := "Drag the diamond: move the hang point.   Drag the ring: turn
 	+ "Drag empty space: turn the view."
 const HINT_FIT := "Drag the hat, or the diamond at its band, up or down: how low it sits on the head.   " \
 	+ "Drag empty space: turn the view."
+const HINT_LIGHT := "Drag the diamond: move the light.   Drag empty space: turn the view."
+const HINT_PLACED := "As the game places it. A line every meter. To change the item, set Show to: The item alone."
+const NOT_PLACED := "The item is not placed so: tick it on the Grip page, under Placed in the world."
+const NO_LIGHT := "A hat gives no light."
 const HINT_HAND := "Shown on the character. To change the item, set Show to: The item alone."
 const BAR_UNUSED := "Not used while the item is shown on its own. Set Show to a hand, a hip, the back or the head " \
 	+ "to try bodies and poses."
@@ -84,6 +96,7 @@ var _parts: PartsPanel = null
 var _grip: GripPanel = null
 var _hang: HangPanel = null
 var _fit: FitPanel = null
+var _light: LightPanel = null
 var _drawing: DrawingPanel = null
 var _hint: Label = null
 var _keys: Label = null
@@ -140,6 +153,7 @@ func _build() -> void:
 	_hang = add_panel(HangPanel.new(), held, page("Hang")) as HangPanel
 	_fit = add_panel(FitPanel.new(), held, page("Fit")) as FitPanel
 	add_panel(ColorPanel.new(), held, page("Colors"))
+	_light = add_panel(LightPanel.new(), held, page("Light")) as LightPanel
 	start_fresh()
 
 
@@ -303,22 +317,25 @@ func _show_what_applies() -> void:
 	set_page_used("Grip", not hat, NO_GRIP)
 	set_page_used("Hang", not hat, NO_HANG)
 	set_page_used("Fit", hat, NO_FIT)
+	set_page_used("Light", not hat, NO_LIGHT)
 	var it := held.item()
 	var two := it != null and HeldItemShape.two_handed(it)
 	for i in SHOWS.size():
 		var off := SHOWS[i] != SHOW_ITEM and (hat != (SHOWS[i] == SHOW_HEAD))
 		var no_aim := not hat and not two and SHOWS[i] in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT]
-		_show_pick.set_item_disabled(i, off or no_aim)
-		_show_pick.set_item_tooltip(i, AIM_ONLY if no_aim else ("" if not off else (HELD_ONLY if hat else HAT_ONLY)))
+		var no_place: bool = not hat and PLACED.has(SHOWS[i]) and (it == null or not it.placed.has(PLACED[SHOWS[i]]))
+		_show_pick.set_item_disabled(i, off or no_aim or no_place)
+		_show_pick.set_item_tooltip(i, NOT_PLACED if no_place else AIM_ONLY if no_aim else ("" if not off else (HELD_ONLY if hat else HAT_ONLY)))
 	select_value(_show_pick, shown())
 	var alone := shown() == SHOW_ITEM
-	set_bar_used(not alone, BAR_UNUSED)
+	set_bar_used(not alone and placed_way().is_empty(), BAR_UNUSED)
 	for tool in _tools:
 		tool.disabled = not alone
 	var mode := stage_mode()
 	var parts := alone and mode == ItemStage.Mode.PARTS
-	_hint.text = HINT_HAND if not alone else (HINT_PARTS if parts else (HINT_HANG if mode == ItemStage.Mode.HANG
-		else (HINT_FIT if mode == ItemStage.Mode.FIT else HINT_GRIP)))
+	var hints := {ItemStage.Mode.PARTS: HINT_PARTS, ItemStage.Mode.GRIP: HINT_GRIP, ItemStage.Mode.HANG: HINT_HANG,
+		ItemStage.Mode.FIT: HINT_FIT, ItemStage.Mode.LIGHT: HINT_LIGHT}
+	_hint.text = hints[mode] if alone else (HINT_HAND if placed_way().is_empty() else HINT_PLACED)
 	_keys.modulate = Color.WHITE if parts else Color(1, 1, 1, 0.4)
 
 
@@ -335,9 +352,16 @@ func shown() -> String:
 		return SHOW_ITEM
 	if is_hat():
 		return SHOW_HEAD
+	if PLACED.has(show_mode):
+		return show_mode if held.item() != null and held.item().placed.has(PLACED[show_mode]) else SHOW_ITEM
 	if show_mode in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT] and not HeldItemShape.two_handed(held.item()):
 		return HANDS[show_mode]
 	return SHOW_RIGHT if show_mode == SHOW_HEAD else show_mode
+
+
+## The way the item is shown placed (PlacedItem.WAYS), or "" where it is not.
+func placed_way() -> String:
+	return String(PLACED.get(shown(), ""))
 
 
 ## A new or opened game file: its first item made here.
@@ -355,6 +379,7 @@ func stage_mode() -> int:
 		"Grip": return ItemStage.Mode.GRIP
 		"Hang": return ItemStage.Mode.HANG
 		"Fit": return ItemStage.Mode.FIT
+		"Light": return ItemStage.Mode.LIGHT
 	return ItemStage.Mode.PARTS
 
 
@@ -369,7 +394,7 @@ func select_part(index: int, others: Array = []) -> void:
 
 ## The panels that show the chosen part (a tab without a Grip, Hang or Fit page has none of those).
 func _refresh_panels() -> void:
-	for panel in [_parts, _drawing, _grip, _hang, _fit]:
+	for panel in [_parts, _drawing, _grip, _hang, _fit, _light]:
 		if panel != null:
 			(panel as EditorPanel).refresh()
 
@@ -428,7 +453,7 @@ func add_part(kind: String) -> void:
 ## Where a new part goes: on top of the item.
 func _place_new(fresh: Dictionary, it: GarmentItem) -> void:
 	var top := -INF
-	for q in HeldItemShape.polygons(it, {}):
+	for q in HeldItemShape.polygons(it, {}, 1.0, HeldItemShape.EVERY):
 		var flat: PackedFloat64Array = q["pts"]
 		for k in flat.size() / 3:
 			top = maxf(top, flat[3 * k + 2])
@@ -528,9 +553,9 @@ func camera_refit() -> void:
 	view.camera.moved_by_user = false
 
 
-## No character is shown while the item is on its own: the selector is grayed out then.
+## No character is shown while the item is on its own or placed: the selector is grayed out then.
 func uses_character() -> bool:
-	return shown() != SHOW_ITEM
+	return shown() != SHOW_ITEM and placed_way().is_empty()
 
 
 ## The current character, holding the item being edited in the hand chosen, or carrying it at the spot chosen (in
@@ -540,7 +565,7 @@ func make_request() -> CharacterRequest:
 	var request := editor.character_request()
 	var it := held.item()
 	var showing := shown()
-	if it == null or showing == SHOW_ITEM:
+	if it == null or showing == SHOW_ITEM or PLACED.has(showing):
 		return request
 	if showing == SHOW_HEAD:
 		var worn: Array = []
@@ -571,7 +596,7 @@ func make_request() -> CharacterRequest:
 
 func rebuild() -> void:
 	_show_what_applies()
-	if shown() != SHOW_ITEM:
+	if uses_character():
 		super.rebuild()
 		return
 	if editor == null or editor.library == null:
@@ -584,7 +609,8 @@ func rebuild() -> void:
 	if _hand_body != body_id:
 		stage.hand = ItemStage.hand_of(editor.library, body_id)
 		_hand_body = body_id
-	var mode := stage_mode()
+	var mode := stage_mode() if placed_way().is_empty() else int(ItemStage.Mode.PLACED)
+	stage.placed_way = placed_way()
 	var it := held.item()
 	if it != null and it.is_parts_hat() and _stand_in_body != body_id:
 		stage.stand_in = ItemStage.stand_in_of(editor.library, body_id, editor.game_file)    # the head a hat is made on
@@ -598,8 +624,9 @@ func rebuild() -> void:
 	var colors := {}
 	for role in it.roles:
 		colors[role] = CharacterRequest.role_tones(request, it.id, held.palette, role)[1]
-	view.show_item(it, colors, part, mode, it.id != _shown_id, also)
-	_shown_id = it.id
+	var as_shown := it.id + placed_way()
+	view.show_item(it, colors, part, mode, as_shown != _shown_id, also)
+	_shown_id = as_shown
 	_show_status()
 
 
@@ -609,7 +636,11 @@ func _show_status() -> void:
 		editor.show_status_line(self, "No held item yet: press one of the Add a part tools beside the view, or New.", "")
 		return
 	var what := ""
-	if stage_mode() == ItemStage.Mode.FIT:
+	if not placed_way().is_empty():
+		what = "   |   %s" % SHOW_LABELS[SHOWS.find(shown())].to_lower()
+	elif stage_mode() == ItemStage.Mode.LIGHT:
+		what = "   |   no light" if it.light.is_empty() else "   |   a light that reaches %s m" % _num(it.light["reach"])
+	elif stage_mode() == ItemStage.Mode.FIT:
 		what = "   |   " + ItemStage.band_words(it.band)
 	elif stage_mode() == ItemStage.Mode.GRIP:
 		what = "   |   the grip"
