@@ -7045,7 +7045,8 @@ The board gives no lengths for the long guns: they are ours. So is the fuel cap'
 
 - **The other cylinder of an opposed twin** is under the barrel, its narrow end at the breech: the one in the stock and it
   meet at the receiver, as the board has them.
-- **The BAR's stick**: the board does not say where it goes. Three were made: lying along the barrel's left; up from the
+- **The BAR's ammo tube** lies along the barrel's left (owner, 2026-12: "Keep tube along barrel"). The board does not say
+  where it goes. Three were made, and the other two are gone from the script: along the barrel's left; up from the
   breech; out of the left side. Up, it goes through the face aimed and over the shoulder. Out to the side, it meets the legs
   in the two-handed carry, which lifts the gun to the chest and leaves the other hand 12 cm short of its place. Along the
   barrel is clear in every hold.

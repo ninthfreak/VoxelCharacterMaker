@@ -177,22 +177,15 @@ def long_range():
           span("box", "slots", (-2.45, -1.9), (-0.2, 0.2), (4.6, 5.0))]
     return item("Long-range rifle", STANDARD, p, g, (0.6, 0, 4.6))
 
-def bar(stick="side"):
-    """The Bounce Automatic Rifle: an opposed twin of 0.375 L each; 25 balls of 17 mm in a stick 43 cm long, which goes
-    "side" (lying along the barrel's left), "top" (up from the breech) or "out" (out of the left side)."""
+def bar():
+    """The Bounce Automatic Rifle: an opposed twin of 0.375 L each; 25 balls of 17 mm in a tube 43 cm long at the barrel's
+    left, the cocking lever at its right (both the owner's)."""
     end = 20.0; n = 10.4
     p, g, _ = long_gun("", SPEC, "spec", muzzle=end, barrel=0.95, tip=0.8, stock=2.1, lever="ahead", tube=None)
     p = twin(p, 1.85, 9.4) + bipod(end) + sights(end, 0.8)
     p += [across("plastic", 0.9, 0.55, -1.0, -0.5, -0.05, 8), across("steel", 0.45, 0.55, -1.15, -0.95, -0.05, 6)]        # water-methanol
-    if stick == "side":
-        p += [rod("iron", 0.62, -0.5, 0.85, 1.75, 1.75 + n, 6), rod("plastic", 0.78, -0.5, 0.85, 1.6 + n, 1.95 + n, 6), rod("plastic", 0.78, -0.5, 0.85, 1.5, 2.1, 6)]
-    else:
-        lean = 20.0; a = np.radians(lean); up = np.array([-np.cos(a), 0, np.sin(a)]) if stick == "top" else np.array([0, np.cos(a), np.sin(a)])
-        at = np.array([-0.8, 0, 1.4]) if stick == "top" else np.array([-0.45, 0.5, 1.4])
-        rot = (0, lean - 90, 0) if stick == "top" else (lean - 90, 0, 0)
-        for role, d, u, v in (("iron", 0.62, 0, n), ("plastic", 0.78, n - 0.2, n + 0.15), ("plastic", 0.85, 0, 0.6)):
-            c = at + up * (u + v) / 2; p += [P("cylinder", role, (d, d, v - u), c, rot, 6)]
-    return item({"side": "BAR", "top": "BAR, stick on top", "out": "BAR, stick out to the side"}[stick], SPEC, p, g, (0.6, 0, 4.6))
+    p += [rod("iron", 0.62, -0.5, 0.85, 1.75, 1.75 + n, 6), rod("plastic", 0.78, -0.5, 0.85, 1.6 + n, 1.95 + n, 6), rod("plastic", 0.78, -0.5, 0.85, 1.5, 2.1, 6)]
+    return item("BAR", SPEC, p, g, (0.6, 0, 4.6))
 
 def bundle():
     """The raiders' SMG: four salvaged small-pistol units round one stubby barrel, their narrow ends at a welded manifold
@@ -225,7 +218,7 @@ def raised(it):
 
 GUNS = {"standard_pistol": pistol(), "small_pistol": small_pistol(), "grandpas_pistol": pistol(True),
         "standard_rifle": rifle(), "standard_rifle_side_lever": rifle("side"), "grandpas_rifle": old_rifle(), "shotgun": shotgun(),
-        "long_range_rifle": long_range(), "bar": bar(), "bar_top": bar("top"), "bar_out": bar("out"), "raider_bundle_gun": bundle()}
+        "long_range_rifle": long_range(), "bar": bar(), "raider_bundle_gun": bundle()}
 if __name__ == "__main__":
     import held as hi
     out = dict(GUNS); out.update({k + "_up": raised(v) for k, v in GUNS.items() if "pistol" in k})
