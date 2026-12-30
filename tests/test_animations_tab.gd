@@ -40,6 +40,8 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_bringing_in(t, ed)
 	_changing(t, ed)
 	_strides(t, ed)
+	_in_both_hands(t, ed)
+	_undone(t, ed)
 	_moments(t, ed)
 	_removing(t, ed)
 	cleanup(ed)
@@ -133,7 +135,7 @@ static func _as_met(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(TestMotion._pose_apart(before, ws.view.lowpoly_rig.current_pose()) > 0.5, "the figure moves as the clip plays")
 	var reach := true
 	var out_of_reach := ""
-	for control in [ws._bring, ws._list, ws._id_box, ws._name, ws._loop_box, ws._facing_pick, ws._moves_pick,
+	for control in [ws._bring, ws._list, ws._id_box, ws._name, ws._loop_box, ws._facing_pick, ws._moves_pick, ws._hands_pick,
 			ws._remove, ws._body_button, ws._play_button, ws._watch_pick, ws._moment_name, ws._delete_moment, ws._timeline]:
 		if not _reachable(ed, control):
 			reach = false
@@ -327,6 +329,51 @@ static func _strides(t: TestReport, ed: CharacterEditor) -> void:
 	TestEditor._lay_out(ws)
 
 
+static func _in_both_hands(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("animations tab: how things are carried in a clip")
+	var ws := ed.animations
+	var pick := ws._hands_pick
+	var who := ed.current_character()
+	var had := [who.right_hand_id, who.left_hand_id]
+	var c: Dictionary = TestReport.expected_file("res://tests/lowpoly_expected.json")["both_hands"][0]
+	ed.game_file.add_item(GarmentItem.from_json("carried_here", c["item"], GarmentItem.HELD))
+	who.right_hand_id = "carried_here"
+	who.left_hand_id = ""
+	ws.mark_stale()
+	var pose := func() -> Dictionary: return ws.view.lowpoly_rig.figure.held_pose
+	t.check(_click_row(ed, ws, "Walk") and pick.disabled and pick.tooltip_text == AnimationsWorkspace.BUILT_IN
+		and Workspace.option_value(pick) == "low", "a built-in clip's cannot be set, and the menu says why")
+	var low: Dictionary = pose.call()
+	_click_row(ed, ws, "Parade")
+	t.check(not pick.disabled and pose.call() == low and low.size() == 6, "low, unless it is set")
+	t.check(TestArchetypeEditor._choose(ed, pick, "high") and Animations.clip("march").get("high", false)
+		and _clip_text("march").contains("\"high\": true") and pose.call() != low and ws.playing(),
+		"High: kept in the clip, and the figure shown carries its rifle so", "%s" % [pose.call().keys()])
+	var high: Dictionary = pose.call()
+	_click_row(ed, ws, "Walk")
+	var walking: Dictionary = pose.call()
+	_click_row(ed, ws, "Parade")
+	t.check(walking == low and pose.call() == high, "another clip: low again; and back: high")
+	TestArchetypeEditor._key(ed, KEY_Z, true)
+	t.check(Workspace.option_value(pick) == "low" and pose.call() == low and not _clip_text("march").contains("\"high\""), "Ctrl+Z: low")
+	TestArchetypeEditor._choose(ed, pick, "high")
+	ws.bring_in(PackedStringArray([ProjectSettings.globalize_path(WORK) + "/march.dae"]))
+	t.check(Animations.clip("march").get("high", false), "its motion file brought in again keeps it")
+	TestArchetypeEditor._choose(ed, pick, "low")
+	TestArchetypeEditor._choose(ed, ws._pose_pick, Poses.SITTING)
+	var lap: Dictionary = pose.call()
+	t.check(lap != low and lap.size() == 6, "the Sitting pose chosen above: on the lap")
+	ed.show_tab("Character")
+	t.check(ed._current().view.lowpoly_rig.figure.held_pose == lap, "on the Character tab too")
+	TestArchetypeEditor._choose(ed, ed._current()._pose_pick, Poses.REST)
+	t.check(ed._current().view.lowpoly_rig.figure.held_pose == low, "and at rest, across the thighs")
+	_open_tab(ed, "Animations")
+	who.right_hand_id = had[0]
+	who.left_hand_id = had[1]
+	ed.game_file.items.erase("carried_here")
+	ws.mark_stale()
+
+
 ## Where a time is on the timeline: on the ruler (row -1), the moments' row (0) or the feet's (1).
 static func _on_line(ws: AnimationsWorkspace, seconds: float, row: int) -> Vector2:
 	var line := ws._timeline
@@ -389,6 +436,25 @@ static func _moments(t: TestReport, ed: CharacterEditor) -> void:
 		ed.redo()
 	t.check(before == [[0.3, "hit"]] and none.is_empty() and Animations.clip("march")["moments"] == [[0.5, "hit"]] and ws.moments == [[0.5, "hit"]],
 		"Undo takes back each step, and Redo puts it there again", "%s, %s, %s" % [before, none, ws.moments])
+	# a click only chooses; Delete right after a name; a moment dragged past another, undone (second review, 15 to 17)
+	ed.game_file.dirty = false
+	_press_at(ed, _on_line(ws, 0.5, 0))
+	t.check(ws.picked == 0 and not ed.game_file.dirty, "a moment clicked and not moved is chosen, and nothing is edited")
+	_press_at(ed, _on_line(ws, 0.3, 0))
+	TestArchetypeEditor._type(ed, "shot")
+	TestArchetypeEditor._key(ed, KEY_ENTER)
+	var two: Array = Animations.clip("march")["moments"]
+	TestArchetypeEditor._key(ed, KEY_DELETE)
+	t.check(two == [[0.3, "shot"], [0.5, "hit"]] and Animations.clip("march")["moments"] == [[0.5, "hit"]] and not ws._confirm.visible,
+		"a moment named, then Delete: it is taken out", str(ws.moments))
+	ed.undo()
+	_drag(ed, ws, 0.3, 0.6)
+	var passed: Array = Animations.clip("march")["moments"]
+	TestArchetypeEditor._key(ed, KEY_Z, true)
+	var chosen_one: Array = ws.moments[ws.picked] if ws.picked >= 0 else []
+	TestArchetypeEditor._key(ed, KEY_DELETE)
+	t.check(passed == [[0.5, "hit"], [0.6, "shot"]] and chosen_one == [0.3, "shot"] and Animations.clip("march")["moments"] == [[0.5, "hit"]],
+		"dragged past another and undone, it is still the one chosen, and Delete takes it", "%s, %s, %s" % [passed, chosen_one, ws.moments])
 	_press_at(ed, _on_line(ws, 0.2, -1))
 	t.check(ws.moments.size() == 1 and is_equal_approx(ws._animator.time, 0.2) and not ws.playing(),
 		"a click on the ruler stops the clip there")
@@ -439,6 +505,61 @@ static func _moments(t: TestReport, ed: CharacterEditor) -> void:
 	who.free()
 	MotionClips.use(ed.game_file)
 	DirAccess.remove_absolute(path)
+
+
+## Second review round, 11, 13 and 14.
+static func _undone(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("animations tab: undo, a file brought in again, and a clip removed")
+	var ws := ed.animations
+	var folder := ProjectSettings.globalize_path(WORK)
+	ed.game_file.clips["stroll"] = FileAccess.get_file_as_string("res://assets/lowpoly/animations/walking.json")
+	MotionClips.read_again()
+	ws.refresh()
+	_click_row(ed, ws, "Walking")
+	TestEditor._lay_out(ws)
+	var text := _clip_text("stroll")
+	var far := Animations.cycle_distance("stroll", ws.view.lowpoly_rig.figure)
+	_click(ed, ws._loop_box)
+	var off := Animations.clip("stroll")
+	TestArchetypeEditor._key(ed, KEY_Z, true)
+	var on := Animations.clip("stroll")
+	t.check(not off["travels"] and on["travels"] and on["loop"] and not ws._stride_pick.disabled and far > 0.5
+		and is_equal_approx(Animations.cycle_distance("stroll", ws.view.lowpoly_rig.figure), far),
+		"Loops off, then Ctrl+Z: the walk covers ground again as it did", "%.3f, was %.3f" %
+		[Animations.cycle_distance("stroll", ws.view.lowpoly_rig.figure), far])
+	ed.redo()
+	t.check(not Animations.clip("stroll")["travels"] and not Animations.clip("stroll")["loop"], "redone, it does not")
+	ed.undo()
+	t.check(JSON.parse_string(_clip_text("stroll")).keys() == JSON.parse_string(text).keys(), "its file holds what it held")
+	# brought in again: Loops and Facing as set
+	_click_row(ed, ws, "March left")
+	TestEditor._lay_out(ws)
+	_click(ed, ws._loop_box)
+	TestArchetypeEditor._choose(ed, ws._facing_pick, "ahead")
+	var set_so := MotionClips.settings(Animations.clip("march_left"))
+	var long := float(Animations.clip("march_left")["length"])
+	ws.bring_in(PackedStringArray([folder + "/march_left.dae"]))
+	var again := Animations.clip("march_left")
+	t.check(ws._said.text.contains("again") and not again["loop"] and is_equal_approx(float(again["length"]), long)
+		and absf(MotionClips.facing(again)) < 1.0 and absf(float(again["turned"]) - float(set_so["turned"])) < 0.1
+		and not ws._loop_box.button_pressed and Workspace.option_value(ws._facing_pick) == "ahead",
+		"a motion file brought in again keeps Loops and Facing as they were set", str(MotionClips.settings(again)))
+	# an edit of one clip, two of another, which is removed: the menu names, and undo takes back, the first
+	_click_row(ed, ws, "Whole")
+	TestArchetypeEditor._choose(ed, ws._moves_pick, RigAnimator.RIGHT_ARM)
+	_click_row(ed, ws, "Walking")
+	TestEditor._lay_out(ws)
+	_click(ed, ws._loop_box)
+	_click(ed, ws._loop_box)
+	ed.undo()                                        # one of its edits is waiting to be redone
+	ws.remove_chosen()
+	var item := ed._menu_edit.get_popup().get_item_text(0)
+	var redo_off := ed._menu_edit.get_popup().is_item_disabled(1)
+	ed.undo()
+	t.check(item.contains("move the right arm") and redo_off and not Animations.clip("whole").has("moves") and ws.chosen == "whole",
+		"a clip changed and removed: the Edit menu names the edit before its own, and undoes it", item)
+	ws.over_walk = false
+	Workspace.select_value(ws._watch_pick, "alone")
 
 
 static func _removing(t: TestReport, ed: CharacterEditor) -> void:

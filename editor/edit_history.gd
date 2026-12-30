@@ -101,6 +101,23 @@ func redo() -> Dictionary:
 	return _snapshot_at(_at)
 
 
+## Take out the entries whose snapshot `unwanted` says so of. For a history of edits that stand each on its own (the
+## clips'), not one of whole states. The first entry, which nothing undoes, stays. Returns the places of those taken
+## out beside the current one as it was: 0 it, -1 the one before it, 1 the next.
+func forget(unwanted: Callable) -> Array[int]:
+	var out: Array[int] = []
+	var was := _at
+	for i in range(_entries.size() - 1, 0, -1):
+		if unwanted.call(_snapshot_at(i)):
+			_entries.remove_at(i)
+			out.append(i - was)
+			if i <= _at:
+				_at -= 1
+	if not out.is_empty():
+		changed.emit()
+	return out
+
+
 ## The state as it currently stands, for a caller that needs to re-read it.
 func current() -> Dictionary:
 	if _at < 0:

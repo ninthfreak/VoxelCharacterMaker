@@ -6377,6 +6377,41 @@ heads are bad for the look, then "Go for the 90%. And for the record, FF7 is *A*
 - **The aimed rifle:** the eye, and so the sight, are lower, and the slim bodies' arms lean 1 to 4 degrees harder
   on the rule's soft limits (shoulder twist 84 on the feminine slim, thumb 28; the limits 80 and 25). It looks the
   same in the pictures; `check.py`'s leeway went from 82 and 27 to 85 and 29. The rule was not retuned.
+- **A better aim with the smaller head** (owner: "We might be able to do aim better since shrinking the head to 90%.";
+  a mock-up, 2026-12, nothing built; sheet `build/aim_beside_cheek.png`, not kept). The rifle goes *beside* the cheek
+  instead of under the jaw, never lowered, only drawn back; the head bowed 14 and tilted 16 (`AIM_HEAD`). With
+  `AIM_AT` (1.05, 0.18, 0.4) and `AIM_DROP` 0 the eye is 5 cm above the sights and 18 cm to the side of them
+  (under the jaw: 22 above on the feminine average, 30 on the masculine heavy, 52 on the masculine short). The nine
+  bodies that are not short have both hands on, 3.4 degrees past a soft limit at most, 3 to 11 of 1990 edge points
+  grazing the cheek. At a 100% head (tried at 1.0, 0.18, 0.45) the other hand falls short: 0.3 units on the feminine
+  average, 0.5 on the masculine heavy, 3.4 on the masculine short. The short bodies' other hand still falls 1.6 to 1.8 short at 90%; at mouth height,
+  (0.95, 0.18, 0.2), all three reach, the eye 16 cm above. Weak spots: the stock cuts into a bob; the main forearm
+  cuts into the stock. **Seated** it does not reach with the waist turned 45: turned 60, at mouth height, the
+  feminine average and the masculine heavy reach, the masculine short is 1.7 short. Hats, helmets and other items
+  not tried.
+- **The stock in the shoulder** (owner, on the aim beside the cheek: "the stock of a rifle is supposed to be up
+  against the shoulder, kind of in the armpit"; a mock-up, 2026-12, nothing built; sheets `build/aim_shoulder.png`,
+  `build/aim_shoulder_seated.png`, not kept). Beside the cheek the butt hung 7 units in front of the shoulder joint
+  and 4 above it on the feminine average. Turned round: the *butt* is placed first (the middle of the item's back
+  end 0.6 units in from the shoulder joint toward the chest's middle, at the joint's height, 0.3 behind the bare
+  chest's front there), the item level at the target from there, the body turned 55, the head bowed 18 and tilted 22
+  down to the stock. The nine bodies that are not short: both hands on, every joint within 0.3 degrees of its limit,
+  the rifle 0.2 degrees off at most, 0 to 14 of 1990 edge points in the head, the eye 16 to 17 cm above the sights
+  and at most 9 to the side. The masculine and feminine short need the butt 1.6 behind the chest's front (their arms
+  are too short for the rifle): then the same, with 84 to 100 points in the jaw. The androgynous short not tried.
+  **Seated** the same pose reaches with the waist turned 55 (45 today; at 45 the masculine heavy and short fall
+  0.6 and 2.2 units short). Weak spots: the rifle goes up to 1.9 units into the feminine chests (2.4 on the short); the stock touches a bob.
+  **Built** (owner: "Build shoulder aim"; `held.aimed`, `HeldItemShape.aimed`; SPEC 7.5). As in the mock-up, but for
+  two things: the body turns 58, not 55, and a short arm draws the butt straight back into the shoulder by itself (at
+  55, or drawn back along the rifle's line, the masculine short's other hand fell 0.2 to 0.8 units short). On the
+  twelve: the palms within 0.02 units, no joint more than 1.7 degrees past its limit (it was 4), the short bodies' butts
+  drawn in 0.7 to 0.9 units, 0 to 22 of the test rifle's 2406 edge points in the head, 94 to 122 on the short ones (the chin rests on the stock; `check.py` allows a short body 6%). Where the butt goes is measured
+  as a figure is made (`LowpolyFigure.pockets`, about 1.3 ms). An item held along the fist (the broom, a sword) still
+  cannot be aimed: its wrist is turned some 110 degrees, as it was under the cheek.
+  The first aim on a new body takes 1.3 to 2.4 seconds in the container (about 1 before), then under 7 ms, as it is kept.
+  Looked at: three hats (a fedora, a peaked cap, a horned helmet) clear the rifle; the left hand mirrors the right; the
+  rifle with its stock taken off is held out as if it had one. Weak spots, left: the rifle presses into a bust, a bob
+  haircut hangs into the stock, and seen from the front a fedora's brim or a cap's peak covers part of the eyes.
 - **Printing** (`editor/print_export.gd`): the head is printed at its drawn size (16 tall becomes 14.4) about its
   pivot across and its underside in height, and the body's neck top as the game draws it (`drawn_body`), so a
   head sits on a neck as wide as the game's. A body with its head on is 140 mm tall, a short one 119 (146 and
@@ -6768,8 +6803,8 @@ Carried from `SPEC.md` section 13, plus what building raised:
 
 The owner: "Do a check for bugs and oversights with existing work." Read and tried: everything made since the first round
 (`cccde96..31f40f4`). Two reviewers who had not written it, and rough handling of characters in play. Each finding
-below was run again before it was written down. **1 to 8 are fixed** (owner: "Fix 1 to 8"; how is at the end); the rest
-wait for the owner. Times are a container's.
+below was run again before it was written down. **1 to 8 are fixed** (owner: "Fix 1 to 8"), and
+**11 to 19 and 23** ("Fix 11 to 19"), then **10 and 20 to 22**; how is at the end. 9 waits for the owner. Times are a container's.
 
 What the game copies:
 1. Clothes put on can free what the game hung on a bone, if the hair is long or shoulder length: `_skeleton_key`
@@ -6833,6 +6868,67 @@ code copied in, starts and runs 400 frames without an error.
 7. `cycle_travel` is kept as `cycle_distance` was, both from the one answer: 38 ms once, then 0.01.
 8. The spot it sat on is remembered, and each figure built is put on it by its own seat, unless the game has moved it.
 
+**How 11 to 19 were fixed** (`tests/test_names.gd`, and in the Animations, Blocks and Misc tabs' tests; 24 checks fail on the
+code before):
+- 11. Whether a clip travels is among its settings, which undo goes by. A clip saved wrong before is put right by clicking Loops off
+  and on.
+- 12. It was so in all eight panels. They go by `is_editing()`, true only while a name is typed. Undo from the menu takes what
+  is being typed as the newest edit, and takes that back.
+- 13. Loops and Facing are kept; hips ahead is worked out anew from the new file.
+- 14. A removed clip's edits go from the undo order with it (`CharacterEditor.forget_clip`, `EditHistory.forget`).
+- 15. After undo the moment chosen is looked for, not its number.
+- 16. A clip set as it was is not written; a click on a moment only chooses it.
+- 17. Enter gives the keyboard to the timeline.
+- 18. The first file is taken, the other left out and named. The same on the Sweep board and Static sign pages.
+- 19. They are named as left out.
+- 23. SPEC section 8 says once what undo reaches.
+- **Found while testing 12**: on the Objects tab, a piece's, spot's or clip's name undone left another one chosen. With 12 alone fixed the
+  box was empty too, and leaving it named the spot "Spot". The one renamed stays chosen (`ObjectsWorkspace.settle_names`, asked for
+  before the pages show anything), and a box left empty keeps the name, as elsewhere.
+
+**How 10 and 20 to 22 were fixed** (`tests/test_rough.gd`, `tests/test_held_items.gd`, `check.py`):
+- 10. `long_way` finds which way an item is long and which end is its top; `over_place` goes by it. A rifle, a broom and a
+  sword made lying, each of four ways, sit as made standing (0.000000 units apart on two bodies); items made standing did
+  not move. "Held in both hands" on the Grip page puts the second grip along a lying item too, not above it.
+- 20. The one still shown opens their eyes with the face they had before the blink.
+- 21. 0 is a pause. Under 0 a clip goes backward: one that plays once starts at its end and `finished` is sent at its start. Godot's
+  AnimationTree sends nothing for an end reached backward, so the baker puts a call at the start of each such clip. The crossfade
+  going into a backward clip was cut to nothing, and is its own length now.
+- 22. `play` of a clip there is not leaves what was playing. A figure's warning is logged once for a person, until they are set
+  up again.
+- Left: an item about as long as it is wide, made lying, may be taken as long the other way.
+
+**9, mocked up** (the feminine average in a skirt and the masculine heavy, a rifle and
+a broom). Sitting: A across the lap, B across the chest, C upright on the floor beside the knee in one hand, D over the shoulder
+(works today). Sneaking: B or D. Aiming seated: the waist turns 75 or 45 degrees, and the hips and legs stay.
+- The lap has to be measured on the posed figure with its skirt: a skirt is hanging cloth (`LowpolyCloth.posed`), not among the
+  figure's polygons. Without it the item sinks into the skirt.
+- A: the heavy body's arms are nearly straight with a broom, its palms 0.34 units short, the broom by the knees.
+- B: a broom's bristles reach down beside the seat, to a little under the floor. A bench wider than the person would be in the way.
+- Every other palm is within 0.01 units of its place, each joint within the reach the carries keep to.
+
+**9, built** (owner: "They all look good, except omit Sneaking D because it doesn't seem like a plausible way to hold something
+big while sneaking"). SPEC.md 7.5, "Sitting and sneaking". Aimed as it sits is the 45 degree turn.
+- On the twelve key bodies, bare and in a skirt, a rifle and a broom: 180 checks. Palms within 0.2 units, joints within reach,
+  at most 1 edge point in 50 inside the body.
+- Short bodies needed care: their arms fell up to 3 units short of the lap, and the rifle across the chest, lifted clear of the
+  lap, came up into the face. The arms' reach now bounds each place, and across the chest the middle between the hands is never
+  above the shoulders.
+- The skin marks are left out of the measuring: a mark 0.02 units thick turned an arm 6 degrees in Python and not in Godot.
+- Milliseconds in Godot (a container's processor), the first time and again: lap 13 and 6, chest 30 and 8, sneaking 30 and 5,
+  upright 25 and 6, aimed seated 1180 and 3 (standing 960 and 3). The seated figure is measured once a dressing, 12.
+- Editor: a figure in the Sitting pose, in a clip and on an object's seat holds its things so, on every tab. No control for
+  across the chest or upright: they are the game's to ask for.
+
+Weak spots, left:
+- Across the chest, seated, in a skirt: the rifle's grip grazes the skirt on some bodies (at most 1 edge point in 90).
+- The arms go from one hold to the next at once, with no movement between.
+- The first aim as it sits comes about a second after it is asked for, as the first standing (`prepare_holds` while it sits).
+- A clip that is itself a sitting clip (none yet) holds things as standing or, set High, across the chest; not on the lap.
+- Short and heavy bodies aim with the rifle at the top of the chest, not under the cheek, sitting as standing (4zzzzv).
+- A game file saved before has its own copies of the starter clips, not marked High: it is set there on the tab, on the four sneaks.
+- A bench wider than the person: a long item held low goes over its ends, or into its armrests.
+
 ## 4zzzzzzzzzzzzzzzzzzzzzzzzzzz. Longer strides (owner, 2026-12)
 
 The owner, who wrote the rule and approved the look from a video: at the recorded length the walk and run look right only at 1
@@ -6846,10 +6942,34 @@ walking and running. SPEC.md section 8.
   nothing of strides; `recorded` holds what the file has. A stride is always worked out from `recorded`.
 - A clip read and written again may differ from its file in the fifth decimal of a turn (the turn is made one whole turn
   long as it is read). It was so before.
-- A motion file brought in again keeps the stride. (Loops and Facing are still lost: finding 13 of the second review.)
+- A motion file brought in again keeps the stride.
 - A game file saved before has its own copies of the starter clips, without the stride: it is set there on the tab.
 
 Weak spots, known to the owner and left:
 - The landing foot dips up to 2.5 cm into the floor for a frame or two (about 1 cm before).
 - Short bodies' legs still go round about half as fast again as the others'.
 - Past about 6 m/s the run's legs are too quick again.
+
+## 4zzzzzzzzzzzzzzzzzzzzzzzzzzzz. Tables: a mock-up (owner, 2026-12)
+
+The owner: "We need some blocks that are objects rather than building materials. I'd like to start with a table. The
+table would need functionality to put multiple tables together, but maintain 4 legs as long as the shape is square. I'd
+want to be able to apply multiple materials to it." Pictures only, nothing built (`build/table_*.png`, not kept):
+
+- **Legs** go at the outside corners of the joined shape: any rectangle has 4, an L 5, a U 6. None at an inside corner.
+- **Three materials**: top, frame (the band under the top), legs, each any of the game's materials. The boards run along
+  the longer side and the grain up the legs: the picture is laid by the table, not by the world, as a block's is.
+- **Sizes tried**: the top 4 cm thick, 2 cm in from the cell's edge where nothing is joined; legs 7 cm; frame 9 cm.
+- **Height is open.** People here sit 14 to 19 cm off the floor with their feet flat, so a real 75 cm table comes to
+  the chest. Tried: 75 cm with a real 45 cm seat (feet hang), and 55 cm with low seats.
+
+**Built** (owner: "Build height B", so 75 cm with 45 cm seats). `runtime/block_table.gd`, the Misc tab's Table page,
+`table.json`; SPEC.md 7.14.
+
+- **The page looks down at 60 degrees.** At 34 and at 52 a table hid the middle of the block of floor behind it, so a
+  click meant for the floor took the table in front away. The block under the pointer is lit, too.
+- **Weak spots**: two tables beside each other that are not joined show the same boards. A material's setting for
+  varying its picture from block to block is not used on a table. Hands at rest go a little into the top's edge
+  when a person sits close.
+- **For the game**: its block shader lays pictures by world position; a table needs them laid by UV, or a table
+  turned or a leg shows them across the grain.

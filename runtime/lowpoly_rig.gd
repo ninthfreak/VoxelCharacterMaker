@@ -908,6 +908,12 @@ func on_moment(what: String, clip: String) -> void:
 		driver.on_moment(what, clip)
 
 
+## And this at the start of a clip that does not loop: played backward, it has ended.
+func on_start() -> void:
+	if driver != null:
+		driver.on_start()
+
+
 ## A clip plays from now (RigAnimator).
 func drive(by: RigAnimator) -> void:
 	driver = by

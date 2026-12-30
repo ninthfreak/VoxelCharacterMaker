@@ -22,6 +22,8 @@ extends Workspace
 ##                        colors and its sound
 ##   Static sign          the static sign (StaticSign; owner, 2026-12): a sign to try, how it is in the game, and its
 ##                        icons' drawings brought in from PNGs, two a icon (SignPage, in a file of its own)
+##   Table                tables that join (BlockTable; owner, 2026-12): a floor to put them on, and the materials a
+##                        table is made of in the game (TablePage, in a file of its own)
 ##
 ## The pages are the column's pages, without their tabs: the bar chooses between them.
 
@@ -29,10 +31,11 @@ const GAS := "Gas mask palettes"
 const TEXTURES := "Face mask textures"
 const SWEEP := "Sweep board"
 const SIGN := "Static sign"
+const TABLE := "Table"
 ## What the bar offers, in order.
-const PAGES: Array[String] = [GAS, TEXTURES, SWEEP, SIGN]
-## The pages that show a sign in the view, not the character.
-const SIGN_PAGES: Array[String] = [SWEEP, SIGN]
+const PAGES: Array[String] = [GAS, TEXTURES, SWEEP, SIGN, TABLE]
+## The pages that show a thing in the view, not the character, each with why the bar above the view is grayed.
+const THING_PAGES := {SWEEP: SWEEP_BAR_UNUSED, SIGN: SignPage.BAR_UNUSED, TABLE: TablePage.BAR_UNUSED}
 
 ## The page shown.
 var showing := GAS
@@ -59,6 +62,8 @@ var _png_dir := ""
 var _guard := 0
 ## The Static sign page.
 var sign_page: SignPage = null
+## The Table page.
+var table_page: TablePage = null
 
 
 func title() -> String:
@@ -84,18 +89,25 @@ func _build() -> void:
 		if showing == SWEEP:
 			put_icon(_sweep_slot_on(from, along))
 		elif showing == SIGN:
-			sign_page.put_icon(sign_page.slot_on(from, along)))
+			sign_page.put_icon(sign_page.slot_on(from, along))
+		elif showing == TABLE:
+			table_page.click(table_page.cell_on(from, along))
+			table_page.on_hover(from, along))
 	view.thing_hovered.connect(func(from: Vector3, along: Vector3) -> void:
 		if showing == SWEEP:
 			_on_sweep_hover(from, along)
 		elif showing == SIGN:
-			sign_page.on_hover(from, along))
+			sign_page.on_hover(from, along)
+		elif showing == TABLE:
+			table_page.on_hover(from, along))
 	_scale_down_a_row()
 	_build_gas()
 	_build_textures()
 	_build_sweep()
 	sign_page = SignPage.new(self)
 	sign_page.build()
+	table_page = TablePage.new(self)
+	table_page.build()
 	# A sign left in the middle of an update on a tab put away goes quiet until it is shown again.
 	visibility_changed.connect(func() -> void:
 		if sweep_sign != null:
@@ -148,7 +160,8 @@ func _make_bar() -> Control:
 		button.tooltip_text = {GAS: "The gas mask's palettes: a color for each of its parts.",
 			TEXTURES: "The full-face mask's textures, each brought in from a PNG.",
 			SWEEP: "The sweep board: try it, and set how it is in the game.",
-			SIGN: "The static sign: try it, set how it is in the game, and bring in its icons' drawings."}[name]
+			SIGN: "The static sign: try it, set how it is in the game, and bring in its icons' drawings.",
+			TABLE: "Tables that join: try them, and choose what they are made of in the game."}[name]
 		button.pressed.connect(func() -> void: show_misc(name))
 		side.add_child(button)
 		_bar_buttons[name] = button
@@ -553,8 +566,10 @@ func refresh() -> void:
 		_refresh_textures()
 	elif showing == SWEEP:
 		_refresh_sweep()
-	else:
+	elif showing == SIGN:
 		sign_page.refresh()
+	else:
+		table_page.refresh()
 	_guard -= 1
 
 
@@ -814,6 +829,7 @@ func import_icons(paths: PackedStringArray) -> int:
 	var added: Array[String] = []
 	var replaced: Array[String] = []
 	var refused: Array[String] = []
+	var took := {}                                   # id -> the file it was taken from
 	for path in paths:
 		if not path.is_empty():
 			_icon_dir = path.get_base_dir()
@@ -823,6 +839,10 @@ func import_icons(paths: PackedStringArray) -> int:
 			refused.append("%s: %s" % [path.get_file(), got.get("why", "it could not be read")])
 			continue
 		var id := SweepIcons.id_from(path.get_file())
+		if took.has(id):
+			refused.append("%s: its name comes to %s, as %s's does: rename one" % [path.get_file(), id, took[id]])
+			continue
+		took[id] = path.get_file()
 		(replaced if w.sweep_icons.has(id) else added).append(id)
 		w.sweep_icons[id] = got["icon"]
 	var read := added.size() + replaced.size()
@@ -937,9 +957,10 @@ func sweep_bounds() -> AABB:
 
 
 func rebuild() -> void:
-	if not showing in SIGN_PAGES:
+	if not showing in THING_PAGES:
 		if not _bar_used:
 			set_bar_used(true)
+		table_page.leave()
 		super.rebuild()
 		return
 	if editor == null or editor.game_file == null:
@@ -948,9 +969,14 @@ func rebuild() -> void:
 		_stale = true
 		return
 	_stale = false
-	set_bar_used(false, SWEEP_BAR_UNUSED if showing == SWEEP else SignPage.BAR_UNUSED)    # says which sign
+	set_bar_used(false, THING_PAGES[showing])
+	if showing != TABLE:
+		table_page.leave()
 	if showing == SIGN:
 		sign_page.rebuild()
+		return
+	if showing == TABLE:
+		table_page.rebuild()
 		return
 	var blocks_were := sweep_sign.blocks if sweep_sign != null else -1
 	_sweep_ready()
@@ -968,6 +994,8 @@ func _notification(what: int) -> void:
 		sweep_sign.free()
 	if sign_page != null:
 		sign_page.free_sign()
+	if table_page != null:
+		table_page.free_stand()
 
 
 func _show_sweep_status() -> void:
@@ -1085,7 +1113,7 @@ func make_request() -> CharacterRequest:
 
 
 func status_extra() -> String:
-	if showing in SIGN_PAGES:
+	if showing in THING_PAGES:
 		return ""
 	if showing == GAS:
 		return ", in the gas mask palette \"%s\"" % marked_palette

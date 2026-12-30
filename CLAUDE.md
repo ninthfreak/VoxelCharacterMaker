@@ -148,7 +148,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   thighs in both hands, as in a dead lift; any held item can go over the shoulder in one hand
   (`GameCharacter.shoulder`), never only rifles. Each is one rule for every item and every body
   (`HeldItemShape.both_hands`, `over_shoulder`): the item is placed first, then the arms are found. An item is not turned
-  by hand to suit a carry.
+  by hand to suit a carry. Sitting and sneaking change the hold by themselves (`HeldItemShape.way_of`): on the lap (or
+  across the chest or upright, `GameCharacter.set_seated_hold`), and across the chest in a clip marked "high" on the
+  Animations tab, where nothing is over a shoulder (owner: not "a plausible way to hold something big while sneaking").
 - **Blocks** (owner, 2026-12; SPEC.md section 7.9): the game's world is made of blocks, each a shape of a few parts
   in a 1 m cell, made on the Blocks tab and exported as a `.glb` file each under PrismCraft's contract
   (`core/block_glb.gd`, whose validator is PrismCraft's, copied as it was). A block is a bare shape: shape and
@@ -199,6 +201,10 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   by the game, as the static sign is), its pictures exported as `portraits.json` and `portraits/<id>/<shape>.png`.
   A board can be haunted (`haunted` 1, `follow(node)`): the eyes, painted ahead at 13 places when kept
   (`Portrait.paint_haunted`), follow the player side to side; the head and body do not move (haunted 2 was dropped).
+- **Tables** (owner, 2026-12; SPEC.md section 7.14): a block that is furniture, joined and split as the static sign is.
+  A leg at each outside corner (4 on any rectangle), 75 cm high for 45 cm seats, a material each for top, frame and
+  legs; only tables of the same three join. A runtime piece (`runtime/block_table.gd`, `BlockTable`); no Python twin.
+  Tried on the Misc tab's Table page; its materials are in the game file (`GameFile.table`), exported as `table.json`.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

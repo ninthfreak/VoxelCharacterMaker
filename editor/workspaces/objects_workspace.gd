@@ -36,12 +36,14 @@ const HINT_CLIPS := "Drag a part of a piece: key it at the playhead.   Delete: i
 const OUTSIDE_NOTE := "Part %s stands out of the object's space."
 
 var _object: ObjectPanel = null
+var _places := {}                               ## "piece", "spot", "clip" -> the chosen one's place, how many, in which object
 var _note: Label = null
 var _pieces: PiecesPanel = null
 var _spots: SpotsPanel = null
 ## The spot chosen on the Spots page ("": none).
 var spot_name := ""
 var _person_figure: LowpolyFigure = null
+var _sitter: LowpolyFigure = null                    # the same, holding what it holds as it does when it sits
 var _person_key := ""
 ## The piece chosen on the Pieces page ("": the body), and how far it is being tried (degrees, or units for a slide).
 var piece_name := ""
@@ -413,6 +415,7 @@ func rebuild() -> void:
 	stage.part_moves = ObjectShape.part_moves(it, values)
 	stage.spot = ObjectShape.spot_index(it, spot_name)
 	stage.person = _person() if stage_mode() == ItemStage.Mode.SPOTS else null
+	stage.sitter = _sitter if stage.person != null else null
 	var colors := {}
 	for role in it.roles:
 		colors[role] = editor.game_file.tones_for(it.id, held.palette, role)[1]
@@ -429,6 +432,10 @@ func _person() -> LowpolyFigure:
 	if key != _person_key or _person_figure == null:
 		var dressed := LowpolyAssembler.dress(editor.library, request)
 		_person_figure = null if dressed.is_empty() else LowpolyAssembler.face_on(editor.library, dressed, request)
+		_sitter = _person_figure
+		if _person_figure != null and not request.held.is_empty():
+			request.stance = HeldItemShape.SEATED
+			_sitter = LowpolyAssembler.face_on(editor.library, dressed, request)
 		_person_key = key
 	return _person_figure
 
@@ -460,6 +467,37 @@ func status_extra() -> String:
 	return ""
 
 
+## The piece, spot and clip chosen, once undo or a delete may have changed them: one renamed is the one in the same place;
+## one that is gone leaves the body, or the first there is. The pages' panels ask for this before they show them.
+func settle_names() -> void:
+	var it := held.item()
+	if it == null:
+		piece_name = ""
+		return
+	if not piece_name.is_empty() and ObjectShape.piece_index(it, piece_name) < 0:
+		piece_name = _renamed("piece", it.pieces)
+		if piece_name.is_empty():
+			try_value = 0.0
+	if ObjectShape.spot_index(it, spot_name) < 0:
+		spot_name = _renamed("spot", it.spots)
+		if spot_name.is_empty():
+			spot_name = _first_spot()
+	if ObjectClips.clip_index(it, clip_name) < 0:
+		clip_name = _renamed("clip", it.clips)
+		if clip_name.is_empty():
+			clip_name = _first_clip()
+			clip_time = 0.0
+	_places = {"piece": [ObjectShape.piece_index(it, piece_name), it.pieces.size(), it.id],
+		"spot": [ObjectShape.spot_index(it, spot_name), it.spots.size(), it.id],
+		"clip": [ObjectClips.clip_index(it, clip_name), it.clips.size(), it.id]}
+
+
+## The name now of what stood in the chosen one's place, if there are as many as there were; else "".
+func _renamed(what: String, list: Array) -> String:
+	var was: Array = _places.get(what, [-1, 0, ""])
+	return String(list[was[0]]["name"]) if was[0] >= 0 and was[1] == list.size() and was[2] == held.item_id else ""
+
+
 func refresh() -> void:
 	if editor.game_file == null:
 		return
@@ -470,13 +508,6 @@ func refresh() -> void:
 	elif part < 0 or part >= it.parts.size():
 		part = 0 if not it.parts.is_empty() else -1
 	also = chosen().slice(1)
-	if it == null or (not piece_name.is_empty() and ObjectShape.piece_index(it, piece_name) < 0):
-		piece_name = ""                                  # undone, or renamed back: the body
-		try_value = 0.0
-	if it != null and ObjectShape.spot_index(it, spot_name) < 0:
-		spot_name = _first_spot()                        # undone, or deleted: the first there is
-	if it != null and ObjectClips.clip_index(it, clip_name) < 0:
-		clip_name = _first_clip()
-		clip_time = 0.0
+	settle_names()
 	clip_time = clampf(clip_time, 0.0, float(chosen_clip().get("length", 0.0)) if it != null else 0.0)
 	refresh_bar()

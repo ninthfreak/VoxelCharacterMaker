@@ -586,6 +586,11 @@ func head_chosen() -> void:
 func pose_chosen() -> void:
 	_play("")
 	view.set_pose(pose)
+	follow_stance()
+
+
+func clip_shown() -> String:
+	return animation
 
 
 ## Play an animation on the figure ("" = stop, back to the pose chosen).
@@ -593,6 +598,7 @@ func _play(clip: String) -> void:
 	if _guard > 0:
 		return
 	animation = clip
+	follow_stance()
 	if _animator == null:
 		_animator = RigAnimator.make(view.lowpoly_rig)
 		add_child(_animator)

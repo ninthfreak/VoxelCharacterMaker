@@ -1440,14 +1440,18 @@ def aim_on(body_id):
     (Ap, tp), (Ah, th) = T["pelvis"], T["head"]
     A, t = r["item"]
     into = sum(inside_mesh(tris, np.linalg.solve(Ah, Ap @ (A @ q + t) + tp - th)) for q in rifle_edges)
-    # The rule's limits (80, 15, 85, 60, 25) are costs, not walls: a stretched arm leans on them by a degree or two, and
-    # by up to four on a slim body since the heads were drawn at 90% (2026-12: the eye, and the sight, lower).
-    within = all(abs(j[0]) <= 85.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0 and abs(j[4]) <= 29.0
+    # The butt in the pocket of the shoulder: no further from it than a short arm draws it in, straight back.
+    butt = float(np.linalg.norm(A @ hi.item_butt(aim_rifle) + t - hi.pocket(fig, "R")))
+    # The rule's limits (80, 15, 85, 60, 25) are costs, not walls: a stretched arm leans on them by a degree or two.
+    within = all(abs(j[0]) <= 82.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0 and abs(j[4]) <= 27.0
                  for j in r["joints"].values())
+    # The stock grazes the jaw: under 1.5% of its edge points; 6% on a short body, whose head is as big and is
+    # nearer: the chin rests on it, which is what it looks like (the most is 122 of 2406, the feminine short).
+    grazes = len(rifle_edges) // (17 if "short" in body_id else 66)
     worst = [max(abs(j[i]) for j in r["joints"].values()) for i in (0, 2, 3, 4)]
-    return (r["miss"][0] <= 0.3 and r["miss"][1] <= 0.25 and within and into <= len(rifle_edges) // 400,
-           f"{body_id}: aimed, the palms {r['miss'][0]:.2f} and {r['miss'][1]:.2f} units off their grips, the rifle drawn in "
-           f"{r['draw']:.1f}, the joints within reach (most: shoulder twist {worst[0]:.0f}, forearm {worst[1]:.0f}, palm "
+    return (r["miss"][0] <= 0.3 and r["miss"][1] <= 0.25 and within and into <= grazes and r["draw"] <= 1.0 and butt <= r["draw"] + 0.1,
+           f"{body_id}: aimed, the palms {r['miss'][0]:.2f} and {r['miss'][1]:.2f} units off their grips, its butt {butt:.1f} units from the shoulder's "
+           f"pocket, the joints within reach (most: shoulder twist {worst[0]:.0f}, forearm {worst[1]:.0f}, palm "
            f"{worst[2]:.0f}, thumb {worst[3]:.0f}; elbow at least {min(j[1] for j in r['joints'].values()):.0f}), {into} of {len(rifle_edges)} of its edge points in the head")
 
 
@@ -1504,6 +1508,85 @@ def carry_on(body_id):
 with multiprocessing.Pool(4) as pool:
     for rows in pool.map(carry_on, key_ids):
         for ok, what in rows: expect(ok, what)
+
+# ---- seated, and sneaking (held.on_lap, across_chest, upright): a rifle and a broom on every key body, bare and in a skirt,
+# in the Sitting pose, or standing for what sneaking holds: out of the legs, the body and the head, and hardly (one edge
+# point in ninety at most) into the skirt
+def seated_on(body_id):
+    out = []
+    w = ld.GameFile(game.game_path())
+    for worn in ([], [["skirt", "default"]]):
+        fig = expected.dressed_figure(body_id, worn, w)
+        for how in ("lap", "chest", "upright", "sneaking"):
+            pose = {} if how == "sneaking" else tables["poses"]["sitting"]["parts"]
+            if how == "sneaking" and worn: continue
+            for item_id in ("test_rifle", "test_broom"):
+                item = expected.CARRY_ITEMS[item_id]
+                r = expected.seated_hold(how, fig, item, "R", tables)
+                T = ps.with_cloth_bones(ps.transforms(ps.from_game({**pose, **r["pose"]}), fig["pivots"], fig.get("head_scale", 1.0)), fig["pivots"])
+                A, t = T["hand_R"]
+                at = edge_points([p for p, _, _ in hi.held_at(item, "R", r["place"])], 0.5) @ A.T + t
+                bare = fig.get("bare", fig)
+                into = 0
+                for part in ("thigh_L", "thigh_R", "shin_L", "shin_R", "pelvis", "chest", "head"):
+                    Ap, tp = T[part]
+                    m = np.array([(q["pts"][0], q["pts"][i], q["pts"][i + 1]) for q in bare["polys"] if q["part"] == part
+                                  for i in range(1, len(q["pts"]) - 1)])
+                    own = (at - tp) @ np.linalg.inv(Ap).T
+                    into += sum(inside_mesh(m, q) for q in own[np.all((own > m.min((0, 1))) & (own < m.max((0, 1))), axis=1)])
+                cloth = [pts for c in fig.get("cloths", ()) for pts, _ in ps.hang.posed(c.bound, T)]
+                under = 0
+                if cloth and how != "upright":                   # over the lap: no cloth over an edge point of it near the hands
+                    m = np.array([(p[0], p[i], p[i + 1]) for p in cloth for i in range(1, len(p) - 1)])
+                    hands = np.array([T["hand_" + s][0] @ hi.palm(fig, s) + T["hand_" + s][1] for s in "LR"])
+                    near = at[(at[:, 0] > hands[:, 0].min() - 2.0) & (at[:, 0] < hands[:, 0].max() + 2.0)]
+                    under = sum(over_mesh(m, q) for q in near)
+                j = [r["joints"]] + ([r["other"]] if "other" in r else [])
+                within = all(abs(v[0]) <= 82 and v[1] >= 3.5 and abs(v[2]) <= 87 and abs(v[3]) <= 62 and abs(v[4]) <= 26 for v in j)
+                out.append((r["miss"] <= 0.2 and within and into <= len(at) // 50 and under <= len(at) // 90,
+                            f"{body_id}{', in a skirt' if worn else ''}: {item_id[5:]} {SEATED_AS[how]}: a palm at most {r['miss']:.2f} units off, "
+                            f"{into} of {len(at)} edge points in the body" + (f", {under} under the skirt" if cloth else "")))
+        if not worn:
+            r = hi.aimed(fig, aim_rifle, "R", True)
+            out.append((max(r["miss"]) <= 0.3 and all(abs(j[0]) <= 82.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0
+                                                      and abs(j[4]) <= 27.0 for j in r["joints"].values()),
+                        f"{body_id}: aimed seated, the palms {r['miss'][0]:.2f} and {r['miss'][1]:.2f} units off, the rifle drawn in {r['draw']:.1f}"))
+    return out
+
+
+SEATED_AS = {"lap": "on the lap", "chest": "across the chest, seated", "upright": "upright, seated", "sneaking": "across the chest, sneaking"}
+
+
+def over_mesh(tris, p):
+    """Whether a triangle is right over the point p, within three units."""
+    a, b, c = tris[:, 0] - p, tris[:, 1] - p, tris[:, 2] - p
+    cross = lambda u, v: u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
+    x, y, z = cross(b, c), cross(c, a), cross(a, b)
+    total = x + y + z
+    ok = np.abs(total) > 1e-9
+    inside = ok & (((x >= 0) & (y >= 0) & (z >= 0)) | ((x <= 0) & (y <= 0) & (z <= 0)))
+    up = np.where(ok, (x * a[:, 2] + y * b[:, 2] + z * c[:, 2]) / np.where(ok, total, 1.0), -1.0)
+    return bool((inside & (up > 0.02) & (up < 3.0)).any())
+
+
+print("== seated, and sneaking ==")
+with multiprocessing.Pool(4) as pool:
+    for rows in pool.map(seated_on, key_ids):
+        for ok, what in rows: expect(ok, what)
+
+for body_id in ("female_average", "male_heavy"):                    # made lying, whichever way: over the shoulder the same
+    fig = expected.figure_from_files(body_id, "round")
+    apart = {}
+    for item_id in ("test_rifle", "test_broom", "test_sword"):
+        stood = expected.CARRY_ITEMS[item_id]
+        was = [p for p, _, _ in hi.held_at(stood, "R", hi.over_shoulder(fig, stood, "R")["place"])]
+        for way in ("x", "-x", "y", "-y"):
+            item = expected.lying(stood, way)
+            now = [p for p, _, _ in hi.held_at(item, "R", hi.over_shoulder(fig, item, "R")["place"])]
+            apart[f"{item_id[5:]} {way}"] = max(float(np.abs(a - b).max()) for a, b in zip(was, now, strict=True))
+    worst = max(apart, key=apart.get)
+    expect(apart[worst] < 1e-3, f"{body_id}: a rifle, a broom and a sword made lying, each of four ways, go over the shoulder as "
+                                f"made standing: at most {apart[worst]:.6f} units apart ({worst})")
 
 print("low-poly bodies, heads, clothing, faces, facial hair and hair:", "all checks passed" if not failed else f"{len(failed)} FAILED")
 sys.exit(1 if failed else 0)

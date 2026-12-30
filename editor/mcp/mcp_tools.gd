@@ -321,7 +321,8 @@ func _parts_reference() -> Dictionary:
 			"grip": "{\"position\": [x, y, z], \"rotation\": [x, y, z]}: where the hand closes, and how the item turns in it.",
 			"second_grip": "Optional, for an item held in both hands: {\"position\": [x, y, z]}, where the other hand goes.",
 			"shoulder_end": "Which end goes back when it is carried over the shoulder: \"top\" (the usual: a rifle, a sword) or "
-				+ "\"bottom\" (a broom, made standing on its bristles).",
+				+ "\"bottom\" (a broom, made standing on its bristles). Made lying down, its top is the end the second grip is "
+				+ "toward, or with one grip the end further from it.",
 			"hang": "Optional: {\"position\", \"rotation\"}, where it hangs from when carried at a hip or on the back.",
 			"roles, palettes, name": "As for clothes.",
 		},

@@ -83,6 +83,7 @@ var _shading_pick: OptionButton = null
 ## face's choices change (lids, mouth, eyes, brows), the face is drawn again on a copy of it, not the whole figure.
 var _dressed: Array = []
 var _dress_key := ""
+var _stance := HeldItemShape.STANDING     ## what the figure shown was doing when it was built (stance)
 ## The body this tab's view was last framed on: another body is another height, so the view is framed again. And
 ## its scale: a view of the head follows the head.
 var _framed_body := ""
@@ -464,6 +465,24 @@ func head_chosen() -> void:
 
 func pose_chosen() -> void:
 	view.set_pose(pose)
+	follow_stance()
+
+
+## The clip the figure shown plays, "" if it is in the pose chosen. A tab that plays clips says which.
+func clip_shown() -> String:
+	return ""
+
+
+## What the figure shown is doing, as far as holding goes: what is held in both hands is held as that has it
+## (HeldItemShape.way_of).
+func stance() -> String:
+	return Animations.stance_of(clip_shown(), pose)
+
+
+## After another pose or clip: the figure is built again if what it does now holds things another way.
+func follow_stance() -> void:
+	if _stance != stance():
+		rebuild()
 
 
 ## The bar's menus say what is shown, and the view shows it in the pose and shading chosen (on any tab).
@@ -549,6 +568,8 @@ func rebuild() -> void:
 		return
 	_stale = false
 	var request := make_request()
+	_stance = stance()
+	request.stance = _stance
 	var key := LowpolyAssembler.dress_key(request)
 	if key != _dress_key or _dressed.is_empty():
 		_dressed = LowpolyAssembler.dress(editor.library, request)

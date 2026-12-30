@@ -13,6 +13,9 @@ static func run(t: TestReport) -> void:
 	_struck_again(t, game)
 	_seated(t, game)
 	_ahead(t)
+	_blinking(t, game)
+	_backward(t, game)
+	_said_once(t)
 	MotionClips.use(GameFile.create_default())
 
 
@@ -207,3 +210,105 @@ static func _ahead(t: TestReport) -> void:
 	t.check(way.y > 0.1 and is_equal_approx(who.cycle_distance("walk"), way.y) and each < 1000.0,
 		"cycle_travel is worked out once", "%.0f us" % each)
 	who.free()
+
+
+## In the middle of a blink somebody else is asked for: the one still shown opens their eyes on time (20).
+static func _blinking(t: TestReport, game: GameFile) -> void:
+	t.group("rough: somebody else asked for in the middle of a blink")
+	var who := TestLater._somebody()
+	who.setup(game, "villager")
+	var open := who.rig.face_instance.mesh
+	who._blink()
+	var shut := who.rig.face_instance.mesh
+	who.setup_later(game, "elder")
+	who._blink()
+	t.check(shut != open and who.waiting and who.rig.face_instance.mesh == open and not who._shut,
+		"the eyes open again while the other is on the way")
+	who._blink()
+	t.check(who.rig.face_instance.mesh == open and not who._shut, "and they do not shut again meanwhile")
+	FigureBuilder.finish()
+	t.check(not who.waiting and who.rig.face_instance.mesh != open, "then the other is there")
+	who.free()
+
+
+## Speeds of 0 and less (21).
+static func _backward(t: TestReport, game: GameFile) -> void:
+	t.group("rough: a clip that plays once, at speed 0 and backward")
+	var who := TestLater._somebody()
+	who.setup(game, "villager")
+	var ends: Array = []
+	who.animator.finished.connect(func(clip: String) -> void: ends.append(clip))
+	who.animator.speed = 0.0
+	who.play("jump", 0.0)
+	who.animator.advance(2.0)
+	t.check(ends.is_empty() and who.animator.playing and is_zero_approx(who.animator.time), "at speed 0 it stands still, and has not ended")
+	who.animator.speed = 1.0
+	who.animator.advance(2.0)
+	t.check(ends == ["jump"] and not who.animator.playing and who.animation.is_empty(), "at 1 again it goes on, and ends", str(ends))
+	who.animator.speed = -1.0
+	who.play("jump", 0.0)
+	who.animator.advance(0.1)
+	var at := who.animator.time
+	who.animator.advance(2.0)
+	t.check(is_equal_approx(at, Animations.clip("jump")["length"] - 0.1) and ends == ["jump", "jump"] and not who.animator.playing
+		and is_zero_approx(who.animator.time) and who.animation.is_empty(), "backward it goes from its end to its start, and has ended there",
+		"%.3f, %s" % [at, ends])
+	who.play("walk", 0.0)
+	who.animator.advance(0.3)
+	who.animator.advance(1.0)
+	t.check(who.animator.playing and ends.size() == 2 and absf(who.animator.time - 0.7) < 0.01, "a walk goes on round, backward",
+		"%.3f" % who.animator.time)
+	# as the scene plays it, Godot says nothing of an end reached backward: the clip itself does
+	var clip := who.animator.animation("jump")
+	var tells := false
+	for track in clip.get_track_count():
+		if clip.track_get_type(track) == Animation.TYPE_METHOD:
+			tells = tells or clip.method_track_get_name(track, 0) == &"on_start"
+	t.check(tells and not ClipBaker.moments_of(clip).any(func(m: Array) -> bool: return m[0] == 0.0), "and its start tells the animator, not the game")
+	who.free()
+
+
+## What is wrong is logged once, not at every change of clothes or hands (22).
+class Heard extends Logger:
+	var said: Array[String] = []
+	var _lock := Mutex.new()
+
+	func _log_error(_function: String, _file: String, _line: int, code: String, rationale: String, _notify: bool,
+			_type: int, _backtraces: Array[ScriptBacktrace]) -> void:
+		_lock.lock()
+		said.append(rationale if not rationale.is_empty() else code)
+		_lock.unlock()
+
+	func count(what: String) -> int:
+		return said.filter(func(line: String) -> bool: return line.contains(what)).size()
+
+
+static func _said_once(t: TestReport) -> void:
+	t.group("rough: what is wrong is logged once")
+	var game := GameFile.create_default()
+	var stub := GarmentItem.create_held("stub", "Stub")
+	stub.parts = [HeldItemShape.new_part("box", "main")]
+	game.add_item(stub)
+	var log := Heard.new()
+	OS.add_logger(log)
+	var who := TestLater._somebody()
+	who.play("no_such_clip")                         # before setup nobody knows
+	who.setup(game, "villager")
+	var early := who.animation
+	who.play("walk", 0.0)
+	who.play("no_such_dance")
+	var goes_on := who.animation == "walk" and who.animator.clip_name == "walk"
+	who.stop()
+	who.hold("stub")
+	who.shoulder()
+	for id in ["cloak", "tunic"]:
+		who.put_on(id)
+	who.shoulder(false)
+	who.shoulder()
+	OS.remove_logger(log)
+	t.check(early.is_empty() and goes_on and log.count("no_such_clip") == 1 and log.count("no_such_dance") == 1,
+		"a clip there is not: said once, and what was playing goes on", str(log.said))
+	t.check(log.count("too short to rest") == 1,
+		"an item too short for the shoulder: said once, through clothes put on and taken up again", str(log.said))
+	who.free()
+	MotionClips.use(GameFile.create_default())

@@ -129,6 +129,9 @@ func rename(text: String) -> void:
 	var spot := tab().chosen_spot()
 	if it == null or spot.is_empty():
 		return
+	if text.strip_edges().is_empty():
+		refresh()                                        # nothing typed: its name stays
+		return
 	var name := ObjectShape.clean_name(text, ObjectShape.SPOT_NAME)
 	var old := String(spot["name"])
 	if name == old:
@@ -170,6 +173,7 @@ func refresh() -> void:
 		visible = false
 		return
 	visible = true
+	tab().settle_names()
 	begin_guard()
 	_list.clear()
 	for s in it.spots:
@@ -192,7 +196,7 @@ func refresh() -> void:
 		b.tooltip_text = KIND_TIP if has else NONE
 	_with.tooltip_text = WITH_TIP if has else NONE
 	_facing.tooltip_text = FACING_TIP if has else NONE
-	if not _name.has_focus():
+	if not _name.is_editing():
 		_name.text = String(spot["name"]) if has else ""
 	for k in _kinds.size():
 		_kinds[k].set_pressed_no_signal(has and String(spot["kind"]) == ObjectShape.SPOT_KINDS[k])

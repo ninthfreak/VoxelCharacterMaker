@@ -1148,14 +1148,35 @@ what the character is doing. Aiming comes first: an aimed item is over the shoul
   hilt); further in on a long one (0.3 of its length less 8: a 1.9 m spear about 6 units).
 - **Which end goes back** is the item's: its top (a rifle, a sword, the usual), or its bottom (a broom, made standing on its
   bristles). `shoulder_end` in the file, "Bottom end goes back" on the Grip page.
+- **Made standing or lying, it is carried the same.** The way it is long is the way its two grips are furthest apart, or with
+  one grip the way it reaches furthest. Made lying, its top is the end the second grip is toward, or with one grip the end
+  further from it (a sword's point); its underside is down (`long_way`).
 - An item too short to rest on the shoulder is held so all the same, and the figure warns.
 
-**Both carries**: the item is put in its place first, from the body and what is worn, and the arm is then found that
+**Sitting and sneaking** (owner, 2026-12, of the mock-ups: "They all look good, except omit Sneaking D because it doesn't
+seem like a plausible way to hold something big while sneaking"). What hangs across the thighs goes through them when they
+come up, so an item held in both hands follows what the character does, by itself (`HeldItemShape.way_of`):
+- **Sitting** (the Sitting pose, `sit_on`), one of three ways: **on the lap**, level, as low as the thighs and what is worn
+  on them let it lie, unless the game asks for another (`GameCharacter.set_seated_hold("chest")`, `"upright"`, `"lap"`);
+  **across the chest**, going up 40 degrees to the other side, close in front, clear of the lap; or **upright**, standing on
+  the floor beside the leg in the one hand, the other arm free. Over the shoulder is as it is standing.
+- **Sneaking**: across the chest, whatever was asked for. Nothing is over a shoulder then; it goes back up afterward. A clip
+  says that things are carried high in it (`"high": true` in its file; "In both hands" on the Animations tab, section 8); the
+  four starter sneaks do. A clip that ends, or is stopped, keeps its hold until something else begins.
+- **Aimed as it sits**: the waist turns 58 degrees, as far as the body does standing; the hips and legs stay on the seat.
+- **It never waits**: a hold that is new to a body is worked out on another thread, and the item is held as before for the
+  moment (`prepare_holds` has them ready). The hold changes at once then; the arms do not move from one to the other.
+- The lap is measured on the figure in the Sitting pose, with its clothes and hanging cloth, once a dressing. An item held in
+  one hand is held the same whatever the character does. None of this is kept with a character.
+- `lowpoly/held.py` `on_lap`, `across_chest`, `upright`; `check.py` tries a rifle and a broom each way on the twelve key
+  bodies, bare and in a skirt.
+
+**All the carries**: the item is put in its place first, from the body and what is worn, and the arm is then found that
 holds it there: a damped least-squares search over the shoulder (forward, out, twist), the elbow, the forearm's twist and
 the wrist's two bends. **The wrist only bends and never twists** (owner, 2026-12: "the wrists and/or elbows are twisted
 into painful looking angles"; NOTES 4zzzzv), and each joint is kept within a person's reach: the wrist bent at most 25
 degrees toward or away from the thumb, the forearm twisted at most 85, the shoulder at most 80; the arm is kept clear of
-the torso. It is worked out once, standing, and the arms hold it in every pose: the figure keeps the angles of the arms
+the torso. It is worked out once, and the arms hold it in every pose the hold is for: the figure keeps the angles of the arms
 that hold as its held pose, which replaces the pose's own (`LowpolyFigure.held_pose`). A palm more than 0.25 units from
 where it holds the item makes the figure warn (`HeldItemShape.SHORT_OF_GRIP`).
 - `lowpoly/held.py` `both_hands`, `over_shoulder`; the same in `HeldItemShape`, checked against them to 0.01 degrees;
@@ -1164,28 +1185,30 @@ where it holds the item makes the figure warn (`HeldItemShape.SHORT_OF_GRIP`).
 
 **Aimed** (owner, 2026-12: "Pursue this aim", after mock-ups; NOTES 4zzzzv). An item held in both hands can be aimed
 instead of carried (`GameCharacter.aim(true)`; not kept with a character, it is what the character is
-doing). No hip aim and no chest-height aim (owner: neither is a real stance); the gun at the eye cannot be done with
-these heads without the gun going through the head. What is built is the gun under the cheek:
-- **The figure stands 75 degrees sideways**, the main side back: its pelvis turns, so the target stays straight ahead
-  of where it stood (the game need not turn the node). The head turns back to the target, bowed 10 and tilted 8 toward
-  the main side.
-- **The item points at the target, level**, its underside down. Its **top** (its highest point, above the grip) goes
-  low under the main side's cheek: half the jaw's half width out from its middle, 0.18 of the head's depth back from
-  its front, 0.045 of its height up from the chin (the bare head's box, not the neck). Below the jaw the head is cut
-  back, so the stock runs to the shoulder clear of the face.
+doing). No hip aim and no chest-height aim (owner: neither is a real stance). It was the gun under the cheek; since the
+heads are drawn at 90% the stock goes where a rifle's does (owner, 2026-12: "the stock of a rifle is supposed to be up
+against the shoulder, kind of in the armpit"):
+- **The stock in the shoulder.** The item's back end, its **butt**, goes in the pocket of the main side's shoulder: 0.6
+  units in from the joint toward the body's middle, at the joint's height, 0.3 behind the bare body's front there. An
+  item whose back end is less than 7 units or more than 9.5 behind its grip is held as if it were that far: a longer
+  one goes on past the shoulder, one with no stock is held out.
+- **The figure stands 58 degrees sideways**, the main side back: its pelvis turns, so the target stays straight ahead
+  of where it stood (the game need not turn the node). **The item points at the target, level**, its underside down.
+- **The head comes down to the stock**: turned back to the target, bowed 18 and tilted 22 toward the main side. The eye
+  is 14 to 17 cm above the sights. The stock grazes the jaw, more on a short body.
 - **Both arms within a person's reach**, each with the forearm twisting and the wrist only bending (60 toward the palm
   or its back, 25 toward the thumb or away), the shoulder twisted at most 80, the elbow bent at least 15, the arm clear
   of the torso and the head. The main hand holds the grip as the item's grip says (a pistol grip aims well; an item
   held along the fist, as a sword is, cannot be aimed). The other palm goes on the item, as the main hand holds it, at
   its second grip or up to 3 units in front or behind, the fist along the item.
-- **Short arms draw it in**: first down, up to 2 units under the jaw, then back along its line (the masculine short
-  draws a rifle in about 6 units). The item as held points within half a degree of the target.
+- **Short arms draw it in**: the butt goes straight back into the shoulder (0.7 to 0.9 units, 3 to 4 cm, on the three short
+  bodies). The item as held points within half a degree of the target.
 - **Worked out once, standing**, from the body and the item alone, and kept; the pose holds the pelvis, the chest (still:
   a walk's chest turns 8 degrees, and the arms ride it), the head and both arms (`LowpolyFigure.held_pose`). The legs
   still walk; walking while aiming, and aiming up or down, are not
   built.
 - `lowpoly/held.py` `aimed`; `HeldItemShape.aimed`, checked against it to 0.01 degrees; `check.py` aims a test rifle on
-  the twelve key bodies (palms on, joints within reach, at most 1 in 400 of its edge points inside the head). About
+  the twelve key bodies (palms on, the butt in the pocket, joints within reach, at most 1.5% of its edge points inside the head, 6% on a short body, whose chin rests on it). About
   2 to 3 seconds a solve in Python, a few in the game, the first time.
 
 **Carrying** (owner, 2026-12; NOTES 4zzf). A held item can also hang at one of three **carry spots**: the left hip, the
@@ -1402,7 +1425,7 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
 - **Replaced by file name**: **Import PNGs...** on the Materials page, or PNG files dropped on that page, bring
   pictures in by their file's name (`Stone.png` is stone): a material of that name has its picture replaced (its
   settings kept), any other name is added as a material. One undo step for all of them; a file that is not a
-  square PNG of at most 1024 is left out and said why. **Export PNGs...** writes every material's picture into a
+  square PNG of at most 1024, or whose name comes to the same as another's with it, is left out and said why. **Export PNGs...** writes every material's picture into a
   chosen folder as `<id>.png`, to change in a paint program and bring back the same way (a flat color as a plain
   32 by 32 square). Edit those, not the game's `materials/`, which the next export writes over.
 - **Tried on in the editor, never kept on a block**: the Blocks tab's **Show on** draws the block and its
@@ -1744,6 +1767,31 @@ with just a hint of C? C is far too wobbly", then "Build with 15 percent").
   pictures are not materials and do not count).
 - **No Python twin**: a portrait makes no shape.
 
+### 7.14 Tables
+
+Blocks that are furniture, not building material (owner, 2026-12: "We need some blocks that are objects rather than
+building materials. I'd like to start with a table. The table would need functionality to put multiple tables
+together, but maintain 4 legs as long as the shape is square. I'd want to be able to apply multiple materials to it").
+
+- **A runtime piece the game copies in**: `runtime/block_table.gd` (`BlockTable`), as the signs are. The game calls
+  `join`, `split_at`, `to_dict` and `from_dict`; placing tables, and deciding when they join, is the game's. It does
+  no work each frame.
+- **Legs**: one at each outside corner of the joined shape. Any rectangle has 4, an L 5, a T or a U 6. A hole in the
+  middle has none.
+- **Size** (owner, 2026-12: "Build height B"): a real 75 cm high, for seats 45 cm high. People here are short in the
+  leg, so their feet hang. Top 4 cm thick, 2 cm in from the block's edge where nothing is joined; frame 9 cm; legs 7 cm.
+- **Three materials**: top, frame and legs, each any material of the game file. Only tables of the same three join.
+- **The picture is laid by the mesh's UVs**, in meters, and not by world position as a building block's is: boards run
+  along the longer side, and the grain runs up a leg and along the frame.
+- **In the game's own light**: set `BlockTable.look` to a function that gives a material for a name. Without it a
+  table uses Godot's `StandardMaterial3D`, from the exported `materials/materials.json` (`load_materials`). A shader of
+  the game's own must lay the picture by UV for a table.
+- **In the editor**: the Misc tab's **Table** page. Click the floor to put a table, click a table to take that block
+  away, and choose the three materials. The tables tried are not saved; the materials are (`GameFile.table`, file
+  version 46). A material renamed on the Blocks tab is renamed here too.
+- **Export**: File > Export blocks and objects writes `table.json`, the three names.
+- **No Python twin**: a table is no part of a character.
+
 ---
 
 ## 8. Editor (in Godot)
@@ -1804,9 +1852,9 @@ Features (roughly in priority order):
     buttons that stay down: a button that is down and one that is not differ by a shade.
   - **The Misc tab is for things with simple editing needs of their own** (owner, 2026-12: "a main tab at the top,
     but then offer the misc edit items on a bar on the left"): Gas mask palettes, Face mask textures, Sweep board,
-    Static sign. The
+    Static sign, Table. The
     bar takes the place of the pages' tabs. It changes nothing of a character: the view shows the current character
-    in what is being edited (the Sweep board and Static sign pages show a sign instead, 7.11 and 7.12). The bar takes room the other tabs' views have, so here the scale stands a row down, beside Head,
+    in what is being edited (the Sweep board and Static sign pages show a sign instead, 7.11 and 7.12, and the Table page tables, 7.14). The bar takes room the other tabs' views have, so here the scale stands a row down, beside Head,
     Pose and Shading: with it in the body's row the column ran off the window's edge.
   - **A face mask texture is drawn in a paint program, not in the editor** (owner, 2026-12: "The system for
     drawing on masks doesn't really work. I doubt we'll have a large number of different styles. Maybe simple
@@ -1885,13 +1933,14 @@ Features (roughly in priority order):
     again replaces its clip and keeps its name. A file named as a built-in clip, or as another file's clip is
     ("idle.dae" beside "idle (2).dae"), gets a number ("idle_2", "Idle 2").
     A file that cannot be fitted is left out, and the line under the button says which and why.
-  - **A clip has six things to set**: its Name (what the editor shows; the id, shown beside "The game plays it
+  - **A clip has seven things to set**: its Name (what the editor shows; the id, shown beside "The game plays it
     as", does not change), Loops (found from whether the file ends where it starts; a box to tick if that guess is
     wrong), Facing ("As its file has it" or "Hips ahead": many motion files hold a stance, the hips turned and the
     head ahead, and some travel sideways, so the file's facing is kept unless the owner says otherwise),
     Strides (below),
     Over another (what it moves when the game plays it over another clip: the upper body, the left arm or the right arm;
-    choosing one shows it over a walk), and its moments (below). Undo reaches each of these. Remove asks first: a clip
+    choosing one shows it over a walk), In both hands (what is held in both is carried low, across the thighs, or high,
+    across the chest, while it plays: section 7.5; the figure shown does so with what it holds), and its moments (below). Undo reaches each of these. Remove asks first: a clip
     brought in or removed is not undone.
   - **Strides** (owner, 2026-12, who approved the look from a video): As recorded, or 20, 40, 60 or 80% longer. The legs are
     short, so at the recorded length a walk and a run looked right only at 1 and 2.5 m/s, too slow to play; longer strides
@@ -1905,16 +1954,18 @@ Features (roughly in priority order):
     on the Moments row makes a moment there and its name is typed at once; dragged, it moves, and the figure stands as it
     does then; Delete takes it out. The Feet row shows when each foot comes down, which is worked out and not edited. A
     click on the ruler stops the clip there. Times are to the hundredth of a second. A built-in clip shows its steps and
-    takes no moments. A motion file brought in again keeps what was set.
+    takes no moments. A motion file brought in again keeps all that was set of its
+    clip: hips ahead is worked out anew from the new file.
   - **A line says what the clip is**: its keys, its length, its file, where its hips face if not ahead, and how far
     and which way a cycle carries an average body (a short body's own legs carry it less: the game asks each
     character, `GameCharacter.cycle_distance`).
   - **The body file.** A motion file downloaded "without skin" holds no rest pose, and the fit needs one: the tab
     asks once for the file of the body the motions were made for, and remembers it (with the editor's state, as
     it remembers the folder the files came from). A motion file with its own body in it needs none.
-  - **Clips are the game file's** (version 31; section 7.1): a clip brought in, renamed or removed is saved with
-    File > Save, like everything else, and the title shows the file unsaved till then. Ctrl+Z does not undo
-    them (their texts are large to keep copies of for undo), so Remove asks first.
+  - **Clips are the game file's** (version 31; section 7.1): a clip brought in, changed or removed is saved with
+    File > Save, like everything else, and the title shows the file unsaved till then. Ctrl+Z undoes what is set of a
+    clip, its name too, but not bringing one in or removing it (their texts are large to keep copies of for undo), so
+    Remove asks first. What was set of a clip that is removed goes from the undo steps with it.
   - **File type: COLLADA (`.dae`), as Mixamo writes it** (joints named `mixamorig_...`). FBX is not read. A clip
     cannot be trimmed or changed pose by pose here.
 - **One current character, chosen in a selector that is always in sight** (owner, 2026-12: "a selector for current
@@ -1973,7 +2024,7 @@ Features (roughly in priority order):
     tries it on, and puts down what either hand held; Show: Over the right (or left) shoulder, for any held item; Show:
     Aimed, in the right (or left) hand tries it aimed (section 7.5). The two Aimed choices are grayed out, saying why, for an
     item held in one hand and for a hat; an item held in one hand that was shown aimed is shown in that hand. An aim
-    is worked out the first time for each body (about 0.75 seconds in the editor), so a body slider dragged while it
+    is worked out the first time for each body (1.3 seconds or more, by the machine), so a body slider dragged while it
     is aimed stops for that long at each step.
   - Everything goes in steps of a quarter unit and 15 degrees; nothing finer is offered by hand. A move steps
     from where the part is (not to the grid), so its sides stay on the lines they were on. What a drag is doing is
@@ -2194,6 +2245,9 @@ times their pace. `lowpoly/pose.py` samples clips the same way; `tests/lowpoly_e
 drops and distances the game is checked against, and `lowpoly/check.py` holds the cloth to 0.15 units in eight frames
 of the walk, idle and fall, and to 1.25 in the run, jump and land, on every body and outfit, and the feet to a quarter
 unit under the ground (docs/NOTES.md 4zzp, 4zzq).
+At speed 0 a clip stands still and does not end. Under 0 it goes backward (a walk back); one that plays once goes from its end
+to its start and has ended there (`finished`), told by a call the baker puts at its start, since Godot says nothing of an
+end reached backward. `play` of a clip there is not logs an error and changes nothing.
 
 **Clips from motion files** (owner, 2026-12, after a trial on three of the game's old motion files: "Yes, it looks
 fine"; `docs/NOTES.md` 4zzzzt, 4zzzzu). A clip can be a file as well as a table in code, and the game plays either by
@@ -2214,7 +2268,7 @@ body. The fit makes no shape, so it has no Python twin, and `lowpoly/` does not 
 from a game file, through the same assembler as the editor, and shows it with a LowpolyRig. It changes the expression
 (eyelids, mouth, where the eyes look) by swapping the face's own small mesh and nothing else (section 9.1), a pose, an animation (`play`), the clothes worn, or what it holds
 (`hold`, `release`; for that node only: the game file is not changed), whether an item held in both hands is aimed
-(`aim(true)`, `aim(false)`) and whether what a hand holds is over the shoulder (`shoulder(true, "R")`; section 7.5). The library of bodies and heads, and a game file read from a file, are read once and shared.
+(`aim(true)`, `aim(false)`) and whether what a hand holds is over the shoulder (`shoulder(true, "R")`), and how it holds things sitting (`set_seated_hold("upright")`; section 7.5). The library of bodies and heads, and a game file read from a file, are read once and shared.
 `runtime/character_demo.tscn` stands the saved characters in a row, walking on the spot.
 
 - Each part is a mesh under a Node3D at its pivot, parented per §3.1; animation rotates the pivots (AnimationPlayer).

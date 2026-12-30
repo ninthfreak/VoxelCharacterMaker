@@ -328,6 +328,7 @@ func import_drawings(paths: PackedStringArray, look: String) -> int:
 	var added: Array[String] = []
 	var replaced: Array[String] = []
 	var refused: Array[String] = []
+	var took := {}                                   # id -> the file it was taken from
 	for path in paths:
 		if not path.is_empty():
 			_dir = path.get_base_dir()
@@ -337,6 +338,10 @@ func import_drawings(paths: PackedStringArray, look: String) -> int:
 			refused.append("%s: %s" % [path.get_file(), got.get("why", "it could not be read")])
 			continue
 		var id := SignIcons.id_from(path.get_file())
+		if took.has(id):
+			refused.append("%s: its name comes to %s, as %s's does: rename one" % [path.get_file(), id, took[id]])
+			continue
+		took[id] = path.get_file()
 		var had: Dictionary = w.sign_icons.get(id, {})
 		(replaced if had.has(look) else added).append(id)
 		w.set_sign_drawing(id, look, got["png"])

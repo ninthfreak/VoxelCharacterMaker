@@ -161,7 +161,8 @@ func _gui_input(event: InputEvent) -> void:
 		elif not _press.is_empty():
 			var press := _press
 			_press = {}
-			tab.moment_let_go(bool(press.get("new", false)))
+			if bool(press.get("new", false)) or press.has("moved"):       # a click only chooses
+				tab.moment_let_go(bool(press.get("new", false)))
 		return
 	if event is InputEventMouseMotion and not _press.is_empty():
 		_drag((event as InputEventMouseMotion).position)

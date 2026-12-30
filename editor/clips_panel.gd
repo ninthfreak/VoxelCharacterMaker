@@ -146,6 +146,9 @@ func rename(text: String) -> void:
 	var clip := tab().chosen_clip()
 	if it == null or clip.is_empty():
 		return
+	if text.strip_edges().is_empty():
+		refresh()                                        # nothing typed: its name stays
+		return
 	var name := ObjectClips.clean_name(text)
 	var old := String(clip["name"])
 	if name == old:
@@ -216,6 +219,7 @@ func refresh() -> void:
 		visible = false
 		return
 	visible = true
+	tab().settle_names()
 	begin_guard()
 	_list.clear()
 	for c in it.clips:
@@ -242,7 +246,7 @@ func refresh() -> void:
 		_length.tooltip_text = LENGTH_TIP
 		_play.tooltip_text = PLAY_TIP
 	_play.text = "Stop" if tab().playing else "Play"
-	if not _name.has_focus():
+	if not _name.is_editing():
 		_name.text = String(clip["name"]) if has else ""
 	_loop.set_pressed_no_signal(has and bool(clip["loop"]))
 	_length.value = float(clip["length"]) if has else ObjectClips.NEW_LENGTH

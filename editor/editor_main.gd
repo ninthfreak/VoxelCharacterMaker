@@ -43,7 +43,7 @@ const EXPORT_BLOCKS_TIP := "Into the game's folder: every block as a .glb file o
 	+ "every material in materials/ (materials.json and a picture each), every object in objects/ (a .glb and a " \
 	+ ".json each), the sweep board's settings and icons (sweep_board.json, sweep_icons.json), and the static sign's " \
 	+ "(sign_board.json, sign_icons.json and its drawings in sign_icons/), and the portraits in their three shapes " \
-	+ "(portraits.json and portraits/). Files of the same name are replaced."
+	+ "(portraits.json and portraits/), and what a table is made of (table.json). Files of the same name are replaced."
 ## Printing a child is not made: its neck is too thin for the peg, and its head is drawn smaller than its file.
 const EXPORT_CHILD_UNUSED := "Not for a child: printing a child is not made yet. Switch Child off to print a body or head."
 
@@ -676,6 +676,25 @@ func commit_clip(label: String, id: String, was: Dictionary, now: Dictionary) ->
 	note_edit(DOC_CLIPS)
 
 
+## A clip is removed: its edits can no longer be undone, so they are taken out of the order, and the menu names the edit
+## before them.
+func forget_clip(id: String) -> void:
+	var gone := clip_history.forget(func(edit: Dictionary) -> bool: return String(edit.get("id", "")) == id)
+	var place := 1                                   # of a clip's edit, beside the last one still applied (0)
+	for i in range(_timeline.size()):
+		if i > _timeline_at and _timeline[i] == DOC_CLIPS:
+			if place in gone:
+				_timeline[i] = ""
+			place += 1
+	place = 0
+	for i in range(_timeline_at, -1, -1):
+		if _timeline[i] == DOC_CLIPS:
+			if place in gone:
+				_timeline[i] = ""
+			place -= 1
+	forget_edits("")
+
+
 ## Set of a clip what an edit changed, to how it was (`side` "was") or was made ("now"). False if there is no such clip
 ## any more.
 func _apply_clip_edit(edit: Dictionary, side: String) -> bool:
@@ -724,6 +743,9 @@ func _refresh_edit_menu() -> void:
 
 
 func _on_edit_menu(id: int) -> void:
+	var typing := get_viewport().gui_get_focus_owner() as LineEdit
+	if typing != null and typing.is_editing():
+		typing.release_focus()                       # what is being typed is taken first: it is the newest edit
 	if id == EditMenu.REDO:
 		redo()
 	else:
@@ -897,7 +919,7 @@ func export_for_printing(what: String, path: String) -> bool:
 ## material in `materials/` (BlockMaterial.export_all), as the game's renderer plan lays them out, and every object as
 ## a .glb and a .json in `objects/` (ObjectGlb), and the sweep board's settings as `sweep_board.json`
 ## (GameFile.export_sweep) with its icons, the static sign (GameFile.export_sign) and the portraits in their three shapes
-## (GameFile.export_portraits). A block that breaks the game's rules for a block file is left out, and the message says
+## (GameFile.export_portraits), and what a table is made of (GameFile.export_table). A block that breaks the game's rules for a block file is left out, and the message says
 ## which and why. Returns {"blocks": BlockGlb.export_all's, "materials": BlockMaterial.export_all's, "objects":
 ## ObjectGlb.export_all's}, each {"written", "refused"}, and "sweep": the settings file's path ("" if not written).
 func export_blocks(folder: String) -> Dictionary:
@@ -909,6 +931,7 @@ func export_blocks(folder: String) -> Dictionary:
 	var icons := game_file.export_sweep_icons(folder)
 	var sign := game_file.export_sign(folder)
 	var portraits := game_file.export_portraits(folder)
+	var table := game_file.export_table(folder)
 	var refused: Array = (blocks_done["refused"] as Array) + (materials_done["refused"] as Array) \
 		+ (objects_done["refused"] as Array)
 	if sweep.is_empty():
@@ -919,8 +942,10 @@ func export_blocks(folder: String) -> Dictionary:
 		refused.append("%s and its drawings: could not be written" % GameFile.SIGN_FILE)
 	if portraits.is_empty():
 		refused.append("%s and its pictures: could not be written" % PortraitBoard.INDEX_FILE)
+	if table.is_empty():
+		refused.append("%s: could not be written" % BlockTable.FILE)
 	var said := ("Wrote %d blocks into shapes/, %d materials into materials/, %d objects into objects/, the sweep " \
-		+ "board with %d icons, the static sign with %d and %d portraits") % [
+		+ "board with %d icons, the static sign with %d, %d portraits and the table") % [
 		(blocks_done["written"] as Array).size(), game_file.materials.size() - (materials_done["refused"] as Array).size(),
 		(objects_done["written"] as Array).size(), game_file.sweep_icons.size(), game_file.sign_icons.size(),
 		game_file.portraits.size()]
@@ -929,7 +954,7 @@ func export_blocks(folder: String) -> Dictionary:
 	else:
 		_message("%s. Left out %d:\n%s" % [said, refused.size(), "\n".join(PackedStringArray(refused))])
 	return {"blocks": blocks_done, "materials": materials_done, "objects": objects_done, "sweep": sweep, "icons": icons,
-		"sign": sign, "portraits": portraits}
+		"sign": sign, "portraits": portraits, "table": table}
 
 
 ## Quit, after asking about anything unsaved. File > Quit and the window's
