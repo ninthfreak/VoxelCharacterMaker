@@ -920,6 +920,14 @@ game's name is its file's name ("Action Adventure.chargame" is the game Action A
 fine"): there is no name inside the file to disagree with it. File > New game starts one with the starter items, characters and the starter clips
 (`assets/lowpoly/animations/`); File > Open game opens one.
 
+**File > Bring in items** (owner, 2026-12: "Build copy items") copies items out of another game file into this one: held
+items, hats, clothes, objects and blocks, each with a box to tick (`editor/bring_in_dialog.gd`). The other file is only
+read. Nothing here is replaced: an item whose id is taken comes in under a new one, and one whose name is taken as "Name 2";
+an id that is free is kept. One that is here already, the same in everything, is grayed out and says so. It is one step to
+undo. An item is whole in itself, so nothing comes along with it; a block's material is not part of the block. Characters,
+archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the ten guns, made
+by `tools/guns/make_game.gd` from `tools/guns/guns.py`; made again after a change there, not edited by hand.
+
 **A save never leaves less than was there** (review, 2026-12). An entry that cannot be read (a hand-edited file, a
 wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is a whole section
 of the wrong kind (a list where a table belongs), and a section whose absence means the starters gets them; the
@@ -1425,11 +1433,15 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   outline, side view), in a cell 24 units each way (1 m), x and y from -12 to 12, z from 0 to 24. A block is kept as
   a `GarmentItem` of slot `block`, with the items (so the Items tab's parts, handles, copy and paste and undo work on
   it); in the file under `blocks`, as `{id: {"name", "parts"}}`. Game file version 32; an older file is given the
-  fourteen.
-- **The fourteen** (PrismCraft's ids; the stock shapes' menu has one more, the picture panel, 7.13): cube, ramp, gable, diagwall, diamond, chamfered, cross, panel, slab_quarter,
+  starters.
+- **PrismCraft's fourteen** (its ids): cube, ramp, gable, diagwall, diamond, chamfered, cross, panel, slab_quarter,
   slab_half, stairs_4, pipe_quarter, octagon_full, octagon_half. Three are a little off PrismCraft's, as a drawn
   outline's points are on a 16-step grid: the diagonal wall is 1/4 thick (7/32 there), the octagons are regular, and
   the pipe bend is 1/16 thick.
+- **Our own three** (owner, 2026-12): **ramp_low** and **ramp_high**, the lower and upper halves of a ramp half as steep as
+  `ramp`, for roads, caves and mines (it rises toward +x as `ramp` does: 0 to half a block, then half to a whole one); and
+  **post**, a square post a quarter of a block wide, in the middle, for mine supports, porches and raised houses. The stock
+  shapes' menu has all seventeen and the picture panel (7.13); an older game adds the three from there.
 - **Turned as a whole**: a quarter turn left or right, seen from above, and upside down (`BlockShape.turn_quarter`,
   `turn_upside_down`). The game turns a placed block itself; these are for making a block from another.
 - **Exported for the game** (`core/block_glb.gd`): each block a `.glb` file named for its id with hyphens
@@ -1448,18 +1460,29 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   the game's `materials.json` (its renderer plan): `world_size`, `uv_mode` world or object, `pass`, `variation`,
   `collides`. In the game file under `materials`, as `{id: {...}}`, with `color` or `texture` (the MD5 of the
   PNG; the PNG itself is in the ZIP's `textures/`, only those a material names). Game file version 33; a new
-  game, or an older file with no materials, is given the 28 starters (below). A material's id is its name, which
+  game, or an older file with no materials, is given the 43 starters (below). A material's id is its name, which
   the game's placed blocks name: renaming one after the game uses it loses those.
-- **28 starter textures** (owner, 2026-12: "We need some starter textures for the game"; "Start with all 28"),
-  in every new game file (6.3 MB of it). The old voxel blocks'
+- **43 starter textures** (owner, 2026-12: "We need some starter textures for the game"; "Start with all 28"; then
+  fifteen more, below), in every new game file (9.1 MB of it). The old voxel blocks'
   32x32 art was put in as starters, then taken out the same day: "I didn't want to reuse the old textures, even
   temporarily. They were part of the old voxel look." The new ones start from the old ones ("start
   with the old textures, but make better versions of them"; "Higher pixel density, less repetition"): in
-  `assets/materials/`, drawn by `tools/starter_textures.py`, 512 pixels over 4 m (128 a meter; Repeat 4 m). Leaves are
-  cutout; water is see-through and things pass through it; snow, sand and water have no variation, which shows as
-  squares on them. **Add starter textures** on the Materials page puts the ones a game file lacks in it; the four
-  flat colors a game had before (stone, grass, wood, sand) get their textures if they were never changed, and
-  nothing the owner made or changed is touched. A copy of `core/` without the pictures gets a flat color for each.
+  `assets/materials/`, drawn by `tools/starter_textures.py`, 512 pixels over 4 m (128 a meter; Repeat 4 m). Leaves are cutout; water is see-through and things pass through it; snow, sand, water and most of the plainest
+  have no variation, which shows as squares on them. **Add starter textures** on the Materials page puts the ones
+  a game file lacks in it; the four flat colors a game had before (stone, grass, wood, sand) get their textures if
+  they were never changed, and nothing the owner made or changed is touched. A copy of `core/` without the
+  pictures gets a flat color for each.
+- **Eight for the owner's first setting** (owner, 2026-12), each with its use: red dirt (the main ground, in place of
+  grass), red sand (dunes, dry riverbeds), red rock (under the ground, cliffs, caves), salt crust (salt flats, brine
+  shores), black plastic panel (poor homes, sheds), fiberglass (middle-class homes; "One pale, plain version to
+  start"), bitumen (flat roofs, soil binding, pipe wrap), window glass (windows; "Must be see-through and solid":
+  Kind see-through, with Collides on). Which ground the world is made of is the game's own choice.
+- **Seven more for it** (owner, 2026-12): painted plastic in the divisions' colors ("plain painted panels"), orange (the
+  factories), violet (refining) and green (food), one drawing in three colors, orange much the lightest, so
+  that it is told from green without the hue; sulfur concrete (pale yellow: the old landing field, refinery floors);
+  stained concrete ("cracked, with rust streaks"; its panels are the plain concrete's, so the two join); steel
+  grating ("with see-through holes, for walkways": Kind cutout, solid to stand on); brine ("a murkier water":
+  see-through, things pass through it).
 - **Real-world scale** (owner, 2026-12: "Things like bricks should be drawn to real brick scale. There is a little
   wiggle room for making things viewable, but we should start with real-world scale."). A block is 1 m and an average
   person 1.75 m. So a brick with its joint is 7.7 cm tall and 22 cm long, a board about 14 cm wide, a
@@ -1549,6 +1572,29 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   it loops (a `.glb` cannot say; the game sets it on the animation) and the pieces it moves. Godot's importer puts
   the animations on an AnimationPlayer: `play("Drive")`. Written with Godot's own glTF writer. Only an object with
   no parts is not written.
+- **Flat colors only** (owner, 2026-12): an object's color roles are colors of the 64, never a block's textures.
+- **Open and closed** (`runtime/openable.gd`, `Openable`; owner, 2026-12): any object with a clip named **Open** that ends
+  open can be opened and closed in the game: a door, a fridge, a hatch. `Openable.set_open(door, true)` plays it forward,
+  `false` backward, from wherever it is; a third argument does it at once, for a saved game being loaded; `is_open(door)`
+  says which it is (or is on its way to), and is what the game saves; `toggle(door)`. Godot's own `AnimationPlayer`, the one
+  in the `.glb`, does the moving and says when it is done. The game's: who may open it, saving it, and what blocks the way (a
+  collider under the piece's node moves with it).
+- **Starter furniture** (owner, 2026-12): a **chair** (its seat 45 cm high, to suit the 75 cm table), a **door**, a **window**
+  of one pane and one of **four panes**, in three palettes that match, oak, walnut and white. The door is 1 block across and 2
+  tall. Shut, it is at the front of its block; it opens back into its own space, so it needs none of its neighbors', and leaves
+  86 cm to walk through. The windows are a block each, do not open, and are the same from both sides. In every new game; an
+  older one brings them in from `examples/Furniture.chargame` (made by `tools/furniture/make_game.gd`).
+- **Starter works** (owner, 2026-12: "Objects, not blocks but occupy block space"; `core/starter_works.gd`), at real sizes, in
+  every new game and in `examples/Works.chargame` for an older one:
+  - **Ladder**: 1 block, 50 cm wide, 17 cm out from the wall behind it. Rungs 25 cm apart, the same into the next one up. A
+    stand spot, "Climb". Climbing is the game's.
+  - **Fuel drum**: the 200 liter one, 58 cm across and 88 tall. Five palettes: blue, green, red, tar black, violet.
+  - **Pipe, pipe corner, pipe valve**: 1 block each, 33 cm wide, flanges 50 cm, resting on the floor. Every end is the same
+    flange in the middle of its block's side, so any two side by side join. The game turns an object about up only, so they run
+    level: there is no upright pipe or upward bend. The valve's wheel turns twice round to open (clip "Open": `Openable`), with
+    a stand spot, "Operator".
+  - **Pump jack**: 3 blocks across, 7 deep, 6 tall; a small one, with its well and engine. Its clip "Pump" goes round in 6
+    seconds, a stroke of 1.2 m. The well's outlet is a pipe's end, in the middle of the front.
 - **A light** can be on an object, and move with one of its pieces (section 7.15).
 - **No Python twin**: an object is not a character.
 
@@ -1961,7 +2007,7 @@ Features (roughly in priority order):
   has a small picture of it (`editor/block_thumb.gd`: from the 3/4 side, in grays, all to one scale; drawn again
   when the block changes). The block stands in its cell (drawn as lines), with the same
   block see-through in the four cells beside it, to see how it meets them. Above the list: **Add a stock shape**
-  (Ctrl+L, PrismCraft's Shape Library) makes a new block from one of the fourteen, and **Turn left (Q)**, **Turn
+  (Ctrl+L, PrismCraft's Shape Library) makes a new block from one of them, and **Turn left (Q)**, **Turn
   right (E)** and **Upside down** turn the whole block. New makes a block of one box filling the cell. A part
   outside the cell is said in a line above the list. File > **Export blocks and objects** writes every block,
   material and object into the game's folder (7.9, 7.10). The **Materials** page lists the materials (New, Duplicate, Delete),

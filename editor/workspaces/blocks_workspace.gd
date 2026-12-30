@@ -14,7 +14,7 @@ extends ItemsWorkspace
 ## blocks beside it too, to see the picture run on from block to block: a try-on, the block keeps none.
 ##
 ## From PrismCraft, the block tool before this (its conventions that are not about voxels): the stock shapes to start
-## from (Ctrl+L: the fourteen it had, PrismCraft's Shape Library), facing four ways and upside down (Q and E turn the
+## from (Ctrl+L, PrismCraft's Shape Library), facing four ways and upside down (Q and E turn the
 ## block a quarter turn, as they turned a prism there), and the export, File > Export blocks, which writes every
 ## block as the .glb the game reads and refuses one that breaks a rule. The view turns as every tab's does (a drag
 ## on empty space), not with PrismCraft's right button.
@@ -26,8 +26,8 @@ const HINT_BLOCK_KEYS := "Q / E: turn the block   |   Arrow keys: move a quarter
 const BLOCK_CENTER_TIPS: Array[String] = ["Put the chosen part on the block's middle, across (x 0)",
 	"Put the chosen part on the block's middle, front to back (y 0)",
 	"Put the chosen part at the block's middle height (z 12)"]
-const STOCK_TIP := "Add a new block made from one of the stock shapes (PrismCraft's fourteen, and the picture " \
-	+ "panel a portrait hangs on), to change as you like. Ctrl+L."
+const STOCK_TIP := "Add a new block made from one of the stock shapes (the ones a new game starts with, and the " \
+	+ "picture panel a portrait hangs on), to change as you like. Ctrl+L."
 const TURN_LEFT_TIP := "Turn the whole block a quarter turn to the left, seen from above (Q)"
 const TURN_RIGHT_TIP := "Turn the whole block a quarter turn to the right, seen from above (E)"
 const OVER_TIP := "Turn the whole block upside down"

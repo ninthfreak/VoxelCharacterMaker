@@ -1,0 +1,158 @@
+@tool
+class_name BringInDialog
+extends ConfirmationDialog
+
+## File > Bring in items (owner, 2026-12): items of another game file, copied into this one. The other file is only read.
+##
+## Its items are listed by the tab that makes them, each with a box to tick; a section's box ticks all of it. One that is
+## here already, the same in everything, is grayed out and says so. Bringing in never changes an item that is here: one
+## with the same id comes in under a new id, and one with the same name as "Name 2". An id that is free is kept, as the
+## game asks for items by it.
+##
+## An item is whole in itself (its colors are names of the game's 64), so nothing else comes with it. A block's material
+## is not part of a block.
+
+const HERE_ALREADY := "you have it already"
+## The tabs' items, in the list's order: who makes them (GarmentItem.made_on), and the section's name.
+const SECTIONS := [[GarmentItem.HELD, "Held items and hats"], [GarmentItem.CLOTHES, "Clothes"], [GarmentItem.OBJECT, "Objects"],
+	[GarmentItem.BLOCK, "Blocks"]]
+const NONE_YET := "Tick some first"
+
+## The button was pressed: the ids ticked, in the list's order.
+signal chosen(ids: Array[String])
+
+var from: GameFile = null
+var _tree: Tree = null
+var _rows := {}                       ## item id -> TreeItem, those that can be ticked
+
+
+func _init() -> void:
+	title = "Bring in items"
+	min_size = Vector2i(560, 620)
+	_tree = Tree.new()
+	_tree.hide_root = true
+	_tree.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_tree.select_mode = Tree.SELECT_ROW
+	_tree.item_edited.connect(func() -> void: _on_row(_tree.get_edited()))
+	for mark: Array in [["checked", EditorPanel.box_mark(true)], ["unchecked", EditorPanel.box_mark(false)],
+			["indeterminate", _some_mark()], ["checked_disabled", EditorPanel.box_mark(true, true)],
+			["unchecked_disabled", EditorPanel.box_mark(false, true)]]:
+		_tree.add_theme_icon_override(String(mark[0]), mark[1] as Texture2D)
+	add_child(_tree)
+	confirmed.connect(func() -> void: chosen.emit(ticked()))
+
+
+## List another game's items beside what this one has.
+func show_items(p_from: GameFile, into: GameFile, file_name: String) -> void:
+	from = p_from
+	title = "Bring in items from %s" % file_name
+	_tree.clear()
+	_rows = {}
+	var root := _tree.create_item()
+	var have := {}
+	for it in into.items.values():
+		have[_whole(it)] = true
+	for entry in SECTIONS:
+		var ids := from.item_ids_made_on(String(entry[0]))
+		if ids.is_empty():
+			continue
+		var section := _row(root, "%s (%d)" % [entry[1], ids.size()])
+		var is_here := func(id: String) -> bool: return have.has(_whole(from.item(id)))
+		var fresh := ids.filter(func(id: String) -> bool: return not is_here.call(id))
+		for id: String in fresh + ids.filter(is_here):       # what can be ticked first
+			var it := from.item(id)
+			var here: bool = is_here.call(id)
+			var row := _row(section, it.name + ("   (%s)" % HERE_ALREADY if here else ""))
+			if BlockThumb.can_draw(it):
+				row.set_icon(0, BlockThumb.of(it))
+			if here:
+				_gray(row)
+			else:
+				_rows[id] = row
+				row.set_metadata(0, id)
+		if fresh.is_empty():
+			_gray(section)
+	_tell()
+
+
+## The ids ticked, in the list's order.
+func ticked() -> Array[String]:
+	var out: Array[String] = []
+	for id in _rows:
+		if (_rows[id] as TreeItem).is_checked(0):
+			out.append(String(id))
+	return out
+
+
+## Copy items of another game into this one. Returns their ids here, in the same order.
+static func bring_in(from_game: GameFile, into: GameFile, ids: Array[String]) -> Array[String]:
+	var out: Array[String] = []
+	for id in ids:
+		var it := from_game.item(id)
+		if it == null:
+			continue
+		var new_id := id if into.item(id) == null else into.unique_item_id(id)
+		into.add_item(it.duplicate_as(new_id, _free_name(into, it)))
+		out.append(new_id)
+	return out
+
+
+static func _free_name(into: GameFile, it: GarmentItem) -> String:
+	var taken := {}
+	for id in into.item_ids_made_on(it.made_on()):
+		taken[into.item(id).name] = true
+	var out := it.name
+	var n := 2
+	while taken.has(out):
+		out = "%s %d" % [it.name, n]
+		n += 1
+	return out
+
+
+## A box with a bar in it: some of a section is ticked. (The theme's own boxes are dark on dark.)
+static func _some_mark() -> Texture2D:
+	var image := EditorPanel.box_mark(false).get_image()
+	var middle := image.get_size() / 2
+	image.fill_rect(Rect2i(middle - Vector2i(4, 1), Vector2i(8, 3)), Color.WHITE)
+	return ImageTexture.create_from_image(image)
+
+
+## All there is of an item, but for its id.
+static func _whole(it: GarmentItem) -> String:
+	return it.slot + "|" + JSON.stringify(it.to_json(), "", true)
+
+
+func _row(under: TreeItem, text: String) -> TreeItem:
+	var row := _tree.create_item(under)
+	row.set_cell_mode(0, TreeItem.CELL_MODE_CHECK)
+	row.set_editable(0, true)
+	row.set_text(0, text)
+	return row
+
+
+static func _gray(row: TreeItem) -> void:
+	row.set_editable(0, false)
+	row.set_selectable(0, false)
+	row.set_custom_color(0, Color(0.55, 0.58, 0.64))
+
+
+## A row was ticked or unticked.
+func _on_row(row: TreeItem) -> void:
+	if row.get_metadata(0) == null:                      # a section: all of it, or none
+		for one in row.get_children():
+			if one.is_editable(0):
+				one.set_checked(0, row.is_checked(0))
+	else:
+		var section := row.get_parent()
+		var ticks := section.get_children().filter(func(one: TreeItem) -> bool: return one.is_editable(0)) \
+			.map(func(one: TreeItem) -> bool: return one.is_checked(0))
+		section.set_checked(0, not ticks.has(false))
+		section.set_indeterminate(0, ticks.has(true) and ticks.has(false))
+	_tell()
+
+
+func _tell() -> void:
+	var n := ticked().size()
+	ok_button_text = "Bring in %d item%s" % [n, "" if n == 1 else "s"]
+	get_ok_button().disabled = n == 0
+	get_ok_button().tooltip_text = NONE_YET if n == 0 else ""

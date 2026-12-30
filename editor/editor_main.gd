@@ -39,6 +39,8 @@ const EXPORT_BODY_TIP := "The body shown, at its scale, bare and standing at res
 	+ "Without its head: a peg stands up from the neck."
 const EXPORT_HEAD_TIP := "The head shown, at its scale, bare, as an STL file to 3D print at 1:12, in millimeters. " \
 	+ "A file of its own, with a hole underneath for the body's peg."
+const BRING_IN_TIP := "Copy items out of another game file into this one. Nothing of yours is changed, and Ctrl+Z takes them back."
+const EXAMPLES := "res://examples"       ## where the first game to bring items in from is looked for
 const EXPORT_BLOCKS_TIP := "Into the game's folder: every block as a .glb file of its own in shapes/ (slab-quarter.glb), " \
 	+ "every material in materials/ (materials.json and a picture each), every object in objects/ (a .glb and a " \
 	+ ".json each), the sweep board's settings and icons (sweep_board.json, sweep_icons.json), and the static sign's " \
@@ -187,6 +189,10 @@ var _save_dialog: FileDialog = null
 var _export_dialog: FileDialog = null
 ## The folder the blocks are exported to (File > Export blocks).
 var _blocks_dialog: FileDialog = null
+## The other game file whose items are brought in, and the list to tick (File > Bring in items).
+var _bring_dialog: FileDialog = null
+var bring_in_list: BringInDialog = null
+var _bring_dir := ""
 var _exporting := ""
 var _export_dir := ""
 var _unsaved_dialog: ConfirmationDialog = null
@@ -195,7 +201,7 @@ var _pending_after_prompt: Callable = Callable()
 ## Which document the open unsaved-changes prompt is about.
 var _prompt_doc := ""
 
-enum FileMenu { NEW, OPEN, SAVE, SAVE_AS, REOPEN_LAST, QUIT, EXPORT_BODY, EXPORT_HEAD, EXPORT_BLOCKS }
+enum FileMenu { NEW, OPEN, SAVE, SAVE_AS, REOPEN_LAST, QUIT, EXPORT_BODY, EXPORT_HEAD, EXPORT_BLOCKS, BRING_IN }
 enum EditMenu { UNDO, REDO }
 
 
@@ -231,6 +237,7 @@ func _ready() -> void:
 	character_id = String(state.get("character", ""))
 	motion_body = String(state.get("motion_body", ""))
 	motion_dir = String(state.get("motion_dir", ""))
+	_bring_dir = String(state.get("bring_dir", ""))
 	_validate_character()
 	_to_own_body()
 
@@ -281,6 +288,9 @@ func _build_ui() -> void:
 	file_popup.add_item("Save as...", FileMenu.SAVE_AS, KEY_MASK_CMD_OR_CTRL | KEY_MASK_SHIFT | KEY_S)
 	file_popup.add_separator()
 	file_popup.add_item("Reopen last file", FileMenu.REOPEN_LAST)
+	file_popup.add_separator()
+	file_popup.add_item("Bring in items...", FileMenu.BRING_IN)
+	file_popup.set_item_tooltip(file_popup.get_item_index(FileMenu.BRING_IN), BRING_IN_TIP)
 	file_popup.add_separator()
 	# Files to 3D print: the body and the head on the stand, each a file of its own (PrintExport).
 	file_popup.add_item("Export body for printing...", FileMenu.EXPORT_BODY)
@@ -432,6 +442,19 @@ func _build_dialogs() -> void:
 	_blocks_dialog.title = "Export blocks and objects: choose the game's folder"
 	_blocks_dialog.dir_selected.connect(func(folder: String) -> void: export_blocks(folder))
 	add_child(_blocks_dialog)
+
+	_bring_dialog = FileDialog.new()
+	_bring_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	_bring_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	_bring_dialog.use_native_dialog = true
+	_bring_dialog.title = "Bring in items: choose the game to copy from"
+	_bring_dialog.add_filter("*.%s" % GameFile.EXTENSION, "Game file")
+	_bring_dialog.add_filter("*.json", "Older game file (wardrobe)")
+	_bring_dialog.file_selected.connect(open_to_bring_in)
+	add_child(_bring_dialog)
+	bring_in_list = BringInDialog.new()
+	bring_in_list.chosen.connect(_bring_in)
+	add_child(bring_in_list)
 
 
 func _current() -> Workspace:
@@ -866,6 +889,40 @@ func _on_file_menu(id: int) -> void:
 			if not _export_dir.is_empty():
 				_blocks_dialog.current_dir = _export_dir
 			_blocks_dialog.popup_centered_ratio(0.6)
+		FileMenu.BRING_IN:
+			if _bring_dir.is_empty() or not DirAccess.dir_exists_absolute(_bring_dir):
+				_bring_dir = ProjectSettings.globalize_path(EXAMPLES)
+			if DirAccess.dir_exists_absolute(_bring_dir):
+				_bring_dialog.current_dir = _bring_dir
+			_bring_dialog.popup_centered_ratio(0.6)
+
+
+## List what another game file has, to tick what comes in (File > Bring in items). The file is only read.
+func open_to_bring_in(path: String) -> void:
+	var other := GameFile.load_from(path)
+	if other == null:
+		_message("Could not open %s.\n%s" % [path.get_file(), GameFile.last_error()])
+		return
+	_bring_dir = path.get_base_dir()
+	if other.items.is_empty():
+		_message("%s has no items to bring in." % path.get_file())
+		return
+	_save_state()
+	bring_in_list.show_items(other, game_file, path.get_file().get_basename())
+	bring_in_list.popup_centered()
+
+
+## Copy the items ticked, as one step to undo, and show the first of them on its tab.
+func _bring_in(ids: Array[String]) -> void:
+	var here := BringInDialog.bring_in(bring_in_list.from, game_file, ids)
+	if here.is_empty():
+		return
+	var maker := game_file.item(here[0]).made_on()
+	var ws: Variant = {GarmentItem.HELD: items, GarmentItem.CLOTHES: clothes, GarmentItem.OBJECT: objects, GarmentItem.BLOCK: blocks}[maker]
+	commit("Bring in %d item%s" % [here.size(), "" if here.size() == 1 else "s"], ws)
+	show_tab(ws.title())
+	(clothes.clothes if maker == GarmentItem.CLOTHES else ws.held as ItemSelection).select(here[0])
+	set_status_hint("Brought in %d item%s" % [here.size(), "" if here.size() == 1 else "s"])
 
 
 ## The File menu as it opens: printing is grayed out for a child (not made), and says why.
@@ -1175,6 +1232,7 @@ func _save_state() -> void:
 	cfg.set_value("editor", "character", character_id)
 	cfg.set_value("editor", "motion_body", motion_body)
 	cfg.set_value("editor", "motion_dir", motion_dir)
+	cfg.set_value("editor", "bring_dir", _bring_dir)
 	cfg.save(state_path)
 
 

@@ -2,7 +2,7 @@
 class_name TestBlocks
 extends RefCounted
 
-## Blocks (BlockShape, BlockGlb; SPEC.md section 7.9): the fourteen starters stand as PrismCraft's exports did, each
+## Blocks (BlockShape, BlockGlb; SPEC.md section 7.9): the starters stand as they should, PrismCraft's as its exports did, each
 ## exports under the game's contract, a block turns and turns back, and the game file keeps blocks.
 ##
 ## The volumes and middles are PrismCraft's exports' (main at 457dd92), measured; where our parts cannot take its
@@ -21,6 +21,12 @@ const PRISMCRAFT := {
 	"diagwall": [0.4375, Vector3(0, 0.5, 0)],                         # PrismCraft's 0.3896: 7/32 thick, ours 1/4
 	"octagon_full": [2.0 * (sqrt(2.0) - 1.0), Vector3(0, 0.5, 0)],     # a regular octagon (PrismCraft's 0.8418)
 	"octagon_half": [0.5 * (sqrt(2.0) - 1.0), Vector3(0, 0.5, 0)],
+}
+## The owner's own, worked out by hand.
+const OURS := {
+	"ramp_low": [0.25, Vector3(1.0 / 6.0, 1.0 / 6.0, 0)],              # a wedge half a block tall
+	"ramp_high": [0.75, Vector3(1.0 / 18.0, 7.0 / 18.0, 0)],           # that on half a block
+	"post": [0.0625, Vector3(0, 0.5, 0)],
 }
 
 
@@ -47,24 +53,38 @@ static func _measure(it: GarmentItem) -> Array:
 
 
 static func _starters(t: TestReport) -> void:
-	t.group("blocks: the fourteen starters, as PrismCraft's")
+	t.group("blocks: the starters")
 	var blocks := BlockShape.starters()
 	var ids: Array[String] = []
 	for b in blocks:
 		ids.append(b.id)
-	t.check_equal(ids, BlockShape.STARTERS, "the starters are PrismCraft's fourteen shapes, by the ids the game asks for")
+	t.check_equal(ids, BlockShape.STARTERS, "the starters are there, by the ids the game asks for")
+	t.check_equal(ids.size(), PRISMCRAFT.size() + OURS.size(), "PrismCraft's fourteen and our three")
 	var off: Array[String] = []
 	var far := 0.0
 	for b in blocks:
 		var m := _measure(b)
-		var want: Array = PRISMCRAFT[b.id]
+		var want: Array = PRISMCRAFT[b.id] if PRISMCRAFT.has(b.id) else OURS[b.id]
 		var gap := maxf(absf(float(m[0]) - float(want[0])), ((m[1] as Vector3) - (want[1] as Vector3)).length())
 		far = maxf(far, gap)
 		if gap > 0.002:
 			off.append("%s: volume %.4f (%.4f), middle %s (%s)" % [b.id, m[0], want[0], m[1], want[1]])
-	t.check(off.is_empty(), "each stands where PrismCraft's did, the same volume and the same middle (furthest %.4f): " % far
+	t.check(off.is_empty(), "each stands where it should (PrismCraft's where its did), the same volume and the same middle (furthest %.4f): " % far
 		+ "a ramp and the stairs rise toward +x, a gable's ridge runs along z, the pipe bends round the +x +z corner",
 		"; ".join(off))
+	# the two halves of the gentle ramp make one slope: half a block up for each block along, and no step where they meet
+	var tops := {}
+	for id in ["ramp_low", "ramp_high"]:
+		for f in BlockShape.faces(BlockShape.starter(id)):
+			var pts: PackedVector3Array = f["pts"]
+			var n := (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized()
+			if n.y > 0.01 and n.y < 0.99:
+				var ends := {}
+				for p in pts:
+					ends[snappedf(p.x, 0.001)] = snappedf(p.y, 0.001)
+				tops[id] = ends
+	t.check_equal(tops, {"ramp_low": {-0.5: 0.0, 0.5: 0.5}, "ramp_high": {-0.5: 0.5, 0.5: 1.0}},
+		"the gentle ramp rises from 0 to a half, and from a half to 1, toward +x")
 	var outside: Array[String] = []
 	var tris := {}
 	for b in blocks:
@@ -157,7 +177,7 @@ static func _in_the_game_file(t: TestReport) -> void:
 	t.group("blocks: in the game file")
 	var game := GameFile.create_default()
 	var ids := game.item_ids_made_on(GarmentItem.BLOCK)
-	t.check_equal(ids.size(), BlockShape.STARTERS.size(), "a new game has the fourteen starter blocks")
+	t.check_equal(ids.size(), BlockShape.STARTERS.size(), "a new game has the starter blocks")
 	var clashes: Array[String] = []
 	for id in BlockShape.STARTERS:
 		if game.item(id) == null or not game.item(id).is_block():
@@ -166,7 +186,7 @@ static func _in_the_game_file(t: TestReport) -> void:
 	t.check(not game.held_ids().has("cube") and not game.clothing_ids().has("cube"),
 		"blocks are not held items or clothing")
 	var data := game.to_json()
-	t.check(data.get("blocks") is Dictionary and (data["blocks"] as Dictionary).size() == 14,
+	t.check(data.get("blocks") is Dictionary and (data["blocks"] as Dictionary).size() == BlockShape.STARTERS.size(),
 		"the file keeps them under \"blocks\"")
 	var cube: Dictionary = data["blocks"]["cube"]
 	t.check(cube.keys() == ["name", "parts"] and not ((cube["parts"] as Array)[0] as Dictionary).has("role"),
@@ -180,10 +200,10 @@ static func _in_the_game_file(t: TestReport) -> void:
 	older.erase("blocks")
 	older["version"] = 31
 	var old := GameFile.from_json(older)
-	t.check(old != null and old.item_ids_made_on(GarmentItem.BLOCK).size() == 14,
+	t.check(old != null and old.item_ids_made_on(GarmentItem.BLOCK).size() == BlockShape.STARTERS.size(),
 		"an older file (before version 32) opens with the starter blocks")
 	var report := BlockGlb.export_all(game, OUT.path_join("all"))
-	t.check((report["written"] as Array).size() == 14 and (report["refused"] as Array).is_empty(),
+	t.check((report["written"] as Array).size() == BlockShape.STARTERS.size() and (report["refused"] as Array).is_empty(),
 		"Export blocks writes every block of the game file", str(report["refused"]))
 
 
@@ -205,8 +225,8 @@ static func _materials(t: TestReport) -> void:
 		if img == null or img.get_width() != 512 or not BlockMaterial.why_not_texture(img).is_empty() \
 				or m.world_size != 4 or not GameColors.has(String(entry["color"])):
 			wrong.append(String(entry["id"]))
-	t.check(BlockMaterial.STARTERS.size() == 28 and game.materials.size() == 28 and wrong.is_empty(),
-		"a new game has the 28 starter textures, each 512 by 512 over 4 m", str(wrong))
+	t.check(BlockMaterial.STARTERS.size() == 43 and game.materials.size() == 43 and wrong.is_empty(),
+		"a new game has the 43 starter textures, each 512 by 512 over 4 m", str(wrong))
 	var water := game.material("water")
 	var leaves := game.material("leaves")
 	t.check(water.kind == "transparent" and not water.collides and leaves.kind == "cutout" and leaves.collides
@@ -214,13 +234,25 @@ static func _materials(t: TestReport) -> void:
 		and leaves.image(game).detect_alpha() == Image.ALPHA_BIT and game.material("stone").kind == "opaque"
 		and game.material("snow").variation == 0.0 and game.material("stone").variation == 0.15,
 		"water is see-through and things pass through it; leaves are cut out; snow has no variation")
+	var glass := game.material("window-glass")
+	t.check(glass.kind == "transparent" and glass.collides and glass.image(game).get_pixel(0, 0).a < 0.5,
+		"window glass is see-through and solid")
+	var brine := game.material("brine")
+	t.check(brine.kind == "transparent" and not brine.collides and brine.image(game).get_pixel(0, 0).a > game.material("water").image(game).get_pixel(0, 0).a,
+		"things pass through brine as through water, and it is murkier")
+	var grating := game.material("steel-grating")
+	var far_off := grating.image(game).duplicate() as Image
+	var hole := far_off.get_pixel(22, 12).a
+	far_off.resize(32, 32, Image.INTERPOLATE_LANCZOS)
+	t.check(grating.kind == "cutout" and grating.collides and hole < 0.5 and far_off.get_pixel(5, 5).a >= 0.5,
+		"a steel grating has holes and can be stood on, and far off, where bars and holes run together, it is still there")
 	var fresh_out := ProjectSettings.globalize_path(OUT.path_join("starters"))
 	var fresh := BlockMaterial.export_all(game, fresh_out)
 	var fresh_json: Variant = JSON.parse_string(
 		FileAccess.get_file_as_string(fresh_out.path_join("materials/materials.json")))
 	t.check((fresh["refused"] as Array).is_empty() and fresh_json is Dictionary
-		and int(fresh_json["texture_resolution"]) == 512 and (fresh_json["materials"] as Array).size() == 28,
-		"a new game exports its 28 starters into materials/", str(fresh["refused"]))
+		and int(fresh_json["texture_resolution"]) == 512 and (fresh_json["materials"] as Array).size() == 43,
+		"a new game exports its 43 starters into materials/", str(fresh["refused"]))
 	for f in DirAccess.get_files_at(fresh_out.path_join("materials")):
 		DirAccess.remove_absolute(fresh_out.path_join("materials").path_join(f))
 	DirAccess.remove_absolute(fresh_out.path_join("materials"))
@@ -234,7 +266,7 @@ static func _materials(t: TestReport) -> void:
 	older_game.material("wood").world_size = 2
 	older_game.material("sand").color = "red 2"
 	var put := BlockMaterial.add_starters(older_game)
-	t.check(put.size() == 26 and older_game.material("stone").is_texture() and older_game.materials.size() == 28
+	t.check(put.size() == 41 and older_game.material("stone").is_texture() and older_game.materials.size() == 43
 		and older_game.material("wood").color == "brown 2" and older_game.material("sand").color == "red 2"
 		and BlockMaterial.add_starters(older_game).is_empty(),
 		"Add starter textures: the missing ones and the flat ones as they came; any the owner changed are kept; "
@@ -283,7 +315,7 @@ static func _materials(t: TestReport) -> void:
 	older.erase("materials")
 	older["version"] = 32
 	var old := GameFile.from_json(older)
-	t.check(old != null and old.material_ids().size() == 28, "an older file (before version 33) opens with the starters")
+	t.check(old != null and old.material_ids().size() == 43, "an older file (before version 33) opens with the starters")
 
 	# into the game's materials/ folder, as its renderer plan reads it
 	var folder := ProjectSettings.globalize_path(OUT.path_join("game"))

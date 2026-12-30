@@ -166,7 +166,7 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   them on with a copy of the game's projection (`editor/block_look.gd`), which must follow the game's shader. PNGs
   are brought in by file name on the Materials page (Import PNGs, or dropped there). Do not reuse the old voxel
   blocks' art, even as a stand-in (owner, 2026-12: "They were part of the old voxel look"). Every new game starts
-  with 28 textures (`BlockMaterial.STARTERS`, drawn by `tools/starter_textures.py`). New textures start from the
+  with 43 textures (`BlockMaterial.STARTERS`, drawn by `tools/starter_textures.py`). New textures start from the
   old ones and are made better: "Higher pixel density, less repetition." They are drawn at **real-world scale**
   (a block is 1 m, an average person 1.75 m): "Things like bricks should be drawn to real brick scale. There is a
   little wiggle room for making things viewable, but we should start with real-world scale." The scale is **128 pixels
@@ -180,7 +180,10 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   empty nodes, and used by `GameCharacter.sit_on` and `stand_at`; every body sits on a seat by one rule
   (`ObjectShape.seat_point`). Its keyed clips (keys over time for its pieces, steady between them) are made on the
   Clips page, a piece dragged in the view keying it at the playhead, and exported as animations in the `.glb`
-  (`core/object_clips.gd`). All four steps are built.
+  (`core/object_clips.gd`). All four steps are built. An object with a clip named "Open" opens and closes in the game
+  (`runtime/openable.gd`, `Openable`): one rule for doors, fridges and hatches; do not add another. A new game starts with a chair,
+  a door (1 by 2 blocks), two windows, and a ladder, a fuel drum, pipes and a pump jack (`core/starter_works.gd`); after a
+  change to them, make `examples/Furniture.chargame` and `Works.chargame` again (`tools/furniture/make_game.gd`).
 - **The sweep board** (owner, 2026-12; SPEC.md section 7.11): a sign block of flip pixels, set column by column by a
   carriage behind the face; blocks side by side join into one sign. A runtime piece the game copies in
   (`runtime/sweep_sign.gd`, `sweep_icons.gd`, `sweep_pixels.gdshader`); placing, joining and splitting in the world
@@ -219,6 +222,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.
+  File > Bring in items copies items from another game's file and never replaces one that is here. The ten guns are in
+  `examples/Guns.chargame`: after a change to `tools/guns/guns.py`, make it again (`tools/guns/make_game.gd`).
 - `lowpoly/` reads the game's game file, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
   do not copy those tables into Python.
 - Before showing any generated mesh, run its geometry check and look at every part of it at full size.

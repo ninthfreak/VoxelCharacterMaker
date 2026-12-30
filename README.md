@@ -48,12 +48,13 @@ against the Python corner by corner.
 | One game file per game, a `.chargame` (a ZIP of `game.json` and the game's clips; v31: saved characters, archetypes, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
 | Editor: eight tabs (Clothes, Items, Character, Archetypes, Animations, Blocks, Objects, Misc); smooth shading by default, flat to choose | done |
-| Blocks for the game's world: a shape in a 1 m cell made of a few parts, on the Blocks tab; the fourteen stock shapes from PrismCraft; each exported as the `.glb` file the game reads. A block is a bare shape: the game puts a material on it where it places it | done (`core/block_shape.gd`, `core/block_glb.gd`; `docs/NOTES.md` 4zzzzx) |
-| Materials for the blocks: a flat color or a PNG texture, with how the game lays it on (repeat, across blocks or with the block, solid/cutout/see-through, variation, collides); tried on a block with the game's projection (Show on); exported with the shapes in the game's layout (File > Export blocks and objects); textures brought in by file name (Import PNGs, or dropped on the Materials page), Export PNGs; 28 starter textures in every new game, Add starter textures for an older one | done (`core/block_material.gd`, `editor/block_look.gd`; `docs/NOTES.md` 4zzzzy, 4zzzzzzzzzzzzzzz) |
+| Blocks for the game's world: a shape in a 1 m cell made of a few parts, on the Blocks tab; seventeen stock shapes, fourteen from PrismCraft; each exported as the `.glb` file the game reads. A block is a bare shape: the game puts a material on it where it places it | done (`core/block_shape.gd`, `core/block_glb.gd`; `docs/NOTES.md` 4zzzzx) |
+| Materials for the blocks: a flat color or a PNG texture, with how the game lays it on (repeat, across blocks or with the block, solid/cutout/see-through, variation, collides); tried on a block with the game's projection (Show on); exported with the shapes in the game's layout (File > Export blocks and objects); textures brought in by file name (Import PNGs, or dropped on the Materials page), Export PNGs; 43 starter textures in every new game, Add starter textures for an older one | done (`core/block_material.gd`, `editor/block_look.gd`; `docs/NOTES.md` 4zzzzy, 4zzzzzzzzzzzzzzz) |
 | Objects in the world (a phone, a car): parts, color roles and palettes in a space 1 to 8 blocks each way, on the Objects tab; each exported as a `.glb` with a `.json` of its size and palettes | done (`core/object_shape.gd`, `core/object_glb.gd`; `docs/NOTES.md` 4zzzzz) |
 | Moving pieces on an object: some of its parts that hinge, slide or spin about a pivot, between ends, sitting on the body or on another piece (a car's wheel spins on its steering hinge); made and tried on the Objects tab's Pieces page; a node each in the `.glb`, how it moves in the `.json` | done (`editor/pieces_panel.gd`; `docs/NOTES.md` 4zzzzzz) |
 | Spots on an object: where a person stands to use it or sits on it, each with a facing, on the body or on a piece; made on the Objects tab's Spots page with a person at each (every body sits with its thighs on the seat); an empty node each in the `.glb`; `GameCharacter.sit_on` and `stand_at` put a character there | done (`editor/spots_panel.gd`, `ObjectShape.seat_point`; `docs/NOTES.md` 4zzzzzzz) |
 | Keyed clips on an object (a car's Drive, a telephone's Dial): a length, a loop, keys for its pieces; made on the Objects tab's Clips page with a timeline, a piece dragged in the view to key it; an animation each in the `.glb` | done (`core/object_clips.gd`, `editor/clips_panel.gd`, `editor/clip_timeline.gd`; `docs/NOTES.md` 4zzzzzzzz) |
+| Open and closed: any object with a clip named Open is opened, closed and asked about with one call each; starter furniture to use it and to furnish a room: a chair, a door (1 by 2 blocks), a window of one pane and one of four; and for yards, mines and oil fields: a ladder, a fuel drum, pipes (straight, corner, valve), a pump jack that nods | built (`runtime/openable.gd`, `ObjectShape.starter`, `core/starter_works.gd`; SPEC.md 7.10; `examples/Furniture.chargame` and `examples/Works.chargame` for an older game) |
 | The sweep board: a sign block of flip pixels (32 a block) set column by column by a carriage behind the face, a diesel-punk mechanism at the back (screw, gears, motor, gauge, drag chain); blocks join into one sign and split; full, partial and queued updates; an icon roster brought in as PNGs and switched by name (`set_icon`); saved mid-update; tried on the Misc tab, its settings and icons in the game file and exported | built (`runtime/sweep_sign.gd`, `runtime/sweep_icons.gd`, `runtime/sweep_pixels.gdshader`, `runtime/sweep_sound.gd`; placeholder sounds in `assets/sweep/` from `tools/sweep_sounds.py`; SPEC.md 7.11; `docs/NOTES.md` 4zzzzzzzzz; the Misc tab's Sweep board page; `sweep_board.json` and `sweep_icons.json` from File > Export blocks and objects) |
 | The static sign: a painted board sign joined and split like the sweep board, no mechanism; the same icon names drawn finer, a stenciled, a hand-painted and a crudely painted drawing each; a paint and a ground color chosen by name (the sign's, or a slot's own); tried on the Misc tab, its settings and drawings in the game file and exported | built (`runtime/static_sign.gd`, `runtime/sign_icons.gd`, `runtime/sign_paint.gdshader`; SPEC.md 7.12; `docs/NOTES.md` 4zzzzzzzzzz; the Misc tab's Static sign page, `editor/workspaces/sign_page.gd`; `sign_board.json`, `sign_icons.json` and `sign_icons/` from File > Export blocks and objects) |
 | Tables: a 75 cm table block that joins its neighbors into one table, a leg at each outside corner (4 on any rectangle); a material each for top, frame and legs; tried on the Misc tab, its materials in the game file and exported | built (`runtime/block_table.gd`; SPEC.md 7.14; the Misc tab's Table page, `editor/workspaces/table_page.gd`; `table.json` from File > Export blocks and objects) |
@@ -67,6 +68,7 @@ against the Python corner by corner.
 | Held and carried items hung on their bones, one mesh for everybody with the same one; the hands a mesh of their own: about 3 ms to take something, where it was about 28 | done (`GameCharacter.hold`, `hold_later`, `aim_later`, `prepare_holds`; `SPEC.md` 9.1) |
 | Aiming: a rifle in both hands, its stock in the shoulder; a pistol in one, the gun's shoulder toward the target | done (`GameCharacter.aim`; "Aimed in one hand" on the Grip page; `SPEC.md` 7.5) |
 | Where a shot leaves a gun and where its smoke does, for the game to ask | done (`GameCharacter.points_of`; "Muzzle and exhaust" on the Grip page; `SPEC.md` 7.5) |
+| Items copied from one game file into another, ticked in a list; ten guns to bring in, in `examples/Guns.chargame` | done (File > Bring in items; `editor/bring_in_dialog.gd`; `SPEC.md` 7.1) |
 | What is held in both hands follows what the character does: low across the thighs, on the lap when it sits (or across the chest, or upright), across the chest when it sneaks; aimed as it sits, the waist turns | done (`GameCharacter.set_seated_hold`; the Animations tab's "In both hands"; `SPEC.md` 7.5) |
 | One thing put on or taken off in play, a mask and glasses too, while the walk goes on: 4 to 8 ms of the main thread | done (`GameCharacter.put_on_later`, `take_off_later`, `set_mask_later`, `set_glasses_later`; `SPEC.md` 9.1) |
 | Characters take the game's light: sun, shade, shadows and lamps; the editor and portraits keep the studio light | done (`GameCharacter.world_light`; `SPEC.md` 9.1) |
@@ -208,7 +210,7 @@ items.)
   parts, as held items are made on the Items tab (the same parts, handles and
   keys); the list shows a small picture of each. The block stands in its cell, with the same block see-through in the
   cells beside it. **Add a stock shape** (Ctrl+L) makes a new block from one
-  of the fourteen stock shapes (PrismCraft's); **Turn left (Q)**, **Turn right
+  of the stock shapes; **Turn left (Q)**, **Turn right
   (E)** and **Upside down** turn the whole block. A block has no colors: the
   game puts a material on it where it places it. The **Materials** page
   makes those: a flat color or a PNG texture, and how the game lays it on.
@@ -237,6 +239,10 @@ items.)
   timeline to put the playhead at a time, and drag a part of a piece in the
   view: that is a key for it there. Drag a key's diamond to move it in time,
   drag the orange end to change the length; **Play** runs it in the view.
+  A clip named **Open** makes it a thing the game can open and close.
+  A new game starts with a chair, a door and two windows, and a ladder, a fuel
+  drum, pipes and a pump jack; for an older game, File > **Bring in items** from
+  `examples/Furniture.chargame` and `examples/Works.chargame`.
 - **Misc** -- things with simple editing of their own, chosen in a bar at its
   left: gas mask palettes, and face mask textures, each drawn in a paint
   program and brought in as a PNG of 128 by 120 pixels (Export blank PNG
@@ -418,6 +424,7 @@ tools/           editor screenshots, and timings of the editor's actions
 assets/lowpoly/  generated bodies, heads and the region table; in animations/,
                  the clips brought in on the Animations tab
 lowpoly/         the Python that makes and checks all of it
+examples/        game files to bring items in from
 docs/            build notes and review renders
 reference/       earlier prototypes, for feature ideas only
 ```

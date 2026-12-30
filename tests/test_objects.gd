@@ -13,7 +13,9 @@ static func run(t: TestReport) -> void:
 	var game := GameFile.create_default()
 	var ids := game.item_ids_made_on(GarmentItem.OBJECT)
 	ids.sort()
-	t.check_equal(ids, ["car", "telephone"] as Array[String], "a new game has the starter objects, a car and a telephone")
+	t.check_equal(ids, ["car", "chair", "door", "fuel_drum", "ladder", "pipe", "pipe_corner",
+		"pipe_valve", "pump_jack", "telephone", "window", "window_four_pane"] as Array[String],
+		"a new game has the starter objects: the car, the telephone, the furniture and the works")
 	var car := game.item("car")
 	t.check(car.is_object() and not car.is_feature() and not car.is_block() and not car.is_held()
 		and car.blocks_size == [2, 4, 2] and car.palettes.size() == 2 and ObjectShape.parts_outside(car).is_empty(),
@@ -38,12 +40,15 @@ static func run(t: TestReport) -> void:
 	older.erase("objects")
 	older["version"] = 33
 	var old := GameFile.from_json(older)
-	t.check(old != null and old.item_ids_made_on(GarmentItem.OBJECT).size() == 2,
+	t.check(old != null and old.item_ids_made_on(GarmentItem.OBJECT).size() == ObjectShape.STARTERS.size(),
 		"an older file (before version 34) opens with the starter objects")
 
 	_pieces(t)
 	_spots(t)
 	_clips(t)
+	_furniture(t)
+	_works(t)
+	_open(t)
 
 	# a part standing out of its space is said, not refused
 	var phone := ObjectShape.starter("telephone")
@@ -54,7 +59,7 @@ static func run(t: TestReport) -> void:
 	# written for the game: a .glb and a .json
 	var folder := ProjectSettings.globalize_path(OUT.path_join("objects"))
 	var report := ObjectGlb.export_all(game, folder)
-	t.check((report["written"] as Array).size() == 2 and (report["refused"] as Array).is_empty()
+	t.check((report["written"] as Array).size() == ObjectShape.STARTERS.size() and (report["refused"] as Array).is_empty()
 		and FileAccess.file_exists(folder.path_join("car.glb")) and FileAccess.file_exists(folder.path_join("car.json")),
 		"Export writes each object as a .glb and a .json, named for its id", str(report["refused"]))
 	var doc := GLTFDocument.new()
@@ -141,6 +146,139 @@ static func run(t: TestReport) -> void:
 		and clips[1]["pieces"] == ["Front right steering", "Front left steering"],
 		"and each clip: its length, whether it loops (a .glb does not say), the pieces it moves", str(clips))
 	_clean(ProjectSettings.globalize_path(OUT))
+
+
+## The starter furniture: a chair, a door and two windows.
+static func _furniture(t: TestReport) -> void:
+	var inside := true
+	for id in ["chair", "door", "window", "window_four_pane"]:
+		var it := ObjectShape.starter(id)
+		inside = inside and ObjectShape.parts_outside(it).is_empty() and it.palettes.keys() == ObjectShape.WOODS.keys()
+	t.check(inside, "the furniture is inside its space, each in the same three woods")
+	var chair := ObjectShape.starter("chair")
+	t.check(chair.spots.size() == 1 and chair.spots[0]["kind"] == ObjectShape.SEAT
+		and is_equal_approx(float(chair.spots[0]["place"][2]), 0.45 * 24.0), "the chair's seat is 45 cm high, to suit the table")
+	for id in ["window", "window_four_pane"]:
+		t.check(LightSettings.finish_of(ObjectShape.starter(id), "glass") == LightSettings.GLASS, "the glass of %s is see-through" % id)
+	var door := ObjectShape.starter("door")
+	var out: Array[String] = []
+	for step in 10:
+		var turned := ObjectShape.moved(door, "Door", {"Door": 10.0 * step})
+		for q in HeldItemShape.polygons(door, {}):
+			if ObjectShape.piece_of_part(door.parts[int(q["part"])]) != "Door":
+				continue
+			var flat: PackedFloat64Array = q["pts"]
+			for k in range(0, flat.size(), 3):
+				var p := turned * Vector3(flat[k], flat[k + 1], flat[k + 2])
+				if absf(p.x) > 12.01 or absf(p.y) > 12.01 or p.z < -0.01 or p.z > 48.01:
+					out.append("%d degrees: %s" % [10 * step, p])
+	t.check(door.blocks_size == [1, 1, 2] and out.is_empty(), "the door is 1 block by 2, and stays in them as it opens", str(out.slice(0, 3)))
+
+
+## The ladder, drum, pipes and pump jack (StarterWorks): they meet at their blocks' sides, and the pump jack holds together.
+static func _works(t: TestReport) -> void:
+	var out: Array[String] = []
+	for id in StarterWorks.IDS:
+		if not ObjectShape.parts_outside(ObjectShape.starter(id)).is_empty():
+			out.append(id)
+	t.check(out.is_empty(), "the ladder, the drum, the pipes and the pump jack are inside their spaces", str(out))
+
+	# a pipe's end: its flange's corners on a side of its space, about the middle of a block, the same for every one
+	var ends := {}
+	for want: Array in [["pipe", "y", -12.0, 0.0], ["pipe", "y", 12.0, 0.0], ["pipe_corner", "y", -12.0, 0.0],
+			["pipe_corner", "x", 12.0, 0.0], ["pipe_valve", "y", -12.0, 0.0], ["pipe_valve", "y", 12.0, 0.0],
+			["pump_jack", "y", -84.0, 0.0]]:
+		var lo := Vector2(INF, INF)
+		var hi := -lo
+		for q in HeldItemShape.polygons(ObjectShape.starter(want[0]), {}):
+			var flat: PackedFloat64Array = q["pts"]
+			for k in range(0, flat.size(), 3):
+				var on := flat[k + 1] if want[1] == "y" else flat[k]
+				if absf(on - float(want[2])) < 0.002:
+					var p := Vector2(flat[k] if want[1] == "y" else flat[k + 1], flat[k + 2])
+					lo = lo.min(p)
+					hi = hi.max(p)
+		ends["%s %s %d" % [want[0], want[1], want[2]]] = [lo.snappedf(0.01), hi.snappedf(0.01)]
+	var same := ends.values().all(func(e: Array) -> bool: return e == [Vector2(-6, 0), Vector2(6, 12)])
+	t.check(same, "every pipe's end, and the well's, is the same flange in the middle of its block's side, on the floor: any two join",
+		str(ends))
+
+	# the ladder's rungs go on at the same step into the ladder above
+	var ladder := ObjectShape.starter("ladder")
+	var rungs: Array = ladder.parts.filter(func(p: Dictionary) -> bool: return p["role"] == "rungs").map(
+		func(p: Dictionary) -> float: return p["position"][2])
+	rungs.append(rungs[0] + 24.0)
+	var steps := range(1, rungs.size()).map(func(i: int) -> float: return rungs[i] - rungs[i - 1])
+	t.check(steps.min() == 6.0 and steps.max() == 6.0, "a ladder's rungs are 25 cm apart, the same from one block to the next", str(steps))
+
+	# round the whole stroke: the arms' lower end stays on the crank's pin, the rod goes up as far as the horse head's
+	# face does, and nothing moving goes under the floor or out of the space
+	var jack := ObjectShape.starter("pump_jack")
+	var clip: Dictionary = jack.clips[0]
+	var at := deg_to_rad(rad_to_deg(asin(StarterWorks.CRANK / (2.0 * StarterWorks.ARM))))
+	var pin := Vector3(0, StarterWorks.CRANK_AT[0] + StarterWorks.CRANK * cos(at), StarterWorks.CRANK_AT[1] + StarterWorks.CRANK * sin(at))
+	var apart := 0.0
+	var slack := 0.0
+	var space := AABB(Vector3(-36, -84, 0), Vector3(72, 168, 144))
+	var strays := 0
+	for f in 97:
+		var v := ObjectClips.values_at(jack, clip, StarterWorks.STROKE_TIME * f / 96.0)
+		apart = maxf(apart, (ObjectShape.moved(jack, "Crank", v) * pin).distance_to(ObjectShape.moved(jack, "Arms", v) * pin))
+		slack = maxf(slack, absf(float(v["Rod"]) + StarterWorks.BEAM_FRONT * deg_to_rad(float(v["Beam"]))))
+		if f % 12 == 0:
+			for q in HeldItemShape.polygons(jack, {}):
+				var move := ObjectShape.moved(jack, ObjectShape.piece_of_part(jack.parts[int(q["part"])]), v)
+				var flat: PackedFloat64Array = q["pts"]
+				for k in range(0, flat.size(), 3):
+					if not space.grow(0.01).has_point(move * Vector3(flat[k], flat[k + 1], flat[k + 2])):
+						strays += 1
+	t.check(clip["loop"] and apart < 0.25 and slack < 0.02 and strays == 0,
+		"the pump jack's clip Pump goes round, its joints within a centimeter all the way, inside its space",
+		"arms %.3f from the crank's pin, rod %.3f, %d corners out" % [apart, slack, strays])
+	var valve := ObjectShape.starter("pipe_valve")
+	t.check(ObjectClips.clip_index(valve, Openable.OPEN) == 0 and valve.pieces[0]["motion"] == ObjectShape.SPIN,
+		"the valve opens as a door does (Openable), its wheel turning")
+
+
+## Open and closed (Openable), on the door as the game loads it.
+static func _open(t: TestReport) -> void:
+	var folder := ProjectSettings.globalize_path(OUT.path_join("door"))
+	var err := ObjectGlb.export(ObjectShape.starter("door"), folder)
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	var door: Node = doc.generate_scene(state) if doc.append_from_file(folder.path_join("door.glb"), state) == OK else null
+	if door == null:
+		t.check(false, "the door is written and read back", err)
+		return
+	var root := (Engine.get_main_loop() as SceneTree).root
+	root.add_child(door)
+	var leaf := door.find_child("Door", true, false) as Node3D
+	var player := Openable.player_of(door)
+	t.check(player != null and not Openable.is_open(door) and is_zero_approx(leaf.rotation_degrees.y), "a door starts shut")
+	t.check(Openable.set_open(door) and Openable.is_open(door), "told to open, it says it is open")
+	player.advance(0.3)
+	var half := leaf.rotation_degrees.y
+	Openable.toggle(door)
+	player.advance(0.1)
+	var back := leaf.rotation_degrees.y
+	t.check(half > 40.0 and half < 50.0 and back < half - 10.0 and back > 20.0 and not Openable.is_open(door),
+		"told to shut half way, it turns back from where it is", "%.1f, then %.1f" % [half, back])
+	player.advance(1.0)
+	t.check(is_zero_approx(leaf.rotation_degrees.y), "and shuts", str(leaf.rotation_degrees.y))
+	Openable.set_open(door, true, true)
+	t.check(absf(leaf.rotation_degrees.y - 90.0) < 0.1 and not player.is_playing(), "at once: it is open, with no swing (a saved game)",
+		str(leaf.rotation_degrees.y))
+	Openable.set_open(door, true)
+	player.advance(0.1)
+	t.check(absf(leaf.rotation_degrees.y - 90.0) < 0.1, "told to open when it is open, it stays")
+	Openable.set_open(door, false)
+	player.advance(1.0)
+	t.check(is_zero_approx(leaf.rotation_degrees.y), "and it shuts from there", str(leaf.rotation_degrees.y))
+	door.free()
+	var chair := ObjectGlb.scene_of(ObjectShape.starter("chair"))
+	t.check(not Openable.set_open(chair) and not Openable.is_open(chair), "a chair does not open")
+	chair.free()
+	_clean(folder)
 
 
 ## Keyed clips: an object's pieces moved over time.
@@ -314,7 +452,7 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	var tab := ed.objects
 	var stage := tab.view.item_stage
 	var rows: ItemList = tab._list._list
-	t.check(rows.item_count == 2 and rows.get_item_icon(0) != null and rows.get_item_text(0).contains("2 by 4 by 2 blocks")
+	t.check(rows.item_count == ObjectShape.STARTERS.size() and rows.get_item_icon(0) != null and rows.get_item_text(0).contains("2 by 4 by 2 blocks")
 		and tab.held.item() != null and tab.held.item().id == "car",
 		"the list has the starter objects, each with its picture and its size, and the first is shown",
 		rows.get_item_text(0) if rows.item_count > 0 else "")
@@ -360,7 +498,7 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	var fresh := tab.held.item()
 	t.check(fresh != null and fresh.is_object() and fresh.blocks_size == [1, 1, 1] and fresh.parts.size() == 1
 		and fresh.roles.size() == 2, "New makes an object of one box, 1 block each way, in two roles")
-	t.check(rows.item_count == 3 and picture != null, "and it is in the list")
+	t.check(rows.item_count == ObjectShape.STARTERS.size() + 1 and picture != null, "and it is in the list")
 	_pieces_tab(t, ed)
 	_spots_tab(t, ed)
 	_clips_tab(t, ed)

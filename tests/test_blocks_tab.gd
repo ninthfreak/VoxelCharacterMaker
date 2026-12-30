@@ -33,8 +33,8 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	var tab := ed.blocks
 	var stage := tab.view.item_stage
 	var ids := ed.game_file.item_ids_made_on(GarmentItem.BLOCK)
-	t.check(ids.size() == 14 and tab.held.item() != null and tab.held.item().id == ids[0],
-		"a new game file has the fourteen stock blocks, and the first is shown")
+	t.check(ids.size() == BlockShape.STARTERS.size() and tab.held.item() != null and tab.held.item().id == ids[0],
+		"a new game file has the starter blocks, and the first is shown")
 	t.check(stage.block_cell and not ed.items.view.item_stage.block_cell and stage.hand.is_empty(),
 		"the block is shown in its cell (the Items tab's view is not), with no hand")
 	t.check(tab._parts._role.disabled and tab._parts._role.tooltip_text == PartsPanel.NO_ROLE,
@@ -130,6 +130,11 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	var fresh := tab.held.item()
 	t.check(fresh != null and fresh.is_block() and fresh.parts.size() == 1 and is_equal_approx(BlockShape.volume(fresh), 1.0),
 		"New makes a block of one box filling the cell")
+	tab._list._on_duplicate()
+	var twin := tab.held.item()
+	t.check(twin != null and twin.id != fresh.id and twin.parts.size() == 1 and is_equal_approx(BlockShape.volume(twin), 1.0),
+		"Duplicate makes another of the same shape")
+	tab._list._on_delete()                               # (not undone: the counts of steps below need no redo waiting)
 
 	_materials(t, ed)
 	_portrait_material(t, ed)

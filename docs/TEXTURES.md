@@ -27,7 +27,7 @@ Another size of area keeps the same 128 pixels to a meter:
 **The export writes every picture at one size**, the largest there is, rounded to a power of two. One picture of 1024
 makes them all 1024, which is four times the memory for each; it does not make the others sharper.
 
-## How big things are in the 28 starters
+## How big things are in the 43 starters
 
 The sizes `tools/starter_textures.py` draws. A new texture beside these should match them.
 
@@ -51,8 +51,20 @@ The sizes `tools/starter_textures.py` draws. A new texture beside these should m
 | Grass | blades 3 to 7 cm long | 4 to 9 |
 | Sand | ripples about 10 cm apart | 13 |
 | Water | meshes of light 20 to 50 cm | 26 to 64 |
+| Red dirt | crumbs 2 to 4 cm, stones 2 to 8 cm, cracks 18 cm apart where it is hard | 2 to 5, 2 to 10, 23 |
+| Red sand | ripples about 10 cm apart | 13 |
+| Red rock | beds 10 to 40 cm thick, upright joints 40 to 90 cm apart | 13 to 50, 51 to 102 |
+| Salt crust | plates 40 to 80 cm across, a raised rim of 2 to 4 cm between them | 51 to 102, 3 to 5 |
+| Black plastic panel | sheets 1 by 2 m, a rib every 25 cm, strips 6 cm wide over the joints, a screw every half meter | 128 by 256, 32, 8, 64 |
+| Fiberglass | molded in pieces 2 by 2 m, a 1 cm seam | 256, 1.4 |
+| Bitumen | rolled on in strips 1 m wide | 128 |
+| Painted plastic (orange, violet, green) | flat sheets 1 by 2 m, a screw every half meter | 128 by 256, 64 |
+| Sulfur concrete | slabs 2 by 2 m, stones 1 to 3 cm in it | 256, 1 to 4 |
+| Stained concrete | the plain concrete's panels, 2 by 1 m; rust runs 25 cm to 1.2 m down | 256 by 128, 30 to 150 |
+| Steel grating | panels 1 by 1 m; a bar every 6 cm, a cross bar every 12 cm, each 1.6 cm wide (a real one's are 3 cm apart and 5 mm wide: the wiggle room) | 128; 8, 16, 2 |
+| Brine | as water's | 26 to 64 |
 
-Dirt, mud, snow, ice and wood have no one thing in them to measure.
+Dirt, mud, snow, ice, window glass and wood have no one thing in them to measure.
 
 ## Other pictures
 

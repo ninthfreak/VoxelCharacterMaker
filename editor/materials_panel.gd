@@ -61,12 +61,6 @@ var _tips := {}                                   # each button's own tooltip, g
 
 func _build() -> void:
 	blocks = workspace as BlocksWorkspace
-	_list = make_list(self)
-	_list.max_columns = 2                                # many materials: two columns, as three do not always fit
-	_list.same_column_width = true
-	_list.item_selected.connect(func(index: int) -> void:
-		if not is_guarded() and index >= 0 and index < _ids.size():
-			blocks.show_material(_ids[index]))
 	var row := button_row(self, [{"text": "New", "action": add_material},
 		{"text": "Duplicate", "action": duplicate_material}, {"text": "Delete", "action": delete_material}])
 	(row.get_child(0) as Button).tooltip_text = NEW_TIP
@@ -79,6 +73,13 @@ func _build() -> void:
 	(files.get_child(1) as Button).tooltip_text = EXPORT_TIP
 	_starters = files.get_child(2) as Button
 	hint(self, DROP_NOTE)
+	# under the buttons: with 43 starters it would push them off the window
+	_list = make_list(self)
+	_list.max_columns = 2                                # many materials: two columns, as three do not always fit
+	_list.same_column_width = true
+	_list.item_selected.connect(func(index: int) -> void:
+		if not is_guarded() and index >= 0 and index < _ids.size():
+			blocks.show_material(_ids[index]))
 
 	var look := section("Material")
 	_name = labeled(look, "Name", LineEdit.new()) as LineEdit

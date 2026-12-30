@@ -6482,7 +6482,7 @@ the old 1 m, real sizes, the old colors. The owner's words are in SPEC.md 7.9. W
 - **Found on the walk-through**: the Blocks tab was 31 pixels wider than the window at its usual size ("Upside down" was
   cut off; the stock menu was as wide as its longest shape's name); and the material list went from two columns to
   three and back as materials came and went, moving the buttons under it. It is two columns always.
-- **Weak spot**: with 28 materials the list is 14 rows, and Repeat, Laid on and Kind are a scroll down at the usual
+- **Weak spot**: with 43 materials the list is 22 rows, and Repeat, Laid on and Kind are a scroll down at the usual
   window size.
 
 ## 4zzzzzzzzzzzzzzzzz. The clips played by Godot itself (owner, 2026-12)
@@ -7039,7 +7039,7 @@ they live in this one game's file and the editor stays generic). Lengths in cm, 
 | Shotgun | 95 | 380 | short fat barrel, ribbed fore-end |
 | Long-range rifle | 135 | 714 | the second cylinder, telescope, bipod |
 | BAR | 120 | 658 | the second cylinder, bipod, stick, diamond cap |
-| Raider bundle gun | 67 | 650 | four cylinders, hopper, rust |
+| Raider bundle gun | 67 | 808 | four salvaged units, plates, lidded hopper, rust |
 
 The board gives no lengths for the long guns: they are ours. So is the fuel cap's place.
 
@@ -7062,7 +7062,7 @@ The board gives no lengths for the long guns: they are ours. So is the fuel cap'
   no gun drawn in more than 0.25 (1 cm), at most 1.2% of a gun's edge points in the head. Two leave the test's limits: the
   raider gun on the masculine short body, whose other hand is 0.61 units (2.5 cm) from its place, its elbow all but
   straight; and every long gun on the feminine slim, the main shoulder twisted 83 degrees (the check's limit is 82).
-- **Weak spots**: the raider gun over the shoulder has its hopper by the cheek, and in a bob on a short body. With a pistol,
+- **Weak spots**: the raider gun over the shoulder has its hopper by the cheek, and in the head on a short body. With a pistol,
   arm down, as step 1. Long hair hides some of any gun over the shoulder.
   At game size (a figure 200 pixels tall) the two standard rifles look the same, and only its brown grip tells Grandpa's
   pistol from the standard one.
@@ -7123,3 +7123,65 @@ the smoke out of the pistols' and the raider gun's two sides, and down from unde
 - **Weak spot: a long gun aimed**, the smoke comes out just above the forearm and goes down onto it.
 - The long-range rifle and the BAR have a second cylinder ahead of the hand. Their one exhaust is the stock's.
 - Not on objects (the mounted guns to come), nor in a placed item's `.glb`.
+
+## Guns, step 3: bring in items (2026-12)
+"Build copy items" (SPEC.md 7.1). The list is Godot's own `Tree`; its unticked box is dark on dark in the theme, so it has the
+boxes of `EditorPanel.box_mark`. Pictures are `BlockThumb`'s, a held item's 96 wide: a rifle standing up was a sliver.
+- **Weak spot: a picture takes 15 to 35 ms** to draw the first time, so a file with 200 held items would take 3 to 7 seconds to
+  list. The ten guns take about a third of a second.
+- Clothes have no picture: they would need a body built for each.
+- Found on the way: **Duplicate on the Blocks tab made a block with no shape** (`GarmentItem.to_json` left a block's parts
+  out, as the game file writes blocks by `BlockShape.to_json`). It has them now.
+
+## The raider gun again, and a chair, a door and two windows (2026-12)
+The owner: "I just noticed that the raider gun looks terrible." It was four plain tubes in a clump. Now: four finned salvaged units
+clamped round one short barrel by two plates, a welded manifold, a distributor with its leads, tape, a bent-bar stock, and a
+tin hopper leaning out to the right, ahead of the chin. The first one showed balls in an open top; the owner: "it would have a lid to
+prevent them from falling out", so it is shut, with a hinge and a latch. Its grips and muzzle did not move. 808 polygons (650 before).
+- **Weak spot: over the shoulder on a short body**, the hopper goes into the side of the head. Aimed and carried it is clear.
+
+The furniture (SPEC.md 7.10) was tried on the masculine heavy and feminine short bodies: sitting at the table on the chair, and the
+heavy one, two steps up in size, in the open doorway.
+- The door's leaf goes no farther than its own block at any 10 degrees from shut to open (a test holds it to that).
+- **Objects keep flat colors** (owner: "Keep flat colors"), asked whether they should be able to use the table's textures. So the
+  chair's oak is plain beside the textured table, on purpose.
+- **Weak spot: the browns.** The 64 colors have few, and most are red: oak is warm gray 5, walnut olive 1.
+- Someone standing in the doorway when it shuts is the game's to see to.
+
+## Eight more materials (2026-12)
+Red dirt, red sand, red rock, salt crust, black plastic panel, fiberglass, bitumen, window glass (SPEC.md 7.9; sizes in
+`docs/TEXTURES.md`). Tried in a scene laid as the game lays them, with people for scale: a shack, a house, a cliff, dunes, a salt flat.
+- First tries thrown out: rock in two even colors (it read as painted stripes), glass with pale blobs, and dark plastic with
+  scuffs scattered evenly (it read as litter).
+- See-through and solid needed no new code: Kind and Collides were already apart, here and in the game.
+- **Weak spot: red rock on its top face** shows the same beds as on a cliff's side: one picture a material.
+- **Weak spot: red rock seen from far off** repeats every 4 m, as the other pictures do. Its larger dark patches show it first.
+- **Weak spot, in the game**: while the player is under water, its shader fades every see-through material, glass too.
+
+## Seven more materials (2026-12)
+Orange, violet and green painted plastic, sulfur concrete, stained concrete, steel grating, brine (SPEC.md 7.9). Tried in a
+scene with people: three houses, a landing field, a walkway seen from above, from below and from 40 m, brine beside water.
+- **The grating's holes have an alpha of 80, not 0**, under the half a cutout is cut at. In the smaller copies of a picture used
+  far off, bars and holes run together; with holes of 0 that would come to less than half and the walkway would vanish. With
+  80 it turns into a plate. A picture painted to replace it should do the same.
+- Its bars are thicker and farther apart than real ones, or they would be under a pixel.
+- **Weak spot: rust streaks run down a wall, but sideways on a floor**: one picture a material.
+- **Weak spot: stained concrete on a long wall** shows the 4 m repeat, by its cracks.
+- **Weak spot, in the game**: only the material named "water" clears when the player is under it. Brine stays murky.
+- The Materials page has its buttons above the list now: with 43 materials, Import PNGs and Add starter textures were off the
+  bottom of the window. The settings of the chosen material are still a scroll down.
+
+## Three shapes, and a ladder, a drum, pipes and a pump jack (2026-12)
+The gentle ramp in two halves and the square post (SPEC.md 7.9); the objects (7.10, `core/starter_works.gd`). Tried in a yard with
+people: a road up a 1 m hill, a roof on posts, a ladder on a wall, five drums, a well piped off through a valve.
+- **The pipes rest on the floor.** First they ran through the middle of the block, and hung in the air.
+- **The pump jack's clip is worked out, not keyed by hand**: the crank's turn gives the beam, the arms and the rod, 20 keys a turn.
+  Pieces go steadily between keys, so the arms' end is up to 0.8 cm off the crank's pin between two keys; under a pixel.
+- The rod's cable comes off the horse head always at the beam's height, which is what a real head's curve is for. The still top
+  of the cable is on the body, and the rod's piece carries the rest behind it.
+- The black palettes are named "tar black" so that another comes first: an object is shown in its first by name, and black pipes
+  could hardly be seen in the editor's dark view.
+- **Weak spot: no upright pipe.** The game turns an object about up only. A bend up and an upright pipe would be two more objects.
+- **Weak spot: the pipe corner's bend** is five straight lengths; close up, small corners stand out where they meet.
+- **Weak spot: cool gray 1 and 2 look pink or violet** on metal. Steel is cool gray 3 with warm gray 2.
+- Someone under the pump jack's weights when it runs is the game's to see to.
