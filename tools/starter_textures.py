@@ -557,6 +557,64 @@ def window_glass():                                          # nearly clear, the
     img = ramp(.5 + .4 * fbm(rng, 5, 2, x=x, y=y), ['8fcdf8', '99d2fa', 'a6d8f9'])
     return np.dstack([down(img, 2), a.reshape(N, 2, N, 2).mean((1, 3)).round()]), 12
 
+# A grating's holes are not quite clear, though under the half where a cutout stops: far off, where bars and holes run together,
+# the grating reads as a plate and not as nothing.
+HOLE = 80.0
+
+def painted_plastic(seed, tones):                            # flat sheets 1 by 2 m, painted one color, the black showing at chips
+    rng = np.random.default_rng(seed); s = 4; x, y = grid(s); p = (y // 256).astype(int) * 4 + (x // 128).astype(int)
+    lx, ly = x % 128, y % 256; ex, ey = np.minimum(lx, 128 - lx), np.minimum(ly, 256 - ly); edge = np.minimum(ex, ey)
+    t = .5 + .1 * rng.permutation(np.linspace(-1, 1, 8))[p] + .26 * fbm(rng, 7, 4, .55, x, y) + .07 * noise(rng, 180, 60, x, y)
+    img = ramp(t, tones); worn = noise(rng, 70, 70, x, y) + .8 * fbm(rng, 9, 3, x=x, y=y)
+    img[(edge < 2.6) & (worn > .95)] = hx('2b2c30')          # paint gone at the sheets' edges, here and there
+    img[edge < .6] = img[edge < .6] * .25 + hx('26272a') * .75
+    screw = np.hypot(ex - 4, np.abs((ly % 64) - 32)); img[screw < 1.5] *= .72
+    return down(img, s), 16
+
+def concrete_sulfur():                                       # poured in slabs 2 by 2 m, dark stones 1 to 3 cm in it, worn smooth
+    rng = np.random.default_rng(82); s = 3; x, y = grid(s); p = (y // 256).astype(int) * 2 + (x // 256).astype(int)
+    t = .5 + .1 * np.array([.8, -.6, -.9, .5])[p] + .42 * fbm(rng, 9, 5, .6, x, y) + .12 * noise(rng, 200, 200, x, y)
+    img = ramp(t, ['c6bd86', 'cec58f', 'd5cd98', 'dcd4a1', 'e2dbab'])
+    for g, cut, col in ((130, .9, 'b0a679'), (85, .93, '9a9172'), (110, .94, 'ebe5c0')):
+        w, d, _ = cells(rng, g, g, x, y); k = rng.random(g * g); img[d < np.where(k > cut, .5 + (k - cut) * 9, 0)[w]] = hx(col)
+    bx, by = x + fbm(rng, 14, 4, x=x, y=y) * 22, y + fbm(rng, 14, 4, x=x, y=y) * 22
+    _, _, e = cells(rng, 5, 5, bx, by, .4, reach=2); img[(e < .55) & (share(fbm(rng, 6, 3, x=x, y=y)) > .62)] = hx('a0956a')   # hairline cracks
+    seam = np.minimum(np.minimum(x % 256, 256 - x % 256), np.minimum(y % 256, 256 - y % 256)); img[seam < .8] = hx('938a64')
+    return down(img, s), 24
+
+def concrete_stained():                                      # the plain concrete's own panels, cracked, rust run down from the steel in it
+    base, _ = concrete(); rng = np.random.default_rng(83); s = 3; x, y = grid(s); img = np.repeat(np.repeat(base, s, 0), s, 1).astype(float)
+    damp = share(fbm(rng, 6, 4, x=x, y=y)); img += (np.clip((damp - .6) / .4, 0, 1) * .3)[..., None] * (hx('6c6a63') - img)
+    bx, by = x + fbm(rng, 10, 4, .45, x, y) * 26, y + fbm(rng, 10, 4, .45, x, y) * 26
+    _, _, e = cells(rng, 5, 5, bx, by, .4, reach=2); open_ = share(fbm(rng, 6, 3, x=x, y=y)); crack = (e < .45 + open_ * 1.0) & (open_ > .42)
+    rust = np.zeros_like(x); wob = noise(rng, 14, 9, x, y) * 2.2; rough = .72 + .28 * noise(rng, 150, 12, x, y)
+    for i in range(26):                                      # each from a seam, or from somewhere on a face
+        px = rng.uniform(0, N); py = rng.integers(0, 4) * 128 if i < 17 else rng.uniform(0, N); L = rng.uniform(30, 150); w0 = rng.uniform(2.0, 8.0)
+        q = (y - py) % N; dx = wrap(x - px + wob); f = np.clip(1 - q / L, 0, 1)
+        rust = np.maximum(rust, np.exp(-(dx / (w0 * (.55 + .45 * f))) ** 2) * f ** .8 * rng.uniform(.65, 1) * rough * (q < L))
+    near = np.clip(1 - e / 7, 0, 1) * (open_ > .55) * .45; rust = np.clip(np.maximum(rust, near * rough), 0, 1)
+    img += (rust * .85)[..., None] * (ramp(1 - rust, ['7a4527', '8a5534', 'a07352']) - img)
+    img[crack] = hx('4c4844')
+    return down(img, s), 32
+
+def steel_grating():                                         # panels 1 by 1 m: bars every 6 cm, cross bars every 12 cm, a flat bar round it
+    rng = np.random.default_rng(84); y, x = np.mgrid[0:N, 0:N]; lx, ly = x % 128, y % 128
+    rim = np.minimum(np.minimum(lx, 127 - lx), np.minimum(ly, 127 - ly)) < 3; bar = (lx % 8 == 3) | (lx % 8 == 4); cross = (ly % 16 == 7) | (ly % 16 == 8)
+    fx, fy = x + .5, y + .5; t = .5 + .4 * fbm(rng, 16, 4, .6, fx, fy) + .14 * noise(rng, 180, 180, fx, fy)
+    img = ramp(t, ['5c6163', '666b6d', '6f7476', '787d7f']); img[cross & ~bar] = img[cross & ~bar] * .86
+    edge = np.minimum(np.minimum(lx, 127 - lx), np.minimum(ly, 127 - ly)) < 1; img[edge] = hx('4b4f51')
+    worn = share(fbm(rng, 9, 4, x=fx, y=fy)) > .86; img[worn] = img[worn] * .55 + hx('7b543c') * .45
+    return np.dstack([img, np.where(rim | bar | cross, 255.0, HOLE)]), 16
+
+def brine():                                                 # as water, but thick: silt hanging in it, thin salt skins afloat
+    rng = np.random.default_rng(85); x, y = grid(2)
+    bx, by = x + fbm(rng, 10, 3, x=x, y=y) * 22, y + fbm(rng, 10, 3, x=x, y=y) * 22
+    silt = share(fbm(rng, 6, 5, .55, bx, by)); img = ramp(silt, ['566056', '5a6458', '5f685a', '656c5c', '6b705e'])
+    _, _, e = cells(rng, 11, 11, bx, by, reach=2); on = np.clip(fbm(rng, 7, 3, x=x, y=y) * 2.2, 0, 1)
+    img += (np.exp(-(e / 6.0) ** 2) * .26)[..., None] * (hx('87897a') - img)
+    skin = on * np.clip(.3 + fbm(rng, 60, 3, .6, bx, by) * 1.6, 0, 1); img += (skin * .34)[..., None] * (hx('b9b6a4') - img)
+    return np.dstack([down(img, 2), (222 + 22 * skin).reshape(N, 2, N, 2).mean((1, 3)).round()]), 24           # 87%: the bottom is a shadow
+
 GRAY = dict(seed=61, tones=('6b696b', '706e70', '73716b', '7a7774', '807a79', '847d7b'), mortar=('474a47', '4a4d4a', '50534f'))
 YELLOW = dict(seed=62, tones=('8a7a55', '948862', '9c8a63', 'a18c63', 'a79266', 'ad9a6b'), mortar=('5a5952', '625a53', '675e56'))
 # name: how it is drawn, and the average color it is brought to (the old picture's; none: the colors are as drawn)
@@ -574,6 +632,10 @@ ALL = {
     'water': (water, '3d597a'), 'wood': (wood, '836448'),
     'red-dirt': (red_dirt, '8a543c'), 'red-sand': (red_sand, 'ba8059'), 'red-rock': (red_rock, '643a30'), 'salt-crust': (salt_crust, ''),
     'black-plastic-panel': (black_plastic_panel, ''), 'fiberglass': (fiberglass, 'd2cfc5'), 'bitumen': (bitumen, ''), 'window-glass': (window_glass, ''),
+    'plastic-orange': (lambda: painted_plastic(79, ('c9682c', 'cf6f31', 'd57636', 'da7e3d')), ''),
+    'plastic-violet': (lambda: painted_plastic(80, ('5f3f8c', '664594', '6d4b9c', '7552a4')), ''),
+    'plastic-green': (lambda: painted_plastic(81, ('2c6644', '306d49', '35744f', '3b7b55')), ''),
+    'concrete-sulfur': (concrete_sulfur, ''), 'concrete-stained': (concrete_stained, ''), 'steel-grating': (steel_grating, ''), 'brine': (brine, ''),
 }
 
 def make(job):

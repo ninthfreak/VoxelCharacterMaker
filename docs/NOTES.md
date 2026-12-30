@@ -6482,7 +6482,7 @@ the old 1 m, real sizes, the old colors. The owner's words are in SPEC.md 7.9. W
 - **Found on the walk-through**: the Blocks tab was 31 pixels wider than the window at its usual size ("Upside down" was
   cut off; the stock menu was as wide as its longest shape's name); and the material list went from two columns to
   three and back as materials came and went, moving the buttons under it. It is two columns always.
-- **Weak spot**: with 36 materials the list is 18 rows, and Repeat, Laid on and Kind are a scroll down at the usual
+- **Weak spot**: with 43 materials the list is 22 rows, and Repeat, Laid on and Kind are a scroll down at the usual
   window size.
 
 ## 4zzzzzzzzzzzzzzzzz. The clips played by Godot itself (owner, 2026-12)
@@ -7157,3 +7157,16 @@ Red dirt, red sand, red rock, salt crust, black plastic panel, fiberglass, bitum
 - **Weak spot: red rock on its top face** shows the same beds as on a cliff's side: one picture a material.
 - **Weak spot: red rock seen from far off** repeats every 4 m, as the other pictures do. Its larger dark patches show it first.
 - **Weak spot, in the game**: while the player is under water, its shader fades every see-through material, glass too.
+
+## Seven more materials (2026-12)
+Orange, violet and green painted plastic, sulfur concrete, stained concrete, steel grating, brine (SPEC.md 7.9). Tried in a
+scene with people: three houses, a landing field, a walkway seen from above, from below and from 40 m, brine beside water.
+- **The grating's holes have an alpha of 80, not 0**, under the half a cutout is cut at. In the smaller copies of a picture used
+  far off, bars and holes run together; with holes of 0 that would come to less than half and the walkway would vanish. With
+  80 it turns into a plate. A picture painted to replace it should do the same.
+- Its bars are thicker and farther apart than real ones, or they would be under a pixel.
+- **Weak spot: rust streaks run down a wall, but sideways on a floor**: one picture a material.
+- **Weak spot: stained concrete on a long wall** shows the 4 m repeat, by its cracks.
+- **Weak spot, in the game**: only the material named "water" clears when the player is under it. Brine stays murky.
+- The Materials page has its buttons above the list now: with 43 materials, Import PNGs and Add starter textures were off the
+  bottom of the window. The settings of the chosen material are still a scroll down.
