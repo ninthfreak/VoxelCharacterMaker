@@ -12,6 +12,11 @@ extends EditorPanel
 ## out while the item is held in one hand.
 ##
 ## Over the shoulder (HeldItemShape.over_shoulder; any held item): which of its ends goes back.
+##
+## Held up in front (HeldItemShape.raised_up; an item held in one hand): a torch, a flashlight.
+##
+## Placed in the world (PlacedItem): in which of the three ways the game can place it. A part that is there only in some of
+## them (a bracket) says so on the Item page. How it stands is one rule for every item: see it with Show.
 
 ## Where a new second grip goes: this far up the item from the grip (along its height, z), in units.
 const SECOND_UP := 6.0
@@ -21,6 +26,14 @@ var _turn: Array[SpinBox] = []
 var _both: CheckBox = null
 var _second: Array[SpinBox] = []
 var _bottom_back: CheckBox = null
+var _raised: CheckBox = null
+var _placed: Array[CheckBox] = []
+
+const RAISED_TIP := "A torch, a flashlight: the arm in front, the item upright as it is made and its front ahead. To see it, " \
+	+ "set Show to: In the right hand."
+const NOT_RAISED := "Held in both hands: untick that to hold it up in one."
+const PLACED_TIPS: Array[String] = ["On a floor or a table: upright as it is made, its lowest point on it.",
+	"Leaned a little forward, its bracket against the wall.", "From a ceiling: its highest point against it."]
 
 
 func items_tab() -> ItemsWorkspace:
@@ -49,6 +62,12 @@ func _build() -> void:
 		func(values: Array) -> void: _set_second(values))
 	hint(two, "Drag the diamond marked \"other hand\" in the view.")
 
+	var one := section("One hand")
+	_raised = EditorPanel.clear_box(CheckBox.new())
+	_raised.text = "Held up in front"
+	_raised.toggled.connect(_on_raised)
+	one.add_child(_raised)
+
 	var over := section("Over the shoulder")
 	_bottom_back = EditorPanel.clear_box(CheckBox.new())
 	_bottom_back.text = "Bottom end goes back"
@@ -57,6 +76,16 @@ func _build() -> void:
 		+ "end does, as a broom's bristles do. Made lying down, its top is the end away from the main grip. To see it, set " \
 		+ "Show to: Over the right shoulder."
 	over.add_child(_bottom_back)
+
+	var world := section("Placed in the world")
+	for i in PlacedItem.WAYS.size():
+		var box2 := EditorPanel.clear_box(CheckBox.new())
+		box2.text = PlacedItem.WAY_LABELS[i]
+		box2.tooltip_text = PLACED_TIPS[i] + " To see it, set Show."
+		box2.toggled.connect(func(on: bool) -> void: set_placed(PlacedItem.WAYS[i], on))
+		world.add_child(box2)
+		_placed.append(box2)
+	hint(world, "A bracket or a foot: on the Item page, say where a part is there.")
 
 
 func _set_grip(field: String, values: Array, label: String) -> void:
@@ -92,6 +121,23 @@ func _on_bottom_back(on: bool) -> void:
 	commit("%s end over the shoulder" % ("Bottom" if on else "Top"))
 
 
+func _on_raised(on: bool) -> void:
+	var it := item()
+	if it == null or is_guarded() or it.raised == on:
+		return
+	it.raised = on
+	commit("Held up in front" if on else "Held with the arm down")
+
+
+func set_placed(way: String, on: bool) -> void:
+	var it := item()
+	if it == null or is_guarded() or on == it.placed.has(way):
+		return
+	it.placed = PlacedItem.clean_ways(it.placed + [way] if on else it.placed.filter(func(w: String) -> bool: return w != way))
+	var label := PlacedItem.WAY_LABELS[PlacedItem.WAYS.find(way)].to_lower()
+	commit(("Placed: %s" if on else "Not placed: %s") % label)
+
+
 func _set_second(values: Array) -> void:
 	var it := item()
 	if it == null or it.second_grip.is_empty() or it.second_grip["position"] == values:
@@ -119,6 +165,11 @@ func refresh() -> void:
 	var both := not it.second_grip.is_empty()
 	_both.button_pressed = both
 	_bottom_back.button_pressed = it.shoulder_end == GarmentItem.SHOULDER_BOTTOM
+	_raised.button_pressed = it.raised and not both
+	_raised.disabled = both
+	_raised.tooltip_text = NOT_RAISED if both else RAISED_TIP
+	for i in _placed.size():
+		_placed[i].button_pressed = it.placed.has(PlacedItem.WAYS[i])
 	for i in 3:
 		_place[i].value = float(it.grip["position"][i])
 		_turn[i].value = float(it.grip["rotation"][i])

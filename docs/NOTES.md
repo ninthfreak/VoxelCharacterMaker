@@ -6973,3 +6973,37 @@ want to be able to apply multiple materials to it." Pictures only, nothing built
   when a person sits close.
 - **For the game**: its block shader lays pictures by world position; a table needs them laid by UV, or a table
   turned or a leg shows them across the grain.
+
+## 4zzzzzzzzzzzzzzzzzzzzzzzzzzzzz. Lights: a torch, a kerosene lamp, a mantle torch (owner, 2026-12)
+
+The owner: "we need lighting objects for the game. The game engine is expecting them for underground building. It'll be
+some new property about light emission." Three: a torch of something soaked in petroleum (held, on a wall, on a flat
+surface), a kerosene lamp (held, on a flat surface, hung), and the setting's mantle torch, a flashlight (held). SPEC.md
+7.15; `core/light_settings.gd`, `core/placed_item.gd`, `core/starter_lights.gd`, `runtime/item_light.gd`; game file
+version 47.
+
+- **What glows is unshaded, not given emission.** Emission on top of the light inside it washed the flame out to white.
+  The same for a lamp's glass while its light is lit.
+- **An item throws no shadow in its own light**, nor does whoever holds it: the light is inside the flame, so the cage
+  and the hand threw spikes over every wall. Godot's `shadow_caster_mask` leaves out layer 20 (`ItemLight.OWN`).
+- **One item, held or placed.** Three items a torch (held, standing, on a wall) would be three things to keep alike. A
+  part says where it is there instead.
+- **Names are ours.** No light was found in the game's code to match; the `.json` can take other names if it wants them.
+
+**For the game** (its own code, not changed from here): the light function of its block shader
+(`voxel_blocks.gdshaderinc`) sets `DIFFUSE_LIGHT` to its shade instead of adding to it, and takes no notice of
+`LIGHT_COLOR`. So a lamp beside a sunny wall darkens it, and colored light is white. It needs `+=`, and the light's
+color and `ATTENUATION`, for any light that is not the sun.
+
+**Weak spots**: a lamp hangs stiff when its holder walks. A torch held up goes with the chest, so it bobs a little with
+a walk. A hat or a piece of clothing gives no light. Renaming an object's piece left its spots on the old name: found and
+put right on the way.
+
+**Cost**, 16 torches in one small room, 960 by 540, on a software renderer with no graphics card, so only the ratios
+mean anything: a light adds about 1.2 ms a frame (12 to 32 ms for 16), one with shadows about 5.9 (12 to 107), five times
+as much. On the processor's side 0.02 and 0.13 ms each. The flicker is about 2 microseconds a torch a frame; a steady
+light has none. Not measured on a real card. So shadows are off unless the game asks (`light_up`'s third argument,
+`GameCharacter.light_shadows`), and are best kept for the few lights nearest the player.
+
+**Polygons**: the three have 326 to 472 each with every fitting, so a dressed character of 900 holding one passes the
+editor's warning at 1000.

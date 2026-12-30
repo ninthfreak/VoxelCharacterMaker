@@ -1458,11 +1458,12 @@ def aim_on(body_id):
 with multiprocessing.Pool(4) as pool:                              # the bodies side by side
     for ok, what in pool.map(aim_on, key_ids): expect(ok, what)
 
-# ---- carried (held.both_hands, held.over_shoulder): a rifle, a broom and a sword on every key body, through a walk
+# ---- carried (held.both_hands, held.over_shoulder, held.raised_up): a rifle, a broom, a sword and two lights on every key body, through a walk
 print("== carried ==")
 CARRIED = [("both hands", hi.both_hands, "test_rifle"), ("both hands", hi.both_hands, "test_broom"),
            ("over the shoulder", hi.over_shoulder, "test_rifle"), ("over the shoulder", hi.over_shoulder, "test_broom"),
-           ("over the shoulder", hi.over_shoulder, "test_sword")]
+           ("over the shoulder", hi.over_shoulder, "test_sword"),
+           ("held up", hi.raised_up, "torch"), ("held up", hi.raised_up, "mantle_torch")]
 
 
 walk = tables["animations"]["walk"]
@@ -1476,10 +1477,11 @@ def carry_on(body_id):
     def tris(part):
         return np.array([(q["pts"][0], q["pts"][i], q["pts"][i + 1]) for q in fig["polys"] if q["part"] == part
                          for i in range(1, len(q["pts"]) - 1)])
-    clear_of = {"both hands": ("thigh_L", "thigh_R", "shin_L", "shin_R", "pelvis"), "over the shoulder": ("head",)}
+    clear_of = {"both hands": ("thigh_L", "thigh_R", "shin_L", "shin_R", "pelvis"), "over the shoulder": ("head",),
+                "held up": ("head", "thigh_L", "thigh_R", "pelvis")}
     for how, rule, item_id in CARRIED:
         item = expected.CARRY_ITEMS[item_id]
-        side = "L" if item_id == "test_broom" else "R"
+        side = "L" if item_id in ("test_broom", "mantle_torch") else "R"
         r = rule(fig, item, side)
         edges = edge_points([p for p, _, _ in hi.held_at(item, side, r["place"])], 0.5)
         most, apart = 0, r["miss"]
@@ -1499,9 +1501,9 @@ def carry_on(body_id):
         j = r["joints"]
         within = abs(j[0]) <= 82 and j[1] >= 3.5 and abs(j[2]) <= 87 and abs(j[3]) <= 62 and abs(j[4]) <= 26
         out.append((r["miss"] <= 0.05 and within and most <= len(edges) // 50 and r.get("past", 1.0) > 0.0,
-                    f"{body_id}: {item_id[5:]} {how}: the palm {r['miss']:.2f} units off, the elbow bent {j[1]:.0f}, forearm twisted "
+                    f"{body_id}: {item_id.replace('test_', '')} {how}: the palm {r['miss']:.2f} units off, the elbow bent {j[1]:.0f}, forearm twisted "
                     f"{j[2]:.0f}, wrist {j[3]:.0f} and {j[4]:.0f}; at most {most} of {len(edges)} edge points in "
-                    f"the {'legs or hips' if how == 'both hands' else 'head'} through a walk"))
+                    f"the { {'both hands': 'legs or hips', 'held up': 'head, legs or hips'}.get(how, 'head')} through a walk"))
     return out
 
 

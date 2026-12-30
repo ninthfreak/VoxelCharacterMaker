@@ -102,7 +102,11 @@ static func _fresh(ed: CharacterEditor) -> void:
 	ed.cancel_pending()
 	ed.pose = Poses.REST
 	ed.shading = "smooth"
-	ed._replace_game(GameFile.create_default(), "Test start")
+	var game := GameFile.create_default()
+	for id in StarterLights.IDS:                         # no held items to start with: the checks make their own
+		game.remove_item(id)
+	game.dirty = false
+	ed._replace_game(game, "Test start")
 	ed.body_id = "male_average"
 	ed.head_shape = "round"
 	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
@@ -2665,8 +2669,7 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	grip._place[2].value = -1.5
 	t.check(it.grip["position"] == [0.0, 0.0, -1.5], "the grip moves")
 
-	tab._show_pick.select(1)
-	tab._show_pick.item_selected.emit(1)
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_RIGHT)
 	var f := tab.view.lowpoly_rig.figure
 	var in_hand := 0
 	for p in f.polygons:
@@ -2677,8 +2680,7 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 		"Show: in the right hand -- a character holds it, and its body and pose can be chosen (the bar above the view)")
 	t.check(tab._tools[0].disabled and tab._tools[0].is_visible_in_tree() and tab._hint.text == ItemsWorkspace.HINT_HAND,
 		"in a hand the tools are grayed out, not gone, and the line above the view says how to get back to them")
-	tab._show_pick.select(0)
-	tab._show_pick.item_selected.emit(0)
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_ITEM)
 	t.check(tab.view.showing_item, "and back to the item alone")
 
 	tab.delete_chosen()
@@ -2702,16 +2704,14 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.game_file.character(ed.character_id).right_hand_id == it.id and ed.game_file.dirty,
 		"and the character has it from then on (a choice on this tab is the character's at once)")
 	ed.show_tab("Items")
-	tab._show_pick.select(2)
-	tab._show_pick.item_selected.emit(2)
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_LEFT)
 	var hands := {}
 	for p in tab.view.lowpoly_rig.figure.polygons:
 		if String(p["piece"]) == HeldItemShape.PIECE:
 			hands[String(p["part"])] = true
 	t.check(hands.size() == 2, "on the Items tab, in the left hand: the current character holds it there, and still has "
 		+ "its own in the right", str(hands.keys()))
-	tab._show_pick.select(0)
-	tab._show_pick.item_selected.emit(0)
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_ITEM)
 
 	t.group("editor: Character -- carried items")
 	ed.show_tab("Character")
@@ -2736,8 +2736,7 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 		hung += 1 if String(p["piece"]) == HeldItemShape.CARRY_PIECE and String(p["at"]) == "hip_R" else 0
 	t.check(hung > 0 and tab.status_extra().contains("right hip") and tab.uses_character(),
 		"on the Items tab, at the right hip: the current character carries it there", tab.status_extra())
-	tab._show_pick.select(0)
-	tab._show_pick.item_selected.emit(0)
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_ITEM)
 
 
 ## A ring, on the Items tab: the part's Ring menu draws it that many times round the middle, as one undo step, and the
@@ -3152,8 +3151,7 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 		and is_equal_approx(grip._second[2].value, 7.0) and it.grip["position"] == [0.0, 0.0, -1.0],
 		"the other hand's diamond dragged up by 2: the second grip is there, as one undo step; the grip stays",
 		"%s, %s" % [it.second_grip, ed.history.undo_label()])
-	tab._show_pick.select(1)
-	tab._show_pick.item_selected.emit(1)
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_RIGHT)
 	var both_fig := tab.view.lowpoly_rig.figure
 	var fists := {}
 	for p in both_fig.polygons:
@@ -3195,8 +3193,7 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	ed.undo()
 	it = ed.game_file.item(it.id)
 	t.check(it.shoulder_end == "top" and not grip._bottom_back.button_pressed, "and Ctrl+Z turns it back")
-	tab._show_pick.select(0)
-	tab._show_pick.item_selected.emit(0)
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_ITEM)
 	stage.redraw()
 	box_at = grip._both.get_global_rect().get_center()
 	_window_mouse(ed, box_at, "press")
@@ -3710,7 +3707,7 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 		return ", ".join(names)
 	t.check(pages.call(ed.clothes) == "Item, Regions, Shapes, Colors"
 		and pages.call(ed.preview) == "Who, Face & hair, Clothes, Held, Portrait"
-		and pages.call(ed.items) == "Item, Drawing, Grip, Hang, Fit, Colors",
+		and pages.call(ed.items) == "Item, Drawing, Grip, Hang, Fit, Colors, Light",
 		"the pages of each tab", "%s / %s / %s" % [pages.call(ed.clothes), pages.call(ed.preview), pages.call(ed.items)])
 	t.check(ed.clothes._list.get_parent() == ed.clothes.top and not ed.clothes._list._list.auto_height,
 		"the Clothes tab's list of items stays in sight above its pages")

@@ -207,6 +207,8 @@ static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 				_warn_short(f, it, "over the shoulder, ", left, float(hold["miss"]))
 				if float(hold["past"]) < 0.0:
 					f.warnings.append("%s: too short to rest on the shoulder, by %.1f units" % [it.name, -float(hold["past"])])
+			HeldItemShape.RAISED:
+				_warn_short(f, it, "held up, ", left, float(hold["miss"]))
 			HeldItemShape.UPRIGHT:
 				_warn_short(f, it, "upright, ", left, float(hold["miss"]))
 			HeldItemShape.LAP, HeldItemShape.CHEST:

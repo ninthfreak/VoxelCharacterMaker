@@ -35,6 +35,9 @@ extends Node3D
 ##   hold("short_sword", "R")          a held item in the right hand ("L" the left); the clothes are not dressed again
 ##   release("R")                      empty that hand
 ##   hold_later, aim_later, shoulder_later   without a wait: `held` is sent when it is in the hands
+##   set_lit(false, "R")              put out the light that hand holds (a torch, a lamp: LightSettings), or light it
+##                                    again (true); by itself it is lit in a hand, and out on a hip or the back ("hip_L")
+##   light_shadows = true             the light it holds casts shadows (it does not by itself: they cost the most)
 ##   aim(true)                         aim what is held in both hands (a rifle) at what is straight ahead of where
 ##                                    the character stands; aim(false) carries it again
 ##   set_seated_hold("upright")       how it holds what is held in both hands when it sits: "lap" (by itself), "chest" or
@@ -84,6 +87,13 @@ signal moment(what: String, clip_name: String)
 		world_light = on
 		if rig != null:
 			rig.world_light = on
+## The light of what it holds casts shadows, of all but itself (LowpolyRig.light_shadows). Off by itself: a light all around
+## with shadows draws what is near it again, six times, whenever something moves there.
+@export var light_shadows := false:
+	set(on):
+		light_shadows = on
+		if rig != null:
+			rig.light_shadows = on
 const BLINK_EVERY := Vector2(2.0, 6.0)               ## seconds from one to the next, at random between these
 const BLINK_SHUT := 0.12                             ## seconds the eyes stay shut
 const SHUT := "blink"                                ## the eyelids that are shut (EyeLids)
@@ -618,6 +628,23 @@ func release(side: String = RegionMap.SIDE_RIGHT) -> void:
 		_held_changed()
 
 
+## Light what a hand ("R", "L") holds or what hangs at a carry spot ("hip_L", "hip_R", "back"), or put it out: an item that
+## gives light (LightSettings). It is remembered for that place, whatever is there next.
+func set_lit(on: bool, where: String = RegionMap.SIDE_RIGHT) -> void:
+	if not where in [RegionMap.SIDE_LEFT, RegionMap.SIDE_RIGHT] + HeldItemShape.SPOTS:
+		push_error("nothing is held at '%s'" % where)
+		return
+	_make_rig()
+	rig.set_lit(where, on)
+
+
+## Whether something there gives light now.
+func gives_light(where: String = RegionMap.SIDE_RIGHT) -> bool:
+	var it := game_file.item(held_in(where) if where in [RegionMap.SIDE_LEFT, RegionMap.SIDE_RIGHT]
+		else carried_at(where)) if game_file != null else null
+	return it != null and not it.light.is_empty() and rig != null and rig.is_lit(where)
+
+
 ## What a hand holds: the item's id, or "".
 func held_in(side: String) -> String:
 	if definition == null:
@@ -1010,6 +1037,7 @@ func _make_rig() -> void:
 	rig = LowpolyRig.new()
 	rig.name = "Figure"
 	rig.world_light = world_light
+	rig.light_shadows = light_shadows
 	add_child(rig)
 	animator = RigAnimator.make(rig)
 	add_child(animator)

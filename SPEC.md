@@ -1211,6 +1211,13 @@ against the shoulder, kind of in the armpit"):
   the twelve key bodies (palms on, the butt in the pocket, joints within reach, at most 1.5% of its edge points inside the head, 6% on a short body, whose chin rests on it). About
   2 to 3 seconds a solve in Python, a few in the game, the first time.
 
+**Held up in front** (owner, 2026-12, for the torch and the mantle torch; section 7.15). An item held in one hand can be
+marked `raised`: the palm goes nine tenths of the arm's reach ahead, about a fifth of the arm below the shoulder and a
+third of it out to the side, the elbow bent some 47 degrees, and the item stands upright as it is made, its front ahead.
+It stays up while the legs walk, sit or sneak. Over the shoulder comes before it; it cannot be aimed. The other arm goes
+on with the clip. One rule for every item and body (`HeldItemShape.raised_up`, `lowpoly/held.py` `raised_up`, checked
+against each other; `check.py` tries it on the twelve). A lantern needs none of it: it hangs from a straight arm.
+
 **Carrying** (owner, 2026-12; NOTES 4zzf). A held item can also hang at one of three **carry spots**: the left hip, the
 right hip, the back. It hangs from its **hang point** (`hang`: a point of the item and a turn, kept in the file if set;
 with none, the grip's point, unturned). Unturned, an item made standing up hangs upright with its front facing out from
@@ -1506,6 +1513,7 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   it loops (a `.glb` cannot say; the game sets it on the animation) and the pieces it moves. Godot's importer puts
   the animations on an AnimationPlayer: `play("Drive")`. Written with Godot's own glTF writer. Only an object with
   no parts is not written.
+- **A light** can be on an object, and move with one of its pieces (section 7.15).
 - **No Python twin**: an object is not a character.
 
 ### 7.11 The sweep board (owner, 2026-12)
@@ -1792,6 +1800,46 @@ together, but maintain 4 legs as long as the shape is square. I'd want to be abl
 - **Export**: File > Export blocks and objects writes `table.json`, the three names.
 - **No Python twin**: a table is no part of a character.
 
+### 7.15 Light (owner, 2026-12)
+
+Things that give light, for building underground (owner: "we need lighting objects for the game... It'll be some new
+property about light emission"). Any held item and any object can have a light.
+
+- **A light** (`GarmentItem.light`, `core/light_settings.gd`; {} for none): all around, or a beam out of the item's
+  front; where it is on the item; a color, one of the 64; how far it reaches (0.5 to 40 m); how bright (0.1 to 20); a
+  flicker (steady, slight, like a flame); a beam's width; and on an object, the piece it moves with. One to an item.
+- **A color role's look** (`GarmentItem.finishes`): plain, **glows** (drawn in its own color whatever the light is, and
+  gone when the light is out: a flame) or **see-through** (a lamp's glass).
+- **Placed in the world** (`core/placed_item.gd`, `GarmentItem.placed`): the ways the game can place a held item. It is
+  one item, held or placed, and how it stands is one rule for every item: **standing**, upright with its lowest point on
+  the floor; **on a wall**, leaned 22 degrees out from it, its bracket upright and flat against it; **hanging**, its
+  highest point against the ceiling. A part says where it is there (`"when"`, any of held, stand, wall, hang; left out:
+  everywhere), so a bracket, a foot or a hook is a part like any other.
+- **Held up in front** (`GarmentItem.raised`): section 7.5.
+- **Three to start with** (`core/starter_lights.gd`; in every new game, and in a file from before version 47 unless the
+  name is taken). Sizes are real ones:
+
+  | | Size | Held | Placed | Light |
+  |---|---|---|---|---|
+  | Torch: glass-fiber wadding soaked in petroleum, in a steel cage | 50 cm and its flame | up in front | standing, on a wall | orange, like a flame, 5.5 m |
+  | Kerosene lamp | 30 cm, 38 with its handle up | the arm hanging | standing, hanging | amber, slight, 3.5 m |
+  | Mantle torch (the setting's flashlight) | 38 cm | up in front | no | a white beam, steady, 14 m |
+
+- **Exported**: File > Export blocks and objects writes `placed/<id>-stand.glb`, `-wall.glb` and `-hang.glb`, each at
+  the point it is placed by (on a wall, its back is at 0 and it faces -z), and `placed/<id>.json`: which file is which,
+  the palettes and the light. The light is in the `.glb` too, as glTF's own (KHR_lights_punctual), so Godot makes it; an
+  object's is in the object's `.glb`. What a `.glb` cannot say is the flicker.
+- **In the game** (`runtime/item_light.gd`): `ItemLight.light_up(scene, facts["light"], shadows)` after loading one
+  starts its flicker; `ItemLight.set_lit(scene, false)` puts it out. A character's `hold` lights what it holds by
+  itself; what it carries at a hip or on the back is out. `GameCharacter.set_lit(on, "R")` changes either, and
+  `light_shadows` has them throw shadows. The lights are Godot's own, and an `AnimationPlayer` plays the flicker: no
+  script each frame. An item and whoever holds it throw no shadow in its own light, which is inside it.
+- **In the editor**: section 8, the Items and Objects tabs' Light page. A character shown there is in the studio's even
+  light, with no light of its own.
+- **No Python twin**, but for the raised hold: a light makes no shape.
+- **Not made**: a lamp swinging, smoke, sound, fuel. The game's block shader has to take light from lamps first
+  (`docs/NOTES.md`).
+
 ---
 
 ## 8. Editor (in Godot)
@@ -2026,6 +2074,14 @@ Features (roughly in priority order):
     item held in one hand and for a hat; an item held in one hand that was shown aimed is shown in that hand. An aim
     is worked out the first time for each body (1.3 seconds or more, by the machine), so a body slider dragged while it
     is aimed stops for that long at each step.
+  - **Light sub-tab** (section 7.15; on the Objects tab too): whether it gives light, all around or a beam, its color,
+    reach, brightness, flicker and a beam's width. The view has a dark floor with a line every meter, lit by that light
+    alone; the light is a diamond to drag, and a beam's edges are lines. With no light, the rest is grayed out.
+  - **Placed in the world**: the Grip page ticks how it can be placed, and Held up in front. Show: Standing on the
+    floor, On a wall, Hanging from the ceiling show it as the game places it, lit by its own light; each is grayed out
+    until it is ticked. On the Item page "There when" says where a part is there; a part that is not there in the hand is
+    drawn see-through until it is chosen. On the Colors page "Look" makes the chosen color role plain, glowing or
+    see-through.
   - Everything goes in steps of a quarter unit and 15 degrees; nothing finer is offered by hand. A move steps
     from where the part is (not to the grid), so its sides stay on the lines they were on. What a drag is doing is
     written by the pointer. One drag is one undo step; Escape gives it up.

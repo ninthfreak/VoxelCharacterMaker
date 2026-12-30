@@ -324,6 +324,18 @@ func _parts_reference() -> Dictionary:
 				+ "\"bottom\" (a broom, made standing on its bristles). Made lying down, its top is the end the second grip is "
 				+ "toward, or with one grip the end further from it.",
 			"hang": "Optional: {\"position\", \"rotation\"}, where it hangs from when carried at a hip or on the back.",
+			"raised": "true: held up in front, upright, in one hand: a torch, a flashlight. Left out or false: the arm hangs.",
+			"placed": "Optional: the ways the game can place it in the world, any of %s. How it stands is one rule for every item." \
+				% JSON.stringify(PlacedItem.WAYS),
+			"light": ("Optional: the light it gives, {\"kind\": \"around\" or \"beam\" (out of its front, -y), \"place\": [x, y, z], "
+				+ "\"color\": a color's name, \"reach\": meters (%s to %s), \"bright\": %s to %s (a flame 1 to 2, a beam about 9), "
+				+ "\"flicker\": one of %s, \"spread\": a beam's, degrees from its middle to its edge (%s to %s)}.") % [
+				LightSettings.REACH[0], LightSettings.REACH[1], LightSettings.BRIGHT[0], LightSettings.BRIGHT[1],
+				JSON.stringify(LightSettings.FLICKERS), LightSettings.SPREAD[0], LightSettings.SPREAD[1]],
+			"finishes": "Optional: {role: \"glows\" or \"glass\"}: a role drawn in its own color however dark it is (a flame), or "
+				+ "see-through (a lamp's glass).",
+			"a part's when": "Optional, on a part of a held item: the only places it is there, any of %s (a bracket: [\"wall\"])." \
+				% JSON.stringify(HeldItemShape.PLACES),
 			"roles, palettes, name": "As for clothes.",
 		},
 		"hat": {
@@ -561,14 +573,14 @@ func _check_grip(value: Variant, what: String, out: Array[String]) -> void:
 		_check_numbers(value["rotation"], 3, what + ".rotation", out)
 
 
-func _check_part(part: Variant, at: int, roles: Array, out: Array[String]) -> void:
+func _check_part(part: Variant, at: int, roles: Array, out: Array[String], held: bool = false) -> void:
 	var what := "parts[%d]" % at
 	if not (part is Dictionary):
 		out.append("%s must be an object." % what)
 		return
 	var p: Dictionary = part
 	for key in p.keys():
-		if not (String(key) in ["kind", "role", "position", "rotation", "size", "sides", "mirror", "ring", "points"]):
+		if not (String(key) in ["kind", "role", "position", "rotation", "size", "sides", "mirror", "ring", "points"] + (["when"] if held else [])):
 			out.append("%s: '%s' is not one of a part's fields (reference topic 'parts')." % [what, key])
 	var kind := String(p.get("kind", ""))
 	if not (kind in HeldItemShape.KINDS):
@@ -593,6 +605,10 @@ func _check_part(part: Variant, at: int, roles: Array, out: Array[String]) -> vo
 		var n: Variant = _int_of(p["ring"])
 		if n == null or not (int(n) in HeldItemShape.RINGS):
 			out.append("%s: ring must be one of %s (1: not a ring)." % [what, JSON.stringify(HeldItemShape.RINGS)])
+	if held and p.has("when"):
+		_check_list(p["when"], HeldItemShape.PLACES, "%s.when" % what, out)
+		if p["when"] is Array and (p["when"] as Array).is_empty():
+			out.append("%s: when must name one place at least; leave it out for a part that is always there." % what)
 	if kind in HeldItemShape.DRAWN:
 		var least := 3 if kind == "outline" else 2
 		var pts: Variant = p.get("points", null)
@@ -614,7 +630,8 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 	match kind:
 		"clothing": allowed.append_array(["category", "layer", "draw_order", "coverage", "specials"])
 		"hat": allowed.append_array(["layer", "draw_order", "parts", "band", "category", "made_of_parts"])
-		"held": allowed.append_array(["category", "draw_order", "parts", "grip", "second_grip", "shoulder_end", "hang"])
+		"held": allowed.append_array(["category", "draw_order", "parts", "grip", "second_grip", "shoulder_end", "hang",
+			"raised", "placed", "light", "finishes"])
 	for key in data.keys():
 		if not (String(key) in allowed):
 			out.append("'%s' is not a field of a %s item. Its fields: %s." % [key, kind, ", ".join(allowed)])
@@ -686,13 +703,64 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 			if not (String(data.get("category", "")) in GarmentItem.HELD_CATEGORIES):
 				out.append("category cannot be %s: it is one of %s." % [JSON.stringify(data.get("category", null)),
 					_quote(GarmentItem.HELD_CATEGORIES)])
-			_check_parts(data, roles, out)
+			_check_parts(data, roles, out, true)
 			for key in ["grip", "second_grip", "hang"]:
 				if data.has(key):
 					_check_grip(data[key], key, out)
 			if data.has("shoulder_end") and not data["shoulder_end"] in [GarmentItem.SHOULDER_TOP, GarmentItem.SHOULDER_BOTTOM]:
 				out.append("shoulder_end must be \"top\" or \"bottom\".")
+			if data.has("raised") and not (data["raised"] is bool):
+				out.append("raised must be true or false.")
+			if data.has("placed"):
+				_check_list(data["placed"], PlacedItem.WAYS, "placed", out)
+			if data.has("light"):
+				_check_light(data["light"], out)
+			if data.has("finishes"):
+				_check_finishes(data["finishes"], roles, out)
 	return out
+
+
+## A list of names, each one of `of` and there once.
+func _check_list(value: Variant, of: Array, what: String, out: Array[String]) -> void:
+	var fine := func(v: Variant) -> bool: return v is String and v in of and (value as Array).count(v) == 1
+	if not (value is Array) or not (value as Array).all(fine):
+		out.append("%s must be a list, each once, of %s." % [what, _quote(of)])
+
+
+## What the Light page can say of an item's light (LightSettings). {} is no light.
+func _check_light(value: Variant, out: Array[String]) -> void:
+	if not (value is Dictionary):
+		out.append("light must be an object (reference topic 'parts'), or {} for none.")
+		return
+	var light: Dictionary = value
+	if light.is_empty():
+		return
+	for key in light.keys():
+		if not LightSettings.START.has(String(key)) or (String(key) == "on" and light[key] != ""):
+			out.append("light: '%s' is not one of a held item's light's fields (reference topic 'parts')." % key)
+	if not str(light.get("kind")) in LightSettings.KINDS:
+		out.append("light.kind must be one of %s." % _quote(LightSettings.KINDS))
+	if light.has("place"):
+		_check_numbers(light["place"], 3, "light.place", out)
+	if light.has("color") and not _is_color(light["color"], true):
+		out.append("light.color: %s is not one of the 64 colors by name (reference topic 'colors')." % JSON.stringify(light["color"]))
+	if light.has("flicker") and not str(light["flicker"]) in LightSettings.FLICKERS:
+		out.append("light.flicker must be one of %s." % _quote(LightSettings.FLICKERS))
+	for limits: Array in [["reach", LightSettings.REACH], ["bright", LightSettings.BRIGHT], ["spread", LightSettings.SPREAD]]:
+		var v: Variant = light.get(limits[0], limits[1][0])
+		if not _is_number(v) or float(v) < limits[1][0] or float(v) > limits[1][1]:
+			out.append("light.%s must be a number from %s to %s." % [limits[0], limits[1][0], limits[1][1]])
+
+
+func _check_finishes(value: Variant, roles: Array, out: Array[String]) -> void:
+	if not (value is Dictionary):
+		out.append("finishes must be {role: %s}." % " or ".join(PackedStringArray(LightSettings.FINISHES)))
+		return
+	for role in (value as Dictionary).keys():
+		if not roles.has(String(role)):
+			out.append("finishes: '%s' is not one of the item's roles (%s)." % [role, _quote(roles)])
+		if not str(value[role]) in LightSettings.FINISHES:
+			out.append("finishes.%s must be one of %s." % [role, _quote(LightSettings.FINISHES)])
 
 
 ## How near its band (z 0) a hat's parts come, at the least: each part's middle less half its largest size, so that a
@@ -715,13 +783,13 @@ func _lowest_reach(data: Dictionary) -> float:
 	return lowest
 
 
-func _check_parts(data: Dictionary, roles: Array, out: Array[String]) -> void:
+func _check_parts(data: Dictionary, roles: Array, out: Array[String], held: bool = false) -> void:
 	if not (data.get("parts", null) is Array) or (data["parts"] as Array).is_empty():
 		out.append("parts must be a list of parts, at least one (reference topic 'parts').")
 		return
 	var at := 0
 	for part in (data["parts"] as Array):
-		_check_part(part, at, roles, out)
+		_check_part(part, at, roles, out, held)
 		at += 1
 
 

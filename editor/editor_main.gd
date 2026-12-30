@@ -917,7 +917,7 @@ func export_for_printing(what: String, path: String) -> bool:
 
 ## Into the game's folder (File > Export blocks and objects): every block as a .glb file of its own in `shapes/`, every
 ## material in `materials/` (BlockMaterial.export_all), as the game's renderer plan lays them out, and every object as
-## a .glb and a .json in `objects/` (ObjectGlb), and the sweep board's settings as `sweep_board.json`
+## a .glb and a .json in `objects/` (ObjectGlb), every held item that can be placed in `placed/` (PlacedItem), and the sweep board's settings as `sweep_board.json`
 ## (GameFile.export_sweep) with its icons, the static sign (GameFile.export_sign) and the portraits in their three shapes
 ## (GameFile.export_portraits), and what a table is made of (GameFile.export_table). A block that breaks the game's rules for a block file is left out, and the message says
 ## which and why. Returns {"blocks": BlockGlb.export_all's, "materials": BlockMaterial.export_all's, "objects":
@@ -927,13 +927,14 @@ func export_blocks(folder: String) -> Dictionary:
 	var blocks_done := BlockGlb.export_all(game_file, folder.path_join("shapes"))
 	var materials_done := BlockMaterial.export_all(game_file, folder)
 	var objects_done := ObjectGlb.export_all(game_file, folder.path_join(ObjectGlb.FOLDER))
+	var placed_done := PlacedItem.export_all(game_file, folder.path_join(PlacedItem.FOLDER))
 	var sweep := game_file.export_sweep(folder)
 	var icons := game_file.export_sweep_icons(folder)
 	var sign := game_file.export_sign(folder)
 	var portraits := game_file.export_portraits(folder)
 	var table := game_file.export_table(folder)
 	var refused: Array = (blocks_done["refused"] as Array) + (materials_done["refused"] as Array) \
-		+ (objects_done["refused"] as Array)
+		+ (objects_done["refused"] as Array) + (placed_done["refused"] as Array)
 	if sweep.is_empty():
 		refused.append("%s: could not be written" % GameFile.SWEEP_FILE)
 	if icons.is_empty():
@@ -944,16 +945,17 @@ func export_blocks(folder: String) -> Dictionary:
 		refused.append("%s and its pictures: could not be written" % PortraitBoard.INDEX_FILE)
 	if table.is_empty():
 		refused.append("%s: could not be written" % BlockTable.FILE)
-	var said := ("Wrote %d blocks into shapes/, %d materials into materials/, %d objects into objects/, the sweep " \
+	var said := ("Wrote %d blocks into shapes/, %d materials into materials/, %d objects into objects/, %d items that " \
+		+ "are placed into placed/, the sweep " \
 		+ "board with %d icons, the static sign with %d, %d portraits and the table") % [
 		(blocks_done["written"] as Array).size(), game_file.materials.size() - (materials_done["refused"] as Array).size(),
-		(objects_done["written"] as Array).size(), game_file.sweep_icons.size(), game_file.sign_icons.size(),
+		(objects_done["written"] as Array).size(), (placed_done["written"] as Array).size(), game_file.sweep_icons.size(), game_file.sign_icons.size(),
 		game_file.portraits.size()]
 	if refused.is_empty():
 		set_status_hint(said)
 	else:
 		_message("%s. Left out %d:\n%s" % [said, refused.size(), "\n".join(PackedStringArray(refused))])
-	return {"blocks": blocks_done, "materials": materials_done, "objects": objects_done, "sweep": sweep, "icons": icons,
+	return {"blocks": blocks_done, "materials": materials_done, "objects": objects_done, "placed": placed_done, "sweep": sweep, "icons": icons,
 		"sign": sign, "portraits": portraits, "table": table}
 
 

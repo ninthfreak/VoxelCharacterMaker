@@ -28,6 +28,12 @@ var _sides_row: Control = null
 var _mirror: CheckBox = null
 var _ring: OptionButton = null
 var _draw: Button = null
+var _when: Array[CheckBox] = []
+
+const NOT_PLACED := "The item is not placed so: tick it on the Grip page, under Placed in the world."
+const ONLY_HELD := "Only an item that is held and placed has parts that come and go."
+const LAST_WHEN := "A part has to be there in one way at least."
+const WHEN_LABELS: Array[String] = ["In the hand", "Standing", "On a wall", "Hanging"]
 
 
 func items_tab() -> ItemsWorkspace:
@@ -85,11 +91,39 @@ func _build() -> void:
 		_ring.set_item_metadata(i, str(n))
 	_ring.item_selected.connect(func(_i: int) -> void: _set_field("ring", int(option_value(_ring)), "Set part ring"))
 	hint(_details, "Mirrored: halfway round, and the mirror does the rest.")
+	var there := HFlowContainer.new()
+	for i in HeldItemShape.PLACES.size():
+		var tick := EditorPanel.clear_box(CheckBox.new())
+		tick.text = WHEN_LABELS[i]
+		tick.toggled.connect(func(on: bool) -> void: set_there(HeldItemShape.PLACES[i], on))
+		there.add_child(tick)
+		_when.append(tick)
+	labeled(_details, "There when", there)
 
 	_draw = Button.new()
 	_draw.text = "Draw its shape (Drawing tab)"
 	_draw.pressed.connect(func() -> void: items_tab().show_section("Drawing"))
 	_details.add_child(_draw)
+
+
+## Whether the chosen part is there where the item is held, or placed one way (a bracket is there on a wall only).
+func set_there(place: String, on: bool) -> void:
+	var part: Variant = _part()
+	if is_guarded() or part == null or HeldItemShape.shows(part, place) == on:
+		return
+	var p: Dictionary = part
+	var places: Array = (p.get("when", HeldItemShape.PLACES) as Array).duplicate()
+	if on:
+		places.append(place)
+	else:
+		places.erase(place)
+	var kept := HeldItemShape.clean_when(places)
+	if kept.is_empty():
+		p.erase("when")
+	else:
+		p["when"] = kept
+	commit("Part %d: %s %s" % [items_tab().part + 1, "there" if on else "not there", WHEN_LABELS[HeldItemShape.PLACES.find(place)].to_lower()])
+	refresh()
 
 
 ## The chosen part of the item being edited, or null.
@@ -126,7 +160,8 @@ func refresh() -> void:
 		var p: Dictionary = it.parts[i]
 		_list.add_item("%d   %s%s%s%s" % [i + 1, HeldItemShape.kind_name(String(p["kind"])),
 			"" if it.is_block() else "   -   " + String(p["role"]), ("   (ring of %d)" % HeldItemShape.ring_of(p) if HeldItemShape.ring_of(p) > 1 else "")
-				+ ("   (mirrored)" if bool(p.get("mirror", false)) else ""),
+				+ ("   (mirrored)" if bool(p.get("mirror", false)) else "")
+				+ ("   (%s only)" % " and ".join(PackedStringArray(p["when"].map(_when_word))) if p.has("when") else ""),
 			"   [also chosen]" if items_tab().also.has(i) else ""])
 	if chosen >= 0 and chosen < it.parts.size():
 		_list.select(chosen)
@@ -149,7 +184,21 @@ func refresh() -> void:
 		_mirror.button_pressed = bool(p2.get("mirror", false))
 		Workspace.select_value(_ring, str(HeldItemShape.ring_of(p2)))
 		_draw.visible = kind in HeldItemShape.DRAWN
+		var ways: Array[String] = [HeldItemShape.HELD]    # where the item can be at all
+		ways.append_array(it.placed)
+		var there := ways.filter(func(place: String) -> bool: return HeldItemShape.shows(p2, place))
+		for i in _when.size():
+			var place := HeldItemShape.PLACES[i]
+			var can := it.is_held() and place in ways
+			_when[i].button_pressed = can and HeldItemShape.shows(p2, place)
+			var last: bool = there == [place]
+			_when[i].disabled = not can or last
+			_when[i].tooltip_text = ONLY_HELD if not it.is_held() else (NOT_PLACED if not can else (LAST_WHEN if last else ""))
 	end_guard()
+
+
+func _when_word(place: String) -> String:
+	return WHEN_LABELS[HeldItemShape.PLACES.find(place)].to_lower()
 
 
 ## Another kind of shape, keeping the place, turn, size and role; a drawn kind starts from its default drawing.

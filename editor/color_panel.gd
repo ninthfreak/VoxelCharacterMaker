@@ -23,6 +23,14 @@ var _palette_name: LineEdit = null
 var _named := ""                     ## "item/palette" the Name box was last filled for
 var _roles: ItemList = null
 var _role_name: LineEdit = null
+var _finishes: Array[Button] = []
+var _role := ""                      ## the color role chosen in the list
+
+const FINISH_TIPS: Array[String] = ["Lit and shaded as everything else is.",
+	"Shown in its own color, however dark it is: a flame, a lamp's glass. To light what is round it, see the Light page.",
+	"What is behind it shows through."]
+const NO_FINISH := "Only an item to hold or an object has roles that glow or are see-through."
+const NO_ROLE := "Choose a color role in the list first."
 
 var _role_names: Array[String] = []
 
@@ -74,10 +82,23 @@ func _build() -> void:
 		if is_guarded() or index < 0 or index >= _role_names.size():
 			return
 		begin_guard()
-		_role_name.text = _role_names[index]
-		end_guard())
+		_role = _role_names[index]
+		_role_name.text = _role
+		end_guard()
+		_show_finish())
 	_role_name = labeled(_item_box, "Name", LineEdit.new()) as LineEdit
 	_role_name.placeholder_text = "a name for a color role"
+	var looks := HFlowContainer.new()
+	var group := ButtonGroup.new()
+	for i in LightSettings.FINISHES.size():
+		var b := Button.new()
+		b.text = LightSettings.FINISH_LABELS[i]
+		b.toggle_mode = true
+		b.button_group = group
+		b.pressed.connect(func() -> void: set_finish(LightSettings.FINISHES[i]))
+		looks.add_child(b)
+		_finishes.append(b)
+	labeled(_item_box, "Look", looks)
 	button_row(_item_box, [
 		{"text": "Add role", "action": _on_add_role},
 		{"text": "Rename", "action": _on_rename_role},
@@ -99,7 +120,13 @@ func refresh() -> void:
 		_heading.text = "Palettes of %s" % it.name
 		_role_names.append_array(it.roles)
 		for role in _role_names:
-			_roles.add_item(role)
+			var finish := LightSettings.finish_of(it, role)
+			_roles.add_item(role + ("" if finish == LightSettings.PLAIN
+				else "   (%s)" % LightSettings.FINISH_LABELS[LightSettings.FINISHES.find(finish)].to_lower()))
+		if not _role_names.has(_role):
+			_role = ""
+		elif is_visible_in_tree() or not _role.is_empty():
+			_roles.select(_role_names.find(_role))
 		var shown := shown_palette(it)
 		# hair and beards follow the character's hair color (and stubble its skin); clothes have colors of their own
 		_table.refs = [GameColors.REF_HAIR, GameColors.REF_STUBBLE] if it.slot in GarmentItem.FEATURE_SLOTS else []
@@ -111,6 +138,30 @@ func refresh() -> void:
 	else:
 		_named = ""
 	end_guard()
+	_show_finish()
+
+
+## Plain, glowing or see-through: how the chosen color role looks.
+func _show_finish() -> void:
+	var it := item()
+	var made := it != null and (it.is_held() or it.is_object())
+	var can := made and not _role.is_empty()
+	for i in _finishes.size():
+		_finishes[i].disabled = not can
+		_finishes[i].tooltip_text = FINISH_TIPS[i] if can else (NO_ROLE if made else NO_FINISH)
+		_finishes[i].set_pressed_no_signal(can and LightSettings.finish_of(it, _role) == LightSettings.FINISHES[i])
+
+
+func set_finish(finish: String) -> void:
+	var it := item()
+	if it == null or _role.is_empty() or LightSettings.finish_of(it, _role) == finish:
+		return
+	if finish == LightSettings.PLAIN:
+		it.finishes.erase(_role)
+	else:
+		it.finishes[_role] = finish
+	commit("Role %s: %s" % [_role, LightSettings.FINISH_LABELS[LightSettings.FINISHES.find(finish)].to_lower()])
+	refresh()
 
 
 ## The palette that is marked in the table: the one chosen for the item (here, or on its Item page), which is the
@@ -218,6 +269,7 @@ func _on_rename_role() -> void:
 	if _shape_reads(it, old_name):
 		return
 	it.rename_role(old_name, new_name)
+	_role = new_name
 	commit("Rename role %s to %s" % [old_name, new_name])
 	refresh()
 
