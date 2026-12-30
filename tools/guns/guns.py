@@ -25,7 +25,7 @@ STANDARD = {"plastic": "sage 1", "iron": "cool gray 3", "steel": "sage 2", "slot
 SPEC = {"plastic": "sage 1", "iron": "cool gray 3", "steel": "sage 2", "slots": "warm gray 1", "spec cap": "purple 2"}
 OLD = {"plastic": "brown 1", "iron": "cool gray 3", "steel": "sage 2", "slots": "warm gray 1", "standard cap": "blue 5", "rubber": "brown 3"}
 RAIDER = {"plastic": "sage 1", "iron": "cool gray 3", "steel": "sage 2", "slots": "warm gray 1", "spec cap": "purple 2",
-          "rust": "brown 2", "tin": "olive 2"}
+          "rust": "brown 2", "weld": "warm gray 3", "tin": "olive 1", "wire": "brown 4", "cloth": "warm gray 5"}
 def ring(part, n):
     return {**part, "ring": n}
 def item(name, pal, parts, grip, second=None):
@@ -188,21 +188,37 @@ def bar():
     return item("BAR", SPEC, p, g, (0.6, 0, 4.6))
 
 def bundle():
-    """The raiders' SMG: four salvaged small-pistol units round one stubby barrel, their narrow ends at a welded manifold
-    behind; a spark distributor at the back, a hopper of balls on top, scrap for a stock."""
-    a = 0.86                                                       # each unit this far down and across from the barrel's line
+    """The raiders' SMG: four salvaged small-pistol units clamped round one stubby barrel, their narrow ends in a welded
+    manifold; a sheet-tin hopper of balls right over the breech, its lid latched (owner: or they would fall out), leaning right, away from the face; ahead of the chin; the spark
+    distributor at the back with a lead to each unit; a stock of bent bar. The big shapes are dark, and only the salvaged units
+    are bright: the first one was all bright pipes and brick red (owner: "looks terrible")."""
+    a, lean = 0.84, 32.0                                          # each unit this far down and across from the barrel's line
     unit = lambda part: ring(part, 4)
-    p = [unit(rod("iron", 0.86, a, a, 0.9, 3.4, 6)), unit(rod("iron", 1.12, a, a, 3.3, 6.4, 6, [[12, 0], [12, 3], [16, 3], [16, 6], [12, 6], [12, 10], [16, 10], [16, 13], [12, 13], [12, 16]])), rod("iron", 0.8, 0, 0, 0.5, 8.4, 8),
-         span("box", "rust", (-1.35, 1.35), (-1.35, 1.35), (0.2, 1.0)), rod("rust", 2.9, 0, 0, 2.3, 2.6, 8), rod("rust", 3.1, 0, 0, 5.0, 5.3, 8),
-         rod("plastic", 1.7, 0, 0, -0.9, 0.25, 8), unit(P("box", "slots", (0.18, 0.18, 1.5), (0.75, 0.75, -0.35), (20, -20, 0))), rod("steel", 0.6, 0, 0, -1.3, -0.85, 6),
-         P("cylinder", "tin", (0.62, 0.62, 5.0), (-2.05, 0, 2.7), (0, -28, 0), 6),                 # its chute, down and back to the breech:
-         P("spin", "tin", (2.7, 2.7, 2.3), (-4.0, 0, 5.2), (0, -90, 0), 6, [[5, 0], [5, 3], [16, 11], [16, 16]]),    # ahead of the face
-         *[P("sphere", "slots", (0.6, 0.6, 0.6), (-5.1, y, z), (0, 0, 0), 5) for y, z in ((0.45, 5.4), (-0.45, 4.9), (-0.2, 5.9))],
-         P("box", "plastic", (2.6, 0.9, 1.15), (2.5, 0, -0.65), (0, 14, 0)), span("outline", "steel", (1.2, 2.3), (-0.17, 0.17), (0.0, 1.8), points=LOOP),
-         P("box", "slots", (0.85, 0.16, 0.24), (1.6, 0, 0.75), (0, -18, 0)),
-         rod("rust", 0.42, -1.0, 0, -7.4, 0.3, 6), P("box", "rust", (2.6, 0.7, 0.4), (-0.9, 0, -7.5)),                       # the stock
-         rod("plastic", 0.8, 2.1, 0, 1.85, 5.4, 6), span("box", "rust", (1.2, 2.2), (-0.2, 0.2), (2.3, 2.65)), span("box", "rust", (1.2, 2.2), (-0.2, 0.2), (5.0, 5.35)),
-         cap("spec", 0.0, 1.3, 1.6, 0.6, 1.0)]
+    c, k = np.cos(np.radians(lean)), np.sin(np.radians(lean))
+    def leaned(part):                                              # an upright part of the hopper, leaned about the barrel
+        x, y, z = part["position"]
+        return {**part, "position": [float(c * x - k * y), float(k * x + c * y), z], "rotation": [0.0, 0.0, lean]}
+    p = [unit(rod("iron", 0.8, a, a, 0.9, 2.5, 6)),                # a unit: its throat, its fins, its cap
+         unit(rod("iron", 1.42, a, a, 2.4, 6.1, 6, [[10, 0], [16, 3], [16, 6], [12, 6], [12, 9], [16, 9], [16, 12], [12, 12], [12, 16]])),
+         unit(rod("plastic", 1.4, a, a, 6.05, 6.7, 6, [[16, 0], [16, 7], [9, 16]])),
+         rod("steel", 0.95, 0, 0, 0.5, 8.4, 8), rod("slots", 1.2, 0, 0, 7.6, 8.15, 8),
+         *[rod("steel", 3.75, 0, 0, z, z + 0.42, 8) for z in (2.75, 5.3)],                                                  # clamps
+         *[span("box", "rust", (-0.3, 0.3), (-2.15, -1.7), (z - 0.06, z + 0.48)) for z in (2.75, 5.3)],                     # their bolts
+         rod("weld", 3.2, 0, 0, -0.1, 1.35, 8, [[10, 0], [16, 5], [16, 12], [13, 16]]),                                     # the manifold
+         span("box", "steel", (-1.05, 1.25), (-0.8, 0.8), (-2.3, 0.1)), span("box", "rust", (-0.75, 0.35), (-0.88, -0.75), (-1.9, -0.5)),
+         rod("plastic", 1.35, 0.0, 0, -3.0, -2.25, 8, [[9, 0], [16, 5], [16, 16]]),                                         # the distributor
+         *[span("box", "wire", (x - 0.09, x + 0.09), (y - 0.09, y + 0.09), (-2.7, 0.7)) for x in (-0.62, 0.62) for y in (-0.88, 0.88)],
+         cap("spec", 0.0, 0.75, 1.15, -1.1, 1.0),
+         leaned(span("outline", "tin", (-3.7, -1.0), (-1.05, 1.05), (1.2, 5.9), points=[[0, 5], [7, 5], [16, 0], [16, 5], [8, 16], [0, 16]])),
+         leaned(span("box", "steel", (-3.95, -3.55), (-1.2, 1.2), (2.5, 6.05))), leaned(span("box", "tin", (-4.15, -3.9), (-0.8, 0.8), (2.95, 5.6))),   # its lid,
+         leaned(span("box", "iron", (-4.05, -3.6), (0.95, 1.38), (3.0, 5.5))), leaned(span("box", "iron", (-4.0, -3.15), (-1.36, -1.14), (4.6, 5.1))),   # hinge and latch
+         leaned(span("box", "rust", (-3.2, -2.3), (-1.12, 1.12), (3.0, 4.2))),                                              # a patch
+         P("box", "plastic", (2.7, 0.9, 1.15), (2.45, 0, -0.65), (0, 14, 0)),
+         *[P("box", "cloth", (0.45, 1.02, 1.27), (x, 0, -0.65 - (x - 2.45) * 0.25), (0, 14, 0)) for x in (2.2, 2.85, 3.5)],  # tape
+         span("outline", "steel", (1.2, 2.3), (-0.17, 0.17), (0.0, 1.8), points=LOOP), P("box", "slots", (0.85, 0.16, 0.24), (1.6, 0, 0.75), (0, -18, 0)),
+         rod("plastic", 0.95, 1.95, 0, 2.0, 5.9, 6), rod("cloth", 1.12, 1.95, 0, 2.5, 5.3, 6),                               # the other hand's
+         rod("steel", 0.42, -0.75, 0, -7.4, -2.2, 6), P("cylinder", "steel", (0.42, 0.42, 5.4), (0.55, 0, -4.75), (0, 7, 0), 6),   # the stock
+         span("box", "steel", (-0.75, 0.5), (-0.15, 0.15), (-5.2, -4.9)), span("box", "cloth", (-2.1, 0.6), (-0.42, 0.42), (-7.8, -7.25))]
     return item("Raider bundle gun", RAIDER, p, ((2.55, 0, -0.65), (0, -76, 0)), (2.1, 0, 3.3))
 
 GUNS = {"standard_pistol": pistol(), "small_pistol": small_pistol(), "grandpas_pistol": pistol(True),
@@ -215,7 +231,7 @@ POINTS = {"standard_pistol": ((-1.02, 8.6), SIDES(0.15, 0.7, 3.25)), "small_pist
           "grandpas_pistol": ((-1.02, 8.6), SIDES(0.15, 0.7, 3.25)), "standard_rifle": ((-0.5, 18.85), UNDER(1.72)),
           "standard_rifle_side_lever": ((-0.5, 18.85), UNDER(1.72)), "grandpas_rifle": ((-0.5, 18.0), UNDER(1.47, -6.3)),
           "shotgun": ((-0.5, 14.0), UNDER(1.72)), "long_range_rifle": ((-0.5, 23.6), UNDER(1.63)), "bar": ((-0.5, 20.0), UNDER(1.66)),
-          "raider_bundle_gun": ((0, 8.4), SIDES(0.86, 1.29, 3.1))}
+          "raider_bundle_gun": ((0, 8.4), SIDES(0.84, 1.5, 2.6))}
 for k, ((x, z), (at, way, both)) in POINTS.items():
     GUNS[k]["points"] = {"muzzle": {"place": [float(x), 0.0, float(z)], "way": "+z"},
                          "exhaust": {"place": [float(v) for v in at], "way": way, **({"both": True} if both else {})}}
