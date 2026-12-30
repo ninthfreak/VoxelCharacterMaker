@@ -7007,3 +7007,109 @@ light has none. Not measured on a real card. So shadows are off unless the game 
 
 **Polygons**: the three have 326 to 472 each with every fitting, so a dressed character of 900 holding one passes the
 editor's warning at 1000.
+
+## Guns, step 1: a mock-up of the standard pistol and rifle (2026-12)
+
+For the owner's game setting (its gun board), not for the editor's starter items: `tools/guns/guns.py` holds them as
+held items, `tools/guns/pictures.gd` takes the pictures. The pistol is **A** (owner, 2026-12: "Pistol A long"); B is gone
+from the script. The board still says a 20 cm tube.
+- **Pistol**: the board's 45 mm bore and 125 mm stroke need a tube of about 29 cm, for the piston and its plunger are one
+  behind the other; the board says about 20. **A** has the 29 cm tube, 57 mm across, 42 cm in all; **B** a 20 cm tube, 70 mm
+  across, 38 cm in all. 455 polygons each.
+- **Rifle**: 115 cm (the board gives no length), the cylinder in a stock 9 cm thick, 373 polygons. Aimed, 0% of its edge points
+  are in the head on the masculine heavy and 0.4% on the feminine short, where it is drawn in 1.15 units (the check
+  allows the test rifle 1.0): a shorter stock would help, but the tube in it needs about 34 cm.
+- **Weak spots**: over the shoulder, the hand is at the thickest of the stock, which comes through the fingers (put right in
+  step 2). With the arm down, pistol A goes about 3 cm into the floor on a short body.
+- The pistol is shown pointed by the torch's rule (`raised`), the item turned to suit: a stand-in for aiming.
+
+## Guns, step 2: the handheld set (2026-12)
+
+Ten guns in `tools/guns/guns.py`, still not in any game file (step 3 of the plan: copying items between game files, so that
+they live in this one game's file and the editor stays generic). Lengths in cm, then polygons:
+
+| Gun | Long | Polygons | Told apart by |
+|---|---|---|---|
+| Small pistol | 24.5 | 376 | nothing past its ends, short grip |
+| Standard pistol | 42 | 455 | the 29 cm tube, underlever |
+| Grandpa's pistol | 42 | 481 | old-Bakelite brown furniture, primer bulb, vent, a lever on its right side |
+| Standard rifle | 115 | 349 | the under lever |
+| Standard rifle, side lever | 115 | 377 | the lever folded along the stock's right |
+| Grandpa's rifle | 112 | 508 | bare fins on the stock, brown furniture, bulb, vent |
+| Shotgun | 95 | 380 | short fat barrel, ribbed fore-end |
+| Long-range rifle | 135 | 714 | the second cylinder, telescope, bipod |
+| BAR | 120 | 658 | the second cylinder, bipod, stick, diamond cap |
+| Raider bundle gun | 67 | 650 | four cylinders, hopper, rust |
+
+The board gives no lengths for the long guns: they are ours. So is the fuel cap's place.
+
+- **The other cylinder of an opposed twin** is under the barrel, its narrow end at the breech: the one in the stock and it
+  meet at the receiver, as the board has them.
+- **The BAR's ammo tube** lies along the barrel's left (owner, 2026-12: "Keep tube along barrel"). The board does not say
+  where it goes. Three were made, and the other two are gone from the script: along the barrel's left; up from the
+  breech; out of the left side. Up, it goes through the face aimed and over the shoulder. Out to the side, it meets the legs
+  in the two-handed carry, which lifts the gun to the chest and leaves the other hand 12 cm short of its place. Along the
+  barrel is clear in every hold.
+- **The BAR's cocking lever** lies along the barrel's right at rest (owner, 2026-12). The rifle's and the long-range rifle's side
+  lever folds along the stock, as the board has it.
+- **The raider gun's stock** is at the top of the bundle. At the bottom, 14% of the gun's edge points were in the head
+  aimed, for the aim puts the butt at the shoulder and the bundle above it was in the jaw; now 0.1%. Its hopper is on a
+  chute, ahead of the face.
+- **Over the shoulder, a thick end** (a rule for every item, both languages): the hand goes in to where the item is
+  under 2 units thick (SPEC.md 7.5). The nine old cases of the expected file did not move; a tenth and eleventh have a fat stock.
+- **On the twelve bodies**, each long gun carried, over the shoulder and aimed, each pistol pointed and over the shoulder:
+  aimed, palms within 0.22 units,
+  no gun drawn in more than 0.25 (1 cm), at most 1.2% of a gun's edge points in the head. Two leave the test's limits: the
+  raider gun on the masculine short body, whose other hand is 0.61 units (2.5 cm) from its place, its elbow all but
+  straight; and every long gun on the feminine slim, the main shoulder twisted 83 degrees (the check's limit is 82).
+- **Weak spots**: the raider gun over the shoulder has its hopper by the cheek, and in a bob on a short body. With a pistol,
+  arm down, as step 1. Long hair hides some of any gun over the shoulder.
+  At game size (a figure 200 pixels tall) the two standard rifles look the same, and only its brown grip tells Grandpa's
+  pistol from the standard one.
+- **Pictures that die with "Illegal instruction"** in a container: the software driver's shader cache was made on another
+  processor. Run with `MESA_SHADER_CACHE_DIR` set to an empty folder.
+
+## Guns, step 3: pistol aims, four mock-ups, A built (2026-12)
+Four ways, on the masculine heavy and the feminine short, the standard and the small pistol, standing (sheets
+`build/pistol/`, not kept). Nothing is built: a scratch solver, the arm limits of the rifle's aim, the pistol's height
+and line set, the arms found. The pistol comes up to just under the jaw's height, the head bowed 8 onto it.
+
+| Way | Off target | Eye above the sights | Other hand from its place |
+|---|---|---|---|
+| A: one hand, the gun's shoulder 60 degrees toward the target | 0.03 degrees | 14 to 16 cm | |
+| B: one hand, facing the target | 0.03 | 14 to 15 cm, and 15 to 21 cm to the side | |
+| C: two hands, facing | 0.4 | 17 to 18 cm | 0; short body 2.3 cm |
+| D: two hands, turned 25 the rifle's way | 0.3 | 20 to 21 cm | 0 |
+
+- No joint is past its limit by more than 1 degree. Near it: C bends the main wrist 59 to 61 toward the palm (limit 60),
+  D twists the main shoulder 77 (limit 80), A and B bend the wrist 20 to 25 (limit 25).
+- **One hand sideways is not the rifle's stance.** Turned the rifle's way (the gun's shoulder back) the forearm folds across
+  the chest and the gun sits by the cheek. The gun's shoulder goes toward the target.
+- **Higher is out of reach or in the head**: with the sights near the eye's height (tried in each way) the shoulder twists
+  or the gun swings 25 to 40 cm out to the side, or, in both hands turned, up to 28% of the gun's edge points are in the head.
+- **In both hands right in front of the right eye, facing**: the other hand is 5 to 8 cm short. C's gun is at the body's
+  middle instead.
+
+**A was built** (owner: "A is good"; SPEC.md 7.5, "Aimed in one hand"), as `held.pointed` and `HeldItemShape.pointed`.
+- On the twelve bodies, standing and seated, the standard pistol and a 30 cm test pistol: at most 0.14 degrees off the target
+  and 0.2 units (0.8 cm) from its place, no edge point in the head, every joint within its limit (the wrist leans on its 25
+  by 1 degree at most). The first time takes under 0.2 seconds in the game.
+- Seated the waist turns 30 degrees, not 60.
+- **A torch in the other hand** pointed where the body faces, 60 degrees off the target. Fixed after ("Torch follows aim"):
+  the light's front is on the target, and its arm swings toward it. Tried on the heavy masculine and short feminine bodies
+  with the arm left where it was (it sticks out behind), halfway (built), and all the way (the flame is in the hair, and the
+  aiming arm hides the light).
+- **Weak spot: walking**, the legs stride the way the hips face, 60 degrees off the target, as with a rifle (58).
+
+## Guns, step 3: the pistol carry, two mock-ups, B built (2026-12)
+A pistol in a hand hangs with the arm and swings with it. On a short body its muzzle goes 3 to 4 cm into the floor, and
+running, with the elbow bent, it points at its holder's face every other step. It is not in the legs. Two carries tried on
+the short feminine and heavy masculine bodies, in the walk, the run and the Sitting pose:
+- **A**: the elbow kept at 50 degrees, the upper arm swinging with the clip. The muzzle swings up and down with it.
+- **B**: the elbow at 75, the upper arm 10 back and 12 out, held still. The muzzle ahead, a little down, at the waist.
+- **Muzzle up beside the head** was dropped: the head is wider than the shoulders, and the barrel is in it on slim and short bodies.
+
+**B was built** ("Build carry B"), as `held.at_ready` and `HeldItemShape.at_ready`, for an item that `aims`. With a 42 cm pistol on
+the twelve bodies it is at least 40 cm off the floor standing and walking, 36 running and 26 sitting, and in no body.
+- **Weak spot: a wide skirt or coat** can touch the pistol: it was measured on bare bodies.
+- **Weak spot: with a pistol in each hand, one aimed**, the other points where the body faces, 60 degrees off the target.

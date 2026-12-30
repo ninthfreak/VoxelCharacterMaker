@@ -73,6 +73,9 @@ Aimed (held.aimed): a rifle with a pistol grip on three bodies, in either hand: 
 both arms as the game writes them, to a ten-thousandth of a degree), how far each palm is from where it holds the item,
 how far the item was drawn in, where the other hand is along it, and where the item is.
 
+Aimed in one hand (held.pointed): a pistol on three bodies, in either hand, standing and seated: the pose, how far the
+pistol is from its height and line and off the target, and where it is.
+
 Fists (held.fist): the right hand of eleven bodies closed (two of them in between the key bodies), and two left hands, on bare bodies with the round head: the hand's
 polygons hidden (their numbers in the figure) and the fist's polygons in order, corners to a ten-thousandth, with
 the parts each corner follows and in what share.
@@ -600,7 +603,19 @@ BROOM = _item("Test broom", [
     _part("spin", "detail", (6.0, 2.4, 6.5), (0, 0, -10.6), sides=8, points=[[4, 16], [9, 12], [14, 5], [16, 0], [0, 0]])],
     grip=((0, 0, 2.0), (0, 0, 0)), second=(0, 0, 11.0))
 BROOM["shoulder_end"] = "bottom"
-CARRY_ITEMS = {"test_rifle": RIFLE, "test_broom": BROOM, "test_sword": HELD_ITEMS["test_sword"]}
+# A long gun with its cylinder in the stock, too thick at its end to close a hand round
+FAT_STOCK = _item("Test fat stock", [
+    _part("spin", "main", (2.2, 2.2, 8.1), (0.4, 0, -4.5), points=[[13, 0], [16, 1], [16, 7], [11, 10], [11, 16]]),
+    _part("box", "main", (2.0, 1.1, 3.5), (0, 0, 1.25)), _part("cylinder", "detail", (0.8, 0.8, 15.0), (-0.5, 0, 10.5)),
+    _part("box", "detail", (2.6, 0.95, 1.2), (2.3, 0, -1.45), (0, 14, 0))],
+    grip=((2.35, 0, -1.45), (0, -76, 0)), second=(0.25, 0, 5.4))
+# A pistol, 30 cm, its grip under its back end
+PISTOL = _item("Test pistol", [
+    _part("box", "main", (1.3, 1.2, 4.2), (0, 0, 2.1)), _part("cylinder", "detail", (0.7, 0.7, 6.9), (-0.5, 0, 3.45), sides=8),
+    _part("box", "detail", (0.4, 0.3, 0.4), (-1.0, 0, 6.6)), _part("box", "main", (2.9, 0.92, 1.2), (1.9, 0, 0.1), (0, 15, 0))],
+    grip=((1.7, 0, 0.2), (0, -75, 0)))
+PISTOL["aims"] = True
+CARRY_ITEMS = {"test_fat_stock": FAT_STOCK, "test_rifle": RIFLE, "test_broom": BROOM, "test_sword": HELD_ITEMS["test_sword"]}
 
 
 def lying(item, way):
@@ -632,6 +647,7 @@ BOTH = [("female_average", "R", "test_rifle"), ("female_average", "L", "test_bro
 # Over the shoulder (held.over_shoulder): as BOTH
 OVER = [("female_average", "R", "test_rifle"), ("female_average", "L", "test_broom"), ("male_heavy", "R", "test_sword"),
         ("male_short", "L", "test_sword"), ("female_slim", "R", "test_broom"), ("mix_30_85", "L", "test_rifle"),
+        ("female_average", "R", "test_fat_stock"), ("male_short", "L", "test_fat_stock"),
         ("female_average", "R", "test_rifle_lying"), ("male_heavy", "L", "test_broom_lying"), ("male_heavy", "R", "test_sword_lying")]
 
 
@@ -646,6 +662,17 @@ def carry_cases(rows, how):
     for body_id, side, item_id in rows:
         out.append(carried_as(how(figure_from_files(body_id, "round"), CARRY_ITEMS[item_id], side), body_id, side, item_id))
     return out
+
+
+# and while the other hand aims (its `turned`)
+RAISED_AIMING = [("raised_aiming", "female_average", "L", "mantle_torch", hi.POINT_TURN), ("raised_aiming", "male_heavy", "R", "torch", hi.POINT_TURN),
+                 ("raised_aiming_seated", "male_short", "L", "mantle_torch", hi.POINT_TURN_SEATED),
+                 ("raised_aiming", "mix_30_85", "R", "mantle_torch", hi.POINT_TURN)]
+
+
+def raised_aiming_cases():
+    return [{"how": how, **carried_as(hi.raised_up(figure_from_files(b, "round"), CARRY_ITEMS[i], side, turned), b, side, i)}
+            for how, b, side, i, turned in RAISED_AIMING]
 
 
 def carried_as(r, body_id, side, item_id):
@@ -717,6 +744,29 @@ def aim_cases():
                     "thumb": r["thumb"], "item_turn": [round(float(x), 6) for x in np.asarray(A).flatten()],
                     "item_at": [round(float(x), 4) for x in t]})
     return out
+
+
+# Aimed in one hand (held.pointed): (body, hand, whether it sits)
+POINT = [("female_average", "R", False), ("male_short", "R", False), ("female_average", "L", False), ("male_heavy", "R", False),
+         ("female_average", "R", True), ("male_heavy", "L", True)]
+
+
+def point_cases():
+    out = []
+    for body_id, side, sits in POINT:
+        r = hi.pointed(figure_from_files(body_id, "round"), PISTOL, side, sits)
+        A, t = r["item"]
+        out.append({"body": body_id, "head": "round", "seated": sits, "side": side, "id": "test_pistol", "item": PISTOL,
+                    "pose": {k: [round(float(x), 4) for x in v] for k, v in r["pose"].items()},
+                    "miss": round(r["miss"], 4), "off": round(r["off"], 4), "item_turn": [round(float(x), 6) for x in np.asarray(A).flatten()],
+                    "item_at": [round(float(x), 4) for x in t]})
+    return out
+
+
+def ready_cases():
+    return [{"body": body_id, "side": side, "pose": {k: [round(float(x), 4) for x in v] for k, v in
+                                                       hi.at_ready(figure_from_files(body_id, "round"), side).items()}}
+            for body_id, side in (("female_average", "R"), ("male_heavy", "L"), ("female_short", "R"), ("mix_30_85", "L"))]
 
 
 def held_cases():
@@ -850,7 +900,7 @@ def data(tables, game_file=None):
             "note": "Generated by lowpoly/expected.py from assets/lowpoly/ and the game's test poses; regenerate rather "
                     "than hand-edit. Each case: the body file's corners, then the head file's (raised onto the neck), "
                     "posed; x across, y depth, z up.",
-            "cases": cases(tables), "animations": animations(tables), "standing": standing(tables), "held": held_cases(), "both_hands": carry_cases(BOTH, hi.both_hands), "over_shoulder": carry_cases(OVER, hi.over_shoulder), "raised": carry_cases(RAISED, hi.raised_up), "seated": seated_cases(tables, game_file), "aimed": aim_cases(), "fists": fist_cases(), "carried": carried_cases(), "glasses": glasses_cases(tables), "masks": mask_cases(tables)}
+            "cases": cases(tables), "animations": animations(tables), "standing": standing(tables), "held": held_cases(), "both_hands": carry_cases(BOTH, hi.both_hands), "over_shoulder": carry_cases(OVER, hi.over_shoulder), "raised": carry_cases(RAISED, hi.raised_up), "raised_aiming": raised_aiming_cases(), "seated": seated_cases(tables, game_file), "aimed": aim_cases(), "pointed": point_cases(), "at_ready": ready_cases(), "fists": fist_cases(), "carried": carried_cases(), "glasses": glasses_cases(tables), "masks": mask_cases(tables)}
     if game_file is not None:
         d["dressed"] = dressed(tables, game_file)
         d["faces"] = faces(tables, game_file)
@@ -869,4 +919,4 @@ if __name__ == "__main__":
     with open(OUT, "w") as fh:
         json.dump(d, fh, separators=(",", ":"))
     print(f"{os.path.relpath(OUT)}: {len(d['cases'])} posed figures, {len(d['dressed'])} dressed, {len(d['faces'])} faces, "
-          f"{len(d['marks'])} figures' skin marks, {len(d['animations'])} animations sampled, {len(d['held'])} held items, {len(d['both_hands'])} carried in both hands, {len(d['over_shoulder'])} over the shoulder, {len(d['raised'])} held up, {len(d['seated'])} seated or sneaking, {len(d['aimed'])} aimed, {len(d['fists'])} fists, {len(d['carried'])} carried, {len(d['glasses'])} pairs of glasses, {len(d['masks'])} masks")
+          f"{len(d['marks'])} figures' skin marks, {len(d['animations'])} animations sampled, {len(d['held'])} held items, {len(d['both_hands'])} carried in both hands, {len(d['over_shoulder'])} over the shoulder, {len(d['raised'])} held up, {len(d['seated'])} seated or sneaking, {len(d['aimed'])} aimed, {len(d['pointed'])} aimed in one hand, {len(d['fists'])} fists, {len(d['carried'])} carried, {len(d['glasses'])} pairs of glasses, {len(d['masks'])} masks")

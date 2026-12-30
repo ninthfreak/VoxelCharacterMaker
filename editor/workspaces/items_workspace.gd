@@ -53,7 +53,7 @@ const SHOW_LABELS: Array[String] = ["The item alone (edit it here)", "Standing o
 	"At the left hip", "At the right hip", "On the back", "On the head"]
 const HAT_ONLY := "A held item is held or carried, not worn on the head: set its Category to Hat to make it a hat."
 const HELD_ONLY := "A hat is worn on the head, not held or carried: Show it on the head."
-const AIM_ONLY := "Only an item held in both hands is aimed: tick Held in both hands on the Grip page."
+const AIM_ONLY := "On the Grip page, tick Held in both hands (a rifle) or Aimed in one hand (a pistol)."
 const HINT_PARTS := "Drag a part: move.   Pull a square: size (Shift keeps its shape).   Drag the ring: turn.   " \
 	+ "Shift+click: choose more.   Drag empty space: turn the view."
 const HINT_GRIP := "Drag the hand: move the grip.   Drag the ring: turn it.   Drag the other hand's diamond: move " \
@@ -319,10 +319,10 @@ func _show_what_applies() -> void:
 	set_page_used("Fit", hat, NO_FIT)
 	set_page_used("Light", not hat, NO_LIGHT)
 	var it := held.item()
-	var two := it != null and HeldItemShape.two_handed(it)
+	var aims := HeldItemShape.can_aim(it)
 	for i in SHOWS.size():
 		var off := SHOWS[i] != SHOW_ITEM and (hat != (SHOWS[i] == SHOW_HEAD))
-		var no_aim := not hat and not two and SHOWS[i] in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT]
+		var no_aim := not hat and not aims and SHOWS[i] in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT]
 		var no_place: bool = not hat and PLACED.has(SHOWS[i]) and (it == null or not it.placed.has(PLACED[SHOWS[i]]))
 		_show_pick.set_item_disabled(i, off or no_aim or no_place)
 		_show_pick.set_item_tooltip(i, NOT_PLACED if no_place else AIM_ONLY if no_aim else ("" if not off else (HELD_ONLY if hat else HAT_ONLY)))
@@ -354,7 +354,7 @@ func shown() -> String:
 		return SHOW_HEAD
 	if PLACED.has(show_mode):
 		return show_mode if held.item() != null and held.item().placed.has(PLACED[show_mode]) else SHOW_ITEM
-	if show_mode in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT] and not HeldItemShape.two_handed(held.item()):
+	if show_mode in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT] and not HeldItemShape.can_aim(held.item()):
 		return HANDS[show_mode]
 	return SHOW_RIGHT if show_mode == SHOW_HEAD else show_mode
 
@@ -576,7 +576,7 @@ func make_request() -> CharacterRequest:
 		worn.append({"item": it.id, "palette": held.palette})
 		request.worn = worn
 		return request
-	if showing in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT]:                  # aimed: held in both hands, in this one
+	if showing in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT]:                  # aimed, in this hand or with it the main one
 		request.aiming = true
 	var over := showing in [SHOW_OVER_RIGHT, SHOW_OVER_LEFT]
 	showing = HANDS.get(showing, showing)
