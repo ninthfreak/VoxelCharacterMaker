@@ -567,7 +567,8 @@ static func _aim_key(figure: LowpolyFigure, item: GarmentItem, side: String, sit
 
 ## The ways a figure holds an item: in one hand, as it is made to be held; in both hands (both_hands); aimed (aimed); over
 ## the shoulder (over_shoulder); aimed as it sits; on the lap (on_lap); across the chest as it sits, or sneaking
-## (across_chest); standing on the floor beside it (upright); in one hand, up in front (raised_up). Which it is: way_of.
+## (across_chest); standing on the floor beside it (upright); in one hand, up in front (raised_up); aimed in one hand
+## (pointed), and so as it sits. Which it is: way_of.
 const ONE_HAND := "one"
 const BOTH_HANDS := "both"
 const AIMED := "aimed"
@@ -578,6 +579,10 @@ const CHEST := "chest"
 const SNEAKING := "sneaking"
 const UPRIGHT := "upright"
 const RAISED := "raised"
+const POINTED := "pointed"
+const POINTED_SEATED := "pointed_seated"
+## The ways that aim it: the body turns to the target, and so one item at a time is aimed.
+const AIMS: Array[String] = [AIMED, AIMED_SEATED, POINTED, POINTED_SEATED]
 ## The ways that close both hands round it.
 const IN_BOTH: Array[String] = [BOTH_HANDS, AIMED, AIMED_SEATED, LAP, CHEST, SNEAKING]
 ## How a seated figure can hold an item with a second grip (GameCharacter.seated_hold); the first by itself.
@@ -594,8 +599,10 @@ const HIGH := "high"
 ## asked for, but not while something is carried high; else in both hands or in one, down or up in front, as the item is made. In both hands a
 ## seated figure holds it as `seat` says (SEATED_HOLDS).
 static func way_of(item: GarmentItem, aiming: bool, over: bool, stance: String = STANDING, seat: String = LAP) -> String:
-	if aiming and two_handed(item):
-		return AIMED_SEATED if stance == SEATED else AIMED
+	if aiming and can_aim(item):
+		if two_handed(item):
+			return AIMED_SEATED if stance == SEATED else AIMED
+		return POINTED_SEATED if stance == SEATED else POINTED
 	if over and stance != HIGH:
 		return OVER_SHOULDER
 	if not two_handed(item):
@@ -616,6 +623,8 @@ static func is_solved(figure: LowpolyFigure, item: GarmentItem, side: String, wa
 		AIMED, AIMED_SEATED:
 			return _has(_aim_cache, _aim_key(figure, item, side, way == AIMED_SEATED,
 				{"L": palm(figure, "L"), "R": palm(figure, "R")}, head_box(figure)))
+		POINTED, POINTED_SEATED:
+			return _has(_aim_cache, _point_key(figure, item, side, way == POINTED_SEATED))
 		LAP, CHEST, UPRIGHT:
 			if not _has(figure.kept, KEPT_SEATED):               # its lap is not measured yet, which takes a moment too
 				return false
@@ -642,6 +651,8 @@ static func held_in(figure: LowpolyFigure, item: GarmentItem, side: String, way:
 	match way:
 		AIMED: return aimed(figure, item, side)
 		AIMED_SEATED: return aimed(figure, item, side, true)
+		POINTED: return pointed(figure, item, side)
+		POINTED_SEATED: return pointed(figure, item, side, true)
 		OVER_SHOULDER: return over_shoulder(figure, item, side)
 		RAISED: return raised_up(figure, item, side)
 		BOTH_HANDS: return both_hands(figure, item, side)
@@ -675,6 +686,11 @@ static func _keep(solves: Dictionary, key: String, solved: Dictionary) -> void:
 ## True when an item is held in both hands.
 static func two_handed(item: GarmentItem) -> bool:
 	return item != null and item.is_held() and not item.second_grip.is_empty()
+
+
+## True when an item can be aimed: held in both hands, as a rifle is, or in one if it says so, as a pistol does.
+static func can_aim(item: GarmentItem) -> bool:
+	return item != null and item.is_held() and (two_handed(item) or item.aims)
 
 
 static func other_side(side: String) -> String:
@@ -1617,6 +1633,93 @@ static func aimed(figure: LowpolyFigure, item: GarmentItem, side: String, sits: 
 	return out
 
 
+## Aiming an item held in one hand that says so (GarmentItem.aims: a pistol; owner, 2026-12, of four mock-ups: "A is
+## good"; docs/NOTES.md, "Guns, step 3"). The figure stands POINT_TURN degrees sideways to the target the other way round
+## from a rifle's: the main shoulder toward it, the arm out nearly straight. The item points at the target, level, its
+## underside (+x) down, its top POINT_UP over the shoulder joint, which is a little under the eye, and its grip POINT_IN
+## from the head's middle toward the main side. The head turns back to the target, bowed and tilted to it. Seated, the
+## waist turns, and less far. The other arm is free, and does what the clip says. lowpoly/held.py pointed makes the same.
+const POINT_TURN := 60.0         ## degrees the main shoulder is turned toward the target
+const POINT_TURN_SEATED := 30.0  ## and seated, at the waist
+const POINT_BOW := 8.0           ## degrees the head is bowed
+const POINT_TILT := 6.0          ## and tilted toward the main side
+const POINT_UP := 5.5            ## units the item's top is over the shoulder joint
+const POINT_IN := 2.6            ## units its grip is from the head's middle toward the main side
+const POINT_STRAIGHT := 0.05     ## what a degree of bend in the elbow costs, past AIM_ELBOW
+const POINT_SEEDS := [[60.0, 20.0, 0.0, 90.0, 0.0, 0.0, 0.0], [80.0, 10.0, 0.0, 20.0, 0.0, 0.0, 0.0],
+	[90.0, 60.0, 0.0, 20.0, 0.0, 0.0, 0.0]]
+
+
+## How far the top of an item, its underside down, is over its grip.
+static func _over_grip(item: GarmentItem) -> float:
+	var top := -INF
+	for q in polygons(item, {}):
+		var flat: PackedFloat64Array = q["pts"]
+		for k in flat.size() / 3:
+			top = maxf(top, float(item.grip["position"][0]) - flat[3 * k])
+	return top if top > -INF else 0.0
+
+
+static func _point_key(figure: LowpolyFigure, item: GarmentItem, side: String, sits: bool) -> String:
+	return "one|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [sits, figure.body_id, side, palm(figure, side), head_box(figure), figure.head_scale,
+		item.grip["position"], item.grip["rotation"], _over_grip(item)]
+
+
+## How a figure aims an item held in the `side` hand alone: {
+##   "pose": {part: Vector3}, as poses write it: the pelvis, the chest (still), the head and the one arm; seated the chest
+##           turns, and there is no pelvis;
+##   "miss": how far (units) the item's top is from its height and its line, together;
+##   "off": degrees the item points off the target;
+##   "joints": [shoulder twist, elbow bend, forearm twist, wrist toward the palm, wrist toward the thumb], degrees;
+##   "item": [A, t] taking the item's points to the figure, standing with its pelvis unturned}.
+## Worked out the first time it is asked for, and kept. The item rides the hand as any one-handed item does.
+static func pointed(figure: LowpolyFigure, item: GarmentItem, side: String, sits: bool = false) -> Dictionary:
+	var key := _point_key(figure, item, side, sits)
+	var kept := _kept(_aim_cache, key)
+	if not kept.is_empty():
+		return kept
+	var flip := 1.0 if side == RegionMap.SIDE_RIGHT else -1.0
+	var hs := figure.head_scale
+	var deg := POINT_TURN_SEATED if sits else POINT_TURN
+	var head := Vector3(-POINT_BOW, -flip * deg, -flip * POINT_TILT)            # as poses write it
+	var r_h := Vec64.matmul(Vec64.rz(-flip * deg), Vec64.matmul(Vec64.rx(POINT_BOW), Vec64.ry(-flip * POINT_TILT)))
+	var piv_h: PackedFloat64Array = figure.parts["head"]["pivot64"]
+	var a := deg_to_rad(deg)
+	var d := Vec64.v(-flip * sin(a), -cos(a), 0.0)
+	var x := Vec64.v(0.0, 0.0, -1.0)
+	var across := Vec64.mul(Vec64.cross(d, x), flip)                 # away from the main side, across the line of the aim
+	var palms := {"L": palm(figure, "L"), "R": palm(figure, "R")}
+	var g: Array = item.grip["position"]
+	var grip := Vec64.v(float(g[0]), float(g[1]), float(g[2]))
+	var ctx := {"figure": figure, "side": side, "flip": flip, "palms": palms, "boxes": figure.torso, "head_turn": r_h,
+		"head_at": Vec64.sub(piv_h, Vec64.mul(Vec64.apply(r_h, piv_h), hs)), "head_scale": hs, "head_box": head_box(figure),
+		"a_it": PackedFloat64Array([x[0], across[0], d[0], x[1], across[1], d[1], x[2], across[2], d[2]]),
+		"in_hand": in_hand(item, palms[side], side)[0], "stage": "one", "in": across, "middle": piv_h,
+		"high": figure.parts["upper_arm_" + side]["pivot64"][2] + POINT_UP - _over_grip(item)}
+	var best_cost := INF
+	var q := PackedFloat64Array()
+	for seed in POINT_SEEDS:
+		var found := _least(_aim_terms, ctx, PackedFloat64Array(seed))
+		if float(found[0]) < best_cost - 1e-9:
+			best_cost = float(found[0])
+			q = found[1]
+	var arm := _aim_arm(ctx, side, q)
+	var held := _aim_hand(ctx, side, arm)
+	var turned := Vec64.matmul(held[1], ctx["in_hand"])
+	var way := Vector3(0.0, flip * deg, 0.0)                          # the hips' turn, the chest held still; seated, the chest's
+	var pose := {"chest": way, "head": head} if sits else {"pelvis": way, "chest": Vector3.ZERO, "head": head}
+	pose["upper_arm_" + side] = limb_angles("upper_arm_" + side, q[0], q[1], flip * q[2])
+	pose["forearm_" + side] = hand_angles(arm[2])
+	pose["hand_" + side] = hand_angles(arm[1])
+	var out := {"pose": pose,
+		"miss": Vector2(held[0][2] - float(ctx["high"]), _dot(Vec64.sub(held[0], piv_h), across) + POINT_IN).length(),
+		"off": rad_to_deg(acos(clampf(_dot(_column(turned, 2), d), -1.0, 1.0))),
+		"joints": [_shoulder_twist(ctx, side, q), q[3], q[4], q[5], q[6]],
+		"item": [turned, Vec64.sub(held[0], Vec64.apply(turned, grip))]}
+	_keep(_aim_cache, key, out)
+	return out
+
+
 ## The bare head's corners, standing: [the lowest corner of the box round them, the highest].
 static func head_box(figure: LowpolyFigure) -> Array:
 	var lo := Vec64.v(INF, INF, INF)
@@ -1770,7 +1873,7 @@ static func _aim_limits(ctx: Dictionary, s: String, q: PackedFloat64Array, arm: 
 	return r
 
 
-## What the search makes small: the main arm's terms (x: its seven angles, then how far the item is drawn in), or the
+## What the search makes small: the one arm's terms (pointed), the main arm's terms (x: its seven angles, then how far the item is drawn in), or the
 ## other arm's (its seven angles, then where its palm is along the item from the second grip).
 static func _aim_terms(ctx: Dictionary, x: PackedFloat64Array) -> PackedFloat64Array:
 	var s := String(ctx["side"])
@@ -1778,6 +1881,12 @@ static func _aim_terms(ctx: Dictionary, x: PackedFloat64Array) -> PackedFloat64A
 	var arm := _aim_arm(ctx, s, q)
 	var held := _aim_hand(ctx, s, arm)
 	var r := PackedFloat64Array()
+	if ctx["stage"] == "one":                            # an item aimed in one hand (pointed): its height and its line
+		var off := rotation_degrees(Vec64.matmul(Vec64.transpose(ctx["a_it"]), Vec64.matmul(held[1], ctx["in_hand"])))
+		r = PackedFloat64Array([1.5 * off[0], 1.5 * off[1], 1.5 * off[2], 3.0 * (held[0][2] - float(ctx["high"])),
+			3.0 * (_dot(Vec64.sub(held[0], ctx["middle"]), ctx["in"]) + POINT_IN), POINT_STRAIGHT * (q[3] - AIM_ELBOW)])
+		r.append_array(_aim_limits(ctx, s, q, arm))
+		return r
 	if ctx["stage"] == "main":
 		var placed := _item_at(ctx, x[7])
 		var miss := Vec64.sub(held[0], Vec64.add(Vec64.apply(placed[0], ctx["grip"]), placed[1]))

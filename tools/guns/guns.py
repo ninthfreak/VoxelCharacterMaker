@@ -205,23 +205,14 @@ def bundle():
          cap("spec", 0.0, 1.3, 1.6, 0.6, 1.0)]
     return item("Raider bundle gun", RAIDER, p, ((2.55, 0, -0.65), (0, -76, 0)), (2.1, 0, 3.3))
 
-def raised(it):
-    """The same, lying as the raised hold wants it (its muzzle ahead): only for the picture of a pistol pointed."""
-    import held as hi
-    T = np.column_stack([(0, 0, -1), (1, 0, 0), (0, -1, 0)]).astype(float)
-    def turned(at):
-        M = T @ hi.turn(at["rotation"]); y = np.degrees(np.arcsin(np.clip(-M[2, 0], -1, 1)))
-        if abs(M[2, 0]) < 1 - 1e-9: x, z = np.degrees(np.arctan2(M[2, 1], M[2, 2])), np.degrees(np.arctan2(M[1, 0], M[0, 0]))
-        else: x, z = 0.0, np.degrees(np.arctan2(-M[0, 1], M[1, 1]))
-        return {**at, "position": [round(float(v), 6) for v in T @ np.array(at["position"])], "rotation": [round(float(v), 6) for v in (x, y, z)]}
-    return {**it, "parts": [turned(p) for p in it["parts"]], "grip": turned(it["grip"]), "raised": True}
-
 GUNS = {"standard_pistol": pistol(), "small_pistol": small_pistol(), "grandpas_pistol": pistol(True),
         "standard_rifle": rifle(), "standard_rifle_side_lever": rifle("side"), "grandpas_rifle": old_rifle(), "shotgun": shotgun(),
         "long_range_rifle": long_range(), "bar": bar(), "raider_bundle_gun": bundle()}
+for it in GUNS.values():
+    if "second_grip" not in it: it["aims"] = True                  # a pistol: aimed in the one hand
 if __name__ == "__main__":
     import held as hi
-    out = dict(GUNS); out.update({k + "_up": raised(v) for k, v in GUNS.items() if "pistol" in k})
+    out = GUNS
     json.dump(out, open(sys.argv[1], "w"))
     for k, it in GUNS.items():
         polys = [q for q, _, _ in hi.polygons(it)]; a = np.array([c for q in polys for c in q], float)

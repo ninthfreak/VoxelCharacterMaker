@@ -7069,7 +7069,7 @@ The board gives no lengths for the long guns: they are ours. So is the fuel cap'
 - **Pictures that die with "Illegal instruction"** in a container: the software driver's shader cache was made on another
   processor. Run with `MESA_SHADER_CACHE_DIR` set to an empty folder.
 
-## Guns, step 3: pistol aims, a mock-up (2026-12)
+## Guns, step 3: pistol aims, four mock-ups, A built (2026-12)
 Four ways, on the masculine heavy and the feminine short, the standard and the small pistol, standing (sheets
 `build/pistol/`, not kept). Nothing is built: a scratch solver, the arm limits of the rifle's aim, the pistol's height
 and line set, the arms found. The pistol comes up to just under the jaw's height, the head bowed 8 onto it.
@@ -7089,3 +7089,12 @@ and line set, the arms found. The pistol comes up to just under the jaw's height
   or the gun swings 25 to 40 cm out to the side, or, in both hands turned, up to 28% of the gun's edge points are in the head.
 - **In both hands right in front of the right eye, facing**: the other hand is 5 to 8 cm short. C's gun is at the body's
   middle instead.
+
+**A was built** (owner: "A is good"; SPEC.md 7.5, "Aimed in one hand"), as `held.pointed` and `HeldItemShape.pointed`.
+- On the twelve bodies, standing and seated, the standard pistol and a 30 cm test pistol: at most 0.14 degrees off the target
+  and 0.2 units (0.8 cm) from its place, no edge point in the head, every joint within its limit (the wrist leans on its 25
+  by 1 degree at most). The first time takes under 0.2 seconds in the game.
+- Seated the waist turns 30 degrees, not 60.
+- **Weak spot: a torch in the other hand points where the body faces**, 60 degrees off the target: held up in front is a rule
+  about the body, and the body is turned (30 seated).
+- **Weak spot: walking**, the legs stride the way the hips face, 60 degrees off the target, as with a rifle (58).

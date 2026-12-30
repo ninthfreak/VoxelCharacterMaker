@@ -325,6 +325,8 @@ func _parts_reference() -> Dictionary:
 				+ "toward, or with one grip the end further from it.",
 			"hang": "Optional: {\"position\", \"rotation\"}, where it hangs from when carried at a hip or on the back.",
 			"raised": "true: held up in front, upright, in one hand: a torch, a flashlight. Left out or false: the arm hangs.",
+			"aims": "true: it can be aimed in one hand, the arm out straight: a pistol. Made lying down, its muzzle up the z axis "
+				+ "and its underside toward +x. Held in both hands it can be aimed without this.",
 			"placed": "Optional: the ways the game can place it in the world, any of %s. How it stands is one rule for every item." \
 				% JSON.stringify(PlacedItem.WAYS),
 			"light": ("Optional: the light it gives, {\"kind\": \"around\" or \"beam\" (out of its front, -y), \"place\": [x, y, z], "
@@ -631,7 +633,7 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 		"clothing": allowed.append_array(["category", "layer", "draw_order", "coverage", "specials"])
 		"hat": allowed.append_array(["layer", "draw_order", "parts", "band", "category", "made_of_parts"])
 		"held": allowed.append_array(["category", "draw_order", "parts", "grip", "second_grip", "shoulder_end", "hang",
-			"raised", "placed", "light", "finishes"])
+			"raised", "aims", "placed", "light", "finishes"])
 	for key in data.keys():
 		if not (String(key) in allowed):
 			out.append("'%s' is not a field of a %s item. Its fields: %s." % [key, kind, ", ".join(allowed)])
@@ -711,6 +713,8 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 				out.append("shoulder_end must be \"top\" or \"bottom\".")
 			if data.has("raised") and not (data["raised"] is bool):
 				out.append("raised must be true or false.")
+			if data.has("aims") and not (data["aims"] is bool):
+				out.append("aims must be true or false.")
 			if data.has("placed"):
 				_check_list(data["placed"], PlacedItem.WAYS, "placed", out)
 			if data.has("light"):

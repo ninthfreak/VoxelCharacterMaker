@@ -251,18 +251,20 @@ static func _claude(t: TestReport, ed: CharacterEditor) -> void:
 	(ours["light"] as Dictionary).erase("on")
 	ours["name"] = "Small lamp"
 	ours["raised"] = true
+	ours["aims"] = true
 	var made := TestMcp._call(ed, "set_item", {"kind": "held", "item": ours})
 	var it := ed.items.held.item()
-	t.check(not bool(made["isError"]) and it.name == "Small lamp" and it.raised and it.placed == ["stand", "hang"]
+	t.check(not bool(made["isError"]) and it.name == "Small lamp" and it.raised and it.aims and it.placed == ["stand", "hang"]
 		and it.light == ed.game_file.item("kerosene_lamp").light and it.finishes == ed.game_file.item("kerosene_lamp").finishes,
 		"set_item makes one", TestMcp._text(made))
 	ours["placed"] = ["floor"]
 	ours["raised"] = "yes"
+	ours["aims"] = 1
 	ours["light"] = {"kind": "sun", "reach": 100, "color": "mauve", "watts": 3}
 	ours["finishes"] = {"flame": "bright", "lid": "glows"}
 	ours["parts"][0]["when"] = ["outside"]
 	var said := TestMcp._text(TestMcp._call(ed, "set_item", {"kind": "held", "item": ours}))
-	var named := ["placed must", "raised must", "light.kind", "light.reach", "light.color", "'watts'", "finishes.flame", "'lid'", "parts[0].when"]
+	var named := ["placed must", "raised must", "aims must", "light.kind", "light.reach", "light.color", "'watts'", "finishes.flame", "'lid'", "parts[0].when"]
 	t.check(named.all(func(word: String) -> bool: return said.contains(word)), "what is wrong is refused, each by name", said)
 
 

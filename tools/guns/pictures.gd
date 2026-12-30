@@ -65,20 +65,20 @@ func go() -> void:
 		var guns := a[4].split(","); var who: String = "farmer" if a[3].begins_with("male") else "villager"
 		scene(2200, 960 * guns.size()); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 2.0 * guns.size(); cam.position = Vector3(0, 0.84 - 1.0 * (guns.size() - 1), 5)
 		for r in guns.size():
-			var holds: Array = [["","one",240,"Arm down"],["_up","one",268,"Pointed"],["_up","one",205,"Pointed"]] if "pistol" in guns[r] else [["","two",192,"Carried"],["","over",215,"Over the shoulder"],["","aim",268,"Aimed"],["","aim",205,"Aimed"]]
+			var holds: Array = [["","one",240,"Arm down"],["","aim",268,"Aimed"],["","aim",205,"Aimed"]] if "pistol" in guns[r] else [["","two",192,"Carried"],["","over",215,"Over the shoulder"],["","aim",268,"Aimed"],["","aim",205,"Aimed"]]
 			for i in holds.size():
 				var x := -1.65 + 1.1 * i; words(holds[i][3], Vector3(x, -0.09 - 2.0 * r, 0), 0.0014)
 				person(who, a[3], guns[r] + holds[i][0], Vector3(x, -2.0 * r, 0), holds[i][2], holds[i][1])
 			words(items[guns[r]]["name"], Vector3(0, 1.72 - 2.0 * r, 0), 0.0018)
 		await shot("hands_%s_%s" % [a[3], guns[0]])
-	# About game size: a person some 200 pixels tall, every gun carried and aimed (a pistol: arm down and pointed).
+	# About game size: a person some 200 pixels tall, every gun carried and aimed (a pistol: arm down, and aimed).
 	if "s" in only:
 		scene(1800, 560); cam.projection = Camera3D.PROJECTION_ORTHOGONAL; cam.size = 560.0 / 118.0; cam.position = Vector3(0, -0.28, 5)
 		for i in ALL.size():
 			var id: String = ALL[i][0]; var x := -6.1 + 3.05 * (i % 5); var y := -2.3 * (i / 5)
 			var short := "pistol" in id
 			person("farmer" if a[3].begins_with("male") else "villager", a[3], id, Vector3(x - 0.75, y, 0), 240 if short else 192, "one" if short else "two")
-			person("farmer" if a[3].begins_with("male") else "villager", a[3], id + ("_up" if short else ""), Vector3(x + 0.55, y, 0), 268, "one" if short else "aim")
+			person("farmer" if a[3].begins_with("male") else "villager", a[3], id, Vector3(x + 0.55, y, 0), 268, "aim")
 			words(ALL[i][1], Vector3(x, y - 0.14, 0), 0.0032)
 		await shot("game_size_" + a[3])
 	quit()

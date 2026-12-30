@@ -134,6 +134,8 @@ var shoulder_end: String = SHOULDER_TOP
 var hang: Dictionary = {}
 ## A held item, in one hand: held up in front, upright, the forearm raised (HeldItemShape.raised_up: a torch).
 var raised := false
+## A held item, in one hand: it can be aimed so (HeldItemShape.pointed: a pistol). Held in both hands it can be anyway.
+var aims := false
 ## Where a held item can be placed in the world, as well as held (HeldItemShape.STAND, WALL, HANG; PlacedItem).
 var placed: Array[String] = []
 ## The light a held item or an object gives (LightSettings); {} for none.
@@ -613,6 +615,8 @@ func to_json() -> Dictionary:
 			out["hang"] = HeldItemShape.clean_grip(hang, false)
 		if raised:
 			out["raised"] = true
+		if aims:
+			out["aims"] = true
 		if not placed.is_empty():
 			out["placed"] = PlacedItem.clean_ways(placed)
 	return out
@@ -721,6 +725,7 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 		ObjectShape.tidy(item)
 	if p_slot == HELD:
 		item.raised = data.get("raised") is bool and bool(data["raised"])            # version 47
+		item.aims = data.get("aims") is bool and bool(data["aims"])                  # version 48
 		item.placed = PlacedItem.clean_ways(data.get("placed"))
 		item.grip = HeldItemShape.clean_grip(data.get("grip", {}), true)
 		item.second_grip = HeldItemShape.clean_grip(data.get("second_grip", {}), false)

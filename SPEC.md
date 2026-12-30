@@ -1213,10 +1213,24 @@ against the shoulder, kind of in the armpit"):
   the twelve key bodies (palms on, the butt in the pocket, joints within reach, at most 1.5% of its edge points inside the head, 6% on a short body, whose chin rests on it). About
   2 to 3 seconds a solve in Python, a few in the game, the first time.
 
+**Aimed in one hand** (owner, 2026-12, of four mock-ups of a pistol, in one hand and two: "A is good"; NOTES, "Guns, step
+3"). An item held in one hand that says so (`aims` in the file; "Aimed in one hand" on the Grip page) is aimed by the same
+call, `GameCharacter.aim(true)`:
+- **The gun's shoulder toward the target**: the figure stands 60 degrees sideways, the other way round from a rifle's,
+  the arm out nearly straight (the elbow bent 15). Seated, the waist turns, 30 degrees.
+- **The item points at the target, level**, its underside down, its top 5.5 units over the shoulder joint and its grip 2.6
+  units from the head's middle toward the gun's side: 14 to 16 cm under the eye. Higher is out of the arm's reach.
+- **The head** turns back to the target, bowed 8 and tilted 6. **The other arm is free**: it swings with a walk and plays
+  clips.
+- **One at a time**: with one in each hand the first is aimed and the other hangs, for the body turns to aim it.
+- It is made lying as a rifle is: its muzzle up the z axis, its underside toward +x, the grip turned as a pistol's is.
+- `lowpoly/held.py` `pointed`; `HeldItemShape.pointed`, checked against it to 0.01 degrees; `check.py` aims a pistol on the
+  twelve key bodies, standing and seated. Worked out once for a body and an item, in under 0.2 seconds, and kept.
+
 **Held up in front** (owner, 2026-12, for the torch and the mantle torch; section 7.15). An item held in one hand can be
 marked `raised`: the palm goes nine tenths of the arm's reach ahead, about a fifth of the arm below the shoulder and a
 third of it out to the side, the elbow bent some 47 degrees, and the item stands upright as it is made, its front ahead.
-It stays up while the legs walk, sit or sneak. Over the shoulder comes before it; it cannot be aimed. The other arm goes
+It stays up while the legs walk, sit or sneak. Over the shoulder comes before it, and so does aiming. The other arm goes
 on with the clip. One rule for every item and body (`HeldItemShape.raised_up`, `lowpoly/held.py` `raised_up`, checked
 against each other; `check.py` tries it on the twelve). A lantern needs none of it: it hangs from a straight arm.
 
@@ -2072,8 +2086,9 @@ Features (roughly in priority order):
     to the grip by a line: drag it to move it. Its number boxes are for fine work, grayed out while the item is held
     in one hand. A second switch, "Bottom end goes back", is for the item over the shoulder. Show: In the right hand
     tries it on, and puts down what either hand held; Show: Over the right (or left) shoulder, for any held item; Show:
-    Aimed, in the right (or left) hand tries it aimed (section 7.5). The two Aimed choices are grayed out, saying why, for an
-    item held in one hand and for a hat; an item held in one hand that was shown aimed is shown in that hand. An aim
+    Aimed, in the right (or left) hand tries it aimed (section 7.5). A third switch, "Aimed in one hand", is for a pistol; it is
+    grayed out while the item is held in both. The two Aimed choices are grayed out, saying why, for an
+    item with neither switch and for a hat; an item that was shown aimed and cannot be is shown in that hand. An aim
     is worked out the first time for each body (1.3 seconds or more, by the machine), so a body slider dragged while it
     is aimed stops for that long at each step.
   - **Light sub-tab** (section 7.15; on the Objects tab too): whether it gives light, all around or a beam, its color,

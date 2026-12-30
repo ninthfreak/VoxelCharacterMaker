@@ -13,7 +13,8 @@ extends EditorPanel
 ##
 ## Over the shoulder (HeldItemShape.over_shoulder; any held item): which of its ends goes back.
 ##
-## Held up in front (HeldItemShape.raised_up; an item held in one hand): a torch, a flashlight.
+## Held up in front (HeldItemShape.raised_up; an item held in one hand): a torch, a flashlight. Aimed in one hand
+## (HeldItemShape.pointed): a pistol.
 ##
 ## Placed in the world (PlacedItem): in which of the three ways the game can place it. A part that is there only in some of
 ## them (a bracket) says so on the Item page. How it stands is one rule for every item: see it with Show.
@@ -27,11 +28,15 @@ var _both: CheckBox = null
 var _second: Array[SpinBox] = []
 var _bottom_back: CheckBox = null
 var _raised: CheckBox = null
+var _aims: CheckBox = null
 var _placed: Array[CheckBox] = []
 
 const RAISED_TIP := "A torch, a flashlight: the arm in front, the item upright as it is made and its front ahead. To see it, " \
 	+ "set Show to: In the right hand."
 const NOT_RAISED := "Held in both hands: untick that to hold it up in one."
+const AIMS_TIP := "A pistol: the arm out straight, the item's top end toward the target. It is made lying as its grip has it. To " \
+	+ "see it, set Show to: Aimed, in the right hand."
+const AIMS_ANYWAY := "Held in both hands: it is aimed so already, against the shoulder."
 const PLACED_TIPS: Array[String] = ["On a floor or a table: upright as it is made, its lowest point on it.",
 	"Leaned a little forward, its bracket against the wall.", "From a ceiling: its highest point against it."]
 
@@ -67,6 +72,10 @@ func _build() -> void:
 	_raised.text = "Held up in front"
 	_raised.toggled.connect(_on_raised)
 	one.add_child(_raised)
+	_aims = EditorPanel.clear_box(CheckBox.new())
+	_aims.text = "Aimed in one hand"
+	_aims.toggled.connect(_on_aims)
+	one.add_child(_aims)
 
 	var over := section("Over the shoulder")
 	_bottom_back = EditorPanel.clear_box(CheckBox.new())
@@ -129,6 +138,14 @@ func _on_raised(on: bool) -> void:
 	commit("Held up in front" if on else "Held with the arm down")
 
 
+func _on_aims(on: bool) -> void:
+	var it := item()
+	if it == null or is_guarded() or it.aims == on:
+		return
+	it.aims = on
+	commit("Aimed in one hand" if on else "Not aimed in one hand")
+
+
 func set_placed(way: String, on: bool) -> void:
 	var it := item()
 	if it == null or is_guarded() or on == it.placed.has(way):
@@ -168,6 +185,9 @@ func refresh() -> void:
 	_raised.button_pressed = it.raised and not both
 	_raised.disabled = both
 	_raised.tooltip_text = NOT_RAISED if both else RAISED_TIP
+	_aims.button_pressed = it.aims and not both
+	_aims.disabled = both
+	_aims.tooltip_text = AIMS_ANYWAY if both else AIMS_TIP
 	for i in _placed.size():
 		_placed[i].button_pressed = it.placed.has(PlacedItem.WAYS[i])
 	for i in 3:

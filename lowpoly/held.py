@@ -1179,6 +1179,51 @@ def item_butt(item):
     return np.array([mid[0], mid[1], min(max(back, g[2] - AIM_PULL[1]), g[2] - AIM_PULL[0])])
 
 
+def _aim_arms(figure, side, palms, T_head):
+    """What aiming asks of an arm, the item in the `side` hand and the head turned as T_head (head_depth): the functions
+    arm_of, hand_at and limits."""
+    pivots = figure["pivots"]
+    flip = 1.0 if side == "R" else -1.0
+    boxes = torso_boxes(figure)
+    hbox = head_box(figure)
+
+    def arm_of(s, q):
+        """An arm at q = (fwd, side, turn of the shoulder, elbow bend, forearm twist, wrist toward the palm, toward
+        the thumb): its upper arm and forearm (A, t), the hand's turn at the wrist, the forearm's turn."""
+        f = flip                                                   # a left main arm is the right's mirror image
+        el = np.asarray(pivots["forearm_" + s], float)
+        fore_axis = np.asarray(pivots["hand_" + s], float) - el
+        R_fo = _rx(-q[3]) @ _spin(fore_axis, f * q[4])
+        H = hand_frame(s)
+        W = H @ _ry(q[6]) @ _rz(q[5]) @ H.T
+        return _arm(pivots, s, (q[0], q[1], f * q[2]), R_fo), W, R_fo
+
+    def hand_at(s, arm, W):
+        """Where the palm is and the hand's turn, standing."""
+        A_fo, t_fo = arm[1]
+        hp = np.asarray(pivots["hand_" + s], float)
+        return A_fo @ (W @ (palms[s] - hp) + hp) + t_fo, A_fo @ W
+
+    def limits(s, q, arm):
+        up_axis = np.asarray(pivots["forearm_" + s], float) - np.asarray(pivots["upper_arm_" + s], float)
+        tw = twist_about(_limb_turn("upper_arm_" + s, q[0], q[1], flip * q[2]), up_axis)
+        r = [0.6 * max(0.0, AIM_ELBOW - q[3]), 0.6 * max(0.0, q[3] - 140.0),
+             0.3 * max(0.0, -15.0 - q[1]) + 0.3 * max(0.0, q[1] - 100.0),
+             0.3 * max(0.0, -60.0 - q[0]) + 0.3 * max(0.0, q[0] - 150.0),
+             0.6 * max(0.0, abs(tw) - SHOULDER_TWIST), 0.6 * max(0.0, abs(q[4]) - FOREARM_TWIST),
+             0.6 * max(0.0, abs(q[5]) - WRIST_PALM), 0.6 * max(0.0, abs(q[6]) - WRIST_BEND),
+             0.02 * tw, 0.02 * q[4], 0.04 * q[5], 0.04 * q[6]]
+        (A_u, t_u), (A_fo, t_fo) = arm
+        elbow = A_u @ np.asarray(pivots["forearm_" + s], float) + t_u
+        wrist = A_fo @ np.asarray(pivots["hand_" + s], float) + t_fo
+        for p in (elbow, 0.5 * (elbow + wrist), wrist):
+            r.append(3.0 * max(0.0, torso_depth(boxes, p, 0.3)))
+            r.append(3.0 * max(0.0, head_depth(T_head, hbox, p, 0.3)))
+        return r
+
+    return arm_of, hand_at, limits
+
+
 def aimed(figure, item, side="R", sits=False):
     """How a figure aims an item with a second grip, held in the `side` hand (sits: seated, below): a dict of
         pose    {part: (x, y, z)}: the pelvis, the chest (held still), the head and both arms (upper arms, forearms, hands) as the game writes
@@ -1216,44 +1261,8 @@ def aimed(figure, item, side="R", sits=False):
         """(A, t) of the item drawn in by k, straight back."""
         return A_it, place + np.array([0.0, max(k, 0.0), 0.0]) - A_it @ butt
 
-    boxes = torso_boxes(figure)
-    hbox = head_box(figure)
     palms = {s: palm(figure, s) for s in "LR"}
-
-    def arm_of(s, q):
-        """An arm at q = (fwd, side, turn of the shoulder, elbow bend, forearm twist, wrist toward the palm, toward
-        the thumb): its upper arm and forearm (A, t), the hand's turn at the wrist, the forearm's turn."""
-        f = flip                                                   # a left main arm is the right's mirror image
-        el = np.asarray(pivots["forearm_" + s], float)
-        fore_axis = np.asarray(pivots["hand_" + s], float) - el
-        R_fo = _rx(-q[3]) @ _spin(fore_axis, f * q[4])
-        H = hand_frame(s)
-        W = H @ _ry(q[6]) @ _rz(q[5]) @ H.T
-        return _arm(pivots, s, (q[0], q[1], f * q[2]), R_fo), W, R_fo
-
-    def hand_at(s, arm, W):
-        """Where the palm is and the hand's turn, standing."""
-        A_fo, t_fo = arm[1]
-        hp = np.asarray(pivots["hand_" + s], float)
-        return A_fo @ (W @ (palms[s] - hp) + hp) + t_fo, A_fo @ W
-
-    def limits(s, q, arm):
-        up_axis = np.asarray(pivots["forearm_" + s], float) - np.asarray(pivots["upper_arm_" + s], float)
-        tw = twist_about(_limb_turn("upper_arm_" + s, q[0], q[1], flip * q[2]), up_axis)
-        r = [0.6 * max(0.0, AIM_ELBOW - q[3]), 0.6 * max(0.0, q[3] - 140.0),
-             0.3 * max(0.0, -15.0 - q[1]) + 0.3 * max(0.0, q[1] - 100.0),
-             0.3 * max(0.0, -60.0 - q[0]) + 0.3 * max(0.0, q[0] - 150.0),
-             0.6 * max(0.0, abs(tw) - SHOULDER_TWIST), 0.6 * max(0.0, abs(q[4]) - FOREARM_TWIST),
-             0.6 * max(0.0, abs(q[5]) - WRIST_PALM), 0.6 * max(0.0, abs(q[6]) - WRIST_BEND),
-             0.02 * tw, 0.02 * q[4], 0.04 * q[5], 0.04 * q[6]]
-        (A_u, t_u), (A_fo, t_fo) = arm
-        elbow = A_u @ np.asarray(pivots["forearm_" + s], float) + t_u
-        wrist = A_fo @ np.asarray(pivots["hand_" + s], float) + t_fo
-        for p in (elbow, 0.5 * (elbow + wrist), wrist):
-            r.append(3.0 * max(0.0, torso_depth(boxes, p, 0.3)))
-            r.append(3.0 * max(0.0, head_depth(T_head, hbox, p, 0.3)))
-        return r
-
+    arm_of, hand_at, limits = _aim_arms(figure, side, palms, T_head)
     A_h, _ = in_hand(item, palms[side], side)
 
     def main(x):
@@ -1311,6 +1320,78 @@ def aimed(figure, item, side="R", sits=False):
         joints[key] = (tw, float(x_[3]), float(x_[4]), float(x_[5]), float(x_[6]))
     return {"pose": pose, "miss": tuple(miss), "off": off, "draw": float(max(xm[7], 0.0)), "slide": float(xo[7]),
             "thumb": toward, "joints": joints, "item": (A, t)}
+
+
+# Aiming an item held in one hand that says so ("aims": a pistol; owner, 2026-12, of four mock-ups: "A is good";
+# docs/NOTES.md, "Guns, step 3"). The figure stands POINT_TURN degrees sideways to the target the other way round from a
+# rifle's: the main shoulder toward it, the arm out nearly straight. The item points at the target, level, its underside
+# (+x) down, its top POINT_UP over the shoulder joint, which is a little under the eye, and its grip POINT_IN from the
+# head's middle toward the main side. The head turns back to the target, bowed and tilted to it. Seated, the waist turns,
+# and less far. The other arm is free, and does what the clip says.
+POINT_TURN = 60.0               # degrees the main shoulder is turned toward the target
+POINT_TURN_SEATED = 30.0        # and seated, at the waist
+POINT_HEAD = (8.0, 6.0)         # degrees the head is bowed and tilted toward the main side
+POINT_UP = 5.5                  # units the item's top is over the shoulder joint
+POINT_IN = 2.6                  # units its grip is from the head's middle toward the main side
+POINT_STRAIGHT = 0.05           # what a degree of bend in the elbow costs, past AIM_ELBOW
+POINT_SEEDS = ((60.0, 20.0, 0.0, 90.0, 0.0, 0.0, 0.0), (80.0, 10.0, 0.0, 20.0, 0.0, 0.0, 0.0),
+               (90.0, 60.0, 0.0, 20.0, 0.0, 0.0, 0.0))
+
+
+def pointed(figure, item, side="R", sits=False):
+    """How a figure aims an item held in the `side` hand alone (sits: seated): a dict of
+        pose    {part: (x, y, z)}: the pelvis, the chest (held still), the head and the one arm, as the game writes them;
+        miss    how far (units) the item's top is from its height and its line, together;
+        off     how far (degrees) the item points off the target;
+        joints  (shoulder twist, elbow bend, forearm twist, wrist toward the palm, wrist toward the thumb), degrees;
+        item    (A, t) taking the item's points to the figure, standing with its pelvis unturned."""
+    pivots = figure["pivots"]
+    flip = 1.0 if side == "R" else -1.0
+    hs = figure.get("head_scale", 1.0)
+    deg = POINT_TURN_SEATED if sits else POINT_TURN
+    bow, tilt = POINT_HEAD
+    head = (-bow, -flip * deg, -flip * tilt)                          # as the game writes it (x, y, z)
+    R_h = _rz(head[1]) @ _rx(bow) @ _ry(head[2])
+    piv_h = np.asarray(pivots["head"], float)
+    T_head = (R_h, piv_h - hs * (R_h @ piv_h), hs)
+    a = np.radians(deg)
+    d = np.array([-flip * np.sin(a), -np.cos(a), 0.0])
+    x = np.array([0.0, 0.0, -1.0])
+    in_ = flip * vec.cross(d, x)                                      # away from the main side, across the line of the aim
+    A_it = np.column_stack([x, in_, d])
+    grip = np.asarray(item["grip"]["position"], float)
+    top = max((float(grip[0] - q[0]) for pts, _, _ in polygons(item) for q in pts), default=0.0)   # of the item, over its grip
+    high = float(pivots["upper_arm_" + side][2]) + POINT_UP - top
+    palms = {s: palm(figure, s) for s in "LR"}
+    arm_of, hand_at, limits = _aim_arms(figure, side, palms, T_head)
+    A_h, _ = in_hand(item, palms[side], side)
+
+    def terms(q):
+        arm, W, _ = arm_of(side, q)
+        p, R = hand_at(side, arm, W)
+        r = list(1.5 * rotation_degrees(A_it.T @ R @ A_h))
+        r += [3.0 * (p[2] - high), 3.0 * ((p - piv_h) @ in_ + POINT_IN), POINT_STRAIGHT * (q[3] - AIM_ELBOW)]
+        return np.array(r + limits(side, q, arm))
+
+    best = None
+    for seed in POINT_SEEDS:
+        cost, q = least(terms, np.array(seed, float))
+        if best is None or cost < best[0] - 1e-9:
+            best = (cost, q)
+    q = best[1]
+    arm, W, R_fo = arm_of(side, q)
+    p, R = hand_at(side, arm, W)
+    A = R @ A_h
+    way = (0.0, flip * deg, 0.0)                                      # the hips' turn, the chest held still; seated, the chest's
+    pose = {"chest": way, "head": head} if sits else {"pelvis": way, "chest": (0.0, 0.0, 0.0), "head": head}
+    pose["upper_arm_" + side] = limb_angles("upper_arm_" + side, q[0], q[1], flip * q[2])
+    pose["forearm_" + side] = hand_angles(R_fo)
+    pose["hand_" + side] = hand_angles(W)
+    up_axis = np.asarray(pivots["forearm_" + side], float) - np.asarray(pivots["upper_arm_" + side], float)
+    tw = twist_about(_limb_turn("upper_arm_" + side, q[0], q[1], flip * q[2]), up_axis)
+    return {"pose": pose, "miss": float(np.hypot(p[2] - high, (p - piv_h) @ in_ + POINT_IN)),
+            "off": float(np.degrees(np.arccos(np.clip(A[:, 2] @ d, -1.0, 1.0)))),
+            "joints": (tw,) + tuple(float(v) for v in q[3:7]), "item": (A, p - A @ grip)}
 
 
 # ------------------------------------------------------------------------------------------- carried items ---

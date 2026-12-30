@@ -1458,6 +1458,35 @@ def aim_on(body_id):
 with multiprocessing.Pool(4) as pool:                              # the bodies side by side
     for ok, what in pool.map(aim_on, key_ids): expect(ok, what)
 
+# ---- aimed in one hand (held.pointed): a pistol on every key body, standing and seated: on the target, within a person's
+# reach, and not in the head
+pistol_edges = edge_points([pts for pts, _, _ in hi.polygons(expected.PISTOL)])
+
+
+def point_on(body_id):
+    out = []
+    fig = expected.figure_from_files(body_id, "round")
+    tris = np.array([(q["pts"][0], q["pts"][i], q["pts"][i + 1]) for q in fig["polys"] if q["piece"] == "head"
+                     for i in range(1, len(q["pts"]) - 1)])
+    for sits in (False, True):
+        r = hi.pointed(fig, expected.PISTOL, "R", sits)
+        T = ps.transforms(ps.from_game(r["pose"]), fig["pivots"], fig.get("head_scale", 1.0))
+        (Ac, tc), (Ah, th) = T["chest"], T["head"]
+        A, t = r["item"]
+        ahead = Ac @ A[:, 2]
+        into = sum(inside_mesh(tris, np.linalg.solve(Ah, Ac @ (A @ q + t) + tc - th)) for q in pistol_edges)
+        j = r["joints"]
+        within = abs(j[0]) <= 82.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0 and abs(j[4]) <= 27.0
+        out.append((within and r["miss"] <= 0.3 and r["off"] <= 0.3 and ahead[1] < -0.9999 and into == 0,
+                    f"{body_id}: a pistol aimed in one hand{', seated' if sits else ''}: {r['off']:.2f} degrees off, {r['miss']:.2f} units from its "
+                    f"place under the eye, shoulder twisted {j[0]:.0f}, elbow bent {j[1]:.0f}, wrist {j[3]:.0f} and {j[4]:.0f}; {into} edge points in the head"))
+    return out
+
+
+with multiprocessing.Pool(4) as pool:
+    for rows in pool.map(point_on, key_ids):
+        for ok, what in rows: expect(ok, what)
+
 # ---- carried (held.both_hands, held.over_shoulder, held.raised_up): a rifle, a broom, a sword and two lights on every key body, through a walk
 print("== carried ==")
 CARRIED = [("both hands", hi.both_hands, "test_rifle"), ("both hands", hi.both_hands, "test_broom"),

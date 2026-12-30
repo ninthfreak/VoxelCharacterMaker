@@ -3132,7 +3132,7 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	var aim_at := ItemsWorkspace.SHOWS.find(ItemsWorkspace.SHOW_AIM_RIGHT)
 	t.check(_grayed(tab._show_pick, ItemsWorkspace.SHOW_AIM_RIGHT) and _grayed(tab._show_pick, ItemsWorkspace.SHOW_AIM_LEFT)
 		and tab._show_pick.get_item_tooltip(aim_at) == ItemsWorkspace.AIM_ONLY,
-		"and Show's two Aimed choices are grayed out, saying why: only an item held in both hands is aimed")
+		"and Show's two Aimed choices are grayed out, saying what to tick")
 	steps = ed.history._entries.size()
 	_lay_out(tab)                      # the panel came into sight with the item, in this frame: as the next frames would
 	var box_at := grip._both.get_global_rect().get_center()
@@ -3212,6 +3212,23 @@ static func _items_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	ed.undo()
 	it = ed.game_file.item(it.id)
 	t.check(it.second_grip.is_empty() and it.grip["position"] == [0.0, 0.0, -1.0], "two more: held in one hand, as before")
+	_lay_out(tab)
+	box_at = grip._aims.get_global_rect().get_center()
+	t.check(tab.scroller().get_global_rect().has_point(box_at), "Aimed in one hand is in sight on the Grip page, with no scrolling", "at %s" % box_at)
+	_window_mouse(ed, box_at, "move")
+	_window_mouse(ed, box_at, "press")
+	_window_mouse(ed, box_at, "release")
+	t.check(it.aims and ed.history.undo_label() == "Aimed in one hand" and not _grayed(tab._show_pick, ItemsWorkspace.SHOW_AIM_RIGHT), "a click on it: the Aimed choices can be chosen")
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_AIM_RIGHT)
+	var one_fig := tab.view.lowpoly_rig.figure
+	t.check(tab.shown() == ItemsWorkspace.SHOW_AIM_RIGHT and one_fig.held_pose.has("pelvis") and one_fig.held_pose.has("hand_R")
+		and not one_fig.held_pose.has("hand_L"), "Show: Aimed, in the right hand -- the character aims it in the one hand, the other arm free",
+		"%s" % [one_fig.held_pose.keys()])
+	_pick(tab._show_pick, ItemsWorkspace.SHOW_ITEM)
+	stage.redraw()
+	ed.undo()
+	it = ed.game_file.item(it.id)
+	t.check(not it.aims and not grip._aims.button_pressed, "and Ctrl+Z takes the aiming back")
 	it.parts = [HeldItemShape.new_part("box", "main")]            # made lying down, its long side toward the front
 	it.parts[0]["size"] = [1.0, 20.0, 1.0]
 	it.parts[0]["position"] = [0.0, -6.0, -1.0]

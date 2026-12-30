@@ -192,6 +192,8 @@ static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 			sides[other] = it.name                   # over a shoulder too: it comes back into both hands
 		var colors := _item_colors(req, it, String(e.get("palette", "")))
 		var way := HeldItemShape.way_of(it, req.aiming, bool(e.get("over", false)), req.stance, req.seated_hold)
+		if way in HeldItemShape.AIMS and f.held_pose.has("head"):    # one in each hand: the body is turned to aim the first
+			way = HeldItemShape.way_of(it, false, bool(e.get("over", false)), req.stance, req.seated_hold)
 		var hold := HeldItemShape.held_in(f, it, side, way)      # worked out before a hand is closed
 		HeldItemShape.close_hand(f, side)
 		if way in HeldItemShape.IN_BOTH:
@@ -203,6 +205,10 @@ static func _hold(f: LowpolyFigure, req: CharacterRequest) -> void:
 			HeldItemShape.AIMED, HeldItemShape.AIMED_SEATED:
 				_warn_short(f, it, "aimed, ", left, float(hold["miss"][0]))
 				_warn_short(f, it, "aimed, ", not left, float(hold["miss"][1]))
+			HeldItemShape.POINTED, HeldItemShape.POINTED_SEATED:
+				if float(hold["miss"]) > 0.5 or float(hold["off"]) > 1.0:
+					f.warnings.append("%s: aimed, it points %.1f degrees off the target: a pistol's grip aims well, a sword's does not" % [
+						it.name, float(hold["off"])])
 			HeldItemShape.OVER_SHOULDER:
 				_warn_short(f, it, "over the shoulder, ", left, float(hold["miss"]))
 				if float(hold["past"]) < 0.0:

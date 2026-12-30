@@ -559,11 +559,12 @@ func set_seated_hold(how: String) -> bool:
 	return true
 
 
-## Aim what this character holds in both hands, or carry it again (false): HeldItemShape.aimed. The figure turns
+## Aim what this character holds, or carry it again (false): a rifle in both hands (HeldItemShape.aimed), a pistol in the
+## one, the other arm free (HeldItemShape.pointed; an item that says it is aimed so, GarmentItem.aims). The figure turns
 ## its hips sideways and its head back, so that the item points straight ahead of where the node faces (-y in the
 ## figure's axes), level; the arms hold it through every pose, as they carry it. The first aim with an item on a body
 ## takes a moment (about a second) and is kept: prepare_holds does it ahead, aim_later without a wait. Holding nothing
-## in both hands it does nothing but remember it, for the next item held so. Seated, the waist turns instead of the hips.
+## that can be aimed it does nothing but remember it, for the next item held so. Seated, the waist turns instead of the hips.
 ## Returns whether an item is aimed now.
 func aim(on: bool = true) -> bool:
 	if aiming != on:
@@ -615,10 +616,10 @@ func prepare_holds(item_ids: Array = [], side: String = RegionMap.SIDE_RIGHT) ->
 	FigureBuilder.add(job)
 
 
-## Whether an item held in both hands is aimed now.
+## Whether an item is aimed now.
 func is_aiming() -> bool:
 	return [_way_held(RegionMap.SIDE_RIGHT), _way_held(RegionMap.SIDE_LEFT)].any(func(way: String) -> bool:
-		return way in [HeldItemShape.AIMED, HeldItemShape.AIMED_SEATED])
+		return way in HeldItemShape.AIMS)
 
 
 ## Empty a hand ("R" or "L").
