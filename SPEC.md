@@ -1222,7 +1222,11 @@ call, `GameCharacter.aim(true)`:
   units from the head's middle toward the gun's side: 14 to 16 cm under the eye. Higher is out of the arm's reach.
 - **The head** turns back to the target, bowed 8 and tilted 6. **The other arm is free**: it swings with a walk and plays
   clips.
-- **One at a time**: with one in each hand the first is aimed and the other hangs, for the body turns to aim it.
+- **One at a time**: with one in each hand the first is aimed and the other is carried, for the body turns to aim it.
+- **Carried, when it is not aimed** (owner, 2026-12, of two mock-ups: "Build carry B"): the elbow bent 75, the fist by the
+  waist, the item ahead and a little down, the arm held still standing, walking, running and sitting; the other swings.
+  One arm for every body (`READY_ARM`; `held.at_ready`, `HeldItemShape.at_ready`). Hanging, a long pistol was in the floor on
+  a short body, and pointed at its holder's face in a run. A portrait's arms are its own.
 - It is made lying as a rifle is: its muzzle up the z axis, its underside toward +x, the grip turned as a pistol's is.
 - `lowpoly/held.py` `pointed`; `HeldItemShape.pointed`, checked against it to 0.01 degrees; `check.py` aims a pistol on the
   twelve key bodies, standing and seated. Worked out once for a body and an item, in under 0.2 seconds, and kept.
@@ -2090,7 +2094,7 @@ Features (roughly in priority order):
     to the grip by a line: drag it to move it. Its number boxes are for fine work, grayed out while the item is held
     in one hand. A second switch, "Bottom end goes back", is for the item over the shoulder. Show: In the right hand
     tries it on, and puts down what either hand held; Show: Over the right (or left) shoulder, for any held item; Show:
-    Aimed, in the right (or left) hand tries it aimed (section 7.5). A third switch, "Aimed in one hand", is for a pistol; it is
+    Aimed, in the right (or left) hand tries it aimed (section 7.5). A third switch, "Aimed in one hand", is for a pistol, which is carried with the elbow bent too; it is
     grayed out while the item is held in both. The two Aimed choices are grayed out, saying why, for an
     item with neither switch and for a hat; an item that was shown aimed and cannot be is shown in that hand. An aim
     is worked out the first time for each body (1.3 seconds or more, by the machine), so a body slider dragged while it

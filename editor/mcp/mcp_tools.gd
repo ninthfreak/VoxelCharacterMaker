@@ -325,7 +325,7 @@ func _parts_reference() -> Dictionary:
 				+ "toward, or with one grip the end further from it.",
 			"hang": "Optional: {\"position\", \"rotation\"}, where it hangs from when carried at a hip or on the back.",
 			"raised": "true: held up in front, upright, in one hand: a torch, a flashlight. Left out or false: the arm hangs.",
-			"aims": "true: it can be aimed in one hand, the arm out straight: a pistol. Made lying down, its muzzle up the z axis "
+			"aims": "true: a pistol: carried with the elbow bent, and aimed in one hand, the arm out straight. Made lying down, its muzzle up the z axis "
 				+ "and its underside toward +x. Held in both hands it can be aimed without this.",
 			"placed": "Optional: the ways the game can place it in the world, any of %s. How it stands is one rule for every item." \
 				% JSON.stringify(PlacedItem.WAYS),

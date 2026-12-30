@@ -134,7 +134,8 @@ var shoulder_end: String = SHOULDER_TOP
 var hang: Dictionary = {}
 ## A held item, in one hand: held up in front, upright, the forearm raised (HeldItemShape.raised_up: a torch).
 var raised := false
-## A held item, in one hand: it can be aimed so (HeldItemShape.pointed: a pistol). Held in both hands it can be anyway.
+## A held item, in one hand: it can be aimed so (HeldItemShape.pointed: a pistol), and is carried with the elbow bent
+## (HeldItemShape.at_ready). Held in both hands it can be anyway.
 var aims := false
 ## Where a held item can be placed in the world, as well as held (HeldItemShape.STAND, WALL, HANG; PlacedItem).
 var placed: Array[String] = []

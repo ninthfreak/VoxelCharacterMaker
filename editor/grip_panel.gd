@@ -34,7 +34,7 @@ var _placed: Array[CheckBox] = []
 const RAISED_TIP := "A torch, a flashlight: the arm in front, the item upright as it is made and its front ahead. To see it, " \
 	+ "set Show to: In the right hand."
 const NOT_RAISED := "Held in both hands: untick that to hold it up in one."
-const AIMS_TIP := "A pistol: the arm out straight, the item's top end toward the target. It is made lying as its grip has it. To " \
+const AIMS_TIP := "A pistol: carried with the elbow bent; aimed, the arm out straight, the item's top end toward the target. It is made lying as its grip has it. To " \
 	+ "see it, set Show to: Aimed, in the right hand."
 const AIMS_ANYWAY := "Held in both hands: it is aimed so already, against the shoulder."
 const PLACED_TIPS: Array[String] = ["On a floor or a table: upright as it is made, its lowest point on it.",

@@ -565,12 +565,14 @@ static func _aim_key(figure: LowpolyFigure, item: GarmentItem, side: String, sit
 		figure.pockets[side], item.grip["position"], item.grip["rotation"], item.second_grip.get("position", []), item_butt(item)]
 
 
-## The ways a figure holds an item: in one hand, as it is made to be held; in both hands (both_hands); aimed (aimed); over
+## The ways a figure holds an item: in one hand, as it is made to be held; so with the elbow bent, an item that aims in one
+## hand (at_ready); in both hands (both_hands); aimed (aimed); over
 ## the shoulder (over_shoulder); aimed as it sits; on the lap (on_lap); across the chest as it sits, or sneaking
 ## (across_chest); standing on the floor beside it (upright); in one hand, up in front (raised_up); aimed in one hand
 ## (pointed), and so as it sits; up in front while the other hand aims so, and so as it sits. Which it is: way_of, and
 ## ways_of for all it holds.
 const ONE_HAND := "one"
+const READY := "ready"
 const BOTH_HANDS := "both"
 const AIMED := "aimed"
 const OVER_SHOULDER := "over"
@@ -599,7 +601,8 @@ const HIGH := "high"
 
 
 ## How an item is held: aimed, if it is an item held in both hands and the figure is aiming; else over the shoulder, if
-## asked for, but not while something is carried high; else in both hands or in one, down or up in front, as the item is made. In both hands a
+## asked for, but not while something is carried high; else in both hands or in one, down, up in front or at the
+## ready, as the item is made. In both hands a
 ## seated figure holds it as `seat` says (SEATED_HOLDS).
 static func way_of(item: GarmentItem, aiming: bool, over: bool, stance: String = STANDING, seat: String = LAP) -> String:
 	if aiming and can_aim(item):
@@ -609,7 +612,7 @@ static func way_of(item: GarmentItem, aiming: bool, over: bool, stance: String =
 	if over and stance != HIGH:
 		return OVER_SHOULDER
 	if not two_handed(item):
-		return RAISED if item.raised else ONE_HAND
+		return RAISED if item.raised else (READY if item.aims else ONE_HAND)
 	match stance:
 		SEATED:
 			return seat if seat in SEATED_HOLDS else LAP
@@ -635,7 +638,7 @@ static func ways_of(held: Array, aiming: bool, stance: String = STANDING, seat: 
 ## Whether a way of holding has been worked out for this body and item, and so takes no time now.
 static func is_solved(figure: LowpolyFigure, item: GarmentItem, side: String, way: String) -> bool:
 	match way:
-		ONE_HAND:
+		ONE_HAND, READY:
 			return true
 		AIMED, AIMED_SEATED:
 			return _has(_aim_cache, _aim_key(figure, item, side, way == AIMED_SEATED,
@@ -675,6 +678,7 @@ static func held_in(figure: LowpolyFigure, item: GarmentItem, side: String, way:
 		POINTED: return pointed(figure, item, side)
 		POINTED_SEATED: return pointed(figure, item, side, true)
 		OVER_SHOULDER: return over_shoulder(figure, item, side)
+		READY: return at_ready(figure, side)
 		RAISED: return raised_up(figure, item, side)
 		RAISED_AIMING: return raised_up(figure, item, side, POINT_TURN)
 		RAISED_AIMING_SEATED: return raised_up(figure, item, side, POINT_TURN_SEATED)
@@ -1745,6 +1749,20 @@ static func pointed(figure: LowpolyFigure, item: GarmentItem, side: String, sits
 		"item": [turned, Vec64.sub(held[0], Vec64.apply(turned, grip))]}
 	_keep(_aim_cache, key, out)
 	return out
+
+
+## Carrying an item that aims in one hand, when it is not aimed (owner, 2026-12, of two mock-ups: "Build carry B"): the elbow
+## bent, the fist by the waist, the item ahead and a little down, the arm held still through every clip. Hanging, a long
+## pistol was in the floor on a short body, and pointed at its holder's face in a run. _aim_arm's q, the same on every body.
+## As lowpoly/held.py READY_ARM.
+const READY_ARM := [-10.0, 12.0, 0.0, 75.0, 0.0, 0.0, 0.0]
+
+
+## {"pose": the arm's three parts}; the item stands in the hand by its grip.
+static func at_ready(figure: LowpolyFigure, side: String) -> Dictionary:
+	var ctx := {"figure": figure, "side": side, "flip": 1.0 if side == RegionMap.SIDE_RIGHT else -1.0,
+		"palms": {"L": palm(figure, "L"), "R": palm(figure, "R")}}
+	return {"pose": _arm_pose(ctx, side, PackedFloat64Array(READY_ARM))}
 
 
 ## The bare head's corners, standing: [the lowest corner of the box round them, the highest].

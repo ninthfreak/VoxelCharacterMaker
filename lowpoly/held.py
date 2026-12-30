@@ -1399,6 +1399,17 @@ def pointed(figure, item, side="R", sits=False):
             "joints": (tw,) + tuple(float(v) for v in q[3:7]), "item": (A, p - A @ grip)}
 
 
+# Carrying it, when it is not aimed (at_ready; owner, 2026-12, of two mock-ups: "Build carry B"; docs/NOTES.md, "Guns, step
+# 3: the pistol carry"): the elbow bent, the fist by the waist, the item ahead and a little down, the arm held still through
+# every clip. Hanging, a long pistol was in the floor on a short body, and pointed at its holder's face in a run.
+READY_ARM = (-10.0, 12.0, 0.0, 75.0, 0.0, 0.0, 0.0)      # hold_arm's q, the same on every body
+
+
+def at_ready(figure, side="R"):
+    """The arm that carries an item that aims in one hand, which stands in the hand by its grip: {part: (x, y, z)}."""
+    return _arm_pose(figure, side, READY_ARM)
+
+
 # ------------------------------------------------------------------------------------------- carried items ---
 # Carry spots: a held item can hang at the left hip, the right hip or on the back. It hangs from its HANG point (a point
 # of the item and a turn; with none, the grip's point, unturned). Unturned, an item made standing up hangs with its top

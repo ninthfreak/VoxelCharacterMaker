@@ -7101,10 +7101,15 @@ and line set, the arms found. The pistol comes up to just under the jaw's height
   aiming arm hides the light).
 - **Weak spot: walking**, the legs stride the way the hips face, 60 degrees off the target, as with a rifle (58).
 
-## Guns, step 3: the pistol carry, a mock-up (2026-12)
+## Guns, step 3: the pistol carry, two mock-ups, B built (2026-12)
 A pistol in a hand hangs with the arm and swings with it. On a short body its muzzle goes 3 to 4 cm into the floor, and
 running, with the elbow bent, it points at its holder's face every other step. It is not in the legs. Two carries tried on
 the short feminine and heavy masculine bodies, in the walk, the run and the Sitting pose:
 - **A**: the elbow kept at 50 degrees, the upper arm swinging with the clip. The muzzle swings up and down with it.
 - **B**: the elbow at 75, the upper arm 10 back and 12 out, held still. The muzzle ahead, a little down, at the waist.
 - **Muzzle up beside the head** was dropped: the head is wider than the shoulders, and the barrel is in it on slim and short bodies.
+
+**B was built** ("Build carry B"), as `held.at_ready` and `HeldItemShape.at_ready`, for an item that `aims`. With a 42 cm pistol on
+the twelve bodies it is at least 41 cm off the floor standing and walking, 37 running and 26 sitting, and in no body.
+- **Weak spot: a wide skirt or coat** can touch the pistol: it was measured on bare bodies.
+- **Weak spot: with a pistol in each hand, one aimed**, the other points where the body faces, 60 degrees off the target.

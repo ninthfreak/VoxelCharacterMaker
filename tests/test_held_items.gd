@@ -864,6 +864,15 @@ static func _pointed_against_python(t: TestReport, library: LowpolyLibrary) -> v
 	var cases: Array = TestReport.expected_file(EXPECTED_PATH).get("pointed", [])
 	if not t.check(not cases.is_empty(), "tests/lowpoly_expected.json has items aimed in one hand", "run: python3 lowpoly/expected.py"):
 		return
+	var carried: Array = TestReport.expected_file(EXPECTED_PATH).get("at_ready", [])
+	var ready_off := 0.0 if not carried.is_empty() else INF
+	for case_: Dictionary in carried:
+		var f := LowpolyFigure.make(library, case_["body"], "round", GameColors.SKIN_MID)
+		var pose: Dictionary = HeldItemShape.at_ready(f, case_["side"])["pose"]
+		for part: String in case_["pose"]:
+			var want: Array = case_["pose"][part]
+			ready_off = maxf(ready_off, (pose.get(part, Vector3.INF) as Vector3).distance_to(Vector3(want[0], want[1], want[2])))
+	t.check(ready_off <= 0.01, "carried at the ready, on %d bodies: the arm within 0.01 degrees" % carried.size(), str(ready_off))
 	var slowest := 0
 	for c in cases:
 		var case_: Dictionary = c
@@ -906,13 +915,14 @@ static func _pointing(t: TestReport, library: LowpolyLibrary) -> void:
 	var game := GameCharacter.new()
 	game.setup(w, "villager")
 	game.hold(pistol.id, "R")
-	var hung := not game.is_aiming() and game.figure.held_pose.is_empty()
+	var ready := game.figure.held_pose
+	var at_ready: bool = not game.is_aiming() and ready.size() == 3 and ready == HeldItemShape.at_ready(game.figure, "R")["pose"]
 	var aimed := game.aim() and game.figure.held_pose.has("upper_arm_R") and game.figure.held_pose.has("pelvis") \
 		and not game.figure.held_pose.has("upper_arm_L")
-	t.check(hung and aimed and game.figure.warnings.is_empty(), "aim() with a pistol: the hips, the head and the one arm, the other arm free",
+	t.check(at_ready and aimed and game.figure.warnings.is_empty(), "a pistol is carried with the elbow bent; aim(): the hips, the head and the one arm, the other arm free",
 		"%s, %s" % [game.figure.held_pose.keys(), game.figure.warnings])
 	game.aim(false)
-	t.check(game.figure.held_pose.is_empty() and not game.is_aiming(), "aim(false): the arm hangs again")
+	t.check(game.figure.held_pose == ready and not game.is_aiming(), "aim(false): the elbow bent again")
 	game.free()
 	for stance in [[Poses.MID_STRIDE, "mid-stride", ""], [Poses.SITTING, "sitting", HeldItemShape.SEATED]]:
 		var req := w.character("villager").make_request(w)
@@ -928,8 +938,8 @@ static func _pointing(t: TestReport, library: LowpolyLibrary) -> void:
 			return FigureAxes.godot_to_point(hand * FigureAxes.point_to_godot(Vec64.to_vector3(
 				Vec64.add(Vec64.apply(placed[0], Vec64.v(0.0, 0.0, z)), placed[1]))))
 		var ahead: Vector3 = ((at.call(10.0) as Vector3) - (at.call(0.0) as Vector3)).normalized()
-		t.check(ahead.y < -0.999 and not f.held_pose.has("upper_arm_L"),
-			"%s, with one in each hand: the first points straight ahead, level (%s); the other hangs" % [stance[1], ahead.snapped(Vector3.ONE * 0.001)],
+		t.check(ahead.y < -0.999 and f.held_pose.get("upper_arm_L") == HeldItemShape.at_ready(f, "L")["pose"]["upper_arm_L"],
+			"%s, with one in each hand: the first points straight ahead, level (%s); the other is carried" % [stance[1], ahead.snapped(Vector3.ONE * 0.001)],
 			"%s" % [f.held_pose.keys()])
 		rig.free()
 	_light_and_aim(t, library, w, pistol)

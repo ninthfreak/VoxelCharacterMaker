@@ -153,7 +153,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   Animations tab, where nothing is over a shoulder (owner: not "a plausible way to hold something big while sneaking").
 - **Aiming** (SPEC.md section 7.5): one call, `GameCharacter.aim`, two rules, each with a Python twin: a rifle in both hands
   (`HeldItemShape.aimed`, the stock in the shoulder), a pistol in one (`HeldItemShape.pointed`, the gun's shoulder toward the
-  target), for an item that says it `aims`, which the Grip page's "Aimed in one hand" sets.
+  target), for an item that says it `aims`, which the Grip page's "Aimed in one hand" sets. Not aimed, it is carried
+  with the elbow bent (`HeldItemShape.at_ready`).
 - **Blocks** (owner, 2026-12; SPEC.md section 7.9): the game's world is made of blocks, each a shape of a few parts
   in a 1 m cell, made on the Blocks tab and exported as a `.glb` file each under PrismCraft's contract
   (`core/block_glb.gd`, whose validator is PrismCraft's, copied as it was). A block is a bare shape: shape and

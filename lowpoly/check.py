@@ -1487,6 +1487,39 @@ with multiprocessing.Pool(4) as pool:
     for rows in pool.map(point_on, key_ids):
         for ok, what in rows: expect(ok, what)
 
+# ---- carried at the ready (held.at_ready): the pistol made as long as the longest (42 cm), on every key body, standing, seated,
+# through a walk and a run: at least 20 cm off the floor, and in no part of the body
+def ready_on(body_id):
+    fig = expected.figure_from_files(body_id, "round")
+    A, t = hi.in_hand(expected.PISTOL, hi.palm(fig, "R"), "R")
+    long = np.array([1.0, 1.0, 10.2 / 6.9])
+    edges = edge_points([(np.asarray(pts, float) * long) @ A.T + t for pts, _, _ in hi.polygons(expected.PISTOL)], 0.5)
+    meshes = {part: np.array([(q["pts"][0], q["pts"][i], q["pts"][i + 1]) for q in fig["polys"] if q["part"] == part
+                              for i in range(1, len(q["pts"]) - 1)]) for part in fig["pivots"]
+              if part.startswith(("thigh", "shin", "foot", "pelvis", "chest", "head"))}
+    held_so = hi.at_ready(fig, "R")
+    out = []
+    for name, clips in (("standing", [{}]), ("seated", [tables["poses"]["sitting"]["parts"]]),
+                        *((c, [ps.sample(tables["animations"][c], i / 8.0 * tables["animations"][c]["length"]) for i in range(8)]) for c in ("walk", "run"))):
+        low, most = np.inf, 0
+        for clip in clips:
+            T = ps.transforms(ps.from_game({**clip, **held_so}), fig["pivots"], fig.get("head_scale", 1.0))
+            at = edges @ T["hand_R"][0].T + T["hand_R"][1]
+            floor = min(float((m.reshape(-1, 3) @ T[part][0].T + T[part][1])[:, 2].min()) for part, m in meshes.items() if part.startswith("foot"))
+            low, into = min(low, float(at[:, 2].min()) - floor), 0
+            for part, m in meshes.items():
+                own = (at - T[part][1]) @ np.linalg.inv(T[part][0]).T
+                into += sum(inside_mesh(m, q) for q in own[np.all((own > m.min((0, 1))) & (own < m.max((0, 1))), axis=1)])
+            most = max(most, into)
+        out.append((low >= 4.8 and most == 0, f"{body_id}: a pistol carried at the ready, {name}: {low / 0.24:.0f} cm off the floor at the least, "
+                                              f"{most} of {len(edges)} edge points in the body"))
+    return out
+
+
+with multiprocessing.Pool(4) as pool:
+    for rows in pool.map(ready_on, key_ids):
+        for ok, what in rows: expect(ok, what)
+
 # ---- carried (held.both_hands, held.over_shoulder, held.raised_up): a rifle, a broom, a sword and two lights on every key body, through a walk
 print("== carried ==")
 CARRIED = [("both hands", hi.both_hands, "test_rifle"), ("both hands", hi.both_hands, "test_broom"),
