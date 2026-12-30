@@ -7110,6 +7110,6 @@ the short feminine and heavy masculine bodies, in the walk, the run and the Sitt
 - **Muzzle up beside the head** was dropped: the head is wider than the shoulders, and the barrel is in it on slim and short bodies.
 
 **B was built** ("Build carry B"), as `held.at_ready` and `HeldItemShape.at_ready`, for an item that `aims`. With a 42 cm pistol on
-the twelve bodies it is at least 41 cm off the floor standing and walking, 37 running and 26 sitting, and in no body.
+the twelve bodies it is at least 40 cm off the floor standing and walking, 36 running and 26 sitting, and in no body.
 - **Weak spot: a wide skirt or coat** can touch the pistol: it was measured on bare bodies.
 - **Weak spot: with a pistol in each hand, one aimed**, the other points where the body faces, 60 degrees off the target.
