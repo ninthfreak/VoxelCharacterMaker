@@ -6949,3 +6949,16 @@ Weak spots, known to the owner and left:
 - The landing foot dips up to 2.5 cm into the floor for a frame or two (about 1 cm before).
 - Short bodies' legs still go round about half as fast again as the others'.
 - Past about 6 m/s the run's legs are too quick again.
+
+## 4zzzzzzzzzzzzzzzzzzzzzzzzzzzz. Tables: a mock-up (owner, 2026-12)
+
+The owner: "We need some blocks that are objects rather than building materials. I'd like to start with a table. The
+table would need functionality to put multiple tables together, but maintain 4 legs as long as the shape is square. I'd
+want to be able to apply multiple materials to it." Pictures only, nothing built (`build/table_*.png`, not kept):
+
+- **Legs** go at the outside corners of the joined shape: any rectangle has 4, an L 5, a U 6. None at an inside corner.
+- **Three materials**: top, frame (the band under the top), legs, each any of the game's materials. The boards run along
+  the longer side and the grain up the legs: the picture is laid by the table, not by the world, as a block's is.
+- **Sizes tried**: the top 4 cm thick, 2 cm in from the cell's edge where nothing is joined; legs 7 cm; frame 9 cm.
+- **Height is open.** People here sit 14 to 19 cm off the floor with their feet flat, so a real 75 cm table comes to
+  the chest. Tried: 75 cm with a real 45 cm seat (feet hang), and 55 cm with low seats.
