@@ -134,7 +134,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	var twin := tab.held.item()
 	t.check(twin != null and twin.id != fresh.id and twin.parts.size() == 1 and is_equal_approx(BlockShape.volume(twin), 1.0),
 		"Duplicate makes another of the same shape")
-	ed.undo()
+	tab._list._on_delete()                               # (not undone: the counts of steps below need no redo waiting)
 
 	_materials(t, ed)
 	_portrait_material(t, ed)
