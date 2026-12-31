@@ -921,13 +921,15 @@ fine"): there is no name inside the file to disagree with it. File > New game st
 (`assets/lowpoly/animations/`); File > Open game opens one.
 
 **File > Bring in items** (owner, 2026-12: "Build copy items") copies items out of another game file into this one: held
-items, hats, clothes, objects and blocks, each with a box to tick (`editor/bring_in_dialog.gd`). The other file is only
+items, hats, clothes, objects, engines and blocks, each with a box to tick (`editor/bring_in_dialog.gd`). The other file is only
 read. Nothing here is replaced: an item whose id is taken comes in under a new one, and one whose name is taken as "Name 2";
 an id that is free is kept. One that is here already, the same in everything, is grayed out and says so. It is one step to
-undo. An item is whole in itself, so nothing comes along with it; a block's material is not part of the block. Characters,
-archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the ten held guns
+undo. An item is whole in itself, so nothing comes along with it, but for the engines in an object (7.16): they come too,
+unless the same ones are here, and the object's row names them. A block's material is not part of the block. Characters,
+archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the twelve held guns
 and the eight large ones with one's charging pod, made by `tools/guns/make_game.gd` from `guns.py`, `mounted.gd` and
-`cannons.gd` in `tools/guns/`; made again after a change there, not edited by hand.
+`cannons.gd` in `tools/guns/`; made again after a change there, not edited by hand. `examples/Engines.chargame` holds seven
+engines (7.16).
 
 **A save never leaves less than was there** (review, 2026-12). An entry that cannot be read (a hand-edited file, a
 wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is a whole section
@@ -1583,7 +1585,7 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
 - **What runs by itself** (`runtime/running.gd`, `Running`; owner, 2026-12: "we need the pump jack to have movement"; file
   version 51): one clip of an object can be marked **Runs by itself**; it loops. The game calls `Running.start(node, facts)`
   when it puts the object in the world (`facts`: its `.json`), and `stop(node)` to stop it. Two side by side are not in step.
-  Godot's own `AnimationPlayer` moves it. The pump jack's "Pump" is marked.
+  Godot's own `AnimationPlayer` moves it. (The pump jack's "Pump" was marked until it got an engine of its own to turn it: 7.16.)
 - **Skins** (`runtime/object_palette.gd`, `ObjectPalette`): a `.glb` is drawn in the object's first palette;
   `ObjectPalette.wear(node, facts, "steel")` puts it in another of them, and `names(facts)` lists them. Each material in a
   `.glb` has its color role in its extras, since Godot renames a material that has a piece's name.
@@ -1619,12 +1621,17 @@ Built in three steps: the looks, the moving guns, then hands on the grips, muzzl
 
 **The cannons and the air BAR** (owner, 2026-12: "We've added two canons to canon"; `tools/guns/cannons.gd`, in the same file)
 are on the same pieces, manned and aimed the same way:
-- **3 kg cannon** (4 m): one cylinder in line with the barrel, sliding on two rails: in "Fire" it kicks back, then forward as
-  the piston returns. Turns 30 degrees each way, 6 degrees a second. **7 kg cannon** (5.5 m): an opposed twin under the barrel,
-  its air piped to the breech from both ends; on a turntable, 4 degrees a second. Both 20 degrees up, 5 down.
-- Each cannon's gunner sits at its right, clear of the slide. At its left is the **cocking wheel**, with two places to stand, both
-  hands on a handle. The clip "Cock" hauls it round by one handle and holds; it loops. The crew's hands do not follow it.
-- "Fire" is one shot of 1.6 s and 1.2 s. The guns fire a shot or two a minute, which is the game's to keep.
+- **3 kg cannon** (4 m): one cylinder in line with the barrel, sliding on two rails. Turns 30 degrees each way, 6 degrees a
+  second. **7 kg cannon** (5.5 m): an opposed twin under the barrel, its air piped to the breech from both ends; on a
+  turntable, 4 degrees a second. Both 20 degrees up, 5 down.
+- **No bounce chamber** (owner, 2026-12-31), so a shot leaves the gun dead, and it is **cocked for every shot**: fire, load, cock.
+  A small engine (8 hp, its own tank) does it, by a chain to a ratchet; the big **cocking wheel** at the left is the backup, with
+  two places to stand, both hands on a handle. The gunner sits at the right.
+- **Fired or cocked can be seen**: a pale ring round the pump goes with the piston, by the cylinder when cocked, away from it when
+  fired (the 7 kg gun has one at each end). A gun with no clip played is fired.
+- Three clips, none of which loops: "Fire" (1.2 s and 0.8 s; starts cocked, ends fired, and only kicks back), "Cock" (the engine:
+  20 s and 45 s), "Cock by hand" (60 s, what a crew of 6 to 8 takes at the 3 kg gun; played slower for fewer: a third as fast for
+  two; the 7 kg gun at 0.4 for eight). The crew's hands do not follow the wheel. About a shot a minute is the game's to keep.
 - **Air BAR**: the BAR's receiver, barrel, lever and tube, with an air reservoir, a dump valve and a dial. It has no exhaust.
   Its **charging pod** (turbine, gears, a compressor of three steps, a cooler, two bottles) is an object of its own, whose clip
   "Run" turns its shaft. Each has a hose end; the gun's is at its post's foot, which does not turn (Hoses, below).
@@ -1981,6 +1988,94 @@ property about light emission"). Any held item and any object can have a light.
 - **Not made**: a lamp swinging, smoke, sound, fuel. The game's block shader has to take light from lamps first
   (`docs/NOTES.md`).
 
+### 7.16 Engines (owner, 2026-12)
+
+The owner: "Engines are going to be a big thing in this gaming world, so we should probably have a parametric way to build
+them. Many will be single cylinder utility motors, various sizes, but there will be all types up to v12 motors." So an engine
+is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `EngineShape`): none of its parts is moved by hand.
+
+- **The values** (`GarmentItem.engine`): **layout** (inline, V, flat), **cylinders** (inline 1 to 6 and 8; V 2 to 12, flat 2,
+  4, 6, 8 and 12), **bore** in cm (eleven steps, 5 to 30), **valves** (push rod, SOHC, DOHC), **cooling** (air, water), **fuel**
+  (the world's Standard, Spec and Duty oil), **feed** (injection, carburetor), **mounting** (on feet, bare). What does not go
+  together is set right (`clean`): a count the layout has not becomes the nearest it has, and duty oil is always injected.
+- **Everything is measured in bores**, so a size is the same engine bigger. A single of 9 cm or more has two open flywheels; a
+  smaller one has a fan in a cover and a pull start.
+- **The valves show**: push rod, a narrow cover, the rods beside each finned cylinder; SOHC, one cover all along each bank and a
+  case for the chain up the front of it; DOHC, a wide head with two covers side by side and the plugs down the middle.
+- **On feet** it stands by itself: two rails and its own tank; water cooled, a radiator in front of the fan too. A water-cooled
+  single has a hopper of water round its cylinder and no radiator. **Bare** is to go in a machine.
+- **The fuel's grade is never told by color alone** (the owner's board): the cap is round for Standard, a diamond for Spec,
+  a square for Duty oil. Duty oil has no spark plugs.
+- **Metals** go by the owner's boards: gray iron and steel, no aluminum, copper or brass to speak of.
+- **It is an object** (7.10; slot `object`), so it is exported with them (`objects/<id>.glb` and `.json`). Its pieces are the
+  crank, the fan and the magneto; its clip "Running" is one whole cycle, two turns of the crank, which the game starts (`EngineMount`), and each exhaust
+  is an outlet, where the game puts smoke. The belts do not move.
+- **The file holds only the values**, the name, the palettes and the roles' looks (version 53). The parts are made again when it
+  is read, so a change to the rule changes every engine. Its color roles are the rule's: they are not added to, renamed or removed.
+- **A new game has one**, the pump jack's. `examples/Engines.chargame` has seven to bring in (`tools/engines/make_game.gd`).
+- **No Python twin**: it makes no character shape.
+- **Four sizes** (owner, 2026-12-31): small, medium, large, huge. "A small engine goes in anything"; every vehicle takes a medium
+  one; only a large chassis takes a large one; huge is for things bigger than vehicles. Motors smaller than that are drawn into
+  their item and are not swapped. A size is **worked out, never chosen** (`EngineShape.size_of`): the smallest whose **room** the
+  engine does not stick out of, a box back from the end of its shaft (`EngineShape.ROOMS`, meters):
+
+  | | wide | deep | tall | floor to shaft |
+  |---|---|---|---|---|
+  | small | 0.5 | 0.5 | 0.55 | 0.19 |
+  | medium | 0.8 | 1.2 | 0.9 | 0.3 |
+  | large | 1.4 | 2.2 | 1.5 | 0.6 |
+  | huge | 2 | 4 | 3 | 0.9 |
+
+  Small and medium are as measured on our engines and pictured for the owner; a V8 of 10 cm is medium. Bores of 20, 25 and 30 cm
+  are there so that huge has engines. A few of those are too big for any mount, and the Engines tab says by how much. The tab draws the room.
+- **The end of the shaft is the point it is mounted by**: the farthest back of anything of it, an outlet of kind `shaft`. On feet, its legs
+  bring the shaft to its size's height. Bare, or in a bigger mount, the gap under it is filled by a stand the game makes.
+- **Mounts** (owner, 2026-12-31: "motor mounts can hold any engine size up to their own size"; file version 55; `GarmentItem.engines`,
+  `EngineShape.clean_place`): where an engine goes in another object, as many as wanted, each on the body or on a moving piece.
+  - A mount has **the biggest size it takes**, where the end of the shaft comes and which way it points, the engine it **comes with**
+    (or none), and **what the engine drives**: one of the object's clips, and how many turns of the shaft one round of it takes.
+    That clip goes only while an engine runs there, and cannot run by itself.
+  - **An engine is linked, not copied**: a change on the Engines tab is a change to every object it is in. It is as big as it is,
+    never stretched.
+  - **Made on the Objects tab's Engine page** (`editor/engine_places_panel.gd`): a diamond to drag, the shaft's line and the
+    room's box in the view, the object see-through, the engine running. An engine too big is grayed in the menu and says why; the
+    page says how many of the object's own parts are in the room.
+  - **An engine deleted leaves an empty mount**, and the Engines tab asks first, naming what it is in.
+  - **Exported** as an empty node, facing out along the shaft, and in the `.json` as `engine_mounts`. An engine's own `.json` has
+    `engine` (its size, how high its shaft is, its cylinders). The engine is its own file, so the game can swap it.
+  - **In the game** (`runtime/engine_mount.gd`, `EngineMount`, which the game copies in): `put_in`, `fits`, `put`, `gap_under`, `moves` (is it strong enough), `start`,
+    `stop`, `take_out`. The engine and what it drives are Godot's own `AnimationPlayer`s at matched speeds. An engine is shown
+    turning at 300 rpm at most (faster, spokes seem to go backward); what it drives goes at its true speed.
+  - **The pump jack is the first**: a medium mount, and "Single-cylinder engine" to come with it, both in a new game. 120 turns a
+    stroke, so 1200 rpm, all its own engine has, is ten strokes a minute. A pump jack in an older game keeps the engine drawn on it.
+- **Power** (owner, 2026-12-31: "Add in simple engine power rules. We'll revise them later"; file version 56). Worked out, never typed; every
+  number of it is a constant at the top of `EngineShape`:
+  - **Measured against today's best, never against the 1940s** (owner, 2026-12-31): these people are remarkably good at engines, the air is
+    30% oxygen, and they have Spec. "A ~120HP V8 would be pathetic to them, even a ~120HP I4 would be seen as 'meh.'"
+  - **Full speed**: the pistons go 17 m/s with push-rods, 19 SOHC, 21 DOHC; a single, a steady utility motor, 0.4 times that; on Duty oil 0.6
+    times. The stroke is the bore, so a big engine turns slower. Idling, 2.5 m/s.
+  - **Power** in kW = pressure x liters x rpm / 1200. The pressure is the fuel's: Standard 13 bar, Spec 16, Duty oil 14. Cooling and feed
+    change nothing yet.
+  - How it comes out, in hp:
+
+    | | push-rod, Standard | DOHC, Spec |
+    |---|---|---|
+    | single, 6.5 cm (0.2 L) | 10 | 15 |
+    | inline 4, 8 cm (1.6 L) | 150 | 227 |
+    | inline 6, 10 cm (4.7 L) | 349 | 531 |
+    | V8, 10 cm (6.3 L) | 465 | 708 |
+    | V12, 13 cm (20.7 L) | 1173 | 1796 |
+
+    On Duty oil: the pump jack's single 15 at 1200 rpm, a truck's inline 6 of 13 cm 381. The owner's notes give a 1.6 L 200 to 240 hp and a riding
+    mower's single 8, and the numbers were set by those. No supercharger or turbo is in it; those are for later.
+  - **The inline six is this world's performance engine**, as the V8 is on Earth (owner, 2026-12-31): the fast one people love and race, with overhead
+    cams. A V8 is there to put a lot of power in a small space, and is normally push-rod. `examples/Engines.chargame` has one of each so.
+  - **A mount says what it needs** ("Needs, kW"; 0 is anything). A weaker engine goes in and runs, and what is there does not move. The
+    pump jack needs 10: the small utility engine, 7.4, is too weak.
+  - **Speed**: what is driven goes at its clip's own speed, or slower if the engine has not the rpm. A stronger engine does not make it faster.
+  - Not in it: torque and gears, weight, fuel used, the power left at part speed.
+- **Not made**: pistons, rods and valves that move (they are inside, and not drawn), an engine that turns wheels, a hood cut open for one, superchargers, two-strokes, opposed pistons, sound.
+
 ---
 
 ## 8. Editor (in Godot)
@@ -2077,6 +2172,10 @@ Features (roughly in priority order):
   too. Left out of PrismCraft's: its view cube and axis overlay (this editor's view buttons, 1 to 6, and the
   chosen part's axes do it), its mirror buttons (a part has the Mirror box), its lighting preview (Show on does
   that), and its right-drag to turn the view (a drag on empty space turns it here, on every tab).
+- **Engines are made on the Engines tab** (`editor/workspaces/engines_workspace.gd`, `editor/engine_panel.gd`; 7.16): the list,
+  then a row of buttons for each value, one click and one undo each; a choice that does not go with the others is grayed out and
+  says why. A line says what it is, its liters and its size in cm. The view shows the engine as the game gets it, on a floor of 1 m
+  squares, running; "Still" holds it, in the view only. The Colors page is the objects', its roles not to be changed.
 - **Objects are made on the Objects tab** (`editor/workspaces/objects_workspace.gd`; 7.10), as held items are on
   the Items tab: the same parts, handles, keys, color roles and palettes (Drawing and Colors pages). The Object
   page has the name and three rows of buttons, **Across**, **Deep** and **Tall**, 1 to 8, each one click and one

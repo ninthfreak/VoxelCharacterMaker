@@ -24,12 +24,14 @@ var _named := ""                     ## "item/palette" the Name box was last fil
 var _roles: ItemList = null
 var _role_name: LineEdit = null
 var _finishes: Array[Button] = []
+var _role_buttons: HFlowContainer = null
 var _role := ""                      ## the color role chosen in the list
 
 const FINISH_TIPS: Array[String] = ["Lit and shaded as everything else is.",
 	"Shown in its own color, however dark it is: a flame, a lamp's glass. To light what is round it, see the Light page.",
 	"What is behind it shows through."]
 const NO_FINISH := "Only an item to hold or an object has roles that glow or are see-through."
+const ENGINE_ROLES := "An engine's color roles go by its parts: change their colors above."
 const NO_ROLE := "Choose a color role in the list first."
 
 var _role_names: Array[String] = []
@@ -99,7 +101,7 @@ func _build() -> void:
 		looks.add_child(b)
 		_finishes.append(b)
 	labeled(_item_box, "Look", looks)
-	button_row(_item_box, [
+	_role_buttons = button_row(_item_box, [
 		{"text": "Add role", "action": _on_add_role},
 		{"text": "Rename", "action": _on_rename_role},
 		{"text": "Remove", "action": _on_remove_role},
@@ -119,6 +121,10 @@ func refresh() -> void:
 	if it != null:
 		_heading.text = "Palettes of %s" % it.name
 		_role_names.append_array(it.roles)
+		for b: Button in _role_buttons.get_children():
+			b.disabled = it.is_engine()
+			b.tooltip_text = ENGINE_ROLES if it.is_engine() else ""
+		_role_name.editable = not it.is_engine()
 		for role in _role_names:
 			var finish := LightSettings.finish_of(it, role)
 			_roles.add_item(role + ("" if finish == LightSettings.PLAIN

@@ -7243,8 +7243,13 @@ note listed every part and pushed the page out of the window; it names three now
 
 ## The cannons and the air BAR: built (2026-12)
 `tools/guns/cannons.gd`, in `examples/Guns.chargame`; sizes from the owner's board, the looks as in the pictures they said yes to.
-- 3 kg: 4.0 m, 169 parts, 4,752 triangles. 7 kg: 5.5 m, 181 parts, 5,732. Air BAR: 61 parts. Pod: 57 parts.
+- 3 kg: 4.0 m, 203 parts, 5,712 triangles. 7 kg: 5.5 m, 258 parts, 7,184. Air BAR: 61 parts. Pod: 57 parts.
 - The 7 kg gun has its barrel over the twin: in one line, two strokes of 1 m and two pumps leave 1.2 m of barrel in 5.5 m.
+- **Changed 2026-12-31**, from the owner's board: no bounce chamber, an engine that cocks it, the wheel as backup, no lurch forward.
+  The ring, its racks and the pinion between them are ours, to show whether it is cocked. The ring goes 63 cm on the 3 kg
+  gun and 36 on the 7 kg, less than the pistons' 96 and 100: the pumps are drawn short to keep the guns their length.
+- "Cock by hand" is a minute long because a clip can be no longer; the board's times come from the speed it is played at.
+- The engine's muffler is not one of the gun's exhausts: those all smoke when it fires. Its smoke needs a point of its own.
 - The cocking wheel is on the trunnions' own line, so that it stays put as the gun tilts.
 - Every place at every gun, twelve bodies, 26 tilts: the worst palm 6.9 mm off (the air BAR); on the cannons 2.1. The first
   mock-up's 7 kg wheel was out of a short person's reach by 8 cm; there is now a step under each of its crew.
@@ -7268,3 +7273,101 @@ note listed every part and pushed the page out of the window; it names three now
   still called "wood" in every skin, so that older files keep theirs. The steel and plastic doors have the wood door's shape, two sunk panels. Oak is the first palette of the door, the chair and the
   windows, so a game that names none shows oak, which the owner's first setting does not have; the game is told to name one.
 - For the game's side: `docs/HANDOFF_running_and_skins.md`, its changes tried on a copy of the game.
+
+## Pipe guns (2026-12-31)
+`pipe_rifle` and `pipe_handgun` in `tools/guns/guns.py`: single shot, made of plumbing and a motor's cylinder, nothing off a real
+gun, no bounce chamber, so cocked by hand before every shot (the owner's board). Picked from three rifles and two handguns.
+- **Rifle**: a boot in the loop under the muzzle, both hands haul the bar at the back, which is its stock too. 121 cm, 974 polygons.
+- **Handgun**: its pipe is folded back over the cylinder; the knob at the back is pulled. 38 cm, 700 polygons.
+- **The fuel can hangs below**, never on top (owner: "keep fuel tanks out of the sight line"): on top, its cap looked like the
+  lens of a scope. The rifle's sights stand taller than its cylinder, which is wider than its barrel.
+- **Weak spots**: aimed, the front hand is half on the cloth, half on bare pipe behind it, as far as the arm reaches. The bars that
+  cock them do not move: a held item has no moving pieces. Range, rate and power are the game's to set.
+
+## Engines (2026-12-31)
+
+SPEC.md section 7.16. Mocked up first (six pictured, 380 mixes), then built as `core/engine_shape.gd` with the Engines tab. The
+valve gear was added while it was being built: the owner asked "Are we doing push-rod, SOHC, and DOHC?"
+
+- **Checked**: 1,140 mixes of the values (380 for each valve gear, at one bore, two for a single) all have closed parts and stand on
+  the ground. `tests/test_engines.gd` does 108 of them each run, every layout, count, valve gear and cooling, the rest in turn.
+- **Triangles**: 1,328 for a small single; the most of any mix is 8,672 (push rod), 8,040 (SOHC), 8,224 (DOHC).
+- **Time to make one** (this container): 11 ms for a single, 34 ms for a four, 56 ms for a V12, and as much again or twice that for its
+  scene. Undo reads the whole game file again, so what a set of values makes is kept (`EngineShape._made`, 200 of them, behind a lock).
+- **Running costs**: 40 V12s running add 0.054 ms a frame and 40 small singles 0.026 ms, all told (Godot's own player, no script; headless, so without
+  drawing them, which is not measured).
+- It turns slower than life: the crank 1.5 turns a second, so that it does not seem to stand still or go backward at 30 or 60 frames
+  a second.
+- **Weak spots**: on the rarer mixes pipes, leads and hoses may brush through each other (not chased, as said in the plan). A V's
+  plug lead on DOHC goes high over the inner cam. The belts are still. A room with many big engines has not been tried on a graphics card.
+
+## Engines in objects (2026-12-31)
+
+SPEC.md section 7.16. Linked, because Godot reads a `.glb` with one `AnimationPlayer` in it: an engine built into a truck's file
+could not run apart from the truck's own clips. Tried on the pump jack (a big single where its plain box was) and the car (an
+inline four), run from the exported files.
+
+- **Cost**: 40 cars with a running V12 each, 0.097 ms a frame, and 0.004 with no engines (headless, by the clock; drawing not measured), in
+  Godot's own players, no script each frame. Putting one in and starting it: 0.7 ms, not counting reading its `.glb`.
+- **Nine pages on the Objects tab** did not fit its row, and the last went behind an arrow: the space round each name went from 7
+  to 4 pixels, on every tab (`Workspace.PAGE_PADDING`). A tenth page will not fit.
+- Weak spots: an object's picture in the list is drawn without its engines.
+
+## Engine sizes and mounts (2026-12-31)
+
+SPEC.md section 7.16. The owner's revised brief: four sizes, a mount takes its size and any smaller, engine and equipment meet at the shaft.
+
+- **Rooms**: the brief's small (0.6, 0.8, 0.6 m) and medium (1, 1.5, 1.2 m) were bigger than our engines: a 3.2 L V8 was small, and only small
+  ones are carried. The smaller rooms pictured earlier are used. By bore, most kinds come out: 6.5 cm small, 9 and 10 medium, 13 and 16
+  large, 20 to 30 huge.
+- **The shaft was made longer** where a tank, a filter or a tailpipe went farther back than its end: else it would stick into the equipment.
+- **Cost**: 40 pump jacks with engines running, 0.197 ms a frame, 0.007 still (headless, by the clock; drawing not measured). No script each frame.
+- Weak spots: a single of 16 cm is huge, as it is 2 cm too tall for large. The pump does not move in the editor's Engine page (it does on Clips). A
+  mount's name in the game is "Engine", "Engine 2"; it cannot be given another. What moves is checked against the room at rest only. The
+  cannons' cocking engines are still drawn on them.
+
+## Engine power, simple rules (2026-12-31)
+
+SPEC.md section 7.16. For when it is revised:
+- **First set by engines of the 1940s, which was wrong** (a V8 of 118 hp). The owner's boards say 30% oxygen, Spec fuel, engines as the peak of
+  technology and cars of 500 hp and more. Read them before giving anything of this world a number.
+- **One power, no torque.** A small, fast engine turns the pump jack if it has the kW, as if it were geared for it: the single of 8 cm (11.1 kW)
+  does, though it is small.
+- An older game's pump jack mount (version 55) needs nothing, so anything turns it.
+
+## Vehicles: decided so far, and mock-ups (2026-12-31)
+
+Nothing is built. Vehicles get their own treatment in the editor (owner). The mock-ups are `tools/vehicles/mockup.gd`.
+
+- **Decided** (owner): body on frame. Four frames: tiny (two seats), small, medium, large; bodies go on top of them. Weak kei cars are common in
+  cities. Out in the wild there is no hard rule against city cars, "but they will be bad at it". Utes. Pony cars and muscle cars are not
+  the same: pony cars are better overall and can have strong engines; "if you want a crazy big supercharged v12 you have to go large".
+- **Proposed**: a body is made for one frame size, so wheels, wheel arches and engine always line up. The frame has the wheels, suspension, engine
+  mount, hitch and gun points; the body has the looks, seats, doors, glass, bed and colors. How it drives is the game's.
+- **As drawn**, in meters (long, wide, tall; between axles): kei 3.0, 1.75, 2.0; 2.0. Ute 3.95, 1.9, 2.2; 2.5. Pony 4.8, 2.1, 1.8; 2.8. Muscle 6.3, 2.45,
+  1.9; 3.9. Truck 7.0, 2.5, 2.65; 3.9, the same frame as the muscle car, on bigger wheels.
+- **People set the height**: sitting, a head's top is about 1.35 m over the seat (a real person's, about 0.9). In low cars they lean back 17 degrees
+  with their legs forward, a pose there is not yet. Two average people fit side by side in 1.75 m, elbows near the glass.
+- **Taller bodies under the tall cabs** (owner, on the first pictures: "a very good start", and "we can make the car bodies a bit taller to compensate
+  for the extra tall cabs for our large headed characters"). The four cars' waists (the line under the windows) went up 15 to 17 cm and the
+  roofs 2 to 7 cm, so the windows and roof are 32 to 45% of the whole height, not 38 to 52%. Hood, trunk, lamps and doors go up with the waist; wheels and arches
+  stay (`lift` in the mock-up's shapes). The truck was deep enough and is as it was.
+- **How the bodies were made**: a side outline, a plan outline and a shoulder line, cut by the wheel arches, with a cabin set on top. 2,500 to 4,000
+  triangles each with the frame and wheels, engine not counted. Rough yet: the edges of the arches; no steering wheels or dashboards; the glass is one tint.
+- **Wheels** (owner): "a bit bigger", "all wheels are plain steelies like on real earth", and "wheel size will probably be an option to modify". The mock-ups' wheels
+  are 6 to 10% bigger (the truck's as they were): 59 cm across on the kei, 80 ute, 77 and 79 pony, 86 and 96 muscle, 104 truck; bare steel, a pressed disc
+  with round holes and five nuts.
+
+### The plan for the Vehicles tab (proposed 2026-12-31, not agreed to yet)
+
+- **A vehicle is a few values and one side outline**, as an engine is a few values; the rule makes the rest, and the file keeps no parts. No Python twin.
+- **Frame**: tiny, small, medium, large; each fixes the length between axles, the width between wheels and the biggest engine. No frame maker.
+- **Wheels**: one list of five sizes for all frames (60, 70, 80, 92, 104 cm), front and back apart; road or knobby tires; always steel. The arches follow.
+- **Body**: the same dozen points for every body, dragged in the side view (nose, hood, windshield, roof, back glass, tail, sill). The roof cannot go
+  lower than the heads in the seats. Buttons for the back (closed, ute bed, flatbed), rows of seats, hood (shut, cut open), and trim.
+- **Export**: the frame and the body as separate `.glb` files, so the game can swap bodies; the wheels, front wheels' steering and doors as nodes at their
+  pivots, for Godot's `VehicleBody3D`; the numbers in the `.json` (wheel size, clearance, spring travel, power, weight). How it drives is the game's.
+- **Steps**: 1, the rule, the five vehicles as real files, export, and a drive in a bare Godot scene to prove it. 2, the tab: frame, wheels, body, colors.
+  3, doors that open, seats, steering wheel, dashboard, the low cars' driving pose, hands on the wheel (`HeldItemShape.gripped`). 4, extras: hitch, and things
+  from the Objects tab bolted on (guns, racks, tanks), linked as engines are.
+- **Not in it**: motorcycles, trailers, damage, engine sound, superchargers in the engine maker.

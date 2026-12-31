@@ -6,7 +6,8 @@ var vp: SubViewport; var cam: Camera3D; var held: Node3D; var g: GameFile; var o
 const ALL := [["small_pistol", "Small pistol", -0.95, 1.12], ["standard_pistol", "Standard pistol", -0.1, 1.12], ["grandpas_pistol", "Grandpa's pistol", 0.8, 1.12],
 	["standard_rifle", "Standard rifle", -0.55, 0.74], ["standard_rifle_side_lever", "Rifle, side lever", 0.85, 0.74],
 	["grandpas_rifle", "Grandpa's rifle", -0.55, 0.34], ["shotgun", "Shotgun", 0.85, 0.34],
-	["long_range_rifle", "Long-range rifle", -0.4, -0.12], ["bar", "BAR", 0.95, -0.12], ["raider_bundle_gun", "Raider bundle gun", 0.2, -0.68]]
+	["long_range_rifle", "Long-range rifle", -0.4, -0.12], ["bar", "BAR", 0.95, -0.12], ["raider_bundle_gun", "Raider bundle gun", 0.2, -0.68],
+	["pipe_rifle", "Pipe rifle", -0.95, -0.68], ["pipe_handgun", "Pipe handgun", 0.95, -0.68]]
 func _initialize() -> void: go.call_deferred()
 func box(at: Vector3, size: Vector3, hex: String) -> void:
 	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = size; m.mesh = b; held.add_child(m); m.position = at

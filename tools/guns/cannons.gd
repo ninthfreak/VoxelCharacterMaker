@@ -3,10 +3,12 @@ extends "res://tools/guns/mounted.gd"
 ## The owner's three newer guns (docs/NOTES.md, "The cannons and the air BAR"): the 3 kg and the 7 kg piston cannon, and the
 ## air BAR with its charging pod, an object of its own. On the same pieces as the other large guns (mounted.gd).
 ##
-## Clips: "Fire" and, on a cannon, "Cock": the wheel hauled round from one handle to the next, then held by its pawl. One
-## time through leaves it looking as it did, so it loops. The crew's hands stay where they are: the game takes them off
-## the wheel, or plays it with nobody at it. The pod has "Run".
+## A cannon has no bounce chamber (owner, 2026-12-31): fired, its piston stays where it stops, and it is cocked for every shot,
+## by a small engine through a ratchet, or by hand at the wheel if the engine dies. A yoke outside goes with the piston, so
+## anyone can see which it is; at rest it is fired. Three clips, none of which loops: "Fire" (from cocked), "Cock", and "Cock by
+## hand", a minute long, as a crew of 6 to 8 takes: slower for fewer. The crew's hands do not follow the wheel. The pod has "Run".
 
+const HAULS := 60                      ## "Cock by hand": pulls at the wheel, one a second
 const AIR := {"plastic": "sage 1", "iron": "cool gray 3", "steel": "sage 2", "slots": "warm gray 1", "dial": "white"}
 const POD := {"plastic": "sage 1", "iron": "cool gray 3", "steel": "sage 2", "slots": "warm gray 1", "dial": "white", "turbine": "warm gray 5"}
 
@@ -40,19 +42,27 @@ func ball(role: String, at: Array, wide: float) -> void:
 	spin(role, [at[0], at[1], at[2] - 0.5 * wide], [at[0], at[1], at[2] + 0.5 * wide], wide, points, 8)
 
 
-## The wheel that wakes a cannon, at its left: a ship's wheel to haul round, a toothed wheel inside it with a pawl to hold
-## what is gained, on a shaft along the trunnions' own line, so that it stays where it is as the gun tilts. Two of its crew
-## stand at it, each with both hands on the handle at their side.
-func cocking_wheel(at: Array, rim: float, grip: float, inner: float, toothed: float, spokes: int, stand: float) -> void:
+## The wheel that cocks a cannon by hand, at its left: a ship's wheel to haul round, and inside it the ratchet, a toothed wheel
+## with a pawl to hold what is gained, the engine's chain wheel and the pinion that draws the racks, on a shaft along the
+## trunnions' own line, so that it all stays where it is as the gun tilts. The engine turns the ratchet alone. Two of its crew
+## stand at the wheel, each with both hands on the handle at their side.
+func cocking_wheel(at: Array, rim: float, grip: float, inner: float, toothed: float, spokes: int, stand: float, pinion: Array, chain: float) -> void:
+	_piece("Ratchet", "Turn", [inner, at[1], at[2]], ObjectShape.SPIN, "across", 0.0, 90.0)
 	_piece("Cocking wheel", "Turn", at, ObjectShape.SPIN, "across", 0.0, 90.0)
-	on = "Cocking wheel"
 	var pt := func(x: float, r: float, a: float) -> Array: return [x, at[1] + r * cos(a), at[2] + r * sin(a)]
-	bar("steel", [inner - 3.0, at[1], at[2]], [at[0] + 2.2, at[1], at[2]], 2.4, 8)
-	bar("iron", [at[0] - 1.6, at[1], at[2]], [at[0] + 1.6, at[1], at[2]], 6.4, 10)
+	on = "Ratchet"
+	bar("steel", [pinion[0], at[1], at[2]], [at[0] - 1.6, at[1], at[2]], 2.4, 8)
+	bar("iron", [pinion[0], at[1], at[2]], [pinion[1], at[1], at[2]], 2.0 * pinion[2], 10)
 	bar("steel", [inner, at[1], at[2]], [inner + 1.6, at[1], at[2]], 2.0 * toothed, 16)
+	bar("slots", [inner + 2.1, at[1], at[2]], [inner + 3.1, at[1], at[2]], 2.0 * chain, 14)
 	for k in 2 * spokes:
 		var a := TAU * (k + 0.5) / (2.0 * spokes)
 		beam("steel", pt.call(inner + 0.8, toothed - 0.8, a), pt.call(inner + 0.8, toothed + 1.1, a - 0.06), 1.3)
+	on = "Cocking wheel"
+	bar("iron", [at[0] - 1.6, at[1], at[2]], [at[0] + 1.6, at[1], at[2]], 6.4, 10)
+	bar("steel", [at[0] + 1.4, at[1], at[2]], [at[0] + 2.2, at[1], at[2]], 2.4, 8)
+	for k in 2 * spokes:
+		var a := TAU * (k + 0.5) / (2.0 * spokes)
 		beam("iron", pt.call(at[0], rim, a - PI / (2.0 * spokes)), pt.call(at[0], rim, a + PI / (2.0 * spokes)), 1.7)
 	for k in spokes:
 		var a := TAU * k / spokes
@@ -64,7 +74,68 @@ func cocking_wheel(at: Array, rim: float, grip: float, inner: float, toothed: fl
 		hands[who[0]] = {"on": on, "R": [at[0], y + 2.9, at[2]], "L": [at[0], y - 2.9, at[2]], "thumbs": "in"}
 	on = "Turn"
 	beam("slots", [inner + 0.8, at[1] - toothed - 5.0, at[2] + 3.6], pt.call(inner + 0.8, toothed + 0.9, PI - 0.1), 1.2)
-	_clip("Cock", 1.0, {"Cocking wheel": [[0.0, 0.0], [0.6, 360.0 / spokes], [1.0, 360.0 / spokes]]})
+
+
+## The engine that cocks it: 8 horsepower, as a riding mower's, one cylinder, 40 cm high. `at` is the middle of its foot; `out`
+## is which way its chain is, 1 for the gun's left. Its chain goes to the ratchet's chain wheel, at `to`, `wide` in radius.
+func cocking_engine(at: Array, out: float, chain_x: float, to: Array, wide: float) -> void:
+	var x := func(d: float) -> float: return at[0] + out * d
+	var across := func(role: String, a: float, b: float, y: float, z: float) -> void:
+		var ends := [x.call(a), x.call(b)]
+		ends.sort()
+		box(role, ends, [at[1] - y, at[1] + y], [at[2] + z, at[2] + z + 4.6])
+	var shaft := [at[1], at[2] + 3.4]
+	across.call("iron", -2.6, 2.6, 3.0, 0.4)                       # the crank's case, on its feet
+	box("steel", [at[0] - 3.4, at[0] + 3.4], [at[1] - 3.8, at[1] + 3.8], [at[2], at[2] + 0.5])
+	finned([at[0], at[1], at[2] + 4.8], [at[0], at[1], at[2] + 9.0], 5.2, 8)
+	bar("plastic", [at[0], at[1], at[2] + 8.9], [at[0], at[1], at[2] + 9.8], 4.2, 8)
+	bar("steel", [x.call(-2.5), shaft[0], shaft[1] + 0.8], [x.call(-4.2), shaft[0], shaft[1] + 0.8], 7.4, 12)    # its fan, in a cover
+	bar("slots", [x.call(-4.1), shaft[0], shaft[1] + 0.8], [x.call(-4.5), shaft[0], shaft[1] + 0.8], 4.4, 10)
+	bar("slots", [at[0] - 2.4, at[1] + 4.2, at[2] + 7.0], [at[0] + 2.4, at[1] + 4.2, at[2] + 7.0], 2.6, 8)       # its muffler and pipe
+	bar("slots", [x.call(-1.4), at[1] + 4.2, at[2] + 7.0], [x.call(-1.4), at[1] + 4.2, at[2] + 11.6], 1.1, 6)
+	bar("iron", [at[0], at[1] + 2.0, at[2] + 7.0], [at[0], at[1] + 4.0, at[2] + 7.0], 1.6, 6)
+	tank([at[0], at[1] - 4.6, at[2] + 5.4], 3.6, 3.2, "standard cap")
+	box("steel", [at[0] - 1.0, at[0] + 1.0], [at[1] - 5.4, at[1] - 2.6], [at[2] + 4.6, at[2] + 5.4])
+	_piece("Engine", "Turn", [chain_x, shaft[0], shaft[1]], ObjectShape.SPIN, "across", 0.0, 90.0)
+	on = "Engine"
+	bar("steel", [x.call(2.4), shaft[0], shaft[1]], [chain_x, shaft[0], shaft[1]], 1.3, 6)
+	bar("slots", [chain_x - 0.5, shaft[0], shaft[1]], [chain_x + 0.5, shaft[0], shaft[1]], 3.2, 8)
+	on = "Turn"
+	var way := Vector2(to[0] - shaft[0], to[1] - shaft[1])
+	var small := 1.6
+	var lean := asin((wide - small) / way.length())
+	for side: float in [-1.0, 1.0]:                                # the chain, from the one wheel's edge to the other's
+		var n := way.normalized().rotated(side * (0.5 * PI + lean))
+		beam("slots", [chain_x, shaft[0] + small * n.x, shaft[1] + small * n.y], [chain_x, to[0] + wide * n.x, to[1] + wide * n.y], 0.7)
+
+
+## A rack the pinion draws, along y between two places: a bar with teeth on the pinion's side.
+func rack(x: Array, y0: float, y1: float, z: float, teeth: float) -> void:
+	box("steel", x, [y0, y1], [z - 0.5, z + 0.5])
+	var n := int((y1 - y0) / 1.8)
+	for k in n:
+		box("slots", x, [y0 + 1.8 * k + 0.4, y0 + 1.8 * k + 1.2], [minf(z + 0.4 * teeth, z + 0.9 * teeth), maxf(z + 0.4 * teeth, z + 0.9 * teeth)])
+
+
+## A cannon's three clips: `kick` back on its slide; its yokes by how far each goes from fired to cocked; the ratchet's turn as
+## they do; how long the engine takes; the wheel's handles.
+func _cannon_clips(kick: float, home: float, yokes: Dictionary, turn: float, engine: float, seconds: float, handles: int) -> void:
+	var fire := {"Recoil": [[0.0, 0.0], [0.1, kick], [home, 0.0]]}
+	var cock := {"Ratchet": [[0.0, 0.0], [seconds, turn]], "Engine": [[0.0, 0.0], [seconds, engine]]}
+	var haul := {"Ratchet": [[0.0, 0.0]], "Cocking wheel": [[0.0, 0.0]]}
+	for yoke: String in yokes:
+		fire[yoke] = [[0.0, yokes[yoke]], [0.1, 0.0]]
+		cock[yoke] = [[0.0, 0.0], [seconds, yokes[yoke]]]
+		haul[yoke] = [[0.0, 0.0]]
+	for k in HAULS:                                                # a handle at a time, then held by the pawl
+		for t: Array in [[k + 0.6, k + 1.0], [k + 1.0, k + 1.0]]:
+			haul["Ratchet"].append([t[0], turn * t[1] / HAULS])
+			haul["Cocking wheel"].append([t[0], signf(turn) * 360.0 / handles * t[1]])
+			for yoke: String in yokes:
+				haul[yoke].append([t[0], yokes[yoke] * t[1] / HAULS])
+	for clip: Array in [["Fire", home, fire], ["Cock", seconds, cock], ["Cock by hand", float(HAULS), haul]]:
+		_clip(clip[0], clip[1], clip[2])
+		it.clips[-1]["loop"] = false
 
 
 func _cannon_3() -> void:
@@ -74,7 +145,8 @@ func _cannon_3() -> void:
 	it.pieces = []
 	_piece("Turn", "", [0, 0, 0], ObjectShape.HINGE, "up", -30.0, 30.0)
 	_piece("Tilt", "Turn", tr, ObjectShape.HINGE, "across", -20.0, 5.0)
-	_piece("Recoil", "Tilt", [0.0, 0.0, z], ObjectShape.SLIDE, "deep", -2.0, 10.0)
+	_piece("Recoil", "Tilt", [0.0, 0.0, z], ObjectShape.SLIDE, "deep", 0.0, 10.0)
+	_piece("Yoke", "Recoil", [0.0, -10.6, z], ObjectShape.SLIDE, "deep", 0.0, 15.2)
 	it.turns_at = 6.0
 	# the bed: a ring to turn on, an arc for the tail to roll on
 	bar("iron", [0, 0, 0], [0, 0, 1.6], 42.0, 16)
@@ -96,7 +168,7 @@ func _cannon_3() -> void:
 		beam("steel", [s * 9.3, -20.0, 6.0], [s * 9.3, 6.4, 22.6], 2.6)
 		beam("steel", [s * 9.3, 40.0, 6.0], [s * 9.3, 9.6, 22.6], 2.6)
 		box("steel", x, [4.6, 11.4], [6.0, 25.6])
-		bar("iron", [s * 7.4, 8.0, 23.5], [s * 11.6, 8.0, 23.5], 5.4, 10)
+		bar("iron", [s * (8.0 if s > 0.0 else 7.4), 8.0, 23.5], [s * 11.6, 8.0, 23.5], 5.4, 10)
 		bar("iron", [s * 8.4, 42.0, 2.4], [s * 10.2, 42.0, 2.4], 3.2, 10)
 	for y: Array in [[-21.0, -18.0], [24.0, 27.0], [41.0, 44.0]]:
 		box("steel", [-8.4, 8.4], y, [3.0, 6.6])
@@ -106,15 +178,17 @@ func _cannon_3() -> void:
 	beam("iron", [-18.0, 15.0, 3.4], [-18.0, 15.6, 21.0], 2.0)
 	_wheel([-18.0, 17.6, 21.0], 4.0)
 	_hands("Gunner", "Turn", [-22.0, 18.2, 21.0], [-14.0, 18.2, 21.0])
-	cocking_wheel([17.0, 8.0, 23.5], 15.4, 20.2, 12.0, 8.4, 8, 0.0)
+	cocking_wheel([17.0, 8.0, 23.5], 15.4, 20.2, 12.0, 8.4, 8, 0.0, [6.95, 7.75, 2.4], 4.6)
+	box("steel", [9.0, 24.0], [30.0, 41.0], [2.6, 3.4])
+	cocking_engine([19.6, 35.4, 3.4], -1.0, 14.6, [8.0, 23.5], 4.6)
 	bar("steel", [-17.0, 15.0, 9.0], [-10.0, 9.0, 9.0], 1.4, 6)
 	# balls waiting, and fuel
 	box("steel", [-24.0, -11.0], [-6.0, 3.0], [2.8, 6.6])
 	for k in 8:
 		ball("slots", [-22.4 + 2.95 * (k % 4) + 0.9, -3.8 + 2.9 * (k / 4), 7.4], 2.25)
-	tank([15.0, 36.0, 2.8], 7.0, 11.0, "standard cap")
-	bar("steel", [10.4, 38.0, 4.6], [13.0, 37.0, 4.6], 1.0, 6)
-	box("steel", [9.0, 19.6], [31.0, 42.0], [2.6, 3.4])
+	tank([-15.4, 38.4, 2.8], 7.0, 11.0, "standard cap")
+	bar("steel", [-10.4, 38.0, 4.6], [-13.4, 38.2, 4.6], 1.0, 6)
+	box("steel", [-19.6, -9.0], [34.0, 42.6], [2.6, 3.4])
 	on = "Tilt"                                                    # the cradle: two rails, and the buffers under the barrel
 	for s: float in [-1.0, 1.0]:
 		var x := [s * 4.2, s * 6.8]
@@ -138,10 +212,9 @@ func _cannon_3() -> void:
 	for k in 8:
 		var a := TAU * (k + 0.5) / 8.0
 		bar("slots", [5.7 * cos(a), 35.4, z + 5.7 * sin(a)], [5.7 * cos(a), 37.4, z + 5.7 * sin(a)], 1.2, 6)
-	spin("steel", [0, 8.2, z], [0, 2.4, z], 14.0, [[16, 0], [16, 5], [9.4, 16]], 12)            # the bounce chamber
-	bar("steel", [0, 3.0, z], [0, -14.6, z], 7.8, 12)             # the pump
-	for y: float in [-3.0, -9.0]:
-		bar("iron", [0, y, z], [0, y - 1.6, z], 8.8, 12)
+	bar("steel", [0, 8.2, z], [0, 6.6, z], 14.0, 12)              # its other end, and the pump
+	bar("steel", [0, 7.0, z], [0, -14.6, z], 7.8, 12)
+	bar("steel", [0, -12.4, z], [0, -14.2, z], 9.0, 12)
 	box("iron", [-4.8, 4.8], [-21.6, -14.0], [z - 4.8, z + 4.4])                                # the breech
 	box("plastic", [-3.4, 3.4], [-20.8, -14.8], [z + 4.3, z + 5.6])                             # its lid, hinge and handle
 	bar("steel", [-3.8, -14.4, z + 4.8], [3.8, -14.4, z + 4.8], 1.1, 6)
@@ -158,7 +231,11 @@ func _cannon_3() -> void:
 	bar("slots", [0, 10.0, z + 5.0], [0, 10.0, z + 14.0], 4.0, 10)                               # the exhaust
 	bar("slots", [0, 10.0, z + 13.4], [0, 10.0, z + 15.0], 5.0, 10)
 	_outlet("exhaust", [0, 10.0, z + 15.0], "+z")
-	_clip("Fire", 1.6, {"Recoil": [[0.0, 0.0], [0.1, 9.0], [0.4, 4.0], [0.6, 5.0], [0.8, -1.5], [1.2, 0.0]]})
+	on = "Yoke"                                                    # goes with the piston: forward, fired; back, cocked
+	bar("iron", [0, -11.7, z], [0, -9.5, z], 10.4, 12)
+	beam("iron", [4.0, -10.6, z - 2.6], [7.35, -10.6, 27.0], 1.5)
+	rack([6.95, 7.75], -11.4, 11.0, 27.0, -1.0)
+	_cannon_clips(9.0, 1.2, {"Yoke": 15.2}, -rad_to_deg(15.2 / 2.4), -rad_to_deg(15.2 / 2.4) * 4.6 / 1.6, 20.0, 8)
 
 
 func _cannon_7() -> void:
@@ -169,6 +246,8 @@ func _cannon_7() -> void:
 	_piece("Turn", "", [0, 0, 0], ObjectShape.HINGE, "up", -170.0, 170.0)
 	_piece("Tilt", "Turn", [0.0, 0.0, t], ObjectShape.HINGE, "across", -20.0, 5.0)
 	_piece("Recoil", "Tilt", [0.0, 0.0, z], ObjectShape.SLIDE, "deep", 0.0, 5.0)
+	_piece("Rear yoke", "Recoil", [0.0, 40.2, t], ObjectShape.SLIDE, "deep", -8.6, 0.0)
+	_piece("Front yoke", "Recoil", [0.0, -40.2, t], ObjectShape.SLIDE, "deep", 0.0, 8.6)
 	it.turns_at = 4.0
 	bar("iron", [0, 0, 0], [0, 0, 1.8], 92.0, 24)
 	var bolt := ObjectShape._part("cylinder", "slots", [43.6, 0.0, 2.0], [2.0, 2.0, 0.8], [0.0, 0.0, 0.0], 6)
@@ -183,7 +262,7 @@ func _cannon_7() -> void:
 		box("steel", x, [-26.0, 26.0], [4.0, 9.0])
 		beam("steel", [s * 11.2, -24.0, 7.0], [s * 11.2, -4.0, t - 2.0], 3.6)
 		beam("steel", [s * 11.2, 24.0, 7.0], [s * 11.2, 4.0, t - 2.0], 3.6)
-		bar("iron", [s * 8.8, 0, t], [s * 14.0, 0, t], 9.0, 12)
+		bar("iron", [s * 8.8, 0, t], [s * (13.1 if s > 0.0 else 14.0), 0, t], 9.0, 12)
 	for y: Array in [[-26.0, -22.0], [22.0, 26.0]]:
 		box("steel", [-10.0, 10.0], y, [4.0, 8.4])
 	_seat("Gunner", -21.0, 17.0, 14.0)
@@ -192,7 +271,8 @@ func _cannon_7() -> void:
 	_hands("Gunner", "Turn", [-25.0, 10.2, 22.6], [-17.0, 10.2, 22.6])
 	for y: float in [21.0, -21.0]:                                 # a step for its crew: the handle is high for a short one
 		box("steel", [25.0, 34.0], [y - 5.5, y + 5.5], [4.2, 8.4])
-	cocking_wheel([20.5, 0.0, t], 20.0, 25.4, 15.0, 11.4, 10, 8.4)
+	cocking_wheel([20.5, 0.0, t], 20.0, 25.4, 15.0, 11.4, 10, 8.4, [13.3, 14.5, 3.0], 6.0)
+	cocking_engine([11.8, -33.0, 4.4], 1.0, 17.6, [0.0, t], 6.0)
 	# where the loader stands, with the balls
 	box("steel", [10.0, 26.0], [27.0, 36.6], [17.6, 18.6])
 	for q: Array in [[11.0, 28.0], [25.0, 28.0], [11.0, 35.6], [25.0, 35.6]]:
@@ -217,14 +297,13 @@ func _cannon_7() -> void:
 		bar("iron", [0, s * 0.1, t], [0, s * 29.0, t], 13.0, 12)
 		for k in 6:
 			bar("iron", [0, s * (11.0 + 3.0 * k), t], [0, s * (12.4 + 3.0 * k), t], 15.6, 12)
-		spin("steel", [0, s * 28.8, t], [0, s * 34.4, t], 15.0, [[16, 0], [16, 6], [10, 16]], 12)
-		bar("steel", [0, s * 34.0, t], [0, s * 45.0, t], 9.2, 12)
+		bar("steel", [0, s * 28.6, t], [0, s * 30.2, t], 15.0, 12)
+		bar("steel", [0, s * 30.0, t], [0, s * 45.0, t], 9.2, 12)
 		bar("iron", [0, s * 44.6, t], [0, s * 46.6, t], 10.8, 12)
-		bar("iron", [0, s * 37.0, t], [0, s * 38.6, t], 10.4, 12)
 		for side: float in [-1.0, 1.0]:                             # its air, up and along to the breech
 			var x := side * 5.2
-			bar("steel", [side * 3.0, s * 41.8, t + 2.0], [x, s * 41.8, t + 9.6], 3.0, 8)
-			bar("steel", [x, s * 41.8 + s * 1.4, t + 9.4], [x, 22.0 if s < 0.0 else 18.0, t + 9.4], 3.0, 8)
+			bar("steel", [side * 3.0, s * 43.2, t + 2.0], [x, s * 43.2, t + 9.6], 3.0, 8)
+			bar("steel", [x, s * 43.2 + s * 1.4, t + 9.4], [x, 22.0 if s < 0.0 else 18.0, t + 9.4], 3.0, 8)
 			for y: float in [s * 32.0, s * 14.0]:
 				bar("iron", [x, y - 0.8, t + 9.4], [x, y + 0.8, t + 9.4], 4.0, 8)
 	box("iron", [-7.0, 7.0], [12.0, 25.0], [t + 6.8, z + 5.2])    # the breech, its lid open to the loader
@@ -241,7 +320,12 @@ func _cannon_7() -> void:
 	for s: float in [-1.0, 1.0]:                                   # smoke, out at the two ends of the cylinders' stroke
 		bar("slots", [0, s * 26.0, t - 5.0], [0, s * 26.0, t - 9.4], 4.4, 8)
 		_outlet("exhaust", [0, s * 26.0, t - 9.4], "-z")
-	_clip("Fire", 1.2, {"Recoil": [[0.0, 0.0], [0.1, 5.0], [0.8, 0.0]]})
+	for s: float in [1.0, -1.0]:                                   # one with each piston: out, fired; in, cocked. One pinion
+		on = "Rear yoke" if s > 0.0 else "Front yoke"               # draws both, a rack over it and a rack under it
+		bar("iron", [0, s * 39.1, t], [0, s * 41.3, t], 11.6, 12)
+		beam("iron", [5.0, s * 40.2, t], [13.9, s * 40.2, t + s * 3.7], 1.7)
+		rack([13.3, 14.5], minf(s * 41.0, s * -9.0), maxf(s * 41.0, s * -9.0), t + s * 3.7, -s)
+	_cannon_clips(5.0, 0.8, {"Rear yoke": -8.6, "Front yoke": 8.6}, rad_to_deg(8.6 / 3.0), rad_to_deg(8.6 / 3.0) * 6.0 / 1.6, 45.0, 10)
 
 
 ## The air BAR: the BAR's receiver, barrel, lever and tube; a steel air reservoir, a dump valve and a regulator with a dial.

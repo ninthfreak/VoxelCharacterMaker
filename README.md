@@ -47,7 +47,7 @@ against the Python corner by corner.
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
 | One game file per game, a `.chargame` (a ZIP of `game.json` and the game's clips; v31: saved characters, archetypes, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
-| Editor: eight tabs (Clothes, Items, Character, Archetypes, Animations, Blocks, Objects, Misc); smooth shading by default, flat to choose | done |
+| Editor: nine tabs (Clothes, Items, Character, Archetypes, Animations, Blocks, Objects, Engines, Misc); smooth shading by default, flat to choose | done |
 | Blocks for the game's world: a shape in a 1 m cell made of a few parts, on the Blocks tab; seventeen stock shapes, fourteen from PrismCraft; each exported as the `.glb` file the game reads. A block is a bare shape: the game puts a material on it where it places it | done (`core/block_shape.gd`, `core/block_glb.gd`; `docs/NOTES.md` 4zzzzx) |
 | Materials for the blocks: a flat color or a PNG texture, with how the game lays it on (repeat, across blocks or with the block, solid/cutout/see-through, variation, collides); tried on a block with the game's projection (Show on); exported with the shapes in the game's layout (File > Export blocks and objects); textures brought in by file name (Import PNGs, or dropped on the Materials page), Export PNGs; 43 starter textures in every new game, Add starter textures for an older one | done (`core/block_material.gd`, `editor/block_look.gd`; `docs/NOTES.md` 4zzzzy, 4zzzzzzzzzzzzzzz) |
 | Objects in the world (a phone, a car): parts, color roles and palettes in a space 1 to 8 blocks each way, on the Objects tab; each exported as a `.glb` with a `.json` of its size and palettes | done (`core/object_shape.gd`, `core/object_glb.gd`; `docs/NOTES.md` 4zzzzz) |
@@ -67,9 +67,11 @@ against the Python corner by corner.
 | Characters built on another thread while the game goes on: 3 to 5 ms of the main thread a person, where it was about 200 | done (`GameCharacter.setup_later`, `runtime/figure_builder.gd`; `SPEC.md` 9.1) |
 | Held and carried items hung on their bones, one mesh for everybody with the same one; the hands a mesh of their own: about 3 ms to take something, where it was about 28 | done (`GameCharacter.hold`, `hold_later`, `aim_later`, `prepare_holds`; `SPEC.md` 9.1) |
 | Aiming: a rifle in both hands, its stock in the shoulder; a pistol in one, the gun's shoulder toward the target | done (`GameCharacter.aim`; "Aimed in one hand" on the Grip page; `SPEC.md` 7.5) |
+| Engines, each made from a few values (inline, V or flat; 1 to 12 cylinders; bore; push rod, SOHC or DOHC; air or water; fuel; injection or carburetor; on feet or bare), running, on the Engines tab; exported as an object; seven to bring in, in `examples/Engines.chargame` | done (`core/engine_shape.gd`, `editor/engine_panel.gd`; `SPEC.md` 7.16) |
+| Engine mounts in objects (a truck, a pump): each takes engines up to its size (small, medium, large, huge); dragged into place on the Objects tab's Engine page; in the game an engine is asked about, put in, started, stopped, swapped or taken out with one call each, and what it drives goes with it, if it is strong enough. The pump jack has one | done (`runtime/engine_mount.gd`, SPEC 7.16) |
 | Guns that stand in the world: manned by anyone, both hands on the grips at every tilt, aimed at a point at a set speed, a muzzle for each barrel | done (`runtime/mounted_gun.gd`; the Objects tab's Spots and Gun pages; `SPEC.md` 7.10) |
 | Where a shot leaves a gun and where its smoke does, for the game to ask | done (`GameCharacter.points_of`; "Muzzle and exhaust" on the Grip page; `SPEC.md` 7.5) |
-| Items copied from one game file into another, ticked in a list; eighteen guns to bring in, ten held and eight large ones on mounts, in `examples/Guns.chargame` | done (File > Bring in items; `editor/bring_in_dialog.gd`; `SPEC.md` 7.1) |
+| Items copied from one game file into another, ticked in a list; twenty guns to bring in, twelve held and eight large ones on mounts, in `examples/Guns.chargame` | done (File > Bring in items; `editor/bring_in_dialog.gd`; `SPEC.md` 7.1) |
 | What is held in both hands follows what the character does: low across the thighs, on the lap when it sits (or across the chest, or upright), across the chest when it sneaks; aimed as it sits, the waist turns | done (`GameCharacter.set_seated_hold`; the Animations tab's "In both hands"; `SPEC.md` 7.5) |
 | One thing put on or taken off in play, a mask and glasses too, while the walk goes on: 4 to 8 ms of the main thread | done (`GameCharacter.put_on_later`, `take_off_later`, `set_mask_later`, `set_glasses_later`; `SPEC.md` 9.1) |
 | Characters take the game's light: sun, shade, shadows and lamps; the editor and portraits keep the studio light | done (`GameCharacter.world_light`; `SPEC.md` 9.1) |
@@ -245,7 +247,7 @@ items.)
   view: that is a key for it there. Drag a key's diamond to move it in time,
   drag the orange end to change the length; **Play** runs it in the view.
   A clip named **Open** makes it a thing the game can open and close.
-  **Runs by itself** makes the game keep a clip going (the pump jack's).
+  **Runs by itself** makes the game keep a clip going (a mill's).
   A new game starts with a chair, a door and two windows, and a ladder, a fuel
   drum, pipes and a pump jack; for an older game, File > **Bring in items** from
   `examples/Furniture.chargame` and `examples/Works.chargame`.

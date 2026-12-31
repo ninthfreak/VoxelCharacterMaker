@@ -42,6 +42,8 @@ static func run(t: TestReport) -> void:
 	var old := GameFile.from_json(older)
 	t.check(old != null and old.item_ids_made_on(GarmentItem.OBJECT).size() == ObjectShape.STARTERS.size(),
 		"an older file (before version 34) opens with the starter objects")
+	t.check(old.item("pump_jack").to_json() == game.item("pump_jack").to_json() and old.item(StarterWorks.ENGINE) != null,
+		"its pump jack has its engine, the mount where it belongs")
 
 	_pieces(t)
 	_spots(t)
@@ -61,9 +63,9 @@ static func run(t: TestReport) -> void:
 	# written for the game: a .glb and a .json
 	var folder := ProjectSettings.globalize_path(OUT.path_join("objects"))
 	var report := ObjectGlb.export_all(game, folder)
-	t.check((report["written"] as Array).size() == ObjectShape.STARTERS.size() and (report["refused"] as Array).is_empty()
+	t.check((report["written"] as Array).size() == ObjectShape.STARTERS.size() + 1 and FileAccess.file_exists(folder.path_join("single-cylinder.glb")) and (report["refused"] as Array).is_empty()
 		and FileAccess.file_exists(folder.path_join("car.glb")) and FileAccess.file_exists(folder.path_join("car.json")),
-		"Export writes each object as a .glb and a .json, named for its id", str(report["refused"]))
+		"Export writes each object, and the pump jack's engine, as a .glb and a .json, named for its id", str(report["refused"]))
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
 	var read := doc.append_from_file(folder.path_join("car.glb"), state)
@@ -266,7 +268,7 @@ static func _large_guns(t: TestReport) -> void:
 			for piece: String in gun.clips[fire]["keys"]:
 				if (piece.begins_with("Barrel") or piece == "Recoil") and (gun.clips[fire]["keys"][piece] as Array).any(func(k: Array) -> bool: return k[1] > 0.0):
 					kicks += 1
-		if kicks != barrels[id] or not gun.clips[fire]["loop"]:
+		if kicks != barrels[id] or gun.clips[fire]["loop"] == id.begins_with("cannon"):   # a cannon is cocked for each shot
 			wrong.append("%s: %d barrels kick" % [id, kicks])
 		if gun.spots.size() != {"pom_pom": 2, "cannon_3": 3, "cannon_7": 3}.get(id, 1):
 			wrong.append("%s: %d spots" % [id, gun.spots.size()])
@@ -283,12 +285,28 @@ static func _large_guns(t: TestReport) -> void:
 					lowest = minf(lowest, (move * Vector3(flat[k], flat[k + 1], flat[k + 2])).z)
 			if lowest < -0.1:
 				wrong.append("%s at %d degrees: %.1f under the floor" % [id, angle, -lowest])
-		if id.begins_with("cannon"):                               # hauled round by a handle: it looks as it did
-			var cock := ObjectClips.clip_index(gun, "Cock")
-			var keys: Array = gun.clips[cock]["keys"].get("Cocking wheel", []) if cock >= 0 else []
-			if keys.is_empty() or not is_zero_approx(fposmod(360.0, float(keys[-1][1]))):
-				wrong.append("%s: its wheel does not go round by a handle" % id)
+		if id.begins_with("cannon") and not _cocks(gun):
+			wrong.append("%s: is not cocked by its engine and by hand, and left fired by a shot" % id)
 	t.check(wrong.is_empty(), "each fires all its barrels, stays over the floor at every tilt, and has a place for its gunners", str(wrong))
+
+
+## A cannon's clips: "Cock" by its engine, the wheel standing still, and "Cock by hand", the wheel held at a handle at the end,
+## leave every yoke all the way back; "Fire" starts there and leaves it where it rests.
+static func _cocks(gun: GarmentItem) -> bool:
+	var clip := {}
+	for name: String in ["Fire", "Cock", "Cock by hand"]:
+		var at := ObjectClips.clip_index(gun, name)
+		if at < 0 or gun.clips[at]["loop"]:
+			return false
+		clip[name] = gun.clips[at]["keys"]
+	var yokes := gun.pieces.filter(func(p: Dictionary) -> bool: return String(p["name"]).to_lower().ends_with("yoke"))
+	for yoke: Dictionary in yokes:
+		var back: float = yoke["high"] if yoke["high"] > 0.0 else yoke["low"]
+		var ends := func(name: String, k: int) -> float: return clip[name][yoke["name"]][k][1]
+		if not (ends.call("Fire", 0) == back and ends.call("Fire", -1) == 0.0 and ends.call("Cock", -1) == back and ends.call("Cock by hand", -1) == back):
+			return false
+	var hauled: float = clip["Cock by hand"]["Cocking wheel"][-1][1]
+	return not yokes.is_empty() and clip["Cock"].has("Engine") and not clip["Cock"].has("Cocking wheel") and is_zero_approx(fmod(hauled, 6.0))
 
 
 ## Open and closed (Openable), on the door as the game loads it.
@@ -333,9 +351,9 @@ static func _open(t: TestReport) -> void:
 
 
 ## An object written and read back, as the game has it: [its node, its facts], or [].
-static func _as_exported(id: String) -> Array:
+static func _as_exported(id: String, it: GarmentItem = null) -> Array:
 	var folder := ProjectSettings.globalize_path(OUT.path_join(id))
-	ObjectGlb.export(ObjectShape.starter(id), folder)
+	ObjectGlb.export(it if it != null else ObjectShape.starter(id), folder)
 	var file := folder.path_join(ObjectGlb.base_name(id))
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
@@ -349,7 +367,10 @@ static func _as_exported(id: String) -> Array:
 ## what an older file's get.
 static func _runs_and_skins(t: TestReport) -> void:
 	var root := (Engine.get_main_loop() as SceneTree).root
-	var got := _as_exported("pump_jack")
+	var mill := ObjectShape.starter("pump_jack")                # with no engine to turn it, and its clip marked
+	mill.engines = []
+	mill.clips[0]["runs"] = true
+	var got := _as_exported("pump_jack", mill)
 	if got.is_empty():
 		t.check(false, "the pump jack is written and read back")
 		return
@@ -359,7 +380,7 @@ static func _runs_and_skins(t: TestReport) -> void:
 	for k in 2:
 		root.add_child(jacks[k])
 		jacks[k].position.x = 4.0 * k
-		t.check(Running.start(jacks[k], facts), "the pump jack runs by itself")
+		t.check(Running.start(jacks[k], facts), "what is marked so runs by itself")
 		beams.append(jacks[k].find_child("Beam", true, false) as Node3D)
 		(jacks[k].find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer).advance(0.0)
 	t.check(absf(beams[0].rotation.x - beams[1].rotation.x) > 0.02, "two side by side are not in step")
@@ -408,6 +429,7 @@ static func _runs_and_skins(t: TestReport) -> void:
 	old.item("chair").palettes.erase("steel")
 	old.item("door").palettes["oak"]["metal"] = "blue 1"
 	old.item("pump_jack").clips[0]["runs"] = false
+	old.item("pump_jack").engines = []
 	var data := old.to_json()
 	var now := GameFile.from_json(data.duplicate(true))
 	t.check(not now.item("door").palettes.has("steel") and not now.item("pump_jack").clips[0]["runs"], "a file of today keeps what was taken out")

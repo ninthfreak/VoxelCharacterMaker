@@ -46,16 +46,19 @@ static func cleanup() -> void:
 
 
 static func run(t: TestReport, ed: CharacterEditor) -> void:
-	t.group("editor: eight separate tabs")
+	t.group("editor: nine separate tabs")
 	var titles: Array[String] = []
 	for ws in ed.workspaces:
 		titles.append((ws as Workspace).title())
-	t.check_equal(titles, ["Clothes", "Items", "Character", "Archetypes", "Animations", "Blocks", "Objects", "Misc"] as Array[String],
-		"the tabs are Clothes, Items, Character, Archetypes, Animations, Blocks, Objects, Misc")
+	t.check_equal(titles, ["Clothes", "Items", "Character", "Archetypes", "Animations", "Blocks", "Objects", "Engines", "Misc"] as Array[String],
+		"the tabs are Clothes, Items, Character, Archetypes, Animations, Blocks, Objects, Engines, Misc")
 	t.check(not ed.get_tree().auto_accept_quit, "closing the window is routed through the editor, not accepted outright")
 	for ws2 in ed.workspaces:
 		var w: Workspace = ws2
 		ed.show_tab(w.title())
+		if w == ed.engines:
+			t.check(w.view.thing != null and not w.view.lowpoly_rig.visible, "Engines shows the engine alone, with no figure")
+			continue
 		if w == ed.items or w == ed.blocks or w == ed.objects:
 			t.check(w.view.showing_item, "%s shows the item alone, with no figure" % w.title())
 			continue
@@ -434,7 +437,7 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 	for w in ed.workspaces:
 		titles.append((w as Workspace).title())
 	ed.show_tab("Hair")                                  # a tab an older session was left on
-	t.check(titles == (["Clothes", "Items", "Character", "Archetypes", "Animations", "Blocks", "Objects", "Misc"] as Array[String]) and ed._current() == ed.preview
+	t.check(titles == (["Clothes", "Items", "Character", "Archetypes", "Animations", "Blocks", "Objects", "Engines", "Misc"] as Array[String]) and ed._current() == ed.preview
 		and ed.find_children("*", "EyeSetPanel", true, false).is_empty() and ed.game_file.feature_ids("facial_hair").is_empty()
 		and not GarmentItem.FEATURE_SLOTS.has("hair") and not GarmentItem.FEATURE_SLOTS.has("facial_hair")
 		and not SpecialItem.types().has("facial_hair") and not SpecialItem.types().has("hair"),
@@ -2852,27 +2855,27 @@ static func _bring_in(t: TestReport, ed: CharacterEditor) -> void:
 	var before := mine.items.keys()
 	var list := ed.bring_in_list
 	ed.open_to_bring_in(ProjectSettings.globalize_path("res://examples/Guns.chargame"))
-	t.check(list.visible and list.title == "Bring in items from Guns" and list._rows.size() == 19 and list.get_ok_button().disabled,
-		"the nineteen are listed, the held and the large, none ticked, and the button grayed out", "%d" % list._rows.size())
+	t.check(list.visible and list.title == "Bring in items from Guns" and list._rows.size() == 21 and list.get_ok_button().disabled,
+		"the twenty-one are listed, the held and the large, none ticked, and the button grayed out", "%d" % list._rows.size())
 	t.check(list.from.held_ids().all(func(id: String) -> bool: return list.from.item(id).points.has("muzzle")), "each has its muzzle")
 	var section: TreeItem = (list._rows["bar"] as TreeItem).get_parent()
 	_tick(list, section, true)
-	t.check(list.ticked().size() == 10 and list.ok_button_text == "Bring in 10 items", "the section's box ticks all of it")
+	t.check(list.ticked().size() == 12 and list.ok_button_text == "Bring in 12 items", "the section's box ticks all of it")
 	_tick(list, list._rows["bar"], false)
-	t.check(list.ticked().size() == 9 and section.is_indeterminate(0) and not list.get_ok_button().disabled, "one unticked: the section's box says some")
+	t.check(list.ticked().size() == 11 and section.is_indeterminate(0) and not list.get_ok_button().disabled, "one unticked: the section's box says some")
 	list.confirmed.emit()
 	list.hide()
-	t.check(ed.game_file.held_ids().size() == 9 and ed.game_file.item("bar") == null and ed.game_file.item("shotgun") != null
-		and ed.history.undo_label() == "Bring in 9 items" and ed.current_tab_title() == "Items" and ed.items.held.item() != null,
-		"the nine are here, by the ids they had, as one undo step, the first shown on its tab", str(ed.game_file.held_ids()))
+	t.check(ed.game_file.held_ids().size() == 11 and ed.game_file.item("bar") == null and ed.game_file.item("shotgun") != null
+		and ed.history.undo_label() == "Bring in 11 items" and ed.current_tab_title() == "Items" and ed.items.held.item() != null,
+		"the eleven are here, by the ids they had, as one undo step, the first shown on its tab", str(ed.game_file.held_ids()))
 	ed.open_to_bring_in(ProjectSettings.globalize_path("res://examples/Guns.chargame"))
 	t.check(list._rows.keys()[0] == "bar" and list._rows.size() == 10 and list._tree.get_root().get_child(0).get_child(0) == list._rows["bar"]
 		and list._tree.get_root().get_child(0).get_child(1).get_text(0).contains(BringInDialog.HERE_ALREADY),
-		"again: the nine are grayed out, as here already, under the one that is not (and the large guns are there still)",
+		"again: the eleven are grayed out, as here already, under the one that is not (and the large guns are there still)",
 		str(list._rows.keys()))
 	list.hide()
 	ed.undo()
-	t.check(ed.game_file.items.keys() == before, "Ctrl+Z takes the nine back")
+	t.check(ed.game_file.items.keys() == before, "Ctrl+Z takes the eleven back")
 
 	# one of each kind that is not as it is here: a copy beside, nothing of this game's touched
 	var other := GameFile.create_default()
@@ -4093,17 +4096,17 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 		ed.show_tab((ws as Workspace).title())
 		if ed._who_pick.disabled:
 			disabled_on.append((ws as Workspace).title())
-		elif (ws as Workspace) != ed.items and (ws as Workspace) != ed.blocks and (ws as Workspace) != ed.objects:
+		elif (ws as Workspace) != ed.items and (ws as Workspace) != ed.blocks and (ws as Workspace) != ed.objects and (ws as Workspace) != ed.engines:
 			var skin := false
 			for poly in (ws as Workspace).view.lowpoly_rig.figure.polygons:
 				if String(poly["by"]).is_empty() and not bool(poly["hidden"]) and String(poly["piece"]) != LowpolyAssembler.FACE_PIECE:
 					skin = skin or (poly["color"] as Color).is_equal_approx(GameColors.skin_tones(farmer.skin_tone)[1])
 			t.check(skin and (ws as Workspace).view.lowpoly_rig.figure.body_id == "male_heavy",
 				"%s shows the current character (its body, its skin)" % (ws as Workspace).title())
-	t.check(disabled_on == (["Items", "Archetypes", "Blocks", "Objects"] as Array[String])
+	t.check(disabled_on == (["Items", "Archetypes", "Blocks", "Objects", "Engines"] as Array[String])
 		and ed._who_pick.get_item_text(ed._who_pick.selected) == "Farmer",
 		"the selector is grayed out on the Items tab, where an item is shown on its own, and on the Archetypes tab, "
-		+ "where the people are rolled, and on the Blocks and Objects tabs, and nowhere else; it still says who is "
+		+ "where the people are rolled, and on the Blocks, Objects and Engines tabs, and nowhere else; it still says who is "
 		+ "current", str(disabled_on))
 
 	# On the tabs that make parts, another body is a try-on: it changes nothing of the character.
