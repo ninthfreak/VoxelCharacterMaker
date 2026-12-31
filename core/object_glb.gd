@@ -375,7 +375,7 @@ static func facts_of(it: GarmentItem) -> Dictionary:
 		out["engine_mounts"] = mounts_of(it)
 	if it.is_engine():
 		out["engine"] = {"size": EngineShape.size_of(it), "cylinders": int(it.engine["cylinders"]),
-			"power_kw": EngineShape.power_of(it.engine), "rpm": EngineShape.rpm_of(it.engine), "idle_rpm": EngineShape.IDLE * EngineShape.rpm_of(it.engine),
+			"power_kw": EngineShape.power_of(it.engine), "rpm": EngineShape.rpm_of(it.engine), "idle_rpm": EngineShape.idle_of(it.engine),
 			"shaft_up": _r((EngineShape.shaft_of(it).z - (EngineShape.bounds(it)[0] as Vector3).z) * FigureAxes.UNIT)}
 		out["clips"][0]["turns"] = EngineShape.TURNS[EngineShape.CRANK]
 	if not it.finishes.is_empty():

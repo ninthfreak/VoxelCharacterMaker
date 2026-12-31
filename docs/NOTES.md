@@ -7329,6 +7329,8 @@ SPEC.md section 7.16. The owner's revised brief: four sizes, a mount takes its s
 ## Engine power, simple rules (2026-12-31)
 
 SPEC.md section 7.16. For when it is revised:
-- **One power, no torque.** A small high-speed four (18.6 kW at 3700 rpm) turns the pump jack, though at the pump's 900 rpm it would have about 4.5 kW.
-- A DOHC single of 8 cm on Spec gives 4.2 kW, enough for the pump jack: only a plain small single is too weak.
+- **First set by engines of the 1940s, which was wrong** (a V8 of 118 hp). The owner's boards say 30% oxygen, Spec fuel, engines as the peak of
+  technology and cars of 500 hp and more. Read them before giving anything of this world a number.
+- **One power, no torque.** A small, fast engine turns the pump jack if it has the kW, as if it were geared for it: the single of 8 cm (11.1 kW)
+  does, though it is small.
 - An older game's pump jack mount (version 55) needs nothing, so anything turns it.

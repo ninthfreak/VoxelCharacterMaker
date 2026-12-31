@@ -49,12 +49,15 @@ const ROOMS := {"small": {"wide": 0.5, "deep": 0.5, "tall": 0.55, "up": 0.19}, "
 const MOST_TURNS := 1000.0
 const MOST_KW := 5000.0
 ## The power rules (owner, 2026-12: "simple engine power rules. We'll revise them later"): all of them are these numbers.
-## How fast the pistons go at full power, in meters a second (a single is a slow, steady utility motor), times how much its
-## valves let it breathe; and how hard each fuel pushes on them, in bar, over the whole cycle. About what engines of the 1940s did.
-const PISTON_SPEED := {"single": 3.0, "more": 8.0}
-const BREATHING := {"pushrod": 1.0, "sohc": 1.1, "dohc": 1.2}
-const PRESSURE := {"standard": 7.0, "spec": 9.0, "duty": 6.5}
-const IDLE := 0.25                    ## of its full speed
+## The people of this world are the best there are at engines, the air is 30% oxygen (a third more fuel burned to the liter), and Spec is a
+## fuel better than any of ours: engines here match today's best and pass them. Never measure them against the 1940s.
+## How fast the pistons go at full power, in meters a second, by the valves; a single is a slow, steady utility motor, and Duty oil burns
+## slowly: times these. How hard each fuel pushes on the pistons, in bar, over the whole cycle. How fast they go when it idles.
+const PISTON_SPEED := {"pushrod": 17.0, "sohc": 19.0, "dohc": 21.0}
+const SINGLE_SPEED := 0.4
+const DUTY_SPEED := 0.6
+const PRESSURE := {"standard": 13.0, "spec": 16.0, "duty": 14.0}
+const IDLE_SPEED := 2.5
 const HP := 1.341                     ## to a kW
 const OPEN_WHEELS := 9.0              ## cm of bore
 const CRANK := "Crank"
@@ -222,9 +225,23 @@ static func liters(values: Dictionary) -> float:
 	return PI / 4.0 * pow(float(values["bore"]), 3.0) * int(values["cylinders"]) / 1000.0
 
 
-## How fast it turns at full power, in rpm: its stroke is its bore.
+## How fast it turns at full power, in rpm.
 static func rpm_of(values: Dictionary) -> float:
-	var speed: float = PISTON_SPEED["single" if int(values["cylinders"]) == 1 else "more"] * BREATHING[values["valves"]]
+	var speed: float = PISTON_SPEED[values["valves"]]
+	if int(values["cylinders"]) == 1:
+		speed *= SINGLE_SPEED
+	if values["fuel"] == "duty":
+		speed *= DUTY_SPEED
+	return _rpm_at(values, speed)
+
+
+## How fast it turns when it idles, in rpm.
+static func idle_of(values: Dictionary) -> float:
+	return _rpm_at(values, IDLE_SPEED)
+
+
+## The turns a minute that take its pistons at this speed: its stroke is its bore, there and back in a turn.
+static func _rpm_at(values: Dictionary, speed: float) -> float:
 	return snappedf(60.0 * speed / (2.0 * 0.01 * float(values["bore"])), 50.0)
 
 

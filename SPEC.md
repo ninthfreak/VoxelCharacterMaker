@@ -928,7 +928,7 @@ undo. An item is whole in itself, so nothing comes along with it, but for the en
 unless the same ones are here, and the object's row names them. A block's material is not part of the block. Characters,
 archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the twelve held guns
 and the eight large ones with one's charging pod, made by `tools/guns/make_game.gd` from `guns.py`, `mounted.gd` and
-`cannons.gd` in `tools/guns/`; made again after a change there, not edited by hand. `examples/Engines.chargame` holds six
+`cannons.gd` in `tools/guns/`; made again after a change there, not edited by hand. `examples/Engines.chargame` holds seven
 engines (7.16).
 
 **A save never leaves less than was there** (review, 2026-12). An entry that cannot be read (a hand-edited file, a
@@ -2012,7 +2012,7 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
   is an outlet, where the game puts smoke. The belts do not move.
 - **The file holds only the values**, the name, the palettes and the roles' looks (version 53). The parts are made again when it
   is read, so a change to the rule changes every engine. Its color roles are the rule's: they are not added to, renamed or removed.
-- **A new game has one**, the pump jack's. `examples/Engines.chargame` has six to bring in (`tools/engines/make_game.gd`).
+- **A new game has one**, the pump jack's. `examples/Engines.chargame` has seven to bring in (`tools/engines/make_game.gd`).
 - **No Python twin**: it makes no character shape.
 - **Four sizes** (owner, 2026-12-31): small, medium, large, huge. "A small engine goes in anything"; every vehicle takes a medium
   one; only a large chassis takes a large one; huge is for things bigger than vehicles. Motors smaller than that are drawn into
@@ -2046,18 +2046,32 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
   - **In the game** (`runtime/engine_mount.gd`, `EngineMount`, which the game copies in): `put_in`, `fits`, `put`, `gap_under`, `moves` (is it strong enough), `start`,
     `stop`, `take_out`. The engine and what it drives are Godot's own `AnimationPlayer`s at matched speeds. An engine is shown
     turning at 300 rpm at most (faster, spokes seem to go backward); what it drives goes at its true speed.
-  - **The pump jack is the first**: a medium mount, and "Single-cylinder engine" to come with it, both in a new game. 90 turns a
-    stroke, so 900 rpm, all its own engine has, is ten strokes a minute. A pump jack in an older game keeps the engine drawn on it.
+  - **The pump jack is the first**: a medium mount, and "Single-cylinder engine" to come with it, both in a new game. 120 turns a
+    stroke, so 1200 rpm, all its own engine has, is ten strokes a minute. A pump jack in an older game keeps the engine drawn on it.
 - **Power** (owner, 2026-12-31: "Add in simple engine power rules. We'll revise them later"; file version 56). Worked out, never typed; every
   number of it is a constant at the top of `EngineShape`:
-  - **Full speed**: the pistons go 8 m/s, a single's 3 m/s (a slow, steady utility motor); SOHC a tenth faster, DOHC a fifth. The stroke
-    is the bore, so a big engine turns slower.
-  - **Power** in kW = pressure x liters x rpm / 1200. The pressure is the fuel's: Standard 7 bar, Spec 9, Duty oil 6.5. Cooling and feed
+  - **Measured against today's best, never against the 1940s** (owner, 2026-12-31): these people are remarkably good at engines, the air is
+    30% oxygen, and they have Spec. "A ~120HP V8 would be pathetic to them, even a ~120HP I4 would be seen as 'meh.'"
+  - **Full speed**: the pistons go 17 m/s with push-rods, 19 SOHC, 21 DOHC; a single, a steady utility motor, 0.4 times that; on Duty oil 0.6
+    times. The stroke is the bore, so a big engine turns slower. Idling, 2.5 m/s.
+  - **Power** in kW = pressure x liters x rpm / 1200. The pressure is the fuel's: Standard 13 bar, Spec 16, Duty oil 14. Cooling and feed
     change nothing yet.
-  - It comes out about as engines of the 1940s were: a 6.5 cm single 1.8 kW (2 hp), the pump jack's single 3.8 kW (5 hp) at 900 rpm, a V8 of
-    10 cm 88 kW (118 hp), a V12 DOHC of 13 cm on Spec 342 kW (458 hp).
+  - How it comes out, in hp:
+
+    | | push-rod, Standard | DOHC, Spec |
+    |---|---|---|
+    | single, 6.5 cm (0.2 L) | 10 | 15 |
+    | inline 4, 8 cm (1.6 L) | 150 | 227 |
+    | inline 6, 10 cm (4.7 L) | 349 | 531 |
+    | V8, 10 cm (6.3 L) | 465 | 708 |
+    | V12, 13 cm (20.7 L) | 1173 | 1796 |
+
+    On Duty oil: the pump jack's single 15 at 1200 rpm, a truck's inline 6 of 13 cm 381. The owner's notes give a 1.6 L 200 to 240 hp and a riding
+    mower's single 8, and the numbers were set by those. No supercharger or turbo is in it; those are for later.
+  - **The inline six is this world's performance engine**, as the V8 is on Earth (owner, 2026-12-31): the fast one people love and race, with overhead
+    cams. A V8 is there to put a lot of power in a small space, and is normally push-rod. `examples/Engines.chargame` has one of each so.
   - **A mount says what it needs** ("Needs, kW"; 0 is anything). A weaker engine goes in and runs, and what is there does not move. The
-    pump jack needs 3.6: a plain small single is too weak.
+    pump jack needs 10: the small utility engine, 7.4, is too weak.
   - **Speed**: what is driven goes at its clip's own speed, or slower if the engine has not the rpm. A stronger engine does not make it faster.
   - Not in it: torque and gears, weight, fuel used, the power left at part speed.
 - **Not made**: pistons, rods and valves that move (they are inside, and not drawn), an engine that turns wheels, a hood cut open for one, superchargers, two-strokes, opposed pistons, sound.

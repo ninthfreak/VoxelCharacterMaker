@@ -39,7 +39,7 @@ From VoxelCharacterMaker, 2026-12-31. This answers "Engines: what the game needs
 ## The files
 An engine's `.json`:
 ```json
-"engine": {"size": "medium", "cylinders": 1, "power_kw": 3.8, "rpm": 900.0, "idle_rpm": 225.0, "shaft_up": 0.3}
+"engine": {"size": "medium", "cylinders": 1, "power_kw": 11.0, "rpm": 1200.0, "idle_rpm": 750.0, "shaft_up": 0.3}
 ```
 Its clip "Running" has `"turns": 2` (turns of the shaft in one round of the clip). Its outlets have one of kind `shaft`, the node `Shaft`,
 whose -z is the way it points.
@@ -47,7 +47,7 @@ whose -z is the way it points.
 The pump jack's `.json`:
 ```json
 "engine_mounts": [{"name": "Engine", "size": "medium", "on": "", "path": "Engine", "place": [0.0, 0.508333, 2.25],
-  "way": [0.0, 0.0, -1.0], "up": 0.3, "clip": "Pump", "turns": 90.0, "rpm": 900.0, "needs_kw": 3.6, "comes_with": "single-cylinder", "palette": ""}]
+  "way": [0.0, 0.0, -1.0], "up": 0.3, "clip": "Pump", "turns": 120.0, "rpm": 1200.0, "needs_kw": 10.0, "comes_with": "single-cylinder", "palette": ""}]
 ```
 
 ## What is not as you proposed, and why

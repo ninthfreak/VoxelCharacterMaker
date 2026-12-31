@@ -50,17 +50,23 @@ static func run(t: TestReport) -> void:
 		"a mount takes an engine of its own size and any smaller, and none bigger")
 
 	# its power: a few numbers in EngineShape, to be revised; these hold how they should come out, not each number
-	var power := func(values: Dictionary) -> float: return EngineShape.power_of(EngineShape.clean(values))
-	var small_most := 0.0
-	for fuel: String in EngineShape.FUELS:
-		for bore: float in [5.0, 6.5, 8.0]:
-			for valves: String in EngineShape.VALVES if bore < 8.0 else ["pushrod"]:
-				small_most = maxf(small_most, power.call({"bore": bore, "fuel": fuel, "valves": valves}))
-	t.check(small_most < StarterWorks.NEEDS_KW and EngineShape.power_of(single.engine) >= StarterWorks.NEEDS_KW and power.call({"layout": "vee", "cylinders": 8, "bore": 10.0}) > 60.0,
-		"a small push-rod single is too weak for the pump jack, its own engine is not, and a V8 has plenty", "%.1f, %.1f kW" % [small_most, EngineShape.power_of(single.engine)])
-	t.check(power.call({"bore": 13.0}) > power.call({"bore": 10.0}) and power.call({"cylinders": 4}) > power.call({"cylinders": 2})
-		and power.call({"fuel": "spec"}) > power.call({"fuel": "standard"}) and power.call({"valves": "dohc"}) > power.call({"valves": "sohc"}),
+	var hp := func(values: Dictionary) -> float: return EngineShape.power_of(EngineShape.clean(values)) * EngineShape.HP
+	var weak_hp: float = hp.call({"bore": 6.5})
+	t.check(weak_hp > 6.0 and weak_hp / EngineShape.HP < StarterWorks.NEEDS_KW and EngineShape.power_of(single.engine) >= StarterWorks.NEEDS_KW,
+		"a small utility single has about 10 hp, too weak for the pump jack; its own engine is not", "%.1f hp" % weak_hp)
+	var four_hp: float = hp.call({"layout": "inline", "cylinders": 4, "bore": 8.0, "valves": "dohc", "fuel": "spec"})
+	t.check(four_hp >= 200.0 and four_hp <= 240.0, "a 1.6 liter with two cams on Spec has the 200 to 240 hp the owner's notes give", "%.0f hp" % four_hp)
+	t.check(hp.call({"layout": "vee", "cylinders": 8, "bore": 10.0}) > 400.0 and hp.call({"layout": "inline", "cylinders": 6, "bore": 10.0, "valves": "dohc", "fuel": "spec"}) > 500.0,
+		"a plain V8 is as strong as today's, and a fast inline six has more than 500 hp")
+	t.check(hp.call({"bore": 13.0}) > hp.call({"bore": 10.0}) and hp.call({"cylinders": 4}) > hp.call({"cylinders": 2})
+		and hp.call({"fuel": "spec"}) > hp.call({"fuel": "standard"}) and hp.call({"valves": "dohc"}) > hp.call({"valves": "sohc"}),
 		"a bigger bore, more cylinders, Spec fuel and more cams each give more")
+	var idles := true
+	for bore: float in EngineShape.BORES:
+		for fuel: String in EngineShape.FUELS:
+			var one := EngineShape.clean({"bore": bore, "fuel": fuel})
+			idles = idles and EngineShape.idle_of(one) < EngineShape.rpm_of(one) and EngineShape.idle_of(one) > 0.0
+	t.check(idles, "each idles slower than its full speed")
 
 	# in the game file: its values, not its parts
 	var game := GameFile.new()
@@ -100,7 +106,7 @@ static func run(t: TestReport) -> void:
 	scene.free()
 
 	var examples := GameFile.load_from("res://examples/Engines.chargame")
-	t.check(examples != null and examples.item_ids_made_on(GarmentItem.ENGINE).size() == 6, "examples/Engines.chargame has six engines")
+	t.check(examples != null and examples.item_ids_made_on(GarmentItem.ENGINE).size() == 7, "examples/Engines.chargame has seven engines")
 
 
 ## Engines in other objects: linked, saved, brought in, deleted, and run from the exported files as the game does it.
@@ -206,7 +212,7 @@ static func run_linked(t: TestReport) -> void:
 	var jack: Node3D = got[0]
 	(Engine.get_main_loop() as SceneTree).root.add_child(jack)
 	var mount: Dictionary = got[1]["engine_mounts"][0]
-	t.check(mount["size"] == "medium" and mount["comes_with"] == "single-cylinder" and mount["clip"] == "Pump" and mount["turns"] == 90.0 and mount["rpm"] == 900.0 and mount["needs_kw"] == 3.6
+	t.check(mount["size"] == "medium" and mount["comes_with"] == "single-cylinder" and mount["clip"] == "Pump" and mount["turns"] == 120.0 and mount["rpm"] == 1200.0 and mount["needs_kw"] == 10.0
 		and not Running.start(jack, got[1]) and EngineShape.in_room(game.item("pump_jack"), game.item("pump_jack").engines[0]) == 0,
 		"the pump jack has a medium mount, its room clear, an engine to come with it, and does not run by itself", str(mount))
 	var pump := EngineMount.own(jack, "*", "AnimationPlayer")[0] as AnimationPlayer
@@ -216,12 +222,12 @@ static func run_linked(t: TestReport) -> void:
 	motor = EngineMount.own(engine, "*", "AnimationPlayer")[0] as AnimationPlayer
 	EngineMount.start(jack, got[1], 300.0)
 	t.check(pump.is_playing() and motor.is_playing() and is_equal_approx(motor.speed_scale / 1.2 * 2.0 * 60.0, 300.0)
-		and is_equal_approx(pump.speed_scale / StarterWorks.STROKE_TIME * 60.0 * 90.0, 300.0), "with one, 90 turns of the shaft are a stroke of the pump")
-	EngineMount.start(jack, got[1], 1200.0)
-	t.check(is_equal_approx(motor.speed_scale / 1.2 * 2.0 * 60.0, EngineMount.SHOWN_MOST) and is_equal_approx(pump.speed_scale / 6.0, 1200.0 / 90.0 / 60.0),
+		and is_equal_approx(pump.speed_scale / StarterWorks.STROKE_TIME * 60.0 * 120.0, 300.0), "with one, 120 turns of the shaft are a stroke of the pump")
+	EngineMount.start(jack, got[1], 2400.0)
+	t.check(is_equal_approx(motor.speed_scale / 1.2 * 2.0 * 60.0, EngineMount.SHOWN_MOST) and is_equal_approx(pump.speed_scale / 6.0, 2400.0 / 120.0 / 60.0),
 		"faster, the engine is shown turning at 300 rpm, and the pump goes at its true speed")
 	EngineMount.start(jack, got[1])
-	t.check(is_equal_approx(pump.speed_scale, 1.0) and is_equal_approx(EngineMount.speed_at(mount, ObjectGlb.facts_of(EngineShape.make("s", "S", {"bore": 16.0}))), 550.0),
+	t.check(is_equal_approx(pump.speed_scale, 1.0) and is_equal_approx(EngineMount.speed_at(mount, ObjectGlb.facts_of(EngineShape.make("s", "S", {"bore": 16.0, "fuel": "duty"}))), 750.0),
 		"told no speed, the pump goes at its own; an engine that cannot turn that fast turns it slower")
 	EngineMount.stop(jack)
 	t.check(not pump.is_playing() and not motor.is_playing(), "stopped, both stop")
@@ -424,11 +430,11 @@ static func run_page(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(tab.held.item().engines.is_empty() and stage.engine_nodes.is_empty(), "Delete removes the mount")
 	tab.held.select("pump_jack")
 	TestEditor._lay_out(tab)
-	t.check(panel._said.text.begins_with("The engine's room is clear.") and Workspace.option_value(panel._clip) == "Pump" and panel._turns.value == 90.0 and panel._needs.value == 3.6,
+	t.check(panel._said.text.begins_with("The engine's room is clear.") and Workspace.option_value(panel._clip) == "Pump" and panel._turns.value == 120.0 and panel._needs.value == 10.0,
 		"the pump jack's mount drives Pump, and its room is clear")
-	panel._needs.value = 9.0
-	t.check(tab.held.item().engines[0]["needs_kw"] == 9.0 and panel._said.text.contains("too weak"), "told it needs 9 kW, it says its engine is too weak")
-	panel._needs.value = 3.6
+	panel._needs.value = 30.0
+	t.check(tab.held.item().engines[0]["needs_kw"] == 30.0 and panel._said.text.contains("too weak"), "told it needs 30 kW, it says its engine is too weak")
+	panel._needs.value = 10.0
 	tab._clips.refresh()
 	t.check(tab.clip_name == "Pump" and tab._clips._runs.disabled and tab._clips._runs.tooltip_text == ClipsPanel.DRIVEN, "on the Clips page, it cannot run by itself, and says why")
 	tab._clips.rename("Nod")

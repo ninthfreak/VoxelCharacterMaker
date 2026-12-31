@@ -18,8 +18,8 @@ const NAMES := {"ladder": "Ladder", "fuel_drum": "Fuel drum", "pipe": "Pipe", "p
 
 const ENGINE := "single_cylinder"       ## the engine the pump jack comes with: an item of its own (EngineShape)
 const ENGINE_AT := [54.0, 12.2]         ## where the end of its shaft comes ([y, z])
-const SHAFT_TURNS := 90.0               ## of the engine's shaft to a stroke: 900 rpm, all its own engine has, is ten strokes a minute
-const NEEDS_KW := 3.6                   ## more than a plain small single gives, and a little less than its own engine
+const SHAFT_TURNS := 120.0              ## of the engine's shaft to a stroke: 1200 rpm, all its own engine has, is ten strokes a minute
+const NEEDS_KW := 10.0                  ## more than the small utility engine gives (7.4), a little less than its own engine (11)
 const PIPE := 8.0                       ## a pipe's width: 33 cm
 const FLANGE := 12.0                    ## and its flanges'
 const PIPE_UP := 6.0                    ## how high its middle is: the flanges rest on the floor

@@ -232,11 +232,12 @@ hundred times the cost: "I don't want this kind of slip to happen again."
 - **Engines** (owner, 2026-12; SPEC.md section 7.16): an engine is a few values (`GarmentItem.engine`) on an object, made on the
   Engines tab; one rule makes its parts, pieces, clip and exhausts from them (`core/engine_shape.gd`, `EngineShape`), and the
   file holds only the values. A change to how engines look is made in the rule, for every mix of the values (`tests/test_engines.gd`),
-  never on one engine. No Python twin. Six are in `examples/Engines.chargame` (`tools/engines/make_game.gd`). An engine in
+  never on one engine. No Python twin. Seven are in `examples/Engines.chargame` (`tools/engines/make_game.gd`). An engine in
   another object is linked, never copied into it, at a **mount** (`GarmentItem.engines`; the Objects tab's Engine page; `runtime/engine_mount.gd`,
   `EngineMount`, in the game). Four sizes, small, medium, large and huge, worked out from the room an engine takes (`EngineShape.ROOMS`), never
   chosen; a mount takes its own size and any smaller. They meet at the end of the shaft. The clip an engine drives never runs by itself. Its power is worked out by a few constants there, simple on purpose and to be revised
-  (owner, 2026-12); a mount says how much it needs. What looks through an object's nodes in the game uses `EngineMount.own`, so as to leave its
+  (owner, 2026-12), and set against today's best engines, never the 1940s: 30% oxygen, Spec fuel, people remarkably good at engines (the inline six is
+  their performance engine, as the V8 is on Earth; a V8 is normally push-rod, for tight spaces); a mount says how much it needs. What looks through an object's nodes in the game uses `EngineMount.own`, so as to leave its
   engines alone.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
