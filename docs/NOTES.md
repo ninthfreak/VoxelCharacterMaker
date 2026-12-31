@@ -7188,14 +7188,20 @@ people: a road up a 1 m hill, a roof on posts, a ladder on a wall, five drums, a
 
 ## The large guns, step 1: a mock-up (2026-12)
 Five objects, made by `tools/guns/mounted.gd`: the Bam, the 3-, 5- and 9-cylinder radials, the pom-pom. In no game file yet:
-the owner is to see them first. 1,768 to 5,472 triangles; every part closed. The Bam is made of the BAR's own parts, read from
+the owner is to see them first. 1,768 to 5,548 triangles; every part closed. The Bam is made of the BAR's own parts, read from
 `examples/Guns.chargame`. Tried level and tilted with the short feminine and the heavy masculine figure.
 - **A post that slides.** A short figure's eyes are 26 cm lower, so the tripods and the 5-cylinder's post go down as far.
-- **The gunner steps in as the gun tilts up.** Standing still, the hands come 4 to 11 cm short at 35 to 40 degrees up, as the
-  grips swing down and forward; 12 cm nearer, they reach. So step 3 has to move the gunner, not only the arms.
-- **One cylinder straight down on each radial**, so that the gunner sees between the two at the top. The lowest barrel must still
-  clear a one-block wall: on the 3-cylinder the barrels are close to the middle for that. Lowered for a short gunner it does not.
+- **The gunner steps in as the gun tilts up**, as the grips swing down and forward: 12 cm at 35 degrees for the heavy figure,
+  25 for the short one. **Not solved: the 5-cylinder at 40 degrees** wants 33 cm, which puts the feet on its base plate and the
+  hopper in the chest. It needs less tilt, or grips that stay behind. So step 3 has to move the gunner, not only the arms.
+- **The odd cylinder is straight up on each radial** (owner: "so that the firing barrel is on top, in the center. Easier to
+  aim"). It was straight down first, with a gap at the top to look through. Now the gunner looks just over the top cylinder, so
+  the 3-cylinder hangs 22 cm lower than it did and the 5-cylinder 28 cm. Their lowest barrels are under a block's height: they
+  need a gap in a one-block wall. The Bam still fires over one.
+- **Where the barrels are** was tried two ways: at the cylinders' heads, right under the sights (`at_heads`, as it is now), or
+  close round the crank, where the top one is behind its own cylinder and 11 to 23 cm lower.
 - **The 9-cylinder is steered by two handles on the seat's side**, not on the gun: held on the gun, they would swing out of reach.
 - **The pom-pom's cylinder lies across** and is what it tilts about, a crank at each end, the shaft that gears them behind.
-- **Weak spot: tilted steeply, the 9-cylinder's gunner no longer sees through the gap.** The sight goes with the gun, the seat does not.
+- **Weak spot: tilted steeply, a radial's sights leave the gunner's eyes.** They go with the gun, the gunner does not.
+- **Weak spot: a short gunner on the 9-cylinder** has their eyes 11 cm under the sights; the seat should slide up.
 - The hands were found with the arm search the held items use (`HeldItemShape._least`, `_hold_terms`), from a scratch script.
