@@ -157,10 +157,12 @@ func cabin(k: Dictionary) -> void:
 			var g = [pt.call(w0, pv * 0.6), pt.call(w1, pv * 0.6), pt.call(w1, 1.0 - pv), pt.call(w0, 1.0 - pv)]
 			for j in 4: poly([a[j], a[(j + 1) % 4], g[(j + 1) % 4], g[j]], col, f[2])
 			poly(g.map(func(p: Vector3) -> Vector3: return p - f[2] * 0.012), Color(C(k.get("glass", "blue 5")), 0.34), f[2], true)
-func wheel(x: float, y: float, s: float, r: float, w: float, rim: String, knobs = false) -> void:
-	var g = signf(x); var rub = C("warm gray 1").darkened(0.15); var c = P(x, y, s); var ax = Vector3(g, 0, 0); var h = w / 2; var ri = r * 0.6; var rc = C(rim)
-	lathe(c, ax, [[-h, ri], [-h, r * 0.9], [-h * 0.75, r], [h * 0.75, r], [h, r * 0.9], [h, ri], [h - 0.05, ri * 0.92], [h - 0.05, ri * 0.4], [h - 0.01, ri * 0.32], [h - 0.01, 0.0]], [rub, rub, rub.lightened(0.05), rub, rub.lightened(0.09), rc.lightened(0.15), rc, rc.darkened(0.25), rc.lightened(0.1)], 16)
-	for i in 5: var a = TAU * i / 5.0; box(c + ax * (h - 0.047) + Vector3(0, sin(a), cos(a)) * ri * 0.68, Vector3(0.012, ri * 0.2, ri * 0.2), rc.darkened(0.6), Vector3(-rad_to_deg(a), 0, 0))
+## Plain steel wheels, as on the cheapest real car (owner): one pressed disc, round holes near its edge, a raised ring, nuts about the hub.
+func wheel(x: float, y: float, s: float, r: float, w: float, knobs = false) -> void:
+	var g = signf(x); var rub = C("warm gray 1").darkened(0.15); var c = P(x, y, s); var ax = Vector3(g, 0, 0); var h = w / 2; var ri = r * 0.64; var rc = C("cool gray 3")
+	lathe(c, ax, [[-h, ri], [-h, r * 0.9], [-h * 0.75, r], [h * 0.75, r], [h, r * 0.92], [h, ri * 1.02], [h - 0.005, ri * 0.93], [h - 0.05, ri * 0.88], [h - 0.05, ri * 0.62], [h - 0.02, ri * 0.52], [h - 0.045, ri * 0.4], [h - 0.045, ri * 0.2], [h - 0.02, ri * 0.17], [h - 0.02, 0.0]], [rub, rub, rub.lightened(0.05), rub, rub.lightened(0.09), rc.lightened(0.25), rc.darkened(0.3), rc, rc.lightened(0.12), rc.darkened(0.1), rc.darkened(0.12), rc.darkened(0.3), rc.darkened(0.2)], 16)
+	for i in 8: var a = TAU * (i + 0.5) / 8.0; lathe(c + ax * (h - 0.052) + Vector3(0, sin(a), cos(a)) * ri * 0.75, ax, [[0.0, ri * 0.095], [0.008, ri * 0.095], [0.008, 0.0]], [rub, rub], 8)
+	for i in 5: var a = TAU * i / 5.0; box(c + ax * (h - 0.038) + Vector3(0, sin(a), cos(a)) * ri * 0.3, Vector3(0.02, ri * 0.09, ri * 0.09), rc.darkened(0.45), Vector3(-rad_to_deg(a), 0, 0))
 	if knobs:
 		for i in 16: var a = TAU * (i + 0.5) / 16.0; box(c + Vector3(0, sin(a), cos(a)) * r * 0.985, Vector3(w * 0.96, r * 0.07, r * 0.17), rub.lightened(0.03), Vector3(90 - rad_to_deg(a), 0, 0))
 func lamp(x: float, y: float, s: float, r: float, back = false) -> void:

@@ -7354,3 +7354,20 @@ Nothing is built. Vehicles get their own treatment in the editor (owner). The mo
   stay (`lift` in the mock-up's shapes). The truck was deep enough and is as it was.
 - **How the bodies were made**: a side outline, a plan outline and a shoulder line, cut by the wheel arches, with a cabin set on top. 2,500 to 4,000
   triangles each with the frame and wheels, engine not counted. Rough yet: the edges of the arches; no steering wheels or dashboards; the glass is one tint.
+- **Wheels** (owner): "a bit bigger", "all wheels are plain steelies like on real earth", and "wheel size will probably be an option to modify". The mock-ups' wheels
+  are 6 to 10% bigger (the truck's as they were): 59 cm across on the kei, 80 ute, 77 and 79 pony, 86 and 96 muscle, 104 truck; bare steel, a pressed disc
+  with round holes and five nuts.
+
+### The plan for the Vehicles tab (proposed 2026-12-31, not agreed to yet)
+
+- **A vehicle is a few values and one side outline**, as an engine is a few values; the rule makes the rest, and the file keeps no parts. No Python twin.
+- **Frame**: tiny, small, medium, large; each fixes the length between axles, the width between wheels and the biggest engine. No frame maker.
+- **Wheels**: one list of five sizes for all frames (60, 70, 80, 92, 104 cm), front and back apart; road or knobby tires; always steel. The arches follow.
+- **Body**: the same dozen points for every body, dragged in the side view (nose, hood, windshield, roof, back glass, tail, sill). The roof cannot go
+  lower than the heads in the seats. Buttons for the back (closed, ute bed, flatbed), rows of seats, hood (shut, cut open), and trim.
+- **Export**: the frame and the body as separate `.glb` files, so the game can swap bodies; the wheels, front wheels' steering and doors as nodes at their
+  pivots, for Godot's `VehicleBody3D`; the numbers in the `.json` (wheel size, clearance, spring travel, power, weight). How it drives is the game's.
+- **Steps**: 1, the rule, the five vehicles as real files, export, and a drive in a bare Godot scene to prove it. 2, the tab: frame, wheels, body, colors.
+  3, doors that open, seats, steering wheel, dashboard, the low cars' driving pose, hands on the wheel (`HeldItemShape.gripped`). 4, extras: hitch, and things
+  from the Objects tab bolted on (guns, racks, tanks), linked as engines are.
+- **Not in it**: motorcycles, trailers, damage, engine sound, superchargers in the engine maker.
