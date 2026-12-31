@@ -18,7 +18,8 @@ const NAMES := {"ladder": "Ladder", "fuel_drum": "Fuel drum", "pipe": "Pipe", "p
 
 const ENGINE := "single_cylinder"       ## the engine the pump jack comes with: an item of its own (EngineShape)
 const ENGINE_AT := [54.0, 12.2]         ## where the end of its shaft comes ([y, z])
-const SHAFT_TURNS := 60.0               ## of the engine's shaft to a stroke: 600 rpm is ten strokes a minute
+const SHAFT_TURNS := 90.0               ## of the engine's shaft to a stroke: 900 rpm, all its own engine has, is ten strokes a minute
+const NEEDS_KW := 3.6                   ## more than a plain small single gives, and a little less than its own engine
 const PIPE := 8.0                       ## a pipe's width: 33 cm
 const FLANGE := 12.0                    ## and its flanges'
 const PIPE_UP := 6.0                    ## how high its middle is: the flanges rest on the floor
@@ -194,7 +195,7 @@ static func _pump_jack(it: GarmentItem) -> void:
 	guard["points"] = [[4, 0], [12, 0], [16, 2], [16, 14], [12, 16], [4, 16], [0, 14], [0, 2]]
 	it.parts.append(guard)
 	it.engines = [EngineShape.clean_place({"size": "medium", "engine": ENGINE, "place": [0.0, ENGINE_AT[0], ENGINE_AT[1]], "facing": 180.0,
-		"clip": "Pump", "turns": SHAFT_TURNS})]
+		"clip": "Pump", "turns": SHAFT_TURNS, "needs_kw": NEEDS_KW})]
 	# the well: its outlet's flange is a pipe's, at the front face
 	it.parts.append_array([_bar("metal", "cylinder", [0.0, WELL, 0.0], [0.0, WELL, 3.0], 12.0, 12),
 		_bar("metal", "cylinder", [0.0, WELL, 3.0], [0.0, WELL, 19.0], 9.0, 12), _bar("metal", "cylinder", [0.0, WELL, 18.0], [0.0, WELL, 19.6], 11.0, 12),

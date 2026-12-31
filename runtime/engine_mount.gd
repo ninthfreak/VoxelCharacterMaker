@@ -12,8 +12,10 @@ extends RefCounted
 ##   EngineMount.fits(mount, engine_facts)        whether it goes in that mount: one of its size or any smaller one
 ##   EngineMount.put(truck, "Engine", v8, v8_facts, "blue")   this one there, in this palette; what was there is taken away
 ##   EngineMount.gap_under(mount, engine_facts)   how far over the floor it hangs then, in meters: the game's stand is that high
-##   EngineMount.start(truck, facts, 600)         its engines run at that many turns of the shaft a minute, and what they drive
-##                                                goes with them; again, with another speed, to change it
+##   EngineMount.moves(mount, engine_facts)       whether it is strong enough for what is there
+##   EngineMount.start(truck, facts)              its engines run, and what they drive goes with them, at its own speed or as fast as
+##                                                the engine can. One too weak runs, and moves nothing. start(truck, facts, 600)
+##                                                for that many turns of the shaft a minute; again, to change it
 ##   EngineMount.stop(truck)                      stopped where they are, with what they drive
 ##   EngineMount.take_out(truck, "Engine")        out of its place, and given back, stopped (null if there is none)
 ##   EngineMount.engines_in(truck)                their nodes; an engine's "Exhaust" nodes are where its smoke comes out
@@ -47,6 +49,17 @@ static func put_in(object: Node3D, facts: Dictionary, load: Callable) -> Array[N
 static func fits(mount: Dictionary, engine_facts: Dictionary) -> bool:
 	var size := SIZES.find(String(engine_facts.get("engine", {}).get("size", "")))
 	return size >= 0 and size <= SIZES.find(String(mount["size"]))
+
+
+static func moves(mount: Dictionary, engine_facts: Dictionary) -> bool:
+	return float(engine_facts.get("engine", {}).get("power_kw", 0.0)) >= float(mount.get("needs_kw", 0.0))
+
+
+## How fast an engine's shaft goes at a mount, in rpm: as what is there wants, or all the engine has if that is less.
+static func speed_at(mount: Dictionary, engine_facts: Dictionary) -> float:
+	var most := float(engine_facts.get("engine", {}).get("rpm", SHOWN_MOST))
+	var wants := float(mount.get("rpm", 0.0))
+	return minf(most, wants) if wants > 0.0 else most
 
 
 static func gap_under(mount: Dictionary, engine_facts: Dictionary) -> float:
@@ -91,18 +104,20 @@ static func engines_in(object: Node3D) -> Array[Node3D]:
 	return out
 
 
-static func start(object: Node3D, facts: Dictionary, rpm: float, place: String = "") -> void:
+static func start(object: Node3D, facts: Dictionary, rpm: float = 0.0, place: String = "") -> void:
 	for mount: Dictionary in facts.get("engine_mounts", []):
 		var at := _place(object, String(mount["name"]))
 		var engine := _engine_at(at)
 		if engine == null or not place in ["", String(mount["name"])]:
 			continue
-		for clip: Dictionary in engine.get_meta(_FACTS).get("clips", []):
+		var its: Dictionary = engine.get_meta(_FACTS)
+		var speed := rpm if rpm > 0.0 else speed_at(mount, its)
+		for clip: Dictionary in its.get("clips", []):
 			if clip.has("turns"):
-				_play(engine, String(clip["name"]), minf(rpm, SHOWN_MOST) / float(clip["turns"]))
+				_play(engine, String(clip["name"]), minf(speed, SHOWN_MOST) / float(clip["turns"]))
 		var driven := String(mount["clip"])
-		if not driven.is_empty():
-			_play(object, driven, rpm / float(mount["turns"]))
+		if not driven.is_empty() and moves(mount, its):
+			_play(object, driven, speed / float(mount["turns"]))
 			at.set_meta(_DRIVES, driven)
 
 

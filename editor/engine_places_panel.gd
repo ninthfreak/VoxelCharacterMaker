@@ -23,6 +23,8 @@ const FACES := [["Front", 180.0], ["Left", 270.0], ["Back", 0.0], ["Right", 90.0
 const CLIP_TIP := "The clip the engine turns. It goes only while an engine runs here."
 const NO_CLIP := "(nothing)"
 const TURNS_TIP := "How many turns of the shaft one round of that clip takes. More is slower."
+const NEEDS_TIP := "The power it takes to move what is there. A weaker engine runs, and moves nothing. 1 kW is 1.34 hp."
+const TOO_WEAK := "%s gives %s kW: too weak for this mount."
 const TOO_BIG := "%s is %s: too big for this mount."
 
 var _list: ItemList = null
@@ -35,6 +37,7 @@ var _faces: Array[Button] = []
 var _sizes: Array[Button] = []
 var _clip: OptionButton = null
 var _turns: SpinBox = null
+var _needs: SpinBox = null
 var _place: Array[SpinBox] = []
 var _said: Label = null
 
@@ -67,6 +70,10 @@ func _build() -> void:
 	_turns.max_value = EngineShape.MOST_TURNS
 	_turns.step = 0.1
 	_turns.value_changed.connect(func(value: float) -> void: set_value("turns", value, "Set shaft turns of %s", true))
+	_needs = labeled(box, "Needs, kW", SpinBox.new()) as SpinBox
+	_needs.max_value = EngineShape.MOST_KW
+	_needs.step = 0.1
+	_needs.value_changed.connect(func(value: float) -> void: set_value("needs_kw", snappedf(value, 0.1), "Set power %s needs", true))
 	_place = triple(box, "Place", ["x ", "y ", "z "], -240.0, 240.0, 0.001, 0.25, "", func(values: Array) -> void:
 		set_value("place", values, "Move %s", true))
 	_said = hint(box, NONE)
@@ -190,6 +197,9 @@ func refresh() -> void:
 	_turns.editable = has and not String(one["clip"]).is_empty()
 	_turns.tooltip_text = TURNS_TIP if _turns.editable else (NONE if not has else "Choose what it drives first.")
 	_turns.value = float(one["turns"]) if has else 1.0
+	_needs.editable = has
+	_needs.tooltip_text = NEEDS_TIP if has else NONE
+	_needs.value = float(one["needs_kw"]) if has else 0.0
 	for menu: Array in [[_engine, ENGINE_TIP], [_with, WITH_TIP], [_palette, PALETTE_TIP], [_clip, CLIP_TIP]]:
 		(menu[0] as OptionButton).disabled = not has or (menu[0] == _palette and engine == null)
 		(menu[0] as OptionButton).tooltip_text = NONE if not has else (EMPTY_SAID if (menu[0] as OptionButton).disabled else String(menu[1]))
@@ -210,10 +220,12 @@ func refresh() -> void:
 func _say(it: GarmentItem, one: Dictionary, engine: GarmentItem) -> String:
 	if engine != null and not EngineShape.takes(one, engine):
 		return _too_big(engine)
+	if engine != null and not EngineShape.moves(one, engine):
+		return TOO_WEAK % [engine.name, String.num(EngineShape.power_of(engine.engine), 1)]
 	var n := EngineShape.in_room(it, one)
 	if n > 0:
 		return "%d of the object's parts %s in the engine's room (the blue box)." % [n, "is" if n == 1 else "are"]
-	return "The engine's room is clear. " + (EnginePanel.said_of(engine) if engine != null else EMPTY_SAID)
+	return "The engine's room is clear. " + (EnginePanel.power_said(engine) if engine != null else EMPTY_SAID)
 
 
 static func _too_big(engine: GarmentItem) -> String:

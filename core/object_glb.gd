@@ -328,8 +328,9 @@ static func outlets_of(it: GarmentItem) -> Array:
 
 ## What the .json says of each mount for an engine (EngineMount): its name, the biggest size it takes, what it moves with, its
 ## node's path, where the end of an engine's shaft comes and which way it points (Godot's axes, meters, from the object's
-## origin, at rest), how high that is over what the engine stands on, the clip the engine drives ("": none) and how many turns
-## of the shaft one round of it takes, and the engine it comes with: its file in the same folder, without its ending ("": none),
+## origin, at rest), how high that is over what the engine stands on, the clip the engine drives ("": none) how many turns
+## of the shaft one round of it takes, how fast the shaft goes when that clip goes at its own speed ("rpm"; 0: no clip), the
+## power it needs, and the engine it comes with: its file in the same folder, without its ending ("": none),
 ## and which of its palettes it is in ("": its first).
 static func mounts_of(it: GarmentItem) -> Array:
 	var out: Array = []
@@ -338,11 +339,13 @@ static func mounts_of(it: GarmentItem) -> Array:
 	for i in it.engines.size():
 		var mount: Dictionary = it.engines[i]
 		var on := String(mount["on"])
+		var clip := ObjectClips.clip_index(it, String(mount["clip"]))
 		out.append({"name": names[i], "size": String(mount["size"]), "on": on,
 			"path": names[i] if on.is_empty() else String(paths[on]) + "/" + names[i],
 			"place": _three(to_godot(ObjectShape.place_of(mount))),
 			"way": _three(Basis(Vector3.UP, deg_to_rad(float(mount["facing"]))) * Vector3(0, 0, 1)),
 			"up": EngineShape.ROOMS[mount["size"]]["up"], "clip": String(mount["clip"]), "turns": _r(float(mount["turns"])),
+			"rpm": 0.0 if clip < 0 else _r(60.0 * float(mount["turns"]) / float(it.clips[clip]["length"])), "needs_kw": float(mount["needs_kw"]),
 			"comes_with": base_name(String(mount["engine"])), "palette": String(mount["palette"])})
 	return out
 
@@ -372,6 +375,7 @@ static func facts_of(it: GarmentItem) -> Dictionary:
 		out["engine_mounts"] = mounts_of(it)
 	if it.is_engine():
 		out["engine"] = {"size": EngineShape.size_of(it), "cylinders": int(it.engine["cylinders"]),
+			"power_kw": EngineShape.power_of(it.engine), "rpm": EngineShape.rpm_of(it.engine), "idle_rpm": EngineShape.IDLE * EngineShape.rpm_of(it.engine),
 			"shaft_up": _r((EngineShape.shaft_of(it).z - (EngineShape.bounds(it)[0] as Vector3).z) * FigureAxes.UNIT)}
 		out["clips"][0]["turns"] = EngineShape.TURNS[EngineShape.CRANK]
 	if not it.finishes.is_empty():

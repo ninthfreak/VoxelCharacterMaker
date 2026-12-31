@@ -235,7 +235,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   never on one engine. No Python twin. Six are in `examples/Engines.chargame` (`tools/engines/make_game.gd`). An engine in
   another object is linked, never copied into it, at a **mount** (`GarmentItem.engines`; the Objects tab's Engine page; `runtime/engine_mount.gd`,
   `EngineMount`, in the game). Four sizes, small, medium, large and huge, worked out from the room an engine takes (`EngineShape.ROOMS`), never
-  chosen; a mount takes its own size and any smaller. They meet at the end of the shaft. The clip an engine drives never runs by itself. What looks through an object's nodes in the game uses `EngineMount.own`, so as to leave its
+  chosen; a mount takes its own size and any smaller. They meet at the end of the shaft. The clip an engine drives never runs by itself. Its power is worked out by a few constants there, simple on purpose and to be revised
+  (owner, 2026-12); a mount says how much it needs. What looks through an object's nodes in the game uses `EngineMount.own`, so as to leave its
   engines alone.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called

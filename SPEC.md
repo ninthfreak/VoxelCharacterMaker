@@ -2043,12 +2043,23 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
   - **An engine deleted leaves an empty mount**, and the Engines tab asks first, naming what it is in.
   - **Exported** as an empty node, facing out along the shaft, and in the `.json` as `engine_mounts`. An engine's own `.json` has
     `engine` (its size, how high its shaft is, its cylinders). The engine is its own file, so the game can swap it.
-  - **In the game** (`runtime/engine_mount.gd`, `EngineMount`, which the game copies in): `put_in`, `fits`, `put`, `gap_under`, `start` at a speed in rpm,
+  - **In the game** (`runtime/engine_mount.gd`, `EngineMount`, which the game copies in): `put_in`, `fits`, `put`, `gap_under`, `moves` (is it strong enough), `start`,
     `stop`, `take_out`. The engine and what it drives are Godot's own `AnimationPlayer`s at matched speeds. An engine is shown
     turning at 300 rpm at most (faster, spokes seem to go backward); what it drives goes at its true speed.
-  - **The pump jack is the first**: a medium mount, and "Single-cylinder engine" to come with it, both in a new game. 60 turns a
-    stroke, so 600 rpm is ten strokes a minute. A pump jack in an older game keeps the engine drawn on it.
-- **Next**: power worked out from the values, and what a mount needs, so that a small engine fits the pump jack and cannot turn it.
+  - **The pump jack is the first**: a medium mount, and "Single-cylinder engine" to come with it, both in a new game. 90 turns a
+    stroke, so 900 rpm, all its own engine has, is ten strokes a minute. A pump jack in an older game keeps the engine drawn on it.
+- **Power** (owner, 2026-12-31: "Add in simple engine power rules. We'll revise them later"; file version 56). Worked out, never typed; every
+  number of it is a constant at the top of `EngineShape`:
+  - **Full speed**: the pistons go 8 m/s, a single's 3 m/s (a slow, steady utility motor); SOHC a tenth faster, DOHC a fifth. The stroke
+    is the bore, so a big engine turns slower.
+  - **Power** in kW = pressure x liters x rpm / 1200. The pressure is the fuel's: Standard 7 bar, Spec 9, Duty oil 6.5. Cooling and feed
+    change nothing yet.
+  - It comes out about as engines of the 1940s were: a 6.5 cm single 1.8 kW (2 hp), the pump jack's single 3.8 kW (5 hp) at 900 rpm, a V8 of
+    10 cm 88 kW (118 hp), a V12 DOHC of 13 cm on Spec 342 kW (458 hp).
+  - **A mount says what it needs** ("Needs, kW"; 0 is anything). A weaker engine goes in and runs, and what is there does not move. The
+    pump jack needs 3.6: a plain small single is too weak.
+  - **Speed**: what is driven goes at its clip's own speed, or slower if the engine has not the rpm. A stronger engine does not make it faster.
+  - Not in it: torque and gears, weight, fuel used, the power left at part speed.
 - **Not made**: pistons, rods and valves that move (they are inside, and not drawn), an engine that turns wheels, a hood cut open for one, superchargers, two-strokes, opposed pistons, sound.
 
 ---

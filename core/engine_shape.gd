@@ -47,6 +47,15 @@ const SIZE_LABELS := {"small": "Small", "medium": "Medium", "large": "Large", "h
 const ROOMS := {"small": {"wide": 0.5, "deep": 0.5, "tall": 0.55, "up": 0.19}, "medium": {"wide": 0.8, "deep": 1.2, "tall": 0.9, "up": 0.3},
 	"large": {"wide": 1.4, "deep": 2.2, "tall": 1.5, "up": 0.6}, "huge": {"wide": 2.0, "deep": 4.0, "tall": 3.0, "up": 0.9}}
 const MOST_TURNS := 1000.0
+const MOST_KW := 5000.0
+## The power rules (owner, 2026-12: "simple engine power rules. We'll revise them later"): all of them are these numbers.
+## How fast the pistons go at full power, in meters a second (a single is a slow, steady utility motor), times how much its
+## valves let it breathe; and how hard each fuel pushes on them, in bar, over the whole cycle. About what engines of the 1940s did.
+const PISTON_SPEED := {"single": 3.0, "more": 8.0}
+const BREATHING := {"pushrod": 1.0, "sohc": 1.1, "dohc": 1.2}
+const PRESSURE := {"standard": 7.0, "spec": 9.0, "duty": 6.5}
+const IDLE := 0.25                    ## of its full speed
+const HP := 1.341                     ## to a kW
 const OPEN_WHEELS := 9.0              ## cm of bore
 const CRANK := "Crank"
 const FAN := "Fan"
@@ -115,14 +124,15 @@ static func nearest(list: Array, to: float) -> Variant:
 ## A mount in an object (GarmentItem.engines), as the file keeps it, whatever was read: the biggest size it takes, the engine it
 ## comes with ("": none), in which of its palettes ("": its first), the piece it is on ("": the body), where the end of an
 ## engine's shaft comes, in the figure's units, which way the engine's front goes, by quarter turns (as a spot's facing: the
-## shaft points the other way), which of the object's clips the engine drives ("": none), and how many turns of the shaft one
-## round of that clip takes.
+## shaft points the other way), which of the object's clips the engine drives ("": none), how many turns of the shaft one
+## round of that clip takes, and how much power it takes to move it.
 static func clean_place(raw: Dictionary) -> Dictionary:
 	var size := String(raw.get("size", ""))
 	return {"size": size if size in SIZES else "medium", "engine": String(raw.get("engine", "")), "palette": String(raw.get("palette", "")),
 		"on": String(raw.get("on", "")), "place": HeldItemShape._numbers(raw.get("place"), [0.0, 0.0, 0.0]),
 		"facing": ObjectShape.wrap_facing(snappedf(ObjectShape._number(raw.get("facing"), 0.0), 90.0)), "clip": String(raw.get("clip", "")),
-		"turns": clampf(ObjectShape._number(raw.get("turns"), 1.0), 0.1, MOST_TURNS)}
+		"turns": clampf(ObjectShape._number(raw.get("turns"), 1.0), 0.1, MOST_TURNS),
+		"needs_kw": snappedf(clampf(ObjectShape._number(raw.get("needs_kw"), 0.0), 0.0, MOST_KW), 0.1)}
 
 
 ## Set an object's mounts right: a clip is driven by one of them, goes round and round, and does not run by itself.
@@ -210,6 +220,22 @@ static func place_names(it: GarmentItem) -> Array[String]:
 ## What it sweeps, in liters: its stroke is its bore.
 static func liters(values: Dictionary) -> float:
 	return PI / 4.0 * pow(float(values["bore"]), 3.0) * int(values["cylinders"]) / 1000.0
+
+
+## How fast it turns at full power, in rpm: its stroke is its bore.
+static func rpm_of(values: Dictionary) -> float:
+	var speed: float = PISTON_SPEED["single" if int(values["cylinders"]) == 1 else "more"] * BREATHING[values["valves"]]
+	return snappedf(60.0 * speed / (2.0 * 0.01 * float(values["bore"])), 50.0)
+
+
+## Its full power, in kW: a four-stroke fills every other turn.
+static func power_of(values: Dictionary) -> float:
+	return snappedf(PRESSURE[values["fuel"]] * liters(values) * rpm_of(values) / 1200.0, 0.1)
+
+
+## Whether an engine is strong enough for what a mount moves.
+static func moves(mount: Dictionary, engine: GarmentItem) -> bool:
+	return power_of(engine.engine) >= float(mount["needs_kw"])
 
 
 ## How wide, long and tall it is, in the figure's units: [lowest corner, highest corner].

@@ -7325,3 +7325,10 @@ SPEC.md section 7.16. The owner's revised brief: four sizes, a mount takes its s
 - Weak spots: a single of 16 cm is huge, as it is 2 cm too tall for large. The pump does not move in the editor's Engine page (it does on Clips). A
   mount's name in the game is "Engine", "Engine 2"; it cannot be given another. What moves is checked against the room at rest only. The
   cannons' cocking engines are still drawn on them.
+
+## Engine power, simple rules (2026-12-31)
+
+SPEC.md section 7.16. For when it is revised:
+- **One power, no torque.** A small high-speed four (18.6 kW at 3700 rpm) turns the pump jack, though at the pump's 900 rpm it would have about 4.5 kW.
+- A DOHC single of 8 cm on Spec gives 4.2 kW, enough for the pump jack: only a plain small single is too weak.
+- An older game's pump jack mount (version 55) needs nothing, so anything turns it.
