@@ -51,7 +51,6 @@ static func run(t: TestReport) -> void:
 	_large_guns(t)
 	_open(t)
 	_runs_and_skins(t)
-	_hose(t)
 
 	# a part standing out of its space is said, not refused
 	var phone := ObjectShape.starter("telephone")
@@ -413,6 +412,12 @@ static func _runs_and_skins(t: TestReport) -> void:
 	now = GameFile.from_json(data)
 	t.check(now.item("door").palettes.has("steel") and now.item("door").palettes["oak"]["metal"] == "blue 1" and now.item("pump_jack").clips[0]["runs"],
 		"an older file's door gets the skins and keeps its own; its pump jack runs")
+
+
+## What needs the scene running.
+static func run_live(t: TestReport) -> void:
+	t.group("objects: the air hose")
+	_hose(t)
 
 
 ## The air BAR's hose (AirHose): from coupling to coupling, on the floor and never under it, the same however the gun turns.
@@ -955,7 +960,7 @@ static func _clips_tab(t: TestReport, ed: CharacterEditor) -> void:
 		"its end dragged on the timeline: 2.4 seconds", str(tab.chosen_clip()["length"]))
 	(panel._delete as Button).pressed.emit()
 	t.check(it.clips.size() == 2 and tab.clip_name == "Turn left", "Delete clip takes it away")
-	for _k in 5:                                         # the clip deleted, its end, its loop, its key, itself
+	for _k in 9:                                         # the clip deleted, its end, its loop and running by itself, its key, itself
 		ed.undo()
 	t.check(tab.held.item().clips.size() == 2 and tab.clip_name == "Turn left",
 		"undone, the car has its two clips again; the one chosen stays chosen", tab.clip_name)

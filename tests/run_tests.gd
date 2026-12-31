@@ -91,6 +91,7 @@ func _process(_delta: float) -> bool:
 	if _frame == 1:
 		TestNative.run_live(_report)
 		TestMountedGuns.run_live(_report)
+		TestObjects.run_live(_report)
 		TestRough.run(_report)
 		var compiled := (TestEditor as Script).get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "make")
 		if not compiled:                                    # it did not compile: say so and stop, rather than loop
