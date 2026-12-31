@@ -2078,8 +2078,8 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
 
 ### 7.17 Vehicles (owner, 2026-12-31)
 
-"They'll be a major part of the game, and need their own treatment in the editor." Built in four steps; **step 1 is built**: the rule, five
-vehicles as files, export, and Godot's own vehicle to drive them by. There is no tab yet (step 2). Step 3: doors that open, steering wheels,
+"They'll be a major part of the game, and need their own treatment in the editor." Built in four steps; **the first two are built**: the rule, five
+vehicles as files, export, and Godot's own vehicle to drive them by; and the Vehicles tab (section 8). Step 3: doors that open, steering wheels,
 dashboards, the low cars' driving pose, hands on the wheel. Step 4: a hitch, and things from the Objects tab bolted on.
 
 - **Body on frame** (owner). Four frames: tiny (two seats), small, medium, large. A frame sets how far apart the axles are (2.0, 2.5, 2.8, 3.9 m), how
@@ -2091,6 +2091,10 @@ dashboards, the low cars' driving pose, hands on the wheel. Step 4: a hitch, and
     1.15 m long or more); hood (shut, scoop, open); sides (plain, hips); wheel arches; bumpers; face; stripe; exhaust; an extra (roll bar, spoiler).
   - **The outline** is eight points, in meters back from the front axle and over the frame: nose, hood, cowl, the roof's front and back, deck, tail, sill.
     A point where there is no room for the wheels or the heads is put where there is (`settled`), and the file keeps where the person had it.
+    On another frame the outline behind the front axle is as much longer or shorter as the frame; a bed in place of a closed back starts 1.3 m long
+    (`with`).
+  - **On the tiny frame** the engine is behind the two seats. A bed's floor is 46 cm over the frame there, over an engine as tall as an inline
+    four of 8 cm; a taller one comes through it, and the tab says by how much.
 - **Wheels** are plain steelies (owner), five sizes for every frame: 60, 70, 80, 92, 104 cm; road or knobby tires, wide or not.
 - **Seats** go where the roof is, 77 cm apart at least: heads are up to 78 cm wide, with a bob. Where the roof is too low to sit upright under, the seats
   lean back 17 degrees (the `.json` says so).
@@ -2202,6 +2206,13 @@ Features (roughly in priority order):
   too. Left out of PrismCraft's: its view cube and axis overlay (this editor's view buttons, 1 to 6, and the
   chosen part's axes do it), its mirror buttons (a part has the Mirror box), its lighting preview (Show on does
   that), and its right-drag to turn the view (a drag on empty space turns it here, on every tab).
+- **Vehicles are made on the Vehicles tab** (`editor/workspaces/vehicles_workspace.gd`, `editor/vehicle_panel.gd`; 7.17). New asks which of five to
+  start from. The Vehicle page has the frame, the ride, the wheels and the engine (the Engines tab's own, linked; one too big is grayed); the
+  Body page the rest. **The body is shaped by hand**: on the Body page the outline's eight points are dots over the view (`editor/outline_handles.gd`), dragged
+  from any side, easiest from the left or right; what is dragged stops where the heads, the wheels or the glass need the room, and says so by the pointer. A
+  drag is one step to undo, and Esc gives it up. A choice that would do nothing (a spoiler on a bed) is grayed and says why. In the seats is the character
+  chosen, in the body and head of the bar, so any body can be tried in it; People and Body can be hidden, the frame shown alone. The page says when the engine
+  comes through the hood.
 - **Engines are made on the Engines tab** (`editor/workspaces/engines_workspace.gd`, `editor/engine_panel.gd`; 7.16): the list,
   then a row of buttons for each value, one click and one undo each; a choice that does not go with the others is grayed out and
   says why. A line says what it is, its liters and its size in cm. The view shows the engine as the game gets it, on a floor of 1 m

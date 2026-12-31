@@ -29,6 +29,11 @@ static func make(it: GarmentItem, palette: String) -> Node3D:
 	var node := ObjectGlb.scene_of(it)
 	node.set_meta(BOUNDS, bounds_of(it))
 	node.set_meta(SHAFT, ObjectGlb.to_godot(EngineShape.shaft_of(it)))
+	return painted(node, it, palette)
+
+
+## A node of ObjectGlb's in the editor's light, in one of its item's palettes (a vehicle's too: the Vehicles tab).
+static func painted(node: Node3D, it: GarmentItem, palette: String) -> Node3D:
 	var colors: Dictionary = it.palettes.get(palette, it.palettes.get(it.first_palette(), {}))
 	var made := {}
 	for found: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):

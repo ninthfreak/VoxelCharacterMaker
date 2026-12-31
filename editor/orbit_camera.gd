@@ -15,6 +15,9 @@ extends Camera3D
 ## in TinkerCAD's flat view or Blender's and Godot's numbered views. Turning the view by hand goes back to
 ## perspective; the 3/4 view is always in perspective.
 
+## It looks from somewhere else now, or nearer.
+signal looked
+
 const ORBIT_SPEED := 0.6
 const PAN_SPEED := 0.0025
 const ZOOM_STEP := 1.12
@@ -175,6 +178,7 @@ func _apply() -> void:
 		size = 2.0 * distance * tan(deg_to_rad(fov) * 0.5)      # as much in view as the same distance in perspective
 	position = target + offset * (maxf(distance, FLAT_BACK) if is_flat else distance)
 	look_at(target, Vector3.UP)
+	looked.emit()
 
 
 func handle_input(event: InputEvent) -> bool:

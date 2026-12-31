@@ -145,7 +145,7 @@ static func _why_not(it: GarmentItem, key: String, value: Variant) -> String:
 static func used_in(game: GameFile, id: String) -> String:
 	var ids := game.objects_with(id)
 	if ids.is_empty():
-		return "In no object yet: the Objects tab's Engine page has the mounts."
+		return "In nothing yet: a vehicle takes one, or a mount on the Objects tab's Engine page."
 	var names := ids.slice(0, 3).map(func(one: String) -> String: return game.item(one).name)
 	return "In %s%s: a change here changes it there." % [", ".join(names), "" if ids.size() <= 3 else " and %d more" % (ids.size() - 3)]
 

@@ -50,12 +50,15 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	var titles: Array[String] = []
 	for ws in ed.workspaces:
 		titles.append((ws as Workspace).title())
-	t.check_equal(titles, ["Clothes", "Items", "Character", "Archetypes", "Animations", "Blocks", "Objects", "Engines", "Misc"] as Array[String],
-		"the tabs are Clothes, Items, Character, Archetypes, Animations, Blocks, Objects, Engines, Misc")
+	t.check_equal(titles, ["Clothes", "Items", "Character", "Archetypes", "Animations", "Blocks", "Objects", "Engines", "Vehicles", "Misc"] as Array[String],
+		"the tabs are Clothes, Items, Character, Archetypes, Animations, Blocks, Objects, Engines, Vehicles, Misc")
 	t.check(not ed.get_tree().auto_accept_quit, "closing the window is routed through the editor, not accepted outright")
 	for ws2 in ed.workspaces:
 		var w: Workspace = ws2
 		ed.show_tab(w.title())
+		if w == ed.vehicles:
+			t.check(w.view.thing != null and not w.view.lowpoly_rig.visible, "Vehicles shows its floor, with no figure standing")
+			continue
 		if w == ed.engines:
 			t.check(w.view.thing != null and not w.view.lowpoly_rig.visible, "Engines shows the engine alone, with no figure")
 			continue
@@ -437,7 +440,7 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 	for w in ed.workspaces:
 		titles.append((w as Workspace).title())
 	ed.show_tab("Hair")                                  # a tab an older session was left on
-	t.check(titles == (["Clothes", "Items", "Character", "Archetypes", "Animations", "Blocks", "Objects", "Engines", "Misc"] as Array[String]) and ed._current() == ed.preview
+	t.check(titles == (["Clothes", "Items", "Character", "Archetypes", "Animations", "Blocks", "Objects", "Engines", "Vehicles", "Misc"] as Array[String]) and ed._current() == ed.preview
 		and ed.find_children("*", "EyeSetPanel", true, false).is_empty() and ed.game_file.feature_ids("facial_hair").is_empty()
 		and not GarmentItem.FEATURE_SLOTS.has("hair") and not GarmentItem.FEATURE_SLOTS.has("facial_hair")
 		and not SpecialItem.types().has("facial_hair") and not SpecialItem.types().has("hair"),
@@ -2910,7 +2913,7 @@ static func _bring_in(t: TestReport, ed: CharacterEditor) -> void:
 	list.confirmed.emit()
 	list.hide()
 	t.check(ed.game_file.item("ute") != null and ed.game_file.item("ute").is_vehicle() and ed.game_file.item("ute_four") != null
-		and ed.history.undo_label() == "Bring in 1 item", "a vehicle comes in with its engine, though it has no tab yet")
+		and ed.history.undo_label() == "Bring in 1 item" and ed.current_tab_title() == "Vehicles" and ed.vehicles.held.item_id == "ute", "a vehicle comes in with its engine, shown on its tab")
 	ed.undo()
 	ed.open_to_bring_in("/nowhere/none.chargame")
 	t.check(not list.visible and ed._message_dialog.visible, "a file that cannot be read: a message, and no list")
@@ -4103,7 +4106,7 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 		ed.show_tab((ws as Workspace).title())
 		if ed._who_pick.disabled:
 			disabled_on.append((ws as Workspace).title())
-		elif (ws as Workspace) != ed.items and (ws as Workspace) != ed.blocks and (ws as Workspace) != ed.objects and (ws as Workspace) != ed.engines:
+		elif (ws as Workspace) != ed.items and (ws as Workspace) != ed.blocks and (ws as Workspace) != ed.objects and (ws as Workspace) != ed.engines and (ws as Workspace) != ed.vehicles:
 			var skin := false
 			for poly in (ws as Workspace).view.lowpoly_rig.figure.polygons:
 				if String(poly["by"]).is_empty() and not bool(poly["hidden"]) and String(poly["piece"]) != LowpolyAssembler.FACE_PIECE:

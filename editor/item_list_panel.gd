@@ -18,6 +18,8 @@ var rows := 0
 
 var _list: ItemList = null
 var _ids: Array[String] = []
+var _buttons: Container = null
+var _kinds: PopupMenu = null                ## what a new vehicle starts as
 var _confirm: ConfirmationDialog = null     ## before an engine that is in something goes
 
 
@@ -27,7 +29,7 @@ func _build() -> void:
 		if is_guarded() or index < 0 or index >= _ids.size() or _ids[index] == HEADING:
 			return
 		selection.select(_ids[index]))
-	button_row(self, [
+	_buttons = button_row(self, [
 		{"text": "New", "action": _on_new},
 		{"text": "Duplicate", "action": _on_duplicate},
 		{"text": "Delete", "action": func() -> void: _on_delete()},
@@ -46,8 +48,9 @@ func refresh() -> void:
 	var is_block := selection.slot == GarmentItem.BLOCK
 	var is_object := selection.slot == GarmentItem.OBJECT
 	var is_engine := selection.slot == GarmentItem.ENGINE
+	var is_vehicle := selection.slot == GarmentItem.VEHICLE
 	var is_clothes := selection.slot == GarmentItem.CLOTHES
-	if not is_clothes and not is_held and not is_block and not is_object and not is_engine:
+	if not is_clothes and not is_held and not is_block and not is_object and not is_engine and not is_vehicle:
 		_ids.append(NONE_ID)
 		_list.add_item("(none)")
 	var ids: Array = w.item_ids_made_on(selection.slot)
@@ -80,7 +83,9 @@ func refresh() -> void:
 				"" if it.parts.size() == 1 else "s"]
 		elif is_engine:
 			text += "   (%s, %.1f L)" % [EngineShape.full_kind_of(it.engine), EngineShape.liters(it.engine)]
-		_list.add_item(text, BlockThumb.of(it) if is_block or is_object or is_engine else null)
+		elif is_vehicle:
+			text += "   (%s frame)" % String(it.vehicle["frame"])
+		_list.add_item(text, BlockThumb.of(it) if is_block or is_object or is_engine or is_vehicle else null)
 	var at2 := _ids.find(selection.item_id) if not (is_clothes and selection.item_id.is_empty()) else -1
 	if at2 >= 0:
 		_list.select(at2)
@@ -88,7 +93,7 @@ func refresh() -> void:
 	if rows > 0:
 		_list.auto_height = false
 		var line := maxf(_list.get_theme_font("font").get_height(_list.get_theme_font_size("font_size")),
-			BlockThumb.SIDE if is_block or is_object or is_engine else 0.0) + _list.get_theme_constant("v_separation") + 2.0
+			BlockThumb.SIDE if is_block or is_object or is_engine or is_vehicle else 0.0) + _list.get_theme_constant("v_separation") + 2.0
 		_list.custom_minimum_size = Vector2(0, clampi(_list.item_count, 3, rows) * line + 10.0)
 	end_guard()
 
@@ -96,6 +101,9 @@ func refresh() -> void:
 # ------------------------------------------------------------------ actions --
 
 func _on_new() -> void:
+	if selection.slot == GarmentItem.VEHICLE:
+		_choose_kind()
+		return
 	var w := editor.game_file
 	var label := "New item"
 	if selection.slot == GarmentItem.HELD:
@@ -128,6 +136,27 @@ func _on_new() -> void:
 		it.palettes = {"default": {"hair": GameColors.REF_HAIR}}               # the character's hair color
 	w.add_item(it)
 	selection.select(id)
+	commit("Add %s" % label.to_lower())
+	refresh()
+
+
+## A new vehicle starts as one of five: which, in a menu under the button.
+func _choose_kind() -> void:
+	if _kinds == null:
+		_kinds = PopupMenu.new()
+		for kind: String in VehicleShape.STOCK:
+			_kinds.add_item(VehicleShape.STOCK_NAMES[kind])
+		_kinds.index_pressed.connect(func(index: int) -> void: add_vehicle(VehicleShape.STOCK.keys()[index]))
+		add_child(_kinds)
+	var button := _buttons.get_child(0) as Control
+	_kinds.popup(Rect2i(Vector2i(button.get_screen_position() + Vector2(0.0, button.size.y)), Vector2i.ZERO))
+
+
+func add_vehicle(kind: String) -> void:
+	var label := ObjectShape.free_name(editor.game_file, VehicleShape.STOCK_NAMES[kind], GarmentItem.VEHICLE)
+	var it := VehicleShape.stock(editor.game_file.unique_item_id(label), label, kind)
+	editor.game_file.add_item(it)
+	selection.select(it.id)
 	commit("Add %s" % label.to_lower())
 	refresh()
 

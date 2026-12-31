@@ -73,6 +73,17 @@ const STOCK := {
 			"deck": [1.75, 0.86], "tail": [5.85, 0.9], "sill": [0.0, -0.2]}},
 }
 
+const STOCK_NAMES := {"kei": "Kei car", "ute": "Ute", "pony": "Pony car", "muscle": "Muscle car", "truck": "Truck"}
+## And their colors, where they are not PAINT's.
+const STOCK_PAINT := {
+	"kei": {"paint": "blue 5", "stripe": "white", "roof": "white", "seat": "blue 2"},
+	"ute": {"paint": "brown 2", "stripe": "brown 5", "roof": "brown 2", "seat": "olive 1"},
+	"pony": {"paint": "flame 3", "stripe": "warm gray 1", "roof": "flame 3", "seat": "warm gray 1"},
+	"muscle": {"paint": "purple 2", "stripe": "warm gray 1", "roof": "warm gray 1", "seat": "warm gray 1"},
+	"truck": {"paint": "flame 5", "stripe": "flame 5", "roof": "flame 5", "seat": "brown 1"},
+}
+const BED := 1.3                        ## how long a bed is that takes the place of a closed back
+
 static var _made := {}
 static var _lock := Mutex.new()
 
@@ -104,6 +115,13 @@ static func make(id: String, name: String, raw: Dictionary = STOCK["kei"]) -> Ga
 	return item
 
 
+## One of STOCK, in its own colors.
+static func stock(id: String, name: String, kind: String) -> GarmentItem:
+	var item := make(id, name, STOCK[kind])
+	(item.palettes[GarmentItem.DEFAULT_PALETTE] as Dictionary).merge(STOCK_PAINT[kind], true)
+	return item
+
+
 # --------------------------------------------------------------------------------------------- values ---
 
 ## A vehicle's values as the file keeps them, whatever was read.
@@ -116,7 +134,7 @@ static func clean(raw: Variant) -> Dictionary:
 			"usual" if key == "ride" else CHOICES[key][0])
 	for key: String in ["front_wheels", "rear_wheels"]:
 		out[key] = int(EngineShape.nearest(FRAME[out["frame"]]["wheels"], ObjectShape._number(from.get(key), 80.0)))
-	out["rows"] = clampi(int(ObjectShape._number(from.get("rows"), 1.0)), 1, 2)
+	out["rows"] = clampi(int(ObjectShape._number(from.get("rows"), 1.0)), 1, 2) if out["frame"] != "tiny" else 1       # its engine is there
 	var points: Dictionary = from["points"] if from.get("points") is Dictionary else {}
 	out["points"] = {}
 	for name in POINTS:
@@ -130,6 +148,93 @@ static func stock_for(values: Dictionary) -> String:
 	if values["back"] == "flatbed":
 		return "truck" if values["frame"] == "large" else "ute"
 	return {"tiny": "kei", "small": "ute", "medium": "pony", "large": "muscle"}[values["frame"]]
+
+
+## The values with one of them another, and the outline taken along: on a longer frame it is that much longer behind the front
+## axle; a bed in place of a closed back gets some length.
+static func with(values: Dictionary, key: String, value: Variant) -> Dictionary:
+	var out := values.duplicate(true)
+	var points: Dictionary = out["points"]
+	out[key] = value
+	if key == "frame":
+		var longer: float = FRAME[value]["base"] / FRAME[values["frame"]]["base"]
+		for name in POINTS:
+			if points[name][0] > 0.0:
+				points[name][0] *= longer
+	elif key == "back" and value != "closed" and values["back"] == "closed" and points["tail"][0] - points["deck"][0] < BED:
+		points["deck"][0] = points["tail"][0] - BED
+		points["roof_back"][0] = minf(points["roof_back"][0], points["deck"][0] - 0.16)
+	return clean(out)
+
+
+## The values with one of the outline's points moved to `to` (meters: back from the front axle, over the frame), or as near as it
+## can go.
+static func with_point(values: Dictionary, name: String, to: Vector2) -> Dictionary:
+	var out := values.duplicate(true)
+	out["points"][name] = [to.x, to.y]
+	out = clean(out)
+	var at: Vector2 = settled(out)[name]
+	out["points"][name] = [snappedf(at.x, 0.01), snappedf(at.y, 0.01)]
+	return out
+
+
+## What keeps a point from going on where it was dragged: "" if nothing does.
+static func stopped_by(values: Dictionary, name: String, to: Vector2) -> String:
+	var out := values.duplicate(true)
+	out["points"][name] = [to.x, to.y]
+	out = clean(out)
+	var at := settled(out)
+	var got: Vector2 = at[name]
+	if got.y > to.y + 0.02:
+		if name.begins_with("roof"):
+			return "the heads need the room" if FLOOR + 0.08 + LOW_HEAD >= maxf(at["cowl"].y, at["deck"].y) + 0.3 else "the glass needs the room"
+		if name == "sill":
+			return "the ground is near"
+		return "a bed has sides" if values["back"] == "bed" and name in ["deck", "tail"] and is_equal_approx(got.y, bed_floor(values) + 0.12) else "the wheel is under it" if name != "deck" or got.y > at["sill"].y + 0.41 else "the doors need the room"
+	if got.y < to.y - 0.02:
+		return "no higher than the frame" if name == "sill" else "as high as it goes"
+	if name != "sill" and absf(got.x - to.x) > 0.02:
+		return "as far as it goes"
+	return ""
+
+
+## Where a point of the outline is on the vehicle, in meters and Godot's axes; and the way back.
+static func place_of(values: Dictionary, name: String) -> Vector3:
+	var at: Vector2 = settled(values)[name]
+	var long: float = FRAME[values["frame"]]["base"]
+	if name == "sill":                                    # at its side, between the wheels
+		return Vector3(-FRAME[values["frame"]]["half"], rail_of(values) + at.y, 0.0)
+	return Vector3(0.0, rail_of(values) + at.y, at.x - 0.5 * long)
+
+
+static func point_at(values: Dictionary, place: Vector3) -> Vector2:
+	return Vector2(place.z + 0.5 * float(FRAME[values["frame"]]["base"]), place.y - rail_of(values))
+
+
+## How high a bed's floor is over the frame: on a tiny frame the engine is under it, one like an inline four of 8 cm at most.
+static func bed_floor(values: Dictionary) -> float:
+	return 0.46 if values["frame"] == "tiny" else 0.24
+
+
+## How far an engine in it is under the hood (on a tiny frame, under a bed's floor), in meters; under 0, that much of it is out of it.
+## INF where there is neither over it.
+static func hood_room(item: GarmentItem, engine: GarmentItem) -> float:
+	var values := item.vehicle
+	var tiny: bool = values["frame"] == "tiny"
+	if (tiny and values["back"] == "closed") or (not tiny and values["hood"] == "open"):
+		return INF
+	if tiny:
+		return bed_floor(values) - (ObjectShape.place_of(item.engines[0]).z + EngineShape.bounds(engine)[1].z - EngineShape.shaft_of(engine).z) * FigureAxes.UNIT + rail_of(values)
+	var at := settled(values)
+	var line := [[at["nose"].x, at["nose"].y - 0.15], [at["nose"].x + 0.1, at["nose"].y], [at["hood"].x, at["hood"].y], [at["cowl"].x, at["cowl"].y]]
+	var from := (ObjectShape.place_of(item.engines[0]) - EngineShape.shaft_of(engine)) * FigureAxes.UNIT
+	var least := INF
+	for part: Dictionary in engine.parts:
+		for flat in HeldItemShape.part_polygons(part):
+			for k in range(0, flat.size(), 3):
+				var s: float = flat[k + 1] * FigureAxes.UNIT + from.y + 0.5 * float(FRAME[values["frame"]]["base"])
+				least = minf(least, _on(line, s) + rail_of(values) - flat[k + 2] * FigureAxes.UNIT - from.z)
+	return least
 
 
 ## How high the middle of the frame is over the ground, in meters.
@@ -181,6 +286,9 @@ static func settled(values: Dictionary) -> Dictionary:
 	else:
 		out["tail"].y = maxf(out["tail"].y, 2.0 * rr + 0.4 - at)
 	out["deck"].y = maxf(out["deck"].y, out["sill"].y + 0.4)
+	if values["back"] == "bed":                            # it has sides
+		for name: String in ["deck", "tail"]:
+			out[name].y = maxf(out[name].y, bed_floor(values) + 0.12)
 	var low := maxf(FLOOR + 0.08 + LOW_HEAD, maxf(out["cowl"].y, out["deck"].y) + 0.3)
 	for name: String in ["roof_front", "roof_back"]:
 		out[name].y = clampf(out[name].y, low, 3.0)
@@ -403,7 +511,9 @@ func _frame() -> void:
 	elif v["frame"] == "tiny":
 		_box("tank", Vector3(0, rail + 0.02, 0.05), Vector3(0.6, 0.2, 0.3))
 	else:
-		_box("tank", Vector3(0, rail + 0.03, base + 0.5), Vector3(0.75, 0.22, 0.4))
+		var back := minf(base + 0.7, p["tail"].x - 0.05)       # behind the axle, and not out of a short tail
+		var ahead := maxf(base + 0.19, back - 0.4)
+		_box("tank", Vector3(0, rail + 0.03, 0.5 * (ahead + back)), Vector3(0.75, 0.22, back - ahead))
 
 
 ## Where the end of an engine's shaft comes, in meters.
@@ -611,7 +721,7 @@ func _wells() -> Array:
 		to = minf(to, last + 0.9)
 	out.append([p["cowl"].x + 0.3, to, _cabin_halves().min() - 0.05, rail + FLOOR, "inside"])
 	if v["back"] == "bed":
-		out.append([p["deck"].x + 0.07, p["tail"].x - 0.08, half - 0.15, rail + 0.24, "inside"])
+		out.append([p["deck"].x + 0.07, p["tail"].x - 0.08, half - 0.15, rail + bed_floor(v), "inside"])
 	for well: Array in out:                               # never wider than the body is there
 		for s in _stations([well[0], well[1]]):
 			if s >= well[0] - 0.001 and s <= well[1] + 0.001:
@@ -896,7 +1006,7 @@ func _trim() -> void:
 		var s: float = p["deck"].x + 0.2
 		var x := half - 0.2
 		for g: float in [-1.0, 1.0]:
-			_rod("metal", Vector3(g * x, rail + 0.24, s), Vector3(g * x, top, s), 0.035, 6)
+			_rod("metal", Vector3(g * x, rail + bed_floor(v), s), Vector3(g * x, top, s), 0.035, 6)
 		_rod("metal", Vector3(-x - 0.03, top, s), Vector3(x + 0.03, top, s), 0.035, 6)
 	_exhausts()
 
@@ -940,7 +1050,7 @@ func _outlet(at: Vector3, way: String) -> void:
 func _flatbed() -> void:
 	var s0 := ends_at + 0.24
 	var s1: float = p["tail"].x
-	var y0 := maxf(rail + 0.2, 2.0 * r[1] + 0.1)
+	var y0 := maxf(rail + (bed_floor(v) if v["frame"] == "tiny" else 0.2), 2.0 * r[1] + 0.1)
 	var y1: float = maxf(rail + p["tail"].y, y0 + 0.2)
 	var x := half + 0.02
 	var mid := 0.5 * (s0 + s1)

@@ -7358,7 +7358,7 @@ Step 1 of the plan below is built (see "Vehicles, step 1"). Vehicles get their o
   are 6 to 10% bigger (the truck's as they were): 59 cm across on the kei, 80 ute, 77 and 79 pony, 86 and 96 muscle, 104 truck; bare steel, a pressed disc
   with round holes and five nuts.
 
-### The plan for the Vehicles tab (2026-12-31; the owner: "Build step 1")
+### The plan for the Vehicles tab (2026-12-31; the owner: "Build step 1", "Build step 2")
 
 - **A vehicle is a few values and one side outline**, as an engine is a few values; the rule makes the rest, and the file keeps no parts. No Python twin.
 - **Frame**: tiny, small, medium, large; each fixes the length between axles, the width between wheels and the biggest engine. No frame maker.
@@ -7395,3 +7395,17 @@ What it is: SPEC.md 7.17. What was found on the way:
 
 Weak spots: the axles and leaf springs do not move with the wheels on a bump (up to 24 cm on the truck, seen only from low down); a wide wheel turned all the way comes
 out past the fender; the glass is one tint.
+
+## Vehicles, step 2: the tab (2026-12-31)
+
+What it is: SPEC.md 8 and 7.17. Found on the way, by doing the job with the mouse in the app's own window:
+
+- **A drag costs** 14 ms to make the vehicle and 16 ms to make its meshes, each time the pointer moves (32 ms in all, on this container's processor): some 25 to 30
+  pictures a second. The wheels are made again each time, though they do not change; keeping them would be the first thing to try if it feels slow.
+- **The kei ute's engine came through its bed**: on the tiny frame the bed's floor went up from 24 to 46 cm over the frame.
+- **The fuel tank came out behind a short tail** (a van on the small frame): it is as long as there is room for now.
+- **The view jumped on letting go** of a dot that had made the vehicle a quarter longer (it was framed again). It is framed again only by a click.
+- Two rows of seats are not to be had on the tiny frame (the owner: "Tiny two seater frames"), where they were possible before.
+
+Weak spots: a heavy person's elbow comes through the kei's door by a hand's width (the driving pose is step 3); in the 3/4 view the dots, which are along the middle,
+look as if they were in the cabin; the exhaust and tank of the very shortest cars are close together.

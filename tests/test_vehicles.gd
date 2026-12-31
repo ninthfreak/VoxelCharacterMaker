@@ -175,3 +175,163 @@ static func _wrong(it: GarmentItem) -> String:
 		return "seats, wheels, an exhaust or its mount missing"
 	var facts := ObjectGlb.facts_of(it)
 	return "" if RoadVehicle.fits(facts, facts) else "its wheels touch its arches"
+
+
+## The tab, as a person uses it: at the app's own window size, with the mouse.
+static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: Vehicles -- a vehicle made with clicks, and its body with drags")
+	TestEditor._fresh(ed)
+	ed.show_tab("Vehicles")
+	var tab := ed.vehicles
+	TestEditor._lay_out(tab)
+	var panels := tab.find_children("*", "VehiclePanel", true, false)
+	var frame: VehiclePanel = panels[0]
+	var shape: VehiclePanel = panels[1]
+	t.check(tab.held.item() == null and (frame._rows["frame"][0] as Button).disabled and (frame._rows["frame"][0] as Button).tooltip_text == VehiclePanel.NONE_CHOSEN
+		and tab.motor == null and tab.riders.is_empty(), "a new game has none: the choices are there, grayed, and say why")
+	var list: ItemListPanel = tab.find_children("*", "ItemListPanel", true, false)[0]
+	_click(ed, list._buttons.get_child(0))
+	t.check(list._kinds != null and list._kinds.visible and list._kinds.item_count == 5, "New asks which of five to start from")
+	list._kinds.hide()
+	list._kinds.index_pressed.emit(0)
+	var it := tab.held.item()
+	t.check(it != null and it.is_vehicle() and it.name == "Kei car" and ed.history.undo_label() == "Add kei car" and list._list.get_item_text(0).contains("tiny frame")
+		and tab.riders.size() == 2 and tab.shell != null, "a kei car, in the list, with somebody in both seats")
+	if it == null:
+		return
+	var reach := true
+	for key in frame._rows:
+		for b in frame._rows[key]:
+			reach = reach and TestArchetypeEditor._reachable(ed, b)
+	t.check(reach and TestArchetypeEditor._reachable(ed, frame._engine) and TestArchetypeEditor._reachable(ed, frame._body[1]),
+		"every control of the page is in the app's own window, with nothing to scroll to")
+	t.check((frame._rows["front_wheels"][2] as Button).disabled and (frame._rows["front_wheels"][2] as Button).tooltip_text == "The tiny frame takes wheels of 60 or 70 cm.",
+		"a wheel too big for the frame is grayed, and says why", (frame._rows["front_wheels"][2] as Button).tooltip_text)
+	_click(ed, frame._rows["front_wheels"][1])
+	t.check(tab.held.item().vehicle["front_wheels"] == 70 and ed.history.undo_label() == "Set front wheels of Kei car to 70 cm", "a click: the next size of wheel, one undo step")
+	ed.undo()
+	t.check(tab.held.item().vehicle["front_wheels"] == 60 and (frame._rows["front_wheels"][0] as Button).button_pressed, "undo takes it back")
+
+	# engines: put in from the menu; one too big cannot be
+	for one: Array in [["small_one", {"layout": "inline", "cylinders": 3, "bore": 6.5, "mount": "bare"}], ["big_one", {"layout": "vee", "cylinders": 12, "bore": 13.0, "mount": "bare"}]]:
+		ed.game_file.add_item(EngineShape.make(one[0], one[0], one[1]))
+	ed.commit("Two engines", null)
+	tab.on_shown()
+	var place := {}
+	for i in frame._engine.item_count:
+		place[String(frame._engine.get_item_metadata(i))] = i
+	t.check(frame._engine.is_item_disabled(place["big_one"]) and not frame._engine.is_item_disabled(place["small_one"])
+		and frame._engine.get_item_tooltip(place["big_one"]).contains("too big"), "a V12 is grayed in its menu of engines: too big for this frame")
+	frame._engine.select(place["small_one"])
+	frame._engine.item_selected.emit(place["small_one"])
+	t.check(tab.motor != null and tab.held.item().engines[0]["engine"] == "small_one" and frame._under.text.contains(" kW"), "a small one goes in, and the page says its power")
+	t.check(EnginePanel.used_in(ed.game_file, "small_one").contains("Kei car"), "and the Engines tab says it is in the car")
+
+	# the body: its dots dragged
+	tab.show_section(VehiclesWorkspace.BODY_PAGE)
+	TestEditor._lay_out(tab)
+	t.check(tab._dots.visible and tab._dots.places.size() == 8 and (shape._rows["rows"][1] as Button).tooltip_text == VehiclePanel.TINY_SEATS
+		and (shape._rows["hood"][2] as Button).disabled and (shape._rows["extra"][1] as Button).tooltip_text == VehiclePanel.NEEDS_BED,
+		"the Body page has its eight dots in the view, and what would do nothing is grayed")
+	tab.view.camera.set_view("left")
+	var steps: int = ed.history._entries.size()
+	var was: Dictionary = tab.held.item().vehicle
+	var roof := VehicleShape.POINTS.find("roof_front")
+	var from := tab._dots.places[roof]
+	_drag(ed, tab, roof, Vector2(-30, -25))
+	var now := VehicleShape.place_of(tab.held.item().vehicle, "roof_front")
+	t.check(now.y > from.y + 0.05 and now.z < from.z - 0.05 and ed.history._entries.size() == steps + 1 and ed.history.undo_label() == "Move roof front of Kei car",
+		"from the side, a dot dragged up and ahead: the roof goes there, one undo step", str(now - from))
+	_drag(ed, tab, roof, Vector2(0, 400))
+	now = VehicleShape.place_of(tab.held.item().vehicle, "roof_front")
+	t.check(is_equal_approx(snappedf(now.y - VehicleShape.rail_of(was), 0.01), snappedf(VehicleShape.FLOOR + 0.08 + VehicleShape.LOW_HEAD, 0.01)) and _said.contains("the heads need the room"),
+		"dragged far down, it stops over the heads, and says so", _said)
+	t.check(tab.held.item().vehicle["points"]["roof_front"][1] > 1.3, "the file keeps where it stopped, not where the pointer went")
+	ed.undo()
+	ed.undo()
+	t.check(tab.held.item().vehicle == was, "two undos: as it was")
+	tab.view.camera.set_view("front")
+	var hood := VehicleShape.POINTS.find("hood")
+	from = tab._dots.places[hood]
+	_drag(ed, tab, hood, Vector2(50, -30))
+	now = tab._dots.places[hood]
+	t.check(now.y > from.y + 0.03 and is_equal_approx(now.z, from.z) and now.x == 0.0, "from the front a dot only goes up and down")
+	ed.undo()
+	tab.view.camera.set_view("left")
+	var at := _point(tab, roof)
+	TestArchetypeEditor._mouse(ed, at, "move")
+	TestArchetypeEditor._mouse(ed, at, "press")
+	TestArchetypeEditor._mouse(ed, at + Vector2(-20, -20), "drag")
+	var moved: bool = tab.held.item().vehicle != was
+	TestArchetypeEditor._key(ed, KEY_ESCAPE)
+	TestArchetypeEditor._mouse(ed, at + Vector2(-20, -20), "release")
+	t.check(moved and tab.held.item().vehicle == was and ed.history._entries.size() >= steps and ed.history.undo_label() != "Move roof front of Kei car", "Esc gives a drag up")
+	var yaw := tab.view.camera.yaw
+	_drag(ed, tab, -1, Vector2(40, 0))
+	t.check(tab.view.camera.yaw != yaw and tab.held.item().vehicle == was, "a drag beside the dots turns the view")
+
+	# another back, another frame: the outline goes along
+	_click(ed, shape._rows["back"][1])
+	it = tab.held.item()
+	t.check(it.vehicle["back"] == "bed" and it.vehicle["points"]["tail"][0] - it.vehicle["points"]["deck"][0] > VehicleShape.BED - 0.02
+		and not (shape._rows["extra"][1] as Button).disabled and (shape._rows["extra"][2] as Button).tooltip_text == VehiclePanel.NEEDS_CLOSED
+		and VehicleShape.hood_room(it, ed.game_file.item("small_one")) > 0.0, "Bed: a kei ute, its bed a good length and over its engine; a roll bar can be had now")
+	ed.undo()
+	tab.show_section("Vehicle")
+	t.check(not tab._dots.visible, "off the Body page there are no dots")
+	ed.game_file.item(tab.held.item_id).engines[0]["engine"] = "small_one"
+	_click(ed, frame._rows["frame"][3])
+	it = tab.held.item()
+	t.check(it.vehicle["frame"] == "large" and it.vehicle["front_wheels"] == 80 and it.vehicle["points"]["tail"][0] > 4.5 and it.engines[0]["engine"] == "small_one"
+		and not frame._engine.is_item_disabled(place["big_one"]), "Large: longer with its frame, on wheels it takes, and the V12 can go in")
+	frame.set_engine("engine", "big_one")
+	t.check(frame._under.text.contains("raise the hood"), "it comes through this hood, and the page says so", frame._under.text)
+	_click(ed, frame._rows["frame"][1])
+	t.check(String(tab.held.item().engines[0]["engine"]).is_empty() and tab.motor == null, "on a small frame again: it is out, being too big")
+
+	# only to see it here
+	steps = ed.history._entries.size()
+	var whole := tab.shell.find_children("*", "MeshInstance3D", true, false).size()
+	_click(ed, frame._body[1])
+	_click(ed, frame._people[1])
+	t.check(tab.riders.is_empty() and tab.shell.find_child("Driver", true, false) == null and whole > 0 and ed.history._entries.size() == steps,
+		"Body and People hidden: the frame alone, which is no edit")
+	_click(ed, frame._body[0])
+	_click(ed, frame._people[0])
+	var body_was := tab._sitter.body_id
+	ed.body_id = "female_slim"
+	tab.body_chosen()
+	t.check(tab.riders.size() == 2 and tab._sitter.body_id == "female_slim" and body_was != "female_slim", "another body in the bar: that body sits in it")
+	var colors: ColorPanel = tab.find_children("*", "ColorPanel", true, false)[0]
+	t.check((colors._role_buttons.get_child(0) as Button).disabled and (colors._role_buttons.get_child(0) as Button).tooltip_text == ColorPanel.MADE_ROLES,
+		"on the Colors page its color roles are not to be added to, and it says why")
+	var paint := tab._shown
+	colors._set_color("default", "paint", "white")
+	t.check(tab._shown != paint and tab.held.item().palettes["default"]["paint"] == "white", "another color, and the view shows it")
+
+
+static var _said := ""
+
+
+static func _point(tab: VehiclesWorkspace, dot: int) -> Vector2:
+	var box := tab.view._container.get_global_rect()
+	return box.position + (tab._dots.point_of(dot) if dot >= 0 else Vector2(20, 20))
+
+
+static func _drag(ed: CharacterEditor, tab: VehiclesWorkspace, dot: int, by: Vector2) -> void:
+	var at := _point(tab, dot)
+	TestArchetypeEditor._mouse(ed, at, "move")
+	TestArchetypeEditor._mouse(ed, at, "press")
+	for k in 4:
+		if dot >= 0:
+			TestArchetypeEditor._mouse(ed, at + by * (k + 1) / 4.0, "drag")
+		else:
+			TestArchetypeEditor._point(ed, at + by * (k + 1) / 4.0, by / 4.0, true)
+	_said = tab._dots.said
+	TestArchetypeEditor._mouse(ed, at + by, "release")
+
+
+static func _click(ed: CharacterEditor, control: Control) -> void:
+	TestEditor._lay_out(ed.vehicles)
+	if TestArchetypeEditor._reachable(ed, control):
+		TestArchetypeEditor._click(ed, control)

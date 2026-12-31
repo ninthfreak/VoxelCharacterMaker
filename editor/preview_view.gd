@@ -65,6 +65,7 @@ var _buttons: HFlowContainer = null
 var _ground: MeshInstance3D = null
 ## The item shown on its own (show_item); hidden while a figure is shown.
 var item_stage: ItemStage = null
+var handles: OutlineHandles = null
 var showing_item := false
 ## How the camera was tipped before what hangs was shown from below; NAN when it is not.
 var _pitch_before := NAN
@@ -503,6 +504,12 @@ func picture(view_name: String, close_up: bool, px: int) -> Image:
 
 func _on_container_input(event: InputEvent) -> void:
 	if thing != null:
+		if handles != null and handles.visible and handles.handle_input(event):
+			var pointer := event as InputEventMouse
+			show_thing_hover(handles.said)
+			_place_readout(pointer.position)
+			_container.accept_event()
+			return
 		if _thing_input(event):
 			_container.accept_event()
 			return
@@ -591,6 +598,21 @@ func _thing_input(event: InputEvent) -> bool:
 			thing_hovered.emit(camera.project_ray_origin(mm.position), camera.project_ray_normal(mm.position))
 			_place_readout(mm.position)
 	return false
+
+
+## Dots over the view, to drag by hand (the Vehicles tab's outline).
+func add_handles(dots: OutlineHandles) -> void:
+	handles = dots
+	dots.camera = camera
+	_container.add_child(dots)
+	_container.move_child(_readout, -1)
+	var quiet := func() -> void:
+		if dots.held < 0:
+			dots.leave()
+			show_thing_hover("")
+	_container.mouse_exited.connect(quiet)
+	dots.hidden.connect(quiet)
+	camera.looked.connect(dots.queue_redraw)
 
 
 ## What a click on the thing under the pointer would do, said by the pointer ("" says nothing).
