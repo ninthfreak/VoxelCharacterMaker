@@ -15,6 +15,9 @@ extends ItemsWorkspace
 ## drag, with a person at it (the character the other tabs show, on the body tried on), the chosen one's facing an
 ## arrow to drag round; the object is drawn see-through, so the people in it show.
 ##
+## On the Gun page a gun is told where its shots and its smoke leave it (OutletsPanel; ItemPoints): each a diamond to
+## drag, the chosen one's way out an arrow.
+##
 ## On the Clips page it is given keyed clips (ClipsPanel; ObjectClips): a timeline with a row for each piece and a
 ## playhead; a part of a piece dragged in the view moves the piece, and that is a key for it at the playhead. Play runs
 ## the clip in the view.
@@ -33,6 +36,8 @@ const HINT_PIECES := "Click a part: choose it and its piece.   Shift+click: choo
 	+ "the pivot.   Drag anywhere else: turn the view."
 const HINT_SPOTS := "Drag a diamond: move the spot.   Drag the square at its arrow: turn it.   Drag anywhere else: " \
 	+ "turn the view."
+const HINT_OUTLETS := "Drag a diamond: move it.   Drag the square at its arrow: the way out.   Drag anywhere else: " \
+	+ "turn the view."
 const HINT_CLIPS := "Drag a part of a piece: key it at the playhead.   Delete: its key there.   Drag anywhere " \
 	+ "else: turn the view."
 const OUTSIDE_NOTE := "Outside the object's space: part %s."
@@ -44,7 +49,11 @@ var _pieces: PiecesPanel = null
 var _spots: SpotsPanel = null
 ## The spot chosen on the Spots page ("": none).
 var spot_name := ""
+var _outlets: OutletsPanel = null
+## The muzzle or exhaust chosen on the Gun page, its number (-1: none).
+var outlet := -1
 var _person_figure: LowpolyFigure = null
+var _gripper: LowpolyFigure = null                   # the same, both hands closed and empty, for a spot with hands
 var _sitter: LowpolyFigure = null                    # the same, holding what it holds as it does when it sits
 var _person_key := ""
 ## The piece chosen on the Pieces page ("": the body), and how far it is being tried (degrees, or units for a slide).
@@ -77,6 +86,7 @@ func _build() -> void:
 		piece_name = ""
 		try_value = 0.0
 		spot_name = _first_spot()
+		outlet = 0
 		clip_name = _first_clip()
 		clip_time = 0.0
 		stop()
@@ -94,6 +104,9 @@ func _build() -> void:
 		if it != null and index >= 0 and index < it.spots.size():
 			spot_name = String(it.spots[index]["name"])
 			_refresh_panels())
+	stage.outlet_chosen.connect(func(index: int) -> void:
+		outlet = index
+		_refresh_panels())
 	_build_toolbar()
 	_hint.text = HINT_OBJECT
 	_keys.text = HINT_KEYS
@@ -109,6 +122,7 @@ func _build() -> void:
 	_light = add_panel(LightPanel.new(), held, page("Light")) as LightPanel
 	_pieces = add_panel(PiecesPanel.new(), held, page("Pieces")) as PiecesPanel
 	_spots = add_panel(SpotsPanel.new(), held, page("Spots")) as SpotsPanel
+	_outlets = add_panel(OutletsPanel.new(), held, page("Gun")) as OutletsPanel
 	_clips = add_panel(ClipsPanel.new(), held, page("Clips")) as ClipsPanel
 	set_process(false)
 	_note = Label.new()
@@ -131,6 +145,18 @@ func chosen_spot() -> Dictionary:
 	return it.spots[i] if i >= 0 else {}
 
 
+## The muzzle or exhaust chosen on the Gun page, edited in place; {} for none.
+func chosen_outlet() -> Dictionary:
+	var it := held.item()
+	return it.outlets[outlet] if it != null and outlet >= 0 and outlet < it.outlets.size() else {}
+
+
+func choose_outlet(index: int) -> void:
+	outlet = index
+	_refresh_panels()
+	rebuild()
+
+
 func choose_spot(name: String) -> void:
 	spot_name = name
 	_refresh_panels()
@@ -142,12 +168,16 @@ func _first_spot() -> String:
 	return String(it.spots[0]["name"]) if it != null and not it.spots.is_empty() else ""
 
 
-## Delete: on the Spots page the chosen spot, on the Clips page the chosen piece's key at the playhead, elsewhere
+## Delete: on the Spots page the chosen spot, on the Gun page the chosen one, on the Clips page the chosen piece's key at the playhead, elsewhere
 ## the chosen parts.
 func delete_chosen() -> void:
 	if section() == "Spots":
 		if _spots != null:
 			_spots.delete_spot()
+		return
+	if section() == "Gun":
+		if _outlets != null:
+			_outlets.delete_outlet()
 		return
 	if section() == "Clips":
 		if _clips != null:
@@ -297,6 +327,8 @@ func _refresh_panels() -> void:
 		_pieces.refresh()
 	if _spots != null:
 		_spots.refresh()
+	if _outlets != null:
+		_outlets.refresh()
 	if _clips != null:
 		_clips.refresh()
 
@@ -340,6 +372,7 @@ func _show_what_applies() -> void:
 	var pieces := stage_mode() != ItemStage.Mode.PARTS
 	match stage_mode():
 		ItemStage.Mode.SPOTS: _hint.text = HINT_SPOTS
+		ItemStage.Mode.OUTLETS: _hint.text = HINT_OUTLETS
 		ItemStage.Mode.CLIP: _hint.text = HINT_CLIPS
 		ItemStage.Mode.LIGHT: _hint.text = HINT_LIGHT
 		ItemStage.Mode.PIVOT: _hint.text = HINT_PIECES
@@ -367,6 +400,7 @@ func stage_mode() -> int:
 	match section():
 		"Pieces": return ItemStage.Mode.PIVOT
 		"Spots": return ItemStage.Mode.SPOTS
+		"Gun": return ItemStage.Mode.OUTLETS
 		"Clips": return ItemStage.Mode.CLIP
 		"Light": return ItemStage.Mode.LIGHT
 	return ItemStage.Mode.PARTS
@@ -416,8 +450,15 @@ func rebuild() -> void:
 		else Vector3.ZERO
 	stage.part_moves = ObjectShape.part_moves(it, values)
 	stage.spot = ObjectShape.spot_index(it, spot_name)
+	stage.outlet = outlet if not chosen_outlet().is_empty() else -1
 	stage.person = _person() if stage_mode() == ItemStage.Mode.SPOTS else null
 	stage.sitter = _sitter if stage.person != null else null
+	stage.gripper = _gripper if stage.person != null else null
+	stage.slid = {}
+	if stage.gripper != null:
+		for s in it.spots:
+			stage.slid.merge(ObjectShape.fitted(it, s, stage.gripper))
+		stage.part_moves = ObjectShape.part_moves(it, stage.slid)
 	var colors := {}
 	for role in it.roles:
 		colors[role] = editor.game_file.tones_for(it.id, held.palette, role)[1]
@@ -438,6 +479,8 @@ func _person() -> LowpolyFigure:
 		if _person_figure != null and not request.held.is_empty():
 			request.stance = HeldItemShape.SEATED
 			_sitter = LowpolyAssembler.face_on(editor.library, dressed, request)
+		request.gripping = true
+		_gripper = null if dressed.is_empty() else LowpolyAssembler.face_on(editor.library, dressed, request)
 		_person_key = key
 	return _person_figure
 
@@ -484,6 +527,7 @@ func settle_names() -> void:
 		spot_name = _renamed("spot", it.spots)
 		if spot_name.is_empty():
 			spot_name = _first_spot()
+	outlet = clampi(outlet, 0 if not it.outlets.is_empty() else -1, it.outlets.size() - 1)
 	if ObjectClips.clip_index(it, clip_name) < 0:
 		clip_name = _renamed("clip", it.clips)
 		if clip_name.is_empty():

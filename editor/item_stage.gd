@@ -47,7 +47,9 @@ extends Node3D
 ## An OBJECT (object_blocks; the Objects tab, ObjectShape) stands in its space, a box of whole blocks drawn as lines,
 ## each block's edges marked on the floor and up its sides, with no hand and no neighbors.
 ##   PIVOT   (its Pieces page) a click on a part chooses it; the chosen piece's pivot is a diamond to drag.
-##   SPOTS   (its Spots page) each spot a diamond to drag, a person at it; the chosen one's facing an arrow.
+##   SPOTS   (its Spots page) each spot a diamond to drag, a person at it; the chosen one's facing an arrow, and where
+##           its hands go two diamonds more, which the hands follow.
+##   OUTLETS (its Gun page) each muzzle and exhaust a diamond to drag; the chosen one's way out an arrow.
 ##   CLIP    (its Clips page) the pieces where the clip has them at the playhead (clip_time); a part of a piece
 ##           dragged turns the piece about its axis (a hinge, a spin) or slides it along it, and that is a key for it
 ##           at the playhead (ObjectClips). The piece keyed is the chosen one if the part moves with it (a car's
@@ -74,9 +76,11 @@ signal delete_requested
 signal rest_requested
 ## A spot's diamond was taken hold of (Mode.SPOTS): it is the chosen spot now.
 signal spot_chosen(index: int)
+## An outlet's diamond was taken hold of (Mode.OUTLETS).
+signal outlet_chosen(index: int)
 
-enum Mode { PARTS, GRIP, HANG, FIT, PIVOT, SPOTS, CLIP, LIGHT, PLACED }
-enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND, PIVOT, SPOT, FACING, KEY, LIGHT, POINT, POINT_WAY }
+enum Mode { PARTS, GRIP, HANG, FIT, PIVOT, SPOTS, CLIP, LIGHT, PLACED, OUTLETS }
+enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND, PIVOT, SPOT, FACING, KEY, LIGHT, POINT, POINT_WAY, HAND }
 
 const GRID := 12                    ## the grid reaches this many units each way from the middle
 const SNAP := 0.25
@@ -95,6 +99,7 @@ const ARROW_AHEAD := 4.0            ## the grip's arrows, in units
 const ARROW_UP := 2.5
 const BODY_WIDE := 7.0              ## the see-through body behind a hanging item, in units
 const BODY_TALL := 12.0
+const HAND_NAMES: Array[String] = ["right", "left"]
 const FACING_REACH := 16.0          ## a spot's facing arrow, in units
 const SEE_THROUGH := 0.35           ## how solid an object is drawn on the Spots page, to see the people in it
 const TEXT_SCALE := 1.3              ## a label's letters: this many screen pixels to a pixel of its font size
@@ -131,6 +136,12 @@ var spot := -1
 ## Who stands and sits at the spots (the character as the other tabs show it, dressed): null, nobody.
 var person: LowpolyFigure = null
 var sitter: LowpolyFigure = null    ## the same person, on a seat
+var gripper: LowpolyFigure = null   ## the same person, holding nothing, both hands closed: with their hands on the object
+## The object's slides set for how tall that person is, where their hands are on it (ObjectShape.fitted): its parts, spots and
+## hands are drawn, and taken hold of, there.
+var slid: Dictionary = {}
+## The object's muzzle or exhaust chosen (Mode.OUTLETS; ItemPoints): its number in item.outlets, -1 for none.
+var outlet := -1
 ## The object's clip being keyed (Mode.CLIP; ObjectClips), edited in place, and the time keyed at (the playhead): a
 ## part of a piece dragged moves the piece, and that is a key for it there. {}: no clip.
 var clip: Dictionary = {}
@@ -996,11 +1007,12 @@ func _layout() -> void:
 		# a diamond on each spot, its name under it; the chosen one's facing an arrow with a square at its end
 		for i in item.spots.size():
 			var s: Dictionary = item.spots[i]
-			var at := to_view(ObjectShape.place_of(s))
+			var spot_at := ObjectShape.moved(item, String(s["on"]), slid) * ObjectShape.place_of(s)
+			var at := to_view(spot_at)
 			var px := _per_pixel(at)
 			var mine := i == spot
 			if mine:
-				var tip := to_view(facing_tip(s))
+				var tip := to_view(facing_tip(s) - ObjectShape.place_of(s) + spot_at)
 				var tpx := _per_pixel(tip)
 				guides.append_array(PackedVector3Array([at, tip]))
 				_quad(dark, tip, 1.3 * HANDLE_PX * tpx, right, up, false)
@@ -1013,6 +1025,32 @@ func _layout() -> void:
 			_quad(hot if here else (white if mine else gray), at, size, right, up, true)
 			letter = _letter(letter, String(s["name"]), at - up * 24.0 * px, Color.WHITE if mine else Color8(190, 196, 210))
 			_knobs.append({"grab": Grab.SPOT, "view": at, "spot": i})
+			for n in (2 if mine and s.has("hands") else 0):
+				var hand_at := to_view(_hand_at("RL"[n]))
+				var hpx := _per_pixel(hand_at)
+				_quad(dark, hand_at, 1.3 * HANDLE_PX * hpx, right, up, true)
+				_quad(hot if _is(over, Grab.HAND) and int(over["spot"]) == n else white, hand_at, HANDLE_PX * hpx, right, up, true)
+				letter = _letter(letter, HAND_NAMES[n], hand_at - up * 24.0 * hpx, Color.WHITE)
+				_knobs.push_front({"grab": Grab.HAND, "view": hand_at, "spot": n})
+	elif mode == Mode.OUTLETS:
+		var names := ItemPoints.outlet_names(item)
+		for i in item.outlets.size():
+			var o: Dictionary = item.outlets[i]
+			var at := to_view(ItemPoints.place_of(o))
+			var px := _per_pixel(at)
+			var mine := i == outlet
+			var out := at + _out_of(ItemPoints.way_of(o)) * POINT_PX * px * (1.0 if mine else 0.5)
+			guides.append_array(PackedVector3Array([at, out]))
+			if mine:
+				_quad(dark, out, HANDLE_PX * px, right, up, false)
+				_quad(hot if _is(over, Grab.POINT_WAY) else orange, out, 0.75 * HANDLE_PX * px, right, up, false)
+				_knobs.append({"grab": Grab.POINT_WAY, "view": out, "spot": i})
+			var here := _is(over, Grab.POINT) and int(over["spot"]) == i
+			var size := HANDLE_PX * px * (1.0 if mine else 0.8)
+			_quad(dark, at, 1.3 * size, right, up, true)
+			_quad(hot if here else (white if mine else gray), at, size, right, up, true)
+			letter = _letter(letter, names[i], at - up * 24.0 * px, Color.WHITE if mine else Color8(190, 196, 210))
+			_knobs.append({"grab": Grab.POINT, "view": at, "spot": i})
 	elif mode == Mode.LIGHT and not item.light.is_empty():
 		var from := LightSettings.place_of(item.light)
 		var at := to_view(from)
@@ -1239,7 +1277,7 @@ func _hit(at: Vector2) -> Dictionary:
 			return {"grab": Grab.NONE}
 		var on_hat := _under(at, _polys)
 		return {"grab": Grab.BAND, "at": on_hat[1]} if not on_hat.is_empty() else {"grab": Grab.NONE}
-	if mode in [Mode.HANG, Mode.SPOTS, Mode.LIGHT, Mode.PLACED]:
+	if mode in [Mode.HANG, Mode.SPOTS, Mode.OUTLETS, Mode.LIGHT, Mode.PLACED]:
 		return {"grab": Grab.NONE}
 	if mode == Mode.GRIP:
 		var on_hand := _under(at, _hand_polys)
@@ -1308,7 +1346,7 @@ func _point_at(hit: Dictionary) -> void:
 	match int(hit["grab"]):
 		Grab.NONE: cursor = Control.CURSOR_ARROW
 		Grab.PART: cursor = Control.CURSOR_MOVE if chosen().has(int(hit["part"])) else Control.CURSOR_POINTING_HAND
-		Grab.GRIP, Grab.SECOND, Grab.PIVOT, Grab.SPOT, Grab.LIGHT, Grab.POINT: cursor = Control.CURSOR_MOVE
+		Grab.GRIP, Grab.SECOND, Grab.PIVOT, Grab.SPOT, Grab.LIGHT, Grab.POINT, Grab.HAND: cursor = Control.CURSOR_MOVE
 		Grab.BAND: cursor = Control.CURSOR_VSIZE
 		_: cursor = Control.CURSOR_DRAG
 	var slim := hit.duplicate()
@@ -1365,8 +1403,15 @@ func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
 			_press["start"] = item.second_grip.duplicate(true)
 			_press["grabbed"] = _vec(item.second_grip["position"])
 		Grab.POINT, Grab.POINT_WAY:
-			_press["kind"] = ItemPoints.KINDS[int(hit["spot"])]
-			_press["start"] = (item.points[_press["kind"]] as Dictionary).duplicate(true)
+			var n := int(hit["spot"])
+			if mode == Mode.OUTLETS and n != outlet:
+				outlet = n
+				var press := _press                          # as a spot's, below
+				outlet_chosen.emit(n)
+				_press = press
+			_press["at"] = n
+			_press["kind"] = ItemPoints.KINDS[n] if mode == Mode.GRIP else ItemPoints.outlet_names(item)[n].to_lower()
+			_press["start"] = _outlet_point(n).duplicate(true)
 			_press["grabbed"] = ItemPoints.place_of(_press["start"])
 		Grab.LIGHT:
 			_press["start"] = item.light.duplicate(true)
@@ -1383,7 +1428,11 @@ func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
 				_press = press
 			var s: Dictionary = item.spots[spot]
 			_press["spot_from"] = s.duplicate(true)
-			_press["grabbed"] = ObjectShape.place_of(s)
+			_press["grabbed"] = ObjectShape.moved(item, String(s["on"]), slid) * ObjectShape.place_of(s)
+		Grab.HAND:
+			_press["side"] = "RL"[int(hit["spot"])]
+			_press["spot_from"] = (item.spots[spot] as Dictionary).duplicate(true)
+			_press["grabbed"] = _hand_at(_press["side"])
 		Grab.BAND:
 			_press["band"] = item.band
 			_press["grabbed"] = hit.get("at", band_mark())
@@ -1556,6 +1605,13 @@ func _drag_to(at: Vector2, shift: bool = false) -> void:
 			place[2] = maxf(0.0, float(place[2]))            # never under the object's floor
 			_change(item.spots[spot], "place", place)
 			readout = String(item.spots[spot]["name"]) + "   " + _place_text(item.spots[spot]["place"], axis)
+		Grab.HAND:
+			var by8: Variant = _steps(at, _press["grabbed"], axis)
+			if by8 == null:
+				return
+			var side: String = _press["side"]
+			_change(item.spots[spot]["hands"], side, _moved(_press["spot_from"]["hands"][side], by8))
+			readout = "%s hand   %s" % [HAND_NAMES["RL".find(side)], _place_text(item.spots[spot]["hands"][side], axis)]
 		Grab.FACING:
 			# round the spot, flat on the floor: the pointer's angle about up, in steps (a view from the side turns
 			# nothing)
@@ -1575,7 +1631,7 @@ func _drag_to(at: Vector2, shift: bool = false) -> void:
 			var by7: Variant = _steps(at, _press["grabbed"], axis)
 			if by7 == null:
 				return
-			var point_at: Dictionary = item.points[_press["kind"]]
+			var point_at := _outlet_point(int(_press["at"]))
 			_change(point_at, "place", _moved(start["place"], by7))
 			readout = "%s   %s" % [_press["kind"], _place_text(point_at["place"], axis)]
 		Grab.POINT_WAY:
@@ -1591,7 +1647,7 @@ func _drag_to(at: Vector2, shift: bool = false) -> void:
 					best = way
 			if best.is_empty():
 				return
-			_change(item.points[_press["kind"]], "way", best)
+			_change(_outlet_point(int(_press["at"])), "way", best)
 			readout = "%s: out along %s" % [_press["kind"], best]
 		Grab.KEY:
 			var name := String(_press["piece"])
@@ -1688,6 +1744,7 @@ func _label_for(grab: int) -> String:
 		Grab.PIVOT: return "Move the pivot of %s" % String(piece.get("name", ""))
 		Grab.SPOT: return "Move spot %s" % String(item.spots[spot]["name"])
 		Grab.FACING: return "Turn spot %s" % String(item.spots[spot]["name"])
+		Grab.HAND: return "Move the %s hand at %s" % [HAND_NAMES["RL".find(_press["side"])], String(item.spots[spot]["name"])]
 		Grab.KEY: return "Key %s" % String(_press.get("piece", ""))
 	return "Edit"
 
@@ -1731,11 +1788,11 @@ func _differs() -> bool:
 		Grab.SIZE, Grab.TURN: return _part() != _press["start"]
 		Grab.GRIP, Grab.GRIP_TURN: return point() != _press["start"]
 		Grab.SECOND: return item.second_grip != _press["start"]
-		Grab.POINT, Grab.POINT_WAY: return item.points.get(_press["kind"]) != _press["start"]
+		Grab.POINT, Grab.POINT_WAY: return _outlet_point(int(_press["at"])) != _press["start"]
 		Grab.LIGHT: return item.light != _press["start"]
 		Grab.BAND: return item.band != float(_press["band"])
 		Grab.PIVOT: return piece["pivot"] != _press["pivot_from"]
-		Grab.SPOT, Grab.FACING: return spot < item.spots.size() and item.spots[spot] != _press["spot_from"]
+		Grab.SPOT, Grab.FACING, Grab.HAND: return spot < item.spots.size() and item.spots[spot] != _press["spot_from"]
 		Grab.KEY: return clip.get("keys") != _press["keys_from"]
 	return false
 
@@ -1762,7 +1819,10 @@ func cancel() -> void:
 		Grab.SECOND:
 			item.second_grip = start.duplicate(true)
 		Grab.POINT, Grab.POINT_WAY:
-			item.points[_press["kind"]] = start.duplicate(true)
+			if mode == Mode.GRIP:
+				item.points[_press["kind"]] = start.duplicate(true)
+			elif int(_press["at"]) < item.outlets.size():
+				item.outlets[int(_press["at"])] = start.duplicate(true)
 		Grab.LIGHT:
 			item.light = start.duplicate(true)
 		Grab.BAND:
@@ -1770,7 +1830,7 @@ func cancel() -> void:
 		Grab.PIVOT:
 			piece["pivot"] = (_press["pivot_from"] as Array).duplicate()
 			pivot_at = ObjectShape.pivot_of(piece)
-		Grab.SPOT, Grab.FACING:
+		Grab.SPOT, Grab.FACING, Grab.HAND:
 			if spot < item.spots.size():
 				item.spots[spot] = (_press["spot_from"] as Dictionary).duplicate(true)
 		Grab.KEY:
@@ -1792,8 +1852,8 @@ func _key(key: InputEventKey) -> bool:
 	if key.keycode == KEY_ESCAPE and not _press.is_empty():
 		cancel()
 		return true
-	if (mode == Mode.SPOTS or mode == Mode.CLIP) and _press.is_empty() and key.keycode in [KEY_DELETE, KEY_BACKSPACE]:
-		if not key.echo and (spot >= 0 or mode == Mode.CLIP):
+	if mode in [Mode.SPOTS, Mode.CLIP, Mode.OUTLETS] and _press.is_empty() and key.keycode in [KEY_DELETE, KEY_BACKSPACE]:
+		if not key.echo and (spot >= 0 or mode != Mode.SPOTS):
 			delete_requested.emit()                          # the chosen spot
 		return true
 	if mode != Mode.PARTS or _part() == null or not _press.is_empty():
@@ -1848,8 +1908,19 @@ static func _see_through_material() -> StandardMaterial3D:
 	return _materials[key]
 
 
+## Where a hand of the chosen spot's goes, the object set for who is there.
+func _hand_at(side: String) -> Vector3:
+	var s: Dictionary = item.spots[spot]
+	return ObjectShape.moved(item, String(s["hands"]["on"]), slid) * ObjectShape.hand_place(s, side)
+
+
+## The held item's muzzle or exhaust, or the object's outlet, a drag is of: edited in place.
+func _outlet_point(n: int) -> Dictionary:
+	return item.points[ItemPoints.KINDS[n]] if mode == Mode.GRIP else item.outlets[n]
+
+
 ## A person at each spot, on the Spots page: standing on a stand spot, sitting on a seat (as GameCharacter.stand_at and
-## sit_on put them), facing its way. Their rigs are kept while the figure and the number of spots stay.
+## sit_on put them), facing its way, their hands where the spot says (as MountedGun lays them, the object at rest). Their rigs are kept while the figure and the number of spots stay.
 func _place_people() -> void:
 	var count := item.spots.size() if mode == Mode.SPOTS and item != null and person != null else 0
 	if person != _people_of or _people.get_child_count() != count:
@@ -1869,11 +1940,23 @@ func _place_people() -> void:
 		var rig := holder.get_child(0) as LowpolyRig
 		var seat := String(s["kind"]) == ObjectShape.SEAT
 		var pose := Poses.SITTING if seat else Poses.REST
-		if String(rig.get_meta("pose", "")) != pose:
-			rig.build(sitter if seat and sitter != null else person)
-			rig.apply_pose(pose)
-			rig.set_meta("pose", pose)
-		var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(float(s["facing"]))), to_view(ObjectShape.place_of(s)))
+		var held := gripper if s.has("hands") else null
+		var shown := pose + (" " + str(s, slid) if held != null else "")
+		var step := 0.0
+		if String(rig.get_meta("pose", "")) != shown:
+			var who := held if held != null else (sitter if seat and sitter != null else person)
+			if rig.body_figure() != who:
+				rig.build(who)
+			var values := Poses.get_pose(pose).duplicate()
+			if held != null:
+				var chest: Array = LowpolyPose.transforms(values, who.parts, who.head_scale)["chest"] if seat else []
+				var grip: Dictionary = HeldItemShape.gripped(who, [ObjectShape.grip_place(item, who, s, slid)], chest, not seat)[0]
+				values.merge(grip["pose"], true)
+				step = float(grip["step"]) * FigureAxes.UNIT * who.scale
+			rig.position = Vector3(0, 0, -step)
+			rig.apply_pose_values(values)
+			rig.set_meta("pose", shown)
+		var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(float(s["facing"]))), to_view(ObjectShape.moved(item, String(s["on"]), slid) * ObjectShape.place_of(s)))
 		holder.transform = frame * Transform3D(Basis.IDENTITY, -_seat if seat else Vector3.ZERO)
 
 

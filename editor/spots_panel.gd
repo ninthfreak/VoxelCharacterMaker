@@ -9,12 +9,20 @@ extends EditorPanel
 ## Made by hand: each spot is a diamond in the view, dragged, and a person stands or sits at it (the character the other
 ## tabs show); the chosen spot's facing is an arrow, its square dragged round. The numbers are for fine work.
 ##
+## Hands on it (a switch): whoever is there has both hands on the object, a gunner's on the grips. Each hand is a diamond
+## too, dragged to its grip, and the person's arms follow; Hands on says which piece the grips are on, Thumbs which way
+## they point. In the game MountedGun puts people there, and their hands go with the gun.
+##
 ## Nothing comes and goes: with no spot chosen, what is a spot's is grayed out, saying why.
 
 const NONE := "No spot yet. Press New spot."
 const NEW_TIP := "A spot to stand at, in front of the object, facing it: drag it where it belongs."
 const KIND_TIP := "Stand: a person stands here to use it (feet on the spot). Seat: a person sits here (hips on the spot)."
 const WITH_TIP := "A spot on a piece moves with it: a gunner's seat turns with the gun."
+const HANDS_TIP := "Whoever is here has both hands on it: drag the two diamonds to its grips. A gun's, a wheel's."
+const HANDS_NONE := "Hands on it is off."
+const HANDS_ON_TIP := "The piece the grips are on: the hands go with it, a gun's as it tilts."
+const THUMBS_TIP := "Which way the thumbs point: up on upright handles, in on a bar held from above, ahead on a barrow's."
 const FACING_TIP := "Which way a person there faces: 0 is the object's front, 90 its left. Drag the arrow in the view."
 
 var _list: ItemList = null
@@ -24,6 +32,11 @@ var _kinds: Array[Button] = []
 var _with: OptionButton = null
 var _place: Array[SpinBox] = []
 var _facing: SpinBox = null
+var _hands: CheckBox = null
+var _hands_on: OptionButton = null
+var _thumbs: Array[Button] = []
+var _hand_places: Array = []            ## the right hand's three boxes, the left's
+var _hand_details: Array[Control] = []  ## what is the hands': grayed out with them off
 var _details: Array[Control] = []       ## what is a spot's: grayed out with none chosen
 
 
@@ -86,6 +99,42 @@ func _build() -> void:
 		spot["facing"] = ObjectShape.wrap_facing(value)
 		commit("Turn spot %s" % String(spot["name"]), true))
 	labeled(box, "Facing", _facing)
+	_hands = CheckBox.new()
+	_hands.text = "Hands on it"
+	_hands.toggled.connect(func(on: bool) -> void:
+		if not is_guarded():
+			set_hands(on))
+	box.add_child(_hands)
+	_hands_on = labeled(box, "Hands on", OptionButton.new()) as OptionButton
+	_hands_on.item_selected.connect(func(_i: int) -> void:
+		if not is_guarded():
+			set_hands_value("on", option_value(_hands_on), "Put the hands at %s on %s"))
+	var row := HFlowContainer.new()
+	var one_of := ButtonGroup.new()
+	for i in ObjectShape.THUMBS.size():
+		var b := Button.new()
+		b.text = ObjectShape.THUMB_LABELS[i]
+		b.toggle_mode = true
+		b.button_group = one_of
+		var way := ObjectShape.THUMBS[i]
+		b.pressed.connect(func() -> void:
+			if not is_guarded():
+				set_hands_value("thumbs", way, "Thumbs at %s: %s"))
+		row.add_child(b)
+		_thumbs.append(b)
+	labeled(box, "Thumbs", row)
+	for side: String in ["R", "L"]:
+		var name := "Right hand" if side == "R" else "Left hand"
+		_hand_places.append(triple(box, name, ["x ", "y ", "z "], -240.0, 240.0, 0.001, 0.25, "", func(values: Array) -> void:
+			var spot := tab().chosen_spot()
+			if not spot.has("hands") or spot["hands"][side] == values:
+				return
+			spot["hands"][side] = values
+			commit("Move the %s at %s" % [name.to_lower(), String(spot["name"])], true)))
+	_hand_details = [_hands_on] as Array[Control]
+	_hand_details.append_array(_thumbs)
+	for boxes: Array in _hand_places:
+		_hand_details.append_array(boxes)
 	_details = [_name, _with, _facing] as Array[Control]
 	for b in _kinds:
 		_details.append(b)
@@ -165,6 +214,28 @@ func set_with(on: String) -> void:
 	refresh()
 
 
+## The hands of whoever is at the chosen spot on the object, or off it.
+func set_hands(on: bool) -> void:
+	var spot := tab().chosen_spot()
+	if spot.is_empty() or spot.has("hands") == on:
+		return
+	if on:
+		spot["hands"] = ObjectShape.new_hands(spot)
+	else:
+		spot.erase("hands")
+	commit("Hands %s the object at %s" % ["on" if on else "off", String(spot["name"])])
+	refresh()
+
+
+func set_hands_value(field: String, value: String, label: String) -> void:
+	var spot := tab().chosen_spot()
+	if not spot.has("hands") or String(spot["hands"][field]) == value:
+		return
+	spot["hands"][field] = value
+	commit(label % [String(spot["name"]), value if not value.is_empty() else "the body"])
+	refresh()
+
+
 # ------------------------------------------------------------------------------------------------ showing ---
 
 func refresh() -> void:
@@ -200,14 +271,39 @@ func refresh() -> void:
 		_name.text = String(spot["name"]) if has else ""
 	for k in _kinds.size():
 		_kinds[k].set_pressed_no_signal(has and String(spot["kind"]) == ObjectShape.SPOT_KINDS[k])
-	_with.clear()
-	_with.add_item("The body", 0)
-	_with.set_item_metadata(0, "")
-	for entry in ObjectShape.piece_tree(it):
-		_with.add_item(String(entry[0]), _with.item_count)
-		_with.set_item_metadata(_with.item_count - 1, String(entry[0]))
-	Workspace.select_value(_with, String(spot["on"]) if has else "")
+	fill_pieces(_with, it, String(spot["on"]) if has else "")
+	var hands: Dictionary = spot.get("hands", {})
+	_hands.set_pressed_no_signal(not hands.is_empty())
+	_hands.disabled = not has
+	_hands.tooltip_text = HANDS_TIP if has else NONE
+	for c in _hand_details:
+		if c is BaseButton:
+			(c as BaseButton).disabled = hands.is_empty()
+		else:
+			c.set("editable", not hands.is_empty())
+		c.tooltip_text = NONE if not has else (HANDS_NONE if hands.is_empty() else "")
+	if not hands.is_empty():
+		_hands_on.tooltip_text = HANDS_ON_TIP
+		for b in _thumbs:
+			b.tooltip_text = THUMBS_TIP
+	fill_pieces(_hands_on, it, String(hands.get("on", "")))
+	for k in _thumbs.size():
+		_thumbs[k].set_pressed_no_signal(not hands.is_empty() and String(hands["thumbs"]) == ObjectShape.THUMBS[k])
+	for n in 2:
+		for k in 3:
+			_hand_places[n][k].value = float(hands["RL"[n]][k]) if not hands.is_empty() else 0.0
 	for k in 3:
 		_place[k].value = float(spot["place"][k]) if has else 0.0
 	_facing.value = float(spot["facing"]) if has else 0.0
 	end_guard()
+
+
+## A menu of what something can be on: the object's body and its pieces.
+static func fill_pieces(menu: OptionButton, it: GarmentItem, on: String) -> void:
+	menu.clear()
+	menu.add_item("The body", 0)
+	menu.set_item_metadata(0, "")
+	for entry in ObjectShape.piece_tree(it):
+		menu.add_item(String(entry[0]), menu.item_count)
+		menu.set_item_metadata(menu.item_count - 1, String(entry[0]))
+	Workspace.select_value(menu, on)

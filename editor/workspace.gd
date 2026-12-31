@@ -60,6 +60,8 @@ var shading: String:
 var column: VBoxContainer = null
 var top: VBoxContainer = null
 
+const PAGE_PADDING := 7.0           ## at each side of a page's name in its tab
+
 var _stale := true
 var _panels_stale := false          ## the game file was edited in another tab: the panels refresh when shown
 var _tabs: TabContainer = null      ## the pages
@@ -109,6 +111,12 @@ func setup(p_editor: CharacterEditor) -> void:
 	top.add_theme_constant_override("separation", 6)
 	column.add_child(top)
 	_tabs = TabContainer.new()
+	_tabs.add_theme_constant_override("side_margin", 0)
+	for style in ["tab_selected", "tab_unselected", "tab_hovered", "tab_disabled"]:      # the Objects tab's eight pages, all in sight
+		var narrow := _tabs.get_theme_stylebox(style).duplicate() as StyleBox
+		narrow.content_margin_left = PAGE_PADDING
+		narrow.content_margin_right = PAGE_PADDING
+		_tabs.add_theme_stylebox_override(style, narrow)
 	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_tabs)

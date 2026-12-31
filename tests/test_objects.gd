@@ -543,6 +543,8 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(rows.item_count == ObjectShape.STARTERS.size() + 1 and picture != null, "and it is in the list")
 	_pieces_tab(t, ed)
 	_spots_tab(t, ed)
+	_hands_tab(t, ed)
+	_gun_tab(t, ed)
 	_clips_tab(t, ed)
 	ed.show_tab("Items")
 	t.check(ed.items.view.item_stage.object_blocks == Vector3i.ZERO, "the Items tab still shows items without a space")
@@ -656,6 +658,71 @@ static func _spots_tab(t: TestReport, ed: CharacterEditor) -> void:
 	ed.undo()
 	tab.show_section("Object")
 	t.check(stage.people_count() == 0 and stage.mode == ItemStage.Mode.PARTS, "on another page nobody stands there")
+
+
+## The Spots page's hands: on at the car's wheel, the person's hands there, dragged, set, off again.
+static func _hands_tab(t: TestReport, ed: CharacterEditor) -> void:
+	var tab := ed.objects
+	var stage := tab.view.item_stage
+	var panel := tab._spots
+	tab.held.select("car")
+	tab.show_section("Spots")
+	panel._list.item_selected.emit(0)
+	t.check(not panel._hands.disabled and not panel._hands.button_pressed and panel._hands_on.disabled
+		and panel._hands_on.tooltip_text == SpotsPanel.HANDS_NONE, "no hands on it yet: what is the hands' is grayed out, saying why")
+	var steps: int = ed.history._at
+	panel._hands.button_pressed = true
+	var spot := tab.chosen_spot()
+	t.check(spot.has("hands") and spot["hands"]["on"] == spot["on"] and not panel._hands_on.disabled and ed.history._at == steps + 1
+		and stage._knobs.filter(func(k: Dictionary) -> bool: return int(k["grab"]) == ItemStage.Grab.HAND).size() == 2,
+		"Hands on it: one step, two diamonds to drag")
+	var rig := stage._people.get_child(0).get_child(0) as LowpolyRig
+	var f := rig.body_figure()
+	var worst := 0.0
+	for side: String in ["R", "L"]:
+		var b := rig.skeleton.find_bone("hand_" + side)
+		var frame := (stage._people.get_child(0) as Node3D).transform * rig.transform * rig.skeleton.transform * rig.skeleton.get_bone_global_pose(b)
+		var palm := frame * (rig.skeleton.get_bone_global_rest(b).affine_inverse() * FigureAxes.point_to_godot(Vec64.to_vector3(HeldItemShape.palm(f, side))))
+		worst = maxf(worst, palm.distance_to(ItemStage.to_view(stage._hand_at(side))))
+	t.check(f == stage.gripper and f.fists.size() == 2 and worst < 0.01, "whoever is there has both palms there, the hands closed", "%.4f m" % worst)
+	(panel._thumbs[1] as Button).pressed.emit()
+	panel._hand_places[0][0].value = -2.5
+	t.check(spot["hands"]["thumbs"] == "in" and spot["hands"]["R"][0] == -2.5, "Thumbs in, and a hand's place by its numbers")
+	panel._hands.button_pressed = false
+	t.check(not tab.chosen_spot().has("hands"), "and off again")
+	while ed.history._at > steps:
+		ed.undo()
+
+
+## The Gun page, on the telephone: a muzzle made, moved, turned, its list, what is the whole gun's, deleted.
+static func _gun_tab(t: TestReport, ed: CharacterEditor) -> void:
+	var tab := ed.objects
+	var stage := tab.view.item_stage
+	var panel := tab._outlets
+	tab.held.select("telephone")
+	tab.show_section("Gun")
+	var it := tab.held.item()
+	var steps: int = ed.history._at
+	t.check(stage.mode == ItemStage.Mode.OUTLETS and panel._list.item_count == 0 and panel._delete.disabled and not panel._meets.editable
+		and panel._way.tooltip_text == OutletsPanel.NONE and panel._speed.tooltip_text == OutletsPanel.NO_MUZZLES,
+		"the Gun page of a telephone: nothing, and it says why all is grayed out")
+	panel.new_outlet(ItemPoints.MUZZLE)
+	panel.new_outlet(ItemPoints.MUZZLE)
+	t.check(it.outlets.size() == 2 and tab.outlet == 1 and float(it.outlets[1]["place"][0]) == 3.0 and stage.outlet == 1 and panel._meets.editable,
+		"New muzzle twice: the second beside the first, chosen", str(it.outlets))
+	panel._way.select(ItemPoints.WAYS.find("+z"))
+	panel._way.item_selected.emit(panel._way.selected)
+	panel._meets.value = 50.0
+	panel._speed.value = 20.0
+	t.check(it.outlets[1]["way"] == "+z" and it.meets == 50.0 and it.turns_at == 20.0 and ed.history._at == steps + 5, "its way out, where shots meet, how fast it aims: a step each")
+	stage.delete_requested.emit()
+	t.check(it.outlets.size() == 1 and tab.outlet == 0, "Delete takes the chosen one")
+	while ed.history._at > steps:
+		ed.undo()
+	t.check(tab.held.item().outlets.is_empty(), "undone, all of it")
+	var bar := tab._tabs.get_tab_bar()
+	t.check(bar.get_tab_rect(bar.tab_count - 1).end.x <= 500.0, "all eight pages' tabs are in sight at the panel's usual width",
+		"%.0f" % bar.get_tab_rect(bar.tab_count - 1).end.x)
 
 
 ## The Clips page, driven as a person drives it: a clip chosen, the playhead moved, a piece keyed by dragging it in

@@ -1453,7 +1453,7 @@ def gripped(figure, places, chest=None, steps=True):
         ahead = A.T @ np.array([0.0, -1.0, 0.0])
         step = max(grip_step(figure, s, goals[s][0]) for s in "RL") if steps else 0.0
         for _ in range(GRIP_STEPS + 1):
-            found = before if place["R"] == last.get("R") and place["L"] == last.get("L") else {
+            found = before if last and all(np.array_equal(np.concatenate(place[s]), np.concatenate(last[s])) for s in "RL") else {
                 s: _grip_arm(figure, s, goals[s][0] - step * ahead, goals[s][1], before.get(s)) for s in "RL"}
             miss = max(float(np.linalg.norm(hold_arm(figure, s, found[s])[3] - goals[s][0] + step * ahead)) for s in "RL")
             if miss <= GRIP_NEAR or not steps:

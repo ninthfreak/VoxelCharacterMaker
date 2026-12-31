@@ -7223,3 +7223,20 @@ muzzle went into the roof, tilted all the way down. **Weak spots:** the gunner's
 steeply, a gun's sights still leave the gunner's eyes. Keys go by a tenth of a second, so a shot in "Fire" is 0.2 s.
 The barrels stand out of the object's space, which is the gun's footing: the Objects tab says so, and it is as meant. That
 note listed every part and pushed the page out of the window; it names three now (`part_numbers`), on the Blocks tab too.
+
+## The large guns, step 3: hands, muzzles, aiming (2026-12)
+`runtime/mounted_gun.gd`, `HeldItemShape.gripped` (`lowpoly/held.py` first), the Objects tab's Spots and Gun pages, file version 50.
+- **Measured.** All twelve bodies at all five guns, 26 tilts from end to end, from the exported files: the worst palm is 8.6 mm
+  from its grip. Every barrel's shot goes within 10 cm of a target 100 m off. A gunner's animation costs 9 to 12 millionths of
+  a second a frame, 4 to 5 without the gun; `aim_at` 43 a call. Taking a gun is ready in 0.14 to 0.5 s, worked out on another
+  thread; a second time in the same clothes, at once.
+- **Every 6 degrees of tilt**, not 10: between two places Godot blends the joints' turns, which is not quite the grip's path.
+  At 10 degrees a palm strayed 13 mm.
+- **The thumbs' way is asked for lightly** (`GRIP_TURN` 2, where a held item's grip asks 10): held strictly, wrists went to their
+  ends and the arms jumped from one tilt to the next.
+- **The 9-cylinder's two handles lean 2 cm nearer** than in step 2: the short masculine body fell 14 mm short of them, and who
+  sits cannot step nearer. The Bam tilts 10 degrees down, not 15: further, its grips are at the gunner's chin.
+- **The Gun page is "Gun", not "Muzzles"**: with an eighth page, the last two tabs were pushed out of sight. The names of a tab's
+  pages stand a little closer now, too.
+- **Weak spots:** hands do not follow turning hand wheels (the pom-pom's stay where the wheels are held at rest); the feet slide
+  as the gunner steps in, up to 25 cm on the short body at the Bam's full tilt; tilted steeply, the sights leave the eyes.

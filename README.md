@@ -67,6 +67,7 @@ against the Python corner by corner.
 | Characters built on another thread while the game goes on: 3 to 5 ms of the main thread a person, where it was about 200 | done (`GameCharacter.setup_later`, `runtime/figure_builder.gd`; `SPEC.md` 9.1) |
 | Held and carried items hung on their bones, one mesh for everybody with the same one; the hands a mesh of their own: about 3 ms to take something, where it was about 28 | done (`GameCharacter.hold`, `hold_later`, `aim_later`, `prepare_holds`; `SPEC.md` 9.1) |
 | Aiming: a rifle in both hands, its stock in the shoulder; a pistol in one, the gun's shoulder toward the target | done (`GameCharacter.aim`; "Aimed in one hand" on the Grip page; `SPEC.md` 7.5) |
+| Guns that stand in the world: manned by anyone, both hands on the grips at every tilt, aimed at a point at a set speed, a muzzle for each barrel | done (`runtime/mounted_gun.gd`; the Objects tab's Spots and Gun pages; `SPEC.md` 7.10) |
 | Where a shot leaves a gun and where its smoke does, for the game to ask | done (`GameCharacter.points_of`; "Muzzle and exhaust" on the Grip page; `SPEC.md` 7.5) |
 | Items copied from one game file into another, ticked in a list; fifteen guns to bring in, ten held and five large ones on mounts, in `examples/Guns.chargame` | done (File > Bring in items; `editor/bring_in_dialog.gd`; `SPEC.md` 7.1) |
 | What is held in both hands follows what the character does: low across the thighs, on the lap when it sits (or across the chest, or upright), across the chest when it sneaks; aimed as it sits, the waist turns | done (`GameCharacter.set_seated_hold`; the Animations tab's "In both hands"; `SPEC.md` 7.5) |
@@ -235,6 +236,9 @@ items.)
   stand to use it or sit on it: **New spot**, **Stand** or **Seat**, drag its
   diamond, and drag the square on its arrow to turn it. A person stands or
   sits at each, and the object is drawn see-through so the people in it show.
+  Tick **Hands on it** and drag the two diamonds to the object's grips: the
+  person's arms follow. The **Gun** page says where shots and smoke leave a
+  gun: **New muzzle**, **New exhaust**, a diamond to drag for each.
   The **Clips** page makes clips the game plays: **New clip**, click the
   timeline to put the playhead at a time, and drag a part of a piece in the
   view: that is a key for it there. Drag a key's diamond to move it in time,

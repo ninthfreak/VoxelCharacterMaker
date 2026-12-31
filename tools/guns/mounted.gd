@@ -44,6 +44,8 @@ func make(id: String, bar: GarmentItem) -> GarmentItem:
 		if hands.has(spot["name"]):
 			spot["hands"] = hands[spot["name"]]
 	it.spots.assign(it.spots.map(ObjectShape.clean_spot))
+	var smoke := it.outlets.filter(func(o: Dictionary) -> bool: return o["kind"] == ItemPoints.EXHAUST)
+	it.outlets.assign(it.outlets.filter(func(o: Dictionary) -> bool: return o["kind"] == ItemPoints.MUZZLE) + smoke)
 	return it
 
 
@@ -453,8 +455,8 @@ func _radial_9() -> void:
 	bar("iron", [0, 10.4, seat - 8.6], [0, 11.8, seat + 8.0], 1.6)         # the column between the knees, with the two handles
 	beam("steel", [-3.0, 12.0, seat + 7.8], [3.0, 12.0, seat + 7.8], 0.9)
 	for s: float in [-1.0, 1.0]:
-		bar("plastic", [s * 3.0, 12.0, seat + 7.5], [s * 3.0, 12.6, seat + 11.0], 1.0, 8)
-	_hands("Gunner", "Turn", [-3.0, 12.4, seat + 9.5], [3.0, 12.4, seat + 9.5])
+		bar("plastic", [s * 3.0, 12.0, seat + 7.5], [s * 3.0, 13.4, seat + 11.0], 1.0, 8)
+	_hands("Gunner", "Turn", [-3.0, 12.8, seat + 9.5], [3.0, 12.8, seat + 9.5])
 	bar("slots", [-7.0, 12.0, 2.6], [-20.0, 9.0, 2.6], 1.0, 6)     # air to start it
 	on = "Tilt"
 	_radial(9, {"z": z, "y": -9.2, "out": 16.8, "core": 7.0, "wide": 5.0, "barrel": 1.7, "end": -48.0, "back": 8.0,

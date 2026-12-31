@@ -555,6 +555,49 @@ static func hand_place(spot: Dictionary, side: String) -> Vector3:
 	return Vector3(float(p[0]), float(p[1]), float(p[2]))
 
 
+## Where the hands of a figure at a spot go, as HeldItemShape.gripped asks for it, the pieces at these values and the
+## figure put there by its feet (or its seat, seat_point).
+static func grip_place(it: GarmentItem, figure: LowpolyFigure, spot: Dictionary, values: Dictionary = {}) -> Dictionary:
+	var seat := seat_point(figure) if String(spot["kind"]) == SEAT else Vector3.ZERO
+	var seen := spot_frame(it, spot, values).affine_inverse() * moved(it, String(spot["hands"]["on"]), values)
+	var out := {"up": 0.0}
+	for side: String in ["R", "L"]:
+		var from := FigureAxes.point_to_godot(seen * hand_place(spot, side)) - FigureAxes.point_to_godot(Vector3.ZERO)
+		out[side] = [Vec64.of(FigureAxes.godot_to_point((from + seat) / figure.scale)), Vec64.of(seen.basis * thumb_way(spot, side))]
+	return out
+
+
+## Who an object with grips is made for: how high (units) the joint of an average person's head is, standing, and over the
+## seat, sitting.
+const MADE_FOR := {STAND: 25.5, SEAT: 17.0}
+
+
+## How much shorter than that a figure is at a spot of this kind (below 0: taller).
+static func short_by(figure: LowpolyFigure, kind: String) -> float:
+	var head: PackedFloat64Array = figure.parts["head"]["pivot64"]
+	if kind != SEAT:
+		return MADE_FOR[STAND] - head[2] * figure.scale
+	var t := LowpolyPose.transforms(Poses.get_pose(Poses.SITTING), figure.parts, figure.head_scale)
+	var up: float = Vec64.add(Vec64.apply(t["chest"][0], head), t["chest"][1])[2]
+	return MADE_FOR[SEAT] - (up - FigureAxes.godot_to_point(seat_point(figure) / figure.scale).z) * figure.scale
+
+
+## An object set for a figure with its hands on it at a spot: slides' values. What the hands are on (a gun's post) goes down
+## for a short one, or the seat goes up, whichever slides up and down, as far as it does.
+static func fitted(it: GarmentItem, spot: Dictionary, figure: LowpolyFigure) -> Dictionary:
+	var out := {}
+	if not spot.has("hands") or figure == null:
+		return out
+	var short := short_by(figure, String(spot["kind"]))
+	for piece in it.pieces:
+		var name := String(piece["name"])
+		var held: bool = String(spot["hands"]["on"]) == name or is_under(it, String(spot["hands"]["on"]), name)
+		var under: bool = String(spot["on"]) == name or is_under(it, String(spot["on"]), name)
+		if String(piece["motion"]) == SLIDE and String(piece["axis"]) == "up" and held != under:
+			out[name] = clampf(-short if held else short, float(piece["low"]), float(piece["high"]))
+	return out
+
+
 ## Hands for a spot that has none yet: at a standing or sitting person's elbows' height, in front of them.
 static func new_hands(spot: Dictionary) -> Dictionary:
 	var turned := Basis(Vector3(0, 0, 1), deg_to_rad(float(spot["facing"])))

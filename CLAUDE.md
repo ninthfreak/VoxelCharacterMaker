@@ -184,6 +184,11 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (`runtime/openable.gd`, `Openable`): one rule for doors, fridges and hatches; do not add another. A new game starts with a chair,
   a door (1 by 2 blocks), two windows, and a ladder, a fuel drum, pipes and a pump jack (`core/starter_works.gd`); after a
   change to them, make `examples/Furniture.chargame` and `Works.chargame` again (`tools/furniture/make_game.gd`).
+- **Guns that stand in the world** (owner, 2026-12; SPEC.md section 7.10, "Hands", "Muzzles", "Aiming"): an object whose spots
+  have `hands` and which has `outlets` (muzzles, exhausts), made on the Spots and Gun pages; `runtime/mounted_gun.gd`
+  (`MountedGun`) mans and aims it from its `.glb` and `.json`. The arms are one rule for every body with a Python twin
+  (`HeldItemShape.gripped`), worked out ahead every 6 degrees and blended by Godot: never solved while it plays. The large
+  guns are `tools/guns/mounted.gd`.
 - **The sweep board** (owner, 2026-12; SPEC.md section 7.11): a sign block of flip pixels, set column by column by a
   carriage behind the face; blocks side by side join into one sign. A runtime piece the game copies in
   (`runtime/sweep_sign.gd`, `sweep_icons.gd`, `sweep_pixels.gdshader`); placing, joining and splitting in the world

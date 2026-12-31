@@ -24,8 +24,6 @@ extends Node
 signal aimed
 
 const PLACES_EVERY := 6.0            ## degrees of tilt from one place the arms are worked out for to the next
-const HEAD_STANDS := 25.5            ## how high (units) the head's joint is of whom a gun is made for, standing
-const HEAD_SITS := 17.0              ## and over the seat, sitting
 
 var object: Node3D = null
 var facts: Dictionary = {}
@@ -234,14 +232,9 @@ func _lay(who: GameCharacter) -> void:
 
 
 ## Slide what the hands are on (a gun's post) or the seat, whichever there is, by how much shorter or taller somebody is
-## than whom the gun is made for, as far as it goes.
+## than whom the gun is made for, as far as it goes (as ObjectShape.fitted).
 func _fit(f: LowpolyFigure, spot: Dictionary, held: Array[String]) -> void:
-	var head := float(f.parts["head"]["pivot64"][2]) * f.scale
-	var short := HEAD_STANDS - head
-	if spot["kind"] == ObjectShape.SEAT:
-		var t := LowpolyPose.transforms(Poses.get_pose(Poses.SITTING), f.parts, f.head_scale)
-		var joint: float = Vec64.add(Vec64.apply(t["chest"][0], f.parts["head"]["pivot64"]), t["chest"][1])[2]
-		short = HEAD_SITS - (joint - FigureAxes.godot_to_point(ObjectShape.seat_point(f) / f.scale).z) * f.scale
+	var short := ObjectShape.short_by(f, spot["kind"])
 	var under := _chain(spot["on"])
 	for name in held + under:
 		var piece: Dictionary = _pieces[name]

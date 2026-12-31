@@ -14,7 +14,7 @@ extends RefCounted
 ## An object has any number of them, its outlets (GarmentItem.outlets; SPEC.md section 7.10, "Muzzles"), in the order they
 ## fire: each {"kind", "on" (the piece it moves with, "" the body), "place" [x, y, z] in the figure's units, "way"}. The
 ## muzzles of a gun with more than one barrel lean in by themselves to meet GarmentItem.meets meters ahead (0: they go
-## straight on). They are dragged on the Objects tab's Muzzles page; in the .glb each is an empty node facing out (its
+## straight on). They are dragged on the Objects tab's Gun page; in the .glb each is an empty node facing out (its
 ## -z), named by outlet_names, and MountedGun gives them to the game.
 
 const MUZZLE := "muzzle"

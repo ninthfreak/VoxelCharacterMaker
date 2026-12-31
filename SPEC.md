@@ -1606,7 +1606,29 @@ down, which leaves a gap at the top to aim through; the barrels lean in to meet 
 game moves: the pieces "Turn" and "Tilt" (muzzle up is less than nothing), "Height" on the three that are stood at, and
 the seats on the two that are sat at, for a short gunner. The clip "Fire" loops, each barrel kicking back in turn, 300
 shots a minute (60 for the pom-pom), to be played faster for a faster gun; "Idle" turns the cranks, on all but the Bam.
-Built in three steps: the looks, the moving guns (both built), then hands on the grips, muzzles and aiming (not built).
+Built in three steps: the looks, the moving guns, then hands on the grips, muzzles and aiming (below); all are built.
+
+**Hands** (file version 50). A spot can say where the hands of whoever is there go: the piece they are on (a gun's "Tilt"), a
+place for each palm, and which way the thumbs point (up, in or ahead). One rule for every object and every body
+(`HeldItemShape.gripped`; `lowpoly/held.py` first): the arms are found from the grips, the wrists give before the feet do, the
+head goes up and down six tenths of the way the gun points, and who stands steps nearer when an arm is too short. A gun is
+made for an average person: for a short one what slides up and down is moved, the gun's post down or the seat up
+(`ObjectShape.fitted`).
+
+**Muzzles.** An object has any number of muzzles and exhausts, its outlets, in the order they fire, each on a piece, at a
+place, going out along one of the object's axes. Muzzles side by side lean in by themselves to meet `meets` meters ahead. In
+the `.glb` each is an empty node facing out (its -z).
+
+**Aiming** (`runtime/mounted_gun.gd`, `MountedGun`), which the game copies in and gives the object's node and its `.json`:
+- `take(who, "Gunner")` puts a `GameCharacter` at a spot, hands on; `leave(who)`. Works for a car's wheel too.
+- `aim_at(target)` turns the gun toward a point in the world at its own speed (`turns_at`, degrees a second), as far as it
+  goes, and says whether it can point there; `is_on(target)`: whether it does now; `level()`, `hold()`, the signal `aimed`.
+- `muzzles()`, `exhausts()`: the nodes, for the flash, the shot and the smoke, which are the game's.
+- No script runs each frame. The arms are worked out ahead, on another thread, every 6 degrees of tilt, and Godot blends
+  between them (`AnimationNodeBlendSpace1D`, in the character's tree only while they are at the gun); one Tween turns the gun
+  and moves the hands. The palms are within 1 cm of the grips everywhere between.
+- A clip on some of the body (`play_over` on an arm) takes that arm off its grip and gives it back. What the hands held is out
+  of sight meanwhile. Hands do not follow turning hand wheels.
 
 ### 7.11 The sweep board (owner, 2026-12)
 
@@ -2049,7 +2071,12 @@ Features (roughly in priority order):
   people in a car show. **New spot** puts a stand spot half a meter in front of the object, facing it; **Delete
   spot** (or Delete) takes the chosen one away. For the chosen spot: its name, **Kind** (Stand, Seat), **Moves
   with** (the body or a piece), and its place's and facing's numbers for fine work. With no spot, what is a spot's
-  is grayed out, saying why.
+  is grayed out, saying why. **Hands on it** gives the spot hands: two diamonds more, dragged to the grips, and the
+  person's arms follow; **Hands on** (the piece), **Thumbs** (Up, In, Ahead) and the numbers. The object is shown set for
+  how tall that person is, as in the game.
+  The **Gun** page lists the muzzles, in the order they fire, and the exhausts: **New muzzle**, **New exhaust**,
+  **Delete**; each a diamond in the view, dragged, the chosen one's way out an arrow whose square is dragged round;
+  **Shots meet** (how far ahead) and **Aims at** (degrees a second).
   The **Clips** page lists the clips; **New clip** (grayed out on an object with no moving pieces, saying why) makes
   one of 2 seconds with no keys; **Delete clip**. For the chosen clip: its name, **Play** (in the view, from the
   playhead; Stop), the time, **Loops**, and the **timeline**: a ruler of seconds, a row for each piece under what it
