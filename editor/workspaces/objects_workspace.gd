@@ -35,7 +35,7 @@ const HINT_SPOTS := "Drag a diamond: move the spot.   Drag the square at its arr
 	+ "turn the view."
 const HINT_CLIPS := "Drag a part of a piece: key it at the playhead.   Delete: its key there.   Drag anywhere " \
 	+ "else: turn the view."
-const OUTSIDE_NOTE := "Part %s stands out of the object's space."
+const OUTSIDE_NOTE := "Outside the object's space: part %s."
 
 var _object: ObjectPanel = null
 var _places := {}                               ## "piece", "spot", "clip" -> the chosen one's place, how many, in which object
@@ -345,10 +345,7 @@ func _show_what_applies() -> void:
 		ItemStage.Mode.PIVOT: _hint.text = HINT_PIECES
 		_: _hint.text = HINT_OBJECT
 	var outside := ObjectShape.parts_outside(it) if it != null else []
-	var names: Array[String] = []
-	for i in outside:
-		names.append(str(int(i) + 1))
-	_note.text = OUTSIDE_NOTE % ", ".join(names) if not outside.is_empty() else ""
+	_note.text = OUTSIDE_NOTE % part_numbers(outside) if not outside.is_empty() else ""
 	_keys.modulate = Color(1, 1, 1, 0.4) if pieces else Color.WHITE     # the keys move parts: not on these pages
 
 

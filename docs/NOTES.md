@@ -7205,3 +7205,21 @@ the owner is to see them first. 1,768 to 5,548 triangles; every part closed. The
 - **Weak spot: tilted steeply, a radial's sights leave the gunner's eyes.** They go with the gun, the gunner does not.
 - **Weak spot: a short gunner on the 9-cylinder** has their eyes 11 cm under the sights; the seat should slide up.
 - The hands were found with the arm search the held items use (`HeldItemShape._least`, `_hold_terms`), from a scratch script.
+
+## The large guns, step 2: built (2026-12)
+In `examples/Guns.chargame` with the ten held ones. 74 to 189 parts, 1,768 to 6,276 triangles, every part closed. This changes
+step 1 above in three things, all the owner's:
+- **The odd cylinder is straight down**, not up ("Maybe for hopper purposes, it does make sense for the odd barrel to be at
+  the bottom"). Tried both ways: with it up, the top hopper has to stand beside the sights and hides half of what is
+  there; with it down, all the hoppers stand right over their barrels and the sights look through the gap. The bottom hopper
+  is in front of the crank's case, moved forward to clear it. `odd_up` in `mounted.gd` is the other way.
+- **A hopper for each barrel**, over it, so balls fall in by their weight. The one big hopper is gone.
+- **The barrels lean in to meet at 100 m** (`MEETS`; the range is the owner's to set). By the muzzle that is 1 to 2 percent
+  nearer the middle, 2 to 9 mm: nobody will see it; it is for where the shots go.
+
+Solved from step 1: the 5-cylinder tilts 35 degrees up, not 45, with its grips higher, so the heavy gunner steps in 4 cm and
+the short one 17; the seats of the 9-cylinder and the pom-pom slide up 11 cm. The 9-cylinder stands 12 cm higher: its lowest
+muzzle went into the roof, tilted all the way down. **Weak spots:** the gunner's step in (up to 17 cm) is step 3's; tilted
+steeply, a gun's sights still leave the gunner's eyes. Keys go by a tenth of a second, so a shot in "Fire" is 0.2 s.
+The barrels stand out of the object's space, which is the gun's footing: the Objects tab says so, and it is as meant. That
+note listed every part and pushed the page out of the window; it names three now (`part_numbers`), on the Blocks tab too.

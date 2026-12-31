@@ -48,6 +48,7 @@ static func run(t: TestReport) -> void:
 	_clips(t)
 	_furniture(t)
 	_works(t)
+	_large_guns(t)
 	_open(t)
 
 	# a part standing out of its space is said, not refused
@@ -238,6 +239,45 @@ static func _works(t: TestReport) -> void:
 	var valve := ObjectShape.starter("pipe_valve")
 	t.check(ObjectClips.clip_index(valve, Openable.OPEN) == 0 and valve.pieces[0]["motion"] == ObjectShape.SPIN,
 		"the valve opens as a door does (Openable), its wheel turning")
+
+
+## The large guns, as their file holds them (tools/guns/mounted.gd makes them): every barrel kicks once in Fire, level and
+## tilted both ways nothing on the gun goes under the floor, and there is a place for each gunner.
+static func _large_guns(t: TestReport) -> void:
+	var game := GameFile.load_from("res://examples/Guns.chargame")
+	var barrels := {"bam": 1, "radial_3": 3, "radial_5": 5, "radial_9": 9, "pom_pom": 1}
+	var ids := game.item_ids_made_on(GarmentItem.OBJECT)
+	ids.sort()
+	var want: Array = barrels.keys()
+	want.sort()
+	t.check(Array(ids) == want, "the five large guns are in examples/Guns.chargame", str(ids))
+	var wrong: Array[String] = []
+	for id in ids:
+		var gun := game.item(id)
+		var fire := ObjectClips.clip_index(gun, "Fire")
+		var kicks := 0
+		if fire >= 0:
+			for piece: String in gun.clips[fire]["keys"]:
+				if piece.begins_with("Barrel") and (gun.clips[fire]["keys"][piece] as Array).any(func(k: Array) -> bool: return k[1] > 0.0):
+					kicks += 1
+		if kicks != barrels[id] or not gun.clips[fire]["loop"]:
+			wrong.append("%s: %d barrels kick" % [id, kicks])
+		if gun.spots.size() != (2 if id == "pom_pom" else 1):
+			wrong.append("%s: %d spots" % [id, gun.spots.size()])
+		var tilt: Dictionary = gun.pieces[ObjectShape.piece_index(gun, "Tilt")]
+		for angle: float in [tilt["low"], 0.0, tilt["high"]]:
+			var lowest := INF
+			for q in HeldItemShape.polygons(gun, {}):
+				var piece := ObjectShape.piece_of_part(gun.parts[int(q["part"])])
+				var move := ObjectShape.moved(gun, piece, {"Tilt": angle})
+				if move.is_equal_approx(Transform3D.IDENTITY) and angle != 0.0:
+					continue
+				var flat: PackedFloat64Array = q["pts"]
+				for k in range(0, flat.size(), 3):
+					lowest = minf(lowest, (move * Vector3(flat[k], flat[k + 1], flat[k + 2])).z)
+			if lowest < -0.1:
+				wrong.append("%s at %d degrees: %.1f under the floor" % [id, angle, -lowest])
+	t.check(wrong.is_empty(), "each fires all its barrels, stays over the floor at every tilt, and has a place for its gunners", str(wrong))
 
 
 ## Open and closed (Openable), on the door as the game loads it.
@@ -479,6 +519,8 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	(phone.parts[0] as Dictionary)["position"] = [0.0, 0.0, 30.0]
 	ed.commit("Move a part", tab)
 	tab.edited.emit(tab)
+	t.check(ObjectsWorkspace.part_numbers([0, 1, 2]) == "1, 2, 3" and ObjectsWorkspace.part_numbers(range(57)) == "1, 2, 3 and 54 more",
+		"a note about many parts names the first few, so it stays inside the page")
 	t.check(tab._note.text == ObjectsWorkspace.OUTSIDE_NOTE % "1", "a part out of the object's space is said above "
 		+ "the view", tab._note.text)
 	ed.undo()

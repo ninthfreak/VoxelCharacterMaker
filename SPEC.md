@@ -925,8 +925,9 @@ items, hats, clothes, objects and blocks, each with a box to tick (`editor/bring
 read. Nothing here is replaced: an item whose id is taken comes in under a new one, and one whose name is taken as "Name 2";
 an id that is free is kept. One that is here already, the same in everything, is grayed out and says so. It is one step to
 undo. An item is whole in itself, so nothing comes along with it; a block's material is not part of the block. Characters,
-archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the ten guns, made
-by `tools/guns/make_game.gd` from `tools/guns/guns.py`; made again after a change there, not edited by hand.
+archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the ten held guns
+and the five large ones, made by `tools/guns/make_game.gd` from `tools/guns/guns.py` and `tools/guns/mounted.gd`; made
+again after a change there, not edited by hand.
 
 **A save never leaves less than was there** (review, 2026-12). An entry that cannot be read (a hand-edited file, a
 wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is a whole section
@@ -1597,6 +1598,15 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
     seconds, a stroke of 1.2 m. The well's outlet is a pipe's end, in the middle of the front.
 - **A light** can be on an object, and move with one of its pieces (section 7.15).
 - **No Python twin**: an object is not a character.
+
+**The large guns** (owner, 2026-12, from their guns whiteboard; `tools/guns/mounted.gd`; in `examples/Guns.chargame`) are
+five objects: the Bam on a tripod, the radials of 3, 5 and 9 cylinders, the pom-pom. The owner's calls on the radials: they
+do not revolve; each cylinder has its own barrel, at its outer end, and its own lidded hopper; the odd cylinder is straight
+down, which leaves a gap at the top to aim through; the barrels lean in to meet at a set range (100 m for now). What the
+game moves: the pieces "Turn" and "Tilt" (muzzle up is less than nothing), "Height" on the three that are stood at, and
+the seats on the two that are sat at, for a short gunner. The clip "Fire" loops, each barrel kicking back in turn, 300
+shots a minute (60 for the pom-pom), to be played faster for a faster gun; "Idle" turns the cranks, on all but the Bam.
+Built in three steps: the looks, the moving guns (both built), then hands on the grips, muzzles and aiming (not built).
 
 ### 7.11 The sweep board (owner, 2026-12)
 
