@@ -7240,3 +7240,15 @@ note listed every part and pushed the page out of the window; it names three now
   pages stand a little closer now, too.
 - **Weak spots:** hands do not follow turning hand wheels (the pom-pom's stay where the wheels are held at rest); the feet slide
   as the gunner steps in, up to 25 cm on the short body at the Bam's full tilt; tilted steeply, the sights leave the eyes.
+
+## The cannons and the air BAR: mocked up, not built (2026-12)
+`tools/guns/cannons.gd`, on the same pieces as the other large guns; sizes from the owner's board.
+- **3 kg**: one cylinder in line with the barrel, sliding on two rails (10 units back, then 1.5 forward: the double lurch).
+  4.0 m gun, 169 parts. **7 kg**: an opposed twin with the barrel over it, pipes from both ends to the breech. 5.5 m,
+  171 parts. Each has one cocking wheel at the left, on the trunnions' own line, so that it stays put as the gun tilts, and
+  the gunner sits at the right, clear of the slide.
+- **Air BAR**: the BAR's receiver, barrel, lever and tube, with an air reservoir, a dump valve and a dial in place of the
+  twin; the air goes in through the trunnion. **Charging pod**: an object of its own. The hose is not made.
+- Seen level on a few bodies, every gunner's palms are on the grips. Still to do in the build: the twelve bodies at every tilt;
+  the 7 kg gun's tail passes about a unit from a fuel tank when tilted up; the crew's hands do not follow the wheel round, and
+  a short person cannot reach the 7 kg wheel's handle (8 cm off).
