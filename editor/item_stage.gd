@@ -1057,6 +1057,7 @@ func _layout() -> void:
 			var at := to_view(engine_mark(i))
 			var px := _per_pixel(at)
 			var mine := i == engine
+			guides.append_array(_mount_frame(i) * EngineLook.room_lines(String(item.engines[i]["size"]), mine))
 			var here := _is(over, Grab.ENGINE) and int(over["spot"]) == i
 			var size := HANDLE_PX * px * (1.0 if mine else 0.8)
 			_quad(dark, at, 1.3 * size, right, up, true)
@@ -2025,18 +2026,19 @@ func _place_engines() -> void:
 			continue
 		if node.get_parent() != _engines:
 			_engines.add_child(node)
-		var place: Dictionary = item.engines[i]
-		var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(float(place["facing"]))), to_view(ObjectShape.place_of(place)))
-		node.transform = to_view_move(engine_moves[i]) * frame if i < engine_moves.size() else frame
+		node.transform = _mount_frame(i).translated_local(-(node.get_meta(EngineLook.SHAFT) as Vector3))
 
 
-## Just over an engine in the object, item space, everything at rest: where its diamond is, so that the engine is seen.
+## A mount as it is now: where the end of an engine's shaft comes, turned as the engine is, in the view.
+func _mount_frame(i: int) -> Transform3D:
+	var mount: Dictionary = item.engines[i]
+	var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(float(mount["facing"]))), to_view(ObjectShape.place_of(mount)))
+	return to_view_move(engine_moves[i]) * frame if i < engine_moves.size() else frame
+
+
+## Where a mount's diamond is, item space, everything at rest: where the end of the shaft comes.
 func engine_mark(i: int) -> Vector3:
-	var at := ObjectShape.place_of(item.engines[i])
-	var node: Node3D = engine_nodes[i] if i < engine_nodes.size() else null
-	if node != null:
-		at.z += (node.get_meta(EngineLook.BOUNDS) as AABB).end.y / FigureAxes.UNIT + 2.0
-	return at
+	return ObjectShape.place_of(item.engines[i])
 
 
 ## The end of a spot's facing arrow, item space.

@@ -166,6 +166,8 @@ extends RefCounted
 ##      its parts, pieces, clip and exhausts are made from those, and are not in the file. Nothing to change in an older file.
 ##  54  An object may have "engines" in it ([{"engine": its id, "palette", "on", "place", "facing"}]; EngineShape.clean_place).
 ##      Nothing to change in an older file.
+##  55  Those are mounts, each with a "size" and what the engine drives ("clip", "turns"), and "place" is where the end of the
+##      engine's shaft is. In an older file it was the middle of its floor: moved to its shaft, the mount as big as the engine.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -173,7 +175,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 54                 ## 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 55                 ## 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -293,7 +295,7 @@ func _add_starter_sign_icons() -> void:
 
 ## The starter objects (ObjectShape.STARTERS). (An id an older file's item already has keeps that item.)
 func _add_starter_objects() -> void:
-	for it in ObjectShape.starters():
+	for it: GarmentItem in ObjectShape.starters() + ([StarterWorks.engine()] as Array[GarmentItem]):
 		if not items.has(it.id):
 			items[it.id] = it
 
@@ -1546,7 +1548,7 @@ static func from_json(data: Dictionary) -> GameFile:
 	if version < 51:                                     # the starter door's skins, and the pump jack runs
 		if w.items.has("door"):
 			ObjectShape.add_skins(w.item("door"))
-		if w.items.has("pump_jack"):
+		if w.items.has("pump_jack") and w.item("pump_jack").engines.is_empty():
 			for clip in w.item("pump_jack").clips:
 				clip["runs"] = String(clip["name"]) == "Pump" and bool(clip["loop"])
 	if version < 52:
@@ -1555,6 +1557,14 @@ static func from_json(data: Dictionary) -> GameFile:
 				ObjectShape.add_skins(w.item(id))
 
 	w._empty_places()
+	if version < 55:
+		for it: GarmentItem in w.items.values():
+			for mount: Dictionary in it.engines:
+				var engine := w.item(String(mount["engine"]))
+				if engine != null:
+					var at := ObjectShape.place_of(mount) + EngineShape.shaft_of(engine).rotated(Vector3(0, 0, 1), deg_to_rad(float(mount["facing"])))
+					mount["place"] = [snappedf(at.x, 0.001), snappedf(at.y, 0.001), snappedf(at.z, 0.001)]
+					mount["size"] = EngineShape.size_of(engine) if not EngineShape.size_of(engine).is_empty() else "huge"
 	w.left_out = bad + _drop_unread(w)
 	if not bad.is_empty():
 		push_warning("left out, as they were not what they should be: %s" % ", ".join(bad))

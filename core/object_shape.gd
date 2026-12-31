@@ -460,6 +460,7 @@ static func tidy(it: GarmentItem) -> void:
 	if not it.light.is_empty() and not seen.has(String(it.light["on"])):
 		it.light["on"] = ""
 	ObjectClips.tidy(it)
+	EngineShape.tidy_mounts(it)
 
 
 ## base, or "base 2", "base 3" ... if that is taken; the name is then taken.

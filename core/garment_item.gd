@@ -166,8 +166,8 @@ const USUAL_TURNS_AT := 30.0
 var clips: Array = []
 ## An engine's values (EngineShape), from which an object that is one has all the rest made; {} for any other object.
 var engine: Dictionary = {}
-## The engines in an object that is none itself (a truck's): each {"engine": its id, "palette", "on", "place", "facing"}
-## (EngineShape.clean_place). Linked: the engine is an item of the same game file.
+## The mounts for engines in an object that is none itself (a truck's): each {"size", "engine": the id of the one it comes with,
+## "palette", "on", "place", "facing", "clip", "turns"} (EngineShape.clean_place). Linked: the engine is an item of the same game file.
 var engines: Array = []
 
 

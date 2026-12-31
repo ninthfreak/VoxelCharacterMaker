@@ -17,14 +17,14 @@ static func run(t: TestReport) -> void:
 			for valves: String in EngineShape.VALVES:
 				for cooling: String in EngineShape.COOLINGS:
 					var values := EngineShape.clean({"layout": layout, "cylinders": n, "valves": valves, "cooling": cooling,      # the rest in turn
-						"bore": EngineShape.BORES[(count * 3 + count / 8) % 8], "fuel": EngineShape.FUELS[count % 3],
+						"bore": EngineShape.BORES[(count * 3 + count / 11) % 11], "fuel": EngineShape.FUELS[count % 3],
 						"feed": EngineShape.FEEDS[count / 3 % 2], "mount": EngineShape.MOUNTS[count / 5 % 2]})
 					var bad := _wrong(EngineShape.make("engine", "Engine", values))
 					if not bad.is_empty():
 						wrong.append("%s: %s" % [values, bad])
 					count += 1
 	t.check(wrong.is_empty() and count == 108, "every layout, count, valve gear and cooling (108) has closed parts, stands on the ground "
-		+ "inside its blocks, and has an exhaust and a clip that runs", "\n".join(wrong.slice(0, 3)))
+		+ "inside its blocks, is in the room of its size, and has an exhaust, a shaft and a clip of one cycle", "\n".join(wrong.slice(0, 3)))
 
 	t.check(EngineShape.clean({"layout": "vee", "cylinders": 5})["cylinders"] == 6 and EngineShape.clean({"layout": "flat", "cylinders": 10})["cylinders"] == 12
 		and EngineShape.clean({"fuel": "duty", "feed": "carburetor"})["feed"] == "injection" and EngineShape.clean({"bore": 7.0})["bore"] == 6.5
@@ -33,6 +33,21 @@ static func run(t: TestReport) -> void:
 	t.check(EngineShape.full_kind_of(EngineShape.clean({"layout": "vee", "cylinders": 8, "valves": "dohc"})) == "V8 DOHC"
 		and absf(EngineShape.liters(EngineShape.clean({"layout": "vee", "cylinders": 8, "bore": 10.0})) - 6.28) < 0.01,
 		"it says what it is and how much it sweeps: a V8 DOHC; 8 of 10 cm sweep 6.3 L")
+
+	# its size: worked out, by the room back from the end of its shaft
+	var sizes := {}
+	for want: Array in [[1, 6.5], [1, 10.0], [4, 13.0], [6, 25.0]]:
+		sizes[want] = EngineShape.size_of(EngineShape.make("e", "E", {"cylinders": want[0], "bore": want[1]}))
+	t.check(sizes.values() == EngineShape.SIZES, "a small single, a bigger one, a four of 13 cm and a six of 25: small, medium, large, huge", str(sizes))
+	var long := EngineShape.make("e", "E", {"cylinders": 8, "bore": 30.0})
+	t.check(EngineShape.size_of(long) == "" and EngineShape.over_of(long).contains("cm too long") and EnginePanel.size_said(long).begins_with("Too big for any mount"),
+		"an inline 8 of 30 cm goes in none, and it says how much too big it is", EngineShape.over_of(long))
+	var single := StarterWorks.engine()
+	t.check(is_equal_approx(EngineShape.shaft_of(single).z, 0.3 * 24.0) and is_equal_approx((EngineShape.bounds(single)[1] as Vector3).y, EngineShape.shaft_of(single).y),
+		"on feet, its shaft is as high as its size's; and nothing of it is behind the end of the shaft")
+	var four := EngineShape.make("e", "E", {"cylinders": 4, "bore": 9.0, "mount": "bare"})
+	t.check(["small", "medium", "large", "huge"].map(func(s: String) -> bool: return EngineShape.takes({"size": s}, four)) == [false, true, true, true],
+		"a mount takes an engine of its own size and any smaller, and none bigger")
 
 	# in the game file: its values, not its parts
 	var game := GameFile.new()
@@ -62,8 +77,9 @@ static func run(t: TestReport) -> void:
 	var facts := JsonIO.read_dict(OUT + "/objects/v8.json")
 	if facts.is_empty():
 		facts = JsonIO.read_dict(OUT + "/v8.json")
-	t.check(not facts.is_empty() and (facts["outlets"] as Array).size() == 2 and bool(facts["clips"][0]["runs"]),
-		"exported with the objects: two exhausts, and a clip that runs by itself")
+	t.check(not facts.is_empty() and (facts["outlets"] as Array).size() == 3 and facts["outlets"][2]["kind"] == "shaft"
+		and not bool(facts["clips"][0]["runs"]) and facts["clips"][0]["turns"] == 2 and facts["engine"]["size"] == "medium" and facts["engine"]["shaft_up"] > 0.2,
+		"exported with the objects: two exhausts, its shaft, its size, and a clip of two turns that does not run by itself")
 	var scene := ObjectGlb.scene_of(it)
 	var player := scene.get_node(ObjectGlb.PLAYER) as AnimationPlayer
 	t.check(scene.has_node("Crank/shape") and scene.has_node("Fan/shape") and scene.has_node("Magneto/shape") and scene.has_node("Exhaust 2")
@@ -81,13 +97,21 @@ static func run_linked(t: TestReport) -> void:
 	var from := GameFile.load_from("res://examples/Engines.chargame")
 	BringInDialog.bring_in(from, game, ["v8", "big_single"])
 	var car := game.item("car")
-	car.engines = [EngineShape.clean_place({"engine": "v8", "palette": game.item("v8").palette_names()[-1], "place": [0, -30, 9], "facing": 100}),
+	car.engines = [EngineShape.clean_place({"engine": "v8", "palette": game.item("v8").palette_names()[-1], "place": [0, -30, 9], "facing": 100, "size": "medium"}),
 		EngineShape.clean_place({"engine": "big_single", "on": "Front left steering", "place": [3, 4, 5]}), EngineShape.clean_place({})]
-	t.check(car.engines[0]["facing"] == 90.0 and EngineShape.place_names(car) == (["Engine", "Engine 2", "Engine 3"] as Array[String]),
-		"an engine's place faces by quarter turns, and each has a name of its own")
+	t.check(car.engines[0]["facing"] == 90.0 and car.engines[2]["size"] == "medium" and car.engines[2]["clip"] == "" and EngineShape.place_names(car) == (["Engine", "Engine 2", "Engine 3"] as Array[String]),
+		"a mount faces by quarter turns, and each has a name of its own")
 	var again := GameFile.from_json(JSON.parse_string(JSON.stringify(game.to_json())))
 	t.check(again.item("car").engines == car.engines and again.objects_with("v8") == (["car"] as Array[String]) and not game.item("chair").to_json().has("engines"),
 		"saved and opened the same; an object with none says nothing of them")
+
+	var before_55 := game.to_json()                                          # the middle of its floor, then: it stands where it stood
+	before_55["version"] = 54
+	before_55["objects"]["car"]["engines"] = [{"engine": "v8", "palette": "", "on": "", "place": [0, -30, 9], "facing": 90}]
+	var moved: Dictionary = GameFile.from_json(before_55).item("car").engines[0]
+	var shaft := EngineShape.shaft_of(game.item("v8"))
+	t.check(moved["size"] == "medium" and ObjectShape.place_of(moved).distance_to(Vector3(-shaft.y, -30 + shaft.x, 9 + shaft.z)) < 0.01,
+		"in a file of version 54, its place is moved to the end of its shaft", str(moved))
 
 	# deleted, or renamed
 	var blue := String(car.engines[0]["palette"])
@@ -108,7 +132,7 @@ static func run_linked(t: TestReport) -> void:
 	var ids := BringInDialog.bring_in(game, other, ["car"])
 	var came := other.item(ids[0])
 	t.check(ids.size() == 1 and came.engines[0]["engine"] != "v8" and other.item(String(came.engines[0]["engine"])).engine == game.item("v8").engine
-		and came.engines[1]["engine"] == "big_single" and other.item_ids_made_on(GarmentItem.ENGINE).size() == 3,
+		and came.engines[1]["engine"] == "big_single" and other.item_ids_made_on(GarmentItem.ENGINE).size() == 4,
 		"an object brought in brings its engine, under another id if that one is taken, and uses the same engine if it is here", str(came.engines))
 
 	var window := BringInDialog.new()
@@ -128,16 +152,16 @@ static func run_linked(t: TestReport) -> void:
 	var node: Node3D = got[0]
 	(Engine.get_main_loop() as SceneTree).root.add_child(node)
 	var put := EngineMount.put_in(node, got[1], load)
-	t.check((got[1]["engines"] as Array).size() == 3 and got[1]["engines"][2]["file"] == "" and put.size() == 2,
-		"the exported object names its engines' files; the game puts them in with one call, and the empty place stays empty")
+	t.check((got[1]["engine_mounts"] as Array).size() == 3 and got[1]["engine_mounts"][2]["comes_with"] == "" and put.size() == 2,
+		"the exported object names its engines' files; the game puts them in with one call, and the empty mount stays empty")
 	if put.size() != 2:
 		node.free()
 		return
-	var root_at := _from(node, put[0])
+	var root_at := _from(node, put[0].get_node("Shaft"))
 	t.check(root_at.origin.is_equal_approx(ObjectGlb.to_godot(Vector3(0, -30, 9)))
-		and (root_at.basis * Vector3(0, 0, -1)).is_equal_approx(ObjectGlb.to_godot(Vector3(1, 0, 0)).normalized())
-		and _from(node, put[1]).origin.is_equal_approx(ObjectGlb.to_godot(Vector3(3, 4, 5))),
-		"each where it was put, its front the way it was turned, on a piece too")
+		and (_from(node, put[0]).basis * Vector3(0, 0, -1)).is_equal_approx(ObjectGlb.to_godot(Vector3(1, 0, 0)).normalized())
+		and _from(node, put[1].get_node("Shaft")).origin.is_equal_approx(ObjectGlb.to_godot(Vector3(3, 4, 5))),
+		"each with the end of its shaft where the mount is, its front the way it was turned, on a piece too")
 	t.check(node.get_node(ObjectGlb.piece_paths(car)["Front left steering"] as String).is_ancestor_of(put[1]), "and the one on a piece moves with it")
 	var facts: Dictionary = put[0].get_meta(&"engine_facts")
 	var shape := (put[0].get_node("Crank").find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D)
@@ -147,7 +171,7 @@ static func run_linked(t: TestReport) -> void:
 
 	# each its own: the object's clips, palettes and pieces leave the engines alone
 	var motor := EngineMount.own(put[0], "*", "AnimationPlayer")[0] as AnimationPlayer
-	EngineMount.start(node)
+	EngineMount.start(node, got[1], 300.0)
 	t.check(motor.is_playing() and EngineMount.own(node, "*", "AnimationPlayer").all(func(p: AnimationPlayer) -> bool: return not p.is_playing()),
 		"start runs the engines, and none of the object's own clips")
 	Running.stop(node)
@@ -163,6 +187,38 @@ static func run_linked(t: TestReport) -> void:
 	t.check(EngineMount.put(node, "Engine 3", out, facts) and EngineMount.engines_in(node).size() == 2 and not EngineMount.put(node, "Engine 9", out, facts),
 		"and goes in another place, but in none that is not there")
 	node.free()
+
+	# the pump jack: its engine drives it
+	got = load.call("pump-jack")
+	var jack: Node3D = got[0]
+	(Engine.get_main_loop() as SceneTree).root.add_child(jack)
+	var mount: Dictionary = got[1]["engine_mounts"][0]
+	t.check(mount["size"] == "medium" and mount["comes_with"] == "single-cylinder" and mount["clip"] == "Pump" and mount["turns"] == 60.0
+		and not Running.start(jack, got[1]) and EngineShape.in_room(game.item("pump_jack"), game.item("pump_jack").engines[0]) == 0,
+		"the pump jack has a medium mount, its room clear, an engine to come with it, and does not run by itself", str(mount))
+	var pump := EngineMount.own(jack, "*", "AnimationPlayer")[0] as AnimationPlayer
+	EngineMount.start(jack, got[1], 600.0)
+	t.check(not pump.is_playing(), "with no engine in it, it does not go")
+	var engine: Node3D = EngineMount.put_in(jack, got[1], load)[0]
+	motor = EngineMount.own(engine, "*", "AnimationPlayer")[0] as AnimationPlayer
+	EngineMount.start(jack, got[1], 300.0)
+	t.check(pump.is_playing() and motor.is_playing() and is_equal_approx(motor.speed_scale / 1.2 * 2.0 * 60.0, 300.0)
+		and is_equal_approx(pump.speed_scale / StarterWorks.STROKE_TIME * 60.0 * 60.0, 300.0), "with one, 60 turns of the shaft are a stroke of the pump")
+	EngineMount.start(jack, got[1], 1200.0)
+	t.check(is_equal_approx(motor.speed_scale / 1.2 * 2.0 * 60.0, EngineMount.SHOWN_MOST) and is_equal_approx(pump.speed_scale / 6.0, 1200.0 / 60.0 / 60.0),
+		"faster, the engine is shown turning at 300 rpm, and the pump goes at its true speed")
+	EngineMount.stop(jack)
+	t.check(not pump.is_playing() and not motor.is_playing(), "stopped, both stop")
+	EngineMount.start(jack, got[1], 600.0)
+	EngineMount.take_out(jack, "Engine").free()
+	t.check(not pump.is_playing(), "and the engine taken out, the pump stops")
+	var facts_of := func(name: String) -> Dictionary: return load.call(name)[1]
+	var small_facts := ObjectGlb.facts_of(EngineShape.make("s", "S"))
+	t.check(EngineMount.fits(mount, facts_of.call("v8")) and EngineMount.fits(mount, small_facts)
+		and not EngineMount.fits(mount, ObjectGlb.facts_of(EngineShape.make("b", "B", {"cylinders": 6, "bore": 16.0})))
+		and is_equal_approx(EngineMount.gap_under(mount, small_facts), 0.11) and EngineMount.gap_under(mount, facts_of.call("single-cylinder")) < 0.001,
+		"the game asks whether one fits, a smaller one too, and how high a stand it needs: 11 cm for a small one, none for its own")
+	jack.free()
 
 
 ## Where a node is from another it is under.
@@ -198,8 +254,13 @@ static func _wrong(it: GarmentItem) -> String:
 	for k in 3:
 		if ends[0][k] < room[0][k] - 0.3 or ends[1][k] > room[1][k] + 0.3:
 			return "it is out of its blocks"
-	if it.outlets.is_empty() or it.clips.size() != 1 or not bool(it.clips[0]["runs"]):
-		return "no exhaust or no clip"
+	if it.outlets.size() < 2 or it.outlets[-1]["kind"] != ItemPoints.SHAFT or it.clips.size() != 1 or bool(it.clips[0]["runs"]) or not bool(it.clips[0]["loop"]):
+		return "no exhaust, no shaft or no clip"
+	var size := EngineShape.size_of(it)
+	var shaft := EngineShape.shaft_of(it)
+	if not size.is_empty() and not AABB(EngineShape.room(size)[0], Vector3.ZERO).expand(EngineShape.room(size)[1]).grow(0.02).encloses(
+			AABB(ends[0] - shaft, ends[1] - ends[0])):
+		return "it sticks out of the room of its size"
 	return ""
 
 
@@ -210,9 +271,15 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	var tab := ed.engines
 	TestEditor._lay_out(tab)
 	var panel := tab._panel
+	t.check(tab.held.item() != null and tab.held.item().id == StarterWorks.ENGINE and panel._size.text.begins_with("Size: Medium.") and panel._in.text.contains("Pump jack"),
+		"a new game has the pump jack's engine: the page says its size, and what it is in")
+	ed.game_file.remove_item(StarterWorks.ENGINE)
+	ed.commit("Delete it", ed.objects)
+	ed.show_tab("Objects")
+	ed.show_tab("Engines")
 	t.check(ed._who_pick.disabled and tab.held.item() == null and (panel._rows["layout"][1] as Button).disabled
 		and (panel._rows["layout"][1] as Button).tooltip_text == EnginePanel.NONE_CHOSEN,
-		"a new game has no engine: the choices are there, grayed, and say why")
+		"with no engine: the choices are there, grayed, and say why")
 	_press(ed, tab, "New")
 	var it := tab.held.item()
 	var list: ItemListPanel = tab.find_children("*", "ItemListPanel", true, false)[0]
@@ -237,6 +304,10 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(tab.view.thing == tab.stand and player.is_playing(), "the view shows it running")
 	_click(ed, panel._runs[1])
 	t.check(not player.is_playing() and not tab.running and ed.history._entries.size() == steps + 5, "Still stops it, which is no edit")
+	_click(ed, panel._room[1])
+	t.check(not tab.box.visible, "Hidden hides the room of its size")
+	_click(ed, panel._room[0])
+	t.check(tab.box.visible, "and Shown shows it")
 	_click(ed, panel._runs[0])
 	ed.undo()
 	t.check(tab.held.item().engine["fuel"] == "standard" and (panel._rows["fuel"][0] as Button).button_pressed, "undo takes the last back")
@@ -274,34 +345,43 @@ static func run_page(t: TestReport, ed: CharacterEditor) -> void:
 	TestEditor._lay_out(tab)
 	var panel := tab._engine_places
 	t.check(not tab._tabs.get_tab_bar().get_offset_buttons_visible(), "every page's name is in sight")
-	t.check(panel._put.disabled and panel._put.tooltip_text == EnginePlacesPanel.NO_ENGINES and panel._engine.disabled and panel._faces[0].disabled,
-		"a game with no engine: all of it is there, grayed, and says to make one on the Engines tab")
-	BringInDialog.bring_in(GameFile.load_from("res://examples/Engines.chargame"), ed.game_file, ["v8", "big_single"])
-	ed.commit("Bring in 2 items", ed.engines)
+	t.check(tab.held.item().engines.is_empty() and not panel._put.disabled and panel._engine.disabled and panel._sizes[0].disabled and panel._faces[0].disabled
+		and panel._clip.disabled and not panel._turns.editable, "an object with no mount: all of it is there, grayed")
+	BringInDialog.bring_in(GameFile.load_from("res://examples/Engines.chargame"), ed.game_file, ["v8", "v12", "big_single"])
+	ed.commit("Bring in 3 items", ed.objects)
 	ed.show_tab("Engines")
 	ed.show_tab("Objects")
 	TestEditor._lay_out(tab)
 	var id := tab.held.item().id
 	_click(ed, panel._put, tab)
 	var stage := tab.view.item_stage
-	t.check(tab.held.item().engines.size() == 1 and panel._list.item_count == 1 and stage.engine_nodes.size() == 1
-		and (stage.engine_nodes[0] as Node3D).is_inside_tree() and EngineMount.own(stage.engine_nodes[0], "*", "AnimationPlayer")[0].is_playing(),
-		"a click puts one in: it is in the view, running")
+	t.check(tab.held.item().engines.size() == 1 and panel._list.item_count == 1 and stage.engine_nodes == [null] and panel._sizes[1].button_pressed
+		and panel._list.get_item_text(0).contains("up to medium, empty"), "a click adds a mount: medium, and empty")
 	if tab.held.item().engines.is_empty():
 		return
+	var ids := panel.engine_ids()
+	t.check(panel._engine.is_item_disabled(ids.find("v12") + 1) and panel._engine.get_item_tooltip(ids.find("v12") + 1).contains("too big for this mount")
+		and not panel._engine.is_item_disabled(ids.find("v8") + 1), "an engine too big for it is grayed in the menu, and says why")
+	panel._engine.select(ids.find("big_single") + 1)
+	panel._engine.item_selected.emit(ids.find("big_single") + 1)
+	t.check((stage.engine_nodes[0] as Node3D).is_inside_tree() and EngineMount.own(stage.engine_nodes[0], "*", "AnimationPlayer")[0].is_playing(),
+		"one chosen in the menu is in the view, running")
+	_click(ed, panel._sizes[0], tab)
+	t.check(tab.held.item().engines[0]["size"] == "small" and panel._said.text.contains("too big for this mount"), "a smaller mount says its engine does not fit")
+	_click(ed, panel._sizes[1], tab)
 	tab.view.camera.look_from(0.0, 0.0)
 	var node: Node3D = stage.engine_nodes[0]
 	var from := stage.camera.unproject_position(ItemStage.to_view(stage.engine_mark(0)))
 	var steps: int = ed.history._entries.size()
 	TestEditor._drag(stage, from, from + Vector2(60, -40))
 	var moved: Array = tab.held.item().engines[0]["place"]
-	t.check(moved != [0.0, 0.0, 0.0] and ed.history._entries.size() == steps + 1 and stage.engine_nodes[0] == node
-		and node.position.is_equal_approx(ItemStage.to_view(ObjectShape.place_of(tab.held.item().engines[0]))),
+	t.check(moved != [0.0, 0.0, 7.2] and ed.history._entries.size() == steps + 1 and stage.engine_nodes[0] == node
+		and (node.transform * (node.get_meta(EngineLook.SHAFT) as Vector3)).is_equal_approx(ItemStage.to_view(ObjectShape.place_of(tab.held.item().engines[0]))),
 		"its diamond dragged in the view moves it: one undo step", str(moved))
 	steps += 1
-	_click(ed, panel._faces[2], tab)
+	_click(ed, panel._faces[0], tab)
 	t.check(tab.held.item().engines[0]["facing"] == 180.0 and ed.history._entries.size() == steps + 1 and stage.engine_nodes[0] == node
-		and node.basis.z.z < -0.99, "Back turns it round: one undo step, the same node")
+		and node.basis.z.z < -0.99, "Shaft points Front turns it round: one undo step, the same node")
 	ed.show_tab("Engines")
 	t.check(EnginePanel.used_in(ed.game_file, "big_single").contains(ed.game_file.item(id).name), "the Engines tab says what the engine is in")
 	var list: ItemListPanel = ed.engines.find_children("*", "ItemListPanel", true, false)[0]
@@ -312,10 +392,24 @@ static func run_page(t: TestReport, ed: CharacterEditor) -> void:
 	list._confirm.hide()
 	list._confirm.confirmed.emit()
 	ed.show_tab("Objects")
-	t.check(ed.game_file.item("big_single") == null and stage.engine_nodes == [null] and panel._said.text == EnginePlacesPanel.EMPTY_SAID,
-		"deleted: an empty place, and the page says so")
+	t.check(ed.game_file.item("big_single") == null and stage.engine_nodes == [null] and panel._list.get_item_text(0).ends_with("empty"),
+		"deleted: an empty mount, and the page says so")
 	ed.undo()
 	ed.show_tab("Objects")
 	t.check(ed.game_file.item("big_single") != null and tab.held.item().engines[0]["engine"] == "big_single" and stage.engine_nodes[0] != null, "undo puts both back")
 	tab.delete_chosen()
-	t.check(tab.held.item().engines.is_empty() and stage.engine_nodes.is_empty(), "Delete takes it out")
+	t.check(tab.held.item().engines.is_empty() and stage.engine_nodes.is_empty(), "Delete removes the mount")
+	tab.held.select("pump_jack")
+	TestEditor._lay_out(tab)
+	t.check(panel._said.text.begins_with("The engine's room is clear.") and Workspace.option_value(panel._clip) == "Pump" and panel._turns.value == 60.0,
+		"the pump jack's mount drives Pump, and its room is clear")
+	tab._clips.refresh()
+	t.check(tab.clip_name == "Pump" and tab._clips._runs.disabled and tab._clips._runs.tooltip_text == ClipsPanel.DRIVEN, "on the Clips page, it cannot run by itself, and says why")
+	tab._clips.rename("Nod")
+	t.check(tab.held.item().engines[0]["clip"] == "Nod", "the clip given another name: the mount follows")
+	tab._clips.delete_clip()
+	t.check(tab.held.item().engines[0]["clip"] == "", "deleted: it drives nothing")
+	tab.held.item().parts[0]["position"] = [0.0, 70.0, 15.0]
+	ed.commit("In the way", tab)
+	panel.refresh()
+	t.check(panel._said.text.begins_with("1 of the object's parts is in the engine's room"), "a part in the room is said", panel._said.text)

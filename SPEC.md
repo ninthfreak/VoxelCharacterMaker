@@ -1585,7 +1585,7 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
 - **What runs by itself** (`runtime/running.gd`, `Running`; owner, 2026-12: "we need the pump jack to have movement"; file
   version 51): one clip of an object can be marked **Runs by itself**; it loops. The game calls `Running.start(node, facts)`
   when it puts the object in the world (`facts`: its `.json`), and `stop(node)` to stop it. Two side by side are not in step.
-  Godot's own `AnimationPlayer` moves it. The pump jack's "Pump" is marked.
+  Godot's own `AnimationPlayer` moves it. (The pump jack's "Pump" was marked until it got an engine of its own to turn it: 7.16.)
 - **Skins** (`runtime/object_palette.gd`, `ObjectPalette`): a `.glb` is drawn in the object's first palette;
   `ObjectPalette.wear(node, facts, "steel")` puts it in another of them, and `names(facts)` lists them. Each material in a
   `.glb` has its color role in its extras, since Godot renames a material that has a piece's name.
@@ -1995,7 +1995,7 @@ them. Many will be single cylinder utility motors, various sizes, but there will
 is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `EngineShape`): none of its parts is moved by hand.
 
 - **The values** (`GarmentItem.engine`): **layout** (inline, V, flat), **cylinders** (inline 1 to 6 and 8; V 2 to 12, flat 2,
-  4, 6, 8 and 12), **bore** in cm (eight steps, 5 to 16), **valves** (push rod, SOHC, DOHC), **cooling** (air, water), **fuel**
+  4, 6, 8 and 12), **bore** in cm (eleven steps, 5 to 30), **valves** (push rod, SOHC, DOHC), **cooling** (air, water), **fuel**
   (the world's Standard, Spec and Duty oil), **feed** (injection, carburetor), **mounting** (on feet, bare). What does not go
   together is set right (`clean`): a count the layout has not becomes the nearest it has, and duty oil is always injected.
 - **Everything is measured in bores**, so a size is the same engine bigger. A single of 9 cm or more has two open flywheels; a
@@ -2008,27 +2008,48 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
   a square for Duty oil. Duty oil has no spark plugs.
 - **Metals** go by the owner's boards: gray iron and steel, no aluminum, copper or brass to speak of.
 - **It is an object** (7.10; slot `object`), so it is exported with them (`objects/<id>.glb` and `.json`). Its pieces are the
-  crank, the fan and the magneto; its clip "Run" is marked to run by itself (`Running` starts and stops it), and each exhaust
+  crank, the fan and the magneto; its clip "Running" is one whole cycle, two turns of the crank, which the game starts (`EngineMount`), and each exhaust
   is an outlet, where the game puts smoke. The belts do not move.
 - **The file holds only the values**, the name, the palettes and the roles' looks (version 53). The parts are made again when it
   is read, so a change to the rule changes every engine. Its color roles are the rule's: they are not added to, renamed or removed.
-- **A new game has none.** `examples/Engines.chargame` has six to bring in (`tools/engines/make_game.gd`).
+- **A new game has one**, the pump jack's. `examples/Engines.chargame` has six to bring in (`tools/engines/make_game.gd`).
 - **No Python twin**: it makes no character shape.
-- **An engine in another object** (owner, 2026-12: "Build linked engines"; file version 54; `GarmentItem.engines`,
-  `EngineShape.clean_place`): a truck's, a pump's; as many as wanted, each on the body or on a moving piece.
-  - **It is linked, not copied.** The object says which engine, in which of its palettes, where, and which way its front goes, by
-    quarter turns. A change on the Engines tab is a change to every object it is in. It is as big as it is, never stretched: a
-    smaller one is another engine.
-  - **Made on the Objects tab's Engine page** (`editor/engine_places_panel.gd`): a diamond over each to drag, the object
-    drawn see-through, the engines running. They show on the tab's other pages too, standing still.
-  - **An engine deleted leaves an empty place**, and the Engines tab asks first, naming what it is in. A place can be made empty too:
-    the game may put an engine there.
-  - **Exported** as an empty node where it goes ("Engine", "Engine 2") and, in the `.json`, which file goes there and in which
-    palette. The engine is not in the object's `.glb`: it is its own file, so the game can swap it, wreck it or take it out.
-  - **In the game** (`runtime/engine_mount.gd`, `EngineMount`, which the game copies in): `put_in` puts them all in; `start` and `stop`
-    run them, apart from the object's own clips; `take_out` and `put` swap one. `Running`, `Openable`, `ObjectPalette` and
-    `ItemLight` called on the object leave its engines alone (`EngineMount.own`). An engine's own "Exhaust" nodes say where smoke goes.
-- **Not made**: an engine that turns wheels or a pump, a hood cut open for one, superchargers, two-strokes, opposed pistons, sound.
+- **Four sizes** (owner, 2026-12-31): small, medium, large, huge. "A small engine goes in anything"; every vehicle takes a medium
+  one; only a large chassis takes a large one; huge is for things bigger than vehicles. Motors smaller than that are drawn into
+  their item and are not swapped. A size is **worked out, never chosen** (`EngineShape.size_of`): the smallest whose **room** the
+  engine does not stick out of, a box back from the end of its shaft (`EngineShape.ROOMS`, meters):
+
+  | | wide | deep | tall | floor to shaft |
+  |---|---|---|---|---|
+  | small | 0.5 | 0.5 | 0.55 | 0.19 |
+  | medium | 0.8 | 1.2 | 0.9 | 0.3 |
+  | large | 1.4 | 2.2 | 1.5 | 0.6 |
+  | huge | 2 | 4 | 3 | 0.9 |
+
+  Small and medium are as measured on our engines and pictured for the owner; a V8 of 10 cm is medium. Bores of 20, 25 and 30 cm
+  are there so that huge has engines. A few of those are too big for any mount, and the Engines tab says by how much. The tab draws the room.
+- **The end of the shaft is the point it is mounted by**: the farthest back of anything of it, an outlet of kind `shaft`. On feet, its legs
+  bring the shaft to its size's height. Bare, or in a bigger mount, the gap under it is filled by a stand the game makes.
+- **Mounts** (owner, 2026-12-31: "motor mounts can hold any engine size up to their own size"; file version 55; `GarmentItem.engines`,
+  `EngineShape.clean_place`): where an engine goes in another object, as many as wanted, each on the body or on a moving piece.
+  - A mount has **the biggest size it takes**, where the end of the shaft comes and which way it points, the engine it **comes with**
+    (or none), and **what the engine drives**: one of the object's clips, and how many turns of the shaft one round of it takes.
+    That clip goes only while an engine runs there, and cannot run by itself.
+  - **An engine is linked, not copied**: a change on the Engines tab is a change to every object it is in. It is as big as it is,
+    never stretched.
+  - **Made on the Objects tab's Engine page** (`editor/engine_places_panel.gd`): a diamond to drag, the shaft's line and the
+    room's box in the view, the object see-through, the engine running. An engine too big is grayed in the menu and says why; the
+    page says how many of the object's own parts are in the room.
+  - **An engine deleted leaves an empty mount**, and the Engines tab asks first, naming what it is in.
+  - **Exported** as an empty node, facing out along the shaft, and in the `.json` as `engine_mounts`. An engine's own `.json` has
+    `engine` (its size, how high its shaft is, its cylinders). The engine is its own file, so the game can swap it.
+  - **In the game** (`runtime/engine_mount.gd`, `EngineMount`, which the game copies in): `put_in`, `fits`, `put`, `gap_under`, `start` at a speed in rpm,
+    `stop`, `take_out`. The engine and what it drives are Godot's own `AnimationPlayer`s at matched speeds. An engine is shown
+    turning at 300 rpm at most (faster, spokes seem to go backward); what it drives goes at its true speed.
+  - **The pump jack is the first**: a medium mount, and "Single-cylinder engine" to come with it, both in a new game. 60 turns a
+    stroke, so 600 rpm is ten strokes a minute. A pump jack in an older game keeps the engine drawn on it.
+- **Next**: power worked out from the values, and what a mount needs, so that a small engine fits the pump jack and cannot turn it.
+- **Not made**: pistons, rods and valves that move (they are inside, and not drawn), an engine that turns wheels, a hood cut open for one, superchargers, two-strokes, opposed pistons, sound.
 
 ---
 

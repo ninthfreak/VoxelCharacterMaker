@@ -2,11 +2,11 @@ class_name Running
 extends RefCounted
 
 ## What moves by itself in the world: an object with a clip marked "Runs by itself" on the Clips page (SPEC.md section 7.10),
-## such as the pump jack's. A game copies this file in, and calls it with the object's node (its .glb) and its facts (its
+## such as a mill's. A game copies this file in, and calls it with the object's node (its .glb) and its facts (its
 ## .json), when it puts the object in the world:
 ##
-##   Running.start(jack, facts)       it runs, round and round; false if nothing of it runs by itself
-##   Running.stop(jack)               it stops where it is; start goes on from there
+##   Running.start(mill, facts)       it runs, round and round; false if nothing of it runs by itself
+##   Running.stop(mill)               it stops where it is; start goes on from there
 ##
 ## Two of a kind side by side are not in step: each starts at a place in its clip that goes by where it stands, the same
 ## each time the game is loaded. Godot's own AnimationPlayer, the one in the .glb, does the moving.

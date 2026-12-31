@@ -41,7 +41,7 @@ const HINT_SPOTS := "Drag a diamond: move the spot.   Drag the square at its arr
 	+ "turn the view."
 const HINT_OUTLETS := "Drag a diamond: move it.   Drag the square at its arrow: the way out.   Drag anywhere else: " \
 	+ "turn the view."
-const HINT_ENGINES := "Drag a diamond: move the engine.   Delete: take it out.   Drag anywhere else: turn the view."
+const HINT_ENGINES := "Drag a diamond: move the mount.   Delete: remove it.   Drag anywhere else: turn the view."
 const HINT_CLIPS := "Drag a part of a piece: key it at the playhead.   Delete: its key there.   Drag anywhere " \
 	+ "else: turn the view."
 const OUTSIDE_NOTE := "Outside the object's space: part %s."
@@ -526,7 +526,7 @@ func _make_motors(it: GarmentItem) -> void:
 			(made[1] as Node3D).free()
 	for i in _motors.size():
 		if _motors[i][1] != null:
-			EngineLook.run(_motors[i][1], editor.game_file.item(String(it.engines[i]["engine"])), section() == "Engine")
+			EngineLook.run(_motors[i][1], section() == "Engine")
 
 
 func _exit_tree() -> void:
@@ -576,7 +576,7 @@ func _show_status() -> void:
 	if not it.spots.is_empty():
 		pieces += ", %d spot%s" % [it.spots.size(), "" if it.spots.size() == 1 else "s"]
 	if not it.engines.is_empty():
-		pieces += ", %d engine%s" % [it.engines.size(), "" if it.engines.size() == 1 else "s"]
+		pieces += ", %d engine mount%s" % [it.engines.size(), "" if it.engines.size() == 1 else "s"]
 	if not it.clips.is_empty():
 		pieces += ", %d clip%s" % [it.clips.size(), "" if it.clips.size() == 1 else "s"]
 	editor.show_status_line(self, "%s (%s.glb)   |   %d by %d by %d blocks   |   %d part%s%s, %d triangles%s" % [it.name,

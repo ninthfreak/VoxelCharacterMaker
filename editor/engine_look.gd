@@ -4,7 +4,7 @@ extends RefCounted
 
 ## An engine as the editor shows it (the Engines tab, and in an object on the Objects tab): what the game gets
 ## (ObjectGlb.scene_of), lit as a figure is in the editor (LowpolyRig.STUDIO), in one of its palettes. Its clip is run by
-## Running, as in the game.
+## its own AnimationPlayer, as in the game.
 
 const LIT := """
 shader_type spatial;
@@ -19,6 +19,8 @@ void fragment() {
 }
 """
 const BOUNDS := &"engine_bounds"           ## on the node: how much room it takes, about its own origin (AABB, meters)
+const SHAFT := &"engine_shaft"             ## on the node: where the end of its shaft is, from its origin (meters)
+const ARROW := 0.3                         ## how far out a shaft's line goes, in meters
 
 static var _shaders := {}
 
@@ -26,6 +28,7 @@ static var _shaders := {}
 static func make(it: GarmentItem, palette: String) -> Node3D:
 	var node := ObjectGlb.scene_of(it)
 	node.set_meta(BOUNDS, bounds_of(it))
+	node.set_meta(SHAFT, ObjectGlb.to_godot(EngineShape.shaft_of(it)))
 	var colors: Dictionary = it.palettes.get(palette, it.palettes.get(it.first_palette(), {}))
 	var made := {}
 	for found: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
@@ -48,11 +51,30 @@ static func bounds_of(it: GarmentItem) -> AABB:
 	return AABB(ObjectGlb.to_godot(ends[0]), Vector3.ZERO).expand(ObjectGlb.to_godot(ends[1]))
 
 
-static func run(node: Node3D, it: GarmentItem, on: bool) -> void:
-	if on:
-		Running.start(node, {"clips": ObjectClips.facts_of(it)})
-	else:
-		Running.stop(node)
+static func run(node: Node3D, on: bool) -> void:
+	for player: AnimationPlayer in node.find_children("*", "AnimationPlayer", true, false):
+		if on:
+			player.get_animation(EngineShape.RUN).loop_mode = Animation.LOOP_LINEAR
+			player.play(EngineShape.RUN)
+		else:
+			player.pause()
+
+
+## The shaft's line, out from its end, and (`all`) the box of a size's room back from it, as pairs of points in meters: the
+## shaft's end at 0, the engine's front at -z.
+static func room_lines(size: String, all: bool = true) -> PackedVector3Array:
+	var out := PackedVector3Array([Vector3.ZERO, Vector3(0, 0, ARROW)])
+	for s: float in [-1.0, 1.0]:
+		out.append_array(PackedVector3Array([Vector3(0, 0, ARROW), Vector3(0.05 * s, 0, ARROW - 0.08)]))
+	if not all:
+		return out
+	var ends := EngineShape.room(size)
+	var box := AABB(ObjectGlb.to_godot(ends[0]), Vector3.ZERO).expand(ObjectGlb.to_godot(ends[1]))
+	for i in 8:
+		for step: int in [1, 2, 4]:                                    # to each corner beside it, once
+			if i & step == 0:
+				out.append_array(PackedVector3Array([box.get_endpoint(i), box.get_endpoint(i | step)]))
+	return out
 
 
 static func _shader(glass: bool) -> Shader:

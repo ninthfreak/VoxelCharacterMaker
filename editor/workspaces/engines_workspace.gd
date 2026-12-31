@@ -3,7 +3,8 @@ class_name EnginesWorkspace
 extends Workspace
 
 ## The Engines tab (EngineShape; SPEC.md section 7.16; owner, 2026-12): engines, each made from a few values, a click each.
-## The view shows it as the game gets it (ObjectGlb.scene_of), its clip run by Godot's own AnimationPlayer (Running), on a
+## The view shows it as the game gets it (ObjectGlb.scene_of), its clip run by Godot's own AnimationPlayer, in the
+## room of its size (EngineShape.ROOMS), its shaft's line going out of it, on a
 ## floor of blocks a meter wide to see its size by. An engine is an object: File > Export blocks and objects writes it with them.
 
 const TIP := "Drag to turn the view. The floor's squares are 1 m."
@@ -12,9 +13,11 @@ const REFIT := 1.25                       ## an engine this many times bigger or
 
 var held: ItemSelection = null
 var running := true
+var room := true
 ## What the view shows: the floor, and on it the engine.
 var stand: Node3D = null
 var motor: Node3D = null
+var box: MeshInstance3D = null
 
 var _panel: EnginePanel = null
 var _shown := ""                          ## what the engine in the view was made from
@@ -60,7 +63,14 @@ func refresh() -> void:
 func set_running(on: bool) -> void:
 	running = on
 	if motor != null:
-		EngineLook.run(motor, held.item(), on)
+		EngineLook.run(motor, on)
+
+
+## Show the room of its size, or not.
+func set_room(on: bool) -> void:
+	room = on
+	if box != null:
+		box.visible = on
 
 
 func rebuild() -> void:
@@ -76,7 +86,10 @@ func rebuild() -> void:
 	var it := held.item()
 	var bounds := AABB(Vector3(-0.5, 0.0, -0.5), Vector3.ONE)
 	if it != null:
-		bounds = EngineLook.bounds_of(it)
+		var size_now := EngineShape.size_of(it)
+		var ends := EngineShape.room(size_now if not size_now.is_empty() else EngineShape.SIZES[-1])
+		var shaft := ObjectGlb.to_godot(EngineShape.shaft_of(it))              # it and its room, all in the view
+		bounds = EngineLook.bounds_of(it).expand(shaft + ObjectGlb.to_godot(ends[0])).expand(shaft + ObjectGlb.to_godot(ends[1]))
 	_show(it)
 	var size := bounds.size.length()
 	var refit := it != null and (it.id != _shown_id or size > REFIT * _size or size * REFIT < _size)
@@ -101,11 +114,27 @@ func _show(it: GarmentItem) -> void:
 	if motor != null:
 		motor.free()
 		motor = null
+		box.free()
+		box = null
 	if it == null:
 		return
 	motor = EngineLook.make(it, held.palette)
 	stand.add_child(motor)
+	var lines := ImmediateMesh.new()
+	var ink := StandardMaterial3D.new()
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.albedo_color = GameColors.UI_SKY
+	lines.surface_begin(Mesh.PRIMITIVE_LINES, ink)
+	var size := EngineShape.size_of(it)
+	for at in EngineLook.room_lines(size if not size.is_empty() else EngineShape.SIZES[-1]):
+		lines.surface_add_vertex(at)
+	lines.surface_end()
+	box = MeshInstance3D.new()
+	box.mesh = lines
+	box.position = motor.get_meta(EngineLook.SHAFT)
+	stand.add_child(box)
 	set_running(running)
+	set_room(room)
 
 
 func _make_stand() -> void:

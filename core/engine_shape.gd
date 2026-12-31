@@ -18,14 +18,21 @@ extends RefCounted
 ##   mount      feet (its own tank, and a radiator if it is water cooled), or bare, to go in a machine
 ##
 ## Made round its crank, which lies along y, the pulleys (a small single's fan) at the front, then set in the middle of its
-## blocks: where the crank is then is its piece "Crank". Its clip "Run" runs by itself (Running).
+## blocks: where the crank is then is its piece "Crank". Its shaft comes out at the back, farther than anything else of it: the
+## shaft's end is the point it is mounted by (its outlet "shaft"). Its clip "Running" is one whole cycle, two turns of the
+## crank, and does not run by itself: the game starts it (EngineMount).
+##
+## It is one of four sizes (ROOMS; owner, 2026-12: small, medium, large, huge), worked out, never chosen: the smallest whose
+## room it does not stick out of. A room is a box back from the shaft's end, the shaft in the middle of its width and "up" over
+## its floor. A mount in equipment has a size too, and takes an engine of that size or any smaller one. On feet, an engine
+## stands as high as its size's shaft does; bare, the game's stand makes up what is left.
 
 const INLINE := "inline"
 const VEE := "vee"
 const FLAT := "flat"
 const LAYOUTS: Array[String] = [INLINE, VEE, FLAT]
 const COUNTS := {INLINE: [1, 2, 3, 4, 5, 6, 8], VEE: [2, 4, 6, 8, 10, 12], FLAT: [2, 4, 6, 8, 12]}
-const BORES: Array = [5.0, 6.5, 8.0, 9.0, 10.0, 11.5, 13.0, 16.0]
+const BORES: Array = [5.0, 6.5, 8.0, 9.0, 10.0, 11.5, 13.0, 16.0, 20.0, 25.0, 30.0]
 const VALVES: Array[String] = ["pushrod", "sohc", "dohc"]
 const COOLINGS: Array[String] = ["air", "water"]
 const FUELS: Array[String] = ["standard", "spec", "duty"]
@@ -33,22 +40,29 @@ const FEEDS: Array[String] = ["injection", "carburetor"]
 const MOUNTS: Array[String] = ["feet", "bare"]
 const CHOICES := {"layout": LAYOUTS, "bore": BORES, "valves": VALVES, "cooling": COOLINGS, "fuel": FUELS, "feed": FEEDS, "mount": MOUNTS}
 const START := {"layout": INLINE, "cylinders": 1, "bore": 6.5, "valves": "pushrod", "cooling": "air", "fuel": "standard", "feed": "carburetor", "mount": "feet"}
-const PLACE_NAME := "Engine"            ## where one is in another object
+const PLACE_NAME := "Engine"            ## a mount for one, in another object
+const SIZES := EngineMount.SIZES
+const SIZE_LABELS := {"small": "Small", "medium": "Medium", "large": "Large", "huge": "Huge"}
+## Each size's room, in meters: how wide, how deep back from the shaft's end, how tall, and how far up the shaft is in it.
+const ROOMS := {"small": {"wide": 0.5, "deep": 0.5, "tall": 0.55, "up": 0.19}, "medium": {"wide": 0.8, "deep": 1.2, "tall": 0.9, "up": 0.3},
+	"large": {"wide": 1.4, "deep": 2.2, "tall": 1.5, "up": 0.6}, "huge": {"wide": 2.0, "deep": 4.0, "tall": 3.0, "up": 0.9}}
+const MOST_TURNS := 1000.0
 const OPEN_WHEELS := 9.0              ## cm of bore
 const CRANK := "Crank"
 const FAN := "Fan"
 const MAGNETO := "Magneto"
-const RUN := "Run"
+const RUN := "Running"
 const MADE: Array[String] = ["parts", "pieces", "clips", "outlets", "spots", "blocks_size"]    ## what of an item is made here
 const MOST_KEPT := 200
-const RUN_TIME := 2.0                 ## seconds, and how many times each goes round in it: slow enough for 30 frames a second
-const TURNS := {CRANK: 3, FAN: 5, MAGNETO: 6}
+const RUN_TIME := 1.2                 ## seconds (so 100 rpm), and how many times each goes round in it: a whole four-stroke cycle
+const TURNS := {CRANK: 2, FAN: 3, MAGNETO: 4}
 const PAINT := {"iron": "cool gray 3", "paint": "brown 3", "steel": "sage 2", "bright": "cool gray 4", "exhaust": "warm gray 3", "rubber": "sage 1", "slots": "warm gray 1", "lead": "brown 5"}
 const CAPS := {"standard": ["standard cap", "blue 5"], "spec": ["spec cap", "purple 2"], "duty": ["duty cap", "green 4"]}
 const DECK := 2.45                    ## bores from the crank to the top of the block
 const HEAD := 3.2                     ## to the top of the head
 const COVER := 3.75                   ## and of its cover
-static var _made := {}                 ## an engine's values, as text -> MADE, as made from them
+static var _made := {}                 ## an engine's values, as text -> MADE, as made from them, and its "size" and "over"
+
 static var _lock := Mutex.new()
 
 var it: GarmentItem
@@ -58,6 +72,7 @@ var m: int                            ## cylinders in a bank
 var pitch: float
 var long: float                       ## the block's length
 var lift: float                       ## the crank's height
+var ends := []                        ## its lowest and highest corners
 var on := ""                          ## the piece the parts being made are in
 var air: bool
 var feet: bool
@@ -97,13 +112,86 @@ static func nearest(list: Array, to: float) -> Variant:
 	return out
 
 
-## An engine's place in an object (GarmentItem.engines), as the file keeps it, whatever was read: which engine ("": none, an
-## empty place), in which of its palettes ("": its first), the piece it moves with ("": the body), where the middle of its
-## floor is, in the figure's units, and which way its front goes, by quarter turns (as a spot's facing).
+## A mount in an object (GarmentItem.engines), as the file keeps it, whatever was read: the biggest size it takes, the engine it
+## comes with ("": none), in which of its palettes ("": its first), the piece it is on ("": the body), where the end of an
+## engine's shaft comes, in the figure's units, which way the engine's front goes, by quarter turns (as a spot's facing: the
+## shaft points the other way), which of the object's clips the engine drives ("": none), and how many turns of the shaft one
+## round of that clip takes.
 static func clean_place(raw: Dictionary) -> Dictionary:
-	return {"engine": String(raw.get("engine", "")), "palette": String(raw.get("palette", "")), "on": String(raw.get("on", "")),
-		"place": HeldItemShape._numbers(raw.get("place"), [0.0, 0.0, 0.0]),
-		"facing": ObjectShape.wrap_facing(snappedf(ObjectShape._number(raw.get("facing"), 0.0), 90.0))}
+	var size := String(raw.get("size", ""))
+	return {"size": size if size in SIZES else "medium", "engine": String(raw.get("engine", "")), "palette": String(raw.get("palette", "")),
+		"on": String(raw.get("on", "")), "place": HeldItemShape._numbers(raw.get("place"), [0.0, 0.0, 0.0]),
+		"facing": ObjectShape.wrap_facing(snappedf(ObjectShape._number(raw.get("facing"), 0.0), 90.0)), "clip": String(raw.get("clip", "")),
+		"turns": clampf(ObjectShape._number(raw.get("turns"), 1.0), 0.1, MOST_TURNS)}
+
+
+## Set an object's mounts right: a clip is driven by one of them, goes round and round, and does not run by itself.
+static func tidy_mounts(item: GarmentItem) -> void:
+	var driven := {}
+	for mount in item.engines:
+		var k := ObjectClips.clip_index(item, String(mount["clip"]))
+		if k < 0 or driven.has(k):
+			mount["clip"] = ""
+			continue
+		driven[k] = true
+		item.clips[k]["loop"] = true
+		item.clips[k]["runs"] = false
+
+
+## The size of an engine: the smallest it fits. "" for one that is too big for any.
+static func size_of(item: GarmentItem) -> String:
+	return String(_made_of(item)["size"])
+
+
+## What keeps an engine from the size below its own ("12 cm too wide"), or, with no size, from the biggest: "" for a small one.
+static func over_of(item: GarmentItem) -> String:
+	return String(_made_of(item)["over"])
+
+
+## Where the end of an engine's shaft is, in its own units; and in another object, as an engine's node there goes by it.
+static func shaft_of(item: GarmentItem) -> Vector3:
+	for outlet in item.outlets:
+		if String(outlet["kind"]) == ItemPoints.SHAFT:
+			return ItemPoints.place_of(outlet)
+	return Vector3.ZERO
+
+
+## Whether a mount takes an engine: one of its own size or smaller.
+static func takes(mount: Dictionary, engine: GarmentItem) -> bool:
+	return EngineMount.fits({"size": mount["size"]}, {"engine": {"size": size_of(engine)}})
+
+
+## The corners of a size's room from the shaft's end, in the figure's units, the engine's front at -y: [lowest, highest].
+static func room(size: String) -> Array:
+	var r: Dictionary = ROOMS[size]
+	return [Vector3(-0.5 * r["wide"], -r["deep"], -r["up"]) / FigureAxes.UNIT, Vector3(0.5 * r["wide"], 0.0, r["tall"] - r["up"]) / FigureAxes.UNIT]
+
+
+## How many of an object's parts are in the room a mount keeps for its engine, everything at rest.
+static func in_room(item: GarmentItem, mount: Dictionary) -> int:
+	const TOUCH := 0.1                                       # what only touches the room is not in it
+	var ends := room(String(mount["size"]))
+	var turn := Basis(Vector3(0, 0, 1), deg_to_rad(float(mount["facing"])))
+	var middle: Vector3 = ObjectShape.place_of(mount) + turn * (0.5 * (ends[0] + ends[1]))
+	var half: Vector3 = 0.5 * (ends[1] - ends[0]) - Vector3.ONE * TOUCH
+	var planes: Array[Plane] = []
+	for k in 3:
+		for s: float in [-1.0, 1.0]:
+			var way := Vector3.ZERO
+			way[k] = s
+			planes.append(Plane(turn * way, middle + turn * (way * half[k])))
+	var out := 0
+	for part in item.parts:
+		for flat: PackedFloat64Array in HeldItemShape.part_polygons(part):
+			var left := PackedVector3Array()
+			for k in range(0, flat.size(), 3):
+				left.append(Vector3(flat[k], flat[k + 1], flat[k + 2]))
+			for plane in planes:
+				left = Geometry3D.clip_polygon(left, plane) if left.size() > 2 else PackedVector3Array()
+			if left.size() > 2:
+				out += 1
+				break
+	return out
 
 
 ## Each place's node's name, in their order: "Engine", "Engine 2", ..., none of them a piece's or a spot's.
@@ -126,9 +214,13 @@ static func liters(values: Dictionary) -> float:
 
 ## How wide, long and tall it is, in the figure's units: [lowest corner, highest corner].
 static func bounds(item: GarmentItem) -> Array:
+	return _made_of(item)["ends"]
+
+
+func _bounds() -> Array:
 	var lo := Vector3.INF
 	var hi := -Vector3.INF
-	for p in item.parts:
+	for p in it.parts:
 		for flat: PackedFloat64Array in HeldItemShape.part_polygons(p):
 			for k in range(0, flat.size(), 3):
 				var q := Vector3(flat[k], flat[k + 1], flat[k + 2])
@@ -140,22 +232,41 @@ static func bounds(item: GarmentItem) -> Array:
 ## Make all of an engine that goes by its values: its parts and pieces, its clip, its exhausts, the blocks it takes, and its
 ## color roles (a palette keeps the colors it has for them).
 static func build(item: GarmentItem) -> void:
+	var made := _made_of(item)
+	for what: String in MADE:
+		(item.get(what) as Array).assign((made[what] as Array).duplicate(true))
+	_colors(item)
+
+
+static func _made_of(item: GarmentItem) -> Dictionary:
 	var key := str(item.engine)
 	_lock.lock()                                          # every undo reads the whole game file again: each made once
 	var made: Dictionary = _made.get(key, {})
 	_lock.unlock()
 	if made.is_empty():
-		EngineShape.new()._make(item)
+		var one := GarmentItem.new()
+		one.engine = item.engine
+		var maker := EngineShape.new()
+		maker._make(one)
+		var ends := maker.ends
+		var over := []
+		for size in SIZES:
+			over.append(maker._over(size))
+		var fits := over.find("")
+		var size: String = SIZES[fits] if fits >= 0 else ""
+		if maker.feet and not size.is_empty() and ROOMS[size]["up"] / FigureAxes.UNIT > maker.lift:
+			maker = EngineShape.new()
+			maker._make(one, ROOMS[size]["up"] / FigureAxes.UNIT)
+			ends = maker.ends
+		made = {"ends": ends, "size": size, "over": over[fits - 1] if fits != 0 else ""}      # with no size, the last: the biggest
 		for what: String in MADE:
-			made[what] = (item.get(what) as Array).duplicate(true)
+			made[what] = (one.get(what) as Array).duplicate(true)
 		_lock.lock()
 		if _made.size() >= MOST_KEPT:
 			_made.clear()
 		_made[key] = made
 		_lock.unlock()
-	for what: String in MADE:
-		(item.get(what) as Array).assign((made[what] as Array).duplicate(true))
-	_colors(item)
+	return made
 
 
 ## The name of a kind of engine: "Single", "Inline 4", "V8", "Flat 4".
@@ -172,7 +283,22 @@ static func full_kind_of(values: Dictionary) -> String:
 	return kind_of(values) + ("" if values["valves"] == "pushrod" else " " + String(values["valves"]).to_upper())
 
 
-func _make(item: GarmentItem) -> void:
+## How far it sticks out of a size's room, in words: "" if it does not.
+func _over(size: String) -> String:
+	var shaft := shaft_of(it)
+	var r: Dictionary = ROOMS[size]
+	var lo: Vector3 = (ends[0] - shaft) * FigureAxes.UNIT
+	var hi: Vector3 = (ends[1] - shaft) * FigureAxes.UNIT
+	var out: Array[String] = []
+	for what: Array in [[2.0 * maxf(-lo.x, hi.x) - r["wide"], "wide"], [-lo.y - r["deep"], "long"],
+			[maxf(hi.z - (r["tall"] - r["up"]), -lo.z - r["up"]), "tall"]]:
+		if what[0] > 0.0005:
+			out.append("%d cm too %s" % [ceili(100.0 * what[0]), what[1]])
+	return ", ".join(out)
+
+
+## `up`: at least how high its shaft is over the floor, in units.
+func _make(item: GarmentItem, up: float = 0.0) -> void:
 	it = item
 	v = it.engine
 	it.parts.clear()
@@ -192,6 +318,7 @@ func _make(item: GarmentItem) -> void:
 		lift += 0.45 * b
 	if big_wheel():
 		lift = maxf(lift, 2.75 * b)
+	lift = maxf(lift, up)
 	_turning(CRANK, at(0, 0, 0))
 	if n > 1:
 		_turning(FAN, at(0, 0, 1.95 if v["layout"] != FLAT else 1.75))
@@ -204,11 +331,12 @@ func _make(item: GarmentItem) -> void:
 	_back()
 	if feet:
 		_feet()
+	_shaft()
 	_settle()
 	var keys := {}
 	for piece in it.pieces:
 		keys[piece["name"]] = [[0.0, 0.0], [RUN_TIME, 360.0 * TURNS[piece["name"]]]]
-	it.clips = [ObjectClips.clean_clip({"name": RUN, "length": RUN_TIME, "runs": true, "keys": keys})]
+	it.clips = [ObjectClips.clean_clip({"name": RUN, "length": RUN_TIME, "loop": true, "keys": keys})]
 
 
 func _turning(name: String, pivot: Array) -> void:
@@ -231,10 +359,10 @@ static func _colors(item: GarmentItem) -> void:
 
 ## Set it in the middle of the fewest blocks that hold it.
 func _settle() -> void:
-	var ends := bounds(it)
 	var lo: Vector3 = ends[0]
 	var hi: Vector3 = ends[1]
 	var by := -0.5 * (lo + hi)
+	ends = [lo + Vector3(by.x, by.y, 0.0), hi + Vector3(by.x, by.y, 0.0)]
 	for list: Array in [[it.parts, "position"], [it.pieces, "pivot"], [it.outlets, "place"]]:
 		for thing: Dictionary in list[0]:
 			var p: Array = thing[list[1]]
@@ -728,15 +856,12 @@ func _wheel(y: float, way: float) -> void:
 	on = ""
 
 
-## What drives: the shaft, with a key in it, and on more than one cylinder the flywheel a gearbox bolts to.
+## The back: the second wheel of a big single, or the flywheel a gearbox bolts to.
 func _back() -> void:
 	var y := 0.5 * long
-	var out := 1.35 * b
 	if v["cylinders"] == 1:
-		y = 0.85 * b
-		out = (1.6 if big_wheel() else 0.95) * b
 		if big_wheel():
-			_wheel(y, 1.0)
+			_wheel(0.85 * b, 1.0)
 	else:
 		spin("iron", at(0, y, 0), at(0, y + 0.35 * b, 0), 3.0, [[13, 0], [16, 8], [16, 16]], 14)
 		spin("steel", at(0, y + 0.35 * b, 0), at(0, y + 0.5 * b, 0), 3.1, [[16, 0], [16, 16]], 14)
@@ -748,10 +873,23 @@ func _back() -> void:
 		on = ""
 		bar("rubber", at(1.45, maxf(y - 1.1 * b, -y + 0.95 * b), -0.45), at(1.45, y + 0.35 * b, -0.45), 0.7, 10)    # the starter
 		bar("bright", at(1.45, y + 0.3 * b, -0.45), at(1.45, y + 0.5 * b, -0.45), 0.5, 8)
+
+
+## What drives: the shaft, with a key in it. Its end is as far back as anything of the engine, so that all of it is on one side.
+func _shaft() -> void:
+	var y := 0.5 * long
+	var end := y + 1.35 * b
+	if v["cylinders"] == 1:
+		y = 0.85 * b
+		end = y + (1.6 if big_wheel() else 0.95) * b
+	ends = _bounds()
+	end = maxf(end, (ends[1] as Vector3).y)
+	ends[1].y = end
 	on = CRANK
-	bar("bright", at(0, y, 0), at(0, y + out, 0), 0.5, 8)
-	box("slots", [-0.07, 0.07], [y + out - 0.45 * b, y + out - 0.05 * b], [0.18, 0.31])
+	bar("bright", at(0, y, 0), at(0, end, 0), 0.5, 8)
+	box("slots", [-0.07, 0.07], [end - 0.45 * b, end - 0.05 * b], [0.18, 0.31])
 	on = ""
+	it.outlets.append(ItemPoints.clean_outlet({"kind": ItemPoints.SHAFT, "place": at(0, end, 0), "way": "+y"}))
 
 
 ## Two rails to stand on, and its own tank.

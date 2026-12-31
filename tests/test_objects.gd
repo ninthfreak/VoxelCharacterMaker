@@ -61,9 +61,9 @@ static func run(t: TestReport) -> void:
 	# written for the game: a .glb and a .json
 	var folder := ProjectSettings.globalize_path(OUT.path_join("objects"))
 	var report := ObjectGlb.export_all(game, folder)
-	t.check((report["written"] as Array).size() == ObjectShape.STARTERS.size() and (report["refused"] as Array).is_empty()
+	t.check((report["written"] as Array).size() == ObjectShape.STARTERS.size() + 1 and FileAccess.file_exists(folder.path_join("single-cylinder.glb")) and (report["refused"] as Array).is_empty()
 		and FileAccess.file_exists(folder.path_join("car.glb")) and FileAccess.file_exists(folder.path_join("car.json")),
-		"Export writes each object as a .glb and a .json, named for its id", str(report["refused"]))
+		"Export writes each object, and the pump jack's engine, as a .glb and a .json, named for its id", str(report["refused"]))
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
 	var read := doc.append_from_file(folder.path_join("car.glb"), state)
@@ -349,9 +349,9 @@ static func _open(t: TestReport) -> void:
 
 
 ## An object written and read back, as the game has it: [its node, its facts], or [].
-static func _as_exported(id: String) -> Array:
+static func _as_exported(id: String, it: GarmentItem = null) -> Array:
 	var folder := ProjectSettings.globalize_path(OUT.path_join(id))
-	ObjectGlb.export(ObjectShape.starter(id), folder)
+	ObjectGlb.export(it if it != null else ObjectShape.starter(id), folder)
 	var file := folder.path_join(ObjectGlb.base_name(id))
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
@@ -365,7 +365,10 @@ static func _as_exported(id: String) -> Array:
 ## what an older file's get.
 static func _runs_and_skins(t: TestReport) -> void:
 	var root := (Engine.get_main_loop() as SceneTree).root
-	var got := _as_exported("pump_jack")
+	var mill := ObjectShape.starter("pump_jack")                # with no engine to turn it, and its clip marked
+	mill.engines = []
+	mill.clips[0]["runs"] = true
+	var got := _as_exported("pump_jack", mill)
 	if got.is_empty():
 		t.check(false, "the pump jack is written and read back")
 		return
@@ -375,7 +378,7 @@ static func _runs_and_skins(t: TestReport) -> void:
 	for k in 2:
 		root.add_child(jacks[k])
 		jacks[k].position.x = 4.0 * k
-		t.check(Running.start(jacks[k], facts), "the pump jack runs by itself")
+		t.check(Running.start(jacks[k], facts), "what is marked so runs by itself")
 		beams.append(jacks[k].find_child("Beam", true, false) as Node3D)
 		(jacks[k].find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer).advance(0.0)
 	t.check(absf(beams[0].rotation.x - beams[1].rotation.x) > 0.02, "two side by side are not in step")
@@ -424,6 +427,7 @@ static func _runs_and_skins(t: TestReport) -> void:
 	old.item("chair").palettes.erase("steel")
 	old.item("door").palettes["oak"]["metal"] = "blue 1"
 	old.item("pump_jack").clips[0]["runs"] = false
+	old.item("pump_jack").engines = []
 	var data := old.to_json()
 	var now := GameFile.from_json(data.duplicate(true))
 	t.check(not now.item("door").palettes.has("steel") and not now.item("pump_jack").clips[0]["runs"], "a file of today keeps what was taken out")

@@ -7311,5 +7311,17 @@ inline four), run from the exported files.
   Godot's own players, no script each frame. Putting one in and starting it: 0.7 ms, not counting reading its `.glb`.
 - **Nine pages on the Objects tab** did not fit its row, and the last went behind an arrow: the space round each name went from 7
   to 4 pixels, on every tab (`Workspace.PAGE_PADDING`). A tenth page will not fit.
-- Weak spots: the pump jack a new game starts with keeps its box, as a new game has no engine to link to. An object's
-  picture in the list is drawn without its engines. Nothing says that an engine is under the floor or sticks out of the hood.
+- Weak spots: an object's picture in the list is drawn without its engines.
+
+## Engine sizes and mounts (2026-12-31)
+
+SPEC.md section 7.16. The owner's revised brief: four sizes, a mount takes its size and any smaller, engine and equipment meet at the shaft.
+
+- **Rooms**: the brief's small (0.6, 0.8, 0.6 m) and medium (1, 1.5, 1.2 m) were bigger than our engines: a 3.2 L V8 was small, and only small
+  ones are carried. The smaller rooms pictured earlier are used. By bore, most kinds come out: 6.5 cm small, 9 and 10 medium, 13 and 16
+  large, 20 to 30 huge.
+- **The shaft was made longer** where a tank, a filter or a tailpipe went farther back than its end: else it would stick into the equipment.
+- **Cost**: 40 pump jacks with engines running, 0.197 ms a frame, 0.007 still (headless, by the clock; drawing not measured). No script each frame.
+- Weak spots: a single of 16 cm is huge, as it is 2 cm too tall for large. The pump does not move in the editor's Engine page (it does on Clips). A
+  mount's name in the game is "Engine", "Engine 2"; it cannot be given another. What moves is checked against the room at rest only. The
+  cannons' cocking engines are still drawn on them.

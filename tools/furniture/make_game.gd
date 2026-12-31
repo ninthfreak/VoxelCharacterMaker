@@ -13,6 +13,8 @@ func _initialize() -> void:
 		var game := GameFile.new()
 		for id: String in files[name]:
 			game.add_item(ObjectShape.starter(id))
+		if name == "Works":
+			game.add_item(StarterWorks.engine())
 		var err := game.save_to("res://examples/%s.chargame" % name)
 		failed = failed or not err.is_empty()
 		print("%s: %s" % [name, err if not err.is_empty() else "%d items" % game.items.size()])

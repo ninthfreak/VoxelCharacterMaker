@@ -16,7 +16,8 @@ const NONE := "No clip yet. Press New clip."
 const NO_PIECES := "No moving pieces to key: make them on the Pieces page."
 const NEW_TIP := "A clip of 2 seconds with no keys: drag a piece in the view to key it at the playhead."
 const LOOP_TIP := "A clip that loops starts again at its end (a wheel turning). The .json tells the game."
-const RUNS_TIP := "The game keeps it going from the start (a pump jack). One clip of an object."
+const RUNS_TIP := "The game keeps it going from the start (a mill). One clip of an object."
+const DRIVEN := "An engine turns this clip (the Engine page): it goes round while the engine runs."
 const LENGTH_TIP := "How long the clip is, in seconds. Drag its end on the timeline; this is for fine work."
 const PLAY_TIP := "Play the clip in the view, from the playhead."
 const KEY_NONE := "The chosen piece has no key at the playhead."
@@ -140,6 +141,7 @@ func delete_clip() -> void:
 	tab().stop()
 	var name := tab().clip_name
 	it.clips.remove_at(i)
+	EngineShape.tidy_mounts(it)
 	tab().clip_name = String(it.clips[mini(i, it.clips.size() - 1)]["name"]) if not it.clips.is_empty() else ""
 	tab().clip_time = 0.0
 	commit("Delete clip %s" % name)
@@ -166,6 +168,9 @@ func rename(text: String) -> void:
 		refresh()
 		return
 	clip["name"] = name
+	for mount in it.engines:
+		if String(mount["clip"]) == old:
+			mount["clip"] = name
 	tab().clip_name = name
 	editor.commit("Rename clip %s to %s" % [old, name], workspace)
 	workspace.edited.emit.call_deferred(self)            # the list later: a click on another row is not moved
@@ -268,6 +273,10 @@ func refresh() -> void:
 		_runs.tooltip_text = RUNS_TIP
 		_length.tooltip_text = LENGTH_TIP
 		_play.tooltip_text = PLAY_TIP
+	if has and item().engines.any(func(m: Dictionary) -> bool: return m["clip"] == clip["name"]):
+		for c: BaseButton in [_loop, _runs]:
+			c.disabled = true
+			c.tooltip_text = DRIVEN
 	_play.text = "Stop" if tab().playing else "Play"
 	if not _name.is_editing():
 		_name.text = String(clip["name"]) if has else ""

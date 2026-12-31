@@ -7,6 +7,7 @@ extends EditorPanel
 
 const NONE_CHOSEN := "Choose an engine in the list, or press New."
 const ALL_COUNTS: Array[int] = [1, 2, 3, 4, 5, 6, 8, 10, 12]
+const ROOM_TIP := "The box its size keeps free in a machine, back from the end of the shaft."
 const NOT_MADE := "%s engine is not made with %d."
 const DUTY_INJECTED := "Duty oil is always injected. Choose Standard or Spec to use a carburetor."
 const WHOSE := {EngineShape.INLINE: "An inline", EngineShape.VEE: "A V", EngineShape.FLAT: "A flat"}
@@ -26,7 +27,9 @@ var _name: LineEdit = null
 var _rows := {}                          ## value's name -> its Array[Button]
 var _now: Label = null
 var _in: Label = null
+var _size: Label = null
 var _runs: Array[Button] = []
+var _room: Array[Button] = []
 
 
 func _build() -> void:
@@ -38,9 +41,12 @@ func _build() -> void:
 		_rows[key] = _choices(entry[1], (entry[2] as Array) if not (entry[2] as Array).is_empty() else values_of(key).map(_word), entry[3],
 			func(index: int) -> void: set_value(key, values_of(key)[index]))
 	_now = hint(self, NONE_CHOSEN)
+	_size = hint(self, "")
 	_in = hint(self, "")
 	_runs = _choices("In the view", ["Running", "Still"], "Only to see it here: in the game, the game starts and stops it.",
 		func(index: int) -> void: (workspace as EnginesWorkspace).set_running(index == 0))
+	_room = _choices("Its room", ["Shown", "Hidden"], ROOM_TIP,
+		func(index: int) -> void: (workspace as EnginesWorkspace).set_room(index == 0))
 
 
 ## What a row's buttons stand for, in their order.
@@ -116,7 +122,9 @@ func refresh() -> void:
 			b.set_pressed_no_signal(it != null and it.engine[key] == values[i])
 	for i in 2:
 		_runs[i].set_pressed_no_signal((workspace as EnginesWorkspace).running == (i == 0))
+		_room[i].set_pressed_no_signal((workspace as EnginesWorkspace).room == (i == 0))
 	_now.text = NONE_CHOSEN if it == null else said_of(it)
+	_size.text = "" if it == null else size_said(it)
 	_in.text = "" if it == null else used_in(editor.game_file, it.id)
 	end_guard()
 
@@ -134,9 +142,20 @@ static func _why_not(it: GarmentItem, key: String, value: Variant) -> String:
 static func used_in(game: GameFile, id: String) -> String:
 	var ids := game.objects_with(id)
 	if ids.is_empty():
-		return "In no object yet: the Objects tab's Engine page puts it in one."
+		return "In no object yet: the Objects tab's Engine page has the mounts."
 	var names := ids.slice(0, 3).map(func(one: String) -> String: return game.item(one).name)
 	return "In %s%s: a change here changes it there." % [", ".join(names), "" if ids.size() <= 3 else " and %d more" % (ids.size() - 3)]
+
+
+## Its size, in a line, and what keeps it from the size below.
+static func size_said(it: GarmentItem) -> String:
+	var size := EngineShape.size_of(it)
+	var over := EngineShape.over_of(it)
+	if size.is_empty():
+		return "Too big for any mount: %s." % over
+	var k := EngineShape.SIZES.find(size)
+	return "Size: %s.%s" % [EngineShape.SIZE_LABELS[size],
+		"" if k == 0 else " For %s it is %s." % [EngineShape.SIZE_LABELS[EngineShape.SIZES[k - 1]], over]]
 
 
 ## An engine in a line: what it is, and how big.
