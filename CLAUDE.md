@@ -186,6 +186,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   `runtime/object_palette.gd` (`ObjectPalette`), by the role in each material's extras, never by its name. A new game starts with a chair,
   a door (1 by 2 blocks), two windows, and a ladder, a fuel drum, pipes and a pump jack (`core/starter_works.gd`); after a
   change to them, make `examples/Furniture.chargame` and `Works.chargame` again (`tools/furniture/make_game.gd`).
+- **No oak or walnut in the owner's first setting** (owner, 2026-12: "There is no oak or walnut in this world. Those can stay
+  as door options that will just be unused"). The wood skins stay; nothing new for that world is made in them, and a picture
+  or an example for it shows steel, plastic or white.
 - **Guns that stand in the world** (owner, 2026-12; SPEC.md section 7.10, "Hands", "Muzzles", "Aiming"): an object whose spots
   have `hands` and which has `outlets` (muzzles, exhausts, hose ends: `runtime/air_hose.gd`), made on the Spots and Gun pages; `runtime/mounted_gun.gd`
   (`MountedGun`) mans and aims it from its `.glb` and `.json`. The arms are one rule for every body with a Python twin

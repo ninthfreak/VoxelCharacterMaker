@@ -7264,4 +7264,6 @@ note listed every part and pushed the page out of the window; it names three now
   recolor by name left the leaf oak. The role is in the material's extras now, which Godot's importer keeps.
 - A game file from before version 51 gets the door's skins (where it has the starter's three roles) and the pump jack's mark.
 - **Weak spots**: the hose goes through what is between the two ends; laid straight across a corner, it needs a place to go over.
-  The steel and plastic doors have the wood door's shape, two sunk panels.
+  The steel and plastic doors have the wood door's shape, two sunk panels. Oak is the first palette of the door, the chair and the
+  windows, so a game that names none shows oak, which the owner's first setting does not have; the game is told to name one.
+- For the game's side: `docs/HANDOFF_running_and_skins.md`, its changes tried on a copy of the game.
