@@ -7284,14 +7284,19 @@ gun, no bounce chamber, so cocked by hand before every shot (the owner's board).
 - **Weak spots**: aimed, the front hand is half on the cloth, half on bare pipe behind it, as far as the arm reaches. The bars that
   cock them do not move: a held item has no moving pieces. Range, rate and power are the game's to set.
 
-## Engines, mocked up (2026-12-31)
+## Engines (2026-12-31)
 
-Asked for by the owner: engines made from a handful of values, most of them single-cylinder utility motors, up to V12; inline, V
-and flat; injection usual, carburetors too; recognizable, near real size, a little exaggerated. Pictures only so far, waiting on
-the owner. `tools/engines/engine.gd` `make(id, name, values)` builds any of them as an object: layout, cylinders, bore (cm),
-cooling, fuel, feed, mount. All 380 mixes of the values (at one bore, two for a single) come out closed and on the ground.
+SPEC.md section 7.16. Mocked up first (six pictured, 380 mixes), then built as `core/engine_shape.gd` with the Engines tab. The
+valve gear was added while it was being built: the owner asked "Are we doing push-rod, SOHC, and DOHC?"
 
-- Measured in bores, so a size is the same engine bigger or smaller. A single of 9 cm or more has open flywheels.
-- Triangles: 1,256 (small single), 1,588 (big), 2,724 (inline 4), 3,716 (flat 4), 3,140 (V8), 4,508 (V12); the most is 8,368.
-- The fuel's grade shows as a cap in its color and shape: blue round Standard, violet diamond Spec, green square Duty oil.
-- Not yet: moving pieces, a radiator for a water-cooled one on feet, a tank for more than one cylinder on feet.
+- **Checked**: 1,140 mixes of the values (380 for each valve gear, at one bore, two for a single) all have closed parts and stand on
+  the ground. `tests/test_engines.gd` does 108 of them each run, every layout, count, valve gear and cooling, the rest in turn.
+- **Triangles**: 1,328 for a small single; the most of any mix is 8,672 (push rod), 8,040 (SOHC), 8,224 (DOHC).
+- **Time to make one** (this container): 11 ms for a single, 34 ms for a four, 56 ms for a V12, and as much again or twice that for its
+  scene. Undo reads the whole game file again, so what a set of values makes is kept (`EngineShape._made`, 200 of them, behind a lock).
+- **Running costs**: 40 V12s running add 0.054 ms a frame and 40 small singles 0.026 ms, all told (Godot's own player, no script; headless, so without
+  drawing them, which is not measured).
+- It turns slower than life: the crank 1.5 turns a second, so that it does not seem to stand still or go backward at 30 or 60 frames
+  a second.
+- **Weak spots**: on the rarer mixes pipes, leads and hoses may brush through each other (not chased, as said in the plan). A V's
+  plug lead on DOHC goes high over the inner cam. The belts are still. A room with many big engines has not been tried on a graphics card.

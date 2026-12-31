@@ -229,6 +229,10 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (`core/placed_item.gd`), exported as `placed/<id>-<way>.glb`. It stays one item, held or placed: a part says where it is
   there (`"when"`), and how it stands is one rule for every item. Godot's own lights, the flicker an `AnimationPlayer`
   (`runtime/item_light.gd`). Held up in front (`raised`) is a rule about the arm, with a Python twin; the rest has none.
+- **Engines** (owner, 2026-12; SPEC.md section 7.16): an engine is a few values (`GarmentItem.engine`) on an object, made on the
+  Engines tab; one rule makes its parts, pieces, clip and exhausts from them (`core/engine_shape.gd`, `EngineShape`), and the
+  file holds only the values. A change to how engines look is made in the rule, for every mix of the values (`tests/test_engines.gd`),
+  never on one engine. No Python twin. Six are in `examples/Engines.chargame` (`tools/engines/make_game.gd`).
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

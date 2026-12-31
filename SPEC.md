@@ -921,13 +921,14 @@ fine"): there is no name inside the file to disagree with it. File > New game st
 (`assets/lowpoly/animations/`); File > Open game opens one.
 
 **File > Bring in items** (owner, 2026-12: "Build copy items") copies items out of another game file into this one: held
-items, hats, clothes, objects and blocks, each with a box to tick (`editor/bring_in_dialog.gd`). The other file is only
+items, hats, clothes, objects, engines and blocks, each with a box to tick (`editor/bring_in_dialog.gd`). The other file is only
 read. Nothing here is replaced: an item whose id is taken comes in under a new one, and one whose name is taken as "Name 2";
 an id that is free is kept. One that is here already, the same in everything, is grayed out and says so. It is one step to
 undo. An item is whole in itself, so nothing comes along with it; a block's material is not part of the block. Characters,
 archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the twelve held guns
 and the eight large ones with one's charging pod, made by `tools/guns/make_game.gd` from `guns.py`, `mounted.gd` and
-`cannons.gd` in `tools/guns/`; made again after a change there, not edited by hand.
+`cannons.gd` in `tools/guns/`; made again after a change there, not edited by hand. `examples/Engines.chargame` holds six
+engines (7.16).
 
 **A save never leaves less than was there** (review, 2026-12). An entry that cannot be read (a hand-edited file, a
 wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is a whole section
@@ -1986,6 +1987,34 @@ property about light emission"). Any held item and any object can have a light.
 - **Not made**: a lamp swinging, smoke, sound, fuel. The game's block shader has to take light from lamps first
   (`docs/NOTES.md`).
 
+### 7.16 Engines (owner, 2026-12)
+
+The owner: "Engines are going to be a big thing in this gaming world, so we should probably have a parametric way to build
+them. Many will be single cylinder utility motors, various sizes, but there will be all types up to v12 motors." So an engine
+is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `EngineShape`): none of its parts is moved by hand.
+
+- **The values** (`GarmentItem.engine`): **layout** (inline, V, flat), **cylinders** (inline 1 to 6 and 8; V 2 to 12, flat 2,
+  4, 6, 8 and 12), **bore** in cm (eight steps, 5 to 16), **valves** (push rod, SOHC, DOHC), **cooling** (air, water), **fuel**
+  (the world's Standard, Spec and Duty oil), **feed** (injection, carburetor), **mounting** (on feet, bare). What does not go
+  together is set right (`clean`): a count the layout has not becomes the nearest it has, and duty oil is always injected.
+- **Everything is measured in bores**, so a size is the same engine bigger. A single of 9 cm or more has two open flywheels; a
+  smaller one has a fan in a cover and a pull start.
+- **The valves show**: push rod, a narrow cover, the rods beside each finned cylinder; SOHC, one cover all along each bank and a
+  case for the chain up the front of it; DOHC, a wide head with two covers side by side and the plugs down the middle.
+- **On feet** it stands by itself: two rails and its own tank; water cooled, a radiator in front of the fan too. A water-cooled
+  single has a hopper of water round its cylinder and no radiator. **Bare** is to go in a machine.
+- **The fuel's grade is never told by color alone** (the owner's board): the cap is round for Standard, a diamond for Spec,
+  a square for Duty oil. Duty oil has no spark plugs.
+- **Metals** go by the owner's boards: gray iron and steel, no aluminum, copper or brass to speak of.
+- **It is an object** (7.10; slot `object`), so it is exported with them (`objects/<id>.glb` and `.json`). Its pieces are the
+  crank, the fan and the magneto; its clip "Run" is marked to run by itself (`Running` starts and stops it), and each exhaust
+  is an outlet, where the game puts smoke. The belts do not move.
+- **The file holds only the values**, the name, the palettes and the roles' looks (version 53). The parts are made again when it
+  is read, so a change to the rule changes every engine. Its color roles are the rule's: they are not added to, renamed or removed.
+- **A new game has none.** `examples/Engines.chargame` has six to bring in (`tools/engines/make_game.gd`).
+- **No Python twin**: it makes no character shape.
+- **Not made**: an engine put into another object (a truck, a pump), superchargers, two-strokes, opposed pistons, sound.
+
 ---
 
 ## 8. Editor (in Godot)
@@ -2082,6 +2111,10 @@ Features (roughly in priority order):
   too. Left out of PrismCraft's: its view cube and axis overlay (this editor's view buttons, 1 to 6, and the
   chosen part's axes do it), its mirror buttons (a part has the Mirror box), its lighting preview (Show on does
   that), and its right-drag to turn the view (a drag on empty space turns it here, on every tab).
+- **Engines are made on the Engines tab** (`editor/workspaces/engines_workspace.gd`, `editor/engine_panel.gd`; 7.16): the list,
+  then a row of buttons for each value, one click and one undo each; a choice that does not go with the others is grayed out and
+  says why. A line says what it is, its liters and its size in cm. The view shows the engine as the game gets it, on a floor of 1 m
+  squares, running; "Still" holds it, in the view only. The Colors page is the objects', its roles not to be changed.
 - **Objects are made on the Objects tab** (`editor/workspaces/objects_workspace.gd`; 7.10), as held items are on
   the Items tab: the same parts, handles, keys, color roles and palettes (Drawing and Colors pages). The Object
   page has the name and three rows of buttons, **Across**, **Deep** and **Tall**, 1 to 8, each one click and one
