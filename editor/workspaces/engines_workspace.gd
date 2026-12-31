@@ -10,20 +10,6 @@ const TIP := "Drag to turn the view. The floor's squares are 1 m."
 const BAR_UNUSED := "An engine has no body, head or pose."
 const REFIT := 1.25                       ## an engine this many times bigger or smaller than the last is framed again
 
-const LIT := """
-shader_type spatial;
-render_mode unshaded, %s;
-uniform vec4 color;
-uniform float lit = 1.0;
-SRGB_TO_LINEAR
-STUDIO
-void fragment() {
-	ALBEDO = shown(clamp(color.rgb * mix(1.0, studio(normalize(NORMAL), VIEW_MATRIX), lit), vec3(0.0), vec3(1.0)));
-	%s
-}
-"""
-static var _shaders := {}
-
 var held: ItemSelection = null
 var running := true
 ## What the view shows: the floor, and on it the engine.
@@ -74,10 +60,7 @@ func refresh() -> void:
 func set_running(on: bool) -> void:
 	running = on
 	if motor != null:
-		if on:
-			Running.start(motor, {"clips": ObjectClips.facts_of(held.item())})
-		else:
-			Running.stop(motor)
+		EngineLook.run(motor, held.item(), on)
 
 
 func rebuild() -> void:
@@ -93,8 +76,7 @@ func rebuild() -> void:
 	var it := held.item()
 	var bounds := AABB(Vector3(-0.5, 0.0, -0.5), Vector3.ONE)
 	if it != null:
-		var ends := EngineShape.bounds(it)
-		bounds = AABB(ObjectGlb.to_godot(ends[0]), Vector3.ZERO).expand(ObjectGlb.to_godot(ends[1]))
+		bounds = EngineLook.bounds_of(it)
 	_show(it)
 	var size := bounds.size.length()
 	var refit := it != null and (it.id != _shown_id or size > REFIT * _size or size * REFIT < _size)
@@ -121,37 +103,9 @@ func _show(it: GarmentItem) -> void:
 		motor = null
 	if it == null:
 		return
-	motor = ObjectGlb.scene_of(it)
+	motor = EngineLook.make(it, held.palette)
 	stand.add_child(motor)
-	_light(it)
 	set_running(running)
-
-
-## Lit as a figure is in the editor (LowpolyRig.STUDIO), each color role in the palette marked.
-func _light(it: GarmentItem) -> void:
-	var colors: Dictionary = it.palettes.get(held.palette, it.palettes.get(it.first_palette(), {}))
-	var made := {}
-	for found: MeshInstance3D in motor.find_children("*", "MeshInstance3D", true, false):
-		for k in found.mesh.get_surface_count():
-			var role := ObjectPalette.role_of(found.mesh.surface_get_material(k))
-			if not made.has(role):
-				var finish := LightSettings.finish_of(it, role)
-				var color := GameColors.color(String(colors[role]))
-				var material := ShaderMaterial.new()
-				material.shader = _shader(finish == LightSettings.GLASS)
-				material.set_shader_parameter("color", Vector4(color.r, color.g, color.b, LightSettings.GLASS_ALPHA))
-				material.set_shader_parameter("lit", 0.0 if finish == LightSettings.GLOWS else 1.0)
-				made[role] = material
-			found.set_surface_override_material(k, made[role])
-
-
-static func _shader(glass: bool) -> Shader:
-	if not _shaders.has(glass):
-		var shader := Shader.new()
-		shader.code = (LIT % (["blend_mix, cull_disabled", "ALPHA = color.a;"] if glass else ["cull_back", ""])).replace(
-			"SRGB_TO_LINEAR", LowpolyRig.SRGB_TO_LINEAR).replace("STUDIO", LowpolyRig.STUDIO)
-		_shaders[glass] = shader
-	return _shaders[glass]
 
 
 func _make_stand() -> void:

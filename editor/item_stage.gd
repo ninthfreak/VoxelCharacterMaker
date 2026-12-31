@@ -50,6 +50,7 @@ extends Node3D
 ##   SPOTS   (its Spots page) each spot a diamond to drag, a person at it; the chosen one's facing an arrow, and where
 ##           its hands go two diamonds more, which the hands follow.
 ##   OUTLETS (its Gun page) each muzzle and exhaust a diamond to drag; the chosen one's way out an arrow.
+##   ENGINES (its Engine page) each engine in it a diamond to drag, the object drawn see-through round them.
 ##   CLIP    (its Clips page) the pieces where the clip has them at the playhead (clip_time); a part of a piece
 ##           dragged turns the piece about its axis (a hinge, a spin) or slides it along it, and that is a key for it
 ##           at the playhead (ObjectClips). The piece keyed is the chosen one if the part moves with it (a car's
@@ -78,9 +79,11 @@ signal rest_requested
 signal spot_chosen(index: int)
 ## An outlet's diamond was taken hold of (Mode.OUTLETS).
 signal outlet_chosen(index: int)
+## An engine's diamond was taken hold of (Mode.ENGINES).
+signal engine_chosen(index: int)
 
-enum Mode { PARTS, GRIP, HANG, FIT, PIVOT, SPOTS, CLIP, LIGHT, PLACED, OUTLETS }
-enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND, PIVOT, SPOT, FACING, KEY, LIGHT, POINT, POINT_WAY, HAND }
+enum Mode { PARTS, GRIP, HANG, FIT, PIVOT, SPOTS, CLIP, LIGHT, PLACED, OUTLETS, ENGINES }
+enum Grab { NONE, PART, SIZE, TURN, GRIP, GRIP_TURN, SECOND, BAND, PIVOT, SPOT, FACING, KEY, LIGHT, POINT, POINT_WAY, HAND, ENGINE }
 
 const GRID := 12                    ## the grid reaches this many units each way from the middle
 const SNAP := 0.25
@@ -102,6 +105,7 @@ const BODY_TALL := 12.0
 const HAND_NAMES: Array[String] = ["right", "left"]
 const FACING_REACH := 16.0          ## a spot's facing arrow, in units
 const SEE_THROUGH := 0.35           ## how solid an object is drawn on the Spots page, to see the people in it
+const SEE_ENGINES := 0.16           ## and on the Engine page: an engine is dark, and most of it is inside
 const TEXT_SCALE := 1.3              ## a label's letters: this many screen pixels to a pixel of its font size
 const AXES: Array[String] = ["x", "y", "z"]
 const SIZES: Array[String] = ["w", "d", "h"]
@@ -133,6 +137,12 @@ var part_moves: Dictionary = {}
 ## The object's spot chosen (Mode.SPOTS; ObjectShape): its number in item.spots, -1 for none. Each spot has a diamond
 ## to drag and a person at it, standing or sitting; the chosen one an arrow too, its facing, to drag round.
 var spot := -1
+## The object's engine chosen (Mode.ENGINES): its number in item.engines, -1 for none. And the engines themselves, on every
+## page: a node for each (EngineLook.make; null for an empty place), whoever shows the item having made them, and how far the
+## piece each is on has moved (item space).
+var engine := -1
+var engine_nodes: Array = []
+var engine_moves: Array = []
 ## Who stands and sits at the spots (the character as the other tabs show it, dressed): null, nobody.
 var person: LowpolyFigure = null
 var sitter: LowpolyFigure = null    ## the same person, on a seat
@@ -186,6 +196,7 @@ var _seen := Transform3D()
 var _seen_size := Vector2.ZERO
 var _people: Node3D = null          ## a node for each person at a spot, holding its rig: kept from one redraw to the next
 var _people_of: LowpolyFigure = null
+var _engines: Node3D = null         ## holds engine_nodes
 var _seat := Vector3.ZERO           ## where `person` has its seat (ObjectShape.seat_point)
 
 static var _materials := {}
@@ -199,6 +210,8 @@ func _init() -> void:
 	add_child(_gizmo)
 	_people = Node3D.new()
 	add_child(_people)
+	_engines = Node3D.new()
+	add_child(_engines)
 	for i in 10:
 		var label := Label3D.new()
 		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -487,9 +500,9 @@ func redraw() -> void:
 				for q in (h[0] as PackedVector3Array):
 					corners.push_back(to_view(q))
 				_add_polygon(verts, normals, shades, indices, corners, h[1])
-	if mode == Mode.SPOTS:
+	if mode in [Mode.SPOTS, Mode.ENGINES]:
 		for k in shades.size():
-			shades[k].a = SEE_THROUGH
+			shades[k].a = SEE_THROUGH if mode == Mode.SPOTS else SEE_ENGINES
 		_add_mesh(verts, normals, shades, indices, _see_through_material())
 	else:
 		_add_mesh(verts, normals, shades, indices, block_look if block_cell and block_look != null else body_material)
@@ -498,6 +511,12 @@ func redraw() -> void:
 		_draw_see_through(faint)
 	_add_lines(edges, _material(Color.WHITE, 9))
 	_place_people()
+	_place_engines()
+	for node: Node3D in _engines.get_children():
+		var room: AABB = node.transform * (node.get_meta(EngineLook.BOUNDS) as AABB)
+		for corner in [to_item(room.position), to_item(room.end)]:
+			lo = lo.min(corner)
+			hi = hi.max(corner)
 	if mode == Mode.SPOTS and item != null:              # framed with the people at its spots
 		for s in item.spots:
 			var at := ObjectShape.place_of(s)
@@ -1032,6 +1051,18 @@ func _layout() -> void:
 				_quad(hot if _is(over, Grab.HAND) and int(over["spot"]) == n else white, hand_at, HANDLE_PX * hpx, right, up, true)
 				letter = _letter(letter, HAND_NAMES[n], hand_at - up * 24.0 * hpx, Color.WHITE)
 				_knobs.push_front({"grab": Grab.HAND, "view": hand_at, "spot": n})
+	elif mode == Mode.ENGINES:
+		var names := EngineShape.place_names(item)
+		for i in item.engines.size():
+			var at := to_view(engine_mark(i))
+			var px := _per_pixel(at)
+			var mine := i == engine
+			var here := _is(over, Grab.ENGINE) and int(over["spot"]) == i
+			var size := HANDLE_PX * px * (1.0 if mine else 0.8)
+			_quad(dark, at, 1.3 * size, right, up, true)
+			_quad(hot if here else (white if mine else gray), at, size, right, up, true)
+			letter = _letter(letter, names[i], at + up * 24.0 * px, Color.WHITE if mine else Color8(190, 196, 210))
+			_knobs.append({"grab": Grab.ENGINE, "view": at, "spot": i})
 	elif mode == Mode.OUTLETS:
 		var names := ItemPoints.outlet_names(item)
 		for i in item.outlets.size():
@@ -1277,7 +1308,7 @@ func _hit(at: Vector2) -> Dictionary:
 			return {"grab": Grab.NONE}
 		var on_hat := _under(at, _polys)
 		return {"grab": Grab.BAND, "at": on_hat[1]} if not on_hat.is_empty() else {"grab": Grab.NONE}
-	if mode in [Mode.HANG, Mode.SPOTS, Mode.OUTLETS, Mode.LIGHT, Mode.PLACED]:
+	if mode in [Mode.HANG, Mode.SPOTS, Mode.OUTLETS, Mode.LIGHT, Mode.PLACED, Mode.ENGINES]:
 		return {"grab": Grab.NONE}
 	if mode == Mode.GRIP:
 		var on_hand := _under(at, _hand_polys)
@@ -1346,7 +1377,7 @@ func _point_at(hit: Dictionary) -> void:
 	match int(hit["grab"]):
 		Grab.NONE: cursor = Control.CURSOR_ARROW
 		Grab.PART: cursor = Control.CURSOR_MOVE if chosen().has(int(hit["part"])) else Control.CURSOR_POINTING_HAND
-		Grab.GRIP, Grab.SECOND, Grab.PIVOT, Grab.SPOT, Grab.LIGHT, Grab.POINT, Grab.HAND: cursor = Control.CURSOR_MOVE
+		Grab.GRIP, Grab.SECOND, Grab.PIVOT, Grab.SPOT, Grab.LIGHT, Grab.POINT, Grab.HAND, Grab.ENGINE: cursor = Control.CURSOR_MOVE
 		Grab.BAND: cursor = Control.CURSOR_VSIZE
 		_: cursor = Control.CURSOR_DRAG
 	var slim := hit.duplicate()
@@ -1413,6 +1444,15 @@ func _begin(hit: Dictionary, from: Vector2, shift: bool = false) -> void:
 			_press["kind"] = ItemPoints.KINDS[n] if mode == Mode.GRIP else ItemPoints.outlet_names(item)[n].to_lower()
 			_press["start"] = _outlet_point(n).duplicate(true)
 			_press["grabbed"] = ItemPoints.place_of(_press["start"])
+		Grab.ENGINE:
+			var n := int(hit["spot"])
+			if n != engine:
+				engine = n
+				var press := _press                          # as a spot's, below
+				engine_chosen.emit(n)
+				_press = press
+			_press["start"] = (item.engines[engine] as Dictionary).duplicate(true)
+			_press["grabbed"] = engine_mark(engine)
 		Grab.LIGHT:
 			_press["start"] = item.light.duplicate(true)
 			_press["grabbed"] = LightSettings.place_of(item.light)
@@ -1584,6 +1624,14 @@ func _drag_to(at: Vector2, shift: bool = false) -> void:
 				return
 			_change(point(), "position", _moved(start["position"], by2))
 			readout = ("grip   " if mode == Mode.GRIP else "hang point   ") + _place_text(point()["position"], axis)
+		Grab.ENGINE:
+			var by9: Variant = _steps(at, _press["grabbed"], axis)
+			if by9 == null:
+				return
+			var to := _moved(start["place"], by9)
+			to[2] = maxf(0.0, float(to[2]))                  # never under the object's floor
+			_change(item.engines[engine], "place", to)
+			readout = "%s   %s" % [EngineShape.place_names(item)[engine].to_lower(), _place_text(to, axis)]
 		Grab.LIGHT:
 			var by6: Variant = _steps(at, _press["grabbed"], axis)
 			if by6 == null:
@@ -1740,6 +1788,7 @@ func _label_for(grab: int) -> String:
 		Grab.POINT: return "Move %s" % _press.get("kind", "point")
 		Grab.POINT_WAY: return "Turn %s" % _press.get("kind", "point")
 		Grab.LIGHT: return "Move light"
+		Grab.ENGINE: return "Move %s" % EngineShape.place_names(item)[engine].to_lower()
 		Grab.BAND: return "Set band height"
 		Grab.PIVOT: return "Move the pivot of %s" % String(piece.get("name", ""))
 		Grab.SPOT: return "Move spot %s" % String(item.spots[spot]["name"])
@@ -1790,6 +1839,7 @@ func _differs() -> bool:
 		Grab.SECOND: return item.second_grip != _press["start"]
 		Grab.POINT, Grab.POINT_WAY: return _outlet_point(int(_press["at"])) != _press["start"]
 		Grab.LIGHT: return item.light != _press["start"]
+		Grab.ENGINE: return engine < item.engines.size() and item.engines[engine] != _press["start"]
 		Grab.BAND: return item.band != float(_press["band"])
 		Grab.PIVOT: return piece["pivot"] != _press["pivot_from"]
 		Grab.SPOT, Grab.FACING, Grab.HAND: return spot < item.spots.size() and item.spots[spot] != _press["spot_from"]
@@ -1823,6 +1873,9 @@ func cancel() -> void:
 				item.points[_press["kind"]] = start.duplicate(true)
 			elif int(_press["at"]) < item.outlets.size():
 				item.outlets[int(_press["at"])] = start.duplicate(true)
+		Grab.ENGINE:
+			if engine < item.engines.size():
+				item.engines[engine] = start.duplicate(true)
 		Grab.LIGHT:
 			item.light = start.duplicate(true)
 		Grab.BAND:
@@ -1852,7 +1905,7 @@ func _key(key: InputEventKey) -> bool:
 	if key.keycode == KEY_ESCAPE and not _press.is_empty():
 		cancel()
 		return true
-	if mode in [Mode.SPOTS, Mode.CLIP, Mode.OUTLETS] and _press.is_empty() and key.keycode in [KEY_DELETE, KEY_BACKSPACE]:
+	if mode in [Mode.SPOTS, Mode.CLIP, Mode.OUTLETS, Mode.ENGINES] and _press.is_empty() and key.keycode in [KEY_DELETE, KEY_BACKSPACE]:
 		if not key.echo and (spot >= 0 or mode != Mode.SPOTS):
 			delete_requested.emit()                          # the chosen spot
 		return true
@@ -1958,6 +2011,32 @@ func _place_people() -> void:
 			rig.set_meta("pose", shown)
 		var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(float(s["facing"]))), to_view(ObjectShape.moved(item, String(s["on"]), slid) * ObjectShape.place_of(s)))
 		holder.transform = frame * Transform3D(Basis.IDENTITY, -_seat if seat else Vector3.ZERO)
+
+
+## The engines in the object, where they are now: the nodes given are kept, and only moved.
+func _place_engines() -> void:
+	var nodes: Array = engine_nodes if item != null and object_blocks != Vector3i.ZERO else []
+	for child in _engines.get_children():
+		if not nodes.has(child):
+			_engines.remove_child(child)                     # whoever made it keeps it, or frees it
+	for i in mini(nodes.size(), item.engines.size()) if item != null else 0:
+		var node := nodes[i] as Node3D
+		if node == null:
+			continue
+		if node.get_parent() != _engines:
+			_engines.add_child(node)
+		var place: Dictionary = item.engines[i]
+		var frame := Transform3D(Basis(Vector3.UP, deg_to_rad(float(place["facing"]))), to_view(ObjectShape.place_of(place)))
+		node.transform = to_view_move(engine_moves[i]) * frame if i < engine_moves.size() else frame
+
+
+## Just over an engine in the object, item space, everything at rest: where its diamond is, so that the engine is seen.
+func engine_mark(i: int) -> Vector3:
+	var at := ObjectShape.place_of(item.engines[i])
+	var node: Node3D = engine_nodes[i] if i < engine_nodes.size() else null
+	if node != null:
+		at.z += (node.get_meta(EngineLook.BOUNDS) as AABB).end.y / FigureAxes.UNIT + 2.0
+	return at
 
 
 ## The end of a spot's facing arrow, item space.

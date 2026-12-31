@@ -33,6 +33,7 @@ const FEEDS: Array[String] = ["injection", "carburetor"]
 const MOUNTS: Array[String] = ["feet", "bare"]
 const CHOICES := {"layout": LAYOUTS, "bore": BORES, "valves": VALVES, "cooling": COOLINGS, "fuel": FUELS, "feed": FEEDS, "mount": MOUNTS}
 const START := {"layout": INLINE, "cylinders": 1, "bore": 6.5, "valves": "pushrod", "cooling": "air", "fuel": "standard", "feed": "carburetor", "mount": "feet"}
+const PLACE_NAME := "Engine"            ## where one is in another object
 const OPEN_WHEELS := 9.0              ## cm of bore
 const CRANK := "Crank"
 const FAN := "Fan"
@@ -93,6 +94,28 @@ static func nearest(list: Array, to: float) -> Variant:
 	for value: Variant in list:
 		if absf(float(value) - to) <= absf(float(out) - to):
 			out = value
+	return out
+
+
+## An engine's place in an object (GarmentItem.engines), as the file keeps it, whatever was read: which engine ("": none, an
+## empty place), in which of its palettes ("": its first), the piece it moves with ("": the body), where the middle of its
+## floor is, in the figure's units, and which way its front goes, by quarter turns (as a spot's facing).
+static func clean_place(raw: Dictionary) -> Dictionary:
+	return {"engine": String(raw.get("engine", "")), "palette": String(raw.get("palette", "")), "on": String(raw.get("on", "")),
+		"place": HeldItemShape._numbers(raw.get("place"), [0.0, 0.0, 0.0]),
+		"facing": ObjectShape.wrap_facing(snappedf(ObjectShape._number(raw.get("facing"), 0.0), 90.0))}
+
+
+## Each place's node's name, in their order: "Engine", "Engine 2", ..., none of them a piece's or a spot's.
+static func place_names(it: GarmentItem) -> Array[String]:
+	var out: Array[String] = []
+	for _place in it.engines:
+		var name := PLACE_NAME
+		var n := 2
+		while out.has(name) or ObjectShape.piece_index(it, name) >= 0 or ObjectShape.spot_index(it, name) >= 0:
+			name = "%s %d" % [PLACE_NAME, n]
+			n += 1
+		out.append(name)
 	return out
 
 

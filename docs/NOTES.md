@@ -7300,3 +7300,16 @@ valve gear was added while it was being built: the owner asked "Are we doing pus
   a second.
 - **Weak spots**: on the rarer mixes pipes, leads and hoses may brush through each other (not chased, as said in the plan). A V's
   plug lead on DOHC goes high over the inner cam. The belts are still. A room with many big engines has not been tried on a graphics card.
+
+## Engines in objects (2026-12-31)
+
+SPEC.md section 7.16. Linked, because Godot reads a `.glb` with one `AnimationPlayer` in it: an engine built into a truck's file
+could not run apart from the truck's own clips. Tried on the pump jack (a big single where its plain box was) and the car (an
+inline four), run from the exported files.
+
+- **Cost**: 40 cars with a running V12 each, 0.097 ms a frame, and 0.004 with no engines (headless, by the clock; drawing not measured), in
+  Godot's own players, no script each frame. Putting one in and starting it: 0.7 ms, not counting reading its `.glb`.
+- **Nine pages on the Objects tab** did not fit its row, and the last went behind an arrow: the space round each name went from 7
+  to 4 pixels, on every tab (`Workspace.PAGE_PADDING`). A tenth page will not fit.
+- Weak spots: the pump jack a new game starts with keeps its box, as a new game has no engine to link to. An object's
+  picture in the list is drawn without its engines. Nothing says that an engine is under the floor or sticks out of the hood.

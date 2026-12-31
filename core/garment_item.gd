@@ -166,6 +166,9 @@ const USUAL_TURNS_AT := 30.0
 var clips: Array = []
 ## An engine's values (EngineShape), from which an object that is one has all the rest made; {} for any other object.
 var engine: Dictionary = {}
+## The engines in an object that is none itself (a truck's): each {"engine": its id, "palette", "on", "place", "facing"}
+## (EngineShape.clean_place). Linked: the engine is an item of the same game file.
+var engines: Array = []
 
 
 static func create(p_id: String, p_name: String, p_category: String = "other") -> GarmentItem:
@@ -623,6 +626,8 @@ func to_json() -> Dictionary:
 			out["outlets"] = outlets.map(func(o: Dictionary) -> Dictionary: return ItemPoints.clean_outlet(o))
 			out["meets"] = meets
 			out["turns_at"] = turns_at
+		if not engines.is_empty():
+			out["engines"] = engines.map(func(e: Dictionary) -> Dictionary: return EngineShape.clean_place(e))
 	if slot == HELD or slot == OBJECT:
 		var finished := LightSettings.clean_finishes(finishes, roles)
 		if not finished.is_empty():
@@ -763,6 +768,11 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 			for raw in raw_outlets:
 				if raw is Dictionary:
 					item.outlets.append(ItemPoints.clean_outlet(raw))
+		var raw_engines: Variant = data.get("engines", [])                        # version 54
+		if raw_engines is Array:
+			for raw in raw_engines:
+				if raw is Dictionary:
+					item.engines.append(EngineShape.clean_place(raw))
 		item.meets = clampf(ObjectShape._number(data.get("meets"), 0.0), 0.0, ItemPoints.MOST_MEETS)
 		item.turns_at = clampf(ObjectShape._number(data.get("turns_at"), USUAL_TURNS_AT), 1.0, 360.0)
 		ObjectShape.tidy(item)

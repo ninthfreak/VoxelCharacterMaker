@@ -18,6 +18,9 @@ extends ItemsWorkspace
 ## On the Gun page a gun is told where its shots and its smoke leave it (OutletsPanel; ItemPoints): each a diamond to
 ## drag, the chosen one's way out an arrow.
 ##
+## On the Engine page it is given engines (EnginePlacesPanel), those of the Engines tab: each a diamond to drag, running, the
+## object drawn see-through round it. They show on every page.
+##
 ## On the Clips page it is given keyed clips (ClipsPanel; ObjectClips): a timeline with a row for each piece and a
 ## playhead; a part of a piece dragged in the view moves the piece, and that is a key for it at the playhead. Play runs
 ## the clip in the view.
@@ -38,6 +41,7 @@ const HINT_SPOTS := "Drag a diamond: move the spot.   Drag the square at its arr
 	+ "turn the view."
 const HINT_OUTLETS := "Drag a diamond: move it.   Drag the square at its arrow: the way out.   Drag anywhere else: " \
 	+ "turn the view."
+const HINT_ENGINES := "Drag a diamond: move the engine.   Delete: take it out.   Drag anywhere else: turn the view."
 const HINT_CLIPS := "Drag a part of a piece: key it at the playhead.   Delete: its key there.   Drag anywhere " \
 	+ "else: turn the view."
 const OUTSIDE_NOTE := "Outside the object's space: part %s."
@@ -52,6 +56,10 @@ var spot_name := ""
 var _outlets: OutletsPanel = null
 ## The muzzle or exhaust chosen on the Gun page, its number (-1: none).
 var outlet := -1
+var _engine_places: EnginePlacesPanel = null
+## The engine chosen on the Engine page, its number (-1: none), and what the view has for each: [what it was made from, its node].
+var engine := -1
+var _motors: Array = []
 var _person_figure: LowpolyFigure = null
 var _gripper: LowpolyFigure = null                   # the same, both hands closed and empty, for a spot with hands
 var _sitter: LowpolyFigure = null                    # the same, holding what it holds as it does when it sits
@@ -87,6 +95,7 @@ func _build() -> void:
 		try_value = 0.0
 		spot_name = _first_spot()
 		outlet = 0
+		engine = 0
 		clip_name = _first_clip()
 		clip_time = 0.0
 		stop()
@@ -107,6 +116,9 @@ func _build() -> void:
 	stage.outlet_chosen.connect(func(index: int) -> void:
 		outlet = index
 		_refresh_panels())
+	stage.engine_chosen.connect(func(index: int) -> void:
+		engine = index
+		_refresh_panels())
 	_build_toolbar()
 	_hint.text = HINT_OBJECT
 	_keys.text = HINT_KEYS
@@ -123,6 +135,7 @@ func _build() -> void:
 	_pieces = add_panel(PiecesPanel.new(), held, page("Pieces")) as PiecesPanel
 	_spots = add_panel(SpotsPanel.new(), held, page("Spots")) as SpotsPanel
 	_outlets = add_panel(OutletsPanel.new(), held, page("Gun")) as OutletsPanel
+	_engine_places = add_panel(EnginePlacesPanel.new(), held, page("Engine")) as EnginePlacesPanel
 	_clips = add_panel(ClipsPanel.new(), held, page("Clips")) as ClipsPanel
 	set_process(false)
 	_note = Label.new()
@@ -151,6 +164,18 @@ func chosen_outlet() -> Dictionary:
 	return it.outlets[outlet] if it != null and outlet >= 0 and outlet < it.outlets.size() else {}
 
 
+## The engine chosen on the Engine page, edited in place; {} for none.
+func chosen_engine() -> Dictionary:
+	var it := held.item()
+	return it.engines[engine] if it != null and engine >= 0 and engine < it.engines.size() else {}
+
+
+func choose_engine(index: int) -> void:
+	engine = index
+	_refresh_panels()
+	rebuild()
+
+
 func choose_outlet(index: int) -> void:
 	outlet = index
 	_refresh_panels()
@@ -168,7 +193,7 @@ func _first_spot() -> String:
 	return String(it.spots[0]["name"]) if it != null and not it.spots.is_empty() else ""
 
 
-## Delete: on the Spots page the chosen spot, on the Gun page the chosen one, on the Clips page the chosen piece's key at the playhead, elsewhere
+## Delete: on the Spots page the chosen spot, on the Gun and Engine pages the chosen one, on the Clips page the chosen piece's key at the playhead, elsewhere
 ## the chosen parts.
 func delete_chosen() -> void:
 	if section() == "Spots":
@@ -178,6 +203,10 @@ func delete_chosen() -> void:
 	if section() == "Gun":
 		if _outlets != null:
 			_outlets.delete_outlet()
+		return
+	if section() == "Engine":
+		if _engine_places != null:
+			_engine_places.take_out()
 		return
 	if section() == "Clips":
 		if _clips != null:
@@ -272,6 +301,7 @@ func _show_frame() -> void:
 	stage.pivot_at = ObjectShape.moved(it, piece_name, values) * ObjectShape.pivot_of(stage.piece) \
 		if not stage.piece.is_empty() else Vector3.ZERO
 	stage.part_moves = ObjectShape.part_moves(it, values)
+	stage.engine_moves = _engine_moves(it, values)
 	stage.redraw()
 
 
@@ -329,6 +359,8 @@ func _refresh_panels() -> void:
 		_spots.refresh()
 	if _outlets != null:
 		_outlets.refresh()
+	if _engine_places != null:
+		_engine_places.refresh()
 	if _clips != null:
 		_clips.refresh()
 
@@ -373,6 +405,7 @@ func _show_what_applies() -> void:
 	match stage_mode():
 		ItemStage.Mode.SPOTS: _hint.text = HINT_SPOTS
 		ItemStage.Mode.OUTLETS: _hint.text = HINT_OUTLETS
+		ItemStage.Mode.ENGINES: _hint.text = HINT_ENGINES
 		ItemStage.Mode.CLIP: _hint.text = HINT_CLIPS
 		ItemStage.Mode.LIGHT: _hint.text = HINT_LIGHT
 		ItemStage.Mode.PIVOT: _hint.text = HINT_PIECES
@@ -401,6 +434,7 @@ func stage_mode() -> int:
 		"Pieces": return ItemStage.Mode.PIVOT
 		"Spots": return ItemStage.Mode.SPOTS
 		"Gun": return ItemStage.Mode.OUTLETS
+		"Engine": return ItemStage.Mode.ENGINES
 		"Clips": return ItemStage.Mode.CLIP
 		"Light": return ItemStage.Mode.LIGHT
 	return ItemStage.Mode.PARTS
@@ -425,6 +459,7 @@ func rebuild() -> void:
 	stage.hand = []
 	stage.stand_in = {}
 	var it := held.item()
+	_make_motors(it)
 	if it == null:
 		stage.object_blocks = Vector3i.ONE
 		stage.piece = {}
@@ -449,6 +484,8 @@ func rebuild() -> void:
 	stage.pivot_at = ObjectShape.moved(it, piece_name, values) * ObjectShape.pivot_of(piece) if not piece.is_empty() \
 		else Vector3.ZERO
 	stage.part_moves = ObjectShape.part_moves(it, values)
+	stage.engine_moves = _engine_moves(it, values)
+	stage.engine = engine if not chosen_engine().is_empty() else -1
 	stage.spot = ObjectShape.spot_index(it, spot_name)
 	stage.outlet = outlet if not chosen_outlet().is_empty() else -1
 	stage.person = _person() if stage_mode() == ItemStage.Mode.SPOTS else null
@@ -459,12 +496,49 @@ func rebuild() -> void:
 		for s in it.spots:
 			stage.slid.merge(ObjectShape.fitted(it, s, stage.gripper))
 		stage.part_moves = ObjectShape.part_moves(it, stage.slid)
+		stage.engine_moves = _engine_moves(it, stage.slid)
 	var colors := {}
 	for role in it.roles:
 		colors[role] = editor.game_file.tones_for(it.id, held.palette, role)[1]
 	view.show_item(it, colors, part, stage_mode(), it.id != _shown_id, also)
 	_shown_id = it.id
 	_show_status()
+
+
+## A node for each engine in the object, made again only when what it is made from changes; running on the Engine page.
+func _make_motors(it: GarmentItem) -> void:
+	var was := _motors
+	_motors = []
+	for place: Dictionary in it.engines if it != null else []:
+		var one := editor.game_file.item(String(place["engine"]))
+		var key := "" if one == null else JSON.stringify(one.to_json()) + String(place["palette"])
+		var made: Array = [key, null]
+		for k in was.size():
+			if String(was[k][0]) == key:
+				made = was.pop_at(k)
+				break
+		if made[1] == null and one != null:
+			made = [key, EngineLook.make(one, String(place["palette"]))]
+		_motors.append(made)
+	view.item_stage.engine_nodes = _motors.map(func(made: Array) -> Node3D: return made[1])
+	for made: Array in was:
+		if made[1] != null:
+			(made[1] as Node3D).free()
+	for i in _motors.size():
+		if _motors[i][1] != null:
+			EngineLook.run(_motors[i][1], editor.game_file.item(String(it.engines[i]["engine"])), section() == "Engine")
+
+
+func _exit_tree() -> void:
+	for made in _motors:
+		if made[1] != null and (made[1] as Node3D).get_parent() == null:
+			(made[1] as Node3D).free()                       # never shown: nobody else would
+			made[1] = null
+
+
+## How far each engine has moved with the piece it is on.
+static func _engine_moves(it: GarmentItem, values: Dictionary) -> Array:
+	return it.engines.map(func(e: Dictionary) -> Transform3D: return ObjectShape.moved(it, String(e["on"]), values))
 
 
 ## The character the other tabs show, on the body tried on, dressed, to stand and sit at the spots; kept while what it
@@ -501,6 +575,8 @@ func _show_status() -> void:
 		"" if it.pieces.size() == 1 else "s"]
 	if not it.spots.is_empty():
 		pieces += ", %d spot%s" % [it.spots.size(), "" if it.spots.size() == 1 else "s"]
+	if not it.engines.is_empty():
+		pieces += ", %d engine%s" % [it.engines.size(), "" if it.engines.size() == 1 else "s"]
 	if not it.clips.is_empty():
 		pieces += ", %d clip%s" % [it.clips.size(), "" if it.clips.size() == 1 else "s"]
 	editor.show_status_line(self, "%s (%s.glb)   |   %d by %d by %d blocks   |   %d part%s%s, %d triangles%s" % [it.name,
@@ -528,6 +604,7 @@ func settle_names() -> void:
 		if spot_name.is_empty():
 			spot_name = _first_spot()
 	outlet = clampi(outlet, 0 if not it.outlets.is_empty() else -1, it.outlets.size() - 1)
+	engine = clampi(engine, 0 if not it.engines.is_empty() else -1, it.engines.size() - 1)
 	if ObjectClips.clip_index(it, clip_name) < 0:
 		clip_name = _renamed("clip", it.clips)
 		if clip_name.is_empty():

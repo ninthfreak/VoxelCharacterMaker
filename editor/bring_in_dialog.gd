@@ -9,8 +9,9 @@ extends ConfirmationDialog
 ## with the same id comes in under a new id, and one with the same name as "Name 2". An id that is free is kept, as the
 ## game asks for items by it.
 ##
-## An item is whole in itself (its colors are names of the game's 64), so nothing else comes with it. A block's material
-## is not part of a block.
+## An item is whole in itself (its colors are names of the game's 64), so nothing else comes with it, but for an object with
+## engines in it: they come too, unless the same ones are here, and its row names them. A block's material is not part of a
+## block.
 
 const HERE_ALREADY := "you have it already"
 ## The tabs' items, in the list's order: who makes them (GarmentItem.made_on), and the section's name.
@@ -52,18 +53,18 @@ func show_items(p_from: GameFile, into: GameFile, file_name: String) -> void:
 	var root := _tree.create_item()
 	var have := {}
 	for it in into.items.values():
-		have[_whole(it)] = true
+		have[_whole(it, into)] = true
 	for entry in SECTIONS:
 		var ids := from.item_ids_made_on(String(entry[0]))
 		if ids.is_empty():
 			continue
 		var section := _row(root, "%s (%d)" % [entry[1], ids.size()])
-		var is_here := func(id: String) -> bool: return have.has(_whole(from.item(id)))
+		var is_here := func(id: String) -> bool: return have.has(_whole(from.item(id), from))
 		var fresh := ids.filter(func(id: String) -> bool: return not is_here.call(id))
 		for id: String in fresh + ids.filter(is_here):       # what can be ticked first
 			var it := from.item(id)
 			var here: bool = is_here.call(id)
-			var row := _row(section, it.name + ("   (%s)" % HERE_ALREADY if here else ""))
+			var row := _row(section, it.name + ("   (%s)" % HERE_ALREADY if here else _with(it)))
 			if BlockThumb.can_draw(it):
 				row.set_icon(0, BlockThumb.of(it))
 			if here:
@@ -87,15 +88,45 @@ func ticked() -> Array[String]:
 
 ## Copy items of another game into this one. Returns their ids here, in the same order.
 static func bring_in(from_game: GameFile, into: GameFile, ids: Array[String]) -> Array[String]:
-	var out: Array[String] = []
+	var now := {}                                         # an id there -> its id here
+	for id in ids:
+		_bring(from_game, into, id, now)
 	for id in ids:
 		var it := from_game.item(id)
-		if it == null:
-			continue
-		var new_id := id if into.item(id) == null else into.unique_item_id(id)
-		into.add_item(it.duplicate_as(new_id, _free_name(into, it)))
-		out.append(new_id)
+		for i in it.engines.size() if it != null else 0:
+			var engine := String(it.engines[i]["engine"])
+			if engine.is_empty():
+				continue
+			if not now.has(engine):
+				var whole := _whole(from_game.item(engine), from_game)
+				for here in into.item_ids_made_on(GarmentItem.ENGINE):
+					if not now.has(engine) and _whole(into.item(here), into) == whole:
+						now[engine] = here
+				if not now.has(engine):
+					_bring(from_game, into, engine, now)
+			into.item(now[id]).engines[i]["engine"] = now[engine]
+	var out: Array[String] = []
+	for id in ids:
+		if now.has(id):
+			out.append(String(now[id]))
 	return out
+
+
+static func _bring(from_game: GameFile, into: GameFile, id: String, now: Dictionary) -> void:
+	var it := from_game.item(id)
+	if it == null:
+		return
+	now[id] = id if into.item(id) == null else into.unique_item_id(id)
+	into.add_item(it.duplicate_as(now[id], _free_name(into, it)))
+
+
+## The engines that come with an object, for its row.
+func _with(it: GarmentItem) -> String:
+	var names := {}
+	for place: Dictionary in it.engines:
+		if from.item(String(place["engine"])) != null:
+			names[from.item(String(place["engine"])).name] = true
+	return "" if names.is_empty() else "   (with %s)" % ", ".join(names.keys())
 
 
 static func _free_name(into: GameFile, it: GarmentItem) -> String:
@@ -118,9 +149,13 @@ static func _some_mark() -> Texture2D:
 	return ImageTexture.create_from_image(image)
 
 
-## All there is of an item, but for its id.
-static func _whole(it: GarmentItem) -> String:
-	return it.slot + "|" + JSON.stringify(it.to_json(), "", true)
+## All there is of an item, but for its id; an engine in it is all there is of that, for the same id may be another here.
+static func _whole(it: GarmentItem, game: GameFile) -> String:
+	var data := it.to_json()
+	for place: Dictionary in data.get("engines", []):
+		var engine := game.item(String(place["engine"]))
+		place["engine"] = "" if engine == null else JSON.stringify(engine.to_json(), "", true)
+	return it.slot + "|" + JSON.stringify(data, "", true)
 
 
 func _row(under: TreeItem, text: String) -> TreeItem:

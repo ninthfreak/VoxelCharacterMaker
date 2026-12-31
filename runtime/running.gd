@@ -24,19 +24,20 @@ static func clip_of(facts: Dictionary) -> Dictionary:
 
 static func start(object: Node3D, facts: Dictionary) -> bool:
 	var name := String(clip_of(facts).get("name", ""))
-	for player: AnimationPlayer in object.find_children("*", "AnimationPlayer", true, false):
+	for player: AnimationPlayer in EngineMount.own(object, "*", "AnimationPlayer"):
 		if not name.is_empty() and player.has_animation(name):
 			var clip := player.get_animation(name)
 			clip.loop_mode = Animation.LOOP_LINEAR                  # a .glb does not say
 			player.play(name)
 			if not object.has_meta(_META):
 				object.set_meta(_META, name)
-				player.seek(fposmod(0.37 * object.position.x + 0.61 * object.position.z, 1.0) * clip.length, true)
+				var at := object.global_position if object.is_inside_tree() else object.position      # an engine is at 0 in its truck
+				player.seek(fposmod(0.37 * at.x + 0.61 * at.z, 1.0) * clip.length, true)
 			return true
 	return false
 
 
 static func stop(object: Node3D) -> void:
-	for player: AnimationPlayer in object.find_children("*", "AnimationPlayer", true, false):
+	for player: AnimationPlayer in EngineMount.own(object, "*", "AnimationPlayer"):
 		if object.has_meta(_META) and player.current_animation == String(object.get_meta(_META)):
 			player.pause()

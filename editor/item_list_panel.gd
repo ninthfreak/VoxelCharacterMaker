@@ -18,6 +18,7 @@ var rows := 0
 
 var _list: ItemList = null
 var _ids: Array[String] = []
+var _confirm: ConfirmationDialog = null     ## before an engine that is in something goes
 
 
 func _build() -> void:
@@ -29,7 +30,7 @@ func _build() -> void:
 	button_row(self, [
 		{"text": "New", "action": _on_new},
 		{"text": "Duplicate", "action": _on_duplicate},
-		{"text": "Delete", "action": _on_delete},
+		{"text": "Delete", "action": func() -> void: _on_delete()},
 	])
 
 
@@ -143,9 +144,22 @@ func _on_duplicate() -> void:
 	refresh()
 
 
-func _on_delete() -> void:
+## An engine that is in an object asks first (`sure`: it was asked).
+func _on_delete(sure: bool = false) -> void:
 	var it := item()
 	if it == null:
+		return
+	var in_it := editor.game_file.objects_with(it.id)    # none, for anything but an engine
+	if not in_it.is_empty() and not sure:
+		if _confirm == null:
+			_confirm = ConfirmationDialog.new()
+			_confirm.title = "Delete an engine"
+			_confirm.ok_button_text = "Delete"
+			_confirm.confirmed.connect(func() -> void: _on_delete(true))
+			add_child(_confirm)
+		_confirm.dialog_text = "%s is in %s.\nDeleted, it leaves an empty place there." % [it.name,
+			", ".join(in_it.map(func(id: String) -> String: return editor.game_file.item(id).name))]
+		_confirm.popup_centered()
 		return
 	var label := it.name
 	editor.game_file.remove_item(it.id)                   # (it comes off every character that wore it)

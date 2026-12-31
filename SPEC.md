@@ -924,7 +924,8 @@ fine"): there is no name inside the file to disagree with it. File > New game st
 items, hats, clothes, objects, engines and blocks, each with a box to tick (`editor/bring_in_dialog.gd`). The other file is only
 read. Nothing here is replaced: an item whose id is taken comes in under a new one, and one whose name is taken as "Name 2";
 an id that is free is kept. One that is here already, the same in everything, is grayed out and says so. It is one step to
-undo. An item is whole in itself, so nothing comes along with it; a block's material is not part of the block. Characters,
+undo. An item is whole in itself, so nothing comes along with it, but for the engines in an object (7.16): they come too,
+unless the same ones are here, and the object's row names them. A block's material is not part of the block. Characters,
 archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the twelve held guns
 and the eight large ones with one's charging pod, made by `tools/guns/make_game.gd` from `guns.py`, `mounted.gd` and
 `cannons.gd` in `tools/guns/`; made again after a change there, not edited by hand. `examples/Engines.chargame` holds six
@@ -2013,7 +2014,21 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
   is read, so a change to the rule changes every engine. Its color roles are the rule's: they are not added to, renamed or removed.
 - **A new game has none.** `examples/Engines.chargame` has six to bring in (`tools/engines/make_game.gd`).
 - **No Python twin**: it makes no character shape.
-- **Not made**: an engine put into another object (a truck, a pump), superchargers, two-strokes, opposed pistons, sound.
+- **An engine in another object** (owner, 2026-12: "Build linked engines"; file version 54; `GarmentItem.engines`,
+  `EngineShape.clean_place`): a truck's, a pump's; as many as wanted, each on the body or on a moving piece.
+  - **It is linked, not copied.** The object says which engine, in which of its palettes, where, and which way its front goes, by
+    quarter turns. A change on the Engines tab is a change to every object it is in. It is as big as it is, never stretched: a
+    smaller one is another engine.
+  - **Made on the Objects tab's Engine page** (`editor/engine_places_panel.gd`): a diamond over each to drag, the object
+    drawn see-through, the engines running. They show on the tab's other pages too, standing still.
+  - **An engine deleted leaves an empty place**, and the Engines tab asks first, naming what it is in. A place can be made empty too:
+    the game may put an engine there.
+  - **Exported** as an empty node where it goes ("Engine", "Engine 2") and, in the `.json`, which file goes there and in which
+    palette. The engine is not in the object's `.glb`: it is its own file, so the game can swap it, wreck it or take it out.
+  - **In the game** (`runtime/engine_mount.gd`, `EngineMount`, which the game copies in): `put_in` puts them all in; `start` and `stop`
+    run them, apart from the object's own clips; `take_out` and `put` swap one. `Running`, `Openable`, `ObjectPalette` and
+    `ItemLight` called on the object leave its engines alone (`EngineMount.own`). An engine's own "Exhaust" nodes say where smoke goes.
+- **Not made**: an engine that turns wheels or a pump, a hood cut open for one, superchargers, two-strokes, opposed pistons, sound.
 
 ---
 

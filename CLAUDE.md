@@ -232,7 +232,10 @@ hundred times the cost: "I don't want this kind of slip to happen again."
 - **Engines** (owner, 2026-12; SPEC.md section 7.16): an engine is a few values (`GarmentItem.engine`) on an object, made on the
   Engines tab; one rule makes its parts, pieces, clip and exhausts from them (`core/engine_shape.gd`, `EngineShape`), and the
   file holds only the values. A change to how engines look is made in the rule, for every mix of the values (`tests/test_engines.gd`),
-  never on one engine. No Python twin. Six are in `examples/Engines.chargame` (`tools/engines/make_game.gd`).
+  never on one engine. No Python twin. Six are in `examples/Engines.chargame` (`tools/engines/make_game.gd`). An engine in
+  another object is linked, never copied into it (`GarmentItem.engines`; the Objects tab's Engine page; `runtime/engine_mount.gd`,
+  `EngineMount`, in the game). What looks through an object's nodes in the game uses `EngineMount.own`, so as to leave its
+  engines alone.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

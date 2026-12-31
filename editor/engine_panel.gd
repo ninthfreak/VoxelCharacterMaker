@@ -25,6 +25,7 @@ const ROWS := [
 var _name: LineEdit = null
 var _rows := {}                          ## value's name -> its Array[Button]
 var _now: Label = null
+var _in: Label = null
 var _runs: Array[Button] = []
 
 
@@ -37,6 +38,7 @@ func _build() -> void:
 		_rows[key] = _choices(entry[1], (entry[2] as Array) if not (entry[2] as Array).is_empty() else values_of(key).map(_word), entry[3],
 			func(index: int) -> void: set_value(key, values_of(key)[index]))
 	_now = hint(self, NONE_CHOSEN)
+	_in = hint(self, "")
 	_runs = _choices("In the view", ["Running", "Still"], "Only to see it here: in the game, the game starts and stops it.",
 		func(index: int) -> void: (workspace as EnginesWorkspace).set_running(index == 0))
 
@@ -115,6 +117,7 @@ func refresh() -> void:
 	for i in 2:
 		_runs[i].set_pressed_no_signal((workspace as EnginesWorkspace).running == (i == 0))
 	_now.text = NONE_CHOSEN if it == null else said_of(it)
+	_in.text = "" if it == null else used_in(editor.game_file, it.id)
 	end_guard()
 
 
@@ -125,6 +128,15 @@ static func _why_not(it: GarmentItem, key: String, value: Variant) -> String:
 	if key == "feed" and value == "carburetor" and it.engine["fuel"] == "duty":
 		return DUTY_INJECTED
 	return ""
+
+
+## Which objects an engine is in: they change with it.
+static func used_in(game: GameFile, id: String) -> String:
+	var ids := game.objects_with(id)
+	if ids.is_empty():
+		return "In no object yet: the Objects tab's Engine page puts it in one."
+	var names := ids.slice(0, 3).map(func(one: String) -> String: return game.item(one).name)
+	return "In %s%s: a change here changes it there." % [", ".join(names), "" if ids.size() <= 3 else " and %d more" % (ids.size() - 3)]
 
 
 ## An engine in a line: what it is, and how big.

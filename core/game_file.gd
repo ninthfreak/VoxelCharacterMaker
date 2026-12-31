@@ -164,6 +164,8 @@ extends RefCounted
 ##  52  Nothing new to hold. In an older file the starter chair and windows get the door's skins that are not wood.
 ##  53  An object may be an "engine" ({"layout", "cylinders", "bore", "valves", "cooling", "fuel", "feed", "mount"}; EngineShape):
 ##      its parts, pieces, clip and exhausts are made from those, and are not in the file. Nothing to change in an older file.
+##  54  An object may have "engines" in it ([{"engine": its id, "palette", "on", "place", "facing"}]; EngineShape.clean_place).
+##      Nothing to change in an older file.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -171,7 +173,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 53                 ## 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 54                 ## 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -777,6 +779,7 @@ func add_item(item: GarmentItem) -> void:
 
 func remove_item(item_id: String) -> void:
 	items.erase(item_id)
+	_empty_places()
 	for outfit in outfits.keys():
 		var worn: Array = outfits[outfit]
 		for i in range(worn.size() - 1, -1, -1):
@@ -787,6 +790,25 @@ func remove_item(item_id: String) -> void:
 	for archetype_id in archetypes.keys():
 		(archetypes[archetype_id] as Archetype).drop_item(item_id)
 	mark_dirty()
+
+
+## The objects an engine is in, by name.
+func objects_with(engine_id: String) -> Array[String]:
+	var out: Array[String] = []
+	for id in item_ids_made_on(GarmentItem.OBJECT):
+		if item(id).engines.any(func(e: Dictionary) -> bool: return String(e["engine"]) == engine_id):
+			out.append(id)
+	return out
+
+
+## Where an object had an engine that is not here: an empty place.
+func _empty_places() -> void:
+	for it: GarmentItem in items.values():
+		for place: Dictionary in it.engines:
+			var engine := item(String(place["engine"]))
+			if engine == null or not engine.is_engine():
+				place["engine"] = ""
+				place["palette"] = ""
 
 
 func item(item_id: String) -> GarmentItem:
@@ -928,6 +950,10 @@ func rename_palette(item_id: String, old_name: String, new_name: String) -> bool
 		(characters[character_id] as CharacterDef).rename_palette(item_id, old_name, new_name, was_first)
 	for archetype_id in archetypes.keys():
 		(archetypes[archetype_id] as Archetype).rename_palette(item_id, old_name, new_name)
+	for object_id in objects_with(item_id):
+		for place: Dictionary in item(object_id).engines:
+			if String(place["engine"]) == item_id and String(place["palette"]) == old_name:
+				place["palette"] = new_name
 	mark_dirty()
 	return true
 
@@ -1528,6 +1554,7 @@ static func from_json(data: Dictionary) -> GameFile:
 			if w.items.has(id):
 				ObjectShape.add_skins(w.item(id))
 
+	w._empty_places()
 	w.left_out = bad + _drop_unread(w)
 	if not bad.is_empty():
 		push_warning("left out, as they were not what they should be: %s" % ", ".join(bad))

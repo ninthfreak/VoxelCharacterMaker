@@ -438,6 +438,9 @@ static func tidy(it: GarmentItem) -> void:
 	for outlet in it.outlets:
 		if not seen.has(String(outlet["on"])):
 			outlet["on"] = ""
+	for engine in it.engines:
+		if not seen.has(String(engine["on"])):
+			engine["on"] = ""
 	for piece in it.pieces:
 		var on := String(piece["on"])
 		if not seen.has(on) or on == String(piece["name"]):

@@ -74,6 +74,107 @@ static func run(t: TestReport) -> void:
 	t.check(examples != null and examples.item_ids_made_on(GarmentItem.ENGINE).size() == 6, "examples/Engines.chargame has six engines")
 
 
+## Engines in other objects: linked, saved, brought in, deleted, and run from the exported files as the game does it.
+static func run_linked(t: TestReport) -> void:
+	t.group("engines in objects (EngineMount)")
+	var game := GameFile.create_default()
+	var from := GameFile.load_from("res://examples/Engines.chargame")
+	BringInDialog.bring_in(from, game, ["v8", "big_single"])
+	var car := game.item("car")
+	car.engines = [EngineShape.clean_place({"engine": "v8", "palette": game.item("v8").palette_names()[-1], "place": [0, -30, 9], "facing": 100}),
+		EngineShape.clean_place({"engine": "big_single", "on": "Front left steering", "place": [3, 4, 5]}), EngineShape.clean_place({})]
+	t.check(car.engines[0]["facing"] == 90.0 and EngineShape.place_names(car) == (["Engine", "Engine 2", "Engine 3"] as Array[String]),
+		"an engine's place faces by quarter turns, and each has a name of its own")
+	var again := GameFile.from_json(JSON.parse_string(JSON.stringify(game.to_json())))
+	t.check(again.item("car").engines == car.engines and again.objects_with("v8") == (["car"] as Array[String]) and not game.item("chair").to_json().has("engines"),
+		"saved and opened the same; an object with none says nothing of them")
+
+	# deleted, or renamed
+	var blue := String(car.engines[0]["palette"])
+	again.rename_palette("v8", blue, "fleet")
+	t.check(again.item("car").engines[0]["palette"] == "fleet", "a palette of the engine given another name: the object follows")
+	again.remove_item("v8")
+	t.check(again.item("car").engines.size() == 3 and again.item("car").engines[0]["engine"] == "" and again.item("car").engines[0]["place"] == car.engines[0]["place"],
+		"an engine deleted leaves its place, empty")
+	var raw := game.to_json()
+	(raw["objects"] as Dictionary).erase("v8")
+	t.check(GameFile.from_json(raw).item("car").engines[0]["engine"] == "", "so does one that is not in a file")
+
+	# brought into another game
+	var other := GameFile.create_default()
+	var small := from.item("small_utility_engine").duplicate_as("v8", "Not the V8")
+	other.add_item(small)
+	BringInDialog.bring_in(from, other, ["big_single"])
+	var ids := BringInDialog.bring_in(game, other, ["car"])
+	var came := other.item(ids[0])
+	t.check(ids.size() == 1 and came.engines[0]["engine"] != "v8" and other.item(String(came.engines[0]["engine"])).engine == game.item("v8").engine
+		and came.engines[1]["engine"] == "big_single" and other.item_ids_made_on(GarmentItem.ENGINE).size() == 3,
+		"an object brought in brings its engine, under another id if that one is taken, and uses the same engine if it is here", str(came.engines))
+
+	var window := BringInDialog.new()
+	window.from = game
+	t.check(window._with(car).contains(game.item("v8").name) and window._with(game.item("chair")).is_empty(), "its row says what comes with it")
+	window.free()
+
+	# in the game
+	var dir := ProjectSettings.globalize_path(OUT + "/linked")
+	ObjectGlb.export_all(game, dir)
+	var load := func(name: String) -> Array:
+		var doc := GLTFDocument.new()
+		var state := GLTFState.new()
+		doc.append_from_file(dir.path_join(name + ".glb"), state)
+		return [doc.generate_scene(state), JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(name + ".json")))]
+	var got: Array = load.call("car")
+	var node: Node3D = got[0]
+	(Engine.get_main_loop() as SceneTree).root.add_child(node)
+	var put := EngineMount.put_in(node, got[1], load)
+	t.check((got[1]["engines"] as Array).size() == 3 and got[1]["engines"][2]["file"] == "" and put.size() == 2,
+		"the exported object names its engines' files; the game puts them in with one call, and the empty place stays empty")
+	if put.size() != 2:
+		node.free()
+		return
+	var root_at := _from(node, put[0])
+	t.check(root_at.origin.is_equal_approx(ObjectGlb.to_godot(Vector3(0, -30, 9)))
+		and (root_at.basis * Vector3(0, 0, -1)).is_equal_approx(ObjectGlb.to_godot(Vector3(1, 0, 0)).normalized())
+		and _from(node, put[1]).origin.is_equal_approx(ObjectGlb.to_godot(Vector3(3, 4, 5))),
+		"each where it was put, its front the way it was turned, on a piece too")
+	t.check(node.get_node(ObjectGlb.piece_paths(car)["Front left steering"] as String).is_ancestor_of(put[1]), "and the one on a piece moves with it")
+	var facts: Dictionary = put[0].get_meta(&"engine_facts")
+	var shape := (put[0].get_node("Crank").find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D)
+	var worn := shape.get_active_material(0) as BaseMaterial3D
+	t.check(worn.albedo_color.is_equal_approx(Color(String(facts["palettes"][blue][ObjectPalette.role_of(shape.mesh.surface_get_material(0))]["value"]))),
+		"in the palette chosen for it there")
+
+	# each its own: the object's clips, palettes and pieces leave the engines alone
+	var motor := EngineMount.own(put[0], "*", "AnimationPlayer")[0] as AnimationPlayer
+	EngineMount.start(node)
+	t.check(motor.is_playing() and EngineMount.own(node, "*", "AnimationPlayer").all(func(p: AnimationPlayer) -> bool: return not p.is_playing()),
+		"start runs the engines, and none of the object's own clips")
+	Running.stop(node)
+	var before := worn
+	ObjectPalette.wear(node, got[1], ObjectPalette.names(got[1])[-1])
+	t.check(motor.is_playing() and shape.get_active_material(0) == before and not Openable.player_of(node) == motor,
+		"stopping the object, or painting it, does not touch its engines")
+	EngineMount.stop(node)
+	t.check(not motor.is_playing(), "stop stops them")
+	var out := EngineMount.take_out(node, "Engine")
+	t.check(out == put[0] and out.get_parent() == null and EngineMount.engines_in(node).size() == 1 and EngineMount.take_out(node, "Engine") == null,
+		"one taken out is given back")
+	t.check(EngineMount.put(node, "Engine 3", out, facts) and EngineMount.engines_in(node).size() == 2 and not EngineMount.put(node, "Engine 9", out, facts),
+		"and goes in another place, but in none that is not there")
+	node.free()
+
+
+## Where a node is from another it is under.
+static func _from(top: Node3D, node: Node3D) -> Transform3D:
+	var out := Transform3D.IDENTITY
+	var at := node
+	while at != top:
+		out = at.transform * out
+		at = at.get_parent() as Node3D
+	return out
+
+
 ## What is wrong with an engine ("" for nothing).
 static func _wrong(it: GarmentItem) -> String:
 	for i in it.parts.size():
@@ -158,7 +259,63 @@ static func _pick(ed: CharacterEditor, panel: EnginePanel, key: String, value: V
 
 
 ## Click it where it stands, if it can be.
-static func _click(ed: CharacterEditor, control: Control) -> void:
-	TestEditor._lay_out(ed.engines)
+static func _click(ed: CharacterEditor, control: Control, tab: Workspace = null) -> void:
+	TestEditor._lay_out(tab if tab != null else ed.engines)
 	if TestArchetypeEditor._reachable(ed, control):
 		TestArchetypeEditor._click(ed, control)
+
+
+static func run_page(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: Objects, Engine page -- an engine put in, dragged, turned, taken out, deleted")
+	TestEditor._fresh(ed)
+	ed.show_tab("Objects")
+	var tab := ed.objects
+	tab._tabs.current_tab = tab._tabs.get_tab_idx_from_control(tab._tabs.get_node("Engine"))
+	TestEditor._lay_out(tab)
+	var panel := tab._engine_places
+	t.check(not tab._tabs.get_tab_bar().get_offset_buttons_visible(), "every page's name is in sight")
+	t.check(panel._put.disabled and panel._put.tooltip_text == EnginePlacesPanel.NO_ENGINES and panel._engine.disabled and panel._faces[0].disabled,
+		"a game with no engine: all of it is there, grayed, and says to make one on the Engines tab")
+	BringInDialog.bring_in(GameFile.load_from("res://examples/Engines.chargame"), ed.game_file, ["v8", "big_single"])
+	ed.commit("Bring in 2 items", ed.engines)
+	ed.show_tab("Engines")
+	ed.show_tab("Objects")
+	TestEditor._lay_out(tab)
+	var id := tab.held.item().id
+	_click(ed, panel._put, tab)
+	var stage := tab.view.item_stage
+	t.check(tab.held.item().engines.size() == 1 and panel._list.item_count == 1 and stage.engine_nodes.size() == 1
+		and (stage.engine_nodes[0] as Node3D).is_inside_tree() and EngineMount.own(stage.engine_nodes[0], "*", "AnimationPlayer")[0].is_playing(),
+		"a click puts one in: it is in the view, running")
+	if tab.held.item().engines.is_empty():
+		return
+	tab.view.camera.look_from(0.0, 0.0)
+	var node: Node3D = stage.engine_nodes[0]
+	var from := stage.camera.unproject_position(ItemStage.to_view(stage.engine_mark(0)))
+	var steps: int = ed.history._entries.size()
+	TestEditor._drag(stage, from, from + Vector2(60, -40))
+	var moved: Array = tab.held.item().engines[0]["place"]
+	t.check(moved != [0.0, 0.0, 0.0] and ed.history._entries.size() == steps + 1 and stage.engine_nodes[0] == node
+		and node.position.is_equal_approx(ItemStage.to_view(ObjectShape.place_of(tab.held.item().engines[0]))),
+		"its diamond dragged in the view moves it: one undo step", str(moved))
+	steps += 1
+	_click(ed, panel._faces[2], tab)
+	t.check(tab.held.item().engines[0]["facing"] == 180.0 and ed.history._entries.size() == steps + 1 and stage.engine_nodes[0] == node
+		and node.basis.z.z < -0.99, "Back turns it round: one undo step, the same node")
+	ed.show_tab("Engines")
+	t.check(EnginePanel.used_in(ed.game_file, "big_single").contains(ed.game_file.item(id).name), "the Engines tab says what the engine is in")
+	var list: ItemListPanel = ed.engines.find_children("*", "ItemListPanel", true, false)[0]
+	list._list.item_selected.emit(list._ids.find("big_single"))
+	list._on_delete()
+	t.check(ed.game_file.item("big_single") != null and list._confirm != null and list._confirm.dialog_text.contains(ed.game_file.item(id).name),
+		"deleting an engine that is in something asks first, and names it")
+	list._confirm.hide()
+	list._confirm.confirmed.emit()
+	ed.show_tab("Objects")
+	t.check(ed.game_file.item("big_single") == null and stage.engine_nodes == [null] and panel._said.text == EnginePlacesPanel.EMPTY_SAID,
+		"deleted: an empty place, and the page says so")
+	ed.undo()
+	ed.show_tab("Objects")
+	t.check(ed.game_file.item("big_single") != null and tab.held.item().engines[0]["engine"] == "big_single" and stage.engine_nodes[0] != null, "undo puts both back")
+	tab.delete_chosen()
+	t.check(tab.held.item().engines.is_empty() and stage.engine_nodes.is_empty(), "Delete takes it out")
