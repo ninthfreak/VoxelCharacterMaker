@@ -1,7 +1,7 @@
 extends SceneTree
 
-## The five vehicles of examples/Vehicles.chargame on Godot's own physics (RoadVehicle), from the files the editor exports: they
-## stand on the ground as drawn, drive straight over flat ground and over bumps 8 cm high, turn, and stop, on their wheels. It needs the
+## The vehicles of examples/Vehicles.chargame on Godot's own physics (RoadVehicle), from the files the editor exports: they
+## stand on the ground as drawn, drive straight over flat ground and over bumps 8 cm high, turn, and stop, on their wheels, a gunner on the armed one. It needs the
 ## physics running, so it is not in the headless suite's one go; tests/run.sh runs it:
 ##
 ##   godot --headless --path . --script res://tests/test_vehicle_drive.gd
@@ -45,11 +45,13 @@ func _go() -> void:
 		ground.add_child(log)
 	var cars := {}                                        # name -> [car, facts]
 	for id in game.item_ids_made_on(GarmentItem.VEHICLE):
-		var facts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OUT.path_join(id + ".json")))
-		var car := RoadVehicle.make(_load(id + "-frame"), _load(id + "-body"), facts)
+		var file := ObjectGlb.base_name(id)
+		var facts: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OUT.path_join(file + ".json")))
+		var car := RoadVehicle.make(_load(file + "-frame"), _load(file + "-body"), facts)
 		root.add_child(car)
 		car.position.x = 12.0 * cars.size()
 		cars[id] = [car, facts]
+	var gunner := _arm(cars["gun_truck"][0], cars["gun_truck"][1])
 	await _aboard(cars)
 	await _wait(120)
 	for id: String in cars:
@@ -73,7 +75,7 @@ func _go() -> void:
 		car.linear_velocity = Vector3(0, 0, -10)
 		car.angular_velocity = Vector3.ZERO
 		RoadVehicle.drive(car, 0.5 * car.mass, 15.0)
-	await _wait(60)
+	await _gunnery(cars["gun_truck"][0], gunner)
 	for id: String in cars:
 		var car: VehicleBody3D = cars[id][0]
 		_check(-car.rotation.y > deg_to_rad(20.0) and car.global_basis.y.y > 0.98, "%s: turns to the right, on its wheels" % game.item(id).name, str(car.rotation_degrees))
@@ -84,6 +86,48 @@ func _go() -> void:
 		_check(car.linear_velocity.length() < 0.2, "%s: stops" % game.item(id).name, str(car.linear_velocity.length()))
 	print("%d failed" % _failed)
 	quit(0 if _failed == 0 else 1)
+
+
+## What is bolted on is put on, each with its box to bump into, and somebody mans the gun.
+func _arm(car: VehicleBody3D, facts: Dictionary) -> Array:
+	var boxes := car.find_children("*", "CollisionShape3D", false, false).size()
+	var put := BoltedOn.put_on(car, facts, func(name: String) -> Array:
+		return [_load(name), JSON.parse_string(FileAccess.get_file_as_string(OUT.path_join(name + ".json")))])
+	_check(put.size() == 3 and BoltedOn.places(facts) == (["Bolted", "Bolted 2", "Bolted 3"] as Array[String])
+		and car.find_children("*", "CollisionShape3D", false, false).size() == boxes + 3, "gun truck: its gun and two drums go on, each a thing to bump into")
+	var who := GameCharacter.new()
+	root.add_child(who)
+	who.setup(GameFile.create_default(), "villager")
+	who.definition.body_id = "female_average"
+	who.wear(who.definition.worn)
+	var gun := MountedGun.make(BoltedOn.at(car, "Bolted"), BoltedOn.facts_at(car, "Bolted"))
+	_check(gun.take(who, "Gunner") and car.is_ancestor_of(who), "gun truck: a gunner at the gun")
+	return [gun, who]
+
+
+## It turns, 10 m/s fast, and its gunner keeps the gun on one place in the world, both hands on it.
+func _gunnery(car: VehicleBody3D, crew: Array) -> void:
+	var gun: MountedGun = crew[0]
+	var who: GameCharacter = crew[1]
+	var target := Vector3(car.position.x + 10.0, 1.0, 140.0)
+	gun.speed = 90.0
+	var off := 0.0
+	var worst := 0.0
+	var micro := 0
+	for i in 60:
+		var from := Time.get_ticks_usec()
+		gun.aim_at(target)
+		micro += Time.get_ticks_usec() - from
+		await physics_frame
+		await process_frame
+		if i >= 30:
+			var on := gun._node(gun._tilt)
+			off = maxf(off, rad_to_deg((on.global_basis * gun._ahead).angle_to(target - on.global_transform * gun._middle)))
+			who.animator.advance(0.0)
+			worst = maxf(worst, _palms(gun, who))
+	_check(off < 4.0, "gun truck: turning, its gun stays on one place, to 4 degrees", "%.1f" % off)
+	_check(worst < 0.03 and who.gripping, "gun truck: the gunner's hands stay on it, to 3 cm", "%.1f cm" % (100.0 * worst))
+	print("   (off by %.1f degrees, the hands by %.1f cm; aim_at took %d us a call)" % [off, 100.0 * worst, micro / 60])
 
 
 ## Two people get in each, by a door that opens and shuts; the driver's hands turn with the wheel, and stay on while it drives.
@@ -125,7 +169,7 @@ func _aboard(cars: Dictionary) -> void:
 
 
 ## How far (meters) the worse palm is from its place on the wheel, as drawn.
-func _palms(cockpit: Cockpit, who: GameCharacter) -> float:
+func _palms(cockpit: ObjectCrew, who: GameCharacter) -> float:
 	var hands: Dictionary = cockpit._crew[who]["spot"]["hands"]
 	var figure := who.rig.body_figure()
 	var skeleton := who.rig.skeleton

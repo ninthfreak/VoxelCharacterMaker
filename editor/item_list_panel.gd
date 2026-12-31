@@ -20,7 +20,7 @@ var _list: ItemList = null
 var _ids: Array[String] = []
 var _buttons: Container = null
 var _kinds: PopupMenu = null                ## what a new vehicle starts as
-var _confirm: ConfirmationDialog = null     ## before an engine that is in something goes
+var _confirm: ConfirmationDialog = null     ## before an engine that is in something, or an object that is on something, goes
 
 
 func _build() -> void:
@@ -173,20 +173,20 @@ func _on_duplicate() -> void:
 	refresh()
 
 
-## An engine that is in an object asks first (`sure`: it was asked).
+## An engine that is in an object, or an object that is on a vehicle, asks first (`sure`: it was asked).
 func _on_delete(sure: bool = false) -> void:
 	var it := item()
 	if it == null:
 		return
-	var in_it := editor.game_file.objects_with(it.id)    # none, for anything but an engine
+	var in_it := editor.game_file.objects_with(it.id)    # none, for anything but an engine or an object
 	if not in_it.is_empty() and not sure:
 		if _confirm == null:
 			_confirm = ConfirmationDialog.new()
-			_confirm.title = "Delete an engine"
+			_confirm.title = "Delete"
 			_confirm.ok_button_text = "Delete"
 			_confirm.confirmed.connect(func() -> void: _on_delete(true))
 			add_child(_confirm)
-		_confirm.dialog_text = "%s is in %s.\nDeleted, it leaves an empty place there." % [it.name,
+		_confirm.dialog_text = "%s is %s %s.\nDeleted, it leaves an empty place there." % [it.name, "in" if it.is_engine() else "on",
 			", ".join(in_it.map(func(id: String) -> String: return editor.game_file.item(id).name))]
 		_confirm.popup_centered()
 		return

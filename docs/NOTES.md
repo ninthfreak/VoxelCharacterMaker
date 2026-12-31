@@ -7428,3 +7428,17 @@ Weak spots: at full turn in a low car a hand is off the rim, up to 3 cm on a hea
 low cars' floor, with no tunnel over them; somebody holding an item on the lap in a low car holds it as on a chair, though the knees are higher; a short person's
 feet are 9 cm over the truck's floor.
 
+## Vehicles, step 4: a hitch, and things bolted on (2026-12-31)
+
+What it is: SPEC.md 7.17. How it came to be so:
+
+- **A nine-barrel gun was put on a truck's roof in a test picture.** The owner: "Whoa, no multi-barrel above the 3 barrel version will be on a vehicle!" The roof is tried with the three-barrel radial.
+- **The hitch is on the Bolted on page**: on the Vehicle page its row pushed "Show" out of the window.
+- **What a view does not tell stays as it was.** Seen from the side, a surface is a line, and a drag cannot say how far across it; so that stays, and the same from the front with how far back.
+- **A thing's foot is what of it is under 30 cm**, with 17 cm each way about whoever stands at it: a gunner's heels hung over the back of the truck's roof, and the page said nothing.
+- **Cost**: a step of a drag 13 ms, 65 to 120 with drawing it in software. In the game nothing of `BoltedOn` runs each frame. `MountedGun.aim_at` on a moving truck is 0.125 ms a call, as on the ground.
+  At 10 m/s in a turn the gun was 0.6 degrees off its target, and the hands 0.3 cm off its grips.
+
+Weak spots: a thing weighs nothing, so it does not change how the vehicle drives; a gun on a truck's bed is lower than the cab and cannot fire ahead over it (from the roof it can); a hood's scoop,
+an open hood and a bed's wheel arches are not seen by the rule, so a thing can stand in them; two things can stand in each other; a thing's own engine is not shown on the Vehicles tab; the box to
+bump into goes about a thing's still parts only; seen from the front quarter, low down, a thing dragged on a roof slides along what is nearly a line (look from higher up).

@@ -19,7 +19,7 @@ const EMPTY_TIP := "The game puts an engine in it."
 const ENGINE_TIP := "The engine it comes with. It is the Engines tab's own: change it there, and it changes here."
 const PALETTE_TIP := "Which of the engine's palettes it is in here."
 const PEOPLE_TIP := "Who sits in it here: the character, body and head chosen above the view."
-const BODY_TIP := "Off: the frame alone, with its wheels and engine. On the Body page the body is always shown."
+const BODY_TIP := "Off: the frame alone, with its wheels and engine. On the pages Body and Bolted on it is always shown."
 
 const DOORS_TIP := "Only here, to look in. In the game each of the two doors is opened by itself."
 const NO_DOORS := "The bodywork is hidden, and its doors with it."

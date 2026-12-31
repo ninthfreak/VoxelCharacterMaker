@@ -32,6 +32,17 @@ static func make(it: GarmentItem, palette: String) -> Node3D:
 	return painted(node, it, palette)
 
 
+## A thing bolted on, as it is shown on a vehicle (the Vehicles tab).
+static func thing(it: GarmentItem, palette: String) -> Node3D:
+	var node := ObjectGlb.scene_of(it)
+	var room := AABB()
+	for shape: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		var its := EngineMount.way_to(node, shape) * shape.mesh.get_aabb()
+		room = room.merge(its) if room.size != Vector3.ZERO else its
+	node.set_meta(BOUNDS, room)
+	return painted(node, it, palette)
+
+
 ## A node of ObjectGlb's in the editor's light, in one of its item's palettes (a vehicle's too: the Vehicles tab).
 static func painted(node: Node3D, it: GarmentItem, palette: String) -> Node3D:
 	var colors: Dictionary = it.palettes.get(palette, it.palettes.get(it.first_palette(), {}))

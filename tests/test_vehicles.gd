@@ -19,8 +19,9 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	for i in MIXES:
 		var raw: Dictionary = (VehicleShape.STOCK.values()[i % 5] as Dictionary).duplicate(true)
 		if i >= 5:                                        # the five as they are, then each with much of it changed, the outline too
+			raw["hitch"] = VehicleShape.CHOICES["hitch"][i % 2]
 			for key: String in VehicleShape.CHOICES:
-				if rng.randf() < 0.5:
+				if key != "hitch" and rng.randf() < 0.5:
 					raw[key] = VehicleShape.CHOICES[key][rng.randi() % (VehicleShape.CHOICES[key] as Array).size()]
 			for key: String in ["front_wheels", "rear_wheels"]:
 				raw[key] = VehicleShape.WHEELS[rng.randi() % 5]
@@ -35,7 +36,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 			wrong.append("%s: %s" % [raw, bad])
 	t.check(wrong.is_empty(), "the five, and %d mixes with their outlines pushed about: every face has an area and no dent, heads fit under the roof, "
 		% (MIXES - 5) + "no wheel touches its arch, and it is no bigger than its blocks", "%d wrong: %s" % [wrong.size(), "\n".join(wrong.slice(0, 3))])
-	t.check(most < 4500, "none is over 4,500 triangles", str(most))
+	t.check(most < 4600, "none is over 4,600 triangles", str(most))
 
 	var values := VehicleShape.clean({"frame": "tiny", "front_wheels": 104, "rear_wheels": 65, "ride": 3, "points": {"nose": "x"}})
 	t.check(values["front_wheels"] == 70 and values["rear_wheels"] in [60, 70] and values["ride"] == "usual" and values["points"]["nose"] == [-0.5, 0.66]
@@ -56,8 +57,8 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	for id in game.item_ids_made_on(GarmentItem.VEHICLE):
 		same = same and again.item(id).is_vehicle() and str(again.item(id).parts) == str(game.item(id).parts) and str(again.item(id).engines) == str(game.item(id).engines) \
 			and str(again.item(id).palettes) == str(game.item(id).palettes)
-	t.check(same and game.item_ids_made_on(GarmentItem.VEHICLE).size() == 5 and "muscle" not in game.item_ids_made_on(GarmentItem.OBJECT),
-		"opened again, the five are as they were; they are not among the Objects tab's")
+	t.check(same and game.item_ids_made_on(GarmentItem.VEHICLE).size() == 6 and "muscle" not in game.item_ids_made_on(GarmentItem.OBJECT),
+		"opened again, the six are as they were; they are not among the Objects tab's")
 	var shipped := GameFile.load_from("res://examples/Vehicles.chargame")
 	t.check(shipped != null and str(shipped.to_json()["items"]) == str(game.to_json()["items"]), "examples/Vehicles.chargame is what tools/vehicles/make_game.gd makes")
 	var too_big := game.item_ids_made_on(GarmentItem.VEHICLE).filter(func(id: String) -> bool:
@@ -87,7 +88,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(_bent(frame) + _bent(body) == 0, "loaded again, every face is lit from the side it faces", "%d are not" % (_bent(frame) + _bent(body)))
 	var all := {}
 	for id in game.item_ids_made_on(GarmentItem.VEHICLE):
-		all[id] = JSON.parse_string(FileAccess.get_file_as_string(OUT.path_join(id + ".json")))
+		all[id] = JSON.parse_string(FileAccess.get_file_as_string(OUT.path_join(ObjectGlb.base_name(id) + ".json")))
 	t.check(all.keys().all(func(id: String) -> bool: return RoadVehicle.fits(all[id], all[id])) and not RoadVehicle.fits(all["truck"], all["muscle"])
 		and not RoadVehicle.fits(all["kei"], all["ute"]), "a body goes on its own frame; not on another size's, nor on the same size where wheels and engine are elsewhere")
 	var closed := (VehicleShape.STOCK["ute"] as Dictionary).duplicate(true)
@@ -100,6 +101,112 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 		"put together, it is Godot's own vehicle, the four wheels on Godot's wheels", str(car.mass))
 	car.free()
 	_levels(t)
+	_bolted(t, game)
+
+
+## Things from the Objects tab on a vehicle (BoltedThings, BoltedOn), and its hitch.
+static func _bolted(t: TestReport, game: GameFile) -> void:
+	t.group("vehicles: things bolted on, and a hitch")
+	var truck := game.item("gun_truck")
+	var again := GameFile.from_json(JSON.parse_string(JSON.stringify(game.to_json()))).item("gun_truck")
+	t.check(truck.bolted.size() == 3 and again.bolted == truck.bolted and not game.item("kei").to_json().has("bolted") and game.objects_with("bam") == ["gun_truck"],
+		"the file keeps which objects are on it and where; an object knows the vehicle it is on", str(again.bolted))
+	var bent := BoltedThings.clean_all([{"object": 3, "on": "door", "at": [1], "facing": 95}, "x", {"on": "hood", "at": ["a", 900.0]}])
+	t.check(bent.size() == 2 and bent[0]["on"] == "roof" and bent[0]["at"] == [0.0, 0.0] and bent[0]["facing"] == 90.0 and bent[1]["at"] == [0.0, 8.0], "what cannot be is set right", str(bent))
+
+	# where they stand, on the five and as they change
+	var off: Array[String] = []
+	for kind: String in VehicleShape.STOCK:
+		for back: String in VehicleShape.CHOICES["back"]:
+			var it := VehicleShape.make("car", "Car", VehicleShape.with(VehicleShape.clean(VehicleShape.STOCK[kind]), "back", back))
+			for on: Dictionary in it.surfaces:
+				var line: PackedVector2Array = on["line"]
+				for k in 9:
+					var at := Vector2(lerpf(-1.0, 1.0, (k % 3) / 2.0) * float(on["half"]) * 0.98, lerpf(line[0].x, line[-1].x, 0.02 + 0.48 * (k / 3)))
+					var high := BoltedThings.height(on, at.y).x
+					var top := _top_at(it, at, high + 0.3)
+					if absf(top - high) > 0.012 and not (on["on"] == "hood" and (it.vehicle["hood"] != "shut")) and not it.vehicle["extra"] in ["spoiler", "roll bar"] \
+							and not (on["walls"] and top > high):          # beside a bed's wheel arches
+						off.append("%s %s %s at %s: %.3f, drawn at %.3f" % [kind, back, on["on"], at, high, top])
+	t.check(off.is_empty(), "every surface is where the vehicle is drawn, whatever its back", "%d are not: %s" % [off.size(), "\n".join(off.slice(0, 4))])
+	var drum := BoltedThings.foot_of(game.item("fuel_drum"))
+	var one := BoltedThings.clean({"object": "fuel_drum", "on": "roof", "at": [0.2, 0.3]})
+	var before := BoltedThings.frame_of(truck, one, drum).origin
+	truck.vehicle = VehicleShape.with_point(truck.vehicle, "roof_front", Vector2(0.7, 1.9))
+	truck.vehicle = VehicleShape.with_point(truck.vehicle, "roof_back", Vector2(1.7, 1.8))
+	VehicleShape.build(truck)
+	var after := BoltedThings.frame_of(truck, one, drum)
+	t.check(after.origin.y > before.y + 0.1 and absf(after.origin.z - before.z - 0.09) < 0.011 and after.basis.y.z > 0.05 and truck.bolted.size() == 3,
+		"the roof higher and leaning back: a drum on it goes up with it, and leans", str(after))
+	var side := BoltedThings.clean({"on": "back", "at": [5.0, 9.0]})
+	var at := BoltedThings.stands(truck, side, drum)
+	var bed := BoltedThings.surface(truck, "back")
+	t.check(is_equal_approx(at.x + drum.end.x, bed["half"]) and is_equal_approx(at.y + drum.end.y, (bed["line"] as PackedVector2Array)[-1].x),
+		"put far off a bed, it stands in its corner, all of it between the sides", str(at))
+	var kei := game.item("kei")
+	t.check(BoltedThings.surface(kei, "back").is_empty() and BoltedThings.surface_of(kei, side)["on"] == "roof", "a kei car has no trunk: what was there is on its roof")
+	t.check(BoltedThings.over(kei, BoltedThings.clean({"on": "roof", "at": [0.0, 0.0]}), drum).keys() == ["front"], "at the front of a roof, it hangs over the front")
+
+	# for the game
+	var report: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(OUT.path_join("gun-truck.json")))
+	t.check(report["bolted"].size() == 3 and report["bolted"][0]["name"] == "Bolted" and report["bolted"][0]["comes_with"] == "bam" and report["bolted"][1]["comes_with"] == "fuel-drum",
+		"its .json says what is on it, by file", str(report["bolted"]))
+	var body := _load("gun-truck-body")
+	var load := func(name: String) -> Array: return [_load(name), JSON.parse_string(FileAccess.get_file_as_string(OUT.path_join(name + ".json")))]
+	var put := BoltedOn.put_on(body, report, load)
+	t.check(put.size() == 3 and put[0] == BoltedOn.at(body, "Bolted") and BoltedOn.facts_at(body, "Bolted 2")["id"] == "fuel_drum"
+		and put[0].get_parent().position.is_equal_approx(BoltedThings.frame_of(game.item("gun_truck"), again.bolted[0], BoltedThings.foot_of(game.item("bam"))).origin
+			- Vector3(0, VehicleShape.rail_of(again.vehicle), 0)), "in the game each is put on in its place")
+	t.check(EngineMount.own(body, "Muzzle*", "Node3D").is_empty() and not EngineMount.own(put[0], "Muzzle*", "Node3D").is_empty(),
+		"what is said of the vehicle leaves them alone, and each is itself")
+	var bam := BoltedOn.facts_at(body, "Bolted")
+	t.check(BoltedOn.take_off(body, "Bolted") == put[0] and BoltedOn.at(body, "Bolted") == null and BoltedOn.put(body, "Bolted 3", put[0], bam)
+		and BoltedOn.at(body, "Bolted 3") == put[0] and not BoltedOn.put(body, "Bolted 9", put[1], {}) and BoltedOn.at(body, "Bolted 2") == put[1], "one is taken off, and put in another's place")
+	body.free()
+	var with := _load("truck-frame")
+	var without := _load("pony-frame")
+	var ball := with.find_child("Hitch", true, false) as Node3D
+	t.check(ball != null and is_equal_approx(ball.position.y, 0.45) and ball.position.z > 3.9 and without.find_child("Hitch", true, false) == null
+		and _all_at_one_height(), "a hitch is a node in the frame's file, 45 cm up on every vehicle", str(ball.position if ball != null else null))
+	with.free()
+	without.free()
+
+	# gone, renamed, brought into another game
+	var here := GameFile.from_json(JSON.parse_string(JSON.stringify(game.to_json())))
+	var skin := String(here.item("fuel_drum").palette_names()[-1])
+	here.item("gun_truck").bolted[1]["palette"] = skin
+	here.rename_palette("fuel_drum", skin, "mine")
+	t.check(here.item("gun_truck").bolted[1]["palette"] == "mine", "a palette of an object given another name: the vehicle follows")
+	var other := GameFile.new()
+	var ids := BringInDialog.bring_in(here, other, ["gun_truck"] as Array[String])
+	t.check(ids == ["gun_truck"] and other.item("bam") != null and other.item("fuel_drum") != null and other.item("truck_six") != null and other.items.size() == 4,
+		"brought into another game, it brings what is on it, once each, and its engine", str(other.items.keys()))
+	here.remove_item("bam")
+	t.check(here.item("gun_truck").bolted.size() == 3 and here.item("gun_truck").bolted[0]["object"] == "", "an object deleted leaves an empty place")
+
+
+static func _all_at_one_height() -> bool:
+	for kind: String in VehicleShape.STOCK:
+		var values := VehicleShape.with(VehicleShape.clean(VehicleShape.STOCK[kind]), "hitch", "ball")
+		if not is_equal_approx(VehicleShape.facts_of(VehicleShape.make("a", "A", values))["frame"]["hitch"][1], VehicleShape.HITCH_UP):
+			return false
+	return true
+
+
+## How high the vehicle is drawn at a place, looking down from `from`, in Godot's meters.
+static func _top_at(it: GarmentItem, at: Vector2, from: float) -> float:
+	var best := -INF
+	var eye := Vector3(at.x, from, at.y)
+	for part: Dictionary in it.parts:
+		for flat: PackedFloat64Array in part["faces"]:
+			var c: Array[Vector3] = []
+			for k in range(0, flat.size(), 3):
+				c.append(ObjectGlb.to_godot(Vector3(flat[k], flat[k + 1], flat[k + 2])))
+			for k in range(1, c.size() - 1):
+				var hit: Variant = Geometry3D.ray_intersects_triangle(eye, Vector3.DOWN, c[0], c[k], c[k + 1])
+				if hit != null:
+					best = maxf(best, (hit as Vector3).y)
+	return best
 
 
 ## Straight up in a .glb file (ObjectGlb.level).
@@ -356,6 +463,70 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	var paint := tab._shown
 	colors._set_color("default", "paint", "white")
 	t.check(tab._shown != paint and tab.held.item().palettes["default"]["paint"] == "white", "another color, and the view shows it")
+	_bolting(t, ed, tab)
+
+
+## The page Bolted on: things put on from the menu, dragged about in the view, turned, taken off.
+static func _bolting(t: TestReport, ed: CharacterEditor, tab: VehiclesWorkspace) -> void:
+	var works := GameFile.load_from("res://examples/Works.chargame")
+	BringInDialog.bring_in(works, ed.game_file, ["fuel_drum"] as Array[String])
+	var ute := VehicleShape.stock("ute", "Ute", "ute")
+	ed.game_file.add_item(ute)
+	ed.commit("A ute", null)
+	tab.held.select("ute")
+	tab.show_section(VehiclesWorkspace.BOLTED_PAGE)
+	TestEditor._lay_out(tab)
+	var panel: BoltedPanel = tab.find_children("*", "BoltedPanel", true, false)[0]
+	t.check(panel._take.disabled and panel._what.disabled and panel._faces[0].tooltip_text == BoltedPanel.NONE and panel._said.text == BoltedPanel.NONE, "nothing on it yet: grayed, and it says why")
+	_click(ed, panel._put)
+	var entry := range(panel._menu.item_count).filter(func(i: int) -> bool: return panel._menu.get_item_metadata(i) == "fuel_drum")
+	t.check(panel._menu.visible and entry.size() == 1 and panel._menu.get_item_text(panel._menu.item_count - 1) == BoltedPanel.EMPTY, "Bolt on asks what: the game's objects, or an empty place")
+	panel._menu.hide()
+	panel._menu.index_pressed.emit(entry[0])
+	var one := tab.one()
+	t.check(one["object"] == "fuel_drum" and one["on"] == "back" and tab.things.size() == 1 and ed.history.undo_label() == "Bolt Fuel drum on Ute"
+		and panel._list.get_item_text(0) == "Fuel drum   -   on the bed", "a fuel drum, on the bed", str(one))
+	var steps: int = ed.history._entries.size()
+	tab.view.camera.set_view("left")
+	var z := tab._dots.places[0].z
+	_drag(ed, tab, 0, Vector2(25, 0))
+	one = tab.one()
+	t.check(one["on"] == "back" and one["at"][0] == 0.0 and tab._dots.places[0].z > z + 0.1 and ed.history._entries.size() == steps + 1 and ed.history.undo_label() == "Move Fuel drum on Ute"
+		and _said.contains("on the bed"), "from the side, dragged back along the bed, still in its middle: one undo step", "%s %s" % [one, _said])
+	# onto the roof: from above and to one side, to where the roof's middle is seen
+	tab.view.camera.look_from(-40.0, -35.0)
+	var roof := BoltedThings.frame_of(tab.held.item(), {"on": "roof", "at": [0.3, 0.28], "facing": 0.0}, Rect2()).origin
+	_drag(ed, tab, 0, tab.view.camera.unproject_position(roof) - tab._dots.point_of(0))
+	one = tab.one()
+	t.check(one["on"] == "roof" and absf(one["at"][0] - 0.3) < 0.03 and absf(one["at"][1] - 0.28) < 0.03 and panel._list.get_item_text(0).contains("on the roof"),
+		"dragged onto the roof, it stands there, under the pointer", str(one))
+	tab.view.camera.set_view("top")
+	_drag(ed, tab, 0, tab.view.camera.unproject_position(tab._dots.places[0] * Vector3(0, 1, 1) + Vector3(0.03, 0, 0)) - tab._dots.point_of(0))
+	t.check(tab.one()["at"][0] == 0.0, "near the middle line, it goes on it", str(tab.one()))
+	_click(ed, panel._faces[1])
+	t.check(tab.one()["facing"] == 90.0 and ed.history.undo_label() == "Turn Fuel drum to the left", "turned with a click")
+	var had: Array = tab.held.item().bolted.duplicate(true)
+	var at := _point(tab, 0)
+	TestArchetypeEditor._mouse(ed, at, "move")
+	TestArchetypeEditor._mouse(ed, at, "press")
+	TestArchetypeEditor._mouse(ed, at + Vector2(0, 60), "drag")
+	var moved := tab.held.item().bolted != had
+	TestArchetypeEditor._key(ed, KEY_ESCAPE)
+	TestArchetypeEditor._mouse(ed, at + Vector2(0, 60), "release")
+	t.check(moved and tab.held.item().bolted == had, "Esc gives a drag up")
+	tab.show_section(VehiclesWorkspace.BODY_PAGE)
+	var high := tab.things[0].position.y
+	tab._set_values(VehicleShape.with_point(VehicleShape.with_point(tab.held.item().vehicle, "roof_front", Vector2(0.7, 1.9)), "roof_back", Vector2(1.44, 1.9)))
+	t.check(tab.things[0].position.y > high + 0.2 and tab._dots.places.size() == 8, "the roof put higher on the Body page: it goes up with it")
+	tab.show_section(VehiclesWorkspace.BOLTED_PAGE)
+	_click(ed, panel._hitch[0])
+	t.check(tab.held.item().vehicle["hitch"] == "none" and ed.history.undo_label() == "Take the hitch off Ute", "the hitch comes off with a click")
+	var list: ItemListPanel = ed.objects.find_children("*", "ItemListPanel", true, false)[0]
+	t.check(ed.game_file.objects_with("fuel_drum") == ["ute"] and list != null, "the drum knows it is on the ute")
+	TestArchetypeEditor._key(ed, KEY_DELETE)
+	t.check(tab.held.item().bolted.is_empty() and tab.things.is_empty() and ed.history.undo_label() == "Take Fuel drum off Ute", "Delete takes it off")
+	ed.undo()
+	t.check(tab.held.item().bolted.size() == 1 and tab.things.size() == 1, "and undo puts it back")
 
 
 static var _said := ""

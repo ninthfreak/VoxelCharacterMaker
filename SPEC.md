@@ -929,7 +929,7 @@ unless the same ones are here, and the object's row names them. A block's materi
 archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the twelve held guns
 and the eight large ones with one's charging pod, made by `tools/guns/make_game.gd` from `guns.py`, `mounted.gd` and
 `cannons.gd` in `tools/guns/`; made again after a change there, not edited by hand. `examples/Engines.chargame` holds seven
-engines (7.16), `examples/Vehicles.chargame` five vehicles (7.17).
+engines (7.16), `examples/Vehicles.chargame` six vehicles (7.17).
 
 **A save never leaves less than was there** (review, 2026-12). An entry that cannot be read (a hand-edited file, a
 wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is a whole section
@@ -2079,9 +2079,9 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
 
 ### 7.17 Vehicles (owner, 2026-12-31)
 
-"They'll be a major part of the game, and need their own treatment in the editor." Built in four steps; **the first three are built**: the rule, five
+"They'll be a major part of the game, and need their own treatment in the editor." Built in four steps, **all of them built**: the rule, five
 vehicles as files, export, and Godot's own vehicle to drive them by; the Vehicles tab (section 8); and doors that open, dashboards, steering wheels
-and people in their seats. Step 4: a hitch, and things from the Objects tab bolted on.
+and people in their seats; and a hitch, and things from the Objects tab bolted on.
 
 - **Body on frame** (owner). Four frames: tiny (two seats), small, medium, large. A frame sets how far apart the axles are (2.0, 2.5, 2.8, 3.9 m), how
   wide it is, the biggest engine (medium; large takes a large one) and which wheels it takes. Weak kei cars are common in cities, and bad at the wild, with no
@@ -2089,7 +2089,8 @@ and people in their seats. Step 4: a hitch, and things from the Objects tab bolt
 - **A vehicle is a few values and one side outline** (`GarmentItem.vehicle`, file version 57), and one rule makes the rest (`core/vehicle_shape.gd`,
   `VehicleShape`), as with engines. The file holds the values and which engine is in it; no parts. No Python twin.
   - The values: frame; ride (low, usual, high); wheels and tires, front and rear; the back (closed, bed, flatbed); rows of seats (two if the roof is
-    1.15 m long or more); hood (shut, scoop, open); sides (plain, hips); wheel arches; bumpers; face; stripe; exhaust; an extra (roll bar, spoiler).
+    1.15 m long or more); hood (shut, scoop, open); sides (plain, hips); wheel arches; bumpers; face; stripe; exhaust; an extra (roll bar, spoiler);
+    a hitch or none.
   - **The outline** is eight points, in meters back from the front axle and over the frame: nose, hood, cowl, the roof's front and back, deck, tail, sill.
     A point where there is no room for the wheels or the heads is put where there is (`settled`), and the file keeps where the person had it.
     On another frame the outline behind the front axle is as much longer or shorter as the frame; a bed in place of a closed back starts 1.3 m long
@@ -2117,10 +2118,22 @@ and people in their seats. Step 4: a hitch, and things from the Objects tab bolt
   first, or at one by its name; `leave(who)`. `RoadVehicle.drive` turns the steering wheel with the front wheels, and the driver's hands go with it: the arms are
   worked out ahead, on another thread, for the wheel every 15 degrees, and Godot blends between them. `Openable.set_open(car, true, false, "left")` opens a door.
   Climbing in and out is the game's. What a gun's crew and a driver have in common is `runtime/object_crew.gd` (`ObjectCrew`).
+- **Hitch**: a tow ball at the back, 45 cm off the ground on every vehicle, so one trailer fits all; on a high truck it hangs on a bracket. In the frame's file it is an
+  empty node "Hitch", and its place is in the `.json`. Trailers are not made.
+- **Things bolted on** (`core/bolted_things.gd`, `BoltedThings`; file version 58): up to 12 objects of the Objects tab, linked, never copied, each on the hood, the roof, or the bed
+  or trunk lid. The file holds the object, its palette, the surface, how far to the right and how far back on it, and which of four ways it faces (`GarmentItem.bolted`). So a body
+  given another shape takes what is on it along, and a leaning surface leans it. In a bed the whole of its foot, with room for whoever stands at it, stays between the sides. An
+  object deleted leaves an empty place, as an engine does.
+  - **In the game** (`runtime/bolted_on.gd`, `BoltedOn`, which the game copies in): the body's file has an empty node for each place ("Bolted", "Bolted 2") and the `.json` says
+    what comes on it (`bolted`). `put_on` puts all of it on; `put`, `take_off` and `at` one at a time, so the game can swap them. Each is a file and a node of its own, with a box to bump into,
+    and what is said to the vehicle (open, change palette) leaves it alone. A gun on one is manned and aimed as on the ground (`MountedGun`), while the vehicle drives.
+  - **No gun of more than three barrels is ever on a vehicle** (owner, 2026-12-31: "no multi-barrel above the 3 barrel version will be on a vehicle!"). It is a rule of the owner's setting: no example,
+    picture or test puts one there. The editor does not enforce it, being for other games too.
 - **How it drives is the game's**: what power comes to at the wheels, gears, grip on sand, sound, damage. The weight is a guess by size, without the engine, to be
   revised.
-- `examples/Vehicles.chargame` has the five, with an engine each (`tools/vehicles/make_game.gd`): a kei car, a ute, a pony car, a muscle car, a truck.
-- **Not made**: motorcycles, trailers, damage, superchargers (the muscle car's V12 has none until the engine maker does).
+- `examples/Vehicles.chargame` has six, with an engine each (`tools/vehicles/make_game.gd`): a kei car, a ute, a pony car, a muscle car, a truck, and a gun
+  truck with the Bam and two fuel drums on its bed.
+- **Not made**: motorcycles, trailers, racks, things on the sides, what bolted-on things weigh, damage, superchargers (the muscle car's V12 has none until the engine maker does).
 
 ---
 
@@ -2225,7 +2238,8 @@ Features (roughly in priority order):
   drag is one step to undo, and Esc gives it up. A choice that would do nothing (a spoiler on a bed) is grayed and says why. In the seats is the character
   chosen, in the body and head of the bar, so any body can be tried in it; its first row sits as in the
   game, the driver's hands on the wheel. Under Show, People and Bodywork can be hidden, the frame shown alone, and the doors opened, to look in. The page says when the engine
-  comes through the hood.
+  comes through the hood. On the **Bolted on** page objects are put on from a menu and dragged about in the view, from the bed to the roof to the hood; near the middle line they go on it.
+  One faces any of four ways; the page says where it is and how far it hangs over an edge (`editor/bolted_panel.gd`). The hitch is on this page too.
 - **Engines are made on the Engines tab** (`editor/workspaces/engines_workspace.gd`, `editor/engine_panel.gd`; 7.16): the list,
   then a row of buttons for each value, one click and one undo each; a choice that does not go with the others is grayed out and
   says why. A line says what it is, its liters and its size in cm. The view shows the engine as the game gets it, on a floor of 1 m

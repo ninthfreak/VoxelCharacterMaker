@@ -243,10 +243,12 @@ hundred times the cost: "I don't want this kind of slip to happen again."
 - **Vehicles** (owner, 2026-12-31; SPEC.md section 7.17): body on frame; a few values and eight outline points (`GarmentItem.vehicle`) on an object, one rule
   makes the rest (`core/vehicle_shape.gd`, `VehicleShape`; its parts are of the kind "faces", never written to a file), as with engines. Wheels are always plain
   steelies. A change to how vehicles look is made in the rule, for every mix (`tests/test_vehicles.gd`), and `examples/Vehicles.chargame` made again if the
-  values change (`tools/vehicles/make_game.gd`). In the game, Godot's own `VehicleBody3D` (`runtime/road_vehicle.gd`; `tests/test_vehicle_drive.gd` drives the five). Made on
+  values change (`tools/vehicles/make_game.gd`). In the game, Godot's own `VehicleBody3D` (`runtime/road_vehicle.gd`; `tests/test_vehicle_drive.gd` drives all of them). Made on
   the Vehicles tab, the outline dragged by its dots. How people sit in
   them is one rule for every body and seat (`ObjectShape.sitting`); who is in one, and the driver's hands, is `runtime/cockpit.gd` (`Cockpit`), which has `runtime/object_crew.gd` (`ObjectCrew`) in
-  common with `MountedGun`. Four steps; three are built (not yet: a hitch and bolted-on things).
+  common with `MountedGun`. Objects are bolted on its hood, roof or bed,
+  linked and never copied, on the tab's Bolted on page (`core/bolted_things.gd`, `BoltedThings`; in the game `runtime/bolted_on.gd`, `BoltedOn`). **No gun of more than three barrels goes on a vehicle**, in an example,
+  a picture or a test either (owner, 2026-12-31).
 - **A normal written to a `.glb` goes through `ObjectGlb.level`**: a hair off straight up, Godot loads it pointing sideways.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
