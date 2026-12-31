@@ -113,6 +113,7 @@ static func materials_of(it: GarmentItem) -> Dictionary:
 		var color: Color = colors.get(role, Color.GRAY)
 		var material := StandardMaterial3D.new()
 		material.resource_name = role
+		material.set_meta("extras", {"role": role})      # Godot renames a material that has a piece's name ("door2"): this stays
 		match LightSettings.finish_of(it, role):
 			LightSettings.GLOWS:
 				material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED       # KHR_materials_unlit

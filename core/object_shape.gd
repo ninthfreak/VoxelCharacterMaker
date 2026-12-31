@@ -67,6 +67,13 @@ const STARTER_NAMES := {"telephone": "Telephone", "car": "Car", "chair": "Chair"
 ## The palettes the starter furniture shares, so that a room of it can match: the wood of each. Oak is first by name too, so
 ## it is the one shown first.
 const WOODS := {"oak": "warm gray 5", "walnut": "olive 1", "white": "cool gray 4"}
+## The door's others (owner, 2026-12: "steel and various plastic skins for the door"): the leaf, its frame, its knob. The
+## plastics are the first setting's division colors, as near the plastic textures' as the 64 come.
+const DOOR_SKINS := {"steel": ["cool gray 3", "cool gray 2", "warm gray 1"],
+	"plastic black": ["sage 1", "warm gray 1", "cool gray 3"], "plastic violet": ["purple 3", "purple 2", "cool gray 4"],
+	"plastic rust brown": ["brown 2", "brown 1", "cool gray 4"], "plastic orange": ["brown 3", "brown 2", "warm gray 1"],
+	"plastic magenta": ["pink 1", "rose 3", "cool gray 4"], "plastic green": ["green 1", "sage 1", "cool gray 4"],
+	"plastic pale blue": ["blue 5", "blue 4", "warm gray 1"]}
 
 
 ## A size in blocks from a file or a click: three whole numbers from 1 to MAX_BLOCKS.
@@ -191,6 +198,7 @@ static func starter(id: String) -> GarmentItem:
 			_woods(it, "door", {"frame": "", "metal": "warm gray 1"})
 			for wood: Array in [["oak", "olive 1"], ["walnut", "warm gray 5"], ["white", "cool gray 3"]]:
 				it.palettes[wood[0]]["frame"] = wood[1]
+			add_door_skins(it)
 			it.parts = [_box("frame", [-12.0, -11.0], [-12.0, -9.6], [0.0, 48.0]),
 				_box("frame", [11.0, 12.0], [-12.0, -9.6], [0.0, 48.0]),
 				_box("frame", [-11.0, 11.0], [-12.0, -9.6], [47.0, 48.0])]
@@ -218,6 +226,15 @@ static func starter(id: String) -> GarmentItem:
 				it.parts.append_array([_box("frame", [-0.5, 0.5], [-0.8, 0.8], [1.4, 22.6]),
 					_box("frame", [-10.6, -0.5], [-0.8, 0.8], [11.5, 12.5]), _box("frame", [0.5, 10.6], [-0.8, 0.8], [11.5, 12.5])])
 	return it
+
+
+## The door's skins that are not wood, but for a name it already has. Only for a door with the starter's three roles.
+static func add_door_skins(it: GarmentItem) -> void:
+	if Array(it.roles) != ["door", "frame", "metal"]:
+		return
+	for skin: String in DOOR_SKINS:
+		if not it.palettes.has(skin):
+			it.palettes[skin] = {"door": DOOR_SKINS[skin][0], "frame": DOOR_SKINS[skin][1], "metal": DOOR_SKINS[skin][2]}
 
 
 ## The starter furniture's roles and palettes: a role of wood, and others, the same in every palette.

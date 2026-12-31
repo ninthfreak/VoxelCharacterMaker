@@ -181,11 +181,13 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (`ObjectShape.seat_point`). Its keyed clips (keys over time for its pieces, steady between them) are made on the
   Clips page, a piece dragged in the view keying it at the playhead, and exported as animations in the `.glb`
   (`core/object_clips.gd`). All four steps are built. An object with a clip named "Open" opens and closes in the game
-  (`runtime/openable.gd`, `Openable`): one rule for doors, fridges and hatches; do not add another. A new game starts with a chair,
+  (`runtime/openable.gd`, `Openable`): one rule for doors, fridges and hatches; do not add another. A clip marked
+  "Runs by itself" is kept going (`runtime/running.gd`, `Running`); an object is put in another of its palettes by
+  `runtime/object_palette.gd` (`ObjectPalette`), by the role in each material's extras, never by its name. A new game starts with a chair,
   a door (1 by 2 blocks), two windows, and a ladder, a fuel drum, pipes and a pump jack (`core/starter_works.gd`); after a
   change to them, make `examples/Furniture.chargame` and `Works.chargame` again (`tools/furniture/make_game.gd`).
 - **Guns that stand in the world** (owner, 2026-12; SPEC.md section 7.10, "Hands", "Muzzles", "Aiming"): an object whose spots
-  have `hands` and which has `outlets` (muzzles, exhausts), made on the Spots and Gun pages; `runtime/mounted_gun.gd`
+  have `hands` and which has `outlets` (muzzles, exhausts, hose ends: `runtime/air_hose.gd`), made on the Spots and Gun pages; `runtime/mounted_gun.gd`
   (`MountedGun`) mans and aims it from its `.glb` and `.json`. The arms are one rule for every body with a Python twin
   (`HeldItemShape.gripped`), worked out ahead every 6 degrees and blended by Godot: never solved while it plays. The large
   guns are `tools/guns/mounted.gd` and `cannons.gd`.

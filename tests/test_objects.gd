@@ -50,6 +50,8 @@ static func run(t: TestReport) -> void:
 	_works(t)
 	_large_guns(t)
 	_open(t)
+	_runs_and_skins(t)
+	_hose(t)
 
 	# a part standing out of its space is said, not refused
 	var phone := ObjectShape.starter("telephone")
@@ -154,7 +156,7 @@ static func _furniture(t: TestReport) -> void:
 	var inside := true
 	for id in ["chair", "door", "window", "window_four_pane"]:
 		var it := ObjectShape.starter(id)
-		inside = inside and ObjectShape.parts_outside(it).is_empty() and it.palettes.keys() == ObjectShape.WOODS.keys()
+		inside = inside and ObjectShape.parts_outside(it).is_empty() and it.palettes.keys().slice(0, 3) == ObjectShape.WOODS.keys()
 	t.check(inside, "the furniture is inside its space, each in the same three woods")
 	var chair := ObjectShape.starter("chair")
 	t.check(chair.spots.size() == 1 and chair.spots[0]["kind"] == ObjectShape.SEAT
@@ -252,7 +254,7 @@ static func _large_guns(t: TestReport) -> void:
 	want.sort()
 	t.check(Array(ids) == want, "the eight large guns and the air BAR's pod are in examples/Guns.chargame", str(ids))
 	var pod := game.item("air_pod")
-	t.check(pod.outlets.size() == 1 and ObjectClips.clip_index(pod, "Run") == 0 and pod.clips[0]["loop"], "the pod runs, and smokes")
+	t.check(pod.outlets.size() == 2 and pod.outlets[1]["kind"] == ItemPoints.HOSE and ObjectClips.clip_index(pod, "Run") == 0 and pod.clips[0]["loop"], "the pod runs, smokes, and has a hose end")
 	ids.erase("air_pod")
 	var wrong: Array[String] = []
 	for id in ids:
@@ -329,6 +331,126 @@ static func _open(t: TestReport) -> void:
 	_clean(folder)
 
 
+## An object written and read back, as the game has it: [its node, its facts], or [].
+static func _as_exported(id: String) -> Array:
+	var folder := ProjectSettings.globalize_path(OUT.path_join(id))
+	ObjectGlb.export(ObjectShape.starter(id), folder)
+	var file := folder.path_join(ObjectGlb.base_name(id))
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	var node: Node = doc.generate_scene(state) if doc.append_from_file(file + ".glb", state) == OK else null
+	var facts: Variant = JSON.parse_string(FileAccess.get_file_as_string(file + ".json"))
+	_clean(folder)
+	return [node, facts] if node is Node3D and facts is Dictionary else []
+
+
+## What runs by itself (Running), on two pump jacks; an object in another of its palettes (ObjectPalette), on the door; and
+## what an older file's get.
+static func _runs_and_skins(t: TestReport) -> void:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var got := _as_exported("pump_jack")
+	if got.is_empty():
+		t.check(false, "the pump jack is written and read back")
+		return
+	var facts: Dictionary = got[1]
+	var jacks: Array[Node3D] = [got[0], (got[0] as Node3D).duplicate()]
+	var beams: Array[Node3D] = []
+	for k in 2:
+		root.add_child(jacks[k])
+		jacks[k].position.x = 4.0 * k
+		t.check(Running.start(jacks[k], facts), "the pump jack runs by itself")
+		beams.append(jacks[k].find_child("Beam", true, false) as Node3D)
+		(jacks[k].find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer).advance(0.0)
+	t.check(absf(beams[0].rotation.x - beams[1].rotation.x) > 0.02, "two side by side are not in step")
+	var player := jacks[0].find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	var least := INF
+	var most := -INF
+	var first := beams[0].rotation.x
+	for k in 24:
+		player.advance(StarterWorks.STROKE_TIME / 24.0)
+		least = minf(least, beams[0].rotation_degrees.x)
+		most = maxf(most, beams[0].rotation_degrees.x)
+	t.check(most - least > 20.0 and absf(beams[0].rotation.x - first) < 0.01, "it nods, and is back where it was after a stroke",
+		"%.1f to %.1f degrees" % [least, most])
+	player.advance(40.0)
+	Running.stop(jacks[0])
+	first = beams[0].rotation.x
+	t.check(not player.is_playing(), "after many strokes it still runs, and stops when told")
+	Running.start(jacks[0], facts)
+	player.advance(0.0)
+	t.check(player.is_playing() and absf(beams[0].rotation.x - first) < 0.01, "and goes on from where it stopped")
+	for jack in jacks:
+		jack.free()
+
+	got = _as_exported("door")
+	var door: Node3D = got[0]
+	facts = got[1]
+	t.check(ObjectPalette.names(facts).size() == 11 and not Running.start(door, facts), "the door has eleven skins, and does not run by itself")
+	var shown := func(own: bool = false) -> Dictionary:
+		var out := {}
+		for part: MeshInstance3D in door.find_children("*", "MeshInstance3D", true, false):
+			for k in part.mesh.get_surface_count():
+				var its := (part.mesh.surface_get_material(k) if own else part.get_active_material(k)) as BaseMaterial3D
+				out[ObjectPalette.role_of(its)] = its.albedo_color.to_html(false)
+		return out
+	var was: Dictionary = shown.call()
+	t.check(was["door"] == GameColors.color("warm gray 5").to_html(false) and ObjectPalette.wear(door, facts, "steel")
+		and shown.call()["door"] == GameColors.color("cool gray 3").to_html(false)
+		and shown.call(true) == was,
+		"the door is oak, then steel; the .glb's own materials are as they were", str(shown.call()))
+	t.check(not ObjectPalette.wear(door, facts, "cheese") and shown.call()["door"] == GameColors.color("cool gray 3").to_html(false),
+		"a skin it does not have changes nothing")
+	door.free()
+
+	var old := GameFile.create_default()
+	old.item("door").palettes.erase("steel")
+	old.item("door").palettes["oak"]["metal"] = "blue 1"
+	old.item("pump_jack").clips[0]["runs"] = false
+	var data := old.to_json()
+	var now := GameFile.from_json(data.duplicate(true))
+	t.check(not now.item("door").palettes.has("steel") and not now.item("pump_jack").clips[0]["runs"], "a file of today keeps what was taken out")
+	data["version"] = 50
+	now = GameFile.from_json(data)
+	t.check(now.item("door").palettes.has("steel") and now.item("door").palettes["oak"]["metal"] == "blue 1" and now.item("pump_jack").clips[0]["runs"],
+		"an older file's door gets the skins and keeps its own; its pump jack runs")
+
+
+## The air BAR's hose (AirHose): from coupling to coupling, on the floor and never under it, the same however the gun turns.
+static func _hose(t: TestReport) -> void:
+	var game := GameFile.load_from("res://examples/Guns.chargame")
+	var world := Node3D.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(world)
+	world.position = Vector3(7, 3, -2)
+	world.rotation.y = 0.8
+	var gun := ObjectGlb.scene_of(game.item("air_bar"))
+	var pod := ObjectGlb.scene_of(game.item("air_pod"))
+	for one in [gun, pod]:
+		world.add_child(one)
+	var hose := AirHose.new()
+	world.add_child(hose)
+	var wrong: Array[String] = []
+	for k in 8:                                                    # the pod all around the gun, and facing every way
+		pod.position = Vector3(1.6, 0, 0).rotated(Vector3.UP, TAU * k / 8)
+		pod.rotation.y = 2.1 * k
+		if not hose.lay(gun, pod):
+			wrong.append("not laid")
+			break
+		var points := hose.path.curve.get_baked_points()
+		var low := INF
+		for p in points:
+			low = minf(low, p.y)
+		var ends := [gun.find_child("Hose", true, false) as Node3D, pod.find_child("Hose", true, false) as Node3D]
+		var off := maxf((hose.to_global(points[0])).distance_to(ends[0].global_position), hose.to_global(points[-1]).distance_to(ends[1].global_position))
+		if low < AirHose.RADIUS - 0.004 or off > 0.001 or hose.path.curve.get_baked_length() > 4.0:
+			wrong.append("%d: lowest %.3f, ends off %.3f, %.1f m" % [k, low, off, hose.path.curve.get_baked_length()])
+	t.check(wrong.is_empty(), "the hose joins the gun and the pod wherever the pod stands, on the floor", str(wrong))
+	t.check(not String(gun.get_path_to(gun.find_child("Hose", true, false))).contains("Turn"), "it goes on at the post's foot, which does not turn")
+	var chair := ObjectGlb.scene_of(ObjectShape.starter("chair"))
+	world.add_child(chair)
+	t.check(not hose.lay(gun, chair), "nothing to put it on: it is not laid, and says so")
+	world.free()
+
+
 ## Keyed clips: an object's pieces moved over time.
 static func _clips(t: TestReport) -> void:
 	var car := ObjectShape.starter("car")
@@ -341,7 +463,7 @@ static func _clips(t: TestReport) -> void:
 	t.check(back.clips == car.clips and back.to_json() == car.to_json(), "clips read back as they were")
 	var odd := ObjectClips.clean_clip({"name": "a/b,c", "length": 99, "loop": 1, "keys": {"Dial": [[0.04, 5],
 		[0.5, "x"], [80, 1], [-1, 2], "z", [0.0, 7]], "None": "q"}})
-	t.check(odd == {"name": "abc", "length": 60.0, "loop": true, "keys": {"Dial": [[0.0, 7.0], [0.5, 0.0]]}}
+	t.check(odd == {"name": "abc", "length": 60.0, "loop": true, "runs": false, "keys": {"Dial": [[0.0, 7.0], [0.5, 0.0]]}}
 		and ObjectClips.clean_clip({})["length"] == ObjectClips.NEW_LENGTH,
 		"a clip read from a file is set right: a name fit for an animation, the length within 60 seconds, keys on "
 		+ "the tenth of a second, in order, one at a time, none past the end", str(odd))
@@ -725,6 +847,8 @@ static func _gun_tab(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(it.outlets[1]["way"] == "+z" and it.meets == 50.0 and it.turns_at == 20.0 and ed.history._at == steps + 5, "its way out, where shots meet, how fast it aims: a step each")
 	stage.delete_requested.emit()
 	t.check(it.outlets.size() == 1 and tab.outlet == 0, "Delete takes the chosen one")
+	panel.new_outlet(ItemPoints.HOSE)
+	t.check(it.outlets[1]["kind"] == ItemPoints.HOSE and it.outlets[1]["way"] == "-y" and panel._list.get_item_text(1) == "Hose", "New hose end")
 	while ed.history._at > steps:
 		ed.undo()
 	t.check(tab.held.item().outlets.is_empty(), "undone, all of it")
@@ -808,6 +932,14 @@ static func _clips_tab(t: TestReport, ed: CharacterEditor) -> void:
 	tab.play()
 	tab._process(2.5)
 	t.check(tab.playing and is_equal_approx(tab.clip_time, 0.5), "a clip that loops starts again")
+	panel.set_runs(true)
+	t.check(tab.chosen_clip()["runs"] and panel._runs.button_pressed and panel._list.get_item_text(panel._list.get_selected_items()[0]).contains("runs by itself"),
+		"Runs by itself, and its row says so")
+	panel.set_loop(false)
+	t.check(not tab.chosen_clip()["runs"] and not panel._runs.button_pressed, "one that plays once does not run by itself")
+	panel.set_runs(true)
+	t.check(tab.chosen_clip()["loop"], "and one that does, loops")
+	panel.set_runs(false)
 	tab.show_section("Object")
 	t.check(not tab.playing and stage.part_moves.is_empty() and stage.mode == ItemStage.Mode.PARTS,
 		"another page: it stops, and every piece is at rest")

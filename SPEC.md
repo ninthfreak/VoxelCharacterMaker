@@ -1580,8 +1580,16 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   says which it is (or is on its way to), and is what the game saves; `toggle(door)`. Godot's own `AnimationPlayer`, the one
   in the `.glb`, does the moving and says when it is done. The game's: who may open it, saving it, and what blocks the way (a
   collider under the piece's node moves with it).
+- **What runs by itself** (`runtime/running.gd`, `Running`; owner, 2026-12: "we need the pump jack to have movement"; file
+  version 51): one clip of an object can be marked **Runs by itself**; it loops. The game calls `Running.start(node, facts)`
+  when it puts the object in the world (`facts`: its `.json`), and `stop(node)` to stop it. Two side by side are not in step.
+  Godot's own `AnimationPlayer` moves it. The pump jack's "Pump" is marked.
+- **Skins** (`runtime/object_palette.gd`, `ObjectPalette`): a `.glb` is drawn in the object's first palette;
+  `ObjectPalette.wear(node, facts, "steel")` puts it in another of them, and `names(facts)` lists them. Each material in a
+  `.glb` has its color role in its extras, since Godot renames a material that has a piece's name.
 - **Starter furniture** (owner, 2026-12): a **chair** (its seat 45 cm high, to suit the 75 cm table), a **door**, a **window**
-  of one pane and one of **four panes**, in three palettes that match, oak, walnut and white. The door is 1 block across and 2
+  of one pane and one of **four panes**, in three palettes that match, oak, walnut and white. The door has eight more (owner: "steel and various plastic
+  skins"): steel, and plastic in the divisions' colors: black, violet, rust brown, orange, magenta, green, pale blue. The door is 1 block across and 2
   tall. Shut, it is at the front of its block; it opens back into its own space, so it needs none of its neighbors', and leaves
   86 cm to walk through. The windows are a block each, do not open, and are the same from both sides. In every new game; an
   older one brings them in from `examples/Furniture.chargame` (made by `tools/furniture/make_game.gd`).
@@ -1618,7 +1626,7 @@ are on the same pieces, manned and aimed the same way:
 - "Fire" is one shot of 1.6 s and 1.2 s. The guns fire a shot or two a minute, which is the game's to keep.
 - **Air BAR**: the BAR's receiver, barrel, lever and tube, with an air reservoir, a dump valve and a dial. It has no exhaust.
   Its **charging pod** (turbine, gears, a compressor of three steps, a cooler, two bottles) is an object of its own, whose clip
-  "Run" turns its shaft. Each has a coupling for the hose between them, which is not made.
+  "Run" turns its shaft. Each has a hose end; the gun's is at its post's foot, which does not turn (Hoses, below).
 
 **Hands** (file version 50). A spot can say where the hands of whoever is there go: the piece they are on (a gun's "Tilt"), a
 place for each palm, and which way the thumbs point (up, in or ahead). One rule for every object and every body
@@ -1630,6 +1638,12 @@ made for an average person: for a short one what slides up and down is moved, th
 **Muzzles.** An object has any number of muzzles and exhausts, its outlets, in the order they fire, each on a piece, at a
 place, going out along one of the object's axes. Muzzles side by side lean in by themselves to meet `meets` meters ahead. In
 the `.glb` each is an empty node facing out (its -z).
+
+**Hoses** (owner, 2026-12: "Do the air hose"; file version 51; `runtime/air_hose.gd`, `AirHose`, which the game copies in). An
+outlet can be a **hose end**. `lay(gun, pod)` runs a hose from one object's to the other's, wherever they stand: down to the
+floor each stands on, and along it. A third argument is places it goes over on the way (a roof's edge). It is asked again when
+one of them has been moved; put under what both stand on, it goes along with a truck. The shape is Godot's (`Curve3D`,
+`CSGPolygon3D`), made once: nothing runs each frame. It does not go round what is in its way, and does not sway.
 
 **Aiming** (`runtime/mounted_gun.gd`, `MountedGun`), which the game copies in and gives the object's node and its `.json`:
 - `take(who, "Gunner")` puts a `GameCharacter` at a spot, hands on; `leave(who)`. Works for a car's wheel too.
@@ -2086,12 +2100,12 @@ Features (roughly in priority order):
   is grayed out, saying why. **Hands on it** gives the spot hands: two diamonds more, dragged to the grips, and the
   person's arms follow; **Hands on** (the piece), **Thumbs** (Up, In, Ahead) and the numbers. The object is shown set for
   how tall that person is, as in the game.
-  The **Gun** page lists the muzzles, in the order they fire, and the exhausts: **New muzzle**, **New exhaust**,
-  **Delete**; each a diamond in the view, dragged, the chosen one's way out an arrow whose square is dragged round;
+  The **Gun** page lists the muzzles, in the order they fire, the exhausts and the hose ends: **New muzzle**, **New exhaust**,
+  **New hose end**, **Delete**; each a diamond in the view, dragged, the chosen one's way out an arrow whose square is dragged round;
   **Shots meet** (how far ahead) and **Aims at** (degrees a second).
   The **Clips** page lists the clips; **New clip** (grayed out on an object with no moving pieces, saying why) makes
   one of 2 seconds with no keys; **Delete clip**. For the chosen clip: its name, **Play** (in the view, from the
-  playhead; Stop), the time, **Loops**, and the **timeline**: a ruler of seconds, a row for each piece under what it
+  playhead; Stop), the time, **Loops**, **Runs by itself** (which loops too), and the **timeline**: a ruler of seconds, a row for each piece under what it
   sits on, each key a diamond, the playhead a sky-blue line, the end an orange bar with a square. A click or a drag
   on the ruler or a row moves the playhead (a row chooses its piece); a key taken hold of chooses its piece and
   puts the playhead on it, dragged it moves in time; the end dragged makes the clip longer or shorter (the timeline

@@ -98,7 +98,7 @@ func _build() -> void:
 	for i in ItemPoints.KINDS.size():
 		var kind := ItemPoints.KINDS[i]
 		var on_box := EditorPanel.clear_box(CheckBox.new())
-		on_box.text = ItemPoints.LABELS[i]
+		on_box.text = ItemPoints.OUTLET_LABELS[i]
 		on_box.tooltip_text = POINT_TIPS[i]
 		on_box.toggled.connect(func(on: bool) -> void: set_point(kind, on))
 		gun.add_child(on_box)
@@ -260,7 +260,7 @@ func refresh() -> void:
 			var one_box: SpinBox = _point_at[k][i]
 			one_box.value = float(it.points[ItemPoints.KINDS[k]]["place"][i]) if has else 0.0
 			one_box.editable = has
-			one_box.tooltip_text = "" if has else "Tick %s first" % ItemPoints.LABELS[k]
+			one_box.tooltip_text = "" if has else "Tick %s first" % ItemPoints.OUTLET_LABELS[k]
 	var smokes := it.points.has(ItemPoints.EXHAUST)
 	_both_sides.disabled = not smokes
 	_both_sides.button_pressed = smokes and bool(it.points[ItemPoints.EXHAUST].get("both", false))

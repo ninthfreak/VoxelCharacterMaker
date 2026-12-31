@@ -2,15 +2,15 @@
 class_name OutletsPanel
 extends EditorPanel
 
-## An object's muzzles and exhausts (ItemPoints; SPEC.md section 7.10), on the Objects tab's Gun page: where a shot
-## leaves a gun that stands in the world, and where its smoke does, for the game to ask (MountedGun). A list of them, the
-## muzzles in the order they fire; New muzzle, New exhaust and Delete; the chosen one's piece, place and way out; and what
+## An object's muzzles, exhausts and hose ends (ItemPoints; SPEC.md section 7.10), on the Objects tab's Gun page: where a shot
+## leaves a gun that stands in the world, and where its smoke does, for the game to ask (MountedGun), and where a hose goes on (AirHose). A list of them, the
+## muzzles in the order they fire; New muzzle, New exhaust, New hose end and Delete; the chosen one's piece, place and way out; and what
 ## is the whole gun's: how far ahead its barrels meet, and how fast it is aimed.
 ##
 ## Made by hand: each is a diamond in the view, dragged, and the chosen one's way out an arrow, dragged round. The numbers
 ## are for fine work.
 
-const NONE := "No muzzle yet. Press New muzzle."
+const NONE := "None yet. Press New muzzle."
 const NO_MUZZLES := "For a gun with a muzzle. Press New muzzle."
 const WITH_TIP := "What it moves with: a muzzle is on its barrel."
 const MEET_TIP := "Barrels side by side lean in so that their shots meet this far ahead. 0: they go straight."
@@ -31,7 +31,7 @@ func tab() -> ObjectsWorkspace:
 
 
 func _build() -> void:
-	var box := section("Muzzles and exhausts")
+	var box := section("Muzzles, exhausts and hose ends")
 	_list = make_list(box)
 	_list.item_selected.connect(func(index: int) -> void:
 		if not is_guarded():
@@ -39,9 +39,10 @@ func _build() -> void:
 	var buttons := button_row(box, [
 		{"text": "New muzzle", "action": func() -> void: new_outlet(ItemPoints.MUZZLE)},
 		{"text": "New exhaust", "action": func() -> void: new_outlet(ItemPoints.EXHAUST)},
+		{"text": "New hose end", "action": func() -> void: new_outlet(ItemPoints.HOSE)},
 		{"text": "Delete", "action": func() -> void: delete_outlet()},
 	])
-	_delete = buttons.get_child(2) as Button
+	_delete = buttons.get_child(3) as Button
 	_with = labeled(box, "Moves with", OptionButton.new()) as OptionButton
 	_with.item_selected.connect(func(_i: int) -> void:
 		if not is_guarded():

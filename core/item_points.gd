@@ -14,13 +14,15 @@ extends RefCounted
 ## An object has any number of them, its outlets (GarmentItem.outlets; SPEC.md section 7.10, "Muzzles"), in the order they
 ## fire: each {"kind", "on" (the piece it moves with, "" the body), "place" [x, y, z] in the figure's units, "way"}. The
 ## muzzles of a gun with more than one barrel lean in by themselves to meet GarmentItem.meets meters ahead (0: they go
-## straight on). They are dragged on the Objects tab's Gun page; in the .glb each is an empty node facing out (its
+## straight on). A "hose" is where a hose goes on, for the air a gun fires by. They are dragged on the Objects tab's Gun page; in the .glb each is an empty node facing out (its
 ## -z), named by outlet_names, and MountedGun gives them to the game.
 
 const MUZZLE := "muzzle"
 const EXHAUST := "exhaust"
+const HOSE := "hose"                   ## an object's only: where a hose goes on (AirHose)
 const KINDS: Array[String] = [MUZZLE, EXHAUST]
-const LABELS: Array[String] = ["Muzzle", "Exhaust"]
+const OUTLET_KINDS: Array[String] = [MUZZLE, EXHAUST, HOSE]
+const OUTLET_LABELS: Array[String] = ["Muzzle", "Exhaust", "Hose"]
 const WAYS: Array[String] = ["+x", "-x", "+y", "-y", "+z", "-z"]
 
 
@@ -105,7 +107,7 @@ const MOST_MEETS := 1000.0            ## meters
 static func clean_outlet(raw: Dictionary) -> Dictionary:
 	var kind := String(raw.get("kind", MUZZLE))
 	var way: Variant = raw.get("way")
-	return {"kind": kind if kind in KINDS else MUZZLE, "on": String(raw.get("on", "")),
+	return {"kind": kind if kind in OUTLET_KINDS else MUZZLE, "on": String(raw.get("on", "")),
 		"place": HeldItemShape._numbers(raw.get("place"), [0.0, 0.0, 0.0]),
 		"way": String(way) if way is String and String(way) in WAYS else "-y"}
 
@@ -114,7 +116,7 @@ static func clean_outlet(raw: Dictionary) -> Dictionary:
 static func outlet_names(it: GarmentItem) -> Array[String]:
 	var out: Array[String] = []
 	for outlet in it.outlets:
-		var base := LABELS[KINDS.find(String(outlet["kind"]))]
+		var base := OUTLET_LABELS[OUTLET_KINDS.find(String(outlet["kind"]))]
 		var name := base
 		var n := 2
 		while out.has(name) or ObjectShape.piece_index(it, name) >= 0 or ObjectShape.spot_index(it, name) >= 0:
@@ -144,4 +146,4 @@ static func outlet_way(it: GarmentItem, i: int) -> Vector3:
 static func new_outlet(it: GarmentItem, kind: String) -> Dictionary:
 	var room := ObjectShape.space(it)
 	return clean_outlet({"kind": kind, "place": [0.0, (room[0] as Vector3).y, 0.5 * (room[1] as Vector3).z],
-		"way": "-y" if kind == MUZZLE else "+z"})
+		"way": "+z" if kind == EXHAUST else "-y"})

@@ -7251,4 +7251,17 @@ note listed every part and pushed the page out of the window; it names three now
 - Looked for with every part against every part, tilted all the way both ways and recoiled: nothing that tilts goes into
   what does not. It found the air BAR's regulator in its post at 40 degrees up; it is shorter now.
 - **Weak spots**: two at a wheel, where the board has 6 to 8 (there is room for two outside it); their hands do not follow it
-  round; no loading; no hose; no rail car.
+  round; no loading; no rail car. (The hose: below.)
+
+## An air hose, a pump jack that runs, skins for the door (2026-12)
+- **The hose** is a `CSGPolygon3D` along a `Curve3D`: 3 ms to make, once, about 320 triangles; moving the truck it is on does not
+  make it again. The gun's hose end went from its turning part to its post's foot, so that turning it cannot wind the hose up.
+- The pod's hose end faces its front: out at its side, the hose went through the side of a truck's bed.
+- **The pump jack stood still in the game** because the game plays clips named "Open" alone; the clip itself was right. A `.glb`
+  can say neither that a clip loops nor that it starts by itself, so the `.json` says it and `Running` reads it.
+- `Running` costs what Godot's `AnimationPlayer` does: 21 millionths of a second a pump jack each frame, here.
+- **Godot renames a glTF material that has a node's name**: the door's role "door" came back "door2", on the piece "Door", and a
+  recolor by name left the leaf oak. The role is in the material's extras now, which Godot's importer keeps.
+- A game file from before version 51 gets the door's skins (where it has the starter's three roles) and the pump jack's mark.
+- **Weak spots**: the hose goes through what is between the two ends; laid straight across a corner, it needs a place to go over.
+  The steel and plastic doors have the wood door's shape, two sunk panels.

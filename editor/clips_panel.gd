@@ -16,6 +16,7 @@ const NONE := "No clip yet. Press New clip."
 const NO_PIECES := "No moving pieces to key: make them on the Pieces page."
 const NEW_TIP := "A clip of 2 seconds with no keys: drag a piece in the view to key it at the playhead."
 const LOOP_TIP := "A clip that loops starts again at its end (a wheel turning). The .json tells the game."
+const RUNS_TIP := "The game keeps it going from the start (a pump jack). One clip of an object."
 const LENGTH_TIP := "How long the clip is, in seconds. Drag its end on the timeline; this is for fine work."
 const PLAY_TIP := "Play the clip in the view, from the playhead."
 const KEY_NONE := "The chosen piece has no key at the playhead."
@@ -26,6 +27,7 @@ var _new: Button = null
 var _delete: Button = null
 var _name: LineEdit = null
 var _loop: CheckBox = null
+var _runs: CheckBox = null
 var _play: Button = null
 var _time: Label = null
 var _timeline: ClipTimeline = null
@@ -76,6 +78,12 @@ func _build() -> void:
 		if not is_guarded():
 			set_loop(on))
 	row.add_child(_loop)
+	_runs = CheckBox.new()
+	_runs.text = "Runs by itself"
+	_runs.toggled.connect(func(on: bool) -> void:
+		if not is_guarded():
+			set_runs(on))
+	row.add_child(_runs)
 	box.add_child(row)
 
 	_timeline = ClipTimeline.new()
@@ -105,7 +113,7 @@ func _build() -> void:
 			set_length(value))
 	row2.add_child(_length)
 	box.add_child(row2)
-	_details = [_name, _loop, _play, _length] as Array[Control]
+	_details = [_name, _loop, _runs, _play, _length] as Array[Control]
 
 
 # ------------------------------------------------------------------------------------------------- edits ---
@@ -168,7 +176,21 @@ func set_loop(on: bool) -> void:
 	if clip.is_empty() or bool(clip["loop"]) == on:
 		return
 	clip["loop"] = on
+	clip["runs"] = bool(clip["runs"]) and on
 	commit("Make %s %s" % [String(clip["name"]), "loop" if on else "play once"])
+	refresh()
+
+
+## The game keeps this one going by itself: it loops, and no other clip of the object runs by itself too.
+func set_runs(on: bool) -> void:
+	var clip := tab().chosen_clip()
+	if clip.is_empty() or bool(clip["runs"]) == on:
+		return
+	for other in item().clips:
+		other["runs"] = false
+	clip["runs"] = on
+	clip["loop"] = bool(clip["loop"]) or on
+	commit("Make %s %s" % [String(clip["name"]), "run by itself" if on else "wait for the game"])
 	refresh()
 
 
@@ -225,7 +247,7 @@ func refresh() -> void:
 	for c in it.clips:
 		var count := (c["keys"] as Dictionary).size()
 		_list.add_item("%s   -   %.1f s%s, %d piece%s" % [String(c["name"]), float(c["length"]),
-			", loops" if bool(c["loop"]) else "", count, "" if count == 1 else "s"])
+			", runs by itself" if bool(c["runs"]) else ", loops" if bool(c["loop"]) else "", count, "" if count == 1 else "s"])
 	var i := ObjectClips.clip_index(it, tab().clip_name)
 	if i >= 0:
 		_list.select(i)
@@ -243,12 +265,14 @@ func refresh() -> void:
 		c.tooltip_text = NONE if not has else ""
 	if has:
 		_loop.tooltip_text = LOOP_TIP
+		_runs.tooltip_text = RUNS_TIP
 		_length.tooltip_text = LENGTH_TIP
 		_play.tooltip_text = PLAY_TIP
 	_play.text = "Stop" if tab().playing else "Play"
 	if not _name.is_editing():
 		_name.text = String(clip["name"]) if has else ""
 	_loop.set_pressed_no_signal(has and bool(clip["loop"]))
+	_runs.set_pressed_no_signal(has and bool(clip["runs"]))
 	_length.value = float(clip["length"]) if has else ObjectClips.NEW_LENGTH
 	show_time()
 	end_guard()

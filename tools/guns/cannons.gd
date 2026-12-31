@@ -259,6 +259,9 @@ func _air_bar() -> void:
 	gusset["ring"] = 4
 	_add(gusset)
 	bar("iron", [0, 0, 0.6], [0, 0, 11.0], 3.4)
+	bar("steel", [1.4, 0, 6.2], [3.8, 0, 6.2], 1.4, 6)            # where the hose goes on: at its foot, which does not turn
+	bar("slots", [3.6, 0, 6.2], [5.0, 0, 6.2], 1.9, 8)
+	_outlet(ItemPoints.HOSE, [5.0, 0, 6.2], "+x")
 	on = "Turn"
 	bar("steel", [0, 0, 10.6], [0, 0, 12.0], 4.4)
 	bar("iron", [0, 0, 11.6], [0, 0, 16.4], 3.0)
@@ -267,10 +270,9 @@ func _air_bar() -> void:
 	on = "Height"
 	bar("steel", [0, 0, 6.6], [0, 0, z - 3.0], 2.0)
 	_fork(z - 3.4, z, 1.35, 0.5, 0.8, 1.0)
-	bar("steel", [1.9, 0, z], [3.4, 0, z], 1.5, 8)                 # the air goes in through the trunnion
-	bar("slots", [3.0, 0, z + 0.4], [3.0, 0, z - 6.0], 0.9, 8)
-	bar("slots", [3.0, 0, z - 5.7], [3.0, 3.4, z - 7.4], 0.9, 8)
-	bar("steel", [3.0, 2.8, z - 7.1], [3.0, 4.6, z - 8.0], 1.5, 6)
+	bar("steel", [1.9, 0, z], [3.4, 0, z], 1.5, 8)                 # the air comes up in the post, and in through the trunnion
+	bar("slots", [3.0, 0, z + 0.4], [3.0, 0, z - 4.6], 0.9, 8)
+	bar("slots", [3.0, 0, z - 4.3], [0.7, 0, z - 6.4], 0.9, 8)
 	on = "Tilt"
 	var lay := PackedFloat64Array([0, 1, 0, 0, 0, -1, -1, 0, 0])
 	for part: Dictionary in bar_item.parts:
@@ -363,8 +365,10 @@ func _air_pod() -> void:
 	for x: float in [-6.5, 7.5]:
 		box("steel", [x - 0.6, x + 0.6], [5.7, 11.1], [1.9, 13.2])
 	bar("steel", [13.2, 8.4, 4.0], [13.2, 8.4, 11.6], 1.0, 6)     # joined, with a dial and where the hose goes
-	bar("steel", [13.2, 8.4, 7.6], [15.6, 8.4, 7.6], 1.4, 6)
-	bar("slots", [15.4, 8.4, 7.6], [16.6, 8.4, 7.6], 1.9, 8)
+	bar("steel", [13.2, 8.4, 7.6], [17.6, 8.4, 7.6], 1.4, 6)
+	bar("steel", [17.0, 8.4, 7.6], [17.0, 6.2, 7.6], 1.4, 6)      # to the front, clear of the frame
+	bar("slots", [17.0, 6.4, 7.6], [17.0, 5.0, 7.6], 1.9, 8)
+	_outlet(ItemPoints.HOSE, [17.0, 5.0, 7.6], "-y")
 	bar("iron", [13.4, 7.6, 13.0], [13.4, 6.4, 13.0], 2.7, 12)
 	bar("dial", [13.4, 6.5, 13.0], [13.4, 6.2, 13.0], 2.2, 12)
 	beam("slots", [13.4, 6.15, 13.0], [12.8, 6.15, 13.7], 0.24)

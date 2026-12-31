@@ -39,8 +39,8 @@ func make(id: String, bar: GarmentItem) -> GarmentItem:
 		if hands.has(spot["name"]):
 			spot["hands"] = hands[spot["name"]]
 	it.spots.assign(it.spots.map(ObjectShape.clean_spot))
-	var smoke := it.outlets.filter(func(o: Dictionary) -> bool: return o["kind"] == ItemPoints.EXHAUST)
-	it.outlets.assign(it.outlets.filter(func(o: Dictionary) -> bool: return o["kind"] == ItemPoints.MUZZLE) + smoke)
+	var others := it.outlets.filter(func(o: Dictionary) -> bool: return o["kind"] != ItemPoints.MUZZLE)
+	it.outlets.assign(it.outlets.filter(func(o: Dictionary) -> bool: return o["kind"] == ItemPoints.MUZZLE) + others)
 	return it
 
 
