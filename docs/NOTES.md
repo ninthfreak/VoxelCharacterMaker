@@ -7283,3 +7283,15 @@ gun, no bounce chamber, so cocked by hand before every shot (the owner's board).
   lens of a scope. The rifle's sights stand taller than its cylinder, which is wider than its barrel.
 - **Weak spots**: aimed, the front hand is half on the cloth, half on bare pipe behind it, as far as the arm reaches. The bars that
   cock them do not move: a held item has no moving pieces. Range, rate and power are the game's to set.
+
+## Engines, mocked up (2026-12-31)
+
+Asked for by the owner: engines made from a handful of values, most of them single-cylinder utility motors, up to V12; inline, V
+and flat; injection usual, carburetors too; recognizable, near real size, a little exaggerated. Pictures only so far, waiting on
+the owner. `tools/engines/engine.gd` `make(id, name, values)` builds any of them as an object: layout, cylinders, bore (cm),
+cooling, fuel, feed, mount. All 380 mixes of the values (at one bore, two for a single) come out closed and on the ground.
+
+- Measured in bores, so a size is the same engine bigger or smaller. A single of 9 cm or more has open flywheels.
+- Triangles: 1,256 (small single), 1,588 (big), 2,724 (inline 4), 3,716 (flat 4), 3,140 (V8), 4,508 (V12); the most is 8,368.
+- The fuel's grade shows as a cap in its color and shape: blue round Standard, violet diamond Spec, green square Duty oil.
+- Not yet: moving pieces, a radiator for a water-cooled one on feet, a tank for more than one cylinder on feet.
