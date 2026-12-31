@@ -181,7 +181,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (`ObjectShape.seat_point`). Its keyed clips (keys over time for its pieces, steady between them) are made on the
   Clips page, a piece dragged in the view keying it at the playhead, and exported as animations in the `.glb`
   (`core/object_clips.gd`). All four steps are built. An object with a clip named "Open" opens and closes in the game
-  (`runtime/openable.gd`, `Openable`): one rule for doors, fridges and hatches; do not add another. A clip marked
+  (`runtime/openable.gd`, `Openable`): one rule for doors, fridges and hatches; do not add another. One with several, as a car's doors, has clips
+  "Open left" and "Open right", and `Openable` is told which. A clip marked
   "Runs by itself" is kept going (`runtime/running.gd`, `Running`); an object is put in another of its palettes by
   `runtime/object_palette.gd` (`ObjectPalette`), by the role in each material's extras, never by its name. A new game starts with a chair,
   a door (1 by 2 blocks), two windows, and a ladder, a fuel drum, pipes and a pump jack (`core/starter_works.gd`); after a
@@ -243,7 +244,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   makes the rest (`core/vehicle_shape.gd`, `VehicleShape`; its parts are of the kind "faces", never written to a file), as with engines. Wheels are always plain
   steelies. A change to how vehicles look is made in the rule, for every mix (`tests/test_vehicles.gd`), and `examples/Vehicles.chargame` made again if the
   values change (`tools/vehicles/make_game.gd`). In the game, Godot's own `VehicleBody3D` (`runtime/road_vehicle.gd`; `tests/test_vehicle_drive.gd` drives the five). Made on
-  the Vehicles tab, the outline dragged by its dots. Four steps; two are built (not yet: doors, driving pose and hands; bolted-on things).
+  the Vehicles tab, the outline dragged by its dots. How people sit in
+  them is one rule for every body and seat (`ObjectShape.sitting`); who is in one, and the driver's hands, is `runtime/cockpit.gd` (`Cockpit`), which has `runtime/object_crew.gd` (`ObjectCrew`) in
+  common with `MountedGun`. Four steps; three are built (not yet: a hitch and bolted-on things).
 - **A normal written to a `.glb` goes through `ObjectGlb.level`**: a hair off straight up, Godot loads it pointing sideways.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called

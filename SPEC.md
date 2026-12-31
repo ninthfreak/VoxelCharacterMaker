@@ -1580,7 +1580,8 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   open can be opened and closed in the game: a door, a fridge, a hatch. `Openable.set_open(door, true)` plays it forward,
   `false` backward, from wherever it is; a third argument does it at once, for a saved game being loaded; `is_open(door)`
   says which it is (or is on its way to), and is what the game saves; `toggle(door)`. Godot's own `AnimationPlayer`, the one
-  in the `.glb`, does the moving and says when it is done. The game's: who may open it, saving it, and what blocks the way (a
+  in the `.glb`, does the moving and says when it is done. An object that opens in more than one place has a clip for each,
+  "Open left" and "Open right" (a car's doors), and the last argument says which: `set_open(car, true, false, "left")`. The game's: who may open it, saving it, and what blocks the way (a
   collider under the piece's node moves with it).
 - **What runs by itself** (`runtime/running.gd`, `Running`; owner, 2026-12: "we need the pump jack to have movement"; file
   version 51): one clip of an object can be marked **Runs by itself**; it loops. The game calls `Running.start(node, facts)`
@@ -2078,9 +2079,9 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
 
 ### 7.17 Vehicles (owner, 2026-12-31)
 
-"They'll be a major part of the game, and need their own treatment in the editor." Built in four steps; **the first two are built**: the rule, five
-vehicles as files, export, and Godot's own vehicle to drive them by; and the Vehicles tab (section 8). Step 3: doors that open, steering wheels,
-dashboards, the low cars' driving pose, hands on the wheel. Step 4: a hitch, and things from the Objects tab bolted on.
+"They'll be a major part of the game, and need their own treatment in the editor." Built in four steps; **the first three are built**: the rule, five
+vehicles as files, export, and Godot's own vehicle to drive them by; the Vehicles tab (section 8); and doors that open, dashboards, steering wheels
+and people in their seats. Step 4: a hitch, and things from the Objects tab bolted on.
 
 - **Body on frame** (owner). Four frames: tiny (two seats), small, medium, large. A frame sets how far apart the axles are (2.0, 2.5, 2.8, 3.9 m), how
   wide it is, the biggest engine (medium; large takes a large one) and which wheels it takes. Weak kei cars are common in cities, and bad at the wild, with no
@@ -2097,14 +2098,25 @@ dashboards, the low cars' driving pose, hands on the wheel. Step 4: a hitch, and
     four of 8 cm; a taller one comes through it, and the tab says by how much.
 - **Wheels** are plain steelies (owner), five sizes for every frame: 60, 70, 80, 92, 104 cm; road or knobby tires, wide or not.
 - **Seats** go where the roof is, 77 cm apart at least: heads are up to 78 cm wide, with a bob. Where the roof is too low to sit upright under, the seats
-  lean back 17 degrees (the `.json` says so).
+  lean back 17 degrees. The `.json` says of each seat how far it leans and how far under it the floor is.
+- **Doors**: two, left and right, beside the front seats, each a piece hung at its front edge with its window, handle and mirror, and a clip of its own ("Open
+  left", "Open right": `Openable`, 65 degrees in half a second). Behind them is a real opening. A back row has no doors of its own.
+- **Dashboard and steering wheel**: made from the seats' height. The wheel is a piece that turns about its column: nearly upright and close in a low car,
+  flatter in a truck. It turns 1.3 degrees for one of the front wheels'.
+- **How people sit** is one rule for every body and seat (`ObjectShape.sitting`, no Python twin): the feet on the floor; the lower the seat, the higher the knees and
+  the further ahead the shins; looking ahead however far the seat leans; hands on the thighs, elbows clear of the door. On a seat too high for them short
+  legs hang. The driver's hands are on the wheel by the rule for a gun's grips (7.10, "Hands": `HeldItemShape.gripped`).
 - **Exported** as two files and a `.json`: `<id>-frame.glb` (rails, axles, tank, the four wheels as nodes, the engine mount, an empty node "Body") and
   `<id>-body.glb` (seats and exhausts as nodes), whose own place is that node. The `.json`'s `vehicle` has the weight, each wheel (radius, width, whether it steers or
   drives, how far its spring goes), the clearance, and boxes to bump into.
 - **In the game** (`runtime/road_vehicle.gd`, `RoadVehicle`, which the game copies in): `make` puts frame and body on Godot's own `VehicleBody3D` and
   `VehicleWheel3D`; nothing of ours runs each frame. `fits` says whether another vehicle's body goes on a frame: the same size, its arches clear of the
   wheels, its hood over the engine. A van's goes on the ute's; the muscle car's does not go on the truck's, though both are large. `drive` pushes, steers
-  and brakes. The engine goes in with `EngineMount`, people sit with `GameCharacter.sit_on`.
+  and brakes. The engine goes in with `EngineMount`.
+- **Who is in it** (`runtime/cockpit.gd`, `Cockpit`, on every car): `RoadVehicle.cockpit_of(car).take(who)` puts a character in the first free seat, the driver's
+  first, or at one by its name; `leave(who)`. `RoadVehicle.drive` turns the steering wheel with the front wheels, and the driver's hands go with it: the arms are
+  worked out ahead, on another thread, for the wheel every 15 degrees, and Godot blends between them. `Openable.set_open(car, true, false, "left")` opens a door.
+  Climbing in and out is the game's. What a gun's crew and a driver have in common is `runtime/object_crew.gd` (`ObjectCrew`).
 - **How it drives is the game's**: what power comes to at the wheels, gears, grip on sand, sound, damage. The weight is a guess by size, without the engine, to be
   revised.
 - `examples/Vehicles.chargame` has the five, with an engine each (`tools/vehicles/make_game.gd`): a kei car, a ute, a pony car, a muscle car, a truck.
@@ -2211,7 +2223,8 @@ Features (roughly in priority order):
   Body page the rest. **The body is shaped by hand**: on the Body page the outline's eight points are dots over the view (`editor/outline_handles.gd`), dragged
   from any side, easiest from the left or right; what is dragged stops where the heads, the wheels or the glass need the room, and says so by the pointer. A
   drag is one step to undo, and Esc gives it up. A choice that would do nothing (a spoiler on a bed) is grayed and says why. In the seats is the character
-  chosen, in the body and head of the bar, so any body can be tried in it; People and Bodywork can be hidden, the frame shown alone. The page says when the engine
+  chosen, in the body and head of the bar, so any body can be tried in it; its first row sits as in the
+  game, the driver's hands on the wheel. Under Show, People and Bodywork can be hidden, the frame shown alone, and the doors opened, to look in. The page says when the engine
   comes through the hood.
 - **Engines are made on the Engines tab** (`editor/workspaces/engines_workspace.gd`, `editor/engine_panel.gd`; 7.16): the list,
   then a row of buttons for each value, one click and one undo each; a choice that does not go with the others is grayed out and

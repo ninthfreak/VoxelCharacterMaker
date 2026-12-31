@@ -7409,3 +7409,22 @@ What it is: SPEC.md 8 and 7.17. Found on the way, by doing the job with the mous
 
 Weak spots: a heavy person's elbow comes through the kei's door by a hand's width (the driving pose is step 3); in the 3/4 view the dots, which are along the middle,
 look as if they were in the cabin; the exhaust and tank of the very shortest cars are close together.
+
+## Vehicles, step 3: doors, seats, hands on the wheel (2026-12-31)
+
+What it is: SPEC.md 7.17. How it came to be so:
+
+- **The kei is 3 cm wider on each side** (1.88 m), its cabin is as wide at the back as at the front, and its windows stand more upright: a heavy masculine person's
+  shoulder came 11 cm through the window before, and nothing of anybody does now. Heads are 77 cm apart at least, so nobody can sit further in.
+- **A narrow body's glass is further out** (6 cm in from the widest, not 8.5), the ute's too, for the same reason.
+- **The floor is 16 cm under a seat at most**: an average person's legs are 36 cm from hip to ankle, and hung in the air over the floor there was.
+- **The wheel is small and near** (17 cm from its middle to the rim, 25 to 34 cm ahead of the hips): arms are short. It turns 1.3 degrees for one of the front
+  wheels', not a real car's 15: hands that stay on the rim cannot do more than about 50.
+- **Every seat with no hands of its own failed in `MountedGun.take`** (a wrong type handed to `_fit`), a bug from step 3 of the guns that no gun has: found by the
+  passenger, mended in `ObjectCrew`.
+- **Cost**: `Cockpit.steer`, called by `RoadVehicle.drive`, 2.5 millionths of a second a call; nothing of ours runs each frame.
+
+Weak spots: at full turn in a low car a hand is off the rim, up to 3 cm on a heavy masculine person and 6 on a short one, and Godot's log warns of it; the drive shaft and gearbox are seen over the
+low cars' floor, with no tunnel over them; somebody holding an item on the lap in a low car holds it as on a chair, though the knees are higher; a short person's
+feet are 9 cm over the truck's floor.
+

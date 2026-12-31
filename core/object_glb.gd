@@ -66,7 +66,7 @@ static func scene_of(it: GarmentItem) -> Node3D:
 		var at := Vector3.ZERO if on.is_empty() else ObjectShape.pivot_of(it.pieces[ObjectShape.piece_index(it, on)])
 		var node := Node3D.new()
 		node.name = String(spot["name"])
-		node.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(spot["facing"]))),
+		node.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(float(spot["facing"]))) * Basis(Vector3.RIGHT, deg_to_rad(float(spot.get("lean", 0.0)))),
 			to_godot(ObjectShape.place_of(spot) - at))
 		parent.add_child(node)
 	var names := ItemPoints.outlet_names(it)
@@ -314,6 +314,10 @@ static func spots_of(it: GarmentItem) -> Array:
 		var facts := {"name": name, "kind": String(spot["kind"]), "on": on,
 			"path": name if on.is_empty() else String(paths[on]) + "/" + name,
 			"place": [_r(place.x), _r(place.y), _r(place.z)], "facing": _r(float(spot["facing"]))}
+		if spot.has("lean"):
+			facts["lean"] = _r(float(spot["lean"]))
+		if spot.has("floor"):
+			facts["floor"] = _r(float(spot["floor"]) * FigureAxes.UNIT)
 		if spot.has("hands"):
 			facts["hands"] = {"on": String(spot["hands"]["on"])}
 			for side: String in ["R", "L"]:

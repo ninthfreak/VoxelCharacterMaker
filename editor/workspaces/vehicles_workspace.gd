@@ -15,6 +15,7 @@ const BODY_PAGE := "Body"
 var held: ItemSelection = null
 var people := true
 var body := true
+var doors := false                       ## they stand open
 ## What the view shows: the floor, and on it the vehicle, its engine and who is in it.
 var stand: Node3D = null
 var shell: Node3D = null
@@ -88,6 +89,19 @@ func set_people(on: bool) -> void:
 func set_body(on: bool) -> void:
 	body = on
 	rebuild()
+
+
+func set_doors(on: bool) -> void:
+	doors = on
+	_open_doors(false)
+	rebuild()
+
+
+## As the game opens them.
+func _open_doors(at_once: bool) -> void:
+	if shell != null:
+		for part: String in ["left", "right"]:
+			Openable.set_open(shell, doors, at_once, part)
 
 
 # ----------------------------------------------------------------------------------------------- the dots ---
@@ -197,6 +211,7 @@ func _show_shell(it: GarmentItem) -> void:
 		return
 	shell = EngineLook.painted(ObjectGlb.scene_of(it) if whole else ObjectGlb.half_scene_of(it, VehicleShape.OF_FRAME), it, held.palette)
 	stand.add_child(shell)
+	_open_doors(true)
 
 
 func _show_motor(it: GarmentItem) -> void:
@@ -232,18 +247,20 @@ func _show_people(it: GarmentItem) -> void:
 	_drop_riders(seats.size() if _sitter != null else 0)
 	if _sitter == null:
 		return
-	var leans := it != null and bool(VehicleShape.seats_of(it.vehicle)["low"])
 	for i in seats.size():
 		if i >= riders.size():
 			var rig := LowpolyRig.new()
 			stand.add_child(rig)
 			rig.build(_sitter)
 			riders.append(rig)
-		var pose := Poses.get_pose(Poses.SITTING).duplicate()
-		if leans:
-			pose["head"] = Vector3(4.0 - VehicleShape.LEAN, 0, 0)          # looking ahead, not up
+		var lean := float(seats[i].get("lean", 0.0))
+		var pose := ObjectShape.sitting(_sitter, float(seats[i].get("floor", 0.0)), lean)
+		if seats[i].has("hands"):                             # the driver's, on the wheel
+			var place := ObjectShape.grip_place(it, _sitter, seats[i])
+			place["up"] = -lean
+			pose.merge(HeldItemShape.gripped(_sitter, [place], LowpolyPose.transforms(pose, _sitter.parts, _sitter.head_scale)["chest"], false)[0]["pose"], true)
 		(riders[i] as LowpolyRig).apply_pose_values(pose)
-		riders[i].transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(VehicleShape.LEAN if leans else 0.0)),
+		riders[i].transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(lean)),
 			ObjectGlb.to_godot(ObjectShape.place_of(seats[i]))).translated_local(-ObjectShape.seat_point(_sitter))
 
 

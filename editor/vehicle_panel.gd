@@ -19,7 +19,10 @@ const EMPTY_TIP := "The game puts an engine in it."
 const ENGINE_TIP := "The engine it comes with. It is the Engines tab's own: change it there, and it changes here."
 const PALETTE_TIP := "Which of the engine's palettes it is in here."
 const PEOPLE_TIP := "Who sits in it here: the character, body and head chosen above the view."
-const BODY_TIP := "Hidden: the frame alone, with its wheels and engine. On the Body page the body is always shown."
+const BODY_TIP := "Off: the frame alone, with its wheels and engine. On the Body page the body is always shown."
+
+const DOORS_TIP := "Only here, to look in. In the game each of the two doors is opened by itself."
+const NO_DOORS := "The bodywork is hidden, and its doors with it."
 
 ## Each row: the value, its name on the tab, its buttons' words, and its tip.
 const FRAME_ROWS := [
@@ -50,8 +53,9 @@ var _engine: OptionButton = null
 var _palette: OptionButton = null
 var _facts: Label = null
 var _under: Label = null
-var _people: Array[Button] = []
-var _body: Array[Button] = []
+var _people: Button = null
+var _body: Button = null
+var _doors: Button = null
 
 
 func tab() -> VehiclesWorkspace:
@@ -82,8 +86,11 @@ func _build() -> void:
 	_palette.item_selected.connect(func(_i: int) -> void: set_engine("palette", Workspace.option_value(_palette)))
 	_under = hint(self, "")
 	_facts = hint(self, NONE_CHOSEN)
-	_people = _choices("People", ["Shown", "Hidden"], PEOPLE_TIP, func(index: int) -> void: tab().set_people(index == 0))
-	_body = _choices("Bodywork", ["Shown", "Hidden"], BODY_TIP, func(index: int) -> void: tab().set_body(index == 0))
+	var shows := HFlowContainer.new()
+	_people = _switch(shows, "People", PEOPLE_TIP, func(on: bool) -> void: tab().set_people(on))
+	_body = _switch(shows, "Bodywork", BODY_TIP, func(on: bool) -> void: tab().set_body(on))
+	_doors = _switch(shows, "Doors open", DOORS_TIP, func(on: bool) -> void: tab().set_doors(on))
+	labeled(self, "Show", shows)
 
 
 ## What a row's buttons stand for, in their order.
@@ -111,6 +118,19 @@ func _choices(text: String, labels: Array, tip: String, on_pick: Callable) -> Ar
 		out.append(b)
 	labeled(self, text, flow)
 	return out
+
+
+## One thing the view shows or not: the tab's own, nothing of the vehicle's.
+func _switch(row: Container, text: String, tip: String, on_pick: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.toggle_mode = true
+	b.tooltip_text = tip
+	b.toggled.connect(func(on: bool) -> void:
+		on_pick.call(on)
+		refresh())
+	row.add_child(b)
+	return b
 
 
 # ------------------------------------------------------------------------------------------------- edits ---
@@ -200,9 +220,11 @@ func _show_frame(it: GarmentItem, engine: GarmentItem) -> void:
 	_palette.disabled = engine == null
 	_palette.tooltip_text = PALETTE_TIP if engine != null else (NONE_CHOSEN if it == null else "Choose an engine first.")
 	_facts.text = NONE_CHOSEN if it == null else facts_said(it)
-	for i in 2:
-		_people[i].set_pressed_no_signal(tab().people == (i == 0))
-		_body[i].set_pressed_no_signal(tab().body == (i == 0))
+	_people.set_pressed_no_signal(tab().people)
+	_body.set_pressed_no_signal(tab().body)
+	_doors.set_pressed_no_signal(tab().doors)
+	_doors.disabled = not tab().body
+	_doors.tooltip_text = DOORS_TIP if tab().body else NO_DOORS
 
 
 ## Why a value is not to be had with the others; "" if it is.

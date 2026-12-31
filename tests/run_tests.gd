@@ -63,7 +63,7 @@ func _initialize() -> void:
 	TestObjects.run(_report)
 	TestEngines.run(_report)
 	TestEngines.run_linked(_report)
-	TestVehicles.run(_report)
+	TestVehicles.run(_report, _library)
 	TestLights.run(_report, _library)
 	TestSweepSign.run(_report)
 	TestStaticSign.run(_report)

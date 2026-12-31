@@ -50,6 +50,7 @@ func _go() -> void:
 		root.add_child(car)
 		car.position.x = 12.0 * cars.size()
 		cars[id] = [car, facts]
+	await _aboard(cars)
 	await _wait(120)
 	for id: String in cars:
 		var car: VehicleBody3D = cars[id][0]
@@ -83,6 +84,59 @@ func _go() -> void:
 		_check(car.linear_velocity.length() < 0.2, "%s: stops" % game.item(id).name, str(car.linear_velocity.length()))
 	print("%d failed" % _failed)
 	quit(0 if _failed == 0 else 1)
+
+
+## Two people get in each, by a door that opens and shuts; the driver's hands turn with the wheel, and stay on while it drives.
+func _aboard(cars: Dictionary) -> void:
+	var people := GameFile.create_default()
+	for id: String in cars:
+		var car: VehicleBody3D = cars[id][0]
+		var cockpit := RoadVehicle.cockpit_of(car)
+		var two: Array[GameCharacter] = []
+		for i in 2:
+			var who := GameCharacter.new()
+			root.add_child(who)
+			who.setup(people, "villager")
+			who.definition.body_id = ["female_average", "male_heavy"][i]
+			who.wear(who.definition.worn)
+			two.append(who)
+			_check(cockpit.take(who), "%s: %s gets in" % [id, ["a driver", "a passenger"][i]])
+		_check(cockpit.at_spot("Driver") == two[0] and cockpit.at_spot("Passenger") == two[1], "%s: the driver's seat first" % id)
+		Openable.set_open(car, true, false, "left")
+		Openable.set_open(car, true, false, "right")
+		await _wait(60)
+		var left := car.find_child("Door left", true, false) as Node3D
+		var right := car.find_child("Door right", true, false) as Node3D
+		_check(left.rotation_degrees.y < -60.0 and right.rotation_degrees.y > 60.0, "%s: both doors open at once" % id, "%s %s" % [left.rotation_degrees, right.rotation_degrees])
+		Openable.set_open(car, false, false, "left")
+		await _wait(60)
+		_check(absf(left.rotation_degrees.y) < 0.1 and right.rotation_degrees.y > 60.0 and not Openable.is_open(car, "left") and Openable.is_open(car, "right"),
+			"%s: and one shuts by itself" % id)
+		Openable.set_open(car, false, true, "right")
+		_check(absf(right.rotation_degrees.y) < 0.1, "%s: or at once" % id)
+		_check(two[0].gripping and not two[1].gripping, "%s: the driver's hands are on the wheel" % id)
+		var worst := 0.0
+		for right_turn: float in [0.0, 12.0, -20.0, 35.0, -35.0]:
+			cockpit.steer(right_turn)
+			two[0].animator.advance(0.0)
+			worst = maxf(worst, _palms(cockpit, two[0]))
+		_check(worst < 0.03, "%s: they turn with it, to 3 cm" % id, "%.1f cm" % (100.0 * worst))
+		cockpit.steer(0.0)
+
+
+## How far (meters) the worse palm is from its place on the wheel, as drawn.
+func _palms(cockpit: Cockpit, who: GameCharacter) -> float:
+	var hands: Dictionary = cockpit._crew[who]["spot"]["hands"]
+	var figure := who.rig.body_figure()
+	var skeleton := who.rig.skeleton
+	var worst := 0.0
+	for side: String in ["R", "L"]:
+		var bone := skeleton.find_bone("hand_" + side)
+		var palm := skeleton.global_transform * skeleton.get_bone_global_pose(bone) \
+			* (skeleton.get_bone_global_rest(bone).affine_inverse() * FigureAxes.point_to_godot(Vec64.to_vector3(HeldItemShape.palm(figure, side))))
+		var grip := cockpit._node(hands["on"]).global_transform * (ObjectCrew._v(hands[side]["place"]) - ObjectCrew._v(cockpit._pieces[hands["on"]]["pivot"]))
+		worst = maxf(worst, palm.distance_to(grip))
+	return worst
 
 
 func _load(name: String) -> Node3D:

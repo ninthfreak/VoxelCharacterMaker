@@ -9,7 +9,8 @@ const OUT := "user://test_vehicles"
 const MIXES := 160
 
 
-static func run(t: TestReport) -> void:
+static func run(t: TestReport, library: LowpolyLibrary) -> void:
+	_inside(t, library)
 	t.group("vehicles: made from a few values and an outline")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -171,13 +172,48 @@ static func _wrong(it: GarmentItem) -> String:
 	var seats := VehicleShape.seats_of(it.vehicle)
 	if minf(at["roof_front"].y, at["roof_back"].y) - float(seats["y"]) < VehicleShape.LOW_HEAD - 0.001:
 		return "a head through the roof"
-	if it.spots.size() != 2 * int(seats["rows"]) or it.pieces.size() != 4 or it.outlets.is_empty() or it.engines.size() != 1:
+	if it.spots.size() != 2 * int(seats["rows"]) or it.pieces.size() != 7 or it.clips.size() != 2 or it.outlets.is_empty() or it.engines.size() != 1:
 		return "seats, wheels, an exhaust or its mount missing"
 	var facts := ObjectGlb.facts_of(it)
 	return "" if RoadVehicle.fits(facts, facts) else "its wheels touch its arches"
 
 
 ## The tab, as a person uses it: at the app's own window size, with the mouse.
+## Doors, seats, hands: on two bodies, in each of the five.
+static func _inside(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("vehicles: doors, and people in their seats")
+	for id: String in VehicleShape.STOCK:
+		var it := VehicleShape.stock(id, id, id)
+		var names: Array = it.pieces.map(func(piece: Dictionary) -> String: return piece["name"])
+		var opened := true
+		for i in 2:
+			var piece: Dictionary = it.pieces[names.find(VehicleShape.DOOR_NAMES[i])]
+			var side := 1.0 if i == 0 else -1.0
+			var back := ObjectShape.moved(it, String(piece["name"]), ObjectClips.values_at(it, it.clips[i], VehicleShape.DOOR_TIME)) * (ObjectShape.pivot_of(piece) + Vector3(0, 12, 0))
+			opened = opened and (back.x - ObjectShape.pivot_of(piece).x) * side > 10.0
+		t.check(opened, "%s: each door swings out, on its own side" % it.name)
+		for body: String in ["female_average", "male_heavy"]:
+			var f := LowpolyFigure.make(library, body, "round", GameColors.SKIN_MID)
+			var spot: Dictionary = it.spots[0]
+			var lean := float(spot.get("lean", 0.0))
+			var pose := ObjectShape.sitting(f, float(spot["floor"]), lean)
+			var told := LowpolyPose.transforms(pose, f.parts, f.head_scale)
+			var worst := 0.0
+			for angle: float in [0.0, Cockpit.MOST * VehicleShape.WHEEL_TURNS]:
+				var place := ObjectShape.grip_place(it, f, spot, {VehicleShape.STEERING: angle})
+				place["up"] = -lean
+				worst = maxf(worst, HeldItemShape.gripped(f, [place], told["chest"], false)[0]["miss"])
+			t.check(worst * FigureAxes.UNIT < 0.03, "%s, %s: both hands on the wheel, straight and at full turn, to 3 cm" % [it.name, body], "%.1f cm" % (100.0 * worst * FigureAxes.UNIT))
+			var foot := 1e9
+			var seat := FigureAxes.godot_to_point(ObjectShape.seat_point(f))
+			for poly: Dictionary in f.polygons:
+				if String(poly["part"]) in ["foot_L", "foot_R"]:
+					for c: int in poly["corners"]:
+						var at := Vec64.to_vector3(LowpolyPose.bend(told, f.point64(c), f.weights[c])) - seat
+						foot = minf(foot, at.z * cos(deg_to_rad(lean)) - at.y * sin(deg_to_rad(lean)))
+			t.check(absf(foot + float(spot["floor"])) * FigureAxes.UNIT < 0.03, "%s, %s: feet on the floor, to 3 cm" % [it.name, body], "%.1f cm" % (100.0 * (foot + float(spot["floor"])) * FigureAxes.UNIT))
+
+
 static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("editor: Vehicles -- a vehicle made with clicks, and its body with drags")
 	TestEditor._fresh(ed)
@@ -203,7 +239,7 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	for key in frame._rows:
 		for b in frame._rows[key]:
 			reach = reach and TestArchetypeEditor._reachable(ed, b)
-	t.check(reach and TestArchetypeEditor._reachable(ed, frame._engine) and TestArchetypeEditor._reachable(ed, frame._body[1]),
+	t.check(reach and TestArchetypeEditor._reachable(ed, frame._engine) and TestArchetypeEditor._reachable(ed, frame._doors),
 		"every control of the page is in the app's own window, with nothing to scroll to")
 	t.check((frame._rows["front_wheels"][2] as Button).disabled and (frame._rows["front_wheels"][2] as Button).tooltip_text == "The tiny frame takes wheels of 60 or 70 cm.",
 		"a wheel too big for the frame is grayed, and says why", (frame._rows["front_wheels"][2] as Button).tooltip_text)
@@ -211,6 +247,18 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(tab.held.item().vehicle["front_wheels"] == 70 and ed.history.undo_label() == "Set front wheels of Kei car to 70 cm", "a click: the next size of wheel, one undo step")
 	ed.undo()
 	t.check(tab.held.item().vehicle["front_wheels"] == 60 and (frame._rows["front_wheels"][0] as Button).button_pressed, "undo takes it back")
+
+	# who is in it, and its doors
+	t.check(String(tab.held.item().spots[0]["name"]) == "Driver" and (tab.riders[0] as LowpolyRig).current_pose().has("hand_L")
+		and not (tab.riders[1] as LowpolyRig).current_pose().has("hand_L"), "the driver's hands are on the wheel, the passenger's are not")
+	_click(ed, frame._doors)
+	t.check(tab.doors and Openable.is_open(tab.shell, "left") and Openable.is_open(tab.shell, "right"),
+		"Doors open, and both are; it is only how it is looked at")
+	_click(ed, frame._body)
+	t.check(frame._doors.disabled and frame._doors.tooltip_text == VehiclePanel.NO_DOORS, "with the bodywork hidden they are grayed, and say why")
+	_click(ed, frame._body)
+	t.check(Openable.is_open(tab.shell, "left") and absf((tab.shell.find_child("Door left", true, false) as Node3D).rotation_degrees.y) > 60.0, "shown again, they still stand open")
+	_click(ed, frame._doors)
 
 	# engines: put in from the menu; one too big cannot be
 	for one: Array in [["small_one", {"layout": "inline", "cylinders": 3, "bore": 6.5, "mount": "bare"}], ["big_one", {"layout": "vee", "cylinders": 12, "bore": 13.0, "mount": "bare"}]]:
@@ -292,12 +340,12 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	# only to see it here
 	steps = ed.history._entries.size()
 	var whole := tab.shell.find_children("*", "MeshInstance3D", true, false).size()
-	_click(ed, frame._body[1])
-	_click(ed, frame._people[1])
+	_click(ed, frame._body)
+	_click(ed, frame._people)
 	t.check(tab.riders.is_empty() and tab.shell.find_child("Driver", true, false) == null and whole > 0 and ed.history._entries.size() == steps,
 		"Body and People hidden: the frame alone, which is no edit")
-	_click(ed, frame._body[0])
-	_click(ed, frame._people[0])
+	_click(ed, frame._body)
+	_click(ed, frame._people)
 	var body_was := tab._sitter.body_id
 	ed.body_id = "female_slim"
 	tab.body_chosen()

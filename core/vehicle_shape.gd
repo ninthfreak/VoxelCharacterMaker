@@ -20,7 +20,7 @@ const FRAMES: Array[String] = ["tiny", "small", "medium", "large"]
 const FRAME_LABELS: Array[String] = ["Tiny", "Small", "Medium", "Large"]
 ## Meters: between the axles, half the body's width, from the middle to each rail; the biggest engine; the wheels it takes, cm; kg.
 const FRAME := {
-	"tiny": {"base": 2.0, "half": 0.91, "rails": 0.38, "engine": "medium", "wheels": [60, 70], "kg": 300.0},
+	"tiny": {"base": 2.0, "half": 0.94, "rails": 0.38, "engine": "medium", "wheels": [60, 70], "kg": 300.0},
 	"small": {"base": 2.5, "half": 0.95, "rails": 0.42, "engine": "medium", "wheels": [60, 70, 80, 92], "kg": 550.0},
 	"medium": {"base": 2.8, "half": 1.05, "rails": 0.45, "engine": "medium", "wheels": [70, 80, 92], "kg": 650.0},
 	"large": {"base": 3.9, "half": 1.22, "rails": 0.5, "engine": "large", "wheels": [80, 92, 104], "kg": 1400.0},
@@ -41,10 +41,24 @@ const LOW_HEAD := 1.32                  ## the same, leaning back
 const LEAN := 17.0                      ## how far a low seat leans back, in degrees
 const FLOOR := 0.04                     ## the floor over the middle of the frame
 const DEEP := 0.42                      ## how far in a wheel arch goes
-const MADE: Array[String] = ["parts", "pieces", "outlets", "spots", "blocks_size"]
+const MADE: Array[String] = ["parts", "pieces", "clips", "outlets", "spots", "blocks_size"]
 const OF_FRAME := "frame"               ## a part's "of": what it is written with
 const OF_BODY := "body"
 const WHEEL_NAMES: Array[String] = ["Wheel front left", "Wheel front right", "Wheel rear left", "Wheel rear right"]
+## The steering wheel for the lowest seat and for the highest: how far its face points up (degrees); how far its middle is over the
+## seat, and ahead of the hips (meters). And from its middle to its rim.
+const WHEEL_TIPS: Array[float] = [22.0, 50.0]
+const WHEEL_UP: Array[float] = [0.45, 0.4]
+const WHEEL_AHEAD: Array[float] = [0.245, 0.34]
+const WHEEL_WIDE := 0.167
+const WHEEL_TURNS := 1.3                ## degrees it turns for one of the front wheels'
+const DOOR_NAMES: Array[String] = ["Door left", "Door right"]
+const DOOR_CLIPS: Array[String] = ["Open left", "Open right"]          ## Openable: set_open(body, true, false, "left")
+const DOOR_OPENS := 65.0                ## degrees
+const DOOR_TIME := 0.5
+const DOOR_FOOT := 0.07                 ## how far it ends over the body's foot
+const STEERING := "Steering wheel"
+const _DOORS := "doors"                 ## (while it is made: the left one or the right one, whichever side a face is on)
 const PAINT := {"paint": "flame 3", "stripe": "warm gray 1", "roof": "flame 3", "trim": "sage 1", "bright": "cool gray 3", "glass": "blue 5",
 	"lamp": "olive 5", "tail lamp": "red 2", "inside": "warm gray 2", "seat": "brown 1", "frame": "warm gray 2", "metal": "cool gray 2",
 	"wheel": "cool gray 3", "tire": "warm gray 1", "tank": "blue 3"}
@@ -105,6 +119,8 @@ var _tuck := 0.07
 var _faces := {}                        ## [of, piece, role] -> its polygons
 var _of := OF_FRAME
 var _piece := ""
+var _cab: Array = []                    ## the cabin's hole in the body, as in `_wells`
+var _doorway := PackedVector2Array()    ## a door below its window, seen from the side: (s, y)
 
 
 static func make(id: String, name: String, raw: Dictionary = STOCK["kei"]) -> GarmentItem:
@@ -295,7 +311,7 @@ static func settled(values: Dictionary) -> Dictionary:
 	return out
 
 
-## Where the seats are: {"rows", "s": the front row's, "y": over the frame, "x", "low": whether they lean back}.
+## Where the seats are: {"rows", "s": the front row's, "y": over the frame, "floor": the cabin's, "x", "low": whether they lean back}.
 static func seats_of(values: Dictionary) -> Dictionary:
 	var at := settled(values)
 	var roof: float = minf(at["roof_front"].y, at["roof_back"].y)
@@ -303,10 +319,12 @@ static func seats_of(values: Dictionary) -> Dictionary:
 	var two: bool = int(values["rows"]) == 2 and long >= MIN_FOR_TWO
 	var y := roof - HEAD
 	var low := y < FLOOR + 0.2
+	var sits := maxf(FLOOR + 0.08, roof - LOW_HEAD) if low else minf(y, FLOOR + 0.42)
 	return {"rows": 2 if two else 1, "s": at["roof_front"].x + (0.28 if two else clampf(0.42 * long, 0.28, 0.6)), "low": low,
-		"y": maxf(FLOOR + 0.08, roof - LOW_HEAD) if low else minf(y, FLOOR + 0.42), "x": SIDE_BY_SIDE + 0.7 * maxf(0.0, float(FRAME[values["frame"]]["half"]) - 1.05)}
+		"y": sits, "floor": maxf(FLOOR, sits - SEAT_HIGH), "x": SIDE_BY_SIDE + 0.7 * maxf(0.0, float(FRAME[values["frame"]]["half"]) - 1.05)}
 
 
+const SEAT_HIGH := 0.16                 ## over the floor, at most: an average person's feet are on it
 const MIN_FOR_TWO := 1.15               ## the roof's length two rows of seats need
 const SIDE_BY_SIDE := 0.385             ## from the middle to a seat: heads are up to 78 cm wide
 const ROW := 0.9                        ## from one row to the next
@@ -364,17 +382,22 @@ func _make(item: GarmentItem) -> void:
 	r = [0.005 * float(v["front_wheels"]), 0.005 * float(v["rear_wheels"])]
 	var flat: bool = v["back"] == "flatbed"
 	ends_at = p["deck"].x + 0.02 if flat else p["tail"].x
+	it.clips.clear()
 	arches = [[0.0, r[0], arch_radius(r[0])]]
 	if not flat:
 		arches.append([base, r[1], arch_radius(r[1])])
 	_lines()
+	_doorway = _door_outline()
 	_of = OF_FRAME
 	_frame()
 	for i in 4:
 		_wheel(i)
 	_of = OF_BODY
 	_body()
+	_doors()
 	_cabin()
+	_dash()
+	_steering()
 	_front()
 	_rear()
 	_trim()
@@ -425,8 +448,20 @@ func _face(role: String, corners: Array, out: Vector3) -> void:
 ## The same on both sides of the middle: `corners` on the +x side.
 func _pair(role: String, corners: Array, out: Vector3) -> void:
 	const OVER := Vector3(-1, 1, 1)
+	var was := _on_door(1.0)
 	_face(role, corners, out)
+	_piece = was
+	_on_door(-1.0)
 	_face(role, corners.map(func(c: Vector3) -> Vector3: return c * OVER), out * OVER)
+	_piece = was
+
+
+## What is made for the doors, on the +x side (1) or the other, is the left door's or the right one's. What _piece was.
+func _on_door(side: float) -> String:
+	var was := _piece
+	if _piece == _DOORS:
+		_piece = DOOR_NAMES[0 if side > 0.0 else 1]
+	return was
 
 
 ## A block: its middle, its size, tipped back by so many degrees, its top this much of its foot.
@@ -444,7 +479,9 @@ func _box(role: String, middle: Vector3, size: Vector3, tip: float = 0.0, top :=
 
 func _boxes(role: String, middle: Vector3, size: Vector3, tip: float = 0.0, top := Vector2.ONE) -> void:
 	for x: float in [middle.x, -middle.x]:
+		var was := _on_door(x)
 		_box(role, Vector3(x, middle.y, middle.z), size, tip, top)
+		_piece = was
 
 
 ## Round about an axis: rings of [how far along, radius], and the role of what is between each two.
@@ -605,10 +642,12 @@ func _lines() -> void:
 		_plan.append_array([[0.45 * base, half - 0.08], [base - 0.1, half]])
 	if flat:
 		_plan.append([ends_at, half])
+	elif p["deck"].x > ends_at - 0.3:                       # a cabin to the very back stays wide: for shoulders
+		_plan.append_array([[ends_at - 0.2, half], [ends_at - 0.05, half - 0.02], [ends_at, half - 0.09]])
 	else:
 		_plan.append_array([[ends_at - 0.45, half], [ends_at - 0.14, half - 0.05], [ends_at, half - 0.12]])
 	_plan.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	_inset = 0.13 if hips else 0.085
+	_inset = 0.13 if hips else 0.06 if half < 1.0 else 0.085          # a narrow body's glass is as far out as it goes: for shoulders
 	_tuck = 0.09 if hips else 0.07
 	_shoulder = []
 	var at: Array[float] = []
@@ -676,7 +715,7 @@ func _arch(a: Array, more: float = 0.0) -> PackedVector2Array:
 
 ## Some of the body's sides, both, less the wheel arches: what is in `want` (empty: all of them), less what is in `less`; this
 ## far out from them.
-func _side(role: String, want := PackedVector2Array(), out: float = 0.0, less := PackedVector2Array()) -> void:
+func _side(role: String, want := PackedVector2Array(), out: float = 0.0, less: Array = []) -> void:
 	var at := _stations()
 	for i in at.size() - 1:
 		var r0 := _ring(at[i])
@@ -684,7 +723,7 @@ func _side(role: String, want := PackedVector2Array(), out: float = 0.0, less :=
 		for k in 2:
 			var band := PackedVector2Array([Vector2(at[i], r0[k].y), Vector2(at[i + 1], r1[k].y), Vector2(at[i + 1], r1[k + 1].y), Vector2(at[i], r0[k + 1].y)])
 			var left: Array = [band] if want.is_empty() else Geometry2D.intersect_polygons(band, want)
-			for cut: PackedVector2Array in arches.map(_arch) + ([less] if not less.is_empty() else []):
+			for cut: PackedVector2Array in arches.map(_arch) + less:
 				var next: Array = []
 				for q: PackedVector2Array in left:
 					next.append_array(Geometry2D.clip_polygons(q, cut))
@@ -719,14 +758,29 @@ func _wells() -> Array:
 		to = minf(to, last + 0.42)
 	elif v["back"] == "closed":
 		to = minf(to, last + 0.9)
-	out.append([p["cowl"].x + 0.3, to, _cabin_halves().min() - 0.05, rail + FLOOR, "inside"])
+	out.append([p["cowl"].x + 0.3, to, _cabin_halves().min() - 0.03, rail + float(seats["floor"]), "inside"])
 	if v["back"] == "bed":
 		out.append([p["deck"].x + 0.07, p["tail"].x - 0.08, half - 0.15, rail + bed_floor(v), "inside"])
-	for well: Array in out:                               # never wider than the body is there
-		for s in _stations([well[0], well[1]]):
-			if s >= well[0] - 0.001 and s <= well[1] + 0.001:
+	for well: Array in out:                               # never wider than the body is there; the cabin's goes on under the dashboard
+		var from: float = minf(_foot_at(), _door()[0]) if well == out[_cab_in(out)] else well[0]
+		for s in _stations([from, well[1]]):
+			if s >= from - 0.001 and s <= well[1] + 0.001:
 				well[2] = minf(well[2], _ring(s)[2].x - 0.03)
 	return out
+
+
+func _cab_in(wells: Array) -> int:
+	return 1 if v["hood"] == "open" and v["frame"] != "tiny" else 0
+
+
+## Where the room for the feet ends, under the dashboard: behind the engine.
+func _foot_at() -> float:
+	return p["cowl"].x + 0.02 if v["frame"] == "tiny" else clampf(_shaft_end().z + 0.03, p["cowl"].x + 0.02, p["cowl"].x + 0.28)
+
+
+## How low the dashboard comes.
+func _dash_foot() -> float:
+	return maxf(rail + float(seats_of(v)["floor"]) + 0.3, _on(_top, p["cowl"].x + 0.3) - 0.27)
 
 
 ## Half the cabin's width at its foot, at the cowl and at the deck: as wide as the body lets it be all the way between them.
@@ -742,18 +796,25 @@ func _cabin_halves() -> Array[float]:
 func _body() -> void:
 	var foot: float = rail + p["sill"].y
 	var deep: float = p["cowl"].y - p["sill"].y
+	var band := PackedVector2Array()
 	if v["stripe"] == "band":
-		var band := _strip(-9.0, 12.0, foot + 0.42 * deep, foot + 0.55 * deep)
-		_side("paint", PackedVector2Array(), 0.0, band)
-		_side("stripe", band)
+		band = _strip(-9.0, 12.0, foot + 0.42 * deep, foot + 0.55 * deep)
 	elif v["stripe"] == "low":
-		var band := _strip(0.0, base if v["back"] != "flatbed" else 12.0, foot + 0.1 * deep, foot + 0.17 * deep)
-		_side("paint", PackedVector2Array(), 0.0, band)
-		_side("stripe", band)
-	else:
-		_side("paint")
+		band = _strip(0.0, base if v["back"] != "flatbed" else 12.0, foot + 0.1 * deep, foot + 0.17 * deep)
+	var door := _door()
+	var doorway := _strip(door[0], door[1], foot + DOOR_FOOT, 9.0)
+	for on: String in ["", _DOORS]:
+		_piece = on
+		var want := doorway if on == _DOORS else PackedVector2Array()
+		var less := [] if on == _DOORS else [doorway]
+		_side("paint", want, 0.0, less + ([band] if not band.is_empty() else []))
+		if not band.is_empty():
+			for some: PackedVector2Array in [band] if want.is_empty() else Geometry2D.intersect_polygons(band, want):
+				_side("stripe", some, 0.0, less)
+	_piece = ""
 	var wells := _wells()
-	var cuts := [p["cowl"].x, p["deck"].x]
+	_cab = wells[_cab_in(wells)]
+	var cuts := [p["cowl"].x, p["deck"].x, door[0], door[1]]
 	for well: Array in wells:
 		cuts.append_array([well[0], well[1]])
 	var at := _stations(cuts)
@@ -767,7 +828,16 @@ func _body() -> void:
 			if mid > well[0] and mid < well[1]:
 				hole = well[2]
 		if hole > 0.0:
+			if mid > door[0] and mid < door[1]:
+				_piece = _DOORS
 			_pair(role, [Vector3(hole, r0[2].y, at[i]), Vector3(r0[2].x, r0[2].y, at[i]), Vector3(r1[2].x, r1[2].y, at[i + 1]), Vector3(hole, r1[2].y, at[i + 1])], Vector3.UP)
+			_piece = ""
+		elif mid > door[0] and mid < door[1]:                 # the dashboard's top, between the doors
+			var x: float = _cab[2]
+			_face(role, [Vector3(-x, r0[2].y, at[i]), Vector3(x, r0[2].y, at[i]), Vector3(x, r1[2].y, at[i + 1]), Vector3(-x, r1[2].y, at[i + 1])], Vector3.UP)
+			_piece = _DOORS
+			_pair(role, [Vector3(x, r0[2].y, at[i]), Vector3(r0[2].x, r0[2].y, at[i]), Vector3(r1[2].x, r1[2].y, at[i + 1]), Vector3(x, r1[2].y, at[i + 1])], Vector3.UP)
+			_piece = ""
 		else:
 			_face(role, [Vector3(-r0[2].x, r0[2].y, at[i]), Vector3(r0[2].x, r0[2].y, at[i]), Vector3(r1[2].x, r1[2].y, at[i + 1]), Vector3(-r1[2].x, r1[2].y, at[i + 1])], Vector3.UP)
 	at = _stations()
@@ -783,9 +853,109 @@ func _body() -> void:
 		_face("paint", [Vector3(q[0].x, q[0].y, end[0]), Vector3(q[1].x, q[1].y, end[0]), Vector3(q[2].x, q[2].y, end[0]),
 			Vector3(-q[2].x, q[2].y, end[0]), Vector3(-q[1].x, q[1].y, end[0]), Vector3(-q[0].x, q[0].y, end[0])], Vector3(0, 0, end[1]))
 	for well: Array in wells:
-		_well(well)
+		if well == _cab:
+			_cab_walls()
+		else:
+			_well(well)
 	for a: Array in arches:
 		_arch_lining(a)
+
+
+## A door below its window, from the side: between its two edges, from over the body's foot to its top edge, less a wheel arch.
+func _door_outline() -> PackedVector2Array:
+	var at := _door()
+	var out := PackedVector2Array([Vector2(at[0], rail + p["sill"].y + DOOR_FOOT), Vector2(at[1], rail + p["sill"].y + DOOR_FOOT), Vector2(at[1], _on(_top, at[1]))])
+	for i in range(_top.size() - 1, -1, -1):
+		if _top[i][0] > at[0] + 0.004 and _top[i][0] < at[1] - 0.004:
+			out.append(Vector2(_top[i][0], _top[i][1]))
+	out.append(Vector2(at[0], _on(_top, at[0])))
+	for a: Array in arches:
+		var left := Geometry2D.clip_polygons(out, _arch(a))
+		if not left.is_empty():
+			out = left[0]
+	return out
+
+
+## Some of a plane across the car, x out from the middle, on both sides.
+func _plate(role: String, shape: PackedVector2Array, x: float, out: Vector3) -> void:
+	var three := Geometry2D.triangulate_polygon(shape)
+	for t in range(0, three.size(), 3):
+		_pair(role, [0, 1, 2].map(func(j: int) -> Vector3: return Vector3(x, shape[three[t + j]].y, shape[three[t + j]].x)), out)
+
+
+## The inside of the cabin: its floor, its walls but for the doors, and the dashboard's face with room for the feet under it.
+func _cab_walls() -> void:
+	var x: float = _cab[2]
+	var y: float = _cab[3]
+	var s0: float = _cab[0]
+	var s1: float = _cab[1]
+	var foot := _foot_at()
+	var low := _dash_foot()
+	var top0 := _on(_top, s0)
+	var top1 := _on(_top, s1)
+	_face("inside", [Vector3(-x, y, foot), Vector3(x, y, foot), Vector3(x, y, s1), Vector3(-x, y, s1)], Vector3.UP)
+	_face("inside", [Vector3(-x, y, s1), Vector3(x, y, s1), Vector3(x, top1, s1), Vector3(-x, top1, s1)], Vector3.FORWARD)
+	_face("trim", [Vector3(-x, low, s0), Vector3(x, low, s0), Vector3(x, top0, s0), Vector3(-x, top0, s0)], Vector3.BACK)
+	_face("inside", [Vector3(-x, low, foot), Vector3(x, low, foot), Vector3(x, low, s0), Vector3(-x, low, s0)], Vector3.DOWN)
+	_face("inside", [Vector3(-x, y, foot), Vector3(x, y, foot), Vector3(x, low, foot), Vector3(-x, low, foot)], Vector3.BACK)
+	var room := PackedVector2Array([Vector2(foot, y), Vector2(s1, y), Vector2(s1, top1)])
+	for i in range(_top.size() - 1, -1, -1):
+		if _top[i][0] > s0 + 0.001 and _top[i][0] < s1 - 0.001:
+			room.append(Vector2(_top[i][0], _top[i][1]))
+	room.append_array([Vector2(s0, top0), Vector2(s0, low), Vector2(foot, low)])
+	for q: PackedVector2Array in Geometry2D.clip_polygons(room, _doorway):
+		_plate("inside", q, x, Vector3.LEFT)
+	for q: PackedVector2Array in Geometry2D.clip_polygons(_doorway, room):       # beside a dashboard and a floor, a door open
+		_plate("inside", q, x, Vector3.RIGHT)
+
+
+## The doors below their windows: what is inside of their skin, and the edges, the body's facing them. Each hangs from its front edge.
+func _doors() -> void:
+	var x: float = _cab[2]
+	var at := _door()
+	_piece = _DOORS
+	_plate("inside", _doorway, x, Vector3.LEFT)
+	var edge := PackedVector2Array()                      # with a corner where the side bends
+	for i in _doorway.size():
+		var c := _doorway[i]
+		var d := _doorway[(i + 1) % _doorway.size()]
+		edge.append(c)
+		var cuts: Array[Vector2] = []
+		if absf(c.x - d.x) < 1e-4:
+			cuts.append(Vector2(c.x, _ring(c.x)[1].y))
+		elif absf(c.y - d.y) < 1e-4:
+			for s in _stations():
+				cuts.append(Vector2(s, c.y))
+			if d.x < c.x:
+				cuts.reverse()
+		for m in cuts:
+			var f := (m - c).dot(d - c) / (d - c).length_squared()
+			if f > 0.01 and f < 0.99:
+				edge.append(m)
+	for i in edge.size():
+		var c := edge[i]
+		var d := edge[(i + 1) % edge.size()]
+		if c.y > _on(_top, c.x) - 0.003 and d.y > _on(_top, d.x) - 0.003:
+			continue                                          # its top is made with the body's
+		var q := [Vector3(x, c.y, c.x), Vector3(x, d.y, d.x), Vector3(_side_x(d.x, d.y), d.y, d.x), Vector3(_side_x(c.x, c.y), c.y, c.x)]
+		var way := Vector3(0, -(d.x - c.x), d.y - c.y)
+		var mid := 0.5 * (c + d) + Vector2(way.z, way.y).normalized() * 0.004
+		if Geometry2D.is_point_in_polygon(mid, _doorway):
+			way = -way
+		_piece = _DOORS
+		_pair("paint", q, way)
+		_piece = ""
+		_pair("paint", q, -way)
+	_piece = _DOORS
+	_boxes("trim", Vector3(x - 0.03, _dash_foot() - 0.02, at[1] - 0.3), Vector3(0.06, 0.05, 0.3))       # to rest an arm on, and pull it to by
+	_piece = ""
+	for i in 2:
+		var g := 1.0 if i == 0 else -1.0
+		var pivot := _at(g * _side_x(at[0], _ring(at[0])[1].y), rail + p["sill"].y + DOOR_FOOT, at[0])
+		var ends := [-DOOR_OPENS, 0.0] if i == 0 else [0.0, DOOR_OPENS]
+		it.pieces.append(ObjectShape.clean_piece({"name": DOOR_NAMES[i], "pivot": [_r(pivot.x), _r(pivot.y), _r(pivot.z)], "motion": ObjectShape.HINGE,
+			"axis": "up", "low": ends[0], "high": ends[1]}))
+		it.clips.append(ObjectClips.clean_clip({"name": DOOR_CLIPS[i], "length": DOOR_TIME, "keys": {DOOR_NAMES[i]: [[0.0, 0.0], [DOOR_TIME, -g * DOOR_OPENS]]}}))
 
 
 ## A hole's floor and walls, facing into it.
@@ -849,7 +1019,7 @@ func _arch_lining(a: Array) -> void:
 func _cabin() -> void:
 	var x := _cabin_halves()
 	var tall: float = p["roof_front"].y - p["cowl"].y
-	var lean := 0.13 if v["sides"] == "hips" else 0.08 * clampf(tall / 0.85, 0.5, 1.2)
+	var lean := 0.13 if v["sides"] == "hips" else (0.04 if v["frame"] == "tiny" else 0.08) * clampf(tall / 0.85, 0.5, 1.2)
 	var xf := x[0] - lean
 	var xb := x[1] - lean
 	var foot := [Vector3(-x[0], _on(_top, p["cowl"].x) - 0.005, p["cowl"].x), Vector3(x[0], _on(_top, p["cowl"].x) - 0.005, p["cowl"].x),
@@ -867,10 +1037,20 @@ func _cabin() -> void:
 		var out: Vector3 = [Vector3(0, 0, -1), Vector3.RIGHT, Vector3(0, 0, 1), Vector3.LEFT][side]
 		_face("roof", [roof[side], roof[next], top[next], top[side]], out + Vector3.UP)
 		var cuts: Array[float] = [0.0, 1.0]
-		if side % 2 == 1:                                 # a post behind the doors, where there is glass enough behind it
-			var u: float = (_door()[1] - p["cowl"].x) / (p["deck"].x - p["cowl"].x)
-			if (1.0 - u) * (p["deck"].x - p["cowl"].x) > 0.35:
-				cuts = [0.0, u if side == 1 else 1.0 - u, 1.0]
+		var door := -1                                    # which of them is a door's window
+		if side % 2 == 1:                                 # a post before the doors and behind, where there is glass enough
+			var long: float = p["deck"].x - p["cowl"].x
+			var ends := _door()
+			door = 0
+			if p["deck"].x - ends[1] > 0.35:
+				cuts.insert(1, (ends[1] - p["cowl"].x) / long)
+			if ends[0] - p["cowl"].x > 0.25:
+				cuts.insert(1, (ends[0] - p["cowl"].x) / long)
+				door = 1
+			if side == 3:                                   # this side goes from the back to the front
+				cuts.assign(cuts.map(func(u: float) -> float: return 1.0 - u))
+				cuts.reverse()
+				door = cuts.size() - 2 - door
 		var spot := func(u: float, w: float) -> Vector3:
 			return ((foot[side] as Vector3).lerp(foot[next], u)).lerp((roof[side] as Vector3).lerp(roof[next], u), w)
 		var pu: float = post / (foot[side] as Vector3).distance_to(foot[next])
@@ -887,10 +1067,24 @@ func _cabin() -> void:
 			var b := [spot.call(w0, 0.6 * pw), spot.call(w1, 0.6 * pw), spot.call(w1, 1.0 - pw), spot.call(w0, 1.0 - pw)]
 			for j in 4:
 				var q := [a[j], a[(j + 1) % 4], b[(j + 1) % 4], b[j]]
+				if n == door and j == 0:                    # under its window, a door's own
+					_piece = DOOR_NAMES[0 if side == 1 else 1]
 				_face("paint", q, out)
 				_face("inside", q.map(func(c: Vector3) -> Vector3: return c - out * 0.015), -out)
+				_piece = ""
 			if w1 > w0:
+				if n == door:                               # a door has a frame about its glass, which goes with it
+					_piece = DOOR_NAMES[0 if side == 1 else 1]
+					var du := minf(0.3 * (w1 - w0), 0.35 * pu)
+					var dw := 0.4 * pw
+					var c := [spot.call(w0 + du, 0.6 * pw), spot.call(w1 - du, 0.6 * pw), spot.call(w1 - du, 1.0 - pw - dw), spot.call(w0 + du, 1.0 - pw - dw)]
+					for j in [1, 2, 3]:
+						var q := [b[j], b[(j + 1) % 4], c[(j + 1) % 4], c[j]]
+						_face("trim", q.map(func(k: Vector3) -> Vector3: return k - out * 0.004), out)
+						_face("trim", q.map(func(k: Vector3) -> Vector3: return k - out * 0.016), -out)
+					b = c
 				_face("glass", b.map(func(c: Vector3) -> Vector3: return c - out * 0.008), out)
+				_piece = ""
 
 
 ## Where the doors are along the sides: [from, to].
@@ -900,8 +1094,71 @@ func _door() -> Array[float]:
 	return [from, minf(maxf(to, from + 0.6), p["deck"].x - 0.06)]
 
 
+## The dashboard: a lip along its top, two dials before the driver, knobs, and a glove box before the passenger.
+func _dash() -> void:
+	var s: float = _cab[0]
+	var x: float = _cab[2]
+	var top := _on(_top, s)
+	var low := _dash_foot()
+	var far: float = seats_of(v)["x"]
+	_box("trim", Vector3(0, top + 0.012, s - 0.02), Vector3(2.0 * x - 0.02, 0.05, 0.1))
+	var dials := Vector3(far, top + 0.06, s - 0.03)
+	_box("trim", dials, Vector3(0.4, 0.13, 0.14), -12.0)
+	var turn := Basis(Vector3.RIGHT, deg_to_rad(-12.0))
+	for g: float in [-1.0, 1.0]:
+		_round(["bright", "bright", "tire"], dials + turn * Vector3(g * 0.09, 0.0, 0.07), turn * Vector3(0, 0, 1), [[0.0, 0.052], [0.008, 0.052], [0.008, 0.043], [0.002, 0.0]], 8)
+	var y := 0.5 * (top - 0.02 + low)
+	_box("inside", Vector3(-far, y, s + 0.004), Vector3(0.42, 0.62 * (top - low), 0.012))
+	_box("bright", Vector3(-far, y + 0.22 * (top - low), s + 0.014), Vector3(0.08, 0.018, 0.015))
+	for i in 3:
+		_round(["bright"], Vector3(0.07 * (i - 1), y, s), Vector3(0, 0, 1), [[0.0, 0.017], [0.022, 0.017], [0.022, 0.0]], 6)
+
+
+## Where the steering wheel is: {"middle", "way": out of it, toward the driver, "radius", "tip": how far that points up, in degrees}.
+## The lower the seat, the more upright the wheel, and the nearer, its driver leaning back.
+func _wheel_at() -> Dictionary:
+	var at := seats_of(v)
+	var f := clampf((float(at["y"]) - FLOOR - 0.08) / 0.34, 0.0, 1.0)         # from the lowest seat to the highest
+	var tip := lerpf(WHEEL_TIPS[0], WHEEL_TIPS[1], f)
+	return {"middle": Vector3(at["x"], rail + float(at["y"]) + lerpf(WHEEL_UP[0], WHEEL_UP[1], f), float(at["s"]) - lerpf(WHEEL_AHEAD[0], WHEEL_AHEAD[1], f)),
+		"way": Vector3(0, sin(deg_to_rad(tip)), cos(deg_to_rad(tip))), "radius": WHEEL_WIDE if f < 0.5 else WHEEL_WIDE + 0.02, "tip": tip}
+
+
+## The steering wheel, a piece that turns about its column, and the column to the dashboard.
+func _steering() -> void:
+	var at := _wheel_at()
+	var c: Vector3 = at["middle"]
+	var n: Vector3 = at["way"]
+	var up := Vector3.RIGHT.cross(n) * -1.0
+	var far: float = at["radius"]
+	var pivot := _at(c.x, c.y, c.z)
+	it.pieces.append(ObjectShape.clean_piece({"name": STEERING, "pivot": [_r(pivot.x), _r(pivot.y), _r(pivot.z)], "motion": ObjectShape.SPIN, "axis": "deep", "tip": at["tip"]}))
+	_rod("metal", c - n * 0.03, c - n * minf((c.z - _foot_at()) / n.z, (c.y - float(_cab[3])) / maxf(n.y, 0.01)), 0.028, 6)
+	_piece = STEERING
+	const SIDES := 14
+	const THICK := 0.017
+	var ring := func(i: int, k: int) -> Vector3:
+		var a := TAU * i / SIDES
+		var b := TAU * k / 5.0
+		return c + (Vector3.RIGHT * cos(a) + up * sin(a)) * (far + THICK * cos(b)) + n * THICK * sin(b)
+	for i in SIDES:
+		var mid := c + (Vector3.RIGHT * cos(TAU * (i + 0.5) / SIDES) + up * sin(TAU * (i + 0.5) / SIDES)) * far
+		for k in 5:
+			var q := [ring.call(i, k), ring.call(i + 1, k), ring.call(i + 1, k + 1), ring.call(i, k + 1)]
+			_face("tire", q, (q[0] + q[1] + q[2] + q[3]) / 4.0 - mid)
+	_round(["trim"], c - n * 0.045, n, [[0.0, 0.0], [0.0, 0.045], [0.04, 0.045], [0.05, 0.03], [0.05, 0.0]], 8)
+	for a: float in [0.0, PI, -0.5 * PI]:                    # its spokes
+		var way := Vector3.RIGHT * cos(a) + up * sin(a)
+		var wide := n.cross(way) * 0.014
+		for side: float in [1.0, -1.0]:
+			var off := n * (0.005 * side - 0.012)
+			_face("bright", [c + way * 0.035 + wide + off, c + way * far + wide + off, c + way * far - wide + off, c + way * 0.035 - wide + off], n * side)
+	_piece = ""
+
+
 func _seats() -> void:
 	var at := seats_of(v)
+	var wheel := _wheel_at()
 	var y: float = rail + at["y"]
 	var tip := LEAN if at["low"] else 8.0
 	var wide := minf(0.62, 1.4 * float(at["x"]))
@@ -913,7 +1170,14 @@ func _seats() -> void:
 			_box("seat", Vector3(x, y - 0.07, s - 0.05), Vector3(wide, 0.14, 0.52))
 			_box("seat", Vector3(x, y + 0.26, s + 0.27), Vector3(wide, 0.6, 0.12), tip)
 			var place := _at(x, y, s)
-			it.spots.append(ObjectShape._spot(names[2 * row + (0 if g > 0.0 else 1)], ObjectShape.SEAT, "", [_r(place.x), _r(place.y), _r(place.z)], 0.0))
+			var spot := {"name": names[2 * row + (0 if g > 0.0 else 1)], "kind": ObjectShape.SEAT, "place": [_r(place.x), _r(place.y), _r(place.z)],
+				"floor": _r((float(at["y"]) - float(at["floor"])) / FigureAxes.UNIT), "lean": LEAN if at["low"] else 0.0}
+			if row == 0 and g > 0.0:                      # the driver's hands, left and right on the wheel's rim
+				spot["hands"] = {"on": STEERING, "tip": wheel["tip"]}
+				for side: String in ["R", "L"]:
+					var hand := _at((wheel["middle"] as Vector3).x + (float(wheel["radius"]) if side == "L" else -float(wheel["radius"])), (wheel["middle"] as Vector3).y, (wheel["middle"] as Vector3).z)
+					spot["hands"][side] = [_r(hand.x), _r(hand.y), _r(hand.z)]
+			it.spots.append(ObjectShape.clean_spot(spot))
 
 
 # --------------------------------------------------------------------------------------------- what is on it ---
@@ -976,13 +1240,16 @@ func _rear() -> void:
 func _trim() -> void:
 	var door := _door()
 	var foot: float = rail + p["sill"].y
-	const WIDE := 0.009
-	for s in door:                                        # the doors' seams, handles and mirrors
-		_side("tire", _strip(s - WIDE, s + WIDE, foot + 0.07, 9.0), 0.005)
-	_side("tire", _strip(door[0], door[1], foot + 0.06, foot + 0.06 + 2.0 * WIDE), 0.005)
+	const WIDE := 0.018
+	_piece = _DOORS
+	for s: float in [door[0], door[1] - WIDE]:                 # the doors' seams, handles and mirrors
+		_side("tire", _strip(s, s + WIDE, foot + DOOR_FOOT, 9.0), 0.005)
+	_side("tire", _strip(door[0], door[1], foot + DOOR_FOOT, foot + DOOR_FOOT + WIDE), 0.005)
 	var y := _ring(door[1])[1].y - 0.03
 	_boxes("bright", Vector3(_side_x(door[1] - 0.14, y) + 0.01, y, door[1] - 0.14), Vector3(0.03, 0.03, 0.15))
-	_boxes("paint", Vector3(_ring(p["cowl"].x + 0.3)[2].x + 0.07, _on(_top, p["cowl"].x + 0.3) + 0.07, p["cowl"].x + 0.3), Vector3(0.17, 0.11, 0.07))
+	var by := maxf(p["cowl"].x + 0.3, door[0] + 0.05)
+	_boxes("paint", Vector3(_ring(by)[2].x + 0.07, _on(_top, by) + 0.07, by), Vector3(0.17, 0.11, 0.07))
+	_piece = ""
 	var cowl: Vector2 = p["cowl"]
 	if v["stripe"] == "hood":
 		var from: float = p["nose"].x + 0.1
@@ -1096,14 +1363,22 @@ static func half_of(item: GarmentItem, which: String) -> GarmentItem:
 					moved[k] -= down
 				return moved)
 		out.parts.append(mine)
+	for piece: Dictionary in item.pieces:
+		if (String(piece["name"]) in WHEEL_NAMES) == (which == OF_FRAME):
+			var mine := piece.duplicate(true)
+			mine["pivot"][2] -= down
+			out.pieces.append(mine)
 	if which == OF_FRAME:
-		out.pieces = item.pieces
 		out.engines = item.engines
 	else:
+		out.clips = item.clips
 		for list: Array in [[item.spots, out.spots], [item.outlets, out.outlets]]:
 			for thing: Dictionary in list[0]:
 				var mine := thing.duplicate(true)
 				mine["place"][2] -= down
+				if mine.has("hands"):
+					for side: String in ["R", "L"]:
+						mine["hands"][side][2] -= down
 				list[1].append(mine)
 	return out
 
@@ -1131,7 +1406,7 @@ static func facts_of(item: GarmentItem) -> Dictionary:
 	var half_wide: float = FRAME[values["frame"]]["half"]
 	var radii := [0.005 * float(values["front_wheels"]), 0.005 * float(values["rear_wheels"])]
 	var body := {"file": name + "-body", "frame": values["frame"], "arches": radii.map(func(r0: float) -> Array: return [ObjectGlb._r(arch_radius(r0)), ObjectGlb._r(r0 - high)]),
-		"shaft": [ObjectGlb._r(ObjectGlb.to_godot(ObjectShape.place_of(item.engines[0])).y - high), ObjectGlb._r(ObjectGlb.to_godot(ObjectShape.place_of(item.engines[0])).z)], "seats_lean": LEAN if seats_of(values)["low"] else 0.0,
+		"shaft": [ObjectGlb._r(ObjectGlb.to_godot(ObjectShape.place_of(item.engines[0])).y - high), ObjectGlb._r(ObjectGlb.to_godot(ObjectShape.place_of(item.engines[0])).z)], "steers": WHEEL_TURNS,
 		"boxes": [box.call(at["nose"].x, at["tail"].x, at["sill"].y, maxf(at["cowl"].y, at["deck"].y), 2.0 * half_wide),
 			box.call(at["roof_front"].x - 0.15, at["roof_back"].x + 0.05, at["cowl"].y, at["roof_back"].y + 0.05, 2.0 * half_wide - 0.3)]}
 	return {"kg": weight_of(values), "frame": frame, "body": body}

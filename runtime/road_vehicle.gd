@@ -10,8 +10,10 @@ extends RefCounted
 ##   RoadVehicle.drive(car, 4000.0, 10.0, 0.0)                pushed ahead with so many newtons, the front wheels turned so many degrees
 ##                                                            to the right, braked so hard: each until it is said again
 ##
-## The engine goes in as in any object (EngineMount.put_in, called on the frame), and a person sits down at a spot of the body's
-## (GameCharacter.sit_on). What an engine's power comes to, gears, sound and damage are the game's. Nothing here runs each frame: Godot's
+##   RoadVehicle.cockpit_of(car).take(who)                    somebody gets in: the driver first, hands on the wheel (Cockpit)
+##   Openable.set_open(car, true, false, "left")              its left door; "right": the other one
+##
+## The engine goes in as in any object (EngineMount.put_in, called on the frame). What an engine's power comes to, gears, sound and damage are the game's. Nothing here runs each frame: Godot's
 ## physics turns the wheels, steers them and moves them on their springs.
 
 const STIFF := 40.0                     ## how stiff the springs are: standing, each gives G / (4 * STIFF), 6 cm
@@ -43,6 +45,7 @@ static func make(frame: Node3D, body: Node3D, facts: Dictionary, body_facts: Dic
 	car.add_child(frame)
 	(frame.find_child("Body", true, false) as Node3D).add_child(body)
 	var up := _v(says["frame"]["body_at"])
+	car.add_child(Cockpit.make(body, body_facts if not body_facts.is_empty() else facts))
 	for box: Dictionary in whose["boxes"]:
 		var shape := CollisionShape3D.new()
 		shape.shape = BoxShape3D.new()
@@ -90,6 +93,11 @@ static func drive(car: VehicleBody3D, push: float, right: float = 0.0, brake: fl
 	car.steering = -deg_to_rad(right)
 	car.brake = brake
 	car.sleeping = false
+	cockpit_of(car).steer(right)
+
+
+static func cockpit_of(car: VehicleBody3D) -> Cockpit:
+	return car.get_node(^"Cockpit") as Cockpit
 
 
 static func _v(raw: Array) -> Vector3:
