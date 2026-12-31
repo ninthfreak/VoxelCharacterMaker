@@ -1,6 +1,6 @@
 extends SceneTree
 
-## The guns as a game file of their own, examples/Guns.chargame, to bring in from (File > Bring in items): the ten handheld
+## The guns as a game file of their own, examples/Guns.chargame, to bring in from (File > Bring in items): the twelve handheld
 ## ones (guns.py) and the large ones, objects (mounted.gd, five; cannons.gd, three and the air BAR's charging pod):
 ##   python3 tools/guns/guns.py /tmp/guns.json
 ##   godot --headless --path . --script res://tools/guns/make_game.gd -- /tmp/guns.json

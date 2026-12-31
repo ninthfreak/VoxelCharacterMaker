@@ -26,6 +26,8 @@ SPEC = {"plastic": "sage 1", "iron": "cool gray 3", "steel": "sage 2", "slots": 
 OLD = {"plastic": "brown 1", "iron": "cool gray 3", "steel": "sage 2", "slots": "warm gray 1", "standard cap": "blue 5", "rubber": "brown 3"}
 RAIDER = {"plastic": "sage 1", "iron": "cool gray 3", "steel": "sage 2", "slots": "warm gray 1", "spec cap": "purple 2",
           "rust": "brown 2", "weld": "warm gray 3", "tin": "olive 1", "wire": "brown 4", "cloth": "warm gray 5"}
+PIPE = {"iron": "cool gray 3", "pipe": "sage 1", "steel": "sage 2", "slots": "warm gray 1", "fittings": "warm gray 5", "tin": "cool gray 4",
+        "wire": "brown 4", "cloth": "olive 2", "rubber": "sage 1", "standard cap": "blue 5"}
 def ring(part, n):
     return {**part, "ring": n}
 def item(name, pal, parts, grip, second=None):
@@ -221,9 +223,69 @@ def bundle():
          span("box", "steel", (-0.75, 0.5), (-0.15, 0.15), (-5.2, -4.9)), span("box", "cloth", (-2.1, 0.6), (-0.42, 0.42), (-7.8, -7.25))]
     return item("Raider bundle gun", RAIDER, p, ((2.55, 0, -0.65), (0, -76, 0)), (2.1, 0, 3.3))
 
+# The pipe guns: made by somebody out of plumbing and an old motor, with nothing off a real gun; no bounce chamber, so
+# each is cocked by hand before every shot (the owner's board). Nothing stands in the sight line: the fuel can hangs below.
+def beam(role, d, a, b, sides=8):
+    """A round bar from a to b."""
+    a, b = np.array(a, float), np.array(b, float); n = np.linalg.norm(b - a); w = (b - a) / n
+    return P("cylinder", role, (d, d, n), (a + b) / 2, (np.degrees(np.arcsin(np.clip(-w[1], -1, 1))), np.degrees(np.arctan2(w[0], w[2])), 0), sides)
+def motor(x, z0, z1, wide, fins):
+    """A motor's cylinder lying along the gun, its head to the back: deep fins, a flat head, four studs."""
+    long = z1 - z0; head = 0.26 * long; step = (long - head - 0.2) / fins
+    p = [rod("iron", 0.7 * wide, x, 0, z0, z1)]
+    p += [rod("iron", wide, x, 0, z0 + head + 0.12 + k * step, z0 + head + 0.12 + k * step + 0.5 * (long - head) / fins) for k in range(fins)]
+    p += [span("box", "iron", (x - 0.46 * wide, x + 0.46 * wide), (-0.46 * wide, 0.46 * wide), (z0, z0 + 0.45 * head)),
+          span("box", "steel", (x - 0.4 * wide, x + 0.4 * wide), (-0.4 * wide, 0.4 * wide), (z0 + 0.4 * head, z0 + head))]
+    return p + [rod("fittings", 0.24, x + i * 0.36 * wide, j * 0.36 * wide, z0 - 0.18, z1 + 0.15, 6) for i in (-1, 1) for j in (-1, 1)]
+def can(x, z, d, long):
+    """The fuel: a tin can with a Standard cap in its front end."""
+    return [rod("tin", d, x, 0, z + 0.05, z + long - 0.05), rod("steel", d + 0.1, x, 0, z, z + 0.16), rod("steel", d + 0.1, x, 0, z + long - 0.16, z + long),
+            rod("standard cap", 0.62 * d, x, 0, z + long - 0.02, z + long + 0.28)]
+def pipe_grip(x, z, long, d, lean=14):
+    """A pipe elbow and a length of pipe wrapped in cloth."""
+    c, k = np.cos(np.radians(lean)), np.sin(np.radians(lean)); q = lambda t: (x + t * c, 0, z - t * k); step = (long - 0.6) / 3
+    return [beam("fittings", d + 0.35, q(-0.35), q(0.35), 6), beam("pipe", d - 0.15, q(0.2), q(long)), beam("fittings", d + 0.2, q(long - 0.1), q(long + 0.35), 6)] + \
+           [beam("cloth", d + 0.1, q(0.5 + step * i), q(0.4 + step * (i + 1)), 6) for i in range(3)]
+def pipe_trigger(x, z):
+    return [span("outline", "steel", (x, x + 1.2), (-0.17, 0.17), (z, z + 1.8), points=LOOP), P("box", "slots", (0.85, 0.16, 0.24), (x + 0.4, 0, z + 0.75), (0, -18, 0))]
+def nut(d, x, z, long=0.7):
+    return rod("fittings", d, x, 0, z, z + long, 6)
+
+def pipe_rifle():
+    """A boot in the loop under the muzzle, both hands on the bar at the back, and haul; the bar is its stock too."""
+    end = 17.5
+    p = motor(0, -5.6, -2.2, 2.5, 5) + [rod("steel", 1.9, 0, 0, -2.2, 0.4, 8, [[16, 0], [16, 4], [9, 8], [9, 16]]), nut(1.5, 0, 0.2),
+         rod("pipe", 0.86, 0, 0, 0.7, end - 0.1), nut(1.2, 0, 9.2, 0.8), nut(1.2, 0, 12.85, 0.8), nut(1.15, 0, 16.1, 0.9), rod("slots", 0.62, 0, 0, end - 0.15, end),
+         *[span("box", "slots", (-0.2, 0.35), (y - 0.05, y + 0.05), (z, z + 0.2)) for y in (-0.92, 0.92) for z in (-2.1, -1.8)],          # where it breathes out
+         *[rod("steel", 0.36, 0, y, -11.0, 1.6, 6) for y in (-1.5, 1.5)], span("box", "fittings", (-0.4, 0.4), (-1.8, 1.8), (1.3, 1.85)),  # the haul
+         across("fittings", 0.75, 0, -2.5, 2.5, -11.0), across("rubber", 1.05, 0, -2.7, -1.0, -11.0), across("rubber", 1.05, 0, 1.0, 2.7, -11.0),
+         span("box", "cloth", (-0.9, 1.5), (-0.75, 0.75), (-11.6, -10.6)),
+         span("outline", "steel", (0.2, 2.9), (-0.22, 0.22), (12.9, 17.0), points=[[0, 0], [16, 1.5], [16, 14.5], [0, 16], [0, 13.2], [13, 12.4], [13, 3.6], [0, 2.8]]),
+         *[rod("cloth", 1.12, 0, 0, 4.9 + k, 5.8 + k, 6) for k in range(4)],
+         *can(1.12, 2.3, 1.15, 2.2), *[span("box", "steel", (0.2, 1.82), (-0.66, 0.66), (z, z + 0.25)) for z in (2.8, 3.75)],
+         span("box", "rubber", (1.15, 1.8), (-0.4, 0.4), (-5.4, -3.9)), rod("cloth", 0.34, 0.6, 0, -6.1, -5.5, 6), rod("rubber", 0.46, 0.6, 0, -6.6, -6.05, 6),   # the spark
+         beam("wire", 0.16, (1.5, 0, -5.3), (1.45, 0, -6.35), 6), beam("wire", 0.16, (1.45, 0, -6.3), (0.6, 0, -6.45), 6),
+         *pipe_grip(1.0, -1.6, 2.7, 0.95), *pipe_trigger(1.05, -0.9), span("box", "steel", (0.6, 1.2), (-0.35, 0.35), (-2.0, 1.2)),
+         span("box", "slots", (-1.65, -0.45), (-0.08, 0.08), (16.4, 16.7)), *[span("box", "slots", (-1.6, -0.8), (y - 0.08, y + 0.08), (-2.55, -2.3)) for y in (-0.2, 0.2)]]
+    return item("Pipe rifle", PIPE, p, ((2.45, 0, -2.0), (0, -76, 0)), (0, 0, 7.2))
+
+def pipe_handgun():
+    """A smaller motor's cylinder with its pipe folded back over it, so it is short; pull the knob at the back."""
+    x, b, end = 0.15, -1.15, 6.46
+    pal = {k: v for k, v in PIPE.items() if k != "wire"}
+    p = motor(x, -0.4, 1.9, 1.8, 4) + [rod("steel", 1.35, x, 0, 1.9, 4.0, 8, [[16, 0], [16, 11], [10, 16]]), beam("fittings", 0.75, (x, 0, 3.3), (b - 0.1, 0, 3.3), 6),
+         rod("pipe", 0.62, b, 0, 0.4, end - 0.06), nut(1.0, b, 2.9, 0.85), nut(0.9, b, 0.2, 0.4), rod("slots", 0.44, b, 0, end - 0.1, end),
+         *[span("box", "slots", (x - 0.2, x + 0.25), (y - 0.05, y + 0.05), (2.1, 2.35)) for y in (-0.65, 0.65)],
+         *[rod("steel", 0.22, x, y, -2.0, 2.6, 6) for y in (-1.02, 1.02)], across("fittings", 0.4, x, -1.15, 1.15, -2.0, 6), rod("rubber", 0.9, x, 0, -2.55, -1.95),
+         across("steel", 0.3, x, -1.12, 1.12, 2.5, 6), *pipe_grip(1.2, 0.1, 2.2, 0.85), *pipe_trigger(0.95, 0.7), span("box", "steel", (0.6, 1.2), (-0.3, 0.3), (-0.2, 2.1)),
+         *can(x + 1.08, 2.6, 0.8, 1.2), span("box", "steel", (x + 0.4, x + 1.55), (-0.46, 0.46), (3.0, 3.2)),
+         span("box", "slots", (b - 0.62, b - 0.25), (-0.06, 0.06), (end - 0.5, end - 0.25))]
+    return item("Pipe handgun", pal, p, ((2.25, 0, -0.15), (0, -76, 0)))
+
 GUNS = {"standard_pistol": pistol(), "small_pistol": small_pistol(), "grandpas_pistol": pistol(True),
         "standard_rifle": rifle(), "standard_rifle_side_lever": rifle("side"), "grandpas_rifle": old_rifle(), "shotgun": shotgun(),
-        "long_range_rifle": long_range(), "bar": bar(), "raider_bundle_gun": bundle()}
+        "long_range_rifle": long_range(), "bar": bar(), "raider_bundle_gun": bundle(),
+        "pipe_rifle": pipe_rifle(), "pipe_handgun": pipe_handgun()}
 # Where a shot leaves each and where its smoke does: (x, z) at the barrel's end; the exhaust's place, way and "both sides".
 UNDER = lambda x, z=-6.7: ((x, 0, z), "+x", False)                 # down, from the vents under the stock
 SIDES = lambda x, y, z: ((x, y, z), "+y", True)                    # the pistols' slots, both sides
@@ -231,7 +293,8 @@ POINTS = {"standard_pistol": ((-1.02, 8.6), SIDES(0.15, 0.7, 3.25)), "small_pist
           "grandpas_pistol": ((-1.02, 8.6), SIDES(0.15, 0.7, 3.25)), "standard_rifle": ((-0.5, 18.85), UNDER(1.72)),
           "standard_rifle_side_lever": ((-0.5, 18.85), UNDER(1.72)), "grandpas_rifle": ((-0.5, 18.0), UNDER(1.47, -6.3)),
           "shotgun": ((-0.5, 14.0), UNDER(1.72)), "long_range_rifle": ((-0.5, 23.6), UNDER(1.63)), "bar": ((-0.5, 20.0), UNDER(1.66)),
-          "raider_bundle_gun": ((0, 8.4), SIDES(0.84, 1.5, 2.6))}
+          "raider_bundle_gun": ((0, 8.4), SIDES(0.84, 1.5, 2.6)),
+          "pipe_rifle": ((0, 17.5), SIDES(0.08, 0.98, -1.85)), "pipe_handgun": ((-1.15, 6.46), SIDES(0.17, 0.71, 2.22))}
 for k, ((x, z), (at, way, both)) in POINTS.items():
     GUNS[k]["points"] = {"muzzle": {"place": [float(x), 0.0, float(z)], "way": "+z"},
                          "exhaust": {"place": [float(v) for v in at], "way": way, **({"both": True} if both else {})}}

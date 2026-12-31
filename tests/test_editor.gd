@@ -2852,27 +2852,27 @@ static func _bring_in(t: TestReport, ed: CharacterEditor) -> void:
 	var before := mine.items.keys()
 	var list := ed.bring_in_list
 	ed.open_to_bring_in(ProjectSettings.globalize_path("res://examples/Guns.chargame"))
-	t.check(list.visible and list.title == "Bring in items from Guns" and list._rows.size() == 19 and list.get_ok_button().disabled,
-		"the nineteen are listed, the held and the large, none ticked, and the button grayed out", "%d" % list._rows.size())
+	t.check(list.visible and list.title == "Bring in items from Guns" and list._rows.size() == 21 and list.get_ok_button().disabled,
+		"the twenty-one are listed, the held and the large, none ticked, and the button grayed out", "%d" % list._rows.size())
 	t.check(list.from.held_ids().all(func(id: String) -> bool: return list.from.item(id).points.has("muzzle")), "each has its muzzle")
 	var section: TreeItem = (list._rows["bar"] as TreeItem).get_parent()
 	_tick(list, section, true)
-	t.check(list.ticked().size() == 10 and list.ok_button_text == "Bring in 10 items", "the section's box ticks all of it")
+	t.check(list.ticked().size() == 12 and list.ok_button_text == "Bring in 12 items", "the section's box ticks all of it")
 	_tick(list, list._rows["bar"], false)
-	t.check(list.ticked().size() == 9 and section.is_indeterminate(0) and not list.get_ok_button().disabled, "one unticked: the section's box says some")
+	t.check(list.ticked().size() == 11 and section.is_indeterminate(0) and not list.get_ok_button().disabled, "one unticked: the section's box says some")
 	list.confirmed.emit()
 	list.hide()
-	t.check(ed.game_file.held_ids().size() == 9 and ed.game_file.item("bar") == null and ed.game_file.item("shotgun") != null
-		and ed.history.undo_label() == "Bring in 9 items" and ed.current_tab_title() == "Items" and ed.items.held.item() != null,
-		"the nine are here, by the ids they had, as one undo step, the first shown on its tab", str(ed.game_file.held_ids()))
+	t.check(ed.game_file.held_ids().size() == 11 and ed.game_file.item("bar") == null and ed.game_file.item("shotgun") != null
+		and ed.history.undo_label() == "Bring in 11 items" and ed.current_tab_title() == "Items" and ed.items.held.item() != null,
+		"the eleven are here, by the ids they had, as one undo step, the first shown on its tab", str(ed.game_file.held_ids()))
 	ed.open_to_bring_in(ProjectSettings.globalize_path("res://examples/Guns.chargame"))
 	t.check(list._rows.keys()[0] == "bar" and list._rows.size() == 10 and list._tree.get_root().get_child(0).get_child(0) == list._rows["bar"]
 		and list._tree.get_root().get_child(0).get_child(1).get_text(0).contains(BringInDialog.HERE_ALREADY),
-		"again: the nine are grayed out, as here already, under the one that is not (and the large guns are there still)",
+		"again: the eleven are grayed out, as here already, under the one that is not (and the large guns are there still)",
 		str(list._rows.keys()))
 	list.hide()
 	ed.undo()
-	t.check(ed.game_file.items.keys() == before, "Ctrl+Z takes the nine back")
+	t.check(ed.game_file.items.keys() == before, "Ctrl+Z takes the eleven back")
 
 	# one of each kind that is not as it is here: a copy beside, nothing of this game's touched
 	var other := GameFile.create_default()

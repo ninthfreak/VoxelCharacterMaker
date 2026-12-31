@@ -7273,3 +7273,13 @@ note listed every part and pushed the page out of the window; it names three now
   still called "wood" in every skin, so that older files keep theirs. The steel and plastic doors have the wood door's shape, two sunk panels. Oak is the first palette of the door, the chair and the
   windows, so a game that names none shows oak, which the owner's first setting does not have; the game is told to name one.
 - For the game's side: `docs/HANDOFF_running_and_skins.md`, its changes tried on a copy of the game.
+
+## Pipe guns (2026-12-31)
+`pipe_rifle` and `pipe_handgun` in `tools/guns/guns.py`: single shot, made of plumbing and a motor's cylinder, nothing off a real
+gun, no bounce chamber, so cocked by hand before every shot (the owner's board). Picked from three rifles and two handguns.
+- **Rifle**: a boot in the loop under the muzzle, both hands haul the bar at the back, which is its stock too. 121 cm, 974 polygons.
+- **Handgun**: its pipe is folded back over the cylinder; the knob at the back is pulled. 38 cm, 700 polygons.
+- **The fuel can hangs below**, never on top (owner: "keep fuel tanks out of the sight line"): on top, its cap looked like the
+  lens of a scope. The rifle's sights stand taller than its cylinder, which is wider than its barrel.
+- **Weak spots**: aimed, the front hand is half on the cloth, half on bare pipe behind it, as far as the arm reaches. The bars that
+  cock them do not move: a held item has no moving pieces. Range, rate and power are the game's to set.

@@ -925,7 +925,7 @@ items, hats, clothes, objects and blocks, each with a box to tick (`editor/bring
 read. Nothing here is replaced: an item whose id is taken comes in under a new one, and one whose name is taken as "Name 2";
 an id that is free is kept. One that is here already, the same in everything, is grayed out and says so. It is one step to
 undo. An item is whole in itself, so nothing comes along with it; a block's material is not part of the block. Characters,
-archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the ten held guns
+archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the twelve held guns
 and the eight large ones with one's charging pod, made by `tools/guns/make_game.gd` from `guns.py`, `mounted.gd` and
 `cannons.gd` in `tools/guns/`; made again after a change there, not edited by hand.
 
