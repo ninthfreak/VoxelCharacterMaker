@@ -7334,3 +7334,19 @@ SPEC.md section 7.16. For when it is revised:
 - **One power, no torque.** A small, fast engine turns the pump jack if it has the kW, as if it were geared for it: the single of 8 cm (11.1 kW)
   does, though it is small.
 - An older game's pump jack mount (version 55) needs nothing, so anything turns it.
+
+## Vehicles: decided so far, and mock-ups (2026-12-31)
+
+Nothing is built. Vehicles get their own treatment in the editor (owner). The mock-ups are `tools/vehicles/mockup.gd`.
+
+- **Decided** (owner): body on frame. Four frames: tiny (two seats), small, medium, large; bodies go on top of them. Weak kei cars are common in
+  cities. Out in the wild there is no hard rule against city cars, "but they will be bad at it". Utes. Pony cars and muscle cars are not
+  the same: pony cars are better overall and can have strong engines; "if you want a crazy big supercharged v12 you have to go large".
+- **Proposed**: a body is made for one frame size, so wheels, wheel arches and engine always line up. The frame has the wheels, suspension, engine
+  mount, hitch and gun points; the body has the looks, seats, doors, glass, bed and colors. How it drives is the game's.
+- **As drawn**, in meters (long, wide, tall; between axles): kei 3.0, 1.75, 2.0; 2.0. Ute 3.95, 1.9, 2.2; 2.5. Pony 4.8, 2.1, 1.7; 2.8. Muscle 6.3, 2.45,
+  1.8; 3.9. Truck 7.0, 2.5, 2.65; 3.9, the same frame as the muscle car, on bigger wheels.
+- **People set the height**: sitting, a head's top is about 1.35 m over the seat (a real person's, about 0.9). In low cars they lean back 17 degrees
+  with their legs forward, a pose there is not yet. Two average people fit side by side in 1.75 m, elbows near the glass.
+- **How the bodies were made**: a side outline, a plan outline and a shoulder line, cut by the wheel arches, with a cabin set on top. 2,500 to 4,000
+  triangles each with the frame and wheels, engine not counted. Rough yet: the edges of the arches; no steering wheels or dashboards; the glass is one tint.
