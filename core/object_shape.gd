@@ -67,9 +67,10 @@ const STARTER_NAMES := {"telephone": "Telephone", "car": "Car", "chair": "Chair"
 ## The palettes the starter furniture shares, so that a room of it can match: the wood of each. Oak is first by name too, so
 ## it is the one shown first.
 const WOODS := {"oak": "warm gray 5", "walnut": "olive 1", "white": "cool gray 4"}
-## The door's others (owner, 2026-12: "steel and various plastic skins for the door"): the leaf, its frame, its knob. The
-## plastics are the first setting's division colors, as near the plastic textures' as the 64 come.
-const DOOR_SKINS := {"steel": ["cool gray 3", "cool gray 2", "warm gray 1"],
+## And its skins that are not wood (owner, 2026-12: "steel and various plastic skins for the door", then for the chair and the
+## windows): what is wood in the others, and the door's frame and its knob. The plastics are the first setting's division colors, as near the plastic textures' as the 64 come.
+const GLASS_COLOR := "blue 5"
+const SKINS := {"steel": ["cool gray 3", "cool gray 2", "warm gray 1"],
 	"plastic black": ["sage 1", "warm gray 1", "cool gray 3"], "plastic violet": ["purple 3", "purple 2", "cool gray 4"],
 	"plastic rust brown": ["brown 2", "brown 1", "cool gray 4"], "plastic orange": ["brown 3", "brown 2", "warm gray 1"],
 	"plastic magenta": ["pink 1", "rose 3", "cool gray 4"], "plastic green": ["green 1", "sage 1", "cool gray 4"],
@@ -184,6 +185,7 @@ static func starter(id: String) -> GarmentItem:
 				ObjectClips.clean_clip({"name": "Turn left", "length": 2.0, "keys": steer})]
 		"chair":                        # a real one's size: its seat 45 cm high (the table's 75 suits it), 87 cm in all
 			_woods(it, "wood", {})
+			add_skins(it)
 			it.parts = [_box("wood", [-5.0, 5.0], [-4.2, 5.0], [9.8, 10.8])]                       # the seat
 			for x: Array in [[-4.8, -3.6], [3.6, 4.8]]:
 				it.parts.append(_box("wood", x, [-4.0, -2.8], [0.0, 9.8]))                         # a front leg
@@ -198,7 +200,7 @@ static func starter(id: String) -> GarmentItem:
 			_woods(it, "door", {"frame": "", "metal": "warm gray 1"})
 			for wood: Array in [["oak", "olive 1"], ["walnut", "warm gray 5"], ["white", "cool gray 3"]]:
 				it.palettes[wood[0]]["frame"] = wood[1]
-			add_door_skins(it)
+			add_skins(it)
 			it.parts = [_box("frame", [-12.0, -11.0], [-12.0, -9.6], [0.0, 48.0]),
 				_box("frame", [11.0, 12.0], [-12.0, -9.6], [0.0, 48.0]),
 				_box("frame", [-11.0, 11.0], [-12.0, -9.6], [47.0, 48.0])]
@@ -216,7 +218,8 @@ static func starter(id: String) -> GarmentItem:
 			it.pieces = [_piece("Door", "", [-11.0, -10.0, 0.0], HINGE, "up")]                     # 0 to 90: its back edge
 			it.clips = [ObjectClips.clean_clip({"name": Openable.OPEN, "length": 0.6, "keys": {"Door": [[0.0, 0.0], [0.6, 90.0]]}})]
 		"window", "window_four_pane":   # a block across and tall, the glass in the middle of the wall: the same from both sides
-			_woods(it, "frame", {"glass": "blue 5"})
+			_woods(it, "frame", {"glass": GLASS_COLOR})
+			add_skins(it)
 			it.finishes = {"glass": LightSettings.GLASS}
 			it.parts = [_box("frame", [-12.0, 12.0], [-2.4, 2.4], [0.0, 1.4]),                     # the sill
 				_box("frame", [-12.0, 12.0], [-1.4, 1.4], [22.6, 24.0]),
@@ -228,13 +231,23 @@ static func starter(id: String) -> GarmentItem:
 	return it
 
 
-## The door's skins that are not wood, but for a name it already has. Only for a door with the starter's three roles.
-static func add_door_skins(it: GarmentItem) -> void:
-	if Array(it.roles) != ["door", "frame", "metal"]:
+## The skins that are not wood, for the starter door, chair and windows, but for a name the item already has. Only for one
+## with the starter's own roles.
+static func add_skins(it: GarmentItem) -> void:
+	if not Array(it.roles) in [["door", "frame", "metal"], ["wood"], ["frame", "glass"]]:
 		return
-	for skin: String in DOOR_SKINS:
-		if not it.palettes.has(skin):
-			it.palettes[skin] = {"door": DOOR_SKINS[skin][0], "frame": DOOR_SKINS[skin][1], "metal": DOOR_SKINS[skin][2]}
+	for skin: String in SKINS:
+		if it.palettes.has(skin):
+			continue
+		var colors := {it.roles[0]: SKINS[skin][0]}                # the chair, the window's frame, the door's leaf
+		if it.roles.has("door"):
+			colors["frame"] = SKINS[skin][1]
+			colors["metal"] = SKINS[skin][2]
+		if it.roles.has("glass"):
+			colors["glass"] = GLASS_COLOR
+			if skin in ["steel", "plastic pale blue"]:             # too near the glass: as the door's frame is
+				colors["frame"] = SKINS[skin][1]
+		it.palettes[skin] = colors
 
 
 ## The starter furniture's roles and palettes: a role of wood, and others, the same in every palette.

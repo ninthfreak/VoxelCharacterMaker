@@ -155,8 +155,10 @@ static func _furniture(t: TestReport) -> void:
 	var inside := true
 	for id in ["chair", "door", "window", "window_four_pane"]:
 		var it := ObjectShape.starter(id)
-		inside = inside and ObjectShape.parts_outside(it).is_empty() and it.palettes.keys().slice(0, 3) == ObjectShape.WOODS.keys()
-	t.check(inside, "the furniture is inside its space, each in the same three woods")
+		inside = inside and ObjectShape.parts_outside(it).is_empty() and it.palettes.keys() == ObjectShape.WOODS.keys() + ObjectShape.SKINS.keys()
+		for palette: Dictionary in it.palettes.values():
+			inside = inside and Array(it.roles).all(func(role: String) -> bool: return GameColors.has(String(palette.get(role, ""))))
+	t.check(inside, "the furniture is inside its space, each in the same eleven skins, with a color for every role")
 	var chair := ObjectShape.starter("chair")
 	t.check(chair.spots.size() == 1 and chair.spots[0]["kind"] == ObjectShape.SEAT
 		and is_equal_approx(float(chair.spots[0]["place"][2]), 0.45 * 24.0), "the chair's seat is 45 cm high, to suit the table")
@@ -403,11 +405,15 @@ static func _runs_and_skins(t: TestReport) -> void:
 
 	var old := GameFile.create_default()
 	old.item("door").palettes.erase("steel")
+	old.item("chair").palettes.erase("steel")
 	old.item("door").palettes["oak"]["metal"] = "blue 1"
 	old.item("pump_jack").clips[0]["runs"] = false
 	var data := old.to_json()
 	var now := GameFile.from_json(data.duplicate(true))
 	t.check(not now.item("door").palettes.has("steel") and not now.item("pump_jack").clips[0]["runs"], "a file of today keeps what was taken out")
+	data["version"] = 51
+	now = GameFile.from_json(data.duplicate(true))
+	t.check(now.item("chair").palettes.has("steel") and not now.item("door").palettes.has("steel"), "a file of version 51 gets the chair's skins, not the door's again")
 	data["version"] = 50
 	now = GameFile.from_json(data)
 	t.check(now.item("door").palettes.has("steel") and now.item("door").palettes["oak"]["metal"] == "blue 1" and now.item("pump_jack").clips[0]["runs"],

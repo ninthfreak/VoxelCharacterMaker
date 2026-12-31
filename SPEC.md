@@ -1588,8 +1588,8 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   `ObjectPalette.wear(node, facts, "steel")` puts it in another of them, and `names(facts)` lists them. Each material in a
   `.glb` has its color role in its extras, since Godot renames a material that has a piece's name.
 - **Starter furniture** (owner, 2026-12): a **chair** (its seat 45 cm high, to suit the 75 cm table), a **door**, a **window**
-  of one pane and one of **four panes**, in three palettes that match, oak, walnut and white. The door has eight more (owner: "steel and various plastic
-  skins"): steel, and plastic in the divisions' colors: black, violet, rust brown, orange, magenta, green, pale blue. The
+  of one pane and one of **four panes**, in eleven skins that match: oak, walnut and white, and eight more (owner: "steel and various plastic skins for the
+  door", then "the same skins" for the rest): steel, and plastic in the divisions' colors: black, violet, rust brown, orange, magenta, green, pale blue. The
   owner's first setting has no oak or walnut; those stay, unused there. The door is 1 block across and 2
   tall. Shut, it is at the front of its block; it opens back into its own space, so it needs none of its neighbors', and leaves
   86 cm to walk through. The windows are a block each, do not open, and are the same from both sides. In every new game; an
