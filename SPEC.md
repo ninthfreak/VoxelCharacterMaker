@@ -1619,12 +1619,17 @@ Built in three steps: the looks, the moving guns, then hands on the grips, muzzl
 
 **The cannons and the air BAR** (owner, 2026-12: "We've added two canons to canon"; `tools/guns/cannons.gd`, in the same file)
 are on the same pieces, manned and aimed the same way:
-- **3 kg cannon** (4 m): one cylinder in line with the barrel, sliding on two rails: in "Fire" it kicks back, then forward as
-  the piston returns. Turns 30 degrees each way, 6 degrees a second. **7 kg cannon** (5.5 m): an opposed twin under the barrel,
-  its air piped to the breech from both ends; on a turntable, 4 degrees a second. Both 20 degrees up, 5 down.
-- Each cannon's gunner sits at its right, clear of the slide. At its left is the **cocking wheel**, with two places to stand, both
-  hands on a handle. The clip "Cock" hauls it round by one handle and holds; it loops. The crew's hands do not follow it.
-- "Fire" is one shot of 1.6 s and 1.2 s. The guns fire a shot or two a minute, which is the game's to keep.
+- **3 kg cannon** (4 m): one cylinder in line with the barrel, sliding on two rails. Turns 30 degrees each way, 6 degrees a
+  second. **7 kg cannon** (5.5 m): an opposed twin under the barrel, its air piped to the breech from both ends; on a
+  turntable, 4 degrees a second. Both 20 degrees up, 5 down.
+- **No bounce chamber** (owner, 2026-12-31), so a shot leaves the gun dead, and it is **cocked for every shot**: fire, load, cock.
+  A small engine (8 hp, its own tank) does it, by a chain to a ratchet; the big **cocking wheel** at the left is the backup, with
+  two places to stand, both hands on a handle. The gunner sits at the right.
+- **Fired or cocked can be seen**: a pale ring round the pump goes with the piston, by the cylinder when cocked, away from it when
+  fired (the 7 kg gun has one at each end). A gun with no clip played is fired.
+- Three clips, none of which loops: "Fire" (1.2 s and 0.8 s; starts cocked, ends fired, and only kicks back), "Cock" (the engine:
+  20 s and 45 s), "Cock by hand" (60 s, what a crew of 6 to 8 takes at the 3 kg gun; played slower for fewer: a third as fast for
+  two; the 7 kg gun at 0.4 for eight). The crew's hands do not follow the wheel. About a shot a minute is the game's to keep.
 - **Air BAR**: the BAR's receiver, barrel, lever and tube, with an air reservoir, a dump valve and a dial. It has no exhaust.
   Its **charging pod** (turbine, gears, a compressor of three steps, a cooler, two bottles) is an object of its own, whose clip
   "Run" turns its shaft. Each has a hose end; the gun's is at its post's foot, which does not turn (Hoses, below).

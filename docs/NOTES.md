@@ -7243,8 +7243,13 @@ note listed every part and pushed the page out of the window; it names three now
 
 ## The cannons and the air BAR: built (2026-12)
 `tools/guns/cannons.gd`, in `examples/Guns.chargame`; sizes from the owner's board, the looks as in the pictures they said yes to.
-- 3 kg: 4.0 m, 169 parts, 4,752 triangles. 7 kg: 5.5 m, 181 parts, 5,732. Air BAR: 61 parts. Pod: 57 parts.
+- 3 kg: 4.0 m, 203 parts, 5,712 triangles. 7 kg: 5.5 m, 258 parts, 7,184. Air BAR: 61 parts. Pod: 57 parts.
 - The 7 kg gun has its barrel over the twin: in one line, two strokes of 1 m and two pumps leave 1.2 m of barrel in 5.5 m.
+- **Changed 2026-12-31**, from the owner's board: no bounce chamber, an engine that cocks it, the wheel as backup, no lurch forward.
+  The ring, its racks and the pinion between them are ours, to show whether it is cocked. The ring goes 63 cm on the 3 kg
+  gun and 36 on the 7 kg, less than the pistons' 96 and 100: the pumps are drawn short to keep the guns their length.
+- "Cock by hand" is a minute long because a clip can be no longer; the board's times come from the speed it is played at.
+- The engine's muffler is not one of the gun's exhausts: those all smoke when it fires. Its smoke needs a point of its own.
 - The cocking wheel is on the trunnions' own line, so that it stays put as the gun tilts.
 - Every place at every gun, twelve bodies, 26 tilts: the worst palm 6.9 mm off (the air BAR); on the cannons 2.1. The first
   mock-up's 7 kg wheel was out of a short person's reach by 8 cm; there is now a step under each of its crew.
