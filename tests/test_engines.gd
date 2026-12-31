@@ -341,7 +341,7 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	ed.undo()
 	t.check(tab.held.item().engine["fuel"] == "standard" and (panel._rows["fuel"][0] as Button).button_pressed, "undo takes the last back")
 	var colors: ColorPanel = tab.find_children("*", "ColorPanel", true, false)[0]
-	t.check((colors._role_buttons.get_child(0) as Button).disabled and (colors._role_buttons.get_child(0) as Button).tooltip_text == ColorPanel.ENGINE_ROLES,
+	t.check((colors._role_buttons.get_child(0) as Button).disabled and (colors._role_buttons.get_child(0) as Button).tooltip_text == ColorPanel.MADE_ROLES,
 		"on the Colors page its color roles are not to be added to, and it says why")
 	ed.show_tab("Objects")
 	t.check((colors._role_buttons.get_child(0) as Button).disabled and not ed.objects._list._ids.has(it.id), "it is not on the Objects tab")

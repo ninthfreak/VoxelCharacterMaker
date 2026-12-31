@@ -929,7 +929,7 @@ unless the same ones are here, and the object's row names them. A block's materi
 archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the twelve held guns
 and the eight large ones with one's charging pod, made by `tools/guns/make_game.gd` from `guns.py`, `mounted.gd` and
 `cannons.gd` in `tools/guns/`; made again after a change there, not edited by hand. `examples/Engines.chargame` holds seven
-engines (7.16).
+engines (7.16), `examples/Vehicles.chargame` five vehicles (7.17).
 
 **A save never leaves less than was there** (review, 2026-12). An entry that cannot be read (a hand-edited file, a
 wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is a whole section
@@ -1580,7 +1580,8 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   open can be opened and closed in the game: a door, a fridge, a hatch. `Openable.set_open(door, true)` plays it forward,
   `false` backward, from wherever it is; a third argument does it at once, for a saved game being loaded; `is_open(door)`
   says which it is (or is on its way to), and is what the game saves; `toggle(door)`. Godot's own `AnimationPlayer`, the one
-  in the `.glb`, does the moving and says when it is done. The game's: who may open it, saving it, and what blocks the way (a
+  in the `.glb`, does the moving and says when it is done. An object that opens in more than one place has a clip for each,
+  "Open left" and "Open right" (a car's doors), and the last argument says which: `set_open(car, true, false, "left")`. The game's: who may open it, saving it, and what blocks the way (a
   collider under the piece's node moves with it).
 - **What runs by itself** (`runtime/running.gd`, `Running`; owner, 2026-12: "we need the pump jack to have movement"; file
   version 51): one clip of an object can be marked **Runs by itself**; it loops. The game calls `Running.start(node, facts)`
@@ -2076,6 +2077,51 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
   - Not in it: torque and gears, weight, fuel used, the power left at part speed.
 - **Not made**: pistons, rods and valves that move (they are inside, and not drawn), an engine that turns wheels, a hood cut open for one, superchargers, two-strokes, opposed pistons, sound.
 
+### 7.17 Vehicles (owner, 2026-12-31)
+
+"They'll be a major part of the game, and need their own treatment in the editor." Built in four steps; **the first three are built**: the rule, five
+vehicles as files, export, and Godot's own vehicle to drive them by; the Vehicles tab (section 8); and doors that open, dashboards, steering wheels
+and people in their seats. Step 4: a hitch, and things from the Objects tab bolted on.
+
+- **Body on frame** (owner). Four frames: tiny (two seats), small, medium, large. A frame sets how far apart the axles are (2.0, 2.5, 2.8, 3.9 m), how
+  wide it is, the biggest engine (medium; large takes a large one) and which wheels it takes. Weak kei cars are common in cities, and bad at the wild, with no
+  rule against them there. Pony cars are better than muscle cars overall; a crazy big V12 needs the large frame (owner).
+- **A vehicle is a few values and one side outline** (`GarmentItem.vehicle`, file version 57), and one rule makes the rest (`core/vehicle_shape.gd`,
+  `VehicleShape`), as with engines. The file holds the values and which engine is in it; no parts. No Python twin.
+  - The values: frame; ride (low, usual, high); wheels and tires, front and rear; the back (closed, bed, flatbed); rows of seats (two if the roof is
+    1.15 m long or more); hood (shut, scoop, open); sides (plain, hips); wheel arches; bumpers; face; stripe; exhaust; an extra (roll bar, spoiler).
+  - **The outline** is eight points, in meters back from the front axle and over the frame: nose, hood, cowl, the roof's front and back, deck, tail, sill.
+    A point where there is no room for the wheels or the heads is put where there is (`settled`), and the file keeps where the person had it.
+    On another frame the outline behind the front axle is as much longer or shorter as the frame; a bed in place of a closed back starts 1.3 m long
+    (`with`).
+  - **On the tiny frame** the engine is behind the two seats. A bed's floor is 46 cm over the frame there, over an engine as tall as an inline
+    four of 8 cm; a taller one comes through it, and the tab says by how much.
+- **Wheels** are plain steelies (owner), five sizes for every frame: 60, 70, 80, 92, 104 cm; road or knobby tires, wide or not.
+- **Seats** go where the roof is, 77 cm apart at least: heads are up to 78 cm wide, with a bob. Where the roof is too low to sit upright under, the seats
+  lean back 17 degrees. The `.json` says of each seat how far it leans and how far under it the floor is.
+- **Doors**: two, left and right, beside the front seats, each a piece hung at its front edge with its window, handle and mirror, and a clip of its own ("Open
+  left", "Open right": `Openable`, 65 degrees in half a second). Behind them is a real opening. A back row has no doors of its own.
+- **Dashboard and steering wheel**: made from the seats' height. The wheel is a piece that turns about its column: nearly upright and close in a low car,
+  flatter in a truck. It turns 1.3 degrees for one of the front wheels'.
+- **How people sit** is one rule for every body and seat (`ObjectShape.sitting`, no Python twin): the feet on the floor; the lower the seat, the higher the knees and
+  the further ahead the shins; looking ahead however far the seat leans; hands on the thighs, elbows clear of the door. On a seat too high for them short
+  legs hang. The driver's hands are on the wheel by the rule for a gun's grips (7.10, "Hands": `HeldItemShape.gripped`).
+- **Exported** as two files and a `.json`: `<id>-frame.glb` (rails, axles, tank, the four wheels as nodes, the engine mount, an empty node "Body") and
+  `<id>-body.glb` (seats and exhausts as nodes), whose own place is that node. The `.json`'s `vehicle` has the weight, each wheel (radius, width, whether it steers or
+  drives, how far its spring goes), the clearance, and boxes to bump into.
+- **In the game** (`runtime/road_vehicle.gd`, `RoadVehicle`, which the game copies in): `make` puts frame and body on Godot's own `VehicleBody3D` and
+  `VehicleWheel3D`; nothing of ours runs each frame. `fits` says whether another vehicle's body goes on a frame: the same size, its arches clear of the
+  wheels, its hood over the engine. A van's goes on the ute's; the muscle car's does not go on the truck's, though both are large. `drive` pushes, steers
+  and brakes. The engine goes in with `EngineMount`.
+- **Who is in it** (`runtime/cockpit.gd`, `Cockpit`, on every car): `RoadVehicle.cockpit_of(car).take(who)` puts a character in the first free seat, the driver's
+  first, or at one by its name; `leave(who)`. `RoadVehicle.drive` turns the steering wheel with the front wheels, and the driver's hands go with it: the arms are
+  worked out ahead, on another thread, for the wheel every 15 degrees, and Godot blends between them. `Openable.set_open(car, true, false, "left")` opens a door.
+  Climbing in and out is the game's. What a gun's crew and a driver have in common is `runtime/object_crew.gd` (`ObjectCrew`).
+- **How it drives is the game's**: what power comes to at the wheels, gears, grip on sand, sound, damage. The weight is a guess by size, without the engine, to be
+  revised.
+- `examples/Vehicles.chargame` has the five, with an engine each (`tools/vehicles/make_game.gd`): a kei car, a ute, a pony car, a muscle car, a truck.
+- **Not made**: motorcycles, trailers, damage, superchargers (the muscle car's V12 has none until the engine maker does).
+
 ---
 
 ## 8. Editor (in Godot)
@@ -2172,6 +2218,14 @@ Features (roughly in priority order):
   too. Left out of PrismCraft's: its view cube and axis overlay (this editor's view buttons, 1 to 6, and the
   chosen part's axes do it), its mirror buttons (a part has the Mirror box), its lighting preview (Show on does
   that), and its right-drag to turn the view (a drag on empty space turns it here, on every tab).
+- **Vehicles are made on the Vehicles tab** (`editor/workspaces/vehicles_workspace.gd`, `editor/vehicle_panel.gd`; 7.17). New asks which of five to
+  start from. The Vehicle page has the frame, the ride, the wheels and the engine (the Engines tab's own, linked; one too big is grayed); the
+  Body page the rest. **The body is shaped by hand**: on the Body page the outline's eight points are dots over the view (`editor/outline_handles.gd`), dragged
+  from any side, easiest from the left or right; what is dragged stops where the heads, the wheels or the glass need the room, and says so by the pointer. A
+  drag is one step to undo, and Esc gives it up. A choice that would do nothing (a spoiler on a bed) is grayed and says why. In the seats is the character
+  chosen, in the body and head of the bar, so any body can be tried in it; its first row sits as in the
+  game, the driver's hands on the wheel. Under Show, People and Bodywork can be hidden, the frame shown alone, and the doors opened, to look in. The page says when the engine
+  comes through the hood.
 - **Engines are made on the Engines tab** (`editor/workspaces/engines_workspace.gd`, `editor/engine_panel.gd`; 7.16): the list,
   then a row of buttons for each value, one click and one undo each; a choice that does not go with the others is grayed out and
   says why. A line says what it is, its liters and its size in cm. The view shows the engine as the game gets it, on a floor of 1 m

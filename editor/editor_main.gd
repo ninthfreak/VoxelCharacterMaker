@@ -75,6 +75,7 @@ var animations: AnimationsWorkspace = null
 var blocks: BlocksWorkspace = null
 var objects: ObjectsWorkspace = null
 var engines: EnginesWorkspace = null
+var vehicles: VehiclesWorkspace = null
 var misc: MiscWorkspace = null
 ## The Animations tab's body file (the rest pose for motion files that hold none) and the folder a motion file was
 ## last brought in from: remembered from one session to the next, with the editor's own state.
@@ -376,8 +377,9 @@ func _build_ui() -> void:
 	blocks = BlocksWorkspace.new()
 	objects = ObjectsWorkspace.new()
 	engines = EnginesWorkspace.new()
+	vehicles = VehiclesWorkspace.new()
 	misc = MiscWorkspace.new()
-	workspaces = [clothes, items, preview, archetypes, animations, blocks, objects, engines, misc]
+	workspaces = [clothes, items, preview, archetypes, animations, blocks, objects, engines, vehicles, misc]
 	for ws in workspaces:
 		var w: Workspace = ws
 		w.name = w.title()
@@ -920,10 +922,10 @@ func _bring_in(ids: Array[String]) -> void:
 	if here.is_empty():
 		return
 	var maker := game_file.item(here[0]).made_on()
-	var ws: Variant = {GarmentItem.HELD: items, GarmentItem.CLOTHES: clothes, GarmentItem.OBJECT: objects, GarmentItem.ENGINE: engines, GarmentItem.BLOCK: blocks}[maker]
+	var ws: Workspace = {GarmentItem.HELD: items, GarmentItem.CLOTHES: clothes, GarmentItem.OBJECT: objects, GarmentItem.ENGINE: engines, GarmentItem.VEHICLE: vehicles, GarmentItem.BLOCK: blocks}[maker]
 	commit("Bring in %d item%s" % [here.size(), "" if here.size() == 1 else "s"], ws)
 	show_tab(ws.title())
-	(clothes.clothes if maker == GarmentItem.CLOTHES else ws.held as ItemSelection).select(here[0])
+	(clothes.clothes if maker == GarmentItem.CLOTHES else ws.get("held") as ItemSelection).select(here[0])
 	set_status_hint("Brought in %d item%s" % [here.size(), "" if here.size() == 1 else "s"])
 
 

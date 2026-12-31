@@ -88,6 +88,18 @@ set -e
 if [ "$CSTATUS" != "0" ]; then STATUS=1; fi
 rm -rf "$COPY"
 
+# Vehicles stand and drive on Godot's physics, which the suite above, all in one go, does not run (tests/test_vehicle_drive.gd).
+echo
+echo "== vehicles, driven =="
+DLOG="$(mktemp)"
+set +e
+"$GODOT_BIN" --headless --path . --script res://tests/test_vehicle_drive.gd >"$DLOG" 2>&1
+DSTATUS=$?
+set -e
+grep -E "^   (ok|FAIL)|failed|SCRIPT ERROR" "$DLOG" || true
+if [ "$DSTATUS" != "0" ] || grep -q "SCRIPT ERROR" "$DLOG"; then STATUS=1; fi
+rm -f "$DLOG"
+
 # The portraits' painting needs a renderer, which a headless run has none of: it runs on its own under xvfb-run where
 # that is installed (with the software Vulkan driver in a container: README, "Looking at it"), and is skipped otherwise.
 if command -v xvfb-run >/dev/null 2>&1; then

@@ -31,7 +31,8 @@ const FINISH_TIPS: Array[String] = ["Lit and shaded as everything else is.",
 	"Shown in its own color, however dark it is: a flame, a lamp's glass. To light what is round it, see the Light page.",
 	"What is behind it shows through."]
 const NO_FINISH := "Only an item to hold or an object has roles that glow or are see-through."
-const ENGINE_ROLES := "An engine's color roles go by its parts: change their colors above."
+const MADE_ROLES := "Its color roles go by its parts: change their colors above."
+const VEHICLE_LOOK := "A vehicle's glass is see-through, and nothing else."
 const NO_ROLE := "Choose a color role in the list first."
 
 var _role_names: Array[String] = []
@@ -122,9 +123,9 @@ func refresh() -> void:
 		_heading.text = "Palettes of %s" % it.name
 		_role_names.append_array(it.roles)
 		for b: Button in _role_buttons.get_children():
-			b.disabled = it.is_engine()
-			b.tooltip_text = ENGINE_ROLES if it.is_engine() else ""
-		_role_name.editable = not it.is_engine()
+			b.disabled = it.is_engine() or it.is_vehicle()
+			b.tooltip_text = MADE_ROLES if b.disabled else ""
+		_role_name.editable = not (it.is_engine() or it.is_vehicle())
 		for role in _role_names:
 			var finish := LightSettings.finish_of(it, role)
 			_roles.add_item(role + ("" if finish == LightSettings.PLAIN
@@ -151,11 +152,11 @@ func refresh() -> void:
 func _show_finish() -> void:
 	var it := item()
 	var made := it != null and (it.is_held() or it.is_object())
-	var can := made and not _role.is_empty()
+	var can := made and not _role.is_empty() and not it.is_vehicle()
 	for i in _finishes.size():
 		_finishes[i].disabled = not can
-		_finishes[i].tooltip_text = FINISH_TIPS[i] if can else (NO_ROLE if made else NO_FINISH)
-		_finishes[i].set_pressed_no_signal(can and LightSettings.finish_of(it, _role) == LightSettings.FINISHES[i])
+		_finishes[i].tooltip_text = FINISH_TIPS[i] if can else (VEHICLE_LOOK if made and it.is_vehicle() else NO_ROLE if made else NO_FINISH)
+		_finishes[i].set_pressed_no_signal(made and not _role.is_empty() and LightSettings.finish_of(it, _role) == LightSettings.FINISHES[i])
 
 
 func set_finish(finish: String) -> void:

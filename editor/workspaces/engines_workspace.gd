@@ -140,18 +140,23 @@ func _show(it: GarmentItem) -> void:
 func _make_stand() -> void:
 	stand = Node3D.new()
 	stand.name = "EngineFloor"
+	add_floor(stand, 2, 2)
+
+
+## A floor of blocks a meter wide, so many each way from the middle one, to see a thing's size by.
+static func add_floor(under: Node3D, across: int, along: int) -> void:
 	var ground := StandardMaterial3D.new()
 	ground.albedo_color = TablePage.FLOOR_COLOR
 	ground.roughness = 1.0
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(0.97, 0.97)                      # the gap shows where each block is
-	for x in range(-2, 3):
-		for z in range(-2, 3):
+	for x in range(-across, across + 1):
+		for z in range(-along, along + 1):
 			var tile := MeshInstance3D.new()
 			tile.mesh = plane
 			tile.material_override = ground
 			tile.position = Vector3(x, 0.0, z)
-			stand.add_child(tile)
+			under.add_child(tile)
 
 
 func _exit_tree() -> void:

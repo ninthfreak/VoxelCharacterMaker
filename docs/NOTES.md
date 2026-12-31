@@ -7337,7 +7337,7 @@ SPEC.md section 7.16. For when it is revised:
 
 ## Vehicles: decided so far, and mock-ups (2026-12-31)
 
-Nothing is built. Vehicles get their own treatment in the editor (owner). The mock-ups are `tools/vehicles/mockup.gd`.
+Step 1 of the plan below is built (see "Vehicles, step 1"). Vehicles get their own treatment in the editor (owner). The mock-ups are `tools/vehicles/mockup.gd`.
 
 - **Decided** (owner): body on frame. Four frames: tiny (two seats), small, medium, large; bodies go on top of them. Weak kei cars are common in
   cities. Out in the wild there is no hard rule against city cars, "but they will be bad at it". Utes. Pony cars and muscle cars are not
@@ -7358,7 +7358,7 @@ Nothing is built. Vehicles get their own treatment in the editor (owner). The mo
   are 6 to 10% bigger (the truck's as they were): 59 cm across on the kei, 80 ute, 77 and 79 pony, 86 and 96 muscle, 104 truck; bare steel, a pressed disc
   with round holes and five nuts.
 
-### The plan for the Vehicles tab (proposed 2026-12-31, not agreed to yet)
+### The plan for the Vehicles tab (2026-12-31; the owner: "Build step 1", "Build step 2")
 
 - **A vehicle is a few values and one side outline**, as an engine is a few values; the rule makes the rest, and the file keeps no parts. No Python twin.
 - **Frame**: tiny, small, medium, large; each fixes the length between axles, the width between wheels and the biggest engine. No frame maker.
@@ -7371,3 +7371,60 @@ Nothing is built. Vehicles get their own treatment in the editor (owner). The mo
   3, doors that open, seats, steering wheel, dashboard, the low cars' driving pose, hands on the wheel (`HeldItemShape.gripped`). 4, extras: hitch, and things
   from the Objects tab bolted on (guns, racks, tanks), linked as engines are.
 - **Not in it**: motorcycles, trailers, damage, engine sound, superchargers in the engine maker.
+
+## Vehicles, step 1: the rule, the files, the drive (2026-12-31)
+
+What it is: SPEC.md 7.17. What was found on the way:
+
+- **Heads set the width of the smallest car.** A head is 78 cm wide with a bob, so two side by side need 1.56 m inside. The heavy driver's hair went through the
+  glass of the kei and the pony. The cabin now follows the body's width, front and back apart, where it was as narrow as its narrowest place; the seats are
+  77 cm apart; the kei is 1.82 m wide, 7 cm more than the mock-up. An ear tip of the heaviest body is still at the kei's glass, and its elbows and
+  hands go through it (arms are step 3).
+- **Other changes from the mock-ups**: the truck's hood is 5 cm higher (its straight six stood 2 cm out of it); an open hood lifts its engine 16 cm, to be seen;
+  the muscle car's V12 has no supercharger, as the engine maker has none.
+- **Godot loads a face that is a hair off straight up as pointing sideways.** It packs a normal, and a tangent it makes up, as one turn; for straight up that is
+  half a turn, and with an error of 1e-7 to 1e-4 it comes back wrong. The pony's roof came out dark, and so had been, in what was exported already: 40 triangles
+  of the fuel drum's top, 4 of the pump jack, 9 on each cannon, 8 on the pom-pom, and others: some 90 in all. `ObjectGlb.level` writes them exactly straight, for
+  blocks too, and `TestVehicles._levels` loads every object back. **Things exported before this have to be exported again.**
+- **Godot stands a wheel lower than its ray meets the ground**, by the spring's give times radius / (radius + the spring's length): 4 cm here. Measured in 4.7
+  at five settings; `RoadVehicle.make` gives a wheel that much more radius, and they stand to 2 mm. `tests/test_vehicle_drive.gd` would show it if Godot changed.
+- **Measured**: 2,900 to 3,700 triangles, wheels and frame and all, the engine not counted; 20 to 60 ms to make one, once. The five stand, go 45 m over flat ground
+  and bumps 8 cm high in 8 seconds, straight, turn and stop, on their wheels.
+- **"Any body on any frame of its size" was too much to say.** Wheels and engine are not in the same place on every frame of a size, so `RoadVehicle.fits` asks
+  about each.
+
+Weak spots: the axles and leaf springs do not move with the wheels on a bump (up to 24 cm on the truck, seen only from low down); a wide wheel turned all the way comes
+out past the fender; the glass is one tint.
+
+## Vehicles, step 2: the tab (2026-12-31)
+
+What it is: SPEC.md 8 and 7.17. Found on the way, by doing the job with the mouse in the app's own window:
+
+- **A drag costs** 14 ms to make the vehicle and 16 ms to make its meshes, each time the pointer moves (32 ms in all, on this container's processor): some 25 to 30
+  pictures a second. The wheels are made again each time, though they do not change; keeping them would be the first thing to try if it feels slow.
+- **The kei ute's engine came through its bed**: on the tiny frame the bed's floor went up from 24 to 46 cm over the frame.
+- **The fuel tank came out behind a short tail** (a van on the small frame): it is as long as there is room for now.
+- **The view jumped on letting go** of a dot that had made the vehicle a quarter longer (it was framed again). It is framed again only by a click.
+- Two rows of seats are not to be had on the tiny frame (the owner: "Tiny two seater frames"), where they were possible before.
+
+Weak spots: a heavy person's elbow comes through the kei's door by a hand's width (the driving pose is step 3); in the 3/4 view the dots, which are along the middle,
+look as if they were in the cabin; the exhaust and tank of the very shortest cars are close together.
+
+## Vehicles, step 3: doors, seats, hands on the wheel (2026-12-31)
+
+What it is: SPEC.md 7.17. How it came to be so:
+
+- **The kei is 3 cm wider on each side** (1.88 m), its cabin is as wide at the back as at the front, and its windows stand more upright: a heavy masculine person's
+  shoulder came 11 cm through the window before, and nothing of anybody does now. Heads are 77 cm apart at least, so nobody can sit further in.
+- **A narrow body's glass is further out** (6 cm in from the widest, not 8.5), the ute's too, for the same reason.
+- **The floor is 16 cm under a seat at most**: an average person's legs are 36 cm from hip to ankle, and hung in the air over the floor there was.
+- **The wheel is small and near** (17 cm from its middle to the rim, 25 to 34 cm ahead of the hips): arms are short. It turns 1.3 degrees for one of the front
+  wheels', not a real car's 15: hands that stay on the rim cannot do more than about 50.
+- **Every seat with no hands of its own failed in `MountedGun.take`** (a wrong type handed to `_fit`), a bug from step 3 of the guns that no gun has: found by the
+  passenger, mended in `ObjectCrew`.
+- **Cost**: `Cockpit.steer`, called by `RoadVehicle.drive`, 2.5 millionths of a second a call; nothing of ours runs each frame.
+
+Weak spots: at full turn in a low car a hand is off the rim, up to 3 cm on a heavy masculine person and 6 on a short one, and Godot's log warns of it; the drive shaft and gearbox are seen over the
+low cars' floor, with no tunnel over them; somebody holding an item on the lap in a low car holds it as on a chair, though the knees are higher; a short person's
+feet are 9 cm over the truck's floor.
+
