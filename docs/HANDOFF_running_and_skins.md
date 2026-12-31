@@ -8,18 +8,18 @@ various plastic skins for the door."
 - **Every object is drawn in its first palette.** `ObjectPalette` (new) puts it in another.
 - **The door's first palette is oak, and there is no oak or walnut in this world** (owner, 2026-12-31). They stay as unused
   options. So a door with no palette named comes out wrong: name one wherever a door is placed.
-- **Tried** on a copy of the game at `96a9f78`: the changes below work; `objects_test` and `interact_test` pass with them.
+- **Tried** on a copy of the game at `96a9f78`, with this repo at `10dceb7` (the door's skins, not yet the chair's and windows'): the changes below work; `objects_test` and `interact_test` pass with them.
   The game's other tests were not run, and the change to Claude's `copy` step was not tried with a skinned object.
 
 ## Do it in this order
-1. **Copy the character system in** (commit `10dceb7` or later; until the owner merges it, on the branch
+1. **Copy the character system in** (commit `07ffb2c` or later; until the owner merges it, on the branch
    `claude/amazing-gauss-jgvdan`), then `--import`:
    ```bash
-   godot --headless --path . --script res://tools/sync_character_system.gd -- ../VoxelCharacterMaker 10dceb7
+   godot --headless --path . --script res://tools/sync_character_system.gd -- ../VoxelCharacterMaker 07ffb2c
    ```
-   First, because game files are version 51 now, and a game without this copy refuses one.
-2. **Export again** (the owner: File > Export blocks and objects). `door` and `pump-jack` need it: the old ones have no steel
-   or plastic, and nothing that says the pump jack runs. An old `door.glb` would also keep an oak leaf in any skin.
+   First, because game files are version 52 now, and a game without this copy refuses one.
+2. **Export again** (the owner: File > Export blocks and objects). The door, the chair, the windows and the pump jack need it: the old ones have
+   no steel or plastic, and nothing that says the pump jack runs. An old `door.glb` would also keep an oak leaf in any skin.
 3. **Make the changes below.**
 
 ## The changes
@@ -92,10 +92,10 @@ An object in `VoxelWorld.objects` may have a `"palette"` beside its `"id"`, `"tu
 - **Claude's `object` step** (`map_edit.gd`, `_do_object`): a `palette`, refused with the list if there is none of that name.
   `map_link.gd` should say it when it reads a map.
 - **`street_maker.gd`**: `_stand("door", ...)` should name one, or every home has an oak door.
-- **Chairs and windows** have only oak, walnut and white, and are drawn in oak too. White can be named the same way today.
+- **Chairs and windows** have the same skins as the door, by the same names, and oak first too: name one for each as well.
 - **`docs/objects.md`**, "Not there yet": both points change.
 
-## The door's skins
+## The skins (door, chair, both windows)
 `steel`, `plastic black`, `plastic violet`, `plastic rust brown`, `plastic orange`, `plastic magenta`, `plastic green`,
 `plastic pale blue`, `white`; and the unused `oak`, `walnut`. The plastics are the divisions' colors: oil black, refining violet,
 mining rust brown, manufacturing orange, polymer magenta, food green, water pale blue.
