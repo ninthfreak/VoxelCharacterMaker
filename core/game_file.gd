@@ -1557,7 +1557,7 @@ static func from_json(data: Dictionary) -> GameFile:
 				ObjectShape.add_skins(w.item(id))
 
 	w._empty_places()
-	if version < 55:
+	if version == 54:                                    # none had any before; a starter added just now is right as it is
 		for it: GarmentItem in w.items.values():
 			for mount: Dictionary in it.engines:
 				var engine := w.item(String(mount["engine"]))

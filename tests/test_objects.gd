@@ -42,6 +42,8 @@ static func run(t: TestReport) -> void:
 	var old := GameFile.from_json(older)
 	t.check(old != null and old.item_ids_made_on(GarmentItem.OBJECT).size() == ObjectShape.STARTERS.size(),
 		"an older file (before version 34) opens with the starter objects")
+	t.check(old.item("pump_jack").to_json() == game.item("pump_jack").to_json() and old.item(StarterWorks.ENGINE) != null,
+		"its pump jack has its engine, the mount where it belongs")
 
 	_pieces(t)
 	_spots(t)
