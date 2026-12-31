@@ -2211,7 +2211,7 @@ Features (roughly in priority order):
   Body page the rest. **The body is shaped by hand**: on the Body page the outline's eight points are dots over the view (`editor/outline_handles.gd`), dragged
   from any side, easiest from the left or right; what is dragged stops where the heads, the wheels or the glass need the room, and says so by the pointer. A
   drag is one step to undo, and Esc gives it up. A choice that would do nothing (a spoiler on a bed) is grayed and says why. In the seats is the character
-  chosen, in the body and head of the bar, so any body can be tried in it; People and Body can be hidden, the frame shown alone. The page says when the engine
+  chosen, in the body and head of the bar, so any body can be tried in it; People and Bodywork can be hidden, the frame shown alone. The page says when the engine
   comes through the hood.
 - **Engines are made on the Engines tab** (`editor/workspaces/engines_workspace.gd`, `editor/engine_panel.gd`; 7.16): the list,
   then a row of buttons for each value, one click and one undo each; a choice that does not go with the others is grayed out and

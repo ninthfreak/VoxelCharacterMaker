@@ -7,7 +7,7 @@ extends EditorPanel
 ## the others is grayed out where it stands, and says why.
 
 const NONE_CHOSEN := "Choose a vehicle in the list, or press New."
-const DRAG := "Drag a dot in the view to shape the body. It is easiest from the side: Left (3)."
+const DRAG := "Drag a dot to shape the body. Easiest from the side: Left (3)."
 const NO_SIZE := "The %s frame takes wheels of %s cm."
 const TINY_SEATS := "The tiny frame has two seats: the engine is behind them."
 const SHORT_ROOF := "Two rows need a longer roof: drag the dot at its back."
@@ -35,7 +35,7 @@ const BODY_ROWS := [
 	["rows", "Rows of seats", ["1", "2"], "The seats go where the roof is."],
 	["hood", "Hood", ["Shut", "Scoop", "Open"], "Open: cut away, the engine standing higher, to be seen."],
 	["sides", "Sides", ["Plain", "Hips"], "Hips: in at the doors, out over the rear wheels."],
-	["arches", "Wheel arches", ["Body", "Flared"], "Flared: wider, of plain dark plastic."],
+	["arches", "Wheel arches", ["Plain", "Flared"], "Plain: in the body's color. Flared: wider, of dark plastic."],
 	["bumpers", "Bumpers", ["Slim", "Heavy"], "Front and rear."],
 	["face", "Face", ["Slot", "Bars", "Wide"], "The grille, and the lamps front and rear."],
 	["stripe", "Stripe", ["None", "Band", "Low", "Hood"], "In the color role \"stripe\"."],
@@ -83,7 +83,7 @@ func _build() -> void:
 	_under = hint(self, "")
 	_facts = hint(self, NONE_CHOSEN)
 	_people = _choices("People", ["Shown", "Hidden"], PEOPLE_TIP, func(index: int) -> void: tab().set_people(index == 0))
-	_body = _choices("Body", ["Shown", "Hidden"], BODY_TIP, func(index: int) -> void: tab().set_body(index == 0))
+	_body = _choices("Bodywork", ["Shown", "Hidden"], BODY_TIP, func(index: int) -> void: tab().set_body(index == 0))
 
 
 ## What a row's buttons stand for, in their order.
