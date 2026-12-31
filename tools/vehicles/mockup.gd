@@ -12,10 +12,10 @@ var floor_y = 0.0
 func _initialize() -> void: go.call_deferred()
 func frames(n = 4) -> void:
 	for i in n: await process_frame
-func start(L: float, fa: float, wb: float) -> RefCounted:
-	var v = V.new(); v.mid = fa + wb / 2; return v
+func start(L: float, fa: float, wb: float, lift = []) -> RefCounted:
+	var v = V.new(); v.mid = fa + wb / 2; v.lift = lift; return v
 func frame(v, s0: float, s1: float, half: float, y: float, fa: float, ra: float, track: float, r: float, col = "warm gray 2") -> void:
-	var c = V.C(col)
+	var c = V.C(col); v.lift = []
 	for g in [-1.0, 1.0]:
 		v.box(v.P(g * half, y, (s0 + s1) / 2), Vector3(0.08, 0.14, s1 - s0), c)
 		for a in [fa, ra]:
@@ -32,7 +32,7 @@ func engine_in(n: Node3D, v, values: Dictionary, s: float, y: float) -> Node3D:
 	var e = EngineShape.make("e", "E", values); var m = ObjectGlb.scene_of(e); n.add_child(m); var sh = m.get_node("Shaft") as Node3D
 	m.position = v.P(0, y, s) - sh.position; print("OUT engine ", EngineShape.size_of(e), " ", EngineShape.power_of(e.engine) * 1.341, " bounds ", (EngineShape.bounds(e)[0] as Vector3) / 24.0, (EngineShape.bounds(e)[1] as Vector3) / 24.0, " shaft ", sh.position); return m
 func kei() -> Node3D:
-	var v = start(3.0, 0.5, 2.0); v.arches = [[0.5, 0.29, 0.33], [2.5, 0.29, 0.33]]
+	var v = start(3.0, 0.5, 2.0, [0.24, 0.97, 1.12, 1.96, 1.98]); v.arches = [[0.5, 0.29, 0.33], [2.5, 0.29, 0.33]]
 	v.body({"paint": "blue 5", "lip_color": "blue 5", "top": [[0, 0.66], [0.07, 0.84], [0.6, 0.95], [2.9, 0.97], [3.0, 0.9]], "shoulder": [[0, 0.55], [0.1, 0.72], [0.6, 0.82], [2.9, 0.84], [3.0, 0.75]], "sill": [[0, 0.3], [0.12, 0.24], [2.85, 0.24], [3.0, 0.32]],
 		"plan": [[0, 0.72], [0.12, 0.83], [0.5, 0.875], [2.5, 0.875], [2.88, 0.83], [3.0, 0.76]], "inset": 0.07, "open": [{"a": 0.62, "b": 2.8, "half": 0.7, "floor": 0.3, "color": "warm gray 3"}]})
 	v.cabin({"a": 0.48, "b": 0.95, "c": 2.68, "d": 2.93, "y0": 0.945, "y0b": 0.97, "y1": 1.96, "half": 0.8, "roof_half": 0.73, "posts": [0.52], "roof": "white"})
@@ -42,7 +42,7 @@ func kei() -> Node3D:
 	frame(v, 0.15, 2.85, 0.38, 0.3, 0.5, 2.5, 0.72, 0.26); wheels(v, [0.5, 2.5], 0.78, 0.27, 0.17, "white")
 	var n: Node3D = v.node(); n.set_meta("seats", [v.P(-0.36, 0.62, 1.6), v.P(0.36, 0.62, 1.6)]); n.set_meta("t", v.tris); return n
 func ute() -> Node3D:
-	var v = start(3.95, 0.72, 2.5); v.arches = [[0.72, 0.38, 0.46], [3.22, 0.38, 0.46]]
+	var v = start(3.95, 0.72, 2.5, [0.42, 1.14, 1.31, 2.14, 2.17]); v.arches = [[0.72, 0.38, 0.46], [3.22, 0.38, 0.46]]
 	v.body({"paint": "brown 2", "lip": 0.08, "lip_color": "sage 1", "top": [[0, 0.92], [0.08, 1.06], [1.1, 1.14], [3.95, 1.14]], "shoulder": [[0, 0.8], [0.1, 0.94], [1.1, 1.02], [2.3, 1.04], [3.95, 1.04]], "sill": [[0, 0.5], [0.15, 0.42], [3.8, 0.44], [3.95, 0.5]],
 		"plan": [[0, 0.84], [0.12, 0.91], [0.7, 0.95], [3.3, 0.95], [3.95, 0.92]], "inset": 0.07, "open": [{"a": 1.12, "b": 2.26, "half": 0.76, "floor": 0.48, "color": "warm gray 3"}, {"a": 2.4, "b": 3.86, "half": 0.8, "floor": 0.74, "color": "warm gray 2"}]})
 	v.cabin({"a": 1.0, "b": 1.42, "c": 2.16, "d": 2.32, "y0": 1.135, "y1": 2.14, "half": 0.86, "roof_half": 0.77, "posts": []})
@@ -57,7 +57,7 @@ func ute() -> Node3D:
 	frame(v, 0.15, 3.8, 0.42, 0.5, 0.72, 3.22, 0.75, 0.36); wheels(v, [0.72, 3.22], 0.82, 0.37, 0.25, "brown 5", true)
 	var n: Node3D = v.node(); n.set_meta("seats", [v.P(-0.4, 0.78, 1.75), v.P(0.4, 0.78, 1.75)]); n.set_meta("t", v.tris); return n
 func pony() -> Node3D:
-	var v = start(4.8, 0.95, 2.8); v.arches = [[0.95, 0.35, 0.42], [3.75, 0.36, 0.44]]
+	var v = start(4.8, 0.95, 2.8, [0.26, 1.02, 1.17, 1.68, 1.74]); v.arches = [[0.95, 0.35, 0.42], [3.75, 0.36, 0.44]]
 	v.body({"paint": "flame 3", "top": [[0, 0.74], [0.1, 0.83], [0.95, 0.94], [2.1, 0.99], [4.2, 1.02], [4.66, 1.05], [4.8, 0.98]], "shoulder": [[0, 0.62], [0.1, 0.72], [0.95, 0.82], [2.2, 0.78], [3.0, 0.8], [3.7, 0.93], [4.5, 0.92], [4.8, 0.86]], "sill": [[0, 0.36], [0.16, 0.26], [4.55, 0.28], [4.8, 0.42]],
 		"plan": [[0, 0.88], [0.14, 0.97], [0.95, 1.04], [2.3, 0.97], [3.0, 0.98], [3.75, 1.06], [4.5, 1.0], [4.8, 0.93]], "inset": 0.13, "tuck": 0.09, "open": [{"a": 2.12, "b": 3.95, "half": 0.76, "floor": 0.34, "color": "warm gray 2"}]})
 	v.cabin({"a": 1.95, "b": 2.66, "c": 3.42, "d": 4.5, "y0": 0.98, "y0b": 1.035, "y1": 1.68, "half": 0.86, "roof_half": 0.71, "posts": [0.56], "post": 0.08})
@@ -71,11 +71,11 @@ func pony() -> Node3D:
 	v.box(v.P(0, 0.42, -0.02), Vector3(1.72, 0.09, 0.12), V.C("cool gray 3")); v.box(v.P(0, 0.52, 4.82), Vector3(1.76, 0.09, 0.1), V.C("cool gray 3")); v.box(v.P(0, 1.09, 4.62), Vector3(1.7, 0.035, 0.24), V.C("flame 3"), Vector3(-10, 0, 0))
 	for g in [-1.0, 1.0]:
 		for k in 3: v.box(v.P(g * (0.42 + 0.17 * k), 0.75, 4.8), Vector3(0.1, 0.17, 0.05), V.C("red 2"))
-		v.rod(v.P(g * 0.55, 0.3, 4.4), v.P(g * 0.55, 0.3, 4.92), 0.045, V.C("cool gray 2")); v.seat(g * 0.4, 0.37, 3.0, "warm gray 1", 0.54); v.box(v.P(g * 1.0, 0.86, 3.27), Vector3(0.03, 0.03, 0.14), V.C("cool gray 3")); v.box(v.P(g * 1.02, 1.04, 2.4), Vector3(0.16, 0.1, 0.07), V.C("flame 3"))
+		v.rod(v.P(g * 0.55, 0.3, 4.4), v.P(g * 0.55, 0.3, 4.92), 0.045, V.C("cool gray 2")); v.seat(g * 0.4, 0.43, 3.0, "warm gray 1", 0.54); v.box(v.P(g * 1.0, 0.86, 3.27), Vector3(0.03, 0.03, 0.14), V.C("cool gray 3")); v.box(v.P(g * 1.02, 1.04, 2.4), Vector3(0.16, 0.1, 0.07), V.C("flame 3"))
 	frame(v, 0.2, 4.6, 0.45, 0.33, 0.95, 3.75, 0.8, 0.34); wheels(v, [0.95], 0.9, 0.35, 0.24, "cool gray 3"); wheels(v, [3.75], 0.88, 0.36, 0.3, "cool gray 3")
-	var n: Node3D = v.node(); n.set_meta("low", true); n.set_meta("seats", [v.P(-0.4, 0.37, 3.05), v.P(0.4, 0.37, 3.05)]); n.set_meta("t", v.tris); return n
+	var n: Node3D = v.node(); n.set_meta("low", true); n.set_meta("seats", [v.P(-0.4, 0.43, 3.05), v.P(0.4, 0.43, 3.05)]); n.set_meta("t", v.tris); return n
 func muscle() -> Node3D:
-	var v = start(6.3, 1.15, 3.9); v.arches = [[1.15, 0.4, 0.49], [5.05, 0.45, 0.56]]
+	var v = start(6.3, 1.15, 3.9, [0.3, 1.14, 1.3, 1.78, 1.85]); v.arches = [[1.15, 0.4, 0.49], [5.05, 0.45, 0.56]]
 	v.body({"paint": "purple 2", "top": [[0, 0.88], [0.1, 0.97], [1.15, 1.06], [3.0, 1.12], [4.95, 1.14], [6.1, 1.12], [6.3, 1.04]], "shoulder": [[0, 0.76], [0.1, 0.86], [1.15, 0.96], [2.6, 0.92], [4.0, 0.94], [5.0, 1.05], [6.0, 1.02], [6.3, 0.92]], "sill": [[0, 0.42], [0.2, 0.3], [6.0, 0.32], [6.3, 0.5]],
 		"plan": [[0, 1.06], [0.16, 1.14], [1.15, 1.2], [2.9, 1.12], [3.9, 1.13], [5.05, 1.23], [6.0, 1.15], [6.3, 1.08]], "inset": 0.14, "tuck": 0.09, "open": [{"a": 1.0, "b": 2.72, "half": 0.56, "floor": 0.38, "color": "warm gray 1"}, {"a": 3.02, "b": 4.72, "half": 0.86, "floor": 0.36, "color": "warm gray 2"}]})
 	v.cabin({"a": 2.92, "b": 3.5, "c": 4.32, "d": 4.98, "y0": 1.115, "y0b": 1.14, "y1": 1.78, "half": 0.95, "roof_half": 0.8, "posts": [0.62], "post": 0.09, "roof": "warm gray 1"})
@@ -84,7 +84,7 @@ func muscle() -> Node3D:
 	for i in 4: v.box(v.P(0, 0.64 + 0.055 * i, -0.045), Vector3(0.8, 0.018, 0.02), V.C("cool gray 3"))
 	v.box(v.P(0, 0.5, -0.05), Vector3(2.1, 0.13, 0.16), V.C("cool gray 4")); v.box(v.P(0, 0.6, 6.33), Vector3(2.1, 0.13, 0.14), V.C("cool gray 4"))
 	for g in [-1.0, 1.0]:
-		v.box(v.P(g * 0.68, 0.84, 6.29), Vector3(0.62, 0.13, 0.05), V.C("red 2")); v.seat(g * 0.43, 0.45, 3.85, "warm gray 1", 0.6); v.box(v.P(g * 1.145, 1.0, 4.14), Vector3(0.03, 0.03, 0.16), V.C("cool gray 4")); v.box(v.P(g * 1.16, 1.18, 3.3), Vector3(0.18, 0.11, 0.08), V.C("purple 2"))
+		v.box(v.P(g * 0.68, 0.84, 6.29), Vector3(0.62, 0.13, 0.05), V.C("red 2")); v.seat(g * 0.43, 0.52, 3.85, "warm gray 1", 0.6); v.box(v.P(g * 1.145, 1.0, 4.14), Vector3(0.03, 0.03, 0.16), V.C("cool gray 4")); v.box(v.P(g * 1.16, 1.18, 3.3), Vector3(0.18, 0.11, 0.08), V.C("purple 2"))
 		for k in 3: v.rod(v.P(g * 1.1, 0.7 - 0.06 * k, 1.85 + 0.24 * k), v.P(g * 1.2, 0.36, 2.25 + 0.12 * k), 0.045, V.C("cool gray 3"))
 		v.rod(v.P(g * 1.2, 0.33, 2.1), v.P(g * 1.2, 0.33, 4.35), 0.075, V.C("cool gray 3"))
 	# the blower on the engine: a ribbed case, two throats and the belt
@@ -94,8 +94,8 @@ func muscle() -> Node3D:
 	v.box(v.P(0, y + 0.22, s - 0.02), Vector3(0.44, 0.2, 0.6), V.C("flame 1"), Vector3.ZERO, Vector2(0.95, 0.85)); v.box(v.P(0, y + 0.23, s - 0.31), Vector3(0.36, 0.13, 0.05), V.C("warm gray 1"))
 	v.lathe(v.P(0, y, s - 0.5), Vector3(0, 0, -1), [[0.0, 0.1], [0.12, 0.1], [0.12, 0.0]], [V.C("warm gray 1"), V.C("cool gray 2")], 10)
 	frame(v, 0.25, 6.05, 0.55, 0.38, 1.15, 5.05, 0.9, 0.4); wheels(v, [1.15], 1.04, 0.4, 0.28, "cool gray 4"); wheels(v, [5.05], 1.0, 0.45, 0.42, "cool gray 4")
-	var n: Node3D = v.node(); n.set_meta("low", true); n.set_meta("seats", [v.P(-0.43, 0.45, 3.9), v.P(0.43, 0.45, 3.9)]); n.set_meta("t", v.tris)
-	engine_in(n, v, {"layout": "vee", "cylinders": 12, "bore": 13.0, "valves": "dohc", "cooling": "water", "fuel": "spec", "feed": "injection", "mount": "bare"}, 2.75, 0.56); return n
+	var n: Node3D = v.node(); n.set_meta("low", true); n.set_meta("seats", [v.P(-0.43, 0.52, 3.9), v.P(0.43, 0.52, 3.9)]); n.set_meta("t", v.tris)
+	engine_in(n, v, {"layout": "vee", "cylinders": 12, "bore": 13.0, "valves": "dohc", "cooling": "water", "fuel": "spec", "feed": "injection", "mount": "bare"}, 2.75, 0.68); return n
 func truck() -> Node3D:
 	var v = start(7.0, 1.15, 3.9); v.arches = [[1.15, 0.55, 0.66]]
 	v.body({"paint": "flame 5", "lip": 0.12, "lip_color": "warm gray 1", "top": [[0, 1.5], [0.1, 1.62], [1.5, 1.74], [2.9, 1.78]], "shoulder": [[0, 1.3], [0.1, 1.42], [1.5, 1.54], [2.9, 1.6]], "sill": [[0, 0.75], [2.9, 0.68]],

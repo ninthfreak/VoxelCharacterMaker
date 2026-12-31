@@ -9,7 +9,16 @@ var tris = 0
 func _init() -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES); gl.begin(Mesh.PRIMITIVE_TRIANGLES)
 static func C(n: String) -> Color: return GameColors.color(n)
-func P(x: float, y: float, s: float) -> Vector3: return Vector3(x, y, s - mid)
+## The outlines are stretched upward, from the foot of the body to its waist (the line under the windows), and the roof set where it
+## should be: [foot, waist, waist's new height, roof, roof's new height]. Empty: as given. Wheels, frames and seats are never stretched.
+var lift: Array = []
+func up(y: float) -> float:
+	if lift.is_empty() or y <= lift[0]: return y
+	return remap(y, lift[0], lift[1], lift[0], lift[2]) if y <= lift[1] else remap(y, lift[1], lift[3], lift[2], lift[4])
+func down(y: float) -> float:
+	if lift.is_empty() or y <= lift[0]: return y
+	return remap(y, lift[0], lift[2], lift[0], lift[1]) if y <= lift[2] else remap(y, lift[2], lift[4], lift[1], lift[3])
+func P(x: float, y: float, s: float) -> Vector3: return Vector3(x, up(y), s - mid)
 func tri(a: Vector3, c: Vector3, d: Vector3, col: Color, out: Vector3, glass = false) -> void:
 	var n = (d - a).cross(c - a)
 	if n.length() < 1e-9: return
@@ -60,7 +69,7 @@ func side_x(s: float, y: float) -> float:
 	return lerpf(r[0].x, r[1].x, clampf((y - r[0].y) / (r[1].y - r[0].y), 0, 1)) if y <= r[1].y else lerpf(r[1].x, r[2].x, clampf((y - r[1].y) / (r[2].y - r[1].y), 0, 1))
 func arch_poly(a: Array, grow = 0.0) -> PackedVector2Array:
 	var o = PackedVector2Array(); var r: float = a[2] + grow
-	for i in 8: var t = PI * i / 7.0; o.append(Vector2(a[0] - r * cos(t), a[1] + r * sin(t)))
+	for i in 8: var t = PI * i / 7.0; o.append(Vector2(a[0] - r * cos(t), down(a[1] + r * sin(t))))
 	o.append(Vector2(a[0] + r, a[1] - 1.0)); o.append(Vector2(a[0] - r, a[1] - 1.0)); return o
 func stations() -> Array:
 	var got = {}
@@ -158,7 +167,7 @@ func lamp(x: float, y: float, s: float, r: float, back = false) -> void:
 	var ax = Vector3(0, 0, 1 if back else -1)
 	for g in [-1.0, 1.0]: lathe(P(g * x, y, s), ax, [[-0.06, r * 1.15], [0.03, r * 1.15], [0.03, r * 0.85], [0.045, 0.0]], [C("cool gray 3"), C("cool gray 4"), C("red 2") if back else C("olive 5").lightened(0.5)], 8, 0.5)
 func seat(x: float, y: float, s: float, col = "brown 1", w = 0.56) -> void:
-	box(P(x, y - 0.07, s), Vector3(w, 0.14, 0.52), C(col)); box(P(x, y + 0.27, s + 0.3), Vector3(w, 0.58, 0.12), C(col), Vector3(12, 0, 0))
+	box(Vector3(x, y - 0.07, s - mid), Vector3(w, 0.14, 0.52), C(col)); box(Vector3(x, y + 0.27, s + 0.3 - mid), Vector3(w, 0.58, 0.12), C(col), Vector3(12, 0, 0))
 func node() -> Node3D:
 	var n = Node3D.new()
 	for k in 2:

@@ -7344,9 +7344,13 @@ Nothing is built. Vehicles get their own treatment in the editor (owner). The mo
   the same: pony cars are better overall and can have strong engines; "if you want a crazy big supercharged v12 you have to go large".
 - **Proposed**: a body is made for one frame size, so wheels, wheel arches and engine always line up. The frame has the wheels, suspension, engine
   mount, hitch and gun points; the body has the looks, seats, doors, glass, bed and colors. How it drives is the game's.
-- **As drawn**, in meters (long, wide, tall; between axles): kei 3.0, 1.75, 2.0; 2.0. Ute 3.95, 1.9, 2.2; 2.5. Pony 4.8, 2.1, 1.7; 2.8. Muscle 6.3, 2.45,
-  1.8; 3.9. Truck 7.0, 2.5, 2.65; 3.9, the same frame as the muscle car, on bigger wheels.
+- **As drawn**, in meters (long, wide, tall; between axles): kei 3.0, 1.75, 2.0; 2.0. Ute 3.95, 1.9, 2.2; 2.5. Pony 4.8, 2.1, 1.8; 2.8. Muscle 6.3, 2.45,
+  1.9; 3.9. Truck 7.0, 2.5, 2.65; 3.9, the same frame as the muscle car, on bigger wheels.
 - **People set the height**: sitting, a head's top is about 1.35 m over the seat (a real person's, about 0.9). In low cars they lean back 17 degrees
   with their legs forward, a pose there is not yet. Two average people fit side by side in 1.75 m, elbows near the glass.
+- **Taller bodies under the tall cabs** (owner, on the first pictures: "a very good start", and "we can make the car bodies a bit taller to compensate
+  for the extra tall cabs for our large headed characters"). The four cars' waists (the line under the windows) went up 15 to 17 cm and the
+  roofs 2 to 7 cm, so the windows and roof are 32 to 45% of the whole height, not 38 to 52%. Hood, trunk, lamps and doors go up with the waist; wheels and arches
+  stay (`lift` in the mock-up's shapes). The truck was deep enough and is as it was.
 - **How the bodies were made**: a side outline, a plan outline and a shoulder line, cut by the wheel arches, with a cabin set on top. 2,500 to 4,000
   triangles each with the frame and wheels, engine not counted. Rough yet: the edges of the arches; no steering wheels or dashboards; the glass is one tint.
