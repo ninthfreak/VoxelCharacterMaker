@@ -1,31 +1,26 @@
 extends "res://tools/guns/mounted.gd"
 
-## The owner's three newer guns: the 3 kg and the 7 kg piston cannon, and the air BAR with its charging pod. A MOCK-UP so far
-## (docs/NOTES.md, "The cannons and the air BAR"): not in make_game.gd's list, so not in examples/Guns.chargame yet.
+## The owner's three newer guns (docs/NOTES.md, "The cannons and the air BAR"): the 3 kg and the 7 kg piston cannon, and the
+## air BAR with its charging pod, an object of its own. On the same pieces as the other large guns (mounted.gd).
+##
+## Clips: "Fire" and, on a cannon, "Cock": the wheel hauled round from one handle to the next, then held by its pawl. One
+## time through leaves it looking as it did, so it loops. The crew's hands stay where they are: the game takes them off
+## the wheel, or plays it with nobody at it. The pod has "Run".
 
 const AIR := {"plastic": "sage 1", "iron": "cool gray 3", "steel": "sage 2", "slots": "warm gray 1", "dial": "white"}
 const POD := {"plastic": "sage 1", "iron": "cool gray 3", "steel": "sage 2", "slots": "warm gray 1", "dial": "white", "turbine": "warm gray 5"}
 
 
-static func new_ids() -> Array:
+static func ids() -> Array:
 	return ["cannon_3", "cannon_7", "air_bar", "air_pod"]
 
 
-func make(id: String, bar_: GarmentItem) -> GarmentItem:
-	bar_item = bar_
+func _made(id: String) -> void:
 	match id:
 		"cannon_3": _cannon_3()
 		"cannon_7": _cannon_7()
 		"air_bar": _air_bar()
 		"air_pod": _air_pod()
-		_: return super.make(id, bar_)
-	for spot in it.spots:
-		if hands.has(spot["name"]):
-			spot["hands"] = hands[spot["name"]]
-	it.spots.assign(it.spots.map(ObjectShape.clean_spot))
-	var smoke := it.outlets.filter(func(o: Dictionary) -> bool: return o["kind"] == ItemPoints.EXHAUST)
-	it.outlets.assign(it.outlets.filter(func(o: Dictionary) -> bool: return o["kind"] == ItemPoints.MUZZLE) + smoke)
-	return it
 
 
 ## A cylinder with this many fins round it, along y.
@@ -45,29 +40,31 @@ func ball(role: String, at: Array, wide: float) -> void:
 	spin(role, [at[0], at[1], at[2] - 0.5 * wide], [at[0], at[1], at[2] + 0.5 * wide], wide, points, 8)
 
 
-## The wheel that wakes a cannon: a ship's wheel to haul round, a toothed ratchet wheel inside it, on a shaft along x.
+## The wheel that wakes a cannon, at its left: a ship's wheel to haul round, a toothed wheel inside it with a pawl to hold
+## what is gained, on a shaft along the trunnions' own line, so that it stays where it is as the gun tilts. Two of its crew
+## stand at it, each with both hands on the handle at their side.
 func cocking_wheel(at: Array, rim: float, grip: float, inner: float, toothed: float, spokes: int, stand: float) -> void:
-	_piece("Cocking wheel", "Turn", [at[0], at[1], at[2]], ObjectShape.SPIN, "across", 0.0, 90.0)
+	_piece("Cocking wheel", "Turn", at, ObjectShape.SPIN, "across", 0.0, 90.0)
 	on = "Cocking wheel"
 	var pt := func(x: float, r: float, a: float) -> Array: return [x, at[1] + r * cos(a), at[2] + r * sin(a)]
 	bar("steel", [inner - 3.0, at[1], at[2]], [at[0] + 2.2, at[1], at[2]], 2.4, 8)
 	bar("iron", [at[0] - 1.6, at[1], at[2]], [at[0] + 1.6, at[1], at[2]], 6.4, 10)
 	bar("steel", [inner, at[1], at[2]], [inner + 1.6, at[1], at[2]], 2.0 * toothed, 16)
-	for k in 16:
-		var a := TAU * (k + 0.5) / 16.0
+	for k in 2 * spokes:
+		var a := TAU * (k + 0.5) / (2.0 * spokes)
 		beam("steel", pt.call(inner + 0.8, toothed - 0.8, a), pt.call(inner + 0.8, toothed + 1.1, a - 0.06), 1.3)
-	for k in 16:
-		beam("iron", pt.call(at[0], rim, TAU * k / 16.0), pt.call(at[0], rim, TAU * (k + 1) / 16.0), 1.7)
+		beam("iron", pt.call(at[0], rim, a - PI / (2.0 * spokes)), pt.call(at[0], rim, a + PI / (2.0 * spokes)), 1.7)
 	for k in spokes:
 		var a := TAU * k / spokes
 		beam("iron", pt.call(at[0], 2.6, a), pt.call(at[0], rim, a), 1.1)
 		bar("plastic", pt.call(at[0], rim + 0.6, a), pt.call(at[0], grip, a), 1.25, 8)
-	for q: Array in [["Crew, rear", 1.0], ["Crew, front", -1.0]]:      # two of those who haul it round
-		var y: float = at[1] + q[1] * (rim + 1.0)
-		it.spots.append(ObjectShape._spot(q[0], ObjectShape.STAND, "Turn", [at[0] + 8.6, y, stand], -90.0))
-		hands[q[0]] = {"on": on, "R": [at[0], y + 2.9, at[2]], "L": [at[0], y - 2.9, at[2]], "thumbs": "in"}
-	on = "Turn"                                                    # the pawl that holds it
+	for who: Array in [["Crew, rear", 1.0], ["Crew, front", -1.0]]:
+		var y: float = at[1] + who[1] * (rim + 1.0)
+		it.spots.append(ObjectShape._spot(who[0], ObjectShape.STAND, "Turn", [at[0] + 8.6, y, stand], -90.0))
+		hands[who[0]] = {"on": on, "R": [at[0], y + 2.9, at[2]], "L": [at[0], y - 2.9, at[2]], "thumbs": "in"}
+	on = "Turn"
 	beam("slots", [inner + 0.8, at[1] - toothed - 5.0, at[2] + 3.6], pt.call(inner + 0.8, toothed + 0.9, PI - 0.1), 1.2)
+	_clip("Cock", 1.0, {"Cocking wheel": [[0.0, 0.0], [0.6, 360.0 / spokes], [1.0, 360.0 / spokes]]})
 
 
 func _cannon_3() -> void:
@@ -103,13 +100,13 @@ func _cannon_3() -> void:
 		bar("iron", [s * 8.4, 42.0, 2.4], [s * 10.2, 42.0, 2.4], 3.2, 10)
 	for y: Array in [[-21.0, -18.0], [24.0, 27.0], [41.0, 44.0]]:
 		box("steel", [-8.4, 8.4], y, [3.0, 6.6])
-	cocking_wheel([17.0, 8.0, 23.5], 15.4, 20.2, 12.0, 8.4, 8, 0.0)
 	# the gunner, at the right, out of the way of the slide
 	box("steel", [-25.0, -10.0], [8.0, 32.0], [2.8, 3.8])
 	_seat("Gunner", -18.0, 25.0, 12.4)
 	beam("iron", [-18.0, 15.0, 3.4], [-18.0, 15.6, 21.0], 2.0)
 	_wheel([-18.0, 17.6, 21.0], 4.0)
 	_hands("Gunner", "Turn", [-22.0, 18.2, 21.0], [-14.0, 18.2, 21.0])
+	cocking_wheel([17.0, 8.0, 23.5], 15.4, 20.2, 12.0, 8.4, 8, 0.0)
 	bar("steel", [-17.0, 15.0, 9.0], [-10.0, 9.0, 9.0], 1.4, 6)
 	# balls waiting, and fuel
 	box("steel", [-24.0, -11.0], [-6.0, 3.0], [2.8, 6.6])
@@ -189,18 +186,20 @@ func _cannon_7() -> void:
 		bar("iron", [s * 8.8, 0, t], [s * 14.0, 0, t], 9.0, 12)
 	for y: Array in [[-26.0, -22.0], [22.0, 26.0]]:
 		box("steel", [-10.0, 10.0], y, [4.0, 8.4])
-	cocking_wheel([20.5, 0.0, t], 20.0, 25.4, 15.0, 11.4, 10, 4.4)
 	_seat("Gunner", -21.0, 17.0, 14.0)
 	beam("iron", [-21.0, 7.0, 4.0], [-21.0, 7.6, 22.6], 2.2)
 	_wheel([-21.0, 9.6, 22.6], 4.0)
 	_hands("Gunner", "Turn", [-25.0, 10.2, 22.6], [-17.0, 10.2, 22.6])
+	for y: float in [21.0, -21.0]:                                 # a step for its crew: the handle is high for a short one
+		box("steel", [25.0, 34.0], [y - 5.5, y + 5.5], [4.2, 8.4])
+	cocking_wheel([20.5, 0.0, t], 20.0, 25.4, 15.0, 11.4, 10, 8.4)
 	# where the loader stands, with the balls
 	box("steel", [10.0, 26.0], [27.0, 36.6], [17.6, 18.6])
 	for q: Array in [[11.0, 28.0], [25.0, 28.0], [11.0, 35.6], [25.0, 35.6]]:
 		bar("iron", [q[0], q[1], 4.2], [q[0], q[1], 17.8], 1.6, 6)
 	box("steel", [10.0, 26.0], [34.0, 38.0], [10.6, 11.4])
-	tank([-11.0, 33.0, 4.2], 8.0, 13.0, "standard cap")
-	tank([-20.0, 30.0, 4.2], 8.0, 13.0, "standard cap")
+	tank([-14.6, 34.6, 4.2], 8.0, 13.0, "standard cap")
+	tank([-23.0, 29.0, 4.2], 8.0, 13.0, "standard cap")
 	box("steel", [-37.0, -28.0], [-9.0, 9.0], [4.2, 8.0])
 	for k in 10:
 		ball("slots", [-34.4 + 3.6 * (k % 2), -7.0 + 3.5 * (k / 2), 9.0], 2.95)
@@ -302,8 +301,8 @@ func _air_bar() -> void:
 	bar("steel", [0, 1.4, z - 0.2], [0, 5.4, z - 0.2], 2.8, 6)      # the dump valve, and the regulator's cap under it
 	bar("iron", [0, 2.4, z - 0.2], [0, 3.2, z - 0.2], 3.3, 6)
 	bar("iron", [0, 5.2, z - 0.2], [0, 8.6, z - 0.2], 1.9, 10)
-	bar("plastic", [0, 4.2, z - 1.4], [0, 4.2, z - 3.6], 1.7, 6)
-	beam("steel", [-1.3, 4.2, z - 3.8], [1.3, 4.2, z - 3.8], 0.5)
+	bar("plastic", [0, 4.2, z - 1.4], [0, 4.2, z - 2.6], 1.7, 6)
+	beam("steel", [-1.3, 4.2, z - 2.7], [1.3, 4.2, z - 2.7], 0.5)
 	bar("slots", [1.2, 0, z], [1.8, 0, z], 1.7, 8)
 	bar("slots", [1.5, 0.2, z - 0.2], [1.5, 3.4, z - 0.4], 0.7, 6)
 	bar("iron", [-2.0, 6.4, z + 1.9], [-2.0, 7.6, z + 1.9], 2.5, 12)  # the dial, turned to the gunner

@@ -926,8 +926,8 @@ read. Nothing here is replaced: an item whose id is taken comes in under a new o
 an id that is free is kept. One that is here already, the same in everything, is grayed out and says so. It is one step to
 undo. An item is whole in itself, so nothing comes along with it; a block's material is not part of the block. Characters,
 archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the ten held guns
-and the five large ones, made by `tools/guns/make_game.gd` from `tools/guns/guns.py` and `tools/guns/mounted.gd`; made
-again after a change there, not edited by hand.
+and the eight large ones with one's charging pod, made by `tools/guns/make_game.gd` from `guns.py`, `mounted.gd` and
+`cannons.gd` in `tools/guns/`; made again after a change there, not edited by hand.
 
 **A save never leaves less than was there** (review, 2026-12). An entry that cannot be read (a hand-edited file, a
 wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is a whole section
@@ -1607,6 +1607,18 @@ game moves: the pieces "Turn" and "Tilt" (muzzle up is less than nothing), "Heig
 the seats on the two that are sat at, for a short gunner. The clip "Fire" loops, each barrel kicking back in turn, 300
 shots a minute (60 for the pom-pom), to be played faster for a faster gun; "Idle" turns the cranks, on all but the Bam.
 Built in three steps: the looks, the moving guns, then hands on the grips, muzzles and aiming (below); all are built.
+
+**The cannons and the air BAR** (owner, 2026-12: "We've added two canons to canon"; `tools/guns/cannons.gd`, in the same file)
+are on the same pieces, manned and aimed the same way:
+- **3 kg cannon** (4 m): one cylinder in line with the barrel, sliding on two rails: in "Fire" it kicks back, then forward as
+  the piston returns. Turns 30 degrees each way, 6 degrees a second. **7 kg cannon** (5.5 m): an opposed twin under the barrel,
+  its air piped to the breech from both ends; on a turntable, 4 degrees a second. Both 20 degrees up, 5 down.
+- Each cannon's gunner sits at its right, clear of the slide. At its left is the **cocking wheel**, with two places to stand, both
+  hands on a handle. The clip "Cock" hauls it round by one handle and holds; it loops. The crew's hands do not follow it.
+- "Fire" is one shot of 1.6 s and 1.2 s. The guns fire a shot or two a minute, which is the game's to keep.
+- **Air BAR**: the BAR's receiver, barrel, lever and tube, with an air reservoir, a dump valve and a dial. It has no exhaust.
+  Its **charging pod** (turbine, gears, a compressor of three steps, a cooler, two bottles) is an object of its own, whose clip
+  "Run" turns its shaft. Each has a coupling for the hose between them, which is not made.
 
 **Hands** (file version 50). A spot can say where the hands of whoever is there go: the piece they are on (a gun's "Tilt"), a
 place for each palm, and which way the thumbs point (up, in or ahead). One rule for every object and every body

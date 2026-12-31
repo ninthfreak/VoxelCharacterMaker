@@ -241,16 +241,19 @@ static func _works(t: TestReport) -> void:
 		"the valve opens as a door does (Openable), its wheel turning")
 
 
-## The large guns, as their file holds them (tools/guns/mounted.gd makes them): every barrel kicks once in Fire, level and
+## The large guns, as their file holds them (tools/guns/mounted.gd and cannons.gd make them): every barrel kicks once in Fire, level and
 ## tilted both ways nothing on the gun goes under the floor, and there is a place for each gunner.
 static func _large_guns(t: TestReport) -> void:
 	var game := GameFile.load_from("res://examples/Guns.chargame")
-	var barrels := {"bam": 1, "radial_3": 3, "radial_5": 5, "radial_9": 9, "pom_pom": 1}
+	var barrels := {"bam": 1, "radial_3": 3, "radial_5": 5, "radial_9": 9, "pom_pom": 1, "cannon_3": 1, "cannon_7": 1, "air_bar": 1}
 	var ids := game.item_ids_made_on(GarmentItem.OBJECT)
 	ids.sort()
-	var want: Array = barrels.keys()
+	var want: Array = barrels.keys() + ["air_pod"]
 	want.sort()
-	t.check(Array(ids) == want, "the five large guns are in examples/Guns.chargame", str(ids))
+	t.check(Array(ids) == want, "the eight large guns and the air BAR's pod are in examples/Guns.chargame", str(ids))
+	var pod := game.item("air_pod")
+	t.check(pod.outlets.size() == 1 and ObjectClips.clip_index(pod, "Run") == 0 and pod.clips[0]["loop"], "the pod runs, and smokes")
+	ids.erase("air_pod")
 	var wrong: Array[String] = []
 	for id in ids:
 		var gun := game.item(id)
@@ -258,11 +261,11 @@ static func _large_guns(t: TestReport) -> void:
 		var kicks := 0
 		if fire >= 0:
 			for piece: String in gun.clips[fire]["keys"]:
-				if piece.begins_with("Barrel") and (gun.clips[fire]["keys"][piece] as Array).any(func(k: Array) -> bool: return k[1] > 0.0):
+				if (piece.begins_with("Barrel") or piece == "Recoil") and (gun.clips[fire]["keys"][piece] as Array).any(func(k: Array) -> bool: return k[1] > 0.0):
 					kicks += 1
 		if kicks != barrels[id] or not gun.clips[fire]["loop"]:
 			wrong.append("%s: %d barrels kick" % [id, kicks])
-		if gun.spots.size() != (2 if id == "pom_pom" else 1):
+		if gun.spots.size() != {"pom_pom": 2, "cannon_3": 3, "cannon_7": 3}.get(id, 1):
 			wrong.append("%s: %d spots" % [id, gun.spots.size()])
 		var tilt: Dictionary = gun.pieces[ObjectShape.piece_index(gun, "Tilt")]
 		for angle: float in [tilt["low"], 0.0, tilt["high"]]:
@@ -277,6 +280,11 @@ static func _large_guns(t: TestReport) -> void:
 					lowest = minf(lowest, (move * Vector3(flat[k], flat[k + 1], flat[k + 2])).z)
 			if lowest < -0.1:
 				wrong.append("%s at %d degrees: %.1f under the floor" % [id, angle, -lowest])
+		if id.begins_with("cannon"):                               # hauled round by a handle: it looks as it did
+			var cock := ObjectClips.clip_index(gun, "Cock")
+			var keys: Array = gun.clips[cock]["keys"].get("Cocking wheel", []) if cock >= 0 else []
+			if keys.is_empty() or not is_zero_approx(fposmod(360.0, float(keys[-1][1]))):
+				wrong.append("%s: its wheel does not go round by a handle" % id)
 	t.check(wrong.is_empty(), "each fires all its barrels, stays over the floor at every tilt, and has a place for its gunners", str(wrong))
 
 

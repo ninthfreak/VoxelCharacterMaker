@@ -20,7 +20,8 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 static func run_live(t: TestReport) -> void:
 	var game := GameFile.load_from(GUNS)
 	for id in game.item_ids_made_on(GarmentItem.OBJECT):
-		_gun(t, game, id)
+		if id != "air_pod":
+			_gun(t, game, id)
 	_crew(t, game)
 
 
@@ -129,7 +130,7 @@ static func _gun(t: TestReport, game: GameFile, id: String) -> void:
 	var node: Node3D = made[0]
 	var gun: MountedGun = made[1]
 	var muzzles := gun.muzzles()
-	t.check(gun.can_aim() and gun._turn == "Turn" and gun._tilt == "Tilt" and not muzzles.is_empty() and not gun.exhausts().is_empty(),
+	t.check(gun.can_aim() and gun._turn == "Turn" and gun._tilt == "Tilt" and not muzzles.is_empty() and gun.exhausts().is_empty() == (id == "air_bar"),
 		"it finds what turns and what tilts it, %d muzzles and %d exhausts" % [muzzles.size(), gun.exhausts().size()])
 	# aimed at a point 100 m off, up and to the side: there at its own speed, and every barrel's shot goes there
 	var target := node.global_transform * Vector3(30.0, 25.0, -90.0)

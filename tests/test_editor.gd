@@ -2852,8 +2852,8 @@ static func _bring_in(t: TestReport, ed: CharacterEditor) -> void:
 	var before := mine.items.keys()
 	var list := ed.bring_in_list
 	ed.open_to_bring_in(ProjectSettings.globalize_path("res://examples/Guns.chargame"))
-	t.check(list.visible and list.title == "Bring in items from Guns" and list._rows.size() == 15 and list.get_ok_button().disabled,
-		"the fifteen guns are listed, the held and the large, none ticked, and the button grayed out", "%d" % list._rows.size())
+	t.check(list.visible and list.title == "Bring in items from Guns" and list._rows.size() == 19 and list.get_ok_button().disabled,
+		"the nineteen are listed, the held and the large, none ticked, and the button grayed out", "%d" % list._rows.size())
 	t.check(list.from.held_ids().all(func(id: String) -> bool: return list.from.item(id).points.has("muzzle")), "each has its muzzle")
 	var section: TreeItem = (list._rows["bar"] as TreeItem).get_parent()
 	_tick(list, section, true)
@@ -2866,9 +2866,9 @@ static func _bring_in(t: TestReport, ed: CharacterEditor) -> void:
 		and ed.history.undo_label() == "Bring in 9 items" and ed.current_tab_title() == "Items" and ed.items.held.item() != null,
 		"the nine are here, by the ids they had, as one undo step, the first shown on its tab", str(ed.game_file.held_ids()))
 	ed.open_to_bring_in(ProjectSettings.globalize_path("res://examples/Guns.chargame"))
-	t.check(list._rows.keys()[0] == "bar" and list._rows.size() == 6 and list._tree.get_root().get_child(0).get_child(0) == list._rows["bar"]
+	t.check(list._rows.keys()[0] == "bar" and list._rows.size() == 10 and list._tree.get_root().get_child(0).get_child(0) == list._rows["bar"]
 		and list._tree.get_root().get_child(0).get_child(1).get_text(0).contains(BringInDialog.HERE_ALREADY),
-		"again: the nine are grayed out, as here already, under the one that is not (and the five large guns are there still)",
+		"again: the nine are grayed out, as here already, under the one that is not (and the large guns are there still)",
 		str(list._rows.keys()))
 	list.hide()
 	ed.undo()

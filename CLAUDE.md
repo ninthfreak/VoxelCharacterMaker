@@ -188,7 +188,7 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   have `hands` and which has `outlets` (muzzles, exhausts), made on the Spots and Gun pages; `runtime/mounted_gun.gd`
   (`MountedGun`) mans and aims it from its `.glb` and `.json`. The arms are one rule for every body with a Python twin
   (`HeldItemShape.gripped`), worked out ahead every 6 degrees and blended by Godot: never solved while it plays. The large
-  guns are `tools/guns/mounted.gd`.
+  guns are `tools/guns/mounted.gd` and `cannons.gd`.
 - **The sweep board** (owner, 2026-12; SPEC.md section 7.11): a sign block of flip pixels, set column by column by a
   carriage behind the face; blocks side by side join into one sign. A runtime piece the game copies in
   (`runtime/sweep_sign.gd`, `sweep_icons.gd`, `sweep_pixels.gdshader`); placing, joining and splitting in the world
@@ -228,8 +228,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.
   File > Bring in items copies items from another game's file and never replaces one that is here. The ten held guns
-  and the five large ones are in `examples/Guns.chargame`: after a change to `tools/guns/guns.py` or `mounted.gd`, make it
-  again (`tools/guns/make_game.gd`).
+  and the eight large ones are in `examples/Guns.chargame`: after a change to `guns.py`, `mounted.gd` or `cannons.gd` in
+  `tools/guns/`, make it again (`tools/guns/make_game.gd`).
 - `lowpoly/` reads the game's game file, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
   do not copy those tables into Python.
 - Before showing any generated mesh, run its geometry check and look at every part of it at full size.

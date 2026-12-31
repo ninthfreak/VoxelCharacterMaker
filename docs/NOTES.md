@@ -7241,14 +7241,14 @@ note listed every part and pushed the page out of the window; it names three now
 - **Weak spots:** hands do not follow turning hand wheels (the pom-pom's stay where the wheels are held at rest); the feet slide
   as the gunner steps in, up to 25 cm on the short body at the Bam's full tilt; tilted steeply, the sights leave the eyes.
 
-## The cannons and the air BAR: mocked up, not built (2026-12)
-`tools/guns/cannons.gd`, on the same pieces as the other large guns; sizes from the owner's board.
-- **3 kg**: one cylinder in line with the barrel, sliding on two rails (10 units back, then 1.5 forward: the double lurch).
-  4.0 m gun, 169 parts. **7 kg**: an opposed twin with the barrel over it, pipes from both ends to the breech. 5.5 m,
-  171 parts. Each has one cocking wheel at the left, on the trunnions' own line, so that it stays put as the gun tilts, and
-  the gunner sits at the right, clear of the slide.
-- **Air BAR**: the BAR's receiver, barrel, lever and tube, with an air reservoir, a dump valve and a dial in place of the
-  twin; the air goes in through the trunnion. **Charging pod**: an object of its own. The hose is not made.
-- Seen level on a few bodies, every gunner's palms are on the grips. Still to do in the build: the twelve bodies at every tilt;
-  the 7 kg gun's tail passes about a unit from a fuel tank when tilted up; the crew's hands do not follow the wheel round, and
-  a short person cannot reach the 7 kg wheel's handle (8 cm off).
+## The cannons and the air BAR: built (2026-12)
+`tools/guns/cannons.gd`, in `examples/Guns.chargame`; sizes from the owner's board, the looks as in the pictures they said yes to.
+- 3 kg: 4.0 m, 169 parts, 4,752 triangles. 7 kg: 5.5 m, 181 parts, 5,732. Air BAR: 61 parts. Pod: 57 parts.
+- The 7 kg gun has its barrel over the twin: in one line, two strokes of 1 m and two pumps leave 1.2 m of barrel in 5.5 m.
+- The cocking wheel is on the trunnions' own line, so that it stays put as the gun tilts.
+- Every place at every gun, twelve bodies, 26 tilts: the worst palm 6.9 mm off (the air BAR); on the cannons 2.1. The first
+  mock-up's 7 kg wheel was out of a short person's reach by 8 cm; there is now a step under each of its crew.
+- Looked for with every part against every part, tilted all the way both ways and recoiled: nothing that tilts goes into
+  what does not. It found the air BAR's regulator in its post at 40 degrees up; it is shorter now.
+- **Weak spots**: two at a wheel, where the board has 6 to 8 (there is room for two outside it); their hands do not follow it
+  round; no loading; no hose; no rail car.

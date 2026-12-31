@@ -34,12 +34,7 @@ static func ids() -> Array:
 
 func make(id: String, bar: GarmentItem) -> GarmentItem:
 	bar_item = bar
-	match id:
-		"bam": _bam()
-		"radial_3": _radial_3()
-		"radial_5": _radial_5()
-		"radial_9": _radial_9()
-		"pom_pom": _pom_pom()
+	_made(id)
 	for spot in it.spots:
 		if hands.has(spot["name"]):
 			spot["hands"] = hands[spot["name"]]
@@ -47,6 +42,15 @@ func make(id: String, bar: GarmentItem) -> GarmentItem:
 	var smoke := it.outlets.filter(func(o: Dictionary) -> bool: return o["kind"] == ItemPoints.EXHAUST)
 	it.outlets.assign(it.outlets.filter(func(o: Dictionary) -> bool: return o["kind"] == ItemPoints.MUZZLE) + smoke)
 	return it
+
+
+func _made(id: String) -> void:
+	match id:
+		"bam": _bam()
+		"radial_3": _radial_3()
+		"radial_5": _radial_5()
+		"radial_9": _radial_9()
+		"pom_pom": _pom_pom()
 
 
 func _hands(spot: String, piece: String, right: Array, left: Array) -> void:
