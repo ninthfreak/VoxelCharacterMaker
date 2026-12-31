@@ -181,9 +181,19 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (`ObjectShape.seat_point`). Its keyed clips (keys over time for its pieces, steady between them) are made on the
   Clips page, a piece dragged in the view keying it at the playhead, and exported as animations in the `.glb`
   (`core/object_clips.gd`). All four steps are built. An object with a clip named "Open" opens and closes in the game
-  (`runtime/openable.gd`, `Openable`): one rule for doors, fridges and hatches; do not add another. A new game starts with a chair,
+  (`runtime/openable.gd`, `Openable`): one rule for doors, fridges and hatches; do not add another. A clip marked
+  "Runs by itself" is kept going (`runtime/running.gd`, `Running`); an object is put in another of its palettes by
+  `runtime/object_palette.gd` (`ObjectPalette`), by the role in each material's extras, never by its name. A new game starts with a chair,
   a door (1 by 2 blocks), two windows, and a ladder, a fuel drum, pipes and a pump jack (`core/starter_works.gd`); after a
   change to them, make `examples/Furniture.chargame` and `Works.chargame` again (`tools/furniture/make_game.gd`).
+- **No oak or walnut in the owner's first setting** (owner, 2026-12: "There is no oak or walnut in this world. Those can stay
+  as door options that will just be unused"). The wood skins stay; nothing new for that world is made in them, and a picture
+  or an example for it shows steel, plastic or white.
+- **Guns that stand in the world** (owner, 2026-12; SPEC.md section 7.10, "Hands", "Muzzles", "Aiming"): an object whose spots
+  have `hands` and which has `outlets` (muzzles, exhausts, hose ends: `runtime/air_hose.gd`), made on the Spots and Gun pages; `runtime/mounted_gun.gd`
+  (`MountedGun`) mans and aims it from its `.glb` and `.json`. The arms are one rule for every body with a Python twin
+  (`HeldItemShape.gripped`), worked out ahead every 6 degrees and blended by Godot: never solved while it plays. The large
+  guns are `tools/guns/mounted.gd` and `cannons.gd`.
 - **The sweep board** (owner, 2026-12; SPEC.md section 7.11): a sign block of flip pixels, set column by column by a
   carriage behind the face; blocks side by side join into one sign. A runtime piece the game copies in
   (`runtime/sweep_sign.gd`, `sweep_icons.gd`, `sweep_pixels.gdshader`); placing, joining and splitting in the world
@@ -222,8 +232,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.
-  File > Bring in items copies items from another game's file and never replaces one that is here. The ten guns are in
-  `examples/Guns.chargame`: after a change to `tools/guns/guns.py`, make it again (`tools/guns/make_game.gd`).
+  File > Bring in items copies items from another game's file and never replaces one that is here. The ten held guns
+  and the eight large ones are in `examples/Guns.chargame`: after a change to `guns.py`, `mounted.gd` or `cannons.gd` in
+  `tools/guns/`, make it again (`tools/guns/make_game.gd`).
 - `lowpoly/` reads the game's game file, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
   do not copy those tables into Python.
 - Before showing any generated mesh, run its geometry check and look at every part of it at full size.

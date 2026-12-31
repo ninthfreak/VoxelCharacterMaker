@@ -18,7 +18,7 @@ extends SceneTree
 ## Exit status is 0 when everything passed, 1 otherwise, so CI can use it. A script error anywhere in the run counts
 ## as a failure: it stops the function it happens in, so the checks after it would otherwise go unrun unnoticed.
 ##
-## The core suites run straight away, but for what needs the scene running (TestNative.run_live, TestRough). The editor
+## The core suites run straight away, but for what needs the scene running (run_live, TestRough). The editor
 ## suite does too -- a node added during _initialize does not get its _ready until the tree starts -- so it runs after
 ## the first few frames: the editor is made, each of its tabs is shown for a frame (so that every one is laid out), and
 ## then the checks run.
@@ -78,6 +78,7 @@ func _initialize() -> void:
 	TestPutOn.run(_report)
 	TestMotionFit.run(_report, _library)
 	TestHeldItems.run(_report, _library)
+	TestMountedGuns.run(_report, _library)
 	TestHats.run(_report, _library)
 	TestGlasses.run(_report, _library)
 	TestMasks.run(_report, _library)
@@ -89,6 +90,8 @@ func _process(_delta: float) -> bool:
 	_frame += 1
 	if _frame == 1:
 		TestNative.run_live(_report)
+		TestMountedGuns.run_live(_report)
+		TestObjects.run_live(_report)
 		TestRough.run(_report)
 		var compiled := (TestEditor as Script).get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == "make")
 		if not compiled:                                    # it did not compile: say so and stop, rather than loop

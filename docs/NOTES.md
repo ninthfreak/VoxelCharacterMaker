@@ -7185,3 +7185,86 @@ people: a road up a 1 m hill, a roof on posts, a ladder on a wall, five drums, a
 - **Weak spot: the pipe corner's bend** is five straight lengths; close up, small corners stand out where they meet.
 - **Weak spot: cool gray 1 and 2 look pink or violet** on metal. Steel is cool gray 3 with warm gray 2.
 - Someone under the pump jack's weights when it runs is the game's to see to.
+
+## The large guns, step 1: a mock-up (2026-12)
+Five objects, made by `tools/guns/mounted.gd`: the Bam, the 3-, 5- and 9-cylinder radials, the pom-pom. In no game file yet:
+the owner is to see them first. 1,768 to 5,548 triangles; every part closed. The Bam is made of the BAR's own parts, read from
+`examples/Guns.chargame`. Tried level and tilted with the short feminine and the heavy masculine figure.
+- **A post that slides.** A short figure's eyes are 26 cm lower, so the tripods and the 5-cylinder's post go down as far.
+- **The gunner steps in as the gun tilts up**, as the grips swing down and forward: 12 cm at 35 degrees for the heavy figure,
+  25 for the short one. **Not solved: the 5-cylinder at 40 degrees** wants 33 cm, which puts the feet on its base plate and the
+  hopper in the chest. It needs less tilt, or grips that stay behind. So step 3 has to move the gunner, not only the arms.
+- **The odd cylinder is straight up on each radial** (owner: "so that the firing barrel is on top, in the center. Easier to
+  aim"). It was straight down first, with a gap at the top to look through. Now the gunner looks just over the top cylinder, so
+  the 3-cylinder hangs 22 cm lower than it did and the 5-cylinder 28 cm. Their lowest barrels are under a block's height: they
+  need a gap in a one-block wall. The Bam still fires over one.
+- **Where the barrels are** was tried two ways: at the cylinders' heads, right under the sights (`at_heads`, as it is now), or
+  close round the crank, where the top one is behind its own cylinder and 11 to 23 cm lower.
+- **The 9-cylinder is steered by two handles on the seat's side**, not on the gun: held on the gun, they would swing out of reach.
+- **The pom-pom's cylinder lies across** and is what it tilts about, a crank at each end, the shaft that gears them behind.
+- **Weak spot: tilted steeply, a radial's sights leave the gunner's eyes.** They go with the gun, the gunner does not.
+- **Weak spot: a short gunner on the 9-cylinder** has their eyes 11 cm under the sights; the seat should slide up.
+- The hands were found with the arm search the held items use (`HeldItemShape._least`, `_hold_terms`), from a scratch script.
+
+## The large guns, step 2: built (2026-12)
+In `examples/Guns.chargame` with the ten held ones. 74 to 189 parts, 1,768 to 6,276 triangles, every part closed. This changes
+step 1 above in three things, all the owner's:
+- **The odd cylinder is straight down**, not up ("Maybe for hopper purposes, it does make sense for the odd barrel to be at
+  the bottom"). Tried both ways: with it up, the top hopper has to stand beside the sights and hides half of what is
+  there; with it down, all the hoppers stand right over their barrels and the sights look through the gap. The bottom hopper
+  is in front of the crank's case, moved forward to clear it. `odd_up` in `mounted.gd` is the other way.
+- **A hopper for each barrel**, over it, so balls fall in by their weight. The one big hopper is gone.
+- **The barrels lean in to meet at 100 m** (`MEETS`; the range is the owner's to set). By the muzzle that is 1 to 2 percent
+  nearer the middle, 2 to 9 mm: nobody will see it; it is for where the shots go.
+
+Solved from step 1: the 5-cylinder tilts 35 degrees up, not 45, with its grips higher, so the heavy gunner steps in 4 cm and
+the short one 17; the seats of the 9-cylinder and the pom-pom slide up 11 cm. The 9-cylinder stands 12 cm higher: its lowest
+muzzle went into the roof, tilted all the way down. **Weak spots:** the gunner's step in (up to 17 cm) is step 3's; tilted
+steeply, a gun's sights still leave the gunner's eyes. Keys go by a tenth of a second, so a shot in "Fire" is 0.2 s.
+The barrels stand out of the object's space, which is the gun's footing: the Objects tab says so, and it is as meant. That
+note listed every part and pushed the page out of the window; it names three now (`part_numbers`), on the Blocks tab too.
+
+## The large guns, step 3: hands, muzzles, aiming (2026-12)
+`runtime/mounted_gun.gd`, `HeldItemShape.gripped` (`lowpoly/held.py` first), the Objects tab's Spots and Gun pages, file version 50.
+- **Measured.** All twelve bodies at all five guns, 26 tilts from end to end, from the exported files: the worst palm is 8.6 mm
+  from its grip. Every barrel's shot goes within 10 cm of a target 100 m off. A gunner's animation costs 9 to 12 millionths of
+  a second a frame, 4 to 5 without the gun; `aim_at` 43 a call. Taking a gun is ready in 0.14 to 0.5 s, worked out on another
+  thread; a second time in the same clothes, at once.
+- **Every 6 degrees of tilt**, not 10: between two places Godot blends the joints' turns, which is not quite the grip's path.
+  At 10 degrees a palm strayed 13 mm.
+- **The thumbs' way is asked for lightly** (`GRIP_TURN` 2, where a held item's grip asks 10): held strictly, wrists went to their
+  ends and the arms jumped from one tilt to the next.
+- **The 9-cylinder's two handles lean 2 cm nearer** than in step 2: the short masculine body fell 14 mm short of them, and who
+  sits cannot step nearer. The Bam tilts 10 degrees down, not 15: further, its grips are at the gunner's chin.
+- **The Gun page is "Gun", not "Muzzles"**: with an eighth page, the last two tabs were pushed out of sight. The names of a tab's
+  pages stand a little closer now, too.
+- **Weak spots:** hands do not follow turning hand wheels (the pom-pom's stay where the wheels are held at rest); the feet slide
+  as the gunner steps in, up to 25 cm on the short body at the Bam's full tilt; tilted steeply, the sights leave the eyes.
+
+## The cannons and the air BAR: built (2026-12)
+`tools/guns/cannons.gd`, in `examples/Guns.chargame`; sizes from the owner's board, the looks as in the pictures they said yes to.
+- 3 kg: 4.0 m, 169 parts, 4,752 triangles. 7 kg: 5.5 m, 181 parts, 5,732. Air BAR: 61 parts. Pod: 57 parts.
+- The 7 kg gun has its barrel over the twin: in one line, two strokes of 1 m and two pumps leave 1.2 m of barrel in 5.5 m.
+- The cocking wheel is on the trunnions' own line, so that it stays put as the gun tilts.
+- Every place at every gun, twelve bodies, 26 tilts: the worst palm 6.9 mm off (the air BAR); on the cannons 2.1. The first
+  mock-up's 7 kg wheel was out of a short person's reach by 8 cm; there is now a step under each of its crew.
+- Looked for with every part against every part, tilted all the way both ways and recoiled: nothing that tilts goes into
+  what does not. It found the air BAR's regulator in its post at 40 degrees up; it is shorter now.
+- **Weak spots**: two at a wheel, where the board has 6 to 8 (there is room for two outside it); their hands do not follow it
+  round; no loading; no rail car. (The hose: below.)
+
+## An air hose, a pump jack that runs, skins for the door (2026-12)
+- **The hose** is a `CSGPolygon3D` along a `Curve3D`: 3 ms to make, once, about 320 triangles; moving the truck it is on does not
+  make it again. The gun's hose end went from its turning part to its post's foot, so that turning it cannot wind the hose up.
+- The pod's hose end faces its front: out at its side, the hose went through the side of a truck's bed.
+- **The pump jack stood still in the game** because the game plays clips named "Open" alone; the clip itself was right. A `.glb`
+  can say neither that a clip loops nor that it starts by itself, so the `.json` says it and `Running` reads it.
+- `Running` costs what Godot's `AnimationPlayer` does: 21 millionths of a second a pump jack each frame, here.
+- **Godot renames a glTF material that has a node's name**: the door's role "door" came back "door2", on the piece "Door", and a
+  recolor by name left the leaf oak. The role is in the material's extras now, which Godot's importer keeps.
+- A game file from before version 51 gets the door's skins (where it has the starter's three roles) and the pump jack's mark.
+- **Weak spots**: the hose goes through what is between the two ends; laid straight across a corner, it needs a place to go over.
+  A steel or pale blue window's frame is a shade darker than its name's color, which is too near the glass. The chair's role is
+  still called "wood" in every skin, so that older files keep theirs. The steel and plastic doors have the wood door's shape, two sunk panels. Oak is the first palette of the door, the chair and the
+  windows, so a game that names none shows oak, which the owner's first setting does not have; the game is told to name one.
+- For the game's side: `docs/HANDOFF_running_and_skins.md`, its changes tried on a copy of the game.

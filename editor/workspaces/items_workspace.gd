@@ -688,3 +688,10 @@ func refresh() -> void:
 	also = chosen().slice(1)
 	refresh_bar()
 	select_value(_show_pick, shown())
+
+
+## Parts by number, for a note of one line: the first few, and how many more (a long list would push the page out of the
+## window).
+static func part_numbers(parts: Array) -> String:
+	var names := parts.slice(0, 3).map(func(i: int) -> String: return str(i + 1))
+	return ", ".join(names) + (" and %d more" % (parts.size() - 3) if parts.size() > 3 else "")

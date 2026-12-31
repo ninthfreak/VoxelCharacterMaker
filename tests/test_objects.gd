@@ -48,7 +48,9 @@ static func run(t: TestReport) -> void:
 	_clips(t)
 	_furniture(t)
 	_works(t)
+	_large_guns(t)
 	_open(t)
+	_runs_and_skins(t)
 
 	# a part standing out of its space is said, not refused
 	var phone := ObjectShape.starter("telephone")
@@ -153,8 +155,10 @@ static func _furniture(t: TestReport) -> void:
 	var inside := true
 	for id in ["chair", "door", "window", "window_four_pane"]:
 		var it := ObjectShape.starter(id)
-		inside = inside and ObjectShape.parts_outside(it).is_empty() and it.palettes.keys() == ObjectShape.WOODS.keys()
-	t.check(inside, "the furniture is inside its space, each in the same three woods")
+		inside = inside and ObjectShape.parts_outside(it).is_empty() and it.palettes.keys() == ObjectShape.WOODS.keys() + ObjectShape.SKINS.keys()
+		for palette: Dictionary in it.palettes.values():
+			inside = inside and Array(it.roles).all(func(role: String) -> bool: return GameColors.has(String(palette.get(role, ""))))
+	t.check(inside, "the furniture is inside its space, each in the same eleven skins, with a color for every role")
 	var chair := ObjectShape.starter("chair")
 	t.check(chair.spots.size() == 1 and chair.spots[0]["kind"] == ObjectShape.SEAT
 		and is_equal_approx(float(chair.spots[0]["place"][2]), 0.45 * 24.0), "the chair's seat is 45 cm high, to suit the table")
@@ -240,6 +244,53 @@ static func _works(t: TestReport) -> void:
 		"the valve opens as a door does (Openable), its wheel turning")
 
 
+## The large guns, as their file holds them (tools/guns/mounted.gd and cannons.gd make them): every barrel kicks once in Fire, level and
+## tilted both ways nothing on the gun goes under the floor, and there is a place for each gunner.
+static func _large_guns(t: TestReport) -> void:
+	var game := GameFile.load_from("res://examples/Guns.chargame")
+	var barrels := {"bam": 1, "radial_3": 3, "radial_5": 5, "radial_9": 9, "pom_pom": 1, "cannon_3": 1, "cannon_7": 1, "air_bar": 1}
+	var ids := game.item_ids_made_on(GarmentItem.OBJECT)
+	ids.sort()
+	var want: Array = barrels.keys() + ["air_pod"]
+	want.sort()
+	t.check(Array(ids) == want, "the eight large guns and the air BAR's pod are in examples/Guns.chargame", str(ids))
+	var pod := game.item("air_pod")
+	t.check(pod.outlets.size() == 2 and pod.outlets[1]["kind"] == ItemPoints.HOSE and ObjectClips.clip_index(pod, "Run") == 0 and pod.clips[0]["loop"], "the pod runs, smokes, and has a hose end")
+	ids.erase("air_pod")
+	var wrong: Array[String] = []
+	for id in ids:
+		var gun := game.item(id)
+		var fire := ObjectClips.clip_index(gun, "Fire")
+		var kicks := 0
+		if fire >= 0:
+			for piece: String in gun.clips[fire]["keys"]:
+				if (piece.begins_with("Barrel") or piece == "Recoil") and (gun.clips[fire]["keys"][piece] as Array).any(func(k: Array) -> bool: return k[1] > 0.0):
+					kicks += 1
+		if kicks != barrels[id] or not gun.clips[fire]["loop"]:
+			wrong.append("%s: %d barrels kick" % [id, kicks])
+		if gun.spots.size() != {"pom_pom": 2, "cannon_3": 3, "cannon_7": 3}.get(id, 1):
+			wrong.append("%s: %d spots" % [id, gun.spots.size()])
+		var tilt: Dictionary = gun.pieces[ObjectShape.piece_index(gun, "Tilt")]
+		for angle: float in [tilt["low"], 0.0, tilt["high"]]:
+			var lowest := INF
+			for q in HeldItemShape.polygons(gun, {}):
+				var piece := ObjectShape.piece_of_part(gun.parts[int(q["part"])])
+				var move := ObjectShape.moved(gun, piece, {"Tilt": angle})
+				if move.is_equal_approx(Transform3D.IDENTITY) and angle != 0.0:
+					continue
+				var flat: PackedFloat64Array = q["pts"]
+				for k in range(0, flat.size(), 3):
+					lowest = minf(lowest, (move * Vector3(flat[k], flat[k + 1], flat[k + 2])).z)
+			if lowest < -0.1:
+				wrong.append("%s at %d degrees: %.1f under the floor" % [id, angle, -lowest])
+		if id.begins_with("cannon"):                               # hauled round by a handle: it looks as it did
+			var cock := ObjectClips.clip_index(gun, "Cock")
+			var keys: Array = gun.clips[cock]["keys"].get("Cocking wheel", []) if cock >= 0 else []
+			if keys.is_empty() or not is_zero_approx(fposmod(360.0, float(keys[-1][1]))):
+				wrong.append("%s: its wheel does not go round by a handle" % id)
+	t.check(wrong.is_empty(), "each fires all its barrels, stays over the floor at every tilt, and has a place for its gunners", str(wrong))
+
+
 ## Open and closed (Openable), on the door as the game loads it.
 static func _open(t: TestReport) -> void:
 	var folder := ProjectSettings.globalize_path(OUT.path_join("door"))
@@ -281,6 +332,136 @@ static func _open(t: TestReport) -> void:
 	_clean(folder)
 
 
+## An object written and read back, as the game has it: [its node, its facts], or [].
+static func _as_exported(id: String) -> Array:
+	var folder := ProjectSettings.globalize_path(OUT.path_join(id))
+	ObjectGlb.export(ObjectShape.starter(id), folder)
+	var file := folder.path_join(ObjectGlb.base_name(id))
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	var node: Node = doc.generate_scene(state) if doc.append_from_file(file + ".glb", state) == OK else null
+	var facts: Variant = JSON.parse_string(FileAccess.get_file_as_string(file + ".json"))
+	_clean(folder)
+	return [node, facts] if node is Node3D and facts is Dictionary else []
+
+
+## What runs by itself (Running), on two pump jacks; an object in another of its palettes (ObjectPalette), on the door; and
+## what an older file's get.
+static func _runs_and_skins(t: TestReport) -> void:
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var got := _as_exported("pump_jack")
+	if got.is_empty():
+		t.check(false, "the pump jack is written and read back")
+		return
+	var facts: Dictionary = got[1]
+	var jacks: Array[Node3D] = [got[0], (got[0] as Node3D).duplicate()]
+	var beams: Array[Node3D] = []
+	for k in 2:
+		root.add_child(jacks[k])
+		jacks[k].position.x = 4.0 * k
+		t.check(Running.start(jacks[k], facts), "the pump jack runs by itself")
+		beams.append(jacks[k].find_child("Beam", true, false) as Node3D)
+		(jacks[k].find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer).advance(0.0)
+	t.check(absf(beams[0].rotation.x - beams[1].rotation.x) > 0.02, "two side by side are not in step")
+	var player := jacks[0].find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	var least := INF
+	var most := -INF
+	var first := beams[0].rotation.x
+	for k in 24:
+		player.advance(StarterWorks.STROKE_TIME / 24.0)
+		least = minf(least, beams[0].rotation_degrees.x)
+		most = maxf(most, beams[0].rotation_degrees.x)
+	t.check(most - least > 20.0 and absf(beams[0].rotation.x - first) < 0.01, "it nods, and is back where it was after a stroke",
+		"%.1f to %.1f degrees" % [least, most])
+	player.advance(40.0)
+	Running.stop(jacks[0])
+	first = beams[0].rotation.x
+	t.check(not player.is_playing(), "after many strokes it still runs, and stops when told")
+	Running.start(jacks[0], facts)
+	player.advance(0.0)
+	t.check(player.is_playing() and absf(beams[0].rotation.x - first) < 0.01, "and goes on from where it stopped")
+	for jack in jacks:
+		jack.free()
+
+	got = _as_exported("door")
+	var door: Node3D = got[0]
+	facts = got[1]
+	t.check(ObjectPalette.names(facts).size() == 11 and not Running.start(door, facts), "the door has eleven skins, and does not run by itself")
+	var shown := func(own: bool = false) -> Dictionary:
+		var out := {}
+		for part: MeshInstance3D in door.find_children("*", "MeshInstance3D", true, false):
+			for k in part.mesh.get_surface_count():
+				var its := (part.mesh.surface_get_material(k) if own else part.get_active_material(k)) as BaseMaterial3D
+				out[ObjectPalette.role_of(its)] = its.albedo_color.to_html(false)
+		return out
+	var was: Dictionary = shown.call()
+	t.check(was["door"] == GameColors.color("warm gray 5").to_html(false) and ObjectPalette.wear(door, facts, "steel")
+		and shown.call()["door"] == GameColors.color("cool gray 3").to_html(false)
+		and shown.call(true) == was,
+		"the door is oak, then steel; the .glb's own materials are as they were", str(shown.call()))
+	t.check(not ObjectPalette.wear(door, facts, "cheese") and shown.call()["door"] == GameColors.color("cool gray 3").to_html(false),
+		"a skin it does not have changes nothing")
+	door.free()
+
+	var old := GameFile.create_default()
+	old.item("door").palettes.erase("steel")
+	old.item("chair").palettes.erase("steel")
+	old.item("door").palettes["oak"]["metal"] = "blue 1"
+	old.item("pump_jack").clips[0]["runs"] = false
+	var data := old.to_json()
+	var now := GameFile.from_json(data.duplicate(true))
+	t.check(not now.item("door").palettes.has("steel") and not now.item("pump_jack").clips[0]["runs"], "a file of today keeps what was taken out")
+	data["version"] = 51
+	now = GameFile.from_json(data.duplicate(true))
+	t.check(now.item("chair").palettes.has("steel") and not now.item("door").palettes.has("steel"), "a file of version 51 gets the chair's skins, not the door's again")
+	data["version"] = 50
+	now = GameFile.from_json(data)
+	t.check(now.item("door").palettes.has("steel") and now.item("door").palettes["oak"]["metal"] == "blue 1" and now.item("pump_jack").clips[0]["runs"],
+		"an older file's door gets the skins and keeps its own; its pump jack runs")
+
+
+## What needs the scene running.
+static func run_live(t: TestReport) -> void:
+	t.group("objects: the air hose")
+	_hose(t)
+
+
+## The air BAR's hose (AirHose): from coupling to coupling, on the floor and never under it, the same however the gun turns.
+static func _hose(t: TestReport) -> void:
+	var game := GameFile.load_from("res://examples/Guns.chargame")
+	var world := Node3D.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(world)
+	world.position = Vector3(7, 3, -2)
+	world.rotation.y = 0.8
+	var gun := ObjectGlb.scene_of(game.item("air_bar"))
+	var pod := ObjectGlb.scene_of(game.item("air_pod"))
+	for one in [gun, pod]:
+		world.add_child(one)
+	var hose := AirHose.new()
+	world.add_child(hose)
+	var wrong: Array[String] = []
+	for k in 8:                                                    # the pod all around the gun, and facing every way
+		pod.position = Vector3(1.6, 0, 0).rotated(Vector3.UP, TAU * k / 8)
+		pod.rotation.y = 2.1 * k
+		if not hose.lay(gun, pod):
+			wrong.append("not laid")
+			break
+		var points := hose.path.curve.get_baked_points()
+		var low := INF
+		for p in points:
+			low = minf(low, p.y)
+		var ends := [gun.find_child("Hose", true, false) as Node3D, pod.find_child("Hose", true, false) as Node3D]
+		var off := maxf((hose.to_global(points[0])).distance_to(ends[0].global_position), hose.to_global(points[-1]).distance_to(ends[1].global_position))
+		if low < AirHose.RADIUS - 0.004 or off > 0.001 or hose.path.curve.get_baked_length() > 4.0:
+			wrong.append("%d: lowest %.3f, ends off %.3f, %.1f m" % [k, low, off, hose.path.curve.get_baked_length()])
+	t.check(wrong.is_empty(), "the hose joins the gun and the pod wherever the pod stands, on the floor", str(wrong))
+	t.check(not String(gun.get_path_to(gun.find_child("Hose", true, false))).contains("Turn"), "it goes on at the post's foot, which does not turn")
+	var chair := ObjectGlb.scene_of(ObjectShape.starter("chair"))
+	world.add_child(chair)
+	t.check(not hose.lay(gun, chair), "nothing to put it on: it is not laid, and says so")
+	world.free()
+
+
 ## Keyed clips: an object's pieces moved over time.
 static func _clips(t: TestReport) -> void:
 	var car := ObjectShape.starter("car")
@@ -293,7 +474,7 @@ static func _clips(t: TestReport) -> void:
 	t.check(back.clips == car.clips and back.to_json() == car.to_json(), "clips read back as they were")
 	var odd := ObjectClips.clean_clip({"name": "a/b,c", "length": 99, "loop": 1, "keys": {"Dial": [[0.04, 5],
 		[0.5, "x"], [80, 1], [-1, 2], "z", [0.0, 7]], "None": "q"}})
-	t.check(odd == {"name": "abc", "length": 60.0, "loop": true, "keys": {"Dial": [[0.0, 7.0], [0.5, 0.0]]}}
+	t.check(odd == {"name": "abc", "length": 60.0, "loop": true, "runs": false, "keys": {"Dial": [[0.0, 7.0], [0.5, 0.0]]}}
 		and ObjectClips.clean_clip({})["length"] == ObjectClips.NEW_LENGTH,
 		"a clip read from a file is set right: a name fit for an animation, the length within 60 seconds, keys on "
 		+ "the tenth of a second, in order, one at a time, none past the end", str(odd))
@@ -479,6 +660,8 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	(phone.parts[0] as Dictionary)["position"] = [0.0, 0.0, 30.0]
 	ed.commit("Move a part", tab)
 	tab.edited.emit(tab)
+	t.check(ObjectsWorkspace.part_numbers([0, 1, 2]) == "1, 2, 3" and ObjectsWorkspace.part_numbers(range(57)) == "1, 2, 3 and 54 more",
+		"a note about many parts names the first few, so it stays inside the page")
 	t.check(tab._note.text == ObjectsWorkspace.OUTSIDE_NOTE % "1", "a part out of the object's space is said above "
 		+ "the view", tab._note.text)
 	ed.undo()
@@ -501,6 +684,8 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(rows.item_count == ObjectShape.STARTERS.size() + 1 and picture != null, "and it is in the list")
 	_pieces_tab(t, ed)
 	_spots_tab(t, ed)
+	_hands_tab(t, ed)
+	_gun_tab(t, ed)
 	_clips_tab(t, ed)
 	ed.show_tab("Items")
 	t.check(ed.items.view.item_stage.object_blocks == Vector3i.ZERO, "the Items tab still shows items without a space")
@@ -616,6 +801,73 @@ static func _spots_tab(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(stage.people_count() == 0 and stage.mode == ItemStage.Mode.PARTS, "on another page nobody stands there")
 
 
+## The Spots page's hands: on at the car's wheel, the person's hands there, dragged, set, off again.
+static func _hands_tab(t: TestReport, ed: CharacterEditor) -> void:
+	var tab := ed.objects
+	var stage := tab.view.item_stage
+	var panel := tab._spots
+	tab.held.select("car")
+	tab.show_section("Spots")
+	panel._list.item_selected.emit(0)
+	t.check(not panel._hands.disabled and not panel._hands.button_pressed and panel._hands_on.disabled
+		and panel._hands_on.tooltip_text == SpotsPanel.HANDS_NONE, "no hands on it yet: what is the hands' is grayed out, saying why")
+	var steps: int = ed.history._at
+	panel._hands.button_pressed = true
+	var spot := tab.chosen_spot()
+	t.check(spot.has("hands") and spot["hands"]["on"] == spot["on"] and not panel._hands_on.disabled and ed.history._at == steps + 1
+		and stage._knobs.filter(func(k: Dictionary) -> bool: return int(k["grab"]) == ItemStage.Grab.HAND).size() == 2,
+		"Hands on it: one step, two diamonds to drag")
+	var rig := stage._people.get_child(0).get_child(0) as LowpolyRig
+	var f := rig.body_figure()
+	var worst := 0.0
+	for side: String in ["R", "L"]:
+		var b := rig.skeleton.find_bone("hand_" + side)
+		var frame := (stage._people.get_child(0) as Node3D).transform * rig.transform * rig.skeleton.transform * rig.skeleton.get_bone_global_pose(b)
+		var palm := frame * (rig.skeleton.get_bone_global_rest(b).affine_inverse() * FigureAxes.point_to_godot(Vec64.to_vector3(HeldItemShape.palm(f, side))))
+		worst = maxf(worst, palm.distance_to(ItemStage.to_view(stage._hand_at(side))))
+	t.check(f == stage.gripper and f.fists.size() == 2 and worst < 0.01, "whoever is there has both palms there, the hands closed", "%.4f m" % worst)
+	(panel._thumbs[1] as Button).pressed.emit()
+	panel._hand_places[0][0].value = -2.5
+	t.check(spot["hands"]["thumbs"] == "in" and spot["hands"]["R"][0] == -2.5, "Thumbs in, and a hand's place by its numbers")
+	panel._hands.button_pressed = false
+	t.check(not tab.chosen_spot().has("hands"), "and off again")
+	while ed.history._at > steps:
+		ed.undo()
+
+
+## The Gun page, on the telephone: a muzzle made, moved, turned, its list, what is the whole gun's, deleted.
+static func _gun_tab(t: TestReport, ed: CharacterEditor) -> void:
+	var tab := ed.objects
+	var stage := tab.view.item_stage
+	var panel := tab._outlets
+	tab.held.select("telephone")
+	tab.show_section("Gun")
+	var it := tab.held.item()
+	var steps: int = ed.history._at
+	t.check(stage.mode == ItemStage.Mode.OUTLETS and panel._list.item_count == 0 and panel._delete.disabled and not panel._meets.editable
+		and panel._way.tooltip_text == OutletsPanel.NONE and panel._speed.tooltip_text == OutletsPanel.NO_MUZZLES,
+		"the Gun page of a telephone: nothing, and it says why all is grayed out")
+	panel.new_outlet(ItemPoints.MUZZLE)
+	panel.new_outlet(ItemPoints.MUZZLE)
+	t.check(it.outlets.size() == 2 and tab.outlet == 1 and float(it.outlets[1]["place"][0]) == 3.0 and stage.outlet == 1 and panel._meets.editable,
+		"New muzzle twice: the second beside the first, chosen", str(it.outlets))
+	panel._way.select(ItemPoints.WAYS.find("+z"))
+	panel._way.item_selected.emit(panel._way.selected)
+	panel._meets.value = 50.0
+	panel._speed.value = 20.0
+	t.check(it.outlets[1]["way"] == "+z" and it.meets == 50.0 and it.turns_at == 20.0 and ed.history._at == steps + 5, "its way out, where shots meet, how fast it aims: a step each")
+	stage.delete_requested.emit()
+	t.check(it.outlets.size() == 1 and tab.outlet == 0, "Delete takes the chosen one")
+	panel.new_outlet(ItemPoints.HOSE)
+	t.check(it.outlets[1]["kind"] == ItemPoints.HOSE and it.outlets[1]["way"] == "-y" and panel._list.get_item_text(1) == "Hose", "New hose end")
+	while ed.history._at > steps:
+		ed.undo()
+	t.check(tab.held.item().outlets.is_empty(), "undone, all of it")
+	var bar := tab._tabs.get_tab_bar()
+	t.check(bar.get_tab_rect(bar.tab_count - 1).end.x <= 500.0, "all eight pages' tabs are in sight at the panel's usual width",
+		"%.0f" % bar.get_tab_rect(bar.tab_count - 1).end.x)
+
+
 ## The Clips page, driven as a person drives it: a clip chosen, the playhead moved, a piece keyed by dragging it in
 ## the view, the key deleted, a clip made, played, its end dragged.
 static func _clips_tab(t: TestReport, ed: CharacterEditor) -> void:
@@ -691,6 +943,14 @@ static func _clips_tab(t: TestReport, ed: CharacterEditor) -> void:
 	tab.play()
 	tab._process(2.5)
 	t.check(tab.playing and is_equal_approx(tab.clip_time, 0.5), "a clip that loops starts again")
+	panel.set_runs(true)
+	t.check(tab.chosen_clip()["runs"] and panel._runs.button_pressed and panel._list.get_item_text(panel._list.get_selected_items()[0]).contains("runs by itself"),
+		"Runs by itself, and its row says so")
+	panel.set_loop(false)
+	t.check(not tab.chosen_clip()["runs"] and not panel._runs.button_pressed, "one that plays once does not run by itself")
+	panel.set_runs(true)
+	t.check(tab.chosen_clip()["loop"], "and one that does, loops")
+	panel.set_runs(false)
 	tab.show_section("Object")
 	t.check(not tab.playing and stage.part_moves.is_empty() and stage.mode == ItemStage.Mode.PARTS,
 		"another page: it stops, and every piece is at rest")
@@ -706,7 +966,7 @@ static func _clips_tab(t: TestReport, ed: CharacterEditor) -> void:
 		"its end dragged on the timeline: 2.4 seconds", str(tab.chosen_clip()["length"]))
 	(panel._delete as Button).pressed.emit()
 	t.check(it.clips.size() == 2 and tab.clip_name == "Turn left", "Delete clip takes it away")
-	for _k in 5:                                         # the clip deleted, its end, its loop, its key, itself
+	for _k in 9:                                         # the clip deleted, its end, its loop and running by itself, its key, itself
 		ed.undo()
 	t.check(tab.held.item().clips.size() == 2 and tab.clip_name == "Turn left",
 		"undone, the car has its two clips again; the one chosen stays chosen", tab.clip_name)

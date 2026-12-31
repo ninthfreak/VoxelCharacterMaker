@@ -204,6 +204,9 @@ func delete_piece() -> void:
 	for piece in it.pieces:
 		if String(piece["on"]) == name:
 			piece["on"] = on
+	for what: Dictionary in it.spots + it.outlets + it.spots.map(func(s: Dictionary) -> Dictionary: return s.get("hands", {})) + [it.light]:
+		if String(what.get("on", "")) == name:           # a spot, its hands, a muzzle, the light: on what it sat on
+			what["on"] = on
 	it.pieces.remove_at(i)
 	ObjectClips.drop_piece(it, name)
 	tab().piece_name = on
@@ -242,6 +245,11 @@ func rename(text: String) -> void:
 	for spot in it.spots:
 		if String(spot["on"]) == old:
 			spot["on"] = name
+		if spot.has("hands") and String(spot["hands"]["on"]) == old:
+			spot["hands"]["on"] = name
+	for outlet in it.outlets:
+		if String(outlet["on"]) == old:
+			outlet["on"] = name
 	if String(it.light.get("on", "")) == old:
 		it.light["on"] = name
 	tab().piece_name = name

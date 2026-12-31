@@ -34,7 +34,7 @@ const OVER_TIP := "Turn the whole block upside down"
 const SHOW_ON_TIP := "Show the block under one of the materials, as the game will lay it on (the block keeps none: " \
 	+ "the game puts the material on where it places the block)"
 const BARE := "Bare"
-const OUTSIDE_NOTE := "Part %s is outside the block: the block will not export."
+const OUTSIDE_NOTE := "Will not export: outside the block, part %s."
 
 var _stock: OptionButton = null
 var _turns: Array[Button] = []
@@ -224,10 +224,7 @@ func _show_what_applies() -> void:
 		if it == null:
 			button.tooltip_text = "Choose a block first."
 	var outside := BlockShape.parts_outside(it) if it != null else []
-	var names: Array[String] = []
-	for i in outside:
-		names.append(str(int(i) + 1))
-	_note.text = OUTSIDE_NOTE % ", ".join(names) if not outside.is_empty() else ""
+	_note.text = OUTSIDE_NOTE % part_numbers(outside) if not outside.is_empty() else ""
 	_keys.modulate = Color.WHITE
 
 

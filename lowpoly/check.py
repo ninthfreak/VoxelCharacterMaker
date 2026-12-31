@@ -1487,6 +1487,34 @@ with multiprocessing.Pool(4) as pool:
     for rows in pool.map(point_on, key_ids):
         for ok, what in rows: expect(ok, what)
 
+# ---- hands on an object's grips (held.gripped): a gun's two handles, tilted from 10 degrees down to 40 up and set for the body's
+# height, on every key body: each palm on its grip, within a person's reach, and no leap from one tilt to the next
+def grip_on(body_id):
+    fig = expected.figure_from_files(body_id, "round")
+    lower = 25.5 - fig["pivots"]["head"][2]                       # as ObjectShape.short_by, standing
+    places = []
+    for d in range(0, 41, 5):
+        r, l, way, up = expected._tilted(float(d))
+        places.append({"R": (np.array(r) - [0, 0, lower], way), "L": (np.array(l) - [0, 0, lower], way), "up": up})
+    down = [places[0]]
+    for d in (-5, -10):
+        r, l, way, up = expected._tilted(float(d))
+        down.append({"R": (np.array(r) - [0, 0, lower], way), "L": (np.array(l) - [0, 0, lower], way), "up": up})
+    runs = [hi.gripped(fig, places), hi.gripped(fig, down)]
+    every = runs[0] + runs[1]
+    joints = [j for g in every for j in g["joints"].values()]
+    within = all(abs(j[0]) <= 87.0 and j[1] >= 13.0 and abs(j[2]) <= 87.0 and abs(j[3]) <= 62.0 and abs(j[4]) <= 32.0 for j in joints)
+    leap = max(float(np.abs(np.asarray(a["pose"][p], float) - np.asarray(b["pose"][p], float)).max()) for run in runs for a, b in zip(run, run[1:])
+               for p in a["pose"] if p.startswith("forearm"))
+    miss, step = max(g["miss"] for g in every), max(g["step"] for g in every)
+    return (miss <= 0.1 and within and leap <= 40.0,
+            f"{body_id}: hands on a gun's grips, 10 degrees down to 40 up: the palms at most {miss:.3f} units off, a step in of {step:.1f}, no elbow "
+            f"or wrist past its reach, a forearm turning at most {leap:.0f} degrees in 5 of tilt")
+
+
+with multiprocessing.Pool(4) as pool:
+    for ok, what in pool.map(grip_on, key_ids): expect(ok, what)
+
 # ---- carried at the ready (held.at_ready): the pistol made as long as the longest (42 cm), on every key body, standing, seated,
 # through a walk and a run: at least 20 cm off the floor, and in no part of the body
 def ready_on(body_id):
