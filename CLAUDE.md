@@ -172,7 +172,7 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   little wiggle room for making things viewable, but we should start with real-world scale." The scale is **128 pixels
   to a meter** (512 by 512 over 4 m; 1 pixel is 8 mm). `docs/TEXTURES.md` has it all, with the size of each thing
   drawn: read it before drawing one. No light, shadow or bevel is painted in: the game's shader lights them.
-- **Objects** (owner, 2026-12; SPEC.md section 7.10): things in the world that are not blocks (a phone, a car), each
+- **Objects** (owner, 2026-12; SPEC.md section 7.10): things in the world that are not blocks (a phone, a pump jack), each
   parts with color roles and palettes in a space 1 to 8 blocks each way, made on the Objects tab and exported as
   `objects/<id>.glb` and `.json` (`core/object_glb.gd`). An object is a `GarmentItem` of slot `object`; no Python
   twin. Its moving pieces (hinge, slide, spin about one of its three axes, nested) are made on the Pieces page and
@@ -184,7 +184,7 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (`runtime/openable.gd`, `Openable`): one rule for doors, fridges and hatches; do not add another. One with several, as a car's doors, has clips
   "Open left" and "Open right", and `Openable` is told which. A clip marked
   "Runs by itself" is kept going (`runtime/running.gd`, `Running`); an object is put in another of its palettes by
-  `runtime/object_palette.gd` (`ObjectPalette`), by the role in each material's extras, never by its name. A new game starts with a chair,
+  `runtime/object_palette.gd` (`ObjectPalette`), by the role in each material's extras, never by its name. A new game starts with a telephone, a chair,
   a door (1 by 2 blocks), two windows, and a ladder, a fuel drum, pipes and a pump jack (`core/starter_works.gd`); after a
   change to them, make `examples/Furniture.chargame` and `Works.chargame` again (`tools/furniture/make_game.gd`).
 - **No oak or walnut in the owner's first setting** (owner, 2026-12: "There is no oak or walnut in this world. Those can stay

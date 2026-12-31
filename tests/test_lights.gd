@@ -134,7 +134,7 @@ static func _written(t: TestReport) -> void:
 		DirAccess.remove_absolute(folder.path_join(file))
 	DirAccess.remove_absolute(folder)
 
-	var car := game.item("car")
+	var car := TestCar.make()
 	var piece := String(car.pieces[0]["name"])
 	car.light = LightSettings.clean({"kind": "beam", "place": [0, -40, 15], "on": piece})
 	var root := ObjectGlb.scene_of(car)

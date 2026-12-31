@@ -50,7 +50,7 @@ against the Python corner by corner.
 | Editor: nine tabs (Clothes, Items, Character, Archetypes, Animations, Blocks, Objects, Engines, Misc); smooth shading by default, flat to choose | done |
 | Blocks for the game's world: a shape in a 1 m cell made of a few parts, on the Blocks tab; seventeen stock shapes, fourteen from PrismCraft; each exported as the `.glb` file the game reads. A block is a bare shape: the game puts a material on it where it places it | done (`core/block_shape.gd`, `core/block_glb.gd`; `docs/NOTES.md` 4zzzzx) |
 | Materials for the blocks: a flat color or a PNG texture, with how the game lays it on (repeat, across blocks or with the block, solid/cutout/see-through, variation, collides); tried on a block with the game's projection (Show on); exported with the shapes in the game's layout (File > Export blocks and objects); textures brought in by file name (Import PNGs, or dropped on the Materials page), Export PNGs; 43 starter textures in every new game, Add starter textures for an older one | done (`core/block_material.gd`, `editor/block_look.gd`; `docs/NOTES.md` 4zzzzy, 4zzzzzzzzzzzzzzz) |
-| Objects in the world (a phone, a car): parts, color roles and palettes in a space 1 to 8 blocks each way, on the Objects tab; each exported as a `.glb` with a `.json` of its size and palettes | done (`core/object_shape.gd`, `core/object_glb.gd`; `docs/NOTES.md` 4zzzzz) |
+| Objects in the world (a phone, a pump jack): parts, color roles and palettes in a space 1 to 8 blocks each way, on the Objects tab; each exported as a `.glb` with a `.json` of its size and palettes | done (`core/object_shape.gd`, `core/object_glb.gd`; `docs/NOTES.md` 4zzzzz) |
 | Moving pieces on an object: some of its parts that hinge, slide or spin about a pivot, between ends, sitting on the body or on another piece (a car's wheel spins on its steering hinge); made and tried on the Objects tab's Pieces page; a node each in the `.glb`, how it moves in the `.json` | done (`editor/pieces_panel.gd`; `docs/NOTES.md` 4zzzzzz) |
 | Spots on an object: where a person stands to use it or sits on it, each with a facing, on the body or on a piece; made on the Objects tab's Spots page with a person at each (every body sits with its thighs on the seat); an empty node each in the `.glb`; `GameCharacter.sit_on` and `stand_at` put a character there | done (`editor/spots_panel.gd`, `ObjectShape.seat_point`; `docs/NOTES.md` 4zzzzzzz) |
 | Keyed clips on an object (a car's Drive, a telephone's Dial): a length, a loop, keys for its pieces; made on the Objects tab's Clips page with a timeline, a piece dragged in the view to key it; an animation each in the `.glb` | done (`core/object_clips.gd`, `editor/clips_panel.gd`, `editor/clip_timeline.gd`; `docs/NOTES.md` 4zzzzzzzz) |
@@ -227,9 +227,9 @@ items.)
   objects** writes each block as the `.glb` file the game reads
   (`shapes/slab-quarter.glb`; one with a part outside its cell is left out,
   saying which) and the materials as `materials/materials.json` and a PNG
-  each, each object as `objects/car.glb` with `objects/car.json`, and each
+  each, each object as `objects/chair.glb` with `objects/chair.json`, and each
   held item that can be placed as `placed/torch-wall.glb` with `placed/torch.json`.
-- **Objects** -- things in the world that are not blocks: a phone, a car.
+- **Objects** -- things in the world that are not blocks: a phone, a chair, a pump.
   Made of parts with color roles and palettes, as held items are, in a space
   of 1 to 8 blocks each way (**Across**, **Deep**, **Tall**: one click each),
   drawn as lines. The **Pieces** page makes moving pieces: Shift+click parts,

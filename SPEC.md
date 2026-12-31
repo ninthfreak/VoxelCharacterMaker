@@ -1522,7 +1522,8 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
 - **An object is parts and colors** (`core/object_shape.gd`): the held items' parts (7.5), color roles and
   palettes, as a held item has them (an object is not the person's, so it carries its own colors). Kept as a
   `GarmentItem` of slot `object`, in the file under `objects`, as `{id: {"name", "parts", "roles", "palettes",
-  "size"}}`. Game file version 34; an older file is given the two starters, a telephone and a car.
+  "size"}}`. Game file version 34; an older file is given the starters. **The starter car was taken
+  out** (owner, 2026-12-31: vehicles are made on the Vehicles tab, 7.17); a game saved with it keeps it, and the tests have one of their own (`tests/test_car.gd`).
 - **A size in blocks**, `[across, deep, tall]`, each 1 to 8 (one click each). The space is x from -12·across to
   12·across, y from -12·deep to 12·deep, z from 0 to 24·tall: the origin is the middle of the floor, and the
   front faces -y (-z in Godot), as a figure's does. A part outside the space is said, not refused: a car's mirror
@@ -1547,7 +1548,7 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   out in front would need another. In the game, `GameCharacter.sit_on(spot node)` and `stand_at(spot node)` put a
   character under the spot's node (so it moves with the object), facing its way, sitting or at rest. Kept in the
   file as the object's `"spots"`, `[{"name", "kind", "on", "place", "facing"}]` (version 36). A spot's name is a
-  node's name too: no piece or other spot has it, and none is `shape`. The starter car's cabin is tall (a seated
+  node's name too: no piece or other spot has it, and none is `shape`. A cabin has to be tall (a seated
   person's head is big: about 1.45 m from seat to the top of the head on the masculine heavy body).
 - **Keyed clips** (step 4; `core/object_clips.gd`): a clip is a name the game plays it by, a **length** in seconds
   (0.1 to 60), whether it **loops**, and **keys** for some of the object's pieces, each a time and the piece's value
@@ -1558,8 +1559,7 @@ where people stand to use it and sit on it), **4. keyed clips** (built: a timeli
   A piece's first key after the start also keys it at rest at the start (a door keyed open at one second opens over
   that second). Kept in the file as the object's `"clips"`, `[{"name", "length", "loop", "keys": {piece name:
   [[time, value], ...]}}]` (version 37); a renamed piece's keys follow it, a deleted piece's go. A clip's name is
-  unique in the object and loses what a piece's does and `, [ ]`. Starters: the car's **Drive** (each wheel a turn a
-  second, looping) and **Turn left** (the front wheels steered 30 degrees left and back); the telephone's **Dial**.
+  unique in the object and loses what a piece's does and `, [ ]`. Starter: the telephone's **Dial**.
 - **Exported for the game** (`core/object_glb.gd`): with the blocks and materials, into the chosen folder's  `objects/`: `<id>.glb` (id with hyphens) and `<id>.json` beside it. In the `.glb` the body is a mesh, `shape`,
   and each piece a node named for it, at its pivot, holding its own parts as a mesh and the pieces that sit on it;
   at rest a node is only moved, never turned, so the game turns or slides it about its own place. Each spot is an

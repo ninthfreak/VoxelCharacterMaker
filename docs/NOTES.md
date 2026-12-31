@@ -7442,3 +7442,6 @@ What it is: SPEC.md 7.17. How it came to be so:
 Weak spots: a thing weighs nothing, so it does not change how the vehicle drives; a gun on a truck's bed is lower than the cab and cannot fire ahead over it (from the roof it can); a hood's scoop,
 an open hood and a bed's wheel arches are not seen by the rule, so a thing can stand in them; two things can stand in each other; a thing's own engine is not shown on the Vehicles tab; the box to
 bump into goes about a thing's still parts only; seen from the front quarter, low down, a thing dragged on a roof slides along what is nearly a line (look from higher up).
+
+**The starter car is gone from new games** (2026-12-31; the owner: "Remove old car"). It was a stand-in from before the Vehicles tab. A saved game that has it keeps it. The tests lean on it
+(it is the one object with a piece on a piece, and with seats), so it is theirs now: `tests/test_car.gd`.
