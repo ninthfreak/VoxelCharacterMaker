@@ -929,7 +929,7 @@ unless the same ones are here, and the object's row names them. A block's materi
 archetypes, clips, materials, signs and portraits are not brought in. `examples/Guns.chargame` holds the twelve held guns
 and the eight large ones with one's charging pod, made by `tools/guns/make_game.gd` from `guns.py`, `mounted.gd` and
 `cannons.gd` in `tools/guns/`; made again after a change there, not edited by hand. `examples/Engines.chargame` holds seven
-engines (7.16).
+engines (7.16), `examples/Vehicles.chargame` five vehicles (7.17).
 
 **A save never leaves less than was there** (review, 2026-12). An entry that cannot be read (a hand-edited file, a
 wrong type) is left out as the file opens, by name (`GameFile.left_out`), and the rest opens; so is a whole section
@@ -2075,6 +2075,36 @@ is **a few values**, and one rule makes the rest (`core/engine_shape.gd`, `Engin
   - **Speed**: what is driven goes at its clip's own speed, or slower if the engine has not the rpm. A stronger engine does not make it faster.
   - Not in it: torque and gears, weight, fuel used, the power left at part speed.
 - **Not made**: pistons, rods and valves that move (they are inside, and not drawn), an engine that turns wheels, a hood cut open for one, superchargers, two-strokes, opposed pistons, sound.
+
+### 7.17 Vehicles (owner, 2026-12-31)
+
+"They'll be a major part of the game, and need their own treatment in the editor." Built in four steps; **step 1 is built**: the rule, five
+vehicles as files, export, and Godot's own vehicle to drive them by. There is no tab yet (step 2). Step 3: doors that open, steering wheels,
+dashboards, the low cars' driving pose, hands on the wheel. Step 4: a hitch, and things from the Objects tab bolted on.
+
+- **Body on frame** (owner). Four frames: tiny (two seats), small, medium, large. A frame sets how far apart the axles are (2.0, 2.5, 2.8, 3.9 m), how
+  wide it is, the biggest engine (medium; large takes a large one) and which wheels it takes. Weak kei cars are common in cities, and bad at the wild, with no
+  rule against them there. Pony cars are better than muscle cars overall; a crazy big V12 needs the large frame (owner).
+- **A vehicle is a few values and one side outline** (`GarmentItem.vehicle`, file version 57), and one rule makes the rest (`core/vehicle_shape.gd`,
+  `VehicleShape`), as with engines. The file holds the values and which engine is in it; no parts. No Python twin.
+  - The values: frame; ride (low, usual, high); wheels and tires, front and rear; the back (closed, bed, flatbed); rows of seats (two if the roof is
+    1.15 m long or more); hood (shut, scoop, open); sides (plain, hips); wheel arches; bumpers; face; stripe; exhaust; an extra (roll bar, spoiler).
+  - **The outline** is eight points, in meters back from the front axle and over the frame: nose, hood, cowl, the roof's front and back, deck, tail, sill.
+    A point where there is no room for the wheels or the heads is put where there is (`settled`), and the file keeps where the person had it.
+- **Wheels** are plain steelies (owner), five sizes for every frame: 60, 70, 80, 92, 104 cm; road or knobby tires, wide or not.
+- **Seats** go where the roof is, 77 cm apart at least: heads are up to 78 cm wide, with a bob. Where the roof is too low to sit upright under, the seats
+  lean back 17 degrees (the `.json` says so).
+- **Exported** as two files and a `.json`: `<id>-frame.glb` (rails, axles, tank, the four wheels as nodes, the engine mount, an empty node "Body") and
+  `<id>-body.glb` (seats and exhausts as nodes), whose own place is that node. The `.json`'s `vehicle` has the weight, each wheel (radius, width, whether it steers or
+  drives, how far its spring goes), the clearance, and boxes to bump into.
+- **In the game** (`runtime/road_vehicle.gd`, `RoadVehicle`, which the game copies in): `make` puts frame and body on Godot's own `VehicleBody3D` and
+  `VehicleWheel3D`; nothing of ours runs each frame. `fits` says whether another vehicle's body goes on a frame: the same size, its arches clear of the
+  wheels, its hood over the engine. A van's goes on the ute's; the muscle car's does not go on the truck's, though both are large. `drive` pushes, steers
+  and brakes. The engine goes in with `EngineMount`, people sit with `GameCharacter.sit_on`.
+- **How it drives is the game's**: what power comes to at the wheels, gears, grip on sand, sound, damage. The weight is a guess by size, without the engine, to be
+  revised.
+- `examples/Vehicles.chargame` has the five, with an engine each (`tools/vehicles/make_game.gd`): a kei car, a ute, a pony car, a muscle car, a truck.
+- **Not made**: motorcycles, trailers, damage, superchargers (the muscle car's V12 has none until the engine maker does).
 
 ---
 

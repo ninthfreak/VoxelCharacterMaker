@@ -2905,6 +2905,13 @@ static func _bring_in(t: TestReport, ed: CharacterEditor) -> void:
 	copies = copies and into.item(new_ids[3]).parts.size() == other.item(ids[3]).parts.size() and into.item(new_ids[3]).parts.size() > 0
 	t.check(copies, "each comes in as a copy with a 2, the same in everything else", str(new_ids))
 	t.check(was.keys().all(func(id: String) -> bool: return JSON.stringify(into.item(id).to_json()) == was[id]), "and nothing that was here is changed")
+	ed.open_to_bring_in(ProjectSettings.globalize_path("res://examples/Vehicles.chargame"))
+	_tick(list, list._rows["ute"], true)
+	list.confirmed.emit()
+	list.hide()
+	t.check(ed.game_file.item("ute") != null and ed.game_file.item("ute").is_vehicle() and ed.game_file.item("ute_four") != null
+		and ed.history.undo_label() == "Bring in 1 item", "a vehicle comes in with its engine, though it has no tab yet")
+	ed.undo()
 	ed.open_to_bring_in("/nowhere/none.chargame")
 	t.check(not list.visible and ed._message_dialog.visible, "a file that cannot be read: a message, and no list")
 	ed._message_dialog.hide()

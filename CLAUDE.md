@@ -239,6 +239,12 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (owner, 2026-12), and set against today's best engines, never the 1940s: 30% oxygen, Spec fuel, people remarkably good at engines (the inline six is
   their performance engine, as the V8 is on Earth; a V8 is normally push-rod, for tight spaces); a mount says how much it needs. What looks through an object's nodes in the game uses `EngineMount.own`, so as to leave its
   engines alone.
+- **Vehicles** (owner, 2026-12-31; SPEC.md section 7.17): body on frame; a few values and eight outline points (`GarmentItem.vehicle`) on an object, one rule
+  makes the rest (`core/vehicle_shape.gd`, `VehicleShape`; its parts are of the kind "faces", never written to a file), as with engines. Wheels are always plain
+  steelies. A change to how vehicles look is made in the rule, for every mix (`tests/test_vehicles.gd`), and `examples/Vehicles.chargame` made again if the
+  values change (`tools/vehicles/make_game.gd`). In the game, Godot's own `VehicleBody3D` (`runtime/road_vehicle.gd`; `tests/test_vehicle_drive.gd` drives the five). Four
+  steps; only step 1 is built: no tab yet.
+- **A normal written to a `.glb` goes through `ObjectGlb.level`**: a hair off straight up, Godot loads it pointing sideways.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called
   the "wardrobe" until then; an old wardrobe JSON still opens and is saved as a `.chargame` beside it.

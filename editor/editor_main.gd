@@ -920,11 +920,12 @@ func _bring_in(ids: Array[String]) -> void:
 	if here.is_empty():
 		return
 	var maker := game_file.item(here[0]).made_on()
-	var ws: Variant = {GarmentItem.HELD: items, GarmentItem.CLOTHES: clothes, GarmentItem.OBJECT: objects, GarmentItem.ENGINE: engines, GarmentItem.BLOCK: blocks}[maker]
+	var ws: Workspace = {GarmentItem.HELD: items, GarmentItem.CLOTHES: clothes, GarmentItem.OBJECT: objects, GarmentItem.ENGINE: engines, GarmentItem.BLOCK: blocks}.get(maker)
 	commit("Bring in %d item%s" % [here.size(), "" if here.size() == 1 else "s"], ws)
-	show_tab(ws.title())
-	(clothes.clothes if maker == GarmentItem.CLOTHES else ws.held as ItemSelection).select(here[0])
-	set_status_hint("Brought in %d item%s" % [here.size(), "" if here.size() == 1 else "s"])
+	if ws != null:
+		show_tab(ws.title())
+		(clothes.clothes if maker == GarmentItem.CLOTHES else ws.get("held") as ItemSelection).select(here[0])
+	set_status_hint("Brought in %d item%s%s" % [here.size(), "" if here.size() == 1 else "s", "" if ws != null else ". Vehicles have no tab yet; Export writes them"])
 
 
 ## The File menu as it opens: printing is grayed out for a child (not made), and says why.
