@@ -242,6 +242,11 @@ func rename(text: String) -> void:
 	for spot in it.spots:
 		if String(spot["on"]) == old:
 			spot["on"] = name
+		if spot.has("hands") and String(spot["hands"]["on"]) == old:
+			spot["hands"]["on"] = name
+	for outlet in it.outlets:
+		if String(outlet["on"]) == old:
+			outlet["on"] = name
 	if String(it.light.get("on", "")) == old:
 		it.light["on"] = name
 	tab().piece_name = name

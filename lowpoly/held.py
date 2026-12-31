@@ -610,8 +610,9 @@ def hold_arm(figure, side, q):
     return arm, W, R_fo, A @ (W @ (palm(figure, side) - hp) + hp) + t, A @ W
 
 
-def reach_for(figure, side, goal, line, start, elbow=HOLD_ELBOW[0], clear=HOLD_CLEAR[0]):
-    """The arm (hold_arm's q) whose palm is at goal with the thumb along line, within a person's reach."""
+def reach_for(figure, side, goal, line, start, elbow=HOLD_ELBOW[0], clear=HOLD_CLEAR[0], turn=10.0, cost=False):
+    """The arm (hold_arm's q) whose palm is at goal with the thumb along line, within a person's reach (turn:
+    what the thumb off that way costs; cost: and what the search's terms add up to, before it)."""
     piv = figure["pivots"]
     f = 1.0 if side == "R" else -1.0
     boxes = torso_boxes(figure)
@@ -621,7 +622,7 @@ def reach_for(figure, side, goal, line, start, elbow=HOLD_ELBOW[0], clear=HOLD_C
     def terms(q):
         arm, _, _, at, R = hold_arm(figure, side, q)
         tw = twist_about(_limb_turn("upper_arm_" + side, q[0], q[1], f * q[2]), up_axis)
-        r = list(20.0 * (at - goal)) + list(10.0 * (R @ hand_frame(side)[:, 2] - line))
+        r = list(20.0 * (at - goal)) + list(turn * (R @ hand_frame(side)[:, 2] - line))
         r += [0.6 * max(0.0, elbow - q[3]), 0.6 * max(0.0, q[3] - 140.0), 0.6 * max(0.0, abs(tw) - SHOULDER_TWIST),
               0.6 * max(0.0, abs(q[4]) - FOREARM_TWIST), 0.6 * max(0.0, abs(q[5]) - WRIST_PALM),
               0.6 * max(0.0, abs(q[6]) - WRIST_BEND), 0.02 * tw, 0.02 * q[4], 0.08 * q[5], 0.1 * q[6],
@@ -630,7 +631,8 @@ def reach_for(figure, side, goal, line, start, elbow=HOLD_ELBOW[0], clear=HOLD_C
         e, w = A_u @ el + t_u, A_fo @ hp + t_fo
         return np.array(r + [3.0 * max(0.0, torso_depth(boxes, p, clear)) for p in (e, 0.5 * (e + w), w)])
 
-    return least(terms, np.array(start, float))[1]
+    found = least(terms, np.array(start, float))
+    return found if cost else found[1]
 
 
 def least(terms, x):
@@ -1408,6 +1410,73 @@ READY_ARM = (-10.0, 12.0, 0.0, 75.0, 0.0, 0.0, 0.0)      # hold_arm's q, the sam
 def at_ready(figure, side="R"):
     """The arm that carries an item that aims in one hand, which stands in the hand by its grip: {part: (x, y, z)}."""
     return _arm_pose(figure, side, READY_ARM)
+
+
+# ---------------------------------------------------------------------------------- hands on an object's grips ---
+# A person at an object's spot with their hands on it (a gunner; core/held_item_shape.gd gripped has the same; SPEC.md
+# section 7.10, "Hands"). The object says where each palm goes and which way the thumbs point, for each of a few places
+# the gun is tilted to; the arms are found for each, one after the other from the first, each starting from the one
+# before it, so that Godot can blend from one to the next. Who stands takes a step nearer where an arm is too short.
+GRIP_REACH = 0.95           # a shoulder is at most this share of the arm's full length from its grip
+GRIP_ELBOW = 15.0           # degrees the elbow is bent at least
+GRIP_CLEAR = 0.5            # units the arm keeps from the torso
+GRIP_TURN = 2.0             # what a fist not quite along its handle costs: a wrist gives before the feet do
+GRIP_LOOK = 0.6             # the head goes up and down this share of the way the object points
+GRIP_NEAR = 0.1             # units a palm may be from its grip; while it is more, who stands steps
+GRIP_STEP = 0.5             # this much nearer (units)
+GRIP_STEPS = 8              # and at most this many times
+GRIP_SEEDS = ((30.0, 15.0, 0.0, 90.0, 0.0, 0.0, 0.0), (50.0, 25.0, 30.0, 60.0, 0.0, 0.0, 0.0),
+              (70.0, 20.0, -30.0, 40.0, 0.0, 0.0, 0.0))
+
+
+def grip_step(figure, side, goal):
+    """How far ahead (units, toward -y) a standing figure steps so that a shoulder is within reach of its grip."""
+    sh, el = (np.asarray(figure["pivots"][part + side], float) for part in ("upper_arm_", "forearm_"))
+    full = GRIP_REACH * float(np.linalg.norm(el - sh) + np.linalg.norm(palm(figure, side) - el))
+    d = np.asarray(goal, float) - sh
+    return max(0.0, -d[1] - float(np.sqrt(max(0.0, full ** 2 - d[0] ** 2 - d[2] ** 2))))
+
+
+def gripped(figure, places, chest=None, steps=True):
+    """How a figure has its hands on an object. places: for each place of the object, the first the one to start from,
+    {"R": (where the palm goes, the thumb's way), "L": the same, "up": degrees it points up}, as the figure standing at the spot sees them; chest:
+    (A, t) of its chest in the pose it sits in (none: standing); steps: whether it may step nearer. For each place a dict
+    of  pose    {part: (x, y, z)}: both arms, the chest, held still, and the head, as the game writes them;
+        step    how far ahead it has stepped (units);
+        miss    how far (units) the worse palm is from its grip;
+        joints  {side: (shoulder twist, elbow bend, forearm twist, wrist toward the palm, toward the thumb)}."""
+    A, t = chest if chest is not None else (np.eye(3), np.zeros(3))
+    out = []
+    before, last = {}, {}
+    for place in places:
+        goals = {s: (A.T @ (np.asarray(place[s][0], float) - t), A.T @ np.asarray(place[s][1], float)) for s in "RL"}
+        ahead = A.T @ np.array([0.0, -1.0, 0.0])
+        step = max(grip_step(figure, s, goals[s][0]) for s in "RL") if steps else 0.0
+        for _ in range(GRIP_STEPS + 1):
+            found = before if place["R"] == last.get("R") and place["L"] == last.get("L") else {
+                s: _grip_arm(figure, s, goals[s][0] - step * ahead, goals[s][1], before.get(s)) for s in "RL"}
+            miss = max(float(np.linalg.norm(hold_arm(figure, s, found[s])[3] - goals[s][0] + step * ahead)) for s in "RL")
+            if miss <= GRIP_NEAR or not steps:
+                break
+            step += GRIP_STEP
+        before, last = found, place
+        pose = {"head": (GRIP_LOOK * float(place["up"]), 0.0, 0.0)}
+        if chest is None:
+            pose["chest"] = (0.0, 0.0, 0.0)
+        for s in "RL":
+            pose.update(_arm_pose(figure, s, found[s]))
+        out.append({"pose": pose, "step": step, "miss": miss, "joints": {s: hold_joints(figure, s, found[s]) for s in "RL"}})
+    return out
+
+
+def _grip_arm(figure, side, goal, line, before):
+    """The arm for one grip: from the place before, or with none the best of the starts."""
+    best = None
+    for start in ([before] if before is not None else GRIP_SEEDS):
+        cost, q = reach_for(figure, side, goal, line, start, GRIP_ELBOW, GRIP_CLEAR, GRIP_TURN, cost=True)
+        if best is None or cost < best[0] - 1e-9:
+            best = (cost, q)
+    return best[1]
 
 
 # ------------------------------------------------------------------------------------------- carried items ---

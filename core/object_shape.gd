@@ -403,6 +403,11 @@ static func tidy(it: GarmentItem) -> void:
 		spot["name"] = _unique(clean_name(String(spot["name"]), SPOT_NAME), taken)
 		if not seen.has(String(spot["on"])):
 			spot["on"] = ""
+		if spot.has("hands") and not seen.has(String(spot["hands"]["on"])):
+			spot["hands"]["on"] = ""
+	for outlet in it.outlets:
+		if not seen.has(String(outlet["on"])):
+			outlet["on"] = ""
 	for piece in it.pieces:
 		var on := String(piece["on"])
 		if not seen.has(on) or on == String(piece["name"]):
@@ -518,9 +523,46 @@ static func clean_spot(raw: Dictionary) -> Dictionary:
 	var kind := String(raw.get("kind", STAND))
 	if not (kind in SPOT_KINDS):
 		kind = STAND
-	return {"name": clean_name(String(raw.get("name", SPOT_NAME)), SPOT_NAME), "kind": kind,
+	var out := {"name": clean_name(String(raw.get("name", SPOT_NAME)), SPOT_NAME), "kind": kind,
 		"on": String(raw.get("on", "")), "place": _three(raw.get("place", [])),
 		"facing": wrap_facing(_number(raw.get("facing"), 0.0))}
+	var held: Variant = raw.get("hands")
+	if held is Dictionary and not (held as Dictionary).is_empty():
+		var thumbs := String(held.get("thumbs", THUMBS[0]))
+		out["hands"] = {"on": String(held.get("on", "")), "R": _three(held.get("R", [])), "L": _three(held.get("L", [])),
+			"thumbs": thumbs if thumbs in THUMBS else THUMBS[0]}
+	return out
+
+
+## Which way the thumbs of a person with their hands on an object point: a spot may have "hands" ({"on": the piece they
+## hold, "R" and "L": where each palm goes, in the figure's units with every piece at rest, "thumbs": one of these, as the
+## person sees it}): a gun's handles have the thumbs up, a bar held from above has them in, a barrow's has them ahead.
+const THUMBS: Array[String] = ["up", "in", "ahead"]
+const THUMB_LABELS: Array[String] = ["Up", "In", "Ahead"]
+
+
+## The way a hand's ("R", "L") thumb points at a spot, in the figure's units, the pieces at rest.
+static func thumb_way(spot: Dictionary, side: String) -> Vector3:
+	var way := Vector3(0, 0, 1)
+	match String(spot["hands"]["thumbs"]):
+		"in": way = Vector3(1.0 if side == "R" else -1.0, 0, 0)
+		"ahead": way = Vector3(0, -1, 0)
+	return Basis(Vector3(0, 0, 1), deg_to_rad(float(spot["facing"]))) * way
+
+
+static func hand_place(spot: Dictionary, side: String) -> Vector3:
+	var p: Array = spot["hands"][side]
+	return Vector3(float(p[0]), float(p[1]), float(p[2]))
+
+
+## Hands for a spot that has none yet: at a standing or sitting person's elbows' height, in front of them.
+static func new_hands(spot: Dictionary) -> Dictionary:
+	var turned := Basis(Vector3(0, 0, 1), deg_to_rad(float(spot["facing"])))
+	var out := {"on": String(spot["on"]), "thumbs": THUMBS[0]}
+	for side: String in ["R", "L"]:
+		var at := place_of(spot) + turned * Vector3(-3.0 if side == "R" else 3.0, -8.0, 22.0 if String(spot["kind"]) == STAND else 8.0)
+		out[side] = [snappedf(at.x, 0.05), snappedf(at.y, 0.05), snappedf(at.z, 0.05)]
+	return out
 
 
 static func _three(raw: Variant) -> Array:

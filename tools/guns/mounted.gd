@@ -23,8 +23,7 @@ const TANK := [[10, 0], [16, 2], [16, 14], [10, 16]]
 
 var it: GarmentItem
 var on := ""                     ## the piece the parts being made are on
-## Where the gunners' hands are: [the spot's name, right hand's place, left hand's place, the thumbs' way, the piece].
-var hands: Array = []
+var hands := {}                   ## where the gunners' hands are: spot name -> its "hands" (ObjectShape.clean_spot)
 var odd_up := false              ## a radial's odd cylinder straight up, or straight down
 var bar_item: GarmentItem        ## the BAR, whose parts the Bam is made of
 
@@ -41,7 +40,19 @@ func make(id: String, bar: GarmentItem) -> GarmentItem:
 		"radial_5": _radial_5()
 		"radial_9": _radial_9()
 		"pom_pom": _pom_pom()
+	for spot in it.spots:
+		if hands.has(spot["name"]):
+			spot["hands"] = hands[spot["name"]]
+	it.spots.assign(it.spots.map(ObjectShape.clean_spot))
 	return it
+
+
+func _hands(spot: String, piece: String, right: Array, left: Array) -> void:
+	hands[spot] = {"on": piece, "R": right.map(StarterWorks._r), "L": left.map(StarterWorks._r), "thumbs": "up"}
+
+
+func _outlet(kind: String, at: Array, way: String) -> void:
+	it.outlets.append(ItemPoints.clean_outlet({"kind": kind, "on": on, "place": at.map(StarterWorks._r), "way": way}))
 
 
 func _start(id: String, name: String, palette: Dictionary, blocks: Array) -> void:
@@ -52,6 +63,7 @@ func _start(id: String, name: String, palette: Dictionary, blocks: Array) -> voi
 	it.parts = []
 	it.clips = []
 	it.spots = []
+	it.outlets = []
 
 
 # ------------------------------------------------------------------------------------------------- parts ---
@@ -120,7 +132,7 @@ func grips(plate: float, at: float, z: float, apart: float) -> void:
 		for e: float in [-1.75, 1.75]:
 			beam("steel", [s * (apart - 0.7), plate, z + e * 0.8], [s * apart, at, z + e], 0.55)
 	box("slots", [-0.6, 0.6], [plate + 0.4, plate + 1.0], [z - 0.2, z + 1.2])
-	hands.append(["Gunner", [-apart, at, z], [apart, at, z], [0, 0, 1], "Tilt"])
+	_hands("Gunner", "Tilt", [-apart, at, z], [apart, at, z])
 
 
 func ring_sight(x: float, y: float, z: float, from: float, wide: float = 1.7) -> void:
@@ -201,7 +213,8 @@ func _fork(foot: float, z: float, apart: float, thick: float, deep: float, pins:
 func _bam() -> void:
 	_start("bam", "The Bam", SPEC, [1, 1, 2])
 	var z := 27.2
-	_pieces([0.0, 0.0, z], 40.0, 15.0, 60.0, true)
+	_pieces([0.0, 0.0, z], 40.0, 10.0, 60.0, true)                 # further down, the grips are at the gunner's chin
+	it.turns_at = 60.0
 	_tripod(12.4, 16.8, z - 3.0)
 	on = "Height"
 	_fork(z - 3.4, z, 1.35, 0.5, 0.8, 1.0)
@@ -226,7 +239,10 @@ func _bam() -> void:
 	on = "Barrel"
 	bar("iron", [0, -1.3, b], [0, -28.4, b], 1.05)
 	bar("slots", [0, -27.0, b], [0, -28.8, b], 1.5)                # the muzzle
+	_outlet("muzzle", [0, -28.8, b], "-y")
 	on = "Tilt"
+	var smoke: Array = bar_item.points["exhaust"]["place"]
+	_outlet("exhaust", [smoke[1], 1.5 - smoke[2], z - smoke[0]], "-z")
 	bar("iron", [0, -10.7, b], [0, -25.0, b], 2.7, 10)             # the jacket, its ends, its filler and its drain
 	for y: Array in [[-10.4, -11.3], [-24.6, -25.5]]:
 		bar("steel", [0, y[0], b], [0, y[1], b], 3.0, 10)
@@ -276,6 +292,10 @@ func _radial(n: int, o: Dictionary) -> void:
 		var bore := func(yy: float) -> Array: return at.call(br * (1.0 - (y - yy) / MEETS), yy)
 		var foot := core + 0.62 * (out - core)
 		bar("slots", at.call(foot, y), at.call(foot, y + 0.75 * wide), 0.4 * wide, 6)      # the exhaust
+		if n == 3:
+			_outlet("exhaust", at.call(foot, y + 0.75 * wide), "+y")
+		elif k == n / 2:                                           # a ring takes the smoke of more: out at its top
+			_outlet("exhaust", at.call(foot + 0.18 * wide, y + 0.75 * wide), "+z")
 		var by := y - 0.5 * wide - 0.5 * bin - 0.4
 		if k == 0 and not odd_up:                                  # under the crank's case: its hopper is in front of that
 			by = minf(by, nose - 0.24 * core - 0.5 * bin - 0.6)
@@ -296,7 +316,9 @@ func _radial(n: int, o: Dictionary) -> void:
 		_piece(on, "Tilt", b, ObjectShape.SLIDE, "deep", 0.0, 0.7 * bd)
 		bar("iron", bore.call(y - 0.4 * wide - 0.7 * bd), bore.call(end), bd, 8)
 		bar("slots", bore.call(end + 1.2 * bd), bore.call(end - 0.2), 1.35 * bd, 8)
+		_outlet("muzzle", bore.call(end - 0.2), "-y")
 		fire[on] = _kick(0.2 * k, 0.7 * bd)
+	it.meets = 100.0
 	on = "Tilt"
 	_clip("Fire", 0.2 * n, fire)
 	_clip("Idle", 0.3 * n, {"Crank": [[0.0, 0.0], [0.3 * n, -360.0]]})
@@ -327,6 +349,7 @@ func _radial_3() -> void:
 	var sight := _sight_up(3, 7.2, 0.95)
 	var z: float = EYES - sight[0]
 	_pieces([0.0, 0.0, z], 40.0, 10.0, 60.0, true)
+	it.turns_at = 45.0
 	_tripod(9.0, 12.4, z - 3.2)
 	on = "Height"
 	_fork(z - 3.6, z, 2.45, 0.6, 1.0, 1.4)
@@ -354,6 +377,7 @@ func _radial_5() -> void:
 	var sight := _sight_up(5, 10.2, 1.15)
 	var z: float = EYES - sight[0]
 	_pieces([0.0, 0.0, z], 35.0, 10.0, 170.0, true)
+	it.turns_at = 30.0
 	on = ""
 	bar("steel", [0, 0, 0], [0, 0, 0.9], 21.0, 8)
 	var gusset := ObjectShape._part("box", "steel", [4.2, 0.0, 2.2], [4.4, 0.8, 3.0])
@@ -410,6 +434,7 @@ func _radial_9() -> void:
 	_start("radial_9", "Roof radial", SPEC, [2, 2, 2])
 	var z := 24.0                                                  # the lowest muzzle clears the roof, tilted all the way down
 	_pieces([0.0, 0.0, z], 45.0, 10.0, 170.0, false)
+	it.turns_at = 20.0
 	_turntable(47.0)
 	for s: float in [-1.0, 1.0]:                                   # two A-frames
 		for y: float in [-5.5, 9.0]:
@@ -429,7 +454,7 @@ func _radial_9() -> void:
 	beam("steel", [-3.0, 12.0, seat + 7.8], [3.0, 12.0, seat + 7.8], 0.9)
 	for s: float in [-1.0, 1.0]:
 		bar("plastic", [s * 3.0, 12.0, seat + 7.5], [s * 3.0, 12.6, seat + 11.0], 1.0, 8)
-	hands.append(["Gunner", [-3.0, 12.4, seat + 9.5], [3.0, 12.4, seat + 9.5], [0, 0.17, 0.985], "Turn"])
+	_hands("Gunner", "Turn", [-3.0, 12.4, seat + 9.5], [3.0, 12.4, seat + 9.5])
 	bar("slots", [-7.0, 12.0, 2.6], [-20.0, 9.0, 2.6], 1.0, 6)     # air to start it
 	on = "Tilt"
 	_radial(9, {"z": z, "y": -9.2, "out": 16.8, "core": 7.0, "wide": 5.0, "barrel": 1.7, "end": -48.0, "back": 8.0,
@@ -443,6 +468,7 @@ func _pom_pom() -> void:
 	_start("pom_pom", "Pom-pom", STANDARD, [2, 2, 2])
 	var z := 26.0
 	_pieces([0.0, 0.0, z], 50.0, 10.0, 90.0, false)
+	it.turns_at = 15.0                                             # the board: about 10 to 20
 	_turntable(47.0)
 	for s: float in [-1.0, 1.0]:
 		beam("iron", [s * 6.6, 0, 2.2], [s * 6.6, 0, z], 3.2)
@@ -455,7 +481,7 @@ func _pom_pom() -> void:
 		_seat(who, s * 11.5, 17.0, seat)
 		beam("iron", [s * 11.5, 7.6, 2.2], [s * 11.5, 7.6, seat + 8.6], 2.0)
 		_wheel([s * 11.5, 9.6, seat + 8.6], 4.0)
-		hands.append([who, [s * 11.5 - 4.0, 10.2, seat + 8.6], [s * 11.5 + 4.0, 10.2, seat + 8.6], [0, 0, 1], "Turn"])
+		_hands(who, "Turn", [s * 11.5 - 4.0, 10.2, seat + 8.6], [s * 11.5 + 4.0, 10.2, seat + 8.6])
 		ring_sight(s * 11.5, 7.6, z + 7.4, seat + 8.4, 2.0)
 	tank([-3.6, 13.0, 2.1], 5.0, 8.0, "standard cap")
 	tank([3.6, 13.0, 2.1], 5.0, 8.0, "")
@@ -488,7 +514,11 @@ func _pom_pom() -> void:
 	on = "Barrel"
 	bar("iron", [0, -24.0, z], [0, -52.0, z], 2.4, 10)
 	bar("slots", [0, -48.6, z], [0, -52.4, z], 3.4, 10)
+	_outlet("muzzle", [0, -52.4, z], "-y")
 	on = "Tilt"
+	for s: float in [1.0, -1.0]:                                   # out at the ends, past the gunners
+		bar("slots", [s * 16.2, 5.4, z], [s * 17.6, 5.4, z], 1.8, 8)
+		_outlet("exhaust", [s * 17.6, 5.4, z], "+x" if s > 0.0 else "-x")
 	_clip("Fire", 1.0, fire)
 	_clip("Idle", 1.6, idle)
 	bar("plastic", [0, -20.0, z + 2.0], [0, -20.0, z + 3.0], 1.3, 6)
