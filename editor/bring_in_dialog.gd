@@ -15,6 +15,7 @@ extends ConfirmationDialog
 const HERE_ALREADY := "you have it already"
 ## The tabs' items, in the list's order: who makes them (GarmentItem.made_on), and the section's name.
 const SECTIONS := [[GarmentItem.HELD, "Held items and hats"], [GarmentItem.CLOTHES, "Clothes"], [GarmentItem.OBJECT, "Objects"],
+	[GarmentItem.ENGINE, "Engines"],
 	[GarmentItem.BLOCK, "Blocks"]]
 const NONE_YET := "Tick some first"
 

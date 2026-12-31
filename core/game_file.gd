@@ -162,6 +162,8 @@ extends RefCounted
 ##      game keeps it going; Running). In an older file the starter door gets its skins that are not wood, and the starter
 ##      pump jack's clip "Pump" runs.
 ##  52  Nothing new to hold. In an older file the starter chair and windows get the door's skins that are not wood.
+##  53  An object may be an "engine" ({"layout", "cylinders", "bore", "valves", "cooling", "fuel", "feed", "mount"}; EngineShape):
+##      its parts, pieces, clip and exhausts are made from those, and are not in the file. Nothing to change in an older file.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -169,7 +171,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 52                 ## 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 53                 ## 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -810,7 +812,7 @@ func item_ids_by_draw_order(p_slot: String = GarmentItem.CLOTHES) -> Array[Strin
 ## Ids of the items one tab of the editor makes (GarmentItem.made_on: HELD for the Items tab, held items and hats
 ## made of parts; CLOTHES for the Clothes tab, clothing of regions), in the same order.
 func item_ids_made_on(p_maker: String) -> Array[String]:
-	var pool: Array[String] = item_ids_by_draw_order(p_maker)
+	var pool: Array[String] = item_ids_by_draw_order(GarmentItem.OBJECT if p_maker == GarmentItem.ENGINE else p_maker)
 	if p_maker in [GarmentItem.HELD, GarmentItem.CLOTHES]:
 		pool = item_ids_by_draw_order(GarmentItem.HELD)
 		pool.append_array(item_ids_by_draw_order(GarmentItem.CLOTHES))

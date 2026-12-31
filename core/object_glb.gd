@@ -400,7 +400,7 @@ static func export_all(game: GameFile, folder: String) -> Dictionary:
 	var keep: Array[String] = []
 	var files: Array[String] = []
 	DirAccess.make_dir_recursive_absolute(folder)
-	for id in game.item_ids_made_on(GarmentItem.OBJECT):
+	for id in game.item_ids_made_on(GarmentItem.OBJECT) + game.item_ids_made_on(GarmentItem.ENGINE):
 		var it := game.item(id)
 		keep.append_array([base_name(id) + ".glb", base_name(id) + ".json"])
 		var why := export(it, folder)

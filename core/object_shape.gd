@@ -103,9 +103,9 @@ static func make(id: String, name: String) -> GarmentItem:
 
 
 ## A free name for a new object ("Object", "Object 2", ...).
-static func free_name(game: GameFile, base: String = "Object") -> String:
+static func free_name(game: GameFile, base: String = "Object", maker: String = GarmentItem.OBJECT) -> String:
 	var taken := {}
-	for id in game.item_ids_made_on(GarmentItem.OBJECT):
+	for id in game.item_ids_made_on(maker):
 		taken[game.item(id).name] = true
 	if not taken.has(base):
 		return base
