@@ -930,7 +930,8 @@ func put_on_later(item_id: String, palette: String = "", symbols: Variant = null
 	return _put_on(item_id, palette, symbols, open, version, true)
 
 
-## Open or close what this character wears that has a zip or buttons (ClothWear): "closed", "to_chest", "to_belly", "to_waist", or
+## Open or close what this character wears that has a zip or buttons (ClothWear): "closed", "to_chest", "to_belly", "to_waist",
+## "to_hem" (unzipped; to the waist for what has legs), or
 ## "" for as it is made. All of it, or one item by its id. Returns whether anything changed. It is dressed again, as by put_on.
 func wear_open(way: String, item_id: String = "", later: bool = false) -> bool:
 	if definition == null or game_file == null:

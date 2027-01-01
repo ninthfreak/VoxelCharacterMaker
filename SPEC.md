@@ -1400,9 +1400,12 @@ For a workman's coveralls, the first of the stock clothes for the owner's first 
 fully zipped up or partially open." Split by whose the choice is, so that policies can set either:
 
 - **How it is worn is the wearer's. Built** (`core/cloth_wear.gd`, `ClothWear`; file version 67): a worn entry's `"open"`: `closed`, `to_chest`, `to_belly`,
-  `to_waist`; left out, as the garment is made. For any garment with a zip or buttons over the chest; the rest ignore it.
+  `to_waist`, `to_hem` (file version 70: "Unzipped"); left out, as the garment is made. For any garment with a zip or buttons over the chest; the rest ignore it.
   - Nothing new is cut: the garment's open front gets another depth, goes, or is put in. Closed, its lapels stand up round the neck as a collar, in their
     color; a collar's points meet, and spread when it is open. A choice among shapes there are, so no Python twin.
+  - **Unzipped** is a depth of the open front, `to_hem` (owner, 2027-01: "add unzipped"): no V, but one opening from the neck to the hem, the two sides
+    hanging 2.1 units from the middle (`HEM_APART`), whatever the cutaway; a skirt on the item parts as far. It has a Python twin (`lowpoly/front.py`).
+    What has legs (coveralls) opens to the waist at most: its Worn page grays the choice out, and a policy's `to_hem` is worn as `to_waist`.
   - Chosen on the Clothes tab's Worn page ("Worn"). An outfit keeps it. In a policy, `"open": [["closed", 4], ["to_chest", 1]]` (Kit page, "Open or
     closed"): rolled once a person, for everything worn that can be, after the kit, over an outfit's own; `as_made` undoes an outfit's.
   - In the game: `GameCharacter.wear_open(way, item, later)`, and `put_on(..., open)`; left out, it stays as it was.

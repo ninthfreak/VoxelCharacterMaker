@@ -239,7 +239,9 @@ DRESSED = [("female_average", "round", outfit, style, "black")
            ("female_heavy", "boxy", [("dress_shirt", "white"), ("necktie", "red"), ("waistcoat", "charcoal"),
                                      ("suit_jacket", "navy")], "Ponytail", "brown"),
            ("mix_70_15", "round", [("dress_shirt", "blue"), ("bow_tie", "black"), ("waistcoat", "black"),
-                                   ("suit_jacket", "charcoal")], SHORT, "black")]
+                                   ("suit_jacket", "charcoal")], SHORT, "black"),
+           # a jacket open to the hem, its fronts hanging apart, on a heavy body with a bust
+           ("female_heavy", "round", [("dress_shirt", "white"), ("trousers", "charcoal"), ("test_front_hem", "navy")], SHORT, "brown")]
 CLOTH_POSES_ALL = ("female_average",)        # every test pose; the others: standing, sitting and mid stride
 CLOTH_POSES = ("rest", "sitting", "mid_stride")
 # Not a game pose: every part turned about all three axes, the pelvis too, so that cloth is laid over a figure turned
@@ -315,6 +317,7 @@ def test_items(game_file):
         "test_collar_open": like("dress_shirt", "collar", style="open"),
         "test_collar_band": like("dress_shirt", "collar", style="band"),
         "test_front_plain": like("suit_jacket", "front", depth="to_chest", lapels=0, cutaway=0),
+        "test_front_hem": like("suit_jacket", "front", depth="to_hem", lapels=1),
         "test_front_wide": like("suit_jacket", "front", depth="to_waist", lapels=3, cutaway=1),
         **copy.deepcopy(sample_hats.HATS),
     }

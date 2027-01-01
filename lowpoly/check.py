@@ -1051,7 +1051,8 @@ else:
     suit_w.items.update(expected.test_items(suit_w))
     SUITS = {"suit": suit_w.outfit("suit"), "white tie": suit_w.outfit("white tie"),
              "open collar, plain front": [("test_collar_open", "white"), ("test_front_plain", "charcoal"), ("trousers", "charcoal")],
-             "band collar, wide lapels": [("test_collar_band", "blue"), ("necktie", "blue"), ("test_front_wide", "tan")]}
+             "band collar, wide lapels": [("test_collar_band", "blue"), ("necktie", "blue"), ("test_front_wide", "tan")],
+             "open to the hem": [("dress_shirt", "white"), ("trousers", "charcoal"), ("test_front_hem", "navy")]}
     SUIT_COST = 300                                                  # polygons the cuts may add (about 200 to 250 today)
     no_front = [k for k in tables["specials"] if k not in front.KINDS]
     rest_pose = ps.from_game(tables["poses"]["rest"]["parts"])

@@ -112,10 +112,14 @@ func refresh() -> void:
 	fill_options(version_pick, it.version_names(), version if not version.is_empty() else it.version, ["Only one"] if it.versions.is_empty() else [])
 	_use(version_pick, "It is made one way. The Item page makes more." if it.versions.is_empty() else off, "Which of the ways it is made.")
 	var made := it.in_version(version)
-	fill_options(open_pick, [ClothWear.AS_MADE] + Array(ClothWear.WAYS), ClothWear.clean(entry.get("open")) if ClothWear.can(made) else ClothWear.AS_MADE,
+	fill_options(open_pick, [ClothWear.AS_MADE] + Array(ClothWear.WAYS), ClothWear.way_of(made, entry.get("open")),
 		ClothWear.WORDS.values())
+	for i in open_pick.item_count:                             # coveralls: that one is grayed out, and says why
+		var never := ClothWear.can(made) and not ClothWear.can_be(made, String(open_pick.get_item_metadata(i)))
+		open_pick.set_item_disabled(i, never)
+		open_pick.set_item_tooltip(i, "It has legs, so its front stops at the crotch: open to the waist is as far as it goes." if never else "")
 	_use(open_pick, "It has no zip or buttons over the chest to open. The Item page's Front puts them on." if not ClothWear.can(made) else off,
-		"Closed, or open so far.")
+		"Closed, open so far, or unzipped with its sides hanging apart.")
 	var has := ClothSymbols.clean(entry.get("symbols"))
 	var icons := Array(editor.game_file.sign_icon_ids())
 	var pictures: Array = [null] + icons.map(func(icon: String) -> Texture2D: return symbol_picture(editor.game_file, icon))

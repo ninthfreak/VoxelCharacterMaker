@@ -497,6 +497,8 @@ func _check_character(values: Dictionary, now: Dictionary) -> Array[String]:
 					if open != null and (ClothWear.clean(open).is_empty() or not ClothWear.can(w.worn_item(entry))):
 						out.append("worn: %s cannot be open %s: %s." % [item_id, JSON.stringify(open), "it is one of %s" % _quote(ClothWear.WAYS) if ClothWear.can(w.worn_item(entry))
 							else "it has no zip or buttons over the chest (set_item's 'closing' gives it one)"])
+					elif open != null and not ClothWear.can_be(w.worn_item(entry), String(open)):
+						out.append("worn: %s cannot be open '%s': it has legs, so 'to_waist' is as far as it goes." % [item_id, open])
 					var symbols: Variant = (entry as Dictionary).get("symbols", {})
 					if not (symbols is Dictionary):
 						out.append("worn: %s's symbols must be {place: icon}." % item_id)

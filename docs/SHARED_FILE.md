@@ -46,7 +46,7 @@ whole game: `world/` is the game's part, `people.json` (policies, archetypes, fa
 The owner, 2027-01: "There is one thing I'm going to be having both you and the game save, the archetype policies." Since version 69 they
 are in a file of their own in the `.chargame`, and no longer in `game.json`:
 
-`{"format": "people", "version": 69, "policies": {id: ...}, "archetypes": {id: ...}, "facts": [...]}`, each as it was in `game.json`.
+`{"format": "people", "version": 70, "policies": {id: ...}, "archetypes": {id: ...}, "facts": [...]}`, each as it was in `game.json`.
 
 **How two sides' changes go together** (`core/shared_people.gd`, `SharedPeople.merge`). Each program knows how they were when it last read them.
 
@@ -99,7 +99,7 @@ deleted, and Ctrl+Z brings it back.
    `kerosene-lamp-hang` is no object: it is the held item `kerosene_lamp` and a way of placing it, `hang`.
 5. **"The nearest fact wins" can contradict itself.** A group says region North; a map in it says a city of the South. Ask with the city alone:
    the editor's roll takes the region from the city. So when a nearer fact is *in* another kind, drop the farther one of that kind.
-6. **The version is 69**, not 61 (64: symbols on clothes; 65: symbols in policies; 66: zips, buttons and pockets; 67: clothes worn open or closed; 68: versions of a garment; 69: `people.json`; all 2027-01; nothing in `world/` changes).
+6. **The version is 70**, not 61 (64: symbols on clothes; 65: symbols in policies; 66: zips, buttons and pockets; 67: clothes worn open or closed; 68: versions of a garment; 69: `people.json`; 70: clothes worn unzipped, `"open": "to_hem"`; all 2027-01; nothing in `world/` changes).
 7. **Backups** (a copy a day, the last 10) are not built here. They are the owner's to decide: they delete files.
 
 ## The six questions

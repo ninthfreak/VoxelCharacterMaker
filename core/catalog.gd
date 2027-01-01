@@ -211,8 +211,9 @@ static func _all() -> Array[Dictionary]:
 	for place in ClothSymbols.PLACES:
 		out.append(_symbol(place))
 	out.append({"id": ClothWear.ASPECT, "page": KIT, "kind": WORD, "after_kit": true, "name": "Open or closed",
-		"is": "How they wear whatever has a zip or buttons: closed, or open to the chest, belly or waist.",
-		"about": "How they wear everything with a 'closing' (a zip or buttons) over the chest: 'closed', 'to_chest', 'to_belly', 'to_waist', or 'as_made', "
+		"is": "How they wear whatever has a zip or buttons: closed, open to the chest, belly or waist, or unzipped.",
+		"about": "How they wear everything with a 'closing' (a zip or buttons) over the chest: 'closed', 'to_chest', 'to_belly', 'to_waist', 'to_hem' (unzipped, the two sides "
+			+ "hanging apart; what has legs, such as coveralls, is open to the waist instead), or 'as_made', "
 			+ "as the garment is, whatever an outfit says. Settled last, after the kit; no target can ask about it.",
 		"choices": func(_g: GameFile, _l: LowpolyLibrary) -> Array: return _named([ClothWear.AS_MADE_CHOICE] + Array(ClothWear.WAYS),
 			func(way: String) -> String: return ClothWear.WORDS[ClothWear.clean(way)]),

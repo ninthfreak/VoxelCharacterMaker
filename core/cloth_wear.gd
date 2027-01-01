@@ -2,7 +2,7 @@
 class_name ClothWear
 extends RefCounted
 
-## How a garment is worn: closed, or open to the chest, the belly or the waist (owner, 2027-01: "how it's worn like keeping it
+## How a garment is worn: closed, or open to the chest, the belly or the waist, or unzipped, its two sides hanging apart (owner, 2027-01: "how it's worn like keeping it
 ## fully zipped up or partially open"; SPEC.md section 7.7d). It is the wearer's, as a symbol is: a worn entry's "open",
 ## left out for as the garment is made. Any garment with a zip or buttons (GarmentItem.closing) over the chest can be.
 ##
@@ -11,12 +11,15 @@ extends RefCounted
 
 const AS_MADE := ""
 const CLOSED := "closed"
-const WAYS: Array[String] = [CLOSED, "to_chest", "to_belly", "to_waist"]
-const WORDS := {AS_MADE: "As made", CLOSED: "Closed", "to_chest": "Open to the chest", "to_belly": "Open to the belly", "to_waist": "Open to the waist"}
+const HEM := "to_hem"
+const WAYS: Array[String] = [CLOSED, "to_chest", "to_belly", "to_waist", HEM]
+const WORDS := {AS_MADE: "As made", CLOSED: "Closed", "to_chest": "Open to the chest", "to_belly": "Open to the belly", "to_waist": "Open to the waist", HEM: "Unzipped"}
 ## What a policy sets (Catalog).
 const ASPECT := "open"
 ## The region a garment must cover to have something to open.
 const ON := "upper_chest.L.F"
+## What one that is also trousers covers (coveralls): its front stops at the crotch, so it has no two sides to hang apart.
+const LEGS := "upper_thigh.L"
 const AS_MADE_CHOICE := "as_made"    ## a policy's word for as made, which opens or closes nothing an outfit came with: it undoes it
 
 
@@ -39,10 +42,18 @@ static func ever(it: GarmentItem) -> bool:
 	return it != null and it.version_names().any(func(name: String) -> bool: return can(it.in_version(name)))
 
 
-## The way this garment is worn, of the one chosen for it: as made where it cannot be opened or closed. (Who wears it keeps
-## the choice: the garment may have a zip again.)
+## Whether a garment that can be opened can be worn this way: one with legs opens to the waist at most.
+static func can_be(it: GarmentItem, way: String) -> bool:
+	return can(it) and not (way == HEM and it.effective_coverage().has(LEGS))
+
+
+## The way this garment is worn, of the one chosen for it: as made where it cannot be opened or closed, and open to the waist
+## where it cannot be unzipped all the way. (Who wears it keeps the choice: the garment may have a zip again.)
 static func way_of(it: GarmentItem, chosen: Variant) -> String:
-	return clean(chosen) if can(it) else AS_MADE
+	if not can(it):
+		return AS_MADE
+	var way := clean(chosen)
+	return way if can_be(it, way) else "to_waist"
 
 
 ## What somebody wears that can be opened and closed, as worn entries.

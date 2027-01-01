@@ -47,19 +47,28 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	jacket.specials[0]["params"]["cutaway"] = 0             # not cut away below the button, where the shirt would show too
 	for body in [[0, 0], [100, 100]]:
 		var shown := {}
-		for way in ["closed", "to_chest", "to_belly", "to_waist"]:
+		for way in ["closed", "to_chest", "to_belly", "to_waist", "to_hem"]:
 			c.body_type = body[0]
 			c.body_build = body[1]
 			c.worn = [{"item": "shirt", "palette": "default"}, ClothSymbols.entry("suit_jacket", "navy", null, way)]
 			var f := LowpolyAssembler.assemble(library, c.make_request(w))
 			var low := 99.0                                   # how far down the shirt under it shows
+			var wide := 0.0                                   # and how far from the middle at the waist
 			for p in f.polygons:
 				if p["by"] == "shirt" and not bool(p["hidden"]) and String(p["region"]).ends_with(".F") and String(p["part"]) == "chest":
 					for k in p["corners"]:
 						low = minf(low, f.points[k].z)
-			shown[way] = [low, f.warnings.size()]
+				if p["by"] == "shirt" and String(p["region"]).begins_with("belly.") and String(p["region"]).ends_with(".F"):
+					for k in p["corners"]:
+						wide = maxf(wide, absf(f.points[k].x - 12.0))
+			shown[way] = [low, f.warnings.size(), wide]
 		t.check(shown["closed"][0] == 99.0 and shown["to_chest"][0] > shown["to_belly"][0] and shown["to_belly"][0] > shown["to_waist"][0]
 			and shown.values().all(func(s: Array) -> bool: return s[1] == 0), "body type %d, build %d: closed hides the shirt, each way open shows more" % body, str(shown))
+		t.check(shown["to_hem"][2] > 1.5 and shown["to_hem"][2] > shown["to_waist"][2] + 0.5, "unzipped: the two sides hang apart down to the hem", str(shown))
+	var coveralls := GarmentItem.from_json("coveralls", jacket.to_json())
+	coveralls.coverage["upper_thigh.L"] = {"role": "cloth", "bulk": 1}
+	t.check(ClothWear.can_be(jacket, "to_hem") and ClothWear.can(coveralls) and not ClothWear.can_be(coveralls, "to_hem")
+		and ClothWear.way_of(coveralls, "to_hem") == "to_waist" and ClothWear.way_of(coveralls, "closed") == "closed", "what has legs opens to the waist at most")
 
 	# in policies
 	w = _game()
@@ -110,6 +119,17 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(not ed.current_character().worn.back().has("open"), "undo")
 	var ok := TestMcp._call(ed, "set_character", {"id": ed.current_character().id, "values": {"worn": [{"item": "suit_jacket", "palette": "navy", "open": "to_waist"}]}})
 	t.check(not bool(ok["isError"]) and ed.current_character().worn[0]["open"] == "to_waist", "Claude opens one", TestMcp._text(ok))
+	ok = TestMcp._call(ed, "set_character", {"id": ed.current_character().id, "values": {"worn": [{"item": "suit_jacket", "palette": "navy", "open": "to_hem"}]}})
+	t.check(not bool(ok["isError"]) and ClothWear.describe(ed.game_file.item("suit_jacket"), "to_hem") == "unzipped", "unzipped too", TestMcp._text(ok))
+	tab.clothes.select("suit_jacket")
+	tab.worn_panel.refresh()
+	t.check(String(pick.get_selected_metadata()) == "to_hem" and not pick.is_item_disabled(pick.selected), "and the page shows it")
+	ed.game_file.item("suit_jacket").coverage["upper_thigh.L"] = {"role": "cloth", "bulk": 1}
+	tab.worn_panel.refresh()
+	t.check(String(pick.get_selected_metadata()) == "to_waist" and pick.is_item_disabled(pick.item_count - 1) and pick.get_item_tooltip(pick.item_count - 1).contains("legs"),
+		"with legs, it is grayed out and says why")
+	var legs := TestMcp._call(ed, "set_character", {"id": ed.current_character().id, "values": {"worn": [{"item": "suit_jacket", "palette": "navy", "open": "to_hem"}]}})
+	t.check(bool(legs["isError"]) and TestMcp._text(legs).contains("legs"), "and Claude is told", TestMcp._text(legs))
 	var no := TestMcp._call(ed, "set_character", {"id": ed.current_character().id, "values": {"worn": [{"item": "tunic", "palette": "default", "open": "closed"}]}})
 	t.check(bool(no["isError"]) and TestMcp._text(no).contains("closing"), "and is told what cannot be", TestMcp._text(no))
 

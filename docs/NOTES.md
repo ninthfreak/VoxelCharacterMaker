@@ -7622,3 +7622,12 @@ The game asked for a tee that is "one closed shape with no faces hidden inside".
   Godot could change it: the blocks would then export as before, parts overlapping, and `tests/test_blocks.gd` says so.
 - CSG leaves pairs of triangles of no area, back to back, where round parts meet: taken out in pairs, which leaves the shape closed.
 - Blocks only: objects and held items still overlap.
+
+## Clothes worn unzipped (2027-01-01)
+
+SPEC.md 7.7d. An open front's new depth, `to_hem` (`lowpoly/front.py`, `core/lowpoly/lowpoly_front.gd`). File version 70.
+
+- Why: open to the waist, a V still meets at the belt, and on a body with a bust it pinches to a slit below it. A straight-sided opening does neither.
+- Looked at on slim, average and heavy bodies of both types: a waist-length jacket with a zip and with buttons, and a hip-length one.
+- Left: a V to the belly or the waist still pinches below a bust.
+- Left: a policy's "Open or closed" goes for everything worn that opens, so a jacket worn open has the shirt under it open as well.
