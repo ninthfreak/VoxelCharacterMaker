@@ -704,7 +704,11 @@ func _on_copy() -> void:
 
 func _on_delete() -> void:
 	var name: String = editor.game_file.archetype(archetype_id)["name"]
-	editor.game_file.remove_archetype(archetype_id)
+	editor.ask_to_delete(name, editor.game_file.maps_using("archetype", archetype_id), _delete.bind(archetype_id, name))
+
+
+func _delete(id: String, name: String) -> void:
+	editor.game_file.remove_archetype(id)
 	archetype_id = ""
 	policy_id = ""
 	chosen = -1

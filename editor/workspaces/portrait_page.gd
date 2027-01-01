@@ -424,10 +424,11 @@ func delete() -> void:
 	if open_id.is_empty():
 		return
 	var id := open_id
-	ws.editor.game_file.remove_portrait(id)
-	open_id = NEW
-	ws.editor.commit("Delete portrait '%s'" % id, ws)
-	refresh()
+	ws.editor.ask_to_delete("The portrait '%s'" % id, ws.editor.game_file.maps_using("material", id), func() -> void:
+		ws.editor.game_file.remove_portrait(id)
+		open_id = NEW
+		ws.editor.commit("Delete portrait '%s'" % id, ws)
+		refresh())
 
 
 ## Why Keep as portrait cannot be pressed now, or "".

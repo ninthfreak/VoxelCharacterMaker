@@ -120,11 +120,12 @@ func _box(kind: Dictionary, at: int) -> Control:
 	var used := _used(kind["id"], "")
 	var drop := _drop_button("Delete %s and all its values." % kind["name"], used)
 	drop.pressed.connect(func() -> void:
-		for other in _facts():
-			if other.get("in", "") == kind["id"]:
-				_set_free(other)
-		_facts().erase(kind)
-		_changed("%s deleted" % kind["name"]))
+		workspace.editor.ask_to_delete(kind["name"], workspace.editor.game_file.maps_using("fact", kind["id"]), func() -> void:
+			for other in _facts():
+				if other.get("in", "") == kind["id"]:
+					_set_free(other)
+			_facts().erase(kind)
+			_changed("%s deleted" % kind["name"])))
 	head.add_child(drop)
 	box.add_child(head)
 	var shown := {"name": name_box, "in": above, "up": up, "drop": drop, "values": {}}
@@ -186,11 +187,12 @@ func _value_line(kind: Dictionary, value: Dictionary, total: float, into: Dictio
 	line.add_child(chip)
 	var drop := _drop_button("Delete %s." % value["name"], _used(kind["id"], value["id"]))
 	drop.pressed.connect(func() -> void:
-		for other in _facts():                           # what was in it goes with it
-			if other.get("in", "") == kind["id"]:
-				other["values"] = (other["values"] as Array).filter(func(v: Dictionary) -> bool: return v["in"] != value["id"])
-		kind["values"].erase(value)
-		_changed("%s deleted" % value["name"]))
+		workspace.editor.ask_to_delete(value["name"], _maps_using(kind, value), func() -> void:
+			for other in _facts():                           # what was in it goes with it
+				if other.get("in", "") == kind["id"]:
+					other["values"] = (other["values"] as Array).filter(func(v: Dictionary) -> bool: return v["in"] != value["id"])
+			kind["values"].erase(value)
+			_changed("%s deleted" % value["name"])))
 	line.add_child(drop)
 	into[value["id"]] = {"name": name_box, "in": home, "common": chip, "drop": drop}
 	return line
@@ -202,6 +204,19 @@ func _drop_button(tip: String, used: Array[String]) -> Button:
 	drop.flat = true
 	drop.tooltip_text = tip if used.is_empty() else "%s Used by: %s." % [tip, ", ".join(used)]
 	return drop
+
+
+## The game's maps that name a fact, or one that is in it and goes with it.
+func _maps_using(kind: Dictionary, value: Dictionary) -> Array[String]:
+	var w := workspace.editor.game_file
+	var out := w.maps_using("fact", kind["id"], value["id"])
+	for other in _facts():
+		for within in other["values"] if other.get("in", "") == kind["id"] else []:
+			if within["in"] == value["id"]:
+				for map in w.maps_using("fact", other["id"], within["id"]):
+					if not map in out:
+						out.append(map)
+	return out
 
 
 ## The policies whose target or mix names a fact (or, with "", any value of the kind).

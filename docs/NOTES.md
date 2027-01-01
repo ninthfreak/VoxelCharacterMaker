@@ -7541,3 +7541,11 @@ Step 2 of `docs/SYMBOLS_AND_CATALOG.md`; SPEC.md 7.7b. File version 64. `tests/t
   1.9; the graphics card 0.25 ms, from 0.18; 1,250 draw calls, from 560. Working one person out: 46 ms, from 41 to 45.
 - Weak spots, left: a pocket symbol on a large bust is drawn bent over it; a strap over a symbol covers part of it, as it would.
 - Starter clothes have no places yet: that is the owner's to choose, a tick each.
+
+## Two warnings for the shared file (2027-01-01)
+
+`docs/SHARED_FILE.md`; `tests/test_warnings.gd`. Asked before a save over what another editor saved, and before deleting what a map uses.
+
+- Done with real clicks on a copy of Diesel_world: both asked, Cancel and the other button each.
+- Cost: 10 to 15 ms at a save, to see whether another editor saved; under 1 ms at a delete. Nothing runs each frame.
+- Left: two editors' changes are not merged, only asked about.

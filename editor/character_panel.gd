@@ -92,6 +92,7 @@ func _on_delete() -> void:
 	var c := _who()
 	if c == null:
 		return
-	game_file().remove_character(c.id)
-	commit("Delete character %s" % c.name)
-	editor.select_character("")                      # the first one left, or none
+	editor.ask_to_delete(c.name, game_file().maps_using("character", c.id), func() -> void:
+		game_file().remove_character(c.id)
+		commit("Delete character %s" % c.name)
+		editor.select_character(""))                 # the first one left, or none

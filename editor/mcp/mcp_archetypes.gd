@@ -677,6 +677,16 @@ func set_facts(args: Dictionary) -> Dictionary:
 		return McpTools.answer("Nothing was changed. facts must be the whole list of kinds, in the order they are settled: [{\"id\", \"name\", "
 			+ "\"in\": a kind before it (may be left out), \"values\": [{\"id\", \"name\", \"in\": a value of that kind, \"common\": %s}]}]. " % STEP_WORDS
 			+ "Every id is its own, and a value of a kind that is in another says which one it is in. What could be read: %s" % JSON.stringify(clean), true)
+	var used: Array[String] = []
+	for kind: Dictionary in w.facts if args.get("anyway", false) != true else []:
+		for value in PersonRoll.values_of(w.facts, kind["id"]):
+			if not value in PersonRoll.values_of(clean, kind["id"]):
+				var maps := w.maps_using("fact", kind["id"], value)
+				if not maps.is_empty():
+					used.append("%s (%s)" % [value, ", ".join(maps)])
+	if not used.is_empty():
+		return McpTools.answer("Nothing was changed. These would be gone, and the game's maps use them: %s. " % "; ".join(used)
+			+ "Tell the person which; if they still want them gone, give anyway: true.", true)
 	w.facts = clean
 	editor.commit(McpTools.LABEL + "change the facts")
 	editor.show_tab("Archetypes")

@@ -988,11 +988,16 @@ func _set_item(args: Dictionary) -> Dictionary:
 func _delete(args: Dictionary) -> Dictionary:
 	var w := editor.game_file
 	var id := String(args.get("id", ""))
+	var maps := w.maps_using(String(args.get("what", "")), id)
+	var used := "" if maps.is_empty() or args.get("anyway", false) == true else \
+		"Not deleted: the game's maps use it (%s). Tell the person which; if they still want it gone, give anyway: true." % ", ".join(maps)
 	match String(args.get("what", "")):
 		"character":
 			var c := w.character(id)
 			if c == null:
 				return answer("There is no character '%s'." % id, true)
+			if not used.is_empty():
+				return answer(used, true)
 			w.remove_character(id)
 			editor.commit(LABEL + "delete %s" % c.name)
 			editor.set_status_hint("Claude deleted %s" % c.name)
@@ -1003,13 +1008,15 @@ func _delete(args: Dictionary) -> Dictionary:
 				return answer("There is no item '%s'." % id, true)
 			if _kind_of(it) in NOT_MINE:
 				return answer("'%s' is %s: %s" % [id, "a block" if it.is_block() else "an object", NOT_MINE_SAID], true)
+			if not used.is_empty():
+				return answer(used, true)
 			w.remove_item(id)
 			editor.commit(LABEL + "delete %s" % it.name)
 			editor.set_status_hint("Claude deleted %s" % it.name)
 			return answer("Deleted %s; it is off every character, out of every outfit and out of every policy's kit. "
 				% it.name + "Undo brings it back.")
 		"archetype":
-			return archetypes.delete(id)
+			return answer(used, true) if not used.is_empty() and w.archetypes.has(id) else archetypes.delete(id)
 		"policy":
 			return archetypes.delete_policy(id)
 	return answer("what must be 'character', 'item', 'archetype' or 'policy'.", true)
@@ -1235,6 +1242,8 @@ func _save(args: Dictionary) -> Dictionary:
 	if not path.is_empty() and not path.is_absolute_path():
 		return answer("path must be a full path, not '%s'." % path, true)
 	var err := editor.save_game(path)
+	if err == GameFile.NEWER:
+		return answer("Not saved: %s. Tell the person: File > Save in the editor asks them what to do." % err, true)
 	if not err.is_empty():
 		return answer("Could not save: %s" % err, true)
 	return answer("Saved %s." % editor.game_file.path)

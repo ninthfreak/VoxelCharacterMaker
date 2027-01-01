@@ -416,10 +416,10 @@ static func run_page(t: TestReport, ed: CharacterEditor) -> void:
 	var list: ItemListPanel = ed.engines.find_children("*", "ItemListPanel", true, false)[0]
 	list._list.item_selected.emit(list._ids.find("big_single"))
 	list._on_delete()
-	t.check(ed.game_file.item("big_single") != null and list._confirm != null and list._confirm.dialog_text.contains(ed.game_file.item(id).name),
+	t.check(ed.game_file.item("big_single") != null and ed._delete_dialog.visible and ed._delete_dialog.dialog_text.contains(ed.game_file.item(id).name),
 		"deleting an engine that is in something asks first, and names it")
-	list._confirm.hide()
-	list._confirm.confirmed.emit()
+	ed._delete_dialog.hide()
+	ed._delete_dialog.confirmed.emit()
 	ed.show_tab("Objects")
 	t.check(ed.game_file.item("big_single") == null and stage.engine_nodes == [null] and panel._list.get_item_text(0).ends_with("empty"),
 		"deleted: an empty mount, and the page says so")

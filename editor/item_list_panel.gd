@@ -20,7 +20,6 @@ var _list: ItemList = null
 var _ids: Array[String] = []
 var _buttons: Container = null
 var _kinds: PopupMenu = null                ## what a new vehicle starts as
-var _confirm: ConfirmationDialog = null     ## before an engine that is in something, or an object that is on something, goes
 
 
 func _build() -> void:
@@ -173,25 +172,19 @@ func _on_duplicate() -> void:
 	refresh()
 
 
-## An engine that is in an object, or an object that is on a vehicle, asks first (`sure`: it was asked).
-func _on_delete(sure: bool = false) -> void:
+## An engine that is in an object, an object that is on a vehicle, or what a map uses, asks first.
+func _on_delete() -> void:
 	var it := item()
 	if it == null:
 		return
 	var in_it := editor.game_file.objects_with(it.id)    # none, for anything but an engine or an object
-	if not in_it.is_empty() and not sure:
-		if _confirm == null:
-			_confirm = ConfirmationDialog.new()
-			_confirm.title = "Delete"
-			_confirm.ok_button_text = "Delete"
-			_confirm.confirmed.connect(func() -> void: _on_delete(true))
-			add_child(_confirm)
-		_confirm.dialog_text = "%s is %s %s.\nDeleted, it leaves an empty place there." % [it.name, "in" if it.is_engine() else "on",
-			", ".join(in_it.map(func(id: String) -> String: return editor.game_file.item(id).name))]
-		_confirm.popup_centered()
-		return
-	var label := it.name
-	editor.game_file.remove_item(it.id)                   # (it comes off every character that wore it)
+	var more := "" if in_it.is_empty() else "%s is %s %s.\nDeleted, it leaves an empty place there." % [it.name, "in" if it.is_engine() else "on",
+		", ".join(in_it.map(func(id: String) -> String: return editor.game_file.item(id).name))]
+	editor.ask_to_delete(it.name, editor.game_file.maps_using("item", it.id), _delete.bind(it.id, it.name), more)
+
+
+func _delete(id: String, label: String) -> void:
+	editor.game_file.remove_item(id)                      # (it comes off every character that wore it)
 	selection.select(NONE_ID)
 	commit("Delete %s" % label)
 	refresh()

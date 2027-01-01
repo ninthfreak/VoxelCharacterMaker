@@ -266,6 +266,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   `tools/guns/`, make it again (`tools/guns/make_game.gd`).
 - **The file is shared with the game** (owner, 2026-12-31): `world/` in a `.chargame` is the game's (its maps). A save copies it byte for byte from
   disk, and refuses rather than lose it (`GameFile.save_to`; `docs/SHARED_FILE.md`). Maps point at ids: an id never changes once used.
+  The editor asks before it saves over what another editor saved, and before it deletes what a map uses: a new way to delete something a map
+  can use goes through `CharacterEditor.ask_to_delete`, and Claude's connection refuses the same.
 - `lowpoly/` reads the game's game file, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
   do not copy those tables into Python.
 - Before showing any generated mesh, run its geometry check and look at every part of it at full size.

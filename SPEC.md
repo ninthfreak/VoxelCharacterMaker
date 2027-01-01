@@ -992,7 +992,8 @@ request the assembler builds from, for the editor and the game alike.
 
 **The file is shared with the game** (owner, 2026-12-31: one file for the whole game, maps included; in `Diesel_world/`, beside the two
 projects). `world/` in it is the game's: the editor never reads it into the game file, and a save copies it byte for byte from
-the file as it is on disk at that moment (`GameFile.save_to`). `docs/SHARED_FILE.md` has the rules and what was agreed.
+the file as it is on disk at that moment (`GameFile.save_to`). `docs/SHARED_FILE.md` has the rules and what was agreed. The editor asks
+before it saves over what another editor saved, and before it deletes what a map uses.
 
 ### 7.2 Items
 
