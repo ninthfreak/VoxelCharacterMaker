@@ -315,7 +315,7 @@ static func _game_children(t: TestReport) -> void:
 static func _mipmaps(t: TestReport) -> void:
 	var path := "res://docs/renders/editor_bodies.png"
 	var imported := load(path) as Texture2D
-	var made := SignIcons._texture_from(path)
+	var made := SignIcons.texture_from(path)
 	t.check(imported != null and not imported.get_image().has_mipmaps() and made != null
 		and made.get_image().has_mipmaps() and not (load(path) as Texture2D).get_image().has_mipmaps(),
 		"an imported picture without mipmaps is shown with them (the imported one left as it was)")

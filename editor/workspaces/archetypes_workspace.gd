@@ -31,8 +31,8 @@ extends Workspace
 
 const CROWD := 8                     ## how many people stand in a row, and in the view at the least
 const SIZES: Array[int] = [8, 16, 24]          ## how many can stand in the view: one, two or three rows
-const BODY := "Body"
-const FACE := "Face & hair"
+const BODY := Catalog.BODY
+const FACE := Catalog.FACE
 const KIT := "Kit"
 const LIMITS := "Limits"
 const WHO := "Who"
@@ -45,46 +45,6 @@ const NO_POLICY := "No policy is chosen. Press New policy to make one."
 const NEW_NAME := "New archetype"
 const NEW_POLICY := "New policy"
 const TICKED := "Ticked: this policy sets it. Not ticked: it is left to the others."
-
-## The aspects, in the order they are rolled (Archetype.ASPECTS): [aspect, page, its name, what it is].
-const ROWS := [
-	["body_child", BODY, "Child", "Whether a person is a child. A child gets no facial hair and no age lines."],
-	["body_short", BODY, "Short", "Whether a person has the short body."],
-	["body_type", BODY, "Body type", "From feminine (0) to masculine (100)."],
-	["body_build", BODY, "Build", "From slim (0) to heavy (100)."],
-	["scale", BODY, "Scale", "The whole person, 4% bigger or smaller a step."],
-	["age_lines", BODY, "Age lines", "Lines on the face, more for each age."],
-	["muscle", BODY, "Muscle lines", "A few lines on the bare skin of the body."],
-	["genitals", BODY, "Genitals", "A simple shape on the bare body, for the game to blur."],
-	["head_shape", FACE, "Head", "The shape of the head."],
-	["ears", FACE, "Ears", "The ears."],
-	["skin_tone", FACE, "Skin", "The skin tone."],
-	["hair_color", FACE, "Hair color", "The color of the hair, the brows and any beard."],
-	["eye_color", FACE, "Eye color", "The color of the eyes."],
-	["eye_size", FACE, "Eye size", "The eyes 10% smaller or larger."],
-	["long_lashes", FACE, "Long lashes", "Whether a person has long eyelashes."],
-	["hair", FACE, "Hair", "The hair style. Any short, Any fancy and the like stand for every style of that kind."],
-	["facial_hair", FACE, "Facial hair", "Mustache and beard."],
-	["glasses", FACE, "Glasses", "Glasses, and their frame's shape."],
-	["mask", FACE, "Mask", "A mask over the face."],
-	["lids", FACE, "Eyelids", "The eyelids a person has at rest."],
-	["mouth", FACE, "Mouth", "The mouth a person has at rest."],
-]
-## The scale's five steps in words: a percentage beside how common each is would be two percentages side by side.
-const SCALE_WORDS: Array[String] = ["Smallest", "Smaller", "As made", "Larger", "Largest"]
-const RANGED := {"body_type": ["Feminine", "Masculine"], "body_build": ["Slim", "Heavy"]}
-const COLORED: Array[String] = ["skin_tone", "hair_color", "eye_color"]
-## Facial hair to choose from: names for sets of the character's four lengths (and how far a beard hangs).
-const FACIAL_STYLES := [
-	["None", {}],
-	["Stubble", {"mustache": "stubble", "sideburns": "stubble", "goatee": "stubble", "cheeks": "stubble"}],
-	["Mustache", {"mustache": "medium"}],
-	["Goatee", {"mustache": "short", "goatee": "short"}],
-	["Sideburns", {"sideburns": "medium"}],
-	["Short beard", {"mustache": "short", "sideburns": "short", "goatee": "short", "cheeks": "short"}],
-	["Full beard", {"mustache": "medium", "sideburns": "medium", "goatee": "medium", "cheeks": "medium"}],
-	["Long beard", {"mustache": "long", "sideburns": "long", "goatee": "long", "cheeks": "long", "beard_hang": 2}],
-]
 
 ## The archetype shown: its people stand in the view. And the policy of its list the pages are of.
 var archetype_id := ""
@@ -259,16 +219,16 @@ func _build() -> void:
 	page(WHO).add_child(who_page)
 	note(page_head(BODY), TICKED)
 	note(page_head(FACE), TICKED)
-	for spec in ROWS:
-		var aspect := String(spec[0])
+	for e in Catalog.entries():
+		var aspect := String(e["id"])
 		var one := ChoiceRow.new()
-		one.setup(String(spec[2]), String(spec[3]), RANGED.has(aspect), RANGED.get(aspect, []), aspect in COLORED)
+		one.setup(e["name"], e["is"], e.has("ends"), e.get("ends", []), e["kind"] == Catalog.COLOR)
 		one.said_here.connect(func(on: bool) -> void: _say_here(aspect, on))
 		one.level_chosen.connect(func(value: Variant, level: int) -> void: _set_level(aspect, value, level))
 		one.range_set.connect(func(index: int, a: int, b: int) -> void: _set_range(aspect, index, a, b))
 		one.add_range_pressed.connect(func() -> void: _add_range(aspect))
 		one.another_pressed.connect(func() -> void: _another_color(aspect))
-		page(String(spec[1])).add_child(one)
+		page(e["page"]).add_child(one)
 		rows[aspect] = one
 	note(page_head(KIT), "A slot is rolled once for each person: one of its choices.")
 	kit = KitPage.new()
@@ -416,8 +376,8 @@ func target_words(p: CharacterPolicy) -> String:
 	for key in p.target["when"]:
 		var want: Variant = p.target["when"][key]
 		if want is Dictionary:
-			said.append("%s %s to %s" % [who_page.words_of(key).to_lower(), want.get("from", TargetPage.NUMBER_ENDS[key][0] if TargetPage.NUMBER_ENDS.has(key) else 0),
-				want.get("to", TargetPage.NUMBER_ENDS[key][1] if TargetPage.NUMBER_ENDS.has(key) else 100)])
+			said.append("%s %s to %s" % [who_page.words_of(key).to_lower(), want.get("from", Catalog.entry(key)["low"] if Catalog.is_number(key) else 0),
+				want.get("to", Catalog.entry(key)["high"] if Catalog.is_number(key) else 100)])
 		elif want is Array and not TargetPage.HELD.has(key):
 			said.append(" or ".join(PackedStringArray(want.map(func(v: Variant) -> String: return choice_words(key, v).to_lower()))))
 		else:
@@ -460,7 +420,7 @@ func came_words(thing: String, came: Variant) -> String:
 	if thing.begins_with("fact:"):
 		return fact_name(thing.trim_prefix("fact:"), came)
 	if not thing.begins_with("kit:"):
-		return str(came) if RANGED.has(thing) else choice_words(thing, came)
+		return str(came) if ranged(thing) else choice_words(thing, came)
 	var said: Array[String] = []
 	for piece in came:
 		var in_it: String = " in %s" % piece["palette"] if not String(piece["palette"]).is_empty() else ""
@@ -483,10 +443,7 @@ static func page_of(thing: String) -> String:
 		return WHO
 	if thing.begins_with("kit:"):
 		return KIT
-	for spec in ROWS:
-		if spec[0] == thing:
-			return spec[1]
-	return WHO
+	return Catalog.entry(thing).get("page", WHO)
 
 
 ## The game's own hair styles.
@@ -495,82 +452,27 @@ func _styles() -> Dictionary:
 
 
 func label_of(aspect: String) -> String:
-	for spec in ROWS:
-		if String(spec[0]) == aspect:
-			return String(spec[2])
-	return aspect
+	return Catalog.entry(aspect).get("name", aspect)
+
+
+## Whether an aspect is chosen as ranges of a number.
+static func ranged(aspect: String) -> bool:
+	return Catalog.entry(aspect).has("ends")
 
 
 ## What a new character has for an aspect: what everybody has while no group says otherwise.
 func _plain(aspect: String) -> Variant:
-	var c := CharacterDef.create("plain", "plain")
-	match aspect:
-		Archetype.HAIR:
-			var style := HairSettings.style_of(c.hair_chosen(), _styles())
-			return style if not style.is_empty() else c.hair_chosen()
-		Archetype.FACIAL_HAIR:
-			return {}
-	return c.get(aspect)
+	return Catalog.plain(aspect, _styles())
 
 
 ## The choices an aspect offers, as chips: [{"value", "label", "icon"}], and after them any other the lists hold
 ## (a color that is not one of the natural ones, a set of fields written by hand).
 func options(aspect: String, spec: Array) -> Array:
 	var out: Array = []
-	var library := editor.library
-	match aspect:
-		"body_child", "body_short", "long_lashes":
-			out = [{"value": false, "label": "No"}, {"value": true, "label": "Yes"}]
-		"scale":
-			for step in range(-LowpolyAssembler.SCALE_STEPS, LowpolyAssembler.SCALE_STEPS + 1):
-				out.append({"value": step, "label": SCALE_WORDS[clampi(step + 2, 0, 4)]})
-		"eye_size":
-			for step in range(LowpolyFace.EYE_STEPS[0], LowpolyFace.EYE_STEPS[1] + 1):
-				out.append({"value": step, "label": LowpolyFace.size_words(step).get_slice(" (", 0)})
-		"age_lines":
-			for age in LowpolyAge.AGES:
-				out.append({"value": age, "label": LowpolyAge.words(age)})
-		"muscle":
-			for muscle in LowpolySkin.MUSCLE:
-				out.append({"value": muscle, "label": LowpolySkin.words(muscle)})
-		Archetype.GENITALS:
-			for choice in Archetype.GENITALS_CHOICES:
-				out.append({"value": choice, "label": Archetype.genitals_words(choice)})
-		"head_shape":
-			for shape in library.head_shapes():
-				out.append({"value": shape, "label": shape.capitalize()})
-		"ears":
-			for kind in library.ear_kinds():
-				out.append({"value": kind, "label": LowpolyLibrary.ear_words(kind)})
-		"skin_tone":
-			for tone in GameColors.SKIN_TONE_NAMES:
-				out.append({"value": tone, "label": tone.capitalize(), "icon": EditorPanel.swatch(GameColors.skin_tones(tone)[1])})
-		"hair_color":
-			for color in GameColors.HAIR_COLOR_NAMES:
-				out.append({"value": color, "label": color.capitalize(), "icon": EditorPanel.swatch(GameColors.hair_color(color))})
-		"eye_color":
-			for color in GameColors.EYE_COLOR_NAMES:
-				out.append({"value": color, "label": color.capitalize(), "icon": EditorPanel.swatch(GameColors.eye_color(color))})
-		"hair":
-			for any in HairSettings.any_choices():
-				out.append({"value": any, "label": HairSettings.any_words(any)})
-			for style in HairSettings.style_names(_styles()):
-				out.append({"value": style, "label": style})
-		"facial_hair":
-			for style in FACIAL_STYLES:
-				out.append({"value": style[1], "label": String(style[0])})
-		"glasses":
-			for style in GlassesSettings.STYLES:
-				out.append({"value": style, "label": GlassesSettings.label(style)})
-		"mask":
-			for style in MaskSettings.STYLES:
-				out.append({"value": style, "label": MaskSettings.label(style)})
-		"lids":
-			for state in EyeLids.names():
-				out.append({"value": state, "label": EyeLids.display_name(state)})
-		"mouth":
-			for state in Mouths.names():
-				out.append({"value": state, "label": Mouths.display_name(state)})
+	for choice in Catalog.choices(aspect, editor.game_file, editor.library):
+		out.append({"value": choice["value"], "label": choice["label"]})
+		if choice.has("color"):
+			out[-1]["icon"] = EditorPanel.swatch(choice["color"])
 	for entry in spec:
 		var value: Variant = (entry as Array)[0]
 		var known := false
@@ -584,9 +486,10 @@ func options(aspect: String, spec: Array) -> Array:
 ## A choice that is not one of the stock ones, as a chip.
 func _other_option(aspect: String, value: Variant) -> Dictionary:
 	if value is Dictionary:
-		var words := HairSettings.describe(value, _styles()) if aspect == Archetype.HAIR else FacialHairSettings.describe(value)
+		var says: Callable = Catalog.entry(aspect).get("describe", func(v: Dictionary, _own: Dictionary) -> String: return FacialHairSettings.describe(v))
+		var words: String = says.call(value, _styles())
 		return {"value": value, "label": words.capitalize() if not words.is_empty() else "Other"}
-	if aspect in COLORED and GameColors.has(String(value)):
+	if Catalog.entry(aspect)["kind"] == Catalog.COLOR and GameColors.has(String(value)):
 		return {"value": value, "label": String(value).capitalize(), "icon": EditorPanel.swatch(GameColors.color(String(value)))}
 	return {"value": value, "label": String(value).capitalize()}
 
@@ -638,7 +541,7 @@ func _shown_for(aspect: String) -> Array:
 	var why := "%s sets it." % by.name if by != null else "no policy sets it: everybody has what a new character has."
 	if by == null and aspect == Archetype.GENITALS:        # the one aspect with a rule of its own where nobody says
 		return [Archetype.GENITALS_UNSAID.duplicate(true), false, GENITALS_UNSAID]
-	if RANGED.has(aspect):
+	if ranged(aspect):
 		var ranges := as_ranges(by.people[aspect]) if by != null else [[int(_plain(aspect)), int(_plain(aspect)), HowCommon.weight(HowCommon.USUAL)]]
 		return [ranges, by == p, why]
 	var list := as_list(by.people[aspect]) if by != null else [[_plain(aspect), HowCommon.weight(HowCommon.USUAL)]]
@@ -671,13 +574,13 @@ func _say_here(aspect: String, on: bool) -> void:
 		_put(aspect, null, "%s: %s left to the others" % [a.name, label_of(aspect).to_lower()])
 		return
 	var shown := _shown_for(aspect)
-	_put(aspect, _from_ranges(shown[0]) if RANGED.has(aspect) else shown[0], "%s: sets %s" % [a.name, label_of(aspect).to_lower()])
+	_put(aspect, _from_ranges(shown[0]) if ranged(aspect) else shown[0], "%s: sets %s" % [a.name, label_of(aspect).to_lower()])
 
 
 ## What an aspect can be, with one choice's how common set (a row's chip: `value` is the choice, or, for ranges,
 ## which range): the list as it would be written, a choice set to Never left out.
 static func with_level(aspect: String, spec: Variant, value: Variant, level: int) -> Array:
-	if RANGED.has(aspect):
+	if ranged(aspect):
 		var ranges := as_ranges(spec)
 		var index := int(value)
 		if index >= 0 and index < ranges.size():
@@ -714,7 +617,7 @@ static func with_one_more_range(spec: Variant) -> Array:
 
 ## A choice in words: the chip's.
 func choice_words(aspect: String, value: Variant) -> String:
-	if RANGED.has(aspect):
+	if ranged(aspect):
 		return "a range"
 	for option in options(aspect, []):
 		if typeof(option["value"]) == typeof(value) and option["value"] == value:

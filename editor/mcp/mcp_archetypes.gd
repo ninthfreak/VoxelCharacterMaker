@@ -67,16 +67,7 @@ func _no_such_policy(id: String) -> Dictionary:
 
 ## The fields a choice of this aspect may give as a set ([] where a choice is one word, a number or yes/no).
 static func set_fields(aspect: String) -> Array:
-	match aspect:
-		Archetype.HAIR:
-			return Array(HairSettings.KEYS) + ["hair_tie"]
-		Archetype.FACIAL_HAIR:
-			return Array(FacialHairSettings.PARTS) + ["mustache_shape", "beard_hang", "beard_tip"]
-		"glasses":
-			return ["glasses", "glasses_thickness", "glasses_lenses", "glasses_frame", "glasses_lens"]
-		"mask":
-			return ["mask", "mask_texture", "mask_color", "mask_palette"]
-	return []
+	return Catalog.entry(aspect).get("fields", [])
 
 
 ## What a target can ask about: the aspects but facial hair, and what is held.
@@ -85,55 +76,37 @@ static func condition_keys() -> Array[String]:
 
 
 ## The words an aspect's choice can be (a stock style, for hair); [] for numbers, switches and facial hair.
-func _words_of(aspect: String, fields: Dictionary) -> Array:
-	if aspect == Archetype.HAIR:
-		return HairSettings.style_names(_w().hair_styles) + HairSettings.any_choices()
-	if Archetype.NUMBERS.has(aspect) or Archetype.SWITCHES.has(aspect) or aspect == Archetype.FACIAL_HAIR:
+func _words_of(aspect: String) -> Array:
+	if not Catalog.entry(aspect).get("kind") in [Catalog.WORD, Catalog.COLOR]:
 		return []
-	if aspect == Archetype.GENITALS:
-		return Archetype.GENITALS_CHOICES
-	return (fields.get(aspect, {}) as Dictionary).get("values", [])
+	return Catalog.choices(aspect, _w(), tools.editor.library).map(func(c: Dictionary) -> String: return c["value"])
 
 
 ## The 'archetypes' topic of the reference.
 func reference_topic() -> Dictionary:
 	var fields := tools.character_fields()
 	var aspects: Array = []
-	for aspect in Archetype.ASPECTS:
-		var f: Dictionary = fields.get(aspect, {})
-		var entry := {"aspect": aspect}
-		if Archetype.NUMBERS.has(aspect):
-			entry["is"] = String(f.get("is", ""))
-			entry["a_choice_is"] = "a whole number from %d to %d, or a range {\"from\", \"to\"} within them" % [
-				int(f.get("min", 0)), int(f.get("max", 0))]
-		elif Archetype.SWITCHES.has(aspect):
-			entry["is"] = String(f.get("is", ""))
-			entry["a_choice_is"] = "true or false"
-		elif aspect == Archetype.FACIAL_HAIR:
-			entry["is"] = "Facial hair: always a set of the character's values, starting from none. {} is none."
-			entry["a_choice_is"] = "a set of: %s (reference topic 'characters' says what each can be)" \
-				% ", ".join(PackedStringArray(set_fields(aspect)))
-		elif aspect == Archetype.HAIR:
-			entry["is"] = "The hair: a style by name, its values as a set, or every style of a kind ('any:long', 'any:fancy'), which share "\
-				+ "how common it is. A limit or a target can name a kind too. A style's length is worked out; its tags are ticked on the Character tab."
-			entry["a_choice_is"] = "one of the words, or a set of: %s" % ", ".join(PackedStringArray(set_fields(aspect)))
-			entry["words"] = _words_of(aspect, fields)
+	for aspect in Catalog.ids():
+		var thing := Catalog.entry(aspect)
+		var sets := ", ".join(PackedStringArray(set_fields(aspect)))
+		var entry := {"aspect": aspect, "is": thing.get("about", fields.get(aspect, {}).get("is", thing["is"]))}
+		match thing["kind"]:
+			Catalog.NUMBER:
+				entry["a_choice_is"] = "a whole number from %d to %d, or a range {\"from\", \"to\"} within them" % [thing["low"], thing["high"]]
+			Catalog.SWITCH:
+				entry["a_choice_is"] = "true or false"
+			Catalog.SET:
+				entry["a_choice_is"] = "a set of: %s (reference topic 'characters' says what each can be)" % sets
+			_:
+				entry["a_choice_is"] = "one of the words" + (", or any of the 64 colors by name" if thing["kind"] == Catalog.COLOR else "") \
+					+ ("" if sets.is_empty() else ", or a set of: %s" % sets if aspect == Archetype.HAIR else "; or a set of: %s (it must give '%s')" % [sets, aspect])
+				entry["words"] = _words_of(aspect)
+		if aspect == Archetype.HAIR:
 			var kinds := {}
 			for style in HairSettings.style_names(_w().hair_styles):
 				kinds[style] = HairSettings.kinds_of(style, _w().hair_styles)
 			entry["kinds_of_each_style"] = kinds
-		else:
-			entry["is"] = String(f.get("is", ""))
-			entry["a_choice_is"] = "one of the words" + (", or any of the 64 colors by name" if bool(f.get("or_any_color", false))
-				else "") + ("" if set_fields(aspect).is_empty() else "; or a set of: %s (it must give '%s')" % [
-				", ".join(PackedStringArray(set_fields(aspect))), aspect])
-			entry["words"] = _words_of(aspect, fields)
-			if aspect == Archetype.GENITALS:
-				entry["is"] = "The simple shape at the front of the bare body, for the game to blur. 'body' is the same as " \
-					+ "the body type, 'other' the kind the body type has not; a rolled person holds a kind (masculine, " \
-					+ "feminine or none), and that is what a target's 'when' asks. Where no policy says, people have " \
-					+ "[[\"body\", 19], [\"other\", 1]]: 19 in 20 the same as the body type. A child has none."
-		if Archetype.CHILD_HAS_NO.has(aspect):               # the roll gives a child none of these
+		if not thing.get("child", true):                     # the roll gives a child none of these
 			entry["is"] = String(entry["is"]) + " A child gets none, whatever is said."
 		aspects.append(entry)
 	var places: Array = [Archetype.WORN]
@@ -252,9 +225,9 @@ func _check_step(value: Variant, where: String, out: Array[String]) -> void:
 ## A range for a number: both ends (`whole`), or at least one (a target's `when`).
 func _check_range(aspect: String, value: Dictionary, fields: Dictionary, where: String, out: Array[String],
 		whole: bool = true) -> void:
-	var f: Dictionary = fields.get(aspect, {})
-	var low := int(f.get("min", 0))
-	var high := int(f.get("max", 0))
+	var f := Catalog.entry(aspect)
+	var low := int(f["low"])
+	var high := int(f["high"])
 	for key in value.keys():
 		if not (String(key) in ["from", "to"]):
 			out.append("%s: a range holds 'from' and 'to', not '%s'." % [where, key])
@@ -278,24 +251,24 @@ func _check_range(aspect: String, value: Dictionary, fields: Dictionary, where: 
 
 ## One choice of an aspect: a number or a range, yes or no, a word, or a set of the character's values.
 func _check_choice(aspect: String, value: Variant, fields: Dictionary, where: String, out: Array[String]) -> void:
-	var f: Dictionary = fields.get(aspect, {})
-	if Archetype.NUMBERS.has(aspect):
+	var f := Catalog.entry(aspect)
+	if Catalog.is_number(aspect):
 		if value is Dictionary:
 			_check_range(aspect, value, fields, where, out)
 		else:
 			var n: Variant = McpTools._int_of(value)
-			if n == null or int(n) < int(f.get("min", 0)) or int(n) > int(f.get("max", 0)):
+			if n == null or int(n) < int(f["low"]) or int(n) > int(f["high"]):
 				out.append("%s: %s is a whole number from %d to %d (or a range of them), not %s." % [where, aspect,
-					int(f.get("min", 0)), int(f.get("max", 0)), JSON.stringify(value)])
+					int(f["low"]), int(f["high"]), JSON.stringify(value)])
 		return
-	if Archetype.SWITCHES.has(aspect):
+	if Catalog.is_switch(aspect):
 		if not (value is bool):
 			out.append("%s: %s is true or false, not %s." % [where, aspect, JSON.stringify(value)])
 		return
 	var keys := set_fields(aspect)
 	if value is Dictionary:
 		if keys.is_empty():
-			out.append("%s: a choice of %s is one of %s, not a set of values." % [where, aspect, McpTools._quote(_words_of(aspect, fields))])
+			out.append("%s: a choice of %s is one of %s, not a set of values." % [where, aspect, McpTools._quote(_words_of(aspect))])
 			return
 		var known := {}
 		for key in (value as Dictionary).keys():
@@ -312,29 +285,29 @@ func _check_choice(aspect: String, value: Variant, fields: Dictionary, where: St
 		out.append("%s: facial hair is always a set: {} for none, or the likes of {\"mustache\": \"short\"}, not %s." \
 			% [where, JSON.stringify(value)])
 		return
-	var words := _words_of(aspect, fields)
-	if value is String and (words.has(String(value)) or (bool(f.get("or_any_color", false)) and GameColors.has(String(value)))):
+	var words := _words_of(aspect)
+	if value is String and (words.has(String(value)) or (f["kind"] == Catalog.COLOR and GameColors.has(String(value)))):
 		return
 	out.append("%s: %s cannot be %s. It can be %s%s%s." % [where, aspect, JSON.stringify(value), McpTools._quote(words),
-		", or any of the 64 colors" if bool(f.get("or_any_color", false)) else "",
+		", or any of the 64 colors" if f["kind"] == Catalog.COLOR else "",
 		", or a set of its values" if not keys.is_empty() else ""])
 
 
 ## What an aspect can be: a range (for a number), or a list of [choice, how common].
 func _check_spec(aspect: String, spec: Variant, fields: Dictionary, where: String, out: Array[String]) -> void:
-	if not Archetype.ASPECTS.has(aspect):
-		out.append("%s: '%s' is no aspect of a person. The aspects are: %s." % [where, aspect, McpTools._quote(Archetype.ASPECTS)])
+	if not Catalog.has(aspect):
+		out.append("%s: '%s' is no aspect of a person. The aspects are: %s." % [where, aspect, McpTools._quote(Catalog.ids())])
 		return
 	if spec is Dictionary:
-		if not Archetype.NUMBERS.has(aspect):
+		if not Catalog.is_number(aspect):
 			out.append("%s: %s is a list of [choice, how common]; only %s can be a range." % [where, aspect,
-				McpTools._quote(Archetype.NUMBERS)])
+				McpTools._quote(Catalog.ids().filter(Catalog.is_number))])
 		else:
 			_check_range(aspect, spec, fields, "%s %s" % [where, aspect], out)
 		return
 	if not (spec is Array) or (spec as Array).is_empty():
 		out.append("%s: %s must be a list of [choice, how common] with at least one choice%s." % [where, aspect,
-			", or a range" if Archetype.NUMBERS.has(aspect) else ""])
+			", or a range" if Catalog.is_number(aspect) else ""])
 		return
 	var seen: Array = []
 	for i in (spec as Array).size():
@@ -465,9 +438,9 @@ func _check_limits(limits: Variant, fields: Dictionary, about: Array, out: Array
 					out.append("%s: '%s' is no item (list_game has them)." % [where, item_id])
 		else:
 			var aspect: Variant = limit.get("aspect")
-			if not (aspect is String) or not Archetype.ASPECTS.has(aspect) or Archetype.NUMBERS.has(aspect):
+			if not (aspect is String) or not Catalog.has(aspect) or Catalog.is_number(aspect):
 				out.append("%s: '%s' needs 'aspect': one of %s (a number is set in people)." % [where, form, McpTools._quote(
-					Archetype.ASPECTS.filter(func(a: String) -> bool: return not Archetype.NUMBERS.has(a)))])
+					Catalog.ids().filter(func(a: String) -> bool: return not Catalog.is_number(a)))])
 			else:
 				about.append(aspect)
 				for choice in limit[form]:
@@ -513,12 +486,12 @@ func _check_target(target: Variant, fields: Dictionary, about: Array, out: Array
 			if PersonRoll.place_of(k) >= PersonRoll.place_of(aspect):
 				out.append("%s: %s is settled before %s, so this policy could never see it (reference topic 'archetypes', "
 					% [at, aspect, k] + "aspects_in_the_order_rolled).")
-		if Archetype.NUMBERS.has(k):
+		if Catalog.is_number(k):
 			if want is Dictionary:
 				_check_range(k, want, fields, at, out, false)
 			else:
 				out.append("%s: a range, {\"from\": 0, \"to\": 50} (either end may be left out), not %s." % [at, JSON.stringify(want)])
-		elif Archetype.SWITCHES.has(k):
+		elif Catalog.is_switch(k):
 			if not (want is bool):
 				out.append("%s: true or false, not %s." % [at, JSON.stringify(want)])
 		elif not (want is Array) or (want as Array).is_empty():
@@ -571,7 +544,7 @@ func check(id: String, values: Dictionary) -> Array[String]:
 		else:
 			for aspect in (values["people"] as Dictionary).keys():
 				if values["people"][aspect] == null:
-					if not Archetype.ASPECTS.has(String(aspect)):
+					if not Catalog.has(String(aspect)):
 						out.append("people: '%s' is no aspect of a person." % aspect)
 					continue
 				_check_spec(String(aspect), values["people"][aspect], fields, "people", out)
@@ -598,7 +571,7 @@ func check(id: String, values: Dictionary) -> Array[String]:
 		_check_limits(values["limits"], fields, about, out)
 	if values.has("target"):
 		if values.get("people") is Dictionary:
-			about.append_array((values["people"] as Dictionary).keys().filter(func(a: String) -> bool: return values["people"][a] != null and Archetype.ASPECTS.has(a)))
+			about.append_array((values["people"] as Dictionary).keys().filter(func(a: String) -> bool: return values["people"][a] != null and Catalog.has(a)))
 		_check_target(values["target"], fields, about, out)
 	return out
 

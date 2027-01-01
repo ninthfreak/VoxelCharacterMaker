@@ -27,7 +27,7 @@ static func _somebody() -> GameCharacter:
 ## Everything drawn: each mesh's surfaces and the bones.
 static func _drawn(who: GameCharacter) -> Array:
 	var out: Array = [who.figure.held_pose, who.rig.scale]
-	for node: MeshInstance3D in [who.rig.mesh_instance, who.rig.cloth_instance, who.rig.picture_instance, who.rig.glass_instance,
+	for node: MeshInstance3D in [who.rig.mesh_instance, who.rig.cloth_instance, who.rig.picture_instance, who.rig.symbol_instance, who.rig.glass_instance,
 			who.rig.face_instance, who.rig.hands_instance]:
 		out.append(node.mesh.surface_get_arrays(0) if node != null else [])
 	for on in who.rig.hung_items:
@@ -56,6 +56,8 @@ static func _same(t: TestReport) -> void:
 	t.group("built on another thread: the same people")
 	var game := GameFile.create_default()
 	game.character("villager").glasses = "round"
+	game.item("tunic").set_symbol_place("back", true)
+	game.character("villager").worn = [ClothSymbols.entry("tunic", "", {"back": "arrow"})]
 	game.character("elder").mask = "full_face"
 	game.character("elder").mask_texture = "hockey"
 	var ids: Array = ["traveler", "villager", "elder", "farmer", 1, 2, 3, 4]        # a number: that one of an archetype

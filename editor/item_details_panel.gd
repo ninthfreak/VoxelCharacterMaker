@@ -27,6 +27,7 @@ var _name: LineEdit = null
 var _category: OptionButton = null
 var _layer: OptionButton = null
 var _hard: CheckBox = null
+var _symbols := {}                   ## place (ClothSymbols.PLACES) -> its box
 var _palette: OptionButton = null
 
 const HARD_TIP := "Hard, like armor, a boot or a helmet: drawn flat, every polygon one shade with crisp edges, on " \
@@ -93,6 +94,21 @@ func _build() -> void:
 		commit("Make %s %s" % [it.name, "hard" if on else "soft"])
 		refresh())
 
+	var places := labeled(_details, "Symbol on", GridContainer.new()) as GridContainer
+	places.columns = 2
+	for place in ClothSymbols.PLACES:
+		var box := EditorPanel.clear_box(CheckBox.new())
+		box.text = ClothSymbols.WORDS[place]
+		box.toggled.connect(func(on: bool) -> void:
+			var it := item()
+			if is_guarded() or it == null:
+				return
+			it.set_symbol_place(place, on)
+			commit("%s a symbol on the %s of %s" % ["Allow" if on else "No", box.text.to_lower(), it.name])
+			refresh())
+		places.add_child(box)
+		_symbols[place] = box
+
 	_palette = labeled(_details, "Palette", OptionButton.new()) as OptionButton
 	_palette.tooltip_text = "Which of its sets of colors is shown and edited"
 	_palette.item_selected.connect(func(_i: int) -> void:
@@ -131,6 +147,15 @@ func refresh() -> void:
 		_hard.disabled = it.is_held()                                  # always drawn flat: grayed out, says so
 		_hard.tooltip_text = HELD_FLAT_TIP if it.is_held() else HARD_TIP
 		_hard.set_pressed_no_signal(it.is_held() or it.edge_style == GarmentItem.EdgeStyle.HARD)
+		var first: CheckBox = _symbols[ClothSymbols.BACK]
+		first.get_parent().get_parent().visible = it.made_on() == GarmentItem.CLOTHES
+		for place in _symbols:
+			var box: CheckBox = _symbols[place]
+			var on := it.symbol_places.has(place)
+			box.set_pressed_no_signal(on)
+			box.disabled = not on and not ClothSymbols.covers(it, place)
+			box.tooltip_text = "%s does not cover the %s." % [it.name, box.text.to_lower()] if box.disabled \
+				else "A place for a symbol. Which one is chosen for each wearer, on the Character tab; its color is the \"symbol\" role on the Colors page."
 		fill_options(_palette, it.palette_names(), selection.palette)
 		_palette.get_parent().visible = it.palettes.size() > 1         # with one there is nothing to choose
 	end_guard()

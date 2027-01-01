@@ -11,7 +11,7 @@ extends RefCounted
 ## A kind may be "in" one before it, each value in one of that one's: a city given gives its region.
 ##
 ## An archetype (GameFile.archetypes) is {"name", "links": [{"policy": id, "off": true}]}, the top of the list first. Each thing about a person
-## is settled on its own, in order (facts, Archetype.ASPECTS, kit slots): of the policies in force that say it, the one
+## is settled on its own, in order (facts, Catalog, kit slots): of the policies in force that say it, the one
 ## nearest the top wins. What none says is as a new character has it.
 ##
 ## Each thing is rolled from the person's number and its own name alone, not from the archetype: who changes their job
@@ -128,12 +128,12 @@ static func clean_archetypes(data: Dictionary) -> Dictionary:
 
 ## Where a thing a target asks about stands in the order; past the kit for what is never settled.
 static func place_of(key: String) -> int:
-	if Archetype.ASPECTS.has(key):
-		return Archetype.ASPECTS.find(key)
+	if Catalog.has(key):
+		return Catalog.place_of(key)
 	if HairSettings.KEYS.has(key):
-		return Archetype.ASPECTS.find(Archetype.HAIR)
+		return Catalog.place_of(Archetype.HAIR)
 	if FacialHairSettings.PARTS.has(key):
-		return Archetype.ASPECTS.find(Archetype.FACIAL_HAIR)
+		return Catalog.place_of(Archetype.FACIAL_HAIR)
 	for place in Archetype.PLACES:
 		if Archetype.PLACES[place][0] == key:
 			return KIT - 1                                   # held: the kit's slots see what was filled before
@@ -202,9 +202,10 @@ static func roll(w: GameFile, archetype_id: String, number: int, given: Dictiona
 		settled[id] = true
 
 	var c := CharacterDef.create("%s_%d" % [archetype_id, number], w.archetypes[archetype_id]["name"])
-	for at in Archetype.ASPECTS.size():
-		var aspect: String = Archetype.ASPECTS[at]
-		if c.body_child and Archetype.CHILD_HAS_NO.has(aspect):
+	var things := Catalog.entries()
+	for at in things.size():
+		var aspect: String = things[at]["id"]
+		if c.body_child and not things[at].get("child", true):
 			continue
 		var now := policies.filter(func(p: CharacterPolicy) -> bool: return _in_force(p, at, known, c, own))
 		var said := now.filter(func(p: CharacterPolicy) -> bool: return p.people.has(aspect))
@@ -220,7 +221,7 @@ static func roll(w: GameFile, archetype_id: String, number: int, given: Dictiona
 		var came: Variant = null
 		if spec != null:
 			came = Archetype._rolled(spec, Archetype._rng(number, "person/" + aspect))
-			Archetype._give(c, aspect, came, own)
+			Catalog.give(c, aspect, came, own)
 		why[aspect] = _reason(said, limits, came)
 
 	var order: Array[String] = []                           # the slots, those of the policies lowest in the list first

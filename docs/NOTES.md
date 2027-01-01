@@ -7446,7 +7446,98 @@ bump into goes about a thing's still parts only; seen from the front quarter, lo
 **The starter car is gone from new games** (2026-12-31; the owner: "Remove old car"). It was a stand-in from before the Vehicles tab. A saved game that has it keeps it. The tests lean on it
 (it is the one object with a piece on a piece, and with seats), so it is theirs now: `tests/test_car.gd`.
 
+## Locks beside the face (2026-12-31)
+
+The owner, on the stock styles seen from the front: start with the locks. Shoulder length, Long, parted, Ponytail and Bun differed only
+behind the head. `hair_locks` on the character: none, chin, shoulder or chest (SPEC.md section 0; `hair.py` `locks`, `LowpolyHair.locks`).
+
+- **Four stock styles have them now**: Shoulder length and Ponytail to the chin, Long, parted to the chest, Bun to the shoulder. A
+  character saved before keeps its hair as it was, so its Style reads "(Custom)". An archetype that names one of these styles
+  gets the locks.
+- **Three sides, not four**: with four, the starter traveler was 1,020 polygons, over the warning limit of 1,000.
+- They follow the head down to the chin and the chest from the shoulder. They have no bones and do not swing.
+
+Weak spots: on a slim body the chest length hangs near the inside of the arms (the head is wider than the body); to the chin, in front of
+long hair, they are hard to see from straight ahead; an arm that reaches across the chest goes through them.
+
+## A fuller ponytail, a bigger bun, an undercut with stubble (2026-12-31)
+
+- **Ponytail**: tied higher (on the back of the head, no longer at its foot) and about twice as thick. Every ponytail changes, since its shape
+  is a rule and not in the file. It has the same seven sections, so it swings on the same two bones.
+- **Bun**: bigger, and its base is now in the hair: it stood off the head on a narrow neck.
+- **Undercut, swept** has stubble at the sides, back and nape: it was bare skin from the crown down. A character saved with the old one keeps it
+  and reads "(Custom)".
+
+Weak spot, there before this: a cloak's lowered hood goes out around a ponytail, and looks inflated from the side and behind.
+
+## Hair styles by kind, and styles of the game's own (2026-12-31)
+
+The owner: "Do we need to tag them, so we can use archetype rules to be able to refer to a style as "long" or "short" or "fancy" or "rough" etc?"
+Length is not a tag: the hair's values say it, and a tag could say it wrong. What a style is like is a tag.
+
+- Eight more stock styles (Crew cut, Curtains, Pixie, Bob parted, Long with bangs, Long swept back, Plain ponytail, Bun with bangs): 21.
+- "any:long" and the like are choices of an archetype's hair. They become their styles before the rules thin the list
+  (`Archetype.each_style`), so a rule said of "any masculine" reaches into a soldier's "any short".
+- A bob is medium, not short: a soldier's "any short" would have had bobs in it.
+- The starters' two rules about hair are said by tag now. A game made before keeps its own rules, by name.
+- Deleting a style takes it out of every list and rule; a character who has that hair keeps it.
+- Not built: bringing styles in from another game's file, and saving one through Claude's connection (it can use them all).
+
+## Archetypes made of policies, step 1: the rules (2026-12-31)
+
+SPEC.md 7.8b.
+
+- A rule that said "this instead" is now only a policy higher in the list. Limits are the one thing list order does not decide.
+- Two policies with the same settings and two targets say "or"; a target's facts and conditions are all "and".
+- A limit that leaves nothing of a list leaves the thing as a new character has it (as before); it does not fall through.
+- The job's logo is not in the file yet: it comes with symbols on clothes.
+
+## Archetypes made of policies, step 2: the tab and Claude's connection (2026-12-31)
+
+The Archetypes tab (`editor/workspaces/archetypes_workspace.gd`, with `target_page.gd`, `kit_page.gd`, `limits_page.gd`, `facts_page.gd`,
+`why_page.gd`) and Claude's tools make policies now; the archetypes of before are only read (`Archetype`), and become policies as a
+file is opened. Checked with the pointer, from a new game: the owner's three examples (`tests/test_archetype_editor.gd`, `_examples`).
+
+- A palette was picked in the order the item's file had them, so a person's could change when a file was saved and opened: now by name.
+- A uniform in a slot of a name of its own is worn over the villagers' clothes, not in their place. So "+ Slot" offers the other
+  policies' slots, "in place of" theirs, empty. An item two slots both give is worn once.
+- With no screen, Godot gives a drop in the main window the place of the real mouse; the drag check gives the drop its place.
+
+Weak spots:
+- A portrait of a rolled person cannot be given facts: it rolls them.
+- Policies cannot be brought in from another game's file.
+- A list of more than about ten policies scrolls.
+- The mix a converted file has of its groups may hold steps the tab rounds to the nearest (0.5 shows as Rare).
+
+**Weak spot, unexplained (2026-12-31):** `tests/test_vehicle_drive.gd` failed once in about 20 runs, on a busy computer: "kei: they turn
+with it, to 3 cm", the driver's hands 59.9 cm from the wheel. Not the hands' blend onto the wheel: with that at nothing they are 14.5 cm
+off. Not seen again in 14 runs side by side.
+
 ## Claude's connection set up as the game's is (2026-12-31)
 
 The editor's bridge was set up by hand in a config file and spoke only the older MCP; the game's, made three weeks later by another session, had `--setup` and the newest. The owner: "Match the game's setup".
 Checked with the official MCP client (Python, 2.4.1) against the open editor, in 2026-07-28 and in 2025-11-25: the list, a picture, a character. Not checked with Claude Desktop itself: the container has none.
+
+## The catalog: what a policy can set, in one list (2026-12-31)
+
+`core/catalog.gd`. What a policy can set about a person was written in six places (the order and kinds, the giving, the tab's rows, its choices, a
+condition's ends, Claude's connection); each now asks the catalog. Checked against recordings made before: 1,400 people of seven
+archetypes, the 21 rows, their choices and the conditions are the same. Claude's list of hair words has the kinds ("any:long") first now.
+
+- A rolled person is handed over as a copy, which holds the character's fields and nothing else: an entry's `give` must set a field.
+- A roll takes 1.24 ms a person, from 1.04 (300 people, best of five, new game).
+- An entry's place in the list is when it is rolled, and a policy's target sees only what is before what it sets. New ones go last.
+
+Left: `McpTools.character_fields` still says what each field of a *saved* character can be, which is more than a policy can set (names, items, the
+parts of the hair); the two agree by asking the same lists (`GameColors`, `HairSettings`), not each other.
+
+## Symbols on clothes (2027-01-01)
+
+Step 2 of `docs/SYMBOLS_AND_CATALOG.md`; SPEC.md 7.7b. File version 64. `tests/test_cloth_symbols.gd`.
+
+- Looked at on the slimmest and heaviest bodies, standing and walking: a shirt, a suit jacket in the world's light, a cloak, suspenders over the symbol
+  with a painted mask. Found by looking: the cloak's lowered hood covered the back symbol but for a sliver, so on a cape it goes below the hood.
+- Cost, measured twice, 100 people walking with four symbols each (the most there can be on one garment) and without: a frame 3.2 and 3.0 ms, from 2.5 and
+  1.9; the graphics card 0.25 ms, from 0.18; 1,250 draw calls, from 560. Working one person out: 46 ms, from 41 to 45.
+- Weak spots, left: a pocket symbol on a large bust is drawn bent over it; a strap over a symbol covers part of it, as it would.
+- Starter clothes have no places yet: that is the owner's to choose, a tick each.

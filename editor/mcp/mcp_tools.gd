@@ -220,7 +220,9 @@ func character_fields() -> Dictionary:
 	gas.append_array(w.gas_palette_names())
 	f["mask_palette"] = {"is": "A gas mask's palette ('' for the first).", "values": gas}
 	f["worn"] = {"is": "The clothes worn (hats made of parts too), in the order put on: a list of {\"item\": id, \"palette\": name}. "
-		+ "Where two cover the same place, the higher layer shows.", "type": "list", "values": w.clothing_ids()}
+		+ "Where two cover the same place, the higher layer shows. An item with places for symbols (get_item's 'symbols') also takes "
+		+ "\"symbols\": {place: icon}, stenciled on it in its 'symbol' color.", "type": "list", "values": w.clothing_ids(),
+		"symbols": w.sign_icons.keys()}
 	f["hair_style"] = {"is": "A shortcut, not kept: sets every hair value to a style.", "values": HairSettings.style_names(w.hair_styles)}
 	f["outfit"] = {"is": "A shortcut, not kept: sets 'worn' to a saved outfit.", "values": w.outfit_names()}
 	return f
@@ -283,6 +285,7 @@ func _clothes_reference() -> Dictionary:
 			"coverage": "The body regions it covers: {region key: {\"role\": role, \"bulk\": 0 to %d}}." % GarmentItem.MAX_BULK,
 			"specials": "Special shapes on it: a list of {\"type\": a shape, \"params\": {setting: value}}; a setting left out is its default.",
 			"edge_style": "'soft' (cloth) or 'hard' (armor, a boot): a hard item is drawn flat, every polygon one shade with crisp edges.",
+			"symbols": "Where it has a place for a symbol: a list of some of %s. Who wears it says which symbol ('worn'); its color is the role '%s', which it is given." % [", ".join(ClothSymbols.PLACES), ClothSymbols.ROLE],
 		},
 		"categories": GarmentItem.CATEGORIES,
 		"layers": GarmentItem.LAYERS,
@@ -457,7 +460,7 @@ func _check_character(values: Dictionary, now: Dictionary) -> Array[String]:
 				continue
 			"list":
 				if not (value is Array):
-					out.append("worn must be a list of {\"item\": id, \"palette\": name}.")
+					out.append("worn must be a list of {\"item\": id, \"palette\": name}, with \"symbols\" if it has some.")
 					continue
 				for entry in (value as Array):
 					var item_id := String((entry as Dictionary).get("item", "")) if entry is Dictionary else ""
@@ -468,6 +471,16 @@ func _check_character(values: Dictionary, now: Dictionary) -> Array[String]:
 					var palette := String((entry as Dictionary).get("palette", ""))
 					if not palette.is_empty() and not it.has_palette(palette):
 						out.append("worn: %s has no palette '%s' (it has %s)." % [item_id, palette, _quote(_palettes_of(it))])
+					var symbols: Variant = (entry as Dictionary).get("symbols", {})
+					if not (symbols is Dictionary):
+						out.append("worn: %s's symbols must be {place: icon}." % item_id)
+						continue
+					for place in symbols:
+						if not it.symbol_places.has(place):
+							out.append("worn: %s has no place for a symbol called '%s' (it has %s; set_item's 'symbols' gives it one)." % [
+								item_id, place, _quote(it.symbol_places) if not it.symbol_places.is_empty() else "none"])
+						elif not (w.sign_icons.has(symbols[place])):
+							out.append("worn: there is no symbol %s (there are %s)." % [JSON.stringify(symbols[place]), _quote(w.sign_icons.keys())])
 				continue
 		var allowed: Array = f.get("values", [])
 		if value is String and (allowed.has(String(value)) or (bool(f.get("or_any_color", false)) and GameColors.has(String(value)))):
@@ -637,7 +650,7 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var allowed := ["name", "roles", "palettes", "edge_style", "mirror"]
 	match kind:
-		"clothing": allowed.append_array(["category", "layer", "draw_order", "coverage", "specials"])
+		"clothing": allowed.append_array(["category", "layer", "draw_order", "coverage", "specials", "symbols"])
 		"hat": allowed.append_array(["layer", "draw_order", "parts", "band", "category", "made_of_parts"])
 		"held": allowed.append_array(["category", "draw_order", "parts", "grip", "second_grip", "shoulder_end", "hang",
 			"raised", "aims", "points", "placed", "light", "finishes"])
@@ -665,6 +678,10 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 			if s is Dictionary and String((s as Dictionary).get("type", "")) in SpecialItem.types():
 				for r2 in SpecialItem.roles_of(String((s as Dictionary)["type"])).keys():
 					shape_roles.append(String(r2))
+	if data.has("symbols"):
+		if not (data["symbols"] is Array) or ClothSymbols.clean_places(data["symbols"]).size() != (data["symbols"] as Array).size():
+			out.append("symbols must be a list of some of %s, each once." % _quote(ClothSymbols.PLACES))
+		shape_roles.append(ClothSymbols.ROLE)
 	if not (data.get("palettes", null) is Dictionary) or (data["palettes"] as Dictionary).is_empty():
 		out.append("palettes must be {palette name: {role: color name}}, at least one.")
 	else:

@@ -230,7 +230,7 @@ static func _same_each_time(t: TestReport) -> void:
 	# Muscle lines (LowpolySkin; an aspect since version 28): with no list nobody has them, as a new character has none.
 	var lined := GameFile.create_default()
 	lined.policy("everyone").people["muscle"] = [["slight", 1]]
-	var only_muscle := Archetype.ASPECTS.has("muscle")
+	var only_muscle := Catalog.has("muscle")
 	for i in people.size():
 		var now := lined.roll("villager", i + 1)
 		var before := people[i].to_json()

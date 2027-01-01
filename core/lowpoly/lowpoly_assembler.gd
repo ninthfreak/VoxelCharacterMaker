@@ -88,6 +88,7 @@ static func dress_key(req: CharacterRequest) -> String:
 		for entry in req.worn + req.features:
 			var it := w.item(String((entry as Dictionary).get("item", "")))
 			parts.append(it.to_json() if it != null else null)
+		parts.append(ClothSymbols.key_of(req))
 	return var_to_str(parts)
 
 
@@ -295,6 +296,8 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 		# each piece on the right cut into triangles as its mirror twin on the left is (MirrorCuts), before anything is
 		# laid on it, so that what is laid on it mirrors too; then again for the shapes, and for the face
 		MirrorCuts.figure(f)
+	if req.game_file != null:
+		ClothSymbols.put(f, body, req)
 	var back := String(hair["hair_back"])
 	var own_hair := back != HairSettings.NONE or String(hair["hair_on_top"]) != HairSettings.NONE \
 		or String(hair["hair_locks"]) != HairSettings.NONE
@@ -303,6 +306,7 @@ static func dress(library: LowpolyLibrary, req: CharacterRequest) -> Array:
 		_add_shapes(f, body, head, surface, shapes, bare_count, hair if own_hair else {}, req, layers, hats)
 		MirrorCuts.figure(f, shaped)
 		LowpolyShapes.follow_clavicles(f, shaped, body)   # the shapes follow the shoulder shrug
+		ClothSymbols.below_hoods(f, shaped)
 	_mark_hard(f, req)
 	return [f, whiskers, {}]            # {}: what face_on works out once a dressing
 

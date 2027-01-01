@@ -184,6 +184,8 @@ extends RefCounted
 ##      policies as it opens: the same ids and the same odds, but the person of a number is another person, once.
 ##  63  A material's "name", what the editor shows (owner, 2026-12-31: "Fix material renaming"): its id stays as it is when it
 ##      is renamed, as the game's maps point at it. An older file's materials are named as their ids.
+##  64  Symbols on clothes (owner, 2026-12-31; ClothSymbols): an item may have "symbols", the places it has for one (back, pocket,
+##      shoulder_L, shoulder_R), and something worn "symbols", {place: an icon of sign_icons}. Nothing to change in an older file.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -191,7 +193,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 63                 ## 63: materials' names; 62: archetypes of policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 64                 ## 64: symbols on clothes; 63: materials' names; 62: archetypes of policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -1077,7 +1079,7 @@ func outfit(name: String) -> Array:
 		var palette := String(e.get("palette", it.first_palette()))
 		if not it.has_palette(palette):
 			palette = it.first_palette()
-		out.append({"item": item_id, "palette": palette})
+		out.append(ClothSymbols.entry(item_id, palette, ClothSymbols.placed_on(it, e.get("symbols"))))
 	return out
 
 
@@ -1085,7 +1087,7 @@ func save_outfit(name: String, worn: Array) -> void:
 	var copy: Array = []
 	for entry in worn:
 		var e: Dictionary = entry
-		copy.append({"item": String(e["item"]), "palette": String(e["palette"])})
+		copy.append(ClothSymbols.entry(String(e["item"]), String(e["palette"]), e.get("symbols")))
 	copy.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return String(a["item"]) < String(b["item"]))
 	outfits[name] = copy
@@ -1394,7 +1396,7 @@ func to_json() -> Dictionary:
 		var worn: Array = []
 		for entry in (outfits[name] as Array):
 			var e: Dictionary = entry
-			worn.append({"item": String(e["item"]), "palette": String(e["palette"])})
+			worn.append(ClothSymbols.entry(String(e["item"]), String(e["palette"]), e.get("symbols")))
 		outfits_out[String(name)] = worn
 
 	var characters_out := {}
@@ -1603,10 +1605,7 @@ static func from_json(data: Dictionary) -> GameFile:
 			var e: Dictionary = entry
 			if dropped.has(String(e.get("item", ""))):
 				continue
-			worn.append({
-				"item": String(e.get("item", "")),
-				"palette": String(e.get("palette", GarmentItem.DEFAULT_PALETTE)),
-			})
+			worn.append(ClothSymbols.entry(String(e.get("item", "")), String(e.get("palette", GarmentItem.DEFAULT_PALETTE)), e.get("symbols")))
 		w.outfits[String(name)] = worn
 
 	var raw_characters := _table(data, "characters", bad)          # version 3
@@ -1918,6 +1917,24 @@ func set_sign_drawing(id: String, look: String, png: PackedByteArray) -> void:
 	var entry: Dictionary = sign_icons.get(id, {})
 	entry[look] = key
 	sign_icons[id] = entry
+
+
+## An icon is deleted: nobody wears it as a symbol any more.
+func remove_sign_icon(id: String) -> void:
+	sign_icons.erase(id)
+	var lists: Array = outfits.values()
+	for c: CharacterDef in characters.values():
+		lists.append(c.worn)
+	for list: Array in lists:
+		for e: Dictionary in list:
+			var left := ClothSymbols.clean(e.get("symbols"))
+			for place in left.keys():
+				if left[place] == id:
+					left.erase(place)
+			e.erase("symbols")
+			if not left.is_empty():
+				e["symbols"] = left
+	mark_dirty()
 
 
 ## The static sign's icons as SignIcons takes them: id -> {look: the drawing's PNG bytes}, those that are here.

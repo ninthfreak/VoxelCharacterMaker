@@ -347,7 +347,7 @@ static func _archetypes(t: TestReport, ed: CharacterEditor) -> void:
 	var topic := _json(_call(ed, "reference", {"topic": "archetypes"}))
 	var said_aspects: Array = (topic.get("aspects_in_the_order_rolled", []) as Array).map(func(e: Dictionary) -> String: return e["aspect"])
 	var steps: Dictionary = topic.get("how_common", {})
-	t.check(said_aspects == Array(Archetype.ASPECTS) and steps.size() == 5 and int(steps["rare"]) == HowCommon.weight(1)
+	t.check(said_aspects == Array(Catalog.ids()) and steps.size() == 5 and int(steps["rare"]) == HowCommon.weight(1)
 		and int(steps["most"]) == HowCommon.weight(5) and (topic.get("kit_places", []) as Array).has("left_hip")
 		and McpArchetypes.VALUE_KEYS.all(func(key: String) -> bool: return (topic["policy_values"] as Dictionary).has(key))
 		and (topic.get("limit_forms", {}) as Dictionary).has("only") and topic.has("facts"),

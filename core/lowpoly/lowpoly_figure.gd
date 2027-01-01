@@ -43,6 +43,9 @@ var hang := PackedFloat64Array()
 var polygons: Array = []
 ## the painted texture on the figure's full-face mask (MaskPaint), {} with none
 var mask_picture: Dictionary = {}
+## the symbols on what is worn (ClothSymbols.put): where each is, its picture and its paint. A polygon one falls on has
+## symbol: its number here, and symbol_at: PackedVector2Array, where in the picture each corner is
+var symbols: Array = []
 ## part -> {"parent": String, "pivot": Vector3, "pivot64": PackedFloat64Array}, every part after its parent
 ## (LowpolyLibrary.PARTS)
 var parts: Dictionary = {}
@@ -150,6 +153,7 @@ func copy() -> LowpolyFigure:
 	c.weights = weights.duplicate()
 	c.polygons = polygons.duplicate()
 	c.mask_picture = mask_picture
+	c.symbols = symbols
 	c.parts = parts
 	c.cloths = cloths.duplicate()
 	c.tail = tail.duplicate()

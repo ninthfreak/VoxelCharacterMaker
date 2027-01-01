@@ -110,6 +110,9 @@ var palettes: Dictionary = {}
 ## region key -> {"role": String, "bulk": int}
 var coverage: Dictionary = {}
 
+## Clothing of regions: where it has a place for a symbol (ClothSymbols.PLACES), colored by its role "symbol".
+var symbol_places: Array[String] = []
+
 ## Special shapes: Array of {"type": String, "params": Dictionary}
 var specials: Array = []
 
@@ -433,6 +436,30 @@ func complete_roles_for(type: String) -> void:
 				set_for[String(role)] = start
 
 
+## Give it a place for a symbol, or take it away. With its first comes the color role they are painted in, and with its
+## last that goes, unless something else is colored by it.
+func set_symbol_place(place: String, on: bool) -> void:
+	var now: Array = symbol_places.filter(func(p: String) -> bool: return p != place)
+	if on:
+		now.append(place)
+	symbol_places = ClothSymbols.clean_places(now)
+	if symbol_places.is_empty():
+		if roles.size() > 1 and not coverage.values().any(func(e: Dictionary) -> bool: return e["role"] == ClothSymbols.ROLE):
+			remove_role(ClothSymbols.ROLE)
+	else:
+		_complete_symbol_role()
+
+
+func _complete_symbol_role() -> void:
+	if roles.has(ClothSymbols.ROLE):
+		return
+	var cloth := roles[0]
+	roles.append(ClothSymbols.ROLE)
+	for palette in palettes:
+		if not palettes[palette].has(ClothSymbols.ROLE):
+			palettes[palette][ClothSymbols.ROLE] = ClothSymbols.start_color(color_name_for(palette, cloth))
+
+
 ## The roles this item's special shapes read by name ({role: [type, ...]}): they cannot be renamed or removed while
 ## the shapes are on it.
 func shape_roles() -> Dictionary:
@@ -443,6 +470,8 @@ func shape_roles() -> Dictionary:
 				out[role] = []
 			if not (out[role] as Array).has(type):
 				(out[role] as Array).append(type)
+	if not symbol_places.is_empty():
+		out[ClothSymbols.ROLE] = out.get(ClothSymbols.ROLE, []) + [ClothSymbols.ROLE]
 	return out
 
 
@@ -607,6 +636,8 @@ func to_json() -> Dictionary:
 		var entry: Dictionary = coverage[key]
 		cov[String(key)] = {"role": String(entry["role"]), "bulk": int(entry["bulk"])}
 	out["coverage"] = cov
+	if not symbol_places.is_empty():
+		out["symbols"] = _to_plain_array(symbol_places)
 
 	if not specials.is_empty():
 		var list: Array = []
@@ -745,6 +776,10 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 
 	for type in item.special_types():
 		item.complete_roles_for(type)
+	if p_slot == CLOTHES and not bool(data.get("made_of_parts", false)):                 # version 64
+		item.symbol_places = ClothSymbols.clean_places(data.get("symbols"))
+		if not item.symbol_places.is_empty():
+			item._complete_symbol_role()
 
 	if p_slot == CLOTHES and data.get("made_of_parts", false) is bool and bool(data.get("made_of_parts", false)):
 		item.made_of_parts = true                                                   # version 22

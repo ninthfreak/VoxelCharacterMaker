@@ -47,7 +47,7 @@ whole game: `world/` is the game's part, all the rest is the editor's.
    `kerosene-lamp-hang` is no object: it is the held item `kerosene_lamp` and a way of placing it, `hang`.
 5. **"The nearest fact wins" can contradict itself.** A group says region North; a map in it says a city of the South. Ask with the city alone:
    the editor's roll takes the region from the city. So when a nearer fact is *in* another kind, drop the farther one of that kind.
-6. **The version is 63**, not 61.
+6. **The version is 64**, not 61 (64: symbols on clothes, 2027-01; nothing in `world/` changes).
 7. **Backups** (a copy a day, the last 10) are not built here. They are the owner's to decide: they delete files.
 
 ## The six questions

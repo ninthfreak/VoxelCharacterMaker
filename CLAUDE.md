@@ -128,6 +128,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   `Archetype.RULE_TIMES`). An archetype's or a policy's id is made from its first name and never changes after:
   the game asks for it. Claude's connection to the editor writes only what the tab can show
   (`editor/mcp/mcp_archetypes.gd`): what is added to archetypes is added to the tab and to it together.
+- **What a policy can set is one list, the catalog** (owner, 2026-12-31: "A system that catalogs/advertises parameters";
+  `core/catalog.gd`, `Catalog`): each thing's name, page, kind, choices and how a person gets it. The roll, the Archetypes tab, limits,
+  targets and Claude's connection ask it. Something new is one entry there, and never a list of these anywhere else.
 - A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole
   figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
 - Clips are played by Godot's `AnimationTree` (`RigAnimator.tree`), one of them on some of the body over another if
@@ -213,6 +216,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (foreground) and the ground (background), the sign's or a slot's own. A runtime piece (`runtime/static_sign.gd`, `sign_icons.gd`, `sign_paint.gdshader`); no
   Python twin. Its drawings are PNGs brought in on the Misc tab's Static sign page and kept in the .chargame
   (`sign_drawings/`); exported as `sign_board.json`, `sign_icons.json` and `sign_icons/<look>/<id>.png`.
+- **Symbols on clothes** (owner, 2026-12-31; SPEC.md section 7.7b): the static sign's icons, always stenciled. The garment says which places it has (back, pocket,
+  left and right shoulder) and colors them by its role "symbol"; who wears it says which symbol. Something worn is made and copied with `ClothSymbols.entry`, never
+  as an item and a palette alone: that loses its symbols. Paint, not a shape: no Python twin.
 - **Portraits** (owner, 2026-12; SPEC.md section 7.13): a painted portrait of a saved character or a rolled person,
   one 256 pixel picture, kept as a block: the picture panel stock shape with the picture as its own material. One
   renderer, a runtime piece the editor calls (`runtime/portrait.gd`, `portrait_paint.gdshader`); its arm poses are

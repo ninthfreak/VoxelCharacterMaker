@@ -15,8 +15,6 @@ extends VBoxContainer
 const HELD := {"right_hand_id": ["Right hand holds", "right_hand"], "left_hand_id": ["Left hand holds", "left_hand"],
 	"left_hip_id": ["Left hip carries", "left_hip"], "right_hip_id": ["Right hip carries", "right_hip"],
 	"back_id": ["Back carries", "back"]}
-## A number's ends and step, as a condition's range.
-const NUMBER_ENDS := {"body_type": [0, 100, 10], "body_build": [0, 100, 10], "scale": [-2, 2, 1], "eye_size": [-1, 1, 1]}
 const LEFT := 72.0                   ## the width of a fact's name and "When"
 const NEEDS_ONE := "A condition names at least one. Take it away with its x instead."
 const NO_VALUES := "none yet: make them on the Facts page"
@@ -67,7 +65,7 @@ func _part() -> VBoxContainer:
 ## What can be asked about, the likeliest first.
 static func condition_keys() -> Array[String]:
 	var out: Array[String] = ["body_type", "age_lines"]
-	for aspect in Archetype.ASPECTS:
+	for aspect in Catalog.ids():
 		if aspect != Archetype.FACIAL_HAIR and not out.has(aspect):
 			out.append(aspect)
 	for key in HELD:
@@ -207,10 +205,10 @@ func _when_line(key: String, when: Dictionary) -> Control:
 	line.add_child(pick)
 	var shown := {"aspect": pick, "bar": null, "chips": [], "values": []}
 	var want: Variant = when[key]
-	if NUMBER_ENDS.has(key):
-		var ends: Array = NUMBER_ENDS[key]
-		var low := int(ends[0])
-		var high := int(ends[1])
+	if Catalog.is_number(key):
+		var number := Catalog.entry(key)
+		var low := int(number["low"])
+		var high := int(number["high"])
 		if want is Dictionary:
 			low = int((want as Dictionary).get("from", low))
 			high = int((want as Dictionary).get("to", high))
@@ -218,13 +216,13 @@ func _when_line(key: String, when: Dictionary) -> Control:
 			low = int(want)
 			high = int(want)
 		var bar := RangeBar.new()
-		bar.low = int(ends[0])
-		bar.high = int(ends[1])
-		bar.step = int(ends[2])
+		bar.low = int(number["low"])
+		bar.high = int(number["high"])
+		bar.step = int(number["step"])
 		bar.show_range(low, high)
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bar.tooltip_text = "Drag either handle: from %d to %d%s." % [low, high, ", where 0 is %s and 100 is %s" % [
-			String(ArchetypesWorkspace.RANGED[key][0]).to_lower(), String(ArchetypesWorkspace.RANGED[key][1]).to_lower()] if ArchetypesWorkspace.RANGED.has(key) else ""]
+			String(number["ends"][0]).to_lower(), String(number["ends"][1]).to_lower()] if number.has("ends") else ""]
 		bar.range_set.connect(func(a: int, b: int) -> void:
 			when[key] = {"from": a, "to": b}
 			workspace.changed("when %s %d to %d" % [words_of(key).to_lower(), a, b]))
@@ -237,7 +235,7 @@ func _when_line(key: String, when: Dictionary) -> Control:
 	else:
 		var flow := ArchetypesWorkspace.flow()
 		var named: Array = want if want is Array else [want]
-		var choices := choices_of(key, named if not Archetype.SWITCHES.has(key) else [])
+		var choices := choices_of(key, named if not Catalog.is_switch(key) else [])
 		shown["chips"] = ArchetypesWorkspace.chips(flow, choices, named, "Ticked: for a person with this.",
 			func(value: Variant, on: bool) -> void: _toggle(key, value, on))
 		shown["values"] = choices.map(func(c: Dictionary) -> Variant: return c["value"])
@@ -259,9 +257,9 @@ func _when_line(key: String, when: Dictionary) -> Control:
 func _first(key: String) -> Variant:
 	if key == "body_type":
 		return {"from": 0, "to": 50}
-	if NUMBER_ENDS.has(key):
-		return {"from": int(NUMBER_ENDS[key][0]), "to": int(NUMBER_ENDS[key][1])}
-	if Archetype.SWITCHES.has(key):
+	if Catalog.is_number(key):
+		return {"from": int(Catalog.entry(key)["low"]), "to": int(Catalog.entry(key)["high"])}
+	if Catalog.is_switch(key):
 		return true
 	return [choices_of(key)[0]["value"]]
 
@@ -289,7 +287,7 @@ func _set_key(old: String, key: String) -> void:
 
 func _toggle(key: String, value: Variant, on: bool) -> void:
 	var when: Dictionary = workspace.policy().target["when"]
-	if Archetype.SWITCHES.has(key):                      # yes or no: the one pressed
+	if Catalog.is_switch(key):                      # yes or no: the one pressed
 		when[key] = value if on else not bool(value)
 	else:
 		var named := ArchetypesWorkspace.toggled(when[key] if when[key] is Array else [when[key]], value, on)

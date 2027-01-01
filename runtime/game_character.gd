@@ -883,7 +883,7 @@ func _set_spot(spot: String, item_id: String, palette: String) -> void:
 	_held_changed()
 
 
-## Other clothes, for this character here: Array of {"item": id, "palette": name}.
+## Other clothes, for this character here: Array of {"item": id, "palette": name, "symbols": {place: icon}}.
 func wear(worn: Array) -> bool:
 	if definition == null:
 		return false
@@ -917,15 +917,16 @@ func wear_outfit_later(outfit_name: String) -> bool:
 ## clothing by its id, in a palette ("" = its first). What it already wears only changes palette. Nothing is taken off for
 ## it, a shirt under a tunic stays (the game takes it off if it wants to), but for a hat made of parts, which takes the
 ## place of another. The clip, what is held and the face go on as they were.
+## `symbols`: what is on it, {"back": "arrow"}, by the signs' icon names (ClothSymbols.PLACES), {} for none; left out, those it has stay.
 ## Returns false, and changes nothing, if the game file has no such thing to wear. It takes 90 to
 ## 180 ms (a container's processor); put_on_later 4 to 8 on this thread.
-func put_on(item_id: String, palette: String = "") -> bool:
-	return _put_on(item_id, palette, false)
+func put_on(item_id: String, palette: String = "", symbols: Variant = null) -> bool:
+	return _put_on(item_id, palette, symbols, false)
 
 
 ## put_on without the wait (setup_later): it is on a moment later, when `built` is sent.
-func put_on_later(item_id: String, palette: String = "") -> bool:
-	return _put_on(item_id, palette, true)
+func put_on_later(item_id: String, palette: String = "", symbols: Variant = null) -> bool:
+	return _put_on(item_id, palette, symbols, true)
 
 
 ## Take one thing off by its id. Returns whether this character wore it.
@@ -942,12 +943,16 @@ func is_wearing(item_id: String) -> bool:
 	return definition != null and definition.worn.any(func(e: Dictionary) -> bool: return String(e.get("item", "")) == item_id)
 
 
-func _put_on(item_id: String, palette: String, later: bool) -> bool:
+func _put_on(item_id: String, palette: String, symbols: Variant, later: bool) -> bool:
 	var it := game_file.item(item_id) if game_file != null else null
 	if definition == null or it == null or it.slot != GarmentItem.CLOTHES:
 		push_error("no '%s' to wear" % item_id)
 		return false
-	var entry := {"item": item_id, "palette": palette if it.has_palette(palette) else it.first_palette()}
+	var wanted: Variant = symbols
+	for e: Dictionary in definition.worn:
+		if wanted == null and String(e.get("item", "")) == item_id:
+			wanted = e.get("symbols")                      # its own stay
+	var entry := ClothSymbols.entry(item_id, palette if it.has_palette(palette) else it.first_palette(), wanted)
 	var worn: Array = []
 	for e: Dictionary in definition.worn:
 		var other := game_file.item(String(e.get("item", "")))
