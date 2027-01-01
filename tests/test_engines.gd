@@ -112,7 +112,7 @@ static func run(t: TestReport) -> void:
 ## Engines in other objects: linked, saved, brought in, deleted, and run from the exported files as the game does it.
 static func run_linked(t: TestReport) -> void:
 	t.group("engines in objects (EngineMount)")
-	var game := GameFile.create_default()
+	var game := TestCar.game()
 	var from := GameFile.load_from("res://examples/Engines.chargame")
 	BringInDialog.bring_in(from, game, ["v8", "big_single"])
 	var car := game.item("car")

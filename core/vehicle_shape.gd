@@ -34,14 +34,14 @@ const BODY_KG := 60.0                                       ## a square meter of
 const CHOICES := {"frame": FRAMES, "ride": ["low", "usual", "high"], "front_tires": TIRES, "rear_tires": TIRES,
 	"back": ["closed", "bed", "flatbed"], "hood": ["shut", "scoop", "open"], "sides": ["plain", "hips"], "arches": ["body", "flared"],
 	"bumpers": ["slim", "heavy"], "face": ["slot", "bars", "wide"], "stripe": ["none", "band", "low", "hood"],
-	"exhaust": ["back", "sides", "stack"], "extra": ["none", "roll bar", "spoiler"]}
+	"exhaust": ["back", "sides", "stack"], "extra": ["none", "roll bar", "spoiler"], "hitch": ["none", "ball"]}
 const POINTS: Array[String] = ["nose", "hood", "cowl", "roof_front", "roof_back", "deck", "tail", "sill"]
 const HEAD := 1.38                      ## a sitting person's head over the seat, and a little air
 const LOW_HEAD := 1.32                  ## the same, leaning back
 const LEAN := 17.0                      ## how far a low seat leans back, in degrees
 const FLOOR := 0.04                     ## the floor over the middle of the frame
 const DEEP := 0.42                      ## how far in a wheel arch goes
-const MADE: Array[String] = ["parts", "pieces", "clips", "outlets", "spots", "blocks_size"]
+const MADE: Array[String] = ["parts", "pieces", "clips", "outlets", "spots", "blocks_size", "surfaces"]
 const OF_FRAME := "frame"               ## a part's "of": what it is written with
 const OF_BODY := "body"
 const WHEEL_NAMES: Array[String] = ["Wheel front left", "Wheel front right", "Wheel rear left", "Wheel rear right"]
@@ -52,6 +52,11 @@ const WHEEL_UP: Array[float] = [0.45, 0.4]
 const WHEEL_AHEAD: Array[float] = [0.245, 0.34]
 const WHEEL_WIDE := 0.167
 const WHEEL_TURNS := 1.3                ## degrees it turns for one of the front wheels'
+## A tow ball: how high its middle is over the ground, on every vehicle, so that one trailer goes on them all; how far behind the body;
+## and its size, a real one's (50 mm) and a little more, to be seen.
+const HITCH_UP := 0.45
+const HITCH_BACK := 0.22
+const HITCH_BALL := 0.035
 const DOOR_NAMES: Array[String] = ["Door left", "Door right"]
 const DOOR_CLIPS: Array[String] = ["Open left", "Open right"]          ## Openable: set_open(body, true, false, "left")
 const DOOR_OPENS := 65.0                ## degrees
@@ -70,7 +75,7 @@ const STOCK := {
 		"points": {"nose": [-0.5, 0.66], "hood": [-0.25, 0.75], "cowl": [-0.02, 0.8], "roof_front": [0.45, 1.68], "roof_back": [2.18, 1.68],
 			"deck": [2.43, 0.82], "tail": [2.5, 0.8], "sill": [0.0, -0.06]}},
 	"ute": {"frame": "small", "front_wheels": 80, "rear_wheels": 80, "front_tires": "knobby", "rear_tires": "knobby", "back": "bed", "arches": "flared",
-		"bumpers": "heavy", "face": "bars", "stripe": "band", "extra": "roll bar",
+		"bumpers": "heavy", "face": "bars", "stripe": "band", "extra": "roll bar", "hitch": "ball",
 		"points": {"nose": [-0.72, 0.71], "hood": [-0.2, 0.77], "cowl": [0.28, 0.8], "roof_front": [0.7, 1.67], "roof_back": [1.44, 1.67],
 			"deck": [1.6, 0.81], "tail": [3.23, 0.81], "sill": [0.0, -0.08]}},
 	"pony": {"frame": "medium", "ride": "low", "front_wheels": 80, "rear_wheels": 80, "rear_tires": "wide", "hood": "scoop", "sides": "hips",
@@ -82,7 +87,7 @@ const STOCK := {
 		"points": {"nose": [-1.15, 0.72], "hood": [0.0, 0.82], "cowl": [1.77, 0.89], "roof_front": [2.35, 1.47], "roof_back": [3.17, 1.47],
 			"deck": [3.83, 0.92], "tail": [5.15, 0.9], "sill": [0.0, -0.08]}},
 	"truck": {"frame": "large", "ride": "high", "front_wheels": 104, "rear_wheels": 104, "rear_tires": "wide knobby", "back": "flatbed", "arches": "flared",
-		"bumpers": "heavy", "face": "bars", "stripe": "band", "exhaust": "stack",
+		"bumpers": "heavy", "face": "bars", "stripe": "band", "exhaust": "stack", "hitch": "ball",
 		"points": {"nose": [-1.15, 0.76], "hood": [0.0, 0.84], "cowl": [0.37, 0.87], "roof_front": [0.61, 1.68], "roof_back": [1.71, 1.68],
 			"deck": [1.75, 0.86], "tail": [5.85, 0.9], "sill": [0.0, -0.2]}},
 }
@@ -253,6 +258,11 @@ static func hood_room(item: GarmentItem, engine: GarmentItem) -> float:
 	return least
 
 
+## Where the middle of a tow ball is, in meters and Godot's axes.
+static func hitch_of(values: Dictionary) -> Vector3:
+	return Vector3(0.0, HITCH_UP, settled(values)["tail"].x + HITCH_BACK - 0.5 * float(FRAME[values["frame"]]["base"]))
+
+
 ## How high the middle of the frame is over the ground, in meters.
 static func rail_of(values: Dictionary) -> float:
 	return 0.0025 * (float(values["front_wheels"]) + float(values["rear_wheels"])) + float(RIDE[values["ride"]])
@@ -383,6 +393,7 @@ func _make(item: GarmentItem) -> void:
 	var flat: bool = v["back"] == "flatbed"
 	ends_at = p["deck"].x + 0.02 if flat else p["tail"].x
 	it.clips.clear()
+	it.surfaces.clear()
 	arches = [[0.0, r[0], arch_radius(r[0])]]
 	if not flat:
 		arches.append([base, r[1], arch_radius(r[1])])
@@ -396,6 +407,7 @@ func _make(item: GarmentItem) -> void:
 	_body()
 	_doors()
 	_cabin()
+	_surfaces()
 	_dash()
 	_steering()
 	_front()
@@ -413,7 +425,7 @@ func _make(item: GarmentItem) -> void:
 			part["piece"] = key[1]
 		it.parts.append(part)
 	var tall := rail + maxf(p["roof_front"].y, p["roof_back"].y) + 0.05
-	it.blocks_size = ObjectShape.clean_size([ceili(2.0 * half), ceili(2.0 * maxf(p["tail"].x - 0.5 * base, 0.5 * base - p["nose"].x)), ceili(tall)])
+	it.blocks_size = ObjectShape.clean_size([ceili(2.0 * half), ceili(2.0 * maxf(p["tail"].x + (HITCH_BACK + 0.07 if v["hitch"] == "ball" else 0.0) - 0.5 * base, 0.5 * base - p["nose"].x)), ceili(tall)])
 
 
 ## A place in meters (x across, y up, s back from the front axle) in the item's units and axes. Its origin is on the ground, midway
@@ -551,6 +563,20 @@ func _frame() -> void:
 		var back := minf(base + 0.7, p["tail"].x - 0.05)       # behind the axle, and not out of a short tail
 		var ahead := maxf(base + 0.19, back - 0.4)
 		_box("tank", Vector3(0, rail + 0.03, 0.5 * (ahead + back)), Vector3(0.75, 0.22, back - ahead))
+	if v["hitch"] == "ball":
+		_hitch()
+
+
+## A tow ball on a plate behind the body: a bar out from the frame, and a plate down, or up, to the ball's height.
+func _hitch() -> void:
+	var s: float = p["tail"].x + HITCH_BACK
+	var from := rail - 0.03
+	var shelf := HITCH_UP - 0.075
+	_box("metal", Vector3(0, from, s - 0.29), Vector3(0.09, 0.07, 0.5))
+	_box("metal", Vector3(0, 0.5 * (from + shelf), s - 0.06), Vector3(0.13, absf(from - shelf) + 0.07, 0.05))
+	_box("metal", Vector3(0, shelf, s), Vector3(0.13, 0.03, 0.13))
+	_round(["bright"], Vector3(0, HITCH_UP, s), Vector3.UP, [[-0.06, 0.0], [-0.06, 0.018], [-0.03, 0.018], [-0.012, HITCH_BALL], [0.014, HITCH_BALL],
+		[HITCH_BALL, 0.0]], 6)
 
 
 ## Where the end of an engine's shaft comes, in meters.
@@ -1030,6 +1056,7 @@ func _cabin() -> void:
 	const EDGE := 0.09
 	var top := [roof[0] + Vector3(EDGE, 0.05, EDGE), roof[1] + Vector3(-EDGE, 0.05, EDGE), roof[2] + Vector3(-EDGE, 0.05, -EDGE), roof[3] + Vector3(EDGE, 0.05, -EDGE)]
 	_face("roof", top, Vector3.UP)
+	_surface(BoltedThings.ROOF, [Vector2(top[0].z, top[0].y), Vector2(top[3].z, top[3].y)], minf(top[1].x, top[2].x))
 	_face("inside", roof, Vector3.DOWN)
 	var post := 0.08 if v["sides"] == "hips" else 0.07
 	for side in 4:
@@ -1085,6 +1112,30 @@ func _cabin() -> void:
 					b = c
 				_face("glass", b.map(func(c: Vector3) -> Vector3: return c - out * 0.008), out)
 				_piece = ""
+
+
+## Where on it something can be bolted: its hood, and its back, the floor of a bed or the lid of a trunk (the roof, as it is made).
+func _surfaces() -> void:
+	var outside := func(name: String, from: float, to: float) -> void:
+		var at := _stations([from, to]).filter(func(s: float) -> bool: return s >= from - 0.001 and s <= to + 0.001)
+		_surface(name, at.map(func(s: float) -> Vector2: return Vector2(s, _on(_top, s))), at.map(func(s: float) -> float: return _ring(s)[2].x).min())
+	outside.call(BoltedThings.HOOD, p["nose"].x + 0.1, p["cowl"].x - 0.03)
+	match String(v["back"]):
+		"bed":
+			var bed: Array = _wells()[-1]
+			_surface(BoltedThings.BACK, [Vector2(bed[0], bed[3]), Vector2(bed[1], bed[3])], bed[2], true)
+		"flatbed":
+			var y := _flat_floor() + 0.06
+			_surface(BoltedThings.BACK, [Vector2(ends_at + 0.29, y), Vector2(p["tail"].x - 0.05, y)], half - 0.03, true)
+		"closed":
+			if p["tail"].x - p["deck"].x > 0.45:
+				outside.call(BoltedThings.BACK, p["deck"].x + 0.03, p["tail"].x - 0.12)
+
+
+## A line from front to back, (s, y), and half the width there.
+func _surface(name: String, line: Array, wide: float, walls: bool = false) -> void:
+	it.surfaces.append({"on": name, "line": PackedVector2Array(line.map(func(at: Vector2) -> Vector2: return Vector2(at.x - 0.5 * base, at.y))),
+		"half": wide, "walls": walls})
 
 
 ## Where the doors are along the sides: [from, to].
@@ -1313,11 +1364,15 @@ func _outlet(at: Vector3, way: String) -> void:
 	it.outlets.append(ItemPoints.clean_outlet({"kind": "exhaust", "on": "", "place": [_r(q.x), _r(q.y), _r(q.z)], "way": way}))
 
 
+func _flat_floor() -> float:
+	return maxf(rail + (bed_floor(v) if v["frame"] == "tiny" else 0.2), 2.0 * r[1] + 0.1)
+
+
 ## A truck's bed: its floor over the wheels, its sides as high as the outline's tail.
 func _flatbed() -> void:
 	var s0 := ends_at + 0.24
 	var s1: float = p["tail"].x
-	var y0 := maxf(rail + (bed_floor(v) if v["frame"] == "tiny" else 0.2), 2.0 * r[1] + 0.1)
+	var y0 := _flat_floor()
 	var y1: float = maxf(rail + p["tail"].y, y0 + 0.2)
 	var x := half + 0.02
 	var mid := 0.5 * (s0 + s1)
@@ -1401,6 +1456,8 @@ static func facts_of(item: GarmentItem) -> Dictionary:
 	var name := ObjectGlb.base_name(item.id)
 	var frame := {"file": name + "-frame", "size": values["frame"], "wheelbase": long, "body_at": [0.0, ObjectGlb._r(high), 0.0],
 		"clearance": ObjectGlb._r(high + at["sill"].y), "shaft": ObjectGlb._three(ObjectGlb.to_godot(ObjectShape.place_of(item.engines[0]))), "wheels": wheels}
+	if values["hitch"] == "ball":
+		frame["hitch"] = ObjectGlb._three(hitch_of(values))
 	var box := func(s0: float, s1: float, y0: float, y1: float, wide: float) -> Dictionary:
 		return {"middle": [0.0, ObjectGlb._r(0.5 * (y0 + y1)), ObjectGlb._r(0.5 * (s0 + s1 - long))], "size": [ObjectGlb._r(wide), ObjectGlb._r(y1 - y0), ObjectGlb._r(s1 - s0)]}
 	var half_wide: float = FRAME[values["frame"]]["half"]

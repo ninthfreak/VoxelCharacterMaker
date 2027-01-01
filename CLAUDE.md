@@ -172,7 +172,7 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   little wiggle room for making things viewable, but we should start with real-world scale." The scale is **128 pixels
   to a meter** (512 by 512 over 4 m; 1 pixel is 8 mm). `docs/TEXTURES.md` has it all, with the size of each thing
   drawn: read it before drawing one. No light, shadow or bevel is painted in: the game's shader lights them.
-- **Objects** (owner, 2026-12; SPEC.md section 7.10): things in the world that are not blocks (a phone, a car), each
+- **Objects** (owner, 2026-12; SPEC.md section 7.10): things in the world that are not blocks (a phone, a pump jack), each
   parts with color roles and palettes in a space 1 to 8 blocks each way, made on the Objects tab and exported as
   `objects/<id>.glb` and `.json` (`core/object_glb.gd`). An object is a `GarmentItem` of slot `object`; no Python
   twin. Its moving pieces (hinge, slide, spin about one of its three axes, nested) are made on the Pieces page and
@@ -184,7 +184,7 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (`runtime/openable.gd`, `Openable`): one rule for doors, fridges and hatches; do not add another. One with several, as a car's doors, has clips
   "Open left" and "Open right", and `Openable` is told which. A clip marked
   "Runs by itself" is kept going (`runtime/running.gd`, `Running`); an object is put in another of its palettes by
-  `runtime/object_palette.gd` (`ObjectPalette`), by the role in each material's extras, never by its name. A new game starts with a chair,
+  `runtime/object_palette.gd` (`ObjectPalette`), by the role in each material's extras, never by its name. A new game starts with a telephone, a chair,
   a door (1 by 2 blocks), two windows, and a ladder, a fuel drum, pipes and a pump jack (`core/starter_works.gd`); after a
   change to them, make `examples/Furniture.chargame` and `Works.chargame` again (`tools/furniture/make_game.gd`).
 - **No oak or walnut in the owner's first setting** (owner, 2026-12: "There is no oak or walnut in this world. Those can stay
@@ -243,10 +243,12 @@ hundred times the cost: "I don't want this kind of slip to happen again."
 - **Vehicles** (owner, 2026-12-31; SPEC.md section 7.17): body on frame; a few values and eight outline points (`GarmentItem.vehicle`) on an object, one rule
   makes the rest (`core/vehicle_shape.gd`, `VehicleShape`; its parts are of the kind "faces", never written to a file), as with engines. Wheels are always plain
   steelies. A change to how vehicles look is made in the rule, for every mix (`tests/test_vehicles.gd`), and `examples/Vehicles.chargame` made again if the
-  values change (`tools/vehicles/make_game.gd`). In the game, Godot's own `VehicleBody3D` (`runtime/road_vehicle.gd`; `tests/test_vehicle_drive.gd` drives the five). Made on
+  values change (`tools/vehicles/make_game.gd`). In the game, Godot's own `VehicleBody3D` (`runtime/road_vehicle.gd`; `tests/test_vehicle_drive.gd` drives all of them). Made on
   the Vehicles tab, the outline dragged by its dots. How people sit in
   them is one rule for every body and seat (`ObjectShape.sitting`); who is in one, and the driver's hands, is `runtime/cockpit.gd` (`Cockpit`), which has `runtime/object_crew.gd` (`ObjectCrew`) in
-  common with `MountedGun`. Four steps; three are built (not yet: a hitch and bolted-on things).
+  common with `MountedGun`. Objects are bolted on its hood, roof or bed,
+  linked and never copied, on the tab's Bolted on page (`core/bolted_things.gd`, `BoltedThings`; in the game `runtime/bolted_on.gd`, `BoltedOn`). **No gun of more than three barrels goes on a vehicle**, in an example,
+  a picture or a test either (owner, 2026-12-31).
 - **A normal written to a `.glb` goes through `ObjectGlb.level`**: a hair off straight up, Godot loads it pointing sideways.
 - **A game file is one game's** (owner, 2026-12): a `.chargame`, a ZIP of `game.json` and `animations/` (the clips),
   written with the lightest compression; the game's name is its file's name (SPEC.md section 7.1). It was called

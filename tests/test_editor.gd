@@ -105,13 +105,15 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 
 ## A new starter game file. Its first character (Elder) is the current one; the stand is put on the average body
 ## and the round head, as a part is tried on another body, so that the checks do not depend on who comes first.
-static func _fresh(ed: CharacterEditor) -> void:
+static func _fresh(ed: CharacterEditor, car: bool = false) -> void:
 	ed.cancel_pending()
 	ed.pose = Poses.REST
 	ed.shading = "smooth"
 	var game := GameFile.create_default()
 	for id in StarterLights.IDS:                         # no held items to start with: the checks make their own
 		game.remove_item(id)
+	if car:
+		game.add_item(TestCar.make())
 	game.dirty = false
 	ed._replace_game(game, "Test start")
 	ed.body_id = "male_average"

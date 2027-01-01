@@ -13,9 +13,10 @@ static func run(t: TestReport) -> void:
 	var game := GameFile.create_default()
 	var ids := game.item_ids_made_on(GarmentItem.OBJECT)
 	ids.sort()
-	t.check_equal(ids, ["car", "chair", "door", "fuel_drum", "ladder", "pipe", "pipe_corner",
+	t.check_equal(ids, ["chair", "door", "fuel_drum", "ladder", "pipe", "pipe_corner",
 		"pipe_valve", "pump_jack", "telephone", "window", "window_four_pane"] as Array[String],
-		"a new game has the starter objects: the car, the telephone, the furniture and the works")
+		"a new game has the starter objects: the telephone, the furniture and the works")
+	game.add_item(TestCar.make())
 	var car := game.item("car")
 	t.check(car.is_object() and not car.is_feature() and not car.is_block() and not car.is_held()
 		and car.blocks_size == [2, 4, 2] and car.palettes.size() == 2 and ObjectShape.parts_outside(car).is_empty(),
@@ -63,7 +64,7 @@ static func run(t: TestReport) -> void:
 	# written for the game: a .glb and a .json
 	var folder := ProjectSettings.globalize_path(OUT.path_join("objects"))
 	var report := ObjectGlb.export_all(game, folder)
-	t.check((report["written"] as Array).size() == ObjectShape.STARTERS.size() + 1 and FileAccess.file_exists(folder.path_join("single-cylinder.glb")) and (report["refused"] as Array).is_empty()
+	t.check((report["written"] as Array).size() == ObjectShape.STARTERS.size() + 2 and FileAccess.file_exists(folder.path_join("single-cylinder.glb")) and (report["refused"] as Array).is_empty()
 		and FileAccess.file_exists(folder.path_join("car.glb")) and FileAccess.file_exists(folder.path_join("car.json")),
 		"Export writes each object, and the pump jack's engine, as a .glb and a .json, named for its id", str(report["refused"]))
 	var doc := GLTFDocument.new()
@@ -486,7 +487,7 @@ static func _hose(t: TestReport) -> void:
 
 ## Keyed clips: an object's pieces moved over time.
 static func _clips(t: TestReport) -> void:
-	var car := ObjectShape.starter("car")
+	var car := TestCar.make()
 	var phone := ObjectShape.starter("telephone")
 	t.check(car.clips.size() == 2 and car.clips[0]["name"] == "Drive" and bool(car.clips[0]["loop"])
 		and (car.clips[0]["keys"] as Dictionary).size() == 4 and car.clips[1]["name"] == "Turn left"
@@ -538,7 +539,7 @@ static func _clips(t: TestReport) -> void:
 
 ## Spots: where a person stands to use an object or sits on it; how a body sits on a seat.
 static func _spots(t: TestReport) -> void:
-	var car := ObjectShape.starter("car")
+	var car := TestCar.make()
 	t.check(car.spots.size() == 3 and car.spots[0]["name"] == "Driver" and car.spots[0]["kind"] == ObjectShape.SEAT
 		and car.spots[2]["kind"] == ObjectShape.STAND and ObjectShape.starter("telephone").spots.size() == 1,
 		"the car has a driver's and a passenger's seat and a spot at the driver's door; the telephone a caller's spot")
@@ -549,7 +550,7 @@ static func _spots(t: TestReport) -> void:
 		and ObjectShape.wrap_facing(720.0) == 0.0 and ObjectShape.clean_spot({})["name"] == "Spot",
 		"a spot read from a file is set right: a name fit for a node, a stand spot if the kind is unknown, a facing "
 		+ "from 0 up to 360", str(odd))
-	var messy := ObjectShape.starter("car")
+	var messy := TestCar.make()
 	messy.spots.append(ObjectShape.clean_spot({"name": "Front left wheel", "on": "Front left steering"}))
 	messy.spots.append(ObjectShape.clean_spot({"name": "shape", "on": "nowhere"}))
 	ObjectShape.tidy(messy)
@@ -597,7 +598,7 @@ static func _spots(t: TestReport) -> void:
 
 ## Moving pieces: what they are, how they are kept, and how they move.
 static func _pieces(t: TestReport) -> void:
-	var car := ObjectShape.starter("car")
+	var car := TestCar.make()
 	var tree := ObjectShape.piece_tree(car)
 	t.check(tree.size() == 6 and tree[2] == ["Front left steering", 0] and tree[3] == ["Front left wheel", 1]
 		and ObjectShape.parts_of(car, "Front left wheel").size() == 1 and ObjectShape.parts_of(car, "").size() == 3,
@@ -650,14 +651,14 @@ static func _clean(folder: String) -> void:
 
 static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("editor: Objects -- things in the world, made of parts, in a space of blocks")
-	TestEditor._fresh(ed)
+	TestEditor._fresh(ed, true)
 	ed.show_tab("Objects")
 	var tab := ed.objects
 	var stage := tab.view.item_stage
 	var rows: ItemList = tab._list._list
-	t.check(rows.item_count == ObjectShape.STARTERS.size() and rows.get_item_icon(0) != null and rows.get_item_text(0).contains("2 by 4 by 2 blocks")
+	t.check(rows.item_count == ObjectShape.STARTERS.size() + 1 and rows.get_item_icon(0) != null and rows.get_item_text(0).contains("2 by 4 by 2 blocks")
 		and tab.held.item() != null and tab.held.item().id == "car",
-		"the list has the starter objects, each with its picture and its size, and the first is shown",
+		"the list has the starter objects and the tests' car, each with its picture and its size, and the first is shown",
 		rows.get_item_text(0) if rows.item_count > 0 else "")
 	t.check(stage.object_blocks == Vector3i(2, 4, 2) and not stage.block_cell and stage.hand.is_empty()
 		and ed._who_pick.disabled,
@@ -703,7 +704,7 @@ static func run_tab(t: TestReport, ed: CharacterEditor) -> void:
 	var fresh := tab.held.item()
 	t.check(fresh != null and fresh.is_object() and fresh.blocks_size == [1, 1, 1] and fresh.parts.size() == 1
 		and fresh.roles.size() == 2, "New makes an object of one box, 1 block each way, in two roles")
-	t.check(rows.item_count == ObjectShape.STARTERS.size() + 1 and picture != null, "and it is in the list")
+	t.check(rows.item_count == ObjectShape.STARTERS.size() + 2 and picture != null, "and it is in the list")
 	_pieces_tab(t, ed)
 	_spots_tab(t, ed)
 	_hands_tab(t, ed)

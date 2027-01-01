@@ -8,7 +8,7 @@ extends RefCounted
 
 static func run(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("editor: a name typed, then undone")
-	TestEditor._fresh(ed)
+	TestEditor._fresh(ed, true)
 	ed.show_tab("Character")
 	var who := ed.preview
 	who.show_section("Who")

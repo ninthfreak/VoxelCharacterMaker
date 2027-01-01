@@ -92,24 +92,33 @@ static func bring_in(from_game: GameFile, into: GameFile, ids: Array[String]) ->
 	for id in ids:
 		_bring(from_game, into, id, now)
 	for id in ids:
-		var it := from_game.item(id)
-		for i in it.engines.size() if it != null else 0:
-			var engine := String(it.engines[i]["engine"])
-			if engine.is_empty():
-				continue
-			if not now.has(engine):
-				var whole := _whole(from_game.item(engine), from_game)
-				for here in into.item_ids_made_on(GarmentItem.ENGINE):
-					if not now.has(engine) and _whole(into.item(here), into) == whole:
-						now[engine] = here
-				if not now.has(engine):
-					_bring(from_game, into, engine, now)
-			into.item(now[id]).engines[i]["engine"] = now[engine]
+		_link(from_game, into, id, now)
 	var out: Array[String] = []
 	for id in ids:
 		if now.has(id):
 			out.append(String(now[id]))
 	return out
+
+
+## Bring what an item just brought has in it or on it, linked: its engines, the things bolted on it, and theirs.
+static func _link(from_game: GameFile, into: GameFile, id: String, now: Dictionary) -> void:
+	if from_game.item(id) == null:
+		return
+	var links := from_game.item(id).links()
+	for i in links.size():
+		var other := String(links[i][0][links[i][1]])
+		if other.is_empty():
+			continue
+		if not now.has(other):
+			var whole := _whole(from_game.item(other), from_game)
+			for here in into.item_ids_made_on(from_game.item(other).made_on()):
+				if not now.has(other) and _whole(into.item(here), into) == whole:
+					now[other] = here
+			if not now.has(other):
+				_bring(from_game, into, other, now)
+				_link(from_game, into, other, now)
+		var mine: Array = into.item(now[id]).links()[i]
+		mine[0][mine[1]] = now[other]
 
 
 static func _bring(from_game: GameFile, into: GameFile, id: String, now: Dictionary) -> void:
@@ -120,12 +129,12 @@ static func _bring(from_game: GameFile, into: GameFile, id: String, now: Diction
 	into.add_item(it.duplicate_as(now[id], _free_name(into, it)))
 
 
-## The engines that come with an object, for its row.
+## The engines, and the things bolted on, that come with an object, for its row.
 func _with(it: GarmentItem) -> String:
 	var names := {}
-	for place: Dictionary in it.engines:
-		if from.item(String(place["engine"])) != null:
-			names[from.item(String(place["engine"])).name] = true
+	for link: Array in it.links():
+		if from.item(String(link[0][link[1]])) != null:
+			names[from.item(String(link[0][link[1]])).name] = true
 	return "" if names.is_empty() else "   (with %s)" % ", ".join(names.keys())
 
 

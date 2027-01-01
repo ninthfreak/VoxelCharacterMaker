@@ -60,9 +60,9 @@ const SPOT_NAME := "Spot"
 const FACING_STEP := 15.0                       ## a facing dragged in the view goes by this many degrees
 
 ## The starter objects: id -> name. A new game starts with these, to start from and to see what an object is.
-const STARTERS: Array[String] = ["telephone", "car", "chair", "door", "window", "window_four_pane", "ladder", "fuel_drum",
+const STARTERS: Array[String] = ["telephone", "chair", "door", "window", "window_four_pane", "ladder", "fuel_drum",
 	"pipe", "pipe_corner", "pipe_valve", "pump_jack"]
-const STARTER_NAMES := {"telephone": "Telephone", "car": "Car", "chair": "Chair", "door": "Door", "window": "Window",
+const STARTER_NAMES := {"telephone": "Telephone", "chair": "Chair", "door": "Door", "window": "Window",
 	"window_four_pane": "Window, four panes"}
 ## The palettes the starter furniture shares, so that a room of it can match: the wood of each. Oak is first by name too, so
 ## it is the one shown first.
@@ -143,46 +143,6 @@ static func starter(id: String) -> GarmentItem:
 			# a number dialed: the dial turned clockwise, seen from above (the left-hand way about up), and back
 			it.clips = [ObjectClips.clean_clip({"name": "Dial", "length": 1.5,
 				"keys": {"Dial": [[0.0, 0.0], [0.5, -270.0], [1.5, 0.0]]}})]
-		"car":                          # a small car, 2 blocks across, 4 long and 2 tall, its front at -y
-			it.blocks_size = [2, 4, 2]
-			it.roles = ["paint", "glass", "tire"]
-			it.palettes = {"red": {"paint": "red 2", "glass": "blue 5", "tire": "warm gray 1"},
-				"blue": {"paint": "blue 3", "glass": "blue 5", "tire": "warm gray 1"}}
-			it.parts = [_part("box", "paint", [0.0, 0.0, 14.0], [40.0, 88.0, 14.0]),
-				_part("box", "glass", [0.0, 6.0, 32.5], [36.0, 40.0, 23.0]),     # tall: a seated person's head is big
-				_part("box", "paint", [0.0, 6.0, 44.5], [37.0, 41.0, 1.0])]
-			# each wheel spins about the car's across; a front wheel spins on a steering hinge, which turns it about
-			# up, 30 degrees each way
-			for y in [-28.0, 28.0]:
-				for x in [-20.0, 20.0]:
-					var front: bool = y < 0.0
-					var side := "left" if x > 0.0 else "right"        # +x is the object's left (SPEC.md section 2)
-					var wheel := "%s %s wheel" % ["Front" if front else "Back", side]
-					it.parts.append(_part("cylinder", "tire", [x, y, 7.0], [14.0, 14.0, 6.0], [0.0, 90.0, 0.0], 12))
-					it.parts[-1]["piece"] = wheel
-					var on := ""
-					if front:
-						on = "Front %s steering" % side
-						var steer := _piece(on, "", [x, y, 7.0], HINGE, "up")
-						steer["low"] = -30.0
-						steer["high"] = 30.0
-						it.pieces.append(steer)
-					it.pieces.append(_piece(wheel, on, [x, y, 7.0], SPIN, "across"))
-			# the driver on the car's left (+x), the passenger beside, and where the driver stands to get in
-			it.spots = [_spot("Driver", SEAT, "", [9.0, 4.0, 9.0], 0.0),
-				_spot("Passenger", SEAT, "", [-9.0, 4.0, 9.0], 0.0),
-				_spot("Driver door", STAND, "", [32.0, 4.0, 0.0], 270.0)]
-			# driving forward: each wheel a whole turn a second, its top going to the front (-y), the right-hand way
-			# about across; turning left: the front wheels steered to the car's left (+x), held, and back
-			var drive := {}
-			var steer := {}
-			for piece in it.pieces:
-				if String(piece["motion"]) == SPIN:
-					drive[piece["name"]] = [[0.0, 0.0], [1.0, 360.0]]
-				else:
-					steer[piece["name"]] = [[0.0, 0.0], [0.5, 30.0], [1.5, 30.0], [2.0, 0.0]]
-			it.clips = [ObjectClips.clean_clip({"name": "Drive", "length": 1.0, "loop": true, "keys": drive}),
-				ObjectClips.clean_clip({"name": "Turn left", "length": 2.0, "keys": steer})]
 		"chair":                        # a real one's size: its seat 45 cm high (the table's 75 suits it), 87 cm in all
 			_woods(it, "wood", {})
 			add_skins(it)

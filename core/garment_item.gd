@@ -173,6 +173,15 @@ var engine: Dictionary = {}
 var engines: Array = []
 ## A vehicle's values (VehicleShape), from which an object that is one has all the rest made but the engine in its mount; {} for any other.
 var vehicle: Dictionary = {}
+## What is bolted on a vehicle: each {"object": its id, "palette", "on", "at", "facing"} (BoltedThings.clean). Linked, as an engine is.
+var bolted: Array = []
+## Where on a vehicle something can stand (BoltedThings.surface): made with the rest of it, never written to a file.
+var surfaces: Array = []
+
+
+## The items this one has in it or on it by their ids, not copied: each [the Dictionary that says so, its key for the id].
+func links() -> Array:
+	return engines.map(func(e: Dictionary) -> Array: return [e, "engine"]) + bolted.map(func(b: Dictionary) -> Array: return [b, "object"])
 
 
 static func create(p_id: String, p_name: String, p_category: String = "other") -> GarmentItem:
@@ -615,6 +624,8 @@ func to_json() -> Dictionary:
 	elif is_vehicle():                                   # and of a vehicle (VehicleShape), but for the engine in it
 		out["vehicle"] = vehicle.duplicate(true)
 		out["engines"] = engines.map(func(e: Dictionary) -> Dictionary: return {"engine": String(e["engine"]), "palette": String(e["palette"])})
+		if not bolted.is_empty():
+			out["bolted"] = bolted.map(BoltedThings.clean)
 	elif slot == HELD or slot == OBJECT or slot == BLOCK or is_parts_hat():   # (the game file writes a block by BlockShape)
 		var list: Array = []
 		for part in parts:
@@ -752,6 +763,7 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 		var linked: Variant = data.get("engines")
 		if linked is Array and not (linked as Array).is_empty() and linked[0] is Dictionary:
 			item.engines = [EngineShape.clean_place(linked[0])]
+		item.bolted = BoltedThings.clean_all(data.get("bolted"))                     # version 58
 		VehicleShape.build(item)
 		return item
 	if p_slot == OBJECT:
