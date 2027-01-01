@@ -7549,3 +7549,11 @@ Step 2 of `docs/SYMBOLS_AND_CATALOG.md`; SPEC.md 7.7b. File version 64. `tests/t
 - Done with real clicks on a copy of Diesel_world: both asked, Cancel and the other button each.
 - Cost: 10 to 15 ms at a save, to see whether another editor saved; under 1 ms at a delete. Nothing runs each frame.
 - Left: two editors' changes are not merged, only asked about.
+
+## Symbols in policies (2027-01-01)
+
+Step 3 of `docs/SYMBOLS_AND_CATALOG.md`; SPEC.md 7.7b. File version 65. `tests/test_cloth_symbols.gd`.
+
+- The same people: 1,600 rolled from the starter villager and Diesel_world's, before and after, are alike in everything, their reasons too.
+- Found: a saved outfit's own symbols were lost when a policy put it on. They come along now.
+- Weak spot, left: long hair covers a symbol on the back.

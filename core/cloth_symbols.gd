@@ -23,6 +23,9 @@ const WORDS := {BACK: "Back", POCKET: "Pocket", SHOULDER_L: "Left shoulder", SHO
 const ON := {BACK: ["upper_chest.L.B", "upper_chest.R.B", "lower_chest.L.B", "lower_chest.R.B"], POCKET: ["upper_chest.L.F"],
 	SHOULDER_L: ["shoulder.L", "upper_arm.L"], SHOULDER_R: ["shoulder.R", "upper_arm.R"]}
 const ROLE := "symbol"
+## What a policy sets for a place: "symbol." and the place (Catalog), a symbol's name or none. (So no symbol is called that.)
+const ASPECT := "symbol."
+const NONE := "none"
 ## The color a garment's symbols start in: light on dark cloth, dark on light.
 const LIGHT := "cool gray 4"
 const DARK := "warm gray 1"
@@ -56,6 +59,24 @@ static func entry(item_id: String, palette: String, symbols: Variant = null) -> 
 	if not some.is_empty():
 		out["symbols"] = some
 	return out
+
+
+## What somebody wears that has this place, as worn entries.
+static func worn_with(game: GameFile, c: CharacterDef, place: String) -> Array:
+	return c.worn.filter(func(e: Dictionary) -> bool:
+		var it := game.item(String(e["item"]))
+		return it != null and it.symbol_places.has(place))
+
+
+## Put a symbol, or NONE, in a place on all somebody wears that has it: a shirt and the jacket over it alike.
+static func give(game: GameFile, c: CharacterDef, place: String, icon: String) -> void:
+	for e: Dictionary in worn_with(game, c, place):
+		var all := clean(e.get("symbols"))
+		all.erase(place)
+		if icon != NONE:
+			all[place] = icon
+		e.erase("symbols")
+		e.merge(entry(e["item"], e["palette"], all), true)
 
 
 ## Of these symbols, those the garment has a place for. (Who wears it keeps the others: the garment may have it again.)

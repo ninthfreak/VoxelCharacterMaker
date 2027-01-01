@@ -5,8 +5,8 @@ that should populate in our Archetype Policies on creation. A system that catalo
 
 **Symbols on clothes are stenciled** (owner, 2026-12-31, from pictures of three styles).
 
-**Built so far:** step 1, the catalog (`core/catalog.gd`), and step 2, symbols on clothes (`core/cloth_symbols.gd`, `ClothSymbols`; SPEC.md 7.7b). Policies
-cannot set a symbol yet: that is step 3.
+**All three steps are built**: the catalog (`core/catalog.gd`), symbols on clothes (`core/cloth_symbols.gd`, `ClothSymbols`; SPEC.md 7.7b), and symbols in policies
+(2027-01-01).
 
 ## Symbols
 
@@ -37,11 +37,11 @@ each, or it is missing from one.
 | its choices, asked for each time | the symbols in this game now |
 | how a person is given it | a function |
 
-**Things advertise themselves** (the character's 21 are built; what each item gives comes with step 3). The character gives its fixed entries (the 21 there are). Each item gives its own: its palettes, and the symbol
-places it has. So:
+**Things advertise themselves.** The character gives its 21 entries, and there is one for each of the four symbol places. What the garments have decides what
+can be used: a place none of an archetype's clothes has is grayed out, and says so. Their palettes are on the Kit page, as before. So:
 
 - A new symbol is a choice in every policy at once.
-- A shirt given a pocket symbol adds "Symbol on the pocket" to the policies.
+- A shirt given a pocket place makes "Pocket symbol" usable in the policies of whoever wears it.
 - The tab, limits, targets and Claude's connection all read the one list.
 
 **What it does not do**: add a setting to policies there are already. A new thing shows as a row that is not ticked, and nobody's people
@@ -53,4 +53,13 @@ change until it is.
 |---|---|---|---|
 | 1, **done** | The catalog, with what there is today moved into it; the same people come out | Medium | High |
 | 2, **done** | Symbols on clothes: drawn, saved, set on the Clothes and Character tabs | Medium | High |
-| 3 | Symbols in policies, through the catalog | Low | High |
+| 3, **done** | Symbols in policies, through the catalog | Low | High |
+
+## Symbols in policies
+
+- **Four rows on the Kit page**, under the slots: back, pocket, left and right shoulder. Each lists the game's symbols with their pictures, and None.
+- **On everything worn that has the place**, a shirt and the jacket over it alike; in each one's palette, so a region's palettes color it.
+- **Rolled last**, after the kit. So a target can ask what is held; nothing can ask about a symbol. Limits count.
+- **An outfit's own symbols stay** where no policy says, and None takes one off.
+- **Why** says which policy it came from and what it is on, or that nothing they wear has the place.
+- **Left**: long hair covers a symbol on the back, as it would.

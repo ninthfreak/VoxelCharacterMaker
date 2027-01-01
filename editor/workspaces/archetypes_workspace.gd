@@ -29,11 +29,13 @@ extends Workspace
 ##
 ## The bar's Body and Head are not used here (everybody has their own) and are grayed out; Pose and Shading are.
 
+const SYMBOL_NAME_WIDTH := 184.0     ## the symbol rows' names: one width, so that their choices stand in a line
 const CROWD := 8                     ## how many people stand in a row, and in the view at the least
 const SIZES: Array[int] = [8, 16, 24]          ## how many can stand in the view: one, two or three rows
 const BODY := Catalog.BODY
 const FACE := Catalog.FACE
-const KIT := "Kit"
+const KIT := Catalog.KIT
+const SYMBOLS := "Symbols: each goes on all they wear that has a place for it."
 const LIMITS := "Limits"
 const WHO := "Who"
 const FACTS := "Facts"
@@ -65,6 +67,7 @@ var crowd_warnings: Array = []
 var rows := {}                       ## aspect -> ChoiceRow
 var who_page: TargetPage = null
 var kit: KitPage = null
+var symbols_note: Label = null
 var limits: LimitsPage = null
 var facts_page: FactsPage = null
 var why_page: WhyPage = null
@@ -234,6 +237,14 @@ func _build() -> void:
 	kit = KitPage.new()
 	kit.setup(self)
 	page(KIT).add_child(kit)
+	page(KIT).move_child(kit, 0)                             # what they wear, then what goes on it
+	symbols_note = Label.new()
+	symbols_note.text = SYMBOLS
+	symbols_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	page(KIT).add_child(symbols_note)
+	page(KIT).move_child(symbols_note, 1)
+	for place in ClothSymbols.PLACES:
+		(rows[ClothSymbols.ASPECT + place] as ChoiceRow).tick.custom_minimum_size.x = SYMBOL_NAME_WIDTH
 	note(page_head(LIMITS), "These count wherever the policy is in the list.")
 	limits = LimitsPage.new()
 	limits.setup(self)
@@ -414,7 +425,11 @@ func thing_words(thing: String) -> String:
 	return thing.trim_prefix("kit:").trim_prefix("fact:") if thing.contains(":") else label_of(thing)
 
 
-func came_words(thing: String, came: Variant) -> String:
+func came_words(thing: String, came: Variant, why: Dictionary = {}) -> String:
+	if why.has("on") and came != null:
+		if (why["on"] as Array).is_empty():
+			return "%s, but nothing they wear has a place for it" % choice_words(thing, came)
+		return "%s, on the %s" % [choice_words(thing, came), ", ".join(PackedStringArray(why["on"].map(func(id: String) -> String: return editor.game_file.item(id).name)))]
 	if came == null:
 		return "none" if thing.begins_with("fact:") else "as a new character has"
 	if thing.begins_with("fact:"):
@@ -473,6 +488,8 @@ func options(aspect: String, spec: Array) -> Array:
 		out.append({"value": choice["value"], "label": choice["label"]})
 		if choice.has("color"):
 			out[-1]["icon"] = EditorPanel.swatch(choice["color"])
+		elif choice.has("symbol"):
+			out[-1]["icon"] = editor.preview._symbol_picture(choice["symbol"])
 	for entry in spec:
 		var value: Variant = (entry as Array)[0]
 		var known := false
@@ -538,7 +555,7 @@ func _shown_for(aspect: String) -> Array:
 		for other in linked():
 			if by == null and other.people.has(aspect):
 				by = other
-	var why := "%s sets it." % by.name if by != null else "no policy sets it: everybody has what a new character has."
+	var why := "%s sets it." % by.name if by != null else String(Catalog.entry(aspect).get("unsaid", "no policy sets it: everybody has what a new character has."))
 	if by == null and aspect == Archetype.GENITALS:        # the one aspect with a rule of its own where nobody says
 		return [Archetype.GENITALS_UNSAID.duplicate(true), false, GENITALS_UNSAID]
 	if ranged(aspect):
@@ -967,6 +984,7 @@ static func _person_key(request: CharacterRequest) -> String:
 	if eyes == null and not w.first_eye_set_id().is_empty():
 		eyes = w.eye_set(w.first_eye_set_id())               # as the face is drawn (LowpolyAssembler)
 	parts.append(eyes.to_json() if eyes != null else null)
+	parts.append(ClothSymbols.key_of(request))
 	return var_to_str(parts)
 
 
@@ -1074,10 +1092,17 @@ func refresh() -> void:
 			continue
 		var shown := _shown_for(aspect)
 		var why := "Not ticked: %s" % String(shown[2])
-		if one.ranged:
+		var why_not := _why_not(aspect)
+		if not why_not.is_empty() and not shown[1]:          # (ticked already, it can still be unticked)
+			one.show_choices(options(aspect, shown[0]), shown[0], false, why_not, false)
+		elif one.ranged:
 			one.show_ranges(shown[0], shown[1], why)
 		else:
 			one.show_choices(options(aspect, shown[0]), shown[0], shown[1], why)
+	var nowhere: Array = ClothSymbols.PLACES.filter(func(place: String) -> bool:
+		return p != null and p.people.has(ClothSymbols.ASPECT + place) and not _why_not(ClothSymbols.ASPECT + place).is_empty())
+	symbols_note.text = SYMBOLS + ("" if nowhere.is_empty() else " Nothing in this archetype's kit has: %s." % ", ".join(
+		nowhere.map(func(place: String) -> String: return String(ClothSymbols.WORDS[place]).to_lower())))
 	who_page.show_target()
 	kit.show_kit()
 	limits.show_limits()
@@ -1085,6 +1110,12 @@ func refresh() -> void:
 	_fill_as()
 	_guard -= 1
 	_refresh_view_tools()
+
+
+## Why a thing can do nothing for this archetype's people, or "".
+func _why_not(aspect: String) -> String:
+	var e := Catalog.entry(aspect)
+	return e["why_not"].call(editor.game_file, kit_items(Archetype.WORN)) if e.has("why_not") else ""
 
 
 ## A page changed the chosen policy: one edit, and everything says what is so now.

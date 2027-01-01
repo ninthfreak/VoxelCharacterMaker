@@ -125,6 +125,7 @@ func _process(_delta: float) -> bool:
 		TestEditor.run(_report, _editor as CharacterEditor)
 		TestArchetypeEditor.run(_report, _editor as CharacterEditor)
 		TestClothSymbols.run_editor(_report, _editor as CharacterEditor)
+		TestClothSymbols.run_policies(_report, _editor as CharacterEditor)
 		TestWarnings.run_editor(_report, _editor as CharacterEditor)
 		TestAnimationsTab.run(_report, _editor as CharacterEditor)
 		TestNames.run(_report, _editor as CharacterEditor)

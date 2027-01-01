@@ -1374,7 +1374,9 @@ into the head), and one more skirt length (game file version 23):
 - **Paint, not a shape**: the garment's own polygons with a picture over their color; no triangle more, and no Python twin. One rule for every body
   (`ClothSymbols.frame`). On a cape, below its own hood.
 - **In the game**: `GameCharacter.put_on(id, palette, symbols)`; left out, those it has stay.
-- **Claude's connection**: an item's `symbols` (its places), and a worn entry's.
+- **In policies** (7.8b; version 65): a symbol for each place, `"symbol.back": [["arrow", 4]]`, or `none`. It goes on everything worn that has the place,
+  after the kit, over an outfit's own. Never asked by a target; limits count. On the Kit page, grayed out where no garment of the archetype has the place.
+- **Claude's connection**: an item's `symbols` (its places), a worn entry's, and a policy's.
 
 ### 7.8 Two ways to define a character: a person, an archetype (owner, 2026-12)
 
@@ -1455,7 +1457,7 @@ Directory." It replaced the groups under groups archetypes were until then. Buil
   (`GameFile.facts`); a kind may be in another (a city in a region), and the value given then gives the other.
 - **A policy** has a name, a target and settings, one or many: aspects of a person, kit slots, palettes, the mix of a fact, and
   limits. Its target asks about facts and about what is rolled before the thing it sets; all of it must hold. Order: facts, the
-  aspects (body, face, hair), the kit.
+  aspects (body, face, hair), the kit, the symbols on what is worn.
 - **An archetype** is an ordered list of links to policies. Policies are shared (owner: "Yes, share them"): one is kept once and
   linked in many. The top of the list wins, one setting at a time; what a policy does not say falls through; nothing (no
   hat) can be said. A link can be off. Limits (never, rare) do not compete: every one in force counts.
@@ -1468,8 +1470,7 @@ Directory." It replaced the groups under groups archetypes were until then. Buil
 - **The report** (`PersonRoll.roll`'s "why") says for each thing which policy won, which it beat and which limited it.
 - **Archetypes of before become policies** with the same odds and ids (`PersonRoll.from_archetypes`); the people of each number
   change once. Done when a file from before version 62 is opened.
-- **Next after this**: symbols on clothes (owner: "a big symbol on the back, or a small one on the pocket, or on one or both
-  shoulders"), from the signs' icons (7.12); a job then names its logo.
+- **A job's logo** is a symbol a policy sets for a place on the clothes (7.7b), in the city's palette.
 
 ### 7.9 Blocks (owner, 2026-12)
 
