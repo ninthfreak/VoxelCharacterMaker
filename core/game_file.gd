@@ -198,6 +198,14 @@ const CLIPS_IN := "animations/"
 const TEXTURES_IN := "textures/"
 ## The folder of a .chargame that holds the static sign's drawings (GameFile.sign_drawings).
 const SIGN_DRAWINGS_IN := "sign_drawings/"
+## The folder of a .chargame that is the game's, not the editor's: its maps (docs/SHARED_FILE.md). Never read into here;
+## a save copies it, byte for byte, from the file as it is on disk at that moment.
+const WORLD_IN := "world/"
+## What a save writes beside the file before it takes its place. The game has endings of its own.
+const PART := ".editor.part"
+const ASIDE := ".editor.old"
+## How often a save begins again when the other program saved while it was being written.
+const TRIES := 5
 ## The clips a new game starts with, and an older file opens with (they were the editor's own until version 31).
 const STARTER_CLIPS := "res://assets/lowpoly/animations"
 ## ZIPPacker's lightest compression (owner, 2026-12: "Lightest compression"): a third of the size for milliseconds.
@@ -281,6 +289,10 @@ var left_out: Array[String] = []
 ## and not yet saved is that file (the editor reopens it).
 var path: String = ""
 var on_disk: String = ""
+## Whether the file had something of the game's (WORLD_IN) when it was last opened or saved: then it must not go missing.
+var had_world := false
+## Called just before a save takes its place: the tests save as the other program there.
+var before_swap := Callable()
 var dirty: bool = false
 
 
@@ -894,6 +906,8 @@ func unique_item_id(base: String) -> String:
 
 func _unique(base: String, taken: Dictionary, fallback: String) -> String:
 	var stem := base.to_snake_case()
+	if not safe_id(stem):                            # "Jacket / coat": an id is a file's name too (safe_id), or opening drops it
+		stem = BlockMaterial.clean_id(stem).replace("-", "_")
 	if stem.is_empty():
 		stem = fallback
 	if not taken.has(stem):
@@ -2024,6 +2038,8 @@ static func load_from(p_path: String) -> GameFile:
 			w.textures[name.trim_prefix(TEXTURES_IN).get_basename()] = zip.read_file(name)
 		elif name.begins_with(SIGN_DRAWINGS_IN) and name.ends_with(".png"):
 			w.sign_drawings[name.trim_prefix(SIGN_DRAWINGS_IN).get_basename()] = zip.read_file(name)
+		elif name.begins_with(WORLD_IN):
+			w.had_world = true
 	zip.close()
 	w.path = p_path
 	w.on_disk = p_path
@@ -2053,6 +2069,10 @@ static func as_chargame(p_path: String) -> String:
 
 ## Save to `path`, or to a new path (".chargame" added if it has another ending). Returns "" on success, else the
 ## error. Written to a file beside it first, which then takes its place: a failed save leaves the last one whole.
+##
+## The file is shared with the game, whose part is WORLD_IN (docs/SHARED_FILE.md). It is copied from the file on disk now,
+## not as it was when opened, and if the file changes while this is written the save begins again. Saved to another
+## path, the maps come along; a file that holds maps of its own is not written over with others.
 func save_to(p_path: String = "") -> String:
 	var target := p_path if not p_path.is_empty() else path
 	if target.is_empty():
@@ -2062,31 +2082,109 @@ func save_to(p_path: String = "") -> String:
 	var data := to_json()
 	if String(data.get("format", "")) != FORMAT or not data.has("items"):
 		return "the game could not be written out whole, so nothing was saved (the file on disk is as it was)"
-	var part := target + ".part"
+	var text := JsonIO.to_text(data)
+	for i in TRIES:
+		var stamps := _stamps(target)
+		var world := _world_for(target)
+		if world.has("error"):
+			return world["error"]
+		var wrong := _write(target + PART, text, world["files"])
+		if not wrong.is_empty():
+			return wrong
+		if before_swap.is_valid():
+			before_swap.call()
+		if _stamps(target) != stamps:      # the other program saved: take its part as it is now
+			DirAccess.remove_absolute(target + PART)
+			continue
+		wrong = _swap(target + PART, target)
+		if not wrong.is_empty():
+			return wrong
+		path = target
+		on_disk = target
+		had_world = not world["files"].is_empty()
+		dirty = false
+		changed.emit()
+		return ""
+	return "%s kept changing while it was being saved. Nothing was saved; try again" % target.get_file()
+
+
+## What the files a save copies from hold, as a short text each: another one once anything in it has changed, "" for no
+## file. The one to be replaced is looked at last, so that as little time as can be is between that and the swap.
+func _stamps(target: String) -> Array[String]:
+	var out: Array[String] = []
+	for p in ([target] if _same_file(target, on_disk) else [on_disk, target]):
+		out.append(FileAccess.get_md5(p) if FileAccess.file_exists(p) else "")
+	return out
+
+
+static func _same_file(a: String, b: String) -> bool:
+	return ProjectSettings.globalize_path(a).simplify_path() == ProjectSettings.globalize_path(b).simplify_path()
+
+
+## The game's part, to go into a save to `target`: {"files": {name: bytes}}, or {"error": why there can be no save}.
+func _world_for(target: String) -> Dictionary:
+	var own := _same_file(target, on_disk) if not on_disk.is_empty() else false
+	if own and had_world and not FileAccess.file_exists(target):
+		return {"error": "%s is gone, and the game's maps were in it. Put it back; or Save As makes a new file, without the maps" % target.get_file()}
+	var there := _world_of(target)
+	if there.has("error"):
+		return there if own else {"files": {}}               # (not a ZIP: nothing of the game's to lose)
+	if own or not on_disk.ends_with("." + EXTENSION):
+		return there
+	var ours := _world_of(on_disk)
+	if ours.has("error") or ours["files"].is_empty():
+		return ours if ours.has("error") else there
+	if not there["files"].is_empty():
+		return {"error": "%s holds maps already, and so does this game. Save under another name" % target.get_file()}
+	return ours
+
+
+## The files under WORLD_IN of a .chargame on disk: {"files": {name: bytes}}, none if there is no such file; or {"error": why}.
+static func _world_of(p_path: String) -> Dictionary:
+	if not FileAccess.file_exists(p_path):
+		return {"files": {}}
+	var zip := ZIPReader.new()
+	if zip.open(p_path) != OK:
+		return {"error": "%s cannot be read, so the game's maps in it could not be kept. Nothing was saved" % p_path.get_file()}
+	var files := {}
+	for name in zip.get_files():
+		if name.begins_with(WORLD_IN) and not name.ends_with("/"):       # (a folder's own entry holds nothing)
+			files[name] = zip.read_file(name)
+			if (files[name] as PackedByteArray).is_empty():  # what ZIPReader gives for a damaged one
+				zip.close()
+				return {"error": "%s in %s is damaged or empty, and would be lost. Nothing was saved" % [name, p_path.get_file()]}
+	zip.close()
+	return {"files": files}
+
+
+func _write(part: String, text: String, world: Dictionary) -> String:
 	var zip := ZIPPacker.new()
 	zip.compression_level = COMPRESSION
 	if zip.open(part) != OK:
 		return "could not write %s" % part
-	_add(zip, GAME_JSON, JsonIO.to_text(data))
+	var ok := _add(zip, GAME_JSON, text.to_utf8_buffer())
 	var ids := clips.keys()
 	ids.sort()
 	for id in ids:
-		_add(zip, CLIPS_IN + String(id) + ".json", String(clips[id]))
+		ok = _add(zip, CLIPS_IN + String(id) + ".json", String(clips[id]).to_utf8_buffer()) and ok
+	for name in world:
+		ok = _add(zip, name, world[name]) and ok
 	zip.compression_level = ZIPPacker.COMPRESSION_NONE   # a PNG is deflated already: again only costs time
 	for key in used_textures():
-		zip.start_file(TEXTURES_IN + key + ".png")
-		zip.write_file(textures[key])
-		zip.close_file()
+		ok = _add(zip, TEXTURES_IN + key + ".png", textures[key]) and ok
 	for key in used_sign_drawings():
-		zip.start_file(SIGN_DRAWINGS_IN + key + ".png")
-		zip.write_file(sign_drawings[key])
-		zip.close_file()
-	if zip.close() != OK:
+		ok = _add(zip, SIGN_DRAWINGS_IN + key + ".png", sign_drawings[key]) and ok
+	if zip.close() != OK or not ok:
 		DirAccess.remove_absolute(part)
 		return "could not finish writing %s" % part
-	# the last save moved aside, not deleted, until the new one is in its place
-	var aside := target + ".old"
-	var had := FileAccess.file_exists(target)
+	return ""
+
+
+## Put a finished file in the place of the last one. In one step, so that the other program never finds none there;
+## on Windows, where this is not tried, the last one is moved aside until the new one is in its place.
+static func _swap(part: String, target: String) -> String:
+	var aside := target + ASIDE
+	var had := OS.get_name() == "Windows" and FileAccess.file_exists(target)
 	if had:
 		DirAccess.remove_absolute(aside)
 		if DirAccess.rename_absolute(target, aside) != OK:
@@ -2100,10 +2198,6 @@ func save_to(p_path: String = "") -> String:
 		return "could not put %s in place (error %d)" % [target.get_file(), err]
 	if had:
 		DirAccess.remove_absolute(aside)
-	path = target
-	on_disk = target
-	dirty = false
-	changed.emit()
 	return ""
 
 
@@ -2136,10 +2230,8 @@ func used_sign_drawings() -> Array[String]:
 	return out
 
 
-static func _add(zip: ZIPPacker, name: String, text: String) -> void:
-	zip.start_file(name)
-	zip.write_file(text.to_utf8_buffer())
-	zip.close_file()
+static func _add(zip: ZIPPacker, name: String, bytes: PackedByteArray) -> bool:
+	return zip.start_file(name) == OK and zip.write_file(bytes) == OK and zip.close_file() == OK
 
 
 ## The serialized text, for the unsaved-changes check and the round-trip test.

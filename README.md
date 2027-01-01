@@ -45,7 +45,7 @@ against the Python corner by corner.
 | Glasses: round or square, thin or thick, lenses none, clear, tinted or solid, frame and lens colors, on the character | done |
 | Masks: a full face (flat, plain or hockey) or a First World War gas mask, a color, on the character | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
-| One game file per game, a `.chargame` (a ZIP of `game.json` and the game's clips; v31: saved characters, archetypes, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
+| One game file per game, a `.chargame` (a ZIP of `game.json`, the game's clips and, under `world/`, the game's own maps, kept as they are; v31: saved characters, archetypes, held items, layers) with exact round-trip | done; older files, with their facial hair and hair items and their named bodies, still open |
 | Held items: built from simple parts, held in a hand (a fist), carried at a hip or on the back, kept by saved characters | done (`core/held_item_shape.gd`) |
 | Editor: nine tabs (Clothes, Items, Character, Archetypes, Animations, Blocks, Objects, Engines, Misc); smooth shading by default, flat to choose | done |
 | Blocks for the game's world: a shape in a 1 m cell made of a few parts, on the Blocks tab; seventeen stock shapes, fourteen from PrismCraft; each exported as the `.glb` file the game reads. A block is a bare shape: the game puts a material on it where it places it | done (`core/block_shape.gd`, `core/block_glb.gd`; `docs/NOTES.md` 4zzzzx) |

@@ -258,6 +258,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   File > Bring in items copies items from another game's file and never replaces one that is here. The twelve held guns
   and the eight large ones are in `examples/Guns.chargame`: after a change to `guns.py`, `mounted.gd` or `cannons.gd` in
   `tools/guns/`, make it again (`tools/guns/make_game.gd`).
+- **The file is shared with the game** (owner, 2026-12-31): `world/` in a `.chargame` is the game's (its maps). A save copies it byte for byte from
+  disk, and refuses rather than lose it (`GameFile.save_to`; `docs/SHARED_FILE.md`). Maps point at ids: an id never changes once used.
 - `lowpoly/` reads the game's game file, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
   do not copy those tables into Python.
 - Before showing any generated mesh, run its geometry check and look at every part of it at full size.

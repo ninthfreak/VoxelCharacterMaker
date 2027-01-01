@@ -829,6 +829,7 @@ func _apply_snapshot(doc: String, snapshot: Dictionary) -> void:
 	restored.textures = game_file.textures           # every picture brought in stays; the materials name theirs
 	restored.sign_drawings = game_file.sign_drawings # the same for the static sign's drawings
 	restored.on_disk = game_file.on_disk
+	restored.had_world = game_file.had_world
 	restored.dirty = true
 	game_file = restored
 	_announce_game()
