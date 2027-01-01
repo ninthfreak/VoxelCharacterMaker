@@ -1,7 +1,7 @@
 # The file shared with the game: the editor's side
 
 The proposal is the game's `docs/shared-game-file.md` (ActionAdventureVoxel, 2026-12-31). This answers it. One `.chargame` holds a
-whole game: `world/` is the game's part, all the rest is the editor's.
+whole game: `world/` is the game's part, `people.json` (policies, archetypes, facts) is both's, all the rest is the editor's.
 
 ## In short
 
@@ -23,7 +23,7 @@ whole game: `world/` is the game's part, all the rest is the editor's.
 | Save As over a file that has maps, from a game with none | The maps there stay: that is how the two are first joined |
 | **Another editor** saved the file since it was opened here | The editor asks: save over it, save as a new file, or cancel (`GameFile.NEWER`) |
 
-- "Another editor" is told by what is in `game.json` and `animations/`, so a save by the game never asks. Claude's connection cannot
+- "Another editor" is told by what is in `game.json` and `animations/`, so a save by the game never asks (but see `people.json`, below). Claude's connection cannot
   save over it: it is told to send the person to File > Save. An editor from before 2027-01 does not ask.
 - It writes `<file>.editor.part` beside it, then swaps in one step. (On Windows, not tried, it uses `<file>.editor.old` too.)
 - "Changed" is judged by the whole file's MD5, not its time: Godot's file times are whole seconds.
@@ -40,6 +40,45 @@ whole game: `world/` is the game's part, all the rest is the editor's.
 - Between the last look at the file and the swap there is a moment (about 20 ms at 13 MB, the time it takes to read it) when a save
   by the game would be lost. A lock file would close it. Not worth it for one person with two programs.
 - Folders with nothing in them are not kept.
+
+## Policies, archetypes and facts: both save them (`people.json`)
+
+The owner, 2027-01: "There is one thing I'm going to be having both you and the game save, the archetype policies." Since version 69 they
+are in a file of their own in the `.chargame`, and no longer in `game.json`:
+
+`{"format": "people", "version": 69, "policies": {id: ...}, "archetypes": {id: ...}, "facts": [...]}`, each as it was in `game.json`.
+
+**How two sides' changes go together** (`core/shared_people.gd`, `SharedPeople.merge`). Each program knows how they were when it last read them.
+
+| Since then | What happens |
+|---|---|
+| Only one side changed, added or deleted it | That is kept |
+| Both made the same change | Kept |
+| Both changed it, each its own way; or one deleted it | Nothing is saved, and the person picks, for that one |
+| One side deleted it, and something the other added needs it | It stays (a policy an archetype lists; the region a city is in) |
+
+"It" is one policy, one archetype (its name and its list), one kind of fact, or one value. Two changes inside one policy are not mixed.
+
+**What the game does**
+1. Copy `core/` and `runtime/` again: its copy reads files up to 58.
+2. Open the file with `GameFile.load_from(path)`, and keep that `GameFile`.
+3. Change `game_file.policies`, `archetypes` or `facts` (the calls: `add_policy`, `remove_policy`, `add_archetype`...). Nothing else of it is saved.
+4. Save with `game_file.save_people()`. "" is saved. `GameFile.CLASH`: nothing was; `game_file.clashes` lists
+   `{"key", "mark", "ours", "theirs"}` (`SharedPeople.words` and `differs` say it in words). Ask, and call again with `save_people({mark: true})`
+   to keep the file's, `false` for the game's own. If the file changed again meanwhile, it asks again.
+5. To see what the editor saved, call `game_file.take_in()`, as when its window comes to the front: true if something came in
+   (`game_file.took`). What clashes stays as it is, until a save.
+6. If it has an undo of its own, put what came in into the earlier steps too: `SharedPeople.carried`.
+7. Its own save of `world/` goes on copying every other file, `people.json` too.
+
+- `save_people` leaves every other file in the `.chargame` byte for byte as it was, and begins again if the editor saves meanwhile, as `save_to` does.
+- It refuses a file with no `people.json` (an older editor's: save it once in the editor), and one of a newer version, which an old
+  copy of the code would cut things out of.
+- Do not call it on another thread while the same `GameFile` is being changed or is building people.
+- Measured on a copy of Diesel_world (10 MB): `save_people` 0.14 s, a look for changes 0.01 s.
+- The editor looks when its window comes to the front, if the file has changed, and says what came in. Its undo never takes the game's changes
+  back out. Claude's connection cannot answer a clash: it is told to send the person to File > Save.
+- Checks: `tests/test_shared_people.gd`.
 
 ## Before something is deleted
 
@@ -60,7 +99,7 @@ deleted, and Ctrl+Z brings it back.
    `kerosene-lamp-hang` is no object: it is the held item `kerosene_lamp` and a way of placing it, `hang`.
 5. **"The nearest fact wins" can contradict itself.** A group says region North; a map in it says a city of the South. Ask with the city alone:
    the editor's roll takes the region from the city. So when a nearer fact is *in* another kind, drop the farther one of that kind.
-6. **The version is 68**, not 61 (64: symbols on clothes; 65: symbols in policies; 66: zips, buttons and pockets; 67: clothes worn open or closed; 68: versions of a garment; all 2027-01; nothing in `world/` changes).
+6. **The version is 69**, not 61 (64: symbols on clothes; 65: symbols in policies; 66: zips, buttons and pockets; 67: clothes worn open or closed; 68: versions of a garment; 69: `people.json`; all 2027-01; nothing in `world/` changes).
 7. **Backups** (a copy a day, the last 10) are not built here. They are the owner's to decide: they delete files.
 
 ## The six questions

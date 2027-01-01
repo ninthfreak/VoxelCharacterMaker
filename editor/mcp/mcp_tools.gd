@@ -1343,6 +1343,9 @@ func _save(args: Dictionary) -> Dictionary:
 	var err := editor.save_game(path)
 	if err == GameFile.NEWER:
 		return answer("Not saved: %s. Tell the person: File > Save in the editor asks them what to do." % err, true)
+	if err == GameFile.CLASH:
+		return answer("Not saved: %s (%s). Tell the person: File > Save in the editor asks them which to keep." % [err,
+			", ".join(editor.game_file.clashes.map(func(one: Dictionary) -> String: return SharedPeople.words(one["key"], one["ours"] if one["ours"] != null else one["theirs"])))], true)
 	if not err.is_empty():
 		return answer("Could not save: %s" % err, true)
 	return answer("Saved %s." % editor.game_file.path)

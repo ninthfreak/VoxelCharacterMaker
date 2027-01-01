@@ -7593,3 +7593,12 @@ SPEC.md 7.7d, step 2 of two. File version 68. `tests/test_versions.gd`.
   what has some.
 - A version other than the first is a copy of the item made as a figure is built (`GarmentItem.in_version`), never kept: figures are built on other threads.
 - Tried with real clicks on the Clothes, Character and Archetypes tabs.
+
+## Policies saved by the editor and the game (2027-01-01)
+
+docs/SHARED_FILE.md, `people.json`. File version 69. `tests/test_shared_people.gd`. Also since the last note: a clothing category "full body" (SPEC.md 7.2).
+
+- Found by the check with both programs: after the game's changes were taken in, our own unsaved change was counted as in the file, and the next save
+  dropped it. What the file has (`merge`'s "base") and what we have are now kept apart until a save.
+- Tried on a copy of Diesel_world: nothing in the file changed but where the three are kept.
+- Left: two changes inside one policy (its palettes here, its kit there) ask, and one side is lost: not mixed, on purpose.

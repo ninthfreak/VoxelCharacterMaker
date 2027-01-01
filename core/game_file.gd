@@ -193,6 +193,8 @@ extends RefCounted
 ##      set it ("open"). Nothing to change in an older file.
 ##  68  A garment may have "versions" (owner, 2027-01; GarmentItem.versions), {name: {"closing", "pockets"}}, beside its own, "version";
 ##      something worn, and a policy ("versions"), may say which. Nothing to change in an older file.
+##  69  Policies, archetypes and facts are in a file of their own, "people.json" (owner, 2027-01; SharedPeople), no longer in "game.json":
+##      the game saves them too. An older file has them in "game.json", and they are read from there.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -200,11 +202,13 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 68                 ## 68: versions of a garment; 67: clothes worn open or closed; 66: zips, buttons and pockets on clothes; 65: symbols in policies; 64: symbols on clothes; 63: materials' names; 62: archetypes of policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 69                 ## 69: people.json; 68: versions of a garment; 67: clothes worn open or closed; 66: zips, buttons and pockets on clothes; 65: symbols in policies; 64: symbols on clothes; 63: materials' names; 62: archetypes of policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
 const CLIPS_IN := "animations/"
+## The file with what the game saves too: policies, archetypes and facts (SharedPeople).
+const PEOPLE_JSON := "people.json"
 ## The folder of a .chargame that holds the block materials' pictures (GameFile.textures).
 const TEXTURES_IN := "textures/"
 ## The folder of a .chargame that holds the static sign's drawings (GameFile.sign_drawings).
@@ -218,6 +222,9 @@ const NEWER := "another editor has saved this file since it was opened here, and
 ## What a save writes beside the file before it takes its place. The game has endings of its own.
 const PART := ".editor.part"
 const ASIDE := ".editor.old"
+const PEOPLE_PART := ".people.part"  ## the same, of save_people
+## What a save answers when the same policy, archetype or fact was changed here and in the file, each its own way: `clashes` has which.
+const CLASH := "the same policy, archetype or fact was changed here and by the game, each its own way"
 ## How often a save begins again when the other program saved while it was being written.
 const TRIES := 5
 ## The clips a new game starts with, and an older file opens with (they were the editor's own until version 31).
@@ -307,6 +314,11 @@ var on_disk: String = ""
 var had_world := false
 ## What the editor's part of that file was then (_part_of): another, and a second editor has saved since.
 var had_part := ""
+## The policies, archetypes and facts as the file had them when last read or saved (SharedPeople.pieces); what a CLASH was about; and
+## what the last save or take_in took from the file (SharedPeople.merge, "took").
+var had_people: Dictionary = {}
+var clashes: Array = []
+var took: Dictionary = {}
 ## The ids of materials the game can have seen: in the file when it was opened or saved, or exported. They never change
 ## (rename_material). Not in the JSON.
 var settled_materials: Dictionary = {}
@@ -2134,6 +2146,14 @@ static func load_from(p_path: String) -> GameFile:
 		zip.close()
 		_last_error = "it has no %s, or it is not JSON" % GAME_JSON
 		return null
+	if zip.file_exists(PEOPLE_JSON):                 # version 69
+		var people := _people_in(zip)
+		if people.has("error"):
+			zip.close()
+			_last_error = people["error"]
+			return null
+		for section in SharedPeople.SECTIONS:
+			parsed[section] = people["people"][section]
 	var w := GameFile.from_json(parsed)
 	if w == null:
 		zip.close()
@@ -2161,6 +2181,7 @@ static func load_from(p_path: String) -> GameFile:
 	w.path = p_path
 	w.on_disk = p_path
 	w.had_part = part
+	w.had_people = SharedPeople.pieces(w.people())
 	w.settle_materials()
 	w.dirty = false
 	return w
@@ -2195,7 +2216,10 @@ static func as_chargame(p_path: String) -> String:
 ##
 ## If another editor has saved the file since it was opened here, nothing is saved (NEWER), unless `over` says so: this
 ## save would take the other's work out of it.
-func save_to(p_path: String = "", over: bool = false) -> String:
+##
+## Policies, archetypes and facts the game saved since are taken in (`took`). Where both changed the same one, nothing is saved (CLASH;
+## `clashes`), until `picks` says whose to keep (SharedPeople.merge).
+func save_to(p_path: String = "", over: bool = false, picks: Dictionary = {}) -> String:
 	var target := p_path if not p_path.is_empty() else path
 	if target.is_empty():
 		return "no path to save to"
@@ -2204,6 +2228,8 @@ func save_to(p_path: String = "", over: bool = false) -> String:
 	var data := to_json()
 	if String(data.get("format", "")) != FORMAT or not data.has("items"):
 		return "the game could not be written out whole, so nothing was saved (the file on disk is as it was)"
+	for section in SharedPeople.SECTIONS:                # in a file of their own
+		data.erase(section)
 	var text := JsonIO.to_text(data)
 	for i in TRIES:
 		var stamps := _stamps(target)
@@ -2212,7 +2238,10 @@ func save_to(p_path: String = "", over: bool = false) -> String:
 			return world["error"]
 		if not over and _same_file(target, on_disk) and changed_by_another():
 			return NEWER
-		var wrong := _write(target + PART, text, world["files"])
+		var together := _with_theirs(picks)
+		if together.has("error"):
+			return together["error"]
+		var wrong := _write(target + PART, text, _people_text(together["pieces"]), world["files"])
 		if not wrong.is_empty():
 			return wrong
 		var part := _part_of(target + PART)
@@ -2228,11 +2257,132 @@ func save_to(p_path: String = "", over: bool = false) -> String:
 		on_disk = target
 		had_world = not world["files"].is_empty()
 		had_part = part
+		_take(together, true)
 		settle_materials()
 		dirty = false
 		changed.emit()
 		return ""
 	return "%s kept changing while it was being saved. Nothing was saved; try again" % target.get_file()
+
+
+# ------------------------------------------------------------------- people --
+
+## The policies, archetypes and facts, as people.json has them.
+func people() -> Dictionary:
+	var out := {"policies": {}, "archetypes": archetypes.duplicate(true), "facts": facts.duplicate(true)}
+	for id in policies:
+		out["policies"][id] = (policies[id] as CharacterPolicy).to_json()
+	return out
+
+
+static func _people_text(pieces: Dictionary) -> String:
+	var data := SharedPeople.whole(pieces)
+	data["format"] = "people"
+	data["version"] = VERSION
+	return JsonIO.to_text(data)
+
+
+## A .chargame's people.json: {"people": {"policies", "archetypes", "facts"}}, or {"error": why not}.
+static func _people_in(zip: ZIPReader) -> Dictionary:
+	var data: Variant = JSON.parse_string(zip.read_file(PEOPLE_JSON).get_string_from_utf8())
+	if not data is Dictionary or not data.get("policies") is Dictionary or not data.get("archetypes") is Dictionary or not data.get("facts") is Array:
+		return {"error": "its %s (the policies) is damaged" % PEOPLE_JSON}
+	var version: Variant = data.get("version", 0)
+	if not (version is float or version is int) or int(version) > VERSION:
+		return {"error": "its policies were saved by a newer version (%s; this one reads up to %d)" % [version, VERSION]}
+	return {"people": data}
+
+
+## Ours and what the file this came from has now, together (SharedPeople.merge), or {"error"}. A file with none, or that is gone or was
+## never there, has nothing new.
+func _with_theirs(picks: Dictionary = {}) -> Dictionary:
+	clashes = []
+	var theirs := had_people
+	var zip := ZIPReader.new()
+	if on_disk.ends_with("." + EXTENSION) and FileAccess.file_exists(on_disk) and zip.open(on_disk) == OK:
+		if zip.file_exists(PEOPLE_JSON):
+			var found := _people_in(zip)
+			if found.has("error"):
+				zip.close()
+				return {"error": "%s: %s, and would be lost. Nothing was saved" % [on_disk.get_file(), found["error"]]}
+			theirs = SharedPeople.pieces(found["people"])
+		zip.close()
+	var out := SharedPeople.merge(had_people, SharedPeople.pieces(people()), theirs, picks)
+	if not out["clashes"].is_empty():
+		clashes = out["clashes"]
+		out["error"] = CLASH
+	return out
+
+
+## Go on from what was put together. `saved`: it is in the file now; else the file still has only theirs.
+func _take(together: Dictionary, saved: bool) -> void:
+	took = together["took"]
+	had_people = together["pieces"] if saved else together["base"]
+	if took.is_empty() and together["pieces"].keys() == SharedPeople.pieces(people()).keys():
+		return
+	var all := SharedPeople.whole(together["pieces"])
+	policies = CharacterPolicy.all_from_json(all["policies"])
+	archetypes = all["archetypes"]
+	facts = all["facts"]
+
+
+## Take in the policies, archetypes and facts the other program has saved since, all but those that clash with ours (`clashes`): those
+## stay ours until a save asks. Whether anything came in; `took` has what. A file that cannot be read now is left for a save to say.
+func take_in() -> bool:
+	var together := _with_theirs()
+	took = {}
+	if not together.has("pieces"):
+		return false
+	_take(together, false)
+	return not took.is_empty()
+
+
+## Save the policies, archetypes and facts alone, and leave everything else in the file as it is, byte for byte: how the game saves them
+## (docs/SHARED_FILE.md). "" on success, else the error; CLASH as save_to has it. What the editor saved since is taken in.
+func save_people(picks: Dictionary = {}) -> String:
+	if not on_disk.ends_with("." + EXTENSION) or not FileAccess.file_exists(on_disk):
+		return "there is no game file to save them in"
+	for i in TRIES:
+		var stamps := _stamps(on_disk)
+		var zip := ZIPReader.new()
+		if zip.open(on_disk) != OK:
+			return "%s cannot be read. Nothing was saved" % on_disk.get_file()
+		if not zip.file_exists(PEOPLE_JSON):
+			zip.close()
+			return "%s is from an older editor: save it once in Character Maker first" % on_disk.get_file()
+		var rest := {}
+		for name in zip.get_files():
+			if name != PEOPLE_JSON and not name.ends_with("/"):
+				rest[name] = zip.read_file(name)
+				if (rest[name] as PackedByteArray).is_empty():     # what ZIPReader gives for a damaged one
+					zip.close()
+					return "%s in %s is damaged or empty, and would be lost. Nothing was saved" % [name, on_disk.get_file()]
+		zip.close()
+		var together := _with_theirs(picks)
+		if together.has("error"):
+			return together["error"]
+		var part := on_disk + PEOPLE_PART
+		var packer := ZIPPacker.new()
+		packer.compression_level = COMPRESSION
+		if packer.open(part) != OK:
+			return "could not write %s" % part
+		var ok := _add(packer, PEOPLE_JSON, _people_text(together["pieces"]).to_utf8_buffer())
+		for name: String in rest:
+			packer.compression_level = ZIPPacker.COMPRESSION_NONE if name.ends_with(".png") else COMPRESSION
+			ok = _add(packer, name, rest[name]) and ok
+		if packer.close() != OK or not ok:
+			DirAccess.remove_absolute(part)
+			return "could not finish writing %s" % part
+		if before_swap.is_valid():
+			before_swap.call()
+		if _stamps(on_disk) != stamps:
+			DirAccess.remove_absolute(part)
+			continue
+		var wrong := _swap(part, on_disk)
+		if wrong.is_empty():
+			_take(together, true)
+		return wrong
+	return "%s kept changing while it was being saved. Nothing was saved; try again" % on_disk.get_file()
 
 
 ## Whether another editor has saved the file since it was opened or saved here. (The game's saves do not count: they
@@ -2345,12 +2495,13 @@ static func _world_of(p_path: String) -> Dictionary:
 	return {"files": files}
 
 
-func _write(part: String, text: String, world: Dictionary) -> String:
+func _write(part: String, text: String, people_text: String, world: Dictionary) -> String:
 	var zip := ZIPPacker.new()
 	zip.compression_level = COMPRESSION
 	if zip.open(part) != OK:
 		return "could not write %s" % part
 	var ok := _add(zip, GAME_JSON, text.to_utf8_buffer())
+	ok = _add(zip, PEOPLE_JSON, people_text.to_utf8_buffer()) and ok
 	var ids := clips.keys()
 	ids.sort()
 	for id in ids:
