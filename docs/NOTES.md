@@ -7508,3 +7508,7 @@ Weak spots:
 - Policies cannot be brought in from another game's file.
 - A list of more than about ten policies scrolls.
 - The mix a converted file has of its groups may hold steps the tab rounds to the nearest (0.5 shows as Rare).
+
+**Weak spot, unexplained (2026-12-31):** `tests/test_vehicle_drive.gd` failed once in about 20 runs, on a busy computer: "kei: they turn
+with it, to 3 cm", the driver's hands 59.9 cm from the wheel. Not the hands' blend onto the wheel: with that at nothing they are 14.5 cm
+off. Not seen again in 14 runs side by side.

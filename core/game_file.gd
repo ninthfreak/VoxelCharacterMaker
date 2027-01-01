@@ -182,6 +182,8 @@ extends RefCounted
 ##      target; "archetypes", id -> {"name", "links": [{"policy", "off"}]}, the top first; "facts", the kinds of thing the
 ##      game knows of a person (region, city, job). An older file's archetypes, groups under groups with rules, become
 ##      policies as it opens: the same ids and the same odds, but the person of a number is another person, once.
+##  63  A material's "name", what the editor shows (owner, 2026-12-31: "Fix material renaming"): its id stays as it is when it
+##      is renamed, as the game's maps point at it. An older file's materials are named as their ids.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -189,7 +191,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 62                 ## 62: archetypes of policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 63                 ## 63: materials' names; 62: archetypes of policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -291,6 +293,9 @@ var path: String = ""
 var on_disk: String = ""
 ## Whether the file had something of the game's (WORLD_IN) when it was last opened or saved: then it must not go missing.
 var had_world := false
+## The ids of materials the game can have seen: in the file when it was opened or saved, or exported. They never change
+## (rename_material). Not in the JSON.
+var settled_materials: Dictionary = {}
 ## Called just before a save takes its place: the tests save as the other program there.
 var before_swap := Callable()
 var dirty: bool = false
@@ -359,17 +364,65 @@ func material(material_id: String) -> BlockMaterial:
 	return materials.get(material_id) as BlockMaterial
 
 
-## A free material id from a name ("stone", "stone-2", ...).
+## The materials' ids, by the names they are shown with.
+func material_ids_by_name() -> Array[String]:
+	var out := material_ids()
+	out.sort_custom(func(a: String, b: String) -> bool: return material(a).name.naturalnocasecmp_to(material(b).name) < 0)
+	return out
+
+
+## The id of the material of this name, as a PNG's file name has it too ("Blue Tile" and "blue-tile" are one name); "" if none.
+func material_named(text: String) -> String:
+	var clean := BlockMaterial.clean_id(text)
+	for id in materials:
+		if BlockMaterial.clean_id(material(id).name) == clean:
+			return String(id)
+	return ""
+
+
+## A free material id from a name ("stone", "stone-2", ...), which is no other material's name either.
 func unique_material_id(base: String) -> String:
 	var clean := BlockMaterial.clean_id(base)
 	if clean.is_empty():
 		clean = "material"
-	if not materials.has(clean):
-		return clean
+	var out := clean
 	var n := 2
-	while materials.has("%s-%d" % [clean, n]):
+	while materials.has(out) or not material_named(out).is_empty():
+		out = "%s-%d" % [clean, n]
 		n += 1
-	return "%s-%d" % [clean, n]
+	return out
+
+
+## The materials there are now keep their ids from here on: the game can have them.
+func settle_materials() -> void:
+	for id in materials:
+		settled_materials[id] = true
+
+
+## Give a material another name. Its id stays, unless the game cannot have seen it yet (settled_materials): then it
+## follows the name, so that a new one is not "material" to the game forever. Returns "" or what is wrong with the name.
+func rename_material(id: String, text: String) -> String:
+	var m := material(id)
+	var name := text.strip_edges()
+	if m == null:
+		return "there is no such material"
+	if BlockMaterial.clean_id(name).is_empty():
+		return "a name needs a letter (a to z) or a digit"
+	var other := material_named(name)
+	if not other.is_empty() and other != id:
+		return "there is a material named %s already" % material(other).name
+	m.name = name
+	if not settled_materials.has(id) and BlockMaterial.clean_id(name) != id:
+		materials.erase(id)
+		m.name = ""                                          # (so that its own name is not in the way)
+		m.id = unique_material_id(name)
+		m.name = name
+		materials[m.id] = m
+		for piece in table:                                  # a table made of it follows
+			if table[piece] == id:
+				table[piece] = m.id
+	mark_dirty()
+	return ""
 
 
 # ---------------------------------------------------------------------------------------------- portraits ---
@@ -2003,6 +2056,7 @@ static func load_from(p_path: String) -> GameFile:
 			_last_error = "not a game file"
 			return null
 		old.clips = starter_clips()
+		old.settle_materials()
 		old.path = _free_path(as_chargame(p_path))     # never over a .chargame already made from it
 		old.on_disk = p_path
 		old.dirty = true
@@ -2043,6 +2097,7 @@ static func load_from(p_path: String) -> GameFile:
 	zip.close()
 	w.path = p_path
 	w.on_disk = p_path
+	w.settle_materials()
 	w.dirty = false
 	return w
 
@@ -2102,6 +2157,7 @@ func save_to(p_path: String = "") -> String:
 		path = target
 		on_disk = target
 		had_world = not world["files"].is_empty()
+		settle_materials()
 		dirty = false
 		changed.emit()
 		return ""

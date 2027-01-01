@@ -1494,8 +1494,10 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   the game's `materials.json` (its renderer plan): `world_size`, `uv_mode` world or object, `pass`, `variation`,
   `collides`. In the game file under `materials`, as `{id: {...}}`, with `color` or `texture` (the MD5 of the
   PNG; the PNG itself is in the ZIP's `textures/`, only those a material names). Game file version 33; a new
-  game, or an older file with no materials, is given the 43 starters (below). A material's id is its name, which
-  the game's placed blocks name: renaming one after the game uses it loses those.
+  game, or an older file with no materials, is given the 43 starters (below). **A material has a name and
+  an id** (owner, 2026-12-31; version 63): the name is what the editor shows and can change at any time; the id is what the
+  game's maps point at, its materials.json and pictures too, and stays. Only until the game file is saved or exported, when no map can
+  have it, does the id follow the name, so that a new one is not "material" forever (`GameFile.rename_material`). No two have one name.
 - **43 starter textures** (owner, 2026-12: "We need some starter textures for the game"; "Start with all 28"; then
   fifteen more, below), in every new game file (9.1 MB of it). The old voxel blocks'
   32x32 art was put in as starters, then taken out the same day: "I didn't want to reuse the old textures, even
@@ -1526,7 +1528,7 @@ fourteen of PrismCraft, the owner's block tool before this, whose conventions th
   pictures in by their file's name (`Stone.png` is stone): a material of that name has its picture replaced (its
   settings kept), any other name is added as a material. One undo step for all of them; a file that is not a
   square PNG of at most 1024, or whose name comes to the same as another's with it, is left out and said why. **Export PNGs...** writes every material's picture into a
-  chosen folder as `<id>.png`, to change in a paint program and bring back the same way (a flat color as a plain
+  chosen folder by its name (Blue Tile is `blue-tile.png`), to change in a paint program and bring back the same way (a flat color as a plain
   32 by 32 square). Edit those, not the game's `materials/`, which the next export writes over.
 - **Tried on in the editor, never kept on a block**: the Blocks tab's **Show on** draws the block and its
   neighbors in a material with a copy of the game's own projection (`editor/block_look.gd`: smoothed as the game smooths it; one picture laid
@@ -1976,7 +1978,7 @@ together, but maintain 4 legs as long as the shape is square. I'd want to be abl
   the game's own must lay the picture by UV for a table.
 - **In the editor**: the Misc tab's **Table** page. Click the floor to put a table, click a table to take that block
   away, and choose the three materials. The tables tried are not saved; the materials are (`GameFile.table`, file
-  version 46). A material renamed on the Blocks tab is renamed here too.
+  version 46). They are kept by id, so a material renamed on the Blocks tab stays.
 - **Export**: File > Export blocks and objects writes `table.json`, the three names.
 - **No Python twin**: a table is no part of a character.
 

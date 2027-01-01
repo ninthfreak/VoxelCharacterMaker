@@ -7,7 +7,7 @@ whole game: `world/` is the game's part, all the rest is the editor's.
 
 - **Agreed**, with the changes below.
 - **Step 2 is built**: a save keeps everything under `world/`, byte for byte, as it is on disk at that moment.
-- **One thing breaks maps today**: renaming a *material* in the editor changes its id. To be fixed before maps go in.
+- **Renaming a material is safe** since version 63: its id stays. Before, a rename changed it, and maps would have lost it.
 
 ## What a save does (`GameFile.save_to`)
 
@@ -40,14 +40,14 @@ whole game: `world/` is the game's part, all the rest is the editor's.
 
 ## Where we disagree
 
-1. **Material ids do change.** See question 3. Rule 6 needs a fix here.
+1. **Material ids did change**, against rule 6. Fixed here: see question 3.
 2. **Ids in `world/` should be spelled as in `game.json`.** The hyphens are only the exports' file names. See question 3.
 3. **The editor makes the file, not the game.** One with only `world/` has no `game.json`, and the editor cannot open it. (Save As over it works.)
 4. **`uses` needs two more lists**: `facts` (`{"city": ["coco"]}`), as the editor can delete a city; and `placed`, as
    `kerosene-lamp-hang` is no object: it is the held item `kerosene_lamp` and a way of placing it, `hang`.
 5. **"The nearest fact wins" can contradict itself.** A group says region North; a map in it says a city of the South. Ask with the city alone:
    the editor's roll takes the region from the city. So when a nearer fact is *in* another kind, drop the farther one of that kind.
-6. **The version is 62**, not 61.
+6. **The version is 63**, not 61.
 7. **Backups** (a copy a day, the last 10) are not built here. They are the owner's to decide: they delete files.
 
 ## The six questions
@@ -62,7 +62,7 @@ pictures in a folder of their own. So the game should copy every entry that is n
 | Kind | Spelling | Changes? |
 |---|---|---|
 | Blocks, objects, held items, clothes | `slab_half` | Never. A new name keeps the id |
-| Materials | `black-plastic-panel` | **Yes: the id is the name, so a rename changes it** |
+| Materials | `black-plastic-panel` | Never, once the file was saved or exported. It has a `name` of its own since version 63 |
 | Archetypes, policies | `office_worker` | Once: from "new_archetype" to the first name given |
 | Facts | `coco` | Never |
 | Characters | `traveler` | Never |
@@ -72,7 +72,7 @@ pictures in a folder of their own. So the game should copy every entry that is n
 - Blocks, objects, held items and clothes share one set of ids. Materials have their own: a block and a material may have the same.
 - Fixed with this: an item named "Jacket / coat" got the id `jacket_/_coat`, which was dropped when the file was next opened, and the
   item with it. Now `jacket_coat`.
-- To fix here: a material gets a name apart from its id, as the rest have.
+- In `materials.json`, a material's `"name"` is still its id. What the editor shows is `"name"` in `game.json`.
 
 **4. Is "casts" the name to build on?** No, it is gone. Since version 62 they are `archetypes` (`{id: {"name", "links"}}`), with `policies`
 and `facts` beside them. Files from before become that as they are opened. These names stay.

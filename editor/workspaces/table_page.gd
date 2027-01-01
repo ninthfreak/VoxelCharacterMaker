@@ -76,13 +76,13 @@ func refresh() -> void:
 		var menu: OptionButton = _menus[piece]
 		var now := String(w.table[piece])
 		menu.clear()
-		for id in w.material_ids():
+		for id in w.material_ids_by_name():
 			if w.portraits.has(id):                      # a portrait's picture is no material for a table
 				continue
 			var m := w.material(id)
 			var icon := (BlockLook.small(m, w).get("icon") as Texture2D) if m.is_texture() \
 				else EditorPanel.swatch(GameColors.color(m.color))
-			menu.add_icon_item(icon, id)
+			menu.add_icon_item(icon, m.name)
 			menu.set_item_metadata(menu.item_count - 1, id)
 			if id == now:
 				menu.select(menu.item_count - 1)

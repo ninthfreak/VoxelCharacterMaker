@@ -1121,16 +1121,17 @@ static func _misc_table(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.game_file.table["legs"] == "steel" and pg.tables[0].materials["legs"] == "steel"
 		and ed.history.undo_label() == "Set table legs to steel", "steel legs: saved, one undo step, shown")
 	ed.show_tab("Blocks")
+	ed.game_file.settle_materials()
 	ed.blocks.show_material("steel")
 	ed.blocks._materials.rename("Bright Steel")
 	ed.show_tab("Misc")
 	misc.refresh()
 	misc.rebuild()
-	t.check(ed.game_file.table["legs"] == "bright-steel" and pg._menus["legs"].text == "bright-steel"
-		and pg.tables[0].materials["legs"] == "bright-steel", "the material renamed on the Blocks tab: the table follows")
-	ed.game_file.materials.erase("bright-steel")
+	t.check(ed.game_file.table["legs"] == "steel" and pg._menus["legs"].text == "Bright Steel"
+		and pg.tables[0].materials["legs"] == "steel", "the material renamed on the Blocks tab: the table has it still, by its new name")
+	ed.game_file.materials.erase("steel")
 	misc.refresh()
-	t.check(pg._menus["legs"].text == "bright-steel (missing)" and pg._note.text.contains("bright-steel"),
+	t.check(pg._menus["legs"].text == "steel (missing)" and pg._note.text.contains("steel"),
 		"a material no longer there is said to be missing", pg._note.text)
 	ed.undo()
 	ed.undo()
