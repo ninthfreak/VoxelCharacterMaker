@@ -10,7 +10,7 @@ extends RefCounted
 ##   target    {"facts": {"job": ["miner", "guard"]}, "when": {"body_type": {"from": 51}}}: everything named must hold.
 ##             facts are the person's (PersonRoll); `when` asks what was rolled, as an archetype's rule does, and also
 ##             "hair": ["any:long"]. A target sees only what is settled before the thing the policy sets: facts, then
-##             Archetype.ASPECTS in order, then the kit. For anything earlier the policy is not in force.
+##             Catalog's in order, then the kit. For anything earlier the policy is not in force.
 ##   people    {aspect: what it can be}, as an archetype's
 ##   kit       slots, as an archetype's; a piece is {"item", "palettes"} or a saved outfit, {"outfit": name}. No pieces is
 ##             nothing: that is said, where a slot left out falls through to the next policy

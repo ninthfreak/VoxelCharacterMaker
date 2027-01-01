@@ -7517,3 +7517,16 @@ off. Not seen again in 14 runs side by side.
 
 The editor's bridge was set up by hand in a config file and spoke only the older MCP; the game's, made three weeks later by another session, had `--setup` and the newest. The owner: "Match the game's setup".
 Checked with the official MCP client (Python, 2.4.1) against the open editor, in 2026-07-28 and in 2025-11-25: the list, a picture, a character. Not checked with Claude Desktop itself: the container has none.
+
+## The catalog: what a policy can set, in one list (2026-12-31)
+
+`core/catalog.gd`. What a policy can set about a person was written in six places (the order and kinds, the giving, the tab's rows, its choices, a
+condition's ends, Claude's connection); each now asks the catalog. Checked against recordings made before: 1,400 people of seven
+archetypes, the 21 rows, their choices and the conditions are the same. Claude's list of hair words has the kinds ("any:long") first now.
+
+- A rolled person is handed over as a copy, which holds the character's fields and nothing else: an entry's `give` must set a field.
+- A roll takes 1.24 ms a person, from 1.04 (300 people, best of five, new game).
+- An entry's place in the list is when it is rolled, and a policy's target sees only what is before what it sets. New ones go last.
+
+Left: `McpTools.character_fields` still says what each field of a *saved* character can be, which is more than a policy can set (names, items, the
+parts of the hair); the two agree by asking the same lists (`GameColors`, `HairSettings`), not each other.

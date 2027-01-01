@@ -22,6 +22,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_kit(t, ed)
 	_limits(t, ed)                                          # goes on from what _kit made
 	_examples(t, ed)
+	_something_new(t, ed)
 
 
 # ------------------------------------------------------------------ hands ---
@@ -818,12 +819,12 @@ static func _limits(t: TestReport, ed: CharacterEditor) -> void:
 		return
 	var box: Dictionary = ws.limits.boxes[0]
 	t.check(_choose(ed, box["kind"], "is rare") and limit.limits[0].get("times") == Archetype.RULE_TIMES["rare"]
-		and (limit.limits[0]["not"] as Array).size() == ArchetypesWorkspace.FACIAL_STYLES.size() - 1 and not (limit.limits[0]["not"] as Array).has({}),
+		and (limit.limits[0]["not"] as Array).size() == Catalog.FACIAL_STYLES.size() - 1 and not (limit.limits[0]["not"] as Array).has({}),
 		"is rare, picked: every facial hair but None is named, a tenth as often", str(limit.limits[0]))
 	for step in [["is uncommon", "uncommon"], ["is less common", "less"], ["is never", ""]]:
 		var picked := _choose(ed, ws.limits.boxes[0]["kind"], step[0])
 		t.check(picked and limit.limits[0].get("times", 0.0) == Archetype.RULE_TIMES.get(step[1], 0.0) and ed.history.undo_label().contains(step[0]), "%s, picked" % step[0])
-	w.policy("north").people["facial_hair"] = [[{}, 4], [ArchetypesWorkspace.FACIAL_STYLES[6][1], 4]]
+	w.policy("north").people["facial_hair"] = [[{}, 4], [Catalog.FACIAL_STYLES[6][1], 4]]
 	var bearded := [0, 0]
 	for n in range(1, 401):
 		var who := w.roll("guard", n)
@@ -997,3 +998,48 @@ static func _kept_figures(t: TestReport, ed: CharacterEditor) -> void:
 		and ws.view.crowd[0].figure.polygons.size() == fresh.polygons.size(),
 		"an item some wear renamed: those are built again, and only those", "%s, wearing %s" % [built_again, wearing])
 
+
+## The catalog (Catalog): one entry put in, in one place, and it is everywhere a policy is made, limited, asked about, rolled and
+## told of. An editor of its own, started with the entry there; nothing of the entry is anywhere else.
+static func _something_new(t: TestReport, first: CharacterEditor) -> void:
+	t.group("the catalog: one new entry is everywhere")
+	var gives := func(c: CharacterDef, value: Variant, _own: Dictionary) -> void: c.eye_palette = value
+	var can_be := func(_game: GameFile, _library: LowpolyLibrary) -> Array:
+		return [{"value": "coin", "label": "A coin"}, {"value": "bean", "label": "A bean"}]
+	var nothing := func(_c: CharacterDef, _own: Dictionary) -> Variant: return "coin"
+	Catalog.add({"id": "lucky", "page": Catalog.BODY, "kind": Catalog.WORD, "name": "Lucky charm", "is": "What a person keeps in a pocket.",
+		"choices": can_be, "give": gives, "plain": nothing})
+	first.visible = false
+	var ed := TestEditor.make() as CharacterEditor
+	first.get_parent().add_child(ed)
+	TestEditor._fresh(ed)
+	ed.show_tab("Archetypes")
+	var ws := ed.archetypes
+	TestEditor._lay_out(ed)                                 # (its first frame has not come)
+	var made := _new_policy(ed, ws, "Charmed")
+	_click_page(ed, ws, Catalog.BODY)
+	var one: ChoiceRow = ws.rows.get("lucky")
+	t.check(made != null and made.name == "Charmed" and one != null and one.tick.text == "Lucky charm" and not one.tick.button_pressed,
+		"the tab has its row, by its name, not ticked: nobody changes until it is")
+	if made != null and one != null:
+		one.tick.button_pressed = true                       # (this window has had no frame to place its rows in, so not with the
+		                                                     # pointer: that is how every other row is ticked, above)
+		t.check(made.people.get("lucky") == [["coin", HowCommon.weight(HowCommon.USUAL)]], "ticked: the policy sets it", str(made.people))
+		made.people["lucky"] = [["bean", 4]]
+		var back := CharacterPolicy.from_json(made.id, JSON.parse_string(JSON.stringify(made.to_json())))
+		t.check(back.people.get("lucky") == [["bean", 4]], "a file keeps it", str(back.people))
+		t.check(ed.game_file.roll("villager", 7).eye_palette == "bean", "a rolled person is given it")
+		made.people.erase("lucky")
+		t.check(ed.game_file.roll("villager", 7).eye_palette.is_empty(), "not set: nobody has it")
+	t.check(TargetPage.condition_keys().has("lucky") and ws.choices_of("lucky").map(func(c: Dictionary) -> String: return c["label"]) == ["A coin", "A bean"],
+		"a limit and a target can name it, with its choices")
+	var told: Array = TestMcp._json(TestMcp._call(ed, "reference", {"topic": "archetypes"}))["aspects_in_the_order_rolled"]
+	t.check(told[-1]["aspect"] == "lucky" and told[-1]["words"] == ["coin", "bean"] and told[-1]["is"] == "What a person keeps in a pocket.",
+		"Claude's reference tells of it", str(told[-1]))
+	var odd := ed.mcp.tools.archetypes.check("", {"name": "Odd", "people": {"lucky": [["horseshoe", 4]]}})
+	t.check(odd.size() == 1 and odd[0].contains("coin") and ed.mcp.tools.archetypes.check("", {"name": "Even", "people": {"lucky": [["bean", 4]]}}).is_empty(),
+		"and a wrong choice from Claude is refused, a right one taken", str(odd))
+	ed.get_parent().remove_child(ed)
+	ed.free()
+	Catalog.take_out("lucky")
+	first.visible = true

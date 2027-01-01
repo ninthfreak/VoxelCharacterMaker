@@ -8,11 +8,11 @@ extends RefCounted
 ## It is also an archetype as files before version 62 held one: a group under a group, with rules. Such a file is read
 ## here and made into policies as it opens (PersonRoll.from_archetypes). Nothing makes one any more.
 ##
-## People. For each aspect of a person (ASPECTS, in the order they are rolled), what it can be:
+## People. For each aspect of a person (Catalog, in the order they are rolled), what it can be:
 ##     {"from": 60, "to": 100}        a number anywhere from one end to the other
 ##     [["pale", 3], ["tan", 1]]      one of these, each as common as its number
-## A choice is a value of the character's field of that name (a number for NUMBERS, where it can also be a range;
-## yes or no for SWITCHES; otherwise a word), or a set of the character's fields ({"mustache": "short"}; {} is no
+## A choice is a value of the character's field of that name (a number, where it can also be a range;
+## yes or no; otherwise a word), or a set of the character's fields ({"mustache": "short"}; {} is no
 ## facial hair, which is always a set). A hair choice is a style's name, the hair's values as a set, or every style of
 ## a kind ("any:long", "any:fancy": HairSettings.ANY), which share how common it is; a limit may name a kind too. An
 ## aspect nobody names keeps the value a new character has; but genitals, which are then the same as the body type
@@ -31,14 +31,6 @@ extends RefCounted
 ##
 ## It makes no shape, so it has no twin in lowpoly/ (as the scale has none).
 
-## The aspects of a person, in the order they are rolled. A rule's `when` names what was rolled before what it
-## changes.
-const ASPECTS: Array[String] = ["body_child", "body_short", "body_type", "body_build", "scale", "age_lines",
-	"muscle", "genitals", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_size", "long_lashes", "hair", "facial_hair",
-	"glasses", "mask", "lids", "mouth"]
-## The aspects that are numbers, and those that are yes or no; the rest are words, or sets of fields.
-const NUMBERS: Array[String] = ["body_type", "body_build", "scale", "eye_size"]
-const SWITCHES: Array[String] = ["body_child", "body_short", "long_lashes"]
 const HAIR := "hair"
 const FACIAL_HAIR := "facial_hair"
 ## How often the choices a rule names still happen, by the editor's word for it: rare a tenth as often, uncommon a
@@ -47,8 +39,6 @@ const FACIAL_HAIR := "facial_hair"
 ## may hold any number: one written short (0.33) is read as its step, and the editor shows any other as the nearest.
 const RULE_TIMES := {"rare": 0.1, "uncommon": 1.0 / 3.0, "less": 2.0 / 3.0}
 const RULE_TIMES_NEAR := 0.01        ## a "times" this near a step is that step
-## What a child never has (owner, 2026-12; LowpolyAssembler): the roll leaves these as a new character has them.
-const CHILD_HAS_NO: Array[String] = ["age_lines", FACIAL_HAIR]
 ## Genitals (LowpolySkin; the shape at the front of the bare body). A choice is a kind (masculine, feminine, none)
 ## or one of two that are settled as the person is rolled, from the body type rolled before: "body", the same as
 ## the body type, and "other", the kind the body type does not have. A rolled person holds a kind, never one of
@@ -350,32 +340,6 @@ static func _pick(odds: Array, rng: RandomNumberGenerator) -> Variant:
 	return (odds[odds.size() - 1] as Array)[0]
 
 
-## Give the character what an aspect came out as: a number, a yes or no, a stock hair style, a set of fields, or
-## the field of its name. Hair and facial hair start from none, so a set says only what there is.
-static func _give(c: CharacterDef, aspect: String, value: Variant, own: Dictionary = {}) -> void:
-	if value == null:
-		return
-	if NUMBERS.has(aspect):
-		c.set(aspect, int(value))
-	elif SWITCHES.has(aspect):
-		c.set(aspect, bool(value))
-	elif aspect == GENITALS:
-		c.genitals = genitals_given(String(value), c.body_type)
-	elif aspect == HAIR:
-		c.set_hair(HairSettings.style_values(String(value), own) if value is String else (value as Dictionary))
-		if value is Dictionary and (value as Dictionary).get("hair_tie") is String:
-			c.hair_tie = String((value as Dictionary)["hair_tie"])
-	elif value is Dictionary:
-		if aspect == FACIAL_HAIR:
-			for part in FacialHairSettings.PARTS:
-				c.set(part, FacialHairSettings.NONE)
-			c.beard_hang = 0
-		for key in (value as Dictionary).keys():
-			c.set(String(key), (value as Dictionary)[key])
-	else:
-		c.set(aspect, String(value))
-
-
 ## Whether every `when` holds for the character so far: a range for a number, a list of the values it may have, or
 ## the one value. A field the character has not is never as wanted.
 static func _holds(when: Dictionary, c: CharacterDef) -> bool:
@@ -420,7 +384,7 @@ static func _words(list: Array) -> Array:
 ## {aspect: spec}, the aspects there are and the specs that say something.
 static func _clean_people(raw: Dictionary) -> Dictionary:
 	var out := {}
-	for aspect in ASPECTS:
+	for aspect in Catalog.ids():
 		if raw.has(aspect):
 			var spec: Variant = _clean_spec(aspect, raw[aspect])
 			if spec != null:
@@ -431,7 +395,7 @@ static func _clean_people(raw: Dictionary) -> Dictionary:
 ## A range (for a number), or a list of choices with how common each is; null if it is neither.
 static func _clean_spec(aspect: String, raw: Variant) -> Variant:
 	if raw is Dictionary:
-		return _clean_range(raw) if NUMBERS.has(aspect) else null
+		return _clean_range(raw) if Catalog.is_number(aspect) else null
 	if not raw is Array:
 		return null
 	var out: Array = []
@@ -453,14 +417,14 @@ static func _clean_range(raw: Dictionary) -> Variant:
 
 ## A choice of the kind its aspect takes; null if it is not.
 static func _clean_choice(aspect: String, raw: Variant) -> Variant:
-	if NUMBERS.has(aspect):
+	if Catalog.is_number(aspect):
 		if raw is Dictionary:
 			return _clean_range(raw)
 		return int(roundf(float(raw))) if raw is int or raw is float else null
-	if SWITCHES.has(aspect):
+	if Catalog.is_switch(aspect):
 		return raw if raw is bool else null
 	if raw is String:
-		return raw if aspect != FACIAL_HAIR else null
+		return raw if Catalog.entry(aspect)["kind"] != Catalog.SET else null
 	if raw is Dictionary:
 		var out := {}
 		for key in (raw as Dictionary).keys():
@@ -503,7 +467,7 @@ static func _clean_rule(raw: Variant) -> Dictionary:
 				out["times"] = times
 			return out
 	var aspect: Variant = (raw as Dictionary).get("aspect")
-	if aspect is String and ASPECTS.has(aspect) and not NUMBERS.has(aspect):
+	if aspect is String and Catalog.has(aspect) and not Catalog.is_number(aspect):
 		for kind in ["only", "not"]:
 			if (raw as Dictionary).get(kind) is Array:
 				var named: Array = []

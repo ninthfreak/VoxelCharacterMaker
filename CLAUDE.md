@@ -128,6 +128,9 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   `Archetype.RULE_TIMES`). An archetype's or a policy's id is made from its first name and never changes after:
   the game asks for it. Claude's connection to the editor writes only what the tab can show
   (`editor/mcp/mcp_archetypes.gd`): what is added to archetypes is added to the tab and to it together.
+- **What a policy can set is one list, the catalog** (owner, 2026-12-31: "A system that catalogs/advertises parameters";
+  `core/catalog.gd`, `Catalog`): each thing's name, page, kind, choices and how a person gets it. The roll, the Archetypes tab, limits,
+  targets and Claude's connection ask it. Something new is one entry there, and never a list of these anywhere else.
 - A character also has a scale, a step from -2 to 2, 4% a step (`LowpolyAssembler.scale_of`). The rig draws the whole
   figure that much bigger or smaller; nothing is built differently, so it is not a rule and has no Python twin.
 - Clips are played by Godot's `AnimationTree` (`RigAnimator.tree`), one of them on some of the body over another if
