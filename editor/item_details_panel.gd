@@ -28,6 +28,8 @@ var _category: OptionButton = null
 var _layer: OptionButton = null
 var _hard: CheckBox = null
 var _symbols := {}                   ## place (ClothSymbols.PLACES) -> its box
+var _closing: OptionButton = null    ## how its front closes (ClothDetails.CLOSINGS)
+var _pockets := {}                   ## pocket (ClothDetails.POCKETS) -> its box
 var _palette: OptionButton = null
 
 const HARD_TIP := "Hard, like armor, a boot or a helmet: drawn flat, every polygon one shade with crisp edges, on " \
@@ -94,6 +96,29 @@ func _build() -> void:
 		commit("Make %s %s" % [it.name, "hard" if on else "soft"])
 		refresh())
 
+	_closing = labeled(_details, "Front", OptionButton.new()) as OptionButton
+	_closing.item_selected.connect(func(_i: int) -> void:
+		var it := item()
+		if is_guarded() or it == null or it.closing == option_value(_closing):
+			return
+		it.set_closing(option_value(_closing))
+		commit("Front of %s: %s" % [it.name, String(ClothDetails.CLOSING_WORDS[it.closing]).to_lower()])
+		refresh())
+
+	var pockets := labeled(_details, "Pockets", HBoxContainer.new()) as HBoxContainer
+	for pocket in ClothDetails.POCKETS:
+		var box := EditorPanel.clear_box(CheckBox.new())
+		box.text = ClothDetails.POCKET_WORDS[pocket]
+		box.toggled.connect(func(on: bool) -> void:
+			var it := item()
+			if is_guarded() or it == null:
+				return
+			it.set_pocket(pocket, on)
+			commit("%s %s pockets on %s" % ["Put" if on else "No", box.text.to_lower(), it.name])
+			refresh())
+		pockets.add_child(box)
+		_pockets[pocket] = box
+
 	var places := labeled(_details, "Symbol on", GridContainer.new()) as GridContainer
 	places.columns = 2
 	for place in ClothSymbols.PLACES:
@@ -147,8 +172,22 @@ func refresh() -> void:
 		_hard.disabled = it.is_held()                                  # always drawn flat: grayed out, says so
 		_hard.tooltip_text = HELD_FLAT_TIP if it.is_held() else HARD_TIP
 		_hard.set_pressed_no_signal(it.is_held() or it.edge_style == GarmentItem.EdgeStyle.HARD)
+		var clothes := it.made_on() == GarmentItem.CLOTHES
+		_closing.get_parent().visible = clothes
+		fill_options(_closing, ClothDetails.CLOSINGS, it.closing, ClothDetails.CLOSING_WORDS.values())
+		_closing.disabled = it.closing == ClothDetails.NONE and not ClothDetails.covers_closing(it)
+		_closing.tooltip_text = "%s does not cover the front of the body." % it.name if _closing.disabled \
+			else "Down the middle, from the collar or an open front to the crotch. Its color is the \"closing\" role on the Colors page."
+		for pocket in _pockets:
+			var box: CheckBox = _pockets[pocket]
+			box.get_parent().get_parent().visible = clothes
+			var on := it.pockets.has(pocket)
+			box.set_pressed_no_signal(on)
+			box.disabled = not on and not ClothDetails.covers(it, pocket)
+			box.tooltip_text = "%s does not cover the %s." % [it.name, box.text.to_lower()] if box.disabled \
+				else "One on each side, painted on. Their color is the \"pocket\" role on the Colors page."
 		var first: CheckBox = _symbols[ClothSymbols.BACK]
-		first.get_parent().get_parent().visible = it.made_on() == GarmentItem.CLOTHES
+		first.get_parent().get_parent().visible = clothes
 		for place in _symbols:
 			var box: CheckBox = _symbols[place]
 			var on := it.symbol_places.has(place)

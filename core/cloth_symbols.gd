@@ -142,6 +142,8 @@ static func put(f: LowpolyFigure, body: LowpolyLibrary.Body, req: CharacterReque
 				continue
 			var palette := String(e.get("palette", ""))
 			var s := frame(body, place)
+			if place == POCKET and it.pockets.has(ClothDetails.CHEST):
+				ClothDetails.on_pocket(body, s)
 			s.merge({"by": it.id, "place": place, "icon": symbols[place], "drawing": picture, "png": req.game_file.sign_drawings[picture],
 				"paint": CharacterRequest.role_tones(req, it.id, palette if it.has_palette(palette) else it.first_palette(), ROLE)[1]})
 			var number := f.symbols.size()

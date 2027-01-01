@@ -219,6 +219,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
 - **Symbols on clothes** (owner, 2026-12-31; SPEC.md section 7.7b): the static sign's icons, always stenciled. The garment says which places it has (back, pocket,
   left and right shoulder) and colors them by its role "symbol"; who wears it says which symbol. Something worn is made and copied with `ClothSymbols.entry`, never
   as an item and a palette alone: that loses its symbols. Policies set them by place ("symbol.back", on the Kit page), rolled after the kit. Paint, not a shape: no Python twin.
+- **Zips, buttons and pockets** (owner, 2027-01; SPEC.md section 7.7c): on the garment, never on who wears it (`core/cloth_details.gd`, `ClothDetails`), colored by its roles "closing" and
+  "pocket". Paint, as symbols are: drawn by the shader (`LowpolyRig`, `DETAILS`), one rule for every body, no Python twin.
 - **Portraits** (owner, 2026-12; SPEC.md section 7.13): a painted portrait of a saved character or a rolled person,
   one 256 pixel picture, kept as a block: the picture panel stock shape with the picture as its own material. One
   renderer, a runtime piece the editor calls (`runtime/portrait.gd`, `portrait_paint.gdshader`); its arm poses are

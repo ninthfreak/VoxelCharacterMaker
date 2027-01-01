@@ -1108,7 +1108,8 @@ column halfway between the neck and the chest's edge, so they fit every body. Wo
 the same idea as the dress.
 
 Hand-placed voxel edits: allowed on special types; ordinary parametric garments stay purely parametric (hand edits
-would stop them fitting other bodies). Decals (buttons, emblems) are deferred; thin trim bands cover most of it.
+would stop them fitting other bodies). Zips, buttons, pockets (7.7c) and symbols (7.7b) are
+painted on; thin trim bands cover the rest.
 
 ### 7.5 Held items (owner, 2026-11)
 
@@ -1377,6 +1378,20 @@ into the head), and one more skirt length (game file version 23):
 - **In policies** (7.8b; version 65): a symbol for each place, `"symbol.back": [["arrow", 4]]`, or `none`. It goes on everything worn that has the place,
   after the kit, over an outfit's own. Never asked by a target; limits count. On the Kit page, grayed out where no garment of the archetype has the place.
 - **Claude's connection**: an item's `symbols` (its places), a worn entry's, and a policy's.
+
+### 7.7c Zips, buttons and pockets (owner, 2027-01-01)
+
+For a workman's coveralls, the first of the stock clothes for the owner's first game; for any garment. `core/cloth_details.gd`, `ClothDetails`; file version 66.
+
+- **The garment has them**: `closing` (`zip`, `buttons`, or none) and `pockets` (`chest`, `hip`, `thigh`; one on each side), chosen on the Clothes tab's Item
+  page, grayed out where the garment does not cover. Whoever wears it has the same.
+- **Color roles** "closing" and "pocket", given with the first and gone with the last, so palettes color them. The dark band beside a zip and the edge
+  beside buttons are the cloth's own color, darker.
+- **Paint, not a shape**, as symbols are: no triangle more, no Python twin. Each polygon is told where on the garment it is, and the shader draws them
+  (`LowpolyRig`, `DETAILS`). One rule for every body: down in shares of its chest, hips and thigh, across in shares of its shoulders, or of its thigh.
+- The closing runs from the collar, or the bottom of an open front, to the crotch, as far as the garment covers. A lapel lies over all of it.
+- A symbol on the pocket of a garment with chest pockets is smaller, and on the pocket.
+- **Claude's connection**: an item's `closing` and `pockets`.
 
 ### 7.8 Two ways to define a character: a person, an archetype (owner, 2026-12)
 
@@ -2827,7 +2842,6 @@ The two that still apply as written: the coordinate test from §2, and the game 
   closes into a fist; one fist for everything held.
 - Whether cloth panels stay rule-driven or get simple physics.
 - Re-voxelized animation look vs plain rotated parts.
-- Decals (buttons, emblems) — currently deferred.
 - **Layers, left out on purpose** (owner agreed, 2026-12): a center-front strip in the region map, without which an
   open jacket or a V-neck cannot show the layer underneath down the middle; and slots (at most one item per layer
   and body part), which the editor does not enforce.

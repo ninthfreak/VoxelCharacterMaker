@@ -31,6 +31,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_reference(t, ed)
 	_characters(t, ed)
 	_items(t, ed)
+	_sewn(t, ed)
 	_blocks(t, ed)
 	_look_undo_save(t, ed)
 	_archetypes(t, ed)
@@ -282,6 +283,21 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 
 
 ## Blocks (owner, 2027-01): a name and parts in the cell, checked before anything changes, made, looked at and deleted.
+static func _sewn(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("Claude in the editor: a zip and pockets")
+	var data := {"name": "Workman's coveralls", "category": "top", "roles": ["cloth"], "closing": "zip", "pockets": ["chest", "thigh"],
+		"palettes": {"default": {"cloth": "blue 2", "pocket": "blue 1"}}, "coverage": {"lower_chest.L.F": {"role": "cloth", "bulk": 1}}}
+	var made := _call(ed, "set_item", {"kind": "clothing", "item": data})
+	var it := ed.game_file.item("workmans_coveralls")
+	t.check(it != null and it.closing == "zip" and it.pockets.size() == 2 and it.palettes["default"]["pocket"] == "blue 1"
+		and it.palettes["default"].has("closing"), "made with them, an id with no apostrophe, and a color for what had none", _text(made))
+	data["closing"] = "velcro"
+	data["pockets"] = ["sleeve"]
+	var refused := _text(_call(ed, "set_item", {"kind": "clothing", "item": data}))
+	t.check(refused.contains("zip") and refused.contains("chest"), "others are refused, and it says which there are", refused)
+	ed.undo()
+
+
 static func _blocks(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("Claude in the editor: blocks")
 	TestEditor._fresh(ed)

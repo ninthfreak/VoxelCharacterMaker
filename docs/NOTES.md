@@ -7563,3 +7563,15 @@ Step 3 of `docs/SYMBOLS_AND_CATALOG.md`; SPEC.md 7.7b. File version 65. `tests/t
 Owner: "These additions are going to be a core part of the editor." SPEC.md section 8. `set_item` (kind `block`), `look`, `delete` and `list_game`
 take blocks; objects are still read only. A block is checked part by part, then by the export's own validator, before anything changes.
 `tests/test_mcp.gd`, `_blocks`.
+
+## Zips, buttons and pockets (2027-01-01)
+
+SPEC.md 7.7c. File version 66. `tests/test_cloth_details.gd`. For a workman's coveralls in the owner's game.
+
+- Looked at on the slimmest and heaviest bodies, standing, and an average one walking: coveralls with an open front, a zip and all three pockets; buttons too.
+- The same as before: every garment of the starter game and of Diesel_world, alone on two bodies, 108 meshes, alike to the last corner.
+- Cost, measured twice, 100 people walking in a shirt and trousers with a zip and every pocket, and plain: a frame 3.2 and 3.4 ms, from 2.2 and 3.0; the
+  graphics card 0.23 ms, from 0.19; 1,020 draw calls, from 560 (one more surface for each garment with them).
+- Found: a name with an apostrophe made an id with one ("workman's_coveralls"). Left out of new ids now; an id there is stays.
+- Weak spots, left: a zip steps sideways a little, seen from the side, where the cloth's thickness steps at the belly; a pocket on a large bust bends over
+  it; none on hanging skirts or capes.

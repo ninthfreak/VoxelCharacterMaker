@@ -286,6 +286,8 @@ func _clothes_reference() -> Dictionary:
 			"specials": "Special shapes on it: a list of {\"type\": a shape, \"params\": {setting: value}}; a setting left out is its default.",
 			"edge_style": "'soft' (cloth) or 'hard' (armor, a boot): a hard item is drawn flat, every polygon one shade with crisp edges.",
 			"symbols": "Where it has a place for a symbol: a list of some of %s. Who wears it says which symbol ('worn'); its color is the role '%s', which it is given." % [", ".join(ClothSymbols.PLACES), ClothSymbols.ROLE],
+			"closing": "How its front closes, painted down the middle from the collar (or the bottom of an open front) to the crotch: %s. Left out: not at all. Its color is the role '%s', which it is given." % [" or ".join(ClothDetails.CLOSINGS.slice(1)), ClothDetails.CLOSING_ROLE],
+			"pockets": "Painted on, one on each side: a list of some of %s. Their color is the role '%s', which it is given." % [", ".join(ClothDetails.POCKETS), ClothDetails.POCKET_ROLE],
 		},
 		"categories": GarmentItem.CATEGORIES,
 		"layers": GarmentItem.LAYERS,
@@ -658,7 +660,7 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var allowed := ["name", "roles", "palettes", "edge_style", "mirror"]
 	match kind:
-		"clothing": allowed.append_array(["category", "layer", "draw_order", "coverage", "specials", "symbols"])
+		"clothing": allowed.append_array(["category", "layer", "draw_order", "coverage", "specials", "symbols", "closing", "pockets"])
 		"hat": allowed.append_array(["layer", "draw_order", "parts", "band", "category", "made_of_parts"])
 		"held": allowed.append_array(["category", "draw_order", "parts", "grip", "second_grip", "shoulder_end", "hang",
 			"raised", "aims", "points", "placed", "light", "finishes"])
@@ -690,6 +692,14 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 		if not (data["symbols"] is Array) or ClothSymbols.clean_places(data["symbols"]).size() != (data["symbols"] as Array).size():
 			out.append("symbols must be a list of some of %s, each once." % _quote(ClothSymbols.PLACES))
 		shape_roles.append(ClothSymbols.ROLE)
+	if data.has("closing"):
+		if not (data["closing"] is String) or not (data["closing"] in ClothDetails.CLOSINGS):
+			out.append("closing must be one of %s." % _quote(ClothDetails.CLOSINGS.slice(1)))
+		shape_roles.append(ClothDetails.CLOSING_ROLE)
+	if data.has("pockets"):
+		if not (data["pockets"] is Array) or ClothDetails.clean_pockets(data["pockets"]).size() != (data["pockets"] as Array).size():
+			out.append("pockets must be a list of some of %s, each once." % _quote(ClothDetails.POCKETS))
+		shape_roles.append(ClothDetails.POCKET_ROLE)
 	if not (data.get("palettes", null) is Dictionary) or (data["palettes"] as Dictionary).is_empty():
 		out.append("palettes must be {palette name: {role: color name}}, at least one.")
 	else:

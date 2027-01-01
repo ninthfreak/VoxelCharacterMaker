@@ -112,6 +112,10 @@ var coverage: Dictionary = {}
 
 ## Clothing of regions: where it has a place for a symbol (ClothSymbols.PLACES), colored by its role "symbol".
 var symbol_places: Array[String] = []
+## And what is sewn on it (ClothDetails): how its front closes (ClothDetails.CLOSINGS) and its pockets (POCKETS), colored by
+## its roles "closing" and "pocket".
+var closing: String = ClothDetails.NONE
+var pockets: Array[String] = []
 
 ## Special shapes: Array of {"type": String, "params": Dictionary}
 var specials: Array = []
@@ -443,21 +447,38 @@ func set_symbol_place(place: String, on: bool) -> void:
 	if on:
 		now.append(place)
 	symbol_places = ClothSymbols.clean_places(now)
-	if symbol_places.is_empty():
-		if roles.size() > 1 and not coverage.values().any(func(e: Dictionary) -> bool: return e["role"] == ClothSymbols.ROLE):
-			remove_role(ClothSymbols.ROLE)
-	else:
-		_complete_symbol_role()
+	_sync_painted_role(ClothSymbols.ROLE, not symbol_places.is_empty(), ClothSymbols.start_color)
 
 
-func _complete_symbol_role() -> void:
-	if roles.has(ClothSymbols.ROLE):
+## How its front closes (ClothDetails.CLOSINGS), its color role coming and going with it.
+func set_closing(to: String) -> void:
+	closing = ClothDetails.clean_closing(to)
+	_sync_painted_role(ClothDetails.CLOSING_ROLE, closing != ClothDetails.NONE, ClothSymbols.start_color)
+
+
+## Give it a pocket, or take it away, and with the first and the last their color role.
+func set_pocket(pocket: String, on: bool) -> void:
+	var now: Array = pockets.filter(func(p: String) -> bool: return p != pocket)
+	if on:
+		now.append(pocket)
+	pockets = ClothDetails.clean_pockets(now)
+	_sync_painted_role(ClothDetails.POCKET_ROLE, not pockets.is_empty(), ClothDetails.pocket_color)
+
+
+## The color role something painted on it has (a symbol, a zip, pockets): there while it is, a color in every palette
+## (`start`: from the cloth's), and gone with it unless something else is colored by it.
+func _sync_painted_role(role: String, there: bool, start: Callable) -> void:
+	if not there:
+		if roles.has(role) and roles.size() > 1 and not coverage.values().any(func(e: Dictionary) -> bool: return e["role"] == role):
+			remove_role(role)
+		return
+	if roles.has(role):
 		return
 	var cloth := roles[0]
-	roles.append(ClothSymbols.ROLE)
+	roles.append(role)
 	for palette in palettes:
-		if not palettes[palette].has(ClothSymbols.ROLE):
-			palettes[palette][ClothSymbols.ROLE] = ClothSymbols.start_color(color_name_for(palette, cloth))
+		if not palettes[palette].has(role):
+			palettes[palette][role] = start.call(color_name_for(palette, cloth))
 
 
 ## The roles this item's special shapes read by name ({role: [type, ...]}): they cannot be renamed or removed while
@@ -472,6 +493,10 @@ func shape_roles() -> Dictionary:
 				(out[role] as Array).append(type)
 	if not symbol_places.is_empty():
 		out[ClothSymbols.ROLE] = out.get(ClothSymbols.ROLE, []) + [ClothSymbols.ROLE]
+	if closing != ClothDetails.NONE:
+		out[ClothDetails.CLOSING_ROLE] = out.get(ClothDetails.CLOSING_ROLE, []) + [closing]
+	if not pockets.is_empty():
+		out[ClothDetails.POCKET_ROLE] = out.get(ClothDetails.POCKET_ROLE, []) + ["pockets"]
 	return out
 
 
@@ -638,6 +663,10 @@ func to_json() -> Dictionary:
 	out["coverage"] = cov
 	if not symbol_places.is_empty():
 		out["symbols"] = _to_plain_array(symbol_places)
+	if closing != ClothDetails.NONE:
+		out["closing"] = closing
+	if not pockets.is_empty():
+		out["pockets"] = _to_plain_array(pockets)
 
 	if not specials.is_empty():
 		var list: Array = []
@@ -779,7 +808,13 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 	if p_slot == CLOTHES and not bool(data.get("made_of_parts", false)):                 # version 64
 		item.symbol_places = ClothSymbols.clean_places(data.get("symbols"))
 		if not item.symbol_places.is_empty():
-			item._complete_symbol_role()
+			item._sync_painted_role(ClothSymbols.ROLE, true, ClothSymbols.start_color)
+		item.closing = ClothDetails.clean_closing(data.get("closing"))              # version 66
+		if item.closing != ClothDetails.NONE:
+			item._sync_painted_role(ClothDetails.CLOSING_ROLE, true, ClothSymbols.start_color)
+		item.pockets = ClothDetails.clean_pockets(data.get("pockets"))
+		if not item.pockets.is_empty():
+			item._sync_painted_role(ClothDetails.POCKET_ROLE, true, ClothDetails.pocket_color)
 
 	if p_slot == CLOTHES and data.get("made_of_parts", false) is bool and bool(data.get("made_of_parts", false)):
 		item.made_of_parts = true                                                   # version 22
