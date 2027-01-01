@@ -13,6 +13,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -107,6 +108,50 @@ def text_of(result):
     return " ".join(c.get("text", "") for c in result.get("content", []))
 
 
+def check_setup():
+    """--setup, on made-up configs in a folder of their own, never the person's."""
+    with tempfile.TemporaryDirectory() as home:
+        env = dict(os.environ, HOME=home, APPDATA=home, XDG_CONFIG_HOME=home)
+        folder = os.path.join(home, "Library", "Application Support", "Claude") if sys.platform == "darwin" \
+            else os.path.join(home, "Claude")
+        path = os.path.join(folder, "claude_desktop_config.json")
+
+        def setup():
+            return subprocess.run([sys.executable, BRIDGE, "--setup"], env=env, capture_output=True, text=True, timeout=30)
+
+        def read(p=path):
+            with open(p, encoding="utf-8") as f:
+                return f.read()
+
+        def write(text):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+
+        ours = {"command": sys.executable, "args": [BRIDGE]}
+        done = setup()
+        check("setup with no config yet makes one, and wonders whether Claude Desktop is there", done.returncode == 0
+              and json.loads(read()) == {"mcpServers": {"character-maker": ours}} and "Is Claude Desktop installed" in done.stdout,
+              done.stdout + done.stderr)
+        had = {"theme": "dark Ó", "mcpServers": {"voxel-map": {"command": "python3", "args": ["/game/map_mcp.py"]},
+                                                 "character-maker": {"command": "old", "args": [], "env": {"CHARACTER_MAKER_PORT": "47400"}}}}
+        write("\ufeff" + json.dumps(had))
+        done = setup()
+        now = json.loads(read())
+        check("setup keeps the game's entry, the other settings and a port set by hand", done.returncode == 0
+              and now["theme"] == had["theme"] and now["mcpServers"]["voxel-map"] == had["mcpServers"]["voxel-map"]
+              and now["mcpServers"]["character-maker"] == dict(ours, env={"CHARACTER_MAKER_PORT": "47400"}), str(now))
+        backup = path + ".before-character-maker"
+        check("and keeps the file as it was beside it", json.loads(read(backup).lstrip("\ufeff")) == had)
+        done = setup()
+        check("a second time changes nothing, the kept file neither", "Nothing was changed" in done.stdout
+              and json.loads(read()) == now and json.loads(read(backup).lstrip("\ufeff")) == had, done.stdout)
+        for bad in ["{ not json", "[1, 2]", '{"mcpServers": []}']:
+            write(bad)
+            done = setup()
+            check("a config that is not in order is left alone: %s" % bad, done.returncode != 0 and read() == bad
+                  and "Nothing was changed" in done.stderr, done.stdout + done.stderr)
+
+
 def main():
     editor = FakeEditor()
     bridge = Bridge(editor.port)
@@ -132,6 +177,27 @@ def main():
           str([t.get("name") for t in tools]))
     check("every tool has a description and an object schema",
           all(t.get("description") and t.get("inputSchema", {}).get("type") == "object" for t in tools))
+
+    # -- the newest version: no handshake, each request says its version --
+    def new(mid, method, version="2026-07-28", **params):
+        params["_meta"] = {"io.modelcontextprotocol/protocolVersion": version}
+        return bridge.ask({"jsonrpc": "2.0", "id": mid, "method": method, "params": params})
+
+    res = new(20, "server/discover").get("result", {})
+    check("the newest version is offered, with the name and the instructions", res.get("supportedVersions") == ["2026-07-28"]
+          and res.get("_meta", {}).get("io.modelcontextprotocol/serverInfo", {}).get("name") == "character-maker"
+          and "tools" in res.get("capabilities", {}) and len(res.get("instructions", "")) > 100, str(res)[:300])
+    res = new(21, "tools/list").get("result", {})
+    check("it gets the same list, marked as it wants", res.get("tools") == SPEC["tools"] and res.get("resultType") == "complete"
+          and res.get("ttlMs") == 0 and res.get("cacheScope") == "private")
+    res = new(22, "tools/call", name="list_game").get("result", {})
+    check("and its calls reach the editor", res.get("resultType") == "complete" and text_of(res) == "list_game {}", str(res))
+    r = new(23, "tools/list", version="2031-01-01")
+    check("a version nobody knows is refused, saying which will do", r.get("error", {}).get("code") == -32022
+          and r["error"]["data"]["supported"] == ["2026-07-28"], str(r))
+    r = bridge.ask({"jsonrpc": "2.0", "id": 24, "method": "initialize", "params": {"protocolVersion": "2031-01-01"}})
+    check("a handshake in an unknown version is answered with the newest that has one",
+          r["result"]["protocolVersion"] == "2025-11-25", str(r)[:200])
 
     # -- a tool call goes to the editor and its answer comes back --
     args = {"id": "farmer", "values": {"beard": 3, "name": "Óli"}}
@@ -187,6 +253,8 @@ def main():
     res = r.get("result", {})
     check("with the editor closed a call says so", res.get("isError") is True and "not open" in text_of(res), str(r))
     bridge.finish()
+
+    check_setup()
 
     print("%d passed, %d failed" % (passed, failed))
     if failed == 0:
