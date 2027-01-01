@@ -406,6 +406,11 @@ static func _pointing(t: TestReport) -> void:
 		and s.pixel_on_ray(front, Vector3(0, 0, 1)) == Vector2i(30, 12)
 		and s.pixel_on_ray(front + Vector3(0, 0, 6), Vector3(0, 0, -1)) == Vector2i(-1, -1),
 		"the middle of a pixel is that pixel; off the face is none; a ray from the front meets it, one from behind does not")
+	var tile := s._tiles.mesh.get_aabb().size
+	var between := Vector2(1.0 / 24.0 - tile.x, SweepSign.FACE_HEIGHT / 24.0 - tile.y)
+	t.check(is_equal_approx(between.x, between.y) and is_equal_approx(between.x, SweepSign.FACE_HEIGHT / 24.0 * SweepSign.GAP)
+		and s._material.get_shader_parameter("gap") > 0.0 and is_equal_approx(s._material.get_shader_parameter("gap"), between.x),
+		"the gap round a tile is the same across and down, and the shader knows it", str(between))
 	s.position = Vector3(5, 0, 2)
 	t.check(s.pixel_on_ray(front + s.position, Vector3(0, 0, 1)) == Vector2i(30, 12), "a sign placed elsewhere: the same pixel")
 	s.free()

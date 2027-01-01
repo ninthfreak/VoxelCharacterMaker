@@ -1810,7 +1810,11 @@ editor** (settings in the game file, export), then **an icon roster** from PNGs;
   at the ends (behind the board). Colors by name (`FRAME_COLOR` and the rest in `sweep_sign.gd`). The origin is the middle of
   the floor of the first block (the viewer's left), the sign looking toward Godot -z, further blocks toward
   -x, a meter each. The face is 0.9 of the block's height, so a column is 1/ppb m wide and a row 0.9/ppb m tall;
-  the tiles are square, so the gaps between columns are a little wider than between rows.
+  the gap round a tile is a fifth of a row (`SweepSign.GAP`; 5.6 mm at 32 pixels a block), the same across and down
+  (owner, 2027-01: 2 mm is "far too precise for such crude machinery"). **Seen from farther off**, a gap is thinner than
+  a pixel of the screen, which drew some and missed others, in waves over the sign. So from about where a gap is three
+  screen pixels wide, the shader has each tile fill its cell and paints the gap on it, smoothed, and then fades it
+  out: from some 5 m off an icon is one clean shape (at 1080 lines; the shader goes by the screen's own pixels).
 - **It hangs on a wall** (owner, 2027-01: "it needs to sit at the back side of the blockspace so it can actually be mounted on
   a wall"): a sign stands at the back of its block, `SweepSign.DEPTH` (42.6 cm) deep, the straps and rivets on its back touching
   the block behind. The back stays open, so the mechanism shows through a window or on poles. The static sign does the same
