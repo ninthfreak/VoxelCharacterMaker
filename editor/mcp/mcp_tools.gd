@@ -20,7 +20,7 @@ const LABEL := "Claude: "
 const VIEWS: Array[String] = ["front", "three_quarter", "left", "right", "back", "top"]
 const VIEW_WORDS := {"front": "from the front", "three_quarter": "from three quarters", "left": "from its left",
 	"right": "from its right", "back": "from the back", "top": "from above"}
-const KINDS: Array[String] = ["clothing", "hat", "held"]
+const KINDS: Array[String] = ["clothing", "hat", "held", "block"]
 ## A hat's lowest part comes at least this near its band (z 0); further up, it would float over the head.
 const HAT_REACH := 3.0
 
@@ -114,10 +114,10 @@ static func _is_color(value: Variant, refs: bool = false) -> bool:
 	return value is String and (GameColors.has(String(value)) or (refs and GameColors.COLOR_REFERENCES.has(String(value))))
 
 
-## Blocks and objects are made on their own tabs; Claude's connection reads them (get_item) but does not change or
-## show them, as it writes only what its tools can show.
-const NOT_MINE := ["block", "object"]
-const NOT_MINE_SAID := "blocks and objects are made on their own tabs, not through this connection."
+## Objects are made on their own tabs (pieces, spots, clips); Claude's connection reads them (get_item) but does not
+## change or show them, as it writes only what its tools can show.
+const NOT_MINE := ["object"]
+const NOT_MINE_SAID := "objects are made on their own tabs, not through this connection."
 
 
 func _kind_of(it: GarmentItem) -> String:
@@ -321,6 +321,11 @@ func _parts_reference() -> Dictionary:
 			"points": "outline: [across, up] points of a flat shape on a %d by %d grid, stretched to its size (at least 3). " % [HeldItemShape.GRID, HeldItemShape.GRID]
 				+ "spin: [out from the middle, up] points of half a side view, spun round (at least 2; out 0 is the middle).",
 		},
+		"block": {
+			"is": "A block of the game's world: a bare shape in a cell 1 m each way. Its item is {\"name\", \"parts\"} and nothing else.",
+			"cell": "x and y from -12 to 12 (front at y -12), z from 0 (the floor) to 24 (the top). No part may reach outside it.",
+			"parts": "As above, but with no role and no \"when\": a block has no colors, and the game puts a material on it.",
+		},
 		"held_item": {
 			"category": GarmentItem.HELD_CATEGORIES,
 			"parts": "A list of parts, drawn in order. Parts overlap; nothing is cut away.",
@@ -392,6 +397,9 @@ func _list_game() -> Dictionary:
 		var it2 := w.item(id)
 		held.append({"id": id, "name": it2.name, "category": it2.category, "palettes": _palettes_of(it2),
 			"two_handed": HeldItemShape.two_handed(it2)})
+	var blocks: Array = []
+	for id in w.item_ids_made_on(GarmentItem.BLOCK):
+		blocks.append({"id": id, "name": w.item(id).name})
 	var features: Array = []
 	for id in w.feature_ids("face_accessory"):
 		features.append({"id": id, "name": w.item(id).name, "palettes": _palettes_of(w.item(id))})
@@ -409,7 +417,7 @@ func _list_game() -> Dictionary:
 		"current_character": editor.character_id,
 		"tab_showing": editor.current_tab_title(),
 		"characters": characters, "archetypes": kinds["archetypes"], "policies": kinds["policies"], "facts": kinds["facts"],
-		"clothing": clothing, "hats": hats, "held_items": held, "face_accessories": features,
+		"clothing": clothing, "hats": hats, "held_items": held, "blocks": blocks, "face_accessories": features,
 		"outfits": outfits, "eye_sets": eyes, "gas_mask_palettes": w.gas_palette_names(), "mask_textures": w.mask_texture_names(),
 		"portraits": w.portrait_ids(),
 	}))
@@ -574,7 +582,7 @@ func _get_item(args: Dictionary) -> Dictionary:
 	var it := editor.game_file.item(id)
 	if it == null:
 		return answer("There is no item '%s' (list_game has them)." % id, true)
-	return answer(as_json({"id": id, "kind": _kind_of(it), "item": it.to_json()}))
+	return answer(as_json({"id": id, "kind": _kind_of(it), "item": BlockShape.to_json(it) if it.is_block() else it.to_json()}))
 
 
 func _check_numbers(value: Variant, count: int, what: String, out: Array[String]) -> void:
@@ -945,16 +953,18 @@ func _set_item(args: Dictionary) -> Dictionary:
 	if not id.is_empty() and before == null:
 		wrong.append("There is no item '%s' (leave out id to make a new one)." % id)
 	elif before != null and _kind_of(before) in NOT_MINE:
-		wrong.append("'%s' is %s: %s" % [id, "a block" if before.is_block() else "an object", NOT_MINE_SAID])
+		wrong.append("'%s' is an object: %s" % [id, NOT_MINE_SAID])
 	elif before != null and _kind_of(before) != kind:
 		wrong.append("'%s' is a %s item, not %s: make a new one instead (leave out id)." % [id, _kind_of(before), kind])
 	if before == null and not (data.get("name", null) is String):
 		wrong.append("A new item needs a name.")
-	wrong.append_array(_check_item(kind, data))
+	wrong.append_array(_check_block(data) if kind == "block" else _check_item(kind, data))
 	if not wrong.is_empty():
 		return problems(wrong)
 	if before == null:
 		id = w.unique_item_id(String(data["name"]))
+	if kind == "block":
+		return _put_block(id, data, before)
 	var slot := GarmentItem.HELD if kind == "held" else GarmentItem.CLOTHES
 	if kind == "hat":
 		data["made_of_parts"] = true
@@ -985,6 +995,56 @@ func _set_item(args: Dictionary) -> Dictionary:
 		_warnings(ws)])
 
 
+## A block: its name and parts, nothing else; each part sound and inside the cell, and the whole fit to export.
+func _check_block(data: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	for key in data.keys():
+		if not (String(key) in ["name", "parts"]):
+			out.append("'%s' is not a field of a block. Its fields: name, parts (the game puts the material on)." % key)
+	if data.has("name") and (not (data["name"] is String) or String(data["name"]).strip_edges().is_empty()):
+		out.append("name must be text, not empty.")
+	if not (data.get("parts", null) is Array) or (data["parts"] as Array).is_empty():
+		out.append("parts must be a list of parts, at least one (reference topic 'parts').")
+		return out
+	var sound: Array = []                                # the parts that can be built, whatever is wrong with the others
+	for at in (data["parts"] as Array).size():
+		var part: Variant = data["parts"][at]
+		var wrong: Array[String] = []
+		if part is Dictionary and (part as Dictionary).has("role"):
+			part = (part as Dictionary).duplicate()
+			part.erase("role")
+			out.append("parts[%d]: a block's part has no role: a block has no colors." % at)
+		_check_part(part, at, [], wrong)
+		out.append_array(wrong)
+		if not wrong.is_empty():
+			continue
+		if BlockShape.parts_outside(BlockShape.from_json("", {"parts": [part]})).is_empty():
+			sound.append(part)
+		else:
+			out.append(("parts[%d] reaches outside the block: x and y run from %d to %d, z from 0 to %d." % [at, -BlockShape.HALF,
+				BlockShape.HALF, BlockShape.CELL]))
+	if not sound.is_empty():
+		for said in BlockGlb.validate_bytes(BlockGlb.bytes_of(BlockShape.from_json("", {"parts": sound})))["errors"]:
+			out.append("the game could not read the block: %s" % said)
+	return out
+
+
+## The block, checked, into the game file as one undo step, and shown on the Blocks tab.
+func _put_block(id: String, data: Dictionary, before: GarmentItem) -> Dictionary:
+	if not data.has("name"):
+		data["name"] = before.name
+	var it := BlockShape.from_json(id, data)
+	editor.game_file.add_item(it)
+	editor.commit(LABEL + ("make %s" if before == null else "change %s") % it.name)
+	editor.show_tab("Blocks")
+	editor.blocks.held.select(id)
+	editor.blocks.rebuild()
+	var did := "made" if before == null else "changed"
+	editor.set_status_hint("Claude %s %s" % [did, it.name])
+	return answer("%s %s, a block (id '%s'), %d triangles. Shown on the Blocks tab." % [did.capitalize(), it.name, id,
+		BlockShape.triangle_count(it)])
+
+
 func _delete(args: Dictionary) -> Dictionary:
 	var w := editor.game_file
 	var id := String(args.get("id", ""))
@@ -1007,7 +1067,7 @@ func _delete(args: Dictionary) -> Dictionary:
 			if it == null:
 				return answer("There is no item '%s'." % id, true)
 			if _kind_of(it) in NOT_MINE:
-				return answer("'%s' is %s: %s" % [id, "a block" if it.is_block() else "an object", NOT_MINE_SAID], true)
+				return answer("'%s' is an object: %s" % [id, NOT_MINE_SAID], true)
 			if not used.is_empty():
 				return answer(used, true)
 			w.remove_item(id)
@@ -1198,7 +1258,7 @@ func _look(args: Dictionary) -> Dictionary:
 		return answer("There is no character '%s'." % who_id, true)
 	var it := w.item(item_id) if not item_id.is_empty() else null
 	if not item_id.is_empty() and (it == null or _kind_of(it) == "face_accessory" or _kind_of(it) in NOT_MINE):
-		return answer("There is no clothing item, hat or held item '%s'." % item_id, true)
+		return answer("There is no clothing item, hat, held item or block '%s'." % item_id, true)
 	if not who_id.is_empty() and who_id != editor.character_id:
 		editor.select_character(who_id)
 	var ws: Workspace = editor.preview
@@ -1206,6 +1266,10 @@ func _look(args: Dictionary) -> Dictionary:
 		ws = editor.clothes
 		editor.show_tab("Clothes")
 		editor.clothes.clothes.select(item_id)
+	elif it != null and it.is_block():
+		ws = editor.blocks
+		editor.show_tab("Blocks")
+		editor.blocks.held.select(item_id)
 	elif it != null:
 		ws = editor.items
 		editor.show_tab("Items")
@@ -1220,7 +1284,7 @@ func _look(args: Dictionary) -> Dictionary:
 			else "on its own"]
 	else:
 		what = who.name if who != null else "the plain figure (there is no character)"
-	var close := bool(args.get("close_up", false)) if args.get("close_up", false) is bool else false
+	var close := bool(args.get("close_up", false)) if args.get("close_up", false) is bool and ws != editor.blocks else false
 	return {"picture": {"workspace": ws, "view": view, "close_up": close},
 		"caption": "%s, %s%s.%s" % [what, VIEW_WORDS[view], ", the head" if close else "", _warnings(ws)]}
 

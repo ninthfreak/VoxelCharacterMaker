@@ -2579,8 +2579,8 @@ concerned about security for it right now, so let the connections be simple."; d
   both sides read it.
 - **The tools** (`McpTools`, `editor/mcp/mcp_tools.gd`): `reference` (the values a character has, the 64 colors,
   what clothes and parts are made of), `list_game`, `get_character`, `set_character` (any values; no id makes
-  one; `hair_style` and `outfit` are shortcuts that set several), `get_item`, `set_item` (clothing, a hat or a held
-  item, as the game file has it), `get_archetype`, `set_archetype`, `get_policy`, `set_policy`, `set_facts`, `roll_archetype`, `keep_rolled` (7.8;
+  one; `hair_style` and `outfit` are shortcuts that set several), `get_item`, `set_item` (clothing, a hat, a held
+  item or a block, as the game file has it), `get_archetype`, `set_archetype`, `get_policy`, `set_policy`, `set_facts`, `roll_archetype`, `keep_rolled` (7.8;
   `McpArchetypes`, `editor/mcp/mcp_archetypes.gd`), `delete`, `look` (a picture), `portrait` (7.13), `undo`, `save`.
 - **It works the editor, as a person does.** Every change is one step of the editor's undo, labeled "Claude: ...";
   the editor shows it at once (its tab, the item or character selected) and says so in its status line. Nothing is
@@ -2589,6 +2589,9 @@ concerned about security for it right now, so let the connections be simple."; d
   and what it can be: a color is one of the 64 by name (or a person's natural colors), a region a region, a part's
   sizes at least the least size, and so on. A hat whose parts do not reach down to its band is refused: a hat is
   made from its band up, not at the head's heights.
+- **Blocks** (7.9; owner, 2027-01): `set_item` of kind `block` takes a name and parts, and nothing else. Refused, every problem said: a
+  part outside the cell, a role or a `when`, or what the export would refuse. A block a map uses is not deleted without `anyway`. Objects are
+  read only.
 - **`look`** draws the character, the item as its tab shows it, or the people of an archetype, from a view (front, three quarters, its left or
   right, the back, above; or the head close up), 640 pixels square, from a camera of its own in the same world as
   the tab's view, so the person's own view is left as it is. With no screen (the tests) it says it cannot draw.
