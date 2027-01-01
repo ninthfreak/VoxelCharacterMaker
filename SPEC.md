@@ -1338,6 +1338,10 @@ twin `lowpoly/helmet.py`; game file version 71). Made on the Items tab's Fit pag
 - **The same height on every head**, and as wide and deep as the head needs. It has no band.
 - **Hair lies flat under it**: what hangs or stands is left off, as the character's values keep it. Beards stay.
 - **Ears it covers are left out** (owner: "it's fine to have headwear that effectively omits the ears when worn").
+- **Versions** (owner, 2027-01: "the helmet has a couple minor variations"; file version 72): one helmet made more than one way, each version its own
+  five values, the same palettes and parts (`"versions": {"visor": {"helmet": {...}}}`). Made on the Fit page; chosen and rolled as any garment's (7.7d).
+- **Its visor up or down is the wearer's** (`ClothWear`, a worn entry's `"open"`: `visor_up`, `visor_down`), as a front open or closed is: the Worn page's Visor,
+  a policy's `"open.<its id>"`, and `GameCharacter.wear_open` in the game. Left out, as the version is made. No new shape: no Python twin.
 - Parts can be added, as a badge: made on a shell of one size (`MADE`) and stretched with it.
 
 ### 7.7 A suit (owner, 2026-12)
@@ -1423,7 +1427,7 @@ fully zipped up or partially open." Split by whose the choice is, so that polici
     Kit page has a row for each garment of the kit that opens; a limit can be about one. A garment deleted takes its settings along.
   - In the game: `GameCharacter.wear_open(way, item, later)`, always about one garment, and `put_on(..., open)`; left out, it stays as it was.
 - **How it is made is the garment's. Built** (`GarmentItem.versions`; file version 68): a short list of versions on an item, each its own front and pockets, the same
-  cloth and palettes. A different shape (short sleeves) is another item.
+  cloth and palettes. A different shape (short sleeves) is another item, but for a helmet, whose versions are its shapes (section 7.6b).
   - In the file: the item's own `closing` and `pockets` are its first version, named by `"version"`; the others are `"versions": {"buttons": {"closing": "buttons",
     "pockets": ["chest"]}}`. An item made one way has neither. A worn entry says which, `"version"`; left out, or one that is gone, the first.
   - Made on the Clothes tab's Item page: Version, Add, Remove, and its name; the front and pockets under it are the version's being looked at. Add starts as a copy

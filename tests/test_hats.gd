@@ -12,6 +12,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_kind(t)
 	_worn(t, library)
 	_helmet(t, library)
+	_helmet_versions(t, library)
 
 
 ## A top hat as the Items tab would make it: a tall crown, a brim, a band.
@@ -205,6 +206,11 @@ static func _helmet(t: TestReport, library: LowpolyLibrary) -> void:
 	t.check(see.call(over) == 48 and see.call(high) == 0, "its visor is see-through, and only that", str(see.call(over)))
 	t.check(not over.polygons.any(func(p: Dictionary) -> bool: return String(p["piece"]) == "shape:hair") and over.hang.is_empty(),
 		"hair that hangs is left off under it")
+	var cap := GarmentItem.create_hat("cap", "Cap")
+	w.add_item(cap)
+	var both := CharacterRequest.make("female_average", "heart", w)
+	both.worn = [{"item": "cap", "palette": "default"}, {"item": "helmet", "palette": "default"}]
+	t.check(ears.call(LowpolyAssembler.assemble(library, both)) > 0, "a helmet left out, worn after another hat, takes no ears away")
 	t.check(over.warnings.is_empty(), "and nothing is warned of", str(over.warnings))
 	for shape in library.head_shapes():                  # nothing of the head outside the shell, above its edge
 		it.set_helmet({"sides": 2, "back": 2, "visor": "none", "strap": false})
@@ -222,3 +228,61 @@ static func _helmet(t: TestReport, library: LowpolyLibrary) -> void:
 		t.check(outside == 0, "the %s head is all inside its shell" % shape, "%d corners outside" % outside)
 	it.set_helmet({})
 	t.check(not LowpolyHelmet.is_helmet(it) and it.parts.size() == 1 and it.roles.size() == 1, "made a plain hat again, it has a crown to start from", str(it.roles))
+
+
+## A helmet made more than one way (GarmentItem.versions), and its visor up or down by who wears it (ClothWear).
+static func _helmet_versions(t: TestReport, library: LowpolyLibrary) -> void:
+	t.group("helmets: versions, and the visor up or down")
+	var it := GarmentItem.create_hat("helmet", "Helmet")
+	it.set_helmet(LowpolyHelmet.DEFAULTS)
+	t.check(it.add_version("") == "visor" and it.version == "standard" and it.in_version("visor").helmet["visor"] == "down" and it.helmet["visor"] == "none",
+		"added: one with a visor, the first as it was", str(it.versions))
+	t.check(it.add_version("") == "version 2", "the next is numbered", str(it.version_names()))
+	it.set_helmet({"sides": 0, "strap": false}, "version 2")
+	t.check(it.helmet["sides"] == 1 and it.in_version("version 2").helmet["sides"] == 0 and it.in_version("visor").helmet["sides"] == 1, "one's shape is its alone")
+	var w := GameFile.create_default()
+	w.add_item(it)
+	w.rename_version("helmet", "version 2", "light")
+	var text := JsonIO.to_text(w.to_json())
+	var back := GameFile.from_json(JSON.parse_string(text))
+	t.check(back.item("helmet").versions == it.versions and back.item("helmet").version == "standard" and JsonIO.to_text(back.to_json()) == text,
+		"save, load, save: the same file")
+	var worn := func(version: String, open: String) -> Dictionary: return ClothSymbols.entry("helmet", "default", null, open, version)
+	t.check(w.worn_item(worn.call("visor", "visor_up")).helmet["visor"] == "up" and w.worn_item(worn.call("visor", "")).helmet["visor"] == "down"
+		and w.worn_item(worn.call("", "visor_up")).helmet["visor"] == "none" and it.versions["visor"]["helmet"]["visor"] == "down",
+		"its visor is as its wearer has it, one without has none, and the item is not changed by it")
+	t.check(ClothWear.way_of(it.in_version("visor"), "to_hem") == "" and ClothWear.ways_of(it) == ["as_made", "visor_up", "visor_down"]
+		and not ClothWear.can(it) and ClothWear.ever(it), "a helmet is not open or closed, and its visor is all there is to choose", str(ClothWear.ways_of(it)))
+	t.check(ClothWear.way_of(w.item("suit_jacket") if w.item("suit_jacket") != null else w.item("tunic"), "visor_up") == "", "and a garment has no visor")
+	var dressed := func(body: String, version: String, open: String) -> Array:
+		var req := CharacterRequest.make(body, "heart", w)
+		req.worn = [worn.call(version, open)]
+		var f := LowpolyAssembler.assemble(library, req)
+		var high := 0.0
+		var ears := 0
+		for p: Dictionary in f.polygons:
+			ears += 1 if String(p["at"]) == "ear" else 0
+			if p.has("see_through"):
+				for k in p["corners"]:
+					high = maxf(high, f.point64(k)[2])
+		return [high - library.body(body).head_raise, ears > 0]
+	for body in ["male_average", "female_short"]:
+		t.check(dressed.call(body, "", "visor_down") == [0.0 - library.body(body).head_raise, false] and dressed.call(body, "light", "")[1]
+			and dressed.call(body, "visor", "visor_down")[0] < 39.0 and dressed.call(body, "visor", "visor_up")[0] > 42.0,
+			"worn by %s: each version its own shape, the visor in front of the face or over the top" % body,
+			str([dressed.call(body, "visor", "visor_down"), dressed.call(body, "visor", "visor_up")]))
+	var p := CharacterPolicy.from_json("guards", {"name": "Guards", "versions": ["visor"],
+		"kit": [{"slot": "clothes", "choices": [[[{"item": "helmet", "palettes": ["default"]}], 4]]}], "people": {"open.helmet": [["visor_up", 4], ["visor_down", 4]]}})
+	w.policies["guards"] = p
+	w.archetypes["guard"] = {"name": "Guard", "links": [{"policy": "guards"}]}
+	var ways := {}
+	var right := true
+	for i in 40:
+		var who: CharacterDef = PersonRoll.roll(w, "guard", i)["who"]
+		right = right and who.worn.size() == 1 and who.worn[0].get("version") == "visor"
+		ways[who.worn[0].get("open") if not who.worn.is_empty() else null] = true
+	t.check(right and ways.size() == 2 and ways.has("visor_up") and ways.has("visor_down"), "a policy says which version, and whether the visor is up", str(ways))
+	it.remove_version("standard")
+	t.check(it.version == "visor" and it.helmet["visor"] == "down" and it.version_names().size() == 2, "its first taken away, the next is its first")
+	it.set_helmet({})
+	t.check(it.versions.is_empty() and it.version == GarmentItem.DEFAULT_VERSION, "a plain hat again, it has no versions")

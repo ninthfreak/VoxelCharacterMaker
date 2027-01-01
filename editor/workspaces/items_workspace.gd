@@ -574,7 +574,7 @@ func make_request() -> CharacterRequest:
 			var other := editor.game_file.item(String((entry as Dictionary).get("item", "")))
 			if other != null and other.id != it.id and not other.is_parts_hat():
 				worn.append(entry)
-		worn.append({"item": it.id, "palette": held.palette})
+		worn.append(ClothSymbols.entry(it.id, held.palette, null, null, held.version if it.versions.has(held.version) else ""))
 		request.worn = worn
 		return request
 	if showing in [SHOW_AIM_RIGHT, SHOW_AIM_LEFT]:                  # aimed, in this hand or with it the main one
@@ -612,6 +612,7 @@ func rebuild() -> void:
 		_hand_body = body_id
 	var mode := stage_mode() if placed_way().is_empty() else int(ItemStage.Mode.PLACED)
 	stage.placed_way = placed_way()
+	stage.version = held.version
 	var it := held.item()
 	if it != null and it.is_parts_hat() and _stand_in_body != body_id:
 		stage.stand_in = ItemStage.stand_in_of(editor.library, body_id, editor.game_file)    # the head a hat is made on

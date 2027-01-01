@@ -1,6 +1,6 @@
 @tool
 class_name FitPanel
-extends EditorPanel
+extends VersionedPanel
 
 ## How low a hat made of parts sits on the head: its band's height (GarmentItem.band; LowpolyHat), on the Items tab's
 ## Fit page. It is set by hand in the view (ItemStage, FIT: drag the hat, or the diamond at its band, up or down),
@@ -52,8 +52,10 @@ func _build() -> void:
 		if is_guarded() or it == null or not it.is_parts_hat() or on == not it.helmet.is_empty():
 			return
 		it.set_helmet(LowpolyHelmet.DEFAULTS if on else {})
+		selection.version = ""
 		commit("Make %s %s" % [it.name, "a helmet" if on else "a hat without a shell"])
 		refresh())
+	_build_versions(shell)
 	_pick(shell, "sides", "Sides", LowpolyHelmet.SIDE_LABELS)
 	_pick(shell, "back", "Back", LowpolyHelmet.BACK_LABELS)
 	_pick(shell, "opening", "Face opening", LowpolyHelmet.OPENING_LABELS)
@@ -76,12 +78,12 @@ func _pick(parent: Container, key: String, label: String, choices: Array[String]
 
 func _set_value(key: String, value: Variant, label: String) -> void:
 	var it := item()
-	if is_guarded() or it == null or it.helmet.is_empty() or it.helmet[key] == value:
+	if is_guarded() or it == null or it.helmet.is_empty() or it.in_version(selection.version).helmet[key] == value:
 		return
-	var values := it.helmet.duplicate()
+	var values := it.in_version(selection.version).helmet.duplicate()
 	values[key] = value
-	it.set_helmet(values)
-	commit(label)
+	it.set_helmet(values, selection.version)
+	commit("%s, %s" % [label, _shown_version(it)] if not it.versions.is_empty() else label)
 	refresh()
 
 
@@ -97,7 +99,9 @@ func refresh() -> void:
 	_band.tooltip_text = NO_BAND if on else TIP if it.is_parts_hat() else ItemsWorkspace.NO_FIT
 	_helmet.button_pressed = on
 	_helmet.disabled = not it.is_parts_hat()
-	var values := LowpolyHelmet.clean(it.helmet)
+	_show_versions(it, "Another version of this helmet, such as one with a visor: its own shape, the same palettes and parts.", "The choices",
+		"" if on else NOT_HELMET)
+	var values := LowpolyHelmet.clean(it.in_version(selection.version).helmet)
 	for key: String in _picks:
 		var box: OptionButton = _picks[key]
 		box.select(LowpolyHelmet.VISORS.find(values[key]) if key == "visor" else int(values[key]))

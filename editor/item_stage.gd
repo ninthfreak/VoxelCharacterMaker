@@ -168,6 +168,8 @@ var hand: Array = []
 ## The head a hat is fitted to and seen on (stand_in_of makes it): {fit: the dressed figure the hat is fitted to,
 ## look: its head as drawn, [corners (the figure's own units), color] each, raise: how far its head is raised, fits:
 ## band -> LowpolyHat.fit, kept}. {} until a hat is shown.
+## Which of a helmet's versions is shown (GarmentItem.versions), "" for its first.
+var version := ""
 var stand_in: Dictionary = {}
 ## What a drag is doing, in words, for the view to show by the pointer ("" when nothing is dragged).
 var readout := ""
@@ -510,7 +512,7 @@ func redraw() -> void:
 				edges.push_back(corners[k])
 				edges.push_back(corners[(k + 1) % corners.size()])
 	if form != null:                                     # a helmet's shell, as it is on the stand-in
-		for q in LowpolyHelmet.in_own_space(LowpolyHelmet.shell(item, stand_in["head"], form), LowpolyHelmet.fit_of(form), colors):
+		for q in LowpolyHelmet.in_own_space(LowpolyHelmet.shell(item.in_version(version), stand_in["head"], form), LowpolyHelmet.fit_of(form), colors):
 			var flat: PackedFloat64Array = q["pts"]
 			var corners := PackedVector3Array()
 			for k in flat.size() / 3:
@@ -532,7 +534,7 @@ func redraw() -> void:
 	var head: Array = []                                 # a hat's stand-in head where it is drawn: [corners, color]
 	if hat:
 		for h in (stand_in["look"] if form == null else stand_in["flat"]["look"]):
-			if form != null and bool(h[2]) and LowpolyHelmet.covers_ears(item):
+			if form != null and bool(h[2]) and LowpolyHelmet.covers_ears(item.in_version(version)):
 				continue
 			var pts := PackedVector3Array()
 			for q in (h[0] as PackedVector3Array):

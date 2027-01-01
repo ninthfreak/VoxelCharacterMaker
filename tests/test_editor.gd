@@ -3565,7 +3565,11 @@ static func _hats_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 	_pick(fit._picks["sides"], "3")
 	_pick(fit._picks["visor"], "down")
 	t.check(it.helmet["sides"] == 3 and it.helmet["visor"] == "down" and fit._strap.disabled, "its lists set its shape; closed, it has no strap", str(it.helmet))
-	for i in 3:
+	fit._add_version.pressed.emit()
+	_pick(fit._picks["sides"], "0")
+	t.check(it.version_names().size() == 2 and it.helmet["sides"] == 3 and it.in_version(tab.held.version).helmet["sides"] == 0 and not fit._version_name.editable == false,
+		"Add makes another version, which is shown, and the choices change that one alone", str(it.versions))
+	for i in 5:
 		ed.undo()
 	it = tab.held.item()
 	t.check(it.helmet.is_empty() and it.band == 36.5 and not fit._helmet.button_pressed, "undone, it is the hat it was", str(it.helmet))

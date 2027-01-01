@@ -438,7 +438,8 @@ def dress(body, game_file, worn, skin=SKIN, paint=None, features=(), eyes=None, 
     for i, _ in features:
         for sp in game_file.features[i][1].get("specials", []):
             if sp["type"] == "hair": cut = hair_parts.clean(sp.get("params", {}), masked)
-    helmets = [game_file.items[i] for i, _ in worn if game_file.items[i].get("helmet") is not None]
+    helmets = [it for it in [game_file.items[i] for i, _ in worn if game_file.items[i].get("made_of_parts")][:1]   # the one hat built
+               if it.get("helmet") is not None]
     if cut is not None and helmets: cut = hair_parts.under_helmet(cut)  # pressed flat, and what hangs left off
     wears_hair = cut is not None and cut["cut_sides"] != hair_parts.NONE
 

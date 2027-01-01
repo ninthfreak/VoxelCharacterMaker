@@ -228,7 +228,7 @@ static func _all() -> Array[Dictionary]:
 ## How one garment is worn, closed or open: an entry for each garment there is, made when it is asked for.
 static func _open(item_id: String) -> Dictionary:
 	return {"id": ClothWear.ASPECT + item_id, "page": KIT, "kind": WORD, "after_kit": true, "name": item_id,
-		"is": "How this one garment is worn: closed, open so far, or unzipped. It says nothing of anything else they wear.",
+		"is": "How this one garment is worn: closed, open so far, or unzipped; a helmet, its visor up or down. It says nothing of anything else they wear.",
 		"choices": func(g: GameFile, _l: LowpolyLibrary) -> Array: return _named(ClothWear.ways_of(g.item(item_id) if g != null else null),
 			func(way: String) -> String: return ClothWear.WORDS[ClothWear.clean(way)]),
 		"plain": func(_c: CharacterDef, _own: Dictionary) -> Variant: return ClothWear.AS_MADE_CHOICE,
@@ -236,7 +236,7 @@ static func _open(item_id: String) -> Dictionary:
 		"give": func(c: CharacterDef, v: Variant, _own: Dictionary, _g: GameFile) -> void: ClothWear.give(c, item_id, String(v)),
 		"why_not": func(g: GameFile, items: Array) -> String:
 			if not ClothWear.ever(g.item(item_id)):
-				return "It has no zip or buttons over the chest to open. Clothes tab, Item page, Front."
+				return "It has no zip or buttons over the chest to open, and no visor. Clothes tab, Item page, Front; a helmet, Items tab, Fit page."
 			return "" if items.has(item_id) else "Nothing in this archetype's kit puts it on."}
 
 

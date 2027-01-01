@@ -260,6 +260,20 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	var shell := ed.game_file.item(ed.items.held.item_id)
 	t.check(not bool(made_helmet["isError"]) and LowpolyHelmet.is_helmet(shell) and shell.helmet["sides"] == 2 and shell.parts.is_empty(),
 		"and a helmet, from its values, with no parts", _text(made_helmet))
+	helmet["version"] = "standard"
+	helmet["versions"] = {"light": {"helmet": {"sides": 0}}}
+	_call(ed, "set_item", {"kind": "hat", "item": helmet, "id": shell.id})
+	t.check(ed.game_file.item(shell.id).version_names() == (["standard", "light"] as Array[String]), "a helmet's versions")
+	var who: String = ed.game_file.characters.keys()[0] if not ed.game_file.characters.is_empty() else ""
+	var visor_on := func(way: String, version: String) -> Dictionary:
+		return _call(ed, "set_character", {"id": who, "values": {"worn": [{"item": shell.id, "palette": "default", "open": way, "version": version}]}})
+	t.check(not bool(visor_on.call("visor_up", "standard")["isError"]) and bool(visor_on.call("visor_up", "light")["isError"])
+		and bool(visor_on.call("to_hem", "standard")["isError"]), "worn with its visor up; not one that has none, nor unzipped",
+		_text(visor_on.call("visor_up", "standard")) + _text(visor_on.call("to_hem", "standard")))
+	helmet["versions"] = {"standard": {"helmet": {}}, "x": {"closing": "zip"}}
+	t.check(_text(_call(ed, "set_item", {"kind": "hat", "item": helmet})).contains("versions: 'x' must be"), "wrong versions are refused")
+	helmet.erase("versions")
+	helmet.erase("version")
 	helmet["helmet"] = {"sides": 7, "crest": true}
 	helmet["roles"] = ["shell"]
 	var refused := _text(_call(ed, "set_item", {"kind": "hat", "item": helmet}))

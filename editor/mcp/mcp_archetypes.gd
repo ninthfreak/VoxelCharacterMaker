@@ -109,7 +109,7 @@ func reference_topic() -> Dictionary:
 		if not thing.get("child", true):                     # the roll gives a child none of these
 			entry["is"] = String(entry["is"]) + " A child gets none, whatever is said."
 		aspects.append(entry)
-	aspects.append({"aspect": ClothWear.ASPECT + "<a garment's id>", "is": "How that one garment is worn, if it has a 'closing' (a zip or buttons) over the chest: "
+	aspects.append({"aspect": ClothWear.ASPECT + "<a garment's id>", "is": "How that one garment is worn, if it has a 'closing' (a zip or buttons) over the chest, or is a helmet with a visor (visor_up, visor_down): "
 		+ "open.uniform_jacket says nothing of the shirt under it. 'to_hem' is unzipped, the two sides hanging apart (not for what has legs). 'as_made' is "
 		+ "as the garment is, whatever an outfit says. Settled last, after the kit; no target can ask about it.",
 		"a_choice_is": "one of the words", "words": [ClothWear.AS_MADE_CHOICE] + Array(ClothWear.WAYS)})
@@ -305,7 +305,7 @@ func _check_garment(aspect: String, where: String, out: Array[String]) -> bool:
 	var id := ClothWear.item_of(aspect)
 	if id.is_empty() or ClothWear.ever(_w().item(id)):
 		return true
-	out.append("%s: %s: %s." % [where, aspect, "'%s' has no zip or buttons over the chest (set_item's 'closing' gives it one)" % id if _w().item(id) != null
+	out.append("%s: %s: %s." % [where, aspect, "'%s' has no zip or buttons over the chest (set_item's 'closing' gives it one), and no visor" % id if _w().item(id) != null
 		else "there is no item '%s' (list_game has them)" % id])
 	return false
 

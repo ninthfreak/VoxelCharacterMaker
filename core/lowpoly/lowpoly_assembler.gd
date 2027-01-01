@@ -100,15 +100,15 @@ static func _hair_of(req: CharacterRequest) -> Dictionary:
 	return HairSettings.clean(req.hair, not MaskSettings.clean(req.mask).is_empty())
 
 
-## The helmets worn (LowpolyHelmet): hair lies flat under one.
+## The helmet worn (LowpolyHelmet), as a list of one or none: hair lies flat under it. Of hats made of parts only the first worn is
+## built, so a helmet after another hat is not there.
 static func _helmets(req: CharacterRequest) -> Array:
-	var out: Array = []
 	if req.game_file != null:
 		for e: Dictionary in req.worn:
-			var it := req.game_file.item(String(e.get("item", "")))
-			if LowpolyHelmet.is_helmet(it) and (req.solo_item.is_empty() or it.id == req.solo_item):
-				out.append(it)
-	return out
+			var it := req.game_file.worn_item(e)
+			if it != null and it.is_parts_hat() and (req.solo_item.is_empty() or it.id == req.solo_item):
+				return [it] if LowpolyHelmet.is_helmet(it) else []
+	return []
 
 
 ## The face drawn on a dressed figure (as dress() makes it), the marks on its bare skin (LowpolySkin), its glasses and

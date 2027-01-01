@@ -226,7 +226,7 @@ func character_fields() -> Dictionary:
 	f["worn"] = {"is": "The clothes worn (hats made of parts too), in the order put on: a list of {\"item\": id, \"palette\": name}. "
 		+ "Where two cover the same place, the higher layer shows. An item with places for symbols (get_item's 'symbols') also takes "
 		+ "\"symbols\": {place: icon}, stenciled on it in its 'symbol' color. One with a 'closing' (a zip or buttons) over the chest also takes \"open\", how it is worn: "
-		+ ", ".join(ClothWear.WAYS) + "; left out, as it is made. One with 'versions' also takes \"version\", the name of one; left out, its first.", "type": "list", "values": w.clothing_ids(),
+		+ ", ".join(ClothWear.OPEN) + "; a helmet with a visor, " + ", ".join(ClothWear.VISOR) + "; left out, as it is made. One with 'versions' also takes \"version\", the name of one; left out, its first.", "type": "list", "values": w.clothing_ids(),
 		"symbols": w.sign_icons.keys()}
 	f["hair_style"] = {"is": "A shortcut, not kept: sets every hair value to a style.", "values": HairSettings.style_names(w.hair_styles)}
 	f["outfit"] = {"is": "A shortcut, not kept: sets 'worn' to a saved outfit.", "values": w.outfit_names()}
@@ -376,6 +376,7 @@ func _parts_reference() -> Dictionary:
 				+ "Its roles must be there: %s. The visor is see-through. It needs no parts, and no band; parts it has (a badge) sit on a shell "
 				+ "%s across and %s front to back, its dome %s high from z 0 up and its wall below.") % [JSON.stringify(LowpolyHelmet.ROLES),
 				2 * LowpolyHelmet.MADE[0], 2 * LowpolyHelmet.MADE[1], LowpolyHelmet.MADE[2]],
+				"versions": "Other shapes of the same helmet, {name: {\"helmet\": its values}}; 'version' names the item's own. Who wears it says which, and with a visor whether it is up or down ('worn': \"open\").",
 				"sides": LowpolyHelmet.SIDE_LABELS, "back": LowpolyHelmet.BACK_LABELS, "opening": LowpolyHelmet.OPENING_LABELS},
 			"roles, palettes, name, layer": "As for clothes. Its category is always 'hat'.",
 		},
@@ -501,10 +502,11 @@ func _check_character(values: Dictionary, now: Dictionary) -> Array[String]:
 						continue
 					var open: Variant = (entry as Dictionary).get("open")
 					if open != null and (ClothWear.clean(open).is_empty() or not ClothWear.can(w.worn_item(entry))):
-						out.append("worn: %s cannot be open %s: %s." % [item_id, JSON.stringify(open), "it is one of %s" % _quote(ClothWear.WAYS) if ClothWear.can(w.worn_item(entry))
-							else "it has no zip or buttons over the chest (set_item's 'closing' gives it one)"])
+						out.append("worn: %s cannot be open %s: %s." % [item_id, JSON.stringify(open), "it is one of %s" % _quote(ClothWear.WAYS.filter(func(way: String) -> bool: return ClothWear.can_be(w.worn_item(entry), way))) if ClothWear.can(w.worn_item(entry))
+							else "it has no zip or buttons over the chest (set_item's 'closing' gives it one), and no visor (its 'helmet')"])
 					elif open != null and not ClothWear.can_be(w.worn_item(entry), String(open)):
-						out.append("worn: %s cannot be open '%s': it has legs, so 'to_waist' is as far as it goes." % [item_id, open])
+						out.append("worn: %s cannot be open '%s': %s." % [item_id, open, "it has legs, so 'to_waist' is as far as it goes" if open == ClothWear.HEM and ClothWear.opens(w.worn_item(entry))
+							else "only a helmet with a visor can" if ClothWear.VISOR.has(open) else "it has only a visor"])
 					var symbols: Variant = (entry as Dictionary).get("symbols", {})
 					if not (symbols is Dictionary):
 						out.append("worn: %s's symbols must be {place: icon}." % item_id)
@@ -685,7 +687,7 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 	var allowed := ["name", "roles", "palettes", "edge_style", "mirror"]
 	match kind:
 		"clothing": allowed.append_array(["category", "layer", "draw_order", "coverage", "specials", "symbols", "closing", "pockets", "version", "versions"])
-		"hat": allowed.append_array(["layer", "draw_order", "parts", "band", "category", "made_of_parts", "helmet"])
+		"hat": allowed.append_array(["layer", "draw_order", "parts", "band", "category", "made_of_parts", "helmet", "version", "versions"])
 		"held": allowed.append_array(["category", "draw_order", "parts", "grip", "second_grip", "shoulder_end", "hang",
 			"raised", "aims", "points", "placed", "light", "finishes"])
 	for key in data.keys():
@@ -722,7 +724,9 @@ func _check_item(kind: String, data: Dictionary) -> Array[String]:
 		shape_roles.append(ClothDetails.CLOSING_ROLE)
 	if data.has("version") and (not data["version"] is String or String(data["version"]).strip_edges().is_empty()):
 		out.append("version must be a name: what the item's own closing and pockets are called.")
-	if data.has("versions"):
+	if data.has("versions") and kind == "hat":
+		_check_helmet_versions(data, roles, out)
+	elif data.has("versions"):
 		shape_roles.append_array([ClothDetails.CLOSING_ROLE, ClothDetails.POCKET_ROLE])
 		var ways: Variant = data["versions"]
 		if not ways is Dictionary or not (ways as Dictionary).keys().all(func(name: Variant) -> bool:
@@ -891,6 +895,19 @@ func _lowest_reach(data: Dictionary) -> float:
 		var most := maxf(absf(float(size[0])), maxf(absf(float(size[1])), absf(float(size[2]))))
 		lowest = minf(lowest, float(pos[2]) - most / 2.0)
 	return lowest
+
+
+func _check_helmet_versions(data: Dictionary, roles: Array, out: Array[String]) -> void:
+	var ways: Variant = data["versions"]
+	if not data.has("helmet") or not ways is Dictionary:
+		out.append("versions are for a helmet: {name: {\"helmet\": its values}}, beside the item's own 'helmet', which 'version' names.")
+		return
+	for name in ways:
+		if String(name).is_empty() or String(name) == String(data.get("version", GarmentItem.DEFAULT_VERSION)) or not ways[name] is Dictionary \
+				or ways[name].keys() != ["helmet"]:
+			out.append("versions: '%s' must be {\"helmet\": its values}, and not the item's own 'version'." % name)
+		else:
+			_check_helmet(ways[name]["helmet"], roles, out)
 
 
 func _check_helmet(raw: Variant, roles: Array, out: Array[String]) -> void:

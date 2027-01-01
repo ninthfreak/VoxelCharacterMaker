@@ -36,8 +36,8 @@ const BODY := Catalog.BODY
 const FACE := Catalog.FACE
 const KIT := Catalog.KIT
 const SYMBOLS := "Symbols: each goes on all they wear that has a place for it."
-const OPEN := "Open or closed: each garment on its own."
-const NOTHING_OPENS := "Open or closed: nothing in this archetype's kit opens. A zip or buttons: Clothes tab, Item page, Front."
+const OPEN := "Open or closed, or a visor up or down: each on its own."
+const NOTHING_OPENS := "Open or closed: nothing in this archetype's kit opens or has a visor. A zip or buttons: Clothes tab, Item page, Front."
 const LIMITS := "Limits"
 const WHO := "Who"
 const FACTS := "Facts"
@@ -513,7 +513,8 @@ func _styles() -> Dictionary:
 
 func label_of(aspect: String) -> String:
 	if not ClothWear.item_of(aspect).is_empty():
-		return "%s, open or closed" % thing_words(aspect)
+		var visor := LowpolyHelmet.is_helmet(editor.game_file.item(ClothWear.item_of(aspect)))
+		return ("%s, visor" if visor else "%s, open or closed") % thing_words(aspect)
 	return Catalog.entry(aspect).get("name", aspect)
 
 

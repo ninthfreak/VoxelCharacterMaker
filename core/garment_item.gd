@@ -118,7 +118,7 @@ var symbol_places: Array[String] = []
 var closing: String = ClothDetails.NONE
 var pockets: Array[String] = []
 ## The ways it is made (owner, 2027-01; SPEC.md 7.7d): its first, `version`, is its own closing and pockets, and each other is
-## {name: {"closing", "pockets"}}. With no others its one way needs no name. Who wears it says which: a worn entry's "version".
+## {name: {"closing", "pockets"}}; a helmet's is {name: {"helmet"}}, its own values (LowpolyHelmet.clean). With no others its one way needs no name. Who wears it says which: a worn entry's "version".
 var version: String = DEFAULT_VERSION
 var versions: Dictionary = {}
 const DEFAULT_VERSION := "default"
@@ -242,8 +242,15 @@ static func create_hat(p_id: String, p_name: String) -> GarmentItem:
 
 
 ## Make a hat a helmet with these values, or change them; {} makes it a hat of parts alone again. The shell's roles
-## (LowpolyHelmet.ROLES) come and go with it; a new hat's plain crown, which the shell takes the place of, goes too.
-func set_helmet(values: Dictionary) -> void:
+## (LowpolyHelmet.ROLES) come and go with it; a new hat's plain crown, which the shell takes the place of, goes too. `of`: the
+## values of one of its versions ("": its first).
+func set_helmet(values: Dictionary, of: String = "") -> void:
+	if versions.has(of) and not values.is_empty():
+		versions[of]["helmet"] = LowpolyHelmet.clean(values)
+		return
+	if values.is_empty():
+		versions = {}
+		version = DEFAULT_VERSION
 	var was := not helmet.is_empty()
 	helmet = {} if values.is_empty() else LowpolyHelmet.clean(values)
 	var used := func(role: String) -> bool: return parts.any(func(p: Dictionary) -> bool: return String(p.get("role", "")) == role)
@@ -535,19 +542,30 @@ func has_version(name: String) -> bool:
 func in_version(name: String) -> GarmentItem:
 	if not versions.has(name):
 		return self
+	var out := to_read()
+	if versions[name].has("helmet"):
+		out.helmet = versions[name]["helmet"]
+	else:
+		out.closing = versions[name]["closing"]
+		out.pockets = ClothDetails.clean_pockets(versions[name]["pockets"])
+	return out
+
+
+## Another item with all that this one has, the same lists and all: to be read, and never changed but for its plain values.
+func to_read() -> GarmentItem:
 	var out := GarmentItem.new()
 	for p in get_property_list():
 		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			out.set(p["name"], get(p["name"]))
-	out.closing = versions[name]["closing"]
-	out.pockets = ClothDetails.clean_pockets(versions[name]["pockets"])
 	return out
 
 
 ## One more version, starting as `like`, but for its front: the next way of closing none has yet, which it is named after.
-## Returns its name.
+## Returns its name. A helmet's starts with a visor if none has one yet.
 func add_version(like: String) -> String:
 	var start := in_version(like)
+	if not helmet.is_empty():
+		return _add_helmet_version(start.helmet)
 	if versions.is_empty() and version == DEFAULT_VERSION:
 		version = _version_called(closing)
 	var used: Array = versions.values().map(func(v: Dictionary) -> String: return v["closing"]) + [closing]
@@ -568,6 +586,23 @@ func add_version(like: String) -> String:
 	return name
 
 
+func _add_helmet_version(like: Dictionary) -> String:
+	var made := like.duplicate()
+	var has_visor := version_names().any(func(one: String) -> bool: return in_version(one).helmet["visor"] != "none")
+	if versions.is_empty() and version == DEFAULT_VERSION:
+		version = "visor" if has_visor else "standard"
+	var name := "version 2"
+	if not has_visor and not has_version("visor"):
+		made["visor"] = "down"
+		name = "visor"
+	var n := 2
+	while has_version(name):
+		n += 1
+		name = "version %d" % n
+	versions[name] = {"helmet": made}
+	return name
+
+
 static func _version_called(way: String) -> String:
 	return String(ClothDetails.CLOSING_WORDS[way]).to_lower() if way != ClothDetails.NONE else "plain"
 
@@ -578,13 +613,21 @@ func remove_version(name: String) -> void:
 		return
 	if name == version:
 		version = versions.keys()[0]
-		closing = versions[version]["closing"]
-		pockets = ClothDetails.clean_pockets(versions[version]["pockets"])
+		if versions[version].has("helmet"):
+			helmet = versions[version]["helmet"]
+		else:
+			closing = versions[version]["closing"]
+			pockets = ClothDetails.clean_pockets(versions[version]["pockets"])
 		name = version
 	versions.erase(name)
 	if versions.is_empty():
 		version = DEFAULT_VERSION
-	_sync_sewn_roles()
+	if helmet.is_empty():
+		_sync_sewn_roles()
+
+
+func _read_first_version(data: Dictionary) -> void:
+	version = String(data["version"]) if data.get("version") is String and not String(data["version"]).is_empty() else DEFAULT_VERSION
 
 
 ## The color role something painted on it has (a symbol, a zip, pockets): there while it is, a color in every palette
@@ -794,7 +837,7 @@ func to_json() -> Dictionary:
 		out["closing"] = closing
 	if not pockets.is_empty():
 		out["pockets"] = _to_plain_array(pockets)
-	if not versions.is_empty():
+	if not versions.is_empty() and helmet.is_empty():
 		out["version"] = version
 		out["versions"] = {}
 		for name in versions:
@@ -858,6 +901,11 @@ func to_json() -> Dictionary:
 		out["band"] = band
 		if not helmet.is_empty():
 			out["helmet"] = LowpolyHelmet.clean(helmet)
+			if not versions.is_empty():
+				out["version"] = version
+				out["versions"] = {}
+				for name in versions:
+					out["versions"][name] = {"helmet": LowpolyHelmet.clean(versions[name]["helmet"])}
 	if slot == HELD:
 		out["grip"] = HeldItemShape.clean_grip(grip, true)
 		if not second_grip.is_empty():
@@ -946,7 +994,7 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 		item.closing = ClothDetails.clean_closing(data.get("closing"))              # version 66
 		item.pockets = ClothDetails.clean_pockets(data.get("pockets"))
 		if data.get("versions") is Dictionary and not data["versions"].is_empty():   # version 68
-			item.version = String(data["version"]) if data.get("version") is String and not String(data["version"]).is_empty() else DEFAULT_VERSION
+			item._read_first_version(data)
 			for name in data["versions"]:
 				if data["versions"][name] is Dictionary and not String(name).is_empty() and String(name) != item.version:
 					item.versions[String(name)] = {"closing": ClothDetails.clean_closing(data["versions"][name].get("closing")),
@@ -965,6 +1013,11 @@ static func from_json(p_id: String, data: Dictionary, p_slot: String = CLOTHES) 
 			LowpolyHat.BAND_LOW, LowpolyHat.BAND_HIGH)
 		if data.get("helmet") is Dictionary:                                         # version 71
 			item.helmet = LowpolyHelmet.clean(data["helmet"])
+			if data.get("versions") is Dictionary and not data["versions"].is_empty():   # version 72
+				item._read_first_version(data)
+				for name in data["versions"]:
+					if data["versions"][name] is Dictionary and not String(name).is_empty() and String(name) != item.version:
+						item.versions[String(name)] = {"helmet": LowpolyHelmet.clean(data["versions"][name].get("helmet"))}
 			for role in LowpolyHelmet.ROLES:
 				if not item.roles.has(role):
 					item.roles.append(role)

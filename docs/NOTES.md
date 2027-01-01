@@ -7642,3 +7642,5 @@ SPEC.md 7.6b. `core/lowpoly/lowpoly_helmet.gd`, `lowpoly/helmet.py`. File versio
   taller than another's, and a corner at 37 stood through the inside face.
 - The Items tab shows the real shell on the stand-in head. In the list's picture it stands alone, with no strap.
 - Weak spot: the tips of the longest sideburns stand a little out of sides to the jaw. About a pixel at game size.
+- Versions and the visor by who wears it (file version 72): `GameFile.worn_item` gives the helmet as it is worn, so nothing that draws one asks twice.
+  Found by looking: a helmet worn after another hat is not built, and still took the ears away. The hat that is built says so now.
