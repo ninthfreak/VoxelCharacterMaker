@@ -496,7 +496,7 @@ func options(aspect: String, spec: Array) -> Array:
 		if choice.has("color"):
 			out[-1]["icon"] = EditorPanel.swatch(choice["color"])
 		elif choice.has("symbol"):
-			out[-1]["icon"] = editor.preview._symbol_picture(choice["symbol"])
+			out[-1]["icon"] = WornPanel.symbol_picture(editor.game_file, choice["symbol"])
 	for entry in spec:
 		var value: Variant = (entry as Array)[0]
 		var known := false

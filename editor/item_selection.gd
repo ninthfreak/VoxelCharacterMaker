@@ -19,6 +19,8 @@ var item_id: String = ""
 var palette: String = ""
 ## The version being made and looked at (GarmentItem.versions), "" for the item's first.
 var version: String = ""
+## A hat made of parts, chosen in the Clothes tab's list to be put on or taken off: made on the Items tab, so it is no item() here.
+var hat_id: String = ""
 
 
 static func make(p_editor: CharacterEditor, p_slot: String) -> ItemSelection:
@@ -40,7 +42,37 @@ func item() -> GarmentItem:
 	return it
 
 
+## What is chosen to be worn: the item, or a hat made on the Items tab.
+func wearable() -> GarmentItem:
+	return editor.game_file.item(hat_id) if item() == null and editor != null and editor.game_file != null and not hat_id.is_empty() else item()
+
+
+## Look at it in the palette and version the current character wears it in, if it does.
+func as_worn_now() -> void:
+	var it := wearable()
+	var who := editor.current_character() if editor != null else null
+	if it == null or slot != GarmentItem.CLOTHES or who == null:
+		return
+	for entry: Dictionary in who.worn:
+		if String(entry.get("item", "")) == it.id:
+			if it.has_palette(String(entry.get("palette", ""))):
+				palette = entry["palette"]
+			version = it.version_worn(entry)
+
+
 func select(p_item_id: String) -> void:
+	var hat := editor.game_file.item(p_item_id) if slot == GarmentItem.CLOTHES and editor != null and editor.game_file != null else null
+	if hat != null and hat.is_parts_hat():
+		if hat_id != p_item_id:
+			item_id = ""
+			hat_id = p_item_id
+			palette = hat.first_palette()
+			version = ""
+			as_worn_now()
+			changed.emit()
+		return
+	var had_hat := not hat_id.is_empty()
+	hat_id = ""
 	var it := editor.game_file.item(p_item_id) if editor != null and editor.game_file != null \
 		and not p_item_id.is_empty() else null
 	var next_palette := palette
@@ -48,11 +80,14 @@ func select(p_item_id: String) -> void:
 		next_palette = ""
 	elif not it.has_palette(next_palette):
 		next_palette = it.first_palette()
-	if p_item_id == item_id and next_palette == palette:
+	if p_item_id == item_id and next_palette == palette and not had_hat:
 		return
 	version = version if it != null and p_item_id == item_id and it.versions.has(version) else ""
+	var another := p_item_id != item_id
 	item_id = p_item_id
 	palette = next_palette
+	if another:
+		as_worn_now()
 	changed.emit()
 
 
@@ -78,6 +113,11 @@ func set_version(p_version: String) -> void:
 func validate() -> bool:
 	var it := item()
 	if it == null:
+		var hat := wearable()
+		if not hat_id.is_empty() and (hat == null or not hat.is_parts_hat()):
+			hat_id = ""
+			changed.emit()
+			return true
 		if item_id.is_empty():
 			return false
 		item_id = ""
@@ -94,7 +134,7 @@ func validate() -> bool:
 
 ## For the assembler: the selected item as a worn entry, or none.
 func as_worn() -> Array:
-	var it := item()
+	var it := wearable()
 	if it == null:
 		return []
 	return [ClothSymbols.entry(it.id, palette if it.has_palette(palette) else it.first_palette(), null, null,

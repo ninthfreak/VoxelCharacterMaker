@@ -1372,7 +1372,7 @@ into the head), and one more skirt length (game file version 23):
   ones are brought in on the Misc tab's Static sign page. An icon deleted there is taken off everybody.
 - **The garment has the places**: back, pocket (the wearer's left), left shoulder, right shoulder; ticked on the Clothes tab's Item page, where a
   place it does not cover is grayed out. They are painted in its color role "symbol", so its palettes color them. The tab shows a sample in each.
-- **The wearer has the symbols**: a worn entry's `"symbols": {"back": "arrow"}`, chosen on the Character tab under the garment. An outfit keeps them.
+- **The wearer has the symbols**: a worn entry's `"symbols": {"back": "arrow"}`, chosen on the Clothes tab's Worn page. An outfit keeps them.
 - **Paint, not a shape**: the garment's own polygons with a picture over their color; no triangle more, and no Python twin. One rule for every body
   (`ClothSymbols.frame`). On a cape, below its own hood.
 - **In the game**: `GameCharacter.put_on(id, palette, symbols)`; left out, those it has stay.
@@ -1403,7 +1403,7 @@ fully zipped up or partially open." Split by whose the choice is, so that polici
   `to_waist`; left out, as the garment is made. For any garment with a zip or buttons over the chest; the rest ignore it.
   - Nothing new is cut: the garment's open front gets another depth, goes, or is put in. Closed, its lapels stand up round the neck as a collar, in their
     color; a collar's points meet, and spread when it is open. A choice among shapes there are, so no Python twin.
-  - Chosen on the Character tab under the garment ("Worn"). An outfit keeps it. In a policy, `"open": [["closed", 4], ["to_chest", 1]]` (Kit page, "Open or
+  - Chosen on the Clothes tab's Worn page ("Worn"). An outfit keeps it. In a policy, `"open": [["closed", 4], ["to_chest", 1]]` (Kit page, "Open or
     closed"): rolled once a person, for everything worn that can be, after the kit, over an outfit's own; `as_made` undoes an outfit's.
   - In the game: `GameCharacter.wear_open(way, item, later)`, and `put_on(..., open)`; left out, it stays as it was.
 - **How it is made is the garment's. Built** (`GarmentItem.versions`; file version 68): a short list of versions on an item, each its own front and pockets, the same
@@ -1412,7 +1412,7 @@ fully zipped up or partially open." Split by whose the choice is, so that polici
     "pockets": ["chest"]}}`. An item made one way has neither. A worn entry says which, `"version"`; left out, or one that is gone, the first.
   - Made on the Clothes tab's Item page: Version, Add, Remove, and its name; the front and pockets under it are the version's being looked at. Add starts as a copy
     with the next front none has yet, named after it. Renamed, its wearers and outfits follow; a policy's do not, since they are names any garment may have.
-  - Chosen on the Character tab under the garment ("Version"). In a policy, `"versions": ["buttons"]` (Kit page, "Versions"): the top policy with one the garment
+  - Chosen on the Clothes tab's Worn page ("Version"). In a policy, `"versions": ["buttons"]` (Kit page, "Versions"): the top policy with one the garment
     has wins; else an outfit's own; else any of them. Rolled by itself, so that a garment given versions changes nothing else about anybody.
   - In the game: `GameCharacter.put_on(..., version)`; left out, it stays as it was. Anything drawing a worn entry asks `GameFile.worn_item`, never `item`.
 
@@ -2276,8 +2276,8 @@ Features (roughly in priority order):
     column's (the number), and the square under the pointer is named in words below.
   - **One name for one thing**: Color role (it was "role"), Thickness (it was "bulk"; the file still says bulk),
     Palette (it was "colourway"), Character (the tab that was Preview).
-  - Pages: Clothes: Item, Regions, Shapes, Colors, under the list of items. Items: Item, Drawing, Grip, Hang,
-    Colors. Character: Who, Face & hair, Clothes, Held, Portrait. Archetypes: Who, Body, Face & hair, Kit, Limits,
+  - Pages: Clothes: Worn, Item, Regions, Shapes, Colors, under the outfits and the list of items. Items: Item, Drawing, Grip, Hang,
+    Colors. Character: Who, Face & hair, Held, Portrait. Archetypes: Who, Body, Face & hair, Kit, Limits,
     Facts, Why, under the list of policies (7.8).
   - **A set of things to switch on and off is boxes to tick** (a policy's limit, a piece's palettes), not
     buttons that stay down: a button that is down and one that is not differ by a shade.
@@ -2520,10 +2520,14 @@ Features (roughly in priority order):
     counterclockwise. *(Until 2026-12 every item was drawn inside-out, on the belief that the view's axes are a
     mirror image of the item's; a single part looks much the same either way, which is why it went unseen.)*
 - **Characters** (Character tab): its Who page has the current character's name, New, Duplicate, Delete, and what
-  it is made of; Face & hair, Clothes and Held choose what it has. All undoable. Its Portrait page paints the
+  it is made of; Face & hair and Held choose what it has. All undoable. Its Portrait page paints the
   character, or a rolled person, as a portrait (7.13).
-- **Outfits** are on the Character tab's Clothes page: the Outfit menu puts one on the character and says which is
-  on; what is worn can be kept as a new outfit, and the outfit last worn or saved updated or deleted.
+- **What a character wears is chosen on the Clothes tab** (owner, 2027-01: "Clothes being a sub-tab of character isn't really the right
+  flow. Clothes are their own thing."; it was a page of the Character tab, with a second list of the same clothes). At the top, the Outfit
+  menu puts a saved outfit on and says which is on. Under it, one list of all clothes, and hats made on the Items tab: a click on an item's
+  box puts it on the current character or takes it off, a click on its name chooses it for the pages. The Worn page has how it is worn
+  (palette, version, open or closed, a symbol in each place), each row grayed out and saying why where it does not apply, and keeps what is
+  worn as an outfit. On that page the view shows the character as dressed; on the others, which make the item, the item being made.
 - **Colors pages** (Clothes, Items): the item's **palettes as a
   table**, a row for each palette and a column for each color role, each cell a square of the color beside its name.
   The row marked is the palette on the figure; a press on a row's name marks it. A press on a cell opens **the
@@ -2554,7 +2558,7 @@ Features (roughly in priority order):
   type (masculine)"). For a child it is grayed out where it stands and says why ("A child has none. The choice is
   kept."). The shape shows on the bare figure only: try it with the outfit set to none.
 - **Game file panel:** items list (category, **layer**). The Clothes tab's
-  list and the Character tab's both put clothes under a heading for each layer, the outermost at the top, so the
+  list puts clothes under a heading for each layer, the outermost at the top, so the
   order read down the list is the order seen on the figure.
 - **Garment editing: regions are painted on the figure** (owner, 2026-12; it was rows chosen in a list and an
   "Apply to selected" button). On the Clothes tab's Regions page: a color role and a thickness are chosen once; a click on a part of the figure covers it with them; a click

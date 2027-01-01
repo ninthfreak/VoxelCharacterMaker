@@ -127,16 +127,39 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 	ed.undo()
 	t.check(ed.game_file.item("shirt").has_version("buttons") and tab.clothes.version == "", "undo: its old name, and the first is shown")
 
-	ed.show_tab("Character")
-	var pv := ed.preview
-	pv.show_section("Clothes")
-	ed.current_character().worn = [{"item": "shirt", "palette": "default"}]
-	pv.refresh()
-	var pick := _pick(pv)
-	t.check(pick != null and not pick.disabled, "the Character tab has a picker of them")
+	tab.show_section(ClothesWorkspace.WORN_PAGE)
+	ed.current_character().worn = [{"item": "shirt", "palette": "rust"}]
+	tab.clothes.select("boots")
+	tab.clothes.select("shirt")
+	var pick := tab.worn_panel.version_pick
+	t.check(not pick.disabled and pick.item_count == 2 and tab.clothes.palette == "rust" and Workspace.option_value(tab.worn_panel.palette_pick) == "rust", "the Worn page has them, and shows the palette it is worn in")
 	Workspace.select_value(pick, "buttons")
 	pick.item_selected.emit(pick.selected)
-	t.check(ed.current_character().worn[0].get("version") == "buttons" and pv.summary_text(ed.current_character()).contains("buttons"), "chosen, and said on the Who page", str(ed.current_character().worn))
+	t.check(ed.current_character().worn[0].get("version") == "buttons" and ed.preview.summary_text(ed.current_character()).contains("buttons") and tab.clothes.version == "buttons", "chosen, and said on the Who page", str(ed.current_character().worn))
+
+	# The list's boxes, and a hat of parts.
+	t.check(tab.worn_panel.on_box.button_pressed and tab.view.lowpoly_rig.figure.details.size() > 0, "worn: its box is ticked, and the view shows the character in it")
+	TestEditor._wear_box(ed, "shirt")
+	t.check(ed.current_character().worn.is_empty() and not tab.worn_panel.on_box.button_pressed and pick.disabled and tab._outfit_pick.get_item_text(0) == "(nothing worn)", "its box in the list clicked: off, the page grays and the Outfit menu says nothing is worn")
+	ed.undo()
+	t.check(ed.current_character().worn[0].get("version") == "buttons", "undo puts it back as it was")
+	var hat := GarmentItem.create_held("cap", "Cap")
+	hat.slot = GarmentItem.CLOTHES
+	hat.made_of_parts = true
+	hat.category = "hat"
+	ed.game_file.add_item(hat)
+	tab.refresh()
+	tab._list.refresh()
+	TestEditor._wear_box(ed, "cap")
+	tab.clothes.select("cap")
+	t.check(ed.current_character().uses_item("cap") and tab._tabs.is_tab_disabled(1) and not tab.worn_panel.on_box.disabled and tab._list._buttons.get_child(2).disabled, "a hat made on the Items tab is put on here too; its other pages are grayed out")
+	tab.show_section("Item")
+	tab.clothes.select("shirt")
+	t.check(not tab._tabs.is_tab_disabled(1) and not tab._list._buttons.get_child(2).disabled, "a garment again: they can be used")
+	TestEditor._wear_box(ed, "shirt")
+	t.check(tab.section() == ClothesWorkspace.WORN_PAGE and tab._show_pick.disabled, "a box clicked from another page brings the Worn page, where the character is shown as dressed")
+	ed.undo()
+	t.check(ed.preview._tabs.get_tab_count() == 4, "the Character tab has no Clothes page")
 
 	var ok := TestMcp._call(ed, "set_policy", {"values": {"name": "Buttons", "versions": ["buttons"]}})
 	t.check(not bool(ok["isError"]) and ed.game_file.policy("buttons").versions == ["buttons"], "Claude makes a policy of one", TestMcp._text(ok))
@@ -165,10 +188,3 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 	TestClothSymbols._click(ed, ws, ws.kit.version_chips["buttons"])
 	t.check(ed.game_file.policy("coco").versions == ["buttons"] and ws.kit.version_chips["buttons"].button_pressed, "a chip ticked: this policy says buttons", str(ed.game_file.policy("coco").versions))
 	TestEditor._fresh(ed)
-
-
-static func _pick(pv: PreviewWorkspace) -> OptionButton:
-	for p: OptionButton in pv._clothes_rows.find_children("*", "OptionButton", true, false):
-		if p.item_count == 2 and p.get_item_text(1) == "buttons":
-			return p
-	return null

@@ -253,27 +253,23 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.game_file.item("shirt").symbol_places == (["back"] as Array[String]), "undo takes the last away")
 	ed.redo()
 
-	ed.show_tab("Character")
-	var pv := ed.preview
-	pv.show_section("Clothes")
+	tab.show_section(ClothesWorkspace.WORN_PAGE)
 	var who := ed.current_character()
 	who.worn = [{"item": "trousers", "palette": "default"}]
-	ed.commit("Undress", pv)
-	pv.refresh()
-	var picks := _picks(pv)
-	t.check(picks.size() == 2 and picks.all(func(p: OptionButton) -> bool: return p.disabled), "not worn: its symbols are there, grayed out")
-	for box in pv._clothes_rows.find_children("*", "CheckBox", true, false):
-		if (box as CheckBox).text.begins_with(ed.game_file.item("shirt").name + " "):
-			_click(ed, pv, box)
-			break
-	picks = _picks(pv)
-	t.check(picks.all(func(p: OptionButton) -> bool: return not p.disabled), "put on: they can be chosen")
-	Workspace.select_value(picks[0], "arrow")
-	picks[0].item_selected.emit(picks[0].selected)
+	ed.commit("Undress", tab)
+	tab.refresh()
+	tab.worn_panel.refresh()
+	var picks: Dictionary = tab.worn_panel.symbol_picks
+	t.check(picks.size() == 4 and picks.values().all(func(p: OptionButton) -> bool: return p.disabled) and picks["back"].tooltip_text.contains("on first")
+		and picks["pocket"].tooltip_text.contains("Item page"), "not worn: every place is there, grayed out, and says why")
+	TestEditor._wear_box(ed, "shirt")
+	t.check(not picks["back"].disabled and not picks["shoulder_L"].disabled and picks["pocket"].disabled, "put on: those the shirt has can be chosen")
+	Workspace.select_value(picks["back"], "arrow")
+	picks["back"].item_selected.emit(picks["back"].selected)
 	who = ed.current_character()
 	t.check(who.worn.back().get("symbols") == {"back": "arrow"}, "a symbol chosen is on that person's shirt", str(who.worn))
-	t.check(pv.view.lowpoly_rig.symbol_instance != null and pv.summary_text(who).contains("arrow on the back"), "it is drawn, and said on the Who page")
-	t.check(picks[0].get_item_icon(1) != null, "each symbol is shown beside its name")
+	t.check(tab.view.lowpoly_rig.symbol_instance != null and ed.preview.summary_text(who).contains("arrow on the back"), "it is drawn, and said on the Who page")
+	t.check(picks["back"].get_item_icon(1) != null, "each symbol is shown beside its name")
 	ed.undo()
 	t.check(not ed.current_character().worn.back().has("symbols"), "undo takes it off")
 
@@ -318,7 +314,3 @@ static func run_policies(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(counted.contains("symbol.back: cross 1") and counted.contains("with cross on the back") and counted.contains("by the policy 'porters'"), "it is counted, said and explained", counted)
 	TestEditor._fresh(ed)
 
-
-static func _picks(pv: PreviewWorkspace) -> Array:
-	return pv._clothes_rows.find_children("*", "OptionButton", true, false).filter(func(p: OptionButton) -> bool:
-		return p.item_count > 0 and p.get_item_text(0) == "None")

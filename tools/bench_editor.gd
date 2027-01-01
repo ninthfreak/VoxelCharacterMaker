@@ -125,6 +125,7 @@ func _run() -> void:
 			ed.clothes.mark_stale())
 	ed.show_tab("Clothes")
 	var cl := ed.clothes
+	cl.show_section("Item")
 	_time("Clothes: select an item (the cloak)", func() -> void: cl.clothes.select("cloak"),
 		func() -> void: cl.clothes.select("tunic"))
 	cl.clothes.select("cloak")

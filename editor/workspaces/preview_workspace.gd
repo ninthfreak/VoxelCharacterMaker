@@ -15,14 +15,13 @@ extends Workspace
 ## changes lost when another character was picked.) The fields below ARE the current character's: they read from
 ## it and write to it.
 ##
-## Five pages:
+## Four pages (what it wears is chosen on the Clothes tab):
 ##
 ##   Who            its name; New, Duplicate, Delete; what it is made of
 ##   Face & hair    skin, eyelids, mouth, brows, eyes, hair (a stock style, or each of its values: HairSettings),
 ##                  facial hair (four areas, a length each), face accessory,
 ##                  glasses (a frame shape, a thickness, lenses, the frame's and the lens's colors), a mask (a style:
 ##                  full face or gas mask; the full face's texture and color; the gas mask's palette)
-##   Clothes        an outfit, and each item on or off, by layer; saving what is worn as an outfit
 ##   Held           what is in each hand, and what hangs at each carry spot (the hips, the back)
 ##   Portrait       a painted portrait of the character, or of a rolled person, kept as a picture panel block's
 ##                  material (PortraitPage; the view shows the picture while it shows)
@@ -117,8 +116,6 @@ var character_id: String:
 	set(value):
 		if editor != null:
 			editor.character_id = value
-## The outfit last worn or saved here: what "Update" and "Delete" on the Clothes page act on.
-var last_outfit: String = ""
 ## The animation playing ("" = none: the pose holds).
 var animation: String = ""
 var _animator: RigAnimator = null
@@ -164,9 +161,6 @@ var _left_pick: OptionButton = null
 var _left_palette_pick: OptionButton = null
 var _spot_picks := {}               ## a carry spot's id field (CharacterDef.CARRIED) -> its item menu
 var _spot_palette_picks := {}       ## ... -> its palette menu
-var _outfit_pick: OptionButton = null
-var _outfits: OutfitPanel = null
-var _clothes_rows: VBoxContainer = null
 var _summary: Label = null
 var _guard := 0
 var _body_before: Array = []        ## the character's body when a body slider was taken hold of (_body_of)
@@ -370,21 +364,6 @@ func _build() -> void:
 	_mask_palette_pick = picker(face, "Palette", [], [],
 		func(value: String) -> void: _choose("mask_palette", value))
 	note(face, "Textures and gas mask palettes are made on the Misc tab.")
-
-	var dress := page("Clothes")
-	_outfit_pick = picker(dress, "Outfit", [], [], func(value: String) -> void:
-		if _guard > 0:
-			return
-		if value.is_empty():
-			_show_outfit()                               # "(none of them)" is said, not chosen
-		else:
-			wear_outfit(value))
-	_outfit_pick.tooltip_text = "Choosing an outfit puts it on the character. The list below can then be changed " \
-		+ "item by item without touching the saved outfit."
-	_outfits = add_panel(OutfitPanel.new(), null, dress) as OutfitPanel
-	note(dress, "Outermost layer first: higher shows over lower.")
-	_clothes_rows = VBoxContainer.new()
-	dress.add_child(_clothes_rows)
 
 	var held := page("Held")
 	_right_pick = picker(held, "Right hand", [], [], func(value: String) -> void:
@@ -797,22 +776,6 @@ func _choose_long_lashes(on: bool) -> void:
 	rebuild()
 
 
-## Put a saved outfit on the character.
-func wear_outfit(name: String) -> void:
-	var c := who()
-	if c == null or not editor.game_file.outfit_names().has(name):
-		return
-	c.worn = editor.game_file.outfit(name)
-	last_outfit = name
-	editor.commit("Dress %s in %s" % [c.name, name], self)
-	refresh()
-	rebuild()
-
-
-func get_worn() -> Array:
-	return _live_worn()
-
-
 func make_request() -> CharacterRequest:
 	return editor.own_request()
 
@@ -895,15 +858,13 @@ func refresh() -> void:
 		_fill_slot(_spot_picks[spot[0]], GarmentItem.HELD, id_now, "(nothing)")
 		_fill_palettes(_spot_palette_picks[spot[0]], w.item(id_now), String(shown.get(spot[1])))
 	for menu in [_skin_pick, _muscle_pick, _genitals_pick, _hair_color_pick, _eye_color_pick, _eye_size_pick, _ears_pick, _age_pick, _lid_pick, _mouth_pick, _brow_pick, _eye_pick, _accessory_pick,
-			_right_pick, _left_pick, _outfit_pick] + _spot_picks.values():
+			_right_pick, _left_pick] + _spot_picks.values():
 		(menu as OptionButton).disabled = c == null      # no character: nothing to choose for
 	_gray_muscle()
 	var no_accessories := w.feature_ids("face_accessory").is_empty() and shown.accessory_id.is_empty()
 	_accessory_pick.disabled = _accessory_pick.disabled or no_accessories
 	_accessory_pick.tooltip_text = "This game file has no face accessories." if no_accessories else ""
 
-	_show_outfit()
-	_rebuild_clothes_rows()
 	_guard -= 1
 	_refresh_summary()
 	if portrait != null:
@@ -1026,279 +987,6 @@ func _fill_palettes(option: OptionButton, of: Variant, current: String) -> void:
 	refill(option, names, [], current)
 	option.disabled = of == null
 	(option.get_parent() as Control).visible = names.size() > 1      # with one there is nothing to choose
-
-
-## The saved outfit that is exactly what is worn now ("" if none is: a mix of the wearer's own).
-func outfit_worn() -> String:
-	var now := _as_set(_live_worn())
-	for name in editor.game_file.outfit_names():
-		var saved := _as_set(editor.game_file.outfit(name))
-		if not saved.is_empty() and saved == now:
-			return name
-	return ""
-
-
-func _as_set(list: Array) -> Dictionary:
-	var out := {}
-	for entry in list:
-		var it := editor.game_file.item(String((entry as Dictionary)["item"]))
-		if it != null and not it.is_feature():
-			var wanted := String((entry as Dictionary)["palette"])
-			out[it.id] = [wanted if it.has_palette(wanted) else it.first_palette(),
-				ClothSymbols.placed_on(it, (entry as Dictionary).get("symbols")), ClothWear.way_of(editor.game_file.worn_item(entry), (entry as Dictionary).get("open")), it.version_worn(entry)]
-	return out
-
-
-## The Outfit menu says which outfit is on: it used to go back to "(choose an outfit to wear)" as soon as one was
-## chosen, so nothing said what was worn.
-func _show_outfit() -> void:
-	var w := editor.game_file
-	var on := outfit_worn()
-	if not on.is_empty():
-		last_outfit = on
-	if not w.outfit_names().has(last_outfit):
-		last_outfit = ""
-	var outfit_values: Array = [""]
-	var outfit_labels: Array = ["(nothing worn)" if _live_worn().is_empty() else "(none of them: your own mix)"]
-	for name in w.outfit_names():
-		outfit_values.append(name)
-		outfit_labels.append(name)
-	_guard += 1
-	refill(_outfit_pick, outfit_values, outfit_labels, on)
-	_guard -= 1
-	if _outfits != null:
-		_outfits.refresh()
-
-
-## One row per clothing item: worn or not, and in which palette. "worn" is
-## said by the checkbox's tick and its label, not by color. Grouped by layer, the outermost first, as they lie on
-## the character: what is higher in the list shows over what is lower.
-func _rebuild_clothes_rows() -> void:
-	for child in _clothes_rows.get_children():
-		_clothes_rows.remove_child(child)
-		child.queue_free()
-	var w := editor.game_file
-	var c := who()
-	var ids: Array = w.clothing_ids()
-	ids.sort_custom(func(a: String, b: String) -> bool:   # the outermost layer first; in a layer by kind, then by name
-		var x := w.item(a)
-		var y := w.item(b)
-		if x.stack_order() != y.stack_order():
-			return x.stack_order() > y.stack_order()
-		return x.name.naturalnocasecmp_to(y.name) < 0)
-	var layer := ""
-	for id in ids:
-		var it := editor.game_file.item(id)
-		if it.layer != layer:
-			layer = it.layer
-			var title := Label.new()
-			title.text = GarmentItem.layer_label(layer)
-			title.add_theme_color_override("font_color", GRAY)
-			_clothes_rows.add_child(title)
-		var line := HBoxContainer.new()
-		var check := EditorPanel.clear_box(CheckBox.new())
-		check.text = "%s   (%s)" % [it.name, it.category]
-		check.button_pressed = _worn_index(id) >= 0
-		check.disabled = c == null
-		check.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var palette_pick := OptionButton.new()
-		var current := it.first_palette()
-		var at := _worn_index(id)
-		if at >= 0 and it.has_palette(String((worn[at] as Dictionary)["palette"])):
-			current = String((worn[at] as Dictionary)["palette"])
-		refill(palette_pick, it.palette_names(), [], current)
-		palette_pick.disabled = at < 0
-		palette_pick.visible = it.palettes.size() > 1           # with one there is nothing to choose
-		palette_pick.tooltip_text = "Its palette"
-		var symbol_picks := _symbol_picks(it, at)
-		var open_pick := _open_pick(it, at)
-		var version_pick := _version_pick(it, at)
-		check.toggled.connect(func(on: bool) -> void:
-			var who_now := who()
-			if who_now == null:
-				return
-			if on and _worn_index(id) < 0:
-				who_now.worn.append(ClothSymbols.entry(id, option_value(palette_pick), _picked(symbol_picks),
-					option_value(open_pick) if open_pick != null else null,
-					_version_value(it, version_pick)))
-			elif not on:
-				var index := _worn_index(id)
-				if index >= 0:
-					who_now.worn.remove_at(index)
-			palette_pick.disabled = not on
-			_use_symbols(symbol_picks, it, on)
-			_use_open(open_pick, it, on)
-			if version_pick != null:
-				version_pick.disabled = not on
-			editor.commit("%s %s %s %s" % ["Put" if on else "Take", it.name, "on" if on else "off", who_now.name], self)
-			_show_outfit()
-			_refresh_summary())
-		palette_pick.item_selected.connect(func(_i: int) -> void:
-			var index := _worn_index(id)
-			if index >= 0 and who() != null:
-				(worn[index] as Dictionary)["palette"] = option_value(palette_pick)
-				editor.commit("Set the palette of %s on %s" % [it.name, who().name], self)
-				_show_outfit()
-				_refresh_summary())
-		line.add_child(check)
-		line.add_child(palette_pick)
-		_clothes_rows.add_child(line)
-		if open_pick != null or version_pick != null or not symbol_picks.is_empty():
-			var places := GridContainer.new()                     # under its garment, set in as far as its name
-			places.columns = 4
-			for of: Array in [["Version", version_pick], ["Worn", open_pick]]:
-				if of[1] != null:
-					var said := Label.new()
-					said.text = of[0]
-					places.add_child(said)
-					places.add_child(of[1])
-			while not symbol_picks.is_empty() and places.get_child_count() % 4 != 0:
-				places.add_child(Control.new())                   # the symbols start a line of their own
-			for place in symbol_picks:
-				var word := Label.new()
-				word.text = ClothSymbols.WORDS[place]
-				places.add_child(word)
-				places.add_child(symbol_picks[place])
-			var set_in := MarginContainer.new()
-			set_in.add_theme_constant_override("margin_left", 28)
-			set_in.add_child(places)
-			_clothes_rows.add_child(set_in)
-
-
-## A picker of the game's symbols for each place a garment has for one (ClothSymbols): {place: OptionButton}. They stay
-## when it is taken off, grayed out, as its palette does.
-func _symbol_picks(it: GarmentItem, at: int) -> Dictionary:
-	var out := {}
-	var icons := editor.game_file.sign_icon_ids()
-	var has := ClothSymbols.clean((worn[at] as Dictionary).get("symbols")) if at >= 0 else {}
-	for place in it.symbol_places:
-		var pick := OptionButton.new()
-		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pick.clip_text = true
-		pick.custom_minimum_size.x = 96
-		refill(pick, [""] + Array(icons), ["None"], String(has.get(place, "")))
-		for i in icons.size():
-			pick.set_item_icon(i + 1, _symbol_picture(icons[i]))
-		pick.item_selected.connect(func(_i: int) -> void:
-			var index := _worn_index(it.id)
-			if index < 0:
-				return
-			var old: Dictionary = worn[index]
-			var symbols := ClothSymbols.clean(old.get("symbols"))
-			symbols[place] = option_value(pick)
-			worn[index] = ClothSymbols.entry(old["item"], old["palette"], symbols, old.get("open"), old.get("version"))
-			editor.commit("Set the symbol on the %s of %s on %s" % [ClothSymbols.WORDS[place].to_lower(), it.name, who().name], self)
-			_show_outfit()
-			_refresh_summary())
-		out[place] = pick
-	_use_symbols(out, it, at >= 0)
-	return out
-
-
-## A picker of how a garment with a zip or buttons is worn (ClothWear); null for any other.
-func _open_pick(it: GarmentItem, at: int) -> OptionButton:
-	if not ClothWear.ever(it):
-		return null
-	var pick := OptionButton.new()
-	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pick.clip_text = true
-	pick.custom_minimum_size.x = 150
-	refill(pick, [ClothWear.AS_MADE] + Array(ClothWear.WAYS), ClothWear.WORDS.values(),
-		ClothWear.clean((worn[at] as Dictionary).get("open")) if at >= 0 else ClothWear.AS_MADE)
-	pick.item_selected.connect(func(_i: int) -> void:
-		var index := _worn_index(it.id)
-		if index < 0:
-			return
-		var old: Dictionary = worn[index]
-		worn[index] = ClothSymbols.entry(old["item"], old["palette"], old.get("symbols"), option_value(pick), old.get("version"))
-		editor.commit("Wear %s %s on %s" % [it.name, String(ClothWear.WORDS[option_value(pick)]).to_lower(), who().name], self)
-		_show_outfit()
-		_refresh_summary())
-	_use_open(pick, it, at >= 0)
-	return pick
-
-
-func _use_open(pick: OptionButton, it: GarmentItem, on: bool) -> void:
-	if pick != null:
-		var at := _worn_index(it.id)
-		var opens := not on or at < 0 or ClothWear.can(editor.game_file.worn_item(worn[at]))
-		pick.disabled = not on or not opens
-		pick.tooltip_text = "Put %s on first." % it.name if not on else ("How %s is worn: closed, or open so far." % it.name if opens
-			else "This version has no zip or buttons to open.")
-
-
-## A picker of a garment's versions (GarmentItem.versions); null for one made one way.
-func _version_pick(it: GarmentItem, at: int) -> OptionButton:
-	if it.versions.is_empty():
-		return null
-	var pick := OptionButton.new()
-	pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pick.clip_text = true
-	pick.custom_minimum_size.x = 110
-	var now := it.version_worn(worn[at]) if at >= 0 else ""
-	refill(pick, it.version_names(), [], now if not now.is_empty() else it.version)
-	pick.disabled = at < 0
-	pick.tooltip_text = "Which version of %s. They are made on the Clothes tab." % it.name
-	pick.item_selected.connect(func(_i: int) -> void:
-		var index := _worn_index(it.id)
-		if index < 0:
-			return
-		var old: Dictionary = worn[index]
-		worn[index] = ClothSymbols.entry(old["item"], old["palette"], old.get("symbols"), old.get("open"), _version_value(it, pick))
-		editor.commit("Wear the version %s of %s on %s" % [option_value(pick), it.name, who().name], self)
-		_rebuild_clothes_rows.call_deferred()                   # one version may open where another does not
-		_show_outfit()
-		_refresh_summary())
-	return pick
-
-
-## What a worn entry says for the version picked: nothing for the garment's first.
-func _version_value(it: GarmentItem, pick: OptionButton) -> String:
-	return option_value(pick) if pick != null and option_value(pick) != it.version else ""
-
-
-func _use_symbols(picks: Dictionary, it: GarmentItem, on: bool) -> void:
-	for place in picks:
-		picks[place].disabled = not on
-		picks[place].tooltip_text = "The symbol on the %s. New ones are brought in on the Misc tab's Static sign page." \
-			% ClothSymbols.WORDS[place].to_lower() if on else "Put %s on first." % it.name
-
-
-func _picked(picks: Dictionary) -> Dictionary:
-	var out := {}
-	for place in picks:
-		out[place] = option_value(picks[place])
-	return out
-
-
-var _symbol_pictures := {}                            ## a drawing's key -> it, small and light, for the pickers
-const SYMBOL_PX := 24
-
-
-func _symbol_picture(icon: String) -> Texture2D:
-	var key := ClothSymbols.drawing(editor.game_file, icon)
-	if key.is_empty():
-		return null
-	var of := [key, editor.game_file.sign_drawings[key].size()]
-	if not _symbol_pictures.has(of):
-		var img := Image.new()
-		if img.load_png_from_buffer(editor.game_file.sign_drawings[key]) != OK:
-			return null
-		img.convert(Image.FORMAT_RGBA8)
-		img.resize(SYMBOL_PX, SYMBOL_PX, Image.INTERPOLATE_LANCZOS)
-		for y in SYMBOL_PX:
-			for x in SYMBOL_PX:
-				img.set_pixel(x, y, Color(1, 1, 1, img.get_pixel(x, y).a))
-		_symbol_pictures[of] = ImageTexture.create_from_image(img)
-	return _symbol_pictures[of]
-
-
-func _worn_index(item_id: String) -> int:
-	var list := worn
-	for i in list.size():
-		if String((list[i] as Dictionary)["item"]) == item_id:
-			return i
-	return -1
 
 
 func _live_worn() -> Array:

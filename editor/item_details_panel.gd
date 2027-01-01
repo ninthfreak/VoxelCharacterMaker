@@ -3,7 +3,7 @@ class_name ItemDetailsPanel
 extends EditorPanel
 
 ## What the chosen item is: its name and, for clothing, its category and its layer; and which of its palettes is
-## being looked at (when it has more than one). Whether a character wears it is the Character tab's business.
+## being looked at (when it has more than one). Whether a character wears it is the Worn page's business.
 ##
 ## A clothing item's Layer says where it is worn among the others (GarmentItem.LAYERS): where two worn things cover
 ## the same part of the body, the one in the higher layer shows. It took the place of a "Draws at" number. The
@@ -243,7 +243,7 @@ func refresh() -> void:
 			box.set_pressed_no_signal(on)
 			box.disabled = not on and not ClothSymbols.covers(it, place)
 			box.tooltip_text = "%s does not cover the %s." % [it.name, box.text.to_lower()] if box.disabled \
-				else "A place for a symbol. Which one is chosen for each wearer, on the Character tab; its color is the \"symbol\" role on the Colors page."
+				else "A place for a symbol. Which one is chosen for each wearer, on the Worn page; its color is the \"symbol\" role on the Colors page."
 		fill_options(_palette, it.palette_names(), selection.palette)
 		_palette.get_parent().visible = it.palettes.size() > 1         # with one there is nothing to choose
 	end_guard()

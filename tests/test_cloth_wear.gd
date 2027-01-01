@@ -92,21 +92,20 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 	t.group("editor: clothes worn open or closed")
 	TestEditor._fresh(ed)
 	ed.game_file.item("suit_jacket").set_closing("buttons")
-	ed.show_tab("Character")
-	var pv := ed.preview
-	pv.show_section("Clothes")
+	ed.show_tab("Clothes")
+	var tab := ed.clothes
+	tab.show_section(ClothesWorkspace.WORN_PAGE)
 	ed.current_character().worn = [{"item": "trousers", "palette": "default"}]
-	pv.refresh()
-	t.check(_picks(pv).size() == 1 and _picks(pv)[0].disabled, "one garment opens; not worn, its picker is grayed out")
-	for box in pv._clothes_rows.find_children("*", "CheckBox", true, false):
-		if (box as CheckBox).text.begins_with("Suit jacket "):
-			TestClothSymbols._click(ed, pv, box)
-			break
-	var pick: OptionButton = _picks(pv)[0]
+	tab.clothes.select("tunic")
+	var pick := tab.worn_panel.open_pick
+	t.check(pick.disabled and pick.tooltip_text.contains("no zip"), "a tunic has nothing to open: grayed out, and says so", pick.tooltip_text)
+	tab.clothes.select("suit_jacket")
+	t.check(pick.disabled and pick.tooltip_text.contains("on first"), "one that opens, not worn: grayed out")
+	TestEditor._wear_box(ed, "suit_jacket")
 	t.check(not pick.disabled, "put on: it can be chosen")
 	Workspace.select_value(pick, "closed")
 	pick.item_selected.emit(pick.selected)
-	t.check(ed.current_character().worn.back().get("open") == "closed" and pv.summary_text(ed.current_character()).contains("closed"), "closed, and said on the Who page", str(ed.current_character().worn))
+	t.check(ed.current_character().worn.back().get("open") == "closed" and ed.preview.summary_text(ed.current_character()).contains("closed"), "closed, and said on the Who page", str(ed.current_character().worn))
 	ed.undo()
 	t.check(not ed.current_character().worn.back().has("open"), "undo")
 	var ok := TestMcp._call(ed, "set_character", {"id": ed.current_character().id, "values": {"worn": [{"item": "suit_jacket", "palette": "navy", "open": "to_waist"}]}})
@@ -126,8 +125,3 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 	TestClothSymbols._click(ed, ws, ws.rows["open"].tick)
 	t.check(ed.game_file.policy("coco").people.has("open"), "a shirt with a zip: ticked, this policy sets it")
 	TestEditor._fresh(ed)
-
-
-static func _picks(pv: PreviewWorkspace) -> Array:
-	return pv._clothes_rows.find_children("*", "OptionButton", true, false).filter(func(p: OptionButton) -> bool:
-		return p.item_count > 0 and p.get_item_text(0) == "As made")

@@ -13,7 +13,7 @@ extends SceneTree
 ##
 ##   --open PATH       open this game file first
 ##   --tab NAME        the tab to bring forward (Clothes, Items, Character, Archetypes, Animations, Misc)
-##   --section NAME    a page within it (Item, Regions, Shapes, Colors; Who, Face & hair, Clothes, Held...)
+##   --section NAME    a page within it (Worn, Item, Regions, Shapes, Colors; Who, Face & hair, Held...)
 ##   --name NAME       the file name, without .png
 ##   --select ID       select a game file item (in its own section)
 ##   --part N          on the Items tab, choose part N (from 0)
