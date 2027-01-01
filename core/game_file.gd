@@ -175,6 +175,8 @@ extends RefCounted
 ##      Nothing to change in an older file.
 ##  59  a saved character has "hair_locks": none, chin, shoulder or chest, a lock beside each side of the face
 ##      (HairSettings). Nothing to change in an older file: its characters have none.
+##  60  "hair_styles": the game's own hair styles, name -> {"values", "tags"}; under a stock style's name, its tags alone, where
+##      they were changed (HairSettings). An archetype's hair choice may be "any:" and a kind. Nothing to change in an older file.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -182,7 +184,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 59                 ## 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 60                 ## 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -207,6 +209,10 @@ var eye_sets: Dictionary = {}
 
 ## outfit name -> Array of {"item": id, "palette": name}
 var outfits: Dictionary = {}
+
+## The game's own hair styles, saved on the Character tab, and the tags of a stock one where they were changed:
+## name -> {"values", "tags"} (HairSettings.clean_own). Not to be changed while a person is being rolled.
+var hair_styles: Dictionary = {}
 
 ## character id -> CharacterDef: saved characters, made in the Preview tab and built by the game (GameCharacter)
 var characters: Dictionary = {}
@@ -1014,6 +1020,22 @@ func remove_outfit(name: String) -> void:
 	mark_dirty()
 
 
+# -------------------------------------------------------------- hair styles --
+
+## Keep hair as a style of the game's own; of a stock style, its tags alone.
+func save_hair_style(name: String, values: Dictionary, tags: Array) -> void:
+	hair_styles.merge(HairSettings.clean_own({name: {"values": values, "tags": tags}}), true)
+	mark_dirty()
+
+
+## Take out a style of the game's own, from the archetypes' lists and rules too. Characters keep their hair: it is theirs.
+func remove_hair_style(name: String) -> void:
+	hair_styles.erase(name)
+	for kind in archetypes.values():
+		(kind as Archetype).drop_hair_style(name)
+	mark_dirty()
+
+
 # --------------------------------------------------------------- characters --
 
 func add_character(who: CharacterDef) -> void:
@@ -1284,6 +1306,7 @@ func to_json() -> Dictionary:
 		"materials": materials_out,
 		"eye_sets": eyes_out,
 		"outfits": outfits_out,
+		"hair_styles": hair_styles.duplicate(true),
 		"characters": characters_out,
 		"archetypes": archetypes_out,
 		"gas_mask_palettes": gas_out,
@@ -1477,6 +1500,8 @@ static func from_json(data: Dictionary) -> GameFile:
 				c.accessory_id = ""
 				c.accessory_palette = ""
 			w.characters[String(character_id)] = c
+
+	w.hair_styles = HairSettings.clean_own(_table(data, "hair_styles", bad))    # version 60
 
 	var raw_archetypes := _table(data, "archetypes", bad)        # version 27
 	for archetype_id in raw_archetypes.keys():

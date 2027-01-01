@@ -541,6 +541,9 @@ static func _hair_page(t: TestReport, ed: CharacterEditor) -> void:
 		and farmer.mask == MaskSettings.NONE,
 		"each of those was one undo step: seven undone, and the farmer has his hair back", "%d undone" % undone)
 
+	_hair_styles(t, ed)
+	farmer = ed.game_file.character("farmer")
+
 	# The menus show the hair as built, which can hide what was chosen: choosing what a menu shows sets just that.
 	var before_kept: int = ed.history._at
 	for pair in [["cut_top", "long"], ["cut_nape", "medium"], ["hair_back", "bob"], ["hair_front", "straight"]]:
@@ -4183,3 +4186,39 @@ static func _current_character(t: TestReport, ed: CharacterEditor) -> void:
 	ed._save_state()
 	t.check(String(ed._load_state().get("character", "")) == "villager", "which character was current is remembered with the last file")
 	ed.select_character("elder")
+
+
+## Hair kept as a style, with the mouse; every step is undone again.
+static func _hair_styles(t: TestReport, ed: CharacterEditor) -> void:
+	var pv := ed.preview
+	var panel := pv._hair_styles
+	var at: int = ed.history._at
+	var scrolled := pv.scroller().scroll_vertical
+	t.check(panel.save.disabled and panel.save.tooltip_text.contains("Short back and sides") and panel.delete.disabled
+		and (panel.tags["simple"] as CheckBox).button_pressed and not (panel.tags["wild"] as CheckBox).button_pressed,
+		"the farmer's hair is a stock style: its tags are ticked, and Save and Delete are grayed out, saying why", panel.save.tooltip_text)
+	_pick(pv._hair_picks["cut_nape"], "long")
+	_lay_out(pv)
+	TestArchetypeEditor._show(ed, panel.tags["wild"], pv)
+	TestArchetypeEditor._click(ed, panel.tags["wild"])
+	panel.style_name.text = "Mullet"
+	TestArchetypeEditor._show(ed, panel.save, pv)
+	TestArchetypeEditor._click(ed, panel.save)
+	t.check(ed.game_file.hair_styles.has("Mullet") and ed.game_file.hair_styles.get("Mullet", {}).get("tags", []) == ["wild"]
+		and Workspace.option_value(pv._hair_style_pick) == "Mullet" and not panel.delete.disabled and panel.save.disabled,
+		"the nape grown, Wild ticked and Save as style pressed: Mullet is in the Style menu, and is what the farmer has",
+		str(ed.game_file.hair_styles))
+	TestArchetypeEditor._show(ed, panel.tags["rough"], pv)
+	TestArchetypeEditor._click(ed, panel.tags["rough"])
+	t.check(HairSettings.style_tags("Mullet", ed.game_file.hair_styles) == ["rough", "wild"], "a tick after changes the style's tags")
+	var chips: Array = ed.archetypes.options("hair", []).map(func(o: Dictionary) -> String: return o["label"])
+	t.check(chips.has("Mullet") and chips.has("Any wild") and chips.has("Any tied back"), "and the Archetypes tab offers it, and every kind")
+	TestArchetypeEditor._show(ed, panel.delete, pv)
+	TestArchetypeEditor._click(ed, panel.delete)
+	t.check(not ed.game_file.hair_styles.has("Mullet") and ed.game_file.character("farmer").cut_nape == "long"
+		and Workspace.option_value(pv._hair_style_pick) == PreviewWorkspace.MIXED, "deleted: the farmer keeps his hair, now (Custom)")
+	while ed.history._at > at:
+		ed.undo()
+	pv.scroller().scroll_vertical = scrolled             # the page as it was, for the checks after
+	_lay_out(pv)
+	t.check(ed.game_file.hair_styles.is_empty() and Workspace.option_value(pv._hair_style_pick) == "Short back and sides", "and all of it is undone")

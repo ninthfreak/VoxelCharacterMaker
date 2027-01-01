@@ -218,7 +218,7 @@ func character_fields() -> Dictionary:
 	f["mask_palette"] = {"is": "A gas mask's palette ('' for the first).", "values": gas}
 	f["worn"] = {"is": "The clothes worn (hats made of parts too), in the order put on: a list of {\"item\": id, \"palette\": name}. "
 		+ "Where two cover the same place, the higher layer shows.", "type": "list", "values": w.clothing_ids()}
-	f["hair_style"] = {"is": "A shortcut, not kept: sets every hair value to a stock style.", "values": HairSettings.style_names()}
+	f["hair_style"] = {"is": "A shortcut, not kept: sets every hair value to a style.", "values": HairSettings.style_names(w.hair_styles)}
 	f["outfit"] = {"is": "A shortcut, not kept: sets 'worn' to a saved outfit.", "values": w.outfit_names()}
 	return f
 
@@ -227,8 +227,8 @@ func _reference(args: Dictionary) -> Dictionary:
 	match String(args.get("topic", "")):
 		"characters":
 			var styles := {}
-			for style in HairSettings.style_names():
-				styles[style] = HairSettings.style_values(style)
+			for style in HairSettings.style_names(editor.game_file.hair_styles):
+				styles[style] = HairSettings.style_values(style, editor.game_file.hair_styles)
 			return answer(as_json({"values": character_fields(), "hair_styles": styles, "notes": [
 				"A character is values only: its hair, facial hair, glasses and mask are values, not items.",
 				"set_character changes only the values given. 'hair_style' and 'outfit' are shortcuts that set several.",
@@ -518,7 +518,7 @@ func _set_character(args: Dictionary) -> Dictionary:
 	var data := now.duplicate(true)
 	if values.has("hair_style"):
 		var styled := CharacterDef.from_json(id, data)
-		styled.set_hair(HairSettings.style_values(String(values["hair_style"])))
+		styled.set_hair(HairSettings.style_values(String(values["hair_style"]), w.hair_styles))
 		data = styled.to_json()
 	if values.has("outfit"):
 		data["worn"] = w.outfit(String(values["outfit"]))

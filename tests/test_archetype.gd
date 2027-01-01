@@ -370,6 +370,7 @@ static func _rules(t: TestReport) -> void:
 	t.check(share > 0.01 and share < 0.12, "rare: a choice a tenth as often is there, and is seldom",
 		"%d of %d, where 1 in 3 without the rule and 1 in 21 with it" % [buns, masculine])
 	t.check(feminine_ok, "only: every choice but these is never chosen, in the list of the group under it too")
+	_hair_kinds(t)
 	# Less often, by its three steps (Archetype.RULE_TIMES): one of three equal choices, named by a rule
 	var shares := {}
 	for word in ["rare", "uncommon", "less", ""]:
@@ -510,3 +511,57 @@ static func _in_the_game(t: TestReport, library: LowpolyLibrary) -> void:
 				warnings.append("%d: %s" % [number, warning])
 	t.check(built == 20 and warnings.is_empty(), "twenty villagers are built as any character is, with nothing to warn of",
 		"%d built; %s" % [built, "; ".join(warnings)])
+
+
+## Hair by its kind (owner, 2026-12-31): a length, worked out, or a tag, ticked; in a job's list and in the rules above it.
+static func _hair_kinds(t: TestReport) -> void:
+	var job := func(name: String, hair: Array) -> Dictionary: return {"name": name, "parent": "people", "people": {"hair": hair}}
+	var w := _game_with({"people": Archetype.STARTERS["people"],
+		"soldier": job.call("Soldier", [["any:short", 16], ["any:tied", 1]]),
+		"noble": job.call("Noble", [["any:fancy", 16], ["any:simple", 1]]),
+		"bandit": job.call("Bandit", [["any:rough", 16], ["any:wild", 4]])})
+	# (a roll of "people" lands in the groups under it: everybody else is a group that says nothing of hair)
+	w.add_archetype(Archetype.from_json("civilian", {"name": "Civilian", "parent": "people"}))
+	var of := func(id: String, kind: String, from: int, to: int) -> float:
+		var n := 0
+		var hits := 0
+		for number in range(1, 601):
+			var who := w.roll(id, number)
+			if who.body_type < from or who.body_type > to or who.age_lines == "elderly":
+				continue
+			n += 1
+			hits += 1 if HairSettings.kinds_of(who.hair_chosen(), w.hair_styles).has(kind) else 0
+		return float(hits) / maxi(n, 1)
+	var said := {"soldier women short": of.call("soldier", "short", 0, 40), "soldier men short": of.call("soldier", "short", 60, 100),
+		"soldier women masculine": of.call("soldier", "masculine", 0, 40), "soldier men masculine": of.call("soldier", "masculine", 60, 100),
+		"other women short": of.call("civilian", "short", 0, 40), "noble fancy": of.call("noble", "fancy", 0, 100),
+		"bandit rough": of.call("bandit", "rough", 0, 100)}
+	print("        hair by kind: %s" % said)
+	t.check(said["soldier women short"] > 0.75 and said["soldier men short"] > 0.9 and said["other women short"] < 0.5,
+		"any short: soldiers of every body have short hair, where other women mostly have not", str(said))
+	t.check(said["soldier women masculine"] < 0.35 and said["soldier men masculine"] > 0.5,
+		"a rule about any masculine, said at the top, thins the styles of a soldier's any short too", str(said))
+	t.check(said["noble fancy"] > 0.7 and said["bandit rough"] > 0.95, "any fancy and any rough: a tag fills a list", str(said))
+
+	# a style of the game's own joins by its kind, and leaves the lists and the rules when it is deleted
+	var mine := HairSettings.style_values("Mohawk")
+	mine["cut_sides"] = "buzz"
+	w.save_hair_style("War crest", mine, ["rough"])
+	w.save_hair_style("Bun", {}, ["simple"])
+	w.add_archetype(Archetype.from_json("chief", {"name": "Chief", "people": {"hair": [["War crest", 4]]},
+		"rules": [{"when": {"body_short": true}, "aspect": "hair", "not": ["War crest"]}]}))
+	var found := 0
+	for number in range(1, 201):
+		found += 1 if HairSettings.style_of(w.roll("bandit", number).hair_chosen(), w.hair_styles) == "War crest" else 0
+	var back := GameFile.from_json(JSON.parse_string(JSON.stringify(w.to_json())))
+	t.check(found > 10 and back.hair_styles == w.hair_styles and back.roll("bandit", 7).same_as(w.roll("bandit", 7))
+		and HairSettings.style_tags("Bun", back.hair_styles) == ["simple"] and HairSettings.style_values("Bun", back.hair_styles) == HairSettings.style_values("Bun")
+		and w.roll("chief", 1).hair_on_top == "crest",
+		"a style saved and tagged rough is among the bandits, and is in the file; a stock style keeps its hair, with other tags", "%d of 200" % found)
+	w.remove_hair_style("War crest")
+	t.check(not w.archetype("chief").people.has("hair") and w.archetype("chief").rules.is_empty(),
+		"deleted, no list and no rule names it any more")
+	var kinds := HairSettings.any_choices().all(func(any: String) -> bool: return not HairSettings.styles_of(any).is_empty())
+	t.check(kinds and HairSettings.length_of(HairSettings.style_values("Bob with bangs")) == "medium"
+		and HairSettings.length_of(HairSettings.style_values("Ponytail")) == "tied" and HairSettings.length_of({}) == "bald",
+		"every kind has a stock style, and a length is worked out from the hair")

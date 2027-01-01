@@ -26,7 +26,7 @@ extends RefCounted
 ##               covers the sides and the back: they are long under it, whatever the cut says
 ##   hair_on_top spikes (they need hair on top that stands off the head), or a crest along the middle of the head
 ##
-## A stock style (STYLES) is nothing more than a named set of these values: choosing one sets them, and they can
+## A style (STYLES, and the game's own: GameFile.hair_styles) is nothing more than a named set of these values: choosing one sets them, and they can
 ## be changed afterwards. (Before, a hair style was an item made in a Hair tab by painting the head's regions, which
 ## are too coarse for a hairline: every style was a helmet.)
 
@@ -65,29 +65,50 @@ const START_STYLE := "Short back and sides"    ## what a new character has, and 
 
 const _SHORT := {"cut_top": "medium", "cut_sides": "short", "cut_back": "short", "cut_nape": "buzz"}
 const _FULL := {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium"}
-## The stock styles, in the order offered: [name, the values that are not "none"].
+## The stock styles, in the order offered: [name, the values that are not "none", its tags (TAGS)].
 const STYLES := [
-	["Bald", {}],
-	["Buzz cut", {"cut_top": "buzz", "cut_sides": "buzz", "cut_back": "buzz", "cut_nape": "buzz"}],
-	["Short back and sides", {"cut_top": "medium", "cut_sides": "short", "cut_back": "short", "cut_nape": "buzz"}],
-	["Fade", {"cut_top": "medium", "cut_sides": "stubble", "cut_back": "stubble", "cut_nape": "stubble"}],
+	["Bald", {}, ["simple", "masculine"]],
+	["Buzz cut", {"cut_top": "buzz", "cut_sides": "buzz", "cut_back": "buzz", "cut_nape": "buzz"}, ["simple", "neat", "masculine"]],
+	["Crew cut", {"cut_top": "short", "cut_sides": "buzz", "cut_back": "buzz", "cut_nape": "buzz"}, ["simple", "neat", "masculine"]],
+	["Short back and sides", {"cut_top": "medium", "cut_sides": "short", "cut_back": "short", "cut_nape": "buzz"}, ["simple", "neat", "old-fashioned"]],
+	["Fade", {"cut_top": "medium", "cut_sides": "stubble", "cut_back": "stubble", "cut_nape": "stubble"}, ["neat", "masculine"]],
 	["Undercut, swept", {"cut_top": "long", "cut_sides": "stubble", "cut_back": "stubble", "cut_nape": "stubble",
-		"hair_front": "swept"}],
-	["Balding", {"cut_sides": "short", "cut_back": "short", "cut_nape": "short"}],
+		"hair_front": "swept"}, ["rough", "youthful", "masculine"]],
+	["Curtains", {"cut_top": "long", "cut_sides": "short", "cut_back": "short", "cut_nape": "buzz",
+		"hair_front": "parted"}, ["youthful"]],
+	["Pixie", {"cut_top": "medium", "cut_sides": "medium", "cut_back": "medium", "cut_nape": "short",
+		"hair_front": "swept", "hair_locks": "chin"}, ["youthful", "feminine"]],
+	["Balding", {"cut_sides": "short", "cut_back": "short", "cut_nape": "short"}, ["masculine"]],
 	["Spiky", {"cut_top": "medium", "cut_sides": "short", "cut_back": "short", "cut_nape": "buzz", "hair_front": "spiky",
-		"hair_on_top": "spikes"}],
-	["Mohawk", {"cut_sides": "stubble", "cut_back": "stubble", "cut_nape": "stubble", "hair_on_top": "crest"}],
+		"hair_on_top": "spikes"}, ["rough", "wild", "youthful", "masculine"]],
+	["Mohawk", {"cut_sides": "stubble", "cut_back": "stubble", "cut_nape": "stubble", "hair_on_top": "crest"}, ["rough", "wild", "masculine"]],
 	["Bob with bangs", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium",
-		"hair_front": "straight", "hair_back": "bob"}],
+		"hair_front": "straight", "hair_back": "bob"}, ["neat", "feminine"]],
+	["Bob, parted", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium",
+		"hair_front": "parted", "hair_back": "bob"}, ["neat", "feminine"]],
 	["Shoulder length", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium",
-		"hair_front": "straight", "hair_locks": "chin", "hair_back": "shoulder"}],
+		"hair_front": "straight", "hair_locks": "chin", "hair_back": "shoulder"}, ["simple", "feminine"]],
 	["Long, parted", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium",
-		"hair_front": "parted", "hair_locks": "chest", "hair_back": "long"}],
+		"hair_front": "parted", "hair_locks": "chest", "hair_back": "long"}, ["fancy", "old-fashioned", "feminine"]],
+	["Long with bangs", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium",
+		"hair_front": "straight", "hair_locks": "chest", "hair_back": "long"}, ["youthful", "feminine"]],
+	["Long, swept back", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium", "hair_back": "long"}, ["simple", "neat"]],
 	["Ponytail", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium",
-		"hair_front": "swept", "hair_locks": "chin", "hair_back": "ponytail"}],
+		"hair_front": "swept", "hair_locks": "chin", "hair_back": "ponytail"}, ["simple", "youthful"]],
+	["Plain ponytail", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium",
+		"hair_back": "ponytail"}, ["simple", "neat"]],
 	["Bun", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium",
-		"hair_locks": "shoulder", "hair_back": "bun"}],
+		"hair_locks": "shoulder", "hair_back": "bun"}, ["fancy", "neat", "old-fashioned", "feminine"]],
+	["Bun with bangs", {"cut_top": "long", "cut_sides": "long", "cut_back": "long", "cut_nape": "medium",
+		"hair_front": "straight", "hair_back": "bun"}, ["fancy", "neat", "feminine"]],
 ]
+## What a style is like, for archetypes to ask for (owner, 2026-12-31): a person's judgment, ticked for each style.
+const TAGS: Array[String] = ["simple", "fancy", "neat", "rough", "wild", "youthful", "old-fashioned", "masculine",
+	"feminine"]
+## How long a style is, worked out from its values and never ticked (length_of). Bald is a length too, but one style.
+const LENGTH_KINDS: Array[String] = ["short", "medium", "long", "tied"]
+## An archetype's hair choice that stands for every style of a kind, a length or a tag: "any:long", "any:fancy".
+const ANY := "any:"
 ## What the back's shapes of their own are built with (SpecialItem's settings for a ponytail and a bun).
 const OWN_SHAPES := {"ponytail": {"height": 2, "length": 3, "thickness": 3, "tie": true}, "bun": {"position": "back", "size": 3}}
 
@@ -184,33 +205,118 @@ static func on_sides(values: Dictionary) -> bool:
 	return clean(values)["cut_sides"] != NONE
 
 
-static func style_names() -> Array[String]:
+## The styles are the stock ones and the game's own, saved on the Character tab: `own` is GameFile.hair_styles,
+## name -> {"values", "tags"}. An entry with a stock style's name holds that style's tags alone, where they were changed.
+static func is_stock(name: String) -> bool:
+	return STYLES.any(func(style: Array) -> bool: return String(style[0]) == name)
+
+
+static func style_names(own: Dictionary = {}) -> Array[String]:
 	var out: Array[String] = []
 	for style in STYLES:
 		out.append(String(style[0]))
+	var mine: Array[String] = []
+	for name in own:
+		if not is_stock(String(name)):
+			mine.append(String(name))
+	mine.sort()                                          # not by when they were made: a file's order must move nobody
+	out.append_array(mine)
 	return out
 
 
-## A stock style's values, every key present ({} if there is no such style).
-static func style_values(name: String) -> Dictionary:
+## A style's values, every key present ({} if there is no such style).
+static func style_values(name: String, own: Dictionary = {}) -> Dictionary:
 	for style in STYLES:
 		if String(style[0]) == name:
 			return chosen(style[1])
-	return {}
+	return chosen((own[name] as Dictionary)["values"]) if own.has(name) else {}
 
 
-## The stock style these values are, as built ("" if none: a style of the character's own).
-static func style_of(values: Dictionary) -> String:
-	var mine := clean(values)
+static func style_tags(name: String, own: Dictionary = {}) -> Array:
+	if own.has(name):
+		return (own[name] as Dictionary)["tags"]
 	for style in STYLES:
-		if clean(style[1]) == mine:
-			return String(style[0])
+		if String(style[0]) == name:
+			return style[2]
+	return []
+
+
+## The style these values are, as built ("" if none: a mix of the character's own).
+static func style_of(values: Dictionary, own: Dictionary = {}) -> String:
+	var mine := clean(values)
+	for name in style_names(own):
+		if clean(style_values(name, own)) == mine:
+			return name
 	return ""
 
 
+## How long the hair is, from its values: bald, tied (a ponytail or a bun), long, medium (a bob, shoulder length) or short.
+static func length_of(values: Dictionary) -> String:
+	if is_bald(values):
+		return "bald"
+	match String(clean(values)["hair_back"]):
+		"ponytail", "bun": return "tied"
+		"long": return "long"
+		"bob", "shoulder": return "medium"
+	return "short"
+
+
+## The kinds an archetype's hair choice is of: its length, and its tags if it is a style's (by name, or by its values).
+static func kinds_of(choice: Variant, own: Dictionary = {}) -> Array:
+	var name := String(choice) if choice is String else style_of(choice, own)
+	var out := [length_of(choice if choice is Dictionary else style_values(name, own))]
+	out.append_array(style_tags(name, own))
+	return out
+
+
+static func is_any(choice: Variant) -> bool:
+	return choice is String and (choice as String).begins_with(ANY)
+
+
+## Every choice that stands for a kind, the lengths first.
+static func any_choices() -> Array[String]:
+	var out: Array[String] = []
+	for kind in LENGTH_KINDS + TAGS:
+		out.append(ANY + kind)
+	return out
+
+
+static func any_words(choice: String) -> String:
+	var kind := choice.trim_prefix(ANY)
+	return "Any " + ("tied back" if kind == "tied" else kind)
+
+
+## The styles a choice like "any:long" stands for.
+static func styles_of(any: String, own: Dictionary = {}) -> Array[String]:
+	var out: Array[String] = []
+	for name in style_names(own):
+		if kinds_of(name, own).has(any.trim_prefix(ANY)):
+			out.append(name)
+	return out
+
+
+static func clean_tags(raw: Variant) -> Array:
+	return TAGS.filter(func(tag: String) -> bool: return raw is Array and (raw as Array).has(tag))
+
+
+## The game's own styles as a file's are read: what has no name or no values is left out.
+static func clean_own(raw: Dictionary) -> Dictionary:
+	var out := {}
+	for key in raw:
+		var name := String(key).strip_edges()
+		if name.is_empty() or is_any(name) or not raw[key] is Dictionary:
+			continue
+		var entry: Dictionary = raw[key]
+		if is_stock(name):
+			out[name] = {"tags": clean_tags(entry.get("tags"))}
+		elif entry.get("values") is Dictionary:
+			out[name] = {"values": chosen(entry["values"]), "tags": clean_tags(entry.get("tags"))}
+	return out
+
+
 ## In words, for a summary: a stock style's name, or what is on each area and the parts.
-static func describe(values: Dictionary) -> String:
-	var style := style_of(values)
+static func describe(values: Dictionary, own: Dictionary = {}) -> String:
+	var style := style_of(values, own)
 	if not style.is_empty():
 		return style.to_lower()
 	var v := clean(values)

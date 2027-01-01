@@ -82,7 +82,7 @@ static func condition_keys() -> Array[String]:
 ## The words an aspect's choice can be (a stock style, for hair); [] for numbers, switches and facial hair.
 func _words_of(aspect: String, fields: Dictionary) -> Array:
 	if aspect == Archetype.HAIR:
-		return HairSettings.style_names()
+		return HairSettings.style_names(_w().hair_styles) + HairSettings.any_choices()
 	if Archetype.NUMBERS.has(aspect) or Archetype.SWITCHES.has(aspect) or aspect == Archetype.FACIAL_HAIR:
 		return []
 	if aspect == Archetype.GENITALS:
@@ -109,9 +109,14 @@ func reference_topic() -> Dictionary:
 			entry["a_choice_is"] = "a set of: %s (reference topic 'characters' says what each can be)" \
 				% ", ".join(PackedStringArray(set_fields(aspect)))
 		elif aspect == Archetype.HAIR:
-			entry["is"] = "The hair: a stock style by name, or its values as a set."
-			entry["a_choice_is"] = "one of the stock styles, or a set of: %s" % ", ".join(PackedStringArray(set_fields(aspect)))
-			entry["words"] = HairSettings.style_names()
+			entry["is"] = "The hair: a style by name, its values as a set, or every style of a kind ('any:long', 'any:fancy'), which share "\
+				+ "how common it is. A rule can name a kind too. A style's length is worked out; its tags are ticked on the Character tab."
+			entry["a_choice_is"] = "one of the words, or a set of: %s" % ", ".join(PackedStringArray(set_fields(aspect)))
+			entry["words"] = _words_of(aspect, fields)
+			var kinds := {}
+			for style in HairSettings.style_names(_w().hair_styles):
+				kinds[style] = HairSettings.kinds_of(style, _w().hair_styles)
+			entry["kinds_of_each_style"] = kinds
 		else:
 			entry["is"] = String(f.get("is", ""))
 			entry["a_choice_is"] = "one of the words" + (", or any of the 64 colors by name" if bool(f.get("or_any_color", false))
@@ -726,7 +731,7 @@ func roll_archetype(args: Dictionary) -> Dictionary:
 		for aspect in ["scale", "age_lines", "muscle", "genitals", "head_shape", "ears", "skin_tone", "hair_color", "eye_color", "eye_size",
 				"long_lashes", "glasses", "mask", "lids", "mouth"]:
 			_count(tally, aspect, who.genitals_kind() if aspect == Archetype.GENITALS else str(who.get(aspect)))   # a child: none
-		var style := HairSettings.style_of(who.hair_chosen())     # a stock style by its name, as the lists say it
+		var style := HairSettings.style_of(who.hair_chosen(), w.hair_styles)     # a stock style by its name, as the lists say it
 		_count(tally, "hair", style if not style.is_empty() else HairSettings.describe(who.hair_chosen()))
 		_count(tally, "facial_hair", FacialHairSettings.describe(who.facial()))
 		for entry in who.worn:

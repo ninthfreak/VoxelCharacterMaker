@@ -1521,10 +1521,10 @@ def sheet_hair():
          [tile(dict(full, hair_on_top="crest"), *turned)]
     rows.append(("5. On top: spikes, or a crest", "spikes stand on the top's hair; a crest runs along the middle of the head, with any cut. Both are left off under a hat or a raised hood.",
                  band(tl, ["spikes", "side", "crest", "side", "crest, on a full head of hair"], gap_after=(1, 3))))
-    half = (len(styles) + 1) // 2
-    for k, part in enumerate((styles[:half], styles[half:])):
+    third = (len(styles) + 2) // 3
+    for k, part in enumerate((styles[:third], styles[third:2 * third], styles[2 * third:])):
         tl = [tile(values, *v) for _, values in part for v in (turned, behind)]
-        rows.append((f"6{'ab'[k]}. The game's stock styles" if k == 0 else "", "a style is a saved set of these values, nothing more: choosing one sets them all, and any of them can be changed after." if k == 0 else "",
+        rows.append((f"6{'abc'[k]}. The game's stock styles" if k == 0 else "", "a style is a saved set of these values, nothing more: choosing one sets them all, and any of them can be changed after." if k == 0 else "",
                      band(tl, [x for name, _ in part for x in (name, "behind")], gap_after=tuple(range(1, 2 * len(part) - 1, 2)))))
     plan = [("diamond", "female", "Long, parted", "black"), ("heart", "female", "Bob with bangs", "red"), ("boxy", "male", "Short back and sides", "brown"),
             ("strong", "male", "Spiky", "blond"), ("round", "male", "Fade", "black"), ("diamond", "male", "Undercut, swept", "light brown")]

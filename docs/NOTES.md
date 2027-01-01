@@ -7469,3 +7469,16 @@ long hair, they are hard to see from straight ahead; an arm that reaches across 
   and reads "(Custom)".
 
 Weak spot, there before this: a cloak's lowered hood goes out around a ponytail, and looks inflated from the side and behind.
+
+## Hair styles by kind, and styles of the game's own (2026-12-31)
+
+The owner: "Do we need to tag them, so we can use archetype rules to be able to refer to a style as "long" or "short" or "fancy" or "rough" etc?"
+Length is not a tag: the hair's values say it, and a tag could say it wrong. What a style is like is a tag.
+
+- Eight more stock styles (Crew cut, Curtains, Pixie, Bob parted, Long with bangs, Long swept back, Plain ponytail, Bun with bangs): 21.
+- "any:long" and the like are choices of an archetype's hair. They become their styles before the rules thin the list
+  (`Archetype.each_style`), so a rule said of "any masculine" reaches into a soldier's "any short".
+- A bob is medium, not short: a soldier's "any short" would have had bobs in it.
+- The starters' two rules about hair are said by tag now. A game made before keeps its own rules, by name.
+- Deleting a style takes it out of every list and rule; a character who has that hair keeps it.
+- Not built: bringing styles in from another game's file, and saving one through Claude's connection (it can use them all).

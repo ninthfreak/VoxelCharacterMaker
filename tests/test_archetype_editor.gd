@@ -168,8 +168,8 @@ static func _set_step(ed: CharacterEditor, row: ChoiceRow, chip: Button, level: 
 
 
 ## Scroll the page so that a control is in sight, as the wheel would.
-static func _show(ed: CharacterEditor, control: Control) -> void:
-	var scroller := ed.archetypes.scroller()
+static func _show(ed: CharacterEditor, control: Control, ws: Workspace = null) -> void:
+	var scroller := (ws if ws != null else ed.archetypes as Workspace).scroller()
 	if scroller != null and scroller.is_ancestor_of(control):
 		TestEditor._lay_out(scroller)                        # (the page may have grown since it was last laid out;
 		scroller.update_minimum_size()                       # how far it scrolls is measured when its own size is asked,

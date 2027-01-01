@@ -139,6 +139,7 @@ var _genitals_pick: OptionButton = null
 var _eye_pick: OptionButton = null
 var _eye_palette_pick: OptionButton = null
 var _hair_style_pick: OptionButton = null ## a stock style: every hair value at once
+var _hair_styles: HairStylePanel = null   ## the style's tags, and hair kept as a style
 var _hair_picks := {}               ## a hair value (HairSettings.KEYS) -> its menu
 var _hair_tie_pick: OptionButton = null
 var _beard_picks := {}              ## area -> OptionButton: the length of the hair there
@@ -284,7 +285,7 @@ func _build() -> void:
 	# Hair: the character's own values, as its facial hair is (no item, no maker). A style sets them all at once.
 	_hair_style_pick = picker(face, "Style", [MIXED] + HairSettings.style_names(), ["(Custom)"] + HairSettings.style_names(),
 		func(value: String) -> void: _choose_hair_style(value))
-	_hair_style_pick.tooltip_text = "A stock style sets everything below at once. Change anything after, and it is your own."
+	_hair_style_pick.tooltip_text = "A style sets everything below at once. Change anything after, and it is your own."
 	# The menus show the hair as built, which can hide what was chosen (the sides under a bob; spikes on a top too
 	# short for them): choosing what a menu shows again sets it to just that.
 	_hair_style_pick.allow_reselect = true
@@ -300,6 +301,7 @@ func _build() -> void:
 		_hair_picks[key] = hair_pick
 	_hair_tie_pick = picker(face, "Tie color", [], [],
 		func(value: String) -> void: _choose_color("hair_tie", _hair_tie_pick, value, "Tie color"))
+	_hair_styles = add_panel(HairStylePanel.new(), null, face) as HairStylePanel
 	_accessory_pick = picker(face, "Face accessory", [], [], func(value: String) -> void:
 		_choose("accessory_id", value))
 	_accessory_palette_pick = picker(face, "Palette", [], [], func(value: String) -> void:
@@ -641,7 +643,7 @@ func _choose_hair_style(style: String) -> void:
 	if _guard > 0 or c == null or style == MIXED:
 		refresh()
 		return
-	var values := HairSettings.style_values(style)
+	var values := HairSettings.style_values(style, editor.game_file.hair_styles)
 	if not values.is_empty() and c.hair_chosen() != values:
 		c.set_hair(values)
 		editor.commit("Set hair of %s to %s" % [c.name, style], self)
@@ -654,8 +656,11 @@ func _choose_hair_style(style: String) -> void:
 func _refresh_hair(c: CharacterDef, shown: CharacterDef) -> void:
 	var chosen := c.hair_chosen() if c != null else HairSettings.chosen({})
 	var masked := c != null and not c.mask_settings(editor.game_file).is_empty()
-	var style := HairSettings.style_of(chosen)
-	select_value(_hair_style_pick, style if not style.is_empty() else MIXED)
+	var own := editor.game_file.hair_styles
+	var style := HairSettings.style_of(chosen, own)
+	var names := HairSettings.style_names(own)
+	refill(_hair_style_pick, [MIXED] + names, ["(Custom)"] + names, style if not style.is_empty() else MIXED)
+	_hair_styles.refresh()
 	_hair_style_pick.disabled = c == null
 	for key in HairSettings.KEYS:
 		var menu: OptionButton = _hair_picks[key]
@@ -1173,7 +1178,7 @@ func summary_text(c: CharacterDef) -> String:
 	lines.append("Genitals: %s%s" % [LowpolySkin.genitals_words(c.genitals), " (a child has none)" if c.body_child
 		else (" (%s)" % LowpolySkin.by_body_type(c.body_type)) if as_body else ""])
 	lines.append("Mouth: %s" % Mouths.display_name(c.mouth))
-	lines.append("Hair: %s, %s" % [c.hair_color, HairSettings.describe(c.hair_chosen())])
+	lines.append("Hair: %s, %s" % [c.hair_color, HairSettings.describe(c.hair_chosen(), editor.game_file.hair_styles)])
 	var hanging := FacialHairSettings.describe_hang(c.facial(), c.beard_hang, c.beard_tip)
 	lines.append("Facial hair: %s%s%s" % [FacialHairSettings.describe(c.facial(), c.mustache_shape),
 		"" if hanging.is_empty() else ("; " + hanging),

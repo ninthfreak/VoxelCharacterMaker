@@ -395,10 +395,14 @@ look as far as it would go, here and in earlier attempts of their own, and it ke
     hair is long under them, whatever the cut says); or a ponytail (with a tie, in a color of the character's
     choosing) or a bun.
   - **On top**: spikes (on hair that stands off the head), or a crest along the middle of the head (a mohawk).
-  - **A stock style is a named set of these values and nothing more** (13 of them: Bald, Buzz cut, Short back and
-    sides, Fade, Undercut swept, Balding, Spiky, Mohawk, Bob with bangs, Shoulder length, Long parted, Ponytail,
-    Bun). Choosing one sets the values; any of them can be changed afterwards, and the hair is then the character's
+  - **A style is a named set of these values and nothing more** (21 stock ones since 2026-12-31: `HairSettings.STYLES`, drawn in
+    `lowpoly/renders/hair.png`). The owner can keep any hair as a style of the game's own ("Save as style", under the hair on
+    the Character tab; `GameFile.hair_styles`, version 60). Choosing one sets the values; any of them can be changed afterwards, and the hair is then the character's
     own. A new character has Short back and sides.
+  - **A style has kinds, which archetypes ask for** (owner, 2026-12-31; 7.8). Its *length* is worked out from the hair and never
+    ticked: bald, short, medium (a bob, shoulder length), long, or tied back. Its *tags* are the owner's judgment, ticked on the
+    Character tab, a stock style's too: simple, fancy, neat, rough, wild, youthful, old-fashioned,
+    masculine, feminine (`HairSettings.TAGS`).
   - How it is built: the cut, the bangs and a bob are the head's own polygons, cut along the hairline, the areas'
     edges and the bangs' edge and then colored or lifted by the ordinary garment rules, the way facial hair is; a
     bob's drop, a ponytail, a bun, spikes and a crest are shapes laid on the dressed head; shoulder-length and long
@@ -1371,6 +1375,9 @@ into the head), and one more skirt length (game file version 23):
     (masculine, feminine or none) and a rule can ask what it came out as. A rolled child has none. The tab shows
     the rule where nobody says ("Same as body type 95%, Other than body type 5%"), and ticking the row keeps it
     as it stood.
+  - *Hair by kind* (owner, 2026-12-31): "Any short", "Any fancy" in a hair list stands for every style of that kind, sharing how
+    common it is; in a rule it names them all. A rule above still thins a job's "Any short" style by style. A new style joins
+    by itself, which moves the hair of some people already rolled; saved characters never change.
   - *Kit*: slots (clothes, a hat, each hand, a hip), each a list of choices of one or more items, the palettes
     each may come in, and how common; nothing is a choice.
   - *Groups under groups*: a group takes everything from the one above and says what differs (a region's people

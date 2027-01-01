@@ -41,7 +41,7 @@ against the Python corner by corner.
 | Clothing layers: underclothes, clothes, outerwear, armor, over everything; the highest shows | done |
 | Faces: eye sets, colors, twelve lid states, lids, brows, a mouth, six skin tones | done |
 | Facial hair: a length for each of four areas of the face, on the character | done |
-| Hair: a cut (a length for each of four areas of the scalp), a front, a back and something on top, on the character; 13 stock styles | done |
+| Hair: a cut (a length for each of four areas of the scalp), a front, a back and something on top, on the character; 21 stock styles, and your own | done |
 | Glasses: round or square, thin or thick, lenses none, clear, tinted or solid, frame and lens colors, on the character | done |
 | Masks: a full face (flat, plain or hockey) or a First World War gas mask, a color, on the character | done |
 | Straps, skirts and capes; skirts and capes laid standing, then following cloth bones the legs turn | done |
@@ -165,7 +165,7 @@ items.)
   What is chosen here is the character's at once, and Ctrl+Z undoes it.
   Pages: *Who* (its name; New, Duplicate, Delete; the game builds a character
   by its name), *Face & hair* (skin tone, eyelids, mouth, brows, eyes;
-  hair: a Style, one of 13 stock ones, which sets the menus under it, each of
+  hair: a Style, one of 21 stock ones or your own (Save as style, with tags archetypes can ask for), which sets the menus under it, each of
   which can be changed after: Top, Sides, Back and Nape, each None, Stubble,
   Buzz, Short, Medium or Long; Front, the bangs: Straight, Swept, Parted or
   Spiky; Face locks: To the chin, To the shoulder or To the chest;

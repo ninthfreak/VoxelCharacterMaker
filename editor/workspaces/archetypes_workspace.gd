@@ -54,7 +54,7 @@ const ROWS := [
 	["eye_color", FACE, "Eye color", "The color of the eyes."],
 	["eye_size", FACE, "Eye size", "The eyes 10% smaller or larger."],
 	["long_lashes", FACE, "Long lashes", "Whether a person has long eyelashes."],
-	["hair", FACE, "Hair", "The hair style."],
+	["hair", FACE, "Hair", "The hair style. Any short, Any fancy and the like stand for every style of that kind."],
 	["facial_hair", FACE, "Facial hair", "Mustache and beard."],
 	["glasses", FACE, "Glasses", "Glasses, and their frame's shape."],
 	["mask", FACE, "Mask", "A mask over the face."],
@@ -241,6 +241,11 @@ func archetype() -> Archetype:
 	return editor.game_file.archetype(archetype_id) if editor != null and editor.game_file != null else null
 
 
+## The game's own hair styles.
+func _styles() -> Dictionary:
+	return editor.game_file.hair_styles if editor != null and editor.game_file != null else {}
+
+
 func label_of(aspect: String) -> String:
 	for spec in ROWS:
 		if String(spec[0]) == aspect:
@@ -253,7 +258,7 @@ func _plain(aspect: String) -> Variant:
 	var c := CharacterDef.create("plain", "plain")
 	match aspect:
 		Archetype.HAIR:
-			var style := HairSettings.style_of(c.hair_chosen())
+			var style := HairSettings.style_of(c.hair_chosen(), _styles())
 			return style if not style.is_empty() else c.hair_chosen()
 		Archetype.FACIAL_HAIR:
 			return {}
@@ -299,7 +304,9 @@ func options(aspect: String, spec: Array) -> Array:
 			for color in GameColors.EYE_COLOR_NAMES:
 				out.append({"value": color, "label": color.capitalize(), "icon": EditorPanel.swatch(GameColors.eye_color(color))})
 		"hair":
-			for style in HairSettings.style_names():
+			for any in HairSettings.any_choices():
+				out.append({"value": any, "label": HairSettings.any_words(any)})
+			for style in HairSettings.style_names(_styles()):
 				out.append({"value": style, "label": style})
 		"facial_hair":
 			for style in FACIAL_STYLES:
@@ -329,7 +336,7 @@ func options(aspect: String, spec: Array) -> Array:
 ## A choice that is not one of the stock ones, as a chip.
 func _other_option(aspect: String, value: Variant) -> Dictionary:
 	if value is Dictionary:
-		var words := HairSettings.describe(value) if aspect == Archetype.HAIR else FacialHairSettings.describe(value)
+		var words := HairSettings.describe(value, _styles()) if aspect == Archetype.HAIR else FacialHairSettings.describe(value)
 		return {"value": value, "label": words.capitalize() if not words.is_empty() else "Other"}
 	if aspect in COLORED and GameColors.has(String(value)):
 		return {"value": value, "label": String(value).capitalize(), "icon": EditorPanel.swatch(GameColors.color(String(value)))}
@@ -730,7 +737,7 @@ func describe(who: CharacterDef, number: int) -> String:
 	if not who.body_child and who.genitals_kind() != LowpolySkin.by_body_type(who.body_type):
 		said.append("genitals: %s" % who.genitals_kind())       # only where they are not as the body type's
 	said.append("%s skin" % who.skin_tone)
-	said.append("%s hair, %s" % [who.hair_color, HairSettings.describe(who.hair_chosen()).to_lower()])
+	said.append("%s hair, %s" % [who.hair_color, HairSettings.describe(who.hair_chosen(), _styles()).to_lower()])
 	var beard := FacialHairSettings.describe(who.facial())
 	if beard != FacialHairSettings.NONE:
 		said.append(beard)

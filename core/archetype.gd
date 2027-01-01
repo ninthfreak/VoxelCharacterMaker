@@ -19,7 +19,8 @@ extends RefCounted
 ##     [["pale", 3], ["tan", 1]]      one of these, each as common as its number
 ## A choice is a value of the character's field of that name (a number for NUMBERS, where it can also be a range;
 ## yes or no for SWITCHES; otherwise a word), or a set of the character's fields ({"mustache": "short"}; {} is no
-## facial hair, which is always a set). A hair choice is a stock style's name, or the hair's values as a set. An
+## facial hair, which is always a set). A hair choice is a style's name, the hair's values as a set, or every style of
+## a kind ("any:long", "any:fancy": HairSettings.ANY), which share how common it is; a rule may name a kind too. An
 ## aspect nobody names keeps the value a new character has; but genitals, which are then the same as the body type
 ## 19 times in 20 and the other kind the 20th (GENITALS_UNSAID).
 ##
@@ -109,6 +110,7 @@ const STARTERS := {
 			"eye_color": [["brown", 4], ["hazel", 2], ["amber", 1], ["green", 1], ["blue", 2], ["gray", 1]],
 			"eye_size": [[0, 4], [-1, 1], [1, 1]],
 			"hair": [["Short back and sides", 4], ["Buzz cut", 1], ["Fade", 1], ["Undercut, swept", 1], ["Spiky", 1],
+				["Curtains", 1], ["Pixie", 1], ["Bob, parted", 1], ["Long with bangs", 1], ["Long, swept back", 1],
 				["Bob with bangs", 2], ["Shoulder length", 2], ["Long, parted", 2], ["Ponytail", 2], ["Bun", 1]],
 			"glasses": [["none", 16], ["round", 1], ["square", 1]],
 		},
@@ -116,10 +118,8 @@ const STARTERS := {
 			{"when": {"body_type": {"to": 50}}, "aspect": "facial_hair", "only": [{}]},
 			{"when": {"body_type": {"from": 51}}, "items": ["skirt", "bodice"]},
 			{"when": {"body_type": {"to": 40}}, "is": {"long_lashes": [[true, 4], [false, 4]]}},
-			{"when": {"body_type": {"to": 40}}, "aspect": "hair", "times": 0.1,
-				"not": ["Buzz cut", "Fade", "Undercut, swept", "Spiky", "Balding", "Bald", "Mohawk"]},
-			{"when": {"body_type": {"from": 60}}, "aspect": "hair", "times": 0.1,
-				"not": ["Bob with bangs", "Shoulder length", "Long, parted", "Bun"]},
+			{"when": {"body_type": {"to": 40}}, "aspect": "hair", "times": 0.1, "not": ["any:masculine"]},
+			{"when": {"body_type": {"from": 60}}, "aspect": "hair", "times": 0.1, "not": ["any:feminine"]},
 			{"when": {"age_lines": ["senior", "elderly"]}, "is": {"hair_color": [["gray", 4], ["white", 4], ["dark brown", 1]]}},
 			{"when": {"age_lines": ["elderly"], "body_type": {"from": 60}}, "is": {
 				"hair": [["Balding", 4], ["Bald", 1], ["Short back and sides", 2]]}},
@@ -271,6 +271,31 @@ func drop_item(item_id: String) -> void:
 				rules.remove_at(i)
 
 
+## A hair style was deleted from the game file: no list and no rule names it any more.
+func drop_hair_style(style: String) -> void:
+	_drop_style(people, style)
+	for i in range(rules.size() - 1, -1, -1):
+		var rule: Dictionary = rules[i]
+		if rule.has("is"):
+			_drop_style(rule["is"], style)
+			if (rule["is"] as Dictionary).is_empty():
+				rules.remove_at(i)
+		elif String(rule.get("aspect", "")) == HAIR:
+			var named: Array = rule["only"] if rule.has("only") else rule["not"]
+			if named.has(style):
+				named.erase(style)
+				if named.is_empty():                       # "only" of nothing would leave no hair to choose
+					rules.remove_at(i)
+
+
+static func _drop_style(said_: Dictionary, style: String) -> void:
+	if not said_.get(HAIR) is Array:
+		return
+	said_[HAIR] = (said_[HAIR] as Array).filter(func(entry: Array) -> bool: return not entry[0] is String or entry[0] != style)
+	if (said_[HAIR] as Array).is_empty():
+		said_.erase(HAIR)
+
+
 ## One of an item's palettes was renamed: the pieces of that item that named it name the new one. (A group's own
 ## `palettes` are names any item may have, and are left as they are.)
 func rename_palette(item_id: String, old_name: String, new_name: String) -> void:
@@ -407,6 +432,7 @@ static func roll(all: Dictionary, group_id: String, number: int, game_file: Game
 				slots[found] = slot
 		if not a.palettes.is_empty():
 			only = a.palettes
+	var own := game_file.hair_styles if game_file != null else {}
 	var c := CharacterDef.create("%s_%d" % [leaf.id, number], leaf.name)
 	for aspect in ASPECTS:
 		if c.body_child and CHILD_HAS_NO.has(aspect):
@@ -419,9 +445,11 @@ static func roll(all: Dictionary, group_id: String, number: int, game_file: Game
 		if spec == null and aspect == GENITALS and not c.body_child:
 			spec = GENITALS_UNSAID.duplicate(true)
 		if spec is Array:
-			spec = _thinned(spec, rule_list, c, aspect)
+			if aspect == HAIR:
+				spec = each_style(spec, own)
+			spec = _thinned(spec, rule_list, c, aspect, own)
 		if spec != null:
-			_give(c, aspect, _rolled(spec, _rng(number, leaf.id + "/" + aspect)))
+			_give(c, aspect, _rolled(spec, _rng(number, leaf.id + "/" + aspect)), own)
 	for slot in slots:
 		var place := String((slot as Dictionary)["at"])
 		var rng := _rng(number, leaf.id + "/kit:" + String((slot as Dictionary)["slot"]))
@@ -460,7 +488,7 @@ static func genitals_words(choice: String) -> String:
 
 ## An aspect's choices, or (aspect "") a kit slot's, as the never and rare rules that hold for this person leave
 ## them: each choice a rule names is that many times as common (`times`; 0, never, if the rule gives none).
-static func _thinned(odds: Array, rule_list: Array, c: CharacterDef, aspect: String) -> Array:
+static func _thinned(odds: Array, rule_list: Array, c: CharacterDef, aspect: String, own: Dictionary = {}) -> Array:
 	var out: Array = []
 	for o in odds:
 		out.append([(o as Array)[0], float((o as Array)[1])])
@@ -477,11 +505,42 @@ static func _thinned(odds: Array, rule_list: Array, c: CharacterDef, aspect: Str
 				for piece in (choice as Array):
 					named = named or (rule["items"] as Array).has((piece as Dictionary)["item"])
 			elif rule.has("only"):
-				named = not (rule["only"] as Array).has(choice)
+				named = not _is_named(rule["only"], choice, aspect, own)
 			else:
-				named = (rule.get("not", []) as Array).has(choice)
+				named = _is_named(rule.get("not", []), choice, aspect, own)
 			if named:
 				(o as Array)[1] *= float(rule.get("times", 0.0))
+	return out
+
+
+## Whether a rule's choices name this one: itself, or (of hair) a kind it is of.
+static func _is_named(named: Array, choice: Variant, aspect: String, own: Dictionary) -> bool:
+	if named.has(choice):
+		return true
+	if aspect != HAIR or not named.any(HairSettings.is_any):
+		return false
+	return HairSettings.kinds_of(choice, own).any(func(kind: String) -> bool: return named.has(HairSettings.ANY + kind))
+
+
+## A hair list with each "any" choice as the styles it stands for, sharing how common it is. A style named twice, by
+## itself and by its kind, is as common as both. A style there is none of is left out.
+static func each_style(odds: Array, own: Dictionary) -> Array:
+	var out: Array = []
+	var at := {}
+	for o in odds:
+		var choice: Variant = (o as Array)[0]
+		if not choice is String:
+			out.append(o)
+			continue
+		var names: Array = HairSettings.styles_of(choice, own) if HairSettings.is_any(choice) else \
+			([] if HairSettings.style_values(choice, own).is_empty() else [choice])
+		for name in names:
+			var share := float((o as Array)[1]) / names.size()
+			if at.has(name):
+				(at[name] as Array)[1] += share
+			else:
+				at[name] = [name, share]
+				out.append(at[name])
 	return out
 
 
@@ -527,7 +586,7 @@ static func _pick(odds: Array, rng: RandomNumberGenerator) -> Variant:
 
 ## Give the character what an aspect came out as: a number, a yes or no, a stock hair style, a set of fields, or
 ## the field of its name. Hair and facial hair start from none, so a set says only what there is.
-static func _give(c: CharacterDef, aspect: String, value: Variant) -> void:
+static func _give(c: CharacterDef, aspect: String, value: Variant, own: Dictionary = {}) -> void:
 	if value == null:
 		return
 	if NUMBERS.has(aspect):
@@ -537,7 +596,7 @@ static func _give(c: CharacterDef, aspect: String, value: Variant) -> void:
 	elif aspect == GENITALS:
 		c.genitals = genitals_given(String(value), c.body_type)
 	elif aspect == HAIR:
-		c.set_hair(HairSettings.style_values(String(value)) if value is String else (value as Dictionary))
+		c.set_hair(HairSettings.style_values(String(value), own) if value is String else (value as Dictionary))
 		if value is Dictionary and (value as Dictionary).get("hair_tie") is String:
 			c.hair_tie = String((value as Dictionary)["hair_tie"])
 	elif value is Dictionary:
