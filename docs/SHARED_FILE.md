@@ -21,7 +21,10 @@ whole game: `world/` is the game's part, all the rest is the editor's.
 | Save As | The maps go into the new file too |
 | Save As over another file that has maps, from a game that has some | Refused |
 | Save As over a file that has maps, from a game with none | The maps there stay: that is how the two are first joined |
+| **Another editor** saved the file since it was opened here | The editor asks: save over it, save as a new file, or cancel (`GameFile.NEWER`) |
 
+- "Another editor" is told by what is in `game.json` and `animations/`, so a save by the game never asks. Claude's connection cannot
+  save over it: it is told to send the person to File > Save. An editor from before 2027-01 does not ask.
 - It writes `<file>.editor.part` beside it, then swaps in one step. (On Windows, not tried, it uses `<file>.editor.old` too.)
 - "Changed" is judged by the whole file's MD5, not its time: Godot's file times are whole seconds.
 - Measured: 0.2 s with 60 maps (9 MB), 0.07 s with one.
@@ -38,6 +41,16 @@ whole game: `world/` is the game's part, all the rest is the editor's.
   by the game would be lost. A lock file would close it. Not worth it for one person with two programs.
 - Folders with nothing in them are not kept.
 
+## Before something is deleted
+
+If a map uses it, the editor names the maps and asks (`GameFile.maps_using`, which reads each map's `uses` in `world/world.json`). It may still be
+deleted, and Ctrl+Z brings it back.
+
+- Asked for: blocks, objects, vehicles, engines, held items placed in a map, materials, portraits, characters, archetypes, and facts.
+- Claude's connection refuses, names the maps, and deletes only with `anyway`, once the person has said yes.
+- It knows what the game wrote at its last save of each map. The game does not write archetypes, characters or facts there yet.
+- Checks: `tests/test_warnings.gd`.
+
 ## Where we disagree
 
 1. **Material ids did change**, against rule 6. Fixed here: see question 3.
@@ -47,7 +60,7 @@ whole game: `world/` is the game's part, all the rest is the editor's.
    `kerosene-lamp-hang` is no object: it is the held item `kerosene_lamp` and a way of placing it, `hang`.
 5. **"The nearest fact wins" can contradict itself.** A group says region North; a map in it says a city of the South. Ask with the city alone:
    the editor's roll takes the region from the city. So when a nearer fact is *in* another kind, drop the farther one of that kind.
-6. **The version is 64**, not 61 (64: symbols on clothes, 2027-01; nothing in `world/` changes).
+6. **The version is 65**, not 61 (64: symbols on clothes; 65: symbols in policies; both 2027-01; nothing in `world/` changes).
 7. **Backups** (a copy a day, the last 10) are not built here. They are the owner's to decide: they delete files.
 
 ## The six questions

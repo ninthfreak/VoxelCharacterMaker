@@ -11,7 +11,7 @@ extends RefCounted
 ## A kind may be "in" one before it, each value in one of that one's: a city given gives its region.
 ##
 ## An archetype (GameFile.archetypes) is {"name", "links": [{"policy": id, "off": true}]}, the top of the list first. Each thing about a person
-## is settled on its own, in order (facts, Catalog, kit slots): of the policies in force that say it, the one
+## is settled on its own, in order (facts, Catalog, kit slots, what goes on what is worn): of the policies in force that say it, the one
 ## nearest the top wins. What none says is as a new character has it.
 ##
 ## Each thing is rolled from the person's number and its own name alone, not from the archetype: who changes their job
@@ -22,7 +22,8 @@ extends RefCounted
 ## The kinds of fact a game starts with, none with a value yet. Region before job, so that a region can have a mix of jobs.
 const STARTER_FACTS := [{"id": "region", "name": "Region", "values": []}, {"id": "city", "name": "City", "in": "region", "values": []},
 	{"id": "job", "name": "Job", "values": []}]
-const KIT := 1000                    ## the kit's place in the order things are settled: after every aspect
+const KIT := 1000                    ## the kit's place in the order things are settled: after every aspect but those on what is worn
+const NEVER := 3000                  ## and the place of what never is
 
 
 # ------------------------------------------------------------------ facts --
@@ -126,10 +127,10 @@ static func clean_archetypes(data: Dictionary) -> Dictionary:
 
 # ----------------------------------------------------------------- the roll --
 
-## Where a thing a target asks about stands in the order; past the kit for what is never settled.
+## Where a thing stands in the order it is settled in; past everything for what is never settled.
 static func place_of(key: String) -> int:
 	if Catalog.has(key):
-		return Catalog.place_of(key)
+		return Catalog.place_of(key) + (KIT + 1 if Catalog.after_kit(key) else 0)
 	if HairSettings.KEYS.has(key):
 		return Catalog.place_of(Archetype.HAIR)
 	if FacialHairSettings.PARTS.has(key):
@@ -137,7 +138,7 @@ static func place_of(key: String) -> int:
 	for place in Archetype.PLACES:
 		if Archetype.PLACES[place][0] == key:
 			return KIT - 1                                   # held: the kit's slots see what was filled before
-	return KIT + 1
+	return NEVER
 
 
 ## Whether a policy is in force for a thing settled at `at`, for the person so far.
@@ -202,27 +203,9 @@ static func roll(w: GameFile, archetype_id: String, number: int, given: Dictiona
 		settled[id] = true
 
 	var c := CharacterDef.create("%s_%d" % [archetype_id, number], w.archetypes[archetype_id]["name"])
-	var things := Catalog.entries()
-	for at in things.size():
-		var aspect: String = things[at]["id"]
-		if c.body_child and not things[at].get("child", true):
-			continue
-		var now := policies.filter(func(p: CharacterPolicy) -> bool: return _in_force(p, at, known, c, own))
-		var said := now.filter(func(p: CharacterPolicy) -> bool: return p.people.has(aspect))
-		var limits := now.filter(func(p: CharacterPolicy) -> bool:
-			return p.limits.any(func(l: Dictionary) -> bool: return l.get("aspect", "") == aspect))
-		var spec: Variant = said[0].people[aspect] if not said.is_empty() else null
-		if spec == null and aspect == Archetype.GENITALS and not c.body_child:
-			spec = Archetype.GENITALS_UNSAID
-		if spec is Array:
-			if aspect == Archetype.HAIR:
-				spec = Archetype.each_style(spec, own)
-			spec = Archetype._thinned(spec, _rules(limits), c, aspect, own)
-		var came: Variant = null
-		if spec != null:
-			came = Archetype._rolled(spec, Archetype._rng(number, "person/" + aspect))
-			Catalog.give(c, aspect, came, own)
-		why[aspect] = _reason(said, limits, came)
+	for thing in Catalog.entries():
+		if not thing.get("after_kit", false) and (not c.body_child or thing.get("child", true)):
+			why[thing["id"]] = _settle(w, thing["id"], policies, known, c, number)
 
 	var order: Array[String] = []                           # the slots, those of the policies lowest in the list first
 	for i in range(policies.size() - 1, -1, -1):
@@ -248,7 +231,7 @@ static func roll(w: GameFile, archetype_id: String, number: int, given: Dictiona
 			if slot["at"] == Archetype.WORN:
 				if c.worn.any(func(e: Dictionary) -> bool: return e["item"] == item.id):
 					continue                             # boots of a uniform, and boots for everybody: one pair
-				c.worn.append({"item": item.id, "palette": chose[0]})
+				c.worn.append(ClothSymbols.entry(item.id, chose[0], piece.get("symbols")))
 			else:
 				c.set(Archetype.PLACES[slot["at"]][0], item.id)
 				c.set(Archetype.PLACES[slot["at"]][1], chose[0])
@@ -257,7 +240,36 @@ static func roll(w: GameFile, archetype_id: String, number: int, given: Dictiona
 	if HeldItemShape.two_handed(w.item(c.right_hand_id)):
 		c.left_hand_id = ""                                # what takes both hands leaves the other with nothing
 		c.left_hand_palette = ""
+	for thing in Catalog.entries():
+		if thing.get("after_kit", false):
+			var one := _settle(w, thing["id"], policies, known, c, number)
+			if one["by"] != "":                            # (told only where a policy says it: most people have none)
+				if thing.has("on"):
+					one["on"] = thing["on"].call(c, w)
+				why[thing["id"]] = one
 	return {"who": c.duplicate_as(c.id, c.name), "facts": known, "why": why}
+
+
+## Settle one thing of Catalog's for a person: roll it, give it to them, and say why it came out so.
+static func _settle(w: GameFile, aspect: String, policies: Array[CharacterPolicy], known: Dictionary, c: CharacterDef, number: int) -> Dictionary:
+	var own := w.hair_styles
+	var at := place_of(aspect)
+	var now := policies.filter(func(p: CharacterPolicy) -> bool: return _in_force(p, at, known, c, own))
+	var said := now.filter(func(p: CharacterPolicy) -> bool: return p.people.has(aspect))
+	var limits := now.filter(func(p: CharacterPolicy) -> bool:
+		return p.limits.any(func(l: Dictionary) -> bool: return l.get("aspect", "") == aspect))
+	var spec: Variant = said[0].people[aspect] if not said.is_empty() else null
+	if spec == null and aspect == Archetype.GENITALS and not c.body_child:
+		spec = Archetype.GENITALS_UNSAID
+	if spec is Array:
+		if aspect == Archetype.HAIR:
+			spec = Archetype.each_style(spec, own)
+		spec = Archetype._thinned(spec, _rules(limits), c, aspect, own)
+	var came: Variant = null
+	if spec != null:
+		came = Archetype._rolled(spec, Archetype._rng(number, "person/" + aspect))
+		Catalog.give(c, aspect, came, own, w)
+	return _reason(said, limits, came)
 
 
 static func _reason(said: Array, limits: Array, came: Variant) -> Dictionary:
@@ -281,7 +293,7 @@ static func _slot(p: CharacterPolicy, name: String) -> Dictionary:
 	return {}
 
 
-## A choice's pieces, each outfit as the items it is now. Those are in the outfit's palette unless a policy says another.
+## A choice's pieces, each outfit as the items it is now, in the outfit's palette and with its symbols unless a policy says others.
 static func _pieces(w: GameFile, pieces: Array) -> Array:
 	var out: Array = []
 	for piece in pieces:
@@ -289,7 +301,7 @@ static func _pieces(w: GameFile, pieces: Array) -> Array:
 			out.append(piece)
 			continue
 		for entry in w.outfit(piece["outfit"]):
-			out.append({"item": entry["item"], "else": entry["palette"]})
+			out.append({"item": entry["item"], "else": entry["palette"], "symbols": entry.get("symbols")})
 	return out
 
 

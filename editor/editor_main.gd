@@ -199,6 +199,9 @@ var _exporting := ""
 var _export_dir := ""
 var _unsaved_dialog: ConfirmationDialog = null
 var _message_dialog: AcceptDialog = null
+var _newer_dialog: ConfirmationDialog = null      ## before a save over what another editor saved
+var _delete_dialog: ConfirmationDialog = null     ## before something goes that is used elsewhere
+var _delete_asked: Callable = Callable()
 var _pending_after_prompt: Callable = Callable()
 ## Which document the open unsaved-changes prompt is about.
 var _prompt_doc := ""
@@ -426,6 +429,28 @@ func _build_dialogs() -> void:
 	_unsaved_dialog.confirmed.connect(_on_save_then_continue)
 	_unsaved_dialog.canceled.connect(cancel_pending)
 	add_child(_unsaved_dialog)
+
+	_newer_dialog = ConfirmationDialog.new()
+	_newer_dialog.title = "Saved by another editor"
+	_newer_dialog.ok_button_text = "Save over it"
+	var save_as := _newer_dialog.add_button("Save as a new file...", true, "save_as")
+	save_as.pressed.connect(func() -> void:
+		_newer_dialog.hide()
+		_on_file_menu(FileMenu.SAVE_AS))
+	_newer_dialog.confirmed.connect(func() -> void: _save_to("", true))
+	_newer_dialog.canceled.connect(cancel_pending)
+	add_child(_newer_dialog)
+
+	_delete_dialog = ConfirmationDialog.new()
+	_delete_dialog.title = "Delete"
+	_delete_dialog.ok_button_text = "Delete"
+	_delete_dialog.confirmed.connect(func() -> void:
+		var then := _delete_asked
+		_delete_asked = Callable()
+		if then.is_valid():
+			then.call())
+	_delete_dialog.canceled.connect(func() -> void: _delete_asked = Callable())
+	add_child(_delete_dialog)
 
 	_message_dialog = AcceptDialog.new()
 	_message_dialog.title = APP_NAME
@@ -830,6 +855,7 @@ func _apply_snapshot(doc: String, snapshot: Dictionary) -> void:
 	restored.sign_drawings = game_file.sign_drawings # the same for the static sign's drawings
 	restored.on_disk = game_file.on_disk
 	restored.had_world = game_file.had_world
+	restored.had_part = game_file.had_part
 	restored.settled_materials = game_file.settled_materials
 	restored.dirty = true
 	game_file = restored
@@ -1053,12 +1079,7 @@ func _save_current() -> void:
 	if game_file.path.is_empty():
 		_on_file_menu(FileMenu.SAVE_AS)
 		return
-	var err := game_file.save_to()
-	if err.is_empty():
-		_after_game_saved()
-	else:
-		cancel_pending()
-		_message("Could not save: %s" % err)
+	_save_to("")
 
 
 ## Save the game file to its file, or to `path` (".chargame" added if it has no such ending), as File > Save does.
@@ -1076,12 +1097,41 @@ func save_game(path: String = "") -> String:
 
 
 func _do_save_as(path: String) -> void:
-	var err := game_file.save_to(path)
+	_save_to(path)
+
+
+## Save, and say what went wrong; over what another editor saved since, only after asking (`over`: it was asked).
+func _save_to(path: String, over: bool = false) -> void:
+	var err := game_file.save_to(path, over)
 	if err.is_empty():
 		_after_game_saved()
+	elif err == GameFile.NEWER:
+		_newer_dialog.dialog_text = ("Another editor saved %s after you opened it here.\n\nSave over it, and that editor's changes are lost. "
+			+ "Maps are safe either way.\nSave as a new file, and you keep both.") % game_file.display_path()
+		_newer_dialog.popup_centered()
+		_newer_dialog.get_cancel_button().grab_focus()     # so that Enter loses nothing
 	else:
 		cancel_pending()
 		_message("Could not save: %s" % err)
+
+
+## Delete something by calling `then`: at once, or after asking if the game's maps use it (GameFile.maps_using), or if
+## `more` says what else would miss it.
+func ask_to_delete(label: String, maps: Array[String], then: Callable, more: String = "") -> void:
+	if maps.is_empty() and more.is_empty():
+		then.call()
+		return
+	var said: Array[String] = []
+	if not more.is_empty():
+		said.append(more)
+	if not maps.is_empty():
+		var left := maps.size() - LEFT_OUT_SHOWN
+		said.append("%s is used in %s:\n%s%s\nDeleted, it will be missing there." % [label, "a map" if maps.size() == 1 else "%d maps" % maps.size(),
+			"\n".join(maps.slice(0, LEFT_OUT_SHOWN)), "\nand %d more" % left if left > 0 else ""])
+	_delete_asked = then
+	_delete_dialog.dialog_text = "\n\n".join(said)
+	_delete_dialog.reset_size()
+	_delete_dialog.popup_centered()
 
 
 func _after_game_saved() -> void:

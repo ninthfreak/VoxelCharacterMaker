@@ -66,7 +66,7 @@ func _part() -> VBoxContainer:
 static func condition_keys() -> Array[String]:
 	var out: Array[String] = ["body_type", "age_lines"]
 	for aspect in Catalog.ids():
-		if aspect != Archetype.FACIAL_HAIR and not out.has(aspect):
+		if aspect != Archetype.FACIAL_HAIR and not Catalog.after_kit(aspect) and not out.has(aspect):
 			out.append(aspect)
 	for key in HELD:
 		out.append(String(key))

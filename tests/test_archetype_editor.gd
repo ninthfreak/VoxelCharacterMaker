@@ -1003,7 +1003,7 @@ static func _kept_figures(t: TestReport, ed: CharacterEditor) -> void:
 ## told of. An editor of its own, started with the entry there; nothing of the entry is anywhere else.
 static func _something_new(t: TestReport, first: CharacterEditor) -> void:
 	t.group("the catalog: one new entry is everywhere")
-	var gives := func(c: CharacterDef, value: Variant, _own: Dictionary) -> void: c.eye_palette = value
+	var gives := func(c: CharacterDef, value: Variant, _own: Dictionary, _game: GameFile) -> void: c.eye_palette = value
 	var can_be := func(_game: GameFile, _library: LowpolyLibrary) -> Array:
 		return [{"value": "coin", "label": "A coin"}, {"value": "bean", "label": "A bean"}]
 	var nothing := func(_c: CharacterDef, _own: Dictionary) -> Variant: return "coin"

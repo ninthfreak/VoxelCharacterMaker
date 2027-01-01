@@ -177,27 +177,32 @@ func drop_item(item_id: String) -> void:
 
 ## A hair style was deleted from the game file: no list and no rule names it any more.
 func drop_hair_style(style: String) -> void:
-	_drop_style(people, style)
+	drop_choice(HAIR, style)
+
+
+## The same for any aspect whose choices are words: a hair style, a symbol.
+func drop_choice(aspect: String, word: String) -> void:
+	_drop_word(people, aspect, word)
 	for i in range(rules.size() - 1, -1, -1):
 		var rule: Dictionary = rules[i]
 		if rule.has("is"):
-			_drop_style(rule["is"], style)
+			_drop_word(rule["is"], aspect, word)
 			if (rule["is"] as Dictionary).is_empty():
 				rules.remove_at(i)
-		elif String(rule.get("aspect", "")) == HAIR:
+		elif String(rule.get("aspect", "")) == aspect:
 			var named: Array = rule["only"] if rule.has("only") else rule["not"]
-			if named.has(style):
-				named.erase(style)
-				if named.is_empty():                       # "only" of nothing would leave no hair to choose
+			if named.has(word):
+				named.erase(word)
+				if named.is_empty():                       # "only" of nothing would leave nothing to choose
 					rules.remove_at(i)
 
 
-static func _drop_style(said_: Dictionary, style: String) -> void:
-	if not said_.get(HAIR) is Array:
+static func _drop_word(said_: Dictionary, aspect: String, word: String) -> void:
+	if not said_.get(aspect) is Array:
 		return
-	said_[HAIR] = (said_[HAIR] as Array).filter(func(entry: Array) -> bool: return not entry[0] is String or entry[0] != style)
-	if (said_[HAIR] as Array).is_empty():
-		said_.erase(HAIR)
+	said_[aspect] = (said_[aspect] as Array).filter(func(entry: Array) -> bool: return not entry[0] is String or entry[0] != word)
+	if (said_[aspect] as Array).is_empty():
+		said_.erase(aspect)
 
 
 ## One of an item's palettes was renamed: the pieces of that item that named it name the new one. (A group's own

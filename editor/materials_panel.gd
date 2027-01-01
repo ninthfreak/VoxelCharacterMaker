@@ -353,9 +353,10 @@ func delete_material() -> void:
 	var m := _changeable()
 	if m == null:
 		return
-	game_file().materials.erase(m.id)
-	blocks.shown_material = ""
-	commit("Delete %s" % m.name)
+	blocks.editor.ask_to_delete(m.name, game_file().maps_using("material", m.id), func() -> void:
+		game_file().materials.erase(m.id)
+		blocks.shown_material = ""
+		commit("Delete %s" % m.name))
 
 
 ## Rename the material chosen, or the one of this id (GameFile.rename_material). A name that will not do is not used: the box shows the name

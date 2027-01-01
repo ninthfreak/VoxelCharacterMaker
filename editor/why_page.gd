@@ -34,8 +34,11 @@ func show_why() -> void:
 	if rolled.is_empty():
 		return
 	var things: Array = rolled["why"].keys()
-	for first in ["fact:", "kit:", ""]:                  # what they wear right after who they are: it is asked most
-		for thing in things.filter(func(key: String) -> bool: return key.begins_with(first) if not first.is_empty() else not key.contains(":")):
+	var on_them := func(key: String) -> bool: return Catalog.after_kit(key)
+	for group in [things.filter(func(key: String) -> bool: return key.begins_with("fact:")),    # what they wear right after who
+			things.filter(func(key: String) -> bool: return key.begins_with("kit:")), things.filter(on_them),    # they are: it is asked most
+			things.filter(func(key: String) -> bool: return not key.contains(":") and not Catalog.after_kit(key))]:
+		for thing in group:
 			_list.add_child(_line(String(thing), rolled["why"][thing]))
 
 
@@ -52,7 +55,7 @@ func _line(thing: String, why: Dictionary) -> Control:
 	said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	said.add_theme_constant_override("separation", 0)
 	var came := Label.new()
-	came.text = workspace.came_words(thing, why["came"])
+	came.text = workspace.came_words(thing, why["came"], why)
 	came.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	said.add_child(came)
 	var notes: Array[String] = []

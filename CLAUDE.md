@@ -218,7 +218,7 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   (`sign_drawings/`); exported as `sign_board.json`, `sign_icons.json` and `sign_icons/<look>/<id>.png`.
 - **Symbols on clothes** (owner, 2026-12-31; SPEC.md section 7.7b): the static sign's icons, always stenciled. The garment says which places it has (back, pocket,
   left and right shoulder) and colors them by its role "symbol"; who wears it says which symbol. Something worn is made and copied with `ClothSymbols.entry`, never
-  as an item and a palette alone: that loses its symbols. Paint, not a shape: no Python twin.
+  as an item and a palette alone: that loses its symbols. Policies set them by place ("symbol.back", on the Kit page), rolled after the kit. Paint, not a shape: no Python twin.
 - **Portraits** (owner, 2026-12; SPEC.md section 7.13): a painted portrait of a saved character or a rolled person,
   one 256 pixel picture, kept as a block: the picture panel stock shape with the picture as its own material. One
   renderer, a runtime piece the editor calls (`runtime/portrait.gd`, `portrait_paint.gdshader`); its arm poses are
@@ -266,6 +266,8 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   `tools/guns/`, make it again (`tools/guns/make_game.gd`).
 - **The file is shared with the game** (owner, 2026-12-31): `world/` in a `.chargame` is the game's (its maps). A save copies it byte for byte from
   disk, and refuses rather than lose it (`GameFile.save_to`; `docs/SHARED_FILE.md`). Maps point at ids: an id never changes once used.
+  The editor asks before it saves over what another editor saved, and before it deletes what a map uses: a new way to delete something a map
+  can use goes through `CharacterEditor.ask_to_delete`, and Claude's connection refuses the same.
 - `lowpoly/` reads the game's game file, poses, settings, eyes and colors from Godot each time (`lowpoly/game.py`);
   do not copy those tables into Python.
 - Before showing any generated mesh, run its geometry check and look at every part of it at full size.

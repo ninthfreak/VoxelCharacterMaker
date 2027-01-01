@@ -193,7 +193,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 64                 ## 64: symbols on clothes; 63: materials' names; 62: archetypes of policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 65                 ## 65: symbols in policies; 64: symbols on clothes; 63: materials' names; 62: archetypes of policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -205,6 +205,9 @@ const SIGN_DRAWINGS_IN := "sign_drawings/"
 ## The folder of a .chargame that is the game's, not the editor's: its maps (docs/SHARED_FILE.md). Never read into here;
 ## a save copies it, byte for byte, from the file as it is on disk at that moment.
 const WORLD_IN := "world/"
+const WORLD_INDEX := "world/world.json"
+## What save_to answers when another editor has saved the file since.
+const NEWER := "another editor has saved this file since it was opened here, and saving now would lose that work"
 ## What a save writes beside the file before it takes its place. The game has endings of its own.
 const PART := ".editor.part"
 const ASIDE := ".editor.old"
@@ -295,6 +298,8 @@ var path: String = ""
 var on_disk: String = ""
 ## Whether the file had something of the game's (WORLD_IN) when it was last opened or saved: then it must not go missing.
 var had_world := false
+## What the editor's part of that file was then (_part_of): another, and a second editor has saved since.
+var had_part := ""
 ## The ids of materials the game can have seen: in the file when it was opened or saved, or exported. They never change
 ## (rename_material). Not in the JSON.
 var settled_materials: Dictionary = {}
@@ -1934,6 +1939,8 @@ func remove_sign_icon(id: String) -> void:
 			e.erase("symbols")
 			if not left.is_empty():
 				e["symbols"] = left
+	for p: CharacterPolicy in policies.values():
+		p.drop_symbol(id)
 	mark_dirty()
 
 
@@ -2078,6 +2085,7 @@ static func load_from(p_path: String) -> GameFile:
 		old.on_disk = p_path
 		old.dirty = true
 		return old
+	var part := _part_of(p_path)                     # before the rest is read: a save in between is then noticed
 	var zip := ZIPReader.new()
 	if zip.open(p_path) != OK:
 		_last_error = "not found, or not a .chargame (a ZIP)"
@@ -2114,6 +2122,7 @@ static func load_from(p_path: String) -> GameFile:
 	zip.close()
 	w.path = p_path
 	w.on_disk = p_path
+	w.had_part = part
 	w.settle_materials()
 	w.dirty = false
 	return w
@@ -2145,7 +2154,10 @@ static func as_chargame(p_path: String) -> String:
 ## The file is shared with the game, whose part is WORLD_IN (docs/SHARED_FILE.md). It is copied from the file on disk now,
 ## not as it was when opened, and if the file changes while this is written the save begins again. Saved to another
 ## path, the maps come along; a file that holds maps of its own is not written over with others.
-func save_to(p_path: String = "") -> String:
+##
+## If another editor has saved the file since it was opened here, nothing is saved (NEWER), unless `over` says so: this
+## save would take the other's work out of it.
+func save_to(p_path: String = "", over: bool = false) -> String:
 	var target := p_path if not p_path.is_empty() else path
 	if target.is_empty():
 		return "no path to save to"
@@ -2160,9 +2172,12 @@ func save_to(p_path: String = "") -> String:
 		var world := _world_for(target)
 		if world.has("error"):
 			return world["error"]
+		if not over and _same_file(target, on_disk) and changed_by_another():
+			return NEWER
 		var wrong := _write(target + PART, text, world["files"])
 		if not wrong.is_empty():
 			return wrong
+		var part := _part_of(target + PART)
 		if before_swap.is_valid():
 			before_swap.call()
 		if _stamps(target) != stamps:      # the other program saved: take its part as it is now
@@ -2174,11 +2189,73 @@ func save_to(p_path: String = "") -> String:
 		path = target
 		on_disk = target
 		had_world = not world["files"].is_empty()
+		had_part = part
 		settle_materials()
 		dirty = false
 		changed.emit()
 		return ""
 	return "%s kept changing while it was being saved. Nothing was saved; try again" % target.get_file()
+
+
+## Whether another editor has saved the file since it was opened or saved here. (The game's saves do not count: they
+## leave the editor's part as it is.)
+func changed_by_another() -> bool:
+	return not had_part.is_empty() and FileAccess.file_exists(on_disk) and _part_of(on_disk) != had_part
+
+
+## What the editor's part of a .chargame is, as a short text: another one once an editor has changed anything in it. The
+## pictures are not read: game.json names each by what is in it.
+static func _part_of(p_path: String) -> String:
+	var zip := ZIPReader.new()
+	if zip.open(p_path) != OK:
+		return ""
+	var hashing := HashingContext.new()
+	hashing.start(HashingContext.HASH_MD5)
+	var names := Array(zip.get_files()).filter(func(name: String) -> bool:
+		return name == GAME_JSON or (name.begins_with(CLIPS_IN) and not name.ends_with("/")))
+	names.sort()
+	for name: String in names:
+		hashing.update(name.to_utf8_buffer())
+		var bytes := zip.read_file(name)
+		if not bytes.is_empty():
+			hashing.update(bytes)
+	zip.close()
+	return hashing.finish().hex_encode()
+
+
+## The names of the game's maps that use this, as the file on disk says now (each map's "uses" in world/world.json,
+## docs/SHARED_FILE.md), sorted. `kind`: "item" (a block, an object, a placed item), "material", "character", "archetype"
+## or "fact" (then `id` is the kind of fact, and `value` one of its values, or "" for any).
+func maps_using(kind: String, id: String, value: String = "") -> Array[String]:
+	var out: Array[String] = []
+	var zip := ZIPReader.new()
+	if not on_disk.ends_with("." + EXTENSION) or not FileAccess.file_exists(on_disk) or zip.open(on_disk) != OK:
+		return out
+	var index: Variant = JSON.parse_string(zip.read_file(WORLD_INDEX).get_string_from_utf8()) if zip.file_exists(WORLD_INDEX) else null
+	zip.close()
+	var maps: Variant = (index as Dictionary).get("maps") if index is Dictionary else null
+	if not maps is Dictionary:
+		return out
+	for map_id: String in maps:
+		var map: Variant = maps[map_id]
+		var uses: Variant = map.get("uses") if map is Dictionary else null
+		if uses is Dictionary and _is_used(uses, kind, id, value):
+			out.append(map["name"] if map.get("name") is String else map_id)
+	out.sort()
+	return out
+
+
+## The game writes `uses`, perhaps a later version of it: what is not as expected here counts as no use.
+static func _is_used(uses: Dictionary, kind: String, id: String, value: String) -> bool:
+	var listed := func(list: String) -> bool: return uses.get(list) is Array and id in uses[list]
+	match kind:
+		"item":
+			return listed.call("blocks") or listed.call("objects") or (uses.get("placed") is Array
+				and uses["placed"].any(func(one: Variant) -> bool: return one is Array and not one.is_empty() and one[0] is String and one[0] == id))
+		"fact":
+			var values: Variant = uses["facts"].get(id) if uses.get("facts") is Dictionary else null
+			return values is Array and (value in values if not value.is_empty() else not values.is_empty())
+	return listed.call(kind + "s")
 
 
 ## What the files a save copies from hold, as a short text each: another one once anything in it has changed, "" for no

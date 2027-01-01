@@ -11,21 +11,26 @@ extends RefCounted
 ##
 ##   id         the character's field, and its name in a policy's "people"
 ##   name, is   what it is called, and what it is, in a line
-##   page       where the Archetypes tab shows it: BODY or FACE
+##   page       where the Archetypes tab shows it: BODY, FACE or KIT
 ##   kind       NUMBER, SWITCH (yes or no), WORD, COLOR (a natural one or any of the 64), SET (always a set of fields)
 ##   low, high, step    a NUMBER's ends, and a condition's step
 ##   ends       a NUMBER chosen as ranges, not one by one: what its two ends are, in words
-##   choices    func(game, library) -> [{"value", "label", "color"}]: what it can be, asked each time, so that what was made a
+##   choices    func(game, library) -> [{"value", "label", "color", "symbol"}]: what it can be, asked each time, so that what was made a
 ##              moment ago is there. None for a NUMBER with ends
 ##   fields     a choice may be a set of these fields of the character
 ##   child      false: a child never has it
-##   give       func(character, value, own hair styles): how a person gets it. None: it is the field's value
+##   give       func(character, value, own hair styles, game): how a person gets it. None: it is the field's value
+##   after_kit  true: settled once the person is dressed. Nothing can ask it, but limits count
+##   on         func(character, game) -> the items it came out on. Empty: it does nothing for them
+##   why_not    func(game, the items the people may wear) -> why it can do nothing for them, or ""
+##   unsaid     what is so where no policy says, in words. None: as a new character has it
 ##   plain      func(character, own hair styles): what a new character has, as a choice. None: the field's value
 ##   describe   func(value, own hair styles): a set of fields in words
 ##   about      what Claude is told it is. None: what its reference says of the character's field, or `is`
 
 const BODY := "Body"
 const FACE := "Face & hair"
+const KIT := "Kit"
 const NUMBER := "number"
 const SWITCH := "switch"
 const WORD := "word"
@@ -78,6 +83,11 @@ static func place_of(id: String) -> int:
 	return -1
 
 
+## Whether a thing is settled once the person is dressed.
+static func after_kit(id: String) -> bool:
+	return entry(id).get("after_kit", false)
+
+
 static func is_number(id: String) -> bool:
 	return entry(id).get("kind") == NUMBER
 
@@ -95,12 +105,12 @@ static func choices(id: String, game: GameFile, library: LowpolyLibrary) -> Arra
 
 
 ## Give a person what a thing came out as. Null is as a new character has it.
-static func give(c: CharacterDef, id: String, value: Variant, own: Dictionary = {}) -> void:
+static func give(c: CharacterDef, id: String, value: Variant, own: Dictionary = {}, game: GameFile = null) -> void:
 	if value == null:
 		return
 	var e := entry(id)
 	if e.has("give"):
-		e["give"].call(c, value, own)
+		e["give"].call(c, value, own, game)
 	elif e.get("kind") == NUMBER:
 		c.set(id, int(value))
 	elif e.get("kind") == SWITCH:
@@ -143,7 +153,7 @@ static func _capital(word: String) -> String:
 
 
 static func _all() -> Array[Dictionary]:
-	return [
+	var out: Array[Dictionary] = [
 		{"id": "body_child", "page": BODY, "kind": SWITCH, "name": "Child", "is": "Whether a person is a child. A child gets no facial hair and no age lines."},
 		{"id": "body_short", "page": BODY, "kind": SWITCH, "name": "Short", "is": "Whether a person has the short body."},
 		{"id": "body_type", "page": BODY, "kind": NUMBER, "low": 0, "high": 100, "step": 10, "ends": ["Feminine", "Masculine"],
@@ -161,7 +171,7 @@ static func _all() -> Array[Dictionary]:
 				+ "kind the body type has not; a rolled person holds a kind (masculine, feminine or none), and that is what a target's "
 				+ "'when' asks. Where no policy says, people have [[\"body\", 19], [\"other\", 1]]: 19 in 20 the same as the body type. A child has none.",
 			"choices": func(_g: GameFile, _l: LowpolyLibrary) -> Array: return _named(Archetype.GENITALS_CHOICES, Archetype.genitals_words),
-			"give": func(c: CharacterDef, v: Variant, _own: Dictionary) -> void: c.genitals = Archetype.genitals_given(String(v), c.body_type)},
+			"give": func(c: CharacterDef, v: Variant, _own: Dictionary, _g: GameFile) -> void: c.genitals = Archetype.genitals_given(String(v), c.body_type)},
 		{"id": "head_shape", "page": FACE, "kind": WORD, "name": "Head", "is": "The shape of the head.",
 			"choices": func(_g: GameFile, l: LowpolyLibrary) -> Array: return _named(l.head_shapes() if l != null else [], _capital)},
 		{"id": "ears", "page": FACE, "kind": WORD, "name": "Ears", "is": "The ears.",
@@ -198,6 +208,34 @@ static func _all() -> Array[Dictionary]:
 		{"id": "mouth", "page": FACE, "kind": WORD, "name": "Mouth", "is": "The mouth a person has at rest.",
 			"choices": func(_g: GameFile, _l: LowpolyLibrary) -> Array: return _named(Mouths.names(), Mouths.display_name)},
 	]
+	for place in ClothSymbols.PLACES:
+		out.append(_symbol(place))
+	return out
+
+
+## A symbol on what somebody wears, in one of its places (ClothSymbols): the garments say whether they have it.
+static func _symbol(place: String) -> Dictionary:
+	var words: String = ClothSymbols.WORDS[place]
+	return {"id": ClothSymbols.ASPECT + place, "page": KIT, "kind": WORD, "after_kit": true, "name": words + " symbol",
+		"is": "The symbol on the %s of whatever they wear that has a place for one, in its palette's color." % words.to_lower(),
+		"about": ("The symbol on the %s of whatever they wear that has that place (an item's 'symbols'), in the color its palette gives the role "
+			+ "'symbol': the static sign's icons. 'none' takes off one an outfit came with. Settled last, after the kit, so a target can ask "
+			+ "what is held; no target can ask about the symbol itself.") % words.to_lower(),
+		"choices": _symbols, "plain": func(_c: CharacterDef, _own: Dictionary) -> Variant: return ClothSymbols.NONE,
+		"unsaid": "no policy sets it: a saved outfit keeps its own, and the rest has none.",
+		"give": func(c: CharacterDef, v: Variant, _own: Dictionary, g: GameFile) -> void: ClothSymbols.give(g, c, place, String(v)),
+		"on": func(c: CharacterDef, g: GameFile) -> Array: return ClothSymbols.worn_with(g, c, place).map(func(e: Dictionary) -> String: return e["item"]),
+		"why_not": func(g: GameFile, items: Array) -> String:
+			if items.any(func(id: String) -> bool: return g.item(id) != null and g.item(id).symbol_places.has(place)):
+				return ""
+			return "Nothing in this archetype's kit has a place for it. Tick \"%s\" on a garment: Clothes tab, Item page." % words}
+
+
+static func _symbols(game: GameFile, _library: LowpolyLibrary) -> Array:
+	var icons: Array = game.sign_icons.keys() if game != null else []
+	icons.erase(ClothSymbols.NONE)
+	icons.sort()
+	return [{"value": ClothSymbols.NONE, "label": "None"}] + icons.map(func(id: String) -> Dictionary: return {"value": id, "label": id, "symbol": id})
 
 
 static func _colored(names: Array, color_of: Callable) -> Array:
@@ -216,7 +254,7 @@ static func _hair(game: GameFile, _library: LowpolyLibrary) -> Array:
 	return _named(HairSettings.any_choices(), HairSettings.any_words) + _named(HairSettings.style_names(game.hair_styles if game != null else {}), str)
 
 
-static func _give_hair(c: CharacterDef, value: Variant, own: Dictionary) -> void:
+static func _give_hair(c: CharacterDef, value: Variant, own: Dictionary, _game: GameFile) -> void:
 	c.set_hair(HairSettings.style_values(String(value), own) if value is String else (value as Dictionary))
 	if value is Dictionary and value.get("hair_tie") is String:
 		c.hair_tie = String(value["hair_tie"])
@@ -228,7 +266,7 @@ static func _plain_hair(c: CharacterDef, own: Dictionary) -> Variant:
 
 
 ## Facial hair starts from none, so a set says only what there is.
-static func _give_facial(c: CharacterDef, value: Variant, _own: Dictionary) -> void:
+static func _give_facial(c: CharacterDef, value: Variant, _own: Dictionary, _game: GameFile) -> void:
 	for part in FacialHairSettings.PARTS:
 		c.set(part, FacialHairSettings.NONE)
 	c.beard_hang = 0

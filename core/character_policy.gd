@@ -10,7 +10,7 @@ extends RefCounted
 ##   target    {"facts": {"job": ["miner", "guard"]}, "when": {"body_type": {"from": 51}}}: everything named must hold.
 ##             facts are the person's (PersonRoll); `when` asks what was rolled, as an archetype's rule does, and also
 ##             "hair": ["any:long"]. A target sees only what is settled before the thing the policy sets: facts, then
-##             Catalog's in order, then the kit. For anything earlier the policy is not in force.
+##             Catalog's in order, then the kit, then the symbols on what is worn. For anything earlier the policy is not in force.
 ##   people    {aspect: what it can be}, as an archetype's
 ##   kit       slots, as an archetype's; a piece is {"item", "palettes"} or a saved outfit, {"outfit": name}. No pieces is
 ##             nothing: that is said, where a slot left out falls through to the next policy
@@ -188,6 +188,12 @@ func rename_palette(item_id: String, old_name: String, new_name: String) -> void
 
 func drop_hair_style(style: String) -> void:
 	_as_archetype(func(a: Archetype) -> void: a.drop_hair_style(style))
+
+
+func drop_symbol(icon: String) -> void:
+	_as_archetype(func(a: Archetype) -> void:
+		for place in ClothSymbols.PLACES:
+			a.drop_choice(ClothSymbols.ASPECT + place, icon))
 
 
 ## An outfit deleted: the pieces that were it are nothing.

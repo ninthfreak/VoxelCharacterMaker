@@ -136,7 +136,8 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "facts": {"type": "array", "description": "The whole list of kinds, in the order they are settled.", "items": {"type": "object"}}
+          "facts": {"type": "array", "description": "The whole list of kinds, in the order they are settled.", "items": {"type": "object"}},
+          "anyway": {"type": "boolean", "description": "Leave out facts the game's maps use. Only after the person was told which maps, and said yes."}
         },
         "required": ["facts"]
       }
@@ -173,12 +174,13 @@
     {
       "name": "delete",
       "title": "Delete a character, an item, an archetype or a policy",
-      "description": "Delete a character, or an item (it comes off every character that wore or held it, out of every outfit and out of every policy's kit), or an archetype (its policies stay), or a policy (out of every archetype). One undo step.",
+      "description": "Delete a character, or an item (it comes off every character that wore or held it, out of every outfit and out of every policy's kit), or an archetype (its policies stay), or a policy (out of every archetype). What the game's maps use is not deleted unless anyway says so. One undo step.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "what": {"type": "string", "enum": ["character", "item", "archetype", "policy"]},
-          "id": {"type": "string"}
+          "id": {"type": "string"},
+          "anyway": {"type": "boolean", "description": "Delete it though the game's maps use it. Only after the person was told which maps, and said yes."}
         },
         "required": ["what", "id"]
       }

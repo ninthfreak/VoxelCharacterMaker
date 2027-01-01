@@ -152,10 +152,10 @@ func reference_topic() -> Dictionary:
 			"a_number": "body_type, body_build, scale, eye_size: a range, {\"from\": 0, \"to\": 50} (either end may be left out)",
 			"a_yes_or_no": "true or false",
 			"a_word": "a list of the words it may be: [\"senior\", \"elderly\"]; of hair, styles and kinds: [\"any:long\"]",
-			"what_is_held": "right_hand_id and the like: a list of held item ids. Only a policy of kit can ask it, and it sees only the "
-				+ "slots filled before.",
+			"what_is_held": "right_hand_id and the like: a list of held item ids. Only a policy of kit or of symbols can ask it, and a kit "
+				+ "sees only the slots filled before.",
 			"order": "A target sees only what is settled before the thing the policy sets: facts, then aspects_in_the_order_rolled, then "
-				+ "the kit.",
+				+ "the kit, then the symbols on what is worn (symbol.back and the like).",
 		},
 		"limit_forms": {
 			"never": "{\"aspect\": name, \"not\": [choices]}: these choices are never chosen",
@@ -170,7 +170,8 @@ func reference_topic() -> Dictionary:
 			"Read an archetype and a policy there is before making one (list_game, get_archetype, get_policy): they are the best example.",
 			"A uniform for a job: a policy with target facts job, and a kit. Three outfits: one policy, three choices in its slot. One for "
 				+ "men and one for women: two policies, each with a body_type in its target's 'when'. A region's colors: a policy with "
-				+ "target facts region, and palettes.",
+				+ "target facts region, and palettes. A job's logo: a policy with target facts job, and people {\"symbol.back\": [[icon, 4]]}; the "
+				+ "garments need the place ticked (set_item, symbols), and the region's palette colors it.",
 			"To see why somebody came out as they did: roll_archetype with count 1 says which policy won each thing.",
 			"Each thing is rolled from the person's number and its own name: a hat added to a kit changes nobody's face, and who is "
 				+ "given another job keeps theirs.",
@@ -677,6 +678,16 @@ func set_facts(args: Dictionary) -> Dictionary:
 		return McpTools.answer("Nothing was changed. facts must be the whole list of kinds, in the order they are settled: [{\"id\", \"name\", "
 			+ "\"in\": a kind before it (may be left out), \"values\": [{\"id\", \"name\", \"in\": a value of that kind, \"common\": %s}]}]. " % STEP_WORDS
 			+ "Every id is its own, and a value of a kind that is in another says which one it is in. What could be read: %s" % JSON.stringify(clean), true)
+	var used: Array[String] = []
+	for kind: Dictionary in w.facts if args.get("anyway", false) != true else []:
+		for value in PersonRoll.values_of(w.facts, kind["id"]):
+			if not value in PersonRoll.values_of(clean, kind["id"]):
+				var maps := w.maps_using("fact", kind["id"], value)
+				if not maps.is_empty():
+					used.append("%s (%s)" % [value, ", ".join(maps)])
+	if not used.is_empty():
+		return McpTools.answer("Nothing was changed. These would be gone, and the game's maps use them: %s. " % "; ".join(used)
+			+ "Tell the person which; if they still want them gone, give anyway: true.", true)
 	w.facts = clean
 	editor.commit(McpTools.LABEL + "change the facts")
 	editor.show_tab("Archetypes")
@@ -761,7 +772,9 @@ func person_words(who: CharacterDef, number: int, facts: Dictionary = {}) -> Str
 	var worn: Array[String] = []
 	for entry in who.worn:
 		var palette := String((entry as Dictionary).get("palette", ""))
-		worn.append(String((entry as Dictionary)["item"]) + (" (%s)" % palette if not palette.is_empty() else ""))
+		var symbols := ClothSymbols.describe(w.item(entry["item"]), entry.get("symbols")) if w.item(entry["item"]) != null else ""
+		worn.append(String((entry as Dictionary)["item"]) + (" (%s)" % palette if not palette.is_empty() else "")
+			+ (" with %s" % symbols if not symbols.is_empty() else ""))
 	said.append("wears " + (", ".join(worn) if not worn.is_empty() else "nothing"))
 	for place in Archetype.PLACES:
 		var item_id := String(who.get(String(Archetype.PLACES[place][0])))
@@ -787,7 +800,7 @@ func _why(id: String, number: int, facts: Dictionary) -> String:
 	var why: Dictionary = PersonRoll.roll(_w(), id, number, facts)["why"]
 	for thing in why:
 		var one: Dictionary = why[thing]
-		lines.append("- %s: %s, %s%s%s" % [ws.thing_words(thing), ws.came_words(thing, one["came"]),
+		lines.append("- %s: %s, %s%s%s" % [ws.thing_words(thing), ws.came_words(thing, one["came"], one),
 			"given" if one["by"] == "given" else ("no policy says" if one["by"] == "" else "by the policy '%s'" % one["by"]),
 			"" if one["beat"].is_empty() else ", over %s" % McpTools._quote(one["beat"]),
 			"" if one["limits"].is_empty() else ", limited by %s" % McpTools._quote(one["limits"])])
@@ -844,6 +857,10 @@ func roll_archetype(args: Dictionary) -> Dictionary:
 		for entry in who.worn:
 			var palette := String((entry as Dictionary).get("palette", ""))
 			_count(tally, "worn", String((entry as Dictionary)["item"]) + (" (%s)" % palette if not palette.is_empty() else ""))
+		for place in ClothSymbols.PLACES:
+			var on := ClothSymbols.worn_with(w, who, place)
+			if not on.is_empty():
+				_count(tally, ClothSymbols.ASPECT + place, ClothSymbols.clean(on[0].get("symbols")).get(place, ClothSymbols.NONE))
 		for place in Archetype.PLACES:
 			var item_id := String(who.get(String(Archetype.PLACES[place][0])))
 			_count(tally, String(place), item_id if w.item(item_id) != null else "nothing")

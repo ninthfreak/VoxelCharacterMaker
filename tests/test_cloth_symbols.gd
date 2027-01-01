@@ -32,6 +32,7 @@ static func run(t: TestReport, library: LowpolyLibrary) -> void:
 	_kept(t)
 	_placed(t, library)
 	_drawn(t, library)
+	_in_policies(t)
 
 
 static func _garment(t: TestReport) -> void:
@@ -107,6 +108,84 @@ static func _placed(t: TestReport, library: LowpolyLibrary) -> void:
 				if f2.points[k].y > ClothSymbols.MIDDLE:
 					low = minf(low, f2.points[k].z)
 	t.check(top < low, "on a cloak the symbol is below the hood that hangs over its back", "%s under %s" % [top, low])
+
+
+## Two jobs with a logo each and two cities with colors each, over a uniform for everybody.
+static func policies_game() -> GameFile:
+	var w := _game()
+	w.item("shirt").palettes["coco"] = w.item("shirt").palettes["default"].duplicate()
+	w.item("tunic").set_symbol_place("back", true)
+	w.facts = PersonRoll.clean_facts([{"id": "city", "name": "City", "values": [{"id": "coco", "name": "Coco"}, {"id": "ness", "name": "Ness"}]},
+		{"id": "job", "name": "Job", "values": [{"id": "porter", "name": "Porter"}, {"id": "clerk", "name": "Clerk"}]}])
+	w.save_outfit("Crew", [ClothSymbols.entry("shirt", "default", {"back": "cross", "pocket": "cross"}), {"item": "boots", "palette": "default"}])
+	w.policies = CharacterPolicy.all_from_json({
+		"porters": {"name": "Porters", "target": {"facts": {"job": ["porter"]}}, "people": {"symbol.back": [["arrow", 4]]}},
+		"clerks": {"name": "Clerks", "target": {"facts": {"job": ["clerk"]}}, "people": {"symbol.back": [["circle", 4]], "symbol.pocket": [["none", 4]]}},
+		"coco": {"name": "Coco colors", "target": {"facts": {"city": ["coco"]}}, "palettes": ["coco"]},
+		"uniform": {"name": "Uniform", "kit": [{"slot": "clothes", "choices": [[[{"item": "shirt"}, {"item": "tunic"}, {"item": "trousers"}], 4]]}]}})
+	w.archetypes = PersonRoll.clean_archetypes({"worker": {"name": "Worker", "links": [{"policy": "porters"}, {"policy": "clerks"}, {"policy": "coco"}, {"policy": "uniform"}]}})
+	return w
+
+
+static func _worn(r: Dictionary, item: String) -> Dictionary:
+	for e in r["who"].worn:
+		if e["item"] == item:
+			return e
+	return {}
+
+
+static func _in_policies(t: TestReport) -> void:
+	t.group("symbols in policies")
+	var w := policies_game()
+	var r := PersonRoll.roll(w, "worker", 3, {"job": "porter", "city": "coco"})
+	t.check(_worn(r, "shirt") == {"item": "shirt", "palette": "coco", "symbols": {"back": "arrow"}},
+		"a job's logo, on the uniform everybody has, in the city's palette", str(r["who"].worn))
+	t.check(_worn(r, "tunic").get("symbols") == {"back": "arrow"} and not _worn(r, "trousers").has("symbols"), "on all that has the place, and on nothing else")
+	t.check(r["why"]["symbol.back"]["by"] == "porters" and r["why"]["symbol.back"]["on"] == ["shirt", "tunic"] and not r["why"].has("symbol.pocket"),
+		"and why says who said so, and what it is on", str(r["why"].get("symbol.back")))
+	var clerk := PersonRoll.roll(w, "worker", 3, {"job": "clerk", "city": "ness"})
+	t.check(_worn(clerk, "shirt").get("symbols") == {"back": "circle"}, "another job, another logo")
+	var faces := [r["who"].to_json(), clerk["who"].to_json()]
+	for one in faces:
+		one.erase("worn")
+	t.check(faces[0] == faces[1], "the same number is otherwise the same person")
+	# An outfit has its own symbols; a policy's go over them, and none takes one off.
+	w.policies["uniform"].kit[0]["choices"] = [[[{"outfit": "Crew"}], 4]]
+	t.check(_worn(PersonRoll.roll(w, "worker", 3, {"job": "porter"}), "shirt")["symbols"] == {"back": "arrow", "pocket": "cross"}, "over an outfit's own; the other place keeps it")
+	t.check(_worn(PersonRoll.roll(w, "worker", 3, {"job": "clerk"}), "shirt")["symbols"] == {"back": "circle"}, "none takes one off")
+	w.archetypes["worker"]["links"] = w.archetypes["worker"]["links"].slice(2)
+	t.check(_worn(PersonRoll.roll(w, "worker", 3), "shirt")["symbols"] == {"back": "cross", "pocket": "cross"}, "no policy: as the outfit has it")
+	t.check(w.outfit("Crew")[1]["symbols"] == {"back": "cross", "pocket": "cross"}, "and the saved outfit is not touched")
+	# The top one wins; limits count; a target can ask what is held, never a symbol.
+	w = policies_game()
+	w.policies["top"] = CharacterPolicy.from_json("top", {"name": "Top", "target": {"when": {"right_hand_id": ["torch"]}}, "people": {"symbol.back": [["cross", 4]]}})
+	w.policies["hold"] = CharacterPolicy.from_json("hold", {"name": "Hold", "kit": [{"slot": "hand", "at": "right_hand", "choices": [[[{"item": "torch"}], 4]]}]})
+	w.archetypes["worker"]["links"].push_front({"policy": "top"})
+	t.check(_worn(PersonRoll.roll(w, "worker", 5, {"job": "porter"}), "shirt")["symbols"] == {"back": "arrow"}, "for who holds a torch: not for who does not")
+	w.archetypes["worker"]["links"].push_back({"policy": "hold"})
+	var torch := PersonRoll.roll(w, "worker", 5, {"job": "porter"})
+	t.check(_worn(torch, "shirt")["symbols"] == {"back": "cross"} and torch["why"]["symbol.back"]["beat"] == ["porters"], "with one in hand the top policy wins")
+	t.check(not TargetPage.condition_keys().has("symbol.back"), "a symbol is no thing to ask about")
+	w = policies_game()
+	w.policies["porters"].people["symbol.back"] = [["arrow", 4], ["cross", 4]]
+	w.policies["coco"] = CharacterPolicy.from_json("coco", {"name": "No crosses", "limits": [{"aspect": "symbol.back", "not": ["cross"]}]})
+	var came := {}
+	for i in range(1, 101):
+		came[_worn(PersonRoll.roll(w, "worker", i, {"job": "porter"}), "shirt")["symbols"]["back"]] = true
+	t.check(came.keys() == ["arrow"], "a limit rules one out", str(came))
+	# Kept in the file; a symbol deleted is in no policy.
+	var back := CharacterPolicy.from_json("porters", JSON.parse_string(JSON.stringify(w.policies["porters"].to_json())))
+	t.check(JSON.stringify(back.to_json()) == JSON.stringify(w.policies["porters"].to_json()) and back.people["symbol.back"].size() == 2, "a policy's symbols are kept in the file")
+	w.remove_sign_icon("cross")
+	t.check(w.policies["porters"].people["symbol.back"] == [["arrow", 4]] and w.policies["coco"].limits.is_empty(), "a symbol deleted is out of every policy and limit")
+	w.remove_sign_icon("arrow")
+	t.check(not w.policies["porters"].people.has("symbol.back"), "and with the last one gone the policy does not set it")
+	# Nothing they wear has the place.
+	w = policies_game()
+	w.item("shirt").set_symbol_place("back", false)
+	w.item("tunic").set_symbol_place("back", false)
+	r = PersonRoll.roll(w, "worker", 3, {"job": "porter"})
+	t.check(r["why"]["symbol.back"]["on"] == [] and r["who"].worn.all(func(e: Dictionary) -> bool: return not e.has("symbols")), "no garment with the place: nobody has it, and why says so")
 
 
 static func _triangles(mesh: Mesh) -> int:
@@ -197,6 +276,47 @@ static func run_editor(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(picks[0].get_item_icon(1) != null, "each symbol is shown beside its name")
 	ed.undo()
 	t.check(not ed.current_character().worn.back().has("symbols"), "undo takes it off")
+
+
+static func run_policies(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("editor: symbols on the Archetypes tab's Kit page")
+	TestEditor._fresh(ed)
+	ed._replace_game(policies_game(), "Symbols")
+	ed.show_tab("Archetypes")
+	var ws := ed.archetypes
+	ws.show_as("job", "clerk")
+	ws.show_policy("coco", ArchetypesWorkspace.KIT)
+	TestEditor._lay_out(ed)
+	var row: ChoiceRow = ws.rows["symbol.back"]
+	t.check(ClothSymbols.PLACES.all(func(p: String) -> bool: return ws.rows["symbol." + p].is_visible_in_tree()) and not row.tick.disabled
+		and not row.tick.button_pressed and row.tick.tooltip_text.containsn("porters sets it"), "a row for each place, unticked, saying which policy sets it", row.tick.tooltip_text)
+	t.check(row.chip_of("arrow") != null and row.chip_of("arrow").icon != null and row.chip_of("none") != null, "its choices are this game's symbols, each with its picture, and none")
+	_click(ed, ws, row.tick)
+	t.check(ed.game_file.policy("coco").people.has("symbol.back"), "ticked: this policy sets it")
+	row.level_chosen.emit("cross", HowCommon.USUAL)
+	row.level_chosen.emit("arrow", HowCommon.NEVER)
+	t.check(ed.game_file.policy("coco").people["symbol.back"] == [["cross", 4]] and ws._policy_note.text.contains("back symbol"), "a choice put in and one taken out", str(ed.game_file.policy("coco").people))
+	ws.show_policy("clerks")
+	t.check(not ws.rows["symbol.pocket"].tick.disabled and ws.symbols_note.text == ArchetypesWorkspace.SYMBOLS, "the shirt has every place: nothing is grayed")
+	var key := ArchetypesWorkspace._person_key(ws.people[0].make_request(ed.game_file))
+	t.check(key.contains("circle") and ws.rolls[0]["who"].worn[0]["symbols"]["back"] == "circle", "the people in the view wear it")
+	ws.chosen = 0
+	ws.why_page.show_why()
+	t.check(ws.why_page.lines["symbol.back"]["came"].text.begins_with("circle, on the") and ws.why_page.lines["symbol.back"]["by"].text == "Clerks", "Why tells it", ws.why_page.lines["symbol.back"]["came"].text)
+	var order: Array = ws.why_page.lines.keys()
+	t.check(order.find("symbol.back") == order.find("kit:clothes") + 1, "right under what they wear", str(order.slice(0, 6)))
+	ed.game_file.item("shirt").set_symbol_place("pocket", false)
+	ed.game_file.item("shirt").set_symbol_place("shoulder_L", false)
+	ws.refresh()
+	t.check(ws.rows["symbol.shoulder_L"].tick.disabled and ws.rows["symbol.shoulder_L"].tick.tooltip_text.contains("Clothes tab"), "no garment has the place: grayed out, and says where to tick it")
+	t.check(not ws.rows["symbol.pocket"].tick.disabled and ws.symbols_note.text.contains("pocket"), "one this policy sets already can still be unticked, and the line above says it does nothing", ws.symbols_note.text)
+	var made := TestMcp._call(ed, "set_policy", {"id": "porters", "values": {"people": {"symbol.back": [["cross", 4]]}}})
+	t.check(not bool(made["isError"]) and ed.game_file.policy("porters").people["symbol.back"] == [["cross", 4]], "Claude sets one", TestMcp._text(made))
+	var wrong := TestMcp._call(ed, "set_policy", {"id": "porters", "values": {"people": {"symbol.back": [["star", 4]]}}})
+	t.check(bool(wrong["isError"]) and TestMcp._text(wrong).contains("arrow"), "and is told which there are", TestMcp._text(wrong))
+	var counted := TestMcp._text(TestMcp._call(ed, "roll_archetype", {"id": "worker", "count": 1, "facts": {"job": "porter"}}))
+	t.check(counted.contains("symbol.back: cross 1") and counted.contains("with cross on the back") and counted.contains("by the policy 'porters'"), "it is counted, said and explained", counted)
+	TestEditor._fresh(ed)
 
 
 static func _picks(pv: PreviewWorkspace) -> Array:
