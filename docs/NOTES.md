@@ -7482,3 +7482,13 @@ Length is not a tag: the hair's values say it, and a tag could say it wrong. Wha
 - The starters' two rules about hair are said by tag now. A game made before keeps its own rules, by name.
 - Deleting a style takes it out of every list and rule; a character who has that hair keeps it.
 - Not built: bringing styles in from another game's file, and saving one through Claude's connection (it can use them all).
+
+## Archetypes made of policies, step 1: the rules (2026-12-31)
+
+SPEC.md 7.8b. The rules stand beside the archetypes of before; nothing in the editor makes or shows them yet.
+
+- "Casts" is the code's and the file's word for an archetype made of policies, while "archetypes" is still taken by those of before.
+- A rule that said "this instead" is now only a policy higher in the list. Limits are the one thing list order does not decide.
+- Two policies with the same settings and two targets say "or"; a target's facts and conditions are all "and".
+- A limit that leaves nothing of a list leaves the thing as a new character has it (as before); it does not fall through.
+- The job's logo is not in the file yet: it comes with symbols on clothes.

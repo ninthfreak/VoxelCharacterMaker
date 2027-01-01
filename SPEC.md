@@ -1434,6 +1434,32 @@ into the head), and one more skirt length (game file version 23):
   - **Not built**: dragging a group, a slot or a rule to another place in its list. `docs/NOTES.md` 4zzzze,
     4zzzzf, 4zzzzg, 4zzzzh.
 
+#### 7.8b Archetypes made of policies (owner, 2026-12-31)
+
+The owner, a sysadmin: "What makes sense in my mind for archetypes is something almost like Group Policy objects in Active
+Directory." It replaces the groups under groups above. **Step 1, the rules, is built** (`core/character_policy.gd`,
+`core/person_roll.gd`); step 2 is the Archetypes tab and Claude's connection, which still make the archetypes above until then.
+
+- **Facts** are what the game knows of a person: a job, a region, a city. The owner makes the kinds and their values
+  (`GameFile.facts`); a kind may be in another (a city in a region), and the value given then gives the other.
+- **A policy** has a name, a target and settings, one or many: aspects of a person, kit slots, palettes, the mix of a fact, and
+  limits. Its target asks about facts and about what is rolled before the thing it sets; all of it must hold. Order: facts, the
+  aspects (body, face, hair), the kit.
+- **An archetype** is an ordered list of links to policies. Policies are shared (owner: "Yes, share them"): one is kept once and
+  linked in many. The top of the list wins, one setting at a time; what a policy does not say falls through; nothing (no
+  hat) can be said. A link can be off. Limits (never, rare) do not compete: every one in force counts.
+- **Region and city colors are palettes** (owner: "I think regional colors can be represented by palettes"): a policy names a
+  palette, and every piece that has one of that name is worn in it. Each piece takes the nearest the top it has. A piece whose
+  choice names palettes keeps to those; an outfit's pieces do not count as naming theirs.
+- **A kit choice may be a saved outfit**, followed as the outfit changes.
+- **The game asks with facts**: `setup_rolled(game file, archetype, number, {"job": "miner", "city": "frostport"})`. What it leaves
+  out is rolled. A person's face hangs on the number alone, so they keep it in another job; two people need two numbers.
+- **The report** (`PersonRoll.roll`'s "why") says for each thing which policy won, which it beat and which limited it.
+- **Archetypes of before become policies** with the same odds and ids (`PersonRoll.from_archetypes`); the people of each number
+  change once. Done when a file is opened, from step 2 on.
+- **Next after this**: symbols on clothes (owner: "a big symbol on the back, or a small one on the pocket, or on one or both
+  shoulders"), from the signs' icons (7.12); a job then names its logo.
+
 ### 7.9 Blocks (owner, 2026-12)
 
 The owner: "The game is going to be block based still, but those blocks are no longer going to be made out of voxels.
