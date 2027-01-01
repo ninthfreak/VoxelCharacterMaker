@@ -31,6 +31,7 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 	_reference(t, ed)
 	_characters(t, ed)
 	_items(t, ed)
+	_blocks(t, ed)
 	_look_undo_save(t, ed)
 	_archetypes(t, ed)
 	_socket(t, ed)
@@ -260,7 +261,7 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.game_file.item(sword_id) != null and ed.game_file.character("farmer").right_hand_id == sword_id,
 		"and undo brings it back, in the hand again")
 	t.check(bool(_call(ed, "delete", {"what": "character", "id": "nobody"})["isError"]), "deleting what is not there is said")
-	# blocks and objects are their own tabs': read, not changed or shown (the review of 2026-12)
+	# objects are their own tabs': read, not changed or shown (the review of 2026-12)
 	var phone := _call(ed, "get_item", {"id": "telephone"})
 	t.check(not bool(phone["isError"]) and String(_json(phone).get("kind", "")) == "object"
 		and String(_json(_call(ed, "get_item", {"id": "cube"})).get("kind", "")) == "block",
@@ -278,6 +279,71 @@ static func _items(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(not bool(renamed["isError"]) and not ed.clothes._panels_stale and ed.current_tab_title() == "Clothes",
 		"an edit by Claude refreshes the controls of the tab shown, too", _text(renamed))
 	_call(ed, "undo")
+
+
+## Blocks (owner, 2027-01): a name and parts in the cell, checked before anything changes, made, looked at and deleted.
+static func _blocks(t: TestReport, ed: CharacterEditor) -> void:
+	t.group("Claude in the editor: blocks")
+	TestEditor._fresh(ed)
+	var specs := {
+		"lamp_post_top": {"name": "Lamp post top", "parts": [{"kind": "box", "position": [0, 0, 7], "size": [6, 6, 14]},
+			{"kind": "box", "position": [6, 0, 2], "size": [12, 4, 4]},
+			{"kind": "wedge", "position": [7, 0, 8], "size": [2, 8, 8], "rotation": [0, 0, 90]}]},
+		"lamp_arm": {"name": "Lamp arm", "parts": [{"kind": "box", "position": [-4.5, 0, 2], "size": [15, 4, 4]}]},
+		"slab_collar": {"name": "Slab collar", "parts": [{"kind": "box", "position": [0, 0, 3], "size": [24, 24, 6]},
+			{"kind": "cylinder", "sides": 8, "position": [0, 0, 12], "size": [14, 14, 24]}]}}
+	for id: String in specs:
+		var at := ed.history._at
+		var made := _call(ed, "set_item", {"kind": "block", "item": specs[id]})
+		var it := ed.game_file.item(id)
+		t.check(not bool(made["isError"]) and it != null and it.is_block() and ed.history._at == at + 1
+			and ed.current_tab_title() == "Blocks" and ed.blocks.held.item_id == id, "%s: made, one undo step, shown on the Blocks tab" % id, _text(made))
+		var same: bool = it != null and it.parts.size() == specs[id]["parts"].size()
+		for i in (it.parts.size() if same else 0):
+			for key: String in specs[id]["parts"][i]:
+				var kept: Variant = it.parts[i][key]
+				var asked: Variant = specs[id]["parts"][i][key]
+				same = same and (Vector3(kept[0], kept[1], kept[2]) == Vector3(asked[0], asked[1], asked[2]) if asked is Array else kept == asked)
+		t.check(same, "%s: its parts are the numbers given" % id)
+	var listed: Array = _json(_call(ed, "list_game")).get("blocks", [])
+	t.check(listed.any(func(b: Dictionary) -> bool: return b == {"id": "lamp_arm", "name": "Lamp arm"}), "list_game has the blocks")
+	t.check(_text(_call(ed, "reference", {"topic": "parts"})).contains("the floor"), "the reference tells of the cell")
+
+	var read: Dictionary = _json(_call(ed, "get_item", {"id": "lamp_arm"}))["item"]
+	read["parts"][0]["size"] = [16, 4, 4]
+	read["parts"][0]["position"] = [-4, 0, 2]
+	read.erase("name")
+	var changed := _call(ed, "set_item", {"id": "lamp_arm", "kind": "block", "item": read})
+	t.check(not bool(changed["isError"]) and ed.game_file.item("lamp_arm").parts[0]["size"][0] == 16
+		and ed.game_file.item("lamp_arm").name == "Lamp arm", "what get_item gives, changed, goes back in; the name stays", _text(changed))
+
+	var refused: Array[String] = []
+	for id in BlockShape.STARTERS:
+		var stock: Dictionary = _json(_call(ed, "get_item", {"id": id}))["item"]
+		if bool(_call(ed, "set_item", {"id": id, "kind": "block", "item": stock})["isError"]) or BlockShape.to_json(ed.game_file.item(id)) != BlockShape.to_json(BlockShape.starter(id)):
+			refused.append(id)
+	t.check(refused.is_empty(), "every starter block, read and given back, is the same", ", ".join(refused))
+
+	var before := ed.game_file.to_json()
+	var bad := _call(ed, "set_item", {"kind": "block", "item": {"name": "Bad", "roles": ["main"], "parts": [
+		{"kind": "box", "position": [0, 0, 20], "size": [6, 6, 14]}, {"kind": "ball"}, {"kind": "box", "position": [0, 0, 5], "when": ["held"]},
+		{"kind": "box", "position": [0, 0, 5], "role": "main"}, {"kind": "box", "position": [8, 0, 5], "size": [10, 4, 4], "mirror": true}]}})
+	for said in ["'roles' is not", "parts[0] reaches outside", "parts[1]: kind", "parts[2]: 'when'", "parts[3]: a block's part has no role", "parts[4] reaches outside"]:
+		t.check(bool(bad["isError"]) and _text(bad).contains(said), "said with the rest: %s" % said, _text(bad))
+	t.check(ed.game_file.to_json() == before, "and nothing was changed")
+	t.check(bool(_call(ed, "set_item", {"kind": "block", "item": {"name": "None", "parts": []}})["isError"])
+		and bool(_call(ed, "set_item", {"id": "cube", "kind": "held", "item": read})["isError"])
+		and bool(_call(ed, "set_item", {"id": "telephone", "kind": "block", "item": read})["isError"]),
+		"no parts, a block as another kind, an object as a block: refused")
+
+	ed.show_tab("Character")
+	var job := ed.mcp.tools.call_tool("look", {"item": "slab_collar", "view": "three_quarter", "close_up": true})
+	t.check(job.has("picture") and job["picture"]["workspace"] == ed.blocks and not job["picture"]["close_up"]
+		and ed.blocks.held.item_id == "slab_collar" and ed.current_tab_title() == "Blocks", "look at a block: shown on the Blocks tab", str(job.get("caption", _text(job))))
+	var gone := _call(ed, "delete", {"what": "item", "id": "slab_collar"})
+	t.check(not bool(gone["isError"]) and ed.game_file.item("slab_collar") == null, "delete takes a block away", _text(gone))
+	_call(ed, "undo")
+	t.check(ed.game_file.item("slab_collar") != null, "and undo brings it back")
 
 
 static func _look_undo_save(t: TestReport, ed: CharacterEditor) -> void:

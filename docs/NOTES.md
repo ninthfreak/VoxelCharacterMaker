@@ -7557,3 +7557,9 @@ Step 3 of `docs/SYMBOLS_AND_CATALOG.md`; SPEC.md 7.7b. File version 65. `tests/t
 - The same people: 1,600 rolled from the starter villager and Diesel_world's, before and after, are alike in everything, their reasons too.
 - Found: a saved outfit's own symbols were lost when a policy put it on. They come along now.
 - Weak spot, left: long hair covers a symbol on the back.
+
+## Blocks through Claude's connection (2027-01-01)
+
+Owner: "These additions are going to be a core part of the editor." SPEC.md section 8. `set_item` (kind `block`), `look`, `delete` and `list_game`
+take blocks; objects are still read only. A block is checked part by part, then by the export's own validator, before anything changes.
+`tests/test_mcp.gd`, `_blocks`.

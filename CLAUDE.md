@@ -166,7 +166,7 @@ hundred times the cost: "I don't want this kind of slip to happen again."
   in a 1 m cell, made on the Blocks tab and exported as a `.glb` file each under PrismCraft's contract
   (`core/block_glb.gd`, whose validator is PrismCraft's, copied as it was). A block is a bare shape: shape and
   material are apart, and the game puts the material on. A block is a `GarmentItem` of slot `block`; it makes no
-  character shape, so it has no Python twin. Materials (a flat color or a PNG, and how the game lays it on) are
+  character shape, so it has no Python twin. Claude's connection makes them too (`set_item`, kind `block`; objects it only reads). Materials (a flat color or a PNG, and how the game lays it on) are
   kept in the game file and exported into the game's `materials/` (`core/block_material.gd`); the Blocks tab tries
   them on with a copy of the game's projection (`editor/block_look.gd`), which must follow the game's shader. PNGs
   are brought in by file name on the Materials page (Import PNGs, or dropped there). Do not reuse the old voxel
