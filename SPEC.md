@@ -2524,7 +2524,8 @@ concerned about security for it right now, so let the connections be simple."; d
   changes it), for a tool call a line, as JSON, and answers each with a line. There is no password or token: the
   owner's choice. Claude Desktop starts `tools/mcp_bridge.py` (plain Python 3.8+, nothing to install), which speaks
   MCP on stdin and stdout, answers the handshake and the list of tools itself and passes each call to the editor;
-  with the editor closed, a call says so. The one list of tools, with what each is for, is `editor/mcp/tools.json`;
+  with the editor closed, a call says so. `--setup` adds it to Claude Desktop, as the game's own bridge does (`tools/map_mcp.py` there). It
+  speaks MCP of 2026-07-28, which has no handshake, and the four versions before it. The one list of tools, with what each is for, is `editor/mcp/tools.json`;
   both sides read it.
 - **The tools** (`McpTools`, `editor/mcp/mcp_tools.gd`): `reference` (the values a character has, the 64 colors,
   what clothes and parts are made of), `list_game`, `get_character`, `set_character` (any values; no id makes

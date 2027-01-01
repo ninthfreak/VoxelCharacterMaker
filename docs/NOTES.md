@@ -7445,3 +7445,8 @@ bump into goes about a thing's still parts only; seen from the front quarter, lo
 
 **The starter car is gone from new games** (2026-12-31; the owner: "Remove old car"). It was a stand-in from before the Vehicles tab. A saved game that has it keeps it. The tests lean on it
 (it is the one object with a piece on a piece, and with seats), so it is theirs now: `tests/test_car.gd`.
+
+## Claude's connection set up as the game's is (2026-12-31)
+
+The editor's bridge was set up by hand in a config file and spoke only the older MCP; the game's, made three weeks later by another session, had `--setup` and the newest. The owner: "Match the game's setup".
+Checked with the official MCP client (Python, 2.4.1) against the open editor, in 2026-07-28 and in 2025-11-25: the list, a picture, a character. Not checked with Claude Desktop itself: the container has none.

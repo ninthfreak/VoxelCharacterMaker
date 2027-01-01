@@ -290,22 +290,18 @@ change shows in the editor at once and is one step of its undo (Ctrl+Z), so you
 can watch, take over, or take a change back. Nothing is written to the file
 until Claude saves, and Claude is told to save only when you want it to.
 
-**Claude Desktop (Linux, macOS or Windows).** Settings > Developer > Edit
-Config opens `claude_desktop_config.json`. Add the editor to it, with the full
-path to your copy of this project:
+**Claude Desktop (Linux, macOS or Windows).** Set up once, in this folder (on
+Windows, `python` if there is no `python3`):
 
-```json
-{
-  "mcpServers": {
-    "character-maker": {
-      "command": "python3",
-      "args": ["/full/path/to/VoxelCharacterMaker/tools/mcp_bridge.py"]
-    }
-  }
-}
+```bash
+python3 tools/mcp_bridge.py --setup
 ```
 
-Restart Claude Desktop. Then open the editor (`godot --path .`) and ask
+It adds `character-maker` to Claude Desktop's list of servers
+(`claude_desktop_config.json`), keeps everything else there, and leaves a copy
+of the file as it was beside it. Run it again if you move this folder.
+
+Quit Claude Desktop fully and start it again. Then open the editor (`godot --path .`) and ask
 Claude, for example: "Make a blacksmith with a red spreading beard, a bowler
 hat and a short sword, and show me." Or, for an archetype: "Make a town guard
 archetype: mostly broad, a helmet or a cap, a spear or a sword, a mustache
