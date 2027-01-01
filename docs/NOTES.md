@@ -7602,3 +7602,12 @@ docs/SHARED_FILE.md, `people.json`. File version 69. `tests/test_shared_people.g
   dropped it. What the file has (`merge`'s "base") and what we have are now kept apart until a save.
 - Tried on a copy of Diesel_world: nothing in the file changed but where the three are kept.
 - Left: two changes inside one policy (its palettes here, its kit there) ask, and one side is lost: not mixed, on purpose.
+
+## Wearing clothes moved to the Clothes tab (2027-01-01)
+
+SPEC.md section 8. `editor/worn_panel.gd`. No change to the file or to how anything looks.
+
+- Found with real clicks: Godot tells a click on a list where the computer's own pointer is, not where the click was, so the box is found from the
+  press itself (`ItemListPanel._pressed_x`).
+- A hat made of parts can be put on from the list; its making pages are grayed out (it is made on the Items tab).
+- Left: on the Item, Regions, Shapes and Colors pages a worn garment is shown as made, not as open as its wearer has it.

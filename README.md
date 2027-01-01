@@ -104,7 +104,7 @@ In the top row, beside File and Edit, is the **Character** selector: whose
 look every view shows. It is there on every tab, and grayed out on the Items
 tab while an item is shown on its own, on the Archetypes tab, where the
 people are rolled, and on the Blocks tab. A character is made and changed on the Character tab
-only; the other tabs make parts and show them on it.
+and dressed on the Clothes tab; the other tabs make parts and show them on it.
 
 Above every view is one bar for the figure shown: **Body, Head, Pose,
 Shading**. What is chosen there is the same on every tab. On the tabs that

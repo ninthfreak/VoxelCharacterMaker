@@ -105,6 +105,14 @@ static func run(t: TestReport, ed: CharacterEditor) -> void:
 
 ## A new starter game file. Its first character (Elder) is the current one; the stand is put on the average body
 ## and the round head, as a part is tried on another body, so that the checks do not depend on who comes first.
+## Click the box before a garment's name in the Clothes tab's list.
+static func _wear_box(ed: CharacterEditor, id: String) -> void:
+	var list := ed.clothes._list
+	var at := list._ids.find(id)
+	list._pressed_x = 9.0
+	list._list.item_clicked.emit(at, Vector2.ZERO, MOUSE_BUTTON_LEFT)
+
+
 static func _fresh(ed: CharacterEditor, car: bool = false) -> void:
 	ed.cancel_pending()
 	ed.pose = Poses.REST
@@ -119,6 +127,7 @@ static func _fresh(ed: CharacterEditor, car: bool = false) -> void:
 	ed.body_id = "male_average"
 	ed.head_shape = "round"
 	ed.clothes.show_mode = ClothesWorkspace.SHOW_ITEM
+	ed.clothes.show_section("Item")
 	var current := ed._current()
 	if current != null:
 		current.on_shown()
@@ -1725,15 +1734,13 @@ static func _clothes(t: TestReport, ed: CharacterEditor) -> void:
 	t.check(ed.game_file.item("tunic").layer == "armor", "but a layer chosen by hand is kept when the kind changes")
 	ed.undo()
 	ed.undo()
-	ed.show_tab("Character")
 	var titles: Array[String] = []
-	for child in ed.preview._clothes_rows.get_children():
-		if child is Label:
-			titles.append((child as Label).text)
+	for i in items._ids.size():
+		if items._ids[i] == ItemListPanel.HEADING:
+			titles.append(items._list.get_item_text(i))
 	t.check(", ".join(titles) == "Over everything, Outerwear, Clothes",
-		"the Character tab lists clothes by layer, the outermost first: the suspenders (over everything), the cloak "
+		"clothes are listed by layer, the outermost first: the suspenders (over everything), the cloak "
 		+ "(outerwear), then the clothes", ", ".join(titles))
-	ed.show_tab("Clothes")
 
 	# Deleting the selected item clears the selection rather than dangling.
 	cl.clothes.select("boots")
@@ -2514,32 +2521,31 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 		and _same_request(farmer.make_request(ed.game_file), pv.make_request()),
 		"skin and eyelids too; the figure shown is the character as it is kept")
 
-	# Clothes: an outfit, and item by item.
+	# Clothes: an outfit, and item by item, on the Clothes tab.
+	ed.show_tab("Clothes")
+	var cl := ed.clothes
+	cl.show_section(ClothesWorkspace.WORN_PAGE)
 	steps = ed.history._entries.size()
-	pv.wear_outfit("toga")
-	t.check(farmer.worn.size() == ed.game_file.outfit("toga").size() and pv.outfit_worn() == "toga"
-		and ed.history._entries.size() == steps + 1 and _owners(pv).has("wrap_skirt"),
+	cl.wear_outfit("toga")
+	t.check(farmer.worn.size() == ed.game_file.outfit("toga").size() and cl.outfit_worn() == "toga"
+		and ed.history._entries.size() == steps + 1 and _owners(cl).has("wrap_skirt"),
 		"an outfit chosen is put on the character: one undo step")
-	for line in pv._clothes_rows.get_children():
-		if line is HBoxContainer and (line.get_child(0) as CheckBox).text.begins_with("Boots"):
-			(line.get_child(0) as CheckBox).button_pressed = true
-	t.check(farmer.uses_item("boots") and ed.history._entries.size() == steps + 2 and _owners(pv).has("boots")
-		and pv.outfit_worn() == "", "an item ticked in the list is on the character: one more undo step")
+	_wear_box(ed, "boots")
+	t.check(farmer.uses_item("boots") and ed.history._entries.size() == steps + 2 and _owners(cl).has("boots")
+		and cl.outfit_worn() == "", "an item ticked in the list is on the character: one more undo step")
 
 	# What it wears, kept as an outfit; an outfit updated and deleted.
-	var outfits := pv._outfits
+	var outfits := cl._outfits
 	outfits._name.text = ""
 	outfits._on_save()
 	t.check(not ed.game_file.outfit_names().has("") and ed.status_hint().contains("Type a name"),
 		"keeping what is worn as an outfit needs a name")
 	outfits._name.text = "toga and boots"
 	outfits._on_save()
-	t.check(ed.game_file.outfit_names().has("toga and boots") and pv.outfit_worn() == "toga and boots"
-		and Workspace.option_value(pv._outfit_pick) == "toga and boots" and outfits._update.text.contains("toga and boots"),
+	t.check(ed.game_file.outfit_names().has("toga and boots") and cl.outfit_worn() == "toga and boots"
+		and Workspace.option_value(cl._outfit_pick) == "toga and boots" and outfits._update.text.contains("toga and boots"),
 		"\"Save as a new outfit\" keeps what the character wears under the name typed, and the menu shows it on")
-	for line in pv._clothes_rows.get_children():
-		if line is HBoxContainer and (line.get_child(0) as CheckBox).text.begins_with("Bib"):
-			(line.get_child(0) as CheckBox).button_pressed = true
+	_wear_box(ed, "bib")
 	var kept := ed.game_file.outfit("toga").duplicate(true)
 	steps = ed.history._entries.size()
 	outfits._name.text = "toga"
@@ -2548,17 +2554,19 @@ static func _characters(t: TestReport, ed: CharacterEditor) -> void:
 		and ed.status_hint().contains("already") and outfits._update.text.contains("toga")
 		and outfits._name.text == "toga",
 		"\"Save as a new outfit\" under a name an outfit has changes nothing and says so: Update is the button for that")
-	pv.last_outfit = "toga and boots"
+	cl.last_outfit = "toga and boots"
 	outfits.refresh()
-	t.check(pv.outfit_worn() == "" and outfits._update.text.contains("toga and boots"),
+	t.check(cl.outfit_worn() == "" and outfits._update.text.contains("toga and boots"),
 		"with something more put on it is no saved outfit, and Update still names the one last saved", outfits._update.text)
 	outfits._on_update()
 	t.check(ed.game_file.outfit("toga and boots").size() == ed.game_file.outfit("toga").size() + 2
-		and pv.outfit_worn() == "toga and boots",
+		and cl.outfit_worn() == "toga and boots",
 		"Update keeps what is worn now in that outfit")
 	outfits._on_delete()
 	t.check(not ed.game_file.outfit_names().has("toga and boots") and outfits._update.disabled,
 		"Delete: the outfit is gone (the character keeps what it has on)")
+
+	ed.show_tab("Character")
 
 	# New, Duplicate, a name, Delete.
 	steps = ed.history._entries.size()
@@ -3487,8 +3495,8 @@ static func _hats_by_hand(t: TestReport, ed: CharacterEditor) -> void:
 		"unticked: soft again", ed.history.undo_label())
 	var clothes_list := _panel(ed.clothes, ItemListPanel) as ItemListPanel
 	clothes_list.refresh()
-	t.check(not clothes_list._ids.has(it.id) and ed.game_file.clothing_ids().has(it.id),
-		"it is not in the Clothes tab's list (it is made here), but it is clothing a character can wear")
+	t.check(clothes_list._ids.has(it.id) and ed.game_file.clothing_ids().has(it.id),
+		"it is in the Clothes tab's list, to be worn, though it is made here")
 	t.check(tab._tabs.is_tab_disabled(_page_index(tab, "Grip")) and tab._tabs.is_tab_disabled(_page_index(tab, "Hang"))
 		and not tab._tabs.is_tab_disabled(_page_index(tab, "Fit"))
 		and tab._tabs.get_tab_tooltip(_page_index(tab, "Grip")) == ItemsWorkspace.NO_GRIP,
@@ -3608,14 +3616,15 @@ static func _preview(t: TestReport, ed: CharacterEditor) -> void:
 	pv.worn = ed.game_file.outfit("traveling")
 	pv.refresh()
 	pv.rebuild()
-	t.check(Workspace.option_value(pv._outfit_pick) == "traveling" and pv.outfit_worn() == "traveling",
+	ed.show_tab("Clothes")
+	ed.clothes.refresh()
+	t.check(Workspace.option_value(ed.clothes._outfit_pick) == "traveling" and ed.clothes.outfit_worn() == "traveling",
 		"the Outfit menu says which outfit is on (it went back to \"choose an outfit\" as soon as one was chosen)")
-	for line in pv._clothes_rows.get_children():
-		if line is HBoxContainer and (line.get_child(0) as CheckBox).text.begins_with("Hooded cloak"):
-			(line.get_child(0) as CheckBox).button_pressed = false
-	t.check(Workspace.option_value(pv._outfit_pick) == "" and pv._outfit_pick.get_item_text(pv._outfit_pick.selected).contains("own mix"),
+	_wear_box(ed, "cloak")
+	t.check(Workspace.option_value(ed.clothes._outfit_pick) == "" and ed.clothes._outfit_pick.get_item_text(ed.clothes._outfit_pick.selected).contains("own mix"),
 		"with one item taken off it is no saved outfit any more, and the menu says so",
-		pv._outfit_pick.get_item_text(pv._outfit_pick.selected))
+		ed.clothes._outfit_pick.get_item_text(ed.clothes._outfit_pick.selected))
+	ed.show_tab("Character")
 	pv.worn = ed.game_file.outfit("traveling")
 	pv.refresh()
 	pv.rebuild()
@@ -3862,8 +3871,8 @@ static func _layout(t: TestReport, ed: CharacterEditor) -> void:
 		for i in w._tabs.get_tab_count():
 			names.append(w._tabs.get_tab_title(i))
 		return ", ".join(names)
-	t.check(pages.call(ed.clothes) == "Item, Regions, Shapes, Colors"
-		and pages.call(ed.preview) == "Who, Face & hair, Clothes, Held, Portrait"
+	t.check(pages.call(ed.clothes) == "Worn, Item, Regions, Shapes, Colors"
+		and pages.call(ed.preview) == "Who, Face & hair, Held, Portrait"
 		and pages.call(ed.items) == "Item, Drawing, Grip, Hang, Fit, Colors, Light",
 		"the pages of each tab", "%s / %s / %s" % [pages.call(ed.clothes), pages.call(ed.preview), pages.call(ed.items)])
 	t.check(ed.clothes._list.get_parent() == ed.clothes.top and not ed.clothes._list._list.auto_height,

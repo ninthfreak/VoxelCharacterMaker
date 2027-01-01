@@ -5,8 +5,8 @@ extends EditorPanel
 ## The items made on one tab -- clothing, a feature slot, or held items and hats made of parts (GarmentItem.made_on)
 ## -- as a list to choose from, with New, Duplicate and Delete. What the chosen item IS (name, category, layer, palette) is ItemDetailsPanel.
 ##
-## Clothing is listed under its layers, the outermost first, as on the Character tab: what is higher in the list
-## shows over what is lower. In a layer it is by kind (a belt, a top, boots, a bottom) and then by name. A feature
+## Clothing is listed under its layers, the outermost first, what is higher in the list
+## shows over what is lower, each with a box ticked if the current character wears it. In a layer it is by kind (a belt, a top, boots, a bottom) and then by name. A feature
 ## slot's list starts with "(none)" -- no face accessory -- which is a choice like any other.
 
 const NONE_ID := ""
@@ -15,6 +15,11 @@ const HEADING := "#"                ## in _ids: this row is a layer's name, not 
 ## How many rows are in sight before the list scrolls by itself: for a list in a part of the column that stays put.
 ## 0: every row, and no scroll bar (a list inside a page that scrolls).
 var rows := 0
+
+## Clothing: the box before a name was clicked, which puts it on the current character or takes it off.
+signal box_clicked(id: String)
+const BOX_WIDTH := 30.0
+var _pressed_x := 0.0
 
 var _list: ItemList = null
 var _ids: Array[String] = []
@@ -28,6 +33,14 @@ func _build() -> void:
 		if is_guarded() or index < 0 or index >= _ids.size() or _ids[index] == HEADING:
 			return
 		selection.select(_ids[index]))
+	if selection.slot == GarmentItem.CLOTHES:
+		_list.gui_input.connect(func(event: InputEvent) -> void:        # heard before the list acts on it
+			var press := event as InputEventMouseButton
+			if press != null and press.pressed:
+				_pressed_x = press.position.x)
+		_list.item_clicked.connect(func(index: int, _at: Vector2, button: int) -> void:
+			if button == MOUSE_BUTTON_LEFT and index < _ids.size() and _ids[index] != HEADING and _pressed_x < BOX_WIDTH:
+				box_clicked.emit(_ids[index]))
 	_buttons = button_row(self, [
 		{"text": "New", "action": _on_new},
 		{"text": "Duplicate", "action": _on_duplicate},
@@ -53,6 +66,9 @@ func refresh() -> void:
 		_ids.append(NONE_ID)
 		_list.add_item("(none)")
 	var ids: Array = w.item_ids_made_on(selection.slot)
+	var who := editor.current_character()
+	if is_clothes:                                       # hats made on the Items tab are worn too
+		ids = w.clothing_ids()
 	ids.sort_custom(func(a: String, b: String) -> bool:
 		var x := w.item(a)
 		var y := w.item(b)
@@ -71,7 +87,7 @@ func refresh() -> void:
 		_ids.append(String(id))
 		var text := it.name
 		if is_clothes:
-			text = "    %s   (%s)" % [it.name, it.category]
+			text = "%s   (%s)" % [it.name, it.category]
 		elif is_held:
 			text += "   (%s, %d part%s)" % [it.category, it.parts.size(), "" if it.parts.size() == 1 else "s"]
 		elif is_block:
@@ -84,11 +100,20 @@ func refresh() -> void:
 			text += "   (%s, %.1f L)" % [EngineShape.full_kind_of(it.engine), EngineShape.liters(it.engine)]
 		elif is_vehicle:
 			text += "   (%s frame)" % String(it.vehicle["frame"])
+		if is_clothes:
+			var on := who != null and who.worn.any(func(e: Dictionary) -> bool: return e["item"] == it.id)
+			var row := _list.add_item(text, box_mark(on, who == null))
+			_list.set_item_tooltip(row, "%s\nClick its box to %s." % [it.name, "take it off" if on else "put it on"] if who != null else it.name)
+			continue
 		_list.add_item(text, BlockThumb.of(it) if is_block or is_object or is_engine or is_vehicle else null)
-	var at2 := _ids.find(selection.item_id) if not (is_clothes and selection.item_id.is_empty()) else -1
+	var at2 := _ids.find(selection.item_id if selection.hat_id.is_empty() else selection.hat_id) if not (is_clothes and selection.wearable() == null) else -1
 	if at2 >= 0:
 		_list.select(at2)
 		_list.ensure_current_is_visible()
+	for button: int in [1, 2]:
+		var made_here := selection.hat_id.is_empty()
+		(_buttons.get_child(button) as Button).disabled = not made_here
+		(_buttons.get_child(button) as Button).tooltip_text = "" if made_here else "A hat is made on the Items tab."
 	if rows > 0:
 		_list.auto_height = false
 		var line := maxf(_list.get_theme_font("font").get_height(_list.get_theme_font_size("font_size")),

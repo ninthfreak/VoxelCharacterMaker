@@ -1016,6 +1016,8 @@ func _set_item(args: Dictionary) -> Dictionary:
 	var ws: Workspace
 	if kind == "clothing":
 		editor.show_tab("Clothes")
+		if editor.clothes.section() == ClothesWorkspace.WORN_PAGE:       # which shows the character, not the item
+			editor.clothes.show_section("Item")
 		editor.clothes.clothes.select(id)
 		ws = editor.clothes
 	else:
@@ -1300,6 +1302,8 @@ func _look(args: Dictionary) -> Dictionary:
 	if it != null and _kind_of(it) == "clothing":
 		ws = editor.clothes
 		editor.show_tab("Clothes")
+		if editor.clothes.section() == ClothesWorkspace.WORN_PAGE:       # which shows the character, not the item
+			editor.clothes.show_section("Item")
 		editor.clothes.clothes.select(item_id)
 	elif it != null and it.is_block():
 		ws = editor.blocks

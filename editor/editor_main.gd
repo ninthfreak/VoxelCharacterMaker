@@ -84,7 +84,7 @@ var motion_dir := ""
 var workspaces: Array = []
 ## The current character: whose look every view shows (owner, 2026-12: "a selector for current character that's
 ## always visible and always in the same place"). One of the game file's saved characters, or "" when it has none.
-## It is CHANGED only on the Character tab; the other tabs make parts, and show them on it.
+## It is CHANGED only on the Character tab, and dressed on the Clothes tab; the other tabs make parts, and show them on it.
 var character_id: String = ""
 ## The body and head on the stand: what the tabs that make parts (Clothes, Items) show. They are the current
 ## character's own, unless another was chosen in a bar there to try a part on: that changes nothing of the
@@ -591,7 +591,7 @@ func refresh_character_pick() -> void:
 	_who_pick.disabled = _who_ids.is_empty() or not used
 	_who_label.modulate = Color(1, 1, 1, 0.45) if _who_pick.disabled else Color.WHITE     # its name grays with it
 	_who_pick.tooltip_text = "Make a character on the Character tab." if _who_ids.is_empty() \
-		else ("Whose look the views show. A character is changed on the Character tab only." if used
+		else ("Whose look the views show. It is changed on the Character tab, and dressed on the Clothes tab." if used
 		else current.why_no_character())
 
 

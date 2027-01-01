@@ -52,7 +52,7 @@ change until it is.
 | Step | What | Difficulty | Confidence |
 |---|---|---|---|
 | 1, **done** | The catalog, with what there is today moved into it; the same people come out | Medium | High |
-| 2, **done** | Symbols on clothes: drawn, saved, set on the Clothes and Character tabs | Medium | High |
+| 2, **done** | Symbols on clothes: drawn, saved, set on the Clothes tab | Medium | High |
 | 3, **done** | Symbols in policies, through the catalog | Low | High |
 
 ## Symbols in policies

@@ -5,7 +5,7 @@ extends Workspace
 ## The Misc tab (owner, 2026-12: "a tab for misc items that have specific but simple editing needs. It should be a
 ## main tab at the top, but then offer the misc edit items on a bar on the left"): a bar at the left of the view names
 ## what can be edited here, and the column shows the one chosen. The view shows the current character wearing it, on
-## the stand's body and head; nothing here changes the character (it chooses what it wears on the Character tab).
+## the stand's body and head; nothing here changes the character (its mask is chosen on the Character tab).
 ##
 ##   Gas mask palettes    the gas mask's palettes (GameFile.gas_palettes) as a table, one row a palette, one column
 ##                        each of its parts (MaskSettings.GAS_ROLES); a character with a gas mask names one

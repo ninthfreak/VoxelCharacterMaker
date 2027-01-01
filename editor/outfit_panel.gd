@@ -2,14 +2,13 @@
 class_name OutfitPanel
 extends EditorPanel
 
-## Keeping what the character wears as an outfit (SPEC 7.2): on the Character tab's Clothes page, under the Outfit
-## menu that puts one on. An outfit is a set of clothes, each in a palette, saved under a name.
+## Keeping what the character wears as an outfit (SPEC 7.2): on the Clothes tab's Worn page (the Outfit menu above
+## the list puts one on). An outfit is a set of clothes, each in a palette, saved under a name.
 ##
 ##   Save as a new outfit   what is worn now, under the name typed (a name no outfit has yet)
 ##   Update / Delete        the outfit last worn or saved here (the button says which)
 ##
-## It works on the workspace's worn list (get_worn()) and its last_outfit. (It was a page of the Clothes tab, with a
-## list of its own and a "Wear" button, beside a second list of what was worn there.)
+## It works on the workspace's worn list (get_worn()) and its last_outfit.
 
 var _name: LineEdit = null
 var _update: Button = null
