@@ -200,6 +200,8 @@ var _export_dir := ""
 var _unsaved_dialog: ConfirmationDialog = null
 var _message_dialog: AcceptDialog = null
 var _newer_dialog: ConfirmationDialog = null      ## before a save over what another editor saved
+var _clash_dialog: ClashDialog = null             ## before a save, when a policy was changed here and by the game
+var _seen_file := ""                              ## the file as it was when the game's changes were last looked for
 var _delete_dialog: ConfirmationDialog = null     ## before something goes that is used elsewhere
 var _delete_asked: Callable = Callable()
 var _pending_after_prompt: Callable = Callable()
@@ -440,6 +442,10 @@ func _build_dialogs() -> void:
 	_newer_dialog.confirmed.connect(func() -> void: _save_to("", true))
 	_newer_dialog.canceled.connect(cancel_pending)
 	add_child(_newer_dialog)
+
+	_clash_dialog = ClashDialog.new()
+	_clash_dialog.canceled.connect(cancel_pending)
+	add_child(_clash_dialog)
 
 	_delete_dialog = ConfirmationDialog.new()
 	_delete_dialog.title = "Delete"
@@ -856,6 +862,7 @@ func _apply_snapshot(doc: String, snapshot: Dictionary) -> void:
 	restored.on_disk = game_file.on_disk
 	restored.had_world = game_file.had_world
 	restored.had_part = game_file.had_part
+	restored.had_people = game_file.had_people
 	restored.settled_materials = game_file.settled_materials
 	restored.dirty = true
 	game_file = restored
@@ -1101,8 +1108,8 @@ func _do_save_as(path: String) -> void:
 
 
 ## Save, and say what went wrong; over what another editor saved since, only after asking (`over`: it was asked).
-func _save_to(path: String, over: bool = false) -> void:
-	var err := game_file.save_to(path, over)
+func _save_to(path: String, over: bool = false, picks: Dictionary = {}) -> void:
+	var err := game_file.save_to(path, over, picks)
 	if err.is_empty():
 		_after_game_saved()
 	elif err == GameFile.NEWER:
@@ -1110,9 +1117,52 @@ func _save_to(path: String, over: bool = false) -> void:
 			+ "Maps are safe either way.\nSave as a new file, and you keep both.") % game_file.display_path()
 		_newer_dialog.popup_centered()
 		_newer_dialog.get_cancel_button().grab_focus()     # so that Enter loses nothing
+	elif err == GameFile.CLASH:
+		for old in _clash_dialog.answered.get_connections():
+			_clash_dialog.answered.disconnect(old["callable"])
+		_clash_dialog.answered.connect(func(chosen: Dictionary) -> void: _save_to(path, over, chosen))
+		_clash_dialog.ask(game_file.clashes)
 	else:
 		cancel_pending()
 		_message("Could not save: %s" % err)
+
+
+## Take in the policies, archetypes and facts the game has saved since, if the file is another than when last looked at.
+func take_in_people() -> void:
+	if game_file == null or game_file.on_disk.is_empty() or not FileAccess.file_exists(game_file.on_disk):
+		return
+	var now := "%s %d %d" % [game_file.on_disk, FileAccess.get_modified_time(game_file.on_disk), FileAccess.get_size(game_file.on_disk)]
+	if now == _seen_file:
+		return
+	_seen_file = now
+	_finish_typing()
+	var said: Array[String] = []
+	if game_file.take_in():
+		said.append(_show_taken())
+	if not game_file.clashes.is_empty():
+		said.append("Changed here too, so saving will ask: %s" % _named(game_file.clashes.map(func(one: Dictionary) -> String:
+			return SharedPeople.words(one["key"], one["ours"] if one["ours"] != null else one["theirs"]))))
+	if not said.is_empty():
+		set_status_hint(". ".join(said))
+
+
+## Show what the last save or take_in took from the file, and keep it through undo. Returns what it was, in words; "" for nothing.
+func _show_taken() -> String:
+	var taken := game_file.took
+	if taken.is_empty():
+		return ""
+	game_file.took = {}
+	history.rewrite(func(snapshot: Dictionary) -> Dictionary:
+		snapshot.merge(SharedPeople.carried(snapshot, taken), true)
+		return snapshot)
+	_announce_game()
+	return "From the game: %s" % _named(taken.keys().map(func(key: String) -> String:
+		var gone: bool = taken[key]["now"] == null
+		return SharedPeople.words(key, taken[key]["was"][0] if gone else taken[key]["now"]) + (" (deleted)" if gone else "")))
+
+
+func _named(names: Array) -> String:
+	return ", ".join(names.slice(0, 3)) + (" and %d more" % (names.size() - 3) if names.size() > 3 else "")
 
 
 ## Delete something by calling `then`: at once, or after asking if the game's maps use it (GameFile.maps_using), or if
@@ -1136,8 +1186,9 @@ func ask_to_delete(label: String, maps: Array[String], then: Callable, more: Str
 
 func _after_game_saved() -> void:
 	_save_state()
+	var taken := _show_taken()
 	_refresh_title()
-	set_status_hint("Saved %s" % game_file.display_path())
+	set_status_hint("Saved %s%s" % [game_file.display_path(), ". " + taken if not taken.is_empty() else ""])
 	# If this save was the "Save first" answer to a prompt, carry on with what
 	# the prompt was guarding. A file dialog answers later than the prompt
 	# does, so this is the only place that can.
@@ -1317,3 +1368,5 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		# Same path as File > Quit: ask first, quit only when it is safe.
 		_quit_when_safe()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and is_node_ready():
+		take_in_people()

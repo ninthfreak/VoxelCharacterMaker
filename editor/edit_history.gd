@@ -118,6 +118,13 @@ func forget(unwanted: Callable) -> Array[int]:
 	return out
 
 
+## Change every snapshot: `change` is given each, and gives back what it is to be. For what came from outside (another program's save),
+## which no undo may take back out.
+func rewrite(change: Callable) -> void:
+	for entry: Entry in _entries:
+		entry.pack(change.call(entry.data()))
+
+
 ## The state as it currently stands, for a caller that needs to re-read it.
 func current() -> Dictionary:
 	if _at < 0:

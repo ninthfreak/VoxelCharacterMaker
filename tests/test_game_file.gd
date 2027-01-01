@@ -36,7 +36,7 @@ static func run(t: TestReport) -> void:
 		if zip.open(TEMP_PATH) == OK:
 			text_on_disk = zip.read_file(GameFile.GAME_JSON).get_string_from_utf8()
 			zip.close()
-		t.check(text_on_disk == first, "the game.json in the file on disk matches the first write")
+		t.check(text_on_disk == _but_people(original), "the game.json in the file on disk matches the first write, without the people")
 	DirAccess.remove_absolute(TEMP_PATH)
 	_save_safety(t)
 	_shared_file(t)
@@ -272,7 +272,7 @@ static func _one_file_a_game(t: TestReport) -> void:
 	var pictures := names.filter(func(n: String) -> bool: return n.begins_with(GameFile.TEXTURES_IN))
 	names = names.filter(func(n: String) -> bool:
 		return not n.begins_with(GameFile.SIGN_DRAWINGS_IN) and not n.begins_with(GameFile.TEXTURES_IN))
-	t.check(err == "" and g.path == path and names == ["animations/wave.json", "game.json"] and drawings.size() == 6
+	t.check(err == "" and g.path == path and names == ["animations/wave.json", "game.json", "people.json"] and drawings.size() == 6
 		and pictures.size() == BlockMaterial.STARTERS.size(),
 		"saved, .chargame added to a path without it: a ZIP of game.json, animations/<id>.json, the static " \
 		+ "sign's six starter drawings and the starter materials' pictures",
@@ -425,6 +425,13 @@ static func _entries(path: String) -> Dictionary:
 				out[name] = zip.read_file(name)
 		zip.close()
 	return out
+
+
+static func _but_people(w: GameFile) -> String:
+	var data := w.to_json()
+	for section in SharedPeople.SECTIONS:
+		data.erase(section)
+	return JsonIO.to_text(data)
 
 
 static func _world(path: String) -> Dictionary:
