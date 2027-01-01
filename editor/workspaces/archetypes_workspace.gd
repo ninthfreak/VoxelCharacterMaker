@@ -243,6 +243,7 @@ func _build() -> void:
 	symbols_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page(KIT).add_child(symbols_note)
 	page(KIT).move_child(symbols_note, 1)
+	(rows[ClothWear.ASPECT] as ChoiceRow).tick.custom_minimum_size.x = SYMBOL_NAME_WIDTH
 	for place in ClothSymbols.PLACES:
 		(rows[ClothSymbols.ASPECT + place] as ChoiceRow).tick.custom_minimum_size.x = SYMBOL_NAME_WIDTH
 	note(page_head(LIMITS), "These count wherever the policy is in the list.")

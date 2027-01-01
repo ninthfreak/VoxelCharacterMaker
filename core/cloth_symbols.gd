@@ -52,12 +52,14 @@ static func clean(raw: Variant) -> Dictionary:
 	return out
 
 
-## Something worn, as it is kept everywhere: "symbols" only where there are some.
-static func entry(item_id: String, palette: String, symbols: Variant = null) -> Dictionary:
+## Something worn, as it is kept everywhere: "symbols" only where there are some, "open" only where it is not as made (ClothWear).
+static func entry(item_id: String, palette: String, symbols: Variant = null, open: Variant = null) -> Dictionary:
 	var out := {"item": item_id, "palette": palette}
 	var some := clean(symbols)
 	if not some.is_empty():
 		out["symbols"] = some
+	if not ClothWear.clean(open).is_empty():
+		out["open"] = open
 	return out
 
 
@@ -76,7 +78,7 @@ static func give(game: GameFile, c: CharacterDef, place: String, icon: String) -
 		if icon != NONE:
 			all[place] = icon
 		e.erase("symbols")
-		e.merge(entry(e["item"], e["palette"], all), true)
+		e.merge(entry(e["item"], e["palette"], all, e.get("open")), true)
 
 
 ## Of these symbols, those the garment has a place for. (Who wears it keeps the others: the garment may have it again.)

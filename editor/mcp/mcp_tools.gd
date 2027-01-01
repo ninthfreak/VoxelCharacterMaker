@@ -221,7 +221,8 @@ func character_fields() -> Dictionary:
 	f["mask_palette"] = {"is": "A gas mask's palette ('' for the first).", "values": gas}
 	f["worn"] = {"is": "The clothes worn (hats made of parts too), in the order put on: a list of {\"item\": id, \"palette\": name}. "
 		+ "Where two cover the same place, the higher layer shows. An item with places for symbols (get_item's 'symbols') also takes "
-		+ "\"symbols\": {place: icon}, stenciled on it in its 'symbol' color.", "type": "list", "values": w.clothing_ids(),
+		+ "\"symbols\": {place: icon}, stenciled on it in its 'symbol' color. One with a 'closing' (a zip or buttons) over the chest also takes \"open\", how it is worn: "
+		+ ", ".join(ClothWear.WAYS) + "; left out, as it is made.", "type": "list", "values": w.clothing_ids(),
 		"symbols": w.sign_icons.keys()}
 	f["hair_style"] = {"is": "A shortcut, not kept: sets every hair value to a style.", "values": HairSettings.style_names(w.hair_styles)}
 	f["outfit"] = {"is": "A shortcut, not kept: sets 'worn' to a saved outfit.", "values": w.outfit_names()}
@@ -481,6 +482,10 @@ func _check_character(values: Dictionary, now: Dictionary) -> Array[String]:
 					var palette := String((entry as Dictionary).get("palette", ""))
 					if not palette.is_empty() and not it.has_palette(palette):
 						out.append("worn: %s has no palette '%s' (it has %s)." % [item_id, palette, _quote(_palettes_of(it))])
+					var open: Variant = (entry as Dictionary).get("open")
+					if open != null and (ClothWear.clean(open).is_empty() or not ClothWear.can(it)):
+						out.append("worn: %s cannot be open %s: %s." % [item_id, JSON.stringify(open), "it is one of %s" % _quote(ClothWear.WAYS) if ClothWear.can(it)
+							else "it has no zip or buttons over the chest (set_item's 'closing' gives it one)"])
 					var symbols: Variant = (entry as Dictionary).get("symbols", {})
 					if not (symbols is Dictionary):
 						out.append("worn: %s's symbols must be {place: icon}." % item_id)

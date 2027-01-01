@@ -155,7 +155,7 @@ func reference_topic() -> Dictionary:
 			"what_is_held": "right_hand_id and the like: a list of held item ids. Only a policy of kit or of symbols can ask it, and a kit "
 				+ "sees only the slots filled before.",
 			"order": "A target sees only what is settled before the thing the policy sets: facts, then aspects_in_the_order_rolled, then "
-				+ "the kit, then the symbols on what is worn (symbol.back and the like).",
+				+ "the kit, then the symbols on what is worn (symbol.back and the like) and whether it is open or closed (open).",
 		},
 		"limit_forms": {
 			"never": "{\"aspect\": name, \"not\": [choices]}: these choices are never chosen",
@@ -773,8 +773,10 @@ func person_words(who: CharacterDef, number: int, facts: Dictionary = {}) -> Str
 	for entry in who.worn:
 		var palette := String((entry as Dictionary).get("palette", ""))
 		var symbols := ClothSymbols.describe(w.item(entry["item"]), entry.get("symbols")) if w.item(entry["item"]) != null else ""
+		var way := ClothWear.describe(w.item(entry["item"]), entry.get("open"))
 		worn.append(String((entry as Dictionary)["item"]) + (" (%s)" % palette if not palette.is_empty() else "")
-			+ (" with %s" % symbols if not symbols.is_empty() else ""))
+			+ (" with %s" % symbols if not symbols.is_empty() else "")
+			+ (", %s" % way if not way.is_empty() else ""))
 	said.append("wears " + (", ".join(worn) if not worn.is_empty() else "nothing"))
 	for place in Archetype.PLACES:
 		var item_id := String(who.get(String(Archetype.PLACES[place][0])))
@@ -861,6 +863,10 @@ func roll_archetype(args: Dictionary) -> Dictionary:
 			var on := ClothSymbols.worn_with(w, who, place)
 			if not on.is_empty():
 				_count(tally, ClothSymbols.ASPECT + place, ClothSymbols.clean(on[0].get("symbols")).get(place, ClothSymbols.NONE))
+		var opens := ClothWear.worn_with(w, who)
+		if not opens.is_empty():
+			var way := ClothWear.clean(opens[0].get("open"))
+			_count(tally, ClothWear.ASPECT, way if not way.is_empty() else ClothWear.AS_MADE_CHOICE)
 		for place in Archetype.PLACES:
 			var item_id := String(who.get(String(Archetype.PLACES[place][0])))
 			_count(tally, String(place), item_id if w.item(item_id) != null else "nothing")

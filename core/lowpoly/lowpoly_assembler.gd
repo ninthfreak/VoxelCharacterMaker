@@ -364,16 +364,18 @@ static func _layers(req: CharacterRequest, warnings: Array[String], shapes: Arra
 		var cov := it.effective_coverage()
 		if it.is_parts_hat():
 			hats.append([it, colors])
+		var specials := ClothWear.specials_of(it, e.get("open"))
+		colors = ClothWear.colors_of(it, colors)
 		var fronts: Array = []
 		var gap := 0.0                                    # an open front's cutaway: a skirt worn with it parts as far,
-		for at in it.specials.size():                     # as wide as the front is drawn on this body
-			if String((it.specials[at] as Dictionary).get("type", "")) == "front":
-				gap = LowpolyFront.cutaway_of(it.special_params(at)) * wide
-		for at in it.specials.size():
-			var type := String((it.specials[at] as Dictionary).get("type", ""))
-			var params := it.special_params(at)
+		for s: Dictionary in specials:                    # as wide as the front is drawn on this body
+			if String(s.get("type", "")) == "front":
+				gap = LowpolyFront.cutaway_of(s["params"]) * wide
+		for s: Dictionary in specials:
+			var type := String(s.get("type", ""))
+			var params: Dictionary = s["params"]
 			for role in _roles_read(type, params):
-				if not it.roles.has(role):
+				if not colors.has(role):
 					warnings.append("%s: its %s colors with a role named '%s', which the item does not have" % [
 						it.id, type.replace("_", " "), role])
 			if LowpolyFront.KINDS.has(type):              # cut into the torso's front: see dress()

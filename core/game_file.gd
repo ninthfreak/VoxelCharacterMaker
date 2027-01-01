@@ -189,6 +189,8 @@ extends RefCounted
 ##  65  A policy may set symbols ("symbol.back"...). Nothing to change in an older file.
 ##  66  What is sewn on clothes (owner, 2027-01; ClothDetails): an item may have a "closing" (zip, buttons) and "pockets" (chest,
 ##      hip, thigh), with the color roles "closing" and "pocket". Nothing to change in an older file.
+##  67  Something worn may have "open", how it is worn (owner, 2027-01; ClothWear): closed, to_chest, to_belly, to_waist. A policy may
+##      set it ("open"). Nothing to change in an older file.
 ##
 ## The game's name is its file's name ("Action Adventure.chargame" is Action Adventure): one way to name it.
 
@@ -196,7 +198,7 @@ extends RefCounted
 const FORMAT := "chargame"
 ## Before version 31 the file was its JSON alone, under this format name, from when the characters were voxels.
 const OLD_FORMAT := "voxel_wardrobe"
-const VERSION := 66                 ## 66: zips, buttons and pockets on clothes; 65: symbols in policies; 64: symbols on clothes; 63: materials' names; 62: archetypes of policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
+const VERSION := 67                 ## 67: clothes worn open or closed; 66: zips, buttons and pockets on clothes; 65: symbols in policies; 64: symbols on clothes; 63: materials' names; 62: archetypes of policies; 60: hair styles of its own; 59: locks beside the face; 58: things bolted on vehicles; 57: vehicles; 56: what a mount needs in power; 55: engine mounts; 54: engines in objects; 53: engines; 52: the chair and windows' skins; 51: hose ends, clips that run by themselves; 50: objects' muzzles, hands at spots; 49: muzzle and exhaust points; 48: items aimed in one hand; 47: lights, placed items; 46: the table's materials; 45: which end goes over the shoulder; 44: haunted portraits' eyes; 43: portraits in three shapes; 42: portraits; 41: crudely painted sign icons; 40: static sign (39: sweep icons; 38: sweep board; 37: object clips; 36: spots; 35: moving pieces; ...)
 const EXTENSION := "chargame"
 ## The file within a .chargame that holds the game file's JSON; and the folder that holds its clips.
 const GAME_JSON := "game.json"
@@ -1087,7 +1089,7 @@ func outfit(name: String) -> Array:
 		var palette := String(e.get("palette", it.first_palette()))
 		if not it.has_palette(palette):
 			palette = it.first_palette()
-		out.append(ClothSymbols.entry(item_id, palette, ClothSymbols.placed_on(it, e.get("symbols"))))
+		out.append(ClothSymbols.entry(item_id, palette, ClothSymbols.placed_on(it, e.get("symbols")), ClothWear.way_of(it, e.get("open"))))
 	return out
 
 
@@ -1095,7 +1097,7 @@ func save_outfit(name: String, worn: Array) -> void:
 	var copy: Array = []
 	for entry in worn:
 		var e: Dictionary = entry
-		copy.append(ClothSymbols.entry(String(e["item"]), String(e["palette"]), e.get("symbols")))
+		copy.append(ClothSymbols.entry(String(e["item"]), String(e["palette"]), e.get("symbols"), e.get("open")))
 	copy.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return String(a["item"]) < String(b["item"]))
 	outfits[name] = copy
@@ -1404,7 +1406,7 @@ func to_json() -> Dictionary:
 		var worn: Array = []
 		for entry in (outfits[name] as Array):
 			var e: Dictionary = entry
-			worn.append(ClothSymbols.entry(String(e["item"]), String(e["palette"]), e.get("symbols")))
+			worn.append(ClothSymbols.entry(String(e["item"]), String(e["palette"]), e.get("symbols"), e.get("open")))
 		outfits_out[String(name)] = worn
 
 	var characters_out := {}
@@ -1613,7 +1615,7 @@ static func from_json(data: Dictionary) -> GameFile:
 			var e: Dictionary = entry
 			if dropped.has(String(e.get("item", ""))):
 				continue
-			worn.append(ClothSymbols.entry(String(e.get("item", "")), String(e.get("palette", GarmentItem.DEFAULT_PALETTE)), e.get("symbols")))
+			worn.append(ClothSymbols.entry(String(e.get("item", "")), String(e.get("palette", GarmentItem.DEFAULT_PALETTE)), e.get("symbols"), e.get("open")))
 		w.outfits[String(name)] = worn
 
 	var raw_characters := _table(data, "characters", bad)          # version 3

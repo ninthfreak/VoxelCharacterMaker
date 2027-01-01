@@ -1393,6 +1393,21 @@ For a workman's coveralls, the first of the stock clothes for the owner's first 
 - A symbol on the pocket of a garment with chest pockets is smaller, and on the pocket.
 - **Claude's connection**: an item's `closing` and `pockets`.
 
+### 7.7d Variations of clothes (owner, 2027-01-01)
+
+"We need some system for slight variations of clothing. The variations could be whether it has a zipper or buttons, or how it's worn like keeping it
+fully zipped up or partially open." Split by whose the choice is, so that policies can set either:
+
+- **How it is worn is the wearer's. Built** (`core/cloth_wear.gd`, `ClothWear`; file version 67): a worn entry's `"open"`: `closed`, `to_chest`, `to_belly`,
+  `to_waist`; left out, as the garment is made. For any garment with a zip or buttons over the chest; the rest ignore it.
+  - Nothing new is cut: the garment's open front gets another depth, goes, or is put in. Closed, its lapels stand up round the neck as a collar, in their
+    color; a collar's points meet, and spread when it is open. A choice among shapes there are, so no Python twin.
+  - Chosen on the Character tab under the garment ("Worn"). An outfit keeps it. In a policy, `"open": [["closed", 4], ["to_chest", 1]]` (Kit page, "Open or
+    closed"): rolled once a person, for everything worn that can be, after the kit, over an outfit's own; `as_made` undoes an outfit's.
+  - In the game: `GameCharacter.wear_open(way, item, later)`, and `put_on(..., open)`; left out, it stays as it was.
+- **How it is made is the garment's. Not built yet**: a short list of versions on an item, as its palettes are (zip or buttons, which pockets), for policies to
+  narrow as they do palettes. A different shape (short sleeves) is another item.
+
 ### 7.8 Two ways to define a character: a person, an archetype (owner, 2026-12)
 
 - **A specific person** is a saved character (7.1): one body, face and hair. What it wears and holds in the file is

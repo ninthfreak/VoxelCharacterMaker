@@ -231,7 +231,7 @@ static func roll(w: GameFile, archetype_id: String, number: int, given: Dictiona
 			if slot["at"] == Archetype.WORN:
 				if c.worn.any(func(e: Dictionary) -> bool: return e["item"] == item.id):
 					continue                             # boots of a uniform, and boots for everybody: one pair
-				c.worn.append(ClothSymbols.entry(item.id, chose[0], piece.get("symbols")))
+				c.worn.append(ClothSymbols.entry(item.id, chose[0], piece.get("symbols"), piece.get("open")))
 			else:
 				c.set(Archetype.PLACES[slot["at"]][0], item.id)
 				c.set(Archetype.PLACES[slot["at"]][1], chose[0])
@@ -301,7 +301,7 @@ static func _pieces(w: GameFile, pieces: Array) -> Array:
 			out.append(piece)
 			continue
 		for entry in w.outfit(piece["outfit"]):
-			out.append({"item": entry["item"], "else": entry["palette"], "symbols": entry.get("symbols")})
+			out.append({"item": entry["item"], "else": entry["palette"], "symbols": entry.get("symbols"), "open": entry.get("open")})
 	return out
 
 

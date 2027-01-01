@@ -7575,3 +7575,12 @@ SPEC.md 7.7c. File version 66. `tests/test_cloth_details.gd`. For a workman's co
 - Found: a name with an apostrophe made an id with one ("workman's_coveralls"). Left out of new ids now; an id there is stays.
 - Weak spots, left: a zip steps sideways a little, seen from the side, where the cloth's thickness steps at the belly; a pocket on a large bust bends over
   it; none on hanging skirts or capes.
+
+## Clothes worn open or closed (2027-01-01)
+
+SPEC.md 7.7d, step 1 of two. File version 67. `tests/test_cloth_wear.gd`.
+
+- Looked at on the slimmest and heaviest bodies, standing, and average ones walking: coveralls with a zip, and a suit jacket given buttons, each way.
+- The same as before: the 108 meshes of every garment of the starter game and Diesel_world.
+- Nothing runs each frame: it is settled as a figure is built.
+- Left: the Clothes tab shows a garment as it is made, not as its wearer has it; `lowpoly/`'s sheets too.
